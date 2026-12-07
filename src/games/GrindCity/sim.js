@@ -442,6 +442,23 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // nothing. The rig SAVE pays no cut — the kit absorbs the slam AND its bill
 // (slice-20 doctrine, extended to money). Additive counters fallCut and the
 // cut flash; old packs read undefined → 0; RUN_V stays 12.
+// #3941 slice 149 — THE STEEL TELLS YOU FIRST: THE WARNING GETS A NUMBER.
+// 145-148 priced the danger AFTER the wash — spark, meter, clock, bank. The
+// gap they left: nothing spoke BEFORE the crash that THIS steel is expensive.
+// The park already knows both halves on every rail tick — how close the board
+// is to washing (the balance meter, grind |bal| > 1, stall |bal| > STALL_BAIL)
+// and how expensive the lip is (lipPay) — so the tell is their product, in the
+// same money: at both balance sites, EVERY tick while the line is alive,
+// tell = round(min(1, |bal|/thresh) × round((lipPay − 1)·100)) — how
+// close × how expensive, 0..100. Plaza (rk 1.0) tells nothing at any tilt;
+// at the deckedge a hair from washing says 91. The tell lives exactly while a
+// line stands on steel: zeroed at the attach, both clean detaches, the kit
+// save and the tumble recovery — a save eats the warning as it ate the bill,
+// and an air bail never had a rail meter to speak. bail() commits the last
+// live number as byte tell:<n> after fall:/cut: (read = commit; the wire
+// riskTell speaks it ALIVE-only — the warning and the bill never speak at
+// once). Additive counter; old packs read undefined → 0; RUN_V stays 12.
+export const TELL_WARN = 40   // the percent of the lip's full dare at which the tell goes loud (spark flare + one groan per ride)
 
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
@@ -591,6 +608,13 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // the bank (post-clamp, read = commit). Set at the crash, zeroed by the
         // kit save; the wire gates it on tumble like bailRisk. Additive.
         fallCut: 0,
+        // #3941 slice 149 — the LIVE danger percent the board stands on right
+        // now (0..100): close × expensive. Written on every grind/stall tick,
+        // zeroed the tick the line leaves the steel for good (attach, clean
+        // detach, kit save, tumble recovery) — the wire riskTell speaks it only
+        // while a line stands on rail, and bail() commits the last live number
+        // as byte tell:<n>. Additive: old packs read undefined → 0.
+        tell: 0,
         // rig winks (#3941 slice 20): the four rung units this run rides
         // (applyRig sets them — zeros = barefoot), the save still in the
         // pocket, and how many slams the lid has eaten this run.
@@ -850,6 +874,7 @@ function bail(s, why) {
         s.phase = 'tumble'; s.bailT = RIG_SAVE_T   // flat by law (#3941 slice 147): the kit absorbs the slam at any height — the save reads no table
         s.fallRk = 0                                // …and pays nothing: the wire has no premium to name (#3941 slice 147)
         s.fallCut = 0                               // …nor the ground's bill: the kit absorbs the slam AND its cut (#3941 slice 148)
+        s.tell = 0                                // …nor a warning: the kit eats the slam whole, so the rail never got to tell you (#3941 slice 149)
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
         say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
@@ -888,6 +913,7 @@ function bail(s, why) {
     ev(s, 'bail')
     ev(s, `fall:${s.fallRk}`)   // read = commit — the byte carries the premium the clock just paid (0..100); fall:0 is a plaza slam, priced nothing
     ev(s, `cut:${cut}`)         // read = commit — the byte carries the points the ground actually took (post-clamp); cut:0 paid nothing
+    ev(s, `tell:${s.tell || 0}`)   // #3941 slice 149 read = commit — the byte carries the LAST warning the rail spoke while the line stood on steel (0..100, close × expensive). 0 = never in danger (never on rail, dead steady, or plaza steel the table prices free); the kit save branch returns before this line — a slam the kit ate warns nothing
 }
 
 const LETTER_R = 1.5
@@ -1115,6 +1141,7 @@ function tryLatch(s, down) {
         }
         s.air = false; s.vy = 0
         s.y = p.y
+        s.tell = 0   // #3941 slice 149 — a fresh latch starts its meter silent
         // #3941 slice 25 — GRAB THE LATCH: the rail is a landing surface too.
         // land() pays a registered grab; until now tryLatch ate it — grabbing
         // on the way to a rail lost the points a bare landing would have paid.
@@ -1205,6 +1232,7 @@ export function step(s, input, dt = 1 / 60) {
             s.phase = 'play'
             const h = parkHeight(s.x, s.z)
             s.y = h; s.speed = 1.6; s.vy = 0; s.grind = null; s.stall = null; s.manual = null
+            s.tell = 0   // #3941 slice 149 — standing back up clears the warning: the crash already committed its number; the next one must start silent
         }
         s.aPrev = a; s.bPrev = b
         return s
@@ -1226,6 +1254,11 @@ export function step(s, input, dt = 1 / 60) {
         // by the same lipPay the trickle above just paid (s.y set at the top of this
         // branch — one read, two spends, same tick). A deckedge freeze bites 1.9×.
         st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt
+        // #3941 slice 149 — THE STEEL TELLS YOU FIRST: the stall's own danger —
+        // how close the frozen board is to slipping (its tighter threshold) ×
+        // how expensive the coping it froze on. Same tick, same money as the
+        // drift above; the rig leans it, the cabinet groans at it.
+        s.tell = Math.round(Math.min(1, Math.abs(st.bal) / STALL_BAIL) * Math.round((lipPay(s.y) - 1) * 100))
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
@@ -1234,6 +1267,7 @@ export function step(s, input, dt = 1 / 60) {
                 say(s, `STALL +${paid}`)
             }
             s.stall = null
+            s.tell = 0   // #3941 slice 149 — a clean pop leaves the steel before it warns twice: the tell dies with the latch
             s.grindCd = 0.3
             s.air = true; s.vy = 2.8; s.speed = 1.2
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1268,6 +1302,11 @@ export function step(s, input, dt = 1 / 60) {
         // (set at the bottom of this branch), exactly what the spark line spent.
         const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
         s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt
+        // #3941 slice 149 — THE STEEL TELLS YOU FIRST: the grind's own danger
+        // — how close the meter is to washing (|bal| against the 1 that bails)
+        // × how expensive the lip under it. One read after the drift above, the
+        // same s.y the spark line and the drift already spent this tick.
+        s.tell = Math.round(Math.min(1, Math.abs(s.grind.bal)) * Math.round((lipPay(s.y) - 1) * 100))
         if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; return s }
         const p = railAt(r, s.grind.t)
         s.x = p.x; s.z = p.z; s.y = p.y + 0.02
@@ -1277,6 +1316,7 @@ export function step(s, input, dt = 1 / 60) {
         if (aEdge) {   // ollie out of the grind — keeps the chain alive
             commitGrindGrab(s)
             s.grind = null
+            s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking
             s.grindCd = 0.3
             s.air = true; s.vy = OLLIE_VY * 0.9 + s.rig.pop * RIG_POP
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1286,6 +1326,7 @@ export function step(s, input, dt = 1 / 60) {
         } else if (s.grind.t <= 0 || s.grind.t >= 1) {
             commitGrindGrab(s)
             s.grind = null
+            s.tell = 0   // #3941 slice 149 — the rail ended; the warning ends with it (#3289's own exit discipline)
             s.grindCd = 0.4
             s.air = true; s.vy = 1.2
             lift(s)   // amplitude base + spend a full meter (#3941)
@@ -1406,6 +1447,7 @@ export function step(s, input, dt = 1 / 60) {
             const ox = s.x - lp.x, oz = s.z - lp.z
             const lat = -ox * Math.sin(s.heading) + oz * Math.cos(s.heading)
             s.stall = { ri: lip.ri, rt: lip.rt, t: 0, bal: 0, drift: (rnd(s) - 0.5) * 0.9, trickle: 0, side: lat > 0 ? -1 : 1 }
+            s.tell = 0   // #3941 slice 149 — a fresh freeze starts its meter silent
             s.x = lp.x; s.z = lp.z; s.y = lp.y   // lock onto the coping immediately
             s.speed = 0; s.vy = 0
             s.chainClean = 0
@@ -1730,6 +1772,12 @@ export function stateOf(s) {
         // stateOf's JSON, so runs that store hashes move with the key — no pin
         // compares hashes across versions; RUN_V and the replay wire stay frozen.
         bailCut: s.phase === 'tumble' ? (s.fallCut || 0) : 0,
+        // #3941 slice 149 — THE WARNING IS ALIVE-ONLY: the live danger percent
+        // (close × expensive, 0..100) spoken exactly while a line stands on
+        // steel — grind or stall. It DIES at the crash tick (the bill takes the
+        // channel: fallRisk/bailCut speak the aftermath, tell: commits the last
+        // live number); 0 everywhere else. Additive: old packs read undefined → 0.
+        riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel

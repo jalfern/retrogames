@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -977,6 +977,11 @@ const GrindCityGame = () => {
         // state carries it so the browser drive sees the carve, not just the eye).
         let visCarve = 0
         let visBank = 0     // #3941 slice 116 — camera roll INTO the carve (camrig camBank; visCarve's camera sibling)
+        // #3941 slice 149 — THE STEEL GROANS: one groan per danger-ride, armed
+        // until the LIVE tell (riskTell, close × expensive) crosses TELL_WARN and
+        // re-armed once the meter backs off below half the warn line (the rider
+        // countered — the next slide deserves its own warning).
+        let tellArmed = true
         const carveBuf = {}   // slice 115 — heading-rate carrier for carveLean (world-ticked)
         // #3941 slice 118 — bail WRECK: the board's remaining flight time on a
         // full slam (0 = attached; a save never arms). visCarve's sibling: the
@@ -2403,7 +2408,21 @@ const GrindCityGame = () => {
                 if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)   // a fast grind doubles the spray
                 if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8, sparkT)   // waxed pipe: an extra fine fan, even crawling
                 if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35, STEEL_DUST.deck)   // stone lip: cold grit under the sparks
+                // #3941 slice 149 — THE FAN FLARES: once the live tell crosses the
+                // warn line (close × expensive), the rail throws one extra hot
+                // streak every frame — the board visibly screams before it washes.
+                // Plaza steel (riskTell 0) can never flare. Read = commit: the
+                // flare rides the SAME wire the sim commits as byte tell:<n>.
+                if ((vst.riskTell || 0) >= TELL_WARN) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 1.25, sparkT)
             }
+            // #3941 slice 149 — THE STEEL GROANS: the cabinet's pre-crash voice.
+            // One rising sweep per danger-ride as the tell crosses the warn line
+            // (grind or stall — whoever gets there first); re-arm below half-warn
+            // so a countered slide earns its own next warning. Plaza never arms.
+            if ((vst.riskTell || 0) >= TELL_WARN && tellArmed) {
+                tellArmed = false
+                AC.playSweep(190, 560, 0.25, 'sawtooth', 0.05 + 0.05 * ((vst.riskTell || 0) / 100))
+            } else if ((vst.riskTell || 0) <= TELL_WARN / 2) tellArmed = true
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }

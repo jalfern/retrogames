@@ -4,7 +4,7 @@
 
 import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
-import { RIG_SAVE_T, FLIP_DEG } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock
+import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -1141,6 +1141,14 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // resumed state or ghost lines: byte-exact old pose, no lean.
         const gside = s.grind.side || 0
         deckTilt = gside * GRIND_LEAN
+        // #3941 slice 149 — THE BOARD TELLS THE TILT: the grind finally wears
+        // the stall's balance grammar (#3289) — the whole body leans INTO the
+        // side the meter is running toward, written on g.rotation.z exactly like
+        // the stall writes it. And expensive steel leans harder at the SAME
+        // wobble: the lipPay premium (0 under the floor, byte-exact at plaza)
+        // scales the lean up to ~2.8× at the cap. The sim already speaks the
+        // number as tell; the rig shows it BEFORE the wash, in the same money.
+        g.rotation.z = (s.grind.bal || 0) * (0.10 + 0.18 * Math.max(0, lipPay(s.y) - 1))
         armOut = 1.15
         if (s.grind.grab) {
             // #4675 — THE REACHING HAND PICKS THE RAIL SIDE: the lead arm's own
@@ -1159,7 +1167,10 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         deckTilt = -0.55 + (s.stall.side || 0) * STALL_LEAN
         armOut = 0.5
         deckRoll = 0.12
-        g.rotation.z = (s.stall.bal || 0) * 0.22
+        // #3941 slice 149 — the shipped balance lean (#3289) stays the BASE at
+        // plaza (lipPay 1.0 → factor 1, byte-exact); expensive coping leans the
+        // frozen board harder at the same slip — the stall tells too.
+        g.rotation.z = (s.stall.bal || 0) * 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))
     }
     if (s.phase === 'tumble') {
         g.rotation.x = t * 9
@@ -1176,7 +1187,11 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // render it into the group tilt. Manual-180, stall and tumble write
     // g.rotation.z themselves and keep the axis verbatim.
     leanZ = carve
-    if (!((s.manual && s.manual.spin) || s.stall || s.phase === 'tumble')) g.rotation.z = leanZ
+    // #3941 slice 149 — the grind keeps its OWN axis now: heading is locked on
+    // rails (carve is the heading RATE, which is zero there), so the rail body
+    // tilt — the tell lean — owns rotation.z while a line stands on steel, and
+    // the carve resumes the moment the board is back on ground.
+    if (!((s.manual && s.manual.spin) || s.stall || s.grind || s.phase === 'tumble')) g.rotation.z = leanZ
     // #5037 — THE NOSE LOADS: the nollie's compression rides this tick (air +
     // flip + stamp — the channel itself never arms grounded; this belt keeps a
     // fake rig honest). The fold and knee ride the wind targets so BOTH rigs
