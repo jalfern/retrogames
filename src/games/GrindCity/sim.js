@@ -437,7 +437,7 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // pre-slice pin, ghost and witness stands byte-exact. The roof bills 67% of
 // the killed line's worth, the deckedge 91%, the cap (rk 2.0) a full second
 // line — what pays 1.9× for its sparks costs 1.9× coming off the same lip.
-// The clamp is honest money: the ground can never take more than the wallet
+// The clamp is honest money: the ground can never take more than the till
 // holds (pack law: score ≥ 0), and a line worth nothing (chain empty) pays
 // nothing. The rig SAVE pays no cut — the kit absorbs the slam AND its bill
 // (slice-20 doctrine, extended to money). Additive counters fallCut and the
@@ -871,7 +871,7 @@ function bail(s, why) {
     // #3941 slice 148 — GROUND TAKES ITS CUT: read the bill while the line is
     // still ALIVE — mult counts the chain and chainPts holds its raw sparks,
     // both die two lines below. The bank pays (rk − 1)× the dead line's worth,
-    // clamped to the wallet: the ground never takes more than the till holds
+    // clamped to the till: the ground never takes more than the purse holds
     // (pack law score ≥ 0), and plaza rk 1.0 bills exactly zero, byte-exact.
     const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))
     s.score -= cut

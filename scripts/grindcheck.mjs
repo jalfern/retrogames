@@ -16149,7 +16149,7 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at the crash; the flat literal is
     // gone; the save pays nothing; byte, wire, pill, voice and wreck all ride it.
-    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 8 (the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (`rk > 1 ? ${why} ×${rk.toFixed(1)} : why`), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
+    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 8 (the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (shape re-anchored by slice 148\'s bill branch — `rk > 1 ? (cut > 0 ? … — GROUND TAKES n : ×rk) : why`, the premium clause itself untouched), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
         (simSrc147.match(/export const BAIL_T = 1\.15/g) || []).length === 1
         && (simSrc147.match(/s\.bailT = BAIL_T \* rk/g) || []).length === 1
         && !/s\.bailT = 1\.15/.test(simSrc147)
@@ -16160,7 +16160,7 @@ const WORDS62 = {
         && (simSrc147.match(/s\.fallRk = Math\.round\(\(rk - 1\) \* 100\)/g) || []).length === 1
         && (simSrc147.match(/ev\(s, `fall:\$\{s\.fallRk\}`\)/g) || []).length === 1
         && (simSrc147.match(/fallRk: 0,/g) || []).length === 1
-        && (simSrc147.match(/rk > 1 \? `\$\{why\} ×\$\{rk\.toFixed\(1\)\}` : why/g) || []).length === 1
+        && (simSrc147.match(/rk > 1 \? \(cut > 0 \? `\$\{why\} ×\$\{rk\.toFixed\(1\)} \u2014 GROUND TAKES \$\{cut\}` : `\$\{why\} ×\$\{rk\.toFixed\(1\)}`\) : why/g) || []).length === 1   // pill re-anchored by slice 148: the premium clause stands, now wrapped in the bill branch (cut 0 = the slice-147 text byte-exact)
         && (simSrc147.match(/bailRisk: s\.phase === 'tumble' \? \(s\.fallRk \|\| 0\) : 0/g) || []).length === 1
         && (cab147.match(/e\.startsWith\('fall'\)/g) || []).length === 1
         && /parseInt\(e\.slice\(5\), 10\)/.test(cab147) && /if \(rp > 0\)/.test(cab147)
@@ -16308,6 +16308,170 @@ const WORDS62 = {
                 if (s.phase === 'tumble') return false
             }
             return true
+        })())
+}
+
+// ── #3941 slice 148 — GROUND TAKES ITS CUT: the wipe gets priced too. The
+// chain still dies whole at any height (THPS law, slice 20), but a premium
+// fall now ALSO bills the bank: at the crash tick, before the wipe, the dead
+// line's bank-worth round(chainPts × mult) is spent again at rk − 1 of the
+// SAME lipPay table — plaza pays exactly nothing, the kit save absorbs the
+// bill, the wallet is clamped at zero, and the cap (rk 2.0) doubles a line's
+// worth. Byte cut:<n> (post-clamp), wire bailCut (tumble-gated), pill suffix
+// `GROUND TAKES n`, red mirror flash, cabinet plays the bank chord REVERSED.
+// Additive counters; RUN_V stays 12. ──
+{
+    const simRaw148 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc148 = simRaw148
+    const CUT148 = 'const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))'
+    if (MUT === 'cutflat') simSrc148 = simSrc148.replace(CUT148, 'const cut = 0')
+    if (MUT === 'cutinvert') simSrc148 = simSrc148.replace('mult(s) * (rk - 1)', 'mult(s) * (1 - rk)')
+    if (MUT === 'cutuncapped') simSrc148 = simSrc148.replace(CUT148, 'const cut = Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1)))')
+    if (MUT === 'cutblind') simSrc148 = simSrc148.replace('ev(s, `cut:${cut}`)', 'ev(s, `cut:${0}`)')
+    if (MUT === 'cutonsave') simSrc148 = simSrc148.replace('s.fallCut = 0 ', 's.fallCut = 100')
+    if (MUT === 'pillflat') simSrc148 = simSrc148.replace(' \u2014 GROUND TAKES ${cut}', '')
+    const S148 = simSrc148 === simRaw148
+        ? { makeGame, step, stateOf, lipPay, RUN_V }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc148
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const cabSrc148 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut148 = MUT === 'cutmute' ? cabSrc148.replace("else if (e.startsWith('cut'))", "else if (false && e.startsWith('cut'))") : cabSrc148
+    const ri148 = (id) => RAILS.findIndex((r) => r.id === id)
+
+    // Seat on a rail with a live line and a funded wallet; bal overflows on the
+    // seeded drift, so the crash lands on a known tick at the rail's own pin.
+    const crashAt148 = (id, { score = 500, pts = 100, names = 2, save = 0, y = null } = {}) => {
+        const s = S148.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri148(id)]
+        if (save) s.saveLeft = save
+        s.score = score
+        s.chain = Array.from({ length: names }, (_, i) => `T${i}`)
+        s.chainPts = pts
+        s.x = r.ax; s.z = r.az; s.y = y === null ? r.ay + 0.02 : y
+        s.air = false; s.vy = 0
+        s.grind = { ri: ri148(id), t: 0.001, vt: 1.6, bal: 0.999, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        let det = null
+        for (let k = 0; k < 700; k++) {
+            const sc0 = s.score
+            S148.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const evs = s.events.slice(); s.events.length = 0
+            if (det === null && s.phase === 'tumble') {
+                det = { score0: sc0, score1: s.score, byte: evs.find((e) => e.startsWith('cut:')) || null,
+                    fallByte: evs.find((e) => e.startsWith('fall:')) || null, bailed: evs.includes('bail'),
+                    saveByte: evs.includes('save'), wire0: S148.stateOf(s).bailCut, msg: s.msg, yb: s.y,
+                    fallCut: s.fallCut, flashPts: s.cutFlashPts, flashT: s.cutFlashT, cutLine: s.chainPts }
+                const samples = []
+                let rec = 1
+                while (s.phase === 'tumble' && rec < 400) {
+                    S148.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+                    s.events.length = 0
+                    samples.push(S148.stateOf(s).bailCut)
+                    rec++
+                }
+                det.samples = samples
+                return det
+            }
+        }
+        return { noBail: true }
+    }
+
+    // G1 — source & site: the SAME table prices the wipe, once, before the wipe;
+    // every channel speaks; the kit pays nothing; RUN_V stays 12.
+    ok('#3941 slice 148 source and site — GROUND TAKES ITS CUT: bail() computes EXACTLY once `const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))` followed by `s.score -= cut` once and `s.fallCut = cut` once — the bill is read while the line is ALIVE (ahead of `s.chain = []` in the same branch). The lipPay table still spends EIGHT sites (slice-147 count stands — the cut rides `rk`, no ninth read). The rig save branch zeroes `s.fallCut = 0` with no cut math and no `cut:` byte before `ev(s, \'save\')` — the kit absorbs the slam AND its bill. Every full-tumble crash speaks a byte AFTER the premium: `cut:${cut}` once, ordered after `fall:${s.fallRk}`; state grows additive `fallCut: 0,` and `cutFlashT: 0, cutFlashPts: 0,`; the clock clears the flash (`if (s.cutFlashT > 0) s.cutFlashT -= dt`); the pill appends ` \u2014 GROUND TAKES ${cut}` ONLY above the floor AND only when the till paid (inner `cut > 0` branch), plaza text stays bare; stateOf grows ONE additive `bailCut: s.phase === \'tumble\' ? (s.fallCut || 0) : 0`. The cabinet hears money leave: `else if (e.startsWith(\'cut\'))` once, silent at n 0, playing the BANK chord REVERSED (784 first, 660 delay .07, 520 delay .14 — the bank\'s run backwards at bank gain); the HUD renders the red mirror (`sim.cutFlashPts`, `\'#ff6b6b\'`, bank wins the overlap `!bk`); armFall takes `fund = 0` and seeds a two-name line only `if (fund > 0)` — the slice-147 seat shape untouched. RUN_V stays 12',
+        (() => {
+            const cnt = (src, re) => (src.match(re) || []).length
+            const iBail = simSrc148.lastIndexOf('function bail')
+            const bailBody = simSrc148.slice(iBail)
+            const iCut = bailBody.indexOf(CUT148)
+            const iFallByte = bailBody.indexOf('ev(s, `fall:${s.fallRk}`)')
+            const iCutByte = bailBody.indexOf('ev(s, `cut:${cut}`)')
+            const iSaveZero = bailBody.indexOf('s.fallCut = 0')
+            const iSaveEv = bailBody.indexOf("ev(s, 'save')")
+            const cabTone = cabMut148.indexOf("else if (e.startsWith('cut'))")
+            const cutBranch = cabMut148.slice(cabTone, cabMut148.indexOf('\n', cabTone))
+            return cnt(simSrc148, /const cut = Math\.min\(s\.score, Math\.max\(0, Math\.round\(s\.chainPts \* mult\(s\) \* \(rk - 1\)\)\)/g) === 1
+                && cnt(simSrc148, /s\.score -= cut/g) === 1 && cnt(simSrc148, /s\.fallCut = cut/g) === 1
+                && cnt(simSrc148, /lipPay\(s\.y\)/g) === 8
+                && iCut > -1 && bailBody.indexOf('s.chain = []', iCut) > iCut   // own-branch wipe: the bill is read before the line dies (the earlier wipe is the save branch, which pays no bill)
+                && cnt(bailBody, /ev\(s, `cut:\$\{cut\}`\)/g) === 1 && iCutByte > iFallByte
+                && iSaveZero > -1 && iSaveZero < iSaveEv && !/const cut/.test(bailBody.slice(0, iSaveEv))
+                && cnt(simSrc148, /fallCut: 0,/g) === 1 && cnt(simSrc148, /cutFlashT: 0, cutFlashPts: 0,/g) === 1
+                && cnt(simSrc148, /if \(s\.cutFlashT > 0\) s\.cutFlashT -= dt/g) === 1
+                && cnt(simSrc148, /GROUND TAKES \$\{cut\}/g) === 1 && /rk > 1 \? \(cut > 0 \?/.test(simSrc148)
+                && cnt(simSrc148, /bailCut: s\.phase === 'tumble' \? \(s\.fallCut \|\| 0\) : 0,/g) === 1
+                && cnt(cabMut148, /else if \(e\.startsWith\('cut'\)\)/g) === 1 && /if \(n > 0\)/.test(cutBranch)
+                && /playTone\(784/.test(cutBranch) && /playTone\(660, 0\.08, 'square', 0\.08 \* vs, 0\.07\)/.test(cutBranch) && /playTone\(520, 0\.12, 'square', 0\.08 \* vs, 0\.14\)/.test(cutBranch)
+                && /sim\.cutFlashPts/.test(cabMut148) && /'#ff6b6b'/.test(cabMut148) && /const bk = sim\.bankFlashT > 0, ct = !bk && sim\.cutFlashT > 0/.test(cabMut148)
+                && /armFall: \(id, fund = 0\)/.test(cabMut148) && /sim\.chain = \['Kickflip', 'Boardslide'\]; sim\.chainPts \+= 100/.test(cabMut148)
+                && S148.RUN_V === 12
+        })())
+
+    // G2 — the ladder bills by value: the SAME seeded line (100 raw × ×3 = 300
+    // bank-worth) pays (rk − 1)× at the lip's own price, plaza free.
+    ok('#3941 slice 148 the bill climbs by value — the SAME seeded line (chainPts 100, chain of two names \u2192 mult 3, wallet 500) washed off each lip from its own pin: plaza pays EXACTLY 0 (score stays 500 byte-exact — the pre-slice world), the roof pays round(300\u00b7(lipPay(3.22)\u22121)) = 202, the deckedge round(300\u00b7(lipPay(3.92)\u22121)) = 272; the score drop over the crash tick equals the bill to the point, and deckedge > roof > plaza = 0 strictly in the park\'s own money',
+        (() => {
+            const E = (id) => Math.max(0, Math.round(300 * (S148.lipPay(RAILS[ri148(id)].ay + 0.02) - 1)))
+            const pl = crashAt148('plaza'), rf = crashAt148('roof'), de = crashAt148('deckedge')
+            return pl.byte === 'cut:0' && pl.score0 === 500 && pl.score1 === 500
+                && rf.score0 - rf.score1 === E('roof') && rf.score1 === 500 - E('roof') && rf.byte === `cut:${E('roof')}`
+                && de.score0 - de.score1 === E('deckedge') && de.byte === `cut:${E('deckedge')}`
+                && E('deckedge') > E('roof') && E('roof') > 0 && E('plaza') === 0
+        })())
+
+    // G3 — honest money at every edge: floor, kit, wallet, cap, and a line
+    // that was never worth banking pays nothing.
+    ok('#3941 slice 148 honest money all round — the plaza bill is EXACTLY zero even funded (score 500 in, 500 out, byte cut:0, wire silent, pill bare); a SAVE off the deckedge pays nothing: wallet 500 untouched, fallCut 0, bailCut 0, NO cut byte among its events, SAVE text — the kit absorbs the slam AND its bill (slice-20 doctrine extended to money); a POOR wallet clamps: score 10 with the 300-worth line off the deckedge floors at 0 and the bill speaks the clamped 10, not the owed 272 (byte cut:10, pill `GROUND TAKES 10` — read = commit honors the till); the DARE caps: a bare-chain crash (mult 1) at y 50 pays round(100\u00b71\u00b71) = 100 with fall:100 cut:100, never more than a second line; an EMPTY line (chain [], chainPts 0) off the deckedge pays 0 — a fall that killed a line worth nothing bills nothing',
+        (() => {
+            const pl = crashAt148('plaza')
+            const sv = crashAt148('deckedge', { save: 1 })
+            const poor = crashAt148('deckedge', { score: 10 })
+            const cap = crashAt148('plaza', { y: 50, names: 0 })
+            const empty = crashAt148('deckedge', { names: 0, pts: 0 })
+            return pl.score1 === 500 && pl.byte === 'cut:0' && pl.wire0 === 0 && !/GROUND TAKES/.test(pl.msg)
+                && sv.score1 === 500 && sv.fallCut === 0 && sv.wire0 === 0 && sv.byte === null && sv.saveByte && /SAVE/.test(sv.msg)
+                && poor.score1 === 0 && poor.byte === 'cut:10' && poor.wire0 === 10 && poor.msg.includes('GROUND TAKES 10')
+                && cap.byte === 'cut:100' && cap.fallByte === 'fall:100' && cap.score1 === 400
+                && empty.byte === 'cut:0' && empty.score1 === 500
+        })())
+
+    // G4 — read = commit: byte, wire, pill and flash all speak the SAME number
+    // the wallet actually paid, and the wire dies honest on recovery.
+    ok('#3941 slice 148 read = commit — at every funded crash the `cut:<n>` byte, the score drop across the crash tick, the wire bailCut through the tumble, the pill suffix `\u2014 GROUND TAKES <n>` (n > 0) and the red flash\'s number are ONE and the SAME n: roof 202, deckedge 272, clamped poor 10, plaza 0; the wire holds n on every tumble sample and zeroes the tick the rider stands; at plaza and on empty bills the pill wears no suffix and the flash stays dark (cutFlashPts 0)',
+        (() => {
+            const rf = crashAt148('roof'), de = crashAt148('deckedge'), pl = crashAt148('plaza'), poor = crashAt148('deckedge', { score: 10 })
+            const same = (r, n) => r.byte === `cut:${n}` && r.score0 - r.score1 === n && r.wire0 === n
+                && r.samples.length > 10 && r.samples.slice(0, -1).every((v) => v === n) && r.samples.at(-1) === 0
+                && r.flashPts === n && (n > 0 ? r.msg.includes(`\u2014 GROUND TAKES ${n}`) : !/GROUND TAKES/.test(r.msg))
+            return same(rf, 202) && same(de, 272) && same(pl, 0) && same(poor, 10)
+        })())
+
+    // G5 — the daredevil-money invariant: the bill chases ONLY banked lines.
+    // Unfunded falls (a fresh run, an attract ghost, the slice-147 drive) never
+    // pay — so every witness, ghost and searched replay stands byte-exact.
+    ok('#3941 slice 148 the bill chases only banked lines — with an EMPTY till (score 0) the same live line dies unpaid at every lip: plaza, roof and deckedge all byte cut:0, score in and out 0, wire silent, no suffix on the premium pills (\u00d71.7/\u00d71.9 stand from slice 147, the bill clause absent); an unfunded, un-named grind wash (the slice-147 fallDrive shape at drift +0.25) banks nothing (empty chain — bank() early-return) and pays nothing at the crash — the whole slice-147 world is byte-exact on ghosts, attract and the searched line, and only a rider WITH money and a live line meets the tax',
+        (() => {
+            const rf = crashAt148('roof', { score: 0 }), de = crashAt148('deckedge', { score: 0 }), pl = crashAt148('plaza', { score: 0 })
+            const wash = (id) => {
+                const s = S148.makeGame(7, 'run'); s.phase = 'play'
+                const r = RAILS[ri148(id)]
+                s.x = r.ax; s.z = r.az; s.y = r.ay
+                s.grind = { ri: ri148(id), t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                let cutByte = null, score = 0, msg = null
+                for (let k = 0; k < 700; k++) {
+                    S148.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+                    const evs = s.events.slice(); s.events.length = 0
+                    const cb = evs.find((e) => e.startsWith('cut:'))
+                    if (cb) { cutByte = cb; score = s.score; msg = s.msg; break }
+                }
+                return { cutByte, score, msg }
+            }
+            const wRf = wash('roof'), wDe = wash('deckedge')
+            return rf.byte === 'cut:0' && rf.score1 === 0 && rf.wire0 === 0 && !/GROUND TAKES/.test(rf.msg) && /\u00d71\.7/.test(rf.msg)
+                && de.byte === 'cut:0' && de.score1 === 0 && !/GROUND TAKES/.test(de.msg)
+                && pl.byte === 'cut:0' && !/GROUND TAKES/.test(pl.msg)
+                && wRf.cutByte === 'cut:0' && wRf.score === 0 && !/GROUND TAKES/.test(wRf.msg)
+                && wDe.cutByte === 'cut:0' && wDe.score === 0 && !/GROUND TAKES/.test(wDe.msg)
         })())
 }
 
