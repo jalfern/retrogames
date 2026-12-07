@@ -39,6 +39,9 @@ const PitfallGame = () => {
         // has a rhythm — wait for the pause, slip past — instead of a metronome
         // ping-pong. Deterministic: the pause is a fixed tick count, never RNG.
         const SCORP_PAUSE = 24
+        // #5230 item 6 — the cave token: a rare bonus gem deep in the tunnels.
+        // Purely additive: it never touches the 32-treasure escape law.
+        const CAVE_TOKEN_VALUE = 250
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
@@ -132,6 +135,11 @@ const PitfallGame = () => {
         // pool so non-croc screens are unaffected.
         let river = { left: 300, right: 500, width: 200, deep: false }
         let collectedTreasures = new Set()
+        // #5230 item 6 — the cave tokens have their own ledger, deliberately:
+        // the escape bonus counts collectedTreasures.size only, so a gem never
+        // shades the 32-treasure law. Persisted across deaths and screen
+        // reloads, exactly like the treasure guard below.
+        let collectedCaveTokens = new Set()
         // #4995 — the fuse state: ticks spent on the current screen, the
         // screens whose crossing bonus this run has already claimed, and what
         // the last crossing paid (0 when it paid nothing — gates read it right
@@ -991,6 +999,32 @@ const PitfallGame = () => {
             if (t >= 7) return 1
             return (t / 7) * 0.9
         }
+        // #5230 item 6 — the CAVE TOKEN: one rare bonus gem per tunnel screen,
+        // a reason to walk the open edges instead of only crossing them. The
+        // law is a pure function of the screen index — deterministic, and it
+        // never touches the 32-treasure escape law (its own Set, its own value).
+        // A gem lives on a screen only when BOTH hold: the screen has a tunnel
+        // mouth (an open west or east edge — tunnelAt), and the screen is one
+        // of every fourth (i % 4 === 1) — a sparse, findable rhythm, never on
+        // screen 0. The x is the first candidate clear of
+        // every riser column and this room's shaft — same 30px margin the
+        // shaft law uses for its own risers (#5198).
+        const CAVE_TOKEN_XS = [140, 220, 300, 380, 460, 540, 620, 700]
+        const caveTokenAt = (index) => {
+            const i = ((index % 255) + 255) % 255
+            if (i === 0) return null
+            const { west, east } = tunnelAt(i)
+            if (!west && !east) return null
+            if (i % 4 !== 1) return null
+            const bans = []
+            for (const l of caveLedges(i)) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
+            const sx = shaftX(i)
+            if (sx !== null) bans.push(sx)
+            for (const x of CAVE_TOKEN_XS) {
+                if (bans.every((b) => Math.abs(x - b) > 30)) return x
+            }
+            return null
+        }
 
         // ENTITIES (Active per screen)
         let activeObjects = []
@@ -1108,6 +1142,16 @@ const PitfallGame = () => {
                 // #5230 — pauseT starts at 0: the first turnaround is earned,
                 // not pre-charged.
                 objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, spawnX: 200 + (index % 4) * 120, vx: 2, underground: true, pauseT: 0 })
+            }
+
+            // #5230 item 6 — the cave token: one gem on a tunnel screen, under
+            // the same persistence law the treasure wears (a collected gem stays
+            // collected across deaths and screen reloads). Screen 0 is safe twice
+            // over: the law itself excludes it, and the override below reassigns
+            // objects anyway.
+            const tokenX = caveTokenAt(index)
+            if (tokenX !== null && !collectedCaveTokens.has(index)) {
+                objects.push({ type: 'cavetoken', x: tokenX, underground: true })
             }
 
             // #4894 — screen 0 is the way home. The original's screen 1 is plain
@@ -1253,6 +1297,7 @@ const PitfallGame = () => {
             timeLeft = 20 * 60
             gameTime = 0
             collectedTreasures = new Set()
+            collectedCaveTokens = new Set() // #5230 — a fresh run owes no cave tokens
             // #4995 — a fresh run marks the START screen as visited (you're
             // already on it, so crossing into it pays nothing), and the bonus
             // readout clears with the rest of the score.
@@ -2177,6 +2222,19 @@ const PitfallGame = () => {
                         cueBloop()
                     }
                 }
+                // #5230 item 6 — the CAVE TOKEN is taken on the cave floor. The
+                // y-box is intrinsic: the surface line (450) sits 100px off the
+                // cave floor (550), so no surface/underground gate is needed.
+                // It rides its own ledger — the 32-treasure escape law never
+                // sees it — and speaks the treasure's own voice.
+                if (obj.type === 'cavetoken' && !obj.collected) {
+                    if (Math.abs(player.x - obj.x) < 20 && Math.abs(player.y - UNDERGROUND_Y) < 10) {
+                        obj.collected = true
+                        collectedCaveTokens.add(currentScreen)
+                        score += CAVE_TOKEN_VALUE
+                        cueBloop()
+                    }
+                }
             })
 
             // #4995 — CAVE RISERS: the quick-climb columns cut into the shelf
@@ -2879,6 +2937,24 @@ const PitfallGame = () => {
                     const scorpFrame = Math.floor(gameTime / 8) % 2 === 0 ? 'scorpion' : 'scorpion_1'
                     drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.vx < 0)
                 }
+                // #5230 item 6 — the cave token, drawn in code: no sprite. This
+                // stone is ours, cut from three slabs — crown, body, keel — in
+                // the cave's cool blues, sitting on the cave floor with a slow
+                // facet glint so it reads as light, not as a blob.
+                if (obj.type === 'cavetoken' && !obj.collected) {
+                    const gy = UNDERGROUND_Y // the floor line: the gem's bottom
+                    ctx.fillStyle = '#0E7C8C' // keel
+                    ctx.fillRect(obj.x - 7, gy - 7, 14, 7)
+                    ctx.fillRect(obj.x - 3, gy - 3, 6, 3)
+                    ctx.fillStyle = '#19B8CE' // body
+                    ctx.fillRect(obj.x - 11, gy - 16, 22, 9)
+                    ctx.fillStyle = '#5FE3F0' // crown
+                    ctx.fillRect(obj.x - 7, gy - 22, 14, 6)
+                    const facet = Math.floor(gameTime / 10) % 4
+                    const GLINTS = [[-5, -21], [3, -19], [-7, -13], [1, -11]]
+                    ctx.fillStyle = '#FFFFFF'
+                    ctx.fillRect(obj.x + GLINTS[facet][0], gy + GLINTS[facet][1], 3, 3)
+                }
                 // Crocs — #4915: surfaced backs bob at the waterline, sink as
                 // the warning, then leave only ripple rings where they went down.
                 if (obj.type === 'croc') {
@@ -3339,6 +3415,11 @@ const PitfallGame = () => {
             tunnelW: tunnelAt(currentScreen).west,
             tunnelE: tunnelAt(currentScreen).east,
             tunnelDip, // #5230 — frames left in the walk-through dip (0 = off)
+            // #5230 item 6 — the cave token's x (null when this screen has no
+            // gem or it is collected) and the run's gem count, so gates audit
+            // the sparse law and the collection off wire data.
+            caveTokenX: (() => { const o = activeObjects.find(o => o.type === 'cavetoken' && !o.collected); return o ? o.x : null })(),
+            caveTokens: collectedCaveTokens.size,
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
@@ -3376,6 +3457,7 @@ const PitfallGame = () => {
             ledges: caveLedgesArr.map(l => ({ x: l.x, w: l.w, y: l.y, tier: l.tier, riser: l.riser })),
             riser: player.climbRiser ? { x: player.climbRiser.x, topY: player.climbRiser.topY, botY: player.climbRiser.botY } : null,
             hash: fnv([gameTime, score, lives, currentScreen, contractSeed, collectedTreasures.size,
+                collectedCaveTokens.size, // #5230 — the gems ride determinism too
                 escaped ? 1 : 0, timeLeft, roomType, Math.round(player.x), Math.round(player.y),
                 player.state, gameOver ? 1 : 0, crossings, trip // #5035 — the ramp rides determinism too
             ].join('|')),
