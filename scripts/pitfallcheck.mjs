@@ -1141,6 +1141,116 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     await sleep(100)
 }
 
+{ // ------------------------------------------------ #5230 scorpion drama ----
+    // The tunnel's scorpions have a rhythm: at each patrol turnaround the
+    // scorpion freezes for SCORP_PAUSE ticks before reversing, so a crossing
+    // reads "wait for the pause, slip past" instead of a metronome ping-pong.
+    // Pinned: the pause's length (fixed count, inside the issue's 20–30-tick
+    // window), the freeze (x frozen at the wall), the reversal (exactly one
+    // step the other way), determinism (same screen twice → same event), and
+    // the fresh stride (a retry never inherits a charged pause).
+
+    const src5230 = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5230 the pause is a fixed count wired to the turnaround, and its countdown rides the wire',
+        src5230.includes('const SCORP_PAUSE = 24') &&
+        src5230.includes('obj.pauseT = SCORP_PAUSE') &&
+        src5230.includes('scorpPauseTs:'), 'source')
+
+    // Sweep the fixed LFSR: every scorpion screen, and every fresh scene
+    // starts at full stride — x at its fix, pauseT 0 (no pre-charged pause).
+    const sweep = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        const out = []
+        for (let i = 0; i < 26; i++) {
+            g.reset(0); T.warpScreen(i)
+            const s = g.state()
+            if (s.scorpXs.length > 0) out.push({
+                i, room: s.room, sp: s.scorpXs.length, sx: s.scorpSpawnXs[0],
+                fresh: s.scorpXs.every((x, k) => x === s.scorpSpawnXs[k]) &&
+                       s.scorpPauseTs.every(p => p === 0),
+            })
+        }
+        return out
+    })
+    r.check('#5230 every scorpion screen stamps a fresh stride — spawn fixed, pauseT 0',
+        sweep.length > 0 && sweep.every(f => f.fresh), JSON.stringify(sweep.slice(0, 4)))
+
+    // Drive a scorpion screen to its first turnaround: per-tick (x, pauseT).
+    const capture = (i) => page.evaluate((i) => {
+        const g = window.__game, T = window.__pitfallTest
+        g.reset(0); T.warpScreen(i)
+        const samples = []
+        for (let n = 0; n < 430; n++) {
+            g.step({})
+            const s = g.state()
+            if (s.pstate === 'dead') break
+            samples.push({ x: s.scorpXs[0], p: s.scorpPauseTs[0] })
+        }
+        return samples
+    }, i)
+    const findEvent = (sm) => {
+        for (let k = 1; k < sm.length; k++) {
+            if (sm[k].p === 24 && sm[k - 1].p === 0) return k
+        }
+        return -1
+    }
+    // Fastest turnaround first (the east-most spawn reaches the wall soonest).
+    let samples = [], ev = -1, usedScreen = null
+    for (const f of [...sweep].sort((a, b) => b.sx - a.sx)) {
+        samples = await capture(f.i)
+        ev = findEvent(samples)
+        if (ev > 0) { usedScreen = f.i; break }
+    }
+    r.check('#5230 a turnaround fires on a scorpion screen (the pause arrives from a live patrol)',
+        ev > 0, `screen=${usedScreen} samples=${samples.length}`)
+
+    // The countdown: 24 exactly — p runs 24, 23, … 1, 0 over the freeze, and
+    // the frozen run sits inside the issue's 20–30-tick rhythm window.
+    let countdown = ev > 0
+    for (let k = 1; k <= 24 && countdown; k++) {
+        if (!samples[ev + k] || samples[ev + k].p !== 24 - k) countdown = false
+    }
+    let runLen = 0
+    for (let k = ev; k < samples.length && samples[k].p > 0; k++) runLen++
+    r.check('#5230 the freeze counts down 24→0 exactly and lasts the rhythm window (20–30 ticks)',
+        countdown && runLen === 24 && runLen >= 20 && runLen <= 30,
+        `ev=${ev} runLen=${runLen} tail=${JSON.stringify(samples.slice(Math.max(0, ev - 1), ev + 26).map(s => s.p))}`)
+
+    // The freeze: x does not budge for the whole pause, and it froze AT the
+    // wall — a turnaround pause, not a stray stop mid-tunnel.
+    const edgeX = ev > 0 ? samples[ev].x : null
+    let frozen = ev > 0
+    for (let k = 1; k <= 24 && frozen; k++) {
+        if (!samples[ev + k] || samples[ev + k].x !== edgeX) frozen = false
+    }
+    const atWall = edgeX !== null && ((edgeX > 768 && edgeX < 776) || (edgeX > 24 && edgeX < 32))
+    r.check('#5230 the scorpion freezes at the wall for the whole pause — the drama is the turnaround',
+        frozen && atWall, `edgeX=${edgeX}`)
+
+    // The reversal: one step the other way once the countdown ends — the
+    // pause ends in motion, never in a second freeze or a skipped flip.
+    let reversed = false
+    if (ev > 0 && ev + 25 < samples.length) {
+        const approach = samples[ev].x - samples[ev - 1].x
+        const after = samples[ev + 25].x - samples[ev + 24].x
+        reversed = approach !== 0 && after === -approach
+    }
+    r.check('#5230 the pause ends in exactly one reversed step — the rhythm carries on',
+        reversed, `ev=${ev} edgeX=${edgeX} next=${ev > 0 && ev + 25 < samples.length ? samples[ev + 25].x : null}`)
+
+    // Determinism: the same screen twice gives the same event tick and the
+    // same wall — the rhythm is a law of the screen, not of the run.
+    if (usedScreen !== null) {
+        const again = await capture(usedScreen)
+        const ev2 = findEvent(again)
+        r.check('#5230 the turnaround is deterministic — same screen, same event, same wall',
+            ev2 === ev && again[ev2] && again[ev2].x === edgeX,
+            `ev=${ev} ev2=${ev2}`)
+    } else {
+        r.check('#5230 the turnaround is deterministic — same screen, same event, same wall', false, 'no screen captured')
+    }
+}
+
 { // ------------------------------------------------ alligator cavern (#4930) ----
     // Screen 0's underground: the cave river whose only dry ground is gator
     // backs, and the quick-climb on the far bank up through the canopy. The
