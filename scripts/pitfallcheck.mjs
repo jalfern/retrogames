@@ -2156,6 +2156,30 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             back.every((q) => q.x === 10) && hops[0] && seq.every((q) => q.x === 790),
             JSON.stringify({ eastArrivals: back.map((q) => q.x), westArrival: seq.map((q) => q.x) }))
 
+        // #5230 — the walk-through dips: crossing a tunnel mouth darkens the
+        // frame for a beat instead of snapping at the edge. Plain walks (no
+        // hop) stay grounded at the mouth, so the dip is deterministic.
+        T.warpScreen(9); T.warpTo(60, 550)
+        const dipW = walkWestPlain(9)
+        ok('#5230 a west tunnel crossing dips the frame: arrival dark, lives kept',
+            dipW.screen === 8 && dipW.tunnelDip === 12 && dipW.lives === 3,
+            JSON.stringify({ screen: dipW.screen, dip: dipW.tunnelDip, lives: dipW.lives }))
+        // The dip decays one frame at a time — 11, 10, … 0 — and keeps decaying
+        // through a death (a passage cue, not a state gate).
+        const dipDecay = []
+        for (let i = 0; i < 14; i++) { g.step({}); dipDecay.push(S().tunnelDip) }
+        ok('#5230 the dip decays one frame at a time down to zero',
+            dipDecay.every((v, i) => v === Math.max(0, 11 - i)),
+            JSON.stringify(dipDecay))
+        // East too: reset first (warpScreen keeps lives/pstate), then walk east
+        // out of screen 9's east mouth — the round-trip above proves it exists.
+        g.reset(3)
+        T.warpScreen(9); T.warpTo(740, 550)
+        const dipE = walkEastPlain(9)
+        ok('#5230 an east tunnel crossing dips the frame too',
+            dipE.screen === 10 && dipE.tunnelDip === 12 && dipE.lives === 3,
+            JSON.stringify({ screen: dipE.screen, dip: dipE.tunnelDip, lives: dipE.lives }))
+
         // The hop east too: screen 1 is a pit room (no scorpion to disturb the
         // plain walk), its east edge faces open rooms — still hops three,
         // landing on 4. Pit edges hop in both directions, whatever faces them.
@@ -2163,6 +2187,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         const at4 = walkEastPlain(1)
         ok('#5213 a pit room still hops east too: screen 1\'s east edge lands on 4',
             at4.screen === 4 && at4.lives === 3, JSON.stringify({ screen: at4.screen, lives: at4.lives }))
+        // The hop crossing does NOT dip — the dip is the tunnel walk's cue alone
+        // (the ~75-step walk also burns any stale dip, so this reads 0 either way).
+        ok('#5230 the hop crossing does not dip: the dark frame belongs to tunnel walks alone',
+            at4.tunnelDip === 0, JSON.stringify({ dip: at4.tunnelDip }))
 
         window.__tunnelStage = pickW !== null && at9.screen === 9 ? pickW : null
         return out
@@ -2178,6 +2206,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcT.includes('tunnelW: tunnelAt(currentScreen).west'))
     r.check('#5213 the mouths are drawn and named: dark arch with lintel, lip and TUNNEL signs',
         srcT.includes("ctx.fillText('TUNNEL W'") && srcT.includes("ctx.fillText('TUNNEL E'"))
+    r.check('#5230 the dip is the law\'s shadow: both tunnel branches set it, the decay runs every frame, the wire exposes it',
+        (srcT.match(/tunnelDip = TUNNEL_DIP/g) || []).length === 2 &&
+        srcT.includes('if (tunnelDip > 0) tunnelDip--') &&
+        srcT.includes('tunnelDip,'))
 }
 
 { // #5213 — the human path: real ArrowLeft walks a tunnel (the driven legs ran
@@ -2406,6 +2438,18 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             "ctx.fillText('TUNNEL W',",
             "ctx.fillText('TUNNEL',"],
+        ['#5230 the dip never fires: the crossing snaps at the edge like before',
+            GAME_FILE,
+            'tunnelDip = TUNNEL_DIP',
+            'tunnelDip = 0'],
+        ['#5230 the dip never decays: one crossing leaves the frame dark forever',
+            GAME_FILE,
+            'if (tunnelDip > 0) tunnelDip--',
+            'if (tunnelDip > 0) tunnelDip++'],
+        ['#5230 the hop gets the dip too: the pit crossing darkens like a tunnel',
+            GAME_FILE,
+            'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut',
+            'step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut\n                    if (step === 3) tunnelDip = TUNNEL_DIP'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

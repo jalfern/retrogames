@@ -30,6 +30,10 @@ const PitfallGame = () => {
         const SCREEN_HEIGHT = 600
         const GROUND_Y = 450
         const UNDERGROUND_Y = 550
+        // #5230 — the walk-through dip: a tunnel crossing dips the frame dark for
+        // a beat instead of snapping at the edge. Purely visual — the crossing's
+        // law (tunnelAt, step) is untouched.
+        const TUNNEL_DIP = 12
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
@@ -974,10 +978,19 @@ const PitfallGame = () => {
             const i = ((index % 255) + 255) % 255
             return { west: sceneOpen(i) && sceneOpen(i - 1), east: sceneOpen(i) && sceneOpen(i + 1) }
         }
+        // #5230 — the dip's alpha curve: t counts down from TUNNEL_DIP; a quick
+        // rise to full dark, a short hold, then a fade. 0 = no dip.
+        const tunnelDipAlpha = (t) => {
+            if (t <= 0) return 0
+            if (t >= 10) return 0.75 + (TUNNEL_DIP - t) * 0.125 // 12→0.75, 11→0.875, 10→1
+            if (t >= 7) return 1
+            return (t / 7) * 0.9
+        }
 
         // ENTITIES (Active per screen)
         let activeObjects = []
         let caveLedgesArr = [] // #4995 — this screen's cave shelves (empty on screen 0 and croc rooms)
+        let tunnelDip = 0 // #5230 — frames left in the tunnel-crossing dark dip (0 = off)
 
         const loadScreen = (index) => {
             // Wrap around 255-screen LFSR cycle
@@ -1227,6 +1240,7 @@ const PitfallGame = () => {
             lives = 3
             score = 2000
             scoreFlash = 0 // #4964 — a fresh run starts with a clean readout
+            tunnelDip = 0 // #5230 — a stale dip never leaks across a reset
             scorePops = []
             goalCardT = 0 // #4964 — the goal card window restarts with the run
             timeLeft = 20 * 60
@@ -1307,6 +1321,9 @@ const PitfallGame = () => {
             // #4964 — drain feedback runs every frame, death included: the
             // flash expires and the floating deductions rise and fade.
             if (scoreFlash > 0) scoreFlash--
+            // #5230 — the dip decays every frame, death included: it's a passage
+            // cue, not a state gate.
+            if (tunnelDip > 0) tunnelDip--
             if (scorePops.length) {
                 scorePops.forEach(p => p.t--)
                 scorePops = scorePops.filter(p => p.t > 0)
@@ -2272,7 +2289,10 @@ const PitfallGame = () => {
                 // screen — the original's cave walk; a wall edge keeps the #4930 hop.
                 if (player.y > UNDERGROUND_Y - 20) {
                     step = tunnelAt(currentScreen).east ? 1 : 3 // Underground Shortcut
-                    if (step === 1) audioController.playSweep(220, 130, 0.12, 'triangle', 0.06) // the tunnel's low breath
+                    if (step === 1) {
+                        tunnelDip = TUNNEL_DIP // #5230 — the walk-through dips the frame dark
+                        audioController.playSweep(220, 130, 0.12, 'triangle', 0.06) // the tunnel's low breath
+                    }
                 }
                 payCrossing(currentScreen + step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen + step)
@@ -2283,7 +2303,10 @@ const PitfallGame = () => {
                 let step = 1
                 if (player.y > UNDERGROUND_Y - 20) { // #5213 — see the east branch
                     step = tunnelAt(currentScreen).west ? 1 : 3 // Underground Shortcut
-                    if (step === 1) audioController.playSweep(220, 130, 0.12, 'triangle', 0.06)
+                    if (step === 1) {
+                        tunnelDip = TUNNEL_DIP // #5230 — see the east branch
+                        audioController.playSweep(220, 130, 0.12, 'triangle', 0.06)
+                    }
                 }
                 payCrossing(currentScreen - step) // #4995 — pay the border BEFORE the fuse resets
                 loadScreen(currentScreen - step)
@@ -3198,6 +3221,14 @@ const PitfallGame = () => {
                 ctx.textAlign = 'start'
             }
 
+            // #5230 — the walk-through dip darkens the whole frame (HUD included)
+            // for a beat after a tunnel crossing. Virtual coords: the translate/
+            // scale and clip are already applied; the letterbox is pre-filled black.
+            if (tunnelDip > 0) {
+                ctx.fillStyle = `rgba(0,0,0,${tunnelDipAlpha(tunnelDip)})`
+                ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT)
+            }
+
             ctx.restore()
         }
 
@@ -3279,6 +3310,7 @@ const PitfallGame = () => {
             // law off wire data instead of re-rolling the LFSR blind.
             tunnelW: tunnelAt(currentScreen).west,
             tunnelE: tunnelAt(currentScreen).east,
+            tunnelDip, // #5230 — frames left in the walk-through dip (0 = off)
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
