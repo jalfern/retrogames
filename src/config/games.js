@@ -1553,6 +1553,10 @@ export const GAMES = [
         added: '2026-11-20',
         visibility: 'public',
         tapStart: true,
+        // #5403 art pass — the VULKAN weapon-status strip owns the canvas bottom; the
+        // shared JALFERN.COM footer painted over it in attract and play (Garden Guard
+        // #4495 precedent), so the entry opts out.
+        footer: 'none',
         component: RTypeGame,
         label: 'R-TYPE',
         theme: 'dark',
