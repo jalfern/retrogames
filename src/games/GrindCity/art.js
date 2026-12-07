@@ -1041,6 +1041,24 @@ export function nolliePose(p) {
     return { pitch: -NOLLIE_DIP * k, lean: NOLLIE_LOAD * k, crouch: NOLLIE_CROUCH * k }
 }
 
+// ── #3941 slice 139 — THE LONG CROUCH: the aero silhouette ─────────────────
+// The verb is the sim's (`input.down` committed on a fast flat, CROUCH_MIN);
+// this is its body. The cabinet feeds the eased twin of the same gate (0..1),
+// and ONE pure function writes the whole silhouette: knees and hips fold deeper,
+// the chest comes over the deck, both arms sweep back along the body and the
+// elbows come in off the wind. Every channel is a constant times `low`, so the
+// shape is monotonic by construction — grindcheck pins that rather than trusting
+// a screenshot.
+export const CROUCH_POSE = 0.26    // extra knee/hip fold at full commit
+export const CROUCH_TORSO = 0.30   // chest over the deck at full commit
+export const CROUCH_ARM = 0.55     // both arms sweep back at full commit
+export const CROUCH_PINCH = 0.20   // elbows in off the wind
+export function crouchPose(low) {
+    if (!(low > 0)) return null
+    const k = Math.min(1, low)
+    return { crouch: CROUCH_POSE * k, lean: CROUCH_TORSO * k, arm: -CROUCH_ARM * k, pinch: -CROUCH_PINCH * k }
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
@@ -1049,7 +1067,7 @@ export function nolliePose(p) {
  *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
  *  byte-exact. `nose` (#5037) is nollieNose's flip progress while the air
  *  carries the nollie stamp — 0 keeps every old pose byte-exact. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0) {
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1158,6 +1176,11 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // express it; the deck pitch writes raw, exactly like deckFlip and wreck.
     const np = nose > 0 && s.air ? nolliePose(nose) : null
     if (np) lean += np.lean
+    // #3941 slice 139 — THE LONG CROUCH silhouette: the cabinet's eased twin of
+    // the sim's flat/fast ↓ gate. Grounded by construction (the cab never arms
+    // it airborne), so it can never fight an air pose or the tumble.
+    const cp = crouchPose(low)
+    if (cp) lean += cp.lean
     // ── slice 12: wind targets. Style channels the ease blends, in order:
     // [deckTilt, deckRoll, crouch+ tuck, torsoLean, armRx0, armRx1, armRz0,
     // armRz1, armPy0, armPy1]. deckFlip/twist/sway stay raw (they ride the
@@ -1169,7 +1192,10 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     if (hug) { rx[lead] = -0.55; rx[trail] = -0.55 }    // flips pull the arms over the knees
     if (hands & 1) { rz[lead] = 2.1; py[lead] = 0.42; if (swing) rx[lead] = swing }
     if (hands & 2) { rz[trail] = 2.1; py[trail] = 0.42; if (swing) rx[trail] = swing }
-    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them
+    // slice 139: committed low, both arms sweep back together and the elbows
+    // come in — one symmetric pair, so the silhouette never reads as a grab.
+    if (cp && s.phase !== 'tumble') { rx[0] += cp.arm; rx[1] += cp.arm; rz[0] += cp.pinch; rz[1] += cp.pinch }
+    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0) + (cp ? cp.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them; slice 139 the crouch folds deeper
     const T = [deckTilt, deckRoll, c, lean, rx[0], rx[1], rz[0], rz[1], py[0], py[1]]
     const key = poseKeyOf(s)
     let pw = rig.pw

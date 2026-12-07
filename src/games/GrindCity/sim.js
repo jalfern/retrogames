@@ -45,6 +45,27 @@ const ROLL = 0.0225            // rolling resistance, fraction/s (halved — #34
 export const CARVE = 0.05      // carve drag per |turn|·speed (halved — #3406 carve residual, slice 33)
 const PUSH_GAIN = 1.0         // m/s per second of kick-push (pump is 1.15 — pumping a transition is stronger than kicking flat ground)
 export const PUSH_CAP = 6.5   // m/s ceiling of a standing push (exported: the cabinet's push sfx reads the same number the sim gates by)
+// ── THE LONG CROUCH (#3941 slice 139) ──────────────────────────────────────
+// Slices 31 and 33 took the plaza's parasitic drag down for everyone (#3406's
+// "inherent momentum"). This slice hands the REST of it to the rider as a verb:
+// hold ↓ on a fast flat and the board commits low — the two losses (CARVE burn
+// and ROLL) are multiplied by ONE factor, CROUCH_KEEP. That is the whole law,
+// and it is honest by construction: there is no `s.speed +=` anywhere in the
+// verb, so a crouch can never add a metre per second, can never outrun MAXV,
+// and has no bank/forfeit ledger to keep — unlike the manual rung (slice 135),
+// the only exit kick in the game, it is untouched here.
+// What the posture COSTS is physics, not a tax bolted on: committed low, the
+// trucks are loaded and the board tracks WIDE (CROUCH_STEER). And the one climb
+// this domain can meet — the push, the other flat-ground verb — is forfeited:
+// the legs hold the pose or they drive, never both (CROUCH_MIN sits INSIDE the
+// push band, below PUSH_CAP, so the fork is real and reachable, and above the
+// cap the crouch is the only verb left: exactly the stretch of ground where the
+// kick gives up and #3406's stall used to live). The pump is a transition verb
+// (slope > 0.18 ⇒ gm ≥ 0.18 ⇒ this gate is structurally shut there), so the
+// crouch never touches a pump line — that is why the pipe pins stand.
+export const CROUCH_KEEP = 0.35   // the two drag losses × this while committed
+export const CROUCH_STEER = 0.55  // steering authority × this — low and steady tracks wide
+export const CROUCH_MIN = 5.5     // m/s — inside the push band, so driving and holding are a real fork; the cruise floor (2.2) is far below
 const OLLIE_VY = 4.6
 // WALL PLANT (#3941 slice 35 — the walls get a verb): drive INTO a steep wall
 // and press A. The board plants and converts the CLIMB you were carrying
@@ -1246,20 +1267,37 @@ export function step(s, input, dt = 1 / 60) {
     const slope = g.gx * fx + g.gz * fz
     s.lastSlope = slope
     const gm = Math.hypot(g.gx, g.gz)
+    // THE LONG CROUCH (#3941 slice 139): ↓ commits the posture on the fast
+    // flats. Grounded (grind and stall returned above), not mid-manual (the
+    // manual block falls through to here), flat by the sim's own bound (0.18,
+    // the same literal the pump/push gates spell), and above CROUCH_MIN. No
+    // state, no edge flag — a pure function of this tick, like the push it
+    // shares the crouch key with.
+    const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN
+    const keep = crouch ? CROUCH_KEEP : 1
     s.speed -= G * slope * dt
     // pump: crouch on a transition adds speed (THPS pumping); a rig's roll
     // multiplier (#3941 slice 20) rides that same gain — nicer wheels roll.
+    // Untouched by slice 139: slope > 0.18 forces gm ≥ 0.18, so the long
+    // crouch's flat gate is shut wherever the pump lives — the two verbs can
+    // never meet, and no pump line needed re-grounding.
     if (b && slope > 0.18 && s.speed < MAXV) s.speed += PUMP_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
     // push off (#3941 slice 29): flat ground only (gm < 0.18 ⇒ slope ≤ gm <
     // 0.18 ⇒ the pump gate above never fires the same tick — one crouch, one
-    // verb), never mid-manual, capped at PUSH_CAP.
-    if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP) s.speed += PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
+    // verb), never mid-manual, capped at PUSH_CAP. Slice 139 adds the
+    // commitment term: legs that hold the long crouch cannot also kick, so
+    // inside the band CROUCH_MIN…PUSH_CAP the rider picks one.
+    if (b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP && !crouch) s.speed += PUSH_GAIN * (1 + s.rig.roll * RIG_ROLL) * dt
     // carve drag + rolling resistance — slice 29 carries momentum (ROLL/CARVE
     // gentler; the fast line between features is now the line's own).
-    const turn = steer * TURN * dt * (0.55 + Math.min(1, s.speed / 6) * 0.45)
+    // Slice 139: committed low, BOTH losses shrink by the one factor `keep`,
+    // and the trucks stop flicking — the authority term rides the same gate, so
+    // the steer the rider asks for and the burn it prices are always the same
+    // turn. Nothing here adds speed; the verb only ever refuses a loss.
+    const turn = steer * TURN * dt * (0.55 + Math.min(1, s.speed / 6) * 0.45) * (crouch ? CROUCH_STEER : 1)
     s.heading += turn
-    s.speed -= Math.abs(turn) * Math.min(s.speed, 8) * CARVE
-    s.speed -= s.speed * ROLL * dt
+    s.speed -= Math.abs(turn) * Math.min(s.speed, 8) * CARVE * keep
+    s.speed -= s.speed * ROLL * dt * keep
     s.speed = Math.max(0, Math.min(MAXV, s.speed))
 
     // an inherent cruise floor: gentle ground never hard-sticks — a slow
