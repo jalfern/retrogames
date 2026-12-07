@@ -280,6 +280,16 @@ const MetroidGame = () => {
                     // variant pick: speck hash rotated by position so adjacent
                     // tiles rarely repeat; deterministic, no Math.random
                     ctx.drawImage(rockTiles()[(speck(tx + 3, ty + 5) * 4) | 0], px, py)
+                    // row-level strata (#5409): one dithered band per rock row,
+                    // continuous across neighbouring tiles, so the mass reads as
+                    // sedimentary rock instead of isolated per-tile patches
+                    if (speck(17, ty * 13 + 5) > 0.55) {
+                        const b = 4 + ((speck(3, ty * 29 + 7) * 8) | 0)
+                        ctx.fillStyle = '#243252'
+                        for (let x = 0; x < TS; x++) if (speck(tx * 31 + x, b) > 0.45) ctx.fillRect(px + x, py + b, 1, 1)
+                        ctx.fillStyle = '#19243c'
+                        for (let x = 1; x < TS; x += 2) if (speck(tx * 13 + x, b + 3) > 0.6) ctx.fillRect(px + x, py + b + 1, 1, 1)
+                    }
                     // rare hairline crack
                     if (speck(tx + 5, ty + 2) > 0.85) {
                         ctx.fillStyle = '#121a2e'
@@ -287,22 +297,44 @@ const MetroidGame = () => {
                         ctx.fillRect(px + 5, py + 7, 1, 3)
                         ctx.fillRect(px + 6, py + 10, 1, 3)
                     }
-                    // lit top edge where the tile faces open air (platform read)
-                    if (openTop) {
-                        ctx.fillStyle = '#31405e'
-                        ctx.fillRect(px, py, TS, 2)
-                        ctx.fillStyle = '#26334e'
-                        ctx.fillRect(px, py + 2, TS, 1)
+                    // mortar seams only between rock tiles (brick language), but
+                    // staggered so the mass never reads as graph paper (#5409:
+                    // full-length seams on BOTH axes did). Beds stay long runs
+                    // with rare chip gaps; head joints are half-height and
+                    // alternate by row parity, so no vertical line runs true.
+                    ctx.fillStyle = '#141d31'
+                    if (!openR) {
+                        const top = (ty & 1) ? 8 : 0
+                        if (speck(tx * 7 + 1, ty * 3 + 1) > 0.14) ctx.fillRect(px + TS - 1, py + top, 1, 8)
+                    }
+                    if (!openBot) {
+                        if (speck(tx * 3 + 1, ty * 7 + 1) > 0.86) {
+                            ctx.fillRect(px, py + TS - 1, 6, 1)
+                            ctx.fillRect(px + 10, py + TS - 1, 6, 1)
+                        } else ctx.fillRect(px, py + TS - 1, TS, 1)
                     }
                     // dark outline on air-facing sides; shadow under ledges
                     ctx.fillStyle = '#101828'
                     if (openBot) ctx.fillRect(px, py + TS - 2, TS, 2)
                     if (openL) ctx.fillRect(px, py, 1, TS)
                     if (openR) ctx.fillRect(px + TS - 1, py, 1, TS)
-                    // mortar seams only between rock tiles (brick language)
-                    ctx.fillStyle = '#141d31'
-                    if (!openR) ctx.fillRect(px + TS - 1, py, 1, TS)
-                    if (!openBot) ctx.fillRect(px, py + TS - 1, TS, 1)
+                    // lit top edge where the tile faces open air (platform read):
+                    // per-column highlight height + rare chip bite, so a ledge
+                    // reads as broken rock, not a ruler line (#5409)
+                    if (openTop) {
+                        for (let x = 0; x < TS; x++) {
+                            if (speck(tx * 5 + x, ty + 11) > 0.88) {
+                                ctx.fillStyle = '#101828'
+                                ctx.fillRect(px + x, py, 1, 2)
+                                continue
+                            }
+                            const h = 1 + (speck(tx * 3 + x, ty + 7) > 0.6 ? 1 : 0)
+                            ctx.fillStyle = '#31405e'
+                            ctx.fillRect(px + x, py, 1, h)
+                            ctx.fillStyle = '#26334e'
+                            ctx.fillRect(px + x, py + h, 1, 1)
+                        }
+                    }
                 } else if (t === SPIKE) {
                     ctx.fillStyle = '#38111a'
                     ctx.fillRect(px, py + TS - 5, TS, 5)
