@@ -1,90 +1,96 @@
-# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 132 — RUNG: the ladder teaches its own climb, live)
+# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 133 — RUNG teaches from the plate, live)
 
-SHIPPED THIS SESSION: **#3941 slice 132 — TEACH THE RUNG** — PR #5184
-(`forge/grind-manual-coach`) squash-merged at `fb4f086`, live at
+SHIPPED THIS SESSION: **#3941 slice 133 — TEACH FROM THE PLATE** — PR #5196
+(`forge/grind-teach-v11`) squash-merged at `a81199a`, live at
 https://www.jalfern.com/retrogames/grind-city. Warden TARGET #3941 (claim
 answered "already yours"). #3941 stays OPEN per its multi-stage plan.
 
 ## What shipped
-1. **Thirteenth coach beat, RUNG** (live-only): once a rung is rung, the chip
-   says `HELD STEER CLIMBS — MANUAL 720!`. Gate = the sim's extend law verbatim
-   (hold alive, |target| < 720) narrowed to the climb (|target| ≥ 360). The
-   fresh ask still answers `manspin` — slice-39's window stays whole.
-2. **Read = commit at both ends**: chip opens only while a held steer still
-   buys the next half-turn; dies at released/reversed steer AND at the ceiling
-   its own text names (browser leg watches it dead AT target 720 while the
-   board is still turning). Retires on the PAID rung wire `^trick:Manual\d{3}:`
-   — plain Manual matches nothing, a bail pays nothing and re-arms the beat.
-3. **Zero sim change**: RUN_V 11; v0 19530@t1035, v2 Manual ALONE@t366
-   (20250@t1231), v11 Manual720 ALONE@t461 (20652@t1582) byte-exact. Card
-   sets + teachOn roster byte-frozen; pickDemo refuses the beat; store codec
-   carries `rung` additively; cabinet closer mirrors the gate to
-   `MANUAL_SPIN_MAX` so chip and law can't disagree.
-4. **`grindcheck` 946 → 953** all green: structure (join-last seat, gate
-   between manspin and flip in pickHint, words re-derived from
-   `manualSpinName`), truth-table (360/540 both signs → rung; 180/arm-only/
-   released/cap/junk/spent → silence; manspin priority), card/store honesty,
-   driven (seed 7 v11: window >0 ticks mid-ladder, cap occurs with gate shut,
-   window closes BEFORE the bank, retire key fires on Manual720 not Manual).
-   Mutants `rungdeaf`, `rungwire`, `rungcap` each die EXACTLY one red. Old
-   coach rosters/seats amended honestly (slice-12/39/43/45 laws).
-5. **Browser**: `grindrungcoach` (new) 3/3 — real keys climb to the ceiling,
-   chip text/op/rung identity sampled between the rungs, dead at the cap,
-   MANUAL 720! shout, `rung:1` in the store, second steered manual teaches
-   nothing more. Adjacent: grindmanualshout 4/4, grindmanspin 6/6,
-   grindflipcoach 5/5 (one sanctioned rerun after a flaked arm).
+1. **The RUNG loop teaches its own climb** (attract): `teachOn` gains
+   `attractV === 11` at BOTH sites (chip gate + world-clock block — lit/floor/
+   mercy must ride world seconds), and `LOOP_EXTRA` grows `11: ['rung']` join-
+   last. v11 rides v2's drain + WP legs (pump/pop/grab/push real) AND the
+   ladder, so the promise is exact. A visitor who touches nothing learns the
+   climb where it is performed.
+2. **The pick law** (the load-bearing choice): slice-132's rung gate sits below
+   manspin's; manspin is live-only, so priority would starve the lesson on the
+   plate forever. `pickDemo` now stands an honest climb as manspin's
+   demonstration FOR THE PICK (`extra ∋ rung ⇒ f.manspin=1`). `pickHint`
+   untouched — slice-132's truth table stands verbatim.
+3. **Paid-wire retire on the plate**: the rung wire became
+   `markBeat('rung'); demoMark('rung')` (each self-gates its mode — store and
+   visit mask never cross); the demo chip got a mirror closer identical to the
+   live one, down to the sim's `MANUAL_SPIN_MAX`. Card stays seven words —
+   RUNG is a chip, not a word.
+4. **Zero sim change**: RUN_V 11; v0 19530@t1035, v2 Manual ALONE@t366
+   (20250@t1231), v11 Manual720 ALONE@t461 (20652@t1582) byte-exact; planner
+   untouched AND now pinned coach-blind.
+5. **`grindcheck` 953 → 957** all green: structure (roster v11 exactly twice,
+   key joins last, mirror closers spelled identically), pick truth-table
+   (fresh-climb rung at 360/540 both signs; 180/cap/released/junk/spent
+   silent; v2's extra and empty extra refuse; pump still rides v11), wire+card
+   honesty + solitude, driven seed 7 mirrored tick-for-tick (window mid-ladder,
+   cap dead, closes before the bank, second-loop answers exactly what the mask
+   law says: re-arm while unreadable, quiet once read). Old pins amended
+   honestly (slice-14/15/30 promise law fifth verb; slice-132 "no loop promises
+   it" rewritten — v2-refusal clause stands; rungwire re-keyed to the braced
+   pair). Mutants `rungteach`/`rungmask`/`rungpend` each die EXACTLY one red.
+6. **Browser**: `grindrungteach` (new) 4/4 FIRST pass — keys untouched on
+   `?seed=7&style=11`: LOOP 1/12 · RUNG, chip up mid-climb naming 360/540,
+   dead at 720, MANUAL 720! shout, `demo.seen.rung` set, store silent,
+   manspin never speaks on the plate. Adjacent: grindrungcoach 3/3,
+   grindrunghout 4/4, grindmanualshout 4/4, grindmanspin 6/6, grindflipcoach
+   5/5 (one sanctioned rerun of the known-flaky arms).
 
 ## Gates (all proven this session, same head)
-grindcheck 953 ALL GREEN; three mutants die exactly one red each;
-grindrungcoach 3/3; eslint clean on touched files; lint:mario/fps/ai rc 0
-(only the pre-existing Zork warning); build green; prod chunk
-`GrindCity-CN0jYo-6.js` verified via www.jalfern.com to carry
-`HELD STEER CLIMBS`.
+grindcheck 957 ALL GREEN; three new mutants die exactly one red each + six
+older rung/teach mutants re-proven; grindrungteach 4/4; eslint clean on
+touched files; lint:mario/fps/ai rc 0 (only the pre-existing Zork warning);
+build green; prod chunk `GrindCity-CLpDSkbH.js` verified via www.jalfern.com
+to carry `11:["rung"]`.
 
 ## What's playable right now
-- https://www.jalfern.com/retrogames/grind-city — steer a manual into the
-  ladder and the coach teaches the climb to 720; once learned it stays quiet.
-  Every twelfth idle loop (?style=11) still demos the whole rung itself.
+- https://www.jalfern.com/retrogames/grind-city — idle and the twelfth loop
+  teaches the ladder climb mid-climb; `?style=11` jumps straight to it. Once
+  the loop banks its rung the lesson retires for the visit.
 - Boulder Dash walls between the rails at ≥1200px (slot b, #5160).
 
 ## Next slot-a session starts here
 1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0
    at hand-off; red main outranks the ladder (rule 5a).
 2. #3941 remains the flagship TARGET if the warden re-points it. README
-   slice-132 honest gaps, in order: (a) teach-from-v11 — v11 rides the climb
-   but teachOn stays byte-frozen at v0/v2/v4/v5; extending teaching to RUNG
-   re-opens LOOP_EXTRA + the card tally (real follow-up, pairs the demo with
-   the coach); (b) the tighter rung-demo line (slice 131's ~550-tick donut —
-   pop earlier/steer later brings the rung inside the first 15 s). Big Air
-   mid-band + human reachability are QA's (#5164 building-qa — builders never
-   take it); #5170 is lane:qa too.
+   slice-133 honest gaps, in order: (a) the tighter rung-demo line (slice 131's
+   ~550-tick donut — pop earlier/steer later brings the rung inside the first
+   15 s); (b) the climb window (~54 t) sits just under the chip's 1.03 s text
+   floor, so the owed-beat mask re-arms the lesson every visit — shortening the
+   text or widening the climb is a small taste call (candidates for jonq);
+   human reachability of the ceiling + Big Air mid-band are QA's (#5164 —
+   builders never take it); #5170 is lane:qa too.
 3. If #3941 is not re-pointed: fresh ladder, then never-dry flagship/weakest
    stage per FORGE.md.
 
 ## Open questions (links only, #605)
 - #5070 AWAITING (lane:games, deadline 12-08) — not re-asked; default stands.
 - #5019 AWAITING (lane:qa) — not ours.
-- No new questions filed (nothing taste/priority-level came up).
+- No new questions filed (nothing taste/priority-level was blocking; the
+  text-floor re-arm note above is a candidate if a future slice wants it).
 
 ## Housekeeping
 - Port :5173 used this session — stopped via scripts/devstop.sh (never pkill -f).
-- Worktree ~/Dev/retrogames-forge-grind-manual-coach removed after merge (its
+- Worktree ~/Dev/retrogames-forge-grind-teach-v11 removed after merge (its
   symlinked node_modules removed first); main checkout detached at origin/main.
-  Stale grind worktrees predating this session (bow, switch) sit on merged
-  branches — clean squatters, prunable by any lane's forge-merge sweep.
+  forge/grind-teach-v11 remote branch deleted by the merge cleanup.
 - Double-kick hygiene: no twin found on #3941 this session; claim, checkpoints
   and merge all single-sourced from slot a.
 - Rule 4: game code shipped — streak clean.
 - Lessons worth keeping:
-  1. **Appending to a shared else-if chain: check the NEXT statement's shape.**
-     The shout whitelist sits right below the retire chain as an INDEPENDENT `if`
-     — verified before merge; had it been an `else if`, the new Manual clause
-     would have starved the shout. Read past your anchor.
-  2. **A gap note can mis-name its own family** — slice 131's prose called
-     manspin "the spin ladder" teacher; coach.js says it names the manual ASK.
-     Re-derive roles from code, not from gap prose — the truth-table law is what
-     kept the seat design honest.
-  3. **Fix failing law clauses by decomposition, not guess** — two first-run
-     reds (a non-existent quote `=== 'rung')`, a `!/rung/` sim check vs the
-     pre-existing career-stage "rung" prose) each resolved by naming which
-     clause failed before touching it.
+  1. **A mutant's home is the ONE leg that consumes its mutation.** rungmask
+     initially died twice (truth-table + driven both read the mutated coach);
+     give mutant instances to exactly one leg, keep the rest on the clean module.
+  2. **Regex amendments get bisected, not re-guessed** — a missing `\)` in the
+     markBeat wire pin failed only at the full-shape regex; incremental
+     sub-regex probing found it in one pass (rule 8's "name which clause
+     failed").
+  3. **A parked foreign STATE is a lead, not noise** — slot b's park named its
+     shipped rail-w law; keeping #5170 out of the builder ladder this session
+     came from reading it.
