@@ -160,6 +160,13 @@ const LemGame = () => {
         const squash = {}                         // #3879 landing squash: lemming id → world ticks left
         const padPing = {}                        // #3879 trampoline: "x,y" → world ticks of ring left
         const tpPing = {}                         // #3879 maws: "x,y" → world ticks of glow left
+        // #5386: screen shake — a blast or a fatal fall kicks the frame for a
+        // beat. Frame-local like the splashes/chips, decaying on the WORLD clock
+        // (never setTimeout): FF and replay animate it identically, and the lite
+        // capture paints exactly what the replay shows. Pure cosmetics — the sim
+        // never sees it.
+        const shake = { t: 0, amp: 0 }
+        const kickShake = (t, amp) => { shake.t = t; shake.amp = amp }   // the newest impact wins
         const SQUASH_LIFE = 6
         // #3879: wood one tick old — a blast's events arrive after the grid has
         // already cleared, so splinters spawn exactly at the cells that WERE wood.
@@ -241,6 +248,7 @@ const LemGame = () => {
             for (const k of Object.keys(padPing)) delete padPing[k]   // #3879 nor ringing mats
             sparks.length = 0                                          // #3879 nor warp dust
             for (const k of Object.keys(tpPing)) delete tpPing[k]     // #3879 nor glowing maws
+            shake.t = 0                              // #5386 nor ghost shake
             watchingRef.current = false; setWatching(false)
             abortGesture()                        // no press from the previous run survives into this one
         }
@@ -305,10 +313,11 @@ const LemGame = () => {
                 else if (e.type === 'blast') {
                     audioController.playNoise(0.5, 0.16); audioController.playSweep(220, 50, 0.5, 'sawtooth', 0.1)
                     splinterBlast(e.x, e.y, wm)       // #3879: wood flashes into chips where the blast took planks
+                    kickShake(22, 3.5)                // #5386: the frame kicks on impact
                 }
                 // #3844: every death (fall, drown, bomb) counts one scream and
                 // pops an OH NO! on the corpse. A batch dies = one cry.
-                else if (e.type === 'splat') { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.09); deaths++; deathTally.fall++; pushCry(e.x, e.y) }
+                else if (e.type === 'splat') { audioController.playSweep(360, 60, 0.22, 'sawtooth', 0.09); deaths++; deathTally.fall++; pushCry(e.x, e.y); kickShake(14, 2.25) }   // #5386: the fall kicks too
                 else if (e.type === 'drown') {
                     // #3828: the original's wet, descending "blub" — a soft
                     // splash followed by a sinking tone, not a harsh splat.
@@ -408,6 +417,7 @@ const LemGame = () => {
             // #3879 chips arc on the WORLD clock like splashes (gravity, then gone);
             // squashed landings hold a beat and relax.
             for (let i = chips.length - 1; i >= 0; i--) { const c = chips[i]; c.t++; c.x += c.vx; c.y += c.vy; c.vy += 0.035; if (c.t > c.life) chips.splice(i, 1) }
+            if (shake.t > 0) { shake.t--; if (shake.t === 0) shake.amp = 0 }
             for (const k of Object.keys(squash)) { if (--squash[k] <= 0) delete squash[k] }
             for (const k of Object.keys(padPing)) { if (--padPing[k] <= 0) delete padPing[k] }   // #3879 mats ring on the WORLD clock
             for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t++; p.x += p.vx; p.y += p.vy; p.vy += 0.012; if (p.t > p.life) sparks.splice(i, 1) }   // #3879 warp dust rides the WORLD clock too
@@ -511,6 +521,14 @@ const LemGame = () => {
 
         // ---------- painter ----------
         const paint = () => {
+            // #5386 screen shake: translate the whole frame keyed on the WORLD
+            // tick, so replays and lite captures shake identically. Cosmetic only.
+            ctx.save()
+            ctx.beginPath(); ctx.rect(0, 0, CW, CH); ctx.clip()   // #5386: clip to the frame, so a shaken frame never shows a stale sliver at the edges
+            if (shake.t > 0) {
+                const a = shake.amp * (shake.t / 22)
+                ctx.translate(Math.round(Math.sin(gs.tick * 1.9) * a), Math.round(Math.cos(gs.tick * 2.3) * a))
+            }
             // sky: full-canvas gradient, a sun, parallax ridges and fluffy
             // clouds — all drawn behind the rock. The Amiga original sells
             // depth with layered hills and a bright sky; a flat fill reads as
@@ -1032,6 +1050,7 @@ const LemGame = () => {
                     ctx.fillText(SKILL_NAME[selected][0], rx - 2, ry + 3)
                 }
             }
+            ctx.restore()   // #5386: untranslate before the fit blit publishes the frame
         }
 
         const hud = hudRef.current
