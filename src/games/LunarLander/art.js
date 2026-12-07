@@ -8,10 +8,16 @@ import { WORLD_W, STEP } from './terrain.js'
 import { ORBIT_Y } from './sim.js'
 
 export function makeStars(seed) {
+    // screen-band stars (drawStars plots at raw screen coords, not world):
+    // y in the visible sky band above the terrain ridge — the 1979 cabinet
+    // wore a star field across the black void, not a dusting of 2px flecks
+    // floating mostly off-screen. Seeded (rng.js) so the attract replay haunts
+    // the same sky.
     const rnd = mulberry32((seed ^ 0x5EED) >>> 0)
     const stars = []
-    for (let i = 0; i < 70; i++) {
-        stars.push({ x: rnd() * WORLD_W, y: 120 + rnd() * 430, b: 0.45 + rnd() * 0.55, tw: rnd() * 6.28 })
+    for (let i = 0; i < 96; i++) {
+        const b = 0.35 + rnd() * 0.65
+        stars.push({ x: rnd() * WORLD_W, y: 10 + rnd() * 330, b, tw: rnd() * 6.28, glint: b > 0.8 })
     }
     return stars
 }
@@ -34,9 +40,17 @@ export function drawStars(ctx, stars, camX, tick) {
     for (const st of stars) {
         const x = ((st.x - camX * 0.12) % WORLD_W + WORLD_W) % WORLD_W
         if (x < -8 || x > 520) continue
-        const b = st.b * (0.75 + 0.25 * Math.sin(tick / 22 + st.tw))
+        const b = st.b * (0.72 + 0.28 * Math.sin(tick / 22 + st.tw))
+        const size = st.b > 0.8 ? 2.2 : st.b > 0.55 ? 1.5 : 1
         ctx.fillStyle = `rgba(233,240,255,${b.toFixed(2)})`
-        ctx.fillRect(x, st.y, st.b > 0.8 ? 2 : 1, st.b > 0.8 ? 2 : 1)
+        ctx.fillRect(x, st.y, size, size)
+        // the brightest stars get a small cross glint — period vector tubes ran
+        // a light aura on every lit glyph
+        if (st.glint) {
+            ctx.fillStyle = `rgba(233,240,255,${(b * 0.45).toFixed(2)})`
+            ctx.fillRect(x - 3, st.y + size / 2 - 0.5, size + 6, 1)
+            ctx.fillRect(x + size / 2 - 0.5, st.y - 3, 1, size + 6)
+        }
     }
 }
 

@@ -102,6 +102,25 @@ const LunarLanderGame = () => {
             W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.72)
         vignette.addColorStop(0, 'rgba(0,0,0,0)')
         vignette.addColorStop(1, 'rgba(0,0,0,0.55)')
+        // #5190 — the sky is a gradient, not a flat void: near-black zenith,
+        // thickening toward the horizon lift just above the ridge. Cached once
+        // per mount. Kept darker in the corners — the CRT vignette gate measures
+        // corner/centre luminance and the corners must stay darker.
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, H)
+        skyGrad.addColorStop(0, '#060a16')
+        skyGrad.addColorStop(0.55, '#0a0e20')
+        skyGrad.addColorStop(0.82, '#101736')
+        skyGrad.addColorStop(1, '#05070d')
+        // the moon — a soft pale disc in the mid-sky, kept out of the vignette
+        // sample band (corners) and the centre sample column, behind every stroke
+        const moonX = W * 0.72, moonY = H * 0.30
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, 19)
+        moonGlow.addColorStop(0, 'rgba(220,232,255,0.36)')
+        moonGlow.addColorStop(0.55, 'rgba(190,205,240,0.12)')
+        moonGlow.addColorStop(1, 'rgba(150,170,220,0)')
+        const moonDisc = ctx.createRadialGradient(moonX - 3, moonY - 3, 0, moonX, moonY, 10)
+        moonDisc.addColorStop(0, 'rgba(242,247,255,0.95)')
+        moonDisc.addColorStop(1, 'rgba(188,199,230,0.55)')
 
         const gsScale = gravityScale()
         const scaledLab = (labRequested() || replayRequested()) && gsScale !== 1
@@ -318,6 +337,22 @@ const LunarLanderGame = () => {
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.7 }
             drawStars(ctx, stars, camX, gs.tick)
+            // faint horizon atmosphere — a soft band of light just above the
+            // ridge, so the sky thickens with distance instead of snapping to the
+            // black void. Anchored to the mean terrain height, drawn behind the
+            // line work (visual only — the sim owns the rules).
+            {
+                let rs = 0; const tp = gs.terrain.pts
+                for (let i = 0; i < tp.length; i++) rs += tp[i]
+                const ridgeY = rs / tp.length
+                const top = cam.py(ridgeY + 120, camY), bot = cam.py(ridgeY - 4, camY)
+                const hz = ctx.createLinearGradient(0, top, 0, bot)
+                hz.addColorStop(0, 'rgba(110,170,255,0)')
+                hz.addColorStop(0.65, 'rgba(120,180,255,0.11)')
+                hz.addColorStop(1, 'rgba(110,170,255,0)')
+                ctx.fillStyle = hz
+                ctx.fillRect(0, top, W, bot - top)
+            }
             // the orbit line: a faint dashed rail where the orbiter runs
             ctx.strokeStyle = 'rgba(140,170,230,0.25)'
             ctx.setLineDash([4, 6])
@@ -385,7 +420,10 @@ const LunarLanderGame = () => {
         }
 
         const draw = () => {
-            ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H)
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H)
+            ctx.fillStyle = moonGlow; ctx.fillRect(moonX - 19, moonY - 19, 38, 38)
+            ctx.fillStyle = moonDisc
+            ctx.beginPath(); ctx.arc(moonX, moonY, 10, 0, Math.PI * 2); ctx.fill()
             drawWorld()
             drawHud()
             if (replayOn && replay && !replayFailed) {
