@@ -66,6 +66,23 @@ export const CAM_PIN_SNAP = 2.0    // L5: a bigger pose jump is a CUT — reset 
 export const FOV_PIN = 12          // #4369 item 6: degrees of lens the pin buys at full pinch
 const SAMPLES = 12                 // ground samples along the skater→camera line
 
+// #3941 slice 138 — THE RIDE LOOKS ITS SPEED. THPS/SSX sell velocity the moment
+// you get any: bomb the plaza and the whole frame opens up — the lens widens, the
+// dolly backs off — so the ground streaks past the skater who stayed still in
+// frame. Grind City read speed on the RAIL (slice 137: sparks + clang scale at the
+// bite) but a flat bombing run looked identical to a crawl. This is the honest
+// whole-ride counterpart: `rideJuice` maps the board's LIVE committed speed to
+// 0..1, and BOTH tells read it — the dolly in camPose (RIDE_BACK/RIDE_LEAD) and
+// the lens at the render (FOV_RIDE). It is a GAUGE, not a gift: it consumes
+// nothing and grants no m/s (the manual rung stays the only exit kick); the rig
+// only reflects a speed the physics already had. RIDE_FAST saturates below MAXV
+// (11.5) so the whole playable span varies rather than pinning at the ceiling.
+export const RIDE_FAST = 8.5       // m/s — the speed the ride tell saturates at (below MAXV)
+export const rideJuice = (speed) => Math.max(0, Math.min(1, speed / RIDE_FAST))
+export const FOV_RIDE = 9          // degrees the lens opens at full juice (the frame breathes)
+export const RIDE_BACK = 1.6       // m the dolly backs off at full juice
+export const RIDE_LEAD = 0.8       // m the look leads out with the back-off (framing holds)
+
 // L6 BANK (#3941 slice 116) — the chase lens rolls INTO the turn, closing
 // slice 115's last honest gap ("the camera does not bank"). The bank is read
 // off the SAME world-ticked carve lean the rig tips with (`visCarve`, art.js
@@ -141,6 +158,16 @@ export function camPose(st, o) {
     }
     // bailed: settle closer and higher behind the skater until control returns
     if (st.phase === 'tumble') { back *= 0.78; high += 0.9; if (lead > 1.6) lead = 1.6 }
+    // #3941 slice 138 — THE RIDE LOOKS ITS SPEED: the CRUISE cams read the board's
+    // LIVE speed and open the frame as you bomb — dolly backs, look leads out — so
+    // the plaza streams past while the skater keeps their size. The close trick cam
+    // (action) and the review cam (replay) keep their fixed framing: this tell sells
+    // the run, not the grab. Honest gauge: reads committed speed, feeds none back.
+    if (mode === 'chase') {
+        const rj = rideJuice(st.speed)
+        back += RIDE_BACK * rj
+        lead += RIDE_LEAD * rj
+    }
     const sx = -fz, sz = fx   // stage right of the board
     const pos = { x: st.x - fx * back + sx * side, y: st.y + high, z: st.z - fz * back + sz * side }
     const look = { x: st.x + fx * lead + sx * side * 0.45, y: st.y + (mode === 'action' ? 0.55 : 0.7), z: st.z + fz * lead + sz * side * 0.45 }
