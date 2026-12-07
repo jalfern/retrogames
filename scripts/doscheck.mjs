@@ -586,6 +586,40 @@ for (const game of games) {
   }
 
   if (game === 'kingsquest' && hooked) {
+    // #5246 art law (ART.md §1 "recognizable at a glance"): the tube wears live
+    // CRT glass IN FRONT of the canvas — scanlines + curved-glass vignette +
+    // amber phosphor wash, the DosShell #4419 stack in this cabinet's language.
+    // Missing glass, click-blocking glass, glass over the boot card, or a veil
+    // heavy enough to mud the AGI palette (#4573 lesson) all fail here. The
+    // canvas itself stays bare (#4384): glass is a sibling layer, sensors read
+    // raw pixels through preserveDrawingBuffer. Placed after the framebuffer
+    // wait so the canvas is guaranteed mounted.
+    const glass = await page.evaluate(() => {
+      const g = document.querySelector('[data-kq-glass]')
+      const c = document.querySelector('[data-kq-chrome="frame"] canvas')
+      if (!g || !c) return { found: !!g, canvas: !!c }
+      const gr = g.getBoundingClientRect()
+      const cr = c.getBoundingClientRect()
+      const st = getComputedStyle(g)
+      const [scan, vign, wash] = [...g.children].map(el => getComputedStyle(el))
+      const maxBlack = (img) => Math.max(0, ...[...img.matchAll(/rgba\(0, 0, 0, ([0-9.]+)\)/g)].map(m => +m[1]))
+      const wm = wash.backgroundColor.match(/([0-9.]+)\)$/)
+      return {
+        found: true,
+        covers: gr.width >= cr.width - 2 && gr.height >= cr.height - 2,
+        inert: st.pointerEvents === 'none',
+        underOverlays: +st.zIndex > 0 && +st.zIndex < 10,
+        scanline: scan.backgroundImage.includes('repeating-linear-gradient'),
+        scanAlpha: maxBlack(scan.backgroundImage),
+        vignAlpha: maxBlack(vign.backgroundImage),
+        washAlpha: wm ? +wm[1] : 1,
+      }
+    })
+    r.check('kingsquest: screen tube wears inert, un-mudded CRT glass (#5246)',
+      glass.found && glass.covers && glass.inert && glass.underOverlays && glass.scanline
+        && glass.scanAlpha > 0 && glass.scanAlpha <= 0.2 && glass.vignAlpha <= 0.3 && glass.washAlpha <= 0.05,
+      JSON.stringify(glass))
+
     // ESC first — the AGI copy-protection box ignores everything else.
     const before = await page.evaluate(() => window.__kqTest.print().hash)
     await page.evaluate(() => { window.__kqTest.focus(); window.__kqTest.press({ keyCode: 27 }) })
