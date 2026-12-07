@@ -15695,7 +15695,9 @@ const WORDS62 = {
         && /const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/.test(artSrc143)
         && /p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/.test(artSrc143)
         && /p\.cols\.setXYZ\(idx, p\.base\.r \* j, p\.base\.g \* j, p\.base\.b \* j\)/.test(artSrc143)
-        && /steelSpark, STEEL_DUST \} from '\.\/art\.js'/.test(cabSrc143)
+        // slice-149 re-anchor: the tell's helpers joined this SAME import statement
+        // (riskTell, heatSpark ride after STEEL_DUST) — the steel names stay seated.
+        && /steelSpark, STEEL_DUST(, [A-Za-z]+)* \} from '\.\/art\.js'/.test(cabSrc143)
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
@@ -16472,6 +16474,140 @@ const WORDS62 = {
                 && pl.byte === 'cut:0' && !/GROUND TAKES/.test(pl.msg)
                 && wRf.cutByte === 'cut:0' && wRf.score === 0 && !/GROUND TAKES/.test(wRf.msg)
                 && wDe.cutByte === 'cut:0' && wDe.score === 0 && !/GROUND TAKES/.test(wDe.msg)
+        })())
+}
+
+// ── #3941 slice 149 — THE BOARD TELLS THE FALL: a pre-crash risk tell. The
+// wash was priced in 148 but its FIRST voice was the pill AFTER it: the grind
+// pose was a fixed rail-lean (slice 91), the spark fan symmetric (137/142/143),
+// the steel silent. Now the failing side announces itself BEFORE the wipe: one
+// pure source riskTell(bal, limit) in art.js (danger = the fraction of the way
+// past TELL_BAND·limit to the wash, clamped 0..1, signed by bal) feeds FOUR
+// channels — the deck tips further over the edge it's losing (same roll axis,
+// bal 0 byte-exact), ONE extra spark fan kicks toward the wipe and runs hot
+// (heatSpark toward TELL_HOT — the three shipped sprays byte-identical), the
+// steel groans once per entry (edge-latched, cooled), and the PTS pill wears
+// the bill's red. Zero sim change — grindBal/grindRisk already commit every
+// read (slice-138 doctrine); RUN_V stays 12. ──
+{
+    const BASE149 = new URL('../src/games/GrindCity/', import.meta.url).href
+    const artRaw149 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw149 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let artSrc149 = artRaw149, cabSrc149 = cabRaw149
+    if (MUT === 'tellflat') artSrc149 = artSrc149.replace('Math.max(0, Math.min(1, (Math.abs(bal) - TELL_BAND * limit) / (limit * (1 - TELL_BAND))))', '0')
+    if (MUT === 'tellinvert') artSrc149 = artSrc149.replace('lean: s * d * TELL_LEAN', 'lean: -s * d * TELL_LEAN')
+    if (MUT === 'poseflat') artSrc149 = artSrc149.replace('deckTilt += riskTell(s.grind.bal || 0, 1).lean', 'deckTilt += 0')
+    if (MUT === 'heatdead') artSrc149 = artSrc149.replace('const kk = Math.min(1, k)', 'const kk = 0')
+    if (MUT === 'creaknoedge') cabSrc149 = cabSrc149.replace('screenRef.current === \'play\' && !creakLit149 && creakT149 <= 0', 'screenRef.current === \'play\'')
+    const ART149_DATA = artSrc149
+        .replace("import * as THREE from 'three'",
+            'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${BASE149}$1.js'`)
+    const AA149 = artSrc149 === artRaw149
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(ART149_DATA).toString('base64'))
+
+    // G1 — source and site: six exports, the tip additive on slice 91's axis
+    // (the rail-lean literal STANDS), the cabinet threads the same helper at
+    // three sites, and the sim never hears of any of it.
+    ok('#3941 slice 149 source and site — THE BOARD TELLS THE FALL: art.js exports TELL_BAND 0.55, TELL_LEAN 0.16, TELL_FAN 0.5, TELL_HEAT 0.75, TELL_HOT 0xff2e14 and riskTell ONCE each, the danger ONE clamped line `Math.max(0, Math.min(1, (Math.abs(bal) - TELL_BAND * limit) / (limit * (1 - TELL_BAND))))` with lean/fan/heat derived from (s, d) only, and heatSpark guarding `if (!(k > 0)) return hex` (zero heat = the byte EXACTLY). The pose site keeps slice 91\'s literal `deckTilt = gside * GRIND_LEAN` ONCE and adds ONCE `deckTilt += riskTell(s.grind.bal || 0, 1).lean` — the tip rides the SAME roll axis in #3289\'s bal-sign convention. The cabinet reads commit: `riskTell(sim.grind ? sim.grind.bal || 0 : 0, 1)` once at the spark site, ONE extra fan `if (rt149.d > 0)` carrying `heatSpark(sparkT, rt149.heat)` and power `pw * (0.4 + 0.6 * rt149.d)`; the groan edge-latches on `!creakLit149 && creakT149 <= 0` behind the hard gate `!attractMode && !replayMode && screenRef.current === \'play\'`; the pill wears ink only: `riskTell(st.grindBal || 0, 1).d > 0 ? \'#ff6b6b\'` (slice-145 WORD untouched). Honest by construction: sim.js mentions no riskTell/heatSpark/TELL_/creak byte, RUN_V stays 12, index.jsx carries no raw TELL hex',
+        (artSrc149.match(/export const TELL_BAND = 0\.55/g) || []).length === 1
+        && (artSrc149.match(/export const TELL_LEAN = 0\.16/g) || []).length === 1
+        && (artSrc149.match(/export const TELL_FAN = 0\.5 /g) || []).length === 1
+        && (artSrc149.match(/export const TELL_HEAT = 0\.75/g) || []).length === 1
+        && (artSrc149.match(/export const TELL_HOT = 0xff2e14/g) || []).length === 1
+        && (artSrc149.match(/export const riskTell = \(bal, limit\) =>/g) || []).length === 1
+        && artSrc149.includes('Math.max(0, Math.min(1, (Math.abs(bal) - TELL_BAND * limit) / (limit * (1 - TELL_BAND))))')
+        && artSrc149.includes('return { d, s, lean: s * d * TELL_LEAN, fan: s * d * TELL_FAN, heat: d * TELL_HEAT }')
+        && /if \(!\(k > 0\)\) return hex/.test(artSrc149)
+        && (artSrc149.match(/deckTilt = gside \* GRIND_LEAN/g) || []).length === 1
+        && (artSrc149.match(/deckTilt \+= riskTell\(s\.grind\.bal \|\| 0, 1\)\.lean/g) || []).length === 1
+        && (cabSrc149.match(/const rt149 = riskTell\(sim\.grind \? sim\.grind\.bal \|\| 0 : 0, 1\)/g) || []).length === 1
+        && (cabSrc149.match(/if \(rt149\.d > 0\) \{/g) || []).length === 1
+        && (cabSrc149.match(/heatSpark\(sparkT, rt149\.heat\)/g) || []).length === 1
+        && cabSrc149.includes('pw * (0.4 + 0.6 * rt149.d)')
+        && (cabSrc149.match(/!attractMode && !replayMode && screenRef\.current === 'play' && !creakLit149 && creakT149 <= 0/g) || []).length === 1
+        && (cabSrc149.match(/riskTell\(st\.grindBal \|\| 0, 1\)\.d > 0 \? '#ff6b6b'/g) || []).length === 1
+        && !/riskTell|heatSpark|TELL_|creak/i.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && RUN_V === 12
+        && !/0xff2e14/.test(cabSrc149))
+
+    // G2 — the danger ladder, on the REAL module: silent under the band, half
+    // at the middle, one at the wash, clamped past it, monotone everywhere, and
+    // the mirror anti-symmetric (lean/fan flip, heat is a magnitude).
+    ok('#3941 slice 149 the danger is a ladder — at the grind limit 1: d is EXACTLY 0 at bal 0/0.5/0.55 (the band silences a settled board — the tell pays nothing before it), EXACTLY 0.5 at 0.775, EXACTLY 1 at the wash 1, and still 1 at 1.4 (clamped — a lie can\'t make the tell louder than the wash); monotone non-decreasing across 0→1.30 by 0.05; the stall form answers its own limit (d(1.15, 1.15) = 1, d(0.6325, 1.15) = 0); bal 0 answers s 0 with every channel zero; and across bal 0.05→1 every magnitude mirrors ANTIsymmetrically — riskTell(−b) flips lean and fan to the exact negatives, keeps d and heat (heat is how hot, not which way)',
+        AA149.riskTell(0, 1).d === 0 && AA149.riskTell(0.5, 1).d === 0 && AA149.riskTell(0.55, 1).d === 0
+        && AA149.riskTell(0.775, 1).d === 0.5
+        && AA149.riskTell(1, 1).d === 1 && AA149.riskTell(1.4, 1).d === 1
+        && (() => { let prev = -1; for (let b = 0; b <= 1.301; b += 0.05) { const d = AA149.riskTell(b, 1).d; if (d < prev - 1e-12) return false; prev = d } return true })()
+        && Math.abs(AA149.riskTell(1.15, 1.15).d - 1) < 1e-9 && Math.abs(AA149.riskTell(0.6325, 1.15).d) < 1e-9
+        && AA149.riskTell(0, 1).s === 0 && AA149.riskTell(0, 1).lean === 0 && AA149.riskTell(0, 1).fan === 0 && AA149.riskTell(0, 1).heat === 0
+        && (() => { for (let b = 0.05; b <= 1.001; b += 0.05) { const p = AA149.riskTell(b, 1), n = AA149.riskTell(-b, 1)
+            if (p.d !== n.d || p.heat !== n.heat || Math.abs(p.lean + n.lean) > 1e-12 || Math.abs(p.fan + n.fan) > 1e-12 || p.s !== -n.s) return false } return true })())
+
+    // G3 — honest heat: the mix is byte-exact at zero, TELL_HOT at full, and
+    // slides monotonically between (the steel never flashes past its ember).
+    ok('#3941 slice 149 heat is honest bytes — heatSpark(hex, 0) returns EVERY steel hue byte-EXACTLY (coping, rail, deck and a bogus word — the heat-free caller cannot shift a pixel, slice 143 stands whole); heatSpark(hex, 1) is TELL_HOT 0xff2e14 for every base (full danger IS the ember); and across k 0→1 by 0.25 each channel moves MONOTONICALLY toward hot — green and blue never climb, red never dips — with the blend linear to the byte (rail at k 0.5 sits at the rounded midpoint)',
+        [AA149.STEEL_SPARK.coping, AA149.STEEL_SPARK.rail, AA149.STEEL_SPARK.deck, AA149.steelSpark('bogus')].every((hex) => AA149.heatSpark(hex, 0) === hex)
+        && [AA149.STEEL_SPARK.coping, AA149.STEEL_SPARK.rail, AA149.STEEL_SPARK.deck].every((hex) => AA149.heatSpark(hex, 1) === AA149.TELL_HOT)
+        && (() => { const hx = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+            const seq = [0, 0.25, 0.5, 0.75, 1].map((k) => hx(AA149.heatSpark(AA149.STEEL_SPARK.rail, k)))
+            for (let i = 1; i < seq.length; i++) { const [pr, pg, pb] = seq[i - 1], [r, g, b] = seq[i]
+                if (g > pg + 1e-9 || b > pb + 1e-9 || r < pr - 1e-9) return false }
+            return true })()
+        && AA149.heatSpark(AA149.STEEL_SPARK.rail, 0.5) === ((((0xff + 0xff) / 2) | 0) << 16 | (((0xc8 + 0x2e) / 2) | 0) << 8 | (((0x50 + 0x14) / 2) | 0)))
+
+    // G4 — the rig tells it: slice 91's byte stands at bal 0, the tip rides the
+    // same roll axis, grows with danger, mirrors exactly, and never louder than
+    // TELL_LEAN (the nose-pitch channel is slice 91\'s own law, re-passing above).
+    const rig149 = () => ({
+        g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+        deck: { rotation: { x: 0, y: 0, z: 0 } },
+        torso: { rotation: { x: 0, y: 0, z: 0 } },
+        head: { rotation: { x: 0, y: 0, z: 0 } },
+        capTop: { rotation: { x: 0, y: 0, z: 0 } },
+        brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+        legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+        arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+        wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+    })
+    const poseRig149 = (bal, side = 1) => {
+        const r = rig149()
+        AA149.poseSkater(r, { x: 0, y: 2, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: false,
+            grind: { ri: 1, t: 0.5, travel: 1, vt: 3, bal, drift: 0, name: '50-50', trickle: 0, side } }, 0.5)
+        return r.deck.rotation.x
+    }
+    ok('#3941 slice 149 the rig tips before it washes — a bal 0 grind sits at slice 91\'s byte EXACTLY (deck.rotation.x === GRIND_LEAN, side +1) and the below-band bal ±0.5 pays NOTHING (the shipped pose byte-exact); bal +0.9 tips to GRIND_LEAN + riskTell(0.9,1)·TELL_LEAN to the point, and the mirrored grind lands EXACTLY negated (a mirrored approach mirrors the tell, slice-91 doctrine extended to balance); the tip climbs strictly with bal across 0.6/0.8/0.95 and never exceeds TELL_LEAN over the rail-lean (the warning has a ceiling — it can\'t scream louder than the law\'s own lean)',
+        poseRig149(0) === AA149.GRIND_LEAN
+        && poseRig149(0.5) === AA149.GRIND_LEAN && poseRig149(-0.5) === AA149.GRIND_LEAN
+        && Math.abs(poseRig149(0.9) - (AA149.GRIND_LEAN + AA149.riskTell(0.9, 1).lean)) < 1e-12
+        && Math.abs(poseRig149(0.9) + poseRig149(-0.9, -1)) < 1e-12
+        && poseRig149(0.6) < poseRig149(0.8) && poseRig149(0.8) < poseRig149(0.95)
+        && poseRig149(0.95) - AA149.GRIND_LEAN <= AA149.TELL_LEAN + 1e-12)
+
+    // G5 — additive by construction: the tell reads ONLY what the wire already
+    // commits (grindBal, grindRisk) and stateOf smuggled NOTHING.
+    ok('#3941 slice 149 honest by construction — the tell is presentation off committed state: a grind-injected stateOf carries NO tell vocabulary in its key set (no danger/tell/lean/creak field — grindBal and grindRisk are the whole read, both already seated before this slice), and the danger the cabinet tips by is the same number the board lives by: through a forced drift grind the wire grindBal tracks the sim\'s bal tick-for-tick, so riskTell(grindBal) IS riskTell(bal) — read = commit, no second integrator',
+        (() => {
+            const s0 = makeGame(31, 'run'); s0.phase = 'play'
+            s0.grind = { ri: 1, t: 0.001, vt: 1.6, bal: 0.9, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0, side: 1 }
+            const keys0 = Object.keys(stateOf(s0))
+            if (!keys0.includes('grindBal') || !keys0.includes('grindRisk')) return false
+            if (keys0.some((k) => /tell|danger|creak|heat/i.test(k))) return false
+            // a forced drift grind: bal rides drift × lipPay — the wire tracks it
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const r = RAILS.find((x) => x.id === 'pipe-near')
+            s.x = r.ax; s.z = r.az; s.y = r.ay; s.air = false
+            s.grind = { ri: RAILS.indexOf(r), t: 0.001, vt: 1.6, bal: 0.6, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0, side: 1 }
+            let okTrack = true
+            for (let i = 0; i < 120 && s.grind; i++) {
+                step(s, { })
+                if (!s.grind) break   // the drift did its job — the wash ends the proof, not the law
+                const vs = stateOf(s)
+                const want = Math.round(s.grind.bal * 1000) / 1000
+                if (Math.abs(vs.grindBal - want) > 1e-9) { okTrack = false; break }
+            }
+            return okTrack
         })())
 }
 

@@ -816,6 +816,38 @@ function poseKeyOf(s) {
 // grindcheck pins them instead of re-typifying the literals.
 export const GRIND_LEAN = 0.1, STALL_LEAN = 0.12
 
+// #3941 slice 149 — THE BOARD TELLS THE FALL (the pre-crash risk tell). Slice
+// 148 priced the wipe, but its first warning was the pill AFTER the wash: the
+// grind pose was a fixed rail-lean, the spark fan symmetric, silent steel. THPS
+// (PS1, 1999) never lets a wash be a surprise — the deck tips toward the edge
+// that's losing, the spray kicks to the failing side, the steel groans. This is
+// the ONE source every tell channel reads (rig, fan, sound, pill): danger is the
+// fraction of the way to the wash past the band — 0 below TELL_BAND·limit (a
+// settled grind pays nothing, byte-exact), 1 AT the bail limit (bal/limit = 1
+// in the sim; grind limit 1, stall limit STALL_BAIL — the caller names it, the
+// helper owns no physics constant). Pure presentation: it reads only values the
+// wire already commits (grindBal, grindRisk) — the sim never hears of it.
+export const TELL_BAND = 0.55      // fraction of the wash limit where the tell wakes
+export const TELL_LEAN = 0.16      // rad the deck tips over its rail-lean at full danger
+export const TELL_FAN = 0.5        // rad the extra spark fan rotates toward the wipe at full danger
+export const TELL_HEAT = 0.75      // the red-blend ceiling at full danger — hot, never full red
+export const TELL_HOT = 0xff2e14   // the ember the sparks run to at the wash edge
+export const riskTell = (bal, limit) => {
+    const s = bal > 0 ? 1 : bal < 0 ? -1 : 0
+    const d = s ? Math.max(0, Math.min(1, (Math.abs(bal) - TELL_BAND * limit) / (limit * (1 - TELL_BAND)))) : 0
+    return { d, s, lean: s * d * TELL_LEAN, fan: s * d * TELL_FAN, heat: d * TELL_HEAT }
+}
+// Blend a steel hue toward TELL_HOT by k (0..1). k = 0 returns the byte EXACTLY
+// (heat-free callers keep slice 143's hues); k = 1 is TELL_HOT. Per-channel lerp
+// in 8-bit space — honest money: the mix is linear in what the eye receives.
+export const heatSpark = (hex, k) => {
+    if (!(k > 0)) return hex
+    const kk = Math.min(1, k)
+    const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255
+    const hr = (TELL_HOT >> 16) & 255, hg = (TELL_HOT >> 8) & 255, hb = TELL_HOT & 255
+    return (((r + (hr - r) * kk) | 0) << 16) | (((g + (hg - g) * kk) | 0) << 8) | ((b + (hb - b) * kk) | 0)
+}
+
 // #3941 slice 115 — CARVE LEAN. Steering was the only verb in the game with
 // no pose: the sim charges turn-drag (CARVE, slice 33) and the spray pool
 // kicks, but the rig carved ramrod-straight. A real carve rolls the deck onto
@@ -1141,6 +1173,13 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         // resumed state or ghost lines: byte-exact old pose, no lean.
         const gside = s.grind.side || 0
         deckTilt = gside * GRIND_LEAN
+        // #3941 slice 149 — THE BOARD TELLS THE FALL: the balance rides onto the
+        // SAME roll axis slice 91's rail-lean owns, in the same sign convention
+        // #3289's stall body-lean uses (rotation by bal sign). bal 0 pays nothing
+        // — the slice-91 pose byte-exact; at the wash edge the deck tips a further
+        // TELL_LEAN over the edge it is losing. The tip is the warning the pill
+        // used to be the only voice of, one told BEFORE the wipe.
+        deckTilt += riskTell(s.grind.bal || 0, 1).lean
         armOut = 1.15
         if (s.grind.grab) {
             // #4675 — THE REACHING HAND PICKS THE RAIL SIDE: the lead arm's own

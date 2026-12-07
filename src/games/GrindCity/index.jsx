@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST, riskTell, heatSpark } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -656,6 +656,10 @@ const GrindCityGame = () => {
         let coachT = 0        // seconds it has been up (HINT_TTL mercy)
         let coachBurn = {}    // beats that timed out this visit — step aside, never nag
         let airT = 0          // seconds since liftoff — the grab beat's window
+        // #3941 slice 149 — the steel's groan: edge-latched while the board is in
+        // the tell band, one creak per entry, cooldown so pump-lean grinding can't
+        // machine-gun it. n counts groans for the drive leg.
+        let creakT149 = 0, creakLit149 = false, creakN149 = 0
         // #4080 item 4: the manual beat's window is the SIM's own landing
         // grace — both chip paths read `sim.manualT` (read = commit: the
         // prompt can never outlive the press that turns into a manual).
@@ -2403,6 +2407,20 @@ const GrindCityGame = () => {
                 if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw, sparkT)   // a fast grind doubles the spray
                 if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8, sparkT)   // waxed pipe: an extra fine fan, even crawling
                 if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35, STEEL_DUST.deck)   // stone lip: cold grit under the sparks
+                // #3941 slice 149 — THE SPARK FAN KICKS TO THE FAILING SIDE: once the
+                // board is in the tell band, one EXTRA fan throws off the backward
+                // direction rotated by riskTell.fan toward the wipe (a rotation, so
+                // mirrored bal mirrors the kick), power rides danger (below the band
+                // d=0 → NO extra emit: the plaza byte is untouched), and the hue runs
+                // hot (heatSpark). The three shipped sprays above stay byte-identical;
+                // this is additive, the pre-crash warning the pill used to be alone in.
+                const rt149 = riskTell(sim.grind ? sim.grind.bal || 0 : 0, 1)
+                if (rt149.d > 0) {
+                    const bx = -fx0, bz = -fz0, cf = Math.cos(rt149.fan), sf = Math.sin(rt149.fan)
+                    emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, bx * cf - bz * sf, bx * sf + bz * cf, pw * (0.4 + 0.6 * rt149.d), heatSpark(sparkT, rt149.heat))
+                    if (!attractMode && !replayMode && screenRef.current === 'play' && !creakLit149 && creakT149 <= 0) { audioController.playSweep(240, 170, 0.14, 'sawtooth', 0.05); creakLit149 = true; creakT149 = 0.6; creakN149++ }
+                } else creakLit149 = false
+                creakT149 -= worldDt84
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
@@ -3137,6 +3155,12 @@ const GrindCityGame = () => {
             // carry it: hud.speed's element mounts on the replay screen alone — the
             // first live leg proved the write path dead in play, honest re-home.)
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''
+            // #3941 slice 149 — the pill GOES RED while the board is in the tell
+            // band: the WORD is slice 145's money line, byte-exact; this is only the
+            // ink — the same red slice 148's bill wears — warning that the wash this
+            // pill would name is now expensive AND close. Cleared the tick the
+            // balance settles; grind-scoped, like every other channel of the tell.
+            if (hud.combo.current) hud.combo.current.style.color = st.grinding && riskTell(st.grindBal || 0, 1).d > 0 ? '#ff6b6b' : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             if (hud.msg.current) hud.msg.current.textContent = st.tick && sim.msgT > 0 ? sim.msg : ''
             if (hud.flash.current) {
@@ -3600,6 +3624,24 @@ const GrindCityGame = () => {
                         if (sim.chain.length === 0) { sim.chain = ['Kickflip', 'Boardslide']; sim.chainPts += 100 }
                     }
                     return true
+                },
+                // #3941 slice 149 — inject a grind at a NAMED balance for the tell
+                // legs: bal set, drift pinned 0, so the drive owns the danger read
+                // exactly. tellView answers the cabinet's own derivation (read =
+                // commit — the same riskTell the fan/creak/pill call), creaks counts
+                // the groans fired this session. DEV-only.
+                armTell: (id, bal = 0.8) => {
+                    const ri = RAILS.findIndex((r) => r.id === id)
+                    if (ri < 0 || sim.phase !== 'play') return false
+                    const r = RAILS[ri]
+                    sim.x = r.ax; sim.z = r.az; sim.y = r.ay
+                    sim.air = false; sim.vy = 0; sim.airTrick = null
+                    sim.grind = { ri, t: 0.001, vt: 1.6, bal, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0, side: 1 }
+                    return true
+                },
+                tellView: () => {
+                    const rt = riskTell(sim.grind ? sim.grind.bal || 0 : 0, 1)
+                    return { d: rt.d, s: rt.s, lean: Math.round(rt.lean * 1000) / 1000, fan: Math.round(rt.fan * 1000) / 1000, heat: Math.round(rt.heat * 1000) / 1000, creaks: creakN149 }
                 },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.
