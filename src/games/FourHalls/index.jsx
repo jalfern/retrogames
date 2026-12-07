@@ -417,15 +417,15 @@ const FourHallsGame = () => {
             const leftEdge = 12 + ctx.measureText(oneUp).width + 8
             ctx.font = 'bold 7px monospace'
             const rightEdge = VW - 12 - ctx.measureText(hi).width - 8
-            let lvlSize = 7
+            let lvlSize = 8
             ctx.font = `bold ${lvlSize}px monospace`
-            while (lvlSize > 4 && ctx.measureText(LEVELS[gs.level].name).width > rightEdge - leftEdge) {
+            while (lvlSize > 5 && ctx.measureText(LEVELS[gs.level].name).width > rightEdge - leftEdge) {
                 lvlSize--
                 ctx.font = `bold ${lvlSize}px monospace`
             }
             text(oneUp, 12, VH + 12, 8, '#ff5d5d', 3, 'left')
             text(hi, VW - 12, VH + 11, 7, '#ffd23f', 3, 'right')
-            text(LEVELS[gs.level].name, (leftEdge + rightEdge) / 2, VH + 12, lvlSize, '#8fa3d8')
+            text(LEVELS[gs.level].name, (leftEdge + rightEdge) / 2, VH + 12, lvlSize, '#e9f7ff', 3)
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#ff5d5d'
                 ctx.beginPath(); ctx.arc(12 + i * 11, VH + 27, 3.5, 0, Math.PI * 2); ctx.fill()
