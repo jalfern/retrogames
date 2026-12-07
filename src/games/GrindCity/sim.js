@@ -371,6 +371,25 @@ export const STEEL_RING = { coping: 260, rail: 0, deck: -280 }   // Hz the bare 
 export const steelOf = (r) => (r && r.kind === 'coping') ? 'coping' : (r && r.deck === true) ? 'deck' : 'rail'
 export const steelToll = (r) => steelOf(r) === 'coping' ? STEEL_COPING : steelOf(r) === 'deck' ? STEEL_DECK : RAIL_TOLL
 
+// #3941 slice 145 — HIGH LIPS PAY FOR THE DROP: THE SPARK METER READS THE GROUND.
+// Since trickle was cut (the slice-2 era) every spark paid the same six whether the
+// rider balanced a 0.72 m plaza rail or the deckedge 3.9 m above the plaza floor —
+// the roof and its baby brother the coping lip charged, rang and PAYED alike, one
+// constant for heights 5× apart. A bail off the deckedge is not a bail off the
+// plaza: the drop is the danger, and the danger is the part worth paying for. So
+// every spark (grind AND stall) multiplies its base by lipPay — the board's own
+// height at the tick the spark flies, read where the rider IS, not bolted onto the
+// rail table: the drop-in pays its top and not its foot, and a rail that ends at
+// ground level ends its premium with it. The floor keeps the plaza honest — lips a
+// rolling ollie mounts (stair, plaza, pipe coping, the spot's ledge by a hair) stay
+// at base; the premium starts where the danger starts. Monotone, capped at double:
+// the drop sweetens the spark, it never snowballs. Exported so the harness pins the
+// exact ladder the sim spends: plaza 1.000, ledge 1.217, roof 1.673, deckedge 1.907.
+export const LIP_PAY_FLOOR = 1.2   // m — up here, it's plaza traffic; a hop mounts these lips
+export const LIP_PAY_K = 3.0       // m of drop above the floor per +100% spark pay
+export const LIP_PAY_MAX = 1.0     // the premium caps at 2.0× — risk-priced, never snowballed
+export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K))
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -1109,7 +1128,7 @@ export function step(s, input, dt = 1 / 60) {
         s.speed = 0; s.vy = 0; s.air = false
         st.t += dt
         st.trickle += dt
-        if (st.trickle > 0.15) { st.trickle -= 0.15; s.chainPts += 8; ev(s, 'spark') }
+        if (st.trickle > 0.15) { st.trickle -= 0.15; s.chainPts += Math.round(8 * lipPay(s.y)); ev(s, `spark:${Math.round((lipPay(s.y) - 1) * 100)}`) }   // #3941 slice 145 — the stall pays the drop it froze on; the byte carries the premium the spark cost (0..100, read = commit)
         const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
         st.bal += (st.drift + steer * 1.6) * dt
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
@@ -1146,7 +1165,7 @@ export function step(s, input, dt = 1 / 60) {
         }
         if (s.grind.grab) s.grind.grabT += dt
         if (!b && s.grind.grab) commitGrindGrab(s)
-        if (s.grind.trickle > 0.15) { s.grind.trickle -= 0.15; s.chainPts += s.grind.grab ? 12 : 6; ev(s, 'spark') }
+        if (s.grind.trickle > 0.15) { s.grind.trickle -= 0.15; s.chainPts += Math.round((s.grind.grab ? 12 : 6) * lipPay(s.y)); ev(s, `spark:${Math.round((lipPay(s.y) - 1) * 100)}`) }   // #3941 slice 145 — the spark pays the drop it flies from (s.y is the board's height on the rail line); the byte carries the premium (0..100) the cabinet rings it with
         // balance: seeded drift + counter-steer; the grab damps the drift
         const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0)
         s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) + steer * 1.5) * dt
@@ -1591,6 +1610,12 @@ export function stateOf(s) {
         // hashes shift with the key — no pin compares hashes across versions;
         // RUN_V and the replay wire stay frozen.)
         grindSq: s.grind ? (s.grind.sq || 0) : 0,
+        // #3941 slice 145 — the live spark premium as a percent (read = commit):
+        // 0 on plaza-height steel, ~67 on the roof, ~91 on the deckedge; while a
+        // stall holds a high lip it reports that lip too. Presentation-channel
+        // additive like grindSq above — hashState hashes stateOf's JSON, so runs
+        // that store hashes move with it (this slice's ECONOMY bumps RUN_V anyway).
+        grindRisk: (s.grind || s.stall) ? Math.round((lipPay(s.y) - 1) * 100) : 0,
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel

@@ -1243,7 +1243,7 @@ const GrindCityGame = () => {
             else if (e.startsWith('steel:')) steelV = e.slice(6) === 'coping' || e.slice(6) === 'deck' ? e.slice(6) : 'rail'   // #3941 slice 142 — the latch names its steel before the ring; unknown words read standard, the byte can never lie about toll (identity only — vt was already spent by the sim)
             else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV, ring = STEEL_RING[steelV] || 0; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100) + ring * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr + (ring < 0 ? 0.04 : 0), (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr + ring, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr + (ring < 0 ? 0.05 : 0), (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel); slice 142 — the ring rides STEEL_RING: coping adds 260 Hz of singing pipe, concrete subtracts 280 and drags a longer gravel tail (`ring < 0` is exactly the deck), and a fresh absorb damps the steel's ring the same fraction it refunds the toll — bent knees kill both, one credit, two voices
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
-            else if (e === 'spark') AC.playNoise(0.05, 0.07 * vs)
+            else if (e.startsWith('spark')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(6), 10) || 0)) / 100; AC.playNoise(0.05 + 0.03 * rp, (0.07 + 0.06 * rp) * vs) }   // #3941 slice 145 — THE SPARK SINGS THE DROP: the byte carries the premium (0..100) the sim just paid, and the spark's voice thickens and loudens with it — a deckedge spark spits longer and hotter than a plaza tickle; no byte is a plaza spark, byte-exact to the old voice by construction
             else if (e.startsWith('grind:end')) AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
             else if (e.startsWith('manual:start')) AC.playTone(420, 0.04, 'triangle', 0.06 * vs)
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
@@ -2366,7 +2366,12 @@ const GrindCityGame = () => {
                 // the board's LIVE speed (read = commit) — bombing a rail throws a fan hard
                 // and dense, a crawl only tickles the coping. A slow grind stays subdued.
                 const jr = railJuice(vst.speed)
-                const pw = 1.3 + 4 * jr
+                // #3941 slice 145 — THE DROP THROWS TOO: the fan rides the sim's own live
+                // premium (read = commit — vst.grindRisk is the percent the grind just paid
+                // per spark), so a deckedge grind throws up to 50% richer; plaza steel is
+                // byte-identical to slice 143 (rk 0 → ×1). Clamp is defence, not economy.
+                const rk145 = Math.max(0, Math.min(100, vst.grindRisk || 0)) / 100
+                const pw = (1.3 + 4 * jr) * (1 + 0.5 * rk145)
                 // #3941 slice 142 — THE STEEL SHOWS ON THE SPARKS: the rail index the
                 // sim already bit (read = commit, same lookup as steelToll and grindSteel)
                 // decides WHAT the friction throws — polished coping adds a finer second
@@ -3107,7 +3112,13 @@ const GrindCityGame = () => {
             // HUD (imperative — no React state churn at 60 Hz)
             if (hud.score.current) hud.score.current.textContent = st.score
             if (hud.time.current) hud.time.current.textContent = st.mode === 'run' ? fmt(st.timeLeft) : '∞'
-            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS` : ''
+            // #3941 slice 145 — RISK on the PTS line: while a grind pays above base,
+            // the money chip names the multiplier it's paying in (read = commit —
+            // st.grindRisk IS the percent per spark). Plaza steel stays bare `N PTS`
+            // byte-exact; the pill IS the premium. (The replay-only gold chip cannot
+            // carry it: hud.speed's element mounts on the replay screen alone — the
+            // first live leg proved the write path dead in play, honest re-home.)
+            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             if (hud.msg.current) hud.msg.current.textContent = st.tick && sim.msgT > 0 ? sim.msg : ''
             if (hud.flash.current) {
@@ -3463,7 +3474,14 @@ const GrindCityGame = () => {
                     // probe names nothing, and the live leg can prove the name can't lie empty
                     // ON a rail nor speak OFF one.
                     const probeSteel = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : ''
-                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust) }
+                    // #3941 slice 145 — the probe also carries the LIVE PREMIUM and the
+                    // chip that wears it: the wire percent (stateOf.grindRisk, the very
+                    // field the money reads from) and the gold chip's DOM text, read in
+                    // this SAME page-side call — the live leg can pair drop, money and
+                    // HUD atomically, no cross-call race across a latch.
+                    const vsP = stateOf(sim)
+                    const chipEl = document.querySelector('[data-q="pts"]')
+                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust), risk: vsP.grindRisk, chip: chipEl ? chipEl.textContent : '' }
                 },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's
@@ -3941,7 +3959,7 @@ const GrindCityGame = () => {
                         <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)]" />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
-                        <div ref={hud.combo} className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
+                        <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
                         <div ref={hud.flash} className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div ref={hud.manual} className="absolute bottom-36 left-1/2 whitespace-nowrap text-2xl font-black italic tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3941 slice 3 — switch stance chip: the single tell,

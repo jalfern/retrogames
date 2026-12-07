@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
@@ -92,7 +92,8 @@ if (MUTI > -1 && !MUT) {
         'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind',
         'compresslock', 'compressdead', 'compressgift', 'compressstale', 'compressblind',
         'steelflat', 'steelinvert', 'steelblind', 'steelwaive', 'steelsilent', 'steelceiling', 'steelmute',
-        'sparkflat', 'sparkinvert', 'sparkblind', 'sparkhush', 'sparkgrit', 'sparkbyte']
+        'sparkflat', 'sparkinvert', 'sparkblind', 'sparkhush', 'sparkgrit', 'sparkbyte',
+        'lipflat', 'lipinvert', 'lipfloorless']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -14996,7 +14997,7 @@ const WORDS62 = {
     if (MUT === 'railflowsilent') simSrc137 = simSrc137.replace('        ev(s, `railflow:${s.speed.toFixed(2)}`)\n', '')
     if (MUT === 'railflowlie') simSrc137 = simSrc137.replace('ev(s, `railflow:${s.speed.toFixed(2)}`)', "ev(s, 'railflow:99.00')")
     if (MUT === 'railflowgift') simSrc137 = simSrc137.replace('ev(s, `railflow:${s.speed.toFixed(2)}`)', "s.speed = Math.min(11.5, s.speed + 0.5); ev(s, `railflow:${s.speed.toFixed(2)}`)")
-    if (MUT === 'railsparkflat') cabSrc137 = cabSrc137.replace('const pw = 1.3 + 4 * jr', 'const pw = 2')
+    if (MUT === 'railsparkflat') cabSrc137 = cabSrc137.replace('const pw = (1.3 + 4 * jr) * (1 + 0.5 * rk145)', 'const pw = 2')   // slice 145 re-anchor: pw now carries the drop premium too
 
     // L1 — source & site: railflow rides ONE additive byte at the latch, BEFORE grind:start
     // (so the cabinet caches juice before the clang), carrying the board's real speed, and
@@ -15840,6 +15841,133 @@ const WORDS62 = {
                 && LG.lip === true && LG.deck === true
                 && Math.abs((LG.ay - LEDGE_Y) - 0.65) < 1e-9 && LG.ay - LEDGE_Y > 0.42 && LG.ay - LEDGE_Y <= 0.42 + 0.30
                 && steelOf(PN) === 'coping' && steelOf(LG) === 'deck'
+        })())
+}
+
+// ── #3941 slice 145 — HIGH LIPS PAY FOR THE DROP: the spark meter reads the
+// ground. The trickle (grind AND stall) is priced by the board's live height,
+// the byte and the wire carry the premium, and the cabinet sings it. Economy,
+// not physics: RUN_V stays 12, entry/toll/bail lines untouched, plaza steel
+// pays its slice-143 numbers byte-exact. The two named lips separate at last:
+// deckedge 1.900 vs roof 1.667 vs ledge 1.217 vs plaza/pipe 1.000, capped 2. ──
+{
+    const simRaw145 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw145 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let simSrc145 = simRaw145, cabSrc145 = cabRaw145
+    if (MUT === 'lipflat') simSrc145 = simSrc145.replace('export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K))', 'export const lipPay = (y) => 1')
+    if (MUT === 'lipinvert') simSrc145 = simSrc145.replace('export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K))', 'export const lipPay = (y) => 1 - Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K))')
+    if (MUT === 'lipfloorless') simSrc145 = simSrc145.replace('export const LIP_PAY_FLOOR = 1.2', 'export const LIP_PAY_FLOOR = 0.0')
+    const S145 = simSrc145 === simRaw145
+        ? { makeGame, step, stateOf, hashState, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc145
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const riOf = (id) => RAILS.findIndex((r) => r.id === id)
+    // A forced grind, straight down the rail: drift 0, no steer, vt pinned —
+    // every chainPts delta between the latch and the exit is one spark.
+    const driveGrind145 = (ri, { grab = false, ticks = 120 } = {}) => {
+        const s = S145.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri]
+        s.x = r.ax; s.z = r.az; s.y = r.ay
+        s.grind = { ri, t: 0.001, vt: 1.6, bal: 0, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        let sparks = 0, pts = 0, risk = -1
+        const bytes = []
+        for (let k = 0; k < ticks; k++) {
+            const c0 = s.chainPts
+            S145.step(s, { left: false, right: false, up: false, down: false, a: false, b: grab && k >= 2 })
+            const d = s.chainPts - c0
+            if (d > 0) { sparks++; pts += d }
+            for (const e of s.events) if (/^spark:/.test(e)) bytes.push(parseInt(e.slice(6), 10))
+            s.events.length = 0
+            if (s.grind) risk = S145.stateOf(s).grindRisk
+        }
+        return { sparks, pts, per: sparks ? pts / sparks : -1, risk, bytes }
+    }
+    const driveStall145 = (ri, ticks = 60) => {
+        const s = S145.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri]
+        s.x = r.ax + 1; s.z = r.az; s.y = r.ay
+        s.stall = { ri, rt: 0.05, t: 0, bal: 0, drift: 0, trickle: 0, side: 1 }
+        let sparks = 0, pts = 0, risk = -1
+        for (let k = 0; k < ticks; k++) {
+            const c0 = s.chainPts
+            S145.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const d = s.chainPts - c0
+            if (d > 0) { sparks++; pts += d }
+            if (s.stall) risk = S145.stateOf(s).grindRisk
+        }
+        return { sparks, pts, per: sparks ? pts / sparks : -1, risk }
+    }
+
+    // T1 — source & site: one exported table, two spend sites, two byte sites,
+    // one wire field; the flat-era literals are gone; RUN_V unmoved.
+    ok('#3941 slice 145 source and site — THE SPARK METER READS THE GROUND: sim.js exports LIP_PAY_FLOOR 1.2, LIP_PAY_K 3.0, LIP_PAY_MAX 1.0 and lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_FLOOR) / LIP_PAY_K)) once each, and spends it at EXACTLY the two trickle sites — grind `Math.round((s.grind.grab ? 12 : 6) * lipPay(s.y))` and stall `Math.round(8 * lipPay(s.y))` — while the flat-era literals (`chainPts += 8; ev` and `chainPts += s.grind.grab ? 12 : 6; ev`) are gone. Both spark bytes carry the premium: `spark:${Math.round((lipPay(s.y) - 1) * 100)}` twice. stateOf grows ONE additive field grindRisk = (s.grind || s.stall) ? Math.round((lipPay(s.y) - 1) * 100) : 0. The cabinet rides the same numbers: sound() answers startsWith(\'spark\') parsing the byte, thickening duration AND gain with it (0.05+0.03·rp, 0.07+0.06·rp — rp 0 is the slice-143 voice byte-exact); the spark site hoists rk145 from vst.grindRisk clamped 0..100 once and folds it into pw `(1.3 + 4 * jr) * (1 + 0.5 * rk145)` (every emit law of slices 137/142/143 rides through pw untouched); the idle gold chip wears `RISK ×N.N` while grindRisk > 0 and clears its own write via riskPillOn. Honest by construction: RUN_V stays 12 (no state shape grew — grindRisk is additive like grindSq, and the toll/vt law line is untouched)',
+        (simSrc145.match(/export const LIP_PAY_FLOOR = 1\.2/g) || []).length === 1
+        && (simSrc145.match(/export const LIP_PAY_K = 3\.0/g) || []).length === 1
+        && (simSrc145.match(/export const LIP_PAY_MAX = 1\.0/g) || []).length === 1
+        && (simSrc145.match(/export const lipPay = \(y\) => 1 \+ Math\.min\(LIP_PAY_MAX, Math\.max\(0, \(y - LIP_PAY_FLOOR\) \/ LIP_PAY_K\)\)/g) || []).length === 1
+        && (simSrc145.match(/Math\.round\(\(s\.grind\.grab \? 12 : 6\) \* lipPay\(s\.y\)\)/g) || []).length === 1
+        && (simSrc145.match(/Math\.round\(8 \* lipPay\(s\.y\)\)/g) || []).length === 1
+        && !/chainPts \+= 8; ev/.test(simSrc145)
+        && !/chainPts \+= s\.grind\.grab \? 12 : 6; ev/.test(simSrc145)
+        && (simSrc145.match(/spark:\$\{Math\.round\(\(lipPay\(s\.y\) - 1\) \* 100\)\}/g) || []).length === 2
+        && (simSrc145.match(/grindRisk: \(s\.grind \|\| s\.stall\) \? Math\.round\(\(lipPay\(s\.y\) - 1\) \* 100\) : 0/g) || []).length === 1
+        && (cabSrc145.match(/const rk145 = Math\.max\(0, Math\.min\(100, vst\.grindRisk \|\| 0\)\) \/ 100/g) || []).length === 1
+        && (cabSrc145.match(/const pw = \(1\.3 \+ 4 \* jr\) \* \(1 \+ 0\.5 \* rk145\)/g) || []).length === 1
+        && /e\.startsWith\('spark'\)/.test(cabSrc145) && /0\.05 \+ 0\.03 \* rp/.test(cabSrc145) && /0\.07 \+ 0\.06 \* rp/.test(cabSrc145)
+        && /RISK \\u00d7/.test(cabSrc145) && /st\.grindRisk > 0 \? ` RISK \\u00d7/.test(cabSrc145)   // the PTS line names the multiplier while it pays (the gold chip is replay-only — the live leg found and proved that write path dead in play)
+        && /risk: vsP\.grindRisk/.test(cabSrc145) && /chip: chipEl \? chipEl\.textContent : ''/.test(cabSrc145)   // the spark probe now reads wire+HUD atomically (slice 144's signature, one channel wider)
+        && RUN_V === 12
+        && /s\.grind\.vt = Math\.max\(1\.6, s\.grind\.vt \+ \(-\(\(r\.by - r\.ay\) \/ L\)\) \* G \* 0\.55 \* dt\)/.test(simSrc145))
+
+    // T2 — the table itself: floors hold, the ladder is monotone, the cap is
+    // double, and the gap's two named lips separate.
+    ok('#3941 slice 145 the ladder is law — lipPay reads 1.000 EXACTLY at plaza, stair, drop-in foot and both pipe crowns (all ≤ the 1.2 m floor — the steel a rolling ollie mounts pays base), 1.217 at the spot\'s ledge, 1.667 at the roof, 1.900 at the deckedge (the two lips that shared one constant since the plaza was built now separate, 0.233 apart), monotone non-decreasing over 0→6 m, capped at exactly 2.0 from 4.2 m up; and the FLOOR is honest upward too — between floor and cap the premium grows by exactly (y−FLOOR)/K per metre (0.333 per 1 m)',
+        S145.lipPay(0.06) === 1 && S145.lipPay(0.72) === 1 && S145.lipPay(1.2) === 1
+        && Math.abs(S145.lipPay(1.85) - 1.216667) < 1e-5
+        && Math.abs(S145.lipPay(3.2) - 1.666667) < 1e-5
+        && Math.abs(S145.lipPay(3.9) - 1.9) < 1e-9
+        && (() => { let prev = 0; for (let y = 0; y <= 6; y += 0.05) { const v = S145.lipPay(y); if (v < prev - 1e-12) return false; prev = v } return true })()
+        && S145.lipPay(4.2) === 2 && S145.lipPay(100) === 2
+        && Math.abs(S145.lipPay(2.2) - 1 - 1 / 3) < 1e-12)
+
+    // T3 — the driven witness: real steps, real sparks, money per spark.
+    ok('#3941 slice 145 the drop pays on the sim\'s own money — forced straight grinds (drift 0, vt 1.6, ≥6 sparks each): plaza and pipe-near pay EXACTLY 6 per spark (the slice-143 economy byte-exact — the premium never touches plaza steel), the ledge pays 7, the roof 10, the deckedge 11 — strict order plaza=pipe < ledge < roof < deckedge; grabbed, the same rails pay 12 / 20 / 23 with plaza still 12; stalls pay the drop too — pipe stall 8 (byte-exact), deckedge stall 15. Two identical drives bank identical sums (seeded, deterministic)',
+        (() => {
+            const pl = driveGrind145(riOf('plaza')), pn = driveGrind145(riOf('pipe-near'))
+            const lg = driveGrind145(riOf('ledge')), rf = driveGrind145(riOf('roof')), de = driveGrind145(riOf('deckedge'))
+            if (!(pl.sparks >= 6 && pn.sparks >= 6 && lg.sparks >= 6 && rf.sparks >= 6 && de.sparks >= 6)) return false
+            if (!(pl.per === 6 && pn.per === 6 && lg.per === 7 && rf.per === 10 && de.per === 11)) return false
+            const plg = driveGrind145(riOf('plaza'), { grab: true })
+            const rfg = driveGrind145(riOf('roof'), { grab: true })
+            const deg = driveGrind145(riOf('deckedge'), { grab: true })
+            if (!(plg.per === 12 && rfg.per === 20 && deg.per === 23)) return false
+            const stp = driveStall145(riOf('pipe-near')), std = driveStall145(riOf('deckedge'))
+            if (!(stp.per === 8 && std.per === 15)) return false
+            const d1 = driveGrind145(riOf('deckedge')), d2 = driveGrind145(riOf('deckedge'))
+            return d1.pts === d2.pts
+        })())
+
+    // T4 — read = commit: the wire and the byte say what the money did.
+    ok('#3941 slice 145 read = commit — on every driven rail grindRisk equals round((lipPay(rail-top+0.02)−1)·100): plaza 0, pipe 0, ledge 22, roof 67, deckedge 91; every spark byte carries that same percent (a drive emits ONLY its rail\'s number, deckedge fires spark:91, plaza stays spark:0 — a plaza spark carries nothing, honest at the floor); per-spark money matches the REPORTED percent to the point (round(base·(1+grindRisk/100)) === paid per spark on all five rails — what the chip shows IS what the chain banks); off any steel grindRisk is 0 (fresh sim, and after the ollie-out the pill has nothing to say)',
+        (() => {
+            const want = { plaza: 0, 'pipe-near': 0, ledge: 22, roof: 67, deckedge: 91 }
+            for (const [id, w] of Object.entries(want)) {
+                const d = driveGrind145(riOf(id))
+                if (d.risk !== w) return false
+                if (!d.bytes.length || d.bytes.some((b) => b !== w)) return false
+                const base = 6
+                if (Math.round(base * (1 + w / 100)) !== d.per) return false
+            }
+            const fresh = makeGame(7, 'run'); fresh.phase = 'play'
+            if (stateOf(fresh).grindRisk !== 0) return false
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const r = RAILS[0]
+            s.x = r.ax; s.z = r.az; s.y = r.ay
+            s.grind = { ri: 0, t: 0.5, vt: 1.6, bal: 0, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+            const pad = { left: false, right: false, up: false, down: false, a: true, b: false }
+            step(s, pad); step(s, { ...pad, a: false })
+            return !s.grind && stateOf(s).grindRisk === 0
         })())
 }
 

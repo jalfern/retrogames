@@ -364,6 +364,23 @@ r.check('every steel dyes its own sparks LIVE — the hunt rode the polished lip
     huntCop >= 1 && huntDeck >= 1 && near144(mCop, EXP144.coping) && near144(mDeck, EXP144.deck) && !!mRail && near144(mRail, EXP144.rail) && brOf(mRail) < brOf(mCop) && brOf(mCop) < brOf(mDeck) && mDeck[2] > mDeck[0],
     `coping n=${signed.filter((p) => p.steel === 'coping').length} mean ${mCop ? mCop.map((v) => v.toFixed(3)).join(',') : 'none'} vs ${EXP144.coping.map((v) => v.toFixed(3)).join(',')}; deck n=${signed.filter((p) => p.steel === 'deck').length} mean ${mDeck ? mDeck.map((v) => v.toFixed(3)).join(',') : 'none'} vs ${EXP144.deck.map((v) => v.toFixed(3)).join(',')}; latches coping ${huntCop}/deck ${huntDeck}`)
 
+// 4e — the drop pays on the page too (#slice 145): every grinding sample's
+// grindRisk must equal the floor arithmetic over the height IT REPORTS
+// (wire-vs-wire read = commit, ±1 cm rounding), and the hunt's signed probes —
+// which since this slice carry the live premium AND the gold chip's text from
+// the SAME page-side call — must catch the concrete lip paying above base
+// (ledge crown 1.85 m is over the 1.2 floor → risk ≥20) with the chip wearing
+// the matching `RISK ×N.N` pill. Off-rail silence lives in grindcheck T4
+// (stateOf can't distinguish a stall from off-steel — y there is the lip's own
+// height, and the premium is owed).
+const riskOfY145 = (y) => Math.round(Math.max(0, Math.min(1, (y - 1.2) / 3)) * 100)
+const riskBad145 = [...atSteel, ...drSteel].filter((s) => Math.abs(s.grindRisk - riskOfY145(s.y)) > 1).length
+const premiumProbes = signed.filter((p) => p.risk >= 20)
+const pillProbes = premiumProbes.filter((p) => p.chip.includes(`RISK \u00d7${(1 + p.risk / 100).toFixed(1)}`))
+r.check('the drop pays live — every grinding sample\'s grindRisk equals round(clamp((y\u22121.2)/3)\u00b7100) over its OWN reported height (±1, the wire reports cm) (bad ' + riskBad145 + ' of ' + (atSteel.length + drSteel.length) + '), and the hunt caught the premium ATOMICALLY: ' + premiumProbes.length + ' signed probes rode steel above the floor (risk \u226520), ' + pillProbes.length + ' of them with the PTS line wearing the matching RISK pill — hue, steel, percent and HUD read in one page-side call, so the drop, the money and the chip cannot disagree by race',
+    riskBad145 === 0 && premiumProbes.length >= 1 && pillProbes.length === premiumProbes.length,
+    `grinding samples ${atSteel.length + drSteel.length} bad ${riskBad145}; premium probes ${premiumProbes.length}/${signed.length} [${premiumProbes.map((p) => `${p.steel}:${p.risk}:${p.chip}`).join('|')}], pills ${pillProbes.length}`)
+
 // 5 — clean session end to end.
 r.check('zero page errors across boot / attract / start / rail drive / release',
     errors.length === 0, errors.slice(0, 3).join(' | '))
