@@ -89,6 +89,14 @@ function worldToScreen(ctx2, cx, cy, wx, wy) {
     return [ (wx - cx) * SC + W / 2, (wy - cy) * SC + CY ]
 }
 
+// Deterministic grain hash (0..1) for road speckle: pinned to road distance
+// so the grain scrolls with the world and never shimmers (ART.md bar 3).
+function grainHash(s, k) {
+    let h = (Math.round(s) * 374761393 + k * 668265263) | 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
 export default function RallyCoDriver() {
     const wrapRef = useRef(null)
     const canvasRef = useRef(null)
@@ -879,6 +887,68 @@ export default function RallyCoDriver() {
                 band(seg, 'cxR', 'cyR', 'rx', 'ry', '#1c1811', vis)
                 band(seg, 'cxL', 'cyL', 'cxR', 'cyR', '#252932', vis)
             }
+            // grain on the asphalt and the gravel (ART.md bar 3 — texture, not
+            // flat fills): seeded speckle pinned to road distance scrolls with
+            // the world and never shimmers. Two worn tyre lanes run darker down
+            // the asphalt, a faint white edge line binds asphalt to gravel, and
+            // each shoulder carries lighter gravel speckle.
+            for (let i = 0; i < visIdx - 1; i += 2) {
+                const a = fogAlpha(pts[i].d, vis)
+                if (a <= 0.06) continue
+                const s = car.s + pts[i].d
+                const q = pts[i + 1]
+                // worn tyre lanes: darker strokes at 35% and 65% of the width
+                ctx.lineWidth = 2
+                ctx.strokeStyle = 'rgba(10,12,16,0.35)'
+                for (const t of [0.35, 0.65]) {
+                    const [x1, y1] = worldToScreen(ctx, cam.x, cam.y,
+                        pts[i].cxL + (pts[i].cxR - pts[i].cxL) * t, pts[i].cyL + (pts[i].cyR - pts[i].cyL) * t)
+                    const [x2, y2] = worldToScreen(ctx, cam.x, cam.y,
+                        q.cxL + (q.cxR - q.cxL) * t, q.cyL + (q.cyR - q.cyL) * t)
+                    ctx.globalAlpha = a
+                    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+                }
+                // edge lines: faint white binding asphalt to gravel — a
+                // continuous seam along each boundary curve, not radial ticks
+                ctx.lineWidth = 1
+                ctx.strokeStyle = 'rgba(220,216,204,0.5)'
+                ctx.globalAlpha = a * 0.5
+                ctx.beginPath()
+                for (const [ka, kb] of [['cxL', 'cyL'], ['cxR', 'cyR']]) {
+                    const [x1, y1] = worldToScreen(ctx, cam.x, cam.y, pts[i][ka], pts[i][kb])
+                    const [x2, y2] = worldToScreen(ctx, cam.x, cam.y, q[ka], q[kb])
+                    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
+                }
+                ctx.stroke()
+                // speckle: two grain dots on the asphalt, one per gravel shoulder
+                for (let k = 0; k < 4; k++) {
+                    const h = grainHash(s, k)
+                    const h2 = grainHash(s + 3, k)
+                    let wx, wy, col
+                    if (k < 2) {
+                        const t = 0.08 + 0.84 * h
+                        const dx = pts[i].cxR - pts[i].cxL, dy = pts[i].cyR - pts[i].cyL
+                        wx = pts[i].cxL + dx * t + (q.cxL - pts[i].cxL) * h2
+                        wy = pts[i].cyL + dy * t + (q.cyL - pts[i].cyL) * h2
+                        col = k === 0 ? 'rgba(210,220,235,0.10)' : 'rgba(0,0,0,0.30)'
+                    } else {
+                        const side = k === 2 ? 0 : 1
+                        const t = 0.15 + 0.7 * h
+                        const ax = side ? pts[i].cxR : pts[i].cxL
+                        const ay = side ? pts[i].cyR : pts[i].cyL
+                        const bx = side ? pts[i].rx : pts[i].lx
+                        const by = side ? pts[i].ry : pts[i].ly
+                        wx = ax + (bx - ax) * t
+                        wy = ay + (by - ay) * t
+                        col = 'rgba(126,110,84,0.40)'
+                    }
+                    const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, wx, wy)
+                    ctx.globalAlpha = a
+                    ctx.fillStyle = col
+                    ctx.fillRect(sx, sy, 1, 1)
+                }
+            }
+            ctx.globalAlpha = 1
             // center dashes
             ctx.lineWidth = 1
             for (let i = 0; i < visIdx - 1; i++) {

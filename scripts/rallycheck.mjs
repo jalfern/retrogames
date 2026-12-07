@@ -544,5 +544,18 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     ok('the fog wall matches the dusk (road dissolves into haze)', /rgba\(13,20,36,0\.88\)/.test(rx) && !/rgba\(6,9,16,0\.9\)/.test(rx))
 }
 
+// #5237 art law — the road wears its grain (ART.md bar 3): asphalt carries
+// worn tyre lanes and seeded speckle, gravel shoulders carry speckle, and a
+// faint white edge line binds the two. Anchored on the DRAW sites in
+// drawWorld, so ripping the grain out reddens its law.
+{
+    const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
+    const dw = rx.slice(rx.indexOf('const drawWorld'), rx.indexOf('const drawHud'))
+    ok('grain hash is deterministic and seeded per road distance', /function grainHash\(s, k\)/.test(rx) && /Math\.imul\(h \^ \(h >>> 13\), 1274126177\)/.test(rx))
+    ok('worn tyre lanes are drawn down the asphalt, not implied', /worn tyre lanes/.test(dw) && /rgba\(10,12,16,0\.35\)/.test(dw))
+    ok('a white edge line binds asphalt to gravel on both sides', /binding asphalt to gravel/.test(dw) && /rgba\(220,216,204,0\.5\)/.test(dw))
+    ok('asphalt and gravel carry seeded speckle (texture, not flat fills)', /grainHash\(s, k\)/.test(dw) && /rgba\(126,110,84,0\.40\)/.test(dw) && /rgba\(210,220,235,0\.10\)/.test(dw))
+}
+
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
