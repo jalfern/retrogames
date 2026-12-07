@@ -1,58 +1,64 @@
-# STATE — Slot A — 2026-12-07 (Slice 138 shipped live — Grind City's ride looks its speed)
+# STATE — Slot A — 2026-12-07 (Slice 139: the long crouch — momentum you hold, not momentum you're given)
 
-**Merged this session:** PR #5312 squash-merged to main at `a039263`, Vercel
-`success` on the merge commit, prod verified (the served GrindCity chunk carries the
-slice-138 gauge — see below). TARGET was #3941 (GRIND CITY flagship, slot-a-held);
-claim resolved to slot a at open (last `FORGE (a)` comment >90 min stale), resumed it.
-#3941 stays OPEN (multi-stage flagship — Part of #3941).
+**TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim resolved to slot a at
+open (`already yours: resume it`), port 5173. Slice 139 shipped to a PR and was
+merged at `fbf9c6c`, Vercel green, prod verified (the served GrindCity chunk `GrindCity-Bgtq-8kx.js` carries the slice-139 literals `1.2+2.8*`, `620+260*`, `210+130*`). #3941 stays OPEN (multi-stage).
 
-## What shipped — slice 138: THE RIDE LOOKS ITS SPEED (#3941)
+## What this session built — slice 139: THE LONG CROUCH (#3941, PR #5324)
 
-Brief inherited: the flagship is at SSX-level; #3406 "need more inherent momentum,
-i kinda stall out." Slice 137 sold speed on the RAIL (sparks + clang scale at the
-bite); a flat bombing run still looked like a crawl. This closes it, honest.
+Brief inherited: #3406's line runs on momentum. Slices 31/33 halved the plaza's
+parasitic drag for everyone; the residue (≈0.2 m/s² at 9 m/s, and nothing above
+`PUSH_CAP` 6.5 could answer it) was still making riders stall. This hands the
+residue to the rider as a verb.
 
-1. **One gauge, two tells** — `rideJuice(speed)` (camrig): clamp/monotonic, saturates
-   at `RIDE_FAST` 8.5 (< `MAXV` 11.5 so the whole span varies). Chase + attract cams
-   read it: `camPose` dollies back (`+RIDE_BACK`·rj 1.6 m) and leads out
-   (`+RIDE_LEAD`·rj 0.8 m); the render widens the lens (`+FOV_RIDE`·rj, 9°). The
-   skater keeps size, the plaza streams past. `action`/`replay` keep fixed framing.
-2. **Honest by construction** — a gauge, not a gift: the manual rung (#5233 domain,
-   slice 135) stays the only exit kick. Zero sim change — RUN_V stays 11, replays
-   byte-identical, sim.js never mentions rideJuice/RIDE_*/FOV_RIDE. Every grindcheck
-   pin UNMOVED (v0 19530/1035, v2 20250/1231, v11 20512/1137).
-3. **Harness** — `grindcamcheck` +6 laws (gauge honesty/purity, cruise dolly drives,
-   mode gate, lens wires to the same gauge, honest-by-construction) + 4 mutants
-   (`ridejuiceflat`/`ridebackflat`/`rideleadflat`/`ridebackaction`), each dies one law.
-   `grindcamlens` browser leg 7/7: chase lens 76.8° crawl → 81.0° bomb, positive
-   slope ≈0.9 °/(m/s), ceiling respected, action/replay fixed, zero page errors.
-4. **Gate** — grindcheck ALL GREEN; grindcamcheck ALL GREEN, 16/16 mutants; lint
-   mario/fps/ai rc 0; build green; main-ok green at open and merge.
+1. **One gate, honest by construction** — `sim.js`: ↓ grounded + flat (`gm < 0.18`,
+   the pump/push literal) + not mid-manual + `speed ≥ CROUCH_MIN` 5.5 multiplies
+   BOTH losses (CARVE burn, ROLL) by `CROUCH_KEEP` 0.35 and scales steering
+   authority by `CROUCH_STEER` 0.55. There is no `s.speed +=` in the verb: it
+   refuses a loss, never grants m/s, so the manual rung (slice 135) stays the
+   game's only exit kick. The push is forfeited inside the band (legs hold or legs
+   kick), and two disjunctions are pinned, not hoped: `slope > 0.18 ⇒ gm ≥ 0.18`
+   (pump and crouch can never meet — bitwise-identical pump lines) and
+   `!s.manual` (the v11 rung attract with ↓ pressed on every manual tick ends
+   score- and tick-identical). Below the floor the key does literally nothing.
+2. **Zero attract movement** — `planner.js` has no `pad.down = true`, so
+   witness v0 19530/t1035 (five seeds), searched v3 32560/t2913 and v11's bank at
+   t461 are byte-exact after the physics change.
+3. **Three tells, one value** — the cab gate twin `visCrouch` drives the rig
+   (`art.crouchPose`: deeper fold, chest over deck, arms swept back — one pure
+   monotonic function), a wind sweep keyed to `crouchV` (5.5…11 m/s) and a tail
+   trail of speed-lines at `1.2 + 2.8·crouchV`; play-gated.
+4. **Harness** — `grindcheck` +8 laws ALL GREEN + 6 mutants
+   (`crouchgift`/`crouchsteer`/`crouchnofork`/`crouchfloor`/`crouchattract`/
+   `crouchblind`), each caught exactly one law red. New live leg
+   `scripts/grindcrouch.mjs` (advisory, no npm alias — the `grindcamlens` shape):
+   6/6 — channel asleep in attract, 1.00→0.00 across ↓, committed pairs bleed less
+   than bare and never gain, held steer sweeps ~0.54× the bare arc, zero errors.
+5. **Gate** — grindcheck ALL GREEN, mutants 6/6, `grindcrouch` 6/6, lint
+   mario/fps/ai rc 0, build green, main-ok green at open and at merge attempt.
 
-## Harness lesson worth keeping (the cruise back-off ate the L4 rail-push bite)
+## Harness lesson worth keeping (vacuous trades are still lies)
 
-The speed dolly lifts the *bombing* cam over the rail lip, so clean-ground rail
-pinches stopped happening at cruise speed — two existing non-vacuity witnesses lost
-their bite and `railpush` briefly SURVIVED. Fix pattern: re-key the witnesses to the
-**crawl cruise** (`rideJuice≈0`, where the push-out actually lives) rather than
-loosen the keep-off — the witness rail-block now bites over a crawl probe, the ride
-sweep drives each rail at a bomb AND a crawl, and a new law holds the crawl cruise
-`CAM_RAIL_R` off every rail (`deckedge @t95` 0.25 m). When a fidelity change moves a
-pose, hunt which witnesses went vacuous and re-ground them at the regime the code
-still exercises — never widen the tolerance.
+The first cut claimed the crouch "forfeits the pump AND the push". The pump half was
+structurally impossible (a pump needs `gm ≥ 0.18`; the crouch gate is `gm < 0.18`)
+and the push half was unreachable because `CROUCH_MIN` sat *above* `PUSH_CAP` — a
+law that can never be violated is not honesty, it's decoration. Fix pattern: move the
+floor inside the band the trade lives in (`CROUCH_MIN` 7.0 → 5.5 < `PUSH_CAP` 6.5)
+so the fork is measurable, and re-word the impossible half as what it is — a
+disjunction the gate *guarantees*, pinned as bitwise pump identity. Measure the
+constants before writing the prose: the probe that found the ratio also found the lie.
 
 ## Board / next slot-a session starts here
 
-1. `scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs` is
-   the honest first read; `node scripts/statepark.mjs read` before picking. Claim
-   TARGET if the warden names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173,
-   `scripts/devstop.sh` to stop.
-2. GrindCity #3941 remains slot-a-held — continue slicing. Natural next: the
-   slice-137/138 honest gaps are TASTE (distinct timbres per rail, top-end spark
-   colour, edge motion-blur) → not lane picks; prefer a physics/feel slice, or a
-   flagship polish stage from another flagship's README honest gaps.
-3. #5233 (rung kick magnitude) still AWAITING (deadline 12-09); the rung/rail/ride
-   tells are all parametric so whatever magnitude Jon settles rides every voice.
+1. `scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs`
+   first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
+   names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
+   to stop.
+2. #5324 SHIPPED (fbf9c6c) — nothing to resume. The `docs(state)` PR carrying this file merges behind it.
+3. GrindCity #3941 remains slot-a-held — continue slicing. Slice 139's honest gaps
+   (distinct wind timbre per band, per-`crouchV` knee detail, no coach beat while the
+   seventh-word family is frozen) are TASTE — not lane picks. Prefer a physics/feel
+   slice or another flagship's README gap.
 
 ## Open questions (links only, #605)
 
@@ -65,11 +71,10 @@ still exercises — never widen the tolerance.
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Worktrees this session: `~/Dev/retrogames-forge-grind-city-lens` (merge-cleaned,
-  remote branch gone); `/tmp/retro-pre138` was a throwaway prod-fingerprint build,
-  already removed. Remove the lane worktree dir + its node_modules symlink whenever
-  convenient.
-- Main checkout detached at `origin/main`; STATE.md ships via this docs(state) PR (a
-  title merged this session, so the commit is allowed).
+- Worktree this session: `~/Dev/retrogames-forge-grind-tuck` (remove after #5324
+  merges, with its `node_modules` symlink).
+- Main checkout detached at `origin/main`. STATE.md commits to main only if #5324
+  merged this session; otherwise it stays written-but-uncommitted (step 1 reads that
+  dirt as a report, not a corpse) and is parked at `/tmp/forge/STATE.a.parked.md`.
 
 Live board: https://jalfern.com/retrogames/forge
