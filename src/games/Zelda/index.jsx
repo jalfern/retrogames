@@ -318,7 +318,11 @@ export default function Zelda() {
                 c.fillText('Z E L D A', W / 2, 96)
                 c.fillStyle = '#f8f8f8'; c.font = '8px monospace'
                 c.fillText('HYRULE DEMO  -  FAN TRIBUTE', W / 2, 120)
-                if (st.screen === 'attract' && (at >> 5) % 2) { c.fillText('PRESS ANY KEY', W / 2, 170) }
+                // #5374 art pass: the prompt rides the top band (canvas y~44,
+                // above the title) so it never lands under the bottom-anchored
+                // DOM WATCH pill + hint stack (canvas y~145+ on the tightest
+                // landscape viewport), nor on the subtitle (y=120).
+                if (st.screen === 'attract' && (at >> 5) % 2) { c.fillText('PRESS ANY KEY', W / 2, 44) }
                 if (st.screen === 'gameover') { c.fillStyle = '#f80000'; c.fillText('GAME OVER', W / 2, 150) }
                 if (st.screen === 'win') {
                     c.fillStyle = '#f8d800'; c.fillText('YOU GOT THE TRIFORCE', W / 2, 140)
