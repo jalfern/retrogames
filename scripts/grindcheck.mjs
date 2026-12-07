@@ -3,11 +3,11 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
-import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -88,7 +88,8 @@ if (MUTI > -1 && !MUT) {
         'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax',
         'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
         'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
-        'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind']
+        'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind',
+        'stompgreed', 'stompgift', 'stomptoll', 'stompattract', 'stompblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -4238,11 +4239,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         JSON.stringify(lines25.map((d) => `crooked${d.crooked}/rg${d.railGrab}`).join(' ')))
     const simRaw25 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const simSrc25 = MUT === 'latcheat'
-        ? simRaw25.replace('if (at.grab) addTrick(s, at.grab, grabPts(at.grab))', '/*eaten*/')
+        ? simRaw25.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', '/*eaten*/')
         : simRaw25
-    ok('#3941 slice 25 the latch is where the grind begins — the grab pays inside tryLatch, at the moment the rail catches the board (slice 41 moved the pay to the rung table: grabPts)',
+    ok('#3941 slice 25 the latch is where the grind begins — the grab pays inside tryLatch, at the moment the rail catches the board (slice 41 moved the pay to the rung table: grabPts; slice 140 re-anchor: the pay now forks on `!stomp` — both sides of that fork are pinned in the slice-140 block)',
         /function tryLatch/.test(simSrc25)
-        && /if \(at\.grab\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/.test(simSrc25))
+        && /if \(at\.grab && !stomp\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/.test(simSrc25))
     const plRaw25 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     const plSrc25 = MUT === 'sealhold' ? plRaw25.replace('(bot.v === 4 || bot.v === 5) && bot.gb < 27', '(bot.v === 4) && bot.gb < 27') : plRaw25
     ok('#3941 slice 25 planner wiring: v5 arms its grab window at the pop (gb2 single-shot), presses it as a real air edge, and shares the slice-15 lip-hold across v4 and v5',
@@ -4320,7 +4321,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // slice-91 note: 3200→3900 — the latch grew the side block (the rail's
     // side is recorded at its beginning, where slice 26's margins live); the
     // margins now end ~3824 into the function. Same probe, honest plumbing.
-    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 3900)
+    // slice-140 note: 3900→5200 — the latch grew the stomp block (gate + named
+    // toll) and the grab-fork note ahead of the margins; same probe, same law.
+    const tl26 = simRaw26.slice(simRaw26.indexOf('function tryLatch'), simRaw26.indexOf('function tryLatch') + 5200)
     ok('#3941 slice 26 the law is written where the grind begins and reuses land()\u2019s completion margins (spin |rot| \u2265 |spin|\u221235\u2212pad, flip |flipRot| \u2265 300\u2212pad — slice 43 re-ground: the margin now rides the turns, FLIP_DEG×turns\u2212SLACK, the single still 300\u2212pad)',
         /at\.spin\)\s*-\s*35/.test(tl26) && /at\.flipRot\)\s*>=\s*FLIP_DEG \* \(at\.flipTurns \|\| 1\) - FLIP_SLACK/.test(tl26))
 }
@@ -15080,7 +15083,7 @@ const WORDS62 = {
     if (MUT === 'crouchnofork') simSrc139 = simSrc139.replace('gm < 0.18 && s.speed < PUSH_CAP && !crouch', 'gm < 0.18 && s.speed < PUSH_CAP')
     if (MUT === 'crouchfloor') simSrc139 = simSrc139.replace('export const CROUCH_MIN = 5.5', 'export const CROUCH_MIN = 0')
     if (MUT === 'crouchattract') planSrc139 = planSrc139.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
-    if (MUT === 'crouchblind') cabSrc139 = cabSrc139.replace('visCrouch = crouchGate ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)', 'visCrouch = 0')
+    if (MUT === 'crouchblind') cabSrc139 = cabSrc139.replace('visCrouch = (crouchGate || stompGate) ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)', 'visCrouch = 0')
 
     // L1 — ONE gate, honest by construction: every line that mentions the
     // posture and the board's speed either COMPARES (the floor) or SUBTRACTS
@@ -15220,7 +15223,9 @@ const WORDS62 = {
         (/,CROUCH_MIN,/.test(cabSrc139) || /CROUCH_MIN/.test(cabSrc139.split('\n').slice(0, 25).join('\n')))
         && /const crouchGate = screenRef\.current === 'play' && pad\(\)\.down/.test(cabSrc139)
         && /!st\.manual && !st\.stall && Math\.abs\(st\.slope\) < 0\.18 && st\.speed >= CROUCH_MIN/.test(cabSrc139)
-        && /visCrouch = crouchGate \? Math\.min\(1, visCrouch \+ pdt84 \* 9\) : Math\.max\(0, visCrouch - pdt84 \* 5\)/.test(cabSrc139)
+        // slice-140 re-ground: the eased line now ORs the rail-absorb twin
+        // (stompGate, pinned by the slice-140 block below); every literal above stays.
+        && /visCrouch = \(crouchGate \|\| stompGate\) \? Math\.min\(1, visCrouch \+ pdt84 \* 9\) : Math\.max\(0, visCrouch - pdt84 \* 5\)/.test(cabSrc139)
         && /visNose, visCrouch\)/.test(cabSrc139)
         && /1\.2 \+ 2\.8 \* crouchV/.test(cabSrc139)
         && /const crouchV = crouchGate \? Math\.max\(0, Math\.min\(1, \(st\.speed - CROUCH_MIN\) \/ \(11 - CROUCH_MIN\)\)\) : 0/.test(cabSrc139)
@@ -15232,6 +15237,115 @@ const WORDS62 = {
         && /if \(cp\) lean \+= cp\.lean/.test(artSrc139)
         && /rx\[0\] \+= cp\.arm; rx\[1\] \+= cp\.arm/.test(artSrc139)
         && /\(cp \? cp\.crouch : 0\)/.test(artSrc139))
+}
+
+// ── #3941 slice 140 — STOMP THE LATCH: the rail takes its toll, ↓ refuses most of it ──
+{
+    const simRaw140 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw140 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const plRaw140 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    let simSrc140 = simRaw140, cabSrc140 = cabRaw140, planSrc140 = plRaw140
+    if (MUT === 'stompgreed') simSrc140 = simSrc140.replace('if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))', 'if (at.grab) addTrick(s, at.grab, grabPts(at.grab))')
+    if (MUT === 'stompgift') simSrc140 = simSrc140.replace('vt: Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL)),', 'vt: Math.max(2.2, Math.abs(along) * (stomp ? 1.05 : RAIL_TOLL)),')
+    if (MUT === 'stomptoll') simSrc140 = simSrc140.replace('export const RAIL_TOLL = 0.92', 'export const RAIL_TOLL = 1')
+    if (MUT === 'stompattract') planSrc140 = planSrc140.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
+    if (MUT === 'stompblind') cabSrc140 = cabSrc140.replace('!!sim.grind && sim.grind.stomp === 1', 'false')
+
+    // L1 — one gate, one site, honest by construction: the verb is written ONCE,
+    // spends the toll line only, flags itself additively, and no line that names
+    // the verb touches s.speed. Constants: the toll is real (<1), the refusal is
+    // real (>toll) and incomplete (<1) — the trucks are still on the rail.
+    ok('#3941 slice 140 source and site — STOMP THE LATCH lives in one gate written at the bite: `const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)` inside tryLatch, exactly one vt line `Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL))` (the old inline 0.92 is gone — the toll now has a NAME), the grab fork `if (at.grab && !stomp)`, the additive flag `...(stomp ? { stomp: 1 } : {})` (bare latches keep a byte-identical grind object), the single byte `if (stomp) ev(s, \'stomp\')`, and the one call site `tryLatch(s, input.down)`. Honest by construction: NO non-comment line names the verb and writes s.speed — the verb scales a share, never grants, so exit speed can never exceed entry speed and the manual rung (slice 135) stays the only exit kick. Constants pinned by literal: 0 < RAIL_TOLL < 1 (the rail CHARGES — blade friction is genre physics), RAIL_TOLL < STOMP_KEEP < 1 (refused, not waived), RUN_V stays 11',
+        (simSrc140.match(/const stomp = !!down && !s\.manual && !\(s\.airTrick && s\.airTrick\.nollie\)/g) || []).length === 1
+        && (simSrc140.match(/vt: Math\.max\(2\.2, Math\.abs\(along\) \* \(stomp \? STOMP_KEEP : RAIL_TOLL\)\)/g) || []).length === 1
+        && !/Math\.abs\(along\) \* 0\.92/.test(simSrc140)
+        && (simSrc140.match(/if \(at\.grab && !stomp\) addTrick\(s, at\.grab, grabPts\(at\.grab\)\)/g) || []).length === 1
+        && (simSrc140.match(/\.\.\.\(stomp \? \{ stomp: 1 \} : \{\}\)/g) || []).length === 1
+        && (simSrc140.match(/if \(stomp\) ev\(s, 'stomp'\)/g) || []).length === 1
+        && (simSrc140.match(/tryLatch\(s, input\.down\)/g) || []).length === 1
+        && simSrc140.split('\n').filter((l) => /\bstomp\b/.test(l) && /s\.speed \+=/.test(l) && !/^\s*\/\//.test(l)).length === 0
+        && (() => {
+            const lit = (n) => { const m = simSrc140.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [toll, keep] = [lit('RAIL_TOLL'), lit('STOMP_KEEP')]
+            return toll > 0 && toll < 1 && keep > toll && keep < 1 && toll === RAIL_TOLL && keep === STOMP_KEEP
+        })() && RUN_V === 11)
+
+    // L2 — the toll is measured, both sides, on a rail the park actually has:
+    // bare pays the named 8% skim, the stomp refuses most of it, and NOTHING
+    // ever leaves the rail faster than it arrived.
+    const R140 = RAILS.find((r) => !r.lip && r.kind !== 'coping') || RAILS[0]
+    const latch140 = (v0, pad, pre) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        const L = Math.hypot(R140.bx - R140.ax, R140.bz - R140.az)
+        const rx = (R140.bx - R140.ax) / L, rz = (R140.bz - R140.az) / L
+        const p = railAt(R140, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y + 0.15
+        s.heading = Math.atan2(rz, rx); s.speed = v0; s.vy = 0.1; s.air = true; s.grindCd = 0
+        if (pre) pre(s)
+        let t = 0
+        while (!s.grind && s.air && t++ < 240) step(s, pad, dt)
+        return { g: s.grind && { vt: s.grind.vt, stomp: s.grind.stomp }, chain: s.chainPts, off: !s.grind }
+    }
+    ok('#3941 slice 140 the toll, measured — a deck squared onto a real rail at 8 m/s: bare the latch spits vt = RAIL_TOLL × 8 (the genre\'s blade friction, ±0.01), ↓ held vt = STOMP_KEEP × 8 and the grind object carries stomp:1; the refusal is real (stomp vt > bare vt) and incomplete (both < 8 — NOTHING exits faster than it arrived, and the sim never grants: exit ≤ entry, always). Below the vt floor at 1.8 m/s bare and stomp are BITWISE identical (both pinned to the floor 2.2) — the verb never lifts where the floor rules',
+        (() => {
+            const bare = latch140(8, {})
+            const st = latch140(8, { down: true })
+            const fBare = latch140(1.8, {})
+            const fSt = latch140(1.8, { down: true })
+            if (bare.off || st.off || fBare.off || fSt.off) return false
+            return Math.abs(bare.g.vt - 8 * RAIL_TOLL) < 0.01 && !bare.g.stomp
+                && Math.abs(st.g.vt - 8 * STOMP_KEEP) < 0.01 && st.g.stomp === 1
+                && st.g.vt > bare.g.vt && st.g.vt <= 8 + 1e-9 && bare.g.vt <= 8 + 1e-9
+                && fBare.g.vt === 2.2 && fSt.g.vt === 2.2 && fSt.g.stomp === 1
+        })(), 'the rail charges; the legs refuse 5 of its 8 points — and where the floor rules, the flag is honest but vt is floor-pinned both ways')
+
+    // L3 — the forks have teeth: every payout the stomp claims to touch, and
+    // only those, at the very tick the rail bites.
+    const trickAt140 = { t: 0, grab: 'Indy', flip: 0, flipRot: 0, flipDir: 1, rot: 0, spin: 0, hold: false }
+    const nollieAt140 = { t: 0, grab: null, flip: 0, flipRot: 0, flipDir: 1, rot: 0, spin: 0, hold: false, nollie: 1 }
+    const flipDone140 = { t: 0, grab: null, flip: 1, flipRot: 360, flipDir: 1, rot: 0, spin: 0, hold: false }
+    ok('#3941 slice 140 the forks are real and reachable — at the tick the rail bites: a held ↓ FORFEITS the latch grab (bare-with-Indy banks exactly grabPts(Indy) more than stomp-with-Indy — the 60 is gone, not halved), a manual carried into the air CANNOT absorb (↓ held, vt comes back at the bare toll, no flag — a balancing leg does not stomp), a nollie stamp taken at the commit CANNOT absorb either (↓ held, nollie:1 on the airTrick, bare toll, no flag — one leg, one job: hold from the ground for the nose\'s points, tap late for the keep), and a FINISHED flip still pays under the stomp (the deck is free — legs absorb, the board keeps its rotation money)',
+        (() => {
+            const gBare = latch140(8, {}, (s) => { s.airTrick = { ...trickAt140 } })
+            const gStomp = latch140(8, { down: true }, (s) => { s.airTrick = { ...trickAt140 } })
+            const mSt = latch140(8, { down: true }, (s) => { s.manual = { t: 1, rot: 0 } })
+            const nSt = latch140(8, { down: true }, (s) => { s.airTrick = { ...nollieAt140 } })
+            const fSt = latch140(8, { down: true }, (s) => { s.airTrick = { ...flipDone140 } })
+            const fBare = latch140(8, {}, (s) => { s.airTrick = { ...flipDone140 } })
+            if (gBare.off || gStomp.off || mSt.off || nSt.off || fSt.off || fBare.off) return false
+            return gBare.chain - gStomp.chain === grabPts('Indy') && gStomp.g.stomp === 1
+                && Math.abs(mSt.g.vt - 8 * RAIL_TOLL) < 0.01 && !mSt.g.stomp
+                && Math.abs(nSt.g.vt - 8 * RAIL_TOLL) < 0.01 && !nSt.g.stomp
+                && fSt.chain === fBare.chain && fSt.g.stomp === 1 && fSt.g.vt > fBare.g.vt
+        })(), 'grab forfeited, flip kept, legs busy declined')
+
+    // L4 — the attract never learns the key. planner.js has no pad.down; the
+    // witness and the searched line — both of which GRIND, so the new branch
+    // runs on every attract rail — pay and byte exactly as before.
+    ok('#3941 slice 140 the attract never learns the key — planner.js contains no `pad.down = true`, and the pinned lines stand byte-exact AFTER a physics change that sits inside tryLatch itself: witness v0 still banks EXACTLY 19530 at tick 1035 on five seeds and the searched line still lands 32560 at tick 2913 — the spread-in flag keeps bare grind objects byte-identical, so this slice moved not one attract byte',
+        !/pad\.down\s*=\s*true/.test(planSrc140)
+        && (() => {
+            const wit = (seed) => {
+                const s = makeGame(seed, 'run'); s.phase = 'play'; const b = makeBot(0)
+                let t = 0
+                while (!s.done && t++ < 7200) { step(s, botPad(stateOf(s), b)); s.events.length = 0 }
+                return `${stateOf(s).score}/${t}/${stateOf(s).won}`
+            }
+            const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1035/true')
+                && `${stateOf(se).score}/${t}` === '32560/2913'
+        })())
+
+    // L5 — the cabinet tells the sim's OWN flag: play-only, no re-derived
+    // physics, and the muted clang is wired to the same byte.
+    ok('#3941 slice 140 cabinet wiring — the pose reads the SIM flag, not a re-derivation: `!!sim.grind && sim.grind.stomp === 1` (play-only gate, `screenRef.current === \'play\'`), ORed into the slice-139 eased line so the tuck holds on the rail exactly while the physics holds the absorbed share; the sound chain consumes the same byte in ORDER — railflow clears `stompV = 0`, `stomp` sets it, and `grind:start` branches on it (`if (ab)`): an absorbed latch rings a lower triangle thud under short gravel instead of the bright square clang. One quantity, three tells, read = commit',
+        (cabSrc140.match(/const stompGate = screenRef\.current === 'play' && pad\(\)\.down && !!sim\.grind && sim\.grind\.stomp === 1/g) || []).length === 1
+        && /visCrouch = \(crouchGate \|\| stompGate\) \?/.test(cabSrc140)
+        && (cabSrc140.match(/else if \(e === 'stomp'\) stompV = 1/g) || []).length === 1
+        && /railflow:'\)\) \{ railJuiceV = railJuice\(parseFloat\(e\.slice\(9\)\) \|\| 0\); stompV = 0 \}/.test(cabSrc140)
+        && /const jr = railJuiceV, ab = stompV; stompV = 0; if \(ab\)/.test(cabSrc140))
 }
 
 if (MUT) {
