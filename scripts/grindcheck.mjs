@@ -83,7 +83,8 @@ if (MUTI > -1 && !MUT) {
         'bigairlate', 'bigairob',
         'manshutup', 'manualmute',
         'rungmute', 'rungearly',
-        'rungdeaf', 'rungwire', 'rungcap']
+        'rungdeaf', 'rungwire', 'rungcap',
+        'rungteach', 'rungmask', 'rungpend']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1534,11 +1535,11 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
-    if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
+    if (MUT === 'teachgate') cab13 = cab13raw.replace('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11)', 'const teachOn = attractMode && lastInputByBot && (attractV === 1 || attractV === 3)')
     if (MUT === 'teachfloor') cab13 = cab13raw.replace('(demoLit[demoId] || 0) >= demoFloor(demoId)', '(demoLit[demoId] || 0) >= 999')
     if (MUT === 'teachtally') cab13 = cab13raw.replace('data-q="coach-tally"', 'data-q="x"')
     ok('teach wiring: the demo gate is first-timer + bot-riding + the honest loops (classic, manual, rail, spot) only, pump observed in the bot input (slice 13; grown #4080; slice 24)',
-        /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab13)
+        /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/.test(cab13)
         && /lastInputByBot && input\.b && sim\.phase === 'play' && stateOf\(sim\)\.slope > 0\.18\) \{ demoMark\('pump'\); loopSeen\.pump = 1 \}/.test(cab13))
     ok('teach wiring: ollie + grab retire on the real events; owed-gate mask, floor lock, floor-retire / mercy-without-burn are law (slice 13)',
         /demoMark\('ollie'\)/.test(cab13) && /demoMark\('grab'\)/.test(cab13)
@@ -1584,8 +1585,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && CE.pickHint(roll14({ grinding: true }), F14({ grind: 1 })) === null
         && CE.pickHint(roll14({ slope: 0.3, manualT: 0.2 }), F14()) === 'pump'
         && CE.pickHint(roll14(), F14()) === 'ollie')
-    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times)',
+    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop, and since slice 133 the rung rides only the RUNG loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times; slice 133 fifth)',
         CE.LOOP_EXTRA[2].join(',') === 'manual' && CE.LOOP_EXTRA[4].join(',') === 'grind' && CE.LOOP_EXTRA[5].join(',') === 'spot'
+        && CE.LOOP_EXTRA[11].join(',') === 'rung'
         && CE.LOOP_EXTRA[0] === undefined && CE.LOOP_EXTRA[1] === undefined && CE.LOOP_EXTRA[3] === undefined
         && CE.DEMO_BASE.join(',') === 'pump,ollie,grab,push' && CE.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && CE.demoDone({ pump: 1, ollie: 1, grab: 1 }) === false
@@ -1634,7 +1636,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw15 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const plRaw15 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let coMut15 = coRaw15
-    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
+    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
     let plMut15 = plRaw15
     if (MUT === 'railpop') plMut15 = plRaw15.replace('bot.v === 4 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
     if (MUT === 'railhold') plMut15 = plRaw15.replace('bot.gb < 27', 'bot.gb < 8')
@@ -1778,7 +1780,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab24 = MUT === 'spotteach' ? cab15raw.replace("e === 'spot:line') { markBeat('spot')", "e === 'spot:x') { markBeat('spot')") : cab15raw
     ok('#3941 slice 24 cabinet wiring: the SPOT word earns off the sim\u2019s own event (markBeat + demoMark) and the demo clocks carry loop 5',
         /e === 'spot:line'\) \{ markBeat\('spot'\); demoMark\('spot'\)/.test(cab24)
-        && /lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab24))
+        && /lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/.test(cab24))
     ok('#3941 slice 24 honesty: loop 5 promises nothing beyond SPOT — a spot latch without the loop\u2019s blessing never speaks, and never borrows the GRIND card',
         C15.pickDemo({ phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 2.5, x: 18, z: 0.5, heading: -2.7, slope: 0, vy: 0, manualT: 0, spotArmed: true }, {}, []) === null
         && C15.pickDemo({ phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 2.5, x: 18, z: 0.5, heading: -2.7, slope: 0, vy: 0, manualT: 0, spotArmed: true }, {}, ['grind']) === null)
@@ -1792,7 +1794,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     ok('cabinet wiring: named loops with the plate grown to nine by slice 126, ten by slice 128 and eleven by slice 129 (HEEL eighth, SPIN ninth, MEGA tenth, BIG last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
         /const STYLE_N = 12/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
-        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\) && coachFlags\.started !== 1/.test(cab15)
+        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
     ok('presentation by construction (slice 15): the sim still never hears about the coach or the loop — schema and pins stay frozen (solitude)',
         !/LOOP_EXTRA|pickDemo|demoMark|WP_RAIL/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
@@ -4727,7 +4729,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const r = drive30(7, 3)
             return r.seen.push === 1 && CO30.demoDone(r.seen) === false
         })()
-        && /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5\)/.test(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')))
+        && /const teachOn = attractMode && lastInputByBot && \(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\)/.test(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')))
     // cabinet wiring + the two cabinet-shaped mutants: an earn that never marks,
     // and a sign-off string that forgot the card grew.
     const cabRaw30 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -5903,7 +5905,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     if (MUT === 'teacharm') coMut39 = coRaw39.replace('st.manualArm === true', 'false')
     if (MUT === 'teachhold') coMut39 = coRaw39.replace('st.manualHold === true', 'true')
     if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < 720', 'Math.abs(st.manualTarget) < 900')
-    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
     const C39 = coMut39 === coRaw39 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut39).toString('base64'))
 
     const simRaw39 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -6044,7 +6046,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         C39.pickDemo(armed, {}, ['manual']) === null
         && C39.pickDemo(live(180), {}, ['manual', 'grind', 'spot', 'pump', 'ollie', 'grab', 'push']) === null
         && JSON.stringify(C39.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
         && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -6073,7 +6075,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 39 the cabinet wires the verb honestly — the chip retires ONLY on the paid extend (`manual:extend` → markBeat, never the commit), the live closer mirrors the gate so the ask never outlives its window, the attract teach-gate keeps its exact loop roster (manspin never taught on screen), and the coach stays presentation-pure: it imports no sim',
         /=== 'manual:extend'\) markBeat\('manspin'\)/.test(cabMut39)
         && /coachId === 'manspin'/.test(cabRaw39)
-        && cabRaw39.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1')
+        && cabRaw39.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1')
         && !/from '\.\/sim\.js'/.test(coRaw39))
 }
 
@@ -6282,7 +6284,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     if (MUT === 'revertgain') coMut43 = coRaw43.replace("return 'revert'", 'return null')
     if (MUT === 'revertclimb') coMut43 = coRaw43.replace('const revClimb = f.plant === 1', 'const revClimb = false')
     if (MUT === 'revertarc') coMut43 = coRaw43.replace('const revArc = st.air && st.airPlant === true', 'const revArc = false')
-    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
     if (MUT === 'revertstore') coMut43 = coRaw43.replace("'plant', 'revert', 'manspin'", "'plant', 'manspin'")
     const C43 = coMut43 === coRaw43 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut43).toString('base64'))
 
@@ -6389,7 +6391,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 43 the cabinet wires the verb honestly — the beat retires ONLY on the paid revert (markBeat on the revert event, never the press), the live closer mirrors both gate moments (coachId === revert), the attract teach-gate keeps its exact loop roster, the bot never signs a revert word (no demoMark), and the coach stays presentation-pure (imports no sim)',
         /e === 'revert'\)\s*\{[^}]*markBeat\('revert'\)/.test(cabMut43)
         && /coachId === 'revert'/.test(cabRaw43)
-        && cabRaw43.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1')
+        && cabRaw43.includes('const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1')
         && !/demoMark\('revert'\)/.test(cabRaw43)
         && !/from '\.\/sim\.js'/.test(coRaw43))
 
@@ -6399,7 +6401,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && C43.pickDemo(arc43, SPENT43, ['manual']) === null
         && C43.pickDemo(arc43, {}, []) === null
         && JSON.stringify(C43.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -14410,7 +14412,7 @@ const WORDS62 = {
 
     const cabRaw132 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut132 = MUT === 'rungwire'
-        ? cabRaw132.replace("else if (/^trick:Manual\\d{3}:/.test(e)) markBeat('rung')", ';')
+        ? cabRaw132.replace("else if (/^trick:Manual\\d{3}:/.test(e)) { markBeat('rung'); demoMark('rung') }", ';')
         : cabRaw132
     const simRaw132 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
 
@@ -14447,18 +14449,17 @@ const WORDS62 = {
                 && JSON.stringify(C132.validFlags({ v: 1, manspin: 1, started: 1 })) === '{"manspin":1,"started":1}'
         })())
 
-    ok('#3941 slice 132 the card never speaks it and no loop promises it (slice-13 honesty, slice-39 live-only doctrine) — DEMO_BASE, LOOP_EXTRA, DEMO_BEATS and the seven-word card are byte-frozen at their pre-slice-132 shape, pickDemo refuses the beat even inside the MANUAL loop at a live climb, and the cabinet teach-gate keeps its exact loop roster — RUNG (v11) is a plate rider, not a teaching loop, and the cabinet never demoMarks it',
+    ok('#3941 slice 132 the card never speaks it (slice-13 honesty, unchanged by slice 133) — DEMO_BASE, DEMO_BEATS and the seven-word card are byte-frozen; pickDemo refuses the beat in every loop that does not ride it (the MANUAL loop at a live climb still answers nothing). Slice 133 superseded the rest of this law\'s pre-shape honestly: LOOP_EXTRA grew key 11:[rung] and the teach-gate roster carries v11, so RUNG became a teaching loop and the paid wire demoMarks — see the slice-133 legs',
         C132.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
-        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"]}'
+        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
         && C132.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C132.pickDemo(live132(540), { manspin: 1 }, ['manual']) === null
-        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5/.test(cabRaw132)
-        && !/demoMark\('rung'\)/.test(cabRaw132))
+        && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11/.test(cabRaw132))
 
     ok('#3941 slice 132 the cabinet wires the lesson honestly — the beat retires ONLY on the paid rung wire, and the wire pattern IS the rung vocabulary: every name manualSpinName pays (Manual180…Manual720) matches the retire key, the plain Manual (no rung, nothing learned) matches nothing, the markBeat sits on that key, and the live closer mirrors the coach gate down to the sim\'s own MANUAL_SPIN_MAX so chip and law can never disagree (a bail pays nothing and leaves the beat armed for the next climb)',
         ['Manual180', 'Manual360', 'Manual540', 'Manual720'].every((n) => /^trick:Manual\d{3}:/.test(`trick:${n}:420`))
         && !/^trick:Manual\d{3}:/.test('trick:Manual:420')
-        && /test\(e\)\) markBeat\('rung'\)/.test(cabMut132)
+        && /test\(e\)\) \{ markBeat\('rung'\)/.test(cabMut132)
         && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabRaw132)
         && !/^import /m.test(coRaw132))   // the coach stays presentation-pure: it imports no sim
 
@@ -14508,6 +14509,113 @@ const WORDS62 = {
             return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
                 && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
                 && r11.sc === 20652 && r11.t === 1582 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
+        })())
+}
+
+// ── TEACH FROM THE PLATE (#3941 slice 133) — the RUNG loop teaches the rung ──
+{
+    const coRaw133 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMut133 = coRaw133
+    if (MUT === 'rungmask') coMut133 = coRaw133.replace("if (extra.includes('rung')) f.manspin = 1", 'void 0')
+    const C133 = coMut133 === coRaw133 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut133).toString('base64'))
+    // rungmask's home is the truth-table below — the other legs read the clean
+    // module so each mutant dies EXACTLY one red.
+
+    const cabRaw133 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    let cabMut133 = cabRaw133
+    if (MUT === 'rungteach') cabMut133 = cabRaw133.replace('(attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1', '(attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5) && coachFlags.started !== 1')
+    if (MUT === 'rungpend') cabMut133 = cabRaw133.replace("{ markBeat('rung'); demoMark('rung') }", "{ markBeat('rung') }")
+    const simRaw133 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const plRaw133 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+
+    const live133 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
+    const ROSTER133 = /\(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/g
+
+    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join and its only word, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
+        (cabMut133.match(ROSTER133) || []).length === 2
+        && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].join(',') === 'rung'
+        && /extra\.includes\('rung'\)\) f\.manspin = 1/.test(coRaw133)
+        && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133)
+        && /demoId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133))
+
+    ok('#3941 slice 133 truth-table at the plate — the FRESH climb answers rung with nothing shown this visit (on the plate the held-steer climb IS manspin\'s ask executed, and manspin is live-only, so the ask cannot starve the climb lesson): 360/540 either side rung, the sub-half-turn and the 720 ceiling the text names silent, a rung already banked this visit answers nothing (read = commit — once rung, the voice is spent), released steer and junk silent; loops without rung in their extra are untouched (the MANUAL loop at a live climb still refuses it, empty extra refuses it), and BASE verbs still ride v11 because its line pumps for real',
+        C133.pickDemo(live133(360), {}, C133.LOOP_EXTRA[11]) === 'rung'
+        && C133.pickDemo(live133(540), {}, C133.LOOP_EXTRA[11]) === 'rung'
+        && C133.pickDemo(live133(-540), {}, C133.LOOP_EXTRA[11]) === 'rung'
+        && C133.pickDemo(live133(180), {}, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo(live133(720), {}, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo(live133(-720), {}, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo(live133(540), { rung: 1 }, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo({ phase: 'play', manual: true, manualHold: false, manualTarget: 540 }, {}, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo({ phase: 'play', manual: true, manualHold: 'y', manualTarget: NaN }, {}, C133.LOOP_EXTRA[11]) === null
+        && C133.pickDemo(live133(540), { manspin: 1 }, C133.LOOP_EXTRA[2]) === null
+        && C133.pickDemo(live133(540), {}, []) === null
+        && C133.pickDemo({ phase: 'play', air: false, grinding: false, stall: false, manual: false, slope: 0.5 }, {}, C133.LOOP_EXTRA[11]) === 'pump')
+
+    ok('#3941 slice 133 the plate retires on the PAID rung — one shared wire keys both voices (markBeat + demoMark on the rung vocabulary, Manual180…720 match, the plain Manual matches nothing and retires nothing; demoMark self-gates attract and markBeat self-gates live, so the visit mask and the store never cross), and the seven-word card is byte-frozen around it: DEMO_BASE, DEMO_BEATS and the sign-off hold their exact shape — RUNG is a chip, not a card word (reachability stays QA\'s #5164). Zero bytes underneath: the sim carries no slice-133 mark (RUN_V stays 11), the planner stays coach-blind (slice-38 doctrine), the coach imports no sim',
+        /test\(e\)\) \{ markBeat\('rung'\); demoMark\('rung'\) \}/.test(cabMut133)
+        && ['Manual180', 'Manual360', 'Manual540', 'Manual720'].every((n) => /^trick:Manual\d{3}:/.test(`trick:${n}:420`))
+        && !/^trick:Manual\d{3}:/.test('trick:Manual:420')
+        && COACH.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
+        && COACH.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
+        && COACH.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true
+        && COACH.demoDone({ rung: 1 }) === false
+        && RUN_V === 11 && !/slice 133/.test(simRaw133)
+        && !/coachId|markBeat|coachFlags|LOOP_EXTRA|DEMO_|pickDemo|pickHint/.test(simRaw133)
+        && !/coach|pickDemo|pickHint|LOOP_EXTRA|DEMO_|demoMark/.test(plRaw133)
+        && !/^import /m.test(coRaw133))
+
+    ok('#3941 slice 133 driven — seed 7, plate loop v11, the cabinet demo law mirrored tick-for-tick (mask reopen, floor lock, pend-after-pick, mirror closer): the rung chip stands for positive ticks mid-ladder and retires through its MIRROR at the ceiling, not through mercy (zero ticks at target ≥ MANUAL_SPIN_MAX carry it; the whole window closes BEFORE the bank — chip and shout never share a tick); the bank wires demoSeen.rung; and the NEXT loop of the visit answers exactly what the mask law says it should — the climb re-teaches while the chip was never readable long enough (lit < floor re-opens the owed beat) and stays silent once it was (doctrine: a lesson the visitor could finish reading is spent)',
+        (() => {
+            const flr = (id) => Math.round(COACH.demoFloor(id) * 60)
+            const MIN = Math.round(COACH.DEMO_MIN * 60)
+            let seen = {}, lit = {}
+            let pend = [], id = null, t = 0, demoT = 0
+            let openTicks = 0, lastOpen = -1, bankTick = -1, capTicks = 0, capWhileOpen = 0
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const b = makeBot(11)
+            while (t < 3600 && !s.done) {
+                step(s, botPad(stateOf(s), b))
+                const w = stateOf(s)
+                const ev = s.events.splice(0, s.events.length)
+                for (const e of ev) {
+                    if (/^trick:Manual\d{3}:/.test(e)) {
+                        if (seen.rung !== 1) pend.push('rung')
+                        if (bankTick < 0 && /^trick:Manual720:/.test(e)) bankTick = t
+                    }
+                }
+                const mask = { ...seen }
+                for (const h of COACH.HINTS) if (mask[h.id] === 1 && (lit[h.id] || 0) < flr(h.id)) delete mask[h.id]
+                const want = COACH.pickDemo(w, mask, COACH.LOOP_EXTRA[11])
+                let shown = want || id
+                if (id && (lit[id] || 0) < MIN) shown = id
+                if (shown !== id) { id = shown; demoT = 0 }
+                if (id === 'rung') { openTicks++; lastOpen = t }
+                if (id) { demoT++; lit[id] = (lit[id] || 0) + 1 }
+                for (const k of pend) seen = COACH.eatBeat(seen, k)
+                pend = []
+                if (id && (seen[id] === 1 ? lit[id] >= flr(id) : demoT > COACH.HINT_TTL * 60)) id = null
+                if (id === 'rung' && !(w.manual && w.manualHold === true
+                    && Math.abs(w.manualTarget) >= 360 && Math.abs(w.manualTarget) < MANUAL_SPIN_MAX)) id = null
+                if (w.manual && Math.abs(w.manualTarget) >= MANUAL_SPIN_MAX) { capTicks++; if (id === 'rung') capWhileOpen++ }
+                t++
+            }
+            const rearm = seen.rung === 1 && (lit.rung || 0) < flr('rung')
+            const s2 = makeGame(7, 'run'); s2.phase = 'play'
+            const b2 = makeBot(11)
+            let t2 = 0, secondOpen = 0
+            while (t2 < 3600 && !s2.done) {
+                step(s2, botPad(stateOf(s2), b2))
+                s2.events.splice(0, s2.events.length)
+                const w2 = stateOf(s2)
+                const mask2 = { ...seen }
+                for (const h of COACH.HINTS) if (mask2[h.id] === 1 && (lit[h.id] || 0) < flr(h.id)) delete mask2[h.id]
+                if (COACH.pickDemo(w2, mask2, COACH.LOOP_EXTRA[11]) === 'rung') secondOpen++
+                t2++
+            }
+            return openTicks > 0 && lit.rung === openTicks && lastOpen >= 0
+                && capTicks > 0 && capWhileOpen === 0 && bankTick > 0 && lastOpen < bankTick
+                && seen.rung === 1 && (secondOpen > 0) === rearm
         })())
 }
 
