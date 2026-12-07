@@ -1509,8 +1509,8 @@ const FOG = {
 }
 
 const SUNSET = {
-  dusk: { color: 0xffb07a, i: 1.15 },
-  day: { color: 0xffe8c8, i: 1.2 },
+  dusk: { color: 0xffb07a, i: 1.9 },
+  day: { color: 0xffe8c8, i: 2.4 },
   interior: { color: 0x8a7a68, i: 0.5 },
   selenitic: { color: 0xbfe8cc, i: 0.75 },
   stoneship: { color: 0xdfe4ea, i: 1.05 },
