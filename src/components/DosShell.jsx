@@ -294,6 +294,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // borrowing any of it. (KingsQuest's amber bezel stays that game's look.)
   const numeral = (label || '').replace(/^ULTIMA\s*/i, '').trim()
   const bootYear = { I: '1981', II: '1982', III: '1983', IV: '1985', V: '1988' }[numeral] || '1981'
+  // Per-title ink (#5301). The card greeted every shell in one house amber;
+  // the register now follows the title — Ultima II (Revenge of the Enchantress)
+  // burns amethyst, the box-art dark-fantasy mood shifted one hue. The default
+  // is the old copper byte-for-byte, so the other four shells never drift.
+  const accent = { II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' } }[numeral]
+    || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
 
   // Verb legend (#4140). The bar shows bare letters; the boot card owns the
   // slow cold boot — use it to say what the amber keys DO. Words come from
@@ -336,7 +342,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
       <style>{`
         @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
-        @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(214,171,113,.34), 0 0 44px rgba(214,171,113,.14) } 50% { text-shadow: 0 0 24px rgba(214,171,113,.5), 0 0 64px rgba(214,171,113,.2) } }
+        @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(${accent.glow},.34), 0 0 44px rgba(${accent.glow},.14) } 50% { text-shadow: 0 0 24px rgba(${accent.glow},.5), 0 0 64px rgba(${accent.glow},.2) } }
         /* Keycap machining (#4379): the pad was flat fills — a box on a box with
            0 depth. The card already speaks CRT-glass (#4130 vignette + scanlines);
            the keys now get the same treatment: top-light sheen, dark bottom edge,
@@ -396,7 +402,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               style={{
                 fontFamily: 'monospace', fontWeight: 700, fontSize: 15, lineHeight: 1,
                 letterSpacing: '0.3em', textIndent: '0.3em',
-                color: '#f0c274', textShadow: '0 1px 0 rgba(0,0,0,0.95), 0 0 18px rgba(214,171,113,0.25)',
+                color: accent.plate, textShadow: `0 1px 0 rgba(0,0,0,0.95), 0 0 18px rgba(${accent.glow},0.25)`,
                 padding: '8px 20px', borderRadius: 8,
                 background: 'linear-gradient(180deg, #382d1c 0%, #221a0f 55%, #15100a 100%)',
                 border: '1px solid #4c4231',
@@ -512,13 +518,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             {loading && !error && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
                 <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#a89a7d', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
-                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: '#d6ab71', animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
+                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                 <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
-                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#d6ab71', animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
+                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: accent.ink, animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
                 </div>
                 <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 5 : 6, width: compact ? 'min(260px, 72%)' : 'min(320px, 70%)', borderRadius: 3, background: 'linear-gradient(180deg, #161a24 0%, #0c0f16 100%)', boxShadow: 'inset 0 0 0 1px #20283a, inset 0 1px 3px rgba(0,0,0,0.65)', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: 'linear-gradient(90deg, transparent 0%, #d6ab71 38%, #f3dca9 50%, #d6ab71 62%, transparent 100%)', boxShadow: '0 0 10px rgba(214,171,113,0.6), 0 0 26px rgba(214,171,113,0.3)', animation: 'dos-shimmer 1.3s linear infinite' }} />
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 38%, ${accent.hot} 50%, ${accent.ink} 62%, transparent 100%)`, boxShadow: `0 0 10px rgba(${accent.glow},0.6), 0 0 26px rgba(${accent.glow},0.3)`, animation: 'dos-shimmer 1.3s linear infinite' }} />
                 </div>
                 {!tiny && (
                   <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
