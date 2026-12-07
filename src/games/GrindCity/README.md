@@ -8750,3 +8750,67 @@ not this slice). The premium fall is Node-proven at the lips; the searched
 line still never climbs to the roof, so the live leg proves it only via the
 DEV hook, not the hunt. And the risk tell stays unopened: nothing warns
 before the crash that THIS steel is expensive — only the pill after.
+
+## Ground takes its cut — the wipe gets priced (#3941 slice 148)
+
+The last one-size cost slice 147 named: chain loss stayed binary — a bail
+wiped the line whole whether it died at plaza or 3.9 m over concrete. The
+chain STILL dies whole at any height (THPS PS1, 1999 — "the chain still
+dies, the rules are the rules", slice 20). What got priced is what the
+fall costs beyond the wipe: the fourth spend of the same table.
+
+1. **The ground bills the difference.** `bail()` reads the bill while the
+   line is still ALIVE, before the wipe:
+   `cut = min(score, Math.round(chainPts · mult(s) · (rk − 1)))`, spent off
+   the banked score. The dead line's bank-worth pays `(rk − 1)×` again at
+   the lip's own price: plaza rk 1.0 bills EXACTLY 0 (every pre-slice pin,
+   ghost and witness byte-exact), the roof bills 67% of the killed line's
+   worth, the deckedge 91%, the cap (rk 2.0) doubles it. What pays 1.9× for
+   its sparks costs 1.9× coming off the same lip.
+2. **Honest money.** The clamp is the pack's own law (score ≥ 0): the
+   ground never takes more than the till holds, and the byte speaks the
+   CLAMPED number — `cut:10` when only 10 was collected, not the owed 272.
+   A line worth nothing pays nothing: `bank()` needs `chain.length > 0`, so
+   an empty chain has no bank-worth to bill — ghosts, attract and the
+   searched line (which never climbs premium lips anyway) meet the table's
+   zero, byte-exact.
+3. **The kit absorbs the bill too.** The rig save branch zeroes `fallCut`
+   with no cut math and no byte — slice-20's "the kit absorbs the slam"
+   extends to money without touching its shape.
+4. **Every channel the bail speaks speaks the cut.** Event byte `cut:<n>`
+   after `fall:<pct>` (read = commit, post-clamp); additive state counters
+   `fallCut` + `cutFlashT/cutFlashPts`; wire `bailCut` (tumble-gated like
+   bailRisk); pill `BAILED — washed out the grind ×1.7 — GROUND TAKES 202`
+   (both clauses conditional: premium above the floor, bill only when the
+   till paid); the HUD flash turns red `−n` — the bank flash's mirror
+   (green `+n` wins a same-tick overlap the sim cannot produce); the
+   cabinet plays the BANK chord REVERSED — 784→660→520, the same squares
+   that count money in, counting it out, silent at n 0. RUN_V stays 12.
+
+Harness: `npm run grindcheck` +5 laws — G1 source & site (the bill line
+once, before the wipe; lipPay(s.y) count stands at 8 — the cut rides `rk`,
+no ninth read; save branch bill-free; byte-after-premium; all voice/HUD/hook
+pins); G2 the ladder bills by value (the same 300-worth line pays 0/202/272
+at plaza/roof/deckedge, score-drop exact); G3 honest money all round
+(funded plaza zero, kit save zero + no byte, poor wallet clamps to 10 and
+SPEAKS 10, bare-chain y=50 caps at a full second line 100, empty line
+free); G4 read=commit (byte = drop = wire = pill = flash at 202/272/10/0,
+wire dies on recovery); G5 the daredevil-money invariant (unfunded falls at
+every lip pay nothing — the slice-147 world stands byte-exact). Seven
+mutants each proven red: `cutflat` (4), `cutinvert` (4), `cutuncapped` (4),
+`cutblind` (4), `cutonsave` (2), `pillflat` (3), `cutmute` (1).
+Slice-147's S1 pill clause re-anchored to the bill branch (the premium
+clause itself untouched); witnesses 32560/t2913 and 19530/t1035 intact.
+The live leg `grindfallprice` 8/8: `armFall(id, fund)` funds the page's
+till and seeds a two-name line; the roof crash drops score by EXACTLY the
+bailCut the wire speaks (505 live) and the pill names the same number;
+deckedge collects 661; the funded plaza wash never dips.
+
+**Honest gaps left.** The bill is Node- and page-proven but the HUNT still
+never climbs to premium lips, so a first-time player may finish a full run
+without ever meeting the tax (driver learning out of scope). No visible
+pre-crash risk tell yet: the cut lands on the till with the pill, but
+nothing warns BEFORE the wash that this line is expensive (spark fan or
+lean keyed to grindBal/height — taste-adjacent). And the bill chases the
+bank, not the ghost: score spent in the shop is outside the till's reach
+by design.
