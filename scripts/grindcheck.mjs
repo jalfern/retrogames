@@ -15831,11 +15831,11 @@ const WORDS62 = {
     // N3 — the hunt runs on ground truth: the two approaches the driver takes
     // are inside the latch law the sim writes, and each names its steel through
     // the same census export the toll spends.
-    ok('#3941 slice 144 the hunt geometry is law — pipe-near sits 0.06 m over FLAT east plaza (parkHeight at the lane, ax+0.4, and along the line, all read 0), its crown ≤ 0.42 (GRIND_DY) so a rolling ollie enters the vertical window and the hunt\'s lane at 0.4 m sits inside GRIND_LL=0.6 — a southbound fakie along the lane bites along ≥ 1.6 on every hop. The spot\'s lip: ledge crown above the deck it caps is LEDGE-reach arithmetic — ay − LEDGE_Y = 0.65: ABOVE plain GRIND_DY (0.42) so it is exactly the lip flag (true on the rail) and its +0.30 (LIP_DOWN) that carry the catch, 0.65 ≤ 0.72. And the census signs the hunt: steelOf(pipe-near) coping, steelOf(ledge) deck — the very byte the toll prices and the wire rides',
+    ok('#3941 slice 144 the hunt geometry is law — pipe-near sits 0.06 m over FLAT east plaza (parkHeight at the lane, ax+0.4, and along the line, all read 0), its crown ≤ 0.42 (GRIND_DY) so a rolling ollie enters the vertical window and the hunt\'s lane at 0.4 m sits inside GRIND_LL=0.6 — a fakie along the lane bites along ≥ 1.6 on every hop — and the hunt\'s stage point (lane at z=-16) reads flat too: the south QP wall rises right behind the pipe\'s north opening (z ≥ 8), the slope a first-draft stage at z=14 parked the rider on mid-climb. The spot\'s lip: ledge crown above the deck it caps is LEDGE-reach arithmetic — ay − LEDGE_Y = 0.65: ABOVE plain GRIND_DY (0.42) so it is exactly the lip flag (true on the rail) and its +0.30 (LIP_DOWN) that carry the catch, 0.65 ≤ 0.72. And the census signs the hunt: steelOf(pipe-near) coping, steelOf(ledge) deck — the very byte the toll prices and the wire rides',
         (() => {
             const PN = RAILS.find((r) => r.id === 'pipe-near')
             const LG = RAILS.find((r) => r.id === 'ledge')
-            const flatEast = parkHeight(PN.ax + 0.4, -6) === 0 && parkHeight(PN.ax + 0.4, 5) === 0
+            const flatEast = parkHeight(PN.ax + 0.4, -16) === 0 && parkHeight(PN.ax + 0.4, -6) === 0 && parkHeight(PN.ax + 0.4, 5) === 0
             return PN.ay - 0 <= 0.42 && flatEast
                 && LG.lip === true && LG.deck === true
                 && Math.abs((LG.ay - LEDGE_Y) - 0.65) < 1e-9 && LG.ay - LEDGE_Y > 0.42 && LG.ay - LEDGE_Y <= 0.42 + 0.30

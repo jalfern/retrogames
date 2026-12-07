@@ -190,7 +190,10 @@ const huntProbe = async (holdMs) => {
     return p
 }
 const PIPE144 = RAILS.find((rd) => rd.id === 'pipe-near')
-const LANE144 = { x: PIPE144.ax + 0.4, z: 14 }    // 0.4 m off the coping line, on flat plaza
+// The south QP wall rises right behind the pipe's north opening (z>8), so the
+// stage sits SOUTH of the opening on flat plaza — the run then enters the span
+// at the stage itself and every hop on the lane is a bite candidate.
+const LANE144 = { x: PIPE144.ax + 0.4, z: -16 }    // 0.4 m off the coping line, flat plaza
 // THE SPOT approach (the bank faces NORTH — the lip z=-5.5 looks south): wp1
 // pre-turns the rider east across the plaza (turn radius v/ω ≈ 5 m at the hunt
 // speed), wp2 sits at the bank foot off-center-west so the deck diagonal and
@@ -200,10 +203,10 @@ const WP2 = { x: 15.5, z: -13.5 }
 let huntCop = 0, huntDeck = 0
 const tHunt = Date.now()
 
-// Phase A — coping: southbound along pipe-near's east lane, low hops at the rail
+// Phase A — coping: along pipe-near's east lane with low hops at the rail
 for (let tries = 0; tries < 3 && huntCop < 1 && Date.now() - tHunt < 60000; tries++) {
     let armed = false, lastOllie = 0
-    const tEnd = Date.now() + 20000
+    const tEnd = Date.now() + 25000
     while (Date.now() < tEnd && Date.now() - tHunt < 60000) {
         const s = await pollH()
         if (!s || s.screen !== 'play') break
@@ -217,13 +220,16 @@ for (let tries = 0; tries < 3 && huntCop < 1 && Date.now() - tHunt < 60000; trie
             if (d > 1.8) { await steerToH(Math.atan2(LANE144.z - s.z, LANE144.x - s.x)); if (s.speed < 5.5) await setPush(true) }
             else { armed = true; await setPush(false) }
         } else {
-            await steerToH(-Math.PI / 2)
+            // steer at a moving point on the lane six metres ahead — keeps the
+            // lateral offset converging instead of freezing in stage error
+            await steerToH(Math.atan2(s.z - 6 - s.z, LANE144.x - s.x))
             if (s.speed < 4.8) await setPush(true); else await setPush(false)
-            if (s.speed >= 4 && Date.now() - lastOllie > 550) {
+            if (s.speed >= 4 && Date.now() - lastOllie > 340) {
                 lastOllie = Date.now()
                 await page.keyboard.down('Space'); await page.waitForTimeout(40); await page.keyboard.up('Space')
             }
         }
+        if (armed && s.z < -21) armed = false   // swept past the span — re-stage inside the try
         await page.waitForTimeout(20)
     }
     await setSteer(null); await setPush(false); await setDown(false)
