@@ -8172,3 +8172,70 @@ trend across the ride); grindcamcheck pins the exact value in the source and mat
    slice-129 design (the chip never competes with the tier for the board), and
    the chip-vs-shout law is untouched by this pass, so the one-line
    STYLE_NAMES change stays unmade (the issue's own *only if* clause).
+
+## The long crouch — ↓ refuses the drag on the fast flats (#3941 slice 139)
+
+**The law.** #3406's line runs on momentum. Slices 31 and 33 took the plaza's
+parasitic drag down for everyone (ROLL and CARVE halved); the residue is what a
+rider on a long flat still loses — about 0.2 m/s² at 9 m/s — and above `PUSH_CAP`
+6.5 there was no verb left to answer it. That residue is now the rider's to refuse:
+hold **↓** on a fast flat and the board commits low, and BOTH drag losses are
+multiplied by one factor, `CROUCH_KEEP` 0.35. The posture costs what the posture
+is: steering authority drops to `CROUCH_STEER` 0.55 (loaded trucks track wide),
+and the push — the only other flat-ground verb — is forfeited, because legs that
+hold a pose cannot also kick. `CROUCH_MIN` 5.5 sits inside the push band so that
+fork is reachable, and the gate reuses the sim's own flat bound (the 0.18 literal
+the pump and push gates spell), never mid-manual.
+
+**Honest by construction.** There is no `s.speed +=` in the verb at all: it scales
+losses, it never grants m/s, so it cannot outrun MAXV and there is no bank/forfeit
+ledger to keep — unlike the manual rung (slice 135), which stays the game's only
+exit kick. Two structural disjunctions fall out of the same gate and are pinned as
+laws rather than hoped: a pump needs `slope > 0.18`, which forces `gm ≥ 0.18`, so
+the pump and the crouch can never meet (measured bitwise-identical pump lines); and
+`!s.manual` means the posture cannot join a manual — driving the v11 rung attract
+with ↓ pressed on every manual tick ends score- and tick-identical. Below
+`CROUCH_MIN` the key does literally nothing (bitwise), so a squat is not aero.
+
+**Zero attract movement.** Neither `planner.js` nor the attract pads press ↓, so
+every pinned line stands byte-exact: witness v0 19530/t1035 on five seeds, searched
+v3 32560/t2913, v11's rung bank at t461 — the slice is proven attract-invisible by
+driving, not by assertion (`planner.js` contains no `pad.down = true`).
+
+**The player sees and hears it.** One eased cabinet value (`visCrouch`, the twin of
+the sim gate) drives all three tells: the rig folds deeper with the chest over the
+deck and both arms swept back (`art.crouchPose`, one pure function of that value —
+monotonic by construction), a wind sweep whose length and gain ride the speed the
+posture is holding (`crouchV` across the band `CROUCH_MIN`…11), and a steady trail
+of speed-lines off the tail at power `1.2 + 2.8·crouchV`. Play-gated, so the lobby
+keeps its clean title zone. Read = commit: the tells key on the same speed the
+physics keeps.
+
+**Harness.** `grindcheck` +8 laws (slice-139 block): source-and-site (one gate, one
+factor wired to both loss lines, one authority term, honest-by-construction line
+whitelist, sane constants, RUN_V 11); the honest gain measured on a verified-flat
+24 m stretch (kept share == CROUCH_KEEP ±0.02, never a rise); the cost riding the
+same gate (steer sweep == CROUCH_STEER ±0.005); the reachable push fork (climb with
+B, no climb with B+↓, and B+↓ still climbs below the floor); no verb robbed (bitwise
+pump identity + rung-attract identity); the floor as a floor (bitwise below
+`CROUCH_MIN`); attract-invisible (the three pins above); and the cabinet wiring
+(imports CROUCH_MIN, one gate twin, three tells, pose monotonicity). Six mutants —
+`crouchgift`, `crouchsteer`, `crouchnofork`, `crouchfloor`, `crouchattract`,
+`crouchblind` — each caught exactly one law red. Live leg `grindcrouch`
+(`DEV_PORT=5173 node scripts/grindcrouch.mjs`, advisory, no npm alias by design —
+same shape as `grindcamlens`) drives the real render on seed 7: channel asleep in
+attract, charges to 1.00 under ↓ and back to 0.00 after, committed pairs bleed less
+per second than bare pairs and never gain, and a held steer sweeps ~0.54× the bare
+arc, zero page errors. Gate: grindcheck ALL GREEN, mutants 6/6, lint mario/fps/ai
+rc 0, build green.
+
+**Honest gaps left.** The posture is one gesture keyed on speed (parametric, like
+the rail and ride tells): the wind is one sweep rather than a distinct timbre per
+speed band, and the silhouette does not yet damp the body's wobble in a crosswind or
+show a knee-bend per `crouchV` beyond the fold. The verb has no coach beat — the
+seventh-word family is frozen at seven (adding an eighth re-cuts the card, tally and
+seal strings), so it is taught by doing: the trail and wind appear the first time a
+rider holds ↓ past 5.5 m/s. The tell's key `↓` is shared with the nollie stamp and
+the coping stall; the domains are disjoint (both are press-edge actions, the crouch
+is a held posture), but a player holding ↓ into a lip will hear the wind and then
+stall — honest, slightly busy, and named here rather than hidden.

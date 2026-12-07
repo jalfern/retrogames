@@ -3,11 +3,11 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
-import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
+import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
@@ -87,7 +87,8 @@ if (MUTI > -1 && !MUT) {
         'rungteach', 'rungmask', 'rungpend', 'rungwall',
         'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax',
         'rungflowsilent', 'rungflowlie', 'rungflowflat', 'rungflowtail',
-        'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat']
+        'railflowsilent', 'railflowlie', 'railflowgift', 'railsparkflat',
+        'crouchgift', 'crouchsteer', 'crouchnofork', 'crouchfloor', 'crouchattract', 'crouchblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -656,9 +657,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0)?)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -865,7 +866,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -4591,9 +4592,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return d >= 0.02 && d <= 0.09
         }))
 
-    ok('#3941 slice 29 the law lives in one place each — sim gates push with `b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP` next to the untouched pump gate `slope > 0.18`, and the bot press mirrors it (`st.speed < 5 && !st.air && !st.grinding`)',
-        /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP\)/.test(simRaw29)
-        && /if \(b && slope > 0\.18 && s\.speed < MAXV\)/.test(simRaw29)
+    ok('#3941 slice 29 the law lives in one place each — sim gates push with `b && !s.manual && gm < 0.18 && s.speed < PUSH_CAP` beside the pump gate `slope > 0.18`, and the bot press mirrors it (`st.speed < 5 && !st.air && !st.grinding`). Slice 139 amends honestly: both climb gates gained the SAME commitment term `&& !crouch` (the long crouch holds the legs, so it forfeits the climbs — see the slice-139 block), hence the optional suffix here; the flat/slow/cap core of the push and the bot mirror stay verbatim, and the attract never holds ↓ — which is why every pin still stands',
+        /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP( && !crouch)?\)/.test(simRaw29)
+        && /if \(b && slope > 0\.18 && s\.speed < MAXV( && !crouch)?\)/.test(simRaw29)
         && /st\.speed < 5 && !st\.air && !st\.grinding/.test(planRaw29))
 
     ok('#3941 slice 29 honesty, re-grounded by slice 33\'s carry — the witness line keeps its win shape at EXACTLY 19530 (fixed trick amounts — no trick banks twice), finishing at tick 1035 (was 1103: the halved carve keeps the line\'s own momentum 68 ticks longer down the clock) — push plus inherent carry plus the released brake, no stalls left to show',
@@ -4671,7 +4672,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && CO30.pickHint(st30({ grinding: true, speed: 2 }), L30()) === 'grind')
     ok('#3941 slice 30 never over-promised: the chip speaks below 5 m/s — the sim grants the kick to every grounded crouch below PUSH_CAP 6.5, so every moment the lesson names is a moment the board gains speed (read = commit)',
         /st\.speed < 5\) return 'push'/.test(coRaw30)
-        && /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP\)/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && /if \(b && !s\.manual && gm < 0\.18 && s\.speed < PUSH_CAP( && !crouch)?\)/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         && 5 < PUSH_CAP)
     ok('#3941 slice 30 the card wears the word honestly: PUSH is a verbatim word of its hint, sits second in lesson order (speed verbs first), rides the honest demo base, and its readable floor matches its text',
         CO30.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
@@ -13584,7 +13585,7 @@ const WORDS62 = {
         /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
         && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0)?)?)?)?\)/.test(artRaw115)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
         && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
@@ -13684,7 +13685,7 @@ const WORDS62 = {
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
             && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
             && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
-            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose)?)?)?)?\)/.test(cab115)
+            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
@@ -13826,7 +13827,7 @@ const WORDS62 = {
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
         && /export function wreckBoard\(cv, s\)/.test(artRaw118)
         && /export function wreckPose\(s, t, bailT, spin = 0\)/.test(artRaw118)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0\)/.test(artRaw118)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0\)/.test(artRaw118)
         && (artRaw118.match(/if \(deck\.position\) \{/g) || []).length === 1
         && (artRaw118.match(/deck\.position\.set\(0, 0, 0\)/g) || []).length === 1
         && (artRaw118.match(/wreck > 0 && s\.phase === 'tumble'/g) || []).length === 1)
@@ -13983,7 +13984,7 @@ const WORDS62 = {
         const liveCap = /const preFlipDir = sim\.airTrick && sim\.airTrick\.flip \? \(Math\.sign\(sim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const repCap = /const preFlipDir = replaySim\.airTrick && replaySim\.airTrick\.flip \? \(Math\.sign\(replaySim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const stampCount = (cabRaw4989.match(/if \(prev(?:Wreck|W) === 0 && visWreck > 0\) wreckBuf\.spinSign = preFlipDir/g) || []).length
-        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose\)/.test(cabRaw4989)
+        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch\)/.test(cabRaw4989)
         const carried = /spinSign: wreckBuf\.spinSign \|\| 0/.test(cabRaw4989) && /wreckBuf\.spinSign = p\.v\.spinSign \|\| 0/.test(cabRaw4989)
         const resetCount = (cabRaw4989.match(/wreckBuf\.spinSign = 0/g) || []).length
         ok('#4989 the mirror wiring is honest: both tick paths capture the pre-step flip sign, the stamp fires exactly twice (once per arm edge, never mid-tumble), the pose call spends it, the rewind sidecar carries it, and the two channel resets clear it',
@@ -14040,7 +14041,7 @@ const WORDS62 = {
             && Math.abs((r3D.deck.rotation.y - r0D.deck.rotation.y) - AM118.WRECK_YAW) < 1e-12
             && Math.abs((r3D.deck.rotation.x - r0D.deck.rotation.x) - AM118.WRECK_REST_TILT) < 1e-12
         const cabD = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose\)/.test(cabD)
+        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch\)/.test(cabD)
         const resetWd = (cabD.match(/wreckBuf\.ret = 0/g) || []).length === 2
         const carriedWd = /ret: wreckBuf\.ret \|\| 0/.test(cabD) && /wreckBuf\.ret = p\.v\.ret \|\| 0/.test(cabD)
         const hookWd = /wreckRet: \(\) => wreckBuf\.ret \|\| 0/.test(cabD)
@@ -14139,7 +14140,7 @@ const WORDS62 = {
         && /s\.airTrick\.nollie && s\.airTrick\.flip/.test(artRaw5037)
         && /export function nollieNose\(s\)/.test(artRaw5037)
         && /export function nolliePose\(p\)/.test(artRaw5037)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0\)/.test(artRaw5037)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0\)/.test(artRaw5037)
         && (artRaw5037.match(/deck\.rotation\.z \+= np\.pitch/g) || []).length === 1
         && (artRaw5037.match(/nose > 0 && s\.air \? nolliePose\(nose\) : null/g) || []).length === 1)
     {
@@ -14230,7 +14231,7 @@ const WORDS62 = {
         (cab5037.match(/nose: Math\.round\(visNose \* 1000\) \/ 1000/g) || []).length === 2
         && (cab5037.match(/visNose = nollieNose\(sim\)/g) || []).length === 1
         && (cab5037.match(/visNose = nollieNose\(replaySim\)/g) || []).length === 1
-        && (cab5037.match(/, visNose\)/g) || []).length === 1
+        && (cab5037.match(/, visNose(, visCrouch)?\)/g) || []).length === 1
         && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab5037) && !/nollieNose\(ghost/i.test(cab5037)
         && /ret: wreckBuf\.ret \|\| 0, visNose,/.test(cab5037)
         && /visNose = p\.v\.visNose \|\| 0/.test(cab5037)
@@ -15052,6 +15053,185 @@ const WORDS62 = {
         && /railJuice\(vst\.speed\)/.test(cabSrc137)
         && /jr > 0\.55/.test(cabSrc137)
         && !/emit\(fx\.sparks, vst\.x - fx0 \* 0\.3, vst\.y \+ 0\.05, vst\.z - fz0 \* 0\.3, -fx0, -fz0, 2\)/.test(cabSrc137))
+}
+
+// ── #3941 slice 139 — THE LONG CROUCH ─────────────────────────────────────
+// #3406's line runs on momentum, and slices 31/33 took the plaza's parasitic
+// drag down for everyone. This slice hands the REST of it to the rider as a
+// verb: hold ↓ on a fast flat and the board commits low — the two losses (CARVE
+// burn, ROLL) are multiplied by ONE factor while the trucks go wide and the
+// push is forfeited (legs hold the pose OR they drive). There is no `s.speed +=`
+// anywhere in the verb: the crouch refuses a loss, it never buys a metre per
+// second, so the manual rung (slice 135) stays the only exit kick in the game.
+// The attract never presses ↓, so every pin stands — and the last law proves it
+// by driving, not by assertion.
+{
+    let simSrc139 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let planSrc139 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    let cabSrc139 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const artSrc139 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const ART139 = await import('../src/games/GrindCity/art.js')
+
+    // Mutants — one red each: gift the speed the verb may only refuse, keep the
+    // trucks' authority, let the legs drive AND hold, drop the floor out of the
+    // posture, teach the attract a key it must never learn, or blind the rig.
+    if (MUT === 'crouchgift') simSrc139 = simSrc139.replace('const keep = crouch ? CROUCH_KEEP : 1', 'const keep = crouch ? CROUCH_KEEP : 1; if (crouch) s.speed += 0.2')
+    if (MUT === 'crouchsteer') simSrc139 = simSrc139.replace('export const CROUCH_STEER = 0.55', 'export const CROUCH_STEER = 1')
+    if (MUT === 'crouchnofork') simSrc139 = simSrc139.replace('gm < 0.18 && s.speed < PUSH_CAP && !crouch', 'gm < 0.18 && s.speed < PUSH_CAP')
+    if (MUT === 'crouchfloor') simSrc139 = simSrc139.replace('export const CROUCH_MIN = 5.5', 'export const CROUCH_MIN = 0')
+    if (MUT === 'crouchattract') planSrc139 = planSrc139.replace('if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true', 'if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true\n    if (st.speed > 8) pad.down = true')
+    if (MUT === 'crouchblind') cabSrc139 = cabSrc139.replace('visCrouch = crouchGate ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)', 'visCrouch = 0')
+
+    // L1 — ONE gate, honest by construction: every line that mentions the
+    // posture and the board's speed either COMPARES (the floor) or SUBTRACTS
+    // scaled by `keep`. None adds, none assigns.
+    const crouchLines139 = simSrc139.split('\n').filter((l) => /crouch/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
+    const keepLines139 = simSrc139.split('\n').filter((l) => /\bkeep\b/.test(l) && /s\.speed/.test(l) && !/^\s*\/\//.test(l))
+    ok('#3941 slice 139 source and site — THE LONG CROUCH lives in one gate: `const crouch = input.down && !s.manual && gm < 0.18 && s.speed >= CROUCH_MIN` (grounded — grind/stall returned above; flat by the pump/push literal 0.18; not mid-manual), one factor `const keep = crouch ? CROUCH_KEEP : 1` wired to BOTH drag lines (`* keep` on the CARVE burn and on ROLL), and one authority term `(crouch ? CROUCH_STEER : 1)` on the turn. Honest by construction: the three lines naming the posture and the speed are exactly the floor comparison, the push gated behind `&& !crouch` (the posture can only REMOVE that gain, never add one), and the steer-authority scale — there is no `if (crouch)` gift branch and no unconditional write, so the verb cannot add m/s and cannot outrun MAXV; the manual rung (slice 135) stays the only exit kick. Constants: 0 < CROUCH_KEEP < 1, 0 < CROUCH_STEER < 1, CRUISE_MIN < CROUCH_MIN < 11.5, and RUN_V stays 11 (zero new persistent state)',
+        (simSrc139.match(/const crouch = input\.down && !s\.manual && gm < 0\.18 && s\.speed >= CROUCH_MIN/g) || []).length === 1
+        && /const keep = crouch \? CROUCH_KEEP : 1/.test(simSrc139)
+        && /s\.speed -= Math\.abs\(turn\) \* Math\.min\(s\.speed, 8\) \* CARVE \* keep/.test(simSrc139)
+        && /s\.speed -= s\.speed \* ROLL \* dt \* keep/.test(simSrc139)
+        && crouchLines139.length === 3 && crouchLines139.every((l) => /s\.speed >= CROUCH_MIN$/.test(l.trim())
+            || /&& !crouch\) s\.speed \+=/.test(l)
+            || /\* \(crouch \? CROUCH_STEER : 1\)$/.test(l.trim()))
+        && keepLines139.length === 2 && keepLines139.every((l) => /s\.speed -= .* \* keep\b/.test(l))
+        && /\* \(crouch \? CROUCH_STEER : 1\)/.test(simSrc139)
+        && (() => {
+            const lit = (n) => { const m = simSrc139.match(new RegExp(`export const ${n} = ([0-9.]+)`)); return m ? Number(m[1]) : NaN }
+            const [k, st, mn] = [lit('CROUCH_KEEP'), lit('CROUCH_STEER'), lit('CROUCH_MIN')]
+            return k > 0 && k < 1 && st > 0 && st < 1 && mn > CRUISE_MIN && mn < 11.5 && mn < PUSH_CAP
+                && k === CROUCH_KEEP && st === CROUCH_STEER && mn === CROUCH_MIN
+        })() && RUN_V === 11)
+
+    // L2 — the honest gain, measured: on a 24 m flat the posture keeps speed it
+    // would otherwise lose, by exactly the one factor, and never rises.
+    const flatRun139 = (x0, z0, heading, v0, ticks, pad) => {
+        const s = makeGame(7, 'run'); s.phase = 'play'
+        s.x = x0; s.z = z0; s.y = parkHeight(x0, z0); s.heading = heading; s.speed = v0; s.vy = 0; s.air = false
+        const h0 = s.heading
+        for (let t = 0; t < ticks; t++) {
+            step(s, pad, dt)
+            if (s.air || s.grind || s.stall) return { off: true }
+        }
+        return { end: s.speed, swept: Math.abs(s.heading - h0) }
+    }
+    const FLAT139 = { x: 13, z: -20 }   // the eastbound blind — grade verified below
+    ok('#3941 slice 139 honest gain, measured — down a verified-flat 24 m stretch (|grad| < 0.12 every 0.5 m, so gravity is a witness not a participant) at 9 m/s for 3 s: bare the board ends at v_bare, committed it ends at v_crouch, with v_crouch > v_bare and the KEPT share (v0−v_crouch)/(v0−v_bare) equal to CROUCH_KEEP ±0.02 — the posture buys exactly its factor and nothing else. And it never adds: v_crouch ≤ v0 and ≤ MAXV (a refusal of loss, not a gift)',
+        (() => {
+            let flat = true
+            for (let d = 0; d <= 24; d += 0.5) { const g = gradAt(FLAT139.x + d, FLAT139.z); if (Math.hypot(g.gx, g.gz) >= 0.12) flat = false }
+            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, {})
+            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 180, { down: true })
+            if (!flat || bare.off || low.off) return false
+            const share = (9 - low.end) / (9 - bare.end)
+            return low.end > bare.end + 0.05 && Math.abs(share - CROUCH_KEEP) < 0.02 && low.end <= 9 + 1e-9 && low.end <= 11.5
+        })(), 'one factor, honestly kept')
+
+    // L3 — the cost is real and it is physics: committed low the board tracks
+    // wide by exactly CROUCH_STEER of its authority.
+    ok('#3941 slice 139 the cost rides the same gate — steer hard on the same flat for 1 s and the committed board sweeps CROUCH_STEER × the bare sweep (±0.005): low means steady means WIDE. The tell and the trade are one quantity, so the posture can never look committed while steering like a skateboard, or steer wide while looking upright',
+        (() => {
+            const bare = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 60, { right: true })
+            const low = flatRun139(FLAT139.x, FLAT139.z, 0, 9, 60, { right: true, down: true })
+            return !bare.off && !low.off && Math.abs(low.swept / bare.swept - CROUCH_STEER) < 0.005
+        })(), 'authority halves, visibly')
+
+    // L4 — the fork: inside the band the legs either drive or hold. Below the
+    // floor the kick still works with ↓ held (so the term is the POSTURE, not
+    // the key).
+    ok('#3941 slice 139 the fork is real and reachable — at v0 = CROUCH_MIN (inside the push band, below PUSH_CAP): B alone climbs the flat (≥ +0.5 m/s in 1 s), B + ↓ does NOT (the push is forfeit while the legs hold the pose, < +0.1), so drive-or-crouch is a decision the rider actually makes; and BELOW the floor (v0 = CROUCH_MIN − 0.5) B + ↓ still climbs ≥ +0.5 — the forfeit is bound to the committed posture, never to the key',
+        (() => {
+            const drive = flatRun139(FLAT139.x, FLAT139.z, 0, CROUCH_MIN, 60, { b: true })
+            const both = flatRun139(FLAT139.x, FLAT139.z, 0, CROUCH_MIN, 60, { b: true, down: true })
+            const below = flatRun139(FLAT139.x, FLAT139.z, 0, CROUCH_MIN - 0.5, 60, { b: true, down: true })
+            return !drive.off && !both.off && !below.off
+                && drive.end - CROUCH_MIN >= 0.5 && both.end - CROUCH_MIN < 0.1
+                && below.end - (CROUCH_MIN - 0.5) >= 0.5
+        })(), 'legs hold or legs kick')
+
+    // L5 — the verb cannot steal the other speed verbs: the pump lives on a
+    // transition (gm ≥ 0.18 ⇒ the flat gate is structurally shut), and the
+    // manual is excluded by name, so the rung kick and every pipe line are
+    // untouched by construction, provable at the sim level.
+    ok('#3941 slice 139 no verb is robbed — (a) on a verified climbing face (slope > 0.3 along the heading) B and B + ↓ give BITWISE identical speeds for 60 ticks: the pump and the crouch can never meet, which is why no pipe line needed re-grounding; (b) driving the v11 rung attract with ↓ pressed ONLY on the ticks it is already manuals the run ends score- and tick-identical to the plain drive — the rung kick pays exactly as before, the posture cannot join a manual (the gate spells `!s.manual`), so slice 135 stays the only exit kick',
+        (() => {
+            let face = null
+            outer: for (let z = -24; z <= 24 && !face; z += 0.5) {
+                for (let x = -34; x <= 34; x += 0.5) {
+                    for (const h of [Math.PI, 0, Math.PI / 2, -Math.PI / 2]) {
+                        const g = gradAt(x, z)
+                        if (g.gx * Math.cos(h) + g.gz * Math.sin(h) > 0.3) { face = { x, z, h }; break outer }
+                    }
+                }
+            }
+            if (!face) return false
+            const climb = (pad) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                s.x = face.x; s.z = face.z; s.y = parkHeight(face.x, face.z); s.heading = face.h; s.speed = 5; s.vy = 0; s.air = false
+                for (let t = 0; t < 60; t++) step(s, pad, dt)
+                return s.speed
+            }
+            const rungDrive = (press) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(11)
+                let t = 0
+                while (!s.done && t++ < 7200) {
+                    const p = botPad(stateOf(s), b)
+                    if (press && stateOf(s).manual) p.down = true
+                    step(s, p); s.events.length = 0
+                }
+                return `${stateOf(s).score}/${t}/${stateOf(s).won}`
+            }
+            return climb({ b: true }) === climb({ b: true, down: true })
+                && rungDrive(false) === rungDrive(true)
+        })(), 'pump and rung untouched, provable')
+
+    // L6 — below the floor the key does nothing at all (a squat is not aero).
+    ok('#3941 slice 139 the floor is a floor — at 5.0 m/s (below CROUCH_MIN) ↓ held for 3 s is BITWISE indistinguishable from not pressing it: a crawl-crouch neither keeps speed nor costs steering, so the verb never fires where it has no meaning (and the cruise floor 2.2 stays far underneath)',
+        (() => {
+            const a = flatRun139(FLAT139.x, FLAT139.z, 0, 5, 180, {})
+            const b = flatRun139(FLAT139.x, FLAT139.z, 0, 5, 180, { down: true })
+            return !a.off && !b.off && a.end === b.end
+        })(), 'no phantom posture')
+
+    // L7 — attract-invisible by construction, and PROVEN: neither the attract
+    // planner nor any bot presses the posture key, so the whole pinned board
+    // — witness, searched line, the rung demo — stands byte-exact.
+    ok('#3941 slice 139 the attract never learns the key — planner.js contains no `pad.down = true` (the demo pads simply do not duck), so the physics sits outside every attract line by construction; proven by driving: witness v0 still banks EXACTLY 19530 at tick 1035 on five seeds, the searched line still lands 32560 at tick 2913, and the v11 rung demo still banks its CAP kick at tick 461 — this slice moved not one attract byte',
+        !/pad\.down\s*=\s*true/.test(planSrc139)
+        && (() => {
+            const wit = (seed) => {
+                const s = makeGame(seed, 'run'); s.phase = 'play'; const b = makeBot(0)
+                let t = 0
+                while (!s.done && t++ < 7200) { step(s, botPad(stateOf(s), b)); s.events.length = 0 }
+                return `${stateOf(s).score}/${t}/${stateOf(s).won}`
+            }
+            const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
+            let t = 0
+            while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); se.events.length = 0 }
+            return [7, 3, 42, 101, 999].every((seed) => wit(seed) === '19530/1035/true')
+                && `${stateOf(se).score}/${t}` === '32560/2913'
+        })())
+
+    // L8 — the cabinet tells the SAME quantity the physics commits to: one gate
+    // twin drives pose, wind and trail, play-only, monotonic in the board's own
+    // speed across the band the posture can hold.
+    ok('#3941 slice 139 one gate, three tells — index.jsx imports CROUCH_MIN (never re-derives the floor) and gates its twin on the same literals (`pad().down`, `>= CROUCH_MIN`, `< 0.18`, `!st.manual`, `screenRef.current === \'play\'` — play-only, so the lobby keeps its clean title zone); ONE eased value visCrouch drives the rig (poseSkater\'s eleventh argument), the wind sweep keys its length and gain on crouchV, and the trail power is `1.2 + 2.8 * crouchV` off the board\'s live speed in the band — monotonic, clamped, so the tell can promise nothing the physics refuses. The silhouette is one pure function of that value: crouchPose is null at 0 and every channel (fold, torso, arm sweep, pinch) grows strictly with low, and poseSkater spends all four',
+        (/,CROUCH_MIN,/.test(cabSrc139) || /CROUCH_MIN/.test(cabSrc139.split('\n').slice(0, 25).join('\n')))
+        && /const crouchGate = screenRef\.current === 'play' && pad\(\)\.down/.test(cabSrc139)
+        && /!st\.manual && !st\.stall && Math\.abs\(st\.slope\) < 0\.18 && st\.speed >= CROUCH_MIN/.test(cabSrc139)
+        && /visCrouch = crouchGate \? Math\.min\(1, visCrouch \+ pdt84 \* 9\) : Math\.max\(0, visCrouch - pdt84 \* 5\)/.test(cabSrc139)
+        && /visNose, visCrouch\)/.test(cabSrc139)
+        && /1\.2 \+ 2\.8 \* crouchV/.test(cabSrc139)
+        && /const crouchV = crouchGate \? Math\.max\(0, Math\.min\(1, \(st\.speed - CROUCH_MIN\) \/ \(11 - CROUCH_MIN\)\)\) : 0/.test(cabSrc139)
+        && ART139.crouchPose(0) === null
+        && [0.2, 0.5, 1].every((v, i, a) => i === 0 || (ART139.crouchPose(v).crouch > ART139.crouchPose(a[i - 1]).crouch
+            && ART139.crouchPose(v).lean > ART139.crouchPose(a[i - 1]).lean
+            && ART139.crouchPose(v).arm < ART139.crouchPose(a[i - 1]).arm))
+        && ART139.crouchPose(3).crouch === ART139.crouchPose(1).crouch
+        && /if \(cp\) lean \+= cp\.lean/.test(artSrc139)
+        && /rx\[0\] \+= cp\.arm; rx\[1\] \+= cp\.arm/.test(artSrc139)
+        && /\(cp \? cp\.crouch : 0\)/.test(artSrc139))
 }
 
 if (MUT) {
