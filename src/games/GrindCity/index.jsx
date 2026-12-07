@@ -3567,6 +3567,20 @@ const GrindCityGame = () => {
                     sim.air = true; sim.vy = -14
                     sim.airTrick = { t: 0, flip: 1, flipDir: dir || 1, flipRot: 90, spin: 0, rot: 0 }
                 },
+                // #3941 slice 147 QA: seat the live board on a named rail and
+                // let the drift wash it out AT HEIGHT, so the drive proves the
+                // priced tumble on the page: bailT, the fall byte, the pill and
+                // bailRisk all ride the live loop. Mirrors the grindcheck probe
+                // seed-for-seed (drift 0.25). DEV-only.
+                armFall: (id) => {
+                    const ri = RAILS.findIndex((r) => r.id === id)
+                    if (ri < 0 || sim.phase !== 'play') return false
+                    const r = RAILS[ri]
+                    sim.x = r.ax; sim.z = r.az; sim.y = r.ay
+                    sim.air = false; sim.vy = 0; sim.airTrick = null
+                    sim.grind = { ri, t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                    return true
+                },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.
                 wreckRet: () => wreckBuf.ret || 0,

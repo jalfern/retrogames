@@ -446,6 +446,7 @@
     "grindcamcheck": "node scripts/grindcamcheck.mjs",
     "grindbankdrive": "node scripts/grindbankdrive.mjs",
     "grindwreckdrive": "node scripts/grindwreckdrive.mjs",
+    "grindfallprice": "node scripts/grindfallprice.mjs",
     "grindflipdrive": "node scripts/grindflipdrive.mjs",
     "grindcabdrive": "node scripts/grindcabdrive.mjs",
     "grindspinshout": "node scripts/grindspinshout.mjs",
