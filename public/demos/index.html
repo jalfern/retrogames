@@ -564,6 +564,19 @@
     <div class="meta"><span>CANVAS 2D · SIDE-SCROLLING · LINE ART</span><span>2026-12-07</span></div>
   </a>
 
+  <a class="card" id="gossamer" style="margin-top:18px">
+    <div class="row">
+      <span class="name">GOSSAMER</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">An orb-weaver builds a web strand by strand at dawn — bridge line, frame, radials,
+      auxiliary spiral, then the sticky capture spiral laid outside-in while it eats the scaffold. Silk is
+      verlet-simulated so the whole web sags, twangs and flexes in the wind; dew beads glint on the capture
+      spiral and a fly eventually blunders in. Drag to look around, tap to wake the synthesized air.
+      Canvas 2D, zero libraries, all audio synthesized.</p>
+    <div class="meta"><span>CANVAS 2D · VERLET SILK · SYNTHESIZED AUDIO · ZERO-LIBRARY</span><span>2026-12-07</span></div>
+  </a>
+
   <p class="more">MORE DEMOS COMING SOON</p>
 
   <footer>
@@ -615,6 +628,7 @@
   document.getElementById('murmuration').href = base + 'murmuration.html'
   document.getElementById('citywalk-flash').href = base + 'citywalk-flash.html'
   document.getElementById('citywalk-inkling').href = base + 'citywalk-inkling.html'
+  document.getElementById('gossamer').href = base + 'gossamer.html'
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -658,6 +672,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'pelican-boardwalk', issues: [4968], span: '~2 h', assist: 'solo' },
   { el: 'citywalk-flash', issues: [5278], span: '~2 h', assist: 'solo' },
   { el: 'citywalk-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5276], span: '~1 h', assist: 'solo' },
+  { el: 'gossamer', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode on a MacBook Pro' }, issues: [5417], span: '~1 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>

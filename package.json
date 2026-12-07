@@ -32,6 +32,7 @@
     "shorecheck": "node scripts/shorecheck.mjs",
     "shorewebkit": "node scripts/shorewebkit.mjs",
     "campfirecheck": "node scripts/campfirecheck.mjs",
+    "gossamercheck": "node scripts/gossamercheck.mjs",
     "fireflymeadowcheck": "node scripts/fireflymeadowcheck.mjs",
     "murmurationcheck": "node scripts/murmurationcheck.mjs",
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
