@@ -60,8 +60,8 @@ const BOOT_DUST = (() => {
   return Array.from({ length: 40 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % across the card
     top: 10 + rand() * 82,                    // % down the card (below the header band)
-    size: 1.2 + rand() * 2.2,                 // px
-    o: 0.26 + rand() * 0.55,                  // peak opacity
+    size: 1.7 + rand() * 2.6,                 // px
+    o: 0.36 + rand() * 0.58,                  // peak opacity
     drift: 8 + rand() * 12,                   // px of upward drift per cycle
     dur: 7 + rand() * 7,                      // s per cycle
     delay: -rand() * 14,                      // s, staggered start
@@ -562,7 +562,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
             {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.22) 0%, rgba(214,171,113,0.075) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
                 {/* Cold-boot dust (#5334): ambient specks behind the content —
                     the card fills its void instead of reading as a card on black. */}
                 <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
@@ -578,7 +578,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                         height: d.size,
                         borderRadius: '50%',
                         background: `rgba(${d.color},1)`,
-                        boxShadow: `0 0 4px rgba(${d.color},0.9)`,
+                        boxShadow: `0 0 5px rgba(${d.color},1)`,
                         '--dust-o': d.o,
                         '--dust-y': `${d.drift}px`,
                         opacity: d.o,
@@ -588,7 +588,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     />
                   ))}
                 </div>
-                <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#a89a7d', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#c2b593', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                 <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
@@ -598,7 +598,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 38%, ${accent.hot} 50%, ${accent.ink} 62%, transparent 100%)`, boxShadow: `0 0 10px rgba(${accent.glow},0.6), 0 0 26px rgba(${accent.glow},0.3)`, animation: 'dos-shimmer 1.3s linear infinite' }} />
                 </div>
                 {!tiny && (
-                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#9c8f77', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#bcae8b', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                 )}
                 {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                     ships eight bar verbs (~585px at these metrics), and a 560px
@@ -607,12 +607,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
                 {legend && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#a89a7d', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#c2b593', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {legend}
                   </div>
                 )}
                 {sheetItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#8d8266', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#aa9c7c', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {sheetItems.map(({ ch, pair }, i) => (
                       <span key={ch} style={{ whiteSpace: 'nowrap' }}>
                         {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
