@@ -8134,6 +8134,45 @@ does not further open the frame. `grindcamlens` proves the relationship live but
 the exact per-frame value (pinch + camCut overlay the speed term, so it reads a
 trend across the ride); grindcamcheck pins the exact value in the source and math.
 
+## The tape remembers the tier — #5164 QA pass on slice 129 (slot b, 2026-12-07)
+
+**What the polish issue asked, item by item, with measurements.**
+
+1. **Mid-band Big Air (1.31–1.89) on the attract — out of reach at the lip,
+   proven bounded, and live elsewhere on the board.** A fresh probe session
+   re-swept the WP_AIR family: press gates {7,8,9,10} × aim 4.30–5.00 ×
+   steer-kill windows. Every forward flight off the kicker lip samples ≤ 1.30 —
+   the stair is the same sampled ladder slice 129 measured (0.19 face-eaten /
+   1.29 / 1.30 rungs), and the paid plateau is exactly x∈[4.55, 4.70]. The only
+   ≥1.31 rises the lip yields ride REVERSED trajectories: at gate 7 the still-homed
+   steer commits Spin 180, the board lands fakie (switch) at 1.31, and the drain
+   breaks (it cruels off-course and into the trench, never finishing). Owning the
+   band would mean a fakie route table + manual suppression — a new line, not a
+   polish pass, and it would re-ground the slice-129 honesty pins. NOT shipped —
+   and that is now a LAW, not a vibe: grindcheck's ladder law sweeps the aims and
+   dies if any forward lip line ever samples > 1.30 without a rule change. The
+   mid-band IS live on the board where it already lives: the SEARCHED line's
+   bowl-press pays Big Air at rise 1.67 (seed 7, t≈2412) — a new fold law in
+   grindcheck proves the span banks, names its tier, and reaches the recap.
+2. **Human reachability — answered: thumb cannot hold the v10 line.** Measured:
+   aim plateau 0.15 m (4.55–4.70, five seeds), press razor exactly ONE tick
+   (denied at gseq 9, allowed at 10 → 1.29, one cent under the floor; one tick
+   earlier either dies on the face at 0.19 or flips to the reversed line). At the
+   pad's ~1 tick press latency, no reliable thumb timing holds tier pay at the
+   lip — the BIG loop is an attract-only showcase by construction, and the law
+   says so with the numbers. Players who want the tier pay it like the searched
+   line does: pump + plant (a player verb) into the bowl press.
+3. **Recap word witness — shipped.** grindcheck now folds the drained event
+   stream through recap.js the way the shell drains it (lastAir at the bigair
+   tick): the BIG loop's tape reads exactly `BIGGEST AIR BIG AIR · 1.3m` and the
+   best-line chips carry `Big Air +150`; v0's stream reads `BIGGEST AIR — NOT
+   YET` (no tier, no tape); the `bigairlate` mutant kills the recap word too —
+   the card can never over-promise an air the sim didn't pay.
+4. **Chip-vs-shout naming (BIG vs BIG AIR!) — left alone.** Intentional per the
+   slice-129 design (the chip never competes with the tier for the board), and
+   the chip-vs-shout law is untouched by this pass, so the one-line
+   STYLE_NAMES change stays unmade (the issue's own *only if* clause).
+
 ## The long crouch — ↓ refuses the drag on the fast flats (#3941 slice 139)
 
 **The law.** #3406's line runs on momentum. Slices 31 and 33 took the plaza's

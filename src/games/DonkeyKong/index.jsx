@@ -292,6 +292,62 @@ const DonkeyKongGame = () => {
         const COL_LADDER = '#00ffff'    // cyan ladders
         const COL_BG = '#000000'
 
+        // #5313 art pass — the tower stands on a night construction site, not in
+        // a void: a graded sky, sparse stars, silhouetted skyline blocks and a
+        // tower crane behind the girders. Pure draw-side (the sim never reads
+        // it) and every shape is a hand-placed constant — deterministic, no RNG
+        // at draw time. All tones sit within a step of black so the red girders
+        // and cyan ladders keep every bit of their contrast (docs/ART.md bar 3:
+        // a gradient sky, not a flat fill; original arrangement, generated in
+        // code — nothing borrowed from any cabinet's artwork).
+        const BACKDROP_STARS = [
+            [12, 18, '#232a3d'], [34, 42, '#1a2030'], [58, 10, '#2a3147'],
+            [86, 64, '#1a2030'], [104, 28, '#232a3d'], [132, 86, '#1a2030'],
+            [150, 16, '#2a3147'], [176, 52, '#1a2030'], [198, 24, '#232a3d'],
+            [214, 70, '#1a2030'], [24, 96, '#1a2030'], [70, 110, '#161c2a'],
+            [120, 120, '#161c2a'], [168, 104, '#161c2a'], [206, 130, '#161c2a'],
+            [44, 140, '#141926'], [96, 150, '#141926'], [186, 160, '#141926'],
+        ]
+        // Skyline: low silhouetted blocks rising from the site floor, a few warm
+        // windows each — the city the site stands in, one step off the void.
+        const BACKDROP_BLOCKS = [
+            [2, 196, 26, 60], [30, 214, 16, 42], [150, 226, 20, 30],
+            [180, 220, 14, 36], [196, 188, 26, 68],
+        ]
+        const BACKDROP_WINDOWS = [
+            [8, 204, '#33230d'], [14, 212, '#241a0a'], [20, 222, '#33230d'],
+            [6, 232, '#241a0a'], [34, 222, '#241a0a'], [156, 232, '#241a0a'],
+            [184, 228, '#241a0a'], [202, 196, '#33230d'], [208, 208, '#241a0a'],
+            [214, 220, '#33230d'], [198, 232, '#241a0a'],
+        ]
+        const drawBackdrop = () => {
+            const grad = ctx.createLinearGradient(0, 0, 0, GH)
+            grad.addColorStop(0, '#0b0e17')
+            grad.addColorStop(0.55, '#080a11')
+            grad.addColorStop(1, '#05060b')
+            ctx.fillStyle = grad
+            ctx.fillRect(0, 0, GW, GH)
+            for (const [sx, sy, sc] of BACKDROP_STARS) {
+                ctx.fillStyle = sc
+                ctx.fillRect(sx, sy, 1, 1)
+            }
+            ctx.fillStyle = '#0d101a'
+            for (const [bx, by, bw, bh] of BACKDROP_BLOCKS) ctx.fillRect(bx, by, bw, bh)
+            for (const [wx, wy, wc] of BACKDROP_WINDOWS) {
+                ctx.fillStyle = wc
+                ctx.fillRect(wx, wy, 1, 2)
+            }
+            // Tower crane, top right: mast, jib over the site, hook cable. Two
+            // pixels of silhouette — depth, not decoration.
+            ctx.fillStyle = '#10141d'
+            ctx.fillRect(208, 26, 2, 4)   // apex
+            ctx.fillRect(208, 30, 2, 120) // mast
+            ctx.fillRect(184, 32, 38, 2)  // jib
+            ctx.fillRect(220, 34, 4, 4)   // counterweight
+            ctx.fillRect(190, 34, 1, 16)  // cable
+            ctx.fillRect(189, 50, 3, 2)   // hook
+        }
+
         const drawGirder = (p, dy = 0, tilt = 0) => {
             const cx = p.x + p.w / 2
             ctx.save()
@@ -765,6 +821,9 @@ const DonkeyKongGame = () => {
             ctx.save()
             ctx.translate(offsetX, offsetY)
             ctx.scale(scale, scale)
+
+            // #5313 — the night site behind the tower (draw-side only).
+            drawBackdrop()
 
             // Platforms
             gs.platforms.forEach((p, i) => {

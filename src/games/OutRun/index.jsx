@@ -234,6 +234,7 @@ const OutRunGame = () => {
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.6 }
             ctx.fillStyle = th.sky[2]; ctx.fillRect(-10, -10, W + 20, HORIZON + 12)
+            ctx.drawImage(backdrop.sky, 0, 0)   // static sky + sun; never scrolls
             const off = ((bgScroll % W) + W) % W
             ctx.drawImage(backdrop.canvas, -off, 0)
             ctx.drawImage(backdrop.canvas, -off + backdrop.w, 0)
