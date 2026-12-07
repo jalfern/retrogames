@@ -1,72 +1,93 @@
-# STATE — Slot B — 2026-12-07 (DETAIN: the booth's third verb, shipped to prod)
+# STATE — Slot A — 2026-12-07 (Slice 141: the compress window — timing prices the stomp)
 
-**Never-dry stage (#1571) shipped.** Ladder was empty at open (no steer; `next` #1712 is
-`waiting-jon`/lane:research — no lane action, QA already released it; game-queue empty; the
-five open `feedback` items are QA-held or waiting-jon, and three QA sessions are live so no
-borrow). Flagship stage spent. idle-kick: `KICK PAPERS, PLEASE-MIN -1 weak`. Filed
-**POLISH #5345** with the why-weakest line, claimed for slot b, and shipped the fix the
-board never had: **DETAIN — the original guard button** (#5345, PR **#5354**, merged
-`ad05c31`, prod verified: served `PapersPleaseMin-C4MuvvoU.js` carries 5× BOUNTY /
-12× detain / 3× DETAINED; live at https://jalfern.com/retrogames/papers-please).
+**TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim resolved to slot a at
+open (`already yours: resume it`), port 5173. Slice 141 **SHIPPED** — PR #5367
+squash-merged at `11c26af`, Vercel green, prod verified (served chunk
+`GrindCity-CIohxX4R.js` carries the freshness interpolation `560+420*z+640*z*(1-Z/100)`
+and `grindSq` on the wire — both absent pre-merge in `Cqws3Aq6`). #3941 stays OPEN
+(multi-stage umbrella).
 
-## What this session built — DETAIN (PAPERS, PLEASE-MIN)
+**Lane twist (read before step 1b next time).** The slice-141 corpse (`forge/grind-
+compress`, checkpoint `2fd5635`, "sweep running") was NOT dead — the owning session
+revived mid-verify: it hardened the harness (driven rigs run the MUTATED sim via the
+slice-29 data-URL plant; `compressstale`/`compressblind` text-pin survivors now die by
+driving; slice-29 push anchors re-anchored onto the `!crouch` gate line), force-pushed
+over this session's rebase `3a7ac38`, shipped `39802d5` and merged. Game code merged is
+**identical** to the content this session verified green (grindcheck ALL GREEN, full
+`--mutate` 416/416, grindstomp 6/6, lint rc 0, build green); the ship head adds only
+strictly-stronger harness. Lesson pinned below.
 
-The original *Papers, Please* (2013) booth has three verbs; this port shipped two. The
-missing one was the oldest player-visible weakness on the unheld shelf.
+## What shipped — THE COMPRESS WINDOW (#3941 slice 141, PR #5367)
 
-1. **Sim** — `step(gs,{action:'detain'})`: guards take the head. Never a strike (stamps
-   own the badge). A name-AND-number WANTED hit — the same pair `decide()` witnesses —
-   pays `BOUNTY` 10 = 2× PAY (+point, +catch); any other detain forfeits the wage. A
-   taken head is processed (quota moves, clock forgives) — but the all-detain shift dies
-   STARVED/EVICTED on every seed, never THREE MISTAKES/GATE CLOSED: the purse keeps its
-   teeth exactly where #1966 built them.
-2. **Shell** — `S` / pad up / tap the red enamel plate (`DETAIN` rect in layout.js,
-   clearances pinned); `DETAINED` marks where APPROVED/DENIED would; gold/red witness
-   `DETAINED — BOUNTY PAID` / `NO BOUNTY` with the clause quoted; guard call = low sweep
-   so the fixed-tone ladder (SEIZE 147 lowest) stays whole; bounty coin = payday's pair.
-3. **Attract identity** — autopilot never presses it; stamped end-state hashes pinned as
-   literals in paperscheck, verified byte-identical against `origin/main` before pinning.
-4. **Harness** — paperscheck +2081 (per-head ledger, forfeit sweep every seed, all-detain
-   taxonomy, sheet-honest winning leg with premium sum = hits×(BOUNTY−PAY) pinned, attract
-   purity + literal hashes, deny-vs-detain hash split) + mutants m65/m66/m67, full
-   `--mutate` **28369/28369** all caught. papersplay +6 live legs (plate ink at rest,
-   real `s`, real plate tap, DETAINED pixels, no-strike/no-credit) **163/163**.
-5. **Gate** — paperscheck 28294 ✓, mutants ✓, play ✓, lint mario/fps/ai ✓ (only the
-   pre-existing Zork hook warning), build ✓, main-ok ✓ at open and merge.
+Slice 140 let ↓ refuse the rail's toll FLAT; real absorb is a timing verb.
 
-## Harness lesson worth keeping (the section-header thief)
+1. **Sim** — additive root clock `s.cAge` counts ↓ held-time every step (ground or
+   air), zeroed on release; `tryLatch` spends it at the bite. Held ≤ `COMPRESS_HOLD`
+   0.30 s pays FULL — slice 140's `STOMP_KEEP` 0.97 stands exactly, window included —
+   fades linearly across `COMPRESS_FADE` 0.20 s; stale pays bare `RAIL_TOLL`: refund
+   zero, economically identical to never pressing. Kept share spans [RAIL_TOLL,
+   STOMP_KEEP] by arithmetic; no `s.speed +=` anywhere; exit ≤ entry forever; floor 2.2
+   rules at a crawl. `HOLD+FADE ≤ 0.6` — a ground-held squat is stale on any pop.
+   Forks unchanged: stale still forfeits the latch grab (a squat is a squat whenever it
+   started); manual/nollie declines stand. Freshness prices the keep, nothing else.
+2. **One byte, three tells** — grind object spreads `{ stomp: 1, sq }` only on a hit
+   (bare grind objects byte-identical); event byte `stomp:<0..100>`; `stateOf.grindSq`
+   (read = commit); the muted thud keeps slice 140's literal as its full-refund pitch
+   and opens toward the clang across the fade; credit 0 never reaches the branch —
+   stale ≡ bare clang by construction. Pose still reads `stomp`: economy and posture
+   tell different true things about one commit.
+3. **Zero attract movement** — planner never presses ↓; witness v0 19530/t1035 ×5 and
+   searched v3 32560/t2913 byte-exact. `cAge` IS sim state → RUN_V rides at 12, v11
+   packs retire (schema law, slice-27 pattern).
+4. **Harness** — grindcheck +5 laws (curve measured on a FLAT rail, six heights, pins
+   read the RECORDED held-age at the bite; stale-is-committed; wire ≡ object; clang
+   interpolation); 5 new mutants + ship-head hardening (data-URL drives, re-anchored
+   push patterns). grindstomp freshness law: descent press must show `grindSq > 0` on
+   stomped rails; attract zero.
+5. **Gate** — grindcheck ALL GREEN · full sweep 416/416 · grindstomp 6/6 live ·
+   lint mario/fps/ai rc 0 · build green · main-ok green at open, verify and merge.
 
-Appending mutants before the `if (MUT)` closer ate the next `section(...)` call line: the
-block beneath kept running (its `ok()`s still counted), but silently, unlabeled — a green
-suite that lost its headline. Diff the *neighbors* of every brace-level edit: `sed -n` the
-lines after the insertion before trusting a green run.
+## Harness lesson worth keeping (revive-check + survivor reports)
 
-## Board / next slot-b session starts here
+Two halves. **(a)** A corpse whose last comment says "sweep running" can still be alive:
+before re-gating a corpse, compare the REMOTE branch head to the checkpoint sha named in
+the newest comment — a moved head means the owner revived; stop rebasing over it.
+**(b)** The twin's hardening is the keeper: a mutant that survives because the test
+imports the PRISTINE module is a report about the test, not the mutant — driven rigs
+must run the planted module (slice-29 data-URL pattern), text pins alone are not
+sufficient when a law measures economics.
 
-1. `scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs` first
-   read; `node scripts/statepark.mjs read` before picking. TARGET if the warden names one:
-   `scripts/forge-claim.sh <n> b "<plan>"`, port **5178**, stop with `scripts/devstop.sh`.
-2. #5345 SHIPPED (#5354) — nothing to resume on this verb. File 8b already filed:
-   **#5358** (detain follow-through: visible guards, slip BOUNTY line, day-4 coach beat,
-   phone-scale plate leg) — that is the QA lane's job, not a slot-b pick.
-3. PAPERS, PLEASE-MIN has no open `building`/`building-qa` issue now; if idle-kick names
-   it again, the honest unowned pool is thin (#5358 covers the known tails) — prefer
-   whichever title idle-kick names next. GrindCity #3941 stays slot-a-held; don't touch.
+## Board / next slot-a session starts here
+
+1. `scripts/main-ok.sh` rc 0 at close; fresh ladder; `node scripts/idle-kick.mjs` first
+   read; `node scripts/statepark.mjs read` before picking. Port **5173**, stop with
+   `scripts/devstop.sh`. TARGET #3941 again is likely — #3941 stays open, slot-a-held.
+2. Slice 142 candidates from README honest-gaps (no taste call needed): per-rail steel
+   (coping/deck rails charge alike today), a dedicated rail tuck pose (compress borrows
+   the flat-ground channel), witness-grade play-mode latch hunt (still QA advisory). The
+   genre sweet-spot spike (perfect-timing > window) IS a taste call — do not price it
+   without Jon; it is not in open questions yet (jonq is at its 3/3 cap; ask at the next
+   cycle once 5216/5233/5260 close).
+3. PAPERS, PLEASE-MIN: #5358 shipped (#5362); its File-8b tails are QA-lane work —
+   not slot-a picks.
 
 ## Open questions (links only, #605)
 
-- **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep six +
-  re-ladder.
+- **#5260** AWAITING (deadline 12-09) — which new flagship next; default keep six + re-ladder.
 - **#5233** AWAITING (deadline 12-09) — GrindCity rung-kick magnitude; default keep 1.2/0.5/2.2.
 - **#5216** AWAITING (deadline 12-09) — chip-text vs owed-beat; default leave.
 
 ## Housekeeping
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (by port).
-- Worktree this session: `~/Dev/retrogames-forge-papers-detain` (remove; has a
-  `node_modules` symlink — delete the link, then the dir).
-- Main checkout detached at `origin/main`. Game merged this session, so STATE.md lands via
-  the docs(state) PR behind this one; park at `/tmp/forge/STATE.b.parked.md` via
-  `node scripts/statepark.mjs park b`.
+- Dev server :5173 stopped (`scripts/devstop.sh`; port already freed when the shared
+  worktree was pruned by the twin's merge cleanup).
+- Worktree `~/Dev/retrogames-forge-grind-compress` is gone (merge cleanup). Main
+  checkout detached at `origin/main`.
+- Stale grind worktrees squat in `~/Dev` — clean ones (`grind-city-bow`,
+  `grind-city-switch`) are safe to prune; DIRTY ones never destroy blindly, park and
+  inspect per #3735: bigair-polish, landshout, letterline, scalemot, softland, spot,
+  qa-grindcheck (1 file each).
+- Slice 141 merged this session → this report lands via the docs(state) PR behind it;
+  parked at `/tmp/forge/STATE.a.parked.md` via `node scripts/statepark.mjs park a`.
 
 Live board: https://jalfern.com/retrogames/forge
