@@ -249,6 +249,13 @@ signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
 - **Fuse and trip law unchanged**: a tunnel crossing pays the destination
   screen like any border (#4995 first-visit-only), so the walk harvests the
   screens the hop once skipped — the toll for going slow.
+- **Walk-through feel (#5230)**: a *walked* tunnel crossing dips the whole
+  frame dark for ~0.2 s (`TUNNEL_DIP = 12` frames — quick rise, short hold,
+  fade) instead of the instant edge snap: the mouth swallows you and the next
+  cave opens out of the black. Purely visual — no physics or control change.
+  The dip decays one frame per update, death included (a dead player never
+  loses a life to it); hop crossings at pit-room edges never dip.
+  `state().tunnelDip` carries the frames left (0 = off) for the pin.
 
 ## Driving it
 
