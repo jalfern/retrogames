@@ -36,9 +36,13 @@ function mk(w, h) {
 }
 
 // deterministic speckle so tiles look identical across builds
-function speckle(g, w, h, n, colors, salt = 0, maxW = 2, maxH = 1) {
+function seeded(salt) {
     let s = (salt + 1) * 0x9e3779b9
-    const rnd = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ (Math.imul(s ^ (s >>> 13), 3266489909))) >>> 0; return (s >>> 8) / 16777216 }
+    return () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ (Math.imul(s ^ (s >>> 13), 3266489909))) >>> 0; return (s >>> 8) / 16777216 }
+}
+
+function speckle(g, w, h, n, colors, salt = 0, maxW = 2, maxH = 1) {
+    const rnd = seeded(salt)
     for (let i = 0; i < n; i++) {
         g.fillStyle = colors[Math.floor(rnd() * colors.length)]
         g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1 + Math.floor(rnd() * maxW), Math.max(1, maxH))
@@ -55,30 +59,38 @@ export function sprites() {
 function build() {
     const S = {}
 
-    // --- dirt ground: one uniform packed-gravel base, dense seeded clast grain --
-    // (no checkerboard quilt — the yard is one continuous gravel bed; ruts and
-    // faint seeded patches are the only features). Two salts so adjacent tiles
-    // never read as copies; both share the same base tone.
+    // --- dirt ground: one uniform packed-gravel bed ---------------------------
+    // #5396 art pass: grain means PACKED CLASTS, not dots. The old pass threw
+    // near-white ambers as isolated 1-2px specks (TV static at play scale) and
+    // hid tire ruts in the tile sprite, so they reappeared as a diagonal
+    // checkerboard of floating planks. Now every clast is a 2x1 lit crown on a
+    // 2x1 shadowed foot inside one narrow tonal band around the base — the bed
+    // reads as texture, the glints are a handful per tile, and the ruts live in
+    // world space as worn haul tracks (renderer), where continuous lanes belong.
+    // Two salts so adjacent tiles never read as copies; same base tone.
     S.dirt = []
+    const CROWN = ['#cb9c6a', '#bb8a5c', '#d2a678']
+    const FOOT = ['#8a6038', '#966840']
     for (let i = 0; i < 2; i++) {
         const [c, g] = mk(TILE, TILE)
+        const rnd = seeded(i * 91 + 5)
         g.fillStyle = PAL.dirtA
         g.fillRect(0, 0, TILE, TILE)
         // faint seeded patches break the flat base without quilting it
         speckle(g, TILE, TILE, 7, ['rgba(175,126,82,0.30)'], i * 91 + 5, 6, 4)
         speckle(g, TILE, TILE, 5, ['rgba(216,168,120,0.22)'], i * 91 + 23, 5, 3)
-        // clast grain: gravel body, warm amber catch (golden hour), light specks
-        speckle(g, TILE, TILE, 64, [PAL.gravel, PAL.gravelHi, PAL.speck], i * 57 + 7)
-        // coarse grit + shadowed hollows
-        speckle(g, TILE, TILE, 18, [PAL.speckLo], i * 57 + 3)
-        speckle(g, TILE, TILE, 9, [PAL.gravelLo], i * 57 + 11)
-        if (i) { // tire rut — compressed tracks over the grain, kept rare
-            g.fillStyle = PAL.rut
-            g.fillRect(0, 12, TILE, 3)
-            g.fillRect(0, 20, TILE, 2)
-            g.fillStyle = 'rgba(255,255,255,0.06)'
-            g.fillRect(0, 11, TILE, 1)
+        // packed clast grain: lit crown over a shadowed foot, narrow tonal band
+        for (let n = 0; n < 46; n++) {
+            const x = Math.floor(rnd() * (TILE - 1))
+            const y = 1 + Math.floor(rnd() * (TILE - 2))
+            g.fillStyle = CROWN[Math.floor(rnd() * CROWN.length)]
+            g.fillRect(x, y, 2, 1)
+            g.fillStyle = FOOT[Math.floor(rnd() * FOOT.length)]
+            g.fillRect(x, y + 1, 2, 1)
         }
+        // a handful of golden-hour glints (never a field) + shadowed hollows
+        speckle(g, TILE, TILE, 6, ['rgba(236,209,152,0.55)'], i * 57 + 7, 1, 1)
+        speckle(g, TILE, TILE, 8, [PAL.gravelLo], i * 57 + 11, 2, 1)
         S.dirt.push(c)
     }
 

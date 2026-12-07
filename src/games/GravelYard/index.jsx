@@ -629,6 +629,27 @@ export default function GravelYard() {
                 }
             }
 
+            // Haul tracks: the paths the machines actually work — sunken
+            // darker belts with sunlit shoulders. Drawn after the tiles,
+            // before the plant and machines, so the ground reads as a
+            // worked yard instead of static (#5396). Kept to open yard
+            // cells (row 5 across, column 13 down to the dock) so no
+            // station sprite gets painted over.
+            const roadY = WORLD_Y + 5 * TILE
+            ctx.fillStyle = 'rgba(96,66,38,0.26)'
+            ctx.fillRect(WORLD_X + TILE, roadY + 6, 14 * TILE, 5)
+            ctx.fillRect(WORLD_X + TILE, roadY + 15, 14 * TILE, 3)
+            ctx.fillStyle = 'rgba(236,209,152,0.10)'
+            ctx.fillRect(WORLD_X + TILE, roadY + 5, 14 * TILE, 1)
+            ctx.fillRect(WORLD_X + TILE, roadY + 18, 14 * TILE, 1)
+            const laneX = WORLD_X + 13 * TILE
+            ctx.fillStyle = 'rgba(96,66,38,0.22)'
+            ctx.fillRect(laneX + 6, WORLD_Y + 3 * TILE, 5, 5 * TILE)
+            ctx.fillRect(laneX + 15, WORLD_Y + 3 * TILE, 3, 5 * TILE)
+            ctx.fillStyle = 'rgba(236,209,152,0.10)'
+            ctx.fillRect(laneX + 5, WORLD_Y + 3 * TILE, 1, 5 * TILE)
+            ctx.fillRect(laneX + 18, WORLD_Y + 3 * TILE, 1, 5 * TILE)
+
             // the plant shudders while running
             const plantX = WORLD_X + 7 * TILE
             const plantY = WORLD_Y + 1 * TILE + (g.plant.running && !g.plant.jammed ? Math.floor(t / 3) % 2 : 0)
