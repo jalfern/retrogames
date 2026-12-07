@@ -167,6 +167,12 @@ function DosGame({ bundleUrl, label }) {
     <div className="fixed inset-0 bg-black flex flex-col items-center justify-center">
       <style>{`
         @keyframes kq-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
+        @keyframes kq-crt-roll { 0% { transform: translateY(0) } 100% { transform: translateY(3px) } }
+        @keyframes kq-crt-breathe { 0%, 100% { opacity: 1 } 50% { opacity: 0.6 } }
+        @media (prefers-reduced-motion: no-preference) {
+          .kq-crt-roll { animation: kq-crt-roll 4s linear infinite }
+          .kq-crt-breathe { animation: kq-crt-breathe 3.5s ease-in-out infinite }
+        }
         @keyframes kq-shimmer { 0% { left: -40% } 100% { left: 100% } }
         @keyframes kq-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(245,179,1,.38), 0 0 44px rgba(245,179,1,.16) } 50% { text-shadow: 0 0 24px rgba(245,179,1,.52), 0 0 64px rgba(245,179,1,.22) } }
         .kqinput::placeholder { color: #8a7a5c; opacity: 1 }
@@ -191,6 +197,29 @@ function DosGame({ bundleUrl, label }) {
           }}>
             {/* DOS canvas — takes all remaining space */}
             <div ref={rootRef} style={{ position: 'absolute', inset: 0, display: error ? 'none' : 'block' }} />
+
+            {/* Live CRT glass over the tube (#5246): the cabinet's veil stops at
+                the frame band and the screen read as a dead black plate, so the
+                AGI scenes pasted flat into the cabinet. A powered 1984 tube has
+                scanlines, a curved-glass vignette and a phosphor wash — the
+                DosShell #4419 stack in this cabinet's amber. Layered IN FRONT of
+                the canvas, never on it: the canvas is never restyled (#4384 —
+                the pixel/OCR sensors read raw pixels), pointer-events-none keeps
+                every click reaching the emulator, z-index 5 sits under the boot
+                card (10) and the error plate (11). Alphas follow DosShell's #4573
+                tuning so the game's own palette dominates the glass; doscheck
+                caps them so no future pass can re-mud the tube. */}
+            <div data-kq-glass style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none' }}>
+              <div className="kq-crt-roll" style={{
+                position: 'absolute', inset: 0,
+                background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px)',
+              }} />
+              <div style={{
+                position: 'absolute', inset: 0,
+                background: 'radial-gradient(ellipse at 50% 46%, rgba(245,179,1,0.030) 0%, transparent 55%, rgba(0,0,0,0.26) 100%)',
+              }} />
+              <div className="kq-crt-breathe" style={{ position: 'absolute', inset: 0, background: 'rgba(245,179,1,0.022)' }} />
+            </div>
 
             {/* A boot that can take a minute is not a broken page: while the
                 emulator loads, say so. No fake percentage — only that we wait. */}
