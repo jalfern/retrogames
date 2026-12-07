@@ -84,7 +84,7 @@ if (MUTI > -1 && !MUT) {
         'manshutup', 'manualmute',
         'rungmute', 'rungearly',
         'rungdeaf', 'rungwire', 'rungcap',
-        'rungteach', 'rungmask', 'rungpend']
+        'rungteach', 'rungmask', 'rungpend', 'rungwall']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1419,7 +1419,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // coach.js stays zero-import: the mutant re-imports itself.
     const coRaw13 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     let coMut13 = coRaw13
-    if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 })', ', started: 0 })')
+    if (MUT === 'teach') coMut13 = coRaw13.replace(', started: 1 }', ', started: 0 }')   // slice 134 recal: the closing paren left this shape after a later refactor — stale plant = toothless
     if (MUT === 'teachdone') coMut13 = coRaw13.replace('DEMO_BEATS.every', 'DEMO_BEATS.some')
     // #4080 item 2 — flatten the per-lesson stretch to the base floor: the
     // readfloor laws go red (pump/grind retire early again).
@@ -14278,6 +14278,16 @@ const WORDS62 = {
     // the plate just never turned one.
     const cabRaw131 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const plRaw131 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    // #3941 slice 134 — rungwall re-keys to the drain-side carve: the mutant
+    // puts the thumb back on the RIGHT (the as-built wall carve) and the driven
+    // line crawls off the north wall back to t=1582 — the tighter-line law dies.
+    let P131 = { makeBot, botPad }
+    if (MUT === 'rungwall') {
+        const src = plRaw131
+            .replace('pad.left = true; pad.right = false', 'pad.right = true; pad.left = false')
+            .replace(/from '\.\/([A-Za-z]+\.js)'/g, (_m, f) => `from '${new URL('../src/games/GrindCity/' + f, import.meta.url)}'`)
+        P131 = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'))
+    }
     const simRaw131 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     // whitelist membership + shout text rebuilt from the cabinet's OWN clauses
     // (slice-126/130 doctrine: edit the site, the mirrors go blind with it).
@@ -14300,18 +14310,18 @@ const WORDS62 = {
     const shoutMap131 = cabRaw131.includes('if (/^Manual\\d{3}$/.test(fname)) flickCalloutName = `MANUAL ${fname.slice(6)}!`')
         ? (f) => (f === 'Manual' ? 'MANUAL!' : /^Manual\d{3}$/.test(f) ? `MANUAL ${f.slice(6)}!` : `${f.toUpperCase()}!`)
         : null
-    const rungDrive = (seed, mut = MUT) => {
+    const rungDrive = (seed, mut = MUT, mod = P131) => {
         const s = makeGame(seed, 'run'); s.phase = 'play'
-        const bot = makeBot(11)
+        const bot = mod.makeBot(11)
         let t = 0, bail = false, bankTick = -1, bankWords = ''
         const tickWords = new Map()
         let spinAny = false, tierAny = false, flipAny = false
         while (t < 7200 && !s.done) {
-            const p = botPad(stateOf(s), bot)
+            const p = mod.botPad(stateOf(s), bot)
             // the two named mutants live right here (runtime-pad doctrine)
             if (s.manual) {
-                if (mut === 'rungmute' && p.right) p.right = false                       // thumb off the ladder: no ask, no spin, no rung word
-                if (mut === 'rungearly' && s.manual.rot === 540) p.a = false            // released a rung short: the bank says a name the loop never turned
+                if (mut === 'rungmute' && p.left) p.left = false                      // thumb off the ladder (slice 134: the LEFT thumb asks): no rung, the word dies on the driven law
+                if (mut === 'rungearly' && Math.abs(s.manual.rot) === 540) p.a = false  // released a rung short — the bank says a name the loop never turned
             }
             step(s, p)
             for (const e of s.events.splice(0, s.events.length)) {
@@ -14350,7 +14360,7 @@ const WORDS62 = {
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw131)
         && /styleQ >= 0 && styleQ < STYLE_N \? styleQ : 4/.test(cabRaw131))
 
-    ok('#3941 slice 131 discipline — the ask is a THUMB, not a cheat: the manual gate answers v2 OR v11 (nobody else), the v11 block is scoped by name, holds A and ONE steer direction, releases when stateOf\'s OWN live chip name reads the ceiling (read = commit — the chip climbs only from rot the ladder actually turned, so the page shouts no rung the sim never banked), one rung per loop via bot.rungDone (a demo, not a sprinkler), never asks B (no grab, no pump), never touches a sim field; the WP-selector chain still never names v11 (RUNG rides WP, the plainest table), and slice-33\'s v2 hold-line doctrine stands verbatim',
+    ok('#3941 slice 131 discipline — the ask is a THUMB, not a cheat: the manual gate answers v2 OR v11 (nobody else), the v11 block is scoped by name, holds A and ONE steer direction (slice 134 amendment: the direction is LEFT, toward the drain — see the planner\'s slice-134 words; one direction still, held through the boundary crossings), releases when stateOf\'s OWN live chip name reads the ceiling (read = commit — the chip climbs only from rot the ladder actually turned, so the page shouts no rung the sim never banked), one rung per loop via bot.rungDone (a demo, not a sprinkler), never asks B (no grab, no pump), never touches a sim field; the WP-selector chain still never names v11 (RUNG rides WP, the plainest table), and slice-33\'s v2 hold-line doctrine stands verbatim',
         /const gate = \(bot\.v === 2 \|\| bot\.v === 11\) \? bot\.cool === 0 : bot\.cool === 0 && bot\.gseq === 0 && bot\.seq < 0/.test(plRaw131)
         && /if \(bot\.v === 11 && st\.manual\) \{/.test(plRaw131)
         && /if \(bot\.rungDone \|\| st\.manualName === 'MANUAL 720'\)/.test(plRaw131)
@@ -14358,7 +14368,7 @@ const WORDS62 = {
         && /rungDone: false/.test(plRaw131)
         && /if \(bot\.v === 2 && st\.manual\) \{ bot\.wasAir = st\.air; return pad \}/.test(plRaw131)
         && !/v === 11 \? WP/.test(plRaw131)
-        && /pad\.right = true; pad\.left = false\n\s*bot\.wasAir = st\.air/.test(plRaw131)
+        && /pad\.left = true; pad\.right = false\n\s*bot\.wasAir = st\.air/.test(plRaw131)
         && (() => {
             const c = plRaw131.indexOf('// #3941 slice 131 — the RUNG loop')
             const e = plRaw131.indexOf('    }\n', plRaw131.indexOf('return pad', c))
@@ -14368,14 +14378,14 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then MANUAL! for the plain tail bank then REVERT! behind the burn, no Spin/Tier/Flip word ever banks, no bail, win at t=1582 scoring 20652, and the ride replays byte-identical (same seed, twice)',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1275 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost), and the ride replays byte-identical (same seed, twice)',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 461 && r.bankWords === 'Manual720'
-                && r.shouts === 'MANUAL 720!|MANUAL!|REVERT!'
+                && r.shouts === 'MANUAL 720!|REVERT!'
                 && !r.spinAny && !r.tierAny && !r.flipAny
-                && r.score === 20652 && r.t === 1582
+                && r.score === 20512 && r.t === 1275
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
@@ -14463,7 +14473,7 @@ const WORDS62 = {
         && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabRaw132)
         && !/^import /m.test(coRaw132))   // the coach stays presentation-pure: it imports no sim
 
-    ok('#3941 slice 132 driven — the window opens on a REAL climb (seed 7, plate loop v11): the exact wire shape the gate reads stands for positive ticks mid-ladder, dies no later than the ceiling the text names (zero ticks at target 720 see the gate), the whole window closes BEFORE the bank (the chip is gone while the word is still owed — teach and shout never share a tick), the retire key fires on the bank wire Manual720, and the plain Manual the mound bank pays later matches the retire key not at all',
+    ok('#3941 slice 132 driven (slice 134 amended — the tighter line pays one word) — the window opens on a REAL climb (seed 7, plate loop v11): the exact wire shape the gate reads stands for positive ticks mid-ladder, dies no later than the ceiling the text names (zero ticks at target 720 see the gate), the whole window closes BEFORE the bank (the chip is gone while the word is still owed — teach and shout never share a tick), the retire key fires on the bank wire Manual720, and the plain Manual matches the retire key not at all — on the drain-side carve the loop pays no plain Manual at all (rungWires are exactly the rung and its fire-site words), so the key\'s no-match on a plain-Manual wire is proven synthetically, exactly the way a bail that pays nothing is',
         (() => {
             const retire = /^trick:Manual\d{3}:/
             const s = makeGame(7, 'run'); s.phase = 'play'
@@ -14485,10 +14495,10 @@ const WORDS62 = {
             }
             return openTicks > 0 && capTicks > 0 && capWhileOpen === 0 && bankTick > 0 && lastOpen < bankTick
                 && rungWires.includes('Manual720') && retire.test('trick:Manual720:560')
-                && rungWires.includes('Manual') && !retire.test('trick:Manual:420')
+                && !rungWires.includes('Manual') && !retire.test('trick:Manual:420')
         })())
 
-    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11, zero sim change — the coach is a cabinet eye on the same wires the shout already reads), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231, v11 Manual720 ALONE at t461 winning 20652@t1582',
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11, zero sim change — the coach is a cabinet eye on the same wires the shout already reads), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231, v11 Manual720 ALONE at t461 winning 20512@t1275 (slice-134 amendment: the tighter drain-side line — the rung\'s own bank tick unmoved)',
         RUN_V === 11 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
@@ -14508,7 +14518,7 @@ const WORDS62 = {
             const r0 = drive(0), r2 = drive(2), r11 = drive(11)
             return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
                 && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
-                && r11.sc === 20652 && r11.t === 1582 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
+                && r11.sc === 20512 && r11.t === 1275 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
         })())
 }
 
