@@ -777,6 +777,88 @@ const PapersPleaseMinGame = () => {
             jamb.addColorStop(1, 'rgba(0,0,0,0)')
             ctx.fillStyle = jamb
             ctx.fillRect(253, 0, 11, CHS)
+            // #5335 e″ THE ROOM BEHIND THE GLASS GETS FURNITURE — the art
+            // pass's #1 gap: right of the jamb the booth was one dead fill
+            // under two washes while the wall side is ruled paper and the
+            // counter side is riveted steel. The room now has structure in
+            // the wall's own stroke language: plank seams down the back
+            // wall, a trim rail with a wainscot shadow below it, a
+            // baseboard into the strip, a valance with a WINDOW 2 plate, a
+            // pigeonhole form rack in the left pocket, and a carbon-form
+            // stack + waste basket in the band under the document. Every
+            // tone sits at or below the void's own value (the caption's
+            // resting drop at 360,182 only gains darkness), no channel
+            // nears the red-dominant 140, and every rect papersplay grades
+            // (document 352,36,308,238 · witness 430,284,152,14 · EVID
+            // corridor 268,404,292,28 · bubble · queue · portrait column)
+            // stays clear. Static paint — replay frames stay byte-identical.
+            {
+                // plank seams: the wall's ruled line turned vertical
+                ctx.strokeStyle = 'rgba(0,0,0,0.22)'
+                ctx.lineWidth = 1
+                for (let x = 286; x < CW; x += 34) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, 392); ctx.stroke() }
+                // trim rail + wainscot shadow: the back wall gets a waist
+                ctx.fillStyle = 'rgba(0,0,0,0.14)'
+                ctx.fillRect(252, 250, CW - 252, 142)
+                ctx.fillStyle = '#141824'
+                ctx.fillRect(252, 244, CW - 252, 6)
+                ctx.strokeStyle = 'rgba(122,136,172,0.18)'
+                ctx.beginPath(); ctx.moveTo(252, 244.5); ctx.lineTo(CW, 244.5); ctx.stroke()
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                ctx.beginPath(); ctx.moveTo(252, 250.5); ctx.lineTo(CW, 250.5); ctx.stroke()
+                // baseboard into the strip
+                ctx.fillStyle = '#10141f'
+                ctx.fillRect(252, 392, CW - 252, 8)
+                ctx.strokeStyle = 'rgba(122,136,172,0.14)'
+                ctx.beginPath(); ctx.moveTo(252, 392.5); ctx.lineTo(CW, 392.5); ctx.stroke()
+                // valance: a beam for the room to hang from
+                ctx.fillStyle = '#141824'
+                ctx.fillRect(252, 0, CW - 252, 10)
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+                ctx.beginPath(); ctx.moveTo(252, 10.5); ctx.lineTo(CW, 10.5); ctx.stroke()
+                // WINDOW 2 plate: the booth's own printed-card language
+                box(380, 8, 96, 24, '#232c40', '#000')
+                text('WINDOW 2', 428, 25, 11, COL.gold, 'center')
+                // form rack: the booth files its own paper — pigeonholes
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(260, 294, 84, 4)
+                box(256, 218, 92, 74, '#141824', '#000')
+                ctx.strokeStyle = 'rgba(0,0,0,0.40)'
+                for (let c = 1; c < 3; c++) { const x = 256 + c * (92 / 3); ctx.beginPath(); ctx.moveTo(x, 219); ctx.lineTo(x, 291); ctx.stroke() }
+                ctx.beginPath(); ctx.moveTo(257, 255.5); ctx.lineTo(347, 255.5); ctx.stroke()
+                ctx.fillStyle = '#8f8a70'
+                ctx.fillRect(262, 226, 22, 12)
+                ctx.fillRect(296, 262, 22, 12)
+                ctx.fillStyle = '#6f6a52'
+                ctx.fillRect(322, 226, 20, 10)
+                ctx.fillRect(262, 264, 18, 10)
+                // carbon stack: yesterday's forms, squared off
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(474, 394, 88, 4)
+                ctx.fillStyle = '#1a1e2a'
+                ctx.fillRect(470, 356, 92, 38)
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+                for (let i = 0; i < 4; i++) { const y = 364 + i * 8; ctx.beginPath(); ctx.moveTo(471, y + 0.5); ctx.lineTo(561, y + 0.5); ctx.stroke() }
+                ctx.fillStyle = '#8f8a70'
+                ctx.fillRect(472, 352, 88, 4)
+                ctx.fillStyle = '#6f6a52'
+                ctx.fillRect(476, 348, 80, 4)
+                // waste basket: the booth's own paper, crumpled
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'
+                ctx.fillRect(584, 394, 56, 4)
+                ctx.fillStyle = '#161a26'
+                ctx.beginPath()
+                ctx.moveTo(580, 340); ctx.lineTo(640, 340); ctx.lineTo(632, 394); ctx.lineTo(588, 394)
+                ctx.closePath(); ctx.fill()
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(580 + i * 15, 341); ctx.lineTo(588 + i * 11, 393); ctx.stroke() }
+                ctx.strokeStyle = 'rgba(122,136,172,0.22)'
+                ctx.beginPath(); ctx.moveTo(580, 340.5); ctx.lineTo(640, 340.5); ctx.stroke()
+                ctx.fillStyle = '#8f8a70'
+                ctx.beginPath(); ctx.arc(596, 336, 5, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(622, 335, 4, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(650, 389, 4, 0, Math.PI * 2); ctx.fill()
+            }
             const { day, view } = current(gs)
             // the wall: date, rulebook, entry list, wanted sheet, scale
             // #1891 the header prints the month NAME (the original's wall):
