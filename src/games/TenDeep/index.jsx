@@ -323,13 +323,20 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
     ctx.fillStyle = '#5a2a20'; ctx.fillRect(px - 2, yb - 19, 5, 2)
     ctx.fillStyle = '#141416'; ctx.fillRect(gs.town.face > 0 ? px + 1 : px - 1, yb - 17, 1, 1)
     ctx.fillStyle = '#0c1024'; ctx.fillRect(0, 176, W, 24)
-    ctx.fillStyle = '#9fb4ff'; ctx.font = '7px monospace'; ctx.textAlign = 'center'
-    ctx.fillText(gs.wipe ? 'THE RIM — THE TEMPLE OPENS ALL NIGHT' : 'THE RIM — THE LIP OF THE WELL', 128, 184)
-    ctx.fillStyle = '#ffd54f'
-    ctx.fillText('←→↑↓ WALK · SPACE AT A DOOR · F DESCEND', 128, 194)
-    if (doorIdx >= 0 && !gs.town.b) {
+    // #5368: the strip carries a single line — one surface, never two
+    // overlapping. The place name lives in the HUD chip (h.floor); the walk
+    // cue lives on the street, the door prompt replaces the cue at a door,
+    // and the temple-opening beat keeps its own line after a wipe.
+    ctx.font = '7px monospace'; ctx.textAlign = 'center'
+    if (gs.wipe) {
+        ctx.fillStyle = '#9fb4ff'
+        ctx.fillText('THE TEMPLE OPENS ALL NIGHT', 128, 188)
+    } else if (doorIdx >= 0 && !gs.town.b) {
         ctx.fillStyle = '#7dffb0'
-        ctx.fillText(`AT THE ${BUILDINGS[doorIdx].name}`, 128, 196)
+        ctx.fillText(`AT THE ${BUILDINGS[doorIdx].name} · SPACE ENTERS · F DESCENDS`, 128, 188)
+    } else {
+        ctx.fillStyle = '#ffd54f'
+        ctx.fillText('←→↑↓ WALK · SPACE AT A DOOR · F DESCEND', 128, 188)
     }
     void gs
 }
