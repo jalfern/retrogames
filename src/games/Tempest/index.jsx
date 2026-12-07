@@ -195,7 +195,7 @@ const TempestGame = () => {
             text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}`, 12, 22, 12, '#e9f7ff', 2, 'left')
             const cfg = LEVELS[Math.max(0, gs.level - 1) % LEVELS.length]
             text(`WAVE ${gs.level}/${TARGET_WAVES}`, W - 12, 22, 12, '#ffd76b', 3, 'right')
-            text(`${cfg.faces} FACES`, W - 12, 38, 8, '#8fa3d8', 0, 'right')
+            text(`${cfg.faces} FACES`, W - 12, 40, 11, '#8fa3d8', 0, 'right')
             for (let i = 0; i < gs.lives; i++) {
                 ctx.fillStyle = '#7df0ff'
                 ctx.beginPath()
@@ -232,8 +232,10 @@ const TempestGame = () => {
             } else if (sc === 'over') {
                 ctx.fillStyle = 'rgba(3,4,12,0.78)'; ctx.fillRect(0, 0, W, H)
                 text(gs.end === 'win' ? 'ALL WAVES CLEARED' : 'OUT OF SHIPS', W / 2, 110, 22, gs.end === 'win' ? '#8fff9f' : '#ff5d5d', 12)
-                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}   WAVE ${gs.level}/${TARGET_WAVES}`, W / 2, 140, 10, '#ffd76b', 4)
-                text(`${gs.superKills} kills by super bullet`, W / 2, 162, 9, '#8fa3d8')
+                // #5309 legibility floor: 10/9px sublines read as noise at canvas
+                // scale — 13/11 keeps them under the 22px title but over the floor.
+                text(`SCORE ${String(Math.round(gs.score)).padStart(6, '0')}   WAVE ${gs.level}/${TARGET_WAVES}`, W / 2, 140, 13, '#ffd76b', 4)
+                text(`${gs.superKills} kills by super bullet`, W / 2, 162, 11, '#8fa3d8')
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY', W / 2, 204, 11, '#e9f7ff', 4)
             }
             ctx.fillStyle = 'rgba(0,0,0,0.10)'; for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1)

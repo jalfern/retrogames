@@ -29,10 +29,14 @@ export function attractFrame(tick, w, h, hi = 0) {
     const hiLine = `HI-SCORE ${String(hi).padStart(6, '0')}`
     const lines = [
         { text: title, x: w / 2, y: h * 0.26, size: fitSize(title, w, Math.floor(h * 0.057)), col: '#7df0ff', glow: 18 },
-        { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 10), col: '#5d7094', glow: 0 },
+        // legibility floor (#5309): the info lines carried the cabinet's
+        // instructions at 9-10px in dim steel — sub-legible at canvas scale.
+        // 12-14px in the HUD's own steel tone keeps them readable at a glance
+        // without out-shouting the title or the press line.
+        { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 14), col: '#8fa3d8', glow: 0 },
         { text: PRESS, x: w / 2, y: h * 0.58, size: fitSize(PRESS, w, 18), col: '#e9f7ff', glow: 4, blink: true },
-        { text: WATCH_ATTRACT_HINT, x: w / 2, y: h * 0.64, size: fitSize(WATCH_ATTRACT_HINT, w, 9), col: '#5d7094', glow: 0 },
-        { text: hiLine, x: w / 2, y: h * 0.70, size: fitSize(hiLine, w, 9), col: '#ffd76b', glow: 3 },
+        { text: WATCH_ATTRACT_HINT, x: w / 2, y: h * 0.64, size: fitSize(WATCH_ATTRACT_HINT, w, 12), col: '#8fa3d8', glow: 0 },
+        { text: hiLine, x: w / 2, y: h * 0.70, size: fitSize(hiLine, w, 13), col: '#ffd76b', glow: 3 },
     ]
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)
 }
