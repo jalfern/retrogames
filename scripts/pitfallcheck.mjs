@@ -35,7 +35,7 @@
 //     fuse burns faster and pays less; derived from the paid set, so border
 //     ping-pong can't farm the ramp either);
 //
-// `--mutate` re-plants thirty-two load-bearing lies (tiers swapped, 10-threshold
+// `--mutate` re-plants thirty-six load-bearing lies (tiers swapped, 10-threshold
 // moved, escape disabled, the four river laws — sunk mount, swim-not-
 // cave, width-coupled gangs, mercy; #4915/#4921 — the four cavern laws —
 // floor-open, swim entry, route honesty, cave stagger; #4930 — the depth tier
@@ -44,7 +44,9 @@
 // first-visit law; #4995; #5035 — farmable trip counting and the opened
 // pace cap; #5052 — the reopened grab net, the silenced near-miss and the
 // blinded reel; #5062 — the wail, the ping, the glug and the yodel, each
-// deafened in its own event);
+// deafened in its own event; #5198 — the shaft opened from above, the pit
+// rooms double-laddered, the climb stopped short and a hash keyed to the
+// clock);
 // each MUST turn this file red. Commit before running mutants (plant()
 // rewrites tracked files — mutateguard, #2047).
 //
@@ -341,9 +343,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     // source law: the light covers every ladder kind, and both exit signs read
     // at the HUD's size language (the old 10px was a 6px speck in playtests).
     const src = readFileSync(GAME_FILE, 'utf8')
-    r.check('#4964 the near-miss light covers every ladder kind (pit, way out, quick-climb)',
-        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb'")
-        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 3, 'source')
+    r.check('#4964 the near-miss light covers every ladder kind (pit, way out, quick-climb, shaft #5198)',
+        src.includes("obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb' || obj.type === 'shaft'")
+        && (src.match(/drawLadderHint\(ctx,/g) || []).length === 4, 'source')
     const signPx = (label) => {
         const at = src.indexOf(`fillText('${label}'`)
         if (at < 0) return -1
@@ -1831,6 +1833,159 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         src.includes('cues: { ...cues }') && src.includes('resetCues()'))
 }
 
+// ------------------------------------------------- #5198 cave shafts ----
+// Connected cave network, slice 1: every scorpion room gets a SHAFT — a
+// hashed ladder from the cave floor to the ground line. The law is the
+// quick-climb's (#4930): an exit, never an entrance. Pinned four ways: a
+// sweep of all 255 screens for presence, zero-presence, legality and
+// load-twice determinism; a driven climb out of a live scorpion room onto
+// the SAME screen's surface; a refused grab from the surface above; a
+// sideways step off mid-climb; and the load-bearing clauses in source.
+{
+    const results = await page.evaluate(() => {
+        const g = window.__game, T = window.__pitfallTest
+        g.reset(7)
+        const out = []
+        const ok = (name, cond, detail = '') => out.push({ name, pass: !!cond, detail })
+        const S = () => g.state()
+        const hasShaftRoom = (room) =>
+            room === 'tar_pit' || room === 'quicksand' || room === 'croc_pit' || room === 'ground'
+        // A — sweep all 255 screens twice (the load-twice pair folds the
+        // determinism pass into the same walk): presence, zero-presence and
+        // legality, one aggregate verdict per law.
+        const first = {}, second = {}
+        const absentBad = [], zeroBad = [], legalBad = [], detBad = []
+        let pick = null
+        for (let pass = 0; pass < 2; pass++) {
+            for (let n = 0; n < 255; n++) {
+                g.step({}) // the clock moves between loads — a shaft keyed to
+                T.warpScreen(n) // time (a mutant) must fall on the determinism law
+                const s = S()
+                const xs = s.shaftXs || []
+                ;(pass === 0 ? first : second)[n] = xs.join(',')
+                if (pass > 0) continue
+                if (n === 0 || s.room === 'pit') {
+                    if (xs.length !== 0) zeroBad.push(`#${n}(${s.room}) carries ${xs}`)
+                    continue
+                }
+                if (!hasShaftRoom(s.room)) { absentBad.push(`#${n}(${s.room})`); continue }
+                if (xs.length !== 1) { absentBad.push(`#${n} got ${xs.length}`); continue }
+                const x = xs[0]
+                if (x < 140 || x > 660) legalBad.push(`#${n} x=${x} past the edge band`)
+                if (s.room === 'tar_pit' && x > 260 && x < 540) legalBad.push(`#${n} x=${x} in the tar band`)
+                if (s.room === 'quicksand' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the sands`)
+                if (s.room === 'croc_pit' && s.pool && x > s.pool.left - 40 && x < s.pool.right + 40)
+                    legalBad.push(`#${n} x=${x} in the pool`)
+                for (const lx of s.logSpawnXs || []) if (Math.abs(x - lx) < 35) legalBad.push(`#${n} x=${x} on a log spawn`)
+                for (const l of s.ledges || []) {
+                    const rx = l.riser === 'w' ? l.x : l.x + l.w
+                    if (Math.abs(x - rx) < 30) legalBad.push(`#${n} x=${x} on a riser`)
+                }
+                // the live-climb stage wants a room it can stand in: no pool,
+                // and the patrol starts far enough to allow the climb.
+                if (!pick && s.room !== 'croc_pit' && xs.length === 1 &&
+                    (s.scorpSpawnXs || []).every((sp) => Math.abs(x - sp) >= 25)) {
+                    pick = { n, x }
+                }
+            }
+        }
+        for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
+        ok('#5198 every scorpion room carries exactly one shaft (255-screen sweep)',
+            absentBad.length === 0, absentBad.slice(0, 5).join(' '))
+        ok('#5198 the screen 0 cavern and the pit rooms carry NONE (their ladders are the connection)',
+            zeroBad.length === 0, zeroBad.slice(0, 5).join(' '))
+        ok('#5198 every shaft sits clear of hazards, risers and the screen edges',
+            legalBad.length === 0, legalBad.slice(0, 6).join(' '))
+        ok('#5198 the same screen carries the same shaft, twice (no dice in the hash)',
+            detBad.length === 0, detBad.slice(0, 4).join(' '))
+
+        // B — driven: down is the pits' job, up is the shaft's. Stand on the
+        // cave floor of a live scorpion room and hold Up: the climb starts,
+        // the ground line takes Harry back on the SAME screen, and the life
+        // stays in his pocket.
+        ok('#5198 a scorpion room exists to test (the sweep found a stage)', !!pick, JSON.stringify(pick))
+        if (pick) {
+            // the legs re-read the live x after the warp: the laws under test
+            // are presence, arrival, refusal and release — determinism is the
+            // sweep's job, and one mutant must fall on exactly one law.
+            const liveX = () => (S().shaftXs || [])[0]
+            const climbOut = () => {
+                T.warpScreen(pick.n)
+                const x = liveX()
+                if (x == null) return { arrived: false, sawClimb: false, s: S() }
+                T.warpTo(x, 550)
+                let sawClimb = false
+                for (let t = 0; t < 90; t++) {
+                    g.step({ up: true })
+                    const s = S()
+                    if (s.pstate === 'climb') sawClimb = true
+                    if (s.pstate === 'dead') return { dead: true, s }
+                    if (s.pstate === 'idle' && s.y === 450) return { arrived: true, sawClimb, s }
+                }
+                return { arrived: false, sawClimb, s: S() }
+            }
+            const cr = climbOut()
+            ok('#5198 holding Up on the cave floor climbs the shaft and stands Harry on the surface of the SAME screen',
+                cr.arrived && cr.sawClimb && cr.s.screen === pick.n && cr.s.lives === 3,
+                JSON.stringify({ pick, arrived: cr.arrived, climbed: cr.sawClimb, screen: cr.s.screen, y: cr.s.y, lives: cr.s.lives }))
+
+            // C — exit, never an entrance: on the surface above its own slot,
+            // Down finds no shaft and Up finds nothing to grab.
+            const refused = (pad) => {
+                T.warpScreen(pick.n)
+                const x = liveX()
+                if (x == null) return { leaked: true, s: S() }
+                T.warpTo(x, 450)
+                for (let t = 0; t < 40; t++) {
+                    g.step(pad)
+                    const s = S()
+                    if (s.pstate === 'climb' || s.y > 470) return { leaked: true, s }
+                    if (s.pstate === 'dead') return { dead: true, s }
+                }
+                return { leaked: false, s: S() }
+            }
+            const rD = refused({ down: true })
+            const rU = refused({ up: true })
+            ok('#5198 the surface above a shaft refuses it — an exit, never an entrance',
+                !rD.leaked && !rU.leaked, JSON.stringify({ down: rD, up: rU }))
+
+            // D — the grip is breakable sideways: step off mid-climb and the
+            // cave floor takes him back (the same exit, twice if need be).
+            T.warpScreen(pick.n)
+            const dx = liveX()
+            if (dx != null) T.warpTo(dx, 550)
+            for (let t = 0; t < 12; t++) g.step({ up: true })
+            g.step({ right: true })
+            const off = g.state()
+            let landed = null
+            for (let t = 0; t < 40; t++) {
+                g.step({})
+                const s = S()
+                if (s.pstate === 'idle' && s.y === 550) { landed = s; break }
+                if (s.pstate === 'dead') break
+            }
+            ok('#5198 a sideways step lets go mid-climb and the cave floor takes him back',
+                dx != null && off.pstate === 'jump' && !!landed, JSON.stringify({ p: off.pstate, landed: !!landed }))
+        }
+        return out
+    })
+    for (const t of results) r.check(t.name, t.pass, t.detail)
+
+    // E — the source side: the clauses that ARE the law.
+    const srcShaft = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5198 the shaft grabs from the cave floor only (the quick-climb\'s exit law)',
+        srcShaft.includes("if (obj.type === 'shaft') {") &&
+        srcShaft.includes('(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))'))
+    r.check('#5198 the climb ends at the ground line, and the hash declines screen 0 and the pit rooms',
+        srcShaft.includes('if (player.onLadder && player.y <= GROUND_Y) {') &&
+        srcShaft.includes('if (i === 0) return null') &&
+        srcShaft.includes('if (sceneBits < 2) return null') &&
+        srcShaft.includes("objects.push({ type: 'shaft', x: sx })"))
+    r.check('#5198 the shaft is drawn as an exit ladder: cream rails, punched slot, named WAY UP',
+        srcShaft.includes("ctx.fillText('WAY UP'") &&
+        srcShaft.includes("if (obj.type === 'shaft') {"))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -1969,6 +2124,36 @@ if (process.argv.includes('--mutate')) {
             GAME_FILE,
             'cueYodel()',
             'cues.yodel += 0 // mutant: mute the yodel'],
+        ['#5198 the shaft opens from the surface: the exit becomes an entrance',
+            GAME_FILE,
+            `(player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
+                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
+                        player.state = 'climb'
+                        player.onLadder = true
+                        player.onGround = false
+                        player.vx = 0; player.vy = 0
+                        player.x = obj.x
+                        if (keys.ArrowUp) player.y -= 2`,
+            `(player.y >= GROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
+                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
+                        player.state = 'climb'
+                        player.onLadder = true
+                        player.onGround = false
+                        player.vx = 0; player.vy = 0
+                        player.x = obj.x
+                        if (keys.ArrowUp) player.y -= 2`],
+        ['#5198 pit rooms get a shaft too: the network forgets the ladder it already has',
+            GAME_FILE,
+            'if (sceneBits < 2) return null',
+            'if (sceneBits < 0) return null'],
+        ['#5198 the climb stops short: the shaft no longer reaches the jungle',
+            GAME_FILE,
+            'if (player.onLadder && player.y <= GROUND_Y) {',
+            'if (player.onLadder && player.y <= GROUND_Y - 240) {'],
+        ['#5198 the shaft drifts: its x becomes a function of the clock',
+            GAME_FILE,
+            'const h = Math.imul(i + 1, 2654435761) >>> 0',
+            'const h = Math.imul(i + 1 + gameTime, 2654435761) >>> 0'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {

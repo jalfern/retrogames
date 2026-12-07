@@ -914,6 +914,50 @@ const PitfallGame = () => {
             return ledges
         }
 
+        // #5198 — CAVE SHAFTS (connected cave network, slice 1). The original's
+        // cave rooms each carried a ladder up: falling in was a toll, not a trap.
+        // Ours connected the layers only at the pit ladders (x=400, sceneBits
+        // 0/1), so every other cave room — the scorpion rooms — ended at its
+        // floor: the only way up was walking the ±3 shortcut to another pit
+        // screen. Those rooms now carry a shaft: a ladder column from the cave
+        // floor to the ground line. Its law mirrors the quick-climb above it
+        // (#4930): AN EXIT, NEVER AN ENTRANCE — grabbable from the cave floor
+        // only, never from the surface. Determinism untouched — x is a pure
+        // hash of this room's byte plus its shelves, banned clear of every
+        // surface hazard (tar/quicksand bands at their widest, the river pool,
+        // the room's own log/fire/snake spawns), this room's risers and the
+        // screen edges. No shaft on screen 0 (the Alligator Cavern keeps its
+        // #4930 laws) and none in pit rooms (their ladder is the connection).
+        const shaftX = (index) => {
+            const i = ((index % 255) + 255) % 255
+            if (i === 0) return null
+            const roomByte = getRoomByte(i)
+            const sceneBits = (roomByte >> 3) & 0x07
+            if (sceneBits < 2) return null
+            const ban = (x, m) => bans.push([x - m, x + m])
+            const bans = []
+            if (sceneBits === 2 || sceneBits === 6) ban(400, 140) // tar 300–500 +40
+            if (sceneBits === 3 || sceneBits === 7) ban(400, 110) // quicksand 330–470 +40
+            if (sceneBits === 4) {
+                const r = crocLayout(i)
+                bans.push([r.left - 40, r.right + 40])
+            }
+            if (sceneBits !== 4 && sceneBits !== 5) {
+                const objBits = roomByte & 0x07
+                if (objBits <= 5) [[600], [500, 580], [350, 650], [300, 500, 700], [500], [300, 500, 700]][objBits].forEach((x) => ban(x, 35))
+                else if (objBits === 6) ban(500, 35) // fire
+                else ban(450, 35) // snake
+            }
+            for (const l of caveLedges(i)) ban(l.riser === 'w' ? l.x : l.x + l.w, 30)
+            const h = Math.imul(i + 1, 2654435761) >>> 0
+            const p = h % 14 // hashed start phase…
+            for (let k = 0; k < 14; k++) { // …then the whole 140..660 grid
+                const x = 140 + ((p + k) % 14) * 40
+                if (bans.every(([a, b]) => x < a || x > b)) return x
+            }
+            return null
+        }
+
         // ENTITIES (Active per screen)
         let activeObjects = []
         let caveLedgesArr = [] // #4995 — this screen's cave shelves (empty on screen 0 and croc rooms)
@@ -1072,6 +1116,8 @@ const PitfallGame = () => {
 
             caveLedgesArr = caveLedges(index) // #4995 — the new screen's shelves
             player.climbRiser = null // #4995 — a riser never carries across screens
+            const sx = shaftX(index) // #5198 — this screen's shaft up to the jungle
+            if (sx !== null) objects.push({ type: 'shaft', x: sx })
             activeObjects = objects
         }
 
@@ -1813,10 +1859,10 @@ const PitfallGame = () => {
                 // ladder Harry can reach from the floor he stands on, but has
                 // not lined up with (15px <= dx < 45px), lights a soft column
                 // and names itself — the same 15px boundary the grab uses.
-                if (obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb') {
+                if (obj.type === 'ladder' || obj.type === 'escape' || obj.type === 'quickclimb' || obj.type === 'shaft') {
                     const dx = Math.abs(player.x - obj.x)
-                    const reachable = obj.type === 'quickclimb'
-                        ? player.y >= UNDERGROUND_Y - 20 // the cavern ladder grabs from the cave floor
+                    const reachable = obj.type === 'quickclimb' || obj.type === 'shaft'
+                        ? player.y >= UNDERGROUND_Y - 20 // the cavern ladder and the #5198 shaft grab from the cave floor
                         : player.onGround // the way out and the pit ladders: the floor Harry stands on
                     obj.hint = dx >= 15 && dx < 45 && reachable && !player.onLadder &&
                         player.state !== 'climb' && player.state !== 'dead'
@@ -1937,6 +1983,50 @@ const PitfallGame = () => {
                         // Reached the canopy the deep way — the cavern let you out.
                         if (player.onLadder && player.y <= CANOPY_Y) {
                             finishEscape('cavern')
+                        }
+                    }
+                }
+
+                // CAVE SHAFT (#5198) — the scorpion rooms' ladder up to the
+                // jungle. The law follows the quick-climb it sits above:
+                // grabbable only from the cave floor — an exit, never an
+                // entrance (getting DOWN is the pits' job). Its climb is the
+                // normal 2px/t: this way out is earned, and the scorpion
+                // patrols the floor it leaves. At the ground line Harry stands
+                // back on the jungle surface, the SAME screen he fell under.
+                if (obj.type === 'shaft') {
+                    const grabbable = player.onLadder ||
+                        (player.y >= UNDERGROUND_Y - 20 && (keys.ArrowUp || keys.ArrowDown))
+                    if (Math.abs(player.x - obj.x) < 15 && grabbable) {
+                        player.state = 'climb'
+                        player.onLadder = true
+                        player.onGround = false
+                        player.vx = 0; player.vy = 0
+                        player.x = obj.x
+                        if (keys.ArrowUp) player.y -= 2
+                        if (keys.ArrowDown) player.y += 2
+
+                        // Step off sideways — onto the cave floor's problem,
+                        // and gravity takes it from there.
+                        if (keys.ArrowLeft || keys.ArrowRight) {
+                            const dir = keys.ArrowLeft ? -1 : 1
+                            player.x = obj.x + dir * 50
+                            player.onLadder = false
+                            player.onGround = false
+                            player.state = 'jump'
+                            player.vy = 0
+                        }
+
+                        // Reached the bottom — stand again on the cave floor.
+                        if (player.onLadder && player.y >= UNDERGROUND_Y) {
+                            player.y = UNDERGROUND_Y; player.onLadder = false
+                            player.onGround = true; player.state = 'idle'
+                        }
+
+                        // Reached the surface — the shaft did its one job.
+                        if (player.onLadder && player.y <= GROUND_Y) {
+                            player.y = GROUND_Y; player.onLadder = false
+                            player.onGround = true; player.state = 'idle'
                         }
                     }
                 }
@@ -2641,6 +2731,36 @@ const PitfallGame = () => {
                         ctx.textAlign = 'left'
                     }
                 }
+                if (obj.type === 'shaft') {
+                    // #5198 — the cave shaft: a cream ladder from the cave floor
+                    // to a dark slot punched in the ground line, the exit-ladder
+                    // vocabulary of the quick-climb (cream rails, tight rungs,
+                    // punched opening) with its own difference: the hole sits at
+                    // GROUND level and the name hangs at the surface — this one
+                    // is not a way out of the jungle, it is a way UP to it.
+                    const topY = GROUND_Y - 4
+                    if (obj.hint) drawLadderHint(ctx, obj.x, topY, UNDERGROUND_Y - topY + 4) // #4964 near-miss light
+                    ctx.fillStyle = '#ECECEC'
+                    ctx.fillRect(obj.x - 12, topY, 4, UNDERGROUND_Y - topY + 4)
+                    ctx.fillRect(obj.x + 8, topY, 4, UNDERGROUND_Y - topY + 4)
+                    for (let ly = topY + 4; ly < UNDERGROUND_Y; ly += 16) {
+                        ctx.fillRect(obj.x - 12, ly, 24, 3)
+                    }
+                    ctx.fillStyle = '#000000'
+                    ctx.fillRect(obj.x - 16, topY - 8, 32, 12) // the slot in the ground
+                    ctx.fillStyle = '#FCFC68'
+                    ctx.font = '14px monospace'
+                    ctx.textAlign = 'center'
+                    ctx.fillText('WAY UP', obj.x + 58, GROUND_Y - 10) // named at the surface, HUD size language
+                    ctx.textAlign = 'left'
+                    if (obj.hint) {
+                        ctx.fillStyle = '#FCFC68'
+                        ctx.font = '10px monospace'
+                        ctx.textAlign = 'center'
+                        ctx.fillText('LINE UP ↑', obj.x, UNDERGROUND_Y - 64) // #4964 — above Harry's head, cave side
+                        ctx.textAlign = 'left'
+                    }
+                }
                 if (obj.type === 'fire') {
                     const fireFrame = Math.floor(gameTime / 6) % 2 === 0 ? 'fire' : 'fire_1'
                     drawSprite(ctx, fireFrame, obj.x - 13, GROUND_Y - 33, 3)
@@ -3094,6 +3214,9 @@ const PitfallGame = () => {
             logRoll: activeObjects.filter(o => o.type === 'log').map(o => (o.rolling ? 1 : 0)),
             scorpXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.x),
             scorpSpawnXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.spawnX),
+            // #5198 — this screen's shaft(s), so gates audit the placement law
+            // (presence, bans, determinism) instead of re-deriving the hash.
+            shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
             // #4927 — the gang's identity law and the river's weight cues, so
             // gates can audit variety, boarding squash and paddle-off.
             crocVariants: activeObjects.filter(o => o.type === 'croc').map(o => o.variant),
