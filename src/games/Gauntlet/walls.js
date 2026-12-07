@@ -84,6 +84,22 @@ export function floorTones(mat) {
     return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }
 }
 
+// #5187 — floor grain: every world's ground wears the marks of the stone it
+// was cut from. The grain follows the world's bond — ash flecks and ember
+// catches on brick, grit on cobble, fine scuff lines on laid plates, chips on
+// the Keep's monoliths — so adjacent worlds never share a floor texture
+// either. The counts are what index.jsx paints per slab; a floor with no
+// marks at all is the flat void this pass removes (gauntletcheck proves both).
+const FLOOR_GRAIN = {
+    brick: { flecks: 3, catch: 1, scratch: 0, chip: 0 },
+    cobble: { flecks: 4, catch: 1, scratch: 0, chip: 0 },
+    plate: { flecks: 1, catch: 0, scratch: 2, chip: 0 },
+    slab: { flecks: 1, catch: 1, scratch: 0, chip: 1 },
+}
+export function floorGrain(name) {
+    return FLOOR_GRAIN[WORLD_BOND[name] || 'brick']
+}
+
 // the sum of a colour's channels — brighter stone has a higher lum. The
 // check uses it to prove the torch actually changes how a wall reads.
 export const lum = (c) => c[0] + c[1] + c[2]
