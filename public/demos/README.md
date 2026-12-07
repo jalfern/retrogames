@@ -139,6 +139,34 @@ from the boulevard, cathedral + bridge from the quay). One by-hand mutant
 (`input.moved<7` → `<-7`, taps never register) kills exactly the TAP gate.
 Credits card `assist: 'solo'` — the brief was one line, on purpose.
 
+## citywalk-inkling.html engine notes (#5276 — CITY WALK)
+
+A solitary figure walks through a European street in line art — original palette (cream
+paper, warm ink, dusk amber), portrait-first 390×844 design space pillarboxed in any
+viewport, with faint diagonal hatch and a double frame on the margins. Raw Canvas 2D,
+self-contained single file, zero libraries, zero image assets.
+
+How it works: the canvas letterboxes to any viewport; layout is a pure function of
+W/H. Four parallax bands — ghost ridge (0.10, alpha 0.30), ghost skyline with campanile
+(clock + flag + pyramid cap), dome and rooftop chimneys with drifting smoke wisps
+(0.18, also alpha 0.30), foreground shophouses with shutters, gables, crenellations,
+striped awnings and warm lit windows (0.45), and the street itself (1.0): curb, cobble
+dashes, lampposts with a swaying glow, bunting overhead and pecking pigeons. The walker
+strides along at 52 px pace with a scarf, two-stage legs and a shopping bag; idle-dusk
+oscillates 0.40..0.80, lit windows check `dusk >= threshold` per window, and a bell
+rings every 9-14 s (swing + ring lines + low synthesized chime). Drag (or arrow keys)
+to look — foreground layers shift more than the sky — tap/Space to startle the pigeons,
+M to mute. Synthesized Web Audio (gesture-unlocked), footsteps every 40 px of stride.
+`window.__citywalkTest` exposes `ready`, `frames`, `t`, `stride`, `pace`, `look`,
+`setLook`, `skyWash`, `pigeons`, `flyingPigeons`, `gulls`, `bellActive`, `tapCount`,
+`tap` and `reset`.
+
+**Preview**: open `public/demos/index.html`, drag to look, tap the pigeons.
+`npm run citywalkinlingcheck` proves it: 14 gates — self-contained, DEV hook, no network
+assets, no games.js registration, boots with zero page errors, rAF advancing, stride
+increasing, look converges and shifts the foreground, warm moon pixel, amber-lit windows,
+dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker visible.
+
 ## Files
 
 - `credits.js` — shared credits injector (#674), configured via
