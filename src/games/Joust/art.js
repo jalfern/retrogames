@@ -121,23 +121,77 @@ export function eggSprite(kind, cracked) {
     })
 }
 
+// The troll hand is a HAND, not a pitchfork (#5255). The ledge slabs split the
+// sprite in two windows when a hand is fully out: the top ~9 px (fingertips +
+// thumb) and everything below the slab (forearm). So the design works per
+// window — up top, staggered clawed fingers with clefts filled from the
+// shorter tip down (prongs need sky between them; fingers share shadow) plus
+// the thumb plane, which is what reads "hand"; below, a clean tapered forearm
+// with the pit's ember kick at the lava line (wave 3's middle hand rises
+// straight through the flame). The palm and its knuckle light serve the rise,
+// when the whole hand is visible under the ledge. Stone stays cold; only the
+// wrist carries warmth.
 export function handSprite() {
     return sprite('hand', 20, 34, (g) => {
-        const g1 = '#b8b8c8'
-        const g2 = '#787888'
-        px(g, 7, 12, 6, 22, g1)
-        px(g, 7, 12, 2, 22, g2)
-        // three fingers
-        px(g, 3, 4, 3, 10, g1)
-        px(g, 8, 2, 3, 12, g1)
-        px(g, 13, 5, 3, 9, g1)
-        px(g, 3, 4, 1, 10, g2)
-        px(g, 8, 2, 1, 12, g2)
-        px(g, 13, 5, 1, 9, g2)
-        px(g, 3, 3, 3, 2, g1)
-        px(g, 8, 1, 3, 2, g1)
-        px(g, 13, 4, 3, 2, g1)
-        px(g, 2, 12, 15, 4, g2)
+        const g1 = '#b8b8c8'   // lit stone
+        const g2 = '#787888'   // shade
+        const g3 = '#484858'   // cleft / claw
+        const h1 = '#d8d8e4'   // knuckle light
+
+        // forearm: a wrist that jogs left into the elbow, not a pedestal shaft —
+        // the silhouette must never hang a flat wide band below a ledge, or the
+        // hand reads as a post again. Two-tone for roundness, ember-kissed base.
+        px(g, 7, 18, 7, 5, g1)      // wrist, tucked under the slab
+        px(g, 7, 18, 2, 5, g2)
+        px(g, 12, 18, 2, 5, g2)
+        px(g, 6, 23, 7, 4, g1)      // elbow jogs left
+        px(g, 6, 23, 2, 4, g2)
+        px(g, 11, 23, 2, 4, g2)
+        px(g, 8, 27, 5, 7, g1)      // taper into the pit
+        px(g, 8, 27, 1, 7, g2)
+        px(g, 12, 27, 1, 7, g2)
+        px(g, 8, 31, 5, 1, g3)
+        px(g, 8, 32, 5, 1, '#f85800')
+        px(g, 9, 33, 3, 1, '#f8a800')
+
+        // palm: a fist on the rise — light on the knuckle line, shade under it,
+        // creases broken short so the face never reads as a slot or a visor
+        px(g, 2, 12, 16, 3, g1)
+        px(g, 3, 15, 14, 3, g1)
+        px(g, 2, 14, 16, 1, g2)
+        px(g, 4, 17, 12, 1, g2)
+        px(g, 16, 12, 2, 3, g2)
+        px(g, 5, 13, 2, 1, g3)
+        px(g, 10, 13, 3, 1, g3)
+
+        // thumb: juts left at finger height — visible in the top window even
+        // when the slab hides the palm; clawed tip, right edge in shadow
+        px(g, 0, 5, 3, 8, g1)
+        px(g, 2, 5, 1, 8, g2)
+        px(g, 0, 4, 2, 1, g3)
+        px(g, 0, 12, 2, 1, g2)
+
+        // three fingers, staggered lengths; light from the left so each
+        // finger's right edge falls into its cleft
+        px(g, 3, 3, 3, 9, g1)    // index
+        px(g, 7, 1, 3, 11, g1)   // middle
+        px(g, 11, 4, 3, 8, g1)   // ring
+        px(g, 5, 3, 1, 9, g2)
+        px(g, 9, 1, 1, 11, g2)
+        px(g, 13, 4, 1, 8, g2)
+        // clefts: shadow from the shorter tip down — never sky, or the tips
+        // above a ledge read as separate prongs again
+        px(g, 6, 3, 1, 9, g3)
+        px(g, 10, 4, 1, 8, g3)
+        // claw tips: one dark row across each tip — rounded read at 3 px,
+        // no machined square corners
+        px(g, 3, 3, 3, 1, g3)
+        px(g, 7, 1, 3, 1, g3)
+        px(g, 11, 4, 3, 1, g3)
+        // knuckle light where fingers meet the palm (the rise view)
+        px(g, 3, 12, 3, 1, h1)
+        px(g, 7, 12, 3, 1, h1)
+        px(g, 11, 12, 3, 1, h1)
     })
 }
 
