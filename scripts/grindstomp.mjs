@@ -191,9 +191,10 @@ const huntProbe = async (holdMs) => {
 }
 const PIPE144 = RAILS.find((rd) => rd.id === 'pipe-near')
 // The south QP wall rises right behind the pipe's north opening (z>8), so the
-// stage sits SOUTH of the opening on flat plaza — the run then enters the span
-// at the stage itself and every hop on the lane is a bite candidate.
-const LANE144 = { x: PIPE144.ax + 0.4, z: -16 }    // 0.4 m off the coping line, flat plaza
+// stage sits on flat plaza just inside the span's south end (z=5.5 — east of
+// the pipe line u>1 stays flat) — the northbound run then latches on the first
+// hop and rides ~24 m to the far tip, so signed probes land mid-ride.
+const LANE144 = { x: PIPE144.ax + 0.4, z: 5.5 }     // 0.4 m off the coping line, flat plaza
 // THE SPOT approach (the bank faces NORTH — the lip z=-5.5 looks south): wp1
 // pre-turns the rider east across the plaza (turn radius v/ω ≈ 5 m at the hunt
 // speed), wp2 sits at the bank foot off-center-west so the deck diagonal and
@@ -211,7 +212,7 @@ for (let tries = 0; tries < 3 && huntCop < 1 && Date.now() - tHunt < 60000; trie
         const s = await pollH()
         if (!s || s.screen !== 'play') break
         if (s.grinding) {
-            if (s.grindSteel === 'coping') { huntCop++; await huntProbe(650); await huntProbe(400); break }
+            if (s.grindSteel === 'coping') { huntCop++; await setSteer(null); await setPush(false); await huntProbe(650); await huntProbe(400); break }
             await setSteer(null); await setPush(false)
             continue
         }
@@ -244,7 +245,7 @@ for (let tries = 0; tries < 3 && huntDeck < 1 && Date.now() - tHunt < 150000; tr
         const s = await pollH()
         if (!s || s.screen !== 'play') break
         if (s.grinding) {
-            if (s.grindSteel === 'deck') { huntDeck++; await huntProbe(500); await huntProbe(300); break }
+            if (s.grindSteel === 'deck') { huntDeck++; await setSteer(null); await setPush(false); await huntProbe(500); await huntProbe(300); break }
             await setSteer(null); await setPush(false)
             continue
         }
