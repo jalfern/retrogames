@@ -256,6 +256,23 @@ export const RUNG_FLOW_STEP = 0.5   // extra m/s per rung above n=2 (n=4 pays BA
 export const RUNG_FLOW_CAP = 2.2    // m/s — pinned to BASE+2·STEP: MANUAL_SPIN_MAX ends
                                     // the ladder at n=4, so the cap IS the top rung's word
 
+// THE RAIL SINGS ITS SPEED (#3941 slice 137 — the grind's look and sound ride the
+// board's velocity). THPS/SSX (this flagship's bar): bombing a rail throws sparks
+// hard and clangs bright; a crawl just tickles the coping. Until now a grind looked
+// and sounded identical whatever its speed — the spark pool fired at a constant power
+// and the latch was one fixed clang. The fix is pure PRESENTATION: the board's speed
+// is COMMITTED physics that the grind never touches (grinding adds no m/s — the only
+// exit kick in the game is the manual rung, slice 135), so the cabinet can safely read
+// it. At the latch the sim reports that truth on ONE additive byte — `railflow:<m/s>`,
+// the board's real speed the instant the rail bites — and the sparks + gravel voice
+// scale off `railJuice`. Honest by construction: railflow grants nothing; it is a
+// gauge, not a gift (the forfeit/spend law of the rung has no twin here — a rail pays
+// points on the trick table, never speed). RAIL_FAST is the speed the juice saturates
+// at, below MAXV so the whole playable span varies. Exported so the harness reads the
+// SAME mapping the cabinet paints by.
+export const RAIL_FAST = 9.0
+export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -888,6 +905,10 @@ function tryLatch(s) {
         if (r.spot === true) s.spotArmed = true   // the SPOT LINE arms on the spot's rails (#21)
         addTrick(s, s.grind.name, TRICK_PTS[s.grind.name])
         say(s, s.grind.name.toUpperCase())
+        // #3941 slice 137 — THE RAIL SINGS ITS SPEED: report the board's real speed
+        // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
+        // Emitted BEFORE grind:start so the cabinet sets its juice before the clang.
+        ev(s, `railflow:${s.speed.toFixed(2)}`)
         ev(s, 'grind:start')
         return
     }

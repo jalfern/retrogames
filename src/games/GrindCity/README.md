@@ -8021,3 +8021,55 @@ flash moves to its own element. The sweep is one gesture for all rungs
 (parametric); distinct timbres per rung would be taste, not truth. #5251 item
 4's sequencing concern is dissolved by the parametric design (item 4's
 calibration stays with #5233); the tail rides whatever value the sim pays.
+
+## The rail sings its speed — sparks and gravel scale with velocity (#3941 slice 137)
+
+**The law.** In THPS/SSX — this flagship's bar — bombing a rail throws sparks
+hard and clangs bright; a slow grind just tickles the coping. Grind City had the
+opposite: every grind, crawl or bomb, painted and sounded identical. The spark
+pool fired at a constant power and the latch was one fixed 1500 Hz clang. This
+slice closes that fidelity gap, and it does so with **zero physics**: a grind
+grants no speed in this game (the only exit kick is the manual rung, slice 135),
+so the board's speed at the rail is pure committed state the cabinet may read.
+`railJuice(speed)` maps speed → 0..1 (saturating at `RAIL_FAST` = 9 m/s, below
+MAXV so the whole playable span varies). Honest by construction — the rung's
+forfeit/spend law has no twin here because a rail never pays speed; this byte is a
+gauge, not a gift.
+
+**The wire.** At the grind latch the sim emits `railflow:<m/s>` — `s.speed` the
+instant the rail bites, `toFixed(2)` — emitted BEFORE `grind:start` so the
+cabinet caches its juice before the clang. One additive byte, one site, RUN_V
+stays 11 (no new persistent state; replays still resume byte-identical).
+
+**The player hears and sees.** (1) The latch clang brightens and thickens with
+entry speed — tone `1200 + 600·jr`, gain `0.04 + 0.05·jr`, noise length
+`0.08 + 0.06·jr`. (2) The pop off the end scales too (`700 + 500·jr`). (3) The
+grind sparks throw with power `1.3 + 4·jr` off the board's LIVE speed (read =
+commit), and above 0.55 juice a fast grind doubles the spray — so a bomb down a
+mega-rail fans a long bright trail while a manual-speed tickle stays subdued.
+Every mapping is monotonic and reads the sim's own number.
+
+**Harness.** `grindcheck` +3 laws (slice-137 block): source-and-site (one
+`railflow:` emit at the latch between the trick word and `grind:start`, carrying
+`toFixed(2)` of the speed, no `s.speed` write in the latch — grants nothing;
+`RAIL_FAST` exported below MAXV, `railJuice` clamped + monotonic); driven honesty
+(the grinding attract loops — styles 4/5 — latch rails and every `railflow:` value
+equals the board's live speed at the bite ±0.005, fires exactly once per grind,
+never inflates, gifts no speed, and reaches real travel ≥ 3 m/s across five seeds
+so the juice engages rather than pinning at the floor); cabinet side (sound caches
+`railJuice` into the clang and pop, the spark pool scales `1.3 + 4·jr` off live
+speed, the old constant-`2` spark is gone). Four new mutants — `railflowsilent`,
+`railflowlie`, `railflowgift`, `railsparkflat` — each caught exactly one law red
+(source-text plants, so the runtime sim module is untouched and the isolation is
+exact). Live legs re-run against the cabinet green: grindattractrail 4/4 and
+grindrailshout 7/7 (grinding ticks observed, rail words verbatim, zero page
+errors), grindmanualshout 4/4 and grindrunghout 4/4 (the shared `sound()` chain
+was edited — the adjacent manual/rung voices are undisturbed).
+
+**Honest gaps left.** The latch, pop and sparks are one monotonic gesture keyed
+on speed (parametric, like the rung voice); distinct timbres per rail, per rail
+material, or a spark colour shift toward white at the top end would be taste, not
+truth. The juice keys on speed only — grind length/duration does not further
+brighten the spray (a held slow grind stays subdued by design, which reads as
+honest). The rail's speed contribution to the SPOT sentence (#5233's feel gate) is
+unrelated physics and untouched here.

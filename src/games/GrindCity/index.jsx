@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, MANUAL_SPIN_MAX, RUNG_FLOW_CAP } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -1220,6 +1220,7 @@ const GrindCityGame = () => {
 
         // ── sound per sim event ─────────────────────────────────────────────
         const AC = audioController
+        let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -1230,10 +1231,11 @@ const GrindCityGame = () => {
             else if (e.startsWith('launch')) AC.playSweep(180, 420, 0.18, 'triangle', 0.09 * vs)
             else if (e.startsWith('grab')) AC.playSweep(500, 900, 0.1, 'triangle', 0.08 * vs)
             else if (e.startsWith('flip')) { AC.playNoise(0.12, 0.12 * vs); AC.playSweep(700, 300, 0.14, 'square', 0.06 * vs) }
-            else if (e.startsWith('grind:start')) { AC.playTone(1500, 0.06, 'square', 0.06 * vs); AC.playNoise(0.08, 0.12 * vs) }
+            else if (e.startsWith('railflow:')) railJuiceV = railJuice(parseFloat(e.slice(9)) || 0)   // #3941 slice 137 — honest speed the rail bit at
+            else if (e.startsWith('grind:start')) { const jr = railJuiceV; AC.playTone(1200 + 600 * jr, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr, (0.09 + 0.05 * jr) * vs) }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz)
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
             else if (e === 'spark') AC.playNoise(0.05, 0.07 * vs)
-            else if (e.startsWith('grind:end')) AC.playTone(900, 0.07, 'square', 0.05 * vs)
+            else if (e.startsWith('grind:end')) AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
             else if (e.startsWith('manual:start')) AC.playTone(420, 0.04, 'triangle', 0.06 * vs)
             else if (e === 'manual180') AC.playSweep(560, 940, 0.12, 'triangle', 0.09 * vs)   // the 180 upgrade has its own voice (#3233 tail)
             // #3941 slice 136 — THE RUNG KICKS BACK: the rung's speed pays out loud.
@@ -2351,7 +2353,13 @@ const GrindCityGame = () => {
             // particles from state
             if (vst.grinding) {
                 const fx0 = Math.cos(vst.heading), fz0 = Math.sin(vst.heading)
-                emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, 2)
+                // #3941 slice 137 — THE RAIL SINGS ITS SPEED: the spark throw scales with
+                // the board's LIVE speed (read = commit) — bombing a rail throws a fan hard
+                // and dense, a crawl only tickles the coping. A slow grind stays subdued.
+                const jr = railJuice(vst.speed)
+                const pw = 1.3 + 4 * jr
+                emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)
+                if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)   // a fast grind doubles the spray
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
