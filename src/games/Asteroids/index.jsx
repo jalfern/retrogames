@@ -423,22 +423,46 @@ const AsteroidsGame = () => {
             ctx.globalAlpha = 1
 
             // HUD — score left, wave center, spare ships right (the arcade's
-            // row of bow-ships, drawn as small triangles).
+            // row of bow-ships). First the row sits on a subtle panel: the
+            // field is flat black, so bare text reads as scratch on the
+            // cabinet. Then the spares are the ship's own hull — the family
+            // silhouette, not a generic triangle — filled like the ship so the
+            // row reads as the same family as the hull in flight.
             if (!gs.attract) {
-                ctx.fillStyle = '#ffffff'
-                ctx.font = '14px monospace'
+                // A plain band, the same plain-rect language as the rest
+                // of the frame (no roundRect dependency).
+                const hudH = 32
+                ctx.fillStyle = 'rgba(12,14,24,0.62)'
+                ctx.fillRect(6, 4, gs.width - 12, hudH)
+                ctx.strokeStyle = 'rgba(207,227,255,0.16)'
+                ctx.lineWidth = 1
+                ctx.strokeRect(6.5, 4.5, gs.width - 13, hudH)
+
+                ctx.fillStyle = '#eaf6ff'
+                ctx.font = 'bold 15px monospace'
                 ctx.textAlign = 'left'
-                ctx.fillText(`SCORE ${gs.score}`, 10, 20)
+                ctx.fillText(`SCORE ${gs.score}`, 16, 23)
                 ctx.textAlign = 'center'
-                ctx.fillText(`WAVE ${gs.wave}`, gs.width / 2, 20)
+                ctx.fillText(`WAVE ${gs.wave}`, gs.width / 2, 23)
+                const spareSize = 0.48
                 for (let i = 0; i < Math.max(0, gs.lives - 1); i++) {
-                    const bx = gs.width - 18 - i * 16
+                    const bx = gs.width - 22 - i * 24
+                    ctx.save()
+                    ctx.translate(bx, 19)
+                    ctx.rotate(-Math.PI / 2)
+                    ctx.scale(spareSize, spareSize)
                     ctx.beginPath()
-                    ctx.moveTo(bx, 10)
-                    ctx.lineTo(bx - 6, 20)
-                    ctx.lineTo(bx + 6, 20)
+                    SHIP_HULL.forEach(([hx, hy], k) => {
+                        if (k === 0) ctx.moveTo(hx, hy)
+                        else ctx.lineTo(hx, hy)
+                    })
                     ctx.closePath()
+                    ctx.fillStyle = 'rgba(150,205,255,0.30)'
+                    ctx.fill()
+                    ctx.strokeStyle = INK_BRIGHT
+                    ctx.lineWidth = 2.2 / spareSize
                     ctx.stroke()
+                    ctx.restore()
                 }
             }
 
