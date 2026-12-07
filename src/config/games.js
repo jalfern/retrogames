@@ -1434,6 +1434,13 @@ export const GAMES = [
         pad: { layout: 'dpad', buttons: [{ label: 'TAKE', code: 'Space' }, { label: 'TOSS', code: 'KeyB' }], reason: 'kitchen work on a grid: arrows walk, TAKE grabs/uses/stirs/serves at whatever you face, TOSS flings ingredients and dishes over the counter · full pad offered #4323 sweep' , supports: ['dpad', 'full']},
         builtBy: 'forge',
         added: '2026-10-31',
+        // #5363 art pass — the in-canvas bottom strip owns the whole band: seat
+        // chips, the legend line (ARROWS MOVE SPACE TAKE B TOSS V RADIO), RTT
+        // pips and the MIC/VOX thumb boxes all live there, and the shell footer
+        // (JALFERN.COM + label) painted over it in attract, select and live.
+        // The game owns its bottom band (Frogger #3436 / LeM #4258 / Galaga
+        // #4414 precedent); the shell footer opts out.
+        footer: 'none',
         visibility: 'private',
         tapStart: false,
         component: ShortOrderShoutGame,
