@@ -417,12 +417,36 @@ const MissileBattleGame = () => {
                 // that the streak WILL NOT come this time
                 const spentVis = e.kind === 'smart' && e.dodgeLeft === 0
                 const col = e.kind === 'bomber' ? '#59f2ff' : e.kind === 'smart' ? (spentVis ? '#b8bdc9' : '#ffd23e') : '#ff5d6c'
+                // the falling threat reads at a glance — the whole enemy used
+                // to be a 3px dash with a 1px faint trail, the one thing in
+                // the frame you could not track before it was too late. The
+                // dive trail now tapers toward the head, and the head carries
+                // a soft halo + a hot core (era-faithful: a bright dot with a
+                // line, not a sprite). Trail + halo are renderer-only.
                 const tr = trailFor(e.id, e.x, e.y, col)
-                ctx.strokeStyle = col
-                ctx.globalAlpha = spentVis ? 0.28 : 0.35
+                const tLen = tr.pts.length
+                const prevCap = ctx.lineCap, prevLW = ctx.lineWidth
+                if (tLen > 1) {
+                    ctx.lineWidth = 2
+                    ctx.lineCap = 'round'
+                    for (let k = 1; k < tLen; k++) {
+                        const [x0, y0] = tr.pts[k - 1]
+                        const [x1, y1] = tr.pts[k]
+                        const a = (k / tLen) * 0.5
+                        ctx.strokeStyle = col
+                        ctx.globalAlpha = spentVis ? a * 0.7 : a
+                        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
+                    }
+                    ctx.globalAlpha = 1
+                }
+                ctx.lineCap = prevCap
+                ctx.lineWidth = prevLW
+                // soft halo behind the head — a bright dot, not a sprite
+                ctx.fillStyle = col
+                ctx.globalAlpha = spentVis ? 0.1 : 0.22
                 ctx.beginPath()
-                tr.pts.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)))
-                ctx.stroke()
+                ctx.arc(e.x, e.y, e.kind === 'bomber' ? 8 : e.kind === 'smart' ? 5.5 : 6, 0, Math.PI * 2)
+                ctx.fill()
                 ctx.globalAlpha = 1
                 ctx.fillStyle = col
                 if (e.kind === 'bomber') {
@@ -456,6 +480,8 @@ const MissileBattleGame = () => {
                 }
                 else if (e.kind === 'smart') {
                     ctx.beginPath(); ctx.arc(e.x, e.y, 3, 0, Math.PI * 2); ctx.fill()
+                    ctx.fillStyle = spentVis ? '#dcd6ca' : '#fff8e0'
+                    ctx.beginPath(); ctx.arc(e.x, e.y, 1.4, 0, Math.PI * 2); ctx.fill()
                     if (e.dodgeT > 0) { // #2375 the jink streak — the escape reads on screen
                         // #2379 escalation: the veteran's streak is longer and
                         // hotter — you can SEE the bigger commitment coming off
@@ -474,7 +500,11 @@ const MissileBattleGame = () => {
                         ctx.stroke()
                     }
                 }
-                else ctx.fillRect(e.x - 1.5, e.y - 3, 3, 6)
+                else {
+                    ctx.fillRect(e.x - 1.5, e.y - 3, 3, 6)
+                    ctx.fillStyle = spentVis ? '#e0dbd0' : '#fff1f2'
+                    ctx.fillRect(e.x - 1, e.y + 2, 2, 1.5)
+                }
             }
             for (const id of trails.keys()) if (!liveIds.has(id)) trails.delete(id)
 
