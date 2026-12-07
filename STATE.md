@@ -1,47 +1,45 @@
-# STATE — Slot A — 2026-12-07 (Slice 143: the steel dyes its sparks)
+# STATE — Slot A — 2026-12-07 (Slice 144: every steel dyes its own sparks, live)
 
 **TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim answered `already yours:
-resume it`, port 5173. Slice 143 shipped and merged at `f985bfc`, prod verified
-(served GrindCity-DM9ieep5.js carries `STEEL_SPARK` with all four hues exactly
-once: 16773842 / 16762960 / 11452640 / 11056324). #3941 stays OPEN (multi-stage).
+resume it`, port 5173. Slice 144 shipped and merged at `8a2793c` (PR #5398). #3941
+stays OPEN (multi-stage). Prod poll was still rolling at report time — verify the
+served GrindCity chunk contains `probeSteel` before trusting the live claim.
 
-## What this session built — slice 143: THE STEEL DYES ITS SPARKS (#3941, PR #5387)
+## What this session built — slice 144: EVERY STEEL DYES ITS OWN SPARKS, LIVE (#3941, PR #5398)
 
-Presentation-only slice: sim.js untouched, RUN_V stays 12, no new wire key
-(grindSteel already names the rail).
+Presentation-only slice: sim.js untouched, RUN_V stays 12, no new wire key.
 
-1. **Paint** (`art.js`) — `STEEL_SPARK { coping: 0xfff2d2 white-hot, rail:
-   0xffc850 BYTE-EXACT, deck: 0xaec0e0 cold steel-blue }` +
-   `steelSpark(k) = STEEL_SPARK[k] || rail` (unknown byte lies → amber, steelV
-   cache mirror) + `STEEL_DUST.deck 0xa8b4c4` cold grit. The spark POOL IS BUILT
-   from `STEEL_SPARK.rail`; the amber literal lives once in the module. Every
-   pool got a color BufferAttribute (white material, vertexColors, slots prefilled
-   at base). `emit(p,...,power,color?)` tints its own BIRTH particles with flare
-   j∈[0.8,1.2]; `dust()` repaints its slots to base — the shared pool never
-   leaks cold grit onto a landing puff.
-2. **Cabinet** — grind block hoists `sparkT = steelSpark(steelK)` once, threads
-   it through both speed sprays + the coping fan (pw·0.8); the ledge lays
-   `STEEL_DUST.deck` grit (0.8+pw·0.35). Zero raw steel hexes in index.jsx.
-   `__grindTest.sparkProbe()` averages the live pool's color attribute.
-3. **Gate** — grindcheck ALL GREEN +3 laws (source&site incl. vertex-color
-   channel & one-literal amber & sim-frozen; hues measured in integer color space:
-   rail byte-exact, coping whiter g/r+b/r, deck b>r inversion, blueness strict
-   rail<coping<deck, grit cold vs landing warm, fallback; a live-FUNCTION witness
-   on the REAL THREE module — silent emit stays at base, 0xff0000 drives exactly
-   the birth slots, dust repaints cold warm); 6/6 mutants caught (sparkflat/
-   invert/blind/hush/grit/byte); grindstomp 8/8 live on :5173 — spark mean during
-   grinds (1.013,0.585,0.081) vs amber-decoded-linear (1.000,0.578,0.080);
-   lint mario/fps/ai rc 0; build green; main-ok green at open and merge.
+1. **Signed probe** (`index.jsx`) — `sparkProbe` returns `steel: probeSteel` beside
+   the hue means, through the SAME exported `steelOf(RAILS[sim.grind.ri])` physics
+   spends at the bite; hue + name in one page-side call (no cross-call race),
+   empty off-rail.
+2. **The steel hunt** (`grindstomp.mjs`) — phase A latches pipe coping (crown
+   0.06 m over flat plaza; stage z=5.5 just inside the span's south end →
+   1.4–4.1 s rides), phase B wp-hunts THE SPOT (bank foot, locked climb, deck
+   diagonal, lip ollie into the lip-flag reach 0.42+0.30 ≥ 0.65; 6/6 in Node
+   replay). Probes >0.5 s into rides (decay kills stale pipe amber), grouped by
+   the probe's own name.
+3. **Live per-steel law** — coping mean (0.999,0.887,0.644) vs expected
+   (1.000,0.888,0.644) byte-near white-hot; deck (0.424,0.528,0.746) vs
+   (0.423,0.527,0.745); blueness strict rail<coping<deck; deck inverts b>r;
+   amber band now restricted to steel-named rail probes. grindstomp 10/10 live.
+4. **Harness** — grindcheck ALL GREEN +3 laws (N1 source&site for the signature;
+   N2 real-THREE function witness: live-slot mean saturates per steel, decays,
+   and the pool FORGETS a dead steel; N3 hunt-geometry census incl. stage
+   flatness); 3 new mutants `probeblind`/`probewire`/`copingamber` each proven
+   red individually; lint mario/fps/ai rc 0; build green; main-ok green.
 
-## Harness lesson worth keeping (pin the target, not the word)
+## Harness lesson worth keeping (release the keys you used to arrive)
 
-`(match(/vertexColors: true/g)).length === 1` went red on the FIRST run — the
-concrete mesh had carried vertexColors since the park was built. Count-style text
-pins must name the TARGET construct (`PointsMaterial({ color: 0xffffff,...
-vertexColors: true`), not just the shared word. And byte-exact color claims across
-a THREE pipeline need the numeric proof: vertex colors ride linear space, so
-`new THREE.Color(hex)` reproduces the old material-color decode — verified live
-(1.013,0.585,0.081 vs predicted 1.000,0.578,0.080).
+The first hunt versions latched and then washed out the grind in <0.7 s: the
+steer keys were still held at the bite, and held counter-steer walks the grind
+balance past |bal|>1 at 1.5/s. Any driver that wants to KEEP a latch must
+release steer+push at the latch. Two more traps got pinned as laws: the south
+QP wall rises exactly where the pipe's north opening fades (a lane that reads
+flat at z=−16/5/−6 was mid-wall at z=14 — stage points belong in the census,
+not in comments), and a saturating test must respect pool capacity (80 emits ×
+3 particles overflowed the 220-slot pool and mixed steels; time-decay between
+saturations like the real ride does).
 
 ## Board / next slot-a session starts here
 
@@ -49,20 +47,20 @@ a THREE pipeline need the numeric proof: vertex colors ride linear space, so
    first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
    names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
    to stop.
-2. #5387 SHIPPED (f985bfc) — nothing to resume; the `docs(state)` PR behind this
+2. #5398 SHIPPED (8a2793c) — nothing to resume; the `docs(state)` PR behind this
    one carries this file.
-3. GrindCity #3941 remains slot-a-held — continue slicing. Slice-143 honest gaps:
-   coping/deck LIVE hue witness (the roam driver never latches them — unlocks
-   per-steel live proof), high-lip risk premium (roof vs deckedge share the polish
-   constant though one is 2.5 m up), spark brightness-by-steel (taste-adjacent),
-   per-rail compress window (taste-adjacent), rail pose vs flat tuck channel,
-   linear fade → perfect-timing SPIKE (TASTE — ask before pricing). Prefer the
-   latch-hunt witness next: both prior slices named it, it is harness-not-taste,
-   and it closes the "live only proves pipe amber" caveat.
-4. Full `grindcheck --mutate` sweep (429 now) belongs to nightly per the
-   slice-142 precedent; all 6 slice-143 mutants proven individually, and clean
+3. GrindCity #3941 remains slot-a-held — continue slicing. Slice-144 honest gaps:
+   **high-lip risk premium** (roof vs deckedge share the polish constant though
+   one is 2.5 m up — recommend next: real economics, Node-provable, no taste),
+   coping live leg rides pipe-near only (deckedge/roof stay attract-only for the
+   live witness — deck at 3.2 m is out of driver climbing range), deck witness
+   n=1 per seed (probe window ~1.1 s on a ~1.2 s ride), spark brightness-by-steel
+   (taste-adjacent), per-rail compress window (taste-adjacent), rail pose vs flat
+   tuck channel, linear fade → perfect-timing SPIKE (TASTE — ask before pricing).
+4. Full `grindcheck --mutate` sweep (432 now) belongs to nightly per the
+   slice-142 precedent; all 3 slice-144 mutants proven individually, and clean
    grindcheck re-passes every older law (all pre-existing plants still apply —
-   railsparkflat/steelmute targets untouched).
+   sparkflat/sparkinvert/… untouched).
 
 ## Open questions (links only, #605)
 
@@ -75,8 +73,8 @@ a THREE pipeline need the numeric proof: vertex colors ride linear space, so
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Worktree `~/Dev/retrogames-forge-grind-sparkcolor` was swept clean by
-  forge-merge's mergeclean after the squash (its work is in f985bfc).
+- Worktree `~/Dev/retrogames-forge-grind-huewitness` was swept clean by
+  forge-merge's mergeclean after the squash (its work is in 8a2793c).
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR
   (slice merged this session, so this file commits).
 
