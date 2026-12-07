@@ -61,6 +61,7 @@ const C = {
     pipeLight: '#58d854',
     coin: '#fcd800',
     coinDark: '#b07800',
+    coinLight: '#fff3a6',
     goomba: '#9c5a1c',
     goombaFoot: '#5c2e00',
     koopa: '#00a800',
@@ -2042,13 +2043,24 @@ const SuperMarioGame = () => {
             else { ctx.fillRect(x + 2, y + 2, 2, 2); ctx.fillRect(x + 4, y + 4, 2, 2) }
         }
 
-        const drawCoin = (co) => {
-            const x = px(co.x), y = px(co.y)
-            const f = Math.floor(co.anim) % 4
-            const w = [6, 3, 1, 3][f]
-            ctx.fillStyle = C.coin; ctx.fillRect(x + (6 - w) / 2, y, w, 8)
-            ctx.fillStyle = C.coinDark; ctx.fillRect(x + (6 - w) / 2, y + 2, Math.max(1, w - 1), 4)
+        // One coin silhouette for the whole screen (#5202 e″ pass): a beveled
+        // rest frame — cut corners, light top/left rim, dark inner face — so it
+        // reads as a coin, not a yellow box. The spin narrows the silhouette but
+        // keeps the bevel, and the HUD icon calls this same routine, so field and
+        // scoreboard never disagree on what a coin looks like.
+        const drawCoinAt = (sx, sy, f) => {
+            const w = [6, 4, 2, 4][f]
+            const ox = sx + Math.floor((6 - w) / 2)
+            ctx.fillStyle = C.coin
+            ctx.fillRect(ox + 1, sy, w - 2, 8)
+            ctx.fillRect(ox, sy + 1, w, 6)
+            ctx.fillStyle = C.coinLight
+            ctx.fillRect(ox + 1, sy + 1, Math.max(1, w - 3), 1)
+            ctx.fillRect(ox, sy + 2, 1, 3)
+            ctx.fillStyle = C.coinDark
+            ctx.fillRect(ox + (w > 2 ? 2 : 1), sy + 2, Math.max(1, w - 3), 4)
         }
+        const drawCoin = (co) => drawCoinAt(px(co.x), px(co.y), Math.floor(co.anim) % 4)
 
         // Scoreboard columns live in [HUD_LEFT, HUD_RIGHT]. The left gutter is
         // the width the DOM chrome pills (ARCADE / FEEDBACK column) reach over
@@ -2067,8 +2079,8 @@ const SuperMarioGame = () => {
             ctx.fillStyle = white; ctx.textAlign = 'left'
             ctx.fillText('MARIO', HUD_LEFT, 13)
             ctx.fillText(String(score).padStart(6, '0'), HUD_LEFT, 25)
-            // coin icon + count
-            ctx.fillStyle = C.coin; ctx.fillRect(HUD_LEFT + 40, 17, 6, 8)
+            // coin icon + count — same routine as the field coins
+            drawCoinAt(HUD_LEFT + 40, 17, 0)
             ctx.fillStyle = white
             ctx.fillText('x' + String(coins).padStart(2, '0'), HUD_LEFT + 48, 25)
             // WORLD + level (center of the free span)
