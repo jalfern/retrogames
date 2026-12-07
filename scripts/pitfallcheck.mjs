@@ -2315,7 +2315,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcT.includes('sceneOpen(i) && sceneOpen(i - 1)') &&
         srcT.includes('tunnelW: tunnelAt(currentScreen).west'))
     r.check('#5213 the mouths are drawn and named: dark arch with lintel, lip and TUNNEL signs',
-        srcT.includes("ctx.fillText('TUNNEL W'") && srcT.includes("ctx.fillText('TUNNEL E'"))
+        srcT.includes("drawTunnelName('TUNNEL W'") && srcT.includes("drawTunnelName('TUNNEL E'"))
     // #5230 — the mouth is a stepped arch, not a flat box: three steps recede
     // as the ceiling curves, stone nubs sit on the step corners, and a two-band
     // blocky gradient (dark earth → darker → black core) gives the depth cue.
@@ -2327,6 +2327,13 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcT.includes("ctx.fillRect(d - 3, y0, 3, 2)") &&
         srcT.includes('drawTunnelMouth(true)') &&
         !srcT.includes('fillRect(0, UNDERGROUND_Y - ARCH_H, 26, ARCH_H + 6)'))
+    // #5230 — the names wear the shelf-card weight WAY UP uses, on a one-pixel
+    // dark backing so they don't shimmer over brick.
+    r.check('#5230 the tunnel names wear the shelf-card weight on a dark backing',
+        srcT.includes('const drawTunnelName =') &&
+        srcT.includes("ctx.fillText(text, x + 1, UNDERGROUND_Y - ARCH_H - 8)") &&
+        srcT.includes("ctx.fillText(text, x - 1, UNDERGROUND_Y - ARCH_H - 8)") &&
+        srcT.includes("ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 7)"))
     r.check('#5230 the dip is the law\'s shadow: both tunnel branches set it, the decay runs every frame, the wire exposes it',
         (srcT.match(/tunnelDip = TUNNEL_DIP/g) || []).length === 2 &&
         srcT.includes('if (tunnelDip > 0) tunnelDip--') &&
@@ -2670,8 +2677,8 @@ if (process.argv.includes('--mutate')) {
             'step = tunnelAt(currentScreen).west ? 1 : 2'],
         ['#5213 the mouth loses its name: a dark gap with no reading',
             GAME_FILE,
-            "ctx.fillText('TUNNEL W',",
-            "ctx.fillText('TUNNEL',"],
+            "drawTunnelName('TUNNEL W'",
+            "drawTunnelName('',"],
         ['#5230 the dip never fires: the crossing snaps at the edge like before',
             GAME_FILE,
             'tunnelDip = TUNNEL_DIP',
