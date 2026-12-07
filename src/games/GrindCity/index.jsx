@@ -3620,6 +3620,21 @@ const GrindCityGame = () => {
                     }
                     return true
                 },
+                // #3941 slice 149 QA: seat the live board mid-rail at a HELD
+                // balance (drift 0 — the meter neither grows nor washes), so the
+                // drive reads the STEADY tell off the wire and the rig lean at a
+                // known closeness: plaza must answer nothing, premium steel must
+                // answer round(bal × the lip's percent). Mirrors the grindcheck
+                // T3 ladder seat-for-seat. DEV-only.
+                armTell: (id, bal = 0.5) => {
+                    const ri = RAILS.findIndex((r) => r.id === id)
+                    if (ri < 0 || sim.phase !== 'play') return false
+                    const r = RAILS[ri]
+                    sim.x = r.ax; sim.z = r.az; sim.y = r.ay + 0.02
+                    sim.air = false; sim.vy = 0; sim.airTrick = null
+                    sim.grind = { ri, t: 0.001, vt: 1.6, bal, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                    return true
+                },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.
                 wreckRet: () => wreckBuf.ret || 0,
@@ -3678,6 +3693,11 @@ const GrindCityGame = () => {
                     rig.deck.getWorldQuaternion(TMPQ)
                     TMPV.set(0, 0, 0.12).applyQuaternion(TMPQ)
                     out.roll = Math.round(TMPV.y * 1000) / 1000
+                    // #3941 slice 149 — the TELL LEAN view: the group's own z
+                    // tilt as the pose wrote it this frame (bal × the premium-
+                    // scaled base) — roll probes deck x-tilt, this reads the
+                    // fall-direction lean straight off the channel.
+                    out.lean = Math.round(rig.g.rotation.z * 1000) / 1000
                     return out
                 },
                 // #3941 slice 74 — CHIP KICK view for drive legs: which line the

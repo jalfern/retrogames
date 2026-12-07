@@ -8814,3 +8814,84 @@ nothing warns BEFORE the wash that this line is expensive (spark fan or
 lean keyed to grindBal/height — taste-adjacent). And the bill chases the
 bank, not the ghost: score spent in the shop is outside the till's reach
 by design.
+
+## The steel tells you first — the warning gets a number (#3941 slice 149)
+
+Slice 148's own gap named it: the danger was priced in four currencies
+(spark 145, meter 146, clock 147, bank 148) but every one of them spoke
+AFTER the wash. Nothing warned BEFORE the crash that this steel is
+expensive. THPS (PS1, 1999) had no such tell — it just threw you — but the
+park already knows both halves of danger on every rail tick, so this slice
+multiplies them and lets the board say it out loud while the line still
+stands.
+
+1. **The live tell** (`sim.js`) — at BOTH steel balance sites, every tick
+   while the line is alive: `tell = round(min(1, |bal|/thresh) ×
+   round((lipPay(s.y) − 1)·100))` — how CLOSE (bal against its own bail
+   threshold: grind 1, stall STALL_BAIL 1.15) × how EXPENSIVE (the park's
+   height table). Plaza steel tells nothing at any tilt (rk 1.0 → 0); the
+   deckedge at a hair from washing says 91. Zero discipline: the tell is
+   written only on rail ticks and dies at attach, both clean detaches, the
+   kit save and the tumble recovery — seven zero sites, so a stale warning
+   can never re-spend itself at a later crash.
+2. **The byte** — `bail()` commits `tell:<n>` after `fall:`/`cut:`: the
+   last number the meter spoke while the line lived (read = commit; an air
+   bail after a clean exit honestly says tell:0, and the kit save speaks NO
+   tell byte — the kit absorbs the warning with the slam and the bill).
+3. **The wire** — stateOf grows ONE additive `riskTell`, ALIVE-ONLY: it
+   speaks while grind/stall live and is dead zero from the crash tick on —
+   the warning and the aftermath never share a tick (bailRisk/bailCut own
+   the tumble). Old packs read undefined → 0; RUN_V stays 12.
+4. **The rig** (`art.js`) — the grind finally wears the stall's balance
+   grammar (#3289): `g.rotation.z = bal × (0.10 + 0.18·(lipPay−1))` — the
+   body leans INTO the fall, and pricier steel leans ~2.6× harder at the
+   SAME wobble (plaza base 0.10 keeps the meter readable everywhere). The
+   stall's shipped 0.22 lean scales `× (1 + 0.12·(lipPay−1))` — byte-exact
+   at plaza. The carve guard exempts the rail: heading is locked on steel,
+   so the lean owns rotation.z while a line stands on it.
+5. **The cabinet** (`index.jsx`) — while `riskTell ≥ TELL_WARN` (exported,
+   40) the spark fan throws one extra hot streak every frame (plaza can
+   never flare), and once per danger-ride the steel GROANS: a rising
+   sawtooth 190→560 Hz, gain keyed to the tell, re-arming once the meter
+   backs below half-warn (a countered slide earns its own next warning).
+
+Harness: `npm run grindcheck` +7 laws — S1 source & site (both meter lines
+verbatim, seven zero sites, byte ordered after fall:/cut:, wire one line,
+cab flare/groan/re-arm + art lean/import pins, RUN_V 12); S2 the byte
+climbs by value (tell:0/67/91 at plaza/roof/deckedge, stall slips at its
+coping's own percent); S3 close × expensive (bal ladder 23/46/68/91, steady
+bal 0 silent on premium steel, wire = round(|grindBal|·grindRisk) ±1); S4
+the honest floor and the capped dare (plaza silent at any tilt; bal 4.0
+still speaks exactly 67 off the roof — closeness clamps at one wash); S5
+read = commit, alive-only (bail→fall→cut→tell ordered, byte = s.tell =
+lip's full dare, every alive sample ≤ byte, wire dead through the tumble,
+kit save byte-free); S6 exits retire it (ollie-out zeroes the tick, air
+bail honest tell:0, grind:end zeroes); S7 the dare stays rideable
+(bang-bang steer survives the deckedge and the wire peaks BELOW the groan
+line — a countered line never makes the steel scream). Eight mutants each
+proven red: `tellflat` (6), `tellinvert` (6), `tellblind` (6),
+`tellunscaled` (3), `tellmute` (4), `tellstale` (2), `groanmute` (1),
+`leanmute` (1). Re-anchors: the lipPay(s.y) count law moves 8→10 (the two
+tell meters read the drop the sparks already pay — slice-146/147/148 counts
+re-grounded with the doctrine), slice-115's carve-guard regex accepts the
+rail exemption, slice-118's art-import re-grounds with lipPay, slice-142's
+cab-import re-grounds with TELL_WARN. Witnesses 32560/t2913 and
+19530/t1035 intact; every older law re-passes unchanged.
+The live leg `grindfallprice` 12/12: the roof wire climbs to 67 and the
+deckedge to 90 while the board stands, plaza never wakes it, and every
+tumble sample is tell-dead; the new `armTell(id, bal)` hook seats a
+held-balance line — plaza answers nothing, the roof pins 34, the deckedge
+pins 46, and rigFacing.lean reads the body tilt back off the live rig
+(0.050 plaza / 0.111 roof / 0.132 deckedge at bal 0.5, matching the
+formula to the milliradian).
+
+**Honest gaps left.** The HUNT still never climbs to premium lips (driver
+learning out of scope), so a first-time player may finish a run without
+ever hearing the groan — the tell rewards the rider who seeks the high
+steel. The warning speaks in metal, not text: the HUD pill still names the
+premium only after the crash (a pre-crash chip is taste-adjacent — the rig,
+fan and groan were the honest channel). The stall has lean and groan but no
+flare — the cabinet only sprays sparks for a rolling grind, and a frozen
+board throws none (slice-142 sprite law untouched). And the groan is once
+per ride by design: a line that dwells just above WARN without ever being
+countered does not earn a second cry.
