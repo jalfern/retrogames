@@ -143,9 +143,14 @@ for (const n of [1, 2, 3, 4, 5]) {
   // + desk drop (the #4379 keycap language at machine scale) + the screen's
   // copper bleed. Mutants each go red: drop any of the four depth layers or
   // the copper bleed, or revert to the old flat `#232a36` outline.
+  // #5285 — the keyline/sheen pins tracked the pre-#4679 STEEL metalwork and
+  // went red the day the bezel turned copper-graphite: a law that pins a
+  // superseded palette is noise, not a gate. The five DEPTH layers are what
+  // #4384 is about; their tokens now match the declared copper metalwork
+  // (#4679), and the warm-law check below still forbids steel returning.
   const bezelLayers = [
-    ['keyline', /0 0 0 1px #2a3242/],
-    ['sheen', /inset 0 1px 0 rgba\(158,180,214,0\.12\)/],
+    ['keyline', /0 0 0 1px #3a2c19/],
+    ['sheen', /inset 0 1px 0 rgba\(214,171,113,0\.10\)/],
     ['bottom-lip', /inset 0 -1px 0 rgba\(0,0,0,0\.9\)/],
     ['desk-drop', /0 8px 22px rgba\(0,0,0,0\.55\)/],
     ['copper-bleed', /0 0 46px rgba\(214,171,113,0\.05\)/],
@@ -519,6 +524,29 @@ for (const game of games) {
     })
     r.check(`${game}: control bands wear the cabinet woodgrain (#4683)`,
       grain.n >= 1 && grain.grained === grain.n, JSON.stringify(grain))
+  }
+  // #5285 art law (ART.md §3): the shelf around the machine must READ as a
+  // shelf. #4463 gave the deck the grain family on paper, but its top stop
+  // (#181209, ~9% luma) sat below the rail and pad bands, so at cabinet scale
+  // the whole zone around the bezel rendered as flat page-void and the machine
+  // floated — a fill too dark to read IS a flat fill. Law: the deck computes
+  // the cabinet grain AND its warm gradient's top stop is at least as warm as
+  // the rail band's family (red channel >= 0x20). Void-black creeping back =
+  // red; lifting it further stays green.
+  if (game.startsWith('ultima')) {
+    const shelf = await page.evaluate(() => {
+      const el = document.querySelector('[data-dos="deck"]')
+      if (!el) return { n: 0, grained: false, topR: -1 }
+      const bg = getComputedStyle(el).backgroundImage
+      // computed style serializes hex stops as rgb() and DROPS a 180deg angle
+      // (it's the to-bottom default), so the warm layer is the only bare
+      // `linear-gradient(rgb(...))` in the stack — the repeating grain layers
+      // all carry their own angle/rgba stops, making this anchor unambiguous.
+      const stop = /linear-gradient\(rgb\((\d+),/.exec(bg)
+      return { n: 1, grained: bg.includes('repeating-linear-gradient'), topR: stop ? parseInt(stop[1], 10) : -1 }
+    })
+    r.check(`${game}: deck shelf reads as mounted wood, not page-void (#5285)`,
+      shelf.n >= 1 && shelf.grained && shelf.topR >= 0x20, JSON.stringify(shelf))
   }
   if (hooked) {
     const wiringSeen = await until(page, () => window.__kqTest.keysDebug().captured, bootTimeout)
