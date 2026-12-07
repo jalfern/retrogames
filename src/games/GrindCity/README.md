@@ -7711,9 +7711,11 @@ its early-stop never fired, and it passed only because nothing after BIG used to
 shout inside its window; with RUNG following BIG the bleed became visible. The
 read now says `air` and the leg isolates its own loop again.
 
-**Honest gaps left.** The RUNG donut costs the line ~550 ticks — safe at
+**Honest gaps left.** ~~The RUNG donut costs the line ~550 ticks — safe at
 t=1582, but a tighter rung-demo line (pop earlier, steer later) is a real
-follow-up if anyone wants the rung inside the first 15 s of the loop. A
+follow-up if anyone wants the rung inside the first 15 s of the loop.~~ (closed
+by slice 134 — the donut opens toward the drain; the loop wins t=1275 and the
+rung banks the same tick. See below.) A
 shout-era coach chip for the runged manual (the `manspin` chip teaches the spin
 ladder; the manual ladder has no voice of its own in the coach) remains the
 natural pairing, unbuilt. Human reachability of the ceiling rung and Big Air's
@@ -7849,7 +7851,69 @@ hair under the chip's 1.03 s text floor, so the mask re-opens the lesson and a
 visitor who never finished reading gets it again on the next RUNG loop (~8 min)
 — that is the owed-beat doctrine working, but the rung IS demonstrated by the
 loop even when the chip reads short; shortening the text or widening the climb
-(steer the ask earlier) is a small taste call left open. The tighter rung-demo
-line (slice 131's ~550-tick donut) stays open — a pop earlier or steer later
-brings the rung inside the first 15 s — and human reachability of the ceiling
-rung plus Big Air's mid-band stay with QA (#5164, lane:qa).
+(steer the ask earlier) is a small taste call left open (asked — #5216). ~~The
+tighter rung-demo line (slice 131's ~550-tick donut) stays open — a pop earlier
+or steer later brings the rung inside the first 15 s~~ (closed by slice 134 —
+the carve opens toward the drain instead of the north wall) — and human
+reachability of the ceiling rung plus Big Air's mid-band stay with QA (#5164,
+lane:qa).
+
+## The donut opens toward the drain — a tighter rung line (#3941 slice 134)
+
+**What the player sees.** Nothing new — and that is the point. The twelfth idle
+loop (v11, `?style=11`) still pops the trench gap, rolls the landing manual long
+and steers held into the ladder; the chip still climbs `MANUAL → … → MANUAL 720`
+and the cabinet still shouts **MANUAL 720!** at the bank. What changed is where
+the board goes *after*: it now flows off the plaza straight into the pipe instead
+of stalling against the north quarterpipe and crawling back at walking pace. The
+rung demo finishes ~5 s sooner and the loop wins t=1275 instead of t=1582.
+
+**The measurement that named the fix.** Slice 131's honest gap said the donut
+cost the line ~550 ticks and suggested "pop earlier, steer later". A tick trace
+of the as-built line found the real thief: the RIGHT carve draws its ~1.2 m
+circle INTO the north quarterpipe (exit heading = entry + ~70° of drift, the
+wrong 70°). The board struck the wall at ≈(4, 13), came off it airborne and dead
+(v=0.0 at (5.5, 4.6), t≈577), and the ~250-tick crawl back to cruise speed was
+where the ticks actually hid — geometry was never the cost, the wall was. The
+drain lies WEST-SOUTHWEST (WP leg 4, the pipe mouth at −25, 4): carve the
+circle toward it and both problems go away at once — the exit heading drifts the
+way leg 4 needs, and there is no wall to strike.
+
+**The left ladder is the same rung.** The sim names half-turns by magnitude
+(`manualSpinName(4)` pays `Manual720` either sign), so the left thumb asks the
+identical word: `Manual720` banks ALONE at the SAME tick 461 across seeds
+3/5/7/11/42, one direction held through the boundary crossings (slice-131's
+thumb law, amended only in direction), released at the clamp (read = commit).
+Slice-132's truth table had already ruled the negative climb legal (`−540`
+answers `rung`) — the chip teaches the hold, not the compass bearing, and
+slice-37's hint says `◀/▶` anyway. One consequence is honest: with no wall-strike
+there is no mound landing, so v11 no longer banks the plain tail Manual — the
+loop now banks exactly the rung it promises (`MANUAL 720!` then `REVERT!`),
+and v2 keeps the plain `MANUAL!` showcase every twelfth loop.
+
+**Engine notes.** Zero sim change: RUN_V 11; v0 19530@t1035, v2 Manual ALONE
+@t366 winning 20250@t1231, v9 23040, v10 20890@t1024 all byte-exact — the only
+line the slice touches is inside the v11 block. v11's own pins re-price honestly:
+win 20652@t1582 → **20512@t1275** (the 140-point gap is the slow-crawl legs
+collecting their letters at pedestrian speed).
+
+**Harness.** `grindcheck` stays **957** laws, all green — this slice amended
+laws instead of adding them: slice-131's driven law re-pinned to the tighter
+line (bank tick unmoved, tighter win, two-shout sequence), its discipline law
+name-able about the direction, slice-132's honesty pin and its driven
+retire-key law (v11 now pays no plain Manual; the retire key's no-match on a
+plain-Manual wire is proven synthetically, the way a bail paying nothing was).
+Mutants: `rungmute` and `rungearly` re-keyed to the LEFT thumb (the RIGHT-pad
+mute is toothless on a left line — that re-key is part of the law), and new
+`rungwall` puts the thumb back on the right (the as-built wall carve): it dies
+EXACTLY on the driven law, at t=1582. Full sweep 388/388 caught — including the
+recal of `teach`, whose plant string (`', started: 1 })'`) left the file after a
+post-slice-13 refactor and had been toothless on main; re-keyed to the current
+pickDemo started-flag it dies again.
+
+**Honest gaps left.** The chip-window taste call from slice 133 stands (climb
+window ~54 ticks vs the chip's ~1.03 s text floor — shorten the text or widen
+the climb; the loop demonstrates regardless). v11 no longer doubles as a plain-
+Manual demo (v2 owns that word — one rung, one shout per loop is the tighter
+promise). Human reachability of the ceiling rung and Big Air's mid-band stay
+with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
