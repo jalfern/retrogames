@@ -2668,19 +2668,26 @@ const PitfallGame = () => {
                 ctx.fillRect(0, UNDERGROUND_Y - ARCH_H - 3, 30, 3)
                 ctx.restore()
             }
+            // #5230 — signage: the shelf-card weight WAY UP uses (14px) plus a
+            // one-pixel dark backing so the name doesn't shimmer over brick.
+            const drawTunnelName = (text, x, align) => {
+                ctx.font = '14px monospace'
+                ctx.textAlign = align
+                ctx.fillStyle = '#000000'
+                ctx.fillText(text, x + 1, UNDERGROUND_Y - ARCH_H - 8)
+                ctx.fillText(text, x - 1, UNDERGROUND_Y - ARCH_H - 8)
+                ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 7)
+                ctx.fillStyle = '#FCFC68'
+                ctx.fillText(text, x, UNDERGROUND_Y - ARCH_H - 8)
+                ctx.textAlign = 'left'
+            }
             if (tun.west) {
                 drawTunnelMouth(false)
-                ctx.fillStyle = '#FCFC68'
-                ctx.font = '10px monospace'
-                ctx.fillText('TUNNEL W', 36, UNDERGROUND_Y - ARCH_H - 8) // named at cave-ceiling height
+                drawTunnelName('TUNNEL W', 36, 'left') // named at cave-ceiling height
             }
             if (tun.east) {
                 drawTunnelMouth(true)
-                ctx.fillStyle = '#FCFC68'
-                ctx.font = '10px monospace'
-                ctx.textAlign = 'right'
-                ctx.fillText('TUNNEL E', SCREEN_WIDTH - 36, UNDERGROUND_Y - ARCH_H - 8)
-                ctx.textAlign = 'left'
+                drawTunnelName('TUNNEL E', SCREEN_WIDTH - 36, 'right')
             }
 
             // #4995 — cave shelves and risers: one-way rock ledges with a
