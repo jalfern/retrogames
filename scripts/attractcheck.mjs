@@ -180,6 +180,9 @@ const REACT_TITLES = [
         import: '../src/games/SimCityMin/attract.js',
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #5289: the scrim is a top-anchored gradient now — pin the gradient itself
+        dimFrom: 'linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 34%, rgba(0,0,0,0) 62%)',
+        dimZero: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0) 62%)',
         wrap: `    'POWER TRAVELS THE ROAD GRAPH',\n`,
         leak: `    '1 · 2 · 3 PICK A MAP',\n`,
     },
@@ -402,7 +405,7 @@ const MUTANTS = [
 
 const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV/.test(m.file)).map((m) => m.file)
 
-async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, copy = 'MESSAGES' }) {
+async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, copy = 'MESSAGES' }) {
     const { MESSAGES, PRESS } = await import(spec)
     console.log(`attract (rule 6) — ${label}`)
     if (!Array.isArray(MESSAGES) || typeof PRESS !== 'string') {
@@ -440,7 +443,7 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     const scrimHit = block.match(scrimRe)
     const gradHit = block.match(gradRe)
     const dimOk = dimFrom
-        ? block.includes(dimFrom) && +dimFrom.split('/').pop() >= 40
+        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(0,0,0,0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= 40)
         : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
     ok(dimOk, `${label}: the demo dims behind the attract text`,
         dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))
@@ -450,7 +453,7 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
             ['the slot pins one message (never cycles)', jsxPath, `messages={${copy}}`, `messages={[${copy}[0]]}`],
             ['a second rules slot stacks over the demo', jsxPath, slot, `${slot}\n                    <AttractMessage className="text-white/70" messages={${copy}} />`],
             ['the demo stops dimming', jsxPath, dimFrom || 'bg-black/55',
-                (dimFrom || 'bg-black/55').replace(/\/\d+$/, '/0')],
+                dimZero || (dimFrom || 'bg-black/55').replace(/\/\d+$/, '/0')],
             ['the press prompt stops blinking', jsxPath, blinkFrom || 'animate-pulse',
                 (blinkFrom || 'animate-pulse').replace('animate-pulse', 'opacity-100')],
             ['a message wraps the pane again', mf, wrap, `    'EVERY RULE AT ONCE: ARROWS FLY, SPACE FIRES, THE FLAGSHIP DROPS A TRACTOR BEAM THAT CAPTURES YOUR FIGHTER',\n`],
