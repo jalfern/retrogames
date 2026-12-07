@@ -492,7 +492,11 @@ const OutpostGame = () => {
                     WATCH y56-100 (right). The old top-2 row wrote the DEPTH plate
                     straight onto ARCADE. Dock below the tallest stack — Sonar's #3688
                     doctrine as shipped by Beezee #3916. Layout-only. */}
-                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(6.5rem + var(--sat, 0px))' }}>
+                {/* #5347: left-3 parked the DEPTH plate under the cabinet's left rail —
+                    the rail paints over the overlay, so the depth counter never showed
+                    in play. Inset past the rails with the published --rail-w (#5160)
+                    and wear the legend's shadow so the ledger reads on the rock. */}
+                <div className="absolute left-3 right-3 flex items-center gap-3 text-white font-mono text-xs" style={{ top: 'calc(6.5rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--rail-w, 0px))', right: 'calc(0.75rem + var(--rail-w, 0px))', textShadow: '0 1px 0 #000, 0 0 6px #000' }}>
                     <span ref={setHud('depth')} className="border border-yellow-300/60 text-yellow-200 px-2 py-0.5 rounded bg-black/40">DEPTH 1/3</span>
                     <span ref={setHud('dwarves')} className="text-blue-200">@4/4</span>
                     <span ref={setHud('food')} className="text-green-300">FOOD 6</span>
