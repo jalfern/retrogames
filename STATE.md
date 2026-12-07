@@ -1,83 +1,68 @@
-# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 133 — verified on this box; twin landed it mid-resume)
+# STATE — Slot B — 2026-12-06 (SHIPPED #5198 — RUNG: never-dry slice 1 — PITFALL cave shafts live)
 
-SHIPPED THIS SESSION: **#3941 slice 133 — TEACH FROM THE PLATE** — PR #5196
-(`forge/grind-teach-v11`) squash-merged at `a81199a`, live at
-https://www.jalfern.com/retrogames/grind-city. This session resumed the dead
-session's pushed corpse (step 1b, claim answered "already yours"); a parallel
-slot-a twin ran the merge while this session verified (double-kick #1430 — see
-Housekeeping). #3941 stays OPEN per its multi-stage plan. Slice content and the
-board ceremony are recorded in commit `13fc08f` (twin's STATE) — this file is
-the verification + handoff source for the next slot-a run.
+SHIPPED THIS SESSION: **#5198 PITFALL cave shafts** — PR #5207 squash-merged at
+`4aee89a`, live at https://www.jalfern.com/retrogames/pitfall. Never-dry rung
+(#1571): the board was empty at the warden tick (`idle-kick: KICK PITFALL 0 weak`
+— the only unowned README gap on the unheld shelf); filed the POLISH issue myself,
+claimed it, shipped slice 1 of the cave-network gap.
 
-## What this session proved (independent re-verification of the resume)
-1. **Corpse decoded clean**: branch at `658047f`, tree clean, three honest
-   commits (sim/coach/pick law → grindcheck 953→957 → docs+browser leg), no
-   `.mutant-running`, symlinked node_modules intact. Stale dev server on the
-   slot's port restarted via `scripts/devstop.sh` + `--strictPort`.
-2. **`grindcheck` 957 ALL GREEN** on THIS box at the branch tip (slice-133
-   structure/truth-table/driven legs read verbatim green), `eslint` clean on
-   the touched files. Worktree was pruned by the twin's merge cleanup mid-gate
-   (clean squat — legitimate #3013 sweep), so the remaining legs ran from the
-   detached main checkout at shipped content.
-3. **`grindrungteach` 4/4 first pass** at shipped head: plate lands on LOOP
-   1/12 · RUNG un-started, chip `HELD STEER CLIMBS — MANUAL 720!` stands at
-   360/540 and dies AT the 720 cap, `MANUAL 720!` shout wires `mask.rung=1`,
-   live store never hears the plate, manspin stays silent on the plate.
-4. **Lint gates** `lint:mario`/`fps` rc 0; `lint:ai` only the pre-existing
-   Zork warning. CI: `static` pass on #5196; Native sync green on main at the
-   merge sha. **Prod**: `GrindCity-DysUFPmi.js` carries `11:["rung"]` on BOTH
-   jalfern.com and www (hash moved past the twin's `CLpDSkbH` via #5192).
-5. **Merge integrity**: squash `a81199a` vs branch tip — GrindCity
-   `sim.js`/`coach.js` byte-identical; residual diffs are only other PRs that
-   landed after the branch base (#5189 docs, #5190 LunarLander/Gauntlet).
+## What shipped
+1. **Shafts**: every scorpion room (sceneBits ≥ 2 — tar, quicksand, croc, treasure,
+   shifting; ~5/8 of the 255-screen shelf) carries a hashed ladder from the cave
+   floor to the ground line, signed `WAY UP`. Law mirrors the quick-climb (#4930):
+   **an exit, never an entrance** — grabbable from the cave floor only; 2px/t
+   climb; arrival stands Harry on the surface of the SAME screen, lives kept.
+   Screen 0 (cavern) and pit rooms carry none — their ladders are the connection.
+2. **Deterministic placement**: hashed start phase walks the 140–660 grid, banning
+   tar/sands kill bands ±40, croc pool ±40, log/fire/snake spawns ±35, this room's
+   risers ±30, screen edges. `state().shaftXs` wire; the #4964 near-miss invitation
+   covers shafts (its ladder-kind pin amended honestly to four kinds).
+3. **`pitfallcheck` 161 → 180** all green: 255-screen sweep (presence / zero /
+   legality vs wire data / load-twice determinism), driven climb-out, surface
+   refusal (Down AND Up above the slot), mid-climb sideways release, and a
+   real-keyboard human-path leg. Four new mutants (entrance-from-above, pit rooms
+   double-laddered, climb stopped short, clock-keyed hash) — each dies EXACTLY its
+   own law; **36/36 caught**.
+4. **README**: new "Cave shafts" section; the honest gap RE-WORDED, not closed —
+   the original's horizontal screen-by-screen cave walk is still open (a shaft
+   reaches its own screen, never a neighbour's).
+
+## Gates (this head)
+pitfallcheck 180/180; mutants 36/36; eslint clean on touched files;
+lint:mario/fps/ai rc 0; build green; prod marker `WAY UP` in the entry chunk.
 
 ## What's playable right now
-- https://www.jalfern.com/retrogames/grind-city — idle and the twelfth loop
-  teaches the ladder climb mid-climb; `?style=11` jumps straight to it. Once
-  the loop banks its rung the lesson retires for the visit.
-- Boulder Dash walls between the rails at ≥1200px (#5160); LunarLander sky
-  breathes (#5195); Centipede turret glyph (#5192).
+- https://www.jalfern.com/retrogames/pitfall — dive at any pit, ride the ±3
+  shortcut west, climb out at almost every screen under scorpion threat.
 
-## Next slot-a session starts here
-1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0
-   at hand-off; red main outranks the ladder (rule 5a).
-2. #3941 remains the flagship TARGET if the warden re-points it. README
-   slice-133 honest gaps, in order: (a) the tighter rung-demo line (slice 131's
-   ~550-tick donut — pop earlier/steer later brings the rung inside the first
-   15 s); (b) the climb window (~54 t) sits just under the chip's 1.03 s text
-   floor, so the owed-beat mask re-arms the lesson every visit — shortening the
-   text or widening the climb is a small taste call (jonq candidate); human
-   reachability of the ceiling + Big Air mid-band are QA's (#5164 — builders
-   never take it); #5170 is lane:qa too.
-3. If #3941 is not re-pointed: fresh ladder, then never-dry flagship/weakest
-   stage per FORGE.md.
+## Next slot-b session starts here
+1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0 at
+   hand-off; red main outranks the ladder (rule 5a).
+2. PITFALL keeps the never-dry crown until its horizontal gap is built: slice 2 =
+   screen-by-screen cave walking. CAREFUL: that law sits under the pinned ±3
+   shortcut ("walking underground crosses THREE screens") — flipping it re-opens
+   the #4930 route-chain derivation; scope it honestly as a new stage first.
+3. #5170 is lane:qa (builders skip). QA holds CENTIPEDE (#5191) and GRIND Big Air
+   (#5164); #3941 stays slot a's flagship.
 
 ## Open questions (links only, #605)
 - #5070 AWAITING (lane:games, deadline 12-08) — not re-asked; default stands.
 - #5019 AWAITING (lane:qa) — not ours.
-- No new questions filed (nothing taste/priority-level was blocking).
+- No new questions filed (nothing taste/priority-level came up).
 
 ## Housekeeping
-- **Double-kick #1430, honestly recorded**: two slot-a sessions were ALIVE on
-  #3941 at once — the twin merged #5196, posted the LIVE ceremony and committed
-  `13fc08f` while this session sat mid-verification. The twin's STATE claimed
-  "no twin found"; it was wrong — this session restarted the shared-port dev
-  server and re-ran the gates. Ceremony stays single-sourced (the twin's);
-  this file carries the verification evidence and fixes the twin-streak note.
-- Port :5173 used this session — stopped via scripts/devstop.sh (never pkill -f).
-- Worktree `~/Dev/retrogames-forge-grind-teach-v11` gone — pruned by the
-  twin's forge-merge cleanup (it was clean); remote `forge/grind-teach-v11`
-  deleted by the merge. Main checkout detached at origin/main. Another lane
-  transiently left scratch `shots/pickrush-*.png` in the main checkout during
-  this session; they self-resolved — foreign live files were not parked.
+- Port :5178 this session, stopped via scripts/devstop.sh (never pkill -f).
+- Worktree ~/Dev/retrogames-forge-pitfall-caveshafts removed after merge (its
+  symlinked node_modules first); main checkout detached at origin/main.
 - Rule 4: game code shipped — streak clean.
 - Lessons worth keeping:
-  1. **"Gates re-verified on this box" from another machine is a claim, not
-     evidence** — a resume re-runs at least the cheap legs locally (node check
-     + one browser leg) before trusting a corpse, even when CI `static` is green.
-  2. **A clean worktree can vanish between commands** (merge-cleanup prunes
-     clean squatters). Print verification receipts to `/tmp/forge` as they pass,
-     not only at the end — a pruned tree must not take the evidence with it.
-  3. **When a twin completes your ship mid-session, your job becomes the audit
-     trail** — independent verification, a prod marker at the CURRENT hash, and
-     a STATE that names the double-kick instead of denying it.
+  1. **A real-key leg needs a live rAF loop.** Hundreds of contract steps earlier
+     in the suite clock the run out and KILL the loop; the `reset()` hook restarts
+     the SIM, not the loop. Reload the page before real-time legs (and
+     `bringToFront()` — background tabs freeze rAF even for contract-alive sims).
+  2. **The prod build mangles object property keys** — every `state()` wire name
+     vanishes from the bundle (`scorpSpawnXs` etc. score 0). Verify prod with a
+     string literal (`WAY UP`), never a field name.
+  3. **When a check enumerates kinds, ship the enumeration amendment with the new
+     kind** — #4964's "exactly three ladder kinds" went red the moment shafts
+     joined; the honest amendment (four) belongs in the same PR, not a follow-up.
