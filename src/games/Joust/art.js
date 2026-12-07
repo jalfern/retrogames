@@ -141,19 +141,63 @@ export function handSprite() {
     })
 }
 
-// Stone slab: 8px brick with mortar, highlight cap, speckle. Cracked variant
-// for ledges that will not forgive a second visit.
-export function stoneTile(cracked, warm = 0) {
-    return sprite(`stone-${cracked ? 1 : 0}-${warm}`, 16, 8, (g) => {
+// Carved-rock derivation, pure of any canvas so joustcheck can audit it in
+// Node. Every tile position carries its own chip: a chipped cap notch (the
+// highlight is never a machined straight line), a STEPPED seam (no column ever
+// carries a full-height vertical mortar — that was the girder), a broken
+// strata line, an asymmetric mineral glint pair and one chisel facet. Seeded
+// by tile index, so a long run of ledge never repeats its 16 px stamp.
+export function stoneCarve(ti) {
+    let s = (Math.imul(ti + 1, 2654435761) >>> 16) >>> 0
+    const rnd = (m) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 16) % m }
+    const nx = 2 + rnd(10)            // cap notch start, 2..11
+    const nw = 2 + rnd(3)             // notch width, 2..4
+    const hiHalf = rnd(2) ? 0 : 8     // which half keeps the bright cap row
+    const seamC = 5 + rnd(4)          // seam top column, 5..8
+    const seamStep = rnd(2) ? 1 : -1  // the seam walks one column per two rows
+    const seam = [[seamC, 2], [seamC, 3], [seamC + seamStep, 4], [seamC + seamStep, 5], [seamC, 6]]
+    const strataRow = 3 + rnd(2)
+    const gp = 3 + rnd(8)
+    const gw = 2 + rnd(3)
+    const fx = 1 + rnd(11)
+    return {
+        cap: { notch: [nx, nx + nw], hiHalf },
+        seam,
+        strata: { row: strataRow, gap: [gp, gp + gw] },
+        facet: [[fx, 2], [fx + 1, 3], [fx + 2, 3], [fx + 3, 4]],
+        glints: [[1 + rnd(13), 2 + rnd(2)], [6 + rnd(9), 5 + rnd(2)]],
+        pit: [2 + rnd(12), 6],
+    }
+}
+
+// Stone ledge: 8px of carved rock — chipped cap, stepped seam, broken strata,
+// facet and glints from stoneCarve. Cracked variant for ledges that will not
+// forgive a second visit. `ti` (tile index) picks the carve so neighbours differ.
+export function stoneTile(cracked, warm = 0, ti = 0) {
+    return sprite(`stone-${cracked ? 1 : 0}-${warm}-${ti}`, 16, 8, (g) => {
         const base = warm ? '#6c5848' : '#58606c'
         const lite = warm ? '#b09878' : '#a0b0c0'
+        const mid = warm ? '#8c7458' : '#707c88'
+        const c = stoneCarve(ti)
         px(g, 0, 0, 16, 8, base)
-        px(g, 0, 0, 16, 2, lite)
+        // cap: bright row 0 everywhere but the chip notch; row 1 only on one
+        // half, so the light falls unevenly across the stone
+        const [nx0, nx1] = c.cap.notch
+        for (let x = 0; x < 16; x++) {
+            if (x >= nx0 && x < nx1) continue
+            px(g, x, 0, 1, 1, lite)
+            if ((x < 8) === (c.cap.hiHalf === 0)) px(g, x, 1, 1, 1, lite)
+        }
+        px(g, nx0, 1, nx1 - nx0, 1, base)
+        px(g, nx0, 2, 1, 1, '#28303c')
         px(g, 0, 7, 16, 1, '#28303c')
-        px(g, 7, 2, 1, 5, '#303840')
-        px(g, 0, 4, 16, 1, '#404854')
-        px(g, 3, 3, 1, 1, lite)
-        px(g, 11, 5, 2, 1, '#38404c')
+        for (const [sx, sy] of c.seam) px(g, sx, sy, 1, 1, '#303840')
+        const [g0, g1] = c.strata.gap
+        px(g, 0, c.strata.row, g0, 1, '#404854')
+        px(g, g1, c.strata.row, 16 - g1, 1, '#404854')
+        for (const [fx, fy] of c.facet) px(g, fx, fy, 1, 1, mid)
+        for (const [gx, gy] of c.glints) px(g, gx, gy, 1, 1, lite)
+        px(g, c.pit[0], c.pit[1], 1, 1, '#38404c')
         if (cracked) {
             px(g, 4, 2, 1, 3, '#181c22')
             px(g, 5, 5, 1, 2, '#181c22')

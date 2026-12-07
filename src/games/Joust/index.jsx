@@ -191,7 +191,8 @@ const JoustGame = () => {
                 const heat = g.y < LAVA_TOP && g.crumble ? g.rideT / 100 : g.y === GROUND_Y ? 0.5 : 0
                 for (let x = g.x0; x < g.x1; x += 16) {
                     const w = Math.min(16, g.x1 - x)
-                    ctx.drawImage(stoneTile(crumbled, heat), x, g.y, w, 8)
+                    // tile index picks the carve, so no two neighbours stamp alike (#5200)
+                    ctx.drawImage(stoneTile(crumbled, heat, x >> 4), x, g.y, w, 8)
                 }
             }
             // eggs
