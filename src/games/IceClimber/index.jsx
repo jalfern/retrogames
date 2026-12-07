@@ -35,6 +35,10 @@ const VIEW_H = H * CELL
 const SIM_MS = 1000 / 60
 // Massif shading: crest (light) -> base (deep), lerped by row. Cell-deterministic.
 const ICE_STOPS = [[6, [198, 222, 242]], [18, [148, 180, 224]], [29, [106, 138, 192]]]
+// #5218 facet bands: vertical tonal columns (~26px) cycled across x, so the
+// massif reads as a lit 3D column instead of one flat sheet. Draw-only.
+const FACET = [1.05, 0.95, 1.0, 0.9, 1.03, 0.97]
+const FACET_W = 26
 
 const P1_KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Space: 'j' }
 const P2_KEYS = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyF: 'j' }
@@ -241,12 +245,22 @@ const IceGame = () => {
                             if (y >= ICE_STOPS[_i][0] && y <= ICE_STOPS[_i + 1][0]) { _a = ICE_STOPS[_i]; _b = ICE_STOPS[_i + 1]; break }
                         }
                         const _t = (y - _a[0]) / Math.max(1, _b[0] - _a[0])
-                        const _r = Math.round(_a[1][0] + (_b[1][0] - _a[1][0]) * _t)
-                        const _g = Math.round(_a[1][1] + (_b[1][1] - _a[1][1]) * _t)
-                        const _bl = Math.round(_a[1][2] + (_b[1][2] - _a[1][2]) * _t)
+                        const fm = FACET[((Math.floor(px / FACET_W) % FACET.length) + FACET.length) % FACET.length]
+                        const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm))
+                        const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm))
+                        const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm))
                         ctx.fillStyle = `rgb(${_r},${_g},${_bl})`
                         ctx.fillRect(px, py, CELL, CELL)
                         const seed = ((x * 73 + y * 41) % 97) / 97
+                        if (seed < 0.35) {
+                            // #5218 checker mottle — the NES ice read: a 2x2
+                            // checker of a deeper tone over part of the cell,
+                            // texture instead of flat fill. Deterministic.
+                            ctx.fillStyle = 'rgba(52,84,150,0.16)'
+                            const ox = (Math.floor(seed * 4) % 2) * 2
+                            for (let dy = 0; dy < CELL; dy += 4)
+                                for (let dx = ox + (dy % 8 ? 2 : 0); dx < CELL; dx += 4) ctx.fillRect(px + dx, py + dy, 2, 2)
+                        }
                         if (seed < 0.45) {
                             // crystal flecks — offsets vary by cell so it's not wallpaper
                             const sx = Math.floor(seed * 8) + 2, sy = Math.floor(seed * 9) + 3
@@ -254,12 +268,43 @@ const IceGame = () => {
                             ctx.fillRect(px + sx, py + sy, 2, 2); ctx.fillRect(px + CELL - sx - 2, py + CELL - sy - 2, 2, 2)
                         }
                         if (seed > 0.85) {
-                            // an isolated frost streak, wide cells only
-                            ctx.fillStyle = 'rgba(40,70,140,0.22)'
+                            // an isolated frost streak, wide cells only — #5218
+                            // dark groove with a lit lower lip so strata read
+                            ctx.fillStyle = 'rgba(40,70,140,0.30)'
                             const vy = Math.floor(seed * 3) + 8
                             ctx.fillRect(px + 4, py + vy, CELL - 8, 1)
+                            ctx.fillStyle = 'rgba(234,246,255,0.45)'
+                            ctx.fillRect(px + 4, py + vy + 1, CELL - 8, 1)
                         }
-                        if (y > 0 && gs.grid[(y - 1) * W + x] === EMPTY) { ctx.fillStyle = '#eaf6ff'; ctx.fillRect(px, py, CELL, 3) }
+                        if (seed > 0.93) {
+                            // #5218 glint: a few cells catch the moonlight and
+                            // twinkle on a tick phase — the ice is alive
+                            ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(gs.tick / 22 + seed * 50))
+                            ctx.fillStyle = '#ffffff'
+                            ctx.fillRect(px + 3 + Math.floor(seed * 40) % 9, py + 3 + Math.floor(seed * 60) % 9, 2, 2)
+                            ctx.globalAlpha = 1
+                        }
+                        if (x > 0 && gs.grid[y * W + x - 1] === EMPTY) {
+                            // #5218 flank outlines: lit inner lip + shadowed
+                            // rim where the column meets sky, so the massif has
+                            // a silhouette instead of melting into the night
+                            ctx.fillStyle = 'rgba(234,246,255,0.6)'
+                            ctx.fillRect(px, py, 1, CELL)
+                            ctx.fillStyle = 'rgba(16,26,60,0.35)'
+                            ctx.fillRect(px + 1, py, 2, CELL)
+                        }
+                        if (x + 1 < W && gs.grid[y * W + x + 1] === EMPTY) {
+                            ctx.fillStyle = 'rgba(16,26,60,0.45)'
+                            ctx.fillRect(px + CELL - 2, py, 2, CELL)
+                        }
+                        if (y > 0 && gs.grid[(y - 1) * W + x] === EMPTY) {
+                            ctx.fillStyle = '#eaf6ff'; ctx.fillRect(px, py, CELL, 3)
+                            if (seed > 0.55) {
+                                // #5218 icicle drip under the crest rim — the
+                                // snowline is jagged, not a straight rule
+                                ctx.fillRect(px + 2 + Math.floor(seed * 30) % 11, py + 3, 2, 2 + Math.floor(seed * 20) % 3)
+                            }
+                        }
                         // base shadow at the seam where the massif meets the floor
                         if (y + 1 < H && gs.grid[(y + 1) * W + x] !== ICE) { ctx.fillStyle = 'rgba(20,32,72,0.40)'; ctx.fillRect(px, py + CELL - 3, CELL, 3) }
                     } else if (t === ROCK) {
