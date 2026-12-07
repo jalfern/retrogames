@@ -852,6 +852,13 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             which until stage 5a meant "never" on this page. */}
         {game && (
           <div className="relative">
+          {/* #5271 art pass: the docked pill is absolutely positioned off the
+              wrapper, so it keeps its place — but the strip is in normal flow
+              and would run its text under it. Pad the gutter on the strip's
+              inner wrapper so the text wraps in the space left of the pill
+              instead. Kept in a sibling element so the wrapper tag stays
+              plain (watchpillcheck walks that tag to find the pill's zone). */}
+          <div style={canWatch ? { paddingRight: 'calc(130px + var(--sar, 0px))' } : undefined}>
           {/* #4966 item 1: the strip speaks plumbing — "▶ AI", "SENSING:
               TRANSCRIPT" — and a first-timer could read none of it, while in
               production idle no brain is running to be honest about. So it
@@ -911,6 +918,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
               never sit under it at any viewport (short windows, ?lite=1). The
               strip sits below the prompt row since #2876; the pill still rides
               --sar (#1653 p1 law). */}
+          </div>
           {canWatch && !paused && (
             <div className="absolute pointer-events-auto z-50" style={{ top: '50%', right: 'calc(0.5rem + var(--sar, 0px))', transform: 'translateY(-50%)' }}>
               <WatchButton on={aiOn} disabled={!vmRef.current} />

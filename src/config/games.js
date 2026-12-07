@@ -909,6 +909,9 @@ export const GAMES = [
         // the fixed JALFERN.COM mark sat on the strip's WATCH hint at desktop
         // sizes — MYST precedent, footer opts out.
         footer: 'none',
+        // #5271 — the status band owns the top strip (score / turns / INTRT);
+        // the fixed corner pills recede to ghosts instead of riding the band.
+        topHud: true,
         description: 'The Great Underground Empire. Explore a vast underground world full of treasures, puzzles, and dangers. Watch out for Grues.',
         controls: ['Type commands: GO NORTH, TAKE LAMP, OPEN MAILBOX', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game', WATCH_HELP + ' — the explorer brain types the commands (empty prompt: Y; type Y/N answers freely mid-word)'],
     },
