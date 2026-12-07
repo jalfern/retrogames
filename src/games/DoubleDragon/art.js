@@ -414,7 +414,9 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
         for (let gx = 0; gx < W; gx += 4) {
             const wx = Math.floor((gx + camX) / 4)
             if (R(wx * 131 + gy * 17) > 0.78) {
-                ctx.fillStyle = R(wx + gy) > 0.5 ? '#333746' : '#262a38'
+                // #5342: the grain has to survive a 4x cabinet upscale — the old
+                // ±10/255 specks vanished into the base ramp at 1280x720
+                ctx.fillStyle = R(wx + gy) > 0.5 ? '#3e4358' : '#222633'
                 ctx.fillRect(gx, gy, 2, 1)
             }
         }
@@ -429,6 +431,51 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             const wob = Math.round(R(Math.floor(wx / 10) + Math.floor(y / 10)) * 2) - 1
             ctx.fillRect(sx + wob, y, 1, 10)
         }
+    }
+    // #5342: the curb's shadow falls INTO the band, so the fence and hedge stand
+    // on the street instead of floating over a flat grey sheet
+    for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = `rgba(10,12,20,${(0.34 - i * 0.045).toFixed(3)})`
+        ctx.fillRect(0, DEEP_TOP + 2 + i, W, 1)
+    }
+    // #5342: worn wheel-ruts — two faded tracks down the band with seeded wobble
+    // and gaps, so the grey has a direction and a history at cabinet scale
+    for (const ry of [DEEP_TOP + 22, DEEP_TOP + 62]) {
+        ctx.fillStyle = 'rgba(18,20,30,0.30)'
+        for (let gx = 0; gx < W; gx += 2) {
+            const wx = gx + camX
+            if (R(Math.floor(wx / 24) + ry * 3) < 0.22) continue
+            const wob = Math.round(R(Math.floor(wx / 6) + ry) * 2) - 1
+            ctx.fillRect(gx, ry + wob, 2, 1)
+        }
+    }
+    // #5342: patch blotches — resheeted dark asphalt and lighter wear, seeded
+    // per world anchor; mid-scale structure the grain alone cannot give
+    for (let i = 0; i < 8; i++) {
+        const wx = 120 * i + 30
+        const sx = wx - camX
+        if (sx < -48 || sx > W + 48) continue
+        const py = DEEP_TOP + 10 + Math.round(R(i * 7 + 3) * (H - DEEP_TOP - 30))
+        const pw = 26 + Math.round(R(i * 13) * 22)
+        ctx.fillStyle = 'rgba(14,16,26,0.30)'
+        ctx.beginPath(); ctx.ellipse(sx, py, pw, 4 + (i % 3), 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(14,16,26,0.22)'
+        ctx.beginPath(); ctx.ellipse(sx + pw * 0.5, py + 2, pw * 0.55, 3, 0, 0, Math.PI * 2); ctx.fill()
+        if (R(i * 29) > 0.5) {
+            ctx.fillStyle = 'rgba(78,84,106,0.16)'
+            ctx.beginPath(); ctx.ellipse(sx - pw * 0.4, py - 2, pw * 0.4, 3, 0, 0, Math.PI * 2); ctx.fill()
+        }
+    }
+    // #5342: storm grates at the curb — dark slot with slits, one per block
+    for (let i = 0; i < 4; i++) {
+        const wx = 240 * i + 150
+        const sx = Math.round(wx - camX)
+        if (sx < -14 || sx > W + 14) continue
+        const gy2 = DEEP_TOP + 8
+        ctx.fillStyle = 'rgba(8,10,16,0.8)'
+        ctx.fillRect(sx, gy2, 11, 4)
+        ctx.fillStyle = 'rgba(96,102,126,0.5)'
+        for (let s = 0; s < 3; s++) ctx.fillRect(sx + 2 + s * 3, gy2 + 1, 1, 2)
     }
     // a curb seam where the street meets the grass and a shadow gutter at the
     // near edge — texture the band instead of grading it alone
