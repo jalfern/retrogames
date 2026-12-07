@@ -820,14 +820,26 @@ const LodeRunnerLiteGame = () => {
                     left-packed strip — the vault badge vanished under the left
                     board. The strip is ~400px; centering it keeps every stat
                     clear of both rails at every width. */}
-                <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
+                {/* #5435 art pass: below sm the full strip ran under the docked
+                    WATCH pill — at 375px the pill (l251-363) sat on SCORE and
+                    HIDDEN LADDER (text-over-text, ART rule 6). House compression
+                    (BoulderDash hides TIME/EXIT, SpyHunter hides HEAT): the two
+                    advisory readouts drop — score is decorative (the end screen
+                    reports it) and the exit flag duplicates on-canvas state (the
+                    ladder is visible; unlocking it toasts). The remaining
+                    vault/gold/lives center in a pill-width-reserved column
+                    (GrindCity's pr…sm:pr-0 shape). */}
+                <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs max-sm:pr-[8rem]">
                     <span ref={setHud('vault')} className="border border-orange-300/60 text-orange-200 px-2 py-0.5 rounded bg-black/40">VAULT 1/3</span>
                     <span ref={setHud('gold')} className="text-yellow-300">GOLD 0/5</span>
                     <span ref={setHud('lives')} className="text-red-300/90">LIVES 3</span>
-                    <span ref={setHud('score')} className="text-amber-200">SCORE 0</span>
-                    <span ref={setHud('exit')} className="text-emerald-300/90">HIDDEN LADDER</span>
+                    <span ref={setHud('score')} className="hidden sm:inline text-amber-200">SCORE 0</span>
+                    <span ref={setHud('exit')} className="hidden sm:inline text-emerald-300/90">HIDDEN LADDER</span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
+                {/* #5435: top-1/4 drops under the 80-118px HUD band on short
+                    viewports (landscape phones: 25% of 375-471px < 118). The
+                    max() floor clears it everywhere; tall viewports keep 25%. */}
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-[max(25%,8rem)] text-center text-amber-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
             </div>
 
             {screen === 'attract' && (
