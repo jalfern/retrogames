@@ -7917,3 +7917,59 @@ the climb; the loop demonstrates regardless). v11 no longer doubles as a plain-
 Manual demo (v2 owns that word — one rung, one shout per loop is the tighter
 promise). Human reachability of the ceiling rung and Big Air's mid-band stay
 with QA (#5164, lane:qa). Gap and WallPlant stay quiet by design.
+
+## The rung pays in speed — a momentum kick on the ladder exit (#3941 slice 135)
+
+**The law.** A manual that completes at RUNG (n ≥ 2 half-turns — 360+) kicks the
+board forward on the catch: `speed += min(RUNG_FLOW_CAP, BASE + STEP·(n−2))` with
+BASE 1.2, STEP 0.5, CAP 2.2 m/s (CAP = BASE + 2·STEP — MANUAL_SPIN_MAX ends the
+ladder at n=4, so the cap IS the top rung's word). Plain manuals pay nothing
+extra; bails never reach the completion path, so a forfeited rung forfeits its
+speed too. Zero new persistent state — RUN_V stays 11. Entry keeps its honest
+0.96 tax. Measured on the flat plaza (seed 7, entry ≈6.0): hop-out at 180 exits
+5.17 (the old stall, named), 360 exits 6.06 — above entry — and the exits climb
+with the ladder: 540 → 6.29, 720 → 6.54. Hold beats hop, rung beats idle: the
+#3406 anti-stall note spoken in speed, not points.
+
+**Harness (new laws complete).** `grindcheck` +5 laws (slice-135 block): source
+and site (one kick site, double clamp, constants exported, cap pinned to the
+ladder ceiling, bail sites RUNG_FLOW-free); driven (every rung pays its formula to
+±0.02 across seeds 3/7/42, plus the 5 s timeout completes and pays — completion-
+keyed, not button-keyed); plain pays no speed; net-positive vs the tax (monotonic
+exit ladder); honesty (v0/v2 byte-exact, v11 pays the same score for fewer ticks:
+win t=1275 → **1137**, 138 ticks returned at zero score change). Four new
+mutants — `rungfloweat`, `rungflowplain`, `rungflowuncap`, `rungflowtax` — each
+caught. Slice-131's driven law and slice-132's honesty pin re-pinned to v11 at
+t=1137 (bank tick 461 unmoved).
+
+**The searched-pin re-ground — SHIPPED with this slice.** The rung kick is the
+first momentum reward that rides a trick the SEARCHER rides (slice 40 offers it
+ladder candidates), so the searched line re-ranked honestly: seed 7 wins
+**32560/t2913** (was 33594/t2894), all five seeds {7,1,5,3,42} identical, zero
+bails. The line now RIDES the ladder: the rung rides the manual's own commit at
+t331 — extend fires at t380, Manual360:299 banks at t409 (its own 598 bank at
+t444) — which lifts the Manual out of the opening chain (bank 3540/t394 →
+2600/t367). The kicked exit carries the bowl pop past the apron shoulder (pay at
+r² 1.69, landing flat — the transition meets nobody), so the third Revert is
+gone: TWO reverts now (coping, quarterpipe). Commit ticks 262/331/605/866/1924/
+2364 (still exactly six); roof gems +17 (t2616/t2694); drain leg mean 5.88 →
+6.07, leg 222 → 206; letters S-K-A-T-E, E closes t2913. The bill in banks:
+−940 chain +598 rung −864 lost rim Revert +84 big-bowl MEGA +88 QP close =
+−1034 points for +19 ticks — the rung bought speed, and the search paid the
+composition change for it. 28 laws re-grounded (numbers AND narrative, the
+slice-53/54 amendment style; no condition loosened): among them the two
+slice-40 price laws now tell the flipped story — the ladder out-bids the plain
+feed at the gate 6781 to 5771 (margin +1009 over the +40 bar) and the ear rings
+360! exactly once for the rung the sim banked (read = ride, both directions).
+Gate: grindcheck 962 ALL GREEN, mutants 392/392 (rungfloweat/plain/uncap/tax
+included), browser legs grindrunghout 4/4, grindrungcoach 3/3, grindrungteach
+4/4, grindmanualshout 4/4, grindmanspin 6/6, lint mario/fps/ai rc 0, build
+green (prod marker `GrindCity-DnRNer-Z.js`).
+
+**Honest gaps left.** The kick magnitude is a FEEL call and Jon is the feel gate
+(#5233 AWAITING; default = ship the measured 1.2/0.5/2.2, which this re-ground
+assumed — a GENTLE answer re-grounds this whole pin family again). Whether the
+searcher keeps riding the ladder at a smaller magnitude is an open, measurable
+question, not a hope: at 0.45/0.2/0.85 the gate margin shrinks toward the +40
+bar and the line may drop back to the plain feed. The v11 rung demo keeps its
+word at any magnitude (bank tick 461, same score, earlier win).

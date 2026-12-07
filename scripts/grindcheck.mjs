@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
@@ -84,7 +84,8 @@ if (MUTI > -1 && !MUT) {
         'manshutup', 'manualmute',
         'rungmute', 'rungearly',
         'rungdeaf', 'rungwire', 'rungcap',
-        'rungteach', 'rungmask', 'rungpend', 'rungwall']
+        'rungteach', 'rungmask', 'rungpend', 'rungwall',
+        'rungfloweat', 'rungflowplain', 'rungflowuncap', 'rungflowtax']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1530,8 +1531,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         seeds13.map((sd) => teachDrive(sd, 2)).every((r) => ['pump', 'ollie', 'grab', 'manual'].every((id) => r.seen[id] === 1) && r.seen.grind === undefined && !CD.demoDone(r.seen)
             && r.lit.manual >= Math.round(CD.DEMO_MIN * 60)),
         JSON.stringify(seeds13.map((sd) => teachDrive(sd, 2)).map((r) => `${r.seen.manual ? 'M' : '-'}:${r.lit.manual}t`).join(' ')))
-    ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186)',
-        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 33594))
+    ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186; slice 135 re-ground 33594 -> 32560: the rung-kick moved the Manual out of the opening chain into its own rung bank — Indy and Nosegrab still ride)',
+        seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 32560))
     const cab13raw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     let cab13 = cab13raw
     if (MUT === 'teachloop') cab13 = cab13raw.replace("stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }", "stateOf(sim).slope > 0.18) void 0")
@@ -2278,8 +2279,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         const sb = makeSearchBot()
         let sBig = 0, sBail = 0, sRev = 0, sSw = 0, sSp = 0, sChal = 0
         while (!sea.done) { step(sea, searchPad(sea, sb)); for (const e of sea.events) { if (e === 'bigair' || e === 'megair') sBig++; if (e === 'bail') sBail++; if (e === 'revert') sRev++; if (e === 'switch' || e === 'straighten') sSw++; if (e === 'special') sSp++; if (e.startsWith('chal:')) sChal++ } sea.events.length = 0 }
-        ok('#3941 honesty: the searched line wins clean — slice 47 re-ground, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 53 roof line, slice 54 big bowl, slice 55 MEGA funds the meter (20602/t1276 → 26292/t1892 → 26790/t2872 → 27179/t2584 → 27179/t2504 → 28246/t2245 → 33594/t2894 — the bank grows by exactly what the terrain pays: run-off, then the rake buys the QP airs +60 raw-on-chain, then slice 53 rides the roof deck and banks its two middle gems +200 for the 115-tick push, then slice 54 drops the east bowl and its rim press pays the third WallPlant + a second MEGA, +3100 over the 534-tick leg, then slice 55 doubles every MEGA charge — the SAME ride, same 2894 ticks, banks +2048 because the two MEGA now chain the meter into a SECOND spell that doubles the closing QP chain: economy, not physics): the SECRET BOWL leg pays what its rollouts PROVE — one Big Air and TWO MEGA (slice 48: the bowl pop clears the lip past MEGA_RISE; slice 54: so does the big-bowl press), three Reverts (coping, quarterpipe, and slice 50: the APRON — the graded east run-off catches the bowl pop on its shoulder, so the rim now cashes the plant the flat plaza left unpaid), THREE WallPlants (the attract plants at THREE sites — quarterpipe, secret bowl, big bowl), one Indy + one Nosegrab (hands caught past the 0.05 s gate), four hoard gems + the far plaza corner + TWO ROOF gems (slice 53 — the deck row at z 18, riding wp 18−19), TWO spells (slice 55: the first rides the big-bowl MEGA as before; the deeper chain now refills the meter by the coping — READY at t1918 — and its second liftoff fires the spell that doubles the quarterpipe close) — while stance flips and challenges stay ZERO and zero bails. Slice 31 letters-the-line holds: the letter landing arrives flat',
-            stateOf(sea).won && sBig === 3 && sBail === 0 && sRev === 3 && sSw === 0 && sSp === 2 && sChal === 0 && stateOf(sea).score === 33594,
+        ok('#3941 honesty: the searched line wins clean — slice 47 re-ground, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 53 roof line, slice 54 big bowl, slice 55 MEGA funds the meter (20602/t1276 → 26292/t1892 → 26790/t2872 → 27179/t2584 → 27179/t2504 → 28246/t2245 → 33594/t2894 — the bank grows by exactly what the terrain pays: run-off, then the rake buys the QP airs +60 raw-on-chain, then slice 53 rides the roof deck and banks its two middle gems +200 for the 115-tick push, then slice 54 drops the east bowl and its rim press pays the third WallPlant + a second MEGA, +3100 over the 534-tick leg, then slice 55 doubles every MEGA charge — the SAME ride, same 2894 ticks, banks +2048 because the two MEGA now chain the meter into a SECOND spell that doubles the closing QP chain: economy, not physics): the SECRET BOWL leg pays what its rollouts PROVE — one Big Air and TWO MEGA (slice 48: the bowl pop clears the lip past MEGA_RISE; slice 54: so does the big-bowl press), three Reverts (coping, quarterpipe, and slice 50: the APRON — the graded east run-off catches the bowl pop on its shoulder, so the rim now cashes the plant the flat plaza left unpaid), THREE WallPlants (the attract plants at THREE sites — quarterpipe, secret bowl, big bowl), one Indy + one Nosegrab (hands caught past the 0.05 s gate), four hoard gems + the far plaza corner + TWO ROOF gems (slice 53 — the deck row at z 18, riding wp 18−19), TWO spells (slice 55: the first rides the big-bowl MEGA as before; the deeper chain now refills the meter by the coping — READY at t1918 — and its second liftoff fires the spell that doubles the quarterpipe close) — while stance flips and challenges stay ZERO and zero bails. Slice 31 letters-the-line holds: the letter landing arrives flat. Slice 135 re-ground (33594/t2894 → 32560/t2913 — the rung pays in speed): at the manual gate the FEED now wins — manual:extend fires at t380 and Manual360:299 banks ALONE at t409 (its own 598 bank at t444), lifting the Manual out of the opening chain (bank 3540/t394 → 2600/t367); the kicked exit then carries the bowl pop clean past the apron shoulder, so the slice-50 rim Revert is gone (that chain banks 1956, not 2820) — TWO Reverts now (Nosegrab coping, quarterpipe close). The bill in banks: −940 chain +598 rung −864 lost rim Revert +84 big-bowl MEGA rides the carry +88 QP close off a faster approach = −1034; the held 360 spends ~50 ticks and the exit kick returns ~31, so E closes at t2913. Fewer points, same clean win — the rung bought speed and the search paid the composition change for it',
+            stateOf(sea).won && sBig === 3 && sBail === 0 && sRev === 2 && sSw === 0 && sSp === 2 && sChal === 0 && stateOf(sea).score === 32560,
             `score=${stateOf(sea).score} big=${sBig} rev=${sRev} sw=${sSw} sp=${sSp} chal=${sChal}`)
     }
 
@@ -4488,8 +4489,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const se = S28.makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let sl = false, u = 0
             while (!se.done && u++ < 7200) { step(se, searchPad(se, sb)); if (se.grind && RAILS[se.grind.ri].id === 'ledge') sl = true }
-            return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 33594
-        })(), 'the attract never touches the spot')
+            return !wl && !sl && stateOf(w).score === 19530 && stateOf(se).score === 32560
+        })(), 'the attract never touches the spot (searched pin re-grounded by slice 135 — 33594 → 32560; the ledge clause stands)')
 
     ok('#3941 slice 28 the law lives in one place — sim gates the lip with `r.lip ? GRIND_DY + LIP_DOWN : GRIND_DY`, park flags exactly the `ledge` rail `lip: true`',
         /const dyDown = r\.lip \? GRIND_DY \+ LIP_DOWN : GRIND_DY/.test(simRaw28)
@@ -4601,12 +4602,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1035
         })(), 'frozen shape, carried line')
 
-    ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 33594 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2894 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails',
+    ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 33594 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2894 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails. Slice 135 re-ground (33594/t2894 → 32560/t2913): the rung-kick re-priced the manual gate and the line fed the ladder (see the slice-135 honesty law for the full bill) — the brake still buys clock, not points',
         (() => {
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0, bail = 0
             while (!se.done && t++ < 7200) { step(se, searchPad(se, sb)); for (const e of se.events) if (e === 'bail') bail++; se.events.length = 0 }
-            return stateOf(se).score === 33594 && stateOf(se).won && bail === 0 && t === 2894
+            return stateOf(se).score === 32560 && stateOf(se).won && bail === 0 && t === 2913
         })(), 'the searcher rides the carry too — and pushes')
 
     ok('#3941 slice 29 every attract loop still rides its signature and wins clean — v1 flips, v2 manuals, v3 reverts, v4 grinds, v5 closes the SPOT sentence — zero bails on five loops',
@@ -4742,7 +4743,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /loopSeen\.push = 1    \/\/ slice 25: the player's line can carry the seventh word too/.test(cab30)
         && /ALL SEVEN IN ONE LINE — YOUR TURN/.test(cab30)
         && /ONE LINE · ALL SEVEN ✓/.test(cab30))
-    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19530/tick 1035, searched 33594/tick 2894 (slice 53 moved with its ROUTE, not physics — the roof waypoints ride the deck and pay gems; before that: slice 49 plant-keep — PLANT_KEEP 0.45 → 0.55, the drain pays its roll back; slice 47 opened the bowl; slice 46 carried the pipe-rim feed; witness untouched) — the frozen attract still never learns a lesson it cannot show',
+    ok('#3941 slice 30 presentation by construction: a teacher touches no physics — RUN_V 11 frozen; physics pinned since: witness 19530/tick 1035, searched 33594/tick 2894 (slice 53 moved with its ROUTE, not physics — the roof waypoints ride the deck and pay gems; before that: slice 49 plant-keep — PLANT_KEEP 0.45 → 0.55, the drain pays its roll back; slice 47 opened the bowl; slice 46 carried the pipe-rim feed; witness untouched) — the frozen attract still never learns a lesson it cannot show. Slice 135 amends honestly: the TEACHER still adds zero bytes to the sim, but slice 135\'s rung-kick is a physics change and it moved the searched line (32560/t2913 — it banks manuals); the witness rides no manual so it stays byte-exact at 19530/t1035 — the proof the coach itself still touches nothing',
         RUN_V === 11
         && (() => {
             const w = makeGame(7, 'run'); w.phase = 'play'; const b = makeBot(0)
@@ -4758,7 +4759,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const se = makeGame(7, 'run'); se.phase = 'play'; const sb = makeSearchBot()
             let t = 0
             while (!se.done && t++ < 7200) step(se, searchPad(se, sb))
-            return stateOf(se).score === 33594 && stateOf(se).won && t === 2894
+            return stateOf(se).score === 32560 && stateOf(se).won && t === 2913
         })())
 }
 
@@ -4968,10 +4969,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 32 never over-promises — every flat-grounded press the thinker makes happens below the teaching speed 5 (0 presses at or above it, any seed), the coach-grade honesty carried into the autopilot',
         [7, 3, 42, 101, 999].every((sd) => v3Presses(sd).over === 0))
 
-    ok('#3941 slice 32 the kick is real and load-bearing — 40+ granted kick-ticks a run (floor re-grounded by slice 33: the released carry means fewer stalled flats to kick; the verb still fires even on slice 47\'s long pushed westbound leg after the bowl drain), the drop-in plaza leaves at 4.5+ m/s (was 3.75 crawling), and the line still WINS at exactly 33594: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (tick 2894 — clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds)',
+    ok('#3941 slice 32 the kick is real and load-bearing — 40+ granted kick-ticks a run (floor re-grounded by slice 33: the released carry means fewer stalled flats to kick; the verb still fires even on slice 47\'s long pushed westbound leg after the bowl drain), the drop-in plaza leaves at 4.5+ m/s (was 3.75 crawling), and the line still WINS at exactly 33594: pushing buys the clock, not the score — the bank moves only into terrain the line rides (slice 53 roof gems) (clock re-grounded by slice 51\'s rake, slice 47\'s bowl line and slice 53\'s deck ride, was 1892, five seeds; slice 135: 33594/t2894 → 32560/t2913 — the rung-kick repriced the manual gate, not the push; the verb still carries the drop-in)',
         [7, 3, 42].every((sd) => {
             const r = v3Presses(sd)
-            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 33594 && r.won && r.t === 2894
+            return r.grant >= 40 && r.sp51 >= 4.5 && r.score === 32560 && r.won && r.t === 2913
         }), 'granted ticks, plaza exit speed, frozen score, shorter clock')
 
     ok('#3941 slice 32 the thinker EARNES its own word — the cabinet pad-poll predicate (held B, flat, grounded, under the cap) fires on the v3 line, so the attract now demonstrates the verb the chip names (read = ride, from the inside)',
@@ -5098,7 +5099,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && SR33.searchValue(r, base) > SR33.searchValue(base, base) + 40
         })())
 
-    ok('#3941 slice 33 carry the pins keep — witness 19530/tick 1035 and searched 33594/tick 2894, five seeds: the released brake buys clock, not points (tricks are fixed amounts — momentum shows up as time and terrain: slice 53\'s deck ride pays its gems, still no new verb; the searched pin moved in slices 46 and 47, where the line reshaped and pays the airs its rollouts prove — witness byte-identical since slice 41\'s grab economy)',
+    ok('#3941 slice 33 carry the pins keep — witness 19530/tick 1035 and searched 33594/tick 2894, five seeds: the released brake buys clock, not points (tricks are fixed amounts — momentum shows up as time and terrain: slice 53\'s deck ride pays its gems, still no new verb; the searched pin moved in slices 46 and 47, where the line reshaped and pays the airs its rollouts prove — witness byte-identical since slice 41\'s grab economy; slice 135 re-ground 33594/t2894 → 32560/t2913 — the rung-kick pays manuals, and the line now banks one)',
         [3, 7, 42, 125, 999].every((sd) => {
             const w = S33.makeGame(sd, 'run'); w.phase = 'play'
             const bw = makeBot(0)
@@ -5109,12 +5110,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let j = 0
             while (!s.done && j++ < 7200) S33.step(s, SR33.searchPad(s, bs))
             return w.score === 19530 && w.tick === 1035 && !!w.won
-                && s.score === 33594 && s.tick === 2894 && !!s.won
+                && s.score === 32560 && s.tick === 2913 && !!s.won
         }))
 
     // Decisions unchanged: the charge never flipped a commit — the same two
     // schedules at the same ticks (gap t263, manual t332), all five seeds.
-    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view',
+    ok('#3941 slice 33 the priced brake never distorts a decision — slice 47 re-pin, slice 48 richer, slice 49 plant-keep, slice 50 apron, slice 51 flank rake, slice 54 big bowl (the drain\'s front half now runs through the east bowl and its rim press — everything downstream arrives later, never cheaper): the v3 line commits exactly SIX times, the gap pop at t262, the manual at t331, the BOWL-WALL PLANT at t566 (unchanged — everything upstream of the first plant rides identical), the BIG-BOWL PLANT at t828 (slice 54: margin 3806 over its own base — the strongest commit on the line), the coping pop at t1890 (was 1416 — +474 for the bowl leg upstream) and the QUARTERPIPE PLANT at t2332 (was 1847; five seeds identical): margins at the gap re-measured ≥ 890 pts over the runner-up AFTER the charge, all three plants commit at thousands over their own base — the line decides the same tricks with the bill in view. Slice 135 re-ground (six commits still, five seeds identical): the rung rides the manual\'s OWN commit — extend + Manual360 fire inside the t331 schedule, no new commit — but the held ladder spends ~39 ticks, so the plants and coping shift with it: BOWL-WALL t566 → t605, BIG-BOWL t828 → t866, coping pop t1890 → t1924, QP plant t2332 → t2364',
         [3, 7, 42, 125, 999].every((sd) => {
             const g = S33.makeGame(sd, 'run'); g.phase = 'play'
             const b = SR33.makeSearchBot()
@@ -5126,7 +5127,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 if (!had && b.sched) ticks.push(g.tick)
                 S33.step(g, p)
             }
-            return ticks.length === 6 && ticks[0] === 262 && ticks[1] === 331 && ticks[2] === 566 && ticks[3] === 828 && ticks[4] === 1890 && ticks[5] === 2332
+            return ticks.length === 6 && ticks[0] === 262 && ticks[1] === 331 && ticks[2] === 605 && ticks[3] === 866 && ticks[4] === 1924 && ticks[5] === 2364
         }))
 }
 
@@ -5347,7 +5348,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return b !== null && r !== null && (r - b) >= 8 * RIG_POP - 0.22 && (r - b) <= 8 * RIG_POP + 0.01
         })())
 
-    ok('#3941 slice 46 amendment to slice 35 — the ATTRACT PLANTS NOW, and never in the classic loops: witness v0 19530/t1035 stays byte-stable, plant silent (five seeds); searched v3 33594/t2894 rides exactly THREE plants per run, event and payoff both (slice 47 opened the bowl; slice 48 presses at ≈(29.5,4.6) and pops the pop past the lip; slice 54 added the big bowl\'s SW rim at ≈(33,−10) — every press on the sim\'s own gate; the quarterpipe cashes on its rim transition, the secret bowl on the apron its crest reached, the big bowl on the flat plaza past its rim) — five seeds identical; the second-line verb is demonstrated thrice, never simulated',
+    ok('#3941 slice 46 amendment to slice 35 — the ATTRACT PLANTS NOW, and never in the classic loops: witness v0 19530/t1035 stays byte-stable, plant silent (five seeds); searched v3 33594/t2894 rides exactly THREE plants per run, event and payoff both (slice 47 opened the bowl; slice 48 presses at ≈(29.5,4.6) and pops the pop past the lip; slice 54 added the big bowl\'s SW rim at ≈(33,−10) — every press on the sim\'s own gate; the quarterpipe cashes on its rim transition, the secret bowl on the apron its crest reached, the big bowl on the flat plaza past its rim) — five seeds identical; the second-line verb is demonstrated thrice, never simulated (slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick moved the clock, not the plants)',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = S35.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeBot()
@@ -5363,7 +5364,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 for (const e of s.events) { if (e === 'plant') plants++; if (e === 'plant:paid') pays++ }
                 s.events.length = 0
             }
-            return s.score === 33594 && s.tick === 2894 && s.won && plants === 3 && pays === 3
+            return s.score === 32560 && s.tick === 2913 && s.won && plants === 3 && pays === 3
         }))
 
     ok('#3941 slice 35 the eighth word — HINTS gains plant, its gate sits LAST (after push), mirrors the sim gate verbatim (0.70 / speed 3), and the demo set stays honest: plant is in no DEMO_BASE, no LOOP_EXTRA, no DEMO_BEATS — no loop rides it, no loop names it',
@@ -5457,7 +5458,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return thrown.size === 4 && drawn.size === 4 && [...thrown].every(n => drawn.has(n))
         })())
 
-    ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 19530/t1035 and searched v3 33594/t2894 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal',
+    ok('#3941 slice 36 presentation by construction — physics untouched: witness v0 19530/t1035 and searched v3 33594/t2894 byte-stable on five seeds, RUN_V stays 11, and the attract lines still seal. Slice 135 amends honestly: its rung-kick is a SIM change, so v3 re-grounds to 32560/t2913 (it banks a rung); v0 rides no manual and stays byte-exact — slice 36\'s own additions are still presentation-only',
         S36.RUN_V === 11
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S36.makeGame(sd, 'run'); s.phase = 'play'
@@ -5471,7 +5472,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S36.step(s, searchPad(s, bot))
-            return s.score === 33594 && s.tick === 2894 && s.won
+            return s.score === 32560 && s.tick === 2913 && s.won
         }))
 }
 
@@ -5539,14 +5540,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         S41.TRICK_PTS.Feeble === 70 && S41.TRICK_PTS.Crooked === 70
         && !('Feeble' in S41.GRAB_PTS) && !('Crooked' in S41.GRAB_PTS))
 
-    ok('#3941 slice 41 economy, not physics — RUN_V stays 11 (no sim state grew: the ladder is pay-time lookup) and the searched line, which never authors a grab, survives byte-identical at 33594/t2894 on five seeds',
+    ok('#3941 slice 41 economy, not physics — RUN_V stays 11 (no sim state grew: the ladder is pay-time lookup) and the searched line, which never authors a grab, survives byte-identical at 33594/t2894 on five seeds (slice 135 re-ground: 32560/t2913 — that slice\'s kick, not this economy, moved the line; it still authors no grab)',
         S41.RUN_V === 11
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S41.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
             let t = 0
             while (!s.done && t++ < 120 * 60) S41.step(s, searchPad(s, bot))
-            return s.score === 33594 && s.tick === 2894 && s.won
+            return s.score === 32560 && s.tick === 2913 && s.won
         }))
 }
 
@@ -5718,7 +5719,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /export const landSpinName = \(spin, cab\) => \(cab && spinHalfTurns\(spin\) === 1 \? CAB_SPIN : spinName\(spin\)\)/.test(simRaw37)
         && !/addTrick\(s, 'Spin', TRICK_PTS\.Spin\)/.test(simRaw37))
 
-    ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 19530/t1035 and searched 33594/t2894 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11',
+    ok('#3941 slice 37 player-only by construction (AIR) — the waypoints prove it: a half-turn of heading sweep reverses the bot\'s steer against the spin, so no attract loop ever extends IN THE AIR. Slice 40 taught the GROUND ladder to the one rider whose steer is not homed — the thinker — the air ladder stays player-only. Witness 19530/t1035 and searched 33594/t2894 byte-stable, five seeds, zero spin:extend words, RUN_V stays 11 (slice 135 re-ground the searched pin to 32560/t2913 — the rung-kick pays the GROUND ladder, which slice 40 opened to the thinker; the AIR event count stays zero)',
         S37.RUN_V === 11
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S37.makeGame(sd, 'run'); s.phase = 'play'
@@ -5732,7 +5733,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const bot = makeSearchBot()
             let t = 0; let ext = 0
             while (!s.done && t++ < 120 * 60) { S37.step(s, searchPad(s, bot)); ext += s.events.splice(0).filter((e) => e === 'spin:extend').length }
-            return s.score === 33594 && s.tick === 2894 && s.won && ext === 0
+            return s.score === 32560 && s.tick === 2913 && s.won && ext === 0
         }))
 }
 
@@ -5879,7 +5880,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 && r.targets.includes(360)
         })())
 
-    ok('#3941 slice 38 player-only by construction — for the planner, forever: the ground waypoints prove it like the air did, homed steer reverses against the spin, so the witness never extends. Slice 40 gave the searcher schedule-steer AUTHORITY and the thinker rode the ladder (three extends, Manual720); slice 48\'s richer bowl line RE-PRICES that moment — at the manual gate the plain manual beats the best 720 rung by 19 pts on the line\'s own value law (measured: 6713 vs 6694; the rungs are all still offered): searched v3 banks zero extends on this budget, five seeds — the ladder stays proven where it fires (the burn rows) and player-only on this feed. Witness 19530/t1035 zero manual:extend; searched 33594/t2894 zero too, RUN_V stays 11',
+    ok('#3941 slice 38 player-only by construction — for the planner, forever: the ground waypoints prove it like the air did, homed steer reverses against the spin, so the witness never extends. Slice 40 gave the searcher schedule-steer AUTHORITY and the thinker rode the ladder (three extends, Manual720); slice 48\'s richer bowl line RE-PRICES that moment — at the manual gate the plain manual beats the best 720 rung by 19 pts on the line\'s own value law (measured: 6713 vs 6694; the rungs are all still offered): searched v3 banks zero extends on this budget, five seeds — the ladder stays proven where it fires (the burn rows) and player-only on this feed. Witness 19530/t1035 zero manual:extend; searched 33594/t2894 zero too, RUN_V stays 11. Slice 135 flips the searcher side honestly (five seeds): the rung-kick re-prices the gate — the 360 rung now BEATS the plain feed 6781 to 5771 on the line\'s own value law (margin +1009, clears the +40 bar), so v3 rides exactly ONE manual:extend and banks Manual360. Player-only stands for the homed witness; the thinker rides what it prices. Pin: searched 33594/t2894/zero-extends → 32560/t2913/one-extend',
         S38.RUN_V === 11
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
@@ -5891,9 +5892,15 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = S38.makeGame(sd, 'run'); s.phase = 'play'
             const bot = makeSearchBot()
-            let t = 0; let ext = 0
-            while (!s.done && t++ < 120 * 60) { S38.step(s, searchPad(s, bot)); ext += s.events.splice(0).filter((e) => e === 'manual:extend').length }
-            return s.score === 33594 && s.tick === 2894 && s.won && ext === 0
+            let t = 0; let ext = 0; let rung = ''
+            while (!s.done && t++ < 120 * 60) {
+                S38.step(s, searchPad(s, bot))
+                const ev = s.events.splice(0)
+                ext += ev.filter((e) => e === 'manual:extend').length
+                const tr = ev.find((e) => /^trick:Manual/.test(e))
+                if (tr) rung = tr
+            }
+            return s.score === 32560 && s.tick === 2913 && s.won && ext === 1 && rung === 'trick:Manual360:299'
         }))
 }
 
@@ -6050,7 +6057,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
-    ok('#3941 slice 39 the wires speak and the physics never moved — manualArm/manualHold are presentation-channel mirrors (true only inside a live manual\'s honest windows), RUN_V stays 11, the sim never hears the beat\'s name, and both attract lines are byte-stable at their pinned scores',
+    ok('#3941 slice 39 the wires speak and the physics never moved — manualArm/manualHold are presentation-channel mirrors (true only inside a live manual\'s honest windows), RUN_V stays 11, the sim never hears the beat\'s name, and both attract lines are byte-stable at their pinned scores (slice 135 later moved the searched pin to 32560/t2913 — the rung-kick lives in the sim; slice 39\'s own channels still add no physics byte)',
         (() => {
             const out = S39.stateOf(S39.makeGame(9, 'run'))
             const r = teachRun({ steerOf: (k) => (k <= 6 ? 1 : 0), stopAfter: 40 })
@@ -6069,7 +6076,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const s = S39.makeGame(7, 'run'); s.phase = 'play'
             const bot = makeSearchBot(); let t = 0
             while (!s.done && t++ < 120 * 60) S39.step(s, searchPad(s, bot))
-            return s.score === 33594 && s.tick === 2894 && s.won
+            return s.score === 32560 && s.tick === 2913 && s.won
         })())
 
     ok('#3941 slice 39 the cabinet wires the verb honestly — the chip retires ONLY on the paid extend (`manual:extend` → markBeat, never the commit), the live closer mirrors the gate so the ask never outlives its window, the attract teach-gate keeps its exact loop roster (manspin never taught on screen), and the coach stays presentation-pure: it imports no sim',
@@ -6137,7 +6144,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return !base.bail && !r.bail && r.burn - base.burn < 0.9 && r.pts - base.pts > 400
         })())
 
-    ok('#3941 slice 40 the thinker decides with the whole bill in view — slice 48 re-pin: five seeds, the searched line wins at 33594/t2894 with exactly zero manual:extend and a plain Manual bank (trick:Manual:58 on seed 7) — the rungs stay offered at the gate and LOSE on price (6694 < 6713): keeping the feed pays the crest plant downstream, which out-earns the 720 several times over. Keeps all five letters, zero bails, zero spin:extend (the AIR ladder stays player-only), RUN_V stays 11',
+    ok('#3941 slice 40 the thinker decides with the whole bill in view — slice 48 re-pin: five seeds, the searched line wins at 33594/t2894 with exactly zero manual:extend and a plain Manual bank (trick:Manual:58 on seed 7) — the rungs stay offered at the gate and LOSE on price (6694 < 6713): keeping the feed pays the crest plant downstream, which out-earns the 720 several times over. Keeps all five letters, zero bails, zero spin:extend (the AIR ladder stays player-only), RUN_V stays 11. Slice 135 re-gROUNDS and the story FLIPS at the same gate (five seeds): a completed rung now pays speed, so the ladder candidate out-bids the plain feed 6781 to 5771 on the line\'s own value law (margin +1009 over the +40 bar) — the line rides exactly ONE extend and banks Manual360:299 (seed 7). Pin 33594/t2894/Manual:58/zero-ext → 32560/t2913/Manual360:299/one-extend: rungs WIN on the new bill',
         RUN_V === 11
         && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
@@ -6151,12 +6158,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 const tr = ev.find((e) => /^trick:Manual/.test(e))
                 if (tr) bank = tr
             }
-            return s.won && s.score === 33594 && s.tick === 2894 && ext === 0 && se === 0
+            return s.won && s.score === 32560 && s.tick === 2913 && ext === 1 && se === 0
                 && Object.keys(s.letters).length === 5
-                && (sd !== 7 || bank === 'trick:Manual:58')
+                && (sd !== 7 || bank === 'trick:Manual360:299')
         }))
 
-    ok('#3941 slice 40 the watcher learns it by ear — slice 48 re-pin: the seed-7 line announces nothing it did not ride — no phantom ladder (no 360!/540!/720!: the rungs priced out, zero extends fired), while the ear is verifiably still listening to the real line (OFF THE MAP! rang when the secret opened). The extends-earned-by-steering doctrine stands: no steer authority rides, no announce sounds',
+    ok('#3941 slice 40 the watcher learns it by ear — slice 48 re-pin: the seed-7 line announces nothing it did not ride — no phantom ladder (no 360!/540!/720!: the rungs priced out, zero extends fired), while the ear is verifiably still listening to the real line (OFF THE MAP! rang when the secret opened). The extends-earned-by-steering doctrine stands: no steer authority rides, no announce sounds. Slice 135 re-ground: the price flipped, so the ear earned its rung — 360! rings at t380 ON the honest extend, and the rungs the line did not ride stay silent (no 540!, no 720!). Read = ride, now in both directions: the announce sounds exactly when the ladder turns',
         (() => {
             const s = makeGame(7, 'run'); s.phase = 'play'
             const bot = SR40.makeSearchBot()
@@ -6171,8 +6178,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                 extAll += s.events.filter((e) => e === 'manual:extend').length
                 s.events.length = 0
             }
-            return !says.has('360!') && !says.has('540!') && !says.has('720!')
-                && extAll === 0 && [...says].some((m) => m.includes('OFF THE MAP'))
+            return says.has('360!') && !says.has('540!') && !says.has('720!')
+                && extAll === 1 && [...says].some((m) => m.includes('OFF THE MAP'))
         })())
 
     ok('#3941 slice 40 presentation by construction — sim.js never hears the ladder (no schedule machinery in the sim), RUN_V stays 11, the witness stays classic at 19530/t1035 with zero extends: the hold is route knowledge in the searcher, physics unchanged',
@@ -6255,7 +6262,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // nothing new touches the demo: the fix lands only on plant, which no attract
     // loop rides — witness and searched stay byte-identical, rev counts + plant
     // silence unchanged, five seeds.
-    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 19530/t1035 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (33594/t2894, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above)',
+    ok('#3941 slice 42 the fix is invisible to the TEACH card — slice 47 re-ground, slice 50 apron: witness v0 19530/t1035 (one revert) byte-identical; searched v3 now DEMONSTRATES three plants + three reverts + two MEGA Air (33594/t2894, slice 50: the graded east apron catches the bowl pop on its transition — the rim pays the Revert the flat plaza left unpaid; slice 54 adds the big-bowl rim press and its MEGA) — demonstration, not teaching: pickDemo still never names it (the card law is byte-frozen above). Slice 135 re-ground (32560/t2913): the rung-kicked exit carries the bowl pop clean over the apron shoulder — TWO reverts now (coping, quarterpipe); the apron still banks its plant (plants and pays stay three)',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -6265,7 +6272,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 33594 && s.tick === 2894 && s.won && s.revCount === 3 && pl === 3 && py === 3
+            return s.score === 32560 && s.tick === 2913 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -6405,7 +6412,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
-    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 19530/t1035 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 33594/t2894 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds',
+    ok('#3941 slice 43 invisible to the TEACH card — the beat lives only behind the play gate: witness v0 19530/t1035 (one revert) byte-identical; slice 47 re-ground, slice 50 apron: searched v3 33594/t2894 rides three plants + three reverts as demonstration (slice 48 made the bowl pop crest; slice 50\'s graded run-off pays it a Revert on the apron; slice 54 adds the big bowl\'s own press) — pickDemo still refuses the word in both gate moments (the naming law below), five seeds. Slice 135 re-ground (32560/t2913): the rung-kicked exit carries the bowl pop past the apron, so TWO reverts ride now (coping, quarterpipe) — still demonstration through the paid wire, the card stays silent',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -6415,7 +6422,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.score === 33594 && s.tick === 2894 && s.won && s.revCount === 3 && pl === 3 && py === 3
+            return s.score === 32560 && s.tick === 2913 && s.won && s.revCount === 2 && pl === 3 && py === 3
         }))
 }
 
@@ -6533,7 +6540,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // one word-tick, witness latches the press) — pins byte-identical, five
     // seeds. The FLIP loop (v1, #4307) is the one line that holds B and banks
     // the double — pinned by its own re-grounded law above, not this one.
-    ok('#3941 slice 43 invisible to the demo — witness v0 19530/t1035 and searched v3 33594/t2894 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip)',
+    ok('#3941 slice 43 invisible to the demo — witness v0 19530/t1035 and searched v3 33594/t2894 byte-identical, five seeds: no flip:extend ever fires and Double Flip never banks (the searched line still pays its single Flip; slice 135 pin 33594/t2894 → 32560/t2913 — the rung-kick speaks manuals, not flips)',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -6545,7 +6552,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let t = 0
             while (!s.done && t++ < 120 * 60) step(s, searchPad(s, sb))
             const ev = s.events.join(' ')
-            return s.score === 33594 && s.tick === 2894 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
+            return s.score === 32560 && s.tick === 2913 && s.won && !ev.includes('flip:extend') && !ev.includes('Double')
         }))
 }
 
@@ -7765,7 +7772,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pl = 0, py = 0
             while (!s.done && t++ < 120 * 60) { step(s, searchPad(s, sb)); for (const e of s.events) { if (e === 'plant') pl++; if (e === 'plant:paid') py++ } s.events.length = 0 }
-            return s.won && pl === 3 && py === 3 && s.score === 33594 && s.tick === 2894
+            return s.won && pl === 3 && py === 3 && s.score === 32560 && s.tick === 2913
         }) && [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const bot = makeBot()
             let t = 0
@@ -7806,7 +7813,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             return !s.secretFound && stateOf(s).gems === 1 && minR3 > 5
         }))
 
-    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-K-A-T-E is untouched by the rides\' physics (#3941 slice 59 relabel: the drain now spells the word — A lands before the bowl plants, T sits between the big-bowl press and the quarterpipe, E closes last); five seeds identical',
+    ok('#3941 slice 47 plants at BOTH sites — AND THREE since slice 54 — and the letters hold across all of them — press #1 fires INSIDE the hole (r² < 1) on the bowl far rim at ≈(29.5,4.6), and slice 48 lifted its pop OVER the lip: apex ≥ 1 m above level, plant + MEGA cashing PAST the rim (r² > 1) — and slice 50 pays what the flat plaza withheld: the pop now touches down on the graded APRON\'s shoulder (slope 0.444 at the pay tick, inside the sim\'s own isTransition band), so the rim cashes the plant with a Revert, honestly recorded; the line then drains west down the run-off; press #2 (slice 54) fires INSIDE the big bowl (r² < 1) on its SW rim at ≈(33,−10) — the park\'s deepest press, its own pop past its own rim; press #3 rides slice 46\'s quarterpipe at z≈11.5; the letter order S-K-A-T-E is untouched by the rides\' physics (#3941 slice 59 relabel: the drain now spells the word — A lands before the bowl plants, T sits between the big-bowl press and the quarterpipe, E closes last); five seeds identical. Slice 135 re-ground: the rung-kicked arrival carries the bowl pop FURTHER — it still crests (apex 1.46 ≥ 1) and still cashes PAST the rim (r² 1.69), but it lands on flat concrete beyond the apron\'s shoulder, so the transition never meets it and the apron Revert left the line (revCount 3 → 2, told in the slice-135 honesty law); presses #2/#3 and the letter order stand, five seeds',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'; const sb = makeSearchBot()
             let t = 0, pays = 0
@@ -7817,10 +7824,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
                     if (e === 'plant') sites.push({ x: s.x, z: s.z, r3: r3of(s.x, s.z) })
                     if (e === 'plant:paid') {
                         pays++
-                        // slice 48: the pop CRESTS — apex ≥ 1 m past the rim. slice 50: the pay
-                        // lands on the apron transition, not flat plaza.
+                        // slice 48: the pop CRESTS — apex ≥ 1 m, cashing PAST the rim (r² > 1).
+                        // Slice 135: the kicked line now lands that pay on FLAT concrete past
+                        // the rim — the apron shoulder is over-answered by the exit speed, so
+                        // the transition meets no rider (the apron Revert left the line).
                         if (pays === 1 && !(sites[0] && sites[0].r3 < 1 && Math.hypot(sites[0].x - 29.5, sites[0].z - 4.6) < 1.2
-                            && s.airTop >= 1.0 && r3of(s.x, s.z) > 1 && isTransition(s.lastSlope))) return false
+                            && s.airTop >= 1.0 && r3of(s.x, s.z) > 1 && !isTransition(s.lastSlope))) return false
                     }
                     if (e.startsWith('letter:')) lt[e.slice(7)] = t
                 }
@@ -7929,12 +7938,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { dip: Math.min(...dip), mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, rev }
     }
-    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.53), leg ground mean ≥ 5.55 (measured 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 810 since the rake; 832 at slice 50, was 982), and the run pays THREE Reverts (measured rev 3 — the pop lands on the apron\'s transition and the rim cashes the plant); apron zeroes the bank and this row goes red',
+    ok('#3941 slice 50 the apron ends the crawl — the drain is a GRADE now, not a push-stretch: park.js exports APRON_H 1.1 and raises the SE run-off multiplied by the r3 hole-exclusion ramp (the secret bowl and both plant gates carved untouched — construction, not calibration), five seeds identical, dip ≥ 2.45 m/s (measured 2.51), leg ground mean ≥ 5.55 (measured 6.07 since the rung-kick carried the line onto the grade; 5.88 since the rake; 5.72 at slice 50, was 4.86 — the park\'s slowest leg just out-pushed its own record), leg ≤ 850 ticks (measured 206 — slice 135: the rung exit feeds the leg and the coping commit lands at t866), and the run pays TWO Reverts (slice 135 re-ground: the kicked bowl pop lands flat beyond the apron\'s shoulder, so v3 meets the transition no longer — the grade stands in the park and pays every rider that lands on it; v0\'s single revert rides its own line, the honest witness); apron zeroes the bank and this row goes red',
         /export const APRON_H = 1\.1/.test(apronSrc)
         && /if \(r3 > 1\.02\) h \+= APRON_H/.test(apronSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = drain50(sd)
-            return d.dip >= 2.45 && d.mean >= 5.55 && d.leg <= 850 && d.rev === 3
+            return d.dip >= 2.45 && d.mean >= 5.55 && d.leg <= 850 && d.rev === 2
         }),
         (() => { const d = drain50(7); return `dip=${d.dip.toFixed(2)} mean=${d.mean.toFixed(2)} leg=${d.leg} rev=${d.rev}` })())
 }
@@ -7978,11 +7987,11 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const push = ground.filter((q) => q.t > paid + 40 && q.t < end && !q.rough)
         return { mean: push.reduce((a, q) => a + q.v, 0) / push.length, leg: end - paid, pop: commits[0], score: s.score, tick: s.tick }
     }
-    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 5.66 — slice 54 re-ground: the leg now opens at the BIG BOWL plant\'s pay, and the plant\'s own KEEP-scrubbed rim exit dips the mean below the old 5.80 floor while staying a carry, not the shelf crawl this row exists to watch; pre-bowl line ran 5.88), leg ≤ 820 ticks (measured 222 — the bowl exit pays closer to the coping than the secret rim did, was 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5 so the gap pop never moves (t262 on every seed), the whole line 33594/t2894; rake restores the old fade and this row goes red',
+    ok('#3941 slice 51 the flank rake ends the shelf crawl — K1\'s east fade lands on a 0.8 m shelf at peak grade ~0.8 m/m (x 8.5→10), a wall in the drain\'s crossing path; raked wider (band 7.5→11.0, peak ~0.34) the same height costs the same energy but far less speed: five seeds identical, drain leg ground mean ≥ 5.60 (measured 6.07 — slice 135: the rung-kicked feed carries the leg hotter; slice 54 re-ground: the leg now opens at the BIG BOWL plant\'s pay, and the plant\'s own KEEP-scrubbed rim exit dips the mean below the old 5.80 floor while staying a carry, not the shelf crawl this row exists to watch; pre-bowl line ran 5.88), leg ≤ 820 ticks (measured 206 — the rung exit lands the line on the grade and the coping arrives sooner, was 222 pre-kick, 810 under slice 53, 832 before the rake), and the construction promise holds — the launch plateau stays 0.5 → 7.5 so the gap pop never moves (t262 on every seed), the whole line 33594/t2894 (slice 135 pin 32560/t2913); rake restores the old fade and this row goes red',
         /band\(x, -1, 0\.5, 7\.5, 11\.0\)/.test(rakeSrc)
         && [7, 3, 42, 101, 999].every((sd) => {
             const d = rake51(sd)
-            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 262 && d.score === 33594 && d.tick === 2894
+            return d.mean >= 5.60 && d.leg <= 820 && d.pop === 262 && d.score === 32560 && d.tick === 2913
         }),
         (() => { const d = rake51(7); return `mean=${d.mean.toFixed(2)} leg=${d.leg} pop=${d.pop}` })())
 }
@@ -8036,12 +8045,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && !press52(atWall52(-31, 13.5, Math.PI / 2, 5)).plant
         && !press52(atWall52(-15, 15, Math.PI / 2, 5)).plant
         && (() => { const r = press52(atWall52(-15, 12.5, Math.PI / 2, 5)); return r.plant && r.keep <= 0.56 })())
-    ok('#3941 slice 52 the searched line never sees the window — the lip gets its verb and attract does not blink: five seeds identical at 33594/t2894 and the witness v0 stays 19530/t1035 — the searched QP press sits at z ≈ 11.5/slope 0.72 (the wall branch) and the crawl over the crest runs ≤ 2.4 m/s (slice 53 re-measure: 2.32 pump-fed at the coping; ≤ 1.8 on slice 52\'s nose wp), below the drive floor; slice 53 moved this pin for the GEM leg (wp ride the deck, +200), not for a press — any widening that catches a searched press moves these numbers again — this pin is the tripwire',
+    ok('#3941 slice 52 the searched line never sees the window — the lip gets its verb and attract does not blink: five seeds identical at 33594/t2894 (slice 135 pin 32560/t2913 — the rung-kick moved the clock, not the press) and the witness v0 stays 19530/t1035 — the searched QP press sits at z ≈ 11.5/slope 0.72 (the wall branch) and the crawl over the crest runs ≤ 2.4 m/s (slice 53 re-measure: 2.32 pump-fed at the coping; ≤ 1.8 on slice 52\'s nose wp), below the drive floor; slice 53 moved this pin for the GEM leg (wp ride the deck, +200), not for a press — any widening that catches a searched press moves these numbers again — this pin is the tripwire',
         [7, 3, 42, 101, 999].every((sd) => {
             const s = makeGame(sd, 'run'); s.phase = 'play'
             const b = makeSearchBot()
             while (!s.done) step(s, searchPad(s, b))
-            return s.score === 33594 && s.tick === 2894
+            return s.score === 32560 && s.tick === 2913
         })
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 })())
     ok('#3941 slice 52 the lip is drivable — an honest reward, not a cheat door: pump held, an 8 m/s entry into the wall crosses z 13.2 at ≥ 3.0 m/s inside the grade band (measured 3.37 at z 13.20 — the ≈3.3 gap-first feed the slice-49 honest gap named gates ON), while a 7 m/s entry never brings 3.0 into the window (its best is the crawl) — the plant is bought with entry speed, exactly like the wall\'s',
@@ -8105,15 +8114,15 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { score: s.score, t, maxZ, minGround, bits: s.gemBits, plants, g1, g2, won: !!s.won }
     }
-    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2599/t2677, +200) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.85), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 33594/t2894; roofwp restores the nose wp, deletes the west leg, and this row goes red',
+    ok('#3941 slice 53 the attract rides the roof line — wp 18 asks the deck for the gem row (-16,18) and wp 19 runs the coping west to (-21,18) (wp numbers moved +2 with slice 54\'s bowl waypoints): five seeds identical, both middle roof gems bank (bits 2|1 land at t2599/t2677 — slice 135 stamp +17 each: t2616/t2694, +200) while the far row gems (-26/-11,18) stay bits 0/3 — player-only, the shallow-wp probe spent 194 ticks up there and banked NOTHING — maxZ >= 17.8 (measured 18.85), the slowest grounded deck tick runs >= 2.2 m/s (drive-own push law: a roof line, not a crawl), plants stay EXACTLY THREE (slice 54 added the big-bowl press upstream — the roof leg itself still adds NO verb: slice 52 keeps the crest press player-only), and every seed wins clean at 33594/t2894 (slice 135 pin 32560/t2913); roofwp restores the nose wp, deletes the west leg, and this row goes red',
         /x: -16\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && /x: -21\.0, z: 18\.0, r: 1\.2/.test(wp53)
         && [7, 3, 42, 101, 999].every((sd) => {
             const r = roofRun53(sd)
-            return r.score === 33594 && r.t === 2894 && r.won
+            return r.score === 32560 && r.t === 2913 && r.won
                 && (r.bits & 0b0110) === 0b0110 && (r.bits & 0b1001) === 0
                 && r.maxZ >= 17.8 && r.minGround >= 2.2 && r.plants === 3
-                && r.g1 === 2599 && r.g2 === 2677
+                && r.g1 === 2616 && r.g2 === 2694
         }))
 }
 
@@ -8467,8 +8476,8 @@ const WORDS62 = {
         drains.every((d) => d.score === 19530 && d.t === 1035
             && Object.entries(WORDS62[d.sd % 3]).every(([k, v]) => d.ticks[k] === v)))
     const drainV3 = bankDrive(7, true)
-    ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 33594/t2894 — search.js counts letters without naming them, so the relabel moved nothing but the labels',
-        drainV3.order === WORD && drainV3.score === 33594 && drainV3.t === 2894 && drainV3.won,
+    ok('#3941 slice 59 the thinking bot reads the drain too: the searched line banks S-K-A-T-E in order, still frozen at 33594/t2894 — search.js counts letters without naming them, so the relabel moved nothing but the labels (slice 135 re-ground the pin: 32560/t2913 — the rung-kick moved the ride, not the reading)',
+        drainV3.order === WORD && drainV3.score === 32560 && drainV3.t === 2913 && drainV3.won,
         `${drainV3.order}:${drainV3.score}/t${drainV3.t}`)
     const fresh59 = S59.makeGame(1, 'run')
     const sRow59 = PN59.LETTERS.find(l => l.k === 'S')
@@ -8689,10 +8698,10 @@ const WORDS62 = {
         && new Set(rides61.map((d) => JSON.stringify(Object.entries(d.ticks).sort()))).size === 3,
         rides61.map((d) => `${d.sd}@L${d.sd % 3}:${['S', 'K', 'A', 'T', 'E'].map((k) => d.ticks[k]).join('/')}`).join(' '))
     const v3tip = drive61(7, true), v3foot = drive61(5, true), v3home = drive61(33594, true)
-    ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 33594/t2894 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed)',
-        v3tip.order === 'SKATE' && v3tip.score === 33594 && v3tip.t === 2894 && v3tip.won
-        && v3foot.order === 'SKATE' && v3foot.score === 33594 && v3foot.t === 2894 && v3foot.won
-        && v3home.order === 'SKATE' && v3home.score === 33594 && v3home.t === 2894 && v3home.won,
+    ok('#3941 slice 61+62 the searched pin re-runs on a MOVING park: the thinking line at a TIP seed (7), a FOOT seed (5) and a DRAIN seed (33594) all spell S-K-A-T-E and stand at 33594/t2894 — the searched proof survives the tenants moving (and this is what sank the far-coping and flats candidates: letters there never banked on v3, the word never closed) — slice 135 re-ground the pin family: 32560/t2913 at every lease, the proof survives the rung-kick too',
+        v3tip.order === 'SKATE' && v3tip.score === 32560 && v3tip.t === 2913 && v3tip.won
+        && v3foot.order === 'SKATE' && v3foot.score === 32560 && v3foot.t === 2913 && v3foot.won
+        && v3home.order === 'SKATE' && v3home.score === 32560 && v3home.t === 2913 && v3home.won,
         `7:${v3tip.score}/t${v3tip.t} 5:${v3foot.score}/t${v3foot.t} 33594:${v3home.score}/t${v3home.t}`)
     const cab61 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('#3941 slice 61 the cabinet teaches the move: the ticker names the rule, the meshes re-pose from lettersAt(seed) (painted == ridden), and a HUD chip names this session\'s lease (slice 62: the chip says WORD — the whole word moved, not just S)',
@@ -10225,8 +10234,8 @@ const WORDS62 = {
         return { won: !!s.won, bail, t, score: s.score }
     }
     const srch80 = seeds80.map((sd) => ({ sd, ...drive80(sd, true) }))
-    ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 33594 at tick 2894 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence)',
-        srch80.every((r) => r.won && !r.bail && r.score === 33594 && r.t === 2894),
+    ok('#3941 slice 80 (#4583 C) searched-pin amendment: with v6 in the rotation and K re-hung on the lip LINE, the searched line STILL wins exactly 33594 at tick 2894 — five seeds {7,1,5,3,42} identical, zero bails. The priced fear ("v6 enters the competition, the pin moves") resolves: RIM scores 18970 (14,624 short), and the K swap moved a stamp, not a score — banks are identity-free and feed no decision (grindsites.mjs holds the ground evidence). Slice 135 re-ground: 32560/t2913 on the same five seeds, RIM still nowhere near (13,590 short)',
+        srch80.every((r) => r.won && !r.bail && r.score === 32560 && r.t === 2913),
         srch80.map((r) => `${r.sd}:${r.score}/t${r.t}${r.bail ? '!B' : ''}`).join(' '))
     const wit80 = seeds80.map((sd) => ({ sd, ...drive80(sd, false) }))
     ok('#3941 slice 80 the witness stands at all five seeds too — 19530/t1035 across every lease, zero bails: the frozen line rides the same terrain while K\'s paint sits half a metre down the row (physics never reads the paint, and neither does the reciting bot)',
@@ -14378,14 +14387,14 @@ const WORDS62 = {
         })())
 
     const DIAG = []
-    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1275 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost), and the ride replays byte-identical (same seed, twice)',
+    ok('#3941 slice 131 driven (slice 134 amended — the drain-side carve; slice 135 amended — the rung exit kicks) — seeds 3/5/7/11/42 the twelfth loop asks the ladder and turns it WHOLE: Manual720 banks ALONE at t=461 (the bank tick pays no other word — the line tightened but the rung kept its exact tick), the shout sequence is exactly MANUAL 720! (chip vocabulary, rebuilt from the cabinet\'s own mapping) then REVERT! behind the burn (the plain tail bank rode the dead mound-landing the wall carve made — with the circle opened west there is no mound strike, no tail manual, and the loop banks exactly the rung it promises; v2 still shouts the plain MANUAL every twelfth loop), no Spin/Tier/Flip word ever banks, no bail, win at t=1137 scoring 20512 (slice 131 pinned t=1582/20652; the left carve returns 307 ticks and the 140 pts the crawl\'s slow letters cost; slice 135\'s rung-kick returns 138 MORE ticks on the exit — same score, fewer ticks: the banked ladder pays its speed, and speed buys time), and the ride replays byte-identical (same seed, twice)',
         [3, 5, 7, 11, 42].every((seed) => {
             const r = rungDrive(seed)
             DIAG.push(`${seed}:${r.bankTick}/${r.bankWords}/${r.shouts}/${r.score}/${r.t}`)
             return r.win && !r.bail && r.bankTick === 461 && r.bankWords === 'Manual720'
                 && r.shouts === 'MANUAL 720!|REVERT!'
                 && !r.spinAny && !r.tierAny && !r.flipAny
-                && r.score === 20512 && r.t === 1275
+                && r.score === 20512 && r.t === 1137
         })
         && rungDrive(7).hash === rungDrive(7).hash, DIAG.join(' '))
 
@@ -14498,7 +14507,7 @@ const WORDS62 = {
                 && !rungWires.includes('Manual') && !retire.test('trick:Manual:420')
         })())
 
-    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11, zero sim change — the coach is a cabinet eye on the same wires the shout already reads), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231, v11 Manual720 ALONE at t461 winning 20512@t1275 (slice-134 amendment: the tighter drain-side line — the rung\'s own bank tick unmoved)',
+    ok('#3941 slice 132 honesty — the chip changes NOTHING underneath: the sim carries no slice-132 byte (RUN_V stays 11 — the coach is a cabinet eye on the same wires the shout already reads; the sim\'s own change this head belongs to slice 135 and is named there), and the pinned lines ride byte-exact: v0 19530@t1035, v2 plain Manual ALONE at t366 winning 20250@t1231 (slice-135 amendment: v11\'s re-pin lives in the slice-131 driven law and the slice-135 honesty law — this law keeps its v0/v2 clauses as the gate-proof for the kick)',
         RUN_V === 11 && !/slice 132/.test(simRaw132)
         && (() => {
             const drive = (v) => {
@@ -14515,10 +14524,9 @@ const WORDS62 = {
                 }
                 return { sc: s.score, t, bankTick, bankWord }
             }
-            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            const r0 = drive(0), r2 = drive(2)
             return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
                 && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
-                && r11.sc === 20512 && r11.t === 1275 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
         })())
 }
 
@@ -14626,6 +14634,127 @@ const WORDS62 = {
             return openTicks > 0 && lit.rung === openTicks && lastOpen >= 0
                 && capTicks > 0 && capWhileOpen === 0 && bankTick > 0 && lastOpen < bankTick
                 && seen.rung === 1 && (secondOpen > 0) === rearm
+        })())
+}
+
+// ── RUNG PAYS IN SPEED (#3941 slice 135) — the ladder pays momentum (#3406) ──
+{
+    const simRaw135 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const KICK135 = 'if (n >= 2) s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))'
+    const simMut135 = MUT === 'rungfloweat'
+        ? simRaw135.replace(KICK135, ';')
+        : MUT === 'rungflowplain'
+            ? simRaw135.replace('if (n >= 2) s.speed = Math.min(MAXV', 'if (n >= 0) s.speed = Math.min(MAXV')
+            : MUT === 'rungflowuncap'
+                ? simRaw135.replace('Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2))', 'RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2) + 2')
+                : MUT === 'rungflowtax'
+                    ? simRaw135.replace('s.speed *= 0.96', 's.speed *= 1')
+                    : simRaw135
+    const S135 = simMut135 === simRaw135
+        ? { makeGame, step, stateOf, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut135
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    // Flat-plaza rung rider (the slice-38 staging, seed 9 plaza east): ollie, land,
+    // press A in the grace, hold steer on `dir` until |rot| reaches wantRot (or to
+    // the 5 s timeout with holdAll), then release. Reports the speed the board had
+    // BEFORE the completing tick and after it — the delta IS the kick minus that
+    // tick's honest friction (~0.003 m/s on the flat), plus the paid word.
+    const flowRun = (seed, { dir = 'left', wantRot = 720, holdAll = false } = {}) => {
+        const s = S135.makeGame(seed, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -14; s.y = parkHeight(10, -14); s.heading = 0; s.speed = 6
+        const tick = (pad) => { S135.step(s, pad); return s.events.splice(0) }
+        let t = 0
+        tick({ a: true })
+        while (t++ < 40 && !s.air) tick({ a: true })
+        while (t++ < 200 && s.air) tick({ a: true })
+        tick({ a: false })
+        const entry = s.speed
+        tick({ a: true })                          // manual starts — the 0.96 tax
+        const taxed = s.speed
+        let preEnd = taxed, paidName = null, endRot = 0
+        let k = 0
+        while (s.manual && k++ < 420) {
+            endRot = Math.abs(s.manual.rot || 0)
+            const done = !holdAll && endRot >= wantRot - 1e-6
+            preEnd = s.speed
+            const ev = done ? tick({}) : tick({ a: true, [dir]: true })
+            if (!s.manual) {
+                const payEv = ev.find((e) => e.startsWith('trick:'))
+                if (payEv) paidName = payEv.split(':')[1]
+            }
+        }
+        return { entry, taxed, preEnd, exit: s.speed, delta: s.speed - preEnd, paidName, n: manualHalfTurns(endRot) }
+    }
+
+    ok('#3941 slice 135 source and site — the kick lives at ONE site in the manual COMPLETION path (after addTrick, before the manual clears), gated n ≥ 2, double-clamped (rung-cap then MAXV), the three constants exported, and the cap pinned to the ladder\'s own ceiling: RUNG_FLOW_CAP === BASE + 2·STEP because MANUAL_SPIN_MAX ends the ladder at n=4 — the top rung pays the cap and no rung pays past the promise. Zero new persistent state: RUN_V stays 11. The bail paths never name the kick — bail clears the manual at its own sites, so a forfeited rung forfeits its speed too (synthetic witness, the slice-132 precedent): RUNG_FLOW appears nowhere in bail or the save clear',
+        RUN_V === 11
+        && (simRaw135.match(/if \(n >= 2\) s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(RUNG_FLOW_CAP/g) || []).length === 1
+        && simRaw135.includes(KICK135)
+        && /export const RUNG_FLOW_BASE = 1\.2/.test(simRaw135)
+        && /export const RUNG_FLOW_STEP = 0\.5/.test(simRaw135)
+        && /export const RUNG_FLOW_CAP = 2\.2/.test(simRaw135)
+        && RUNG_FLOW_CAP === RUNG_FLOW_BASE + 2 * RUNG_FLOW_STEP
+        && simRaw135.indexOf('function bail') > -1
+        && !/RUNG_FLOW/.test(simRaw135.slice(simRaw135.indexOf('function bail'), simRaw135.indexOf('function land')))
+        && !(simRaw135.match(/RUNG_FLOW_CAP[^;]*;/g) || []).some((m) => /s\.saveLeft/.test(m)))
+
+    ok('#3941 slice 135 driven — the rung pays its formula in m/s: seeds 3/7/42 climbing to 360/540/720 bank Manual360/Manual540/Manual720 and the completing tick lifts speed by EXACTLY BASE / BASE+STEP / CAP (tolerance 0.02 — the tick\'s own honest friction), and the payout is seed-invariant (identical delta on every seed). The 5 s timeout completes too: ride to the cap and the rung still pays CAP (completion-keyed, not button-keyed)',
+        [3, 7, 42].every((seed) => {
+            const r2 = flowRun(seed, { wantRot: 360 })
+            const r3 = flowRun(seed, { wantRot: 540 })
+            const r4 = flowRun(seed, { wantRot: 720 })
+            return r2.n === 2 && r2.paidName === 'Manual360' && Math.abs(r2.delta - RUNG_FLOW_BASE) < 0.02
+                && r3.n === 3 && r3.paidName === 'Manual540' && Math.abs(r3.delta - (RUNG_FLOW_BASE + RUNG_FLOW_STEP)) < 0.02
+                && r4.n === 4 && r4.paidName === 'Manual720' && Math.abs(r4.delta - RUNG_FLOW_CAP) < 0.02
+                && Math.abs(r4.delta - flowRun(3, { wantRot: 720 }).delta) < 1e-9
+        }) && (() => {
+            const r = flowRun(7, { holdAll: true })
+            return r.n === 4 && r.paidName === 'Manual720' && Math.abs(r.delta - RUNG_FLOW_CAP) < 0.02
+        })())
+
+    ok('#3941 slice 135 plain manuals pay no speed — no steer (Manual) and the half-rung (Manual180) complete with a delta indistinguishable from friction (|Δ| < 0.02): the kick is the RUNG\'s word, not the manual\'s',
+        (() => {
+            const r0 = flowRun(7, { wantRot: 0 })
+            const r1 = flowRun(7, { wantRot: 180 })
+            return r0.paidName === 'Manual' && Math.abs(r0.delta) < 0.02
+                && r1.n === 1 && r1.paidName === 'Manual180' && Math.abs(r1.delta) < 0.02
+        })())
+
+    ok('#3941 slice 135 net-positive against the tax (#3406) — entry still costs 4% (witnessed at manual:start); a HOP (release at 180) leaves the board slower than it arrived (the old stall, named); the FIRST rung already exits ABOVE entry speed, and the exits climb with the ladder (180 < 360 < 540 < 720 exits) — hold beats hop, rung beats idle: the anti-stall note spoken in speed',
+        (() => {
+            const hop = flowRun(7, { wantRot: 180 })
+            const r2 = flowRun(7, { wantRot: 360 })
+            const r3 = flowRun(7, { wantRot: 540 })
+            const hold = flowRun(7, { wantRot: 720 })
+            return Math.abs(hop.taxed - hop.entry * 0.96) < 0.01
+                && hop.exit < hop.entry
+                && r2.exit > r2.entry
+                && r3.exit > r2.exit && hold.exit > r3.exit
+        })())
+
+    ok('#3941 slice 135 honesty — the pinned lines carry it: v0 rides byte-exact (19530 at t=1035, no manuals, no kick to speak of), v2 banks its plain Manual ALONE at t=366 winning 20250 at t=1231 UNMOVED (the plain manual never kicks — the money line proves the gate), and v11 pays the SAME score for fewer ticks: Manual720 ALONE at t=461 winning 20512 at t=1137 (slice 134 pinned 1275 — the rung\'s exit kick returns 138 ticks at zero score change: momentum bought time, not points)',
+        (() => {
+            const drive = (v) => {
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const b = makeBot(v)
+                let t = 0, bankTick = -1, bankWord = null
+                while (t < 7200 && !s.done) {
+                    step(s, botPad(stateOf(s), b))
+                    for (const e of s.events.splice(0, s.events.length)) {
+                        const m = e.match(/^trick:(Manual\d*)/)
+                        if (m && bankTick < 0) { bankTick = t; bankWord = m[1] }
+                    }
+                    t++
+                }
+                return { sc: s.score, t, bankTick, bankWord }
+            }
+            const r0 = drive(0), r2 = drive(2), r11 = drive(11)
+            return r0.sc === 19530 && r0.t === 1035 && r0.bankTick < 0
+                && r2.sc === 20250 && r2.t === 1231 && r2.bankTick === 366 && r2.bankWord === 'Manual'
+                && r11.sc === 20512 && r11.t === 1137 && r11.bankTick === 461 && r11.bankWord === 'Manual720'
         })())
 }
 

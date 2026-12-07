@@ -240,6 +240,21 @@ export const MANUAL_SPIN_MAX = 720              // deg — the air ladder's ceil
 export const manualHalfTurns = (rot) => Math.floor((Math.abs(rot) + 1e-6) / 180)
 export const manualSpinName = (n) => (n <= 0 ? 'Manual' : `Manual${n * 180}`)
 export const manualSpinPts = (n) => TRICK_PTS.Manual + (TRICK_PTS.Manual180 - TRICK_PTS.Manual) * n
+// RUNG PAYS IN SPEED (#3941 slice 135, #3406): the ladder has always paid in
+// points; now it pays in MOMENTUM. When a RUNGED manual (n ≥ 2 half-turns — the
+// rung the slice-132 truth table names) COMPLETES, the board kicks out of the two-
+// wheel roll faster than it entered: the catch-up throws the deck forward. A rung
+// is the flat-ground answer to pumping a transition — hold the ladder, leave fast.
+// Law: kick = min(RUNG_FLOW_CAP, BASE + STEP·(n−2)), seed-invariant (n and speed
+// only), applied ONLY on the completion path — a bail or a bailed-to-nothing
+// manual pays no speed (forfeit law, untouched). Entry keeps its honest tax
+// (0.96 at manual:start), and a rung's kick outruns that tax net-positive, so
+// holding beats hopping: the anti-stall arc (#3406) spoken in the game's own
+// currency. Exported so the harness laws read the SAME numbers the sim kicks by.
+export const RUNG_FLOW_BASE = 1.2   // m/s returned to the board at rung (n=2) completion
+export const RUNG_FLOW_STEP = 0.5   // extra m/s per rung above n=2 (n=4 pays BASE + 2·STEP)
+export const RUNG_FLOW_CAP = 2.2    // m/s — pinned to BASE+2·STEP: MANUAL_SPIN_MAX ends
+                                    // the ladder at n=4, so the cap IS the top rung's word
 
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
@@ -1124,6 +1139,10 @@ export function step(s, input, dt = 1 / 60) {
             // what the board actually turned, not by what was asked for.
             const n = manualHalfTurns(s.manual.rot || 0)
             addTrick(s, manualSpinName(n), manualSpinPts(n) + Math.round(s.manual.t * 70))
+            // #3941 slice 135 — RUNG PAYS IN SPEED: a completed rung kicks the
+            // board forward on the catch (see RUNG_FLOW_* for the doctrine).
+            // Plain manuals (n < 2) pay nothing extra; bails never reach here.
+            if (n >= 2) s.speed = Math.min(MAXV, s.speed + Math.min(RUNG_FLOW_CAP, RUNG_FLOW_BASE + RUNG_FLOW_STEP * (n - 2)))
             s.manual = null
             s.chainClean = 0
         } else {
