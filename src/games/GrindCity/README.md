@@ -8386,3 +8386,81 @@ compress still borrows the flat-ground tuck channel for its pose (a rail pose
 with the grab arm released remains open); the fade is linear — a genre
 "perfect-timing" spike (sweet spot > window) is a taste call Jon has not priced;
 and the play-mode latch hunt remains QA-grade advisory, not a witness.
+
+## The rail sells its own steel — coping, pipe and concrete charge different tolls (#3941 slice 142)
+
+**The law.** Every rail in the plaza charged the same 8% since the slice-3 era —
+as if the whole park were one piece of steel. It isn't: the polished pipe on a
+ramp lip is waxed and fast, a concrete ledge lip grabs the trucks and drags, and
+the handrails sit in between. So the kept share at the bite is priced by the
+STEEL: `steelOf(rail)` names it — `kind: 'coping'` reads coping, the new
+`deck: true` flag (the spot's `ledge`, stone, not chrome) reads deck, everything
+else is the standard pipe — and `steelToll(rail)` charges
+`STEEL_COPING` 0.95 (the 5% bite), `STEEL_DECK` 0.88 (the 12% bite), or
+`RAIL_TOLL` 0.92 byte-exact on standard rails. In `tryLatch` the bare share IS
+the steel's toll — `const base = steelToll(r)` — and ↓ refuses across the same
+slice-141 window to the same ceiling: `kept = base + (STOMP_KEEP − base) · fresh`
+with ceiling `STOMP_KEEP` 0.97 shared by all three steels, because the absorb
+lives in the legs, not in the metal. What the steel sets is the STARTING line and
+therefore the size of the refund: concrete repays a perfectly-timed stomp by
+0.09 of speed, the pipe by 0.05, coping by 0.02 — the rail that cheats you least
+has least to give back. Honest by construction like its two predecessors:
+`STEEL_DECK < RAIL_TOLL < STEEL_COPING < STOMP_KEEP < 1`, no `s.speed +=`,
+exit ≤ entry on every steel, floor 2.2 still outranks the pricing at a crawl.
+
+**Zero schema movement.** No new sim-state field and the grind object is
+untouched, so RUN_V stays **12**; the wire gains `grindSteel`
+(`steelOf(RAILS[grind.ri])`, `''` off rail — presentation-additive, the
+grindSide/grindSq precedent) and every latch gains one additive byte
+`steel:coping|rail|deck` between railflow and grind:start (identity, not economy
+— vt was already spent). Because standard rails keep the shipped literal, the
+banked attract lines never shift: witness v0 19530/t1035 ×5 and searched v3
+32560/t2913 stand byte-exact with the new physics loaded — the planners' lines
+bite pipe, and pipe prices exactly as before.
+
+**The cabinet rings and paints the steel.** `steelV` caches the byte (railflow
+re-clears it); grind:start hoists `ring = STEEL_RING[steelV] || 0`
+(coping +260 Hz — singing pipe; deck −280 — a thud) and shifts BOTH clang
+branches: the bare square rides `1200+600·jr+ring`, and the muted triangle
+carries `ring·(1 − ab/100)` — fresh knees damp the steel's song exactly as deep
+as they refund the toll, so credit-fresh coping still lands on slice 140's
+literal. A negative ring (deck, and only deck) lengthens both gravel tails.
+Paint reads the same table through the exported `steelOf` off the grind's own
+rail index (read = commit, no parallel cabinet table): coping throws an extra
+fine spark fan at pw·0.8 every frame even at a crawl, deck lays a grey dust
+plume (`fx.dust`, 0.8 + pw·0.35) under the sparks.
+
+**Harness.** `grindcheck` +8 laws (slice-142 block): source & site (steelOf /
+steelToll pure lookups, the single `base`/`kept` spend, the one byte, the one
+wire key, the strict constant order, RUN_V 12, honesty whitelist over
+base/steel); the CENSUS (four coping ids, exactly one `deck: true` rail — the
+ledge — three standard pipes, every toll inside (0.85, 1), standard rails
+byte-equal to RAIL_TOLL); the toll MEASURED bare on three steels — coping
+8 m/s → 8·0.95, the short concrete ledge at 3 m/s → 3·0.88 (its length caps
+the approach; shares, not raw vt, carry the order law), plaza 8 m/s → the
+shipped 8·0.92 — strict share order coping > rail > deck, every exit below its
+entry; the shared ceiling measured (fresh knees keep 0.97·v0 on all three,
+sq 100) with refunds measured deck > rail > coping in share space; stale lands
+on its OWN steel's line (coping stale == coping bare ±0.01, sq 0, flag honest);
+the floor rules on every steel (1.8 m/s pins 2.2 bitwise everywhere); the byte
+and wire driven (styles 4/5 × five seeds: one steel byte per grind:start, in
+order, naming the rail the grind sits on; grindSteel ≡ that value every
+grinding tick and empty off it; grindSq still zero — attract owes nothing);
+cabinet wiring (steelV cache and clear, ring on both branches, deck gravel
+tails, steelK-derived sparks/dust, and the slice-137/140/141 pins re-anchored
+onto the hoisted `ring` line — values untouched). Seven new mutants caught —
+`steelflat` (steelToll ≡ RAIL_TOLL: per-rail pricing dies), `steelinvert`
+(coping charges the deck price: the order dies), `steelblind` (the deck flag
+goes deaf: concrete pays pipe), `steelwaive` (coping toll 1: exit == entry,
+the toll waived), `steelsilent` (the byte gutted), `steelceiling` (the span
+closes at the global toll: coping fresh slows under a stomp), `steelmute`
+(cabinet ring dropped). Full sweep: `node scripts/grindcheck.mjs --mutate`.
+
+**Honest gaps left.** The steel is three tables' worth, not geometry-derived
+(a rail could be flagged wrong and the harness only proves the flag set it
+prices by); coping and deck share the same compress window (rough steel could
+ask for a tighter one — taste-adjacent, unpriced); the dust and the extra fan
+are the whole visual difference — no steel-specific spark COLOR yet (the pool
+emits one hue); and the roof's coping is polish-fast by the same constant as
+the deckedge though one is 2.5 m up and the other is the drop-in — a high-lip
+risk premium (bail height priced into the toll) remains unopened.

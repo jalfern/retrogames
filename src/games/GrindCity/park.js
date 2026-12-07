@@ -168,7 +168,9 @@ export const RAILS = [
     // entry, mirrored); `ledge` grinds the stair-top lip 0.65 above the deck
     // (flagged `lip` — it catches a rider rolling the ledge deck, #3941 slice 28).
     { id: 'stair', ax: 14.8, ay: 0.72, az: -0.6, bx: 20.4, by: 0.72, bz: 1.8, kind: 'rail', spot: true },
-    { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true, lip: true },
+    // #3941 slice 142 — `deck` names the concrete lip: a boardslide here
+    // drags trucks on stone, not chrome, and pays STEEL_DECK at the bite.
+    { id: 'ledge', ax: 15.7, ay: LEDGE_Y + 0.65, az: -5.5, bx: 20.8, by: LEDGE_Y + 0.65, bz: -5.5, kind: 'rail', spot: true, lip: true, deck: true },
 ]
 
 export function railAt(rail, t) {

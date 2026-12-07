@@ -340,6 +340,37 @@ export const COMPRESS_FADE = 0.20  // s — past HOLD the refusal fades linearly
 // Freshness credit 0..1 by held-age at the bite: 1 inside the window, 0 past it.
 export const compressFresh = (age) => Math.max(0, Math.min(1, 1 - (age - COMPRESS_HOLD) / COMPRESS_FADE))
 
+// #3941 slice 142 — THE RAIL SELLS ITS OWN STEEL: THE PLAZA IS NOT ONE SURFACE.
+// Since rails first paid (the slice-3 era inline 0.92) EVERY latch has skimmed the
+// same 8% — as if the whole plaza were one piece of steel. It isn't, and anyone who
+// has dropped in knows the difference: the polished pipe on a ramp lip (coping) is
+// waxed, fast, and spits sparks; a concrete ledge lip grabs the trucks and drags;
+// the plaza's own handrails sit in between. So the kept share at the bite is priced
+// by the STEEL, not by a flat toll: base = steelToll(rail) — STEEL_COPING on the
+// polished lips (a 5% bite), STEEL_DECK on concrete (a 12% bite), and the shipped
+// RAIL_TOLL byte-exact on standard rails, which keeps every pin cut before this
+// slice standing. The stomp still answers, and it answers the SAME way everywhere:
+// compressFresh (slice 141) refunds across the compress window to the shared ceiling
+// STOMP_KEEP (slice 140) — the absorb lives in the legs, not in the steel — so a
+// perfectly timed ↓ keeps 0.97 whether it lands on chrome or concrete. What the
+// steel moves is the STARTING line and therefore the size of the refund: rough
+// concrete repays good timing the most (+0.09), polished coping the least (+0.02),
+// because a rail that cheats you less has less to give back. Honest by construction,
+// the same arithmetic as the two slices before it: STEEL_DECK < RAIL_TOLL <
+// STEEL_COPING < STOMP_KEEP < 1, the kept share spans [base, STOMP_KEEP] for the
+// rail you actually bit, and there is no `s.speed +=` anywhere — exit ≤ entry on
+// every steel, and the rail still charges on all three. Exported, with STEEL_RING
+// (the Hz the bare clang shifts per steel — coping rings higher, concrete thuds
+// lower) and steelOf/steelToll, so the harness pins the whole grid by the SAME
+// literals the sim and the cabinet spend.
+export const STEEL_COPING = 0.95   // polished ramp lip — the 5% bite, the plaza's fastest steel
+export const STEEL_DECK = 0.88     // concrete ledge lip — the 12% bite, the plaza's roughest steel
+export const STEEL_RING = { coping: 260, rail: 0, deck: -280 }   // Hz the bare latch clang shifts by steel
+// Which steel a rail is made of: kind names the polished lips, `deck: true` flags
+// the concrete ones; every other rail is the plaza's standard pipe.
+export const steelOf = (r) => (r && r.kind === 'coping') ? 'coping' : (r && r.deck === true) ? 'deck' : 'rail'
+export const steelToll = (r) => steelOf(r) === 'coping' ? STEEL_COPING : steelOf(r) === 'deck' ? STEEL_DECK : RAIL_TOLL
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -950,11 +981,16 @@ function tryLatch(s, down) {
         const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)
         // #3941 slice 141 — THE COMPRESS WINDOW (doctrine at COMPRESS_HOLD/
         // COMPRESS_FADE): the refusal is priced by FRESHNESS. credit = compress
-        // Fresh of the held-age at the bite; the kept share spans exactly
-        // [RAIL_TOLL, STOMP_KEEP] — a stale hold lands on the bare toll (credit
-        // 0), a window-fresh hold on slice 140's full 0.97, nothing outside.
+        // Fresh of the held-age at the bite; the refund spans from the rail's OWN
+        // base up to the shared ceiling (slice 142 re-anchor: the span starts at
+        // steelToll(r), which equals RAIL_TOLL byte-exactly on standard rails, so
+        // every pin cut on the old [RAIL_TOLL, STOMP_KEEP] interval stands).
         const fresh = stomp ? compressFresh(s.cAge || 0) : 0
-        const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL
+        // #3941 slice 142 — THE RAIL SELLS ITS OWN STEEL (doctrine at STEEL_COPING/
+        // STEEL_DECK): the bare share is the steel's toll; ↓ refuses across the same
+        // window to the same STOMP_KEEP ceiling — legs, not steel, do the absorbing.
+        const base = steelToll(r)
+        const kept = stomp ? base + (STOMP_KEEP - base) * fresh : base
         s.grind = {
             ri, t: c.t, travel,
             // the toll: 0.92 was the inline literal since rails first paid (slice
@@ -1003,6 +1039,12 @@ function tryLatch(s, down) {
         // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
         // Emitted BEFORE grind:start so the cabinet sets its juice before the clang.
         ev(s, `railflow:${s.speed.toFixed(2)}`)
+        // #3941 slice 142 — THE STEEL RIDES THE BYTE: every latch names the steel it
+        // bit, once, between railflow and grind:start (railflow opens the latch and
+        // clears the previous grind's tells; the cabinet shifts its clang by STEEL_RING
+        // before the ring fires). Identity, not economy — the toll itself was already
+        // spent on vt above; the byte lets the cabinet and the harness read = commit.
+        ev(s, 'steel:' + steelOf(r))
         if (stomp) ev(s, 'stomp:' + Math.round(fresh * 100))   // #3941 slice 140 — ONE additive byte, only on a hit; the planner never sends ↓, so attract bytes are untouched. #3941 slice 141 — the byte now CARRIES the refused share (0..100): the clang the cabinet rings is the economy the rail actually took (precedent: rungflow rides its m/s)
         ev(s, 'grind:start')
         return
@@ -1549,6 +1591,13 @@ export function stateOf(s) {
         // hashes shift with the key — no pin compares hashes across versions;
         // RUN_V and the replay wire stay frozen.)
         grindSq: s.grind ? (s.grind.sq || 0) : 0,
+        // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
+        // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
+        // the same lookup the sim priced vt by a moment earlier). Presentation-channel
+        // additive like grindSq above — hashState hashes stateOf's JSON, so grind-era
+        // sample hashes shift with the key — no pin compares hashes across versions;
+        // RUN_V and the replay wire stay frozen.
+        grindSteel: s.grind && RAILS[s.grind.ri] ? steelOf(RAILS[s.grind.ri]) : '',
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
