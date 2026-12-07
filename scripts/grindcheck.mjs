@@ -6,7 +6,7 @@
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
-import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM } from '../src/games/GrindCity/planner.js'
+import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
 import { parkHeight, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
@@ -7697,6 +7697,89 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     // and the driven law dies; `bigairob` steers at the press — Spin 180 is
     // captured and outranks the tier again, so the solo/shout property dies. Both
     // leave the sim untouched — the honesty twins stand green under either name.
+}
+
+// ── THE TAPE REMEMBERS THE TIER (#5164 QA) — recap-card word witness + lip bounds ──
+{
+    // Slice 129 proved BIG AIR! live on the callout but left the run-end RECAP
+    // un-sampled (issue #5164 item 3): recap.js folds bigair events (slice 9)
+    // and nothing pinned that the tier word reaches the TAPE — or what rise the
+    // card carries. Fold the SAME drained stream the shell drains, with the
+    // shell's own lastAir (#3941 slice 1 — stamped the same tick bigair fires).
+    const recapDrive = (seed, v, mut = MUT) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(v)
+        const r = newRecap()
+        let t = 0
+        while (t < 7200 && !s.done) {
+            const p = botPad(stateOf(s), bot)
+            if (mut === 'bigairlate' && p.a && !s.air && bot.gseq >= 9 && !s.grinding && !s.manual) p.a = false
+            step(s, p)
+            foldRecap(r, s.events.splice(0, s.events.length), s.lastAir)
+            t++
+        }
+        return { text: recapText(recapSummary(r)), recap: recapSummary(r) }
+    }
+    const tape10 = recapDrive(7, 10)
+    ok('#5164 the arcade recap speaks the shout — folding the BIG loop\'s drained stream the way the shell drains it, the card\'s air line reads exactly `BIGGEST AIR BIG AIR · 1.3m` and the tier word rides the best-line chips — the word the cabinet shouts live survives into the tape',
+        Array.isArray(tape10.text)
+        && tape10.text.some((l) => l === 'BIGGEST AIR BIG AIR · 1.3m')
+        && tape10.text.some((l) => l.includes('Big Air +')), JSON.stringify(tape10.text))
+    ok('#5164 honesty — the card never over-promises an air: fold v0\'s stream (rise 1.28 pays nothing) and the air line reads NOT YET, and bigairlate (the slice-129 mutant, press denied at the early tick) must kill the recap word too — no tier, no tape',
+        (() => {
+            const tape0 = recapDrive(7, 0)
+            const late = recapDrive(7, 10, 'bigairlate')
+            return tape0.text.includes('BIGGEST AIR — NOT YET')
+                && !(Array.isArray(late.text) && late.text.some((l) => /^BIGGEST AIR BIG/.test(l)))
+        })())
+    ok('#5164 the mid-band is live on the board — fold the SEARCHED line (v3, seed 7) and the tape banks its Big Air: the bowl-press tick passes lastAir with rise STRICTLY inside the band (1.30 < rise < MEGA_RISE — measured 1.67), the card names the tier, and a banked line carries the Big Air chip. The span stays owned by the bowl press: no gap-lip line pays above its floor (see the ladder law below)',
+        (() => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const b = makeSearchBot()
+            const r = newRecap()
+            let t = 0, midRise = 0
+            while (t < 7200 && !s.done) {
+                const p = searchPad(s, b)
+                step(s, p)
+                const evs = s.events
+                if (evs.includes('bigair') && s.lastAir && s.lastAir.rise > BIG_RISE && s.lastAir.rise < MEGA_RISE) midRise = s.lastAir.rise
+                foldRecap(r, evs.splice(0, evs.length), s.lastAir)
+                t++
+            }
+            const rc = recapSummary(r)
+            return midRise > 1.30 && midRise < 1.90
+                && r.lines.some((l) => l.tricks.some((tk) => tk.name === 'Big Air'))
+                && recapText(rc).some((l) => /BIGGEST AIR (BIG|MEGA) AIR/.test(l))
+        })(), 'midRise in recap fold; Big Air chip banked')
+    ok('#5164 the lip quantization ladder — sweep v10\'s gap pop across the aim lane (x 4.30–5.00 step 0.05): the sampled rise at the kicker lip never climbs above the band floor (paid ⇒ 1.30, unpaid ⇒ ≤1.29), the paid plateau is EXACTLY x∈[4.55,4.70] (0.15 m, the reach margin slice 129 measured), and the same pop one tick late (press denied at gseq 9, allowed at 10) reads 1.29 — the press razor is ONE tick wide, so a thumb at pad latency (~1 tick, slice-129 note) cannot hold it: the BIG loop is attract-only by construction, and 1.31+ above the lip is out of reach by the lip\'s own physics (forward flight below the clean line rides the face and dies — this session\'s probes)',
+        (() => {
+            const lipRise = (aim, mut = null) => {
+                WP_AIR[0].x = aim
+                const s = makeGame(7, 'run'); s.phase = 'play'
+                const bot = makeBot(10)
+                let t = 0, rise = 0
+                while (t < 7200 && !s.done) {
+                    const p = botPad(stateOf(s), bot)
+                    if (mut === 'late1' && p.a && !s.air && bot.gseq === 9 && !s.grinding && !s.manual) p.a = false
+                    const bf = { air: s.air, launchY: s.launchY, airTop: s.airTop }
+                    step(s, p)
+                    s.events.splice(0, s.events.length)
+                    if (bf.air && !s.air && t < 500) rise = Math.max(rise, Math.round((bf.airTop - bf.launchY) * 100) / 100)
+                    t++
+                }
+                return rise
+            }
+            const paid = []
+            let capOk = true
+            for (let a = 4.30; a <= 5.0001; a = Math.round((a + 0.05) * 100) / 100) {
+                const rr = lipRise(a)
+                if (rr >= 1.30) paid.push(a)
+                if (rr > 1.30) capOk = false
+            }
+            WP_AIR[0].x = 4.6   // restore — the shipped aim is 4.6 (structure law reads the file)
+            const late1 = lipRise(4.6, 'late1')
+            return capOk && paid.length === 4 && paid[0] === 4.55 && paid[paid.length - 1] === 4.70 && late1 === 1.29
+        })(), 'paid plateau + lip ladder cap + one-tick razor')
 }
 
 // ── THE FLICK SHOUTS ITS NAME (#5007 item 1) — the callout speaks the paid wire ──
