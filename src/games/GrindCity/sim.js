@@ -317,6 +317,29 @@ export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 export const RAIL_TOLL = 0.92    // the rail's share of along-speed at the bite — the named 8% toll
 export const STOMP_KEEP = 0.97   // legs that absorb keep this share; < 1 — refused, never waived
 
+// #3941 slice 141 — THE COMPRESS WINDOW: FRESH LEGS REFUSE MORE THAN STALE ONES.
+// Slice 140 named the refusal but priced it FLAT: ↓ held at the bite bought the
+// same 0.97 whether the rider tapped it that tick or had squatted on it since the
+// ground. Real absorb is a TIMING verb — you bend the knees as the metal arrives
+// and extend THROUGH the catch; legs already folded when you left the ground spent
+// their travel on the pop and have nothing left for the rail. So the stomp pays on
+// a curve: `s.cAge` (the additive compress clock every step counts while ↓ is
+// held, reset on release) is the held duration AT the bite; held no longer than
+// COMPRESS_HOLD the refusal is FULL (slice 140's 0.97 stands exactly — a press at
+// the tick, and every press inside the window, is a fresh absorb), it fades
+// linearly across COMPRESS_FADE, and a stale hold pays the bare RAIL_TOLL — the
+// fork semantics untouched (the leg still forfeits the grab and still declines
+// manual/nollie: legs committed but late is still legs committed). Honest by
+// construction like the slice before it: the curve never leaves [RAIL_TOLL,
+// STOMP_KEEP], both < 1, no `s.speed +=` — a stale hold refunds NOTHING a bare
+// latch didn't also refuse (credit 0 ≡ bare vt), so the wire byte `sq` is exactly
+// the extra share refused above the toll, in hundredths. Exported so the harness
+// pins the whole curve by the SAME literals the sim spends.
+export const COMPRESS_HOLD = 0.30  // s — ↓ held ≤ this at the bite = fresh legs: full STOMP_KEEP
+export const COMPRESS_FADE = 0.20  // s — past HOLD the refusal fades linearly; by HOLD+FADE the toll is whole
+// Freshness credit 0..1 by held-age at the bite: 1 inside the window, 0 past it.
+export const compressFresh = (age) => Math.max(0, Math.min(1, 1 - (age - COMPRESS_HOLD) / COMPRESS_FADE))
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -477,6 +500,9 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         camShake: 0,
         stats: { tricks: 0, bestChain: 0, grinds: 0 },
         aPrev: false, bPrev: false,
+        // #3941 slice 141 — the compress clock (see COMPRESS_HOLD): held-time of
+        // ↓, counted at the one site in step(), spent by tryLatch at the bite.
+        cAge: 0,
         bankFlashT: 0, bankFlashPts: 0,
     }
     return s
@@ -922,16 +948,24 @@ function tryLatch(s, down) {
         // The grind object stays byte-identical for bare latches — the stomp
         // flag is spread in ONLY on a hit — so every pinned attract line stands.
         const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)
+        // #3941 slice 141 — THE COMPRESS WINDOW (doctrine at COMPRESS_HOLD/
+        // COMPRESS_FADE): the refusal is priced by FRESHNESS. credit = compress
+        // Fresh of the held-age at the bite; the kept share spans exactly
+        // [RAIL_TOLL, STOMP_KEEP] — a stale hold lands on the bare toll (credit
+        // 0), a window-fresh hold on slice 140's full 0.97, nothing outside.
+        const fresh = stomp ? compressFresh(s.cAge || 0) : 0
+        const kept = stomp ? RAIL_TOLL + (STOMP_KEEP - RAIL_TOLL) * fresh : RAIL_TOLL
         s.grind = {
             ri, t: c.t, travel,
             // the toll: 0.92 was the inline literal since rails first paid (slice
-            // 3 era); the stomp refuses most of it. Both shares < 1 — grants nothing.
-            vt: Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL)),
+            // 3 era); the stomp refuses most of it, fresh legs most of all. Both
+            // shares < 1 — grants nothing.
+            vt: Math.max(2.2, Math.abs(along) * kept),
             bal: 0, drift: (rnd(s) - 0.5) * 0.5,
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
-            ...(stomp ? { stomp: 1 } : {}),
+            ...(stomp ? { stomp: 1, sq: Math.round(fresh * 100) } : {}),
         }
         s.air = false; s.vy = 0
         s.y = p.y
@@ -969,7 +1003,7 @@ function tryLatch(s, down) {
         // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
         // Emitted BEFORE grind:start so the cabinet sets its juice before the clang.
         ev(s, `railflow:${s.speed.toFixed(2)}`)
-        if (stomp) ev(s, 'stomp')   // #3941 slice 140 — ONE additive byte, only on a hit; the planner never sends ↓, so attract bytes are untouched
+        if (stomp) ev(s, 'stomp:' + Math.round(fresh * 100))   // #3941 slice 140 — ONE additive byte, only on a hit; the planner never sends ↓, so attract bytes are untouched. #3941 slice 141 — the byte now CARRIES the refused share (0..100): the clang the cabinet rings is the economy the rail actually took (precedent: rungflow rides its m/s)
         ev(s, 'grind:start')
         return
     }
@@ -991,6 +1025,14 @@ export function step(s, input, dt = 1 / 60) {
     const a = !!input.a, b = !!input.b
     const aEdge = a && !s.aPrev
     const bEdge = b && !s.bPrev
+    // #3941 slice 141 — THE COMPRESS CLOCK: one additive root field, one site. ↓
+    // held accrues held-time every step (ground or air — legs fold wherever they
+    // are held), release resets it. tryLatch spends it at the bite; nothing else
+    // reads it, and stateOf never exposes it raw — the wire carries only the
+    // earned share (`grindSq`), read = commit. Invisible to hashState pins that
+    // predate it? No — hashState hashes stateOf, which stays curated; this root
+    // field rides JSON save/restore like aPrev/bPrev already do.
+    s.cAge = input.down ? (s.cAge || 0) + dt : 0
 
     if (s.phase === 'menu' || s.phase === 'over') { s.aPrev = a; s.bPrev = b; return s }
 
@@ -1498,6 +1540,15 @@ export function stateOf(s) {
         // pin compares hashes across versions; determinism laws re-hash both
         // sides in-version. RUN_V and the replay wire stay frozen.)
         grindSide: s.grind ? (s.grind.side || 0) : 0,
+        // #3941 slice 141: the refused share above the toll, in hundredths —
+        // exactly the extra fraction of along-speed the latch kept beyond
+        // RAIL_TOLL (read = commit: the harness recomputes vt from it).
+        // Presentation-channel additive like grindSide above; bare grinds and
+        // stale holds both read 0 — credit 0 ≡ the bare toll, economically true
+        // for both. (hashState hashes stateOf's JSON, so grind-era sample
+        // hashes shift with the key — no pin compares hashes across versions;
+        // RUN_V and the replay wire stay frozen.)
+        grindSq: s.grind ? (s.grind.sq || 0) : 0,
         // #4080 item 6: the live AIR grab name (the cruise→pose ease target),
         // presentation-channel additive like railGrab above — hashState hashes
         // the raw sim, so RUN_V, pins and the replay wire stay frozen.
@@ -1741,7 +1792,11 @@ export function hashState(s) {
 // #3941 slice 27: sim state grows spotPts (the SPOT line's paid money, now
 // scaled by the line's depth) — v10 packs retire at RUN_V 11 rather than
 // resume a payout-blind engine.
-export const RUN_V = 11
+// #3941 slice 141: sim state grows cAge (the compress clock, slice 141) —
+// v11 packs retire at RUN_V 12 rather than resume a clock-blind engine: a
+// ↓ held across the resume would restart its age at one tick and phantom-
+// refund a stale hold into a fresh one.
+export const RUN_V = 12
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
