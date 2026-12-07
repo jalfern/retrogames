@@ -7759,9 +7759,77 @@ on the single sanctioned rerun).
 **Honest gaps left.** The chip names the CEILING (720) while it stands from 360
 up — a rider who releases at 360 banks `MANUAL 360!` while the lesson named the
 top; the live chip still prints the current rung, so the two-voice split (chip
-= now, chip+shout = paid) absorbs this deliberately. The lesson is live-only:
-v11 demonstrates the climb on the plate but the teaching-loop roster (v0/v2/v4/v5)
-was left byte-frozen — teaching from v11 would re-open LOOP_EXTRA and the card
-tally and is a real follow-up. The tighter rung-demo line (slice 131's ~550-tick
-donut) stays open, and human reachability of the ceiling rung plus Big Air's
-mid-band stay with QA (#5164, lane:qa).
+= now, chip+shout = paid) absorbs this deliberately. ~~The lesson is live-only~~
+(closed by slice 133 — see below). The tighter rung-demo line (slice 131's
+~550-tick donut) stays open, and human reachability of the ceiling rung plus
+Big Air's mid-band stay with QA (#5164, lane:qa).
+
+## Teach from the plate — the RUNG loop teaches the rung (#3941 slice 133)
+
+**What the player sees.** A first-time visitor who opens the page and touches
+nothing now learns the climb where it is performed: every twelfth idle loop
+(v11, `?style=11`) still turns the full ladder to `MANUAL 720!` — and while
+the board climbs, the coach chip stands over the plate: **HELD STEER CLIMBS —
+MANUAL 720!**, readable between the rungs, dead at the ceiling, retired once
+the loop banks its rung.
+
+**The pairing.** Slice 132 left the beat live-only with the honest gap named:
+teaching from v11 re-opens LOOP_EXTRA and the tally machinery. It does, one
+key at a time: `teachOn` gains `attractV === 11` at BOTH its sites (the chip
+gate and the world-clock block — lit/floor/mercy must ride the same world
+seconds as the taught loops), and `LOOP_EXTRA` grows `11: ['rung']` — join
+last, and the honest promise is exact: v11 rides v2's drain plus the WP legs
+(pump, pop, grab, push all real) AND the ladder itself, and `rung` is the one
+verb only it can promise. The card stays seven words: DEMO_BASE/DEMO_BEATS/
+DEMO_LABELS byte-frozen, `demoDone` still owes its seven — RUNG is a chip, not
+a word (reachability is QA's, #5164).
+
+**The pick law (the one load-bearing choice).** Slice 132's gate sits BELOW
+manspin's (live, the fresh ask deserves its chip first — the truth-table holds
+verbatim, `pickHint` untouched). But manspin is live-only: on the plate that
+ask can never speak, and priority would starve the climb lesson forever.
+`pickDemo` carries the answer: a loop whose honest extra contains `rung` stands
+the climb as manspin's demonstration FOR THE PICK (`f.manspin = 1`), touching
+no gate's law and no other loop (only v11's extra carries rung). Cabinet:
+the paid rung wire now reads `markBeat('rung'); demoMark('rung')` — markBeat
+self-gates attract, demoMark self-gates live, so the store and the visit mask
+never cross; and the plate chip obeys a mirror closer written identical to the
+live one, down to the sim's own `MANUAL_SPIN_MAX`.
+
+**Engine notes.** Zero sim change: RUN_V 11; v0 19530@t1035, v2 Manual
+ALONE@t366 (win 20250@t1231), v11 Manual720 ALONE@t461 (win 20652@t1582) all
+byte-exact; planner untouched (and coach-blind by construction — slice 38's
+doctrine, now a pinned law at a second site).
+
+**Harness.** `grindcheck` **953 → 957** laws, all green: *structure* (roster
+carries v11 exactly twice; key 11 joins last with one word; the pick law and
+the two mirror closers spelled identically); *truth-table* (fresh climb 360/540
+either side answers rung with NOTHING shown this visit; 180/cap/released/junk/
+spent silent; v2's manual extra and an empty extra still refuse it; pump still
+rides v11); *honesty* (shared paid-wire regex, seven-word card frozen, sim
+and planner solitude, coach imports nothing); *driven* (seed 7 v11 mirrored
+tick-for-tick: window opens mid-ladder, cap sees it dead, closes before the
+bank, mask signs on the wire — and the second loop answers exactly what the
+mask law says: re-arm while unreadable, quiet once read). Old pins amended
+honestly: the slice-14/15/30 promise law grows its fifth verb; slice-132's
+"no loop promises it" rewritten to "the card never speaks it" (its
+pickDemo-refuses-at-v2 clause stands). Mutants `rungteach` (roster loses v11),
+`rungmask` (the pick law cut) and `rungpend` (the demoMark cut) each die
+EXACTLY one red; `rungwire` re-keyed to the braced pair and still dying,
+`rungdeaf`/`rungcap`/`teachgate`/`teachrail`/`spintally`/`revertleak`
+untouched in substance. Browser legs: **`npm run grindrungteach`** (new) 4/4
+— keys untouched on `?seed=7&style=11`: LOOP 1/12 · RUNG, chip up mid-climb
+naming 360/540, dead at 720, `MANUAL 720!` shouted, `demo.seen.rung` set,
+store silent, manspin never speaks on the plate. Adjacent clean: grindrungcoach
+3/3, grindrunghout 4/4, grindmanualshout 4/4, grindmanspin 6/6,
+grindflipcoach 5/5 (one sanctioned rerun after a flaked arm).
+
+**Honest gaps left.** The climb window (~54 ticks from 360 to the clamp) is a
+hair under the chip's 1.03 s text floor, so the mask re-opens the lesson and a
+visitor who never finished reading gets it again on the next RUNG loop (~8 min)
+— that is the owed-beat doctrine working, but the rung IS demonstrated by the
+loop even when the chip reads short; shortening the text or widening the climb
+(steer the ask earlier) is a small taste call left open. The tighter rung-demo
+line (slice 131's ~550-tick donut) stays open — a pop earlier or steer later
+brings the rung inside the first 15 s — and human reachability of the ceiling
+rung plus Big Air's mid-band stay with QA (#5164, lane:qa).

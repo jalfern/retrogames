@@ -456,6 +456,7 @@
     "grindmanualshout": "node scripts/grindmanualshout.mjs",
     "grindrunghout": "node scripts/grindrunghout.mjs",
     "grindrungcoach": "node scripts/grindrungcoach.mjs",
+    "grindrungteach": "node scripts/grindrungteach.mjs",
     "grindflipcoach": "node scripts/grindflipcoach.mjs",
     "grindspindrive": "node scripts/grindspindrive.mjs",
     "grindmanspin": "node scripts/grindmanspin.mjs",
