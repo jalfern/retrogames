@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -1227,6 +1227,7 @@ const GrindCityGame = () => {
         const AC = audioController
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
+        let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -1237,9 +1238,10 @@ const GrindCityGame = () => {
             else if (e.startsWith('launch')) AC.playSweep(180, 420, 0.18, 'triangle', 0.09 * vs)
             else if (e.startsWith('grab')) AC.playSweep(500, 900, 0.1, 'triangle', 0.08 * vs)
             else if (e.startsWith('flip')) { AC.playNoise(0.12, 0.12 * vs); AC.playSweep(700, 300, 0.14, 'square', 0.06 * vs) }
-            else if (e.startsWith('railflow:')) { railJuiceV = railJuice(parseFloat(e.slice(9)) || 0); stompV = 0 }   // #3941 slice 137 — honest speed the rail bit at; slice 140 — the flow byte opens each latch, so it clears the stomp flag before the stomp byte can set it
+            else if (e.startsWith('railflow:')) { railJuiceV = railJuice(parseFloat(e.slice(9)) || 0); stompV = 0; steelV = 'rail' }   // #3941 slice 137 — honest speed the rail bit at; slice 140 — the flow byte opens each latch, so it clears the stomp flag before the stomp byte can set it. #3941 slice 142 — it clears the steel too, so a latch that names no steel rings standard
             else if (e.startsWith('stomp:')) stompV = Math.max(0, Math.min(100, parseInt(e.slice(6), 10) || 0))   // #3941 slice 140 — legs absorbed the bite; the clang that follows is damped. #3941 slice 141 — the byte carries the refused share (0..100): a STALE hold refuses nothing and lands on the bare clang, honest economics
-            else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr, (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr, (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel)
+            else if (e.startsWith('steel:')) steelV = e.slice(6) === 'coping' || e.slice(6) === 'deck' ? e.slice(6) : 'rail'   // #3941 slice 142 — the latch names its steel before the ring; unknown words read standard, the byte can never lie about toll (identity only — vt was already spent by the sim)
+            else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV, ring = STEEL_RING[steelV] || 0; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr + 640 * jr * (1 - ab / 100) + ring * (1 - ab / 100), 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr + (ring < 0 ? 0.04 : 0), (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr + ring, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr + (ring < 0 ? 0.05 : 0), (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees; slice 141 — the muting deepens with FRESHNESS: full refund (fresh knees) is the exact slice-140 thud, a fading credit rings toward the open clang (560+1060·jr at credit 0 — where `if (ab)` is false anyway, so stale ≡ bare by construction, one channel); slice 142 — the ring rides STEEL_RING: coping adds 260 Hz of singing pipe, concrete subtracts 280 and drags a longer gravel tail (`ring < 0` is exactly the deck), and a fresh absorb damps the steel's ring the same fraction it refunds the toll — bent knees kill both, one credit, two voices
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
             else if (e === 'spark') AC.playNoise(0.05, 0.07 * vs)
             else if (e.startsWith('grind:end')) AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
@@ -2365,8 +2367,15 @@ const GrindCityGame = () => {
                 // and dense, a crawl only tickles the coping. A slow grind stays subdued.
                 const jr = railJuice(vst.speed)
                 const pw = 1.3 + 4 * jr
+                // #3941 slice 142 — THE STEEL SHOWS ON THE SPARKS: the rail index the
+                // sim already bit (read = commit, same lookup as steelToll and grindSteel)
+                // decides WHAT the friction throws — polished coping adds a finer second
+                // spray even at a crawl, concrete adds a dust plume under the sparks.
+                const steelK = sim.grind && RAILS[sim.grind.ri] ? steelOf(RAILS[sim.grind.ri]) : 'rail'
                 emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)
                 if (jr > 0.55) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw)   // a fast grind doubles the spray
+                if (steelK === 'coping') emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 0.8)   // waxed pipe: an extra fine fan, even crawling
+                if (steelK === 'deck') emit(fx.dust, vst.x - fx0 * 0.3, vst.y + 0.03, vst.z - fz0 * 0.3, -fx0, -fz0, 0.8 + pw * 0.35)   // stone lip: grey grit under the sparks
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
