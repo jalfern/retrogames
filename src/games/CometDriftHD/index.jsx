@@ -1947,9 +1947,16 @@ export default function CometDriftHD() {
             <canvas ref={hudRef} className="block absolute inset-0 w-full h-full pointer-events-none" />
             {/* #1637 WATCH — the certified autopilot drives the classic; any input takes over. */}
             {padOn && watching && <WatchToast className="absolute z-50" />}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                #5419: the wrapper used to sit at bottom:24%, which at short
+                surfaces (phone landscape, H≈390-440) put the pill's top inside
+                the attract band (bottom 0.78H) — the canvas msg/blink rows run
+                the full corridor width and the pill bisected them. The band's
+                bottom edge is 0.78H − 8u, so the pill top must stay at or below
+                0.78H + 6: offset = 0.22H − 50 puts the pill top exactly there at
+                every H (720p: 15% from bottom, phone landscape: ~9%). */}
             {attractUi && !paused && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
+                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: 'calc(22% - 50px)' }}>
                     <AttractWatchButton />
                 </div>
             )}
