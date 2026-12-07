@@ -161,6 +161,104 @@ function masonry(ctx, x, y, w, h, seed) {
     }
 }
 
+// deterministic 0..1 hash — same sin-hash language as masonry (no rng), so a
+// given tower's clutter and weathering never sparkle between frames
+const h01 = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s) }
+
+// One window, framed and lit — shared by the standing facade and the crush
+// floors so a tower reads the same while it falls. ART.md MODERN (texture, not
+// flat fills): every pane gets a 1px frame and a sill; lit panes get a soft
+// glow halo, mullions and a top highlight; dark panes catch a dusk reflection.
+function windowPane(ctx, win, wx, wy, ww, wh, tick) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'
+    ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2)
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'
+    ctx.fillRect(wx - 1.5, wy + wh + 1, ww + 3, 1.5)
+    if (win.shattered) {
+        ctx.fillStyle = '#04060d'; ctx.fillRect(wx, wy, ww, wh)
+        ctx.strokeStyle = 'rgba(210,230,255,0.4)'; ctx.lineWidth = 1
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.42, wy + wh * 0.62); ctx.lineTo(wx + ww * 0.18, wy + wh); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(wx + ww, wy + wh * 0.3); ctx.lineTo(wx + ww * 0.55, wy + wh * 0.5); ctx.stroke()
+        return
+    }
+    const flick = Math.sin(tick / 60 * 2.2 + win.ph) > -0.85
+    if (win.lit && flick) {
+        ctx.fillStyle = win.warm ? 'rgba(255,190,100,0.10)' : 'rgba(140,200,255,0.08)'
+        ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6)
+        ctx.fillStyle = win.warm ? 'rgba(255,209,102,0.92)' : 'rgba(140,200,255,0.9)'
+        ctx.fillRect(wx, wy, ww, wh)
+        ctx.fillStyle = 'rgba(24,18,34,0.8)'
+        ctx.fillRect(wx + ww * 0.5 - 0.5, wy, 1, wh)
+        ctx.fillRect(wx, wy + wh * 0.46, ww, 1)
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(wx, wy, ww, 2)
+    } else {
+        ctx.fillStyle = 'rgba(10,12,22,0.85)'; ctx.fillRect(wx, wy, ww, wh)
+        ctx.fillStyle = 'rgba(150,170,255,0.10)'
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.55, wy); ctx.lineTo(wx, wy + wh * 0.75); ctx.closePath(); ctx.fill()
+    }
+}
+
+// Street-level entrance — door, awning in the city's neon accent, frame and
+// stoop: the tower meets the street as architecture, not a cut-off fill.
+function entrance(ctx, x, b, P) {
+    const dh = 20, dw = Math.max(12, b.w * 0.14)
+    const dx = x + b.w * 0.18 + h01(b.x + 3.7) * Math.max(0, b.w * 0.64 - dw)
+    const dy = GROUND - dh
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(dx - 3, GROUND - 2, dw + 6, 2)
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(dx - 1.5, dy - 1.5, dw + 3, dh + 1.5)
+    ctx.fillStyle = '#0b0d18'; ctx.fillRect(dx, dy, dw, dh)
+    ctx.fillStyle = hexA(P.edge, 0.5)
+    ctx.beginPath()
+    ctx.moveTo(dx - 4, dy + 2); ctx.lineTo(dx + dw + 4, dy + 2); ctx.lineTo(dx + dw + 1, dy - 5); ctx.lineTo(dx - 1, dy - 5)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = hexA(P.edge, 0.12); ctx.fillRect(dx - 2, dy + 2, dw + 4, 6)
+}
+
+// Rooftop clutter — parapet cap, a water tower on wide roofs, AC boxes. The
+// neon strip below the cap stays the roof-edge light; the antenna mast lives
+// in drawBuildings. All seeded on the tower's x, so roofs are stable per city.
+function roofClutter(ctx, x, y, b, seed) {
+    ctx.fillStyle = 'rgba(14,10,22,0.96)'
+    ctx.fillRect(x - 3, y - 8, b.w + 6, 5)
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'
+    ctx.fillRect(x - 3, y - 8, b.w + 6, 1)
+    const capY = y - 8
+    if (b.w >= 92 && h01(seed + 11.3) > 0.3) {
+        const tw = 26, th = 22
+        const tx = x + b.w * 0.22 + h01(seed + 5.1) * Math.max(0, b.w - tw - b.w * 0.44)
+        ctx.strokeStyle = 'rgba(10,8,16,0.9)'; ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(tx + 3, capY); ctx.lineTo(tx + 5, capY - 7)
+        ctx.moveTo(tx + tw - 3, capY); ctx.lineTo(tx + tw - 5, capY - 7)
+        ctx.stroke()
+        ctx.fillStyle = '#2a2136'
+        ctx.fillRect(tx, capY - 7 - th, tw, th)
+        ctx.beginPath(); ctx.ellipse(tx + tw / 2, capY - 7 - th, tw / 2, 4, 0, 0, 6.28); ctx.fill()
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'
+        ctx.fillRect(tx + tw - 3, capY - 7 - th, 2, th)
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'
+        ctx.fillRect(tx, capY - 7 - th * 0.45, tw, 2)
+        ctx.fillStyle = '#1c1528'
+        ctx.beginPath()
+        ctx.moveTo(tx - 2, capY - 7 - th - 2); ctx.lineTo(tx + tw + 2, capY - 7 - th - 2); ctx.lineTo(tx + tw / 2, capY - 7 - th - 10)
+        ctx.closePath(); ctx.fill()
+    }
+    if (h01(seed + 23.9) > 0.35) {
+        const n = b.w > 110 ? 2 : 1
+        for (let i = 0; i < n; i++) {
+            const ax = x + b.w * 0.55 + i * 20 + h01(seed + 31 + i) * 8
+            if (ax + 14 > x + b.w - 2) continue
+            ctx.fillStyle = '#201a2c'
+            ctx.fillRect(ax, capY - 8, 14, 8)
+            ctx.fillStyle = 'rgba(0,0,0,0.4)'
+            ctx.fillRect(ax + 2, capY - 6, 10, 1)
+            ctx.fillRect(ax + 2, capY - 3.5, 10, 1)
+            ctx.fillStyle = 'rgba(255,255,255,0.10)'
+            ctx.fillRect(ax, capY - 8, 14, 1)
+        }
+    }
+}
+
 export function drawBuildings(ctx, gs, jit) {
     const camX = gs.camX
     const P = pal(gs.cityIndex)
@@ -214,19 +312,7 @@ export function drawBuildings(ctx, gs, jit) {
                         const wx = fx + cw * (c + 1) - cw * 0.28, ww = cw * 0.56
                         const wy = fy + floorH * 0.24
                         const wh = Math.min(floorH * 0.5, ch * 0.5)
-                        if (win.shattered) {
-                            ctx.fillStyle = '#04060d'; ctx.fillRect(wx, wy, ww, wh)
-                            ctx.strokeStyle = 'rgba(210,230,255,0.4)'; ctx.lineWidth = 1
-                            ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.42, wy + wh * 0.62); ctx.lineTo(wx + ww * 0.18, wy + wh); ctx.stroke()
-                            continue
-                        }
-                        const flick = Math.sin(gs.tick / 60 * 2.2 + win.ph) > -0.85
-                        if (win.lit && flick) {
-                            ctx.fillStyle = win.warm ? 'rgba(255,209,102,0.92)' : 'rgba(140,200,255,0.9)'
-                            ctx.fillRect(wx, wy, ww, wh)
-                        } else {
-                            ctx.fillStyle = 'rgba(10,12,22,0.85)'; ctx.fillRect(wx, wy, ww, wh)
-                        }
+                        windowPane(ctx, win, wx, wy, ww, wh, gs.tick)
                     }
                 }
                 // floor separation line
@@ -259,39 +345,48 @@ export function drawBuildings(ctx, gs, jit) {
         g.addColorStop(1, `rgb(${22 + hurt * 6},${18 + hurt * 4},${30 + hurt * 8})`)
         ctx.fillStyle = g; ctx.fillRect(x, y, b.w, drawH)
         masonry(ctx, x, y, b.w, drawH, b.x)
+        // grime streaks — weathered runs below the ledges, seeded per tower
+        ctx.fillStyle = 'rgba(0,0,0,0.16)'
+        for (let i = 0; i < 4; i++) {
+            const gx = x + 4 + h01(b.x + 41 + i * 17) * (b.w - 10)
+            const gy = y + h01(b.x + 53 + i * 29) * drawH * 0.55
+            ctx.fillRect(gx, gy, 2, 18 + h01(b.x + 67 + i * 7) * 46)
+        }
+        // ledge bands every fourth floor — horizontal breaks in the facade
+        const chF = b.h / (b.rows + 1)
+        for (let r = 4; r < b.rows; r += 4) {
+            const ly = y + chF * r
+            ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(x - 1, ly, b.w + 2, 2)
+            ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(x - 1, ly + 2, b.w + 2, 1)
+        }
+        entrance(ctx, x, b, P)
+        // dusk sky-light falling on the upper facade
+        const sg = ctx.createLinearGradient(x, y, x, y + drawH * 0.3)
+        sg.addColorStop(0, 'rgba(255,170,110,0.09)')
+        sg.addColorStop(1, 'rgba(255,170,110,0)')
+        ctx.fillStyle = sg; ctx.fillRect(x, y, b.w, drawH * 0.3)
         ctx.fillStyle = 'rgba(0,0,0,0.22)'
         ctx.fillRect(x, y, 2, drawH)
-        ctx.fillStyle = hurt > 0.5 ? '#ff5470' : P.edge
-        ctx.fillRect(x - 2, y - 4, b.w + 4, 5)
+        ctx.fillStyle = 'rgba(255,190,120,0.10)'
+        ctx.fillRect(x + b.w - 5, y, 2, drawH)
         ctx.fillStyle = 'rgba(255,255,255,0.22)'
         ctx.fillRect(x + b.w - 3, y, 3, drawH)
+        roofClutter(ctx, x, y, b, b.x)
+        ctx.fillStyle = hurt > 0.5 ? '#ff5470' : P.edge
+        ctx.fillRect(x - 2, y - 4, b.w + 4, 5)
         if (b.h > 260) {
             ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2
-            ctx.beginPath(); ctx.moveTo(x + b.w * 0.5, y - 4); ctx.lineTo(x + b.w * 0.5, y - 30); ctx.stroke()
-            ctx.fillStyle = '#ff5470'; ctx.beginPath(); ctx.arc(x + b.w * 0.5, y - 32, 3, 0, 6.28); ctx.fill()
+            ctx.beginPath(); ctx.moveTo(x + b.w * 0.5, y - 8); ctx.lineTo(x + b.w * 0.5, y - 34); ctx.stroke()
+            ctx.fillStyle = '#ff5470'; ctx.beginPath(); ctx.arc(x + b.w * 0.5, y - 36, 3, 0, 6.28); ctx.fill()
         }
-        const cw = b.w / (b.cols + 1), ch = b.h / (b.rows + 1)
+        const cw = b.w / (b.cols + 1), ch = chF
         for (let r = 0; r < b.rows; r++) {
             for (let c = 0; c < b.cols; c++) {
                 const wy = y + ch * (r + 1) - ch * 0.26
                 if (wy + ch * 0.5 > y + drawH) continue
                 const win = b.wins[r * b.cols + c]
                 const wx = x + cw * (c + 1) - cw * 0.28, ww = cw * 0.56, wh = ch * 0.5
-                if (win.shattered) {
-                    ctx.fillStyle = '#04060d'; ctx.fillRect(wx, wy, ww, wh)
-                    ctx.strokeStyle = 'rgba(210,230,255,0.4)'; ctx.lineWidth = 1
-                    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.42, wy + wh * 0.62); ctx.lineTo(wx + ww * 0.18, wy + wh); ctx.stroke()
-                    ctx.beginPath(); ctx.moveTo(wx + ww, wy + wh * 0.3); ctx.lineTo(wx + ww * 0.55, wy + wh * 0.5); ctx.stroke()
-                    continue
-                }
-                const flick = Math.sin(gs.tick / 60 * 2.2 + win.ph) > -0.85
-                if (win.lit && flick) {
-                    ctx.fillStyle = win.warm ? 'rgba(255,209,102,0.92)' : 'rgba(140,200,255,0.9)'
-                    ctx.fillRect(wx, wy, ww, wh)
-                    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(wx, wy, ww, 2)
-                } else {
-                    ctx.fillStyle = 'rgba(10,12,22,0.85)'; ctx.fillRect(wx, wy, ww, wh)
-                }
+                windowPane(ctx, win, wx, wy, ww, wh, gs.tick)
             }
         }
         if (hurt > 0.2) {
