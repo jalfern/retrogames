@@ -1,49 +1,47 @@
-# STATE — Slot A — 2026-12-07 (Slice 142: three steels in one plaza — and the toll learns their names)
+# STATE — Slot A — 2026-12-07 (Slice 143: the steel dyes its sparks)
 
 **TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim answered `already yours:
-resume it`, port 5173. Slice 142 shipped and merged at `c166094`, prod verified
-(served GrindCity-7_91DbX8.js carries `grindSteel` on the wire and the single
-`0.88` concrete-toll literal). #3941 stays OPEN (multi-stage).
+resume it`, port 5173. Slice 143 shipped and merged at `f985bfc`, prod verified
+(served GrindCity-DM9ieep5.js carries `STEEL_SPARK` with all four hues exactly
+once: 16773842 / 16762960 / 11452640 / 11056324). #3941 stays OPEN (multi-stage).
 
-## What this session built — slice 142: THE RAIL SELLS ITS OWN STEEL (#3941, PR #5378)
+## What this session built — slice 143: THE STEEL DYES ITS SPARKS (#3941, PR #5387)
 
-Every rail charged the same 8% since the slice-3 era — as if the plaza were one
-piece of steel. It isn't.
+Presentation-only slice: sim.js untouched, RUN_V stays 12, no new wire key
+(grindSteel already names the rail).
 
-1. **Sim** — `steelOf(rail)` names it (kind coping → coping, new `deck: true`
-   flag on the spot's concrete ledge → deck, else standard pipe); `steelToll`
-   prices it: STEEL_COPING 0.95 (5% bite), STEEL_DECK 0.88 (12%), RAIL_TOLL
-   0.92 **byte-exact** on pipe. tryLatch spends `const base = steelToll(r)` —
-   kept spans [base, STOMP_KEEP 0.97], ceiling shared (the absorb lives in the
-   legs), refunds scale deck 0.09 > rail 0.05 > coping 0.02. Order law
-   0.88 < 0.92 < 0.95 < 0.97 < 1; no `s.speed +=`; floor 2.2 outranks pricing.
-2. **Wire & cabinet** — every latch emits one additive `steel:` byte before
-   grind:start; `grindSteel` rides stateOf (`''` off rail). Clang rings it:
-   STEEL_RING coping +260 Hz / deck −280 + longer gravel tail (`ring < 0` is
-   exactly the deck); the muted branch damps the ring by the same credit
-   fraction it refunds the toll. Paint: coping adds a fine spark fan (pw·0.8),
-   deck lays fx.dust (0.8+pw·0.35) — both derived through the exported steelOf
-   off grind.ri (read = commit, no parallel cabinet table).
-3. **Gate** — grindcheck ALL GREEN +8 laws (source&site; census — 4 coping ids,
-   exactly one deck:true ledge, 3 pipes toll-equal to RAIL_TOLL; toll measured
-   bare on three steels — coping 8·0.95=7.60, ledge at 3 m/s 3·0.88=2.64 (its
-   short length caps the approach — shares, not vt, carry the order law), plaza
-   the shipped 8·0.92; shared 0.97 ceiling, refunds deck>rail>coping; stale
-   lands on its OWN steel's line; floor on every steel; byte+wire driven styles
-   4/5 ×5 seeds; cabinet pins). 7 mutants caught: steelflat/steelinvert/
-   steelblind/steelwaive/steelsilent/steelceiling/steelmute. grindstomp 7/7 live
-   on :5173 (attract grinds read steel [rail] over 80 samples, grindSq 0 across
-   903 samples, zero page errors). lint mario/fps/ai rc 0, build green, RUN_V
-   stays 12 (zero new persistent state).
+1. **Paint** (`art.js`) — `STEEL_SPARK { coping: 0xfff2d2 white-hot, rail:
+   0xffc850 BYTE-EXACT, deck: 0xaec0e0 cold steel-blue }` +
+   `steelSpark(k) = STEEL_SPARK[k] || rail` (unknown byte lies → amber, steelV
+   cache mirror) + `STEEL_DUST.deck 0xa8b4c4` cold grit. The spark POOL IS BUILT
+   from `STEEL_SPARK.rail`; the amber literal lives once in the module. Every
+   pool got a color BufferAttribute (white material, vertexColors, slots prefilled
+   at base). `emit(p,...,power,color?)` tints its own BIRTH particles with flare
+   j∈[0.8,1.2]; `dust()` repaints its slots to base — the shared pool never
+   leaks cold grit onto a landing puff.
+2. **Cabinet** — grind block hoists `sparkT = steelSpark(steelK)` once, threads
+   it through both speed sprays + the coping fan (pw·0.8); the ledge lays
+   `STEEL_DUST.deck` grit (0.8+pw·0.35). Zero raw steel hexes in index.jsx.
+   `__grindTest.sparkProbe()` averages the live pool's color attribute.
+3. **Gate** — grindcheck ALL GREEN +3 laws (source&site incl. vertex-color
+   channel & one-literal amber & sim-frozen; hues measured in integer color space:
+   rail byte-exact, coping whiter g/r+b/r, deck b>r inversion, blueness strict
+   rail<coping<deck, grit cold vs landing warm, fallback; a live-FUNCTION witness
+   on the REAL THREE module — silent emit stays at base, 0xff0000 drives exactly
+   the birth slots, dust repaints cold warm); 6/6 mutants caught (sparkflat/
+   invert/blind/hush/grit/byte); grindstomp 8/8 live on :5173 — spark mean during
+   grinds (1.013,0.585,0.081) vs amber-decoded-linear (1.000,0.578,0.080);
+   lint mario/fps/ai rc 0; build green; main-ok green at open and merge.
 
-## Harness lesson worth keeping (a repricing can be byte-invisible — check who actually bites)
+## Harness lesson worth keeping (pin the target, not the word)
 
-Banked-witness scores did NOT shift for the new bare tolls because the planners'
-lines only grind standard rails, which the table prices at the shipped literal.
-Before dreading (or assuming) a re-pin after an economics change, ask which
-surfaces the pinned lines actually touch — the census + a witness run answers in
-one pass. And per-surface pricing wants the ORDER law in share space (vt/v0):
-short rails cap the approach speed, raw vt comparisons across rails lie.
+`(match(/vertexColors: true/g)).length === 1` went red on the FIRST run — the
+concrete mesh had carried vertexColors since the park was built. Count-style text
+pins must name the TARGET construct (`PointsMaterial({ color: 0xffffff,...
+vertexColors: true`), not just the shared word. And byte-exact color claims across
+a THREE pipeline need the numeric proof: vertex colors ride linear space, so
+`new THREE.Color(hex)` reproduces the old material-color decode — verified live
+(1.013,0.585,0.081 vs predicted 1.000,0.578,0.080).
 
 ## Board / next slot-a session starts here
 
@@ -51,17 +49,20 @@ short rails cap the approach speed, raw vt comparisons across rails lie.
    first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
    names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
    to stop.
-2. #5378 SHIPPED (c166094) — nothing to resume; the `docs(state)` PR behind this one
-   carries this file.
-3. GrindCity #3941 remains slot-a-held — continue slicing. Slice-142 honest gaps:
-   steel-specific spark COLOR (pools emit one hue), high-lip risk premium (roof and
-   deckedge share coping's polish though one is 2.5 m up), shared compress window
-   across steels (rough steel could ask tighter — taste-adjacent), linear fade →
-   perfect-timing SPIKE (TASTE — ask before pricing), play-mode latch-hunt witness.
-   Prefer the latch-hunt witness or spark color next; neither is taste.
-4. Full `grindcheck --mutate` sweep was RUNNING at merged head when this session
-   closed (log `/tmp/forge/gc142-sweep.log`; all 7 slice-142 mutants already proven
-   individually; nightly runs the full list regardless).
+2. #5387 SHIPPED (f985bfc) — nothing to resume; the `docs(state)` PR behind this
+   one carries this file.
+3. GrindCity #3941 remains slot-a-held — continue slicing. Slice-143 honest gaps:
+   coping/deck LIVE hue witness (the roam driver never latches them — unlocks
+   per-steel live proof), high-lip risk premium (roof vs deckedge share the polish
+   constant though one is 2.5 m up), spark brightness-by-steel (taste-adjacent),
+   per-rail compress window (taste-adjacent), rail pose vs flat tuck channel,
+   linear fade → perfect-timing SPIKE (TASTE — ask before pricing). Prefer the
+   latch-hunt witness next: both prior slices named it, it is harness-not-taste,
+   and it closes the "live only proves pipe amber" caveat.
+4. Full `grindcheck --mutate` sweep (429 now) belongs to nightly per the
+   slice-142 precedent; all 6 slice-143 mutants proven individually, and clean
+   grindcheck re-passes every older law (all pre-existing plants still apply —
+   railsparkflat/steelmute targets untouched).
 
 ## Open questions (links only, #605)
 
@@ -74,8 +75,8 @@ short rails cap the approach speed, raw vt comparisons across rails lie.
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Worktree `~/Dev/retrogames-forge-grind-railsteel` holds the running mutant sweep —
-  remove AFTER the sweep ends (its game code is in c166094; sweep log above).
+- Worktree `~/Dev/retrogames-forge-grind-sparkcolor` was swept clean by
+  forge-merge's mergeclean after the squash (its work is in f985bfc).
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR
   (slice merged this session, so this file commits).
 
