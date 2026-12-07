@@ -86,9 +86,9 @@ const MystGame = () => {
     const scene = new THREE.Scene()
     scene.fog = new THREE.Fog(0x0a0a12, 60, 700)
     const camera = new THREE.PerspectiveCamera(72, VW / VH, 0.1, 2000)
-    scene.add(new THREE.HemisphereLight(0xcfd8e8, 0x2a2418, 0.9))
+    scene.add(new THREE.HemisphereLight(0xcfd8e8, 0x2a2418, 1.05))
     const sun = new THREE.DirectionalLight(0xffe8c8, 1.1)
-    sun.position.set(-40, 60, 30)
+    sun.position.set(-38, 54, -26) // rest pose of the yaw-aware key light (#5429, see SUN_OFF)
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.camera.left = -36; sun.shadow.camera.right = 36
@@ -96,7 +96,22 @@ const MystGame = () => {
     sun.shadow.camera.near = 1; sun.shadow.camera.far = 200
     sun.shadow.bias = -0.0007
     scene.add(sun); scene.add(sun.target)
-    const SUN_OFF = new THREE.Vector3(-38, 54, 26)
+    // #5429 — the key light rides over the player's shoulder. The old fixed
+    // world offset (-38, 54, +26) sat IN FRONT of the view at every node, so
+    // the facades the player looks at saw N·L < 0: zero direct sun, only the
+    // dim hemisphere fill on dark stone (measured ≈31/255 — the near-black
+    // architecture of the art pass). SUN_OFF is now camera-local (right, up,
+    // BEHIND the look direction) and rotated by the node's yaw in placeSun,
+    // so every node sun-lights the facades it shows.
+    const SUN_OFF = new THREE.Vector3(38, 54, 26) // camera-local: right, up, behind
+    const SUN_UP = new THREE.Vector3(0, 1, 0)
+    const _sunOff = new THREE.Vector3()
+    const placeSun = (id) => {
+      const yaw = Math.PI + THREE.MathUtils.degToRad(NODES[id || gs.node].yaw)
+      _sunOff.copy(SUN_OFF).applyAxisAngle(SUN_UP, yaw)
+      sun.position.copy(camera.position).add(_sunOff)
+      sun.target.position.copy(camera.position)
+    }
     const STORM_COL = new THREE.Color(STORM.color[0], STORM.color[1], STORM.color[2])
 
     const { root, hot, anim, mech } = buildWorld(NODE_IDS)
@@ -126,8 +141,7 @@ const MystGame = () => {
     const gotoNode = (id) => {
       const i = NODE_IX[id]
       camera.position.set(i * GAP + NODES[id].pos[0], NODES[id].pos[1], NODES[id].pos[2])
-      sun.position.copy(camera.position).add(SUN_OFF)
-      sun.target.position.copy(camera.position)
+      placeSun(id)
       const at = atmosphere(id)
       scene.fog.color.set(at.fog.color); scene.fog.near = at.fog.near; scene.fog.far = at.fog.far
       sun.color.set(at.sun.color); sun.intensity = at.sun.i
@@ -463,8 +477,7 @@ const MystGame = () => {
           for (const e of rr.events) { if (e === 'endSurface') fadeDir = 1; sfx(e) }
           const yy = NODES[gs.node].pos[1] + rocketH(gs.ride, gs.rideT)
           camera.position.y = yy
-          sun.position.copy(camera.position).add(SUN_OFF)
-          sun.target.position.copy(camera.position)
+          placeSun()
           const dk = darkAt(gs.ride, gs.rideT)
           scene.fog.color.copy(SILO_FOG.clone().lerp(SPACE_FOG, dk))
           scene.fog.far = 640 - 380 * dk
@@ -548,8 +561,7 @@ const MystGame = () => {
           const fr = shipFloat(wt, 'stoneDeck')
           camera.position.y = NODES.stoneDeck.pos[1] + fr.heave
           camera.rotation.z = fr.roll * SHIP_ROCK.camGain
-          sun.position.copy(camera.position).add(SUN_OFF)
-          sun.target.position.copy(camera.position)
+          placeSun()
         } else if (camera.rotation.z !== 0) {
           camera.rotation.z = 0
         }
