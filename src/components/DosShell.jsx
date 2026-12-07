@@ -45,6 +45,30 @@ export const SHEET_KEYS = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789').split('')
 
 const letterKeyCode = (ch) => ch.toUpperCase().charCodeAt(0)
 
+// #5334 — deterministic ambient dust for the cold-boot card. Fixed seed so the
+// card reads the same on every visit (no Math.random churn on re-render); the
+// specks are purely decorative (pointer-events none, behind the content).
+const BOOT_DUST = (() => {
+  let s = 0x53a17
+  const rand = () => { // mulberry32
+    s |= 0; s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const warm = ['214,171,113', '238,220,186', '201,168,255']
+  return Array.from({ length: 40 }, (_, i) => ({
+    left: 4 + rand() * 92,                   // % across the card
+    top: 10 + rand() * 82,                    // % down the card (below the header band)
+    size: 1.2 + rand() * 2.2,                 // px
+    o: 0.26 + rand() * 0.55,                  // peak opacity
+    drift: 8 + rand() * 12,                   // px of upward drift per cycle
+    dur: 7 + rand() * 7,                      // s per cycle
+    delay: -rand() * 14,                      // s, staggered start
+    color: warm[i % 3],
+  }))
+})()
+
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -357,6 +381,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
         @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
         @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(${accent.glow},.34), 0 0 44px rgba(${accent.glow},.14) } 50% { text-shadow: 0 0 24px rgba(${accent.glow},.5), 0 0 64px rgba(${accent.glow},.2) } }
+        /* Cold-boot dust (#5334): the card used to read as a sparse centered card on
+           a flat black void — at cabinet scale the bands above/below the content
+           were dead. A slow-drifting speck layer fills the void with life: the
+           machine waiting to wake reads as a machine, not a card on void (ART.md
+           §3, texture not flat fills). No fake percentage, no signal faked — just
+           ambient drift, motion-safe. */
+        @keyframes dos-dust { 0%, 100% { transform: translateY(0); opacity: var(--dust-o, .5) } 50% { transform: translateY(calc(-1 * var(--dust-y, 12px))); opacity: calc(var(--dust-o, .5) * 0.3) } }
+        @media (prefers-reduced-motion: reduce) { .dos-dust { animation: none !important; opacity: var(--dust-o, .5) !important; } }
         /* Keycap machining (#4379): the pad was flat fills — a box on a box with
            0 depth. The card already speaks CRT-glass (#4130 vignette + scanlines);
            the keys now get the same treatment: top-light sheen, dark bottom edge,
@@ -530,7 +562,32 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
             {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.22) 0%, rgba(214,171,113,0.075) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 90px rgba(0,0,0,0.75)' }}>
+                {/* Cold-boot dust (#5334): ambient specks behind the content —
+                    the card fills its void instead of reading as a card on black. */}
+                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+                  {BOOT_DUST.map((d, i) => (
+                    <span
+                      key={i}
+                      className="dos-dust"
+                      style={{
+                        position: 'absolute',
+                        left: `${d.left}%`,
+                        top: `${d.top}%`,
+                        width: d.size,
+                        height: d.size,
+                        borderRadius: '50%',
+                        background: `rgba(${d.color},1)`,
+                        boxShadow: `0 0 4px rgba(${d.color},0.9)`,
+                        '--dust-o': d.o,
+                        '--dust-y': `${d.drift}px`,
+                        opacity: d.o,
+                        animation: `dos-dust ${d.dur}s ease-in-out infinite`,
+                        animationDelay: `${d.delay}s`,
+                      }}
+                    />
+                  ))}
+                </div>
                 <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#a89a7d', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                 <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
