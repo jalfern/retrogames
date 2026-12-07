@@ -16,6 +16,7 @@ import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/Joust/attract.js'
+import { stoneCarve } from '../src/games/Joust/art.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -533,8 +534,52 @@ const ATTRACT = {
     r.check('the demo dims behind the attract text', !!dim && Number(dim[1]) >= 40, dim ? dim[0] : 'no scrim')
 }
 
+// ------------------------------------------- carved rock, not girder (#5200) ----
+// The floating ledges read as steel girders: machined straight cap, one
+// full-height vertical mortar per tile, symmetric rivet dots, a 16px repeat.
+// stoneCarve is pure of the canvas, so the carve is audited here in Node the
+// same way the sim is: chip notch real but cap dominant, seam stepped (no
+// column ever carries four or more rows), strata broken, glints asymmetric,
+// every tile position carved differently, and the renderer must feed the tile
+// index in. Prove-it-can-fail: --mutate-girder-seam straightens the seam,
+// --mutate-stamp seeds every tile alike, --mutate-nocap zeroes the chip.
+{
+    let capBad = 0, seamBad = 0, strataBad = 0, glintBad = 0, detBad = 0
+    const seen = new Set()
+    for (let ti = 0; ti < 16; ti++) {
+        const c = stoneCarve(ti)
+        if (JSON.stringify(stoneCarve(ti)) !== JSON.stringify(c)) detBad++
+        seen.add(JSON.stringify(c))
+        const [n0, n1] = c.cap.notch
+        const chip = n1 - n0
+        if (chip < 2 || chip > 4 || n0 < 1 || n1 > 15 || 16 - chip < 12) capBad++
+        const cols = {}
+        for (const [sx] of c.seam) cols[sx] = (cols[sx] || 0) + 1
+        if (Object.values(cols).some((n) => n >= 4)) seamBad++
+        const [g0, g1] = c.strata.gap
+        if (g1 - g0 < 2 || g0 < 1 || c.strata.row < 2 || c.strata.row > 5) strataBad++
+        // a rivet pair mirrors across the tile centre on one row; the glints
+        // sit in different bands, so that symmetry is the tell to forbid
+        const [ga, gb] = c.glints
+        if (c.glints.length < 2 || (ga[0] + gb[0] === 15 && ga[1] === gb[1])) glintBad++
+    }
+    r.check('every ledge cap carries a real chip notch, cap still dominant', capBad === 0, `${capBad}/16 bad`)
+    r.check('no full-height vertical mortar seam (the girder tell)', seamBad === 0, `${seamBad}/16 bad`)
+    r.check('the strata line is broken and sits inside the slab', strataBad === 0, `${strataBad}/16 bad`)
+    r.check('the mineral glints are not a symmetric rivet pair', glintBad === 0, `${glintBad}/16 bad`)
+    r.check('the carve is deterministic per tile index', detBad === 0, `${detBad}/16`)
+    r.check('tile carves vary by position (no 16px stamp repeat)', seen.size >= 14, `${seen.size}/16 distinct`)
+    const jsx = readFileSync('src/games/Joust/index.jsx', 'utf8')
+    r.check('renderer feeds the tile index into the carve', jsx.includes('stoneTile(crumbled, heat, x >> 4)'))
+    const artSrc = readFileSync('src/games/Joust/art.js', 'utf8')
+    r.check('stoneTile draws from stoneCarve', artSrc.includes('const c = stoneCarve(ti)'))
+}
+
 if (process.argv.includes('--mutate')) {
     const MUTANTS = [
+        ['#5200 the seam reverts to a straight full-height mortar (girder)', 'src/games/Joust/art.js', 'const seam = [[seamC, 2], [seamC, 3], [seamC + seamStep, 4], [seamC + seamStep, 5], [seamC, 6]]', 'const seam = [[seamC, 2], [seamC, 3], [seamC, 4], [seamC, 5], [seamC, 6]]'],
+        ['#5200 every tile stamps the same carve', 'src/games/Joust/art.js', 'let s = (Math.imul(ti + 1, 2654435761) >>> 16) >>> 0', 'let s = (Math.imul(1, 2654435761) >>> 16) >>> 0'],
+        ['#5200 the cap notch is zeroed (machined straight cap)', 'src/games/Joust/art.js', 'const nw = 2 + rnd(3)', 'const nw = 0'],
         ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={MESSAGES}', 'messages={[MESSAGES[0]]}'],
         ['a second rules slot stacks over the demo', ATTRACT.JX, ATTRACT.STACK, `${ATTRACT.STACK}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
         ['the demo stops dimming', ATTRACT.JX, 'bg-black/55', 'bg-black/0'],
