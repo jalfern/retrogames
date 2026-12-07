@@ -1114,6 +1114,11 @@ export const GAMES = [
     {
         path: '/four-halls',
         pad: { layout: 'stick', buttons: [{ label: 'BOW', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #5332: the shared footer (JALFERN.COM + FOUR HALLS) printed over the
+        // narrator strip's row 2 — the lives dots and LVL n/4 at VH+27 were
+        // text-over-text. The game owns its bottom band (SmashTV #4361,
+        // Metroid-Lite #4269, Frogger #3436 precedent).
+        footer: 'none',
         builtBy: 'forge',
         added: '2026-10-15',
         component: FourHallsGame,
