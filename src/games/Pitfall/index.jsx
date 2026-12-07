@@ -157,6 +157,7 @@ const PitfallGame = () => {
             state: 'idle', // idle, run, jump, climb, swing, swim, ride, spin, stun, dead
             onGround: true,
             onLadder: false,
+            climbOn: null, // #5194 — which ladder-kind holds the climb (shaft vs ladder)
             vine: null,
             climbRiser: null, // #4995 — the cave riser Harry is climbing (terrain, not an object)
             rideOn: null, // the croc Harry is riding across the river (#4915)
@@ -937,7 +938,40 @@ const PitfallGame = () => {
             if (i === 0) return null
             const roomByte = getRoomByte(i)
             const sceneBits = (roomByte >> 3) & 0x07
-            if (sceneBits < 2) return null
+            // #5194 — pit rooms used to return null here ("their ladder is the
+            // connection"). But the wall band seals its pocket from BOTH sides,
+            // so a pit room's cave floor is two pockets and the ladder stands in
+            // only one of them; falls and ±3 hops land in the other, and hops
+            // between pit rooms could cycle (246↔249) with the ladder forever
+            // behind a wall — a soft-lock. The original kept its promise that
+            // every drop has a way up, so the ladder-less pocket gets a shaft:
+            // same hash family, same exit-never-entrance law (#5198 intact),
+            // placed inside the pocket, banned clear of the hole patterns, the
+            // room's surface spawns and its risers, with an edge slot as the
+            // last resort so a pit-room pocket is never without an exit.
+            if (sceneBits < 2) {
+                const wallLeft = !(roomByte & 0x80) // wall at 350 → ladder sits east
+                const lo = wallLeft ? 40 : 510
+                const hi = wallLeft ? 290 : 760
+                const pBans = []
+                const holes = sceneBits === 1 ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
+                holes.forEach(([a, b]) => pBans.push([a - 20, b + 20]))
+                const pBits = roomByte & 0x07
+                if (pBits <= 5) [[600], [500, 580], [350, 650], [300, 500, 700], [500], [300, 500, 700]][pBits].forEach((x) => pBans.push([x - 35, x + 35]))
+                else if (pBits === 6) pBans.push([465, 535]) // fire
+                else pBans.push([415, 485]) // snake
+                for (const l of caveLedges(i)) {
+                    const rx = l.riser === 'w' ? l.x : l.x + l.w
+                    pBans.push([rx - 30, rx + 30])
+                }
+                const cols = Math.floor((hi - lo) / 20) + 1
+                const pPh = (Math.imul(i + 1, 2654435761) >>> 0) % cols
+                for (let k = 0; k < cols; k++) {
+                    const x = lo + ((pPh + k) % cols) * 20
+                    if (pBans.every(([a, b]) => x < a || x > b)) return x
+                }
+                return wallLeft ? 40 : 760 // the last-resort slot is clear of every ban by construction
+            }
             const ban = (x, m) => bans.push([x - m, x + m])
             const bans = []
             if (sceneBits === 2 || sceneBits === 6) ban(400, 140) // tar 300–500 +40
@@ -1146,6 +1180,7 @@ const PitfallGame = () => {
 
             caveLedgesArr = caveLedges(index) // #4995 — the new screen's shelves
             player.climbRiser = null // #4995 — a riser never carries across screens
+            player.climbOn = null // #5194 — with new objects, no climb carries over
             const sx = shaftX(index) // #5198 — this screen's shaft up to the jungle
             if (sx !== null) objects.push({ type: 'shaft', x: sx })
             activeObjects = objects
@@ -1263,6 +1298,7 @@ const PitfallGame = () => {
             player.vine = null
             player.rideOn = null
             player.climbRiser = null // #4995 — a fresh run never starts on a riser
+            player.climbOn = null // #5194 — same for climb ownership
             player.sinkT = 0 // #4943 — new run, dry feet
             player.reachT = 0 // #5069 — fresh run, arms down (a stale pose could
             //                        outlive the reset and flash on the first jump)
@@ -1953,6 +1989,7 @@ const PitfallGame = () => {
                     if (Math.abs(player.x - obj.x) < 15 && (keys.ArrowUp || keys.ArrowDown || player.onLadder)) {
                         player.state = 'climb'
                         player.onLadder = true
+                        player.climbOn = obj // #5194 — this kind owns the climb now
                         player.onGround = false
                         player.vx = 0; player.vy = 0
                         player.x = obj.x
@@ -1994,6 +2031,7 @@ const PitfallGame = () => {
                     if (Math.abs(player.x - obj.x) < 15 && grabbable) {
                         player.state = 'climb'
                         player.onLadder = true
+                        player.climbOn = obj // #5194 — this kind owns the climb now
                         player.onGround = false
                         player.vx = 0; player.vy = 0
                         player.x = obj.x
@@ -2037,6 +2075,7 @@ const PitfallGame = () => {
                     if (Math.abs(player.x - obj.x) < 15 && grabbable) {
                         player.state = 'climb'
                         player.onLadder = true
+                        player.climbOn = obj // #5194 — this kind owns the climb now
                         player.onGround = false
                         player.vx = 0; player.vy = 0
                         player.x = obj.x
@@ -2074,6 +2113,7 @@ const PitfallGame = () => {
                         if (keys.ArrowDown || keys.ArrowUp || player.onLadder) {
                             player.state = 'climb'
                             player.onLadder = true
+                            player.climbOn = obj // #5194 — this kind owns the climb now
                             player.onGround = false
                             player.vx = 0; player.vy = 0
                             player.x = obj.x
@@ -2103,7 +2143,10 @@ const PitfallGame = () => {
                                 player.onGround = true; player.state = 'idle'
                             }
                         }
-                    } else if (player.onLadder) {
+                    } else if (player.onLadder && player.climbOn === obj) {
+                        // #5194 — releases only ITS OWN climb: a shaft climber
+                        // in this same room (pit rooms now carry both) must not
+                        // be knocked off at the shaft's first tick past 530.
                         player.onLadder = false; player.onGround = false; player.state = 'jump'
                     }
                 }
@@ -3431,6 +3474,7 @@ const PitfallGame = () => {
                     player.onGround = true; player.state = 'idle'
                     player.onLadder = false
                     player.climbRiser = null // #4995 — a warp never leaves Harry mid-climb
+                    player.climbOn = null // #5194 — nor mid-a-ladder
                     return { x: player.x, y: player.y }
                 },
                 // DEV-only: pin a croc's phase for the river gates (#4915) — the
