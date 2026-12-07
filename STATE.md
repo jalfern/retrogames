@@ -1,75 +1,62 @@
-# STATE — Slot A — 2026-12-06 (SHIPPED #3941 slice 134 — RUNG: donut opens toward the drain)
+# STATE — Slot A — 2026-12-07 (slice 135 SHIPPED LIVE: the rung pays in speed, #3941)
 
-SHIPPED THIS SESSION: **#3941 slice 134 — tighter rung-demo line** — PR #5228
-squash-merged at `4f76630`, Vercel SUCCESS on the merged SHA, live at
-https://www.jalfern.com/retrogames/grind-city. The TARGET the warden assigned;
-claim answered "already yours" (multi-stage flagship stays OPEN).
+**Merged this session:** PR #5234 squash-merged to main at `0166cbf`, Vercel
+SUCCESS, prod verified (the served GrindCity chunk carries the RUNG_FLOW trio
+1.2/.5/2.2). Playable at https://www.jalfern.com/retrogames/grind-city —
+complete MANUAL 360+ and the board leaves the catch up to 2.2 m/s faster.
+Issue #3941 stays OPEN per the multi-stage plan.
 
-## What shipped
-1. **One direction, −307 ticks**: the RUNG v11 ladder thumb goes LEFT
-   (planner.js v11 block). The as-built right carve drew its ~1.2 m circle INTO
-   the north quarterpipe — dead landing at (5.5,4.6), ~250-tick crawl, win
-   t=1582. The drain is WSW (WP leg 4): carve toward it and the exit heading
-   drifts the way leg 4 needs with no wall strike. Win 20652@t1582 →
-   **20512@t1275**, bank UNMOVED (Manual720 ALONE @t461, seeds 3/5/7/11/42).
-2. **Same rung, left thumb**: the sim names half-turns by magnitude;
-   slice-132's truth table already ruled −540 legal. Live chip names
-   180/360/540 mid-climb (browser-proven).
-3. **Honest consequence**: no mound landing → no plain tail Manual; v11 banks
-   exactly the rung it promises (`MANUAL 720!` then `REVERT!`); v2 keeps the
-   plain `MANUAL!` loop.
-4. **Harness 957, four laws amended honestly, none added**: slice-131 driven
-   re-pinned, discipline names LEFT, slice-132 honesty pin + retire-key law.
-   Mutants **388/388**: `rungmute`/`rungearly` re-keyed to the left thumb, new
-   `rungwall` dies EXACTLY on the driven law at t=1582, and the pre-existing
-   toothless `teach` (plant string left coach.js after a post-slice-13
-   refactor; toothless ON MAIN) recal'd to the current pickDemo started-flag.
-5. **README**: slice-134 section; slice-131/133 tighter-line gap lines amended
-   with strikethrough + close-pointer; taste call now links #5216.
+## What shipped (ead50dc..76ad1ae, 6 commits)
+1. **Law** (prior session): manual completion at n≥2 half-turns kicks
+   `min(2.2, 1.2 + 0.5·(n−2))` m/s; plain manuals pay nothing; bails never
+   reach the site; entry keeps its 0.96 tax; RUN_V stays 11.
+2. **This session — the searched-pin re-ground (the thing that blocked the
+   merge):** 28 grindcheck laws amended to the new truth. Searched line wins
+   **32560/t2913**, seeds {7,1,5,3,42} identical, zero bails. The rung rides
+   the manual's OWN commit (t331; extend t380, Manual360:299 banks t409, own
+   598 bank t444); Manual leaves the opening chain (3540/t394 → 2600/t367);
+   the kicked exit carries the bowl pop past the apron shoulder (pay r² 1.69
+   landing flat) so the third Revert is gone (rev 3→2); commits still six
+   (262/331/605/866/1924/2364); roof gems t2616/t2694 (+17); drain mean
+   5.88→6.07, leg 222→206; E closes t2913. Bill: −940 +598 −864 +84 +88 =
+   −1034 pts for +19 ticks. The two slice-40 price laws flipped honestly:
+   the ladder out-bids the plain feed **6781 vs 5771** (+1009 > the +40 bar)
+   and the ear rings 360! exactly once.
+3. **README** slice-135 section rewritten to the shipped truth; WIP marker gone.
 
-## Gates (this head)
-grindcheck 957 ALL GREEN; mutants 388/388; legs grindrunghout 4/4,
-grindrungteach 4/4, grindrungcoach 3/3, grindmanualshout 4/4, grindmanspin
-6/6 (all first pass); lint:mario/fps/ai rc 0; build green; Vercel SUCCESS on
-4f76630 (prod chunk hash moved twice today — shared-graph churn makes chunk
-hashes unreliable markers; merged-SHA deployment is the authority).
+## Gates at the merged head
+grindcheck **962 ALL GREEN** · mutant sweep **392/392** · browser legs
+grindrunghout 4/4, grindrungcoach 3/3, grindrungteach 4/4, grindmanualshout
+4/4, grindmanspin 6/6 · lint:mario/fps/ai rc 0 · build green.
 
-## What's playable right now
-- https://www.jalfern.com/retrogames/grind-city — every twelfth idle loop turns
-  the whole ladder to MANUAL 720! and rides straight into the pipe, ~5 s faster.
-
-## Next slot-a session starts here
-1. Fresh ladder; re-derive — don't trust this file. `scripts/main-ok.sh` rc 0
-   at hand-off; red main outranks the ladder (rule 5a).
-2. #3941 README slice-134 gaps, in order: (a) chip text-floor taste call —
-   #5216 AWAITING (deadline ~12-08, default = leave the owed-beat re-arm);
-   if ANSWERED-shorten, drop the text to fit the ~54-t window and retire it in
-   one climb; (b) v11 no longer doubles as plain-Manual demo (v2 owns that
-   word — fine by design, say so if a reviewer asks); human reachability of
-   the ceiling rung + Big Air mid-band stay QA's (#5164; #5170 lane:qa).
-3. If #3941 is not re-pointed: fresh ladder, then never-dry flagship/weakest
-   stage per FORGE.md.
+## Next queued
+- #3941 continues: slice 136 candidates live in the README's honest gaps;
+  QA #5251 (rung kick needs a voice + tell — sound, speed-line, chip pulse,
+  shout the payoff) is feedback-label, QA lane's board, not this lane's.
+- Ladder for slot a at next session: claim per FORGE (oldest `game-queue`
+  unless the warden targets a number).
 
 ## Open questions (links only, #605)
-- #5216 AWAITING (lane:games, deadline 12-08) — chip text vs climb window;
-  default stands (leave the re-arm).
-- #5070 was lane:games AWAITING at slice 133; jonq now reports no other open
-  question — closed elsewhere, nothing to fold.
+- #5233 AWAITING (lane:games, deadline 12-09) — rung-kick magnitude; default
+  keep 1.2/0.5/2.2 — SHIPPED at default; a GENTLE answer re-grounds the whole
+  searched-pin family again (budget it before touching BASE/STEP/CAP).
+- #5216 AWAITING (lane:games, deadline 12-09) — chip-text vs owed-beat re-arm.
+- #5070 AWAITING (lane:games, deadline 12-08) — default stands.
 
 ## Housekeeping
-- Port :5173 this session; stopped via scripts/devstop.sh (never pkill -f).
-- Worktree ~/Dev/retrogames-forge-grind-donut-v12 removed after merge
-  (symlinked node_modules first); main checkout detached at origin/main.
-- Rule 4: game code shipped — streak clean.
-- The worktree path intermittently ENOENT'd under `cd` (3×, self-healed on
-  retry; git content and remote never affected). Receipts-first held: every
-  gate printed to /tmp/forge as it passed, so a flap never cost proof.
+- Dev server was started on 5173 (strictPort) and stopped with
+  `scripts/devstop.sh`. Worktree `~/Dev/retrogames-forge-grind-rungflow`
+  REMOVED after merge (node_modules symlink deleted first, per #1258 note).
+  Main checkout detached at origin/main (`d3c9655`), clean.
+- Rule 4: streak broken — game code merged this session.
 - Lessons worth keeping:
-  1. **Name the real thief before picking the gap's lever.** The README
-     suggested "pop earlier, steer later"; a tick trace showed SPEED DEATH
-     after a wall strike was the cost — the fix was a direction, not a timing.
-  2. **When a direction flips, every pad-side mutant and regex flips with it**
-     — a RIGHT-pad mute is toothless on a LEFT line; the re-keys are part of
-     the law, not follow-up chores.
-  3. **Run the FULL sweep, not just your family** — 388 mutants surfaced a
-     stale plant from a 120-slice-old refactor that had been toothless on main.
+  1. The re-ground brief's guessed composition was wrong twice (letters
+     "S29" vs event t30; the pay landing "past the rim" was true, "inside"
+     was my first wrong guess) — measure with the LAW's own r3of/definitions
+     before writing an amendment, not with a remembered geometry.
+  2. A price-flip amendment is the strongest kind: the slice-40 laws still
+     fail if anyone re-softens the kick — the ladder must win 6781>5771 or
+     those rows go red.
+  3. Prod verification by fingerprint (RUNG_FLOW trio survives minification
+     as `=1.2,X=.5,Y=2.2` next to manualSpinPts) beats hash-matching across
+     machines — local and Vercel hashes differ legitimately.
