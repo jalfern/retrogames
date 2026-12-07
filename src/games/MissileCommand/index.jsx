@@ -44,6 +44,26 @@ const skyStars = (() => {
     }
     return stars
 })()
+
+// #5393 art pass — the ground is texture too (rule 3). GROUND_SPECK is seeded
+// once at module load (same discipline as skyStars): the band beneath the
+// yellow line must not read as a pure black void, and the sky above it must
+// not be re-randomized. Pure render — no dice, no sim state.
+const GROUND_SEED = 0x2b1d7e19
+const groundSpecks = (() => {
+    let s = GROUND_SEED >>> 0
+    const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
+    const arr = []
+    for (let i = 0; i < 110; i++) {
+        arr.push({
+            x: Math.round(rnd() * SCREEN_WIDTH),
+            y: GROUND_Y + 7 + Math.round(rnd() * 36),
+            w: rnd() < 0.6 ? 2 : 3,
+            a: 0.12 + rnd() * 0.18,
+        })
+    }
+    return arr
+})()
 let skyGrad = null
 const skyGradient = (ctx) => {
     if (!skyGrad) {
@@ -469,6 +489,20 @@ const MissileCommandGame = () => {
             }
             ctx.globalAlpha = 1
 
+            // #5393 — the ground band: a recessed dark strip + sparse grain
+            // under the yellow line, so the line reads as a soil lip, not a
+            // scanline floating over a void.
+            ctx.fillStyle = '#08080e'
+            ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, SCREEN_HEIGHT - GROUND_Y - 5)
+            ctx.fillStyle = '#151524'
+            ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, 2)
+            for (const sp of groundSpecks) {
+                ctx.globalAlpha = sp.a
+                ctx.fillStyle = '#8a8aa8'
+                ctx.fillRect(sp.x, sp.y, sp.w, 1)
+            }
+            ctx.globalAlpha = 1
+
             ctx.fillStyle = '#ffff00' // Yellow ground line
             ctx.fillRect(0, GROUND_Y, SCREEN_WIDTH, 5)
 
@@ -496,6 +530,16 @@ const MissileCommandGame = () => {
                     ctx.lineTo(c.x + 15, GROUND_Y - 10)
                     ctx.lineTo(c.x + 15, GROUND_Y)
                     ctx.fill()
+                    // #5393 — lit windows: the town reads as populated, not a
+                    // flat road sign. Warm for the hearth rooms, one cool
+                    // window for the spire edge — deterministic, fixed pattern.
+                    ctx.fillStyle = '#ffd23d'
+                    ctx.fillRect(c.x - 10, GROUND_Y - 4, 3, 2)
+                    ctx.fillRect(c.x - 3, GROUND_Y - 6, 3, 2)
+                    ctx.fillRect(c.x + 6, GROUND_Y - 4, 3, 2)
+                    ctx.fillStyle = '#9fd0ff'
+                    ctx.fillRect(c.x - 7, GROUND_Y - 7, 2, 2)
+                    ctx.fillStyle = '#0000ff'
                     if (fx) {
                         ctx.restore()
                         const rr = 8 + fx.t * 0.6
@@ -524,6 +568,16 @@ const MissileCommandGame = () => {
                     ctx.lineTo(s.x, GROUND_Y - 30)
                     ctx.lineTo(s.x + 20, GROUND_Y)
                     ctx.fill()
+                    // #5393 — inner shade: the grey triangle reads as a
+                    // volume (left face darker) rather than a flat silhouette.
+                    ctx.beginPath()
+                    ctx.moveTo(s.x - 20, GROUND_Y)
+                    ctx.lineTo(s.x, GROUND_Y - 30)
+                    ctx.lineTo(s.x, GROUND_Y)
+                    ctx.closePath()
+                    ctx.fillStyle = '#55565e'
+                    ctx.fill()
+                    ctx.fillStyle = '#aaaaaa'
 
                     ctx.fillStyle = '#ffffff'
                     for (let i2 = 0; i2 < s.ammo; i2++) {
