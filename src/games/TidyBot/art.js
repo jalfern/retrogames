@@ -193,18 +193,25 @@ const makeClassic = () => {
             ctx.fillStyle = '#8aa0ad'; ctx.fillRect(124, COUNTER.y + 6, 26, COUNTER.h - 12)
             ctx.fillStyle = '#c9d6de'; ctx.fillRect(126, COUNTER.y + 7, 8, 2)
             ctx.fillStyle = '#66727c'; ctx.fillRect(136, COUNTER.y + 2, 2, 5)
-            // stove
+            // stove — top sheen, lit right edge and a cast-iron grill tick under
+            // each burner: the 4 burners read as a stove, not a black tile
             ctx.fillStyle = '#4c565f'; ctx.fillRect(STOVE.x, STOVE.y, STOVE.w, STOVE.h)
             ctx.fillStyle = '#2e353c'; ctx.fillRect(STOVE.x + 2, STOVE.y + 2, STOVE.w - 4, STOVE.h - 4)
+            ctx.fillStyle = 'rgba(200,214,224,0.22)'; ctx.fillRect(STOVE.x + 2, STOVE.y + 2, STOVE.w - 4, 1)
+            ctx.fillStyle = 'rgba(10,14,17,0.30)'; ctx.fillRect(STOVE.x + STOVE.w - 3, STOVE.y + 3, 1, STOVE.h - 4)
             for (const [ox, oy] of [[7, 6], [20, 6], [7, 15], [20, 15]]) {
                 ctx.fillStyle = '#141a1f'; circle(ctx, STOVE.x + ox, STOVE.y + oy, 3.4); ctx.fill()
                 ctx.strokeStyle = '#59646e'; ctx.lineWidth = 1; circle(ctx, STOVE.x + ox, STOVE.y + oy, 3.4); ctx.stroke()
+                ctx.fillStyle = 'rgba(200,214,224,0.18)'; ctx.fillRect(STOVE.x + ox - 2.5, STOVE.y + oy + 3.8, 5, 1)
             }
             // plants
             for (const p of PLANTS) {
                 ctx.fillStyle = '#8a4a2c'; ctx.fillRect(p.x + 1, p.y + 5, p.w - 2, p.h - 5)
                 ctx.fillStyle = '#3f7d3a'; circle(ctx, p.x + p.w / 2, p.y + 4, 5); ctx.fill()
                 ctx.fillStyle = '#57993f'; circle(ctx, p.x + p.w / 2 - 2, p.y + 2, 2.6); ctx.fill()
+                ctx.fillStyle = 'rgba(200,255,190,0.32)'; circle(ctx, p.x + p.w / 2 + 2.6, p.y + 3.2, 1.4); ctx.fill()
+                ctx.fillStyle = '#a05a36'; ctx.fillRect(p.x + 1, p.y + 5, p.w - 2, 1.6)
+                ctx.fillStyle = 'rgba(30,16,8,0.30)'; ctx.fillRect(p.x + p.w - 3, p.y + 6.6, 2, p.h - 6.6)
             }
         },
         paintTable: (ctx) => {
@@ -272,13 +279,21 @@ const makeClassic = () => {
                 }
                 void dy
             } else {
-                // closed face
+                // closed face — inner-body sheen + bottom shade give the chassis
+                // a hard-edged rim instead of a flat card on the wall
                 ctx.fillStyle = edge; ctx.fillRect(c.x, c.y, c.w, c.h)
                 ctx.fillStyle = body; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4)
+                ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(c.x + 2, c.y + 2, c.w - 4, 1)
+                ctx.fillStyle = 'rgba(20,26,30,0.28)'; ctx.fillRect(c.x + 2, c.y + c.h - 3, c.w - 4, 1)
                 ctx.fillStyle = '#5c6a74'; ctx.fillRect(c.x + c.w / 2 - 7, c.y + 4, 14, 2.4)
                 if (c.id === 'dw') {
-                    // porthole + program LEDs; the running washer glows and spins
-                    ctx.fillStyle = '#1c2c38'; circle(ctx, c.x + c.w / 2, c.y + c.h / 2 + 2, 8); ctx.fill()
+                    // rim around the porthole + a glass sheen arc; the running
+                    // washer glows and spins as before
+                    ctx.strokeStyle = 'rgba(170,190,205,0.55)'; ctx.lineWidth = 1.6
+                    circle(ctx, c.x + c.w / 2, c.y + c.h / 2 + 2, 8); ctx.stroke()
+                    ctx.fillStyle = '#1c2c38'; circle(ctx, c.x + c.w / 2, c.y + c.h / 2 + 2, 7.6); ctx.fill()
+                    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h / 2 + 2, 6, -2.6, -2.0); ctx.stroke()
                     if (gs2.dwRun) {
                         const spin = tick * 0.25
                         ctx.strokeStyle = '#7ec8ff'; ctx.lineWidth = 1.4
@@ -296,7 +311,13 @@ const makeClassic = () => {
                         ctx.fillRect(c.x + 4 + k * 4, c.y + c.h - 5, 2.4, 2.4)
                     }
                 } else {
-                    // fridge: ice cube badge
+                    // fridge: a hard-edged door split with light lower lip, a
+                    // narrow handle at the right edge, and the ice cube badge
+                    const splitY = c.y + Math.round(c.h * 0.55)
+                    ctx.fillStyle = 'rgba(70,60,44,0.38)'; ctx.fillRect(c.x + 3, splitY, c.w - 6, 1)
+                    ctx.fillStyle = 'rgba(255,246,222,0.30)'; ctx.fillRect(c.x + 3, splitY + 1, c.w - 6, 1)
+                    ctx.fillStyle = '#5a6a74'; ctx.fillRect(c.x + c.w - 7, c.y + 6, 2.4, 10)
+                    ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillRect(c.x + c.w - 7, c.y + 6, 0.8, 10)
                     ctx.strokeStyle = '#9fc4d8'; ctx.lineWidth = 1
                     ctx.strokeRect(c.x + c.w - 12, c.y + c.h - 12, 7, 7)
                     ctx.beginPath(); ctx.moveTo(c.x + c.w - 8.5, c.y + c.h - 12); ctx.lineTo(c.x + c.w - 8.5, c.y + c.h - 5); ctx.stroke()
