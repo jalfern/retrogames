@@ -25,36 +25,57 @@ function sprite(key, w, h, draw) {
 
 const px = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h) }
 
-// A rider, origin at the mount's centre. Wings vary by flap frame (0 up,
-// 1 mid/glide, 2 down). Lance held upright — the jousting weapon.
+// A rider, origin at the mount's centre. Wings vary by flap frame (0 raised,
+// 1 spread/glide, 2 lowered) drawn as stepped 2-px bands so the flap reads as
+// an arc, leading edge highlighted. Lance held upright — the jousting weapon.
 export function riderSprite(kind, frame) {
     const p = PAL[kind] || PAL.p1
-    return sprite(`rider-${kind}-${frame}`, 40, 44, (g, w, h) => {
+    return sprite(`rider-${kind}-${frame}`, 48, 48, (g, w, h) => {
         const cx = w / 2
         const cy = h / 2 + 8
-        // frames: 0 wings raised, 1 glide, 2 wings lowered (droop)
-        const wy = frame === 0 ? -4 : frame === 2 ? 3 : 0
-        const tipDy = frame === 2 ? 2 : frame === 0 ? -2 : 0
 
-        // wings — hi leading strip + base + tip feathers, all in one band
-        px(g, cx - 10, cy - 3 + wy, 7, 1, p.wingHi)
-        px(g, cx - 15, cy - 2 + wy, 12, 2, p.wing)
-        px(g, cx - 19, cy - 2 + wy + tipDy, 6, 2, p.wing)
-        px(g, cx + 3, cy - 3 + wy, 7, 1, p.wingHi)
-        px(g, cx + 3, cy - 2 + wy, 12, 2, p.wing)
-        px(g, cx + 13, cy - 2 + wy + tipDy, 6, 2, p.wing)
+        // wing rows as [dy, x0, x1] (left side); the right side mirrors to
+        // [-x1, -x0]. Raised sweeps up-and-out, glide spreads flat, lowered
+        // sweeps down-and-out — three readable beats of one flap.
+        const rows = frame === 0
+            ? [[-4, -8, -4], [-6, -10, -5], [-8, -12, -6], [-10, -14, -7], [-12, -16, -8], [-14, -18, -9], [-16, -20, -10], [-18, -21, -12]]
+            : frame === 2
+                ? [[0, -8, -4], [2, -10, -5], [4, -12, -6], [6, -14, -7], [8, -16, -8], [10, -17, -10]]
+                : [[-3, -14, -5], [-2, -19, -5], [-1, -21, -6]]
+        const wing = (s) => {
+            for (const [dy, x0, x1] of rows) {
+                const a = s < 0 ? x0 : -x1
+                const b = s < 0 ? x1 : -x0
+                px(g, cx + a, cy + dy, b - a + 1, 2, p.wing)
+                // leading edge catches the light: hi column on the outer end
+                px(g, cx + (s < 0 ? a : b), cy + dy, 1, 2, p.wingHi)
+            }
+        }
+        wing(-1)
+        wing(1)
+
+        // tail tapers back from the body
+        px(g, cx - 12, cy - 2, 3, 2, p.mount)
+        px(g, cx - 14, cy - 1, 2, 2, p.mountDark)
 
         // mount body — hi shoulder cap + dark belly line
         px(g, cx - 9, cy - 3, 18, 6, p.mount)
         px(g, cx - 9, cy - 3, 18, 1, p.mountHi)
         px(g, cx - 9, cy + 2, 18, 1, p.mountDark)
 
-        // head + beak (faces travel dir; index.jsx mirrors)
-        px(g, cx + 7, cy - 5, 5, 5, p.mount)
-        px(g, cx + 7, cy - 5, 5, 1, p.mountHi)
-        px(g, cx + 8, cy - 4, 2, 2, '#101018')
-        px(g, cx + 11, cy - 3, 4, 1, p.beak)
+        // head + swept-back crest (faces travel dir; index.jsx mirrors).
+        // Crest steps stay at x >= cx+4 so the knight's torso (x cx-4..cx+3)
+        // never covers them, and each step touches the next orthogonally.
+        px(g, cx + 5, cy - 6, 2, 2, p.mount)
+        px(g, cx + 4, cy - 8, 2, 2, p.mount)
+        px(g, cx + 4, cy - 10, 1, 2, p.mountDark)
+        px(g, cx + 7, cy - 6, 5, 6, p.mount)
+        px(g, cx + 7, cy - 6, 5, 1, p.mountHi)
+        px(g, cx + 9, cy - 4, 2, 2, '#101018')
+        // hooked beak: upper mandible over a dark mouth slit over the lower
         px(g, cx + 12, cy - 2, 3, 2, p.beak)
+        px(g, cx + 12, cy - 4, 4, 2, p.beak)
+        px(g, cx + 12, cy - 2, 3, 1, '#101018')
 
         // legs + feet
         px(g, cx - 5, cy + 3, 2, 4, p.wing)
