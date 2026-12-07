@@ -303,9 +303,22 @@ console.log('walls')
     ok(w.floorTones(M.red).a !== w.floorTones(M.blue).a, 'floors: the slab tone differs between materials')
     ok(w.floorTones(M.red).a !== '#1a1723' && w.floorTones(M.red).b !== '#171420',
         'floors: the old material-blind void tones are gone')
+    // #5187 — grain: every floor wears its world's marks (a floor with no
+    // marks is the flat void), and adjacent worlds never share a grain — the
+    // bond order guarantees it, the same way it guarantees the masonry.
+    for (const name of Object.keys(M)) {
+        const g = w.floorGrain(name)
+        ok(g.flecks + g.scratch + g.chip >= 2, `grain: ${name} floor is marked, not a void`)
+    }
+    for (let i = 0; i + 1 < WORLD_ORDER.length; i++) {
+        ok(JSON.stringify(w.floorGrain(WORLD_ORDER[i])) !== JSON.stringify(w.floorGrain(WORLD_ORDER[i + 1])),
+            `grain: world ${i + 1} (${WORLD_ORDER[i]}) and ${i + 2} (${WORLD_ORDER[i + 1]}) grain the floor differently`)
+    }
     const fjsx = readFileSync('src/games/Gauntlet/index.jsx', 'utf8')
     ok(fjsx.includes('floorTones(mat)') && fjsx.includes('litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)'),
         'floors: the shell paints the ground through floorTones + the torch')
+    ok(fjsx.includes('floorGrain(gs.levelData.material)') && fjsx.includes('g.flecks') && fjsx.includes('g.scratch') && fjsx.includes('g.chip'),
+        'grain: the shell paints the world marks over every slab (#5187)')
 }
 
 // ------------------------------------------------------------------- fx ----
@@ -1150,6 +1163,7 @@ if (process.argv.includes('--mutate')) {
         ['the wall course is one tone', 'src/games/Gauntlet/walls.js', 'return { recess: mat.mortar, bevel: mat.lite }', 'return { recess: mat.mortar, bevel: mat.mortar }'],
         ['every world lays the same bond (#4628)', 'src/games/Gauntlet/walls.js', "const WORLD_BOND = { red: 'brick', green: 'cobble', blue: 'plate', purple: 'slab', iron: 'plate', teal: 'cobble', arcane: 'slab', sand: 'brick', gold: 'plate', obsidian: 'slab' }", "const WORLD_BOND = { red: 'brick', green: 'brick', blue: 'brick', purple: 'brick', iron: 'brick', teal: 'brick', arcane: 'brick', sand: 'brick', gold: 'brick', obsidian: 'brick' }"],
         ['the floor ignores the material (#4293)', 'src/games/Gauntlet/walls.js', 'return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }', "return { a: '#1a1723', b: '#171420', seam: mat.mortar }"],
+        ['every floor shares one grain (#5187)', 'src/games/Gauntlet/walls.js', "return FLOOR_GRAIN[WORLD_BOND[name] || 'brick']", 'return { flecks: 1, catch: 1, scratch: 0, chip: 0 }'],
         ['the floor outranks its wall (#4293)', 'src/games/Gauntlet/walls.js', 'a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42)', 'a: mat.base, b: mat.lite'],
         ['the floor never takes the torch (#4293)', 'src/games/Gauntlet/index.jsx', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, 0, FLOOR_AMBIENT)'],
         ['a tap on a card picks no hero', 'src/games/Gauntlet/select.js', 'if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i', 'if (false) return i'],

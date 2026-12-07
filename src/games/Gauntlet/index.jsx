@@ -31,7 +31,7 @@ import { selfHero, otherHero } from './seat.js'
 import { lowHpPulse, swordTrail, isDraining, deathTint } from './juice.js'
 import { warpGlow, nearArch, trapWarn, stunStars, teleColor, teleSpin, revealFade, debrisVel, DEBRIS_N, FX_TONES } from './fx.js'
 import { walkFrame, hitFlashAlpha, deathProgress } from './hero.js'
-import { torch, litColor, mortarTones, css, floorTones, FLOOR_AMBIENT, bondFor } from './walls.js'
+import { torch, litColor, mortarTones, css, floorTones, floorGrain, FLOOR_AMBIENT, bondFor } from './walls.js'
 import { cardRect, heroAt, CARD_LAYOUT } from './select.js'
 import { attractFrame, DIM, INFO_MSGS, NET_MSGS } from './attract.js'
 import { p2From } from './p2input.js'
@@ -584,6 +584,7 @@ const GauntletGame = () => {
             const c1 = Math.min(W - 1, c0 + Math.ceil(VW / PX) + 1), r1 = Math.min(H - 1, r0 + Math.ceil(VH / PX) + 1)
             const gx = h.x, gy = h.y // the torch anchor (walls and floor share it)
             const ft = floorTones(mat) // #4293: the ground wears the world's material
+            const g = floorGrain(gs.levelData.material) // #5187: and its world's grain
             // floor first, then wall blocks on top (raised by 2px face + shadow)
             for (let r = r0; r <= r1; r++) {
                 for (let c = c0; c <= c1; c++) {
@@ -600,7 +601,37 @@ const GauntletGame = () => {
                     ctx.fillRect(x, y + PX - 1, PX, 1)
                     ctx.fillStyle = 'rgba(255,255,255,0.035)'
                     ctx.fillRect(x + 2, y + 2, PX - 4, 1)
-                    if (n > 0.82) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x + 3 + Math.floor(n * 9), y + 6 + Math.floor(n * 7), 2, 1) }
+                    // #5187 — grain: the slab wears its world's marks (ash flecks,
+                    // grit, scuff lines, chips) so the ground reads as cut stone,
+                    // not a void. Mark positions come from the cell hash — stable
+                    // under the torch and the camera, never shimmering. The catch
+                    // flecks take the light so the grain moves with the hero.
+                    for (let s = 0; s < g.flecks; s++) {
+                        const fx = x + 2 + Math.floor(hash2(c * 3 + s * 41, r * 5 + s * 17) * (PX - 4))
+                        const fy = y + 2 + Math.floor(hash2(c * 7 + s * 13, r * 11 + s * 29) * (PX - 4))
+                        ctx.fillStyle = 'rgba(0,0,0,0.4)'
+                        ctx.fillRect(fx, fy, 1 + (n > 0.5 + s * 0.15 ? 1 : 0), 1)
+                    }
+                    for (let s = 0; s < g.catch; s++) {
+                        const fx = x + 2 + Math.floor(hash2(c * 17 + s * 53, r * 19 + s * 7) * (PX - 4))
+                        const fy = y + 3 + Math.floor(hash2(c * 23 + s * 11, r * 29 + s * 37) * (PX - 6))
+                        ctx.fillStyle = `rgba(255,255,255,${0.05 + 0.07 * L})`
+                        ctx.fillRect(fx, fy, 1, 1)
+                    }
+                    for (let s = 0; s < g.scratch; s++) {
+                        const fx = x + 2 + Math.floor(hash2(c * 31 + s * 71, r * 37 + s * 19) * (PX - 8))
+                        const fy = y + 3 + Math.floor(hash2(c * 41 + s * 23, r * 43 + s * 13) * (PX - 6))
+                        ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                        ctx.fillRect(fx, fy, 3 + Math.floor(hash2(c + s * 3, r - s) * 3), 1)
+                    }
+                    if (g.chip) {
+                        const kx = x + 3 + Math.floor(n * (PX - 8))
+                        const ky = y + 3 + Math.floor(hash2(r * 3, c * 5) * (PX - 8))
+                        ctx.fillStyle = 'rgba(0,0,0,0.5)'
+                        ctx.fillRect(kx, ky, 2, 2)
+                        ctx.fillStyle = `rgba(255,255,255,${0.04 + 0.06 * L})`
+                        ctx.fillRect(kx, ky + 2, 2, 1)
+                    }
                     if (gs.levelData.grid[r][c] === 'h' && gs.revealed.has(r * W + c)) {
                         // a revealed false wall grinds open over a few frames, with
                         // a low stone-on-stone grind below the door tone (#973)
