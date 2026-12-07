@@ -174,6 +174,45 @@ const Bob = () => {
             sky.addColorStop(0, t.sky[0]); sky.addColorStop(1, t.sky[1])
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, W, H)
+            // The field carries rock the way the walls and platforms carry brick:
+            // faint strata edges, seeded grain clusters on a coarse grid, and
+            // stalactite silhouettes hanging off the ceiling line in the walls'
+            // own tone. Deterministic (hash2, no RNG) and low-contrast so the
+            // actors keep the frame (docs/ART.md bar 3: texture, not flat fills).
+            for (let k = 0; k < 3; k++) {
+                const y = FIELD_Y0 + 26 + k * 46 + (hash2(k, 5) % 12)
+                ctx.fillStyle = 'rgba(0,0,0,0.10)'
+                ctx.fillRect(8, y, W - 16, 1)
+                ctx.fillStyle = 'rgba(255,255,255,0.04)'
+                ctx.fillRect(8, y + 1, W - 16, 1)
+            }
+            for (let gx = 10; gx < W - 10; gx += 12) {
+                for (let gy = FIELD_Y0 + 4; gy < H - 8; gy += 12) {
+                    const h = hash2(gx * 7 + 1, gy * 3 + 2)
+                    const x = gx + ((h >> 4) % 6), y = gy + ((h >> 10) % 6)
+                    const v = h % 23
+                    if (v < 4) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.10)'
+                        ctx.fillRect(x, y, 2 + ((h >> 6) % 2), 1)
+                        ctx.fillRect(x + 1, y + 1, 1, 1 + ((h >> 8) % 2))
+                    } else if (v < 6) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.05)'
+                        ctx.fillRect(x, y, 1, 1)
+                    }
+                }
+            }
+            ctx.fillStyle = t.platDark
+            for (let x = 12; x < W - 14; x += 16) {
+                const h = hash2(x, 913)
+                if (h % 3 === 0) continue
+                const len = 3 + ((h >> 5) % 6)
+                ctx.beginPath()
+                ctx.moveTo(x, FIELD_Y0)
+                ctx.lineTo(x + 5, FIELD_Y0)
+                ctx.lineTo(x + 2 + ((h >> 9) % 2), FIELD_Y0 + len)
+                ctx.closePath()
+                ctx.fill()
+            }
             for (let i = 0; i < 26; i++) {
                 const hh = hash2(i, 77)
                 const x = hh % W, y = FIELD_Y0 + ((hh >> 8) % (H - FIELD_Y0))
