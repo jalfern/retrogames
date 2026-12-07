@@ -410,14 +410,24 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             rectangle (#4130, the KingsQuest #4113 pattern applied to the
             shared Ultima shell). The canvas is never restyled: it is the
             game, sized and drawn by js-dos. */}
-        <div ref={surfaceRef} style={{
+        <div ref={surfaceRef} data-dos="deck" style={{
           flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '10px 10px 0 10px', position: 'relative',
           // Deck chassis (#4463): the zone around the framed machine is no
           // longer bare black. Warm-graphite panel with a fine angled grain —
           // the same woodgrain family as the marquee rail, cooler and darker,
           // so the machine reads as mounted ON a shelf instead of floating.
-          background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.045) 0px, rgba(214,171,113,0.045) 1px, transparent 1px, transparent 10px), linear-gradient(180deg, #181209 0%, #0e0a06 55%, #070503 100%)',
+          // #5285 art pass — the shelf was in the grain family on paper only:
+          // its top stop (#181209, ~9% luma) sat a half-shade BELOW the rail
+          // and pad bands, so at cabinet scale the whole zone around the bezel
+          // read as flat page-void and the machine floated again (the #4463
+          // intent invisible; ART.md §3 "texture, not flat fills" — a fill too
+          // dark to read IS a flat fill). The deck now wears the rail's own
+          // warm graphite band at the top (#241b0f), cools through #16100a and
+          // still lands dark at the hinge (#0b0704), with the copper weave
+          // lifted 0.045→0.06 so the grain is actually visible on a 1280px
+          // desktop. doscheck pins the grain and the top-stop floor.
+          background: 'repeating-linear-gradient(92deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 2px, transparent 2px, transparent 7px), repeating-linear-gradient(88deg, rgba(214,171,113,0.06) 0px, rgba(214,171,113,0.06) 1px, transparent 1px, transparent 10px), linear-gradient(180deg, #241b0f 0%, #16100a 50%, #0b0704 100%)',
           boxShadow: 'inset 0 1px 0 rgba(238,220,186,0.07), inset 0 -1px 0 rgba(0,0,0,0.85)',
         }}>
           {/* Deck screws: four tiny machined dots pin the machine to the deck —
