@@ -1226,6 +1226,7 @@ const GrindCityGame = () => {
         // ── sound per sim event ─────────────────────────────────────────────
         const AC = audioController
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
+        let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
         const sound = (e) => {
             // #3379: attract ducks its bed to 0.6 so the banked line sits under the title.
             // The trick/land/bail/win voices used to play at street gain over that ducked
@@ -1236,8 +1237,9 @@ const GrindCityGame = () => {
             else if (e.startsWith('launch')) AC.playSweep(180, 420, 0.18, 'triangle', 0.09 * vs)
             else if (e.startsWith('grab')) AC.playSweep(500, 900, 0.1, 'triangle', 0.08 * vs)
             else if (e.startsWith('flip')) { AC.playNoise(0.12, 0.12 * vs); AC.playSweep(700, 300, 0.14, 'square', 0.06 * vs) }
-            else if (e.startsWith('railflow:')) railJuiceV = railJuice(parseFloat(e.slice(9)) || 0)   // #3941 slice 137 — honest speed the rail bit at
-            else if (e.startsWith('grind:start')) { const jr = railJuiceV; AC.playTone(1200 + 600 * jr, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr, (0.09 + 0.05 * jr) * vs) }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz)
+            else if (e.startsWith('railflow:')) { railJuiceV = railJuice(parseFloat(e.slice(9)) || 0); stompV = 0 }   // #3941 slice 137 — honest speed the rail bit at; slice 140 — the flow byte opens each latch, so it clears the stomp flag before the stomp byte can set it
+            else if (e === 'stomp') stompV = 1   // #3941 slice 140 — legs absorbed the bite; the clang that follows is damped
+            else if (e.startsWith('grind:start')) { const jr = railJuiceV, ab = stompV; stompV = 0; if (ab) { AC.playTone(560 + 420 * jr, 0.05, 'triangle', (0.05 + 0.04 * jr) * vs); AC.playNoise(0.1 + 0.06 * jr, (0.05 + 0.05 * jr) * vs) } else { AC.playTone(1200 + 600 * jr, 0.06, 'square', (0.04 + 0.05 * jr) * vs); AC.playNoise(0.08 + 0.06 * jr, (0.09 + 0.05 * jr) * vs) } }   // #3941 slice 137 — the clang brightens and thickens with entry speed (was a fixed 1500 Hz); slice 140 — a STOMPED latch lands muted instead: a lower triangle thud under short gravel, the rail's ring absorbed by bent knees
             else if (e === 'stall') AC.playTone(240, 0.05, 'square', 0.06 * vs)   // tail locks into coping (#3289)
             else if (e === 'spark') AC.playNoise(0.05, 0.07 * vs)
             else if (e.startsWith('grind:end')) AC.playTone(700 + 500 * railJuiceV, 0.07, 'square', (0.035 + 0.035 * railJuiceV) * vs)   // #3941 slice 137 — a faster grind pops off the end louder
@@ -2580,7 +2582,13 @@ const GrindCityGame = () => {
             // tell is the SAME quantity the physics commits to — read = commit.
             const crouchGate = screenRef.current === 'play' && pad().down && !st.air && !st.grinding
                 && !st.manual && !st.stall && Math.abs(st.slope) < 0.18 && st.speed >= CROUCH_MIN
-            visCrouch = crouchGate ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)
+            // #3941 slice 140 — RAIL ABSORB: while the sim's grind carries the
+            // stomp flag (↓ held, off-manual, off-nollie — the same gate the toll
+            // trusts), the tuck channel stays charged ON the rail: the silhouette
+            // holds the absorbed posture exactly while the physics holds the
+            // absorbed share. Read = commit — the flag is the sim's own.
+            const stompGate = screenRef.current === 'play' && pad().down && !!sim.grind && sim.grind.stomp === 1
+            visCrouch = (crouchGate || stompGate) ? Math.min(1, visCrouch + pdt84 * 9) : Math.max(0, visCrouch - pdt84 * 5)
             // How far into the playable band the posture is holding (the ride's
             // own units, the same reading style slice 137 used at the rail): the
             // faster the commit, the longer and louder the wind, the harder the

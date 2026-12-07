@@ -294,6 +294,29 @@ export const RUNG_FLOW_CAP = 2.2    // m/s — pinned to BASE+2·STEP: MANUAL_SP
 export const RAIL_FAST = 9.0
 export const railJuice = (speed) => Math.max(0, Math.min(1, speed / RAIL_FAST))
 
+// #3941 slice 140 — STOMP THE LATCH: THE RAIL TAKES ITS TOLL, AND THE BOARD CAN
+// REFUSE MOST OF IT. Slice 137 gauged the rail's speed but never said the rail
+// CHARGES for it: since rails first paid, the latch has skimmed 8% of along-speed
+// (the inline 0.92 on `vt`) — genre-true blade friction, landing metal-first. It
+// was the one toll in the plaza economy with no answer: pump, push and revert are
+// verbs, the crouch (slice 139) refuses the flats' drag, but the bite just paid.
+// Hold **↓** as the rail catches the deck and the legs absorb the drop: the share
+// kept rises from RAIL_TOLL to STOMP_KEEP. Refused, not waived — STOMP_KEEP < 1,
+// the trucks are still on the rail — and there is no `s.speed +=` anywhere in the
+// verb: exit speed can never exceed entry speed, honest by construction like its
+// plaza cousins, and the manual rung (slice 135) stays the game's only exit kick.
+// The absorb occupies the body, so two existing payouts fork on it: the latch grab
+// (slice 25) is FORFEITED while stomping — a body compressing onto the rail is not
+// also presenting a hand on the deck's lip — and the nollie stamp (slice 120,
+// ↓ held at the commit) claims the same legs first: hold ↓ from the ground and the
+// takeoff buys the nose's naming bonus with NO stomp, tap ↓ late (after the commit)
+// and the landing absorbs with NO nollie. One leg, one job — slice 139's push fork
+// at the rail. And a manual carries into the air (its legs are balancing): ↓ does
+// not stomp mid-manual either. Exported so the harness pins both sides of the
+// toll by the SAME literals the sim spends.
+export const RAIL_TOLL = 0.92    // the rail's share of along-speed at the bite — the named 8% toll
+export const STOMP_KEEP = 0.97   // legs that absorb keep this share; < 1 — refused, never waived
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -860,7 +883,7 @@ function land(s) {
     checkGoals(s)
 }
 
-function tryLatch(s) {
+function tryLatch(s, down) {
     if (s.vy > 0.6 || s.grindCd > 0) return
     for (let ri = 0; ri < RAILS.length; ri++) {
         const r = RAILS[ri]
@@ -891,13 +914,24 @@ function tryLatch(s) {
         // laws). Presentation only — physics, RNG and scores never read it.
         const ox = s.x - p.x, oz = s.z - p.z
         const lat = -ox * Math.sin(s.heading) + oz * Math.cos(s.heading)
+        // #3941 slice 140 — STOMP THE LATCH (doctrine at RAIL_TOLL/STOMP_KEEP).
+        // ↓ held at the bite absorbs most of the toll. Three forks, each with a
+        // reachable domain, so none is decoration: mid-manual (a balancing leg
+        // cannot absorb — manuals carry into the air here), mid-nollie (the stamp
+        // at commit is this leg's job already), and no-↓ (bare latch pays full).
+        // The grind object stays byte-identical for bare latches — the stomp
+        // flag is spread in ONLY on a hit — so every pinned attract line stands.
+        const stomp = !!down && !s.manual && !(s.airTrick && s.airTrick.nollie)
         s.grind = {
             ri, t: c.t, travel,
-            vt: Math.max(2.2, Math.abs(along) * 0.92),
+            // the toll: 0.92 was the inline literal since rails first paid (slice
+            // 3 era); the stomp refuses most of it. Both shares < 1 — grants nothing.
+            vt: Math.max(2.2, Math.abs(along) * (stomp ? STOMP_KEEP : RAIL_TOLL)),
             bal: 0, drift: (rnd(s) - 0.5) * 0.5,
             name: ang < 18 ? (r.kind === 'coping' ? '50-50' : '50-50') : 'Boardslide',
             trickle: 0,
             side: lat > 0 ? -1 : 1,   // exactly-on-line latches read +1 (deterministic default)
+            ...(stomp ? { stomp: 1 } : {}),
         }
         s.air = false; s.vy = 0
         s.y = p.y
@@ -917,7 +951,12 @@ function tryLatch(s) {
         if (s.airTrick) {
             const at = s.airTrick
             const padDeg = s.rig.land * RIG_LAND
-            if (at.grab) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
+            // #3941 slice 140 — the stomp FORFEITS the latch grab: a body
+            // compressing onto the rail is not also presenting a hand on the
+            // deck's lip (legs absorb or hands grab — slice 139's fork family).
+            // Flip/spin payouts are untouched: those rotations finished before
+            // the bite and the deck is free. land()'s grabs are untouched too.
+            if (at.grab && !stomp) addTrick(s, at.grab, grabPts(at.grab))   // #3941 slice 41 — priced by name, like land(); the latch's own voice is the grind name below
             if (Math.abs(at.spin) > 0 && Math.abs(at.rot) >= Math.abs(at.spin) - 35 - padDeg) addTrick(s, spinName(at.spin), spinPts(at.spin))
             if (at.flip !== 0 && Math.abs(at.flipRot) >= FLIP_DEG * (at.flipTurns || 1) - FLIP_SLACK - padDeg) addTrick(s, flipName(at.flipTurns || 1, at.flipDir, at.nollie), flipPts(at.flipTurns || 1, at.nollie))
         }
@@ -930,6 +969,7 @@ function tryLatch(s) {
         // at the latch on ONE additive byte (grants nothing — see RAIL_FAST doctrine).
         // Emitted BEFORE grind:start so the cabinet sets its juice before the clang.
         ev(s, `railflow:${s.speed.toFixed(2)}`)
+        if (stomp) ev(s, 'stomp')   // #3941 slice 140 — ONE additive byte, only on a hit; the planner never sends ↓, so attract bytes are untouched
         ev(s, 'grind:start')
         return
     }
@@ -1145,7 +1185,7 @@ export function step(s, input, dt = 1 / 60) {
             if (overVoid(s.x, s.z)) s.overHole = true
         }
         collectPretty(s)   // gems and the secret spot read in the air too
-        tryLatch(s)
+        tryLatch(s, input.down)   // #3941 slice 140 — the latch reads the held ↓ for the stomp (input is the step's own pad)
         if (!s.grind && s.y <= parkHeight(s.x, s.z)) { s.airVXZ = s.speed; land(s) }
         s.aPrev = a; s.bPrev = b
         return s

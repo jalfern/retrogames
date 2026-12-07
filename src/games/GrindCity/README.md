@@ -8239,3 +8239,73 @@ rider holds ↓ past 5.5 m/s. The tell's key `↓` is shared with the nollie sta
 the coping stall; the domains are disjoint (both are press-edge actions, the crouch
 is a held posture), but a player holding ↓ into a lip will hear the wind and then
 stall — honest, slightly busy, and named here rather than hidden.
+
+## Stomp the latch — the rail takes its toll, ↓ refuses most of it (#3941 slice 140)
+
+**The law.** Since rails first paid (slice 3 era), the latch has skimmed 8% of
+along-speed at the bite — the inline `0.92` on `vt` — genre-true blade friction:
+you land on a rail on metal, not wheels. Slice 137 gauged the rail's speed but
+never said the rail *charges* for it, and no grindcheck law had ever pinned the
+literal: an unnamed, unproven tax, and the last toll in the plaza economy with no
+answer (pump, push, revert and the long crouch are all verbs). Hold **↓** as the
+rail catches the deck and the legs absorb the drop: the kept share rises from
+`RAIL_TOLL` 0.92 to `STOMP_KEEP` 0.97. Refused, not waived — `STOMP_KEEP < 1`,
+the trucks are still on the rail — and there is no `s.speed +=` in the verb: exit
+speed can never exceed entry speed, and the manual rung (slice 135) stays the
+game's only exit kick.
+
+**The forks (all reachable, none decoration).** The absorb occupies the body, so
+the stomp costs an existing payout and declines two domains: the latch grab
+(slice 25) is FORFEITED (a body compressing onto the rail is not also presenting
+a hand on the deck's lip — measured: a stomped Indy banks exactly 60 less), and
+the nollie stamp (slice 120, ↓ held at the commit) claims the leg first — hold ↓
+from the ground and the takeoff buys the nose's naming bonus with NO stomp, tap ↓
+late after the commit and the landing absorbs with NO nollie. One leg, one job,
+slice 139's push fork moved to the rail. A manual carried into the air also
+declines the stomp (a balancing leg does not absorb; manuals verifiably survive
+takeoff to the latch). A FINISHED flip still pays under the stomp — legs absorb,
+the deck keeps its rotation money.
+
+**Zero attract movement.** The stomp flag is spread into the grind object ONLY on
+a hit (`...(stomp ? { stomp: 1 } : {})`), so bare grind objects — every attract
+latch — are byte-identical, and planner.js has no `pad.down = true`: witness v0
+19530/t1035 on five seeds and the searched v3 line 32560/t2913 stand byte-exact
+after a physics change written *inside* `tryLatch` itself.
+
+**The player sees and hears it.** The cabinet reads the SIM's own flag, not a
+re-derivation: while `sim.grind.stomp` rides the rail, the slice-139 tuck channel
+charges on the rail (poseSkater folds through the same eased `visCrouch`); the
+sound chain consumes the same byte in order — `railflow` clears, `stomp` sets,
+`grind:start` branches — and an absorbed latch lands MUTED: a lower triangle thud
+under short gravel instead of the bright square clang. Play-only, one quantity,
+read = commit.
+
+**Harness.** `grindcheck` +6 laws (slice-140 block): source-and-site (one gate,
+one vt line — the bare `0.92` literal is gone — one additive flag, one byte, one
+call site, honest-by-construction line whitelist, constants 0 < toll < keep < 1,
+RUN_V 11); the toll measured both ways (bare vt == 8·RAIL_TOLL ±0.01, stomped
+== 8·STOMP_KEEP ±0.01, floor 2.2 immune at 1.8 m/s); the forks (Indy forfeited
+exactly, manual and nollie decline at the bare toll, finished flip pays under
+stomp); attract-invisible (the two pinned lines); cabinet wiring (sim-flag pose,
+ordered sound chain). Six mutants caught exactly — five new (`stompgreed` pays
+the grab anyway, `stompgift` a keep of 1.05, `stomptoll` waives the toll,
+`stompattract` teaches the demo ↓, `stompblind` guts the pose gate) — plus the
+slice-139 `crouchblind` plant and the slice-25/26 latch laws re-anchored onto the
+forked lines (same probes, honest plumbing). Live leg `grindstomp`
+(`DEV_PORT=5173 node scripts/grindstomp.mjs`, advisory, no npm alias by design —
+the `grindcrouch` shape): attract grinds exit SLOWER than they entered on the
+real render (the toll is live and never gifts), the channel stays at zero across
+913 attract samples (the demo never learns ↓), zero page errors. The live page
+sensor cannot bracket the exact keep across terrain after the exit (rail exits
+drop onto slopes), so the exact two-sided numbers are pinned inside the sim by
+the wall; the play-mode rail-hunt driver (closed-loop stage/align/ollie,
+alternating ↓) is shipped as an honest advisory — on the seeds it drives it
+declines to claim what it did not latch.
+
+**Honest gaps left.** The toll is one constant, not per-rail steel (coping and
+deck rails charge alike); the refusal is a binary held-key read at the latch tick,
+not a compress *ramp* (no early-hold anticipation, no timing window with a bonus);
+the absorb has no sound of its own beyond the muted clang (no knee-compress sweep),
+and the tuck on the rail reuses the flat-ground pose channel rather than a rail
+pose with the grab arm visibly released. The live leg's play-mode latch hunt is
+QA-grade, not a witness — the two-sided law is grindcheck's.
