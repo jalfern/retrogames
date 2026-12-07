@@ -8700,3 +8700,53 @@ slip: the danger is now priced at the meter and the money, but the fall itself i
 still one size. And the searched line still never rides a premium lip, so the live
 leg proves the bite only where the hunt reaches (the roof and deckedge stay
 Node-proven until a driver learns to climb).
+
+## High falls take their time — the tumble pays the same money (#3941 slice 147)
+
+The gap slice 146 named last: the danger was priced at the meter and the
+money, but the fall itself was still one size. Now the tumble pays too —
+in the same money, at the same table.
+
+1. **The clock reads the ground.** `bail()` prices the crash by ABSOLUTE
+   altitude: `rk = lipPay(s.y)`, `s.bailT = BAIL_T * rk` — the plaza wash
+   still pays the legacy 1.15 s, the roof pays 1.92 s, the deckedge 2.19 s,
+   and nothing pays over the table's 2.0× cap. Not `y − parkHeight`: the
+   first draft subtracted the local ground and every spawn slam landed on
+   the 3.2 m deck slab, breaking slice-20/23's pinned recoveries. The
+   doctrine is slice-145's — the roof is 67 m of consequence measured from
+   the plaza, honest in the same money as the sparks and the drift.
+2. **The kit still absorbs everything.** A rig save stays flat
+   `RIG_SAVE_T = 0.45` at any height and zeroes `fallRk` — pads don't
+   negotiate with lipPay. Slice-20's doctrine survives byte-exact.
+3. **The premium speaks everywhere the bail already speaks.** One additive
+   counter `fallRk = round((rk−1)·100)` rides the event byte
+   (`fall:67` after `bail`), the wire (`bailRisk`, alive only during the
+   tumble), the pill (`BAILED — washed out the grind ×1.7` — the premium
+   appends ONLY above the floor), the cabinet (a sub-thud sweep 120→44 Hz
+   layered behind the bail voice, silent at plaza) and the wreck
+   choreography (`sc = 1 + fallRk/100` stretches the hops, the clacks and
+   the bob — `sc = 1` is slice-118 byte-exact). RUN_V stays 12; old packs
+   read `fallRk` undefined → 0.
+
+Harness: `npm run grindcheck` +7 laws — S1 source & site (BAIL_T spent
+exactly once as `BAIL_T * rk`, flat literal gone, `lipPay(s.y)` now EXACTLY
+8×; save flat + zeroed; byte/wire/pill/voice/clack/stretch all keyed);
+S2 the ladder by value (plaza/pipe 1.15, roof 1.9243, deckedge 2.1927,
+recovery ticks 70/117/133); S3 honest floor + capped dare (synthetic y=50
+pays exactly 2.30 = BAIL_T×cap, byte 100); S4 read=commit (byte, pill and
+wire agree with bailT at the crash tick); S5 the run-clock ratio ≈1.907;
+S6 the wreck stretch; S7 rideable (a recovered board's bailRisk is dead
+zero). Six mutants each proven red: `bailflat`, `bailinvert`,
+`bailuncapped`, `savepriced`, `fallmute`, `wreckflat`. Slice-118/20/23/146
+laws and both witnesses (32560/t2913, 19530/t1035) re-anchored, intact.
+The live leg `grindfallprice` 6/6: the DEV `armFall(id)` hook seats the
+page's own board on plaza/roof/deckedge and the running loop arms
+1.15/1.92/2.19 s with pills ×1.7/×1.9, bailRisk 67 on the wire, monotone
+decay to zero, zero page errors.
+
+**Honest gaps left.** Chain loss stays binary — a bail still wipes the
+multiplier whole regardless of height (pricing the wipe is a design change,
+not this slice). The premium fall is Node-proven at the lips; the searched
+line still never climbs to the roof, so the live leg proves it only via the
+DEV hook, not the hunt. And the risk tell stays unopened: nothing warns
+before the crash that THIS steel is expensive — only the pill after.

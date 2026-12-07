@@ -1282,6 +1282,12 @@ const GrindCityGame = () => {
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
             }
             else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs) }
+            // #3941 slice 147 — THE GROUND ANSWERS THE DROP: the fall byte carries the
+            // premium the tumble clock just paid (0..100, read = commit), and the crash
+            // gets a deeper, longer sub-thud layered under the bail's own crash scaled
+            // by it — a deckedge slam thumps to 44 Hz for ~0.8 s; rp 0 (plaza) adds
+            // NOTHING, the old bail voice byte-exact by construction.
+            else if (e.startsWith('fall')) { const rp = Math.max(0, Math.min(100, parseInt(e.slice(5), 10) || 0)) / 100; if (rp > 0) { AC.playNoise(0.42 * rp, 0.24 * rp * vs); AC.playSweep(120, 44, 0.4 + 0.4 * rp, 'sine', (0.1 + 0.14 * rp) * vs) } }
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
@@ -1788,7 +1794,12 @@ const GrindCityGame = () => {
             // bark (short noise) over a low knock. Attract ducks like every
             // other street voice; the replay path never reaches this line.
             const vsW = attractMode ? ATTRACT_SFX : 1
-            const CLACK1 = WRECK_T * (1 - WRECK_LAND), CLACK2 = CLACK1 - WRECK_T2
+            // #3941 slice 147 — the clacks ride the stretched flight: the concrete
+            // arrives when the STRETCHED first hop lands (WRECK_T·sc·(1−WRECK_LAND)
+            // of the sim's own countdown left), so wood-bark and knock stay locked to
+            // the visual hops on a premium fall. sc 1 (fallRk 0) is slice 118 byte-exact.
+            const wsc = 1 + (sim.fallRk || 0) / 100
+            const CLACK1 = WRECK_T * wsc * (1 - WRECK_LAND), CLACK2 = CLACK1 - WRECK_T2 * wsc
             if (visWreck > 0 && prevWreck > CLACK1 && visWreck <= CLACK1) { audioController.playNoise(0.05, 0.16 * vsW); audioController.playTone(190, 0.05, 'square', 0.1 * vsW) }
             else if (visWreck > 0 && prevWreck > CLACK2 && visWreck <= CLACK2) { audioController.playNoise(0.04, 0.09 * vsW); audioController.playTone(220, 0.04, 'square', 0.055 * vsW) }
             // #3941 slice 9: fold ONLY this tick's fresh words — tickEvents
@@ -3555,6 +3566,20 @@ const GrindCityGame = () => {
                     else { runRig = { pop: 0, roll: 0, save: 0, land: 0 }; applyRig(sim, runRig) }
                     sim.air = true; sim.vy = -14
                     sim.airTrick = { t: 0, flip: 1, flipDir: dir || 1, flipRot: 90, spin: 0, rot: 0 }
+                },
+                // #3941 slice 147 QA: seat the live board on a named rail and
+                // let the drift wash it out AT HEIGHT, so the drive proves the
+                // priced tumble on the page: bailT, the fall byte, the pill and
+                // bailRisk all ride the live loop. Mirrors the grindcheck probe
+                // seed-for-seed (drift 0.25). DEV-only.
+                armFall: (id) => {
+                    const ri = RAILS.findIndex((r) => r.id === id)
+                    if (ri < 0 || sim.phase !== 'play') return false
+                    const r = RAILS[ri]
+                    sim.x = r.ax; sim.z = r.az; sim.y = r.ay
+                    sim.air = false; sim.vy = 0; sim.airTrick = null
+                    sim.grind = { ri, t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                    return true
                 },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.
