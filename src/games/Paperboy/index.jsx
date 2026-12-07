@@ -39,18 +39,22 @@ const Z = 1.05                 // lateral px per sim unit at the boy
 // concentric banding rings and mix to olive under the dusk sky; dot density
 // reads as light. Cached per palette colour (the halo never scrolls, so the
 // cache never goes stale). Sky-only: the #186 road/grass columns are below.
+// #5215 art pass: the halo is a CONTAINED bloom around the 11px core,
+// not a sky-wide speckle field -- three dense rings fall off by dot density
+// and stop at R=26 rather than spilling dust out to the edge.
+const HALO_R = 26
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const haloCache = {}
 const sunHalo = (col) => {
     if (haloCache[col]) return haloCache[col]
     const c = document.createElement('canvas')
-    c.width = c.height = 80
+    c.width = c.height = HALO_R * 2
     const g = c.getContext('2d')
     g.fillStyle = col
-    for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
-        const r = Math.hypot(x - 40, y - 40)
-        if (r < 11.5 || r > 40) continue
-        const d = r < 18 ? 0.55 : r < 26 ? 0.35 : r < 33 ? 0.18 : 0.08
+    for (let y = 0; y < HALO_R * 2; y++) for (let x = 0; x < HALO_R * 2; x++) {
+        const r = Math.hypot(x - HALO_R, y - HALO_R)
+        if (r < 12 || r > HALO_R) continue
+        const d = r < 17 ? 0.5 : r < 22 ? 0.3 : 0.1
         if (BAYER4[(y & 3) * 4 + (x & 3)] / 16 < d) g.fillRect(x, y, 1, 1)
     }
     haloCache[col] = c
@@ -217,7 +221,9 @@ const PaperboyGame = () => {
             // discs read as concentric banding rings and mix to muddy olive
             // under the dusk sky; period CRTs faked the same glow with dot
             // density (#4693 art pass; sky-only, the #186 columns are below).
-            ctx.drawImage(sunHalo(P.sun), 165, -14)
+            ctx.globalAlpha = 0.6
+            ctx.drawImage(sunHalo(P.sun), 205 - HALO_R, 26 - HALO_R)
+            ctx.globalAlpha = 1
             ctx.fillStyle = P.sun
             ctx.globalAlpha = 0.5
             ctx.strokeStyle = P.sun
