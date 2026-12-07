@@ -15971,6 +15971,145 @@ const WORDS62 = {
         })())
 }
 
+// ── #3941 slice 146 — HIGH LIPS BITE BACK: the balance meter reads the ground
+// too. The drift at BOTH balance sites multiplies by the SAME exported lipPay the
+// sparks pay (one table, four spend sites), so washout time shrinks 1/lipPay with
+// height, capped 2× harsh. Physics, no new state: RUN_V 12, seeds, bail thresholds
+// and steer authorities untouched — sub-floor steel washes out at the pre-slice
+// tick exactly, and the attract's own lines never felt the bite. ──
+{
+    const simRaw146 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc146 = simRaw146
+    const GRIND_BAL = 's.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt'
+    const STALL_BAL = 'st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt'
+    if (MUT === 'driftflat') simSrc146 = simSrc146.replace(GRIND_BAL, 's.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) + steer * 1.5) * dt')
+    if (MUT === 'driftinvert') simSrc146 = simSrc146.replace(GRIND_BAL, 's.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) / lipPay(s.y) + steer * 1.5) * dt')
+    if (MUT === 'driftsteer') simSrc146 = simSrc146.replace(GRIND_BAL, 's.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) + steer * 1.5 * lipPay(s.y)) * dt')
+    if (MUT === 'stallbiteflat') simSrc146 = simSrc146.replace(STALL_BAL, 'st.bal += (st.drift + steer * 1.6) * dt')
+    const S146 = simSrc146 === simRaw146
+        ? { makeGame, step, stateOf, lipPay }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc146
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const riOf146 = (id) => RAILS.findIndex((r) => r.id === id)
+    const DT146 = 1 / 60
+
+    // S1 — source & site: the SAME table pays at both balance sites; the flat-era
+    // lines are gone; nothing else about the meters moved.
+    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 7 times — money twice, its two bytes twice, the two balance meters, and the grindRisk wire. Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
+        (simSrc146.match(/s\.grind\.bal \+= \(\(s\.grind\.grab \? s\.grind\.drift \* 0\.55 : s\.grind\.drift\) \* lipPay\(s\.y\) \+ steer \* 1\.5\) \* dt/g) || []).length === 1
+        && (simSrc146.match(/st\.bal \+= \(st\.drift \* lipPay\(s\.y\) \+ steer \* 1\.6\) \* dt/g) || []).length === 1
+        && !/drift\) \+ steer \* 1\.5\) \* dt/.test(simSrc146)
+        && !/\(st\.drift \+ steer \* 1\.6\)/.test(simSrc146)
+        && (simSrc146.match(/export const lipPay = /g) || []).length === 1
+        && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 7
+        && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.5/g) || []).length === 1
+        && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.9/g) || []).length === 1
+        && /Math\.abs\(s\.grind\.bal\) > 1/.test(simSrc146) && /Math\.abs\(st\.bal\) > STALL_BAIL/.test(simSrc146)
+        && /const STALL_BAIL = 1\.15/.test(simSrc146)
+        && (simSrc146.match(/steer \* 1\.5/g) || []).length === 1 && (simSrc146.match(/steer \* 1\.6/g) || []).length === 1
+        && /s\.grind\.vt = Math\.max\(1\.6, s\.grind\.vt \+ \(-\(\(r\.by - r\.ay\) \/ L\)\) \* G \* 0\.55 \* dt\)/.test(simSrc146)
+        && RUN_V === 12)
+
+    // S2 — the ladder by value: the meter grows at EXACTLY drift×lipPay×dt.
+    const biteDrive146 = (ri, { drift = 0.25, ticks = 600, grab = false, hold = false } = {}) => {
+        const s = S146.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri]
+        s.x = r.ax; s.z = r.az; s.y = r.ay
+        s.grind = { ri, t: 0.001, vt: 1.6, bal: 0, drift, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        let bailTick = -1, ended = -1, delta0 = null, y0 = null, grabbed = null, gy = null
+        for (let k = 0; k < ticks; k++) {
+            const yBefore = s.y, b0 = s.grind.bal
+            const input = { left: false, right: false, up: false, down: false, a: false, b: grab && k >= 2 }
+            if (hold && s.grind) { if (s.grind.bal > 0.12) input.left = true; if (s.grind.bal < -0.12) input.right = true }
+            S146.step(s, input)
+            if (s.grind) {
+                if (delta0 === null && s.grind.grab === null) { delta0 = s.grind.bal - b0; y0 = yBefore }
+                if (grab && grabbed === null && s.grind.grab) { grabbed = s.grind.bal - b0; gy = yBefore }
+            } else if (bailTick < 0 && ended < 0) {
+                if (s.phase === 'tumble') bailTick = k
+                else ended = k
+            }
+            if (bailTick >= 0 || ended >= 0) break
+        }
+        return { bailTick, ended, delta0, y0, grabbed, gy }
+    }
+    const stallBite146 = (ri, { drift = 0.45, ticks = 400 } = {}) => {
+        const s = S146.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri]
+        s.x = r.ax + 1; s.z = r.az; s.y = r.ay
+        s.stall = { ri, rt: 0.05, t: 0, bal: 0, drift, trickle: 0, side: 1 }
+        let bailTick = -1, ended = -1, delta0 = null
+        for (let k = 0; k < ticks; k++) {
+            const b0 = s.stall ? s.stall.bal : 0
+            S146.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            if (s.stall && delta0 === null) delta0 = s.stall.bal - b0
+            else if (!s.stall && bailTick < 0 && ended < 0) {
+                if (s.phase === 'tumble') bailTick = k
+                else ended = k
+            }
+            if (bailTick >= 0 || ended >= 0) break
+        }
+        return { bailTick, ended, delta0 }
+    }
+    ok('#3941 slice 146 the ladder bites by value — a forced straight grind (drift +0.25, no steer) grows bal at EXACTLY drift·lipPay(y)·dt per tick: plaza 4.167e-3 (= 0.25·1.0·dt — the pre-slice meter byte-exact), roof 6.944e-3 (= 0.25·lipPay(3.2)·dt), deckedge 7.917e-3 (= 0.25·lipPay(3.9)·dt); the grabbed deckedge tick grows at drift·0.55·lipPay·dt — the Feeble damp rides the scaled drift, order-free',
+        (() => {
+            const pl = biteDrive146(riOf146('plaza')), rf = biteDrive146(riOf146('roof')), de = biteDrive146(riOf146('deckedge'))
+            if (!(pl.delta0 > 0 && rf.delta0 > 0 && de.delta0 > 0)) return false
+            if (Math.abs(pl.delta0 - 0.25 * 1.0 * DT146) > 1e-12) return false
+            if (Math.abs(rf.delta0 - 0.25 * S146.lipPay(rf.y0) * DT146) > 1e-12) return false
+            if (Math.abs(de.delta0 - 0.25 * S146.lipPay(de.y0) * DT146) > 1e-12) return false
+            const dg = biteDrive146(riOf146('deckedge'), { grab: true })
+            return dg.grabbed !== null && Math.abs(dg.grabbed - 0.25 * 0.55 * S146.lipPay(dg.gy) * DT146) < 1e-12
+        })())
+
+    // S3 — the washout ladder: what pays harder washes sooner, at the same rate.
+    ok('#3941 slice 146 high lips wash out sooner, at the premium\'s own rate — same drift +0.25, no steer: plaza and pipe-near bail at EXACTLY tick 240 (= 1/(0.25·dt) — sub-floor steel washes out byte-exact when the premium reads 1.0, the exact horizon slice 145 priced nothing at), the roof at 143 (ratio 0.596 ≈ 1/1.673), the deckedge at 125 (ratio 0.521 ≈ 1/1.907) — strict order deckedge < roof < plaza = pipe, each ratio within ±0.02 of the inverse of its own lipPay: the meter grows 1/lipPay-s_lower, the washout comes 1/lipPay-sooner. The honesty clause: the ledge (1.223) is too short a lip to ever wash — it self-exits at 191, no tumble: the bite never fabricates a bail the rail length forbids. Two identical drives bail at identical ticks (seeded, deterministic)',
+        (() => {
+            const pl = biteDrive146(riOf146('plaza')), pn = biteDrive146(riOf146('pipe-near'))
+            const rf = biteDrive146(riOf146('roof')), de = biteDrive146(riOf146('deckedge'))
+            const lg = biteDrive146(riOf146('ledge'))
+            if (!(pl.bailTick === 240 && pn.bailTick === 240)) return false
+            if (!(rf.bailTick === 143 && de.bailTick === 125)) return false
+            if (!(lg.bailTick === -1 && lg.ended === 191)) return false
+            if (Math.abs(rf.bailTick / pl.bailTick - 1 / S146.lipPay(3.22)) > 0.02) return false
+            if (Math.abs(de.bailTick / pl.bailTick - 1 / S146.lipPay(3.92)) > 0.02) return false
+            const d2 = biteDrive146(riOf146('deckedge'))
+            return d2.bailTick === de.bailTick
+        })())
+
+    // S4 — the stall sweats too, same table, same rate.
+    ok('#3941 slice 146 the freeze sweats its height — stalled drift +0.45, no steer: the pipe coping (lipPay 1.0) slips at EXACTLY tick 153 (the pre-slice meter — 1.15/(0.45·dt)), the deckedge freezes bite 1.9× and slip at 80, ratio 0.523 ≈ 1/1.875 within ±0.03 (the lipPay the stall trickle pays at rt 0.05); the auto-pop horizon (STALL_MAX_T 4 s) is untouched — a held-low stall still pops, only the HIGH freeze shortens',
+        (() => {
+            const sp = stallBite146(riOf146('pipe-near')), sd = stallBite146(riOf146('deckedge'))
+            if (!(sp.bailTick === 153 && sd.bailTick === 80)) return false
+            return Math.abs(sd.bailTick / sp.bailTick - 1 / S146.lipPay(3.825)) <= 0.03
+        })())
+
+    // S5 — a dare, not a death sentence: authority unchanged.
+    ok('#3941 slice 146 rideable — the bite taxes attention, not competence: the planner\'s own bang-bang (steer against bal at |bal| > 0.12, authority 1.5/s) survives the FULL roof and deckedge drives at worst-case drift +0.25 — zero tumble to the end of the horizon (rail or ticks): drift tops out at 0.25·1.9 = 0.475/s, still dominated by steer 1.5/s, so the correction law is untouched and high lips stay holdable. On the wire the state agrees: grindBal at every sampled grinding tick stays inside ±0.2 while held',
+        (() => {
+            for (const id of ['roof', 'deckedge']) {
+                const s = S146.makeGame(7, 'run'); s.phase = 'play'
+                const r = RAILS[riOf146(id)]
+                s.x = r.ax; s.z = r.az; s.y = r.ay
+                s.grind = { ri: riOf146(id), t: 0.001, vt: 1.6, bal: 0, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                for (let k = 0; k < 600 && s.phase === 'play'; k++) {
+                    const input = { left: false, right: false, up: false, down: false, a: false, b: false }
+                    if (s.grind) {
+                        const st = S146.stateOf(s)
+                        if (st.grindBal > 0.12) input.left = true
+                        if (st.grindBal < -0.12) input.right = true
+                        if (Math.abs(st.grindBal) > 0.2) return false
+                    }
+                    S146.step(s, input)
+                }
+                if (s.phase === 'tumble') return false
+            }
+            return true
+        })())
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
