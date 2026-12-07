@@ -691,6 +691,19 @@ function kartSprite(colorKey, steer, rev) {
         g.moveTo(14, 44 + bob); g.lineTo(23 + so, 25 + bob); g.lineTo(53 + so, 25 + bob); g.lineTo(62, 44 + bob)
         g.closePath(); g.fill()
         g.strokeStyle = PALETTE.outline; g.lineWidth = 1.6; g.stroke()
+        // #5338: the tub wears the sun the world already has — a lit shoulder
+        // band under the top edge and a dark skirt at the sponsons, flat era
+        // bands off the named chassis role (no literals at the call site)
+        g.fillStyle = shade(L.chassis, 1.28)
+        g.beginPath()
+        g.moveTo(23 + so, 25 + bob); g.lineTo(53 + so, 25 + bob)
+        g.lineTo(52 + so, 29 + bob); g.lineTo(24 + so, 29 + bob)
+        g.closePath(); g.fill()
+        g.fillStyle = shade(L.chassis, 0.7)
+        g.beginPath()
+        g.moveTo(16, 44 + bob); g.lineTo(60, 44 + bob)
+        g.lineTo(58, 40 + bob); g.lineTo(18, 40 + bob)
+        g.closePath(); g.fill()
         // finned engine block behind the seat
         g.fillStyle = PALETTE.engine
         g.fillRect(30 + so * 0.5, 40 + bob, 16, 6)
@@ -703,8 +716,16 @@ function kartSprite(colorKey, steer, rev) {
         g.beginPath(); g.arc(38 + so * 0.5, 33 + bob, 10.5, Math.PI, 0); g.stroke()
         // the driver: shoulders in the suit, helmet under the bar
         g.fillStyle = PALETTE.suit; roundRect(g, 31 + so * 0.5, 34 + bob, 14, 8, 3); g.fill()
+        // #5338: shoulder band so the suit is a body, not a slab
+        g.fillStyle = shade(PALETTE.suit, 0.72); g.fillRect(31 + so * 0.5, 38 + bob, 14, 2)
         g.fillStyle = L.helmet; g.beginPath(); g.arc(38 + so * 0.5, 32 + bob, 6, 0, Math.PI * 2); g.fill()
         g.strokeStyle = PALETTE.outline; g.lineWidth = 1.2; g.stroke()
+        // #5338: the dome reads as a dome — shade rim under it (visible on the
+        // near-white helmets a bright gleam would clip to) + a gleam top-left
+        g.fillStyle = shade(L.helmet, 0.78)
+        g.beginPath(); g.arc(38 + so * 0.5, 32 + bob, 6, 0.15 * Math.PI, 0.85 * Math.PI); g.fill()
+        g.fillStyle = shade(L.helmet, 1.4)
+        g.beginPath(); g.arc(36 + so * 0.5, 29.5 + bob, 2.4, 0, Math.PI * 2); g.fill()
         g.fillStyle = PALETTE.outline; g.fillRect(34 + so * 0.5, 31 + bob, 8, 3)
         // twin exhaust bores at the tail (flames pop on the rev frame)
         g.fillStyle = '#1c1820'
