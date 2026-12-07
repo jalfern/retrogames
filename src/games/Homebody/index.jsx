@@ -1829,9 +1829,13 @@ const HomebodyGame = () => {
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
                 #4489: the button moved INTO the attract copy stack above — the
-                old percentage float sat on the subtitle + marquee. */}
+                old percentage float sat on the subtitle + marquee.
+                #5414 — the play-mode pill re-docked top-left onto the lawn band:
+                the old right anchor ran over the HOUSEHOLD panel + OTTO's need bars.
+                Left/top anchors ride the inset tokens; the pill clears the top bar,
+                the roofline and the right rail's PAUSE/PADS band. */}
             {screen === 'play' && !paused && (
-                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(3.5rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}>
                     <WatchButton on={watching} />
                 </div>
             )}
