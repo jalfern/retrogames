@@ -835,8 +835,12 @@ function Hud({ hud, level, onSwap }) {
                 </p>
             </div>
 
-            {/* heat: the whole tension of the game in one horizontal bar */}
-            <div className="absolute left-1/2 -translate-x-1/2 w-[42vw] max-w-[300px] pointer-events-none" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
+            {/* heat: the whole tension of the game in one horizontal bar. Its own row,
+                under the job stack and sharing its rail clearance: centred on the top
+                row it shared one line with the job sub-line and printed on top of it
+                at every width — `…past H[EA]Tnight` at 1280, `…midnightQUIET` on a
+                phone (#5537). */}
+            <div className="heist-hud-left absolute w-[42vw] max-w-[300px] pointer-events-none" style={{ top: 'calc(8.35rem + var(--sat, 0px))' }}>
                 <div className="flex justify-between font-mono text-[8px] sm:text-[10px] tracking-[0.25em] mb-1">
                     <span className="text-cyan-200/50">HEAT</span>
                     <span className={hud.alarm ? 'text-red-400 animate-pulse' : 'text-cyan-200/50'}>{hud.alarm ? 'POLICE' : hud.masked ? 'THUNDER' : 'QUIET'}</span>
@@ -853,7 +857,7 @@ function Hud({ hud, level, onSwap }) {
             </div>
 
             {hud.msg && (
-                <div className="absolute top-[19%] inset-x-0 text-center font-mono text-[12px] sm:text-lg tracking-[0.18em] text-[#f3e7c8] px-6 pointer-events-none"
+                <div className="absolute top-[27%] inset-x-0 text-center font-mono text-[12px] sm:text-lg tracking-[0.18em] text-[#f3e7c8] px-6 pointer-events-none"
                     style={{ textShadow: '0 2px 10px rgba(0,0,0,0.9)' }}>
                     {hud.msg}
                 </div>
