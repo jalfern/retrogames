@@ -182,31 +182,57 @@ const Bob = () => {
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, W, H)
             // The field carries rock the way the walls and platforms carry brick:
-            // faint strata edges, seeded grain clusters on a coarse grid, and
-            // stalactite silhouettes hanging off the ceiling line in the walls'
-            // own tone. Deterministic (hash2, no RNG) and low-contrast so the
-            // actors keep the frame (docs/ART.md bar 3: texture, not flat fills).
+            // seeded strata seams, grain chips and sparse outcrops in the theme's
+            // own plat tones, plus stalactite silhouettes on the ceiling line.
+            // Deterministic (hash2, no RNG), visible at a glance but still under
+            // the actors (docs/ART.md bar 3: texture, not flat fills).
+            // Strata seams: broken dark seams with a lit lip, in the walls' tone.
             for (let k = 0; k < 3; k++) {
                 const y = FIELD_Y0 + 26 + k * 46 + (hash2(k, 5) % 12)
-                ctx.fillStyle = 'rgba(0,0,0,0.10)'
-                ctx.fillRect(8, y, W - 16, 1)
-                ctx.fillStyle = 'rgba(255,255,255,0.04)'
-                ctx.fillRect(8, y + 1, W - 16, 1)
+                for (let x = 8; x < W - 10; x += 6) {
+                    const h = hash2(x, 40 + k)
+                    if (h % 5 === 0) continue
+                    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                    ctx.fillRect(x, y, 4 + (h % 3), 1)
+                    ctx.globalAlpha = 0.35
+                    ctx.fillStyle = t.platDark
+                    ctx.fillRect(x, y + 1, 4 + (h % 3), 1)
+                    ctx.globalAlpha = 1
+                }
             }
-            for (let gx = 10; gx < W - 10; gx += 12) {
-                for (let gy = FIELD_Y0 + 4; gy < H - 8; gy += 12) {
+            // Grain: dark chips and lit specks on a coarse seeded grid.
+            for (let gx = 10; gx < W - 10; gx += 10) {
+                for (let gy = FIELD_Y0 + 4; gy < H - 8; gy += 10) {
                     const h = hash2(gx * 7 + 1, gy * 3 + 2)
                     const x = gx + ((h >> 4) % 6), y = gy + ((h >> 10) % 6)
                     const v = h % 23
-                    if (v < 4) {
-                        ctx.fillStyle = 'rgba(0,0,0,0.10)'
+                    if (v < 5) {
+                        ctx.globalAlpha = 0.3
+                        ctx.fillStyle = t.platDark
                         ctx.fillRect(x, y, 2 + ((h >> 6) % 2), 1)
                         ctx.fillRect(x + 1, y + 1, 1, 1 + ((h >> 8) % 2))
-                    } else if (v < 6) {
-                        ctx.fillStyle = 'rgba(255,255,255,0.05)'
+                        ctx.globalAlpha = 1
+                    } else if (v < 8) {
+                        ctx.globalAlpha = 0.16
+                        ctx.fillStyle = t.platLite
                         ctx.fillRect(x, y, 1, 1)
+                        ctx.globalAlpha = 1
                     }
                 }
+            }
+            // Sparse outcrops: a few chip clusters with one lit glint, anchors
+            // for the eye that never compete with an actor.
+            for (let i = 0; i < 10; i++) {
+                const h = hash2(i * 31 + 7, 991)
+                const x = 14 + (h % (W - 28)), y = FIELD_Y0 + 10 + ((h >> 8) % (H - FIELD_Y0 - 24))
+                ctx.globalAlpha = 0.4
+                ctx.fillStyle = t.platDark
+                ctx.fillRect(x, y, 4, 2)
+                ctx.fillRect(x + 1, y - 1, 2, 1)
+                ctx.globalAlpha = 0.55
+                ctx.fillStyle = t.platLite
+                ctx.fillRect(x, y - 1, 1, 1)
+                ctx.globalAlpha = 1
             }
             ctx.fillStyle = t.platDark
             for (let x = 12; x < W - 14; x += 16) {
