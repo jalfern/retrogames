@@ -30,18 +30,23 @@
 //                page errors), explode opens and closes, setCam moves the rig, mute flips.
 //   7. PHONE   — 390x844 boots clean and the canvas fills the viewport.
 //   8. DOF     — the depth-of-field post pass renders (scene FBO healthy), its
-//                focus tracks the zoom, and the in-focus band narrows when the
-//                camera zooms in (the #4955 follow-up's "shallow when zoomed").
+//                focus tracks the zoom, and the sharp core narrows when the
+//                camera zooms in (banded CoC: uInner tracks focus, #5451).
 //   8b. ANATOMY (#5226 stage 5) — club teeth on all four wheel types, the fork
 //                riding the post at the escape-wheel plane, a stacked hairspring
-//                spiral, the DoF band halved (range/focus ~0.15), and explode
-//                labels with leader lines that stay on-screen and clear of the
-//                hint/HUD at 390x844.
+//                spiral, and explode labels with leader lines that stay
+//                on-screen and clear of the hint/HUD at 390x844.
+//   9. STACK (#5451 stage 6) — the thin sandwich read off the real build
+//                calls: every meshing pair overlaps in tooth-band z, every
+//                arbor seats in its plate jewel and its highest top jewel,
+//                every strut clears every tooth sweep in plan — and
+//                --mutant outofplane (third wheel lifted out of plane) must
+//                turn the tooth-band law red.
 //
 // Kinematics are analytic in t, so gates 2–5 need no real-time waiting.
 
 import { guardChrome } from './chromecleanup.mjs'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -65,6 +70,53 @@ const ok = (name, pass, detail) => {
 
 const html = readFileSync(resolve(ROOT, FILE), 'utf8')
 const idx = readFileSync(resolve(ROOT, 'public/demos/index.html'), 'utf8')
+
+/* stack laws (#5451 stage 6), pure functions over info() data so the normal
+   run and the mutant run judge the same way. bandOf maps a MESH_INFO gear name
+   ('centerWheel'/'centerPinion') to the STACK entry's tooth band. */
+const bandOf = (name, stack) => {
+  const gear = name.replace(/(Wheel|Pinion)$/, '')
+  const e = stack.find(x => x.gear === gear)
+  if (!e) return null
+  return name.endsWith('Pinion') ? e.pinion : e.wheel
+}
+const bandOverlaps = (mesh, stack) => mesh.map(m => {
+  const ba = bandOf(m.a, stack), bb = bandOf(m.b, stack)
+  const ov = ba && bb ? Math.min(ba[1], bb[1]) - Math.max(ba[0], bb[0]) : -1
+  return { pair: `${m.a}x${m.b}`, ov }
+})
+
+// --- MUTANT: out-of-plane third wheel must turn the tooth-band law red
+const mutArg = process.argv.indexOf('--mutant')
+if (mutArg >= 0 && process.argv[mutArg + 1] === 'outofplane') {
+  const needle = 'z: 1.90, rRoot: 1.0925' // third wheel spec
+  if (!html.includes(needle)) { console.error('mutant: needle not found in page'); process.exit(1) }
+  const TMP = 'public/demos/.wm-mutant-tmp.html'
+  writeFileSync(resolve(ROOT, TMP), html.replace(needle, 'z: 2.45, rRoot: 1.0925'))
+  let caught = false, detail = ''
+  try {
+    const mb = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
+    try {
+      const mp = await mb.newPage()
+      await mp.goto('file://' + resolve(ROOT, TMP))
+      await mp.waitForFunction('window.__watchmovementTest && window.__watchmovementTest.ready', null, { timeout: 8000 })
+      const d = await mp.evaluate(() => {
+        const i = window.__watchmovementTest.info()
+        return { mesh: i.mesh, stack: i.stack }
+      })
+      const ovs = bandOverlaps(d.mesh, d.stack)
+      detail = ovs.map(o => `${o.pair} ${o.ov.toFixed(3)}`).join(', ')
+      caught = ovs.some(o => o.ov < 0.02)
+    } finally { await mb.close() }
+  } finally {
+    rmSync(resolve(ROOT, TMP), { force: true })
+    guardChrome()
+  }
+  console.log(caught
+    ? `MUTANT CAUGHT: out-of-plane third wheel breaks the tooth-band law (${detail})`
+    : `MUTANT SURVIVED: tooth-band law still green (${detail})`)
+  process.exit(caught ? 0 : 1)
+}
 
 // --- LAW (static)
 {
@@ -287,13 +339,15 @@ try {
   const dofNear = await page.evaluate(() => window.__watchmovementTest.state())
   ok('dof: post pass renders (scene FBO healthy)', dofNear.dofOK === true, JSON.stringify({ dofOK: dofNear.dofOK }))
   ok('dof: focus distance tracks the zoom', dofFar.dofFocus > dofNear.dofFocus * 1.5, `${dofFar.dofFocus.toFixed(2)} vs ${dofNear.dofFocus.toFixed(2)}`)
-  ok('dof: shallow when zoomed in (in-focus band shrinks past 2x)', dofNear.dofRange * 2 < dofFar.dofRange, `${dofFar.dofRange.toFixed(2)} -> ${dofNear.dofRange.toFixed(2)}`)
-  // stage 5 (#5226): the band itself is halved — range/focus ~0.15 where stage 4
-  // ran 0.30, so the whole train stops turning to mush at desktop distance
-  const ratioFar = dofFar.dofRange / dofFar.dofFocus, ratioNear = dofNear.dofRange / dofNear.dofFocus
-  ok('dof: in-focus band halved (range/focus ~0.15, was 0.30)',
-    ratioFar > 0.14 && ratioFar < 0.16 && ratioNear > 0.14 && ratioNear < 0.16,
-    `far ${ratioFar.toFixed(3)}, near ${ratioNear.toFixed(3)}`)
+  ok('dof: shallow when zoomed in (sharp core shrinks past 2x)', dofNear.dofInner * 2 < dofFar.dofInner, `${dofFar.dofInner.toFixed(2)} -> ${dofNear.dofInner.toFixed(2)}`)
+  // stage 6 (#5451): banded circle-of-confusion — uInner tracks focus at a
+  // fixed fraction (clamp(fd*0.20)) and uOuter adds the blur skirt, so the
+  // sharp core scales with distance instead of smearing the whole train
+  const rFar = dofFar.dofInner / dofFar.dofFocus, rNear = dofNear.dofInner / dofNear.dofFocus
+  ok('dof: banded CoC — sharp core tracks focus (inner/focus 0.12..0.30)',
+    rFar > 0.12 && rFar < 0.30 && rNear > 0.12 && rNear < 0.30,
+    `far ${rFar.toFixed(3)}, near ${rNear.toFixed(3)}`)
+  ok('dof: banded CoC shader wired (uInner/uOuter)', /uInner/.test(html) && /uOuter/.test(html))
 
   // --- ANATOMY (#5226 stage 5): club teeth on all four wheel types, the fork
   // riding the post at the escape-wheel plane, and a stacked hairspring spiral
@@ -315,6 +369,49 @@ try {
   ok('anatomy: hairspring is a stacked spiral (>=8 turns, pitch 1.2..3x band width, inside the collet)',
     hs.turns >= 8 && hs.pitch > hs.w * 1.2 && hs.pitch < hs.w * 3 && hs.z0 >= 3.38 && hs.z1 <= 3.52,
     JSON.stringify(hs))
+
+  // --- STACK (#5451 stage 6): the thin sandwich, read off the real build
+  // calls the page collects into info().stack / .jewels / .struts
+  const stk = await page.evaluate(() => {
+    const i = window.__watchmovementTest.info()
+    return { mesh: i.mesh, stack: i.stack, jewels: i.jewels, struts: i.struts }
+  })
+  const ovs = bandOverlaps(stk.mesh, stk.stack)
+  ok('stack: every meshing pair overlaps in tooth-band z (>=0.02)',
+    ovs.every(o => o.ov >= 0.02), ovs.map(o => `${o.pair} ${o.ov.toFixed(3)}`).join(', '))
+  // pivot seating: each arbor ends inside a plate jewel below and the highest
+  // top jewel above, at its own xy (0.01 tolerance)
+  const near2 = (j, e) => Math.abs(j.x - e.cx) < 0.011 && Math.abs(j.y - e.cy) < 0.011
+  let seatOk = true
+  const seatBad = []
+  for (const e of stk.stack) {
+    if (!e.arbor) continue
+    const lo = stk.jewels.find(j => j.kind === 'plate' && near2(j, e)
+      && e.arbor[0] >= j.zBot - 0.01 && e.arbor[0] <= j.zTop + 0.01)
+    const tops = stk.jewels.filter(j => j.kind === 'top' && near2(j, e))
+    const top = tops.length ? tops.reduce((a, b) => (a.zTop >= b.zTop ? a : b)) : null
+    const seated = !!lo && !!top && e.arbor[1] >= top.zBot - 0.01 && e.arbor[1] <= top.zTop + 0.01
+    if (!seated) seatBad.push(e.gear)
+    seatOk = seatOk && seated
+  }
+  ok('stack: every arbor seats in its plate jewel and its highest top jewel',
+    seatOk, seatBad.length ? `unseated: ${seatBad.join(',')}` : `${stk.stack.filter(e => e.arbor).length} arbors seated`)
+  // strut clearance: a strut sharing z with a tooth band must clear the
+  // gear's swept circle in plan by >=0.02
+  let strutOk = true, worstClear = Infinity, worstPair = ''
+  for (const s of stk.struts) {
+    for (const e of stk.stack) {
+      for (const [band, rTip] of [[e.wheel, e.rTipW], [e.pinion, e.rTipP]]) {
+        if (!band || !rTip) continue
+        if (s.z1 < band[0] || s.z0 > band[1]) continue // no z overlap: no clash possible
+        const clear = Math.hypot(s.x - e.cx, s.y - e.cy) - rTip - s.r
+        if (clear < worstClear) { worstClear = clear; worstPair = `${e.gear} vs strut(${s.x},${s.y})` }
+        if (clear < 0.02) strutOk = false
+      }
+    }
+  }
+  ok('stack: struts clear every tooth sweep in plan (>=0.02)',
+    strutOk, `worst ${worstClear.toFixed(3)} — ${worstPair}`)
 
   // --- MUTE
   const muted = await page.evaluate(() => {
