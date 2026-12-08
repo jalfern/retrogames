@@ -122,6 +122,19 @@ export function cursorArrow(ctx, x, y, dir = 'right', color = '#f8f8f8') {
     }
 }
 
+// #5604: the well stops being a void. A near-black cell lattice — the NES
+// grayscale family, one pixel per cell boundary, the frame's own 1px stroke
+// language — gives the playfield a surface and the columns a readable drop
+// rhythm under the blocks. The well still reads black at a glance; this is
+// texture, not a second palette. Drawn after the black fill, before the blits.
+export const WELL_GRID = '#101010'
+
+export function wellLattice(ctx, x, y, cell, cols = 10, rows = 20) {
+    ctx.fillStyle = WELL_GRID
+    for (let c = 1; c < cols; c++) ctx.fillRect(x + c * cell, y, 1, rows * cell)
+    for (let r = 1; r < rows; r++) ctx.fillRect(x, y + r * cell, cols * cell, 1)
+}
+
 // The marquee column of coloured blocks, like the NES side art.
 export function artColumn(ctx, x, y, h, t, s = 8) {
     const seq = [1, 5, 6, 3, 7, 2, 4]

@@ -25,7 +25,7 @@ import { choosePlan, driveInput, nextDemoLevel, DEMO_LEVELS } from './planner.js
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import { musicStep } from './music.js'
-import { blockTile, text5, artColumn, cursorArrow } from './art.js'
+import { blockTile, text5, artColumn, cursorArrow, wellLattice } from './art.js'
 
 const SIM_MS = FIXED_DT
 const W = 256, H = 240
@@ -169,6 +169,7 @@ const TetrisGame = () => {
         const paintField = (s, ghost) => {
             ctx.fillStyle = '#000'
             ctx.fillRect(FX - 2, FY - 2, 10 * CELL + 4, 20 * CELL + 4)
+            wellLattice(ctx, FX, FY, CELL) // #5604: surface under the blocks, not a void
             ctx.strokeStyle = '#f8f8f8'
             ctx.strokeRect(FX - 2.5, FY - 2.5, 10 * CELL + 5, 20 * CELL + 5)
             ctx.strokeStyle = '#0058f8'
