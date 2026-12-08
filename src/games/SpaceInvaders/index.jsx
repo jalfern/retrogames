@@ -418,8 +418,15 @@ const SpaceInvadersGame = () => {
                 ctx.fillText(`HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10)
             }
 
-            // invaders, marching 2-frame animation; overlay zone colors
-            const frame = Math.floor(world.tick / 16) % 2
+            // invaders, marching 2-frame animation; overlay zone colors.
+            // The pose toggles per march STEP — `marchEvents` parity, the same
+            // clock the four-tone march rides (#1906/#3573): on the machine the
+            // flap is part of the move, one waddle per step at any march speed.
+            // The old tick/16 wall clock desynced from the step cadence: ~2.5
+            // steps between flips at the wave-1 crawl (0.315 px/t, a 2px step
+            // every ~6 ticks), and ~5-16 steps between flips in the death spiral
+            // (the machine toggles on every one).
+            const frame = world.marchEvents % 2
             // the row band colours live at module scope (ROW_COL) so the kill
             // path can paint the #3582 boom in the fallen invader's own colour
             for (const i of world.invaders) {
