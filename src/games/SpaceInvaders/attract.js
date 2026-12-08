@@ -26,7 +26,7 @@ export function attractFrame(tick, w, h) {
     const msg = cycleAttract(tick, INFO_MSGS, HOLD)
     const lines = [
         { text: 'SPACE INVADERS', x: w / 2, y: h * 0.26, size: fitSize('SPACE INVADERS', w, Math.floor(h * 0.16)), col: '#33ff33', glow: 0 },
-        { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 15), col: '#9aa4b2', glow: 0 },
+        { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 17), col: '#cdd5df', glow: 0 },
         { text: PRESS, x: w / 2, y: h * 0.58, size: fitSize(PRESS, w, 18), col: '#ffd23f', glow: 0, blink: true },
     ]
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)
