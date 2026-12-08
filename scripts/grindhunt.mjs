@@ -31,6 +31,27 @@ await page.evaluate(() => { try { localStorage.clear() } catch { /* private mode
 await page.reload()
 await page.waitForFunction(() => !!window.__grindTest, { timeout: 15000 })
 
+// #3941 slice 153 — the approach chip and the title card ride the FIRST
+// seconds: the corner chip's `· THE DECKEDGE` suffix retires the tick the
+// board bites the coping (tick 45 ≈ 0.75 s of attract time) and the card's
+// clock is 3.5 s of world time. A 16 ms history sampler installed HERE —
+// before the 500 ms poll loop below can straddle the bite — captures both
+// windows; the slice-153 check grades the history, never a lucky read.
+await page.evaluate(() => {
+    window.__hh = []
+    window.__hhi = setInterval(() => {
+        const s = window.__grindTest.state()
+        if (!s) return
+        const chipEl = document.querySelector('[data-q="attract-style"]')
+        const cardEl = document.querySelector('[data-q="hunt-card"]')
+        window.__hh.push({
+            txt: chipEl ? chipEl.textContent : '', op: chipEl ? Number(chipEl.style.opacity) : 0,
+            cardOp: cardEl ? Number(cardEl.style.opacity) : 0, cardTxt: cardEl ? cardEl.textContent : '',
+            g: !!s.grinding, st: s.attractStyle, tk: s.tick,
+        })
+    }, 16)
+})
+
 const chip = () => page.evaluate(() => {
     const el = document.querySelector('[data-q="attract-style"]')
     return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
@@ -47,6 +68,34 @@ for (let k = 0; k < 24 && !(chip1 && chip1.op > 0.5 && style0 === 12); k++) {
 r.check('a fresh plaza opens on the hunt — ?style=12 origins the ladder on DARE and the corner chip says LOOP 1/13 · DARE (#3941 slice 152 grew the plate 12→13)',
     style0 === 12 && !!chip1 && /LOOP 1\/13 · DARE/.test(chip1.txt || '') && chip1.op > 0.5,
     `style=${style0} chip=${chip1 ? `"${chip1.txt}"@${chip1.op}` : 'missing'}`)
+
+// ── 1b) the approach NAMES its coping, and the ladder gets its title ────────
+// (#3941 slice 153). The arc is graded from the 16 ms history: the suffix
+// stands visible while the board seeks, the bite retires it, and the title
+// card rides the style's first lap on world time. The wait below ends the
+// moment the history holds all three facts (suffix seen → board on steel →
+// suffix gone), so the check proves the retirement, not just the promise.
+{
+    let arc = false
+    try {
+        await page.waitForFunction(() => {
+            const h = window.__hh
+            return h.some((q) => q.op > 0.5 && /· THE DECKEDGE/.test(q.txt))
+                && h.some((q) => q.g)
+                && h.some((q) => q.g && !/· THE DECKEDGE/.test(q.txt))
+        }, { timeout: 30000 })
+        arc = true
+    } catch { /* report through the history */ }
+    const hist = await page.evaluate(() => { clearInterval(window.__hhi); return window.__hh })
+    const suffixI = hist.findIndex((h) => h.op > 0.5 && /· THE DECKEDGE/.test(h.txt))
+    const biteI = hist.findIndex((h) => h.g)
+    const retired = hist.some((h) => h.g && !/· THE DECKEDGE/.test(h.txt))
+    const cardI = hist.findIndex((h) => h.cardOp > 0.5 && /THE HUNT/.test(h.cardTxt) && /THE DECKEDGE · LIP PAY 1\.9/.test(h.cardTxt))
+    const approachOk = arc && suffixI >= 0 && (biteI < 0 || suffixI < biteI) && retired
+    r.check('the hunt\'s approach is NAMED before the bite, and the ladder gets its title — the corner chip carries `· THE DECKEDGE` while the board seeks (observed visible BEFORE the first steel sample, and the bite retires it: a grinding sample stands with the suffix gone), while the first lap raises the title card `THE HUNT` over `THE DECKEDGE · LIP PAY 1.9` (3.5 s of world time, attract-gated) — the regex legs still match: the suffix only ever GREW the line',
+        approachOk && cardI >= 0,
+        `arc=${arc} suffixI=${suffixI} biteI=${biteI} retired=${retired} cardI=${cardI} first="${suffixI >= 0 ? hist[suffixI].txt : ''}"`)
+}
 
 // ── 2) the hunt rides: sampled through the leg, never waited on after ───────
 await page.evaluate(() => {
