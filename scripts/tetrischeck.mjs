@@ -674,8 +674,22 @@ const ATTRACT = {
     r.check('the demo dims behind the attract text', !!dim && Number(dim[1]) >= 40, dim ? dim[0] : 'no scrim')
 }
 
+// ------------------------------------------------- the well's surface (#5604) ----
+{
+    const jsx = readFileSync(ATTRACT.JX, 'utf8')
+    const artSrc = readFileSync('src/games/Tetris/art.js', 'utf8')
+    const pf = jsx.slice(jsx.indexOf('const paintField'), jsx.indexOf('const paintPanel'))
+    const at = pf.indexOf('wellLattice(ctx, FX, FY, CELL)')
+    const blit = pf.indexOf('drawImage(blockTile(id)')
+    r.check('the well lattice is drawn inside paintField', at > 0)
+    r.check('the lattice sits under the blocks (drawn before the blits)', at > 0 && blit > at)
+    const tone = artSrc.match(/WELL_GRID = '#([0-9a-f]{6})'/)
+    r.check('the lattice tone is one near-black gray', !!tone && tone[1].slice(0, 2) === tone[1].slice(2, 4) && tone[1].slice(2, 4) === tone[1].slice(4, 6) && parseInt(tone[1].slice(0, 2), 16) <= 24, tone ? tone[1] : 'missing')
+}
+
 if (process.argv.includes('--mutate')) {
     const MUTANTS = [
+        ['the well goes back to a void', ATTRACT.JX, 'wellLattice(ctx, FX, FY, CELL) // #5604: surface under the blocks, not a void', ''],
         ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={ATTRACT_TEXTS}', 'messages={[ATTRACT_TEXTS[0]]}'],
         ['a second rules slot stacks over the demo', ATTRACT.JX, ATTRACT.STACK, `${ATTRACT.STACK}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
         ['the demo stops dimming', ATTRACT.JX, 'bg-black/40', 'bg-black/0'],
