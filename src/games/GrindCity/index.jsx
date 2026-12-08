@@ -1259,19 +1259,45 @@ const GrindCityGame = () => {
         let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
         // #3941 slice 159 — THE PEAK KISSES (#5556 gaps #4/#6): the sim's
         // darePeak says how much a landing banked; the cabinet also remembers
-        // HOW CLOSE the peak came. A fixed tier — KISS_T159 — struck once per
-        // banked run off the ride's max hold (peakHold159, the cabinet's mirror
-        // of the sim's darePeak): a bank whose hold topped the tier kisses the
-        // dare chord an octave up and breathes white-hot on the flash's green
-        // third. The tier is a CONSTANT, not a computed cap: the wire's y is
-        // rounded to 2 dp, so a cap derived from it would drift — and the
-        // deckedge tell tops out at 90 (roof ~77, ledge 22, plaza 0), so 88 is
-        // deckedge-only by construction. PROX_T159 is the quiet-rise band (75%
-        // of TELL_WARN): the board feels premium steel before the groan's warn
-        // line. All presentation: sim.js stays byte-identical.
+        // HOW CLOSE the peak came. A tier struck once per banked run off the
+        // ride's max hold (peakHold159, the cabinet's mirror of the sim's
+        // darePeak): a bank whose hold topped the tier kisses the dare chord
+        // an octave up and breathes white-hot on the flash's green third. The
+        // tier is a rung off the ride's ceiling (slice 160 below — the old
+        // fixed KISS_T159 is now its cap), not a computed cap off the wire: the
+        // wire's y is rounded to 2 dp, so a cap derived from it would drift —
+        // and the deckedge tell tops out at 90 (roof 67 — lipPay at the roof
+        // seat, sim.js 396; the old "roof ~77" note here was stale, ledge 22,
+        // plaza 0). PROX_T159 is the quiet-rise band (75% of TELL_WARN): the
+        // board feels premium steel before the groan's warn line. All
+        // presentation: sim.js stays byte-identical.
+        //
+        // SLICE 160 — THE PEAK EARNS ITS TIER. The rung stopped being the fixed
+        // 88 and rides what the RUN earns. The sim has always exported the
+        // seat's true ceiling (sim.js 1893: `grindRisk` — the tell a BALANCED
+        // hold on this seat earns at full lip time; deckedge 90, roof 67, ledge
+        // 22): a balanced grind on the deck edge sits 88-90 deep and a kiss is
+        // a deep-hold prize; on the roof the same balanced hold lands ~66 and a
+        // fixed 88 would make every roof kiss dead code by physics. So the tier
+        // is `KISS_FRACTION160 × the rung this ride's ceiling reached`
+        // (`ceilHold160`, written in the SAME tick as the peak — the ceiling of
+        // the seat the run actually held), capped at `KISS_T159`: the
+        // denominator 90 is deckedge's empirical ceiling (grindkiss seats it at
+        // bal 0.3/0.5/0.9/1.14 → tell 23/39/70/89), so a perfect deckedge ride
+        // still earns the same tier the old fixed rule gave (88), a roof ride
+        // (ceiling 67) earns a rung of 66 — reachable, and exactly the depth a
+        // 1.14-balanced roof seat pays — and the ledge (ceiling 22) earns
+        // nothing a warn-gated `darePeak` would ever tag. The cap keeps the law
+        // strictly additive: no steel kiss gets harder, a cheaper steel earns a
+        // rung. `peakHold159 > 0 &&` gates both readers — the sim only tags
+        // darePeak above TELL_WARN, so a zero ceiling means no peak and no
+        // rung, never a kiss for free.
         const KISS_T159 = 88
+        const KISS_FRACTION160 = 88 / 90
         const PROX_T159 = 30
         let peakHold159 = 0        // the ride's max tell so far — mirrors the sim's darePeak
+        let ceilHold160 = 0        // the rung the ride's ceiling reached — mirrors the sim's grindRisk
+        const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))
         let kisses159 = 0         // kisses since the last kissVoices() read (QA telemetry)
         let proxTicks159 = 0       // proximity ticks since the last kissVoices() read (QA telemetry)
         let flashT159 = 0          // glow clock for the kissed flash third (1.2 = the sim's dareFlashT window)
@@ -1357,7 +1383,7 @@ const GrindCityGame = () => {
             // octave up the same squares (the cut plays bank backwards; the dare
             // plays it higher — money that came home rather than money that left).
             // Silent at n 0: a cold ride cashes nothing and says nothing.
-            else if (e.startsWith('dare')) { const n = parseInt(e.slice(5), 10) || 0; if (n > 0) { AC.playTone(1046, 0.07, 'square', 0.08 * vs); AC.playTone(1318, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(1568, 0.12, 'square', 0.08 * vs, 0.14); if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 } } }   // #3941 slice 159 — THE KISS: a bank whose hold topped KISS_T159 answers the chord with C7, one octave over its root — the tier's own voice. Slice-150's law pins the arm HEAD only; the append rides inside n > 0, silent at 0 by construction.
+            else if (e.startsWith('dare')) { const n = parseInt(e.slice(5), 10) || 0; if (n > 0) { AC.playTone(1046, 0.07, 'square', 0.08 * vs); AC.playTone(1318, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(1568, 0.12, 'square', 0.08 * vs, 0.14); if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 } } }   // #3941 slice 159 + slice 160 — THE KISS: a bank whose hold topped the run's earned rung answers the chord with C7, one octave over its root — the tier's own voice. Slice-150's law pins the arm HEAD only; the append rides inside n > 0, silent at 0 by construction.
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
@@ -2455,16 +2481,18 @@ const GrindCityGame = () => {
                     }
                 }
                 if (e.startsWith('dare:')) {
-                    // #3941 slice 159 — THE KISS GLOWS (#5556 gap #4): the cash
-                    // frame's sound() already struck the tier off the ride's max
-                    // hold — the hold block below the fan clears it AFTER the
-                    // event loop reads it (frame order is the proof: sound runs
-                    // first at the loop head, the dress runs after). A hold at
-                    // or over KISS_T159 lights the flash's green third for its
-                    // own window; the dress reads the SAME constant the voice
-                    // read, so glow and kiss can never disagree. Additive only —
-                    // no text change, no transform, sim.js untouched.
-                    if (peakHold159 >= KISS_T159) flashT159 = 1.2
+                    // #3941 slice 159 + slice 160 — THE KISS GLOWS (#5556 gap #4):
+                    // the cash frame's sound() already struck the tier off the
+                    // ride's max hold — the hold block below the fan clears it
+                    // AFTER the event loop reads it (frame order is the proof:
+                    // sound runs first at the loop head, the dress runs after).
+                    // A hold at or over the run's earned rung (slice 160: the
+                    // same kissTier160() the voice read, off the seat's ceiling
+                    // the ride reached) lights the flash's green third for its
+                    // own window; the dress reads the SAME rung the voice read,
+                    // so glow and kiss can never disagree. Additive only — no
+                    // text change, no transform, sim.js untouched.
+                    if (peakHold159 > 0 && peakHold159 >= kissTier160()) flashT159 = 1.2
                 }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
@@ -2541,20 +2569,23 @@ const GrindCityGame = () => {
                 // flare rides the SAME wire the sim commits as byte tell:<n>.
                 if ((vst.riskTell || 0) >= TELL_WARN) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 1.25, sparkT)
             }
-            // #3941 slice 159 — THE PEAK IS REMEMBERED (#5556 gap #4): the sim's
-            // darePeak rides the live tell on every grind/stall tick and zeroes
-            // where it pays (landing), burns (slam) or is absorbed (kit). The
-            // cabinet keeps its own copy — the max of the wire's riskTell — so
-            // the KISS is struck at the CASH frame (the event loop's sound()
-            // reads it BEFORE this block clears it), never recomputed from a
-            // tell that has already gone home. The hold survives the air: a pop
-            // leaves riskTell at 0 but the wire's dare still hangs over the
-            // landing, and the reset waits for the exact shape the sim zeroes
-            // darePeak in — tell 0, dare 0, grounded. Crash and kit clear on
-            // settle; the tier is per-ride (the next run's first grounded frame
-            // starts from a clean slate, before any stall can seat).
-            if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0
-            if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0
+            // #3941 slice 159 + slice 160 — THE PEAK IS REMEMBERED (#5556 gap #4):
+            // the sim's darePeak rides the live tell on every grind/stall tick and
+            // zeroes where it pays (landing), burns (slam) or is absorbed (kit).
+            // The cabinet keeps its own copy — the max of the wire's riskTell — so
+            // the KISS is struck at the CASH frame (the event loop's sound() reads
+            // it BEFORE this block clears it), never recomputed from a tell that
+            // has already gone home. Slice 160: the paired `ceilHold160` mirrors
+            // the wire's grindRisk in the SAME tick — the ceiling of the seat this
+            // ride held (deckedge 90, roof 67, ledge 22), the rung the kiss tier
+            // rides. It clears on the same exact shape the sim zeroes darePeak in.
+            // The hold survives the air: a pop leaves riskTell at 0 but the wire's
+            // dare still hangs over the landing, and the reset waits for the exact
+            // shape the sim zeroes darePeak in — tell 0, dare 0, grounded. Crash
+            // and kit clear on settle; the tier is per-ride (the next run's first
+            // grounded frame starts from a clean slate, before any stall can seat).
+            if ((vst.riskTell || 0) > peakHold159) { peakHold159 = vst.riskTell || 0; ceilHold160 = vst.grindRisk || 0 }
+            if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) { peakHold159 = 0; ceilHold160 = 0 }
             // #3941 slice 157 — THE STALL CRACKLES (#5556 gap #1): a frozen board
             // on a coping lip has no grind fan to throw, so it gets its own voice —
             // a low slow spark comb off the tail, one beat at a time, in the steel
@@ -3428,8 +3459,9 @@ const GrindCityGame = () => {
                 hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}${kickSuffix}${sim.dareFlashSrc ? ` \u00b7 ${sim.dareFlashSrc}` : ''}` : ''
                 hud.flash.current.style.opacity = bk || ct || dk ? Math.min(1, ft * 2) : 0
                 hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''
-                // #3941 slice 159 — THE KISS GETS A GLOW: a tier bank (peakHold
-                // >= KISS_T159) wears an additive white textShadow for the same
+                // #3941 slice 159 + slice 160 — THE KISS GETS A GLOW: a tier bank
+                // (peakHold cleared the run's earned rung — kissTier160) wears an
+                // additive white textShadow for the same
                 // 1.2 s window as the sim's own dare flash — plain banks (and
                 // every non-dare flash) clear it, so the glow IS the tier tell.
                 hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})` : ''
@@ -3990,7 +4022,9 @@ const GrindCityGame = () => {
                     return out
                 },
                 // #3941 slice 159 QA: kiss voices since the last call (drains).
-                // One per banked run whose peak tell cleared KISS_T159. DEV-only.
+                // One per banked run whose peak tell cleared its earned rung
+                // (slice 160: kissTier160 off the seat's ceiling, capped at
+                // KISS_T159). DEV-only.
                 kissVoices: () => { const out = { kisses: kisses159, proxTicks: proxTicks159 }; kisses159 = 0; proxTicks159 = 0; return out },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.

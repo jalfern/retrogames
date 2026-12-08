@@ -1,6 +1,6 @@
 // grindkiss — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS (#3941 slice 159 / #5556).
 // grindcheck pins the three cabinet-local tells headlessly; this drives the LIVE
-// cabinet through four legs. LEG 0 — the walk-by card: the FIRST LINE? coach
+// cabinet through six legs. LEG 0 — the walk-by card: the FIRST LINE? coach
 // card carries the hunt nudge (`THE DECKEDGE · LIP PAY 1.9 — HUNT IT`) before
 // the first Space, and the hunt card still sells the loop. LEG 1 — the edge
 // heats + the rise ticks: armStall seats the deckedge at held balances; the
@@ -9,10 +9,16 @@
 // quiet band (tell 39), never re-fires on a hold, and re-arms after a full
 // drop back to plaza. Ticks 23/39 are under TELL_WARN — those pops never cash.
 // LEG 2 — a plain bank pays silent: bal 0.9 (tell 70 — over warn, UNDER the
-// tier) cashes the dare green with an EMPTY textShadow and kisses 0. LEG 3 —
-// the tier bank kisses: bal 1.14 (tell 89 ≥ KISS_T159 88, and under the
-// stall's own 1.15 bail) cashes with the white glow on the flash's green
-// third and kisses 1. kissVoices() drains
+// earned tier) cashes the dare green with an EMPTY textShadow and kisses 0.
+// LEG 3 — the tier bank kisses: bal 1.14 (tell 89 ≥ the earned 88 — deckedge
+// ceiling 90 → round(88/90 × 90) — and under the stall's own 1.15 bail)
+// cashes with the white glow on the flash's green third and kisses 1.
+// LEG 4/5 — slice 160: THE ROOF EARNS ITS OWN RUNG. The tier rides the seat's
+// ceiling (the wire's grindRisk — min(1, |bal|/1.15) × it, at any rt): the
+// roof's is 67 → tier 66. LEG 4 seats the roof at bal 0.9 (tell 52 — over
+// warn, UNDER 66): the pop cashes SILENT. LEG 5 seats it at bal 1.14 (tell 66
+// = the tier, under the 1.15 bail): the kiss — where the old fixed 88 could
+// never pay. kissVoices() drains
 // both counters — the leg counts voices, never hears them. Waits are
 // world-state conditions, never setTimeout; the timeouts are generous ceilings
 // for software rendering.
@@ -111,7 +117,8 @@ await page.waitForFunction(() => { const s = window.__grindTest.state(); return 
 
 // ── LEG 2 — A PLAIN BANK PAYS SILENT ─────────────────────────────────────────
 // bal 0.9 → tell 70: over the warn line (the purse arms, the pop CASHES) but
-// UNDER the tier (88). The flash's green third wears NO glow; kisses 0.
+// UNDER the earned tier (deckedge ceiling 90 → round(88/90 × 90) = 88). The
+// flash's green third wears NO glow; kisses 0.
 await page.evaluate(() => window.__grindTest.kissVoices())   // drain (plain ride owes nothing)
 const seat2 = await page.evaluate(() => window.__grindTest.armStall('deckedge', 0.9))
 if (!seat2) { r.check('armStall(deckedge, 0.9) seated the plain bank', false, 'armStall refused') }
@@ -130,7 +137,7 @@ try {
         return { txt: el.textContent, col: el.style.color, glow: el.style.textShadow, voices: window.__grindTest.kissVoices() }
     })
 } catch { /* grade through the read below */ }
-r.check('a plain bank pays silent — bal 0.9 (tell 70, over warn but UNDER the 88 tier) cashes the dare: the flash\'s green third shows +<n> with an EMPTY textShadow and kissVoices reads kisses 0 (the tier\'s voice belongs to the peak alone)',
+r.check('a plain bank pays silent — bal 0.9 (tell 70, over warn but UNDER the earned 88 tier — deckedge ceiling 90) cashes the dare: the flash\'s green third shows +<n> with an EMPTY textShadow and kissVoices reads kisses 0 (the tier\'s voice belongs to the peak alone)',
     !!plain && plain.col === GREEN && /^\+\d+/.test(plain.txt || '') && plain.glow === '' && plain.voices.kisses === 0,
     plain ? `txt=${plain.txt} col=${plain.col} glow='${plain.glow}' kisses=${plain.voices.kisses}` : 'no cash flash sighted')
 
@@ -141,7 +148,8 @@ await page.waitForFunction(() => { const s = window.__grindTest.state(); return 
 await page.waitForFunction(() => { const el = document.querySelector('[data-q="flash"]'); return !el || Number(el.style.opacity) < 0.1 }, { timeout: 15000 })
 
 // ── LEG 3 — THE TIER BANK KISSES ─────────────────────────────────────────────
-// bal 1.14 → tell 89 ≥ KISS_T159 (and under the stall's own 1.15 bail): the
+// bal 1.14 → tell 89 ≥ the earned tier (deckedge ceiling 90 → 88; and under
+// the stall's own 1.15 bail): the
 // pop CASHES and the green third wears the white glow for the sim's own 1.2 s
 // window; kisses 1.
 await page.evaluate(() => window.__grindTest.kissVoices())   // drain
@@ -171,10 +179,78 @@ try {
         return { txt: el.textContent, col: el.style.color, glow: el.style.textShadow, alpha: m ? parseFloat(m[1]) : -1, voices: window.__grindTest.kissVoices() }
     })
 } catch { /* grade through the read below */ }
-r.check('the tier bank kisses — bal 1.14 (tell 89 ≥ the 88 tier, under the 1.15 bail) cashes with the glow ON: the green third wears the additive white textShadow (α ≥ 0.5 at the read) and kissVoices reads kisses 1 — the same constant the voice struck',
+r.check('the tier bank kisses — bal 1.14 (tell 89 ≥ the earned 88 tier — deckedge ceiling 90 → round(88/90 × 90) — under the 1.15 bail) cashes with the glow ON: the green third wears the additive white textShadow (α ≥ 0.5 at the read) and kissVoices reads kisses 1 — the same earned rung the voice struck',
     !!tier && tier.col === GREEN && /^\+\d+/.test(tier.txt || '') && tier.alpha >= 0.5 && tier.voices.kisses === 1,
     tier ? `txt=${tier.txt} α=${tier.alpha} glow='${tier.glow}' kisses=${tier.voices.kisses}` : 'no cash flash sighted')
 
-r.check('the live page threw no errors across all four kiss legs', errors.length === 0, errors.slice(0, 3).join(' | '))
+// ── LEG 4 — THE ROOF EARNS A LOWER RUNG, AND PAYS SILENT BELOW IT (slice 160) ──
+// bal 0.9 on the roof → tell 52 (min(1, 0.9/1.15) × the 67 ceiling): over the
+// warn line (the purse arms, the pop CASHES) but UNDER the roof's earned tier
+// (round(88/90 × 67) = 66). The green third wears NO glow; kisses 0 — the
+// fixed-88 era would have called this silent too, for the wrong reason.
+await page.evaluate(() => window.__grindTest.kissVoices())   // drain
+// settle back off the seat + stale-flash guard (LEG 3's glow still burns ~1.2 s)
+await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && !s.air && !s.stall && !s.grinding && (s.riskTell || 0) === 0 }, { timeout: 30000 })
+try {
+    await page.waitForFunction(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        return !el || Number(el.style.opacity) < 0.1
+    }, { timeout: 10000 })
+} catch { /* leg-graded */ }
+const seat4 = await page.evaluate(() => window.__grindTest.armStall('roof', 0.9))
+if (!seat4) { r.check('armStall(roof, 0.9) seated the roof silent bank', false, 'armStall refused') }
+await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && (s.riskTell || 0) >= 45 }, { timeout: 10000 })
+await page.evaluate(() => { window.__grindTest.press('Space'); window.__grindTest.release('Space') })
+let roofPlain = null
+try {
+    await page.waitForFunction(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        if (!el || Number(el.style.opacity) < 0.9) return false
+        return el.style.color === 'rgb(107, 255, 94)'
+    }, { timeout: 30000 })
+    roofPlain = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        return { txt: el.textContent, col: el.style.color, glow: el.style.textShadow, voices: window.__grindTest.kissVoices() }
+    })
+} catch { /* grade through the read below */ }
+r.check('the roof earns its own rung and pays silent below it — bal 0.9 (tell 52: min(1, 0.9/1.15) × the 67 ceiling, over warn but UNDER the roof\'s tier of 66) cashes the dare: the flash\'s green third shows +<n> with an EMPTY textShadow and kissVoices reads kisses 0 — a cheaper steel earns a cheaper rung, and the rung is the law',
+    !!roofPlain && roofPlain.col === GREEN && /^\+\d+/.test(roofPlain.txt || '') && roofPlain.glow === '' && roofPlain.voices.kisses === 0,
+    roofPlain ? `txt=${roofPlain.txt} col=${roofPlain.col} glow='${roofPlain.glow}' kisses=${roofPlain.voices.kisses}` : 'no cash flash sighted')
+
+// ── LEG 5 — THE ROOF KISSES AT ITS OWN RUNG (slice 160) ───────────────────────
+// bal 1.14 → tell 66 = the roof's earned tier (round(88/90 × 67) = 66; and
+// under the stall's own 1.15 bail): the pop CASHES and the green third wears
+// the white glow; kisses 1. Under the old fixed 88 this seat could NEVER
+// kiss — the earned rung is what makes the roof's best line a prize.
+await page.evaluate(() => window.__grindTest.kissVoices())   // drain
+await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && !s.air && !s.stall && !s.grinding && (s.riskTell || 0) === 0 }, { timeout: 30000 })
+try {
+    await page.waitForFunction(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        return !el || Number(el.style.opacity) < 0.1
+    }, { timeout: 10000 })
+} catch { /* leg-graded */ }
+const seat5 = await page.evaluate(() => window.__grindTest.armStall('roof', 1.14))
+if (!seat5) { r.check('armStall(roof, 1.14) seated the roof kiss', false, 'armStall refused') }
+await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && (s.riskTell || 0) >= 60 }, { timeout: 10000 })
+await page.evaluate(() => { window.__grindTest.press('Space'); window.__grindTest.release('Space') })
+let roofKiss = null
+try {
+    await page.waitForFunction(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        if (!el || Number(el.style.opacity) < 0.9) return false
+        return el.style.color === 'rgb(107, 255, 94)'
+    }, { timeout: 30000 })
+    roofKiss = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flash"]')
+        const m = /rgba\(255, 255, 255, ([\d.]+)\)/.exec(el.style.textShadow || '')
+        return { txt: el.textContent, col: el.style.color, glow: el.style.textShadow, alpha: m ? parseFloat(m[1]) : -1, voices: window.__grindTest.kissVoices() }
+    })
+} catch { /* grade through the read below */ }
+r.check('the roof kisses at its own rung — bal 1.14 (tell 66 = the earned tier: round(88/90 × the 67 ceiling), under the 1.15 bail) cashes with the glow ON: the green third wears the additive white textShadow (α ≥ 0.5 at the read) and kissVoices reads kisses 1 — the same earned rung the voice struck, where the fixed-88 rule could never pay',
+    !!roofKiss && roofKiss.col === GREEN && /^\+\d+/.test(roofKiss.txt || '') && roofKiss.alpha >= 0.5 && roofKiss.voices.kisses === 1,
+    roofKiss ? `txt=${roofKiss.txt} α=${roofKiss.alpha} glow='${roofKiss.glow}' kisses=${roofKiss.voices.kisses}` : 'no cash flash sighted')
+
+r.check('the live page threw no errors across all six kiss legs', errors.length === 0, errors.slice(0, 3).join(' | '))
 
 r.exit(browser)
