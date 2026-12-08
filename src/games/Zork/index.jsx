@@ -831,21 +831,39 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             of the story. */}
         <form onSubmit={handleSubmit} className="flex items-center p-4 pt-2">
           <span className="mr-2 select-none">&gt;</span>
-          <input
-            ref={inputRef}
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={!inputEnabled || paused || aiOn}
-            placeholder={aiOn ? 'the agent is driving — press any key to take over' : undefined}
-            autoCapitalize="none"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            className="flex-1 bg-transparent border-none outline-none caret-current"
-            style={{ color: 'inherit', fontFamily: 'inherit', fontSize: 'inherit' }}
-          />
+          <div className="relative flex-1">
+            <input
+              ref={inputRef}
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={!inputEnabled || paused || aiOn}
+              placeholder={aiOn ? 'the agent is driving — press any key to take over' : undefined}
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full bg-transparent border-none outline-none caret-current"
+              style={{ color: 'inherit', fontFamily: 'inherit', fontSize: 'inherit' }}
+            />
+            {/* #5454 art pass: the tube's idle cursor. A 1982 terminal held a
+                block at the prompt it waited on — the beam never went dark with
+                the line unanswered. The shell auto-focuses the input when the
+                prompt arms, and the native caret is the same amber ink (
+                caret-current), so on an EMPTY line the block and the native
+                caret sit at one place and read as one cursor; the block is what
+                keeps the line alive when the window loses focus (a browser
+                hides its caret then; a tube never does). Hard-cut blink
+                (z-caret), one phosphor cell wide, gone the instant a character
+                lands, while paused, or while the agent drives.
+                Absolute: zero layout shift between the two states. */}
+            {inputEnabled && !paused && !aiOn && !inputValue && (
+              <span data-testid="zork-cursor" data-cursor="idle" aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 motion-safe:animate-[z-caret_1.06s_steps(1,end)_infinite]"
+                    style={{ width: '1ch', height: '1.2em', background: ph.core, boxShadow: `0 0 6px rgba(${ph.rgb},0.5)` }} />
+            )}
+          </div>
         </form>
 
         {/* The AI strip. Rendered only when a brain is actually mounted here,
