@@ -14899,7 +14899,11 @@ const WORDS62 = {
     const simMut136 = MUT === 'rungflowsilent'
         ? simRaw136.replace(EMIT136, ';')
         : MUT === 'rungflowlie'
-            ? simRaw136.replace('if (applied > 0) ev(', 'if (true) ev(')
+            // derived from EMIT136 — slice 155 added a SECOND `if (applied > 0) ev(`
+            // site (darekick) BEFORE the rungflow one, so the old loose pattern lied
+            // on the wrong line and the mutant survived (nightly 48126974898).
+            // One anchor, no drift: the lie is the silent sibling's twin.
+            ? simRaw136.replace(EMIT136, EMIT136.replace('if (applied > 0) ev(', 'if (true) ev('))
             : simRaw136
     const S136 = simMut136 === simRaw136
         ? { makeGame, step }
