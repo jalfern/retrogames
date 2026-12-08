@@ -5,7 +5,7 @@
 // one. v11 RUNG holds steer while the tail is down and the ladder climbs to its
 // 720° ceiling; the release banks Manual720 and the callout says MANUAL 720!.
 // This leg opens the page as a visitor does — ?seed=7&style=11 — and watches:
-// the corner chip names LOOP 1/12 · RUNG, the shout sequence is MANUAL 720!
+// the corner chip names LOOP 1/13 · RUNG, the shout sequence is MANUAL 720!
 // then REVERT!, and no spin/tier word steals the ride. The bot says what the
 // bot pays (#5018) — here it also SPINS what it shouts. Sample through the
 // burn (shouts last 1.1 s), never wait on a word. Advisory, like every leg.
@@ -37,8 +37,8 @@ for (let k = 0; k < 16 && !(chip0 && chip0.op > 0.5 && style0 === 11); k++) {
     style0 = s.attractStyle
     chip0 = await chip()
 }
-r.check('the twelfth rider rides: ?style=11 origins the rotation on RUNG — the corner chip says LOOP 1/12 · RUNG (#3941 slice 131)',
-    style0 === 11 && !!chip0 && /LOOP 1\/12 · RUNG/.test(chip0.txt || '') && chip0.op > 0.5,
+r.check('the twelfth rider rides: ?style=11 origins the rotation on RUNG — the corner chip says LOOP 1/13 · RUNG (#3941 slice 131)',
+    style0 === 11 && !!chip0 && /LOOP 1\/13 · RUNG/.test(chip0.txt || '') && chip0.op > 0.5,
     `style=${style0} chip=${chip0 ? `"${chip0.txt}"@${chip0.op}` : 'missing'}`)
 
 // The ride — collect every word the shout speaks, and watch the live manual

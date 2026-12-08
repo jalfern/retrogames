@@ -3,7 +3,7 @@
 // 129). The sim leg drives the tier and its tier() law pins the words; this leg
 // proves the words reach the PLAYER: it opens the page as a visitor does —
 // ?seed=7&style=10 — and watches the real attract ride with real sound running.
-// The corner chip must name LOOP 1/12 · BIG, the board must OLLIE, and the shout
+// The corner chip must name LOOP 1/13 · BIG, the board must OLLIE, and the shout
 // must be the tier's OWN words — "BIG AIR!" — on the callout, verbatim (plus
 // Revert! at landing). The words must not be the spin's (Spin 360!) nor the
 // mega's (MEGA AIR!) — the tier family's middle word is spoken here and nowhere
@@ -38,8 +38,8 @@ for (let k = 0; k < 16 && !(chip0 && chip0.op > 0.5 && style0 === 10); k++) {
     style0 = s.attractStyle
     chip0 = await chip()
 }
-r.check('the eleventh rider rides: ?style=10 origins the rotation on BIG — the corner chip says LOOP 1/12 · BIG (#3941 slice 129)',
-    style0 === 10 && !!chip0 && /LOOP 1\/12 · BIG/.test(chip0.txt || '') && chip0.op > 0.5,
+r.check('the eleventh rider rides: ?style=10 origins the rotation on BIG — the corner chip says LOOP 1/13 · BIG (#3941 slice 129)',
+    style0 === 10 && !!chip0 && /LOOP 1\/13 · BIG/.test(chip0.txt || '') && chip0.op > 0.5,
     `style=${style0} chip=${chip0 ? `"${chip0.txt}"@${chip0.op}` : 'missing'}`)
 
 // The ride — sample through it and collect every word the shout speaks. The

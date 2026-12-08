@@ -51,8 +51,15 @@ export const WP = [
 // the sim's ground ladder (slice 38) extends ask-by-ask to its 720° ceiling and
 // the release banks Manual720 — the rung voice the keys leg proved but no
 // attract loop had ever demoed.
+// v = 12 is the DARE loop (#3941 slice 152): the hunt line — the one style that
+// rides the park's most expensive steel ON PURPOSE. It turns east at the spawn
+// crest, presses the deck gate, bites the deck-edge coping on the ollie's
+// descent, holds the meter in the loud band (tell 45–58, never near the wash)
+// and lets the dwell simmer to its cap — then pops off the coping's end and
+// lands clean to cash the dare the wire spoke (288–336 measured, seed-invariant
+// press and latch). See the slice-152 block in botInner and WP_DARE's ride-out.
 export function makeBot(v = 0) {
-    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false }
+    return { i: 0, seq: -1, gseq: 0, rpulse: 0, cool: 0, m: 0, wasAir: false, wasGrind: false, v, bWas: false, flipF: false, gb: 0, gb2: -1, rFired: false, hFired: false, hpulse: 0, hFlip: false, pF: false, pT: 0, rungDone: false, dareFired: false, dareDone: false }
 }
 
 // #3941 slice 129 — THE BIG route: v0's drain with the drop-in aimed AT the
@@ -177,6 +184,30 @@ export const WP_SPIN = WP.slice(0, 4).concat([
     { x: -2, z: 16, r: 7.0 },      // coast
 ])
 
+// #3941 slice 152 — the DARE route's ride-out. The hunt line itself is a GATE,
+// not waypoints: the press lives at the spawn crest (the deck band under the
+// coping), before any leg can be reached, so this table is only what the board
+// does AFTER the dare cashes — a CLOSED plaza circuit: across the middle to
+// the west plaza, south down the west corridor (x ≈ -8, flat to z = 8 where
+// the quarterpipe face begins, 3.5+ m west of the trench lip), a gentle east
+// arc onto the open south floor (the chord clears the drain's SW corner by
+// ~1.5), east along the floor, and home north through the east corridor — the
+// hinge at (17, 12) turns the board LEFT (north), so the corner-cut arc bulges
+// EAST, away from the 13.5 lip, and the return chord runs x ≈ 15-17 past the
+// stair face (15.5) and the ledge (15.7). Toured lap after lap until the
+// loop's own clock (RUN_TIME) ends the ride. Rails never block the ground (the
+// latch wants dy ≤ 0.42 and the plaza lip stands 0.72 up), so the rail-line
+// crossing is plain skate. Five legs, no letters, no speed-hungry face: the
+// ride-out never promises a word the plaza cannot pay. v0–v11 never read this
+// table: the pins and every prior law hold by construction.
+export const WP_DARE = [
+    { x: 10, z: -16, r: 3.5 },    // the plaza's middle — no rail, no trench
+    { x: -8, z: -11, r: 4.0 },    // the west plaza, clear of K2 and the halfpipe
+    { x: -8, z: 7, r: 4.0 },      // the west corridor's south end — flat, west of the lip
+    { x: -4.5, z: 13, r: 2.5 },   // the south floor's west end — east of the QP fade
+    { x: 17, z: 12, r: 3.5 },     // the east bank — the circuit's return hinge
+]
+
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
 
 /** pad for one tick given the sim's JSON state */
@@ -192,6 +223,19 @@ function botInner(st, bot) {
 
     // grinding: counter-balance only
     if (st.grinding) {
+        // #3941 slice 152 — the DARE ride: hold the meter in the LOUD band.
+        // [0.5, 0.65] keeps tell at 45–58 on the coping's lipPay 1.9 — always
+        // ≥ TELL_WARN 40 (the dare keeps simmering every tick), never within a
+        // board's width of the 1 that washes. The seeded drift is the steel's
+        // own voice; the deadband answers it, the generic 0.12 band never would
+        // (it pins the meter quiet at tell ≈ 11 — plaza money, not premium).
+        if (bot.v === 12) {
+            if (st.grindBal > 0.65) pad.left = true
+            else if (st.grindBal < 0.5) pad.right = true
+            bot.wasAir = false
+            bot.wasGrind = true
+            return pad
+        }
         if (st.grindBal > 0.12) pad.left = true
         if (st.grindBal < -0.12) pad.right = true
         // #4080 slice 15 — the RAIL loop signs the feeble: hold B ~0.45 s on
@@ -205,6 +249,67 @@ function botInner(st, bot) {
         return pad
     }
     if (bot.wasGrind && !st.grinding) { bot.wasGrind = false; if (bot.v === 5) { if (bot.i === 6) bot.i = 7 } else if (bot.i === 7) bot.i = 8 }
+
+    // #3941 slice 152 — THE DARE LOOP: HUNT seeks premium steel. Every other
+    // style demos a verb on whatever rail the line happens to cross; this line
+    // rides the park's most expensive steel — the deck-edge coping (lipPay 1.9,
+    // the tall rail over the drop-in's crest) — ON PURPOSE. The shape, measured
+    // seed-invariant on 1/7/42: from the spawn heading the bot turns east and
+    // pushes to speed; the deck gate (z ∈ [-30.4, -30.0], turned past cos ≥ 0.5
+    // so along-rail speed clears the latch's 1.6 floor) presses the ollie ONE
+    // tick; the flight crosses the coping's line on its DESCENT (the sim's own
+    // latch: |d| ≤ 0.6 m, the lip's 0.72 m downward reach, vy ≤ 0.6, along ≥
+    // 1.6) and bites at t ≈ 0.54 — a Boardslide riding east on the vt floor's
+    // 2.2 m/s crawl. The grind branch above holds the meter loud; the ride runs
+    // the coping's length (5.9 s — dareSizzle caps its +100 simmer with room to
+    // spare), pops off the end, and land() pays the dare the wire spoke through
+    // the air (read = commit): peak × DARE_GAIN + the capped simmer, measured
+    // 288–336 — the press and the latch byte-identical on every seed, only the
+    // steel's seeded drift moving the peak inside the band. A missed pop
+    // resumes honest (RIM doctrine — never a stuck bot, never a promised dare
+    // that was not banked); the tail is WP_DARE's plaza cruise until the loop's
+    // clock ends the ride. Self-contained: the block returns before the manual
+    // arm, the gap/rail/U-turn gates and the waypoint steer, so no other style's
+    // choreography reads one byte of it — v0–v11 pins hold by construction.
+    if (bot.v === 12) {
+        bot.wasAir = st.air
+        if (bot.dareDone) {
+            // the ride-out: tour the CLOSED plaza circuit (WP_DARE — no rail, no
+            // trench). Arrival at the last waypoint (the east bank) resets the
+            // table to leg 0 — laps repeat until the loop's own clock ends the
+            // ride, so the board never coasts straight into a wall and freezes.
+            if (bot.i < WP_DARE.length) {
+                const w = WP_DARE[bot.i]
+                if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) { bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }
+                const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
+                const s = Math.max(-1, Math.min(1, err * 2.6))
+                if (s > 0.12) pad.right = true
+                if (s < -0.12) pad.left = true
+            }
+            if (st.slope > 0.18 && st.speed < 10 && !st.air) pad.b = true
+            if (Math.abs(st.slope) < 0.18 && st.speed < 5 && !st.air && !st.grinding) pad.b = true
+            return pad
+        }
+        if (!bot.dareFired) {
+            // the approach: turn east off the spawn heading, push to speed
+            const h = ((st.heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+            if (h > 1.047 && h < 2 * Math.PI - 1.047) pad.left = true
+            if (st.speed < 4.5 && !st.air) pad.b = true
+            // the deck gate: the press band on the drop-in's crest, turned far
+            // enough that the latch's along-rail floor is met at the bite
+            if (!st.air && st.z >= -30.4 && st.z <= -30.0 && st.speed >= 2.5 && Math.cos(st.heading) >= 0.5) {
+                pad.a = true
+                bot.dareFired = true
+            }
+            return pad
+        }
+        // fired: the grind branch above rides the meter; here only the waits —
+        // the mount air (before the latch) and the end-pop air (after it) hold
+        // the line still, and the first grounded tick after either is the ride's
+        // end: the dare cashed on the landing, or the miss resumes honest.
+        if (!st.air) bot.dareDone = true
+        return pad
+    }
 
     // manual timing: arm on landing, press in the grace window, hold, release.
     // The classic gates (gseq===0 && seq<0) put the gap landing in cooldown, so

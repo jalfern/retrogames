@@ -41,8 +41,8 @@ for (let k = 0; k < 24 && !(chip1 && chip1.op > 0.5 && style0 === 4); k++) {
     style0 = s.attractStyle
     chip1 = await chip()
 }
-r.check('a fresh plaza opens on a rail — no keys, no ?style=: the ride behind the title is the RAIL loop and the corner chip says LOOP 1/12 · RAIL (#3941 slice 124; slice 126 amended the plate 8→9, slice 128 grew it 9→10, slice 129 grew it 10→11 with BIG, slice 131 grew it 11→12 with RUNG)',
-    style0 === 4 && !!chip1 && /LOOP 1\/12 · RAIL/.test(chip1.txt || '') && chip1.op > 0.5,
+r.check('a fresh plaza opens on a rail — no keys, no ?style=: the ride behind the title is the RAIL loop and the corner chip says LOOP 1/13 · RAIL (#3941 slice 124; slice 126 amended the plate 8→9, slice 128 grew it 9→10, slice 129 grew it 10→11 with BIG, slice 131 grew it 11→12 with RUNG)',
+    style0 === 4 && !!chip1 && /LOOP 1\/13 · RAIL/.test(chip1.txt || '') && chip1.op > 0.5,
     `style=${style0} chip=${chip1 ? `"${chip1.txt}"@${chip1.op}` : 'missing'}`)
 
 // ── 2) the demo really grinds and really shouts — sampled through the leg ────
