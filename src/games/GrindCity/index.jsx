@@ -1300,6 +1300,11 @@ const GrindCityGame = () => {
             // n 0 (plaza slam, empty line, empty purse) adds NOTHING, silent by
             // construction; the kit save never speaks this byte at all.
             else if (e.startsWith('cut')) { const n = parseInt(e.slice(4), 10) || 0; if (n > 0) { AC.playTone(784, 0.07, 'square', 0.08 * vs); AC.playTone(660, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(520, 0.12, 'square', 0.08 * vs, 0.14) } }
+            // #3941 slice 150 — THE DARE PAYS: the bank chord's BRIGHTER twin, one
+            // octave up the same squares (the cut plays bank backwards; the dare
+            // plays it higher — money that came home rather than money that left).
+            // Silent at n 0: a cold ride cashes nothing and says nothing.
+            else if (e.startsWith('dare')) { const n = parseInt(e.slice(5), 10) || 0; if (n > 0) { AC.playTone(1046, 0.07, 'square', 0.08 * vs); AC.playTone(1318, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(1568, 0.12, 'square', 0.08 * vs, 0.14) } }
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.
