@@ -107,6 +107,30 @@ const PongGame = () => {
         // #5157-art — the ball's fading motion trail: the speck the eye follows
         // on the fast table. Pure dressing — never physics, never gameplay.
         let ballTrail = []
+        // #5471-art — the strike answer: every paddle contact lights the face
+        // that took it and throws a few sparks off the contact edge, so the
+        // rally has an impact the eye can see. Pure dressing — geometry,
+        // physics and the strike law are untouched. The sparks roll off a
+        // tick-seeded hash, never off Math.random: the only dice in the game
+        // stay the two serve rolls in sim.js (#1473 batch 16 law).
+        let strikeL = 0
+        let strikeR = 0
+        let sparks = []
+        const hashRnd = (n) => {
+            const v = Math.sin((tickN + 1) * 12.9898 + n * 78.233) * 43758.5453
+            return v - Math.floor(v)
+        }
+        const spawnSparks = (x, y, dir) => {
+            for (let i = 0; i < 6; i++) {
+                sparks.push({
+                    x, y,
+                    vx: dir * (0.6 + hashRnd(i) * 1.8),
+                    vy: (hashRnd(i + 6) - 0.5) * 2.6,
+                    life: 0.7 + hashRnd(i + 12) * 0.3,
+                })
+            }
+            if (sparks.length > 48) sparks = sparks.slice(-48)
+        }
         // #3576 — the cap beat: on a winning point the table holds the dead ball
         // one blink on the conceded edge (net-dash motif) BEFORE the card comes
         // up. flashSide = the edge the match conceded (winner 1 → right, 2 → left).
@@ -140,6 +164,9 @@ const PongGame = () => {
             setScreen('play')
             flashTicks = 0
             flashSide = null
+            strikeL = 0
+            strikeR = 0
+            sparks = []
             resetBall()
         }
 
@@ -254,6 +281,14 @@ const PongGame = () => {
 
         const update = () => {
             tickN++
+            // #5471-art — the strike answer decays on its own clock, even while
+            // the match-end blink holds the table (the last sparks may finish).
+            if (strikeL > 0) strikeL--
+            if (strikeR > 0) strikeR--
+            if (sparks.length) {
+                for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.06; s.life -= 0.05 }
+                sparks = sparks.filter((s) => s.life > 0)
+            }
             if (state.over && flashTicks <= 0) return
             if (serveFlash > 0) serveFlash--
             if (flashTicks > 0) {
@@ -267,6 +302,12 @@ const PongGame = () => {
                 const v = rallyVoice(state.ball.dy, state.ball.dx, state.diff)
                 if (ev.serve) { sfx('serve', v); sfx('serve', serveEcho(v)) }
                 else sfx('rally', v)
+                // #5471-art — the face that took the ball lights for ~10 ticks
+                // and throws sparks off its field-side edge. Contact point =
+                // the ball's own position at the strike, so the burst sits
+                // exactly where the eye saw the collision.
+                if (ev.hitL) { strikeL = 10; spawnSparks(state.ball.x + 8, state.ball.y + 4, 1) }
+                if (ev.hitR) { strikeR = 10; spawnSparks(state.ball.x, state.ball.y + 4, -1) }
             }
             if (ev.scored) {
                 const th = scoreThud()
@@ -309,9 +350,50 @@ const PongGame = () => {
 
             ctx.fillStyle = '#ffffff'
 
-            // Draw Paddles
-            ctx.fillRect(20, state.left.y, 10, PADDLE_HEIGHT)
-            ctx.fillRect(state.width - 20 - 10, state.right.y, 10, PADDLE_HEIGHT)
+            // Draw Paddles — #5471-art: the face that meets the ball carries
+            // the light. A horizontal bevel across the 10 px column (bright
+            // field-side edge to a cool dark back) gives the bar mass without
+            // moving a pixel of geometry; on a strike the whole face goes
+            // white-hot with a halo for the strike window.
+            const drawPaddle = (x, y, strike, faceRight) => {
+                const g = ctx.createLinearGradient(x, 0, x + 10, 0)
+                if (faceRight) {
+                    g.addColorStop(0, '#ffffff')
+                    g.addColorStop(0.55, '#d9dee7')
+                    g.addColorStop(1, '#87909e')
+                } else {
+                    g.addColorStop(0, '#87909e')
+                    g.addColorStop(0.45, '#d9dee7')
+                    g.addColorStop(1, '#ffffff')
+                }
+                ctx.fillStyle = g
+                ctx.fillRect(x, y, 10, PADDLE_HEIGHT)
+                if (strike > 0) {
+                    const a = strike / 10
+                    ctx.save()
+                    ctx.globalAlpha = a * 0.85
+                    ctx.fillStyle = '#ffffff'
+                    ctx.fillRect(x - 1, y - 1, 12, PADDLE_HEIGHT + 2)
+                    const halo = ctx.createRadialGradient(
+                        x + 5, y + PADDLE_HEIGHT / 2, 2,
+                        x + 5, y + PADDLE_HEIGHT / 2, 26
+                    )
+                    halo.addColorStop(0, `rgba(255, 255, 255, ${(a * 0.45).toFixed(3)})`)
+                    halo.addColorStop(1, 'rgba(255, 255, 255, 0)')
+                    ctx.fillStyle = halo
+                    ctx.fillRect(x - 21, y + PADDLE_HEIGHT / 2 - 26, 52, PADDLE_HEIGHT + 52)
+                    ctx.restore()
+                }
+            }
+            drawPaddle(20, state.left.y, strikeL, true)
+            drawPaddle(state.width - 30, state.right.y, strikeR, false)
+
+            // #5471-art — the strike sparks: two-pixel specks thrown off the
+            // contact edge, gravity a whisper, gone in ~15 ticks.
+            for (const s of sparks) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${(Math.max(0, s.life) * 0.8).toFixed(3)})`
+                ctx.fillRect(s.x - 1, s.y - 1, 2, 2)
+            }
 
             // #4744-art — the live ball stays hidden in attract mode: its
             // random serve position lands it ON the title chrome (word-mark,
@@ -604,6 +686,9 @@ const PongGame = () => {
                 // #3536 — the sound sequence + serve state, for pongdrive's
                 // audio-spy leg (what the player hears, in order).
                 sfx: () => sfxLog.slice(-240),
+                // #5471-art — the strike answer, for pongcheck's impact leg:
+                // the two face-light windows and the live spark count.
+                strike: () => ({ l: strikeL, r: strikeR, sparks: sparks.length }),
                 servePending: () => state.servePending === true,
                 serveFlash: () => serveFlash,
                 setDiff: (n) => { diff = ((n % DIFFS.length) + DIFFS.length) % DIFFS.length; state.diff = DIFFS[diff] },
