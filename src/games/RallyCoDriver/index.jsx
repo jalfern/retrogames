@@ -1160,14 +1160,38 @@ export default function RallyCoDriver() {
             if (!LITE) {
                 const down = Math.max(0, -slopeAt(g.stage, car.s))
                 const reach = Math.min(260, 130 + down * 900)
-                const sp = 34 * reach / 130
-                const beam = ctx.createLinearGradient(6, 0, reach, 0)
-                beam.addColorStop(0, `rgba(255,236,180,${(0.16 + Math.min(0.12, down * 0.8)).toFixed(3)})`)
-                beam.addColorStop(1, 'rgba(255,236,180,0)')
-                ctx.fillStyle = beam
-                ctx.beginPath()
-                ctx.moveTo(6, -2.5); ctx.lineTo(reach, -sp); ctx.lineTo(reach, sp); ctx.lineTo(6, 2.5)
-                ctx.closePath(); ctx.fill()
+                // Layered light (#5579 art pass): one flat wedge read as a grey
+                // overlay pasted on the road. Three nested cones — wide/dim to
+                // narrow/bright, each fading along its own length — give the side
+                // falloff that makes a beam read as light. Weather scatters it
+                // (rain/mist widen, cool and dim the cone), a barely-there shimmer
+                // keeps the lamps alive, and a hot pool sits where the beams land.
+                // Reach/lit data untouched: visual only, no gameplay change.
+                const wet = g.weather === 'rain' ? 0.35 : g.weather === 'mist' ? 0.7 : 0
+                const spread = 1 + 0.22 * wet
+                const fl = 0.94 + 0.06 * Math.sin(g.tick * 0.31)
+                const cr = Math.round(255 - 25 * wet), cg = Math.round(236 - 14 * wet), cb = Math.round(180 + 30 * wet)
+                const base = (0.075 + Math.min(0.07, down * 0.5)) * fl
+                // four nested cones, widest dimmest: every side-edge step scales
+                // with its own alpha, so the outermost halos the beam instead of
+                // drawing a hard line
+                for (const [w, a0, len] of [[2.2, 0.15, 1], [1.5, 0.3, 0.95], [1, 0.55, 0.8], [0.5, 0.9, 0.55]]) {
+                    const r = reach * len
+                    const sp = 34 * spread * (reach / 130) * w
+                    const grad = ctx.createLinearGradient(6, 0, r, 0)
+                    grad.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * a0).toFixed(3)})`)
+                    grad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${(base * a0 * 0.35).toFixed(3)})`)
+                    grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
+                    ctx.fillStyle = grad
+                    ctx.beginPath()
+                    ctx.moveTo(6, -2.5 * w); ctx.lineTo(r, -sp); ctx.lineTo(r, sp); ctx.lineTo(6, 2.5 * w)
+                    ctx.closePath(); ctx.fill()
+                }
+                const pool = ctx.createRadialGradient(10, 0, 2, 10, 0, 22)
+                pool.addColorStop(0, `rgba(${cr},${cg},${cb},${(base * 0.45).toFixed(3)})`)
+                pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`)
+                ctx.fillStyle = pool
+                ctx.beginPath(); ctx.ellipse(10, 0, 22, 10, 0, 0, Math.PI * 2); ctx.fill()
             }
             ctx.restore()
             ctx.save()
