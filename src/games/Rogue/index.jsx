@@ -173,8 +173,16 @@ const CRT_CSS = `
 @keyframes rogueStairPulse { 0%,100% { opacity: 1 } 50% { opacity: .7 } }
 .rogue-caret { animation: rogueCaretBlink 1.1s step-end infinite; margin-left: 1px }
 @keyframes rogueCaretBlink { 0%,55% { opacity: 1 } 56%,100% { opacity: 0 } }
+/* #: the hero's per-turn tick — the one moving thing gets a motion cue
+   (a bright pop that settles back to rest). Turn-keyed, reduced-motion-guarded. */
+.rogue-crt .rogue-hero-tick { animation: rogueHeroTick 0.24s cubic-bezier(.2,.9,.3,1) 1 both; will-change: transform, filter }
+@keyframes rogueHeroTick {
+  0% { transform: scale(1.5); filter: brightness(1.9) }
+  45% { transform: scale(1.12); filter: brightness(1.3) }
+  100% { transform: scale(1); filter: brightness(1) }
+}
 @media (prefers-reduced-motion: reduce) {
-  .rogue-crt .m-stairs, .rogue-caret { animation: none }
+  .rogue-crt .m-stairs, .rogue-caret, .rogue-crt .rogue-hero-tick { animation: none }
 }
 `
 
@@ -848,11 +856,15 @@ export default function RogueGame() {
         }}>
           {grid.map((row, y) => (
             <div key={y} style={{ height: charH, display: 'flex', justifyContent: 'center' }}>
-              {row.map((cell, x) => (
-                <span key={x} className={materialClass(cell.char, x, y)} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
+              {row.map((cell, x) => {
+                const isHero = cell.char === '@'
+                // #: the hero re-mounts each turn so its tick pulse re-fires
+                return (
+                <span key={isHero ? `hero-${state.turn}` : x} className={isHero ? 'rogue-hero-tick' : materialClass(cell.char, x, y)} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
                   {cell.char}
                 </span>
-              ))}
+                )
+              })}
             </div>
           ))}
         </pre>

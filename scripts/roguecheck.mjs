@@ -1469,14 +1469,20 @@ console.log('art: material body + idle motion (#5275)')
         /m-wall-h/.test(idxSrc) && /m-wall-v/.test(idxSrc) && /m-floor/.test(idxSrc)
         && /m-corridor/.test(idxSrc) && /m-door/.test(idxSrc) && /m-door-open/.test(idxSrc)
         && /m-stairs/.test(idxSrc))
-    ok('the grid paints materialClass(cell.char, …) onto every cell span',
-        /className=\{materialClass\(cell\.char, x, y\)\}/.test(idxSrc))
+    ok('the grid paints materialClass(cell.char, …) onto every non-hero cell span',
+        /className=\{isHero \? 'rogue-hero-tick' : materialClass\(cell\.char, x, y\)\}/.test(idxSrc))
     // Idle motion: caret re-armed per turn + stairs pulse; both reduced-motion-guarded.
     ok('idle motion: turn-keyed caret + stairs pulse exist in the view',
         /key=\{state\.turn\} className="rogue-caret"/.test(idxSrc) && /rogueStairPulse/.test(idxSrc))
     const guard = idxSrc.split('@media (prefers-reduced-motion: reduce)').slice(1).join('}')
     ok('both new idle animations are silenced under prefers-reduced-motion',
         /rogue-caret/.test(guard) && /m-stairs/.test(guard))
+    // #: the hero tick — the one moving thing gets a motion cue, turn-keyed.
+    ok('the hero gets a turn-keyed tick pulse (draw-side, sim untouched)',
+        /rogue-hero-tick/.test(idxSrc) && /rogueHeroTick/.test(idxSrc)
+        && /key=\{isHero \? `hero-\$\{state\.turn\}` : x\}/.test(idxSrc))
+    ok('the hero tick is silenced under prefers-reduced-motion',
+        /rogue-hero-tick/.test(guard))
 }
 
 console.log(`\nroguecheck: ${pass} pass, ${fail} fail`)
