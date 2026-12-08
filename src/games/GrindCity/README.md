@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). Slice 45 the flip pair, slice 132 the rung climb and slice 153 the dare cash-out follow — the roster stands at fourteen, the last four live-only. |
 | `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. `camBank(lean, mode)` is the L6 bank (#3941 slice 116) — the chase lens rolls into the carve off the sim's own `visCarve`. Pure Node+browser; `grindcamcheck` proves it. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay · attract preview tour — all resolved through `camrig.js`), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
@@ -8976,3 +8976,103 @@ taste-adjacent as ever); the stall's simmer shares the rail's one accumulator
 one dare — consumption keeps them honest, but a designer may want two pots);
 and there is no dedicated live leg for the simmer yet (grinddare's re-anchored
 hot ride grades it; a `grindsimmer` page-leg is a follow-up).
+
+## Slice 152 — THE HUNT CLIMBS (#3941)
+
+Slice 150's honest gap had a second half: the dare economy paid, but
+nothing in the park *sought* it — a bot's line only stumbled into hot
+steel. This slice gives the attract its 13th style (v12, `DARE`): the
+planner's hunt loop. `WP_DARE` is a closed five-leg circuit
+((10,-16,3.5) → (-8,-11,4.0) → (-8,7,4.0) → (-4.5,13,2.5) → (17,12,3.5))
+pressed off the drop-in's crest through a deck gate (`z` inside
+[-30.4, -30.0]) — seed-invariant: the press lands on exactly tick 24 on
+seeds 1, 7 and 42, the board bites the deck-edge coping on exactly tick
+45 (a Boardslide at the vt floor's 2.2 m/s crawl) and cashes the dare on
+exactly tick 452 — 336 / 288 / 336 per seed (peak × 4 + the capped
+simmer; only the steel's seeded drift moves the peak inside the band).
+The v12 branch rides the band LOUD: a deadband counter-steer
+(`grindBal > 0.65` left, `< 0.5` right — the generic 0.12 band never
+reads it) keeps every grind tick from latch to cash at or above TELL_WARN
+40 (measured 45–59; lipPay 1.9 caps the ceiling) and inside the band's
+drift (measured 0.492–0.652 of 0.48–0.68) — the wire dare is monotonic
+and read = commit through the simmer (the byte equals the law-side ladder
+graded against constants hardcoded in the law). The lap reset
+(`bot.i >= WP_DARE.length → 0`) closes the circuit: after the cash the
+board laps it six times per seed with zero bails, zero trench dips, zero
+stalls and zero frozen ticks, never below CRUISE_MIN 2.2 and never above
+0.6 m of terrain under the wheels. The circuit is GROUND, not wall: every
+leg and the closing chord sampled at 0.25 m — never over the void, never
+above 0.8 m of terrain, never steeper than 1.3 m/m (the QP wall's west
+fade the (-8,7)→(-4.5,13) leg clips is a roll the board carries). sim.js
+stays solitary about the hunt (no WP_DARE, dareFired or dareDone anywhere
+in the engine — the hunt is the planner's, the dare is the sim's), and the
+loop is outside teachOn: the hunt never signs a coach chip. RUN_V stays 12.
+
+Harness: `grindcheck` +5 laws (source & site — the five legs, the deck
+gate, the loud deadband, the lap reset, the two v12 gates and the sim's
+solitude; seed-invariant press/latch/cash with the per-seed byte pin; the
+band rides LOUD with the wire's monotonic read = commit; the ride-out
+tours the closed circuit; the circuit is ground). Three mutants each
+proven red: `darepop` (the deck gate moved off the crest), `dareband`
+(the deadband silenced), `dareplate` (the lap reset removed — the board
+coasts straight into a wall).
+
+**Honest gaps left.** The hunt taught the BOT its purse — a first-time
+PLAYER still sees the hot tell without learning the peak is CASH waiting
+on a clean landing (slice 153 closes this). The simmer is still invisible
+mid-ride (slice 151's gap), and no wind-up or title card names the hunt
+before it bites.
+
+## Slice 153 — THE DARE GETS TAUGHT (#3941)
+
+Slice 150 priced the survival, slice 151 its simmer, slice 152 the bot's
+hunt — and slice 150's honest gap still stood for the PLAYER: a
+first-time rider grinds hot, sees the tell, and never learns the peak is
+CASH waiting on a clean landing. This slice teaches the purse: the
+fourteenth coach beat, `HOT STEEL — LAND CLEAN, CASH IT` (31 chars,
+join-last after the rung). The gate reads the wire's OWN pending number —
+`st.dare > 0`, slice 150's stateOf field: no new wire, no hash churn, no
+sim change at all (read = commit by construction — the chip speaks
+exactly while a clean landing RIGHT NOW pays). Placed LAST in pickHint
+(slice-30 doctrine): no beat that already had a chip loses one — the pump,
+the grab, the ladder and the flip family keep their corridors, and the
+dare holds the moments nobody owns, INCLUDING the air after a clean exit
+(the pending cash outlives the exit that retires riskTell). Earned-quiet
+on the PAID byte: the cabinet's retire chain grows `e.startsWith('dare:')
+→ markBeat('dare')` (plant:paid doctrine — the byte IS the money in the
+till, never the hot tell that armed it); no demoMark (the plaza never
+arms a dare, so no attract loop may name it — slice 13's honesty law).
+An unpaid death (slam, kit save) speaks no byte: the beat stays unburned
+and re-arms at the next hot ride. The mirror closer obeys the slice-39
+shape — `coachId === 'dare' && !(st.dare > 0)` shuts the chip the tick
+the purse empties, paid, slammed or kitted. The store codec grows the key
+additively (`dare` joins validFlags — old stores stay honest stores).
+The card stays byte-frozen: DEMO_BASE, LOOP_EXTRA, DEMO_BEATS and the
+tally untouched; pickDemo refuses dare under every honest extra by
+construction. RUN_V stays 12; sim.js is untouched (the beat rides
+slices 150–151's existing wire).
+
+Harness: `grindcheck` +7 laws (roster & words; gate truth-table — zero,
+negative, NaN, string, missing field, junk flags, lobby and spent beat
+all silent; slice-30 corridor law — pump, grab and the live ladder keep
+their moments while the purse waits, and the dare holds the air;
+earned-quiet + strict codec; demo refusal + the byte-frozen card; staged
+read = commit on the real wire — the deckedge seat at bal 0.9 samples the
+gate against the wire every tick: armed from the first grind tick, held
+through the air, zero mismatches, dare:328 = the wire's last spoken
+number with the gate shutting the same tick, and the slam burns the purse
+dead with no phantom chip; the cabinet's source & site laws — the paid
+byte retires the beat, the closer mirrors the gate, no demoMark, the
+coach imports no sim). Five mutants each proven red: `daregate` (nags at
+zero), `dareremind` (nags a spent beat), `daredemo` (signs it onto the
+card), `daretext` (lies about its words), `daresteal` (lets the purse
+jump the queue).
+
+**Honest gaps left.** The chip never speaks before the money arms — the
+tell's RISE into the loud band is silent (a chip naming the approach to
+hot steel would over-promise: below TELL_WARN there is no cash). The
+cooking pot is still invisible mid-ride (slice 151's gap — the chip names
+the cash, not the simmer). And there is no dedicated live leg for the
+chip yet: grindhunt's dare loop arms the wire, but the chip is
+cabinet-side — a page-leg that reads `coach.hint === 'dare'` on the hot
+ride is a follow-up.

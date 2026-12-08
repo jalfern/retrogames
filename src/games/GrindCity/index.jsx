@@ -2224,6 +2224,14 @@ const GrindCityGame = () => {
                 // markBeat stays inert there — live retire and demo retire never
                 // cross).
                 else if (/^trick:Manual\d{3}:/.test(e)) { markBeat('rung'); demoMark('rung') }
+                // #3941 slice 153 — the dare lesson retires on the PAID cash:
+                // the `dare:` byte IS the money in the till (read = commit —
+                // plant:paid doctrine), never on the hot tell that armed it.
+                // No demoMark: no attract loop rides above the warn line (the
+                // plaza never arms a dare), so no loop may name it (slice 13's
+                // honesty law). An unpaid death (slam, kit save) speaks no
+                // byte — the beat stays unburned and re-arms at the next ride.
+                else if (e.startsWith('dare:')) markBeat('dare')
                 // #5007 item 1: the paid flick SHOUTS its name — fired from the
                 // event, never the press (read = commit; the wire name IS the
                 // paid name, legacy strings included — the callout says what the
@@ -2477,6 +2485,13 @@ const GrindCityGame = () => {
                 if (coachId === 'revert' && !(st.air ? st.airPlant === true
                     : (coachFlags.plant === 1 && !st.air && !st.grinding && !st.stall && !st.manual
                         && st.slope >= 0.70 && st.speed >= 3))) coachId = null
+                // #3941 slice 153 — the dare chip obeys its own mirror too
+                // (slice-39 closer shape): the purse closes the tick it empties
+                // — paid, slammed or kitted, st.dare settles to 0 and the chip
+                // shuts with the money. Un-followed beats stay unburned and
+                // re-arm at the next hot ride (HINT_TTL's mercy is the only
+                // burn here; the earn path checks coachFlags alone).
+                if (coachId === 'dare' && !(st.dare > 0)) coachId = null
                 const el = hud.coach.current
                 if (el) {
                     if (coachId) {
