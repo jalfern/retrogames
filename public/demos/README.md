@@ -713,3 +713,16 @@ counts dark ink in the sky shoulders — the axis bug that planted whole facades
 the piazza reads 4.8% there vs 0.2% clean; proven by re-planting it).
 `__citysketchTest` adds setPose/setMoving/ground/collide/project/bearing/counts/solids.
 Credits card `assist: 'solo'`.
+
+Polish pass (QA #5469): boulevard strollers, bridge walkers, fountain wanderers and three
+props idlers drawn as ~1.75-unit inked figures (diamond head, torso, two legs and two arms
+with gait-driven swing, ~9 strokes each) — dynamic ink batched into the same `pLine` pass
+the clock and fountain jets use, ~270 verts at 15 figures, kept out of the PIERCE band (z >=
+38) and the x=0 camera lane. Weather pass: `uRain` cycles 0→1 on a 90 s period (~45 s peak)
+— diagonal hatch tiles screen-space, the paper mutes cold (mix toward pale blue-grey) and
+`ink` loses ~30% weight, so the boulevard reads as a drizzle; the composite also reads
+`uJit` (walk speed) to thin the boil. Rain ripples bloom on the bridge deck (where the
+camera can actually see the water) — canal-level rings under the deck never read from the
+boulevard. Bells are quarter-turn on the tower's actual game clock (`floor(worldMin/15)`)
+rather than a random 50-90 s timer, and the hatch pressure walks with speed. Not done:
+time-of-day sun lerp (would fake agreement with the tower clock) and enterable props.
