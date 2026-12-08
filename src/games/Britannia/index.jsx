@@ -1052,8 +1052,18 @@ const BritanniaGame = () => {
                         ctx.restore()
                         ctx.font = 'bold 13px monospace'
                         ctx.textAlign = 'center'
+                        // #5575: the label rides over towns, sand and the party
+                        // itself — raw cyan ink vanishes on tan. A dark pill
+                        // plate under the measured text keeps it legible on any
+                        // terrain, the same way the goal toast plates itself.
+                        const lbl = `to ${moonName(gd.i)} · ${gd.d} paces`
+                        const lw = ctx.measureText(lbl).width
+                        ctx.fillStyle = 'rgba(8,10,22,0.78)'
+                        ctx.beginPath()
+                        ctx.roundRect(ax - lw / 2 - 7, ay + 13, lw + 14, 17, 5)
+                        ctx.fill()
                         ctx.fillStyle = '#7fe8ff'
-                        ctx.fillText(`to ${moonName(gd.i)} · ${gd.d} paces`, ax, ay + 24)
+                        ctx.fillText(lbl, ax, ay + 24)
                         ctx.textAlign = 'left'
                     }
                 }
