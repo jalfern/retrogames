@@ -1338,6 +1338,12 @@ ok(sprite('down', 1) === sprite('down', 1) && sprite('up', 2) === sprite('up', 2
         'index.jsx: a compass computes the nearest UNVISITED gate and points only when the gate itself is off-screen')
     ok(/`to \$\{moonName\(gd\.i\)\} · \$\{gd\.d\} paces`/.test(src),
         'index.jsx: the compass names its target by virtue and distance (never a bare arrow, never a bare numeral — #1876)')
+    ok(/const lbl = `to \$\{moonName\(gd\.i\)\} · \$\{gd\.d\} paces`/.test(src) &&
+        /const lw = ctx\.measureText\(lbl\)\.width/.test(src) &&
+        /ctx\.fillStyle = 'rgba\(8,10,22,0\.78\)'/.test(src) &&
+        /ctx\.roundRect\(ax - lw \/ 2 - 7, ay \+ 13, lw \+ 14, 17, 5\)/.test(src) &&
+        /ctx\.fillText\(lbl, ax, ay \+ 24\)/.test(src),
+        'index.jsx: the compass label rides a measured dark pill, legible over sand and the party (#5575)')
     {
         // wrap-aware nearest: a gate one tile west across the seam must read as
         // 1 pace, not 255 — same wrap law as the walk itself

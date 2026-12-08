@@ -741,3 +741,16 @@ whole party.
 **Still honest: the company is a faithful echo, not NPC data — the original's
 party is made at the character screen and talks in town; names, faces, stats
 and speech remain stage 2 (#1128). The companions obey nothing but the wake.**
+
+## The compass label rides a dark pill (#5575, art & fidelity pass)
+
+The pilgrimage compass draws an arrow plus a `to <virtue> · N paces` label
+(#1876). The label used to be raw cyan ink straight onto the world — over
+town roofs, sand dunes and the party's own sprites it vanished into the tan
+exactly when the pilgrim needed it. Now the text is measured first and a dark
+`rgba(8,10,22,0.78)` roundRect pill (radius 5, 7px side bleed, 17px tall)
+plates it, the same plating family as the HUD and the goal toast. The arrow,
+the gate-off-screen rule and the virtue+distance wording are untouched — only
+the legibility backing is new. Harness: britanniacheck pins the measured label
+(`lbl`, `lw`), the plate fill and geometry, and the `fillText` that draws it
+over the pill (+1 gate; proven to fail when the plate color mutates).
