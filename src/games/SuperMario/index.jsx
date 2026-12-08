@@ -46,6 +46,8 @@ const PLANT_RISE = 22, PLANT_OUT = 72, PLANT_SINK = 22, PLANT_GONE = 64
 // Palette (NES-ish)
 const C = {
     sky: '#5c94fc',
+    skyDeep: '#487ce8',
+    skyLight: '#74a8fc',
     skyUnder: '#050a28',
     ground: '#c84c0c',
     groundDark: '#88400a',
@@ -92,6 +94,35 @@ const C = {
     bush: '#00a800',
     castle: '#c84c0c',
     flag: '#00a800',
+}
+
+// ---- Sky gradient (#5587 art pass) -------------------------------------
+// The surface sky was one flat fill — the largest flat area of the frame, and
+// ART.md bar #3 names skies outright. The fix stays inside the era: three
+// tones of the same blue family (a deep zenith, the base middle, a lifted
+// horizon) joined by 1 px checker dither seams — the NES palette-swap
+// technique. Rendered once into an offscreen canvas at logical resolution and
+// blitted per frame (smoothing is off, so the checks stay crisp). The
+// underground/castle sky stays flat: the dark biomes have no horizon glow.
+let skyGradCache = null
+function skyGradientCanvas() {
+    if (!skyGradCache) {
+        skyGradCache = document.createElement('canvas')
+        skyGradCache.width = VIEW_W
+        skyGradCache.height = VIEW_H
+        const g = skyGradCache.getContext('2d')
+        g.fillStyle = C.sky; g.fillRect(0, 0, VIEW_W, VIEW_H)
+        g.fillStyle = C.skyDeep; g.fillRect(0, 0, VIEW_W, 88)
+        g.fillStyle = C.skyLight; g.fillRect(0, 160, VIEW_W, VIEW_H - 160)
+        // Checker seams at both tone changes: the upper tone's teeth bite four
+        // logical rows down into the band below it. Seam B stops at y=160, the
+        // tall hills' crown, so the dither never dithers into decor.
+        g.fillStyle = C.skyDeep
+        for (let y = 88; y < 92; y++) for (let x = 0; x < VIEW_W; x++) if ((x + y) % 2 === 0) g.fillRect(x, y, 1, 1)
+        g.fillStyle = C.skyLight
+        for (let y = 156; y < 160; y++) for (let x = 0; x < VIEW_W; x++) if ((x + y) % 2 === 0) g.fillRect(x, y, 1, 1)
+    }
+    return skyGradCache
 }
 
 // ---- Level builder ---------------------------------------------------
@@ -2154,6 +2185,10 @@ const SuperMarioGame = () => {
             ctx.beginPath(); ctx.rect(0, 0, VIEW_W, VIEW_H); ctx.clip()
 
             const cam = Math.floor(cameraX)
+
+            // Sky gradient under the decor — surface only; the dark biomes
+            // keep their flat sky (bgUnder), so no biome loses its identity.
+            if (!bgUnder()) ctx.drawImage(skyGradientCanvas(), 0, 0)
 
             // parallax decor (behind tiles): hills + clouds scroll slower than the ground
             if (level.decor) {
