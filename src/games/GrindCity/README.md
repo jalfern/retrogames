@@ -8964,8 +8964,10 @@ ladder, monotonic, first sample pure peak, tail at cap = first + 100; the
 cap is a table — pre-cooked pot 10 s pays exactly 428, 0.4 s pays exactly
 328). Six mutants each proven red: `sizzflat` (4), `sizzfree` (4),
 `sizzuncapped` (3), `sizzafterwreck` (2), `sizzmute` (2), `sizzwiremute`
-(3). `grinddare` re-anchored for the simmer (the wire opens at 328, only
-grows, never past +100, and the settle pays the LAST spoken number).
+(3). `grinddare` re-anchored for the simmer. Live `npm run grinddare` 4/4:
+the page's pending cash opens at 328 and simmers to the 428 cap across 1145
+armed samples (monotonic, never past +100) while the tell restarts below
+it, the settle tick pays exactly +428, plaza arms nothing, zero page errors.
 
 **Honest gaps left.** The simmer is invisible until the settle — no chip or
 tick speaks the cooking pot mid-ride (the wire dare is the only channel,
