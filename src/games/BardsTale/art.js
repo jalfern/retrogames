@@ -81,6 +81,11 @@ export function drawDungeon(ctx, st, t) {
     const colStep = new Float32Array(N)
     const colCourses = new Int32Array(N)
     const colMort = new Array(N)
+    // #5513: previous column's brick index per course. A vertical mortar joint
+    // is drawn on the ONE column whose brick index changes — the boundary — so
+    // joints land as single 2px lines instead of the multi-column zigzag the
+    // wrapped u-coordinate produced (#5513 round 1).
+    const prevWB = new Int32Array(64).fill(-1)
     const capH = 2
     const range = 8
     const rayOX = st.x + 0.5, rayOY = st.y + 0.5
@@ -125,12 +130,21 @@ export function drawDungeon(ctx, st, t) {
         // brick joints only where a block is big on screen: square to the view
         // and close — beyond that the cells alias into hatching, and the original
         // drew far faces as flat color anyway (#4279 guard unchanged)
-        const brickWear = facing > 0.5 && dist < 5
+        // #5513: vertical joints only near-square faces. At 45° the bond's
+        // half-brick stagger compresses into an S-stair ribbon (the joints are
+        // mortar-dark and the bricks a few px wide); side walls keep the
+        // horizontal courses, which converge smoothly at any angle.
+        const brickWear = facing > 0.85 && dist < 5
         // #5263: course count scales with the on-screen wall height so a brick
         // stays brick-sized at every range. The old fixed 3-4 courses made a
         // near wall (lineH clamps at VH*2) one or two giant smooth bands —
         // the flat-fill read that dominated the corridor frame.
-        const courses = Math.max(3, Math.round((hI - capH - 3) / (26 + grainHash(mapX, mapY, side + 10) * 10)))
+        // #5513: course size is uniform per face. The old per-block course-count
+        // jitter stepped the course height between cells; on a 45° side wall
+        // every screen column is its own cell, so the steps stacked into
+        // chevrons. Uniform courses converge smoothly at every angle — the
+        // per-brick tint and vertical joints below carry the brick read.
+        const courses = Math.max(3, Math.round((hI - capH - 3) / 26))
         const courseStep = (hI - capH - 3) / (courses + 1)
         if (courseStep >= 3) {
             // coursed masonry (#4695): the column wears mortar-dark and flat brick
@@ -148,16 +162,32 @@ export function drawDungeon(ctx, st, t) {
                 const y0 = top + capH + Math.round(c * courseStep)
                 const y1 = top + capH + Math.round((c + 1) * courseStep)
                 const bh = Math.max(1, y1 - y0 - 1)
-                // torch light rises across the courses — lower bricks catch more;
-                // a deterministic ±5% jitter keeps neighbouring bricks distinct
+                // #5513: running bond — four bricks per cell face (a half-cell
+                // brick reads as a plank at combat range), odd courses staggered
+                // a half brick so the joints zigzag into a bond instead of
+                // stacking into plank seams. wb is the brick coordinate in WORLD
+                // units (wallC is continuous; u wraps at cell edges), bi keys the
+                // tint on the BRICK, not the screen column: neighbouring bricks
+                // differ while a brick's own face stays uniform (the old
+                // per-column key stripe-read).
+                const wb = (wallC + (c & 1) * 0.125) * 4
+                const bi = Math.floor(wb)
+                // torch light rises across the courses — lower bricks catch more
                 const tint = lit * (0.88 + (c / (courses + 1)) * 0.22 + blockBias
-                    + (grainHash(mapX, mapY + 7 * c, side + 13) - 0.5) * 0.10 * wear)
+                    + (grainHash(mapX * 2 + bi, mapY + 7 * c, side + 13) - 0.5) * 0.16 * wear)
                 ctx.fillStyle = shade(base, tint)
                 ctx.fillRect(x, y0, w, bh)
+                // #5513: vertical mortar joint on the one column where the brick
+                // index changes (#5263: gated by brickWear so far/grazing faces,
+                // where cells are a few px wide, stay flat — the pass-2
+                // horizontals carry those)
+                const pb = prevWB[c]
+                prevWB[c] = bi
+                if (brickWear && pb >= 0 && pb !== bi) {
+                    ctx.fillStyle = shade(base, lit * 0.5)
+                    ctx.fillRect(x, y0, 1, bh)
+                }
             }
-            // #5263: the per-course vertical stagger joint is gone — at colW=2
-            // a 1px vertical in a 3px column stacks into corduroy stripes on
-            // square faces; the pass-2 horizontal joints carry the masonry.
             colMason[s] = 1
             colX[s] = x
             colTop[s] = top
