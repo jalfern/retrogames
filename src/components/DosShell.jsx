@@ -545,8 +545,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
           ].map((pos, i) => (
             <span key={i} aria-hidden="true" style={{
               width: 9, height: 9, borderRadius: '50%',
-              background: 'radial-gradient(circle at 38% 32%, #585a52 0%, #2b2d28 42%, #0d0e0c 100%)',
-              boxShadow: 'inset 0 1px 1px rgba(238,220,186,0.22), 0 1px 2px rgba(0,0,0,0.85), 0 0 0 2px rgba(0,0,0,0.45)',
+              // #5500 art pass: the screws were cool steel-green (#585a52 →
+              // #2b2d28) — grey ball-bearings on warm woodgrain, the old metal
+              // language #4679 purged off the bezel. Re-machined in the same
+              // copper-graphite family as the #4379 keycaps, with a drive slot
+              // so they read as fasteners, not bearings. Gradients only.
+              background: 'linear-gradient(108deg, transparent 44%, rgba(0,0,0,0.55) 44%, rgba(0,0,0,0.55) 56%, transparent 56%), radial-gradient(circle at 38% 32%, #6b5c43 0%, #382d1c 45%, #15100a 100%)',
+              boxShadow: 'inset 0 1px 1px rgba(238,220,186,0.28), 0 1px 2px rgba(0,0,0,0.85), 0 0 0 2px rgba(0,0,0,0.45)',
               zIndex: 1,
               ...pos,
             }} />
