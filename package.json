@@ -479,7 +479,8 @@
     "tidaldrive": "node scripts/tidaldrive.mjs",
     "invadersdrive": "node scripts/invadersdrive.mjs",
     "plumbingcheck": "node scripts/plumbingcheck.mjs",
-    "citysketchcheck": "node scripts/citysketchcheck.mjs"
+    "citysketchcheck": "node scripts/citysketchcheck.mjs",
+    "grinddare": "node scripts/grinddare.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
