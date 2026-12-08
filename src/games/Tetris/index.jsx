@@ -638,8 +638,8 @@ const TetrisGame = () => {
 
             {screen === 'attract' && (
                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <div className="w-[min(340px,70vw)]">
-                        <AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />
+                    <div className="w-[min(340px,70vw)] rounded-2xl bg-black/70 px-4 py-3 backdrop-blur-[2px]">
+                        <AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: '15px', lineHeight: '1.4' }} />
                         <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
                     </div>
                 </div>
