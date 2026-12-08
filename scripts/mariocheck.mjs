@@ -166,5 +166,20 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         !!m && +m[1] >= 52 && +m[2] <= 210, m ? `HUD_LEFT=${m[1]} HUD_RIGHT=${m[2]}` : 'constants not found')
 }
 
+{
+    // #5492 art pass — the shared shell footer (JALFERN.COM + label, fixed
+    // bottom-center) painted over the in-canvas brick-ground strip: the
+    // watermark sat ON the ground, text-over-text at every frame size. The
+    // in-canvas bottom strip owns its band (magic-carpet #5443 / BardsTale /
+    // Frogger precedent), so the /mario registry entry must opt the footer out.
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8')
+    const at = reg.indexOf("path: '/mario'")
+    const nextPath = reg.indexOf("path: '", at + 1)
+    const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+    r.check('#5492 the footer never paints over the brick strip — the /mario entry owns its bottom band (footer: none drops the JALFERN.COM watermark + label off the playfield)',
+        at >= 0 && /footer:\s*'none'/.test(block),
+        'registry pin')
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
