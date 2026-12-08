@@ -61,6 +61,49 @@ const ArkanoidGame = () => {
         const ctx = canvas.getContext('2d')
         ctx.imageSmoothingEnabled = false
 
+        // Baked layers (ART.md #3 — no flat fills, and no per-frame gradients):
+        // bg = base gradient + a deterministic starfield, static per position so the
+        // mid-field reads as depth instead of a void; fx = vignette + scanlines.
+        // Both are 1:1 with the stage, so one drawImage each replaces the fills.
+        const bgLayer = document.createElement('canvas')
+        bgLayer.width = W; bgLayer.height = H
+        {
+            const b = bgLayer.getContext('2d')
+            b.fillStyle = '#050510'
+            b.fillRect(0, 0, W, H)
+            const g = b.createLinearGradient(0, 0, 0, H)
+            g.addColorStop(0, '#0d0d28'); g.addColorStop(0.55, '#0a0a22'); g.addColorStop(1, '#140e20')
+            b.fillStyle = g
+            b.fillRect(0, 0, W, H)
+            // sparse static speckle — same language as the floor grain, kept faint so
+            // bricks and ball stay the brightest things on the field
+            let seed = 0x5eed1
+            const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
+            const cols = ['233,247,255', '143,163,216', '93,200,255', '255,210,63']
+            for (let i = 0; i < 72; i++) {
+                const x = CFG.wallX + 3 + Math.floor(rnd() * (W - 2 * CFG.wallX - 7))
+                const y = CFG.ceilY + 3 + Math.floor(rnd() * (186 - CFG.ceilY - 3))
+                const col = cols[Math.floor(rnd() * cols.length)]
+                b.fillStyle = `rgba(${col},${(0.05 + rnd() * 0.12).toFixed(2)})`
+                b.fillRect(x, y, 1, 1)
+                if (rnd() < 0.1) { // a few brighter stars get a 1px cross halo
+                    b.fillStyle = `rgba(${col},0.06)`
+                    b.fillRect(x - 1, y, 3, 1); b.fillRect(x, y - 1, 1, 3)
+                }
+            }
+        }
+        const fxLayer = document.createElement('canvas')
+        fxLayer.width = W; fxLayer.height = H
+        {
+            const f = fxLayer.getContext('2d')
+            const v = f.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, H * 0.95)
+            v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.4)')
+            f.fillStyle = v
+            f.fillRect(0, 0, W, H)
+            f.fillStyle = 'rgba(0,0,0,0.16)'
+            for (let y = 0; y < H; y += 3) f.fillRect(0, y, W, 1)
+        }
+
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
         let demoAt = 0, toast = 0, toastMsg = '', shake = 0
@@ -258,12 +301,7 @@ const ArkanoidGame = () => {
         }
 
         const draw = () => {
-            ctx.fillStyle = '#050510'
-            ctx.fillRect(0, 0, W, H)
-            const g = ctx.createLinearGradient(0, 0, 0, H)
-            g.addColorStop(0, '#0d0d28'); g.addColorStop(0.55, '#0a0a22'); g.addColorStop(1, '#140e20')
-            ctx.fillStyle = g
-            ctx.fillRect(0, 0, W, H)
+            ctx.drawImage(bgLayer, 0, 0)
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.5 }
 
@@ -367,17 +405,19 @@ const ArkanoidGame = () => {
             while (parts.length && parts[0].t >= 18) parts.shift()
             ctx.restore()
 
-            // soft vignette — the field reads as a lit panel, not a void
-            const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H * 0.45, H * 0.95)
-            v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.4)')
-            ctx.fillStyle = v
-            ctx.fillRect(0, 0, W, H)
-
-            ctx.fillStyle = 'rgba(0,0,0,0.16)'
-            for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1)
+            // soft vignette + scanlines, baked — the field reads as a lit panel, not a void
+            ctx.drawImage(fxLayer, 0, 0)
 
             text(String(gs.score).padStart(6, '0'), 34, 10, 9, '#ffd23f', 4)
-            for (let i = 0; i < gs.lives; i++) { ctx.fillStyle = '#5dc8ff'; ctx.fillRect(2 + i * 7, H - 8, 5, 3) }
+            // lives as mini-Vaus glyphs — same palette as the paddle (pink caps, lit
+            // cyan edge, toned hull, white cockpit), so the HUD speaks the field's language
+            for (let i = 0; i < gs.lives; i++) {
+                const x = 2 + i * 9, y = H - 9
+                ctx.fillStyle = '#e9f7ff'; ctx.fillRect(x + 2, y, 3, 1)
+                ctx.fillStyle = '#ff5db0'; ctx.fillRect(x, y + 1, 1, 3); ctx.fillRect(x + 6, y + 1, 1, 3)
+                ctx.fillStyle = '#5dc8ff'; ctx.fillRect(x + 1, y + 1, 5, 1)
+                ctx.fillStyle = '#2a5a7a'; ctx.fillRect(x + 1, y + 2, 5, 2)
+            }
             if (!ROUNDS[gs.round].boss) text(`${gs.round + 1}-${ROUNDS[gs.round].name.replace('ROUND ', '')}`, W / 2, 10, 8, '#8fa3d8', 0)
             else text('DOH', W / 2, 10, 9, '#ff5d5d', 5)
             if (gs.power.laser === 1) text('LASER', W - 30, 10, 7, '#ff5db0', 3)
