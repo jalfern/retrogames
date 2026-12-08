@@ -188,6 +188,27 @@ try {
     !!glass && glass.maskRepeat && glass.maskPE === 'none' && glass.sheenGrad && glass.sheenPE === 'none',
     glass ? `mask=${glass.maskRepeat}/${glass.maskPE} sheen=${glass.sheenGrad}/${glass.sheenPE}` : 'mask/sheen layer missing')
 
+  // ── #5454: the tube's idle cursor ──────────────────────────────────────────
+  // A 1982 terminal never left the prompt dark: a block held the line it
+  // waited on, and a browser caret vanishes when the window loses focus — the
+  // block does not. On an armed prompt the block must exist, sit out of the
+  // pointer path, and blink on the shared z-caret hard cut. Named mutant: drop
+  // the span, its blink or its pointer-events -> this pin falls alone.
+  const cursor = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid=zork-cursor]')
+    if (!el) return null
+    const cs = getComputedStyle(el)
+    return {
+      idle: el.getAttribute('data-cursor') === 'idle',
+      pe: cs.pointerEvents,
+      anim: cs.animationName,
+      w: el.getBoundingClientRect().width,
+    }
+  })
+  r.check('the idle prompt holds the tube\'s blinking block cursor (#5454)',
+    !!cursor && cursor.idle && cursor.pe === 'none' && /z-caret/.test(cursor.anim) && cursor.w > 0,
+    cursor ? `idle=${cursor.idle} pe=${cursor.pe} anim=${cursor.anim} w=${cursor.w}` : 'cursor span missing on an armed prompt')
+
   // ── #2876 first-time player pass ─────────────────────────────────────────────
   // A newcomer reads only the screen. Each check below matches a reported
   // failure: a doubled prompt per turn (story ">" plus echo), the live caret
