@@ -288,6 +288,20 @@ r.check('seed 8 → different hash', stateHash(d1) !== stateHash(d3))
             'source pin')
     }
     {
+        // #5443 art pass — the shared shell footer (JALFERN.COM + label, fixed
+        // bottom-center) painted over the in-canvas HUD band: the watermark
+        // landed ON the CARRY readout — text-over-text in every frame. The
+        // canvas bottom strip is the game's own chrome (Frogger #3436 /
+        // BardsTale precedent), so the registry entry must opt the footer out.
+        const reg = await readFile(new URL('../src/config/games.js', import.meta.url), 'utf8')
+        const at = reg.indexOf("path: '/magic-carpet'")
+        const nextPath = reg.indexOf("path: '", at + 1)
+        const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+        r.check('#5443 the footer never paints over the HUD band — the magic-carpet entry owns its bottom strip (footer: none drops the JALFERN.COM watermark + label off the playfield)',
+            at >= 0 && /footer:\s*'none'/.test(block),
+            'registry pin')
+    }
+    {
         // #1764 item 4 stage 4 — TRAVELLING CRESTS. Stage 1 left the wave
         // shapes still while the colours walked; the sea must MOVE. The bpos
         // noise field advects with uWorldTime at WAVE_TRAVEL noise-units per
