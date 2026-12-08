@@ -41,14 +41,13 @@ const toRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n 
 // seat a quiet freeze, sight the comb's sparks over a second (the beat fires
 // every 0.15 s — the pool must hold live slots); re-seat loud, sight the hot
 // comb. The wire's own tell grades the band (deckedge is y-constant: tell =
-// round(min(1, |bal|/1.15) × 90) — 23 quiet, 70 loud).
+// round(min(1, |bal|/1.15) × 90) — 23 quiet, 70 loud). The seat is read AFTER
+// the sampling window: the sim recomputes the tell inside its own stall tick,
+// so an immediate read races the first tick (a stale tell from the previous
+// seat); a second of held-balance samples is well inside the 4 s auto-pop.
 const leg1 = async (bal, wantLoud) => {
     const armed = await page.evaluate((b) => window.__grindTest.armStall('deckedge', b), bal)
     if (!armed) { r.check(`armStall(deckedge, ${bal}) seated the live freeze`, false, 'armStall refused'); return null }
-    const seat = await page.evaluate(() => {
-        const s = window.__grindTest.state()
-        return s && { stall: s.stall === true, bal: s.stallBal, tell: s.riskTell || 0, grind: !!s.grinding }
-    })
     // sample the spark pool for a second — the comb's beats must land in it
     const comb = await page.evaluate(async () => {
         const gt = window.__grindTest
@@ -59,6 +58,10 @@ const leg1 = async (bal, wantLoud) => {
             await new Promise((res) => setTimeout(res, 25))
         }
         return { peak, sightings }
+    })
+    const seat = await page.evaluate(() => {
+        const s = window.__grindTest.state()
+        return s && { stall: s.stall === true, bal: s.stallBal, tell: s.riskTell || 0, grind: !!s.grinding }
     })
     return { seat, comb, bal, wantLoud }
 }
