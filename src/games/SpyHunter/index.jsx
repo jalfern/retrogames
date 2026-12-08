@@ -169,13 +169,47 @@ const SpyHunterGame = () => {
             ctx.fillRect(x - 8 - wide, y - 11, 2, 6); ctx.fillRect(x + 6 + wide, y - 11, 2, 6)
             ctx.fillRect(x - 8 - wide, y + 6, 2, 6); ctx.fillRect(x + 6 + wide, y + 6, 2, 6)
         }
+        // Player car: assembled like the traffic cars — wheels on the sills,
+        // glass bands, lights ON the body. The old version floated the
+        // headlight/blink row one px above the roof and left the middle a
+        // blank slab with a red stain (#5545). Gun pods ride the sills:
+        // dark nubs stowed, bright with a muzzle line when gunUp.
         const drawPlayer = (x, y, tk) => {
-            drawCar(x, y, '#f2f2ff', '#2a2a6a')
+            ctx.fillStyle = '#f2f2ff'
+            ctx.fillRect(x - 7, y - 13, 14, 26)
+            // Wheels — four black nubs on the sills (traffic-car language)
+            ctx.fillStyle = '#101018'
+            ctx.fillRect(x - 9, y - 11, 2, 6); ctx.fillRect(x + 7, y - 11, 2, 6)
+            ctx.fillRect(x - 9, y + 5, 2, 6); ctx.fillRect(x + 7, y + 5, 2, 6)
+            // Gun pods on the sills — stowed dark, raised bright + muzzle line
+            ctx.fillStyle = gs.gunUp ? '#9aa0a8' : '#5a5f66'
+            ctx.fillRect(x - 12, y - 4, 3, 8); ctx.fillRect(x + 9, y - 4, 3, 8)
+            if (gs.gunUp) {
+                ctx.fillStyle = '#ffd23f'
+                ctx.fillRect(x - 11, y - 7, 1, 3); ctx.fillRect(x + 10, y - 7, 1, 3)
+            }
+            // Windshield + rear glass bands
+            ctx.fillStyle = '#2a2a6a'
+            ctx.fillRect(x - 5, y - 8, 10, 3); ctx.fillRect(x - 5, y + 6, 10, 3)
+            // Open cockpit: dark slot, red jacket, yellow helmet (nose = up)
+            ctx.fillStyle = '#1a1a2e'
+            ctx.fillRect(x - 4, y - 4, 8, 9)
             ctx.fillStyle = '#c22'
-            ctx.fillRect(x - 3, y - 2, 6, 5)                 // the driver
+            ctx.fillRect(x - 3, y - 1, 6, 5)
             ctx.fillStyle = '#ffd23f'
-            ctx.fillRect(x - 2, y - 14, 1, 2); ctx.fillRect(x + 1, y - 14, 1, 2)
-            if (tk % 6 < 3 && gs.tick % 4 < 2) { ctx.fillStyle = '#5df'; ctx.fillRect(x - 6, y - 14, 2, 2) }
+            ctx.fillRect(x - 2, y - 3, 4, 2)
+            // Hood seam + trunk shading: front/rear separation, same palette
+            ctx.fillStyle = '#c8c8d8'
+            ctx.fillRect(x - 6, y - 9, 12, 1)
+            ctx.fillStyle = '#dcdcec'
+            ctx.fillRect(x - 6, y + 10, 12, 2)
+            // Headlights + taillights ON the body corners (no floating row)
+            ctx.fillStyle = '#ffd23f'
+            ctx.fillRect(x - 6, y - 13, 2, 2); ctx.fillRect(x + 4, y - 13, 2, 2)
+            ctx.fillStyle = '#e33'
+            ctx.fillRect(x - 6, y + 11, 2, 2); ctx.fillRect(x + 4, y + 11, 2, 2)
+            // Blinker: fender lamp flush with the body side, not above the roof
+            if (tk % 6 < 3 && gs.tick % 4 < 2) { ctx.fillStyle = '#5df'; ctx.fillRect(x - 9, y - 13, 2, 3) }
         }
 
         const paint = () => {
