@@ -755,8 +755,20 @@ const PickRushGame = () => {
                 const bodyGrad = ctx.createLinearGradient(0, y, 0, FLOOR_Y)
                 bodyGrad.addColorStop(0, '#28333f'); bodyGrad.addColorStop(1, '#1b232d')
                 ctx.fillStyle = bodyGrad; ctx.fillRect(b.x, y, b.w, FLOOR_Y - y + 2)
-                ctx.fillStyle = '#1a222c'; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
-                ctx.strokeStyle = 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1
+                // #5567 interior depth: the cutaway back wall grades from lamp-lit
+                // at the mouth to near-black at the floor, with a lit left jamb and
+                // a shadowed right jamb — the old flat #1a222c read as a void.
+                const innerGrad = ctx.createLinearGradient(0, y + 6, 0, FLOOR_Y)
+                innerGrad.addColorStop(0, '#242f3b'); innerGrad.addColorStop(0.55, '#1a222c'); innerGrad.addColorStop(1, '#121820')
+                ctx.fillStyle = innerGrad; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
+                ctx.fillStyle = 'rgba(150,180,205,0.10)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
+                ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(b.x + b.w - 7, y + 6, 4, FLOOR_Y - y - 6)
+                // back-wall panel seam + corner rivets echo the far wall's language
+                ctx.strokeStyle = 'rgba(70,88,110,0.18)'; ctx.lineWidth = 1
+                ctx.beginPath(); ctx.moveTo(b.x + 5, y + 20); ctx.lineTo(b.x + b.w - 9, y + 20); ctx.stroke()
+                ctx.fillStyle = 'rgba(160,180,205,0.16)'
+                ctx.fillRect(b.x + 5, y + 9, 1.5, 1.5); ctx.fillRect(b.x + b.w - 8, y + 9, 1.5, 1.5)
+                ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1
                 for (let cx = b.x + 8; cx < b.x + b.w - 6; cx += 8) { ctx.beginPath(); ctx.moveTo(cx, y + 7); ctx.lineTo(cx, FLOOR_Y - 3); ctx.stroke() }
                 ctx.fillStyle = '#2e3c4c'; ctx.fillRect(b.x, y, b.w, 4)
                 ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
@@ -778,6 +790,14 @@ const PickRushGame = () => {
                 // ghost pancake for `settle` ticks. Kinds ride vis.stack (pushed
                 // beside the same drop that climbed the meter); paint-only.
                 const fill = vis.fill // hoisted: squash reads it, and const-TDZ once crashed paintBins here (main since #2739)
+                // #5567 stock shelf: a steel ledge with per-column contact shadows.
+                // The pieces used to hover over flat fill with nothing under them;
+                // the shelf grounds the stack and the shadows seat each column.
+                const shelfY = FLOOR_Y - 5
+                ctx.fillStyle = '#10161e'; ctx.fillRect(b.x + 8, shelfY, b.w - 16, 4)
+                ctx.fillStyle = 'rgba(150,180,205,0.16)'; ctx.fillRect(b.x + 8, shelfY, b.w - 16, 1) // lit top edge
+                ctx.fillStyle = 'rgba(0,0,0,0.40)'
+                for (let c = 0; c < 3; c++) ctx.fillRect(b.x + 13 + c * 16 - 5, shelfY - 1, 11, 2)
                 for (let k = 0; k < vis.fill; k++) {
                     const col = k % 3, row = Math.floor(k / 3)
                     const bxp = b.x + 13 + col * 16
@@ -798,17 +818,23 @@ const PickRushGame = () => {
                     }
                     ctx.globalAlpha = 1
                 }
-                // #2678 fill meter: the bin's tag-coloured ink column climbs the
-                // right wall as the bin fills; a full bin flashes its whole rim.
+                // #2678 fill meter, #5567 legibility pass: a 6px gauge well with
+                // quarter ticks and a bright ink meniscus — the old 2px sliver on
+                // a 4px column was invisible at 1×. Same read: fill/cap, tag ink.
                 const tag = BIN_TAG[i]
-                const mTop = y + 8, mBot = FLOOR_Y - 3, mx = b.x + b.w - 6
-                ctx.fillStyle = '#0a0f16'; ctx.fillRect(mx, mTop, 4, mBot - mTop)
+                const mTop = y + 10, mBot = FLOOR_Y - 3, mx = b.x + b.w - 8
+                ctx.fillStyle = '#05080d'; ctx.fillRect(mx - 1, mTop - 1, 7, mBot - mTop + 2) // well + hairline
+                ctx.fillStyle = '#0a0f16'; ctx.fillRect(mx, mTop, 5, mBot - mTop)
+                ctx.fillStyle = 'rgba(160,180,205,0.30)' // quarter ticks (3 of 12 pieces)
+                for (let q = 1; q <= 3; q++) ctx.fillRect(mx - 1, mBot - 1 - Math.round((mBot - mTop - 2) * q / 4), 2, 1)
                 const inkH = Math.round((mBot - mTop - 2) * (fill / BIN_VIS.cap))
                 if (inkH > 0) {
-                    ctx.globalAlpha = 0.8
+                    ctx.globalAlpha = 0.85
                     ctx.fillStyle = tag
-                    ctx.fillRect(mx + 1, mBot - 1 - inkH, 2, inkH)
+                    ctx.fillRect(mx + 1, mBot - 1 - inkH, 3, inkH)
                     ctx.globalAlpha = 1
+                    ctx.fillStyle = 'rgba(255,255,255,0.55)' // meniscus line on the ink top
+                    ctx.fillRect(mx + 1, mBot - 1 - inkH, 3, 1)
                 }
                 if (vis.flash > 0) {
                     ctx.globalAlpha = Math.min(1, vis.flash / 18)
