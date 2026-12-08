@@ -274,6 +274,17 @@ static job; every pushed commit is commented on #3104.
   Pinned by 4 tidalcheck pins (both columns, no-raw-offset law, chrome-anchor truth) +
   mutants `hudlowsat`/`hudrosat`, and measured live in tidaldrive (rects vs the real
   pills at sat 0 and sat 59).
+- ~~Rain renders as axis-aligned white squares: a bare `PointsMaterial` with no
+  map, and a map-less point rasterises as a square sprite — STORM BAY's sky filled
+  with white confetti instead of falling water.~~ **CLOSED by #5558:** the drop
+  bakes one 64×64 canvas needle — a radial falloff from the pinned pure-data
+  `RAIN_STREAK_STOPS` profile (alpha-0 ends, single core at 0.5, rise-then-fall)
+  collapsed horizontally (`g.scale(0.17, 1)`) so every sprite reads as a falling
+  streak. Still one pooled Points draw, still `depthWrite: false`, and the shell's
+  opacity law (`0.30 + 0.28 * rainVis`) drives it unchanged — the phone budget is
+  untouched, only the pixels inside each sprite changed. Pinned by 4 tidalcheck
+  pins (profile shape, needle collapse, no `Math.random` in the bake, pooled-draw
+  wiring) + mutants `rainsquare`/`rainribbon`.
 
 ## Spectate (#3244 item 2) — no seat, all sea
 
