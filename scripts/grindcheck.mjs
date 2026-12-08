@@ -13597,7 +13597,7 @@ const WORDS62 = {
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
         && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
-        && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)
+        && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall( \|\| s\.grind)? \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)   // slice 149 re-anchor: the rail joins the owner guard — heading is locked on steel, so the tell lean owns the axis there
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
         && /export function carveGate\(s\)/.test(artRaw115))
     ok('#3941 slice 115 presentation by construction: sim.js never hears carveLean/carveGate/CARVE_LEAN/visCarve (pins, RUN_V, packIn, waiting lines frozen)',
@@ -14112,7 +14112,7 @@ const WORDS62 = {
             && /visWreck, wreckFull: !!wreckBuf\.full/.test(cab118)
             && /visWreck = p\.v\.visWreck \|\| 0; wreckBuf\.full = !!p\.v\.wreckFull/.test(cab118)
             && !/WRECK|wreck/.test(simRaw118)
-            && /import \{ RIG_SAVE_T, FLIP_DEG \} from '\.\/sim\.js'/.test(artRaw118))   // re-grounded #5037: the same line now also carries FLIP_DEG, the nollie's measured clock
+            && /import \{ RIG_SAVE_T, FLIP_DEG, lipPay \} from '\.\/sim\.js'/.test(artRaw118))   // re-grounded #5037: the same line now also carries FLIP_DEG, the nollie's measured clock; slice 149: and lipPay — the rig leans the same table the park prices with
     }
 }
 // ── THE NOSE LOADS (#5037) — the nollie's presentation channel ──
@@ -15653,7 +15653,7 @@ const WORDS62 = {
         && /const steelK = sim\.grind && RAILS\[sim\.grind\.ri\] \? steelOf\(RAILS\[sim\.grind\.ri\]\) : 'rail'/.test(cabSrc142)
         && /steelK === 'coping'\) emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc142)   // slice 143 re-anchor: the fan carries its steel's hue now
         && /steelK === 'deck'\) emit\(fx\.dust,[^)]*0\.8 \+ pw \* 0\.35, STEEL_DUST\.deck\)/.test(cabSrc142)   // slice 143 re-anchor: the grit runs cold now
-        && /STEEL_RING, steelOf \} from '\.\/sim\.js'/.test(cabSrc142))
+        && /STEEL_RING, steelOf, TELL_WARN \} from '\.\/sim\.js'/.test(cabSrc142))   // slice 149 re-anchor: the same import line now also carries TELL_WARN, the groan line
 }
 
 // ── #3941 slice 143 — THE STEEL DYES ITS SPARKS: per-steel spark hue + cold grit ──
@@ -15999,13 +15999,13 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at both balance sites; the flat-era
     // lines are gone; nothing else about the meters moved.
-    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 8 times — money twice, its two bytes twice, the two balance meters, the grindRisk wire, and slice 147 bail-clock read (the table now spends five). Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
+    ok('#3941 slice 146 source and site — THE METER READS THE GROUND TOO: sim.js spends the slice-145 table at BOTH balance sites — grind `s.grind.bal += ((s.grind.grab ? s.grind.drift * 0.55 : s.grind.drift) * lipPay(s.y) + steer * 1.5) * dt` and stall `st.bal += (st.drift * lipPay(s.y) + steer * 1.6) * dt`, each EXACTLY once — while the flat-era forms (`(s.grind.drift) + steer * 1.5) * dt` after the bare ternary, `(st.drift + steer * 1.6) * dt`) are gone. One table, four spends (money ×2, meters ×2): the lipPay export line still occurs once (no parallel constant), and `lipPay(s.y)` occurs EXACTLY 10 times (slice-149 re-anchor) — money twice, its two bytes twice, the two balance meters, the grindRisk wire, the slice-147 bail-clock read, and the slice-149 tells twice — the table now spends ten. Honest by construction: the seeds are untouched ((rnd(s) − 0.5) × 0.5 grind ×1, × 0.9 stall ×1 — the multiplier rides AFTER the seed), the bail thresholds stand (`> 1` grind, `> STALL_BAIL` stall with STALL_BAIL 1.15), the steer authorities are the only 1.5/1.6 on the meters, the grab damp is still the 0.55 inside the ternary, the vt/toll line is byte-exact, and RUN_V stays 12 (nothing about the state shape grew)',
         (simSrc146.match(/s\.grind\.bal \+= \(\(s\.grind\.grab \? s\.grind\.drift \* 0\.55 : s\.grind\.drift\) \* lipPay\(s\.y\) \+ steer \* 1\.5\) \* dt/g) || []).length === 1
         && (simSrc146.match(/st\.bal \+= \(st\.drift \* lipPay\(s\.y\) \+ steer \* 1\.6\) \* dt/g) || []).length === 1
         && !/drift\) \+ steer \* 1\.5\) \* dt/.test(simSrc146)
         && !/\(st\.drift \+ steer \* 1\.6\)/.test(simSrc146)
         && (simSrc146.match(/export const lipPay = /g) || []).length === 1
-        && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 8   // #3941 slice 147 re-anchor: 7 + the bail clock's own read — five spends now (money ×2, meters ×2, the fall once)
+        && (simSrc146.match(/lipPay\(s\.y\)/g) || []).length === 10   // #3941 slice 149 re-anchor: 8 + the two tell meters (grind and stall warn in the same money) — ten spends now (money ×2, its two bytes ×2, the balance meters ×2, the grindRisk wire, the bail clock, the tells ×2)
         && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.5/g) || []).length === 1
         && (simSrc146.match(/drift: \(rnd\(s\) - 0\.5\) \* 0\.9/g) || []).length === 1
         && /Math\.abs\(s\.grind\.bal\) > 1/.test(simSrc146) && /Math\.abs\(st\.bal\) > STALL_BAIL/.test(simSrc146)
@@ -16149,12 +16149,12 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at the crash; the flat literal is
     // gone; the save pays nothing; byte, wire, pill, voice and wreck all ride it.
-    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 8 (the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (shape re-anchored by slice 148\'s bill branch — `rk > 1 ? (cut > 0 ? … — GROUND TAKES n : ×rk) : why`, the premium clause itself untouched), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
+    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 10 (slice-149 re-anchor — slice 149\'s two tell meters joined the table; at this slice\'s own cut it was eight, the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (shape re-anchored by slice 148\'s bill branch — `rk > 1 ? (cut > 0 ? … — GROUND TAKES n : ×rk) : why`, the premium clause itself untouched), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
         (simSrc147.match(/export const BAIL_T = 1\.15/g) || []).length === 1
         && (simSrc147.match(/s\.bailT = BAIL_T \* rk/g) || []).length === 1
         && !/s\.bailT = 1\.15/.test(simSrc147)
         && (simSrc147.match(/const rk = lipPay\(s\.y\)/g) || []).length === 1
-        && (simSrc147.match(/lipPay\(s\.y\)/g) || []).length === 8
+        && (simSrc147.match(/lipPay\(s\.y\)/g) || []).length === 10
         && (simSrc147.match(/s\.bailT = RIG_SAVE_T\b(?! \*)/g) || []).length === 1
         && (simSrc147.match(/s\.fallRk = 0\b/g) || []).length === 1
         && (simSrc147.match(/s\.fallRk = Math\.round\(\(rk - 1\) \* 100\)/g) || []).length === 1
@@ -16378,7 +16378,7 @@ const WORDS62 = {
 
     // G1 — source & site: the SAME table prices the wipe, once, before the wipe;
     // every channel speaks; the kit pays nothing; RUN_V stays 12.
-    ok('#3941 slice 148 source and site — GROUND TAKES ITS CUT: bail() computes EXACTLY once `const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))` followed by `s.score -= cut` once and `s.fallCut = cut` once — the bill is read while the line is ALIVE (ahead of `s.chain = []` in the same branch). The lipPay table still spends EIGHT sites (slice-147 count stands — the cut rides `rk`, no ninth read). The rig save branch zeroes `s.fallCut = 0` with no cut math and no `cut:` byte before `ev(s, \'save\')` — the kit absorbs the slam AND its bill. Every full-tumble crash speaks a byte AFTER the premium: `cut:${cut}` once, ordered after `fall:${s.fallRk}`; state grows additive `fallCut: 0,` and `cutFlashT: 0, cutFlashPts: 0,`; the clock clears the flash (`if (s.cutFlashT > 0) s.cutFlashT -= dt`); the pill appends ` \u2014 GROUND TAKES ${cut}` ONLY above the floor AND only when the till paid (inner `cut > 0` branch), plaza text stays bare; stateOf grows ONE additive `bailCut: s.phase === \'tumble\' ? (s.fallCut || 0) : 0`. The cabinet hears money leave: `else if (e.startsWith(\'cut\'))` once, silent at n 0, playing the BANK chord REVERSED (784 first, 660 delay .07, 520 delay .14 — the bank\'s run backwards at bank gain); the HUD renders the red mirror (`sim.cutFlashPts`, `\'#ff6b6b\'`, bank wins the overlap `!bk`); armFall takes `fund = 0` and seeds a two-name line only `if (fund > 0)` — the slice-147 seat shape untouched. RUN_V stays 12',
+    ok('#3941 slice 148 source and site — GROUND TAKES ITS CUT: bail() computes EXACTLY once `const cut = Math.min(s.score, Math.max(0, Math.round(s.chainPts * mult(s) * (rk - 1))))` followed by `s.score -= cut` once and `s.fallCut = cut` once — the bill is read while the line is ALIVE (ahead of `s.chain = []` in the same branch). The lipPay table spent EIGHT sites at this slice\'s cut (slice-147 count stood — the cut rides `rk`, no ninth read; slice 149\'s two tell meters moved it to ten). The rig save branch zeroes `s.fallCut = 0` with no cut math and no `cut:` byte before `ev(s, \'save\')` — the kit absorbs the slam AND its bill. Every full-tumble crash speaks a byte AFTER the premium: `cut:${cut}` once, ordered after `fall:${s.fallRk}`; state grows additive `fallCut: 0,` and `cutFlashT: 0, cutFlashPts: 0,`; the clock clears the flash (`if (s.cutFlashT > 0) s.cutFlashT -= dt`); the pill appends ` \u2014 GROUND TAKES ${cut}` ONLY above the floor AND only when the till paid (inner `cut > 0` branch), plaza text stays bare; stateOf grows ONE additive `bailCut: s.phase === \'tumble\' ? (s.fallCut || 0) : 0`. The cabinet hears money leave: `else if (e.startsWith(\'cut\'))` once, silent at n 0, playing the BANK chord REVERSED (784 first, 660 delay .07, 520 delay .14 — the bank\'s run backwards at bank gain); the HUD renders the red mirror (`sim.cutFlashPts`, `\'#ff6b6b\'`, bank wins the overlap `!bk`); armFall takes `fund = 0` and seeds a two-name line only `if (fund > 0)` — the slice-147 seat shape untouched. RUN_V stays 12',
         (() => {
             const cnt = (src, re) => (src.match(re) || []).length
             const iBail = simSrc148.lastIndexOf('function bail')
@@ -16392,7 +16392,7 @@ const WORDS62 = {
             const cutBranch = cabMut148.slice(cabTone, cabMut148.indexOf('\n', cabTone))
             return cnt(simSrc148, /const cut = Math\.min\(s\.score, Math\.max\(0, Math\.round\(s\.chainPts \* mult\(s\) \* \(rk - 1\)\)\)/g) === 1
                 && cnt(simSrc148, /s\.score -= cut/g) === 1 && cnt(simSrc148, /s\.fallCut = cut/g) === 1
-                && cnt(simSrc148, /lipPay\(s\.y\)/g) === 8
+                && cnt(simSrc148, /lipPay\(s\.y\)/g) === 10   // slice 149 re-anchor: the two tell meters joined the table (it was eight at this slice's cut)
                 && iCut > -1 && bailBody.indexOf('s.chain = []', iCut) > iCut   // own-branch wipe: the bill is read before the line dies (the earlier wipe is the save branch, which pays no bill)
                 && cnt(bailBody, /ev\(s, `cut:\$\{cut\}`\)/g) === 1 && iCutByte > iFallByte
                 && iSaveZero > -1 && iSaveZero < iSaveEv && !/const cut/.test(bailBody.slice(0, iSaveEv))
@@ -16472,6 +16472,235 @@ const WORDS62 = {
                 && pl.byte === 'cut:0' && !/GROUND TAKES/.test(pl.msg)
                 && wRf.cutByte === 'cut:0' && wRf.score === 0 && !/GROUND TAKES/.test(wRf.msg)
                 && wDe.cutByte === 'cut:0' && wDe.score === 0 && !/GROUND TAKES/.test(wDe.msg)
+        })())
+}
+
+// ── #3941 slice 149 — THE STEEL TELLS YOU FIRST: the warning gets a number.
+// The danger already paid after the wash (spark 145, meter 146, clock 147,
+// bank 148); this prices it BEFORE: on every steel tick the live tell is
+// close × expensive — round(min(1, |bal|/thresh) × round((lipPay − 1)·100)),
+// written at BOTH meters (grind vs 1, stall vs STALL_BAIL). bail() commits the
+// last live number as byte tell:<n> (after fall:/cut:); the wire riskTell
+// speaks it ALIVE-only — the warning and the bill never share a tick. Plaza
+// (rk 1.0) tells nothing at any tilt; the kit save absorbs the warning with
+// the slam (no byte, tell zeroed); clean detaches retire it, so an air bail
+// after a clean exit says tell:0 honestly. Rig: grind body-leans
+// bal×(0.10+0.18·(lipPay−1)) into the fall (the stall's #3289 grammar,
+// premium-scaled; stall base 0.22 × (1+0.12·(lipPay−1)) — plaza byte-exact);
+// the fan flares one extra streak ≥ TELL_WARN (40) and the cabinet groans
+// once per danger-ride, re-arming below half-warn. Additive; RUN_V stays 12. ──
+{
+    const simRaw149 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc149 = simRaw149
+    const TELL_G = 's.tell = Math.round(Math.min(1, Math.abs(s.grind.bal)) * Math.round((lipPay(s.y) - 1) * 100))'
+    const TELL_S = 's.tell = Math.round(Math.min(1, Math.abs(st.bal) / STALL_BAIL) * Math.round((lipPay(s.y) - 1) * 100))'
+    if (MUT === 'tellflat') simSrc149 = simSrc149.replace(TELL_G, 's.tell = Math.round(Math.min(1, 0) * Math.round((lipPay(s.y) - 1) * 100))')
+    if (MUT === 'tellinvert') simSrc149 = simSrc149.replace(TELL_G, 's.tell = Math.round((1 - Math.min(1, Math.abs(s.grind.bal))) * Math.round((lipPay(s.y) - 1) * 100))')
+    if (MUT === 'tellblind') simSrc149 = simSrc149.replace(TELL_G, 's.tell = Math.round(Math.min(1, Math.abs(s.grind.bal)) * 100)')
+    if (MUT === 'tellunscaled') simSrc149 = simSrc149.replace(TELL_G, 's.tell = Math.round(Math.abs(s.grind.bal) * Math.round((lipPay(s.y) - 1) * 100))')
+    if (MUT === 'tellmute') simSrc149 = simSrc149.replace('ev(s, `tell:${s.tell || 0}`)', 'ev(s, `tell:${0}`)')
+    if (MUT === 'tellstale') simSrc149 = simSrc149.replace("            s.tell = 0   // #3941 slice 149 — leaving the steel clean retires the warning: an air bail after this says tell:0, honest — no live meter was speaking\n", '')
+    const S149 = simSrc149 === simRaw149
+        ? { makeGame, step, stateOf, lipPay, RUN_V }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc149
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const cabSrc149 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut149 = MUT === 'groanmute' ? cabSrc149.replace('>= TELL_WARN && tellArmed', '>= TELL_WARN && false && tellArmed') : cabSrc149
+    const artRaw149 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const LEAN_G = 'g.rotation.z = (s.grind.bal || 0) * (0.10 + 0.18 * Math.max(0, lipPay(s.y) - 1))'
+    const artSrc149 = MUT === 'leanmute' ? artRaw149.replace(LEAN_G, 'g.rotation.z = 0') : artRaw149
+    const A149 = artSrc149 === artRaw149
+        ? await import('../src/games/GrindCity/art.js')
+        : await import('data:text/javascript;base64,' + Buffer.from(artSrc149
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
+            .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+    const ri149 = (id) => RAILS.findIndex((r) => r.id === id)
+    const DT149 = 1 / 60
+    const SB149 = 1.15
+    const WARN149 = 40
+    const E149 = (id) => Math.round((S149.lipPay(RAILS[ri149(id)].ay + 0.02) - 1) * 100)
+
+    // seat on a rail with a live meter; drive to the crash, sampling the wire
+    const tellSeat = (id, bal, drift, { save = 0, cleanExit = false, spinBail = false, steerHold = null, horizon = 1200 } = {}) => {
+        const s = S149.makeGame(7, 'run'); s.phase = 'play'
+        const r = RAILS[ri149(id)]
+        if (save) s.saveLeft = save
+        s.x = r.ax; s.z = r.az; s.y = r.ay + 0.02
+        s.air = false; s.vy = 0
+        s.grind = { ri: ri149(id), t: cleanExit ? 0.95 : 0.001, vt: 1.6, bal, drift, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        let exited = null, det = null
+        const wire = []
+        for (let k = 0; k < horizon; k++) {
+            const input = { left: false, right: false, up: false, down: false, a: false, b: false }
+            if (steerHold !== null) { if (s.grind && s.grind.bal > 0.15) input.left = true; else if (s.grind && s.grind.bal < -0.15) input.right = true }
+            if (cleanExit && k === 3) input.a = true
+            S149.step(s, input)
+            const evs = s.events.slice(); s.events.length = 0
+            const st0 = S149.stateOf(s)
+            if (st0.grinding && s.phase === 'play') wire.push(st0.riskTell)
+            if (cleanExit && k === 3) exited = { tell: s.tell, wire: S149.stateOf(s).riskTell, ollie: evs.includes('ollie') }
+            if (spinBail && cleanExit && exited && !exited.faked) {
+                exited.faked = true
+                s.airTrick = { t: 0.5, grab: null, flip: 0, spin: 360, rot: 0, spinDir: 1 }
+                s.vy = -20
+            }
+            if (det === null && (s.phase === 'tumble' || evs.includes('grind:end'))) {
+                det = { tumble: s.phase === 'tumble', evs, byte: evs.find((e) => e.startsWith('tell:')) || null,
+                    fall: evs.find((e) => e.startsWith('fall:')) || null, cut: evs.find((e) => e.startsWith('cut:')) || null,
+                    saved: evs.includes('save'), tellState: s.tell, wireAt: S149.stateOf(s).riskTell, msg: s.msg }
+                if (s.phase !== 'tumble') break
+                const samples = []
+                let rec = 1
+                while (s.phase === 'tumble' && rec < 400) { S149.step(s, { left: false, right: false, up: false, down: false, a: false, b: false }); s.events.length = 0; samples.push(S149.stateOf(s).riskTell); rec++ }
+                det.samples = samples
+                break
+            }
+        }
+        return { wire, exited, det }
+    }
+    // stall seat: freeze on the highest coping, let the drift slip it out
+    const stallSeat = (bal0 = 0, drift = 0.4) => {
+        const cop = RAILS.map((r, i) => ({ r, i })).filter(({ r }) => r.kind === 'coping' && r.ay > 1.2).sort((a, b) => b.r.ay - a.r.ay)[0]
+        const s = S149.makeGame(7, 'run'); s.phase = 'play'
+        const p = railAt(cop.r, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y; s.speed = 0; s.vy = 0
+        s.stall = { ri: cop.i, rt: 0.5, t: 0.01, bal: bal0, drift, trickle: 0, side: 1 }
+        const wire = []
+        let det = null
+        for (let k = 0; k < 400; k++) {
+            S149.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+            const evs = s.events.slice(); s.events.length = 0
+            if (s.stall && s.phase === 'play') wire.push(S149.stateOf(s).riskTell)
+            if (det === null && s.phase === 'tumble') {
+                det = { byte: evs.find((e) => e.startsWith('tell:')) || null, yCrash: p.y, wireAt: S149.stateOf(s).riskTell, saved: evs.includes('save') }
+                break
+            }
+        }
+        return { wire, det, prem: Math.round((S149.lipPay(p.y) - 1) * 100) }
+    }
+
+    ok('#3941 slice 149 source and site — THE STEEL TELLS YOU FIRST: sim.js exports TELL_WARN = 40 once; the live meter is written at EXACTLY the two steel balance sites — grind `' + TELL_G + '` and stall `' + TELL_S + '`, each once, each IMMEDIATELY before its bail test (the last live read is the crash read); the zero discipline stands at SEVEN sites (`s.tell = 0` — kit save, tumble recovery, ollie-out, rail end, stall pop, grind attach, stall attach), the kit-save zero rides right after `s.fallCut = 0` in the save branch (the kit absorbs the warning with the slam AND the bill); bail() commits `ev(s, `tell:${s.tell || 0}`)` once, ordered after `fall:` and `cut:`; state grows additive `tell: 0,` once; stateOf grows ONE additive `riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,` — alive-only. The cabinet goes loud at the tell: import of TELL_WARN, flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once inside the grind spray block, groan crossing `>= TELL_WARN && tellArmed` once and re-arm `<= TELL_WARN / 2` once. The rig leans it: art.js imports lipPay from sim (one table, ten spends stands from slice 146), grind lean `' + LEAN_G + '` once, stall\u2019s shipped base scaled `* 0.22 * (1 + 0.12 * Math.max(0, lipPay(s.y) - 1))` once, and the carve guard now exempts the rail (`|| s.grind || s.phase === \'tumble\'`) so the lean owns rotation.z while a line stands on steel. RUN_V stays 12 (additive, old packs read undefined \u2192 0)',
+        simSrc149 === simRaw149
+            && (simRaw149.match(/export const TELL_WARN = 40/g) || []).length === 1
+            && (simRaw149.match(new RegExp(TELL_G.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
+            && (simRaw149.match(new RegExp(TELL_S.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
+            && (simRaw149.match(/s\.tell = 0/g) || []).length === 7
+            && /s\.fallCut = 0[^\n]*\n\s*s\.tell = 0/.test(simRaw149)
+            && (simRaw149.match(/ev\(s, `tell:\$\{s\.tell \|\| 0\}`\)/g) || []).length === 1
+            && simRaw149.indexOf('ev(s, `cut:${cut}`)') < simRaw149.indexOf('ev(s, `tell:${s.tell || 0}`)')
+            && simRaw149.indexOf("ev(s, 'bail')") < simRaw149.indexOf('ev(s, `tell:${s.tell || 0}`)')
+            && (simRaw149.match(/\n\s*tell: 0,/g) || []).length === 1
+            && (simRaw149.match(/riskTell: \(s\.grind \|\| s\.stall\) \? \(s\.tell \|\| 0\) : 0,/g) || []).length === 1
+            && /TELL_WARN \} from '\.\/sim\.js'/.test(cabSrc149)
+            && (cabSrc149.match(/if \(\(vst\.riskTell \|\| 0\) >= TELL_WARN\) emit\(/g) || []).length === 1
+            && (cabMut149.match(/>= TELL_WARN && tellArmed/g) || []).length === 1
+            && (cabSrc149.match(/<= TELL_WARN \/ 2\) tellArmed = true/g) || []).length === 1
+            && /import \{ RIG_SAVE_T, FLIP_DEG, lipPay \} from '\.\/sim\.js'/.test(artRaw149)
+            && (artRaw149.match(new RegExp(LEAN_G.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
+            && (artRaw149.match(/\* 0\.22 \* \(1 \+ 0\.12 \* Math\.max\(0, lipPay\(s\.y\) - 1\)\)/g) || []).length === 1
+            && (artRaw149.match(/\|\| s\.grind \|\| s\.phase === 'tumble'/g) || []).length === 1
+            && S149.RUN_V === 12)
+
+    ok('#3941 slice 149 the tell climbs by value — the SAME drift +0.25 wash off each lip from bal 0.999 commits the lip\u2019s OWN premium in the byte: plaza tell:0 (E 0 — the pre-slice world untouched), the roof tell:67, the deckedge tell:91 (bal overflows the 1, so min(1,\u00b7) clamps to exactly 1 and the byte is round(1\u00b7(round((lipPay\u22121)\u00b7100))) to the point); strict order deckedge > roof > plaza = 0; and a stall frozen mid-coping slips with the SAME rule on its tighter threshold \u2014 bal over STALL_BAIL clamps to 1 and the byte speaks round((lipPay(coping y)\u22121)\u00b7100) at the coping\u2019s own height',
+        (() => {
+            const a = tellSeat('plaza', 0.999, 0.25), rf = tellSeat('roof', 0.999, 0.25), de = tellSeat('deckedge', 0.999, 0.25)
+            const st = stallSeat()
+            return a.det?.byte === `tell:${E149('plaza')}` && E149('plaza') === 0
+                && rf.det?.byte === `tell:${E149('roof')}` && E149('roof') === 67
+                && de.det?.byte === `tell:${E149('deckedge')}` && E149('deckedge') === 91
+                && E149('deckedge') > E149('roof') && E149('roof') > E149('plaza')
+                && st.det?.byte === `tell:${st.prem}` && st.prem > 0
+        })())
+
+    ok('#3941 slice 149 CLOSE \u00d7 EXPENSIVE, both halves by value — hold the meter steady (drift 0) on the deckedge at bal 0.25 / 0.50 / 0.75 / 0.999 and the ALIVE wire riskTell sits at round(bal\u00b791) = 23 / 46 / 68 / 91 strictly climbing (how close pays, and it never exceeds the lip\u2019s dare); a dead-steady line (bal 0, drift 0) on the SAME premium steel speaks NOTHING (wire 0 every tick — expensive but safe is not a warning); and every alive tick keeps the two channels in agreement: riskTell equals round(min(1,|grindBal|)\u00b7grindRisk) within the wire\u2019s 3-decimal rounding of bal (\u00b11) — the tell is exactly close \u00d7 expensive, built from the shipped wires, no hidden numbers',
+        (() => {
+            const ladder = [0.25, 0.5, 0.75, 0.999].map((L) => {
+                const { wire } = tellSeat('deckedge', L, 0, { horizon: 14 })
+                return wire.length > 10 && wire.every((w) => w === Math.round(L * E149('deckedge'))) ? wire[0] : null
+            })
+            const steady = tellSeat('deckedge', 0, 0, { horizon: 14 })
+            return ladder.every((v) => v !== null) && ladder[0] === 23 && ladder[1] === 46 && ladder[2] === 68 && ladder[3] === 91
+                && steady.wire.length > 10 && steady.wire.every((w) => w === 0)
+                && (() => {   // channel agreement on a live drifting ride
+                    const s = S149.makeGame(7, 'run'); s.phase = 'play'
+                    const r = RAILS[ri149('deckedge')]
+                    s.x = r.ax; s.z = r.az; s.y = r.ay + 0.02; s.air = false; s.vy = 0
+                    s.grind = { ri: ri149('deckedge'), t: 0.001, vt: 1.6, bal: 0.4, drift: 0.25, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+                    for (let k = 0; k < 24; k++) {
+                        S149.step(s, { left: false, right: false, up: false, down: false, a: false, b: false })
+                        s.events.length = 0
+                        if (s.phase !== 'play' || !s.grind) break
+                        const st = S149.stateOf(s)
+                        if (Math.abs(st.riskTell - Math.round(Math.min(1, Math.abs(st.grindBal)) * st.grindRisk)) > 1) return false
+                    }
+                    return true
+                })()
+        })())
+
+    ok('#3941 slice 149 the honest floor and the capped dare — plaza steel at ANY tilt stays silent: bal 0.999 drift +0.25 washes at the plaza and the byte says tell:0 with ZERO on the wire the whole fall (the pre-slice world byte-exact — no tell, no flare, nothing to groan at); and the dare caps at the lip, never snowballs: a synthetic bal 4.0 slam off the roof speaks EXACTLY tell:67 — min(1,\u00b7) clamps the closeness at one whole wash, so the tell is bounded by the lip\u2019s own premium (the table\u2019s cap still owns the whole scale)',
+        (() => {
+            const pl = tellSeat('plaza', 0.999, 0.25)
+            const big = tellSeat('roof', 4.0, 0)
+            return pl.det?.tumble === true && pl.det?.byte === 'tell:0' && pl.wire.every((w) => w === 0)
+                && big.det?.tumble === true && big.det?.byte === `tell:${E149('roof')}` && E149('roof') === 67
+        })())
+
+    ok('#3941 slice 149 read = commit, alive-only — the crash tick speaks bail \u2192 fall \u2192 cut \u2192 tell IN ORDER and the tell byte equals the state\u2019s committed s.tell (the last live number the meter spoke — every alive sample is \u2264 the byte, and at the wash the byte equals the lip\u2019s full dare 91); the instant the rider is DOWN the warning is dead: riskTell reads 0 at the crash tick and on every tumble sample — the aftermath belongs to bailRisk/bailCut, the warning never camps on the wire. The kit stays silent: a SAVE off the deckedge from bal 0.9 scrambles with NO tell byte at all, tell zeroed, wire 0, SAVE text — the kit absorbs the slam, the bill AND the warning (slice-20 doctrine, extended to words)',
+        (() => {
+            const de = tellSeat('deckedge', 0.85, 0.25)
+            const evs = de.det?.evs || []
+            const ord = evs.indexOf('bail') >= 0 && evs.indexOf('bail') < evs.findIndex((e) => e.startsWith('fall:'))
+                && evs.findIndex((e) => e.startsWith('fall:')) < evs.findIndex((e) => e.startsWith('cut:'))
+                && evs.findIndex((e) => e.startsWith('cut:')) < evs.findIndex((e) => e.startsWith('tell:'))
+            const maxAlive = de.wire.length ? Math.max(...de.wire) : 0
+            const sv = tellSeat('deckedge', 0.9, 0.25, { save: 1 })
+            return ord && de.det?.byte === `tell:${de.det?.tellState}` && de.det?.tellState === E149('deckedge')
+                && maxAlive <= de.det?.tellState && maxAlive > 0
+                && de.det?.wireAt === 0 && (de.det?.samples || []).every((w) => w === 0)
+                && sv.det?.saved === true && sv.det?.byte === null && sv.det?.tellState === 0 && sv.det?.wireAt === 0 && /SAVE/.test(sv.det?.msg || '')
+        })())
+
+    ok('#3941 slice 149 exits retire it honestly — leaving the steel CLEAN kills the warning the same tick: ollie out of the deckedge at bal 0.5 (wire 46 while alive) and on the exit tick s.tell is 0 and the wire already reads 0 — and a flip short after that exit bails with an HONEST tell:0 (the air was never on a meter; no stale number re-spends a warning it already paid); riding the line off its END retires it too (grind:end at bal 0.5 leaves tell 0)',
+        (() => {
+            const ex = tellSeat('deckedge', 0.5, 0, { cleanExit: true, spinBail: true })
+            const aliveBefore = ex.wire.length > 0 && ex.wire[0] === Math.round(0.5 * E149('deckedge'))
+            return ex.exited?.ollie === true && ex.exited?.tell === 0 && ex.exited?.wire === 0 && aliveBefore
+                && ex.det?.tumble === true && ex.det?.byte === 'tell:0'
+        })())
+
+    ok('#3941 slice 149 the rig leans the tell — poseSkater writes the grind\u2019s whole-body tilt on g.rotation.z by value: bal 0.5 at plaza y 0.5 leans \u00b10.05 (0.10 base), at the deckedge\u2019s own height bal 0.5 leans 0.5\u00b7(0.10+0.18\u00b7(lipPay\u22121)) = 0.1317\u00b11e-3 (expensive steel leans ~2.6\u00d7 harder at the SAME wobble), and at the table\u2019s cap height bal 0.5 pins 0.14; sign mirrors (bal \u22120.5 flips the lean), bal 0 stands flat; a carve input is IGNORED on the rail (heading is locked there — the lean owns the axis); the stall keeps its shipped voice at plaza — bal 0.5 at y 0.5 leans EXACTLY 0.11 (0.22 base, byte-exact with #3289) and the premium scales it to 0.5\u00b70.22\u00b7(1+0.12\u00b7(lipPay\u22121)) = 0.1221\u00b11e-3 at the deckedge',
+        (() => {
+            const rig = () => ({
+                g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
+                deck: { rotation: { x: 0, y: 0, z: 0 } },
+                torso: { rotation: { x: 0, y: 0, z: 0 } },
+                head: { rotation: { x: 0, y: 0, z: 0 } },
+                capTop: { rotation: { x: 0, y: 0, z: 0 } },
+                brim: { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.14, y: 1.04, z: 0 } },
+                legs: [{ scale: { y: 1 }, position: { y: 0 } }, { scale: { y: 1 }, position: { y: 0 } }],
+                arms: [{ rotation: { x: 0, y: 0, z: 0 }, position: { x: -0.26, y: 0.66, z: 0.05 } }, { rotation: { x: 0, y: 0, z: 0 }, position: { x: 0.26, y: 0.66, z: 0.05 } }],
+                wheels: [{ rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }, { rotation: { y: 0 } }],
+            })
+            const gst = (y, bal, extra = {}) => ({ x: 0, y, z: 0, heading: 0, speed: 5, vy: 0, phase: 'play', manual: null, stall: null, air: false, airTrick: null, sw: false, grind: { ri: 0, t: 0.5, vt: 4, bal, drift: 0.2, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, side: 1 }, ...extra })
+            const zof = (y, bal, carve = 0) => { const r = rig(); A149.poseSkater(r, gst(y, bal), 0.5, 0, 0, carve); return r.g.rotation.z }
+            const sst = (y, bal) => { const r = rig(); const st = gst(y, bal); st.grind = null; st.stall = { ri: 0, rt: 0.5, t: 0.1, bal, drift: 0.4, trickle: 0, side: 1 }; A149.poseSkater(r, st, 0.5); return r.g.rotation.z }
+            const yde = RAILS[ri149('deckedge')].ay + 0.02
+            const near = (a, b) => Math.abs(a - b) <= 1e-3
+            return near(zof(0.5, 0.5), 0.05) && near(zof(0.5, -0.5), -0.05)
+                && near(zof(yde, 0.5), 0.5 * (0.10 + 0.18 * Math.max(0, S149.lipPay(yde) - 1))) && zof(yde, 0.5) > 0.13 && zof(yde, 0.5) < 0.135
+                && near(zof(50, 0.5), 0.14) && near(zof(0.5, 0), 0)
+                && near(zof(yde, 0.5, 0.7), zof(yde, 0.5))
+                && near(sst(0.5, 0.5), 0.11)
+                && near(sst(yde, 0.5), 0.5 * 0.22 * (1 + 0.12 * Math.max(0, S149.lipPay(yde) - 1)))
+        })())
+
+    ok('#3941 slice 149 the dare stays rideable and the groan line is real — counter-steer still owns the meter: from bal 0.3 on the deckedge with the worst shipped drift +0.25, a bang-bang steer (hold LEFT past +0.15, RIGHT past \u22120.15) survives the WHOLE rail with zero tumble, and the wire peaks BELOW the groan line (max riskTell < TELL_WARN 40 — a countered line never makes the steel scream), while the un-attended same lip reaches the byte-full 91; nothing about the physics moved (steer authority, drift and thresholds are slice-146 verbatim — this law grades the tell against a line that dodges it)',
+        (() => {
+            const ride = tellSeat('deckedge', 0.3, 0.25, { steerHold: true, horizon: 1500 })
+            const clean = ride.det === null || ride.det?.tumble !== true
+            const maxW = ride.wire.length ? Math.max(...ride.wire) : 999
+            return clean && maxW < WARN149 && ride.wire.length > 60
         })())
 }
 
