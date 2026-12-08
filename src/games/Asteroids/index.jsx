@@ -320,6 +320,14 @@ const AsteroidsGame = () => {
                     else ctx.lineTo(hx, hy)
                 })
                 ctx.closePath()
+                // Phosphor halo (#5612) — overplot the hull wide and faint
+                // first, then lay fill + bright core on top: the beam's burn,
+                // not a drawn line (same doctrine as the saucers, #3568).
+                ctx.strokeStyle = INK_BRIGHT
+                ctx.globalAlpha = 0.26
+                ctx.lineWidth = 5.8
+                ctx.stroke()
+                ctx.globalAlpha = 1
                 ctx.fillStyle = 'rgba(150,205,255,0.14)'
                 ctx.fill()
                 ctx.strokeStyle = INK_BRIGHT
@@ -349,8 +357,16 @@ const AsteroidsGame = () => {
                     else ctx.lineTo(v.x, v.y)
                 })
                 ctx.closePath()
+                // Phosphor halo (#5612) — a vector beam burns, it doesn't draw:
+                // a wide faint overplot under the core stroke, the saucers' own
+                // doctrine (#3568) extended to the rocks. Draw-time only.
+                const lw = a.size >= 30 ? 2.4 : a.size >= 20 ? 1.9 : 1.6
                 ctx.strokeStyle = INK
-                ctx.lineWidth = a.size >= 30 ? 2.4 : a.size >= 20 ? 1.9 : 1.6
+                ctx.globalAlpha = 0.22
+                ctx.lineWidth = lw + 3.2
+                ctx.stroke()
+                ctx.globalAlpha = 1
+                ctx.lineWidth = lw
                 ctx.stroke()
                 ctx.restore()
             })
