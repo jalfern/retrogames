@@ -425,6 +425,14 @@ const GrindCityGame = () => {
         // #3941 slice 6 — the rival chip: the chase line's live score, right column
         rival: { current: null },
         speed: { current: null },
+        // slice 158 — the PLAY-side speed chip (#3941, stage 3): slice 136's
+        // rung-flash voice was DEAD in play (it wrote `hud.speed`, which
+        // only mounts inside the replay block — the README slice-145 note).
+        // This chip mounts inside the play block, so the MOUNT is the gate
+        // (slice-156 doctrine): nothing writes a play chip while the tape
+        // plays. `SPEED +k` only — the dare kick keeps its own shout tail +
+        // flash suffix (slice 156): one voice per grant, no re-cut.
+        speedPlay: { current: null },
         near: { current: null },
         share: { current: null },
         shareChip: { current: null },
@@ -3383,15 +3391,26 @@ const GrindCityGame = () => {
                     ? String(Math.max(0, Math.min(1, (3.5 - huntCardT) / 0.5, huntCardT / 0.6)))
                     : '0'
             }
-            // #3941 slice 136 — the rung kick's HUD tell (#5251): the gold speed
-            // chip, idle in play since replay was its only author, flashes the m/s
-            // the rung GRANTED (the clamp-honest number from rungflow). Play-gated:
-            // replay keeps ownership of the chip on its own screens, and an
-            // expired flash self-clears so nothing bleeds across screens.
-            if (hud.speed.current && screenRef.current === 'play') {
+            // #3941 slice 158 — the rung kick GETS ITS FACE: slice 136 wrote
+            // this tell (#5251) to `hud.speed`, the chip that only mounts
+            // inside the replay block — dead in play (the README slice-145
+            // note). The play-side twin (`hud.speedPlay`, data-q="speed-play")
+            // mounts inside the play block, so the MOUNT is the gate: no
+            // screen test here, nothing writes a play chip while the tape
+            // plays, and replay keeps its own chip untouched. The flash fades
+            // like hud.flash (`min(1, t*2)`) and self-clears text AND opacity
+            // on expiry, so nothing bleeds across screens (the screen-exit
+            // branch also zeroes rungFlashT every non-play frame).
+            if (hud.speedPlay.current) {
                 if (rungFlashT > 0) {
                     rungFlashT -= pdt84
-                    hud.speed.current.textContent = rungFlashT > 0 ? rungFlashTxt : ''
+                    if (rungFlashT > 0) {
+                        hud.speedPlay.current.textContent = rungFlashTxt
+                        hud.speedPlay.current.style.opacity = Math.min(1, rungFlashT * 2)
+                    } else {
+                        hud.speedPlay.current.textContent = ''
+                        hud.speedPlay.current.style.opacity = 0
+                    }
                 }
             }
             // manual live tell (#3233 tail): name + honest growing value.
@@ -4317,6 +4336,15 @@ const GrindCityGame = () => {
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 158 — the play-side speed chip: slice
+                            136's rung-flash voice finally gets a face (its old
+                            write target only mounted in replay — the README
+                            slice-145 dead-wire note). Gold grammar from the
+                            replay chip, play-chip sizing; stacks under the
+                            simmer chip (top-2) above the letters column
+                            (top-16). MOUNT IS THE GATE: it exists in play
+                            alone, so no screen test guards its writes. */}
+                        <div ref={hud.speedPlay} data-q="speed-play" className="pointer-events-none absolute left-3 top-8 rounded border border-white/40 bg-black/50 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             {/* #3941 slice 71 — the spell target: inline-block so
                                 the reveal kick (transform scale) applies; the view
