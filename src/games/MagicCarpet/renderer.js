@@ -481,6 +481,30 @@ void main(){
         -(hAt(vWorld.xz + vec2(4.0, 0.0)) - hAt(vWorld.xz - vec2(4.0, 0.0))) / 8.0,
         1.0,
         -(hAt(vWorld.xz + vec2(0.0, 4.0)) - hAt(vWorld.xz - vec2(0.0, 4.0))) / 8.0));
+    // ART pass (#5473 gap #1): detail relief for the ground normal. The height
+    // field is low-frequency (data texture sampled at 4u, fbm3 @ 0.05), so
+    // fragment normals sit near-up and diff has nothing to bite on — the
+    // ground read as unlit smooth fill no matter what #5068 layered into the
+    // albedo. Two octaves of world-space gradient noise (stable, seeded from
+    // vWorld so nothing swims) bend nrm before it reaches diff: a mid octave
+    // (freq 0.22, ~4.5u wavelengths the camera can resolve) for slope shading,
+    // and a fine octave (freq 1.1) under a steeper fade so it only rides near
+    // the carpet instead of shimmering at grazing angles. Far terrain keeps
+    // its clean silhouette. Draw-side only — the sim never sees it.
+    float rfade = exp(-vDist * 0.0045);
+    vec2 epsA = vec2(1.6, 0.0);
+    float r0 = vnoise(vWorld.xz * 0.22);
+    vec3 bend = vec3(
+        (r0 - vnoise((vWorld.xz + epsA.xy) * 0.22)) * 1.1,
+        0.0,
+        (r0 - vnoise((vWorld.xz + epsA.yx) * 0.22)) * 1.1) * rfade;
+    vec2 epsB = vec2(0.5, 0.0);
+    r0 = vnoise(vWorld.xz * 1.1 + 7.7);
+    bend += vec3(
+        (r0 - vnoise((vWorld.xz + epsB.xy) * 1.1 + 7.7)) * 0.12,
+        0.0,
+        (r0 - vnoise((vWorld.xz + epsB.yx) * 1.1 + 7.7)) * 0.12) * rfade * exp(-vDist * 0.015);
+    nrm = normalize(nrm + bend);
     float diff = max(dot(nrm, uSunDir), 0.0) * 0.72 + 0.34;
     float grain = fbm3(vWorld.xz * 0.35);
     float slope = 1.0 - nrm.y;
