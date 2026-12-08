@@ -1095,10 +1095,16 @@ const MinesweeperGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <h1 className="text-4xl font-black mb-6" style={{ color: '#ffd23e', textShadow: '3px 0 0 #b06a3f, -3px 0 0 #4ad7ff, 0 10px 24px #000' }}>MINESWEEPER</h1>
-                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-black/50 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
+                    <h1 className="text-4xl font-black mb-3" style={{ color: '#ffd23e', textShadow: '3px 0 0 #b06a3f, -3px 0 0 #4ad7ff, 0 10px 24px #000' }}>MINESWEEPER</h1>
+                    <AttractMessage className="mb-2 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
+                    {/* #4489 watch-in-flow — the pill rides the copy stack (a flow
+                        sibling can never cross it at any viewport), with the
+                        overlay's own pb-24 lift as the clearance from the bottom
+                        edge. No % float, no overlapping z-layers. */}
+                    {screen === 'attract' && <AttractWatchButton className="mt-3" />}
+                    <p className="font-mono text-[11px] font-bold tracking-widest text-emerald-200/70 mt-2">{WATCH_ATTRACT_HINT}</p>
                 </div>
             )}
 
@@ -1131,7 +1137,6 @@ const MinesweeperGame = () => {
             {/* #1637 WATCH — the referee sweeps its own field. */}
             {screen === 'play' && watching && <WatchToast className="absolute z-50" />}
             {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && (<div className="absolute inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none" style={{ bottom: '24%' }}><span className="text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span><AttractWatchButton /></div>)}
             {screen === 'play' && !paused && (
                 <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                     <WatchButton on={watching} />
