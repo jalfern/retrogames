@@ -11,9 +11,10 @@
   #ui{position:fixed;inset:0;pointer-events:none;color:#3a352b}
   #ttl{position:absolute;top:12px;left:14px;font-size:13px;letter-spacing:.28em;font-weight:700;opacity:.72}
   #ttl small{display:block;letter-spacing:.12em;font-weight:400;font-size:10px;opacity:.7;margin-top:3px}
-  #hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:11px;
-    letter-spacing:.14em;padding:6px 12px;border:1px solid rgba(58,53,43,.35);border-radius:20px;
-    background:rgba(242,236,220,.55);white-space:nowrap;transition:opacity 1.2s}
+  #hint{position:absolute;left:50%;bottom:calc(12% + env(safe-area-inset-bottom));transform:translateX(-50%);
+    font-size:11px;letter-spacing:.14em;padding:6px 12px;border:1px solid rgba(58,53,43,.35);border-radius:20px;
+    background:rgba(242,236,220,.72);white-space:nowrap;max-width:82vw;overflow:hidden;
+    transition:opacity 1.2s;z-index:3}
   #err{position:absolute;top:40%;left:0;right:0;text-align:center;font-size:13px;display:none;padding:0 24px}
 </style>
 </head>
@@ -21,7 +22,7 @@
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="ttl">CITY SKETCH<small>pen &amp; ink over a real 3D old town</small></div>
-  <div id="hint">DRAG TO LOOK · TAP TO WALK · WASD / ARROWS</div>
+  <div id="hud" class="hud">DRAG TO LOOK · TAP TO WALK · WASD / ARROWS</div>
   <div id="err"></div>
 </div>
 <script>
@@ -245,7 +246,6 @@ function box(cx,cz,w,d,y0,y1,wash,lit,solid){
   qn(v(x0,y1,z1),v(x1,y1,z1),v(x1,y1,z0),v(x0,y1,z0),[0,1,0],wash.map(c=>Math.min(1,c*1.04)),lit); /* top */
   if(solid!==false)SOLID(x0,x1,z0,z1);
 }
-const HIDE0=new Set((qs.get('hide')||'').split(','));
 /* townhouse body + gable/hip roof + edge outline */
 function outlineBox(cx,cz,w,d,y0,y1,kind){
   const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;
@@ -429,7 +429,6 @@ function door(axis,p,zc,y0,s){
 }
 /* full townhouse: body at plot rect, face axis/p/dir */
 function townhouse(cx,cz,w,d,h,axis,p,dir,gable){
-  if(HIDE0.has('house'))return;
   const wall=W.wall();
   box(cx,cz,w,d,0,h,wall,0.94);
   outlineBox(cx,cz,w,d,0,h,1);
@@ -701,23 +700,18 @@ function barrel(x,z){
   arc([x,0.7,z],r,[1,0,0],[0,0,1],0,TAU,10,0);
   SOLID(x-r,x+r,z-r,z+r);
 }
-const HIDE=HIDE0;
 /* plant the props */
 (function(){
-  if(!HIDE.has('tree')){
   for(let z=18,i=0;z<150;z+=13,i++){
     tree(-8.4,z+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
     tree(8.4,z+6+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
   }
   tree(-15,-11,1.9,3.1);tree(15,-11,1.9,3.1);tree(-15,10,1.7,2.9);
-  }
-  if(!HIDE.has('lamp')){
   for(let z=22;z<150;z+=16){lamp(-5.8,z,1);lamp(5.8,z+8,-1);}
   lamp(-8,-6,1);lamp(8,8,-1);lamp(-6,12,1);
-  }
-  if(!HIDE.has('bench')){bench(9,-4,0);bench(-9,-2,0);bench(0,13,1);}
-  if(!HIDE.has('stall')){stall(-13,6);stall(-13,1.5);}
-  if(!HIDE.has('barrel')){barrel(12.5,-12);barrel(13.3,-11.4);barrel(-16.5,12.5);barrel(20,12);}
+  bench(9,-4,0);bench(-9,-2,0);bench(0,13,1);
+  stall(-13,6);stall(-13,1.5);
+  barrel(12.5,-12);barrel(13.3,-11.4);barrel(-16.5,12.5);barrel(20,12);
   /* a lane off the square west, z 8..12 east gap: alley lines */
   ln([20.4,0.01,8],[30,0.01,8],0);ln([20.4,0.01,12],[30,0.01,12],0);
   ln([-20.4,0.01,24],[-30,0.01,24],0);ln([-20.4,0.01,31],[-30,0.01,31],0);
@@ -922,7 +916,7 @@ function applyMove(dt){
 let pDown=null,touchedOnce=false;
 function firstInput(){
   if(touchedOnce)return;touchedOnce=true;attract=false;walking=false;
-  const h=document.getElementById('hint');if(h)h.style.opacity='0';
+  const h=document.getElementById('hud');if(h)h.style.opacity='0';
   audioUnlock();
 }
 canvas.addEventListener('pointerdown',e=>{firstInput();pDown={x:e.clientX,y:e.clientY,t:performance.now(),moved:0};});
@@ -1029,13 +1023,13 @@ function frame(now){
   const roll=Math.sin(CAM.walkPhase)*0.006*Math.min(1,CAM.speed);
   const VP=mulM(persp(62,fW/fH,0.1,150),viewAt(CAM.x,ey+roll,CAM.z,CAM.yaw,CAM.pitch));
   gl.uniformMatrix4fv(U.fVP,false,VP);gl.uniform3fv(U.fSun,SUN);
-  if(qs.get('dbg')!=='2')vaoFace();if(qs.get('dbg')!=='2')gl.drawArrays(gl.TRIANGLES,0,nFaceVerts);
+  vaoFace();gl.drawArrays(gl.TRIANGLES,0,nFaceVerts);
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.useProgram(pLine);
   gl.uniformMatrix4fv(U.lVP,false,VP);
   gl.uniform1f(U.lBoil,boil%997);
   gl.uniform2f(U.lInv,1/fW,1/fH);
-  if(qs.get('dbg')!=='1')vaoLine();if(qs.get('dbg')!=='1')gl.drawArrays(gl.LINES,0,nLineVerts);
+  vaoLine();gl.drawArrays(gl.LINES,0,nLineVerts);
   if(dyn.length){
     gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(dyn),gl.DYNAMIC_DRAW);
     const vs=dyn.length/5,stride=20;
@@ -1096,11 +1090,12 @@ window.__citysketchTest={
 <script>
 window.DEMO_CREDITS={
   name:'CITY SKETCH',accent:'#5b7291',
-  issues:[5446],span:'~1h',shipped:'2026-12-08',
+  issues:[5446],span:'~6 h',shipped:'2026-12-08',
   assist:'solo',
   note:'Round 2 of the city-walk test: this time it is real 3D — WebGL2 geometry you walk, and the sketch is the renderer.',
 };
 </script>
 <script src="credits.js"></script>
+<script src="feedback.js"></script>
 </body>
 </html>
