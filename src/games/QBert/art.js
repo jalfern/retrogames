@@ -64,10 +64,20 @@ export function cubeDarkCol(mode, color, checker) {
     return shade(c, 0.62)
 }
 
-function shade(hex, k) {
-    const n = parseInt(hex.slice(1), 16)
-    const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k)
-    return `rgb(${r},${g},${b})`
+// #5479: takes '#rrggbb' or the 'rgb(r,g,b)' strings cubeDarkCol/shade already
+// produce, and clamps — a >1 multiplier on a bright colour must stay a legal
+// colour (an invalid fillStyle is silently ignored and leaks the previous one).
+function shade(col, k) {
+    let r, g, b
+    if (col[0] === '#') {
+        const n = parseInt(col.slice(1), 16)
+        r = (n >> 16) & 255; g = (n >> 8) & 255; b = n & 255
+    } else {
+        const m = col.match(/\d+/g) || ['0', '0', '0']
+        r = +m[0]; g = +m[1]; b = +m[2]
+    }
+    const cl = (v) => Math.max(0, Math.min(255, Math.round(v * k)))
+    return `rgb(${cl(r)},${cl(g)},${cl(b)})`
 }
 
 // one iso cube: diamond top + two side faces. Keyed by look, cached.
@@ -77,6 +87,11 @@ function shade(hex, k) {
 // are dithered with checker pixels (the era's dithering, not a gradient). The
 // top diamond gets a two-step dithered sheen toward its back vertex. Geometry
 // is untouched (CUBE_SIDE / sideMargin stay as pinned): paint only.
+// #5479: the 1982 cube is ONE hue — top brightest, left face mid, right face
+// darkest, all shades of the top's colour. The old fixed gold sides (and the
+// pale-yellow rim) made every flipped cube read as a coloured lid on a gold
+// crate. Sides and rim now derive from `darkCol` (the hue-consistent dark the
+// style pack already computes and passes); the band ramp and seams ride on top.
 const SIDE_BANDS = [1.14, 1, 0.8]
 export function cubeSprite(topCol, darkCol) {
     const key = `cube-${topCol}-${darkCol}`
@@ -86,7 +101,7 @@ export function cubeSprite(topCol, darkCol) {
         // is a parallelogram parallel to the face, not a horizontal slice.
         const edgeY = (x, dir) => (dir < 0 ? HH + (x / HW) * HH : HH * 2 - ((x - HW) / HW) * HH)
         for (const dir of [-1, 1]) {
-            const base = dir < 0 ? PAL.side1 : PAL.side2
+            const base = dir < 0 ? shade(darkCol, 1.2) : shade(darkCol, 0.85)
             const xa = dir < 0 ? 0 : HW
             for (let b = 0; b < 3; b++) {
                 const t0 = b / 3, t1 = (b + 1) / 3
@@ -109,7 +124,7 @@ export function cubeSprite(topCol, darkCol) {
                 }
             }
         }
-        px(g, HW - 1, HH * 2, 1, CUBE_SIDE, shade(PAL.side2, 0.75))
+        px(g, HW - 1, HH * 2, 1, CUBE_SIDE, shade(darkCol, 0.7))
         // top diamond: flat base + a two-step dithered sheen on the back half
         g.fillStyle = topCol
         g.beginPath()
@@ -122,8 +137,8 @@ export function cubeSprite(topCol, darkCol) {
             for (let x = xl; x < xr; x += 2) px(g, x, y, 1, 1, sheen)
         }
         px(g, HW - 6, HH - 2, 8, 1, shade(topCol, 1.35))
-        // rim
-        g.strokeStyle = PAL.rim
+        // rim: a hue-matched highlight on the top edge, not a fixed pale yellow
+        g.strokeStyle = shade(topCol, 1.3)
         g.lineWidth = 1
         g.beginPath()
         g.moveTo(HW + 0.5, 0.5); g.lineTo(HW * 2 - 0.5, HH + 0.5); g.lineTo(HW + 0.5, HH * 2 + 0.5); g.lineTo(0.5, HH + 0.5)
