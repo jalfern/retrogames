@@ -654,7 +654,9 @@ const ATTRACT = {
     SIM: 'src/games/Tetris/sim.js',
     CHILD: 'scripts/tetrischeck.mjs',
     MSG: `    'DAS 16/6 · SOFT DROP EVERY 2 FRAMES',\n`,
-    STACK: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />',
+    // #5604: anchor re-pinned to the #5484 line (the 15px style prop landed
+    // in the JSX but never in this anchor — the sweep read stale since 12-07).
+    STACK: "<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: '15px', lineHeight: '1.4' }} />",
 }
 {
     const jsx = readFileSync(ATTRACT.JX, 'utf8')
