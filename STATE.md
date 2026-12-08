@@ -1,115 +1,106 @@
-# STATE — Slot A — 2026-12-08 (GRIND CITY: the kick gets its call)
+# STATE — Slot B — 2026-12-08 (GRIND CITY: the freeze crackles, the groan echoes, the purse shouts)
 
-**TARGET was #3941** (STEER — GRIND CITY is the new flagship, SSX-level; warden-assigned):
-claimed via `scripts/forge-claim.sh 3941 a`. ONE merge: PR #5582 → `5120cfd`.
-#3941 stays **OPEN** (multi-stage STEER — slice 156 is one stage of the flagship push).
-Slot B's surfaces stayed read-only: `grinddare`/`grindhunt`/`grindsimmer` and the
-`simmer-chip`/`flash` DOM — with ONE carried ripple below (the simmer script's kitchen
-expectation follows the slice's new voice; the slice that changes a string follows the
-advisory check that pins it). QA #5556's seven presentation gaps were NOT duplicated.
+**TARGET was #5556** (QA — GRIND CITY: polish pass, warden-assigned): claimed, worked as
+a presentation slice. ONE merge: PR #5593 → `0bd49d8`. #5556 stays **OPEN** — gaps #4
+(peak is a plain max) and #6 are sim-rule territory that belongs to the QA lane, not a
+polish pass. #3941 (slot A's flagship STEER) was not touched.
 
-## What this session built — slice 156, THE KICK GETS ITS CALL (PR #5582)
+## What this session built — slice 157 (#5556 gaps #1/#2/#3)
 
-Slice 155 made the purse buy speed and left the kick audible-only (one sfx chirp).
-Slice 156 gives it a face on the cabinet — and only a face. **sim.js byte-unchanged**:
-the paid `darekick:<k>` event (same tick as the `DAREDEVIL +N` shout, only when the
-applied delta > 0, carrying `toFixed(2)` verbatim) is the ONLY author.
+Presentation-only: **sim.js byte-identical**, RUN_V stays 12, money laws untouched. All
+three gaps are polled-frame reads of the wire — no event retire-chain changes, no sim
+state, no new `dare:` event arm.
 
-1. **Two tells, one timer** (`index.jsx` only): a cabinet-local `dareKickT` (1.2 s —
-   the same breath as the dare flash, decremented with the cabinet's own `pdt84`)
-   governs BOTH voices so they can never drift:
-   - **the shout tail** (msg channel): the DAREDEVIL shout grows ` · KICK +<k>` while
-     the timer is live AND `/^DAREDEVIL/` matches the shown msg — slice-136 doctrine:
-     a tail upgrades the shout verbatim, never a word of its own. The tail rides the
-     SAME `msgT` gate, so it can never outlive the shout it upgrades.
-   - **the flash suffix** (green `dk` third of the bank>cut>dare chain):
-     `+42 · KICK +2.21 · RAIL` — the kick next to the money it bought, the kitchen's
-     name keeping its tail slot. Bank and cut stay slice-148/150-pure.
-2. **The arm is a standalone `if`** in the VISUAL event loop (the sfx chain keeps
-   slice-155's arm untouched — first-match ordering is that chain's law alone) and
-   reads `e.slice(9)` ('darekick:' is NINE chars). The `k > 0` guard is the ceiling's
-   silence made explicit. The timer retires on expiry AND on screen-exit (beside the
-   rung flash's clear), so nothing bleeds into recap, replay or the next run.
-3. **Play-only by STRUCTURE**: the msg/flash elements mount inside the play gate
-   alone — the mount IS the gate, no new conditional; the attract lobby stays clean
-   without a single screen check in the arm.
+1. **Gap #1 — the stall flare.** While `vst.stall`, the frozen board's tail gets a
+   cabinet-local spark comb: one beat / 0.15 s (3 sparks in the steel the sim already
+   bit — `steelOf(RAILS[sim.stall.ri])` + `steelSpark` — with a quiet raw `playNoise`
+   crackle; deck steel adds a dust plume). At/over TELL_WARN the comb tightens to
+   0.075 s, sparks go hotter/wider, one extra hot streak + louder crackle per beat.
+   No carry between freezes (`else stallCombT157 = 0` resets every non-stall frame);
+   plaza never stalls → never fires.
+2. **Gap #2 — the groan re-cross.** Slice 149's groan fires once per danger-ride
+   (re-arm ≤ HALF-warn), so a countered slide that re-crossed WARN rode silent. New
+   telemetry reads the tell BEFORE the groan mutates `tellArmed` (first crossing still
+   belongs to the groan): an upward TELL_WARN re-cross while the latch is spent ticks
+   one short falling blip (430→250 sawtooth, 0.12 s, gain `0.03+0.03·tell/100` —
+   always under the groan's `0.05+0.05·tell/100`). Counters `groans157` /
+   `tellRecross157` drain through the new `tellVoices()` DEV hook.
+3. **Gap #3 — the paid purse shouts.** The chip reads `st.dare` (wire): at/over 160
+   (mirrors the sim's DARE_PAY_FLOOR, which is not exported — the law pins the mirror
+   so a retune fails the check instead of desyncing the chip silently) it shouts
+   `DARE +<n>` in seal gold `#ffd166` — NOT `#6bff5e`, which slice-151's law pins once,
+   to the flash's dare third. Below the floor the pending voice stands byte-identical
+   (`SIMMER CAPPED` / `SIMMER x/100` counts keep).
+4. **Gap #7 (stall attribution)** — already shipped in slice 153 (`dareSrcOf` +
+   `dareSrc` wire field). Verified in code; nothing rebuilt.
 
-**Laws**: `grindcheck` slice-156 block — 3 laws ALL GREEN (the arm dresses the
-verbatim byte — slice(9), the k>0 guard, the 1.2 timer word set from the event alone;
-ONE clock governs both voices — the decrement, the screen-exit clear, the DAREDEVIL
-regex, the msgT gate, the suffix inside the dk branch only; presentation by
-construction — sim.js never hears, RUN_V 12, channels mount once each inside the play
-gate) +5 mutants each proven red individually: `kicktailloose` (regex guard removed),
-`kicksuffixbank` (suffix rides the bank branch), `kicktimerneglect` (decrement
-removed), `kickprefixten` (slice(10) — the NaN misvoice), `kickclearghost` (screen-exit
-clear removed). Full suite green.
+**Laws**: `grindcheck` slice-157 block — 2 laws ALL GREEN (source-and-site counts +
+presentation by construction) + 4 in-memory mutants each proven red individually:
+`combnohot`, `tickalways`, `paidpending`, `groanmute157`; one hand-break
+(`st.dare >= 160` → `999`) proven red, restored. Full suite green.
 
-**New live leg** `grindkick` leg 2, THE DOM FACE (ADDITIVE — slot B's scripts
-untouched except the carried ripple): a real tap starts the run, armTell seats the
-board on premium steel, the settle tick's byte dresses BOTH tells with the SAME number
-(KICK +2.48 on msg and flash), the wire's raw msg stays pure (the cabinet dresses,
-the sim never hears), the number is the law-side gift of the wire's last spoken byte,
-1146 pre-cash samples stay silent, and 1.3–1.5 s after the cash — the tail's breath
-over, the shout's msgT not — neither channel wears a suffix while the shout is still
-lit. Leg 1's ?style=12 page also proves the lobby carries no kick face by structure.
-7/7 green. Advisory: `grinddare` 6/6, `grindsimmer` 4/4 (after the ripple).
+**New advisory leg** `scripts/grindflare.mjs` (`npm run grindflare`), 6/6: leg 1 =
+armStall seat + comb spark sightings (quiet band peak 32 vs loud band peak 75 live
+slots, grind fan silent while stalled); leg 2 = re-cross choreography (seat tell 81
+groans once → countered drop to tell 32 rides quiet → upward re-cross tell 48 ticks
+once; `tellVoices` reads groans 1 / recross 1 / armed false) + paid-pill DOM sighting
+(`DARE +428` in `rgb(255, 209, 102)`). DEV hooks: `armStall(id, bal)` mirrors
+`armTell` (rt 0.5, drift 0 — deckedge is y-constant → tell = round(min(1,|bal|/1.15)
+× 90)); `tellVoices()` drains.
 
-**The ripple.** The kitchen flash's voice changed, so `grindsimmer`'s exact
-`+328 · RAIL` sighting now also accepts the dressed variant (`+328 · KICK +2.18 ·
-RAIL`). The kick timer and the dare flash share one birth tick and one breath, so the
-bare voice cannot be sampled while the flash lives — the dressed sighting is the
-proof. This is the slice changing a pinned string following its check, NOT a QA
-polish duplication (#5556's gaps stay theirs).
+**The ripple.** `grindsimmer`'s two chip expectations follow the paid form
+(`DARE +328` / `DARE +428` in `#ffd166`) — the slice that changes a pinned string
+follows its advisory check (slice-156 precedent). `grinddare` reads `[data-q="coach"]`
+and `grindkick` doesn't read the chip — both unaffected. `grindsimmer` re-run 4/4.
 
-**Honest gaps left.** The gold speed chip is untouched and stays dead in play
-(`hud.speed` mounts on the replay screen alone — slice-145's lesson; not building on
-a dead wire). The attract hunt's cash stays HUD-quiet by structure (deliberate
-asymmetry with the play face). The kick's MAGNITUDE stays pinned to the slice-135
-precedent pending #5233 — the constants are exported for a one-line retune and the
-face rides whatever number the pay site settles on without a re-cut.
+**Honest gaps left.** #4 (peak pays like a kiss) and #6 stay open for the QA lane —
+sim-rule changes, not presentation. The comb reads the sim's stall latch only; a
+grind's own fan is untouched (the two never overlap by the sim's own exit order).
 
 ## Harness lessons worth keeping
 
-- **A presentation slice that changes a pinned string carries its check.** The simmer
-  test's exact kitchen match broke deterministically (the kick fires on EVERY cash, so
-  the dressed voice is the ONLY voice while the flash lives). Attribution was one
-  command: `git checkout <parent> -- index.jsx`, rerun, restore. The fix accepts both
-  voices; the gift's law stays grindkick's to pin.
-- **Two timers born on the same tick with the same breath are ONE timer.** The flash
-  suffix and the shout tail read one `dareKickT`; grading "the suffix retires while
-  the shout lives" is only possible because the voices share a clock — a per-voice
-  timer would have made the OFF window a race.
-- **The mount IS the gate.** Play-only presentation needs no screen check when the
-  channel elements mount inside the play gate alone — the lobby is clean by structure,
-  and a structural proof (channels not mounted in attract) beats a conditional.
+- **A sim-computed field is not set by the arm call.** The flare leg first read the
+  wire's tell immediately after `armStall` returned and raced the first sim tick — the
+  loud re-seat sampled the PREVIOUS seat's tell (23 instead of 70). The quiet leg
+  passed on luck. Fix: read graded fields after a world-state window (the 1 s sampling
+  pass, held balance, well inside the 4 s auto-pop), never in the same breath as the
+  DEV seat. `armTell` legs never hit this because they grade over long sample loops.
+- **Mirror a private constant, then pin the mirror.** DARE_PAY_FLOOR isn't exported;
+  the chip mirrors 160 and the slice-157 law counts the mirror literal once, so a
+  future retune of the sim's floor reddens the check instead of silently desyncing
+  presentation from money.
+- **Polled-frame presentation needs no event arm.** All three gaps read the wire the
+  cabinet already polls (`riskTell`, `stall`, `st.dare`) in the existing visual loop —
+  zero retire-chain surface, zero new sim state, and the laws can prove it by
+  construction (string counts + "no local mirrors").
 
-## Board / next slot-a session starts here
+## Board / next slot-b session starts here
 
 1. `bash scripts/main-ok.sh` rc 0 at open; fresh ladder;
    `node scripts/idle-kick.mjs` first read; `node scripts/statepark.mjs read`
    before picking. TARGET if the warden names one:
-   `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
+   `scripts/forge-claim.sh <n> b "<plan>"`, port 5178, `scripts/devstop.sh`
    to stop.
-2. GrindCity #3941 is the standing flagship STEER — slice 156 is one stage; the next
-   slice keeps pushing toward SSX-level. #3406 is CLOSED. Slot B does not pick #3941
-   up unasked; the #5517/#5556 feedback backlog stays the QA lane's.
-3. `grindkick` / `grinddare` / `grindsimmer` are advisory like the rest —
-   only CI `static` blocks. The bare `grindcheck --mutate` sweep belongs to nightly
-   (slice-142 precedent); all five slice-156 mutants proven individually.
+2. #5556 stays the QA lane's (#4/#6 are sim rules — Jon: QA is a lane of its own,
+   and fidelity beats provability: don't re-cut the peak rule unasked). #3941 remains
+   slot A's standing flagship STEER.
+3. `grindflare` / `grindsimmer` / `grindkick` / `grinddare` are advisory like the rest
+   — only CI `static` blocks. The bare `grindcheck --mutate` sweep belongs to nightly
+   (slice-142 precedent); all four slice-157 mutants proven individually.
 
 ## Open questions (links only, #605)
 
 - None filed this session — lane `games` sits at the 3-open cap, all AWAITING with a
   12-09 deadline: **#5260** (shelf dry: which flagship next), **#5233** (GRIND
-  rung-kick magnitude — punchy 1.2 or gentle 0.45; the default keeps 1.2/0.5/2.2, which
-  is what slices 155–156 ride), **#5216** (GRIND coach chip text/re-arm). When #5233
-  answers, retune the exported `DARE_KICK_*` constants in one line and re-run
-  `grindcheck` + `grindkick` — the face rides the new number without a re-cut.
+  rung-kick magnitude — punchy 1.2 or gentle 0.45), **#5216** (GRIND coach chip
+  text/re-arm). One to file when a slot closes: the DARE_PAY_FLOOR mirror (160) is
+  load-bearing for the chip's paid voice — worth asking whether the sim should export
+  it so the mirror can't drift.
 
 ## Housekeeping
 
-- Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Lane worktree `~/Dev/retrogames-forge-grind-kick-voice` clean and detached at
+- Dev server :5178 stopped with `scripts/devstop.sh` (by port).
+- Lane worktree `~/Dev/retrogames-forge-grind-stall-flare` clean and detached at
   `origin/main`; forge-merge.sh completed the cleanup (remote branch gone, local
   branch deleted).
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR (a forge
