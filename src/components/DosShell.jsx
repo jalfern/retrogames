@@ -37,6 +37,7 @@ import { installDosKeys, resetDosKeys, pressKey, pressArrow, typeText, keysReady
 import { findCanvas, sampleBuffer, toDataUrl, framePrint, subPrint, bandProfile, regionStats, focusEmulator } from '../utils/dosCanvas'
 import { mountDos } from '../utils/jsdos'
 import { exposeFeedbackState, unexposeFeedbackState } from '../utils/gameContract'
+import { audioController } from '../utils/AudioController'
 
 // Full keyboard sheet: every letter Ultima's parsers take, then the digits
 // (spell levels, quantities). Uppercase keyCodes are what DOS hardware sent;
@@ -229,7 +230,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     if (rootRef.current) rootRef.current.focus()
   }, [])
 
+  // Machined-pad feedback (#qa-ultima3-art): every pad tap is a dry key click —
+  // a subtle, low-volume noise burst, not a game sound; the guest owns the game's
+  // own audio. One funnel tapKey covers arrows/letters/ESC/ENTER/SPACE; the KEYS
+  // toggle and the Send each get the same tick. init() inside the click is the
+  // one gesture the browser allows, so the tick plays from the first tap.
   const tapKey = useCallback((spec, holdMs) => {
+    try { audioController.init(); audioController.playNoise(0.03, 0.045) } catch { /* no-op: no audio context yet */ }
     pressKey(spec, holdMs)
     // A tap on the pad is also the unlock/keep-focus gesture for the emulator.
     if (rootRef.current) focusEmulator(rootRef.current)
@@ -245,6 +252,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
 
   const handleSubmit = useCallback((e) => {
     e.preventDefault()
+    try { audioController.init(); audioController.playNoise(0.04, 0.05) } catch { /* no-op */ }
     const text = inputVal.trim()
     if (!text) return
     setInputVal('')
@@ -778,7 +786,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   data-dos="sheet-toggle"
                   className="dosbtn"
                   aria-expanded={sheetOpen}
-                  onClick={() => setSheetOpen((s) => !s)}
+                  onClick={() => { try { audioController.init(); audioController.playNoise(0.04, 0.05) } catch { /* no-op */ } setSheetOpen((s) => !s) }}
                   style={{ ...btn, color: sheetOpen ? '#fde68a' : '#cfc0a4', borderColor: sheetOpen ? '#a16207' : '#3d352a' }}
                 >KEYS</button>
               </div>
