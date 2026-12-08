@@ -295,9 +295,20 @@ const SonarGame = () => {
                         ctx.fillRect(px + 3 + Math.floor(sp2 * (TS - 8)), py + 4 + Math.floor(sp3 * (TS - 9)), 2, 1)
                     }
                 }
-                if (age <= 1) {                                    // the frontier itself
-                    ctx.strokeStyle = 'rgba(140,230,255,0.9)'; ctx.lineWidth = 2
-                    ctx.strokeRect(px + 1, py + 1, TS - 2, TS - 2)
+                if (fr > 0) {                                     // the frontier itself
+                    // #5564: the front used to stroke a full-cell square on every
+                    // cell it lit — adjacent strokes left a dark seam, so the
+                    // wavefront read as a debug tileboard instead of a wave of
+                    // light. A radial glow centred in the cell overlaps its
+                    // neighbours into one continuous band that rides the front and
+                    // dies with the fresh shell. Knowledge-only: alpha rides the
+                    // mem age (fr), never truth.
+                    const gx = px + TS / 2, gy = py + TS / 2
+                    const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, TS * 0.9)
+                    g.addColorStop(0, `rgba(140,230,255,${(0.5 * fr).toFixed(3)})`)
+                    g.addColorStop(1, 'rgba(140,230,255,0)')
+                    ctx.fillStyle = g
+                    ctx.fillRect(px - TS * 0.4, py - TS * 0.4, TS * 1.8, TS * 1.8)
                 }
             }
             // #2367: the wavefront as a SHAPE. A faint ring expands from every
