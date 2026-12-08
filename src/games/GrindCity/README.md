@@ -8895,3 +8895,39 @@ flare — the cabinet only sprays sparks for a rolling grind, and a frozen
 board throws none (slice-142 sprite law untouched). And the groan is once
 per ride by design: a line that dwells just above WARN without ever being
 countered does not earn a second cry.
+
+## Slice 150 — THE DARE PAYS (#3941)
+
+Slice 148 priced the loss; this prices the survival. A ride carries the
+hottest meter it stood on (`darePeak`, fed after both slice-149 steel
+meters), and a CLEAN landing cashes `round(peak × DARE_GAIN 4)` straight
+into the till — byte `dare:n`, toast `DAREDEVIL +n`, and the cabinet rings
+the bank chord's brighter twin an octave up (1046/1318/1568; the cut plays
+bank backwards, the dare plays it higher). TELL_WARN arms it: the dare
+starts where the metal speaks — plaza and below-warn never pay, byte-exact.
+The wire `dare` is the PENDING cash — what a clean landing from here pays —
+and it survives the clean exit that retires `riskTell`, living until feet or
+concrete settles it. It rides the PEAK, not the pulse: mid-air relatches
+restart the meter from 0 while the pending cash holds at the ride's worst
+moment. The same threshold that ends the ride caps the dare — bal cannot
+pass 1 without washing, and a wash BURNS the dare (bail zeroes the peak at
+the slam and at the kit save: a scramble can never cash the ride that
+scrambled). One dare, one purse: the peak is consumed the tick it cashes.
+RUN_V stays 12 (additive).
+
+Harness: `grindcheck` +5 laws (source & site incl. both meter peaks and the
+three-zero burn discipline; value ladder 328/240/184 with plaza and 0.35
+silent; honest money — short-flip crash pays nothing and dead-wires the
+tumble, kit burns the dare, paid-once, never mid-air; PEAK-not-pulse read
+= commit incl. ride-off-the-end; the table's cap owns money's ceiling +
+stall self-consistency). Four mutants each proven red: `dareflat` (3),
+`dareall` (3), `dareafterwreck` (2), `darenomon` (3). Live
+`npm run grinddare` 4/4: the page's pending cash pins at 328 across 1146
+armed samples while the tell restarts below it, the settle tick pays exactly
++328, plaza arms nothing, zero page errors.
+
+**Honest gaps left.** The dare lands silently money-wise on the HUD pill
+(no `+n` suffix — text stays the bank/cut channels, taste-adjacent as ever);
+the peak is a plain max — a ride that dwells at 90% pays the same as one
+that kisses the wash once; and the HUNT still never *seeks* premium steel,
+so a first-time player may finish runs without ever cashing a dare.

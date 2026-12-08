@@ -460,6 +460,18 @@ export const lipPay = (y) => 1 + Math.min(LIP_PAY_MAX, Math.max(0, (y - LIP_PAY_
 // once). Additive counter; old packs read undefined → 0; RUN_V stays 12.
 export const TELL_WARN = 40   // the percent of the lip's full dare at which the tell goes loud (spark flare + one groan per ride)
 
+// #3941 slice 150 — THE DARE PAYS: the mirror of slice 148's bill. The ground
+// takes (rk − 1)× the dead line when a hot ride washes; the bank PAYS when the
+// same hot ride comes home on two feet. A ride carries the hottest meter it
+// stood on (darePeak, fed by both steel meters); a CLEAN landing cashes
+// round(peak × DARE_GAIN) — a byte dare:n, a wire dare that speaks the pending
+// cash from the rail through the air until the landing settles it. Below
+// TELL_WARN nothing is armed (plaza pays nothing, byte-exact); bail() zeroes
+// the peak at the crash AND at the kit save, so a slam can never cash the dare
+// it failed to survive. The dare starts where the metal speaks: gain × the same
+// line the groan crosses. Additive; old packs read undefined → 0; RUN_V stays 12.
+export const DARE_GAIN = 4   // what a survived dare multiplies its hottest meter by, at the landing
+
 // TWICE THE FLIP (#3941 slice 43 — completing what slice 38 did on the ground):
 // the classics COMPLETE a flip — one whole turn and the board stops flat at the
 // catch — and price doubles as their own trick. Until this slice `flipRot` ran at
@@ -608,6 +620,7 @@ export function makeGame(seed = 1, mode = 'run', stageIdx = 0) {
         // the bank (post-clamp, read = commit). Set at the crash, zeroed by the
         // kit save; the wire gates it on tumble like bailRisk. Additive.
         fallCut: 0,
+        darePeak: 0,
         // #3941 slice 149 — the LIVE danger percent the board stands on right
         // now (0..100): close × expensive. Written on every grind/stall tick,
         // zeroed the tick the line leaves the steel for good (attach, clean
@@ -875,6 +888,7 @@ function bail(s, why) {
         s.fallRk = 0                                // …and pays nothing: the wire has no premium to name (#3941 slice 147)
         s.fallCut = 0                               // …nor the ground's bill: the kit absorbs the slam AND its cut (#3941 slice 148)
         s.tell = 0                                // …nor a warning: the kit eats the slam whole, so the rail never got to tell you (#3941 slice 149)
+        s.darePeak = 0                            // …and no dare: a scramble cashes nothing (#3941 slice 150 — the kit absorbs the slam, its bill, its warning AND its dare)
         s.speed = 0; s.vy = 0
         s.camShake = 0.45
         say(s, s.saveLeft > 0 ? `SAVE — ${s.saveLeft} MORE IN THE POCKET` : 'SAVE — THE KIT TOOK IT!')
@@ -903,6 +917,7 @@ function bail(s, why) {
     s.phase = 'tumble'; s.bailT = BAIL_T * rk
     s.fallRk = Math.round((rk - 1) * 100)   // the percent the clock just paid, on the state where the wire can speak it (read = commit)
     s.fallCut = cut                          // the points the ground just took, same rule (read = commit, post-clamp)
+    s.darePeak = 0                           // #3941 slice 150 — the crash burns the dare it failed to survive: a slam can never cash the ride that slammed
     s.grind = null; s.stall = null; s.manual = null; s.airTrick = null; s.air = false
     s.chain = []; s.chainPts = 0; s.chainClean = 0
     s.spotArmed = false; s.spotOut = false       // the sentence dies with the line (#21)
@@ -979,6 +994,21 @@ function land(s) {
     if (bailedAir) { bail(s, 'BAILED — landed it short'); return }
     const h = parkHeight(s.x, s.z)
     s.y = h
+    // #3941 slice 150 — THE DARE PAYS: this line is the CLEAN side of the landing —
+    // an air bail returned above, and bail() zeroes the peak at every crash and at
+    // the kit save — so reaching here on two feet means the ride came home. The
+    // mirror of slice 148's bill: the ground takes (rk − 1)× the dead line when a
+    // hot ride washes; the bank pays DARE_GAIN× the ride's HOTTEST meter when the
+    // same dare is survived. TELL_WARN is the arming line — the dare starts where
+    // the metal speaks (plaza never arms, never pays, byte-exact). The peak is
+    // consumed on the tick it cashes: one dare, one purse.
+    if (s.darePeak >= TELL_WARN) {
+        const dare = Math.round(s.darePeak * DARE_GAIN)
+        s.score += dare
+        say(s, `DAREDEVIL +${dare}`)
+        ev(s, `dare:${dare}`)   // read = commit — the byte carries exactly what landed in the till, and it equals the wire dare the air spoke
+    }
+    s.darePeak = 0
     // gap resolution: cleared the trench without touching it
     let gapThis = false
     if (s.gapArmed) {
@@ -1259,6 +1289,7 @@ export function step(s, input, dt = 1 / 60) {
         // how expensive the coping it froze on. Same tick, same money as the
         // drift above; the rig leans it, the cabinet groans at it.
         s.tell = Math.round(Math.min(1, Math.abs(st.bal) / STALL_BAIL) * Math.round((lipPay(s.y) - 1) * 100))
+        if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the stall rides the same dare as the rail: a frozen board on expensive steel is a dared board too
         if (Math.abs(st.bal) > STALL_BAIL) { bail(s, 'BAILED — slipped out the stall'); s.aPrev = a; s.bPrev = b; return s }
         if (aEdge || st.t > STALL_MAX_T) {
             if (st.t >= STALL_COMMIT_T) {
@@ -1307,6 +1338,7 @@ export function step(s, input, dt = 1 / 60) {
         // × how expensive the lip under it. One read after the drift above, the
         // same s.y the spark line and the drift already spent this tick.
         s.tell = Math.round(Math.min(1, Math.abs(s.grind.bal)) * Math.round((lipPay(s.y) - 1) * 100))
+        if (s.tell > s.darePeak) s.darePeak = s.tell   // #3941 slice 150 — the ride carries its hottest meter: the dare you RAN is the dare that pays
         if (Math.abs(s.grind.bal) > 1) { bail(s, 'BAILED — washed out the grind'); s.aPrev = a; s.bPrev = b; return s }
         const p = railAt(r, s.grind.t)
         s.x = p.x; s.z = p.z; s.y = p.y + 0.02
@@ -1778,6 +1810,7 @@ export function stateOf(s) {
         // channel: fallRisk/bailCut speak the aftermath, tell: commits the last
         // live number); 0 everywhere else. Additive: old packs read undefined → 0.
         riskTell: (s.grind || s.stall) ? (s.tell || 0) : 0,
+        dare: (s.darePeak || 0) >= TELL_WARN ? Math.round(s.darePeak * DARE_GAIN) : 0,   // #3941 slice 150 — the PENDING cash: what a clean landing from here right now would pay (the dare survives the clean exit that riskTell does not — it lives until the feet or the concrete settles it)
         // #3941 slice 142: the steel the rider is actually on — 'coping' | 'deck' |
         // 'rail' | '' (off rail), read off the grind's own rail index (read = commit;
         // the same lookup the sim priced vt by a moment earlier). Presentation-channel
