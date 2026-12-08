@@ -1125,6 +1125,49 @@ const PapersPleaseMinGame = () => {
                 ctx.fillStyle = 'rgba(0,0,0,0.34)'
                 ctx.fillRect(PAPERS.x + 4, 60 + dy + 122, PAPERS.w - 8, 5)
                 box(PAPERS.x, 60 + dy, PAPERS.w, 120, '#232c40', '#000')
+                // #5605 CAPTION — the plate read as a flat UI panel: one hex
+                // step off the void, no pressed-card language, unlike the
+                // passport and the wanted sheet. It now carries pressed-card
+                // edge language — a short lit sheen off the top rim, a 2px
+                // lamp-rim highlight, a desk shadow rising off the bottom
+                // edge, and a dozen dim worn speckles along that foot —
+                // seeded from the week's own identity. Decor only: deterministic,
+                // never the quote, never geometry, never the centre (the
+                // #4754 probe counts that hex).
+                {
+                    // Edge-band pressed language only: the top sheen runs a
+                    // short run off the rim, the desk shadow rises off the
+                    // bottom edge, and the lit top rim catches the lamp.
+                    // The plate's centre stays one solid lit-panel hex —
+                    // the #4754 probe counts it, and decor must not eat it.
+                    const sheen = ctx.createLinearGradient(PAPERS.x, 60 + dy + 1, PAPERS.x, 60 + dy + 25)
+                    sheen.addColorStop(0, 'rgba(168,184,214,0.30)')
+                    sheen.addColorStop(0.55, 'rgba(168,184,214,0.10)')
+                    sheen.addColorStop(1, 'rgba(168,184,214,0)')
+                    ctx.fillStyle = sheen
+                    ctx.fillRect(PAPERS.x + 1, 60 + dy + 1, PAPERS.w - 2, 24)
+                    // the lit top rim: the lamp's dip light catching the plate
+                    ctx.fillStyle = 'rgba(178,192,220,0.42)'
+                    ctx.fillRect(PAPERS.x + 1, 60 + dy + 1, PAPERS.w - 2, 2)
+                    // the desk shadow: darkness rising off the bottom edge
+                    const shade = ctx.createLinearGradient(PAPERS.x, 60 + dy + 95, PAPERS.x, 60 + dy + 119)
+                    shade.addColorStop(0, 'rgba(0,0,0,0)')
+                    shade.addColorStop(1, 'rgba(0,0,0,0.34)')
+                    ctx.fillStyle = shade
+                    ctx.fillRect(PAPERS.x + 1, 60 + dy + 95, PAPERS.w - 2, 24)
+                    // dim worn speckles along the foot, seeded from the week
+                    const seedStr = `${day.n ?? 0}|${shown ? shown.pic ?? '' : ''}`
+                    let h = 2166136261
+                    for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619) }
+                    const next = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296 }
+                    for (let i = 0; i < 10; i++) {
+                        const sx = PAPERS.x + 10 + Math.floor(next() * (PAPERS.w - 24))
+                        const sy = 60 + dy + 100 + Math.floor(next() * 16)
+                        const sz = 1 + Math.floor(next() * 3)
+                        ctx.fillStyle = `rgba(150,168,205,${(0.07 + next() * 0.10).toFixed(3)})`
+                        ctx.fillRect(sx, sy, sz, sz)
+                    }
+                }
                 ctx.strokeStyle = 'rgba(120,134,170,0.28)'
                 ctx.lineWidth = 1
                 ctx.strokeRect(PAPERS.x + 3.5, 60 + dy + 2.5, PAPERS.w - 7, 115)
