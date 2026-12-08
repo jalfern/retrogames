@@ -1292,6 +1292,15 @@ const GrindCityGame = () => {
         // rung. `peakHold159 > 0 &&` gates both readers — the sim only tags
         // darePeak above TELL_WARN, so a zero ceiling means no peak and no
         // rung, never a kiss for free.
+        //
+        // SLICE 161 — THE KISS ANSWERS IN OCTAVES (#5615). The tier's voice
+        // stopped being ONE tone: the kiss is the C7→C8 octave stack — 2093 Hz
+        // at the dare arm's own 0.14 landing, 4186 Hz (exactly 2× the root) one
+        // 0.09 arpeggio step later — the spacing chal:done and gems:all already
+        // use, same voice class ('square', 0.12 s, 0.05 · vs). The tier bank now
+        // sounds five tones on the arm (chord 3 + kiss 2): inside the dare arm's
+        // own footprint, and kisses159 still counts ONCE per kiss — the chord
+        // is one kiss, not two.
         const KISS_T159 = 88
         const KISS_FRACTION160 = 88 / 90
         const PROX_T159 = 30
@@ -1383,7 +1392,7 @@ const GrindCityGame = () => {
             // octave up the same squares (the cut plays bank backwards; the dare
             // plays it higher — money that came home rather than money that left).
             // Silent at n 0: a cold ride cashes nothing and says nothing.
-            else if (e.startsWith('dare')) { const n = parseInt(e.slice(5), 10) || 0; if (n > 0) { AC.playTone(1046, 0.07, 'square', 0.08 * vs); AC.playTone(1318, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(1568, 0.12, 'square', 0.08 * vs, 0.14); if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 } } }   // #3941 slice 159 + slice 160 — THE KISS: a bank whose hold topped the run's earned rung answers the chord with C7, one octave over its root — the tier's own voice. Slice-150's law pins the arm HEAD only; the append rides inside n > 0, silent at 0 by construction.
+            else if (e.startsWith('dare')) { const n = parseInt(e.slice(5), 10) || 0; if (n > 0) { AC.playTone(1046, 0.07, 'square', 0.08 * vs); AC.playTone(1318, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(1568, 0.12, 'square', 0.08 * vs, 0.14); if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); AC.playTone(4186, 0.12, 'square', 0.05 * vs, 0.23); kisses159 += 1 } } }   // #3941 slice 159 + 160 + 161 — THE KISS: a bank whose hold topped the run's earned rung answers the chord with the C7→C8 OCTAVE STACK (#5615) — two strikes on the file's own 0.09 arpeggio spacing (2093 at 0.14, 4186 = 2× the root at 0.23), the peak's voice an octave brighter than the bank it crowns; one kiss, one count. Slice-150's law pins the arm HEAD only; the append rides inside n > 0, silent at 0 by construction.
             // rig wink (#3941 slice 20): the lid's own voice — a hard knock
             // (concrete on composite) and a rising chirp of relief; shorter and
             // brighter than the bail's crash, because the rider kept their feet.

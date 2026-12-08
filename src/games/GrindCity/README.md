@@ -9419,10 +9419,13 @@ slice-155's speed chip).~~ — **closed by slice 160** (the premise was wrong:
 the sim HAS exported a per-seat ceiling all along — `grindRisk` (sim.js
 1893), the tell a balanced hold earns at full lip time, on the wire for
 slice-145's risk chip. The rung rides that export — the cabinet stopped
-inventing nothing and started listening. See slice 160 below). The kiss
-voice is ONE tone, not a chord — the
+inventing nothing and started listening. See slice 160 below).
+~~The kiss voice is ONE tone, not a chord — the
 cabinet's voice budget per frame stays the dare arm's, and the kiss is the
-peak's, not a second instrument. And the edge heat reads the LIVE tell, not
+peak's, not a second instrument.~~ — **closed by slice 161** (#5615: the
+budget premise was superseded — the arm already plays four tones on a tier
+bank, so the two-strike C7→C8 octave stack sits inside its own footprint;
+see slice 161 below). And the edge heat reads the LIVE tell, not
 the banked peak: a seat that heats and then bails cools with the tell, which
 is the chip's contract (it warns of the rail in front of you, not the one
 you rode).
@@ -9489,9 +9492,10 @@ full RULES mutant sweep belongs to nightly (slice-142 precedent).
 **Honest gaps left.** The rung reads the seat's ceiling, not the ride's
 skill: a bal-0.3 hold on the deckedge still banks peak 23 against ceiling 90
 and pays nothing — correct (the tier is a deep-hold prize), but the rung
-says nothing about HOW the peak was earned. And the kiss voice is still ONE
+says nothing about HOW the peak was earned. ~~And the kiss voice is still ONE
 tone, not a chord — slice-159's gap #2, untouched here (voice budget per
-frame stays the dare arm's).
+frame stays the dare arm's).~~ — **closed by slice 161** (the C7→C8 octave
+stack; see below).
 
 One harness law of this pass, recorded for the next lane: the tell at any
 bal is `round(min(1, |bal|/1.15) × grindRisk)` at ANY rt (the armStall hook
@@ -9500,3 +9504,50 @@ roof-kiss leg), so a roof leg needs NO ramp wait: tell 66 lands on the first
 stall tick and `riskTell >= 60` is the whole wait. And the denominator is
 EMPIRICAL, not derived: 90 is deckedge's measured ceiling, so a drift in
 it (the `fracdrift` mutant) is a drift in the law — pin the literal.
+
+## Slice 161 — THE KISS ANSWERS IN OCTAVES (#5615)
+
+Slice-159's gap #2, closed: the tier kiss stops being ONE tone and becomes a
+chord. The doctrine holds — sim.js byte-identical, cabinet-only, the glow
+arm untouched, every number the sim's own.
+
+- **THE OCTAVE STACK.** The kiss was one C7 square wave (`2093 Hz` at the
+  dare arm's 0.14 landing) — thinner than the three-tone bank it crowns
+  (C6/E6/G6 = 1046/1318/1568 at 0/0.07/0.14). It is now TWO strikes: C7
+  unchanged at 0.14, plus C8 — `4186 Hz`, exactly 2× the root — one 0.09
+  arpeggio step later at 0.23. The 0.09 spacing is the file's own
+  (`chal:done` and `gems:all` both arpeggiate at `i * 0.09`), and the voice
+  class is the kiss's own: 'square', 0.12 s, `0.05 · vs`. The tier bank now
+  sounds five tones on the dare arm (chord 3 + kiss 2) — inside the arm's own
+  footprint: it already played four on a tier bank.
+- **WHY AN OCTAVE, NOT A FIFTH.** The issue offered "the C7 plus its octave
+  (C8) or a fifth". The dare chord is a pure C triad and the kiss was already
+  "C7, one octave over its root" — the C6→C7→C8 ladder keeps the chord pure
+  C and makes the peak literally an octave brighter. A fifth (G7) would drag
+  a new pitch class into the chord.
+- **ONE KISS, ONE COUNT.** `kisses159 += 1` still counts ONCE per kiss — the
+  chord is one kiss, not two. The counter shape never moves, so `grindkiss`'
+  legs never move either (they count voices, never hear them — the issue's
+  own contract for this slice).
+
+Harness: `grindcheck` slice-159/160 pins AMENDED IN PLACE — the kiss voice
+line now carries both strikes (the slice-158-amended-136 / slice-160
+precedent; both law texts carry the amendment note), `kissdeaf` re-anchored
+to deafen BOTH strikes, and a new `kissmono` mutant (the C8 strike removed —
+the chord collapses to one tone) registered in RULES. Each caught red
+individually: `kissmono`, `kissdeaf`, `kissflat`. `grindkiss` unchanged — 9/9
+green with the chord on. The full RULES mutant sweep belongs to nightly
+(slice-142 precedent).
+
+**Honest gaps left.** The rung reads the seat's ceiling, not the ride's
+skill (slice-160's gap #1, still open): a bal-0.3 hold banks peak 23 against
+ceiling 90 and pays nothing — correct (the tier is a deep-hold prize), but
+the rung says nothing about HOW the peak was earned. And the edge heat reads
+the LIVE tell, not the banked peak — that one is the chip's contract (it
+warns of the rail in front of you), not a gap.
+
+One harness law of this pass, recorded for the next lane: the kiss line is
+pinned VERBATIM IN TWO law blocks (slice-159 and slice-160) — a voice change
+must ride both amendments in one commit or the suite goes red on the block
+you forgot. And scope any rename to the block, then diff against the base: a
+global slice-number replace is a hazard (slice-159's own lesson).
