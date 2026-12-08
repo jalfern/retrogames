@@ -552,6 +552,21 @@
     <div class="meta"><span>CANVAS 2D · FIRST-PERSON LINE ART · SYNTH AUDIO</span><span>2026-12-07</span></div>
   </a>
 
+  <a class="card" id="citysketch-flash" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY SKETCH</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Round 2 of the city-walk test — this time it is real 3D. Walk through a
+      depth-buffered WebGL2 old town: a cobble boulevard, a market piazza with a working clock
+      tower and a live fountain, a canal with a humped stone bridge, a gabled cathedral. The
+      sketch is the renderer: boiling Sobel contours, two-density crosshatch, watercolour washes,
+      drifting sky hatch and an aerial fade — pen and ink over cream paper, drawn every frame.
+      WASD / arrows or tap to walk, drag to look. Zero libraries; synthesized bells, footfalls
+      and birdsong.</p>
+    <div class="meta"><span>WEBGL2 · TRUE 3D NPR · SYNTH AUDIO</span><span>2026-12-08</span></div>
+  </a>
+
   <a class="card" id="citywalk-inkling" style="margin-top:18px">
     <div class="row">
       <span class="name">CITY WALK · LINE ART</span>
@@ -626,6 +641,7 @@
   document.getElementById('pelican-boardwalk').href = base + 'pelican-boardwalk.html'
   document.getElementById('murmuration').href = base + 'murmuration.html'
   document.getElementById('citywalk-flash').href = base + 'citywalk-flash.html'
+  document.getElementById('citysketch-flash').href = base + 'citysketch-flash.html'
   document.getElementById('citywalk-inkling').href = base + 'citywalk-inkling.html'
   document.getElementById('citysketch-inkling').href = base + 'citysketch-inkling.html'
 </script>
@@ -670,6 +686,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'koi-neon', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~2 h', assist: 'solo' },
   { el: 'pelican-boardwalk', issues: [4968], span: '~2 h', assist: 'solo' },
   { el: 'citywalk-flash', issues: [5278], span: '~2 h', assist: 'solo' },
+  { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
   { el: 'citywalk-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5276], span: '~1 h', assist: 'solo' },
   { el: 'citysketch-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5444], span: '~1 h', assist: 'solo' },
 ]};

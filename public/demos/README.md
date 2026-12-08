@@ -684,3 +684,32 @@ passer-by nears, scatter on tap; passers-by stride on both pavements; audio is
 synthesized (footsteps, wing flutter, distant bell) and unlocks on the first
 gesture. DEV hooks: `window.__citywalkTest` — pose/setPose, setSpeed, hold, look,
 tap, pigeons, peds, ink, mute.
+
+## citysketch-flash.html engine notes (#5446 — CITY SKETCH)
+
+Round 2 of the city-walk model test (Jon: round 1 was "flat or hand-projected drawings on a
+2D canvas"; this one is a real 3D world and the sketch is the renderer). Raw WebGL2, zero
+libraries, zero image assets. A seeded old town — cobbled boulevard with sidewalks, lamps and
+scribble-canopy trees, a market piazza with a working clock tower (10:10 start, hands turn), a
+live fountain, a canal with a humped stone bridge (deck function shared with the walker's
+ground height), a gabled cathedral, shuttered townhouses with stepped gables — is rendered by
+a two-pass NPR pipeline: pass 1 writes face washes into a colour target and
+normal.xy + linear distance + a hand-inked-line mask into a data target (MRT, depth
+renderbuffer); pass 2 (composite) draws ALL perceived ink: Sobel crease/silhouette contours
+warped by a coherent 3px cell-hash that retargets every ~7 Hz (the boil), two-density
+crosshatch where faces turn from the sun, an aerial fade, drifting cloud-hatch on
+blank-paper sky, grain + warm vignette, and a watercolour wash that tints the paper by the
+face colour. Walk: WASD/arrows + Q/E + Shift, tap-to-walk and drag-to-look on touch;
+attract route over the bridge and around the square releases on first input. Synthesized
+audio: footfall, canal hush by proximity, birds, bells every ~minute. Collision: AABB push
+-out, fountain circle, invisible canal walls with the bridge corridor as the only ford.
+Known simplifications: faces are flat quads (no curved facades), canopies are squashed
+low-poly spheres under broken ink loops, clouds are screen-space hatch pools.
+
+Verified by `npm run citysketchcheck` (13 gates: self-contained/indexed/credits, WebGL2 boot
+with zero page errors, ink-on-paper fractions at 390×844, walk start/stop, fountain ejection,
+bridge arch height through the DEV hook, spire framing, and a stray-geometry guard that
+counts dark ink in the sky shoulders — the axis bug that planted whole facades upright in
+the piazza reads 4.8% there vs 0.2% clean; proven by re-planting it).
+`__citysketchTest` adds setPose/setMoving/ground/collide/project/bearing/counts/solids.
+Credits card `assist: 'solo'`.

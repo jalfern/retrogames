@@ -166,6 +166,9 @@ export const MANUAL_CHECKS = [
   // #5278: INKSTADT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run citywalkflashcheck.
   "scripts/citywalkflashcheck.mjs",
+  // CITY SKETCH (#5446) — browser-driven WebGL2 demo gate (needs Chrome;
+  // no dev server); advisory from the lane: npm run citysketchcheck.
+  "scripts/citysketchcheck.mjs",
   // #5276: INKLING CITY WALK — browser-driven demo gate (Chrome over file://,
   // no dev server); advisory from the lane: npm run citywalkinlingcheck.
   "scripts/citywalkinlingcheck.mjs",
