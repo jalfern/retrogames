@@ -27,6 +27,25 @@ const COL = {
     [T.PLAINS]: [0.56, 0.55, 0.26], [T.DESERT]: [0.76, 0.66, 0.36], [T.HILLS]: [0.34, 0.42, 0.24],
     [T.MOUNTAIN]: [0.44, 0.44, 0.5],
 }
+// #5549 art pass: the fog shroud keeps each terrain's hue family. The old shroud
+// painted every unseen land tile the same cold slate, so a turn-2 board read as
+// one featureless grey field — terrain identity only existed after exploration.
+// Each unseen tile now mixes a small share of its explored hue (COL) into the
+// cold base, capped so the shroud stays clearly darker than explored-but-dim
+// (×0.72) and the unseenMin > 0.10 floor holds with sun+shimmer headroom.
+const SHROUD = (() => {
+    const COLD = [0.085, 0.105, 0.145]
+    const out = []
+    for (const t of [T.OCEAN, T.COAST, T.GRASS, T.PLAINS, T.DESERT, T.HILLS, T.MOUNTAIN]) {
+        const sea = t === T.OCEAN || t === T.COAST
+        const m = sea ? 0.22 : 0.42   // sea stays void-blue; land keeps its hue family
+        const c = COL[t]
+        const v = [COLD[0] + (c[0] - COLD[0]) * m, COLD[1] + (c[1] - COLD[1]) * m, COLD[2] + (c[2] - COLD[2]) * m]
+        const s = sea ? 1 : Math.min(1, 0.19 / Math.max(v[0], v[1], v[2]))
+        out[t] = [v[0] * s, v[1] * s, v[2] * s]
+    }
+    return out
+})()
 
 function hexPrismGeometry(size) {
     const p = []; const top = []; const bot = []
@@ -608,15 +627,14 @@ export function updateView(view, gs, extra = {}) {
         const fogv = gs.explored[0][i] ? (gs.visible[0][i] ? 1 : 0.52) : 0.0   // in-sight / explored / unexplored(dim world)
         if (animate && (tl.terr === T.OCEAN || tl.terr === T.COAST)) k *= 0.9 + 0.1 * Math.sin(gs.tick * 0.05 + (i % 7))
         if (fogv === 0) {
-            // #4096 — the unexplored world reads as a shroud, not as a black
-            // mass: cold slate on unseen land, deep steel-blue on unseen sea,
-            // darker than explored and above the unseenMin > 0.10 floor — so
-            // relief, coastlines and forest silhouettes survive the fog.
-            if (tl.terr === T.OCEAN) col.setRGB(0.045, 0.08, 0.15).multiplyScalar(k)
-            else if (tl.terr === T.COAST) col.setRGB(0.06, 0.10, 0.19).multiplyScalar(k)
-            else if (tl.terr === T.MOUNTAIN) col.setRGB(0.185, 0.20, 0.24).multiplyScalar(k)
-            else if (tl.terr === T.HILLS) col.setRGB(0.16, 0.18, 0.22).multiplyScalar(k)
-            else col.setRGB(0.125, 0.145, 0.185).multiplyScalar(k)
+            // #4096/#5549 — the unexplored world reads as a shroud, not as a
+            // black mass, and not as one grey mass either: SHROUD (mixed from the
+            // explored palette) keeps every unseen tile's hue family so the
+            // continent reads at a glance; darker than explored and above the
+            // unseenMin > 0.10 floor, so relief, coastlines and forest silhouettes
+            // survive the fog too.
+            const s = SHROUD[tl.terr]
+            col.setRGB(s[0] * k, s[1] * k, s[2] * k)
         } else {
             col.setRGB(base[0] * k, base[1] * k, base[2] * k)
             const owner = tl.owner
@@ -639,7 +657,7 @@ export function updateView(view, gs, extra = {}) {
     for (let n = 0; n < fr.length; n++) {
         const i = fr[n].i
         const explored = gs.explored[0][i]
-        if (!explored) col.setRGB(0.10, 0.19, 0.11)   // #4096 dim grey-green, never pure black
+        if (!explored) col.setRGB(0.04, 0.115, 0.07)   // #5549 dim forest green, darker than every land shroud — silhouette survives, never pure black
         else col.setRGB(0.13, 0.34, 0.16).multiplyScalar(gs.visible[0][i] ? 1 : 0.72)
         cones.setColorAt(n, col)
     }
