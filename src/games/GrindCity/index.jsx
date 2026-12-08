@@ -1525,6 +1525,16 @@ const GrindCityGame = () => {
         // the only author, one timer governs both voices.
         let dareKickT = 0
         let dareKickTxt = ''
+        // #3941 slice 157 — three cabinet-local tells (#5556): the stall's own
+        // spark comb, the groan's re-cross tick, and the paid purse's shout.
+        // All presentation: sim.js stays byte-identical, the wire is the only
+        // author, one clock governs each voice.
+        const STALL_COMB_S = 0.15        // s between comb beats while the freeze is quiet
+        const STALL_COMB_HOT_S = 0.075   // s while the tell stands at/over TELL_WARN
+        let stallCombT157 = 0            // s until the next comb beat (≤ 0 = fire now)
+        let tellLoud157 = false          // last frame's side of TELL_WARN (re-cross telemetry)
+        let tellRecross157 = 0           // re-cross ticks since the last tellVoices() read
+        let groans157 = 0                // groans since the last tellVoices() read
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
@@ -2492,6 +2502,52 @@ const GrindCityGame = () => {
                 // flare rides the SAME wire the sim commits as byte tell:<n>.
                 if ((vst.riskTell || 0) >= TELL_WARN) emit(fx.sparks, vst.x - fx0 * 0.3, vst.y + 0.05, vst.z - fz0 * 0.3, -fx0, -fz0, pw * 1.25, sparkT)
             }
+            // #3941 slice 157 — THE STALL CRACKLES (#5556 gap #1): a frozen board
+            // on a coping lip has no grind fan to throw, so it gets its own voice —
+            // a low slow spark comb off the tail, one beat at a time, in the steel
+            // the sim already bit (read = commit, same lookup as the grind fan).
+            // At/over TELL_WARN the comb tightens and throws one extra hot streak:
+            // the freeze visibly screams before it washes. Plaza never stalls, so
+            // the comb never fires there. Presentation only — sim.stall is the
+            // sim's own latch, the comb merely reads it.
+            if (vst.stall) {
+                stallCombT157 -= worldDt84
+                if (stallCombT157 <= 0) {
+                    const hot157 = (vst.riskTell || 0) >= TELL_WARN
+                    stallCombT157 = hot157 ? STALL_COMB_HOT_S : STALL_COMB_S
+                    const dir157 = Math.random() < 0.5 ? -1 : 1
+                    const steelK157 = sim.stall && RAILS[sim.stall.ri] ? steelOf(RAILS[sim.stall.ri]) : 'rail'
+                    const sparkT157 = steelSpark(steelK157)
+                    const hx157 = Math.cos(vst.heading), hz157 = Math.sin(vst.heading)
+                    for (let ci = 0; ci < 3; ci++) {
+                        const pw157 = hot157 ? 1.4 + Math.random() * 0.5 : 0.9 + Math.random() * 0.4
+                        emit(fx.sparks, vst.x - hx157 * 0.25, vst.y + 0.04, vst.z - hz157 * 0.25, hx157 * dir157, hz157 * dir157, pw157, sparkT157)
+                        AC.playNoise(0.03, hot157 ? 0.013 : 0.008)
+                    }
+                    if (steelK157 === 'deck') emit(fx.dust, vst.x - hx157 * 0.25, vst.y + 0.02, vst.z - hz157 * 0.25, hx157 * dir157, hz157 * dir157, 0.7, STEEL_DUST.deck)
+                    if (hot157) {   // one extra hot streak: bright, fast, loud — the freeze screams
+                        emit(fx.sparks, vst.x, vst.y + 0.05, vst.z, hx157 * dir157 * 1.4, hz157 * dir157 * 1.4, 2.2, sparkT157)
+                        AC.playNoise(0.05, 0.017)
+                    }
+                }
+            } else stallCombT157 = 0   // no carry between freezes
+            // #3941 slice 157 — THE GROAN GETS A RE-CROSS (#5556 gap #2): the
+            // groan below fires ONCE per danger-ride (re-arm needs a drop below
+            // HALF-warn), so a countered slide that re-crosses TELL_WARN while
+            // the groan is quiet used to ride in silence. Now an upward re-cross
+            // with tellArmed already false ticks — one short falling blip,
+            // quieter than the groan, "still hot" without re-warning the crash.
+            // Telemetry reads BEFORE the groan mutates tellArmed, so the first
+            // crossing still belongs to the groan.
+            {
+                const tellNow157 = vst.riskTell || 0
+                const loudNow157 = tellNow157 >= TELL_WARN
+                if (loudNow157 && !tellLoud157 && !tellArmed) {
+                    tellRecross157 += 1
+                    AC.playSweep(430, 250, 0.12, 'sawtooth', 0.03 + 0.03 * Math.min(tellNow157, 100) / 100)
+                }
+                tellLoud157 = loudNow157
+            }
             // #3941 slice 149 — THE STEEL GROANS: the cabinet's pre-crash voice.
             // One rising sweep per danger-ride as the tell crosses the warn line
             // (grind or stall — whoever gets there first); re-arm below half-warn
@@ -2499,6 +2555,7 @@ const GrindCityGame = () => {
             if ((vst.riskTell || 0) >= TELL_WARN && tellArmed) {
                 tellArmed = false
                 AC.playSweep(190, 560, 0.25, 'sawtooth', 0.05 + 0.05 * ((vst.riskTell || 0) / 100))
+                groans157 += 1   // slice 157 telemetry — the leg counts groans, never hears them
             } else if ((vst.riskTell || 0) <= TELL_WARN / 2) tellArmed = true
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
@@ -3298,10 +3355,21 @@ const GrindCityGame = () => {
             if (hud.simmer.current) {
                 const sm153 = st.dareSimmer || 0
                 if (st.dare > 0) {
-                    hud.simmer.current.textContent = sm153 >= 100
-                        ? `DARE +${st.dare} \u00b7 SIMMER CAPPED +100`
-                        : `DARE +${st.dare} \u00b7 SIMMER ${sm153}/100`
-                    hud.simmer.current.style.color = sm153 >= 100 ? '#ffb05e' : '#ff8a3d'
+                    // #3941 slice 157 — THE PAID PURSE SHOUTS ITS NUMBER (#5556
+                    // gap #3): at/over the pay floor (160 — mirrors sim.js's
+                    // DARE_PAY_FLOOR, the byte the settle pays by) the simmer
+                    // ladder stops whispering and the chip shouts the purse
+                    // itself: `DARE +<n>`. Below the floor the pending voice
+                    // stands byte-identical (slice 153/156). The paid color
+                    // rides the seal gold — the slot's hot green belongs to
+                    // the flash's dare third alone (slice-151 law, once).
+                    const paid157 = st.dare >= 160
+                    hud.simmer.current.textContent = paid157
+                        ? `DARE +${st.dare}`
+                        : sm153 >= 100
+                            ? `DARE +${st.dare} \u00b7 SIMMER CAPPED +100`
+                            : `DARE +${st.dare} \u00b7 SIMMER ${sm153}/100`
+                    hud.simmer.current.style.color = paid157 ? '#ffd166' : sm153 >= 100 ? '#ffb05e' : '#ff8a3d'
                     hud.simmer.current.style.opacity = '1'
                 } else hud.simmer.current.style.opacity = '0'
                 if (sm153 >= 100 && prevSm153 < 100 && screenRef.current === 'play') audioController.playSweep(660, 990, 0.12, 'triangle', 0.05)
@@ -3786,6 +3854,41 @@ const GrindCityGame = () => {
                     sim.air = false; sim.vy = 0; sim.airTrick = null
                     sim.grind = { ri, t: 0.001, vt: 1.6, bal, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
                     return true
+                },
+                // #3941 slice 157 QA: seat the live board ON a coping lip in a
+                // STALL at a held balance (drift 0 — the meter neither grows
+                // nor washes), so the drive reads the stall's own tell off the
+                // wire at a known closeness and the cabinet's comb has a live
+                // freeze to crackle over. Mirrors armTell's seat-for-seat shape
+                // (rt 0.5 = mid-rail; deckedge is y-constant, so the tell is
+                // round(min(1, |bal|/1.15) × the lip's percent) at any rt).
+                // DEV-only.
+                armStall: (id, bal = 0.5) => {
+                    const ri = RAILS.findIndex((r) => r.id === id)
+                    if (ri < 0 || sim.phase !== 'play') return false
+                    const r = RAILS[ri]
+                    sim.x = r.ax; sim.z = r.az; sim.y = r.ay + 0.02
+                    sim.air = false; sim.vy = 0; sim.airTrick = null
+                    sim.grind = null
+                    sim.stall = { ri, rt: 0.5, t: 0, bal, drift: 0, trickle: 0, side: 1 }
+                    return true
+                },
+                // #3941 slice 157 QA: groan + re-cross tick telemetry — reads
+                // since the last call (drains). The groan re-fires only on a
+                // re-arm below HALF-warn; an upward re-cross of TELL_WARN ticks
+                // while the groan is quiet. The leg counts voices, never hears
+                // them. DEV-only.
+                tellVoices: () => {
+                    const out = {
+                        groans: groans157,
+                        recrossTicks: tellRecross157,
+                        tell: (sim.grind || sim.stall) ? (sim.tell || 0) : 0,
+                        loud: tellLoud157,
+                        armed: tellArmed,
+                    }
+                    groans157 = 0
+                    tellRecross157 = 0
+                    return out
                 },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.

@@ -17829,6 +17829,77 @@ const WORDS62 = {
         && n156(cabMut156, "{screen === 'play' && (") === 1)
 }
 
+// ── #3941 slice 157 — THE FREEZE CRACKLES, THE GROAN ECHOES, THE PURSE SHOUTS (#5556) ──
+// Three cabinet-local tells, all presentation: sim.js stays byte-identical and
+// the wire is the only author. (1) THE STALL CRACKLES: a frozen board has no
+// grind fan, so a comb throws off the tail — one beat every STALL_COMB_S (3
+// sparks in the steel the sim already bit, steelOf(RAILS[sim.stall.ri]), + a
+// quiet playNoise crackle; deck steel adds a dust plume), tightened to
+// STALL_COMB_HOT_S at/over TELL_WARN with one extra hot streak per beat; no
+// carry between freezes (the else resets). Plaza never stalls → never fires.
+// (2) THE GROAN GETS A RE-CROSS: the slice-149 groan fires once per
+// danger-ride (re-arm needs ≤ HALF-warn); an upward TELL_WARN re-cross while
+// tellArmed is already false ticks one short falling blip — always quieter
+// than the groan (0.03+0.03·tell/100 < 0.05+0.05·tell/100). The telemetry
+// block reads the tell BEFORE the groan mutates tellArmed, so the first
+// crossing still belongs to the groan. Counters drain through tellVoices().
+// (3) THE PAID PURSE SHOUTS ITS NUMBER: at/over the pay floor (160 — mirrors
+// sim's DARE_PAY_FLOOR) the chip shouts `DARE +<n>` in the seal gold
+// (#ffd166 — NOT #6bff5e, which slice-151's law pins to the flash's dare
+// third alone); below the floor the pending voice stands byte-identical
+// (slice 153/156's SIMMER strings keep their counts). The slice-149 flare /
+// groan / re-arm strings each still stand exactly once — the comb and the
+// tick read the wire, they never duplicate a voice. RUN_V stays 12. ──
+{
+    const simRaw157 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw157 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut157 = MUT === 'combnohot'
+        ? cabRaw157.replace('hot157 ? STALL_COMB_HOT_S : STALL_COMB_S', 'STALL_COMB_S')
+        : MUT === 'tickalways'
+            ? cabRaw157.replace('loudNow157 && !tellLoud157 && !tellArmed', 'loudNow157')
+            : MUT === 'paidpending'
+                ? cabRaw157.replace('const paid157 = st.dare >= 160', 'const paid157 = false')
+                : MUT === 'groanmute157'
+                    ? cabRaw157.replace('groans157 += 1', ';')
+                    : cabRaw157
+    const n157 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 157 source and site — THE FREEZE CRACKLES, THE GROAN ECHOES, THE PURSE SHOUTS: the comb stands at ONE site (`if (vst.stall) {` once) with its two clocks declared once each (STALL_COMB_S 0.15, STALL_COMB_HOT_S 0.075), the beat gate `stallCombT157 -= worldDt84` once, the hot verdict `const hot157 = (vst.riskTell || 0) >= TELL_WARN` once, the period pick `hot157 ? STALL_COMB_HOT_S : STALL_COMB_S` once, the steel read=commit `steelOf(RAILS[sim.stall.ri])` once, the crackle pair `AC.playNoise(0.03, hot157 ? 0.013 : 0.008)` + `AC.playNoise(0.05, 0.017)` once each, and the no-carry reset `else stallCombT157 = 0` once; the re-cross telemetry reads the wire BEFORE the groan (`const tellNow157 = vst.riskTell || 0` once), ticks only the quiet re-cross (`loudNow157 && !tellLoud157 && !tellArmed` once) with the one falling blip `AC.playSweep(430, 250, 0.12, \'sawtooth\', 0.03 + 0.03 * Math.min(tellNow157, 100) / 100)` once (always under the groan\'s 0.05+0.05·tell/100), records the side `tellLoud157 = loudNow157` once, and counts `tellRecross157 += 1` once; the groan\'s counter `groans157 += 1` rides the slice-149 groan once and BOTH slice-149 strings still stand exactly once — flare `if ((vst.riskTell || 0) >= TELL_WARN) emit(` once, groan `>= TELL_WARN && tellArmed` once, re-arm `<= TELL_WARN / 2) tellArmed = true` once (the comb and the tick read the wire, they never duplicate a voice); the paid pill reads the wire once (`const paid157 = st.dare >= 160` — mirrors sim\'s DARE_PAY_FLOOR), the color line `paid157 ? \'#ffd166\' : sm153 >= 100 ? \'#ffb05e\' : \'#ff8a3d\'` once (the seal gold — #6bff5e stays the flash\'s alone, slice-151), while the pending voice keeps its slice-153 counts (SIMMER CAPPED +100 once, SIMMER ${sm153}/100 once); the QA hooks grow armStall (the seat `sim.stall = { ri, rt: 0.5, t: 0, bal, drift: 0, trickle: 0, side: 1 }` once) and tellVoices (the drain once); RUN_V stays 12 (additive, old packs read undefined → 0 / false)',
+        n157(cabMut157, 'let stallCombT157 = 0') === 1
+        && n157(cabMut157, 'const STALL_COMB_S = 0.15') === 1
+        && n157(cabMut157, 'const STALL_COMB_HOT_S = 0.075') === 1
+        && n157(cabMut157, 'if (vst.stall) {') === 1
+        && n157(cabMut157, 'stallCombT157 -= worldDt84') === 1
+        && n157(cabMut157, 'const hot157 = (vst.riskTell || 0) >= TELL_WARN') === 1
+        && n157(cabMut157, 'hot157 ? STALL_COMB_HOT_S : STALL_COMB_S') === 1
+        && n157(cabMut157, 'steelOf(RAILS[sim.stall.ri])') === 1
+        && n157(cabMut157, 'AC.playNoise(0.03, hot157 ? 0.013 : 0.008)') === 1
+        && n157(cabMut157, 'AC.playNoise(0.05, 0.017)') === 1
+        && n157(cabMut157, 'else stallCombT157 = 0') === 1
+        && n157(cabMut157, 'const tellNow157 = vst.riskTell || 0') === 1
+        && n157(cabMut157, 'loudNow157 && !tellLoud157 && !tellArmed') === 1
+        && n157(cabMut157, 'tellRecross157 += 1') === 1
+        && n157(cabMut157, "AC.playSweep(430, 250, 0.12, 'sawtooth', 0.03 + 0.03 * Math.min(tellNow157, 100) / 100)") === 1
+        && n157(cabMut157, 'tellLoud157 = loudNow157') === 1
+        && n157(cabMut157, 'groans157 += 1') === 1
+        && n157(cabMut157, 'let groans157 = 0') === 1
+        && n157(cabMut157, 'const paid157 = st.dare >= 160') === 1
+        && n157(cabMut157, "hud.simmer.current.style.color = paid157 ? '#ffd166' : sm153 >= 100 ? '#ffb05e' : '#ff8a3d'") === 1
+        && n157(cabMut157, 'SIMMER CAPPED +100') === 1
+        && n157(cabMut157, 'SIMMER ${sm153}/100') === 1
+        && n157(cabMut157, 'armStall: (id, bal = 0.5) => {') === 1
+        && n157(cabMut157, 'sim.stall = { ri, rt: 0.5, t: 0, bal, drift: 0, trickle: 0, side: 1 }') === 1
+        && n157(cabMut157, 'tellVoices: () => {') === 1
+        && n157(cabMut157, 'if ((vst.riskTell || 0) >= TELL_WARN) emit(') === 1
+        && n157(cabMut157, '>= TELL_WARN && tellArmed') === 1
+        && n157(cabMut157, '<= TELL_WARN / 2) tellArmed = true') === 1)
+
+    ok('#3941 slice 157 presentation by construction — sim.js never hears about the three tells (no stallCombT157/tellRecross157/groans157/paid157 locals, no armStall/tellVoices hooks — the sim\'s stall latch and tell are the ONLY authors), the paid pill reads the wire not a local mirror (`st.dare` is stateOf\'s own field), the comb reads the sim\'s own stall latch (`sim.stall.ri` — the same lookup the grind fan uses), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide (slice-151\'s slot, untouched)',
+        !/stallCombT157|tellRecross157|groans157|paid157|armStall|tellVoices/.test(simRaw157)
+        && RUN_V === 12
+        && n157(cabMut157, '#6bff5e') === 1)
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)

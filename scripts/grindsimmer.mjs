@@ -3,13 +3,16 @@
 // two DWELL-TIMED legs on the same armed seat (armTell deckedge @ bal 0.9 —
 // the tell stands at 82, the dare opens at 328): the SHORT ollie fires at
 // wire dwell 0.25 — the exit sizzle lands inside the FREE half-second, so the
-// kiss pays NO premium: the wire never leaves 328, the chip says
-// `DARE +328 · SIMMER 0/100` in cooking orange, the settle pays EXACTLY 328
+// kiss pays NO premium: the wire never leaves 328, the chip shouts
+// `DARE +328` in seal gold (slice 157: at/over the pay floor 160 the paid
+// purse shouts its number — the simmer ladder stops whispering), the settle
+// pays EXACTLY 328
 // and the flash names the kitchen `+328 · RAIL` — slice 156: with the kick
 // lit the same voice dresses as `+328 · KICK +2.18 · RAIL` (the kitchen
 // keeps its name; the kick speaks between the money and the name). The LONG
 // ollie fires at
-// dwell 3.1 — the chip has already sealed CAPPED (+100, amber) with margin —
+// dwell 3.1 — the chip already shouts `DARE +428` (slice 157: the paid form
+// owns the chip at/over 160 — the CAPPED seal rides the wire, not the chip) —
 // the exit sizzle is capped, the settle pays EXACTLY 428, the flash again
 // names RAIL. After each pop the in-page sampler owns the QUIET controller:
 // the re-latched second grind is steered by the signed wire bal (±0.1 deadband
@@ -133,8 +136,8 @@ const grade = (res) => {
         `settled=${settled} cashed=${out.cashed} armed=${armed.length} jump=${jump} lastW=${lastW} srcOk=${srcOk} smOk=${smOk} shape=${trig < 1 ? shortShape : longShape} chipOk=${chipOk} (${out.chips.length} chip samples${out.chips.length ? `, last="${out.chips[out.chips.length - 1].txt}"` : ''}) flashOk=${flashOk} ${out.flashes.length ? `flash="${out.flashes[out.flashes.length - 1].txt}"` : 'no flash'}`)
 }
 
-grade(await leg(0.25, 328, 'DARE +328 · SIMMER 0/100', '#ff8a3d', '+328 · RAIL'))
-grade(await leg(3.1, 428, 'DARE +428 · SIMMER CAPPED +100', '#ffb05e', '+428 · RAIL'))
+grade(await leg(0.25, 328, 'DARE +328', '#ffd166', '+328 · RAIL'))
+grade(await leg(3.1, 428, 'DARE +428', '#ffd166', '+428 · RAIL'))
 
 r.check('the live page threw no errors across both simmer legs', errors.length === 0, errors.slice(0, 3).join(' | '))
 
