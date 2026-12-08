@@ -709,14 +709,42 @@ const LemGame = () => {
                             ctx.fillRect(px + 1, py, 1, 3); ctx.fillRect(px + 5, py, 1, 4); ctx.fillRect(px + 7, py, 1, 3)
                         }
                     } else {
-                        // steel = unbreakable rock: the dark cool bedrock the dirt
-                        // sits on (and the plug the bomb cannot open). Variegated
-                        // stone, not a metal road.
+                        // #5483 steel = unbreakable rock: the dark cool bedrock the
+                        // dirt sits on (and the plug the bomb cannot open). It got
+                        // the flat-fill + one-speck treatment while dirt earned the
+                        // full material language (#4485/#5077), so the mass the
+                        // whole level rests on read as paint. Same language now,
+                        // in the cool grays: row-keyed strata bands, depth
+                        // darkening from the surfY scan (light dies in rock), 2px
+                        // dark rims on exposed sides/bottom so a bedrock cliff
+                        // face reads against sky or water, and three flecks per
+                        // tile from two independent hashes — column, row, size and
+                        // shade all vary. Pure function of (x, y, grid): replays
+                        // and lite captures paint identically.
                         ctx.fillStyle = '#5d6b78'; ctx.fillRect(px, py, TS, TS)
+                        const q = (v, n) => ((v % n) + n) % n
+                        const r = x * 5407 + y * 9227
+                        const s = x * 11719 + y * 7393
+                        if (q(y * 29 + 7, 11) < 2) { ctx.fillStyle = '#454f59'; ctx.fillRect(px, py + 5, TS, 2) }
+                        if (q(y * 13 + 3, 9) < 2) { ctx.fillStyle = '#6a7983'; ctx.fillRect(px, py + 1, TS, 1) }
+                        const dep = y - surfY[x]
+                        if (dep > 1) {
+                            ctx.fillStyle = `rgba(8,14,22,${Math.min(0.3, (dep - 1) * 0.04).toFixed(2)})`
+                            ctx.fillRect(px, py, TS, TS)
+                        }
+                        const airAt = (gx, gy) => gx >= 0 && gx < W && gy >= 0 && gy < H && gs.grid[gy * W + gx] === 0
+                        if (airAt(x - 1, y)) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px, py, 2, TS) }
+                        if (airAt(x + 1, y)) { ctx.fillStyle = '#3a444e'; ctx.fillRect(px + TS - 2, py, 2, TS) }
+                        if (airAt(x, y + 1)) { ctx.fillStyle = '#333d46'; ctx.fillRect(px, py + TS - 2, TS, 2) }
+                        ctx.fillStyle = q(r, 2) ? '#6a7983' : '#454f59'
+                        ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
+                        ctx.fillStyle = q(s, 2) ? '#454f59' : '#6a7983'
+                        ctx.fillRect(px + 1 + q(s, 6), py + 1 + q(s >> 3, 6), 2, 1)
+                        if (q(r ^ s, 4) === 0) {
+                            ctx.fillStyle = '#8b98a2'
+                            ctx.fillRect(px + q(s >> 2, TS), py + q(r >> 2, TS), 1, 1)
+                        }
                         if (y > 0 && gs.grid[(y - 1) * W + x] !== STEEL) { ctx.fillStyle = '#8b98a2'; ctx.fillRect(px, py, TS, 2) }
-                        const r = speck(x, y)
-                        if (r > 0.5) { ctx.fillStyle = '#6a7983'; ctx.fillRect(px + 1 + Math.floor(r * 4), py + 2 + Math.floor(r * 3), 2, 2) }
-                        else if (r < 0.22) { ctx.fillStyle = '#454f59'; ctx.fillRect(px + 1 + Math.floor(r * 26), py + 3 + Math.floor(r * 6), 2, 1) }
                     }
                 }
             }
