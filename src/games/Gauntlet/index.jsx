@@ -917,6 +917,19 @@ const GauntletGame = () => {
                 if (d.t < 18) { ctx.globalAlpha = 1 - d.t / 18; ctx.fillStyle = d.t % 2 ? '#9a94a8' : '#6f6a80'; ctx.fillRect(sx(d.x), sy(d.y), 2, 2); ctx.globalAlpha = 1 }
             }
             while (debris.length && debris[0].t >= 18) debris.shift()
+            // the torch's pool: a soft additive warm glow centered on the
+            // hero. Per-cell wall/floor brightness alone reads as a dark void
+            // with one lit brick — the pool makes the flame read as a flame.
+            // Drawn over the world and the entities, under the vignette.
+            const pool = ctx.createRadialGradient(hx, hy, 6, hx, hy, 118)
+            pool.addColorStop(0, 'rgba(255,205,130,0.38)')
+            pool.addColorStop(0.45, 'rgba(255,150,70,0.16)')
+            pool.addColorStop(1, 'rgba(255,110,50,0)')
+            ctx.save()
+            ctx.globalCompositeOperation = 'lighter'
+            ctx.fillStyle = pool
+            ctx.fillRect(0, 0, VW, VH)
+            ctx.restore()
             const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.34, VW / 2, VH / 2, VH * 0.72)
             vg.addColorStop(0, 'rgba(0,0,0,0)')
             vg.addColorStop(1, 'rgba(0,0,0,0.62)')
