@@ -290,6 +290,37 @@ try {
   }
   r.check('ding: a quiet look does not re-chime', (await dingCount()) === 1, `dings=${await dingCount()}`)
 
+  // ── #5580 the band's stats column at phone widths ──────────────────────────
+  // The room name gives way; Score/Turns — the number the player steers by —
+  // never clips. Narrow the pane, read the band's geometry, restore. The old
+  // single-node band clipped the stats column here; the split band must not.
+  {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await sleep(250)
+    const band = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="zork-status"]')
+      if (!el) return null
+      const spans = el.querySelectorAll(':scope > span')
+      const stats = spans.length >= 2 ? spans[spans.length - 1] : null
+      const sr = stats ? stats.getBoundingClientRect() : null
+      const br = el.getBoundingClientRect()
+      return {
+        text: el.textContent || '',
+        split: spans.length >= 2,
+        statsFits: !!sr && sr.width > 0 && sr.right <= br.right + 1 && sr.left >= br.left - 1,
+        noOverflow: el.scrollWidth <= el.clientWidth + 1,
+      }
+    })
+    r.check('#5580: the band still carries Score at phone width',
+      !!band && /Score:/.test(band.text), JSON.stringify(band && band.text))
+    r.check('#5580: the band splits into room + stats spans',
+      !!band && band.split, 'no span split under [data-testid=zork-status]')
+    r.check('#5580: the stats column is fully visible at phone width',
+      !!band && band.statsFits && band.noOverflow, JSON.stringify(band))
+    await page.setViewportSize({ width: 800, height: 600 })
+    await sleep(150)
+  }
+
   // 1 ─ the affordance itself, in the DOM, clickable by a person.
   const hasButton = await page.evaluate(() => {
     const btns = [...document.querySelectorAll('button')]

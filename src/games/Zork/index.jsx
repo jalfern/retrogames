@@ -765,6 +765,12 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
   // scanlines. All CSS, all original; the prose layout and every testid are
   // untouched, and the pill/strip anchoring (the #1663/#2876 laws) still rides
   // the screen container exactly as before.
+
+  // #5580: where the status band splits into room + stats — the first
+  // "Score:" in the line. -1 until the story paints the band (the pre-paint
+  // placeholder carries no stats), so the band renders as one text node then.
+  const statusSplitAt = (statusText || '').indexOf('Score:')
+
   return (
     <div className="fixed inset-0 flex items-center justify-center p-2 sm:p-4"
          style={{ background: 'radial-gradient(ellipse at 50% 45%, #101010 0%, #000000 78%)' }}
@@ -787,12 +793,23 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             #4889 item 3: on a room change the band hard-inverts for one blink —
             the terminal's own gesture that the line is new. No fade: 1980 glass
             cuts. data-flash carries the state for the browser probes. */}
+        {/* #5580: the band splits at "Score:" into room + stats. At phone
+            widths the room name gives way (overflow-hidden, no ellipsis —
+            the terminal clips, it does not prettify) and the Score/Turns
+            column — the one number the player steers by — stays whole.
+            Wide panes render byte-identical: same text nodes, same two
+            spaces, same single line. */}
         <div data-testid="zork-status" data-flash={bandFlash ? 'on' : 'off'}
-             className="shrink-0 px-4 py-0.5 select-none whitespace-pre overflow-hidden"
+             className={`shrink-0 px-4 py-0.5 select-none whitespace-pre ${statusSplitAt >= 0 ? 'flex' : 'overflow-hidden'}`}
              style={bandFlash
                ? { background: '#050505', color: ph.core, textShadow: `0 0 5px rgba(${ph.rgb}, 0.5)` }
                : { background: ph.core, color: '#000', textShadow: 'none' }}>
-          {statusText || '\u00A0'}
+          {statusSplitAt >= 0 ? (
+            <>
+              <span className="min-w-0 overflow-hidden">{statusText.slice(0, statusSplitAt)}</span>
+              <span className="shrink-0">{statusText.slice(statusSplitAt)}</span>
+            </>
+          ) : (statusText || '\u00A0')}
         </div>
 
         {/* Terminal output — #3962: the transcript rides the BOTTOM of the pane
