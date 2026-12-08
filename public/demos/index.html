@@ -38,6 +38,15 @@
     display: flex; justify-content: space-between; font-size: 8px; letter-spacing: .3em; color: var(--dim); }
   .play { color: var(--amber); opacity: 0; transform: translateY(-2px); transition: all .2s ease; }
   a.card:hover .play { opacity: 1; transform: none; }
+  /* model-test groups (#5449): a labeled block of cards from one test, and a
+     chip naming the model that built each card — at a glance, not fine print. */
+  .grouplabel { margin: 44px 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .34em; color: #e5e7eb; }
+  .grouplabel .gl-sub { display: block; margin-top: 7px; font-size: 8px; font-weight: 400; letter-spacing: .22em; color: var(--dim); }
+  .mchip { display: inline-block; margin-left: 9px; padding: 2px 8px; font-size: 8px; font-weight: 700;
+    letter-spacing: .26em; border: 1px solid; border-radius: 999px; }
+  .m-inkling { color: #4dffb8; border-color: rgba(77, 255, 184, .45); }
+  .m-qwen4 { color: #ffb347; border-color: rgba(255, 179, 71, .45); }
+  .m-flash { color: #66b3ff; border-color: rgba(102, 179, 255, .45); }
   .more { margin-top: 26px; font-size: 9px; letter-spacing: .4em; color: var(--dim); }
   footer { margin-top: 44px; font-size: 9px; letter-spacing: .4em; color: var(--dim); text-align: center; }
   footer a { color: var(--green); text-decoration: none; }
@@ -459,20 +468,6 @@
     <div class="meta"><span>WEBGL2 · VOLUMETRIC AURORA + ICE REFLECTION · TAP-TO-RIPPLE</span><span>2026-12-01</span></div>
   </a>
 
-  <a class="card" id="citywalk-qwen4" style="margin-top:18px">
-    <div class="row">
-      <span class="name">CITY WALK</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A dusk stroll through a European old town drawn entirely in
-      boiling pen-and-ink line art on paper: hatched sky, lit windows, iron lamps
-      with warm halos, cobbled courses, plaza fountains, and a church tower ahead
-      the whole walk. Pigeons scatter when you tap; passers-by brush past and spook
-      them; hold to stop, drag to look, tap for the pigeons — synthesized
-      footsteps and a distant bell on first tap.</p>
-    <div class="meta"><span>CANVAS 2D · LINE ART · BOILING STROKES</span><span>2026-12-06</span></div>
-  </a>
-
   <a class="card" id="cranes" style="margin-top:18px">
     <div class="row">
       <span class="name">ORIZURU</span>
@@ -539,9 +534,42 @@
     <div class="meta"><span>CANVAS 2D · AGING PRINT · RING THE BELL</span><span>2026-12-05</span></div>
   </a>
 
+  <!-- ── MODEL TEST · ROUND 1 — CITY WALK ──────────────────────────────
+       Jon ran one one-line brief past three models (#5449). The group is
+       labeled and contiguous; each card wears its model's chip. A lane
+       adding a model-test card joins its round's group, chip and all. -->
+  <p class="grouplabel">MODEL TEST · ROUND 1 — CITY WALK
+    <span class="gl-sub">ONE ONE-LINE BRIEF · THREE MODELS — INKLING #5276 · QWEN4 #5277 · FLASH-NEXT #5278</span></p>
+
+  <a class="card" id="citywalk-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY WALK · LINE ART <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A solitary walker moves through a line-art European street at dusk — layered
+      parallax skyline with campanile, dome and chimneys behind the foreground shophouses, bunting
+      strung overhead, lampposts glowing at the curb, paper-grain sky with a haloed moon. Drag to
+      look around, tap (or Space) to startle the pigeons, M to mute; the bell rings on its own.</p>
+    <div class="meta"><span>CANVAS 2D · SIDE-SCROLLING · LINE ART</span><span>2026-12-07</span></div>
+  </a>
+
+  <a class="card" id="citywalk-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY WALK <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A dusk stroll through a European old town drawn entirely in
+      boiling pen-and-ink line art on paper: hatched sky, lit windows, iron lamps
+      with warm halos, cobbled courses, plaza fountains, and a church tower ahead
+      the whole walk. Pigeons scatter when you tap; passers-by brush past and spook
+      them; hold to stop, drag to look, tap for the pigeons — synthesized
+      footsteps and a distant bell on first tap.</p>
+    <div class="meta"><span>CANVAS 2D · LINE ART · BOILING STROKES</span><span>2026-12-06</span></div>
+  </a>
+
   <a class="card" id="citywalk-flash" style="margin-top:18px">
     <div class="row">
-      <span class="name">INKSTADT</span>
+      <span class="name">INKSTADT <span class="mchip m-flash" title="Qwen3.8-Flash-Next-oQ4e-mtp · house model">FLASH</span></span>
       <span class="play">OPEN ▸</span>
     </div>
     <p class="desc">A walk through a European old town, drawn live in pen and ink: a first-person
@@ -552,9 +580,28 @@
     <div class="meta"><span>CANVAS 2D · FIRST-PERSON LINE ART · SYNTH AUDIO</span><span>2026-12-07</span></div>
   </a>
 
+  <p class="grouplabel">MODEL TEST · ROUND 2 — CITY SKETCH
+    <span class="gl-sub">TRUE 3D · LINE-DRAWN RENDERING — INKLING #5444 · QWEN4 #5445 (PENDING) · FLASH-NEXT #5446</span></p>
+
+  <a class="card" id="citysketch-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY SKETCH · 3D LINE ART <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A true-3D first-person walk down a line-drawn European boulevard — hatched
+      gabled facades, cobbled street, cathedral and clock tower, lamps, smoke, birds and a low
+      sun over the boulevard gap. Drag to look around; WASD/arrows walk; M mutes the synthesized
+      bell and birdsong.</p>
+    <div class="meta"><span>CANVAS 2D · TRUE-3D LINE ART · SYNTH AUDIO</span><span>2026-12-07</span></div>
+  </a>
+
+  <!-- #5445 SLOT — citysketch-qwen4 is unshipped: when it lands, its card
+       goes HERE (between citysketch-inkling and citysketch-flash), wearing
+       <span class="mchip m-qwen4">QWEN4</span>, with its href wiring and its
+       DEMO_INDEX entry — and drop "(PENDING)" from the round's sub-line. -->
   <a class="card" id="citysketch-flash" style="margin-top:18px">
     <div class="row">
-      <span class="name">CITY SKETCH</span>
+      <span class="name">CITY SKETCH <span class="mchip m-flash" title="Qwen3.8-Flash-Next-oQ4e-mtp · house model">FLASH</span></span>
       <span class="play">OPEN ▸</span>
     </div>
     <p class="desc">Round 2 of the city-walk test — this time it is real 3D. Walk through a
@@ -565,30 +612,6 @@
       WASD / arrows or tap to walk, drag to look. Zero libraries; synthesized bells, footfalls
       and birdsong.</p>
     <div class="meta"><span>WEBGL2 · TRUE 3D NPR · SYNTH AUDIO</span><span>2026-12-08</span></div>
-  </a>
-
-  <a class="card" id="citywalk-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">CITY WALK · LINE ART</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A solitary walker moves through a line-art European street at dusk — layered
-      parallax skyline with campanile, dome and chimneys behind the foreground shophouses, bunting
-      strung overhead, lampposts glowing at the curb, paper-grain sky with a haloed moon. Drag to
-      look around, tap (or Space) to startle the pigeons, M to mute; the bell rings on its own.</p>
-    <div class="meta"><span>CANVAS 2D · SIDE-SCROLLING · LINE ART</span><span>2026-12-07</span></div>
-  </a>
-
-  <a class="card" id="citysketch-inkling" style="margin-top:18px">
-    <div class="row">
-      <span class="name">CITY SKETCH · 3D LINE ART</span>
-      <span class="play">OPEN ▸</span>
-    </div>
-    <p class="desc">A true-3D first-person walk down a line-drawn European boulevard — hatched
-      gabled facades, cobbled street, cathedral and clock tower, lamps, smoke, birds and a low
-      sun over the boulevard gap. Drag to look around; WASD/arrows walk; M mutes the synthesized
-      bell and birdsong.</p>
-    <div class="meta"><span>CANVAS 2D · TRUE-3D LINE ART · SYNTH AUDIO</span><span>2026-12-07</span></div>
   </a>
 
   <p class="more">MORE DEMOS COMING SOON</p>
@@ -681,14 +704,16 @@ window.DEMO_INDEX = { demos: [
   { el: 'bonsai', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [3763], span: '~2 h', assist: 'guided' },
   { el: 'nightmarket', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~1 h', assist: 'solo' },
   { el: 'aurora', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~1 h', assist: 'solo' },
-  { el: 'citywalk-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5277], span: '~1 h', assist: 'solo' },
   { el: 'cranes', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~1 h', assist: 'solo' },
   { el: 'koi-neon', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~2 h', assist: 'solo' },
   { el: 'pelican-boardwalk', issues: [4968], span: '~2 h', assist: 'solo' },
-  { el: 'citywalk-flash', issues: [5278], span: '~2 h', assist: 'solo' },
-  { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
+  // model test round 1 — CITY WALK (#5449): inkling · qwen4 · flash, in card order
   { el: 'citywalk-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5276], span: '~1 h', assist: 'solo' },
+  { el: 'citywalk-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5277], span: '~1 h', assist: 'solo' },
+  { el: 'citywalk-flash', issues: [5278], span: '~2 h', assist: 'solo' },
+  // model test round 2 — CITY SKETCH (#5449): inkling · flash; qwen4 (#5445) joins when it ships
   { el: 'citysketch-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5444], span: '~1 h', assist: 'solo' },
+  { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>
