@@ -187,15 +187,25 @@ export const WP_SPIN = WP.slice(0, 4).concat([
 // #3941 slice 152 — the DARE route's ride-out. The hunt line itself is a GATE,
 // not waypoints: the press lives at the spawn crest (the deck band under the
 // coping), before any leg can be reached, so this table is only what the board
-// does AFTER the dare cashes — a plaza cruise south of every rail line and
-// west of the trench band, touring the open floor until the loop's own clock
-// (RUN_TIME) ends the ride. Three legs, no letters, no speed-hungry face: the
+// does AFTER the dare cashes — a CLOSED plaza circuit: across the middle to
+// the west plaza, south down the west corridor (x ≈ -8, flat to z = 8 where
+// the quarterpipe face begins, 3.5+ m west of the trench lip), a gentle east
+// arc onto the open south floor (the chord clears the drain's SW corner by
+// ~1.5), east along the floor, and home north through the east corridor — the
+// hinge at (17, 12) turns the board LEFT (north), so the corner-cut arc bulges
+// EAST, away from the 13.5 lip, and the return chord runs x ≈ 15-17 past the
+// stair face (15.5) and the ledge (15.7). Toured lap after lap until the
+// loop's own clock (RUN_TIME) ends the ride. Rails never block the ground (the
+// latch wants dy ≤ 0.42 and the plaza lip stands 0.72 up), so the rail-line
+// crossing is plain skate. Five legs, no letters, no speed-hungry face: the
 // ride-out never promises a word the plaza cannot pay. v0–v11 never read this
 // table: the pins and every prior law hold by construction.
 export const WP_DARE = [
-    { x: 8, z: -16, r: 3.0 },     // southeast across the open plaza
-    { x: -6, z: -10, r: 3.5 },    // the plaza's middle — no rail, no trench
-    { x: -2, z: 12, r: 5.0 },     // the classic cruise tail, south of the drain
+    { x: 10, z: -16, r: 3.5 },    // the plaza's middle — no rail, no trench
+    { x: -8, z: -11, r: 4.0 },    // the west plaza, clear of K2 and the halfpipe
+    { x: -8, z: 7, r: 4.0 },      // the west corridor's south end — flat, west of the lip
+    { x: -4.5, z: 13, r: 2.5 },   // the south floor's west end — east of the QP fade
+    { x: 17, z: 12, r: 3.5 },     // the east bank — the circuit's return hinge
 ]
 
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
@@ -264,10 +274,13 @@ function botInner(st, bot) {
     if (bot.v === 12) {
         bot.wasAir = st.air
         if (bot.dareDone) {
-            // the ride-out: cruise the open plaza (WP_DARE — no rail, no trench)
+            // the ride-out: tour the CLOSED plaza circuit (WP_DARE — no rail, no
+            // trench). Arrival at the last waypoint (the east bank) resets the
+            // table to leg 0 — laps repeat until the loop's own clock ends the
+            // ride, so the board never coasts straight into a wall and freezes.
             if (bot.i < WP_DARE.length) {
                 const w = WP_DARE[bot.i]
-                if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) bot.i++
+                if (Math.hypot(st.x - w.x, st.z - w.z) < w.r) { bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }
                 const err = wrap(Math.atan2(w.z - st.z, w.x - st.x) - st.heading)
                 const s = Math.max(-1, Math.min(1, err * 2.6))
                 if (s > 0.12) pad.right = true
