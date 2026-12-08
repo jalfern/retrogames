@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CITY SKETCH — a European old town, pen and ink</title>
+<meta name="description" content="A first-person walk through a European old town, rendered live in pen and ink — true 3D geometry, hand-drawn look." />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #141210; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
+  .caption {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 6; pointer-events: none; color: #f6eedd; text-shadow: 0 1px 0 rgba(20,16,12,.55);
+    user-select: none;
+  }
+  .caption .name { font-size: 10px; font-weight: 800; letter-spacing: .32em; }
+  .caption .sub { font-size: 8px; letter-spacing: .22em; opacity: .75; margin-top: 3px; }
+  .caption .hint { font-size: 8px; letter-spacing: .14em; opacity: .8; margin-top: 6px;
+    transition: opacity 1.2s ease; }
+  .caption.faded .hint { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="paper"></canvas>
+<div class="caption" id="hud">
+  <div class="name">CITY SKETCH</div>
+  <div class="sub">A EUROPEAN OLD TOWN · PEN AND INK</div>
+  <div class="hint">DRAG TO LOOK · WASD TO WALK · M SOUND</div>
+</div>
+<script>
+(function () {
+  'use strict'
+
+  // ------------------------- utilities -------------------------
+  const TAU = Math.PI * 2
+  function mulberry(seed) {
+    let a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+  const lerp = (a, b, t) => a + (b - a) * t
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+  const wrap = (z) => { const m = ((z % LOOP) + LOOP) % LOOP; return m < 0 ? m + LOOP : m }
+
+  // ------------------------- config / palette -------------------------
+  const LOOP = 400               // boulevard length (m)
+  const ROAD_X = 6               // road half-width (m)
+  const SKY_TOP = '#e9ddc8'
+  const SKY_HOR = '#f3ecdd'
+  const PAPER = '#f4efe3'
+  const INK = '#2a2320'
+  const ROAD_FILL = '#b8a37e'
+  const SIDEWALK = '#e0d3b2'
+  const HAZE_DIST = 118
+
+  const PLASTERS = ['#efe3c9', '#e6d3ae', '#f1dfc2', '#e0cfae', '#f0e6d0', '#e3d2bd', '#e8c9b0', '#e2d6b8', '#f3e3d3']
+  const ROOFS = ['#a15b39', '#8f4f2e', '#b37147', '#7e4a2f']
+
+  // ------------------------- canvas -------------------------
+  const canvas = document.getElementById('paper')
+  const ctx = canvas.getContext('2d')
+  let W = 0, H = 0, DPR = 1
+
+  // ------------------------- world -------------------------
+  const rng = mulberry(20261207)
+  const buildings = []
+  const lamps = []
+  const smoke = []
+
+  function addBuilding(o) { buildings.push(o) }
+
+  function seedWorld() {
+    // Left side (x < 0): the boulevard's west row. Right side (x > 0): east row.
+    for (let z = -20; z < LOOP + 60; z += 13 + rng() * 6) {
+      const side = (buildings.length % 2 === 0) ? -1 : 1
+      // keep a small gap at the market square (z 130..170) and the cathedral (z 228..252)
+      if ((z > 130 && z < 175) || (z > 226 && z < 254)) continue
+      const front = ROAD_X + 0.8 + rng() * 1.4        // distance from road edge
+      const depth = 5 + rng() * 6
+      const bw = 8 + rng() * 5                        // z-width
+      const h = 9 + rng() * 9
+      const gable = rng() < 0.55 ? 'steps' : rng() < 0.72 ? 'peak' : 'flat'
+      const plaster = PLASTERS[(rng() * PLASTERS.length) | 0]
+      const roof = ROOFS[(rng() * ROOFS.length) | 0]
+      const winRows = 2 + (rng() * 2 | 0)
+      const winCols = 2 + (rng() * 2 | 0)
+      const awning = rng() < 0.42
+      const corners = side < 0
+        ? { x0: -(front + depth), x1: -front }
+        : { x0: front, x1: front + depth }
+      const b = {
+        x0: corners.x0, x1: corners.x1, z0: z, z1: z + bw, h, gable,
+        plaster, roof, winRows, winCols, awning, side: corners.x0 < 0 ? 'left' : 'right',
+        seed: (rng() * 1e6) | 0, corner: rng() < 0.22,
+        tower: rng() < 0.10
+      }
+      addBuilding(b)
+      if (rng() < 0.5) smoke.push({ x: (b.x0 + b.x1) / 2, y: b.h - 0.4, z: lerp(b.z0, b.z1, 0.3 + rng() * 0.4), seed: rng() * 100 })
+      if (b.corner) lamps.push({ x: side < 0 ? -(ROAD_X + 0.55) : ROAD_X + 0.55, z: lerp(b.z0, b.z1, 0.5) })
+    }
+
+    // Clock tower — east row at the market square (z ~ 150)
+    addBuilding({
+      x0: ROAD_X + 1.2, x1: ROAD_X + 7.4, z0: 152, z1: 162, h: 22, gable: 'flat',
+      plaster: '#f0e4c8', roof: '#8f4f2e', winRows: 6, winCols: 3, awning: false,
+      side: 'right', seed: 91017, corner: true, special: 'clock'
+    })
+    // Cathedral — west row near z 240, a landmark anchor
+    addBuilding({
+      x0: -(ROAD_X + 1.5 + 11), x1: -(ROAD_X + 1.5), z0: 230, z1: 250, h: 27, gable: 'flat',
+      plaster: '#e8ddc8', roof: '#5d5348', winRows: 4, winCols: 5, awning: false,
+      side: 'left', seed: 77031, corner: true, special: 'cathedral'
+    })
+
+    // Lamps along both curbs every ~28 m
+    for (let z = 6; z < LOOP; z += 27) {
+      lamps.push({ x: -(ROAD_X + 0.55), z })
+      lamps.push({ x: ROAD_X + 0.55, z: z + 13 })
+    }
+
+    // Corner pennants on a few tall houses
+    for (let i = 0; i < buildings.length; i += 5) {
+      const b = buildings[i]
+      b.flag = { pole: b.h + (b.gable === 'peak' ? 1.6 : b.gable === 'steps' ? 1.9 : 1.1), seed: b.seed }
+    }
+  }
+
+  seedWorld()
+
+  // ------------------------- camera & state -------------------------
+  const cam = { x: 0, y: 1.72, z: 4, yaw: 0.0, pitch: 0.045 }
+  const input = {
+    dragging: false, lastX: 0, lastY: 0,
+    keys: {}, autoWalk: !/[?&]walk=0/.test(location.search), walkSpeed: 1
+  }
+  const state = { frames: 0, t: 0, pos: 4, paused: false }
+  const WALK = 1.12  // m/s
+
+  // ------------------------- audio -------------------------
+  let actx = null, audioOn = true
+  function initAudio() {
+    if (actx || !audioOn) return
+    try { actx = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { return }
+  }
+  function bell(vol, freq, decay) {
+    if (!actx || !audioOn) return
+    var t = actx.currentTime
+    for (var i = 0; i < 2; i++) {
+      var o = actx.createOscillator(), g = actx.createGain()
+      o.type = 'sine'; o.frequency.value = freq * (i === 0 ? 1 : 2.01)
+      g.gain.setValueAtTime(vol * (i === 0 ? 1 : 0.45), t)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+      o.connect(g); g.connect(actx.destination)
+      o.start(t); o.stop(t + decay + 0.05)
+    }
+  }
+  function bird() {
+    if (!actx || !audioOn) return
+    var t = actx.currentTime + 0.02
+    var f0 = 3200 + Math.random() * 1200
+    var o = actx.createOscillator(), g = actx.createGain()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(f0, t)
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.5, t + 0.08)
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.9, t + 0.16)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.055, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+    o.connect(g); g.connect(actx.destination)
+    o.start(t); o.stop(t + 0.22)
+  }
+  function chirpRepeat() {
+    if (!actx || !audioOn) return
+    bird()
+    if (Math.random() < 0.6) setTimeout(bird, 140 + Math.random() * 180)
+  }
+
+  // ------------------------- projection -------------------------
+  const NEAR = 0.35
+  function wrapZ(z) {
+    let d = z - cam.z
+    if (d > LOOP / 2) d -= LOOP
+    if (d < -LOOP / 2) d += LOOP
+    return d
+  }
+  function project(px, py, pz, view) {
+    const dx = px - cam.x, dy = py - cam.y, dz = wrapZ(pz)
+    const ca = Math.cos(cam.yaw), sa = Math.sin(cam.yaw)
+    const rx = dx * ca - dz * sa
+    const rf = dx * sa + dz * ca
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch)
+    const ry = dy * cp - rf * sp
+    const rv = dy * sp + rf * cp
+    if (rv < NEAR) return null
+    const f = view.f / rv
+    return { x: view.cx + rx * f / rv, y: view.cy - ry * f / rv, s: f / rv, rf: rv }
+  }
+  // Clip polygon (view-space pts {x,y,rf}) against rv >= NEAR
+  function clipNear(pts) {
+    const out = []
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length]
+      const aIn = a.rf >= NEAR, bIn = b.rf >= NEAR
+      if (aIn) out.push(a)
+      if (aIn !== bIn) {
+        const t = (NEAR - a.rf) / (b.rf - a.rf)
+        out.push({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), rf: NEAR })
+      }
+    }
+    return out
+  }
+  function toView(px, py, pz) {
+    const dx = px - cam.x, dy = py - cam.y, dz = wrapZ(pz)
+    const ca = Math.cos(cam.yaw), sa = Math.sin(cam.yaw)
+    const rx = dx * ca - dz * sa
+    const rf = dx * sa + dz * ca
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch)
+    const ry = dy * cp - rf * sp
+    const rv = dy * sp + rf * cp
+    return { x: rx, y: ry, rf: rv }
+  }
+  function screenPoly(viewPts, view) {
+    const clipped = clipNear(viewPts)
+    if (clipped.length < 3) return null
+    const f = view.f
+    const out = []
+    for (const p of clipped) {
+      out.push({ x: view.cx + p.x * f / p.rf, y: view.cy - p.y * f / p.rf, s: f / p.rf, rf: p.rf })
+    }
+    // reject degenerate polygons (< 0.5 px^2 or off-screen)
+    let area = 0, minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9
+    for (let i = 0; i < out.length; i++) {
+      const a = out[i], b = out[(i + 1) % out.length]
+      area += a.x * b.y - b.x * a.y
+      minx = Math.min(minx, a.x); miny = Math.min(miny, a.y)
+      maxx = Math.max(maxx, a.x); maxy = Math.max(maxy, a.y)
+    }
+    area = Math.abs(area) / 2
+    if (area < 0.7) return null
+    return { pts: out, area, minx, miny, maxx, maxy, rf: averageRf(out) }
+  }
+  function averageRf(pts) { let s = 0; for (const p of pts) s += p.rf; return s / pts.length }
+
+  // ------------------------- ink strokes -------------------------
+  const boilTime = () => Math.floor(state.t * 7)
+  function strokeLine(pts, { lw = 1.4, ink = true, jitter = 1, seed = 1, alpha = 1 } = {}) {
+    if (pts.length < 2) return
+    const boil = boilTime()
+    ctx.save()
+    ctx.strokeStyle = INK
+    ctx.globalAlpha = alpha
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = lw
+    // second pass: faint offset copy (hand-drawn feel)
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.globalAlpha = alpha * (pass === 0 ? 1 : 0.35)
+      ctx.lineWidth = pass === 0 ? lw : Math.max(0.6, lw * 0.55)
+      ctx.beginPath()
+      const off = pass === 0 ? 0 : 0.85
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]
+        const n = Math.sin((seed + i * 7.3 + boil * 0.913) * 1.7) * jitter * 0.55
+        const x = p.x + n * Math.cos(p.rf || i) + off * (pass === 0 ? 0 : 1)
+        const y = p.y + n * Math.sin((seed + i * 5.1) * 1.3) + (pass === 0 ? 0 : off)
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  // ------------------------- drawing helpers -------------------------
+  function paperFill() {
+    // static paper texture, baked offscreen once per size
+    const key = W + 'x' + H
+    if (paperCache.key !== key) {
+      const off = document.createElement('canvas')
+      off.width = W; off.height = H
+      const o = off.getContext('2d')
+      o.fillStyle = PAPER
+      o.fillRect(0, 0, W, H)
+      // vertical fibre streaks
+      o.strokeStyle = 'rgba(90,72,50,0.045)'
+      o.lineWidth = 1
+      for (let i = 0; i < 90; i++) {
+        const x = hash(i * 3.3) * W
+        o.beginPath()
+        o.moveTo(x, -20)
+        o.lineTo(x + (hash(i * 9.1) - 0.5) * 60, H + 20)
+        o.stroke()
+      }
+      // specks
+      for (let i = 0; i < 260; i++) {
+        const x = hash(i * 1.7 + 4) * W
+        const y = hash(i * 2.9 + 8) * H
+        o.fillStyle = 'rgba(60,48,36,' + (0.05 + hash(i) * 0.05) + ')'
+        o.fillRect(x, y, 1.2, 1.2)
+      }
+      paperCache.canvas = off; paperCache.key = key
+    }
+    ctx.drawImage(paperCache.canvas, 0, 0)
+  }
+  const paperCache = { canvas: null, key: '' }
+
+  function fillRect(x, y, w, h, color, alpha) {
+    ctx.globalAlpha = alpha == null ? 1 : alpha
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, w, h)
+    ctx.globalAlpha = 1
+  }
+
+  function sky() {
+    // paper texture, then sky gradient above the horizon, then ground field below
+    paperFill()
+    const horizon = horizonY()
+    const g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon))
+    g.addColorStop(0, SKY_TOP); g.addColorStop(1, SKY_HOR)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, Math.max(1, horizon))
+    // ground plane fill (warm haze-lit field)
+    ctx.fillStyle = 'rgba(204,191,160,0.38)'
+    ctx.fillRect(0, Math.max(0, horizon - 1), W, H - horizon + 1)
+    // soft fog band just around the horizon
+    const fg = ctx.createLinearGradient(0, horizon - 26, 0, horizon + 30)
+    fg.addColorStop(0, 'rgba(241,233,214,0)')
+    fg.addColorStop(0.5, 'rgba(241,233,214,0.55)')
+    fg.addColorStop(1, 'rgba(241,233,214,0)')
+    ctx.fillStyle = fg
+    ctx.fillRect(0, Math.max(0, horizon - 26), W, 56)
+    // faint perspective seams in the haze field (drawn before the road, so they
+    // only show outside the road/sidewalks)
+    ctx.save()
+    ctx.strokeStyle = 'rgba(42,35,32,0.16)'
+    ctx.lineWidth = 0.7
+    for (let i = 1; i <= 6; i++) {
+      const yy = horizon + 3 + i * (8 + i * 3.4)
+      if (yy >= H) break
+      const frac = i / 6.4
+      const ww = (W * 0.5) * (0.12 + 0.88 * frac)
+      ctx.globalAlpha = 0.25 + frac * 0.55
+      ctx.beginPath(); ctx.moveTo(W / 2 - ww, yy); ctx.lineTo(W / 2 + ww, yy); ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  function horizonY() {
+    const P = project(cam.x, 0, cam.z + 165, { f: H * 0.92, cx: W / 2, cy: H * 0.52 })
+    if (P) return P.y
+    // fallback
+    return H * 0.52
+  }
+
+  function groundStrip(view) {
+    // road + sidewalks + curbs as projected quads (y = 0)
+    const zMin = state.pos + 0.4
+    const zEnd = state.pos + 178
+    const rects = [
+      { x0: -ROAD_X, x1: ROAD_X, color: ROAD_FILL, haze: false },
+      { x0: ROAD_X, x1: ROAD_X + 1.6, color: SIDEWALK, haze: false },
+      { x0: -ROAD_X - 1.6, x1: -ROAD_X, color: SIDEWALK, haze: false }
+    ]
+    for (const r of rects) {
+      const p = [
+        toView(r.x0, 0, zMin), toView(r.x1, 0, zMin),
+        toView(r.x1, 0, zEnd), toView(r.x0, 0, zEnd)
+      ]
+      const sp = screenPoly(p, view)
+      if (!sp) continue
+      // fade ground toward paper at distance
+      ctx.fillStyle = r.color
+      ctx.globalAlpha = lerp(1, 0.5, clamp((sp.rf - 10) / 200, 0, 1) * 1.0)
+      pathPoly(sp.pts)
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
+    // cobble seams across the road — real perspective spacing from ground z values
+    ctx.save()
+    const roadRect = [
+      toView(-ROAD_X, 0, zMin), toView(ROAD_X, 0, zMin),
+      toView(ROAD_X, 0, zEnd), toView(-ROAD_X, 0, zEnd)
+    ]
+    const roadSp = screenPoly(roadRect, view)
+    if (roadSp) {
+      pathPoly(roadSp.pts)
+      ctx.clip()
+      ctx.strokeStyle = 'rgba(42,35,32,0.26)'
+      const zs = []
+      for (let z = zMin + 4, k = 0; z < zEnd; k++) { zs.push(z); z += 4 + k * 2.6 }
+      for (let i = 0; i < zs.length; i++) {
+        const z = zs[i]
+        const a = lineToScreen(toView(-ROAD_X, 0.02, z), view)
+        const bPt = lineToScreen(toView(ROAD_X, 0.02, z), view)
+        if (!a || !bPt) continue
+        ctx.lineWidth = clamp(1.6 - Math.log(i + 1.2) * 0.45, 0.6, 1.5)
+        ctx.globalAlpha = clamp(1.05 - i * 0.085, 0.28, 1)
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(bPt.x, bPt.y); ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      // a faint centre line
+      ctx.strokeStyle = 'rgba(42,35,32,0.16)'
+      ctx.lineWidth = 1.4
+      ctx.setLineDash([7, 10])
+      const cxr0 = (roadSp.pts[0].x + roadSp.pts[1].x) / 2
+      const cxr1 = (roadSp.pts[2].x + roadSp.pts[3].x) / 2
+      ctx.beginPath(); ctx.moveTo(cxr0, roadSp.pts[0].y); ctx.lineTo(cxr1, roadSp.pts[2].y); ctx.stroke()
+      ctx.setLineDash([])
+    }
+    ctx.restore()
+    // curb lines (both sides, near→far)
+    for (const side of [-1, 1]) {
+      const x = side * ROAD_X
+      const line = []
+      for (let z = zMin; z < zEnd; z += 6) line.push(toView(x, 0.02, z))
+      ctx.save()
+      ctx.strokeStyle = 'rgba(42,35,32,0.5)'
+      ctx.lineWidth = 1.1
+      ctx.beginPath()
+      for (let i = 0; i < line.length; i++) {
+        const s = lineToScreen(line[i], view)
+        if (!s) continue
+        if (i === 0) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+
+  function lineToScreen(p, view) {
+    if (p.rf < NEAR) return null
+    const f = view.f
+    return { x: view.cx + p.x * f / p.rf, y: view.cy - p.y * f / p.rf, rf: p.rf, s: f / p.rf }
+  }
+
+  function pathPoly(pts) {
+    ctx.beginPath()
+    if (pts.length < 3) return
+    ctx.moveTo(pts[0].x, pts[0].y)
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+    ctx.closePath()
+  }
+
+  function hazeFill(base, rf) {
+    const a = 1 - Math.exp(-rf / HAZE_DIST)
+    return lerpColor(base, PAPER, a * 0.92)
+  }
+  function lerpColor(hexA, hexB, t) {
+    const pa = parseInt(hexA.slice(1), 16), pb = parseInt(hexB.slice(1), 16)
+    const r = Math.round(lerp((pa >> 16) & 255, (pb >> 16) & 255, t))
+    const g = Math.round(lerp((pa >> 8) & 255, (pb >> 8) & 255, t))
+    const b = Math.round(lerp(pa & 255, pb & 255, t))
+    return 'rgb(' + r + ',' + g + ',' + b + ')'
+  }
+
+  function drawGablePoly(b, view, frontX) {
+    const z0 = b.z0, z1 = b.z1
+    const gh = b.h
+    const w = z1 - z0
+    const mid = (z0 + z1) / 2
+    const ghH = w * 0.30   // gable height
+    const N = 9
+    function shape(u) {   // u in [0,1] across the width (0=z0, 1=z1)
+      const center = Math.abs(u - 0.5) * 2  // 0 at mid, 1 at edges
+      const tri = Math.max(0, 1 - center)
+      if (b.gable === 'steps') return Math.floor(tri * 3.4 + 0.5) / 3.4 * 0.9
+      if (b.gable === 'peak') return tri
+      return 0.12  // flat with parapet band
+    }
+    const pts = [[z0, 0], [z1, 0]]
+    for (let i = 0; i <= N; i++) {
+      const u = 1 - i / N      // iterate z1 -> z0
+      const z = z0 + u * w
+      pts.push([z, gh + ghH * shape(u)])
+    }
+    pts.push([z0, 0])
+    return pts
+  }
+
+  // ------------------------- faces -------------------------
+  function buildingFaces(b, view) {
+    const frontX = b.side === 'left' ? b.x1 : b.x0
+    const facing = b.side === 'left' ? 1 : -1
+    const faces = []
+    // front face with gable silhouette
+    const sill = drawGablePoly(b, view, frontX)
+    // convert (z,y) -> world pts
+    const wpts = sill.map(p => [frontX, p[1], p[0]])
+    // skip pure-zero heights
+    const poly = screenPoly(wpts.map(w => toView(w[0], w[1], w[2])), view)
+    if (poly && poly.area > 4) faces.push({ kind: 'front', b, poly, depth: poly.rf, facing })
+
+    // side faces (z0 and z1): only the edge whose outward normal faces the camera
+    for (const zz of [b.z0, b.z1]) {
+      // outward normal of z0 edge points toward -z (camera side when the building is ahead);
+      // outward normal of z1 edge points toward +z (camera side when camera has passed the building)
+      const rel = wrapZ(zz)
+      const facesCamera = (zz === b.z0 && rel > 0) || (zz === b.z1 && rel < 0)
+      if (!facesCamera) continue
+      const wpts2 = [
+        [b.x0, 0, zz], [b.x1, 0, zz], [b.x1, b.h, zz], [b.x0, b.h, zz]
+      ]
+      const poly2 = screenPoly(wpts2.map(w => toView(w[0], w[1], w[2])), view)
+      if (poly2 && poly2.area > 4) faces.push({ kind: 'side', b, poly: poly2, depth: poly2.rf, z: zz })
+    }
+    return faces
+  }
+
+  // ------------------------- crosshatch -------------------------
+  function hatch(sp, spacing, seed) {
+    // clip a grid of 45deg diagonal lines to the polygon — clip() handles the polygon
+    const w = sp.maxx - sp.minx, h = sp.maxy - sp.miny
+    const diag = Math.sqrt(w * w + h * h) + 4
+    spacing = Math.max(spacing, Math.sqrt((w * h)) / 14)
+    const c0 = sp.miny - sp.maxx
+    const c1 = sp.maxy - sp.minx
+    ctx.save()
+    pathPoly(sp.pts)
+    ctx.clip()
+    ctx.strokeStyle = 'rgba(42,35,32,0.26)'
+    ctx.lineWidth = 1.0
+    let i = 0
+    for (let c = c0; c <= c1; c += spacing) {
+      i++
+      ctx.globalAlpha = 0.5 + hash(i * 7 + seed) * 0.35
+      ctx.beginPath()
+      ctx.moveTo(sp.minx - diag, sp.minx - diag + c)
+      ctx.lineTo(sp.maxx + diag, sp.maxx + diag + c)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  function maxyAbs(pts) { let m = -Infinity; for (const p of pts) m = Math.max(m, p.y); return m }
+
+  // ------------------------- main round -------------------------
+  function render() {
+    if (W === 0) layout()
+    const view = { f: H * 0.92, cx: W / 2, cy: H * 0.52 }
+    const t = state.t
+
+    sky(view)
+
+    // sun glow sits in the sky, behind everything
+    drawSun(view)
+
+    // clouds behind everything (sky level)
+    drawClouds(view, t)
+
+    // ground
+    groundStrip(view)
+
+    // faces far→near
+    const faces = []
+    for (const b of buildings) {
+      const bz = wrapDistance(b)
+      if (bz < -60 || bz > 240) continue
+      faces.push(...buildingFaces(b, view))
+    }
+    faces.sort((a, b2) => b2.depth - a.depth)
+
+    for (const f of faces) {
+      if (f.kind === 'front') drawFront(f, view, t)
+      else drawSide(f, view, t)
+    }
+
+    // lamps, flags, smoke — ink strokes near pass
+    drawLamps(view)
+    drawFlags(view, t)
+    drawSmoke(view, t)
+
+    // birds
+    drawBirds(view, t)
+  }
+
+  function wrapDistance(b) {
+    const zc = b.z != null ? b.z : (b.z0 + b.z1) / 2
+    return wrapZ(zc)
+  }
+  function wrapDistance2(z) {
+    if (z != null && typeof z === 'object') return wrapZ(z.z != null ? z.z : (z.z0 + z.z1) / 2)
+    return wrapZ(z)
+  }
+
+  // ------------------------- per-face drawing -------------------------
+  function drawFront(f, view, t) {
+    const b = f.b
+    const poly = f.poly
+    const fill = hazeFill(b.plaster, poly.rf)
+    ctx.fillStyle = fill
+    pathPoly(poly.pts)
+    ctx.fill()
+    // gable roofline: thick roof-colour stroke along the silhouette top
+    // (silhouette = the upper run of the polygon, from its apex side)
+    if (poly.pts.length >= 4) {
+      const pts = poly.pts
+      // silhouette = the edge whose midpoint sits highest in the sky
+      let best = -1, bestY = Infinity
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b2 = pts[(i + 1) % pts.length]
+        const my = (a.y + b2.y) / 2
+        if (my < bestY) { bestY = my; best = i }
+      }
+      ctx.save()
+      ctx.strokeStyle = hazeFill(b.roof, poly.rf)
+      ctx.lineWidth = clamp(2.4 - poly.rf * 0.006, 1.1, 2.4)
+      ctx.lineCap = 'round'
+      const a = pts[best], b2 = pts[(best + 1) % pts.length]
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.stroke()
+      // parapet band for flat gables: a short roof-colour line below the ridge
+      if (b.gable === 'flat') {
+        ctx.strokeStyle = hazeFill(b.roof, poly.rf)
+        ctx.lineWidth = 2.6
+        ctx.beginPath(); ctx.moveTo(a.x, a.y + 4); ctx.lineTo(b2.x, b2.y + 4); ctx.stroke()
+      }
+      ctx.restore()
+    }
+    // ink outline
+    ctx.save()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = clamp(1.5 * (poly.rf < 10 ? 1.4 : 1), 0.9, 3)
+    pathPoly(poly.pts)
+    ctx.stroke()
+    ctx.restore()
+    // hatch subtle on lower half (shadow gradient)
+    ctx.save()
+    pathPoly(poly.pts)
+    ctx.clip()
+    const shad = 0.10 + 0.18 * (1 - clamp((poly.rf - 0) / 150, 0, 1))
+    ctx.fillStyle = 'rgba(70,56,42,' + (shad * 0.55) + ')'
+    const midY = (poly.miny + poly.maxy) / 2
+    ctx.fillRect(poly.minx, midY, poly.maxx - poly.minx, poly.maxy - midY)
+    ctx.restore()
+
+    // awnings (shopfront band) on lower floor
+    const _bandRf = (side) => Math.min(
+      toView(side, 0.55, b.z0 + 0.6).rf, toView(side, 0.55, b.z1 - 0.6).rf,
+      toView(side + (b.side === 'left' ? 1.1 : -1.1), 1.65, b.z0 + 0.6).rf,
+      toView(side + (b.side === 'left' ? 1.1 : -1.1), 1.65, b.z1 - 0.6).rf
+    )
+    const _bandSide = b.side === 'left' ? b.x1 : b.x0
+    if (b.awning && b.z1 - b.z0 > 5 && poly.rf > 7 && _bandRf(_bandSide) >= 9) {
+      const yBase = 0.55
+      const bandPoly = projectRing(b, view, [
+        [b.side === 'left' ? b.x1 : b.x0, yBase, b.z0 + 0.6],
+        [b.side === 'left' ? b.x1 : b.x0, yBase, b.z1 - 0.6],
+        [b.side === 'left' ? b.x1 + (b.side === 'left' ? 1.1 : -1.1) : b.x0, yBase + 1.1, b.z1 - 0.6],
+        [b.side === 'left' ? b.x1 + (b.side === 'left' ? 1.1 : -1.1) : b.x0, yBase + 1.1, b.z0 + 0.6]
+      ])
+      if (bandPoly) {
+        ctx.fillStyle = hazeFill(b.roof, bandPoly.rf)
+        pathPoly(bandPoly.pts)
+        ctx.fill()
+        ctx.save()
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 0.8
+        ctx.globalAlpha = 0.7
+        pathPoly(bandPoly.pts)
+        ctx.stroke()
+        ctx.restore()
+        // awning: scalloped hem + ribs (bottom edge of the band quad)
+        const hA = bandPoly.pts[3], hB = bandPoly.pts[2]
+        const segs = 5
+        ctx.save()
+        ctx.strokeStyle = 'rgba(42,35,32,0.7)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs, t1 = (i + 1) / segs
+          const ax = hA.x + (hB.x - hA.x) * t0, ay = hA.y + (hB.y - hA.y) * t0
+          const bx = hA.x + (hB.x - hA.x) * t1, by = hA.y + (hB.y - hA.y) * t1
+          ctx.moveTo(ax, ay)
+          ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 4, bx, by)
+        }
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(42,35,32,0.35)'
+        ctx.lineWidth = 0.7
+        for (let i = 1; i < segs; i++) {
+          const t0 = i / segs
+          const top = { x: bandPoly.pts[0].x + (bandPoly.pts[1].x - bandPoly.pts[0].x) * t0, y: bandPoly.pts[0].y + (bandPoly.pts[1].y - bandPoly.pts[0].y) * t0 }
+          const bot = { x: hA.x + (hB.x - hA.x) * t0, y: hA.y + (hB.y - hA.y) * t0 }
+          ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(bot.x, bot.y); ctx.stroke()
+        }
+        ctx.restore()
+      }
+    }
+
+    // windows
+    drawWindows(b, view, poly)
+
+    // specials: clock face / cathedral rose window
+    if (b.special === 'clock') drawClock(b, view, poly)
+    if (b.special === 'cathedral') drawCathedralDecos(b, view, poly)
+  }
+
+  function projectRing(b, view, quad) {
+    const sp = screenPoly(quad.map(w => toView(w[0], w[1], w[2])), view)
+    return sp
+  }
+
+  function drawSide(f, view, t) {
+    const b = f.b
+    const poly = f.poly
+    ctx.fillStyle = hazeFill('#bfae8c', poly.rf)
+    pathPoly(poly.pts)
+    ctx.fill()
+    hatch(poly, 11, b.seed)
+    ctx.save()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = clamp(1.35 * (poly.rf < 10 ? 1.5 : 1), 1.0, 2.2)
+    pathPoly(poly.pts)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // ------------------------- windows -------------------------
+  function drawWindows(b, view, poly) {
+    if (b.h < 6) return
+    const frontX = b.side === 'left' ? b.x1 : b.x0
+    const w = b.z1 - b.z0
+    const h = b.h
+    const cols = b.winCols, rows = b.winRows
+    for (let r = 0; r < rows; r++) {
+      const yLow = 3.1 + r * ((h - 4.2) / Math.max(1, rows))
+      const yHigh = yLow + Math.min(1.75, (h - 4.2) / Math.max(1, rows) * 0.66)
+      for (let c = 0; c < cols; c++) {
+        const tz0 = b.z0 + 0.9 + (w - 1.8) * (c / Math.max(1, cols - 1) || 0) - 0.45
+        const tz1 = tz0 + 0.9
+        const wpts = [
+          toView(frontX, yLow, tz0), toView(frontX, yLow, tz1),
+          toView(frontX, yHigh, tz1), toView(frontX, yHigh, tz0)
+        ].filter(v => v && v.rf >= NEAR)
+        const sp = screenPoly(wpts, view)
+        if (!sp || sp.area < 0.8) continue
+        // arch cap: 5-point arc (projected half-ellipse-ish)
+        ctx.save()
+        ctx.fillStyle = 'rgba(54,45,38,0.88)'
+        pathPoly(sp.pts)
+        ctx.fill()
+        ctx.restore()
+        // arch
+        const topMid = { x: (sp.minx + sp.maxx) / 2, y: sp.miny }
+        const halfW = (sp.maxx - sp.minx) * 0.42
+        ctx.strokeStyle = INK
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(topMid.x, topMid.y, Math.max(2, halfW) * 0.9, Math.PI, 0)
+        ctx.stroke()
+        // window hint of warm light
+        if (b.side && b.h > 14 && hash(b.seed + r * 7 + c * 3) > 0.5) {
+          ctx.save()
+          ctx.fillStyle = 'rgba(255,214,140,0.42)'
+          pathPoly(sp.pts)
+          ctx.fill()
+          ctx.restore()
+        }
+      }
+    }
+  }
+
+  function drawClock(b, view, poly) {
+    const frontX = b.side === 'left' ? b.x1 : b.x0
+    const w = b.z1 - b.z0
+    const midZ = (b.z0 + b.z1) / 2
+    const cy0 = 12.5
+    const r0 = 2.6
+    const sp = screenPoly([
+      toView(frontX, cy0, midZ - r0), toView(frontX, cy0, midZ + r0),
+      toView(frontX, cy0 + r0, midZ + r0), toView(frontX, cy0 + r0, midZ - r0)
+    ], view)
+    if (!sp) return
+    const cx = (sp.pts[0].x + sp.pts[2].x) / 2
+    const cyp = (sp.pts[0].y + sp.pts[2].y) / 2
+    const ro = Math.max(5, (sp.pts[0].y - sp.pts[3].y) / 2)
+    ctx.save()
+    ctx.fillStyle = '#f7eedd'
+    ctx.strokeStyle = INK
+    ctx.lineWidth = Math.max(1.4, ro * 0.09)
+    ctx.beginPath(); ctx.arc(cx, cyp, ro, 0, TAU); ctx.fill(); ctx.stroke()
+    // hands: hour fixed-ish, minute slow
+    const t = state.t
+    const hour = (t * 0.03 + 1.1) % TAU
+    const minute = (t * 0.35) % TAU
+    ctx.lineWidth = Math.max(1.6, ro * 0.07)
+    ctx.beginPath(); ctx.moveTo(cx, cyp); ctx.lineTo(cx + Math.cos(hour - Math.PI / 2) * ro * 0.42, cyp + Math.sin(hour - Math.PI / 2) * ro * 0.42); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(cx, cyp); ctx.lineTo(cx + Math.cos(minute - Math.PI / 2) * ro * 0.72, cyp + Math.sin(minute - Math.PI / 2) * ro * 0.72); ctx.stroke()
+    ctx.restore()
+  }
+
+  function drawCathedralDecos(b, view, poly) {
+    const frontX = b.x1 // left side? cathedral is left row → front = x1
+    const midZ = (b.z0 + b.z1) / 2
+    // arched door
+    const doorSp = screenPoly([
+      toView(frontX, 0.1, midZ - 1.35), toView(frontX, 0.1, midZ + 1.35),
+      toView(frontX, 3.6, midZ + 1.35), toView(frontX, 3.6, midZ - 1.35)
+    ], view)
+    if (doorSp) {
+      ctx.fillStyle = '#251f1b'
+      pathPoly(doorSp.pts); ctx.fill()
+    }
+    // rose window (circle decomposed as 16-gon on the facade)
+    const ry = 13.5, r = 2.6
+    const pts = []
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU
+      pts.push(toView(frontX, ry + Math.sin(a) * r, midZ + Math.cos(a) * r))
+    }
+    const rose = screenPoly(pts.filter(Boolean), view)
+    if (rose) {
+      ctx.save()
+      ctx.fillStyle = '#41515e'
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1.4
+      pathPoly(rose.pts); ctx.fill(); ctx.stroke()
+      // inner spokes
+      ctx.strokeStyle = 'rgba(247,238,221,0.8)'
+      ctx.lineWidth = 0.9
+      let cxr = 0, cyr = 0
+      for (const p of rose.pts) { cxr += p.x; cyr += p.y }
+      cxr /= rose.pts.length; cyr /= rose.pts.length
+      for (let i = 0; i < 8; i++) {
+        const p = rose.pts[i * 2 % rose.pts.length]
+        ctx.beginPath(); ctx.moveTo(cxr, cyr); ctx.lineTo(cxr + (p.x - cxr) * 0.92, cyr + (p.y - cyr) * 0.92); ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
+
+  // ------------------------- smoke/flags/lamps/birds/sun -------------------------
+  function drawLamps(view) {
+    for (const lamp of lamps) {
+      const z = wrapDistance2(lamp.z)
+      if (z < -10 || z > 180) continue
+      const sp = screenPoly([
+        toView(lamp.x, 0, lamp.z), toView(lamp.x, 0, lamp.z + 0.05),
+        toView(lamp.x, 3.4, lamp.z + 0.05), toView(lamp.x, 3.4, lamp.z)
+      ], view)
+      if (!sp) continue
+      // pole (thin line from base to head)
+      ctx.save()
+      ctx.strokeStyle = 'rgba(44,36,32,0.85)'
+      ctx.lineWidth = clamp(1.6 * (sp.rf < 12 ? 1.3 : 1), 0.8, 2.4)
+      ctx.beginPath(); ctx.moveTo(sp.pts[0].x, sp.pts[0].y); ctx.lineTo(sp.pts[2].x, sp.pts[2].y); ctx.stroke()
+      ctx.restore()
+      // head
+      const hx = sp.pts[2].x, hy = sp.pts[2].y
+      ctx.save()
+      ctx.fillStyle = '#f5e7bb'
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 1
+      ctx.beginPath(); ctx.arc(hx, hy, clamp(sp.rf < 10 ? 2.6 : 1.7, 1.2, 3.2), 0, TAU); ctx.fill(); ctx.stroke()
+      ctx.restore()
+    }
+  }
+  function drawFlags(view, t) {
+    for (const b of buildings) {
+      if (!b.flag) continue
+      const d = wrapDistance2((b.z0 + b.z1) / 2)
+      if (d < -20 || d > 190) continue
+      const frontX = b.side === 'left' ? b.x1 : b.x0
+      const midZ = (b.z0 + b.z1) / 2
+      const y0 = b.h
+      const y1 = b.h + b.flag.pole
+      const top = lineToScreen(toView(frontX, y1, midZ), view)
+      const bot = lineToScreen(toView(frontX, y0, midZ), view)
+      if (!top || !bot) continue
+      ctx.strokeStyle = 'rgba(42,35,32,0.9)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath(); ctx.moveTo(bot.x, bot.y); ctx.lineTo(top.x, top.y); ctx.stroke()
+      // pennant triangle waving
+      const wave = Math.sin((b.flag.seed + t * 6.5) * 1.13) * 0.35
+      const wLen = clamp((top.y - bot.y) * 0.9, 4, 16)
+      const wDir = b.side === 'left' ? 1 : -1
+      ctx.save()
+      ctx.fillStyle = hazeFill('#b54438', d)
+      ctx.beginPath()
+      ctx.moveTo(top.x, top.y)
+      ctx.lineTo(top.x + wDir * wLen, top.y + 3 + wave * 4)
+      ctx.lineTo(top.x, top.y + 6)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+
+  function drawSmoke(view, t) {
+    // chimney smoke: soft drifting ellipses above roofline
+    for (const s of smoke) {
+      const d = wrapDistance(s)
+      if (d < -20 || d > 180) continue
+      const age = (t * 0.55 + s.seed) % 3.4 / 3.4
+      const rise = age * 3.2
+      const driftX = Math.sin(t * 0.7 + s.seed * 3.7) * (0.4 + age * 1.1)
+      const p = lineToScreen(toView(s.x + driftX, s.y + rise, s.z + age * 2.2), view)
+      if (!p) continue
+      const r = clamp((3 + age * 14) * Math.min(1, 30 / d), 2, 26)
+      const alpha = 0.16 * (1 - age)
+      ctx.save()
+      ctx.fillStyle = 'rgba(120,110,100,' + alpha + ')'
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.7, 0, 0, TAU); ctx.fill()
+      ctx.strokeStyle = 'rgba(70,60,50,' + (alpha * 0.9) + ')'
+      ctx.lineWidth = 0.9
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.15, r * 0.8, 0, Math.PI * 0.9, Math.PI * 1.9); ctx.stroke()
+      ctx.restore()
+    }
+  }
+
+  function drawBirds(view, t) {
+    ctx.save()
+    ctx.strokeStyle = 'rgba(46,40,34,0.85)'
+    ctx.lineWidth = 1.3
+    const flock = 5
+    for (let i = 0; i < flock; i++) {
+      const spd = 3 + i * 1.3
+      const z = ((t * spd + i * 90) % (LOOP + 60)) - 30
+      const x = -14 + (i * 2.9 % 24)
+      const y = 15 + (i * 4.1 % 7) + Math.sin(t * 0.9 + i * 1.7) * 1.4
+      const p = lineToScreen(toView(x, y, z), view)
+      if (!p) continue
+      const flap = Math.sin(t * 7 + i * 1.9) * 0.9
+      const size = clamp(p.s * 0.30, 3, 8)
+      ctx.beginPath()
+      ctx.moveTo(p.x - size, p.y)
+      ctx.quadraticCurveTo(p.x - size * 0.45, p.y - size * 0.6 * (1 + flap), p.x, p.y)
+      ctx.quadraticCurveTo(p.x + size * 0.45, p.y - size * 0.6 * (1 + flap), p.x + size, p.y)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  function drawClouds(view, t) {
+    ctx.save()
+    const n = 4
+    for (let i = 0; i < n; i++) {
+      const drift = (t * (0.6 + i * 0.22) + i * 120) % (LOOP + 260) - 130
+      const z = (state.pos + drift) % LOOP
+      const x = -20 + (i * 11.3) % 44
+      const y = 34 + (i * 7.7) % 12
+      const p = lineToScreen(toView(x, y, z), view)
+      if (!p) continue
+      const s = clamp(p.s * 1.15, 0.35, 1.35)
+      const alpha = 0.42
+      ctx.fillStyle = 'rgba(250,246,236,' + alpha + ')'
+      ctx.strokeStyle = 'rgba(90,80,66,0.24)'
+      ctx.lineWidth = 0.9
+      ctx.fillStyle = 'rgba(250,246,236,' + alpha + ')'
+      ctx.beginPath()
+      ctx.ellipse(p.x, p.y, 17 * s, 6 * s, 0, 0, TAU)
+      ctx.ellipse(p.x - 11 * s, p.y + 2.5 * s, 8.5 * s, 4.4 * s, 0, 0, TAU)
+      ctx.ellipse(p.x + 12 * s, p.y + 2.6 * s, 9.5 * s, 4 * s, 0, 0, TAU)
+      ctx.fill()
+      // one soft under-line, not a full outline crossing the lobes
+      ctx.strokeStyle = 'rgba(90,80,66,0.22)'
+      ctx.lineWidth = 0.9
+      ctx.beginPath()
+      ctx.ellipse(p.x, p.y, 17 * s, 6 * s, 0, 0.12 * Math.PI, 0.88 * Math.PI)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  function drawSun(view) {
+    ctx.save()
+    const cx = W * 0.5, cy = H * 0.17
+    const r = Math.min(W, H) * 0.062
+    const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 2.4)
+    g.addColorStop(0, 'rgba(255,238,190,0.9)')
+    g.addColorStop(0.45, 'rgba(255,226,158,0.34)')
+    g.addColorStop(1, 'rgba(255,226,158,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(cx - r * 2.6, cy - r * 2.6, r * 5.2, r * 5.2)
+    ctx.fillStyle = '#fbe9b6'
+    ctx.strokeStyle = 'rgba(90,72,48,0.6)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); ctx.stroke()
+    ctx.restore()
+  }
+
+  // ------------------------- input -------------------------
+  let dragStart = null
+  function onPointerDown(e) {
+    initAudio()
+    input.dragging = true
+    const x = e.clientX ?? (e.touches && e.touches[0] && e.touches[0].clientX)
+    const y = e.clientY ?? (e.touches && e.touches[0] && e.touches[0].clientY)
+    input.lastX = x; input.lastY = y
+    dragStart = { x, y, yaw: cam.yaw, pitch: cam.pitch }
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId)
+  }
+  function onPointerMove(e) {
+    if (!input.dragging) return
+    const x = e.clientX ?? (e.touches && e.touches[0] && e.touches[0].clientX)
+    const y = e.clientY ?? (e.touches && e.touches[0] && e.touches[0].clientY)
+    const dx = x - input.lastX, dy = y - input.lastY
+    input.lastX = x; input.lastY = y
+    cam.yaw -= dx * 0.0042
+    cam.pitch = clamp(cam.pitch - dy * 0.0038, -0.34, 0.46)
+    // fade hint on first drag
+    fadeHint()
+  }
+  function onPointerUp() { input.dragging = false; dragStart = null }
+
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  canvas.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('pointercancel', onPointerUp)
+  canvas.addEventListener('pointerleave', onPointerUp)
+  canvas.addEventListener('touchstart', onPointerDown, { passive: true })
+  canvas.addEventListener('touchmove', onPointerMove, { passive: true })
+  canvas.addEventListener('touchend', onPointerUp)
+
+  const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'sprint', KeyW: 'sprint', ArrowDown: 'back', KeyS: 'back', ' ': 'sprint' }
+  window.addEventListener('keydown', function (e) {
+    initAudio()
+    if (e.code === 'KeyM') { audioOn = !audioOn; return }
+    if (keyMap[e.code]) { input.keys[keyMap[e.code]] = true; e.preventDefault() }
+    fadeHint()
+  })
+  window.addEventListener('keyup', function (e) {
+    if (keyMap[e.code]) { input.keys[keyMap[e.code]] = false; e.preventDefault() }
+  })
+  let hintFaded = false
+  function fadeHint() {
+    if (hintFaded) return
+    hintFaded = true
+    document.getElementById('hud').classList.add('faded')
+  }
+
+  // ------------------------- loop -------------------------
+  let last = 0
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016)
+    last = ts
+    state.t += dt
+    state.frames++
+
+    // movement
+    const fwd = input.keys.sprint ? 2.6 : 1.12
+    const back = input.keys.back ? -0.7 : 0
+    if (input.autoWalk && !input.keys.sprint && !input.keys.back) { state.pos += WALK * input.walkSpeed * dt }
+    else state.pos += (input.keys.sprint ? fwd : input.keys.back ? back : 0) * input.walkSpeed * dt
+    if (input.keys.left) cam.yaw -= 1.55 * dt
+    if (input.keys.right) cam.yaw += 1.55 * dt
+    cam.z = state.pos
+    cam.x = Math.sin(state.t * 0.5) * 0.4  // gentle weave, like a person walking
+    state.pos = wrap(state.pos)
+
+    // periodic audio life
+    birdTimer -= dt
+    if (birdTimer <= 0) { chirpRepeat(); birdTimer = 2.5 + Math.random() * 4.5 }
+
+    render()
+    requestAnimationFrame(loop)
+  }
+  let birdTimer = 2.5
+
+  // ------------------------- DEV hook -------------------------
+  window.__citysketchTest = {
+    ready: () => state.frames > 24 && document.readyState === 'complete',
+    frames: () => state.frames,
+    t: () => state.t,
+    pos: () => state.pos,
+    camera: () => ({ x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch }),
+    setPose: function (o) {
+      o = o || {}
+      if (o.yaw != null) cam.yaw = o.yaw
+      if (o.pitch != null) cam.pitch = o.pitch
+      if (o.pos != null) { state.pos = o.pos; cam.z = o.pos }
+    },
+    setAutoWalk: function (v) { input.autoWalk = !!v },
+    setWalkSpeed: function (v) { input.walkSpeed = Number.isFinite(v) && v > 0 ? v : 1 },
+    reset: function () { state.pos = 4; state.t = 0; state.frames = 0; cam.yaw = 0; cam.pitch = 0.045; input.walkSpeed = 1 }
+  }
+
+  // ------------------------- boot -------------------------
+  function layout() {
+    DPR = Math.min(2, window.devicePixelRatio || 1)
+    W = Math.round(window.innerWidth)
+    H = Math.round(window.innerHeight)
+    canvas.width = Math.round(W * DPR)
+    canvas.height = Math.round(H * DPR)
+    canvas.style.width = W + 'px'
+    canvas.style.height = H + 'px'
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    paperCache.canvas = null; paperCache.key = ''
+  }
+  window.addEventListener('resize', layout)
+  layout()
+  setTimeout(function () { document.getElementById('hud').classList.add('faded') }, 9000)
+  requestAnimationFrame(loop)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CITY SKETCH', accent: '#d98e4a',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [5444], span: '~1 h', shipped: '2026-12-07',
+  assist: 'solo', note: 'Jon’s three-model round 2 brief: a true-3D European city walk, line-drawn pen-and-ink rendering',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
