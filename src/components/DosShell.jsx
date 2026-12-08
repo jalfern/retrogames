@@ -30,7 +30,7 @@
  * but drives nothing (the old failure mode) now fails a required check.
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PauseOverlay from './PauseOverlay'
 import { GAMES } from '../config/games'
 import { installDosKeys, resetDosKeys, pressKey, pressArrow, typeText, keysReady, keysDebug, KEY } from '../utils/dosKeys'
@@ -45,10 +45,23 @@ export const SHEET_KEYS = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789').split('')
 
 const letterKeyCode = (ch) => ch.toUpperCase().charCodeAt(0)
 
-// #5334 — deterministic ambient dust for the cold-boot card. Fixed seed so the
-// card reads the same on every visit (no Math.random churn on re-render); the
-// specks are purely decorative (pointer-events none, behind the content).
-const BOOT_DUST = (() => {
+// #5496 — the cold-boot dust's colors follow THIS title's register, not a shared
+// constant. #5334 kept one fixed warm palette (two copper/ivory specks + a
+// violet speck) for every shell, so the copper shells (I/III/IV/V) flicked violet
+// through a copper world while the card's own ink/glow/plate all follow the
+// per-title accent (#5301). The specks now derive from the same accent object:
+// the ink triplet (accent.glow), constant ivory paper held constant across
+// titles (the '238,220,186' the card's LOADING line and legends already wear),
+// and the bright hot triplet. The seed stays fixed so the card still reads the
+// same on every visit for a given title.
+const hexTriplet = (hex) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
+  if (!m) return '238,220,186'
+  const v = parseInt(m[1], 16)
+  return `${(v >> 16) & 255},${(v >> 8) & 255},${v & 255}`
+}
+
+const buildBootDust = (accent) => {
   let s = 0x53a17
   const rand = () => { // mulberry32
     s |= 0; s = (s + 0x6d2b79f5) | 0
@@ -56,7 +69,7 @@ const BOOT_DUST = (() => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  const warm = ['214,171,113', '238,220,186', '201,168,255']
+  const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
   return Array.from({ length: 40 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % across the card
     top: 10 + rand() * 82,                    // % down the card (below the header band)
@@ -67,7 +80,7 @@ const BOOT_DUST = (() => {
     delay: -rand() * 14,                      // s, staggered start
     color: warm[i % 3],
   }))
-})()
+}
 
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
@@ -324,6 +337,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // is the old copper byte-for-byte, so the other four shells never drift.
   const accent = { II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' } }[numeral]
     || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
+
+  // #5496 — memoized so the speck pattern is stable across renders for a given
+  // accent; the seed alone already gives a fixed pattern, but the memo keeps
+  // the re-allocation from repeating on every loading/error state flip.
+  const bootDust = useMemo(() => buildBootDust(accent), [accent.glow, accent.hot])
 
   // Verb legend (#4140). The bar shows bare letters; the boot card owns the
   // slow cold boot — use it to say what the amber keys DO. Words come from
@@ -598,10 +616,10 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 only that we wait. */}
             {loading && !error && (
               <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
-                {/* Cold-boot dust (#5334): ambient specks behind the content —
+                {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                     the card fills its void instead of reading as a card on black. */}
                 <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-                  {BOOT_DUST.map((d, i) => (
+                  {bootDust.map((d, i) => (
                     <span
                       key={i}
                       className="dos-dust"
