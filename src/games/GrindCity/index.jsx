@@ -1273,6 +1273,7 @@ const GrindCityGame = () => {
         const PROX_T158 = 30
         let peakHold158 = 0        // the ride's max tell so far — mirrors the sim's darePeak
         let kisses158 = 0         // kisses since the last kissVoices() read (QA telemetry)
+        let proxTicks158 = 0       // proximity ticks since the last kissVoices() read (QA telemetry)
         let flashT158 = 0          // glow clock for the kissed flash third (1.2 = the sim's dareFlashT window)
         let proxArmed158 = true    // the quiet-rise latch — groan-style: armed until it speaks
         const sound = (e) => {
@@ -2619,6 +2620,7 @@ const GrindCityGame = () => {
             else if (proxArmed158 && (vst.riskTell || 0) >= PROX_T158 && (vst.riskTell || 0) < TELL_WARN) {
                 proxArmed158 = false
                 AC.playTone(220, 0.05, 'sine', 0.02)
+                proxTicks158 += 1   // slice 158 telemetry — the leg counts ticks, never hears them
             }
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
@@ -3989,7 +3991,7 @@ const GrindCityGame = () => {
                 },
                 // #3941 slice 158 QA: kiss voices since the last call (drains).
                 // One per banked run whose peak tell cleared KISS_T158. DEV-only.
-                kissVoices: () => { const out = { kisses: kisses158 }; kisses158 = 0; return out },
+                kissVoices: () => { const out = { kisses: kisses158, proxTicks: proxTicks158 }; kisses158 = 0; proxTicks158 = 0; return out },
                 // #4989 item 3 QA: the dash-back countdown (ticks the deck still
                 // eases home after a slam ends; 0 = welded). DEV-only.
                 wreckRet: () => wreckBuf.ret || 0,
