@@ -19,7 +19,7 @@ import { makeGame, step, stateHash, CFG } from '../src/games/Excitebike/sim.js'
 import { track, groundY, featureAt, LAP, MUD, WATER, BOOST, TRACK_COUNT, nextSel, trackName, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, hasTestTrack, ownTerrain, PACE } from '../src/games/Excitebike/levels.js'
 import { plan, decide } from '../src/games/Excitebike/planner.js'
 import { compileCustom, auditCustomData, encodeCustom, decodeCustom, fitsAt, stampAt, SPAN, EDGE, STAMP_KINDS, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, TOOLS, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapLabel, overBookLabel, lapCycle, badgeCompact, lapTipFor, LAP_TIP, BOB_TICKS, bikeBob, KIND_COLOR, toolLabelColor } from '../src/games/Excitebike/custom.js'
-import { demoSeats, demoSeatTrack, demoSeatLabel, demoSeatName } from '../src/games/Excitebike/attract.js'
+import { demoSeats, demoSeatTrack, demoSeatLabel, demoSeatName, COPY_BELOW } from '../src/games/Excitebike/attract.js'
 import { RAIL_W, RAIL_MQ_W, railPad } from '../src/games/Excitebike/rails.js'
 
 const MUT = process.argv.includes('--mutate')
@@ -1750,6 +1750,13 @@ section('ATTRACT DESIGN (viewer seats + rotation — the marquee flies your gara
     ok(demoSeatTrack(seat3[1], TRACK_COUNT) === TRACK_COUNT && demoSeatTrack(seat3[3], TRACK_COUNT) === TRACK_COUNT + 2, 'seat→track drifted off the roster (CUSTOM k rides TRACK_COUNT+k−1)')
     ok(demoSeatLabel(0) === 'MOTOCROSS' && demoSeatLabel(2) === 'CUSTOM 2', 'seat labels left the roster grammar (the badge must name what flies)')
 
+    // #5589 BAR 6 — the attract copy stays out of the race: the dim never
+    // blacks out the demo, and the copy band anchors to COPY_BELOW (under the
+    // terrain surface) so the jump arc is never painted over.
+    ok(!/bg-black\/55/.test(sx), 'the attract dim went back to blacking out the demo — bar 6: attract shows the game off')
+    ok(sx.includes('COPY_BELOW * 100'), 'the attract copy block stopped anchoring to COPY_BELOW — text can crawl back over the jump arc')
+    ok(COPY_BELOW > 0.5 && COPY_BELOW < 0.8, 'COPY_BELOW left the dirt band (copy starts under the surface line, above the footer)')
+
     // A design's seat rides REAL terrain: register the reference draft, then
     // the seat's script is the SAME autopilot's honest one-lap — and twice,
     // identically. (One lap is the attract seat: the whole draft in a breath.)
@@ -1907,8 +1914,8 @@ section('BAY STAMP AND KIND PALETTE (#2665): bob law, splash cadence, colour-ide
     ok(/from '\.\/rails\.js'/.test(sxr), '#4822: index.jsx stopped importing the rail mirrors')
     ok(/left: `calc\(0\.75rem \+ var\(--sal, 0px\) \+ \$\{rail\}px\)`/.test(sxr),
         '#4822: the left gauge pod lost its rail pad — pos/LAP/gear/TIME/SCORE sit under the board again')
-    ok((sxr.match(/right: `calc\(0\.75rem \+ var\(--sar, 0px\) \+ \$\{rail\}px\)`/g) || []).length === 2,
-        '#4822: the speed dial pod and the WATCH button share the right pad law — one of them dropped it')
+    ok((sxr.match(/right: `calc\(0\.75rem \+ var\(--sar, 0px\) \+ \$\{rail\}px\)`/g) || []).length === 3,
+        '#4822: the speed dial pod, the WATCH button and the attract DEMO badge share the right pad law — one of them dropped it')
     ok(/left: `calc\(2rem \+ var\(--sal, 0px\) \+ \$\{rail\}px\)`/.test(sxr) && /right: `calc\(2rem \+ var\(--sar, 0px\) \+ \$\{rail\}px\)`/.test(sxr),
         '#4822: the course bar lost its end pads — the marker reads from under the rail again')
     // geometry at the worst-case rail width: the pad must land the pod inside

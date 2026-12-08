@@ -5,6 +5,13 @@
 
 export const PRESS = 'TAP / PRESS ANY KEY'
 
+// #5589 BAR 6 — the attract copy lives BELOW the terrain surface line: the
+// demo race owns everything above the dirt (ground ride + jump arc), and text
+// over the race is text over the show. Fraction of canvas height where the
+// rotating copy band starts; index.jsx anchors the copy block to it and
+// excitecheck holds the contract.
+export const COPY_BELOW = 0.62
+
 export const MESSAGES = [
     'LEAN THE BIKE OR EAT DIRT',
     'UP IS GAS — AND LEANS THE NOSE UP',

@@ -124,8 +124,15 @@ const REACT_TITLES = [
         jsx: 'src/games/Excitebike/index.jsx',
         mf: 'src/games/Excitebike/attract.js',
         import: '../src/games/Excitebike/attract.js',
-        slot: '<AttractMessage className="text-cyan-100/80 mt-2 px-8" messages={MESSAGES} />',
+        slot: '<AttractMessage className="text-cyan-100/80 mt-1 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #5589: veil lifted 55 → 25 so the demo race reads — the copy block
+        // anchors to COPY_BELOW (the dirt band under the terrain surface), so
+        // no text rides over the race and the veil is a vignette, not a
+        // readability scrim. Pin the new value; excitecheck owns the
+        // two-sided contract (never back to /55, copy stays anchored).
+        dimFrom: 'bg-black/25',
+        dimMin: 25,
         wrap: `    'LEAN THE BIKE OR EAT DIRT',\n`,
         leak: `    'REDLINE TOO LONG AND THE ENGINE BOILS',\n`,
     },
@@ -410,7 +417,7 @@ const MUTANTS = [
 
 const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV/.test(m.file)).map((m) => m.file)
 
-async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, copy = 'MESSAGES' }) {
+async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, dimMin = 40, copy = 'MESSAGES' }) {
     const { MESSAGES, PRESS } = await import(spec)
     console.log(`attract (rule 6) — ${label}`)
     if (!Array.isArray(MESSAGES) || typeof PRESS !== 'string') {
@@ -447,8 +454,12 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
     const gradRe = /linear-gradient\([^)]*rgba\(0\s*,\s*0\s*,\s*0\s*,\s*(0?\.\d+)/
     const scrimHit = block.match(scrimRe)
     const gradHit = block.match(gradRe)
+    // dimMin: a title may pin a veil lighter than the shared 40 floor only
+    // when its copy does NOT ride over the demo (#5589: Excitebike's copy
+    // anchors below the terrain band, so the veil is a vignette, not a
+    // readability scrim). The floor still applies to every unpinned title.
     const dimOk = dimFrom
-        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(0,0,0,0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= 40)
+        ? block.includes(dimFrom) && (dimFrom.includes('linear-gradient') ? /rgba\(0,0,0,0\.(?:[1-9]\d|[4-9])/.test(dimFrom) : +dimFrom.split('/').pop() >= dimMin)
         : !!(scrimHit ? +scrimHit[1] >= 40 : gradHit && +gradHit[1] >= 0.4)
     ok(dimOk, `${label}: the demo dims behind the attract text`,
         dimFrom || (scrimHit || gradHit || ['no scrim'])[0].slice(0, 72))
