@@ -367,6 +367,27 @@ function mulberry(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
 }
+// Phosphor bloom sprites, pre-rendered once (warm + cool): the brightest stars
+// feather into the sky with a soft radial glow. The old 4x4 hard-alpha box read
+// as a dirty pixel / debris at cabinet scale (#5447 critique).
+let GLOWS = null
+function glows() {
+    if (GLOWS) return GLOWS
+    if (typeof document === 'undefined') return null
+    GLOWS = ['255,214,160', '200,216,232'].map((rgb) => {
+        const c = document.createElement('canvas')
+        c.width = c.height = 12
+        const g = c.getContext('2d')
+        const gr = g.createRadialGradient(6, 6, 0, 6, 6, 6)
+        gr.addColorStop(0, `rgba(${rgb},0.30)`)
+        gr.addColorStop(0.55, `rgba(${rgb},0.11)`)
+        gr.addColorStop(1, `rgba(${rgb},0)`)
+        g.fillStyle = gr
+        g.fillRect(0, 0, 12, 12)
+        return c
+    })
+    return GLOWS
+}
 const STARS = (() => {
     const r = mulberry(0xade17)
     const layers = []
@@ -419,10 +440,14 @@ export function drawBackground(ctx, camX, tick) {
             // thin LED panel, the warm/cool mix is the cabinet's true glow
             const warm = l === 2 && st.b > 0.72 && ((st.x | 0) % 3 === 0)
             if (l === 2 && st.b > 0.72) {
-                // brightest stars get a soft 3px halo under the 2px core — the
-                // cabinet's phosphor glow, not a second sprite
-                ctx.fillStyle = warm ? 'rgba(255,214,160,0.20)' : 'rgba(200,216,232,0.18)'
-                ctx.fillRect((sx | 0) - 1, (st.y | 0) - 1, 4, 4)
+                // brightest stars get a soft bloom under the 2px core — the
+                // cabinet's phosphor glow, feathered, not a stamped box
+                const gl = glows()
+                if (gl) ctx.drawImage(gl[warm ? 0 : 1], (sx | 0) - 4, (st.y | 0) - 4)
+                else {
+                    ctx.fillStyle = warm ? 'rgba(255,214,160,0.20)' : 'rgba(200,216,232,0.18)'
+                    ctx.fillRect((sx | 0) - 1, (st.y | 0) - 1, 4, 4)
+                }
             }
             ctx.fillStyle = l === 2
                 ? (tw ? (warm ? '#ffedd6' : '#ffffff') : (warm ? '#ffcf96' : '#c8d8e8'))
