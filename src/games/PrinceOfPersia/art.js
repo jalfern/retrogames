@@ -925,12 +925,14 @@ function dungeonWall(ctx, c0) {
             const j = hash(seed), j2 = hash(seed + 1)
             // shade-table pick: every brick lands on one of four steps — dark,
             // shade, light, bright — so the coursing reads at play scale as
-            // masonry with lit and unlit faces instead of one monotone plane
-            // (ART.md: texture with structure). Each step survives the 0.58
-            // veil at ~9/255, enough to break the field at arm's length.
+            // masonry with lit and unlit faces. But the steps stay QUIET: one
+            // sandstone family with an ~11/255 spread (was −16..+13 plus
+            // per-channel chroma jitter → a ±29/255 checkerboard that fought
+            // the key wash). The torch pools and the key wash carry the light;
+            // the bricks only whisper (e″ #5629).
             const tone = hash(seed * 1.31)
-            const dr = tone < 0.2 ? -16 : tone < 0.45 ? -8 : tone < 0.72 ? 6 : 13
-            ctx.fillStyle = `rgba(${(46 + j * 14 + dr) | 0},${(45 + j2 * 11 + dr * 0.8 | 0)},${(82 + j * 18 + dr * 1.2 | 0)},0.58)`
+            const dr = tone < 0.2 ? -6 : tone < 0.45 ? -3 : tone < 0.72 ? 2 : 5
+            ctx.fillStyle = `rgba(${(46 + j * 5 + dr) | 0},${(45 + j2 * 4 + dr * 0.8 | 0)},${(82 + j * 7 + dr * 1.2 | 0)},0.58)`
             ctx.fillRect(x, y, T - 1, BH - 1)
             // a hair of key along each bed joint so the coursing reads even unlit;
             // the joints themselves stay the darkest thing on the wall
