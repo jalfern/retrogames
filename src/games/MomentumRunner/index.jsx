@@ -702,22 +702,44 @@ const MomentumGame = () => {
                     const hazeTop = Math.max(py1, py2)
                     const haze = ctx.createLinearGradient(0, hazeTop, 0, botCl)
                     haze.addColorStop(0, 'rgba(0,0,0,0)')
-                    haze.addColorStop(1, P.glow + '0.12)')
+                    haze.addColorStop(1, P.glow + '0.18)')
                     ctx.fillStyle = haze
                     ctx.fillRect(px1, hazeTop, px2 - px1, depth)
+                    // the deep falls away into dark: the void gains a floor, and
+                    // the deck's neon edge owns the frame by contrast
+                    const deep = ctx.createLinearGradient(0, hazeTop + depth * 0.45, 0, botCl)
+                    deep.addColorStop(0, 'rgba(0,0,0,0)')
+                    deep.addColorStop(1, 'rgba(0,0,0,0.38)')
+                    ctx.fillStyle = deep
+                    ctx.fillRect(px1, hazeTop + depth * 0.45, px2 - px1, depth * 0.55)
                     const rail = (y0, lw, col, off, pat) => {
                         ctx.setLineDash([pat, pat * 1.6])
                         ctx.lineDashOffset = off
                         ctx.strokeStyle = col; ctx.lineWidth = lw
                         ctx.beginPath(); ctx.moveTo(px1, py1 + y0); ctx.lineTo(px2, py2 + y0); ctx.stroke()
                     }
-                    rail(40, 2, P.glow + '0.26)', -(tick * 1.7) % 42, 16)
-                    rail(62, 1.5, 'rgba(150,165,195,0.18)', -(tick * 0.9) % 42, 16)
+                    // three conduit rows, each drifting slower than the one above:
+                    // the phase ladder reads as parallax, so the substructure has
+                    // depth instead of a flat slab of tick marks
+                    rail(40, 2, P.glow + '0.42)', -(tick * 1.7) % 42, 16)
+                    rail(62, 1.5, 'rgba(150,165,195,0.30)', -(tick * 0.9) % 42, 16)
+                    if (depth > 96) rail(84, 3, P.glow + '0.10)', -(tick * 0.5) % 48, 18)
                     ctx.setLineDash([])
+                    // pylons become a truss: lit caps + alternating cross-braces,
+                    // so the void reads as engineered depth under the deck
                     ctx.strokeStyle = 'rgba(150,180,220,0.26)'; ctx.lineWidth = 1.5
-                    for (let wx = Math.ceil(x1 / 56) * 56; wx < x2; wx += 56) {
+                    let pi = 0
+                    for (let wx = Math.ceil(x1 / 56) * 56; wx < x2; wx += 56, pi++) {
                         const px = wx - dx0, ptop = yAt(wx) - dy0 + 10
                         ctx.beginPath(); ctx.moveTo(px, ptop); ctx.lineTo(px, ptop + 54); ctx.stroke()
+                        if (wx + 56 <= x2 + 8) {
+                            ctx.beginPath()
+                            if (pi % 2 === 0) { ctx.moveTo(px, ptop + 6); ctx.lineTo(px + 56, ptop + 48) }
+                            else { ctx.moveTo(px, ptop + 48); ctx.lineTo(px + 56, ptop + 6) }
+                            ctx.stroke()
+                        }
+                        ctx.fillStyle = P.glow + '0.5)'
+                        ctx.fillRect(px - 1, ptop - 1, 2, 2)
                     }
                 }
                 // #934: steep faces read as PIPE WALLS — a dark inner face with a
