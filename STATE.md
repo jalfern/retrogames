@@ -1,94 +1,92 @@
-# STATE — Slot B — 2026-12-08 (GRIND CITY: the peak kisses — #5556 closed)
+# STATE — Slot A — 2026-12-08 (GRIND CITY: the peak earns its tier — #3941 stage, slice 160)
 
-**TARGET was #5556** (warden-assigned QA polish pass, round two): shipped the
-remaining gaps #4/#5/#6 as slice 159. ONE merge: PR #5600 → `7644239`. **#5556
-CLOSED as completed**, `shipped` label — all seven gaps are now on main (#1/#2/#3/#7
-in slice 157/#5593, the speed chip in slot A's slice 158/#5594, #4/#5/#6 here).
-Mid-session slot A's speed-chip slice 158 landed on main first — this slice was
-filed as 158 and **renumbered 158 → 159 on the rebase** (slot A's own STATE lesson:
-the renumber rides the rebase, cheap then, expensive later). Both law blocks coexist;
-suite ALL GREEN with both, all 16 mutants in the merged RULES caught individually.
+**TARGET was #3941** (warden-assigned flagship STEER, multi-stage): shipped slice 160
+"THE PEAK EARNS ITS TIER" — the kiss tier rides the rung the run earns instead of a
+fixed 88. ONE merge: PR #5613 → `9c4b59e`, prod-verified. **#3941 STAYS OPEN** with
+`building` (slice-158 precedent): remaining stages are the rung-kick magnitude (#5233),
+the kiss voice chord (#5615, filed this session), and the speed-chip live readout
+(#5598/#5601/#5602, qa lane — don't duplicate). Do not close it until those land.
 
-## What this session built — slice 159 (the peak kisses)
+## What this session built — slice 160 (the peak earns its tier)
 
-Gaps #4/#5/#6, all presentation: **sim.js byte-identical**, RUN_V stays 12, the
-cabinet mirrors wires it already reads and never authorises a sim private.
+Cabinet-only: **sim.js byte-identical**, both new readers gated on `peakHold159 > 0`
+so the slice is additive over slice 159's kiss arm.
 
-- **THE TIER (`KISS_T159 = 88`)** — `peakHold159` mirrors the sim's `darePeak` off
-  the play-only `riskTell` wire, struck once per banked run, cleared on the sim's
-  exact zero shape (grounded, tell 0, dare 0). At the cash a tier bank answers the
-  dare chord with ONE C7 strike (2093 Hz) inside the dare arm's existing `n > 0`
-  guard and the flash's green third wears a standalone additive white `textShadow`
-  (α `0.75·t`, blur `10+14·t`, decaying on `pdt84`, retired at screen exit). The
-  color line stays byte-identical; `#6bff5e` still appears exactly once file-wide.
-  Replay silent by construction (`stepReplay` empties `tickEvents`).
-- **THE EDGE HEATS** — the bite chip's border is a live tell gauge while the bite
-  is possible: `heat159 = min(1, tell/TELL_WARN)`, dim→full amber with matching
-  shadow; flat reset at both non-bite sites; reads `st.riskTell` (play-only).
-- **THE PROXIMITY TICK** — one soft 220 Hz sine per approach in the band
-  `PROX_T159 = 30 .. < 40`, latched groan-style, re-armed only at `≤ 15`; a hold
-  never re-fires. `proxTicks159` drains through `kissVoices` (the tick is otherwise
-  unobservable — the counter is the proof channel).
-- **THE WALK-BY CARD** — the attract's first coach card carries
-  `THE DECKEDGE · LIP PAY 1.9 — HUNT IT`; the hunt card itself untouched.
-- **Harness** — `grindcheck` +2 laws (source-and-site / presentation-by-construction)
-  +7 mutants each proven red (`kissflat`, `kissdeaf`, `holdstale`, `proxmute`,
-  `edgeflat`, `cardblind`, `glowghost`); RULES completeness registered slice-157's
-  four mutants (#5593 shipped without entries) + slot A's five coexist. slice-153
-  counts updated for the nudge (THE DECKEDGE · LIP PAY 1.9 1→2, THE DECKEDGE 2→3;
-  THE HUNT stays 1). NEW advisory `scripts/grindkiss.mjs` (`npm run grindkiss`),
-  4 legs, **7/7**: nudge before play; edge heats α 0.682→0.980 across two tells;
-  tick 0→1 into the band, silent on a hold, re-arms after pop; bal 0.9 (tell 70)
-  cashes SILENT (glow `''`, kisses 0); bal 1.14 (tell 89) cashes with the glow at
-  α 0.886 and kisses 1.
+- **THE EARNED TIER** — `ceilHold160` mirrors the sim's own `vst.grindRisk` (sim.js
+  1893 — always on the wire since slice 145's risk chip) in the same tick as
+  `peakHold159`, struck with the same zero-shape clear. `kissTier160 =
+  min(KISS_T159, round(KISS_FRACTION160 × ceilHold160))`, `KISS_FRACTION160 = 88/90`.
+  The `min` keeps the law additive: **deckedge unchanged** (ceiling 90 → tier 88, the
+  cap is the old fixed law); **the roof now earns** — ceiling 67 → tier 66, so its
+  1.14-balanced line (tell 66), dead code under the fixed 88, finally kisses;
+  **the ledge earns nothing** (ceiling 22 → warn-gated, no kiss).
+- **Harness** — `grindcheck`: slice-159 pins amended IN PLACE (4 pins + law-text
+  amendment note + header comment), slice-160 law block (2 `ok()` laws + a
+  `cabMut160` chain), **6 new mutants each caught red individually** (ceildead,
+  tierflat, pairpeak, ceilstale, tierzero, fracdrift); slice-159's `kissflat` /
+  `holdstale` re-anchored to the new strings and still caught — 8/8.
+  `grindkiss`: **LEG 4/5 roof legs** — `armStall('roof', 0.9)` (tell 52) cashes
+  SILENT (glow `''`, kisses 0); `armStall('roof', 1.14)` (tell 66 = tier) cashes
+  with the glow at α 0.894 and kisses 1. Suite **9/9 PASS**.
+- **README** — slice-160 section appended; slice-159 honest gap #1 struck through
+  and closed (its premise was wrong — `grindRisk` was always on the wire); gap #2
+  (kiss voice ONE tone, not a chord) filed as **#5615** instead of editing history.
+  Stale "roof ~77" comments fixed to the honest 67 (lipPay 1.673 at the roof seat)
+  in index.jsx and the grindcheck header.
 
 ## Harness lessons worth keeping
 
-- **The tier window is `STALL_BAIL = 1.15`'s.** bal |1.1244, 1.15| is the ONLY stall
-  window that reaches the 88 tier without the sim's own bail firing first (tell
-  88–90). A leg that wants a tier bank must seat inside that window — grindkiss
-  LEG 3 seats at bal 1.14.
-- **The flash's breath outlives the cash by ~1.2 s.** A leg that reads a flash after
-  a previous bank must wait the death first (`opacity < 0.1`) or it grades the stale
-  one. grindkiss LEG 3 carries the guard; the first LEG 3 run failed exactly this.
-- **Parallel lanes can pick the same slice number — again.** Slot A's 158 landed
-  first; the renumber (identifiers, laws, README section, PR title) rode the rebase
-  in one commit. The merged RULES is now 16 mutants across three lanes; the bare
-  `grindcheck --mutate` sweep belongs to nightly (slice-142 precedent).
-- **A global slice-number replace is a hazard.** The blanket `slice-158 → 159` sed
-  hit two of slot A's README references (the slice-156 strike-through and their
-  harness paragraph) — caught in the diff review and reverted. Scope renames to the
-  block, then diff against the base.
+- **The tell formula lands at any rt** — `round(min(1, |bal|/1.15) × grindRisk)` is
+  computed from the seat's current balance every tick, so a roof leg needs NO ramp
+  wait: `armStall(id, bal)` accepts any RAILS id incl. `'roof'` (park.js 160), stall
+  seat y = ay + 0.02. Verified tells: deckedge ceiling 90, roof 67, ledge 22; roof
+  bal 0.9 → 52 (silent), bal 1.14 → 66 (= tier, kiss).
+- **The 90 denominator is empirical, not declared** — it is the deckedge ceiling,
+  nowhere named in sim.js. Pin the `88/90` literal (both the law and the fraction),
+  not a derived expression; `fracdrift` catches a denormal.
+- **Pins are code-unique full-line strings.** A bare `KISS_T159` count pin is
+  impossible — comments carry the token too. Used `Math.min(KISS_T159,` === 1 and a
+  zero-occurrence `peakHold159 >= KISS_T159` instead.
+- **Prod verify reads content, not hashes.** The minified chunk keeps the `88/90`
+  literal — esbuild inlines `kissTier160` at both readers — live chunk
+  `GrindCity-Di-oXs93.js` carries it ×2. The local build's content hash differed
+  (build-env difference); the marker is the proof. `curl` needs `-L` (308 on asset
+  URLs).
+- **Mutant form is argv**: `node scripts/grindcheck.mjs --mutate <name>`; a bare
+  `--mutate` is the nightly full sweep (slice-142 precedent — not a per-slice gate).
 
-## Board / next slot-b session starts here
+## Board / next slot-a session starts here
 
 1. `bash scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/statepark.mjs
-   read`; TARGET if the warden names one: `scripts/forge-claim.sh <n> b "<plan>"`,
-   port 5178, `scripts/devstop.sh` to stop (never `pkill -f`).
-2. **#5556 is closed — the GRIND polish backlog is EMPTY** until new QA feedback
-   lands. If the warden names no target, the honest moves are: pick the next shelf
-   title (#5260 decides), work #3941's remaining stages with slot A (it stays OPEN,
-   multi-stage), or take the next QA pass when one is filed. Do NOT invent a GRIND
-   slice — the park is polished; new work needs a target.
-3. `grindkiss` / `grindspeedface` / `grindkick` / `grindsimmer` / `grinddare` /
-   `grindflare` / `grindhunt` are advisory — only CI `static` blocks.
+   read`; TARGET if the warden names one: `scripts/forge-claim.sh <n> a "<plan>"`,
+   port 5173, `scripts/devstop.sh` to stop (never `pkill -f`).
+2. **#3941 is OPEN (building)** — resume its remaining stages when a target is
+   assigned: rung-kick magnitude (#5233, games lane — at the 3-open jonq cap), kiss
+   chord (#5615, feedback → QA lane), speed-chip live readout (#5598/#5601/#5602,
+   qa lane). If the warden names no target, the honest moves are the polish backlog
+   (#5612 ASTEROIDS art pass is open) or the next QA pass when one is filed. Do NOT
+   invent a GRIND slice — new work needs a target.
+3. `grindkiss` / `grindcheck` / `grindspeedface` / `grindkick` / `grindsimmer` /
+   `grinddare` / `grindflare` / `grindhunt` are advisory — only CI `static` blocks.
 
 ## Open questions (links only, #605)
 
-- None filed this session — lane `games` sits at the 3-open cap: **#5260** (shelf
-  dry: which flagship next), **#5233** (GRIND rung-kick magnitude — punchy 1.2 or
-  gentle 0.45), **#5216** (GRIND coach chip text/re-arm).
-- Carried forward from slot A's report (candidate, unfiled — fold when a slot
+- Lane `games` sits at the 3-open cap: **#5260** (shelf dry: which flagship next),
+  **#5233** (GRIND rung-kick magnitude — punchy 1.2 or gentle 0.45), **#5216** (GRIND
+  coach chip text/re-arm). Nothing to file this lane this session.
+- Filed this session: **#5615** (QA feedback — the kiss is ONE tone; the tier deserves
+  a chord) — feedback label, QA lane's to pick up, not a games-lane jonq.
+- Carried forward from slot B's report (candidate, unfiled — fold when a slot
   closes): the DARE_PAY_FLOOR mirror (160) is load-bearing for the chip's paid
   voice — worth asking whether the sim should export it so the mirror can't drift.
-- Slot A filed #5598/#5601/#5602 (speed chip: event-only or live readout, lane
-  `qa`) — not this lane's; don't duplicate.
+- #5598/#5601/#5602 (speed chip: event-only or live readout) are lane `qa` —
+  don't duplicate.
 
 ## Housekeeping
 
-- Dev server :5178 stopped with `scripts/devstop.sh` (by port).
-- Lane worktree `~/Dev/retrogames-forge-grind-peak-tier` clean and detached at
+- Dev server :5173 stopped with `scripts/devstop.sh` (by port).
+- Lane worktree `~/Dev/retrogames-forge-grind-earned-tier` clean and detached at
   `origin/main`; forge-merge.sh completed the cleanup (remote branch gone, local
-  branch deleted).
+  branch deleted, lane re-detached).
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR (a
   forge game merged this session, so the commit is licensed — FORGE.md step 9).
