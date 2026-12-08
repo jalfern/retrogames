@@ -37,8 +37,7 @@ const SIM_MS = 1000 / 60
 const ICE_STOPS = [[6, [198, 222, 242]], [18, [148, 180, 224]], [29, [106, 138, 192]]]
 // #5218 facet bands: vertical tonal columns (~26px) cycled across x, so the
 // massif reads as a lit 3D column instead of one flat sheet. Draw-only.
-const FACET = [1.05, 0.95, 1.0, 0.9, 1.03, 0.97]
-const FACET_W = 26
+
 
 const P1_KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', Space: 'j' }
 const P2_KEYS = { KeyA: 'l', KeyD: 'r', KeyW: 'u', KeyS: 'd', KeyF: 'j' }
@@ -245,13 +244,54 @@ const IceGame = () => {
                             if (y >= ICE_STOPS[_i][0] && y <= ICE_STOPS[_i + 1][0]) { _a = ICE_STOPS[_i]; _b = ICE_STOPS[_i + 1]; break }
                         }
                         const _t = (y - _a[0]) / Math.max(1, _b[0] - _a[0])
-                        const fm = FACET[((Math.floor(px / FACET_W) % FACET.length) + FACET.length) % FACET.length]
+                        const seed = ((x * 73 + y * 41) % 97) / 97
+                        // #5574: per-cell tone jitter replaces the 26 px FACET
+                        // banding — the band multiplier printed as hard vertical
+                        // seams and the body read as panes of glass. Every block
+                        // now carries its own step of the same palette family.
+                        const fm = 0.94 + seed * 0.1
                         const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm))
                         const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm))
                         const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm))
                         ctx.fillStyle = `rgb(${_r},${_g},${_bl})`
                         ctx.fillRect(px, py, CELL, CELL)
-                        const seed = ((x * 73 + y * 41) % 97) / 97
+                        // #5574 interior depth: a block sealed by ice on all four
+                        // sides sits in the column's core and falls a step darker;
+                        // exposed faces stay bright, so the massif gains volume
+                        // instead of reading as one flat sheet.
+                        if (x > 0 && gs.grid[y * W + x - 1] === ICE && x + 1 < W && gs.grid[y * W + x + 1] === ICE &&
+                            y > 0 && gs.grid[(y - 1) * W + x] === ICE && y + 1 < H && gs.grid[(y + 1) * W + x] === ICE) {
+                            ctx.fillStyle = 'rgba(14,24,60,0.16)'
+                            ctx.fillRect(px, py, CELL, CELL)
+                        }
+                        // #5574 fracture planes: every block is one frozen slab
+                        // split corner-to-corner by a seeded diagonal — the wedge
+                        // on one side of the split falls into shade while the lit
+                        // side keeps a thin plane edge. Neighbouring slabs read as
+                        // broken ice, not one sheet. Deterministic, era palette.
+                        const s2 = ((x * 31 + y * 57) % 89) / 89
+                        if (s2 < 0.55) {
+                            // only some blocks carry a fracture — a full grid of
+                            // wedges reads as quilt, sparse ones as broken slabs
+                            const fw = 5 + Math.floor(s2 * 18)
+                            const fq = Math.floor(s2 * 8) % 4
+                            ctx.fillStyle = 'rgba(28,48,104,0.14)'
+                            ctx.beginPath()
+                            if (fq === 0) { ctx.moveTo(px, py); ctx.lineTo(px + fw, py); ctx.lineTo(px, py + fw) }
+                            else if (fq === 1) { ctx.moveTo(px + CELL, py); ctx.lineTo(px + CELL - fw, py); ctx.lineTo(px + CELL, py + fw) }
+                            else if (fq === 2) { ctx.moveTo(px + CELL, py + CELL); ctx.lineTo(px + CELL - fw, py + CELL); ctx.lineTo(px + CELL, py + CELL - fw) }
+                            else { ctx.moveTo(px, py + CELL); ctx.lineTo(px + fw, py + CELL); ctx.lineTo(px, py + CELL - fw) }
+                            ctx.closePath(); ctx.fill()
+                            // the split's lit lip — one pixel of moonlight on the plane
+                            ctx.strokeStyle = 'rgba(234,246,255,0.22)'
+                            ctx.lineWidth = 1
+                            ctx.beginPath()
+                            if (fq === 0) { ctx.moveTo(px + fw, py); ctx.lineTo(px, py + fw) }
+                            else if (fq === 1) { ctx.moveTo(px + CELL - fw, py); ctx.lineTo(px + CELL, py + fw) }
+                            else if (fq === 2) { ctx.moveTo(px + CELL - fw, py + CELL); ctx.lineTo(px + CELL, py + CELL - fw) }
+                            else { ctx.moveTo(px + fw, py + CELL); ctx.lineTo(px, py + CELL - fw) }
+                            ctx.stroke()
+                        }
                         if (seed < 0.35) {
                             // #5218 checker mottle — the NES ice read: a 2x2
                             // checker of a deeper tone over part of the cell,
