@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CITY SKETCH — a walk drawn in ink</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#f2ecdb;
+    overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+  #c { display:block; position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
+    touch-action:none; }
+  #title { position:fixed; top:calc(16px + env(safe-area-inset-top)); left:0; right:0;
+    text-align:center; pointer-events:none; color:#2b2735;
+    font-family:Georgia,'Times New Roman',serif; transition:opacity 1.4s ease; }
+  #title .t1 { font-size:clamp(19px,4.6vw,30px); letter-spacing:0.34em; text-indent:0.34em; }
+  #title .t2 { font-size:clamp(10px,2.4vw,13px); letter-spacing:0.22em; text-indent:0.22em;
+    font-style:italic; opacity:0.72; margin-top:5px; }
+  #hud { position:fixed; left:14px; bottom:calc(12px + env(safe-area-inset-bottom));
+    max-width:min(64%,360px); pointer-events:none; color:#2b2735;
+    font-family:Georgia,'Times New Roman',serif; font-style:italic;
+    font-size:clamp(11px,2.9vw,13.5px); letter-spacing:0.04em; opacity:0.82;
+    transition:opacity 1.4s ease; text-shadow:0 0 6px rgba(242,236,219,0.9); }
+  #snd { position:fixed; top:calc(12px + env(safe-area-inset-top));
+    right:calc(12px + env(safe-area-inset-right)); pointer-events:auto; cursor:pointer;
+    font-family:Georgia,'Times New Roman',serif; font-size:11px; letter-spacing:0.14em;
+    color:#2b2735; background:rgba(242,236,219,0.82); border:1.5px solid #2b2735;
+    border-radius:2px; padding:5px 9px; }
+  #snd.off { opacity:0.45; text-decoration:line-through; }
+  .fade { opacity:0 !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title"><div class="t1">CITY SKETCH</div><div class="t2">a walk drawn in ink</div></div>
+<div id="hud">drag — look around &nbsp;·&nbsp; hold — stay a while &nbsp;·&nbsp; tap — the pigeons rise</div>
+<button id="snd" type="button">sound on</button>
+<script>
+(function () {
+'use strict';
+/* ============================================================
+   CITY SKETCH (Qwen4, model-test round 2, #5445)
+   A walk through a European city in true 3D, rendered as a
+   living pen-and-ink sketchbook page. Zero libraries, Canvas 2D
+   software-3D: view transform, near-plane clip, backface cull,
+   painter sort. Hidden lines by opaque paper fills; shade by
+   sun-driven hatching; far geometry ghosts as underdrawing.
+   ============================================================ */
+
+var cv = document.getElementById('c');
+var ctx = cv.getContext('2d');
+var LITE = new URLSearchParams(location.search).has('lite');
+
+var W = 0, H = 0, DPR = 1, CX = 0, CY = 0, FOC = 500;
+var grainPat = null, vign = null;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, LITE ? 1.5 : 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  CX = W / 2; CY = H / 2;
+  FOC = Math.max(H * 0.72, W * 0.55);
+  var g = ctx.createRadialGradient(CX, CY, Math.min(W, H) * 0.42, CX, CY, Math.max(W, H) * 0.78);
+  g.addColorStop(0, 'rgba(96,76,52,0)');
+  g.addColorStop(1, 'rgba(96,76,52,0.11)');
+  vign = g;
+}
+
+/* ---------- deterministic noise ---------- */
+function hash01(n) {
+  n = n | 0;
+  n = (n >>> 16) ^ n; n = Math.imul(n, 0x45d9f3b);
+  n = (n >>> 16) ^ n; n = Math.imul(n, 0x45d9f3b);
+  n = (n >>> 16) ^ n;
+  return (n >>> 0) / 4294967296;
+}
+function mulberry(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+/* ---------- palette ---------- */
+var PAPER = '#f2ecdb';
+var INK = '#2b2735';
+var WASH = 'rgba(122,138,163,0.13)';      /* cool wash: water */
+var SUNWASH = 'rgba(217,164,65,0.30)';    /* warm wash: sunlit glass */
+var TINTS = ['#f6f1e3', '#f2ecdb', '#ece5d1', '#e5dcc6', '#dcd2ba', '#d1c5ab'];
+var PAPER_RGB = [242, 236, 219];
+
+/* grain tile */
+(function () {
+  var g = document.createElement('canvas'); g.width = 180; g.height = 180;
+  var gc = g.getContext('2d');
+  for (var i = 0; i < 2600; i++) {
+    var x = hash01(i * 3 + 11) * 180, y = hash01(i * 7 + 5) * 180;
+    var a = 0.015 + hash01(i * 13 + 3) * 0.05;
+    gc.fillStyle = (i % 5 === 0) ? 'rgba(255,252,240,' + a + ')' : 'rgba(90,74,54,' + a + ')';
+    gc.fillRect(x, y, 1.2, 1.2);
+  }
+  grainPat = ctx.createPattern(g, 'repeat');
+})();
+
+/* ---------- boiling ink strokes ---------- */
+var bucket = 0;          /* 7 Hz boil clock */
+var AMP = LITE ? 0.8 : 1.15;
+
+function jit(seed, i) { return (hash01(seed * 131 + i * 977 + bucket * 7919) - 0.5) * 2; }
+
+/* one wobbly line, x1,y1 -> x2,y2 in screen px */
+function inkLine(x1, y1, x2, y2, seed, lw, alpha) {
+  var dx = x2 - x1, dy = y2 - y1;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 0.05) return;
+  var n = clamp(Math.round(len / 16), 1, 7);
+  var px = -dy / len, py = dx / len;
+  var amp = Math.min(AMP + len * 0.012, 2.4);
+  ctx.beginPath();
+  ctx.moveTo(x1 + jit(seed, 0) * 0.4, y1 + jit(seed, 1) * 0.4);
+  for (var i = 1; i <= n; i++) {
+    var t = i / n;
+    var j = (i === n) ? 0.4 : amp;
+    ctx.lineTo(x1 + dx * t + px * jit(seed, i * 2) * j,
+               y1 + dy * t + py * jit(seed, i * 2 + 1) * j);
+  }
+  ctx.strokeStyle = INK;
+  ctx.globalAlpha = alpha == null ? 0.9 : alpha;
+  ctx.lineWidth = lw || 1.4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/* closed/open polyline through screen points, one wobbly path */
+function inkPoly(pts, seed, lw, alpha, closed) {
+  if (pts.length < 2) return;
+  var amp = Math.min(AMP, 2.0);
+  ctx.beginPath();
+  for (var i = 0; i < pts.length; i++) {
+    var x = pts[i][0] + jit(seed, i * 2) * amp * 0.7;
+    var y = pts[i][1] + jit(seed, i * 2 + 1) * amp * 0.7;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  if (closed) ctx.closePath();
+  ctx.strokeStyle = INK;
+  ctx.globalAlpha = alpha == null ? 0.9 : alpha;
+  ctx.lineWidth = lw || 1.4;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/* wobbly circle / arc in screen space */
+function inkArc(cx, cy, r, a0, a1, seed, lw, alpha) {
+  var n = clamp(Math.round(r * 0.55), 5, 22);
+  ctx.beginPath();
+  for (var i = 0; i <= n; i++) {
+    var a = a0 + (a1 - a0) * (i / n);
+    var rr = r + jit(seed, i) * Math.min(1.6, r * 0.06 + 0.5);
+    var x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = INK;
+  ctx.globalAlpha = alpha == null ? 0.85 : alpha;
+  ctx.lineWidth = lw || 1.3;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+/* hatching inside a screen-space polygon; darkness 0..1 drives spacing */
+function hatchPoly(pts, dark, seed, alphaMul) {
+  if (dark < 0.1) return;
+  var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, i;
+  for (i = 0; i < pts.length; i++) {
+    if (pts[i][0] < minX) minX = pts[i][0];
+    if (pts[i][0] > maxX) maxX = pts[i][0];
+    if (pts[i][1] < minY) minY = pts[i][1];
+    if (pts[i][1] > maxY) maxY = pts[i][1];
+  }
+  var bw = maxX - minX, bh = maxY - minY;
+  if (bw < 2 || bh < 2) return;
+  var diag = Math.sqrt(bw * bw + bh * bh);
+  var ang = 0.62 + (seed % 7) * 0.11;
+  var sp = Math.max(6.2, 12.5 - 7.5 * dark);
+  if (diag / sp > 34) sp = diag / 34;
+  ctx.save();
+  ctx.beginPath();
+  for (i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]); }
+  ctx.closePath();
+  ctx.clip();
+  var ca = Math.cos(ang), sa = Math.sin(ang);
+  var mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+  var nL = Math.ceil(diag / sp) + 1;
+  ctx.beginPath();
+  for (var l = 0; l < nL; l++) {
+    var off = (l - nL / 2) * sp;
+    var bx = mx - sa * off, by = my + ca * off;
+    var x0 = bx - ca * diag / 2, y0 = by - sa * diag / 2;
+    var x1 = bx + ca * diag / 2, y1 = by + sa * diag / 2;
+    ctx.moveTo(x0 + jit(seed, l * 4) * 1.4, y0 + jit(seed, l * 4 + 1) * 1.4);
+    var steps = 3;
+    for (var s = 1; s <= steps; s++) {
+      var t = s / steps;
+      ctx.lineTo(x0 + (x1 - x0) * t + jit(seed, l * 4 + s * 2) * 1.1,
+                 y0 + (y1 - y0) * t + jit(seed, l * 4 + s * 2 + 1) * 1.1);
+    }
+  }
+  ctx.strokeStyle = INK;
+  ctx.globalAlpha = (0.34 + 0.3 * dark) * (alphaMul == null ? 1 : alphaMul);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  /* cross-hatch for the darkest, nearest faces */
+  if (dark > 0.62 && !LITE) {
+    var ca2 = Math.cos(ang + 1.15), sa2 = Math.sin(ang + 1.15);
+    var sp2 = sp * 1.5;
+    var nL2 = Math.ceil(diag / sp2) + 1;
+    ctx.beginPath();
+    for (var l2 = 0; l2 < nL2; l2++) {
+      var off2 = (l2 - nL2 / 2) * sp2;
+      var bx2 = mx - sa2 * off2, by2 = my + ca2 * off2;
+      ctx.moveTo(bx2 - ca2 * diag / 2, by2 - sa2 * diag / 2);
+      ctx.lineTo(bx2 + ca2 * diag / 2, by2 + sa2 * diag / 2);
+    }
+    ctx.globalAlpha = 0.3 * (alphaMul == null ? 1 : alphaMul);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+/* path a screen polygon (no stroke) */
+function polyPath(pts) {
+  ctx.beginPath();
+  for (var i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]); }
+  ctx.closePath();
+}
+  /* ---------- world constants ---------- */
+  var NEAR = 0.32, GHOST_Z = 95, FAR = 155;
+  var STR_half = 7.5;                 /* street half-width */
+  var WALK_END = 432;                 /* camera wraps here */
+  var SUN = (function () {
+    var v = [0.5, 0.72, 0.48], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return [v[0] / l, v[1] / l, v[2] / l];
+  })();
+
+  var cam = { x: 0, y: 1.62, z: 6 };
+  var S = {
+    t: 0, speed: 0, speedT: 2.1, yaw: 0, yawT: 0, pitch: 0.015, pitchT: 0.015,
+    hold: false, step: 0, fadeA: 0, fadeDir: 0, started: false, frameN: 0
+  };
+
+  /* ---------- geometry store ---------- */
+  var FACES = [];   /* {p, n, c, seed, kind, dark, tint, lod, am} */
+  var SEGS = [];    /* cobble courses {a, b, seed} */
+  var LAMPS = [];   /* {x, z, seed} */
+  var SMOKES = [];  /* chimney anchors {x, y, z, ph} */
+  var rndCity = mulberry(20261208);
+
+  function faceNormal(p) {
+    var ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
+    var bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  }
+  var LM = false;   /* landmark faces (church, monument) bypass the FAR cull */
+  function pushFace(p, kind, seed, lod, am) {
+    var n = faceNormal(p), cx = 0, cy = 0, cz = 0, i;
+    for (i = 0; i < p.length; i++) { cx += p[i][0]; cy += p[i][1]; cz += p[i][2]; }
+    cx /= p.length; cy /= p.length; cz /= p.length;
+    var dark = clamp(0.62 - 0.62 * Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]), 0.04, 0.95);
+    FACES.push({ p: p, n: n, c: [cx, cy, cz], seed: seed, kind: kind || 'wall',
+                 dark: dark, tint: TINTS[(seed % 6 + 6) % 6], lod: lod == null ? 1 : lod,
+                 am: am == null ? 1 : am, lm: LM });
+  }
+  /* outward-winding fix: reverse pts if the normal opposes `g` */
+  function outward(pts, g) {
+    var n = faceNormal(pts);
+    if (n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0) pts.reverse();
+    return pts;
+  }
+  function box(x0, y0, z0, w, h, d, kind, seed, lod) {
+    var x1 = x0 + w, y1 = y0 + h, z1 = z0 + d, s = seed;
+    /* +z, -z, +x, -x, top — each wound to face outward */
+    pushFace(outward([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1]), kind, s++, lod);
+    pushFace(outward([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1]), kind, s++, lod);
+    pushFace(outward([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0]), kind, s++, lod);
+    pushFace(outward([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0]), kind, s++, lod);
+    pushFace(outward([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0]), kind, s++, lod);
+  }
+  /* a quad on a vertical plane facing `dir`, built from a base point and two axes */
+  function wallQuad(px, py, pz, dir, u, v, w, h, kind, seed, lod) {
+    var a = [px, py, pz];
+    var b = [px + u[0] * w, py + u[1] * w, pz + u[2] * w];
+    var c = [b[0] + v[0] * h, b[1] + v[1] * h, b[2] + v[2] * h];
+    var d = [a[0] + v[0] * h, a[1] + v[1] * h, a[2] + v[2] * h];
+    pushFace(outward([a, b, c, d], dir), kind, seed, lod);
+  }
+
+  /* ---------- build the city ---------- */
+  function buildCity() {
+    var z, side, sx, w, d, h, floors, x0, seed, i, f, n, uwc;
+    /* street bed, segmented: a 490 m quad's centroid sits past FAR and the
+       broad phase would drop the whole ground plane */
+    for (z = -26; z < 468; z += 24) {
+      pushFace(outward([[-STR_half, 0, z], [STR_half, 0, z], [STR_half, 0, z + 24], [-STR_half, 0, z + 24]], [0, 1, 0]), 'street', 900 + z, 1);
+    }
+    /* cobble courses across the street every 3 m + two long seams, chunked */
+    for (z = -24; z < 466; z += 3) {
+      SEGS.push({ a: [-STR_half + 0.2, 0.012, z], b: [STR_half - 0.2, 0.012, z], seed: (z * 7) | 0 });
+    }
+    /* staggered courses between: short uprights give the near cobbles a grid
+       instead of empty paper when the rows spread wide under the camera */
+    for (z = -24; z < 463; z += 3) {
+      var xo = (((z / 3) | 0) % 2) * 0.7;
+      for (var xx = -STR_half + 0.9 + xo; xx < STR_half - 0.6; xx += 1.4) {
+        SEGS.push({ a: [xx, 0.012, z], b: [xx, 0.012, z + 3], seed: ((xx * 31 + z) | 0) + 400 });
+      }
+    }
+    for (z = -24; z < 466; z += 12) {
+      SEGS.push({ a: [-2.6, 0.012, z], b: [-2.6, 0.012, z + 12], seed: 5101 + z });
+      SEGS.push({ a: [2.6, 0.012, z], b: [2.6, 0.012, z + 12], seed: 5102 + z });
+    }
+
+    /* sidewalks: segmented so the painter sort stays sane */
+    for (side = 0; side < 2; side++) {
+      sx = side === 0 ? -1 : 1;
+      for (z = -24; z < 462; z += 12) {
+        var xi = sx * STR_half, xo = sx * (STR_half + 2.6);
+        pushFace(outward([[xi, 0.14, z], [xo, 0.14, z], [xo, 0.14, z + 12], [xi, 0.14, z + 12]], [0, 1, 0]), 'walk', 700 + z, 1);
+        pushFace(outward([[xi, 0, z + 12], [xi, 0, z], [xi, 0.14, z], [xi, 0.14, z + 12]], [-sx, 0, 0]), 'walk', 750 + z, 1);
+      }
+    }
+
+    /* building blocks down both sides */
+    for (side = 0; side < 2; side++) {
+      sx = side === 0 ? -1 : 1;
+      z = -22 + rndCity() * 6;
+      while (z < 458) {
+        w = 8 + rndCity() * 6;
+        d = 11 + rndCity() * 7;
+        floors = 3 + ((rndCity() * 4) | 0);
+        h = floors * 3.1 + 1.2;
+        seed = ((z * 13 + side * 977) | 0) + 11;
+        x0 = sx * STR_half;
+        var bx = sx > 0 ? x0 : x0 - d;
+        box(bx, 0, z, d, h, w - 0.6, 'wall', seed, 1);
+        /* facade plane at x = x0, facing the street */
+        var dir = [-sx, 0, 0];
+        var uAxis = [0, 0, sx > 0 ? -1 : 1];   /* horizontal along the facade */
+        var vAxis = [0, 1, 0];
+        var fw = w - 0.6;
+        /* ground floor: shop window, door, striped awning */
+        var shopW = fw * 0.52, doorW = 1.5;
+        var gap = (fw - shopW - doorW) / 3;
+        var u0 = sx > 0 ? z + gap : z + fw - gap - shopW;
+        wallQuad(x0, 0.55, u0, dir, uAxis, vAxis, shopW, 1.9, 'glass', seed + 31, 1);
+        var u1 = sx > 0 ? u0 + shopW + gap : u0 - gap - doorW;
+        wallQuad(x0, 0.14, u1, dir, uAxis, vAxis, doorW, 2.5, 'door', seed + 37, 1);
+        var awW = shopW + 0.4, stripes = 4;
+        for (i = 0; i < stripes; i++) {
+          var zz = u0 - 0.2 + (awW / stripes) * i;
+          var q = [[x0 - sx * 0.02, 2.95, zz], [x0 - sx * 1.35, 2.5, zz],
+                   [x0 - sx * 1.35, 2.5, zz + awW / stripes], [x0 - sx * 0.02, 2.95, zz + awW / stripes]];
+          pushFace(outward(q, [-sx * 0.7, 0.7, 0]), i % 2 === 0 ? 'stripeW' : 'stripeC', seed + 41 + i, 1);
+        }
+        /* valance: the awning's hanging front edge, so it reads as a canopy */
+        var vq = [[x0 - sx * 1.35, 2.5, u0 - 0.2], [x0 - sx * 1.35, 2.5, u0 - 0.2 + awW],
+                  [x0 - sx * 1.35, 2.12, u0 - 0.2 + awW], [x0 - sx * 1.35, 2.12, u0 - 0.2]];
+        pushFace(outward(vq, [-sx, 0, 0]), 'stripeW', seed + 51, 1);
+        /* upper floors: window grids + string courses */
+        for (f = 1; f < floors; f++) {
+          var wy = f * 3.1 + 1.0;
+          n = Math.max(2, Math.floor(fw / 3.1));
+          for (i = 0; i < n; i++) {
+            uwc = (sx > 0) ? z + (fw / n) * i + (fw / n) * 0.5 - 0.65
+                           : z + fw - (fw / n) * i - (fw / n) * 0.5 - 0.65;
+            wallQuad(x0, wy, uwc, dir, uAxis, vAxis, 1.3, 1.7, 'glass', seed + 100 + f * 17 + i, 1);
+          }
+          if (f < floors - 1) {
+            wallQuad(x0 - sx * 0.06, wy + 2.15, z, dir, uAxis, vAxis, fw, 0.22, 'trim', seed + 200 + f, 1);
+          }
+        }
+        /* roof: parapet slab + chimney (some smoking) */
+        pushFace(outward([[bx - 0.25, h, z - 0.25], [bx + d + 0.25, h, z - 0.25],
+                          [bx + d + 0.25, h, z + w - 0.35], [bx - 0.25, h, z + w - 0.35]], [0, 1, 0]), 'roof', seed + 301, 1);
+        if (rndCity() < 0.4) {
+          var chx = bx + d * (0.3 + rndCity() * 0.4), chz = z + w * (0.3 + rndCity() * 0.4);
+          box(chx - 0.4, h, chz - 0.4, 0.8, 1.5, 0.8, 'wall', seed + 311, 1);
+          if (rndCity() < 0.55) SMOKES.push({ x: chx, y: h + 1.6, z: chz, ph: rndCity() * 9 });
+        }
+        z += w + 0.6 + (rndCity() < 0.18 ? 3.5 : 0.4);   /* occasional alley gap */
+      }
+    }
+
+    /* lamp posts, alternating sides every 24 m */
+    for (z = 14, i = 0; z < 440; z += 24, i++) {
+      LAMPS.push({ x: (i % 2 === 0 ? -1 : 1) * (STR_half - 0.7), z: z, seed: 900 + i });
+    }
+
+    /* monument: octagonal basin + column + figure, mid-plaza */
+    LM = true;
+    (function () {
+      var mz = 388, r = 3.1, i2, a0, a1;
+      for (i2 = 0; i2 < 8; i2++) {
+        a0 = (i2 / 8) * Math.PI * 2; a1 = ((i2 + 1) / 8) * Math.PI * 2;
+        var p0 = [Math.cos(a0) * r, 0.55, mz + Math.sin(a0) * r];
+        var p1 = [Math.cos(a1) * r, 0.55, mz + Math.sin(a1) * r];
+        pushFace(outward([p0, p1, [p1[0], 0, p1[2]], [p0[0], 0, p0[2]]],
+                         [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)]), 'wall', 1200 + i2, 1);
+        if (i2 % 2 === 0) {
+          pushFace(outward([[0, 0.5, mz], p0, p1], [0, 1, 0]), 'water', 1250 + i2, 1);
+        }
+      }
+      box(-0.5, 0.55, mz - 0.5, 1, 4.6, 1, 'wall', 1300, 1);
+      box(-1.1, 0, mz - 1.1, 2.2, 0.55, 2.2, 'wall', 1310, 1);
+    })();
+    LM = false;
+
+    /* church at the end of the boulevard: nave + tower + spire + steps */
+    LM = true;
+    (function () {
+      var cz = 478, cw = 19, ch = 15, cd = 22;
+      box(-cw / 2, 0, cz, cw, ch, cd, 'wall', 1400, 1);
+      box(-3.6, 0, cz - 0.4, 7.2, 34, 7.2, 'wall', 1420, 1);
+      var tz = cz + 3.2, t = 3.9;
+      var apex = [0, 43, tz];
+      pushFace(outward([[-t, 34, tz - t], [t, 34, tz - t], apex], [0, 0.4, -1]), 'roof', 1430, 1);
+      pushFace(outward([[t, 34, tz - t], [t, 34, tz + t], apex], [1, 0.4, 0]), 'roof', 1431, 1);
+      pushFace(outward([[t, 34, tz + t], [-t, 34, tz + t], apex], [0, 0.4, 1]), 'roof', 1432, 1);
+      pushFace(outward([[-t, 34, tz + t], [-t, 34, tz - t], apex], [-1, 0.4, 0]), 'roof', 1433, 1);
+      box(-5, 0, cz - 2.4, 10, 0.35, 2.4, 'wall', 1440, 1);
+      box(-4.2, 0.35, cz - 1.6, 8.4, 0.35, 1.6, 'wall', 1441, 1);
+    })();
+    LM = false;
+  }
+
+  /* ---------- life: pigeons, clouds, birds ---------- */
+  var PIG = [], CLOUDS = [], BIRDS = [];
+  function newPig(z) {
+    var side = rndCity() < 0.5 ? -1 : 1;
+    return { x: side * (STR_half - 0.4 - rndCity() * 1.6), y: 0.13, z: z,
+             st: 0, vx: 0, vy: 0, vz: 0, ph: rndCity() * 9, t: 0,
+             tx: 0, tz: 0, seed: (rndCity() * 9999) | 0 };
+  }
+  function initLife() {
+    var n = LITE ? 8 : 16, i;
+    for (i = 0; i < n; i++) PIG.push(newPig(cam.z + 12 + rndCity() * 110));
+    for (i = 0; i < 6; i++) {
+      CLOUDS.push({ x: -90 + rndCity() * 180, y: 55 + rndCity() * 40, z: 120 + rndCity() * 200,
+                    s: 0.8 + rndCity() * 0.9, seed: 2000 + i, ph: rndCity() * 9 });
+    }
+    for (i = 0; i < 5; i++) {
+      BIRDS.push({ x: -30 + i * 9 + rndCity() * 6, y: 33 + rndCity() * 7, z: 230 + rndCity() * 60,
+                   ph: rndCity() * 9, seed: 2100 + i });
+    }
+  }
+  function scatterPigeons() {
+    var rose = 0;
+    for (var i = 0; i < PIG.length; i++) {
+      var p = PIG[i];
+      if (p.st !== 0) continue;
+      var dx = p.x - cam.x, dz = p.z - cam.z;
+      var l = Math.sqrt(dx * dx + dz * dz);
+      if (l > 60) continue;
+      l = l || 1;
+      p.st = 1; p.t = 0;
+      p.vx = (dx / l) * (2.6 + rndCity() * 2) + (rndCity() - 0.5) * 1.4;
+      p.vz = (dz / l) * (2.6 + rndCity() * 2) + (rndCity() - 0.5) * 1.4;
+      p.vy = 3.4 + rndCity() * 1.4;
+      rose++;
+    }
+    if (rose > 0) { flapSound(); cooSound(); }
+    return rose;
+  }
+  function stepPigeons(dt) {
+    for (var i = 0; i < PIG.length; i++) {
+      var p = PIG[i];
+      p.t += dt;
+      if (p.st === 1) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.vy -= 2.2 * dt;
+        if (p.t > 2.6 && p.y < 14) {
+          p.st = 2;
+          p.tx = (rndCity() < 0.5 ? -1 : 1) * (STR_half - 0.4 - rndCity() * 1.6);
+          p.tz = cam.z + 34 + rndCity() * 55;
+        }
+      } else if (p.st === 2) {
+        var dx = p.tx - p.x, dz = p.tz - p.z;
+        var l = Math.sqrt(dx * dx + dz * dz);
+        if (l < 1.2) { p.st = 0; p.y = 0.13; p.t = 0; }
+        else {
+          p.x += (dx / l) * 4.2 * dt; p.z += (dz / l) * 4.2 * dt;
+          var targetY = 0.13 + Math.max(0, l - 6) * 0.22;
+          p.y += (targetY - p.y) * Math.min(1, dt * 1.6);
+        }
+      } else if (p.t > 7 + (p.seed % 9)) {
+        p.t = 0;
+        if (rndCity() < 0.5) {
+          p.x += (rndCity() - 0.5) * 1.6;
+          p.z += (rndCity() - 0.5) * 2.2;
+        }
+      }
+    }
+  }
+
+  /* ---------- view transform ---------- */
+  var vTmp = [0, 0, 0];
+  function viewOf(x, y, z, out) {
+    var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+    var cy = Math.cos(S.yaw), sy = Math.sin(S.yaw);
+    var x1 = dx * cy - dz * sy;
+    var z1 = dx * sy + dz * cy;
+    var cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+    out[0] = x1;
+    out[1] = dy * cp - z1 * sp;
+    out[2] = dy * sp + z1 * cp;
+    return out;
+  }
+  function clipNearPoly(pts) {
+    var out = [], i, a, b, za, zb;
+    for (i = 0; i < pts.length; i++) {
+      a = pts[i]; b = pts[(i + 1) % pts.length];
+      za = a[2]; zb = b[2];
+      if (za >= NEAR) out.push(a);
+      if ((za >= NEAR) !== (zb >= NEAR)) {
+        var t = (NEAR - za) / (zb - za);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]);
+      }
+    }
+    return out;
+  }
+  function projX(vx, vz) { return CX + FOC * vx / vz; }
+  function projY(vy, vz) { return CY - FOC * vy / vz; }
+  function depthFade(d) {
+    if (d <= GHOST_Z) return 1;
+    return Math.max(0.14, 1 - (d - GHOST_Z) * 0.013);
+  }
+
+  /* ---------- face drawing ---------- */
+  function faceFill(f) {
+    switch (f.kind) {
+      case 'roof': return TINTS[3 + (f.seed % 3)];
+      case 'street': return '#e7dfc9';
+      case 'walk': return '#eae2cd';
+      case 'trim': return TINTS[5];
+      case 'door': return TINTS[4];
+      default: return f.tint;
+    }
+  }
+  function drawFace(f, pts, d, a, ghost) {
+    var i, sp = [];
+    for (i = 0; i < pts.length; i++) sp.push([projX(pts[i][0], pts[i][2]), projY(pts[i][1], pts[i][2])]);
+    var k = f.kind;
+    if (k === 'glass') {
+      var lit = f.n[0] * SUN[0] + f.n[2] * SUN[2];
+      ctx.globalAlpha = a * (lit > 0.2 ? 0.5 : 0.22);
+      ctx.fillStyle = lit > 0.2 ? SUNWASH : WASH;
+      polyPath(sp); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (k === 'water') {
+      ctx.globalAlpha = a * 0.85; ctx.fillStyle = WASH; polyPath(sp); ctx.fill();
+      ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#cfd6e0'; polyPath(sp); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (k === 'stripeW' || k === 'stripeC') {
+      ctx.globalAlpha = a * 0.55; ctx.fillStyle = k === 'stripeW' ? SUNWASH : WASH;
+      polyPath(sp); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (!ghost) {
+      ctx.globalAlpha = a * f.am; ctx.fillStyle = faceFill(f);
+      polyPath(sp); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    var lw = ghost ? 0.8 : clamp(2.5 - d * 0.017, 0.9, 2.5);
+    var al = (ghost ? 0.3 : 0.92) * a;
+    if (k === 'glass' || k === 'door' || k === 'trim') al *= 0.8;
+    inkPoly(sp, f.seed, lw, al, true);
+    if (!ghost && f.lod === 1 && f.dark > 0.1) {
+      hatchPoly(sp, f.dark, f.seed, a * (k === 'door' ? 1.3 : 1));
+    }
+  }
+  function drawSeg(s, a) {
+    var va = viewOf(s.a[0], s.a[1], s.a[2], [0, 0, 0]);
+    var vb = viewOf(s.b[0], s.b[1], s.b[2], [0, 0, 0]);
+    if (va[2] < NEAR || vb[2] < NEAR) return;
+    var d = (va[2] + vb[2]) / 2;
+    var al = (d > GHOST_Z ? 0.16 : clamp(0.4 - d * 0.0028, 0.08, 0.4)) * a;
+    if (al < 0.03) return;
+    inkLine(projX(va[0], va[2]), projY(va[1], va[2]), projX(vb[0], vb[2]), projY(vb[1], vb[2]), s.seed, 1, al);
+  }
+
+  /* ---------- custom (billboard / procedural) draws ---------- */
+  function drawLamp(l, a) {
+    var v = viewOf(l.x, 4.35, l.z, [0, 0, 0]);
+    if (v[2] < NEAR || v[2] > 60) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var fl = 0.86 + 0.14 * Math.sin(S.t * 11 + l.seed);
+    var r = clamp(FOC * 1.5 / v[2], 6, 70);
+    var g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r);
+    g.addColorStop(0, 'rgba(226,178,84,' + (0.34 * fl * a).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(226,178,84,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fill();
+    var s2 = FOC / v[2] * 0.34;
+    inkPoly([[sx, sy - s2], [sx + s2 * 0.7, sy], [sx, sy + s2], [sx - s2 * 0.7, sy]], l.seed, 1.3, 0.9 * a, true);
+    var vb = viewOf(l.x, 0, l.z, [0, 0, 0]);
+    if (vb[2] >= NEAR) {
+      inkLine(sx, sy + s2, projX(vb[0], vb[2]), projY(vb[1], vb[2]), l.seed + 1, 1.6, 0.85 * a);
+    }
+  }
+  function drawSmoke(sm, a) {
+    var s, v, px = -1, py = -1;
+    for (s = 0; s <= 12; s++) {
+      var yy = sm.y + s * 0.62;
+      var xx = sm.x + s * s * 0.016 + Math.sin(s * 0.8 + S.t * 0.9 + sm.ph) * 0.14 * s;
+      var zz = sm.z + Math.cos(s * 0.6 + S.t * 0.7 + sm.ph) * 0.1 * s;
+      v = viewOf(xx, yy, zz, [0, 0, 0]);
+      if (v[2] < NEAR) { px = -1; continue; }
+      var sxp = projX(v[0], v[2]), syp = projY(v[1], v[2]);
+      if (px >= 0) inkLine(px, py, sxp, syp, sm.ph * 100 + s, 1, Math.max(0, 0.3 - s * 0.022) * a);
+      px = sxp; py = syp;
+    }
+  }
+  function drawCloud(c, a) {
+    var v = viewOf(c.x, c.y, c.z, [0, 0, 0]);
+    if (v[2] < NEAR) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var s = FOC / v[2] * c.s * 9;
+    if (s < 3) return;
+    var al = 0.5 * a;
+    ctx.strokeStyle = INK; ctx.globalAlpha = al; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 1.1, sy + s * 0.3);
+    ctx.quadraticCurveTo(sx - s * 0.7, sy - s * 0.42, sx - s * 0.2, sy + s * 0.02);
+    ctx.quadraticCurveTo(sx + s * 0.1, sy - s * 0.5, sx + s * 0.62, sy - s * 0.06);
+    ctx.quadraticCurveTo(sx + s * 0.95, sy - s * 0.3, sx + s * 1.15, sy + s * 0.28);
+    ctx.stroke();
+    ctx.globalAlpha = al * 0.8; ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 0.9, sy + s * 0.34);
+    ctx.lineTo(sx + s * 1.0, sy + s * 0.32);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  function drawBird(b, a) {
+    var v = viewOf(b.x, b.y, b.z, [0, 0, 0]);
+    if (v[2] < NEAR) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var s = clamp(FOC / v[2] * 0.9, 1.5, 7);
+    var fl = Math.sin(S.t * 7 + b.ph) * 0.5;
+    ctx.strokeStyle = INK; ctx.globalAlpha = 0.5 * a; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 2, sy + fl * s);
+    ctx.quadraticCurveTo(sx - s * 0.8, sy - s * 0.7, sx, sy);
+    ctx.quadraticCurveTo(sx + s * 0.8, sy - s * 0.7, sx + s * 2, sy + fl * s);
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  function drawSun(a) {
+    var v = viewOf(cam.x + SUN[0] * 600, cam.y + SUN[1] * 600, cam.z + SUN[2] * 600, [0, 0, 0]);
+    if (v[2] < NEAR) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var r = 44;
+    var g = ctx.createRadialGradient(sx, sy, 4, sx, sy, r * 2.6);
+    g.addColorStop(0, 'rgba(226,178,84,' + (0.2 * a).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(226,178,84,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, r * 2.6, 0, 6.2832); ctx.fill();
+    inkArc(sx, sy, r, 0, 6.2832, 3100, 1.3, 0.5 * a);
+    for (var i = 0; i < 13; i++) {
+      var an = (i / 13) * 6.2832 + bucket * 0.02;
+      var r0 = r + 7 + jit(3100, i) * 2, r1 = r + 20 + jit(3101, i) * 5;
+      inkLine(sx + Math.cos(an) * r0, sy + Math.sin(an) * r0,
+              sx + Math.cos(an) * r1, sy + Math.sin(an) * r1, 3102 + i, 1.1, 0.4 * a);
+    }
+  }
+  function drawMonument(a) {
+    var v = viewOf(0, 5.6, 388, [0, 0, 0]);
+    if (v[2] < NEAR) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var s = FOC / v[2] * 0.55;
+    inkArc(sx, sy, s, 0, 6.2832, 1500, 1.4, 0.85 * a);
+    inkLine(sx - s * 0.8, sy + s * 1.6, sx + s * 0.8, sy + s * 1.6, 1501, 1.4, 0.7 * a);
+    var v2 = viewOf(0, 0.56, 388, [0, 0, 0]);
+    if (v2[2] >= NEAR) {
+      var bx = projX(v2[0], v2[2]), by = projY(v2[1], v2[2]);
+      var br = FOC / v2[2] * 2.2;
+      inkArc(bx, by, br, 0, 6.2832, 1510, 1, 0.3 * a);
+      inkArc(bx, by, br * 0.6, 0, 6.2832, 1511, 1, 0.22 * a);
+    }
+  }
+  function drawRose(a) {
+    var v = viewOf(0, 11.4, 477.6, [0, 0, 0]);
+    if (v[2] < NEAR) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var r = FOC / v[2] * 2.1;
+    if (r < 2) return;
+    inkArc(sx, sy, r, 0, 6.2832, 1600, 1.4, 0.85 * a);
+    inkArc(sx, sy, r * 0.55, 0, 6.2832, 1601, 1.1, 0.7 * a);
+    for (var i = 0; i < 8; i++) {
+      var an = (i / 8) * 6.2832;
+      inkLine(sx + Math.cos(an) * r * 0.55, sy + Math.sin(an) * r * 0.55,
+              sx + Math.cos(an) * r, sy + Math.sin(an) * r, 1602 + i, 1, 0.6 * a);
+    }
+  }
+  function drawPig(p, a) {
+    var v = viewOf(p.x, p.y, p.z, [0, 0, 0]);
+    if (v[2] < NEAR || v[2] > 90) return;
+    var sx = projX(v[0], v[2]), sy = projY(v[1], v[2]);
+    var s = FOC / v[2];
+    var al = 0.88 * a;
+    ctx.strokeStyle = INK; ctx.lineCap = 'round';
+    if (p.st === 0) {
+      var bob = s > 14 ? Math.sin(S.t * 2.2 + p.ph) * s * 0.02 : 0;
+      var bl = s * 0.3, bh = s * 0.16;
+      ctx.globalAlpha = al; ctx.lineWidth = clamp(s * 0.1, 1.6, 4.5);
+      ctx.beginPath();
+      ctx.moveTo(sx - bl * 0.5, sy);
+      ctx.quadraticCurveTo(sx, sy - bh + bob, sx + bl * 0.42, sy - bh * 0.7 + bob);
+      ctx.stroke();
+      ctx.lineWidth = clamp(s * 0.06, 1.1, 2.4);
+      ctx.beginPath();
+      ctx.moveTo(sx + bl * 0.34, sy - bh * 0.72 + bob);
+      ctx.lineTo(sx + bl * 0.56, sy - bh * 1.25 + bob);
+      ctx.moveTo(sx - bl * 0.5, sy);
+      ctx.lineTo(sx - bl * 0.86, sy + bh * 0.12);
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath(); ctx.arc(sx + bl * 0.6, sy - bh * 1.35 + bob, clamp(s * 0.045, 0.9, 2.2), 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {
+      var flap = Math.sin(S.t * 17 + p.ph);
+      var wl = s * 0.42, bl2 = s * 0.26;
+      ctx.globalAlpha = al; ctx.lineWidth = clamp(s * 0.07, 1.2, 3);
+      ctx.beginPath();
+      ctx.moveTo(sx - bl2 * 0.5, sy);
+      ctx.quadraticCurveTo(sx, sy - s * 0.05, sx + bl2 * 0.5, sy);
+      ctx.stroke();
+      ctx.lineWidth = clamp(s * 0.06, 1.1, 2.6);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - s * 0.04);
+      ctx.quadraticCurveTo(sx - wl * 0.6, sy - wl * (0.5 + flap * 0.55), sx - wl, sy - wl * flap * 0.8);
+      ctx.moveTo(sx, sy - s * 0.04);
+      ctx.quadraticCurveTo(sx + wl * 0.6, sy - wl * (0.5 + flap * 0.55), sx + wl, sy - wl * flap * 0.8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx - bl2 * 0.5, sy);
+      ctx.lineTo(sx - bl2 * 1.1, sy - s * 0.06);
+      ctx.moveTo(sx - bl2 * 0.5, sy);
+      ctx.lineTo(sx - bl2 * 1.05, sy + s * 0.05);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- the frame ---------- */
+  var list = [];
+  function render() {
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, W, H);
+    bucket = (S.t * 7) | 0;
+    list.length = 0;
+
+    var i, f, d, a, pts, j;
+
+    list.push({ d: 9000, fn: function () { drawSun(1); } });
+    for (i = 0; i < CLOUDS.length; i++) {
+      (function (c) { list.push({ d: 8000 - c.z, fn: function () { drawCloud(c, 1); } }); })(CLOUDS[i]);
+    }
+    for (i = 0; i < BIRDS.length; i++) {
+      (function (b) { list.push({ d: 7000 - b.z, fn: function () { drawBird(b, 1); } }); })(BIRDS[i]);
+    }
+
+    for (i = 0; i < FACES.length; i++) {
+      f = FACES[i];
+      var dzc = f.c[2] - cam.z;
+      if (dzc < -18 || (dzc > FAR && !f.lm)) continue;
+      if (Math.abs(f.c[0] - cam.x) > 170) continue;
+      if (f.n[0] * (f.c[0] - cam.x) + f.n[1] * (f.c[1] - cam.y) + f.n[2] * (f.c[2] - cam.z) >= 0) continue;
+      pts = [];
+      for (j = 0; j < f.p.length; j++) {
+        viewOf(f.p[j][0], f.p[j][1], f.p[j][2], vTmp);
+        pts.push([vTmp[0], vTmp[1], vTmp[2]]);
+      }
+      pts = clipNearPoly(pts);
+      if (pts.length < 3) continue;
+      var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, okc = 0, dMin = 1e9;
+      for (j = 0; j < pts.length; j++) {
+        var sxp = projX(pts[j][0], pts[j][2]), syp = projY(pts[j][1], pts[j][2]);
+        if (sxp < minX) minX = sxp; if (sxp > maxX) maxX = sxp;
+        if (syp < minY) minY = syp; if (syp > maxY) maxY = syp;
+        if (pts[j][2] < dMin) dMin = pts[j][2];
+        if (sxp > -60 && sxp < W + 60 && syp > -60 && syp < H + 60) okc = 1;
+      }
+      if (!okc || maxX < -60 || minX > W + 60 || maxY < -60 || minY > H + 60) continue;
+      d = 0;
+      for (j = 0; j < pts.length; j++) d += pts[j][2];
+      d /= pts.length;
+      /* fill-or-ghost is judged by the NEAREST corner: a huge ground plane
+         spans near and far, and its near half must keep its paper fill */
+      a = depthFade(dMin);
+      (function (ff, pp, dd, aa, gg) {
+        list.push({ d: dd, fn: function () { drawFace(ff, pp, dd, aa, gg); } });
+      })(f, pts, d, a, dMin > GHOST_Z);
+    }
+
+    for (i = 0; i < SEGS.length; i++) {
+      var sg = SEGS[i];
+      var dzs = sg.a[2] - cam.z;
+      if (dzs < -2 || dzs > 62) continue;
+      (function (ss) { list.push({ d: 0.5 + (ss.a[2] - cam.z), fn: function () { drawSeg(ss, 1); } }); })(sg);
+    }
+
+    for (i = 0; i < LAMPS.length; i++) {
+      (function (l) {
+        var v = viewOf(l.x, 2, l.z, [0, 0, 0]);
+        if (v[2] < NEAR || v[2] > 70) return;
+        list.push({ d: v[2] - 0.4, fn: function () { drawLamp(l, depthFade(v[2])); } });
+      })(LAMPS[i]);
+    }
+    for (i = 0; i < SMOKES.length; i++) {
+      (function (sm) {
+        var v = viewOf(sm.x, sm.y + 2, sm.z, [0, 0, 0]);
+        if (v[2] < NEAR || v[2] > 120) return;
+        list.push({ d: v[2] - 0.3, fn: function () { drawSmoke(sm, depthFade(v[2])); } });
+      })(SMOKES[i]);
+    }
+    (function () {
+      var v = viewOf(0, 3, 388, [0, 0, 0]);
+      if (v[2] >= NEAR && v[2] < 520) list.push({ d: v[2] - 0.5, fn: function () { drawMonument(depthFade(Math.min(v[2], 500))); } });
+      var v2 = viewOf(0, 11.4, 477.6, [0, 0, 0]);
+      if (v2[2] >= NEAR && v2[2] < 560) list.push({ d: v2[2] - 0.5, fn: function () { drawRose(depthFade(Math.min(v2[2], 540))); } });
+    })();
+    for (i = 0; i < PIG.length; i++) {
+      (function (p) {
+        var v = viewOf(p.x, p.y, p.z, [0, 0, 0]);
+        if (v[2] < NEAR || v[2] > 90) return;
+        list.push({ d: v[2] - 0.25, fn: function () { drawPig(p, depthFade(v[2])); } });
+      })(PIG[i]);
+    }
+
+    list.sort(function (a2, b2) { return b2.d - a2.d; });
+    for (i = 0; i < list.length; i++) list[i].fn();
+
+    ctx.fillStyle = grainPat;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = vign;
+    ctx.fillRect(0, 0, W, H);
+
+    if (S.fadeA > 0.001) {
+      ctx.globalAlpha = S.fadeA;
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- motion ---------- */
+  function stepWorld(dt) {
+    S.t += dt;
+    S.speed += (S.speedT - S.speed) * Math.min(1, dt * 2.2);
+    if (S.hold) S.speedT = 0;
+    cam.z += S.speed * dt;
+    S.step += S.speed * dt * 1.55;
+    cam.y = 1.62 + Math.sin(S.step * 2) * 0.035 * Math.min(1, S.speed / 1.6);
+    S.yaw += (S.yawT - S.yaw) * Math.min(1, dt * 7);
+    S.pitch += (S.pitchT - S.pitch) * Math.min(1, dt * 7);
+    cam.x = Math.sin(S.step) * 0.02 * Math.min(1, S.speed / 1.6);
+    for (var i = 0; i < CLOUDS.length; i++) {
+      CLOUDS[i].x += dt * 0.5;
+      if (CLOUDS[i].x > 130) CLOUDS[i].x = -130;
+    }
+    for (i = 0; i < BIRDS.length; i++) {
+      BIRDS[i].x += dt * 1.1;
+      if (BIRDS[i].x > 90) BIRDS[i].x = -90;
+    }
+    stepPigeons(dt);
+    if (cam.z > WALK_END && S.fadeDir === 0) S.fadeDir = 1;
+    if (S.fadeDir !== 0) {
+      S.fadeA += S.fadeDir * dt * 0.85;
+      if (S.fadeA >= 1 && S.fadeDir > 0) {
+        cam.z = 6;
+        for (var j = 0; j < PIG.length; j++) {
+          if (PIG[j].st === 0) PIG[j] = newPig(cam.z + 12 + rndCity() * 110);
+        }
+        S.fadeDir = -1;
+      }
+      if (S.fadeA <= 0) { S.fadeA = 0; S.fadeDir = 0; }
+      S.fadeA = clamp(S.fadeA, 0, 1);
+    }
+  }
+
+  var last = 0;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!last) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    stepWorld(dt);
+    render();
+    S.frameN++;
+    if (!ready && S.frameN > 2) ready = true;
+  }
+
+  /* ---------- audio: synthesized city ---------- */
+  var AC = null, master = null, muted = false, bellAt = 24;
+  function audioInit() {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain();
+      master.gain.value = muted ? 0 : 0.9;
+      master.connect(AC.destination);
+      var len = AC.sampleRate * 2;
+      var buf = AC.createBuffer(1, len, AC.sampleRate);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      var src = AC.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+      var g = AC.createGain(); g.gain.value = 0.045;
+      src.connect(lp); lp.connect(g); g.connect(master);
+      src.start();
+    } catch (e) { AC = null; }
+  }
+  function noiseBurst(freq, dur, vol, type) {
+    if (!AC || muted) return;
+    var len = Math.max(1, (AC.sampleRate * dur) | 0);
+    var buf = AC.createBuffer(1, len, AC.sampleRate);
+    var ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = AC.createBufferSource(); src.buffer = buf;
+    var f = AC.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1;
+    var g = AC.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start();
+  }
+  function flapSound() { noiseBurst(950, 0.16, 0.16); setTimeout(function () { noiseBurst(700, 0.12, 0.1); }, 130); }
+  function cooSound() {
+    if (!AC || muted) return;
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(430, AC.currentTime);
+    o.frequency.linearRampToValueAtTime(370, AC.currentTime + 0.14);
+    g.gain.setValueAtTime(0.05, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.18);
+    o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 0.2);
+  }
+  function stepSound() { noiseBurst(180 + Math.random() * 60, 0.07, 0.07, 'lowpass'); }
+  function bellSound() {
+    if (!AC || muted) return;
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.value = 646;
+    g.gain.setValueAtTime(0.045, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0005, AC.currentTime + 1.9);
+    o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime + 2);
+    bellAt = S.t + 38 + Math.random() * 34;
+  }
+  var lastStepPhase = 0;
+
+  /* ---------- input ---------- */
+  var ptr = { down: false, x: 0, y: 0, moved: 0, t0: 0, holding: false };
+  var titleEl = document.getElementById('title');
+  var sndBtn = document.getElementById('snd');
+
+  function begin() {
+    if (!S.started) {
+      S.started = true;
+      titleEl.classList.add('fade');
+    }
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    audioInit(); begin();
+    ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.t0 = S.t; ptr.holding = false;
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!ptr.down) return;
+    var dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+    ptr.x = e.clientX; ptr.y = e.clientY;
+    ptr.moved += Math.abs(dx) + Math.abs(dy);
+    if (ptr.moved > 9) {
+      ptr.holding = false;
+      S.hold = false; S.speedT = 2.1;
+      S.yawT = clamp(S.yawT - dx * 0.0034, -1.25, 1.25);
+      S.pitchT = clamp(S.pitchT + dy * 0.0028, -0.34, 0.5);
+    }
+  });
+  cv.addEventListener('pointerup', function () {
+    if (!ptr.down) return;
+    ptr.down = false;
+    if (ptr.holding) {
+      S.hold = false; S.speedT = 2.1;
+      return;
+    }
+    if (ptr.moved < 9 && S.t - ptr.t0 < 0.32) {
+      scatterPigeons();
+      S.speedT = 2.1;
+    }
+  });
+  cv.addEventListener('pointercancel', function () { ptr.down = false; S.hold = false; S.speedT = 2.1; });
+  setInterval(function () {
+    if (ptr.down && !ptr.holding && ptr.moved < 9 && S.t - ptr.t0 > 0.34) {
+      ptr.holding = true; S.hold = true;
+    }
+  }, 90);
+  sndBtn.addEventListener('click', function () {
+    muted = !muted;
+    if (master) master.gain.value = muted ? 0 : 0.9;
+    sndBtn.classList.toggle('off', muted);
+    sndBtn.textContent = muted ? 'sound off' : 'sound on';
+  });
+  window.addEventListener('resize', resize);
+
+  /* ---------- boot ---------- */
+  var ready = false;
+  buildCity();
+  initLife();
+  resize();
+  requestAnimationFrame(loop);
+
+  /* footstep + bell cadence ride the loop */
+  setInterval(function () {
+    if (AC && !muted && S.speed > 0.6) {
+      var ph = Math.floor(S.step);
+      if (ph !== lastStepPhase) { lastStepPhase = ph; stepSound(); }
+    }
+    if (AC && !muted && S.t > bellAt) bellSound();
+  }, 120);
+
+  /* ---------- DEV hooks ---------- */
+  window.__citysketchTest = {
+    get ready() { return ready; },
+    frames() { return S.frameN; },
+    dbg() {
+      return {
+        clouds: CLOUDS.map(function (c) {
+          var v = viewOf(c.x, c.y, c.z, [0, 0, 0]);
+          return [Math.round(v[0]), Math.round(v[1]), Math.round(v[2]),
+                  Math.round(projX(v[0], v[2])), Math.round(projY(v[1], v[2]))];
+        }),
+        birds: BIRDS.map(function (b) {
+          var v = viewOf(b.x, b.y, b.z, [0, 0, 0]);
+          return [Math.round(v[2]), Math.round(projX(v[0], v[2])), Math.round(projY(v[1], v[2]))];
+        }),
+      };
+    },
+    start() { audioInit(); begin(); },
+    pose() {
+      return { z: +cam.z.toFixed(3), y: +cam.y.toFixed(3), speed: +S.speed.toFixed(3),
+               yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3), t: +S.t.toFixed(2),
+               hold: S.hold, fade: +S.fadeA.toFixed(2) };
+    },
+    setPose(o) {
+      o = o || {};
+      if (o.z != null) cam.z = o.z;
+      if (o.yaw != null) { S.yaw = S.yawT = o.yaw; }
+      if (o.pitch != null) { S.pitch = S.pitchT = o.pitch; }
+      if (o.speed != null) { S.speed = S.speedT = o.speed; }
+      if (o.t != null) S.t = o.t;
+    },
+    setSpeed(v) { S.speedT = clamp(+v, 0, 3); },
+    hold(v) { S.hold = !!v; if (v) S.speedT = 0; else S.speedT = 2.1; },
+    look(yaw, pitch) { S.yawT = clamp(+yaw, -1.25, 1.25); S.pitchT = clamp(+pitch, -0.34, 0.5); },
+    tap() { audioInit(); begin(); return scatterPigeons(); },
+    pigeons() { return PIG.map(function (p) { return { st: p.st, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }; }); },
+    mute(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : 0.9; sndBtn.classList.toggle('off', muted); },
+    ink() {
+      var d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      var dark = 0, n = 0;
+      for (var i = 0; i < d.length; i += 16) { n++; if (d[i] < 150 && d[i + 1] < 150) dark++; }
+      return +(dark / n).toFixed(4);
+    }
+  };
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CITY SKETCH', accent: '#7a8aa3',
+  issues: [5445], span: '~5 h', shipped: '2026-12-08',
+  assist: 'solo',
+  note: "round 2 of the three-model test: true 3D, rendered as a living pen-and-ink sketchbook page; the city, the ink and the pace are the builder's own invention",
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
