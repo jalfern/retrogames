@@ -242,17 +242,31 @@ function grunt(pal, frame) {
     const g = grid(W, H)
     const s = pal.steel, sd = pal.steelD, tunic = pal.body, td = pal.bodyD
     // legs + boots
-    g.mr(5, 16, 2, 6, sd); g.mr(4, 21, 3, 3, pal.boot)
+    if (frame === 'run0' || frame === 'run1') {
+        // walk cycle (ART.md bar 2): front-on stride, legs and boots swap
+        // extension each frame so a closing legionary reads as walking
+        const l = frame === 'run0'
+        g.rect(5, 16, 2, l ? 6 : 4, sd); g.rect(4, 21, 3, 3, pal.boot)
+        g.rect(9, 16, 2, l ? 4 : 6, sd); g.rect(9, l ? 19 : 21, 3, l ? 2 : 3, pal.boot)
+    } else {
+        g.mr(5, 16, 2, 6, sd); g.mr(4, 21, 3, 3, pal.boot)
+    }
     // torso
     g.rect(4, 8, 8, 8, tunic); g.rect(4, 8, 1, 8, td); g.rect(11, 8, 1, 8, td)
     g.rect(7, 8, 2, 8, pal.sigil || pal.gold)          // tabard stripe
     g.rect(4, 13, 8, 2, pal.belt); g.rect(7, 13, 2, 2, pal.gold)
     // shoulders
     g.mell(3, 8, 2, 2, s); g.mframe(2, 7, 4, 4, sd)
-    // arms (raised when firing)
-    const ay = frame === 'shoot' ? 10 : 10
-    g.mr(1, ay, 2, frame === 'shoot' ? 4 : 6, sd)
-    g.mr(1, frame === 'shoot' ? 14 : 16, 2, 2, pal.skin)
+    // arms (raised when firing; swapped stride while walking)
+    if (frame === 'run0' || frame === 'run1') {
+        const l = frame === 'run0'
+        g.rect(1, 10, 2, l ? 6 : 4, sd); g.rect(1, l ? 16 : 14, 2, 2, pal.skin)
+        g.rect(13, 10, 2, l ? 4 : 6, sd); g.rect(13, l ? 14 : 16, 2, 2, pal.skin)
+    } else {
+        const ay = 10
+        g.mr(1, ay, 2, frame === 'shoot' ? 4 : 6, sd)
+        g.mr(1, frame === 'shoot' ? 14 : 16, 2, 2, pal.skin)
+    }
     // helm + visor
     g.rect(5, 1, 6, 6, s); g.frame(5, 0, 6, 7, sd)
     g.rect(6, 0, 4, 1, pal.plume)
@@ -275,7 +289,12 @@ function hound(pal, frame) {
     const g = grid(W, 16)
     g.ell(8, 10, 5, 4, pal.fur); g.ell(8, 9, 4, 3, pal.furL)
     g.mr(4, 13, 2, 3, pal.furD); g.mr(9, 13, 2, 3, pal.furD)
-    if (frame === 'run') { g.mr(3, 12, 2, 3, pal.furD); g.mr(11, 12, 2, 3, pal.furD) }
+    if (frame === 'run0' || frame === 'run1') {
+        // gallop cycle (ART.md bar 2): fore and hind legs swap extension
+        const l = frame === 'run0'
+        g.rect(4, l ? 13 : 12, 2, l ? 3 : 2, pal.furD); g.rect(9, l ? 12 : 13, 2, l ? 2 : 3, pal.furD)
+        g.rect(3, l ? 12 : 13, 2, l ? 2 : 3, pal.furD); g.rect(11, l ? 13 : 12, 2, l ? 3 : 2, pal.furD)
+    }
     g.ell(8, 5, 4, 4, pal.fur); g.ell(8, 6, 3, 3, pal.furL)
     g.rect(6, 1, 2, 3, pal.furD); g.rect(12, 1, 2, 3, pal.furD)   // ears
     g.rect(6, 6, 4, 3, pal.furD)                                     // muzzle
@@ -293,7 +312,9 @@ function hound(pal, frame) {
 function mage(pal, frame) {
     const g = grid(W, H)
     for (let y = 9; y < H; y++) {                            // cone robe
-        const half = Math.min(6, 1 + Math.floor((y - 9) / 2.6))
+        // stride sway (ART.md bar 2): the hem width phase shifts per frame
+        const sway = frame === 'run1' ? 1 : 0
+        const half = Math.min(6, 1 + Math.floor((y - 9 + sway) / 2.6))
         g.rect(8 - half, y, half * 2, 1, pal.robe)
         g.px(8 - half, y, pal.robeD); g.px(8 + half - 1, y, pal.robeD)
     }
@@ -313,8 +334,18 @@ function mage(pal, frame) {
 // Boss — horned warden in black plate, twice the height.
 function boss(pal, frame) {
     const g = grid(24, 32)
-    g.rect(7, 20, 4, 10, pal.steelD); g.rect(13, 20, 4, 10, pal.steelD)   // legs
-    g.mr(5, 29, 5, 3, pal.ironL)                                           // boots
+    // legs + boots — alternating stride frames (run0/run1); the warden
+    // charges like everything else, so its legs cycle too
+    if (frame === 'run1') {
+        g.rect(6, 20, 4, 10, pal.steelD); g.rect(14, 21, 4, 9, pal.steelD)
+        g.mr(5, 29, 5, 3, pal.ironL); g.mr(14, 29, 5, 3, pal.ironL)
+    } else if (frame === 'run0') {
+        g.rect(7, 20, 4, 10, pal.steelD); g.rect(13, 21, 4, 9, pal.steelD)
+        g.mr(6, 29, 5, 3, pal.ironL); g.mr(13, 29, 5, 3, pal.ironL)
+    } else {
+        g.rect(7, 20, 4, 10, pal.steelD); g.rect(13, 20, 4, 10, pal.steelD)
+        g.mr(5, 29, 5, 3, pal.ironL)                                           // boots
+    }
     g.rect(5, 8, 14, 13, pal.plate)                                        // cuirass
     g.rect(5, 8, 2, 13, pal.plateD); g.rect(17, 8, 2, 13, pal.plateD)
     g.rect(10, 9, 4, 11, pal.trim); g.px(12, 13, pal.goldL)
@@ -434,10 +465,10 @@ const SPRITES = {
 export const SPRITE_META = {
     // worldH = height in world tiles; the raycaster scales art by this, so the
     // art aspect ratio must match the intended in-world proportions.
-    grunt: { worldH: 0.86, frames: ['stand', 'shoot'] },
-    hound: { worldH: 0.48, frames: ['stand', 'run', 'bite'] },
-    mage: { worldH: 0.9, frames: ['stand', 'shoot'] },
-    boss: { worldH: 1.65, frames: ['stand', 'shoot'] },
+    grunt: { worldH: 0.86, frames: ['stand', 'run0', 'run1', 'shoot'] },
+    hound: { worldH: 0.48, frames: ['stand', 'run0', 'run1', 'bite'] },
+    mage: { worldH: 0.9, frames: ['stand', 'run0', 'run1', 'shoot'] },
+    boss: { worldH: 1.65, frames: ['stand', 'run0', 'run1', 'shoot'] },
     gruntCorpse: { worldH: 0.3 }, houndCorpse: { worldH: 0.24 },
     mageCorpse: { worldH: 0.28 }, bossCorpse: { worldH: 0.5 },
     potion: { worldH: 0.36 }, bolts: { worldH: 0.32 }, keyGold: { worldH: 0.32 },
