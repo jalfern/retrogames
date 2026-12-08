@@ -670,7 +670,7 @@ function stone(ctx, c, r, code, g) {
     } else if (code === PLATFORM) {
         floorLedge(ctx, x, y, '#73738f', '#484862', false, seed)
     } else if (code === LOOSE) {
-        floorLedge(ctx, x, y, '#82705a', '#574734', true, seed)
+        floorLedge(ctx, x, y, '#6b6780', '#423e58', true, seed)
     } else if (code === SPIKE) {
         ctx.fillStyle = '#12121f'
         ctx.fillRect(x, y + T - 6, T, 6)
@@ -1224,20 +1224,51 @@ function propLight(ctx, x, y, w, h, light) {
     ctx.restore()
 }
 
+// One potion vial: cork, neck, round-shouldered bulb with liquid and a meniscus,
+// a 1px glass rim and a shoulder highlight. Pixel circles (stacked rows, no AA)
+// so it stays crisp at both sizes; shared by the HUD health flasks and the floor
+// pickup so the two read as the same object. `filled` false leaves a dark residue
+// pool at the bottom (empty HUD slots).
+function vial(ctx, cx, baseY, h, ink, filled) {
+    const r = Math.max(3, Math.round(h * 0.34))
+    const cy = baseY - r
+    const neckW = Math.max(2, Math.round(h * 0.18))
+    const neckH = Math.max(2, Math.round(h * 0.16))
+    const neckTop = cy - r - neckH
+    const ch = Math.max(2, Math.round(h * 0.16))
+    const corkW = neckW + 2
+    ctx.fillStyle = '#8f6f4a'
+    ctx.fillRect(cx - (corkW >> 1), neckTop - ch, corkW, ch)
+    ctx.fillStyle = '#5f4a30'
+    ctx.fillRect(cx - (corkW >> 1), neckTop - 1, corkW, 1)
+    ctx.fillStyle = '#2a2a3c'
+    ctx.fillRect(cx - (neckW >> 1), neckTop, neckW, neckH + 1)
+    const liq = filled ? ink : '#3a2230'
+    const surf = filled ? cy - Math.round(r * 0.4) : cy + r - 2
+    for (let dy = -r; dy <= r; dy++) {
+        const w = Math.round(Math.sqrt(r * r - dy * dy))
+        const y = cy + dy
+        ctx.fillStyle = '#2a2a3c'
+        ctx.fillRect(cx - w, y, w * 2 + 1, 1)
+        if (y >= surf) {
+            const iw = w - 1
+            if (iw > 0) {
+                ctx.fillStyle = y === surf && filled ? 'rgba(255,255,255,0.35)' : liq
+                ctx.fillRect(cx - iw, y, iw * 2 + 1, 1)
+            }
+        }
+        ctx.fillStyle = 'rgba(200,204,216,0.40)'
+        ctx.fillRect(cx - w, y, 1, 1)
+        ctx.fillRect(cx + w, y, 1, 1)
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.50)'
+    ctx.fillRect(cx - r + 1, cy - Math.round(r * 0.5), 1, 2)
+}
+
 function drawFlask(ctx, pot, tick, light) {
     const x = (pot.c + 0.5) * T, y = (pot.r + 1) * T
     const bob = Math.sin(tick * 0.1 + pot.c) * 1
-    ctx.fillStyle = '#2a2a3c'
-    ctx.fillRect(x - 7, y - 12 + bob, 14, 12)
-    ctx.fillStyle = FLASK_INK[pot.type] || '#e04040'
-    ctx.beginPath()
-    ctx.moveTo(x, y - 14 + bob)
-    ctx.lineTo(x + 6, y - 2 + bob)
-    ctx.lineTo(x - 6, y - 2 + bob)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#c8ccd8'
-    ctx.fillRect(x - 2, y - 18 + bob, 4, 5)
+    vial(ctx, x, y + bob, 17, FLASK_INK[pot.type] || '#e04040', true)
     propLight(ctx, x, y + bob, 8, 18, light)
 }
 
@@ -1971,17 +2002,7 @@ export function drawScene(ctx, g, opts = {}) {
 function flasks(ctx, x, y, n, max, dir) {
     for (let i = 0; i < max; i++) {
         const fx = x + dir * i * 13
-        ctx.fillStyle = '#20202e'
-        ctx.fillRect(fx - 5, y, 10, 10)
-        ctx.fillStyle = i < n ? '#e04040' : '#3a2230'
-        ctx.beginPath()
-        ctx.moveTo(fx, y - 2)
-        ctx.lineTo(fx + 4, y + 8)
-        ctx.lineTo(fx - 4, y + 8)
-        ctx.closePath()
-        ctx.fill()
-        ctx.fillStyle = '#c8ccd8'
-        ctx.fillRect(fx - 1, y - 5, 2, 3)
+        vial(ctx, fx, y + 10, 13, '#e04040', i < n)
     }
 }
 
