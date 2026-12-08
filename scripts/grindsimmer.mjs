@@ -5,7 +5,10 @@
 // wire dwell 0.25 — the exit sizzle lands inside the FREE half-second, so the
 // kiss pays NO premium: the wire never leaves 328, the chip says
 // `DARE +328 · SIMMER 0/100` in cooking orange, the settle pays EXACTLY 328
-// and the flash names the kitchen `+328 · RAIL`. The LONG ollie fires at
+// and the flash names the kitchen `+328 · RAIL` — slice 156: with the kick
+// lit the same voice dresses as `+328 · KICK +2.18 · RAIL` (the kitchen
+// keeps its name; the kick speaks between the money and the name). The LONG
+// ollie fires at
 // dwell 3.1 — the chip has already sealed CAPPED (+100, amber) with margin —
 // the exit sizzle is capped, the settle pays EXACTLY 428, the flash again
 // names RAIL. After each pop the in-page sampler owns the QUIET controller:
@@ -117,8 +120,14 @@ const grade = (res) => {
     const shortShape = armed.every((p) => p.d === 328)               // the FREE window holds: the kiss pays no premium
     const longShape = armed.every((p, i) => i === 0 || p.d >= armed[i - 1].d) && armed.every((p) => p.d <= 428) && lastW === 428
     const chipOk = out.chips.some((c) => c.txt === chipTxt && c.col === toRgb(chipCol))
-    const flashOk = out.flashes.some((f) => f.txt === flashTxt)
-    r.check(`${trig < 1 ? 'SHORT' : 'LONG'} leg — dwell ${trig} ollies the armed seat and the page pays + read = commit: ${armed.length} armed wire samples, the voice RAIL on EVERY one (the stall kitchen never lit), the chip's premium === the law's ladder of the wire's own dwell on every sample, the settle tick moving the score by EXACTLY the byte (+${jump}; the chain folded earlier, not here), the chip sighting \`${chipTxt}\` in ${chipCol} and the flash naming the kitchen \`${flashTxt}\``,
+    // #3941 slice 156 — the kick's suffix rides the green third while it lives:
+    // the kitchen keeps its name and its tail slot, the kick speaks between the
+    // money and the name (`+328 · KICK +2.18 · RAIL`). Both voices pass — the
+    // gift's own law is grindkick's to pin; the kitchen's NAME is the claim here.
+    const kitchenSrc = flashTxt.split(' · ')[1]
+    const kickDressed = new RegExp(`^\\+${byte} · KICK \\+\\d+\\.\\d+ · ${kitchenSrc}$`)
+    const flashOk = out.flashes.some((f) => f.txt === flashTxt || kickDressed.test(f.txt))
+    r.check(`${trig < 1 ? 'SHORT' : 'LONG'} leg — dwell ${trig} ollies the armed seat and the page pays + read = commit: ${armed.length} armed wire samples, the voice RAIL on EVERY one (the stall kitchen never lit), the chip's premium === the law's ladder of the wire's own dwell on every sample, the settle tick moving the score by EXACTLY the byte (+${jump}; the chain folded earlier, not here), the chip sighting \`${chipTxt}\` in ${chipCol} and the flash naming the kitchen \`${flashTxt}\` (slice 156: bare, or dressed with the kick's suffix between money and name)`,
         settled && out.cashed && armed.length > 200 && jump === byte && jump === lastW && srcOk && smOk
         && (trig < 1 ? shortShape : longShape) && chipOk && flashOk,
         `settled=${settled} cashed=${out.cashed} armed=${armed.length} jump=${jump} lastW=${lastW} srcOk=${srcOk} smOk=${smOk} shape=${trig < 1 ? shortShape : longShape} chipOk=${chipOk} (${out.chips.length} chip samples${out.chips.length ? `, last="${out.chips[out.chips.length - 1].txt}"` : ''}) flashOk=${flashOk} ${out.flashes.length ? `flash="${out.flashes[out.flashes.length - 1].txt}"` : 'no flash'}`)

@@ -9265,6 +9265,14 @@ carries the DAREDEVIL shout. Leg 1's untouched ?style=12 page also proves
 the lobby carries no kick face by structure (the channels are not mounted
 in attract at all).
 
+The ripple: the kitchen flash's voice changed, so the advisory check that
+pins it follows — `grindsimmer`'s exact `+328 · RAIL` sighting now also
+accepts the dressed variant (`+328 · KICK +2.18 · RAIL`; the kitchen keeps
+its name and tail slot, the gift's own law stays grindkick's to pin). The
+kick timer and the dare flash share one birth tick and one breath, so the
+bare voice cannot be sampled while the flash lives — the dressed sighting
+is the proof, 4/4 green on the page.
+
 **Honest gaps left.** The gold speed chip is untouched and stays dead in
 play — `hud.speed`'s element mounts on the replay screen alone (slice-145's
 honest re-home); building the kick on that channel would be building on a
