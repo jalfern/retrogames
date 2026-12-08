@@ -194,23 +194,45 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
     // into the bay below. Scale the span to the module instead.
     const top = r.y + Math.max(20, (r.h - Math.min(148, r.h - 24)) / 2)
     const bot = top + Math.min(148, r.h - 24)
-    // terminal strips top and bottom
+    // terminal strips top and bottom — #5535: real hardware now: a shadow line
+    // off each strip, a bright top edge, and a slotted screw at each end so the
+    // strips read as bolted bars, not painted lines.
+    g.fillStyle = 'rgba(0,0,0,0.5)'
+    g.fillRect(r.x + 6, bot + 2, r.w - 12, 1)
+    g.fillRect(r.x + 6, top - 3, r.w - 12, 1)
     g.fillStyle = '#8a8f98'
     g.fillRect(r.x + 6, bot - 2, r.w - 12, 4)
     g.fillRect(r.x + 6, top - 2, r.w - 12, 4)
+    g.fillStyle = '#9aa0aa'
+    g.fillRect(r.x + 6, top - 2, r.w - 12, 1)
+    g.fillRect(r.x + 6, bot - 2, r.w - 12, 1)
+    for (const sx of [r.x + 10, r.x + r.w - 10]) {
+        for (const sy of [top, bot]) {
+            g.fillStyle = '#6b7078'; g.beginPath(); g.arc(sx, sy, 2.5, 0, 7); g.fill()
+            g.fillStyle = '#22252a'
+            g.fillRect(sx - 2, sy - 0.5, 4, 1)
+            g.fillRect(sx - 0.5, sy - 2, 1, 4)
+        }
+    }
     const n = m.wires.length
     m.wires.forEach((w, i) => {
         const x = r.x + 22 + i * Math.floor((r.w - 56) / Math.max(1, n - 1))
         const lit = w.lit && !m.solved
         // #1373: strain-relief nubs where the wire leaves each terminal strip
         // (rubber grommets keep the sag honest), plus a per-wire sideways bow.
+        // #5535: the grommet grew a ferrule collar — metal cap, highlight row,
+        // dark skirt — so each anchor reads at play scale instead of a 7x3
+        // smudge; the wire screws into hardware at both ends.
         const sag = ((i * 5 + n) % 7) - 3
-        g.fillStyle = '#141416'
-        g.fillRect(x - 3, top + 3, 7, 3)
-        g.fillRect(x - 3, bot - 6, 7, 3)
-        g.fillStyle = '#565b63'
-        g.fillRect(x - 3, top + 3, 7, 1)
+        g.fillStyle = '#6b7078'
+        g.fillRect(x - 3, top + 2, 7, 4)
+        g.fillRect(x - 3, bot - 6, 7, 4)
+        g.fillStyle = '#9aa0aa'
+        g.fillRect(x - 3, top + 2, 7, 1)
         g.fillRect(x - 3, bot - 6, 7, 1)
+        g.fillStyle = '#22252a'
+        g.fillRect(x - 3, top + 5, 7, 1)
+        g.fillRect(x - 3, bot - 3, 7, 1)
         if (w.cut) { // severed: two stubs + dangling end
             const midY = (top + bot) / 2
             g.strokeStyle = P.wire[w.color]; g.lineWidth = 3
@@ -332,12 +354,19 @@ export function drawSeqDots(g, r, pressed) {
 export function moduleFrame(g, r, m, selected, cursorFlash, tick) {
     g.fillStyle = '#26292e'; g.fillRect(r.x, r.y, r.w, r.h)
     g.fillStyle = '#181a1e'; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
+    // #5535: recessed bay — shadow inside the top/left lip, light inside the
+    // bottom/right, so the module sits INTO the panel instead of pasted on it.
+    g.fillStyle = 'rgba(0,0,0,0.45)'
+    g.fillRect(r.x + 2, r.y + 2, r.w - 4, 2); g.fillRect(r.x + 2, r.y + 2, 2, r.h - 4)
+    g.fillStyle = 'rgba(255,255,255,0.06)'
+    g.fillRect(r.x + 2, r.y + r.h - 4, r.w - 4, 2); g.fillRect(r.x + r.w - 4, r.y + 2, 2, r.h - 4)
     // #1373: brushed-aluminium grain — horizontal streaks seeded from the
     // stamp so the texture is welded to the module, not a per-frame shimmer.
+    // #5535: alphas raised to play-scale visibility — 0.030 read as void.
     const seed = m.stamp.charCodeAt(0) * 31 + m.stamp.charCodeAt(1)
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
         const gy = r.y + 5 + ((seed * (i + 3) * 17) % Math.max(1, r.h - 10))
-        g.fillStyle = i % 2 ? 'rgba(255,255,255,0.030)' : 'rgba(255,255,255,0.018)'
+        g.fillStyle = i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(255,255,255,0.032)'
         g.fillRect(r.x + 4, gy, r.w - 8, 1)
     }
     // corner screws, bottom edge (top corners carry the label + lamp)
