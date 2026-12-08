@@ -18,7 +18,7 @@ the park and every trick name are ours.
 | `ambience.js` | **the city (#3941 slice 11, #3964 finding 7)** — pure data + math for the backdrop: a skyline ring of dusk towers, plaza walkers on back-and-forth circuits, cars on a rounded-square ring road. Zero THREE, zero randomness; the sim never imports it. |
 | `shop.js` | **the skate shop (#3941 slices 16–17)** — the gem wallet, four gear slots (decks/helms/pads/skates), the strict `grindcity.shop.v2` codec with its v1 migration door, bank/buy/equip/sell-the-socks rules and the buy-back badge. Pure; the cabinet owns the screens, `art.applyDeck`/`applyWear` own the paint. |
 | `keeper.js` | **the shop keeper (#3941 slice 18)** — the counter's lines: context greeting with pinned precedence, per-event reactions (buy/flip/top-rung/equip/sell/refuse with the true shortfall), the idle chatter pool. Pure (imports only `shop.js`); speech is session-only — the store codec never hears a word of it. |
-| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). Slice 45 the flip pair, slice 132 the rung climb and slice 153 the dare cash-out follow — the roster stands at fourteen, the last four live-only. |
+| `coach.js` | **the coach (#3941 slice 11, #3964 finding 4)** — the pure first-run lesson: seven beats (pump → lip → grab → manual → grind → spot → push), surface-gated by visible state, demonstrated-once semantics, and the strict store codec. Slice 13 adds the attract demo: `pickDemo`/`demoDone`/`DEMO_MIN`/`DEMO_LABELS`; #4080 slices 14–15 grow the honest loop set (`LOOP_EXTRA`) and the tally to five words (the RAIL loop rides a real rail); slice 24 adds the SPOT loop and the sixth word; slice 30 names the push and grows the card to seven; slice 39 adds the ninth beat — the manual's held-steer ask, live-only like the plant; slice 43 adds the tenth: the revert, live-only too (#4291). Slice 45 the flip pair, slice 132 the rung climb, slice 153 the dare cash-out and slice 154 the bite follow — the roster stands at fifteen, the last five live-only. |
 | `camrig.js` | **the camera as a solid body (#4316 slice 46)** — `camPose(st, o)` is the SOLE pose source (chase/action/replay offsets, the air pullback + landing tilt on the sim's own gravity, the tumble settle) and `makeCamRig().place()` collides the smoothed candidate with `parkHeight`: slide closer on the skater→ideal line, rise above the highest ground it crosses, eased lift (no snaps), final clamp = the law. `camBank(lean, mode)` is the L6 bank (#3941 slice 116) — the chase lens rolls into the carve off the sim's own `visCarve`. Pure Node+browser; `grindcamcheck` proves it. |
 | `index.jsx` | cabinet — loop, input, HUD, sounds, cameras (chase · fisheye action · replay · attract preview tour — all resolved through `camrig.js`), run-replay recorder (`packIn` log) and the `exposeGame` contract + `__grindTest` drive hooks. |
 
@@ -9075,4 +9075,67 @@ cooking pot is still invisible mid-ride (slice 151's gap — the chip names
 the cash, not the simmer). And there is no dedicated live leg for the
 chip yet: grindhunt's dare loop arms the wire, but the chip is
 cabinet-side — a page-leg that reads `coach.hint === 'dare'` on the hot
-ride is a follow-up.
+ride is a follow-up. (All three closed by #5517 below.)
+
+## Slice 154 — THE BITE GETS TAUGHT (#5517)
+
+Slice 153's honest gaps, closed one by one. The RISE gap first: a first-
+time rider on the deckedge lip (lipPay 1.907) grinds into the loud band
+with the tell climbing and the coach silent — the dare chip only arms at
+`st.dare > 0`, which is the PENDING number, i.e. after a clean landing.
+The fifteenth coach beat, `THAT RAIL BITES BACK — RIDE CLEAN` (33 chars —
+the issue's 36-char quote trimmed of "IT" to fit the ≤34 phone-brief cap
+pinned in grindcheck; the discipline is the words, not the length),
+speaks the lesson EARLIER: while the tell is LIVE (`fin(st.riskTell) &&
+st.riskTell > 0`) but the purse is NOT yet armed (`fin(st.dare) &&
+st.dare === 0`), the chip names the bite the rail is about to take. Gate
+placed between the dflip gate and the dare gate in pickHint, mutually
+exclusive by construction (`dare === 0` vs `> 0`): one moment, one
+lesson, no chip-stealing. The quote reads the tell the SIM already
+publishes — no new wire, no sim change. Earned-quiet on the PAID `dare:`
+byte via the markBeat PAIR `{ markBeat('dare'); markBeat('bite') }`:
+cash the purse and BOTH lessons retire together (one lesson, two names);
+an unpaid death (slam, kit save) speaks no byte — both stay unburned and
+re-arm at the next hot ride. The mirror closer obeys the slice-39 shape
+exactly as the dare's does: `coachId === 'bite' && !(st.dare === 0 &&
+(st.riskTell || 0) > 0 && (st.grinding || st.stall))` shuts the chip the
+tick the quiet rise ends — off steel, meter settled, or the purse armed.
+No demoMark, no DEMO_BASE/LOOP_EXTRA/card-word change: the plaza never
+carries a tell, so no attract loop may name the bite (slice 13's honesty
+law). The store codec grows `bite` additively (old stores stay honest
+stores). RUN_V stays 12; sim.js untouched.
+
+The simmer gap (#5505) was closed by the merged #5532 polish pass — the
+live simmer chip `[data-q="simmer-chip"]` grades 4/4 under grindsimmer;
+this slice only regression-checks it (rule 6: no redundant field).
+
+The committed-leg gap closes inside `scripts/grinddare.mjs` (the issue's
+first option; rule 6 — extend, do not sprout a grindcoach sibling): the
+sampler grows `hd` (`state().coach.hint`) and `ch` (the DOM `[data-q=
+"coach"]` text at computed opacity '1', else null), screenshots land at
+`gc150-<leg>-<bal>.png`, and three legs ride the real park: **plaza** (fresh board, bal 0.9,
+lipPay 1.000 → tell byte-exact 0 — neither cash nor bite may speak: 533
+samples, zero dare-chip, zero bite-chip, the score never moves),
+**quiet deckedge** (bal 0.35 → tell ≈32 < TELL_WARN 40 — the purse stays
+empty every tick; the BITE chip names the steel: exact text at opacity 1
+on 500 samples, zero dare-chip samples, the ride settles clean), **hot
+deckedge** (bal 0.9 → tell 82; the money law stands byte-identical —
+W === 328 at the open because the quiet ride left darePeak at 0, the peak
+only feeds at tell ≥ 40 — the settle pays the wire's LAST spoken number
+(+428, the +100 simmer cap), 500 dare-chip samples exact-while-pending,
+flags `dare` + `bite` both burned by the cash).
+Legs pin the dare/bite pair by `hd` only — other beats legitimately
+speak on rides, and the legs assert no more than the slice owns.
+
+Harness: `grindcheck` +5 laws (the fifteen-beat roster & the word law;
+the gate truth-table — zero/negative/NaN/string/missing/junk all silent
+while the armed band answers `bite`; the earned-quiet codec; the card
+byte-frozen under every honest extra; the cabinet's markBeat-pair + the
+mirror closer). Mutant `bitemute` proven red once (the purse guard drops
+— the armed band answers bite and the truth-table law reddens). Prove-
+it-can-fail run by hand on the gate line itself: `st.dare === -1` → 1
+FAILURE → restored → ALL GREEN. `grinddare` runs 6/6 on :5178.
+
+**Honest gaps left.** The bite names the RISE; it does not count down the
+tell's tick-to-tick drift (below the warn line the chip stays silent by
+design — over-promising is the sin this slice exists to avoid).
