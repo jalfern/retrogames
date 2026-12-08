@@ -588,7 +588,7 @@ function polyPath(pts) {
     var vb = viewOf(s.b[0], s.b[1], s.b[2], [0, 0, 0]);
     if (va[2] < NEAR || vb[2] < NEAR) return;
     var d = (va[2] + vb[2]) / 2;
-    var al = (d > GHOST_Z ? 0.16 : clamp(0.4 - d * 0.0028, 0.08, 0.4)) * a;
+    var al = (d > GHOST_Z ? 0.16 : clamp(0.52 - d * 0.003, 0.1, 0.52)) * a;
     if (al < 0.03) return;
     inkLine(projX(va[0], va[2]), projY(va[1], va[2]), projX(vb[0], vb[2]), projY(vb[1], vb[2]), s.seed, 1, al);
   }

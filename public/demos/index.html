@@ -581,7 +581,7 @@
   </a>
 
   <p class="grouplabel">MODEL TEST · ROUND 2 — CITY SKETCH
-    <span class="gl-sub">TRUE 3D · LINE-DRAWN RENDERING — INKLING #5444 · QWEN4 #5445 (PENDING) · FLASH-NEXT #5446</span></p>
+    <span class="gl-sub">TRUE 3D · LINE-DRAWN RENDERING — INKLING #5444 · QWEN4 #5445 · FLASH-NEXT #5446</span></p>
 
   <a class="card" id="citysketch-inkling" style="margin-top:18px">
     <div class="row">
@@ -595,10 +595,17 @@
     <div class="meta"><span>CANVAS 2D · TRUE-3D LINE ART · SYNTH AUDIO</span><span>2026-12-07</span></div>
   </a>
 
-  <!-- #5445 SLOT — citysketch-qwen4 is unshipped: when it lands, its card
-       goes HERE (between citysketch-inkling and citysketch-flash), wearing
-       <span class="mchip m-qwen4">QWEN4</span>, with its href wiring and its
-       DEMO_INDEX entry — and drop "(PENDING)" from the round's sub-line. -->
+  <a class="card" id="citysketch-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY SKETCH · INK BOIL <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A slow first-person walk down a European boulevard drawn as a living
+      pen-and-ink page: every facade is hatched in boiling ink, the cobbled street grids away
+      under the camera, pigeons scatter when you tap, and a synthesized bell rings over the
+      monument at the far end. Drag to look; hold to stand still.</p>
+    <div class="meta"><span>CANVAS 2D · SOFTWARE 3D · INK BOIL</span><span>2026-12-08</span></div>
+  </a>
   <a class="card" id="citysketch-flash" style="margin-top:18px">
     <div class="row">
       <span class="name">CITY SKETCH <span class="mchip m-flash" title="Qwen3.8-Flash-Next-oQ4e-mtp · house model">FLASH</span></span>
@@ -667,6 +674,7 @@
   document.getElementById('citysketch-flash').href = base + 'citysketch-flash.html'
   document.getElementById('citywalk-inkling').href = base + 'citywalk-inkling.html'
   document.getElementById('citysketch-inkling').href = base + 'citysketch-inkling.html'
+  document.getElementById('citysketch-qwen4').href = base + 'citysketch-qwen4.html'
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -713,6 +721,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'citywalk-flash', issues: [5278], span: '~2 h', assist: 'solo' },
   // model test round 2 — CITY SKETCH (#5449): inkling · flash; qwen4 (#5445) joins when it ships
   { el: 'citysketch-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5444], span: '~1 h', assist: 'solo' },
+  { el: 'citysketch-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5445], span: '~5 h', assist: 'solo' },
   { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
 ]};
 </script>
