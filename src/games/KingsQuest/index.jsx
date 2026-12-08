@@ -33,6 +33,24 @@ import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameCont
 import { effectiveArm, setArm as selectArm, getArm, armsForGame } from '../../ai/arms'
 import AiBadge from '../../components/AiBadge'
 
+// #5568 art pass (ART.md #3 "texture, not flat fills", #6 attract shows the
+// game off): the cold-boot void gets a room. Seeded dust motes drift in the
+// tube's light over a warm horizon wash — the language the DosShell cabinets
+// grew on 12-07 (#5334/#5340), in this cabinet's own amber register.
+// Deterministic: one seed, one room, every load.
+const BOOT_DUST = (() => {
+  let s = 0x5eed1984
+  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
+  return Array.from({ length: 14 }, () => ({
+    left: +(4 + rnd() * 92).toFixed(2),
+    top: +(16 + rnd() * 76).toFixed(2),
+    size: rnd() < 0.35 ? 3 : 2,
+    dur: +(9 + rnd() * 7).toFixed(2),
+    delay: -(rnd() * 14).toFixed(2),
+    peak: +(0.35 + rnd() * 0.25).toFixed(3),
+  }))
+})()
+
 function DosGame({ bundleUrl, label }) {
   const rootRef = useRef(null)
   const inputRef = useRef(null)
@@ -172,8 +190,11 @@ function DosGame({ bundleUrl, label }) {
         @media (prefers-reduced-motion: no-preference) {
           .kq-crt-roll { animation: kq-crt-roll 4s linear infinite }
           .kq-crt-breathe { animation: kq-crt-breathe 3.5s ease-in-out infinite }
+          .kq-dust { animation: kq-dust var(--kq-dur) linear var(--kq-delay) infinite }
         }
         @keyframes kq-shimmer { 0% { left: -40% } 100% { left: 100% } }
+        @keyframes kq-dust { 0% { transform: translateY(0); opacity: 0 } 16% { opacity: var(--kq-dust-peak) } 68% { opacity: calc(var(--kq-dust-peak) * 0.55) } 100% { transform: translateY(-54px); opacity: 0 } }
+        .kq-dust { opacity: calc(var(--kq-dust-peak) * 0.5) }
         @keyframes kq-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(245,179,1,.38), 0 0 44px rgba(245,179,1,.16) } 50% { text-shadow: 0 0 24px rgba(245,179,1,.52), 0 0 64px rgba(245,179,1,.22) } }
         .kqinput::placeholder { color: #8a7a5c; opacity: 1 }
         .kqbtn:hover { border-color: #7a6a4a !important; color: #fdf3d8 !important }
@@ -224,7 +245,21 @@ function DosGame({ bundleUrl, label }) {
             {/* A boot that can take a minute is not a broken page: while the
                 emulator loads, say so. No fake percentage — only that we wait. */}
             {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(130% 100% at 50% 38%, #0b0d0c 0%, #030303 72%)` }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(58% 30% at 50% 33%, rgba(245,179,1,0.075) 0%, transparent 70%), radial-gradient(46% 26% at 50% 105%, rgba(255,196,88,0.20) 0%, transparent 66%), radial-gradient(125% 70% at 50% 106%, rgba(245,179,1,0.22) 0%, rgba(176,120,44,0.09) 46%, transparent 72%), radial-gradient(130% 100% at 50% 38%, #100d08 0%, #060504 74%)` }}>
+                {/* The room the title sits in (#5568): seeded dust drifting in
+                    the tube's light over the warm horizon wash. Decorative and
+                    pointer-inert; the text stack above it stays the signal. */}
+                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+                  {BOOT_DUST.map((m, i) => (
+                    <span key={i} className="kq-dust" style={{
+                      position: 'absolute', left: `${m.left}%`, top: `${m.top}%`,
+                      width: m.size, height: m.size, borderRadius: '50%',
+                      background: 'rgba(245,205,130,0.9)',
+                      '--kq-dust-peak': m.peak, '--kq-dur': `${m.dur}s`, '--kq-delay': `${m.delay}s`,
+                    }} />
+                  ))}
+                </div>
+                <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a8f7a', textTransform: 'uppercase', marginBottom: 16 }}>AGI INTERACTIVE · 1984</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.14em', lineHeight: 1.18, textAlign: 'center', color: '#f5b301', animation: 'kq-title-glow 2.6s ease-in-out infinite' }}>KING'S<br />QUEST</h1>
                 <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -235,6 +270,7 @@ function DosGame({ bundleUrl, label }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #f5b301, transparent)', animation: 'kq-shimmer 1.5s linear infinite' }} />
                 </div>
                 <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5b5f52', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                </div>
               </div>
             )}
 
