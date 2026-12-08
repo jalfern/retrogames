@@ -289,29 +289,31 @@ export function buildFloor(roomIdx, seed, w = 256) {
         g.strokeStyle = major ? 'rgba(150,216,255,0.20)' : 'rgba(150,216,255,0.10)'
         g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke()
     }
-    // studio center logo: a cracked SMASH diamond — soft fill, glowing edge
+    // studio center logo: a cracked SMASH diamond — a soft floor decal under the
+    // action, not a hazard zone (the old 6px glow edge played right over the actors)
     const mx = Math.round(w / 2)
-    g.fillStyle = 'rgba(255,93,93,0.06)'
-    g.strokeStyle = 'rgba(255,93,93,0.12)'
-    g.lineWidth = 6
-    g.beginPath(); g.moveTo(mx, 70); g.lineTo(mx + 42, 112); g.lineTo(mx, 154); g.lineTo(mx - 42, 112); g.closePath(); g.fill(); g.stroke()
-    g.strokeStyle = 'rgba(255,120,110,0.42)'
-    g.lineWidth = 2
-    g.beginPath(); g.moveTo(mx, 70); g.lineTo(mx + 42, 112); g.lineTo(mx, 154); g.lineTo(mx - 42, 112); g.closePath(); g.stroke()
+    const dTop = 86, dMid = 113, dBot = 144, dHalf = 28
+    g.fillStyle = 'rgba(255,93,93,0.045)'
+    g.strokeStyle = 'rgba(255,93,93,0.07)'
+    g.lineWidth = 4
+    g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.fill(); g.stroke()
+    g.strokeStyle = 'rgba(255,120,110,0.20)'
+    g.lineWidth = 1
+    g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.stroke()
     // cracks: seeded hairlines crawling in from two vertices toward the heart
-    g.strokeStyle = 'rgba(255,150,140,0.34)'
+    g.strokeStyle = 'rgba(255,150,140,0.18)'
     const crack = (x0, y0, x1, y1) => {
         let x = x0, y = y0
         g.beginPath(); g.moveTo(x, y)
         for (let i = 0; i < 4; i++) {
-            x += (x1 - x) / (5 - i) + (rnd() - 0.5) * 7
-            y += (y1 - y) / (5 - i) + (rnd() - 0.5) * 5
+            x += (x1 - x) / (5 - i) + (rnd() - 0.5) * 6
+            y += (y1 - y) / (5 - i) + (rnd() - 0.5) * 4
             g.lineTo(Math.round(x) + 0.5, Math.round(y) + 0.5)
         }
         g.stroke()
     }
-    crack(mx - 42, 112, mx + 6, 114)
-    crack(mx, 154, mx - 8, 116)
+    crack(mx - dHalf, dMid, mx + 5, dMid + 2)
+    crack(mx, dBot, mx - 7, dMid + 1)
     g.lineWidth = 1
     // crowd band at the very top edge: varied bodies, a few lit shirts/heads
     const shirts = ['#e8b04f', '#d43a3a', '#3a7dd4', '#5dcc6d', '#cfd8ff', '#8fff9f']
