@@ -125,20 +125,28 @@
     const c = causticsTex.getContext('2d');
     const img = c.createImageData(w, h);
     const d = img.data;
-    // organic web of highlights, not straight bands: hash-based value noise
+    // organic web of highlights, not straight bands: hash-based value noise.
+    // The lattice wraps modulo the octave's cell count (#5497): the noise was
+    // non-periodic, so opposite tile edges disagreed and the repeat showed a
+    // hard 300px seam grid across the pool.
     const hash = (ix, iy) => {
       const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
       return n - Math.floor(n);
     };
     const fade = t => t * t * (3 - 2 * t);
-    const vnoise = (x, y) => {
+    const wrap = (i, per) => ((i % per) + per) % per;
+    const pnoise = (x, y, per) => {
       const ix = Math.floor(x), iy = Math.floor(y);
       const fx = x - ix, fy = y - iy;
-      const a = hash(ix, iy), b = hash(ix + 1, iy), cc = hash(ix, iy + 1), dd = hash(ix + 1, iy + 1);
+      const x0 = wrap(ix, per), x1 = wrap(ix + 1, per);
+      const y0 = wrap(iy, per), y1 = wrap(iy + 1, per);
+      const a = hash(x0, y0), b = hash(x1, y0), cc = hash(x0, y1), dd = hash(x1, y1);
       const ux = fade(fx), uy = fade(fy);
       return a + (b - a) * ux + (cc - a) * uy + (a - b - cc + dd) * ux * uy;
     };
-    const octave = (x, y) => vnoise(x, y) + 0.5 * vnoise(x * 2.31 + 3.7, y * 2.31 + 1.3) + 0.28 * vnoise(x * 4.77 + 8.2, y * 4.77 + 5.9);
+    // integer octave frequencies (1x / 2x / 4x of the 13-cell base) so every
+    // octave also spans whole cells across the tile
+    const octave = (x, y) => pnoise(x, y, 13) + 0.5 * pnoise(x * 2 + 3.7, y * 2 + 1.3, 26) + 0.28 * pnoise(x * 4 + 8.2, y * 4 + 5.9, 52);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const v = octave(x / w * 13.0, y / h * 13.0) / 1.78;  // crest field
