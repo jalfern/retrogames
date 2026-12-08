@@ -671,6 +671,10 @@ if (process.argv.includes('--mutant')) {
         ['a steer no longer takes the wheel back', I,
             `            if (state.watching && isTakeoverKey(e)) release()`,
             `            if (false && state.watching && isTakeoverKey(e)) release()`],
+        // #5471-art strike answer — the light must fade, or every face stays hot.
+        ['the strike answer never decays (face stays lit forever)', I,
+            `            if (strikeL > 0) strikeL--`,
+            `            if (strikeL > 0) strikeL = 0`],
         // #3532 cabinet-law anchors — where the scatter/spin dice used to be.
         // The regressions they guard (re-planted dice, flat/steer-blind returns,
         // ceiling-park, deadlocks) must die with the law pinned.
@@ -802,6 +806,37 @@ if (process.argv.includes('--mutate')) {
         pull(F)
     }
     ok(died === MUTANTS.length, `all ${MUTANTS.length} attract mutants die`, `${died}/${MUTANTS.length}`)
+}
+
+// ------------------------------------------------- #5471-art strike answer ----
+// The rally needs an impact the eye can see: the face that takes the ball
+// lights white-hot for 10 ticks with a halo, and throws six two-pixel sparks
+// off the contact edge. Source-pinned (this check is Node-only): the paddle
+// geometry, the physics and the strike law must NOT move — only the answer.
+console.log('strike: the impact answer (#5471)')
+{
+    const src = readFileSync('src/games/Pong/index.jsx', 'utf8')
+    ok(/if \(ev\.hitL\) \{ strikeL = 10; spawnSparks\(state\.ball\.x \+ 8, state\.ball\.y \+ 4, 1\) \}/.test(src) &&
+        /if \(ev\.hitR\) \{ strikeR = 10; spawnSparks\(state\.ball\.x, state\.ball\.y \+ 4, -1\) \}/.test(src),
+        'both faces answer a hit: a 10-tick light plus sparks at the contact point')
+    ok(/if \(strikeL > 0\) strikeL--/.test(src) && /if \(strikeR > 0\) strikeR--/.test(src),
+        'the strike windows decay on their own clock in update()')
+    ok(/strikeL = 0\s*\n\s*strikeR = 0\s*\n\s*sparks = \[\]/.test(src),
+        'startRun clears the strike state')
+    ok(/const spawnSparks = \(x, y, dir\) => \{[\s\S]{0,400}?hashRnd\(i\)/.test(src) &&
+        !/spawnSparks[\s\S]{0,400}?Math\.random/.test(src),
+        'the sparks roll off the tick-seeded hash — the two serve dice stay the only dice')
+    ok(/sparks\.length > 48/.test(src) && /s\.vy \+= 0\.06/.test(src),
+        'the spark burst is capped and falls under a whisper of gravity')
+    ok(/createLinearGradient\(x, 0, x \+ 10, 0\)/.test(src),
+        'the paddle face carries a horizontal bevel across its 10 px column')
+    ok(/drawPaddle\(20, state\.left\.y, strikeL, true\)/.test(src) &&
+        /drawPaddle\(state\.width - 30, state\.right\.y, strikeR, false\)/.test(src),
+        'the bevel replaced the flat bars WITHOUT moving a pixel of geometry (x=20 / width-30)')
+    ok(!/ctx\.fillRect\(20, state\.left\.y, 10, PADDLE_HEIGHT\)/.test(src),
+        'the flat white bar is gone')
+    ok(/strike: \(\) => \(\{ l: strikeL, r: strikeR, sparks: sparks\.length \}\)/.test(src),
+        'the DEV probe exposes the strike answer')
 }
 
 console.log(`\n${passes} passed, ${fails} failed`)
