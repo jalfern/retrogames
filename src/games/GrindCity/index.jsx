@@ -12,7 +12,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, REPLAY_MAX, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, packRun, unpackRun, validRun, SPECIAL_MAX, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, SPOT_LINE_PTS, PUSH_CAP, CROUCH_MIN, MANUAL_SPIN_MAX, RUNG_FLOW_CAP, DARE_KICK_CAP, RAIL_FAST, railJuice, STEEL_RING, steelOf, TELL_WARN } from './sim.js'
 import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
@@ -1316,6 +1316,16 @@ const GrindCityGame = () => {
             // n 0 (plaza slam, empty line, empty purse) adds NOTHING, silent by
             // construction; the kit save never speaks this byte at all.
             else if (e.startsWith('cut')) { const n = parseInt(e.slice(4), 10) || 0; if (n > 0) { AC.playTone(784, 0.07, 'square', 0.08 * vs); AC.playTone(660, 0.08, 'square', 0.08 * vs, 0.07); AC.playTone(520, 0.12, 'square', 0.08 * vs, 0.14) } }
+            // #3941 slice 155 — THE PURSE BUYS SPEED: the dare's kick gets its OWN
+            // voice — deeper and longer than the rung's whoosh (this is the park's
+            // biggest kick: survived danger buying roll), and its thud, TOP, length
+            // and gain all scale with the m/s the sim actually granted
+            // (`darekick:<k>`, clamp-honest at the site — a run at the ceiling pays
+            // no byte and never voices). The mapping reads DARE_KICK_CAP, so
+            // whatever magnitude settles on, the voice rides it without a re-cut
+            // (slice 136's doctrine). It MUST stand before the `dare` arm below:
+            // `darekick:` starts with `dare` too, and this chain is first-match.
+            else if (e.startsWith('darekick:')) { const k = parseFloat(e.slice(9)) || 0; const kf = Math.max(0, Math.min(1, k / DARE_KICK_CAP)); AC.playTone(82, 0.09, 'sine', 0.09 * vs); AC.playSweep(160 + 90 * kf, 460 + 340 * kf, 0.17 + 0.11 * kf, 'triangle', (0.07 + 0.06 * kf) * vs) }
             // #3941 slice 150 — THE DARE PAYS: the bank chord's BRIGHTER twin, one
             // octave up the same squares (the cut plays bank backwards; the dare
             // plays it higher — money that came home rather than money that left).

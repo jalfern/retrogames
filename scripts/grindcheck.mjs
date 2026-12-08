@@ -3,7 +3,7 @@
 // goal inside the 2:00 run, and seed + pads replay identical hashes.
 // Run: npm run grindcheck [-- --mutate <rule>]  (--mutate proves it can fail)
 
-import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX } from '../src/games/GrindCity/sim.js'
+import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX, DARE_KICK_BASE, DARE_KICK_RATE, DARE_KICK_CAP } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
@@ -99,7 +99,8 @@ if (MUTI > -1 && !MUT) {
         'darepop', 'dareband', 'dareplate',
         'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal',
         'srcmute', 'srcswap', 'srccap', 'srcflashmute',
-        'bitemute']
+        'bitemute',
+        'darekickflat', 'darekickuncap', 'darekicklie', 'darekickmaxv']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -17613,6 +17614,159 @@ const WORDS62 = {
         && coRawB.indexOf("return 'dflip'") < coRawB.indexOf("return 'bite'")
         && coRawB.indexOf("return 'bite'") < coRawB.indexOf("return 'dare'")
         && !/from '\.\/sim\.js'/.test(coRawB))
+}
+
+// ── #3941 slice 155 — THE PURSE BUYS SPEED: the dare's cash buys the roll ──
+// The survived dare's byte pays a momentum kick at the clean-landing pay site:
+// speed += min(CAP, BASE + dare × RATE), double-clamped at MAXV — the rung
+// kick's family (slice 135/136), priced by the byte the till took. The voice
+// rides the APPLIED delta (toFixed(2) of the granted kick, gated applied > 0
+// AFTER the MAXV clamp — a run at the ceiling pays no byte and never voices),
+// and the cabinet answers with a deeper, longer sweep whose top/length/gain
+// all scale with kf = k/DARE_KICK_CAP. Zero new persistent state: RUN_V stays
+// 12 (the kick leaves no trace the hash could see — stateOf hashes state, not
+// events). The kick site is the clean side BY CONSTRUCTION: the bail returned
+// above and both burn paths zeroed the peak, so only a dare that came home on
+// two feet ever pays — the witness v0 and the searched line cash zero dares
+// and stay byte-identical. ──
+{
+    const simRaw155 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw155 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const KICK155 = 's.speed = Math.min(MAXV, s.speed + Math.min(DARE_KICK_CAP, DARE_KICK_BASE + dare * DARE_KICK_RATE))'
+    const VOICE155 = 'if (applied > 0) ev(s, `darekick:${applied.toFixed(2)}`)'
+    const simMut155 = MUT === 'darekickflat'
+        ? simRaw155.replace('DARE_KICK_BASE + dare * DARE_KICK_RATE', 'DARE_KICK_BASE')
+        : MUT === 'darekickuncap'
+            ? simRaw155.replace('Math.min(DARE_KICK_CAP, DARE_KICK_BASE + dare * DARE_KICK_RATE)', 'DARE_KICK_BASE + dare * DARE_KICK_RATE')
+            : MUT === 'darekicklie'
+                ? simRaw155.replace('if (applied > 0) ev(s, `darekick:', 'if (true) ev(s, `darekick:')
+                : MUT === 'darekickmaxv'
+                    ? simRaw155.replace('Math.min(MAXV, s.speed + Math.min(DARE_KICK_CAP,', '(s.speed + Math.min(DARE_KICK_CAP,')
+                    : simRaw155
+    // the mutated sim rides a data: import (slice-136/152 precedent) so the drive
+    // laws grade the MUTATED physics; the law-side constants stay the real ones —
+    // the sim can never agree with a mutated self.
+    const S155 = simMut155 === simRaw155
+        ? { makeGame, step }
+        : await import(
+            'data:text/javascript;base64,' + Buffer.from(simMut155
+                .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+                .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+
+    ok('#3941 slice 155 source and site — THE PURSE BUYS SPEED: the kick lives at ONE site in the clean-landing pay block, in order — the flash stamps its name (dareSrcOf), THEN vPre/kick/voice, THEN the peak zeroes (the gift rides inside the same `darePeak >= TELL_WARN` block that pays the byte, after the money and before the consumption); the physics line stands verbatim exactly once, double-clamped (DARE_KICK_CAP then MAXV), the three constants exported exactly once each (BASE 1.2 — the rung ladder\'s entry word, RATE 0.003, CAP 2.5 — binds above 433 pts), and the voice gate is the GRANTED delta (toFixed(2) of applied, fired only when applied > 0 AFTER the clamp — a run at the ceiling pays no byte and never voices). The bail region stays kick-free (the forfeit mirror — a bail returned above the site and both burn paths zeroed the peak, so only a dare that came home pays), and DARE_KICK never touches a save line. Zero new persistent state: RUN_V stays 12',
+        RUN_V === 12
+        && simRaw155.split(KICK155).length - 1 === 1
+        && (simRaw155.match(/export const DARE_KICK_BASE = 1\.2/g) || []).length === 1
+        && (simRaw155.match(/export const DARE_KICK_RATE = 0\.003/g) || []).length === 1
+        && (simRaw155.match(/export const DARE_KICK_CAP = 2\.5/g) || []).length === 1
+        && simRaw155.includes(VOICE155)
+        && (simRaw155.match(/ev\(s, `darekick:/g) || []).length === 1
+        && (simRaw155.match(/const vPre = s\.speed\s*s\.speed = Math\.min\(MAXV, s\.speed \+ Math\.min\(DARE_KICK_CAP/g) || []).length === 1
+        && (() => {
+            const iStamp = simRaw155.indexOf('s.dareFlashSrc = dareSrcOf(s)')
+            const iKick = simRaw155.indexOf(KICK155)
+            const iZero = simRaw155.indexOf('s.darePeak = 0', iKick)
+            return iStamp > 0 && iStamp < iKick && iKick < iZero
+        })()
+        && !/DARE_KICK/.test(simRaw155.slice(simRaw155.indexOf('function bail'), simRaw155.indexOf('function land')))
+        && !(simRaw155.match(/DARE_KICK[^;]*;/g) || []).some((m) => /s\.saveLeft/.test(m)))
+
+    ok('#3941 slice 155 the cabinet wires the voice honestly — the `darekick:` arm stands BEFORE the `dare` arm in the first-match chain (darekick starts with dare too — the wrong order would send every kick into the dare chord as a NaN parse), the sweep cap reads DARE_KICK_CAP from sim.js (the same number the kick pays by), and the thud TOP (460+340·kf), LENGTH (0.17+0.11·kf) and GAIN (0.07+0.06·kf) all scale with kf = clamp(k/CAP) — monotonic by construction, so whatever magnitude #5233 settles on, the voice rides it without a re-cut (slice 136\'s doctrine)',
+        /else if \(e\.startsWith\('darekick:'\)\) \{ const k = parseFloat\(e\.slice\(9\)\) \|\| 0; const kf = Math\.max\(0, Math\.min\(1, k \/ DARE_KICK_CAP\)\); AC\.playTone\(82, 0\.09, 'sine', 0\.09 \* vs\); AC\.playSweep\(160 \+ 90 \* kf, 460 \+ 340 \* kf, 0\.17 \+ 0\.11 \* kf, 'triangle', \(0\.07 \+ 0\.06 \* kf\) \* vs\) \}/.test(cabRaw155)
+        && /import \{[^}]*\bDARE_KICK_CAP\b[^}]*\} from '\.\/sim\.js'/.test(cabRaw155)
+        && cabRaw155.indexOf("e.startsWith('darekick:')") < cabRaw155.indexOf("e.startsWith('dare')")
+        && (() => {
+            const kf = (k) => Math.min(1, k / DARE_KICK_CAP)
+            const top = (k) => 460 + 340 * kf(k)
+            const len = (k) => 0.17 + 0.11 * kf(k)
+            const gain = (k) => 0.07 + 0.06 * kf(k)
+            return top(DARE_KICK_BASE) < top(DARE_KICK_CAP) && len(DARE_KICK_BASE) < len(DARE_KICK_CAP)
+                && gain(DARE_KICK_BASE) < gain(DARE_KICK_CAP)
+        })())
+
+    // the real hunt, real wire: v12 cashes the purse at tick 452 on seeds 1/7/42
+    // and the SAME tick voices the kick the byte bought. The law grades the EVENT
+    // byte (exact, toFixed(2) of the granted delta), never the wire delta — the
+    // tick's friction rides the wire too and would blur the mapping.
+    const gift155 = (byte) => Math.min(DARE_KICK_CAP, DARE_KICK_BASE + byte * DARE_KICK_RATE)
+    const rideKick155 = (seed) => {
+        const s = S155.makeGame(seed, 'run'); s.phase = 'play'
+        const bot = makeBot(12)
+        const m = { cash: 0, byte: 0, delta: 0, kick: null, kicks: 0, secondByte: false, bail: false, maxSp: 0 }
+        let t = 0, scorePrev = s.score
+        while (!s.done && t++ < 720) {
+            S155.step(s, botPad(stateOf(s), bot))
+            const st = stateOf(s)
+            const evs = s.events.slice(); s.events.length = 0
+            if (evs.some((e) => e.startsWith('bail'))) m.bail = true
+            const d = evs.find((e) => e.startsWith('dare:'))
+            const k = evs.find((e) => e.startsWith('darekick:'))
+            if (k) m.kicks++
+            if (d && !m.cash) { m.cash = t; m.byte = Number(d.slice(5)); m.delta = s.score - scorePrev; m.kick = k ? k.slice(9) : null; m.maxSp = st.speed }
+            else if (d) m.secondByte = true
+            if (m.cash && st.speed > m.maxSp) m.maxSp = st.speed
+            scorePrev = s.score
+            if (m.cash && t - m.cash > 30) break
+        }
+        return m
+    }
+    const K155 = [rideKick155(1), rideKick155(7), rideKick155(42)]
+    const BYTE155 = [336, 288, 336]
+
+    ok('#3941 slice 155 the hunt\'s cash buys the roll on the real wire — on seeds 1, 7 AND 42 the v12 hunt still cashes the SAME pinned purse on EXACTLY tick 452 (336 / 288 / 336 — the score moving by the byte alone, read = commit untouched by the kick), and the SAME tick voices `darekick:` at EXACTLY min(CAP, BASE + byte × RATE) — 2.21 / 2.06 / 2.21 (the constants hardcoded law-side: the mapping is the law\'s, not the sim\'s own); one kick per ride, no second purse, no bail, and the post-cash roll never breaches the ceiling (MAXV 11.5 hardcoded — the grindcheck precedent; the kick is clamped where the physics lives, and the wire proves it)',
+        K155.every((m, i) => m.cash === 452 && m.byte === BYTE155[i] && m.delta === BYTE155[i]
+            && m.kick === gift155(BYTE155[i]).toFixed(2)
+            && m.kicks === 1 && !m.secondByte && !m.bail && m.maxSp <= 11.51))
+
+    // the synthetic ladder: a hand-placed clean air over the plaza lands and
+    // pays — the kick mapping across the band, the MAXV clamp, the ceiling
+    // silence and the CAP's binding word (480 pts: nominal 2.64, paid 2.50).
+    const landKick155 = (peak, speed) => {
+        const s = S155.makeGame(7, 'run'); s.phase = 'play'
+        s.x = 10; s.z = -16; s.y = parkHeight(10, -16) + 0.5; s.heading = 0
+        s.air = true; s.vy = -3; s.airTrick = null
+        s.launchY = s.y; s.airTop = s.y
+        s.darePeak = peak; s.dareSizzle = 0; s.dareRailDwell = 0; s.dareStallDwell = 0
+        s.speed = speed
+        const pad = { left: false, right: false, up: false, down: false, a: false, b: false }
+        for (let t = 0; t < 60; t++) {
+            S155.step(s, pad)
+            const evs = s.events.slice(); s.events.length = 0
+            if (evs.some((e) => e.startsWith('bail'))) return { bail: true }
+            const d = evs.find((e) => e.startsWith('dare:'))
+            if (d) {
+                const k = evs.find((e) => e.startsWith('darekick:'))
+                return { byte: Number(d.slice(5)), kick: k ? k.slice(9) : null, sp: stateOf(s).speed }
+            }
+        }
+        return { none: true }
+    }
+    const LA = landKick155(50, 5)
+    const LB = landKick155(50, 11.0)
+    const LC = landKick155(50, 11.5)
+    const LD = landKick155(120, 5)
+
+    ok('#3941 slice 155 the ladder pays by the byte, clamps at the ceiling and keeps the cap\'s word — a synthetic clean landing over the plaza (peak 50 → the pinned byte 200, hardcoded law-side) voices darekick:1.80 from a 5 m/s roll (BASE + 200 × RATE, the unclamped band); the SAME purse from 11.0 m/s pays only the granted 0.50 (the MAXV clamp — the wire never breaches 11.5); from 11.5 m/s it pays NO kick byte at all (ceiling honesty — the gate stands after the clamp, silence is the truth); and a hotter purse (peak 120 → 480 pts) pays the cap\'s word 2.50, never the formula\'s nominal 2.64 (the CAP binds above 433 pts — the family\'s safety word stands between the purse and the ceiling); every landing clean — zero bails',
+        !LA.bail && !LB.bail && !LC.bail && !LD.bail && !LA.none && !LB.none && !LC.none && !LD.none
+        && LA.byte === 200 && LA.kick === gift155(200).toFixed(2) && LA.kick === '1.80' && LA.sp <= 11.51
+        && LB.byte === 200 && LB.kick === '0.50' && LB.sp <= 11.51
+        && LC.byte === 200 && LC.kick === null && LC.sp <= 11.51
+        && LD.byte === 480 && LD.kick === '2.50' && LD.kick !== (DARE_KICK_BASE + 480 * DARE_KICK_RATE).toFixed(2)   // the cap word, never the formula's nominal 2.64
+        && LD.sp <= 11.51)
+
+    ok('#3941 slice 155 the witness rides untouched — v0 cashes zero dares (the plaza never arms for the carry), so the kick never fires: the full witness run stays the pinned 19530 / won, and NOT ONE darekick byte voices across the whole line (the additive proof — a style that never earns the purse never buys the speed)',
+        (() => {
+            const s = makeGame(7, 'run'); s.phase = 'play'
+            const b = makeBot(0)
+            let kicks = 0, t = 0
+            while (t < 7200 && !s.done) {
+                step(s, botPad(stateOf(s), b))
+                for (const e of s.events) if (e.startsWith('darekick:')) kicks++
+                s.events.length = 0
+                t++
+            }
+            return s.score === 19530 && !!s.won && kicks === 0
+        })())
 }
 
 if (MUT) {
