@@ -16725,8 +16725,8 @@ const WORDS62 = {
     const simRaw150 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     let simSrc150 = simRaw150
     const PEAK150 = 'if (s.tell > s.darePeak) s.darePeak = s.tell'
-    const PAY150 = 'const dare = Math.round(s.darePeak * DARE_GAIN)'
-    const WIRE150 = 'dare: (s.darePeak || 0) >= TELL_WARN ? Math.round(s.darePeak * DARE_GAIN) : 0,'
+    const PAY150 = 'const dare = Math.round(s.darePeak * DARE_GAIN + simmerPts(s))'
+    const WIRE150 = 'dare: (s.darePeak || 0) >= TELL_WARN ? Math.round(s.darePeak * DARE_GAIN + simmerPts(s)) : 0,'
     if (MUT === 'dareflat') simSrc150 = simSrc150.replace(PAY150, 'const dare = 328')
     if (MUT === 'dareall') simSrc150 = simSrc150.replace('if (s.darePeak >= TELL_WARN) {', 'if (s.darePeak >= 0) {')
     if (MUT === 'dareafterwreck') simSrc150 = simSrc150.replace('    s.darePeak = 0                           // #3941 slice 150 — the crash burns the dare it failed to survive: a slam can never cash the ride that slammed\n', '')
@@ -16781,7 +16781,7 @@ const WORDS62 = {
         return { wire, riskAlive, riskDare, exit, pay, crash, ground, secondByte, dareWireAfter }
     }
 
-    ok('#3941 slice 150 source and site — THE DARE PAYS: sim.js exports DARE_GAIN = 4 once; the peak line `' + PEAK150 + '` sits at EXACTLY the two steel meter sites (after each slice-149 tell line, each once — the ride carries its hottest meter, both steels feed one dare); the cash site is ONE branch in land() behind `if (s.darePeak >= TELL_WARN) {` with `const dare = Math.round(s.darePeak * DARE_GAIN)` once, `s.score += dare` once, the toast `DAREDEVIL +${dare}` and byte `ev(s, `dare:${dare}`)` once, riding AFTER `s.y = h` (the dare pays with the feet, never mid-air) and the consumption `s.darePeak = 0` at the tail of that same clean branch; the burn discipline stands at THREE zeroes (state init darePeak: 0 once, slam after `s.fallCut = cut`, kit save after `s.tell = 0` — the kit absorbs slam, bill, warning AND dare); stateOf grows ONE additive `' + WIRE150 + '`. The cabinet rings money-in: `e.startsWith(' + "'dare'" + ')` once with n > 0 gating 1046/1318/1568 (the bank chord one octave up). RUN_V stays 12 (additive, old packs read undefined → 0)',
+    ok('#3941 slice 150 source and site — THE DARE PAYS: sim.js exports DARE_GAIN = 4 once; the peak line `' + PEAK150 + '` sits at EXACTLY the two steel meter sites (after each slice-149 tell line, each once — the ride carries its hottest meter, both steels feed one dare); the cash site is ONE branch in land() behind `if (s.darePeak >= TELL_WARN) {` with `const dare = Math.round(s.darePeak * DARE_GAIN + simmerPts(s))` once (the dwell term is slice 151\'s — anchored by its own laws), `s.score += dare` once, the toast `DAREDEVIL +${dare}` and byte `ev(s, `dare:${dare}`)` once, riding AFTER `s.y = h` (the dare pays with the feet, never mid-air) and the consumption `s.darePeak = 0` at the tail of that same clean branch; the burn discipline stands at THREE zeroes (state init darePeak: 0 once, slam after `s.fallCut = cut`, kit save after `s.tell = 0` — the kit absorbs slam, bill, warning AND dare); stateOf grows ONE additive `' + WIRE150 + '`. The cabinet rings money-in: `e.startsWith(' + "'dare'" + ')` once with n > 0 gating 1046/1318/1568 (the bank chord one octave up). RUN_V stays 12 (additive, old packs read undefined → 0)',
         simSrc150 === simRaw150
             && (simRaw150.match(/export const DARE_GAIN = 4/g) || []).length === 1
             && (simRaw150.match(new RegExp(PEAK150.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 2
@@ -16830,7 +16830,7 @@ const WORDS62 = {
                 && hot.pay && hot.pay.air === false
         })())
 
-    ok('#3941 slice 150 read = commit, PEAK not pulse — while the board runs hot on the deckedge the wire dare sits at EXACTLY 328 on every sample grind or air (round(hottest riskTell × 4) — no hidden number); the pending cash rides the PEAK, not the wobble: across the ride the live meter restarts (the board catches the coping mid-fall and its tell climbs again from 0) yet every paired sample keeps dare = 328 = 4 × the hottest tick EVER spoken, including ticks where the current meter reads a third of it — the dare is the ride\'s worst moment, not its last; the clean exit RETIRES the warning but NOT the dare (the ollie tick reads riskTell 0 AND dare 328 — the mirror pair); and the pending number dies on the landing tick, settled to the byte that just paid. Riding the line off its END (no ollie — the whole dare, survived) pays the same 328',
+    ok('#3941 slice 150 read = commit, PEAK not pulse — while the board runs hot on the deckedge the wire dare sits at EXACTLY 328 on every sample grind or air (round(hottest riskTell × 4) — no hidden number); the pending cash rides the PEAK, not the wobble: across the ride the live meter restarts (the board catches the coping mid-fall and its tell climbs again from 0) yet every paired sample keeps dare = 328 = 4 × the hottest tick EVER spoken, including ticks where the current meter reads a third of it — the dare is the ride\'s worst moment, not its last; the clean exit RETIRES the warning but NOT the dare (the ollie tick reads riskTell 0 AND dare 328 — the mirror pair); and the pending number dies on the landing tick, settled to the byte that just paid. Riding the line off its END (no ollie — the whole dare, survived) pays the peak cash PLUS the dwell it simmered (slice 151): the byte equals the wire\'s LAST spoken number — read = commit holds through the simmer — above the pure-peak 328 and inside the cap (slice 151\'s laws own the dwell\'s floor, ceiling and burn)',
         (() => {
             const hot = dareSeat('deckedge', 0.9)
             const aliveOk = hot.wire.length > 20 && hot.wire.every((d) => d === 328)
@@ -16838,8 +16838,10 @@ const WORDS62 = {
                 && hot.riskDare.some(([r]) => r < 20) && hot.riskDare.some(([r]) => r === 82)
             const exitOk = !!hot.exit && hot.exit.risk === 0 && hot.exit.dare === 328
             const rideEnd = dareSeat('deckedge', 0.9, { ollie: -1 })
+            const endWire = rideEnd.wire[rideEnd.wire.length - 1]
             return aliveOk && pairOk && exitOk && hot.pay && hot.pay.n === 328 && hot.ground && hot.ground.dare === 0
-                && !!rideEnd.pay && rideEnd.pay.n === 328 && rideEnd.ground && rideEnd.ground.dare === 0
+                && !!rideEnd.pay && rideEnd.pay.n === endWire && rideEnd.pay.n > 328
+                && rideEnd.pay.n <= 328 + 100 /* SIZZLE_MAX × DWELL_GAIN — slice 151's cap */ && rideEnd.ground && rideEnd.ground.dare === 0
         })())
 
     ok('#3941 slice 150 the dare rides the table\'s cap, not a runaway — the SAME threshold that ends the ride caps the dare: bal cannot exceed 1 without washing (slice-146), and a wash burns the dare (burn discipline) — so the biggest cashable peak is one whole wash: bal 0.999 off the roof pays EXACTLY 4 × 67 = 268, the full dare of that steel, never a phantom number; across a hot deckedge ride the wire never exceeds DARE_GAIN × the rail\'s own premium (4 × 91 = 364); and the stall feeds the same dare honestly: frozen at the highest coping with bal held 1.0, the wire dare equals round(alive riskTell × 4) on EVERY sample and arms above the warn line (pending cash ≥ 160) — the frozen board is a dared board, in the same money, no hidden second integrator',
