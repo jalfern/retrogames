@@ -484,7 +484,8 @@
     "grinddare": "node scripts/grinddare.mjs",
     "grindsimmer": "node scripts/grindsimmer.mjs",
     "grindkick": "node scripts/grindkick.mjs",
-    "grindflare": "node scripts/grindflare.mjs"
+    "grindflare": "node scripts/grindflare.mjs",
+    "grindspeedface": "node scripts/grindspeedface.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

@@ -9273,11 +9273,83 @@ kick timer and the dare flash share one birth tick and one breath, so the
 bare voice cannot be sampled while the flash lives — the dressed sighting
 is the proof, 4/4 green on the page.
 
-**Honest gaps left.** The gold speed chip is untouched and stays dead in
+**Honest gaps left.** ~~The gold speed chip is untouched and stays dead in
 play — `hud.speed`'s element mounts on the replay screen alone (slice-145's
 honest re-home); building the kick on that channel would be building on a
-dead wire. The attract hunt's cash stays HUD-quiet (the lobby is clean by
+dead wire~~ — **closed by slice 158 below** (the rung flash gets its own
+mounted play-side chip; the dead wire stays dead). The attract hunt's cash
+stays HUD-quiet (the lobby is clean by
 structure — a deliberate asymmetry with the play face, not an oversight).
 And the kick's MAGNITUDE is still pinned to the slice-135 precedent pending
 #5233: the constants are exported for a one-line retune, and the face rides
 whatever number the pay site settles on without a re-cut.
+
+## Slice 158 — THE SPEED CHIP GETS ITS FACE (#3941)
+
+Slice 136 gave the rung kick a HUD tell (#5251) — and wrote it to `hud.speed`,
+the chip that mounts inside the REPLAY block ALONE, behind a play-gate that
+could never be true. The wire was DEAD IN PLAY from birth (the README
+slice-145 note — the one honest gap that never made #5556's polish list).
+Slice 158 revives it on a properly mounted play-side chip, and it is pure
+presentation: **sim.js stays byte-unchanged**, RUN_V stays 12, the `rungflow`
+byte stays the sim's ONLY rung-speed word (slices 135/136's), the money laws
+stay byte-identical, and the dare kick keeps its slice-156 voices — one voice
+per grant, no re-cut.
+
+**The face.** A new `hud.speedPlay` ref / `data-q="speed-play"` element
+mounts INSIDE the play block: the MOUNT IS THE GATE (slice-156 doctrine) — no
+screen test on the write, nothing can write a play chip while the tape plays,
+and the replay chip keeps its OWN element (`data-q="speed-chip"`) and its OWN
+author (`SPEED ${replaySpeed}×`) — the tape never shares a chip with the run.
+Gold grammar from the replay chip (`border-white/40 bg-black/50`, `#ffd35e`),
+play-chip sizing, stacked under the simmer chip (top-2) above the letters
+column (top-16) — `left-3 top-8`, the one free band on the phone-safe left
+edge. The write is slice 136's own rungFlash arm, re-homed: `SPEED +<k>` —
+the event arm's `rungFlashTxt` word, the clamp-honest granted delta from
+`rungflow` (`toFixed(2)`, never a recomputed number) — fading like hud.flash
+(`Math.min(1, rungFlashT * 2)`) and self-clearing TEXT AND OPACITY on expiry,
+so a stale `SPEED +k` can't ghost into the next grant. The screen-exit zero
+stands where slice 136 pinned it.
+
+**Harness.** `grindcheck`'s slice-136 law amended IN PLACE (the slice-135
+amended-by-136 precedent): its HUD-tell pin swapped from the dead gate
+(`hud.speed && screen === 'play'`) to the mounted play-side gate, PLUS a
+zero-occurrence check on the old gate — the dead wire stays dead. The
+slice-158 block adds 3 laws: source-and-site (one gate, one ON write of the
+event's own word, the replay chip keeps its element AND author); the flash
+fades like hud.flash and retires twice (the fade grammar, the single pdt84
+decrement, lit from `rungflow` ALONE, the text+opacity clear pair, the
+screen-exit zero); presentation by construction (sim never hears — no
+speedPlay/speed-play byte, RUN_V 12, exactly two textContent writes and two
+opacity writes, the chip mounts BETWEEN the play gate and the replay gate).
++5 mutants each proven red individually: `speedplaydead` (the write re-homed
+onto the dead ref), `speedplayvanish` (the element deleted), `speedplayflat`
+(the fade flattened to a constant 1), `speedplayghost` (the expiry-clear pair
+deleted), `speedplaylie` (a hardcoded number). New live leg
+`grindspeedface` (npm alias, advisory): LEG 1 — the untouched ?seed=7 lobby
+carries NEITHER chip by structure (the mount is the gate, proven on the
+page). LEG 2 — REAL KEYS: a tap starts the run, the board seats on the flat
+plaza (grindmanspin's staging), ollies, lands, commits inside the grace,
+holds the steer through the 360 boundary and banks ONCE THE SAMPLER HAS
+HEARD `MANUAL 360` — the chip wears EXACTLY `SPEED +1.20` (the law-side gift
+of the observed n, unclamped from the 6 m/s seating), idle before the grant,
+the wire's roll jumps by the grant across the bank tick (friction the only
+honest slack), and the clock retires the face 1.3–1.7 s after — text cleared
+AND opacity 0 — while the board keeps riding. 4/4 green.
+
+**Harness lesson — a tier name shorter than the sampling gap grades as the
+tier BELOW it.** The 360 cross and the Space release can fall inside ONE
+16 ms sampling gap: "the last name before the bank" read `MANUAL 180` while
+the chip honestly wore `SPEED +1.20` and the wire's roll jumped the n=2
+grant. The fix is not a longer wait on the rAF wire — it is waiting for the
+SAMPLER's OWN record (`__sf.some(q => q.mn === 'MANUAL 360')`) before
+banking, so the grade reads what the eye can read. The debug timeline that
+found it was a one-off script, deleted after the fix (rule 6).
+
+**Honest gaps left.** The chip still flashes the GRANT only — it is not a
+live speedometer; a persistent speed read is a feel choice for the flagship
+bar (Jon), not this slice. At the ceiling the rung grants nothing → no wire
+→ no flash (slice-136's clamp honesty holds by construction). And the kick's
+MAGNITUDE still rides whatever #5233 settles on — the chip reads the wire's
+number without a re-cut (the slice-155/156 lesson, now carrying the face
+too).

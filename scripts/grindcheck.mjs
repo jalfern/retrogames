@@ -101,7 +101,8 @@ if (MUTI > -1 && !MUT) {
         'srcmute', 'srcswap', 'srccap', 'srcflashmute',
         'bitemute',
         'darekickflat', 'darekickuncap', 'darekicklie', 'darekickmaxv',
-        'kicktailloose', 'kicksuffixbank', 'kicktimerneglect', 'kickprefixten', 'kickclearghost']
+        'kicktailloose', 'kicksuffixbank', 'kicktimerneglect', 'kickprefixten', 'kickclearghost',
+        'speedplaydead', 'speedplayvanish', 'speedplayflat', 'speedplayghost', 'speedplaylie']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -14910,7 +14911,7 @@ const WORDS62 = {
             ? cabRaw136.replace(TAIL136, 'flickCalloutName = \'+SPEED!\'')
             : cabRaw136
 
-    ok('#3941 slice 136 source and site — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip, play-gated (replay keeps its ownership), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too',
+    ok('#3941 slice 136 source and site (slice 157 amendment — the HUD tell re-homed onto a MOUNTED play-side chip, hud.speedPlay / data-q="speed-play", inside the play block: the MOUNT is the gate, the old play-gated hud.speed write — a chip that only mounts in replay — could never be true and is gone; replay keeps its own element and its own author) — the rung\'s voice rides ONE byte: the sim emits `rungflow:<m/s>` at exactly one site, inside the n ≥ 2 completion block, gated applied > 0 AFTER the MAXV clamp (honesty lives where the physics is — a run already at the ceiling pays no bytes), and the value is the GRANTED delta, not the formula\'s promise (toFixed(2) of applied). The bail region stays rungflow-free (the forfeit mirror). Zero new persistent state: RUN_V stays 11. Cabinet side: sound() answers the wire with a rising sweep whose TOP (620+560·kf), LENGTH (0.13+0.09·kf) and GAIN (0.06+0.05·kf) all scale with kf = clamp(k/CAP) — monotonic by construction (top 620→1180, len 0.13→0.22, gain 0.06→0.11 across the ladder), so whatever magnitude #5233 settles on, the voice rides it; the sweep cap reads RUNG_FLOW_CAP from sim.js, the same number the kick pays by. The payoff tail is a SUFFIX only — it rides a lit MANUAL-family shout verbatim and can never stand as its own word; the HUD tell writes the m/s onto the gold speed chip — slice 157 re-homed it onto the mounted play-side chip (the MOUNT is the gate; replay keeps its own hud.speed element), self-clearing on expiry and on screen-exit; the speed-lines fan scales its power with k/CAP too',
         RUN_V === 12
         && simRaw136.includes(EMIT136)
         && (simRaw136.match(/ev\(s, `rungflow:/g) || []).length === 1
@@ -14919,7 +14920,8 @@ const WORDS62 = {
         && /import \{[^}]*\bRUNG_FLOW_CAP\b[^}]*\} from '\.\/sim\.js'/.test(cabMut136)
         && cabMut136.includes(TAIL136)
         && /rungFlashTxt = `SPEED \+\$\{k\.toFixed\(2\)\}`/.test(cabMut136)
-        && /if \(hud\.speed\.current && screenRef\.current === 'play'\)/.test(cabMut136)
+        && /if \(hud\.speedPlay\.current\) \{/.test(cabMut136)
+        && !/if \(hud\.speed\.current && screenRef\.current === 'play'\)/.test(cabMut136)
         && /roofCalloutT = 0\s*\n\s*\/\/ #3941 slice 136[\s\S]{0,300}?rungFlashT = 0/.test(cabMut136)
         && /1\.5 \+ 3 \* Math\.min\(1, k \/ RUNG_FLOW_CAP\)/.test(cabMut136)
         && (() => {
@@ -17898,6 +17900,79 @@ const WORDS62 = {
         !/stallCombT157|tellRecross157|groans157|paid157|armStall|tellVoices/.test(simRaw157)
         && RUN_V === 12
         && n157(cabMut157, '#6bff5e') === 1)
+}
+
+// ── #3941 slice 158 — THE SPEED CHIP GETS ITS FACE: slice 136's dead wire lives ──
+// Slice 136 gave the rung kick a HUD tell (#5251) but wrote it to `hud.speed` —
+// the chip that only mounts inside the REPLAY block — behind a play-gate
+// (`hud.speed.current && screen === 'play'`) that could never be true: the
+// wire was dead in play (the README slice-145 note — the one gap that never
+// made #5556's polish list). This slice re-homes the tell onto `hud.speedPlay`
+// / `data-q="speed-play"`, mounted INSIDE the play block: the MOUNT is the
+// gate (slice-156 doctrine) — no screen test on the write, nothing can write a
+// play chip while the tape plays, and the replay chip keeps its own element
+// and its own author. Pure presentation: sim.js stays byte-unchanged (RUN_V
+// 12), the rungflow byte stays the sim's ONLY rung-speed word (slices
+// 135/136's), the dare kick keeps its slice-156 voices (shout tail + flash
+// suffix — one voice per grant, no re-cut). The flash fades like hud.flash
+// (`min(1, t*2)`) and self-clears text AND opacity on expiry; the screen-exit
+// zero stands where slice 136 pinned it. ──
+{
+    const simRaw158 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw158 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const GATE158 = 'if (hud.speedPlay.current) {'
+    const DEAD136 = "if (hud.speed.current && screenRef.current === 'play')"
+    const ON158 = 'hud.speedPlay.current.textContent = rungFlashTxt'
+    const FADE158 = 'hud.speedPlay.current.style.opacity = Math.min(1, rungFlashT * 2)'
+    const CLEAR158 = "hud.speedPlay.current.textContent = ''"
+    const CLEAROP158 = 'hud.speedPlay.current.style.opacity = 0'
+    const MOUNT158 = 'ref={hud.speedPlay} data-q="speed-play"'
+    const REPLAY158 = 'if (hud.speed.current) hud.speed.current.textContent = `SPEED ${replaySpeed}'
+    const GHOST158 = `                    } else {
+                        ${CLEAR158}
+                        ${CLEAROP158}
+                    }`
+    const cabMut158 = MUT === 'speedplaydead'
+        ? cabRaw158.replace(GATE158, DEAD136 + ' {')
+        : MUT === 'speedplayvanish'
+            ? cabRaw158.replace(/ {24}<div ref=\{hud\.speedPlay\} data-q="speed-play"[^\n]*\n/, '')
+            : MUT === 'speedplayflat'
+                ? cabRaw158.replace(FADE158, 'hud.speedPlay.current.style.opacity = 1')
+                : MUT === 'speedplayghost'
+                    ? cabRaw158.replace(GHOST158, '                    }')
+                    : MUT === 'speedplaylie'
+                        ? cabRaw158.replace(ON158, "hud.speedPlay.current.textContent = 'SPEED +9.99'")
+                        : cabRaw158
+    const n158 = (s, x) => s.split(x).length - 1
+    const iPlay158 = cabMut158.indexOf("{screen === 'play' && (")
+    const iChip158 = cabMut158.indexOf(MOUNT158)
+    const iReplay158 = cabMut158.indexOf("{screen === 'replay' && (")
+
+    ok('#3941 slice 158 source and site — the face lives where slice 136\'s voice could never reach: the rung-flash write targets the PLAY-side chip (one gate, one ON write of the event arm\'s own `rungFlashTxt` word — never a recomputed number), the dead wire stays dead (the old `hud.speed && screen === \'play\'` gate appears ZERO times — slice 136 amended onto this one), and the replay chip keeps its OWN element and its OWN author (`data-q="speed-chip"` once, the replay\'s `SPEED ${replaySpeed}×` write stands verbatim — the tape never shares a chip with the run)',
+        RUN_V === 12
+        && !/speedPlay|speed-play/.test(simRaw158)
+        && n158(cabMut158, GATE158) === 1
+        && !cabMut158.includes(DEAD136)
+        && n158(cabMut158, ON158) === 1
+        && n158(cabMut158, MOUNT158) === 1
+        && n158(cabMut158, 'data-q="speed-chip"') === 1
+        && n158(cabMut158, REPLAY158) === 1)
+
+    ok('#3941 slice 158 the flash fades like hud.flash and retires twice — the opacity rides the SAME fade grammar as the bank flash (`Math.min(1, rungFlashT * 2)`, once), the timer decrements with the cabinet\'s own pdt84 exactly once and lights from the rungflow event ALONE (`rungFlashT = 1.0` once — read = commit), and on expiry BOTH text and opacity self-clear (the pair stands once — a stale `SPEED +k` can\'t ghost into the next grant); the screen-exit zero stands where slice 136 pinned it (two `= 0` sites: the `let` init and the non-play clear)',
+        n158(cabMut158, FADE158) === 1
+        && n158(cabMut158, CLEAR158) === 1
+        && n158(cabMut158, CLEAROP158) === 1
+        && n158(cabMut158, 'rungFlashT -= pdt84') === 1
+        && n158(cabMut158, 'rungFlashT = 1.0') === 1
+        && n158(cabMut158, 'rungFlashT = 0') === 2)
+
+    ok('#3941 slice 158 presentation by construction — sim.js never hears about the face (no speedPlay/speed-play byte; the rungflow event stays the sim\'s ONLY rung-speed word, slices 135/136\'s), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), the chip is written from the rung-flash timer ALONE (exactly two textContent writes — the ON word and the expiry clear — and two opacity writes: the fade and the clear; the dare kick never touches it, its slice-156 voices stand pinned in their own block), and the chip\'s home is the play gate alone (the gate stands once; the chip mounts BETWEEN the play gate and the replay gate — the MOUNT is the gate, and the live leg proves the lobby stays clean by structure: the element is absent in attract)',
+        !/speedPlay|speed-play/.test(simRaw158)
+        && RUN_V === 12
+        && n158(cabMut158, "{screen === 'play' && (") === 1
+        && iPlay158 > 0 && iPlay158 < iChip158 && iChip158 < iReplay158
+        && (cabMut158.match(/hud\.speedPlay\.current\.textContent/g) || []).length === 2
+        && (cabMut158.match(/hud\.speedPlay\.current\.style\.opacity/g) || []).length === 2)
 }
 
 if (MUT) {
