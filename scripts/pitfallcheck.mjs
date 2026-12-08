@@ -90,30 +90,62 @@ const S = () => page.evaluate(() => window.__game.state())
     // feature itself, the cave pool under home with the gang mid-theater.
     // The sample must land at the boot moment, and a wall-clock sample is not
     // that — the page's own real-time rAF loop runs the attract at display
-    // pace from mount, and by the time a sample lands the reel can have walked
-    // far off screen 0 (the observed s=253: the attract had reached screen 253
-    // before the sample ran, the check flipped). Re-seat the page, freeze the
-    // loop at exposure, tick the attract until the reposition law has fired
-    // (its gate is gameTime === 1, read pre-increment — two ticks), sample,
-    // then hand the clock back to the loop.
+    // pace from mount, so by the time a sample lands the reel can have walked
+    // far off screen 0 (the observed s=253 — the reel had crossed the
+    // 3-screen shortcut before the sample ran). Hold every rAF callback with
+    // an init script, so no free frame can advance the game before the
+    // contract latch lands; re-seat the page, latch at gameTime === 0, tick
+    // the attract twice (the reposition law fires at gameTime === 1 and
+    // lands Harry in the cave pool), sample, restore the real rAF, then hand
+    // the loop back — harness-only, the game file is untouched.
+    // Hold rAF the honest way: patch requestAnimationFrame AND cancelAnimationFrame
+    // together, so the React cleanup of the StrictMode double-mount actually
+    // drops the stale loop from the queue (a bare rAF shim can't be canceled —
+    // native cancel can't see fake ids — and resurrected the stale loop,
+    // doubling the sim and freezing the canvas).
+    const rafShim = await page.addInitScript(() => {
+        window.__pitRafSeq = 0
+        window.__pitRaf = []
+        window.__realRaf = window.requestAnimationFrame.bind(window)
+        window.__realCancel = window.cancelAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb) => {
+            const id = ++window.__pitRafSeq
+            window.__pitRaf.push({ id, cb })
+            return id
+        }
+        window.cancelAnimationFrame = (id) => {
+            window.__pitRaf = window.__pitRaf.filter((p) => p.id !== id)
+        }
+        window.__restoreRaf = () => {
+            window.requestAnimationFrame = window.__realRaf
+            window.cancelAnimationFrame = window.__realCancel
+            const pending = window.__pitRaf.splice(0)
+            for (const { cb } of pending) window.__realRaf(cb)
+        }
+    })
     await page.goto(GAME_URL, { waitUntil: 'domcontentloaded' })
-    let boot0 = false
-    for (let i = 0; i < 100 && !boot0; i++) {
-        try { boot0 = await page.evaluate(() => window.__game?.meta?.id === 'pitfall') } catch { /* booting */ }
-        if (!boot0) await sleep(100)
+    for (let i = 0; i < 100; i++) {
+        try {
+            if (await page.evaluate(() => window.__game?.meta?.id === 'pitfall')) break
+        } catch { /* booting */ }
+        await sleep(100)
     }
     const a0 = await page.evaluate(() => {
         const g = window.__game
-        g.step({}, 0) // zero-tick: freeze the page's real-time loop (the latch)
+        g.step({}, 0) // zero-tick: latch the loop at gameTime === 0
         try {
-            g.step({}, 2) // two ticks: the reposition gate (gameTime === 1) reads
-            // the pre-increment clock, so the first attract update sees 0 and the
-            // SECOND is the one that re-seats Harry in the cavern
+            g.step({}, 2) // two ticks: the reposition law fires at gameTime === 1
             return g.state()
         } finally {
-            g.release() // hand the clock back to the live loop
+            g.release() // hand the loop back — the later pixel gates need it
         }
     })
+    // Hand the loop its first frames back (the init script held it), or the
+    // later pixel gates would sample a frozen canvas.
+    await page.evaluate(() => window.__restoreRaf())
+    // The shim must not leak into the later lite=1 re-navigations at the end
+    // of this file — a stale hold would freeze their canvases.
+    await rafShim.dispose()
     r.check('#4936 the attract opens underground on screen 0 (the shelf card reads the cavern)',
         a0.screen === 0 && a0.y > 530, JSON.stringify({ s: a0.screen, y: a0.y }))
 }
