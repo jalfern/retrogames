@@ -9412,10 +9412,15 @@ stays silent on a hold, re-arming after a full drop; bal 0.9 (tell 70) cashes
 SILENT (empty `textShadow`, kisses 0) while bal 1.14 (tell 89) cashes with
 the glow at α 0.886 and kisses 1. 7/7 green.
 
-**Honest gaps left.** The tier rides a FIXED 88, not a rung the run earns —
+**Honest gaps left.** ~~The tier rides a FIXED 88, not a rung the run earns —
 the sim exports no per-seat peak beyond `riskTell`, so a moving tier would
 be the cabinet inventing a ladder the sim never offered (same restraint as
-slice-155's speed chip). The kiss voice is ONE tone, not a chord — the
+slice-155's speed chip).~~ — **closed by slice 160** (the premise was wrong:
+the sim HAS exported a per-seat ceiling all along — `grindRisk` (sim.js
+1893), the tell a balanced hold earns at full lip time, on the wire for
+slice-145's risk chip. The rung rides that export — the cabinet stopped
+inventing nothing and started listening. See slice 160 below). The kiss
+voice is ONE tone, not a chord — the
 cabinet's voice budget per frame stays the dare arm's, and the kiss is the
 peak's, not a second instrument. And the edge heat reads the LIVE tell, not
 the banked peak: a seat that heats and then bails cools with the tell, which
@@ -9428,3 +9433,70 @@ reaches the 88 tier without the sim's own bail firing first (tell 88–90).
 And the flash's breath outlives the cash by ~1.2 s: a leg that reads a flash
 after a previous bank must wait the death first (opacity < 0.1) or it grades
 the stale one — `grindkiss`'s LEG 3 carries the guard.
+
+## Slice 160 — THE PEAK EARNS ITS TIER (#3941 STEER)
+
+Slice-159's gap #1, closed: the kiss tier stops being the fixed 88 and rides
+the rung the RUN earns. The doctrine holds — sim.js byte-identical, the
+cabinet-only, every number the sim's own.
+
+- **THE CEILING WAS ALWAYS ON THE WIRE.** `grindRisk` (sim.js 1893) is the
+  tell a BALANCED hold earns on this seat at full lip time —
+  `(s.grind || s.stall) ? round((lipPay(s.y) - 1) × 100) : 0`. Slice-145's
+  risk chip already read it; slice-159's honest gap claimed the sim offered
+  no per-seat ladder, and that premise was wrong. The ceilings: deckedge 90,
+  roof 67 (lipPay 1.673 at the roof seat — the old "roof ~77" note was
+  stale), ledge 22, plaza 0.
+- **THE RUNG.** `ceilHold160` mirrors the wire's `grindRisk` in the SAME tick
+  that writes `peakHold159` — the ceiling of the seat the ride actually held,
+  paired with the peak, never split — and clears on the sim's exact zero
+  shape. The tier is `kissTier160 = min(KISS_T159, round(88/90 × ceilHold160))`:
+  the denominator 90 is deckedge's empirical ceiling (grindkiss seats it at
+  bal 0.3/0.5/0.9/1.14 → tell 23/39/70/89), so a perfect deckedge ride still
+  earns the SAME tier the old fixed rule gave (88) — the cap keeps the law
+  strictly additive, no steel kiss gets harder — while the roof (ceiling 67)
+  earns 66, exactly the depth a 1.14-balanced roof seat pays
+  (`min(1, 1.14/1.15) × 67 = 66`), and the ledge (22) earns nothing a
+  warn-gated `darePeak` would ever tag.
+- **THE GUARD.** Both readers (the voice arm, the glow arm) carry
+  `peakHold159 > 0 &&` — the sim only tags `darePeak` above TELL_WARN, so a
+  zero ceiling means no peak and no rung: never a kiss for free. The old bare
+  reads (`peakHold159 >= KISS_T159`) are gone file-wide — pinned at ZERO
+  occurrences, so neither reader can fall back to the fixed tier.
+- **WHAT THE PLAYER HEARS.** The deckedge is unchanged (tier 88, bal 1.14
+  pays). The roof's best line — bal 1.14, tell 66 — was dead code under the
+  fixed rule (66 < 88, a kiss the physics could never reach); now it kisses.
+  A cheaper steel earns a cheaper rung, and the rung is the law.
+
+Harness: `grindcheck` slice-159 pins AMENDED IN PLACE (the hold line, the
+clear line and both readers now carry the pair — the slice-158-amended-136
+precedent; its `kissflat`/`holdstale` mutants re-anchored and still caught) +
+a slice-160 law block (source-and-site + presentation-by-construction: the
+fraction once, the mirror once, the tier ONE function off the old constant,
+the ceiling paired in the same tick and cleared on the same shape, both
+readers behind the no-free-kiss guard, the old bare reads at zero, the sim
+carrying no rung locals and the cab writing no `s.grindRisk`) +6 mutants each
+proven red individually: `ceildead` (the ceiling zeroed), `tierflat` (the
+tier back to the fixed cap), `pairpeak` (the ceiling paired with the PEAK
+instead of the ceiling — the rung becomes the tell), `ceilstale` (the pair's
+clear split — the ceiling outlives the ride), `tierzero` (the voice arm's
+guard dropped), `fracdrift` (88/90 → 88/91 — the denominator drifts off the
+empirical ceiling). `grindkiss` grows LEG 4/5: the roof at bal 0.9 (tell 52,
+over warn, UNDER 66) cashes SILENT; the roof at bal 1.14 (tell 66 = the
+earned tier, α 0.894) cashes with the glow and kisses 1. 9/9 green. The
+full RULES mutant sweep belongs to nightly (slice-142 precedent).
+
+**Honest gaps left.** The rung reads the seat's ceiling, not the ride's
+skill: a bal-0.3 hold on the deckedge still banks peak 23 against ceiling 90
+and pays nothing — correct (the tier is a deep-hold prize), but the rung
+says nothing about HOW the peak was earned. And the kiss voice is still ONE
+tone, not a chord — slice-159's gap #2, untouched here (voice budget per
+frame stays the dare arm's).
+
+One harness law of this pass, recorded for the next lane: the tell at any
+bal is `round(min(1, |bal|/1.15) × grindRisk)` at ANY rt (the armStall hook
+seats any rail id at any balance — `armStall('roof', 1.14)` is the whole
+roof-kiss leg), so a roof leg needs NO ramp wait: tell 66 lands on the first
+stall tick and `riskTell >= 60` is the whole wait. And the denominator is
+EMPIRICAL, not derived: 90 is deckedge's measured ceiling, so a drift in
+it (the `fracdrift` mutant) is a drift in the law — pin the literal.
