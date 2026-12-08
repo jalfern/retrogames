@@ -32,7 +32,11 @@ loaded by relative `<script src>` — never absolute URLs (the per-demo `*check`
    Builder model is centralized in `credits.js` (`MODEL`).
 3. Link it from `index.html`: a card with `id="<name>"`, href resolved from
    `base` in the page script, an entry in `window.DEMO_INDEX` (same four
-   facts), and the card stays inside `.wrap`.
+   facts), and the card stays inside `.wrap`. Model-test cards (#5449) join
+   their round's labeled group at the tail — contiguous with the round's
+   other cards, wearing the round's model chip (`mchip m-inkling|m-qwen4|
+   m-flash`); round 2's qwen4 slot is marked in the page. `creditscheck`
+   proves the grouping.
 4. `npm run creditscheck` — proves every demo + the index carry complete,
    consistent credit cards (and opens one card in headless Chrome).
 5. `scripts/<name>check.mjs` + npm alias — the demo's own pixel gate.

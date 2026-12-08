@@ -140,6 +140,42 @@ function staticLayer() {
         JSON.stringify(d.builder || null) === JSON.stringify(c.builder || null),
         `${JSON.stringify(d)} vs ${JSON.stringify({ builder: c.builder, issues: c.issues, span: c.span, assist: c.assist })}`)
     }
+    // #5449: the model-test cards sit together by round, and every one of
+    // them says which model built it at a glance (chip beside the title).
+    {
+      const at = (id) => cardIds.indexOf(id)
+      const contiguous = (ids) =>
+        ids.every((id, k) => at(id) >= 0 && (k === 0 || at(ids[k - 1]) === at(id) - 1))
+      ok('index: round-1 cards contiguous in card order (inkling, qwen4, flash)',
+        contiguous(['citywalk-inkling', 'citywalk-qwen4', 'citywalk-flash']))
+      ok('index: round-2 cards contiguous after round 1 (inkling, flash — qwen4 may slot in)',
+        at('citysketch-inkling') > at('citywalk-flash') &&
+        at('citysketch-flash') - at('citysketch-inkling') <= 2)
+      const labels = [...idxHtml.matchAll(/<p class="grouplabel">([\s\S]*?)<\/p>/g)].map(m => m[1])
+      ok('index: both model-test group labels present and named',
+        labels.length === 2 && /ROUND 1 — CITY WALK/.test(labels[0]) && /ROUND 2 — CITY SKETCH/.test(labels[1]))
+      const block = (id) => {
+        const m = idxHtml.match(new RegExp('<a class="card" id="' + id + '"[\\s\\S]*?</a>'))
+        return m ? m[0] : ''
+      }
+      ok('index: every model-test card wears its model chip',
+        /class="mchip m-inkling"/.test(block('citywalk-inkling')) &&
+        /class="mchip m-qwen4"/.test(block('citywalk-qwen4')) &&
+        /class="mchip m-flash"/.test(block('citywalk-flash')) &&
+        /class="mchip m-inkling"/.test(block('citysketch-inkling')) &&
+        /class="mchip m-flash"/.test(block('citysketch-flash')))
+      ok('index: the three chip classes are styled',
+        /\.m-inkling\s*\{/.test(idxHtml) && /\.m-qwen4\s*\{/.test(idxHtml) && /\.m-flash\s*\{/.test(idxHtml))
+      if (!existsSync(resolve(ROOT, 'public/demos/citysketch-qwen4.html'))) {
+        ok('index: #5445 insertion marker kept while citysketch-qwen4 is unshipped',
+          /#5445 SLOT[\s\S]*?-->/.test(idxHtml))
+      } else {
+        ok('index: #5445 card sits inside the round-2 group',
+          at('citysketch-qwen4') > at('citysketch-inkling') &&
+          (at('citysketch-qwen4') === at('citysketch-inkling') + 1 ||
+            at('citysketch-qwen4') === at('citysketch-flash') - 1))
+      }
+    }
   }
 }
 
