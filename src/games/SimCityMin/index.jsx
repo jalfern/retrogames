@@ -194,7 +194,10 @@ const SimCityMinGame = () => {
                 edge(px, py)
                 return
             }
-            ctx.fillStyle = c.scar > 0 ? '#2a2620' : ['#1f3d20', '#234522', '#1c381d'][hashNoise(x, y)]
+            // #5585: one turf tone. The old 3-tone hashNoise base broke the
+            // field into same-tone squares that read as camo at tile scale;
+            // ART #3's texture lives in the seeded grain below, not in blocks.
+            ctx.fillStyle = c.scar > 0 ? '#2a2620' : '#1f3e20'
             ctx.fillRect(px, py, TILE, TILE)
             if (c.scar > 0) { ctx.fillStyle = '#4a4034'; ctx.fillRect(px + 6, py + TILE - 8, 3, 4); ctx.fillRect(px + 16, py + TILE - 6, 2, 3) }
             else {
@@ -204,8 +207,10 @@ const SimCityMinGame = () => {
                 ctx.fillStyle = '#182f19'
                 ctx.fillRect(px + 2 + (tileRand(x, y, 0) % 21), py + 3 + (tileRand(x, y, 1) % 21), 2, 2)
                 ctx.fillRect(px + 2 + (tileRand(x, y, 2) % 21), py + 2 + (tileRand(x, y, 3) % 21), 2, 2)
+                ctx.fillRect(px + 4 + (tileRand(x, y, 6) % 19), py + 5 + (tileRand(x, y, 7) % 18), 2, 2)
                 ctx.fillStyle = '#2b5229'
                 ctx.fillRect(px + 3 + (tileRand(x, y, 4) % 20), py + 3 + (tileRand(x, y, 5) % 20), 2, 2)
+                ctx.fillRect(px + 6 + (tileRand(x, y, 8) % 17), py + 7 + (tileRand(x, y, 9) % 16), 2, 2)
             }
             if (c.t === T.ROAD) {
                 ctx.fillStyle = '#3b3b45'; ctx.fillRect(px, py, TILE, TILE)
