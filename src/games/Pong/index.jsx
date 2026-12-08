@@ -489,9 +489,13 @@ const PongGame = () => {
             } else {
                 // #3536 — the machine's seven-segment face: scores as block
                 // numerals, kept on screen through the quit card like the
-                // table kept showing them.
-                drawBlockScore(ctx, state.width / 4, 10, state.left.score, 46, 'rgba(255, 255, 255, 0.85)')
-                drawBlockScore(ctx, 3 * state.width / 4, 10, state.right.score, 46, 'rgba(255, 255, 255, 0.85)')
+                // table kept showing them. #5603 — the machine's scoreboard
+                // was a BAND, not a footnote: digits scale with the table
+                // (12% of its height, 40px floor) so the score reads at a
+                // glance like the 1972 video circuit's, on any cabinet width.
+                const scoreH = Math.max(40, Math.round(state.height * 0.12))
+                drawBlockScore(ctx, state.width / 4, 12, state.left.score, scoreH, 'rgba(255, 255, 255, 0.85)')
+                drawBlockScore(ctx, 3 * state.width / 4, 12, state.right.score, scoreH, 'rgba(255, 255, 255, 0.85)')
                 // #3576 — the target, on the table for the whole match (not only on the
                 // over card): a small label + the block-face digit, top-center under the
                 // numeral band. The 1972 table had none of this chrome; this is QA honesty
