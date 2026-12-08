@@ -7,7 +7,8 @@
 // the revert, live-only; slice 45 the eleventh + twelfth: the flip and its
 // double, live-only; slice 132 the thirteenth: the rung climb, live-only —
 // slice 133 taught it from the plate: the RUNG loop (v11) now rides the beat;
-// slice 153 the fourteenth: the dare cash-out, live-only).
+// slice 153 the fourteenth: the dare cash-out, live-only; #5517 the
+// fifteenth: the tell's quiet rise, live-only).
 // Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
@@ -73,6 +74,16 @@ export const HINTS = [
     // Live-only like revert and the flip family: no card word, no demo loop —
     // the plaza never arms a dare, so no attract loop can honestly ride it.
     { id: 'dare', text: 'HOT STEEL — LAND CLEAN, CASH IT' },
+    // #5517 slice-153 backlog — TEACH THE BITE: the tell's quiet rise, before
+    // the cash arms. Slice 153 taught the purse but the chip stood silent until
+    // the tell crossed TELL_WARN: the first hot ride named the money, never the
+    // danger that precedes it. This beat names the STEEL, not the payout — the
+    // sentence IS the law (high lips bite), so read = commit stays honest where
+    // an earlier cash-mention would over-promise. The text trims the issue's
+    // quote ("RIDE IT CLEAN", 36 chars) to the ≤34 phone-brief cap the roster
+    // law pins. Live-only like dare: the plaza pays 1.000× and never speaks a
+    // tell, so no loop can honestly demo it.
+    { id: 'bite', text: 'THAT RAIL BITES BACK — RIDE CLEAN' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -175,15 +186,35 @@ export function pickHint(st, flags) {
     // open face of a big air is the flip's to name.
     if (!f.flip && st.flipAsk === true) return 'flip'
     if (!f.dflip && st.dflipAsk === true) return 'dflip'
+    // #5517 slice-153 backlog — TEACH THE BITE: the tell's QUIET RISE, before
+    // the cash arms. Slice 153's dare gate reads the wire's pending number, so
+    // the chip only spoke once the tell crossed TELL_WARN — a rider who does
+    // not know the tell exists got no foreshadow while the meter climbed. This
+    // gate names the STEEL, not the money (read = commit: the sentence names
+    // the law — high lips bite — never the payout). It reads the sim's own live
+    // channels: on steel (grind or stall — the same pair riskTell speaks), the
+    // tell live (riskTell > 0 — non-zero only where the lip is expensive; the
+    // plaza pays 1.000× and its tell stays byte-exact 0), and the purse still
+    // empty (dare === 0). Placed directly ahead of the dare gate: the two
+    // windows are mutually exclusive by construction (dare === 0 vs > 0), so
+    // the bite hands the chip to the dare the tick the tell arms — and behind
+    // every older beat, slice-30 doctrine: no beat that already had a chip
+    // loses one. Earned-quiet on the PAID dare byte (cabinet wire: one lesson,
+    // two names); an unpaid death leaves it unburned — the next hot ride
+    // re-arms. Live-only: the plaza never arms, so no loop can demo it.
+    if (!f.bite && (st.grinding || st.stall) && fin(st.riskTell) && st.riskTell > 0
+        && fin(st.dare) && st.dare === 0) return 'bite'
     // #3941 slice 153 — TEACH THE CASH-OUT: the wire's own pending number is
     // the gate (st.dare > 0 — stateOf speaks the cash a clean landing pays
     // RIGHT NOW: peak × DARE_GAIN + the simmer so far). Read = commit at both
     // ends: the chip opens the tick the money arms (the tell crosses TELL_WARN)
     // and closes the tick the landing settles it — paid, slammed or kitted,
-    // the purse empties and the gate shuts with it. Placed LAST, slice-30
-    // doctrine: no beat that already had a chip loses one — the dare holds the
-    // air the flip family named (the pending cash outlives the exit that
-    // retires riskTell), and every earlier corridor keeps its seat. Earned-
+    // the purse empties and the gate shuts with it. Placed at the tail (behind
+    // the bite, #5517 — the quiet rise hands the chip over the tick the money
+    // arms), slice-30 doctrine: no beat that already had a chip loses one —
+    // the dare holds the air the flip family named (the pending cash outlives
+    // the exit that retires riskTell), and every earlier corridor keeps its
+    // seat. Earned-
     // quiet on the PAID byte (cabinet wire: `dare:` retires the beat); an
     // unpaid death (slam, kit save) leaves it unburned — the next hot ride
     // re-arms. Live-only: the plaza never arms, so no loop can demo it.
@@ -293,6 +324,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'rung', 'flip', 'dflip', 'dare', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'rung', 'flip', 'dflip', 'dare', 'bite', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

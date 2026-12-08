@@ -98,7 +98,8 @@ if (MUTI > -1 && !MUT) {
         'sizzflat', 'sizzfree', 'sizzuncapped', 'sizzafterwreck', 'sizzmute', 'sizzwiremute',
         'darepop', 'dareband', 'dareplate',
         'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal',
-        'srcmute', 'srcswap', 'srccap', 'srcflashmute']
+        'srcmute', 'srcswap', 'srccap', 'srcflashmute',
+        'bitemute']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1245,8 +1246,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const coMut = MUT === 'coach' ? coRaw.replace('if (f.started !== 1) return null', 'if (f) return null') : coRaw
     const CO = coMut === coRaw ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut).toString('base64'))
-    ok('the coach teaches exactly fourteen beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue; slice 45 the flip and its double; slice 132 the rung climb; slice 153 the cash-out)',
-        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung,dare'
+    ok('the coach teaches exactly fifteen beats, phone-brief, one mercy timer (#3964 finding 4; #4080 slice 14 grew the loop; slice 24 the sentence; slice 30 the push; slice 35 the plant; slice 39 the spin ask; slice 43 the glue; slice 45 the flip and its double; slice 132 the rung climb; slice 153 the cash-out; #5517 the tell\'s quiet rise)',
+        CO.HINTS.map(h => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung,dare,bite'
         && CO.HINTS.every(h => h.text.length <= 34) && CO.HINT_TTL >= 4 && CO.HINT_TTL <= 12)
     {
         const roll = (o = {}) => ({ phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: Math.PI / 2, slope: 0.1, ...o })
@@ -5995,7 +5996,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 39 the ask has a beat and honest words — manspin joins the roster NINTH, phone-brief, naming the full verb: steer commits, the hold grows it, and 360! is the HUD\'s own answer (slice-38 vocabulary)',
         C39.HINTS.some((h) => h.id === 'manspin' && h.text === 'STEER + HOLD IN A MANUAL — 360!' && h.text.length <= 34)
-        && C39.HINTS.at(-5).id === 'manspin')   // slice 45 grew the tail (flip, dflip), slice 132 appended rung, slice 153 appended the cash-out — manspin keeps its ninth seat in lesson order
+        && C39.HINTS.at(-6).id === 'manspin')   // slice 45 grew the tail (flip, dflip), slice 132 appended rung, slice 153 appended the cash-out, #5517 the tell's quiet rise — manspin keeps its ninth seat in lesson order
 
     ok('#3941 slice 39 gate truth-table — the arm window (steer can still commit) and the hold-alive window under the cap (steer still buys the next half-turn) name manspin; a released steer, the 720 cap, no manual, junk inputs and a spent beat all stay silent',
         C39.pickHint(armed, SPENT) === 'manspin'
@@ -6372,7 +6373,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 
     ok('#3941 slice 43 the glue has a beat and honest words — revert joins the roster TENTH (right after the plant it connects), phone-brief, naming the connective verb the HUD answers; the card still speaks only its seven (#4291)',
         C43.HINTS.some((h) => h.id === 'revert' && h.text === 'PLANT OFF THE WALL — REVERT' && h.text.length <= 34)
-        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung,dare')   // slice 45 grew the tail after the glue, slice 132 appended rung, slice 153 the cash-out; revert keeps its tenth seat
+        && C43.HINTS.map((h) => h.id).join(',') === 'pump,ollie,grab,manual,grind,spot,push,plant,revert,manspin,flip,dflip,rung,dare,bite')   // slice 45 grew the tail after the glue, slice 132 appended rung, slice 153 the cash-out, #5517 the tell's quiet rise; revert keeps its tenth seat
 
     ok('#3941 slice 43 gate truth-table — the plant-earned climb (slice-35\'s own numbers: slope ≥ 0.70, speed ≥ 3, rolling) and the plant arc (airPlant) name revert; the first wall still teaches PLANT, and a slow/shallow climb, a plain air, junk flags, the lobby and a spent beat all stay silent',
         C43.pickHint(climb43, SPENT43) === 'revert'
@@ -6643,7 +6644,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 slice 45 the flip has its beats and honest words — flip and dflip join the roster ELEVENTH + TWELFTH, phone-brief, naming the verb and the hold: TAP B IN AIR — FLIP, HOLD B — DOUBLE FLIP',
         C45.HINTS.some((h) => h.id === 'flip' && h.text === 'TAP B IN AIR — FLIP' && h.text.length <= 34)
         && C45.HINTS.some((h) => h.id === 'dflip' && h.text === 'HOLD B — DOUBLE FLIP' && h.text.length <= 34)
-        && C45.HINTS.at(-4).id === 'flip' && C45.HINTS.at(-3).id === 'dflip')   // slice 132 appended rung, slice 153 appended the cash-out — the flip pair keeps its order
+        && C45.HINTS.at(-5).id === 'flip' && C45.HINTS.at(-4).id === 'dflip')   // slice 132 appended rung, slice 153 appended the cash-out, #5517 the tell's quiet rise — the flip pair keeps its order
 
     ok('#3941 slice 45 gate truth-table — the un-pressed ask names flip, the live hold names dflip; the asked single (hold dead) stays silent on the double, spent beats never return, and junk on the wire teaches nothing',
         C45.pickHint({ phase: 'play', air: true, flipAsk: true, dflipAsk: false }, { started: 1, pump: 1, ollie: 1 }) === 'flip'
@@ -14559,8 +14560,8 @@ const WORDS62 = {
     const live132 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
 
     ok('#3941 slice 132 the climb has its beat and honest words — rung joins the roster THIRTEENTH (last, slice-45 join-last precedent), phone-brief, and its two numbers ARE the chip\'s and the shout\'s: manualSpinName(4) pays Manual720, the live chip prints MANUAL 720 off manualHalfTurns, and slice 130\'s mapping shouts MANUAL 720! — the lesson can name no rung the vocabulary lacks',
-        C132.HINTS.length === 14 && C132.HINTS.at(-2).id === 'rung'   // slice 153 appended the cash-out — rung keeps its thirteenth seat
-        && C132.HINTS.at(-2).text === 'HELD STEER CLIMBS — MANUAL 720!' && C132.HINTS.at(-2).text.length <= 34
+        C132.HINTS.length === 15 && C132.HINTS.at(-3).id === 'rung'   // slice 153 appended the cash-out, #5517 the tell's quiet rise — rung keeps its thirteenth seat
+        && C132.HINTS.at(-3).text === 'HELD STEER CLIMBS — MANUAL 720!' && C132.HINTS.at(-3).text.length <= 34
         && manualSpinName(4) === 'Manual720' && manualHalfTurns(720) === 4
         && coRaw132.indexOf('return \'manspin\'') < coRaw132.indexOf('return \'rung\'')
         && coRaw132.indexOf('return \'rung\'') < coRaw132.indexOf('return \'flip\''))   // the climb inherits the ask — gate seat between them
@@ -17446,10 +17447,10 @@ const WORDS62 = {
     // push cap), so the dare gate stands alone — the chip's honest moment
     const hot153 = { phase: 'play', air: false, grinding: false, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: 0, slope: 0.1, dare: 328 }
 
-    ok('#3941 slice 153 the cash-out has a beat and honest words — dare joins the roster FOURTEENTH (join-last, after the rung), phone-brief, in the purse\'s own vocabulary (the tell is hot steel; the landing is the cash); the card still speaks only its seven (#3941 slice 150\'s honest gap, closed for the PLAYER this time)',
+    ok('#3941 slice 153 the cash-out has a beat and honest words — dare joins the roster FOURTEENTH (after the rung; #5517 grew the tail with the tell\'s quiet rise), phone-brief, in the purse\'s own vocabulary (the tell is hot steel; the landing is the cash); the card still speaks only its seven (#3941 slice 150\'s honest gap, closed for the PLAYER this time)',
         C153.HINTS.some((h) => h.id === 'dare' && h.text === 'HOT STEEL — LAND CLEAN, CASH IT' && h.text.length <= 34)
-        && C153.HINTS.length === 14
-        && C153.HINTS.map((h) => h.id).join(',').endsWith(',rung,dare'))
+        && C153.HINTS.length === 15
+        && C153.HINTS.map((h) => h.id).join(',').endsWith(',rung,dare,bite'))
 
     ok('#3941 slice 153 gate truth-table — the wire\'s OWN pending cash (st.dare > 0) names the dare: the chip opens exactly while a clean landing RIGHT NOW pays; a zero, a negative, a NaN, a string, a missing field, junk flags, the lobby and a spent beat all stay silent — read = commit at the open, and the teach never exceeds the law (the number IS the money)',
         C153.pickHint(hot153, SPENT153) === 'dare'
@@ -17539,13 +17540,79 @@ const WORDS62 = {
                 && wreck.crash && !wreck.pay && !wreck.slamByte && wreck.wireAfterDead && wreck.chipBad === 0
         })())
 
-    ok('#3941 slice 153 the cabinet wires the verb honestly — the beat retires ONLY on the paid byte (markBeat on the `dare:` event at the tail of the retire chain, never on the hot tell), the live closer mirrors the gate (coachId === \'dare\' shuts the tick the purse empties — paid, slammed or kitted), the bot never signs a dare word (no demoMark — the plaza never arms), and the coach stays presentation-pure (imports no sim)',
-        /else if \(e\.startsWith\('dare:'\)\) markBeat\('dare'\)/.test(cabRaw153)
+    ok('#3941 slice 153 the cabinet wires the verb honestly — the beat retires ONLY on the paid byte (the markBeat PAIR on the `dare:` event at the tail of the retire chain — #5517 retires the bite lesson with it — never on the hot tell), the live closer mirrors the gate (coachId === \'dare\' shuts the tick the purse empties — paid, slammed or kitted), the bot never signs a dare word (no demoMark — the plaza never arms), and the coach stays presentation-pure (imports no sim)',
+        /else if \(e\.startsWith\('dare:'\)\) \{ markBeat\('dare'\); markBeat\('bite'\) \}/.test(cabRaw153)
         && cabRaw153.indexOf("markBeat('rung')") < cabRaw153.indexOf("markBeat('dare')")
         && /if \(coachId === 'dare' && !\(st\.dare > 0\)\) coachId = null/.test(cabRaw153)
         && cabRaw153.indexOf("coachId === 'revert'") < cabRaw153.indexOf("coachId === 'dare'")
         && !/demoMark\('dare'\)/.test(cabRaw153)
         && !/from '\.\/sim\.js'/.test(coRaw153))
+}
+
+// ── #5517 slice-153 backlog — THE TELL'S QUIET RISE GETS A BEAT ──
+// Slice 153 taught the cash-out, but the chip stood silent until the tell
+// crossed TELL_WARN: the first hot ride named the money, never the danger
+// that precedes it. The fifteenth beat names the STEEL — the sim's own live
+// tell channel (riskTell > 0 on steel, the purse still empty) — so read =
+// commit stays honest where a cash-mention would over-promise. The paid
+// `dare:` byte retires the pair (one lesson, two names); the plaza pays
+// 1.000× and never speaks a tell, so the beat stays live-only like dare.
+// MUT=bitemute drops the purse guard — the armed band would answer the
+// bite, and the truth table goes red.
+{
+    const coRawB = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
+    let coMutB = coRawB
+    if (MUT === 'bitemute') coMutB = coRawB.replace("&& fin(st.dare) && st.dare === 0) return 'bite'", ") return 'bite'")
+    const CB = coMutB === coRawB ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMutB).toString('base64'))
+
+    const cabRawB = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+
+    // every older beat spent — the same long earned run slice 153 leaves
+    const SPENTB = { started: 1, pump: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1, push: 1, plant: 1, revert: 1, manspin: 1, rung: 1, flip: 1, dflip: 1 }
+    // the quiet rise: on steel, the tell live under the warn line, the purse empty
+    const quietB = { phase: 'play', air: false, grinding: true, stall: false, manual: false, speed: 6, x: 4, z: 3, heading: 0, slope: 0.1, riskTell: 32, dare: 0 }
+
+    ok('#5517 the quiet rise has a beat and honest words — bite joins the roster FIFTEENTH (join-last after the cash-out), phone-brief, naming the STEEL not the cash (the issue\'s quote trimmed of its "IT" to fit the 34-char cap the roster law pins)',
+        CB.HINTS.some((h) => h.id === 'bite' && h.text === 'THAT RAIL BITES BACK — RIDE CLEAN' && h.text.length <= 34)
+        && CB.HINTS.length === 15
+        && CB.HINTS.map((h) => h.id).join(',').endsWith(',dare,bite'))
+
+    ok('#5517 gate truth-table — the tell\'s OWN live channel names the bite: on steel (grind AND stall) with the tell live (riskTell > 0) and the purse empty (dare === 0) the chip speaks; plaza steel (tell byte-exact 0), a NaN/string tell, an armed purse (the dare gate takes the chip — the windows are mutually exclusive by construction), a spent beat, air, the lobby and null all stay silent, and the older corridors keep their seats (slice-30: a fresh board still names the grind)',
+        CB.pickHint(quietB, SPENTB) === 'bite'
+        && CB.pickHint({ ...quietB, grinding: false, stall: true, riskTell: 28 }, SPENTB) === 'bite'
+        && CB.pickHint({ ...quietB, riskTell: 0 }, SPENTB) === null
+        && CB.pickHint({ ...quietB, riskTell: NaN }, SPENTB) === null
+        && CB.pickHint({ ...quietB, riskTell: '32' }, SPENTB) === null
+        && CB.pickHint({ ...quietB, dare: 328 }, SPENTB) === 'dare'
+        && CB.pickHint(quietB, { ...SPENTB, bite: 1 }) === null
+        && CB.pickHint(quietB, { started: 1 }) === 'grind'
+        && CB.pickHint({ ...quietB, air: true, grinding: false }, SPENTB) === null
+        && CB.pickHint(null, SPENTB) === null)
+
+    ok('#5517 earned-quiet and the store carry it — cashing the dare retires BOTH lessons (one lesson, two names), eatBeat sets the key and the gate shuts, the store carries it additively (old stores stay honest stores: never demonstrated) and junk never survives',
+        (() => {
+            const f = CB.eatBeat({ started: 1 }, 'bite')
+            return f.bite === 1 && CB.pickHint(quietB, { ...SPENTB, ...f }) === null
+                && CB.validFlags({ v: 1, bite: 1, started: 1 }).bite === 1
+                && JSON.stringify(CB.validFlags({ v: 1, bite: 'x' })) === '{}'
+                && JSON.stringify(CB.validFlags({ v: 2, bite: 1 })) === '{}'
+        })())
+
+    ok('#5517 the card never speaks it (slice-13 honesty, slice-39 precedent) — pickDemo refuses bite under every honest extra the plate can carry (the plaza never speaks a tell: no loop rides above the warn line), and the demo set stays byte-frozen',
+        CB.pickDemo(quietB, SPENTB, []) === null
+        && Object.values(CB.LOOP_EXTRA).every((ex) => CB.pickDemo(quietB, SPENTB, ex) === null)
+        && JSON.stringify(CB.DEMO_BASE) === '["pump","ollie","grab","push"]'
+        && JSON.stringify(CB.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && !CB.DEMO_BEATS.includes('bite'))
+
+    ok('#5517 the cabinet wires the pair honestly — the paid `dare:` byte retires BOTH lessons at the tail of the retire chain (never on the hot tell), the live bite closer mirrors the gate (coachId === \'bite\' shuts the tick the quiet rise ends — off steel, meter settled, or the purse armed), no demoMark signs it, the gate sits between the flip family and the dare gate in the source, and the coach stays presentation-pure (imports no sim)',
+        /else if \(e\.startsWith\('dare:'\)\) \{ markBeat\('dare'\); markBeat\('bite'\) \}/.test(cabRawB)
+        && /coachId === 'bite' && !\(st\.dare === 0/.test(cabRawB)
+        && /st\.grinding \|\| st\.stall\)\)\) coachId = null/.test(cabRawB)
+        && !/demoMark\('bite'\)/.test(cabRawB)
+        && coRawB.indexOf("return 'dflip'") < coRawB.indexOf("return 'bite'")
+        && coRawB.indexOf("return 'bite'") < coRawB.indexOf("return 'dare'")
+        && !/from '\.\/sim\.js'/.test(coRawB))
 }
 
 if (MUT) {
