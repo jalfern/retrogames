@@ -304,7 +304,7 @@ function drawBombView(g, gs, now, opts = {}) {
     const n = gs.bombs[gs.bomb].steps.length
     for (let i = 0; i < n; i++) {
         const done = i < gs.step
-        g.fillStyle = done ? C.green : gs.step === i ? (Math.floor(now / 300) % 2 ? C.amber : '#6b5210') : '#1c1f16'
+        g.fillStyle = done ? C.green : gs.step === i ? C.amber : '#1c1f16'
         g.fillRect(cx + 100 + i * 16, 100, 11, 11)
         g.strokeStyle = '#000'; g.strokeRect(cx + 100 + i * 16, 100, 11, 11)
     }
@@ -321,7 +321,7 @@ function drawBombView(g, gs, now, opts = {}) {
     // kind-specific panel
     if (st.kind === E.SYNC) {
         g.font = '10px "Press Start 2P", monospace'
-        g.fillStyle = live && Math.floor(now / 400) % 2 ? C.amber : '#6b5210'
+        g.fillStyle = live ? C.amber : C.label
         g.fillText('TURN BOTH KEYS', cx, 176)
         for (let i = 0; i < 2; i++) {
             const kx = i === 0 ? 150 : 490
@@ -346,7 +346,7 @@ function drawBombView(g, gs, now, opts = {}) {
             g.shadowBlur = 0
             g.restore()
             g.font = '8px "Press Start 2P", monospace'
-            g.fillStyle = chipInk(opts, i, now)
+            g.fillStyle = chipInk(opts, i)
             g.fillText(`P${i + 1}${opts.cpu2 && i === 1 ? ' CPU' : ''}${opts.youSeat === i ? ' YOU' : ''}`, kx, cy + 52)
         }
         // #1812 item 4: window pre-flash — while NO seat has turned, both key
@@ -421,7 +421,7 @@ function drawBombView(g, gs, now, opts = {}) {
             g.moveTo(ax - 12, 296 - 14 * close); g.lineTo(ax + 12, 296)
             g.stroke(); g.lineWidth = 1
             g.font = '8px "Press Start 2P", monospace'
-            g.fillStyle = chipInk(opts, i, now)
+            g.fillStyle = chipInk(opts, i)
             g.fillText(`P${i + 1}${opts.cpu2 && i === 1 ? ' CPU' : ''}${opts.youSeat === i ? ' YOU' : ''}`, ax, 250)
             g.fillStyle = C.wire[sel]; g.font = '7px "Press Start 2P", monospace'
             g.fillText(E.COLORS[sel][0], ax, 268)
@@ -561,7 +561,7 @@ function drawBombView(g, gs, now, opts = {}) {
             // for THEIR hand, not a seat number they must map.
             // #1812 item 7: the chip color is the ask (amber=hold owed,
             // green=seat owed, quiet=label).
-            g.fillStyle = chipInk(opts, i, now)
+            g.fillStyle = chipInk(opts, i)
             g.fillText(`P${i + 1}${opts.cpu2 && i === 1 ? ' CPU' : ''}${opts.youSeat === i ? (i === st.holder ? ' YOU:HOLD B' : ' YOU:SEAT SP') : ''}`, bx, 288)
         }
     }
@@ -664,21 +664,24 @@ const newHud = () => ({
 // HUD chrome: score + seats + mic (outside the case)
 //
 // #1812 item 7: active-seat chip. The P-chip under the control each seat
-// operates pulses in the debt's color while that seat owes an answer to the
+// operates carries the debt's color while that seat owes an answer to the
 // live step: SYNC amber (both, same phase — the pair must act together), CUT
 // green (both, same phase — blades), VENT split (holder amber, worker green,
-// half a beat apart so the roles READ apart). A seat that answers — turns the
-// key, arms the blade, pins the bar — falls back to plain label ink. The law
-// is engine.seatAsk (pure, hash-clean); this is paint. `opts.paused` kills the
-// pulse: a frozen board must not advertise progress.
-function chipInk(opts, seat, now) {
+// so the roles READ apart). A seat that answers — turns the key, arms the
+// blade, pins the bar — falls back to plain label ink. The law is
+// engine.seatAsk (pure, hash-clean); this is paint. `opts.paused` mutes the
+// chip: a frozen board must not advertise progress.
+//
+// #5465: the debt ink is STEADY, not pulsed. The chip used to blink between
+// its color and a dim twin (#6b5210 / greenDim — measured ~1.1:1 on the
+// steel: invisible for half of every blink). The law here: printed text stays
+// steady and legible; LAMPS blink — the fuse plate, the strike bank, the
+// pre-flash rims and the sparks keep the pulse language.
+function chipInk(opts, seat) {
     const a = opts.paused === true ? null : opts.ask
     if (!a || !a.ask[seat]) return C.label
     const workerRole = a.kind === E.VENT && seat !== a.holder
-    const ph = workerRole ? now + 150 : now
-    const on = Math.floor(ph / 300) % 2
-    const col = a.kind === E.CUT || workerRole ? C.green : C.amber
-    return on ? col : (col === C.green ? C.greenDim : '#6b5210')
+    return a.kind === E.CUT || workerRole ? C.green : C.amber
 }
 
 // #1812 item 3: THE BOOM — the trope films it, this paints it. On the boom
@@ -741,22 +744,20 @@ const spawnBoom = (hud, bomb = 0) => {
     }))
 }
 
-function drawHudFrame(g, gs, opts, now) {
+function drawHudFrame(g, gs, opts) {
     g.textAlign = 'left'
     g.font = '8px "Press Start 2P", monospace'
     g.fillStyle = C.label; g.fillText('SCORE', 24, 344)
     drawSegText(g, 70, 332, String(gs ? gs.score : 0).padStart(5, '0'), 16, C.green, false)
     // #1812 item 7: the strip's P2 chip also carries the ask — when the live
     // step is waiting on seat 2 (a CPU partner's debt is otherwise invisible),
-    // the chip pulses: amber while it owes a key/hold, green while it owes a
-    // blade/seat. VENT worker keeps its half-beat offset.
+    // the chip turns: amber while it owes a key/hold, green while it owes a
+    // blade/seat. Steady ink — same law as chipInk (#5465).
     let seatInk = opts.coop ? C.green : C.amber
     const a = opts.ask
     if (a && a.ask[1]) {
         const workerRole = a.kind === E.VENT && 1 !== a.holder
-        const on = Math.floor((workerRole ? now + 150 : now) / 300) % 2
-        const col = a.kind === E.CUT || workerRole ? C.green : C.amber
-        seatInk = on ? col : (opts.coop ? C.greenDim : '#6b5210')
+        seatInk = a.kind === E.CUT || workerRole ? C.green : C.amber
     }
     g.fillStyle = seatInk
     g.fillText(opts.coop ? 'P2 CO-OP' : 'P2 CPU', 520, 344)
@@ -1470,7 +1471,7 @@ export default function BombDefuseGame() {
                         g.lineWidth = 1
                         if (--hn.t <= 0) hintRef.current = null
                     }
-                    drawHudFrame(g, gs, { coop: seatsRef.current > 1 && !(net.active && net.sync && net.sync.solo()), mic: voiceRef.current.on, ask: hud.ask, pill: hud.pill }, now)
+                    drawHudFrame(g, gs, { coop: seatsRef.current > 1 && !(net.active && net.sync && net.sync.solo()), mic: voiceRef.current.on, ask: hud.ask, pill: hud.pill })
                     if (hud.flash > 0) {
                         g.fillStyle = `rgba(255,60,40,${Math.min(0.35, hud.flash / 60)})`
                         g.fillRect(0, 0, W, H); hud.flash--
@@ -1565,7 +1566,7 @@ export default function BombDefuseGame() {
                 }
                 if (screenRef.current === 'over') drawOver(g, now)
             } else if (screenRef.current === 'select') {
-                drawHudFrame(g, null, { coop: false, mic: voiceRef.current.on }, now)
+                drawHudFrame(g, null, { coop: false, mic: voiceRef.current.on })
                 drawSelect(g)
             } else {
                 const a = attractRef.current

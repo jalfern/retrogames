@@ -739,17 +739,17 @@ console.log('\n— active-seat ask (#1812 item 7) —')
         'step()/simState() never mention the ask — it lives outside the determinism core')
     ok(!/seatAsk/.test(esrc.slice(esrc.indexOf('export function hash'), esrc.indexOf('// ---- key-turn feel'))),
         'hash() never mentions the ask')
-    // view side wired: computed per frame, chips pulsed for all three kinds,
-    // strip chip pulsed, probe exposed.
+    // view side wired: computed per frame, chips painted for all three kinds,
+    // strip chip painted, probe exposed.
     const jsx = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
     ok(jsx.includes('hud.ask = E.seatAsk(gs)') && jsx.includes('ask: hud.ask'),
         'index.jsx recomputes the ask from live state every frame')
-    ok((jsx.match(/chipInk\(opts, i, now\)/g) || []).length === 3,
-        'all three kinds draw the pulsing seat chip (key, blade, bar)')
-    ok(jsx.includes('function chipInk(opts, seat, now)') && /opts\.paused === true \? null : opts\.ask/.test(jsx),
-        'the pulse is paint over the law and dies while paused')
-    ok(/seatInk = on \? col/.test(jsx) && /ask: hud\.ask, pill: hud\.pill \}, now\)/.test(jsx.slice(jsx.indexOf('drawHudFrame(g, gs'))),
-        'the HUD strip pulses the P2 chip while seat 2 owes the step')
+    ok((jsx.match(/chipInk\(opts, i\)/g) || []).length === 3,
+        'all three kinds draw the seat chip (key, blade, bar)')
+    ok(jsx.includes('function chipInk(opts, seat)') && /opts\.paused === true \? null : opts\.ask/.test(jsx),
+        'the chip ink is paint over the law and mutes while paused')
+    ok(/seatInk = a\.kind === E\.CUT \|\| workerRole \? C\.green : C\.amber/.test(jsx) && /ask: hud\.ask, pill: hud\.pill \}\)/.test(jsx.slice(jsx.indexOf('drawHudFrame(g, gs'))),
+        'the HUD strip turns the P2 chip steady while seat 2 owes the step')
     ok(jsx.includes('seatAsk: () => hudRef.current.ask || null'), '__bdTest.seatAsk exposes the ask for the drive harness')
 }
 

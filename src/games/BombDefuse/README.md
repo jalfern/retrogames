@@ -228,9 +228,13 @@ debt for the live step: SYNC/CUT ask BOTH and a seat leaves the list the moment
 it answers (key turned / blade armed — latches never re-light); VENT splits the
 roles — the holder owes until `gs.held` reads true (level law: release re-lights),
 the worker owes until the seal. `index.jsx chipInk` paints it: the P-chip under
-each seat's control pulses while that seat owes — SYNC amber, CUT green (both in
-phase), VENT holder amber / worker green half a beat apart; the HUD strip's P2
-chip pulses too, so a CPU partner's debt is visible. Paused kills the pulse.
+each seat's control carries its debt's color steady while that seat owes — SYNC
+amber, CUT green (both in phase), VENT holder amber / worker green; the HUD
+strip's P2 chip turns steady too, so a CPU partner's debt is visible. Paused
+mutes the chip. (#5465: the ink used to blink to a dim twin that measured
+~1.1:1 on the steel — invisible for half of every blink. Printed text stays
+steady and legible; the LAMPS — fuse plate, strike bank, pre-flash rims — keep
+the blink.)
 Mutants: holder debt ignoring `gs.held` → the pin + won-run gates go red;
 both-true-always reddens the answered gates. Restore → 154/154. `__bdTest.seatAsk`
 exposes the live law for the drive harness.
