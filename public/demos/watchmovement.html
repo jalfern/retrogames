@@ -72,8 +72,9 @@
 
    Z stack (mainplate top = 0): barrel gear 0.43-1.28, center wheel 1.45,
    third 1.90, fourth 2.35, escape + pallet fork 2.62, balance rim ~3.05,
-   hairspring 3.45, barrel bridge 2.75-3.01, train bridge 2.72-2.96,
-   balance cock 3.58-3.80. Explode view lifts each layer along +Z.
+   hairspring 3.45, barrel bridge 1.72-1.98, train bridge 2.72-2.96,
+   balance cock 3.58-3.80. Every arbor runs plate jewel -> bridge/cock jewel
+   (#5451); pillars are full-length plate->bridge. Explode lifts each layer +Z.
    ========================================================================= */
 const TAU = Math.PI * 2;
 const DEV = /[?&]dev/.test(location.search);
@@ -271,13 +272,16 @@ in vec2 vP;
 out vec4 frag;
 uniform sampler2D uScene, uDepth;
 uniform vec2 uTexel;
-uniform float uFocus, uRange, uMaxR, uNear, uFar;
+uniform float uFocus, uInner, uOuter, uMaxR, uNear, uFar;
 void main(){
   vec2 uv = vP * 0.5 + 0.5;
   float z = 2.0 * texture(uDepth, uv).r - 1.0;
   float d = (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
-  float coc = clamp(abs(d - uFocus) / uRange, 0.0, 1.0);
-  coc *= coc;                                   /* squared ease: the focus plane stays crisp */
+  /* banded CoC (#5451): a wide in-focus band is fully sharp, blur ramps only
+     OUTSIDE it — the old law blurred from the focus plane outward, which
+     melted the far side of the train at every zoom */
+  float coc = clamp((abs(d - uFocus) - uInner) / max(0.0001, uOuter - uInner), 0.0, 1.0);
+  coc *= coc;                                   /* squared ease: the band edge stays clean */
   vec3 sharp = texture(uScene, uv).rgb;
   vec3 sum = sharp;
   float r = coc * uMaxR;
@@ -694,6 +698,13 @@ const MESH_INFO = [
   { a: 'fourthWheel', b: 'escapePinion', d: 1.170, rTipA: 1.11, rRootB: 0.0525, rRootA: 1.0425, rTipB: 0.12 },
 ];
 
+/* Stage 6 (#5451): the real heights. The issue's point was that the checks
+   could see plan radii but no z: MESH_INFO stays the plan truth, and these
+   three records are collected from the actual build calls below so
+   watchmovementcheck can prove the thin sandwich — tooth bands per gear,
+   jewel seats per pivot, full-length struts — straight off the geometry. */
+const STACK = [], JEWELS = [], STRUTS = [];
+
 /* ============================== materials ================================= */
 const MAT = {
   /* nickel plate, not paper: the perlage reads as german silver, and the rim
@@ -750,8 +761,23 @@ const groups = [];   // {name, eZ, spin:{cx,cy,fn}, parts:[{mesh, mt}]}
 function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }); }
 
 /* ---- mainplate + posts (static) ---- */
+/* plate jewel (#5451): ruby set into the plate with a gold chaton ring — every
+   arbor pivots in one at the bottom and a bridge/cock jewel at the top; the
+   arbors used to end in mid-air at both ends */
+function plateJewel(ruby, gold, x, y, rRuby) {
+  cyl(ruby, x, y, 0, 0.055, rRuby, 20, { capTop: true, taperTop: 0.75 });
+  ring(gold, x, y, 0.004, rRuby, rRuby + 0.055, 24, true);
+  JEWELS.push({ x, y, kind: 'plate', zBot: 0, zTop: 0.055 });
+}
+/* full-length plate->bridge strut: one cyl call that also records the axis,
+   so the check can prove every strut clears every tooth sweep in plan */
+function strut(geo, x, y, z0, z1, r) {
+  cyl(geo, x, y, z0, z1, r, 18, { capTop: true });
+  STRUTS.push({ x, y, r, z0, z1 });
+}
 {
   const g = new Geo(), rim = new Geo(), post = new Geo();
+  const jw = new Geo(), jg = new Geo();
   /* perlage top: a closed slab whose wall hides inside the rim band */
   revolve(g, L.plateC[0], L.plateC[1],
     [[L.plateR, 0], [0.001, 0], [0.001, -0.06], [L.plateR, -0.06]], 96);
@@ -762,16 +788,23 @@ function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }
     [[L.plateR, -0.06], [L.plateR + 0.07, -0.13], [L.plateR + 0.07, -0.42],
      [L.plateR, -0.42]], 96);
   cyl(post, L.fork[0], L.fork[1], 0.02, 2.56, 0.05, 12, { capTop: true });   /* pallet-fork post */
-  cyl(post, L.crown[0], L.crown[1], 0.02, 1.40, 0.055, 12, { capTop: true });/* crown-wheel post */
-  /* feet: collars where the posts meet the plate, and a static neck boss under
-     the barrel bridge so it reads seated on the barrel stack, not hovering */
+  /* crown-wheel post hangs from the barrel bridge underside (1.72) down to
+     1.43 — the old plate-to-1.40 post pierced the barrel drum floor (#5451) */
+  cyl(post, L.crown[0], L.crown[1], 1.43, 1.72, 0.055, 12, { capTop: true });
+  /* foot: collar where the fork post meets the plate */
   cyl(post, L.fork[0], L.fork[1], 0.0, 0.07, 0.10, 12, { capTop: true });
-  cyl(post, L.crown[0], L.crown[1], 0.0, 0.07, 0.11, 12, { capTop: true });
-  cyl(post, L.barrel[0], L.barrel[1], 1.44, 1.74, 0.30, 24, { capTop: true });
+  /* plate jewels under every arbor + the balance staff; the fork post gets a
+     ruby seat on top for its boss (#5451) */
+  plateJewel(jw, jg, L.barrel[0], L.barrel[1], 0.24);
+  for (const p of [L.center, L.third, L.fourth, L.escape]) plateJewel(jw, jg, p[0], p[1], 0.10);
+  plateJewel(jw, jg, L.balance[0], L.balance[1], 0.09);
+  cyl(jw, L.fork[0], L.fork[1], 2.50, 2.56, 0.075, 16, { capTop: true, taperTop: 0.8 });
   addGroup('plate', 0, null, [
     { g: upload(g), mt: MAT.plate },
     { g: upload(rim), mt: MAT.rim },
     { g: upload(post), mt: MAT.steel },
+    { g: upload(jw), mt: MAT.ruby },
+    { g: upload(jg), mt: MAT.gold },
   ]);
 }
 
@@ -784,34 +817,46 @@ function addGroup(name, eZ, spin, parts) { groups.push({ name, eZ, spin, parts }
   addGroup('bench', 0, null, [{ g: upload(b), mt: MAT.bench }]);
 }
 
-/* ---- barrel bridge (gilt finger over the arbor) + screws ---- */
+/* ---- barrel bridge (gilt finger over the arbor) + screws ----
+   Stage 6 (#5451): the two plate->bridge pillars run full length (plate to
+   bridge underside) at screw axes chosen clear of the barrel-gear sweep, and
+   the boss grows a top jewel so the (now full-height) barrel arbor pivots in
+   ruby at both ends, like the going train. ---- */
 {
-  const g = new Geo(), bl = new Geo(), dk = new Geo();
-  bridgePrism(g, [[L.barrel[0], L.barrel[1], 0.58], [0.30, 1.05, 0.42], [-1.85, 2.45, 0.40]], 1.72, 1.98);
+  const g = new Geo(), bl = new Geo(), dk = new Geo(), au = new Geo(), rb = new Geo();
+  bridgePrism(g, [[L.barrel[0], L.barrel[1], 0.58], [-1.85, 2.45, 0.40],
+    [1.35, 2.35, 0.34], [-2.65, 1.25, 0.34]], 1.72, 1.98);
   cyl(g, L.barrel[0], L.barrel[1], 1.72, 2.07, 0.36, 24, { capTop: true });  /* arbor boss */
-  /* plate->bridge pillars: stubs rising into the bridge underside at each screw
-     axis, so the two screws thread a real support (the arbor boss is the third) */
-  cyl(g, 0.30, 1.05, 1.44, 1.74, 0.11, 18, { capTop: true });
-  cyl(g, -1.85, 2.45, 1.52, 1.74, 0.11, 18, { capTop: true });
-  screwHead(bl, 0.30, 1.05, 1.98, 0.085); screwSlot(dk, g, 0.30, 1.05, 1.98, 0.085, 0.5);
-  screwHead(bl, -1.85, 2.45, 1.98, 0.085); screwSlot(dk, g, -1.85, 2.45, 1.98, 0.085, 1.9);
+  /* plate->bridge pillars: full-length struts at each screw axis, set clear of
+     the barrel gear's swept circle (the arbor boss is the third support) */
+  strut(g, 1.35, 2.35, 0, 1.72, 0.11);
+  strut(g, -2.65, 1.25, 0, 1.72, 0.11);
+  screwHead(bl, 1.35, 2.35, 1.98, 0.085); screwSlot(dk, g, 1.35, 2.35, 1.98, 0.085, 0.5);
+  screwHead(bl, -2.65, 1.25, 1.98, 0.085); screwSlot(dk, g, -2.65, 1.25, 1.98, 0.085, 1.9);
+  jewelAt(au, rb, L.barrel[0], L.barrel[1], 2.07, 0.24);   /* top jewel on the boss */
   addGroup('barrelBridge', 3.55, null, [
     { g: upload(g), mt: MAT.bridge },
+    { g: upload(au), mt: MAT.gold },
+    { g: upload(rb), mt: MAT.ruby },
     { g: upload(bl), mt: MAT.blued },
     { g: upload(dk), mt: MAT.dark },
   ]);
 }
 
 /* ---- train bridge (over third / fourth / escape) + jewels + screws ---- */
-function jewelAt(gold, ruby, x, y, zTop) {
-  ring(gold, x, y, zTop + 0.004, 0.075, 0.125, 20, true);
-  cyl(ruby, x, y, zTop, zTop + 0.05, 0.075, 16, { capTop: true, taperTop: 0.7 });
+function jewelAt(gold, ruby, x, y, zTop, r = 0.075) {
+  ring(gold, x, y, zTop + 0.004, r, r + 0.05, 20, true);
+  cyl(ruby, x, y, zTop, zTop + 0.05, r, 16, { capTop: true, taperTop: 0.7 });
+  JEWELS.push({ x, y, kind: 'top', zBot: zTop, zTop: zTop + 0.05 });
 }
 /* chaton: widened gold ring at the jewel + a slit bar across it + two tiny
-   domed screws on the bridge, opposite sides of the jewel (#5219) */
-function jewelChaton(gold, ruby, dark, blued, x, y, zTop, ang) {
-  ring(gold, x, y, zTop + 0.004, 0.075, 0.150, 24, true);
-  cyl(ruby, x, y, zTop, zTop + 0.05, 0.075, 16, { capTop: true, taperTop: 0.7 });
+   domed screws on the bridge, opposite sides of the jewel (#5219). Stage 6
+   (#5451): the ruby is a through-jewel (zBot..zTop+0.05, r 0.10) so the
+   full-height arbor pivots inside it, entering from below the bridge. */
+function jewelChaton(gold, ruby, dark, blued, x, y, zTop, ang, zBot) {
+  ring(gold, x, y, zTop + 0.004, 0.10, 0.175, 24, true);
+  cyl(ruby, x, y, zBot ?? zTop, zTop + 0.05, 0.10, 16, { capTop: true, taperTop: 0.7 });
+  JEWELS.push({ x, y, kind: 'top', zBot: zBot ?? zTop, zTop: zTop + 0.05 });
   const ca = Math.cos(ang), sa = Math.sin(ang);
   const pt = (rr, ww) => [x + ca * rr - sa * ww, y + sa * rr + ca * ww];
   const LL = 0.138, WW = 0.028;
@@ -837,20 +882,24 @@ function tinyScrew(blued, dark, x, y, zTop, ang) {
 }
 {
   const g = new Geo(), au = new Geo(), rb = new Geo(), bl = new Geo(), dk = new Geo();
+  /* Stage 6 (#5451): the bridge now also carries the center wheel's top pivot
+     (the hull grew a circle at the center axis), and the two plate->bridge
+     pillars run full length at screw axes clear of every wheel sweep — the old
+     (0.42,-2.52) stub pierced the escape wheel's swept circle. */
   bridgePrism(g, [
     [L.third[0], L.third[1], 0.40], [L.fourth[0], L.fourth[1], 0.40],
-    [L.escape[0], L.escape[1], 0.36], [0.75, -0.95, 0.42],
-    [1.80, -0.28, 0.24], [0.42, -2.52, 0.24],
+    [L.escape[0], L.escape[1], 0.36], [L.center[0], L.center[1], 0.30],
+    [0.75, -0.95, 0.42], [2.55, -1.35, 0.30], [0.75, -2.95, 0.30],
   ], 2.72, 2.96);
-  /* plate->bridge pillars: stubs under each screw axis — the screws thread
-     the pillar and nothing else (third/fourth wheel tops sit just below) */
-  cyl(g, 1.80, -0.28, 2.00, 2.74, 0.11, 18, { capTop: true });
-  cyl(g, 0.42, -2.52, 2.40, 2.74, 0.11, 18, { capTop: true });
-  jewelChaton(au, rb, dk, bl, L.third[0], L.third[1], 2.96, 0.4);
-  jewelChaton(au, rb, dk, bl, L.fourth[0], L.fourth[1], 2.96, 1.3);
-  jewelChaton(au, rb, dk, bl, L.escape[0], L.escape[1], 2.96, 2.6);
-  screwHead(bl, 1.80, -0.28, 2.96, 0.08); screwSlot(dk, g, 1.80, -0.28, 2.96, 0.08, 1.1);
-  screwHead(bl, 0.42, -2.52, 2.96, 0.08); screwSlot(dk, g, 0.42, -2.52, 2.96, 0.08, 2.6);
+  /* plate->bridge pillars: full-length struts under each screw axis */
+  strut(g, 2.55, -1.35, 0, 2.72, 0.11);
+  strut(g, 0.75, -2.95, 0, 2.72, 0.11);
+  jewelChaton(au, rb, dk, bl, L.center[0], L.center[1], 2.96, 2.0, 2.70);
+  jewelChaton(au, rb, dk, bl, L.third[0], L.third[1], 2.96, 0.4, 2.70);
+  jewelChaton(au, rb, dk, bl, L.fourth[0], L.fourth[1], 2.96, 1.3, 2.70);
+  jewelChaton(au, rb, dk, bl, L.escape[0], L.escape[1], 2.96, 2.6, 2.70);
+  screwHead(bl, 2.55, -1.35, 2.96, 0.08); screwSlot(dk, g, 2.55, -1.35, 2.96, 0.08, 1.1);
+  screwHead(bl, 0.75, -2.95, 2.96, 0.08); screwSlot(dk, g, 0.75, -2.95, 2.96, 0.08, 2.6);
   addGroup('trainBridge', 3.90, null, [
     { g: upload(g), mt: MAT.bridge },
     { g: upload(au), mt: MAT.gold },
@@ -860,25 +909,30 @@ function tinyScrew(blued, dark, x, y, zTop, ang) {
   ]);
 }
 
-/* ---- balance cock + stud + screw + jewel ---- */
+/* ---- balance cock + stud + screw + jewel ----
+   Stage 6 (#5451): the cock's plate->bridge pillar runs full length at
+   (-3.05,-1.35) — clear of the balance rim's swept circle (the old stub at
+   (-1.42,-2.92) sat inside that sweep, so it could never run to the plate).
+   The gold cap starts at the jewel top (3.95) so the ruby shows, and the
+   staff grows plate-jewel to cock-jewel like every other arbor. ---- */
 {
   const g = new Geo(), st = new Geo(), rb = new Geo(), bl = new Geo(), dk = new Geo(), au = new Geo();
   bridgePrism(g, [
     [L.balance[0], L.balance[1], 0.42], [-0.95, -1.62, 0.30], [-1.42, -2.92, 0.26],
+    [-3.05, -1.35, 0.28],
   ], 3.58, 3.80);
   cyl(g, L.balance[0], L.balance[1], 3.80, 3.90, 0.30, 24, { capTop: true }); /* staff boss */
   jewelAt(au, rb, L.balance[0], L.balance[1], 3.90);
-  /* plate->bridge pillar: stub under the screw axis, sitting just above the
-     hairspring top (3.50), and a gold cap over the ruby jewel */
-  cyl(g, -1.42, -2.92, 3.52, 3.60, 0.13, 18, { capTop: true });
+  /* plate->bridge pillar: full-length strut at the screw axis */
+  strut(g, -3.05, -1.35, 0, 3.58, 0.13);
   revolve(au, L.balance[0], L.balance[1], [
-    [0.001, 4.005], [0.045, 3.988], [0.085, 3.958], [0.110, 3.924],
-    [0.110, 3.898], [0.001, 3.898],
+    [0.001, 4.005], [0.045, 3.988], [0.085, 3.958], [0.110, 3.950],
+    [0.110, 3.950], [0.001, 3.950],
   ], 22);
-  const studA = 0.6, studR = 0.90;   /* hairspring outer end, fixed to the cock */
+  const studA = 0.6, studR = 0.95;   /* hairspring outer end, fixed to the cock */
   const sx = L.balance[0] + Math.cos(studA) * studR, sy = L.balance[1] + Math.sin(studA) * studR;
-  cylAxis(st, [sx, sy, 3.42], [sx, sy, 3.68], 0.05, 12);
-  screwHead(bl, -1.42, -2.92, 3.80, 0.08); screwSlot(dk, g, -1.42, -2.92, 3.80, 0.08, 0.2);
+  cylAxis(st, [sx, sy, 3.42], [sx, sy, 3.572], 0.05, 12);
+  screwHead(bl, -3.05, -1.35, 3.80, 0.08); screwSlot(dk, g, -3.05, -1.35, 3.80, 0.08, 0.2);
   addGroup('cock', 4.35, null, [
     { g: upload(g), mt: MAT.bridge },
     { g: upload(st), mt: MAT.steel },
@@ -898,7 +952,7 @@ function tinyScrew(blued, dark, x, y, zTop, ang) {
   cyl(body, 0, 0, 0.12, 1.30, 1.62, 72, { inward: true });                /* drum bore */
   buildGear(body, { cx: 0, cy: 0, z: 0.85, rRoot: 1.7375, rTip: 1.85, T: 72,
     thick: 0.85, phase: PH.barrel, rimInner: 1.60, hubR: 0.30, holeR: 0.205, spokes: 0 });
-  cyl(arb, 0, 0, 0.05, 2.02, 0.20, 16, { capTop: true });                                     /* arbor (local) */
+  cyl(arb, 0, 0, 0.02, 2.10, 0.20, 16, { capTop: true });                                     /* arbor (local) */
   spiralBand(ms, 0, 0, 0.26, 1.55, 8, 0.045, 0.18, 1.12, 0.4, 240);                           /* mainspring */
   /* openwork lid: rim ring + 5 spokes + hub, so the mainspring coils show
      through the gaps (#5156 stage 2 — the spring you can wind must be seen) */
@@ -915,16 +969,17 @@ function tinyScrew(blued, dark, x, y, zTop, ang) {
       [ca * r1 + px * w, sa * r1 + py * w], [ca * r0 + px * w, sa * r0 + py * w],
     ], 1.26, 1.38, true, true);
   }
-  ring(lid, 0, 0, 1.42, 0.21, 0.42, 24, true);    /* hub top */
+  ring(lid, 0, 0, 1.39, 0.21, 0.42, 24, true);    /* hub top */
   ring(lid, 0, 0, 1.26, 0.21, 0.42, 24, false);   /* hub bottom */
-  cyl(lid, 0, 0, 1.26, 1.42, 0.42, 24, {});       /* hub outer wall */
-  cyl(lid, 0, 0, 1.26, 1.42, 0.21, 24, { inward: true }); /* hub bore (arbor) */
+  cyl(lid, 0, 0, 1.26, 1.39, 0.42, 24, {});       /* hub outer wall */
+  cyl(lid, 0, 0, 1.26, 1.39, 0.21, 24, { inward: true }); /* hub bore (arbor) */
   const rat = new Geo();
-  buildGear(rat, { cx: 0, cy: 0, z: 1.46, rRoot: 0.55, rTip: 0.665, T: 30, thick: 0.10,
+  buildGear(rat, { cx: 0, cy: 0, z: 1.48, rRoot: 0.55, rTip: 0.665, T: 30, thick: 0.10,
     phase: PH.ratchet, rimInner: 0.42, hubR: 0.26, holeR: 0.205, spokes: 0 });
   const crw = new Geo();
-  buildGear(crw, { cx: 0, cy: 0, z: 1.46, rRoot: 0.57, rTip: 0.68, T: 30, thick: 0.10,
+  buildGear(crw, { cx: 0, cy: 0, z: 1.48, rRoot: 0.57, rTip: 0.68, T: 30, thick: 0.10,
     phase: PH.crown, rimInner: 0.44, hubR: 0.20, holeR: 0.075, spokes: 0 });
+  STACK.push({ gear: 'barrel', cx: L.barrel[0], cy: L.barrel[1], wheel: [0.85, 1.70], pinion: null, arbor: [0.02, 2.10], rTipW: 1.85, rTipP: 0 });
   addGroup('barrelBody', 0.50, { cx: L.barrel[0], cy: L.barrel[1], key: 'barrel' }, [
     { g: upload(body), mt: MAT.brass },
     { g: upload(arb), mt: MAT.steel },
@@ -947,6 +1002,11 @@ function wheelGroup(name, eZ, pos, key, wheelO, pinO, arbor, mtWheel) {
   buildGear(wh, wheelO);
   if (pinO) buildGear(pn, pinO);
   if (arbor) cyl(ab, 0, 0, arbor[0], arbor[1], arbor[2], 12, { capTop: true });
+  STACK.push({ gear: name, cx: pos[0], cy: pos[1],
+    wheel: wheelO ? [wheelO.z, wheelO.z + wheelO.thick] : null,
+    pinion: pinO ? [pinO.z, pinO.z + pinO.thick] : null,
+    arbor: arbor ? [arbor[0], arbor[1]] : null,
+    rTipW: wheelO ? wheelO.rTip : 0, rTipP: pinO ? pinO.rTip : 0 });
   const parts = [{ g: upload(wh), mt: mtWheel || MAT.brass }];
   if (pinO) parts.push({ g: upload(pn), mt: MAT.steel });
   if (arbor) parts.push({ g: upload(ab), mt: MAT.steel });
@@ -958,21 +1018,21 @@ wheelGroup('center', 0.85, L.center, 'center',
     rimInner: 1.02, hubR: 0.22, holeR: 0.09, spokes: 5, spokeW: 0.105 },
   { cx: 0, cy: 0, z: 0.85, rRoot: 0.2375, rTip: 0.35, T: 12, thick: 0.80, phase: PH.centerPinion,
     rimInner: 0.16, hubR: 0.13, holeR: 0.078, spokes: 0 },
-  [0.08, 1.58, 0.075]);
+  [0.02, 2.98, 0.075]);
 wheelGroup('third', 1.20, L.third, 'third',
   { name: 'third', cx: 0, cy: 0, z: 1.90, rRoot: 1.0925, rTip: 1.178, T: 60, thick: 0.055, phase: PH.thirdWheel,
     club: { root: [0.31, 0.59], head: [0.25, 0.65] },
     rimInner: 0.86, hubR: 0.20, holeR: 0.08, spokes: 5, spokeW: 0.095 },
   { cx: 0, cy: 0, z: 1.45, rRoot: 0.1155, rTip: 0.21, T: 8, thick: 0.50, phase: PH.thirdPinion,
     rimInner: 0.075, hubR: 0.075, holeR: 0.066, spokes: 0 },
-  [1.10, 2.06, 0.065]);
+  [0.02, 2.98, 0.065]);
 wheelGroup('fourth', 1.55, L.fourth, 'fourth',
   { name: 'fourth', cx: 0, cy: 0, z: 2.35, rRoot: 1.0425, rTip: 1.11, T: 72, thick: 0.05, phase: PH.fourthWheel,
     club: { root: [0.31, 0.59], head: [0.25, 0.65] },
     rimInner: 0.82, hubR: 0.18, holeR: 0.07, spokes: 5, spokeW: 0.09 },
   { cx: 0, cy: 0, z: 1.90, rRoot: 0.1045, rTip: 0.19, T: 8, thick: 0.50, phase: PH.fourthPinion,
     rimInner: 0.07, hubR: 0.07, holeR: 0.061, spokes: 0 },
-  [1.72, 2.48, 0.06]);
+  [0.02, 2.98, 0.06]);
 wheelGroup('escape', 1.90, L.escape, 'escape',
   { name: 'escape', cx: 0, cy: 0, z: 2.62, rRoot: 0.30, rTip: 0.42, T: 20, thick: 0.06, phase: PH.escapeWheel,
     /* club teeth, same tooth-0 centre (0.245 of the pitch) so the locking
@@ -981,7 +1041,7 @@ wheelGroup('escape', 1.90, L.escape, 'escape',
     rimInner: 0.20, hubR: 0.12, holeR: 0.052, spokes: 4, spokeW: 0.05 },
   { cx: 0, cy: 0, z: 2.35, rRoot: 0.0525, rTip: 0.12, T: 6, thick: 0.45, phase: PH.escapePinion,
     rimInner: 0.075, hubR: 0.075, holeR: 0.052, spokes: 0 },
-  [2.16, 2.74, 0.05], MAT.steel);
+  [0.02, 2.98, 0.05], MAT.steel);
 
 /* ---- pallet fork (steel body + ruby stones), spins about its pivot ----
    Rebuilt on the fork post at the escape-wheel plane (#5226 stage 5): the old
@@ -1045,7 +1105,7 @@ const FORK_Z0 = 2.57, FORK_Z1 = 2.67;   /* world z plane: on the post, stones st
 /* ---- balance: staff, roller + impulse jewel, rim, bar, timing screws, collet */
 {
   const st = new Geo(), rim = new Geo(), rb = new Geo(), gold = new Geo();
-  cyl(st, 0, 0, 2.45, 3.62, 0.055, 14, { capTop: true });                       /* staff */
+  cyl(st, 0, 0, 0.02, 3.93, 0.055, 14, { capTop: true });                       /* staff */
   cyl(st, 0, 0, 2.50, 2.56, 0.19, 24, { capTop: true, capBot: true });          /* roller table, below the fork plane */
   cyl(rb, 0.12, 0, 2.48, 2.705, 0.035, 12, { capTop: true, taperTop: 0.8 });    /* impulse jewel: pin through the fork slot */
   revolve(rim, 0, 0, [[1.16, 3.00], [1.16, 3.14], [1.02, 3.14], [1.02, 3.00]], 72);
@@ -1057,6 +1117,7 @@ const FORK_Z0 = 2.57, FORK_Z1 = 2.67;   /* world z plane: on the post, stones st
     cylAxis(gold, [ca * 1.245, sa * 1.245, 3.07], [ca * 1.285, sa * 1.285, 3.07], 0.05, 10);
   }
   cyl(st, 0, 0, 3.38, 3.52, 0.085, 14, { capTop: true });                       /* hairspring collet */
+  STACK.push({ gear: 'balance', cx: L.balance[0], cy: L.balance[1], wheel: null, pinion: null, arbor: [0.02, 3.93], rTipW: 0, rTipP: 0 });
   addGroup('balance', 2.70, { cx: L.balance[0], cy: L.balance[1], key: 'balance' }, [
     { g: upload(st), mt: MAT.steel },
     { g: upload(rim), mt: MAT.gold },
@@ -1066,10 +1127,12 @@ const FORK_Z0 = 2.57, FORK_Z1 = 2.67;   /* world z plane: on the post, stones st
 }
 
 /* ---- hairspring: dynamic mesh, coils breathe with the balance ----
-   Stage 5 (#5226): 9 tight coils instead of 6.5 widely-spread ones — radial
-   pitch (r1-r0)/turns = 0.081 vs band width 0.030 (ratio 2.7, was 5.0), so it
-   reads as a stacked spiral, not a fan. Band z 3.40..3.50 inside the collet. */
-const HS = { turns: 9, r0: 0.13, r1: 0.86, w: 0.030, z0: 3.40, z1: 3.50, N: 240, phase: 0.6 };
+   Stage 5 (#5226): 9 tight coils instead of 6.5 widely-spread ones. Stage 6
+   (#5451): r1 0.86 -> 0.88 so the outer coil reaches the stud (now at 0.95,
+   clear of the spring's swept circle): radial pitch (r1-r0)/turns = 0.083 vs
+   band width 0.030 (ratio 2.78), so it reads as a stacked spiral, not a fan.
+   Band z 3.40..3.50 inside the collet. */
+const HS = { turns: 9, r0: 0.13, r1: 0.88, w: 0.030, z0: 3.40, z1: 3.50, N: 240, phase: 0.6 };
 const hair = (() => {
   const { N, phase, turns, r0, r1 } = HS;
   const nv = 4 * (N + 1);
@@ -1261,7 +1324,7 @@ gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 /* --- scene FBO for the DoF post pass; lazily (re)built on resize --- */
 const DOF_MAX_R = 9;                             /* full-CoC blur radius, device px */
 let sceneFbo = null, sceneTex = null, sceneDepthTex = null, dofW = 0, dofH = 0;
-let dofOK = true, dofFocus = 0, dofRange = 0;
+let dofOK = true, dofFocus = 0, dofInner = 0, dofOuter = 0;
 function ensureSceneFbo(w, h) {
   if (sceneFbo && dofW === w && dofH === h) return true;
   if (sceneFbo) {
@@ -1646,17 +1709,21 @@ function render(A, e, tgt) {
   /* --- post pass: shallow depth of field, focused on the orbit target --- */
   if (useFbo) {
     const fd = Math.hypot(eyeW[0] - tgt.tx, eyeW[1] - tgt.ty, eyeW[2] - tgt.tz);
-    const range = clamp(fd * 0.15, 0.45, 2.25);   /* stage 5: halved band — the
-       old 0.30/0.9..4.5 turned the whole train to mush at desktop distance;
-       this keeps near/far parts legible while still framing the focus slice */
-    dofFocus = fd; dofRange = range;
+    /* banded law (#5451): everything within `inner` of the focus distance is
+       fully sharp, blur ramps to full over `outer - inner` beyond that. At the
+       desktop distance the inner band (~1.8) spans the whole going train, so
+       the movement reads at every zoom; only clearly near/far parts soften. */
+    const inner = clamp(fd * 0.20, 0.55, 2.6);
+    const outer = inner + clamp(fd * 0.42, 1.1, 5.0);
+    dofFocus = fd; dofInner = inner; dofOuter = outer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(progPost.p);
     gl.uniform2f(progPost.u.uTexel, 1 / cv.width, 1 / cv.height);
     gl.uniform1f(progPost.u.uFocus, fd);
-    gl.uniform1f(progPost.u.uRange, range);
+    gl.uniform1f(progPost.u.uInner, inner);
+    gl.uniform1f(progPost.u.uOuter, outer);
     gl.uniform1f(progPost.u.uMaxR, DOF_MAX_R);
     gl.uniform1f(progPost.u.uNear, 0.1);
     gl.uniform1f(progPost.u.uFar, 80);
@@ -1746,6 +1813,7 @@ window.__watchmovementTest = {
     /* stage-5 anatomy (#5226): tooth profiles actually built, the fork's world
        z plane, and the hairspring coil geometry — the check gates read these */
     teeth: TEETH_INFO,
+    stack: STACK, jewels: JEWELS, struts: STRUTS,
     forkPlane: [FORK_Z0, FORK_Z1],
     hairspring: { turns: HS.turns, w: HS.w, pitch: (HS.r1 - HS.r0) / HS.turns, z0: HS.z0, z1: HS.z1 },
     errors: errors.length,
@@ -1754,7 +1822,7 @@ window.__watchmovementTest = {
     simT, fps: Math.round(fps), draws, explodeT, explodeTarget,
     yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,
     muted, soundOn: !!actx, shadowOK, errors: errors.slice(0, 5),
-    dofOK, dofFocus, dofRange,
+    dofOK, dofFocus, dofInner, dofOuter,
     reserve, sinAmp, tickLoud, barrelHold,
   }),
   /* mainspring (#5156): set the reserve directly, and the screen positions the
