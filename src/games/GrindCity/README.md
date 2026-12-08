@@ -9359,35 +9359,35 @@ The last three presentation gaps of #5556 (#4/#5/#6), all on the existing
 faces — the slice-150/153/156 doctrine holds: sim.js untouched, the voice
 rides the wires the cabinet already reads, every number is the sim's own.
 
-- **THE TIER (`KISS_T158 = 88`).** The sim arms the purse only at
+- **THE TIER (`KISS_T159 = 88`).** The sim arms the purse only at
   `riskTell > 0`, and the dare's own cash gate is `darePeak >= TELL_WARN`
   (40) — so a plain bank cashes at tell 40–87 while the peak's kiss needs
   its own tier above warn. The tier is a FIXED cabinet constant: the hold
-  `peakHold158` is struck once per banked run off the wire (`st.riskTell`
-  >= KISS_T158 → hold 1.2, else 0) and cleared on the sim's exact zero
+  `peakHold159` is struck once per banked run off the wire (`st.riskTell`
+  >= KISS_T159 → hold 1.2, else 0) and cleared on the sim's exact zero
   shape (grounded, tell 0, dare 0) — the same ladder the sim's own
   `darePeak` rides, read from the play-only wire. At the cash the cabinet
   greets the peak: ONE extra square wave (`2093 Hz`, the voice above the
   dare arm's own `if (n > 0)` guard, so nothing below the gate can hear it)
   and the green third of the flash wears a STANDALONE white `textShadow`
-  (additive, `0.75 · flashT158` α, `10 + 14 · flashT158` blur) — the color
+  (additive, `0.75 · flashT159` α, `10 + 14 · flashT159` blur) — the color
   line stays byte-identical, the glow decays with the same 1.2 s breath and
   retires at screen exit. Replay is silent by construction: `stepReplay`
   empties `tickEvents`, so the kiss voice and the glow arm can never fire on
   the playback face.
 - **THE EDGE HEATS.** The bite chip's border is a live tell gauge while the
-  bite is possible: `heat158 = min(1, tell / TELL_WARN)`, the border walking
+  bite is possible: `heat159 = min(1, tell / TELL_WARN)`, the border walking
   from a dim `rgba(255,209,102,0.25)` to a full `0.25 + 0.75 · heat` amber
   with the matching shadow — the chip itself warns before the groan does.
   The play-only coach block reads `st.riskTell` (never the replay's wire),
   and the edge resets flat at both non-bite sites, so a chip without a bite
   never wears a number it did not earn.
 - **THE PROXIMITY TICK.** Approaching a bite seat now has a heartbeat: in
-  the band `PROX_T158 = 30` (under warn), one soft `220 Hz` sine per
-  approach, latched groan-style and re-armed only at `<= PROX_T158 / 2` —
+  the band `PROX_T159 = 30` (under warn), one soft `220 Hz` sine per
+  approach, latched groan-style and re-armed only at `<= PROX_T159 / 2` —
   a hold never re-fires it, and pop-to-plaza (tell 0) re-arms it for the
   next approach. The tick is otherwise unobservable (no event, no voice
-  slot), so `proxTicks158` drains through `kissVoices` — the counter is the
+  slot), so `proxTicks159` drains through `kissVoices` — the counter is the
   proof channel, not the game.
 - **THE WALK-BY CARD.** The attract's first coach card now carries the hunt
   nudge `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` — the same text the hunt

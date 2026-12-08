@@ -1,4 +1,4 @@
-// grindkiss — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS (#3941 slice 158 / #5556).
+// grindkiss — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS (#3941 slice 159 / #5556).
 // grindcheck pins the three cabinet-local tells headlessly; this drives the LIVE
 // cabinet through four legs. LEG 0 — the walk-by card: the FIRST LINE? coach
 // card carries the hunt nudge (`THE DECKEDGE · LIP PAY 1.9 — HUNT IT`) before
@@ -10,7 +10,7 @@
 // drop back to plaza. Ticks 23/39 are under TELL_WARN — those pops never cash.
 // LEG 2 — a plain bank pays silent: bal 0.9 (tell 70 — over warn, UNDER the
 // tier) cashes the dare green with an EMPTY textShadow and kisses 0. LEG 3 —
-// the tier bank kisses: bal 1.14 (tell 89 ≥ KISS_T158 88, and under the
+// the tier bank kisses: bal 1.14 (tell 89 ≥ KISS_T159 88, and under the
 // stall's own 1.15 bail) cashes with the white glow on the flash's green
 // third and kisses 1. kissVoices() drains
 // both counters — the leg counts voices, never hears them. Waits are
@@ -141,7 +141,7 @@ await page.waitForFunction(() => { const s = window.__grindTest.state(); return 
 await page.waitForFunction(() => { const el = document.querySelector('[data-q="flash"]'); return !el || Number(el.style.opacity) < 0.1 }, { timeout: 15000 })
 
 // ── LEG 3 — THE TIER BANK KISSES ─────────────────────────────────────────────
-// bal 1.14 → tell 89 ≥ KISS_T158 (and under the stall's own 1.15 bail): the
+// bal 1.14 → tell 89 ≥ KISS_T159 (and under the stall's own 1.15 bail): the
 // pop CASHES and the green third wears the white glow for the sim's own 1.2 s
 // window; kisses 1.
 await page.evaluate(() => window.__grindTest.kissVoices())   // drain
