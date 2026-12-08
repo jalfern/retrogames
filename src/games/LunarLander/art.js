@@ -15,7 +15,10 @@ export function makeStars(seed) {
     // the same sky.
     const rnd = mulberry32((seed ^ 0x5EED) >>> 0)
     const stars = []
-    for (let i = 0; i < 96; i++) {
+    // thicker seeded field (was 96) — the 1979 cabinet ran a star field across
+    // the black void; half-zoom must not read as emptiness. Distribution stays
+    // same-sign so the seeded attract haunts the same sky.
+    for (let i = 0; i < 156; i++) {
         const b = 0.35 + rnd() * 0.65
         stars.push({ x: rnd() * WORLD_W, y: 10 + rnd() * 330, b, tw: rnd() * 6.28, glint: b > 0.8 })
     }
@@ -47,7 +50,7 @@ export function drawStars(ctx, stars, camX, tick) {
         // the brightest stars get a small cross glint — period vector tubes ran
         // a light aura on every lit glyph
         if (st.glint) {
-            ctx.fillStyle = `rgba(233,240,255,${(b * 0.45).toFixed(2)})`
+            ctx.fillStyle = `rgba(233,240,255,${(b * 0.55).toFixed(2)})`
             ctx.fillRect(x - 3, st.y + size / 2 - 0.5, size + 6, 1)
             ctx.fillRect(x + size / 2 - 0.5, st.y - 3, 1, size + 6)
         }
