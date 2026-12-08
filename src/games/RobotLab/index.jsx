@@ -39,7 +39,123 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
         const GATE_COLOR = { ship: 'text-emerald-300', credit: 'text-sky-300', review: 'text-amber-300', never: 'text-rose-400' }
         const JOINT_ROWS = [['yaw', 'YAW'], ['phi1', 'SHL'], ['phi2', 'ELB'], ['gamw', 'WRS']]
 
-        export default function RobotLab() {
+        // #5540 art pass: procedural surface textures. The MODERN bar (docs/ART.md)
+// asks for "texture, not flat fills" and every big surface in this scene was
+// one flat MeshStandardMaterial color. One deterministic canvas painter per
+// surface family (seeded LCG — no assets, no Math.random in the draw). The
+// luminance-based maps multiply cleanly under each material's existing tint,
+// so the palette is unchanged; only the fills gain grain, seams and stencils.
+function surfaceTexture(kind, size = 256) {
+    const c = document.createElement('canvas')
+    c.width = c.height = size
+    const g = c.getContext('2d')
+    let s = 20261208
+    const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+    if (kind === 'wood') {
+        // planks with grain streaks + seam shadow, white-based so the wood
+        // tint below keeps the hue
+        let y = 0
+        while (y < size) {
+            const h = 40 + Math.floor(rnd() * 28)
+            const v = 210 + Math.floor(rnd() * 30)
+            g.fillStyle = `rgb(${v},${v},${v})`
+            g.fillRect(0, y, size, h)
+            for (let i = 0; i < 12; i++) {
+                g.strokeStyle = `rgba(110,80,50,${0.06 + rnd() * 0.1})`
+                g.lineWidth = 1 + rnd() * 1.4
+                g.beginPath()
+                const gy = y + 4 + rnd() * (h - 8)
+                g.moveTo(0, gy)
+                for (let x = 0; x <= size; x += 32) g.lineTo(x, gy + Math.sin(x * 0.05 + i) * 3)
+                g.stroke()
+            }
+            if (rnd() > 0.6) { // knot
+                g.fillStyle = 'rgba(90,62,38,0.35)'
+                g.beginPath(); g.arc(rnd() * size, y + h / 2, 3 + rnd() * 4, 0, Math.PI * 2); g.fill()
+            }
+            g.fillStyle = 'rgba(50,34,20,0.4)'
+            g.fillRect(0, y, size, 2)
+            y += h
+        }
+    } else if (kind === 'crate') {
+        g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, size, size)
+        g.strokeStyle = 'rgba(80,55,20,0.55)'; g.lineWidth = 10
+        g.strokeRect(8, 8, size - 16, size - 16)
+        g.lineWidth = 8
+        g.beginPath()
+        g.moveTo(14, 14); g.lineTo(size - 14, size - 14)
+        g.moveTo(size - 14, 14); g.lineTo(14, size - 14)
+        g.stroke()
+        for (let i = 0; i < 240; i++) { // scuffs
+            g.fillStyle = `rgba(70,50,25,${0.04 + rnd() * 0.1})`
+            g.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 14, 1 + rnd() * 2)
+        }
+        g.strokeStyle = 'rgba(45,30,12,0.8)'; g.lineWidth = 3
+        g.strokeRect(size / 2 - 60, size / 2 - 30, 120, 50)
+        g.fillStyle = 'rgba(45,30,12,0.8)'
+        g.font = 'bold 34px monospace'; g.textAlign = 'center'
+        g.fillText('PARTS', size / 2, size / 2 + 12)
+    } else if (kind === 'floor') {
+        // shop floor: checker tiles, seams, speckle, oil stains
+        const cell = size / 4
+        for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {
+            g.fillStyle = (tx + ty) % 2 ? '#d9d9d9' : '#efefef'
+            g.fillRect(tx * cell, ty * cell, cell, cell)
+        }
+        g.strokeStyle = 'rgba(30,36,48,0.55)'; g.lineWidth = 2
+        for (let i = 0; i <= 4; i++) {
+            g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, size); g.stroke()
+            g.beginPath(); g.moveTo(0, i * cell); g.lineTo(size, i * cell); g.stroke()
+        }
+        for (let i = 0; i < 420; i++) {
+            const x = rnd() * size, y = rnd() * size
+            g.fillStyle = rnd() > 0.85 ? `rgba(15,18,26,${0.12 + rnd() * 0.16})` : `rgba(150,158,172,${0.05 + rnd() * 0.09})`
+            g.beginPath(); g.arc(x, y, 0.6 + rnd() * 1.8, 0, Math.PI * 2); g.fill()
+        }
+    } else if (kind === 'steel') {
+        g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, size, size)
+        for (let i = 0; i < 300; i++) { // brush streaks
+            g.strokeStyle = `rgba(105,113,128,${0.05 + rnd() * 0.08})`
+            g.lineWidth = 1
+            const y = rnd() * size
+            g.beginPath(); g.moveTo(0, y); g.lineTo(size, y + (rnd() - 0.5) * 6); g.stroke()
+        }
+        for (let i = 0; i < 40; i++) { // scratches
+            g.strokeStyle = `rgba(210,216,226,${0.1 + rnd() * 0.14})`
+            const x = rnd() * size, y = rnd() * size
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 14); g.stroke()
+        }
+        for (const [rx, ry] of [[14, 14], [size - 14, 14], [14, size - 14], [size - 14, size - 14], [size / 2, 14], [size / 2, size - 14]]) {
+            g.fillStyle = 'rgba(70,78,94,0.5)'
+            g.beginPath(); g.arc(rx, ry, 4, 0, Math.PI * 2); g.fill()
+            g.fillStyle = 'rgba(235,239,245,0.6)'
+            g.beginPath(); g.arc(rx - 1, ry - 1, 1.6, 0, Math.PI * 2); g.fill()
+        }
+    } else if (kind === 'can') {
+        // full-color label (this material drops its tint; the map carries it)
+        g.fillStyle = '#d8464f'; g.fillRect(0, 0, size, size)
+        g.fillStyle = '#e6d9b8'; g.fillRect(0, size * 0.32, size, size * 0.36) // label band
+        g.fillStyle = '#a83238'
+        g.fillRect(0, size * 0.32, size, 6)
+        g.fillRect(0, size * 0.68 - 6, size, 6)
+        g.fillStyle = '#a83238'
+        g.font = 'bold 40px monospace'; g.textAlign = 'center'
+        g.fillText('OIL', size / 2, size * 0.55)
+        for (let i = 0; i < 160; i++) { // dents + grime
+            g.fillStyle = `rgba(60,20,22,${0.05 + rnd() * 0.1})`
+            g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 6, 1 + rnd() * 3)
+        }
+        g.fillStyle = 'rgba(255,255,255,0.25)'
+        g.fillRect(size * 0.08, 0, size * 0.05, size) // highlight stripe
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    return t
+}
+
+export default function RobotLab() {
             const mountRef = useRef(null)
             const canvasRef = useRef(null)
             const [phase, setPhase] = useState('attract')
@@ -120,14 +236,20 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
 
         const wcam = new THREE.PerspectiveCamera(58, 4 / 3, 0.02, 4)
 
+        // #5540: tints unchanged; the maps carry the surface detail
+        const woodTex = surfaceTexture('wood')
+        woodTex.repeat.set(2, 1)
+        const floorTex = surfaceTexture('floor')
+        floorTex.repeat.set(4, 4)
         const mat = {
-            steel: new THREE.MeshStandardMaterial({ color: 0x9fb0c4, metalness: 0.85, roughness: 0.35 }),
+            steel: new THREE.MeshStandardMaterial({ color: 0x9fb0c4, map: surfaceTexture('steel'), metalness: 0.85, roughness: 0.35 }),
             dark: new THREE.MeshStandardMaterial({ color: 0x2b3648, metalness: 0.6, roughness: 0.5 }),
-            wood: new THREE.MeshStandardMaterial({ color: 0x7c5a38, roughness: 0.8 }),
-            crate: new THREE.MeshStandardMaterial({ color: 0xe0a13c, roughness: 0.55 }),
-            can: new THREE.MeshStandardMaterial({ color: 0xd8464f, metalness: 0.7, roughness: 0.3 }),
+            wood: new THREE.MeshStandardMaterial({ color: 0x7c5a38, map: woodTex, roughness: 0.8 }),
+            crate: new THREE.MeshStandardMaterial({ color: 0xe0a13c, map: surfaceTexture('crate'), roughness: 0.55 }),
+            can: new THREE.MeshStandardMaterial({ map: surfaceTexture('can'), metalness: 0.7, roughness: 0.3 }),
+            canCap: new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.8, roughness: 0.35 }),
             accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4 }),
-            floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, roughness: 0.9 }),
+            floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
         const box = (w, h, d, m, x, y, z) => {
             const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
@@ -163,7 +285,7 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
             door: box(0.28, 0.26, 0.024, mat.steel, -0.26, 1.03, -0.212),
             knob: box(0.03, 0.03, 0.03, mat.accent, -0.358, 1.03, -0.19),
             crate: box(0.065, 0.065, 0.065, mat.crate, 0.05, 0.93, 0.15),
-            can: new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 18), mat.can),
+            can: new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.09, 18), [mat.can, mat.canCap, mat.canCap]),
         }
         meshes.can.castShadow = !LITE
         scene.add(meshes.can)
