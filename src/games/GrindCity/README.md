@@ -9195,11 +9195,81 @@ and the settle tick's roll stands inside the kick's band (+1.81 m/s on the
 live wire) with the score moving by the byte alone and the post-cash roll
 never breaching the ceiling.
 
-**Honest gaps left.** The kick is invisible on the cabinet beyond the sfx —
-no flash suffix, no shout tail: the rung's `+SPEED` callout is slice 136's
-and stays the rung's; the dare's speed chip number simply climbs. The wire
+**Honest gaps left.** ~~The kick is invisible on the cabinet beyond the sfx —
+no flash suffix, no shout tail~~ — **closed by slice 156 below** (the shout
+tail and the flash suffix dress the paid byte): the rung's `+SPEED` callout
+is slice 136's and stays the rung's; the dare's speed chip number simply
+climbs. The wire
 delta (kick minus the tick's friction) is the page-leg's proof, not a
 display. And the ride-out after the kick is UNCHANGED by design — the hunt
 cashes at a ~2–4 m/s cruise, far under the ceiling, so slice 152's tour
 laws (four laps, no bails, no stalls) hold verbatim; a future slice that
 moves the cash near MAXV must re-ground them.
+
+## Slice 156 — THE KICK GETS ITS CALL (#3941)
+
+Slice 155 left the kick audible but invisible beyond the sfx; slice 156
+gives it a face on the cabinet — and only a face. **sim.js is byte-unchanged**:
+the paid `darekick:<k>` event (same tick as the `DAREDEVIL +N` shout, only
+when the applied delta > 0, carrying `toFixed(2)` verbatim) is the ONLY
+author, and the cabinet dresses it. One cabinet-local timer (`dareKickT`,
+1.2 s — the same breath as the dare flash — decremented with the cabinet's
+own `pdt84`) governs BOTH tells, so the two voices can never drift apart:
+
+- **The shout tail** (msg channel): the DAREDEVIL shout grows ` · KICK +<k>`
+  while the timer is live AND `/^DAREDEVIL/` matches the shown msg —
+  slice-136 doctrine: a tail upgrades the shout verbatim, never a word of
+  its own, and the regex admits nothing outside the DAREDEVIL family. The
+  tail rides the SAME `msgT` gate the voice rides, so it can never outlive
+  the shout it upgrades.
+- **The flash suffix** (green third of the bank>cut>dare chain): the `dk`
+  branch grows the same suffix — `+42 · KICK +2.21 · RAIL`, the kick next
+  to the money it bought, the kitchen's name keeping its tail slot. Bank
+  and cut stay slice-148/150-pure: the suffix is born in the dare's own
+  branch and nowhere else.
+
+The arm is a standalone `if` in the VISUAL event loop (the sfx chain keeps
+slice-155's arm untouched — first-match ordering is that chain's law alone)
+and reads `e.slice(9)`: 'darekick:' is NINE chars, the slice-155 harness
+lesson (slice(10) parses ".21" → NaN → a quiet misvoice). The `k > 0` guard
+is the ceiling's silence made explicit — the byte only fires when the
+applied delta is positive, so a run at the ceiling voices nothing here
+either. The timer retires on expiry AND on screen exit (beside the rung
+flash's clear), so a dare cashed seconds from expiry can't bleed into the
+recap, the replay or the next run. Play-only by STRUCTURE: the msg/flash
+elements mount inside the play gate alone — the arm needs no screen gate of
+its own, the mount IS the gate, and the attract lobby stays clean without a
+single new conditional.
+
+Harness: `grindcheck` +3 laws (the arm dresses the verbatim byte — slice(9),
+the k>0 guard, the 1.2 timer word set from the event alone; ONE clock
+governs both voices — the decrement, the screen-exit clear, the DAREDEVIL
+regex, the msgT gate, the suffix inside the dk branch only with the flash
+line verbatim; presentation by construction — sim.js never hears, RUN_V
+stays 12, the channels mount once each inside the play gate) +5 mutants
+each proven red: `kicktailloose` (the regex guard removed — the tail rides
+any shout), `kicksuffixbank` (the suffix rides the bank branch),
+`kicktimerneglect` (the decrement removed — the tail never retires),
+`kickprefixten` (slice(10) — the NaN misvoice), `kickclearghost` (the
+screen-exit clear removed — the tail bleeds across screens). `grindkick`
+grows leg 2, THE DOM FACE: a real tap starts the run, armTell seats the
+board on premium steel, the settle tick's byte dresses both tells with the
+SAME number — the wire's raw msg stays pure (the cabinet dresses, the sim
+never hears), the number is the law-side gift of the wire's last spoken
+byte (within a cent when the pre-cash roll cannot reach the ceiling — the
+(spk+gift)−sp voice's float straddle at a half-cent boundary is the only
+honest slack; the mapping itself stays grindcheck's, pinned exact on the
+tested bytes), and 1.3–1.5 s after the cash — the tail's breath over, the
+shout's msgT not — neither channel wears a suffix while the wire still
+carries the DAREDEVIL shout. Leg 1's untouched ?style=12 page also proves
+the lobby carries no kick face by structure (the channels are not mounted
+in attract at all).
+
+**Honest gaps left.** The gold speed chip is untouched and stays dead in
+play — `hud.speed`'s element mounts on the replay screen alone (slice-145's
+honest re-home); building the kick on that channel would be building on a
+dead wire. The attract hunt's cash stays HUD-quiet (the lobby is clean by
+structure — a deliberate asymmetry with the play face, not an oversight).
+And the kick's MAGNITUDE is still pinned to the slice-135 precedent pending
+#5233: the constants are exported for a one-line retune, and the face rides
+whatever number the pay site settles on without a re-cut.

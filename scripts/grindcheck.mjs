@@ -100,7 +100,8 @@ if (MUTI > -1 && !MUT) {
         'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal',
         'srcmute', 'srcswap', 'srccap', 'srcflashmute',
         'bitemute',
-        'darekickflat', 'darekickuncap', 'darekicklie', 'darekickmaxv']
+        'darekickflat', 'darekickuncap', 'darekicklie', 'darekickmaxv',
+        'kicktailloose', 'kicksuffixbank', 'kicktimerneglect', 'kickprefixten', 'kickclearghost']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -17767,6 +17768,65 @@ const WORDS62 = {
             }
             return s.score === 19530 && !!s.won && kicks === 0
         })())
+}
+
+// ── #3941 slice 156 — THE KICK GETS ITS CALL: the paid byte dresses the cabinet ──
+// Slice 155 left the honest gap: the kick was audible but invisible beyond the
+// sfx — no flash suffix, no shout tail. This slice closes exactly that, as pure
+// presentation: sim.js stays byte-unchanged and the paid `darekick:<k>` event
+// (same tick as the DAREDEVIL shout, only when the applied delta > 0, carrying
+// toFixed(2) verbatim) is the ONLY author. One cabinet-local timer (dareKickT,
+// 1.2 s — the same breath as the dare flash, decremented with the cabinet's own
+// pdt84) governs BOTH tells: the shout tail on the msg channel rides ONLY a lit
+// DAREDEVIL shout (slice-136 doctrine — a tail upgrades the shout verbatim, the
+// regex admits nothing outside the family, the shout keeps its exact name), and
+// the suffix rides the GREEN dare third of the bank>cut>dare chain ALONE (bank
+// and cut stay slice-148/150-pure). 'darekick:' is NINE chars: slice(9) — the
+// slice-155 harness lesson (slice(10) parses ".21" → NaN → a quiet misvoice).
+// The timer retires on expiry AND on screen exit, so nothing bleeds into the
+// recap, the replay or the next run. Play-only by structure: the msg/flash
+// elements mount inside the play gate — the attract lobby stays clean. ──
+{
+    const simRaw156 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw156 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut156 = MUT === 'kicktailloose'
+        ? cabRaw156.replace(" && /^DAREDEVIL/.test(sim.msg) ? dareKickTxt : ''", " ? dareKickTxt : ''")
+        : MUT === 'kicksuffixbank'
+            ? cabRaw156.replace('bk ? `+${sim.bankFlashPts}`', 'bk ? `+${sim.bankFlashPts}${kickSuffix}`')
+            : MUT === 'kicktimerneglect'
+                ? cabRaw156.replace('if (dareKickT > 0) dareKickT -= pdt84', ';')
+                : MUT === 'kickprefixten'
+                    ? cabRaw156.replace('dareKickTxt = ` \\u00b7 KICK +${e.slice(9)}`', 'dareKickTxt = ` \\u00b7 KICK +${e.slice(10)}`')
+                    : MUT === 'kickclearghost'
+                        ? cabRaw156.replace('\n                dareKickT = 0', '')
+                        : cabRaw156
+    const TAIL156 = "const kickTail = dareKickT > 0 && dareKickTxt && /^DAREDEVIL/.test(sim.msg) ? dareKickTxt : ''"
+    const MSG156 = "hud.msg.current.textContent = st.tick && sim.msgT > 0 ? `${sim.msg}${kickTail}` : ''"
+    const SUFFIX156 = "const kickSuffix = dareKickT > 0 ? dareKickTxt : ''"
+    const FLASH156 = "hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}${kickSuffix}${sim.dareFlashSrc ? ` \\u00b7 ${sim.dareFlashSrc}` : ''}` : ''"
+    const DECREMENT156 = 'if (dareKickT > 0) dareKickT -= pdt84'
+    const n156 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 156 the cabinet dresses the paid byte, never recomputes it — the VISUAL event loop grows its own standalone `darekick:` arm (16-space `if`, NOT the sfx chain\'s `else if` — the chain keeps slice-155\'s arm untouched): slice(9), the NINE-char prefix (the slice-155 lesson), the k > 0 guard made explicit (the byte only fires when the applied delta is positive, so the guard IS the ceiling\'s silence), the suffix text the VERBATIM byte (` · KICK +${e.slice(9)}` — toFixed(2) from the pay site, never a recompute), and the timer word 1.2 — the same breath as the dare flash — set from the event ALONE, exactly once (no press/ask path ever lights it: read = commit)',
+        (cabMut156.match(/\n {16}if \(e\.startsWith\('darekick:'\)\) \{[\s\S]{0,900}?const k = parseFloat\(e\.slice\(9\)\) \|\| 0\s+if \(k > 0\) \{\s+dareKickTxt = ` \\u00b7 KICK \+\$\{e\.slice\(9\)\}`\s+dareKickT = 1\.2\s+\}/g) || []).length === 1
+        && n156(cabMut156, 'dareKickT = 1.2') === 1
+        && n156(cabMut156, "dareKickTxt = `") === 1
+        && n156(cabMut156, "let dareKickTxt = ''") === 1)
+
+    ok('#3941 slice 156 ONE clock governs both voices — the timer decrements with the cabinet\'s own pdt84 exactly once and retires on screen exit exactly once (the `let` init plus the clear, beside the rung flash\'s, so a dare cashed seconds from expiry can\'t bleed into the recap, the replay or the next run), the msg tail rides ONLY a lit DAREDEVIL shout (the regex admits nothing outside the family — slice-136 doctrine: the tail upgrades the shout verbatim, never a word of its own, and the shout keeps its exact name) inside the SAME msgT gate the voice rides (the tail never outlives the shout it upgrades), and the suffix rides the GREEN dare third ALONE — the flash line stands verbatim with kickSuffix inside the dk branch only, bank and cut byte-pure (slice-148/150 order doctrine)',
+        n156(cabMut156, DECREMENT156) === 1
+        && n156(cabMut156, 'dareKickT = 0') === 2 && n156(cabMut156, 'let dareKickT = 0') === 1
+        && n156(cabMut156, TAIL156) === 1
+        && n156(cabMut156, MSG156) === 1
+        && n156(cabMut156, SUFFIX156) === 1
+        && n156(cabMut156, FLASH156) === 1)
+
+    ok('#3941 slice 156 presentation by construction — sim.js never hears about the tail (no dareKickT/dareKickTxt locals, no `KICK +` voice; the `darekick:` event stays the sim\'s ONLY kick word — slice 155\'s), RUN_V stays 12 (a presentation slice adds no sim state the hash could see — stateOf hashes state, not events), and the suffix\'s home stays the play-gated HUD: the msg/flash channels mount exactly once each inside the play screen\'s gate alone (the gate stands once; the arm needs no screen gate of its own — the mount IS the gate, and the live leg proves the lobby stays clean by structure: the elements are absent in attract)',
+        !/dareKickT|dareKickTxt|KICK \+/.test(simRaw156)
+        && RUN_V === 12
+        && n156(cabMut156, 'data-q="msg"') === 1
+        && n156(cabMut156, 'data-q="flash"') === 1
+        && n156(cabMut156, "{screen === 'play' && (") === 1)
 }
 
 if (MUT) {
