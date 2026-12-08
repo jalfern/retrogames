@@ -1517,6 +1517,14 @@ const GrindCityGame = () => {
         // rung actually granted. Rides the same paid event as the shout suffix.
         let rungFlashT = 0
         let rungFlashTxt = ''
+        // #3941 slice 156 — THE KICK GETS ITS CALL: the paid `darekick:<k>`
+        // event (same tick as the DAREDEVIL shout) lights a cabinet-local
+        // timer, and while it is alive BOTH tells speak the applied kick —
+        // the shout tail on the msg channel and the suffix on the green
+        // flash third. Pure presentation: sim.js is untouched, the byte is
+        // the only author, one timer governs both voices.
+        let dareKickT = 0
+        let dareKickTxt = ''
         let prevManualName = null   // manual-chip upgrade edge → punch (#3233 tail)
         let manualPunch = 0
         // #3941 slice 9 (#4018): the run's tape — banked lines, biggest air,
@@ -2394,6 +2402,21 @@ const GrindCityGame = () => {
                         }
                     }
                 }
+                if (e.startsWith('darekick:')) {
+                    // #3941 slice 156 — THE KICK GETS ITS CALL. The event carries
+                    // the applied delta verbatim (clamp-honest, toFixed(2) at the
+                    // pay site — slice 155), so the cabinet dresses it, never
+                    // recomputes it. 'darekick:' is NINE chars: slice(9) (the
+                    // slice-155 harness lesson — slice(10) parses ".21" → NaN →
+                    // a quiet misvoice). No screen gate needed: the msg/flash
+                    // elements mount in play alone, the lobby stays clean by
+                    // structure.
+                    const k = parseFloat(e.slice(9)) || 0
+                    if (k > 0) {
+                        dareKickTxt = ` \u00b7 KICK +${e.slice(9)}`
+                        dareKickT = 1.2
+                    }
+                }
                 if (e.startsWith('land:')) {
                     camCut = Math.max(camCut, 0.4)   // impact yank
                     // #3941 slice 8 (#3964 finding 1): the eye lands too — deep
@@ -2922,6 +2945,10 @@ const GrindCityGame = () => {
                 // so a shout seconds from the timeout can't bleed into the recap,
                 // the replay or the next run's opening.
                 rungFlashT = 0
+                // #3941 slice 156 — the kick tail retires with the screen too:
+                // a dare cashed seconds from expiry can't bleed into the recap,
+                // the replay or the next run's opening.
+                dareKickT = 0
             }
 
             // secret-bowl foreshadowing (#3233 tail): slow, faint shimmer at the
@@ -3227,7 +3254,18 @@ const GrindCityGame = () => {
             // first live leg proved the write path dead in play, honest re-home.)
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
-            if (hud.msg.current) hud.msg.current.textContent = st.tick && sim.msgT > 0 ? sim.msg : ''
+            // #3941 slice 156 — the kick timer decrements with the cabinet's own
+            // pdt84 and retires on expiry; the msg tail and the flash suffix
+            // below both read it, so ONE clock governs both voices.
+            if (dareKickT > 0) dareKickT -= pdt84
+            if (hud.msg.current) {
+                // the tail rides ONLY a lit DAREDEVIL shout (slice-136 doctrine:
+                // a tail upgrades the shout verbatim, never a word of its own —
+                // the regex admits nothing outside the DAREDEVIL family, and the
+                // shout keeps its exact name)
+                const kickTail = dareKickT > 0 && dareKickTxt && /^DAREDEVIL/.test(sim.msg) ? dareKickTxt : ''
+                hud.msg.current.textContent = st.tick && sim.msgT > 0 ? `${sim.msg}${kickTail}` : ''
+            }
             if (hud.flash.current) {
                 // #3941 slice 148 — the red mirror: the bank pays green `+N`, the ground
                 // collects red `−N` (its own self-clearing flash; bank wins a same-tick
@@ -3242,7 +3280,12 @@ const GrindCityGame = () => {
                 // #3941 slice 153 — the green third names its kitchen: the
                 // simmer's dominant feed rides the flash (`+428 · RAIL`), the
                 // purse's price unchanged (the name is the purse's voice).
-                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}${sim.dareFlashSrc ? ` \u00b7 ${sim.dareFlashSrc}` : ''}` : ''
+                // #3941 slice 156 — the kick suffix rides the GREEN dare third
+                // ALONE (bank and cut stay slice-148/150-pure): `+42 · KICK
+                // +2.21 · RAIL` — the kick speaks next to the money it bought,
+                // the kitchen's name keeps its tail slot.
+                const kickSuffix = dareKickT > 0 ? dareKickTxt : ''
+                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}${kickSuffix}${sim.dareFlashSrc ? ` \u00b7 ${sim.dareFlashSrc}` : ''}` : ''
                 hud.flash.current.style.opacity = bk || ct || dk ? Math.min(1, ft * 2) : 0
                 hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''
             }
