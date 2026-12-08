@@ -487,6 +487,27 @@ export const SIZZLE_FREE = 0.5 // the first half-second of danger is free — th
 export const SIZZLE_MAX = 2.5  // the simmer caps at +100: a bonus for the long seat, never a runaway
 function simmerPts(s) { return Math.max(0, Math.min(s.dareSizzle || 0, SIZZLE_FREE + SIZZLE_MAX) - SIZZLE_FREE) * DWELL_GAIN }
 
+// #3941 slice 155 — THE PURSE BUYS SPEED: slices 150–153 made survived danger
+// money, but the money only ever landed in the till — #3406's "more inherent
+// momentum" note got push, carry, the carve brake, the plant payback, the rung
+// kick and the crouch, yet the park's RISKIEST verb still paid in points only.
+// SSX's doctrine (the flagship bar): style pays ADVANTAGE — the hotter the
+// line, the more the course gives back. So the byte the till takes buys the
+// roll: at the clean-landing pay site the dare pays speed too, on slice 135's
+// ladder family (BASE is the rung's own entry word, so #5233's answer reads on
+// both verbs). The kick is a PURE FUNCTION of the paid byte (read = commit),
+// double-clamped at MAXV like the rung's, and its voice rides the APPLIED
+// delta (slice 136's rungflow doctrine): a run at the ceiling pays no byte, so
+// the cabinet can never voice a speed the board never got. Clean-side only by
+// construction — the pay site sits downstream of both burn paths (bail returns
+// above; the crash and the kit save zero the peak), so a dare that was not
+// survived buys not one metre per second. Additive; old packs read undefined
+// → the kick simply never fires pre-slice; RUN_V stays 12 (hashState hashes
+// stateOf, not the event queue).
+export const DARE_KICK_BASE = 1.2   // the rung ladder's entry word — the kick family's floor
+export const DARE_KICK_RATE = 0.003 // m/s bought per point of the byte paid (288 → 2.06, 428 → 2.48)
+export const DARE_KICK_CAP = 2.5    // the family's safety word — binds above 433 pts, never inside the measured band
+
 // #3941 slice 153 — THE SIMMER NAMES ITS KITCHEN: the purse is one (dareSizzle
 // cooks both meters — slice 151's law), but the cash flash can attribute it:
 // the dominant loud-dwell meter. '' when NEITHER fed (nothing to name); a
@@ -1070,6 +1091,17 @@ function land(s) {
         ev(s, `dare:${dare}`)   // read = commit — the byte carries exactly what landed in the till, and it equals the wire dare the air spoke
         s.dareFlashT = 1.2; s.dareFlashPts = dare   // the green third of the flash slot — money in from survived danger (#3941 slice 151)
         s.dareFlashSrc = dareSrcOf(s)               // #3941 slice 153 — the flash names the dominant kitchen (the purse is one; this is its voice, never its price)
+        // #3941 slice 155 — THE PURSE BUYS SPEED: the byte the till took buys
+        // the roll — the same honesty the rung kick holds (slice 135/136): the
+        // kick is a pure function of the paid byte, double-clamped at MAXV, and
+        // the voice rides the APPLIED delta, never the nominal gift. The pay
+        // site is the clean side by construction — a bail returned above and
+        // both burn paths zeroed the peak, so this line only ever runs for a
+        // dare that came home on two feet.
+        const vPre = s.speed
+        s.speed = Math.min(MAXV, s.speed + Math.min(DARE_KICK_CAP, DARE_KICK_BASE + dare * DARE_KICK_RATE))
+        const applied = s.speed - vPre
+        if (applied > 0) ev(s, `darekick:${applied.toFixed(2)}`)
     }
     s.darePeak = 0
     s.dareSizzle = 0   // one dare, one purse: the simmer is consumed on the tick it cashes (or dies unpaid) with the peak (#3941 slice 151)

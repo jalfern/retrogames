@@ -9139,3 +9139,67 @@ FAILURE → restored → ALL GREEN. `grinddare` runs 6/6 on :5178.
 **Honest gaps left.** The bite names the RISE; it does not count down the
 tell's tick-to-tick drift (below the warn line the chip stays silent by
 design — over-promising is the sin this slice exists to avoid).
+
+## Slice 155 — THE PURSE BUYS SPEED (#3941)
+
+Slice 135 made the rung kick back; slice 155 makes the PURSE do the same:
+the survived dare's cash buys the roll. At the clean-landing pay site —
+inside the same `darePeak >= TELL_WARN` block that pays the byte, after the
+money and before the consumption — the kick is a pure function of the byte
+the till took: `speed += min(DARE_KICK_CAP, DARE_KICK_BASE + dare ×
+DARE_KICK_RATE)`, double-clamped at MAXV 11.5. The constants ride the rung
+ladder's own family: BASE 1.2 (slice 135's entry word), RATE 0.003 m/s per
+point (288 → 2.06, 428 → 2.48), CAP 2.5 — which binds above 433 pts, past
+the measured band (260–428: the simmer's own cap keeps the real purse under
+the safety word). The clean side is by CONSTRUCTION: the bail returned
+above the site and both burn paths zeroed the peak, so only a dare that
+came home on two feet ever pays — the forfeit mirror stands without a
+single new guard.
+
+The voice rides the APPLIED delta, never the nominal gift (slice-136
+rungflow doctrine): `darekick:<m/s>` is `toFixed(2)` of the granted kick,
+gated `applied > 0` AFTER the MAXV clamp — a run at the ceiling pays no
+byte and never voices, silence is the truth. The cabinet answers with the
+park's deepest kick voice: an 82 Hz thud plus a rising triangle sweep whose
+TOP (460+340·kf), LENGTH (0.17+0.11·kf) and GAIN (0.07+0.06·kf) all scale
+with `kf = k/DARE_KICK_CAP` — monotonic by construction, so whatever
+magnitude #5233 settles on, the voice rides it without a re-cut. The arm
+must stand BEFORE the `dare` chord in the first-match chain (`darekick:`
+starts with `dare` too — the wrong order would parse a NaN into the dare's
+voice). Zero new persistent state: RUN_V stays 12 — stateOf hashes state,
+not events, and the kick leaves no trace the hash could see.
+
+The magnitude is feel-adjacent and pinned to the slice-135 precedent
+because the jonq cap blocks asking (lane at 3-open, all AWAITING): the
+constants are exported for a one-line retune when #5233 answers.
+
+Harness: `grindcheck` +5 laws (source & site — one kick site, the
+constants exported once each, the voice gate after the clamp, the bail
+region kick-free, no save line touched, RUN_V 12; the cabinet's wiring —
+the arm's order before the `dare` chord, the cap read from sim.js, the
+sweep's monotonicity; the hunt's real wire — seeds 1/7/42 still cash the
+SAME pinned purse on tick 452 (336/288/336, read = commit untouched) and
+voice EXACTLY min(CAP, BASE + byte × RATE) — 2.21/2.06/2.21, the mapping
+hardcoded law-side so the sim can never agree with a mutated self; the
+synthetic ladder — a hand-placed clean landing over the plaza pays 1.80
+from a 5 m/s roll, only the granted 0.50 from 11.0 (the MAXV clamp), NO
+byte at all from 11.5 (ceiling honesty), and a 480-pt purse pays the cap's
+word 2.50, never the formula's nominal 2.64; the witness rides untouched —
+v0 cashes zero dares, stays the pinned 19530/won and voices NOT ONE kick
+byte). Four mutants each proven red: `darekickflat` (the rate removed — a
+flat 1.2 for every purse), `darekickuncap` (the cap removed — the nominal
+2.64 leaves the site), `darekicklie` (the voice ungated — it speaks at the
+ceiling), `darekickmaxv` (the MAXV clamp removed — the roll breaches the
+ceiling). New live leg `grindkick`: the ?style=12 hunt cashes on its own
+and the settle tick's roll stands inside the kick's band (+1.81 m/s on the
+live wire) with the score moving by the byte alone and the post-cash roll
+never breaching the ceiling.
+
+**Honest gaps left.** The kick is invisible on the cabinet beyond the sfx —
+no flash suffix, no shout tail: the rung's `+SPEED` callout is slice 136's
+and stays the rung's; the dare's speed chip number simply climbs. The wire
+delta (kick minus the tick's friction) is the page-leg's proof, not a
+display. And the ride-out after the kick is UNCHANGED by design — the hunt
+cashes at a ~2–4 m/s cruise, far under the ceiling, so slice 152's tour
+laws (four laps, no bails, no stalls) hold verbatim; a future slice that
+moves the cash near MAXV must re-ground them.

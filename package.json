@@ -482,7 +482,8 @@
     "plumbingcheck": "node scripts/plumbingcheck.mjs",
     "citysketchcheck": "node scripts/citysketchcheck.mjs",
     "grinddare": "node scripts/grinddare.mjs",
-    "grindsimmer": "node scripts/grindsimmer.mjs"
+    "grindsimmer": "node scripts/grindsimmer.mjs",
+    "grindkick": "node scripts/grindkick.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
