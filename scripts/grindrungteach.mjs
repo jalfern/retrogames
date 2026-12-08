@@ -39,8 +39,8 @@ for (let k = 0; k < 16 && !(chip0 && chip0.op > 0.5 && style0 === 11); k++) {
     style0 = s.attractStyle
     chip0 = await page.evaluate(() => { const el = document.querySelector('[data-q="attract-style"]'); return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null })
 }
-r.check('a fresh visitor lands on the RUNG loop — LOOP 1/12 · RUNG, and nothing has started (the teach-gate store lock is closed, coachFlags.started is absent)',
-    style0 === 11 && /LOOP 1\/12 · RUNG/.test((chip0 && chip0.txt) || '')
+r.check('a fresh visitor lands on the RUNG loop — LOOP 1/13 · RUNG, and nothing has started (the teach-gate store lock is closed, coachFlags.started is absent)',
+    style0 === 11 && /LOOP 1\/13 · RUNG/.test((chip0 && chip0.txt) || '')
     && (await st()).coach.flags.started !== 1,
     `style=${style0}`)
 
