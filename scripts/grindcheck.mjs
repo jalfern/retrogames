@@ -97,7 +97,8 @@ if (MUTI > -1 && !MUT) {
         'dareflat', 'dareall', 'dareafterwreck', 'darenomon',
         'sizzflat', 'sizzfree', 'sizzuncapped', 'sizzafterwreck', 'sizzmute', 'sizzwiremute',
         'darepop', 'dareband', 'dareplate',
-        'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal']
+        'daregate', 'dareremind', 'daredemo', 'daretext', 'daresteal',
+        'srcmute', 'srcswap', 'srccap', 'srcflashmute']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -17183,6 +17184,234 @@ const WORDS62 = {
             }
             return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
+}
+
+// ── #3941 slice 153 — THE SIMMER NAMES ITS KITCHEN: the purse is ONE (slice
+// 151's dareSizzle cooks both meters) but the cash can attribute it: the
+// dominant loud-dwell meter. Two per-phase counters (dareRailDwell /
+// dareStallDwell) feed beside the shared sizzle — each loud tick counts its
+// OWN kitchen — and dareSrcOf names the dominant one: '' when neither fed,
+// the fed one outright when the other never lit (the 0.001 floor — one tick
+// of feed is 1/60, far above it), BOTH inside the max(0.15, 25%) deadband
+// (a tie reads as a tie), else the hotter one. The wire speaks it live
+// (dareSrc), the flash stamps it at the cash (dareFlashSrc → `+328 · RAIL`),
+// the simmer chip reads the pending premium (dareSimmer 0..100) and the raw
+// loud clock (dareDwell). Presentation-channel additive: the MONEY never
+// reads the name (peak × 4 + the one simmer — the split NAMES, never prices:
+// three stagings with identical loud ticks all pay 389 and differ only in
+// voice). The burn discipline stands at THREE zero-pairs beside the slice-151
+// zeroes (kit, crash, landing). The cabinet grows the live SIMMER chip (top
+// left, out of the play gate like tourChip — the hunt rides in attract), the
+// cap chirp, the flash's name suffix, the hunt's first-lap title card and
+// the style chip's `· THE DECKEDGE` approach suffix. RUN_V stays 12; old
+// packs read undefined → 0 / ''. ──
+{
+    const simRaw153 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let simSrc153 = simRaw153
+    const DEADBAND153 = "if (Math.abs(rw - sw) <= Math.max(0.15, 0.25 * (rw + sw))) return 'BOTH'"
+    const VERDICT153 = "return rw > sw ? 'RAIL' : 'STALL'"
+    const STAMP153 = 's.dareFlashSrc = dareSrcOf(s)'
+    if (MUT === 'srcmute') simSrc153 = simSrc153
+        .replace(/\n[ ]*if \(s\.tell >= TELL_WARN\) s\.dareStallDwell \+= dt[^\n]*/, '')
+        .replace(/\n[ ]*if \(s\.tell >= TELL_WARN\) s\.dareRailDwell \+= dt[^\n]*/, '')
+    if (MUT === 'srcswap') simSrc153 = simSrc153.replace(VERDICT153, "return rw > sw ? 'STALL' : 'RAIL'")
+    if (MUT === 'srccap') simSrc153 = simSrc153.replace(DEADBAND153, "if (Math.abs(rw - sw) < 0) return 'BOTH'")
+    if (MUT === 'srcflashmute') simSrc153 = simSrc153.replace(STAMP153, "s.dareFlashSrc = ''")
+    const S153 = simSrc153 === simRaw153
+        ? { makeGame, step, stateOf, lipPay, RUN_V, TELL_WARN, DARE_GAIN }
+        : await import('data:text/javascript;base64,' + Buffer.from(simSrc153
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const cabRaw153 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const ri153 = (id) => RAILS.findIndex((r) => r.id === id)
+    const DE153 = RAILS[ri153('deckedge')]
+
+    // the law-side copy of the naming rule — the WHOLE ladder hardcoded HERE
+    // (0.001 floor, max(0.15, 25%) deadband, the hotter one), so a mutated sim
+    // can never agree with itself: the laws grade the wire's voice against the
+    // TRUE rule table, not the sim's. And the law-side simmer ladder (slice
+    // 151's, re-copied: 0.5 s free, +40/s, cap 3.0 s → +100).
+    const lawSrc153 = (rw, sw) => {
+        if (rw <= 0.001 && sw <= 0.001) return ''
+        if (rw <= 0.001) return 'STALL'
+        if (sw <= 0.001) return 'RAIL'
+        if (Math.abs(rw - sw) <= Math.max(0.15, 0.25 * (rw + sw))) return 'BOTH'
+        return rw > sw ? 'RAIL' : 'STALL'
+    }
+    const lawSimmer153 = (sz) => Math.max(0, Math.min(sz || 0, 3.0) - 0.5) * 40
+
+    // the stagings (probe-verified geometry): stall seats mid-rail, grind seats
+    // ride at vt 1.6; the transition stagings seed the grind at t0 0.9 so the
+    // ollie lands clean past the tip (tryLatch never latches at the tips).
+    const seedStall153 = (s, bal) => {
+        const p = railAt(DE153, 0.5)
+        s.x = p.x; s.z = p.z; s.y = p.y; s.speed = 0; s.vy = 0
+        s.grind = null; s.airTrick = null; s.air = false
+        s.stall = { ri: ri153('deckedge'), rt: 0.5, t: 0.01, bal, drift: 0, trickle: 0, side: 1 }
+    }
+    const seedGrind153 = (s, bal, t0) => {
+        s.stall = null
+        s.grind = { ri: ri153('deckedge'), t: t0, vt: 1.6, bal, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0, side: 1 }
+        s.air = false; s.vy = 0; s.speed = 0
+    }
+    // one ride: inputs scripted by tick, the wire sampled every tick BEFORE the
+    // cash (the cash tick consumes the purse), the per-kitchen counters tracked
+    // as running maxima, the running peak tracked off the wire's riskTell.
+    // peak0: the law-side running peak CARRIES across a reseed — the sim's
+    // darePeak only burns at the burn sites, so a staging that rides twice
+    // (stall → grind, grind → stall) keeps its hottest tell across the seam.
+    const ride153 = (s, n, opts = {}) => {
+        let pay = null, secondByte = false, maxRw = 0, maxSw = 0, peak = opts.peak0 || 0, identityOk = true
+        const wire = []
+        for (let k = 0; k < n; k++) {
+            const input = { left: false, right: false, up: false, down: false, a: false, b: false, ...(opts.input ? opts.input(k, s) : {}) }
+            const scorePrev = s.score
+            S153.step(s, input)
+            maxRw = Math.max(maxRw, s.dareRailDwell || 0)
+            maxSw = Math.max(maxSw, s.dareStallDwell || 0)
+            if (Math.abs((s.dareRailDwell || 0) + (s.dareStallDwell || 0) - (s.dareSizzle || 0)) > 1e-9) identityOk = false
+            const st = S153.stateOf(s)
+            peak = Math.max(peak, st.riskTell || 0)
+            const evs = s.events.slice(); s.events.length = 0
+            const db = evs.find((e) => e.startsWith('dare:'))
+            if (db && !pay) pay = { k, n: parseInt(db.slice(5), 10), score: s.score, delta: s.score - scorePrev, flashSrc: s.dareFlashSrc }
+            else if (db && pay) secondByte = true
+            if (!pay) wire.push({ k, d: st.dare, sm: st.dareSimmer || 0, dw: st.dareDwell || 0, src: st.dareSrc, rw: s.dareRailDwell || 0, sw: s.dareStallDwell || 0, pk: peak })
+            if (opts.stop && opts.stop(s, k, { pay })) break
+        }
+        return { pay, secondByte, maxRw, maxSw, peak, wire, identityOk, s }
+    }
+    const playSeat = () => {
+        const s = S153.makeGame(7, 'run'); s.phase = 'play'
+        s.x = DE153.ax; s.z = DE153.az; s.y = DE153.ay + 0.02
+        s.air = false; s.vy = 0
+        return s
+    }
+    // RAIL-only: ollie off the rail's END (t0 0.9) — 25 loud ticks (the exit
+    // tick feeds before it detaches), sizzle 25/60 inside the FREE window.
+    const rail153 = () => {
+        const s = playSeat(); seedGrind153(s, 0.9, 0.9)
+        return ride153(s, 400, { input: (k) => ({ a: k === 24 }), stop: (st, k) => k > 24 && !st.air && !st.grind && !st.stall && st.phase === 'play' })
+    }
+    // STALL-only: pop at k (short) or the 4 s clock's auto-pop (long — the cap).
+    const stall153 = (popK) => {
+        const s = playSeat(); seedStall153(s, 1.0)
+        return ride153(s, 500, { input: popK >= 0 ? (k) => ({ a: k === popK }) : undefined, stop: (st, k, L) => !!L.pay && !st.air && !st.grind && !st.stall && st.phase === 'play' })
+    }
+    // BOTH / RAIL-dom: stall first, then the grind from t0 0.9, ollie at k —
+    // the peak carries across the seam (the sim's darePeak never burns here).
+    const trans153 = (stallTicks, railTicks) => {
+        const s = playSeat(); seedStall153(s, 1.0)
+        const r1 = ride153(s, stallTicks)
+        seedGrind153(s, 0.9, 0.9)
+        return ride153(s, railTicks + 150, { peak0: r1.peak, input: (k) => ({ a: k === railTicks }), stop: (st, k) => k > railTicks && !st.air && !st.grind && st.phase === 'play' })
+    }
+    // STALL-dom: the grind first (t0 0.5, 30 ticks), then the freeze, pop at k —
+    // the ride's hotter 82 carries into the freeze's wire (the freeze's 78 never
+    // out-motors it, so the fresh-per-call peak would misprice every sample).
+    const stallDom153 = () => {
+        const s = playSeat(); seedGrind153(s, 0.9, 0.5)
+        const r1 = ride153(s, 30)
+        seedStall153(s, 1.0)
+        return ride153(s, 300, { peak0: r1.peak, input: (k) => ({ a: k === 90 }), stop: (st, k, L) => !!L.pay && !st.air && !st.grind && !st.stall && st.phase === 'play' })
+    }
+    // LIVE legs: the armTell seat (t 0.001), ollie at tick D, then the QUIET
+    // controller — after the pop ONLY, steer the re-latched second grind by
+    // the signed wire bal (±0.1) so its tell never reaches TELL_WARN: it rides
+    // to the rail end quiet, the dare outlives the air, the feet pay.
+    const live153 = (ollieK) => {
+        const s = playSeat()
+        s.grind = { ri: ri153('deckedge'), t: 0.001, vt: 1.6, bal: 0.9, drift: 0, name: 'Boardslide', grab: null, grabT: 0, trickle: 0, travel: 1, sq: 0 }
+        return ride153(s, 1500, {
+            input: (k, st) => {
+                const inp = { a: k === ollieK }
+                if (k > ollieK && st.grind) { const b = st.grind.bal; if (b > 0.1) inp.left = true; else if (b < -0.1) inp.right = true }
+                return inp
+            },
+            stop: (st, k, L) => !!L.pay && !st.air && !st.grind && !st.stall && st.phase === 'play',
+        })
+    }
+
+    const R153 = rail153()
+    const SS153 = stall153(24)
+    const SL153 = stall153(-1)
+    const B153 = trans153(60, 60)
+    const RD153 = trans153(30, 90)
+    const SD153 = stallDom153()
+    const L153 = live153(15)
+    const LC153 = live153(185)
+    const near = (a, b) => Math.abs(a - b) < 1e-6
+    // the law-side peaks: the ride's tell at bal 0.9 on the lip's +0.02 seat and
+    // the freeze's tell at bal 1.0 against the 1.15 bail — both priced through
+    // the law's own copy of the lip ladder (lipPay is the sim's, the table is
+    // the law's: round(close × round((lipPay − 1) × 100))).
+    const E153 = (y) => Math.round((S153.lipPay(y) - 1) * 100)
+    const peakRide153 = Math.round(Math.min(1, 0.9) * E153(DE153.ay + 0.02))
+    const peakFreeze153 = Math.round(Math.min(1, 1.0 / 1.15) * E153(DE153.ay))
+
+    ok('#3941 slice 153 source and site — THE SIMMER NAMES ITS KITCHEN: sim.js defines dareSrcOf ONCE with the full ladder — the dead-kitchen floor (rw AND sw ≤ 0.001 → \'\'), the outright wins (rw ≤ 0.001 → \'STALL\', sw ≤ 0.001 → \'RAIL\'), the max(0.15, 25%) deadband (→ \'BOTH\') and the hotter-one verdict — each literal standing exactly once; the state init carries `dareRailDwell: 0, dareStallDwell: 0` once and `dareFlashSrc: \'\'` once; BOTH steel meters feed their OWN kitchen — the stall feed exactly once after the stall tell line, the rail feed exactly once after the grind tell line (one purse, two stoves, in that order); the burn discipline stands at THREE zero-pairs `s.dareRailDwell = 0; s.dareStallDwell = 0`, each the line AFTER its `s.darePeak = 0` + `s.dareSizzle = 0` pair (kit, crash, landing); the cash stamps the name ONCE (`s.dareFlashSrc = dareSrcOf(s)`, the line after `s.dareFlashT = 1.2`) and the wire trio speaks ONCE each (`dareSimmer: simmerPts(s)`, `dareDwell: s.dareSizzle || 0`, `dareSrc: dareSrcOf(s)`); the cabinet grows the chip and the card — `data-q="simmer-chip"`, `data-q="hunt-card"`, `data-q="flash"` once each, the cap voice `SIMMER CAPPED +100` once beside the ticking `SIMMER ${sm153}/100`, the chirp `playSweep(660, 990, 0.12, \'triangle\', 0.05)` once, the flash\'s name read twice — the guard and the voice, both on the flash slot\'s one line (`sim.dareFlashSrc` × 2), the card texts `THE HUNT` and `THE DECKEDGE · LIP PAY 1.9` once each (THE DECKEDGE exactly twice file-wide — the card and the suffix), `let huntPrevV = -1` once, the card arm `huntCardT = 3.5` once on the style edge, and the huntBitten latch once. RUN_V stays 12 (additive, old packs read undefined → 0 / \'\')',
+        simSrc153 === simRaw153
+        && (simRaw153.match(/function dareSrcOf\(s\) \{/g) || []).length === 1
+        && (simRaw153.match(/if \(rw <= 0\.001 && sw <= 0\.001\) return ''/g) || []).length === 1
+        && (simRaw153.match(/if \(rw <= 0\.001\) return 'STALL'/g) || []).length === 1
+        && (simRaw153.match(/if \(sw <= 0\.001\) return 'RAIL'/g) || []).length === 1
+        && (simRaw153.match(new RegExp(DEADBAND153.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
+        && (simRaw153.match(new RegExp(VERDICT153.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1
+        && (simRaw153.match(/dareRailDwell: 0, dareStallDwell: 0,/g) || []).length === 1
+        && (simRaw153.match(/dareFlashSrc: '',/g) || []).length === 1
+        && (() => {
+            const iS = simRaw153.indexOf('Math.abs(st.bal) / STALL_BAIL) * Math.round((lipPay(s.y) - 1) * 100))')
+            const iG = simRaw153.indexOf('Math.abs(s.grind.bal)) * Math.round((lipPay(s.y) - 1) * 100))')
+            const fS = simRaw153.indexOf('if (s.tell >= TELL_WARN) s.dareStallDwell += dt', iS)
+            const fG = simRaw153.indexOf('if (s.tell >= TELL_WARN) s.dareRailDwell += dt', iG)
+            return iS >= 0 && iG > iS && fS > iS && fS < iG && fG > iG
+        })()
+        && (simRaw153.match(/s\.dareRailDwell = 0; s\.dareStallDwell = 0/g) || []).length === 3
+        && (simRaw153.match(/s\.darePeak = 0[^\n]*\n[ ]*s\.dareSizzle = 0[^\n]*\n[ ]*s\.dareRailDwell = 0; s\.dareStallDwell = 0/g) || []).length === 3
+        && (simRaw153.match(/s\.dareFlashSrc = dareSrcOf\(s\)/g) || []).length === 1
+        && simRaw153.indexOf('s.dareFlashSrc = dareSrcOf(s)') > simRaw153.indexOf('s.dareFlashT = 1.2')
+        && (simRaw153.match(/dareSimmer: simmerPts\(s\),/g) || []).length === 1
+        && (simRaw153.match(/dareDwell: s\.dareSizzle \|\| 0,/g) || []).length === 1
+        && (simRaw153.match(/dareSrc: dareSrcOf\(s\),/g) || []).length === 1
+        && (cabRaw153.match(/data-q="simmer-chip"/g) || []).length === 1
+        && (cabRaw153.match(/data-q="hunt-card"/g) || []).length === 1
+        && (cabRaw153.match(/data-q="flash"/g) || []).length === 1
+        && (cabRaw153.match(/SIMMER CAPPED \+100/g) || []).length === 1
+        && (cabRaw153.match(/SIMMER \$\{sm153\}\/100/g) || []).length === 1
+        && (cabRaw153.match(/playSweep\(660, 990, 0\.12, 'triangle', 0\.05\)/g) || []).length === 1
+        && (cabRaw153.match(/sim\.dareFlashSrc/g) || []).length === 2
+        && (cabRaw153.match(/THE HUNT/g) || []).length === 1
+        && (cabRaw153.match(/THE DECKEDGE · LIP PAY 1\.9/g) || []).length === 1
+        && (cabRaw153.match(/THE DECKEDGE/g) || []).length === 2
+        && (cabRaw153.match(/let huntPrevV = -1/g) || []).length === 1
+        && (cabRaw153.match(/huntCardT = 3\.5/g) || []).length === 1
+        && (cabRaw153.match(/if \(attractV === 12\) \{ if \(sim\.grind\) huntBitten = true \} else huntBitten = false/g) || []).length === 1
+        && S153.RUN_V === 12)
+
+    ok('#3941 slice 153 the kitchens pay by NAME — a RAIL-only ollie off the deckedge\'s END (bal 0.9, 25 loud ticks) cashes dare:328 named RAIL (the score moves by EXACTLY the byte, the flash stamps RAIL — one kitchen lit, one never, no tie); a STALL-only freeze pays 312 named STALL short (25 loud ticks of bal 1.0) and 412 named STALL long (the 4 s clock\'s auto-pop — the cap: 312 + 100); each ride burns its counters at the cash (the wire\'s dareSrc dies to \'\' with the purse) and NEVER pays a second byte',
+        !!R153.pay && R153.pay.n === 328 && R153.pay.delta === 328 && R153.pay.flashSrc === 'RAIL' && near(R153.maxRw, 25 / 60) && R153.maxSw === 0 && !R153.secondByte
+        && !!SS153.pay && SS153.pay.n === 312 && SS153.pay.delta === 312 && SS153.pay.flashSrc === 'STALL' && near(SS153.maxSw, 25 / 60) && SS153.maxRw === 0 && !SS153.secondByte
+        && !!SL153.pay && SL153.pay.n === 412 && SL153.pay.delta === 412 && SL153.pay.flashSrc === 'STALL' && near(SL153.maxSw, 4.0) && SL153.maxRw === 0 && !SL153.secondByte
+        && R153.identityOk && SS153.identityOk && SL153.identityOk)
+
+    ok('#3941 slice 153 one purse, two stoves — three stagings with the SAME 121 loud ticks (sizzle 2.0167 s) ALL pay 389 (round(82 × 4 + 60.667) — the split NAMES, never prices) and differ only in voice: stall-then-rail at even burns (60 + 61) reads BOTH (inside the deadband), stall-then-rail with the ride hotter (30 + 91) reads RAIL, rail-then-stall with the freeze hotter (31 + 90) reads STALL; every tick of every staging the two kitchen counters SUM to the shared sizzle EXACTLY (one accumulator, two stoves — the kitchens never drift from the purse), and the running peak (the freeze\'s 78 never out-motors the ride\'s 82) prices all three alike',
+        !!B153.pay && B153.pay.n === 389 && B153.pay.flashSrc === 'BOTH' && near(B153.maxSw, 1.0) && near(B153.maxRw, 61 / 60) && B153.identityOk
+        && !!RD153.pay && RD153.pay.n === 389 && RD153.pay.flashSrc === 'RAIL' && near(RD153.maxSw, 0.5) && near(RD153.maxRw, 91 / 60) && RD153.identityOk
+        && !!SD153.pay && SD153.pay.n === 389 && SD153.pay.flashSrc === 'STALL' && near(SD153.maxSw, 91 / 60) && near(SD153.maxRw, 0.5) && SD153.identityOk
+        && B153.pay.n === RD153.pay.n && RD153.pay.n === SD153.pay.n
+        && B153.pay.n === Math.round(Math.max(peakRide153, peakFreeze153) * 4 + lawSimmer153(121 / 60))
+        && peakRide153 === 82 && peakFreeze153 === 78)
+
+    ok('#3941 slice 153 the LIVE legs ride quiet after the pop — the armTell seat (t 0.001, bal 0.9) ollies at dwell 0.25 (exit sizzle inside the FREE window) and the re-latched second grind, steered quiet by the signed wire bal (±0.1 — tell under TELL_WARN, never a feed, never a bail), rides to the rail end: the feet pay EXACTLY 328 named RAIL with the score moving by the byte alone (the chain folded earlier, not at the dare tick); the LONG leg (ollie at dwell 3.1 — the chip already CAPPED) pays EXACTLY 428 named RAIL (the cap: 328 + 100); both never pay a second byte, and both burn the counters at the cash',
+        !!L153.pay && L153.pay.n === 328 && L153.pay.delta === 328 && L153.pay.flashSrc === 'RAIL' && near(L153.maxRw, 16 / 60) && L153.maxSw === 0 && !L153.secondByte && L153.identityOk
+        && !!LC153.pay && LC153.pay.n === 428 && LC153.pay.delta === 428 && LC153.pay.flashSrc === 'RAIL' && near(LC153.maxRw, 186 / 60) && LC153.maxSw === 0 && !LC153.secondByte && LC153.identityOk)
+
+    ok('#3941 slice 153 read = commit through the VOICE — on every sample of every staging (rail, stall short/long, BOTH/RAIL/STALL doms, both LIVE legs) the wire agrees with the law-side tables, graded against constants hardcoded HERE: the pending cash d === round(runningPeak × 4 + the law\'s simmer ladder of the wire\'s own dareDwell) (gated — dead below TELL_WARN 40), the chip\'s premium sm === the law\'s ladder of dw exactly (0..100, capped at 3.0 s), the voice src === the law\'s copy of the naming rule applied to the tick\'s own kitchen counters — and the cash flash stamps EXACTLY the law\'s naming of the ride\'s final counters (the stamp reads the kitchens BEFORE the burn zeroes them) — the sim can never agree with a mutated self on price, cap or name',
+        [R153, SS153, SL153, B153, RD153, SD153, L153, LC153].every((R) => R.wire.length > 50
+            && R.wire.every((w) => w.d === (w.pk >= TELL_WARN ? Math.round(w.pk * 4 + lawSimmer153(w.dw)) : 0)
+                && w.sm === lawSimmer153(w.dw)
+                && w.src === lawSrc153(w.rw, w.sw))
+            && !!R.pay && R.pay.flashSrc === lawSrc153(R.maxRw, R.maxSw)))
 }
 
 // ── #3941 slice 153 — THE DARE GETS TAUGHT: the coach names the cash-out ──
