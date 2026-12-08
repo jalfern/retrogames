@@ -1278,6 +1278,7 @@ const TidalRushGame = () => {
             rings.geo.dispose()
             rings.rings.forEach((r) => r.mesh.material.dispose())
             rain.geo.dispose()
+            if (rain.mat.map) rain.mat.map.dispose() // #5558 streak sprite
             rain.mat.dispose()
             canvas.remove()
         }

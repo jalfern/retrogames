@@ -798,12 +798,41 @@ export function wakeStep(w, dt, storm = 0, budget = 1) {
     w.glowGeo.attributes.position.needsUpdate = true
     w.glowGeo.attributes.color.needsUpdate = true
 }
+// #5558 art pass — a bare PointsMaterial has no map, and a map-less point
+// rasterises as an axis-aligned SQUARE sprite: the storm sky filled with white
+// confetti instead of falling water. The drop now bakes one 64x64 canvas — a
+// thin vertical needle from the pinned RAIN_STREAK_STOPS profile — so every
+// sprite reads as a streak. Still one Points draw, still pooled, still
+// depthWrite off: the phone budget is untouched, only the pixels inside each
+// sprite changed. The stops are exported pure data (same rule as SPRAY_LOBES)
+// so tidalcheck can pin the profile off-DOM.
+export const RAIN_STREAK_STOPS = [
+    [0.0, 0.0], [0.30, 0.42], [0.5, 0.95], [0.70, 0.42], [1.0, 0.0],
+]
+
+const rainSprite = () => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const g = c.getContext('2d')
+    // the gradient runs along the fall axis (sprite V); the horizontal scale
+    // collapses the radial falloff into a needle, not a ribbon
+    g.translate(32, 32)
+    g.scale(0.17, 1)
+    const grad = g.createRadialGradient(0, 0, 1, 0, 0, 31)
+    for (const [p, a] of RAIN_STREAK_STOPS) grad.addColorStop(p, `rgba(255,255,255,${a})`)
+    g.fillStyle = grad
+    g.beginPath()
+    g.arc(0, 0, 31, 0, Math.PI * 2)
+    g.fill()
+    return new THREE.CanvasTexture(c)
+}
+
 export function makeRain(n = 420) {
     const pos = new Float32Array(n * 3)
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     const mat = new THREE.PointsMaterial({
-        color: 0xbfd4e4, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false,
+        color: 0xbfd4e4, size: 0.5, map: rainSprite(), transparent: true, opacity: 0.55, depthWrite: false,
     })
     const pts = new THREE.Points(geo, mat)
     pts.frustumCulled = false

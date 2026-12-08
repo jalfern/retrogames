@@ -75,6 +75,11 @@ if (MUT) {
         // sprite is one soft disk again, and the pool inflates to balloon size.
         lobesgone: { file: 'src/games/TidalRush/art.js', from: 'for (let i = 0; i < 6; i++) {\n        const a = rnd() * Math.PI * 2', to: 'for (let i = 0; i < 0; i++) {\n        const a = rnd() * Math.PI * 2', note: '#4569 droplet lobes never bake — the sprite is a soft balloon again' },
         balloonsize: { file: 'src/games/TidalRush/art.js', from: 'size: 0.30, transparent: true, opacity: 0.9', to: 'size: 0.42, transparent: true, opacity: 0.9', note: '#4569 pool size inflated back — near-camera orbs cover the shot' },
+        // #5558: rain drops rasterise as square sprites again — the map comes
+        // off and each point is an axis-aligned white square once more.
+        rainsquare: { file: 'src/games/TidalRush/art.js', from: 'color: 0xbfd4e4, size: 0.5, map: rainSprite(), transparent: true, opacity: 0.55, depthWrite: false,', to: 'color: 0xbfd4e4, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false,', note: '#5558 rain drops rasterise as square sprites again' },
+        // #5558: the needle collapse dies — the streak bakes as a round blob.
+        rainribbon: { file: 'src/games/TidalRush/art.js', from: 'g.scale(0.17, 1)', to: 'g.scale(1, 1)', note: '#5558 rain sprite bakes as a round blob, not a falling needle' },
         // the shallows stop shimmering (#3218) — beach caustics gone.
         causticoff: { file: 'src/games/TidalRush/art.js', from: 'float shoreK = length(vWorld.xz) / 180.0;', to: 'float shoreK = 0.0;', note: 'beach caustics disabled' },
         // the flat 360 lands in silence again (#3218) — no whoosh-in.
@@ -1069,6 +1074,38 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#4125 storm ceiling keeps clod octaves + horizon glow, void band gone',
         artJs2.includes('stormC *= mix(1.0, cover') && artJs2.includes('glow') &&
         !artJs2.includes('0.72 + 0.28 * band'))
+}
+
+// #5558 art pass: a bare PointsMaterial has no map, and a map-less point
+// rasterises as an axis-aligned SQUARE sprite — STORM BAY's sky filled with
+// white confetti. The drop now bakes a thin vertical needle from the pinned
+// RAIN_STREAK_STOPS profile (same pure-data rule as #4569's SPRAY_LOBES), so
+// the profile is pinned here off-DOM: alpha-0 ends, one bright core at the
+// middle, rise then fall — plus the needle collapse and the pooled single-draw
+// wiring (still one Points draw, depthWrite off, no Math.random in the bake).
+{
+    const artJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/art.js'), 'utf8')
+    const { RAIN_STREAK_STOPS } = await import('../src/games/TidalRush/art.js')
+    ok('#5558 rain streak profile: alpha-0 ends, exactly one bright core at 0.5',
+        RAIN_STREAK_STOPS.length >= 3 &&
+        RAIN_STREAK_STOPS[0][0] === 0 && RAIN_STREAK_STOPS[0][1] === 0 &&
+        RAIN_STREAK_STOPS[RAIN_STREAK_STOPS.length - 1][0] === 1 && RAIN_STREAK_STOPS[RAIN_STREAK_STOPS.length - 1][1] === 0 &&
+        RAIN_STREAK_STOPS.some(([p, a]) => p === 0.5 && a >= 0.8) &&
+        RAIN_STREAK_STOPS.filter(([, a]) => a >= 0.8).length === 1)
+    ok('#5558 streak rises then falls (needle silhouette, not a band)',
+        (() => {
+            const a = [...RAIN_STREAK_STOPS].sort((x, y) => x[0] - y[0])
+            for (let i = 1; i < a.length; i++) {
+                if (a[i][0] <= 0.5 && a[i][1] < a[i - 1][1]) return false
+                if (a[i][0] > 0.5 && a[i][1] > a[i - 1][1]) return false
+            }
+            return true
+        })())
+    ok('#5558 the drop bakes as a needle: horizontal collapse, no Math.random in the bake',
+        artJs.includes('g.scale(0.17, 1)') &&
+        !/Math\.random/.test(artJs.match(/const rainSprite = \(\)[\s\S]*?\n\}/)[0]))
+    ok('#5558 still one pooled Points draw with depthWrite off',
+        artJs.includes('map: rainSprite()') && /new THREE\.PointsMaterial\(\{[^}]*depthWrite: false/.test(artJs))
 }
 
 // --- HUD chrome clearance (#3389): the score column must never sit under chrome ----
