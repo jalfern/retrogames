@@ -124,7 +124,7 @@ const REACT_TITLES = [
         jsx: 'src/games/Excitebike/index.jsx',
         mf: 'src/games/Excitebike/attract.js',
         import: '../src/games/Excitebike/attract.js',
-        slot: '<AttractMessage className="text-cyan-100/80 mt-2 px-8" messages={MESSAGES} />',
+        slot: '<AttractMessage className="text-cyan-100/80 mt-1 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
         // #5589: veil lifted 55 → 25 so the demo race reads — the copy block
         // anchors to COPY_BELOW (the dirt band under the terrain surface), so
