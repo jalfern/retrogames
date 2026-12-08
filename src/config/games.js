@@ -264,6 +264,12 @@ export const GAMES = [
         component: SuperMarioGame,
         label: 'SUPER MARIO BROS',
         theme: 'light',
+        // #5492 art pass — the shared shell footer (JALFERN.COM + label) painted
+        // over the in-canvas brick-ground strip at every frame: the watermark sat
+        // ON the ground, text-over-text at every size. The in-canvas bottom strip
+        // owns its band (magic-carpet #5443 / BardsTale / Frogger precedent), so
+        // the entry opts the footer out.
+        footer: 'none',
         description: "The platformer that defined a genre. Run, jump and stomp your way through World 1-1 (overworld) and World 1-2 (underground). Grab the fire flower to become Fire Mario and throw fireballs, kick Koopa shells, and raise the flag.",
         controls: ['Arrow Left/Right: Move', 'Arrow Up / Shift / X: Run', 'Space / Z: Jump (hold for higher)', 'F / B: Throw fireball (when Fire Mario)', 'Reach the flagpole to clear 1-1, take the pipe to clear 1-2', WATCH_HELP + ' — the machine that clears 1-1 perfectly (all lives, zero deaths) takes the overalls; the seat lives in 1-1, the certified sector']
     },
