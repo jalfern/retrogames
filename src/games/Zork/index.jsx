@@ -941,9 +941,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             the unlit face was a flat void at d1 — no mask, no grain, no room.
             A real tube's face is physical: its mask/spot grain catches ambient
             light where the beam is off, and the curved glass takes a soft sheen
-            off the room. Two more static layers (phosphor-tinted, so the amber
-            tube rides the same law) and the centre haze lifted 0.028 -> 0.05 so
-            the beam glow registers. Still CSS, still original, still
+            off the room. Two static layers (phosphor-tinted, so the amber
+            tube rides the same law) and the centre haze lifted 0.05 -> 0.085
+            so the beam glow registers and the dead upper glass stops
+            reading as a void. Still CSS, still original, still
             pointer-events-none; the mask does not roll — the beam moves, the
             glass does not. */}
         <div className="absolute inset-0 pointer-events-none motion-safe:animate-[z-crt-roll_4s_linear_infinite]"
@@ -954,18 +955,20 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
              style={{ background: `rgba(${ph.rgb},0.035)` }} />
         <div className="absolute inset-0 pointer-events-none"
              style={{
-               background: `radial-gradient(ellipse at 50% 50%, rgba(${ph.rgb},0.05) 0%, transparent 55%, rgba(0,0,0,0.38) 100%)`
+               background: `radial-gradient(ellipse at 50% 42%, rgba(${ph.rgb},0.085) 0%, rgba(${ph.rgb},0.02) 34%, transparent 55%, rgba(0,0,0,0.42) 100%)`
              }} />
-        {/* #4889 item 2: the phosphor mask/grain — two 1-per-3 stripe families
-            crossed at the phosphor's own colour, static (the mask is the glass,
-            not the beam), and the room sheen off the top of the curved glass. */}
+        {/* #4889 item 2: the phosphor mask/grain — 1-per-3 stripe families
+            crossed at the phosphor's own colour plus a finer diagonal spot
+            grid, static (the mask is the glass, not the beam), and the room
+            sheen off the top of the curved glass. Lifted 0.05/0.03 ->
+            0.10/0.065/0.028 at d1: the dead upper glass was invisible. */}
         <div data-crt="mask" className="absolute inset-0 pointer-events-none"
              style={{
-               background: `repeating-linear-gradient(90deg, rgba(${ph.rgb},0.05) 0px, rgba(${ph.rgb},0.05) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(0deg, rgba(${ph.rgb},0.03) 0px, rgba(${ph.rgb},0.03) 1px, transparent 1px, transparent 3px)`
+               background: `repeating-linear-gradient(90deg, rgba(${ph.rgb},0.10) 0px, rgba(${ph.rgb},0.10) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(0deg, rgba(${ph.rgb},0.065) 0px, rgba(${ph.rgb},0.065) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(45deg, rgba(${ph.rgb},0.028) 0px, rgba(${ph.rgb},0.028) 1px, transparent 1px, transparent 2px)`
              }} />
         <div data-crt="sheen" className="absolute inset-0 pointer-events-none"
              style={{
-               background: 'linear-gradient(178deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.014) 11%, transparent 28%)'
+               background: 'linear-gradient(178deg, rgba(255,255,255,0.095) 0%, rgba(255,255,255,0.028) 12%, rgba(255,255,255,0.008) 24%, transparent 32%)'
              }} />
         {/* #4966 item 2: the death wash — one hard full-screen phosphor flash
             that fades in under half a second, cut-not-glow like the band
