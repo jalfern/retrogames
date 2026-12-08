@@ -104,7 +104,8 @@ if (MUTI > -1 && !MUT) {
         'kicktailloose', 'kicksuffixbank', 'kicktimerneglect', 'kickprefixten', 'kickclearghost',
         'speedplaydead', 'speedplayvanish', 'speedplayflat', 'speedplayghost', 'speedplaylie',
         'combnohot', 'tickalways', 'paidpending', 'groanmute157',
-        'kissflat', 'kissdeaf', 'holdstale', 'proxmute', 'edgeflat', 'cardblind', 'glowghost']
+        'kissflat', 'kissdeaf', 'holdstale', 'proxmute', 'edgeflat', 'cardblind', 'glowghost',
+        'ceildead', 'tierflat', 'pairpeak', 'ceilstale', 'tierzero', 'fracdrift']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -17981,11 +17982,16 @@ const WORDS62 = {
 // Three cabinet-local tells, all presentation: sim.js stays byte-identical and
 // the wire is the only author. (1) THE KISS: peakHold159 mirrors the sim's
 // darePeak off the wire's riskTell (max per ride, cleared on the sim's exact
-// zero shape — grounded, tell 0, dare 0); a bank whose hold topped the FIXED
-// tier KISS_T159 (88 — deckedge-only by construction: the deckedge tell caps
-// at 90, roof ~77, ledge 22, plaza 0) answers the dare chord with one C7
+// zero shape — grounded, tell 0, dare 0); a bank whose hold topped the tier
+// answers the dare chord with one C7
 // octave tone and lights the flash's green third with an additive white
 // textShadow for the sim's own 1.2 s window. Plain banks pay silent.
+// (slice-160 amended the tier in place: it is no longer the FIXED 88 — the
+// rung rides the seat's ceiling via ceilHold160/kissTier160, capped at
+// KISS_T159; the fixed-88 law below is now the cap, and the pinned lines
+// carry the paired mirror. Ceiling honesty: deckedge 90, roof 67 — lipPay at
+// the roof seat, sim.js 396 — ledge 22, plaza 0; the old "roof ~77" was
+// stale.)
 // (2) THE EDGE HEATS: the bite coach chip's border/boxShadow ramps with the
 // LIVE tell (st., play-only) so the chip itself warns before the groan does;
 // every non-bite frame and both exits reset flat. (3) THE PROXIMITY TICK: one
@@ -17996,11 +18002,11 @@ const WORDS62 = {
     const simRaw159 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw159 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabMut159 = MUT === 'kissflat'
-        ? cabRaw159.replace('peakHold159 >= KISS_T159) { AC', 'peakHold159 >= 0) { AC')
+        ? cabRaw159.replace('peakHold159 > 0 && peakHold159 >= kissTier160()) { AC', 'peakHold159 > 0) { AC')
         : MUT === 'kissdeaf'
             ? cabRaw159.replace('AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14)', 'AC.playTone(660, 0.12, \'square\', 0.05 * vs, 0.14)')
             : MUT === 'holdstale'
-                ? cabRaw159.replace('if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0', 'if (false) peakHold159 = 0')
+                ? cabRaw159.replace('if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) { peakHold159 = 0; ceilHold160 = 0 }', 'if (false) { peakHold159 = 0; ceilHold160 = 0 }')
                 : MUT === 'proxmute'
                     ? cabRaw159.replace('AC.playTone(220, 0.05, \'sine\', 0.02)', 'AC.playTone(220, 0.05, \'sine\', 0)')
                     : MUT === 'edgeflat'
@@ -18012,17 +18018,17 @@ const WORDS62 = {
                                 : cabRaw159
     const n159 = (s, x) => s.split(x).length - 1
 
-    ok('#3941 slice 159 source and site — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS: the tier is one fixed constant (`const KISS_T159 = 88` once — deckedge-only by construction, the wire caps at 90) and the band one (`const PROX_T159 = 30` once); the hold mirrors the wire (`if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0` once) and clears on the sim\'s exact zero shape — the FULL line `if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0` once (the substring alone would survive a stale hold); the kiss voice rides INSIDE the dare arm\'s n > 0 guard (`if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14); kisses159 += 1 }` once — slice-150\'s law pins the arm head, the append never touches it) and the glow arm reads the SAME constant (`if (peakHold159 >= KISS_T159) flashT159 = 1.2` once — pinned by the line, not the event name: the markBeat chain also contains startsWith(\'dare:\')); the flash wears the glow additively (`hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})`` once — alpha 0.75·t peaks 0.9, never over 1; the color line stands byte-identical, TEXT untouched), the glow clock decays on the cabinet\'s own pdt84 (`if (flashT159 > 0) flashT159 -= pdt84` once) and retires with the screen (`flashT159 = 0` twice — the declaration and the exit); the edge heats on the LIVE wire (`const heat159 = Math.min(1, (st.riskTell || 0) / TELL_WARN)` once — st. not vst., play-only) with the ramp pair `rgba(255,209,102,${(0.25 + 0.75 * heat159).toFixed(3)})` + `0 0 ${Math.round(8 * heat159)}px` once each (the ramp keeps the tell\'s own ordering — α ≈ 0.68 at tell 23 (bal 0.3) under α ≈ 0.98 at tell 39 (bal 0.5); sealed in rgba so the #ffd166 count never moves) and flat-resets at both non-bite sites; the proximity tick is a latch, not a timer (`if ((vst.riskTell || 0) <= PROX_T159 / 2) proxArmed159 = true` once, `else if (proxArmed159 && (vst.riskTell || 0) >= PROX_T159 && (vst.riskTell || 0) < TELL_WARN) {` once, the blip `AC.playTone(220, 0.05, \'sine\', 0.02)` once with its counter `proxTicks159 += 1` once (the slice-149 groan/re-arm strings keep their counts, the tick reads the wire and duplicates no voice); the card names the prize (`data-q="coach-hunt"` once, `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` once — THE HUNT stays once, the nudge says HUNT IT) and the QA hook drains BOTH counters (`kissVoices: () => { const out = { kisses: kisses159, proxTicks: proxTicks159 }; kisses159 = 0; proxTicks159 = 0; return out },` once); the locals declare before sound() (`let peakHold159 = 0`, `let kisses159 = 0`, `let proxTicks159 = 0`, `let flashT159 = 0`, `let proxArmed159 = true` once each); RUN_V stays 12 (additive, old packs read undefined → 0 / false)',
+    ok('#3941 slice 159 source and site — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS: the tier is one fixed constant (`const KISS_T159 = 88` once — deckedge-only by construction, the wire caps at 90) and the band one (`const PROX_T159 = 30` once); the hold mirrors the wire (`if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0` once) and clears on the sim\'s exact zero shape — the FULL line `if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0` once (the substring alone would survive a stale hold); the kiss voice rides INSIDE the dare arm\'s n > 0 guard (`if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14); kisses159 += 1 }` once — slice-150\'s law pins the arm head, the append never touches it) and the glow arm reads the SAME constant (`if (peakHold159 >= KISS_T159) flashT159 = 1.2` once — pinned by the line, not the event name: the markBeat chain also contains startsWith(\'dare:\')); the flash wears the glow additively (`hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})`` once — alpha 0.75·t peaks 0.9, never over 1; the color line stands byte-identical, TEXT untouched), the glow clock decays on the cabinet\'s own pdt84 (`if (flashT159 > 0) flashT159 -= pdt84` once) and retires with the screen (`flashT159 = 0` twice — the declaration and the exit); the edge heats on the LIVE wire (`const heat159 = Math.min(1, (st.riskTell || 0) / TELL_WARN)` once — st. not vst., play-only) with the ramp pair `rgba(255,209,102,${(0.25 + 0.75 * heat159).toFixed(3)})` + `0 0 ${Math.round(8 * heat159)}px` once each (the ramp keeps the tell\'s own ordering — α ≈ 0.68 at tell 23 (bal 0.3) under α ≈ 0.98 at tell 39 (bal 0.5); sealed in rgba so the #ffd166 count never moves) and flat-resets at both non-bite sites; the proximity tick is a latch, not a timer (`if ((vst.riskTell || 0) <= PROX_T159 / 2) proxArmed159 = true` once, `else if (proxArmed159 && (vst.riskTell || 0) >= PROX_T159 && (vst.riskTell || 0) < TELL_WARN) {` once, the blip `AC.playTone(220, 0.05, \'sine\', 0.02)` once with its counter `proxTicks159 += 1` once (the slice-149 groan/re-arm strings keep their counts, the tick reads the wire and duplicates no voice); the card names the prize (`data-q="coach-hunt"` once, `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` once — THE HUNT stays once, the nudge says HUNT IT) and the QA hook drains BOTH counters (`kissVoices: () => { const out = { kisses: kisses159, proxTicks: proxTicks159 }; kisses159 = 0; proxTicks159 = 0; return out },` once); the locals declare before sound() (`let peakHold159 = 0`, `let kisses159 = 0`, `let proxTicks159 = 0`, `let flashT159 = 0`, `let proxArmed159 = true` once each); RUN_V stays 12 (additive, old packs read undefined → 0 / false). SLICE-160 AMENDED IN PLACE: the hold line, the clear line and BOTH readers now carry the paired `ceilHold160` mirror and the earned rung (`peakHold159 > 0 && peakHold159 >= kissTier160()`) — the fixed 88 above is now the CAP, not the tier; the slice-160 block pins the new lines',
         n159(cabMut159, 'const KISS_T159 = 88') === 1
         && n159(cabMut159, 'const PROX_T159 = 30') === 1
         && n159(cabMut159, 'let peakHold159 = 0') === 1
         && n159(cabMut159, 'let kisses159 = 0') === 1
         && n159(cabMut159, 'let flashT159 = 0') === 1
         && n159(cabMut159, 'let proxArmed159 = true') === 1
-        && n159(cabMut159, 'if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0') === 1
-        && n159(cabMut159, 'if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0') === 1
-        && n159(cabMut159, "if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 }") === 1
-        && n159(cabMut159, 'if (peakHold159 >= KISS_T159) flashT159 = 1.2') === 1
+        && n159(cabMut159, 'if ((vst.riskTell || 0) > peakHold159) { peakHold159 = vst.riskTell || 0; ceilHold160 = vst.grindRisk || 0 }') === 1
+        && n159(cabMut159, 'if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) { peakHold159 = 0; ceilHold160 = 0 }') === 1
+        && n159(cabMut159, "if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 }") === 1
+        && n159(cabMut159, 'if (peakHold159 > 0 && peakHold159 >= kissTier160()) flashT159 = 1.2') === 1
         && n159(cabMut159, 'hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})`') === 1
         && n159(cabMut159, "hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''") === 1
         && n159(cabMut159, 'if (flashT159 > 0) flashT159 -= pdt84') === 1
@@ -18046,6 +18052,58 @@ const WORDS62 = {
         && n159(cabMut159, 's.darePeak') === 0
         && RUN_V === 12
         && n159(cabMut159, '#6bff5e') === 1)
+}
+
+// ── #3941 slice 160 — THE PEAK EARNS ITS TIER (#3941 STEER) ──
+// The kiss tier stopped being the fixed 88 and rides the rung the run earns.
+// The sim has always exported the seat's ceiling (grindRisk — the tell a
+// BALANCED hold earns at full lip time: deckedge 90, roof 67, ledge 22); the
+// cabinet pairs it with the peak in the SAME tick (ceilHold160 mirrors
+// vst.grindRisk where peakHold159 mirrors vst.riskTell, cleared on the same
+// exact zero shape) and strikes the tier off it:
+// kissTier160 = min(KISS_T159, round(88/90 × ceilHold160)). The denominator
+// 90 is deckedge's empirical ceiling (grindkiss seats it at bal 0.3/0.5/0.9/
+// 1.14 → tell 23/39/70/89), so a perfect deckedge ride still earns 88 — the
+// cap keeps the law strictly additive, no steel kiss gets harder — while a
+// roof ride (ceiling 67) earns 66, exactly the depth a 1.14-balanced roof
+// seat pays, and the ledge (22) earns nothing a warn-gated darePeak tags.
+// Both readers carry `peakHold159 > 0 &&` — no peak, no rung, never a kiss
+// for free. sim.js stays byte-identical; grindRisk was already on the wire
+// for slice 145's risk chip. ──
+{
+    const simRaw160 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw160 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut160 = MUT === 'ceildead'
+        ? cabRaw160.replace('ceilHold160 = vst.grindRisk || 0', 'ceilHold160 = 0')
+        : MUT === 'tierflat'
+            ? cabRaw160.replace('Math.round(KISS_FRACTION160 * ceilHold160)', 'KISS_T159')
+            : MUT === 'pairpeak'
+                ? cabRaw160.replace('ceilHold160 = vst.grindRisk || 0', 'ceilHold160 = vst.riskTell || 0')
+                : MUT === 'ceilstale'
+                    ? cabRaw160.replace('{ peakHold159 = 0; ceilHold160 = 0 }', '{ peakHold159 = 0 }')
+                    : MUT === 'tierzero'
+                        ? cabRaw160.replace('if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC', 'if (peakHold159 >= kissTier160()) { AC')
+                        : MUT === 'fracdrift'
+                            ? cabRaw160.replace('88 / 90', '88 / 91')
+                            : cabRaw160
+    const n160 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 160 source and site — THE PEAK EARNS ITS TIER: the rung is earned, not fixed. The fraction stands once (`const KISS_FRACTION160 = 88 / 90` — the denominator 90 is deckedge\'s empirical ceiling, grindkiss seats it at bal 0.3/0.5/0.9/1.14 → tell 23/39/70/89) and the mirror declares once (`let ceilHold160 = 0`); the tier is ONE function (`const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))` once — the cap rides the old constant, so no steel kiss gets harder and a cheaper steel earns a rung: deckedge 90 → 88 as before, roof 67 → 66, ledge 22 → 21 which no warn-gated darePeak ever tags); the ceiling is paired with the peak in the SAME tick (`ceilHold160 = vst.grindRisk || 0` once — the wire\'s own export, sim.js 1893, the tell a BALANCED hold earns at full lip time; NOT the peak itself) and cleared on the sim\'s exact zero shape (`{ peakHold159 = 0; ceilHold160 = 0 }` once — the pair never splits); BOTH readers ride the earned rung behind the no-free-kiss guard (`if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14); kisses159 += 1 }` and `if (peakHold159 > 0 && peakHold159 >= kissTier160()) flashT159 = 1.2` once each — pinned by the line, not the event name) and the OLD bare reads are GONE (`peakHold159 >= KISS_T159` zero occurrences file-wide — the voice and the glow can never fall back to the fixed tier)',
+        n160(cabMut160, 'const KISS_FRACTION160 = 88 / 90') === 1
+        && n160(cabMut160, 'let ceilHold160 = 0') === 1
+        && n160(cabMut160, 'const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))') === 1
+        && n160(cabMut160, 'ceilHold160 = vst.grindRisk || 0') === 1
+        && n160(cabMut160, '{ peakHold159 = 0; ceilHold160 = 0 }') === 1
+        && n160(cabMut160, "if (peakHold159 > 0 && peakHold159 >= kissTier160()) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 }") === 1
+        && n160(cabMut160, 'if (peakHold159 > 0 && peakHold159 >= kissTier160()) flashT159 = 1.2') === 1
+        && n160(cabMut160, 'peakHold159 >= KISS_T159') === 0
+        && n160(cabMut160, 'Math.min(KISS_T159,') === 1)
+
+    ok('#3941 slice 160 presentation by construction — the rung is cabinet-only: sim.js carries no ceilHold160/KISS_FRACTION160/kissTier160 (grindRisk was already on the wire for slice 145\'s risk chip — the sim keeps authorising the ceiling, the cabinet only starts listening), the cab writes the sim\'s private NOTHING (not one `s.grindRisk` write — the mirror reads the wire, the sim owns the private), the kiss still rides the event loop\'s frame order (sound() and the glow arm read the pair the hold block clears AFTER them; the clear waits for dare 0 so the pair survives the air until the cash settles), the replay stays silent by construction (stepReplay empties tickEvents — the pair harmlessly mirrors), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide',
+        !/ceilHold160|KISS_FRACTION160|kissTier160/.test(simRaw160)
+        && n160(cabMut160, 's.grindRisk') === 0
+        && RUN_V === 12
+        && n160(cabMut160, '#6bff5e') === 1)
 }
 
 if (MUT) {
