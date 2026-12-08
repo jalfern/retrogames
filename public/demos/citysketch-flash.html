@@ -130,6 +130,7 @@ uniform sampler2D uCol;
 uniform sampler2D uData;
 uniform vec2 uRes; uniform float uT; uniform float uBoil;
 uniform vec3 uSun;
+uniform float uRain; uniform float uJit;
 in vec2 vUv; out vec4 frag;
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
@@ -139,6 +140,12 @@ void main(){
   /* coherent boil warp — every stroke quivers ~7 Hz */
   vec2 cell=floor(uv*uRes/3.0);
   vec2 w=(vec2(h21(cell+vec2(uBoil*7.3,1.0)),h21(cell+vec2(uBoil*17.1+3.7,2.0)))-0.5)*px*2.2;
+  w*=1.0+0.9*uJit;                             /* looser wobble at speed */
+  /* rain field — thin diagonal streaks, computed once */
+  vec2 rp=(uv-0.5)*uRes;
+  float ri=fract((rp.x*0.42+rp.y*0.91)/11.0-uT*2.4);
+  float r=smoothstep(0.0,0.05,ri)*smoothstep(0.115,0.06,ri);
+  float rainAmt=smoothstep(0.003,0.25,uRain);
   vec4 dt=texture(uData,uv+w);
   vec3 n=dt.rgb*2.0-1.0; float lin=dt.b;
   float sky=step(0.985,lin);
@@ -157,7 +164,7 @@ void main(){
   lM=max(lM,texture(uData,uv-vec2(px.x,0.0)).a);
   lM=max(lM,texture(uData,uv+vec2(0.0,px.y)).a);
   lM=max(lM,texture(uData,uv-vec2(0.0,px.y)).a);
-  float inkL=lM*0.92;
+  float inkL=lM*0.92*(1.0-0.30*uJit);
   /* two-density crosshatch where faces turn from the sun */
   float lam=dot(normalize(mix(n,vec3(0.0,1.0,0.0),sky)),uSun);
   float hw=smoothstep(0.48,0.16,lam)*(1.0-sky);
@@ -165,14 +172,15 @@ void main(){
   float s2=(uv.x-uv.y)*uRes.x/11.0;
   float h1=step(fract(s1+vn(uv*4.0)*0.45),0.26)*step(0.16,hw);
   float h2=step(fract(s2+vn(uv*5.0+9.0)*0.45),0.22)*step(0.64,hw);
-  float inkH=(h1*0.30+h2*0.26)*hw;
+  float inkH=(h1*0.30+h2*0.26)*hw*(1.0-0.35*uJit);
   /* sky: blank paper; hatch only in small drifting cloud pools */
   float cn=vn(uv*vec2(5.0,8.0)+vec2(uT*0.02,uT*0.004))*0.6
           +vn(uv*17.0+vec2(uT*0.05,0.0))*0.4;
-  float skyH=step(fract(uv.y*uRes.y/7.0+cn*2.6),0.30)*smoothstep(0.70,0.82,cn)*sky;
+  float skyH=step(fract(uv.y*uRes.y/7.0+cn*2.6),0.30)*smoothstep(0.70,0.82,cn)*sky*(1.0+0.55*uRain);
   /* aerial fade */
   float fade=mix(1.0,0.30,smoothstep(26.0,105.0,lin));
   float ink=min(1.0,(max(inkE,inkL)+inkH))*fade+skyH*0.24;
+  ink=ink*(1.0-0.30*rainAmt)+r*0.30*rainAmt;
   /* paper: two-tone grain, warm vignette; ground sits a hair cooler/darker
      than sky so the horizon line exists even where no stroke is drawn */
   float g=h21(floor(uv*uRes))-0.5;
@@ -184,6 +192,8 @@ void main(){
   /* watercolour wash: the colour target tints the paper it rests on */
   vec3 fc=texture(uCol,uv+w).rgb;
   paper=mix(paper,fc,0.55*(1.0-sky));
+  paper*=1.0-0.13*rainAmt;
+  paper=mix(paper,vec3(0.94,0.95,0.965),rainAmt*0.32);
   vec3 inkC=mix(vec3(0.13,0.12,0.10),vec3(0.085,0.095,0.145),h21(floor(uv*uRes/5.0)+11.0));
   frag=vec4(mix(paper,inkC,clamp(ink,0.0,1.0)),1.0);
 }`;
@@ -199,6 +209,7 @@ const U={
   cCol:gl.getUniformLocation(pComp,'uCol'), cData:gl.getUniformLocation(pComp,'uData'),
   cRes:gl.getUniformLocation(pComp,'uRes'), cT:gl.getUniformLocation(pComp,'uT'),
   cBoil:gl.getUniformLocation(pComp,'uBoil'), cSun:gl.getUniformLocation(pComp,'uSun'),
+  cRain:gl.getUniformLocation(pComp,'uRain'), cJit:gl.getUniformLocation(pComp,'uJit'),
 };
 
 /* ---------- geometry buffers ---------- */
@@ -728,7 +739,39 @@ const BIRDS=[];
 for(let i=0;i<6;i++)BIRDS.push({r:6+rand()*7,a0:rand()*TAU,y:16+rand()*7,sp:0.25+rand()*0.2,fs:5+rand()*3,seed:rand()*997});
 
 let worldMin=10*60+10;               /* 10:10 — the classic watch pose */
-function buildDynamic(t){
+/* pedestrians — seeded small inked figures, advanced by stepPeds() */
+const PEDL=[];
+const pedRand=mulberry(SEED+131);
+function addPed(o){
+  PEDL.push(Object.assign({phase:pedRand()*TAU,seed:pedRand()*997,h:1.75+pedRand()*0.35},o));
+}
+/* boulevard strollers — straight down the road, |x|>=1.4, clear of the near band */
+[[-2.4,118,-1],[2.2,112,1],[-2.0,95,1],[2.4,76,-1],[-3.0,58,-1],[3.0,48,1],[-2.2,40,1]]
+  .forEach(([x,z,dir])=>addPed({kind:'stroller',x,z,dir,zMin:38,zMax:118,speed:0.40+pedRand()*0.16}));
+/* bridge walkers — cross the deck corridor, clear of the camera lane */
+addPed({kind:'walker',x:-1.2,z:58,dir:1,zMin:54,zMax:74,speed:0.50+pedRand()*0.14});
+addPed({kind:'walker',x:1.2,z:72,dir:-1,zMin:54,zMax:74,speed:0.44+pedRand()*0.14});
+/* piazza wanderers — orbit the fountain, outside the basin radius */
+addPed({kind:'wander',r:4.6+pedRand()*0.9,a:pedRand()*TAU,speed:0.38+pedRand()*0.06,dir:pedRand()<0.5?-1:1});
+addPed({kind:'wander',r:5.8+pedRand()*0.9,a:pedRand()*TAU,speed:0.40+pedRand()*0.06,dir:pedRand()<0.5?-1:1});
+addPed({kind:'wander',r:7.2+pedRand()*0.8,a:pedRand()*TAU,speed:0.42+pedRand()*0.06,dir:pedRand()<0.5?-1:1});
+/* idlers — fixed spots by the props, no leg swing */
+addPed({kind:'idler',x:-10.6,z:6.5,speed:0});
+addPed({kind:'idler',x:-9.0,z:-3.1,speed:0});
+addPed({kind:'idler',x:3.4,z:2.6,speed:0});
+function stepPeds(dt){
+  for(const p of PEDL){
+    p.phase+=dt*(p.kind==='idler'?1.2:2.6+p.speed*3.0);
+    if(p.kind==='stroller'||p.kind==='walker'){
+      p.z+=p.dir*p.speed*dt;
+      if(p.z>p.zMax||p.z<p.zMin){p.dir*=-1;p.z=clamp(p.z,p.zMin,p.zMax);}
+    }else if(p.kind==='wander'){
+      p.a+=p.dir*p.speed*dt/p.r;
+      p.x=Math.cos(p.a)*p.r;p.z=Math.sin(p.a)*p.r;
+    }
+  }
+}
+function buildDynamic(t,rain){
   dyn.length=0;
   /* clock hands on the tower face */
   {
@@ -771,6 +814,48 @@ function buildDynamic(t){
     const f=0.32*Math.sin(t*b.fs+b.seed);
     dseg([x-tx*0.5+f*0.2,y-f,z-tz*0.5],[x,y+f*0.4,z],b.seed,1);
     dseg([x,y+f*0.4,z],[x+tx*0.5+f*0.2,y-f,z+tz*0.5],b.seed+1,1);
+  }
+  /* rain ripples — concentric rings on the bridge deck while it rains */
+  if(rain>0.05){
+    for(let k=0;k<8;k++){
+      const cx=-2.2+h3(k,29,7)*4.4;
+      const cz=51.5+h3(k,13,3)*24.5;
+      const phase=(t*0.55+k*0.31+h3(k,7,0))%1;
+      const rr=0.16+phase*0.98;
+      const y=bridgeH(cz)+0.955,a0=h3(k,19,0)*TAU;
+      for(let i=0;i<9;i++){
+        const b0=a0+i/9*TAU,b1=a0+(i+1)/9*TAU;
+        dseg([cx+Math.cos(b0)*rr,y,cz+Math.sin(b0)*rr],[cx+Math.cos(b1)*rr,y,cz+Math.sin(b1)*rr],99+k*17+i,0);
+      }
+    }
+  }
+  /* people — seeded small figures with gait-driven legs */
+  for(const p of PEDL){
+    const gy=groundH(p.x,p.z);
+    const h=p.h;
+    const sw=(p.kind==='idler')?0:Math.sin(p.phase);
+    const headBob=(p.kind==='idler')?0.02*Math.sin(t*1.1+p.seed):0.05*Math.abs(Math.sin(p.phase));
+    const sway=(p.kind==='idler')?0.03*Math.sin(t*0.7+p.seed):0;
+    let fx,fz;
+    if(p.kind==='stroller'||p.kind==='walker'){fx=0;fz=p.dir;}
+    else if(p.kind==='wander'){fx=-Math.sin(p.a)*p.dir;fz=Math.cos(p.a)*p.dir;}
+    else{const d=Math.hypot(p.x,p.z)||1;fx=-p.x/d;fz=-p.z/d;}
+    const fw=Math.hypot(fx,fz)||1, fwZ=fz/fw;
+    const lx=-fz,lz=fx;                     /* lateral (90 deg from facing) */
+    const x=p.x+lx*sway, z=p.z+lz*sway;
+    const hipY=gy+0.42*h, shY=gy+0.78*h;
+    dseg([x,hipY,z],[x,shY,z],p.seed,1);
+    const hr=0.12*h,hy=gy+0.88*h+headBob;
+    const dia=(ang,r)=>[x+Math.cos(ang)*r,hy+Math.sin(ang)*r,z];
+    for(let i=0;i<4;i++){
+      const a0=i/4*TAU+Math.PI/4,a1=(i+1)/4*TAU+Math.PI/4;
+      dseg(dia(a0,hr),dia(a1,hr),p.seed+1+i,1);
+    }
+    const swA=(p.kind==='idler')?0.15*Math.sin(p.phase+Math.PI):Math.sin(p.phase+Math.PI);
+    dseg([x,shY-0.03*h,z],[x+lx*0.19,shY-0.44*h,z+fwZ*swA*0.26],p.seed+7,1);
+    dseg([x,shY-0.03*h,z],[x-lx*0.19,shY-0.44*h,z-fwZ*swA*0.26],p.seed+8,1);
+    dseg([x,hipY,z],[x+lx*0.13,gy+0.06*h,z+fwZ*sw*0.34],p.seed+9,1);
+    dseg([x,hipY,z],[x-lx*0.13,gy+0.06*h,z-fwZ*sw*0.34],p.seed+10,1);
   }
 }
 const dynBuf=gl.createBuffer();
@@ -943,7 +1028,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 /* ============================================================
    AUDIO — synthesized: footfalls, bells, birds, canal hush
    ============================================================ */
-let AC=null,master=null,hushGain=null,footT=0,birdT=3,bellT=45;
+let AC=null,master=null,hushGain=null,footT=0,birdT=3,lastQuarter=Math.floor(worldMin/15);
 function audioUnlock(){
   if(AC||qs.get('quiet')==='1')return;
   try{
@@ -991,7 +1076,7 @@ function chirp(){
 /* ============================================================
    RENDER LOOP
    ============================================================ */
-let frames=0,tPrev=performance.now(),tSec=0;
+let frames=0,tPrev=performance.now(),tSec=0,jitS=0;
 function frame(now){
   const dt=Math.min(0.05,(now-tPrev)/1000);tPrev=now;tSec+=dt;
   frames++;
@@ -1000,16 +1085,21 @@ function frame(now){
   /* walk */
   if(attract)stepAttract(dt);else stepWalk(dt);
   applyMove(dt);
+  stepPeds(dt);
+  const rain=0.5*(1-Math.cos(tSec*Math.PI/45));
+  const jitT=clamp(CAM.speed/2.4,0,1);
+  jitS+=(jitT-jitS)*Math.min(1,dt*3.0);
   /* audio ambience */
   if(AC){
     if(hushGain)hushGain.gain.value=Math.pow(clamp(1-Math.abs(CAM.z-CANALC)/28,0,1),2)*0.10+0.012;
     const stepGap=clamp(0.62-CAM.speed*0.12,0.30,0.62);
     if(CAM.speed>0.25&&tSec-footT>stepGap){footT=tSec;footstep();}
     birdT-=dt;if(birdT<=0){birdT=2.5+Math.random()*4.5;chirp();}
-    bellT-=dt;if(bellT<=0){bellT=50+Math.random()*40;bell(659,0,0.10);}
+    const qTick=Math.floor(worldMin/15);
+    if(qTick!==lastQuarter){lastQuarter=qTick;bell(659,0,0.10);}
   }
   resizeGL();
-  buildDynamic(tSec);
+  buildDynamic(tSec,rain);
   /* ---- pass 1: scene ---- */
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
   gl.viewport(0,0,fW,fH);
@@ -1046,6 +1136,7 @@ function frame(now){
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texCol);gl.uniform1i(U.cCol,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texData);gl.uniform1i(U.cData,1);
   gl.uniform2f(U.cRes,fW,fH);gl.uniform1f(U.cT,tSec);gl.uniform1f(U.cBoil,boil%997);gl.uniform3fv(U.cSun,SUN);
+  gl.uniform1f(U.cRain,rain);gl.uniform1f(U.cJit,jitS);
   gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);
