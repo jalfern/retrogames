@@ -5,7 +5,9 @@ world is a fixed **224×256** grid (the original's rotated-panel resolution),
 integer-scaled to the canvas with smoothing off, fixed 60 Hz timestep. The
 overlay palette is honored: red score zone + red top row + red saucer, green
 base line, cyan spare cannons, everything else white on black; the descending
-four-tone march accelerates as the fleet shrinks. Enemy bombs draw as the
+four-tone march accelerates as the fleet shrinks. The formation's pose toggles
+per march **step** (`marchEvents` parity — the same clock the march tone rides),
+so the waddle stays one gesture per step at every march speed (#5489). Enemy bombs draw as the
 cabinet's chunky animated squiggles (two 3×5 zigzag frames wiggling on the
 tick clock) around their untouched 1×4 sim box (#5262) — never the player's
 clean line, so a bomb can't be mistaken for a second shot.
