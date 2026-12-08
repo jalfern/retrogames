@@ -196,6 +196,11 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   old town in boiling pen-and-ink line art on paper: hatched sky, lit windows,
   lamp halos, plaza fountains, a church tower ahead the whole walk, scatter-on-tap
   pigeons and synthesized footsteps (Qwen4 model-trial build), below.
+- `citysketch-qwen4.html` — CITY SKETCH, a slow daytime walk down a boulevard drawn
+  as a living ink page: software-3D Canvas 2D (view transform, near-clip, painter
+  sort), hatched facades with awnings and smoking chimneys, a cobbled street that
+  grids under the camera, perch/scatter pigeons, an octagonal monument and a church
+  rose window at the far end, synthesized bell and cooing (Qwen4 model-trial build), below.
 - `cranes.html` — ORIZURU, interactive 3D origami crane workshop with living
   fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
 - `koi-neon.html` — NISHIKIGOI, living Shin-Hanga woodblock koi pond with 2D wave PDE
@@ -730,3 +735,29 @@ camera can actually see the water) — canal-level rings under the deck never re
 boulevard. Bells are quarter-turn on the tower's actual game clock (`floor(worldMin/15)`)
 rather than a random 50-90 s timer, and the hatch pressure walks with speed. Not done:
 time-of-day sun lerp (would fake agreement with the tower clock) and enterable props.
+
+## citysketch-qwen4.html engine notes (#5445 — CITY SKETCH)
+
+A daytime counterpart to the dusk walk: the same boiling-ink language on a brighter
+paper, but the geometry is a true 3D software renderer in plain Canvas 2D — view
+transform (`viewOf`), near-plane polygon clip (NEAR 0.32), backface cull by world
+normal vs centroid-to-camera, painter sort by mean view depth. Hidden lines come from
+opaque paper-colour fills; shade from sun-driven hatch spacing; geometry past
+GHOST_Z 95 m ghosts as underdrawing (alpha floor 0.14) so the boulevard end reads as
+a sketch, not a render. The street bed is segmented every 24 m and the cobbles are
+screen-space ink lines (courses every 3 m + staggered uprights) so the near foreground
+keeps its grid instead of blank paper; landmarks (monument, church rose) carry an
+`lm` flag that exempts them from the FAR 155 m broad-phase cull.
+Life: 16 pigeons with a perch/scatter/glide state machine (tap scatters within 60 m),
+clouds, birds, chimney smoke, and a synthesized city — hum, footsteps keyed to stride,
+wing flaps, cooing, a church bell every ~24 s. Walk is auto-paced at 2.1 m/s with a
+paper-fade wrap at 432 m; drag looks, hold stops, tap scatters.
+`window.__citysketchTest` exposes ready, frames, start, dbg (cloud/bird screen
+positions), pose/setPose, setSpeed, hold, look, tap, pigeons, mute, ink.
+Verified by `npm run citysketchqwen4check` (17 gates: demo law — self-contained,
+indexed, inventoried, honest credit, absent from the arcade registry; DEV hook
+ready + frames advancing; ink-on-paper fraction at 1280×720 and 390×844 with no
+blank bottom band (the cobbled street must ink the lower quarter of the frame);
+walk advances and hold stops it; look pans; tap scatters pigeons; zero page
+errors on both viewports).
+Credits card `assist: 'solo'`.
