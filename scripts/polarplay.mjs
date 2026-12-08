@@ -164,6 +164,28 @@ await wait(300)
         return lit
     })
     r.check('the fleet is drawn on the board', fleet > 60, `${fleet} px`)
+    // #5544 art pass: the fleet was flat fills; now every hull is faceted. Grade
+    // the PAINT over the fleet region, not one dart's window (a dart mid-entry
+    // sits off the top of the canvas and would sample sky): the lit and shadow
+    // facet tones exist in no other painter, so this fails on a flat hull and
+    // passes on a faceted one. Both polarity families count.
+    const facets = await page.evaluate(() => {
+        const g = document.querySelector('canvas[data-polar-stage]').getContext('2d')
+        const d = g.getImageData(0, 20, 224, 160).data
+        const T = [
+            [230, 247, 255], [127, 176, 214], // L lit / L shade
+            [238, 174, 255], [160, 79, 201], // D lit / D shade
+        ]
+        let lit = 0, shade = 0
+        for (let i = 0; i < d.length; i += 4) {
+            for (let k = 0; k < 4; k++) {
+                if (d[i] === T[k][0] && d[i + 1] === T[k][1] && d[i + 2] === T[k][2]) { if (k === 0 || k === 2) lit++; else shade++ }
+            }
+        }
+        return { lit, shade }
+    })
+    r.check('the fleet is PAINTED faceted — lit and shadow facet tones on the board (#5544)',
+        facets.lit >= 16 && facets.shade >= 16, `lit=${facets.lit} shade=${facets.shade}`)
 }
 
 // ---- absorb / death chain in the browser ----

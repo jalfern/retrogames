@@ -155,18 +155,48 @@ const PolarityGame = () => {
         }
 
         // ---------------------------------------------------------------- paint ----
+        // #5544 art pass: the fleet was the last flat-fill layer on the board —
+        // one polygon in a single tone plus one blinking pixel, while sky, bolts
+        // and the player hull all carry layered fills (ART.md rule 3). Now each
+        // hull is faceted like the era's sprites: a shadow half, a lit half, a
+        // pulsing canopy and an engine glow trailing the travel axis, and the
+        // wings spread on a two-frame clock (rule 2). Renderer-only — the sim
+        // never sees the painter, so every hitbox stays exactly where it was.
+        const FACET = {
+            L: { base: '#cfeaff', lit: '#e6f7ff', shade: '#7fb0d6', glow: '#9fe8ff', canopy: '#ffffff' },
+            D: { base: '#d878ff', lit: '#eeaeff', shade: '#a04fc9', glow: '#e879ff', canopy: '#ffd9ff' },
+        }
         const drawDart = (x, y, c, f) => {
-            ctx.fillStyle = c === 'L' ? '#cfeaff' : '#d878ff'
-            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + 6, y - 6); ctx.lineTo(x, y - 2); ctx.lineTo(x - 6, y - 6); ctx.closePath(); ctx.fill()
-            if (f % 14 < 7) { ctx.fillStyle = c === 'L' ? '#ffffff' : '#ffd9ff'; ctx.fillRect(x - 1, y - 4, 2, 3) }
+            const P = FACET[c]
+            const w = 6 + (f % 16 < 8 ? 0 : 1) // two-frame wing spread
+            ctx.fillStyle = P.base
+            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = P.shade // shadow half: nose-to-notch on the right wing
+            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = P.lit // lit half: the left wing catches the light
+            ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = f % 14 < 7 ? P.canopy : P.shade // canopy pulse, two frames
+            ctx.fillRect(x - 1, y - 4, 2, 3)
+            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails above the notch
+            ctx.fillRect(x - 1, y - 8, 2, 2)
         }
         const drawWeaver = (x, y, c, f) => {
-            ctx.fillStyle = c === 'L' ? '#9fdcff' : '#b95dff'
-            ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill()
+            const P = FACET[c]
+            const w = 8 + (f % 20 < 10 ? 0 : 1) // two-frame wing pulse on the long axis
+            ctx.fillStyle = P.base
+            ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + w, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - w, y); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = P.lit // upper facet lit, lower facet in shadow
+            ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + w, y); ctx.lineTo(x - w, y); ctx.closePath(); ctx.fill()
+            ctx.fillStyle = P.shade
+            ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y + 8); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill()
             ctx.fillStyle = c === 'L' ? '#173a5e' : '#31104f'
             ctx.fillRect(x - 3, y - 3, 6, 6)
+            ctx.fillStyle = P.lit // cockpit rim catches the light on its top edge
+            ctx.fillRect(x - 3, y - 3, 6, 1)
             ctx.fillStyle = f % 20 < 10 ? '#ffdf6e' : '#ff8a5c'
             ctx.fillRect(x - 1, y + 7, 2, 3)
+            ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow under the tail flame
+            ctx.fillRect(x - 1, y + 10, 2, 2)
         }
         const drawCore = (e, f) => {
             const { x, y } = e
