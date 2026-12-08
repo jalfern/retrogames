@@ -102,7 +102,9 @@ if (MUTI > -1 && !MUT) {
         'bitemute',
         'darekickflat', 'darekickuncap', 'darekicklie', 'darekickmaxv',
         'kicktailloose', 'kicksuffixbank', 'kicktimerneglect', 'kickprefixten', 'kickclearghost',
-        'speedplaydead', 'speedplayvanish', 'speedplayflat', 'speedplayghost', 'speedplaylie']
+        'speedplaydead', 'speedplayvanish', 'speedplayflat', 'speedplayghost', 'speedplaylie',
+        'combnohot', 'tickalways', 'paidpending', 'groanmute157',
+        'kissflat', 'kissdeaf', 'holdstale', 'proxmute', 'edgeflat', 'cardblind', 'glowghost']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -17354,7 +17356,7 @@ const WORDS62 = {
     const peakRide153 = Math.round(Math.min(1, 0.9) * E153(DE153.ay + 0.02))
     const peakFreeze153 = Math.round(Math.min(1, 1.0 / 1.15) * E153(DE153.ay))
 
-    ok('#3941 slice 153 source and site — THE SIMMER NAMES ITS KITCHEN: sim.js defines dareSrcOf ONCE with the full ladder — the dead-kitchen floor (rw AND sw ≤ 0.001 → \'\'), the outright wins (rw ≤ 0.001 → \'STALL\', sw ≤ 0.001 → \'RAIL\'), the max(0.15, 25%) deadband (→ \'BOTH\') and the hotter-one verdict — each literal standing exactly once; the state init carries `dareRailDwell: 0, dareStallDwell: 0` once and `dareFlashSrc: \'\'` once; BOTH steel meters feed their OWN kitchen — the stall feed exactly once after the stall tell line, the rail feed exactly once after the grind tell line (one purse, two stoves, in that order); the burn discipline stands at THREE zero-pairs `s.dareRailDwell = 0; s.dareStallDwell = 0`, each the line AFTER its `s.darePeak = 0` + `s.dareSizzle = 0` pair (kit, crash, landing); the cash stamps the name ONCE (`s.dareFlashSrc = dareSrcOf(s)`, the line after `s.dareFlashT = 1.2`) and the wire trio speaks ONCE each (`dareSimmer: simmerPts(s)`, `dareDwell: s.dareSizzle || 0`, `dareSrc: dareSrcOf(s)`); the cabinet grows the chip and the card — `data-q="simmer-chip"`, `data-q="hunt-card"`, `data-q="flash"` once each, the cap voice `SIMMER CAPPED +100` once beside the ticking `SIMMER ${sm153}/100`, the chirp `playSweep(660, 990, 0.12, \'triangle\', 0.05)` once, the flash\'s name read twice — the guard and the voice, both on the flash slot\'s one line (`sim.dareFlashSrc` × 2), the card texts `THE HUNT` and `THE DECKEDGE · LIP PAY 1.9` once each (THE DECKEDGE exactly twice file-wide — the card and the suffix), `let huntPrevV = -1` once, the card arm `huntCardT = 3.5` once on the style edge, and the huntBitten latch once. RUN_V stays 12 (additive, old packs read undefined → 0 / \'\')',
+    ok('#3941 slice 153 source and site — THE SIMMER NAMES ITS KITCHEN: sim.js defines dareSrcOf ONCE with the full ladder — the dead-kitchen floor (rw AND sw ≤ 0.001 → \'\'), the outright wins (rw ≤ 0.001 → \'STALL\', sw ≤ 0.001 → \'RAIL\'), the max(0.15, 25%) deadband (→ \'BOTH\') and the hotter-one verdict — each literal standing exactly once; the state init carries `dareRailDwell: 0, dareStallDwell: 0` once and `dareFlashSrc: \'\'` once; BOTH steel meters feed their OWN kitchen — the stall feed exactly once after the stall tell line, the rail feed exactly once after the grind tell line (one purse, two stoves, in that order); the burn discipline stands at THREE zero-pairs `s.dareRailDwell = 0; s.dareStallDwell = 0`, each the line AFTER its `s.darePeak = 0` + `s.dareSizzle = 0` pair (kit, crash, landing); the cash stamps the name ONCE (`s.dareFlashSrc = dareSrcOf(s)`, the line after `s.dareFlashT = 1.2`) and the wire trio speaks ONCE each (`dareSimmer: simmerPts(s)`, `dareDwell: s.dareSizzle || 0`, `dareSrc: dareSrcOf(s)`); the cabinet grows the chip and the card — `data-q="simmer-chip"`, `data-q="hunt-card"`, `data-q="flash"` once each, the cap voice `SIMMER CAPPED +100` once beside the ticking `SIMMER ${sm153}/100`, the chirp `playSweep(660, 990, 0.12, \'triangle\', 0.05)` once, the flash\'s name read twice — the guard and the voice, both on the flash slot\'s one line (`sim.dareFlashSrc` × 2), the card texts `THE HUNT` once and `THE DECKEDGE · LIP PAY 1.9` twice (the card, plus the slice-159 coach-card nudge — THE DECKEDGE exactly three times file-wide: card, suffix, nudge), `let huntPrevV = -1` once, the card arm `huntCardT = 3.5` once on the style edge, and the huntBitten latch once. RUN_V stays 12 (additive, old packs read undefined → 0 / \'\')',
         simSrc153 === simRaw153
         && (simRaw153.match(/function dareSrcOf\(s\) \{/g) || []).length === 1
         && (simRaw153.match(/if \(rw <= 0\.001 && sw <= 0\.001\) return ''/g) || []).length === 1
@@ -17386,8 +17388,8 @@ const WORDS62 = {
         && (cabRaw153.match(/playSweep\(660, 990, 0\.12, 'triangle', 0\.05\)/g) || []).length === 1
         && (cabRaw153.match(/sim\.dareFlashSrc/g) || []).length === 2
         && (cabRaw153.match(/THE HUNT/g) || []).length === 1
-        && (cabRaw153.match(/THE DECKEDGE · LIP PAY 1\.9/g) || []).length === 1
-        && (cabRaw153.match(/THE DECKEDGE/g) || []).length === 2
+        && (cabRaw153.match(/THE DECKEDGE · LIP PAY 1\.9/g) || []).length === 2
+        && (cabRaw153.match(/THE DECKEDGE/g) || []).length === 3
         && (cabRaw153.match(/let huntPrevV = -1/g) || []).length === 1
         && (cabRaw153.match(/huntCardT = 3\.5/g) || []).length === 1
         && (cabRaw153.match(/if \(attractV === 12\) \{ if \(sim\.grind\) huntBitten = true \} else huntBitten = false/g) || []).length === 1
@@ -17973,6 +17975,77 @@ const WORDS62 = {
         && iPlay158 > 0 && iPlay158 < iChip158 && iChip158 < iReplay158
         && (cabMut158.match(/hud\.speedPlay\.current\.textContent/g) || []).length === 2
         && (cabMut158.match(/hud\.speedPlay\.current\.style\.opacity/g) || []).length === 2)
+}
+
+// ── #3941 slice 159 — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS (#5556) ──
+// Three cabinet-local tells, all presentation: sim.js stays byte-identical and
+// the wire is the only author. (1) THE KISS: peakHold159 mirrors the sim's
+// darePeak off the wire's riskTell (max per ride, cleared on the sim's exact
+// zero shape — grounded, tell 0, dare 0); a bank whose hold topped the FIXED
+// tier KISS_T159 (88 — deckedge-only by construction: the deckedge tell caps
+// at 90, roof ~77, ledge 22, plaza 0) answers the dare chord with one C7
+// octave tone and lights the flash's green third with an additive white
+// textShadow for the sim's own 1.2 s window. Plain banks pay silent.
+// (2) THE EDGE HEATS: the bite coach chip's border/boxShadow ramps with the
+// LIVE tell (st., play-only) so the chip itself warns before the groan does;
+// every non-bite frame and both exits reset flat. (3) THE PROXIMITY TICK: one
+// 220 Hz blip per approach inside the quiet-rise band (PROX_T159 30 ..
+// TELL_WARN 40) — a groan-style latch re-armed only after a full drop under
+// half the band, so a hold never re-fires. RUN_V stays 12. ──
+{
+    const simRaw159 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw159 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut159 = MUT === 'kissflat'
+        ? cabRaw159.replace('peakHold159 >= KISS_T159) { AC', 'peakHold159 >= 0) { AC')
+        : MUT === 'kissdeaf'
+            ? cabRaw159.replace('AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14)', 'AC.playTone(660, 0.12, \'square\', 0.05 * vs, 0.14)')
+            : MUT === 'holdstale'
+                ? cabRaw159.replace('if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0', 'if (false) peakHold159 = 0')
+                : MUT === 'proxmute'
+                    ? cabRaw159.replace('AC.playTone(220, 0.05, \'sine\', 0.02)', 'AC.playTone(220, 0.05, \'sine\', 0)')
+                    : MUT === 'edgeflat'
+                        ? cabRaw159.replace('const heat159 = Math.min(1, (st.riskTell || 0) / TELL_WARN)', 'const heat159 = 0')
+                        : MUT === 'cardblind'
+                            ? cabRaw159.replace('THE DECKEDGE · LIP PAY 1.9 — HUNT IT', 'THE DECKEDGE')
+                            : MUT === 'glowghost'
+                                ? cabRaw159.replace('dk && flashT159 > 0', 'false')
+                                : cabRaw159
+    const n159 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 159 source and site — THE PEAK TIER KISSES, THE EDGE HEATS, THE RISE TICKS: the tier is one fixed constant (`const KISS_T159 = 88` once — deckedge-only by construction, the wire caps at 90) and the band one (`const PROX_T159 = 30` once); the hold mirrors the wire (`if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0` once) and clears on the sim\'s exact zero shape — the FULL line `if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0` once (the substring alone would survive a stale hold); the kiss voice rides INSIDE the dare arm\'s n > 0 guard (`if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, \'square\', 0.05 * vs, 0.14); kisses159 += 1 }` once — slice-150\'s law pins the arm head, the append never touches it) and the glow arm reads the SAME constant (`if (peakHold159 >= KISS_T159) flashT159 = 1.2` once — pinned by the line, not the event name: the markBeat chain also contains startsWith(\'dare:\')); the flash wears the glow additively (`hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})`` once — alpha 0.75·t peaks 0.9, never over 1; the color line stands byte-identical, TEXT untouched), the glow clock decays on the cabinet\'s own pdt84 (`if (flashT159 > 0) flashT159 -= pdt84` once) and retires with the screen (`flashT159 = 0` twice — the declaration and the exit); the edge heats on the LIVE wire (`const heat159 = Math.min(1, (st.riskTell || 0) / TELL_WARN)` once — st. not vst., play-only) with the ramp pair `rgba(255,209,102,${(0.25 + 0.75 * heat159).toFixed(3)})` + `0 0 ${Math.round(8 * heat159)}px` once each (the ramp keeps the tell\'s own ordering — α ≈ 0.68 at tell 23 (bal 0.3) under α ≈ 0.98 at tell 39 (bal 0.5); sealed in rgba so the #ffd166 count never moves) and flat-resets at both non-bite sites; the proximity tick is a latch, not a timer (`if ((vst.riskTell || 0) <= PROX_T159 / 2) proxArmed159 = true` once, `else if (proxArmed159 && (vst.riskTell || 0) >= PROX_T159 && (vst.riskTell || 0) < TELL_WARN) {` once, the blip `AC.playTone(220, 0.05, \'sine\', 0.02)` once with its counter `proxTicks159 += 1` once (the slice-149 groan/re-arm strings keep their counts, the tick reads the wire and duplicates no voice); the card names the prize (`data-q="coach-hunt"` once, `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` once — THE HUNT stays once, the nudge says HUNT IT) and the QA hook drains BOTH counters (`kissVoices: () => { const out = { kisses: kisses159, proxTicks: proxTicks159 }; kisses159 = 0; proxTicks159 = 0; return out },` once); the locals declare before sound() (`let peakHold159 = 0`, `let kisses159 = 0`, `let proxTicks159 = 0`, `let flashT159 = 0`, `let proxArmed159 = true` once each); RUN_V stays 12 (additive, old packs read undefined → 0 / false)',
+        n159(cabMut159, 'const KISS_T159 = 88') === 1
+        && n159(cabMut159, 'const PROX_T159 = 30') === 1
+        && n159(cabMut159, 'let peakHold159 = 0') === 1
+        && n159(cabMut159, 'let kisses159 = 0') === 1
+        && n159(cabMut159, 'let flashT159 = 0') === 1
+        && n159(cabMut159, 'let proxArmed159 = true') === 1
+        && n159(cabMut159, 'if ((vst.riskTell || 0) > peakHold159) peakHold159 = vst.riskTell || 0') === 1
+        && n159(cabMut159, 'if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) peakHold159 = 0') === 1
+        && n159(cabMut159, "if (peakHold159 >= KISS_T159) { AC.playTone(2093, 0.12, 'square', 0.05 * vs, 0.14); kisses159 += 1 }") === 1
+        && n159(cabMut159, 'if (peakHold159 >= KISS_T159) flashT159 = 1.2') === 1
+        && n159(cabMut159, 'hud.flash.current.style.textShadow = dk && flashT159 > 0 ? `0 0 ${Math.round(10 + 14 * flashT159)}px rgba(255,255,255,${(0.75 * flashT159).toFixed(3)})`') === 1
+        && n159(cabMut159, "hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''") === 1
+        && n159(cabMut159, 'if (flashT159 > 0) flashT159 -= pdt84') === 1
+        && n159(cabMut159, 'flashT159 = 0') === 2
+        && n159(cabMut159, 'const heat159 = Math.min(1, (st.riskTell || 0) / TELL_WARN)') === 1
+        && n159(cabMut159, 'el.style.borderColor = `rgba(255,209,102,${(0.25 + 0.75 * heat159).toFixed(3)})`') === 1
+        && n159(cabMut159, 'el.style.boxShadow = `0 0 ${Math.round(8 * heat159)}px rgba(255,209,102,${(0.5 * heat159).toFixed(3)})`') === 1
+        && n159(cabMut159, 'if ((vst.riskTell || 0) <= PROX_T159 / 2) proxArmed159 = true') === 1
+        && n159(cabMut159, 'else if (proxArmed159 && (vst.riskTell || 0) >= PROX_T159 && (vst.riskTell || 0) < TELL_WARN) {') === 1
+        && n159(cabMut159, "AC.playTone(220, 0.05, 'sine', 0.02)") === 1
+        && n159(cabMut159, 'let proxTicks159 = 0') === 1
+        && n159(cabMut159, 'proxTicks159 += 1') === 1
+        && n159(cabMut159, 'data-q="coach-hunt"') === 1
+        && n159(cabMut159, 'THE DECKEDGE · LIP PAY 1.9 — HUNT IT') === 1
+        && n159(cabMut159, 'kissVoices: () => { const out = { kisses: kisses159, proxTicks: proxTicks159 }; kisses159 = 0; proxTicks159 = 0; return out },') === 1
+        && n159(cabMut159, '>= TELL_WARN && tellArmed') === 1
+        && n159(cabMut159, '<= TELL_WARN / 2) tellArmed = true') === 1)
+
+    ok('#3941 slice 159 presentation by construction — sim.js never hears about the tier (no peakHold159/kisses159/flashT159/proxArmed159/KISS_T159/PROX_T159/heat159 locals, no kissVoices hook — the sim\'s darePeak and dareFlashT are the ONLY authors), the cabinet MIRRORS the peak and never authorises it (not one `s.darePeak` write in the cab — the mirror reads the wire, the sim owns the private), the kiss rides the event loop\'s own frame order (sound() and the glow arm read the hold the fan block clears AFTER them), the glow is additive (the flash color line byte-identical, textShadow cleared on every non-tier frame), the edge ramp reads the LIVE wire (st. — replay\'s rst can never heat a chip that is not on screen), the replay stays silent by construction (stepReplay empties tickEvents — no voice, no glow, no counter; the hold block harmlessly mirrors), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide (slice-151\'s slot, untouched)',
+        !/peakHold159|kisses159|flashT159|proxArmed159|KISS_T159|PROX_T159|heat159|kissVoices/.test(simRaw159)
+        && n159(cabMut159, 's.darePeak') === 0
+        && RUN_V === 12
+        && n159(cabMut159, '#6bff5e') === 1)
 }
 
 if (MUT) {

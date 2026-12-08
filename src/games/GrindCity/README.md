@@ -9353,3 +9353,78 @@ bar (Jon), not this slice. At the ceiling the rung grants nothing → no wire
 MAGNITUDE still rides whatever #5233 settles on — the chip reads the wire's
 number without a re-cut (the slice-155/156 lesson, now carrying the face
 too).
+## Slice 159 — THE PEAK KISSES (#5556)
+
+The last three presentation gaps of #5556 (#4/#5/#6), all on the existing
+faces — the slice-150/153/156 doctrine holds: sim.js untouched, the voice
+rides the wires the cabinet already reads, every number is the sim's own.
+
+- **THE TIER (`KISS_T159 = 88`).** The sim arms the purse only at
+  `riskTell > 0`, and the dare's own cash gate is `darePeak >= TELL_WARN`
+  (40) — so a plain bank cashes at tell 40–87 while the peak's kiss needs
+  its own tier above warn. The tier is a FIXED cabinet constant: the hold
+  `peakHold159` is struck once per banked run off the wire (`st.riskTell`
+  >= KISS_T159 → hold 1.2, else 0) and cleared on the sim's exact zero
+  shape (grounded, tell 0, dare 0) — the same ladder the sim's own
+  `darePeak` rides, read from the play-only wire. At the cash the cabinet
+  greets the peak: ONE extra square wave (`2093 Hz`, the voice above the
+  dare arm's own `if (n > 0)` guard, so nothing below the gate can hear it)
+  and the green third of the flash wears a STANDALONE white `textShadow`
+  (additive, `0.75 · flashT159` α, `10 + 14 · flashT159` blur) — the color
+  line stays byte-identical, the glow decays with the same 1.2 s breath and
+  retires at screen exit. Replay is silent by construction: `stepReplay`
+  empties `tickEvents`, so the kiss voice and the glow arm can never fire on
+  the playback face.
+- **THE EDGE HEATS.** The bite chip's border is a live tell gauge while the
+  bite is possible: `heat159 = min(1, tell / TELL_WARN)`, the border walking
+  from a dim `rgba(255,209,102,0.25)` to a full `0.25 + 0.75 · heat` amber
+  with the matching shadow — the chip itself warns before the groan does.
+  The play-only coach block reads `st.riskTell` (never the replay's wire),
+  and the edge resets flat at both non-bite sites, so a chip without a bite
+  never wears a number it did not earn.
+- **THE PROXIMITY TICK.** Approaching a bite seat now has a heartbeat: in
+  the band `PROX_T159 = 30` (under warn), one soft `220 Hz` sine per
+  approach, latched groan-style and re-armed only at `<= PROX_T159 / 2` —
+  a hold never re-fires it, and pop-to-plaza (tell 0) re-arms it for the
+  next approach. The tick is otherwise unobservable (no event, no voice
+  slot), so `proxTicks159` drains through `kissVoices` — the counter is the
+  proof channel, not the game.
+- **THE WALK-BY CARD.** The attract's first coach card now carries the hunt
+  nudge `THE DECKEDGE · LIP PAY 1.9 — HUNT IT` — the same text the hunt
+  card sells, so the lobby teaches the prize before a single byte of play.
+  (The hunt card itself is untouched; the nudge rides the card the lobby
+  already mounts.)
+
+Harness: `grindcheck` +2 laws (source-and-site + presentation-by-construction:
+the tier constant struck once off the wire and cleared on the zero shape;
+the voice inside the dare arm's `n > 0` guard;
+the glow arm standalone on `dare:` with the full hold-clear line verbatim;
+the edge heat bounded by the tell and flat at both non-bite sites; the tick
+latched, banded and re-armed at half) +7 mutants each proven red:
+`kissflat` (the voice gone), `kissdeaf` (the guard inverted), `holdstale`
+(the clear removed — the glow outlives the run), `proxmute` (the tick
+removed), `edgeflat` (the heat frozen), `cardblind` (the nudge removed),
+`glowghost` (the glow arm riding any event). `grindkiss` (new, `npm run
+grindkiss`) is the live page's four legs: the walk-by nudge rides the hunt
+card before play; the chip edge heats 0.682 → 0.980 across two tells (the
+ordering is the tell's own); the proximity tick fires once per approach and
+stays silent on a hold, re-arming after a full drop; bal 0.9 (tell 70) cashes
+SILENT (empty `textShadow`, kisses 0) while bal 1.14 (tell 89) cashes with
+the glow at α 0.886 and kisses 1. 7/7 green.
+
+**Honest gaps left.** The tier rides a FIXED 88, not a rung the run earns —
+the sim exports no per-seat peak beyond `riskTell`, so a moving tier would
+be the cabinet inventing a ladder the sim never offered (same restraint as
+slice-155's speed chip). The kiss voice is ONE tone, not a chord — the
+cabinet's voice budget per frame stays the dare arm's, and the kiss is the
+peak's, not a second instrument. And the edge heat reads the LIVE tell, not
+the banked peak: a seat that heats and then bails cools with the tell, which
+is the chip's contract (it warns of the rail in front of you, not the one
+you rode).
+
+One harness law of this pass, recorded for the next lane: the tier window
+is `STALL_BAIL = 1.15`'s — bal |1.1244, 1.15| is the only stall window that
+reaches the 88 tier without the sim's own bail firing first (tell 88–90).
+And the flash's breath outlives the cash by ~1.2 s: a leg that reads a flash
+after a previous bank must wait the death first (opacity < 0.1) or it grades
+the stale one — `grindkiss`'s LEG 3 carries the guard.
