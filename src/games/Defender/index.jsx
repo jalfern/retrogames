@@ -441,7 +441,14 @@ const DefenderGame = () => {
         }
 
         const draw = () => {
-            ctx.fillStyle = 'black'
+            // #5509: a living sky — a deep gradient with a faint horizon haze,
+            // never flat black. Deterministic; no RNG touched.
+            const sky = ctx.createLinearGradient(0, 0, 0, viewHeight)
+            sky.addColorStop(0, '#01020b')
+            sky.addColorStop(0.45, '#060c1d')
+            sky.addColorStop(0.8, '#0e1f38')
+            sky.addColorStop(1, '#1a2e54')
+            ctx.fillStyle = sky
             ctx.fillRect(0, 0, viewWidth, viewHeight)
 
             const p = sim.player
@@ -452,17 +459,27 @@ const DefenderGame = () => {
             ctx.save()
             ctx.translate(-cameraX, 0)
 
-            // Stars: fixed on the planet, gentle twinkle.
-            ctx.fillStyle = 'white'
-            for (let i = 0; i < 120; i++) {
-                if ((tickN + i * 17) % 240 < 60) continue
-                const sx = (i * 137) % WORLD_WIDTH
-                const sy = (i * 53) % viewHeight
+            // Stars: fixed on the planet, multi-tone and multi-size, gently
+            // twinkling. Deterministic by index (no RNG) — the scatter repeats
+            // every screenful, which the eye reads as depth, not noise.
+            for (let i = 0; i < 420; i++) {
+                const sx = (i * 137.5) % WORLD_WIDTH
+                const sy = (i * 53.7) % viewHeight
+                const tier = i % 9 === 0 ? 2 : i % 4 === 0 ? 1 : 0
+                const size = tier === 2 ? 3.0 : tier === 1 ? 2.0 : 1.4
+                const base = tier === 2 ? 0.95 : tier === 1 ? 0.72 : 0.5
+                const col = tier === 2 ? '#fff3d6' : tier === 1 ? '#ffffff' : '#bcd4ff'
+                const twinkle = 0.55 + 0.45 * Math.sin(tickN * 0.07 + i * 1.71)
                 atSeam((off) => {
                     const x = sx + off
-                    if (x >= cameraX - 2 && x <= camR + 2) ctx.fillRect(x, sy, 2, 2)
+                    if (x >= cameraX - 3 && x <= camR + 3) {
+                        ctx.globalAlpha = base * twinkle
+                        ctx.fillStyle = col
+                        ctx.fillRect(x, sy, size, size)
+                    }
                 })
             }
+            ctx.globalAlpha = 1
 
             // Terrain wireframe, twice for the seam — #4699: drawn in color bands
             // (see TERRAIN_BANDS); #4704: each edge sits at a valley floor
@@ -480,6 +497,22 @@ const DefenderGame = () => {
                 })
             }
             const nPts = sim.terrain.length - 1
+            // #5509: a solid mass under the ridge — the band wireframe is the
+            // rim light, not the body. One path per seam copy, dark and cool,
+            // so the coloured bands read as glow along the ridge line.
+            atSeam((off) => {
+                ctx.beginPath()
+                for (let i = 0; i <= nPts; i++) {
+                    const x = i * 10 + off
+                    const y = sim.terrain[i]
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                }
+                ctx.lineTo(nPts * 10 + off, viewHeight)
+                ctx.lineTo(off, viewHeight)
+                ctx.closePath()
+                ctx.fillStyle = '#0a1120'
+                ctx.fill()
+            })
             atSeam((off) => {
                 for (let k = 0; k < bandRuns.length; k++) {
                     const r = bandRuns[k]

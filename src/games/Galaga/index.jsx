@@ -74,8 +74,10 @@ const GalagaGame = () => {
         // Sky: two parallax star layers (distant 1px slow-drift, near 2px fast) — original,
         // era palette: dim indigo far, bright ice near, each with its own twinkle phase.
         const stars = []
-        for (let i = 0; i < 34; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false })
-        for (let i = 0; i < 22; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, sp: 0.22 + Math.random() * 0.30, size: 2, phase: Math.random() * Math.PI * 2, near: true })
+        // Integer-snapped origins (#5515): fractional fillRect coords antialias in the
+        // 224x288 backing store, and the upscale smeared every star into a notched block.
+        for (let i = 0; i < 34; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false })
+        for (let i = 0; i < 22; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.22 + Math.random() * 0.30, size: 2, phase: Math.random() * Math.PI * 2, near: true })
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -272,11 +274,25 @@ const GalagaGame = () => {
                 ctx.fillStyle = grad
                 ctx.fillRect(nx - R, ny - R, 2 * R, 2 * R)
             }
+            // Hard pixel points (#5515): snapped coords, tight twinkle tiers so no star
+            // ever muddies to a half-lit block; near stars flare a 1px cross at peak.
             for (const s of stars) {
-                const y = (s.y + tk * s.sp) % H
-                const tw = 0.55 + 0.45 * Math.sin(tk * 0.12 + s.phase)
-                ctx.fillStyle = s.near ? `rgba(205,214,255,${tw})` : `rgba(148,156,236,${tw * 0.85})`
-                ctx.fillRect(s.x, y, s.size, s.size)
+                const y = Math.round((s.y + tk * s.sp) % H)
+                const x = s.x
+                const tw = s.near ? 0.5 + 0.5 * Math.sin(tk * 0.12 + s.phase)
+                                  : 0.35 + 0.5 * Math.sin(tk * 0.12 + s.phase)
+                if (s.near) {
+                    ctx.fillStyle = `rgba(205,214,255,${tw.toFixed(3)})`
+                    ctx.fillRect(x, y, s.size, s.size)
+                    if (tw > 0.88) {
+                        ctx.fillStyle = `rgba(205,214,255,${(tw * 0.45).toFixed(3)})`
+                        ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + s.size, y, 1, 1)
+                        ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
+                    }
+                } else {
+                    ctx.fillStyle = `rgba(148,156,236,${(tw * 0.85).toFixed(3)})`
+                    ctx.fillRect(x, y, 1, 1)
+                }
             }
             ctx.save(); ctx.translate(sx, sy)
             // tractor beams first (behind the fleet)

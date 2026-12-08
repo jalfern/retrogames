@@ -6,7 +6,8 @@
 // adds the eighth: the plant; slice 39 the ninth: the manual's spin ask; slice 43 the tenth:
 // the revert, live-only; slice 45 the eleventh + twelfth: the flip and its
 // double, live-only; slice 132 the thirteenth: the rung climb, live-only —
-// slice 133 taught it from the plate: the RUNG loop (v11) now rides the beat).
+// slice 133 taught it from the plate: the RUNG loop (v11) now rides the beat;
+// slice 153 the fourteenth: the dare cash-out, live-only).
 // Pure module: decides
 // from the VISIBLE state only
 // (stateOf shape + the cabinet-tracked airT and the sim's own manualT grace
@@ -62,6 +63,16 @@ export const HINTS = [
     // loop now (LOOP_EXTRA 11). It still never asks twice, and still no card
     // word: the climb stays a chip.
     { id: 'rung', text: 'HELD STEER CLIMBS — MANUAL 720!' },
+    // #3941 slice 153 — TEACH THE CASH-OUT. Slice 150 gave the park its dare
+    // economy and slice 151 its simmer, but nobody taught the purse: a
+    // first-time PLAYER grinds hot, sees the tell, and never learns the peak
+    // is CASH waiting on a clean landing (slice 152 fixed it for the bot's
+    // hunt only). The gate reads the wire's own pending number — st.dare > 0
+    // means a clean landing RIGHT NOW pays (read = commit: the chip speaks
+    // exactly while the money is pending, and the landing settles both).
+    // Live-only like revert and the flip family: no card word, no demo loop —
+    // the plaza never arms a dare, so no attract loop can honestly ride it.
+    { id: 'dare', text: 'HOT STEEL — LAND CLEAN, CASH IT' },
 ]
 
 const fin = (v) => Number.isFinite(v)
@@ -164,6 +175,19 @@ export function pickHint(st, flags) {
     // open face of a big air is the flip's to name.
     if (!f.flip && st.flipAsk === true) return 'flip'
     if (!f.dflip && st.dflipAsk === true) return 'dflip'
+    // #3941 slice 153 — TEACH THE CASH-OUT: the wire's own pending number is
+    // the gate (st.dare > 0 — stateOf speaks the cash a clean landing pays
+    // RIGHT NOW: peak × DARE_GAIN + the simmer so far). Read = commit at both
+    // ends: the chip opens the tick the money arms (the tell crosses TELL_WARN)
+    // and closes the tick the landing settles it — paid, slammed or kitted,
+    // the purse empties and the gate shuts with it. Placed LAST, slice-30
+    // doctrine: no beat that already had a chip loses one — the dare holds the
+    // air the flip family named (the pending cash outlives the exit that
+    // retires riskTell), and every earlier corridor keeps its seat. Earned-
+    // quiet on the PAID byte (cabinet wire: `dare:` retires the beat); an
+    // unpaid death (slam, kit save) leaves it unburned — the next hot ride
+    // re-arms. Live-only: the plaza never arms, so no loop can demo it.
+    if (!f.dare && fin(st.dare) && st.dare > 0) return 'dare'
     return null
 }
 
@@ -269,6 +293,6 @@ export function demoDone(seen) {
 export function validFlags(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1) return {}
     const out = {}
-    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'rung', 'flip', 'dflip', 'started']) if (raw[k] === 1) out[k] = 1
+    for (const k of ['pump', 'ollie', 'grab', 'manual', 'grind', 'spot', 'push', 'plant', 'revert', 'manspin', 'rung', 'flip', 'dflip', 'dare', 'started']) if (raw[k] === 1) out[k] = 1
     return out
 }

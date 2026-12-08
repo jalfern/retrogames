@@ -153,40 +153,28 @@ const DigDugGame = () => {
             return `rgb(${r},${g},${b})`
         }
         const drawDirt = () => {
+            // Flat sediment bands (#5510): the mass must read as one dug-able
+            // earth, not as beveled tile. Per-cell gradients, mortar seams and
+            // column shading turned the strata into a pool wall; the era read is
+            // flat saturated bands with sparse speckle grain and a crisp seam
+            // where one layer meets the next.
             for (let r = DIRT_TOP; r <= DIRT_BOT; r++) {
                 for (let c = 0; c < COLS; c++) {
                     if (!gs.dirt[r][c]) continue
                     const x = c * CELL, y = FIELD_Y0 + r * CELL
-                    const layer = layerOf(r)
-                    const depth = (r - DIRT_TOP) / (DIRT_BOT - DIRT_TOP)
-                    const base = LAYERS[layer]
-                    const grad = ctx.createLinearGradient(0, y, 0, y + CELL)
-                    grad.addColorStop(0, shade(base, 1.22))
-                    grad.addColorStop(0.55, base)
-                    grad.addColorStop(1, shade(base, 0.70))
-                    ctx.fillStyle = grad
+                    const base = LAYERS[layerOf(r)]
+                    ctx.fillStyle = base
                     ctx.fillRect(x, y, CELL, CELL)
-                    // deeper bands darken overall — reads as "digging down"
-                    ctx.fillStyle = `rgba(0,0,0,${(depth * 0.18).toFixed(3)})`
-                    ctx.fillRect(x, y, CELL, CELL)
-                    // mortar-like cell borders: dark seam up top, rim below
-                    ctx.fillStyle = 'rgba(0,0,0,0.28)'
-                    ctx.fillRect(x, y, CELL, 1)
-                    ctx.fillStyle = 'rgba(0,0,0,0.18)'
-                    ctx.fillRect(x, y + CELL - 1, CELL, 1)
-                    ctx.fillStyle = 'rgba(255,255,255,0.12)'
-                    ctx.fillRect(x, y + 1, 1, CELL - 2)
-                    ctx.fillStyle = 'rgba(0,0,0,0.14)'
-                    ctx.fillRect(x + CELL - 1, y + 1, 1, CELL - 2)
-                    // subtle vertical-column shading (odd columns slightly darker)
-                    if (c % 2 === 1) {
-                        ctx.fillStyle = 'rgba(0,0,0,0.06)'
-                        ctx.fillRect(x, y, CELL, CELL)
-                    }
-                    for (let i = 0; i < 4; i++) {
+                    // speckle grain: two shades of the stratum hue, deterministic
+                    for (let i = 0; i < 5; i++) {
                         const hh = hash2(c * 8 + i, r)
-                        ctx.fillStyle = hh & 1 ? 'rgba(0,0,0,0.20)' : 'rgba(255,255,255,0.10)'
-                        ctx.fillRect(x + (hh % (CELL - 2)), y + ((hh >> 4) % (CELL - 2)), 2, 1)
+                        ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
+                        ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >> 4) % (CELL - 1)), 1, 1)
+                    }
+                    // strata seam: one crisp dark line at each layer change
+                    if (r > DIRT_TOP && layerOf(r) !== layerOf(r - 1)) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.40)'
+                        ctx.fillRect(x, y, CELL, 1)
                     }
                 }
             }

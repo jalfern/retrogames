@@ -30,6 +30,7 @@ const url = opt(args, '--url', KEEP_URL_DEFAULT)
 const maxMs = +opt(args, '--max-ms', 20)
 
 const { LEVELS } = await import('../src/games/IronKeep/levels.js')
+const { SPRITE_META } = await import('../src/games/IronKeep/art.js')
 
 // --------------------------------------------------------------- geometry
 // A tile is walkable if it is floor, an unlocked door, or a locked door whose
@@ -124,6 +125,15 @@ for (let i = 0; i < LEVELS.length; i++) {
         bad.length ? bad.join('; ') : `${floor} tiles, keys {${[...have].join('') || 'none'}}`)
 }
 
+// --- enemy locomotion frames (ART.md bar 2, #5531): a closing enemy used to
+// slide in stand pose — the hound's single 'run' never cycled either. Every
+// enemy kind must declare alternating run frames in SPRITE_META.
+console.log('\n--- enemy walk cycle ---')
+for (const k of ['grunt', 'hound', 'mage', 'boss']) {
+    const f = SPRITE_META[k]?.frames || []
+    r.check(`${k} declares a run cycle`, f.includes('run0') && f.includes('run1'), `frames=${JSON.stringify(f)}`)
+}
+
 const page = await openGame(browser, { url, hook: '__keepTest' })
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
@@ -170,6 +180,8 @@ await r.check('audio engine outputs signal', peak > 0, `analyser peak ${peak}`)
 const art = await call('art')
 await r.check('art generated at runtime', art.sprites >= 20 && art.textures >= 10 && art.weapons === 3,
     `${art.sprites} sprites / ${art.textures} textures / ${art.weapons} guns`)
+await r.check('run frames actually alternate pixels', Object.values(art.runCycle).every(n => n > 5),
+    `run0-vs-run1 diff: ${JSON.stringify(art.runCycle)} (hound/mage stride only moves a few pixels — a decorative edit goes to 0)`)
 
 // 3b. Tap-fire regression (found by keyboard playtest): a keydown+keyup that both
 // land between two 60Hz samples used to be swallowed, so a quick tap did nothing.

@@ -960,7 +960,7 @@ const IronKeepGame = () => {
                 if (!s) continue
                 const frame = dead ? 'base'
                     : e.state === 'attack' || e.state === 'smash' ? (e.fire === 'bite' ? 'bite' : 'shoot')
-                        : (e.awake && e.moving ? 'run' : 'stand')
+                        : (e.awake && e.moving ? (Math.floor(clock * 6 + e.id) % 2 ? 'run1' : 'run0') : 'stand')
                 const v = s.variants[frame] || s.variants.stand || s.variants.base
                 if (!v) continue
                 list.push({ x: e.x, y: e.y, v, h: s.meta.worldH, z: 0, sink: dead ? e.sink : 0, flash: e.flash > 0 && !dead, dead })
@@ -1399,6 +1399,15 @@ const IronKeepGame = () => {
                     textures: Object.keys(art.textures).length,
                     weapons: Object.keys(art.weapons).length,
                     levels: LEVELS.length,
+                    // run-frame diff per enemy kind: the walk cycle must actually
+                    // alternate pixels, or the stride edit is decorative (#5531)
+                    runCycle: Object.fromEntries(['grunt', 'hound', 'mage', 'boss'].map(k => {
+                        const v = art.sprites[k]?.variants
+                        const a = v?.run0?.p, b = v?.run1?.p
+                        let d = 0
+                        if (a && b && a.length === b.length) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++ }
+                        return [k, d]
+                    })),
                 }),
                 freeze: (v = true) => { frozen = !!v },
                 wake: () => { for (const e of enemies) if (e.state !== 'dead') { e.awake = true; if (e.state === 'idle') e.state = 'active' } },
