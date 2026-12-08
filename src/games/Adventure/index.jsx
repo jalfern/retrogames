@@ -273,27 +273,36 @@ const AdventureGame = () => {
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
-            // Seeded speckle on the floor — grain, never random. A finer
-            // 8px grid with two flecks per cell band: dark crenels stay inside
-            // the room's own hue (darker bg) so the wall and floor read as one
-            // material with depth, not two flat fills — the sparse 2x1 flecks
-            // of the first polish left the field reading as bare parchment.
-            for (let gy = 0; gy < GH; gy += 8) {
-                for (let gx = 0; gx < GW; gx += 8) {
+            // Seeded floor grain — 12px courses with a subtle tint shift, then
+            // a 6px-cell speckle at ~50% coverage: dark flags and lit pins
+            // stay inside the room's own hue (darker/lighter bg) so the wall
+            // and floor read as one material with depth. The #1572/#5137
+            // speckle pass left the field as sparse parchment; this reads it
+            // as flagstones.
+            const floorDark = room.bg === COLORS.black ? '#1c1c1c' : darken(room.bg, 22)
+            const floorLight = room.bg === COLORS.black ? '#3a3a3a' : lighten(room.bg, 28)
+            for (let gy = 0; gy < GH; gy += 12) {
+                if ((gy / 12) % 2 === 0) {
+                    ctx.fillStyle = room.bg === COLORS.black ? '#120e0e' : darken(room.bg, 4)
+                    ctx.fillRect(0, gy, GW, 12)
+                }
+            }
+            for (let gy = 0; gy < GH; gy += 6) {
+                for (let gx = 0; gx < GW; gx += 6) {
                     const h = speckleHash(room.id, gx, gy)
-                    const dark = room.bg === COLORS.black ? '#1a1a1a' : darken(room.bg, 28)
-                    const light = room.bg === COLORS.black ? '#3d3d3d' : lighten(room.bg, 30)
-                    if (h < 0.30) {
-                        ctx.fillStyle = dark
-                        ctx.fillRect(gx + ((h * 61) | 0) % 6 + 1, gy + ((h * 107) | 0) % 6 + 1, 2, 1)
-                    } else if (h > 0.64) {
-                        ctx.fillStyle = light
-                        ctx.fillRect(gx + ((h * 53) | 0) % 6 + 1, gy + ((h * 97) | 0) % 6 + 1, 2, 1)
+                    const hx = ((h * 733) % 5) | 0
+                    const hy = ((h * 521) % 5) | 0
+                    if (h < 0.46) {
+                        ctx.fillStyle = floorDark
+                        ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                    } else if (h > 0.56) {
+                        ctx.fillStyle = floorLight
+                        ctx.fillRect(gx + hx, gy + hy, 2, 1)
                     }
                     // Occasional single lit pin — sparse, decorative, stable.
-                    if (h > 0.985) {
-                        ctx.fillStyle = light
-                        ctx.fillRect(gx + ((h * 29) | 0) % 7 + 1, gy + ((h * 47) | 0) % 7 + 1, 1, 1)
+                    if (h > 0.9) {
+                        ctx.fillStyle = floorLight
+                        ctx.fillRect(gx + ((h * 29) % 5) | 0, gy + ((h * 47) % 5) | 0, 1, 1)
                     }
                 }
             }
@@ -304,7 +313,24 @@ const AdventureGame = () => {
             // instead of being a flat dark rectangle on the field.
             const wallBase = room.bg === COLORS.black ? '#333333' : darken(room.bg)
             const wallLight = room.bg === COLORS.black ? '#4d4d4d' : lighten(darken(room.bg), 26)
+            const wallShadow = room.bg === COLORS.black ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.28)'
             for (const wall of room.walls) {
+                // A cast shadow on the walkable floor beside the wall — sells
+                // the wall as raised stone, not a flat band laid on the field.
+                ctx.fillStyle = wallShadow
+                if (wall.w >= wall.h) {
+                    if (wall.y <= 1) {
+                        ctx.fillRect(wall.x, wall.y + wall.h, wall.w, 2)
+                    } else if (wall.y >= GH - wall.h - 1) {
+                        ctx.fillRect(wall.x, wall.y - 2, wall.w, 2)
+                    }
+                } else {
+                    if (wall.x <= 1) {
+                        ctx.fillRect(wall.x + wall.w, wall.y, 2, wall.h)
+                    } else if (wall.x >= GW - wall.w - 1) {
+                        ctx.fillRect(wall.x - 2, wall.y, 2, wall.h)
+                    }
+                }
                 ctx.fillStyle = wallBase
                 ctx.fillRect(wall.x, wall.y, wall.w, wall.h)
                 ctx.fillStyle = wallLight
@@ -328,11 +354,11 @@ const AdventureGame = () => {
                 // (the #1572 polish pass's bricks were flat bands).
                 ctx.fillStyle = room.bg === COLORS.black ? '#242424' : darken(room.bg, 68)
                 if (wall.w >= wall.h) {
-                    for (let mx = wall.x + 8; mx < wall.x + wall.w - 1; mx += 16) {
+                    for (let mx = wall.x + 8; mx < wall.x + wall.w - 1; mx += 8) {
                         ctx.fillRect(mx, wall.y, 1, wall.h)
                     }
                 } else {
-                    for (let my = wall.y + 8; my < wall.y + wall.h - 1; my += 16) {
+                    for (let my = wall.y + 8; my < wall.y + wall.h - 1; my += 8) {
                         ctx.fillRect(wall.x, my, wall.w, 1)
                     }
                 }
