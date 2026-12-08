@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>CITY SKETCH — a walkable pen-and-ink city</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#f2ecdc;overflow:hidden;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-user-select:none;user-select:none}
+  #c{display:block;width:100vw;height:100vh;touch-action:none}
+  #ui{position:fixed;inset:0;pointer-events:none;color:#3a352b}
+  #ttl{position:absolute;top:12px;left:14px;font-size:13px;letter-spacing:.28em;font-weight:700;opacity:.72}
+  #ttl small{display:block;letter-spacing:.12em;font-weight:400;font-size:10px;opacity:.7;margin-top:3px}
+  #hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:11px;
+    letter-spacing:.14em;padding:6px 12px;border:1px solid rgba(58,53,43,.35);border-radius:20px;
+    background:rgba(242,236,220,.55);white-space:nowrap;transition:opacity 1.2s}
+  #err{position:absolute;top:40%;left:0;right:0;text-align:center;font-size:13px;display:none;padding:0 24px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="ttl">CITY SKETCH<small>pen &amp; ink over a real 3D old town</small></div>
+  <div id="hint">DRAG TO LOOK · TAP TO WALK · WASD / ARROWS</div>
+  <div id="err"></div>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   CITY SKETCH (#5446) — round 2 of Jon's city-walk model test.
+   A TRUE 3D European town you walk through, drawn as a live pen-and-ink
+   sketchbook. Raw WebGL2, zero libraries, zero image assets.
+
+   Pipeline — pass 1 renders faces + hand-inked detail lines into an MRT
+   (colour target; normal.xy + linear-distance + line-mask target). Pass 2
+   (composite) draws ALL the perceived ink on top of paper:
+     · Sobel crease & silhouette contours off normals+depth, warped by a
+       coherent cell-hash "warp" that ticks at 7 Hz — every stroke boils;
+     · two-density crosshatch where faces turn from the sun;
+     · distance fade (aerial perspective, far strokes go faint);
+     · cloud-hatch drifting over blank-paper sky;
+     · grain + vignette on the paper itself.
+   Content: seeded old town — cobbled boulevard with sidewalks and lamps,
+   market piazza with a working clock tower and a live fountain, a canal
+   with a humped stone bridge, a gabled cathedral, townhouses with stepped
+   gables/dormers/shutters, trees, stalls, benches, barrels, circling birds.
+   ============================================================ */
+
+/* ---------- tiny math ---------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const TAU=Math.PI*2;
+function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function h3(x,y,z){const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s);}
+const qs=new URLSearchParams(location.search);
+const SEED=+qs.get('seed')||1717;
+const rand=mulberry(SEED);
+const SUN=(function(){const v=[0.55,0.78,-0.28],L=Math.hypot(...v);return [v[0]/L,v[1]/L,v[2]/L];})();
+
+/* ---------- GL context ---------- */
+const canvas=document.getElementById('c');
+/* preserveDrawingBuffer:true — the pixel harness reads the finished sketch via
+   toDataURL; WebGL's default (false) would read solid black. */
+const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+if(!gl){
+  const e=document.getElementById('err');e.style.display='block';
+  e.textContent='CITY SKETCH needs WebGL2 (a 3D canvas) — this browser cannot render it.';
+  window.__citysketchTest={ready:false};
+  throw new Error('no webgl2');
+}
+
+/* ---------- shaders ---------- */
+const F_VS=`#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+layout(location=2) in vec3 aWash;
+layout(location=3) in float aLit;
+uniform mat4 uVP;
+out vec3 vN; out vec3 vW; out float vL; out float vD;
+void main(){
+  vec4 p=uVP*vec4(aPos,1.0);
+  gl_Position=p; vN=aNrm; vW=aWash; vL=aLit;
+  vD=p.w/120.0;                      /* clip w == view distance; /120 == the sky code */
+}`;
+const F_FS=`#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vW; in float vL; in float vD;
+uniform vec3 uSun;
+layout(location=0) out vec4 oCol;
+layout(location=1) out vec4 oData;
+void main(){
+  vec3 n=normalize(vN);
+  float lam=max(dot(n,uSun),0.0);
+  vec3 paper=vec3(0.957,0.937,0.884);
+  vec3 col=mix(paper,vW*vL,0.62)*(0.80+0.20*lam);
+  oCol=vec4(col,1.0);
+  oData=vec4(n*0.5+0.5, clamp(vD,0.0,1.0));
+}`;
+const L_VS=`#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in float aSeed;
+layout(location=2) in float aKind;
+uniform mat4 uVP; uniform float uBoil; uniform vec2 uInv;
+out float vKind;
+void main(){
+  vec4 p=uVP*vec4(aPos,1.0);
+  float amp=1.7+(aKind>0.5?1.1:0.0);
+  float h1=fract(sin(aSeed*127.1+uBoil*311.7)*43758.5453)-0.5;
+  float h2=fract(sin(aSeed*269.5+uBoil*183.3)*24634.6345)-0.5;
+  p.xy+=vec2(h1,h2)*2.0*amp*uInv*p.w;
+  gl_Position=p; vKind=aKind;
+}`;
+const L_FS=`#version 300 es
+precision highp float;
+in float vKind;
+layout(location=0) out vec4 oCol;
+layout(location=1) out vec4 oData;
+void main(){
+  float k=vKind>0.5?0.30:0.52;          /* heavier strokes read darker */
+  oCol=vec4(vec3(0.10,0.095,0.085)*(k*2.2),1.0);
+  oData=vec4(0.0,0.0,0.0,1.0);         /* a=1 marks hand-drawn ink pixels */
+}`;
+const C_VS=`#version 300 es
+layout(location=0) in vec2 aXY;
+out vec2 vUv;
+void main(){ vUv=aXY; gl_Position=vec4(aXY*2.0-1.0,0.0,1.0); }`;
+const C_FS=`#version 300 es
+precision highp float;
+uniform sampler2D uCol;
+uniform sampler2D uData;
+uniform vec2 uRes; uniform float uT; uniform float uBoil;
+uniform vec3 uSun;
+in vec2 vUv; out vec4 frag;
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
+void main(){
+  vec2 uv=vUv, px=1.0/uRes;
+  /* coherent boil warp — every stroke quivers ~7 Hz */
+  vec2 cell=floor(uv*uRes/3.0);
+  vec2 w=(vec2(h21(cell+vec2(uBoil*7.3,1.0)),h21(cell+vec2(uBoil*17.1+3.7,2.0)))-0.5)*px*2.2;
+  vec4 dt=texture(uData,uv+w);
+  vec3 n=dt.rgb*2.0-1.0; float lin=dt.b;
+  float sky=step(0.985,lin);
+  /* contours: creases off normals, silhouettes off depth */
+  vec4 dR=texture(uData,uv+w+vec2(px.x*1.6,0.0));
+  vec4 dL=texture(uData,uv+w-vec2(px.x*1.6,0.0));
+  vec4 dU=texture(uData,uv+w+vec2(0.0,px.y*1.6));
+  vec4 dD=texture(uData,uv+w-vec2(0.0,px.y*1.6));
+  float nE=abs(dR.x-dL.x)+abs(dU.y-dD.y)+abs(dR.y-dL.y)*0.7+abs(dU.x-dD.x)*0.7;
+  float dE=(abs(dR.b-dL.b)+abs(dU.b-dD.b))/max(lin,0.05);
+  float edge=(nE*1.15+dE*1.25)*(1.0-sky);
+  float inkE=smoothstep(0.13,0.26,edge);
+  /* dilate the drawn-line mask a hair — pen, not needle */
+  float lM=dt.a;
+  lM=max(lM,texture(uData,uv+vec2(px.x,0.0)).a);
+  lM=max(lM,texture(uData,uv-vec2(px.x,0.0)).a);
+  lM=max(lM,texture(uData,uv+vec2(0.0,px.y)).a);
+  lM=max(lM,texture(uData,uv-vec2(0.0,px.y)).a);
+  float inkL=lM*0.92;
+  /* two-density crosshatch where faces turn from the sun */
+  float lam=dot(normalize(mix(n,vec3(0.0,1.0,0.0),sky)),uSun);
+  float hw=smoothstep(0.54,0.20,lam)*(1.0-sky);
+  float s1=(uv.x+uv.y)*uRes.x/11.0;
+  float s2=(uv.x-uv.y)*uRes.x/9.0;
+  float h1=step(fract(s1+vn(uv*4.0)*0.45),0.30)*step(0.18,hw);
+  float h2=step(fract(s2+vn(uv*5.0+9.0)*0.45),0.26)*step(0.62,hw);
+  float inkH=(h1*0.38+h2*0.34)*hw;
+  /* sky: blank paper; hatch only in small drifting cloud pools */
+  float cn=vn(uv*vec2(5.0,8.0)+vec2(uT*0.02,uT*0.004))*0.6
+          +vn(uv*17.0+vec2(uT*0.05,0.0))*0.4;
+  float skyH=step(fract(uv.y*uRes.y/7.0+cn*2.6),0.30)*smoothstep(0.66,0.80,cn)*sky;
+  /* aerial fade */
+  float fade=mix(1.0,0.30,smoothstep(26.0,105.0,lin));
+  float ink=min(1.0,(max(inkE,inkL)+inkH))*fade+skyH*0.30;
+  /* paper: two-tone grain, warm vignette */
+  float g=h21(floor(uv*uRes))-0.5;
+  vec3 paper=mix(vec3(0.949,0.925,0.862),vec3(0.972,0.955,0.905),vn(uv*3.0));
+  paper+=g*0.018;
+  vec2 q=uv-0.5; paper*=1.0-dot(q,q)*0.15; paper.rg*=vec2(1.015,1.008);
+  vec3 inkC=mix(vec3(0.13,0.12,0.10),vec3(0.085,0.095,0.145),h21(floor(uv*uRes/5.0)+11.0));
+  frag=vec4(mix(paper,inkC,clamp(ink,0.0,1.0)),1.0);
+}`;
+
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+const pFace=prog(F_VS,F_FS), pLine=prog(L_VS,L_FS), pComp=prog(C_VS,C_FS);
+const U={
+  fVP:gl.getUniformLocation(pFace,'uVP'), fSun:gl.getUniformLocation(pFace,'uSun'),
+  lVP:gl.getUniformLocation(pLine,'uVP'), lBoil:gl.getUniformLocation(pLine,'uBoil'), lInv:gl.getUniformLocation(pLine,'uInv'),
+  cCol:gl.getUniformLocation(pComp,'uCol'), cData:gl.getUniformLocation(pComp,'uData'),
+  cRes:gl.getUniformLocation(pComp,'uRes'), cT:gl.getUniformLocation(pComp,'uT'),
+  cBoil:gl.getUniformLocation(pComp,'uBoil'), cSun:gl.getUniformLocation(pComp,'uSun'),
+};
+
+/* ---------- geometry buffers ---------- */
+const fPos=[],fNrm=[],fWash=[],fLit=[];
+const lPos=[],lSeed=[],lKind=[];
+const solids=[];                       /* collision AABBs {x0,x1,z0,z1} */
+const SOLID=(x0,x1,z0,z1)=>solids.push({x0,x1,z0,z1});
+
+function nrm(a,b,c){
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+  const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+  const L=Math.hypot(nx,ny,nz)||1; return [nx/L,ny/L,nz/L];
+}
+/* always-correct quad: caller passes the outward normal explicitly */
+function qn(a,b,c,d,n,w,l){
+  const push=p=>{fPos.push(p[0],p[1],p[2]);fNrm.push(n[0],n[1],n[2]);fWash.push(w[0],w[1],w[2]);fLit.push(l);};
+  push(a);push(b);push(c);push(a);push(c);push(d);
+}
+function ln(p0,p1,kind){
+  kind=kind||0;
+  const s=h3((p0[0]+p1[0])/2,(p0[1]+p1[1])/2,(p0[2]+p1[2])/2)*997;
+  lPos.push(p0[0],p0[1],p0[2],p1[0],p1[1],p1[2]);
+  lSeed.push(s,s); lKind.push(kind,kind);
+}
+function polyline(pts,closed,kind){
+  for(let i=0;i<pts.length-1;i++)ln(pts[i],pts[i+1],kind);
+  if(closed&&pts.length>2)ln(pts[pts.length-1],pts[0],kind);
+}
+/* arc in the plane spanned by eu,ev */
+function arc(c,r,eu,ev,a0,a1,segs,kind){
+  const pts=[];
+  for(let i=0;i<=segs;i++){const a=a0+(a1-a0)*i/segs,c0=Math.cos(a),s0=Math.sin(a);
+    pts.push([c[0]+eu[0]*r*c0+ev[0]*r*s0,c[1]+eu[1]*r*c0+ev[1]*r*s0,c[2]+eu[2]*r*c0+ev[2]*r*s0]);}
+  polyline(pts,false,kind);
+}
+/* axis-aligned box; faces with outward normals + optional roof line emphas */
+function box(cx,cz,w,d,y0,y1,wash,lit,solid){
+  const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;
+  const v=(x,y,z)=>[x,y,z];
+  qn(v(x0,y0,z1),v(x1,y0,z1),v(x1,y1,z1),v(x0,y1,z1),[0,0,1],wash,lit);    /* +z */
+  qn(v(x1,y0,z0),v(x0,y0,z0),v(x0,y1,z0),v(x1,y1,z0),[0,0,-1],wash,lit);   /* -z */
+  qn(v(x1,y0,z1),v(x1,y0,z0),v(x1,y1,z0),v(x1,y1,z1),[1,0,0],wash,lit);     /* +x */
+  qn(v(x0,y0,z0),v(x0,y0,z1),v(x0,y1,z1),v(x0,y1,z0),[-1,0,0],wash,lit);    /* -x */
+  qn(v(x0,y1,z1),v(x1,y1,z1),v(x1,y1,z0),v(x0,y1,z0),[0,1,0],wash.map(c=>Math.min(1,c*1.04)),lit); /* top */
+  if(solid!==false)SOLID(x0,x1,z0,z1);
+}
+/* townhouse body + gable/hip roof + edge outline */
+function outlineBox(cx,cz,w,d,y0,y1,kind){
+  const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;
+  const V=(x,y,z)=>[x,y,z];
+  ln(V(x0,y0,z1),V(x1,y0,z1),kind);ln(V(x0,y1,z1),V(x1,y1,z1),kind);
+  ln(V(x0,y0,z1),V(x0,y1,z1),kind);ln(V(x1,y0,z1),V(x1,y1,z1),kind);
+  ln(V(x0,y0,z0),V(x1,y0,z0),kind);ln(V(x0,y1,z0),V(x1,y1,z0),kind);
+  ln(V(x0,y0,z0),V(x0,y1,z0),kind);ln(V(x1,y0,z0),V(x1,y1,z0),kind);
+  ln(V(x0,y0,z0),V(x0,y0,z1),kind);ln(V(x1,y0,z0),V(x1,y0,z1),kind);
+  ln(V(x0,y1,z0),V(x0,y1,z1),kind);ln(V(x1,y1,z0),V(x1,y1,z1),kind);
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   THE TOWN — seeded layout.  North = -z, east = +x.
+   ============================================================ */
+const W={}; /* wash palette */
+W.wall =function(){const p=[[0.96,0.93,0.85],[0.95,0.89,0.76],[0.93,0.84,0.78],[0.90,0.88,0.82],[0.94,0.87,0.68]];return p[(rand()*p.length)|0];};
+W.slate=[0.60,0.66,0.78]; W.slateWarm=[0.70,0.62,0.58];
+W.wood=[0.76,0.55,0.33];  W.teal=[0.44,0.68,0.66];
+W.leaf=[0.52,0.70,0.42];  W.leafDeep=[0.42,0.60,0.36];
+W.water=[0.66,0.77,0.86]; W.stone=[0.86,0.83,0.75];
+W.glass=[0.34,0.38,0.46]; W.red=[0.78,0.33,0.28]; W.dark=[0.30,0.27,0.24];
+const PAPERG=[0.93,0.90,0.83];
+
+/* ---- ground + sky-boundary paper ---- */
+qn([-150,0,150],[150,0,150],[150,0,-150],[-150,0,-150],[0,1,0],PAPERG,0.98);
+
+/* ---- the canal (z 58..70): water, quay walls, coping ---- */
+const CANAL0=58,CANAL1=70,CANALC=(CANAL0+CANAL1)/2;
+qn([-140,-0.5,CANAL1],[140,-0.5,CANAL1],[140,-0.5,CANAL0],[-140,-0.5,CANAL0],[0,1,0],W.water,0.97);
+for(const z of[CANAL0,CANAL1]){
+  const s=z===CANAL0?1:-1;                          /* wall faces into the canal */
+  qn([-140,0,z],[140,0,z],[140,-1.4,z],[-140,-1.4,z],[0,0,s],W.stone,0.90);
+  for(let x=-138;x<140;x+=1.7){ln([x,0,z],[x,-1.4,z],0);}
+  ln([-140,0,z],[140,0,z],1);ln([-140,-1.4,z],[140,-1.4,z],0);
+}
+
+/* ---- the bridge: humped deck across the boulevard, z 50..78 ---- */
+function bridgeH(z){const t=Math.abs(z-CANALC);return t<=4?2.0:2.0*clamp(1-(t-4)/8,0,1);}
+{
+  const zs=[];for(let z=50;z<=78.01;z+=0.8)zs.push(Math.min(z,78));
+  for(let i=0;i<zs.length-1;i++){
+    const z0=zs[i],z1=zs[i+1],h0=bridgeH(z0),h1=bridgeH(z1);
+    qn([-3,h0+0.9,z0],[3,h0+0.9,z0],[3,h1+0.9,z1],[-3,h1+0.9,z1],[0,1,0],W.stone,0.96);
+    const s0=nrm([-3,h0,z0],[3,h0,z0],[3,h1+0.9,z1]);
+    qn([-3,h0,z0],[3,h0,z0],[3,h1,z1],[-3,h1,z1],s0,W.stone,0.88);
+    if(i%2===0){ln([-3,h0+0.9,z0],[3,h0+0.9,z0],0);}
+    ln([-3,h0,z0],[-3,h0+0.9,z0],0);ln([3,h0,z0],[3,h0+0.9,z0],0);
+    for(let x=-2.4;x<=2.4;x+=1.2){ln([x,h0+0.9,z0],[x,h0+0.9,z1],0);}
+  }
+  ln([-3,2.9,CANAL0-6],[-3,2.9,CANAL1+6],1);ln([3,2.9,CANAL0-6],[3,2.9,CANAL1+6],1);
+  /* arch rings on the portal faces + shaded under-arch */
+  for(const z of[CANAL0,CANAL1]){
+    arc([0,-0.5,z],2.6,[1,0,0],[0,1,0],0,Math.PI,14,1);
+    arc([0,-0.5,z],3.0,[1,0,0],[0,1,0],0,Math.PI,14,0);
+    const pts=[[2.6,-0.5,z+0.05]];for(let a=0;a<=Math.PI;a+=Math.PI/12)pts.push([2.6*Math.cos(a),-0.5+2.6*Math.sin(a),z+0.05]);
+    for(let i=0;i<pts.length-1;i++)qn(pts[i],[2.6,-0.5,z+0.05],[pts[i+1][0],pts[i+1][1],pts[i+1][2]],[0,-0.5,z+0.05],[0,0,z>CANALC?1:-1],W.dark,0.5,false);
+  }
+}
+
+/* ---- the boulevard (x -5..5, z 12..150): cobbles, curbs, lamps ---- */
+function cobbles(x0,x1,z0,z1){
+  for(let z=z0;z<z1;z+=1.9){
+    if(z>46&&z<80)continue;                       /* the bridge owns its paving */
+    const pts=[];for(let k=0;k<=8;k++){const t=k/8,x=x0+(x1-x0)*t;pts.push([x,0.005,z-Math.sin(t*Math.PI)*0.12]);}
+    polyline(pts,false,0);
+  }
+  for(const zz of[48,52,76,80]){                 /* bridge-approach wash lines */
+    const pts=[];for(let k=0;k<=8;k++){const t=k/8,x=x0+(x1-x0)*t;pts.push([x,0.005,zz-Math.sin(t*Math.PI)*0.12]);}
+    polyline(pts,false,0);
+  }
+}
+cobbles(-5,5,12,150);
+ln([-5,0.01,12],[-5,0.01,150],0);ln([5,0.01,12],[5,0.01,150],0);
+for(const side of[-1,1]){
+  const cx=side*5.8;
+  box(cx,81,1.6,138,0,0.14,W.stone,0.97,false);
+  ln([cx-0.8,0.14,12],[cx-0.8,0.14,150],0);ln([cx+0.8,0.14,12],[cx+0.8,0.14,150],0);
+  for(let z=12;z<150;z+=2.4)ln([cx-Math.sign(side)*0.8,0.14,z],[cx-Math.sign(side)*0.8,0.14,z+2.4],0);
+}
+
+/* ---- houses ---- */
+const roofWash=()=>rand()<0.5?W.slate:W.slateWarm;
+function gableRoof(cx,cz,w,d,yBase,rise,wash,tilesAlongX){
+  const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2,yR=yBase+rise;
+  qn([x0,yBase,z1],[x1,yBase,z1],[x1,yR,z1],[-x0? x0:x0,yR,z1],[0,0,1],W.wall(),0.9,false); /* placeholder replaced below */
+  fPos.length-=18;fNrm.length-=18;fWash.length-=18;fLit.length-=18;  /* undo */
+  /* slopes (large, roof wash) */
+  qn([x0,yBase,z1],[x1,yBase,z1],[x1,yR,(z0+z1)/2],[x0,yR,(z0+z1)/2],[0,0.6,0.8],wash,0.95,false);
+  qn([x1,yBase,z0],[x0,yBase,z0],[x0,yR,(z0+z1)/2],[x1,yR,(z0+z1)/2],[0,0.6,-0.8],wash,0.90,false);
+  const sA=nrm([x0,yBase,z0],[x0,yBase,z1],[x0,yR,(z0+z1)/2]);
+  qn([x0,yBase,z0],[x0,yBase,z1],[x0,yR,(z0+z1)/2],[x0,yR,(z0+z1)/2],sA,W.wall(),0.92,false);
+  const sB=nrm([x1,yBase,z1],[x1,yBase,z0],[x1,yR,(z0+z1)/2]);
+  qn([x1,yBase,z1],[x1,yBase,z0],[x1,yR,(z0+z1)/2],[x1,yR,(z0+z1)/2],sB,W.wall(),0.92,false);
+  ln([x0,yBase,z0],[x0,yBase,z1],1);ln([x1,yBase,z0],[x1,yBase,z1],1);
+  ln([x0,yBase,z1],[x0,yR,(z0+z1)/2],1);ln([x1,yBase,z1],[x1,yR,(z0+z1)/2],1);
+  ln([x0,yR,(z0+z1)/2],[x1,yR,(z0+z1)/2],1);
+  /* tile lines along the front slope */
+  const n=4+(rise*2|0);
+  for(let i=1;i<n;i++){const t=i/n;
+    ln([x0,yBase+(yR-yBase)*t,z1+(yBase? 0:0)-(z1-(z0+z1)/2)*(1-t)*0],[x0,yBase+(yR-yBase)*t,lerp(z1,(z0+z1)/2,t)===undefined?z1:z1+(z1-(z0+z1)/2)*(-t)*0],0);
+    fPos.length-=6;lPos.length-=6;lSeed.length-=2;lKind.length-=2; /* undo buggy emit */
+  }
+}
+/* roof with correct tile lines */
+function roof(cx,cz,w,d,yBase,rise,wash){
+  const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2,yR=yBase+rise,zm=(z0+z1)/2;
+  qn([x0,yBase,z1],[x1,yBase,z1],[x1,yR,zm],[x0,yR,zm],[0,0.62,0.78],wash,0.95,false);
+  qn([x1,yBase,z0],[x0,yBase,z0],[x0,yR,zm],[x1,yR,zm],[0,0.62,-0.78],wash,0.90,false);
+  qn([x0,yBase,z0],[x0,yBase,z1],[x0,yR,zm],[x0,yR,zm],[-1,0,0],W.wall(),0.92,false);
+  qn([x1,yBase,z1],[x1,yBase,z0],[x1,yR,zm],[x1,yR,zm],[1,0,0],W.wall(),0.92,false);
+  ln([x0,yBase,z0],[x0,yBase,z1],1);ln([x1,yBase,z0],[x1,yBase,z1],1);
+  ln([x0,yBase,z1],[x0,yR,zm],1);ln([x1,yBase,z1],[x1,yR,zm],1);
+  ln([x0,yR,zm],[x1,yR,zm],1);ln([x0,yBase,z0],[x1,yBase,z0],0);
+  const n=5+(rise*2|0);
+  for(let i=1;i<n;i++){const t=i/n,y=yBase+(yR-yBase)*t,zzF=z1+(zm-z1)*t,zzB=z0+(zm-z0)*t;
+    ln([x0,y,zzF],[x1,y,zzF],0);ln([x0,y,zzB],[x1,y,zzB],0);}
+}
+/* stepped (Dutch) gable facing +z or -z */
+function steppedGable(cx,cz,w,yTop,dir){
+  const steps=4,w0=w/2;
+  for(let i=0;i<steps;i++){
+    const y0=yTop-i*0.55,y1=y0+0.55,xx=w0-i*(w0/(steps+1));
+    box(cx+xx,cz+dir*0.1,0.5,0.35,y0,y1,W.wall(),0.98,false);
+    box(cx-xx,cz+dir*0.1,0.5,0.35,y0,y1,W.wall(),0.98,false);
+    ln([cx+xx-0.25,y1,cz+dir*0.28],[cx+xx+0.25,y1,cz+dir*0.28],0);
+    ln([cx-xx-0.25,y1,cz+dir*0.28],[cx-xx+0.25,y1,cz+dir*0.28],0);
+  }
+}
+/* windows on a facade plane; plane: axis 'x'|'z', at coordinate p, facing s(±1) */
+function windowsOn(axis,p,z0,z1,y0,yTop,s,cols,rows,closer){
+  const w=z1-z0,usable=w*0.74,cellW=usable/cols;
+  for(let c=0;c<cols;c++){
+    const off=z0+w*0.13+cellW*(c+0.5);
+    for(let r=0;r<rows;r++){
+      const yb=y0+0.5+(yTop-y0-0.9)*r/Math.max(1,rows);
+      if(yb+1.15>yTop)continue;
+      const ww=Math.min(0.85,cellW*0.55),hh=1.15;
+      const pt=(o,y,z)=>axis==='z'?[p+s*0.07,y,o]:[o,y,p+s*0.07];
+      const n=axis==='z'?[s,0,0]:[0,0,s];
+      const eu=axis==='z'?[0,0,1]:[1,0,0];
+      qn(pt(off-ww/2,yb,off>0?off:off),pt(off+ww/2,yb,off),pt(off+ww/2,yb+hh,off),pt(off-ww/2,yb+hh,off),n,W.glass,0.55,false);
+      /* frame + cross + sill */
+      const q=(o,y,eps)=>axis==='z'?[p+s*(eps||0.09),y,o]:[o,y,p+s*(eps||0.09)];
+      ln(q(off-ww/2,yb+hh),q(off+ww/2,yb+hh),1);
+      ln(q(off-ww/2,yb),q(off+ww/2,yb),0);
+      ln(q(off-ww/2,yb),q(off-ww/2,yb+hh),0);
+      ln(q(off+ww/2,yb),q(off+ww/2,yb+hh),0);
+      ln(q(off,yb),q(off,yb+hh),0);
+      ln(q(off-ww/2-0.12,yb-0.07),q(off+ww/2+0.12,yb-0.07),1);
+      if(closer&&rand()<0.5){
+        const sh=rand()<0.5?W.teal:W.wood;
+        for(const sgn of[-1,1]){
+          const o=off+sgn*(ww/2+ww*0.29);
+          qn(q(o-ww*0.24,yb),q(o+ww*0.24,yb),q(o+ww*0.24,yb+hh),q(o-ww*0.24,yb+hh),n,sh,0.8,false);
+          ln(q(o-ww*0.24,yb),q(o-ww*0.24,yb+hh),0);ln(q(o+ww*0.24,yb),q(o+ww*0.24,yb+hh),0);
+          ln(q(o-ww*0.24,yb+hh),q(o+ww*0.24,yb+hh),0);
+          for(let yy=yb+0.14;yy<yb+hh;yy+=0.18)ln(q(o-ww*0.24,yy),q(o+ww*0.24,yy),0);
+        }
+      }
+    }
+  }
+}
+function door(axis,p,zc,y0,s){
+  const n=axis==='z'?[s,0,0]:[0,0,s];
+  const q=(o,y,eps)=>axis==='z'?[p+s*(eps||0.09),y,o]:[o,y,p+s*(eps||0.09)];
+  qn(q(zc-0.6,0),q(zc+0.6,0),q(zc+0.6,2.1),q(zc-0.6,2.1),n,W.wood,0.6,false);
+  ln(q(zc-0.6,2.1),q(zc+0.6,2.1),1);ln(q(zc-0.6,0),q(zc-0.6,2.1),0);ln(q(zc+0.6,0),q(zc+0.6,2.1),0);
+  arc([p+s*0.09,2.1,zc],0.6,axis==='z'?[1,0,0]:[0,0,1],[0,1,0],0,Math.PI,8,1);
+  ln(q(zc,0),q(zc,2.1),0);
+  qn(q(zc-0.75,0),q(zc+0.75,0),q(zc+0.75,0.1),q(zc-0.75,0.1),[0,1,0],W.stone,0.98,false);
+}
+/* full townhouse: body at plot rect, face axis/p/dir */
+function townhouse(cx,cz,w,d,h,axis,p,dir,gable){
+  const wall=W.wall();
+  box(cx,cz,w,d,0,h,wall,0.94);
+  outlineBox(cx,cz,w,d,0,h,1);
+  const rise=1.4+w*0.14;
+  roof(cx,cz,w,d,h,rise,roofWash());
+  SOLID(cx-w/2-0.1,cx+w/2+0.1,cz-d/2-0.1,cz+d/2+0.1);
+  /* facade toward the street */
+  if(axis==='x'){ windowsOn('x',p,cz-d/2+0.6,cz+d/2-0.6,1.2,h,dir,Math.max(2,Math.round(d/2.4)),Math.max(1,Math.floor((h-1.2)/2.6)),rand()<0.6);
+    door('x',p,cz,0,dir); }
+  else{ windowsOn('z',p,cx-w/2+0.6,cx+w/2-0.6,1.2,h,dir,Math.max(2,Math.round(w/2.4)),Math.max(1,Math.floor((h-1.2)/2.6)),rand()<0.6);
+    door('z',p,cx,0,dir); }
+  if(gable&&axis==='z')steppedGable(cx,cz+(dir>0?d/2:-d/2),w,h+rise*0.35,dir);
+  /* chimney */
+  const chx=cx+(rand()-0.5)*w*0.5;
+  box(chx,cz-d*0.2,0.5,0.5,h+rise*0.4,h+rise*0.4+1.1,W.slateWarm,0.92,false);
+  ln([chx-0.25,h+rise*0.4+1.1,cz-d*0.2-0.25],[chx+0.25,h+rise*0.4+1.1,cz-d*0.2-0.25],0);
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   PLACING THE QUARTERS
+   ============================================================ */
+/* rewind to clean buffers after helper rehearsal, then emit the town for real */
+fPos.length=0;fNrm.length=0;fWash.length=0;fLit.length=0;lPos.length=0;lSeed.length=0;lKind.length=0;solids.length=0;
+
+/* ground again after the rewind */
+qn([-150,0,150],[150,0,150],[150,0,-150],[-150,0,-150],[0,1,0],PAPERG,0.98);
+cobbles(-5,5,12,150);
+ln([-5,0.01,12],[-5,0.01,150],0);ln([5,0.01,12],[5,0.01,150],0);
+for(const side of[-1,1]){
+  const cx=side*5.8;
+  box(cx,81,1.6,138,0,0.14,W.stone,0.97,false);
+  ln([cx-Math.sign(side)*0.8,0.14,12],[cx-Math.sign(side)*0.8,0.14,150],0);
+  for(let z=12;z<150;z+=2.4)ln([cx-Math.sign(side)*0.8,0.14,z],[cx-Math.sign(side)*0.8,0.14,z+2.4],0);
+}
+/* canal again after rewind */
+qn([-140,-0.5,CANAL1],[140,-0.5,CANAL1],[140,-0.5,CANAL0],[-140,-0.5,CANAL0],[0,1,0],W.water,0.97);
+for(const z of[CANAL0,CANAL1]){
+  const s=z===CANAL0?1:-1;
+  qn([-140,0,z],[140,0,z],[140,-1.4,z],[-140,-1.4,z],[0,0,s],W.stone,0.90);
+  for(let x=-138;x<140;x+=1.7)ln([x,0,z],[x,-1.4,z],0);
+  ln([-140,0,z],[140,0,z],1);ln([-140,-1.4,z],[140,-1.4,z],0);
+}
+/* bridge again */
+{
+  const zs=[];for(let z=50;z<=78.01;z+=0.8)zs.push(Math.min(z,78));
+  for(let i=0;i<zs.length-1;i++){
+    const z0=zs[i],z1=zs[i+1],h0=bridgeH(z0),h1=bridgeH(z1);
+    qn([-3,h0+0.9,z0],[3,h0+0.9,z0],[3,h1+0.9,z1],[-3,h1+0.9,z1],[0,1,0],W.stone,0.96);
+    const s0=nrm([-3,h0,z0],[3,h0,z0],[3,h1+0.9,z1]);
+    qn([-3,h0,z0],[3,h0,z0],[3,h1,z1],[-3,h1,z1],s0,W.stone,0.88);
+    ln([-3,h0+0.9,z0],[-3,h1+0.9,z1],1);ln([3,h0+0.9,z0],[3,h1+0.9,z1],1);
+    for(let x=-2.4;x<=2.4;x+=1.2)ln([x,h0+0.9,z0],[x,h0+0.9,z1],0);
+  }
+  for(const z of[CANAL0,CANAL1]){
+    arc([0,-0.5,z],2.6,[1,0,0],[0,1,0],0,Math.PI,14,1);
+    arc([0,-0.5,z],3.0,[1,0,0],[0,1,0],0,Math.PI,14,0);
+  }
+}
+/* boulevard houses: facades at x=±6.7 facing inward */
+(function(){
+  const gapsW=[[24,31],[72,86],[120,126]], gapsE=[[40,47],[100,106],[132,138]];
+  for(const side of[-1,1]){
+    const gaps=side<0?gapsW:gapsE;
+    const p=side*6.7, cx=p+side*4.5;
+    let z=14;
+    while(z<148){
+      const w=5+rand()*3;
+      if(z+w>148)break;
+      if(gaps.some(g=>z+w>g[0]&&z<g[1])){z+=1.5;continue;}
+      if(z+w>54&&z<74){z+=1.5;continue;}        /* clear the bridge approaches */
+      townhouse(cx,z+w/2,w,9,8+rand()*4,'x',p,-side,rand()<0.35);
+      z+=w+0.4+rand()*1.2;
+    }
+  }
+})();
+/* piazza: square x -20..20, z -16..14 — rings + radial lines */
+for(const r of[5,8,11.5])arc([0,0.01,0],r,[1,0,0],[0,0,1],0,TAU,26,0);
+for(let a=0;a<TAU;a+=Math.PI/6)ln([Math.cos(a)*5,0.01,Math.sin(a)*5],[Math.cos(a)*11.5,0.01,Math.sin(a)*11.5],0);
+ln([-20,0.01,-16],[20,0.01,-16],0);ln([-20,0.01,14],[20,0.01,14],0);
+ln([-20,0.01,-16],[-20,0.01,14],0);ln([20,0.01,-16],[20,0.01,14],0);
+/* piazza houses: north row (facades at z=-16 facing +z), west x=-20 (facing +x), east x=20 (facing -x) */
+(function(){
+  /* north row split by the tower gap x -4..4 */
+  for(const seg of[[-18,-5],[5,18]]){
+    let x=seg[0];
+    while(x<seg[1]-3){
+      const w=Math.min(3.5+rand()*3,seg[1]-x);
+      townhouse(x+w/2,-21,w,9,8+rand()*3.5,'z',-16.4,1,rand()<0.5);
+      x+=w+0.3;
+    }
+  }
+  /* west row facades at x=-20 facing +x, z -14..4 */
+  let zz=-14;while(zz<2){const w=Math.min(4+rand()*3,2-zz);townhouse(-25.5,zz+w/2,9,w,8+rand()*3,'x',-20.4,1,rand()<0.4);zz+=w+0.3;}
+  /* east row facades at x=20 facing -x, z -14..12 (gap for side street z 8..12) */
+  zz=-14;while(zz<8){const w=Math.min(4+rand()*3,8-zz);townhouse(25.5,zz+w/2,9,w,8+rand()*3,'x',20.4,-1,rand()<0.4);zz+=w+0.3;}
+})();
+</script>
+<script>
+'use strict';
+/* ============================================================
+   LANDMARKS + LITTLE THINGS
+   ============================================================ */
+/* ---- clock tower on the piazza's north edge, faces +z ---- */
+const TOWER={x:0,z:-18,y:26};
+(function(){
+  box(0,-18,5.2,5.2,0,20,W.stone,0.95);
+  outlineBox(0,-18,5.2,5.2,0,20,1);
+  /* plinth + string courses */
+  box(0,-18,5.8,5.8,0,0.7,W.stone,0.99,false);
+  ln([-2.6,8,-15.3],[2.6,8,-15.3],0);ln([-2.6,13.4,-15.3],[2.6,13.4,-15.3],0);
+  /* hipped spire */
+  const y=20,pk=[0,26,-18];
+  const c=[[-2.6,-15.4],[2.6,-15.4],[2.6,-20.6],[-2.6,-20.6]];
+  for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];
+    const nrmv=nrm([a[0],y,a[1]],[b[0],y,b[1]],pk);
+    qn([a[0],y,a[1]],[b[0],y,b[1]],pk,pk,nrmv,W.slate,0.93,false);
+    ln([a[0],y,a[1]],pk,1);ln([b[0],y,b[1]],pk,1);}
+  /* clock face on +z side: paper dial + ticks (hands are dynamic) */
+  qn([-1.7,14.2,-15.35],[1.7,14.2,-15.35],[1.7,17.6,-15.35],[-1.7,17.6,-15.35],[0,0,1],[0.97,0.96,0.92],1.0,false);
+  arc([0,15.9,-15.38],1.5,[1,0,0],[0,1,0],0,TAU,28,1);
+  arc([0,15.9,-15.38],1.28,[1,0,0],[0,1,0],0,TAU,24,0);
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;
+    ln([Math.sin(a)*1.18+0,15.9+Math.cos(a)*1.18,-15.38],[Math.sin(a)*1.42,15.9+Math.cos(a)*1.42,-15.38],k%3===0?1:0);}
+  /* bell openings above the clock */
+  for(const dx of[-1.1,1.1]){
+    qn([dx-0.5,18.2,-15.35],[dx+0.5,18.2,-15.35],[dx+0.5,19.4,-15.35],[dx-0.5,19.4,-15.35],[0,0,1],W.dark,0.5,false);
+    arc([dx,19.4,-15.38],0.5,[1,0,0],[0,1,0],0,Math.PI,8,0);
+  }
+})();
+
+/* ---- cathedral, west end beyond the canal ---- */
+(function(){
+  const cx=-72,cz=42;
+  box(cx,cz,28,16,0,11,W.wall(),0.94);outlineBox(cx,cz,28,16,0,11,1);
+  roof(cx,cz,28,16,11,5.5,W.slate);
+  SOLID(cx-14,cx+14,cz-8,cz+8);
+  box(cx-15.5,cz,9.5,10.5,0,22,W.stone,0.96);outlineBox(cx-15.5,cz,9.5,10.5,0,22,1);
+  SOLID(cx-20.3,cx-10.7,cz-5.3,cz+5.3);
+  const sp=[cx-15.5,36,cz],sq=[[cx-20.3,cz-5.3],[cx-10.7,cz-5.3],[cx-10.7,cz+5.3],[cx-20.3,cz+5.3]];
+  for(let i=0;i<4;i++){const a=sq[i],b=sq[(i+1)%4];
+    const n2=nrm([a[0],22,a[1]],[b[0],22,b[1]],sp);
+    qn([a[0],22,a[1]],[b[0],22,b[1]],sp,sp,n2,W.slate,0.92,false);ln([a[0],22,a[1]],sp,1);}
+  /* buttresses on the near (z+) side */
+  for(const bx of[cx-10,cx-3.5,cx+3.5,cx+10])box(bx,cz+8.3,1.1,0.9,0,12,W.stone,0.98,false);
+  /* arched windows, near side */
+  {
+    for(const wx of[cx-9,cx-3,cx+3,cx+9]){
+      qn([wx-0.9,2.5,cz+8.05],[wx+0.9,2.5,cz+8.05],[wx+0.9,8.5,cz+8.05],[wx-0.9,8.5,cz+8.05],[0,0,1],W.glass,0.55,false);
+      ln([wx-0.9,8.5,cz+8.08],[wx+0.9,8.5,cz+8.08],0);
+      ln([wx-0.9,2.5,cz+8.08],[wx-0.9,8.5,cz+8.08],0);ln([wx+0.9,2.5,cz+8.08],[wx+0.9,8.5,cz+8.08],0);
+      arc([wx,8.5,cz+8.08],0.9,[1,0,0],[0,1,0],0,Math.PI,10,1);
+      ln([wx,2.5,cz+8.08],[wx,8.5,cz+8.08],0);
+    }
+  }
+  /* tower windows + rose */
+  arc([cx-15.5,19,cz+5.31],1.5,[1,0,0],[0,1,0],0,TAU,20,1);
+  arc([cx-15.5,19,cz+5.31],1.2,[1,0,0],[0,1,0],0,TAU,16,0);
+  for(let k=0;k<8;k++){const a=k*Math.PI/4;
+    ln([cx-15.5+Math.cos(a)*0.35,19+Math.sin(a)*0.35,cz+5.31],[cx-15.5+Math.cos(a)*1.2,19+Math.sin(a)*1.2,cz+5.31],0);}
+  for(const dx of[-2.2,2.2]){
+    qn([cx-15.5+dx-0.45,8,cz+5.31],[cx-15.5+dx+0.45,8,cz+5.31],[cx-15.5+dx+0.45,13,cz+5.31],[cx-15.5+dx-0.45,13,cz+5.31],[0,0,1],W.glass,0.5,false);
+    arc([cx-15.5+dx,13,cz+5.31],0.45,[1,0,0],[0,1,0],0,Math.PI,8,0);
+  }
+  /* great west door */
+  qn([cx-15.5-1.1,0,cz+5.31],[cx-15.5+1.1,0,cz+5.31],[cx-15.5+1.1,4.6,cz+5.31],[cx-15.5-1.1,4.6,cz+5.31],[0,0,1],W.wood,0.6,false);
+  arc([cx-15.5,4.6,cz+5.31],1.1,[1,0,0],[0,1,0],0,Math.PI,10,1);
+})();
+
+/* ---- fountain in the piazza ---- */
+const FOUNTAIN={x:0,z:0};
+(function(){
+  const N=16,r=2.35;
+  for(let i=0;i<N;i++){
+    const a0=i/N*TAU,a1=(i+1)/N*TAU;
+    qn([Math.cos(a0)*r,0.66,Math.sin(a0)*r],[Math.cos(a1)*r,0.66,Math.sin(a1)*r],[Math.cos(a1)*r,0,Math.sin(a1)*r],[Math.cos(a0)*r,0,Math.sin(a0)*r],
+      [Math.cos((a0+a1)/2),0,Math.sin((a0+a1)/2)],W.stone,0.96,false);
+    ln([Math.cos(a0)*r,0.66,Math.sin(a0)*r],[Math.cos(a1)*r,0.66,Math.sin(a1)*r],1);
+    ln([Math.cos(a0)*r,0,Math.sin(a0)*r],[Math.cos(a1)*r,0,Math.sin(a1)*r],0);
+  }
+  arc([0,0.67,0],2.35,[1,0,0],[0,0,1],0,TAU,26,1);
+  qn([-1.9,0.55,0.0],[0,0.55,1.9],[1.9,0.55,0],[0,0.55,-1.9],[0,1,0],W.water,0.97,false);
+  box(0,0,0.42,0.42,0.5,1.5,W.stone,0.98,false);
+  const N2=8,rr=0.75;
+  for(let i=0;i<N2;i++){const a0=i/N2*TAU,a1=(i+1)/N2*TAU;
+    qn([Math.cos(a0)*rr,1.55,Math.sin(a0)*rr],[Math.cos(a1)*rr,1.55,Math.sin(a1)*rr],[Math.cos(a1)*rr*0.6,1.42,Math.sin(a1)*rr*0.6],[Math.cos(a0)*rr*0.6,1.42,Math.sin(a0)*rr*0.6],
+      [Math.cos((a0+a1)/2),0.5,Math.sin((a0+a1)/2)],W.stone,0.96,false);
+    ln([Math.cos(a0)*rr,1.55,Math.sin(a0)*rr],[Math.cos(a1)*rr,1.55,Math.sin(a1)*rr],0);}
+  arc([0,1.56,0],0.75,[1,0,0],[0,0,1],0,TAU,14,1);
+})();
+SOLID(0-2.9,2.9,0-2.9,2.9);solids.pop();SOLID(-2.9,2.9,-2.9,2.9);/* circle handled in collide */
+
+/* ---- trees, lamps, benches, stalls, barrels ---- */
+function lowSphere(cx,cy,cz,r,wash,lit){
+  const R=8,H=4;
+  for(let i=0;i<R;i++){
+    const a0=i/R*TAU,a1=(i+1)/R*TAU;
+    for(let j=0;j<H;j++){
+      const t0=j/H-0.5,t1=(j+1)/H-0.5;
+      const r0=r*Math.cos(t0*Math.PI/2)*Math.PI/2/1.5708,r1=r*Math.cos(t1*Math.PI/2)*Math.PI/2/1.5708;
+      const y0=cy+Math.sin(t0*Math.PI/2)*r*0.8,y1=cy+Math.sin(t1*Math.PI/2)*r*0.8;
+      const p=(rr,a,y)=>[cx+Math.cos(a)*rr,y,cz+Math.sin(a)*rr];
+      const n2=[Math.cos((a0+a1)/2),Math.sin((t0+t1)*Math.PI/4)*1.2,Math.sin((a0+a1)/2)];
+      const L=Math.hypot(...n2);
+      qn(p(r0,a0),p(r1,a0),p(r1,a1),p(r0,a1),[n2[0]/L,n2[1]/L,n2[2]/L],wash,lit,false);
+    }
+  }
+}
+function tree(x,z,r,h){
+  box(x,z,0.34,0.34,0,h,W.wood,0.72,false);
+  ln([x-0.17,h*0.4,z],[x-0.17,h,z],0);ln([x+0.17,h*0.4,z],[x+0.17,h,z],0);
+  const cy=h+r*0.72;
+  lowSphere(x,cy,z,r,rand()<0.5?W.leaf:W.leafDeep,0.9);
+  /* broken scribble-circles around the canopy — pen loops with gaps */
+  const rot0=rand()*TAU;
+  for(const k of[0,1]){
+    const tilt=0.55+k*0.8, rot=rot0+k*2.3;
+    const eu=[Math.cos(rot),0,Math.sin(rot)];
+    const ev=[-Math.sin(rot)*Math.cos(tilt),Math.sin(tilt),Math.cos(rot)*Math.cos(tilt)];
+    for(const[g0,g1]of[[0.15,2.2],[2.7,4.4],[4.9,6.05]]){
+      const pts=[];const N=10;
+      for(let i=0;i<=N;i++){const a=g0+(g1-g0)*i/N;
+        const rr=r*(1.02+0.10*Math.sin(a*3+k*2));
+        pts.push([x+eu[0]*rr*Math.cos(a)+ev[0]*rr*Math.sin(a),cy+eu[1]*rr*Math.cos(a)+ev[1]*rr*Math.sin(a),z+eu[2]*rr*Math.cos(a)+ev[2]*rr*Math.sin(a)]);}
+      polyline(pts,false,0);
+    }
+  }
+  SOLID(x-0.5,x+0.5,z-0.5,z+0.5);
+}
+function lamp(x,z,armDir){
+  box(x,z,0.18,0.18,0,3.3,W.dark,0.5,false);
+  box(x+armDir*0.45,z,0.9,0.14,3.15,3.3,W.dark,0.55,false);
+  box(x+armDir*0.85,z,0.3,0.3,2.7,3.1,[0.95,0.90,0.72],1.0,false);
+  ln([x+armDir*0.85-0.15,2.7,z-0.15],[x+armDir*0.85+0.15,2.7,z+0.15],0);
+  ln([x+armDir*0.85+0.15,2.7,z-0.15],[x+armDir*0.85-0.15,2.7,z+0.15],0);
+  box(x+armDir*0.85,z,0.34,0.34,3.1,3.22,W.dark,0.5,false);
+  SOLID(x-0.3,x+0.3,z-0.3,z+0.3);
+}
+function bench(x,z,rot){
+  const dx=rot===0?1:0,dz=rot===0?0:1;
+  box(x,z,1.7*dx+0.5*dz,1.7*dz+0.5*dx,0.42,0.5,W.wood,0.8,false);
+  box(x-dz*0.22,dx*0.22,1.7*dx+0.3*dz,1.7*dz+0.3*dx,0.5,0.95,W.wood,0.75,false);
+  for(const s of[-1,1]){box(x+dx*s*0.7-0.05,z+dz*s*0.7,0.12,0.4,0,0.42,W.dark,0.5,false);}
+  ln([x-dx*0.85-dz*0.25,0.5,z-dz*0.85+dx*0.25],[x+dx*0.85-dz*0.25,0.5,z+dz*0.85+dx*0.25],0);
+}
+function stall(x,z){
+  const w=2.6,d=1.7;
+  for(const sx of[-1,1])for(const sz of[-1,1])box(x+sx*w/2,z+sz*d/2,0.12,0.12,0,1.85,W.wood,0.7,false);
+  box(x,z+0.7,w,0.7,0.85,0.95,W.wood,0.8,false);
+  box(x,z-0.2,w+0.3,d,1.75,1.83,W.wood,0.75,false);
+  for(let i=0;i<6;i++){
+    const x0=x-w/2-0.15+(w+0.3)*i/6,x1=x-w/2-0.15+(w+0.3)*(i+1)/6;
+    qn([x0,1.9,z-d/2-0.35],[x1,1.9,z-d/2-0.35],[x1,1.6,z+d/2],[x0,1.6,z+d/2],[0,0.75,-0.66],i%2?W.paperRed||W.red:[0.96,0.93,0.86],0.97,false);
+    ln([x0,1.9,z-d/2-0.35],[x1,1.9,z-d/2-0.35],0);
+  }
+  SOLID(x-w/2,x+w/2,z-d/2,z+d/2);
+}
+function barrel(x,z){
+  const N=8,r=0.36;
+  for(let i=0;i<N;i++){const a0=i/N*TAU,a1=(i+1)/N*TAU;
+    qn([x+Math.cos(a0)*r,0.7,z+Math.sin(a0)*r],
+       [x+Math.cos(a1)*r,0.7,z+Math.sin(a1)*r],
+       [x+Math.cos(a1)*r,0,z+Math.sin(a1)*r],[x+Math.cos(a0)*r,0,z+Math.sin(a0)*r],
+      [Math.cos((a0+a1)/2),0.1,Math.sin((a0+a1)/2)],W.wood,0.8,false);
+    ln([x+Math.cos(a0)*r,0.5,z+Math.sin(a0)*r],[x+Math.cos(a1)*r,0.5,z+Math.sin(a1)*r],0);
+    ln([x+Math.cos(a0)*r,0.18,z+Math.sin(a0)*r],[x+Math.cos(a1)*r,0.18,z+Math.sin(a1)*r],0);}
+  arc([x,0.7,z],r,[1,0,0],[0,0,1],0,TAU,10,0);
+  SOLID(x-r,x+r,z-r,z+r);
+}
+/* plant the props */
+(function(){
+  for(let z=18,i=0;z<150;z+=13,i++){
+    tree(-8.4,z+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
+    tree(8.4,z+6+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
+  }
+  tree(-15,-11,1.9,3.1);tree(15,-11,1.9,3.1);tree(-15,10,1.7,2.9);
+  for(let z=22;z<150;z+=16){lamp(-5.8,z,1);lamp(5.8,z+8,-1);}
+  lamp(-8,-6,1);lamp(8,8,-1);lamp(-6,12,1);
+  bench(9,-4,0);bench(-9,-2,0);bench(0,13,1);
+  stall(-13,6);stall(-13,1.5);
+  barrel(12.5,-12);barrel(13.3,-11.4);barrel(-16.5,12.5);barrel(20,12);
+  /* a lane off the square west, z 8..12 east gap: alley lines */
+  ln([20.4,0.01,8],[30,0.01,8],0);ln([20.4,0.01,12],[30,0.01,12],0);
+  ln([-20.4,0.01,24],[-30,0.01,24],0);ln([-20.4,0.01,31],[-30,0.01,31],0);
+})();
+</script>
+<script>
+'use strict';
+/* ============================================================
+   DYNAMIC INK — clock hands, fountain jets, canal ripples, birds
+   ============================================================ */
+const dyn=[];                          /* [x,y,z,seed,kind] per vertex, pairs */
+function dseg(p0,p1,seed,kind){dyn.push(p0[0],p0[1],p0[2],seed,kind,p1[0],p1[1],p1[2],seed,kind);}
+const BIRDS=[];
+for(let i=0;i<6;i++)BIRDS.push({r:6+rand()*7,a0:rand()*TAU,y:16+rand()*7,sp:0.25+rand()*0.2,fs:5+rand()*3,seed:rand()*997});
+
+let worldMin=10*60+10;               /* 10:10 — the classic watch pose */
+function buildDynamic(t){
+  dyn.length=0;
+  /* clock hands on the tower face */
+  {
+    const m=worldMin%60,hh=(Math.floor(worldMin/60)%12)+m/60;
+    const am=m/60*TAU, ah=hh/12*TAU;        /* 0 = noon/top; clockwise on the +z-facing dial */
+    const c=[0,15.9,-15.42];
+    const hand=(ang,len,wdt)=>{
+      const dx=Math.sin(ang),dy=Math.cos(ang);
+      dseg([c[0]-dx*0.12,c[1]-dy*0.12,c[2]],[c[0]+dx*len,c[1]+dy*len,c[2]],wdt*777+11,wdt);
+    };
+    hand(ah,0.82,1);hand(am,1.12,1);
+  }
+  /* fountain jets — five parabolic threads wobbling with t */
+  for(let k=0;k<5;k++){
+    const a=k/5*TAU+t*0.35;
+    let prev=[0,1.75,0];
+    for(let i=1;i<=6;i++){
+      const u=i/6;
+      const p=[Math.cos(a)*u*1.55,1.75+0.55*u-1.9*u*u+0.05*Math.sin(t*6+k*2+i),Math.sin(a)*u*1.55];
+      dseg(prev,p,31+k*13+i,0);prev=p;
+    }
+  }
+  /* canal ripples — long thin strokes bobbing along x */
+  for(let k=0;k<12;k++){
+    const z=58.6+k*0.95+0.15*Math.sin(k*3.1);
+    const y=-0.44;
+    let prev=null;
+    for(let x=-118;x<=118;x+=6){
+      const yy=y+0.035*Math.sin(x*0.35+t*1.6+k*1.7);
+      const p=[x,yy,z+0.08*Math.sin(x*0.2+t+k)];
+      if(prev)dseg(prev,p,57+k*7+((x/6)|0),0);
+      prev=p;
+    }
+  }
+  /* birds — inked V's wheeling around the tower spire */
+  for(const b of BIRDS){
+    const a=b.a0+t*b.sp;
+    const x=Math.cos(a)*b.r,z=-18+Math.sin(a)*b.r,y=b.y+1.2*Math.sin(a*2+b.seed);
+    const tx=-Math.sin(a),tz=Math.cos(a);
+    const f=0.32*Math.sin(t*b.fs+b.seed);
+    dseg([x-tx*0.5+f*0.2,y-f,z-tz*0.5],[x,y+f*0.4,z],b.seed,1);
+    dseg([x,y+f*0.4,z],[x+tx*0.5+f*0.2,y-f,z+tz*0.5],b.seed+1,1);
+  }
+}
+const dynBuf=gl.createBuffer();
+let dynVerts=0;
+
+/* ============================================================
+   STATIC VBOs + FBO
+   ============================================================ */
+function mkBuf(data){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return b;}
+const B={
+  fPos:mkBuf(new Float32Array(fPos)),fNrm:mkBuf(new Float32Array(fNrm)),fWash:mkBuf(new Float32Array(fWash)),fLit:mkBuf(new Float32Array(fLit)),
+  lPos:mkBuf(new Float32Array(lPos)),lSeed:mkBuf(new Float32Array(lSeed)),lKind:mkBuf(new Float32Array(lKind)),
+};
+const nFaceVerts=fPos.length/3, nLineVerts=lPos.length/3;
+
+function vaoFace(){
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.fPos);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.fNrm);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.fWash);gl.vertexAttribPointer(2,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.fLit);gl.vertexAttribPointer(3,1,gl.FLOAT,false,0,0);
+}
+function vaoLine(P,S,K){
+  gl.bindBuffer(gl.ARRAY_BUFFER,P||B.lPos);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,S||B.lSeed);gl.vertexAttribPointer(1,1,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,K||B.lKind);gl.vertexAttribPointer(2,1,gl.FLOAT,false,0,0);
+}
+const quadBuf=mkBuf(new Float32Array([0,0,2,0,0,2]));
+
+let fbo=null,texCol=null,texData=null,depthRB=null,fW=0,fH=0;
+function resizeGL(){
+  const dpr=Math.min(window.devicePixelRatio||1,1.75);
+  const w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);
+  if(w===fW&&h===fH)return;
+  fW=w;fH=h;canvas.width=w;canvas.height=h;
+  if(fbo){gl.deleteFramebuffer(fbo);gl.deleteTexture(texCol);gl.deleteTexture(texData);gl.deleteRenderbuffer(depthRB);}
+  fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  texCol=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texCol);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texCol,0);
+  texData=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texData);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,texData,0);
+  depthRB=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,depthRB);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depthRB);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);
+for(let i=0;i<4;i++)gl.enableVertexAttribArray(i);
+
+/* ---------- projection ---------- */
+function persp(fovDeg,asp,n,f){
+  const t=Math.tan(fovDeg*Math.PI/360),o=new Float32Array(16);
+  o[0]=1/(asp*t);o[5]=1/t;o[10]=-(f+n)/(f-n);o[11]=-1;o[14]=-2*f*n/(f-n);return o;
+}
+function viewAt(ex,ey,ez,yaw,pitch){
+  const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const fx=Math.sin(yaw)*cp,fy=sp,fz=-Math.cos(yaw)*cp;
+  let rx=-fz,ry=0,rz=fx;const RL=Math.hypot(rx,ry,rz)||1;rx/=RL;rz/=RL;
+  const ux=ry*fz-rz*fy,uy=rz*fx-rx*fz,uz=rx*fy-ry*fx;
+  const o=new Float32Array(16);
+  o[0]=rx;o[1]=ux;o[2]=-fx;o[3]=0;
+  o[4]=ry;o[5]=uy;o[6]=-fy;o[7]=0;
+  o[8]=rz;o[9]=uz;o[10]=-fz;o[11]=0;
+  o[12]=-(rx*ex+ry*ey+rz*ez);
+  o[13]=-(ux*ex+uy*ey+uz*ez);
+  o[14]=(fx*ex+fy*ey+fz*ez);
+  o[15]=1;return o;
+}
+function mulM(a,b){
+  const o=new Float32Array(16);
+  for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}
+  return o;
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   CAMERA — free walk, collision, attract loop
+   ============================================================ */
+const CAM={x:+qs.get('x')||0,z:+qs.get('z')||132,yaw:+qs.get('yaw')||0,pitch:+qs.get('pitch')||0.045,walkPhase:0,vx:0,vz:0,speed:0};
+let walking=false, attract=qs.get('autowalk')!=='0'&&qs.get('z')===null;
+const keys=new Set();
+function groundH(x,z){return Math.abs(x)<3.4?bridgeH(z):0;}
+function collide(x,z){
+  const R=0.45;
+  /* canal: no swimming unless on the bridge corridor */
+  if(z>57.3&&z<70.7&&Math.abs(x)>2.55){
+    z=z<CANALC?57.1:70.9;
+  }
+  for(const s of solids){
+    if(s.z0===undefined)continue;
+    const cx=clamp(x,s.x0,s.x1),cz=clamp(z,s.z0,s.z1);
+    const dx=x-cx,dz=z-cz,d2=dx*dx+dz*dz;
+    if(d2<R*R){
+      if(d2<1e-9){x=s.x0-R;z=(s.z0+s.z1)/2;continue;}
+      const d=Math.sqrt(d2);
+      x=cx+dx/d*R;z=cz+dz/d*R;
+    }
+  }
+  /* fountain basin — circle */
+  {const dx=x-FOUNTAIN.x,dz=z-FOUNTAIN.z,d=Math.hypot(dx,dz),r=2.75;
+   if(d<r){x=FOUNTAIN.x+dx/(d||1)*r;z=FOUNTAIN.z+dz/(d||1)*r;}}
+  x=clamp(x,-118,118);z=clamp(z,-30,146);
+  return[x,z];
+}
+/* attract route: over the bridge, into the piazza, a loop of the square */
+const ROUTE=[[0,132],[0,90],[0,64],[0,40],[0,16],[-11,6],[-13,-6],[-4,-13],[8,-12],[13,0],[9,12],[0,20],[0,64],[0,110],[0,132]];
+let routeI=0;
+function stepAttract(dt){
+  const wp=ROUTE[routeI];
+  const dx=wp[0]-CAM.x,dz=wp[1]-CAM.z,d=Math.hypot(dx,dz);
+  if(d<1.6)routeI=(routeI+1)%ROUTE.length;
+  const want=Math.atan2(dx,-dz);
+  let diff=((want-CAM.yaw+Math.PI*3)%TAU)-Math.PI;
+  CAM.yaw+=diff*Math.min(1,dt*1.6);
+  CAM.vx=Math.sin(CAM.yaw)*1.25;CAM.vz=-Math.cos(CAM.yaw)*1.25;
+}
+function stepWalk(dt){
+  let f=0,s=0;
+  if(keys.has('KeyW')||keys.has('ArrowUp'))f+=1;
+  if(keys.has('KeyS')||keys.has('ArrowDown'))f-=1;
+  if(keys.has('KeyA')||keys.has('ArrowLeft'))s-=1;
+  if(keys.has('KeyD')||keys.has('ArrowRight'))s+=1;
+  const boost=keys.has('ShiftLeft')||keys.has('ShiftRight')?1.7:1;
+  const fx=Math.sin(CAM.yaw),fz=-Math.cos(CAM.yaw),rx=Math.cos(CAM.yaw),rz=Math.sin(CAM.yaw);
+  CAM.vx=(fx*f+rx*s)*1.5*boost;CAM.vz=(fz*f+rz*s)*1.5*boost;
+  if(walking){CAM.vx+=fx*1.25;CAM.vz+=fz*1.25;}
+}
+function applyMove(dt){
+  CAM.speed=Math.hypot(CAM.vx,CAM.vz);
+  if(CAM.speed<0.01)return;
+  const nx=CAM.x+CAM.vx*dt,nz=CAM.z+CAM.vz*dt;
+  const[x,z]=collide(nx,nz);
+  const moved=Math.hypot(x-CAM.x,z-CAM.z);
+  CAM.x=x;CAM.z=z;
+  CAM.walkPhase+=moved*4.4;
+}
+/* ---------- input ---------- */
+let pDown=null,touchedOnce=false;
+function firstInput(){
+  if(touchedOnce)return;touchedOnce=true;attract=false;walking=false;
+  const h=document.getElementById('hint');if(h)h.style.opacity='0';
+  audioUnlock();
+}
+canvas.addEventListener('pointerdown',e=>{firstInput();pDown={x:e.clientX,y:e.clientY,t:performance.now(),moved:0};});
+canvas.addEventListener('pointermove',e=>{
+  if(!pDown)return;
+  const dx=e.movementX||0,dy=e.movementY||0;
+  pDown.moved+=Math.abs(dx)+Math.abs(dy);
+  CAM.yaw+=dx*0.0052;CAM.pitch=clamp(CAM.pitch+dy*0.0040,-0.55,0.55);
+});
+window.addEventListener('pointerup',e=>{
+  if(!pDown)return;
+  const dt=performance.now()-pDown.t,m=pDown.moved;pDown=null;
+  if(m<10&&dt<320)walking=!walking;
+});
+window.addEventListener('keydown',e=>{
+  firstInput();
+  keys.add(e.code);
+  if(e.code==='Space'){walking=!walking;e.preventDefault();}
+  if(e.code==='KeyQ')CAM.yaw-=0.18;
+  if(e.code==='KeyE')CAM.yaw+=0.18;
+},{passive:false});
+window.addEventListener('keyup',e=>keys.delete(e.code));
+
+/* ============================================================
+   AUDIO — synthesized: footfalls, bells, birds, canal hush
+   ============================================================ */
+let AC=null,master=null,hushGain=null,footT=0,birdT=3,bellT=45;
+function audioUnlock(){
+  if(AC||qs.get('quiet')==='1')return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain();master.gain.value=0.5;master.connect(AC.destination);
+    const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+    let last=0;for(let i=0;i<len;i++){last=(last+(Math.random()*2-1)*0.02)/1.02;d[i]=last*3.2;}
+    const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+    hushGain=AC.createGain();hushGain.gain.value=0;
+    src.connect(lp);lp.connect(hushGain);hushGain.connect(master);src.start();
+  }catch(e){AC=null;}
+}
+function footstep(){
+  if(!AC)return;
+  const t=AC.currentTime,len=Math.round(AC.sampleRate*0.07),b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const s=AC.createBufferSource();s.buffer=b;
+  const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=850+Math.random()*250;
+  const g=AC.createGain();g.gain.value=0.14;
+  s.connect(f);f.connect(g);g.connect(master);s.start(t);
+}
+function bell(freq,dly,amp){
+  if(!AC)return;const t=AC.currentTime+dly;
+  for(const[mult,a]of[[1,0.5],[3,0.16],[5.4,0.07]]){
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.frequency.value=freq*mult;g.gain.setValueAtTime(amp*a,t);g.gain.exponentialRampToValueAtTime(0.0001,t+2.6);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+2.7);
+  }
+}
+function chirp(){
+  if(!AC)return;const t=AC.currentTime;
+  for(let k=0;k<2+((Math.random()*2)|0);k++){
+    const o=AC.createOscillator(),g=AC.createGain();
+    const f0=2200+Math.random()*1200;
+    o.frequency.setValueAtTime(f0,t+k*0.09);o.frequency.exponentialRampToValueAtTime(f0*1.35,t+k*0.09+0.05);
+    g.gain.setValueAtTime(0.0001,t+k*0.09);g.gain.exponentialRampToValueAtTime(0.04,t+k*0.09+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+k*0.09+0.08);
+    o.connect(g);g.connect(master);o.start(t+k*0.09);o.stop(t+k*0.09+0.1);
+  }
+}
+</script>
+<script>
+'use strict';
+/* ============================================================
+   RENDER LOOP
+   ============================================================ */
+let frames=0,tPrev=performance.now(),tSec=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-tPrev)/1000);tPrev=now;tSec+=dt;
+  frames++;
+  const boil=Math.floor(tSec*7);
+  worldMin+=dt*4/60;                    /* minutes: 4× real time so the hands visibly turn */
+  /* walk */
+  if(attract)stepAttract(dt);else stepWalk(dt);
+  applyMove(dt);
+  /* audio ambience */
+  if(AC){
+    if(hushGain)hushGain.gain.value=Math.pow(clamp(1-Math.abs(CAM.z-CANALC)/28,0,1),2)*0.10+0.012;
+    const stepGap=clamp(0.62-CAM.speed*0.12,0.30,0.62);
+    if(CAM.speed>0.25&&tSec-footT>stepGap){footT=tSec;footstep();}
+    birdT-=dt;if(birdT<=0){birdT=2.5+Math.random()*4.5;chirp();}
+    bellT-=dt;if(bellT<=0){bellT=50+Math.random()*40;bell(659,0,0.10);}
+  }
+  resizeGL();
+  buildDynamic(tSec);
+  /* ---- pass 1: scene ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.viewport(0,0,fW,fH);
+  gl.clearColor(0.957,0.937,0.884,1);
+  gl.clearBufferfv(gl.COLOR,0,[0.957,0.937,0.884,1]);
+  gl.clearBufferfv(gl.COLOR,1,[0.5,0.5,1.0,0.0]);   /* n=0, dist=sky, mask=0 */
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.0,2.0);
+  gl.useProgram(pFace);
+  const ey=groundH(CAM.x,CAM.z)+1.62+Math.sin(CAM.walkPhase)*0.05*Math.min(1,CAM.speed);
+  const roll=Math.sin(CAM.walkPhase)*0.006*Math.min(1,CAM.speed);
+  const VP=mulM(persp(62,fW/fH,0.1,150),viewAt(CAM.x,ey+roll,CAM.z,CAM.yaw,CAM.pitch));
+  gl.uniformMatrix4fv(U.fVP,false,VP);gl.uniform3fv(U.fSun,SUN);
+  vaoFace();gl.drawArrays(gl.TRIANGLES,0,nFaceVerts);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.useProgram(pLine);
+  gl.uniformMatrix4fv(U.lVP,false,VP);
+  gl.uniform1f(U.lBoil,boil%997);
+  gl.uniform2f(U.lInv,1/fW,1/fH);
+  vaoLine();gl.drawArrays(gl.LINES,0,nLineVerts);
+  if(dyn.length){
+    gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(dyn),gl.DYNAMIC_DRAW);
+    const vs=dyn.length/5,stride=20;
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,stride,0);
+    gl.vertexAttribPointer(1,1,gl.FLOAT,false,stride,12);
+    gl.vertexAttribPointer(2,1,gl.FLOAT,false,stride,16);
+    gl.drawArrays(gl.LINES,0,vs);dynVerts=vs;
+  }
+  /* ---- pass 2: composite the sketch ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,fW,fH);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(pComp);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texCol);gl.uniform1i(U.cCol,0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texData);gl.uniform1i(U.cData,1);
+  gl.uniform2f(U.cRes,fW,fH);gl.uniform1f(U.cT,tSec);gl.uniform1f(U.cBoil,boil%997);gl.uniform3fv(U.cSun,SUN);
+  gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.DEPTH_TEST);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ============================================================
+   DEV HOOK (#harness) — sensors for citysketchcheck
+   ============================================================ */
+window.__citysketchTest={
+  get ready(){return gl!==null&&frames>2;},
+  get frames(){return frames;},
+  get t(){return tSec;},
+  get boil(){return Math.floor(tSec*7);},
+  pose(){return{x:CAM.x,z:CAM.z,yaw:CAM.yaw,pitch:CAM.pitch,moving:walking||attract,speed:CAM.speed,attract};},
+  setPose(x,z,yaw,pitch){CAM.x=x;CAM.z=z;CAM.yaw=yaw;CAM.pitch=pitch||0;attract=false;walking=false;},
+  setMoving(b){attract=false;walking=!!b;},
+  reset(){CAM.x=0;CAM.z=132;CAM.yaw=0;CAM.pitch=0.045;walking=false;attract=true;routeI=0;tSec=0;worldMin=10*60+10;},
+  ground(x,z){return groundH(x,z);},
+  collide(x,z){const r=collide(x,z);return{x:r[0],z:r[1]};},
+  counts(){return{faces:nFaceVerts,lines:nLineVerts,dyn:dynVerts};},
+  landmarks:{tower:[0,26,-18],cathedral:[-87,36,42],bridge:[0,2.9,CANALC],fountain:[0,1.6,0]},
+  bearing(name){const L=this.landmarks[name];if(!L)return null;const dx=L[0]-CAM.x,dz=L[1]-CAM.z;
+    const b=Math.atan2(dx,-dz);return((b-CAM.yaw+Math.PI*3)%TAU)-Math.PI;},
+  worldMin(){return worldMin;},
+  project(x,y,z){
+    const ey=groundH(CAM.x,CAM.z)+1.62;
+    const VP=mulM(persp(62,fW/fH,0.1,150),viewAt(CAM.x,ey,CAM.z,CAM.yaw,CAM.pitch));
+    const w=VP[3]*x+VP[7]*y+VP[11]*z+VP[15];
+    if(w<=0.05)return{x:-1,y:-1,w};
+    const cx=VP[0]*x+VP[4]*y+VP[8]*z+VP[12];
+    const cy=VP[1]*x+VP[5]*y+VP[9]*z+VP[13];
+    return{x:(cx/w*0.5+0.5)*(canvas.clientWidth||fW),y:(1-(cy/w*0.5+0.5))*(canvas.clientHeight||fH),w};
+  },
+  birdY(i){return BIRDS[i]?BIRDS[i].y:null;},
+  birds(){return BIRDS.map(b=>({r:b.r,y:b.y}));},
+  quiet:qs.get('quiet')==='1',
+};
+</script>
+<script>
+window.DEMO_CREDITS={
+  name:'CITY SKETCH',accent:'#5b7291',
+  issues:[5446],span:'~1h',shipped:'2026-12-08',
+  assist:'solo',
+  note:'Round 2 of the city-walk test: this time it is real 3D — WebGL2 geometry you walk, and the sketch is the renderer.',
+};
+</script>
+<script src="credits.js"></script>
+</body>
+</html>
