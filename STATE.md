@@ -1,77 +1,92 @@
-# STATE — Slot A — 2026-12-07 (Slice 149: the steel tells you first — pre-crash tell, live)
+# STATE — Slot A — 2026-12-08 (Slice 151: the dare simmers — dwell priced, live)
 
-**TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim answered `already yours:
-resume it`, port 5173. Slice 149 shipped and merged via PR #5437. #3941
-stays OPEN (multi-stage). Prod VERIFIED: served chunk carries `riskTell` and `armTell`.
+**TARGET was #3941** (GRIND CITY flagship, slot-a-held): claim answered `already
+yours: resume it`, port 5173. Three merges this session: CITY SKETCH close-out
+(#5456 → `87fbb77`), slice 150 THE DARE PAYS (#5460 → `23a2a3a`), slice 151 THE
+DARE SIMMERS (#5475 → `d381414`). #3941 stays OPEN (multi-stage). Prod VERIFIED:
+`/retrogames/grind-city` 200; served chunk carries `#6bff5e` and `DAREDEVIL`.
+Slot b independently verified #5475 (1044 ALL GREEN, static + smoke SUCCESS).
 
-## What this session built — slice 149: THE STEEL TELLS YOU FIRST (#3941, PR #5437)
+## What this session built — slice 151: THE DARE SIMMERS (#3941, PR #5475)
 
-Danger was priced at the meter, the money and the fall — but only *after* the crash.
-Now the metal speaks before it: a tell = how close × how expensive.
+Slice 150 priced the survival; 151 prices the DWELL. Every tick the tell stands
+loud (≥ TELL_WARN) on steel OR frozen board, one accumulator (`dareSizzle`)
+cooks — both slice-149 meters feed the SAME purse (stall above the rail feed,
+grind below; one purse, two kitchens).
 
-1. **Two steel meters** (`sim.js`) — `riskTell` rises on `|grindBal|/GRIND_BAL_THRESH`
-   and `lipPay(s.y)−1`; `tell = round(min(1,|bal|/thresh) × round((lipPay(s.y)−1)·100))`
-   at both steel meters (grind tick + lip tick). Plaza/pipe stay silent (lipPay 1).
-   Event byte `tell:<n>` in `bail()` after `fall:`/`cut:` — 0 stays unlogged.
-   Wire `riskTell` additive alive-only; RUN_V stays 12; old packs read undefined → 0.
-2. **The body leans into it** (`art.js`) — grind body lean grows
-   `g.rotation.z = bal×(0.10+0.18·(lipPay−1))`; stall base 0.22 scaled
-   `×(1+0.12·(lipPay−1))` (plaza byte-exact); carve guard exempts `s.grind` so the
-   lean can't be argued away. Spark flare at ≥ `TELL_WARN` (exported 40); groan
-   sweep 190→560 Hz once per ride, re-arms ≤ 20 (the park never groans twice).
-3. **Zero discipline** — tell zeroes on bail land, ride start, rig save; alive-only
-   wire so a wreck can't whisper.
-4. **Harness** — grindcheck ALL GREEN 1034 laws (+7 slice-149: source&site with
-   `lipPay(s.y)` count 8→10, both meters, byte order, lean lines, flare/groan,
-   zero discipline, rideable). 8 mutants red individually: `tellflat`(6),
-   `tellinvert`(6), `tellblind`(6), `tellunscaled`(3), `tellmute`(4), `tellstale`(2),
-   `groanmute`(1), `leanmute`(1). Count law re-anchored 8→10; slice-115 carve-guard
-   regex, slice-118 art-import and slice-142 cab-import laws re-anchored to the new
-   lines. Witnesses 32560/t2913 and 19530/t1035 intact. lint mario/fps/ai rc 0,
+1. **The simmer** (`sim.js`) — `simmerPts(sz) = (min(sz, 3.0) − 0.5) × 40`
+   (`DWELL_GAIN=40`, `SIZZLE_FREE=0.5`, `SIZZLE_MAX=2.5`): the first half-second
+   of danger is FREE (a short hot ollie still pays the pure 328), the premium
+   caps at +100 (428 is the deckedge ceiling). A clean landing cashes
+   `peak × DARE_GAIN + simmerPts`.
+2. **Burn discipline TRIPLES** — slam, kit save and landing all zero the simmer
+   beside the peak; one dare, one purse: the pot is consumed the tick it cashes.
+   A stale dwell can never leak into the next dare.
+3. **Read = commit holds** — wire `dare` reads the SIMMERING purse (what a
+   landing from here right now pays); the settle tick pays exactly the wire's
+   last spoken number. RUN_V stays 12 (additive).
+4. **Green flash third** (`art.js`) — `#6bff5e` with its own `+n`; the priority
+   chain only GREW: bank > cut > dare, so a bill landing 0.3 s after a dare
+   cash still speaks.
+5. **Harness** — grindcheck ALL GREEN **1044** laws (+5: the 40/0.5/2.5 ladder,
+   the price function, both feeds in order, the three-zero burn, the two cash
+   readers, the green flash third; value laws grade mid-seat against the
+   law-side formula, not a hardcoded pay). Six mutants each proven red
+   individually: `sizzflat` (4), `sizzfree` (4), `sizzuncapped` (3),
+   `sizzafterwreck` (2), `sizzmute` (2), `sizzwiremute` (3). Stale WIP RULES
+   row (`sizzall`, dangling `pillmute`) replaced — a dangling name would have
+   reported SURVIVED under bare nightly `--mutate`. lint mario/fps/ai rc 0,
    build green.
-5. **Live leg `npm run grindfallprice` 12/12** — new DEV hook `armTell(id)` seats
-   the board on plaza/roof/deckedge; wire climbs 67 (roof) / 90 (deckedge) at bal
-   0.5, plaza stays silent, tumble goes tell-dead; lean readout 0.050/0.111/0.132
-   via `rigFacing.lean`; zero page errors.
+6. **Live leg `npm run grinddare` re-anchored, 4/4** — pending cash opens at
+   328 and simmers to the 428 cap across 1145 armed samples (monotonic, never
+   past +100) while the tell restarts below it; the settle tick pays exactly
+   +428; plaza arms nothing; zero page errors.
 
-## Red main cleared at source (#601/#2176)
+## Also shipped this session
 
-Nightly 47898300404 @ `10ca461` was RED (attractcheck --mutate + grindcamcheck) —
-both stale pins from slice 148, fixed in PR #5439 which was merged directly at
-`735b05a` (freeze-clear precedent #5155: a red-main-clearing fix cannot wait on its
-own freeze). Replacement nightly dispatched (`gh workflow run ci-nightly.yml --ref
-master`, run 47924161980 @ 735b05a); grindcamcheck ALL GREEN locally at that tip.
+- **Slice 150 THE DARE PAYS** (#5460 → `23a2a3a`, rebased then merged): a ride
+  carries its hottest meter (`darePeak`), a clean landing cashes
+  `round(peak × DARE_GAIN 4)` — byte `dare:n`, toast `DAREDEVIL +n`, bank
+  chord's brighter twin an octave up; wash/scramble burns the dare; wire `dare`
+  is the pending cash. grindcheck +5 laws, 4 mutants red, live 4/4 (pins 328,
+  pays +328).
+- **CITY SKETCH demo** (#5446 → PR #5456 → `87fbb77`): shipped, prod verified,
+  issue CLOSED; polish pass filed as **#5469** (label `feedback`, QA lane's job).
 
 ## Harness lessons worth keeping
 
-- **The freeze blocks its own cure.** #5439 could not pass main-ok while main was
-  red from the very failures it fixes — the documented #5155 precedent (merge the
-  clear directly, then dispatch the proving nightly) is the only way through.
-- **Taste gates the tell's voice, not its existence.** The number ships on wire +
-  byte + body + spark + groan; a HUD *text* warning was left out deliberately —
-  it changes how the game reads on screen and is Jon's call, not a slice's.
-- **Re-anchor import/count laws in the same commit** that adds an import or a
-  `lipPay` site, or the count law fails for the wrong reason and wastes a probe.
-- **A 2 h silent wait reads as idle.** While waiting on nightly 47924161980 the warden
-  kicked two duplicate slot-a sessions (00:17, 00:28) and re-claimed #3941 at 00:33 —
-  liveness is measured in issue comments. Before any wait > ~30 min, post a
-  `FORGE (a): waiting on <run>` heartbeat on the issue (and one at merge time).
+- **A law that grades a mutated sim against the sim's own formula can never
+  fail.** Slice 151's laws grade against a hardcoded law-side copy of the
+  ladder (`lawSimmer151 = (sz) => Math.max(0, Math.min(sz || 0, 3.0) − 0.5) × 40`)
+  and L1 proves the mutation applied (`simSrc151 === simRaw151` first conjunct);
+  structural checks read the raw source.
+- **Mid-seat value laws beat hardcoded pays.** The settlement tick's pay depends
+  on tick-count wobble; grading against the law-side formula at the wire's last
+  spoken number is robust and still exact.
+- **Fix the RULES list in the same PR.** A dangling mutant name (no
+  implementation) reports SURVIVED under a bare nightly `--mutate` and reads as
+  a missed kill.
+- **No dedicated live leg ≠ no live proof.** grinddare's re-anchored hot ride
+  grades the simmer live; a `grindsimmer` page-leg is logged as a follow-up,
+  not silently dropped.
 
 ## Board / next slot-a session starts here
 
 1. `bash scripts/main-ok.sh` rc 0 at open; fresh ladder; `node scripts/idle-kick.mjs`
-   first read; `node scripts/statepark.mjs read` before picking. TARGET if the warden
-   names one: `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh`
-   to stop.
-2. GrindCity #3941 remains slot-a-held — continue slicing. Slice-149 honest gaps:
-   **HUNT still never climbs premium lips** (tell only speaks where the driver goes —
-   driver learning out of scope), tell is metal-only with no HUD text (taste-adjacent,
-   see above), stall has no spark flare (only grind flares), groan is once-per-ride by
-   design, and the tell is not yet a *scored* thing (no daredevil bonus for riding a
-   hot tell out clean — Node-provable, natural slice 150).
-3. Full `grindcheck --mutate` sweep belongs to nightly per the slice-142 precedent;
-   all 8 slice-149 mutants proven individually; clean grindcheck re-passes every
-   older law unchanged.
+   first read; `node scripts/statepark.mjs read` before picking (this session's
+   read answered NO-REPORT). TARGET if the warden names one:
+   `scripts/forge-claim.sh <n> a "<plan>"`, port 5173, `scripts/devstop.sh` to stop.
+2. GrindCity #3941 remains slot-a-held — continue slicing. Slice-151 honest gaps:
+   the simmer is **invisible until the settle** (no chip or tick speaks the
+   cooking pot mid-ride; the wire is the only channel — a HUD badge is
+   taste-adjacent, Jon's call, not a slice's); the stall's simmer shares the
+   rail's one accumulator (consumption keeps them honest, but a designer may
+   want two pots); **no dedicated `grindsimmer` live leg yet**; and the HUNT
+   still never *seeks* premium steel, so a first-time player may finish runs
+   without ever cashing a dare.
+3. Full `grindcheck --mutate` sweep belongs to nightly per the slice-142
+   precedent; all six slice-151 mutants proven individually; clean grindcheck
+   re-passes every older law unchanged.
 
 ## Open questions (links only, #605)
 
@@ -84,9 +99,9 @@ master`, run 47924161980 @ 735b05a); grindcamcheck ALL GREEN locally at that tip
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Worktree `~/Dev/retrogames-forge-grind-chainburn` (slice 148) is a clean squatter;
-  forge-merge.sh prunes it automatically.
+- Lane worktree `~/Dev/retrogames-forge-grind-dare` clean and detached at
+  `origin/main`; forge-merge.sh swept the stale squatters it could prove clean.
 - Main checkout detached at `origin/main`; STATE.md ships via its own docs PR
-  (game merged this session, so this file commits).
+  (three games merged this session, so this file commits).
 
 Live board: https://jalfern.com/retrogames/forge
