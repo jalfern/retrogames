@@ -159,24 +159,30 @@ void main(){
   float inkL=lM*0.92;
   /* two-density crosshatch where faces turn from the sun */
   float lam=dot(normalize(mix(n,vec3(0.0,1.0,0.0),sky)),uSun);
-  float hw=smoothstep(0.54,0.20,lam)*(1.0-sky);
-  float s1=(uv.x+uv.y)*uRes.x/11.0;
-  float s2=(uv.x-uv.y)*uRes.x/9.0;
-  float h1=step(fract(s1+vn(uv*4.0)*0.45),0.30)*step(0.18,hw);
-  float h2=step(fract(s2+vn(uv*5.0+9.0)*0.45),0.26)*step(0.62,hw);
-  float inkH=(h1*0.38+h2*0.34)*hw;
+  float hw=smoothstep(0.48,0.16,lam)*(1.0-sky);
+  float s1=(uv.x+uv.y)*uRes.x/13.0;
+  float s2=(uv.x-uv.y)*uRes.x/11.0;
+  float h1=step(fract(s1+vn(uv*4.0)*0.45),0.26)*step(0.16,hw);
+  float h2=step(fract(s2+vn(uv*5.0+9.0)*0.45),0.22)*step(0.64,hw);
+  float inkH=(h1*0.30+h2*0.26)*hw;
   /* sky: blank paper; hatch only in small drifting cloud pools */
   float cn=vn(uv*vec2(5.0,8.0)+vec2(uT*0.02,uT*0.004))*0.6
           +vn(uv*17.0+vec2(uT*0.05,0.0))*0.4;
-  float skyH=step(fract(uv.y*uRes.y/7.0+cn*2.6),0.30)*smoothstep(0.66,0.80,cn)*sky;
+  float skyH=step(fract(uv.y*uRes.y/7.0+cn*2.6),0.30)*smoothstep(0.70,0.82,cn)*sky;
   /* aerial fade */
   float fade=mix(1.0,0.30,smoothstep(26.0,105.0,lin));
-  float ink=min(1.0,(max(inkE,inkL)+inkH))*fade+skyH*0.30;
-  /* paper: two-tone grain, warm vignette */
+  float ink=min(1.0,(max(inkE,inkL)+inkH))*fade+skyH*0.24;
+  /* paper: two-tone grain, warm vignette; ground sits a hair cooler/darker
+     than sky so the horizon line exists even where no stroke is drawn */
   float g=h21(floor(uv*uRes))-0.5;
   vec3 paper=mix(vec3(0.949,0.925,0.862),vec3(0.972,0.955,0.905),vn(uv*3.0));
   paper+=g*0.018;
+  paper*=1.0-smoothstep(0.55,0.97,lin)*0.030;            /* aerial perspective */
+  paper=mix(paper,vec3(0.963,0.948,0.902),sky*0.6);      /* sky = cleanest paper */
   vec2 q=uv-0.5; paper*=1.0-dot(q,q)*0.15; paper.rg*=vec2(1.015,1.008);
+  /* watercolour wash: the colour target tints the paper it rests on */
+  vec3 fc=texture(uCol,uv+w).rgb;
+  paper=mix(paper,fc,0.55*(1.0-sky));
   vec3 inkC=mix(vec3(0.13,0.12,0.10),vec3(0.085,0.095,0.145),h21(floor(uv*uRes/5.0)+11.0));
   frag=vec4(mix(paper,inkC,clamp(ink,0.0,1.0)),1.0);
 }`;
@@ -239,6 +245,7 @@ function box(cx,cz,w,d,y0,y1,wash,lit,solid){
   qn(v(x0,y1,z1),v(x1,y1,z1),v(x1,y1,z0),v(x0,y1,z0),[0,1,0],wash.map(c=>Math.min(1,c*1.04)),lit); /* top */
   if(solid!==false)SOLID(x0,x1,z0,z1);
 }
+const HIDE0=new Set((qs.get('hide')||'').split(','));
 /* townhouse body + gable/hip roof + edge outline */
 function outlineBox(cx,cz,w,d,y0,y1,kind){
   const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;
@@ -303,12 +310,18 @@ function bridgeH(z){const t=Math.abs(z-CANALC);return t<=4?2.0:2.0*clamp(1-(t-4)
 
 /* ---- the boulevard (x -5..5, z 12..150): cobbles, curbs, lamps ---- */
 function cobbles(x0,x1,z0,z1){
-  for(let z=z0;z<z1;z+=1.9){
-    if(z>46&&z<80)continue;                       /* the bridge owns its paving */
-    const pts=[];for(let k=0;k<=8;k++){const t=k/8,x=x0+(x1-x0)*t;pts.push([x,0.005,z-Math.sin(t*Math.PI)*0.12]);}
-    polyline(pts,false,0);
+  /* fan-paving suggested with short, gapped arcs — pencil rhythm, not a ladder */
+  for(let z=z0,row=0;z<z1;z+=2.6,row++){
+    if(z>44&&z<82)continue;                       /* the bridge owns its paving */
+    const segs=3,off=(row%2)*(x1-x0)/(segs*2);
+    for(let sgn=0;sgn<segs;sgn++){
+      const a=Math.max(x0,x0+off+sgn*(x1-x0)/segs),b=Math.min(x1,a+(x1-x0)/segs*0.72);
+      if(b-a<0.8)continue;
+      const pts=[];for(let k=0;k<=5;k++){const t=k/5,x=a+(b-a)*t;pts.push([x,0.005,z-Math.sin(t*Math.PI)*0.10]);}
+      polyline(pts,false,0);
+    }
   }
-  for(const zz of[48,52,76,80]){                 /* bridge-approach wash lines */
+  for(const zz of[44,47.2,50,82,85.2,88]){      /* bridge-approach cross-lines */
     const pts=[];for(let k=0;k<=8;k++){const t=k/8,x=x0+(x1-x0)*t;pts.push([x,0.005,zz-Math.sin(t*Math.PI)*0.12]);}
     polyline(pts,false,0);
   }
@@ -379,12 +392,12 @@ function windowsOn(axis,p,z0,z1,y0,yTop,s,cols,rows,closer){
       const yb=y0+0.5+(yTop-y0-0.9)*r/Math.max(1,rows);
       if(yb+1.15>yTop)continue;
       const ww=Math.min(0.85,cellW*0.55),hh=1.15;
-      const pt=(o,y,z)=>axis==='z'?[p+s*0.07,y,o]:[o,y,p+s*0.07];
-      const n=axis==='z'?[s,0,0]:[0,0,s];
-      const eu=axis==='z'?[0,0,1]:[1,0,0];
+      /* axis 'z' = facade plane z=p (offset along x); axis 'x' = plane x=p (offset along z) */
+      const pt=(o,y)=>axis==='z'?[o,y,p+s*0.07]:[p+s*0.07,y,o];
+      const n=axis==='z'?[0,0,s]:[s,0,0];
       qn(pt(off-ww/2,yb,off>0?off:off),pt(off+ww/2,yb,off),pt(off+ww/2,yb+hh,off),pt(off-ww/2,yb+hh,off),n,W.glass,0.55,false);
       /* frame + cross + sill */
-      const q=(o,y,eps)=>axis==='z'?[p+s*(eps||0.09),y,o]:[o,y,p+s*(eps||0.09)];
+      const q=(o,y,eps)=>axis==='z'?[o,y,p+s*(eps||0.09)]:[p+s*(eps||0.09),y,o];
       ln(q(off-ww/2,yb+hh),q(off+ww/2,yb+hh),1);
       ln(q(off-ww/2,yb),q(off+ww/2,yb),0);
       ln(q(off-ww/2,yb),q(off-ww/2,yb+hh),0);
@@ -405,16 +418,18 @@ function windowsOn(axis,p,z0,z1,y0,yTop,s,cols,rows,closer){
   }
 }
 function door(axis,p,zc,y0,s){
-  const n=axis==='z'?[s,0,0]:[0,0,s];
-  const q=(o,y,eps)=>axis==='z'?[p+s*(eps||0.09),y,o]:[o,y,p+s*(eps||0.09)];
+  const n=axis==='z'?[0,0,s]:[s,0,0];
+  const q=(o,y,eps)=>axis==='z'?[o,y,p+s*(eps||0.09)]:[p+s*(eps||0.09),y,o];
   qn(q(zc-0.6,0),q(zc+0.6,0),q(zc+0.6,2.1),q(zc-0.6,2.1),n,W.wood,0.6,false);
   ln(q(zc-0.6,2.1),q(zc+0.6,2.1),1);ln(q(zc-0.6,0),q(zc-0.6,2.1),0);ln(q(zc+0.6,0),q(zc+0.6,2.1),0);
-  arc([p+s*0.09,2.1,zc],0.6,axis==='z'?[1,0,0]:[0,0,1],[0,1,0],0,Math.PI,8,1);
+  const ctr=axis==='z'?[zc,2.1,p+s*0.09]:[p+s*0.09,2.1,zc];
+  arc(ctr,0.6,axis==='z'?[1,0,0]:[0,0,1],[0,1,0],0,Math.PI,8,1);
   ln(q(zc,0),q(zc,2.1),0);
   qn(q(zc-0.75,0),q(zc+0.75,0),q(zc+0.75,0.1),q(zc-0.75,0.1),[0,1,0],W.stone,0.98,false);
 }
 /* full townhouse: body at plot rect, face axis/p/dir */
 function townhouse(cx,cz,w,d,h,axis,p,dir,gable){
+  if(HIDE0.has('house'))return;
   const wall=W.wall();
   box(cx,cz,w,d,0,h,wall,0.94);
   outlineBox(cx,cz,w,d,0,h,1);
@@ -468,7 +483,8 @@ for(const z of[CANAL0,CANAL1]){
     const s0=nrm([-3,h0,z0],[3,h0,z0],[3,h1+0.9,z1]);
     qn([-3,h0,z0],[3,h0,z0],[3,h1,z1],[-3,h1,z1],s0,W.stone,0.88);
     ln([-3,h0+0.9,z0],[-3,h1+0.9,z1],1);ln([3,h0+0.9,z0],[3,h1+0.9,z1],1);
-    for(let x=-2.4;x<=2.4;x+=1.2)ln([x,h0+0.9,z0],[x,h0+0.9,z1],0);
+    if(i%2===0)ln([-3,h0+0.9,z0],[3,h0+0.9,z0],0);      /* balustrade posts, sparse */
+    if(i%3===0){ln([-1.6,h0+0.9,z0],[-1.6,h1+0.9,z1],0);ln([1.6,h0+0.9,z0],[1.6,h1+0.9,z1],0);}
   }
   for(const z of[CANAL0,CANAL1]){
     arc([0,-0.5,z],2.6,[1,0,0],[0,1,0],0,Math.PI,14,1);
@@ -685,18 +701,23 @@ function barrel(x,z){
   arc([x,0.7,z],r,[1,0,0],[0,0,1],0,TAU,10,0);
   SOLID(x-r,x+r,z-r,z+r);
 }
+const HIDE=HIDE0;
 /* plant the props */
 (function(){
+  if(!HIDE.has('tree')){
   for(let z=18,i=0;z<150;z+=13,i++){
     tree(-8.4,z+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
     tree(8.4,z+6+(rand()-0.5)*2,1.5+rand()*0.5,2.6+rand()*0.8);
   }
   tree(-15,-11,1.9,3.1);tree(15,-11,1.9,3.1);tree(-15,10,1.7,2.9);
+  }
+  if(!HIDE.has('lamp')){
   for(let z=22;z<150;z+=16){lamp(-5.8,z,1);lamp(5.8,z+8,-1);}
   lamp(-8,-6,1);lamp(8,8,-1);lamp(-6,12,1);
-  bench(9,-4,0);bench(-9,-2,0);bench(0,13,1);
-  stall(-13,6);stall(-13,1.5);
-  barrel(12.5,-12);barrel(13.3,-11.4);barrel(-16.5,12.5);barrel(20,12);
+  }
+  if(!HIDE.has('bench')){bench(9,-4,0);bench(-9,-2,0);bench(0,13,1);}
+  if(!HIDE.has('stall')){stall(-13,6);stall(-13,1.5);}
+  if(!HIDE.has('barrel')){barrel(12.5,-12);barrel(13.3,-11.4);barrel(-16.5,12.5);barrel(20,12);}
   /* a lane off the square west, z 8..12 east gap: alley lines */
   ln([20.4,0.01,8],[30,0.01,8],0);ln([20.4,0.01,12],[30,0.01,12],0);
   ln([-20.4,0.01,24],[-30,0.01,24],0);ln([-20.4,0.01,31],[-30,0.01,31],0);
@@ -1008,13 +1029,13 @@ function frame(now){
   const roll=Math.sin(CAM.walkPhase)*0.006*Math.min(1,CAM.speed);
   const VP=mulM(persp(62,fW/fH,0.1,150),viewAt(CAM.x,ey+roll,CAM.z,CAM.yaw,CAM.pitch));
   gl.uniformMatrix4fv(U.fVP,false,VP);gl.uniform3fv(U.fSun,SUN);
-  vaoFace();gl.drawArrays(gl.TRIANGLES,0,nFaceVerts);
+  if(qs.get('dbg')!=='2')vaoFace();if(qs.get('dbg')!=='2')gl.drawArrays(gl.TRIANGLES,0,nFaceVerts);
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.useProgram(pLine);
   gl.uniformMatrix4fv(U.lVP,false,VP);
   gl.uniform1f(U.lBoil,boil%997);
   gl.uniform2f(U.lInv,1/fW,1/fH);
-  vaoLine();gl.drawArrays(gl.LINES,0,nLineVerts);
+  if(qs.get('dbg')!=='1')vaoLine();if(qs.get('dbg')!=='1')gl.drawArrays(gl.LINES,0,nLineVerts);
   if(dyn.length){
     gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(dyn),gl.DYNAMIC_DRAW);
     const vs=dyn.length/5,stride=20;
@@ -1053,6 +1074,7 @@ window.__citysketchTest={
   ground(x,z){return groundH(x,z);},
   collide(x,z){const r=collide(x,z);return{x:r[0],z:r[1]};},
   counts(){return{faces:nFaceVerts,lines:nLineVerts,dyn:dynVerts};},
+  solids(){return solids.map(s=>({x0:+s.x0.toFixed(1),x1:+s.x1.toFixed(1),z0:+s.z0.toFixed(1),z1:+s.z1.toFixed(1)}));},
   landmarks:{tower:[0,26,-18],cathedral:[-87,36,42],bridge:[0,2.9,CANALC],fountain:[0,1.6,0]},
   bearing(name){const L=this.landmarks[name];if(!L)return null;const dx=L[0]-CAM.x,dz=L[1]-CAM.z;
     const b=Math.atan2(dx,-dz);return((b-CAM.yaw+Math.PI*3)%TAU)-Math.PI;},
