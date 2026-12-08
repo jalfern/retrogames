@@ -6,7 +6,7 @@
 import { makeGame, step, stateOf, hashState, packIn, unpackIn, SCORE_GOAL, CRUISE_MIN, GEM_ALL, gemCount, REPLAY_MIN, replayWorthy, betterLine, beatsLine, encodeLine, decodeLine, validBank, SHARE_MAX_TICKS, RUN_MAX, RUN_MAX_AGE_MS, packRun, unpackRun, validRun, RUN_V, TRICK_PTS, BIG_RISE, MEGA_RISE, BIG_PER_M, bigAir, REVERT_SPEED, TRANS_MIN, TRANS_MAX, isTransition, SWITCH_SPEED, SWITCH_MIN_ROT, SWITCH_BONUS, landsSwitch, SPECIAL_MAX, SPECIAL_T, SPECIAL_MULT, CHALLENGES, CHALLENGE_BONUS, STAGES_KEY, packStages, validStageStore, objProgress, applyRig, RIG_POP, RIG_ROLL, RIG_LAND, RIG_SAVE_T, SPOT_LINE_PTS, RIG_BANK, SAVE_MAX, PUSH_CAP, PLANT_SLOPE, PLANT_SPEED, PLANT_GAIN, PLANT_KEEP, spinName, spinPts, spinHalfTurns, manualHalfTurns, manualSpinName, manualSpinPts, MANUAL_SPIN_MAX, MANUAL_SPIN_RATE, GRAB_PTS, grabPts, flipName, flipPts, NOLLIE_PTS, CAB_SPIN, landSpinName, FLIP_DEG, FLIP_SLACK, FLIP_MAX_TURNS, RUNG_FLOW_BASE, RUNG_FLOW_STEP, RUNG_FLOW_CAP, RAIL_FAST, railJuice, CROUCH_KEEP, CROUCH_STEER, CROUCH_MIN, RAIL_TOLL, STOMP_KEEP, COMPRESS_HOLD, COMPRESS_FADE, compressFresh, STEEL_COPING, STEEL_DECK, STEEL_RING, steelOf, steelToll, lipPay, LIP_PAY_FLOOR, LIP_PAY_K, LIP_PAY_MAX, BAIL_T, TELL_WARN, DARE_GAIN, DWELL_GAIN, SIZZLE_FREE, SIZZLE_MAX } from '../src/games/GrindCity/sim.js'
 import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
-import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR } from '../src/games/GrindCity/planner.js'
+import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
@@ -95,7 +95,8 @@ if (MUTI > -1 && !MUT) {
         'sparkflat', 'sparkinvert', 'sparkblind', 'sparkhush', 'sparkgrit', 'sparkbyte',
         'lipflat', 'lipinvert', 'lipfloorless',
         'dareflat', 'dareall', 'dareafterwreck', 'darenomon',
-        'sizzflat', 'sizzfree', 'sizzuncapped', 'sizzafterwreck', 'sizzmute', 'sizzwiremute']
+        'sizzflat', 'sizzfree', 'sizzuncapped', 'sizzafterwreck', 'sizzmute', 'sizzwiremute',
+        'darepop', 'dareband', 'dareplate']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -1802,8 +1803,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const cab15 = MUT === 'railglue'
         ? cab15raw.replace("input.b && sim.grind)", "input.b && sim.grinding)").replace("!sim.grind &&", "!sim.grinding &&")
         : cab15raw
-    ok('cabinet wiring: named loops with the plate grown to nine by slice 126, ten by slice 128 and eleven by slice 129 (HEEL eighth, SPIN ninth, MEGA tenth, BIG last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
-        /const STYLE_N = 12/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
+    ok('cabinet wiring: named loops with the plate grown to nine by slice 126, ten by slice 128, eleven by slice 129, twelve by slice 131 and thirteen by slice 152 (HEEL eighth, SPIN ninth, MEGA tenth, BIG eleventh, RUNG twelfth, DARE last), grind earns on the attract pad poll (the sim\u2019s RAW grind field), the loop gate carries v4 and v5, and the closer is rail-bound',
+        /const STYLE_N = 13/.test(cab15) && /'SPOT', 'RIM', 'HEEL', 'SPIN'/.test(cab15)
         && /lastInputByBot && input\.b && sim\.grind\) \{ demoMark\('grind'\); loopSeen\.grind = 1 \}/.test(cab15)
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/.test(cab15)
         && /demoId === 'grind' && !sim\.grind && \(demoSeen\.grind !== 1 \|\| \(demoLit\.grind \|\| 0\) >= DEMO_MIN\)/.test(cab15))
@@ -7237,10 +7238,10 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     const names124 = cabRaw124.match(/const STYLE_NAMES = \[([^\]]+)\]/)
     const firstV = origin124 ? Number.parseInt(origin124[1], 10) : -1
     const firstWord = names124 ? names124[1].split(',').map((s) => s.trim().replace(/'/g, ''))[firstV] : null
-    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 12 // slice 126 grew the plate 8→9 with SPIN, slice 128 to 10 with MEGA, slice 129 to 11 with BIG, slice 131 to 12 with RUNG
-        ? new Set(Array.from({ length: 12 }, (_, k) => (firstV + 1 + k) % 12)).size
+    const cycle124 = firstV >= 0 && names124 && names124[1].split(',').length === 13 // slice 126 grew the plate 8→9 with SPIN, slice 128 to 10 with MEGA, slice 129 to 11 with BIG, slice 131 to 12 with RUNG, slice 152 to 13 with DARE
+        ? new Set(Array.from({ length: 13 }, (_, k) => (firstV + 1 + k) % 13)).size
         : 0
-    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost — amended by slice 126 for the ninth (SPIN) loop, by slice 128 for the tenth (MEGA), by slice 129 for the eleventh (BIG) and by slice 131 for the twelfth (RUNG)',
+    ok('#3941 slice 124 the fresh plaza opens on a rail — the style0 default extracted from the cabinet is the RAIL loop by the cabinet\'s OWN name table, the #3233 rotation arithmetic is byte-identical, the origin rides both wirings (boot and harness reset), the chip counts the visitor\'s loops (attractLoop, reset with the origin) since re-basing split loop number from style id, and the loop cycle still visits every rider — CLASSIC is deferred to loop 5, never lost — amended by slice 126 for the ninth (SPIN) loop, by slice 128 for the tenth (MEGA), by slice 129 for the eleventh (BIG), by slice 131 for the twelfth (RUNG) and by slice 152 for the thirteenth (DARE)',
         !!origin124 && firstV === 4 && firstWord === 'RAIL'
         && /attractV = \(attractV \+ 1\) % STYLE_N/.test(cabRaw124)
         && /let attractV = style0/.test(cabRaw124)
@@ -7248,7 +7249,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         && /let attractLoop = 1/.test(cabRaw124)
         && /attractLoop = \(attractLoop % STYLE_N\) \+ 1/.test(cabRaw124)
         && (cabRaw124.match(/LOOP \$\{attractLoop\}\/\$\{STYLE_N\}/g) || []).length === 2
-        && /STYLE_N = 12/.test(cabRaw124) && cycle124 === 12,
+        && /STYLE_N = 13/.test(cabRaw124) && cycle124 === 13,
         `origin=${firstV} name=${firstWord} cycle=${cycle124}`)
 
     // The honesty law: the loop the visitor gets FIRST really grinds and really
@@ -7336,8 +7337,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { win: !!s.won, plant, spinWord, bail, rot: Math.round(maxRot) }
     }
-    ok('#3941 slice 126 the plate gains its ninth rider — SPIN ninth, MEGA tenth by slice 128, BIG eleventh by slice 129 and RUNG last by slice 131 in the cabinet OWN name table (STYLE_N 12), routed through makeBot by the untouched selector',
-        /const STYLE_N = 12/.test(cabRaw126) && /'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG'\]/.test(cabRaw126)
+    ok('#3941 slice 126 the plate gains its ninth rider — SPIN ninth, MEGA tenth by slice 128, BIG eleventh by slice 129, RUNG twelfth by slice 131 and DARE last by slice 152 in the cabinet OWN name table (STYLE_N 13), routed through makeBot by the untouched selector',
+        /const STYLE_N = 13/.test(cabRaw126) && /'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cabRaw126)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw126))
     ok('#3941 slice 126 WP_SPIN is the classic line plus one slam — legs 0–3 byte-mirror WP, the pipe legs resume the WP coordinates at their own indices, and only v8 reads the table',
         /export const WP_SPIN = WP\.slice\(0, 4\)\.concat\(\[/.test(plRaw126)
@@ -7555,8 +7556,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         }
         return { win: !!s.won, plant, bail, rot: Math.round(maxRot), score: s.score, shouts, solo }
     }
-    ok('#3941 slice 128 the plate gains its tenth rider — STYLE_N 10 when it shipped (amending slice 78/126/124; slice 129 grew the plate to 11 with BIG, MEGA stays tenth, slice 131 grew it to 12 with RUNG last), MEGA tenth in the name table, v9 routed through makeBot by the untouched selector, WP_SPIN shared and its pipe-exit advance grown to v8||v9, and the far-coping pop arm now answers for both slam loops',
-        /const STYLE_N = 12/.test(cabRaw128) && /'SPIN', 'MEGA', 'BIG', 'RUNG'\]/.test(cabRaw128)
+    ok('#3941 slice 128 the plate gains its tenth rider — STYLE_N 10 when it shipped (amending slice 78/126/124; slice 129 grew the plate to 11 with BIG, MEGA stays tenth, slice 131 grew it to 12 with RUNG, slice 152 to 13 with DARE last), MEGA tenth in the name table, v9 routed through makeBot by the untouched selector, WP_SPIN shared and its pipe-exit advance grown to v8||v9, and the far-coping pop arm now answers for both slam loops',
+        /const STYLE_N = 13/.test(cabRaw128) && /'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cabRaw128)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw128)
         && /\(bot\.v === 8 \|\| bot\.v === 9\) && bot\.i === 7 && st\.x < -30/.test(plRaw128)
         && /bot\.v === 8 \|\| bot\.v === 9 \? WP_SPIN : WP\)\.length/.test(plRaw128)
@@ -7681,8 +7682,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             shouts: shouts.map((s) => s.w).join('|'), shoutT: shouts.map((s) => s.t).join('|'),
             spinAny, flipAny, megaAny, manualAny, hash: hashState(s) }
     }
-    ok('#3941 slice 129 the plate gains its eleventh rider — STYLE_N 11 when it shipped (BIG last then, grown to 12 by slice 131\'s RUNG), v10 routed through makeBot by the untouched selector, WP_AIR aiming the drop-in at the gap lane (4.6) with legs 1–9 WP verbatim, and the shared pop law answering 9 for v10 where the classic waits for 10',
-        /const STYLE_N = 12/.test(cabRaw129) && /'MEGA', 'BIG', 'RUNG'\]/.test(cabRaw129)
+    ok('#3941 slice 129 the plate gains its eleventh rider — STYLE_N 11 when it shipped (BIG last then, grown to 12 by slice 131\'s RUNG and 13 by slice 152\'s DARE), v10 routed through makeBot by the untouched selector, WP_AIR aiming the drop-in at the gap lane (4.6) with legs 1–9 WP verbatim, and the shared pop law answering 9 for v10 where the classic waits for 10',
+        /const STYLE_N = 13/.test(cabRaw129) && /'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cabRaw129)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw129)
         && /export const WP_AIR = \[\{ x: 4\.6, z: -16, r: 3\.0 \}\]\.concat\(WP\.slice\(1\)\)/.test(plRaw129)
         && /bot\.v === 10 \? WP_AIR :/.test(plRaw129)
@@ -10295,8 +10296,8 @@ const WORDS62 = {
         && /bot\.v !== 6 && st\.x <= -43\.5/.test(plRaw78)
         && (() => { const s = makeGame(7, 'run'); s.phase = 'play'; const b = makeBot(0); let t = 0; while (t < 7200 && !s.done) { step(s, botPad(stateOf(s), b)); t++ } return s.score === 19530 && t === 1035 && !!s.won })())
     const cab78 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018, SPIN ninth by slice 126, MEGA tenth by slice 128, BIG eleventh by slice 129, RUNG last by slice 131), and the loop selector still answers every style 0–11 through makeAttractBot (the rotation itself stays the variety-law regex)',
-        /const STYLE_N = 12/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG'\]/.test(cab78)
+    ok('#3941 slice 78 the seventh loop rides the rotation: the name plate carries RIM (grown to nine, HEEL eighth by #5018, SPIN ninth by slice 126, MEGA tenth by slice 128, BIG eleventh by slice 129, RUNG twelfth by slice 131, DARE thirteenth last by slice 152), and the loop selector still answers every style 0–12 through makeAttractBot (the rotation itself stays the variety-law regex)',
+        /const STYLE_N = 13/.test(cab78) && /'SPOT', 'RIM', 'HEEL', 'SPIN', 'MEGA', 'BIG', 'RUNG', 'DARE'\]/.test(cab78)
         && /bot = makeAttractBot\(attractV\)/.test(cab78))
 }
 
@@ -14467,8 +14468,8 @@ const WORDS62 = {
             spinAny, tierAny, flipAny, hash: hashState(s) }
     }
 
-    ok('#3941 slice 131 the plate gains its twelfth rider — STYLE_N 12, RUNG last in the cabinet OWN name table (amending slice 78/126/128/129/124/cabinet-wiring), v11 routed through makeBot by the untouched selector, and the fresh plaza still opens on RAIL (style0 law above grades the origin)',
-        /const STYLE_N = 12/.test(cabRaw131) && /'BIG', 'RUNG'\]/.test(cabRaw131)
+    ok('#3941 slice 131 the plate gains its twelfth rider — STYLE_N 13 now (RUNG twelfth, DARE thirteenth last by slice 152) in the cabinet OWN name table (amending slice 78/126/128/129/124/cabinet-wiring), v11 routed through makeBot by the untouched selector, and the fresh plaza still opens on RAIL (style0 law above grades the origin)',
+        /const STYLE_N = 13/.test(cabRaw131) && /'BIG', 'RUNG', 'DARE'\]/.test(cabRaw131)
         && /makeAttractBot = \(v\) => \(v === 3 \? makeSearchBot\(\) : makeBot\(v\)\)/.test(cabRaw131)
         && /styleQ >= 0 && styleQ < STYLE_N \? styleQ : 4/.test(cabRaw131))
 
@@ -17035,6 +17036,138 @@ const WORDS62 = {
                 && !!big.pay && big.pay.n === 428 && big.ground && big.ground.sizzle === 0
                 && !!free.pay && free.pay.n === 328
                 && !!mid.pay && mid.pay.n > 328 && mid.pay.n === Math.round(peak * 4 + lawSimmer151(midLast)) && mid.secondByte === false
+        })())
+}
+
+// ── #3941 slice 152 — THE HUNT CLIMBS: one style rides the park's most
+// expensive steel ON PURPOSE. v12's DARE loop: turn east off the spawn crest,
+// push to speed, press the deck gate ONE tick (z ∈ [-30.4, -30.0], turned past
+// cos ≥ 0.5 so the along-rail speed clears the latch's 1.6 floor), bite the
+// deck-edge coping on the ollie's DESCENT (Boardslide at the vt floor's 2.2
+// crawl), hold the meter in the LOUD deadband [0.5, 0.65] — tell 45–59, always
+// ≥ TELL_WARN, never a board's width from the 1 that washes — and let the
+// simmer cook to its cap; then pop off the coping's end and land clean: the
+// byte the till takes EQUALS the wire's last spoken number (read = commit),
+// measured seed-invariant on 1/7/42 — press tick 24, latch tick 45, cash tick
+// 452, dare 336/288/336 — and only the steel's seeded drift moves the peak.
+// The ride-out tours the CLOSED plaza circuit (WP_DARE — no rail, no trench),
+// laps repeating until the loop's own clock ends the ride. The mutants live in
+// the PLANNER, so the block re-imports the mutated planner.js through a data
+// URL (its only import, ./park.js, rewritten to the absolute file URL); the
+// sim stays the real top-level import — the laws grade the hunt against the
+// TRUE sim, never a mutated self. Additive: v0–v11 pins hold by construction
+// (the block returns before the manual arm, the gap/rail/U-turn gates and the
+// waypoint steer). ──
+{
+    const plannerRaw152 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
+    const simRaw152 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    let plannerSrc152 = plannerRaw152
+    const GATE152 = 'st.z >= -30.4 && st.z <= -30.0'
+    const HI152 = 'if (st.grindBal > 0.65) pad.left = true'
+    const LO152 = 'else if (st.grindBal < 0.5) pad.right = true'
+    const RESET152 = '{ bot.i++; if (bot.i >= WP_DARE.length) bot.i = 0 }'
+    if (MUT === 'darepop') plannerSrc152 = plannerSrc152.replace(GATE152, 'st.z >= -99 && st.z <= -98')
+    if (MUT === 'dareband') plannerSrc152 = plannerSrc152.replace(HI152, 'if (st.grindBal > 0.95) pad.left = true').replace(LO152, 'else if (st.grindBal < 0.05) pad.right = true')
+    if (MUT === 'dareplate') plannerSrc152 = plannerSrc152.replace(RESET152, '{ bot.i++ }')
+    const P152 = plannerSrc152 === plannerRaw152
+        ? { botPad, makeBot, WP_DARE }
+        : await import('data:text/javascript;base64,' + Buffer.from(plannerSrc152
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+
+    const DECKEDGE_RI152 = RAILS.findIndex((r) => r.id === 'deckedge')
+    // one ride per seed through the REAL sim: the hunt marks (press/latch/cash),
+    // the ride's tell/band range (post-ramp — the first 30 ticks are the tell's
+    // rise into the band), the wire's spoken dare, and the tour's honesty.
+    const ride152 = (seed) => {
+        const s = makeGame(seed, 'run'); s.phase = 'play'
+        const bot = P152.makeBot(12)
+        let t = 0
+        const m = { press: 0, latch: 0, latchName: '', latchVt: 0, cash: 0, byte: 0, delta: 0, secondByte: false }
+        let postTellMin = 999, postTellMax = 0, postBalMin = 9, postBalMax = -9, loudTicks = 0
+        let wireMono = true, firstWire = -1, lastWire = -1
+        let bail = false, holes = 0, stalls = 0, frozen = 0, laps = 0, lastI = 0, minSpd = 99, maxH = -99
+        while (!s.done && t++ < 7200) {
+            const scorePrev = s.score
+            step(s, P152.botPad(stateOf(s), bot))
+            const st = stateOf(s)
+            for (const e of s.events) {
+                const mm = /^dare:(\d+)$/.exec(e)
+                if (mm) {
+                    if (!m.byte) { m.cash = t; m.byte = Number(mm[1]); m.delta = s.score - scorePrev }
+                    else m.secondByte = true
+                }
+            }
+            s.events.length = 0
+            if (!m.press && bot.dareFired) m.press = t
+            if (!m.latch && s.grind && s.grind.ri === DECKEDGE_RI152) { m.latch = t; m.latchName = s.grind.name; m.latchVt = s.grind.vt }
+            if (s.phase === 'tumble') bail = true
+            if (m.latch && !m.cash && s.grind && t - m.latch >= 30) {
+                loudTicks++
+                if (st.riskTell < postTellMin) postTellMin = st.riskTell
+                if (st.riskTell > postTellMax) postTellMax = st.riskTell
+                if (st.grindBal < postBalMin) postBalMin = st.grindBal
+                if (st.grindBal > postBalMax) postBalMax = st.grindBal
+            }
+            if (m.latch && st.dare > 0) {
+                if (firstWire < 0) firstWire = st.dare
+                if (st.dare < lastWire) wireMono = false
+                lastWire = st.dare
+            }
+            if (m.cash) {
+                if (st.speed < minSpd) minSpd = st.speed
+                const h = parkHeight(st.x, st.z); if (h > maxH) maxH = h
+                if (s.overHole) holes++
+                if (s.stall) stalls++
+                if (st.speed < 0.3 && !st.air && !s.grind) frozen++
+                if (bot.i < lastI) laps++
+                lastI = bot.i
+            }
+        }
+        return { m, postTellMin, postTellMax, postBalMin, postBalMax, loudTicks, wireMono, firstWire, lastWire, bail, holes, stalls, frozen, laps, minSpd, maxH }
+    }
+    const R152 = [ride152(1), ride152(7), ride152(42)]
+    const BYTE152 = [336, 288, 336]
+
+    ok('#3941 slice 152 source and site — THE HUNT CLIMBS: planner.js exports WP_DARE ONCE with EXACTLY five legs — (10,-16,3.5), (-8,-11,4.0), (-8,7,4.0), (-4.5,13,2.5), (17,12,3.5) — each leg literal standing exactly once in the file; the deck gate `st.z >= -30.4 && st.z <= -30.0` exactly once (the press band on the drop-in\'s crest); the loud deadband exactly once each — `st.grindBal > 0.65` left, `st.grindBal < 0.5` right (the v12 branch; the generic 0.12 band never reads it); the lap reset `if (bot.i >= WP_DARE.length) bot.i = 0` exactly once (the circuit closes — the board never coasts straight into a wall); WP_DARE appears on exactly FOUR code lines (export + the three ride-out reads — comments don\'t count); the v12 gate `if (bot.v === 12) {` stands at exactly two sites (the grind branch and the hunt block — the branch returns before the manual arm, the gap/rail/U-turn gates and the waypoint steer, so v0–v11 read not one byte of it); and sim.js stays SOLITARY about the hunt: not one WP_DARE, dareFired or dareDone anywhere in the engine — the hunt is the planner\'s, the dare is the sim\'s',
+        plannerSrc152 === plannerRaw152
+        && (plannerRaw152.match(/export const WP_DARE = \[/g) || []).length === 1
+        && ['{ x: 10, z: -16, r: 3.5 }', '{ x: -8, z: -11, r: 4.0 }', '{ x: -8, z: 7, r: 4.0 }', '{ x: -4.5, z: 13, r: 2.5 }', '{ x: 17, z: 12, r: 3.5 }'].every((leg) => plannerRaw152.split(leg).length - 1 === 1)
+        && (plannerRaw152.match(/st\.z >= -30\.4 && st\.z <= -30\.0/g) || []).length === 1
+        && (plannerRaw152.match(/if \(st\.grindBal > 0\.65\) pad\.left = true/g) || []).length === 1
+        && (plannerRaw152.match(/else if \(st\.grindBal < 0\.5\) pad\.right = true/g) || []).length === 1
+        && (plannerRaw152.match(/if \(bot\.i >= WP_DARE\.length\) bot\.i = 0/g) || []).length === 1
+        && plannerRaw152.split('\n').filter((l) => l.includes('WP_DARE') && !l.trim().startsWith('//')).length === 4
+        && (plannerRaw152.match(/if \(bot\.v === 12\) \{/g) || []).length === 2
+        && !/WP_DARE/.test(simRaw152) && !/dareFired/.test(simRaw152) && !/dareDone/.test(simRaw152))
+
+    ok('#3941 slice 152 the hunt is seed-invariant — on seeds 1, 7 AND 42 the DARE loop presses the deck gate on EXACTLY tick 24, bites the deck-edge coping on EXACTLY tick 45 as a Boardslide at the vt floor\'s 2.2 m/s crawl, and cashes the dare on EXACTLY tick 452 — one dare byte per ride (no second purse), the score moving by EXACTLY the byte, no bail anywhere; and the cash is pinned per seed — 336 / 288 / 336 (peak × 4 + the capped simmer: only the steel\'s seeded drift moves the peak inside the band, the press and the latch never move)',
+        R152.every((r, i) => r.m.press === 24 && r.m.latch === 45 && r.m.latchName === 'Boardslide' && r.m.latchVt === 2.2
+            && r.m.cash === 452 && r.m.byte === BYTE152[i] && r.m.byte === r.m.delta && !r.m.secondByte && !r.bail))
+
+    ok('#3941 slice 152 the band rides LOUD and the wire tells the truth — from 30 ticks after the latch (the tell\'s rise into the band) to the cash, EVERY grind tick stands at or above TELL_WARN 40 (measured floor 45 — the deadband never lets the metal fall quiet) and never above 60 (measured ceiling 59 — lipPay 1.9 caps it); the meter stays inside the deadband\'s drift (0.48–0.68, measured 0.492–0.652 — the one-tick overshoot is the steel\'s own voice, the band is the floor); the wire\'s spoken dare is monotonic non-decreasing across the whole ride (peak and simmer only grow); and READ = COMMIT through the simmer: the byte equals the law-side ladder round(peak × 4) + 100 (the constants hardcoded HERE — 4 × DARE_GAIN and the +100 cap, so the sim can never agree with a mutated self) AND equals the wire\'s LAST spoken number — the air spoke this exact cash',
+        R152.every((r) => r.loudTicks > 300 && r.postTellMin >= TELL_WARN && r.postTellMax <= 60
+            && r.postBalMin >= 0.48 && r.postBalMax <= 0.68
+            && r.wireMono && r.lastWire === r.m.byte && r.m.byte === Math.round(r.postTellMax * 4) + 100))
+
+    ok('#3941 slice 152 the ride-out tours the CLOSED circuit — after the cash the board laps WP_DARE at least four times before the loop\'s own clock ends the ride (measured six on every seed), with ZERO bails, ZERO trench dips, ZERO stalls and ZERO frozen ticks, never below CRUISE_MIN 2.2 (the lap never promises a speed the plaza cannot pay) and never above 0.6 m of terrain under the wheels (measured 0.43 — the QP fade roll the arc crosses, a climb the board carries)',
+        R152.every((r) => r.laps >= 4 && !r.bail && r.holes === 0 && r.stalls === 0 && r.frozen === 0
+            && r.minSpd >= CRUISE_MIN && r.maxH <= 0.6))
+
+    ok('#3941 slice 152 the circuit is GROUND, not wall — every straight leg and the closing chord, sampled at 0.25 m: never over the void (no trench, no hole), never above 0.8 m of terrain (measured 0.73 — the QP wall\'s west fade the (-8,7)→(-4.5,13) leg clips is a roll, not a wall), never steeper than 1.3 m/m (measured 1.26 on the same fade — the board climbs it on the B-push, the tour proves it: zero stalls, zero frozen)',
+        (() => {
+            let voids = 0, maxH = 0, maxG = 0
+            for (let i = 0; i < WP_DARE.length; i++) {
+                const a = WP_DARE[i], b = WP_DARE[(i + 1) % WP_DARE.length]
+                const n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25))
+                for (let k = 0; k <= n; k++) {
+                    const t = k / n
+                    const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+                    if (overVoid(x, z)) voids++
+                    const h = parkHeight(x, z); if (h > maxH) maxH = h
+                    const g = gradAt(x, z); const m = Math.hypot(g.gx, g.gz); if (m > maxG) maxG = m
+                }
+            }
+            return voids === 0 && maxH <= 0.8 && maxG < 1.3
         })())
 }
 
