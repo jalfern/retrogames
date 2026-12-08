@@ -56,6 +56,11 @@ const REACT_TITLES = [
         jsx: 'src/games/Minesweeper/index.jsx',
         mf: 'src/games/Minesweeper/attract.js',
         import: '../src/games/Minesweeper/attract.js',
+        // #5525 stacked the attract copy into one bottom-anchored column behind a
+        // 3-stop gradient veil (top /25 keeps the board readable, /50 under the
+        // text). The generic first-stop scan read /25 and called the veil bright;
+        // pin the exact veil — its terminal /50 is what sits behind the copy.
+        dimFrom: 'from-black/25 via-black/10 to-black/50',
         slot: '<AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />',
         wrap: `    'DIG A MATCHED NUMBER TO CHORD THE REST',\n`,
         leak: `    'EVERY BOARD IS PROVEN GUESS-FREE',\n`,
