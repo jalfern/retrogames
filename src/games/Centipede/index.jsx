@@ -999,37 +999,47 @@ const CentipedeGame = () => {
             // caps (#3633), lightly shimmering, so the chain carrying the
             // venom reads at a glance. Render-only.
             const segShimmer = Math.floor(tickN / 6) % 2 === 0
-            state.centipedes.forEach(c => {
+            // #5527 — the chain reads as one creature: bodies span the full
+            // 16px cell so linked segments touch (a 1px dark seam keeps the
+            // segmentation visible), and the legs are stubby pairs under the
+            // body, phase-shifted per segment, so the crawl wave travels along
+            // the chain instead of hiding under the neighbour's body. Render
+            // only: cells, hitboxes and pace untouched — everything stays
+            // inside the 16px cell the collision code tests.
+            const legStep = Math.floor(state.frame / 6) % 2
+            state.centipedes.forEach((c, ci) => {
                 const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : 'white'
                 // Shading ladder: a darker underside, the cap fill, a stepped
                 // top, a single lit corner — chunky pixel language, same as
                 // the mushroom caps, so the chain reads as one readable mass.
                 const dark = c.fast ? '#c21807' : '#b9b9c7'
                 const lite = c.fast ? '#ffd0c2' : '#ffffff'
-                const capX = c.x + 1
+                const capX = c.x
                 const capY = c.y + 2
-                // Legs (behind the body, behind the step)
-                ctx.strokeStyle = segColor
-                if (Math.floor(state.frame / 6) % 2 === 0) {
-                    ctx.beginPath(); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x - 4, c.y + 12); ctx.stroke();
-                    ctx.beginPath(); ctx.moveTo(c.x + 16, c.y + 8); ctx.lineTo(c.x + 20, c.y + 12); ctx.stroke();
-                } else {
-                    ctx.beginPath(); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x - 4, c.y + 4); ctx.stroke();
-                    ctx.beginPath(); ctx.moveTo(c.x + 16, c.y + 8); ctx.lineTo(c.x + 20, c.y + 4); ctx.stroke();
-                }
-                // Capsule body — 14px stepped dome, like the caps
-                ctx.fillStyle = dark
-                ctx.fillRect(capX, capY + 9, 14, 3)
-                ctx.fillRect(capX, capY + 1, 14, 8)
-                ctx.fillRect(capX + 2, capY, 10, 2)
+                // Legs: stubs hanging under the body, the pair alternating on
+                // the segment's parity — a wave that runs down the chain.
+                const wig = (ci + legStep) % 2
                 ctx.fillStyle = segColor
-                ctx.fillRect(capX, capY + 1, 14, 8)
-                ctx.fillRect(capX + 2, capY, 10, 2)
+                ctx.fillRect(c.x + 2, c.y + 12 + wig, 2, 3)
+                ctx.fillRect(c.x + 12, c.y + 13 - wig, 2, 3)
+                // Capsule body — full-cell stepped dome, like the caps
+                ctx.fillStyle = dark
+                ctx.fillRect(capX, capY + 9, 16, 3)
+                ctx.fillRect(capX, capY + 1, 16, 8)
+                ctx.fillRect(capX + 2, capY, 12, 2)
+                ctx.fillStyle = segColor
+                ctx.fillRect(capX, capY + 1, 16, 8)
+                ctx.fillRect(capX + 2, capY, 12, 2)
+                ctx.fillStyle = dark
+                ctx.fillRect(capX + 15, capY + 1, 1, 8) // seam: one body from the next
                 ctx.fillStyle = lite
                 ctx.fillRect(capX + 2, capY + 1, 3, 2)
-                // Head: eyes, jaw and a lit brow — the head reads apart from
-                // the body, not just by position
+                // Head: eyes, jaw, lit brow and a wiggling pair of antennae —
+                // the head reads apart from the body, not just by position
                 if (c.head) {
+                    ctx.fillStyle = segColor
+                    ctx.fillRect(c.x + 3 + wig, capY - 2, 1, 3)
+                    ctx.fillRect(c.x + 12 - wig, capY - 2, 1, 3)
                     ctx.fillStyle = 'black'
                     ctx.fillRect(capX + 3, capY + 3, 2, 2)
                     ctx.fillRect(capX + 9, capY + 3, 2, 2)

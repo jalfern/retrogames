@@ -56,7 +56,12 @@ const REACT_TITLES = [
         jsx: 'src/games/Minesweeper/index.jsx',
         mf: 'src/games/Minesweeper/attract.js',
         import: '../src/games/Minesweeper/attract.js',
-        slot: '<AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />',
+        // #5525 stacked the attract copy into one bottom-anchored column behind a
+        // 3-stop gradient veil (top /25 keeps the board readable, /50 under the
+        // text). The generic first-stop scan read /25 and called the veil bright;
+        // pin the exact veil — its terminal /50 is what sits behind the copy.
+        dimFrom: 'from-black/25 via-black/10 to-black/50',
+        slot: '<AttractMessage className="mb-2 text-amber-100/80" messages={MESSAGES} />',
         wrap: `    'DIG A MATCHED NUMBER TO CHORD THE REST',\n`,
         leak: `    'EVERY BOARD IS PROVEN GUESS-FREE',\n`,
     },
@@ -216,7 +221,7 @@ const REACT_TITLES = [
         // not the bare MESSAGES export. `copy` tells the shared checks and
         // mutants which slot expression the slot pins.
         copy: 'ATTRACT_TEXTS',
-        slot: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} />',
+        slot: '<AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: \'15px\', lineHeight: \'1.4\' }} />',
         dimFrom: 'absolute inset-0 bg-black/40',
         blinkFrom: `animate-pulse text-cyan-300">{PRESS}</p>`,
         wrap: `    'SCORE 40 / 100 / 300 / 1200 × LEVEL',\n`,
