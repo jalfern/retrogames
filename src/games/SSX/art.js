@@ -392,15 +392,15 @@ export function detailTexture(theme) {
             // wind cords: soft dark troughs with lit crests, integer sine
             // cycles across x so the tile wraps seamlessly east-west
             const rnd = lcg(7717)
-            const n = 7
+            const n = 4
             for (let i = 0; i < n; i++) {
                 const y = (i + 0.5) * (256 / n)
                 const cy = 1 + Math.floor(rnd() * 3)
                 const ph = rnd() * Math.PI * 2
-                const amp = 2 + rnd() * 3
-                for (const [style, lift] of [['rgba(96,108,140,0.24)', 0], ['rgba(255,255,255,0.45)', -2.5]]) {
+                const amp = 4 + rnd() * 3
+                for (const [style, lift] of [['rgba(96,108,140,0.16)', 0], ['rgba(255,255,255,0.30)', -2.5]]) {
                     g.strokeStyle = style
-                    g.lineWidth = lift === 0 ? 3.2 : 1.4
+                    g.lineWidth = lift === 0 ? 5 : 2.6
                     g.beginPath()
                     for (let px = 0; px <= 256; px += 4) {
                         const yy = y + lift + amp * Math.sin((px / 256) * Math.PI * 2 * cy + ph)
@@ -410,9 +410,9 @@ export function detailTexture(theme) {
                 }
             }
             // crust: a few branching crack lines
-            g.strokeStyle = night ? 'rgba(14,18,52,0.50)' : 'rgba(96,104,126,0.36)'
-            g.lineWidth = 1.2
-            for (let k = 0; k < 7; k++) {
+            g.strokeStyle = night ? 'rgba(14,18,52,0.42)' : 'rgba(96,104,126,0.26)'
+            g.lineWidth = 1.1
+            for (let k = 0; k < 3; k++) {
                 let px = rnd() * 256, py = rnd() * 256
                 let dir = rnd() * Math.PI * 2
                 g.beginPath(); g.moveTo(px, py)
@@ -426,8 +426,8 @@ export function detailTexture(theme) {
                 g.stroke()
             }
             // grit + firn speckle
-            for (let i = 0; i < 1250; i++) {
-                g.fillStyle = rnd() < 0.5 ? 'rgba(140,148,176,0.28)' : 'rgba(255,255,255,0.34)'
+            for (let i = 0; i < 420; i++) {
+                g.fillStyle = rnd() < 0.5 ? 'rgba(140,148,176,0.20)' : 'rgba(255,255,255,0.26)'
                 g.fillRect(rnd() * 256, rnd() * 256, 1, 1)
             }
         })
