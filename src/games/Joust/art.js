@@ -333,29 +333,63 @@ const STARS = []
 }
 
 export function paintSky(ctx, W, H, groundY, t) {
+    // Dusk gradient: deep navy at the top, indigo mid, warm ember at the
+    // horizon line — the gradient has to READ across the void, not just darken
+    // toward the ground.
     const grd = ctx.createLinearGradient(0, 0, 0, groundY)
-    grd.addColorStop(0, '#101038')
-    grd.addColorStop(0.55, '#282868')
-    grd.addColorStop(1, '#503878')
+    grd.addColorStop(0, '#11113e')
+    grd.addColorStop(0.34, '#2a2768')
+    grd.addColorStop(0.58, '#42306e')
+    grd.addColorStop(0.8, '#63406e')
+    grd.addColorStop(1, '#8a4e54')
     ctx.fillStyle = grd
     ctx.fillRect(0, 0, W, groundY)
+    // a soft warm glow hugging the horizon line, behind the ridges
+    const glow = ctx.createLinearGradient(0, groundY - 30, 0, groundY)
+    glow.addColorStop(0, 'rgba(252,170,80,0)')
+    glow.addColorStop(1, 'rgba(252,178,88,0.45)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, groundY - 30, W, 30)
+    // stars: the fixed field (42) plus a dimmer seeded echo row across the
+    // middle sky so the void is never empty; twinkle by brightness, never by
+    // hide-and-show — they breathe instead of stroboscing.
     for (const [x, y, b] of STARS) {
-        const on = ((t >> 5) + x + y) % 7 !== 0
-        if (on) px(ctx, x, y, 1, 1, b ? '#f8f8f8' : '#a0a0c8')
+        const tw = ((t >> 4) + x + y) % 5
+        const big = tw === 0
+        const col = big ? '#f8f8f8' : tw === 1 ? '#d8d8ee' : tw === 4 ? '#62628c' : (b ? '#e4e4f2' : '#a8a8cc')
+        px(ctx, x, y, big ? 2 : 1, big ? 2 : 1, col)
     }
-    // distant mountain silhouettes, two ridges
-    ctx.fillStyle = '#1c1c48'
-    ctx.beginPath()
-    ctx.moveTo(0, groundY)
-    for (let x = 0; x <= W; x += 16) ctx.lineTo(x, groundY - 14 - Math.abs(((x * 7919) % 37) - 18) * 0.8)
-    ctx.lineTo(W, groundY)
-    ctx.fill()
-    ctx.fillStyle = '#251c50'
-    ctx.beginPath()
-    ctx.moveTo(0, groundY)
-    for (let x = 0; x <= W; x += 12) ctx.lineTo(x, groundY - 6 - Math.abs(((x * 104729) % 23) - 11) * 0.6)
-    ctx.lineTo(W, groundY)
-    ctx.fill()
+    // dim second layer in the mid-sky, seeded from the fixed magic seed so it
+    // is deterministic across frames
+    let s2 = 97731
+    for (let i = 0; i < 26; i++) {
+        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
+        const mx = s2 % W
+        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
+        const my = 96 + (s2 % 52)
+        s2 = (Math.imul(s2, 1103515245) + 12345) >>> 0
+        const on = ((t >> 5) + mx + my) % 6 !== 0
+        if (on) px(ctx, mx, my, 1, 1, s2 % 2 ? '#8a8ab0' : '#6a6a92')
+    }
+    // distant mountain silhouettes, two ridges — read against the warmer
+    // horizon, rim-lit where they catch the light just above the glow
+    const ridge = (col, amp, step, seed) => {
+        ctx.fillStyle = col
+        ctx.beginPath()
+        ctx.moveTo(0, groundY)
+        for (let x = 0; x <= W; x += step) ctx.lineTo(x, groundY - 10 - Math.abs(((x * seed) % 37) - 18) * amp)
+        ctx.lineTo(W, groundY)
+        ctx.fill()
+        // a haze rim along the jagged top edge — the horizon light catches
+        // the peaks, so the ridge reads as a silhouette, not a cut-out
+        ctx.strokeStyle = 'rgba(248,170,90,0.22)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        for (let x = 0; x <= W; x += step) ctx.lineTo(x, groundY - 10 - Math.abs(((x * seed) % 37) - 18) * amp)
+        ctx.stroke()
+    }
+    ridge('#241c50', 0.8, 16, 7919)
+    ridge('#2e2258', 0.6, 12, 104729)
 }
 
 export function paintLava(ctx, x0, x1, top, H, t) {
