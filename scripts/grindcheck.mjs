@@ -4548,8 +4548,15 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         'data:text/javascript;base64,' + Buffer.from(simMut29
             .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
             .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    // pushwitness kills the MAIN push gate — the one every attract line and the
+    // witness ride through. Slice 152's dare ride-out (v12) carries its own copy
+    // of the same gate string one indent deeper, and String.replace hits the
+    // FIRST match: the unanchored form mutated dead code for every law here
+    // (v0/v1–v5 never enter the v12 branch) and survived the full sweep 449/450
+    // — a toothless mutant, proven pre-existing on pristine main (4b116bd). The
+    // 4-space indent anchors the main gate; the v12 copy (12 spaces) cannot match.
     const planMut29 = MUT === 'pushwitness'
-        ? planRaw29.replace('st.speed < 5 && !st.air && !st.grinding', 'st.speed < 0 && !st.air && !st.grinding')
+        ? planRaw29.replace(/(\n    if \(Math\.abs\(st\.slope\) < 0\.18 && )st\.speed < 5 && !st\.air && !st\.grinding/, '$1st.speed < 0 && !st.air && !st.grinding')
         : planRaw29
     const P29 = planMut29 === planRaw29 ? { makeBot, botPad } : await import(
         'data:text/javascript;base64,' + Buffer.from(planMut29.replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
@@ -4618,6 +4625,12 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             while (!w.done && t++ < 7200) { S29.step(w, P29.botPad(S29.stateOf(w), wb)); for (const e of w.events) { if (e === 'bail') bail++; if (e === 'bigair' || e === 'megair') big++; if (e === 'revert') rev++ } w.events.length = 0 }
             return S29.stateOf(w).score === 19530 && S29.stateOf(w).won && bail === 0 && big === 0 && rev === 1 && t === 1035
         })(), 'frozen shape, carried line')
+
+    ok('#3941 slice 29 the press is the gate, by name — the planner pad presses B for a stalled flat crawl (speed 3, grounded, off the rail, one honest sim tick for its slope) on every seed, and stays silent at 8 m/s: the witness line above rides this one gate, so any edit to it dies here directly instead of hiding inside a frozen 19530/tick pin',
+        [5, 7, 42].every((sd) => {
+            const padAt = (speed) => { const s = plant29(sd, { speed }); S29.step(s, IN29()); return P29.botPad(S29.stateOf(s), P29.makeBot(0)) }
+            return padAt(3).b === true && padAt(8).b === false
+        }), 'crawl presses, fast coast stays silent')
 
     ok('#3941 slice 31 honesty, re-grounded by slices 32/33 and slice 53 — the searched line banks the SAME tricks at EXACTLY 33594 (the old 28246 + the roof line\'s two deck gems — the pushed plaza banks the same tricks; the released brake adds carry, not points; only terrain pays) and finishes at tick 2894 (deep history 1089): the thinker rides the carry, kicks, and no longer scrubs its pipe lines — no crawl left on the flats. Wins clean, zero bails. Slice 135 re-ground (33594/t2894 → 32560/t2913): the rung-kick re-priced the manual gate and the line fed the ladder (see the slice-135 honesty law for the full bill) — the brake still buys clock, not points',
         (() => {
