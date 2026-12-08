@@ -8931,3 +8931,46 @@ armed samples while the tell restarts below it, the settle tick pays exactly
 the peak is a plain max — a ride that dwells at 90% pays the same as one
 that kisses the wash once; and the HUNT still never *seeks* premium steel,
 so a first-time player may finish runs without ever cashing a dare.
+
+## Slice 151 — THE DARE SIMMERS (#3941)
+
+Slice 150 priced the survival; this prices the DWELL. Every tick the tell
+stands loud (≥ TELL_WARN) on steel OR frozen board, one accumulator
+(`dareSizzle`) cooks — both slice-149 meters feed the SAME purse (stall
+above the rail feed, grind below — one purse, two kitchens). A clean
+landing cashes `peak × DARE_GAIN + the simmer`, where the simmer is
+`(min(sz, 3.0) − 0.5) × 40`: the first half-second of danger is FREE (the
+kiss pays no premium — a short hot ollie still pays the pure 328) and the
+premium caps at +100 (2.5 s × 40 — a bonus for the long seat, never a
+runaway: 428 is the ceiling on the deckedge). The wire `dare` reads the
+SIMMERING purse — what a landing from here right now pays — so read = commit
+holds through the simmer: the settle tick pays exactly the wire's last
+spoken number. The burn discipline TRIPLES: slam, kit save and landing all
+zero the simmer beside the peak — a stale dwell can never leak into the next
+dare, and one dare, one purse: the pot is consumed the tick it cashes. The
+cabinet's flash slot grows a green third (`#6bff5e`, its own `+n`): the
+priority chain only GREW — bank > cut > dare, so a bill landing 0.3 s after
+a dare cash still speaks. RUN_V stays 12 (additive).
+
+Harness: `grindcheck` +5 laws (source & site — the 40/0.5/2.5 ladder, the
+price function, both feeds in order, the three-zero burn beside the peak,
+the two `peak × DARE_GAIN + simmerPts` readers, the green flash third;
+value — short hot ollie 328 exact in the free window, ride-off-the-end
+above it, at the wire's last spoken number, inside the cap, plaza and 0.35
+silent; honest simmer — slam and kit crash with the pot COOKED reading 0 at
+the crash tick, landing consumes it; read = commit on the frozen board —
+bal 1.0 on the highest coping graded against the law's OWN copy of the
+ladder, monotonic, first sample pure peak, tail at cap = first + 100; the
+cap is a table — pre-cooked pot 10 s pays exactly 428, 0.4 s pays exactly
+328). Six mutants each proven red: `sizzflat` (4), `sizzfree` (4),
+`sizzuncapped` (3), `sizzafterwreck` (2), `sizzmute` (2), `sizzwiremute`
+(3). `grinddare` re-anchored for the simmer (the wire opens at 328, only
+grows, never past +100, and the settle pays the LAST spoken number).
+
+**Honest gaps left.** The simmer is invisible until the settle — no chip or
+tick speaks the cooking pot mid-ride (the wire dare is the only channel,
+taste-adjacent as ever); the stall's simmer shares the rail's one accumulator
+(a frozen board and the ride after it draw from the same purse only across
+one dare — consumption keeps them honest, but a designer may want two pots);
+and there is no dedicated live leg for the simmer yet (grinddare's re-anchored
+hot ride grades it; a `grindsimmer` page-leg is a follow-up).
