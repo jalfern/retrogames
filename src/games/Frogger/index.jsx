@@ -49,6 +49,48 @@ const FroggerGame = () => {
 
         const rowMid = r => HUD_H + r * CELL + CELL / 2
 
+        // art pass (#5502) — terrain bands read as *texture*, not flat paint:
+        // a soft two-stop vertical gradient per band (lit at the top, darker
+        // at the bottom) plus a sparse deterministic speckle grain. All
+        // constants are fixed; nothing here draws from Math.random, so a frame
+        // is repeatable and froggercheck's source pins still see the same
+        // flat fills they did before (they pin the rails/dashes, not the bands).
+        const shade = (hex, mult) => {
+            const n = parseInt(hex.slice(1), 16)
+            const r = Math.min(255, Math.round(((n >> 16) & 255) * mult))
+            const g = Math.min(255, Math.round(((n >> 8) & 255) * mult))
+            const b = Math.min(255, Math.round((n & 255) * mult))
+            return `rgb(${r},${g},${b})`
+        }
+        const hash2 = (a, b) => {
+            let h = (a * 374761393 + b * 668265263) >>> 0
+            h = ((h ^ (h >>> 13)) * 1274126177) >>> 0
+            return (h ^ (h >>> 16)) >>> 0
+        }
+        // one soft-lit band: brighter up top, darker at the bottom
+        const band = (y, h, base, hi, lo) => {
+            const grad = ctx.createLinearGradient(0, y, 0, y + h)
+            grad.addColorStop(0, shade(base, hi))
+            grad.addColorStop(0.55, base)
+            grad.addColorStop(1, shade(base, lo))
+            ctx.fillStyle = grad
+            ctx.fillRect(0, y, W, h)
+        }
+        // sparse deterministic speckles — one light/dark mote per ~4 cells, so
+        // the band reads as texture without turning noisy
+        const grain = (y, h, seed) => {
+            for (let gy = y; gy < y + h; gy += 7) {
+                for (let gx = 0; gx < W; gx += 7) {
+                    const hh = hash2(Math.round(gx) + seed, Math.round(gy) + seed * 7)
+                    if (hh % 4 !== 0) continue
+                    const px = gx + (hh % 5)
+                    const py = gy + ((hh >> 5) % 5)
+                    ctx.fillStyle = (hh & 8) ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.11)'
+                    ctx.fillRect(px, py, 1.5, 1.5)
+                }
+            }
+        }
+
         // ---------- world + seed (#1473 seed-param, batch 15) ----------
         // Lane dive offsets and the bonus fly house are the engine's only dice;
         // makeRun puts them on one seeded stream regenerated at every human
@@ -491,8 +533,9 @@ const FroggerGame = () => {
             ctx.fillRect(0, 0, W, H)
 
             // ---- homes row ----
-            ctx.fillStyle = '#0b3d13'
-            ctx.fillRect(0, rowMid(HOME_ROW) - CELL / 2, W, CELL)
+            const homesY = rowMid(HOME_ROW) - CELL / 2
+            band(homesY, CELL, '#0b3d13', 1.30, 0.72)
+            grain(homesY, CELL, 11)
             for (let i = 0; i < HOUSE_COUNT; i++) {
                 const hx = [1, 4, 6, 8, 11][i] * CELL
                 ctx.fillStyle = '#02160a'
@@ -510,8 +553,9 @@ const FroggerGame = () => {
             // ---- river ----
             for (let r = RIVER_TOP; r <= RIVER_BOT; r++) {
                 const y = rowMid(r)
-                ctx.fillStyle = r % 2 ? '#12406e' : '#103758'
-                ctx.fillRect(0, y - CELL / 2, W, CELL)
+                const riverY = y - CELL / 2
+                band(riverY, CELL, r % 2 ? '#12406e' : '#103758', 1.22, 0.78)
+                grain(riverY, CELL, 23 + r * 7)
                 ctx.fillStyle = 'rgba(255,255,255,0.07)'
                 for (let i = 0; i < COLS; i++) ctx.fillRect(i * CELL + ((r * 7 + i * 11) % 12), y - 2 + (i % 3) * 4, 8, 1)
             }
@@ -532,8 +576,9 @@ const FroggerGame = () => {
             })
 
             // ---- median ----
-            ctx.fillStyle = '#2c2c2c'
-            ctx.fillRect(0, rowMid(MEDIAN_ROW) - CELL / 2, W, CELL)
+            const medianY = rowMid(MEDIAN_ROW) - CELL / 2
+            band(medianY, CELL, '#2c2c2c', 1.18, 0.74)
+            grain(medianY, CELL, 41)
             ctx.fillStyle = '#1e7a33'
             ctx.fillRect(0, rowMid(MEDIAN_ROW) - CELL / 2, W, 3)
             ctx.fillRect(0, rowMid(MEDIAN_ROW) + CELL / 2 - 3, W, 3)
@@ -541,8 +586,9 @@ const FroggerGame = () => {
             // ---- road ----
             for (let r = ROAD_TOP; r <= ROAD_BOT; r++) {
                 const y = rowMid(r)
-                ctx.fillStyle = '#232327'
-                ctx.fillRect(0, y - CELL / 2, W, CELL)
+                const roadY = y - CELL / 2
+                band(roadY, CELL, '#232327', 1.16, 0.74)
+                grain(roadY, CELL, 61 + r * 5)
                 ctx.strokeStyle = '#4a4a52'
                 ctx.setLineDash([6, 8])
                 ctx.beginPath()
@@ -562,8 +608,9 @@ const FroggerGame = () => {
             })
 
             // ---- start strip ----
-            ctx.fillStyle = '#1c3f1c'
-            ctx.fillRect(0, rowMid(START_ROW) - CELL / 2, W, CELL)
+            const startY = rowMid(START_ROW) - CELL / 2
+            band(startY, CELL, '#1c3f1c', 1.28, 0.74)
+            grain(startY, CELL, 77)
             ctx.fillStyle = '#2f6b2f'
             for (let i = 0; i < COLS; i++) ctx.fillRect(i * CELL + 4, rowMid(START_ROW) - 2, 10, 3)
 
