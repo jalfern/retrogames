@@ -88,7 +88,32 @@ const S = () => page.evaluate(() => window.__game.state())
 
 { // #4936 — the attract opens in the cavern: the shelf's first frame is the
     // feature itself, the cave pool under home with the gang mid-theater.
-    const a0 = await S()
+    // The sample must land at the boot moment, and a wall-clock sample is not
+    // that — the page's own real-time rAF loop runs the attract at display
+    // pace from mount, and by the time a sample lands the reel can have walked
+    // far off screen 0 (the observed s=253: the attract had reached screen 253
+    // before the sample ran, the check flipped). Re-seat the page, freeze the
+    // loop at exposure, tick the attract until the reposition law has fired
+    // (its gate is gameTime === 1, read pre-increment — two ticks), sample,
+    // then hand the clock back to the loop.
+    await page.goto(GAME_URL, { waitUntil: 'domcontentloaded' })
+    let boot0 = false
+    for (let i = 0; i < 100 && !boot0; i++) {
+        try { boot0 = await page.evaluate(() => window.__game?.meta?.id === 'pitfall') } catch { /* booting */ }
+        if (!boot0) await sleep(100)
+    }
+    const a0 = await page.evaluate(() => {
+        const g = window.__game
+        g.step({}, 0) // zero-tick: freeze the page's real-time loop (the latch)
+        try {
+            g.step({}, 2) // two ticks: the reposition gate (gameTime === 1) reads
+            // the pre-increment clock, so the first attract update sees 0 and the
+            // SECOND is the one that re-seats Harry in the cavern
+            return g.state()
+        } finally {
+            g.release() // hand the clock back to the live loop
+        }
+    })
     r.check('#4936 the attract opens underground on screen 0 (the shelf card reads the cavern)',
         a0.screen === 0 && a0.y > 530, JSON.stringify({ s: a0.screen, y: a0.y }))
 }
