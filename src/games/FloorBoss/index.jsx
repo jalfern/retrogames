@@ -39,6 +39,14 @@ const PY = (y) => GY + y * TILE
 
 const KIND_COLOR = { crate: '#b98a4a', can: '#9fb8c8', coil: '#c07a3e' }
 
+// #5521 art pass: every cargo kind gets ONE silhouette language — a 1px dark
+// outline first (so a 7px glyph on the rack shelf still pops off the body),
+// then a shape no other kind shares: crate = corner plates + cross brace,
+// can = solid lid disc with pull tab, coil = open ring with winding notches.
+// Same palette, same pixel grid, painter-only (the sim never sees a glyph).
+const glyphOutline = (ctx, x, y, s) => {
+    ctx.strokeStyle = '#0b1219'; ctx.lineWidth = 1 * s
+}
 const ITEM_DRAW = {
     // top-down cargo, drawn centered — crate / tin / copper coil
     crate: (ctx, x, y, s = 1) => {
@@ -50,29 +58,55 @@ const ITEM_DRAW = {
         ctx.fillStyle = '#e0c090'; ctx.fillRect(x - 3 * s, y - 3 * s, 6 * s, 1.2 * s)
         // 1px darker base line along the bottom edge of the top face
         ctx.fillStyle = '#54390f'; ctx.fillRect(x - 3 * s, y + 1.8 * s, 6 * s, 1.2 * s)
-        ctx.strokeStyle = '#e8d9b8'; ctx.lineWidth = 1
-        ctx.beginPath(); ctx.moveTo(x, y - 3 * s); ctx.lineTo(x, y + 3 * s); ctx.stroke()
+        // corner plates — four dark L-brackets read as a crated box at any scale
+        ctx.fillStyle = '#54390f'
+        ctx.fillRect(x - 4 * s, y - 4 * s, 2 * s, 1 * s); ctx.fillRect(x - 4 * s, y - 4 * s, 1 * s, 2 * s)
+        ctx.fillRect(x + 2 * s, y - 4 * s, 2 * s, 1 * s); ctx.fillRect(x + 3 * s, y - 4 * s, 1 * s, 2 * s)
+        ctx.fillRect(x - 4 * s, y + 3 * s, 1 * s, 2 * s); ctx.fillRect(x - 4 * s, y + 4 * s, 2 * s, 1 * s)
+        ctx.fillRect(x + 3 * s, y + 2 * s, 1 * s, 2 * s); ctx.fillRect(x + 2 * s, y + 4 * s, 2 * s, 1 * s)
+        // cross brace over the top face — the crate's signature X
+        ctx.strokeStyle = '#7a5a2e'; ctx.lineWidth = 1 * s
+        ctx.beginPath()
+        ctx.moveTo(x - 3 * s, y - 3 * s); ctx.lineTo(x + 3 * s, y + 3 * s)
+        ctx.moveTo(x + 3 * s, y - 3 * s); ctx.lineTo(x - 3 * s, y + 3 * s)
+        ctx.stroke()
+        glyphOutline(ctx, x, y, s); ctx.strokeRect(x - 5 * s + 0.5, y - 5 * s + 0.5, 10 * s - 1, 10 * s - 1)
     },
     can: (ctx, x, y, s = 1) => {
         ctx.fillStyle = '#6e8494'; ctx.beginPath(); ctx.arc(x, y, 4.4 * s, 0, Math.PI * 2); ctx.fill()
         ctx.fillStyle = '#c8d8e4'; ctx.beginPath(); ctx.arc(x, y, 3.2 * s, 0, Math.PI * 2); ctx.fill()
-        ctx.strokeStyle = '#3e5568'; ctx.lineWidth = 1
-        ctx.beginPath(); ctx.arc(x, y, 4.4 * s, 0, Math.PI * 2); ctx.stroke()
+        // pull tab + lid seam — the tin's signature, invisible to a coil's ring
+        ctx.strokeStyle = '#8aa4b6'; ctx.lineWidth = 1 * s
+        ctx.beginPath(); ctx.arc(x, y, 1.6 * s, 0, Math.PI * 2); ctx.stroke()
+        ctx.fillStyle = '#5d7889'; ctx.fillRect(x - 0.5 * s, y - 2.6 * s, 1 * s, 1.6 * s)
         // top-light edge highlight — a bright arc across the upper rim
         ctx.strokeStyle = '#e8f4ff'; ctx.lineWidth = 1.2 * s
         ctx.beginPath(); ctx.arc(x, y, 3.2 * s, -2.5, -0.7); ctx.stroke()
         // 1px darker base line — a darker arc along the bottom rim
         ctx.strokeStyle = '#24384a'; ctx.lineWidth = 1.2 * s
         ctx.beginPath(); ctx.arc(x, y, 4 * s, 0.4, Math.PI - 0.4); ctx.stroke()
+        glyphOutline(ctx, x, y, s); ctx.beginPath(); ctx.arc(x, y, 4.4 * s, 0, Math.PI * 2); ctx.stroke()
     },
     coil: (ctx, x, y, s = 1) => {
+        // open ring: dark bore first so the hole reads even at 7px
+        ctx.fillStyle = '#131c26'; ctx.beginPath(); ctx.arc(x, y, 2.2 * s, 0, Math.PI * 2); ctx.fill()
         ctx.strokeStyle = '#a05f28'; ctx.lineWidth = 2.6 * s
         ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0, Math.PI * 2); ctx.stroke()
         ctx.strokeStyle = '#e0954e'; ctx.lineWidth = 1.4 * s
         ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0.5, 3.6); ctx.stroke()
+        // winding notches — four radial cuts, the coil's signature
+        ctx.strokeStyle = '#7c4a1c'; ctx.lineWidth = 1 * s
+        ctx.beginPath()
+        for (let a = 0; a < 4; a++) {
+            const t = (a * Math.PI) / 2 + 0.4
+            ctx.moveTo(x + Math.cos(t) * 2.6 * s, y + Math.sin(t) * 2.6 * s)
+            ctx.lineTo(x + Math.cos(t) * 4.6 * s, y + Math.sin(t) * 4.6 * s)
+        }
+        ctx.stroke()
         // top-light edge highlight — a bright arc across the upper ring
         ctx.strokeStyle = '#f0c088'; ctx.lineWidth = 1.2 * s
         ctx.beginPath(); ctx.arc(x, y, 3.6 * s, -2.6, -0.5); ctx.stroke()
+        glyphOutline(ctx, x, y, s); ctx.beginPath(); ctx.arc(x, y, 4.9 * s, 0, Math.PI * 2); ctx.stroke()
     },
 }
 const drawItem = (ctx, kind, x, y, s = 1) => (ITEM_DRAW[kind] || ITEM_DRAW.crate)(ctx, x, y, s)

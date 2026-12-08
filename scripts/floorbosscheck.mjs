@@ -3152,5 +3152,30 @@ console.log('— #2783 SWING-AWARE COURTESY —')
     ok(duckSwing === 0, `no duck parks into a sweep — ${ducks} shoulders taken, 0 on a knee/tail cell of the blocking plan (pre-law measured 12 of 64) (#2783)`)
 }
 
+// ---- #5521 cargo glyphs — three silhouettes, one outline language ----
+console.log('— cargo glyphs (#5521, source pins) —')
+{
+    // Painter-only law: the three cargo kinds must stay tellable apart at the
+    // rack-shelf scale (0.72), so each carries a signature the others lack and
+    // every glyph sits on a 1px dark outline. The sim never sees a glyph — the
+    // hash stays honest. Pins keep the choice from rotting; the proof of the
+    // look is the before/after shot on the issue.
+    const ui = readFileSync(new URL('../src/games/FloorBoss/index.jsx', import.meta.url), 'utf8')
+    const crate = ui.match(/crate: \(ctx, x, y, s = 1\) => \{[\s\S]*?\n    \},/)
+    const can = ui.match(/can: \(ctx, x, y, s = 1\) => \{[\s\S]*?\n    \},/)
+    const coil = ui.match(/coil: \(ctx, x, y, s = 1\) => \{[\s\S]*?\n    \},/)
+    ok(!!crate && /cross brace[\s\S]*moveTo\(x - 3 \* s, y - 3 \* s\)/.test(crate[0]) && /corner plates/.test(crate[0]),
+        'crate keeps its corner plates + cross brace (the box signature)')
+    ok(!!can && /pull tab[\s\S]*arc\(x, y, 1\.6 \* s/.test(can[0]) && /fillRect\(x - 0\.5 \* s, y - 2\.6 \* s/.test(can[0]),
+        'can keeps its lid seam + pull tab (the disc signature, no coil confusion)')
+    ok(!!coil && /dark bore/.test(coil[0]) && /winding notches[\s\S]*for \(let a = 0; a < 4; a\+\+\)/.test(coil[0]),
+        'coil keeps its open bore + four winding notches (the ring signature)')
+    ok(/const glyphOutline = /.test(ui) && (crate[0].match(/glyphOutline\(/g) || []).length === 1
+        && (can[0].match(/glyphOutline\(/g) || []).length === 1 && (coil[0].match(/glyphOutline\(/g) || []).length === 1,
+        'every glyph sits on the shared 1px dark outline (one pixel language)')
+    const simSrc = readFileSync(new URL('../src/games/FloorBoss/sim.js', import.meta.url), 'utf8')
+    ok(!/ITEM_DRAW|glyphOutline|drawItem/.test(simSrc), 'cargo glyphs never leak into the sim (hash stays honest)')
+}
+
 console.log(fails ? `\nFLOOR BOSS CHECK: ${fails} FAILED` : '\nFLOOR BOSS CHECK: all green')
 process.exit(fails ? 1 : 0)
