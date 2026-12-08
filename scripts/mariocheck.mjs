@@ -181,5 +181,42 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         'registry pin')
 }
 
+{
+    // #5587 art pass — the surface sky was one flat fill (the largest flat area
+    // of the frame; ART.md bar #3 names skies). Now an era dithered gradient:
+    // three tones of one blue family joined by 1 px checker seams. Probe the
+    // live canvas in play: each band's MODE color is its tone (decor columns are
+    // the minority), and both seam rows carry exactly two colors — a checker,
+    // not a hard line. Rows chosen clear of decor: clouds bottom out <= y56,
+    // seam A 88..92, seam B 156..160, hill crowns start at y164.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    const sky = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const rowInfo = (ly) => {
+            const y = Math.round(H * (ly / 240))
+            const d = g.getImageData(0, y, W, 1).data
+            const counts = new Map()
+            for (let x = 0; x < W; x++) {
+                const k = `${d[x * 4]},${d[x * 4 + 1]},${d[x * 4 + 2]}`
+                counts.set(k, (counts.get(k) || 0) + 1)
+            }
+            let mode = '', best = 0
+            for (const [k, n] of counts) if (n > best) { best = n; mode = k }
+            return { mode, distinct: counts.size }
+        }
+        return { zenith: rowInfo(64), mid: rowInfo(120), horizon: rowInfo(162), seamA: rowInfo(90), seamB: rowInfo(158) }
+    })
+    r.check('#5587 sky gradient: zenith / middle / horizon bands each read as their own tone',
+        sky.zenith.mode === '72,124,232' && sky.mid.mode === '92,148,252' && sky.horizon.mode === '116,168,252',
+        JSON.stringify({ z: sky.zenith.mode, m: sky.mid.mode, h: sky.horizon.mode }))
+    r.check('#5587 sky dither: both tone changes are checker seams (two colors in the row), not hard lines',
+        sky.seamA.distinct === 2 && sky.seamB.distinct === 2,
+        `seamA=${sky.seamA.distinct} seamB=${sky.seamB.distinct}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
