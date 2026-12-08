@@ -434,6 +434,14 @@ const GrindCityGame = () => {
         // the attract/over chips and the shop screen call into the loop.
         shopFn: { current: null },
         styleChip: { current: null },
+        // #3941 slice 153 — the simmer chip: the live cooking of the dare's
+        // premium mid-ride (read = commit, before the settle — the purse the
+        // landing pays is this chip's number, ticking). Hoisted out of the
+        // play gate like tourChip: the hunt rides in attract.
+        simmer: { current: null },
+        // #3941 slice 153 — the hunt's first-lap title card: sells the DARE
+        // loop to the walk-by player before the board bites its coping.
+        huntCard: { current: null },
         // #3941 slice 11 — the coach chip: one beat of the pump→lip→air loop
         coach: { current: null },
     }).current
@@ -910,6 +918,14 @@ const GrindCityGame = () => {
         // flashes each commit — the search was invisible except by its tricks.
         let stylePrevCommit = 0
         let styleFlashT = 0
+        // #3941 slice 153 — the hunt's approach tells: huntBitten latches the
+        // tick the DARE loop's board bites its coping (the corner chip drops
+        // the target's name then); huntCardT is the first-lap title card's
+        // world-time clock (the presentation decays it, the trigger arms it).
+        let huntBitten = false
+        let huntCardT = 0
+        let huntPrevV = -1
+        let prevSm153 = 0
         let lastInputByBot = false
 
         // ── run replay (#3225) ──────────────────────────────────────────────
@@ -1854,6 +1870,17 @@ const GrindCityGame = () => {
                 demoT += DT
                 if (demoId) demoLit[demoId] = (demoLit[demoId] || 0) + DT
             }
+            // #3941 slice 153 — the hunt's approach names its coping BEFORE
+            // the bite, and the ladder gets a title card: while the DARE loop
+            // seeks (style 12, board not yet on steel) the corner chip carries
+            // the target's name; huntBitten latches the tick the board bites
+            // the deckedge (re-armed when the ladder leaves the style). The
+            // card arms on the style's edge and rides WORLD time like the demo
+            // clocks above — a catch-up frame would starve it.
+            if (attractMode && attractV === 12 && huntPrevV !== 12) huntCardT = 3.5
+            huntPrevV = attractV
+            if (attractV === 12) { if (sim.grind) huntBitten = true } else huntBitten = false
+            if (huntCardT > 0) huntCardT = Math.max(0, huntCardT - DT)
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
@@ -3174,9 +3201,38 @@ const GrindCityGame = () => {
                 // dare cash still speaks, and dare never stacks over either.
                 const bk = sim.bankFlashT > 0, ct = !bk && sim.cutFlashT > 0, dk = !bk && !ct && sim.dareFlashT > 0
                 const ft = bk ? sim.bankFlashT : ct ? sim.cutFlashT : sim.dareFlashT
-                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}` : ''
+                // #3941 slice 153 — the green third names its kitchen: the
+                // simmer's dominant feed rides the flash (`+428 · RAIL`), the
+                // purse's price unchanged (the name is the purse's voice).
+                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}${sim.dareFlashSrc ? ` \u00b7 ${sim.dareFlashSrc}` : ''}` : ''
                 hud.flash.current.style.opacity = bk || ct || dk ? Math.min(1, ft * 2) : 0
                 hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''
+            }
+            // #3941 slice 153 — THE SIMMER SIMMERS ON SCREEN: while the wire's
+            // purse is armed the chip speaks the pending cash AND the share the
+            // dwell is cooking into it (read = commit, mid-ride — the number
+            // the landing pays is this chip's number, ticking). The cap gets
+            // its own voice: one chirp the tick the simmer seals at +100,
+            // play-gated like every sound here (the hunt's attract stays ducked).
+            if (hud.simmer.current) {
+                const sm153 = st.dareSimmer || 0
+                if (st.dare > 0) {
+                    hud.simmer.current.textContent = sm153 >= 100
+                        ? `DARE +${st.dare} \u00b7 SIMMER CAPPED +100`
+                        : `DARE +${st.dare} \u00b7 SIMMER ${sm153}/100`
+                    hud.simmer.current.style.color = sm153 >= 100 ? '#ffb05e' : '#ff8a3d'
+                    hud.simmer.current.style.opacity = '1'
+                } else hud.simmer.current.style.opacity = '0'
+                if (sm153 >= 100 && prevSm153 < 100 && screenRef.current === 'play') audioController.playSweep(660, 990, 0.12, 'triangle', 0.05)
+                prevSm153 = sm153
+            }
+            // #3941 slice 153 — the hunt's title card: arms on the DARE style's
+            // edge (world clock, tick section), fades in over 0.5 s and out
+            // over the last 0.6 s; the player's own tap clears it (attract-gated).
+            if (hud.huntCard.current) {
+                hud.huntCard.current.style.opacity = attractMode && huntCardT > 0
+                    ? String(Math.max(0, Math.min(1, (3.5 - huntCardT) / 0.5, huntCardT / 0.6)))
+                    : '0'
             }
             // #3941 slice 136 — the rung kick's HUD tell (#5251): the gold speed
             // chip, idle in play since replay was its only author, flashes the m/s
@@ -3431,7 +3487,12 @@ const GrindCityGame = () => {
                     const lit = styleFlashT > 0
                     hud.styleChip.current.textContent = lit
                         ? `LOOP ${attractLoop}/${STYLE_N} · \u2713 COMMIT`
-                        : `LOOP ${attractLoop}/${STYLE_N} · ${STYLE_NAMES[attractV]}`
+                        // #3941 slice 153 — the hunt's approach names its coping
+                        // before the bite: the DARE loop's corner carries the
+                        // target while the board seeks; huntBitten retires it
+                        // the tick the board bites (the regex legs still match —
+                        // the suffix only ever GREW the line).
+                        : `LOOP ${attractLoop}/${STYLE_N} · ${STYLE_NAMES[attractV]}${attractV === 12 && !huntBitten ? ' \u00b7 THE DECKEDGE' : ''}`
                     hud.styleChip.current.className = `absolute left-3 bottom-3 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-black italic tracking-[0.2em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${
                         bot.thinks
                             ? lit ? 'border-[#7dffb0] bg-[#7dffb0]/20 text-[#7dffb0]' : 'border-[#7dffb0]/40 text-[#7dffb0]/90 animate-pulse'
@@ -4054,7 +4115,7 @@ const GrindCityGame = () => {
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
-                        <div ref={hud.flash} className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
+                        <div ref={hud.flash} data-q="flash" className="absolute bottom-24 left-1/2 -translate-x-1/2 text-5xl font-black italic text-[#7dffb0] drop-shadow-[0_3px_0_rgba(0,0,0,.85)] transition-opacity duration-150" style={{ opacity: 0 }} />
                         <div ref={hud.manual} className="absolute bottom-36 left-1/2 whitespace-nowrap text-2xl font-black italic tracking-wider text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
                         {/* #3941 slice 3 — switch stance chip: the single tell,
                             green, phone-safe right column (SHARE lives on menu
@@ -4117,6 +4178,23 @@ const GrindCityGame = () => {
                     run; visibility is the imperative opacity (dark unless
                     a crane is dwelling), so mount-alter changes nothing. */}
                 <div ref={hud.tourChip} data-q="tour-chip" className="absolute left-1/2 top-[12%] rounded border border-[#ffd35e]/60 bg-black/55 px-3 py-1 text-[13px] font-black italic tracking-[0.22em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0, transform: 'translate(-50%,0)' }} />
+                {/* #3941 slice 153 — THE SIMMER CHIP: the dare's premium cooking
+                    live on the HUD (read = commit, mid-ride). Hoisted out of
+                    the play gate like tourChip — the hunt rides in attract, and
+                    a demo that can't display its own purse was the gap. Top-left
+                    corner: free on every screen (the right column owns the
+                    meters; the letters column starts at top-16). */}
+                <div ref={hud.simmer} data-q="simmer-chip" className="pointer-events-none absolute left-3 top-2 rounded border border-[#ff8a3d]/50 bg-black/55 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ff8a3d] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                {/* #3941 slice 153 — the hunt's first-lap title card: sells the
+                    DARE loop to the walk-by player before the board bites its
+                    coping (the corner chip's suffix names the target too — the
+                    card is the loop's name, the suffix its price). Centred at
+                    top-[26%]: below the tour chip (12%) and the lease card
+                    (16%), above the callout (32%+). Attract-gated by the loop. */}
+                <div ref={hud.huntCard} data-q="hunt-card" className="pointer-events-none absolute left-1/2 top-[26%] -translate-x-1/2 whitespace-nowrap rounded border border-[#ff8a3d]/50 bg-black/55 px-4 py-1.5 text-center drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
+                    <div className="text-xl font-black italic tracking-[0.22em] text-[#ff8a3d] sm:text-3xl">THE HUNT</div>
+                    <div className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]">THE DECKEDGE · LIP PAY 1.9</div>
+                </div>
                 {screen === 'replay' && (
                     <div className="absolute inset-0 flex flex-col justify-between p-4">
                         <div className="flex items-center gap-2">
