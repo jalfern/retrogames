@@ -1,11 +1,14 @@
-// grinddare — THE DARE PAYS, PROVEN ON THE PAGE (#3941 slice 150).
+// grinddare — THE DARE PAYS, PROVEN ON THE PAGE (#3941 slice 150 + 151).
 // grindcheck pins the money; this drives the LIVE cabinet: seat the board on
 // premium steel at a held balance (armTell), read the PENDING cash off the
-// running wire — dare = 4 × the live tell, pinned at the peak — then let the
-// ride settle: the tick the feet find ground, the score jumps by EXACTLY the
-// pending number and the wire dies with it. Plaza at the same tilt arms
-// NOTHING — the dare starts where the metal speaks. Advisory: only the CI
-// `static` job blocks merges. Run: npm run grinddare (dev server; DEV_PORT).
+// running wire — dare starts at 4 × the live tell (the peak cash, the free
+// half-second) and SIMMERS upward while the tell stands loud (slice 151:
+// +40/s past the free window, capped +100) — then let the ride settle: the
+// tick the feet find ground, the score jumps by EXACTLY the wire's LAST
+// spoken number (read = commit through the simmer) and the wire dies with
+// it. Plaza at the same tilt arms NOTHING — the dare starts where the metal
+// speaks. Advisory: only the CI `static` job blocks merges.
+// Run: npm run grinddare (dev server; DEV_PORT).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -56,15 +59,18 @@ const hot = await ride('deckedge', 0.9, true)
 {
     const armedS = hot.out.filter((p) => p.d > 0)
     const W = armedS.length ? armedS[0].d : 0
-    const peakOk = armedS.length > 200 && armedS.every((p) => p.d === W)
+    const lastW = armedS.length ? armedS[armedS.length - 1].d : 0
+    const peakOk = armedS.length > 200
+        && armedS.every((p) => p.d >= W && p.d <= W + 100)          // the simmer only adds, never past the +100 cap
+        && armedS.every((p, i) => i === 0 || p.d >= armedS[i - 1].d) // monotonic: dwell cooks one way
         && armedS.every((p) => Math.round(p.rt * 4) <= W)
         && armedS.some((p) => Math.round(p.rt * 4) === W)
         && armedS.some((p) => Math.round(p.rt * 4) < W / 2)   // PEAK not pulse: the live meter restarts, the pending cash holds
     const payTick = hot.out.find((p, i) => i > 0 && hot.out[i - 1].d > 0 && p.d === 0)
     const jump = payTick ? payTick.sc - hot.out[hot.out.indexOf(payTick) - 1].sc : 0
-    r.check(`the LIVE pending cash rides the PEAK — dare is pinned at 4 × the hottest meter tick (328) while the wire tell restarts and wobbles below it, survives the steel, and the settle tick pays EXACTLY the pending number into the score (+${jump}) before the wire dies`,
-        hot.settled && peakOk && W === 328 && jump === W,
-        `${armedS.length} armed samples, W ${W}, jump ${jump}, settled ${hot.settled}`)
+    r.check(`the LIVE pending cash rides the PEAK and SIMMERS — dare opens at 4 × the hottest meter tick (328, the free half-second) and only grows while the tell stands loud (never past 328 + 100 — the cap) while the wire tell restarts and wobbles below it, survives the steel, and the settle tick pays EXACTLY the wire's LAST spoken number (+${jump}) into the score before the wire dies (read = commit through the simmer)`,
+        hot.settled && peakOk && W === 328 && lastW >= W && jump === lastW,
+        `${armedS.length} armed samples, W ${W}, last ${lastW}, jump ${jump}, settled ${hot.settled}`)
 }
 
 const plaza = await ride('plaza', 0.9, false)

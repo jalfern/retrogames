@@ -3168,10 +3168,15 @@ const GrindCityGame = () => {
                 // collects red `−N` (its own self-clearing flash; bank wins a same-tick
                 // overlap, which the sim cannot produce — bail clears the line before any
                 // bank can fire). Empty color restores the docked green for the next bank.
-                const bk = sim.bankFlashT > 0, ct = !bk && sim.cutFlashT > 0
-                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : ''
-                hud.flash.current.style.opacity = bk || ct ? Math.min(1, (bk ? sim.bankFlashT : sim.cutFlashT) * 2) : 0
-                hud.flash.current.style.color = ct ? '#ff6b6b' : ''
+                // #3941 slice 151 — the green third of the slot: a survived dare pays its
+                // own `+N` (hot green, its own hue); the priority chain only GREW — bank
+                // and cut keep slice-148's slots first, so a bill landing 0.3 s after a
+                // dare cash still speaks, and dare never stacks over either.
+                const bk = sim.bankFlashT > 0, ct = !bk && sim.cutFlashT > 0, dk = !bk && !ct && sim.dareFlashT > 0
+                const ft = bk ? sim.bankFlashT : ct ? sim.cutFlashT : sim.dareFlashT
+                hud.flash.current.textContent = bk ? `+${sim.bankFlashPts}` : ct ? `\u2212${sim.cutFlashPts}` : dk ? `+${sim.dareFlashPts}` : ''
+                hud.flash.current.style.opacity = bk || ct || dk ? Math.min(1, ft * 2) : 0
+                hud.flash.current.style.color = ct ? '#ff6b6b' : dk ? '#6bff5e' : ''
             }
             // #3941 slice 136 — the rung kick's HUD tell (#5251): the gold speed
             // chip, idle in play since replay was its only author, flashes the m/s
