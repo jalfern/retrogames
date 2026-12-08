@@ -61,7 +61,7 @@ import {
     seedSpectacle, SPECTACLE_EVERY,
     WARN_LEAD, bigWaveWarn,
 } from '../src/games/GardenGuard/sim.js'
-import { drawHud, drawTray, drawMower, drawCursor, drawClearCeremony, drawEnemy, drawPlant, drawPlantIcon } from '../src/games/GardenGuard/art.js'
+import { drawHud, drawTray, drawMower, drawCursor, drawClearCeremony, drawEnemy, drawPlant, drawPlantIcon, shade } from '../src/games/GardenGuard/art.js'
 import { BED, endSteps, endCue } from '../src/games/GardenGuard/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 
@@ -282,7 +282,7 @@ const mockCtx = () => {
         bezierCurveTo(a, b, c2, d, x, y) { pts.push([X(a), Y(b)], [X(c2), Y(d)], [X(x), Y(y)]) },
         fillRect(x, y, w, h) { c.fills.push({ x0: X(x), y0: Y(y), x1: X(x + w), y1: Y(y + h), a: c._ga, rect: true }) },
         strokeRect() { }, fillText() { }, measureText() { return { width: 100 } },
-        fill() { const b = bbox(pts); if (b) c.fills.push({ ...b, a: c._ga }) },
+        fill() { const b = bbox(pts); if (b) c.fills.push({ ...b, a: c._ga, style: c.fillStyle }) },
         stroke() { const b = bbox(pts); if (b) c.strokes.push({ ...b, style: c.strokeStyle }) },
         createLinearGradient() { return { addColorStop() { } } },
         createRadialGradient() { return { addColorStop() { } } },
@@ -292,6 +292,27 @@ const mockCtx = () => {
         set(v) { c._ga = v; c.alphas.push(v) },
     })
     return c
+}
+
+section('ENEMY SHADING RAMP (#5560)')
+{
+    // #5560 art pass: every raider carried one flat body fill + a single white
+    // highlight, so a Grunt's green and a Sprinter's yellow-green read as
+    // smudges on the saturated checker. Each sprite now carries a dark rim and
+    // an under-body/jaw shade derived from its own body tone via shade().
+    // Pinned from the recording mock: the rim stroke and the under fill must
+    // exist per type — a flat-fill raider reddens this section.
+    const types = ['grunt', 'pup', 'sprinter', 'brute', 'warlord', 'imp']
+    for (const id of types) {
+        const def = ENEMIES[id]
+        const flash = id === 'warlord' ? '#3f6b22' : def.color
+        const e = { id, r: 2, x: 400, anim: 0.7, eat: false, slowT: 0, fly: 0, flyDur: 1, hp: def.hp, maxHp: def.hp, threw: false, swT: 0 }
+        const c = mockCtx(); drawEnemy(c, e, 1.3)
+        const rim = shade(flash, -0.45), under = shade(flash, -0.22)
+        check(`${id}: raider carries rim + under-shade (not a flat fill)`,
+            c.strokes.some((s) => s.style === rim) && c.fills.some((f) => f.style === under),
+            `strokes=${c.strokes.map((s) => s.style).join(',')} fills=${c.fills.map((f) => f.style).join(',')}`)
+    }
 }
 
 section('NEWCOMER FEEDBACK (#1832)')

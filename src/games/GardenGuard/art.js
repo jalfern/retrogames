@@ -21,7 +21,7 @@ const C = {
 }
 
 const rnd = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n) }
-function shade(hex, amt) {
+export function shade(hex, amt) {
     const n = parseInt(hex.slice(1), 16)
     const clamp = (v) => Math.max(0, Math.min(255, v))
     const r = clamp((n >> 16) + amt), g = clamp(((n >> 8) & 255) + amt), b = clamp((n & 255) + amt)
@@ -597,9 +597,18 @@ export function drawEnemy(ctx, e, t) {
         ctx.quadraticCurveTo(def.r * 1.0, -def.r * 0.2 + wag * def.r * 0.35, def.r * 1.15, -def.r * 0.5 + wag * def.r * 0.5)
         ctx.stroke()
     }
-    // body — the pose silhouette
+    // body — the pose silhouette, with a shading ramp (#5560): the flat fill
+    // read as a smudge on the saturated checker, so every raider now carries a
+    // dark rim and an under-body shade over the existing top light. Same
+    // silhouette, same size, same gaits — only tones were added.
+    const rim = shade(flash, -0.45)
+    const under = shade(flash, -0.22)
     ctx.fillStyle = flash
     ctx.beginPath(); ctx.ellipse(0, 0, def.r * p.rx, def.r * p.ry, 0, 0, 7); ctx.fill()
+    ctx.fillStyle = under
+    ctx.beginPath(); ctx.ellipse(0, def.r * p.ry * 0.34, def.r * p.rx * 0.8, def.r * p.ry * 0.55, 0, 0, 7); ctx.fill()
+    ctx.strokeStyle = rim; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.ellipse(0, 0, def.r * p.rx, def.r * p.ry, 0, 0, 7); ctx.stroke()
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.ellipse(-def.r * 0.25, -def.r * 0.2, def.r * 0.34, def.r * 0.36, 0, 0, 7); ctx.fill()
     // head (+ eyes, teeth, ears) hangs off the pose's head-set
     const hr = def.r * 0.5
@@ -612,6 +621,12 @@ export function drawEnemy(ctx, e, t) {
     ctx.lineTo(ex - hr * 1.6 * p.ear, ey - hr * 0.9 * p.ear)
     ctx.lineTo(ex - hr * 0.4, ey + hr * 0.3)
     ctx.closePath(); ctx.fill()
+    // jaw shade + head rim complete the ramp (#5560) — the head keeps its own
+    // silhouette so the eyes and teeth still sit on the light side.
+    ctx.fillStyle = under
+    ctx.beginPath(); ctx.arc(ex, ey + hr * 0.28, hr * 0.74, 0.1 * Math.PI, 0.9 * Math.PI); ctx.fill()
+    ctx.strokeStyle = rim; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.arc(ex, ey, hr, 0, 7); ctx.stroke()
     // eyes (menacing, facing left toward the cottage)
     ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.arc(ex - hr * 0.4, ey - hr * 0.1, hr * 0.26, 0, 7); ctx.fill()
     ctx.fillStyle = '#1a1208'; ctx.beginPath(); ctx.arc(ex - hr * 0.54, ey - hr * 0.1, hr * 0.13, 0, 7); ctx.fill()
