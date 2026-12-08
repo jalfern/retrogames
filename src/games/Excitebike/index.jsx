@@ -22,7 +22,7 @@ import { W, H, makeGame, step, stateHash, CFG } from './sim.js'
 import { track, groundY, LAP, MUD, WATER, BOOST, nextSel, TRACK_COUNT, trackName, trackBite, buildTrack, registerCustom, customCount, TRANSIENT, setTestTrack, clearTestTrack, ownTerrain } from './levels.js'
 import { TOOLS, SPAN, CUR_STEP, CUSTOM_KEY, CUSTOM_MAX, LAPS_DEFAULT, LAPS_MIN, LAPS_MAX, lapsOf, compileCustom, auditCustomData, fitsAt, stampAt, stampShape, encodeCustom, decodeCustom, NAME_MAX, NAME_WHEEL, pushName, popName, designName, lapCycle, overBookLabel, lapTipFor, LAP_TIP, LAP_TIP_KEY, badgeCompact, bikeBob, KIND_COLOR, toolLabelColor } from './custom.js'
 import { plan, decide } from './planner.js'
-import { PRESS, MESSAGES, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
+import { PRESS, MESSAGES, COPY_BELOW, demoSeats, demoSeatTrack, demoSeatName } from './attract.js'
 import { RAIL_W, RAIL_MQ_W } from './rails.js' // #4822 the cabinet's side rails
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -1449,16 +1449,24 @@ const ExcitebikeGame = () => {
 
             {screen === 'attract' && (
                 <>
-                    <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+                    {/* #5589 BAR 6 — lift the dim so the demo race reads, and
+                        keep every line clear of the jump arc: wordmark alone up
+                        top, seat badge in the free corner, rotating copy anchored
+                        to COPY_BELOW in the empty dirt band under the surface. */}
+                    <div className="absolute inset-0 bg-black/25 pointer-events-none" />
                     <div className="absolute inset-x-0 text-center pointer-events-none" style={{ top: 'calc(5rem + var(--sat, 0px))' }}>
                         <h1 data-wordmark className="font-black tracking-tight" style={{ color: '#e40000', fontSize: 'clamp(1.5rem, 5vh, 2.25rem)', textShadow: '2px 2px 0 #ffe23f, 4px 4px 0 #000' }}>EXCITEBIKE</h1>
-                        <p className="text-white font-mono font-bold mt-3 animate-pulse">{PRESS}</p>
-                        <span className="block mt-2 font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</span>
-                        <AttractMessage className="text-cyan-100/80 mt-2 px-8" messages={MESSAGES} />
-                        {/* #2647 the marquee names what flies — MOTOCROSS or YOUR
-                            design, so the garage sees itself from across the room.
-                            A caption, not a message (#365 one-at-a-time holds). */}
-                        <span data-demo-track data-demo-name={demoTrack} className="block mt-3 font-mono text-[10px] tracking-[0.35em] text-[#ffe23f]/70">DEMO · {demoTrack}</span>
+                    </div>
+                    {/* #2647 the marquee names what flies — MOTOCROSS or YOUR
+                        design, so the garage sees itself from across the room.
+                        A caption, not a message (#365 one-at-a-time holds). */}
+                    <div className="absolute text-right pointer-events-none" style={{ top: 'calc(5.25rem + var(--sat, 0px))', right: `calc(0.75rem + var(--sar, 0px) + ${rail}px)` }}>
+                        <span data-demo-track data-demo-name={demoTrack} className="block font-mono text-[10px] tracking-[0.35em] text-[#ffe23f]/70">DEMO · {demoTrack}</span>
+                    </div>
+                    <div className="absolute inset-x-0 text-center pointer-events-none" style={{ top: `${COPY_BELOW * 100}%` }}>
+                        <p className="text-white font-mono font-bold animate-pulse">{PRESS}</p>
+                        <span className="block mt-1 font-mono text-[11px] tracking-widest text-emerald-300/90">{WATCH_ATTRACT_HINT}</span>
+                        <AttractMessage className="text-cyan-100/80 mt-1 px-8" messages={MESSAGES} />
                     </div>
                 </>
             )}
