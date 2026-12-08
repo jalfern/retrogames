@@ -960,7 +960,14 @@ const SuperMarioGame = () => {
 
             // decor (behind tiles)
             if (level.decor) {
-                for (const c of level.decor.clouds) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawCloud(sx, 44) }
+                // Sky drift: clouds parallax at ~0.4x the camera and wind slowly
+                // sideways, re-entering off the right edge — the world feels alive.
+                const span = VIEW_W + 64
+                for (const c of level.decor.clouds) {
+                    const base = c * TILE - cam * 0.4 - tick * 0.05
+                    const sx = ((base % span) + span) % span - 32
+                    if (sx > -40 && sx < VIEW_W) drawCloud(sx, 44)
+                }
                 for (const c of level.decor.bushes) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawBush(sx, 12 * TILE) }
             }
             if (level.flagCol) { const sx = level.flagCol * TILE - cam; if (sx > -20 && sx < VIEW_W + 40) drawFlag() }
