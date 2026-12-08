@@ -8814,3 +8814,42 @@ nothing warns BEFORE the wash that this line is expensive (spark fan or
 lean keyed to grindBal/height — taste-adjacent). And the bill chases the
 bank, not the ghost: score spent in the shop is outside the till's reach
 by design.
+
+## Slice 149 — THE BOARD TELLS THE FALL (#3941)
+
+Slice 148's named gap, closed: the danger now shows BEFORE the wash. The
+cabinet derives ONE number off committed state — `riskTell(bal, limit)` in
+art.js: `d = clamp((|bal| − TELL_BAND·limit) / (limit·(1 − TELL_BAND)))`,
+TELL_BAND 0.55 — and every channel rides that (s, d): the deck TIP
+(`deckTilt += riskTell(...).lean` on slice-91's own roll axis, ceiling
+TELL_LEAN 0.16 — the warning can never out-lean the law), a hot WIPE-SIDE
+spark fan (direction rotated by TELL_FAN·d toward the wipe, power
+`pw·(0.4+0.6·d)`, hue `heatSpark` blending the steel's byte toward
+TELL_HOT 0xff2e14 by TELL_HEAT-gated heat — heatSpark(hex,0) is byte-
+exact, zero danger shifts no pixel), a cabinet GROAN (240→170 saw, edge-
+latched: once per entry into the band, unlatched when the rail lets go or
+the board settles below), and the PTS pill wearing the bill's red
+`#ff6b6b` while d > 0. Below the band the tell sleeps: zero emit, zero
+lean, white ink — the shipped bytes stand whole. Honest by construction:
+no new wire fields (grindBal already carried the read), sim.js speaks no
+tell vocabulary, RUN_V stays 12.
+
+Harness: `npm run grindcheck` +5 laws (source & site; the ladder exact at
+0/0.5/1 and clamped, mirror ANTIsymmetric; heat bytes monotone and exact
+at k 0/1; the rig tips before it washes, ceiling TELL_LEAN; the wire's
+grindBal tracks bal tick-for-tick so riskTell(grindBal) IS the live
+danger). Five mutants red at core: `tellflat` (3), `tellinvert` (2),
+`poseflat` (2), `heatdead` (1), `creaknoedge` (1). The live leg
+`npm run grindtell` 7/7: DEV `armTell(id, bal)` seats the board at a NAMED
+balance with drift pinned, `tellView` reads the cabinet's own derivation —
+d 0.775 rides EXACTLY 0.5 and groans EXACTLY once; bal 0.95 screams, the
+pill red for all 1092 samples; the mirrored board tips the other way; the
+spark mean on the SAME coping rail runs lower-blue under danger
+(b 0.644 → 0.456). Mutant `creaknorail` (drop the off-rail unlatch) red:
+the hot leg after a mid-band leg loses its groan — the latch must die with
+the rail.
+
+**Honest gaps left.** The tell reads rail balance only — airborne danger
+(a short landing toward concrete) shows no tell yet, and the groan is one
+pitch, not a ladder rising with d. The HUNT still never climbs the premium
+lips where the tell screams loudest (driver learning out of scope).

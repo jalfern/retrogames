@@ -478,7 +478,8 @@
     "grindposedriveab": "POSEAB=1 node scripts/grindposedrive.mjs",
     "tidaldrive": "node scripts/tidaldrive.mjs",
     "invadersdrive": "node scripts/invadersdrive.mjs",
-    "plumbingcheck": "node scripts/plumbingcheck.mjs"
+    "plumbingcheck": "node scripts/plumbingcheck.mjs",
+    "grindtell": "node scripts/grindtell.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

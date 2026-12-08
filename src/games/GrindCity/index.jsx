@@ -2421,7 +2421,7 @@ const GrindCityGame = () => {
                     if (!attractMode && !replayMode && screenRef.current === 'play' && !creakLit149 && creakT149 <= 0) { audioController.playSweep(240, 170, 0.14, 'sawtooth', 0.05); creakLit149 = true; creakT149 = 0.6; creakN149++ }
                 } else creakLit149 = false
                 creakT149 -= worldDt84
-            }
+            } else creakLit149 = false   // off the rail the band is by definition cold — a re-latch may groan again
             if (!vst.air && vst.speed > 6 && Math.abs(vst.slope) > 0.35) {
                 emit(fx.spray, vst.x, vst.y + 0.1, vst.z, -Math.sin(vst.heading), Math.cos(vst.heading), 1.5)
             }
