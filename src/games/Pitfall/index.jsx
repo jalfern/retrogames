@@ -3338,18 +3338,29 @@ const PitfallGame = () => {
             // in attract, and never over a finished run — a named goal, not a
             // tutorial wall.
             if (!isAttractMode && !gameOver && goalCardT < GOAL_CARD_TICKS && currentScreen === 0) {
-                ctx.fillStyle = 'rgba(0,0,0,0.75)'
-                ctx.fillRect(SCREEN_WIDTH / 2 - 260, 206, 520, 36)
-                ctx.fillStyle = '#FCFC68'
+                // #5487 — the goal speaks in the scene's own sign language: shadowed
+                // yellow 14px monospace over the $A4 sky band, no translucent panel.
+                // The toast slab was the one modern-overlay element on screen; the
+                // game's own text (WAY OUT, TUNNEL W/E) is a one-pixel dark backing
+                // under #FCFC68 — same family, same shadow offsets as drawTunnelName.
+                const goalText = 'GRAB TREASURE, CLIMB THE WAY OUT TO END THE RUN'
+                const gx = SCREEN_WIDTH / 2
+                const gy = 256 // inside the $A4 body band (218–284)
                 ctx.font = '14px monospace'
                 ctx.textAlign = 'center'
-                ctx.fillText('GRAB TREASURE, CLIMB THE WAY OUT TO END THE RUN',
-                    SCREEN_WIDTH / 2, 229)
+                ctx.fillStyle = '#000000'
+                ctx.fillText(goalText, gx + 1, gy)
+                ctx.fillText(goalText, gx - 1, gy)
+                ctx.fillText(goalText, gx, gy + 1)
+                ctx.fillStyle = '#FCFC68'
+                ctx.fillText(goalText, gx, gy)
                 ctx.textAlign = 'left'
             }
 
             if (gameOver) {
-                ctx.fillStyle = 'rgba(0,0,0,0.75)'
+                // #5487 — solid, not translucent: an era title card, same family as
+                // the goal sign. A 2600 had no alpha blend; the band is the card.
+                ctx.fillStyle = '#000000'
                 ctx.fillRect(0, SCREEN_HEIGHT / 2 - 80, SCREEN_WIDTH, 160)
                 ctx.textAlign = 'center'
                 const bonusLine = escaped && escapeBonus > 0
