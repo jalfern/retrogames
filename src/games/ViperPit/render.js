@@ -75,7 +75,7 @@ function signTex(text, color) {
 function fenceTex() {
     const c = document.createElement('canvas'); c.width = c.height = 128
     const g = c.getContext('2d')
-    g.strokeStyle = 'rgba(150,160,175,0.85)'; g.lineWidth = 3
+    g.strokeStyle = 'rgba(104,110,122,0.55)'; g.lineWidth = 2.5
     for (let i = -128; i < 256; i += 22) {
         g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke()
         g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke()
@@ -528,7 +528,7 @@ export function buildStage(scene, stage) {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 18), std(0x14141c, { rough: 0.95 }))
     wall.position.set(0, 8, -9); grp.add(wall)
 
-    const fence = new THREE.Mesh(new THREE.PlaneGeometry(46, 5), new THREE.MeshStandardMaterial({ map: fenceTex(), transparent: true, metalness: 0.8, roughness: 0.4, side: THREE.DoubleSide }))
+    const fence = new THREE.Mesh(new THREE.PlaneGeometry(46, 5), new THREE.MeshStandardMaterial({ map: fenceTex(), transparent: true, color: 0x7c828e, metalness: 0.25, roughness: 0.8, side: THREE.DoubleSide }))
     fence.position.set(0, 4.5, -6.2); grp.add(fence)
     for (const px of [-14, -7, 0, 7, 14]) {
         const post = limb(CYL, 0.07, 7, std(0x2a2d34, { metal: 0.7 }), px, 3.5, -6.2)
