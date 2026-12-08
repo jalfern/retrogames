@@ -489,17 +489,21 @@ function simmerPts(s) { return Math.max(0, Math.min(s.dareSizzle || 0, SIZZLE_FR
 
 // #3941 slice 153 — THE SIMMER NAMES ITS KITCHEN: the purse is one (dareSizzle
 // cooks both meters — slice 151's law), but the cash flash can attribute it:
-// the dominant loud-dwell meter. '' when neither fed (nothing to name), BOTH
-// when the two kitchens cooked within a hair of each other (the max(0.15,
-// 25%) deadband — a tie reads as a tie, not a coin flip), else the hotter one.
-// Presentation-channel additive: the wire's dareSrc speaks it live, the flash
-// stamps it at the cash; the MONEY never reads it (the price is peak × 4 +
-// the one simmer — attribution is the read = commit's voice, not a second
-// economy). Additive: old packs read undefined → ''.
+// the dominant loud-dwell meter. '' when NEITHER fed (nothing to name); a
+// kitchen that never lit can't be a tie, so the fed one wins outright (the
+// 0.001 floor — one tick of feed is 1/60, far above it); BOTH when the two
+// kitchens cooked within a hair of each other (the max(0.15, 25%) deadband —
+// a tie reads as a tie, not a coin flip), else the hotter one. Presentation-
+// channel additive: the wire's dareSrc speaks it live, the flash stamps it at
+// the cash; the MONEY never reads it (the price is peak × 4 + the one simmer —
+// attribution is the read = commit's voice, not a second economy). Additive:
+// old packs read undefined → ''.
 function dareSrcOf(s) {
     const rw = s.dareRailDwell || 0
     const sw = s.dareStallDwell || 0
     if (rw <= 0.001 && sw <= 0.001) return ''
+    if (rw <= 0.001) return 'STALL'   // the rail's kitchen never lit — the freeze dominated outright
+    if (sw <= 0.001) return 'RAIL'    // the stall's kitchen never lit — the ride dominated outright
     if (Math.abs(rw - sw) <= Math.max(0.15, 0.25 * (rw + sw))) return 'BOTH'
     return rw > sw ? 'RAIL' : 'STALL'
 }
