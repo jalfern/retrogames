@@ -112,7 +112,8 @@ if (MUTI > -1 && !MUT) {
         'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
         'fin',
         'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk',
-        'polishjump', 'polishsat', 'polishlatch', 'polishnoreset']
+        'polishjump', 'polishsat', 'polishlatch', 'polishnoreset',
+        'stallnomark', 'stallburn', 'stallarm', 'stallfeed']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18918,8 +18919,8 @@ const WORDS62 = {
                 && p4.alpha.every(clean)
         })())
 
-    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
-        n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null })) polishLayer.refresh(polish)") === 1
+    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field — slice 173 GREW this pin up: the same call site now also carries stallRail = sim.stall.ri, the pin below is the slice-173 text), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+        n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null })) polishLayer.refresh(polish)") === 1
         && n172(cabMut172, 'polishReset(polish)') === 3
         && n172(cabRaw172, 'const polishLayer = buildPolishLayers(scene)') === 1
         && n172(cabRaw172, 'polishLayer.refresh(polish)') === 4
@@ -18942,6 +18943,116 @@ const WORDS62 = {
         && !/polishFromEvents|polishReset|makePolish|POLISH_/.test(simRaw172)
         && n172(polishRaw172, "import { RAILS, railLen, railClosest } from './park.js'") === 1
         && !/from 'three'/.test(polishRaw172))
+}
+
+// ── #3941 slice 173 — THE LIP REMEMBERS THE TAIL: coping stalls polish the steel lip ──
+// Slice 172's own honest gap: the wear layer remembered concrete, the polish
+// layer remembered lines — but a HELD stall (the tail frozen on a coping) left
+// its lip factory-new. A stall is a hold, not a line: its law stamps exactly
+// one ring under the board at the hold's origin (the sim pins s.x/s.z to the
+// lip point for the whole hold, so the stamp IS the footprint) and NEVER
+// touches the line anchor — the feed's `rail` byte stays grind-only, so the
+// snap-jump impossibility (#638) is held by construction, not by a guard.
+// MUT=stallnomark drops the stamp, stallburn makes every held tick burn (a
+// hold is not a grinder), stallarm lets the hold arm the anchor (a hold is not
+// a line), stallfeed feeds the wrong sim byte — each law below is what dies.
+{
+    const polishRaw173 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const cabRaw173 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw173 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const polishMut173 = MUT === 'stallnomark'
+        ? polishRaw173.replace('if (stampRing(p, sri, ring, POLISH_A)) hit = true', 'void 0')
+        : MUT === 'stallburn'
+            ? polishRaw173.replace('    } else p.last = null\n', '    } else p.last = null\n        if (board.stallRail != null && Number.isInteger(board.stallRail) && p.alpha[board.stallRail]) { const sring = polishRing(RAILS[board.stallRail], board.x, board.z); if (stampRing(p, board.stallRail, sring, POLISH_A)) hit = true }\n')
+            : MUT === 'stallarm'
+                ? polishRaw173.replace('if (stampRing(p, sri, ring, POLISH_A)) hit = true\n            }', 'if (stampRing(p, sri, ring, POLISH_A)) hit = true\n                p.last = { ri: sri, ring }\n            }')
+                : polishRaw173
+    const cabMut173 = MUT === 'stallfeed'
+        ? cabRaw173.replace('stallRail: sim.stall ? sim.stall.ri : null', 'stallRail: sim.stall ? sim.grind.ri : null')
+        : cabRaw173
+    const P173 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut173
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n173 = (s, x) => s.split(x).length - 1
+    // the plaza rail (ri 2) again — same test bed as slice 172, (-14,-6) →
+    // (-4,2), 12.8 m, 53 rings; a stall is a POINT law, so no tick stride here
+    const PLAZA173 = RAILS[2]
+    const L173 = Math.hypot(PLAZA173.bx - PLAZA173.ax, PLAZA173.bz - PLAZA173.az)
+    const at173 = (t) => railAt(PLAZA173, t)
+    const maxA173 = (arr) => { let m = 0; for (const v of arr) if (v > m) m = v; return m }
+    const clean173 = (arr) => arr.every((v) => v === 0)
+    const near173 = (v, t) => Math.abs(v - t) < 1e-6
+
+    ok('#3941 slice 173 stall law — a held stall stamps EXACTLY one POLISH_A ring under the board and nothing else: the entry tick paints the hold\'s own ring (the sim pins the board to the lip point), 12 held ticks with no event stamp nothing and answer false, the anchor stays null through the whole hold, the rings beside the stamp and the OTHER rails stay factory, and a stall with stallRail null is refused without crashing (stallnomark drops the stamp, stallburn makes every held tick burn — this law is what dies)',
+        (() => {
+            const p1 = P173.makePolish()
+            const idle = P173.polishFromEvents(p1, [], { x: at173(0.5).x, z: at173(0.5).z, rail: null, stallRail: null })
+            const entry = P173.polishFromEvents(p1, ['stall'], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: 2 })
+            const lastEntry = p1.last === null   // the entry tick ITSELF must not arm the anchor
+            let burn = false
+            for (let i = 0; i < 12; i++) if (P173.polishFromEvents(p1, [], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: 2 })) burn = true
+            const exit = P173.polishFromEvents(p1, [], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: null })
+            const r0 = P173.polishRing(PLAZA173, at173(0.3).x, at173(0.3).z)
+            const R173 = p1.alpha[2].length
+            const beside = r0 > 0 && r0 < R173 - 1 && p1.alpha[2][r0 - 1] === 0 && p1.alpha[2][r0 + 1] === 0
+            const p1b = P173.makePolish()
+            const nullStall = P173.polishFromEvents(p1b, ['stall'], { x: at173(0.5).x, z: at173(0.5).z, rail: null, stallRail: null })
+            return idle === false && entry === true && lastEntry && burn === false && exit === false
+                && near173(p1.alpha[2][r0], P173.POLISH_A) && p1.last === null && beside
+                && clean173(p1.alpha[0]) && clean173(p1.alpha[1])
+                && nullStall === false && p1b.alpha.every(clean173)
+        })())
+
+    ok('#3941 slice 173 saturation law — repeated stalls on the same lip brighten it to EXACTLY POLISH_SAT and never past, and a stall two rings away paints ONLY its own ring (no smear): five stalls on one point saturate the ring (5 × POLISH_A > POLISH_SAT, the clamp holds), a fresh layer with stalls at two rings apart carries exactly two painted rings and nothing between (stallburn\'s per-tick burn would flood the band — this law is what dies)',
+        (() => {
+            const p2 = P173.makePolish()
+            for (let i = 0; i < 5; i++) P173.polishFromEvents(p2, ['stall'], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: 2 })
+            const p2b = P173.makePolish()
+            const tA = 0.3
+            const tB = 0.3 + 2 * P173.POLISH_SEG / L173
+            P173.polishFromEvents(p2b, ['stall'], { x: at173(tA).x, z: at173(tA).z, rail: null, stallRail: 2 })
+            P173.polishFromEvents(p2b, ['stall'], { x: at173(tB).x, z: at173(tB).z, rail: null, stallRail: 2 })
+            const rA = P173.polishRing(PLAZA173, at173(tA).x, at173(tA).z)
+            const rB = P173.polishRing(PLAZA173, at173(tB).x, at173(tB).z)
+            return rA !== rB && near173(maxA173(p2.alpha[2]), P173.POLISH_SAT) && clean173(p2.alpha[0])
+                && near173(p2b.alpha[2][rA], P173.POLISH_A) && near173(p2b.alpha[2][rB], P173.POLISH_A)
+                && p2b.alpha[2].every((v, i) => (i === rA || i === rB) || v === 0)
+        })())
+
+    ok('#3941 slice 173 anchor law — a hold is not a line: the anchor is null the INSTANT the stall stamps (the entry tick itself must not arm it), and a grind tick on the SAME rail with no grind:start (impossible in the sim — grind entry always fires the event, and the hold ticks\' null rail would disarm anyway — the law holds by construction) re-anchors and paints NOTHING between the stall ring and the grind ring: the stall\'s ring is the only steel touched, the rings between stay factory, and the anchor arms only at the grind point (stallarm lets the hold arm the anchor — a stale hold-ring anchor then paints a jump — this law is what dies)',
+        (() => {
+            const p3 = P173.makePolish()
+            P173.polishFromEvents(p3, ['stall'], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: 2 })
+            const afterEntry = p3.last === null   // checked BEFORE any hold tick can disarm
+            P173.polishFromEvents(p3, [], { x: at173(0.5).x, z: at173(0.5).z, rail: 2 })
+            const r0 = P173.polishRing(PLAZA173, at173(0.3).x, at173(0.3).z)
+            const r1 = P173.polishRing(PLAZA173, at173(0.5).x, at173(0.5).z)
+            let between = true
+            for (let k = Math.min(r0, r1); k <= Math.max(r0, r1); k++) if (k !== r0 && p3.alpha[2][k] !== 0) between = false
+            return afterEntry && r0 !== r1 && between
+                && near173(p3.alpha[2][r0], P173.POLISH_A) && p3.alpha[2][r1] === 0
+                && p3.last !== null && p3.last.ri === 2 && p3.last.ring === r1
+        })())
+
+    ok('#3941 slice 173 reset law — the stall stamp lives in the run\'s own slate: a stalled ring is painted, polishReset zeroes EVERY rail (the stamp is in the SAME per-rail alpha array as the lines — one wipe covers both), and the anchor is dropped with it',
+        (() => {
+            const p4 = P173.makePolish()
+            P173.polishFromEvents(p4, ['stall'], { x: at173(0.3).x, z: at173(0.3).z, rail: null, stallRail: 2 })
+            const painted = p4.alpha[2].some((v) => v > 0)
+            P173.polishReset(p4)
+            return painted && p4.alpha.every(clean173) && p4.last === null
+        })())
+
+    ok('#3941 slice 173 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN hold index: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds stallRail = sim.stall.ri beside the grind-only rail byte (stallfeed swaps it for sim.grind.ri — this pin is what dies), the sim grows no stallRail field, THREE wipes and FOUR refreshes stand (slice 172\'s counts, unchanged — the stall writes through the same feed)',
+        n173(cabMut173, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null })) polishLayer.refresh(polish)") === 1
+        && n173(cabRaw173, 'polishReset(polish)') === 3
+        && n173(cabRaw173, 'polishLayer.refresh(polish)') === 4)
+
+    ok('#3941 slice 173 sim discipline — the lip remembers with zero new sim state: RUN_V stays 12, no polish vocabulary AND no stallRail byte reaches sim.js (the sim owns sim.stall; the feed reads it, the sim never grows a polish-shaped field), and the polish module stays pure — its only import is the park\'s own rail table, never three',
+        RUN_V === 12
+        && !/polishFromEvents|polishReset|makePolish|POLISH_|stallRail/.test(simRaw173)
+        && n173(polishRaw173, "import { RAILS, railLen, railClosest } from './park.js'") === 1
+        && !/from 'three'/.test(polishRaw173))
 }
 
 if (MUT) {

@@ -10318,3 +10318,71 @@ remembers them). The ghost's line is unworn on the steel too (the chase is a
 memory, not a rider). The browser proof is the seeded leg: teleport into a
 grind on the plaza rail, ride it to the end, watch the strip brighten under
 the board — then start a new line and watch the steel wipe clean.
+
+**CLOSED by slice 173 (the stall half)** — THE LIP REMEMBERS THE TAIL lands
+below: the coping lip is the rail's own top edge, steel through and through,
+and a held freeze now stamps the polish under it. The gap's premise was half
+wrong — a stall does touch steel. Manuals still do not polish: they ride the
+deck, concrete country, and the wear layer remembers them.
+
+## Slice 173 — THE LIP REMEMBERS THE TAIL (#3941)
+
+Slice 172's own honest gap, named and closed: a coping stall froze the board
+tail-on against the coping lip and left the steel factory-new. The lip is the
+rail's top edge — steel — so now it remembers the freeze: one held stall
+stamps one polished ring under the board, on the same slate, wiped by the
+same new line. The side arc and the ring resolution stay as slice 172 left
+them (this slice adds no resolution; it adds the hold).
+
+- **THE LAW.** `polish.js`'s feed grows one event branch: `'stall'` stamps
+  exactly ONE ring — `POLISH_A` (0.20) at the board's own ring, saturating at
+  `POLISH_SAT` like every other pass. The sim pins `s.x`/`s.z` to the lip
+  point for the whole hold, so the stamp IS the hold's own footprint, at the
+  module's ring resolution and the SAME `railClosest` projection as everything
+  else (painted == ridden, #638's lesson). The stall NEVER touches the line
+  anchor: the feed's `rail` byte stays grind-only, so a held lip can never
+  arm a segment — the snap-jump impossibility is held BY CONSTRUCTION, not by
+  a guard (the line law's own `ri` guard never sees a hold). Held ticks fire
+  no event, so one stall = exactly one `POLISH_A`; repeated stalls on the same
+  lip saturate at `POLISH_SAT` exactly as grinds do.
+- **THE FEED.** One new byte beside the latch byte: `stallRail: sim.stall ?
+  sim.stall.ri : null` — the sim's OWN hold index, never a new sim field. It
+  is a SEPARATE byte, not a widening of `rail`, so the module's docstring
+  stays true ("the ri the board is GRINDING") and the line law cannot confuse
+  a hold with a line. Same tape gate (`!attractMode && screen === 'play'`) —
+  the rival-ghost discipline holds; attract demos and replays never write the
+  steel. Zero new sim state — RUN_V stays 12, no polish vocabulary AND no
+  `stallRail` byte reaches sim.js, the state hash / replay wire untouched.
+- **One pin grew up (again).** Slice 172's cabinet-wiring pin counted the
+  feed line; slice 173 widened that line (the `stallRail` byte), so the pin
+  now counts the slice-173 text. The second time a slice edited an earlier
+  slice's pin — the edit only acknowledges the shared call site, and the pin
+  still dies if the feed is ever unwired or re-gated.
+- **Harness:** the slice-173 block runs the same law module under test —
+  stall law (the entry tick stamps EXACTLY one `POLISH_A` ring and nothing
+  else: 12 held ticks stamp nothing and answer false, the anchor stays null
+  through the hold, the rings beside the stamp and the other rails stay
+  factory, a `stallRail`-null stall is refused without crashing), saturation
+  (five stalls on one lip land at EXACTLY `POLISH_SAT`; a stall two rings
+  away paints ONLY its own ring — no smear), anchor law (the anchor is null
+  the INSTANT the stall stamps, and a hypothetical no-event same-rail grind
+  tick re-anchors and paints nothing between — a hold is not a line), reset
+  law (the stamp lives in the run's own slate; `polishReset` wipes it with
+  the rest) — plus the wiring pin (`stallRail = sim.stall.ri`, THREE wipes /
+  FOUR refreshes unchanged) and the sim discipline (RUN_V 12, no `stallRail`
+  in sim.js). Four mutants: `stallnomark` (drops the stamp) dies on the
+  stall law, `stallburn` (every held tick burns — a hold is not a grinder) on
+  the stall and saturation laws, `stallarm` (the hold arms the anchor — a
+  hold is not a line) on the stall and anchor laws, `stallfeed` (feeds
+  `sim.grind.ri` instead of `sim.stall.ri`) on the wiring pin — all four
+  caught.
+
+**Honest gaps left.** The stamp is the hold's ORIGIN ring — the tail pose's
+offset along the lip is uncompensated (the wear layer reads the same board
+point, so this is its own reference, not a new error), a stall that drifts
+along the lip paints only where the freeze began (the freeze is remembered,
+not the wobble), and the mark is top-arc only at one ring per freeze — the
+same resolution slice 172 chose for lines, deliberately not improved here.
+The browser proof is the seeded leg: teleport onto the deck-edge coping,
+stall with ↓+A, watch the lip brighten under the board, stall again and watch
+it deepen, then start a new line and watch the steel wipe clean.
