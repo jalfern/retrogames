@@ -109,7 +109,7 @@ const LunarLanderGame = () => {
         const skyGrad = ctx.createLinearGradient(0, 0, 0, H)
         skyGrad.addColorStop(0, '#060a16')
         skyGrad.addColorStop(0.55, '#0a0e20')
-        skyGrad.addColorStop(0.82, '#101736')
+        skyGrad.addColorStop(0.82, '#0c1124')
         skyGrad.addColorStop(1, '#05070d')
         // the moon — a soft pale disc in the mid-sky, kept out of the vignette
         // sample band (corners) and the centre sample column, behind every stroke
