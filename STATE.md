@@ -1,71 +1,69 @@
-# STATE — Slot B — 2026-12-09 (GRIND CITY: polish round 4 — #5714 shipped, the capstone wears its trophy)
+# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 173 THE LIP REMEMBERS THE TAIL shipped — #3941 stage)
 
-## Slot B — polish round 4 (#5714, shipped)
+## Slot A — slice 173 (#3941 stage, shipped)
 
-**TARGET was #5714** (warden-assigned QA pass, claimed via
-`forge-claim.sh 5714 b`). Two increments on `forge/grind-face-r4`
-(993dc5d leg + c2bfe49 game code), PR #5726 → `fd06b39`, prod-verified
-(the deployed GrindCity chunk carries `w-max max-w-[94vw]` + `max-w-[48vw]`).
-**View-side only where it matters: the ceremony camera answer never touches
-the sim; `sim.js`/`park.js` untouched; the gate laws and card text are the
-ladder leg's, unchanged.**
+**TARGET was #3941** (warden-assigned, claimed via `forge-claim.sh 3941 a`;
+multi-stage — stays OPEN). One increment `54139a5` on
+`forge/grind-stallpolish`, PR #5742 → main `55155f8`, prod-verified (the
+deployed GrindCity chunk carries the stall law and the widened feed).
+**The steel side of #3941's memory ladder is now complete on the surface a
+board actually freezes on: coping stalls polish the lip they stall on.**
 
-**What the round proved, then fixed.** The sightline question was never
-orbit-only: `monumentProbe()` (NDC projection of the crown + beam-mid through
-the live lens, raycast first-hit classified crown/beam/occluder) shows the
-monument framed on every rung's honest coast approach at both viewports
-(d≈28 m). But the capstone CEREMONY framed nothing — the rider passes the
-monument at the clear tick (d=5.7 m, behind the lens) and the chase camera
-rides away from the lit trophy for all 5.2 s. The capstone now owns the lens
-as its own branch of the camera chain: it stands off the monument on the
-rider's bearing and holds the lit crown centre-frame while the card reads
-over it, then hands the rail back. An appendage lost the fight first (the
-chase lerp out-eased it); a branch owns pos+look the way the crane does.
-Free-cam orbit and the tour crane still win the chain. Mid-rung crowns keep
-the chase — their card names the rung and the monument is dim steel until the
-ladder is done.
+**The law.** The sim's existing `'stall'` event stamps exactly one POLISH_A
+(0.20) ring on the board's own coping rail, saturating at POLISH_SAT (0.9)
+like every other pass. Hold ticks fire no event → a five-second freeze cannot
+double-burn; repeated stalls on the same lip deepen the SAME ring. The stamp
+never touches the line anchor: the feed's `rail` byte stays grind-only, so
+the snap-jump impossibility (#638) is held by construction, not by a guard —
+grind exits always set `grindCd`, so a same-tick grind→stall flip can't exist.
+Zero new sim state; RUN_V stays 12; `polishReset` wipes the stamp with the
+rest (same per-rail alpha array).
 
-**The phone face at the bar.** The crown card clipped at 390px on all six
-rungs (titles 404–584px vs 342px). Root cause underneath the clipping: an
-abs box with `left-1/2` and no `right` shrink-wraps from the LEFT offset —
-195px of room, not the `max-w` cap — so `max-w-[94vw]` alone changed nothing.
-`w-max` restores the intended cap; titles wrap at the em-dash, the capstone
-stays one line; desktop (`sm:text-3xl`/nowrap) untouched. The stage chip
-truncated on rungs 5–6 (`STAGE 5/6 · OVERTIME` = 164px vs the 148px 38vw
-cap): 38vw → 48vw, the sibling chips' own grammar; nothing sits left of the
-chip's band at 76px.
+**The feed.** One new byte beside `rail`: `stallRail = sim.stall ?
+sim.stall.ri : null` — the sim's OWN hold index, separate byte so polish.js's
+docstring stays true. Old harness calls without the byte keep working
+(`undefined != null` is false). Slice 172's cabinet-wiring pin grew up to the
+widened feed string — second time a slice edits an earlier pin (9974
+precedent), noted in README + PR.
+
+**The anchor fix the design warned about.** `stallarm`'s mutant arms a stall
+anchor that the first null-rail hold tick disarms — so the laws check
+`p.last === null` IMMEDIATELY after the stall entry tick (`lastEntry`,
+`afterEntry`), never after hold ticks. Both die on their intended law.
 
 ### The harness
 
-- **`scripts/grindface4.mjs`** (new leg, npm alias): two viewport passes
-  (390×844 touch — VirtualControls up — and 1280×720, deviceScaleFactor 1) ×
-  six rungs replayed like the ladder: chip truncation, card fit/legibility,
-  25-sample coast sightline, real-gate clear probe, capstone ignite + the
-  second gold wave (~4.3 s), page errors. **78/78.** Screenshots in
-  /tmp/forge/grindface4/ for the ART.md compare.
-- **The ladder stays green:** `grindstagesc` **72/72** — the camera answer
-  and the CSS changed no rule and no text.
-- **Gates:** eslint clean; lint:mario / lint:fps / lint:ai 0 errors
-  (pre-existing warnings only); `npm run build` ✓.
+- **`scripts/grindcheck.mjs`** slice-173 block: one-ring-per-stall /
+  no-double-burn / deepen / wipe / structural-impossibility laws against the
+  real module + feed wiring pin. **ALL GREEN** (slice-172 laws unchanged).
+- **Four mutants, all caught:** `stallnomark` (4 red), `stallburn` (3 red),
+  `stallarm` (2 red), `stallfeed` (1 red).
+- **Browser leg 5/5** (`/tmp/forge/s173-browser.mjs`): pristine attract steel
+  → pipe-near stall stamps one ring at 0.2 (hold no double-burn) → second
+  stall deepens the same ring to 0.4 → new line wipes to 0 → zero page
+  errors. The deckedge lip was the first idea — the sloped deck rolls the
+  board out of LIP_DY and held ↓ turns the pop into a stomp-latch; the proven
+  `grindcrookstall` pipe-near pattern is what drives.
+- **Gates:** eslint clean on the 3 changed files; lint:mario / lint:fps /
+  lint:ai 0 errors (pre-existing warnings only); `npm run build` ✓.
 
 ### What's playable now
 
-`/retrogames/grind-city` — crown the top rung and the park answers with its
-FACE from the play camera: the lens leaves the chase, holds the lit crown
-centre-frame with its beam down to the deck while ★ THE PARK IS YOURS ★ reads
-over it, then gives the rail back. The ceremony card and the rung-6 👑 chip
-fit a phone at the bar; every rung's crown card wraps instead of clipping.
+`/retrogames/grind-city` — stall against a coping lip (crouch + A at the
+edge) and the steel you froze on brightens ring by ring; stall it again and
+the same ring deepens toward the 0.9 mirror. Start a new line and the lip
+wipes clean with the concrete. The rail grind (slice 172) and the stall lip
+(173) now share one law, one array, one reset.
 
 ### Next queued game
 
-Warden assignment, else the feedback ladder. QA's next job is filed:
-[#5730](https://github.com/jalfern/retrogames/issues/5730) — the play-side
-msg banner crosses the letters/objective column at 390px (pre-existing,
-spotted in this pass's ceremony screenshots; not in #5714's scope).
-[#3941](https://github.com/jalfern/retrogames/issues/3941) stays OPEN
-(`building,lane:games`) — its next stage is the games lane's; slice 172's
-honest gaps (side-riding marks, ring resolution, coping polish) are the
-candidates it named.
+Warden assignment, else the feedback ladder. #3941 stays OPEN
+(`building,lane:games`) — remaining stage candidates from slice 172/173's
+honest gaps: **side-arc marks** (side-riding leaves no mark; polish is
+top-arc ±32° only) and **ring resolution** (POLISH_SEG 0.25 m bands long
+rails). Manuals still don't polish; the ghost's line stays unworn. QA's
+filed job: [#5730](https://github.com/jalfern/retrogames/issues/5730) (msg
+banner overlap at 390px) — QA's lane, not this one's.
 
 ### Open questions (links only — #605)
 
