@@ -382,7 +382,14 @@ const DashGame = () => {
             const m = (x + y) & 1
             ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
             ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+            // #5631: one lattice dot per cell takes a grain tone — the dot
+            // POSITIONS are the #5159 parity grid, only the shade varies, so
+            // the soil gains depth without the two-tone camo the old random
+            // grain read as.
+            const grain = speck(x, y)
+            ctx.fillStyle = grain < 0.34 ? '#6e3d1c' : grain < 0.67 ? '#8a4f22' : '#7c4620'
             ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
+            ctx.fillStyle = '#7c4620'
             ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
             const shaftShade = 0.04 + (y / H) * 0.20   // smooth darkening into the floor
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
@@ -455,8 +462,26 @@ const DashGame = () => {
                         ctx.fillStyle = '#8595a4'; ctx.fillRect(px, py, TS, 3); ctx.fillRect(px, py, 3, TS)
                         ctx.fillStyle = '#3d4a57'; ctx.fillRect(px + 4, py + 4, 2, 2); ctx.fillRect(px + 10, py + 10, 2, 2)
                     } else if (t === BOULDER) {
-                        ctx.fillStyle = '#6f7d8a'; ctx.beginPath(); ctx.arc(px + 8, py + 8, 7, 0, Math.PI * 2); ctx.fill()
-                        ctx.fillStyle = '#8a99a6'; ctx.beginPath(); ctx.arc(px + 6, py + 6, 2, 0, Math.PI * 2); ctx.fill()
+                        // #5631 art pass: a boulder is mass, not a sticker — a
+                        // shaded sphere (light from the upper-left), a
+                        // deterministic crack per cell, and a contact shadow
+                        // only when it rests on solid ground. Renderer only;
+                        // the sim, the crush rules and the levels are untouched.
+                        const cx = px + 8, cy = py + 8
+                        const below = y + 1 < H ? gs.grid[(y + 1) * W + x] : STEEL
+                        if (below !== EMPTY && below !== FIRE) {
+                            ctx.fillStyle = 'rgba(10,5,2,0.35)'
+                            ctx.beginPath(); ctx.ellipse(cx, py + 14, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill()
+                        }
+                        ctx.fillStyle = '#49525c'; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#6f7d8a'; ctx.beginPath(); ctx.arc(cx - 0.5, cy - 0.5, 6, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#8a99a6'; ctx.beginPath(); ctx.arc(cx - 2, cy - 2, 3.5, 0, Math.PI * 2); ctx.fill()
+                        ctx.fillStyle = '#a8b6c2'; ctx.beginPath(); ctx.arc(cx - 2.5, cy - 2.5, 1.5, 0, Math.PI * 2); ctx.fill()
+                        const cv = Math.floor(speck(x, y) * 3)
+                        ctx.fillStyle = '#3d454e'
+                        if (cv === 0) { ctx.fillRect(cx + 1, cy, 4, 1); ctx.fillRect(cx + 4, cy + 1, 1, 3) }
+                        else if (cv === 1) { ctx.fillRect(cx - 5, cy + 2, 3, 1); ctx.fillRect(cx - 3, cy + 1, 1, 2); ctx.fillRect(cx + 1, cy + 4, 3, 1) }
+                        else { ctx.fillRect(cx - 1, cy + 1, 1, 4); ctx.fillRect(cx, cy + 4, 3, 1) }
                     } else if (t === DIAMOND) {
                         // #5159 art pass: a gem sits EMBEDDED in the earth like
                         // the original — the same soil fill + dither as a dirt
@@ -465,9 +490,31 @@ const DashGame = () => {
                         // #5306: the embed is paintEarth (full dither + depth
                         // falloff), so the row no longer reads as a bright stripe.
                         paintEarth(px, py, x, y)
-                        const g = ctx; g.fillStyle = (gs.tick + (x * 7 + y * 13) % 20) < 10 ? '#7fe7ff' : '#bff6ff'
-                        g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 13, py + 8); g.lineTo(px + 8, py + 14); g.lineTo(px + 3, py + 8); g.closePath(); g.fill()
-                        g.fillStyle = '#ffffff'; g.fillRect(px + 7, py + 6, 2, 2)
+                        const g = ctx
+                        // #5631: a faint embedded glow — cut stone catching the
+                        // lamp light inside the soil, not a stripe over it.
+                        g.fillStyle = 'rgba(127,231,255,0.10)'
+                        g.beginPath(); g.arc(px + 8, py + 8, 7, 0, Math.PI * 2); g.fill()
+                        // facet planes: crown (two faces, light from the left)
+                        // over the girdle, pavilion (two faces) below it. The
+                        // per-cell beat phase (#5159) now shimmers the crown
+                        // instead of blinking the whole stone.
+                        const beat = (gs.tick + (x * 7 + y * 13) % 20) < 10
+                        g.fillStyle = beat ? '#b8f4ff' : '#9fe8fa'
+                        g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 8, py + 8); g.lineTo(px + 3, py + 8); g.closePath(); g.fill()
+                        g.fillStyle = beat ? '#8fe4f8' : '#7fd8f0'
+                        g.beginPath(); g.moveTo(px + 8, py + 2); g.lineTo(px + 13, py + 8); g.lineTo(px + 8, py + 8); g.closePath(); g.fill()
+                        g.fillStyle = '#5fc8e8'
+                        g.beginPath(); g.moveTo(px + 3, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
+                        g.fillStyle = '#3aa8d0'
+                        g.beginPath(); g.moveTo(px + 13, py + 8); g.lineTo(px + 8, py + 8); g.lineTo(px + 8, py + 14); g.closePath(); g.fill()
+                        g.fillStyle = '#2a8ab0'; g.fillRect(px + 3, py + 8, 10, 1)   // girdle
+                        if (beat) {
+                            g.fillStyle = '#ffffff'                                   // twinkle: a sparkle cross on the crown
+                            g.fillRect(px + 6, py + 3, 1, 4); g.fillRect(px + 5, py + 4, 3, 1)
+                        } else {
+                            g.fillStyle = '#d8fbff'; g.fillRect(px + 7, py + 5, 2, 2)
+                        }
                     } else if (t === FIRE) {
                         const f = gs.burn[y * W + x]
                         ctx.fillStyle = '#3a1206'; ctx.fillRect(px, py, TS, TS)
