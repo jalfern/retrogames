@@ -503,7 +503,11 @@ console.log('first-timer readability (#4965) — NEXT inside the play area, a ro
     ok(/if \(screenRef\.current !== 'attract'\) \{\n\s+text\(ctx, 'ROUND '/.test(src),
         'the ROUND counter hides on attract so the DOM prompt cannot smear it')
     // 4. the landing ghost cannot be mistaken for garbage
-    ok(/ORB_COLORS\[i === 0 \? w\.cur\.c1 : w\.cur\.c2\]\.mid/.test(src),
+    // #5684 — the ghost rides the pair's own sprite + a rim tinted from the
+    // same per-cell colour lookup; the square-stroke version is gone.
+    ok(/const col = i === 0 \? w\.cur\.c1 : w\.cur\.c2/.test(src)
+        && /ORB_COLORS\[col\]\.mid/.test(src)
+        && !/strokeRect\(x \+ c \* CELL/.test(src),
         "the landing ghost is tinted with the falling pair's own colours, not garbage grey")
 }
 
