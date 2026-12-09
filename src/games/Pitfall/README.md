@@ -28,8 +28,10 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   THREE screens per screen of surface travel — the ROM's own law, its scene
   transition stepping 3 whenever Harry is underground (#5193 corrects this
   README's old "design liberty" wording: a fidelity win, not a gap).
-  Scorpions patrol the rooms without ladders, anchored at dead centre
-  (x=380, the ROM's `SCREENWIDTH/2 − 4`) on every one (#5193).
+  Scorpions hunt the rooms without ladders, anchored at dead centre
+  (x=380, the ROM's `SCREENWIDTH/2 − 4`) on every one (#5193), tracking
+  Harry at 5px per 8 ticks (#5818 — the ROM's `moveScorpion`: one ROM
+  pixel per eight frames, "towards harry").
 - Crocodile rivers (#4915) are the original's timed swim, not a wading pit:
   walking into the water starts a SWIM (slow strokes at 2.5px/t + a 0.35px/t
   downstream current — never the cave). Crocs ride a staggered 180-tick cycle:
@@ -116,12 +118,16 @@ whole cave network untouched:
   (vx −3, toward Harry), 4-5 a stationary log (`ID_STATIONARY`), 6 fire,
   7 cobra — suppressed on the croc river and quicksand+treasure, the scenes
   that carry their own. The invented multi-log spreads retire.
-- **Scorpion at dead centre.** Ladder-less rooms seed the scorpion at
-  `SCREENWIDTH/2 − 4` (76 → 380 scaled), the ROM's `ContRandom` anchor — not a
-  per-screen hash. The patrol (vx, edge-pause, #5230 drama) is ours and stays:
-  the disassembly's move block comments "towards harry" but its assembly is
-  ambiguous (a 0xFF↔0x00 wrap quirk), so the unambiguous half (position) ships
-  and the move law is recorded as an open question, not gambled on.
+- **Scorpion at dead centre, and it hunts.** Ladder-less rooms seed the
+  scorpion at `SCREENWIDTH/2 − 4` (76 → 380 scaled), the ROM's `ContRandom`
+  anchor — not a per-screen hash. And the ROM's move law now ships (#5818):
+  `moveScorpion` tracks Harry — one ROM pixel per eight frames, facing him
+  every evaluation, stopping on arrival (`beq` on a zero difference). At ×5
+  scale: 5px per 8 ticks, arrival = gap under one step (5px steps cannot land
+  exactly on Harry's x the way 1px steps do). The disassembly is unambiguous —
+  the "0xFF↔0x00 wrap quirk" was a misread (INC never sets carry, so the
+  `bcs` after `inc` still sees the SBC's carry: the inc/dec-dec two-way
+  idiom). The #5230 edge-pause and the turnaround are ours; they are retired.
 
 Two recorded liberties stay, both load-bearing: **screen 0** keeps its plain
 ground + escape ladder + Alligator Cavern override even though `decode(0xC4)`
@@ -253,7 +259,7 @@ and signed `WAY UP`: the quick-climb's exit vocabulary, a canopy shorter.
   surface above its own slot, Down and Up find nothing. Getting down stays the
   pits' job — the jungle keeps its toll.
 - **Normal climb speed** (2px/t against the quick-climb's 3): this way out is
-  earned, and the scorpion patrols the floor Harry leaves — its kill line
+  earned, and the scorpion tracks the floor Harry leaves — its kill line
   (`y ≥ 540`) sits exactly where it was, so the climb starts under threat.
 - **Placement is deterministic.** A scorpion room's hashed start phase walks
   the 140–660 grid and takes the first free slot, banned clear of the
@@ -292,7 +298,7 @@ signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
   lands on 9 (the #4930 landing chain survives by driving, not just derivation);
   screen 1's east edge lands on 4. Pit rooms are connected by their ladders and
   the hop — never tunnelled.
-- **The cave floor answers Space**: tunnels put Harry on the patroller's floor,
+- **The cave floor answers Space**: tunnels put Harry on the tracker's floor,
   so the jump opens underground too. The hop's arc lifts clear of the scorpion
   kill line (y ≥ 540) — the crossing is timed, not lucky. The cave ceiling
   stays above the arc; a hop never leaves the cave layer.
@@ -428,10 +434,11 @@ hole-mouth hop retired, and the reel wired to the arc.
   chain and ~40 gameplay pins that drive real falls/jumps/vine-crossings at
   today's widths. Moving them is a cave-network rework, not a surface-law
   fix; the wall's presence + side was already ROM-correct, now its x is too.
-  And the **scorpion move law** (chase vs patrol) is ambiguous in the
-  disassembly — the position ships, the movement is recorded, not gambled
-  (#5818). Both stay filed; the hole-depth half stays open on #5817 for a
-  cave-network rebuild.
+  And the **scorpion move law** that waited here is resolved and shipped
+  (#5818): the ROM's `moveScorpion` tracks Harry at 5px per 8 ticks, faces
+  him, and stops on arrival — the disassembly's carry-reuse idiom is
+  unambiguous, and the #5230 edge-pause patrol is retired. The hole-depth
+  half stays open on #5817 for a cave-network rebuild.
 - ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
   screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:
@@ -507,7 +514,7 @@ And the cave shafts (#5198): a 255-screen sweep says every room but screen
   easier to run afterwards"); #4951 wrote that law for the croc gang only.
   Every rolling log and the scorpion now stamps its spawn at scene build
   (`spawnX`), and the landing restores them — the walk-up can no longer park
-  a log in the respawn corridor or leave the patrol mid-screen for the retry.
+  a log in the respawn corridor or leave the chase mid-screen for the retry.
   Costs and clocks untouched: the drain economy (#4964), fuse burn-through
   (#4995) and the pace ramp (#5035) ride on; six pitfallcheck laws pin it,
   and the landing-restore mutant dies red.
