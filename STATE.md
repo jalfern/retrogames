@@ -1,94 +1,101 @@
-# STATE — forge slot b (Pitfall: the wall learns the ROM's edge — #5817 part 1)
+# STATE — forge slot a (GRIND CITY slice 178 — the board has a voice)
 
 ## Shipped this session
-**PR #5838 merged to main as `f45ad03`; live at jalfern.com/retrogames/pitfall.**
+**Slice 178 — PR #5833 merged to main as `6083031`; live at
+jalfern.com/retrogames (GrindCity).**
 
-The underground wall now stands where the 1982 cart stands it: **85 / 680**
-(the ROM's 17/136 ×5, from bit 7 of the room byte — `.checkWallHit` at
-disasm 1682–1706), not mid-screen at 350/450. Collision and draw both moved;
-the snap + `vx=0` barrier is unchanged. New ROM-flavoured **bounce thud**
-(`playNoise(0.09, 0.16)`) on wall contact, **onset-gated** via
-`player.wallTouch` — a held direction re-snaps every tick, an ungated noise
-would machine-gun; one voice per approach.
+The roll bed: a continuous wheel-roll voice on the AudioController loop-noise
+API (#3272) — the one sound the ride never stops making. `rollVoice(v)` in
+`music.js` is the pure law (sim facts in, `{gain, cut}` out): gain climbs
+0 → 0.07 and the lowpass opens 260 → 1500 Hz across the sim's own band
+(ROLL_TOP = MAXV = 11.5); air ducks ×0.3, grind lifts ×1.3 capped at the
+ceiling with the cut pinned at 2400, the bail is a fading dull 160 Hz
+scrape, attract rides at half. `rollRuns(phase)` gates the bed to
+play/tumble. **Standing is silence — for free:** the sim's own stall hold
+forces speed 0 before the cruise floor fires, so the floor law (≤ 2 m/s →
+exact zero) does the whole job; the floor sits below cruise (2.2) on
+purpose. No new sim field — sim.js untouched (RUN_V 12, hash, replay wire,
+pins frozen). Cabinet doors in `index.jsx`: `rollFrame()` rides the RENDER
+frame, HUSH (`setLoopNoise(0,0)`, graph alive) on pause/hidden/contract,
+STOP when the board leaves the ride or on unmount.
 
-The cave re-derived around the new bands in the same PR:
-- **caveLedges wall rooms**: west [117,276] (sceneBits 0) / [117,156]
-  (sceneBits 1); east [524,648] (sceneBits 0, either wall); sceneBits 1 east
-  side-dependent — [644,760] against the left wall, **[633,648]** against the
-  right: the unique legal window between hole 3's ±12 fall zone (ends 632)
-  and the band's 12px margin (648). Law: every shelf edge stays outside every
-  fall zone and ≥12px from a band.
-- **shaftX pit pockets**: west [40,56] holds one slot (the grab rails' ±12
-  stay clear of the band at 65; the next 20-step would not), east [713,760]
-  holds three (rails clear of the band at 700, screen-edge law ≤760); the
-  last-resort edge slot is unchanged so source pins survive.
-- **pitfallcheck re-pinned**: escaper 85/680, entries, shaft legality
-  (west/east pockets), riser band pins (65,105)/(660,700), screen-1 hop warp
-  (720,550 — screen 1's wall is RIGHT at 680, byteAt(1)=0x89).
+Renumber note: this slice was built as 176 while main merged 176 (smear,
+#5827) and 177 (band, PR from #5829) — rebased and shipped as **178**.
 
 Evidence:
-- `pitfallcheck` **227/227 green, first run** (escaper pocket drives both
-  sides, shaft sweep ×255, #4930 route, #5213 tunnels, #5230, source pins).
-- Gates: `lint:pitfall`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors (warnings
-  pre-existing, not in changed files); `npm run build` ✓ 7.37s; mutateguard
-  clean; `static` SUCCESS on the PR; merged via `scripts/forge-merge.sh`.
-- Prod verified **by content**: live `index-AJkzaDTw.js` (Pitfall bundles
-  inline — there is no separate chunk) carries `ut==="left"?85:680` in BOTH
-  the collision and the draw, the `wallTouch:!1` init, and the gated thud
-  `Me&&!M.wallTouch&&(M.wallTouch=!0,$.playNoise(.09,.16))`.
-- README laws updated in the same PR: shelf spans + the ≥12-from-band /
-  outside-fall-zone law, the pocket law, the thud in cave voices, Honest gaps
-  flipped — and the section's stale #5194 prose fixed (pit rooms HAVE carried
-  pocket shafts since #5194; the README still said "none").
+- `grindcheck` ALL GREEN post-rebase: my 11 slice-178 laws AND main's
+  175/176/177 laws pass against the merged music.js/index.jsx. `RULES +=
+  rollflat, rollair` — both mutants caught. eslint clean; `npm run build`
+  6.7s; CI `static` pass (56s) on the PR head.
+- Browser leg (dev, seeded, `rollProbe`): **8/8** — attract bed alive at
+  half voice (0.0054); speed speaks (10.5 m/s → 0.0623 @ 1363 Hz); air
+  ducks (×0.3); **the stall is EXACT silence** (gain 0); pause hushes with
+  the graph alive; resume returns the voice (0.0615); zero page errors.
+- Prod verified **by content**: live `index-HI855rpb.js` → chunk
+  `GrindCity-BB8q6bhT.js` (222,019 bytes) carries `ri=.07` (ROLL_MAX,
+  hoisted) and the rollFrame shape verbatim —
+  `Ra&&(Ra=!1,R.stopLoopNoise());return}if(!Ra&&(Ra=R.startLoopNoise(ri),!Ra))return;if(lt.current||hs()||docume…`
+  (the start + pause/contract/hidden hush gate). `stopLoopNoise` ×2 sites.
 
-## Issue state
-- **#5817 — part 1 CLOSED by this PR; the issue stays OPEN.** Part 2
-  (ROM-scale hole fall-depths, single ~35px / triple ~55px gaps) stays filed:
-  woven through the connected cave network (#4930 landing chain, ~40 gameplay
-  pins at today's widths) — a cave-network rebuild, suggested as a future
-  POLISH pass in the close-out comment. `building` label removed; checkpoint
-  + close-out comments posted on the issue.
-- **#5818 untouched** — the scorpion move law still mandates Stella emulator
-  verification; not taken.
+## Filed
+- **#5840** — QA — GRIND CITY: polish pass (post slice 178), labels
+  `feedback` + `lane:qa`. Residuals: single-slot bed (no contention proof),
+  speed-not-slip (no grip-breaking texture), the scrape sits under the
+  wreck's noise, browser standstill is the sim's stall hold (module law
+  proves the floor), attract is a droop not a timbre, hush is instant (no
+  fade-out edge), cabinet discipline is regex-pinned not visual.
+- Umbrella **#3941 stays OPEN** (`building`, multi-stage) with the merge +
+  prod-verify evidence comment posted.
 
 ## Next queued
-- **#5817 part 2** (hole fall-depths) — the POLISH suggestion above; claim
-  with `scripts/forge-claim.sh 5817 <slot>` when a cave-network pass is
-  scheduled. It is a rebuild, not a quick fix — budget a full session.
-- **#3941 continues** — slot a is live in PR #5833 (GRIND CITY wheel-roll
-  voice); the umbrella claim is per-session.
-- Board stays saturated: no `game-queue` issues open; the never-dry ladder
-  was empty at claim time (this session took #5817 from the parked handoff).
+- **#3941 continues** — next slice (179) under the flagship umbrella; the
+  claim is per-session, so re-claim with `scripts/forge-claim.sh 3941 <slot>`.
+  README's honest-gap ladder is the slice menu; #5840 is the QA lane's map.
+- **#5817** — Pitfall ROM fidelity: part 1 (walls at the ROM's screen
+  edges) merged by slot b (`7b038b3`); the scorpion move law ("towards
+  harry") + ROM-scale hole fall-bounds remain. Open, `bug` + `lane:games`,
+  no `game-queue` label — the automated ladder does not surface them; this
+  file is the handoff.
 
 ## Open questions
-None filed this session (the weekly ask cap holds until ~Dec 16). Pre-existing
-AWAITING (links only, #605): #5680 (lane:games — GRIND rung-6 capstone clock;
-default "keep 70s", deadline 2026-12-11), #5602 / #5601 (lane:qa, deadline
-2026-12-10).
+None filed this session. Pre-existing AWAITING (unchanged, links only):
+#5680 (lane:games, default keep, deadline 2026-12-11), #5602 / #5601
+(lane:qa, deadline 2026-12-10), #5598 (speed chip's face — waiting-jon).
 
 ## Lessons (each cost real time this session)
-1. **forge-merge refuses while `static` hasn't REPORTED** — "never reported a
-   state (last seen: none)" is a timing verdict, not a failure: poll
-   `gh pr checks <pr>` until `static` reports (~80s here), then re-run.
-2. **Verify the PR number before reading its checks.** `gh pr checks 101`
-   happily returned `static=pass` for an OLD merged PR (#101, October) while
-   the fresh one hadn't even been filed. `gh pr list --head <branch>` first —
-   a pass on the wrong PR reads exactly like a pass on yours.
-3. **Stale README prose ships as law.** The cave-shafts section still said
-   "Screen 0 and the pit rooms carry none" — wrong since #5194. When re-pinning
-   a law, re-read the README section that carries it and fix the drift in the
-   same PR.
-4. **Pitfall has no separate prod chunk** — it bundles into `index-*.js`.
-   Content-check the index chunk (`wallTouch`, `?85:680`, `playNoise(.09,.16)`),
-   not a `Pitfall-*.js` that doesn't exist.
+1. **A rebase renumber is structural, not textual.** Main merged slices
+   176/177 while my 176 was in flight. The conflict's shared closing `}`
+   closed BOTH last blocks — keep-both needs its own `}` inserted between
+   them (only `node --check` found it; the eyes said fine). Same-numbered
+   blocks also collide on helper names (`n176`…): block scope saves
+   correctness, but renumber identifiers for the convention.
+2. **Never grep a conflict file for `=======` by substring.** Banner
+   comments (`// ═══`) contain it; the first resolution script matched a
+   banner and corrupted the file. `git checkout --merge -- <file>` restores
+   the clean conflict state from the index stages — then resolve with a
+   line-exact state machine and verify with `node --check` + marker/renumber
+   counts.
+3. **The browser stall-leg traps.** Teleporting a rider ABOVE `parkHeight`
+   fires the drop-away launch (`drop < −(0.06 + 0.55·speed·dt)`, speed > 3)
+   — the board hops onto the rail line and the ↓-held stomp latches a GRIND
+   instead of a stall: teleport at the surface (`y: 0`). And a teleported
+   rider's speed is transient (cruise lifts it within ticks) — the only
+   honest browser standstill is the sim's own stall hold; the floor law
+   itself is proven in grindcheck against the pure module.
+4. **esbuild strips leading zeros and hoists constants.** `ROLL_MAX` 0.07
+   ships as `ri=.07`; float literals appear zero-stripped in no-grep form.
+   Prod markers must be structural (the rollFrame shape + hush gate) scoped
+   to the game's own chunk.
+5. **CI `pull_request` auto-trigger is flaky per push.** It fired on this
+   PR's rebase push but not on the original — `gh workflow run ci.yml --ref
+   <branch>` stays the reliable fallback; a dispatch run's checks don't show
+   in `gh pr checks` but the check-runs API sees them (#3269).
 
 ## Repo state at exit
-Main checkout detached at origin/main (f45ad03 + this STATE.md committed +
-pushed per step 9 — a forge game merged this session; precedent `9dcdfb2`,
-`3ec6d92`). Lane worktree `~/Dev/retrogames-forge-pitfall-walls` was clean
-and detached at f45ad03 at merge, swept after (`git worktree list` no longer
-shows it); `forge/pitfall-walls` deleted remote + local; PR #5838
-squash-merged via `scripts/forge-merge.sh`, cleanup complete. Dev server
-(port 5178) stopped via `scripts/devstop.sh`; no live corpse; `halt` issues:
-none. Live lanes at exit: slot a in PR #5833 (GRIND CITY voice slice); QA
-lanes active (#5816 studio, paperboy-art mini); slot b parked post-merge.
+Lane worktree detached at `origin/main` (6083031 + this STATE commit per
+step 9 — a forge game merged this session, precedent `9dcdfb2`);
+`forge/grind-rollvoice` deleted remote + local; PR #5833 squash-merged via
+`scripts/forge-merge.sh`, cleanup complete (mergeclean: remote branch gone,
+lane re-detached, stray main swept). Dev server stopped via
+`scripts/devstop.sh 5173`; no live corpse; `halt` issues: none. STATE.md
+parked to the slot path via `scripts/statepark.mjs park a`.
