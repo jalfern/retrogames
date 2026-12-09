@@ -1957,16 +1957,23 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             !!yodel && yodel.yodel === 1 && yodel.lives === 3 && yodel.wail === 0, JSON.stringify(yodel))
 
         // E — the bonus bloop: the take is one short blip (no fanfare).
-        // Treasure screens are `ground` rooms with an object on them (case 5
-        // of the authentic scene map), so the drive walks the shelf with
-        // hops until a collection actually lands, then counts its voice.
+        // #5193 — the treasure screen is the ROM's scene 5: BLACK QUICKSAND
+        // with the prize beyond the sands (xPosObject 124 → 620, east of the
+        // 330–470 band). The drive plays it the human way: walk the west bank,
+        // read the pulse down (phase ≤ 0.05), then dash the band and the last
+        // stretch to the prize — a 40-tick band crossing inside an 80+ tick
+        // safe window. Non-treasure quicksand rooms (6/7) fail the dash harmlessly.
         let bloop = null
         for (let n = 1; n <= 60 && !bloop; n++) {
             fresh(n)
-            const w = wait(s => s.treasures > 0 || s.pstate === 'dead', 260,
-                (t) => ({ right: true, a: t % 18 < 3 }))
-            if (!w.done || w.s.pstate === 'dead') continue
-            bloop = { bloop: w.s.cues.bloop, n, x: w.s.x }
+            if (S().room !== 'quicksand') continue
+            const w1 = wait(s => s.x >= 310 || s.pstate === 'dead' || s.treasures > 0, 120, { right: true })
+            if (!w1.done || w1.s.pstate === 'dead') continue
+            const w2 = wait(s => s.tarPhase <= 0.05, 320, {})
+            if (!w2.done) continue
+            const w3 = wait(s => s.treasures > 0 || s.pstate === 'dead', 100, { right: true })
+            if (!w3.done || w3.s.pstate === 'dead') continue
+            bloop = { bloop: w3.s.cues.bloop, n, x: w3.s.x }
         }
         ok('#5062 a taken treasure bloops exactly once — the fanfare is gone',
             !!bloop && bloop.bloop === 1, JSON.stringify(bloop))
@@ -2054,6 +2061,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 }
                 if (s.room === 'tar_pit' && x > 260 && x < 540) legalBad.push(`#${n} x=${x} in the tar band`)
                 if (s.room === 'quicksand' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the sands`)
+                if (s.room === 'swamp' && x > 290 && x < 510) legalBad.push(`#${n} x=${x} in the swamp`)
                 if (s.room === 'croc_pit' && s.pool && x > s.pool.left - 40 && x < s.pool.right + 40)
                     legalBad.push(`#${n} x=${x} in the pool`)
                 for (const lx of s.logSpawnXs || []) if (Math.abs(x - lx) < 35) legalBad.push(`#${n} x=${x} on a log spawn`)
@@ -2315,10 +2323,13 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 if (!!s.tunnelE !== wantE) bad.push(`#${n} E=${!!s.tunnelE} want ${wantE}`)
                 if (wantW) mouths++
                 // a west-walk stage: open here and west, and the scorpion's
-                // patrol anchor sits east of 440 so the human path (100px to
-                // the mouth) can never meet it
+                // anchor sits east of the human path (100px to the mouth).
+                // #5193 — every anchor is the dead centre (380) now: east of
+                // the corridor and walking further east; its first westward
+                // reach (past the east-wall bounce) is ~550 ticks, ten times
+                // the 900ms walk below.
                 if (!pickW && wantW && s.room !== 'croc_pit' &&
-                    (s.scorpSpawnXs || []).every((sp) => sp >= 440)) pickW = n
+                    (s.scorpSpawnXs || []).every((sp) => sp > 100)) pickW = n
             }
         }
         for (let n = 0; n < 255; n++) if (first[n] !== second[n]) detBad.push(`#${n} ${first[n]} ≠ ${second[n]}`)
@@ -2330,7 +2341,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         // B — the cave answers Space: the tunnels put Harry on a floor with a
         // patroller on it, so the hop must open underground too. Stand on the
         // cave floor and press: y lifts clear of the scorpion line (540).
-        T.warpScreen(3); T.warpTo(200, 550) // scorpion here patrols from 560 east — clear water
+        T.warpScreen(3); T.warpTo(200, 550) // scorpion here patrols from 380 east (#5193 centre anchor) — clear water
         g.step({ a: true })
         let hopped = false
         for (let t = 0; t < 12 && !hopped; t++) { hopped = S().y < 540; if (!hopped) g.step({ a: true }) }
@@ -2351,12 +2362,23 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             }
             return S()
         }
+        // #5193 — plain walk + a conditional hop. The ROM-fixed scorpion anchor
+        // (380) made the old always-hop driver deterministic: it bunny-hopped
+        // onto screen 7's cave ledge (A, x 520–680), and the hop law excludes
+        // shelf tops, so Harry ran off the ledge's east edge and fell through
+        // the scorpion's kill line into the fixed anchor. A plain walk passes
+        // UNDER the ledges at floor level (a shelf landing needs prevY < ledge.y;
+        // a floor walker's prevY=550 never qualifies), and the hop fires only
+        // when the scorpion closes within 40px ahead — the game ignores `a`
+        // airborne, so one hop clears the floor hazard and nothing more.
         const walkEast = (from) => {
             for (let t = 0; t < 600; t++) {
                 const s = S()
                 if (s.screen !== from) return s
                 if (s.pstate === 'dead') return s
-                g.step({ right: true, a: true })
+                const scorp = s.scorpXs[0]
+                const hop = scorp !== undefined && scorp > s.x && scorp - s.x < 40
+                g.step({ right: true, a: hop })
             }
             return S()
         }
@@ -2509,6 +2531,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             const bans = []
             for (const l of s.ledges) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
             for (const sx of (s.shaftXs || [])) bans.push(sx)
+            // #5193 — the scorpion's centre anchor is terrain now: a gem never
+            // sits on it (the game bans the same column, same 30px margin).
+            for (const sp of (s.scorpSpawnXs || [])) bans.push(sp)
             for (const x of XS) {
                 if (bans.every((b) => Math.abs(x - b) > 30)) return x
             }
@@ -2545,8 +2570,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             return out
         }
         // B — driven: stand on the gem, one tick, the ledger and the purse answer.
-        // The scorpion on a gem screen sits at 320 (200 + 1*120) moving east;
-        // the nearest candidate (300) stays 18px+ clear for the one tick.
+        // #5193 — the scorpion on a gem screen sits at the centre anchor (380);
+        // the finder's anchor ban keeps the nearest candidate clear of it for
+        // the one tick (and the patrol walks east, further clear).
         g.reset(3)
         T.warpScreen(p0.firstGem)
         const before = S()

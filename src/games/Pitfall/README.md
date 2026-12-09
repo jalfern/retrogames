@@ -15,14 +15,21 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
 ## The world
 
 - 255 screens walk in a cycle, each from the authentic LFSR room byte
-  (`rightLFSR`, seed `0xC4`): scene bits pick pit/ladder, triple holes, tar,
-  quicksand, croc river, treasure (exactly 32 treasure screens per cycle —
-  "all 32" is real), shifting variants; ground bits add logs/fire/snakes.
+  (`rightLFSR`, seed `0xC4`). The scene bits (5-3) read the ROM's
+  `GroundTypeTab` (#5193): 0/1 one/three holes + ladder, 2 tar, 3 swamp —
+  static blue water, a bog on contact and never a timing puzzle — 4 swamp
+  with crocs, 5 black quicksand WITH treasure, 6 black quicksand, 7 blue
+  quicksand (exactly 32 treasure screens per cycle — "all 32" is real).
+  The ground bits (2-0) hang the ROM's ONE surface object at x=620 (#5193):
+  0-3 a rolling log, 4-5 a stationary log, 6 fire, 7 cobra — suppressed
+  where the scene carries its own (the croc river, quicksand+treasure).
 - Two levels per screen: surface and underground. Falling into a pit costs
   100 points (authentic) and lands in the cave; walking underground crosses
-  THREE screens per screen of surface travel — a deliberate design liberty
-  recorded here (the original's cave system differs); scorpions patrol rooms
-  without ladders.
+  THREE screens per screen of surface travel — the ROM's own law, its scene
+  transition stepping 3 whenever Harry is underground (#5193 corrects this
+  README's old "design liberty" wording: a fidelity win, not a gap).
+  Scorpions patrol the rooms without ladders, anchored at dead centre
+  (x=380, the ROM's `SCREENWIDTH/2 − 4`) on every one (#5193).
 - Crocodile rivers (#4915) are the original's timed swim, not a wading pit:
   walking into the water starts a SWIM (slow strokes at 2.5px/t + a 0.35px/t
   downstream current — never the cave). Crocs ride a staggered 180-tick cycle:
@@ -86,6 +93,44 @@ jungle and its treasures are the authentic room LFSR, seed `0xC4`).
   note, so DEATH reads instantly and the motif is never masked. Boarding
   squash eases over its 10 ticks (deepest at the landing, springing back —
   the old flat frame snapped), with the rider dipping into the submit.
+
+## Surface laws (#5193)
+
+The original's per-screen surface content is a table read, not an invention.
+Stage 1 of #5193 makes ours the same reads, sourced against the Jentzsch v0.9
+disassembly (the cycles-annotated ROM), keeping the 255-screen order and the
+whole cave network untouched:
+
+- **Scene → `GroundTypeTab`.** Bits 5-3 name the hazard: 0/1 hole(s) + ladder,
+  2 tar, 3 **swamp** (the ROM's BLUEPIT — static blue water, contact-bog with
+  no pulse window: always dangerous, like a hole), 4 croc river, 5 black
+  quicksand **with treasure**, 6 black quicksand, 7 blue quicksand. The old
+  build called scenes 3/6/7 "shifting" variants of one pulsing sand; the ROM
+  splits them by colour and content and the split is now real — quicksand
+  keeps its pulse-kill, the swamp does not.
+- **Vine → `LianaTab`.** Scenes 2/3/4/6 hang a vine, one bit per scene,
+  unconditional. The old `objBits & 2` gate on croc scenes was invented — the
+  table knows nothing of the ground object.
+- **One ground object, at one x.** `ContRandom` hangs a single surface object
+  at `xPosObject` (124 → 620 scaled ×5): objectType 0-3 a rolling log
+  (vx −3, toward Harry), 4-5 a stationary log (`ID_STATIONARY`), 6 fire,
+  7 cobra — suppressed on the croc river and quicksand+treasure, the scenes
+  that carry their own. The invented multi-log spreads retire.
+- **Scorpion at dead centre.** Ladder-less rooms seed the scorpion at
+  `SCREENWIDTH/2 − 4` (76 → 380 scaled), the ROM's `ContRandom` anchor — not a
+  per-screen hash. The patrol (vx, edge-pause, #5230 drama) is ours and stays:
+  the disassembly's move block comments "towards harry" but its assembly is
+  ambiguous (a 0xFF↔0x00 wrap quirk), so the unambiguous half (position) ships
+  and the move law is recorded as an open question, not gambled on.
+
+Two recorded liberties stay, both load-bearing: **screen 0** keeps its plain
+ground + escape ladder + Alligator Cavern override even though `decode(0xC4)`
+is a single-hole scene (the #4894/#4930 endings and the home goal card ride
+it), and the **cave network** (#4930/#4995/#5027/#5194/#5198/#5213/#5230) is
+a pinned liberty family, out of stage-1 scope. The cave gem never sits on the
+scorpion's centre anchor — `caveTokenAt` bans x=380, mirrored by the
+`lawTokenX` audit through `scorpSpawnXs`: a structural spawn-on-top kill under
+a fixed anchor is not a hazard a player can read or dodge.
 
 ## The endings (#4894, #4930)
 
@@ -193,8 +238,8 @@ rising sweep marks each pace step; `state()` carries `crossings, trip, pace`.
 
 The original's cave rooms each carried a ladder up — falling in was a toll, not
 a trap. Ours connected surface and cave only at the pit ladders (x=400, the
-rooms' own connection), so every scorpion room (sceneBits ≥ 2 — tar, quicksand,
-croc, treasure and the shifting variants, ~5/8 of the shelf) ended at its cave
+rooms' own connection), so every scorpion room (sceneBits ≥ 2 — tar, swamp,
+croc, quicksand and treasure, ~5/8 of the shelf) ended at its cave
 floor: the only way up was walking the ±3 shortcut to another pit screen. Each
 of those rooms now carries a **shaft** — a ladder column from the cave floor to
 the ground line, drawn cream with tight rungs, a dark slot punched in the ground
@@ -318,7 +363,7 @@ glug, yodel) and die on their own law.
 
 ```
 npm run dev -- --port 5173 --strictPort   # or your slot port; DEV_PORT is read
-npm run pitfallcheck                     # 180 checks in real Chrome
+npm run pitfallcheck                     # 222 checks in real Chrome
 npm run pitfallcheck -- --mutate       # 36 planted lies, each must die
 CONTRACT_ONLY=pitfall npm run contractcheck
 ```
@@ -361,6 +406,16 @@ hole-mouth hop retired, and the reel wired to the arc.
 
 ## Honest gaps
 
+- **Surface laws are ROM-read at stage 1 (#5193), but two halves wait.** The
+  underground **wall x** (ours 350/450, the ROM's edge 85/680) and the
+  **ROM-scale hole fall-bounds** (single hole ~35px, triple ~55px gaps) are
+  woven through the connected cave network — the shaft pocket bans, the
+  wall-room shelf spans, the #4930 landing chain and ~40 gameplay pins that
+  drive real falls/jumps/vine-crossings at today's widths. Moving them is a
+  cave-network rework, not a surface-law fix; the wall's presence + side is
+  already ROM-correct, only its x differs. And the **scorpion move law**
+  (chase vs patrol) is ambiguous in the disassembly — the position ships, the
+  movement is recorded, not gambled. Both are filed as follow-up issues.
 - ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
   screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:

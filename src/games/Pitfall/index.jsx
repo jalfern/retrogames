@@ -127,6 +127,9 @@ const PitfallGame = () => {
         let undergroundWallSide = 'left'
         let hasUndergroundWall = false
         let tarPitPhase = 0
+        // #5193 — the quicksand's color, per the ROM's GroundTypeTab: black
+        // (scenes 5/6) or blue (scene 7). Read only on quicksand rooms.
+        let quicksandColor = 'black'
         // #4921 — the river of THIS screen: varied crossings (Activision 1982
         // law). The original changed the pool's width and its croc count from
         // screen to screen; here the layout is a designed river ROM keyed by
@@ -969,10 +972,9 @@ const PitfallGame = () => {
                 const pBans = []
                 const holes = sceneBits === 1 ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
                 holes.forEach(([a, b]) => pBans.push([a - 20, b + 20]))
-                const pBits = roomByte & 0x07
-                if (pBits <= 5) [[600], [500, 580], [350, 650], [300, 500, 700], [500], [300, 500, 700]][pBits].forEach((x) => pBans.push([x - 35, x + 35]))
-                else if (pBits === 6) pBans.push([465, 535]) // fire
-                else pBans.push([415, 485]) // snake
+                // #5193 — one ground object per screen at xPosObject (620),
+                // whatever its type: rolling/stationary log, fire or cobra.
+                pBans.push([585, 655])
                 for (const l of caveLedges(i)) {
                     const rx = l.riser === 'w' ? l.x : l.x + l.w
                     pBans.push([rx - 30, rx + 30])
@@ -987,18 +989,15 @@ const PitfallGame = () => {
             }
             const ban = (x, m) => bans.push([x - m, x + m])
             const bans = []
-            if (sceneBits === 2 || sceneBits === 6) ban(400, 140) // tar 300–500 +40
-            if (sceneBits === 3 || sceneBits === 7) ban(400, 110) // quicksand 330–470 +40
+            if (sceneBits === 2) ban(400, 140) // tar 300–500 +40
+            if (sceneBits === 3 || sceneBits >= 5) ban(400, 110) // swamp/quicksand 330–470 +40
             if (sceneBits === 4) {
                 const r = crocLayout(i)
                 bans.push([r.left - 40, r.right + 40])
             }
-            if (sceneBits !== 4 && sceneBits !== 5) {
-                const objBits = roomByte & 0x07
-                if (objBits <= 5) [[600], [500, 580], [350, 650], [300, 500, 700], [500], [300, 500, 700]][objBits].forEach((x) => ban(x, 35))
-                else if (objBits === 6) ban(500, 35) // fire
-                else ban(450, 35) // snake
-            }
+            // #5193 — one surface object (or the scene-5 treasure) at 620 on
+            // every non-croc screen; the croc river's fall zone owns scene 4.
+            if (sceneBits !== 4) ban(620, 35)
             for (const l of caveLedges(i)) ban(l.riser === 'w' ? l.x : l.x + l.w, 30)
             const h = Math.imul(i + 1, 2654435761) >>> 0
             const p = h % 14 // hashed start phase…
@@ -1054,6 +1053,11 @@ const PitfallGame = () => {
             for (const l of caveLedges(i)) bans.push(l.riser === 'w' ? l.x : l.x + l.w)
             const sx = shaftX(i)
             if (sx !== null) bans.push(sx)
+            // #5193 — the scorpion's anchor is the dead centre (380) on every
+            // scorpion room now; a gem never sits ON the anchor (same 30px
+            // margin as risers and shafts). The patrol still crosses the gem —
+            // that is the drama — but the take is never a spawn-on-top kill.
+            if (((getRoomByte(i) >> 3) & 0x07) >= 2) bans.push(380)
             for (const x of CAVE_TOKEN_XS) {
                 if (bans.every((b) => Math.abs(x - b) > 30)) return x
             }
@@ -1080,31 +1084,35 @@ const PitfallGame = () => {
 
             let objects = []
 
-            // Scene type (bits 5-3) — authentic Atari 2600 mapping
+            // Scene type (bits 5-3) — the ROM's GroundTypeTab (#5193):
+            // 0 one hole, 1 three holes, 2 tar pit, 3 swamp, 4 swamp w/ crocs,
+            // 5 black quicksand + treasure, 6 black quicksand, 7 blue quicksand.
             switch (sceneBits) {
-                case 0: // Hole with ladder
+                case 0: // one hole + ladder (wall)
                     roomType = 'pit'
                     holePattern = 'single'
                     hasUndergroundWall = true
                     objects.push({ type: 'ladder', x: 400 })
                     break
-                case 1: // Hole with ladder + 2 extra holes
+                case 1: // three holes + ladder (wall)
                     roomType = 'pit'
                     holePattern = 'triple'
                     hasUndergroundWall = true
                     objects.push({ type: 'ladder', x: 400 })
                     break
-                case 2: // Tar pit with vine
+                case 2: // tar pit — black, pulses on the tar clock
                     roomType = 'tar_pit'
                     holePattern = 'none'
                     tarPitPhase = 0
                     break
-                case 3: // Quicksand with vine
-                    roomType = 'quicksand'
+                case 3: // swamp (#5193) — static blue water; a bog on contact,
+                    // not a timing puzzle (GroundTypeTab's "swamp", drawn as the
+                    // ROM's BLUEPIT). No pulse: it is always dangerous, like a hole.
+                    roomType = 'swamp'
                     holePattern = 'none'
                     tarPitPhase = 0
                     break
-                case 4: { // Crocodile river (#4915) — a timed swim, not a wading pit
+                case 4: { // swamp with crocodiles — the timed river swim (#4915)
                     roomType = 'croc_pit'
                     holePattern = 'single'
                     // #4921 — this screen's own river: varied width + gang size
@@ -1112,9 +1120,11 @@ const PitfallGame = () => {
                     objects.push(...river.crocs)
                     break
                 }
-                case 5: { // Treasure screen
-                    roomType = 'ground'
+                case 5: { // black quicksand WITH treasure (#5193 — GroundTypeTab)
+                    roomType = 'quicksand'
                     holePattern = 'none'
+                    tarPitPhase = 0
+                    quicksandColor = 'black'
                     // Treasure type from bits 1-0 of room byte (authentic mapping)
                     const treasureTypes = [
                         { sprite: 'moneybag', value: 2000 },
@@ -1123,49 +1133,56 @@ const PitfallGame = () => {
                         { sprite: 'ring', value: 5000 }
                     ]
                     const tt = treasureTypes[objBits & 0x03]
+                    // #5193 — the ROM's xPosObject (124 → 620 scaled): the prize
+                    // stands clear of the sands (330–470), east of them.
                     if (!collectedTreasures.has(index)) {
-                        objects.push({ type: 'treasure', x: 600, value: tt.value, treasureSprite: tt.sprite })
+                        objects.push({ type: 'treasure', x: 620, value: tt.value, treasureSprite: tt.sprite })
                     }
                     break
                 }
-                case 6: // Shifting tar pit with vine
-                    roomType = 'tar_pit'
-                    holePattern = 'none'
-                    tarPitPhase = 0
-                    break
-                case 7: // Shifting quicksand
+                case 6: // black quicksand (#5193)
                     roomType = 'quicksand'
                     holePattern = 'none'
                     tarPitPhase = 0
+                    quicksandColor = 'black'
+                    break
+                case 7: // blue quicksand (#5193)
+                    roomType = 'quicksand'
+                    holePattern = 'none'
+                    tarPitPhase = 0
+                    quicksandColor = 'blue'
                     break
             }
 
-            // Ground objects (bits 2-0) — suppressed for croc (4) and treasure (5) scenes
+            // Ground objects (bits 2-0) — suppressed for croc (4) and treasure (5)
+            // scenes (the croc river and the quicksand+treasure carry their own).
             if (sceneBits !== 4 && sceneBits !== 5) {
-                // #5107 — every log stamps its fixed spawn, so the death-drop
-                // can restore the scene the retry resumes (see the landing).
+                // #5193 — the ROM's ONE ground object per screen, at xPosObject
+                // (124 → 620 scaled ×5). objectType 0–5 are log types
+                // (ID_STATIONARY = 4: types 4–5 stand still, 0–3 roll toward
+                // Harry), 6 = fire, 7 = cobra. The invented multi-log spreads
+                // retire — the original hung a single object on every screen.
+                // #5107 — the log still stamps its fixed spawn for the death-drop.
                 const logAt = (x, roll) => objects.push({ type: 'log', x, spawnX: x, vx: roll ? -3 : 0, rolling: roll })
                 switch (objBits) {
-                    case 0: logAt(600, true); break
-                    case 1: logAt(500, true); logAt(580, true); break
-                    case 2: logAt(350, true); logAt(650, true); break
-                    case 3: logAt(300, true); logAt(500, true); logAt(700, true); break
-                    case 4: logAt(500, false); break
-                    case 5: logAt(300, false); logAt(500, false); logAt(700, false); break
-                    case 6: objects.push({ type: 'fire', x: 500 }); break
-                    case 7: objects.push({ type: 'snake', x: 450 }); break
+                    case 0: case 1: case 2: case 3: logAt(620, true); break // rolling log
+                    case 4: case 5: logAt(620, false); break               // stationary log
+                    case 6: objects.push({ type: 'fire', x: 620 }); break
+                    case 7: objects.push({ type: 'snake', x: 620 }); break
                 }
             }
 
-            // Vines — scene-based: always for tar (2), quicksand (3), shifting tar (6);
-            // conditional for crocs (4): only if bit 1 of objBits is set.
+            // Vines — the ROM's LianaTab (#5193): ENABLE on scenes 2 (tar),
+            // 3 (swamp), 4 (croc river) and 6 (black quicksand), DISABLE on
+            // 0/1/5/7 — one bit per scene, unconditional. The old objBits
+            // bit-1 gate on croc scenes was invented; the table knows nothing
+            // of the ground object.
             // #4985 — the vine hangs to GRAB height: the tip bottoms out at
             // y=360, inside the jump apex's reach (≈373), so the swing is a
             // real route over the hazard and not canopy scenery. At the old
             // 170 the tip never dropped below y=250 — 123px above the apex,
             // outside the 60px grab box: canopy scenery you could never take.
-            if (sceneBits === 2 || sceneBits === 3 || sceneBits === 6 ||
-                (sceneBits === 4 && (objBits & 0x02))) {
+            if (sceneBits === 2 || sceneBits === 3 || sceneBits === 4 || sceneBits === 6) {
                 objects.push({ type: 'vine', x: 400, pivotX: 400, pivotY: 80, length: 280, angle: Math.PI / 4, vAngle: 0 })
             }
 
@@ -1175,7 +1192,13 @@ const PitfallGame = () => {
                 // death-drop restores the whole scene, not just the gang.
                 // #5230 — pauseT starts at 0: the first turnaround is earned,
                 // not pre-charged.
-                objects.push({ type: 'scorpion', x: 200 + (index % 4) * 120, spawnX: 200 + (index % 4) * 120, vx: 2, underground: true, pauseT: 0 })
+                // #5193 — the ROM's ContRandom seeds xPosScorpion at
+                // SCREENWIDTH/2−4 (76 → 380 scaled): dead centre of every
+                // scorpion room, not a per-screen hash. The patrol bounce is
+                // ours — the ROM's own move law is ambiguous (its comment says
+                // "towards harry", the assembly walks one way with a 0xFF wrap
+                // quirk), recorded on #5193; movement unchanged.
+                objects.push({ type: 'scorpion', x: 380, spawnX: 380, vx: 2, underground: true, pauseT: 0 })
             }
 
             // #5230 item 6 — the cave token: one gem on a tunnel screen, under
@@ -1889,6 +1912,15 @@ const PitfallGame = () => {
                            Math.abs(player.y - GROUND_Y) < 10 &&
                            player.state !== 'jump' && player.state !== 'swing') {
                     // Quicksand kills when expanded (#5062 — same glug/wail order)
+                    cueGlug()
+                    killPlayer(100, 0.24)
+                } else if (roomType === 'swamp' &&
+                           player.x > 330 && player.x < 470 &&
+                           Math.abs(player.y - GROUND_Y) < 10 &&
+                           player.state !== 'jump' && player.state !== 'swing') {
+                    // Swamp (#5193) — NO pulse window: a bog is always
+                    // dangerous, like a hole. Contact kills; the scene-3 vine
+                    // (LianaTab) is the swing over, the banks are the run-up.
                     cueGlug()
                     killPlayer(100, 0.24)
                 } else {
@@ -2799,15 +2831,24 @@ const PitfallGame = () => {
                 ctx.fillStyle = '#000000'
                 ctx.fillRect(cx - expandW / 2, 354, expandW, 116)
             } else if (roomType === 'quicksand') {
-                // Quicksand — lighter sand patch that pulses
+                // Quicksand (#5193 — GroundTypeTab): the ROM's black pit (scene
+                // 5/6) or its blue pit (scene 7); ours keeps the pulse law.
                 const baseW = 120
                 const expandW = baseW + tarPitPhase * 50
                 const cx = 400
-                ctx.fillStyle = '#BCBC76'
+                ctx.fillStyle = quicksandColor === 'blue' ? '#386890' : '#101010'
                 ctx.fillRect(cx - expandW / 2, 354, expandW, 116)
                 // Surface shimmer
-                ctx.fillStyle = '#D4D490'
+                ctx.fillStyle = quicksandColor === 'blue' ? '#4A7CA8' : '#303030'
                 ctx.fillRect(cx - expandW / 2 + 5, 356, expandW - 10, 3)
+            } else if (roomType === 'swamp') {
+                // Swamp (#5193) — the ROM's BLUEPIT: static blue water, no
+                // pulse. A bog on contact, drawn wide and calm like the hole
+                // it is; the scene-3 vine is the swing over.
+                ctx.fillStyle = '#386890'
+                ctx.fillRect(330, 354, 140, 116)
+                ctx.fillStyle = '#4A7CA8'
+                ctx.fillRect(335, 356, 130, 3)
             } else if (holePattern !== 'none') {
                 const isCrocWater = roomType === 'croc_pit'
                 const holeColor = isCrocWater ? '#386890' : '#000000'
