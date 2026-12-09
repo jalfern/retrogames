@@ -4470,8 +4470,16 @@ const GrindCityGame = () => {
 
     const entry = GAMES.find((g) => g.label === 'GRIND CITY')
 
+    // #3941 slice 165 — THE HUD STEPS OFF THE WOOD (#5160 doctrine): the stage
+    // is `fixed inset-0`, so at ≥1200px GameChrome's woodgrain side boards
+    // (z-[45], RAIL_W px) sat ON TOP of the canvas's outer wall columns and of
+    // every edge-pinned chip — the right column read `STA…` under the wood.
+    // The shell publishes the width it paints as `--rail-w`; insetting the root
+    // is the SSX/Contra/BoulderDash move, and every absolute chip inside
+    // (right-3 / left-3) follows it for free. Below the breakpoint the var
+    // answers 0px: byte-identical edge-free frame.
     return (
-        <div className="fixed inset-0 flex items-center justify-center bg-black" ref={stageRef}>
+        <div className="fixed inset-0 flex items-center justify-center bg-black" ref={stageRef} style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <canvas ref={canvasRef} className="block h-full w-full" />
             {/* HUD */}
             <div className="pointer-events-none absolute inset-0 select-none font-mono">
@@ -4490,7 +4498,11 @@ const GrindCityGame = () => {
                 <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                 {screen === 'play' && (
                     <>
-                        <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)]" />
+                        {/* #3941 slice 165 — on touch phones (#885) the site's
+                            JALFERN.COM mark moves to the top-CENTRE band, right
+                            where the run clock lives: the clock yields it the
+                            band (mark bottom ≈ 52px + sat) and sits below. */}
+                        <div ref={hud.time} className="absolute left-1/2 top-2 -translate-x-1/2 text-3xl font-bold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.8)] [@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]" />
                         <div ref={hud.score} className="absolute bottom-3 left-3 text-4xl font-black italic text-[#ffd35e] drop-shadow-[0_3px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.mult} className="absolute bottom-16 left-3 text-xl font-black italic text-white drop-shadow-[0_2px_0_rgba(0,0,0,.85)]" />
                         <div ref={hud.combo} data-q="pts" className="absolute bottom-[3.75rem] left-3 text-sm font-bold tracking-widest text-white/90" />
@@ -4506,9 +4518,18 @@ const GrindCityGame = () => {
                             screen tint that pulses for the spell. Phone-safe column. */}
                         <div ref={hud.tint} data-q="special-tint" className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,170,60,0)_38%,rgba(255,150,40,.5)_100%)]" style={{ opacity: 0 }} />
                         <div ref={hud.special} data-q="special-meter" className="absolute right-3 bottom-24 rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
-                        <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        {/* #3941 slice 165 — the right column's top band belongs
+                            to the chrome until the wood arrives: PAUSE (0.75rem)
+                            and PADS (2.75rem) are fixed top-right at EVERY width,
+                            so below the 1200px rail line the column starts under
+                            them at 4.75rem (the sibling-game pill band, Asteroids/
+                            Joust/QBert) and rides the safe-area inset like they
+                            do. At ≥1200px the stage is inset past the boards, the
+                            column sits left of the wood, and the tight top band
+                            comes back (min-[1200px] = RAIL_MQ, the same line). */}
+                        <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-[calc(6.75rem+var(--sat,0px))] min-[1200px]:top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[calc(8.625rem+var(--sat,0px))] min-[1200px]:top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
                             pink, stacked under the special meter (phone-safe column) */}
                         <div ref={hud.rival} data-q="rival-chip" className="absolute right-3 bottom-32 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
@@ -4517,11 +4538,14 @@ const GrindCityGame = () => {
                             write target only mounted in replay — the README
                             slice-145 dead-wire note). Gold grammar from the
                             replay chip, play-chip sizing; stacks under the
-                            simmer chip (top-2) above the letters column
-                            (top-16). MOUNT IS THE GATE: it exists in play
-                            alone, so no screen test guards its writes. */}
-                        <div ref={hud.speedPlay} data-q="speed-play" className="pointer-events-none absolute left-3 top-8 rounded border border-white/40 bg-black/50 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] transition-opacity duration-150" style={{ opacity: 0 }} />
-                        <div className="absolute left-3 top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
+                            simmer chip above the letters column — and like the
+                            right column (slice 165) the whole left edge yields
+                            the chrome's top band (ARCADE 0.75rem, FEEDBACK
+                            2.75rem) until the wood arrives at min-[1200px].
+                            MOUNT IS THE GATE: it exists in play alone, so no
+                            screen test guards its writes. */}
+                        <div ref={hud.speedPlay} data-q="speed-play" className="pointer-events-none absolute left-3 top-[calc(6.25rem+var(--sat,0px))] min-[1200px]:top-8 rounded border border-white/40 bg-black/50 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] transition-opacity duration-150" style={{ opacity: 0 }} />
+                        <div className="absolute left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             {/* #3941 slice 71 — the spell target: inline-block so
                                 the reveal kick (transform scale) applies; the view
                                 loop lights these boxes as the card spells. */}
@@ -4572,7 +4596,7 @@ const GrindCityGame = () => {
                     a demo that can't display its own purse was the gap. Top-left
                     corner: free on every screen (the right column owns the
                     meters; the letters column starts at top-16). */}
-                <div ref={hud.simmer} data-q="simmer-chip" className="pointer-events-none absolute left-3 top-2 rounded border border-[#ff8a3d]/50 bg-black/55 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ff8a3d] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                <div ref={hud.simmer} data-q="simmer-chip" className="pointer-events-none absolute left-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2 rounded border border-[#ff8a3d]/50 bg-black/55 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ff8a3d] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                 {/* #3941 slice 153 — the hunt's first-lap title card: sells the
                     DARE loop to the walk-by player before the board bites its
                     coping (the corner chip's suffix names the target too — the

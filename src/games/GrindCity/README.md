@@ -9760,3 +9760,76 @@ judge), and the gap is the readout's, not the law — the player who wants the
 CURRENT rail still reads the hunt card. And the chip still never speaks the
 word "kiss": the rung is named by NUMBER, never in text (slice-161's law —
 the kiss answers in octaves, the chip speaks depth).
+
+## Slice 165 — THE HUD STEPS OFF THE WOOD (#3941)
+
+The defect class #5160 fixed for Boulder Dash, the flagship's own late copy:
+the stage root was `fixed inset-0`, so at ≥1200px GameChrome's woodgrain side
+boards (z-[45], RAIL_W 124px) sat ON TOP of the canvas's outer wall columns
+AND of every edge-pinned chip — the right column read `STA…` under the wood,
+the left column under its board. And at EVERY width the chrome's top-right
+stack (PAUSE 0.75rem, PADS 2.75rem, fixed, z-[60]) owned the band where the
+right column's top-2/top-10/top-[4.4rem] chips live, with ARCADE/FEEDBACK
+owning the same band on the left; on touch phones (#885) the site's
+JALFERN.COM mark joined the top-CENTRE band under the run clock. The slice is
+pure geometry: sim.js byte-identical — geometry is the cabinet's alone.
+
+- **THE ROOT INSETS PAST THE BOARDS.** The ONE stage div that carries
+  `ref={stageRef}` pins BOTH edges to the width the shell publishes:
+  `style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}`. The
+  SSX/Contra/BoulderDash move — the root is `fixed`, so it escapes every
+  ancestor box, and insetting it stops the wood eating the canvas's outer
+  wall columns while every absolute chip inside (right-3 / left-3) follows
+  the inset for free. Below the rail line the var answers 0px: a
+  byte-identical edge-free frame.
+- **THE COLUMNS YIELD THE CHROME BAND.** The top band belongs to the chrome
+  until the wood arrives: PAUSE and PADS are fixed top-right at EVERY width,
+  so below the rail line the right column's stage/chal/spot chips start under
+  them at 4.75/6.75/8.625rem (the sibling-game pill band Asteroids/Joust/QBert
+  use), riding the safe-area inset like they do, and take the tight band back
+  (top-2/top-10/top-[4.4rem]) at `min-[1200px]:` — RAIL_MQ's own line, read
+  from GameChrome by the check, not a hand-mirrored constant. The left column
+  does the same for ARCADE/FEEDBACK: simmer 4.75, speed-play 6.25, letters
+  8.25rem, each beside its min-[1200px] restore (top-2/top-8/top-16).
+- **THE CLOCK YIELDS THE MARK BAND.** On touch phones (#885's MQ:
+  `(max-width:480px) and (pointer:coarse)`) the site mark moves to the
+  top-centre band — right where the run clock lives — so the clock carries
+  one arbitrary media variant dropping it below the mark
+  (`[@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]`,
+  mark bottom ≈ 52px + sat). Everywhere else the clock stays top-2.
+
+Harness: a slice-165 law block grew — source-and-site (the stage root pins
+both edges once each; the six chip lines pin their drop top + min-[1200px]
+restore whole; the clock's media variant pins once; RAIL_MQ is read from
+GameChrome and must be 1200; `min-[1200px]:` counts exactly 6) +
+presentation-by-construction (sim.js carries no `--rail-w` byte, the chips
+keep their ONE data-q each — the speed-play pin rides the element's attribute
+pair because slice-158's comment quotes the string too — the money chip line
+and fraction declaration stay byte-identical, slice-164's pins still read,
+RUN_V stays 12, #6bff5e stays the flash's). Five mutants each proven red
+individually: `railignore` (the root drops the inset — the wood eats the
+frame again), `railhalf` (only the left edge insets — the right column still
+reads under the wood), `chromeclip` (the stage chip returns to top-2 — PAUSE
+eats it), `leftrail` (the letters column returns to top-16 — FEEDBACK eats
+it), `clockloud` (the media variant drops — the clock sits under the mark on
+phones). The full RULES mutant sweep belongs to nightly (slice-142 precedent).
+
+One-off geometry proof (not a permanent check — chip geometry has no QA pin,
+slice-162/163's law): 36 checks across four viewports. 1280×720 and
+1920×1080 with the boards up: the canvas AND all six chips sit between the
+boards (every right chip's right edge left of the right board, every left
+chip right of the left board). 900×700 and 390×844+touch with the chrome
+stack up: all six chips below the chrome stack (each chip's top at or past
+the PAUSE/PADS band), the phone's clock below the mark band, zero page
+errors. Screenshots at both pairs confirm by eye.
+
+**Honest gaps left.** The bottom-left score column still lives under the
+touch pads on phones — by design (the pads own the bottom band, the score
+reads through the gap); moving it is a feel choice, not a defect. The chip
+columns below the rail line sit UNDER the chrome's fixed pills rather than
+beside them: at narrow widths the chrome stack is simply wider than the
+game's edge band, so yielding is the only honest move — the tight band comes
+back exactly where the wood does. And the inset assumes the shell keeps
+publishing `--rail-w` on the same 1200px line; a shell that renames or moves
+the line would need this slice's pins amended with it (the check reads RAIL_MQ
+from GameChrome, so it turns red before the frame does).
