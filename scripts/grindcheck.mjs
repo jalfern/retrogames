@@ -111,8 +111,8 @@ if (MUTI > -1 && !MUT) {
         'ceilback', 'rungflat', 'rungopen',
         'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
         'fin',
-        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk',
-        'polishjump', 'polishsat', 'polishlatch', 'polishnoreset',
+        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk', 'wearblink', 'fadehold',
+        'polishjump', 'polishsat', 'polishlatch', 'polishnoreset', 'polishblink',
         'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
         'segcoarse', 'segskip',
         'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed',
@@ -18816,24 +18816,24 @@ const WORDS62 = {
                 && w.alpha.every(a => a === 0)
         })())
 
-    ok('#3941 slice 170 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the park: ONE wearFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write the slate), the layer is built beside the ground marks, THREE wipes (startGame / resumeInto / the harness reset — wearnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+    ok('#3941 slice 170 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the park: ONE wearFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write the slate), the layer is built beside the ground marks, THREE wipes (startGame / resumeInto / the harness reset — wearnoreset drops one, this pin is what dies), the blit rides only changed ticks, and slice 179 grew the refresh count to FIVE with the slate door (slateFrame\'s own refresh rides the dissolve; the feed\'s site is untouched)',
         n170(cabRaw170, "if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)") === 1
         && n170(cabMut170, 'wearReset(wear)') === 3
         && n170(cabRaw170, 'const wearLayer = buildWearLayer(scene)') === 1
-        && n170(cabRaw170, 'wearLayer.refresh(wear)') === 4
+        && n170(cabRaw170, 'wearLayer.refresh(wear)') === 5
         && n170(cabRaw170, 'buildGroundMarks, buildWearLayer, buildDeckWords') === 1)
 
-    ok('#3941 slice 170 layer law — the wear layer hugs the ridden park: buildWearLayer duplicates the MESH grid at parkHeight + WEAR_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha concrete (transparent, no depth write, polygon-offset, DoubleSide like the grid it covers), and refresh blits the law module\'s alphas into the color attribute\'s alpha channel',
+    ok('#3941 slice 170 layer law — the wear layer hugs the ridden park: buildWearLayer duplicates the MESH grid at parkHeight + WEAR_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha concrete (transparent, no depth write, polygon-offset, DoubleSide like the grid it covers), and refresh blits the law module\'s alphas into the color attribute\'s alpha channel — slice 179 blits the composite: alpha + the dissolving ghost, capped at WEAR_SAT single-sourced from the law module, so a wiped slate shows the old marks dissolving through the fresh paint',
         n170(artRaw170, 'export function buildWearLayer(scene) {') === 1
         && n170(artRaw170, 'parkHeight(x, z) + WEAR_LIFT') === 1
-        && n170(artRaw170, "import { WEAR_LIFT } from './wear.js'") === 1
+        && n170(artRaw170, "import { WEAR_LIFT, WEAR_SAT } from './wear.js'") === 1
         // slice 172: the polish strips share BOTH the color attribute and the
         // concrete recipe verbatim — the park has one vertex-alpha recipe, so
         // these pins count two sites; a recipe deleted from the wear layer
         // still drops the count and this law still dies
         && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 2
         && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 2
-        && n170(artRaw170, 'c[i * 4 + 3] = w.alpha[i]') === 1)
+        && n170(artRaw170, 'c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])') === 1)
 
     ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
         RUN_V === 12
@@ -18955,17 +18955,17 @@ const WORDS62 = {
                 && p4.alpha.every(clean)
         })())
 
-    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field — slice 173 GREW this pin up with the stallRail = sim.stall.ri byte and slice 175 grew it up again with the struggle = sim.stall ? sim.tell : 0 byte, the pin below is the slice-175 text), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field — slice 173 GREW this pin up with the stallRail = sim.stall.ri byte and slice 175 grew it up again with the struggle = sim.stall ? sim.tell : 0 byte, the pin below is the slice-175 text), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), the blit rides only changed ticks, and slice 179 grew the refresh count to FIVE with the slate door (slateFrame\'s own refresh rides the dissolve; the feed\'s site is untouched)',
         n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
         && n172(cabMut172, 'polishReset(polish)') === 3
         && n172(cabRaw172, 'const polishLayer = buildPolishLayers(scene)') === 1
-        && n172(cabRaw172, 'polishLayer.refresh(polish)') === 4
-        && n172(cabRaw172, "import { makePolish, polishReset, polishFromEvents } from './polish.js'") === 1
+        && n172(cabRaw172, 'polishLayer.refresh(polish)') === 5
+        && n172(cabRaw172, "import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js'") === 1
         && n172(cabRaw172, 'buildCrownMonument, buildPolishLayers, steelSpark') === 1)
 
-    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the wear layer\'s own recipe), and refresh blits the per-rail alphas into each strip\'s alpha channel',
+    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the wear layer\'s own recipe), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
         n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
-        && n172(artRaw172, "import { POLISH_LIFT, polishRings } from './polish.js'") === 1
+        && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1
         && n172(artRaw172, 'const RAIL_R = 0.055') === 1
         && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10)') === 1
         && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
@@ -19080,10 +19080,10 @@ const WORDS62 = {
             return painted && p4.alpha.every(clean173) && p4.last === null
         })())
 
-    ok('#3941 slice 173 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN hold index: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds stallRail = sim.stall.ri beside the grind-only rail byte (stallfeed swaps it for sim.grind.ri — this pin is what dies; slice 175 grew the same line up again with the struggle = sim.stall ? sim.tell : 0 byte — the pin below counts the slice-175 text), the sim grows no stallRail field, THREE wipes and FOUR refreshes stand (slice 172\'s counts, unchanged — the stall writes through the same feed)',
+    ok('#3941 slice 173 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN hold index: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds stallRail = sim.stall.ri beside the grind-only rail byte (stallfeed swaps it for sim.grind.ri — this pin is what dies; slice 175 grew the same line up again with the struggle = sim.stall ? sim.tell : 0 byte — the pin below counts the slice-175 text), the sim grows no stallRail field, THREE wipes and FIVE refreshes stand (slice 172\'s counts plus slice 179\'s slate door — the stall writes through the same feed)',
         n173(cabMut173, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
         && n173(cabRaw173, 'polishReset(polish)') === 3
-        && n173(cabRaw173, 'polishLayer.refresh(polish)') === 4)
+        && n173(cabRaw173, 'polishLayer.refresh(polish)') === 5)
 
     ok('#3941 slice 173 sim discipline — the lip remembers with zero new sim state: RUN_V stays 12, no polish vocabulary AND no stallRail byte reaches sim.js (the sim owns sim.stall; the feed reads it, the sim never grows a polish-shaped field), and the polish module stays pure — its only import is the park\'s own rail table, never three',
         RUN_V === 12
@@ -19276,10 +19276,10 @@ const WORDS62 = {
             return near175(p4.alpha[2][r0], P175.POLISH_SAT) && p4.last === null
         })())
 
-    ok('#3941 slice 175 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN tell: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds struggle = sim.stall ? sim.tell : 0 beside the hold\'s index (strugglefeed drops the byte — this pin is what dies), the sim grows no struggle field, THREE wipes and FOUR refreshes stand (the fight writes through the same feed)',
+    ok('#3941 slice 175 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN tell: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds struggle = sim.stall ? sim.tell : 0 beside the hold\'s index (strugglefeed drops the byte — this pin is what dies), the sim grows no struggle field, THREE wipes and FIVE refreshes stand (slice 179\'s slate door joins the count — the fight writes through the same feed)',
         n175(cabMut175, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
         && n175(cabRaw175, 'polishReset(polish)') === 3
-        && n175(cabRaw175, 'polishLayer.refresh(polish)') === 4)
+        && n175(cabRaw175, 'polishLayer.refresh(polish)') === 5)
 
     ok('#3941 slice 175 sim discipline — the freeze remembers the fight with zero new sim state: RUN_V stays 12, no polish vocabulary AND no struggle field reaches sim.js (the sim owns sim.tell — slice 149\'s own meter; the feed reads it, the sim never grows a polish-shaped field), and the polish module stays pure — its only import is the park\'s own rail table, never three',
         RUN_V === 12
@@ -19623,6 +19623,166 @@ const WORDS62 = {
         && n840(cabRaw840, 'if (slipLeft > 0) slipLeft = Math.max(0, slipLeft - DT)') === 1
         && n840(cabRaw840, 'rollSlip(ROLL_SLIP_T - slipLeft, slipV)') === 1
         && n840(cabRaw840, 'const slip = slipLeft > 0 ? rollSlip(') === 1)
+}
+
+// ── #3941 slice 179 — THE PARK LETS GO: the wipe is a dissolve, not a blink ──
+// Slice 177 left the two instant transitions honest but abrupt (#5829): a new
+// line blanked the concrete in one frame. This block proves the exits — the
+// Mark never blinks. wearReset / polishReset move the old alpha to a ghost
+// copy and zero alpha AT ONCE (the reset law's own pin stands byte-exact),
+// wearFade / polishFade decay the ghosts linearly at ONE shared rate — the
+// deepest band lingers, faint edges leave first — to EXACT zero inside the
+// pinned WEAR_FADE_S / POLISH_FADE_S window, and the art blit composites
+// alpha + ghost capped at the single-sourced WEAR_SAT / POLISH_SAT. The
+// cabinet's slateFrame door rides the RENDER frame's pdt84 (pause / hidden
+// HOLD the dissolve mid-fade; the slice-178 hush gate stays untouched), and
+// the stall edge (ri held -> null in play) crumbles a 14-spark steel burst +
+// deck dust where the freeze was. Mutants: wearblink zeroes the concrete's
+// ghost copy, fadehold freezes the wear rate at zero, polishblink zeroes the
+// strips' ghost copy — each law below is what dies.
+{
+    const wearRaw179 = readFileSync(new URL('../src/games/GrindCity/wear.js', import.meta.url), 'utf8')
+    const polishRaw179 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const artRaw179 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw179 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw179 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const wearMut179 = MUT === 'wearblink'
+        ? wearRaw179.replace('w.ghost[i] = w.alpha[i]', () => 'w.ghost[i] = 0')
+        : MUT === 'fadehold'
+            ? wearRaw179.replace('const step = w.fadeRate * dt', () => 'const step = 0')
+            : wearRaw179
+    const polishMut179 = MUT === 'polishblink'
+        ? polishRaw179.replace('g[i] = a[i]', () => 'g[i] = 0')
+        : polishRaw179
+    const W179 = await import(
+        'data:text/javascript;base64,' + Buffer.from(wearMut179
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const P179 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut179
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n179 = (s, x) => s.split(x).length - 1
+    // the grid probes — wear.js indexes the MESH grid exactly like
+    // art.buildWearLayer does (slice 170's own probe, ghost's twin)
+    const N179 = Math.ceil((MESH_RANGE * 2) / MESH_STEP)
+    const cell179 = (x, z) => Math.round((x + MESH_RANGE) / MESH_STEP) * (N179 + 1) + Math.round((z + MESH_RANGE) / MESH_STEP)
+    const aprobe = (w, x, z) => w.alpha[cell179(x, z)]
+    const gprobe = (w, x, z) => w.ghost[cell179(x, z)]
+    const near179 = (v, t) => Math.abs(v - t) < 1e-6
+    const maxG179 = (w) => { let m = 0; for (const g of w.ghost) if (g > m) m = g; return m }
+    // the plaza rail (ri 2) again — slice 173's test bed; a stall is a POINT
+    // law, so no tick stride here
+    const PLAZA179 = RAILS[2]
+    const at179 = (t) => railAt(PLAZA179, t)
+
+    ok('#3941 slice 179 wear dissolve law — the wipe is a DISSOLVE, not a blink: one land:8.0 stamp (center 0.5, the d=0.8 ring 0.1396) wiped moves its alpha to the ghost AT ONCE (alpha every zero — the reset law stands byte-exact) and arms ONE shared rate (fadeRate = max / WEAR_FADE_S), faint edges leave first (the 0.1396 ring is EXACTLY zero by tick 20 while the 0.5 band still rides above 0.3), the window is not outrun (tick 53 the deepest band lives, fading true), and the slate lands at EXACTLY zero inside the pinned window (tick 56: every ghost cell === 0, fading false, fadeRate 0) — and a clean slate arms nothing (fading false, the fade law costs one boolean read; wearblink zeroes the ghost copy, fadehold freezes the rate at zero — these laws are what dies)',
+        (() => {
+            const w = W179.makeWear()
+            W179.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+            W179.wearReset(w)
+            const armed = w.fading === true && near179(w.fadeRate, 0.5 / W179.WEAR_FADE_S)
+                && w.lastLine === null && w.lastManual === null
+                && w.alpha.every((v) => v === 0)
+                && near179(maxG179(w), 0.5)
+            for (let i = 0; i < 20; i++) W179.wearFade(w, dt)
+            const faintFirst = gprobe(w, 0.8, 0) === 0 && gprobe(w, -0.8, 0) === 0
+                && gprobe(w, 0, 0.8) === 0 && gprobe(w, 0, -0.8) === 0
+                && gprobe(w, 0, 0) > 0.3
+            for (let i = 0; i < 33; i++) W179.wearFade(w, dt)   // tick 53
+            const stillRides = gprobe(w, 0, 0) > 0 && w.fading === true
+            for (let i = 0; i < 3; i++) W179.wearFade(w, dt)    // tick 56
+            const done = w.ghost.every((v) => v === 0) && w.fading === false && w.fadeRate === 0
+            const w2 = W179.makeWear()
+            W179.wearReset(w2)
+            const idle = w2.fading === false && w2.fadeRate === 0 && w2.ghost.every((v) => v === 0)
+                && W179.wearFade(w2, dt) === false
+            return armed && faintFirst && stillRides && done && idle
+        })())
+
+    ok('#3941 slice 179 additive law — a fresh stamp rides UNDER the dissolving ghost: five fade ticks mid-window (the ghost center ≈ 0.454), a second land:8.0 stamps the SAME center to 0.5 while the ghost still decays beneath it — the feed never touches fading, the dissolve keeps answering true (the blit composites the two capped at WEAR_SAT: the concrete shows the old run fading under the new one, never through it)',
+        (() => {
+            const w = W179.makeWear()
+            W179.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+            W179.wearReset(w)
+            for (let i = 0; i < 5; i++) W179.wearFade(w, dt)
+            const mid = gprobe(w, 0, 0) > 0.4 && gprobe(w, 0, 0) < 0.5
+            W179.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+            const both = near179(aprobe(w, 0, 0), 0.5) && gprobe(w, 0, 0) > 0.4 && w.fading === true
+            const keeps = W179.wearFade(w, dt) === true
+            return mid && both && keeps
+        })())
+
+    ok('#3941 slice 179 polish dissolve law — the steel gets its own ghost: a stall on the plaza lip (0.2 ring) fought 20 ticks at tell 100 deepens its origin to ≈ 0.26 and paints ±1 at 0.03 / ±2 at 0.015; polishReset moves every ring to its rail\'s ghost and zeroes alpha AT ONCE (slice 170/172\'s reset pins stand byte-exact) and arms ONE shared rate (fadeRate = max / POLISH_FADE_S); ten ticks in the ±1/±2 feathers are EXACTLY zero while the origin still rides above 0.2 and the OTHER rails\' ghosts stay factory, tick 53 the origin lives, tick 56 every ghost is EXACTLY zero with fading false — and clean steel arms nothing (polishblink zeroes the strips\' ghost copy — this law is what dies)',
+        (() => {
+            const p = P179.makePolish()
+            P179.polishFromEvents(p, ['stall'], { x: at179(0.3).x, z: at179(0.3).z, rail: null, stallRail: 2, struggle: 0 })
+            const r0 = P179.polishRing(PLAZA179, at179(0.3).x, at179(0.3).z)
+            const seat = r0 >= 2 && r0 < p.alpha[2].length - 2
+            for (let i = 0; i < 20; i++) P179.polishFromEvents(p, [], { x: at179(0.3).x, z: at179(0.3).z, rail: null, stallRail: 2, struggle: 100 })
+            const deep = p.alpha[2][r0] > 0.25 && p.alpha[2][r0] < 0.27
+            const edges = p.alpha[2][r0 - 1] > 0.025 && p.alpha[2][r0 - 1] < 0.035
+                && p.alpha[2][r0 + 1] > 0.025 && p.alpha[2][r0 + 1] < 0.035
+                && p.alpha[2][r0 - 2] > 0.01 && p.alpha[2][r0 - 2] < 0.02
+                && p.alpha[2][r0 + 2] > 0.01 && p.alpha[2][r0 + 2] < 0.02
+            P179.polishReset(p)
+            const gmax = p.ghost[2][r0]
+            const armed = p.fading === true && near179(p.fadeRate, gmax / P179.POLISH_FADE_S) && p.last === null
+                && p.alpha.every((arr) => arr.every((v) => v === 0))
+                && gmax > 0.25 && gmax < 0.27
+            for (let i = 0; i < 10; i++) P179.polishFade(p, dt)
+            const faintFirst = p.ghost[2][r0] > 0.2
+                && p.ghost[2][r0 - 1] === 0 && p.ghost[2][r0 + 1] === 0
+                && p.ghost[2][r0 - 2] === 0 && p.ghost[2][r0 + 2] === 0
+                && p.ghost.every((arr, ri) => ri === 2 || arr.every((v) => v === 0))
+            for (let i = 0; i < 43; i++) P179.polishFade(p, dt)   // tick 53
+            const stillRides = p.ghost[2][r0] > 0 && p.fading === true
+            for (let i = 0; i < 3; i++) P179.polishFade(p, dt)    // tick 56
+            const done = p.ghost.every((arr) => arr.every((v) => v === 0)) && p.fading === false && p.fadeRate === 0
+            const p2 = P179.makePolish()
+            P179.polishReset(p2)
+            const idle = p2.fading === false && p2.fadeRate === 0 && P179.polishFade(p2, dt) === false
+            return seat && deep && edges && armed && faintFirst && stillRides && done && idle
+        })())
+
+    ok('#3941 slice 179 cabinet wiring — the slate has its OWN frame door: slateFrame is defined once, refuses a non-positive pdt and a hidden tab (the dissolve HOLDS mid-fade — pause withholds pdt84, hidden withholds the frame), spends wearFade + polishFade once each and answers true only when a law advanced; the ONE call site rides the RENDER frame\'s pdt84 right after rollFrame and blits both layers only on a real fade tick (the slice-170/172 discipline one door up), and the cabinet imports the two fade laws beside their resets',
+        n179(cabRaw179, 'const slateFrame = (pdt) => {') === 1
+        && n179(cabRaw179, 'if (pdt <= 0) return false') === 1
+        && n179(cabRaw179, "if (typeof document.visibilityState === 'string' && document.visibilityState === 'hidden') return false") === 1
+        && n179(cabRaw179, 'if (wearFade(wear, pdt)) hit = true') === 1
+        && n179(cabRaw179, 'if (polishFade(polish, pdt)) hit = true') === 1
+        && n179(cabRaw179, 'if (slateFrame(pdt84)) { wearLayer.refresh(wear); polishLayer.refresh(polish) }') === 1
+        && n179(cabRaw179, "makeWear, wearReset, wearFromEvents, wearFade } from './wear.js'") === 1
+        && n179(cabRaw179, "makePolish, polishReset, polishFromEvents, polishFade } from './polish.js'") === 1)
+
+    ok('#3941 slice 179 crumble law — the pop crumbles: the cabinet\'s OWN stall-edge tracker (read = commit — zero new sim state, RUN_V stays 12), self-healed against a replaced sim (startGame / resumeInto / the harness reset / an attract wrap carry no stale edge), fires ONCE on the ri held -> null edge inside the player\'s own play gate (attract demos, replays and the chase never throw it): a 14-spark burst tinted by the held rail\'s OWN steel (steelSpark(steelK179) — the burst pool\'s base is gem green, the tint is mandatory, slice-143 discipline) and, on deck steel only, the stone lip\'s own grit (STEEL_DUST.deck)',
+        n179(cabRaw179, 'let stallRiPrev179 = null, stallSimPrev179 = null') === 1
+        && n179(cabRaw179, 'if (sim !== stallSimPrev179) { stallSimPrev179 = sim; stallRiPrev179 = null }') === 1
+        && n179(cabRaw179, 'const stallRi179 = sim.stall ? sim.stall.ri : null') === 1
+        && n179(cabRaw179, "if (stallRiPrev179 !== null && stallRi179 === null && !attractMode && screenRef.current === 'play') {") === 1
+        && n179(cabRaw179, "const steelK179 = RAILS[stallRiPrev179] ? steelOf(RAILS[stallRiPrev179]) : 'rail'") === 1
+        && n179(cabRaw179, 'burst(fx.burst, sim.x, sim.y, sim.z, 14, steelSpark(steelK179))') === 1
+        && n179(cabRaw179, "if (steelK179 === 'deck') emit(fx.dust, sim.x, sim.y + 0.02, sim.z, 0, 0, 0.7, STEEL_DUST.deck)") === 1
+        && n179(cabRaw179, 'stallRiPrev179 = stallRi179') === 1)
+
+    ok('#3941 slice 179 probe law — the probes sign the dissolve: wearProbe and polishProbe report the ghost\'s deepest dying cell (3 dp) and the law\'s armed flag beside painted/max, and sparkProbe counts the BURST pool between sparks and dust — so a browser leg can prove the pop crumble threw (n ≥ 10 right after the pop; nothing else throws burst in a seated flow)',
+        n179(cabRaw179, 'ghost: Math.round(gmax * 1000) / 1000, fading: wear.fading }') === 1
+        && n179(cabRaw179, 'ghost: Math.round(gmax * 1000) / 1000, fading: polish.fading }') === 1
+        && n179(cabRaw179, 'burst: avg(fx.burst)') === 1)
+
+    ok('#3941 slice 179 law module anchors — the window is pinned in the law modules and the cap is single-sourced: WEAR_FADE_S / POLISH_FADE_S export 0.9 once each (nothing lingers past the window), both modules stay pure (wear.js\'s only import is the grid\'s stride, polish.js\'s the rail table — never three), and art.js blits the composite capped at the imported caps — one Math.min(WEAR_SAT, alpha + ghost) on the concrete, one Math.min(POLISH_SAT, a + g) per strip ring, with WEAR_SAT / POLISH_SAT imported, never re-declared',
+        n179(wearRaw179, 'export const WEAR_FADE_S = 0.9') === 1
+        && n179(polishRaw179, 'export const POLISH_FADE_S = 0.9') === 1
+        && n179(wearRaw179, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
+        && !/from 'three'/.test(wearRaw179)
+        && n179(polishRaw179, "import { RAILS, railLen, railClosest } from './park.js'") === 1
+        && !/from 'three'/.test(polishRaw179)
+        && n179(artRaw179, 'c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])') === 1
+        && n179(artRaw179, 'Math.min(POLISH_SAT, a[k] + g[k])') === 1
+        && n179(artRaw179, "import { WEAR_LIFT, WEAR_SAT } from './wear.js'") === 1
+        && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1)
+
+    ok('#3941 slice 179 sim discipline — the dissolve is presentation\'s alone: RUN_V stays 12, no fade vocabulary and no slate-door call reaches sim.js (the sim owns the world\'s facts — stall, speed, events; the cabinet reads them; the laws live in wear.js / polish.js and the cabinet\'s own slateFrame), and the sim never grows a ghost-shaped field',
+        RUN_V === 12
+        && !/wearFade|polishFade|FADE_|stallRi|slateFrame/.test(simRaw179))
 }
 
 if (MUT) {

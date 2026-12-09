@@ -6,8 +6,8 @@ import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
-import { WEAR_LIFT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module
-import { POLISH_LIFT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module
+import { WEAR_LIFT, WEAR_SAT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module; slice 179 — WEAR_SAT, the dissolve's cap, same source
+import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -341,10 +341,14 @@ export function buildWearLayer(scene) {
     scene.add(mesh)
     return {
         mesh,
-        // blit the law module's alphas into the color attribute's alpha channel
+        // blit the law module's alphas into the color attribute's alpha channel.
+        // #3941 slice 179 — the blit is a COMPOSITE: live alpha plus the
+        // dissolving ghost, capped at WEAR_SAT (single-sourced from the law
+        // module), so a wiped slate shows the old run fading UNDER the new
+        // one — and the concrete can never wear THROUGH, mid-dissolve included.
         refresh(w) {
             const c = geo.attributes.color.array
-            for (let i = 0; i < w.alpha.length; i++) c[i * 4 + 3] = w.alpha[i]
+            for (let i = 0; i < w.alpha.length; i++) c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])
             geo.attributes.color.needsUpdate = true
         },
     }
@@ -413,13 +417,19 @@ export function buildPolishLayers(scene) {
     })
     return {
         layers,
-        // blit the law module's per-rail alphas into each strip's alpha channel
+        // blit the law module's per-rail alphas into each strip's alpha channel.
+        // #3941 slice 179 — the composite: live alpha plus the dissolving
+        // ghost, capped at POLISH_SAT (single-sourced), so a wiped rail shows
+        // the old line fading UNDER the new one — and the steel can never
+        // polish THROUGH, even while the ghost is still up.
         refresh(p) {
             for (const { geo, ri } of layers) {
                 const c = geo.attributes.color.array
                 const a = p.alpha[ri]
+                const g = p.ghost[ri]
                 for (let k = 0; k < a.length; k++) {
-                    for (let b = 0; b < POLISH_ARC.length; b++) c[(k * POLISH_ARC.length + b) * 4 + 3] = a[k]
+                    const v = Math.min(POLISH_SAT, a[k] + g[k])
+                    for (let b = 0; b < POLISH_ARC.length; b++) c[(k * POLISH_ARC.length + b) * 4 + 3] = v
                 }
                 geo.attributes.color.needsUpdate = true
             }

@@ -235,6 +235,21 @@ const DigDugGame = () => {
             ctx.fillRect(p.x + (p.dir[0] >= 0 ? 1 : -3), p.y - 3, 2, 2)
             ctx.fillStyle = '#ffd23f'
             if (stepF === 0) ctx.fillRect(p.x - 5, p.y + 5, 3, 2); else ctx.fillRect(p.x + 2, p.y + 5, 3, 2)
+            // the pump gun (#5851): steel barrel + pump block carried in the
+            // facing hand, held in the idle and run pose (1px bob on the step);
+            // drawn over the suit so the harpoon leaves along the barrel
+            const fd = p.dir[0] >= 0 ? 1 : -1
+            const gy = p.y - 1 + stepF
+            ctx.fillStyle = '#2a5fd0'
+            ctx.fillRect(p.x + (fd > 0 ? 2 : -4), gy, 2, 3)
+            ctx.fillStyle = '#9fb0d0'
+            ctx.fillRect(p.x + (fd > 0 ? 4 : -10), gy, 6, 2)
+            ctx.fillStyle = '#5b6884'
+            ctx.fillRect(p.x + (fd > 0 ? 4 : -10), gy + 2, 6, 1)
+            ctx.fillStyle = '#e9f7ff'
+            ctx.fillRect(p.x + (fd > 0 ? 10 : -12), gy, 2, 2)
+            ctx.fillStyle = '#ffd23f'
+            ctx.fillRect(p.x + (fd > 0 ? 1 : -3), gy + 2, 2, 2)
         }
         const drawEnemy = (e) => {
             if (e.state === 'gone') return
@@ -245,26 +260,53 @@ const DigDugGame = () => {
                 return
             }
             const r = 7 + puffed * 2.5
+            const fd = Math.sign(gs.player.x - e.x) || 1
             if (e.kind === 'pooka') {
-                ctx.fillStyle = e.flee && (gs.tick >> 3) % 2 === 0 ? '#ff8a5d' : '#e05d3a'
+                const body = e.flee && (gs.tick >> 3) % 2 === 0 ? '#ff8a5d' : '#e05d3a'
+                ctx.fillStyle = body
                 ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#ffd23f'
-                ctx.fillRect(e.x - 6, e.y - 3, 12, 2)
-                ctx.fillStyle = '#fff'
-                ctx.beginPath(); ctx.arc(e.x - 3, e.y + 1, 2.6, 0, Math.PI * 2); ctx.arc(e.x + 3, e.y + 1, 2.6, 0, Math.PI * 2); ctx.fill()
+                // feet stubs shuffle as it walks (#5851)
+                const sh = (gs.tick >> 4) % 2
+                ctx.fillStyle = shade(body, 0.62)
+                ctx.fillRect(Math.round(e.x - r * 0.62) + sh, Math.round(e.y + r - 2), 3, 3)
+                ctx.fillRect(Math.round(e.x + r * 0.62) - 3 - (1 - sh), Math.round(e.y + r - 2), 3, 3)
+                // mask face-plate (#5851): a pale plate on the facing side with
+                // dark eye slits — the Pooka reads as a masked face, not a ball
+                // with eyes, and the plate gives it its own silhouette
+                const pw = Math.round(r * 1.1), ph = Math.round(r * 0.9)
+                const px = Math.round(e.x + fd * r * 0.22) - (pw >> 1)
+                const py = Math.round(e.y - r * 0.5)
+                ctx.fillStyle = '#f4e9d8'
+                ctx.fillRect(px, py, pw, ph)
+                ctx.fillStyle = shade('#f4e9d8', 0.78)
+                ctx.fillRect(px, py + ph - 1, pw, 1)
                 ctx.fillStyle = '#0b0b1c'
-                ctx.fillRect(e.x - 3 + Math.sign(gs.player.x - e.x), e.y + 1, 1.6, 1.6)
-                ctx.fillRect(e.x + 3 + Math.sign(gs.player.x - e.x), e.y + 1, 1.6, 1.6)
+                const sl = px + (pw >> 1) - 3, sr = px + (pw >> 1) + 1
+                ctx.fillRect(sl, py + 2, 2, 3)
+                ctx.fillRect(sr, py + 2, 2, 3)
                 if (puffed > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(e.x - r * 0.35, e.y - r * 0.35, r * 0.4, 0, Math.PI * 2); ctx.stroke() }
             } else {
-                ctx.fillStyle = e.flee && (gs.tick >> 3) % 2 === 0 ? '#7dff9f' : '#3fae5c'
+                const body = e.flee && (gs.tick >> 3) % 2 === 0 ? '#7dff9f' : '#3fae5c'
+                ctx.fillStyle = body
                 ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2); ctx.fill()
+                // crest spikes + snout (#5851): a horned, snouted head so the
+                // Fygar never reads as the Pooka's ball in another colour; the
+                // snout also anchors the fire breath at its mouth
+                ctx.fillStyle = shade(body, 0.72)
+                ctx.fillRect(Math.round(e.x - 4), Math.round(e.y - r - 2), 2, 3)
+                ctx.fillRect(Math.round(e.x + 2), Math.round(e.y - r - 2), 2, 3)
+                const fd2 = e.fireDir >= 0 || gs.player.x >= e.x ? 1 : -1
+                ctx.fillStyle = body
+                ctx.fillRect(Math.round(e.x + (fd2 > 0 ? r - 3 : -r - 2)), Math.round(e.y - 2), 5, 4)
+                ctx.fillStyle = '#0b0b1c'
+                ctx.fillRect(Math.round(e.x + (fd2 > 0 ? r - 1 : -r - 2)), Math.round(e.y), 3, 1)
                 ctx.fillStyle = '#2c7d41'
                 ctx.beginPath(); ctx.arc(e.x - r * 0.4, e.y - r * 0.6, 3.4, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#fff'
-                ctx.fillRect(e.x + (e.fireDir >= 0 || gs.player.x >= e.x ? 2 : -6), e.y - 2, 4, 3)
+                ctx.fillRect(e.x + (fd2 >= 0 ? 2 : -6), e.y - 2, 4, 3)
                 ctx.fillStyle = '#0b0b1c'
-                ctx.fillRect(e.x + (e.fireDir >= 0 || gs.player.x >= e.x ? 4 : -4), e.y - 1, 1.6, 1.6)
+                ctx.fillRect(e.x + (fd2 >= 0 ? 2 : -6), e.y - 3, 4, 1)
+                ctx.fillRect(e.x + (fd2 >= 0 ? 4 : -4), e.y - 1, 1.6, 1.6)
                 ctx.fillStyle = '#ffd23f'
                 ctx.fillRect(e.x - r, e.y + r - 2, 3, 2); ctx.fillRect(e.x + r - 3, e.y + r - 2, 3, 2)
                 if (e.fireT > 0) {

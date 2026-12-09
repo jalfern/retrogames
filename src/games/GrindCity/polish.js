@@ -66,20 +66,70 @@ export const SPREAD_A = STRUGGLE_A / 2
 // ±1 band.
 export const SPREAD_B = STRUGGLE_A / 4
 
+// #3941 slice 179 — THE PARK LETS GO, on the steel: the strip's wipe is a
+// dissolve too. wear.js gave the concrete its ghost; the rails get theirs —
+// polishReset moves every ring's alpha to `ghost`, zeroes alpha at once
+// (slice 170/172's reset pins stand byte-exact), and polishFade decays the
+// ghosts linearly at ONE shared rate: the deepest ring takes POLISH_FADE_S
+// to reach exactly zero, faint edges leave first. The art blit composites
+// alpha + ghost capped at POLISH_SAT — the steel can never polish THROUGH,
+// even mid-dissolve. Same pinned window as the concrete: the slate lets go
+// in 0.9 s or it was never a window.
+export const POLISH_FADE_S = 0.9
+
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {
     return Math.max(2, Math.ceil(railLen(rail) / POLISH_SEG) + 1)
 }
 
 export function makePolish() {
-    return { last: null, alpha: RAILS.map((r) => new Float32Array(polishRings(r))) }
+    return { last: null, alpha: RAILS.map((r) => new Float32Array(polishRings(r))), ghost: RAILS.map((r) => new Float32Array(polishRings(r))), fading: false, fadeRate: 0 }
 }
 
 // A new line wipes the slate — the park AND the steel remember the RUN, not
-// the page (the cabinet calls this beside every wearReset).
+// the page (the cabinet calls this beside every wearReset). Slice 179 — the
+// wipe is a dissolve: every ring's alpha moves to that rail's `ghost`, alpha
+// zeroes at once (the reset law stands byte-exact), and the ghosts are armed
+// to decay at ONE shared rate — fadeRate is the deepest ring's own rate, so
+// the window from reset to exactly-zero steel is pinned at POLISH_FADE_S for
+// every run. Clean steel arms nothing (fading stays false — the fade law
+// costs zero).
 export function polishReset(p) {
-    for (const a of p.alpha) a.fill(0)
+    let max = 0
+    for (let ri = 0; ri < p.alpha.length; ri++) {
+        const a = p.alpha[ri], g = p.ghost[ri]
+        for (let i = 0; i < a.length; i++) {
+            g[i] = a[i]
+            if (a[i] > max) max = a[i]
+            a[i] = 0
+        }
+    }
     p.last = null
+    if (max > 0) { p.fading = true; p.fadeRate = max / POLISH_FADE_S }
+    else { p.fading = false; p.fadeRate = 0 }
+}
+
+// The dissolve law, per-rail: decay every ghost ring linearly at the shared
+// rate. Pure — dt in, state out, no clock of its own (the cabinet hands it
+// the presentation delta, so a pause holds the dissolve). Returns true while
+// the steel is dissolving (the cabinet blits only then), and the FINAL
+// zeroing tick deactivates: `fading` flips false exactly when the last ghost
+// ring hits zero, inside the pinned window POLISH_FADE_S.
+export function polishFade(p, dt) {
+    if (!p.fading) return false
+    const step = p.fadeRate * dt
+    let live = false
+    for (const g of p.ghost) {
+        for (let i = 0; i < g.length; i++) {
+            const v0 = g[i]
+            if (v0 <= 0) continue
+            const v = v0 > step ? v0 - step : 0
+            g[i] = v
+            if (v > 0) live = true
+        }
+    }
+    if (!live) { p.fading = false; p.fadeRate = 0 }
+    return true
 }
 
 // The ring a world point sits on: the SAME railClosest projection the ground

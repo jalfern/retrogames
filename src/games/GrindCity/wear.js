@@ -20,6 +20,17 @@ import { MESH_RANGE, MESH_STEP } from './park.js'
 export const WEAR_LIFT = 0.025    // the layer floats above the grid (single source: art.js)
 export const WEAR_SAT = 1         // alpha saturates — the park can never wear THROUGH
 
+// #3941 slice 179 — THE PARK LETS GO: the wipe is a DISSOLVE, not a blink.
+// Slice 177 left the two instant transitions honest but abrupt — a new line
+// blanked the concrete in one frame. This gives the blank its own body: the
+// old alpha moves to `ghost`, alpha zeroes AT ONCE (the reset law's own pin
+// stands — a resumed line rides clean concrete from its first stamp), and
+// the ghost decays linearly at ONE shared rate: the deepest band takes
+// WEAR_FADE_S to reach exactly zero, faint edges leave first. The art blit
+// composites alpha + ghost capped at WEAR_SAT (single-sourced here), so the
+// concrete shows the old run fading UNDER the new one — never through it.
+export const WEAR_FADE_S = 0.9   // the pinned window: nothing lingers past it
+
 // Line laws: a grind line is deck-thin (0.45 m — the rail's own width plus a
 // breath); a manual is wheels dragging on concrete, a touch wider (0.6 m).
 export const WEAR_GRIND_R = 0.45
@@ -47,14 +58,50 @@ export const WEAR_SEG = MESH_STEP / 2
 const N = Math.ceil((MESH_RANGE * 2) / MESH_STEP)   // the park grid's own count
 
 export function makeWear() {
-    return { lastLine: null, lastManual: null, alpha: new Float32Array((N + 1) * (N + 1)) }
+    return { lastLine: null, lastManual: null, alpha: new Float32Array((N + 1) * (N + 1)), ghost: new Float32Array((N + 1) * (N + 1)), fading: false, fadeRate: 0 }
 }
 
 // A new line wipes the concrete: the park remembers the RUN, not the page.
+// Slice 179 — the wipe is a dissolve: the old alpha moves to `ghost` (the
+// blit composites alpha + ghost, capped at WEAR_SAT), alpha zeroes at once
+// (the reset law stands byte-exact), and the ghost is armed to decay at one
+// shared rate — fadeRate is the deepest band's own rate, so the window from
+// reset to exactly-zero slate is pinned at WEAR_FADE_S for every run, deep
+// or shallow. A clean slate arms nothing (nothing to fade — fading stays
+// false and the fade law costs zero).
 export function wearReset(w) {
-    w.alpha.fill(0)
+    let max = 0
+    for (let i = 0; i < w.alpha.length; i++) {
+        w.ghost[i] = w.alpha[i]
+        if (w.alpha[i] > max) max = w.alpha[i]
+        w.alpha[i] = 0
+    }
     w.lastLine = null
     w.lastManual = null
+    if (max > 0) { w.fading = true; w.fadeRate = max / WEAR_FADE_S }
+    else { w.fading = false; w.fadeRate = 0 }
+}
+
+// The dissolve law: decay every ghost cell linearly at the shared rate.
+// Pure — dt in, state out, no clock of its own (the cabinet hands it the
+// presentation delta, so a pause simply holds the dissolve). Returns true
+// while the slate is dissolving (the cabinet blits only then — idle frames
+// cost nothing), and the FINAL zeroing tick deactivates: `fading` flips
+// false exactly when the last ghost cell hits zero, inside the pinned window
+// WEAR_FADE_S. A slate that never faded costs one boolean read.
+export function wearFade(w, dt) {
+    if (!w.fading) return false
+    const step = w.fadeRate * dt
+    let live = false
+    for (let i = 0; i < w.ghost.length; i++) {
+        const g = w.ghost[i]
+        if (g <= 0) continue
+        const v = g > step ? g - step : 0
+        w.ghost[i] = v
+        if (v > 0) live = true
+    }
+    if (!live) { w.fading = false; w.fadeRate = 0 }
+    return true
 }
 
 // One stamp: linear falloff to zero at the rim, saturating at WEAR_SAT.
