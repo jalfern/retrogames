@@ -115,6 +115,15 @@ const LodeRunnerLiteGame = () => {
         // aqua for a beat. Paint-only, deterministic like the #1949 cosmetics.
         let ladderFlash = null                     // { t0 }
         const LADDER_FLASH_MS = 900
+        // ART.md bar 5 — the impact you feel: a pit landing or a buried
+        // guard kicks the whole vault a couple of px for a beat. Paint-only
+        // and deterministic like the #1949 kit: the wobble is a fixed
+        // sequence indexed by age, scaled by linear decay — same every run,
+        // no Math.random. The death card rides OUTSIDE the shake (the card
+        // is the machine, not the world), and the sim never sees it.
+        let shake = null                           // { t0, mag }
+        const SHAKE_MS = 300
+        const SHAKE_SEQ = [[1, 0], [-1, 1], [0, -1], [-1, 0], [1, 1], [0, 1], [-1, -1], [1, -1], [0, 0]]
         const DUST_LIFE = 420                      // ms a debris puff lives
         const spawnDust = (cx, cy, n, kind) => {
             // deterministic puffs: no Math.random in this engine, so the fan
@@ -156,6 +165,7 @@ const LodeRunnerLiteGame = () => {
             bgDirty = true
             animAt.clear()
             ladderFlash = null
+            shake = null
         }
 
         const handleEvents = (evts) => {
@@ -181,6 +191,7 @@ const LodeRunnerLiteGame = () => {
                 else if (e.type === 'guardBuried') {
                     say(e.n > 1 ? `${e.n} GUARDS BURIED +${e.pay}` : `A GUARD IS BURIED +${e.pay}`)
                     if (e.x != null) spawnDust(e.x, e.y, 8, 'burial')            // the grave kicks a cloud (#1949)
+                    shake = { t0: performance.now(), mag: 3 }                    // ART.md bar 5: the thud you feel
                     audioController.playSweep(300 / Math.max(1, e.depth || 1), 60, 0.5, 'sawtooth', 0.08)
                     if (e.n > 1) audioController.playTone(520, 0.07, 'square', 0.06, 0.12)   // the chain ladder gets its own high accent
                     if (e.x != null) popups.push({ x: e.x, y: e.y, text: `+${e.pay}`, t0: performance.now() })
@@ -203,6 +214,7 @@ const LodeRunnerLiteGame = () => {
                     const fallen = [gsrc.player, ...gsrc.guards].find((q) => q.alive && q.mode === 'air' && q.x === e.x && q.y === e.y)
                     if (fallen) fallAnim.set(fallen, { y0: e.y - 1, t0: performance.now() })
                     spawnDust(e.x, e.y, 5, 'impact')
+                    shake = { t0: performance.now(), mag: 2 }                    // ART.md bar 5: the landing thud
                     say('DOWN THE SHAFT')
                     audioController.playSweep(180, 60, 0.22, 'square', 0.06)
                 }
@@ -222,7 +234,7 @@ const LodeRunnerLiteGame = () => {
 
         const gameOver = (win, why) => {
             watchingRef.current = false; setWatching(false) // #1637 the vault ends in your hands
-            deathBeat = null; ladderFlash = null   // #2067 the over screen IS the card on a final death
+            deathBeat = null; ladderFlash = null; shake = null   // #2067 the over screen IS the card on a final death
             setEnd({ win, why, level: levelIdx, score: gs.score })
             if (win) {
                 const best = JSON.parse(localStorage.getItem('lode.best') || '{}')
@@ -251,7 +263,7 @@ const LodeRunnerLiteGame = () => {
             popups.length = 0
             dust.length = 0
             doomed = null
-            deathBeat = null; ladderFlash = null   // #2067
+            deathBeat = null; ladderFlash = null; shake = null   // #2067
             setMode('play')
             say(b.meta.name)
             audioController.playSweep(220, 440, 0.25, 'square', 0.07)
@@ -442,11 +454,27 @@ const LodeRunnerLiteGame = () => {
 
         const paint = () => {
             if (bgDirty || animAt.size) paintBg()
+            const now = performance.now()
+            // IMPACT SHAKE (ART.md bar 5): the world layer takes the offset
+            // and the exposed strip wears the vault's own navy; the death
+            // card below paints after the restore — the card does not shake.
+            let sx = 0, sy = 0
+            if (shake) {
+                const age = now - shake.t0
+                if (age >= SHAKE_MS) shake = null
+                else {
+                    const k = shake.mag * (1 - age / SHAKE_MS)
+                    const u = SHAKE_SEQ[Math.floor(age / 37) % SHAKE_SEQ.length]
+                    sx = Math.round(u[0] * k); sy = Math.round(u[1] * k)
+                }
+            }
             ctx.clearRect(0, 0, PXW, PXH)
+            if (sx || sy) { ctx.fillStyle = '#0a0e24'; ctx.fillRect(0, 0, PXW, PXH) }
+            ctx.save()
+            ctx.translate(sx, sy)
             ctx.drawImage(bg, 0, 0)
             const live = screenRef.current === 'play'
             const g = screenRef.current === 'attract' && demoG ? demoG : gs
-            const now = performance.now()
             // FUSE TELL (#1959): a hole whose brick will grow back in under a
             // second blinks its lip amber — the closing grave warns before it
             // closes, so the first-time player learns the fuse instead of
@@ -552,6 +580,7 @@ const LodeRunnerLiteGame = () => {
                 trackMove(g.player, now)
                 drawEnt(ctx, art.runner, g.player, now)
             }
+            ctx.restore()   // end the world layer — everything above shook, the card does not
             // DEATH CARD (#2067): the frozen scene dips under the vault's navy
             // and the error card states the facts — cause, place, cost. The
             // original's cryptic "CHK! DYK?" footer rides along for period.
