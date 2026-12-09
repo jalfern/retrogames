@@ -2133,6 +2133,146 @@ selectorGate(await loadSelector())
         /const tx0 = key % TEX/.test(idxSrcSD))
 }
 
+{
+    console.log('— the road remembers the drift (#5776) —')
+    const m = await loadSim()
+    selectCourse('sandbank')
+    const TS = Tmod.TRACK
+    const TEXn = Tmod.TEX
+    const TEXSn = Tmod.TEX_S
+    const RB = m.RUBBER
+    const surfTex = (key) => {
+        const tx = key % TEXn; const ty = (key - tx) / TEXn
+        return Tmod.surfaceAt((tx + 0.5) / TEXSn, (ty + 0.5) / TEXSn, -1).surf
+    }
+    // corner-entry rig: the sharpest bend on sandbank, entered 10 points early
+    // at speed — the AI holds the drift from entry (#5758 chaining), so every
+    // pinned tier gets a long carved run. Rivals are dropped: they drift gold
+    // on purpose and would pollute the player-only depth assertions.
+    let ci = 0; let ck = 0
+    for (let i = 0; i < TS.N; i++) { if (Math.abs(TS.pts[i].k) > ck) { ck = Math.abs(TS.pts[i].k); ci = i } }
+    const corner = TS.pts[(ci - 10 + TS.N) % TS.N]
+    const driftRun = (seed, ticks, charge) => {
+        const g = m.makeGame(seed)
+        g.phase = 'race'; g.count = 0; g.karts = [g.karts[0]]
+        const P = g.karts[0]
+        P.x = corner.x; P.y = corner.y; P.a = corner.a; P.idx = corner.i; P.hint = corner.i; P.v = 7
+        for (let i = 0; i < ticks; i++) { P.charge = charge; m.step(g, m.decide(g)) }
+        return g
+    }
+    // (a) the tier law — a pinned charge lays exactly one rut depth. The pin
+    // survives the tick: charge < 0 restarts at bendW (<= 1), charge >= 0
+    // grows by at most bendW <= 1 — never across the next tier's threshold.
+    for (const [charge, want] of [[-1, 1], [55, 2], [110, 3], [170, 4]]) {
+        const g = driftRun(5, 120, charge)
+        const dep = [...new Set([...g.rubber.values()])].sort()
+        check(`#5776 tier law: charge ${charge} lays depth ${want} only`,
+            g.rubber.size > 30 && dep.length === 1 && dep[0] === want,
+            `size ${g.rubber.size}, depths ${JSON.stringify(dep)}`)
+    }
+    // (b) rolling lays NOTHING — every kart runs on road all lap; roll rubber
+    // would grey the course uniformly and erase the signature.
+    {
+        const g = m.makeGame(5)
+        g.phase = 'race'; g.count = 0; g.karts = [g.karts[0]]
+        for (let i = 0; i < 60; i++) m.step(g, { u: true })
+        check('#5776 rolling tyres lay no rubber (60 ticks on road)', g.rubber.size === 0, `size ${g.rubber.size}`)
+    }
+    // (c) a spin drags one scuff at the kart's own pose — depth 1 exactly.
+    // Three honest ticks first so k.surf is computed, not assumed.
+    {
+        const g = m.makeGame(5)
+        g.phase = 'race'; g.count = 0; g.karts = [g.karts[0]]
+        const k = g.karts[0]
+        for (let i = 0; i < 3; i++) m.step(g, { u: true })
+        for (let i = 0; i < 10; i++) { k.spinT = 10; k.v = 5; k.charge = -1; m.step(g, {}) }
+        const dep = [...new Set([...g.rubber.values()])]
+        check('#5776 a spin drags a depth-1 scuff, never a tier rut',
+            g.rubber.size > 0 && dep.length === 1 && dep[0] === RB.scuff,
+            `size ${g.rubber.size}, depths ${JSON.stringify(dep)}`)
+    }
+    // (d) hottest pass wins — the unit law: the same texel taken at 1 then 4
+    // stays 4, and a cooler 2 re-pass is a no-op (no delta entry). The same
+    // pose twice is the only way to guarantee the re-pass lands on one texel.
+    {
+        const g = m.makeGame(5)
+        const k = g.karts[0]
+        m.markRubberCell(g, k.x, k.y, 1)
+        m.markRubberCell(g, k.x, k.y, 4)
+        const key = Math.round(k.y * TEXSn) * TEXn + Math.round(k.x * TEXSn)
+        m.markRubberCell(g, k.x, k.y, 2)
+        const deltas = g.rubberDelta.filter(([kk]) => kk === key).map(([, d]) => d)
+        check('#5776 hottest pass wins: 1 then 4 stays 4, a cooler re-pass writes nothing',
+            g.rubber.get(key) === 4 && JSON.stringify(deltas) === '[1,4]',
+            `depth ${g.rubber.get(key)}, deltas ${JSON.stringify(deltas)}`)
+    }
+    // (e) a whole autopilot race (seed 0 — the README's tick pin): rubber
+    // lives ONLY on road texels, never shares a texel with the sand channel,
+    // and the state hash ignores it (presentation, not physics).
+    {
+        const g = m.makeGame(0)
+        let n = 0
+        while (!g.end && n < 60 * 300) { m.step(g, m.decide(g)); n++ }
+        let onRoad = 0; let shared = 0
+        for (const key of g.rubber.keys()) {
+            if (surfTex(key) === 'road') onRoad++
+            else if (g.marks.has(key)) shared++
+        }
+        let marksOnRoad = 0
+        for (const key of g.marks.keys()) if (surfTex(key) === 'road') marksOnRoad++
+        const h1 = m.stateHash(g)
+        const rub = g.rubber; g.rubber = new Map()
+        const h2 = m.stateHash(g)
+        g.rubber = rub
+        check('#5776 a whole race lays rubber only on the road, disjoint from the sand',
+            !!g.end && g.rubber.size > 200 && onRoad === g.rubber.size && shared === 0 && marksOnRoad === 0,
+            `tick ${n}, rubber ${g.rubber.size}, off-road ${g.rubber.size - onRoad}, shared ${shared}, marks-on-road ${marksOnRoad}`)
+        check('#5776 the state hash ignores rubber — it is presentation, not physics', h1 === h2)
+    }
+    // (f) determinism — the same rig twice lays byte-identical rubber.
+    {
+        const a = driftRun(7, 90, 110); const b = driftRun(7, 90, 110)
+        const j = (g) => JSON.stringify([...g.rubber.entries()].sort((x, y) => x[0] - y[0]))
+        check('#5776 the rubber channel is deterministic', j(a) === j(b) && a.rubber.size > 30, `size ${a.rubber.size}`)
+    }
+    // (g) a fresh game starts smooth, and NOTHING heals the road — the #1702
+    // heal law is the dune's law; the asphalt keeps the race for the session.
+    {
+        check('#5776 a fresh game starts on smooth asphalt', m.makeGame(11).rubber.size === 0)
+        const g = driftRun(5, 90, 110)
+        const before = new Map(g.rubber)
+        const t0 = g.tick
+        while (g.tick - t0 < 3 * m.SAND.healT) m.step(g, { u: true })
+        let lost = 0; let lightened = 0
+        for (const [key, d] of before) {
+            const now = g.rubber.get(key)
+            if (now === undefined) lost++; else if (now < d) lightened++
+        }
+        check(`#5776 the road never heals — ${before.size} recorded cells survive 3 heal cycles`,
+            lost === 0 && lightened === 0, `lost ${lost}, lightened ${lightened}`)
+    }
+    // (h) source pins — the channel's wiring in both files.
+    {
+        const simSrcRB = readFileSync(SIM, 'utf8')
+        const idxSrcRB = readFileSync(IDXJS, 'utf8')
+        check('sim.js: the rubber write path is the sand guard\'s exact inverse, road-only',
+            /export function markRubberCell/.test(simSrcRB) &&
+            /surfaceAt\(wx0, wy0, -1\)\.surf !== 'road'\) return/.test(simSrcRB))
+        check('sim.js: the drive branch lays scuffs and tier ruts; makeGame carries the channel',
+            /markRubberCell\(g, k\.x, k\.y, RUBBER\.scuff\)/.test(simSrcRB) &&
+            /Math\.max\(1, tierFor\(k\.charge\) \+ 2\)/.test(simSrcRB) &&
+            /rubber: new Map\(\), rubberDelta: \[\]/.test(simSrcRB))
+        check('index.jsx: RUBBER is imported and folded over the pristine asphalt with the tread law',
+            /SAND, RUBBER \} from '\.\/sim'/.test(idxSrcRB) &&
+            /RUBBER\.k \* d \* rutTexel\(tx0, \(key - tx0\) \/ TEX, d\)/.test(idxSrcRB) &&
+            /gndRubber !== g\.rubber/.test(idxSrcRB))
+        check('index.jsx: snapshot/restore carry the channel and the harness can census it',
+            /rubber: \[\.\.\.g\.rubber\]/.test(idxSrcRB) &&
+            /g\.rubber = new Map\(rubber \|\| \[\]\)/.test(idxSrcRB) &&
+            /rubber: \(\) => \{/.test(idxSrcRB))
+    }
+}
+
 // ---- #2388: the strata stand up — bake, shell and painter wiring ----------
 // The rock annulus must be GONE from the bake (it is geometry now); the
 // renderer must merge wall quads into the sprite far→near sort and project
@@ -2772,10 +2912,65 @@ if (process.argv.includes('--mutate')) {
             plant(IDXJS, idxSrc1696.replace('const f = 1 - 0.11 * d * rutTexel(tx0, (key - tx0) / TEX, d)', 'const f = 1 - 0.11 * d'))
             await diedSD('applyDeform is back to the flat tint (the tread wiring is gone)', async () => {
                 const src = readFileSync(IDXJS, 'utf8')
+                // pinned to the 0.11 sand-fold literal: #5776 added a second
+                // rutTexel fold (RUBBER.k) on the same texel queue, so the bare
+                // rutTexel(...) pattern would match the rubber line and let this
+                // mutant live.
                 check('#1718 tread-dead: applyDeform still folds the tread law into the tint',
-                    /rutTexel\(tx0, \(key - tx0\) \/ TEX, d\)/.test(src), 'flat tint restored')
+                    /const f = 1 - 0\.11 \* d \* rutTexel\(tx0, \(key - tx0\) \/ TEX, d\)/.test(src),
+                    'flat tint restored')
             })
         } finally { pull(IDXJS) }
+    }
+
+    // #5776 rubber mutants: (1) the carve call is dead — a held drift lays
+    // nothing on the road; (2) the road guard is inverted — rubber lands off
+    // the asphalt instead of on it. Each must die against a tier-law probe.
+    {
+        const simPathRB = fileURLToPath(SIM)
+        const simSrcRB = readFileSync(SIM, 'utf8')
+        const diedRB = async (label, run) => {
+            const before = R.fail
+            await run()
+            if (R.fail > before) console.log(`  MUTANT DIED — ${label}: the #5776 RUBBER gates are load-bearing`)
+            else console.log(`  MUTANT SURVIVED — ${label}: the #5776 RUBBER gates are BLIND`)
+        }
+        // the shared probe rig: the same corner-entry violet drift the gates use
+        const violetDrift = (mm) => {
+            selectCourse('sandbank')
+            const TS = Tmod.TRACK
+            let ci = 0; let ck = 0
+            for (let i = 0; i < TS.N; i++) { if (Math.abs(TS.pts[i].k) > ck) { ck = Math.abs(TS.pts[i].k); ci = i } }
+            const corner = TS.pts[(ci - 10 + TS.N) % TS.N]
+            const g = mm.makeGame(5)
+            g.phase = 'race'; g.count = 0; g.karts = [g.karts[0]]
+            const P = g.karts[0]
+            P.x = corner.x; P.y = corner.y; P.a = corner.a; P.idx = corner.i; P.hint = corner.i; P.v = 7
+            for (let i = 0; i < 120; i++) { P.charge = 110; mm.step(g, mm.decide(g)) }
+            return g
+        }
+        try {
+            plant(simPathRB, simSrcRB.replace('else if (k.driftT > 0) carveRubber(g, k)', 'else if (k.driftT > 0) void (k.driftT > 0)'))
+            await diedRB('the held drift lays no rubber (carveRubber deleted)', async () => {
+                const mm = await loadSim()
+                const g = violetDrift(mm)
+                check('#5776 carve-dead probe: a violet drift still lays rubber', g.rubber.size > 30, `size ${g.rubber.size}`)
+            })
+        } finally { pull(simPathRB) }
+        try {
+            plant(simPathRB, simSrcRB.replace("if (surfaceAt(wx0, wy0, -1).surf !== 'road') return", "if (surfaceAt(wx0, wy0, -1).surf === 'road') return"))
+            await diedRB('the road guard is inverted (rubber lands off the asphalt)', async () => {
+                const mm = await loadSim()
+                const g = violetDrift(mm)
+                const TEXn = Tmod.TEX; const TEXSn = Tmod.TEX_S
+                let onRoad = 0
+                for (const key of g.rubber.keys()) {
+                    const tx = key % TEXn; const ty = (key - tx) / TEXn
+                    if (Tmod.surfaceAt((tx + 0.5) / TEXSn, (ty + 0.5) / TEXSn, -1).surf === 'road') onRoad++
+                }
+                check('#5776 guard-inverted probe: rubber still lives on the road', onRoad > 30, `on-road ${onRoad} of ${g.rubber.size}`)
+            })
+        } finally { pull(simPathRB) }
     }
 
     // break the checkpoint gate in sim.js and demand the shortcut probe above

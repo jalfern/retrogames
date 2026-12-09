@@ -6,7 +6,7 @@ import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { containMap } from '../../utils/fitCanvas'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, LINK, rivalBoostFx, SAND } from './sim'
+import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, LINK, rivalBoostFx, SAND, RUBBER } from './sim'
 import { TRACK, SCENERY, TEX, TEX_S, COURSE, COURSES, selectCourse, surfaceAt, spriteFootShift, ELEV_SCREEN, sandSpray, rutTexel, bankAt } from './track.js'
 import { selectorGeom, selectorHit, previewBox, cupBadgeGeom, cupBadgeHit } from './selector.js'
 import { CUP, CUP_RACES, makeCup, tally, standings, leaderName, cupDone } from './cup.js'
@@ -166,6 +166,7 @@ export default function CometDrift() {
         let gnd = null
         let gnd0 = null // #1696: the pristine bake — fresh races heal back to it
         let gndMarks = null // the marks Map currently painted into gnd
+        let gndRubber = null // #5776: the rubber Map currently painted into gnd
         let OUT_C = 0
         let FAR_C = 0
         let NEAR_C = 0
@@ -209,8 +210,10 @@ export default function CometDrift() {
         // identity) heals the whole bake flat, so every race starts on smooth
         // sand. The sim never reads any of this back — physics untouched.
         const applyDeform = () => {
-            if (gndMarks !== g.marks) { gnd.set(gnd0); gndMarks = g.marks }
-            if (!g.markDelta.length) return
+            if (gndMarks !== g.marks || gndRubber !== g.rubber) {
+                gnd.set(gnd0); gndMarks = g.marks; gndRubber = g.rubber
+            }
+            if (!g.markDelta.length && !(g.rubberDelta && g.rubberDelta.length)) return
             for (const [key, d] of g.markDelta) {
                 const c = gnd0[key]
                 // #1718 cliff chips: the decal depth range (>= crack) is a
@@ -238,6 +241,24 @@ export default function CometDrift() {
                 gnd[key] = 0xff000000 | (b << 16) | (gg << 8) | r
             }
             g.markDelta.length = 0
+            // #5776: the road remembers the drift ladder — rubber folds over
+            // the PRISTINE asphalt with the same tread law (rutTexel dashes at
+            // depth >=2 keep the mean exact: RUBBER.k per step). Rubber texels
+            // are road-only by construction, so this never touches a sand rut;
+            // it never heals — the road keeps the race, a fresh game heals it
+            // flat with the bake above.
+            if (g.rubberDelta && g.rubberDelta.length) {
+                for (const [key, d] of g.rubberDelta) {
+                    const c = gnd0[key]
+                    const tx0 = key % TEX
+                    const f = 1 - RUBBER.k * d * rutTexel(tx0, (key - tx0) / TEX, d)
+                    const r = Math.max(0, Math.min(255, Math.round((c & 255) * f)))
+                    const gg = Math.max(0, Math.min(255, Math.round(((c >> 8) & 255) * f)))
+                    const b = Math.max(0, Math.min(255, Math.round(((c >> 16) & 255) * f)))
+                    gnd[key] = 0xff000000 | (b << 16) | (gg << 8) | r
+                }
+                g.rubberDelta.length = 0
+            }
         }
         const keys = keysRef.current
         const st = { screen: 'attract', endT: 0, plan: true }
@@ -1521,6 +1542,12 @@ export default function CometDrift() {
                 for (const v of g.marks.values()) hist[v] = (hist[v] || 0) + 1
                 return { size: g.marks.size, hist, delta: g.markDelta.length }
             },
+            // #5776 rubber probe: the road-only twin's census
+            rubber: () => {
+                const hist = {}
+                for (const v of g.rubber.values()) hist[v] = (hist[v] || 0) + 1
+                return { size: g.rubber.size, hist, delta: g.rubberDelta ? g.rubberDelta.length : 0 }
+            },
             // baked-texel peek: [pristine, painted] ABGR words for a texel key —
             // the proof compares what the renderer folded into the bake
             gndPeek: (k) => [gnd0[k] >>> 0, gnd[k] >>> 0],
@@ -1563,14 +1590,16 @@ export default function CometDrift() {
                 }
             },
             canvas: () => canvas,
-            // #1637-b13: g holds Maps (marks/markAge, #1696) — raw JSON would
-            // silently empty them and the restore hash would lie (#391/381).
-            // Serialize the Maps as entry pairs and rebuild them on restore.
-            snapshot: () => JSON.parse(JSON.stringify({ ...g, marks: [...g.marks], markAge: [...g.markAge] })),
+            // #1637-b13: g holds Maps (marks/markAge, #1696; rubber, #5776) —
+            // raw JSON would silently empty them and the restore hash would lie
+            // (#391/381). Serialize the Maps as entry pairs and rebuild them on
+            // restore.
+            snapshot: () => JSON.parse(JSON.stringify({ ...g, marks: [...g.marks], markAge: [...g.markAge], rubber: [...g.rubber] })),
             restore: (s) => {
-                const { marks, markAge, ...rest } = s
+                const { marks, markAge, rubber, ...rest } = s
                 Object.assign(g, rest)
                 g.marks = new Map(marks); g.markAge = new Map(markAge)
+                g.rubber = new Map(rubber || []) // a JSON-poor snapshot (#391) adopts smooth asphalt
             },
         })
 

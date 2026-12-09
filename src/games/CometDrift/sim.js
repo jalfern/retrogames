@@ -110,6 +110,26 @@ export const SAND = {
     healT: 180, sweep: 30, // #1702: a cell ages one depth step every ~healT ticks
 }
 
+// #5776 (#5769 item 1): the ROAD remembers the drift ladder. RUBBER is the
+// inverse channel of SAND: markCell rejects every road texel, markRubberCell
+// accepts ONLY road texels — the two can never share a cell, judged at the
+// texel's own centre against the global nearest line (the #1696 law by
+// construction). What lays it is the SLIDE, not the roll: every kart runs on
+// the road all lap, so rolling rubber would grey the whole course uniformly
+// and destroy the signature — a held drift lays rubber one step deeper per
+// ladder tier (runt 1, blue 2, violet 3, gold 4), a spin drags one scuff, and
+// hottest-pass-wins (max, never adds) means a blue pass can never churn over
+// a gold line's memory. Rubber does NOT heal (#1702's flow is the dune's
+// law); a fresh game starts on smooth asphalt. Presentation-derived like
+// SAND: rng-free, tick-driven, no physics number reads it back, and
+// `stateHash` never mixes it — the seed pins keep their meaning.
+export const RUBBER = {
+    scuff: 1, // a spin on asphalt drags one body-width scuff
+    k: 0.16, // renderer: mean darkening per depth step (rutTexel keeps the mean exact)
+    minV: 1, // a crawling kart paints nothing
+    wheelBase: 14, trackW: 8, // world px: the same rear-wheel contacts SAND uses
+}
+
 // #1702 in-race self-heal: dune sand flows. A 4-lap race must not still carry
 // lap one's ruts at full strength, and a fresh line has to read brighter than
 // the established racing line. Every SAND.sweep ticks, each cell whose LAST
@@ -172,6 +192,41 @@ function carveWheels(g, k, hot) {
     for (const s of [-1, 1]) {
         markCell(g, bx + px * s * SAND.trackW, by + py * s * SAND.trackW, d)
         markCell(g, bx + px * s * SAND.lipOff, by + py * s * SAND.lipOff, SAND.lip)
+    }
+}
+
+// #5776: the road-only twin of markCell — the sand guard's exact inverse.
+// A JSON-poor restore (#391) adopts a fresh Map rather than die on a missing
+// .get, like the sand channel. Exported so cometcheck can gate the hottest-
+// pass-wins law at the unit level (the same pose twice is the only way to
+// guarantee the re-pass lands on the same texel).
+export function markRubberCell(g, wx, wy, d) {
+    const tx = Math.round(wx * TEX_S); const ty = Math.round(wy * TEX_S)
+    if (tx < 0 || ty < 0 || tx >= TEX || ty >= TEX) return
+    // rubber never churns the sand: a texel takes rubber only if its OWN
+    // centre sits on the road (the kerb and the apron stay clean).
+    const wx0 = (tx + 0.5) / TEX_S; const wy0 = (ty + 0.5) / TEX_S
+    if (surfaceAt(wx0, wy0, -1).surf !== 'road') return
+    const key = ty * TEX + tx
+    if (!(g.rubber instanceof Map)) g.rubber = new Map()
+    if (!Array.isArray(g.rubberDelta)) g.rubberDelta = []
+    const prev = g.rubber.get(key)
+    // hottest pass wins — rubber only ever darkens, never lightens
+    const best = Math.max(prev ?? 0, d)
+    if (best === prev) return
+    g.rubber.set(key, best)
+    g.rubberDelta.push([key, best])
+}
+
+// the two rear-wheel contacts of a held drift, at the kart's CURRENT pose —
+// one depth step deeper per ladder tier (runt 1, blue 2, violet 3, gold 4)
+function carveRubber(g, k) {
+    const ca = Math.cos(k.a); const sa = Math.sin(k.a)
+    const bx = k.x - ca * RUBBER.wheelBase; const by = k.y - sa * RUBBER.wheelBase
+    const px = -sa; const py = ca
+    const d = Math.max(1, tierFor(k.charge) + 2)
+    for (const s of [-1, 1]) {
+        markRubberCell(g, bx + px * s * RUBBER.trackW, by + py * s * RUBBER.trackW, d)
     }
 }
 
@@ -367,6 +422,9 @@ export function makeGame(seed = 0) {
         // + the cells that changed this tick. Presentation-derived state only:
         // no physics number reads it, and stateHash never mixes it.
         marks: new Map(), markDelta: [], markAge: new Map(),
+        // #5776 rubber: the road-only twin (held drifts + spin scuffs). It
+        // never heals and never shares a texel with `marks`.
+        rubber: new Map(), rubberDelta: [],
     }
     for (const k of g.karts) k.goT = Math.floor(rnd(g) * 7)
     return g
@@ -582,6 +640,13 @@ function drive(g, k, inp) {
     if (k.v > SAND.minV && k.offroad && k.surf === 'sand') {
         if (k.spinT > 0) markCell(g, k.x, k.y, SAND.roll)
         else carveWheels(g, k, k.driftT > 0)
+    } else if (k.v > RUBBER.minV && k.surf === 'road') {
+        // #5776: the road remembers the drift ladder — a held slide lays
+        // rubber one step deeper per tier, a spin drags one scuff. Rolling
+        // tyres lay nothing (the whole field runs on the road all lap; roll
+        // rubber would grey it uniformly and erase the signature).
+        if (k.spinT > 0) markRubberCell(g, k.x, k.y, RUBBER.scuff)
+        else if (k.driftT > 0) carveRubber(g, k)
     }
     k.anim++
 }
@@ -775,6 +840,7 @@ function kartBump(g) {
 export function step(g, inp) {
     g.tick++
     g.markDelta.length = 0
+    if (g.rubberDelta) g.rubberDelta.length = 0 // #5776: drains on the same beat; a JSON-poor restore (#391) may lack it
     if (g.zigHintT > 0) g.zigHintT--
     if (g.end) return
     if (g.tick % SAND.sweep === 0) healSweep(g) // #1702: the sand flows during the race
