@@ -250,6 +250,18 @@ export const DRIFT_PLAN = {
     chain: 2.4,
     hold: 170,
     kBend: 1 / 2200,
+    // #5758 chain ambition: the skill floor of a rival that HUNTS the LINK
+    // chain while its boost is live (BLAZE 0.86, DUSTY 0.845 — the front
+    // markers), and the tier cap such a rival aims for mid-window: violet —
+    // the highest tier a re-seat can actually pay inside one boost life
+    // (gold needs ~112 charge-ticks; a violet link lives ~88–111). The
+    // charge below TIERS[0].t is never dumped: the rival bridges it to the
+    // next corner with the #517 tap-tap and pays there instead (brain()'s
+    // never-dump clause). Gold stays the not-chaining corner ambition, so
+    // the #1687 gold gradient rides the back markers and the open-window
+    // front alike.
+    chainSkill: 0.84,
+    chainTarget: 1,
     skillIdx: (skill) => (skill >= 0.84 ? 2 : skill >= 0.81 ? 1 : 0),
     // #1690 corner-reactive ambition: the brake-horizon curvature decides what
     // is drivable HERE — a bend (r < 2600) feeds one tier ABOVE the kart's
@@ -677,9 +689,32 @@ function brain(g, k, skill, driftSmart) {
         } else {
             // #1690: the target reads the corner actually in the brake
             // window — hairpins invite gold, sweepers pay blue onto the exit.
-            const hungry = k.charge < TIERS[DRIFT_PLAN.targetIdx(skill, kmax)].t
+            // #5758 chain ambition: while a boost is live, front-of-pack skill
+            // hunts the LINK chain — the tier target caps at violet (the top
+            // tier a re-seat can pay inside the boost life), and a charge too
+            // small to bank yet is HELD on-road instead of dumped. The human
+            // could already chain; the field never aimed.
+            const chaining = k.boostT > 0 && skill >= DRIFT_PLAN.chainSkill
+            const tIdx = chaining
+                ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
+                : DRIFT_PLAN.targetIdx(skill, kmax)
+            const hungry = k.charge < TIERS[tIdx].t
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
             inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
+            // #5758: never dump a small charge while chaining — hold the runt
+            // drift across the straight to the next corner (the charge only
+            // grows, it never resets). A drift with zero steering dies in the
+            // 9-tick grace, so the bridge taps the steer the #517 way — the
+            // zigzag a player uses to keep a drift alive down a straight. The
+            // phase rides driftT so the field doesn't wiggle in unison.
+            if (!inp.drift && chaining && onRoad && k.driftT < DRIFT_PLAN.hold && k.charge < TIERS[0].t) {
+                inp.drift = true
+                if (!inp.l && !inp.r) {
+                    const tap = (k.driftT >> 2) & 1
+                    inp.l = tap === 1
+                    inp.r = tap === 0
+                }
+            }
         }
     }
     return inp
