@@ -886,6 +886,49 @@ export function buildSecretHint(scene) {
     return { sprite }
 }
 
+// ── #5697 slice 170 — THE FINALE'S MONUMENT: the plaza's answer to the top ──
+// A gold crown hovering over the open plaza — ring, three spikes, one gem —
+// turning slow. Until the ladder is done it stays dim (steel-gold, no light):
+// the park keeps its promise out of sight. Once the done bit is set it
+// IGNITES: gold emissive beating, a warm PointLight over the plaza, and a
+// column of light down to the deck. "This is the top", read from the attract
+// orbit in five seconds (ART.md's bar). Pure dressing: no physics, no
+// scoring, no park.js footprint — the height field never sees it.
+export const CROWN_POS = { x: 2, y: 5.6, z: -8 }   // open plaza: clear of the plaza rail (x −14…−4), the trench lip (4, 3.2) and the drop-in face (z < −17)
+export function buildCrownMonument(scene) {
+    const gold = new THREE.MeshStandardMaterial({ color: 0x8a6d1f, roughness: 0.35, metalness: 0.7 })
+    const g = new THREE.Group()
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.16, 10, 28), gold)
+    ring.rotation.x = Math.PI / 2
+    g.add(ring)
+    for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 8), gold)
+        spike.position.set(Math.cos(a) * 0.85, 0.5, Math.sin(a) * 0.85)
+        g.add(spike)
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), gold)
+        tip.position.set(Math.cos(a) * 0.85, 0.98, Math.sin(a) * 0.85)
+        g.add(tip)
+    }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), gold)
+    gem.position.y = 0.15
+    g.add(gem)
+    g.position.set(CROWN_POS.x, CROWN_POS.y, CROWN_POS.z)
+    scene.add(g)
+    const light = new THREE.PointLight(0xffd700, 0, 30)
+    light.position.set(CROWN_POS.x, CROWN_POS.y + 0.4, CROWN_POS.z)
+    scene.add(light)
+    // the column: an open additive cylinder from the deck to the crown —
+    // opacity is the ignite clock, so dim state costs nothing on screen.
+    const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.5, 1.2, CROWN_POS.y, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    )
+    beam.position.set(CROWN_POS.x, CROWN_POS.y / 2, CROWN_POS.z)
+    scene.add(beam)
+    return { g, gold, light, beam, gem }
+}
+
 // ── the skater rig ────────────────────────────────────────────────────────
 export function buildSkater(scene) {
     const g = new THREE.Group()
@@ -1732,8 +1775,13 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
 // Radial pickup burst (#3233) — gems vanish, sparks fly outward in every
 // direction instead of one direction. n particles, each with its own random
 // horizontal heading; the pool wraps, so bursts never run dry.
-export function burst(p, x, y, z, n = 16) {
+// #5697 slice 170 — the burst takes a color like emit() always did: the
+// crown ceremony throws its gold through the same pool, and a silent caller
+// keeps the pool's own base hue exactly as before (byte-identical pickups).
+export function burst(p, x, y, z, n = 16, color) {
+    const col = color === undefined ? p.base : _sparkCol.set(color)
     for (let k = 0; k < n; k++) {
+        const idx = p.head
         const it = p.pool[p.head]
         p.head = (p.head + 1) % p.pool.length
         const a = Math.random() * Math.PI * 2
@@ -1743,7 +1791,10 @@ export function burst(p, x, y, z, n = 16) {
         it.vx = Math.cos(a) * sp
         it.vy = 2.2 + Math.random() * 2.4
         it.vz = Math.sin(a) * sp
+        const j = 0.8 + Math.random() * 0.4
+        p.cols.setXYZ(idx, col.r * j, col.g * j, col.b * j)
     }
+    p.cols.needsUpdate = true
 }
 
 export function emit(p, x, y, z, dirX, dirZ, power, color) {

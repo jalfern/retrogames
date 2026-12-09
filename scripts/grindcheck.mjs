@@ -3345,6 +3345,40 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:') || e === 'spot:line'))
     }
 
+    // #5697 — RUNG-5 CLOCKED WITNESS (#5680's evidence, generous by design):
+    // the planner bot rides an honest opening stretch on the WORLD clock —
+    // no teleports, real physics, real bails if it earns them — then the
+    // card's three gates close on the real sim gates through the SK drivers.
+    // The witness names what the 70s capstone costs: the honest stretch eats
+    // real clock, the drivers eat the rest, and the crown still lands with
+    // time to spare. Whether a HUMAN can land flow ×2 + grab ×2 + the
+    // sentence inside 70s is the FEEL question #5680 owns (default: keep) —
+    // this is the evidence behind that answer.
+    {
+        const t = SK(5, { sw: true })
+        const bot = makeBot()
+        const clock0 = t.s.timeLeft
+        const x0 = t.s.x, z0 = t.s.z
+        let k = 0
+        while (k++ < 20 * 60 && t.s.timeLeft > clock0 - 10 && t.s.phase === 'play') {
+            step(t.s, botPad(stateOf(t.s), bot))
+        }
+        const honest = clock0 - t.s.timeLeft
+        const moved = Math.hypot(t.s.x - x0, t.s.z - z0)
+        ok('#5697 witness: the planner bot\u2019s honest opening stretch rides the world clock — 10 s of real physics, no teleports',
+            honest > 9.5 && moved > 2 && t.s.phase === 'play',
+            `spent=${honest.toFixed(1)}s moved=${moved.toFixed(1)}m phase=${t.s.phase}`)
+        const firedSentence = t.sentence()
+        const rev1 = t.flow(); const rev2 = t.flow()
+        const grab1 = t.grab(); const grab2 = t.grab()
+        let g = 0; while (g++ < 24 && t.s.chal < 3) t.fly()
+        const left = t.s.timeLeft
+        ok('#5697 witness: THE FINAL CARD crowns inside the 70 s — stage:5:clear with timeLeft > 0 (#5680\u2019s evidence: the generous line lands flow ×2 + grab ×2 + the sentence, and names the cost)',
+            firedSentence && rev1 && rev2 && grab1 && grab2 &&
+            t.stageEv().join(',') === 'stage:5:clear' && t.s.stageClear && t.s.chal === 3 && left > 0,
+            `honest=${honest.toFixed(1)}s left=${left.toFixed(1)}s sentence=${firedSentence} rev=${rev1}/${rev2} grab=${grab1}/${grab2}`)
+    }
+
     // Free skate holds the plaza for itself on every rung (the tour is run money).
     {
         const s = makeGame(5, 'free', 1); s.phase = 'play'
