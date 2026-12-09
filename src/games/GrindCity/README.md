@@ -9985,3 +9985,64 @@ while staying far below the scale where a ribbon would read as floating; the
 splat-on-top. The dimensions are SINGLE-SOURCED — one call site,
 `trailRibbon(rail, 1.15, 0.04)` — and a grindcheck pin (slice-167 block)
 turns red first on any re-tune.
+
+## Slice 168 — THE FINAL CARD (#3941)
+
+(Numbering note: this rung was drafted as "slice 167" in parallel with the
+HUD streak field, which main merged first as 167 (#5677). The capstone takes
+the next free number, 168; nothing in the code or harness keyed on the
+number.)
+
+The ladder's capstone. Six rungs now: THE FINAL CARD (70s, THE SENTENCE
+CLOSES IT — flow, steel, the line itself) crowns the descent with the card
+the grammar itself teaches — flow ×2, steel ×2, and slice 21's SPOT LINE,
+the genre's own sentence. The clock keeps descending (120/110/100/90/80 →
+70): the descent is the ladder's identity, and 5 commits in 70s is sparser
+than OVERTIME's 9 in 80s — the card, not the clock, is the difficulty.
+Whether the 70s is kind is a feel call, Jon's gate (#5680; the default is
+what ships). Zero new sim state: the three gates read counters and flags
+the sim already keeps (revCount, railGrabCnt, spotDone — slice 21's own
+once-per-run flag, the first gate that reads a FLAG, not a tally), so RUN_V
+stays 12 and the pack, replay wire and hash are frozen by construction.
+index.jsx stays untouched — the lobby picker, unlock chain and stage chip
+are generic over `STAGES.length` (slice 166 proved that path; the sixth
+rung rides it without one line changing).
+
+- **THE CARD.** DOUBLE FLOW · 2 REVERTS (1200) → DOUBLE STEEL · 2 RAIL
+  GRABS (1600) → THE SENTENCE · SPOT LINE (2000). The crown stays 1500 raw;
+  the bonuses stay RAW outside pay() (slice 3's law, re-proved at the
+  capstone by the same sequential shape).
+- **THE SENTENCE GATE.** cardLine reads `spotDone` — grind a spot rail →
+  land out → manual, all in one live chain, once per run. The no-trap law
+  holds for the flag too: the sentence banks while FLOW ×2 is open and
+  closes nothing until SPOT LINE's turn; spotDone never resets mid-run, so
+  the banked sentence survives bails like every banked counter.
+- **Harness:** the stage laws re-anchor (six stages, the 70 pinned, junk
+  `5` joins the valid rungs so `6` takes the clamp list, stage-5's stamp
+  pinned at 70s, the stage-0-is-the-tour pin stays byte-identical) and the
+  capstone proof joins: SK grows a `sentence` driver — slice 21's own
+  phase machine (roll the stairs → ollie into the pad rail → ride it out →
+  land → manual), the drive that proved the sentence seed-invariant — and
+  THE FINAL CARD banks the sentence behind the open FLOW ×2 (nothing
+  closes), then flow ×2 → `chal:0:1200`, grab ×2 → `chal:1:1600`, and the
+  banked sentence pays the moment SPOT LINE opens → `chal:2:2000` + crown
+  + `stage:5:clear`, crowning once (the sentence never re-fires). The chip
+  pin grows (THE FINAL CARD opens on FLOW ×2 0/2). Mutants `stage` and
+  `tour` still go red (9 and 11 failures) — and the tour mutant's spotDone
+  reset makes the sentence re-fire, which the crowns-once proof names.
+- **park() sheds the manual grace.** #4080's MANUAL_GRACE (0.22s of
+  landing grace) swallows the next verb's A-edge — an edge inside it starts
+  a manual, never the ollie. RUSH HOUR's last grab was silently failing
+  and passing only through its banked counter; park() now sheds manualT
+  like it sheds the spell's half-time, so every driver starts neutral after
+  any landing. The full suite stays green (1105) and both mutants stay
+  caught.
+
+**Honest gaps left.** The browser stagesc leg still replays rungs 1-2 only
+(slice 166's remainder — replay-script work; the sim-side proofs are
+deterministic and the UI path is generic over STAGES.length). The
+planner-bot witness still proves winnability on rung 0 — whether a human
+can land flow ×2 + grab ×2 + the full sentence inside 70s is the FEEL
+question #5680 owns; the harness proves the verbs close, not that the clock
+is kind. And the rung ships with the existing stage-chip / lobby text only
+— no new art or audio (the polish pass, #5668, owns that surface).
