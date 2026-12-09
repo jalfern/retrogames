@@ -23,7 +23,15 @@ import { RAILS, railLen, railClosest } from './park.js'
 export const POLISH_LIFT = 0.004   // the strip floats just above the steel (single source: art.js)
 export const POLISH_SAT = 0.9      // alpha saturates below white — polished steel still reads as steel
 export const POLISH_A = 0.20       // alpha per pass; a line ground ~5 times reads as a mirror
-export const POLISH_SEG = 0.25     // one polish ring per 0.25 m of rail
+// #3941 slice 174 — THE STROKE IS ONE LINE: the decimeter. 0.25 m cells held
+// their tip still at the park's fastest stride (RUN_V 12 × dt 1/60 = 0.2 m —
+// smaller than a cell, so some ticks advanced no ring) and ramped every wear
+// boundary across a quarter metre. At 0.1 m the ring under the board advances
+// exactly 2 per tick at that stride: the tip tracks the board every tick, wear
+// edges are hairlines, and a stall's freeze mark is a decimetre dot, not a
+// quarter-metre band (slice 173's own gap sharpened). The mesh budget stays
+// trivial: 281 rings × 5 arc points on the longest rail.
+export const POLISH_SEG = 0.1      // one polish ring per 0.1 m of rail
 
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {

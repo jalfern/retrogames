@@ -113,7 +113,8 @@ if (MUTI > -1 && !MUT) {
         'fin',
         'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk',
         'polishjump', 'polishsat', 'polishlatch', 'polishnoreset',
-        'stallnomark', 'stallburn', 'stallarm', 'stallfeed']
+        'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
+        'segcoarse', 'segskip']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18851,15 +18852,16 @@ const WORDS62 = {
     // mutants' deltas are ≥0.2 (a dropped stamp) or unbounded (no clamp)
     const near = (v, t) => Math.abs(v - t) < 1e-6
 
-    ok('#3941 slice 172 segment law — a grind polishes the rings UNDER the line and nothing else: latching at t=0.3 and riding to t=0.7 at 0.2 m ticks brightens every ring the board passed (each exactly one stamp — position-honest, no bright endpoints), the rings before the latch and after the exit stay factory, the OTHER rails stay pristine, and a stale anchor on another rail can only re-anchor — never paint a jump between disconnected states (polishjump drops the ri guard — this law is what dies)',
+    ok('#3941 slice 172 segment law — a grind polishes the rings UNDER the line and nothing else: latching at t=0.3 and riding to t=0.7 at 0.2 m ticks brightens every ring the board passed (each exactly one stamp — position-honest, no bright endpoints), the rings before the latch and after the exit stay factory, the OTHER rails stay pristine, and a stale anchor on another rail can only re-anchor — never paint a jump between disconnected states (polishjump drops the ri guard — this law is what dies). Slice 174: the exit probe reads the ring under the board at the LAST RIDDEN TICK, not at the nominal t=0.7 — at decimeter resolution the 0.2 m tick grid no longer aligns with ring(0.7) (the last tick sits at 0.69033, ring 89; ring 90\'s cell starts at 0.6938 and the board\'s centre never entered it — the mark ends where the board last WAS, position-honest)',
         (() => {
             const p1 = P172.makePolish()
             P172.polishFromEvents(p1, ['grind:start'], { x: at(0.3).x, z: at(0.3).z, rail: 2 })
-            for (let t = 0.3 + STEP172; t <= 0.7 + 1e-9; t += STEP172) P172.polishFromEvents(p1, [], { x: at(t).x, z: at(t).z, rail: 2 })
+            let last = at(0.3)
+            for (let t = 0.3 + STEP172; t <= 0.7 + 1e-9; t += STEP172) { last = at(t); P172.polishFromEvents(p1, [], { x: last.x, z: last.z, rail: 2 }) }
             P172.polishFromEvents(p1, ['grind:end'], { x: at(0.7).x, z: at(0.7).z, rail: null })
             const r0 = P172.polishRing(PLAZA, at(0.3).x, at(0.3).z)
             const rM = P172.polishRing(PLAZA, at(0.5).x, at(0.5).z)
-            const r1 = P172.polishRing(PLAZA, at(0.7).x, at(0.7).z)
+            const r1 = P172.polishRing(PLAZA, last.x, last.z)
             const rBefore = P172.polishRing(PLAZA, at(0.1).x, at(0.1).z)
             const rAfter = P172.polishRing(PLAZA, at(0.9).x, at(0.9).z)
             const ride = p1.alpha[2][r0] > 0 && near(p1.alpha[2][rM], P172.POLISH_A) && p1.alpha[2][r1] > 0
@@ -18975,7 +18977,8 @@ const WORDS62 = {
             .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
     const n173 = (s, x) => s.split(x).length - 1
     // the plaza rail (ri 2) again — same test bed as slice 172, (-14,-6) →
-    // (-4,2), 12.8 m, 53 rings; a stall is a POINT law, so no tick stride here
+    // (-4,2), 12.8 m, 130 rings at slice 174's decimeter (53 at slice 172's
+    // 0.25 m); a stall is a POINT law, so no tick stride here
     const PLAZA173 = RAILS[2]
     const L173 = Math.hypot(PLAZA173.bx - PLAZA173.ax, PLAZA173.bz - PLAZA173.az)
     const at173 = (t) => railAt(PLAZA173, t)
@@ -19053,6 +19056,83 @@ const WORDS62 = {
         && !/polishFromEvents|polishReset|makePolish|POLISH_|stallRail/.test(simRaw173)
         && n173(polishRaw173, "import { RAILS, railLen, railClosest } from './park.js'") === 1
         && !/from 'three'/.test(polishRaw173))
+}
+
+// ── #3941 slice 174 — THE STROKE IS ONE LINE: decimeter resolution ───────────
+// Slice 172's honest gap, the resolution half: POLISH_SEG 0.25 m cells held
+// their tip still at the park's fastest stride (RUN_V 12 × dt 1/60 = 0.2 m —
+// smaller than a cell, so some ticks advanced no ring and the stroke's leading
+// edge chunked while the board moved), ramped every wear boundary across a
+// quarter metre, and banded the 28 m rails into a row of cells. At 0.1 m the
+// ring under the board advances exactly 2 per tick at that stride: the tip
+// tracks the board every tick, wear edges are hairlines, and a stall's freeze
+// mark is a decimetre dot — slice 173's own gap ("one ring per freeze", where
+// the ring was a quarter-metre band) sharpened. The slice-172/173 laws are
+// resolution-relative and stand as-is; the one probe that grew up is 172's
+// exit check (the 0.2 m tick grid no longer aligns with ring(0.7) — it reads
+// the LAST RIDDEN TICK's ring, where the board's centre actually was).
+// MUT=segcoarse puts SEG back to 0.25, segskip makes the segment loop stamp
+// alternate rings only — each law below is what dies.
+{
+    const polishRaw174 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const polishMut174 = MUT === 'segcoarse'
+        ? polishRaw174.replace('export const POLISH_SEG = 0.1', 'export const POLISH_SEG = 0.25')
+        : MUT === 'segskip'
+            ? polishRaw174.replace('if (ring > a) { for (let k = a + 1; k <= ring; k++) if (stampRing(p, ri, k, POLISH_A)) hit = true }',
+                'if (ring > a) { for (let k = a + 1; k <= ring; k++) if (k % 2 === 0 && stampRing(p, ri, k, POLISH_A)) hit = true }')
+            : polishRaw174
+    const P174 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut174
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const near174 = (v, t) => Math.abs(v - t) < 1e-6
+    // the longest steel: the deckedge (ri 0), (-8,-29.5) → (20,-29.5), 28 m —
+    // the rail slice 172's gap named ("very long rails"), and the park's own
+    // fastest stride: RUN_V 12 × dt 1/60 = 0.2 m per tick
+    const DECK = RAILS[0]
+    const L174 = Math.hypot(DECK.bx - DECK.ax, DECK.bz - DECK.az)
+    const at174 = (t) => railAt(DECK, t)
+    const STRIDE174 = RUN_V * dt
+
+    ok('#3941 slice 174 even-tip law — at the park\'s own fastest stride the stroke\'s tip moves EVERY tick: riding the 28 m deckedge from t=0.05 to t=0.95 in 0.2 m ticks (RUN_V 12) advances the anchor by ≥ 1 ring on every single tick (0.2/0.1 = 2 rings per tick — no holds, the leading edge tracks the board), and every ring the board passed carries exactly one POLISH_A stamp with the rail factory everywhere else (one stroke, not a row of cells — segcoarse puts SEG back to 0.25 and the tip holds on some ticks, segskip stamps alternate rings only and the stroke breaks into bands — this law is what dies for both)',
+        (() => {
+            const p1 = P174.makePolish()
+            const stepT = STRIDE174 / L174
+            P174.polishFromEvents(p1, ['grind:start'], { x: at174(0.05).x, z: at174(0.05).z, rail: 0 })
+            let holds = 0
+            let prev = p1.last.ring
+            let last = at174(0.05)
+            for (let t = 0.05 + stepT; t <= 0.95 + 1e-9; t += stepT) {
+                last = at174(t)
+                P174.polishFromEvents(p1, [], { x: last.x, z: last.z, rail: 0 })
+                if (p1.last.ring - prev < 1) holds++
+                prev = p1.last.ring
+            }
+            const r0 = P174.polishRing(DECK, at174(0.05).x, at174(0.05).z)
+            const rN = P174.polishRing(DECK, last.x, last.z)
+            let span = true
+            for (let k = 0; k < p1.alpha[0].length; k++) {
+                const v = p1.alpha[0][k]
+                if (k >= r0 && k <= rN) { if (!near174(v, P174.POLISH_A)) span = false }
+                else if (v !== 0) span = false
+            }
+            return holds === 0 && span && rN > r0
+        })())
+
+    ok('#3941 slice 174 decimeter law — the strip\'s resolution is the decimeter and the mesh budget is law: POLISH_SEG is 0.1, polishRings single-sources the count on EVERY rail (max(2, ceil(len/SEG)+1) — the art layer reads the same source), the longest rail\'s ring count is pinned (281 rings × 5 arc points — bounded, no growth by accident), and the whole park\'s ring total stays under 1400 (the blit\'s cost is law, not luck)',
+        P174.POLISH_SEG === 0.1
+        && RAILS.every((r) => P174.polishRings(r) === Math.max(2, Math.ceil(Math.hypot(r.bx - r.ax, r.bz - r.az) / 0.1) + 1))
+        && P174.polishRings(DECK) === 281
+        && RAILS.reduce((n, r) => n + P174.polishRings(r), 0) <= 1400)
+
+    ok('#3941 slice 174 freeze-dot law — one stall\'s mark is a decimetre dot, not a quarter-metre band: a single stall on the 28 m deckedge paints exactly ONE ring, and that ring\'s cell width — the mark\'s width in metres — is ≤ 0.1 m (slice 173\'s own gap sharpened: the freeze remembers a point; segcoarse widens the dot back to a 0.25 m band — this law is what dies)',
+        (() => {
+            const p2 = P174.makePolish()
+            P174.polishFromEvents(p2, ['stall'], { x: at174(0.5).x, z: at174(0.5).z, rail: null, stallRail: 0 })
+            const painted = []
+            p2.alpha[0].forEach((v, k) => { if (v > 0) painted.push(k) })
+            const cellM = L174 / (p2.alpha[0].length - 1)   // metres per ring on this rail
+            return painted.length === 1 && painted.length * cellM <= 0.1 + 1e-9
+        })())
 }
 
 if (MUT) {
