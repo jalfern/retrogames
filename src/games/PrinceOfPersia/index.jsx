@@ -480,7 +480,7 @@ const PrinceOfPersiaGame = () => {
     return (
         <div className="fixed inset-0 bg-black flex items-center justify-center p-4" style={{ left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={containerRef} className="relative w-full max-w-[640px] aspect-[10/11] border-2 border-neutral-800 rounded-lg overflow-hidden shadow-2xl shadow-neutral-900 bg-black">
-                <canvas ref={canvasRef} className="block w-full h-full" tabIndex={0} />
+                <canvas ref={canvasRef} className="block w-full h-full outline-none" tabIndex={0} />
                 {paused && <PauseOverlay game={GAMES.find((game) => game.label === 'PRINCE OF PERSIA')} onResume={handleResume} />}
                 {/* #1637 WATCH — the proven pilot runs the hour; any input takes over. */}
                 {watching && (
