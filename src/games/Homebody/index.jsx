@@ -1802,14 +1802,14 @@ const HomebodyGame = () => {
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/45 flex flex-col items-center justify-end pb-24 text-center px-6 pointer-events-none">
                     {/* #4497 item 3: the 8/22px black bloom smeared onto the subtitle — the hard teal offset alone is the house style */}
                     <h1 className="text-5xl font-black mb-2 tracking-wide" style={{ color: '#ffd24a', textShadow: '3px 3px 0 #2c5aa0' }}>HOMEBODY</h1>
-                    <p className="font-mono text-[11px] text-sky-100/70 mb-4 tracking-widest">A LITTLE SUBURBAN LIFE SIM</p>
+                    <p className="font-mono text-[12px] text-sky-100/70 mb-4 tracking-widest">A LITTLE SUBURBAN LIFE SIM</p>
                     {/* #4489 watch-in-flow — the pill rides the copy stack: a
                         24%-of-bottom float over a variable-height stack crossed
                         the subtitle and the marquee (ART.md #6). */}
                     {screen === 'attract' && <AttractWatchButton className="mb-4" />}
                     <AttractMessage className="mb-4 text-amber-50/85" messages={MESSAGES} onIndex={(i) => { marqueeIx.current = i }} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
-                    <p className="font-mono text-[11px] font-bold tracking-widest text-amber-100/60 mt-3">{WATCH_ATTRACT_HINT}</p>
+                    <p className="font-mono text-[12px] font-bold tracking-widest text-amber-100/60 mt-3">{WATCH_ATTRACT_HINT}</p>
                 </div>
             )}
 
