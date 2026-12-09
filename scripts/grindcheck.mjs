@@ -3033,19 +3033,21 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
-// Five rungs on ONE plaza (slice 166 grew three to five): stage 0 is the
+// Six rungs on ONE plaza (slice 167 crowned three → six): stage 0 is the
 // pre-slice-7 game byte-for-byte
-// (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-4
+// (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-5
 // tighten the clock and re-aim the tour at the OTHER verbs the slices built —
-// the later rungs ask the same counters for more commits (×2, then ×3).
+// the later rungs ask the same counters for more commits (×2, then ×3), and
+// the capstone (THE FINAL CARD) asks the grammar itself: flow, steel, and
+// slice 21's sentence (spotDone — the one gate that reads a flag, not a tally).
 // Objectives close sequentially on live counters — progress banked before an
 // objective is active is never lost (no traps) — bonuses stay RAW outside
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: five stages, descending clocks, every objective has a target',
-        STAGES.length === 5 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
-        STAGES[3].time === 90 && STAGES[4].time === 80 &&
+    ok('#3941 levels law: six stages, descending clocks, every objective has a target',
+        STAGES.length === 6 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+        STAGES[3].time === 90 && STAGES[4].time === 80 && STAGES[5].time === 70 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
@@ -3062,7 +3064,8 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         makeGame(3, 'run', 2).stage === 2 && Math.abs(makeGame(3, 'run', 2).timeLeft - 100) < 0.01 &&
         makeGame(3, 'run', 3).stage === 3 && Math.abs(makeGame(3, 'run', 3).timeLeft - 90) < 0.01 &&
         makeGame(3, 'run', 4).stage === 4 && Math.abs(makeGame(3, 'run', 4).timeLeft - 80) < 0.01 &&
-        [5, 7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 5).stage === 5 && Math.abs(makeGame(3, 'run', 5).timeLeft - 70) < 0.01 &&
+        [6, 7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
@@ -3074,16 +3077,20 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const fly = () => {
             step(s, {})
             if (MUT === 'stage') s.stage = 0
-            if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.revCount = 0; s.secretFound = false }
+            if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.revCount = 0; s.secretFound = false; s.spotDone = false }
             drain()
         }
         const settle = (n = 8) => { let k = 0; while (k++ < n) fly() }
         // Teleports must also shed the SPELL state (slow-mo dt + the airborne
         // launch the spell left behind), or the next approach ollies in the
-        // special's half-time and misses the latch.
+        // special's half-time and misses the latch. Same for the manual's
+        // landing grace (#4080's MANUAL_GRACE): an A-edge inside it starts a
+        // manual, never the next verb's ollie — park() sheds it too, so every
+        // driver starts neutral after any landing.
         const park = (x, z, hd, sp) => {
             s.x = x; s.z = z; s.y = parkHeight(x, z); s.heading = hd; s.speed = sp
             s.air = false; s.vy = 0; s.stall = null; s.grind = null; s.specialT = 0; s.grindCd = 0
+            s.manualT = 0
             fly()   // neutral tick — releases any held button so the next press is an EDGE
         }
         const spell = () => {   // a full meter spends on the next liftoff — one MORE
@@ -3160,7 +3167,38 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             while (k++ < 400 && !got) { fly(); for (let i = mark; i < evs.length; i++) if (evs[i] === 'revert') got = true }
             return got
         }
-        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, flow, fly, settle, drain,
+        const sentence = () => {  // THE SENTENCE (slice 21's own drive, slice 167's gate):
+            // roll the stairs, ollie into the pad rail, ride it out, land, manual —
+            // spotDone flips on the manual tick, the card's third gate reads it.
+            // Same phase machine slice 21 proved seed-invariant on this plaza.
+            s.x = 15.6; s.z = -10; s.y = parkHeight(15.6, -10); s.heading = Math.PI / 2; s.speed = 5
+            s.air = false; s.vy = 0; s.grind = null; s.stall = null; s.specialT = 0; s.grindCd = 0
+            let phase = 'roll', held = 0, k = 0
+            const tick = (a) => {
+                step(s, { left: false, right: false, up: false, down: false, a, b: false })
+                if (MUT === 'stage') s.stage = 0
+                if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.revCount = 0; s.secretFound = false; s.spotDone = false }
+                drain()
+            }
+            while (k++ < 1400 && !s.done && phase !== 'done') {
+                let a = false
+                if (phase === 'roll') { if (s.z >= -2.45) { phase = 'pop'; held = 0 } }
+                else if (phase === 'pop') { a = true; if (++held >= 4) phase = 'fly' }
+                else if (phase === 'fly') { if (s.grind) phase = 'ride'; else if (!s.air) phase = 'missed' }
+                else if (phase === 'ride') { if (!s.grind) phase = 'drop' }
+                else if (phase === 'drop') { if (!s.air) { phase = 'manual'; held = 0 } }
+                else if (phase === 'manual') { a = true; if (++held >= 8) { phase = 'rel'; held = 0 } }
+                else if (phase === 'rel') { if (++held >= 2) phase = 'done' }
+                tick(a)
+            }
+            // Roll out the manual's landing grace: manualT counts down grounded
+            // only, and an A-edge inside it starts a manual — never the next
+            // verb's ollie. The sentence is done when the rider is neutral.
+            let g = 0
+            while (g++ < 30 && s.manualT > 0 && !s.air) fly()
+            return s.spotDone
+        }
+        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, flow, sentence, fly, settle, drain,
             chal: () => evs.filter(e => e.startsWith('chal:')),
             stageEv: () => evs.filter(e => e.startsWith('stage:')) }
     }
@@ -3274,6 +3312,37 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:')))
     }
 
+    // Stage 5, THE FINAL CARD (slice 167): the capstone — the card asks the
+    // grammar itself: flow ×2, steel ×2, and the sentence (slice 21's
+    // spotDone — the one gate that reads a flag, not a tally). The sequential
+    // law holds: the sentence banks while FLOW ×2 is open and closes nothing
+    // until its own turn — no trap on the capstone either.
+    {
+        const t = SK(5, { sw: true })
+        const fired = t.sentence()                    // spotDone — banked behind the open gate
+        const banked = fired && t.s.spotDone === true && t.chal().length === 0
+        t.flow(); t.flow()                            // revCount = 2 — cardRev closes on the second landing
+        const afterRev = t.chal().join(',')
+        t.grab(); t.grab()                            // railGrabCnt = 2 — cardGrab closes on the drop landing
+        const afterGrab = t.chal().join(',')
+        ok('#3941 stages: THE FINAL CARD banks the sentence while FLOW ×2 is open — nothing closes until the card\'s turn',
+            banked && afterRev === 'chal:0:1200' && afterGrab === 'chal:0:1200,chal:1:1600',
+            `fired=${fired} banked=${banked} rev=${afterRev || '(none)'} grab=${afterGrab || '(none)'}`)
+        // The banked sentence pays the moment the SPOT LINE gate opens — the
+        // landing tick of the second grab is already consulting it.
+        let k = 0; while (k++ < 24 && t.s.chal < 3) t.fly()
+        ok('#3941 stages: THE FINAL CARD pays 1200/1600/2000 raw, crowns 1500 and stamps stage:5:clear',
+            t.chal().join(',') === 'chal:0:1200,chal:1:1600,chal:2:2000,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:5:clear' && t.s.stageClear && t.s.chal === 3,
+            `${t.chal().join(',')} ${t.stageEv().join(',')}`)
+        // The crown silences the gates for good — and the sentence is the
+        // run's, never banked twice: spotDone never resets mid-run.
+        const before = t.evs.length
+        t.sentence()
+        ok('#3941 stages: THE FINAL CARD crowns once — the sentence never re-fires after the crown',
+            !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:') || e === 'spot:line'))
+    }
+
     // Free skate holds the plaza for itself on every rung (the tour is run money).
     {
         const s = makeGame(5, 'free', 1); s.phase = 'play'
@@ -3290,6 +3359,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const p4 = objProgress(makeGame(5, 'run', 4))
         ok('#3941 stages: the chip reads the grown ladder — OVERTIME opens on SWITCH ×3 0/3',
             p4 && p4.id === 'switch3' && p4.have === 0 && p4.need === 3, JSON.stringify(p4))
+        const p5 = objProgress(makeGame(5, 'run', 5))
+        ok('#3941 stages: the chip reads the capstone — THE FINAL CARD opens on FLOW ×2 0/2',
+            p5 && p5.id === 'cardRev' && p5.have === 0 && p5.need === 2, JSON.stringify(p5))
         const t = SK(2, { sw: true })
         t.swLatch()
         const p = objProgress(t.s)

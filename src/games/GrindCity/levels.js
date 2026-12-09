@@ -2,8 +2,8 @@
 //
 // The genre's backbone is a pro-mode run through numbered levels — each level
 // re-times the clock and re-aims the objective set, so the same park asks for a
-// different line every visit. Five stages ship here (slice 166 grew the ladder
-// from three to five), all riding the SAME
+// different line every visit. Six stages ship here (slice 166 grew the ladder
+// from three to five; slice 167 crowned it with the capstone), all riding the SAME
 // physical plaza (park.js stays one height field — the geometry pins stay
 // byte-identical): the stage layer is rules, not terrain.
 //
@@ -76,17 +76,37 @@ export const STAGES = [
             { id: 'mega3',   name: 'TRIPLE DECKER · 3 MEGA AIRS',    short: 'MEGA ×3',   pts: 1800 },
         ],
     },
+    {
+        // Slice 167 — THE FINAL CARD, the capstone. The descent ends here not
+        // by softening but by crowning: the hardest card in the park asks the
+        // three things the grammar itself teaches — flow, steel, and the
+        // sentence (slice 21's SPOT LINE, the genre's own combo). The clock
+        // keeps descending (70s) — the card, not the clock, is the difficulty;
+        // whether the 70s is kind is a feel call, Jon's gate (the question is
+        // filed, the default is what ships).
+        name: 'THE FINAL CARD',
+        short: 'CARD',
+        time: 70,
+        blurb: 'THE SENTENCE CLOSES IT — flow, steel, the line itself',
+        objs: [
+            { id: 'cardRev',  name: 'DOUBLE FLOW · 2 REVERTS',     short: 'FLOW ×2',   pts: 1200 },
+            { id: 'cardGrab', name: 'DOUBLE STEEL · 2 RAIL GRABS', short: 'GRAB ×2',   pts: 1600 },
+            { id: 'cardLine', name: 'THE SENTENCE · SPOT LINE',    short: 'SPOT LINE', pts: 2000 },
+        ],
+    },
 ]
 
 // How many of each objective the sim must accrue before it closes. All the
 // "×2" goals need two honest commits; the one-offs need one real event.
-// Slice 166 grew the ladder: the ×3 goals need three.
+// Slice 166 grew the ladder: the ×3 goals need three. Slice 167 crowned it:
+// the card's two doubles and the sentence (spotDone — slice 21's own flag).
 export const OBJ_TARGETS = {
     gapAir: 1, twinRev: 2, roofMega: 1,
     secret: 1, spell: 1, railGrab: 1,
     switch2: 2, stall2: 2, mega2: 2,
     spell2: 2, rev3: 3, grab2: 2,
     switch3: 3, stall3: 3, mega3: 3,
+    cardRev: 2, cardGrab: 2, cardLine: 1,
 }
 
 // Crown bonus — every tour crowns the same as slice 5's tour money.
