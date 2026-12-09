@@ -1,83 +1,76 @@
-# STATE — Slot B — 2026-12-08 (GRIND CITY: the polish pass — the park remembers the line, the rider tucks, the bed breathes (#5655, slice 166))
+# STATE — Slot B — 2026-12-09 (GRIND CITY: the speed is felt as speed — slice 167, #5668 shipped)
 
-**TARGET was #5655** (warden-assigned QA polish pass, post slice 165): shipped
-slice 166 — PR #5666 → `628a2f4`, prod-verified (page 200 at
-www.jalfern.com/retrogames/grind-city; attract renders the polished city: lit
-ground under the towers — the void band is gone — trail ribbons under the
-rails). Issue closed `shipped` (the PR's `Closes` closed it at squash-merge).
-**sim.js byte-identical to slice 165**: every increment is presentation; the
-run hash sees nothing new, pinned by construction in the new law block.
+**TARGET was #5668** (warden-assigned QA polish round 2, post slice 166): shipped
+slice 167 "SPEED IS FELT AS SPEED". ONE merge: PR #5677 → `5b46299`, prod-verified
+(the live GrindCity chunk `GrindCity-CKLNHJS5.js` carries the field). **#5668 is
+CLOSED shipped.** The QA speed-chip face question (#5598/#5601/#5602) belongs to
+the qa lane and this slice did NOT duplicate it: the streaks are the NEXT tell
+past the ride lens, not a chip readout.
 
-Slice-numbering note: #5664 (slot a) also shipped a "slice 166" — the ladder
-(RUSH HOUR + OVERTIME, #3941). Same number, different issue; the two grindcheck
-blocks coexist and the merged suite passes (verified on `628a2f4`).
+## What this session built — slice 167
 
-## What this session built — slice 166 (the polish pass)
+**Cabinet-only presentation: sim.js byte-identical, RUN_V 12, no streak byte the
+hash could see.** 18 white rays (`data-q="speed-streak"`) radiate from the
+vanishing point, golden-angle spaced (137.508°) with a fixed-hash alpha ladder —
+no random byte, deterministic across reloads. Each ray cycles inner→outer on a
+flow clock with a sine envelope so nothing pops at either end.
 
-- **A — the city stands on lit ground** (`art.js`): `buildCity` gives the floor
-  AND the road their normals (`computeVertexNormals` on both flat buffers — the
-  black void band under the towers is gone); facades, rooftops, clouds, haze
-  and the sun glow round out the skyline.
-- **B — the park remembers the line**: `buildGroundMarks(scene)` (called once,
-  after `buildPark(scene)`) lays a trail ribbon hugging `parkHeight + lift`
-  under EVERY `RAILS` entry — the drawn park IS the ridden park — plus splats
-  and tags at the rail feet, pipe mids, signboards and the plaza middle; deck
-  grain; coping lip wear.
-- **C — the rider tucks and balances**: `poseSkater` takes a 12th `tuckA`
-  channel and folds slice-139's own `crouchPose(tuckA * 0.7)` aero law into the
-  same symmetric arm pair (the two tucks can never disagree); `balanceOpen(speed,
-  carve)` opens the arms on slow rolls and hard carves. The cabinet eases
-  `visTuck` on the world clock, grounded-only, byte-exact at 0; `state()`
-  reports `tuck`.
-- **E — the bed breathes with the line** (`music.js`): `bedSwell(chain, speed)`
-  is exactly 1 at cruise (`bedSwell(0,0)===1` keeps the pre-166 bed byte for
-  byte) and climbs with the banked chain and speed; `bedDrop(r)` sits in the
-  bail pocket (0.25) and climbs back over the tumble; the scheduler multiplies
-  every voice by swell × drop; `state()` reports `bedG`.
-- **F — the laws catch up** (`scripts/grindcheck.mjs`): four slice-166 laws
-  (ground marks + city normals, the pose pair, the bed,
-  presentation-by-construction) with mutants `groundignore` / `tuckforget` /
-  `bedflat`, each caught (1 red). The run exposed twelve older pins broken by
-  the twelve-arg poseSkater contract (squash wired,
-  presentation-by-construction, #4173's music import, slices 115/118/139/143/
-  5037, #4989 ×2) — re-anchored to the new byte shape per the slice-139/141/
-  149 precedent. Baseline on origin/main pre-merge: 0 FAIL.
-
-## Increment D (HUD) — dropped, honestly
-
-The stage title card already exists in-game, and speed streaks would fight the
-slice-165 geometry pins (`--rail-w`, edge columns) with no time left to prove
-them honestly. Left out rather than shipped unproven — queued as round-2 polish
-feedback: **#5668** (`feedback`, QA lane's next job).
+- **The gate** `STREAK_V0 = 8.5` (= `RIDE_FAST`, where `rideJuice` saturates —
+  the NEXT tell, not a duplicate of the lens) → `STREAK_V1 = 11.0` (a breath
+  under MAXV 11.5), eased 0.1/frame like `visTuck`; rays stretch `scaleX`
+  0.6→2.1 and brighten with it.
+- **The clock** ticks on `pdt84 · (0.35 + 1.9·visStreak)` so pause freezes the
+  field mid-air; idle writes ONE byte (the container gate) and the rays keep
+  their last frame underneath, invisible.
+- **MOUNT IS THE GATE** (slice-156 doctrine): first child of the
+  `screen === 'play'` fragment — every chip paints on top of it.
+- **Geometry coexists by construction** (#5668's own order, geometry first): the
+  field is `absolute inset-0 overflow-hidden` INSIDE the stage root, so slice
+  165's `--rail-w` inset frames it for free and no ray paints over the wood at
+  any width; no new `min-[1200px]:` class, so the count-of-6 pin reads untouched.
+- **Look tuned once against a still**: the first capture read too thin to feel
+  (2px rays, ~0.35 peak alpha over a bright sky) → 3px rays, alpha ladder
+  0.40→0.72, `via-white/95`. The pins hold strings, never the look.
+- **#5668 items 2–4, per the issue's either/or**: ground wear = honest README
+  by-design note; `trailRibbon(rail, 1.15, 0.04)` = README feel rationale
+  (deck-plus-spray width over a 0.24 m deck, grain-clearing lift) + a
+  single-source grindcheck pin on the one call site; the slice-166 art channels
+  named in README prose (ground marks, pose pair, bed gain).
 
 ## Harness
 
-grindcheck ALL GREEN on the merged main (re-run on `628a2f4` post-merge: the
-#5664 ladder block and this polish block coexist cleanly). Gate: eslint clean
-on all four changed files; `lint:mario` / `lint:fps` / `lint:ai` 0 errors;
-`npm run build` ✓. Pure checks: `bedSwell(0,0)===1`, `bedSwell(4,10)===1.4`,
-`bedDrop(0)===0.25`, `bedDrop(1)===1`, junk → cruise/full. Probe shots:
-`gc166-groundmarks/splat/ribbon/idle/tuck.png` + `gc166-prod.png` (prod
-attract) under `scripts/.shots/` (not committed).
+grindcheck slice-167 block: three laws (source-and-site; geometry coexistence —
+`min-[1200px]:` count 6, no streak byte in sim.js, RUN_V 12, `#6bff5e` once;
+ribbon single-source) ALL GREEN; four mutants (`streakloud`, `streakflat`,
+`streakspill`, `streakwide`) each caught exactly one law red, individually.
+The live geometry/behaviour proof is a one-off (slice-162/163 law: geometry has
+no QA pin, not committed) and ran 11/11: at 1280×720 with the boards up
+`--rail-w` resolves 124px and the streak container's rect equals the stage rect
+to the pixel (1032×720 @ 124,0) with computed overflow `hidden`; at crawl the
+probe reads `streak` 0 with container opacity '0' and all 18 rays mounted; held
+at 11.2 m/s the gate saturates (opacity '1', 16/18 rays lit); at 390×844 the
+rails collapse and the container spans the full viewport; zero page exceptions.
+Both state probes report the rounded `streak` field (the tuck/bedG precedent).
+Gates: eslint clean on the touched file, lint:mario / lint:fps / lint:ai 0
+errors, `npm run build` green.
 
-## Honest gaps left (#5668 carries them)
+## Next queued game
 
-- Trail ribbon width (1.15 m) and lift (0.04) tuned by eye from probe
-  screenshots — no measured law.
-- HUD speed streaks absent (increment D, above).
-- Ground wear is placed, not earned (per-rail ribbons + static splats; the
-  surface never remembers what THIS run rode).
-- No README engine notes for the slice-166 art channels — they live only in
-  grindcheck's pins.
+Nothing new claimed. #3941's remaining stages are owned elsewhere (slot a grew
+the ladder to five rungs in slice 166; the rung-6 capstone clock is an open
+question below). The qa lane owns the speed-chip face and the playtest backlog.
+Next forge target: warden assignment, else the feedback ladder.
 
 ## Open questions (links only — #605)
 
-None filed this session.
+- [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6 capstone
+  clock: keep the 70 s descent or bookend to 120 s? (lane:games, AWAITING)
+- [#5602](https://github.com/jalfern/retrogames/issues/5602) /
+  [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip live
+  readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10). This slice did
+  not touch the chip; the streak field is the next tell, not a duplicate.
+- [#5260](https://github.com/jalfern/retrogames/issues/5260) — next flagship
+  title (shelf dry, AWAITING; default keeps the six flagships).
 
-## Next lane
-
-#5655 closed; round-2 polish is filed (#5668, `feedback`). #3941's remaining
-named stages stay with their owners — #5233 rung-kick magnitude (waiting-jon)
-and the speed-chip live readout (#5598/#5601/#5602, qa lane): do NOT duplicate
-either. Next builder work: the warden's next assignment, or an honest gap of
-this README's ladder that is NOT a feel choice.
+#3941 (GRIND CITY flagship steer) stays OPEN with `building,lane:games` — do not
+close it until its last stage lands.
