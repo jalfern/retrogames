@@ -160,7 +160,7 @@ export function drawTube(ctx, g, tick, opts = {}) {
     ctx.globalAlpha = 1
 }
 
-export function drawPlayer(ctx, g, tick, dead, hue = 0) {
+export function drawPlayer(ctx, g, tick, dead, hue = 0, slide = 0) {
     if (dead) return
     const th = angAt(g, g.p)
     const r = RN - 4
@@ -168,14 +168,23 @@ export function drawPlayer(ctx, g, tick, dead, hue = 0) {
     const y = CY + Math.sin(th) * r
     ctx.save()
     ctx.translate(x, y)
-    ctx.rotate(th + Math.PI / 2) // ship nose points down the tube
+    // nose points DOWN THE TUBE — toward the vanishing point, the way the
+    // bullets fly (t: 0.97 -> 0.02); the hull banks into a slide.
+    ctx.rotate(th - Math.PI / 2 + slide * 0.2)
     const col = `hsl(${hue}, 90%, 65%)`
+    ctx.lineWidth = 2
+    ctx.shadowBlur = 8
+    // twin engine glows trailing the tail (+y is aft once the nose is inward)
+    const flick = 1.1 + 0.5 * Math.sin(tick * 0.55)
+    ctx.fillStyle = '#ff8c42'
+    ctx.shadowColor = '#ff8c42'
+    ctx.beginPath(); ctx.arc(-4.5, 12, flick, 0, TAU); ctx.fill()
+    ctx.beginPath(); ctx.arc(4.5, 12, flick, 0, TAU); ctx.fill()
+    // classic twin-dart hull, scaled up so it reads at the rim
     ctx.strokeStyle = col
     ctx.fillStyle = col
-    ctx.lineWidth = 2
     ctx.shadowColor = col
-    ctx.shadowBlur = 8
-    // classic twin-dart hull
+    ctx.scale(1.45, 1.45)
     ctx.beginPath()
     ctx.moveTo(0, -13)
     ctx.lineTo(6, 2); ctx.lineTo(12, 8); ctx.lineTo(4, 5); ctx.lineTo(0, 9)

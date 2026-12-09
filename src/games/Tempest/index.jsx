@@ -56,7 +56,7 @@ const TempestGame = () => {
         let gs = makeGame(0)
         let stars = makeStars(0)
         let raf = 0, last = 0, acc = 0
-        let demoAt = 0, toast = 0, toastMsg = '', shake = 0, flash = 0
+        let demoAt = 0, toast = 0, toastMsg = '', shake = 0, flash = 0, slide = 0
         const held = new Set()
         const evLog = []
         const parts = []
@@ -120,6 +120,9 @@ const TempestGame = () => {
         }
 
         const doSim = (inp) => {
+            // render-only: hull bank eases toward the slide direction (play,
+            // attract demo and DEV hooks all flow through here)
+            slide += ((inp.right ? 1 : 0) - (inp.left ? 1 : 0) - slide) * 0.25
             step(gs, inp)
             handleEvents(gs.events.splice(0))
             if (gs.end) finish()
@@ -177,7 +180,7 @@ const TempestGame = () => {
             drawBullets(ctx, gs)
             drawEnemies(ctx, gs, gs.tick)
             hue = (hue + Math.max(4, Math.min(12, 12 - (gs.level - 1) - Math.floor(gs.score / 8000)))) % 360
-            drawPlayer(ctx, gs, gs.tick, gs.end === 'over', hue)
+            drawPlayer(ctx, gs, gs.tick, gs.end === 'over', hue, slide)
             for (let i = parts.length - 1; i >= 0; i--) {
                 const p = parts[i]
                 p.x += p.vx / 60; p.y += p.vy / 60; p.life--
@@ -266,7 +269,7 @@ const TempestGame = () => {
             parts.length = 0
             zaps.length = 0
             fade = null; warnA = -1; alarmT = 0; hue = 0
-            shake = 0; flash = 0
+            shake = 0; flash = 0; slide = 0
             watchingRef.current = false // #1637 a new run starts with the stick in your hand
             setWatching(false)
             setMode('play')
@@ -331,7 +334,7 @@ const TempestGame = () => {
                     parts.length = 0
                     zaps.length = 0
                     fade = null; warnA = -1; alarmT = 0; hue = 0
-                    shake = 0; flash = 0
+                    shake = 0; flash = 0; slide = 0
                     demoAt = 0
                     setMode('play')
                 },
