@@ -232,9 +232,17 @@ export function buildStage(course) {
     const mesh = new THREE.Mesh(geo, mat)
     group.add(mesh)
 
-    // neon rails along every run edge
-    const railCol = hsl(course.hue, 0.95, 0.62)
-    const railMat = new THREE.MeshStandardMaterial({ color: railCol, emissive: railCol, emissiveIntensity: 1.6, roughness: 0.35 })
+    // neon rails along every run edge. Core stays BELOW the clipping point:
+    // emissive 1.6 on a lightness-0.62 hue tone-mapped to a pale white outline
+    // and the hue died at every distance (art pass, #5766 gap 1). A deeper core
+    // keeps the hue through tonemapping; an additive halo sheath supplies the
+    // glow the scene was missing — cheap bloom without a post pipeline.
+    const railCol = hsl(course.hue, 0.95, 0.5)
+    const railMat = new THREE.MeshStandardMaterial({ color: railCol, emissive: railCol, emissiveIntensity: 0.85, roughness: 0.35 })
+    const haloMat = new THREE.MeshBasicMaterial({
+        color: hsl(course.hue, 0.95, 0.6), transparent: true, opacity: 0.26,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    })
     for (const [a, b] of runs) {
         for (const side of [-1, 1]) {
             const pts = []
@@ -245,8 +253,11 @@ export function buildStage(course) {
             }
             if (pts.length < 2) continue
             const curve = new THREE.CatmullRomCurve3(pts)
-            const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(160, pts.length * 2), 0.075, 6, false), railMat)
-            group.add(tube)
+            const segs = Math.min(160, pts.length * 2)
+            group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.075, 6, false), railMat))
+            const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.26, 8, false), haloMat)
+            halo.renderOrder = 2
+            group.add(halo)
         }
     }
 
