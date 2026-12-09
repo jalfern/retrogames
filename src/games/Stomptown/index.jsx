@@ -219,7 +219,7 @@ const StomptownGame = () => {
             drawSky(ctx, g.cityIndex, t, STARS, CLOUDS)
             drawSkylineRow(ctx, FAR, 0.16, pal(g.cityIndex).far, 'rgba(255,190,120,0.16)', g.camX, t)
             drawSkylineRow(ctx, MID, 0.4, pal(g.cityIndex).mid, 'rgba(255,210,140,0.22)', g.camX, t)
-            drawGround(ctx, g.cityIndex)
+            drawGround(ctx, g)
             drawRubble(ctx, g)
             drawBuildings(ctx, g, (a, b) => rand(a, b))
             for (const c of g.cars) drawCar(ctx, c, g.camX, t)
