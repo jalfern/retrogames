@@ -1560,7 +1560,27 @@ const PinballGame = () => {
                         : d.sid && styleWarn(c.tb.id, d.sid) ? '◆ NO SUCH KIT HERE'
                         : `◆ KIT: ${k.label}`, 126, [10, 9, 8])
                     ctx.font = `bold ${bg.size}px monospace`
-                    ctx.fillText(bg.text, r.x + CARD_W / 2, r.y + CARD_H + 26 + bob * 0.4)
+                    const badgeX = r.x + CARD_W / 2, badgeY = r.y + CARD_H + 26 + bob * 0.4
+                    // #5616 QA: a dark plate under every badge — text never sits
+                    // on the dim demo's plunger-channel chrome (attract = one
+                    // message, never over HUD). Plate clamped to the field.
+                    const tw = bg.text.length * bg.size * 0.6
+                    const px0 = Math.max(2, badgeX - tw / 2 - 6)
+                    const px1 = Math.min(358, badgeX + tw / 2 + 6)
+                    // steady opaque plate + hairline — the pulse rides the text
+                    ctx.save()
+                    ctx.globalAlpha = 1
+                    ctx.shadowBlur = 0
+                    ctx.fillStyle = 'rgba(4,6,16,0.94)'
+                    ctx.fillRect(px0, badgeY - bg.size - 4, px1 - px0, bg.size + 9)
+                    ctx.strokeStyle = ghostCard ? 'rgba(57,225,255,0.55)' : 'rgba(201,212,232,0.35)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px0 + 0.5, badgeY - bg.size - 3.5, px1 - px0 - 1, bg.size + 8)
+                    ctx.restore()
+                    ctx.shadowColor = ghostCard ? '#39e1ff' : k.pal.dmd
+                    ctx.shadowBlur = 6
+                    ctx.fillStyle = ghostCard ? '#39e1ff' : k.pal.dmd
+                    ctx.fillText(bg.text, badgeX, badgeY)
                     ctx.restore()
                 }
             }
