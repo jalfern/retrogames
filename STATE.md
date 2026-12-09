@@ -1,77 +1,74 @@
-# STATE — Slot b — 2026-12-09 (#5758 SHIPPED — the field hunts the LINK chain)
+# STATE — Slot b — 2026-12-09 (#5776 SHIPPED — the asphalt remembers the drift)
 
-## Slot b — #5758 (shipped; issue closed `completed`)
+## Slot b — #5776 (shipped; issue closed `completed`)
 
-**TARGET was #5758** (COMET DRIFT GP never-dry rung, #1571). Four commits on
-`forge/comet-chain-ambition` → PR #5768 → main `a0934df`. Prod-verified
-**by content, not chunk hash** (Vercel's build env differs; here the hash
-even matched): the deployed shared chunk `assets/art-C6pPtvgC.js` — which
-carries GP's `sim.js`, the CometDrift chunk itself only imports it —
-contains `chainSkill:.84` and `chainTarget:1`. Live URL commented on #5758;
-issue closed `completed`, label `shipped`. HD (#5753) imports GP's `sim.js`,
-so it inherits the change identically.
+**TARGET was #5776** (COMET DRIFT GP never-dry rung, #1571: `weakestStage`
+scored GP weakest on the shelf — score 1 from open QA feedback #5769, 0
+unowned README gaps, warden kick 2026-12-09). Four commits on
+`forge/comet-rubber` (7e5ca1f, 2413618, 5fe22b8, 5db865a) → PR #5785 →
+main `8a34432`. Prod-verified **by content**: the deployed
+`assets/CometDrift-S-tyPaSf.js` chunk contains `rubberDelta`. Live URL
+commented on #5776; issue closed `completed`, label `shipped`.
 
-**The fix (one mechanic a player sees).** The rival field now *hunts the
-LINK chain* the way a real driver chains a corner:
+**The fix (one mechanic a player sees).** Drifts now leave **persistent
+rubber on the asphalt** (`RUBBER` + `markRubberCell`/`carveRubber` in
+`sim.js`, folded into the ground bake in `index.jsx`):
 
-- **violet cap** — `DRIFT_PLAN.chainSkill: 0.84` + `chainTarget: 1` in
-  `sim.js`; `chaining = k.boostT > 0 && skill >= chainSkill` caps mid-window
-  `tIdx` at violet, so a chaining rival never wastes a gold tier on the
-  bridge corner.
-- **never-dump bridge** — the rivals-only path gains a clause that forces
-  `inp.drift = true` + #517 tap-tap steer (`tap = (k.driftT >> 2) & 1`,
-  only when no steer input) whenever the normal rule would *release* a
-  chain with `charge < TIERS[0].t` on-road while chaining. The certified
-  `decide()` line is untouched; sandbank seed-0 autopilot still finishes
-  tick 9514 / wins, unchanged.
-- **`CORNER_VIO_MIN` recalibrated to `{ gulch: 285 }` only** — a
-  corner-blind-ONLY mutation measures *higher* than wired on the other three
-  courses (raising the floor converts violet into gold ambition); gulch is
-  the one course where the violet law binds. sandbank/corkscomb/drylake
-  ride the GOLD_GRAD + CHAIN_PTS floors instead.
+- rolling tyres lay NOTHING; a held drift lays rubber at the two rear-wheel
+  contacts, one depth deeper per ladder tier (runt/blue/violet/gold → 1/2/3/4);
+  an asphalt spin drags one depth-1 scuff.
+- the depth law is #1696's sand law mirrored: hottest-pass-wins (max, never
+  adds), road texels ONLY (exact inverse of `markCell`'s sand guard), and it
+  NEVER heals (`healSweep` stays off the channel — racing lines stay dark).
+- separate `g.rubber` Map + `g.rubberDelta` queue, rng-free, tick-driven;
+  `stateHash` ignores it (seed-0 autopilot still finishes tick 9514 with an
+  identical hash); `makeGame` starts smooth; snapshot/restore carries it.
+- the renderer folds the channel over the PRISTINE asphalt with the same
+  `rutTexel` tread law as the sand ruts.
 
-### Evidence (honest mixed read, in the PR body)
+### Evidence
 
-`/tmp/forge/linkprobe6.mjs`, 8 seeds × 4 courses, F (field) / B (back-marker)
-split, transition-counted links. gulch F headline x3 8→21, p3 0.12→0.28;
-drylake F p2 0.37→0.50; corkscomb F MIXED (x2 59→66 but x3 18→17);
-sandbank F near-flat. Back markers move with interaction noise — the skill
-cap holds. Raw front-link counts are chaotic; the deterministic rail gate
-`railBridge(m, T)` is the load-bearing proof (W-formula window, pins 188 /
-494 / 272 / 8 across the four courses; window-134 pins are wrong).
+- **cometcheck**: +16 RUBBER gates (tier law at four charges, roll-lays-
+  nothing, spin scuff, max-law deltas, road-only + disjoint-from-sand over
+  the whole seed-0 race, hash-ignores-rubber, determinism, fresh-smooth,
+  no-heal, source pins). `--mutate`: **68/68 DIED, zero survivors**.
+- **A blind spot this PR created, caught and fixed**: the rubber fold reuses
+  `rutTexel(tx0, (key - tx0) / TEX, d)`, so the pre-existing #1718 tread-dead
+  probe's bare pattern matched the NEW second fold and that mutant LIVED.
+  Re-pinned to the 0.11 sand-fold literal (harness-only fix, 5fe22b8) — the
+  next `--mutate` run is the proof.
+- **cometplay 31/31**, zero page errors.
+- **Browser proof** (throwaway `/tmp/forge/rubber-proof.mjs`, cometsandplay
+  pattern): the live census grows with the autopilot's drifts (mid-drift hist
+  `{1,2,3,4}` on Gulch, `{1,2,3}` mid-ladder on Sandbank), `gndPeek` shows
+  40/40 drawn texels changed and only ever darker, a fresh game heals the
+  bake flat, zero page errors. Screenshot: dark rubber stripe on Sandbank's
+  pale noon asphalt.
+- Gates: `npx eslint` clean on changed files; `lint:mario` / `lint:fps` /
+  `lint:ai` EXIT=0 (only pre-existing warnings in other files); `npm run
+  build` EXIT=0.
 
-### The harness
+### Harness lessons carried
 
-- **`scripts/cometcheck.mjs`**: chainSkill law block rewritten to affirmative
-  form (the earlier negated form *passed* under the chainSkill→99 mutant —
-  false SURVIVED; fixed polarity now DIEDs, line 653). The #478
-  straight-gate mutant was **dead on main** — its FROM string had been stale
-  since the LINK PR grew the line; the A/B probe (`/tmp/forge/strait478.mjs`,
-  main's sim swapped in) proved identical behavior on both sims, so the
-  survivor was pre-existing, not this PR's. Re-anchored to the live line +
-  applied-guard; the mutant now banks driftT (49.0 ≥ cap 24.5) → DIEDs.
-- **`--mutate` run: 0 SURVIVED, every mutant DIED**, all applied-guards PASS.
-  "RED — 106 failed" + EXIT=1 is by design (= 101 baseline + 4 chainSkill
-  law fails + 1 #478 R.fail++). `cometcheck` gates green: rails pass all 4
-  courses.
-- Gates: `lint:comet` EXIT=0 (only the pre-existing DosShell.jsx warning),
-  `lint:mario` / `lint:fps` / `lint:ai` all EXIT=0, `npm run build` EXIT=0.
-- **Browser drive: cometplay 30/30 PASS** (`/tmp/forge/cometplay.log`) —
-  ladder charge, boost pay, spin recover, pause, autopilot WINS the Daytona
-  layout in-tab, zero page errors.
+- **Mutateguard refuses a dirty tree** — commit before `--mutate`, never
+  `git add` mid-run (it aborted my first re-run; correct behavior).
+- **Never pipe `--mutate` through `head`** — SIGPIPE kills the run mid-plant;
+  write to a file, then grep the file.
+- The HUD race clock counts from GO (the ~3 s countdown is not in it) — a
+  screenshot's clock is not wall time since load.
 
 ### What's playable now
 
-`/retrogames/comet-drift` — the field no longer dumps its charge at the
-chain corner: rival karts cap at violet mid-window and bridge the corner
-instead, so chains now *link* on the lap you can see them. The player's own
-LINK chain readout is unchanged; the race around it got alive.
+`/retrogames/comet-drift` — the road remembers the race: every held drift
+paints a darker rut that deepens with the ladder and stays for the whole
+race, so the racing line reads as driven. Sandbank's sand already remembered
+(#1696); now all four courses' asphalt does.
 
 ### Next queued game
 
-Warden assignment, else the feedback ladder. This session's polish-pass
-issue [#5769](https://github.com/jalfern/retrogames/issues/5769) lands on
-the QA lane. Open feedback:
+Warden assignment, else the feedback ladder. HD render residual filed as
+[#5780](https://github.com/jalfern/retrogames/issues/5780) (lane:qa): the HD
+sim computes rubber, the HD renderer does not draw it. Open feedback:
 #5749 (MISSILE COMMAND art & fidelity), #5598 (speed-chip face — tied to
 AWAITING #5602/#5601), #3244 (TIDAL RUSH rooms), #2971 (contra adapter).
 
@@ -81,10 +78,8 @@ AWAITING #5602/#5601), #3244 (TIDAL RUSH rooms), #2971 (contra adapter).
   (lane:games, AWAITING, default = keep)
 - #5602 / #5601 — speed chip live readout vs event-only (lane:qa, AWAITING,
   deadline 2026-12-10)
-- #5260 — next flagship title (shelf dry, AWAITING; default keeps the six
-  flagships)
 
 #3941 (GRIND CITY) is slot A's live multi-stage work — untouched here,
-stays OPEN. Lesson carried from slot A: never write a closing keyword
+stays OPEN. Lessons carried from slot A: never write a closing keyword
 adjacent to an issue number in a PR body (#3941 was auto-closed that way);
 `Closes` appears only where it is meant.
