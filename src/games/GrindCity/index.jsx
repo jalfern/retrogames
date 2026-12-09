@@ -3442,8 +3442,21 @@ const GrindCityGame = () => {
             // byte-exact. The hold survives the air (slice 159), so the fraction
             // rides the pop too — the banked peak is the number the landing judges.
             // The tier rule is untouched: the fraction is the tell, not the law.
-            const frac162 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${ceilHold160}` : ''
-            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac162 ? ` \u00b7 ${frac162}` : ''}` : frac162 ? `RISK ${frac162}` : ''
+            //
+            // SLICE 163 — THE FRACTION NAMES THE RUNG (slice-162's honest gap). The
+            // fraction named the CEILING, not the rung that pays: kissTier160 is
+            // 88/90 × ceiling, so a bal-1.14 deckedge ride read 89/90 while the kiss
+            // wanted 88 — the last unit the cap's shadow — and the chip never said
+            // which side of the rung the pair sat on. The denominator is now
+            // kissTier160() itself, the rung the kiss wants: the fraction reads
+            // peak-over-rung and the side is the visible comparison — 70/88 is below,
+            // 89/88 over (the kiss pays), and the roof's 66/66 is exactly the depth
+            // slice-160's roof kiss pays — readout and law finally agree. The tier
+            // rule is untouched (the fraction is still the tell, not the law), and on
+            // the ledge the rung IS the ceiling (22), so that steel's numbers never
+            // move. Plaza stays bare by the same pair gate.
+            const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : ''
+            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             // #3941 slice 156 — the kick timer decrements with the cabinet's own
             // pdt84 and retires on expiry; the msg tail and the flash suffix
