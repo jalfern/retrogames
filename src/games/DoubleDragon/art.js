@@ -78,6 +78,20 @@ export function label(ctx, s, x, y, color, scale = 1, shadow = '#000') {
     text(ctx, s, x, y, color, scale)
 }
 
+// #5705: the drop shadow alone vanishes over the lit windows and the pale
+// moon — white-on-yellow "PRESS ANY KEY" was the worst offender. Every
+// overlay message (attract cycle, tip strip, banners, seat tags) now rides
+// an 8-way dark ring first: the HELP!-box law (#2897) applied to glyphs.
+// One treatment for all overlay text, pure pixels, no plate over the
+// backdrop. Ink matches GREY_OUT (the seat-flare outline) below.
+const OUT_INK = '#0e131c'
+export function labelOut(ctx, s, x, y, color, scale = 1) {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        text(ctx, s, x + dx * scale, y + dy * scale, OUT_INK, scale)
+    }
+    text(ctx, s, x, y, color, scale)
+}
+
 // ---------------------------------------------------------------- backdrop ---
 const R = (n) => { // deterministic 0..1 from integer
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
@@ -1382,7 +1396,7 @@ export function drawHud(ctx, gs, playing = true, p2wake = false) {
     // #2874: the arcade marquee's promise, kept — for the first seconds of a
     // fresh street the cabinet names its keys; then it gets out of the way.
     if (playing && gs.tipT > 0 && gs.mode === 'play' && !gs.intro && (gs.tipT > 60 || gs.tipT % 8 < 6)) {
-        label(ctx, gs.tipText || TIP, Math.round((W - textWidth(gs.tipText || TIP, 1)) / 2), 34, '#8fd0ff', 1)
+        labelOut(ctx, gs.tipText || TIP, Math.round((W - textWidth(gs.tipText || TIP, 1)) / 2), 34, '#8fd0ff', 1)
     }
     // score delta floats under the HUD on each KO/pickup, arcade-style
     if (gs.scoreFlash && gs.scoreFlash.t % 8 < 6) {
@@ -1418,32 +1432,32 @@ export function drawBanner(ctx, gs) {
         // #2891: the movie names its own crime — one caption, clear of the HUD
         if (gs.intro.takenT > 0 && (gs.intro.takenT > 18 || gs.intro.takenT % 6 < 4)) {
             const s = 'MARIAN TAKEN!'
-            label(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 84, '#ff9ec0', 2)
+            labelOut(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 84, '#ff9ec0', 2)
         }
         return
     }
     if (gs.mode === 'clear') {
         if (gs.bannerKind === 'rescue') {
-            label(ctx, 'MARIAN SAVED!', 84, 76, '#ff9ec0', 2)
-            label(ctx, 'THANKS, BILLY!', 108, 108, '#fff', 1)
-            label(ctx, 'BONUS 1000', 118, 124, '#ffd98a', 1)
+            labelOut(ctx, 'MARIAN SAVED!', 84, 76, '#ff9ec0', 2)
+            labelOut(ctx, 'THANKS, BILLY!', 108, 108, '#fff', 1)
+            labelOut(ctx, 'BONUS 1000', 118, 124, '#ffd98a', 1)
         } else {
-            label(ctx, 'STAGE CLEAR!', 96, 78, '#ffd98a', 2)
-            label(ctx, 'BONUS 500', 118, 106, '#fff', 1)
-            label(ctx, 'TO THE HIDEOUT', 104, 122, '#ff9a7a', 1)
+            labelOut(ctx, 'STAGE CLEAR!', 96, 78, '#ffd98a', 2)
+            labelOut(ctx, 'BONUS 500', 118, 106, '#fff', 1)
+            labelOut(ctx, 'TO THE HIDEOUT', 104, 122, '#ff9a7a', 1)
         }
     } else if (gs.mode === 'gameover') {
-        label(ctx, 'GAME OVER', 104, 92, '#ff5a52', 2)
+        labelOut(ctx, 'GAME OVER', 104, 92, '#ff5a52', 2)
     } else if (gs.mode === 'play' && gs.stage === 2) {
         if (gs.banner > 0 && (gs.banner > 20 || gs.banner % 6 < 4)) {
-            label(ctx, 'STAGE 2', 116, 78, '#ff9a7a', 2)
-            label(ctx, 'THE HIDEOUT', 102, 108, '#fff', 1)
+            labelOut(ctx, 'STAGE 2', 116, 78, '#ff9a7a', 2)
+            labelOut(ctx, 'THE HIDEOUT', 102, 108, '#fff', 1)
         } else if (gs.duelIntro > 0) {
             // #2825 item 4: the boss wave announces itself before the exchange
-            label(ctx, 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
-            label(ctx, 'THE LIEUTENANT', 96, 108, '#fff', 1)
+            labelOut(ctx, 'WILLIAMS', 112 + (gs.duelIntro % 8 < 4 ? 0 : 1), 78, '#ff5a52', 2)
+            labelOut(ctx, 'THE LIEUTENANT', 96, 108, '#fff', 1)
         } else if (rescueReady(gs) && gs.tick % 40 < 28) {
-            label(ctx, 'CUT HER LOOSE!', 96, 84, '#ff9ec0', 1)
+            labelOut(ctx, 'CUT HER LOOSE!', 96, 84, '#ff9ec0', 1)
         }
     }
 }
@@ -1480,7 +1494,7 @@ export function drawJoinFx(ctx, t, sx, sy, back = false) {
         // theirs seconds ago. A first seating shouts PLAYER 2; a re-seat after
         // the idle hand-back answers P2 BACK, in the brighter flare blue.
         const s = back ? 'P2 BACK' : 'PLAYER 2'
-        label(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, back ? '#8fd0ff' : '#5a8ae8', 2)
+        labelOut(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, back ? '#8fd0ff' : '#5a8ae8', 2)
     }
 }
 
@@ -1546,7 +1560,7 @@ export function drawSeatCpu(ctx, t, sx, sy) {
     }
     if (t > 12 && (t > 30 || t % 6 < 4)) {
         const s = 'CPU'
-        label(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, GREY_INK, 2)
+        labelOut(ctx, s, Math.round((W - textWidth(s, 2)) / 2), 78, GREY_INK, 2)
     }
 }
 
@@ -1569,8 +1583,8 @@ export function drawAttract(ctx, phase, tick) {
     const [s, col, sc] = msgs[phase % msgs.length]
     const w = textWidth(s, sc)
     const y = phase === 0 ? 54 : 78
-    if (tick % 40 < 30) label(ctx, s, Math.round((W - w) / 2), y, col, sc)
+    if (tick % 40 < 30) labelOut(ctx, s, Math.round((W - w) / 2), y, col, sc)
     // shell branding sits low-center; the coin-op invite stays in the headline
     // band, clear of the cast and never over the upper HUD.
-    label(ctx, 'PRESS ANY KEY', Math.round((W - textWidth('PRESS ANY KEY', 1)) / 2), 96, Math.floor(tick / 24) % 2 ? '#fff' : '#9fb3e8', 1)
+    labelOut(ctx, 'PRESS ANY KEY', Math.round((W - textWidth('PRESS ANY KEY', 1)) / 2), 96, Math.floor(tick / 24) % 2 ? '#fff' : '#9fb3e8', 1)
 }
