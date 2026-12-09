@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -1039,6 +1039,8 @@ const GrindCityGame = () => {
         // music bed (#3167): ticks with the sim clock, so pause stops it and
         // the replay (which never runs simTick) stays silent. Attract is softer.
         let bedT = 0
+        // #5655 slice 166 — the last bed gain the scheduler spoke (state probe).
+        let bedGain = 1
         const CAM_FOV = { chase: 72, action: 96, replay: 92, tour: 82 }
 
         const pad = () => ({
@@ -2029,10 +2031,14 @@ const GrindCityGame = () => {
             // bed scheduling rides the same fixed step — paused screens and the
             // over screen never reach simTick with a live board, so it stops itself
             if (++bedT % STEP === 0 && (screenRef.current === 'play' || screenRef.current === 'attract')) {
-                const vs = attractMode ? 0.6 : 1
+                // #5655 slice 166 — bed dynamics: the groove swells with the live
+                // chain and speed; a bail drops it into the pocket (BED_DROP) and
+                // it climbs back over the tumble as the recovery progress runs.
+                const r = sim.phase === 'tumble' ? 1 - Math.min(1, sim.bailT / WRECK_T) : 1
+                bedGain = (attractMode ? 0.6 : 1) * bedSwell(sim.chain.length, sim.speed) * bedDrop(r)
                 for (const n of bedVoices(bedT / STEP)) {
-                    if (n.hat) AC.playNoise(n.d, n.g * vs)
-                    else AC.playTone(n.f, n.d, n.type, n.g * vs)
+                    if (n.hat) AC.playNoise(n.d, n.g * bedGain)
+                    else AC.playTone(n.f, n.d, n.type, n.g * bedGain)
                 }
             }
         }
@@ -3915,7 +3921,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
