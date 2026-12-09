@@ -56,6 +56,22 @@ function concreteColor(x, z, y, out) {
         const d = railClosest(rail, x, z).d
         if (d < 0.85) wear = Math.min(wear, 1 - (1 - d / 0.85) * 0.28)
     }
+    // #5655 slice 166 — LIP WEAR: the copings are the ridden lips (deck edge,
+    // pipe walls, roof deck). Where the surface sits at a coping's crest the
+    // concrete is polished bright at the edge and scuffed dark in the core —
+    // the lived-in band a hundred landings leave. Visual only: the sim never
+    // sees colour.
+    for (const rail of RAILS) {
+        if (rail.kind !== 'coping') continue
+        const d = railClosest(rail, x, z).d
+        const dy = Math.abs(y - rail.ay)
+        if (d < 0.7 && dy < 1.1) {
+            const k = (1 - d / 0.7) * (1 - dy / 1.1)
+            const polish = 1 + k * 0.10                    // bright polished crest
+            const scuff = d < 0.3 ? 1 - (1 - d / 0.3) * 0.22 : 1   // dark ridden core
+            r *= polish * scuff; gr *= polish * scuff; b *= polish * (scuff * 0.98 + 0.02)
+        }
+    }
     return out.setRGB(r * wear, gr * wear, b * wear)
 }
 
@@ -118,6 +134,18 @@ function makeConcreteTexture() {
         }
         g.stroke()
     }
+    // deck grain: faint directional polish streaks a hundred boards leave along
+    // the fall line (the tile repeats, so grain is uniform by nature)
+    g.lineWidth = 2
+    for (let i = 0; i < 46; i++) {
+        const y0 = rnd01(i * 47 + 9) * S
+        const x0 = rnd01(i * 53 + 11) * S
+        const len = 60 + rnd01(i * 59 + 13) * 220
+        g.strokeStyle = `rgba(255,255,255,${0.03 + rnd01(i * 61) * 0.04})`
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len, y0 + (rnd01(i * 67) - 0.5) * 14); g.stroke()
+        g.strokeStyle = `rgba(96,90,80,${0.03 + rnd01(i * 71) * 0.04})`
+        g.beginPath(); g.moveTo(x0, y0 + 3); g.lineTo(x0 + len, y0 + 3 + (rnd01(i * 73) - 0.5) * 14); g.stroke()
+    }
     // expansion joints at the tile border (thin — no wireframe look)
     g.fillStyle = 'rgba(72,68,62,0.5)'
     g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2)
@@ -127,6 +155,149 @@ function makeConcreteTexture() {
     tex.anisotropy = 16
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
+}
+
+// ── #5655 slice 166 — the lived-in ground ───────────────────────────────────
+// The plaza was a flat tan plane with sparse joints: no trail under the rails,
+// no wear where the line is ridden, no paint at its feet. Three code-drawn
+// marks, all visual only (the sim never sees colour): a polished trail ribbon
+// hugging parkHeight under every rail, paint splats at rail feet and by the
+// signs, and the deck grain baked into the concrete tile.
+
+function hexRgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] }
+
+function makeTrailTexture() {
+    // soft-edged dark band: alpha peaks mid-width, gone at the edges
+    const S = 64
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, S, 0)
+    grad.addColorStop(0, 'rgba(42,36,30,0)')
+    grad.addColorStop(0.35, 'rgba(42,36,30,0.5)')
+    grad.addColorStop(0.5, 'rgba(30,26,22,0.62)')
+    grad.addColorStop(0.65, 'rgba(42,36,30,0.5)')
+    grad.addColorStop(1, 'rgba(42,36,30,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, S, S)
+    // wheel chatter flecks along the band
+    for (let i = 0; i < 260; i++) {
+        const x = rnd01(i * 3 + 1) * S, y = rnd01(i * 5 + 2) * S
+        const a = 0.05 + rnd01(i * 7 + 3) * 0.1
+        g.fillStyle = `rgba(20,17,14,${a})`
+        g.fillRect(x, y, 1 + rnd01(i) * 2, 1)
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeSplatTexture(seed) {
+    const S = 128
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const hue = LIFE_HUES[Math.floor(rnd01(seed * 3 + 1) * LIFE_HUES.length) % LIFE_HUES.length]
+    const [r0, g0, b0] = hexRgb(hue)
+    for (let i = 0; i < 7; i++) {
+        const x = 20 + rnd01(i * 5 + seed) * 88
+        const y = 20 + rnd01(i * 7 + seed) * 70
+        const rad = 8 + rnd01(i * 11 + seed) * 18
+        const grad = g.createRadialGradient(x, y, 0, x, y, rad)
+        grad.addColorStop(0, `rgba(${r0},${g0},${b0},0.7)`)
+        grad.addColorStop(0.7, `rgba(${r0},${g0},${b0},0.35)`)
+        grad.addColorStop(1, `rgba(${r0},${g0},${b0},0)`)
+        g.fillStyle = grad
+        g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill()
+        if (rnd01(i * 13 + seed) < 0.5) {
+            g.fillStyle = `rgba(${r0},${g0},${b0},0.45)`
+            g.fillRect(x - 1.5, y, 3, rad * 0.9)          // the drip
+        }
+    }
+    // a tag stroke in a contrasting street colour
+    const alt = LIFE_HUES[(Math.floor(rnd01(seed * 17 + 3) * LIFE_HUES.length) + 3) % LIFE_HUES.length]
+    const [r1, g1, b1] = hexRgb(alt)
+    g.strokeStyle = `rgba(${r1},${g1},${b1},0.75)`
+    g.lineWidth = 4
+    g.lineCap = 'round'
+    for (let i = 0; i < 3; i++) {
+        const x0 = 24 + rnd01(i * 19 + seed) * 60
+        const y0 = 40 + rnd01(i * 23 + seed) * 50
+        g.beginPath()
+        g.moveTo(x0, y0)
+        g.quadraticCurveTo(x0 + 18, y0 - 22 + rnd01(i * 29 + seed) * 44, x0 + 40, y0 + (rnd01(i * 31 + seed) - 0.5) * 30)
+        g.stroke()
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+// The trail ribbon: the rail's ground projection, sampled and hugged to
+// parkHeight with a thin lift, a dark polished band the width of a worn line.
+function trailRibbon(rail, width, lift) {
+    const N = 28
+    const dx = rail.bx - rail.ax, dz = rail.bz - rail.az
+    const L = Math.hypot(dx, dz) || 1
+    const px = (-dz / L) * width / 2, pz = (dx / L) * width / 2
+    const pos = new Float32Array((N + 1) * 2 * 3)
+    const uv = new Float32Array((N + 1) * 2 * 2)
+    const idx = []
+    let p = 0, q = 0
+    for (let i = 0; i <= N; i++) {
+        const t = i / N
+        const x = rail.ax + dx * t, z = rail.az + dz * t
+        const y = parkHeight(x, z) + lift
+        pos[p++] = x - px; pos[p++] = y; pos[p++] = z - pz
+        pos[p++] = x + px; pos[p++] = y; pos[p++] = z + pz
+        uv[q++] = 0; uv[q++] = (t * L) / 2
+        uv[q++] = 1; uv[q++] = (t * L) / 2
+    }
+    for (let i = 0; i < N; i++) {
+        const a = i * 2
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    return geo
+}
+
+export function buildGroundMarks(scene) {
+    const g = new THREE.Group()
+    const trailMat = new THREE.MeshBasicMaterial({
+        map: makeTrailTexture(), transparent: true, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    })
+    for (const rail of RAILS) {
+        const m = new THREE.Mesh(trailRibbon(rail, 1.15, 0.04), trailMat)
+        m.renderOrder = 1
+        g.add(m)
+    }
+    // splats: rail feet on the flat + by the signboards
+    const spots = [
+        [RAILS[2].ax - 1.2, RAILS[2].az - 1.0], [RAILS[2].bx + 1.1, RAILS[2].bz + 1.2],
+        [RAILS[6].ax - 1.0, RAILS[6].az - 1.1], [RAILS[6].bx + 1.2, RAILS[6].bz + 1.0],
+        [-25 + 1.6, -6], [-45 - 1.6, -6], [6, -14],   // plaza-middle tag: the flat everyone rolls through
+        [SIGNS[0].x + 2.4, SIGNS[0].z + 2.6], [SIGNS[1].x - 2.2, SIGNS[1].z + 1.8],
+    ]
+    spots.forEach(([x, z], i) => {
+        const geo = new THREE.PlaneGeometry(2.3, 2.3)
+        geo.rotateX(-Math.PI / 2)
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+            map: makeSplatTexture(i * 7 + 3), transparent: true, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        }))
+        mesh.rotation.y = rnd01(i * 3 + 1) * Math.PI * 2
+        mesh.position.set(x, parkHeight(x, z) + 0.045, z)
+        mesh.renderOrder = 1
+        g.add(mesh)
+    })
+    scene.add(g)
+    return g
 }
 
 export function buildPark(scene) {
