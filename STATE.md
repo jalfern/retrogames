@@ -1,92 +1,80 @@
-# STATE — Slot B — 2026-12-09 (GRIND CITY: slice 171 "the finale's face" — #5697 shipped)
+# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 172 "THE STEEL REMEMBERS" — #3941 stage shipped)
 
-## Slot B — slice 171 "the finale's face" (#5697, shipped)
+## Slot A — slice 172 "THE STEEL REMEMBERS" (#3941, shipped)
 
-**TARGET was #5697** (warden-assigned polish round 3, claimed via
-`forge-claim.sh 5697 b`). Two increments on `forge/grindcity-finale-face`
-(94a1a01 + e94ce0d, rebased to 9e167fc + f7c4271), PR #5707 →
-`88c35e6`, prod-verified. Design posted on the issue before building
-(comment 7543337212). **Presentation only — `sim.js` untouched, RUN_V
-stays 12; #5680's clock question keeps its default (keep 70 s); the
-witness is evidence, never a rule change.**
+**TARGET was #3941** (warden-assigned flagship steer, `forge-claim.sh 3941 a`
+answered "already yours: resume it"). One increment on
+`forge/grind-railpolish` (09159f2), PR #5723 → `2322593`, prod-verified (the
+deployed GrindCity chunk carries `polishProbe` + the polish wiring). Design
+posted on the issue before building (comment 7545641139). **Presentation of
+memory only — zero new sim state, RUN_V stays 12, replay wire untouched; the
+sim keeps owning the world.**
 
-**Numbering seam:** built as "slice 170", but slot A's THE PARK REMEMBERS
-(#5704) took the 170 name and merged first — the rebase renumbered this
-work **slice 171** (README seam note; issue/PR/comments say both). One
-import conflict merged both sides: `buildWearLayer` keeps slot A's place,
-`buildCrownMonument` rides before the tuck laws; both source pins read.
+**What the steel got:** slice 170's own honest gap, named and closed —
+"wear does not carry onto the rails themselves". `polish.js` (new pure
+module, wear.js's sibling): one alpha ring per 0.25 m (`POLISH_SEG`) per
+RAILS entry, a pass stamps `POLISH_A` 0.20 saturating at exactly
+`POLISH_SAT` 0.9, lines paint as SEGMENTS at the board's stride
+(`grind:start` arms + stamps its ring once, `grind:end` disarms, a stale
+anchor re-anchors and never jumps), the ring is the ground wear's own
+`railClosest` projection — painted == ridden on the steel too.
+`art.buildPolishLayers`: one strip per rail hugging the cylinder top (5-point
+arc ±32°, `RAIL_R + POLISH_LIFT`, world-up projected perpendicular so the
+sloped rails carry polish where the board rides), the wear layer's own unlit
+vertex-alpha recipe verbatim. Cabinet: one new gated feed byte
+(`rail: sim.grind ? sim.grind.ri : null` — the sim's OWN latch index), three
+wipes beside the wear wipes, `polishProbe` DEV hook. Rail cylinders stay
+byte-identical; alpha 0 = invisible steel.
 
-**What the crown got:** on `stage:<n>:clear` in live play only —
-tinted-gold `burst()` (optional tint; default hue byte-identical), camCut
-spike, letter-glow + card-color heartbeat, sun flare, and the DOM crown
-card (`data-q="crown-card"`): `RUNG n+1 CLEARED — NAME ✓`, capstone
-`★ THE PARK IS YOURS ★` with a second gold wave at crownT ≤ 0.9, over the
-card's own sound (C-E-G arpeggio + hold + bass; slice 169's fanfare still
-rides on top). `buildCrownMonument()` plants a steel-gold crown over
-`CROWN_POS (2, 5.6, −8)`, dim at boot, ignited on the done-bit and the
-first capstone flip — view-side only. Identities: lobby top rung wears a
-gold `data-q="stage-final"` crown; the rung-6 chip gains 👑 + pure gold
-`rgb(255,215,0)` (rungs 1-5 keep their slice-158 face byte-exact);
-startGame's gold motif answers the attract's crown line. Attract and replay
-stay clean by construction (the card mounts on the live run's clear event
-alone).
+### The harness
 
-### The harness remainders
-
-- **Browser ladder replays ALL SIX rungs** (`grindstagesc.mjs`, 72/72):
-  seeded shelf → climb → lobby line (read AFTER the ArrowUps — the one fix
-  this leg needed) → real Space drop-in → chip face per rung → each rung's
-  close on its REAL gate. Counter gates seed via `teleport({chal:2, …})` so
-  the sim's own `chalCheck` closes on the next tick (BASIN railGrab×1, MEGA
-  mega×2, RUSH railGrab×2, OVERTIME mega×3, CARD spotDone). Rung 0's
-  roofMega is a landing-context gate (OBJ_CTX) and `teleport` forces
-  `air=false` — its launch rides the resume wire (`snapshot` → edit
-  `p.sim` → `restore`): real physics, apex ≈2.7 m over MEGA_RISE 1.90, the
-  gate closes on the real end-of-land `chalCheck`. Leg ends on shelf
-  persistence + the done-bit.
-- **Rung-5 clocked witness** (`grindcheck.mjs`): planner bot rides ~10
-  world seconds of REAL physics (no teleports), SK drivers then close the
-  card's three gates. It names the cost: **honest=10.0 s spent, left=50.2 s**
-  at the crown, `stage:5:clear` with `timeLeft > 0`. Generous by design —
-  whether a HUMAN can land flow ×2 + grab ×2 + the sentence inside 70 s is
-  #5680's call.
-- **One pin caught increment 1:** the slice-143 import re-anchor wants
-  `TUCK_CARVE } from './art.js'` intact. `grindcheck` ALL GREEN post-rebase
-  (slot A's wear block + the witness coexist); mutants stage (10 red) /
-  tour (12 red) caught — the witness's reds are the tour counter reset and
-  the stage pin's ladder stall, by design.
-- **Gates:** eslint clean on all four changed files; lint:mario / lint:fps /
-  lint:ai 0 errors (pre-existing warnings only); `npm run build` ✓. CI
-  wrinkles, both recovered: the PR's `pull_request` run never fired
-  (`gh workflow run ci.yml --ref <branch>` per AGENTS.md), and the first
-  merge hit a conflict with slot A's README append (rebase, re-verify,
-  `--force-with-lease`). Advisory `verify` failed once on the PR — rule 3:
-  rerun-land, never block on advisory.
+- **grindcheck slice-172 block:** segment / saturation / latch / reset laws
+  against the real module + cabinet wiring pins (one gated feed on
+  `sim.grind.ri`, three wipes, layer beside the wear layer) + layer pins
+  (RAIL_R, POLISH_LIFT, POLISH_SEG all single-sourced) + sim discipline.
+  ALL GREEN. Four mutants, each caught on its intended law: `polishjump`
+  (segment), `polishsat` (saturation), `polishlatch` (latch; trips three by
+  design), `polishnoreset` (wiring pin).
+- **One pin grew up, noted not hidden:** slice 170's layer law counted the
+  concrete recipe + RGBA attribute at one site each; the polish strips share
+  both verbatim, so those pins now count two — a recipe deleted from the wear
+  layer still drops the count and the law still dies. First time a slice
+  edits an earlier slice's pin; README slice-172 section and the PR say the
+  same.
+- **Browser proof (one-off leg, 6/6):** attract boots pristine steel (the
+  gate never writes there), startGame rides clean, a seeded plaza-rail grind
+  (teleport into the sim's own latch) paints 49 rings at exactly 0.2, a
+  second pass deepens the same rings to 0.4, a new line wipes to 0, zero
+  page errors. Shots: /tmp/forge/grindpolish-a.png (ridden, bright) /
+  -b.png (wiped, factory).
+- **Gates:** eslint clean on all changed files; lint:mario / lint:fps /
+  lint:ai 0 errors (pre-existing warnings only); `npm run build` ✓.
 
 ### What's playable now
 
-`/retrogames/grind-city` — crown any rung and the park answers in gold:
-burst, flare, the crown card, and the monument over the plaza lights when
-the ladder is done. The rung-6 chip and lobby wear the crown's identity;
-the capstone's second wave and ★ line land over the slice-169 fanfare.
+`/retrogames/grind-city` — grind any rail and the steel brightens where the
+board passed (0.2 a pass toward a 0.9 mirror); ride it twice and the same
+stretch deepens; start a new line and the steel wipes with the park.
 
 ### Next queued game
 
-Polish round 4 filed: **#5714** (feedback + lane:qa) — verify the face
-at the bar on phones (crown card + gold chip at 390 px), prove or fix the
-monument's play-camera sightline, ceremony-economy taste note. Nothing new
-claimed. Next forge target: warden assignment, else the feedback ladder.
+**#3941 stays OPEN** (multi-stage flagship, `building,lane:games`) — the
+next session's goal is its next stage. Candidates the slice named as honest
+gaps: side-riding leaves no mark (top-arc only, ±32°), 0.25 m ring
+resolution bands long rails, coping stalls / manuals don't polish (they touch
+concrete — the wear layer remembers them). Pick one with a design comment on
+the issue before building; warden assignment outranks if it lands.
+Polish round 4 (#5714) belongs to the QA lane — do not claim it here.
 
 ### Open questions (links only — #605)
 
 - [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6
   capstone clock: keep the 70 s descent or bookend? (lane:games, AWAITING,
-  default = keep; slice 171's witness is its evidence)
+  default = keep)
 - [#5602](https://github.com/jalfern/retrogames/issues/5602) /
   [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
   live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10).
 - [#5260](https://github.com/jalfern/retrogames/issues/5260) — next
   flagship title (shelf dry, AWAITING; default keeps the six flagships).
 
-#3941 (GRIND CITY flagship steer) stays OPEN with `building,lane:games` — do
-not close it until Jon or the warden says its last stage landed.
+Do not close #3941 until Jon or the warden says its last stage landed.
