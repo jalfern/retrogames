@@ -395,23 +395,42 @@ export function tunnelArch(w, h) {
     return out
 }
 
+// #5638: the slab was the flattest thing in frame — one grey fill, one black
+// fill. Now it speaks the cube's vocabulary (ART.md bar 3): a checker dither
+// on the frame body, a bevel lit from above, and an opening with a dithered
+// depth ramp and a lit back wall so the mouth reads as a recessed shaft. The
+// pure arch profile and the sim's spans stay as pinned; paint only.
 export function tunnelSprite(side) {
     const t = side < 0 ? TUNNEL.left : TUNNEL.right
     const w = t.x1 - t.x0, h = t.y1 - t.y0
     return sprite(`tun-${side}`, w, h, (g) => {
+        // frame body: grey with a 2px checker dither, like the cube band seams
         px(g, 0, 0, w, h, '#404058')
-        // rim highlight: the crown and the outer jamb catch the light
+        for (let y = 0; y < h; y++) for (let x = y & 1; x < w; x += 2) px(g, x, y, 1, 1, '#363650')
+        // bevel: bright crown + outer jamb catch the light, dark sill grounds
+        // the frame; a 1px recess shadow follows the arch on every row so the
+        // opening sits INTO the frame instead of on top of it
         const outer = side < 0 ? 0 : w - 2
         px(g, 0, 0, w, 1, '#8888b0')
         px(g, outer, 0, 2, h - 1, '#8888b0')
-        // the dark opening, row by row, per the pure arch profile
+        px(g, 0, h - 1, w, 1, '#26263a')
+        // the dark opening, row by row, per the pure arch profile: two-step
+        // depth ramp (throat darkest, floor a step lighter where the cabinet's
+        // horizon glow reaches) with the seam dithered, per the cube bands
         const arch = tunnelArch(w, h)
+        const seam = Math.ceil(0.62 * (h - 1))
         for (let y = 1; y < h; y++) {
             const [a, b] = arch[y]
-            px(g, a, y, b - a, 1, '#050510')
+            px(g, a, y, b - a, 1, y >= seam ? '#0c0c22' : '#050510')
+            // the seam bites one row: dark checker pixels of the throat step
+            // into the floor band's top edge, like the cube band seams
+            if (y === seam) for (let x = a; x < b; x += 2) px(g, x, y, 1, 1, '#050510')
+            px(g, a - 1, y, 1, 1, '#2e2e44')
+            px(g, b, y, 1, 1, '#2e2e44')
         }
-        // a sliver of depth at the back of the portal
-        px(g, (w - 8) / 2, h - 5, 8, 1, '#181830')
+        // the far end of the shaft: a small lit back wall with a crown rim
+        px(g, (w - 10) / 2, h - 6, 10, 4, '#161632')
+        px(g, (w - 10) / 2, h - 6, 10, 1, '#26264c')
     })
 }
 
