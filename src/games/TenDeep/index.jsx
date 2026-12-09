@@ -120,9 +120,65 @@ const RIM = (() => {
         grain: Array.from({ length: 4 }, () => Array.from({ length: 22 }, () => ({
             dx: 2 + Math.floor(rnd() * 36), dy: 2 + Math.floor(rnd() * 40), dk: rnd() < 0.55,
         }))),
+        // #5670 art pass: street masonry — cobbles for the baked texture, worn
+        // lane sweeps and standing puddles. Seeded after the grain so every
+        // earlier value keeps its place in the stream; presentation only, zero
+        // rng mid-frame, zero sim state.
+        cobble: Array.from({ length: 320 }, () => ({
+            x: Math.floor(rnd() * W), y: 4 + Math.floor(rnd() * 46),
+            w: 3 + Math.floor(rnd() * 4), lit: rnd(),
+        })),
+        wear: Array.from({ length: 22 }, () => ({
+            x: Math.floor(rnd() * W), lane: rnd() < 0.5 ? 0 : 1, w: 6 + Math.floor(rnd() * 14),
+        })),
+        puddles: Array.from({ length: 4 }, () => ({
+            x: 16 + Math.floor(rnd() * (W - 32)), y: 26 + Math.floor(rnd() * 20), w: 8 + Math.floor(rnd() * 10),
+        })),
+        joint: Array.from({ length: 4 }, () => Array.from({ length: 5 }, () => Math.floor(rnd() * 9))),
         keep: [[0, 118], [18, 118], [26, 92], [34, 92], [34, 74], [44, 74], [44, 96], [70, 96], [78, 66], [86, 66], [86, 48], [97, 60], [108, 48], [108, 88], [140, 88], [148, 70], [156, 70], [156, 96], [196, 96], [204, 82], [212, 82], [212, 104], [256, 104], [256, 130], [0, 130]],
     }
 })()
+
+// #5670: the street is baked once into an offscreen canvas — cobbles, worn
+// paths, puddle sheen — because painting ~400 stones a frame on a software
+// renderer is the waste ART.md forbids, and the seed is fixed, so the baked
+// stones ARE the seeded stones. The living street (lamp pools, flames, folk,
+// the file) paints over the top every frame.
+let rimStreetTex = null
+const rimStreet = () => {
+    if (rimStreetTex) return rimStreetTex
+    const c = document.createElement('canvas')
+    c.width = W; c.height = H - 124
+    const t = c.getContext('2d')
+    const gr = t.createLinearGradient(0, 0, 0, c.height)
+    gr.addColorStop(0, '#241d33'); gr.addColorStop(1, '#120e1c')
+    t.fillStyle = gr; t.fillRect(0, 0, W, c.height)
+    // worn paths: two lanes of polished soles — soft lighter sweeps with a
+    // thinner core where the crowd has walked the most
+    for (const p of RIM.wear) {
+        const wy = p.lane ? 40 : 16
+        t.fillStyle = 'rgba(74,65,96,0.10)'; t.fillRect(p.x, wy, p.w, 6)
+        t.fillStyle = 'rgba(74,65,96,0.06)'; t.fillRect(p.x + 2, wy - 2, Math.max(2, p.w - 4), 2)
+    }
+    // cobbles: staggered stones — a dark joint shadow under each and a lit
+    // crown on some, so the band reads as set stone underfoot
+    for (const s of RIM.cobble) {
+        t.fillStyle = 'rgba(13,10,22,0.55)'; t.fillRect(s.x, s.y + 2, s.w, 1)
+        if (s.lit > 0.62) {
+            t.fillStyle = 'rgba(90,80,120,0.28)'; t.fillRect(s.x, s.y, s.w, 1)
+        }
+    }
+    // puddles: standing rain — dark glass with one moon-line on it
+    for (const p of RIM.puddles) {
+        t.fillStyle = 'rgba(7,10,36,0.55)'; t.fillRect(p.x, p.y, p.w, 3)
+        t.fillRect(p.x + 1, p.y + 3, p.w - 2, 1)
+        t.fillStyle = 'rgba(159,180,255,0.22)'; t.fillRect(p.x + 1, p.y, Math.max(2, p.w - 4), 1)
+    }
+    // gutter: the street ends in a shadow line where the strip begins
+    t.fillStyle = 'rgba(5,6,15,0.6)'; t.fillRect(0, 50, W, 2)
+    rimStreetTex = c
+    return c
+}
 
 const FACADE_X = [12, 76, 140, 204]
 
@@ -138,28 +194,66 @@ const drawFacade = (ctx, b, x, sel, bob, idx) => {
     const y = sel ? 66 : 70
     const w = 40, wall = 44
     const wobble = sel ? Math.sin(bob / 9) * 1.2 : 0
+    // #5670: foundation — the wall lands on a dark plinth at the street line,
+    // so the building stands on ground instead of floating over the dusk.
+    ctx.fillStyle = '#141022'; ctx.fillRect(x - 2, 112, w + 4, 12)
+    ctx.fillStyle = '#0d0a16'; ctx.fillRect(x - 2, 112, w + 4, 1)
     ctx.fillStyle = '#171426'; ctx.fillRect(x - 2, y - 8 + wobble, w + 4, wall + 10)
     ctx.fillStyle = '#241d33'; ctx.fillRect(x, y + wobble, w, wall)
-    ctx.fillStyle = '#2e2440'
+    // #5670: laid stone — a dark mortar joint per course with a lit top edge
+    // and staggered vertical joints, over the seeded grain: masonry, not a
+    // panel with lines on it.
+    ctx.fillStyle = '#191327'
     for (let r = 0; r < 5; r++) ctx.fillRect(x, y + r * 9 + wobble, w, 1)
+    ctx.fillStyle = '#2e2440'
+    for (let r = 0; r < 5; r++) ctx.fillRect(x, y + r * 9 + 1 + wobble, w, 1)
+    ctx.fillStyle = '#191327'
+    for (let r = 0; r < 5; r++) {
+        for (let jx = RIM.joint[idx][r]; jx < w; jx += 9) ctx.fillRect(x + jx, y + r * 9 + 2 + wobble, 1, 7)
+    }
     // #3893 art pass: seeded grain — dark pits and lit specks over the two-tone
     // stone, sparse enough to read as mortar-worn rock under the same palette.
     for (const g of RIM.grain[idx]) {
         ctx.fillStyle = g.dk ? '#1e1730' : '#2a2138'
         ctx.fillRect(x + g.dx, y + g.dy + wobble, 1, 1)
     }
+    // #5670: cornice — an overhanging crown with corbel tabs and a shadow line
+    // under it: the one horizontal that reads "building", not "slab".
+    ctx.fillStyle = '#332a4a'; ctx.fillRect(x - 3, y - 8 + wobble, w + 6, 2)
+    ctx.fillStyle = '#171426'; ctx.fillRect(x - 3, y - 6 + wobble, w + 6, 1)
+    ctx.fillStyle = '#241d33'
+    for (let i = 0; i < 5; i++) ctx.fillRect(x + 3 + i * 8, y - 5 + wobble, 3, 2)
+    // #5670: door surround — lintel, jambs and a keystone cut the doorway into
+    // the stone, and a stoop step meets the foundation.
+    ctx.fillStyle = '#332a4a'; ctx.fillRect(x + 14, y + 24 + wobble, 12, 2)
+    ctx.fillRect(x + 14, y + 26 + wobble, 1, 18); ctx.fillRect(x + 25, y + 26 + wobble, 1, 18)
+    ctx.fillStyle = '#4a4160'; ctx.fillRect(x + 19, y + 24 + wobble, 2, 2)
     ctx.fillStyle = '#0d0a16'; ctx.fillRect(x + 15, y + 26 + wobble, 10, 18)
+    ctx.fillStyle = '#2e2440'; ctx.fillRect(x + 13, y + 44 + wobble, 14, 2)
     const mullion = (wx, wy, ww, wh) => {   // dark cross — the glass panes, not a flat decal
         ctx.fillRect(wx + (ww >> 1), wy, 1, wh)
         ctx.fillRect(wx, wy + (wh >> 1), ww, 1)
     }
+    const win = (wx, wy, ww, wh, glass) => {   // #5670: framed window — lintel, jambs, sill
+        ctx.fillStyle = '#332a4a'; ctx.fillRect(wx - 1, wy - 2, ww + 2, 1)
+        ctx.fillStyle = '#171426'
+        ctx.fillRect(wx - 1, wy, 1, wh); ctx.fillRect(wx + ww, wy, 1, wh)
+        ctx.fillStyle = '#3a2f52'; ctx.fillRect(wx - 1, wy + wh + 1, ww + 2, 1)
+        ctx.fillStyle = glass; ctx.fillRect(wx, wy, ww, wh)
+    }
     if (b.key === 'T') {
-        ctx.fillStyle = '#ffb84d'; ctx.fillRect(x + 4, y + 8 + wobble, 8, 7); ctx.fillRect(x + 28, y + 8 + wobble, 8, 7)
+        win(x + 4, y + 8 + wobble, 8, 7, '#ffb84d')
+        win(x + 28, y + 8 + wobble, 8, 7, '#ffb84d')
         ctx.fillStyle = '#1d1630'; mullion(x + 4, y + 8 + wobble, 8, 7); mullion(x + 28, y + 8 + wobble, 8, 7)
         ctx.fillStyle = '#b3402e'; ctx.fillRect(x + 14, y - 6 + wobble, 12, 8)
         ctx.fillStyle = '#ffd54f'; ctx.fillRect(x + 17, y - 3 + wobble, 6, 2)
     } else if (b.key === 'V') {
         ctx.fillStyle = '#cdd6f0'; ctx.fillRect(x + 6, y + 6 + wobble, 28, 3)
+        // #5670: the rose sits in a recessed stone ring, not on the bare wall
+        ctx.fillStyle = '#171426'; ctx.fillRect(x + 12, y + 8 + wobble, 16, 16)
+        ctx.fillStyle = '#3a2f52'
+        ctx.fillRect(x + 12, y + 8 + wobble, 16, 1); ctx.fillRect(x + 12, y + 8 + wobble, 1, 16)
+        ctx.fillRect(x + 27, y + 8 + wobble, 1, 16); ctx.fillRect(x + 12, y + 23 + wobble, 16, 1)
         ctx.fillStyle = '#9fb4ff'
         for (let i = 0; i < 9; i++) {
             const a = (i / 9) * Math.PI * 2
@@ -168,11 +262,11 @@ const drawFacade = (ctx, b, x, sel, bob, idx) => {
     } else if (b.key === 'G') {
         ctx.fillStyle = '#4c5b43'
         for (let i = 0; i < 5; i++) ctx.fillRect(x + 2 + i * 8, y + 24 + wobble, 3, 20)
-        ctx.fillStyle = '#8a94a6'; ctx.fillRect(x + 16, y + 8 + wobble, 8, 10)
+        win(x + 16, y + 8 + wobble, 8, 10, '#8a94a6')
         ctx.fillStyle = '#c8503c'; ctx.fillRect(x + 18, y + 10 + wobble, 4, 6)
     } else {
-        ctx.fillStyle = '#7d4fd8'; ctx.fillRect(x + 5, y + 7 + wobble, 9, 8)
-        ctx.fillStyle = '#b98cff'; ctx.fillRect(x + 27, y + 7 + wobble, 9, 8)
+        win(x + 5, y + 7 + wobble, 9, 8, '#7d4fd8')
+        win(x + 27, y + 7 + wobble, 9, 8, '#b98cff')
         ctx.fillStyle = '#1d1630'; mullion(x + 5, y + 7 + wobble, 9, 8); mullion(x + 27, y + 7 + wobble, 9, 8)
         ctx.fillStyle = '#57e389'; ctx.fillRect(x + 18, y + 22 + wobble + ((Math.sin(bob / 6) * 1.5) | 0), 4, 5)
     }
@@ -220,9 +314,15 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
     const glow = 0.4 + 0.25 * Math.sin(bob / 14)
     ctx.fillStyle = `rgba(125,255,206,${glow.toFixed(2)})`
     ctx.fillRect(89, 54, 3, 4); ctx.fillRect(93, 54, 3, 4)
-    const gr = ctx.createLinearGradient(0, 124, 0, H)
-    gr.addColorStop(0, '#241d33'); gr.addColorStop(1, '#120e1c')
-    ctx.fillStyle = gr; ctx.fillRect(0, 124, W, H - 124)
+    // #5670: lit windows in the Hollow Keep — the skyline is inhabited, not a
+    // silhouette card. Fixed pixels, placed in the skyline the facades leave
+    // open (the gaps between buildings and the towers above their roofs).
+    ctx.fillStyle = 'rgba(255,213,79,0.30)'
+    ctx.fillRect(58, 104, 1, 2); ctx.fillRect(64, 110, 1, 2)
+    ctx.fillRect(120, 96, 1, 2); ctx.fillRect(130, 104, 1, 2)
+    ctx.fillRect(186, 104, 1, 2); ctx.fillRect(248, 110, 1, 2)
+    // #5670: the cobbled street, baked once — stones, worn paths, puddles
+    ctx.drawImage(rimStreet(), 0, 124)
     ctx.fillStyle = '#2e2440'
     RIM.flecks.forEach((f) => ctx.fillRect(f.x, f.y, f.w, 1))
     BUILDINGS.forEach((b, i) => drawFacade(ctx, b, FACADE_X[i], i === doorIdx && !gs.town.b, bob, i))
@@ -250,13 +350,19 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
         ctx.fillRect(hx, 136, 8, 8)
         ctx.fillStyle = '#2c4228'
         ctx.fillRect(hx + 1, 137, 2, 2); ctx.fillRect(hx + 4, 139, 2, 2); ctx.fillRect(hx + 2, 142, 3, 1)
+        // #5670: a lit crown tuft and a shadow under the base — the hedge has
+        // a top and a ground, not a floating green block
+        ctx.fillStyle = '#35502f'; ctx.fillRect(hx + 1, 136, 3, 1)
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(hx, 144, 8, 1)
         ctx.fillStyle = '#1d2c1e'
     }
     ctx.fillStyle = '#3b3350'
     for (const k of Object.keys(RIM_STREET.doors)) {
         const dx = RIM_STREET.doors[k] * 10
         ctx.fillRect(dx + 1, 148, 8, 3)
-        ctx.fillStyle = '#4a4160'; ctx.fillRect(dx + 1, 148, 8, 1); ctx.fillStyle = '#3b3350'
+        ctx.fillStyle = '#4a4160'; ctx.fillRect(dx + 1, 148, 8, 1)
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(dx + 1, 151, 8, 1)
+        ctx.fillStyle = '#3b3350'
     }
     // the well-mouth: curb, glow and roof — it blocks the near lane at tiles
     // 12-13 (RIM_STREET.blockedNear), so the art and the walk law agree.
@@ -272,6 +378,17 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
     ctx.fillRect(wx - 6, wy - 3 + wf.lift, 12, 4)
     ctx.fillStyle = '#6b4519'; ctx.fillRect(wx - 14, wy - 24, 2, 14); ctx.fillRect(wx + 12, wy - 24, 2, 14)
     ctx.fillStyle = '#4a3320'; ctx.fillRect(wx - 16, wy - 26, 32, 3)
+    // #5670: rope and bucket — the well is worked, not decorative. The bucket
+    // hangs in the mouth backlit by the ember and sways on the night-breath
+    // (pure in bob; the sim never sees it). Curb mortar joints and a lit inner
+    // rim give the mouth depth.
+    const sway = Math.round(Math.sin(bob / 19 + 0.7))
+    ctx.fillStyle = '#6b4519'; ctx.fillRect(wx + sway, wy - 23, 1, 19)
+    ctx.fillStyle = '#171426'; ctx.fillRect(wx - 2 + sway, wy - 4, 5, 4)
+    ctx.fillStyle = '#6b4519'; ctx.fillRect(wx - 2 + sway, wy - 4, 5, 1)
+    ctx.fillStyle = '#171426'
+    for (let i = 0; i < 6; i++) ctx.fillRect(wx - 11 + i * 4, wy - 9 + (i % 2), 1, 2)
+    ctx.fillStyle = '#2e2440'; ctx.fillRect(wx - 9, wy - 6, 18, 1)
     ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(120, 160, 22, 5)
     // #1756: the townsfolk of New Sorpigal, ours — three seeded wanderers
     // patrol the lanes. Routes, lanes, speed and phase are fixed at town-seed
@@ -284,12 +401,25 @@ const paintRim = (ctx, gs, bob, doorIdx, dim = 0) => {
         const fxp = fp.x * 10 + 5
         const fyb = fp.lane ? 146 : 168
         const fstride = (Math.floor(folkTick / f.speed) + f.phase) % 2
+        // #5670: idle lean — a breath's sway on the body while the feet hold
+        // the stride; pure in the animation tick, zero sim state
+        const lean = Math.sin(folkTick / 6 + f.id * 2.1) > 0.6 ? 1 : 0
         ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(fxp - 3, fyb, 7, 2)
-        ctx.fillStyle = FOLK_TINTS[f.id % FOLK_TINTS.length]
+        const coat = FOLK_TINTS[f.id % FOLK_TINTS.length]
+        ctx.fillStyle = coat
         ctx.fillRect(fxp - 2, fyb - 5 + (fstride ? 0 : -1), 2, 5)
         ctx.fillRect(fxp + 1, fyb - 5 + (fstride ? -1 : 0), 2, 5)
-        ctx.fillRect(fxp - 2, fyb - 12, 5, 8)
-        ctx.fillStyle = '#e8c9a0'; ctx.fillRect(fxp - 1, fyb - 15, 3, 3)
+        ctx.fillRect(fxp - 2 + lean, fyb - 12, 5, 8)
+        // #5670: coat shading — moon edge on one side, dark seam and hem on
+        // the other, so the coat has a body and not a flat block
+        ctx.fillStyle = 'rgba(232,201,160,0.14)'; ctx.fillRect(fxp - 2 + lean, fyb - 12, 1, 8)
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
+        ctx.fillRect(fxp + 2 + lean, fyb - 12, 1, 8)
+        ctx.fillRect(fxp - 2 + lean, fyb - 5, 5, 1)
+        ctx.fillStyle = '#e8c9a0'; ctx.fillRect(fxp - 1 + lean, fyb - 15, 3, 3)
+        ctx.fillStyle = coat; ctx.fillRect(fxp - 1 + lean, fyb - 16, 3, 1)   // hood / brim
+        if (f.id === 0) { ctx.fillStyle = '#8a94a6'; ctx.fillRect(fxp + 4, fyb - 16, 1, 16) }        // the guard's spear
+        if (f.id === 2) { ctx.fillStyle = 'rgba(255,180,80,0.45)'; ctx.fillRect(fxp - 4, fyb - 9, 1, 2) }  // the acolyte's censer
     }
     // #1756: the company walks as a file — five 4-px silhouettes on the tiles
     // the point actually stepped (rimTrail over walkHist), tile-parity stride

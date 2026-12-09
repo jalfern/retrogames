@@ -511,7 +511,8 @@ const OutpostGame = () => {
 
             {screen === 'attract' && (
                 <>
-                    <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+                    {/* a top-anchored gradient: title-legible, not a flat mask — the colony must read through the lower half */}
+                    <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.55) 22%, rgba(0,0,0,0.18) 46%, transparent 66%)' }} />
                     <div className="absolute inset-x-0 top-4 text-center pointer-events-none">
                         <h1 className="text-4xl font-black" style={{ color: '#ffe9a3', textShadow: '3px 0 0 #4ad7ff, -3px 0 0 #ff7d5d, 0 10px 24px #000' }}>OUTPOST</h1>
                         <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>

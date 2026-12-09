@@ -9885,7 +9885,113 @@ that the clock is kind. And the rungs ship with the existing stage-chip /
 lobby text only — no new art or audio (the polish pass, #5655, owns that
 surface).
 
-## Slice 167 — THE FINAL CARD (#3941)
+## The speed is felt as speed — the HUD streak field (#3941 slice 167, #5668)
+
+**The gap.** SSX (PS2, 2000) sells velocity with radial streaks, FOV stretch,
+edge motion blur and camera pull-back. GrindCity had two of the five: the ride
+lens opens with speed (slice 138, `FOV_RIDE`·`rideJuice`) and the pay tick
+throws a spark fan (slice 136) — but between grants the board's only speed
+tell was the chip number. Slice 166's increment D (HUD speed streaks) was
+dropped unproven; #5668 round 2 lands it with the proof attached.
+
+**The law (cabinet-only — sim.js byte-identical, RUN_V 12).**
+
+- **The field.** 18 thin white rays (`data-q="speed-streak"`) radiating from
+  the vanishing point, golden-angle spaced (137.508°) with a fixed-hash alpha
+  ladder — no random byte, so the field is deterministic across reloads. Each
+  ray cycles inner→outer on a flow clock; a sine envelope fades it in and out
+  of the journey so nothing pops at either end.
+- **The gate.** `STREAK_V0 = 8.5` m/s — exactly where `rideJuice` saturates
+  (`RIDE_FAST`), so the streaks are the NEXT tell, not a duplicate of the
+  lens — to `STREAK_V1 = 11.0`, a breath under MAXV (11.5). The gate eases
+  0.1/frame like `visTuck`: the rider tucks first (the TUCK band runs
+  7.0→10.5), then the world starts to blur past. Rays stretch with the gate
+  (`scaleX` 0.6→2.1) and brighten with it.
+- **The clock.** The flow ticks on the presentation delta
+  (`pdt84 · (0.35 + 1.9·visStreak)` cycles/s), so pause freezes the field
+  mid-air like every other presentation channel. Idle writes ONE byte — the
+  container gate — and the rays keep their last frame underneath, invisible.
+- **MOUNT IS THE GATE** (slice-156 doctrine): the field lives inside the
+  `screen === 'play'` fragment, so the lobby and the tape keep their clean
+  frames; no screen test guards its writes.
+- **Geometry coexists by construction** (#5668's order: geometry first). The
+  field is `absolute inset-0 overflow-hidden` INSIDE the stage root — slice
+  165's `--rail-w` inset frames it for free and no ray can paint over the
+  wood at any width. It adds no `min-[1200px]:` class, so slice 165's
+  count-of-6 pin and all six chip lines read untouched; the slice-167 block
+  re-pins the count at 6 in its own mutated copy. Both state probes report
+  the rounded `streak` field (the tuck/bedG precedent).
+
+**Harness.** `grindcheck` slice-167 block: three laws — source-and-site (one
+mount, one Array.from over STREAK_N, the gate span, the idle gate line, the
+flow line, the probe ×2), geometry coexistence (no streak byte in sim.js,
+`min-[1200px]:` count still 6, the clip class once, RUN_V 12, #6bff5e still
+once), and the ribbon single-source below. Four mutants — `streakloud`,
+`streakflat`, `streakspill`, `streakwide` — each caught exactly one law red,
+individually. The live geometry proof is a one-off (slice-162/163 law:
+geometry has no QA pin, not committed) and ran 11/11: at 1280×720 with the
+boards up `--rail-w` resolves 124px and the streak container's rect equals the
+stage rect to the pixel (1032×720 at 124,0), computed overflow `hidden`; at
+crawl the probe reads `streak` 0 with container opacity `'0'` and all 18 rays
+mounted; held at 11.2 m/s the gate saturates (`streak` 1, opacity `'1'`,
+16/18 rays lit past 0.05); at 390×844 the rails collapse and the container
+spans the full 390px viewport; zero page exceptions. The first still of the
+field read too thin to feel (2px rays, ~0.35 peak alpha over a bright sky),
+so the look tuned once against the capture: 3px rays, alpha ladder 0.40→0.72,
+`via-white/95` — the pins never held the look, only the strings above.
+
+## The slice-166 polish channels, named in prose (#5668 item 4)
+
+The three art channels of #5655 lived only in grindcheck's pins until now:
+
+- **Ground marks** (`buildGroundMarks`, art.js): every trail ribbon hugs
+  `parkHeight + lift` under its rail — the drawn park IS the ridden park —
+  and the splats sit at the rail feet, pipe mids, signboards and the plaza
+  middle (the flat everyone rolls through); `buildCity` gives the floor AND
+  the road their normals, so the black void band under the towers is gone.
+- **The pose pair** (`poseSkater`'s `tuckA` channel + `balanceOpen`, art.js):
+  the auto-tuck folds slice-139's own aero law (`crouchPose`) into the same
+  symmetric arm pair, and balance opens the arms on slow rolls and hard
+  carves. The cabinet eases `visTuck` on the world clock beside carve (speed
+  gate × carve-free gate) and the state probes report `tuck`.
+- **The bed breathes** (`bedSwell`/`bedDrop`, music.js): swell is exactly 1
+  at cruise (the old bed, byte for byte) and climbs with the banked chain and
+  the speed; drop sits in the pocket on a slam and climbs back over the
+  tumble (recovery = 1 − bailT/WRECK_T). The scheduler multiplies every
+  voice by swell × drop, and the probe reports `bedG`.
+
+## Ground wear is placed, not earned — by design (#5668 item 2)
+
+The honest note: the surface does NOT remember THIS run. The trails are
+per-rail ribbons (the rail's own worn line — where the park invites a grind)
+plus static splats; they are placed by the level, not accumulated from what
+the rider actually rode. Per-run wear accumulation — SSX leaves run history
+on the snow — is a real candidate (a wear texture the session paints into,
+reset per run, fed by the grind/land events the sim already emits) and stays
+an OPEN GAP, named here so the choice is a decision and not an oversight.
+
+## trailRibbon's 1.15 m width and 0.04 lift (#5668 item 3)
+
+The feel rationale for the two probe-tuned numbers (the issue asked for a
+measured pin OR the rationale; this is the rationale, plus a single-source
+pin): **width 1.15 m** is the width of a WORN LINE, not a board footprint —
+the deck is 0.24 m wide, so the ribbon reads ~4.8× the deck: a polished band
+hundreds of boards leave under a rail (the SSX snow plume is wider than the
+skis for the same reason — it reads as displacement, not paint). **Lift
+0.04 m** clears the ground's deck-grain streaks at the chase camera's graze
+angle (with the material's polygonOffset −2/−2 doing the z-fighting work)
+while staying far below the scale where a ribbon would read as floating; the
+2.3 m splats ride at +0.045, just above the ribbon, so an overlap reads
+splat-on-top. The dimensions are SINGLE-SOURCED — one call site,
+`trailRibbon(rail, 1.15, 0.04)` — and a grindcheck pin (slice-167 block)
+turns red first on any re-tune.
+
+## Slice 168 — THE FINAL CARD (#3941)
+
+(Numbering note: this rung was drafted as "slice 167" in parallel with the
+HUD streak field, which main merged first as 167 (#5677). The capstone takes
+the next free number, 168; nothing in the code or harness keyed on the
+number.)
 
 The ladder's capstone. Six rungs now: THE FINAL CARD (70s, THE SENTENCE
 CLOSES IT — flow, steel, the line itself) crowns the descent with the card

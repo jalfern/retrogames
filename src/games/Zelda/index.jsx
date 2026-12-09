@@ -78,8 +78,27 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
 }
 
 function drawLink(ctx, s) {
-    const x = Math.round(s.px + 3); const y = Math.round(s.py + 1)
+    const x = Math.round(s.px + 3); const y0 = Math.round(s.py + 1)
+    // #5673 art pass: the walk cycle. The sim already counts walking ticks
+    // (s.walk, +1 per moving tick, 0 when idle — sim.js) but this file ignored
+    // it, so Link was a static slab mid-run. Now a 2-frame leg stride + 1px bob
+    // off that counter: front view alternates wide stance / legs together, side
+    // view strides along the facing. Presentation only — sim.js untouched; the
+    // legs draw before the tunic so the hem caps them, dark green reads as
+    // shaded legs, palette unchanged.
+    const walking = s.walk > 0 && !s.dieT
+    const ph = walking ? (s.walk >> 2) & 1 : 0
+    const y = y0 - (walking && ph ? 1 : 0)
     if (s.dieT || s.inv) { ctx.globalAlpha = (s.dieT ? s.dieT : s.tick) % 8 < 4 ? 1 : 0.3 }
+    if (walking) {
+        ctx.fillStyle = '#007800'
+        if (s.dir === 'left' || s.dir === 'right') {
+            const sgn = s.dir === 'left' ? -1 : 1
+            if (ph) { ctx.fillRect(x + 6 + sgn * 3, y + 13, 3, 5); ctx.fillRect(x + 3 - sgn * 2, y + 14, 3, 4) }
+            else { ctx.fillRect(x + 2, y + 14, 3, 4); ctx.fillRect(x + 6, y + 14, 3, 4) }
+        } else if (ph) { ctx.fillRect(x - 1, y + 13, 3, 5); ctx.fillRect(x + 8, y + 13, 3, 5) }
+        else { ctx.fillRect(x + 2, y + 14, 3, 4); ctx.fillRect(x + 5, y + 14, 3, 4) }
+    }
     ctx.fillStyle = '#00a800'; ctx.fillRect(x, y + 6, 10, 9)
     ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)
     ctx.fillStyle = '#00a800'; ctx.fillRect(x - 1, y - 3, 12, 4)

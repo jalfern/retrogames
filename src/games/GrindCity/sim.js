@@ -873,7 +873,7 @@ const objCount = (s, id) => ({
     // (no new sim state — RUN_V, pins and the replay wire stay frozen).
     spell2: s.specialCount, rev3: s.revCount, grab2: s.railGrabCnt,
     switch3: s.swTrickCnt, stall3: s.stallCnt, mega3: s.megaCnt,
-    // slice 167 — THE FINAL CARD: the capstone gates read the SAME state.
+    // slice 168 — THE FINAL CARD: the capstone gates read the SAME state.
     // The sentence gate reads spotDone, the flag slice 21 already keeps —
     // still zero new sim state, RUN_V stays frozen at 12.
     cardRev: s.revCount, cardGrab: s.railGrabCnt, cardLine: s.spotDone ? 1 : 0,

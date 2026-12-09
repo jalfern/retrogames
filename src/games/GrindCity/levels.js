@@ -3,7 +3,7 @@
 // The genre's backbone is a pro-mode run through numbered levels — each level
 // re-times the clock and re-aims the objective set, so the same park asks for a
 // different line every visit. Six stages ship here (slice 166 grew the ladder
-// from three to five; slice 167 crowned it with the capstone), all riding the SAME
+// from three to five; slice 168 crowned it with the capstone), all riding the SAME
 // physical plaza (park.js stays one height field — the geometry pins stay
 // byte-identical): the stage layer is rules, not terrain.
 //
