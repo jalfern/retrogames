@@ -385,13 +385,31 @@ const MarbleMadnessGame = () => {
             ctx.fillRect(isoX(g.c + 0.5, g.r + 0.5) - 1, isoY(g.c + 0.5, g.r + 0.5, gs.heights[g.r][g.c]) - 8, 2, 8)
 
             // slinkies, munchers, hammers, steelies (rough painter order)
+            // #5738 art pass — the hazard roster joins the world's shaded
+            // language: every prop grounds itself with a contact-shadow
+            // ellipse (like the marble and steelies), bodies take a lit top
+            // face + dark underside + 1px dark rim, so the frame keeps ONE
+            // pixel/stroke language instead of flat fillRect stickers.
+            // Painter-only; the sim never sees any of it.
+            const contact = (px, py, rx, ry) => {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill()
+            }
             for (const sl of gs.slinkies) {
                 const z = gs.heights[sl.r]?.[sl.c]
                 if (z == null || z < 0) continue
                 const px = isoX(sl.c + 0.5, sl.r + 0.5), py = isoY(sl.c + 0.5, sl.r + 0.5, z)
-                ctx.strokeStyle = sl.acid ? '#7dff5e' : '#7de0ff'
-                ctx.lineWidth = 2
+                contact(px, py, 6.5, 3)
+                const lit = sl.acid ? '#7dff5e' : '#7de0ff'
+                const dark = sl.acid ? '#2e7a20' : '#2a6d8a'
                 for (let i = 0; i < 4; i++) {
+                    ctx.strokeStyle = dark
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.ellipse(px, py - 2.2 - i * 2.4, 5 - i * 0.6, 2.4 - i * 0.3, 0, 0, Math.PI * 2)
+                    ctx.stroke()
+                    ctx.strokeStyle = lit
+                    ctx.lineWidth = 1.4
                     ctx.beginPath()
                     ctx.ellipse(px, py - 3 - i * 2.4, 5 - i * 0.6, 2.4 - i * 0.3, 0, 0, Math.PI * 2)
                     ctx.stroke()
@@ -403,11 +421,21 @@ const MarbleMadnessGame = () => {
                 if (z == null || z < 0) continue
                 const px = isoX(mo.c + 0.5, mo.r + 0.5), py = isoY(mo.c + 0.5, mo.r + 0.5, z)
                 const open = mo.open ? 0.6 : 0.08
-                ctx.fillStyle = '#ff7ab0'
+                contact(px, py, 7, 3.2)
                 for (const sgn of [-1, 1]) {
+                    ctx.fillStyle = '#ff7ab0'
                     ctx.beginPath()
                     ctx.ellipse(px, py - 5, 6, 4.4, sgn * open, 0, Math.PI * 2)
                     ctx.fill()
+                    ctx.fillStyle = shade('#ff7ab0', 0.55)
+                    ctx.beginPath()
+                    ctx.ellipse(px, py - 3.8, 5, 2.4, sgn * open, 0, Math.PI)
+                    ctx.fill()
+                    ctx.strokeStyle = 'rgba(12,14,34,0.45)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath()
+                    ctx.ellipse(px, py - 5, 6, 4.4, sgn * open, 0, Math.PI * 2)
+                    ctx.stroke()
                 }
                 ctx.fillStyle = '#fff'
                 ctx.beginPath(); ctx.arc(px - 2, py - 6, 1.3, 0, Math.PI * 2); ctx.arc(px + 2, py - 6, 1.3, 0, Math.PI * 2); ctx.fill()
@@ -416,16 +444,28 @@ const MarbleMadnessGame = () => {
                 const z = gs.heights[h.r]?.[h.c]
                 if (z == null || z < 0) continue
                 const bx = isoX(h.c + 0.5, h.r + 0.5), by = isoY(h.c + 0.5, h.r + 0.5, z)
+                contact(bx, by, 4.5, 2)
                 if (h.hx != null) {
                     const hx = isoX(h.hx, h.hy), hy = isoY(h.hx, h.hy, z + (h.low ? 1.1 : 1.7))
+                    contact(hx, isoY(h.hx, h.hy, z), 5, 2.2)
                     ctx.strokeStyle = '#b8b8c8'
                     ctx.lineWidth = 2
                     ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(hx, hy - 6); ctx.stroke()
-                    ctx.fillStyle = h.low ? '#e84a5a' : '#8a8aa0'
+                    const head = h.low ? '#e84a5a' : '#8a8aa0'
+                    ctx.fillStyle = head
                     ctx.fillRect(hx - 4, hy - 10, 8, 8)
+                    ctx.fillStyle = shade(head, 1.3)
+                    ctx.fillRect(hx - 4, hy - 10, 8, 2)
+                    ctx.fillStyle = shade(head, 0.55)
+                    ctx.fillRect(hx - 4, hy - 4, 8, 2)
+                    ctx.strokeStyle = 'rgba(12,14,34,0.5)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(hx - 4.5, hy - 10.5, 9, 9)
                 }
                 ctx.fillStyle = '#555568'
                 ctx.fillRect(bx - 2, by - 12, 4, 12)
+                ctx.fillStyle = 'rgba(255,255,255,0.22)'
+                ctx.fillRect(bx - 2, by - 12, 1, 12)
             }
             for (const st of gs.steelies) {
                 const z = gs.heights[Math.floor(st.y)]?.[Math.floor(st.x)]
