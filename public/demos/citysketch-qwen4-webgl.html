@@ -48,7 +48,7 @@
    wash vertex colour, sun shading, aerial fade), a depth-
    tested ink pass (screen-space expanded line quads: edges,
    hatching, lamp glow, GPU-animated chimney smoke, clouds),
-   and a paper post pass (grain, vignette, warm sky wash).
+   and a paper post pass (grain, vignette, sky pen-hatching over a warm wash).
    The ink is a pen, not a plotter: every stroke is subdivided
    and wandered by a seeded two-sine wobble with pen-pressure
    width and lifted ends (#5836 slice 1). Zero libraries.
@@ -253,10 +253,43 @@ var POST_VS = '#version 300 es\nout vec2 vUv;\n' +
   '}\n';
 var POST_FS = '#version 300 es\nprecision highp float;\n' +
   'in vec2 vUv;\nuniform sampler2D uTex;\nuniform vec2 uRes;\nuniform float uTime;\n' +
+  'uniform float uDraw;\n' +
   'out vec4 o;\n' +
   'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }\n' +
+  // one hatch layer: parallel pen strokes along `ang`, line index across;
+  // per-line seeded wobble keeps them off the ruler, segment breaks lift the
+  // pen mid-stroke so no line runs edge to edge like a plotter
+  'float hatchLayer(vec2 p, float ang, float spacing, float seed){\n' +
+  '  vec2 d = vec2(cos(ang), sin(ang)), n = vec2(-d.y, d.x);\n' +
+  '  float idx = dot(p, n)/spacing;\n' +
+  '  float along = dot(p, d);\n' +
+  '  float w = sin(along*0.019 + floor(idx)*12.9898 + seed)*1.15\n' +
+  '          + sin(along*0.043 + floor(idx)*78.233 + seed*1.7)*0.5;\n' +
+  '  float dd = abs(fract(idx + w*0.30) - 0.5);\n' +
+  '  float line = 1.0 - smoothstep(0.07, 0.19, dd);\n' +
+  '  float sg = fract(along/240.0 + floor(idx)*0.4173 + seed*0.13);\n' +
+  '  float lift = smoothstep(0.02, 0.16, sg)*smoothstep(0.98, 0.84, sg);\n' +
+  '  return line*lift;\n' +
+  '}\n' +
   'void main(){\n' +
-  '  vec3 col = texture(uTex, vUv).rgb;\n' +
+  '  vec4 src = texture(uTex, vUv);\n' +
+  // the clear carries alpha 0 and every fill/ink sample writes its own alpha,
+  // so 1-a is exactly how much bare sky is left in this pixel (MSAA included):
+  // unmix the paper out of the colour, rebuild the sky under what is left
+  '  float bg = clamp(1.0 - src.a, 0.0, 1.0);\n' +
+  '  vec3 paper = vec3(0.949,0.917,0.851);\n' +
+  '  vec3 geom = (src.rgb - bg*paper) / max(1.0 - bg, 0.001);\n' +
+  // golden hour: paper warmed toward the horizon, then the pen hatch on top
+  '  float hor = 1.0 - smoothstep(0.30, 0.92, vUv.y);\n' +
+  '  vec3 skyCol = mix(paper, vec3(0.928,0.856,0.735), hor*0.75);\n' +
+  '  vec2 p = vUv*uRes;\n' +
+  '  float grad = 1.0 - smoothstep(0.34, 0.95, vUv.y);\n' +
+  '  float hA = hatchLayer(p, 1.12, mix(10.5, 6.0, grad), 3.1);\n' +
+  '  float hB = hatchLayer(p, -0.85, 7.0, 9.7)*smoothstep(0.30, 0.85, grad);\n' +
+  '  float hatch = (hA*mix(0.075, 0.16, grad) + hB*0.085)\n' +
+  '              * smoothstep(0.15, 0.7, uDraw);\n' +
+  '  skyCol = mix(skyCol, vec3(0.36, 0.32, 0.28), hatch);\n' +
+  '  vec3 col = mix(geom, skyCol, bg);\n' +
   '  float g = h21(vUv*uRes + fract(uTime)*61.7) - 0.5;\n' +
   '  col += g*0.09;\n' +
   '  vec2 q = vUv-0.5;\n' +
@@ -302,7 +335,8 @@ var uInk = {
 var uPost = {
   tex: gl.getUniformLocation(progPost, 'uTex'),
   res: gl.getUniformLocation(progPost, 'uRes'),
-  time: gl.getUniformLocation(progPost, 'uTime')
+  time: gl.getUniformLocation(progPost, 'uTime'),
+  draw: gl.getUniformLocation(progPost, 'uDraw')
 };
 
 /* ---------- geometry buffers ---------- */
@@ -1247,7 +1281,9 @@ function render() {
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, hasMSAA ? fboMSAA : fboMain);
   gl.viewport(0, 0, cv.width, cv.height);
-  gl.clearColor(PAPER[0], PAPER[1], PAPER[2], 1);
+  // alpha 0 = bare sky: the post pass unmixes the paper out of every pixel and
+  // rebuilds sky tone + pen hatch under whatever coverage is left
+  gl.clearColor(PAPER[0], PAPER[1], PAPER[2], 0);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.depthMask(true);
@@ -1273,7 +1309,10 @@ function render() {
   gl.uniform1f(uInk.draw, uDraw);
   gl.uniform1f(uInk.pulse, uPulse);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  // separate alpha func: strokes accumulate coverage (a + dst.a*(1-a)) so the
+  // post pass can unmix what they were drawn over; colour stays plain src-over
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA,
+    gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.bindVertexArray(vaoInk);
   gl.drawElements(gl.TRIANGLES, inkQuads * 6, gl.UNSIGNED_INT, 0);
@@ -1296,6 +1335,7 @@ function render() {
   gl.uniform1i(uPost.tex, 0);
   gl.uniform2f(uPost.res, cv.width, cv.height);
   gl.uniform1f(uPost.time, time);
+  gl.uniform1f(uPost.draw, uDraw);
   gl.disable(gl.DEPTH_TEST);
   gl.bindVertexArray(vaoPost);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
