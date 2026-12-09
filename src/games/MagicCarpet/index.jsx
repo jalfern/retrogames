@@ -887,15 +887,26 @@ const MagicCarpetGame = () => {
                     ctx.globalAlpha = 1
                 })
             }
-            // score — right-aligned inside the canvas (#1681): at x=302 the six
-            // 7px digits ran to ~327px and clipped past W in every orientation.
-            // 6px keeps all six digits in the free [298, W] window right of the
-            // hand slots.
-            ctx.fillStyle = '#fff'
-            ctx.font = '6px monospace'
-            ctx.textAlign = 'right'
-            ctx.fillText(String(gs.score).padStart(6, '0'), W - 2, y0 + 11)
-            ctx.textAlign = 'left'
+            // score — a small gold-on-navy badge in the world area's top-left,
+            // under the WORLD line. (#1681) the 6px strip score at [298, W]
+            // clipped the X hand slot's frame on the left and the canvas edge
+            // on the right; the strip is already crowded, so the value gets its
+            // own clean column — readable at phone scale, never a second message
+            // (bar 6: this is a value, not a message). Hidden in attract: the
+            // title screen narrates its own lines and re-seeds on every throw.
+            if (screenRef.current !== 'attract') {
+                const sc = String(gs.score).padStart(6, '0')
+                const text = 'SCORE ' + sc
+                ctx.font = '7px monospace'
+                const w = text.length * 4.4 + 8
+                ctx.fillStyle = 'rgba(14, 26, 56, 0.78)'
+                ctx.fillRect(6, 24, w, 14)
+                ctx.strokeStyle = '#5a66aa'
+                ctx.strokeRect(6.5, 24.5, w - 1, 13)
+                ctx.fillStyle = '#ffd860'
+                ctx.textAlign = 'left'
+                ctx.fillText(text, 10, 34)
+            }
             // #2568: attract owns ONE caption line (attract.js narrates the
             // live demo) — the play-mode toast must not double-speak on the
             // title screen. Countdown still drains so a stale toast never
