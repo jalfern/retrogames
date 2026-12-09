@@ -1466,6 +1466,10 @@ export function makeHeroRider(color, modelFile = 'rogue', id = 0) {
         const board = makeBoard(color, id, id)
         roll.clear()
         roll.add(model, board)
+        // #5746: the GLB rig + board attach here, AFTER index.jsx's one-time
+        // rig.traverse(castShadow), so nothing cast a shadow — the snow had no
+        // cast contact under the pack. Re-arm the flag on every mesh we just added.
+        roll.traverse((o) => { if (o.isMesh) o.castShadow = true })
         const bootGeo = new THREE.BoxGeometry(0.3, 0.22, 0.46)
         const bootMat = new THREE.MeshLambertMaterial({ color: 0x232830 })
         for (const side of ['l', 'r']) {
