@@ -357,10 +357,14 @@ export function buildStage(scene, stage) {
     floor.rotation.x = -Math.PI / 2; floor.position.z = -4
     grp.add(floor)
 
-    const ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.1, 48), mat(stage.accent, { emissive: stage.accent, ei: 1.15 }))
-    // #5382: the ring is the deck's own paint — keep its hue out of the ACES
-    // rolloff so the boundary stays hot red under the tone-mapped scene.
-    ring.material.toneMapped = false
+    const ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.1, 48), mat(new THREE.Color(stage.accent).multiplyScalar(0.5), { emissive: stage.accent, ei: 0.35, rough: 0.6 }))
+    // #5739 art pass: the ring is the deck's own paint under the floodlights,
+    // not a neon sticker. #5382 held its hue out of the ACES rolloff so the
+    // boundary stayed hot; at ei 1.15 un-tonemapped it instead read as a flat
+    // glow ribbon slicing the frame. Pigment at half value inside the scene's
+    // tone curve, ei 0.35 of the accent hue: the band takes the deck's
+    // highlight range and stays readable as the boundary without out-shouting
+    // the fighters.
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.018
     grp.add(ring)
 
