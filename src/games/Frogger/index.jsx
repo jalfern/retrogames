@@ -405,6 +405,29 @@ const FroggerGame = () => {
             ctx.fillRect(x + 3.5 * s, y - 8 * s, s, s)
         }
 
+        // #5823 art pass — an empty home used to be a `#02160a` void, so the
+        // goal row (where the eye lives all crossing) read as render holes and
+        // failed the 5-second recognition test. Each home is now a readable
+        // frog home: a mossy rim around a small pond in the river's own water
+        // family, with ripple dashes. Rect-only, same pixel language.
+        const drawHome = (hx, hy) => {
+            ctx.fillStyle = '#2f6b2f'                       // mossy rim
+            ctx.fillRect(hx, hy, CELL - 2, CELL - 2)
+            ctx.fillStyle = '#4d8f4d'                       // rim top light
+            ctx.fillRect(hx, hy, CELL - 2, 2)
+            ctx.fillStyle = '#1c4a1c'                       // rim bottom shade
+            ctx.fillRect(hx, hy + CELL - 4, CELL - 2, 2)
+            ctx.fillStyle = '#173f1d'                       // earth lip
+            ctx.fillRect(hx + 2, hy + 2, CELL - 6, CELL - 6)
+            ctx.fillStyle = '#0d3050'                       // pond water
+            ctx.fillRect(hx + 3, hy + 3, CELL - 8, CELL - 8)
+            ctx.fillStyle = 'rgba(0,0,0,0.30)'              // pond top shadow
+            ctx.fillRect(hx + 3, hy + 3, CELL - 8, 2)
+            ctx.fillStyle = 'rgba(255,255,255,0.14)'        // ripples
+            ctx.fillRect(hx + 5, hy + 12, 5, 1)
+            ctx.fillRect(hx + 9, hy + 9, 4, 1)
+        }
+
         // #4642 art pass: the original's cars carry a shaded-body language.
         // Rects only, same 1:1 cell scale, direction read off the lane so a
         // right-heading truck and a left-heading car never read as one box.
@@ -538,8 +561,7 @@ const FroggerGame = () => {
             grain(homesY, CELL, 11)
             for (let i = 0; i < HOUSE_COUNT; i++) {
                 const hx = [1, 4, 6, 8, 11][i] * CELL
-                ctx.fillStyle = '#02160a'
-                ctx.fillRect(hx + 1, rowMid(HOME_ROW) - CELL / 2 + 1, CELL - 2, CELL - 2)
+                drawHome(hx + 1, rowMid(HOME_ROW) - CELL / 2 + 1)
                 if (gs.houses[i].filled) {
                     drawFrog(hx + CELL / 2, rowMid(HOME_ROW) - 1, 0.8)
                 } else if (gs.houses[i].fly && !gs.attract) {
