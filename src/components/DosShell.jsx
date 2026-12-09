@@ -705,8 +705,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
                   <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: accent.ink, animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
                 </div>
-                <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 5 : 6, width: compact ? 'min(260px, 72%)' : 'min(320px, 70%)', borderRadius: 3, background: 'linear-gradient(180deg, #161a24 0%, #0c0f16 100%)', boxShadow: 'inset 0 0 0 1px #20283a, inset 0 1px 3px rgba(0,0,0,0.65)', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '42%', borderRadius: 3, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 38%, ${accent.hot} 50%, ${accent.ink} 62%, transparent 100%)`, boxShadow: `0 0 10px rgba(${accent.glow},0.6), 0 0 26px rgba(${accent.glow},0.3)`, animation: 'dos-shimmer 1.3s linear infinite' }} />
+                {/* #5832 art pass — the load slot was ~1px of shimmer sweep over a
+                    5-6px track: at cabinet scale the instrument's own telling of "it's
+                    working" read as ink, failing ART.md §1 (recognizable at a glance).
+                    Taller track (6-7px), 52% sweep, brighter glow, warmer keyline —
+                    same animation, same themed gradient, same semantics. */}
+                <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
                 </div>
                 {!tiny && (
                   <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#d9cdaa', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>

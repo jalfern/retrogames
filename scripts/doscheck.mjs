@@ -138,6 +138,15 @@ for (const n of [1, 2, 3, 4, 5]) {
     sheetHang, `nowrap=${/whiteSpace: 'nowrap'/.test(shellSrc)} hanging=${sheetHang}`)
   r.check('dosshell: verb pairs are nbsp-bound (the card cannot wrap mid-pair)',
     /\\u00A0/.test(shellSrc), 'nbsp pairing present')
+  // #5832 — the boot card's load instrument must stay readable as an
+  // instrument: the shimmer animation present AND the slot's desktop
+  // heights at the #5832 floor (compact >= 6, desktop >= 7) — a future
+  // pass cannot shrink the slot back to ~1px of ink (ART.md §1). Mutant:
+  // revert the slot to `height: compact ? 5 : 6` with no floor → red.
+  const slotHeight = /height: compact \? (\d+) : (\d+)/.exec(shellSrc)
+  r.check('dosshell: boot card load slot stays an instrument, not ink (#5832)',
+    /animation: 'dos-shimmer/.test(shellSrc) && !!slotHeight && +slotHeight[1] >= 6 && +slotHeight[2] >= 7,
+    `animation=${/animation: 'dos-shimmer/.test(shellSrc) ? 'present' : 'MISSING'} heights=${slotHeight ? `${slotHeight[1]}/${slotHeight[2]}` : 'missing'}`)
   // #4384 — the machine frame must read as a machined bezel, not a flat 1px
   // outline on black: outer metal keyline + top-light sheen + dark bottom lip
   // + desk drop (the #4379 keycap language at machine scale) + the screen's
