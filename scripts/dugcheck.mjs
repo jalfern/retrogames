@@ -281,6 +281,18 @@ console.log('determinism')
         '#4207 attract cycles one message at a time (ART.md rule 6)')
 }
 
+// ------------------------------------------------------------- CRT glass ----
+{
+    // #5853 — the scan field lives on the stage glass (CSS, device space), not
+    // the canvas: canvas-space lines beat unevenly at non-integer scales. Pin
+    // the overlay and its 1-on/2-off rhythm so neither drifts back.
+    const jsx = readFileSync('src/games/DigDug/index.jsx', 'utf8')
+    ok(/repeating-linear-gradient\(to bottom, rgba\(0,0,0,0\.1\d\) 0, rgba\(0,0,0,0\.1\d\) 0\.4\d+%/.test(jsx),
+        '#5853 stage glass carries the scanlines at 1-on/2-off device-space pitch')
+    ok(!/for \(let y = 0; y < H; y \+= 3\) ctx\.fillRect/.test(jsx),
+        '#5853 the canvas no longer draws its own scanline pass')
+}
+
 // ------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     console.log('mutants (must die)')

@@ -324,8 +324,6 @@ const DigDugGame = () => {
             while (parts.length && parts[0].t >= 18) parts.shift()
             ctx.restore()
 
-            ctx.fillStyle = 'rgba(0,0,0,0.14)'
-            for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1)
             // the last survivor runs: a brief warm flash while it does
             if (tintT > 0) {
                 ctx.fillStyle = 'rgba(255,93,47,0.10)'
@@ -551,7 +549,16 @@ const DigDugGame = () => {
 
     return (
         <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#050510] select-none">
-            <div ref={stageRef} className="relative w-full max-w-[640px] aspect-[288/224] shadow-[0_0_40px_rgba(63,174,76,0.30)]" />
+            <div ref={stageRef} className="relative w-full max-w-[640px] aspect-[288/224] shadow-[0_0_40px_rgba(63,174,76,0.30)]">
+                {/* #5853 — cabinet glass: a 1-on/2-off scan field drawn in DEVICE
+                    space. It used to be 1px lines every 3px on the 288×224 canvas,
+                    but at a non-integer CSS scale (640px stage → 2.22×) the period
+                    beat unevenly. A gradient renders at the element's resolution,
+                    so the rhythm stays true at any width — and it sits above the
+                    whole frame (tint flash included), like real glass. */}
+                <div aria-hidden className="pointer-events-none absolute inset-0 z-10"
+                    style={{ background: 'repeating-linear-gradient(to bottom, rgba(0,0,0,0.18) 0, rgba(0,0,0,0.18) 0.4464%, transparent 0.4464%, transparent 1.3393%)' }} />
+            </div>
             {/* #1637 WATCH — the prover digs the round; any key takes over. */}
             {screen === 'play' && watching && (
                 <WatchToast className="absolute z-50" />
