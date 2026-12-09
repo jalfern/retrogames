@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
+import { WEAR_LIFT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -298,6 +299,50 @@ export function buildGroundMarks(scene) {
     })
     scene.add(g)
     return g
+}
+
+// #3941 slice 170 — THE PARK REMEMBERS: the wear layer duplicates the park
+// grid lifted by WEAR_LIFT, so it hugs every slope without ever clipping
+// (painted == ridden, the #638 lesson one layer up). The run's grinds,
+// landings, stalls and bails paint darkened alpha into its vertex colors —
+// unlit polished concrete over the lit park, drawn after the ground marks.
+// Zero textures, zero uploads until a tick actually changes the slate.
+export function buildWearLayer(scene) {
+    const N = Math.ceil((RANGE * 2) / STEP)
+    const pos = new Float32Array((N + 1) * (N + 1) * 3)
+    const col = new Float32Array((N + 1) * (N + 1) * 4)   // RGBA: the alpha channel IS the wear
+    const idx = []
+    let p = 0
+    for (let i = 0; i <= N; i++) {
+        for (let j = 0; j <= N; j++) {
+            const x = -RANGE + i * STEP, z = -RANGE + j * STEP
+            pos[p] = x; pos[p + 1] = parkHeight(x, z) + WEAR_LIFT; pos[p + 2] = z
+            p += 3
+        }
+    }
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            const a = i * (N + 1) + j, b = a + 1, d = a + (N + 1), e = d + 1
+            idx.push(a, d, b, b, d, e)
+        }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
+    geo.setIndex(idx)
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.renderOrder = 2
+    scene.add(mesh)
+    return {
+        mesh,
+        // blit the law module's alphas into the color attribute's alpha channel
+        refresh(w) {
+            const c = geo.attributes.color.array
+            for (let i = 0; i < w.alpha.length; i++) c[i * 4 + 3] = w.alpha[i]
+            geo.attributes.color.needsUpdate = true
+        },
+    }
 }
 
 export function buildPark(scene) {

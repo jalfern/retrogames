@@ -9962,13 +9962,19 @@ The three art channels of #5655 lived only in grindcheck's pins until now:
 
 ## Ground wear is placed, not earned — by design (#5668 item 2)
 
-The honest note: the surface does NOT remember THIS run. The trails are
-per-rail ribbons (the rail's own worn line — where the park invites a grind)
-plus static splats; they are placed by the level, not accumulated from what
-the rider actually rode. Per-run wear accumulation — SSX leaves run history
-on the snow — is a real candidate (a wear texture the session paints into,
-reset per run, fed by the grind/land events the sim already emits) and stays
-an OPEN GAP, named here so the choice is a decision and not an oversight.
+The honest note (slice 166): the surface did NOT remember THIS run. The
+trails are per-rail ribbons (the rail's own worn line — where the park
+invites a grind) plus static splats; they are placed by the level, not
+accumulated from what the rider actually rode. Per-run wear accumulation —
+SSX leaves run history on the snow — was a real candidate (a wear texture
+the session paints into, reset per run, fed by the grind/land events the sim
+already emits) and stayed an OPEN GAP, named here so the choice is a
+decision and not an oversight.
+
+**CLOSED by slice 170** — THE PARK REMEMBERS lands exactly that candidate,
+one layer up: vertex-alpha wear on a grid duplicate instead of a texture
+(the law is below). The ribbons and splats stay: they are the park's
+invitations; the wear is the rider's answer.
 
 ## trailRibbon's 1.15 m width and 0.04 lift (#5668 item 3)
 
@@ -10103,3 +10109,67 @@ replay-script work), and the rung-5 planner witness remains the FEEL
 question #5680 owns (AWAITING; the default is the 70s that ships). The
 finale proof this session is the one-off browser leg: seed the store, run
 the capstone, watch the bit persist and the trophy wear.
+
+----
+## Slice 170 — THE PARK REMEMBERS (#3941)
+
+#5668 item 2's open gap, closed: the park now remembers THIS run. Every
+grind, landing, stall and bail paints into the concrete beneath the board —
+SSX leaves run history on the snow — and a new line wipes the slate. The
+ribbons and splats (slice 166) stay: they are the park's invitations; the
+wear is the rider's answer.
+
+- **THE LAYER.** `art.buildWearLayer` duplicates the MESH grid — same
+  131×131 triangulation, same winding — lifted by `WEAR_LIFT` (0.025 m,
+  single-sourced from `wear.js`), so the wear hugs every slope without ever
+  clipping (painted == ridden, the #638 lesson one layer up). The color
+  attribute is RGBA and the alpha channel IS the wear: unlit
+  `MeshBasicMaterial` with `vertexColors`, transparent, no depth write,
+  polygonOffset −2/−2 (the ground marks' own recipe), DoubleSide like the
+  grid it covers, `renderOrder = 2` so it draws after the ribbons. No
+  texture, no upload until a tick actually changes the slate — `refresh`
+  blits the alphas and flags `needsUpdate`, and the cabinet only calls it
+  when `wearFromEvents` says something was painted.
+- **THE LAWS.** `wear.js` is a pure module (zero dependencies, zero
+  randomness — its only import is the park grid's own stride) and owns
+  every number: grind lines are deck-thin (0.45 m — the rail's width plus
+  a breath), manuals a touch wider (0.6 m — wheels dragging on concrete);
+  landings stamp by the sim's OWN byte (`land:<vy>`, deeper AND wider per
+  m/s of fall) with junk refusal under 1.0 m/s (a roll-out is not a stamp);
+  stalls press small; bails are a WIDE SHALLOW wipe (1.4 m, 0.05 — the
+  ground takes the rider, it does not dig). Alpha accumulates per vertex
+  and saturates at exactly 1 — the park can never wear THROUGH. Lines paint
+  as SEGMENTS at half-cell stride (no gaps at RUN_V 12), the latch arms and
+  stamps its own point, `grind:end` disarms, and a stale anchor can never
+  paint a jump between disconnected states.
+- **THE FEED.** The cabinet feeds the tick's FRESH events (the same splice
+  that folds the tape — never the accumulated array, or catch-up frames
+  would re-fold) plus the board state `{x, z, grind, manual}`, behind the
+  tape's own gate: `!attractMode && screen === 'play'`. The rival-ghost
+  discipline holds — attract demos, replays and the chase never write the
+  slate. Session-only: `startGame`, `resumeInto` and the harness reset each
+  wipe (`wearReset` + blit); `toAttract` needs no wipe (the gate excludes
+  it anyway). Zero new sim state — RUN_V stays 12, no wear byte reaches
+  sim.js, and the state hash / replay wire are untouched.
+- **Harness:** the slice-170 block runs the law module under test (the
+  slice-169 data-URL pattern, park.js rewrite) — thin-line, saturation,
+  impact/junk, wipe, arm/disarm, reset/return laws against a grid probe
+  that indexes the MESH grid exactly like the layer — plus the cabinet
+  wiring pins (one gated feed, three wipes, the layer beside the ground
+  marks), the layer pins (the lift single-source, the material recipe, the
+  RGBA attribute, the blit) and the sim discipline (RUN_V 12, no wear
+  vocabulary in sim.js, wear.js imports nothing but the grid stride). Four
+  mutants: `wearthin` (radius 0.45→4.5) dies on the thin-line law,
+  `wearpaint` (unsaturates the clamp) on the saturation law, `wearnoreset`
+  (drops the startGame wipe) on the wiring pin, `wearjunk` (soft landings
+  stamp) on the impact law — all four caught, one failure each.
+
+**Honest gaps left.** The wear is per-vertex on the 0.8 m grid — a line
+reads as a run of darkened cells, not a crisp painted stroke; a texture
+layer would be sharper, and the vertex route was chosen because it never
+clips slopes, never uploads, and stays pure-Node testable. Wear does not
+carry onto the rails themselves (steel shows no polish) and the ghost's
+line is deliberately unworn (the chase is a memory, not a rider). The
+browser proof this session is the one-off leg: drop in, grind the plaza
+rail, land hard, bail — watch the concrete darken under the board, then
+start a new line and watch it wipe clean.

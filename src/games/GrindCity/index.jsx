@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -38,6 +38,7 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
+import { makeWear, wearReset, wearFromEvents } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits
 import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
 // #3941 slice 101 — NAMED AMNESIA: the apology names what it lost. A
 // memory that survived is never mourned — the line is chosen by which keys
@@ -511,6 +512,12 @@ const GrindCityGame = () => {
         // and splats at the rail feet / signboards, so the park remembers the
         // thousands of runs before this one.
         buildGroundMarks(scene)
+        // #3941 slice 170 — THE PARK REMEMBERS: this run paints its own wear
+        // into the concrete under the board (grind lines, landings, bails),
+        // on a layer lifted off the same heightfield. Session-only: a new
+        // line wipes the slate; the sim never sees a wear byte.
+        const wear = makeWear()
+        const wearLayer = buildWearLayer(scene)
         const letterObjs = buildLetters(scene)
         // #3941 slice 64 — TEACH BY RIDING: the lease's station words ride
         // the deck as paint (art.buildDeckWords); the view loop poses them
@@ -1132,6 +1139,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
+            wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page
             attractMode = false
             screenRef.current = 'play'
             setScreen('play')
@@ -1202,6 +1210,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
+            wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
             // #3941 slice 99: but what the player WATCHED of a killed flight is
@@ -1996,6 +2005,14 @@ const GrindCityGame = () => {
             // live run: attract demos, replays and the ghost never write it.
             // lastAir is stamped the same tick bigair/megair fires (sim.js).
             if (!attractMode && screenRef.current === 'play') foldRecap(recap, fresh, sim.lastAir)
+            // #3941 slice 170 — THE PARK REMEMBERS: the SAME fresh words that
+            // fold the tape paint this run's wear — grind lines, landings,
+            // stalls, bails — into the concrete under the board. The
+            // rival-ghost discipline holds: attract demos, replays and the
+            // chase never write the slate, and every new line wipes it first
+            // (startGame / resumeInto / the harness reset). Zero new sim
+            // state — RUN_V stays 12 — and the blit rides only changed ticks.
+            if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }
@@ -4484,6 +4501,7 @@ const GrindCityGame = () => {
                     visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
+                    wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the harness reset drops in on clean concrete
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
                     applyRig(sim, runRig)
