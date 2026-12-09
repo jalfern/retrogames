@@ -615,8 +615,10 @@ section('GOBLIN POSTURE (#2336)')
         new Set(asps).size === 6, JSON.stringify(asps))
     check('the Imp\'s ears flare widest of all (>= 0.45 body-radii above its body)',
         S.imp.poke >= 0.45, `poke=${S.imp.poke.toFixed(2)}`)
-    const scarf = S.sprinter.c.strokes.filter((s) => s.style === '#d9534f')
-    check('the Sprinter trails a scarf streaming behind the run (>= 14px)',
+    // #5813: the scarf is now a tapered cloth fill (neck wrap + tail streaming
+    // up and behind), not the old 3px stroke that read as a stick across the body.
+    const scarf = S.sprinter.c.fills.filter((f) => f.style === '#a04440')
+    check('the Sprinter trails a cloth scarf streaming behind the run (>= 14px)',
         scarf.length === 1 && scarf[0].x1 - scarf[0].x0 >= 14, JSON.stringify(scarf))
     const moved = Object.keys(ENEMIES).map((id) => JSON.stringify(draw(id, 0).c.fills) !== JSON.stringify(draw(id, 2.5).c.fills))
     check('every type\'s gait moves (silhouette changes across the cycle)', moved.every(Boolean), JSON.stringify(moved))

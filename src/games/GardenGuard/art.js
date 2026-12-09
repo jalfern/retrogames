@@ -664,11 +664,27 @@ export function drawEnemy(ctx, e, t) {
         }
     } else if (e.id === 'sprinter') {
         ctx.fillStyle = '#e6f08a'; ctx.beginPath(); ctx.moveTo(def.r * 0.6, 0); ctx.lineTo(def.r * 1.1, -def.r * 0.3); ctx.lineTo(def.r * 1.0, def.r * 0.3); ctx.closePath(); ctx.fill() // motion tuft
-        ctx.strokeStyle = '#d9534f'; ctx.lineWidth = 3; ctx.lineCap = 'round' // scarf streaming behind the run
+        // #5813: the scarf is cloth, not a stick. The old 3px stroke left the jaw
+        // and cut straight across the body at head height — at a glance it read as
+        // skewering the goblin. Now: a wrapped neck band plus a tapered tail that
+        // streams UP and behind over the back, clear of the body mass. Silhouette
+        // and POSE untouched; only the gear changed.
         const flut = Math.sin(ph * 2) * def.r * 0.18
-        ctx.beginPath(); ctx.moveTo(ex + hr * 0.5, ey + hr * 0.3)
-        ctx.quadraticCurveTo(def.r * 0.9, ey + flut, def.r * 1.45, ey + hr * 0.5 + flut)
-        ctx.stroke()
+        const nx = ex + hr * 0.45, ny = ey + hr * 0.55 // neck: under the jaw, front of the chest
+        ctx.fillStyle = '#7c3330' // wrap band, shadowed side down
+        ctx.beginPath(); ctx.ellipse(nx, ny + hr * 0.08, hr * 0.5, hr * 0.3, -0.4, 0, 7); ctx.fill()
+        ctx.fillStyle = '#a04440' // tail: wide at the neck, tapering to a point behind
+        ctx.beginPath()
+        ctx.moveTo(nx - hr * 0.15, ny - hr * 0.3)
+        ctx.quadraticCurveTo(def.r * 0.45, ey - hr * 1.15 + flut, def.r * 1.28, ey - hr * 0.3 + flut * 1.6)
+        ctx.quadraticCurveTo(def.r * 0.5, ey - hr * 0.5 + flut, nx + hr * 0.25, ny + hr * 0.15)
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = '#bf5a52' // highlight along the top fold
+        ctx.beginPath()
+        ctx.moveTo(nx, ny - hr * 0.25)
+        ctx.quadraticCurveTo(def.r * 0.45, ey - hr * 0.98 + flut, def.r * 1.12, ey - hr * 0.36 + flut * 1.5)
+        ctx.quadraticCurveTo(def.r * 0.5, ey - hr * 0.72 + flut, nx + hr * 0.18, ny - hr * 0.02)
+        ctx.closePath(); ctx.fill()
     } else if (e.id === 'pup') {
         ctx.fillStyle = flash; ctx.beginPath(); ctx.ellipse(def.r * 0.2, def.r * 0.1, def.r * 0.5, def.r * 0.35, 0, 0, 7); ctx.fill()
     }
