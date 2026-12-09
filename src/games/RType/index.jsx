@@ -361,7 +361,10 @@ export default function RType() {
                 ctx.stroke()
             }
             ctx.restore()
-            drawHud(ctx, gs)
+            // the attract card owns the frame: one message at a time, no live
+            // HUD zeros/hints under the brand (docs/ART.md — the attract shows
+            // the game off). Play and game-over keep the full HUD.
+            if (screen !== 'attract') drawHud(ctx, gs)
             // #4060 the card floors the demo before the attract text lands on it
             if (screen === 'attract') { drawAttractPanel(ctx); drawAttract(ctx, Math.floor(gs.tick / 170), gs.tick) }
             else drawBanner(ctx, gs)

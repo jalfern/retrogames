@@ -1276,5 +1276,5 @@ export function drawAttract(ctx, phase, tick) {
     ]
     center(msgs[phase % msgs.length], 124, '#f0f0f0')
     if ((tick >> 4) % 2 === 0) center('PUSH ANY KEY', 152, '#ffd23c')
-    center('IREM-ERA CABINET, REBUILT IN CODE', 176, '#3c4c68')
+    center('IREM-ERA CABINET, REBUILT IN CODE', 176, '#8a9ab8')
 }
