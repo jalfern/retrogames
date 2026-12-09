@@ -1006,12 +1006,22 @@ const SuperMarioGame = () => {
 
             // overlays
             if (state === 'attract') {
-                ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
-                centerText([
-                    { t: 'SUPER MARIO BROS', color: C.marioRed, font: 'bold 20px monospace', gap: 26 },
-                    { t: 'WORLD 1-1 & 1-2', color: C.white, font: 'bold 10px monospace', gap: 22 },
-                    { t: 'PRESS ANY KEY TO START', color: (tick % 60 < 36) ? C.coin : C.white, font: 'bold 9px monospace' },
-                ])
+                // Bar 6 (#5790): the attract shows the game off — the world
+                // stays lit and ONE message cycles at a time on its own plate;
+                // never three at once over a full-frame veil.
+                const beat = Math.floor(tick / 150) % 3
+                const msg = beat === 0
+                    ? { t: 'SUPER MARIO BROS', color: C.marioRed, font: 'bold 20px monospace' }
+                    : beat === 1
+                        ? { t: 'WORLD 1-1 & 1-2', color: C.white, font: 'bold 10px monospace' }
+                        : { t: 'PRESS ANY KEY TO START', color: (tick % 60 < 36) ? C.coin : C.white, font: 'bold 9px monospace' }
+                ctx.font = msg.font
+                const tw = ctx.measureText(msg.t).width
+                ctx.fillStyle = 'rgba(0,0,0,0.55)'
+                ctx.fillRect(Math.floor(VIEW_W / 2 - tw / 2) - 6, VIEW_H / 2 - 13, Math.ceil(tw) + 12, 20)
+                ctx.textAlign = 'center'
+                ctx.fillStyle = msg.color
+                ctx.fillText(msg.t, VIEW_W / 2, VIEW_H / 2 + 4)
             } else if (state === 'gameover') {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
                 centerText([
