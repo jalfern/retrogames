@@ -23,7 +23,7 @@ export const DIRT_BOT = 10
 export const FLOOR_ROW = 11
 export const FIELD_Y0 = 16
 
-export const LAYERS = ['#3fae4c', '#2fa8cc', '#3a53c8', '#8f3fa0']
+export const LAYERS = ['#a8672c', '#8a4a22', '#6b3a1d', '#4d2a17']
 
 // layer 0..3 from a grid row; air rows read as layer 0
 export function layerOf(row) {

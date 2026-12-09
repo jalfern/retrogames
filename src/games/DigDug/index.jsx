@@ -171,6 +171,15 @@ const DigDugGame = () => {
                         ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
                         ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >> 4) % (CELL - 1)), 1, 1)
                     }
+                    // grass surface cap on the farm's topsoil row (#5848):
+                    // the dirt must read as dug earth under a grass horizon,
+                    // and a dug hole takes its grass with it
+                    if (r === DIRT_TOP) {
+                        ctx.fillStyle = '#3f9c3a'
+                        ctx.fillRect(x, y, CELL, 3)
+                        ctx.fillStyle = '#6cc457'
+                        ctx.fillRect(x, y, CELL, 1)
+                    }
                     // strata seam: one crisp dark line at each layer change
                     if (r > DIRT_TOP && layerOf(r) !== layerOf(r - 1)) {
                         ctx.fillStyle = 'rgba(0,0,0,0.40)'
