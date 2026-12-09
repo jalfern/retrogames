@@ -764,6 +764,47 @@ const MomentumGame = () => {
                 }
             }
 
+            // ---- pit voids (#5644): the gaps between segs get the SAME
+            // substructure language as the deck undersides — haze fade, deep
+            // fade, two walking conduit rails and cold lip caps — so a fall
+            // reads as a shaft with depth instead of a flat slab of sky.
+            // Pure decor between seg spans; the sim's spatial contract sees none.
+            for (let i = 0; i < z.segs.length - 1; i++) {
+                const a = z.segs[i], b = z.segs[i + 1]
+                const gl = a[2] - dx0, gr = b[0] - dx0
+                if (gr - gl < 10 || gr < -30 || gl > VIEW_W + 30) continue
+                const lipL = a[3] - dy0, lipR = b[1] - dy0
+                const top = Math.min(lipL, lipR)
+                const botCl = Math.min(VIEW_H + 40, bot)
+                if (botCl <= top) continue
+                const depth = botCl - top
+                const haze = ctx.createLinearGradient(0, top, 0, botCl)
+                haze.addColorStop(0, 'rgba(0,0,0,0)')
+                haze.addColorStop(1, P.glow + '0.18)')
+                ctx.fillStyle = haze
+                ctx.fillRect(gl, top, gr - gl, depth)
+                const deep = ctx.createLinearGradient(0, top + depth * 0.4, 0, botCl)
+                deep.addColorStop(0, 'rgba(0,0,0,0)')
+                deep.addColorStop(1, 'rgba(0,0,0,0.52)')
+                ctx.fillStyle = deep
+                ctx.fillRect(gl, top + depth * 0.4, gr - gl, depth * 0.6)
+                // conduit rails on the same phase ladder as the deck undersides,
+                // so the void keeps moving with the world's speed language
+                ctx.setLineDash([16, 25.6])
+                ctx.lineDashOffset = -(tick * 1.7) % 42
+                ctx.strokeStyle = P.glow + '0.30)'; ctx.lineWidth = 2
+                ctx.beginPath(); ctx.moveTo(gl, top + 40); ctx.lineTo(gr, top + 40); ctx.stroke()
+                ctx.lineDashOffset = -(tick * 0.9) % 42
+                ctx.strokeStyle = 'rgba(150,165,195,0.22)'; ctx.lineWidth = 1.5
+                ctx.beginPath(); ctx.moveTo(gl, top + 62); ctx.lineTo(gr, top + 62); ctx.stroke()
+                ctx.setLineDash([])
+                // cold caps where the deck ends over the void: the track visibly
+                // stops, the shaft visibly begins
+                ctx.strokeStyle = P.glow + '0.5)'; ctx.lineWidth = 2
+                ctx.beginPath(); ctx.moveTo(gl, lipL); ctx.lineTo(gl, lipL - 14); ctx.stroke()
+                ctx.beginPath(); ctx.moveTo(gr, lipR); ctx.lineTo(gr, lipR - 14); ctx.stroke()
+            }
+
             // ---- the high deck (two-route fork): a suspended plate over the
             // low line — the fast lane you only reach with speed ----
             for (const s of (z.routes ? z.routes.high : [])) {
