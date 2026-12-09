@@ -4932,8 +4932,15 @@ const GrindCityGame = () => {
                             <div ref={hud.leaseLine} data-q="lease-line" className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]" />
                         </div>
                         {/* Goal/trick banner: below the checklist + inset on phones so it
-                            never runs through S-K-A-T-E or off a narrow edge (#3233 tail). */}
-                        <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-40 text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
+                            never runs through S-K-A-T-E or off a narrow edge (#3233 tail).
+                            #5730: the old phone slot (top-40 = 160px) sat INSIDE the column
+                            band — its bottom measures 273px (content-sized, safe-area riding),
+                            so the shout printed through S-K-A-T-E at 390px. 17.5rem (280px)
+                            on the SAME inset clears the column by ~7px and keeps even a
+                            one-line shout above the 46% callout band on 667px-tall screens.
+                            Desktop is untouched: sm:top-12 sits above the column by
+                            construction (banner y≤76, column starts at 64 but left-rail). */}
+                        <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-[calc(17.5rem+var(--sat,0px))] text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
                     </>
                 )}
                 {/* #3941 slice 72 — tour chip: the preview flight names
