@@ -137,6 +137,15 @@ const renderWide = (width, path = '/mario', theme = 'dark') => {
     const smash = registry.find((g) => g.label === 'SMASH TV')
     ok(!!smash && smash.topHud === true, 'registry: SMASH TV declares topHud (it owns its canvas top strip)')
     ok(registry.filter((g) => g.topHud === true).length >= 1, 'topHud is a live registry flag (at least one title declares it)')
+    // ZORK II's status band (room / Score / Turns) owns the top strip too; it
+    // shares the ZorkGame component with ZORK I but inherited neither the band
+    // flag nor the pills' escape — the pills rode the band until the art pass
+    // (#5822) declared it. Fails if the flag rots.
+    const zork2 = registry.find((g) => g.path === '/zork2')
+    ok(!!zork2 && zork2.topHud === true, 'registry: ZORK II declares topHud (its status band owns the top strip, #5822)')
+    const zorkTop = renderTop('/zork2', 'dark', true)
+    ok((zorkTop.match(/data-nav="(arcade|pause)"/g) || []).length === 2, 'ZORK II: ARCADE + PAUSE render on the declared route')
+    ok((zorkTop.match(/data-recede="1"/g) || []).length === 2, 'ZORK II: both pills carry the recede marker')
     const receded = renderTop('/smash-tv', 'dark', true)
     ok((receded.match(/data-nav="(arcade|pause)"/g) || []).length === 2, 'declared route: ARCADE + PAUSE render')
     ok((receded.match(/data-recede="1"/g) || []).length === 2, 'declared route: both pills carry the recede marker')
