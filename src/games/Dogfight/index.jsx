@@ -207,26 +207,39 @@ const drawBlob = (x, cx, cy, rx, ry, col, alpha) => {
 }
 
 // The ground: an aerial patchwork — jittered field parcels with hedgerow
-// boundaries, tree clumps, a pond, dirt roads and fine grain. Everything is
-// deterministic (groundRand) and periodic at the tile edge, so the 512px tile
-// repeats seamlessly (docs/ART.md: ground has grain; MODERN: structure, not felt).
-const groundTex = () => texFrom(512, 512, (x, w) => {
+// boundaries, per-parcel crop rows and harvest patches, tree clumps, a rimmed
+// pond, dirt roads and two-scale grain. Everything is deterministic
+// (groundRand) and periodic at the tile edge. The tile is 1024 device px over
+// a 371 m world repeat (7x over the 2600 m plane): half the repetition of the
+// old 14x/512 px quilt, ~46 m parcels instead of ~31 m, and mid-scale crop
+// texture that survives the mip chain at flight altitude instead of the
+// sub-metre stipple the mips eat (docs/ART.md: ground has grain; MODERN:
+// structure, not felt). Painted in a 512-space grid, scaled to the device px.
+const groundTex = () => texFrom(1024, 1024, (x, w) => {
+    x.scale(w / 512, w / 512)
+    const u = 512
     // Base — loam that reads as fields from the air, not a flat fill.
-    const base = x.createLinearGradient(0, 0, 0, w)
+    const base = x.createLinearGradient(0, 0, 0, u)
     base.addColorStop(0, '#556b39')
     base.addColorStop(0.5, '#5d713f')
     base.addColorStop(1, '#4c5c32')
     x.fillStyle = base
-    x.fillRect(0, 0, w, w)
+    x.fillRect(0, 0, u, u)
 
-    // Regional variation — soft olive/meadow swells under the parcels.
+    // Regional variation — soft olive/meadow swells under the parcels, plus
+    // harvest-gold and deep-meadow swells so the patchwork is not one olive
+    // family at distance.
     drawBlob(x, 126, 88, 212, 86, '#6e804c', 0.34)
     drawBlob(x, 388, 300, 222, 96, '#495b2e', 0.30)
+    drawBlob(x, 60, 330, 190, 120, '#77804a', 0.26)
+    drawBlob(x, 300, 60, 180, 100, '#8a855a', 0.22)
+    drawBlob(x, 460, 430, 170, 110, '#5c7040', 0.26)
+    drawBlob(x, 210, 220, 150, 90, '#687a42', 0.22)
 
     // Field parcels: a jittered N×N grid. Corner and edge-midpoint jitter is
     // periodic (wrap) and shared by neighbouring cells, so parcels close with
     // no cracks and the pattern wraps across the tile seam.
-    const N = 6, cw = w / N
+    const N = 8, cw = u / N
     const wrap = (v) => ((v % N) + N) % N
     const vj = (i, j) => [
         i * cw + (groundRand(wrap(i) * 3 + 1, wrap(j) * 7 + 2) - 0.5) * cw * 0.42,
@@ -253,33 +266,69 @@ const groundTex = () => texFrom(512, 512, (x, w) => {
         x.quadraticCurveTo(m4[0], m4[1], a[0], a[1])
         x.closePath()
     }
-    const parcels = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148', '#57683a', '#75804a']
+    const parcels = ['#667a45', '#7d864e', '#4a5b30', '#8a7b52', '#5d7040', '#6f8148',
+        '#57683a', '#75804a', '#a08a55', '#8d8551', '#4f6132', '#6b7a3e']
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         const r = groundRand(i * 43 + 13, j * 47 + 14)
-        const col = rgba(parcels[(i * 5 + j * 3 + Math.floor(r * 8)) % parcels.length], 0.26 + r * 0.3)
+        const col = rgba(parcels[(i * 5 + j * 3 + Math.floor(r * 12)) % parcels.length], 0.30 + r * 0.34)
         // Canvas does not wrap draws: a quad crossing the tile edge is drawn
-        // clipped on both sides, so paint every parcel at all 9 wrap offsets
-        // (like drawBlob) or the seam shows a strip of bare base.
-        for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
+        // clipped on both sides, so paint every parcel at every wrap offset
+        // that actually lands on the tile (like drawBlob) or the seam shows a
+        // strip of bare base. The bbox test skips the offsets fully off-canvas.
+        const bx0 = i * cw - cw * 0.4, bx1 = (i + 1) * cw + cw * 0.4
+        const by0 = j * cw - cw * 0.4, by1 = (j + 1) * cw + cw * 0.4
+        for (const dx of [-u, 0, u]) for (const dy of [-u, 0, u]) {
+            if (bx1 + dx < 0 || bx0 + dx > u || by1 + dy < 0 || by0 + dy > u) continue
             x.save()
             x.translate(dx, dy)
             parcelPath(i, j)
             x.fillStyle = col
             x.fill()
-            x.strokeStyle = 'rgba(40,52,26,0.22)' // hedgerow — doubled on shared edges
-            x.lineWidth = 1.6
+            // Crop rows — one direction per parcel, clipped inside it: furrows
+            // at ~4 m spacing with a lighter headland every third pass. This
+            // mid-scale texture is what survives the mip chain at altitude;
+            // the tone-only parcel read flat before it.
+            x.save()
+            parcelPath(i, j)
+            x.clip()
+            const ang = groundRand(i * 53 + 17, j * 59 + 19) * Math.PI
+            const ca = Math.cos(ang), sa = Math.sin(ang)
+            const step = 9 + groundRand(i * 61 + 23, j * 67 + 29) * 5
+            const pcx = i * cw + cw / 2, pcy = j * cw + cw / 2
+            const furrow = (t) => {
+                x.beginPath()
+                x.moveTo(pcx + ca * t - sa * cw, pcy + sa * t + ca * cw)
+                x.lineTo(pcx + ca * t + sa * cw, pcy + sa * t - ca * cw)
+                x.stroke()
+            }
+            x.strokeStyle = 'rgba(38,48,24,0.14)'
+            x.lineWidth = 2
+            for (let t = -cw; t <= cw; t += step) furrow(t)
+            x.strokeStyle = 'rgba(214,222,168,0.10)'
+            x.lineWidth = 1
+            for (let t = -cw + step / 2; t <= cw; t += step * 3) furrow(t)
+            x.restore()
+            // Harvest patch — one plucked tone inside the parcel.
+            const hx = pcx + (groundRand(i * 71 + 31, j * 73 + 37) - 0.5) * cw * 0.4
+            const hy = pcy + (groundRand(i * 79 + 41, j * 83 + 43) - 0.5) * cw * 0.4
+            drawBlob(x, hx, hy, cw * 0.34, cw * 0.26, r > 0.6 ? '#a8945e' : '#54683a', 0.22)
+            parcelPath(i, j)
+            x.strokeStyle = 'rgba(40,52,26,0.24)' // hedgerow — doubled on shared edges
+            x.lineWidth = 1.8
             x.stroke()
             x.restore()
         }
     }
 
-    // Pond — shallow rim, deeper centre; drawBlob wraps it across the seam.
+    // Pond — wet-earth rim, shallow water, deeper centre; drawBlob wraps it
+    // across the seam.
+    drawBlob(x, 396, 128, 32, 21, '#55603c', 0.45)
     drawBlob(x, 396, 128, 26, 17, '#5c7d8d', 0.5)
     drawBlob(x, 396, 128, 14, 9, '#42606f', 0.55)
 
     // Tree clumps at a few parcel corners — dark soft dots, the mid-scale cue
     // that sells "farmland from the air".
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 14; t++) {
         const c0 = vj(Math.floor(groundRand(t, 71) * N), Math.floor(groundRand(t, 72) * N))
         const n = 4 + Math.floor(groundRand(t, 73) * 5)
         for (let k = 0; k < n; k++) {
@@ -290,31 +339,39 @@ const groundTex = () => texFrom(512, 512, (x, w) => {
         }
     }
 
-    // Fine grain — dense stipple, wrapped, darker and lighter tones at low alpha.
-    for (let i = 0; i < 1500; i++) {
-        const px = groundRand(i, 61) * w, py = groundRand(i, 77) * w
+    // Fine grain — dense stipple in two scales, darker and lighter at low
+    // alpha. The coarse speckle is what survives the mip chain at altitude;
+    // the stipple is per-tile random, so the seam needs no wrap copies.
+    for (let i = 0; i < 3600; i++) {
+        const px = groundRand(i, 61) * u, py = groundRand(i, 77) * u
         const s = 1 + groundRand(i, 89) * 1.4
         const light = groundRand(i, 101) > 0.5
         x.fillStyle = light ? 'rgba(126,146,84,0.16)' : 'rgba(30,40,20,0.18)'
-        for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
-            x.fillRect(px + dx, py + dy, s, s)
-        }
+        x.fillRect(px, py, s, s)
+    }
+    for (let i = 0; i < 800; i++) {
+        const px = groundRand(i, 113) * u, py = groundRand(i, 127) * u
+        const light = groundRand(i, 139) > 0.5
+        x.fillStyle = light ? 'rgba(140,158,96,0.10)' : 'rgba(26,34,18,0.12)'
+        x.fillRect(px, py, 2 + groundRand(i, 151) * 2, 2 + groundRand(i, 157) * 2)
     }
 
-    // Roads — dirt tracks with soft edges and a faint lighter center line.
+    // Roads — dirt tracks with a soft shoulder, a faint lighter centre line
+    // and a third track so no two views read the same pair of curves.
     const road = (points) => {
-        for (const dx of [-w, 0, w]) {
+        for (const dx of [-u, 0, u]) {
             x.lineCap = 'round'
             x.beginPath()
             x.moveTo(points[0][0] + dx, points[0][1])
             x.quadraticCurveTo(points[1][0] + dx, points[1][1], points[2][0] + dx, points[2][1])
-            x.strokeStyle = 'rgba(58,64,38,0.40)'; x.lineWidth = 18; x.stroke()
-            x.strokeStyle = 'rgba(122,106,72,0.85)'; x.lineWidth = 9; x.stroke()
+            x.strokeStyle = 'rgba(58,64,38,0.34)'; x.lineWidth = 24; x.stroke()
+            x.strokeStyle = 'rgba(122,106,72,0.85)'; x.lineWidth = 10; x.stroke()
             x.strokeStyle = 'rgba(214,204,170,0.30)'; x.lineWidth = 2.6; x.stroke()
         }
     }
     road([[30, 500], [200, 300], [180, 120]])
     road([[512, 210], [330, 260], [300, 420]])
+    road([[90, 180], [260, 60], [430, 90]])
 })
 
 const cloudTex = () => texFrom(128, 128, (x, w) => {
@@ -594,7 +651,9 @@ const DogfightGame = () => {
 
         const gTex = keep(groundTex())
         gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping
-        gTex.repeat.set(14, 14)
+        // 7x over 2600 m = ~371 m per 1024 px tile: half the repetition of the
+        // old 14x and ~46 m parcels instead of ~31 m.
+        gTex.repeat.set(7, 7)
         // Grazing-angle ground is where mipmaps blur detail to felt; max
         // anisotropy keeps the patchwork legible out to the horizon (as Beezee).
         gTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
