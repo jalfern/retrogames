@@ -101,26 +101,37 @@ const webTex = () => texFrom(128, 128, (x, w) => {
 // here would read as fake targets and fight the real ones (target readability).
 const grassTex = () => texFrom(256, 256, (x, w) => {
     x.fillStyle = '#5d9b3f'; x.fillRect(0, 0, w, w)
-    for (let i = 0; i < 30; i++) {
-        const px = Math.random() * w, py = Math.random() * w, r = 10 + Math.random() * 34
+    // #5667 gap 4: the mid-range used to mip-average into one green streak field.
+    // Two fixes inside the tile: stronger, larger clover mottle (mid-frequency
+    // breakup survives minification) and denser, wider-contrast blades so the mip
+    // average keeps variance instead of flattening.
+    for (let i = 0; i < 46; i++) {
+        const px = Math.random() * w, py = Math.random() * w, r = 12 + Math.random() * 48
         const dark = Math.random() < 0.6
         // Wrapped copies so a blob crossing a tile edge re-enters on the far
         // side — otherwise the repeat prints a faint grid seam across the field.
         for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w], [w, w], [-w, -w], [w, -w], [-w, w]]) {
             const g = x.createRadialGradient(px + ox, py + oy, 1, px + ox, py + oy, r)
-            g.addColorStop(0, dark ? 'rgba(52,98,38,0.32)' : 'rgba(128,180,76,0.26)')
+            g.addColorStop(0, dark ? 'rgba(46,90,34,0.4)' : 'rgba(134,186,80,0.32)')
             g.addColorStop(1, 'rgba(0,0,0,0)')
             x.fillStyle = g
             x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2)
         }
     }
-    for (let i = 0; i < 1700; i++) {
-        const r = 58 + Math.random() * 64, g = 112 + Math.random() * 100
+    for (let i = 0; i < 2200; i++) {
+        const r = 52 + Math.random() * 72, g = 104 + Math.random() * 112
         x.strokeStyle = `rgb(${r * 0.7 | 0},${g | 0},${r * 0.5 | 0})`
-        x.lineWidth = 0.7 + Math.random()
+        x.lineWidth = 0.8 + Math.random() * 1.4
         const px = Math.random() * w, py = Math.random() * w
         const lean = Math.random() * 2.6 - 1.3, h = 3 + Math.random() * 5.5
         x.beginPath(); x.moveTo(px, py); x.lineTo(px + lean, py - h); x.stroke()
+    }
+    // Clover heads: kept off the tile edge (no wrap needed) — dark dots that read
+    // as texture at mid range, where the blades alone smear.
+    for (let i = 0; i < 150; i++) {
+        const px = 6 + Math.random() * (w - 12), py = 6 + Math.random() * (w - 12)
+        x.fillStyle = Math.random() < 0.5 ? 'rgba(38,78,30,0.5)' : 'rgba(150,196,92,0.45)'
+        x.beginPath(); x.arc(px, py, 1.2 + Math.random() * 1.8, 0, 7); x.fill()
     }
 })
 
@@ -216,14 +227,18 @@ const BeeGame = () => {
         // day → dusk → UV every frame; fog tracks the horizon color so the grass
         // edge melts into the same tone. ART.md #3: "skies have gradients".
         const SKY = {
-            dayZen: new THREE.Color(0x4a92d2), dayHor: new THREE.Color(0xe2f3fc),
+            // #5667 gap 2: the old day pair sat within a hair of the haze white, so
+            // the dome read as one flat wash. Deeper zenith, warm horizon band, and
+            // a curve that keeps the horizon pure (t=0 at the equator) so the
+            // gradient actually spans the visible sky instead of starting blended.
+            dayZen: new THREE.Color(0x2e6cb8), dayHor: new THREE.Color(0xfae7c2),
             duskZen: new THREE.Color(0x5f4790), duskHor: new THREE.Color(0xf28a45),
             uvZen: new THREE.Color(0x140a2e), uvHor: new THREE.Color(0x3b1d63),
         }
         const skyGeo = keep(new THREE.SphereGeometry(220, 24, 16))
         const skyHS = Float32Array.from(
             { length: skyGeo.attributes.position.count },
-            (_, i) => Math.pow(Math.max(0, Math.min(1, (skyGeo.attributes.position.getY(i) / 220) * 0.5 + 0.5 - 0.44) / 0.56), 0.85),
+            (_, i) => Math.pow(Math.max(0, Math.min(1, skyGeo.attributes.position.getY(i) / 220)), 0.72),
         )
         const skyCols = new Float32Array(skyHS.length * 3)
         skyGeo.setAttribute('color', new THREE.BufferAttribute(skyCols, 3))
@@ -368,18 +383,34 @@ const BeeGame = () => {
         }))
 
         // first-person bee body: wings + a fuzzy thorax rim, parented to the camera
+        // #5667 gap #3: vein strokes + a bright leading rim so wings read as wings
         const wingMat = keep(new THREE.MeshBasicMaterial({
-            map: keep(texFrom(32, 32, (x, w) => {
-                x.fillStyle = 'rgba(225,238,255,0.55)'
-                x.beginPath(); x.ellipse(w / 2, w / 2, w / 2, w * 0.26, 0, 0, 7); x.fill()
+            map: keep(texFrom(64, 32, (x, w, h) => {
+                x.fillStyle = 'rgba(225,238,255,0.5)'
+                x.beginPath(); x.ellipse(w / 2, h / 2, w / 2 - 2, h * 0.4, 0, 0, 7); x.fill()
+                x.strokeStyle = 'rgba(240,250,255,0.95)'; x.lineWidth = 2
+                x.beginPath(); x.ellipse(w / 2, h / 2, w / 2 - 2, h * 0.4, 0, 0, 7); x.stroke()
+                x.strokeStyle = 'rgba(118,168,208,0.6)'; x.lineWidth = 1
+                for (const a of [-0.55, 0, 0.55]) {
+                    x.beginPath(); x.moveTo(7, h / 2 + a * 7)
+                    x.quadraticCurveTo(w / 2, h / 2 + a * 14, w - 5, h / 2 + a * 5); x.stroke()
+                }
             })),
-            transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+            transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false,
         }))
         const wingL = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.16, 0.075)), wingMat)
         wingL.position.set(0.08, -0.15, -0.28)
         const wingR = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.16, 0.075)), wingMat)
         wingR.position.set(-0.08, -0.15, -0.28)
-        const thorax = new THREE.Mesh(keep(new THREE.SphereGeometry(0.075, 10, 8)), new THREE.MeshLambertMaterial({ color: 0xcaa23c }))
+        // #5667 gap #3: deeper amber-brown thorax, two darker latitude bands, fuzz specks
+        const thorax = new THREE.Mesh(keep(new THREE.SphereGeometry(0.075, 14, 10)), new THREE.MeshLambertMaterial({
+            map: keep(texFrom(32, 32, (x, w, h) => {
+                x.fillStyle = '#a8791f'; x.fillRect(0, 0, w, h)
+                x.fillStyle = 'rgba(70,44,8,0.5)'; x.fillRect(0, h * 0.36, w, 3); x.fillRect(0, h * 0.56, w, 3)
+                x.fillStyle = 'rgba(255,222,148,0.45)'
+                for (let i = 0; i < 70; i++) x.fillRect(Math.random() * w, Math.random() * h, 1, 2)
+            })),
+        }))
         thorax.position.set(0, -0.2, -0.26)
         camera.add(wingL, wingR, thorax)
 
@@ -666,7 +697,7 @@ const BeeGame = () => {
             if (hud.score) hud.score.textContent = String(gs.score).padStart(5, '0')
             if (hud.hearts) hud.hearts.textContent = '❤'.repeat(Math.max(0, gs.health)) + '·'.repeat(Math.max(0, CFG.health - gs.health))
             if (hud.wind) hud.wind.style.transform = `rotate(${Math.atan2(wx, wz) * 180 / Math.PI + 180}deg)`
-            if (hud.uv) hud.uv.style.opacity = gs.uv ? '1' : '0.15'
+            if (hud.uv) hud.uv.style.opacity = gs.uv ? '1' : '0.45'
             if (hud.scare) hud.scare.style.opacity = gs.scare > 0 ? '1' : '0'
         }
 
@@ -863,13 +894,13 @@ const BeeGame = () => {
                     8px-gap-over-pill doctrine, #4048): SUN/nectar/pollen ride lower by
                     24px, score clears the pill everywhere. watchpillcheck pins it.
                     Layout-only. */}
-                <div className="absolute left-4 right-4 flex items-center gap-3 text-amber-50 font-mono" style={{ top: 'calc(8rem + var(--sat, 0px))' }}>
+                <div className="absolute left-4 right-4 flex items-center gap-3 text-amber-50 font-mono" style={{ top: 'calc(8rem + var(--sat, 0px))', textShadow: '0 1px 4px rgba(0,0,0,0.85)' }}>
                     <span className="text-sm font-bold tracking-widest">SUN</span>
                     <div className="w-36 h-3 bg-black/45 rounded-full overflow-hidden border border-black/40">
                         <div id="bee-sun" ref={setHud('sun')} className="h-full rounded-full" style={{ background: 'linear-gradient(90deg,#ffd873,#ff5a2a)', width: '100%' }} />
                     </div>
                     <span className="text-lg"><span id="bee-nectar" ref={setHud('nectar')} className="tracking-tighter text-yellow-300" /></span>
-                    <span className="text-sm opacity-90">✿×<span id="bee-pollen" ref={setHud('pollen')}>0</span></span>
+                    <span className="text-sm font-bold">✿×<span id="bee-pollen" ref={setHud('pollen')}>0</span></span>
                     <span className="ml-auto text-2xl font-bold" style={{ textShadow: '0 2px 6px #000' }}>
                         <span id="bee-score" ref={setHud('score')}>00000</span>
                     </span>
@@ -877,11 +908,11 @@ const BeeGame = () => {
                 <div className="absolute bottom-44 left-4 text-2xl tracking-widest" style={{ textShadow: '0 2px 8px #000' }}>
                     <span id="bee-hearts" ref={setHud('hearts')} className="text-red-400" />
                 </div>
-                <div className="absolute bottom-44 right-4 flex items-center gap-3 text-amber-100 font-mono text-xs">
-                    <span id="bee-uv" ref={setHud('uv')} className="text-fuchsia-300 text-xl font-bold transition-opacity duration-200" style={{ opacity: 0.15 }}>UV◎</span>
+                <div className="absolute bottom-44 right-4 flex items-center gap-3 text-amber-100 font-mono text-xs" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.85)' }}>
+                    <span id="bee-uv" ref={setHud('uv')} className="text-fuchsia-300 text-xl font-bold transition-opacity duration-200" style={{ opacity: 0.45 }}>UV◎</span>
                     <div className="flex flex-col items-center">
                         <div id="bee-wind" ref={setHud('wind')} className="text-2xl" style={{ transform: 'rotate(0deg)' }}>➤</div>
-                        <span>WIND</span>
+                        <span className="font-bold">WIND</span>
                     </div>
                 </div>
                 <div ref={setHud('scare')} className="absolute inset-0 opacity-0 transition-opacity duration-150" style={{ boxShadow: 'inset 0 0 90px 30px rgba(220,30,30,0.45)' }} />
