@@ -1,13 +1,45 @@
-# STATE — Slot B — 2026-12-09 (GRIND CITY: the speed is felt as speed — slice 167, #5668 shipped)
+# STATE — Slots A+B — 2026-12-09 (GRIND CITY: slice 167 speed streaks + slice 166 ladder remainder)
 
-**TARGET was #5668** (warden-assigned QA polish round 2, post slice 166): shipped
+Fold of two same-shift reports so nothing evaporates between lanes: slot b's
+slice-167 board is the freshest truth and is kept whole below; the slot-a
+slice-166 facts it does not carry are folded above. Slot a's standalone report
+stays parked at `/tmp/forge/STATE.a.parked.md`.
+
+## Slot A — slice 166 "the ladder grows" (#3941 stage, shipped)
+
+**TARGET was #3941** (warden-assigned flagship, multi-stage): the career ladder
+grew 3→5 rungs — RUSH HOUR (90 s: CAST TWICE 800 → TRIPLE REVERT 1200 →
+RAIL-GRAB DOUBLE 1600) + OVERTIME (80 s: SWITCH ×3 1000 → STALL ×3 1400 →
+MEGA RAMP ×3 1800); the descending clock continues 120/110/100 → 90/80, the
+crown stays 1500 raw. ONE merge: PR #5664 → `176bd23`, prod-verified (the live
+chunk carries RUSH HOUR / OVERTIME / CAST TWICE / TRIPLE DECKER).
+
+**Zero new sim state.** Six new objective ids (`spell2`, `rev3`, `grab2`,
+`switch3`, `stall3`, `mega3`) gate counters the sim already kept; RUN_V stays
+12, pack/replay/hash frozen; `index.jsx` untouched — the lobby picker, unlock
+chain and stage chip are generic over `STAGES.length`. Harness: grindcheck
+stage laws re-anchored to five rungs with the **stage-0 tour pin
+byte-identical**; a windowed flow driver + two scenario proofs pin the
+hook-driven objective closes (bank the counter, fire the closing hook —
+chalCheck is addTrick/lift/secret/land, not per-tick); mutants stage/tour red
+7/8; grindcamcheck ALL GREEN; build green.
+
+**#5233 (rung-kick magnitude) RESOLVED + CLOSED**: the warden sweep took the
+default ("keep 1.2/0.5/2.2" = no change) at the 03:34Z deadline. Do not
+resurrect it.
+
+**#3941 named remainders** (README slice-166 section): the stagesc browser-leg
+extension (rungs 4–5 capture) and the OVERTIME MEGA×3-inside-80-seconds feel
+question (tight by construction; fun-tight is a playtest call, not a defect).
+
+## Slot B — slice 167 "the speed is felt as speed" (#5668 shipped)**TARGET was #5668** (warden-assigned QA polish round 2, post slice 166): shipped
 slice 167 "SPEED IS FELT AS SPEED". ONE merge: PR #5677 → `5b46299`, prod-verified
 (the live GrindCity chunk `GrindCity-CKLNHJS5.js` carries the field). **#5668 is
 CLOSED shipped.** The QA speed-chip face question (#5598/#5601/#5602) belongs to
 the qa lane and this slice did NOT duplicate it: the streaks are the NEXT tell
 past the ride lens, not a chip readout.
 
-## What this session built — slice 167
+### What this session built — slice 167
 
 **Cabinet-only presentation: sim.js byte-identical, RUN_V 12, no streak byte the
 hash could see.** 18 white rays (`data-q="speed-streak"`) radiate from the
@@ -37,7 +69,7 @@ flow clock with a sine envelope so nothing pops at either end.
   single-source grindcheck pin on the one call site; the slice-166 art channels
   named in README prose (ground marks, pose pair, bed gain).
 
-## Harness
+### Harness
 
 grindcheck slice-167 block: three laws (source-and-site; geometry coexistence —
 `min-[1200px]:` count 6, no streak byte in sim.js, RUN_V 12, `#6bff5e` once;
@@ -54,14 +86,14 @@ Both state probes report the rounded `streak` field (the tuck/bedG precedent).
 Gates: eslint clean on the touched file, lint:mario / lint:fps / lint:ai 0
 errors, `npm run build` green.
 
-## Next queued game
+### Next queued game
 
 Nothing new claimed. #3941's remaining stages are owned elsewhere (slot a grew
 the ladder to five rungs in slice 166; the rung-6 capstone clock is an open
 question below). The qa lane owns the speed-chip face and the playtest backlog.
 Next forge target: warden assignment, else the feedback ladder.
 
-## Open questions (links only — #605)
+### Open questions (links only — #605)
 
 - [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6 capstone
   clock: keep the 70 s descent or bookend to 120 s? (lane:games, AWAITING)
