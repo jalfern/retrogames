@@ -373,9 +373,12 @@ function mulberry(seed) {
 const STARS = (() => {
     const r = mulberry(0xade17)
     const layers = []
-    for (let l = 0; l < 3; l++) {
+    // counts grow toward the front, like a real sky — the far layer is sparse,
+    // the near layer is the wall of light
+    const COUNTS = [40, 58, 84, 104]
+    for (let l = 0; l < 4; l++) {
         const arr = []
-        for (let i = 0; i < 38 + l * 20; i++) arr.push({ x: r() * W, y: 20 + r() * (H - 24), b: r() })
+        for (let i = 0; i < COUNTS[l]; i++) arr.push({ x: r() * W, y: 18 + r() * (H - 22), b: r() })
         layers.push(arr)
     }
     return layers
@@ -412,31 +415,47 @@ export function drawBackground(ctx, camX, tick) {
     haze.addColorStop(1, 'rgba(90,120,170,0)')
     ctx.fillStyle = haze
     ctx.fillRect(0, FIELD_TOP, W, 68 - FIELD_TOP)
-    // three parallax star layers
-    const F = [0.18, 0.42, 0.75]
-    for (let l = 0; l < 3; l++) {
+    // a soft energy wash low in the field, behind the ship pool — a faint cool
+    // glow that lifts the mid-field instead of a flat indigo sky
+    const wash = ctx.createRadialGradient(W * 0.5, FIELD_BOT + 14, 20, W * 0.5, FIELD_BOT + 14, 152)
+    wash.addColorStop(0, 'rgba(52,190,150,0.11)')
+    wash.addColorStop(0.55, 'rgba(52,130,190,0.07)')
+    wash.addColorStop(1, 'rgba(52,130,190,0)')
+    ctx.fillStyle = wash
+    ctx.fillRect(0, 0, W, H)
+    // four parallax layers, far to near: far = sparse, small, dim blue-gray;
+    // near = dense, large, bright white-cyan; about a third of the near
+    // brightest burn warm
+    const F = [0.13, 0.27, 0.46, 0.75]
+    for (let l = 0; l < 4; l++) {
         for (const st of STARS[l]) {
-            const sx = ((st.x - camX * F[l] - tick * 0.02 * (l + 1)) % W + W) % W
-            const tw = st.b > 0.85 && ((tick >> 3) + (st.x | 0)) % 7 === 0 ? 1 : 0
-            // a third of the brightest stars burn warm — the monochrome sky is a
-            // thin LED panel, the warm/cool mix is the cabinet's true glow
-            const warm = l === 2 && st.b > 0.72 && ((st.x | 0) % 3 === 0)
-            if (l === 2 && st.b > 0.72) {
-                // brightest stars get a hard-edged pixel sparkle: a dim 4-way
-                // plus hugging the 2px core. The feathered radial bloom this
-                // replaced (#5693) read as lens bokeh at play scale — one pixel
-                // language: the cabinet's glow is chunky, never smooth.
-                ctx.fillStyle = warm ? 'rgba(255,190,110,0.30)' : 'rgba(150,180,215,0.26)'
+            const sx = ((st.x - camX * F[l] - tick * (0.012 + l * 0.009)) % W + W) % W
+            const tw = st.b > 0.82 && ((tick >> 3) + (st.x | 0)) % 6 === 0 ? 1 : 0
+            const warm = l === 3 && st.b > 0.74 && ((st.x | 0) % 3 === 0)
+            // brightest stars get a hard-edged pixel sparkle: a dim 4-way plus
+            // hugging the core — the feathered radial bloom this replaced (#5447)
+            // read as lens bokeh at play scale; one chunky pixel language
+            if (l >= 2 && st.b > 0.78) {
+                ctx.fillStyle = warm ? 'rgba(255,190,110,0.28)' : 'rgba(150,180,215,0.24)'
                 const bx = sx | 0, by = st.y | 0
-                ctx.fillRect(bx - 1, by, 1, 2)
-                ctx.fillRect(bx + 2, by, 1, 2)
-                ctx.fillRect(bx, by - 1, 2, 1)
-                ctx.fillRect(bx, by + 2, 2, 1)
+                const sz = l === 3 ? 2 : 1
+                ctx.fillRect(bx - 1, by, 1, sz)
+                ctx.fillRect(bx + sz, by, 1, sz)
+                ctx.fillRect(bx, by - 1, sz, 1)
+                ctx.fillRect(bx, by + sz, sz, 1)
             }
-            ctx.fillStyle = l === 2
-                ? (tw ? (warm ? '#ffedd6' : '#ffffff') : (warm ? '#ffcf96' : '#c8d8e8'))
-                : l === 1 ? '#7088a8' : '#3c4c68'
-            ctx.fillRect(sx | 0, st.y | 0, l === 2 ? 2 : 1, l === 2 ? (tw ? 2 : 1) : 1)
+            let fill
+            if (l === 3)
+                fill = tw ? (warm ? '#ffedd6' : '#ffffff') : (warm ? '#ffcf96' : '#c8dcff')
+            else if (l === 2)
+                fill = st.b > 0.85 ? '#c4dcf4' : '#89aed4'
+            else if (l === 1)
+                fill = '#5e76a0'
+            else
+                fill = '#2a3a58'
+            const sz = l === 3 ? 2 : l === 2 && st.b > 0.85 ? 2 : 1
+            ctx.fillStyle = fill
+            ctx.fillRect(sx | 0, st.y | 0, sz, sz)
         }
     }
     // CRT vignette: corners deepen the way a real cabinet's film does —
