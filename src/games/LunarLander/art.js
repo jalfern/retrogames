@@ -123,7 +123,7 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.lineCap = 'round'
     // legs
     ctx.strokeStyle = '#cfd6e6'
-    ctx.lineWidth = 1.4
+    ctx.lineWidth = 2.2
     ctx.beginPath()
     ctx.moveTo(-5, -2); ctx.lineTo(-9.5, -10); ctx.moveTo(-9.5, -10); ctx.lineTo(-12, -10)
     ctx.moveTo(5, -2); ctx.lineTo(9.5, -10); ctx.moveTo(9.5, -10); ctx.lineTo(12, -10)
@@ -136,7 +136,7 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     grd.addColorStop(0, '#8a6b1e'); grd.addColorStop(0.5, '#e8b64a'); grd.addColorStop(1, '#8a6b1e')
     ctx.fillStyle = grd
     ctx.strokeStyle = '#ffe9a8'
-    ctx.lineWidth = 1.2
+    ctx.lineWidth = 1.8
     ctx.beginPath()
     ctx.moveTo(-7, -1); ctx.lineTo(-4.5, 5); ctx.lineTo(4.5, 5); ctx.lineTo(7, -1); ctx.lineTo(4, -3); ctx.lineTo(-4, -3); ctx.closePath()
     ctx.fill(); ctx.stroke()
@@ -146,17 +146,33 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.shadowBlur = 0
     // nozzle
     ctx.strokeStyle = '#9aa3b5'
+    ctx.lineWidth = 2.0
     ctx.beginPath(); ctx.moveTo(-2.4, -3); ctx.lineTo(-3.4, -6.5); ctx.moveTo(2.4, -3); ctx.lineTo(3.4, -6.5); ctx.stroke()
-    // main engine flame — two-frame flicker
+    // main engine flame — a bright teardrop: wide head, tapering to a tip,
+    // two-frame flicker. Wide enough to read at half-zoom and above.
     if (thrusting) {
         const f = Math.floor(tick / 3) % 2
-        const len = 7 + f * 4 + Math.random() * 2
+        const len = 12 + f * 6 + Math.random() * 4
         const fg = ctx.createLinearGradient(0, -6.5, 0, -6.5 - len)
-        fg.addColorStop(0, 'rgba(255,240,160,0.95)'); fg.addColorStop(0.5, 'rgba(255,150,40,0.8)'); fg.addColorStop(1, 'rgba(255,60,20,0)')
+        fg.addColorStop(0, 'rgba(255,244,196,0.98)')
+        fg.addColorStop(0.35, 'rgba(255,196,54,0.9)')
+        fg.addColorStop(0.75, 'rgba(255,107,30,0.75)')
+        fg.addColorStop(1, 'rgba(255,70,20,0)')
         ctx.fillStyle = fg
         ctx.beginPath()
-        ctx.moveTo(-3, -6.5); ctx.lineTo(3, -6.5); ctx.lineTo(0.8 + f, -6.5 - len); ctx.lineTo(-0.8 - f, -6.5 - len)
+        ctx.moveTo(-4.6, -6.5)
+        ctx.quadraticCurveTo(-3.4, -6.5 - len * 0.55, 0, -6.5 - len)
+        ctx.quadraticCurveTo(3.4, -6.5 - len * 0.55, 4.6, -6.5)
         ctx.closePath(); ctx.fill()
+        // hot core
+        ctx.fillStyle = 'rgba(255,248,202,0.95)'
+        ctx.beginPath()
+        ctx.moveTo(-1.7, -6.5)
+        ctx.quadraticCurveTo(0, -6.5 - len * 0.5, 1.7, -6.5)
+        ctx.closePath(); ctx.fill()
+        // bloom
+        ctx.fillStyle = 'rgba(255,209,92,0.15)'
+        ctx.beginPath(); ctx.arc(0, -6.5 - len * 0.4, 6.5, 0, Math.PI * 2); ctx.fill()
     }
     ctx.restore()
 }
