@@ -8,7 +8,7 @@ import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime } from '../src/games/GrindCity/music.js'
+import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
@@ -117,7 +117,8 @@ if (MUTI > -1 && !MUT) {
         'segcoarse', 'segskip',
         'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed',
         'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn',
-        'spreadouterflat', 'spreadoutergate', 'spreadouterwrap']
+        'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
+        'rollflat', 'rollair']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -3872,7 +3873,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             ok('#4173 — the cabinet rings the swap: doEquip computes the chime from the row\'s slot and rung and plays the single transposed tap, the music import carries equipChime beside buyChime, and the refusals keep their flat low no',
                 /const ek = equipChime\(slotOf\(id\)\?\.key, Math\.max\(0, slotOf\(id\)\?\.items\.findIndex\(\(g\) => g\.id === id\) \?\? 0\)\)/.test(cab19raw)
                 && /audioController\.playTone\(560 \* ek\.k, 0\.05, 'square', 0\.045\)/.test(cab19raw)
-                && /buyChime, equipChime, bedSwell, bedDrop \} from '\.\/music\.js'/.test(cab19raw)   // slice-166 re-anchor: the bed's own swell/drop ride the same import
+                && /buyChime, equipChime[^}]*\} from '\.\/music\.js'/.test(cab19raw)   // the chime pair rides the music import (re-anchored slice-176: the import list grows per slice, the pair stays)
                 && (cab19raw.match(/audioController\.playTone\(170, 0\.09, 'square', 0\.05\)/g) || []).length === 2)
             const deckPaid73 = SH.GEAR.filter((g) => g.cost > 0).map((g) => g.id)
             const marksBlock73 = cab73.slice(cab73.indexOf('const DECK_MARKS = {'), cab73.indexOf('const GearIcon'))
@@ -19493,6 +19494,83 @@ const WORDS62 = {
                 && !idx.includes('SPREAD_B')
                 && !/SPREAD_B|spreadB|spreadOuter/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         })())
+}
+
+// ── #3941 slice 178 — THE BOARD HAS A VOICE: the roll bed rides the ride ──
+{
+    const musRaw178 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+    const cabRaw178 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw178 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const musMut178 = MUT === 'rollflat'
+        ? musRaw178.replace('let gain = ROLL_MAX * run', () => 'let gain = ROLL_MAX')
+        : MUT === 'rollair'
+            ? musRaw178.replace('gain *= ROLL_AIR_K', () => 'gain *= 1')
+            : musRaw178
+    const n178 = (s, x) => s.split(x).length - 1
+    const G = (v) => rollVoice({ speed: v.speed, air: !!v.air, grind: !!v.grind, tumble: v.tumble === undefined ? null : v.tumble, attract: !!v.attract })
+    const ride6 = { speed: 6, air: false, grind: false, tumble: null, attract: false }
+
+    ok('#3941 slice 178 roll law — standing is silence and the roll climbs with the ride: speed at or under the floor (2 m/s) answers EXACTLY zero gain (a standing board has no voice — rollfloor answers the floor itself), a slow roll is alive but quiet (under 30% of the ceiling), top speed (11.5, the sim\'s own MAXV) is EXACTLY the ceiling gain and the brightest filter, and the clamp holds: speed 99 answers byte-identical to top speed',
+        G({ speed: 0 }).gain === 0 && G({ speed: 1.9 }).gain === 0 && G({ speed: 0 }).cut === ROLL_CUT_LO
+        && G({ speed: 4 }).gain > 0 && G({ speed: 4 }).gain < ROLL_MAX * 0.3
+        && G({ speed: ROLL_TOP }).gain === ROLL_MAX && G({ speed: ROLL_TOP }).cut === ROLL_CUT_HI
+        && G({ speed: 99 }).gain === G({ speed: ROLL_TOP }).gain && G({ speed: 99 }).cut === G({ speed: ROLL_TOP }).cut)
+
+    ok('#3941 slice 178 roll law — the plaza speaks with speed: gain AND cutoff climb monotonically from the slow roll to top speed (4 < 7 < 11.5 m/s, strictly both channels — a bed that only got louder but never brighter would pass the first law and fail this one)',
+        G({ speed: 4 }).gain < G({ speed: 7 }).gain && G({ speed: 7 }).gain < G({ speed: ROLL_TOP }).gain
+        && G({ speed: 4 }).cut < G({ speed: 7 }).cut && G({ speed: 7 }).cut < G({ speed: ROLL_TOP }).cut)
+
+    ok('#3941 slice 178 roll law — the air ducks the voice: airborne at 7 m/s the bed sits under its grounded twin on BOTH channels (wheels off the ground, the world hushes mid-trick — rollair lets the duck stand at full gain and this law is what dies)',
+        G({ ...ride6, speed: 7, air: true }).gain < G({ ...ride6, speed: 7 }).gain
+        && G({ ...ride6, speed: 7, air: true }).gain > 0
+        && G({ ...ride6, speed: 7, air: true }).cut < G({ ...ride6, speed: 7 }).cut)
+
+    ok('#3941 slice 178 roll law — the grind lifts and brightens: trucks on steel at 7 m/s answer ABOVE the grounded gain (the clang\'s own scrape under it) with the filter pinned open at the ring\'s cutoff (brighter than any ground speed can reach), and the ceiling holds at top speed (the lift caps at ROLL_MAX — the bed never screams past its own ceiling)',
+        G({ ...ride6, speed: 7, grind: true }).gain > G({ ...ride6, speed: 7 }).gain
+        && G({ ...ride6, speed: 7, grind: true }).cut === ROLL_GRIND_CUT && ROLL_GRIND_CUT > ROLL_CUT_HI
+        && G({ ...ride6, speed: ROLL_TOP, grind: true }).gain === ROLL_MAX)
+
+    ok('#3941 slice 178 roll law — the slam is a fading dull scrape: at the bail (recovery 0) the bed sits at EXACTLY the tumble gain under the low cutoff, it fades monotonically to EXACT zero as the rider stands (recovery 1), and the tumble branch owns the voice over air (a tumbling rider\'s wheels are off everything — the scrape, not the duck)',
+        G({ speed: ROLL_TOP, tumble: 0 }).gain === Math.round(ROLL_MAX * ROLL_TUMBLE_K * 1e4) / 1e4
+        && G({ speed: ROLL_TOP, tumble: 0 }).cut === ROLL_TUMBLE_CUT
+        && G({ speed: ROLL_TOP, tumble: 0 }).gain > G({ speed: ROLL_TOP, tumble: 0.25 }).gain
+        && G({ speed: ROLL_TOP, tumble: 0.25 }).gain > G({ speed: ROLL_TOP, tumble: 1 }).gain
+        && G({ speed: ROLL_TOP, tumble: 1 }).gain === 0
+        && G({ speed: ROLL_TOP, tumble: 0, air: true }).gain === G({ speed: ROLL_TOP, tumble: 0 }).gain)
+
+    ok('#3941 slice 178 roll law — the demo rides half the voice: attract at 6 m/s answers under the live ride\'s own gain, within a rounding of exactly half (the bed\'s own 0.6 droop\'s sibling), and the filter is untouched (half the voice, not half the brightness)',
+        (() => {
+            const a = G({ ...ride6, attract: true }), r = G(ride6)
+            return a.gain < r.gain && Math.abs(a.gain - r.gain * ROLL_ATTRACT_K) < 1e-4 && a.cut === r.cut
+        })())
+
+    ok('#3941 slice 178 roll law — the guards hold: NaN and negative speeds answer silence (the sim never grows either — the law refuses them anyway), the output is finite and the cutoff is a whole Hz (a fractional cutoff would jitter the filter every frame)',
+        G({ speed: NaN }).gain === 0 && G({ speed: -5 }).gain === 0
+        && Number.isFinite(G(ride6).gain) && Number.isInteger(G(ride6).cut))
+
+    ok('#3941 slice 178 roll law — the lifecycle law names exactly the riding phases: rollRuns answers true for play and tumble and false for menu, over and nothing (the bed starts on the ride and stops on the frame the phase leaves it)',
+        rollRuns('play') === true && rollRuns('tumble') === true
+        && rollRuns('menu') === false && rollRuns('over') === false && rollRuns(undefined) === false)
+
+    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll trio, rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
+        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX } from') === 1
+        && n178(cabRaw178, 'const rollFrame = () => {') === 1
+        && (cabRaw178.match(/^\s*rollFrame\(\)$/gm) || []).length === 1
+        && n178(cabRaw178, 'AC.startLoopNoise(ROLL_MAX)') === 1
+        && n178(cabRaw178, 'AC.stopLoopNoise()') === 2
+        && n178(cabRaw178, 'pausedRef.current || contractHoldsLoop() || document.visibilityState === \'hidden\'') === 1
+        && n178(cabRaw178, 'savePending(); rollHush()') === 1
+        && n178(cabRaw178, 'rollProbe: () => ({ on: rollOn, gain: rollLast.g, cut: rollLast.c })') === 1)
+
+    ok('#3941 slice 178 music law anchors — the law module keeps its shape: rollVoice and rollRuns are the exported laws, the speed climb is `ROLL_MAX * run` (rollflat pins the bed at the ceiling — this anchor is what dies), the air duck multiplies by ROLL_AIR_K (rollair stands the duck at full — this anchor is what dies), and the grind lift caps at ROLL_MAX',
+        n178(musMut178, 'export function rollVoice(v)') === 1
+        && n178(musMut178, 'let gain = ROLL_MAX * run') === 1
+        && n178(musMut178, 'gain *= ROLL_AIR_K') === 1
+        && n178(musMut178, 'gain = Math.min(ROLL_MAX, gain * ROLL_GRIND_K)') === 1
+        && n178(musMut178, 'export function rollRuns(phase)') === 1)
+
+    ok('#3941 slice 178 sim discipline — the voice is presentation\'s alone: no roll vocabulary and no loop-bed call reaches sim.js (the sim owns the world\'s facts — speed, air, grind, tumble — the cabinet reads them; the sim never grows a voice-shaped field)',
+        !/rollVoice|rollRuns|ROLL_MAX|LoopNoise/.test(simRaw178))
 }
 
 if (MUT) {
