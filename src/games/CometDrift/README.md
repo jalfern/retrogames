@@ -1,4 +1,4 @@
-# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857, chain hunt #5758, drift rubber #5776)
+# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857, chain hunt #5758, drift rubber #5776, exit discipline #5789)
 
 Original arcade kart racer. Course pack: SUNSET GULCH (dusk canyon),
 SANDBANK SPEED BOWL (noon, Daytona road-course spirit), CORKSCOMB DUNES
@@ -384,10 +384,10 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   into gold and a blind-only mutant measures HIGHER than wired) and two
   `--mutate` essays (links-off, corner-blind). Residual: drylake's
   reactive signal rides the gold column (its violet separation is under the
-  noise floor, honestly ungated). The flat-step residual (the raise is one
-  flat step, `reachIdx` has no gradient inside the raise) is CLOSED by
-  #5769 below; so is the third residual — rival links opportunistic, the
-  field never aiming for x3 — by #5758 below.
+  noise floor, honestly ungated) — CLOSED by #5789 below. The flat-step
+  residual (the raise is one flat step, `reachIdx` has no gradient inside
+  the raise) is CLOSED by #5769 below; so is the third residual — rival
+  links opportunistic, the field never aiming for x3 — by #5758 below.
 - **CLOSED by #5758:** the field HUNTS the chain instead of drifting it
   opportunistically (`DRIFT_PLAN` in sim.js): `chainSkill` 0.84 seats the
   hunt between NOVA (0.83) and DUSTY (0.845) — BLAZE + DUSTY chain, the
@@ -430,6 +430,31 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   DIED, including corner-blind (gulch violets 268 < 285) and corner-luck
   (sandbank violet 100 < 285). HD (#5753) imports this sim.js and inherits
   the gradient identically.
+- **CLOSED by #5789 (item 4 of #5769):** drylake's reactive ambition no
+  longer rides the gold column — an over-charged rival BANKS ONTO THE EXIT
+  STRAIGHT (`DRIFT_PLAN.exitWin` 11 + the exit line in brain(), sim.js).
+  drylake's corners chain corner-to-corner (17 straight runs across the
+  lap, median 19 points, p10 of 1), so the brake window's `bend` never
+  empties there and the `!hungry` hold never terminated — the whole
+  ambition stack (#1687 hold-everything → #5758 chain hunt → #5769
+  gradient) was inert on drylake, and the no-ambition mutant measurably
+  beat the wired field (246 vs 243 violet). The exit window reads the next
+  11 track points: all straighter than `kBend`, and an over-charged drift
+  releases THERE, even while the brake window still sees a bend. The hungry
+  branch keeps the chain horizon — a climb is never cut. Measured (4 GP
+  seeds 0/7/9/42): drylake b/v/g 300/243/193 -> 315/272/182, pts
+  1365 -> 1405, links 317 -> 363, spins 56 (cap 58); gulch violet
+  289 -> 308 (floor 285 holds with margin), sandbank 341 -> 352,
+  corkscomb 682 -> 691; GOLD_GRAD front/back 443/284 (gate x1.3);
+  wins 4/4 on every course. Gates: two #5789 pins (exitWin a sane integer
+  window, the exit const + release shape source-pinned), `CORNER_VIO_MIN`
+  grows drylake 260 — wired 272 passes (+12), the extended full-regression
+  mutant (chaining off + static target + exit release reverted) measures
+  near the old 243 and dies. Corner-luck and corner-blind replace-strings
+  re-matched to the new sim.js; the certified `decide()` line stays
+  byte-identical (the edit is rivals-only, inside brain()'s non-smart
+  branch). HD (#5753) imports this sim.js and inherits the exit discipline
+  identically.
 - **CLOSED by #1696:** the sand REMEMBERS THE RACE — live terrain deformation
   (`SAND` + `markCell/carveWheels/craterAt` in sim.js). Every kart whose centre
   is on sand carves packed-sand ruts at its rear-wheel contacts (roll depth 1,
