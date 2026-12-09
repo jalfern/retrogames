@@ -92,6 +92,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const [error, setError] = useState(null)
   const [inputVal, setInputVal] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [exiting, setExiting] = useState(false)
 
   useEffect(() => {
     if (!rootRef.current) return
@@ -149,6 +150,20 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     }, 350)
     return () => clearInterval(iv)
   }, [loading])
+
+  // #5662 — the card keeps drawing for 500 ms after the guest answers, then
+  // unmounts. loading never re-rises, so exiting always clears; the 120 s cap
+  // (the honest failure) hands off the same way.
+  useEffect(() => {
+    if (loading || error) { setExiting(false); return undefined }
+    // Reduced-motion players keep the instant hand-off: no 500 ms linger,
+    // no animation — the card either never appears or vanishes immediately.
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return undefined
+    setExiting(true)
+    const t = setTimeout(() => setExiting(false), 500)
+    return () => clearTimeout(t)
+  }, [loading, error])
 
   // Compact boot card: short surfaces (phones, small windows) shrink the
   // cold-boot rhythm so the ORIGIN/title/legend rows fit instead of being
@@ -445,6 +460,17 @@ function DosShell({ bundleUrl, label, keys = [] }) {
         @keyframes dos-caret { 0%, 45% { opacity: 1 } 50%, 100% { opacity: 0 } }
         @keyframes dos-shimmer { 0% { left: -40% } 100% { left: 100% } }
         @keyframes dos-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(${accent.glow},.34), 0 0 44px rgba(${accent.glow},.14) } 50% { text-shadow: 0 0 24px rgba(${accent.glow},.5), 0 0 64px rgba(${accent.glow},.2) } }
+        /* #5662 — boot handoff: the card used to unmount the instant the guest
+           drew (or the 120 s cap tripped) — the frame cut from a styled card to a
+           raw canvas with no transition, neither a tube warming on nor an honest
+           cut. The card eases in on mount and eases out at the hand-off, over the
+           guest already drawing underneath. Reduced-motion players get the instant
+           swap back. */
+        @keyframes dos-card-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+        @keyframes dos-card-out { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(-8px) } }
+        .dos-card { animation: dos-card-in 0.24s ease-out }
+        .dos-card.dos-exiting { animation: dos-card-out 0.45s ease-out forwards }
+        @media (prefers-reduced-motion: reduce) { .dos-card, .dos-card.dos-exiting { animation: none !important } }
         /* Cold-boot dust (#5334): the card used to read as a sparse centered card on
            a flat black void — at cabinet scale the bands above/below the content
            were dead. A slow-drifting speck layer fills the void with life: the
@@ -635,8 +661,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             {/* A boot that can take a minute is not a broken page: greet the
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
-            {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
+            {(loading || exiting) && !error && (
+              <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
                 {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                     the card fills its void instead of reading as a card on black. */}
                 <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
