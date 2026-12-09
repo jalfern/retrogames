@@ -1,87 +1,90 @@
-# STATE — Slot A — 2026-12-09 (#3941 slice 174 SHIPPED — the stroke is one line)
+# STATE — Slot b — 2026-12-09 (#5758 SHIPPED — the field hunts the LINK chain)
 
-## Slot A — #3941 slice 174 (shipped, #3941 stays OPEN)
+## Slot b — #5758 (shipped; issue closed `completed`)
 
-**TARGET was #3941** (GRIND CITY flagship, multi-stage — stays OPEN with
-`building` on it). One increment `5a368a0` on `forge/grind-ringres`, PR
-#5750 → main `0f48305`. Prod-verified **by content, not chunk hash** (Vercel's
-build env differs; hash mismatch is normal): the deployed GrindCity chunk
-(`GrindCity-Dcl6locO.js`) carries `pm=.1` inside
-`Math.max(2,Math.ceil(ls(e)/pm)+1)` — the ring stroke now resolves at
-decimeter granularity. Live URL commented on #3941.
+**TARGET was #5758** (COMET DRIFT GP never-dry rung, #1571). Four commits on
+`forge/comet-chain-ambition` → PR #5768 → main `a0934df`. Prod-verified
+**by content, not chunk hash** (Vercel's build env differs; here the hash
+even matched): the deployed shared chunk `assets/art-C6pPtvgC.js` — which
+carries GP's `sim.js`, the CometDrift chunk itself only imports it —
+contains `chainSkill:.84` and `chainTarget:1`. Live URL commented on #5758;
+issue closed `completed`, label `shipped`. HD (#5753) imports GP's `sim.js`,
+so it inherits the change identically.
 
-**The change (one constant).** `POLISH_SEG 0.25 → 0.1` in
-`src/games/GrindCity/polish.js`. At RUN_V 12 × dt 1/60 = 0.2 m/tick stride,
-0.25 held the tip still on some ticks — the stroke stuttered in half-steps.
-0.1 gives exactly **2 rings per tick**, a continuous line: one decimeter of
-rail = one ring of ink, tip frozen = a dot. Park total 1364 rings (the
-law pins ≤1400).
+**The fix (one mechanic a player sees).** The rival field now *hunts the
+LINK chain* the way a real driver chains a corner:
 
-### Why not the side-arc half
+- **violet cap** — `DRIFT_PLAN.chainSkill: 0.84` + `chainTarget: 1` in
+  `sim.js`; `chaining = k.boostT > 0 && skill >= chainSkill` caps mid-window
+  `tIdx` at violet, so a chaining rival never wastes a gold tier on the
+  bridge corner.
+- **never-dump bridge** — the rivals-only path gains a clause that forces
+  `inp.drift = true` + #517 tap-tap steer (`tap = (k.driftT >> 2) & 1`,
+  only when no steer input) whenever the normal rule would *release* a
+  chain with `charge < TIERS[0].t` on-road while chaining. The certified
+  `decide()` line is untouched; sandbank seed-0 autopilot still finishes
+  tick 9514 / wins, unchanged.
+- **`CORNER_VIO_MIN` recalibrated to `{ gulch: 285 }` only** — a
+  corner-blind-ONLY mutation measures *higher* than wired on the other three
+  courses (raising the floor converts violet into gold ambition); gulch is
+  the one course where the violet law binds. sandbank/corkscomb/drylake
+  ride the GOLD_GRAD + CHAIN_PTS floors instead.
 
-Slice 172's gap had two halves. Measured before touching anything: sim
-`side` is **presentation-only** — GRIND_LEAN 0.1 rad ≈ 6°, and "physics,
-RNG and scores never read it". Boards never contact rail sides in the sim,
-so there is nothing to polish on the side-arc face. That half of the gap
-stays open **with that measurement recorded**, not as debt.
+### Evidence (honest mixed read, in the PR body)
+
+`/tmp/forge/linkprobe6.mjs`, 8 seeds × 4 courses, F (field) / B (back-marker)
+split, transition-counted links. gulch F headline x3 8→21, p3 0.12→0.28;
+drylake F p2 0.37→0.50; corkscomb F MIXED (x2 59→66 but x3 18→17);
+sandbank F near-flat. Back markers move with interaction noise — the skill
+cap holds. Raw front-link counts are chaotic; the deterministic rail gate
+`railBridge(m, T)` is the load-bearing proof (W-formula window, pins 188 /
+494 / 272 / 8 across the four courses; window-134 pins are wrong).
 
 ### The harness
 
-- **`scripts/grindcheck.mjs`** slice-174 block: even-tip / decimeter /
-  freeze-dot laws. Mutants `segcoarse` (0.25) → **3 red**, `segskip`
-  (1.0) → **1 red** (even-tip law only — the slice-172 block builds its own
-  mutant view and never applies segskip; the honest count is recorded in the
-  checkpoint comment and README, correcting an earlier overcount).
-- **Slice-172 probe grew up** (same file): the segment-law exit probe now
-  reads the **LAST RIDDEN TICK's** ring — last tick t=0.69033 → ring 89;
-  ring 90's cell starts 0.6938, the board centre never entered it. The law's
-  substance is unchanged; only the probe's reading was stale at 0.1.
-- **Full run: 1139 PASS, exit 0.** Gates: eslint clean on changed files,
-  lint:mario / lint:fps / lint:ai 0 errors (pre-existing warnings only),
-  `npm run build` ✓.
-- **Browser leg 5/5** (`/tmp/forge/s174-browser.mjs`, screenshots
-  `/tmp/forge/s174-ride.png`, `/tmp/forge/s174-stall.png`): clean slate →
-  ollie-latch on the 28 m pipe-near coping → 101 rings over 10.01 m =
-  **10.1 rings/m, monotonic** (coarse would be ~4/m) → a mid-span stall
-  deepens ring 0.2→0.4 with **ZERO new rings** (the freeze-dot law) → a new
-  line wipes the old → zero page errors. Lesson baked in: `keyboard.press`
-  can land between two 60 Hz ticks so the aEdge never fires — hold keys
-  120 ms for ollie/pop presses.
+- **`scripts/cometcheck.mjs`**: chainSkill law block rewritten to affirmative
+  form (the earlier negated form *passed* under the chainSkill→99 mutant —
+  false SURVIVED; fixed polarity now DIEDs, line 653). The #478
+  straight-gate mutant was **dead on main** — its FROM string had been stale
+  since the LINK PR grew the line; the A/B probe (`/tmp/forge/strait478.mjs`,
+  main's sim swapped in) proved identical behavior on both sims, so the
+  survivor was pre-existing, not this PR's. Re-anchored to the live line +
+  applied-guard; the mutant now banks driftT (49.0 ≥ cap 24.5) → DIEDs.
+- **`--mutate` run: 0 SURVIVED, every mutant DIED**, all applied-guards PASS.
+  "RED — 106 failed" + EXIT=1 is by design (= 101 baseline + 4 chainSkill
+  law fails + 1 #478 R.fail++). `cometcheck` gates green: rails pass all 4
+  courses.
+- Gates: `lint:comet` EXIT=0 (only the pre-existing DosShell.jsx warning),
+  `lint:mario` / `lint:fps` / `lint:ai` all EXIT=0, `npm run build` EXIT=0.
+- **Browser drive: cometplay 30/30 PASS** (`/tmp/forge/cometplay.log`) —
+  ladder charge, boost pay, spin recover, pause, autopilot WINS the Daytona
+  layout in-tab, zero page errors.
 
 ### What's playable now
 
-`/retrogames/grind-city` — grinding lays **one continuous line**: every
-decimeter of rail leaves a ring of ink (2 per tick at speed), and a board
-that stalls mid-span deepens its dot instead of stuttering. A new run wipes
-the old stroke.
+`/retrogames/comet-drift` — the field no longer dumps its charge at the
+chain corner: rival karts cap at violet mid-window and bridge the corner
+instead, so chains now *link* on the lap you can see them. The player's own
+LINK chain readout is unchanged; the race around it got alive.
 
 ### Next queued game
 
-Warden assignment, else the feedback ladder. #3941's next stage is its own —
-the side-arc half of slice 172's gap stays open with the measured
-no-contact note above; ring resolution is now closed. Open feedback:
-[#5749](https://github.com/jalfern/retrogames/issues/5749) (MISSILE COMMAND
-art & fidelity), [#5598](https://github.com/jalfern/retrogames/issues/5598)
-(speed-chip face — tied to the AWAITING #5602/#5601),
-[#3244](https://github.com/jalfern/retrogames/issues/3244) (TIDAL RUSH
-rooms), [#2971](https://github.com/jalfern/retrogames/issues/2971) (contra
-adapter).
+Warden assignment, else the feedback ladder. This session's polish-pass
+issue [#5769](https://github.com/jalfern/retrogames/issues/5769) lands on
+the QA lane. Open feedback:
+#5749 (MISSILE COMMAND art & fidelity), #5598 (speed-chip face — tied to
+AWAITING #5602/#5601), #3244 (TIDAL RUSH rooms), #2971 (contra adapter).
 
 ### Open questions (links only — #605)
 
-- [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6
-  capstone clock: keep the 70 s descent or bookend? (lane:games, AWAITING,
-  default = keep)
-- [#5602](https://github.com/jalfern/retrogames/issues/5602) /
-  [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
-  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10)
-- [#5260](https://github.com/jalfern/retrogames/issues/5260) — next
-  flagship title (shelf dry, AWAITING; default keeps the six flagships)
+- #5680 — rung-6 capstone clock: keep the 70 s descent or bookend?
+  (lane:games, AWAITING, default = keep)
+- #5602 / #5601 — speed chip live readout vs event-only (lane:qa, AWAITING,
+  deadline 2026-12-10)
+- #5260 — next flagship title (shelf dry, AWAITING; default keeps the six
+  flagships)
 
-Keep #3941 OPEN until Jon or the warden says its last stage landed. Lesson
-of 2026-12-09: a STATE PR body that quoted the old wording of this rule
-carried a closing keyword adjacent to the issue number, and GitHub
-auto-closed the issue one second after merge — reopened the same minute
-(see the issue comment), labels untouched. Never write a closing keyword
-next to an issue number in a PR body, even inside a sentence that says
-not to.
+#3941 (GRIND CITY) is slot A's live multi-stage work — untouched here,
+stays OPEN. Lesson carried from slot A: never write a closing keyword
+adjacent to an issue number in a PR body (#3941 was auto-closed that way);
+`Closes` appears only where it is meant.
