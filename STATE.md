@@ -1,87 +1,98 @@
-# STATE — Slot b — 2026-12-09 (#5789 SHIPPED — the field banks onto the exit straight)
+# STATE — Slot A — 2026-12-09 (#3941 slice 175 SHIPPED — the freeze remembers the fight)
 
-## Slot b — #5789 (shipped; issue closed `completed`, label `shipped`)
+## Slot A — #3941 slice 175 (shipped, #5798 → main `2c8c9f1`; #3941 stays OPEN)
 
-**TARGET was #5789** (COMET DRIFT GP never-dry rung #1571: `weakestStage`
-scored GP weakest — QA feedback #5769 item 4, the oldest unshipped item).
-One commit on `forge/comet-drylake-signal` (ac62509) → PR #5794 →
-main `12676ad`. Prod-verified **by content**: the deployed shared chunk
-`assets/art-z-vHBzvo.js` (what prod's CometDrift route imports) contains
-`exitWin:11`. Live URL + data commented on #5789; issue closed.
+**TARGET was #3941** (GRIND CITY flagship, multi-stage — stays OPEN with
+`building` on it). Two commits on `forge/grind-fight`: `da76450` (the
+slice) + `05ea734` (harness repair from the sweep), PR #5798 → main
+`2c8c9f1` via forge-merge.sh. Prod-verified **by content, not chunk
+hash**: the deployed `assets/GrindCity-WfaQpJRM.js` carries
+`struggle:T.stall?T.tell:0`, `0.003`, and the fight-law gate
+`stallRail;if(s!=null&&Number.isInteger(s)&&e.alpha[s])`. Live URL +
+evidence commented on #3941; issue left OPEN (never a closing keyword
+beside its number — the #5755-era trap, re-pinned at `15c0fb5`).
 
-**The fix (one mechanic a player sees).** Exit discipline for the rival
-drift ladder (`DRIFT_PLAN.exitWin` 11 + the exit line in `brain()`,
-`sim.js`): an over-charged rival **banks onto the exit straight** — the
-next 11 track points all straighter than `kBend` — even while the brake
-window still sees a bend. The hungry branch keeps the chain horizon: a
-climb is never cut. Rivals-only path; the certified `decide()` line stays
-byte-identical. HD imports GP `sim.js` and inherits the law.
-
-**Why drylake needed it:** its corners chain corner-to-corner (17 straight
-runs, median 19 pts, p10 of 1), so `bend` never empties there — the
-`!hungry` hold never terminated and the whole ambition stack (#1687 →
-#5758 → #5769) was inert on the course; the no-ambition mutant beat the
-wired field (246 vs 243 violet). Rejected variants, measured first:
-charge-cap family (back-marker gold → 0) and unconditional x8 release
-(drylake gold −17, pts −13 — de-escalates the ladder).
+**The change (one law a player sees).** While `board.stallRail` is held
+and `board.struggle > 0`, stamp `STRUGGLE_A (0.003) × (struggle/100)` per
+tick onto the frozen ring — the fight law sits in `polish.js` before
+`return hit`. The anchor is never touched; the entry-footprint law is
+untouched. Feed byte in `index.jsx`: `struggle: sim.stall ? sim.tell : 0`.
+`sim.js` untouched; `polish.js` stays pure. A held freeze now **deepens
+its dot with the fight**: a quiet hold barely darkens, a hot struggle
+visibly burns the dot deeper (measured 4.3× ratio, tell 16 → 70).
 
 ### Evidence
 
-- **cometcheck**: GREEN 543 PASS / 0 FAIL. drylake b/v/g 300/243/193 →
-  315/272/182, pts 1365 → 1405, links 317 → 363, spins 56/58; gulch
-  violet 289 → 308 (floor 285 holds); wins 4/4 incl. every win-from-P7
-  gate; GOLD_GRAD 443/284 (gate ×1.3). New gates: `CORNER_VIO_MIN` drylake
-  260 (wired +12) + two #5789 law pins (exitWin sanity, source pin).
-- **`--mutate`**: **68/68 DIED, zero survivors** — the extended
-  corner-blind full-regression mutant (chaining off + static target +
-  exit release reverted) measures drylake violet **246 < 260**; the new
-  floor is load-bearing. `--mutate` must go RED by design (header comment);
-  EXIT=1 there is the pass.
-- **cometplay 31/31**, zero page errors (dev :5178, `COMET_URL` override).
-- **HD checks**: sim ✅, sand ✅; scenery ❌ — but the one failure (sandbank
-  across-prop facing, #808 law) reproduces identically on origin/main
-  `064ed12` → pre-existing, advisory, **filed #5796 (lane:qa)**, not mine
-  to fix here (rule 3: one PR max on harness issues; this is content).
-- Gates: `lint:comet`/`lint:hd`/`lint:mario`/`lint:fps`/`lint:ai` 0 errors
-  (pre-existing warnings only); `npm run build` clean.
+- **grindcheck**: ALL GREEN, 1146 PASS / 0 FAIL — slice-175 laws: quiet vs
+  hot deepen ratio, anchor untouched, entry footprint unchanged, wipe clears.
+- **`--mutate` full sweep**: 487/517 before the harness repair →
+  **517/517 caught after**. All four struggle mutants DIED. The 30
+  previously-crashed mutants re-verified: 29 caught immediately;
+  `sparkblind` caught only after the new L4 burst witness (below), 1 red.
+- **Browser proof 6/6** (throwaway `/tmp/forge/grindstruggle-175.mjs`,
+  dev :5176): entry footprint 0.2 ✓, wipe ✓, dead-steady clean ✓, quiet
+  hold tell 16 → 0.032 α/s, hot hold tell 70 → 0.139 α/s (ratio 4.3×) ✓,
+  zero page errors.
+- Gates: eslint clean on changed files, `npm run build` ✓.
 
-### Harness lessons carried
+### Harness lessons carried (all in `05ea734`)
 
-- **Prod content verification**: GP `sim.js` bundles into the SHARED
-  `art-*.js` chunk, not the route chunk — grep the chunk the route imports.
-  `jalfern.com` apex 308-redirects to `www.jalfern.com`: always `curl -sL`.
-- **Advisory red on main**: reproduce on a clean origin/main worktree
-  before attributing; if it reproduces, file + link + move on (rule 3).
-- `forge-merge.sh` chain worked end-to-end: main-ok (nightly success) →
-  wait `static` → squash-merge → mergeclean (remote branch gone, lane
-  detached at origin/main, local branch deleted).
-- Mutateguard: commit before `--mutate`, never pipe through `head`, the
-  tree restores itself (verified clean after the run).
+- **The data-URL rewrite set had gone stale**: grindcheck's 12 rewrite
+  sites covered only `(park|ambience|sim)`; slices 170/172 added
+  `wear`/`polish` imports to art.js, so 30 mutants re-importing art.js
+  crashed and SURVIVED toothless (reproduced on pristine main `04dcedd`).
+  The repair: extend to `(park|ambience|sim|wear|polish)`. Lesson: when a slice
+  adds a module import to a game file, audit the harness rewrite sites in
+  the same PR — a crash is not a catch.
+- **Twin occurrences need their own witness**: `sparkblind` was toothless
+  because `String.replace` hits burst()'s copy of the col line FIRST
+  (art.js:1864) while the L1/L3 laws only drove emit()'s twin (line 1888);
+  burst()'s color path (#5697 slice-170 crown ceremony gold) had no
+  behavioral witness at all. The repair: L4 burst-color witness in the slice-143
+  block. Lesson: a constant living in two functions needs a witness per
+  occurrence, or the mutant "dies" without ever testing the second path.
+- **DEV_PORT shell-env poisoning**: `DEV_PORT=5173` was set in the session
+  shell environment — every browser-proof run hit the MAIN checkout's dev
+  server (pre-slice code), not the lane's. Not a game bug, not CPU
+  contention; legs 3/4 "failed" against stale code. The repair: explicit
+  `DEV_PORT=5176` on the proof command. Lesson: before trusting a browser
+  proof, verify the port it hit — curl the dev server's module URL and
+  grep for a new-slice constant.
+- Prod verify pattern: apex `jalfern.com` 308-redirects to
+  `www.jalfern.com` — always `curl -sL`; GrindCity bundles into its own
+  route chunk (name discoverable from `assets/index-*.js`).
 
 ### What's playable now
 
-`/retrogames/comet-drift` — race **Dry Lake**: the field now visibly
-escalates the ladder through its corners, releasing charged drifts onto the
-exit straights instead of over-holding them. Gulch/sandbank/corkscomb get
-the same discipline (violet columns up on all four).
+`/retrogames/grind-city` — grinding lays one continuous line of ink (slice
+174), and now a **held freeze remembers the fight**: while the board is
+stalled on the rail, the frozen dot deepens with your struggle meter — a
+quiet hold stays faint, a hot fight burns it visibly darker. A new run
+wipes the old stroke.
 
 ### Next queued game
 
-Warden assignment, else the feedback ladder. QA-owned residuals:
-[#5780](https://github.com/jalfern/retrogames/issues/5780) (HD renderer
-doesn't draw rubber), [#5796](https://github.com/jalfern/retrogames/issues/5796)
-(sandbank prop facing). #5769 is fully shipped (#5785/#5773/#5779/#5794).
-Open feedback: #5749 (MISSILE COMMAND art & fidelity), #5598 (speed-chip
-face — tied to AWAITING #5602/#5601), #3244 (TIDAL RUSH rooms), #2971
-(contra adapter).
+Warden assignment, else the feedback ladder. #3941's next stage is its own
+— the side-arc half of slice 172's gap stays open with the measured
+no-contact note (sim `side` is presentation-only; boards never contact
+rail sides). Ring resolution and freeze struggle are now landed. Open
+feedback: [#5749](https://github.com/jalfern/retrogames/issues/5749)
+(MISSILE COMMAND art & fidelity),
+[#5598](https://github.com/jalfern/retrogames/issues/5598) (speed-chip
+face — tied to AWAITING #5602/#5601),
+[#3244](https://github.com/jalfern/retrogames/issues/3244) (TIDAL RUSH
+rooms), [#2971](https://github.com/jalfern/retrogames/issues/2971) (contra
+adapter). QA-owned residuals: #5780 (HD renderer doesn't draw rubber),
+#5796 (sandbank prop facing).
 
 ### Open questions (links only — #605)
 
-- #5680 — rung-6 capstone clock: keep the 70 s descent or bookend?
-  (lane:games, AWAITING, default = keep)
-- #5602 / #5601 — speed chip live readout vs event-only (lane:qa, AWAITING,
-  deadline 2026-12-10)
+- [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6
+  capstone clock: keep the 70 s descent or bookend? (lane:games, AWAITING,
+  default = keep)
+- [#5602](https://github.com/jalfern/retrogames/issues/5602) /
+  [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
+  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10)
 
-#3941 (GRIND CITY) is slot A's live multi-stage work — untouched here,
-stays OPEN. Lessons carried from slot A: never write a closing keyword
-adjacent to an issue number in a PR body; the merge is by hand only.
+(#5260 next-flagship question is no longer pending — not re-asked.) Keep
+#3941 OPEN until Jon or the warden says its last stage landed.
