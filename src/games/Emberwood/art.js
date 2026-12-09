@@ -38,6 +38,36 @@ const doubleTree = (o) => {
 }
 export { up2 }
 
+// #5716 art pass: the declared identity is a "dusk-amber vale" but the frame
+// read navy/cold — every texture is painted from cool-leaning literals and the
+// void behind the island was slate blue. One deterministic grade at the end of
+// makeTextures warms every canvas (R +8%, G +2%, B −15%): greens tip to
+// yellow-green, blues to teal, greys to warm grey, so the vale finally sits
+// under the amber sun the renderer already places in the scene. Same art, same
+// dimensions, visual-only — the sim never sees these pixels.
+const warmGrade = (c) => {
+    const g = c.getContext('2d')
+    const d = g.getImageData(0, 0, c.width, c.height)
+    const px = d.data
+    for (let i = 0; i < px.length; i += 4) {
+        px[i] = Math.min(255, px[i] * 1.08)
+        px[i + 1] = Math.min(255, px[i + 1] * 1.02)
+        px[i + 2] = Math.min(255, px[i + 2] * 0.85)
+    }
+    g.putImageData(d, 0, 0)
+    return c
+}
+const gradeTree = (o) => {
+    if (o instanceof HTMLCanvasElement) return warmGrade(o)
+    if (Array.isArray(o)) return o.map(gradeTree)
+    if (o && typeof o === 'object') {
+        const r = {}
+        for (const k of Object.keys(o)) r[k] = gradeTree(o[k])
+        return r
+    }
+    return o
+}
+
 let seedN = 12345
 const rnd = () => { seedN = (seedN * 16807) % 2147483647; return (seedN - 1) / 2147483646 }
 
@@ -804,7 +834,7 @@ export function makeTextures() {
             return c
         })(),
     }
-    return doubleTree(T)
+    return doubleTree(gradeTree(T))
 }
 
 // particle palette for the renderer's juice layer
