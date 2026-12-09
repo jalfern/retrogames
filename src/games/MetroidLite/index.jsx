@@ -54,7 +54,9 @@ function rockTiles() {
         for (let s = 0; s < 2; s++) {
             const b = 3 + ((v * 5 + s * 6) % 9)
             for (let x = 0; x < TS; x++) {
-                if (BAYER[x & 3][b & 3] < 10) { c2.fillStyle = '#243252'; c2.fillRect(x, b, 1, 1) }
+                // #5721: interior tones sit within a few points of the base so
+                // the mass stays quiet; the lit top cap carries the edge read
+                if (BAYER[x & 3][b & 3] < 10) { c2.fillStyle = '#212d49'; c2.fillRect(x, b, 1, 1) }
                 if (BAYER[x & 3][(b + 1) & 3] < 6) { c2.fillStyle = '#19243c'; c2.fillRect(x, b + 1, 1, 1) }
             }
         }
@@ -65,7 +67,7 @@ function rockTiles() {
             for (let i = 0; i < n; i++) {
                 const gx = 1 + ((cx + ((rnd() * 3) | 0)) % 14)
                 const gy = 1 + ((cy + ((rnd() * 3) | 0)) % 14)
-                c2.fillStyle = i % 2 ? '#16203a' : '#2a3854'
+                c2.fillStyle = i % 2 ? '#16203a' : '#25334e'
                 c2.fillRect(gx, gy, i % 2 ? 2 : 1, 1)
             }
         }
@@ -283,12 +285,14 @@ const MetroidGame = () => {
                     // row-level strata (#5409): one dithered band per rock row,
                     // continuous across neighbouring tiles, so the mass reads as
                     // sedimentary rock instead of isolated per-tile patches
+                    // #5721: strata specks sparser and nearer the base tone —
+                    // interior texture whispers so the lit cap below reads loud
                     if (speck(17, ty * 13 + 5) > 0.55) {
                         const b = 4 + ((speck(3, ty * 29 + 7) * 8) | 0)
-                        ctx.fillStyle = '#243252'
-                        for (let x = 0; x < TS; x++) if (speck(tx * 31 + x, b) > 0.45) ctx.fillRect(px + x, py + b, 1, 1)
-                        ctx.fillStyle = '#19243c'
-                        for (let x = 1; x < TS; x += 2) if (speck(tx * 13 + x, b + 3) > 0.6) ctx.fillRect(px + x, py + b + 1, 1, 1)
+                        ctx.fillStyle = '#1f2b46'
+                        for (let x = 0; x < TS; x++) if (speck(tx * 31 + x, b) > 0.62) ctx.fillRect(px + x, py + b, 1, 1)
+                        ctx.fillStyle = '#172135'
+                        for (let x = 1; x < TS; x += 2) if (speck(tx * 13 + x, b + 3) > 0.7) ctx.fillRect(px + x, py + b + 1, 1, 1)
                     }
                     // rare hairline crack
                     if (speck(tx + 5, ty + 2) > 0.85) {
@@ -328,10 +332,13 @@ const MetroidGame = () => {
                                 ctx.fillRect(px + x, py, 1, 2)
                                 continue
                             }
+                            // #5721: the lit cap out-values the quieted interior
+                            // (#43567c vs ~#1e2a42 body) so a standable surface
+                            // is the brightest edge on the play plane
                             const h = 1 + (speck(tx * 3 + x, ty + 7) > 0.6 ? 1 : 0)
-                            ctx.fillStyle = '#31405e'
+                            ctx.fillStyle = '#43567c'
                             ctx.fillRect(px + x, py, 1, h)
-                            ctx.fillStyle = '#26334e'
+                            ctx.fillStyle = '#2e3e60'
                             ctx.fillRect(px + x, py + h, 1, 1)
                         }
                     }
