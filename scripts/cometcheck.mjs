@@ -3689,5 +3689,53 @@ if (process.argv.includes('--mutate')) {
         /inp\.autopilot = true/.test(simSrc1857) && /pin\.autopilot && typeof pd\.steer !== 'number'/.test(simSrc1857), '')
 }
 
+// ---- #5769 item 5: the attract surfaces the chain hunt ----
+// The attract replays the certified autopilot — the same sim the race runs —
+// but the hunt was invisible: sfx() early-returns silently with live=false,
+// so the link tracker (which rode that path) never set linkAt/linkN, the
+// race-mode gold callout is guarded off on the title, and the rival link pops
+// rendered behind the panel with no text. The hunt is one of the title's own
+// messages ('RE-DRIFT INSIDE A BOOST = LINK x3') — the attract exists to show
+// it. The tracker now rides the drain, the race callout is player-only, and
+// the title draws a sky-band callout naming the driver that paid it.
+{
+    console.log('— the attract surfaces the chain hunt (#5769 item 5) —')
+    const m = await loadSim()
+    const { LINK } = m
+    selectCourse('gulch')
+    let rivalX3 = 0, playerX3 = 0, playerLinks = 0, rivalLinks = 0
+    for (const seed of [0, 7, 9, 42]) {
+        const g = m.makeGame(seed)
+        let n = 0
+        while (!g.end && n < 60 * 300) {
+            m.step(g, m.decide(g))
+            for (const ev of g.events.splice(0)) {
+                if (ev.e !== 'link') continue
+                if (ev.who === 'COMET') { playerLinks++; if (ev.n >= LINK.max) playerX3++ }
+                else { rivalLinks++; if (ev.n >= LINK.max) rivalX3++ }
+            }
+            n++
+        }
+    }
+    check('#5769: the field chains x3 in the certified line — 4-seed rival x3 total >= 20 (measured 38)',
+        rivalX3 >= 20, `rival x3 ${rivalX3} (links ${rivalLinks})`)
+    check('#5769: the player never x3s alone in the certified line (measured 0)',
+        playerX3 === 0 && playerLinks > 0, `player links ${playerLinks}, x3 ${playerX3}`)
+    // source pins the sim cannot see: the tracker rides the drain, the race
+    // callout stays player-only, the attract draws the hunt in the sky band.
+    const src = readFileSync(IDXJS, 'utf8')
+    check('#5769: the link tracker rides the fix-step drain, not the silent sfx path',
+        /linkAt = g\.tick; linkN = ev\.n; linkWho = ev\.who/.test(src) && /sfx\(evs, live\)/.test(src)
+        && !/sfx\([^)]*\)\s*\{[^}]*linkAt/.test(src), '')
+    check('#5769: the race-mode gold callout stays COMET-only',
+        /st\.screen !== 'attract' && linkN > 0 && linkWho === 'COMET'/.test(src), '')
+    check('#5769: the attract draws the hunt callout in the sky band, above the panel',
+        /if \(linkN > 0 && g\.tick - linkAt < 55\)/.test(src)
+        && /drawText\(ctx, label, W \/ 2, Math\.round\(11 \* hs\)/.test(src),
+        '')
+    check('#5769: no stale callout survives a reset or the attract re-run',
+        /linkAt = -99; linkN = 0; linkWho = null/.test(src), '')
+}
+
 console.log(`\n${R.fail === 0 ? 'GREEN' : 'RED — ' + R.fail + ' failed'}`)
 process.exit(R.fail === 0 ? 0 : 1)

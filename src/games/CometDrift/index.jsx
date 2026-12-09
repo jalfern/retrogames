@@ -287,8 +287,12 @@ export default function CometDrift() {
         let camA = g.karts[0].a
         let shake = 0
         // #1690: the LINK pop — gold chain callout in the sky band after a
-        // mid-boost re-seat (n = chain count at the moment of the link)
-        let linkAt = -99; let linkN = 0
+        // mid-boost re-seat (n = chain count at the moment of the link).
+        // #5769 item 5: the tracker rides the fixed-step event drain, not the
+        // silent-early-return sfx path, so an attract reads the same event
+        // the race mode does. Who pays the chain is part of the surface, so
+        // the driver name rides alongside the count.
+        let linkAt = -99; let linkN = 0; let linkWho = null
         let prevPlace = g.karts[0].place
         // boost feel: the FOV punch lerps toward its target so each tier
         // landing kicks the world back instead of snapping it
@@ -320,7 +324,6 @@ export default function CometDrift() {
                 // on a high bright knife-edge, distinct from any tier crossing
                 if (ev.e === 'link' && ev.who === 'COMET') {
                     audioController.playSweep(760 + ev.n * 200, 1560 + ev.n * 300, 0.1 + ev.n * 0.03, 'square', 0.085)
-                    linkAt = g.tick; linkN = ev.n
                 }
                 if (ev.e === 'spin' && ev.who === 'COMET') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'COMET') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
@@ -1054,7 +1057,9 @@ export default function CometDrift() {
                 ctx.textAlign = 'left'
             }
             // #1690: the gold chain callout — white flash on land, then LINK xN
-            if (st.screen !== 'attract' && linkN > 0 && g.tick - linkAt < 55) {
+            // race mode surfaces the PLAYER's own chain only — the field's
+            // half of the juice bar rides the world-anchored pops (#5769 item 2)
+            if (st.screen !== 'attract' && linkN > 0 && linkWho === 'COMET' && g.tick - linkAt < 55) {
                 ctx.textAlign = 'center'
                 const flash = g.tick - linkAt < 12 && (g.tick >> 1) % 2 === 0
                 drawText(ctx, `LINK x${linkN}!`, W / 2, Math.round(62 * hs), flash ? '#ffffff' : '#ffd840', dsz(13), 'center')
@@ -1126,6 +1131,24 @@ export default function CometDrift() {
             const sayGo = (g.tick >> 5) % 2 === 1
             drawText(ctx, sayGo ? 'PRESS ANY KEY / TAP' : WATCH_ATTRACT_HINT, W / 2,
                 Math.round(H * 0.695), sayGo ? '#f2e6d2' : '#7dd39a', sayGo ? dsz(10) : dsz(8), 'center')
+            // #5769 item 5: the shipped chain hunt rides the sky band above
+            // the panel — gold LINK xN! on any chain pay, white flash on x3
+            // (LINK.max), naming the driver that paid it. The certified
+            // autopilot never chains x3 on its own; the pack does, every
+            // few seconds. Without this the hunt is invisible at ~70% the
+            // time it fires — the attract undersells the mechanic it exists
+            // to show (ART.md bar 6: the attract shows the game off).
+            if (linkN > 0 && g.tick - linkAt < 55) {
+                const age = g.tick - linkAt
+                const flash = linkN >= LINK.max && age < 12 && (g.tick >> 1) % 2 === 0
+                const label = linkWho === 'COMET' || linkWho == null ? `LINK x${linkN}!` : `${linkWho} LINK x${linkN}!`
+                // the canyon sky is dark and pale both — the deep shadow the
+                // title stamps with keeps the gold legible over the sun
+                ctx.textAlign = 'center'
+                drawText(ctx, label, W / 2 + 2, Math.round(11 * hs) + 2, '#7c2010', dsz(11), 'center')
+                drawText(ctx, label, W / 2, Math.round(11 * hs), flash ? '#ffffff' : '#ffd840', dsz(11), 'center')
+                ctx.textAlign = 'left'
+            }
             // #1737: the COMET CUP arming badge below the panel — gold when the
             // grand prix is armed. The tap target is cupBadgeGeom (selector.js,
             // thumb-sized, gated in cometcheck); keyboard arms with C.
@@ -1225,6 +1248,10 @@ export default function CometDrift() {
             step(g, live ? inp : decide(g))
             applyDeform()
             const evs = g.events.splice(0)
+            // #5769 item 5: the chain pop rides the drain so a silent attract
+            // surfaces the same chain event the race mode reads — who paid it
+            // is the field hunt's whole point.
+            for (const ev of evs) if (ev.e === 'link') { linkAt = g.tick; linkN = ev.n; linkWho = ev.who }
             if (import.meta.env.DEV) {
                 const log = (window.__cometLog ||= [])
                 for (const ev of evs) log.push({ ...ev, t: g.tick })
@@ -1248,7 +1275,7 @@ export default function CometDrift() {
             }
             if (!live && g.end && st.screen === 'cupbreak') { st.endT++; return }
             if (!live && g.end && st.screen === 'cupfinal') { st.endT++; return }
-            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0 } }
+            if (!live && g.end) { st.endT++; if (st.endT > 240) { Object.assign(g, makeGame(0)); st.endT = 0; linkAt = -99; linkN = 0; linkWho = null } }
             if (live && g.end) {
                 // #1737: under the cup the flag IS the race classification — the
                 // places live when COMET finishes score the grand prix, then the
@@ -1325,6 +1352,7 @@ export default function CometDrift() {
             setAttractUi(screen === 'attract')
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
+            linkAt = -99; linkN = 0; linkWho = null // #5769 item 5: no stale callout over the new field
             setPadOn(screen === 'race')
         }
 
