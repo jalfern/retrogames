@@ -8,7 +8,7 @@ import { STAGES, OBJ_TARGETS } from '../src/games/GrindCity/levels.js'
 import { CARVE } from '../src/games/GrindCity/sim.js'
 import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '../src/games/GrindCity/planner.js'
 import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
-import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K } from '../src/games/GrindCity/music.js'
+import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
@@ -118,7 +118,7 @@ if (MUTI > -1 && !MUT) {
         'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed',
         'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn',
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
-        'rollflat', 'rollair']
+        'rollflat', 'rollair', 'slipflat', 'slipair']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -19552,8 +19552,8 @@ const WORDS62 = {
         rollRuns('play') === true && rollRuns('tumble') === true
         && rollRuns('menu') === false && rollRuns('over') === false && rollRuns(undefined) === false)
 
-    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll trio, rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
-        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX } from') === 1
+    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll quintet (rollSlip and ROLL_SLIP_T ride with the trio — the #5840 scuff wires through the same door), rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
+        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T } from') === 1
         && n178(cabRaw178, 'const rollFrame = () => {') === 1
         && (cabRaw178.match(/^\s*rollFrame\(\)$/gm) || []).length === 1
         && n178(cabRaw178, 'AC.startLoopNoise(ROLL_MAX)') === 1
@@ -19571,6 +19571,58 @@ const WORDS62 = {
 
     ok('#3941 slice 178 sim discipline — the voice is presentation\'s alone: no roll vocabulary and no loop-bed call reaches sim.js (the sim owns the world\'s facts — speed, air, grind, tumble — the cabinet reads them; the sim never grows a voice-shaped field)',
         !/rollVoice|rollRuns|ROLL_MAX|LoopNoise/.test(simRaw178))
+}
+
+// ── #5840 — SPEED, NOT SLIP: a hard landing's grip break rides the bed ──
+{
+    const musRaw840 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+    const cabRaw840 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const musMut840 = MUT === 'slipflat'
+        ? musRaw840.replace('return Math.round(atk * d * d * grip * 1e4) / 1e4', () => 'return 0')
+        : MUT === 'slipair'
+            ? musRaw840.replace('if (slip > 0 && !v.air) {', () => 'if (slip > 0) {')
+            : musRaw840
+    const MU = musMut840 === musRaw840 ? { rollSlip, rollVoice } : await import('data:text/javascript;base64,' + Buffer.from(musMut840).toString('base64'))
+    const n840 = (s, x) => s.split(x).length - 1
+    const RV = (speed, slip) => MU.rollVoice({ speed, air: false, grind: false, tumble: null, attract: false, slip })
+    const JV = (v) => JSON.stringify(MU.rollVoice(v))
+
+    ok('#5840 slip law — the scuff is a bite that fades to EXACT nothing: at rest and past the window (0.3 s) the law answers EXACTLY zero (the hard-stop discipline every law here keeps), it is attacked over 25 ms (the half-attack scuff is quieter than the peak — a click would fail this), it decays monotonically after the attack, junk refuses the scuff (negative and NaN ages, NaN and zero landing speeds answer silence), and the output is a finite 0..1',
+        MU.rollSlip(0, 8) === 0 && MU.rollSlip(ROLL_SLIP_T, 8) === 0 && MU.rollSlip(ROLL_SLIP_T + 0.5, 8) === 0
+        && MU.rollSlip(ROLL_SLIP_ATK, 8) > MU.rollSlip(ROLL_SLIP_ATK / 2, 8)
+        && MU.rollSlip(ROLL_SLIP_ATK, 8) > MU.rollSlip(ROLL_SLIP_T / 2, 8)
+        && MU.rollSlip(ROLL_SLIP_T / 2, 8) > MU.rollSlip(ROLL_SLIP_T * 0.9, 8)
+        && MU.rollSlip(-1, 8) === 0 && MU.rollSlip(NaN, 8) === 0
+        && MU.rollSlip(0.1, NaN) === 0 && MU.rollSlip(0.1, 0) === 0 && MU.rollSlip(0.1, -5) === 0
+        && MU.rollSlip(0.1, 8) >= 0 && MU.rollSlip(0.1, 8) <= 1)
+
+    ok('#5840 slip law — grip rides the landing: the same elapsed time scuffs deeper the faster the wheels were (3 < 6 < 11.5 m/s, strictly), and a junk-fast landing clamps to top-speed grip (99 answers byte-identical to 11.5)',
+        MU.rollSlip(0.1, ROLL_TOP) > MU.rollSlip(0.1, 6) && MU.rollSlip(0.1, 6) > MU.rollSlip(0.1, 3)
+        && MU.rollSlip(0.1, 99) === MU.rollSlip(0.1, ROLL_TOP))
+
+    ok('#5840 slip law — the bed answers the scuff: a slip-lifted roll is louder AND brighter than the same roll without one (strict on both channels), the climb through 4 < 7 < 11.5 m/s stays strictly ordered at full slip, the lift scales with slip (0 < 0.25 < 0.5 < 1 strictly on gain), and the ceilings hold however hard the landing was (top speed + full slip = EXACTLY ROLL_MAX under the ROLL_GRIND_CUT filter)',
+        RV(4, 1).gain < RV(7, 1).gain && RV(7, 1).gain < RV(ROLL_TOP, 1).gain
+        && RV(4, 1).cut < RV(7, 1).cut && RV(7, 1).cut < RV(ROLL_TOP, 1).cut
+        && RV(6, 0).gain < RV(6, 0.25).gain && RV(6, 0.25).gain < RV(6, 0.5).gain && RV(6, 0.5).gain < RV(6, 1).gain
+        && RV(6, 0.5).gain > RV(6, 0).gain && RV(6, 0.5).cut > RV(6, 0).cut
+        && RV(ROLL_TOP, 1).gain === ROLL_MAX && RV(ROLL_TOP, 1).cut === ROLL_GRIND_CUT)
+
+    ok('#5840 slip law — the scuff rides the floor voice alone: air and the slam own their own laws (a ducked air bed with full slip answers byte-identical to the air bed without one, a fading tumble likewise — slipair stands the lift on the air and this law is what dies), and the clamp holds (slip 2 === slip 1, slip -1 === slip 0)',
+        JV({ speed: 7, air: true, grind: false, tumble: null, attract: false, slip: 1 }) === JV({ speed: 7, air: true, grind: false, tumble: null, attract: false })
+        && JV({ speed: 7, air: false, grind: false, tumble: 0.3, attract: false, slip: 1 }) === JV({ speed: 7, air: false, grind: false, tumble: 0.3, attract: false })
+        && JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: 2 }) === JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: 1 })
+        && JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: -1 }) === JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: 0 }))
+
+    ok('#5840 slip law — absent slip is the pre-#5840 voice, byte for byte: undefined, 0 and NaN slips all answer the identical voice, on the floor AND under the grind (the slice-178 laws keep passing on a bed that never heard of the scuff)',
+        JV({ speed: 6, air: false, grind: false, tumble: null, attract: false }) === JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: 0 })
+        && JV({ speed: 6, air: false, grind: false, tumble: null, attract: false }) === JV({ speed: 6, air: false, grind: false, tumble: null, attract: false, slip: NaN })
+        && JV({ speed: ROLL_TOP, air: false, grind: true, tumble: null, attract: false }) === JV({ speed: ROLL_TOP, air: false, grind: true, tumble: null, attract: false, slip: 0 }))
+
+    ok('#5840 cabinet wiring — the scuff is cabinet-owned and rides WORLD time: the land branch arms the window exactly once (slipLeft = ROLL_SLIP_T, slipV = the landing speed), the tick gate decays it next to simTick (frozen with the world on pause — slice-86 discipline: the scuff never bleeds across a pause), and rollFrame computes the envelope with the RIGHT age direction (window ELAPSED, not window left) and hands it to the bed',
+        n840(cabRaw840, 'slipLeft = ROLL_SLIP_T; slipV = v') === 1
+        && n840(cabRaw840, 'if (slipLeft > 0) slipLeft = Math.max(0, slipLeft - DT)') === 1
+        && n840(cabRaw840, 'rollSlip(ROLL_SLIP_T - slipLeft, slipV)') === 1
+        && n840(cabRaw840, 'const slip = slipLeft > 0 ? rollSlip(') === 1)
 }
 
 if (MUT) {

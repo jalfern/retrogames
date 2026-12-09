@@ -10817,3 +10817,13 @@ stall proof leans on the sim's own hold by necessity: a teleported rider's
 speed is transient (the cruise floor lifts it within ticks), so the floor
 law itself is proven in grindcheck against the pure module — the browser
 proves the wiring, the module proves the law.
+
+The one exception is a transient: a hard landing scuffs. `rollSlip(age, v)`
+(music.js) is a pure envelope — instant attack, quadratic decay to exact zero
+by `ROLL_SLIP_T`, grip-scaled by landing speed — and `rollVoice` lifts gain and
+cut by it, capped at the ground-bed ceiling. It is a texture on the landing,
+not a posture change: slip absent the voice is byte-identical to the slice-178
+bed, the steady state still reads ground speed only, and the envelope freezes
+with the world on pause (cabinet-owned decay inside the tick gate). The six
+grindcheck laws pin the envelope's shape, its caps, and the wiring; `slipflat`
+and `slipair` mutants prove the checks bite.

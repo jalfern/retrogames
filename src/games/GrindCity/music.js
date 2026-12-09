@@ -148,6 +148,10 @@ export const ROLL_GRIND_CUT = 2400  // … and open the filter toward the ring
 export const ROLL_TUMBLE_K = 0.55   // the slam: a dull scrape …
 export const ROLL_TUMBLE_CUT = 160  // … sitting low under the groove
 export const ROLL_ATTRACT_K = 0.5   // the demo rides half the voice
+export const ROLL_SLIP_T = 0.3       // #5840 — the grip-break window: seconds a landing's scuff lives
+export const ROLL_SLIP_ATK = 0.025   // …attacked over 25 ms — a scuff is a bite, not a click
+export const ROLL_SLIP_GAIN = 0.03   // …full-grip gain lift (the ceiling still ROLL_MAX)
+export const ROLL_SLIP_CUT = 900     // …full-grip brightness lift (the ceiling still ROLL_GRIND_CUT)
 
 // The law: sim facts in, { gain, cutoff } out — gain is the bed's loudness
 // (AudioController clamps it to the maxGain the bed was started with), cutoff
@@ -173,8 +177,37 @@ export function rollVoice(v) {
         gain = Math.min(ROLL_MAX, gain * ROLL_GRIND_K)
         cut = ROLL_GRIND_CUT
     }
+    if (v.tumble === null || v.tumble === undefined) {
+        // #5840 — SPEED, NOT SLIP: the bed said "rolling" at every speed, but
+        // a hard landing should also say "grip breaking" — the wheels scrub
+        // for a beat before the roll law takes the voice again. The scuff
+        // rides the FLOOR voice only (air and slam own their own laws), and
+        // both ceilings hold however hard the landing was. slip absent is
+        // the pre-#5840 voice, byte for byte.
+        const slip = Math.max(0, Math.min(1, isFinite(v.slip) ? v.slip : 0))
+        if (slip > 0 && !v.air) {
+            gain = Math.min(ROLL_MAX, gain + ROLL_SLIP_GAIN * slip)
+            cut = Math.min(ROLL_GRIND_CUT, cut + ROLL_SLIP_CUT * slip)
+        }
+    }
     if (v.attract) gain *= ROLL_ATTRACT_K
     return { gain: Math.round(gain * 1e4) / 1e4, cut: Math.round(cut) }
+}
+
+// #5840 — the landing's grip break: pure law, landing speed in, 0..1 out.
+// Attacked over ROLL_SLIP_ATK so the scuff is a bite, not a click; decays
+// quadratically to EXACT zero by ROLL_SLIP_T (the hard-stop discipline every
+// law here keeps); grip rides the landing speed — a soft landing barely
+// scuffs, a slam digs deep. Junk refuses the scuff: the law answers silence,
+// the way the roll law refuses junk speeds.
+export function rollSlip(age, v) {
+    if (!(age >= 0) || age >= ROLL_SLIP_T) return 0
+    const sp = Math.max(0, Math.min(ROLL_TOP, isFinite(v) ? v : 0))
+    if (sp <= 0) return 0
+    const grip = sp / ROLL_TOP
+    const atk = Math.min(1, age / ROLL_SLIP_ATK)
+    const d = 1 - age / ROLL_SLIP_T
+    return Math.round(atk * d * d * grip * 1e4) / 1e4
 }
 
 // The lifecycle law: the bed runs while the board rides — 'play' or
