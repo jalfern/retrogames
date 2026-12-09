@@ -96,3 +96,29 @@ export function equipChime(slotKey, rung) {
     const k = Math.pow(2, step / 12)
     return { k, f: 560 * k }
 }
+
+// ── #5655 slice 166 — THE BED BREATHES WITH THE LINE.
+// SWELL: chain length and speed lift the groove above its cruise gain — a
+// grown line and a fast one play louder, so the park answers the run; a dead
+// line or a standing rider settles back. Cruise is exactly 1 (the bed as it
+// has always sounded); the climb tops out at 1.6, never shrill.
+export const BED_CHAIN_STEP = 0.05  // per banked trick in the line
+export const BED_CHAIN_MAX = 0.35   // the chain climb tops out here
+export const BED_SPEED_V = 6        // m/s: the speed share starts here
+export const BED_SPEED_STEP = 0.05  // per m/s over the cruise speed
+export const BED_SPEED_MAX = 0.25
+export function bedSwell(chain, speed) {
+    const ch = Math.max(0, Math.min(8, Number.isFinite(chain) ? chain : 0))
+    const sp = Math.max(0, Math.min(12, isFinite(speed) ? speed : 0))
+    return 1 + Math.min(BED_CHAIN_MAX, ch * BED_CHAIN_STEP) + Math.min(BED_SPEED_MAX, Math.max(0, sp - BED_SPEED_V) * BED_SPEED_STEP)
+}
+
+// DROP: a bail takes the bed down into the pocket while the rider is down,
+// and the groove climbs back over the tumble as the board rests. r is the
+// recovery progress (0 = the slam, 1 = standing); r 1 = byte-exact full bed,
+// so every non-tumble frame sounds exactly as it did before.
+export const BED_DROP = 0.25      // the pocket the bed sits in at the slam
+export function bedDrop(r) {
+    const k = Math.max(0, Math.min(1, isFinite(r) ? r : 1))
+    return BED_DROP + (1 - BED_DROP) * k
+}

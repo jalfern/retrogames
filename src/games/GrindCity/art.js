@@ -56,6 +56,22 @@ function concreteColor(x, z, y, out) {
         const d = railClosest(rail, x, z).d
         if (d < 0.85) wear = Math.min(wear, 1 - (1 - d / 0.85) * 0.28)
     }
+    // #5655 slice 166 — LIP WEAR: the copings are the ridden lips (deck edge,
+    // pipe walls, roof deck). Where the surface sits at a coping's crest the
+    // concrete is polished bright at the edge and scuffed dark in the core —
+    // the lived-in band a hundred landings leave. Visual only: the sim never
+    // sees colour.
+    for (const rail of RAILS) {
+        if (rail.kind !== 'coping') continue
+        const d = railClosest(rail, x, z).d
+        const dy = Math.abs(y - rail.ay)
+        if (d < 0.7 && dy < 1.1) {
+            const k = (1 - d / 0.7) * (1 - dy / 1.1)
+            const polish = 1 + k * 0.10                    // bright polished crest
+            const scuff = d < 0.3 ? 1 - (1 - d / 0.3) * 0.22 : 1   // dark ridden core
+            r *= polish * scuff; gr *= polish * scuff; b *= polish * (scuff * 0.98 + 0.02)
+        }
+    }
     return out.setRGB(r * wear, gr * wear, b * wear)
 }
 
@@ -118,6 +134,18 @@ function makeConcreteTexture() {
         }
         g.stroke()
     }
+    // deck grain: faint directional polish streaks a hundred boards leave along
+    // the fall line (the tile repeats, so grain is uniform by nature)
+    g.lineWidth = 2
+    for (let i = 0; i < 46; i++) {
+        const y0 = rnd01(i * 47 + 9) * S
+        const x0 = rnd01(i * 53 + 11) * S
+        const len = 60 + rnd01(i * 59 + 13) * 220
+        g.strokeStyle = `rgba(255,255,255,${0.03 + rnd01(i * 61) * 0.04})`
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + len, y0 + (rnd01(i * 67) - 0.5) * 14); g.stroke()
+        g.strokeStyle = `rgba(96,90,80,${0.03 + rnd01(i * 71) * 0.04})`
+        g.beginPath(); g.moveTo(x0, y0 + 3); g.lineTo(x0 + len, y0 + 3 + (rnd01(i * 73) - 0.5) * 14); g.stroke()
+    }
     // expansion joints at the tile border (thin — no wireframe look)
     g.fillStyle = 'rgba(72,68,62,0.5)'
     g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2)
@@ -127,6 +155,149 @@ function makeConcreteTexture() {
     tex.anisotropy = 16
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
+}
+
+// ── #5655 slice 166 — the lived-in ground ───────────────────────────────────
+// The plaza was a flat tan plane with sparse joints: no trail under the rails,
+// no wear where the line is ridden, no paint at its feet. Three code-drawn
+// marks, all visual only (the sim never sees colour): a polished trail ribbon
+// hugging parkHeight under every rail, paint splats at rail feet and by the
+// signs, and the deck grain baked into the concrete tile.
+
+function hexRgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] }
+
+function makeTrailTexture() {
+    // soft-edged dark band: alpha peaks mid-width, gone at the edges
+    const S = 64
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, S, 0)
+    grad.addColorStop(0, 'rgba(42,36,30,0)')
+    grad.addColorStop(0.35, 'rgba(42,36,30,0.5)')
+    grad.addColorStop(0.5, 'rgba(30,26,22,0.62)')
+    grad.addColorStop(0.65, 'rgba(42,36,30,0.5)')
+    grad.addColorStop(1, 'rgba(42,36,30,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, S, S)
+    // wheel chatter flecks along the band
+    for (let i = 0; i < 260; i++) {
+        const x = rnd01(i * 3 + 1) * S, y = rnd01(i * 5 + 2) * S
+        const a = 0.05 + rnd01(i * 7 + 3) * 0.1
+        g.fillStyle = `rgba(20,17,14,${a})`
+        g.fillRect(x, y, 1 + rnd01(i) * 2, 1)
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeSplatTexture(seed) {
+    const S = 128
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const hue = LIFE_HUES[Math.floor(rnd01(seed * 3 + 1) * LIFE_HUES.length) % LIFE_HUES.length]
+    const [r0, g0, b0] = hexRgb(hue)
+    for (let i = 0; i < 7; i++) {
+        const x = 20 + rnd01(i * 5 + seed) * 88
+        const y = 20 + rnd01(i * 7 + seed) * 70
+        const rad = 8 + rnd01(i * 11 + seed) * 18
+        const grad = g.createRadialGradient(x, y, 0, x, y, rad)
+        grad.addColorStop(0, `rgba(${r0},${g0},${b0},0.7)`)
+        grad.addColorStop(0.7, `rgba(${r0},${g0},${b0},0.35)`)
+        grad.addColorStop(1, `rgba(${r0},${g0},${b0},0)`)
+        g.fillStyle = grad
+        g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill()
+        if (rnd01(i * 13 + seed) < 0.5) {
+            g.fillStyle = `rgba(${r0},${g0},${b0},0.45)`
+            g.fillRect(x - 1.5, y, 3, rad * 0.9)          // the drip
+        }
+    }
+    // a tag stroke in a contrasting street colour
+    const alt = LIFE_HUES[(Math.floor(rnd01(seed * 17 + 3) * LIFE_HUES.length) + 3) % LIFE_HUES.length]
+    const [r1, g1, b1] = hexRgb(alt)
+    g.strokeStyle = `rgba(${r1},${g1},${b1},0.75)`
+    g.lineWidth = 4
+    g.lineCap = 'round'
+    for (let i = 0; i < 3; i++) {
+        const x0 = 24 + rnd01(i * 19 + seed) * 60
+        const y0 = 40 + rnd01(i * 23 + seed) * 50
+        g.beginPath()
+        g.moveTo(x0, y0)
+        g.quadraticCurveTo(x0 + 18, y0 - 22 + rnd01(i * 29 + seed) * 44, x0 + 40, y0 + (rnd01(i * 31 + seed) - 0.5) * 30)
+        g.stroke()
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+// The trail ribbon: the rail's ground projection, sampled and hugged to
+// parkHeight with a thin lift, a dark polished band the width of a worn line.
+function trailRibbon(rail, width, lift) {
+    const N = 28
+    const dx = rail.bx - rail.ax, dz = rail.bz - rail.az
+    const L = Math.hypot(dx, dz) || 1
+    const px = (-dz / L) * width / 2, pz = (dx / L) * width / 2
+    const pos = new Float32Array((N + 1) * 2 * 3)
+    const uv = new Float32Array((N + 1) * 2 * 2)
+    const idx = []
+    let p = 0, q = 0
+    for (let i = 0; i <= N; i++) {
+        const t = i / N
+        const x = rail.ax + dx * t, z = rail.az + dz * t
+        const y = parkHeight(x, z) + lift
+        pos[p++] = x - px; pos[p++] = y; pos[p++] = z - pz
+        pos[p++] = x + px; pos[p++] = y; pos[p++] = z + pz
+        uv[q++] = 0; uv[q++] = (t * L) / 2
+        uv[q++] = 1; uv[q++] = (t * L) / 2
+    }
+    for (let i = 0; i < N; i++) {
+        const a = i * 2
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    return geo
+}
+
+export function buildGroundMarks(scene) {
+    const g = new THREE.Group()
+    const trailMat = new THREE.MeshBasicMaterial({
+        map: makeTrailTexture(), transparent: true, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    })
+    for (const rail of RAILS) {
+        const m = new THREE.Mesh(trailRibbon(rail, 1.15, 0.04), trailMat)
+        m.renderOrder = 1
+        g.add(m)
+    }
+    // splats: rail feet on the flat + by the signboards
+    const spots = [
+        [RAILS[2].ax - 1.2, RAILS[2].az - 1.0], [RAILS[2].bx + 1.1, RAILS[2].bz + 1.2],
+        [RAILS[6].ax - 1.0, RAILS[6].az - 1.1], [RAILS[6].bx + 1.2, RAILS[6].bz + 1.0],
+        [-25 + 1.6, -6], [-45 - 1.6, -6], [6, -14],   // plaza-middle tag: the flat everyone rolls through
+        [SIGNS[0].x + 2.4, SIGNS[0].z + 2.6], [SIGNS[1].x - 2.2, SIGNS[1].z + 1.8],
+    ]
+    spots.forEach(([x, z], i) => {
+        const geo = new THREE.PlaneGeometry(2.3, 2.3)
+        geo.rotateX(-Math.PI / 2)
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+            map: makeSplatTexture(i * 7 + 3), transparent: true, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        }))
+        mesh.rotation.y = rnd01(i * 3 + 1) * Math.PI * 2
+        mesh.position.set(x, parkHeight(x, z) + 0.045, z)
+        mesh.renderOrder = 1
+        g.add(mesh)
+    })
+    scene.add(g)
+    return g
 }
 
 export function buildPark(scene) {
@@ -221,6 +392,68 @@ export function buildPark(scene) {
     return mesh
 }
 
+// #5655 slice 166 — the sky gains its weather: soft cloud bands drift on the
+// world clock (stepLife advances them, so pause freezes the sky like the city),
+// a haze bank stands between the plaza walls and the tower ring so depth reads
+// as air, and the sun disc wears a glow. All baked canvas, no assets.
+const CLOUDS = []
+
+function makeCloudTexture(seed) {
+    const W = 256, H = 64
+    const cv = document.createElement('canvas')
+    cv.width = W; cv.height = H
+    const g = cv.getContext('2d')
+    // stacked soft blobs: one long lazy band, denser at its middle
+    for (let i = 0; i < 30; i++) {
+        const u = rnd01(i * 3 + seed)
+        const x = u * W
+        const y = H * 0.5 + (rnd01(i * 5 + seed) - 0.5) * H * 0.5
+        const r = 8 + rnd01(i * 7 + seed) * 20
+        const edge = Math.min(1, Math.min(u, 1 - u) * 4)          // fade the band ends
+        const a = (0.08 + rnd01(i * 11 + seed) * 0.14) * edge
+        const grad = g.createRadialGradient(x, y, 0, x, y, r)
+        grad.addColorStop(0, `rgba(255,252,244,${a})`)
+        grad.addColorStop(1, 'rgba(255,252,244,0)')
+        g.fillStyle = grad
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeHazeTexture() {
+    // vertical falloff for the mist bank: thick at the floor, gone by its top
+    const cv = document.createElement('canvas')
+    cv.width = 8; cv.height = 64
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 64, 0, 0)
+    grad.addColorStop(0, 'rgba(223,232,239,0.50)')
+    grad.addColorStop(0.55, 'rgba(223,232,239,0.22)')
+    grad.addColorStop(1, 'rgba(223,232,239,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 8, 64)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeGlowTexture() {
+    const S = 128
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    grad.addColorStop(0, 'rgba(255,242,192,0.55)')
+    grad.addColorStop(0.4, 'rgba(255,236,178,0.22)')
+    grad.addColorStop(1, 'rgba(255,236,178,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, S, S)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
 export function buildSky(scene) {
     // graded dusk-free SoCal sky: canvas gradient on a big dome
     const cv = document.createElement('canvas')
@@ -244,6 +477,32 @@ export function buildSky(scene) {
         new THREE.MeshBasicMaterial({ color: 0xfff2c0, fog: false }))
     sun.position.set(-120, 60, 180)
     scene.add(sun)
+    // the glow rides just inside the disc so the disc keeps its edge
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(52, 52),
+        new THREE.MeshBasicMaterial({ map: makeGlowTexture(), transparent: true, fog: false, depthWrite: false }))
+    glow.position.copy(sun.position).multiplyScalar(0.98)
+    glow.lookAt(0, sun.position.y, 0)
+    scene.add(glow)
+    // cloud bands: four long strips at three altitudes, inside the dome
+    for (let i = 0; i < 4; i++) {
+        const alt = 62 + rnd01(i * 13 + 1) * 58
+        const rad = 228 - i * 6
+        const w = 200 + rnd01(i * 17 + 2) * 140
+        const a0 = rnd01(i * 19 + 3) * Math.PI * 2
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, 22 + rnd01(i * 23) * 16),
+            new THREE.MeshBasicMaterial({ map: makeCloudTexture(i * 31 + 5), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide }))
+        scene.add(mesh)
+        CLOUDS.push({ mesh, rad, alt, a0, speed: 0.0016 + rnd01(i * 29) * 0.0012 })
+    }
+    // the haze bank: a mist wall seated just outside the ring road, in front of
+    // the tower ring — the layer the skyline was missing between it and the floor
+    const haze = new THREE.Mesh(
+        new THREE.CylinderGeometry(66, 68, 22, 48, 1, true),
+        new THREE.MeshBasicMaterial({ map: makeHazeTexture(), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+    )
+    haze.position.y = 11
+    haze.renderOrder = 2
+    scene.add(haze)
     return dome
 }
 
@@ -1066,6 +1325,28 @@ export function crouchPose(low) {
     return { crouch: CROUCH_POSE * k, lean: CROUCH_TORSO * k, arm: -CROUCH_ARM * k, pinch: -CROUCH_PINCH * k }
 }
 
+// ── #5655 slice 166 — THE OTHER HALF OF THE PAIR: an aero tuck nobody asked
+// for, and arms that open to hold balance when the roll is slow or leaning
+// hard. Slice 139's long crouch is the PLAYER's verb; this is the rider's
+// own grammar — fast and straight on the ground folds into the same aero
+// silhouette without the ↓ commit, and a slow roll or a hard carve opens
+// the arms instead of holding them at cruise. tuckA 0 = byte-exact pre-166.
+export const TUCK_V0 = 7.0     // m/s: below this the tuck gate is closed
+export const TUCK_V1 = 10.5    // m/s: full tuck a breath under the ceiling
+export const TUCK_CARVE = 0.5  // |carve| that frees the tuck (leaning isn't cruising)
+export const TUCK_ARM = 0.5    // spread cut at full auto-tuck
+export const BAL_OPEN = 0.55   // spread added at a standing-still roll
+export const BAL_CARVE = 0.3   // spread added at a hard lean
+export const BAL_V = 3.2       // m/s: below this, balance opens the arms
+export const BAL_CARVE_V = 0.45
+// pure: the balance spread the grounded pose opens with (speed + carve in,
+// spread out — the pose folds it into armOut).
+export function balanceOpen(speed, carve) {
+    const slow = Math.max(0, Math.min(1, (BAL_V - speed) / BAL_V))
+    const lean = Math.max(0, Math.min(1, Math.abs(carve) / BAL_CARVE_V))
+    return slow * BAL_OPEN + lean * BAL_CARVE
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
@@ -1074,7 +1355,7 @@ export function crouchPose(low) {
  *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
  *  byte-exact. `nose` (#5037) is nollieNose's flip progress while the air
  *  carries the nollie stamp — 0 keeps every old pose byte-exact. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0) {
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1183,6 +1464,15 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * bob
         armOut = 1.5
     } else g.rotation.x = 0
+    // #5655 slice 166 — THE PAIR, grounded only: fast + straight folds the
+    // aero silhouette in without the player's verb (ca rides crouchPose's
+    // own law so the two tucks can never disagree), and a slow roll or a
+    // hard carve opens the arms for balance instead of holding cruise.
+    // Every channel dies with tuckA/speed gates → 0 keeps the pre-166 pose.
+    const groundedPose = !s.air && !s.grind && !s.manual && !s.stall && s.phase !== 'tumble'
+    const ca = tuckA > 0 && groundedPose ? crouchPose(tuckA * 0.7) : null
+    if (groundedPose) armOut += balanceOpen(s.speed || 0, carve) - (ca ? TUCK_ARM * tuckA : 0)
+    if (ca) lean += ca.lean
     // CARVE LEAN (slice 115): the cabinet stepped this on the world clock;
     // render it into the group tilt. Manual-180, stall and tumble write
     // g.rotation.z themselves and keep the axis verbatim.
@@ -1217,7 +1507,10 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // slice 139: committed low, both arms sweep back together and the elbows
     // come in — one symmetric pair, so the silhouette never reads as a grab.
     if (cp && s.phase !== 'tumble') { rx[0] += cp.arm; rx[1] += cp.arm; rz[0] += cp.pinch; rz[1] += cp.pinch }
-    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0) + (cp ? cp.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them; slice 139 the crouch folds deeper
+    // #5655 slice 166: the auto-tuck rides the SAME symmetric pair law —
+    // arms sweep back and elbows in, never read as a grab.
+    if (ca && s.phase !== 'tumble') { rx[0] += ca.arm; rx[1] += ca.arm; rz[0] += ca.pinch; rz[1] += ca.pinch }
+    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0) + (cp ? cp.crouch : 0) + (ca ? ca.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them; slice 139 the crouch folds deeper; slice 166 the auto-tuck folds too
     const T = [deckTilt, deckRoll, c, lean, rx[0], rx[1], rz[0], rz[1], py[0], py[1]]
     const key = poseKeyOf(s)
     let pw = rig.pw
@@ -1452,17 +1745,32 @@ export function stepParticles(p, dt) {
 // one bake. Fog ON: the far towers wash toward the horizon colour — the depth
 // cue the flat gradient dome never gave.
 
-function makeWindowTexture() {
+// #5655 slice 166 — the facade families. The old city wore ONE window-grid
+// tile on every tower, so depth read as scale instead of atmosphere. Three
+// baked 64×128 tiles now: brick (warm masonry, silled punched windows), glass
+// (cool mullion stripes + slab bands, sparse lit panes), concrete (grey spandrel
+// grid with ledge lines). A tower's family is hashed from its index, so the
+// skyline is the same city every run and never repeats a neighbour.
+function makeBrickFacade() {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#46536b'
-    g.fillRect(0, 0, 64, 128)
+    g.fillStyle = '#8a5644'; g.fillRect(0, 0, 64, 128)
+    // mortar courses + staggered head joints
+    g.strokeStyle = 'rgba(58,36,28,0.5)'; g.lineWidth = 1
+    for (let y = 4; y < 128; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke() }
+    for (let y = 0; y < 128; y += 6) {
+        const off = (y / 6) % 2 ? 4 : 0
+        for (let x = off; x < 64; x += 8) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 6); g.stroke() }
+    }
+    // silled punched windows, a few lit
     for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 4; c++) {
-            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 !== 0
-            g.fillStyle = lit ? '#ffe3a1' : '#333d50'
-            g.fillRect(6 + c * 14, 8 + r * 15, 8, 9)
+        for (let c = 0; c < 3; c++) {
+            const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            g.fillStyle = lit ? '#ffd98a' : '#2c2320'
+            g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
+            g.fillStyle = 'rgba(214,190,160,0.8)'
+            g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
         }
     }
     const tex = new THREE.CanvasTexture(cv)
@@ -1470,6 +1778,64 @@ function makeWindowTexture() {
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
 }
+
+function makeGlassFacade() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 128
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, 0, 128)
+    grad.addColorStop(0, '#7d94ae'); grad.addColorStop(1, '#54687e')
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 128)
+    // vertical mullions + floor slab bands
+    g.fillStyle = 'rgba(38,50,64,0.85)'
+    for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 2, 128)
+    for (let y = 12; y < 128; y += 16) g.fillRect(0, y, 64, 3)
+    // sparse lit panes read as offices still burning
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            if ((r * 7 + c * 13) % 11 !== 0) continue
+            g.fillStyle = 'rgba(234,242,255,0.9)'
+            g.fillRect(2 + c * 8, 2 + r * 16, 6, 10)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeConcreteFacade() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 128
+    const g = cv.getContext('2d')
+    g.fillStyle = '#98948a'; g.fillRect(0, 0, 64, 128)
+    // spandrel bands between floors + ledge shadow lines
+    for (let y = 0; y < 128; y += 16) {
+        g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
+        g.fillStyle = 'rgba(70,66,60,0.55)'; g.fillRect(0, y + 15, 64, 1)
+    }
+    // punched window grid
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 4; c++) {
+            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            g.fillStyle = lit ? '#ffe3a1' : '#39435a'
+            g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+const FACADE_MAKERS = [makeBrickFacade, makeGlassFacade, makeConcreteFacade]
+// per-family material tint multiplied over the tile: brick warm, glass cool,
+// concrete neutral — the per-building variety the skyline lacked
+const FACADE_TINT = [
+    [0.98, 0.74, 0.62],
+    [0.72, 0.86, 1.0],
+    [0.88, 0.87, 0.84],
+]
 
 function makeSignTexture(kind) {
     const cv = document.createElement('canvas')
@@ -1518,6 +1884,10 @@ export function buildCity(scene) {
     const fg = new THREE.BufferGeometry()
     fg.setAttribute('position', new THREE.BufferAttribute(fv, 3))
     fg.setIndex(fi)
+    // #5655 slice 166 — the frame and the road band carried NO normal attribute,
+    // so their lit material shaded unlit: the black void band under the towers.
+    // Normals make the city floor a floor again (every atmosphere fix sits on it).
+    fg.computeVertexNormals()
     const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
     g.add(ground)
     // the ring road: a dark band following the block, under both traffic lanes
@@ -1538,18 +1908,48 @@ export function buildCity(scene) {
         const rg = new THREE.BufferGeometry()
         rg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
         rg.setIndex(idx)
+        rg.computeVertexNormals()
         g.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide })))
     }
-    const win = makeWindowTexture()
-    SKYLINE.forEach((b) => {
-        const tex = win.clone()
+    const facades = FACADE_MAKERS.map((make) => make())
+    const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
+    const tankMat = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+    SKYLINE.forEach((b, i) => {
+        const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
+        const tex = facades[style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
         const tint = 0.62 + b.tone * 0.3
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * 0.72, tint * 0.8, tint) })
+        const ft = FACADE_TINT[style]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
+        // #5655 slice 166 — rooftop machinery: children ride the tower's own
+        // transform, so the silhouette varies tower to tower (parapet on every
+        // roof, AC boxes on most, a water tank on the mid-rises, a mast on the
+        // tall ones). Unlit flat like the towers, fog washes them with distance.
+        const para = new THREE.Mesh(new THREE.BoxGeometry(b.w * 1.06, 0.5, b.dp * 1.06), roofMat)
+        para.position.y = b.h / 2 + 0.25
+        m.add(para)
+        const acs = 1 + (i % 2)
+        for (let k = 0; k < acs; k++) {
+            const ac = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.3), roofMat)
+            ac.position.set((k ? 1 : -1) * b.w * 0.24, b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * 0.18)
+            m.add(ac)
+        }
+        if (b.h >= 12 && b.h <= 30 && style !== 1) {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 8), tankMat)
+            tank.position.set(-b.w * 0.16, b.h / 2 + 1.5, b.dp * 0.16)
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.55, 8), tankMat)
+            cap.position.set(-b.w * 0.16, b.h / 2 + 2.7, b.dp * 0.16)
+            m.add(tank, cap)
+        }
+        if (b.h > 26) {
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), roofMat)
+            mast.position.set(b.w * 0.26, b.h / 2 + 3.5, -b.dp * 0.2)
+            m.add(mast)
+        }
         g.add(m)
     })
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
@@ -1623,6 +2023,13 @@ export function buildLife(scene) {
 // step bob + leg swing), cars run the ring road. Pure placement — the sim is
 // never told any of this happened.
 export function stepLife(life, t) {
+    // #5655 slice 166 — the sky moves on the same world clock: cloud bands
+    // creep around the dome (pause freezes them, like the walkers)
+    for (const c of CLOUDS) {
+        const a = c.a0 + t * c.speed
+        c.mesh.position.set(Math.cos(a) * c.rad, c.alt, Math.sin(a) * c.rad)
+        c.mesh.lookAt(0, c.alt, 0)
+    }
     life.walkers.forEach((w, i) => {
         const p = walkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
