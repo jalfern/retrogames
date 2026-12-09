@@ -3033,16 +3033,19 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
-// Three rungs on ONE plaza: stage 0 is the pre-slice-7 game byte-for-byte
-// (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-2
-// tighten the clock and re-aim the tour at the OTHER verbs the slices built.
+// Five rungs on ONE plaza (slice 166 grew three to five): stage 0 is the
+// pre-slice-7 game byte-for-byte
+// (clock 120, slice-5's tour table, both autopilot pins untouched); stages 1-4
+// tighten the clock and re-aim the tour at the OTHER verbs the slices built —
+// the later rungs ask the same counters for more commits (×2, then ×3).
 // Objectives close sequentially on live counters — progress banked before an
 // objective is active is never lost (no traps) — bonuses stay RAW outside
 // pay(), and crowning a tour stamps `stage:<n>:clear` so the cabinet can
 // unlock the next rung and persist the ladder across the page.
 {
-    ok('#3941 levels law: three stages, descending clocks, every objective has a target',
-        STAGES.length === 3 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+    ok('#3941 levels law: five stages, descending clocks, every objective has a target',
+        STAGES.length === 5 && STAGES[0].time === 120 && STAGES[1].time === 110 && STAGES[2].time === 100 &&
+        STAGES[3].time === 90 && STAGES[4].time === 80 &&
         STAGES.every(g => g.name && g.short && g.blurb && g.objs.length === 3 &&
             g.objs.every(o => o.name && o.short && o.pts > 0 && Number.isInteger(OBJ_TARGETS[o.id]) && OBJ_TARGETS[o.id] >= 1)))
     ok('#3941 levels law: stage 0 IS slice 5\'s tour — the pins\' ground (names/shorts/pts unchanged)',
@@ -3057,7 +3060,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         makeGame(3, 'run').stage === 0 && Math.abs(makeGame(3, 'run').timeLeft - 120) < 0.01 &&
         makeGame(3, 'run', 1).stage === 1 && Math.abs(makeGame(3, 'run', 1).timeLeft - 110) < 0.01 &&
         makeGame(3, 'run', 2).stage === 2 && Math.abs(makeGame(3, 'run', 2).timeLeft - 100) < 0.01 &&
-        [7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
+        makeGame(3, 'run', 3).stage === 3 && Math.abs(makeGame(3, 'run', 3).timeLeft - 90) < 0.01 &&
+        makeGame(3, 'run', 4).stage === 4 && Math.abs(makeGame(3, 'run', 4).timeLeft - 80) < 0.01 &&
+        [5, 7, -3, 'x', NaN, null, 1.5].every(j => makeGame(3, 'run', j).stage === 0) &&
         makeGame(3, 'free', 2).stage === 2 && Math.abs(makeGame(3, 'free', 2).timeLeft - 300) < 0.01)
 
     // Scenario drives reuse the shapes every earlier slice pinned: the plaza
@@ -3069,7 +3074,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const fly = () => {
             step(s, {})
             if (MUT === 'stage') s.stage = 0
-            if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.secretFound = false }
+            if (MUT === 'tour') { s.railGrabCnt = 0; s.stallCnt = 0; s.megaCnt = 0; s.swTrickCnt = 0; s.specialCount = 0; s.revCount = 0; s.secretFound = false }
             drain()
         }
         const settle = (n = 8) => { let k = 0; while (k++ < n) fly() }
@@ -3081,12 +3086,15 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             s.air = false; s.vy = 0; s.stall = null; s.grind = null; s.specialT = 0; s.grindCd = 0
             fly()   // neutral tick — releases any held button so the next press is an EDGE
         }
-        const spell = () => {   // a full meter spends on the next liftoff
+        const spell = () => {   // a full meter spends on the next liftoff — one MORE
+            // special than the count at call time (the second cast re-parks and
+            // re-charges, so each call fires exactly one).
             park(0, -10, Math.PI / 2, 4)
             s.charge = SPECIAL_MAX
+            const want = s.specialCount + 1
             let k = 0
-            while (k++ < 400 && s.specialCount === 0) { step(s, { a: k === 1 }); if (MUT === 'tour') s.specialCount = 0; drain() }
-            return s.specialCount > 0
+            while (k++ < 400 && s.specialCount < want) { step(s, { a: k === 1 }); if (MUT === 'tour') s.specialCount = 0; drain() }
+            return s.specialCount >= want
         }
         const grab = () => {    // hold B on the plaza rail past 0.30 s, release
             park(-12, -2, 0, 6)
@@ -3141,7 +3149,18 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             let k = 0; while (k++ < 400 && s.air) fly()
             settle()
         }
-        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, fly, settle, drain,
+        const flow = () => {     // one clean Revert: a tricked landing on the pipe wall
+            s.x = -41; s.z = 0; s.y = -1.44; s.heading = Math.PI; s.vy = -2.5
+            s.speed = 6; s.air = true; s.launchY = s.y; s.airTop = s.y
+            s.specialT = 0   // the teleport sheds the spell's half-time, as park() does
+            s.airTrick = { t: 0.1, grab: 'Method', flip: 0, flipRot: 0, rot: 0, spin: 0 }
+            s.airVXZ = s.speed
+            const mark = evs.length   // only THIS cast's events count — evs is the run's history
+            let k = 0, got = false
+            while (k++ < 400 && !got) { fly(); for (let i = mark; i < evs.length; i++) if (evs[i] === 'revert') got = true }
+            return got
+        }
+        return { s, evs, spell, grab, secret, swLatch, stallPop, roofMega, flow, fly, settle, drain,
             chal: () => evs.filter(e => e.startsWith('chal:')),
             stageEv: () => evs.filter(e => e.startsWith('stage:')) }
     }
@@ -3209,6 +3228,52 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:')))
     }
 
+    // Stage 3, RUSH HOUR (slice 166): the basin verbs grown. The far verbs
+    // bank BEHIND the open spell×2 (sequential closes nothing, no traps lose
+    // the bank), then each objective's completing tick carries its own hook —
+    // the second lift closes the spell, the third flow's landing closes the
+    // reverts, the third grab's drop closes the rail — and the crown cascades.
+    {
+        const t = SK(3)
+        t.grab(); t.grab()                     // railGrabCnt = 2 — objective 3's verb, banked
+        t.flow(); t.flow()                     // revCount = 2 — objective 2's verb, banked short
+        const banked = t.s.railGrabCnt >= 2 && t.s.revCount >= 2
+        const before = t.chal().join(',')
+        t.spell(); t.spell()                   // specialCount = 2 — the OPEN objective lands on lift #2
+        t.flow()                               // revCount = 3 — closes on THIS landing
+        const mid = t.chal().join(',')
+        t.grab()                               // railGrabCnt = 3 — closes on the drop landing → crown
+        let k = 0; while (k++ < 24 && t.s.chal < 3) t.fly()
+        ok('#3941 stages: RUSH HOUR banks grab×2 + revert×2 behind the open spell×2 — nothing closes until the spell lands, then each rung closes on its own completing tick',
+            banked && before === '' && mid === 'chal:0:800,chal:1:1200' && t.s.specialCount >= 2,
+            `before=${before || '(none)'} banked=${banked} mid=${mid || '(none)'}`)
+        ok('#3941 stages: RUSH HOUR tour pays 800/1200/1600 raw, crowns 1500 and stamps stage:3:clear',
+            t.chal().join(',') === 'chal:0:800,chal:1:1200,chal:2:1600,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:3:clear' && t.s.stageClear && t.s.chal === 3,
+            `${t.chal().join(',')} ${t.stageEv().join(',')}`)
+    }
+
+    // Stage 4, OVERTIME (slice 166): the mega verbs tripled — every objective
+    // is one honest verb fired three times, sequential all the way.
+    {
+        const t = SK(4, { sw: true })
+        t.swLatch(); t.swLatch(); t.swLatch()
+        const afterSw = t.chal().join(',')
+        t.stallPop(); t.stallPop(); t.stallPop()
+        const afterStall = t.chal().join(',')
+        t.roofMega(); t.roofMega(); t.roofMega()
+        ok('#3941 stages: OVERTIME rides switch×3 → stall×3 → mega×3, sequential all the way',
+            afterSw === 'chal:0:1000' && afterStall === 'chal:0:1000,chal:1:1400' &&
+            t.chal().join(',') === 'chal:0:1000,chal:1:1400,chal:2:1800,chal:done:1500' &&
+            t.stageEv().join(',') === 'stage:4:clear' && t.s.stageClear && t.s.chal === 3,
+            `sw=${afterSw} stall=${afterStall} all=${t.chal().join(',')}`)
+        // One tour per rung per run: the crown silences the gates for good.
+        const before = t.evs.length
+        t.roofMega()
+        ok('#3941 stages: OVERTIME crowns once — objectives never re-fire after the crown',
+            !t.evs.slice(before).some(e => e.startsWith('chal:') || e.startsWith('stage:')))
+    }
+
     // Free skate holds the plaza for itself on every rung (the tour is run money).
     {
         const s = makeGame(5, 'free', 1); s.phase = 'play'
@@ -3222,6 +3287,9 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
         const p1 = objProgress(makeGame(5, 'run', 1))
         ok('#3941 stages: the chip reads the gate — stage 1 opens on SECRET SPOT 0/1',
             p1 && p1.id === 'secret' && p1.have === 0 && p1.need === 1, JSON.stringify(p1))
+        const p4 = objProgress(makeGame(5, 'run', 4))
+        ok('#3941 stages: the chip reads the grown ladder — OVERTIME opens on SWITCH ×3 0/3',
+            p4 && p4.id === 'switch3' && p4.have === 0 && p4.need === 3, JSON.stringify(p4))
         const t = SK(2, { sw: true })
         t.swLatch()
         const p = objProgress(t.s)

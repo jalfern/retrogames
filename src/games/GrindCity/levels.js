@@ -2,7 +2,8 @@
 //
 // The genre's backbone is a pro-mode run through numbered levels — each level
 // re-times the clock and re-aims the objective set, so the same park asks for a
-// different line every visit. Three stages ship here, all riding the SAME
+// different line every visit. Five stages ship here (slice 166 grew the ladder
+// from three to five), all riding the SAME
 // physical plaza (park.js stays one height field — the geometry pins stay
 // byte-identical): the stage layer is rules, not terrain.
 //
@@ -53,14 +54,39 @@ export const STAGES = [
             { id: 'mega2',   name: 'DOUBLE DECKER · 2 MEGA AIRS',    short: 'MEGA ×2',   pts: 1400 },
         ],
     },
+    {
+        name: 'RUSH HOUR',
+        short: 'RUSH',
+        time: 90,
+        blurb: 'THE TRAFFIC LINE — the basin verbs, doubled',
+        objs: [
+            { id: 'spell2', name: 'CAST TWICE · 2 SPECIALS',    short: 'SPELL ×2',  pts: 800 },
+            { id: 'rev3',   name: 'TRIPLE FLOW · 3 REVERTS',    short: 'REVERT ×3', pts: 1200 },
+            { id: 'grab2',  name: 'HOLD THE LINE TWICE · RAIL GRAB', short: 'GRAB ×2', pts: 1600 },
+        ],
+    },
+    {
+        name: 'OVERTIME',
+        short: 'OVERTIME',
+        time: 80,
+        blurb: 'THE FULL LINE — the mega verbs, tripled',
+        objs: [
+            { id: 'switch3', name: 'FAKIE TRIPLE · 3 SWITCH TRICKS', short: 'SWITCH ×3', pts: 1000 },
+            { id: 'stall3',  name: 'TRIPLE LOCK · 3 COPING STALLS',  short: 'STALL ×3',  pts: 1400 },
+            { id: 'mega3',   name: 'TRIPLE DECKER · 3 MEGA AIRS',    short: 'MEGA ×3',   pts: 1800 },
+        ],
+    },
 ]
 
 // How many of each objective the sim must accrue before it closes. All the
 // "×2" goals need two honest commits; the one-offs need one real event.
+// Slice 166 grew the ladder: the ×3 goals need three.
 export const OBJ_TARGETS = {
     gapAir: 1, twinRev: 2, roofMega: 1,
     secret: 1, spell: 1, railGrab: 1,
     switch2: 2, stall2: 2, mega2: 2,
+    spell2: 2, rev3: 3, grab2: 2,
+    switch3: 3, stall3: 3, mega3: 3,
 }
 
 // Crown bonus — every tour crowns the same as slice 5's tour money.

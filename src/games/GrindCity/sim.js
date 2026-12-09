@@ -869,6 +869,10 @@ const objCount = (s, id) => ({
     gapAir: s.gapDone ? 1 : 0, twinRev: s.revCount, roofMega: s.megaCnt,
     secret: s.secretFound ? 1 : 0, spell: s.specialCount, railGrab: s.railGrabCnt,
     switch2: s.swTrickCnt, stall2: s.stallCnt, mega2: s.megaCnt,
+    // slice 166 — the ladder's ×2/×3 rungs: new gates, the SAME counters
+    // (no new sim state — RUN_V, pins and the replay wire stay frozen).
+    spell2: s.specialCount, rev3: s.revCount, grab2: s.railGrabCnt,
+    switch3: s.swTrickCnt, stall3: s.stallCnt, mega3: s.megaCnt,
 }[id] ?? 0)
 
 // Landing-context gates (ctx is stamped by land() only): slice 5's law is that

@@ -9833,3 +9833,54 @@ back exactly where the wood does. And the inset assumes the shell keeps
 publishing `--rail-w` on the same 1200px line; a shell that renames or moves
 the line would need this slice's pins amended with it (the check reads RAIL_MQ
 from GameChrome, so it turns red before the frame does).
+
+## Slice 166 — THE LADDER GROWS (#3941)
+
+Jon's #3941 ask is a career deep enough to come back to; the ladder shipped
+at three rungs (slice 7) and the honest-gap ladder above had run out of
+builder-side moves. This slice grows it to FIVE: RUSH HOUR (90s) and
+OVERTIME (80s) continue the descending clock (120/110/100 → 90/80) and
+recombine the SAME verbs the earlier slices built into ×2/×3 targets. Zero
+new sim state — all six new objective ids gate counters the sim already
+keeps (specialCount, revCount, railGrabCnt, swTrickCnt, stallCnt, megaCnt) —
+so RUN_V stays 12 and the pack, replay wire and hash are frozen by
+construction. The stage layer is rules, not terrain: park.js is
+byte-identical, stage 0's tour is byte-identical (slice 7's law still
+reads), and the lobby picker, unlock chain and stage chip are all generic
+over `STAGES.length` — the two new rungs ride the existing cabinet wiring
+without one line of index.jsx changing.
+
+- **THE TWO NEW RUNGS.** RUSH HOUR (90s, THE TRAFFIC LINE): spell ×2 (800)
+  → revert ×3 (1200) → rail grab ×2 (1600) — the basin verbs grown.
+  OVERTIME (80s, THE FULL LINE): switch ×3 (1000) → stall ×3 (1400) →
+  mega ×3 (1800) — the mega verbs tripled. The crown stays 1500 raw at
+  every rung; the bonuses stay RAW outside pay() (slice 3's law, re-proved
+  at the new rungs by the same sequential shape).
+- **NEW GATES, OLD COUNTERS.** OBJ_TARGETS grows six ids; objCount maps
+  each to a counter that already exists. The sequential law (only the
+  ACTIVE objective closes), the no-traps law (banked progress survives) and
+  the one-tour-per-run law are unchanged — the new rungs ride them.
+- **Harness:** the stage laws re-anchor (five stages, clocks 90/80 pinned,
+  junk `5` joins the clamp list, the stage-0-is-the-tour pin stays
+  byte-identical) and two scenario proofs join: RUSH HOUR banks grab×2 +
+  revert×2 BEHIND the open spell×2 (nothing closes until the spell lands —
+  then the second lift closes the spell, the third flow's landing closes
+  the reverts, the third grab's drop closes the rail, each rung on its own
+  completing tick) and OVERTIME rides switch×3 → stall×3 → mega×3,
+  sequential all the way, crowning once. The chip-honesty pin grows (OVERTIME
+  opens on SWITCH ×3 0/3). SK's toolkit grows with the rungs: a `flow`
+  driver (the pipe-wall Revert shape, reading only its own cast's events and
+  shedding the spell's half-time like every teleport), `spell` now waits for
+  ONE MORE special than the count at call time, and `revCount` joins the
+  tour knob. Mutants `stage` and `tour` still go red (7 and 8 failures).
+
+**Honest gaps left.** The browser stagesc leg replays rungs 1-2 only;
+extending its replay scripts to 3-4 is replay-script work, and the sim-side
+proofs above are deterministic while the UI path is generic over
+STAGES.length (the stage-2 chip/unlock pins already prove that path). The
+planner-bot witness still proves winnability on rung 0 — whether a human
+(or the bot) can close switch×3 + stall×3 + mega×3 inside OVERTIME's 80s
+is a FEEL question, Jon's gate; the harness proves the verbs close, not
+that the clock is kind. And the rungs ship with the existing stage-chip /
+lobby text only — no new art or audio (the polish pass, #5655, owns that
+surface).
