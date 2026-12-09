@@ -7,12 +7,17 @@ import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, 
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { WEAR_LIFT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module
+import { POLISH_LIFT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
 // against the surface the renderer shows, not a re-derived guess.
 const RANGE = MESH_RANGE         // a little beyond the walls
 const STEP = MESH_STEP
+// #3941 slice 172 — the rail cylinder's own radius, single-sourced: the bars
+// below AND the polish strips (buildPolishLayers) hug it, so a re-radius moves
+// the steel and its polish together.
+const RAIL_R = 0.055
 
 // hash noise for tint variation (visual only)
 function n2(x, z) {
@@ -345,6 +350,83 @@ export function buildWearLayer(scene) {
     }
 }
 
+// #3941 slice 172 — THE STEEL REMEMBERS: the polished strip that hugs each
+// rail's own surface. One mesh per RAILS entry: a ring per polishRings() ring
+// (the law module's own resolution — POLISH_SEG, single-sourced), and a
+// 5-point arc across the TOP of the cylinder at RAIL_R + POLISH_LIFT from the
+// axis, so the strip floats 4 mm above the steel and never clips it (painted
+// == ridden, the #638 lesson on the steel). The arc frame is world-up
+// projected perpendicular to the rail axis, so the SLOPED rails (drop-in)
+// carry their polish on the side the board actually rides. RGBA vertex colors
+// with the alpha channel IS the polish — the wear layer's own recipe: unlit
+// MeshBasicMaterial, transparent, no depth write, polygon-offset, DoubleSide.
+// The rail cylinders stay byte-identical; the strip only exists where this
+// run has ground it (alpha 0 = invisible steel).
+const POLISH_ARC = [-32, -16, 0, 16, 32].map((d) => (d * Math.PI) / 180)   // cross-section angles from the top
+const POLISH_RGB = [0.92, 0.95, 1.0]   // polished steel: a bright cool white over the 0xb8bec6 base
+
+export function buildPolishLayers(scene) {
+    const layers = RAILS.map((r, ri) => {
+        const R = polishRings(r)
+        const W = POLISH_ARC.length
+        // the axis frame: a = unit axis, p = world-up projected perpendicular
+        // to it (the board's own "up" on a slope), q = a × p
+        const ax = r.bx - r.ax, ay = r.by - r.ay, az = r.bz - r.az
+        const L3 = Math.hypot(ax, ay, az) || 1
+        const ux = ax / L3, uy = ay / L3, uz = az / L3
+        let px = -ux * uy, py = 1 - uy * uy, pz = -uz * uy
+        const pl = Math.hypot(px, py, pz) || 1
+        px /= pl; py /= pl; pz /= pl
+        const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px
+        const pos = new Float32Array(R * W * 3)
+        const col = new Float32Array(R * W * 4)
+        const idx = []
+        let p3 = 0
+        for (let k = 0; k < R; k++) {
+            const t = k / (R - 1)
+            const cx = r.ax + ax * t, cy = r.ay + ay * t, cz = r.az + az * t
+            for (const phi of POLISH_ARC) {
+                const c = Math.cos(phi), s = Math.sin(phi)
+                const rad = RAIL_R + POLISH_LIFT
+                pos[p3] = cx + rad * (c * px + s * qx)
+                pos[p3 + 1] = cy + rad * (c * py + s * qy)
+                pos[p3 + 2] = cz + rad * (c * pz + s * qz)
+                col[p3] = POLISH_RGB[0]; col[p3 + 1] = POLISH_RGB[1]; col[p3 + 2] = POLISH_RGB[2]
+                p3 += 3
+            }
+        }
+        for (let k = 0; k < R - 1; k++) {
+            for (let b = 0; b < W - 1; b++) {
+                const v0 = k * W + b, v1 = v0 + 1, v2 = (k + 1) * W + b, v3 = v2 + 1
+                idx.push(v0, v2, v1, v1, v2, v3)
+            }
+        }
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
+        geo.setIndex(idx)
+        const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
+        const mesh = new THREE.Mesh(geo, mat)
+        mesh.renderOrder = 2
+        scene.add(mesh)
+        return { mesh, geo, ri }
+    })
+    return {
+        layers,
+        // blit the law module's per-rail alphas into each strip's alpha channel
+        refresh(p) {
+            for (const { geo, ri } of layers) {
+                const c = geo.attributes.color.array
+                const a = p.alpha[ri]
+                for (let k = 0; k < a.length; k++) {
+                    for (let b = 0; b < POLISH_ARC.length; b++) c[(k * POLISH_ARC.length + b) * 4 + 3] = a[k]
+                }
+                geo.attributes.color.needsUpdate = true
+            }
+        },
+    }
+}
+
 export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
     const pos = new Float32Array((N + 1) * (N + 1) * 3)
@@ -419,7 +501,7 @@ export function buildPark(scene) {
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)
         const len = a.distanceTo(b)
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len, 10), railMat)
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10), railMat)
         bar.position.copy(a).lerp(b, 0.5)
         bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())
         bar.castShadow = true

@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -39,6 +39,7 @@ const KEEPER_NOTES = {
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
 import { makeWear, wearReset, wearFromEvents } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits
+import { makePolish, polishReset, polishFromEvents } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri)
 import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
 // #3941 slice 101 — NAMED AMNESIA: the apology names what it lost. A
 // memory that survived is never mourned — the line is chosen by which keys
@@ -523,6 +524,11 @@ const GrindCityGame = () => {
         // line wipes the slate; the sim never sees a wear byte.
         const wear = makeWear()
         const wearLayer = buildWearLayer(scene)
+        // #3941 slice 172 — THE STEEL REMEMBERS: this run's grinds also polish
+        // the rails they ride — a strip hugging each cylinder's top, alpha IS
+        // the polish. Session-only: a new line wipes the steel with the concrete.
+        const polish = makePolish()
+        const polishLayer = buildPolishLayers(scene)
         const letterObjs = buildLetters(scene)
         // #3941 slice 64 — TEACH BY RIDING: the lease's station words ride
         // the deck as paint (art.buildDeckWords); the view loop poses them
@@ -1160,6 +1166,7 @@ const GrindCityGame = () => {
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
             wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page
+            polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
             setScreen('play')
@@ -1231,6 +1238,7 @@ const GrindCityGame = () => {
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
             wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page
+            polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
             // #3941 slice 99: but what the player WATCHED of a killed flight is
@@ -2046,6 +2054,14 @@ const GrindCityGame = () => {
             // (startGame / resumeInto / the harness reset). Zero new sim
             // state — RUN_V stays 12 — and the blit rides only changed ticks.
             if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)
+            // #3941 slice 172 — THE STEEL REMEMBERS: the SAME fresh words that
+            // fold the tape and paint the concrete also polish the steel — every
+            // ring of rail the board ground this tick brightens. The feed's one
+            // new byte is the sim's OWN latch index (sim.grind.ri). Same gate,
+            // same discipline: attract demos, replays and the chase never write,
+            // and every new line wipes the slate (startGame / resumeInto / the
+            // harness reset). Zero new sim state — RUN_V stays 12.
+            if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null })) polishLayer.refresh(polish)
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }
@@ -4150,6 +4166,15 @@ const GrindCityGame = () => {
                     for (const a of wear.alpha) { if (a > 0) painted++; if (a > max) max = a }
                     return { painted, max: Math.round(max * 1000) / 1000 }
                 },
+                // #3941 slice 172 — POLISH probe: the session's steel at a
+                // glance (painted ring count across all rails + max alpha), so
+                // a browser leg can prove the rails remember the run — and
+                // wipe clean with it.
+                polishProbe: () => {
+                    let painted = 0, max = 0
+                    for (const a of polish.alpha) { for (const v of a) { if (v > 0) painted++; if (v > max) max = v } }
+                    return { painted, max: Math.round(max * 1000) / 1000 }
+                },
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
@@ -4634,6 +4659,7 @@ const GrindCityGame = () => {
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
                     wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the harness reset drops in on clean concrete
+                    polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
                     applyRig(sim, runRig)
