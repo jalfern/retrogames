@@ -542,9 +542,17 @@ const MissileBattleGame = () => {
                 const pulse = b.chain ? 0.5 + 0.3 * Math.sin(tk) : 0.55 + 0.3 * Math.sin(tk / 2)
                 const rot = (b.x * 13.7 + b.y * 7.3) % (Math.PI * 2)
                 const rays = b.rMax > 18 ? 9 : 6
-                // faint material halo: still reads as substance, not just outline
-                ctx.fillStyle = `rgba(${hue},${(pulse * 0.28).toFixed(3)})`
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * 0.7), 0, Math.PI * 2); ctx.fill()
+                // #5877: the halo used to be a flat 0.28·pulse disc out to 0.7·r —
+                // a grey plate under the core, so a mid-life blast read as a
+                // desaturated sparkle over the night sky. Now a tight faint
+                // substance glow plus a saturated shockwave ring at the edge:
+                // the era's read is a hot core with an expanding ring.
+                ctx.fillStyle = `rgba(${hue},${(0.1 + pulse * 0.1).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * 0.55), 0, Math.PI * 2); ctx.fill()
+                // shockwave ring at the blast edge — saturated material hue
+                ctx.strokeStyle = `rgba(${hue},${(0.45 + 0.35 * pulse).toFixed(3)})`
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * 0.82), 0, Math.PI * 2); ctx.stroke()
                 // radiating spikes
                 ctx.strokeStyle = `rgba(${hue},${pulse.toFixed(3)})`
                 ctx.lineWidth = 1
@@ -556,11 +564,13 @@ const MissileBattleGame = () => {
                     ctx.lineTo(b.x + Math.cos(a) * len, b.y + Math.sin(a) * len)
                 }
                 ctx.stroke()
-                // white-hot core while growing; cools to the material hue on shrink
+                // white-hot core while growing — #5877: alpha floor 0.7 so the
+                // core never greys out mid-shimmer; cools to the material hue
+                // on shrink with its own floor
                 ctx.fillStyle = b.state === 'shrink'
-                    ? `rgba(${hue},${(pulse * 0.9).toFixed(3)})`
-                    : `rgba(255,255,255,${(0.5 + 0.4 * Math.sin(tk)).toFixed(3)})`
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * (b.state === 'shrink' ? 0.3 : 0.45)), 0, Math.PI * 2); ctx.fill()
+                    ? `rgba(${hue},${(0.45 + 0.45 * pulse).toFixed(3)})`
+                    : `rgba(255,255,255,${(0.85 + 0.15 * Math.sin(tk * 1.7)).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * (b.state === 'shrink' ? 0.3 : 0.5)), 0, Math.PI * 2); ctx.fill()
             }
 
             // the reticle — where the next tap/Space will put a blast; in duo
