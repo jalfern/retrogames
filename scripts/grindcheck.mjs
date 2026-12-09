@@ -110,7 +110,8 @@ if (MUTI > -1 && !MUT) {
         'fracmissing', 'fracswap', 'fracchain', 'fracdeaf',
         'ceilback', 'rungflat', 'rungopen',
         'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
-        'fin']
+        'fin',
+        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18639,6 +18640,131 @@ const WORDS62 = {
         RUN_V === 12
         && n169(simRaw169, "(o.done === undefined || typeof o.done === 'boolean')") === 1
         && !/ladderDone/.test(simRaw169))
+}
+
+// ── #3941 slice 170 — THE PARK REMEMBERS: per-run ground wear ──────────────
+// SSX leaves run history on the snow (#5668 item 2): every grind, landing,
+// stall and bail this line makes paints into the concrete beneath it — on a
+// layer lifted off the SAME heightfield (painted == ridden, #638 one layer
+// up) — and a new line wipes the slate. The laws live in wear.js (pure,
+// zero-dependency); the sim keeps owning the world (no wear byte — RUN_V
+// stays 12); the cabinet only feeds the tick's fresh events + board state
+// behind the rival-ghost gate. MUT=wearthin fattens the grind line,
+// wearpaint unsaturates the alpha, wearnoreset drops a wipe, wearjunk lets
+// soft landings stamp — each law below is what dies.
+{
+    const wearRaw170 = readFileSync(new URL('../src/games/GrindCity/wear.js', import.meta.url), 'utf8')
+    const artRaw170 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw170 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw170 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const wearMut170 = MUT === 'wearthin'
+        ? wearRaw170.replace('export const WEAR_GRIND_R = 0.45', 'export const WEAR_GRIND_R = 4.5')
+        : MUT === 'wearpaint'
+            ? wearRaw170.replace('w.alpha[k] = v > WEAR_SAT ? WEAR_SAT : v', 'w.alpha[k] = v')
+            : MUT === 'wearjunk'
+                ? wearRaw170.replace('vy >= WEAR_LAND_V0', 'vy >= 0')
+                : wearRaw170
+    const cabMut170 = MUT === 'wearnoreset'
+        ? cabRaw170.replace('wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: a new line wipes the concrete', ';')
+        : cabRaw170
+    const W170 = await import(
+        'data:text/javascript;base64,' + Buffer.from(wearMut170
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n170 = (s, x) => s.split(x).length - 1
+    // the grid probe: wear.js indexes the MESH grid exactly like art.buildWearLayer
+    const N170 = Math.ceil((MESH_RANGE * 2) / MESH_STEP)
+    const probe = (w, x, z) => w.alpha[Math.round((x + MESH_RANGE) / MESH_STEP) * (N170 + 1) + Math.round((z + MESH_RANGE) / MESH_STEP)]
+    const maxA = (w) => { let m = 0; for (const a of w.alpha) if (a > m) m = a; return m }
+
+    ok('#3941 slice 170 thin-line law — a grind paints a DECK-THIN band and nothing else: 4 m of grind at 0.4 m ticks wear the vertices under the line, the vertices 2.4 m off it stay pristine, and the line stops where the grind stops (wearthin fattens the radius to 4.5 m — this law is what dies)',
+        (() => {
+            const w = W170.makeWear()
+            for (let k = 0; k <= 10; k++) W170.wearFromEvents(w, k === 0 ? ['grind:start'] : [], { x: k * 0.4, z: 0, grind: true, manual: false })
+            W170.wearFromEvents(w, ['grind:end'], { x: 4, z: 0, grind: false, manual: false })
+            return probe(w, 0, 0) > 0 && probe(w, 4, 0) > 0
+                && probe(w, 0, 2.4) === 0 && probe(w, 0, -2.4) === 0
+                && probe(w, -8, 0) === 0 && probe(w, 8, 0) === 0
+        })())
+
+    ok('#3941 slice 170 saturation law — repeated passes over the same stretch darken it to EXACTLY WEAR_SAT and never past: grinding 0↔2 m at the real tick stride (0.2 m/tick — RUN_V 12) for three rounds saturates the band (wearpaint unsaturates the clamp — this law is what dies)',
+        (() => {
+            const w = W170.makeWear()
+            let first = true
+            for (let round = 0; round < 3; round++) {
+                const dir = round % 2 === 0 ? 1 : -1
+                for (let t = 0; t <= 10; t++) {
+                    const x = dir === 1 ? t * 0.2 : 2 - t * 0.2
+                    if (first) { W170.wearFromEvents(w, ['grind:start'], { x, z: 0, grind: true, manual: false }); first = false }
+                    else W170.wearFromEvents(w, [], { x, z: 0, grind: true, manual: false })
+                }
+            }
+            return maxA(w) === W170.WEAR_SAT
+        })())
+
+    ok('#3941 slice 170 impact law — landings stamp by fall speed and junk is refused: land:0.9 (under the WEAR_LAND_V0 floor) and a junk byte leave the concrete pristine, land:8 digs DEEPER and WIDER than land:2 (wearjunk lets the soft landing stamp — this law is what dies), and a stall presses small',
+        (() => {
+            const soft = W170.makeWear(); W170.wearFromEvents(soft, ['land:0.9'], { x: 0, z: 0, grind: false, manual: false })
+            const junk = W170.makeWear(); W170.wearFromEvents(junk, ['land:xyz'], { x: 0, z: 0, grind: false, manual: false })
+            const hard = W170.makeWear(); W170.wearFromEvents(hard, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+            const mild = W170.makeWear(); W170.wearFromEvents(mild, ['land:2.0'], { x: 0, z: 0, grind: false, manual: false })
+            const stall = W170.makeWear(); W170.wearFromEvents(stall, ['stall'], { x: 0, z: 0, grind: false, manual: false })
+            return soft.alpha.every(a => a === 0) && junk.alpha.every(a => a === 0)
+                && probe(hard, 0, 0) > probe(mild, 0, 0)
+                && probe(hard, 0, 0.8) > 0 && probe(mild, 0, 0.8) === 0
+                && probe(stall, 0, 0) > 0 && probe(stall, 0, 0) < probe(mild, 0, 0)
+        })())
+
+    ok('#3941 slice 170 wipe law — a bail is a WIDE SHALLOW wipe, not a hole: the smear reaches past 0.8 m, dies by 2.4 m, and its center is far shallower than a hard landing\'s (the ground takes the rider; it does not dig)',
+        (() => {
+            const w = W170.makeWear(); W170.wearFromEvents(w, ['bail'], { x: 0, z: 0, grind: false, manual: false })
+            const land = W170.makeWear(); W170.wearFromEvents(land, ['land:5.0'], { x: 0, z: 0, grind: false, manual: false })
+            return probe(w, 0, 0) > 0 && probe(w, 0, 0.8) > 0 && probe(w, 0, 2.4) === 0
+                && probe(w, 0, 0) < probe(land, 0, 0)
+        })())
+
+    ok('#3941 slice 170 arm/disarm law — lines never jump between disconnected states: the latch arms AND stamps its own point, grind:end disarms, and a manual 26 m away leaves the ground between the two pristine (a stale anchor could only paint a jump)',
+        (() => {
+            const w = W170.makeWear()
+            W170.wearFromEvents(w, ['grind:start'], { x: 0, z: 0, grind: true, manual: false })
+            W170.wearFromEvents(w, [], { x: 4, z: 0, grind: true, manual: false })
+            W170.wearFromEvents(w, ['grind:end'], { x: 4, z: 0, grind: false, manual: false })
+            W170.wearFromEvents(w, ['manual:start'], { x: 30, z: 0, grind: false, manual: true })
+            W170.wearFromEvents(w, [], { x: 34, z: 0, grind: false, manual: true })
+            return probe(w, 0, 0) > 0 && probe(w, 4, 0) > 0
+                && probe(w, 15, 0) === 0 && probe(w, 20, 0) === 0
+                && probe(w, 32, 0) > 0
+        })())
+
+    ok('#3941 slice 170 reset/return law — a new line wipes the slate and idle ticks cost nothing: wearReset zeroes the whole grid and drops both anchors, and wearFromEvents answers false when nothing was painted, true when anything was (the cabinet blits only on true)',
+        (() => {
+            const w = W170.makeWear()
+            const idle = W170.wearFromEvents(w, [], { x: 0, z: 0, grind: false, manual: false })
+            const stamped = W170.wearFromEvents(w, ['land:5.0'], { x: 0, z: 0, grind: false, manual: false })
+            W170.wearReset(w)
+            return idle === false && stamped === true && w.lastLine === null && w.lastManual === null
+                && w.alpha.every(a => a === 0)
+        })())
+
+    ok('#3941 slice 170 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the park: ONE wearFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write the slate), the layer is built beside the ground marks, THREE wipes (startGame / resumeInto / the harness reset — wearnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+        n170(cabRaw170, "if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)") === 1
+        && n170(cabMut170, 'wearReset(wear)') === 3
+        && n170(cabRaw170, 'const wearLayer = buildWearLayer(scene)') === 1
+        && n170(cabRaw170, 'wearLayer.refresh(wear)') === 4
+        && n170(cabRaw170, 'buildGroundMarks, buildWearLayer, buildDeckWords') === 1)
+
+    ok('#3941 slice 170 layer law — the wear layer hugs the ridden park: buildWearLayer duplicates the MESH grid at parkHeight + WEAR_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha concrete (transparent, no depth write, polygon-offset, DoubleSide like the grid it covers), and refresh blits the law module\'s alphas into the color attribute\'s alpha channel',
+        n170(artRaw170, 'export function buildWearLayer(scene) {') === 1
+        && n170(artRaw170, 'parkHeight(x, z) + WEAR_LIFT') === 1
+        && n170(artRaw170, "import { WEAR_LIFT } from './wear.js'") === 1
+        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1
+        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1
+        && n170(artRaw170, 'c[i * 4 + 3] = w.alpha[i]') === 1)
+
+    ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
+        RUN_V === 12
+        && !/wearFromEvents|wearReset|makeWear|WEAR_/.test(simRaw170)
+        && n170(wearRaw170, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
+        && !/from 'three'/.test(wearRaw170))
 }
 
 if (MUT) {
