@@ -4018,6 +4018,14 @@ const GrindCityGame = () => {
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
+                // #3941 slice 170 — WEAR probe: the session's slate at a
+                // glance (painted vertex count + max alpha), so a browser leg
+                // can prove the park remembers the run — and wipes clean.
+                wearProbe: () => {
+                    let painted = 0, max = 0
+                    for (const a of wear.alpha) { if (a > 0) painted++; if (a > max) max = a }
+                    return { painted, max: Math.round(max * 1000) / 1000 }
+                },
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
