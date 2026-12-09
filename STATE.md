@@ -82,8 +82,9 @@ None filed this session. Pre-existing AWAITING (unchanged, links only):
 ## Repo state at exit
 Main checkout detached at origin/main (synced 923caf2 → 67136bf; this STATE.md
 committed + pushed per step 9 — a forge game merged this session, precedent
-`9dcdfb2`). Lane worktree `/Users/jon/Dev/retrogames-forge-grind-area` clean,
-detached at `8ce1f01`; `forge/grind-area` deleted remote + local; PR #5827
+`9dcdfb2`). Lane worktree was clean and detached at `8ce1f01` at merge, then
+swept away (no longer in `git worktree list`); `forge/grind-area` deleted
+remote + local; PR #5827
 squash-merged via `scripts/forge-merge.sh`, cleanup complete. Dev server
 stopped via `scripts/devstop.sh 5173`; no live corpse; `halt` issues: none.
 Live lanes at exit: QA studio in #5816 (Momentum Runner), QA mini; slot b
