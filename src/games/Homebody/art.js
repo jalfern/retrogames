@@ -1520,7 +1520,7 @@ export function drawPanel(ctx, s, t, collapse = null, hoverName = null) {
                 ctx.strokeRect(PANEL_X + 26.5, y - 0.5, 64, 7)
             }
             ctx.fillStyle = p.needs[n] <= RED_AT ? '#ff8a7c' : '#cfe0f2'
-            ctx.font = 'bold 7px monospace'; ctx.textAlign = 'right'
+            ctx.font = 'bold 9px monospace'; ctx.textAlign = 'right'
             ctx.fillText(String(Math.round(p.needs[n] * 100)), PANEL_X + 100, y - 1)
             ctx.textAlign = 'left'
             y += 10
@@ -1569,7 +1569,7 @@ export function drawPanel(ctx, s, t, collapse = null, hoverName = null) {
             // #2474 item 2: the name reveal — the chip the pointer rests on (or a
             // held thumb) says its own word under the row, teaching the glyph set.
             if (hoverName && hoverName.pi === s.people.indexOf(p)) {
-                ctx.fillStyle = '#8fa2c8'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+                ctx.fillStyle = '#8fa2c8'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
                 ctx.fillText(hoverName.name, PANEL_X + 26, row.queueY + QCELL.ch + 1)
             }
         }
@@ -1614,7 +1614,7 @@ export function drawPanel(ctx, s, t, collapse = null, hoverName = null) {
     const jr = jarRow(s)
     if (jr) {
         bondRow(ctx, jr.x, jr.y, jr.glyph, jr.col, jr.lv, jr.label)
-        ctx.fillStyle = '#f2c14e'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+        ctx.fillStyle = '#f2c14e'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
         ctx.fillText(`${s.jar}/${JAR_CAP}`, jr.x + 68, jr.y + 2)   // the honest count, amber like the fund
         if (jr.pulse && Math.floor(t * 2.5) % 2 === 0) {
             ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1
@@ -1668,7 +1668,7 @@ export function drawPanel(ctx, s, t, collapse = null, hoverName = null) {
     ctx.fillText('LIFETIME WISH', PANEL_X + 12, H - 92)
     ctx.fillStyle = P.barBg; ctx.fillRect(PANEL_X + 12, H - 80, 90, 9)
     ctx.fillStyle = '#ffd24a'; ctx.fillRect(PANEL_X + 13, H - 79, 88 * Math.min(1, s.content / WIN_CONTENT), 7)
-    ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 8px monospace'
+    ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 10px monospace'
     ctx.fillText(`${Math.floor(s.content)}/${WIN_CONTENT}`, PANEL_X + 62, H - 78)
 }
 
@@ -1828,7 +1828,7 @@ function bondRow(ctx, x, y, glyph, col, lv, label) {
             ctx.strokeRect(px + 0.5, y + 1.5, 5, 5)
         }
     }
-    ctx.fillStyle = '#8fa2c8'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'left'
+    ctx.fillStyle = '#8fa2c8'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left'
     ctx.fillText(label, x + 50, y + 2)
 }
 
@@ -1897,7 +1897,7 @@ export function drawCatalog(ctx, s) {
         drawItemAt(ctx, d.id, x + cw / 2 - 16, cy + 1, 0)
         ctx.globalAlpha = 1
         ctx.fillStyle = afford ? '#cfe0ff' : '#5f7095'
-        ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'
+        ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'
         ctx.fillText(kit && kit.id === 'garden' ? `§${cost} JAR ${s.jar}/${cost}` : `§${cost}`, x + cw / 2, cy + TRAY_H - CARD_Y - 16)
         ctx.fillStyle = '#7186ad'; ctx.textAlign = 'left'
         ctx.fillText(String(k + 1), x + 3, cy + 2)   // digit badges — per shelf, every card
