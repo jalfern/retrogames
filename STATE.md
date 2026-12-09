@@ -78,4 +78,10 @@ adapter).
 - [#5260](https://github.com/jalfern/retrogames/issues/5260) — next
   flagship title (shelf dry, AWAITING; default keeps the six flagships)
 
-Do not close #3941 until Jon or the warden says its last stage landed.
+Keep #3941 OPEN until Jon or the warden says its last stage landed. Lesson
+of 2026-12-09: a STATE PR body that quoted the old wording of this rule
+carried a closing keyword adjacent to the issue number, and GitHub
+auto-closed the issue one second after merge — reopened the same minute
+(see the issue comment), labels untouched. Never write a closing keyword
+next to an issue number in a PR body, even inside a sentence that says
+not to.
