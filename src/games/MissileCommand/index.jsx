@@ -521,24 +521,44 @@ const MissileCommandGame = () => {
                         ctx.scale(1, Math.max(0.15, p))
                         ctx.translate(-c.x, -GROUND_Y)
                     }
+                    // #5749 — skyline pass: a town is a cluster of stepped
+                    // towers under an antenna mast, not one spired hut. Three
+                    // masses over a base slab read as a city at a glance even
+                    // at the ~0.72 phone letterbox; the darker right faces and
+                    // rooflight edges give the masses volume. Footprint is
+                    // paint-only (sim hits are anchor-radius), so the board's
+                    // density and the hit law are untouched.
+                    const G = GROUND_Y
+                    ctx.fillRect(c.x - 16, G - 6, 32, 6) // base slab
+                    ctx.fillRect(c.x - 14, G - 14, 7, 8) // left tower
+                    ctx.fillRect(c.x - 6, G - 18, 10, 12) // mid tower
+                    ctx.fillRect(c.x + 5, G - 12, 9, 6) // right tower
+                    ctx.fillStyle = '#0000a8' // shaded right faces
+                    ctx.fillRect(c.x - 10, G - 14, 3, 8)
+                    ctx.fillRect(c.x + 1, G - 18, 3, 12)
+                    ctx.fillRect(c.x + 11, G - 12, 3, 6)
+                    ctx.fillStyle = '#4d4dff' // rooflight edges
+                    ctx.fillRect(c.x - 14, G - 15, 7, 1)
+                    ctx.fillRect(c.x - 6, G - 19, 10, 1)
+                    ctx.fillRect(c.x + 5, G - 13, 9, 1)
+                    ctx.strokeStyle = '#0000ff' // antenna mast
+                    ctx.lineWidth = 1
                     ctx.beginPath()
-                    ctx.moveTo(c.x - 15, GROUND_Y)
-                    ctx.lineTo(c.x - 15, GROUND_Y - 10)
-                    ctx.lineTo(c.x - 5, GROUND_Y - 10)
-                    ctx.lineTo(c.x, GROUND_Y - 20)
-                    ctx.lineTo(c.x + 5, GROUND_Y - 10)
-                    ctx.lineTo(c.x + 15, GROUND_Y - 10)
-                    ctx.lineTo(c.x + 15, GROUND_Y)
-                    ctx.fill()
+                    ctx.moveTo(c.x - 1, G - 19)
+                    ctx.lineTo(c.x - 1, G - 24)
+                    ctx.stroke()
+                    ctx.fillStyle = gs.tick % 60 < 30 ? '#ff4040' : '#7a1010' // beacon
+                    ctx.fillRect(c.x - 2, G - 26, 2, 2)
                     // #5393 — lit windows: the town reads as populated, not a
                     // flat road sign. Warm for the hearth rooms, one cool
                     // window for the spire edge — deterministic, fixed pattern.
                     ctx.fillStyle = '#ffd23d'
-                    ctx.fillRect(c.x - 10, GROUND_Y - 4, 3, 2)
-                    ctx.fillRect(c.x - 3, GROUND_Y - 6, 3, 2)
-                    ctx.fillRect(c.x + 6, GROUND_Y - 4, 3, 2)
+                    ctx.fillRect(c.x - 13, G - 11, 3, 2)
+                    ctx.fillRect(c.x - 4, G - 15, 3, 2)
+                    ctx.fillRect(c.x - 4, G - 9, 3, 2)
+                    ctx.fillRect(c.x + 7, G - 9, 3, 2)
                     ctx.fillStyle = '#9fd0ff'
-                    ctx.fillRect(c.x - 7, GROUND_Y - 7, 2, 2)
+                    ctx.fillRect(c.x - 1, G - 17, 2, 2)
                     ctx.fillStyle = '#0000ff'
                     if (fx) {
                         ctx.restore()

@@ -1058,7 +1058,7 @@ console.log('component wiring: pin, report, restart, seat')
     ok(/if \(!attractUiRef\.current && !\(gs\.twoP && gs\.turn === 2\)\) \{/.test(src) &&
         /fireBattery\(gs, battery, gs\.crosshair\.x, gs\.crosshair\.y\)/.test(src),
         'the battery fire carries the same duty guard as Space — never the off-duty seat\'s ammo, never the attract demo')
-    ok(/pad: \{ layout: 'stick', reads: \['a', 'b'\], aLabel: 'FIRE', buttons: \[\{ label: 'FAST', code: 'KeyB' \}\] \}/.test(
+    ok(/pad: \{ layout: 'stick', reads: \['a', 'b'\], aLabel: 'FIRE', buttons: \[\{ label: 'FAST', code: 'KeyB' \}\]/.test(
         readFileSync('src/config/games.js', 'utf8')),
         'phones get the FAST button from the registry pad (B dispatches KeyB)')
     ok(/origins: gs\.abms\.map\(\(a\) => Math\.round\(a\.startX\)\)/.test(src),
