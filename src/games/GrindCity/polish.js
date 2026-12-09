@@ -44,6 +44,14 @@ export const POLISH_SEG = 0.1      // one polish ring per 0.1 m of rail
 // footprint (POLISH_A, slice 173) stands exactly as it was.
 export const STRUGGLE_A = 0.003
 
+// #3941 slice 176 — THE MARK GETS ITS AREA: the smear's edge rate. Slice 175
+// deepened the freeze's dot; this gives the same fight an AREA — the ±1 rings
+// beside the origin burn at SPREAD_A × (fight/100) per held tick, half the
+// heart's rate, because a rocking contact patch spends half its passes at the
+// band's edges. A fought freeze marks a 0.3 m smear with lighter edges around
+// a deep middle; a calm one still marks only its decimetre footprint.
+export const SPREAD_A = STRUGGLE_A / 2
+
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {
     return Math.max(2, Math.ceil(railLen(rail) / POLISH_SEG) + 1)
@@ -147,11 +155,31 @@ export function polishFromEvents(p, events, board) {
     // and slice 173's footprint stands exactly as it was. The fight law
     // NEVER touches the anchor: a hold is not a line, and the #638
     // impossibility holds by construction.
+    // #3941 slice 176 — THE MARK GETS ITS AREA: slice 175's own gap, closed.
+    // The dot was one decimetre wide no matter how hard the freeze fought —
+    // depth, not area. But a stalled board is not a point on the lip: it is a
+    // tail-in freeze fighting its balance meter, and the fight IS movement
+    // along the lip — drift and steer rock the contact patch back and forth
+    // (the sim pins s.x/s.z for the whole hold, so the rock never shows as
+    // travel; slice 173's own measurement). The steel remembers the rock's
+    // path: every held tick with fight > 0 stamps the rings BESIDE the origin
+    // at SPREAD_A × (fight/100) — half the heart's rate, lighter edges around
+    // a deep middle, exactly as a rocking patch is. The smear stops where the
+    // steel ends (a ring past the rail's last ring does not exist — no wrap,
+    // no clamp: clamping would double-burn the origin and lie about the
+    // rock), the origin's own law stands EXACTLY as slice 175 left it, and
+    // the anchor is still never touched. Dead-steady (fight 0) and free plaza
+    // steel (tell 0 at every tilt) leave the footprint alone.
     const fri = board.stallRail
     const fight = Math.min(100, Math.max(0, board.struggle || 0))
     if (fri != null && Number.isInteger(fri) && p.alpha[fri] && fight > 0) {
         const fring = polishRing(RAILS[fri], board.x, board.z)
         if (stampRing(p, fri, fring, STRUGGLE_A * (fight / 100))) hit = true
+        const arr = p.alpha[fri]
+        for (const d of [-1, 1]) {
+            const k = fring + d
+            if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }
+        }
     }
     return hit
 }

@@ -115,7 +115,8 @@ if (MUTI > -1 && !MUT) {
         'polishjump', 'polishsat', 'polishlatch', 'polishnoreset',
         'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
         'segcoarse', 'segskip',
-        'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed']
+        'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed',
+        'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -19217,7 +19218,7 @@ const WORDS62 = {
                 && near175(p1.alpha[2][r0], P175.POLISH_A) && clean175(p1.alpha[0]) && clean175(p1.alpha[1])
         })())
 
-    ok('#3941 slice 175 fight law — the freeze\'s dot deepens WITH its own tell: five batches of 40 held ticks at fight 10/30/50/70/90 strictly increase the same ring\'s alpha (a hotter freeze burns deeper), and the proportionality is the tell\'s own — a 60-tick hold at fight 100 adds EXACTLY five times what a 60-tick hold at fight 20 adds (struggleflat burns both at the same rate and the ratio collapses to one — this law is what dies); 60 ticks at fight 100 add EXACTLY 60 × STRUGGLE_A on top of the footprint (one polish pass per second at full tell — the constant\'s own meaning); the rings beside the dot and the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
+    ok('#3941 slice 175 fight law — the freeze\'s dot deepens WITH its own tell: five batches of 40 held ticks at fight 10/30/50/70/90 strictly increase the same ring\'s alpha (a hotter freeze burns deeper), and the proportionality is the tell\'s own — a 60-tick hold at fight 100 adds EXACTLY five times what a 60-tick hold at fight 20 adds (struggleflat burns both at the same rate and the ratio collapses to one — this law is what dies); 60 ticks at fight 100 add EXACTLY 60 × STRUGGLE_A on top of the footprint (one polish pass per second at full tell — the constant\'s own meaning); the rings beside the dot carry slice 176\'s smear (pin GREW UP with slice 176 — they were factory under slice 175; the smear\'s exact half-rate is slice 176\'s own law to prove), the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
         (() => {
             const pos = { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2 }
             const p2 = P175.makePolish()
@@ -19240,7 +19241,7 @@ const WORDS62 = {
             const coldDelta = cold.alpha[2][r0] - P175.POLISH_A
             const hotDelta = hot.alpha[2][r0] - P175.POLISH_A
             const R175 = p2.alpha[2].length
-            const beside = r0 > 0 && r0 < R175 - 1 && p2.alpha[2][r0 - 1] === 0 && p2.alpha[2][r0 + 1] === 0
+            const beside = r0 > 0 && r0 < R175 - 1 && p2.alpha[2][r0 - 1] > 0 && p2.alpha[2][r0 + 1] > 0
             // the alpha is float32 — 60 accumulated stamps carry ~1e-7 of
             // rounding, so the proportionality reads as a RATIO (error/5 on
             // the cold side, still ≪ 1e-4) and the one-pass check takes a
@@ -19283,6 +19284,120 @@ const WORDS62 = {
         && !/polishFromEvents|polishReset|makePolish|POLISH_|stallRail|struggle/.test(simRaw175)
         && n175(polishRaw175, "import { RAILS, railLen, railClosest } from './park.js'") === 1
         && !/from 'three'/.test(polishRaw175))
+}
+
+// ── #3941 slice 176 — THE MARK GETS ITS AREA: the freeze's dot becomes a smear ──
+// Slice 175's own honest gap, the area half: the fight law deepened the dot
+// but never widened it — one decimetre, depth only. Measured (slice 173): the
+// stall is positionally frozen, so the fight's rock never shows as travel —
+// but the rock IS movement along the lip (drift vs steer on the balance
+// meter), and the steel should remember its path. The smear law stamps the
+// ±1 rings beside the origin at SPREAD_A × (fight/100) per held tick — half
+// the heart's rate — a 0.3 m band with lighter edges around a deep middle;
+// the origin's own law stands EXACTLY as slice 175 left it. MUT=spreadflat
+// burns the edges at the full rate (the 2:1 ratio collapses to one),
+// spreadsolo drops the edges (slice 175's dot comes back), spreadwrap wraps
+// past the rail's ends (a ring that does not exist gets painted), spread-
+// anchor lets the smear arm the line anchor (a hold is not a line),
+// spreadburn writes the edges unclamped (the steel polishes THROUGH) — each
+// law below is what dies. strugglecalm (slice 175's own mutant) dies the
+// dead-steady law too: the shared fight gate is the smear's gate.
+{
+    const polishRaw176 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const polishMut176 = MUT === 'spreadflat'
+        ? polishRaw176.replace('SPREAD_A * (fight / 100)', 'STRUGGLE_A * (fight / 100)')
+        : MUT === 'spreadsolo'
+            ? polishRaw176.replace('for (const d of [-1, 1])', 'for (const d of [])')
+            : MUT === 'spreadwrap'
+                ? polishRaw176.replace('if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }', 'const kw = (k + arr.length) % arr.length; if (stampRing(p, fri, kw, SPREAD_A * (fight / 100))) hit = true')
+                : MUT === 'spreadanchor'
+                    ? polishRaw176.replace('if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }', 'if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true; p.last = { ri: fri, ring: k } }')
+                    : MUT === 'spreadburn'
+                        ? polishRaw176.replace('if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true', 'p.alpha[fri][k] += SPREAD_A * (fight / 100); hit = true')
+                        : polishRaw176
+    const P176 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut176
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    // the plaza rail (ri 2) again — the slice-172/173/175 test bed. The
+    // smear reads the SAME fed byte (struggle) the fight law reads: no new
+    // feed, no new sim field, no new rail knowledge.
+    const PLAZA176 = RAILS[2]
+    const at176 = (t) => railAt(PLAZA176, t)
+    const near176 = (v, t) => Math.abs(v - t) < 1e-5   // float32-aware, slice 175's own tolerance
+    const n176 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 176 smear law — the freeze\'s dot becomes a smear WITH its own tell: a 60-tick hold at fight 100 adds EXACTLY 60 × STRUGGLE_A to the origin ring (slice 175\'s law stands untouched) and EXACTLY 60 × SPREAD_A to EACH beside ring — the edges burn at half the heart\'s rate (the 2:1 ratio is the rock\'s own: a rocking contact patch spends half its passes at the band\'s edges; spreadflat burns them at the full rate and the ratio collapses to one, spreadsolo drops them and the dot comes back); the proportionality is the tell\'s own on the edges too (a fight-20 batch adds exactly a fifth of what fight 100 adds); the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
+        (() => {
+            const pos = { x: at176(0.3).x, z: at176(0.3).z, rail: null, stallRail: 2 }
+            const p = P176.makePolish()
+            P176.polishFromEvents(p, ['stall'], pos)
+            const r0 = P176.polishRing(PLAZA176, pos.x, pos.z)
+            for (let i = 0; i < 60; i++) P176.polishFromEvents(p, [], { ...pos, struggle: 100 })
+            const p2 = P176.makePolish()
+            P176.polishFromEvents(p2, ['stall'], pos)
+            for (let i = 0; i < 60; i++) P176.polishFromEvents(p2, [], { ...pos, struggle: 20 })
+            const R = p.alpha[2].length
+            const mid = p.alpha[2][r0] - P176.POLISH_A
+            return r0 > 0 && r0 < R - 1
+                && near176(mid, 60 * P176.STRUGGLE_A)
+                && near176(p.alpha[2][r0 - 1], 60 * P176.SPREAD_A)
+                && near176(p.alpha[2][r0 + 1], 60 * P176.SPREAD_A)
+                && Math.abs((p.alpha[2][r0 - 1] + p.alpha[2][r0 + 1]) / (2 * mid) - 0.5) < 1e-4
+                && near176(p2.alpha[2][r0 - 1], 60 * P176.SPREAD_A * 0.2)
+                && near176(p2.alpha[2][r0 + 1], 60 * P176.SPREAD_A * 0.2)
+                && p.last === null && p2.last === null
+                && p.alpha[0].every((v) => v === 0) && p.alpha[1].every((v) => v === 0)
+                && p.alpha[3].every((v) => v === 0)
+        })())
+
+    ok('#3941 slice 176 dead-steady law — a calm freeze leaves NO smear: 120 held ticks at fight 0 plus one byte-less tick stamp the beside rings never — they stay factory, every tick answers false, and exactly ONE ring is painted (the footprint); the mark remembers the fight only where there was a fight (strugglecalm opens the shared gate and answers true on the calm ticks — this law is what dies)',
+        (() => {
+            const pos = { x: at176(0.3).x, z: at176(0.3).z, rail: null, stallRail: 2 }
+            const p = P176.makePolish()
+            P176.polishFromEvents(p, ['stall'], pos)
+            const r0 = P176.polishRing(PLAZA176, pos.x, pos.z)
+            let burn = false
+            for (let i = 0; i < 120; i++) if (P176.polishFromEvents(p, [], { ...pos, struggle: 0 })) burn = true
+            const noByte = P176.polishFromEvents(p, [], { x: pos.x, z: pos.z, rail: null, stallRail: 2 })
+            const painted = p.alpha[2].filter((v) => v > 0).length
+            return burn === false && noByte === false && painted === 1
+                && near176(p.alpha[2][r0], P176.POLISH_A)
+                && p.alpha[2][r0 - 1] === 0 && p.alpha[2][r0 + 1] === 0 && p.last === null
+        })())
+
+    ok('#3941 slice 176 edge law — the smear stops where the steel ends: a freeze locked at the rail\'s FIRST ring (t 0 → ring 0) smears ring 1 and never wraps to the last ring — the origin\'s own law stands exactly (no double burn: clamping would re-stamp ring 0 and lie about the rock), ring R-1 stays factory, and exactly TWO rings are painted (spreadwrap paints the ring that does not exist and this law is what dies)',
+        (() => {
+            const pos = { x: at176(0).x, z: at176(0).z, rail: null, stallRail: 2 }
+            const p = P176.makePolish()
+            P176.polishFromEvents(p, ['stall'], pos)
+            const r0 = P176.polishRing(PLAZA176, pos.x, pos.z)
+            const R = p.alpha[2].length
+            for (let i = 0; i < 60; i++) P176.polishFromEvents(p, [], { ...pos, struggle: 100 })
+            const painted = p.alpha[2].filter((v) => v > 0).length
+            return r0 === 0 && painted === 2
+                && near176(p.alpha[2][0], P176.POLISH_A + 60 * P176.STRUGGLE_A)
+                && near176(p.alpha[2][1], 60 * P176.SPREAD_A)
+                && p.alpha[2][R - 1] === 0 && p.last === null
+        })())
+
+    ok('#3941 slice 176 melt law — the smear burns to EXACTLY POLISH_SAT and never past: 700 held ticks at fight 100 saturate the origin AND both edges at EXACTLY POLISH_SAT through the module\'s own clamp (a real hold auto-pops at STALL_MAX_T\'s 4 s = 240 ticks, where the edges stand at 0.36 — the clamp is proven past the sim\'s own cap, exactly as slice 175\'s melt law proves the origin\'s; spreadburn writes the edges unclamped and the steel polishes THROUGH — this law is what dies), and the anchor is still null',
+        (() => {
+            const pos = { x: at176(0.3).x, z: at176(0.3).z, rail: null, stallRail: 2 }
+            const p = P176.makePolish()
+            P176.polishFromEvents(p, ['stall'], pos)
+            for (let i = 0; i < 700; i++) P176.polishFromEvents(p, [], { ...pos, struggle: 100 })
+            const r0 = P176.polishRing(PLAZA176, pos.x, pos.z)
+            return near176(p.alpha[2][r0], P176.POLISH_SAT)
+                && near176(p.alpha[2][r0 - 1], P176.POLISH_SAT)
+                && near176(p.alpha[2][r0 + 1], P176.POLISH_SAT)
+                && p.last === null
+        })())
+
+    ok('#3941 slice 176 cabinet discipline — the smear grows ZERO new wires: the feed is still slice 175\'s own text (struggle = sim.stall ? sim.tell : 0 — the smear reads the SAME byte the fight law reads), RUN_V stays 12, and no struggle field AND no spread vocabulary reaches sim.js (the smear is the polish module\'s own geometry — the sim never learns the rock has width), and the polish module\'s only import is still the park\'s rail table',
+        n176(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8'), "struggle: sim.stall ? sim.tell : 0") === 1
+        && RUN_V === 12
+        && !/struggle|STRUGGLE|spreadRail|spread:|SPREAD_A/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        && n176(polishRaw176, "import { RAILS, railLen, railClosest } from './park.js'") === 1)
 }
 
 if (MUT) {

@@ -10542,3 +10542,89 @@ onto the deck-edge coping, stall with ↓+A, fight the meter with steer —
 watch the lip's dot deepen while the fight is hot (`polishProbe` max climbs
 past `POLISH_A`); pop and stall again calmly — watch the mark stay shallow;
 start a new line — the steel wipes clean. Zero page errors.
+
+## Slice 176 — THE MARK GETS ITS AREA (#3941)
+
+Slice 175's own honest gap, the area half. The fight law deepened the
+freeze's dot — depth, not area: one decimetre wide no matter how hard the
+stall fought. But a stalled board is not a point on the lip: it is a
+tail-in freeze fighting its balance meter, and the fight IS movement along
+the lip — `drift × lipPay + steer` rocks the contact patch back and forth
+(the sim pins `s.x`/`s.z` for the whole hold, so the rock never shows as
+travel — slice 173's own measurement). The steel remembers the rock's
+path. Slice 176: the dot becomes a smear.
+
+- **THE LAW.** One smear inside `polish.js`'s fight law — THE AREA LAW:
+  `SPREAD_A = STRUGGLE_A / 2`; every held tick with `fight > 0` stamps the
+  ±1 rings BESIDE the origin at `SPREAD_A × (fight/100)` — half the heart's
+  rate, because a rocking contact patch spends half its passes at the band's
+  edges: a 0.3 m smear (3 rings × `POLISH_SEG`) with lighter edges around a
+  deep middle. The origin's own law stands BYTE-IDENTICAL to what slice 175
+  left it. The smear stops where the steel ends — a ring past the rail's
+  last ring does not exist: no wrap, no clamp (clamping would re-stamp the
+  origin and lie about the rock). Dead-steady (`fight` 0) and free plaza
+  steel (tell 0 at every tilt) stamp nothing. The anchor is still never
+  touched: a hold is not a line, and the #638 impossibility holds by
+  construction.
+- **HONESTY.** Same lip, two freezes: fought at tell 39, the mark is a
+  0.3 m band; steered to a dead standstill, the mark is still just the
+  decimetre footprint. Free steel remembers nothing at any tilt — the pipe
+  lips sit below the 1.2 m pay floor (`lipPay` 1 → tell 0), so the smear is
+  for expensive steel, exactly where the fight law burns. The band is
+  symmetric ±1: the sim exposes the LEAN (`st.bal`), not the rock's
+  direction as travel, so the law refuses to invent an asymmetric mark.
+- **ZERO NEW WIRES.** The smear reads the SAME fed byte the fight law reads
+  (`struggle: sim.stall ? sim.tell : 0`). `index.jsx` and `sim.js` are
+  untouched: RUN_V 12, the state hash, the replay wire, the `TELL_S` byte —
+  all frozen. `polish.js` stays pure (its only import is still the park's
+  rail table). The autopilot never stalls, so the attract and graded lines
+  are PROVABLY unchanged: the smear is player-only, exactly like the fight
+  law itself.
+- **The pin grew up (again).** Slice 175's fight-law pin asserted the rings
+  beside the dot stayed FACTORY (`beside === 0`); with the smear they carry
+  it (`beside > 0`) — the established pin-growth pattern (slice 172 counted
+  the feed line, 173 widened it, 175 widened it again; 176 grows the pin's
+  own claim about the dot's neighbourhood, and the smear's exact half-rate
+  is slice 176's own law to prove).
+- **Harness:** the slice-176 block runs the law module under test — smear
+  law (a 60-tick hold at fight 100 adds EXACTLY `60 × STRUGGLE_A` to the
+  origin — slice 175's law stands untouched — and EXACTLY `60 × SPREAD_A`
+  to EACH beside ring; the 2:1 ratio is the rock's own; a fight-20 batch
+  adds exactly a fifth on the edges too; other rails factory, anchor null),
+  dead-steady law (120 ticks at fight 0 plus one byte-less tick stamp
+  nothing, answer false, exactly ONE ring painted), edge law (a freeze at
+  the rail's FIRST ring smears ring 1 and never wraps — exactly TWO rings
+  painted, ring R−1 factory), melt law (700 ticks saturate the origin AND
+  both edges at EXACTLY `POLISH_SAT` — proven past the sim's own 240-tick
+  cap, where the edges stand at 0.36), cabinet discipline (the feed text
+  stands, RUN_V 12, no struggle field AND no spread vocabulary reaches
+  sim.js, the polish module's only import is still the rail table). Five
+  mutants: `spreadflat` (edges at the full rate — the ratio collapses to
+  one), `spreadsolo` (edges dropped — slice 175's dot comes back),
+  `spreadwrap` (wraps past the rail's ends — a ring that does not exists
+  gets painted), `spreadanchor` (the smear arms the line anchor — a hold is
+  not a line), `spreadburn` (edges written unclamped — the steel polishes
+  THROUGH) — all five caught; slice 175's four struggle mutants still die.
+- **Float32 honesty.** Same slate, same tolerance as slice 175: 60
+  accumulated stamps carry ~1e-7 of rounding, the one-pass checks take a
+  float32-aware 1e-5 and the ratio reads at 1e-4.
+
+**Honest gaps left.** The smear is a FIXED three-ring / 0.3 m band: a
+bigger fight deepens the edges but never widens the band — the rock's
+amplitude does not reach the law (the sim exposes the lean, not the rock's
+travel; a wider band from a lean would paint a movement never measured).
+The texture route — shading noise along the strip, width earned by the
+fight — is the sharper next step for the mark's area, and stays open. The
+tail-pose offset along the lip is still uncompensated (slice 175's named
+residual — the wear layer reads the same board point, its own reference).
+The side arc stays open with slice 174's measurement attached (`side` is
+presentation-only; no board ever contacts a rail's side). The mark is still
+top-arc only. The browser proof is the seeded leg (`grindsmear`): the QA
+seat hook plants the freeze on the deck-edge lip — the expensive steel
+(`lipPay` 1.9; the pipe lips are free steel, tell 0 at every tilt, where
+the law correctly never fires). Dead-steady seat (bal 0 → tell 0): 0.8 s
+of held freeze stamps NOTHING. Re-seated hot (bal 0.5 → tell 39): painted
+climbs to EXACTLY 3 — the origin plus both edges, the band's own 0.3 m —
+and max climbs while the hold stays hot (0.043 → 0.128, under
+`POLISH_SAT`). Real A pops the freeze: the mark STAYS (painted 3, max not
+one step back). A new line: the slate wipes to 0. Zero page errors.
