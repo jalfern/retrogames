@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -1357,6 +1357,8 @@ const GrindCityGame = () => {
         // browser leg reads rollProbe.
         let rollOn = false
         const rollLast = { g: 0, c: 0 }   // the last law output the cabinet sent
+        let slipLeft = 0        // #5840 — the landing's grip-break window: seconds of scuff left …
+        let slipV = 0           // … and the landing speed that armed it (harder landing, deeper scuff)
         const rollFrame = () => {
             const live = (screenRef.current === 'play' || screenRef.current === 'attract') && rollRuns(sim.phase)
             if (!live) {
@@ -1369,9 +1371,10 @@ const GrindCityGame = () => {
                 rollLast.g = 0          // the probe tells the truth: what the mixer is asked for NOW
                 return
             }
+            const slip = slipLeft > 0 ? rollSlip(ROLL_SLIP_T - slipLeft, slipV) : 0
             const v = rollVoice({ speed: sim.speed, air: sim.air, grind: !!sim.grind,
                 tumble: sim.phase === 'tumble' ? 1 - Math.min(1, sim.bailT / WRECK_T) : null,
-                attract: attractMode })
+                attract: attractMode, slip })
             rollLast.g = v.gain; rollLast.c = v.cut
             AC.setLoopNoise(v.gain, v.cut)
         }
@@ -1511,6 +1514,7 @@ const GrindCityGame = () => {
                 AC.playNoise(0.09, Math.min(0.28, 0.05 + v * 0.03) * vs)
                 const th = landThud(v)   // more air in = heavier sound out (#3167)
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
+                slipLeft = ROLL_SLIP_T; slipV = v   // #5840 — the wheels bite: the bed gains a beat of scuff
             }
             else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs) }
             // #3941 slice 147 — THE GROUND ANSWERS THE DROP: the fall byte carries the
@@ -2545,6 +2549,7 @@ const GrindCityGame = () => {
                     const tt84 = PERF ? performance.now() : 0
                     ;(replayMode ? stepReplay() : simTick())
                     if (PERF) { const dt84 = performance.now() - tt84; fSim84 += dt84; if (dt84 > PERF.worstTickMs) PERF.worstTickMs = dt84 }
+                    if (slipLeft > 0) slipLeft = Math.max(0, slipLeft - DT)   // #5840 — the scuff rides WORLD time: it freezes with the world on pause
                 }
                 acc -= FIXED_DT
                 clock += DT
