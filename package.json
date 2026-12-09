@@ -488,7 +488,8 @@
     "grindkick": "node scripts/grindkick.mjs",
     "grindflare": "node scripts/grindflare.mjs",
     "grindspeedface": "node scripts/grindspeedface.mjs",
-    "grindkiss": "node scripts/grindkiss.mjs"
+    "grindkiss": "node scripts/grindkiss.mjs",
+    "grindmsg": "node scripts/grindmsg.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
