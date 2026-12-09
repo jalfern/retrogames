@@ -52,7 +52,12 @@ const LINK_MIN = { gulch: 300, sandbank: 240, corkscomb: 480, drylake: 220 }
 // the point of the gradient), sandbank/corkscomb trade UP. The floor stays
 // 285: the sim is deterministic, so the margin only buys sensitivity, and the
 // full-regression mutant (static target, chaining off) measures far below it.
-const CORNER_VIO_MIN = { gulch: 285 }
+// #5789: the exit discipline (an over-charged rival banks onto the exit
+// straight) lifts drylake's wired violets to 272; the full-regression mutant
+// (chaining off, static target, exit release reverted) lands near the old
+// 243. The drylake floor 260 sits between: wired passes with +12, the mutant
+// dies with −17. Gulch's floor is unchanged (wired rose 289 → 308 anyway).
+const CORNER_VIO_MIN = { gulch: 285, drylake: 260 }
 // gold-chasing gradient across the whole pack (accumulated by the per-course
 // audits, judged after the loop): front markers carry the gold-target skill.
 const GOLD_GRAD = { front: 0, back: 0 }
@@ -900,6 +905,27 @@ check('#1687: the field drives the ladder on purpose — front markers out-gold 
         DRIFT_PLAN.reachFrac(1 / 2000) === 0.5 && DRIFT_PLAN.reachFrac(1 / 900) === 1)
     check('#5769: brain spends the gradient, capped by tIdx (source pin)',
         /const hungry = k\.charge < DRIFT_PLAN\.chargeTarget\(skill, kmax, tIdx\)/.test(simSrc5769))
+}
+
+// #5789 exit discipline: the !hungry branch of the rival drift ladder banks
+// onto the exit straight (the next exitWin track points all straighter than
+// kBend) instead of holding through the brake window's next bend. On wide
+// tracks the brake window already empties on the exit; on bend-dense drylake
+// the corners chain corner-to-corner, `bend` never empties, and without this
+// the whole ambition stack (#1687 hold-everything → #5758 chain → #5769
+// gradient) cannot fire there at all. The hungry branch keeps the chain
+// horizon — a climb is never cut. The drylake CORNER_VIO floor (260) is the
+// outcome gate; these pins are the shape gate.
+{
+    const s0 = await loadSim()
+    const { DRIFT_PLAN } = s0
+    check('#5789: exitWin is a sane window — an integer track-point count, shorter than the chain horizon could ever be',
+        Number.isInteger(DRIFT_PLAN.exitWin) && DRIFT_PLAN.exitWin >= 4 && DRIFT_PLAN.exitWin <= 40,
+        `exitWin ${DRIFT_PLAN.exitWin}`)
+    const simSrc5789 = readFileSync(SIM, 'utf8')
+    check('#5789: an over-charged rival releases at the exit straight, a hungry one keeps the chain (source pin)',
+        /const exit = T\.aheadK\(k\.idx, DRIFT_PLAN\.exitWin\) <= DRIFT_PLAN\.kBend/.test(simSrc5789) &&
+        /inp\.drift = onRoad && k\.driftT < DRIFT_PLAN\.hold && \(hungry \? chain : \(bend && !exit\)\)/.test(simSrc5789))
 }
 
 console.log('— the course pack (#493) —')
@@ -2534,7 +2560,8 @@ if (process.argv.includes('--mutate')) {
             // capped by tIdx exactly as the flat TIERS[tIdx].t comparison was.
             const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
-            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
+            const exit = T.aheadK(k.idx, DRIFT_PLAN.exitWin) <= DRIFT_PLAN.kBend
+            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : (bend && !exit))
             // #5758: never dump a small charge while chaining — hold the runt
             // drift across the straight to the next corner (the charge only
             // grows, it never resets). A drift with zero steering dies in the
@@ -2626,9 +2653,10 @@ if (process.argv.includes('--mutate')) {
             })
         } finally { pull(simPathL) }
 
-        // #1690/#5758 mutant: full regression — chaining OFF and the target
-        // back on static skill. The never-dump bridge and the corner-reactive
-        // raise both die; the gulch violet floor must fall short.
+        // #1690/#5758/#5789 mutant: full regression — chaining OFF, the target
+        // back on static skill, and the #5789 exit release reverted. The
+        // never-dump bridge, the corner-reactive raise and the exit discipline
+        // all die; the gulch AND drylake violet floors must fall short.
         const cornerBlindMut = simSrcL.replace(`            const chaining = k.boostT > 0 && skill >= DRIFT_PLAN.chainSkill
             const tIdx = chaining
                 ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
@@ -2639,10 +2667,13 @@ if (process.argv.includes('--mutate')) {
             const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)`,
             `            const chaining = false
             const hungry = k.charge < DRIFT_PLAN.target(skill)`)
-        check('#1690/#5758 corner-blind mutant applied (replace-string matches sim.js)', cornerBlindMut !== simSrcL)
+            .replace(`            const exit = T.aheadK(k.idx, DRIFT_PLAN.exitWin) <= DRIFT_PLAN.kBend
+            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : (bend && !exit))`,
+            `            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)`)
+        check('#1690/#5758/#5789 corner-blind mutant applied (replace-strings match sim.js)', cornerBlindMut !== simSrcL)
         try {
             plant(simPathL, cornerBlindMut)
-            await diedL('chaining off + static target (full regression)', async () => {
+            await diedL('chaining off + static target + no exit release (full regression)', async () => {
                 const m = await loadSim()
                 for (const cc of COURSES) {
                     if (!CORNER_VIO_MIN[cc.id]) continue
@@ -2657,7 +2688,7 @@ if (process.argv.includes('--mutate')) {
                             n++
                         }
                     }
-                    check(`${cc.id}: corner-reactive violet floor ${CORNER_VIO_MIN[cc.id]} against the full-regression mutant (#1690/#5758)`,
+                    check(`${cc.id}: corner-reactive violet floor ${CORNER_VIO_MIN[cc.id]} against the full-regression mutant (#1690/#5758/#5789)`,
                         vio >= CORNER_VIO_MIN[cc.id], `violets ${vio}`)
                 }
             })

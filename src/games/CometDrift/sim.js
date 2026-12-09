@@ -305,6 +305,16 @@ export const DRIFT_PLAN = {
     chain: 2.4,
     hold: 170,
     kBend: 1 / 2200,
+    // #5789 exit discipline: the !hungry branch of the drift ladder banks
+    // onto the exit straight — the next exitWin track points all straighter
+    // than kBend — instead of holding through the brake window's next bend.
+    // On wide-straight tracks (gulch) the brake window already empties on the
+    // exit and this changes little; on bend-dense drylake the corners chain
+    // corner-to-corner (17 straight runs, median 19 pts, p10 1), so `bend`
+    // never empties there and an over-charged drift over-held past its tier,
+    // off the ladder. The hungry branch keeps the chain horizon: a climb is
+    // never cut. Pure + rng-free, like the rest of the plan.
+    exitWin: 11,
     // #5758 chain ambition: the skill floor of a rival that HUNTS the LINK
     // chain while its boost is live (BLAZE 0.86, DUSTY 0.845 — the front
     // markers), and the tier cap such a rival aims for mid-window: violet —
@@ -786,7 +796,8 @@ function brain(g, k, skill, driftSmart) {
             // capped by tIdx exactly as the flat TIERS[tIdx].t comparison was.
             const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
-            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
+            const exit = T.aheadK(k.idx, DRIFT_PLAN.exitWin) <= DRIFT_PLAN.kBend
+            inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : (bend && !exit))
             // #5758: never dump a small charge while chaining — hold the runt
             // drift across the straight to the next corner (the charge only
             // grows, it never resets). A drift with zero steering dies in the
