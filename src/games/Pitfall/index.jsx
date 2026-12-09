@@ -174,6 +174,7 @@ const PitfallGame = () => {
             onGround: true,
             onLadder: false,
             climbOn: null, // #5194 — which ladder-kind holds the climb (shaft vs ladder)
+            wallTouch: false, // #5817 — Harry is against the underground wall this tick (thud onset gate)
             vine: null,
             climbRiser: null, // #4995 — the cave riser Harry is climbing (terrain, not an object)
             rideOn: null, // the croc Harry is riding across the river (#4915)
@@ -917,14 +918,21 @@ const PitfallGame = () => {
             const ledges = []
             const push = (x, w, tier, riser) => ledges.push({ x, w, y: CAVE_LEDGE_TIERS[tier], tier, riser })
             if (sceneBits === 0 || sceneBits === 1) {
-                // Wall rooms. The single hole (300–500) leaves the mid-screen
+                // Wall rooms — the walls stand at the screen edges (#5817,
+                // the ROM's 17/136 ×5 = 85/680), so the shelves keep clear
+                // of the wall bands (±20) as well as the holes: every shelf
+                // edge stays outside every fall zone — the ±12 landing reach
+                // included — and ≥12px from a band, so a falling player
+                // always reaches the cave floor and a shelf-standing player
+                // is never over a hole (which would re-trigger the fall and
+                // its toll). The single hole (300–500) leaves the mid-screen
                 // free; the triple holes (180–300 / 340–460 / 500–620) push
-                // the shelves to the edges, outside every fall zone — the ±12
-                // landing reach included, so a falling player always reaches
-                // the cave floor and a shelf-standing player is never over a
-                // hole (which would re-trigger the fall and its toll).
-                const west = sceneBits === 0 ? [100, 250] : [40, 160]
-                const east = sceneBits === 0 ? [560, 700] : [640, 760]
+                // the shelves to the edges — and against the right wall the
+                // window between hole 3's fall zone (632) and the band's 12px
+                // margin (648) leaves exactly [633, 648].
+                const wallLeft = !(roomByte & 0x80)
+                const west = sceneBits === 0 ? [117, 276] : [117, 156]
+                const east = sceneBits === 0 ? [524, 648] : wallLeft ? [644, 760] : [633, 648]
                 push(west[0], west[1] - west[0], h & 1, (h >> 2) & 1 ? 'e' : 'w')
                 if (h & 2) push(east[0], east[1] - east[0], (h >> 1) & 1, (h >> 3) & 1 ? 'e' : 'w')
             } else {
@@ -966,9 +974,15 @@ const PitfallGame = () => {
             // room's surface spawns and its risers, with an edge slot as the
             // last resort so a pit-room pocket is never without an exit.
             if (sceneBits < 2) {
-                const wallLeft = !(roomByte & 0x80) // wall at 350 → ladder sits east
-                const lo = wallLeft ? 40 : 510
-                const hi = wallLeft ? 290 : 760
+                const wallLeft = !(roomByte & 0x80) // wall at 85 → ladder sits east
+                // #5817 — the wall stands at the screen edge (ROM 17/136),
+                // so the ladder-less pocket is the narrow strip beyond it:
+                // the west strip [40,56] holds one slot (the rails' ±12 stay
+                // clear of the band at 65; the next 20-step would not), the
+                // east strip [713,760] three (rails' ±12 clear of the band
+                // at 700, screen-edge law keeps ≤760).
+                const lo = wallLeft ? 40 : 713
+                const hi = wallLeft ? 56 : 760
                 const pBans = []
                 const holes = sceneBits === 1 ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
                 holes.forEach(([a, b]) => pBans.push([a - 20, b + 20]))
@@ -2456,13 +2470,27 @@ const PitfallGame = () => {
                 }
             }
 
-            // Underground wall collision — only in rooms with ladders
+            // Underground wall collision — only in rooms with ladders.
+            // #5817 — the wall stands at the screen edge (the ROM's 17/136
+            // ×5 = 85/680, picked by the room byte's bit 7), not mid-screen.
             if (player.y >= UNDERGROUND_Y - 15 && hasUndergroundWall) {
-                const wallX = undergroundWallSide === 'left' ? 350 : 450
-                if (player.x > wallX - 20 && player.x < wallX + 20) {
-                    if (player.vx > 0 && player.x < wallX) { player.x = wallX - 20; player.vx = 0 }
-                    else if (player.vx < 0 && player.x > wallX) { player.x = wallX + 20; player.vx = 0 }
+                const wallX = undergroundWallSide === 'left' ? 85 : 680
+                const inBand = player.x > wallX - 20 && player.x < wallX + 20
+                let bounced = false
+                if (inBand) {
+                    if (player.vx > 0 && player.x < wallX) { player.x = wallX - 20; player.vx = 0; bounced = true }
+                    else if (player.vx < 0 && player.x > wallX) { player.x = wallX + 20; player.vx = 0; bounced = true }
                 }
+                // The ROM's .checkWallHit answers every hit with a noise —
+                // one thud per contact: a held direction re-snaps every tick,
+                // which would machine-gun the noise.
+                if (bounced && !player.wallTouch) {
+                    player.wallTouch = true
+                    audioController.playNoise(0.09, 0.16)
+                }
+                if (!bounced) player.wallTouch = false
+            } else {
+                player.wallTouch = false
             }
 
             // Screen Switching
@@ -2713,9 +2741,10 @@ const PitfallGame = () => {
 
             // --- CURRENT SCREEN FEATURES ---
 
-            // Underground wall — only in rooms with ladders (scenes 0, 1)
+            // Underground wall — only in rooms with ladders (scenes 0, 1).
+            // #5817 — at the screen edge (ROM 17/136 ×5), like the original.
             if (hasUndergroundWall) {
-                const wallX = undergroundWallSide === 'left' ? 350 : 450
+                const wallX = undergroundWallSide === 'left' ? 85 : 680
                 ctx.fillStyle = '#909090'
                 ctx.fillRect(wallX - 20, 472, 40, 78)
                 // Brick lines
