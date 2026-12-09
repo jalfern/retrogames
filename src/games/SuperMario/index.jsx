@@ -2191,9 +2191,13 @@ const SuperMarioGame = () => {
             if (!bgUnder()) ctx.drawImage(skyGradientCanvas(), 0, 0)
 
             // parallax decor (behind tiles): hills + clouds scroll slower than the ground
+            // Cloud rows: the 31-row HUD strip eats the high rows during play, so
+            // the cloud band drops below it while the scoreboard is up; on
+            // attract/menu (no HUD) the clouds keep their high sky rows.
+            const hudUp = state === 'play' || state === 'levelclear' || state === 'dying' || state === 'flag' || state === 'warp'
             if (level.decor) {
                 if (level.decor.hills) level.decor.hills.forEach(([c, big]) => { const sx = c * TILE - cam * 0.6; if (sx > -96 && sx < VIEW_W) drawHill(sx, big) })
-                if (level.decor.clouds) level.decor.clouds.forEach((c, i) => { const sx = c * TILE - cam * 0.4; const cy = 16 + (i % 3) * 12; if (sx > -48 && sx < VIEW_W) drawCloud(sx, cy) })
+                if (level.decor.clouds) level.decor.clouds.forEach((c, i) => { const sx = c * TILE - cam * 0.4; const cy = (hudUp ? 40 : 16) + (i % 3) * 12; if (sx > -48 && sx < VIEW_W) drawCloud(sx, cy) })
                 for (const c of level.decor.bushes || []) { const sx = c * TILE - cam; if (sx > -40 && sx < VIEW_W) drawBush(sx, 12 * TILE) }
                 if (level.decor.torches) for (const c of level.decor.torches) { const sx = c * TILE - cam; if (sx > -20 && sx < VIEW_W) drawTorch(sx, 3 * TILE) }
             }
