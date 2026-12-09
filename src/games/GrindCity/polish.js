@@ -1,0 +1,94 @@
+// GRIND CITY — the steel remembers this run. #3941 slice 172: SSX and THPS
+// rails brighten where boards have ground them; slice 170 gave the concrete
+// its memory (wear.js), this gives the steel its own. Every grind paints a
+// polished strip along the rail the board rides — session-only, run-mode
+// only, wiped by the same new line that wipes the concrete. Pure module:
+// Node + browser, zero dependencies, zero randomness, no three.
+//
+// The laws live HERE, not in the sim or the cabinet: the sim keeps owning the
+// world (no polish byte in sim.js — RUN_V stays 12), the cabinet only feeds
+// this module the tick's fresh events plus the board state (one new byte:
+// `rail`, the sim's OWN latch index sim.grind.ri), and blits the result. The
+// strips themselves (art.buildPolishLayers) hug each cylinder's surface —
+// painted == ridden, the #638 lesson one layer up, on the steel this time.
+//
+// State: one Float32Array of alpha per RAILS entry, a ring per POLISH_SEG of
+// rail length, plus the line anchor (last grind rail + ring) so a line paints
+// as SEGMENTS — no gaps at speed, and never a line between disconnected
+// states (grind:end disarms; a stale anchor on ANOTHER rail can't jump).
+
+import { RAILS, railLen, railClosest } from './park.js'
+
+export const POLISH_LIFT = 0.004   // the strip floats just above the steel (single source: art.js)
+export const POLISH_SAT = 0.9      // alpha saturates below white — polished steel still reads as steel
+export const POLISH_A = 0.20       // alpha per pass; a line ground ~5 times reads as a mirror
+export const POLISH_SEG = 0.25     // one polish ring per 0.25 m of rail
+
+// The ring count is the strip's own resolution — law and art single-source it.
+export function polishRings(rail) {
+    return Math.max(2, Math.ceil(railLen(rail) / POLISH_SEG) + 1)
+}
+
+export function makePolish() {
+    return { last: null, alpha: RAILS.map((r) => new Float32Array(polishRings(r))) }
+}
+
+// A new line wipes the slate — the park AND the steel remember the RUN, not
+// the page (the cabinet calls this beside every wearReset).
+export function polishReset(p) {
+    for (const a of p.alpha) a.fill(0)
+    p.last = null
+}
+
+// The ring a world point sits on: the SAME railClosest projection the ground
+// wear reads (horizontal t, clamped), mapped onto the rail's ring count.
+export function polishRing(rail, x, z) {
+    const R = polishRings(rail)
+    const t = railClosest(rail, x, z).t
+    return Math.min(R - 1, Math.max(0, Math.round(t * (R - 1))))
+}
+
+// One ring: saturating at POLISH_SAT — the steel can never polish THROUGH.
+function stampRing(p, ri, ring, a) {
+    const arr = p.alpha[ri]
+    const v = arr[ring] + a
+    arr[ring] = v > POLISH_SAT ? POLISH_SAT : v
+    return true
+}
+
+// The feed: this tick's fresh sim events + the board's own state
+// {x, z, rail} — `rail` is the ri the board is grinding THIS tick (null
+// otherwise). Returns true when the steel changed (the cabinet blits only
+// then — idle ticks cost nothing). The line law reads the BOARD (grind is a
+// per-tick fact); the events arm and disarm the anchor. The start ring is
+// SKIPPED by the segment law — it was stamped where it armed (grind:start) —
+// so every ring of a line takes exactly one stamp per pass: position-honest
+// alpha, no bright endpoints, and a stale anchor on another rail can only
+// re-anchor, never paint a jump between disconnected states.
+export function polishFromEvents(p, events, board) {
+    let hit = false
+    // ── the line law ──
+    const ri = board.rail
+    if (ri != null && Number.isInteger(ri) && p.alpha[ri]) {
+        const ring = polishRing(RAILS[ri], board.x, board.z)
+        if (p.last && p.last.ri === ri) {
+            const a = p.last.ring
+            if (ring > a) { for (let k = a + 1; k <= ring; k++) if (stampRing(p, ri, k, POLISH_A)) hit = true }
+            else if (ring < a) { for (let k = ring; k < a; k++) if (stampRing(p, ri, k, POLISH_A)) hit = true }
+            // ring === a: the anchor already holds its stamp — no double burn
+        }
+        p.last = { ri, ring }
+    } else p.last = null
+    // ── the event laws ──
+    for (const e of events) {
+        if (e === 'grind:start') {
+            // arm AT the latch and stamp it — never paint a jump from a stale anchor
+            if (ri != null && Number.isInteger(ri) && p.alpha[ri]) {
+                const ring = polishRing(RAILS[ri], board.x, board.z)
+                if (stampRing(p, ri, ring, POLISH_A)) hit = true
+                p.last = { ri, ring }
+            }
+        } else if (e === 'grind:end') p.last = null   // disarm
+    }
+    return hit
+}

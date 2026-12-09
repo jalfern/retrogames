@@ -111,7 +111,8 @@ if (MUTI > -1 && !MUT) {
         'ceilback', 'rungflat', 'rungopen',
         'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
         'fin',
-        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk']
+        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk',
+        'polishjump', 'polishsat', 'polishlatch', 'polishnoreset']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18790,8 +18791,12 @@ const WORDS62 = {
         n170(artRaw170, 'export function buildWearLayer(scene) {') === 1
         && n170(artRaw170, 'parkHeight(x, z) + WEAR_LIFT') === 1
         && n170(artRaw170, "import { WEAR_LIFT } from './wear.js'") === 1
-        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1
-        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1
+        // slice 172: the polish strips share BOTH the color attribute and the
+        // concrete recipe verbatim — the park has one vertex-alpha recipe, so
+        // these pins count two sites; a recipe deleted from the wear layer
+        // still drops the count and this law still dies
+        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 2
+        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 2
         && n170(artRaw170, 'c[i * 4 + 3] = w.alpha[i]') === 1)
 
     ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
@@ -18799,6 +18804,144 @@ const WORDS62 = {
         && !/wearFromEvents|wearReset|makeWear|WEAR_/.test(simRaw170)
         && n170(wearRaw170, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
         && !/from 'three'/.test(wearRaw170))
+}
+
+// ── #3941 slice 172 — THE STEEL REMEMBERS: per-run rail polish ─────────────
+// SSX and THPS rails brighten where boards ground them — slice 170's own
+// honest gap named it ("wear does not carry onto the rails themselves"). Every
+// ring of rail the board rides polish-brightens: a 1-D alpha per RAILS entry
+// at POLISH_SEG, a strip hugging the cylinder's top in art.buildPolishLayers,
+// wiped by the same new line that wipes the concrete. The laws live in
+// polish.js (pure, zero-dependency); the sim keeps owning the world (no
+// polish byte — RUN_V stays 12); the cabinet feeds the tick's fresh events +
+// board state (the feed's one new byte: rail = the sim's OWN sim.grind.ri)
+// behind the rival-ghost gate. MUT=polishjump lets a stale anchor paint a
+// jump across rails, polishsat unsaturates the alpha, polishlatch lets the
+// latch arm without stamping, polishnoreset drops a wipe — each law below is
+// what dies.
+{
+    const polishRaw172 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const artRaw172 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw172 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw172 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const polishMut172 = MUT === 'polishjump'
+        ? polishRaw172.replace('if (p.last && p.last.ri === ri) {', 'if (p.last) {')
+        : MUT === 'polishsat'
+            ? polishRaw172.replace('arr[ring] = v > POLISH_SAT ? POLISH_SAT : v', 'arr[ring] = v')
+            : MUT === 'polishlatch'
+                ? polishRaw172.replace('if (stampRing(p, ri, ring, POLISH_A)) hit = true\n                p.last = { ri, ring }', 'p.last = { ri, ring }')
+                : polishRaw172
+    const cabMut172 = MUT === 'polishnoreset'
+        ? cabRaw172.replace('polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate', ';')
+        : cabRaw172
+    const P172 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut172
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n172 = (s, x) => s.split(x).length - 1
+    // the plaza rail (ri 2) is the test bed: (-14,-6) → (-4,2), 12.8 m — and
+    // the ride samples at the REAL tick stride (0.2 m — RUN_V 12)
+    const PLAZA = RAILS[2]
+    const L172 = Math.hypot(PLAZA.bx - PLAZA.ax, PLAZA.bz - PLAZA.az)
+    const STEP172 = 0.2 / L172
+    const at = (t) => railAt(PLAZA, t)
+    const maxA = (arr) => { let m = 0; for (const v of arr) if (v > m) m = v; return m }
+    const clean = (arr) => arr.every((v) => v === 0)
+    // float32 storage: 0.2 lands as 0.20000000298… — compare at 1e-6, the
+    // mutants' deltas are ≥0.2 (a dropped stamp) or unbounded (no clamp)
+    const near = (v, t) => Math.abs(v - t) < 1e-6
+
+    ok('#3941 slice 172 segment law — a grind polishes the rings UNDER the line and nothing else: latching at t=0.3 and riding to t=0.7 at 0.2 m ticks brightens every ring the board passed (each exactly one stamp — position-honest, no bright endpoints), the rings before the latch and after the exit stay factory, the OTHER rails stay pristine, and a stale anchor on another rail can only re-anchor — never paint a jump between disconnected states (polishjump drops the ri guard — this law is what dies)',
+        (() => {
+            const p1 = P172.makePolish()
+            P172.polishFromEvents(p1, ['grind:start'], { x: at(0.3).x, z: at(0.3).z, rail: 2 })
+            for (let t = 0.3 + STEP172; t <= 0.7 + 1e-9; t += STEP172) P172.polishFromEvents(p1, [], { x: at(t).x, z: at(t).z, rail: 2 })
+            P172.polishFromEvents(p1, ['grind:end'], { x: at(0.7).x, z: at(0.7).z, rail: null })
+            const r0 = P172.polishRing(PLAZA, at(0.3).x, at(0.3).z)
+            const rM = P172.polishRing(PLAZA, at(0.5).x, at(0.5).z)
+            const r1 = P172.polishRing(PLAZA, at(0.7).x, at(0.7).z)
+            const rBefore = P172.polishRing(PLAZA, at(0.1).x, at(0.1).z)
+            const rAfter = P172.polishRing(PLAZA, at(0.9).x, at(0.9).z)
+            const ride = p1.alpha[2][r0] > 0 && near(p1.alpha[2][rM], P172.POLISH_A) && p1.alpha[2][r1] > 0
+                && p1.alpha[2][rBefore] === 0 && p1.alpha[2][rAfter] === 0
+                && clean(p1.alpha[0]) && clean(p1.alpha[1])
+            // the jump: latch rail 0, then a tick on rail 2 far away with NO grind:end —
+            // the ri guard re-anchors; without it a stale ring index paints rail 2
+            const pj = P172.makePolish()
+            const deck = railAt(RAILS[0], 0.5)
+            P172.polishFromEvents(pj, ['grind:start'], { x: deck.x, z: deck.z, rail: 0 })
+            P172.polishFromEvents(pj, [], { x: at(0.9).x, z: at(0.9).z, rail: 2 })
+            return ride && clean(pj.alpha[2]) && pj.alpha[0][P172.polishRing(RAILS[0], deck.x, deck.z)] > 0
+        })())
+
+    ok('#3941 slice 172 saturation law — repeated passes over the same stretch brighten it to EXACTLY POLISH_SAT and never past: riding t 0.4↔0.55 at the real tick stride for eight rounds saturates the band (polishsat unsaturates the clamp — this law is what dies)',
+        (() => {
+            const p2 = P172.makePolish()
+            let first = true
+            for (let round = 0; round < 8; round++) {
+                const dir = round % 2 === 0 ? 1 : -1
+                for (let t = 0; t <= 10; t++) {
+                    const tt = dir === 1 ? 0.4 + t * STEP172 : 0.55 - t * STEP172
+                    const pt = at(tt)
+                    if (first) { P172.polishFromEvents(p2, ['grind:start'], { x: pt.x, z: pt.z, rail: 2 }); first = false }
+                    else P172.polishFromEvents(p2, [], { x: pt.x, z: pt.z, rail: 2 })
+                }
+            }
+            return near(maxA(p2.alpha[2]), P172.POLISH_SAT) && clean(p2.alpha[0])
+        })())
+
+    ok('#3941 slice 172 latch law — the latch arms AND stamps its own ring exactly once, grind:end disarms, and a null-rail latch paints nothing: one grind:start tick leaves the ring at EXACTLY POLISH_A (no double burn — consecutive ticks on the same ring add nothing), the ring after the end stays factory, and a latch with rail null is refused without crashing (polishlatch lets the latch arm bare — this law is what dies)',
+        (() => {
+            const p3 = P172.makePolish()
+            const idle = P172.polishFromEvents(p3, [], { x: at(0.5).x, z: at(0.5).z, rail: null })
+            const rMid = P172.polishRing(PLAZA, at(0.5).x, at(0.5).z)
+            const latch = P172.polishFromEvents(p3, ['grind:start'], { x: at(0.5).x, z: at(0.5).z, rail: 2 })
+            const sameRing = P172.polishFromEvents(p3, [], { x: at(0.5 + STEP172 * 0.4).x, z: at(0.5 + STEP172 * 0.4).z, rail: 2 })
+            const end = P172.polishFromEvents(p3, ['grind:end'], { x: at(0.5).x, z: at(0.5).z, rail: null })
+            P172.polishFromEvents(p3, [], { x: at(0.8).x, z: at(0.8).z, rail: null })
+            const rAfter = P172.polishRing(PLAZA, at(0.8).x, at(0.8).z)
+            const p3b = P172.makePolish()
+            const nullLatch = P172.polishFromEvents(p3b, ['grind:start'], { x: 0, z: 0, rail: null })
+            return idle === false && latch === true && sameRing === false && end === false
+                && near(p3.alpha[2][rMid], P172.POLISH_A)
+                && p3.last === null && p3.alpha[2][rAfter] === 0
+                && nullLatch === false && p3b.alpha.every(clean)
+        })())
+
+    ok('#3941 slice 172 reset law — a new line wipes the steel and idle ticks cost nothing: polishReset zeroes EVERY rail and drops the anchor, and polishFromEvents answers false when nothing was painted, true when anything was (the cabinet blits only on true)',
+        (() => {
+            const p4 = P172.makePolish()
+            const idle = P172.polishFromEvents(p4, [], { x: 0, z: 0, rail: null })
+            const stamped = P172.polishFromEvents(p4, ['grind:start'], { x: at(0.5).x, z: at(0.5).z, rail: 2 })
+            P172.polishReset(p4)
+            const after = P172.polishFromEvents(p4, [], { x: at(0.5).x, z: at(0.5).z, rail: null })
+            return idle === false && stamped === true && after === false && p4.last === null
+                && p4.alpha.every(clean)
+        })())
+
+    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+        n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null })) polishLayer.refresh(polish)") === 1
+        && n172(cabMut172, 'polishReset(polish)') === 3
+        && n172(cabRaw172, 'const polishLayer = buildPolishLayers(scene)') === 1
+        && n172(cabRaw172, 'polishLayer.refresh(polish)') === 4
+        && n172(cabRaw172, "import { makePolish, polishReset, polishFromEvents } from './polish.js'") === 1
+        && n172(cabRaw172, 'buildCrownMonument, buildPolishLayers, steelSpark') === 1)
+
+    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the wear layer\'s own recipe), and refresh blits the per-rail alphas into each strip\'s alpha channel',
+        n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
+        && n172(artRaw172, "import { POLISH_LIFT, polishRings } from './polish.js'") === 1
+        && n172(artRaw172, 'const RAIL_R = 0.055') === 1
+        && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10)') === 1
+        && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
+        && n172(artRaw172, 'const polishRings(r)') === 0
+        && n172(artRaw172, 'polishRings(r)') === 1
+        && n172(artRaw172, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 2
+        && n172(artRaw172, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 2)
+
+    ok('#3941 slice 172 sim discipline — the steel remembers with zero new sim state: RUN_V stays 12, no polish vocabulary reaches sim.js (the sim keeps owning the world; the polish is polish.js\'s and the cabinet\'s alone), and the polish module stays pure — its only import is the park\'s own rail table, never three',
+        RUN_V === 12
+        && !/polishFromEvents|polishReset|makePolish|POLISH_/.test(simRaw172)
+        && n172(polishRaw172, "import { RAILS, railLen, railClosest } from './park.js'") === 1
+        && !/from 'three'/.test(polishRaw172))
 }
 
 if (MUT) {

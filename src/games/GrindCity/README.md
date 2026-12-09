@@ -10235,3 +10235,86 @@ keeps its default (the witness is evidence, never a rule change).
   reset and the stage pin's ladder stall, by design). Whether a HUMAN can
   land flow ×2 + grab ×2 + the sentence inside 70s stays #5680's call;
   the generous line says the card, not the clock, is the difficulty.
+
+----
+## Slice 172 — THE STEEL REMEMBERS (#3941)
+
+Slice 170's own honest gap, named and closed: "wear does not carry onto the
+rails themselves (steel shows no polish)". SSX and THPS rails brighten where
+boards have ground them — now every rail the board rides polishes, ring by
+ring, and the same new line that wipes the concrete wipes the steel. The
+cylinders themselves stay byte-identical; the polish is a strip hugging each
+cylinder's top, invisible until this run has ground it.
+
+- **THE LAWS.** `polish.js` is wear.js's sibling: a pure module (zero deps,
+  zero randomness, no three — its only import is the park's own rail table)
+  owning every number. State is one Float32Array of alpha per RAILS entry,
+  a ring per `POLISH_SEG` (0.25 m) of rail, plus the line anchor. A pass
+  stamps `POLISH_A` (0.20) per ring and saturates at exactly `POLISH_SAT`
+  (0.9 — polished steel still reads as steel, it can never polish THROUGH);
+  a line ground ~5 times reads as a mirror. Lines paint as SEGMENTS at the
+  board's own stride (no gaps at RUN_V 12): `grind:start` arms the anchor
+  AND stamps its own ring exactly once, `grind:end` disarms, and a stale
+  anchor on another rail can only re-anchor — never paint a jump between
+  disconnected states. The ring is the SAME `railClosest` projection the
+  ground wear reads, so painted == ridden on the steel too (#638's lesson,
+  one layer up).
+- **THE LAYER.** `art.buildPolishLayers` plants one strip mesh per RAILS
+  entry at the law module's own ring count (`polishRings` — POLISH_SEG
+  single-sourced): a 5-point arc across the cylinder's TOP at
+  `RAIL_R + POLISH_LIFT` (0.055 + 0.004 — the lift single-sourced from
+  polish.js, the radius single-sourced as `RAIL_R` so a re-radius moves
+  steel and polish on one line). The arc frame is world-up projected
+  perpendicular to the rail axis, so the SLOPED rails (drop-in) carry their
+  polish on the side the board actually rides. RGBA vertex colors with the
+  alpha channel IS the polish — the wear layer's own recipe verbatim (unlit
+  `MeshBasicMaterial`, transparent, no depth write, polygonOffset −2/−2,
+  DoubleSide, `renderOrder = 2`), tinted `POLISH_RGB` (0.92/0.95/1.0 — a
+  bright cool white over the 0xb8bec6 base). `refresh` blits the per-rail
+  alphas into each strip's alpha channel; the cabinet only calls it when
+  `polishFromEvents` says the steel changed.
+- **THE FEED.** The cabinet feeds the same fresh-events splice behind the
+  tape's own gate (`!attractMode && screen === 'play'`) — the rival-ghost
+  discipline holds, attract demos and replays never write the steel — with
+  ONE new byte: `rail: sim.grind ? sim.grind.ri : null`, the sim's OWN latch
+  index, never a new sim field. Session-only: `startGame`, `resumeInto` and
+  the harness reset each wipe (`polishReset` + blit) beside their wearReset.
+  Zero new sim state — RUN_V stays 12, no polish vocabulary reaches sim.js,
+  the state hash / replay wire untouched.
+- **One pin grew up.** Slice 170's layer law counted the concrete recipe and
+  the RGBA attribute at exactly one site each; the polish strips share both
+  verbatim (one recipe, two surfaces), so those two pins now count two —
+  a recipe deleted from the wear layer still drops the count and the law
+  still dies. Noted here because it is the first time a slice edited an
+  earlier slice's pin; the edit only acknowledges the shared recipe.
+- **Harness:** the slice-172 block runs the law module under test (the
+  slice-170 pattern) — segment law (latch at t=0.3, ride to 0.7 at 0.2 m
+  ticks: every ring the board passed brightens exactly once, rings before
+  and after stay factory, other rails pristine), saturation (eight rounds
+  over one band land at EXACTLY POLISH_SAT), latch (arm-and-stamp-once,
+  grind:end disarms, null-rail latch refused without crashing), reset
+  (polishReset zeroes EVERY rail and drops the anchor; the return value
+  gates the blit) — plus the cabinet wiring pins (one gated feed riding
+  `sim.grind.ri`, the layer beside the wear layer, THREE wipes), the layer
+  pins (RAIL_R single-source for cylinder AND strip, the lift, POLISH_SEG
+  single-sourced via polishRings, the shared recipe) and the sim
+  discipline (RUN_V 12, no polish vocabulary in sim.js, polish.js imports
+  nothing but the rail table). Four mutants: `polishjump` (drops the ri
+  guard — a line jumps between rails) dies on the segment law, `polishsat`
+  (unsaturates the clamp) on the saturation law, `polishlatch` (lets the
+  latch arm bare — no stamp at grind:start) on the latch law, `polishnoreset`
+  (drops one wipe) on the wiring pin — all four caught, one failure each
+  (polishlatch trips three laws by design: the bare latch also breaks the
+  segment and reset probes).
+
+**Honest gaps left.** The polish is per-ring on the rail's own axis (0.25 m
+cells) and across the top arc only (±32°) — a board that rides the SIDE of a
+rail leaves no mark, and the ring resolution coarsens very long rails into
+visible bands; a texture route would be sharper, and the vertex route was
+chosen because it never clips the cylinder, never uploads, and stays
+pure-Node testable, exactly as for the concrete. Coping stalls and manuals
+do not polish (they touch concrete, not steel — the wear layer already
+remembers them). The ghost's line is unworn on the steel too (the chase is a
+memory, not a rider). The browser proof is the seeded leg: teleport into a
+grind on the plaza rail, ride it to the end, watch the strip brighten under
+the board — then start a new line and watch the steel wipe clean.
