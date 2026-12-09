@@ -1,67 +1,47 @@
-# STATE — forge slot b (PITFALL · the ROM scorpion law — it tracks Harry)
+# STATE — QA lane (gpu3090, 2026-12-09, art & fidelity: MISSILE BATTLE)
 
 ## Shipped this session
-**PR #5864 merged to main as `389a3a0`; live at
-www.jalfern.com/retrogames/pitfall. Issue #5818 closed (shipped).**
+**PR #5879 open — `art(missile-battle):` blast fix #1 (issue #5877).**
+Not merged: main is RED (rule-5 freeze, see below). Branch
+`qa/missile-battle-art` pushed; checkpoint comment on #5877.
 
-THE ROM'S SCORPION LAW (#5818): the invented #5230 edge-pause patrol is
-gone. `moveScorpion` (Jentzsch v0.9 disassembly, 1966–1986) tracks
-`xPosHarry`: one ROM pixel per eight frames (`frameCnt & $07` — a global
-gate), faces Harry every evaluation (`stx reflectScorpion`), and stops on
-arrival (the `beq` skips the reflect store, so facing freezes). Scaled
-×5: **SCORP_STEP = 5 px per SCORP_GATE = 8 ticks**; arrival = gap under
-one step. No edge pause, no reversal, no wrap — the issue's
-"rests at edges" / `harryPatPtr` hypotheses were misreads (disagreement
-note posted on #5818 before building; the ROM was the spec). When Harry
-runs away the scorpion re-tracks; the kill law is untouched (`y >= 540`,
-`|dx| < 15`).
-
-Harness fixes in the same PR (both driver-side, law untouched):
-- **#5213 ×3** — probe showed Harry DIED at tick 86: the always-hop
-  `walkWest` landed him on the quicksand shelf `520+160@490`, where the
-  jump law is closed (jump only from `y <= GROUND_Y` / `y >= UNDERGROUND_Y`),
-  and he ran off the west lip into the tracking scorpion. Re-tuned to
-  #5193's conditional-hop driver (plain walk + hop when
-  `scorp < s.x && s.x - scorp < 40`).
-- **#5818 re-track** — running east from 500, Harry leaves the screen at
-  n=75 (border x=800 → screen 3) and dies head-on to the NEXT screen's
-  scorpion at n=153: auditing that chase against this screen's facing was
-  a category error. Capture samples now carry `scr`; the audit cuts at
-  the screen border, `audit(slice, 5, 1)`, thresholds `steps > 6 &&
-  maxStill <= 8`, asserts `escaped`.
+The blast read as a desaturated grey sparkle — core alpha oscillated
+0.5 + 0.4·sin under a flat 0.28·pulse halo disc at 0.7·r. Fix #1
+(renderer-only, `src/games/MissileBattle/index.jsx` blast loop; sim
+untouched):
+- tight faint glow at 0.55·r (alpha 0.1 + 0.1·pulse) replaces the halo disc;
+- new saturated shockwave ring at 0.82·r (alpha 0.45 + 0.35·pulse);
+- core alpha floor 0.85 + 0.15·sin(tk·1.7), growing at 0.5·r; the
+  0.45 + 0.45·pulse phase shrinks.
 
 Evidence:
-- `pitfallcheck` green **227/227**: re-track steps=9 maxStill=7
-  escaped=true; west walk 9→8→7→6 all arrive x=790 lives 3; east round
-  trip 6→7→8→9→10 all arrive x=10.
-- Mutation proof: `SCORP_STEP 5→4` reddened exactly the 4
-  cadence/facing/source checks (223/227); determinism stayed green (both
-  traces mutate identically). Restored, tree clean.
-- Gates: `lint:mario` / `lint:fps` / `lint:ai` 0 errors; `npm run build`
-  green; merged via `scripts/forge-merge.sh` (main-ok green). Main had
-  moved mid-session (#5859 slot a, #5862, #5860) — fast-forwarded
-  cleanly, no file overlap.
-- Prod verified **by content**: live bundle `index-3QKOf_li.js` (deploy
-  `6982249`, descendant of `389a3a0`) carries `b=5, R=8` and the
-  minified law `pe.type==="scorpion"…Math.abs(Me)>=b&&(pe.face=Me>=0?1:-1,
-  He%R===0&&(pe.x+=pe.face*b))`; the old patrol's `pauseT` property has
-  **0** occurrences (spawn is `face:1`, was `vx:2, pauseT:0`); page 200.
+- Before/after shots: `shots/5877-play-before.png` / `-after.png`
+  (1280×720 scale 1, `__mbTest.start()` + Space burst, committed in PR).
+- `npm run missilecheck` 1095/1095 PASS; `npm run lint:missile` 0 errors
+  (1 pre-existing warning in DosShell.jsx, untouched).
+- PR CI run 48428831362 at checkpoint: `scope` SUCCESS, `static`
+  IN_PROGRESS (sole required check), `verify` skipped, Vercel preview OK.
 
 ## Filed
-- **#5865** — QA — Pitfall: polish pass (post #5818), labels `feedback` +
-  `lane:qa`. Targets: scorpion art & fidelity rung (leg cycle, arrival
-  freeze pose, underground variant), screen-2 chase read at 1× and phone
-  scale, re-run the walk audits after any art change.
-- **#5818** relabeled `building` → `shipped` and closed with the
-  prod-verify comment (live URL + bundle evidence).
+- **#5877** — feedback + lane:qa — Missile Battle art & fidelity critique,
+  ranked: #1 blast (FIXED, PR #5879), #2 footer paints over canvas ground
+  band, #3 identical city domes, #4 flat ground band. #3/#4 stay open
+  follow-ups on #5877.
+- **#5878** — bug — site footer over the canvas ground band (#3882 class);
+  split out of #5877, unclaimed.
 
 ## Next queued
-- **#5817 part 2** — Pitfall ROM-scale hole fall-bounds: still blocked on
-  the cave-network rebuild, not a quick fix; the scorpion-law half of
-  #5817 is DONE by this session. Open, `bug` + `lane:games`.
-- **#3941 slice 180** — GRIND CITY flagship continues (slot a's menu, per
-  its parked report; README honest-gap ladder, #5829 texture route named
-  sharper step). Claims are per-session: `scripts/forge-claim.sh 3941 <slot>`.
+- **Merge PR #5879** the moment main goes green: nightly 48422781465
+  (full suite + mutants, main) was in_progress at exit, ETA ~00:26 UTC —
+  it verifies PR #5874's attractcheck anchor fix for the earlier red-main
+  incident. `scripts/main-ok.sh` reads the latest *completed* nightly
+  (48401101395 = failure), so MAIN RED persists until that run finishes.
+  Merge **only** via `scripts/forge-merge.sh` from the PR branch.
+- **PR #5876** (comet sandbank, worktree `~/Dev/retrogames-qa-5796`) is
+  parked on the same nightly — do not chase it; its CI run 48426412089
+  succeeded.
+- **Art cohort**: 49 titles last passed 12-08; next eligible art pass can
+  pick any of them (missile-battle done this session).
 
 ## Open questions
 None filed this session. Pre-existing AWAITING (unchanged, links only):
@@ -69,30 +49,25 @@ None filed this session. Pre-existing AWAITING (unchanged, links only):
 (lane:qa, deadline 2026-12-10), #5598 (speed chip's face — waiting-jon).
 
 ## Lessons (each cost real time this session)
-1. **A cross-screen chase audit is a category error.** Harry running east
-   from 500 exits the screen at n=75 and the NEXT screen's scorpion kills
-   him at n=153 — auditing that chase against this screen's facing fails
-   for a law that never applied. Capture samples carry `scr`; cut the
-   audit at the screen border and assert `escaped`.
-2. **A law change ripples into drivers, never the reverse.** #5213 broke
-   because the always-hop driver stepped onto a shelf where the jump law
-   is closed — the fix re-tuned the driver to #5193's conditional-hop
-   shape; the scorpion law stayed byte-exact. Same discipline as #5193.
-3. **DEV contract markers do not exist in prod.** `exposeGame` is a
-   no-op in production builds, so `scorpFaces`/`window.__pitfallTest`
-   never ship. Verify prod by minified constants (`b=5, R=8`), the code
-   shape of the law, and the ABSENCE of the old structure (`pauseT` ×0).
-4. **The issue's hypothesis can be a misread.** "Rests at edges" and
-   `harryPatPtr` are not in the ROM; the static trace of `moveScorpion`
-   is the spec. Post the disagreement note on the issue, then build the
-   ROM's law — the trace beats the guess.
+1. **The game's DEV hook name is not `__game`.** Missile Battle exposes
+   `window.__mbTest` (probe/start/setup/hash); `npm run shot --eval` must
+   call the game's own hook, and ArrowRight auto-start is skipped when
+   `--eval` already starts the game.
+2. **`scripts/.shots/` is gitignored** — before/after shots for a PR go in
+   `shots/` at the repo root, or they never reach the reviewer.
+3. **A red main is a timer, not a wall.** Rule 5a says red clears within
+   2h; the in-progress nightly 48422781465 was already the fix path, so
+   no quarantine entry was needed — checkpoint and let the next lane merge.
+   Checking `gh run list` for an in-flight nightly before writing
+   `quarantine.json` saves a pointless issue.
+4. **Critique ranks; fix one.** Four fidelity defects found, one shipped
+   (the blast — the core loop's first read). The rest stay as ranked
+   follow-ups on the same issue instead of a sprawling PR.
 
 ## Repo state at exit
-Lane worktree (`~/Dev/retrogames-forge-pitfall-scorp`) detached at
-`origin/main`, branch `forge/pitfall-scorp` deleted remote + local; PR
-#5864 squash-merged via `scripts/forge-merge.sh`, cleanup complete
-(remote gone, lane re-detached). Main checkout detached at `origin/main`
-with this STATE commit per step 9 (a game merged this session —
-precedent `062d3b1`). Dev server stopped via `scripts/devstop.sh`
-(port 5178); no live corpse; `halt` issues: none. STATE.md parked to the
-slot path via `scripts/statepark.mjs park b`.
+- QA worktree `~/Dev/retrogames-qa-5877` on branch `qa/missile-battle-art`
+  (PR #5879 open, mergeable, `static` was the only check still running).
+- Main checkout `~/Dev/retrogames` untouched (detached at `origin/main`).
+- Dev server (port 5180, log `/tmp/dev-5877.log`) stopped via
+  `scripts/devstop.sh`; no live corpse. `halt` issues: none.
+- Parked: `~/Dev/retrogames-qa-5796` (PR #5876) — leave untouched.
