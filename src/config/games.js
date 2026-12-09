@@ -962,6 +962,10 @@ export const GAMES = [
         // #2876: same bottom-band ownership as ZORK I — the strip and prompt
         // row occupy it, so the fixed watermark opts out.
         footer: 'none',
+        // #5271 (same fix ZORK I carries, sequels in #5822/#5824) — the status
+        // band owns the top strip (room name / Score / Turns); the corner pills
+        // recede to ghosts instead of riding it below the side-rail breakpoint.
+        topHud: true,
         description: 'The Dungeon Master. The final chapter of the Zork trilogy. Prove your worth to become the Dungeon Master.',
         // #3962: the Endless Stair is dark to the south — the lamp is the story's own first move.
         controls: ['Type commands: TAKE LAMP, TURN ON LAMP, GO SOUTH', 'LOOK: Examine surroundings', 'INVENTORY: Check items', 'SAVE / RESTORE: Save and load game']
