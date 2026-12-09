@@ -10173,3 +10173,65 @@ line is deliberately unworn (the chase is a memory, not a rider). The
 browser proof this session is the one-off leg: drop in, grind the plaza
 rail, land hard, bail — watch the concrete darken under the board, then
 start a new line and watch it wipe clean.
+
+----
+## Slice 171 — the finale's face (#5697)
+
+<!-- Numbering seam: this slice was built and numbered "slice 170" on its
+branch; slot A's THE PARK REMEMBERS took the 170 name and merged first
+(#5704), so the rebase renumbered this section to 171. Issue #5697, the PR
+and the checkpoint comments all still say 170 — same work, one name. -->
+
+Slice 169 gave the ladder a trophy in type and sound; this slice gives it a
+FACE — every surface the capstone touches now wears gold, and the two
+harness remainders slice 169 named are closed (browser ladder replay of all
+six rungs; the rung-5 clocked witness as #5680's evidence). Presentation
+only: sim.js is untouched, RUN_V stays 12, and the clock question #5680 owns
+keeps its default (the witness is evidence, never a rule change).
+
+- **THE CEREMONY.** On `stage:<n>:clear` in live play only, the cabinet
+  fires the presentation trio: `burst()` now takes an optional tint (the
+  gold crown wave rides the same pool, default hue byte-identical), a
+  `camCut` spike, letter-glow + card-color heartbeat, and the sun flare.
+  The DOM crown card (`data-q="crown-card"`) titles `RUNG n+1 CLEARED —
+  NAME ✓` and, on the capstone, `★ THE PARK IS YOURS ★` over `THE FINAL
+  CARD IS YOURS · EVERY RUNG CROWNED`, with a second gold wave at
+  crownT ≤ 0.9. Attract and replay stay clean by construction (the card
+  mounts on the clear event of the live run alone).
+- **THE MONUMENT.** `buildCrownMonument()` plants a steel-gold crown over
+  `CROWN_POS` in the park; the cabinet ignites it (lit beam + warm pulse)
+  on the done-bit read at boot and on the first capstone flip — view-side
+  only, the sim never hears about it. Dim before, lit after: the park
+  itself wears the trophy.
+- **THE IDENTITIES.** The lobby's top rung wears a gold `data-q="stage-final"`
+  crown; in play the rung-6 chip gains the 👑 prefix and pure-gold
+  `rgb(255,215,0)` (rungs 1-5 keep their slice-158 face byte-exact);
+  startGame's gold motif answers the attract's crown line.
+- **One pin caught the increment.** The slice-143 import re-anchor wants
+  `TUCK_CARVE } from './art.js'` intact; `buildCrownMonument` had been
+  appended after it. The new name now rides BEFORE the tuck laws — the
+  pin's byte stands and the import reads the same.
+- **Harness — the ladder leg (`grindstagesc.mjs`).** The browser ladder now
+  replays ALL SIX rungs (72 checks): seeded shelf, ArrowUp climb, the
+  lobby line read AFTER the climb, the real Space drop-in, the chip face
+  per rung (👑 + pure gold on 6, cleared-green after), and each rung's
+  close on its REAL gate — seeded via `teleport({chal:2, …})` so the
+  sim's own `chalCheck` closes on the next tick (BASIN railGrab×1, MEGA
+  mega×2, RUSH railGrab×2, OVERTIME mega×3, CARD spotDone). Rung 0's
+  roofMega is a landing-context gate (OBJ_CTX) and `teleport` forces
+  `air=false`, so the rung-0 launch rides the resume wire instead:
+  `snapshot()` → `p.sim` set to the grindcheck SK roof-deck launch →
+  `restore(p)`; real physics apex ≈2.7 m over MEGA_RISE 1.90, the gate
+  closes on the real end-of-land `chalCheck`. Shelf persistence + the
+  done-bit close the leg.
+- **Harness — the rung-5 clocked witness (`grindcheck.mjs`).** A fresh
+  `SK(5)` run: the planner bot (`makeBot`/`botPad`) rides ~10 world
+  seconds of REAL physics — no teleports, real bails if it earns them —
+  then the SK drivers close the card's three gates through the sim's own
+  mechanics (`sentence()`, `flow()`×2, `grab()`×2, `fly()` to the close).
+  The witness names the cost: honest=10.0s spent, left=50.2s at the crown,
+  `stage:5:clear` with `timeLeft > 0`. Both checks run under every mutant
+  (stage 10 red, tour 12 red — the witness's reds are the tour counter
+  reset and the stage pin's ladder stall, by design). Whether a HUMAN can
+  land flow ×2 + grab ×2 + the sentence inside 70s stays #5680's call;
+  the generous line says the card, not the clock, is the difficulty.
