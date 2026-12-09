@@ -2047,6 +2047,14 @@ const PitfallGame = () => {
                         obj.x += obj.vx * paceMul() // #5035 — the trip ramp rolls the logs faster
                         if (obj.x < -20) obj.x = SCREEN_WIDTH + 20
                     }
+                    // #5819 — per-object sound identity: a rolling log rumbles.
+                    // One low thud per full two-frame roll cycle (12 ticks — the
+                    // sprite flips at 6), gated to the near half-screen, so the
+                    // log announces its weight as it comes. Deterministic: the
+                    // beat is the game clock's modulo, never a coin flip.
+                    if (obj.rolling && gameTime % 12 === 0 && Math.abs(player.x - obj.x) < 360) {
+                        audioController.playTone(58, 0.06, 'sine', 0.035)
+                    }
                     // Continuous contact damage like original — drain points while touching
                     if (Math.abs(player.x - obj.x) < 18 &&
                         Math.abs(player.y - GROUND_Y) < 10 && player.state !== 'jump') {
@@ -2069,10 +2077,32 @@ const PitfallGame = () => {
                     }
                 }
 
+                // #5819 — per-object sound identity: the fire crackles. Short
+                // high-cutoff noise pops on a 9-tick beat — deliberately off the
+                // 6-tick flicker, so the crackle never marches with the flame.
+                if (obj.type === 'fire' && gameTime % 9 === 0 && Math.abs(player.x - obj.x) < 360) {
+                    audioController.playFilteredNoise(0.03, 0.016, 2400)
+                }
+                // #5819 — and the cobra hisses on its own beat: a long breath of
+                // noise with a quieter tail a beat later, 1.6s apart, never on
+                // the sprite's 12-tick sway.
+                if (obj.type === 'snake' && gameTime % 96 === 24 && Math.abs(player.x - obj.x) < 360) {
+                    audioController.playFilteredNoise(0.26, 0.026, 3000)
+                    audioController.playFilteredNoise(0.14, 0.012, 2200, 0.22)
+                }
+
                 // UNDERGROUND SCORPIONS
                 if (obj.type === 'scorpion' && obj.underground) {
                     if (player.y >= UNDERGROUND_Y - 10 && Math.abs(player.x - obj.x) < 15) {
                         killPlayer(100)
+                    }
+                    // #5819 — per-object sound identity: the scorpion skitters.
+                    // A dry high tick on each leg flip (the sprite flips at 8),
+                    // only while it moves — the #5230 turnaround pause is
+                    // silence — and only for Harry under the jungle.
+                    if (obj.pauseT === 0 && gameTime % 8 === 0 &&
+                        player.y > UNDERGROUND_Y - 40 && Math.abs(player.x - obj.x) < 320) {
+                        audioController.playTone(2100, 0.012, 'square', 0.011)
                     }
                 }
 
