@@ -106,7 +106,8 @@ if (MUTI > -1 && !MUT) {
         'combnohot', 'tickalways', 'paidpending', 'groanmute157',
         'kissflat', 'kissdeaf', 'holdstale', 'proxmute', 'edgeflat', 'cardblind', 'glowghost',
         'ceildead', 'tierflat', 'pairpeak', 'ceilstale', 'tierzero', 'fracdrift',
-        'kissmono']
+        'kissmono',
+        'fracmissing', 'fracswap', 'fracchain', 'fracdeaf']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18115,6 +18116,50 @@ const WORDS62 = {
         && n160(cabMut160, 's.grindRisk') === 0
         && RUN_V === 12
         && n160(cabMut160, '#6bff5e') === 1)
+}
+
+// ── slice 162 — THE RUNG SPEAKS THE FRACTION (#3941) ─────────────────────
+// slice-160's honest gap #1, still open when slice 161 shipped: the rung
+// reads the seat's ceiling, not the ride's skill — a bal-0.3 hold on the
+// deckedge banks peak 23 against ceiling 90 and pays nothing (correct: the
+// tier is a deep-hold prize), but the rung said nothing about HOW the peak
+// was earned. The cabinet now speaks the pair it already keeps: the money
+// chip's RISK voice names the depth — peakHold159/ceilHold160, the same-tick
+// mirrors of the wire (riskTell / grindRisk), so the fraction is read =
+// commit. It rides its OWN gate, not the chain's: a pure hold pays trickle
+// without naming a trick (sim.js 1379), so chain stays 0 and the chain-gated
+// pill would be mute exactly when the depth matters. Plaza steel can never
+// speak it (grindRisk 0 → no tell → no peak): bare stays bare, byte-exact.
+// The tier rule is untouched — the fraction is the tell, not the law.
+// sim.js stays byte-identical. ──
+{
+    const simRaw162 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw162 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const chip162 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac162 ? ` \\u00b7 ${frac162}` : ''}` : frac162 ? `RISK ${frac162}` : ''"
+    const chip145 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''"
+    const cabMut162 = MUT === 'fracmissing'
+        ? cabRaw162.replace(chip162, () => chip145)
+        : MUT === 'fracswap'
+            ? cabRaw162.replace('`${peakHold159}/${ceilHold160}`', () => '`${ceilHold160}/${peakHold159}`')
+            : MUT === 'fracchain'
+                ? cabRaw162.replace('const frac162 = peakHold159 > 0 && ceilHold160 > 0 ?', () => 'const frac162 = st.chain > 0 && peakHold159 > 0 && ceilHold160 > 0 ?')
+                : MUT === 'fracdeaf'
+                    ? cabRaw162.replace("frac162 ? `RISK ${frac162}` : ''", () => "''")
+                    : cabRaw162
+    const n162 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 162 source and site — THE RUNG SPEAKS THE FRACTION (slice-160\'s honest gap #1): the rung now says HOW the peak was earned. The fraction is ONE declaration off the same-tick pair (`const frac162 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${ceilHold160}` : \'\'` once — the ride\'s earned depth over the seat\'s ceiling, the pair slice 160 already keeps; deckedge bal 0.3 → `23/90`, bal 1.14 → `89/90`, roof → `…/67`); the money chip carries it on its OWN gate, not the chain\'s — the pinned line keeps slice-145\'s RISK ×N.N suffix byte-identical (`st.grindRisk > 0 ? ` RISK \\u00d7` — the regex pin above still reads) and appends ` · frac` inside the chain branch, while the chain-0 branch speaks `RISK frac` instead of silence (a pure hold pays trickle without naming a trick — sim.js 1379 — so chain stays 0 exactly when the deep-hold prize\'s scenario is live); the pair gate carries BOTH mirrors (`peakHold159 > 0 && ceilHold160 > 0` once — plaza steel can never speak it: grindRisk 0 → no tell → no peak, bare `N PTS` stays byte-exact)',
+        n162(cabMut162, "const frac162 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${ceilHold160}` : ''") === 1
+        && n162(cabMut162, chip162) === 1
+        && n162(cabMut162, 'peakHold159 > 0 && ceilHold160 > 0') === 1
+        && /st\.grindRisk > 0 \? ` RISK \\u00d7/.test(cabMut162))
+
+    ok('#3941 slice 162 presentation by construction — the fraction is cabinet-only: sim.js carries no frac162 (the sim keeps authorising the wire — riskTell and grindRisk — the cabinet only starts listening to the pair it already mirrors), the cab writes the sim\'s private NOTHING for the fraction (not one `s.grindRisk` write — the chip reads st. and the pair, never the sim\'s state), the tier rule is untouched (the fraction is the tell, not the law — kissTier160 and both readers keep slice-160/161\'s pins byte-identical), the hold survives the air so the fraction rides the pop too (slice 159\'s clear shape is the only silence), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide',
+        !/frac162/.test(simRaw162)
+        && n162(cabMut162, 's.grindRisk') === 0
+        && n162(cabMut162, 'const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))') === 1
+        && RUN_V === 12
+        && n162(cabMut162, '#6bff5e') === 1)
 }
 
 if (MUT) {

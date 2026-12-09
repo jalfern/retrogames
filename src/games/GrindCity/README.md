@@ -9489,10 +9489,11 @@ over warn, UNDER 66) cashes SILENT; the roof at bal 1.14 (tell 66 = the
 earned tier, α 0.894) cashes with the glow and kisses 1. 9/9 green. The
 full RULES mutant sweep belongs to nightly (slice-142 precedent).
 
-**Honest gaps left.** The rung reads the seat's ceiling, not the ride's
+**Honest gaps left.** ~~The rung reads the seat's ceiling, not the ride's
 skill: a bal-0.3 hold on the deckedge still banks peak 23 against ceiling 90
 and pays nothing — correct (the tier is a deep-hold prize), but the rung
-says nothing about HOW the peak was earned. ~~And the kiss voice is still ONE
+says nothing about HOW the peak was earned.~~ — **closed by slice 162** (the
+rung speaks the fraction; see below). ~~And the kiss voice is still ONE
 tone, not a chord — slice-159's gap #2, untouched here (voice budget per
 frame stays the dare arm's).~~ — **closed by slice 161** (the C7→C8 octave
 stack; see below).
@@ -9539,10 +9540,11 @@ individually: `kissmono`, `kissdeaf`, `kissflat`. `grindkiss` unchanged — 9/9
 green with the chord on. The full RULES mutant sweep belongs to nightly
 (slice-142 precedent).
 
-**Honest gaps left.** The rung reads the seat's ceiling, not the ride's
+**Honest gaps left.** ~~The rung reads the seat's ceiling, not the ride's
 skill (slice-160's gap #1, still open): a bal-0.3 hold banks peak 23 against
 ceiling 90 and pays nothing — correct (the tier is a deep-hold prize), but
-the rung says nothing about HOW the peak was earned. And the edge heat reads
+the rung says nothing about HOW the peak was earned.~~ — **closed by slice
+162** (the rung speaks the fraction; see below). And the edge heat reads
 the LIVE tell, not the banked peak — that one is the chip's contract (it
 warns of the rail in front of you), not a gap.
 
@@ -9551,3 +9553,63 @@ pinned VERBATIM IN TWO law blocks (slice-159 and slice-160) — a voice change
 must ride both amendments in one commit or the suite goes red on the block
 you forgot. And scope any rename to the block, then diff against the base: a
 global slice-number replace is a hazard (slice-159's own lesson).
+
+## Slice 162 — THE RUNG SPEAKS THE FRACTION (#3941 STEER)
+
+Slice-160's honest gap #1, closed: the rung said nothing about HOW the peak
+was earned — a bal-0.3 hold on the deckedge banks peak 23 against ceiling 90
+and pays nothing (correct: the tier is a deep-hold prize), and the screen
+never named the depth. Now the money chip's RISK voice speaks the pair the
+cabinet already keeps. The doctrine holds — sim.js byte-identical,
+cabinet-only, the tier rule untouched, every number the sim's own.
+
+- **THE FRACTION.** `frac162` is ONE declaration off the same-tick pair:
+  `peakHold159/ceilHold160` — the ride's earned depth over the seat's
+  ceiling (the mirrors slice 159/160 already keep: `peakHold159` tracks the
+  wire's `riskTell`, `ceilHold160` the wire's `grindRisk`, written in the
+  SAME tick, cleared on the sim's exact zero shape). Read = commit: deckedge
+  at bal 0.3 reads `23/90`, at bal 1.14 `89/90`; the roof reads `…/67`. The
+  player finally sees the depth the tier will judge.
+- **THE OWN GATE.** The fraction rides its OWN gate (`peakHold159 > 0 &&
+  ceilHold160 > 0`), not the chain's — a pure hold pays trickle without
+  naming a trick (the stall's `chainPts +=` at sim.js 1379 bypasses
+  addTrick), so `chain` stays 0 exactly when the deep-hold prize's scenario
+  is live, and the chain-gated pill would be mute at the one moment the
+  depth matters. The chip speaks two shapes: with a chain, `N PTS RISK ×1.9
+  · 23/90` (slice-145's suffix byte-identical, the fraction appended on the
+  file's own `·` separator); without, `RISK 23/90` instead of silence.
+- **PLAZA STAYS BARE.** Plaza steel can never speak the fraction: grindRisk
+  0 → no tell → no peak → the pair gate never opens. Bare `N PTS` stays
+  byte-exact (slice-145's law), and the chain-0 silence stays for every seat
+  that pays nothing.
+- **THE TIER IS UNTOUCHED.** The fraction is the tell, not the law —
+  `kissTier160` and both readers keep slice-160/161's pins byte-identical.
+  The hold survives the air (slice 159), so the fraction rides the pop too:
+  the banked peak is the number the landing will judge, and the chip keeps
+  speaking it until the sim's exact zero shape clears the pair.
+
+Harness: `grindcheck` grows a slice-162 law block — source-and-site (the
+fraction ONE declaration off the pair, the chip line pinned whole with
+slice-145's RISK ×N.N suffix byte-identical inside it, the pair gate carrying
+BOTH mirrors) + presentation-by-construction (sim.js carries no frac162, the
+cab writes no `s.grindRisk`, kissTier160's pin stands, RUN_V stays 12, the
+hot green stays the flash's) — and 4 mutants each proven red individually:
+`fracmissing` (the chip reverts to slice-145 — the rung silent again),
+`fracswap` (ceiling over peak — the fraction inverts), `fracchain` (the
+fraction gated on the chain — mute on the pure hold, the gap re-opened),
+`fracdeaf` (the chain-0 branch falls silent — the deep-hold scenario mute).
+The full RULES mutant sweep belongs to nightly (slice-142 precedent).
+
+**Honest gaps left.** The fraction names the ceiling, not the rung that
+pays: `kissTier160` is 88/90 × ceiling, so a bal-1.14 deckedge ride reads
+`89/90` while the kiss wants 88 — the last unit is the cap's shadow, and the
+chip does not say which side of the rung the pair sits on. (The tier rule is
+the spec — the gap is the readout, not the law.)
+
+One harness law of this pass, recorded for the next lane: the money chip is
+CHAIN-GATED (`st.chain > 0`), and a pure hold never names a trick — the
+trickle pays `chainPts` directly (sim.js 1379) without addTrick — so any
+voice that must speak during a hold needs its OWN gate, or it is mute
+exactly when the hold is the game. And the chip's DOM text has no QA pin
+(`data-q="pts"` is read by the spark probe, never asserted) — a shape change
+rides the source pins alone.

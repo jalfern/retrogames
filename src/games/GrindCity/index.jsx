@@ -3429,7 +3429,21 @@ const GrindCityGame = () => {
             // byte-exact; the pill IS the premium. (The replay-only gold chip cannot
             // carry it: hud.speed's element mounts on the replay screen alone — the
             // first live leg proved the write path dead in play, honest re-home.)
-            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}` : ''
+            // #3941 slice 162 — THE RUNG SPEAKS THE FRACTION (slice-160's honest gap
+            // #1, still open): a bal-0.3 hold on the deckedge banks peak 23 against
+            // ceiling 90 and pays nothing — correct, the tier is a deep-hold prize —
+            // but the rung said nothing about HOW the peak was earned. The pill now
+            // names the depth: peakHold159/ceilHold160 are the SAME-TICK mirrors of
+            // the wire (riskTell / grindRisk), so the fraction is read = commit. It
+            // rides its OWN gate, not the chain's — a pure hold pays trickle without
+            // naming a trick (sim.js 1379), so chain stays 0 and the chain-gated pill
+            // would be mute exactly when the depth matters. Plaza steel can never
+            // speak it (grindRisk 0 → no tell → no peak): bare stays bare,
+            // byte-exact. The hold survives the air (slice 159), so the fraction
+            // rides the pop too — the banked peak is the number the landing judges.
+            // The tier rule is untouched: the fraction is the tell, not the law.
+            const frac162 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${ceilHold160}` : ''
+            if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac162 ? ` \u00b7 ${frac162}` : ''}` : frac162 ? `RISK ${frac162}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             // #3941 slice 156 — the kick timer decrements with the cabinet's own
             // pdt84 and retires on expiry; the msg tail and the flash suffix
