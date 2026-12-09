@@ -375,11 +375,12 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   corner-blind floor `CORNER_VIO_MIN` separates wired vs full-regression on
   gulch only — 285 — because elsewhere the raise converts violet ambition
   into gold and a blind-only mutant measures HIGHER than wired) and two
-  `--mutate` essays (links-off, corner-blind). Residual: the raise is one
-  flat step (`reachIdx` has no gradient inside the raise), drylake's
+  `--mutate` essays (links-off, corner-blind). Residual: drylake's
   reactive signal rides the gold column (its violet separation is under the
-  noise floor, honestly ungated). The third residual — rival links
-  opportunistic, the field never aiming for x3 — is CLOSED by #5758 below.
+  noise floor, honestly ungated). The flat-step residual (the raise is one
+  flat step, `reachIdx` has no gradient inside the raise) is CLOSED by
+  #5769 below; so is the third residual — rival links opportunistic, the
+  field never aiming for x3 — by #5758 below.
 - **CLOSED by #5758:** the field HUNTS the chain instead of drifting it
   opportunistically (`DRIFT_PLAN` in sim.js): `chainSkill` 0.84 seats the
   hunt between NOVA (0.83) and DUSTY (0.845) — BLAZE + DUSTY chain, the
@@ -397,6 +398,31 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   violet), the corner-blind full-regression floor (`CORNER_VIO_MIN` gulch
   285) and a chainSkill->99 mutant. HD (#5753) imports this sim.js and
   inherits the behaviour change identically.
+- **CLOSED by #5769 (item 3):** the ambition raise grows a gradient INSIDE
+  the raise (`DRIFT_PLAN.reachFrac`/`chargeTarget` in sim.js): the tier
+  space is saturated — `Math.min(2, …)` caps the raise and the #1687 law
+  pins back markers below gold — so any integer step is invisible there;
+  the gradient lives in the CHARGE ambition instead. A sweeper horizon
+  (r < 2600) buys half the climb from the skill base to the raised tier, a
+  hairpin (r < 1500) the full climb, a flat horizon pays the base;
+  `targetIdx`, the #5758 chain cap and the pinned `tIdx` line stay
+  byte-identical. Measured (4 courses x seeds 0/7/9/42): gulch b/v/g
+  337/300/313 -> 382/289/272 (violet 289, above the 285 corner-blind
+  floor), sandbank 439/335/331 -> 410/341/343, corkscomb 500/682/352,
+  drylake 329/248/188 -> 300/243/193; links gulch 445 -> 408, sandbank
+  354 -> 362, corkscomb 628, drylake 342 -> 317; GOLD_GRAD front/back
+  452/320 -> 463/314; spins unchanged (21/96/126/56, all under caps).
+  Gates: eight #5769 pins (sweeper < hairpin ambition, base <= sweeper <=
+  hairpin monotone for every rival, flat horizon pays the base, the #5758
+  chain cap and the #1687 ceiling survive in charge space, `reachFrac`
+  pinned, the brain's hungry line pinned), the #1690 wiring gate's hungry
+  regex re-matched (its pinned `tIdx` line untouched), corner-luck and
+  corner-blind mutants re-matched to the new sim.js. `CORNER_VIO_MIN`
+  stays 285 — wired now measures 289, the full-regression corner-blind
+  mutant measures 268, the separation holds. `--mutate`: every mutant
+  DIED, including corner-blind (gulch violets 268 < 285) and corner-luck
+  (sandbank violet 100 < 285). HD (#5753) imports this sim.js and inherits
+  the gradient identically.
 - **CLOSED by #1696:** the sand REMEMBERS THE RACE — live terrain deformation
   (`SAND` + `markCell/carveWheels/craterAt` in sim.js). Every kart whose centre
   is on sand carves packed-sand ruts at its rear-wheel contacts (roll depth 1,

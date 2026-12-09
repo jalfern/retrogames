@@ -46,6 +46,12 @@ const LINK_MIN = { gulch: 300, sandbank: 240, corkscomb: 480, drylake: 220 }
 // (wired 300 vs the corner-blind full regression's 268; floor 285).
 // sandbank/corkscomb/drylake honestly are NOT gated here — their raise signal
 // rides the gold column (GOLD_GRAD) and the CHAIN_PTS floor instead.
+// #5769 recalibration: the gradient inside the raise (chargeTarget: a sweeper
+// buys half the climb, a hairpin the full one) moved the wired counts to
+// 289/341/682/243 — gulch's violets trade down (short sweepers now pay runts,
+// the point of the gradient), sandbank/corkscomb trade UP. The floor stays
+// 285: the sim is deterministic, so the margin only buys sensitivity, and the
+// full-regression mutant (static target, chaining off) measures far below it.
 const CORNER_VIO_MIN = { gulch: 285 }
 // gold-chasing gradient across the whole pack (accumulated by the per-course
 // audits, judged after the loop): front markers carry the gold-target skill.
@@ -819,7 +825,10 @@ check('#1687: the field drives the ladder on purpose — front markers out-gold 
     const simSrc1690 = readFileSync(SIM, 'utf8')
     check('#1690: brain wires the target to the live brake curvature, not the static skill line',
         /const tIdx = chaining\s*\?\s*Math\.min\(DRIFT_PLAN\.targetIdx\(skill, kmax\), DRIFT_PLAN\.chainTarget\)\s*:\s*DRIFT_PLAN\.targetIdx\(skill, kmax\)/.test(simSrc1690) &&
-        /const hungry = k\.charge < TIERS\[tIdx\]\.t/.test(simSrc1690))
+        // #5769 item 3: the hungry shape evolved — the flat TIERS[tIdx].t
+        // comparison became the gradient charge target, still capped by the
+        // same tIdx (the tIdx line above stays pinned verbatim).
+        /const hungry = k\.charge < DRIFT_PLAN\.chargeTarget\(skill, kmax, tIdx\)/.test(simSrc1690))
     check('#1690: chain breakage is coded at both seams — drained boost and spin reset link+carry',
         /if \(k\.boostT === 0\) \{ k\.boostTier = -1; k\.link = 0; k\.linkCarry = 0 \}/.test(simSrc1690) &&
         /k\.driftT = 0; k\.charge = -1; k\.driftG = 0\n\s*k\.link = 0; k\.linkCarry = 0/.test(simSrc1690))
@@ -846,6 +855,51 @@ check('#1687: the field drives the ladder on purpose — front markers out-gold 
         /if \(!inp\.drift && chaining && onRoad && k\.driftT < DRIFT_PLAN\.hold && k\.charge < TIERS\[0\]\.t\)/.test(simSrc5758))
     check('#5758: the bridge taps the steer the #517 way, phase-locked to driftT',
         /const tap = \(k\.driftT >> 2\) & 1\s+inp\.l = tap === 1\s+inp\.r = tap === 0/.test(simSrc5758))
+}
+
+// #5769 item 3: the raise has a gradient inside it — chargeTarget scales the
+// climb from the skill base to the raised tier by the brake horizon's
+// severity (sweeper half, hairpin full). The tier laws (#1687 ceiling, #5758
+// chain cap) are pinned above and stay untouched; these gates pin the gradient
+// itself, so flattening reachFrac back to a step dies here.
+{
+    const s0 = await loadSim()
+    const { RIVALS, DRIFT_PLAN, TIERS } = s0
+    const capOf = (skill, kAhead) => {
+        const chaining = skill >= DRIFT_PLAN.chainSkill // the gate's stand-in for a live boost
+        const tIdx = DRIFT_PLAN.targetIdx(skill, kAhead)
+        return chaining ? Math.min(tIdx, DRIFT_PLAN.chainTarget) : tIdx
+    }
+    const ambition = (skill, kAhead) => DRIFT_PLAN.chargeTarget(skill, kAhead, capOf(skill, kAhead))
+    // the NON-chaining cap: what a rival aims with no boost live (the chain
+    // cap is a boost-time overlay, gated separately below)
+    const ambitionNC = (skill, kAhead) => DRIFT_PLAN.chargeTarget(skill, kAhead, DRIFT_PLAN.targetIdx(skill, kAhead))
+    check('#5769: the raise is a gradient — a sweeper buys half the climb, a hairpin the full climb',
+        ambition(0.8, 1 / 2000) < ambition(0.8, 1 / 900) && ambition(0.83, 1 / 2000) < ambition(0.83, 1 / 900),
+        `back ${ambition(0.8, 1 / 2000)}/${ambition(0.8, 1 / 900)}, mid ${ambition(0.83, 1 / 2000)}/${ambition(0.83, 1 / 900)}`)
+    check('#5769: ambition is monotone in corner severity — base <= sweeper <= hairpin, every rival',
+        RIVALS.every((r) => {
+            const base = ambitionNC(r.skill, 1 / 5000)
+            const sweep = ambitionNC(r.skill, 1 / 2000)
+            const hair = ambitionNC(r.skill, 1 / 900)
+            return base <= sweep && sweep <= hair && hair <= TIERS[2].t
+        }))
+    check('#5769: a flat horizon pays the skill base (the raise only spends on corners)',
+        RIVALS.every((r) => ambitionNC(r.skill, 1 / 5000) === DRIFT_PLAN.target(r.skill)))
+    check('#5769: the #5758 chain cap survives the gradient — a chaining front marker never aims past violet',
+        ambition(0.86, 1 / 2000) === TIERS[1].t && ambition(0.86, 1 / 900) === TIERS[1].t &&
+        ambition(0.845, 1 / 900) === TIERS[1].t,
+        `BLAZE sweep ${ambition(0.86, 1 / 2000)} / hair ${ambition(0.86, 1 / 900)}`)
+    check('#5769: the gradient never demotes the front — a not-chaining front marker keeps its gold base',
+        ambitionNC(0.86, 1 / 2000) === TIERS[2].t && ambitionNC(0.845, 1 / 900) === TIERS[2].t)
+    check('#5769: the #1687 law survives in charge space — a blue-base skill never climbs past violet',
+        DRIFT_PLAN.chargeTarget(0.79, 1 / 900, DRIFT_PLAN.targetIdx(0.79, 1 / 900)) === TIERS[1].t &&
+        DRIFT_PLAN.chargeTarget(0.7, 1 / 900, DRIFT_PLAN.targetIdx(0.7, 1 / 900)) === TIERS[1].t)
+    const simSrc5769 = readFileSync(SIM, 'utf8')
+    check('#5769: reachFrac is the half/full step it claims (a flat-step mutant fails here)',
+        DRIFT_PLAN.reachFrac(1 / 2000) === 0.5 && DRIFT_PLAN.reachFrac(1 / 900) === 1)
+    check('#5769: brain spends the gradient, capped by tIdx (source pin)',
+        /const hungry = k\.charge < DRIFT_PLAN\.chargeTarget\(skill, kmax, tIdx\)/.test(simSrc5769))
 }
 
 console.log('— the course pack (#493) —')
@@ -2335,7 +2389,10 @@ if (process.argv.includes('--mutate')) {
             const tIdx = chaining
                 ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
                 : DRIFT_PLAN.targetIdx(skill, kmax)
-            const hungry = k.charge < TIERS[tIdx].t
+            // #5769 item 3: the ambition is a CHARGE target with the raise's
+            // gradient inside it (sweeper half-climb, hairpin full climb),
+            // capped by tIdx exactly as the flat TIERS[tIdx].t comparison was.
+            const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
             inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
             // #5758: never dump a small charge while chaining — hold the runt
@@ -2436,7 +2493,10 @@ if (process.argv.includes('--mutate')) {
             const tIdx = chaining
                 ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
                 : DRIFT_PLAN.targetIdx(skill, kmax)
-            const hungry = k.charge < TIERS[tIdx].t`,
+            // #5769 item 3: the ambition is a CHARGE target with the raise's
+            // gradient inside it (sweeper half-climb, hairpin full climb),
+            // capped by tIdx exactly as the flat TIERS[tIdx].t comparison was.
+            const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)`,
             `            const chaining = false
             const hungry = k.charge < DRIFT_PLAN.target(skill)`)
         check('#1690/#5758 corner-blind mutant applied (replace-string matches sim.js)', cornerBlindMut !== simSrcL)
