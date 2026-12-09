@@ -636,10 +636,10 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
             {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
+              <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
                 {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                     the card fills its void instead of reading as a card on black. */}
-                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
                   {bootDust.map((d, i) => (
                     <span
                       key={i}
@@ -662,6 +662,10 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     />
                   ))}
                 </div>
+                {/* Contents ride above the dust — a speck must never glow over
+                    the title or the legend (#5500-ish polish). The inner wrapper
+                    keeps the exact same centered column, so layout is untouched. */}
+                <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#c2b593', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                 <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -694,6 +698,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     ))}
                   </div>
                 )}
+                </div>
               </div>
             )}
 
