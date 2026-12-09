@@ -579,23 +579,41 @@ const PitfallGame = () => {
                 " llllllkll ",
                 "  lllllll  "
             ],
+            // #5865 — the ROM's scorpion is a side-view arachnid: pincer
+            // forward, tail arcing over the back with a hooked stinger. The
+            // old symmetric prongs read as a fox's ears; this silhouette
+            // carries the creature. Dark-end palette so the cave dim (0.35)
+            // leaves a chitin mass, not a ghost: l tail and pincers (the lit
+            // edge), n carapace and vesicle, b stinger tip and legs. The two
+            // run frames shuffle three legs
+            // on the SCORP_GATE cadence; scorpion_stop plants them, stinger
+            // held level, on arrival.
             scorpion: [
-                "hh          hh ",
-                "hhh        hhh ",
-                " hhh      hhh  ",
-                "  hhhhhhhhhh   ",
-                " hhhhhhhhhhhhh ",
-                "  hh hh hh h   ",
-                "  h  h  h  h   "
+                "  llll        ",
+                " ll   nn      ",
+                "l       b lll ",
+                "lnlnlnlnlnnn  ",
+                "nnnnnnnnnn lll",
+                "  b  b  b     ",
+                " b  b  b      "
             ],
             scorpion_1: [
-                " hh         hh ",
-                " hhh       hhh ",
-                "  hhh     hhh  ",
-                "  hhhhhhhhhh   ",
-                " hhhhhhhhhhhhh ",
-                "   h hh hh h   ",
-                "  h  h  h  h   "
+                "  llll        ",
+                " ll   nn      ",
+                "l       b lll ",
+                "lnlnlnlnlnnn  ",
+                "nnnnnnnnnn lll",
+                "   b  b  b    ",
+                "  b  b  b     "
+            ],
+            scorpion_stop: [
+                "  llll        ",
+                " ll   nnb     ",
+                "l         lll ",
+                "lnlnlnlnlnnn  ",
+                "nnnnnnnnnn lll",
+                "  b  b  b     ",
+                "  b  b  b     "
             ],
             snake: [
                 "    rr      ",
@@ -3128,10 +3146,18 @@ const PitfallGame = () => {
                     const snakeFrame = Math.floor(gameTime / 12) % 2 === 0 ? 'snake' : 'snake_1'
                     drawSprite(ctx, snakeFrame, obj.x - 16, GROUND_Y - 30, 3)
                 }
-                // Scorpion — underground only
+                // Scorpion — underground only. #5865: the leg cycle runs only
+                // while it actually tracks (the moveScorpion law's own gap
+                // test, SCORP_STEP) and plants on arrival — the visual half of
+                // the ROM's `beq` on a zero difference. Cave dim 0.35, the
+                // shade the cave crocs ride (#4936): the pool's shadow, not
+                // the jungle's sun.
                 if (obj.type === 'scorpion' && obj.underground) {
-                    const scorpFrame = Math.floor(gameTime / 8) % 2 === 0 ? 'scorpion' : 'scorpion_1'
-                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0)
+                    const tracking = Math.abs(player.x - obj.x) >= SCORP_STEP
+                    const scorpFrame = !tracking
+                        ? 'scorpion_stop'
+                        : (Math.floor(gameTime / SCORP_GATE) % 2 === 0 ? 'scorpion' : 'scorpion_1')
+                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0, 0.35)
                 }
                 // #5230 item 6 — the cave token, drawn in code: no sprite. This
                 // stone is ours, cut from three slabs — crown, body, keel — in
