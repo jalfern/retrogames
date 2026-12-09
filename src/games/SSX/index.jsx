@@ -74,16 +74,19 @@ const SSXGame = () => {
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(START_VISTA.fov, 1, 0.1, 900)
         scene.add(camera)
-        // #986: the sun is a real shadow caster. A tight ortho box (±16 m) rides
-        // with the pack each frame so 1024 texels stay legible across the whole
-        // 500 m mountain; near/far bracket the light's ~189 m standoff.
+        // #986: the sun is a real shadow caster. The ortho box rides with the
+        // pack each frame; #5746 widened it ±16 → ±26 m so trees/rocks/fences
+        // near the run actually land in the shadow map (the old box rarely
+        // contained a prop caster, so the snow read as flat paper). 1024 texels
+        // still stay legible across the 500 m mountain; near/far bracket the
+        // light's ~189 m standoff.
         const sun = new THREE.DirectionalLight(0xffffff, 1.6)
         sun.position.set(-80, 160, 60)
         sun.castShadow = true
         sun.shadow.mapSize.set(LITE ? 512 : 1024, LITE ? 512 : 1024)
         sun.shadow.bias = -0.0007
         const sunBox = sun.shadow.camera
-        sunBox.left = -16; sunBox.right = 16; sunBox.top = 16; sunBox.bottom = -16
+        sunBox.left = -26; sunBox.right = 26; sunBox.top = 26; sunBox.bottom = -26
         sunBox.near = 60; sunBox.far = 320
         scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x9aa2b4, 0.95))
         scene.add(sun.target)
