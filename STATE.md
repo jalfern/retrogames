@@ -1,76 +1,77 @@
-# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 172 "THE STEEL REMEMBERS" — #3941 stage shipped)
+# STATE — Slot B — 2026-12-09 (GRIND CITY: polish round 4 — #5714 shipped, the capstone wears its trophy)
 
-## Slot A — slice 172 "THE STEEL REMEMBERS" (#3941, shipped)
+## Slot B — polish round 4 (#5714, shipped)
 
-**TARGET was #3941** (warden-assigned flagship steer, `forge-claim.sh 3941 a`
-answered "already yours: resume it"). One increment on
-`forge/grind-railpolish` (09159f2), PR #5723 → `2322593`, prod-verified (the
-deployed GrindCity chunk carries `polishProbe` + the polish wiring). Design
-posted on the issue before building (comment 7545641139). **Presentation of
-memory only — zero new sim state, RUN_V stays 12, replay wire untouched; the
-sim keeps owning the world.**
+**TARGET was #5714** (warden-assigned QA pass, claimed via
+`forge-claim.sh 5714 b`). Two increments on `forge/grind-face-r4`
+(993dc5d leg + c2bfe49 game code), PR #5726 → `fd06b39`, prod-verified
+(the deployed GrindCity chunk carries `w-max max-w-[94vw]` + `max-w-[48vw]`).
+**View-side only where it matters: the ceremony camera answer never touches
+the sim; `sim.js`/`park.js` untouched; the gate laws and card text are the
+ladder leg's, unchanged.**
 
-**What the steel got:** slice 170's own honest gap, named and closed —
-"wear does not carry onto the rails themselves". `polish.js` (new pure
-module, wear.js's sibling): one alpha ring per 0.25 m (`POLISH_SEG`) per
-RAILS entry, a pass stamps `POLISH_A` 0.20 saturating at exactly
-`POLISH_SAT` 0.9, lines paint as SEGMENTS at the board's stride
-(`grind:start` arms + stamps its ring once, `grind:end` disarms, a stale
-anchor re-anchors and never jumps), the ring is the ground wear's own
-`railClosest` projection — painted == ridden on the steel too.
-`art.buildPolishLayers`: one strip per rail hugging the cylinder top (5-point
-arc ±32°, `RAIL_R + POLISH_LIFT`, world-up projected perpendicular so the
-sloped rails carry polish where the board rides), the wear layer's own unlit
-vertex-alpha recipe verbatim. Cabinet: one new gated feed byte
-(`rail: sim.grind ? sim.grind.ri : null` — the sim's OWN latch index), three
-wipes beside the wear wipes, `polishProbe` DEV hook. Rail cylinders stay
-byte-identical; alpha 0 = invisible steel.
+**What the round proved, then fixed.** The sightline question was never
+orbit-only: `monumentProbe()` (NDC projection of the crown + beam-mid through
+the live lens, raycast first-hit classified crown/beam/occluder) shows the
+monument framed on every rung's honest coast approach at both viewports
+(d≈28 m). But the capstone CEREMONY framed nothing — the rider passes the
+monument at the clear tick (d=5.7 m, behind the lens) and the chase camera
+rides away from the lit trophy for all 5.2 s. The capstone now owns the lens
+as its own branch of the camera chain: it stands off the monument on the
+rider's bearing and holds the lit crown centre-frame while the card reads
+over it, then hands the rail back. An appendage lost the fight first (the
+chase lerp out-eased it); a branch owns pos+look the way the crane does.
+Free-cam orbit and the tour crane still win the chain. Mid-rung crowns keep
+the chase — their card names the rung and the monument is dim steel until the
+ladder is done.
+
+**The phone face at the bar.** The crown card clipped at 390px on all six
+rungs (titles 404–584px vs 342px). Root cause underneath the clipping: an
+abs box with `left-1/2` and no `right` shrink-wraps from the LEFT offset —
+195px of room, not the `max-w` cap — so `max-w-[94vw]` alone changed nothing.
+`w-max` restores the intended cap; titles wrap at the em-dash, the capstone
+stays one line; desktop (`sm:text-3xl`/nowrap) untouched. The stage chip
+truncated on rungs 5–6 (`STAGE 5/6 · OVERTIME` = 164px vs the 148px 38vw
+cap): 38vw → 48vw, the sibling chips' own grammar; nothing sits left of the
+chip's band at 76px.
 
 ### The harness
 
-- **grindcheck slice-172 block:** segment / saturation / latch / reset laws
-  against the real module + cabinet wiring pins (one gated feed on
-  `sim.grind.ri`, three wipes, layer beside the wear layer) + layer pins
-  (RAIL_R, POLISH_LIFT, POLISH_SEG all single-sourced) + sim discipline.
-  ALL GREEN. Four mutants, each caught on its intended law: `polishjump`
-  (segment), `polishsat` (saturation), `polishlatch` (latch; trips three by
-  design), `polishnoreset` (wiring pin).
-- **One pin grew up, noted not hidden:** slice 170's layer law counted the
-  concrete recipe + RGBA attribute at one site each; the polish strips share
-  both verbatim, so those pins now count two — a recipe deleted from the wear
-  layer still drops the count and the law still dies. First time a slice
-  edits an earlier slice's pin; README slice-172 section and the PR say the
-  same.
-- **Browser proof (one-off leg, 6/6):** attract boots pristine steel (the
-  gate never writes there), startGame rides clean, a seeded plaza-rail grind
-  (teleport into the sim's own latch) paints 49 rings at exactly 0.2, a
-  second pass deepens the same rings to 0.4, a new line wipes to 0, zero
-  page errors. Shots: /tmp/forge/grindpolish-a.png (ridden, bright) /
-  -b.png (wiped, factory).
-- **Gates:** eslint clean on all changed files; lint:mario / lint:fps /
-  lint:ai 0 errors (pre-existing warnings only); `npm run build` ✓.
+- **`scripts/grindface4.mjs`** (new leg, npm alias): two viewport passes
+  (390×844 touch — VirtualControls up — and 1280×720, deviceScaleFactor 1) ×
+  six rungs replayed like the ladder: chip truncation, card fit/legibility,
+  25-sample coast sightline, real-gate clear probe, capstone ignite + the
+  second gold wave (~4.3 s), page errors. **78/78.** Screenshots in
+  /tmp/forge/grindface4/ for the ART.md compare.
+- **The ladder stays green:** `grindstagesc` **72/72** — the camera answer
+  and the CSS changed no rule and no text.
+- **Gates:** eslint clean; lint:mario / lint:fps / lint:ai 0 errors
+  (pre-existing warnings only); `npm run build` ✓.
 
 ### What's playable now
 
-`/retrogames/grind-city` — grind any rail and the steel brightens where the
-board passed (0.2 a pass toward a 0.9 mirror); ride it twice and the same
-stretch deepens; start a new line and the steel wipes with the park.
+`/retrogames/grind-city` — crown the top rung and the park answers with its
+FACE from the play camera: the lens leaves the chase, holds the lit crown
+centre-frame with its beam down to the deck while ★ THE PARK IS YOURS ★ reads
+over it, then gives the rail back. The ceremony card and the rung-6 👑 chip
+fit a phone at the bar; every rung's crown card wraps instead of clipping.
 
 ### Next queued game
 
-**#3941 stays OPEN** (multi-stage flagship, `building,lane:games`) — the
-next session's goal is its next stage. Candidates the slice named as honest
-gaps: side-riding leaves no mark (top-arc only, ±32°), 0.25 m ring
-resolution bands long rails, coping stalls / manuals don't polish (they touch
-concrete — the wear layer remembers them). Pick one with a design comment on
-the issue before building; warden assignment outranks if it lands.
-Polish round 4 (#5714) belongs to the QA lane — do not claim it here.
+Warden assignment, else the feedback ladder. QA's next job is filed:
+[#5730](https://github.com/jalfern/retrogames/issues/5730) — the play-side
+msg banner crosses the letters/objective column at 390px (pre-existing,
+spotted in this pass's ceremony screenshots; not in #5714's scope).
+[#3941](https://github.com/jalfern/retrogames/issues/3941) stays OPEN
+(`building,lane:games`) — its next stage is the games lane's; slice 172's
+honest gaps (side-riding marks, ring resolution, coping polish) are the
+candidates it named.
 
 ### Open questions (links only — #605)
 
 - [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6
   capstone clock: keep the 70 s descent or bookend? (lane:games, AWAITING,
-  default = keep)
+  default = keep; slice 171's witness is its evidence)
 - [#5602](https://github.com/jalfern/retrogames/issues/5602) /
   [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
   live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10).
