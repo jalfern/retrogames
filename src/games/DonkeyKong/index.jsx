@@ -493,42 +493,70 @@ const DonkeyKongGame = () => {
             const dkAnimFrame = Math.floor(gs.tickN / 16) % 2 // chest-beat cadence
             const s = 1 // pixel scale
 
-            ctx.fillStyle = '#c84c0c' // brown
-            // Body
-            ctx.fillRect(dkX + 4*s, dkY + 8*s, 20*s, 12*s)
-            // Head
-            ctx.fillRect(dkX + 6*s, dkY, 16*s, 10*s)
-            // Brow
-            ctx.fillStyle = '#000000'
-            ctx.fillRect(dkX + 8*s, dkY + 2*s, 12*s, 2*s)
-            // Face
-            ctx.fillStyle = '#e8a060'
-            ctx.fillRect(dkX + 8*s, dkY + 4*s, 12*s, 5*s)
-            // Eyes
-            ctx.fillStyle = '#ffffff'
-            ctx.fillRect(dkX + 10*s, dkY + 4*s, 3*s, 2*s)
-            ctx.fillRect(dkX + 16*s, dkY + 4*s, 3*s, 2*s)
-            ctx.fillStyle = '#000000'
-            ctx.fillRect(dkX + 11*s, dkY + 4*s, 1.5*s, 2*s)
-            ctx.fillRect(dkX + 17*s, dkY + 4*s, 1.5*s, 2*s)
-            // Mouth
-            ctx.fillStyle = '#000000'
-            ctx.fillRect(dkX + 12*s, dkY + 7*s, 6*s, 1.5*s)
+            // #5649 art pass — DK was a flat fill: era shading gives him a 1px
+            // dark outline, two-tone fur (lit crown/near flank, deep belly/far
+            // flank) and a tan chest. Every rectangle below sits on the same
+            // anchors the sim poses read (#3598 drop, #3796 grab) — geometry
+            // unchanged, only tone.
+            const box = (x, y, w, h, c) => {
+                ctx.fillStyle = c
+                ctx.fillRect(dkX + x * s, dkY + y * s, w * s, h * s)
+            }
+            const OUT = '#401404'   // near-black outline
+            const FUR = '#c84c0c'   // ape fur (base, unchanged)
+            const FUR_L = '#e07030' // lit crown + near flank
+            const FUR_D = '#8a3208' // belly shade + far flank
+            const SKIN = '#e8a060'  // chest + fists
 
-            ctx.fillStyle = '#c84c0c'
-            // Arms
+            // Outlined silhouette: head, torso, legs — each with a 1px halo.
+            box(5, -1, 18, 12, OUT)
+            box(3, 7, 22, 14, OUT)
+            box(5, 19, 8, 8, OUT)
+            box(15, 19, 8, 8, OUT)
+            // Torso + head
+            box(4, 8, 20, 12, FUR)
+            box(6, 0, 16, 10, FUR)
+            // Two-tone fur: crown light, near flank light, belly + far flank deep
+            box(6, 0, 16, 2, FUR_L)
+            box(4, 8, 3, 10, FUR_L)
+            box(4, 17, 20, 3, FUR_D)
+            box(21, 8, 3, 9, FUR_D)
+            // Tan chest with a lit upper edge
+            box(9, 10, 10, 6, SKIN)
+            box(9, 10, 10, 1, '#f0b878')
+            // Brow
+            box(8, 2, 12, 2, '#000000')
+            // Face
+            box(8, 4, 12, 5, SKIN)
+            // Eyes
+            box(10, 4, 3, 2, '#ffffff')
+            box(16, 4, 3, 2, '#ffffff')
+            box(11, 4, 1.5, 2, '#000000')
+            box(17, 4, 1.5, 2, '#000000')
+            // Nostrils + mouth
+            box(11, 6, 1, 1, OUT)
+            box(14, 6, 1, 1, OUT)
+            box(12, 7, 6, 1.5, '#000000')
+
+            // Arms: fur with an outlined edge, tan fists.
+            const arm = (x, y, w, h, fx, fy, fw, fh) => {
+                box(x - 1, y - 1, w + 2, h + 2, OUT)
+                box(fx - 1, fy - 1, fw + 2, fh + 2, OUT)
+                box(x, y, w, h, FUR)
+                box(fx, fy, fw, fh, SKIN)
+            }
             if (gs.dkThrowing) {
                 // Throwing pose: arms forward
-                ctx.fillRect(dkX + 22*s, dkY + 8*s, 6*s, 4*s)
-                ctx.fillRect(dkX - 2*s, dkY + 10*s, 6*s, 4*s)
+                arm(22, 8, 6, 4, 27, 8, 3, 4)
+                arm(-2, 10, 6, 4, -4, 10, 3, 4)
             } else if (dkAnimFrame === 0) {
                 // Beat chest pose 1
-                ctx.fillRect(dkX - 2*s, dkY + 8*s, 6*s, 4*s)
-                ctx.fillRect(dkX + 24*s, dkY + 8*s, 6*s, 4*s)
+                arm(-2, 8, 6, 4, -4, 8, 3, 4)
+                arm(24, 8, 6, 4, 28, 8, 3, 4)
             } else {
                 // Beat chest pose 2
-                ctx.fillRect(dkX, dkY + 6*s, 4*s, 6*s)
-                ctx.fillRect(dkX + 22*s, dkY + 6*s, 4*s, 6*s)
+                arm(0, 6, 4, 6, 0, 11, 4, 3)
+                arm(22, 6, 4, 6, 22, 11, 4, 3)
             }
             // #3796 — the grab: when the fuse hits zero the ape's arm REACHES
             // across and the hand closes (captureScene drives it; the old pose
@@ -537,15 +565,16 @@ const DonkeyKongGame = () => {
                 const sc = captureScene(gs.captureTimer)
                 if (sc) {
                     const reach = Math.round(sc.arm * 30)
-                    ctx.fillStyle = '#c84c0c'
-                    ctx.fillRect(dkX + 22, dkY + 8, reach, 4)
-                    ctx.fillStyle = '#8a3208'
-                    ctx.fillRect(dkX + 22 + reach - 3, dkY + 7, 4, 6)
+                    box(21, 6, reach + 3, 9, OUT)
+                    box(22, 8, reach, 4, FUR)
+                    box(22 + reach - 3, 7, 4, 6, FUR_D)
                 }
             }
-            // Legs
-            ctx.fillRect(dkX + 6*s, dkY + 20*s, 6*s, 6*s)
-            ctx.fillRect(dkX + 16*s, dkY + 20*s, 6*s, 6*s)
+            // Legs + foot shade
+            box(6, 20, 6, 6, FUR)
+            box(16, 20, 6, 6, FUR)
+            box(6, 24, 6, 2, FUR_D)
+            box(16, 24, 6, 2, FUR_D)
         }
 
         const drawPauline = () => {
@@ -568,23 +597,61 @@ const DonkeyKongGame = () => {
             const scene = captureScene(gs.captureTimer)
             const gx = scene ? scene.px : px
             const gy = scene ? scene.py : py
-            // Dress (pink)
-            ctx.fillStyle = '#ff88aa'
+            // #5649 art pass — she was a flat pink triangle with pink hair:
+            // outlined silhouette, two-tone dress with a lit hem, dark hair
+            // framing the face, skin arms — one raised while she calls HELP.
+            const calling = gs.tickN % 60 < 40 && gs.collapse === 0 && !scene
+            const DRESS = '#ff88aa'
+            const DRESS_D = '#c85078'
+            const DRESS_L = '#ffb8cc'
+            const HAIR = '#3a1c08'
+            const SKIN = '#e8a060'
+            // Outlined silhouette: dress grown 1px + head/hair halo.
+            ctx.fillStyle = '#401020'
+            ctx.beginPath()
+            ctx.moveTo(gx - 1, gy + 17)
+            ctx.lineTo(gx + 4, gy + 5)
+            ctx.lineTo(gx + 9, gy + 17)
+            ctx.fill()
+            ctx.fillRect(gx + 1, gy - 3, 6, 9)
+            // Dress: base, shaded half, bright hem.
+            ctx.fillStyle = DRESS
             ctx.beginPath()
             ctx.moveTo(gx, gy + 16)
             ctx.lineTo(gx + 4, gy + 6)
             ctx.lineTo(gx + 8, gy + 16)
             ctx.fill()
-            // Head
-            ctx.fillStyle = '#e8a060'
+            ctx.fillStyle = DRESS_D
+            ctx.beginPath()
+            ctx.moveTo(gx + 4, gy + 6)
+            ctx.lineTo(gx + 8, gy + 16)
+            ctx.lineTo(gx + 4, gy + 16)
+            ctx.fill()
+            ctx.fillStyle = DRESS_L
+            ctx.fillRect(gx, gy + 15, 8, 1)
+            // Arms at her sides.
+            ctx.fillStyle = SKIN
+            ctx.fillRect(gx + 1, gy + 8, 1, 4)
+            ctx.fillRect(gx + 6, gy + 8, 1, 4)
+            // Hair: dark cap + locks framing the face.
+            ctx.fillStyle = HAIR
+            ctx.fillRect(gx + 1, gy - 2, 6, 3)
+            ctx.fillRect(gx + 1, gy + 1, 1, 5)
+            ctx.fillRect(gx + 6, gy + 1, 1, 5)
+            // Face + eye.
+            ctx.fillStyle = SKIN
             ctx.fillRect(gx + 2, gy, 4, 5)
-            // Hair
-            ctx.fillStyle = '#ff88aa'
-            ctx.fillRect(gx + 1, gy - 1, 6, 2)
+            ctx.fillStyle = '#401020'
+            ctx.fillRect(gx + 4, gy + 2, 1, 1)
+            // One arm raised while she calls for help.
+            if (calling) {
+                ctx.fillStyle = SKIN
+                ctx.fillRect(gx + 6, gy + 3, 1, 5)
+            }
             // HELP text — she stops calling once the tower itself is answering
             // (#3786: or once the counter has paid — the arm being out is the
             // #3796 "he has her" cue that cuts the call off).
-            if (gs.tickN % 60 < 40 && gs.collapse === 0 && !scene) {
+            if (calling) {
                 ctx.fillStyle = '#ffffff'
                 ctx.font = '5px monospace'
                 ctx.textAlign = 'center'
