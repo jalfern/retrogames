@@ -1325,6 +1325,28 @@ export function crouchPose(low) {
     return { crouch: CROUCH_POSE * k, lean: CROUCH_TORSO * k, arm: -CROUCH_ARM * k, pinch: -CROUCH_PINCH * k }
 }
 
+// ── #5655 slice 166 — THE OTHER HALF OF THE PAIR: an aero tuck nobody asked
+// for, and arms that open to hold balance when the roll is slow or leaning
+// hard. Slice 139's long crouch is the PLAYER's verb; this is the rider's
+// own grammar — fast and straight on the ground folds into the same aero
+// silhouette without the ↓ commit, and a slow roll or a hard carve opens
+// the arms instead of holding them at cruise. tuckA 0 = byte-exact pre-166.
+export const TUCK_V0 = 7.0     // m/s: below this the tuck gate is closed
+export const TUCK_V1 = 10.5    // m/s: full tuck a breath under the ceiling
+export const TUCK_CARVE = 0.5  // |carve| that frees the tuck (leaning isn't cruising)
+export const TUCK_ARM = 0.5    // spread cut at full auto-tuck
+export const BAL_OPEN = 0.55   // spread added at a standing-still roll
+export const BAL_CARVE = 0.3   // spread added at a hard lean
+export const BAL_V = 3.2       // m/s: below this, balance opens the arms
+export const BAL_CARVE_V = 0.45
+// pure: the balance spread the grounded pose opens with (speed + carve in,
+// spread out — the pose folds it into armOut).
+export function balanceOpen(speed, carve) {
+    const slow = Math.max(0, Math.min(1, (BAL_V - speed) / BAL_V))
+    const lean = Math.max(0, Math.min(1, Math.abs(carve) / BAL_CARVE_V))
+    return slow * BAL_OPEN + lean * BAL_CARVE
+}
+
 /** Pose the rig for the sim state (call every rendered frame). `carve` is
  *  the world-ticked lean the cabinet stepped in simTick (#3941 slice 115) —
  *  a forwarded presentation value like sq/push, never a wall-clock surprise.
@@ -1333,7 +1355,7 @@ export function crouchPose(low) {
  *  countdown wreckBoard rides beside the channel — 0 keeps every old pose
  *  byte-exact. `nose` (#5037) is nollieNose's flip progress while the air
  *  carries the nollie stamp — 0 keeps every old pose byte-exact. */
-export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0) {
+export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0) {
     const { g, deck, legs, arms, torso, head, capTop, brim } = rig
     g.position.set(s.x, s.y + 0.12, s.z)
     g.rotation.y = -s.heading
@@ -1442,6 +1464,15 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
         g.position.y = s.y + 0.3 + Math.abs(Math.sin(t * 6)) * bob
         armOut = 1.5
     } else g.rotation.x = 0
+    // #5655 slice 166 — THE PAIR, grounded only: fast + straight folds the
+    // aero silhouette in without the player's verb (ca rides crouchPose's
+    // own law so the two tucks can never disagree), and a slow roll or a
+    // hard carve opens the arms for balance instead of holding cruise.
+    // Every channel dies with tuckA/speed gates → 0 keeps the pre-166 pose.
+    const groundedPose = !s.air && !s.grind && !s.manual && !s.stall && s.phase !== 'tumble'
+    const ca = tuckA > 0 && groundedPose ? crouchPose(tuckA * 0.7) : null
+    if (groundedPose) armOut += balanceOpen(s.speed || 0, carve) - (ca ? TUCK_ARM * tuckA : 0)
+    if (ca) lean += ca.lean
     // CARVE LEAN (slice 115): the cabinet stepped this on the world clock;
     // render it into the group tilt. Manual-180, stall and tumble write
     // g.rotation.z themselves and keep the axis verbatim.
@@ -1476,7 +1507,10 @@ export function poseSkater(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wS
     // slice 139: committed low, both arms sweep back together and the elbows
     // come in — one symmetric pair, so the silhouette never reads as a grab.
     if (cp && s.phase !== 'tumble') { rx[0] += cp.arm; rx[1] += cp.arm; rz[0] += cp.pinch; rz[1] += cp.pinch }
-    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0) + (cp ? cp.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them; slice 139 the crouch folds deeper
+    // #5655 slice 166: the auto-tuck rides the SAME symmetric pair law —
+    // arms sweep back and elbows in, never read as a grab.
+    if (ca && s.phase !== 'tumble') { rx[0] += ca.arm; rx[1] += ca.arm; rz[0] += ca.pinch; rz[1] += ca.pinch }
+    const c = s.phase === 'tumble' ? 0.2 : crouch + tuck + (np ? np.crouch : 0) + (cp ? cp.crouch : 0) + (ca ? ca.crouch : 0)   // grabs and flips lift the knees (slice 10); #5037 the nollie compresses them; slice 139 the crouch folds deeper; slice 166 the auto-tuck folds too
     const T = [deckTilt, deckRoll, c, lean, rx[0], rx[1], rz[0], rz[1], py[0], py[1]]
     const key = poseKeyOf(s)
     let pw = rig.pw
