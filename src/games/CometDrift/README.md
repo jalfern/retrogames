@@ -1,4 +1,4 @@
-# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857)
+# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857, chain hunt #5758)
 
 Original arcade kart racer. Course pack: SUNSET GULCH (dusk canyon),
 SANDBANK SPEED BOWL (noon, Daytona road-course spirit), CORKSCOMB DUNES
@@ -371,13 +371,32 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   #1687 gradient law rides that, measured front/back 1.48). The certified
   `decide()` branch keeps its own hold rule (static gate pinning unchanged).
   Gates: the rail rig (both banks, x1..x3, cap lift, drain/dump breaks),
-  per-course race floors (`LINK_MIN`, `CORNER_VIO_MIN` separates wired vs
-  static on gulch/sandbank/corkscomb) and two `--mutate` essays
-  (links-off, corner-blind). Residual: the raise is one flat step
-  (`reachIdx` has no gradient inside the raise), drylake's reactive signal
-  rides the gold column (its violet separation is under the noise floor,
-  honestly ungated), and rival links are opportunistic — the field never
-  aims for x3 on purpose.
+  per-course race floors (`LINK_MIN`, `CHAIN_PTS`, `GOLD_GRAD`; the
+  corner-blind floor `CORNER_VIO_MIN` separates wired vs full-regression on
+  gulch only — 285 — because elsewhere the raise converts violet ambition
+  into gold and a blind-only mutant measures HIGHER than wired) and two
+  `--mutate` essays (links-off, corner-blind). Residual: the raise is one
+  flat step (`reachIdx` has no gradient inside the raise), drylake's
+  reactive signal rides the gold column (its violet separation is under the
+  noise floor, honestly ungated). The third residual — rival links
+  opportunistic, the field never aiming for x3 — is CLOSED by #5758 below.
+- **CLOSED by #5758:** the field HUNTS the chain instead of drifting it
+  opportunistically (`DRIFT_PLAN` in sim.js): `chainSkill` 0.84 seats the
+  hunt between NOVA (0.83) and DUSTY (0.845) — BLAZE + DUSTY chain, the
+  back markers never do — and `chainTarget` 1 caps a chaining rival's
+  mid-window ambition at violet, so the charge stays a runt the bank
+  can't swallow. The never-dump bridge: a chaining rival on-road with a
+  sub-blue charge HOLDs the drift and tap-tap steers (#517) across the
+  straight instead of dumping it, so the chain survives to the next
+  corner. Measured (8-seed probe, front-link counts): gulch x3 8->21 and
+  p3 0.12->0.28, drylake p2 0.37->0.50, corkscomb x2 59->66; the
+  certified `decide()` line is untouched (rivals-only path). Gates: the
+  deterministic bridge rail (straightest W-window pin per course, mistake
+  roll suppressed, sub-blue charge held across the straight), the
+  chain-ambition law pins (chainSkill between NOVA and DUSTY, target
+  violet), the corner-blind full-regression floor (`CORNER_VIO_MIN` gulch
+  285) and a chainSkill->99 mutant. HD (#5753) imports this sim.js and
+  inherits the behaviour change identically.
 - **CLOSED by #1696:** the sand REMEMBERS THE RACE — live terrain deformation
   (`SAND` + `markCell/carveWheels/craterAt` in sim.js). Every kart whose centre
   is on sand carves packed-sand ruts at its rear-wheel contacts (roll depth 1,
