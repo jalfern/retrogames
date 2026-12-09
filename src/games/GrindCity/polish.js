@@ -66,6 +66,30 @@ export const SPREAD_A = STRUGGLE_A / 2
 // ±1 band.
 export const SPREAD_B = STRUGGLE_A / 4
 
+// #3941 slice 180 — THE WORN PAINT: the band's own grain (#5829's texture
+// route, the smear half). Slice 176/177's band was a stamped rectangle:
+// every ring burned at the SAME rate, so a fought freeze marked three
+// identical strokes — a rectangle, not a mark. Real paint wears unevenly:
+// the rocking patch spends more passes at some points of the lip than
+// others. So each ring of the band carries its own GRAIN — a multiplier in
+// [GRAIN_LO, GRAIN_HI] — decided by the ring's own coordinates and NOTHING
+// else: the golden-ratio sequence u = frac(k·φ + ri·ψ), pure and
+// deterministic (the same ring always gets the same grain — no Math.random,
+// zero new state), and golden because a Kronecker sequence never lets
+// neighbouring rings coincide: |u(k) − u(k±1)| is structurally ≥ 1−φ ≈
+// 0.382, so the band's five strokes are five distinct strokes BY
+// CONSTRUCTION — the mottle is a law, not luck. Mean u = ½, so the grain's
+// mean is 1.0 and the 4:2:1 ladder survives on average; the origin's own
+// law (slice 175) stays BYTE-IDENTICAL — the heart is the fight, the grain
+// is the rock's path, and #5829 keeps the origin out of the texture route.
+export const GRAIN_LO = 0.7
+export const GRAIN_HI = 1.3
+const GRAIN_PHI = 0.6180339887498949   // (√5−1)/2 — the golden ratio conjugate
+const GRAIN_PSI = 0.7071067811865476   // √2/2 — an independent phase per rail
+export function polishGrain(ri, k) {
+    return GRAIN_LO + ((k * GRAIN_PHI + ri * GRAIN_PSI) % 1) * (GRAIN_HI - GRAIN_LO)
+}
+
 // #3941 slice 179 — THE PARK LETS GO, on the steel: the strip's wipe is a
 // dissolve too. wear.js gave the concrete its ghost; the rails get theirs —
 // polishReset moves every ring's alpha to `ghost`, zeroes alpha at once
@@ -244,6 +268,11 @@ export function polishFromEvents(p, events, board) {
     // edge : feather = 4 : 2 : 1). fight ≤ 50 leaves slice 176's band
     // byte-identical; a ring past the rail's ends does not exist, same as the
     // ±1 band. The law still never touches the anchor.
+    // #3941 slice 180 — THE WORN PAINT: the band's rings burn at their OWN
+    // grain — every stamp site multiplies its rate by polishGrain(rail,
+    // ring), so the ±1/±2 strokes wear unevenly instead of stamping a
+    // rectangle (#5829's texture route). The origin's line above stays
+    // byte-identical: the heart is the fight, the grain is the rock's path.
     const fri = board.stallRail
     const fight = Math.min(100, Math.max(0, board.struggle || 0))
     if (fri != null && Number.isInteger(fri) && p.alpha[fri] && fight > 0) {
@@ -252,13 +281,13 @@ export function polishFromEvents(p, events, board) {
         const arr = p.alpha[fri]
         for (const d of [-1, 1]) {
             const k = fring + d
-            if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }
+            if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, SPREAD_A * (fight / 100) * polishGrain(fri, k))) hit = true }
         }
         if (fight > 50) {
             const wide = SPREAD_B * ((fight - 50) / 50)
             for (const d of [-2, 2]) {
                 const k = fring + d
-                if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, wide)) hit = true }
+                if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, wide * polishGrain(fri, k))) hit = true }
             }
         }
     }
