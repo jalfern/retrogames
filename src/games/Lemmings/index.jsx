@@ -665,27 +665,26 @@ const LemGame = () => {
                             else for (let ox = 0; ox < N; ox++) ctx.fillRect(px + (lean > 0 ? ox : N - 1 - ox), py + topCol(ox), 1, 1)   // lip rides the slope
                         }
                     } else if (t === DIRT) {
-                        // #4485 LOOK: grain, not wallpaper. The old stamp set two
-                        // specks at the SAME cells of every tile, so a big face
-                        // (SPIRE's flank) lined the dots into a grid the eye reads
-                        // as flat fill. Two independent hashes now scatter three
-                        // pebbles per tile — column, row, size and shade all vary —
-                        // inside the tile's existing three browns: same era, same
-                        // palette, and still a pure function of (x, y) so replays
-                        // and lite captures paint identically.
-                        ctx.fillStyle = '#7a4a22'; ctx.fillRect(px, py, TS, TS)
+                        // #4485 LOOK: grain, not wallpaper. #5077 added row-keyed
+                        // strata + silhouette rims, #4485 scattered per-tile pebbles —
+                        // but at play scale the flank still read as ONE flat brown:
+                        // bands landed on ~a fifth of rows in a single low-contrast
+                        // tone and every speck sat within a shade of the base fill.
+                        // #5760: same palette, same purity, more material — per-tile
+                        // base jitter across four umber steps, strata on a third of
+                        // rows in two families (dark umber band + ochre seam), and a
+                        // hashed crack notch + bright grain on the rarer hashes.
+                        // Pure function of (x, y, grid): replays and lite captures
+                        // paint identically.
                         const q = (v, n) => ((v % n) + n) % n
                         const r = x * 7349 + y * 8453
                         const s = x * 15731 + y * 9151
-                        // #5077 STRATA + silhouette: #4485's per-tile specks fixed
-                        // the dot-grid but left the face a flat fill at 1x — two
-                        // horizontal bands keyed on the ROW ONLY run unbroken across
-                        // a whole flank (geology, not wallpaper), and the exposed
-                        // sides/bottom get a 1px dark rim so a slope's outline reads
-                        // against sky or water. Pure function of (x, y, grid):
-                        // replays and lite captures paint identically.
-                        if (q(y * 31 + 5, 9) < 2) { ctx.fillStyle = '#5f3818'; ctx.fillRect(px, py + 4, TS, 2) }
-                        if (q(y * 17 + 11, 13) < 2) { ctx.fillStyle = '#96662f'; ctx.fillRect(px, py + 1, TS, 1) }
+                        const t = x * 3343 + y * 6113
+                        const BASE = ['#71431e', '#7a4a22', '#805026', '#764720']
+                        ctx.fillStyle = BASE[q(r, 4)]; ctx.fillRect(px, py, TS, TS)
+                        if (q(y * 31 + 5, 9) < 3) { ctx.fillStyle = '#5c3516'; ctx.fillRect(px, py + 4, TS, 2) }
+                        if (q(y * 17 + 11, 13) < 3) { ctx.fillStyle = '#9a6a32'; ctx.fillRect(px, py + 1, TS, 1) }
+                        if (q(y * 23 + 2, 11) < 2) { ctx.fillStyle = '#8a5c2a'; ctx.fillRect(px, py + 6, TS, 1) }
                         const dep = y - surfY[x]
                         if (dep > 1) {
                             ctx.fillStyle = `rgba(24,12,4,${Math.min(0.3, (dep - 1) * 0.04).toFixed(2)})`
@@ -699,9 +698,17 @@ const LemGame = () => {
                         ctx.fillRect(px + 1 + q(r, 6), py + 2 + q(r >> 3, 5), 2, 2)
                         ctx.fillStyle = q(s, 2) ? '#68391a' : '#8d5a2c'
                         ctx.fillRect(px + 1 + q(s, 6), py + 1 + q(s >> 3, 6), 2, 1)
+                        if (q(t, 2) === 0) {
+                            ctx.fillStyle = '#54300f'
+                            ctx.fillRect(px + 1 + q(t, 5), py + 2 + q(t >> 3, 4), 1, 2)
+                        }
                         if (q(r ^ s, 3) === 0) {
                             ctx.fillStyle = '#9c6a34'
                             ctx.fillRect(px + q(s >> 2, TS), py + q(r >> 2, TS), 1, 1)
+                        }
+                        if (q(r ^ t, 5) === 0) {
+                            ctx.fillStyle = '#a5713a'
+                            ctx.fillRect(px + 1 + q(t >> 2, TS - 2), py + 1 + q(r >> 4, TS - 2), 1, 1)
                         }
                         if (y > 0 && gs.grid[(y - 1) * W + x] === 0) {
                             ctx.fillStyle = '#59b25d'; ctx.fillRect(px, py, TS, 2)
