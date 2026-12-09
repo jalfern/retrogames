@@ -678,9 +678,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'ladder' ? cab8.replace(/chainLadder\(sim\.chain\.length\)/g, '{ k: 1, f1: 760, f2: 980 }')
         : cab8
     ok('squash wired: touchdown stamps it, the rig wears it, dust rides the deck (#3964 finding 1)',
-        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(src8)
+        /landSquash\(lv\)/.test(src8) && /visSquash = sq/.test(src8) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(src8)
         && /dust\(fx\.dust/.test(src8) && /stepParticles\(fx\.dust/.test(src8)
-        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
+        && /export function dust\(/.test(art8) && /poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?\)/.test(art8) && /sq \+ |sq;|armOut \+ sq/.test(art8)
         && /dust: mk\(/.test(art8) && /squash:/.test(cab8))
     ok('ladder wired: every trick voice rides it (#3964 finding 2)',
         /chainLadder\(sim\.chain\.length\)/.test(src8) && /f1, f2/.test(src8) && /620 \* k/.test(src8))
@@ -887,7 +887,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     }
     const cab10 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     ok('presentation by construction: the sim never mentions the pose library; cabinet + ghost still drive poseSkater (pins frozen)',
-        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
+        !/GRAB_POSES/.test(simSrc10) && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(cab10) && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab10))
 }
 
 // ── #4315 — the real skater: Kenney rig on the wind channels, real board ──
@@ -3685,7 +3685,7 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             ok('#4173 — the cabinet rings the swap: doEquip computes the chime from the row\'s slot and rung and plays the single transposed tap, the music import carries equipChime beside buyChime, and the refusals keep their flat low no',
                 /const ek = equipChime\(slotOf\(id\)\?\.key, Math\.max\(0, slotOf\(id\)\?\.items\.findIndex\(\(g\) => g\.id === id\) \?\? 0\)\)/.test(cab19raw)
                 && /audioController\.playTone\(560 \* ek\.k, 0\.05, 'square', 0\.045\)/.test(cab19raw)
-                && /buyChime, equipChime \} from '\.\/music\.js'/.test(cab19raw)
+                && /buyChime, equipChime, bedSwell, bedDrop \} from '\.\/music\.js'/.test(cab19raw)   // slice-166 re-anchor: the bed's own swell/drop ride the same import
                 && (cab19raw.match(/audioController\.playTone\(170, 0\.09, 'square', 0\.05\)/g) || []).length === 2)
             const deckPaid73 = SH.GEAR.filter((g) => g.cost > 0).map((g) => g.id)
             const marksBlock73 = cab73.slice(cab73.indexOf('const DECK_MARKS = {'), cab73.indexOf('const GearIcon'))
@@ -13624,7 +13624,7 @@ const WORDS62 = {
         /export const CARVE_LEAN = [0-9.]+/.test(artRaw115) && /export const CARVE_FULL = [0-9.]+/.test(artRaw115)
         && /export const CARVE_EASE = [0-9.]+/.test(artRaw115)
         && LEAN115 >= 0.05 && LEAN115 <= 0.3 && FULL115 > 1 && FULL115 <= 3 && EASE115 >= 0.05 && EASE115 <= 0.25
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?\)/.test(artRaw115)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0(, wreck = 0(, wSpin = 0(, wRet = 0(, nose = 0(, low = 0)?)?)?)?)?(, tuckA = 0)?\)/.test(artRaw115)
         && /leanZ = carve/.test(artRaw115)
         && /if \(!\(\(s\.manual && s\.manual\.spin\) \|\| s\.stall( \|\| s\.grind)? \|\| s\.phase === 'tumble'\)\) g\.rotation\.z = leanZ/.test(artRaw115)   // slice 149 re-anchor: the rail joins the owner guard — heading is locked on steel, so the tell lean owns the axis there
         && (artRaw115.match(/g\.rotation\.z = leanZ/g) || []).length === 1
@@ -13724,7 +13724,7 @@ const WORDS62 = {
             (cab115.match(/visCarve = carveLean\(carveBuf, sim, sim\.tick \/ 60, carveGate\(sim\)\)/g) || []).length === 1
             && (cab115.match(/visCarve = carveLean\(carveBuf, replaySim, replaySim\.tick \/ 60, carveGate\(replaySim\)\)/g) || []).length === 1
             && /delete carveBuf\.carv; visCarve = 0/.test(cab115)
-            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?\)/.test(cab115)
+            && /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve(, visWreck(, wreckBuf\.spinSign(, wreckBuf\.ret \|\| 0(, visNose(, visCrouch)?)?)?)?)?(, visTuck)?\)/.test(cab115)
             && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab115)
             && (cab115.match(/carve: Math\.round\(visCarve \* 1000\) \/ 1000/g) || []).length === 2
             && /visCarve, carveH:/.test(cab115) && /visCarve = p\.v\.visCarve/.test(cab115))
@@ -13866,7 +13866,7 @@ const WORDS62 = {
         && Number.isInteger(TRN118) && TRN118 >= 1 && H2118 <= HH118 / 4 && RY118 >= 0.12
         && /export function wreckBoard\(cv, s\)/.test(artRaw118)
         && /export function wreckPose\(s, t, bailT, spin = 0\)/.test(artRaw118)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0\)/.test(artRaw118)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0\)/.test(artRaw118)
         && (artRaw118.match(/if \(deck\.position\) \{/g) || []).length === 1
         && (artRaw118.match(/deck\.position\.set\(0, 0, 0\)/g) || []).length === 1
         && (artRaw118.match(/wreck > 0 && s\.phase === 'tumble'/g) || []).length === 1)
@@ -14023,7 +14023,7 @@ const WORDS62 = {
         const liveCap = /const preFlipDir = sim\.airTrick && sim\.airTrick\.flip \? \(Math\.sign\(sim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const repCap = /const preFlipDir = replaySim\.airTrick && replaySim\.airTrick\.flip \? \(Math\.sign\(replaySim\.airTrick\.flipDir\) \|\| 1\) : 0/.test(cabRaw4989)
         const stampCount = (cabRaw4989.match(/if \(prev(?:Wreck|W) === 0 && visWreck > 0\) wreckBuf\.spinSign = preFlipDir/g) || []).length
-        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch\)/.test(cabRaw4989)
+        const poseCall = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck\)/.test(cabRaw4989)
         const carried = /spinSign: wreckBuf\.spinSign \|\| 0/.test(cabRaw4989) && /wreckBuf\.spinSign = p\.v\.spinSign \|\| 0/.test(cabRaw4989)
         const resetCount = (cabRaw4989.match(/wreckBuf\.spinSign = 0/g) || []).length
         ok('#4989 the mirror wiring is honest: both tick paths capture the pre-step flip sign, the stamp fires exactly twice (once per arm edge, never mid-tumble), the pose call spends it, the rewind sidecar carries it, and the two channel resets clear it',
@@ -14080,7 +14080,7 @@ const WORDS62 = {
             && Math.abs((r3D.deck.rotation.y - r0D.deck.rotation.y) - AM118.WRECK_YAW) < 1e-12
             && Math.abs((r3D.deck.rotation.x - r0D.deck.rotation.x) - AM118.WRECK_REST_TILT) < 1e-12
         const cabD = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch\)/.test(cabD)
+        const poseWd = /poseSkater\(rig, actor, clock, visSquash, visPush, visCarve, visWreck, wreckBuf\.spinSign, wreckBuf\.ret \|\| 0, visNose, visCrouch, visTuck\)/.test(cabD)
         const resetWd = (cabD.match(/wreckBuf\.ret = 0/g) || []).length === 2
         const carriedWd = /ret: wreckBuf\.ret \|\| 0/.test(cabD) && /wreckBuf\.ret = p\.v\.ret \|\| 0/.test(cabD)
         const hookWd = /wreckRet: \(\) => wreckBuf\.ret \|\| 0/.test(cabD)
@@ -14179,7 +14179,7 @@ const WORDS62 = {
         && /s\.airTrick\.nollie && s\.airTrick\.flip/.test(artRaw5037)
         && /export function nollieNose\(s\)/.test(artRaw5037)
         && /export function nolliePose\(p\)/.test(artRaw5037)
-        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0\)/.test(artRaw5037)
+        && /export function poseSkater\(rig, s, t, sq = 0, push = 0, carve = 0, wreck = 0, wSpin = 0, wRet = 0, nose = 0, low = 0, tuckA = 0\)/.test(artRaw5037)
         && (artRaw5037.match(/deck\.rotation\.z \+= np\.pitch/g) || []).length === 1
         && (artRaw5037.match(/nose > 0 && s\.air \? nolliePose\(nose\) : null/g) || []).length === 1)
     {
@@ -14270,7 +14270,7 @@ const WORDS62 = {
         (cab5037.match(/nose: Math\.round\(visNose \* 1000\) \/ 1000/g) || []).length === 2
         && (cab5037.match(/visNose = nollieNose\(sim\)/g) || []).length === 1
         && (cab5037.match(/visNose = nollieNose\(replaySim\)/g) || []).length === 1
-        && (cab5037.match(/, visNose(, visCrouch)?\)/g) || []).length === 1
+        && (cab5037.match(/, visNose, visCrouch, visTuck\)/g) || []).length === 1
         && /poseSkater\(ghostRig, ghostSim, clock\)/.test(cab5037) && !/nollieNose\(ghost/i.test(cab5037)
         && /ret: wreckBuf\.ret \|\| 0, visNose,/.test(cab5037)
         && /visNose = p\.v\.visNose \|\| 0/.test(cab5037)
@@ -15267,7 +15267,7 @@ const WORDS62 = {
         // slice-140 re-ground: the eased line now ORs the rail-absorb twin
         // (stompGate, pinned by the slice-140 block below); every literal above stays.
         && /visCrouch = \(crouchGate \|\| stompGate\) \? Math\.min\(1, visCrouch \+ pdt84 \* 9\) : Math\.max\(0, visCrouch - pdt84 \* 5\)/.test(cabSrc139)
-        && /visNose, visCrouch\)/.test(cabSrc139)
+        && /visNose, visCrouch, visTuck\)/.test(cabSrc139)
         && /1\.2 \+ 2\.8 \* crouchV/.test(cabSrc139)
         && /const crouchV = crouchGate \? Math\.max\(0, Math\.min\(1, \(st\.speed - CROUCH_MIN\) \/ \(11 - CROUCH_MIN\)\)\) : 0/.test(cabSrc139)
         && ART139.crouchPose(0) === null
@@ -15729,7 +15729,7 @@ const WORDS62 = {
         && /const col = color === undefined \? p\.base : _sparkCol\.set\(color\)/.test(artSrc143)
         && /p\.cols\.setXYZ\(idx, col\.r \* j, col\.g \* j, col\.b \* j\)/.test(artSrc143)
         && /p\.cols\.setXYZ\(idx, p\.base\.r \* j, p\.base\.g \* j, p\.base\.b \* j\)/.test(artSrc143)
-        && /steelSpark, STEEL_DUST \} from '\.\/art\.js'/.test(cabSrc143)
+        && /steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE \} from '\.\/art\.js'/.test(cabSrc143)   // slice-166 re-anchor: the tuck laws ride the same import
         && (cabSrc143.match(/const sparkT = steelSpark\(steelK\)/g) || []).length === 1
         && (cabSrc143.match(/emit\(fx\.sparks,[^)]*pw, sparkT\)/g) || []).length === 2
         && /emit\(fx\.sparks,[^)]*pw \* 0\.8, sparkT\)/.test(cabSrc143)
@@ -18325,6 +18325,66 @@ const WORDS62 = {
         && n165(cabMut165, chip164Line165) === 1
         && RUN_V === 12
         && n165(cabMut165, '#6bff5e') === 1)
+}
+
+// ── slice 166 — THE PARK REMEMBERS, THE RIDER TUCKS, THE BED BREATHES (#5655) ──
+// The polish pass's three cabinet/art laws: the ground wears the line (trail
+// ribbons hug parkHeight under every rail; splats at the rail feet, pipe mids,
+// signboards and the plaza middle) and the city stands on lit ground (normals
+// on the two flat buffers — the void band is gone); the rider's pose pair is
+// the speed's own (the auto-tuck folds slice-139's crouchPose law into the
+// same symmetric arm pair; balanceOpen opens the arms on slow rolls and hard
+// carves); and the bed swells with the chain and speed and drops into the
+// pocket on a bail. All presentation: sim.js stays byte-identical to its
+// slice-165 state — the polish adds no sim byte the hash could see. ──
+{
+    const artRaw166 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw166 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const musRaw166 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+    const simRaw166 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const artMut166 = MUT === 'groundignore'
+        ? artRaw166.replace('export function buildGroundMarks(scene) {', () => 'export function buildGroundMarksOff(scene) {')
+        : MUT === 'tuckforget'
+            ? artRaw166.replace("if (ca && s.phase !== 'tumble') { rx[0] += ca.arm; rx[1] += ca.arm; rz[0] += ca.pinch; rz[1] += ca.pinch }", () => '')
+            : artRaw166
+    const musMut166 = MUT === 'bedflat'
+        ? musRaw166.replace('return 1 + Math.min(BED_CHAIN_MAX, ch * BED_CHAIN_STEP) + Math.min(BED_SPEED_MAX, Math.max(0, sp - BED_SPEED_V) * BED_SPEED_STEP)', () => 'return 1')
+        : musRaw166
+    const cabMut166 = MUT === 'groundignore'
+        ? cabRaw166.replace('buildGroundMarks(scene)', () => '')
+        : MUT === 'tuckforget'
+            ? cabRaw166.replace('visNose, visCrouch, visTuck)', () => 'visNose, visCrouch)')
+            : cabRaw166
+    const n166 = (s, x) => s.split(x).length - 1
+
+    ok('#5655 slice 166 source and site — the ground wears the line and the city stands on lit ground: buildCity gives the floor AND the road their normals (computeVertexNormals on both flat buffers — the black void band under the towers is gone), the ground-marks module exports buildGroundMarks and the cabinet calls it once, AFTER buildPark(scene), every trail ribbon hugs parkHeight + lift (the drawn park IS the ridden park) and the splats sit at the rail feet, pipe mids, signboards and the plaza middle',
+        n166(artMut166, 'export function buildGroundMarks(scene)') === 1
+        && n166(cabMut166, 'buildGroundMarks(scene)') === 1
+        && cabRaw166.indexOf('buildGroundMarks(scene)') > cabRaw166.indexOf('buildPark(scene)')
+        && n166(artMut166, 'const y = parkHeight(x, z) + lift') === 1
+        && n166(artMut166, 'fg.computeVertexNormals()') === 1
+        && n166(artMut166, 'rg.computeVertexNormals()') === 1)
+
+    ok('#5655 slice 166 source and site — the rider\'s pose pair is the speed\'s own: poseSkater takes the tuckA channel and folds slice-139\'s own aero law (crouchPose) into the same symmetric arm pair, balanceOpen opens the arms on slow rolls and hard carves, the cabinet eases visTuck on the world clock beside carve (speed gate × carve-free gate) and hands it to poseSkater, and the state probes report tuck so the harness can prove the channel arms at speed',
+        n166(artMut166, 'nose = 0, low = 0, tuckA = 0)') === 1
+        && n166(artMut166, 'const ca = tuckA > 0 && groundedPose ? crouchPose(tuckA * 0.7) : null') === 1
+        && n166(artMut166, "if (ca && s.phase !== 'tumble') { rx[0] += ca.arm; rx[1] += ca.arm; rz[0] += ca.pinch; rz[1] += ca.pinch }") === 1
+        && n166(artMut166, 'export function balanceOpen(speed, carve)') === 1
+        && n166(cabMut166, 'visNose, visCrouch, visTuck)') === 1
+        && n166(cabRaw166, 'visTuck += (tuckWant - visTuck) * 0.1') === 1
+        && n166(cabRaw166, 'tuck: Math.round(visTuck * 1000) / 1000') === 2)
+
+    ok('#5655 slice 166 source and site — the bed breathes with the line: bedSwell is exactly 1 at cruise (the old bed, byte for byte) and climbs with the banked chain and the speed, bedDrop sits in the pocket at the slam and climbs back over the tumble, the scheduler multiplies every voice by swell × drop (recovery = 1 - bailT/WRECK_T), and the state probe reports bedG',
+        n166(musMut166, 'export function bedSwell(chain, speed)') === 1
+        && n166(musMut166, 'return 1 + Math.min(BED_CHAIN_MAX, ch * BED_CHAIN_STEP)') === 1
+        && n166(musRaw166, 'export function bedDrop(r)') === 1
+        && n166(cabRaw166, 'bedGain = (attractMode ? 0.6 : 1) * bedSwell(sim.chain.length, sim.speed) * bedDrop(r)') === 1
+        && n166(cabRaw166, 'bedG: Math.round(bedGain * 1000) / 1000') === 1)
+
+    ok('#5655 slice 166 presentation by construction — polish is the cabinet\'s and art\'s alone: sim.js carries no slice-166 byte (no tuckA, no bed gain, no ground marks — the sim keeps owning the world), and the new channels die with their gates (tuckA 0 and recovery 1 keep the pre-166 pose and bed byte-exact)',
+        !/tuckA|bedSwell|bedDrop|buildGroundMarks/.test(simRaw166)
+        && n166(artMut166, "const groundedPose = !s.air && !s.grind && !s.manual && !s.stall && s.phase !== 'tumble'") === 1
+        && n166(musRaw166, 'const k = Math.max(0, Math.min(1, isFinite(r) ? r : 1))') === 1)
 }
 
 if (MUT) {
