@@ -426,11 +426,19 @@ function DosShell({ bundleUrl, label, keys = [] }) {
        own coal family: a fine vertical grain at coal alpha plus a faint warm
        radial centered behind the chassis, so the wood reads as lit from the
        room it stands in. Gradients only, all original; layout, palette
-       family, pills and every pinned band untouched. */
+       family, pills and every pinned band untouched.
+       #5618 art pass — the room's light now speaks the title's register:
+       the radial's warm triplet is the per-title accent glow, not hardcoded
+       house copper. The register already leads the card title (#5302), the
+       dust (#5496), the caret, the shimmer and the nameplate — the frame's
+       largest surface was the one place still ignoring it, two registers in
+       one frame (palette coherence). Titles with no declared accent keep
+       accent.glow = house copper, so every other DosShell title renders
+       byte-identical; the coal grain and the base gradient stay house. */
     <div
       className="fixed inset-0 flex flex-col items-center justify-center"
       style={{
-        background: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.20) 0px, rgba(0,0,0,0.20) 2px, transparent 2px, transparent 9px), radial-gradient(110% 85% at 50% 40%, rgba(214,171,113,0.055) 0%, rgba(214,171,113,0.02) 34%, transparent 62%), linear-gradient(180deg, #0b0805 0%, #070503 55%, #040302 100%)',
+        background: `repeating-linear-gradient(90deg, rgba(0,0,0,0.20) 0px, rgba(0,0,0,0.20) 2px, transparent 2px, transparent 9px), radial-gradient(110% 85% at 50% 40%, rgba(${accent.glow},0.055) 0%, rgba(${accent.glow},0.02) 34%, transparent 62%), linear-gradient(180deg, #0b0805 0%, #070503 55%, #040302 100%)`,
       }}
     >
       <style>{`
