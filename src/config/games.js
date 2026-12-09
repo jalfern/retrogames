@@ -939,6 +939,11 @@ export const GAMES = [
         // #2876: same bottom-band ownership as ZORK I — the strip and prompt
         // row occupy it, so the fixed watermark opts out.
         footer: 'none',
+        // #5271 (same fix ZORK I carries) — the status band owns the top strip
+        // (room name / Score / Turns); the corner pills recede to ghosts instead
+        // of riding it. The sequels inherited the ZorkGame component but missed
+        // this flag, so their pills sat on the band until now.
+        topHud: true,
         description: 'The Wizard of Frobozz. Continue your underground adventure, but beware the capricious Wizard who haunts these depths.',
         // #3962: examples must be true of THIS story (zorkstatuscheck replays
         // them against the tale) — the Barrow holds a sword and a lantern, no mailbox.
