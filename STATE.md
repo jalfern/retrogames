@@ -19,8 +19,10 @@ Evidence:
   (1280×720 scale 1, `__mbTest.start()` + Space burst, committed in PR).
 - `npm run missilecheck` 1095/1095 PASS; `npm run lint:missile` 0 errors
   (1 pre-existing warning in DosShell.jsx, untouched).
-- PR CI run 48428831362 at checkpoint: `scope` SUCCESS, `static`
-  IN_PROGRESS (sole required check), `verify` skipped, Vercel preview OK.
+- PR CI run 48428831362 at exit: `scope` SUCCESS, **`static` SUCCESS**
+  (sole required check — green), `verify`/`prsmokes` skipped, `smoke`
+  (advisory) still running, Vercel preview deploying. PR is mergeable;
+  only the red-main freeze stands between it and a merge.
 
 ## Filed
 - **#5877** — feedback + lane:qa — Missile Battle art & fidelity critique,
@@ -66,7 +68,7 @@ None filed this session. Pre-existing AWAITING (unchanged, links only):
 
 ## Repo state at exit
 - QA worktree `~/Dev/retrogames-qa-5877` on branch `qa/missile-battle-art`
-  (PR #5879 open, mergeable, `static` was the only check still running).
+  (PR #5879 open, mergeable, required check `static` green).
 - Main checkout `~/Dev/retrogames` untouched (detached at `origin/main`).
 - Dev server (port 5180, log `/tmp/dev-5877.log`) stopped via
   `scripts/devstop.sh`; no live corpse. `halt` issues: none.
