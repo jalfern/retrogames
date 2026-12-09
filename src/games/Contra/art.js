@@ -230,14 +230,90 @@ export function heatMuzzle (loop) {
     return MUZZLE_BASE.map((c, i) => mixHex(c, MUZZLE_HOT[i], t))
 }
 
+// #5717 art pass: the sky was a smooth three-stop ramp — beside the busy
+// parallax jungle below it, the top two thirds of the frame read as an empty
+// void (ART bar 3: skies have texture, not flat fills). Era treatment: the
+// ramp is quantised into five flat tonal steps, each step crossed by a
+// four-row checker dither (the #5587 mario idiom, in this title's own
+// greens), and a sparse hashed star / high-wisp field drifts over it at
+// 0.08 parallax. Every tone derives from heatSky(loop), so the loop
+// reddening stays coherent. The dithered layer is screen-static: cached per
+// tone triple, rebuilt only when the loop changes the sky. Browser-only —
+// the Node-side imports of this module never touch it.
+const SKY_EDGES = [40, 80, 120, 160]
+let skyTex = null
+let skyTexKey = ''
+const skyTexture = (skyT, skyM, skyL) => {
+    const key = skyT + skyM + skyL
+    if (skyTexKey === key && skyTex) return skyTex
+    if (typeof document === 'undefined') return null
+    const cv = document.createElement('canvas')
+    cv.width = 384; cv.height = 196
+    const c = cv.getContext('2d')
+    const bands = [skyT, mixHex(skyT, skyM, 0.5), skyM, mixHex(skyM, skyL, 0.5), skyL]
+    // contiguous flat bands, then the dither overlay crossing each step
+    let top = 0
+    for (let b = 0; b <= SKY_EDGES.length; b++) {
+        const bot = b < SKY_EDGES.length ? SKY_EDGES[b] : 196
+        c.fillStyle = bands[b]
+        c.fillRect(0, top, 384, bot - top)
+        top = bot
+    }
+    SKY_EDGES.forEach((y, i) => {
+        const a = bands[i], b = bands[i + 1]
+        // 25% fade into the step, full checker on it, 25% fade back: the
+        // boundary reads as a tonal change, not a drawn line
+        const rows = [[y - 1, b, 0.25], [y, b, 0.5], [y + 1, a, 0.25]]
+        for (const [ry, tone, dens] of rows) {
+            for (let x = 0; x < 384; x++) {
+                const h = ((((x + ry * 97) * 2654435761) >>> 0) % 100) / 100
+                if (h >= dens) continue
+                c.fillStyle = tone
+                c.fillRect(x, ry, 1, 1)
+            }
+        }
+    })
+    skyTex = cv; skyTexKey = key
+    return skyTex
+}
+
 export function drawBackground (ctx, cam, tick, loop = 1) {
     // sky + far parallax live in screen space (caller draws before the camera
     // translate); returns nothing, just paints the window.
     const [skyT, skyM, skyL] = heatSky(loop)   // #2902: the sky reddens with the pass
-    const g = ctx.createLinearGradient(0, 0, 0, 196)
-    g.addColorStop(0, skyT); g.addColorStop(0.55, skyM); g.addColorStop(1, skyL)
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 384, 196)
+    const tex = skyTexture(skyT, skyM, skyL)   // #5717: dithered tonal steps
+    if (tex) ctx.drawImage(tex, 0, 0)
+    else {
+        const g = ctx.createLinearGradient(0, 0, 0, 196)
+        g.addColorStop(0, skyT); g.addColorStop(0.55, skyM); g.addColorStop(1, skyL)
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, 384, 196)
+    }
+    // #5717 sparse night field: hashed stars + high wisps at 0.08 parallax
+    // (slower than every canopy band), twinkling on the tick. Deterministic.
+    const starHi = mixHex(skyL, '#cdeea8', 0.34)
+    const starLo = mixHex(skyM, '#cdeea8', 0.20)
+    const wispC = mixHex(skyM, '#cdeea8', 0.14)
+    for (let i = 0; i < 26; i++) {
+        const h1 = (((i * 7919) >>> 0) % 997) / 997
+        const h2 = (((i * 104729) >>> 0) % 997) / 997
+        let sx = (i * 61 + Math.floor(h1 * 29) - Math.floor(cam * 0.08)) % 384
+        if (sx < 0) sx += 384
+        const kind = (i * 37) % 12
+        if (kind < 7) {
+            ctx.fillStyle = (Math.floor(tick / 26) + i) % 4 === 0 ? starHi : starLo
+            ctx.fillRect(sx, 4 + Math.floor(h2 * 58), 1, 1)
+        } else if (kind < 9) {
+            ctx.fillStyle = starLo
+            ctx.fillRect(sx, 4 + Math.floor(h2 * 58), 2, 1)
+        } else {
+            const wy = 34 + Math.floor(h2 * 84)
+            ctx.fillStyle = wispC
+            ctx.fillRect(sx, wy, 3 + (i % 3), 1)
+            ctx.fillStyle = starLo
+            ctx.fillRect(sx + 1, wy + 1, 2, 1)
+        }
+    }
     // #5350 art pass: the midground was flat fills — a plain triangle pair and
     // one canopy rect. The original's stage-1 backdrop is a wall of jungle at
     // several depths, so: two parallax bands of crown silhouettes (a lit arc
