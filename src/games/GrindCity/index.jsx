@@ -58,7 +58,7 @@ const STREAK_N = 18
 const STREAK_V0 = 8.5
 const STREAK_V1 = 11.0
 const STREAK_ANG = Array.from({ length: STREAK_N }, (_, i) => Math.round(((i * 137.508) % 360) * 10) / 10)
-const STREAK_A = Array.from({ length: STREAK_N }, (_, i) => Math.round((0.26 + 0.2 * (((i * 7919) % 13) / 13)) * 1000) / 1000)
+const STREAK_A = Array.from({ length: STREAK_N }, (_, i) => Math.round((0.4 + 0.32 * (((i * 7919) % 13) / 13)) * 1000) / 1000)
 // #3941 slice 102 — WRECKAGE READER: the apology names the KEY; the wreckage
 // still says the WORDS. A torn JSON corpse keeps whatever its bytes still show
 // — complete `"WORD":` key shapes survive truncation, their counts rarely do.
@@ -4574,7 +4574,7 @@ const GrindCityGame = () => {
                             top of it. */}
                         <div ref={hud.streaks} data-q="speed-streaks" className="pointer-events-none absolute inset-0 overflow-hidden" style={{ opacity: 0 }}>
                             {Array.from({ length: STREAK_N }, (_, i) => (
-                                <div key={i} data-q="speed-streak" className="absolute left-1/2 top-1/2 h-[2px] w-[14vmin] origin-left rounded-full bg-gradient-to-r from-white/0 via-white/75 to-white/0" style={{ opacity: 0, transform: `rotate(${STREAK_ANG[i]}deg)` }} />
+                                <div key={i} data-q="speed-streak" className="absolute left-1/2 top-1/2 h-[3px] w-[16vmin] origin-left rounded-full bg-gradient-to-r from-white/0 via-white/95 to-white/0" style={{ opacity: 0, transform: `rotate(${STREAK_ANG[i]}deg)` }} />
                             ))}
                         </div>
                         {/* #3941 slice 165 — on touch phones (#885) the site's
