@@ -131,14 +131,21 @@ export default function MarioKart() {
         const gnd = new Uint32Array(ground.data.buffer)
         const sky = buildSky()
         const S = buildSprites()
-        // the grandstand band's crowd: a fixed 6-colour palette, addressed by
-        // world heading + depth so it scrolls with the stand (no Math.random).
-        const CROWD = [0xffe02020, 0xff2050e0, 0xfff8d800, 0xfff8f8f8, 0xff20a020, 0xffe05028]
+        // the grandstand band's crowd: a structured seat pattern — a roof
+        // line, a red trim, a dark beam, a support stripe every 14 columns —
+        // with seat dots at a fixed grid (never noise). Addressed by world
+        // heading + depth so it scrolls with the stand (no Math.random).
         const standPixel = (wx, dy) => {
             if (dy === 0) return 0xffe8e8f0        // the roof top
             if (dy === 1) return 0xffd82800        // the red roof trim
-            if ((wx % 10) === 9) return 0xff2a2a3a // a vertical support
-            return CROWD[(((wx * 7) + (dy * 13)) % 6 + 6) % 6]
+            if (dy === 2) return 0xff2a2a3a        // the dark beam under the roof
+            if ((wx % 14) === 13) return 0xff2a2a3a // a vertical support
+            // the crowd: alternating seat rows on the dark base, dots at a
+            // fixed 6px grid — a plain crowd, not TV static
+            if ((dy % 3) === 1 && (wx % 6) === 1) return 0xfff8d800 // a gold seat
+            if ((dy % 3) === 2 && (wx % 6) === 4) return 0xff88c8f8 // a light-blue seat
+            if ((dy % 2) === 0 && (wx % 12) === 8) return 0xffffc8a0 // a skin-tone seat
+            return 0xff3a3a46 // the base crowd shade
         }
         const g = makeGame()
         // #1473: production-safe feedback state — the world is FIXED (rnd=0
