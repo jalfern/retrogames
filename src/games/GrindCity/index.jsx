@@ -4153,6 +4153,42 @@ const GrindCityGame = () => {
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
+                // #5714 — MONUMENT SIGHTLINE probe: the plaza crown projected
+                // to screen NDC through the live lens, plus a raycast of the
+                // sight-line (first hit classified: the crown itself, its beam,
+                // or whatever occludes it). So a browser leg can prove — or
+                // falsify — "the park itself wears the trophy" per rung, from
+                // the PLAY camera and not only the attract orbit. DEV-only.
+                monumentProbe: () => {
+                    const probe = (wx, wy, wz) => {
+                        const p = new THREE.Vector3(wx, wy, wz).project(camera)
+                        const onScreen = Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z > -1 && p.z < 1
+                        const dir = new THREE.Vector3(wx, wy, wz).sub(camera.position)
+                        const dist = dir.length()
+                        dir.normalize()
+                        const rc = new THREE.Raycaster(camera.position.clone(), dir, 0.05, dist + 2)
+                        rc.camera = camera   // Sprite.raycast billsboards through raycaster.camera — null crashes it
+                        rc.params.Points.threshold = 0.02   // a passing spark must not veto the sightline
+                        const hits = rc.intersectObject(scene, true).filter((h) => !h.object.isPoints)
+                        let first = 'none'
+                        for (const h of hits) {
+                            const obj = h.object
+                            if (obj === crownMon.beam) {
+                                // the column answers only when lit; an invisible one is
+                                // neither the trophy nor an occluder — look past it
+                                if (crownMon.beam.material.opacity > 0.01) { first = 'beam'; break }
+                                continue
+                            }
+                            let o = obj
+                            while (o) { if (o === crownMon.g) { first = 'mon'; break } o = o.parent }
+                            if (first === 'none') first = obj.name || obj.type
+                            break
+                        }
+                        return { ndc: [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000], onScreen, first, dist: Math.round(dist * 10) / 10 }
+                    }
+                    const gp = crownMon.g.position
+                    return { crown: probe(gp.x, gp.y, gp.z), beam: probe(gp.x, gp.y / 2, gp.z), ign: Math.round(monIgn * 100) / 100 }
+                },
                 // #3941 slice 143 — SPARK HUE probe: mean linear rgb of the live
                 // (life>0) spark/dust particles, so the live leg can prove the
                 // tint channel actually renders — during a pipe grind the spark
