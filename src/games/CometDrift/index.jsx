@@ -313,6 +313,25 @@ export default function CometDrift() {
             }
         }
 
+        // #5769 item 2: the field hunt reads at speed. Every RIVAL link pop
+        // (#5758's chain hunt paying a re-seat) spawns a world-anchored burst
+        // in the rival's livery — drawFx rings it around the kart for 20
+        // ticks, wider with the chain count, and x3 (LINK.max) lands the
+        // arrival beat with a white flash ring. The spawn rides the fixed-step
+        // event drain, so popsTotal is as deterministic as the sim itself
+        // (cometplay gates it); the player's own link keeps its sky-band
+        // callout — this is the field's half of the juice bar.
+        const chainFx = (evs) => {
+            for (const ev of evs) {
+                if (ev.e !== 'link' || ev.who === 'COMET') continue
+                const K = g.karts.find((k) => k.name === ev.who)
+                if (!K) continue
+                fx.pops.push({ x: K.x, y: K.y, n: ev.n, at: g.tick, c: LIVERY_DOT[K.color] || '#e8dcc4' })
+                fx.popsTotal++
+            }
+            if (fx.pops.length > 16) fx.pops.splice(0, fx.pops.length - 16)
+        }
+
         // #440 item 6: the engine bed is a voice, not a metronome. engineVoice
         // (engineSfx.js) is the pure law — pitch rides speed + boost tier and
         // wobbles on two slow sines, the pop period is continuous (no
@@ -782,7 +801,7 @@ export default function CometDrift() {
 
         // renderer-only FX (particles, streaks): jitter is a pure function of
         // the tick, never Math.random, so replays match.
-        const fx = { sparks: [], dust: [] }
+        const fx = { sparks: [], dust: [], pops: [], popsTotal: 0 }
         const jit = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
         let sprayPrev = false
         const stepFx = (P) => {
@@ -820,10 +839,28 @@ export default function CometDrift() {
                     y: H - 10 * kscale, vx: (jit(g.tick * 1.3 + i) - 0.5) * 1.3, vy: 0.2 + jit(g.tick * 2.1 + i) * 0.5, life: 18, r: 4 })
             }
             if (P.offroad && P.v > 2 && (g.tick & 1) === 0) fx.dust.push({ x: W / 2 + (jit(g.tick) - 0.5) * 30 * kscale, y: H - 6 * kscale, vx: 0, vy: -0.3, life: 14, r: 3 })
+            // #5769 item 2: the field's own smoke. A rival holding a drift
+            // kicks apron dust too, at its projected rear wheels, depth-scaled
+            // so a far kart puffs small — the hunt reads across a bridge,
+            // because the drift the chaining rivals hold through the corner
+            // is now visible from the seat (#1696's law was sand-only).
+            if ((g.tick & 1) === 0) {
+                for (let i = 1; i < g.karts.length; i++) {
+                    const K = g.karts[i]
+                    if (K.driftT <= 0 || K.v <= 1) continue
+                    const pr = project(K.x, K.y)
+                    if (pr.f < 30 || pr.f > 2600) continue
+                    const s = BASE_PP / pr.f
+                    const side = (i + (g.tick >> 1)) & 1 ? 1 : -1
+                    fx.dust.push({ x: W / 2 + pr.l * s + side * 7 * s, y: HZ + CAM_H * s - 4 * s,
+                        vx: side * 0.3, vy: -0.2, life: 14, r: 2.4 * s })
+                }
+            }
             for (const s of fx.sparks) { s.x += s.vx; s.y += s.vy; s.vy += 0.12; s.life-- }
             fx.sparks = fx.sparks.filter((s) => s.life > 0 && s.y < H + 4)
             for (const d of fx.dust) { d.x += d.vx; d.y += d.vy; d.r += 0.22; d.life-- }
             fx.dust = fx.dust.filter((d) => d.life > 0)
+            fx.pops = fx.pops.filter((p) => g.tick - p.at < 20)
             if (fx.sparks.length > 160) fx.sparks.splice(0, fx.sparks.length - 160)
             if (fx.dust.length > 160) fx.dust.splice(0, fx.dust.length - 160)
         }
@@ -841,6 +878,38 @@ export default function CometDrift() {
                 ctx.globalAlpha = Math.max(0, s.life / 12)
                 ctx.fillStyle = tier === 2 ? '#ffd840' : tier === 1 ? '#c088ff' : tier === 0 ? '#58c8ff' : s.life > 7 ? '#fff2a0' : '#f8b020'
                 ctx.fillRect(s.x, s.y, 2, 2)
+            }
+            // #5769 item 2: rival link pops — world-anchored livery bursts
+            // around the kart that linked. The anchor re-projects every
+            // frame, so the burst rides the kart across a bridge instead of
+            // smearing behind it; the ring opens wider with the chain count
+            // and x3 snaps a white flash ring over the top (the arrival).
+            for (const p of fx.pops) {
+                const age = g.tick - p.at
+                if (age < 0 || age >= 20) continue
+                const pr = project(p.x, p.y)
+                if (pr.f < 30 || pr.f > 2600) continue
+                const s = BASE_PP / pr.f
+                const cx = W / 2 + pr.l * s
+                const cy = HZ + CAM_H * s - 18 * s
+                const prog = age / 20
+                const R = (8 + prog * 30) * s * (0.8 + 0.2 * p.n)
+                const m = 5 + p.n * 3
+                const sq = Math.max(1, Math.round(2 * s))
+                ctx.fillStyle = p.c
+                for (let i = 0; i < m; i++) {
+                    const ang = (i / m) * Math.PI * 2 + jit(p.at * 1.3 + i) * 0.6
+                    ctx.globalAlpha = (1 - prog) * 0.85
+                    ctx.fillRect(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R * 0.55 - prog * 10 * s, sq, sq)
+                }
+                if (p.n >= LINK.max && age < 12) {
+                    ctx.strokeStyle = '#ffffff'
+                    ctx.globalAlpha = (1 - age / 12) * 0.7
+                    ctx.lineWidth = Math.max(1, Math.round(1.6 * s))
+                    ctx.beginPath()
+                    ctx.ellipse(cx, cy, (6 + age * 5) * s * 1.15, (6 + age * 5) * s * 0.62, 0, 0, Math.PI * 2)
+                    ctx.stroke()
+                }
             }
             // edge streaks: the canyon walls smearing past at speed. Lines
             // live near the left/right borders and run downward, longer and
@@ -1141,6 +1210,7 @@ export default function CometDrift() {
                 if (log.length > 2000) log.splice(0, log.length - 2000)
             }
             sfx(evs, live)
+            chainFx(evs)
             engine(live)
             if (PplaceRose(evs, live)) audioController.playTone(990, 0.06, 'square', 0.08)
             if (live) {
@@ -1244,7 +1314,7 @@ export default function CometDrift() {
             st.endT = 0
             prevPlace = g.karts[0].place
             camA = g.karts[0].a
-            fx.sparks.length = 0; fx.dust.length = 0
+            fx.sparks.length = 0; fx.dust.length = 0; fx.pops.length = 0
             audioController.playTone(540 + dir * 120, 0.06, 'square', 0.07)
         }
 
@@ -1402,7 +1472,11 @@ export default function CometDrift() {
             fx: () => {
                 const P = g.karts[0]
                 return { sparks: fx.sparks.length, dust: fx.dust.length,
-                    frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, v: P.v, zigHintT: g.zigHintT, link: P.link, linkCarry: Math.round(P.linkCarry) }
+                    frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, charge: Math.round(P.charge), boostT: P.boostT, spinT: P.spinT, v: P.v, zigHintT: g.zigHintT, link: P.link, linkCarry: Math.round(P.linkCarry),
+                    // #5769: the field hunt's FX counter — popsTotal is the
+                    // fixed-step event drain's own count (deterministic),
+                    // popsLive is what drawFx is painting right now.
+                    pops: fx.popsTotal, popsLive: fx.pops.length }
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
             // #1737 cup drive hooks: arm the grand prix without a keyboard and
