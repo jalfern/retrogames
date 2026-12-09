@@ -108,7 +108,8 @@ if (MUTI > -1 && !MUT) {
         'ceildead', 'tierflat', 'pairpeak', 'ceilstale', 'tierzero', 'fracdrift',
         'kissmono',
         'fracmissing', 'fracswap', 'fracchain', 'fracdeaf',
-        'ceilback', 'rungflat', 'rungopen']
+        'ceilback', 'rungflat', 'rungopen',
+        'seatmissing', 'seatstale', 'seatsteal', 'seatlower']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -18137,7 +18138,10 @@ const WORDS62 = {
 // denominator stopped being the ceiling and became the rung that pays —
 // kissTier160() — because the ceiling denominator was slice 162's own
 // honest gap. The pins below carry the frac163 text; both law texts carry
-// this note. ──
+// this note. (slice 164 amended the tail in place the same way — the
+// fraction now carries the seat name after the rung, closing slice 163's
+// own honest gap #1, the RAIL the number came from. Slice 164's law block
+// sits below and pins the seat's whole life: record, read, die.) ──
 {
     const simRaw162 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRaw162 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -18146,7 +18150,7 @@ const WORDS62 = {
     const cabMut162 = MUT === 'fracmissing'
         ? cabRaw162.replace(chip162, () => chip145)
         : MUT === 'fracswap'
-            ? cabRaw162.replace('`${peakHold159}/${kissTier160()}`', () => '`${kissTier160()}/${peakHold159}`')
+            ? cabRaw162.replace('${peakHold159}/${kissTier160()}', () => '${kissTier160()}/${peakHold159}')
             : MUT === 'fracchain'
                 ? cabRaw162.replace('const frac163 = peakHold159 > 0 && ceilHold160 > 0 ?', () => 'const frac163 = st.chain > 0 && peakHold159 > 0 && ceilHold160 > 0 ?')
                 : MUT === 'fracdeaf'
@@ -18154,8 +18158,8 @@ const WORDS62 = {
                     : cabRaw162
     const n162 = (s, x) => s.split(x).length - 1
 
-    ok('#3941 slice 162 source and site — THE RUNG SPEAKS THE FRACTION (slice-160\'s honest gap #1; AMENDED IN PLACE by slice 163 — the denominator stopped being the ceiling and became the rung that pays, the slice-160/161 precedent): the rung now says HOW the peak was earned AND which side of the rung it sits on. The fraction is ONE declaration off the same-tick pair (`const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : \'\'` once — the ride\'s earned depth over the RUNG THE KISS PAYS, the pair slice 160 already keeps; deckedge bal 0.3 → `23/88` UNDER the rung, bal 1.14 → `89/88` OVER it, roof → `…/66`, ledge rung = ceiling = 22 so its numbers never move); the money chip carries it on its OWN gate, not the chain\'s — the pinned line keeps slice-145\'s RISK ×N.N suffix byte-identical (`st.grindRisk > 0 ? ` RISK \\u00d7` — the regex pin in this block still reads) and appends ` · frac` inside the chain branch, while the chain-0 branch speaks `RISK frac` instead of silence (a pure hold pays trickle without naming a trick — sim.js 1379 — so chain stays 0 exactly when the deep-hold prize\'s scenario is live); the pair gate carries BOTH mirrors (`peakHold159 > 0 && ceilHold160 > 0` once — plaza steel can never speak it: grindRisk 0 → no tell → no peak, bare `N PTS` stays byte-exact)',
-        n162(cabMut162, "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : ''") === 1
+    ok('#3941 slice 162 source and site — THE RUNG SPEAKS THE FRACTION (slice-160\'s honest gap #1; AMENDED IN PLACE by slice 163 (the denominator → the rung that pays) and slice 164 (the tail → the seat name), the slice-160/161 precedent): the rung now says HOW the peak was earned AND which side of the rung it sits on. The fraction is ONE declaration off the same-tick pair (`const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : \'\'}` : \'\'` once — the ride\'s earned depth over the RUNG THE KISS PAYS, the pair slice 160 already keeps; deckedge bal 0.3 → `23/88` UNDER the rung, bal 1.14 → `89/88` OVER it, roof → `…/66`, ledge rung = ceiling = 22 so its numbers never move); the money chip carries it on its OWN gate, not the chain\'s — the pinned line keeps slice-145\'s RISK ×N.N suffix byte-identical (`st.grindRisk > 0 ? ` RISK \\u00d7` — the regex pin in this block still reads) and appends ` · frac` inside the chain branch, while the chain-0 branch speaks `RISK frac` instead of silence (a pure hold pays trickle without naming a trick — sim.js 1379 — so chain stays 0 exactly when the deep-hold prize\'s scenario is live); the pair gate carries BOTH mirrors (`peakHold159 > 0 && ceilHold160 > 0` once — plaza steel can never speak it: grindRisk 0 → no tell → no peak, bare `N PTS` stays byte-exact)',
+        n162(cabMut162, "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : ''}` : ''") === 1
         && n162(cabMut162, chip162) === 1
         && n162(cabMut162, 'peakHold159 > 0 && ceilHold160 > 0') === 1
         && /st\.grindRisk > 0 \? ` RISK \\u00d7/.test(cabMut162))
@@ -18187,16 +18191,16 @@ const WORDS62 = {
     const cabRaw163 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const chip163 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \\u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''"
     const cabMut163 = MUT === 'ceilback'
-        ? cabRaw163.replace('`${peakHold159}/${kissTier160()}`', () => '`${peakHold159}/${ceilHold160}`')
+        ? cabRaw163.replace('${peakHold159}/${kissTier160()}', () => '${peakHold159}/${ceilHold160}')
         : MUT === 'rungflat'
-            ? cabRaw163.replace('`${peakHold159}/${kissTier160()}`', () => '`${peakHold159}/${KISS_T159}`')
+            ? cabRaw163.replace('${peakHold159}/${kissTier160()}', () => '${peakHold159}/${KISS_T159}')
             : MUT === 'rungopen'
                 ? cabRaw163.replace('const frac163 = peakHold159 > 0 && ceilHold160 > 0 ?', () => 'const frac163 = peakHold159 > 0 ?')
                 : cabRaw163
     const n163 = (s, x) => s.split(x).length - 1
 
-    ok('#3941 slice 163 source and site — THE FRACTION NAMES THE RUNG (slice-162\'s own honest gap): the chip\'s fraction now names the RUNG THAT PAYS. The denominator is kissTier160() — the very rung the kiss is judged against, written once (`const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : \'\'` once): deckedge bal 0.3 → `23/88` UNDER the rung, bal 1.14 → `89/88` OVER it — the player sees which side of the rung the banked peak sits on at a glance; the roof reads `…/66` (its rung is its own), the ledge\'s rung IS its ceiling (22) so its numbers never move. The money chip carries the renamed fraction on the SAME own gate (the pinned line keeps slice-145\'s RISK ×N.N suffix byte-identical — `st.grindRisk > 0 ? ` RISK \\u00d7` — and the chain-0 branch still speaks `RISK frac` instead of silence), and the pair gate still carries BOTH mirrors (`peakHold159 > 0 && ceilHold160 > 0` once — plaza steel can never speak it: grindRisk 0 → no tell → no peak, bare `N PTS` stays byte-exact)',
-        n163(cabMut163, "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : ''") === 1
+    ok('#3941 slice 163 source and site — THE FRACTION NAMES THE RUNG (slice-162\'s own honest gap; AMENDED IN PLACE by slice 164 — the tail now carries the seat name, the slice-160/161 precedent): the chip\'s fraction now names the RUNG THAT PAYS. The denominator is kissTier160() — the very rung the kiss is judged against, written once (`const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : \'\'}` : \'\'` once): deckedge bal 0.3 → `23/88` UNDER the rung, bal 1.14 → `89/88` OVER it — the player sees which side of the rung the banked peak sits on at a glance; the roof reads `…/66` (its rung is its own), the ledge\'s rung IS its ceiling (22) so its numbers never move. The money chip carries the renamed fraction on the SAME own gate (the pinned line keeps slice-145\'s RISK ×N.N suffix byte-identical — `st.grindRisk > 0 ? ` RISK \\u00d7` — and the chain-0 branch still speaks `RISK frac` instead of silence), and the pair gate still carries BOTH mirrors (`peakHold159 > 0 && ceilHold160 > 0` once — plaza steel can never speak it: grindRisk 0 → no tell → no peak, bare `N PTS` stays byte-exact)',
+        n163(cabMut163, "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : ''}` : ''") === 1
         && n163(cabMut163, chip163) === 1
         && n163(cabMut163, 'peakHold159 > 0 && ceilHold160 > 0') === 1
         && /st\.grindRisk > 0 \? ` RISK \\u00d7/.test(cabMut163))
@@ -18207,6 +18211,56 @@ const WORDS62 = {
         && n163(cabMut163, 'const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))') === 1
         && RUN_V === 12
         && n163(cabMut163, '#6bff5e') === 1)
+}
+
+// ── slice 164 — THE FRACTION NAMES ITS SEAT (#3941) ───────────────────────
+// slice-163's honest gap #1, closed: the chip named the rung but never the
+// RAIL the number came from — `89/88` said nothing about whether the peak
+// was banked on the deckedge or the roof. The fraction's tail now carries
+// the seat: the rail id (park.js's RAILS table) the run's max tell LAST
+// updated on, uppercased — `89/88 DECKEDGE`, `…/66 ROOF`, `…/22 LEDGE`.
+// Recorded on the bank's OWN update tick (a later shallower tell on another
+// rail never overwrites the deeper seat's name), read off the live sim's
+// grind/stall latch (stateOf carries no rail index — the same lookup the
+// steel lines price by), and the name dies with the number (peakHold159
+// back at 0 → seat164 = '' — a quiet pair never carries a stale seat).
+// Plaza can never speak a seat (grindRisk 0 → no tell → no peak → no
+// update → the pair gate stays shut, bare `N PTS` byte-exact). sim.js stays
+// byte-identical: RAILS and both latches were already cabinet-side. The
+// chip's DOM text still has no QA pin (slice-162/163 law) — the pins below
+// are source-and-site, and the four mutants prove the record gate, the
+// death, the rail lookup and the declaration each carry their own tooth. ──
+{
+    const simRaw164 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw164 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const chip164 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \\u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''"
+    const seatDecl164 = "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : ''}` : ''"
+    const seatDecl163 = "const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : ''"
+    const cabMut164 = MUT === 'seatmissing'
+        ? cabRaw164.replace(seatDecl164, () => seatDecl163)
+        : MUT === 'seatstale'
+            ? cabRaw164.replace("if (peakHold159 === 0) seat164 = ''", "if (false) seat164 = ''")
+            : MUT === 'seatsteal'
+                ? cabRaw164.replace('const src164 = (vst.riskTell || 0) > peakHold159 ? (sim.grind || sim.stall) : null', 'const src164 = sim.grind || sim.stall')
+                : MUT === 'seatlower'
+                    ? cabRaw164.replace('if (src164 && RAILS[src164.ri]) seat164 = RAILS[src164.ri].id', 'if (src164 && RAILS[src164.ri]) seat164 = RAILS[0].id')
+                    : cabRaw164
+    const n164 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 164 source and site — THE FRACTION NAMES ITS SEAT (slice-163\'s honest gap #1): the fraction\'s tail carries the RAIL the banked peak came from. The seat is ONE local (`let seat164 = \'\'` once) recorded on the bank\'s OWN update tick — the gate rides the SAME comparison the bank mirrors (`const src164 = (vst.riskTell || 0) > peakHold159 ? (sim.grind || sim.stall) : null` once — a later shallower tell on another rail NEVER overwrites the deeper seat\'s name) — and the read is the park\'s own table (`if (src164 && RAILS[src164.ri]) seat164 = RAILS[src164.ri].id` once — the same lookup the steel lines price by; stateOf carries no rail index, so a wire that carries no latch reads null and stays silent rather than lie). The name dies with the number (`if (peakHold159 === 0) seat164 = \'\'` once — the bank\'s own zero: the pair survives the air together and a quiet pair never carries a stale seat). The declaration carries the seat behind the SAME pair gate (`${seat164 ? ` ${seat164.toUpperCase()}` : \'\'}` — uppercased, after the rung; plaza can never speak it: grindRisk 0 → no tell → no peak → no update, bare `N PTS` stays byte-exact) and the chip line keeps slice-145\'s suffix and both frac gates byte-identical (the pinned chip line still reads — the seat rides INSIDE the fraction, never on a new surface)',
+        n164(cabMut164, "let seat164 = ''") === 1
+        && n164(cabMut164, 'const src164 = (vst.riskTell || 0) > peakHold159 ? (sim.grind || sim.stall) : null') === 1
+        && n164(cabMut164, 'if (src164 && RAILS[src164.ri]) seat164 = RAILS[src164.ri].id') === 1
+        && n164(cabMut164, "if (peakHold159 === 0) seat164 = ''") === 1
+        && n164(cabMut164, seatDecl164) === 1
+        && n164(cabMut164, chip164) === 1
+        && n164(cabMut164, 'peakHold159 > 0 && ceilHold160 > 0') === 1)
+
+    ok('#3941 slice 164 presentation by construction — naming the seat adds NOTHING to the sim or the sim\'s privacy: sim.js carries no seat164/src164 (the sim keeps authorising the wire — riskTell and grindRisk — the cabinet only names the rail it already sits on; RAILS is park.js\'s table, read not written), the cab still writes the sim\'s private NOTHING (not one `s.grindRisk` write — the seat reads sim.grind/sim.stall, the latches the sim owns), the tier rule is untouched (the fraction is the tell, not the law — kissTier160 and both readers keep slice-160/161\'s pins byte-identical), RUN_V stays 12 (a presentation name adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide',
+        !/seat164|src164/.test(simRaw164)
+        && n164(cabMut164, 's.grindRisk') === 0
+        && RUN_V === 12
+        && n164(cabMut164, '#6bff5e') === 1)
 }
 
 if (MUT) {
