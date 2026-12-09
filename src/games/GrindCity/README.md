@@ -10817,3 +10817,107 @@ stall proof leans on the sim's own hold by necessity: a teleported rider's
 speed is transient (the cruise floor lifts it within ticks), so the floor
 law itself is proven in grindcheck against the pure module — the browser
 proves the wiring, the module proves the law.
+
+## Slice 179 — THE PARK LETS GO (#3941)
+
+Slice 177's honest gap, the transition half (#5829): pop and wipe were
+INSTANT. A new line blinked the concrete and the steel to zero in one tick —
+the run's memory was a switch, not a goodbye — and the pop had no exit at
+all: the freeze just stopped being held. Slice 179 gives both transitions a
+graceful exit. The mark never blinks: the wipe becomes a DISSOLVE (each
+layer's own ghost array decays to EXACTLY zero inside a pinned 0.9 s window)
+and the pop CRUMBLES (a 14-spark burst tinted by the held rail's own steel,
+plus the stone lip's own grit on deck steel). The laws are pure (`wear.js` /
+`polish.js`); the cabinet owns the doors (slateFrame + the stall-edge
+tracker); grindcheck proves both halves and the browser leg reads the
+dissolve live.
+
+- **THE LAW — ONE GHOST, ONE RATE.** `wearReset` / `polishReset` move every
+  painted cell / ring to the layer's `ghost` and zero `alpha` at once (the
+  slice-170/172 reset laws stand byte-exact — the feed never sees the
+  dissolve), and arm ONE shared rate: `fadeRate = max / FADE_S`, the deepest
+  band's own rate. `wearFade` / `polishFade` decay every ghost linearly at
+  that one rate — faint edges leave first, the deepest band lingers — and
+  land at EXACTLY zero inside the pinned window `WEAR_FADE_S` /
+  `POLISH_FADE_S` (both 0.9 s: nothing lingers past the window). The final
+  zeroing tick deactivates (`fading` flips false the moment the last cell
+  hits zero), and a clean slate arms nothing — the fade law on an idle frame
+  costs one boolean read.
+- **THE COMPOSITE BLIT.** The art blits `Math.min(WEAR_SAT, alpha + ghost)`
+  on the concrete and `Math.min(POLISH_SAT, a[k] + g[k])` per strip ring —
+  the caps single-sourced from the law modules (imported, never
+  re-declared). A fresh stamp rides UNDER the dissolving ghost: the old run
+  fades under the new one, never through it, and the layer can never wear /
+  polish THROUGH even mid-dissolve.
+- **THE DOOR — THE SLATE HAS ITS OWN FRAME.** `slateFrame(pdt)` is the
+  cabinet's door: it refuses a non-positive pdt and a hidden tab (the
+  dissolve HOLDS mid-fade — pause withholds pdt84, hidden withholds the
+  frame), spends `wearFade` + `polishFade` once each, and answers true only
+  when a law advanced. The ONE call site rides the RENDER frame's pdt84
+  right after `rollFrame()` and blits both layers only on real fade ticks —
+  the slice-170/172 discipline (blit only changed ticks) one door up.
+  Deliberately NOT the full roll-hush gate: focus and scroll holds never
+  freeze the world, so neither may the slate.
+- **THE CRUMBLE — READ = COMMIT.** The pop's exit is the cabinet's OWN
+  stall-edge tracker inside `simTick` — zero new sim state, RUN_V stays 12.
+  `stallRiPrev179` holds the sim's own stall index from the last tick and
+  `stallSimPrev179` the sim object it was read off, so a REPLACED sim
+  (startGame / resumeInto / the harness reset / an attract wrap) carries no
+  stale edge — the self-heal re-binds and clears before any transition can
+  fire. The edge (ri held → null) fires ONCE inside the player's own play
+  gate (`!attractMode && screen === 'play'` — attract demos, replays and
+  the chase never throw it): a 14-spark burst tinted by the held rail's OWN
+  steel (`steelSpark(steelK179)` — the burst pool's base is gem green, so
+  the tint is mandatory, slice-143 discipline), and on deck steel only, the
+  stone lip's own grit (`STEEL_DUST.deck`).
+- **HONESTY.** sim.js stays untouched: RUN_V 12, the state hash, the replay
+  wire, the pins — all frozen. No ghost-shaped field grows on the sim — the
+  ghosts are presentation's own memory, and the laws live in wear.js /
+  polish.js (each module's only import is the grid's stride / the rail
+  table) and the cabinet's own slateFrame. The sim-discipline pin enforces
+  it: no fade vocabulary and no slate-door call reaches sim.js.
+- **Harness:** the slice-179 block runs the law modules under test — eight
+  laws: the wear dissolve (a `land:8.0` stamp on the MEASURED grid paints
+  exactly five cells — center 0.5 + the d=0.8 ring at 0.1396, diagonals
+  excluded by radius; the wipe moves alpha to ghost at once, the faint ring
+  EXACTLY zero by tick 20 while the 0.5 band still rides above 0.3, the
+  deepest band alive at tick 53, every cell EXACTLY zero with `fading` false
+  by tick 56 — the float knife-edge at the death tick sits inside the pinned
+  window), the additive law (a second stamp mid-window rides UNDER the
+  decaying ghost — the feed never touches `fading`), the polish dissolve (a
+  stall-struggle ring deepens to ≈ 0.26 with the ±1/±2 feathers dying first
+  while the OTHER rails' ghosts stay factory, landing at EXACTLY zero by
+  tick 56), the slate-door wiring (defined once, pdt + hidden refusal, the
+  ONE call site after rollFrame, both layers blit only on real fade ticks),
+  the crumble law (self-heal on a replaced sim, edge-once, the play gate,
+  the steelSpark tint, deck-only dust), the probes (wearProbe / polishProbe
+  sign the ghost's deepest dying cell and the armed flag; sparkProbe counts
+  the BURST pool), the module anchors (the FADE_S exports 0.9 once each,
+  module purity, the composite blits, the SAT imports), and the sim
+  discipline. The slice-170/172 pins re-grounded with it: the refresh count
+  FOUR → FIVE (the slate door's own refresh is the fifth site), the
+  composite-blit clauses, the FADE_S import clauses. RULES grew `wearblink`
+  (the ghost copy zeroed — the wipe blinks again), `fadehold` (the rate
+  frozen — the dissolve never lands) and `polishblink` (the steel's ghost
+  zeroed) — each caught in its own law (2 / 2 / 1 red).
+- **Browser proof.** grindsmear 7/7 on the seeded leg: a clean drop-in arms
+  nothing (ghost 0, `fading` false — a wipe with nothing to dissolve); the
+  dead-steady freeze still stamps nothing; the hot / deep freezes still
+  paint their bands; THE POP CRUMBLES — sparkProbe's burst pool reads 14
+  right after the edge; THE WIPE DISSOLVES — the ghost rides alive at 0.13
+  with `fading` true right after the restart, and the leg polls the landing
+  to EXACTLY zero with the law disarmed inside the window. Zero page errors
+  across the whole leg.
+
+**Honest gaps left.** The dissolve is a VERTEX-ALPHA dissolve: the ghost is
+the layer's own alpha copy, so grain and texture ride the ghost nowhere —
+#5829's sharper texture step (per-ring alpha/grain, worn paint versus a
+stamped rectangle) stays open. ONE pinned window (0.9 s) serves both layers
+— a per-layer window is not measured, and after a restart both ghosts can be
+up at once (they decay independently, both landing inside the same window).
+The crumble is sparks + dust: no debris chunks — the wreck's own one-shots
+own that route, and a pop is not a bail. The dissolve HOLDS on a hidden tab
+by design: a long-hidden tab resumes mid-fade — the slate waits for the
+frame, it does not race the clock. And the landing is proven by PROBE
+(ghost EXACTLY zero, `fading` false), not pixels: #5829's capture-diff leg
+stays open.
