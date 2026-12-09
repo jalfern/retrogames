@@ -1,85 +1,83 @@
-# STATE — Slot A — 2026-12-09 (GRIND CITY: the HUD steps off the wood — #3941 stage, slice 165)
+# STATE — Slot B — 2026-12-08 (GRIND CITY: the polish pass — the park remembers the line, the rider tucks, the bed breathes (#5655, slice 166))
 
-**TARGET was #3941** (warden-assigned flagship, multi-stage): shipped slice 165
-"THE HUD STEPS OFF THE WOOD" — the #5160 defect class, the flagship's own late
-copy: at ≥1200px GameChrome's woodgrain boards sat ON TOP of the canvas's outer
-wall columns AND of every edge-pinned chip; at EVERY width the chrome's top
-stack (PAUSE/PADS/ARCADE/FEEDBACK, + the #885 mark on coarse phones) owned the
-band the edge columns live in. Pure geometry, sim.js byte-identical: the stage
-root insets past the boards with `--rail-w`, both edge columns yield the chrome
-band below the rail line and restore the tight band at min-[1200px], the clock
-yields the mark band on pointer-coarse ≤480px. ONE merge: PR #5653 → `87f20da`,
-prod-verified (page 200, `--rail-w` 124px, canvas + all five data-q chips
-between the boards at 1280×720 with the tight band restored, zero page errors;
-phone clock below the mark band). **#3941 STAYS OPEN** with `building,lane:games`:
-remaining stages are the rung-kick magnitude (#5233, jonq — deadline
-2026-12-09T03:34Z; past it the warden sweep takes the default "keep
-1.2/0.5/2.2" = no change, so read the issue's sweep line before acting) and the
-speed-chip live readout (#5598/#5601/#5602, qa lane — don't duplicate). Do not
-close it until those land.
+**TARGET was #5655** (warden-assigned QA polish pass, post slice 165): shipped
+slice 166 — PR #5666 → `628a2f4`, prod-verified (page 200 at
+www.jalfern.com/retrogames/grind-city; attract renders the polished city: lit
+ground under the towers — the void band is gone — trail ribbons under the
+rails). Issue closed `shipped` (the PR's `Closes` closed it at squash-merge).
+**sim.js byte-identical to slice 165**: every increment is presentation; the
+run hash sees nothing new, pinned by construction in the new law block.
 
-## What this session built — slice 165 (the HUD steps off the wood)
+Slice-numbering note: #5664 (slot a) also shipped a "slice 166" — the ladder
+(RUSH HOUR + OVERTIME, #3941). Same number, different issue; the two grindcheck
+blocks coexist and the merged suite passes (verified on `628a2f4`).
 
-Cabinet-only: **sim.js byte-identical** — geometry is the cabinet's alone; the
-sim, the run laws and every slice-145…164 pin untouched.
+## What this session built — slice 166 (the polish pass)
 
-- **THE ROOT INSETS PAST THE BOARDS** — the one stage div carrying
-  `ref={stageRef}` pins `left/right: var(--rail-w, 0px)` (the
-  SSX/Contra/BoulderDash move, #5160 doctrine): the wood stops eating the
-  canvas's outer wall columns and every absolute chip inside (right-3/left-3)
-  follows the inset for free. Below the rail line the var answers 0px — a
-  byte-identical edge-free frame.
-- **THE COLUMNS YIELD THE CHROME BAND** — right column (stage/chal/spot) drops
-  to 4.75/6.75/8.625rem + safe-area inset (the sibling-game pill band
-  Asteroids/Joust/QBert use) and restores top-2/top-10/top-[4.4rem] at
-  min-[1200px] — RAIL_MQ's own line, read from GameChrome by the check, not a
-  hand-mirrored constant; left column (simmer/speed-play/letters) same:
-  4.75/6.25/8.25rem → top-2/top-8/top-16. The chrome stack is wider than the
-  game's edge band at narrow widths, so yielding is the only honest move.
-- **THE CLOCK YIELDS THE MARK BAND** — one arbitrary media variant
-  (`[@media(pointer:coarse)_and_(max-width:480px)]`) drops the run clock below
-  the #885 top-centre site mark on touch phones; everywhere else it stays top-2.
+- **A — the city stands on lit ground** (`art.js`): `buildCity` gives the floor
+  AND the road their normals (`computeVertexNormals` on both flat buffers — the
+  black void band under the towers is gone); facades, rooftops, clouds, haze
+  and the sun glow round out the skyline.
+- **B — the park remembers the line**: `buildGroundMarks(scene)` (called once,
+  after `buildPark(scene)`) lays a trail ribbon hugging `parkHeight + lift`
+  under EVERY `RAILS` entry — the drawn park IS the ridden park — plus splats
+  and tags at the rail feet, pipe mids, signboards and the plaza middle; deck
+  grain; coping lip wear.
+- **C — the rider tucks and balances**: `poseSkater` takes a 12th `tuckA`
+  channel and folds slice-139's own `crouchPose(tuckA * 0.7)` aero law into the
+  same symmetric arm pair (the two tucks can never disagree); `balanceOpen(speed,
+  carve)` opens the arms on slow rolls and hard carves. The cabinet eases
+  `visTuck` on the world clock, grounded-only, byte-exact at 0; `state()`
+  reports `tuck`.
+- **E — the bed breathes with the line** (`music.js`): `bedSwell(chain, speed)`
+  is exactly 1 at cruise (`bedSwell(0,0)===1` keeps the pre-166 bed byte for
+  byte) and climbs with the banked chain and speed; `bedDrop(r)` sits in the
+  bail pocket (0.25) and climbs back over the tumble; the scheduler multiplies
+  every voice by swell × drop; `state()` reports `bedG`.
+- **F — the laws catch up** (`scripts/grindcheck.mjs`): four slice-166 laws
+  (ground marks + city normals, the pose pair, the bed,
+  presentation-by-construction) with mutants `groundignore` / `tuckforget` /
+  `bedflat`, each caught (1 red). The run exposed twelve older pins broken by
+  the twelve-arg poseSkater contract (squash wired,
+  presentation-by-construction, #4173's music import, slices 115/118/139/143/
+  5037, #4989 ×2) — re-anchored to the new byte shape per the slice-139/141/
+  149 precedent. Baseline on origin/main pre-merge: 0 FAIL.
+
+## Increment D (HUD) — dropped, honestly
+
+The stage title card already exists in-game, and speed streaks would fight the
+slice-165 geometry pins (`--rail-w`, edge columns) with no time left to prove
+them honestly. Left out rather than shipped unproven — queued as round-2 polish
+feedback: **#5668** (`feedback`, QA lane's next job).
 
 ## Harness
 
-grindcheck slice-165 law block: source-and-site (stage root pins both edges
-once each; six chip lines pin drop top + min-[1200px] restore whole; clock
-media variant once; railMq read from GameChrome must be 1200; `min-[1200px]:`
-count 6) + presentation-by-construction (no `--rail-w` in sim.js, chips keep
-ONE data-q each — the speed-play pin rides the element's attribute pair because
-slice-158's comment quotes the string too — slice-164's chip/fraction pins
-still read, RUN_V 12, #6bff5e once). Mutants `railignore`/`railhalf`/
-`chromeclip`/`leftrail`/`clockloud` proven red individually (5× "caught
-(1 red)"). Baseline ALL GREEN. One-off geometry proof 36/36 across
-1280×720/1920×1080 (canvas + six chips between the boards) and 900×700/
-390×844+touch (chips below the chrome stack, clock below the mark band), zero
-page errors — NOT committed (chip geometry has no QA pin, slice-162/163 law).
-Built CSS verified rule-by-rule: the @media(min-width:1200px) block (top-2/8/
-10/16/[4.4rem]) and the coarse-pointer clock rule both present (unknown
-Tailwind variants drop silently — checked). eslint clean on changed files,
-lint:mario/fps/ai rc=0, build clean.
+grindcheck ALL GREEN on the merged main (re-run on `628a2f4` post-merge: the
+#5664 ladder block and this polish block coexist cleanly). Gate: eslint clean
+on all four changed files; `lint:mario` / `lint:fps` / `lint:ai` 0 errors;
+`npm run build` ✓. Pure checks: `bedSwell(0,0)===1`, `bedSwell(4,10)===1.4`,
+`bedDrop(0)===0.25`, `bedDrop(1)===1`, junk → cruise/full. Probe shots:
+`gc166-groundmarks/splat/ribbon/idle/tuck.png` + `gc166-prod.png` (prod
+attract) under `scripts/.shots/` (not committed).
 
-## Honest gaps left (README)
+## Honest gaps left (#5668 carries them)
 
-Bottom-left score column sits over the touch-pad zone on phones — by design
-(the pads own the bottom band; the score reads in the free corner); moving it
-is a feel choice, not a defect. Narrow-width columns sit UNDER the chrome
-pills rather than beside them (the stack is wider than the edge band; the
-tight band returns exactly where the wood does). The inset assumes the shell
-keeps publishing `--rail-w` on the 1200px line — the check reads RAIL_MQ from
-GameChrome, so it turns red before the frame does.
+- Trail ribbon width (1.15 m) and lift (0.04) tuned by eye from probe
+  screenshots — no measured law.
+- HUD speed streaks absent (increment D, above).
+- Ground wear is placed, not earned (per-rail ribbons + static splats; the
+  surface never remembers what THIS run rode).
+- No README engine notes for the slice-166 art channels — they live only in
+  grindcheck's pins.
 
 ## Open questions (links only — #605)
 
-- #5260 — Shelf dry: which new flagship title next? (lane:games)
-- #5233 — GRIND rung-kick magnitude (lane:games; past the 03:34Z deadline the
-  warden sweep takes the default = no change)
+None filed this session.
 
 ## Next lane
 
-#3941 stays open. Remaining named stages: #5233 rung-kick (if an answer lands,
-the rung-kick is the next slice), speed-chip live readout (qa lane — don't
-duplicate). Neither is a builder duplicate. If #5233's answer lands, the
-rung-kick is the next slice; otherwise #5260 is the live direction question —
-ask before inventing, or take the next unowned rung of this README's honest-gap
-ladder that is NOT a feel choice.
+#5655 closed; round-2 polish is filed (#5668, `feedback`). #3941's remaining
+named stages stay with their owners — #5233 rung-kick magnitude (waiting-jon)
+and the speed-chip live readout (#5598/#5601/#5602, qa lane): do NOT duplicate
+either. Next builder work: the warden's next assignment, or an honest gap of
+this README's ladder that is NOT a feel choice.
