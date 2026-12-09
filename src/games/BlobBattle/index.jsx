@@ -415,23 +415,29 @@ const BlobBattleGame = () => {
             if (w.cur && !w.over) {
                 // landing ghost for the hard-drop feel. #4965: plain white at
                 // 0.22 read as the SAME grey as the garbage slab on the dark
-                // plate — newcomers thought the well had already filled. The
-                // ghost is tinted with the falling pair's own colours now
-                // (fill + outline), so it reads as "these orbs land here".
+                // plate — newcomers thought the well had already filled.
+                // #5684: the ghost now speaks the orb's own language — the
+                // falling pair's sprite at landing alpha with a slow breathe,
+                // rimmed by a circle (the orb's silhouette). The old flat fill
+                // + hard square stroke was the only square-stroke language on
+                // the board and read as placeholder chrome.
                 let gy = w.cur.y
                 while (fits(w, w.cur.x, gy + 1, w.cur.rot)) gy++
                 if (gy !== w.cur.y) {
                     const gcells = pairCells(w.cur.x, gy, w.cur.rot)
+                    const breathe = 0.26 + 0.09 * (0.5 + 0.5 * Math.sin(s.tick / 6))
                     for (let i = 0; i < gcells.length; i++) {
                         const [r, c] = gcells[i]
                         if (r < 0 || r >= ROWS) continue
-                        const mid = ORB_COLORS[i === 0 ? w.cur.c1 : w.cur.c2].mid
-                        ctx.globalAlpha = 0.3
-                        ctx.fillStyle = mid
-                        ctx.fillRect(x + c * CELL + 2, WELL_Y + r * CELL + 2, CELL - 4, CELL - 4)
-                        ctx.globalAlpha = 0.6
-                        ctx.strokeStyle = mid
-                        ctx.strokeRect(x + c * CELL + 2.5, WELL_Y + r * CELL + 2.5, CELL - 5, CELL - 5)
+                        const col = i === 0 ? w.cur.c1 : w.cur.c2
+                        const gxp = x + c * CELL, gyp = WELL_Y + r * CELL
+                        ctx.globalAlpha = breathe
+                        ctx.drawImage(orbs[col], gxp, gyp, CELL, CELL)
+                        ctx.globalAlpha = Math.min(1, breathe + 0.28)
+                        ctx.strokeStyle = ORB_COLORS[col].mid
+                        ctx.beginPath()
+                        ctx.arc(gxp + CELL / 2, gyp + CELL / 2, CELL / 2 - 2.5, 0, Math.PI * 2)
+                        ctx.stroke()
                     }
                     ctx.globalAlpha = 1
                 }
