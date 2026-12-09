@@ -808,11 +808,16 @@ void main(){
     float ang = atan(vP.y, vP.x);
     float lobes = 0.80 + 0.20 * sin(ang * 3.0 + vSeed * 6.2831) + 0.10 * sin(ang * 5.0 - vSeed * 4.13);
     float rr = length(vP) / max(lobes, 0.4);
-    float disc = smoothstep(1.0, 0.42, rr);
+    // #5788: denser falloff — solid core inside a soft rim, not a flat haze
+    float edge = smoothstep(1.0, 0.58, rr);
+    float core = smoothstep(0.62, 0.16, rr);
+    float disc = clamp(edge * (0.66 + 0.62 * core), 0.0, 1.0);
     if (disc <= 0.002) discard;
     float lit = clamp(0.28 + 0.5 * vLitH + 0.42 * dot(normalize(vP + vec2(1e-4)), normalize(uSunScr)), 0.0, 1.0);
     vec3 col = mix(uCloudCol * 0.52, uCloudCol * 1.14, lit);
-    col += vec3(0.10, 0.10, 0.13) * smoothstep(0.9, 0.5, rr) * vLitH * lit;
+    col += vec3(0.10, 0.10, 0.13) * core * vLitH * lit;
+    // rim shading: the outer band reads as shadowed volume (#5788)
+    col *= 1.0 - 0.16 * clamp(edge - core, 0.0, 1.0);
     float alpha = disc * vAlpha * (0.55 + 0.45 * uCloudMix) * (1.0 - vFog * 0.88) * (1.0 - uSub);
     col = mix(col, uFogCol, vFog);
     gl_FragColor = vec4(col, alpha);

@@ -12,6 +12,12 @@ export const biomeOf = (h) => BIOMES.find((b) => h <= b.max)
 export function drawPearl(ctx, x, y, k, f) {
     const r = 2.4 * k
     const wob = Math.sin(f * 0.1) * k * 0.6
+    // #5788: grounding — a soft contact blob at the sprite foot so the pearl
+    // reads as resting over the ground instead of floating in mid-air.
+    ctx.globalAlpha = 0.26
+    ctx.fillStyle = '#000'
+    ctx.beginPath(); ctx.ellipse(x, y + 3.1 * k, r * 1.1, r * 0.38, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 1
     px(ctx, x - r, y - r + wob, r * 2, r * 2, '#d8b840')
     px(ctx, x - r * 0.6, y - r * 0.9 + wob, r * 1.2, r * 1.2, '#f4e08a')
     px(ctx, x - r * 0.3, y - r * 0.7 + wob, r * 0.5, r * 0.5, '#fffbe8')
@@ -236,17 +242,37 @@ export function drawHut(ctx, x, y, k, v, f, burn, dead) {
         return
     }
     const wall = burn > 0 ? '#6a4a30' : ['#c9a86a', '#b8905a', '#d0b878'][v]
-    ctx.globalAlpha = 0.2
-    ctx.beginPath(); ctx.ellipse(x, y, 5.4 * k, k, 0, 0, Math.PI * 2); ctx.fill()
+    // two-layer contact shadow: wide ambient pool + tight dark core (#5788)
+    ctx.globalAlpha = 0.16
+    ctx.beginPath(); ctx.ellipse(x, y, 6.2 * k, 1.4 * k, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = 0.26
+    ctx.beginPath(); ctx.ellipse(x, y, 3.8 * k, 0.8 * k, 0, 0, Math.PI * 2); ctx.fill()
     ctx.globalAlpha = 1
     px(ctx, x - 4 * k, y - 4 * k, 8 * k, 4 * k, wall)
     px(ctx, x - 4 * k, y - 4 * k, 8 * k, 0.7 * k, burn > 0 ? '#7a5a3a' : '#e0d0a0')
+    // wall grain: two faint horizontal seams + darker corner posts (#5788)
+    ctx.fillStyle = 'rgba(70,50,25,0.3)'
+    ctx.fillRect(x - 4 * k, y - 2.1 * k, 8 * k, 0.26 * k)
+    ctx.fillRect(x - 4 * k, y - 1.05 * k, 8 * k, 0.26 * k)
+    px(ctx, x - 4 * k, y - 4 * k, 0.5 * k, 4 * k, '#8a7345')
+    px(ctx, x + 3.5 * k, y - 4 * k, 0.5 * k, 4 * k, '#8a7345')
+    // eave shadow: the roof overhang darkens the wall just under the trim (#5788)
+    ctx.fillStyle = 'rgba(30,20,10,0.32)'
+    ctx.fillRect(x - 4 * k, y - 3.3 * k, 8 * k, 0.5 * k)
     ctx.beginPath()
     ctx.moveTo(x - 5.4 * k, y - 4 * k); ctx.lineTo(x, y - 8.4 * k); ctx.lineTo(x + 5.4 * k, y - 4 * k)
     ctx.closePath(); ctx.fillStyle = burn > 0 ? '#4a3018' : '#7a5a30'; ctx.fill()
     ctx.beginPath()
     ctx.moveTo(x - 5 * k, y - 4 * k); ctx.lineTo(x, y - 7.8 * k); ctx.lineTo(x + 5 * k, y - 4 * k)
     ctx.closePath(); ctx.fillStyle = burn > 0 ? '#5a3c20' : '#96703c'; ctx.fill()
+    // shaded left slope: the sun-side is lit, the far side reads dark (#5788)
+    ctx.beginPath()
+    ctx.moveTo(x - 5.4 * k, y - 4 * k); ctx.lineTo(x, y - 8.4 * k); ctx.lineTo(x, y - 4 * k)
+    ctx.closePath(); ctx.fillStyle = 'rgba(28,17,8,0.38)'; ctx.fill()
+    // two thatch texture rows on the lit right slope (#5788)
+    ctx.fillStyle = 'rgba(90,63,26,0.55)'
+    ctx.fillRect(x + 0.6 * k, y - 6 * k, 1.6 * k, 0.26 * k)
+    ctx.fillRect(x + 0.6 * k, y - 5 * k, 2.8 * k, 0.26 * k)
     px(ctx, x - 1 * k, y - 2.6 * k, 2 * k, 2.6 * k, '#4a3418')
     if (burn > 0) {
         const fl = (Math.sin(f * 0.3 + x) + 1) / 2
