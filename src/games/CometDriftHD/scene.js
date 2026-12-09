@@ -982,7 +982,7 @@ export function makeStreakPool(count, opts = {}) {
 // Pure + deterministic: Node and browser agree, so cometdrifthdcheck can gate
 // the law headlessly.
 export const BLOOM2D_MIN_LUMA = 0.55
-export const BLOOM2D_SPREAD = 2.6
+export const BLOOM2D_SPREAD = 1.85
 export const BLOOM2D_MAX_DISCS = 48
 export const bloomLuma = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 export function bloomDiscs(entries, camera, W, H, opts = {}) {
@@ -1004,8 +1004,8 @@ export function bloomDiscs(entries, camera, W, H, opts = {}) {
         const sx = (v.x * 0.5 + 0.5) * W
         const sy = (-v.y * 0.5 + 0.5) * H
         if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) continue
-        const rad = Math.min(96, Math.max(4, focal * spread / dist))
-        out.push({ x: sx, y: sy, r: rad, a: Math.min(0.65, luma * 0.55 * (0.35 + 0.65 * (e.f ?? 1))), c: [e.r, e.g, e.b] })
+        const rad = Math.min(58, Math.max(4, focal * spread / dist))
+        out.push({ x: sx, y: sy, r: rad, a: Math.min(0.45, luma * 0.55 * (0.35 + 0.65 * (e.f ?? 1))), c: [e.r, e.g, e.b] })
     }
     out.sort((p, q) => q.r - p.r)
     return out.slice(0, opts.maxDiscs ?? BLOOM2D_MAX_DISCS)
