@@ -1,59 +1,67 @@
-# STATE — forge slot b (CITY SKETCH · WEBGL2 slice 1 — the ink is a pen)
+# STATE — forge slot b (PITFALL · the ROM scorpion law — it tracks Harry)
 
 ## Shipped this session
-**Slice 1 — PR #5844 merged to main as `99a88db`; live at
-www.jalfern.com/retrogames/demos/citysketch-qwen4-webgl.html.**
+**PR #5864 merged to main as `389a3a0`; live at
+www.jalfern.com/retrogames/pitfall. Issue #5818 closed (shipped).**
 
-The ink is a pen (#5836 slice 1, NPR pen-stroke rendering): every ink
-stroke in `public/demos/citysketch-qwen4-webgl.html` now renders like a
-hand-drawn line, not a rigid quad. `seg()` calls `strokeQuad()` with
-`n = clamp(round(len/1.8), 2, 9)` sub-quads (aA/aB keep FULL stroke
-endpoints, aT is the global 0..1 param); INK_VS adds a screen-space
-seeded two-sine wander (`wamp = clamp(dcl*0.016, 0.8, 6.5)`,
-envelope-shaped so ends stay pinned), pen pressure + lifted ends
-(`press`/`taper`, gated to pen kinds), per-stroke weight per ink kind
-(ink 0→2.45px core), and scratchy **ghost doubles** — about half the
-long edges (`kind < 0.5 && len > 5`, coin from `seed * 7.13`) get a
-faint re-stroke pass with perpendicular-offset endpoints and its own
-seed (kind 8). Boil jitter hashes re-keyed to the whole stroke (dropped
-`aT`) so subdivided quads of one line can't tear. Index buffer moved to
-Uint32/`UNSIGNED_INT` (subdivision passes the Uint16 65k vertex limit);
-per-vertex near-plane cull; `dbg().quads` counter. Deliberately deferred
-to later slices: sky hatching, cleaner fills, water/people/cars (issue
-items 1–4).
+THE ROM'S SCORPION LAW (#5818): the invented #5230 edge-pause patrol is
+gone. `moveScorpion` (Jentzsch v0.9 disassembly, 1966–1986) tracks
+`xPosHarry`: one ROM pixel per eight frames (`frameCnt & $07` — a global
+gate), faces Harry every evaluation (`stx reflectScorpion`), and stops on
+arrival (the `beq` skips the reflect store, so facing freezes). Scaled
+×5: **SCORP_STEP = 5 px per SCORP_GATE = 8 ticks**; arrival = gap under
+one step. No edge pause, no reversal, no wrap — the issue's
+"rests at edges" / `harryPatPtr` hypotheses were misreads (disagreement
+note posted on #5818 before building; the ROM was the spec). When Harry
+runs away the scorpion re-tracks; the kill law is untouched (`y >= 540`,
+`|dx| < 15`).
+
+Harness fixes in the same PR (both driver-side, law untouched):
+- **#5213 ×3** — probe showed Harry DIED at tick 86: the always-hop
+  `walkWest` landed him on the quicksand shelf `520+160@490`, where the
+  jump law is closed (jump only from `y <= GROUND_Y` / `y >= UNDERGROUND_Y`),
+  and he ran off the west lip into the tracking scorpion. Re-tuned to
+  #5193's conditional-hop driver (plain walk + hop when
+  `scorp < s.x && s.x - scorp < 40`).
+- **#5818 re-track** — running east from 500, Harry leaves the screen at
+  n=75 (border x=800 → screen 3) and dies head-on to the NEXT screen's
+  scorpion at n=153: auditing that chase against this screen's facing was
+  a category error. Capture samples now carry `scr`; the audit cuts at
+  the screen border, `audit(slice, 5, 1)`, thresholds `steps > 6 &&
+  maxStill <= 8`, asserts `escaped`.
 
 Evidence:
-- `citysketchwebglcheck` **18 pass / 0 fail** (ink 0.234, band 0.0239,
-  tris 1370 segs 1365 — all inside thresholds).
-- Before/after at 1280×720 (boulevard + facade) and phone portrait
-  390×844 committed under `shots/5836-*` and embedded in the PR;
-  visually verified wander on corners/curbs/doors/cathedral, faint
-  doubles, no tearing.
-- `npm run build` green; `lint:mario` / `lint:fps` / `lint:ai` 0 errors.
-- Prod verified **by content**: live demo HTML = 61,388 bytes, carries
-  `inkQuads` ×6 and `strokeQuad` ×3.
+- `pitfallcheck` green **227/227**: re-track steps=9 maxStill=7
+  escaped=true; west walk 9→8→7→6 all arrive x=790 lives 3; east round
+  trip 6→7→8→9→10 all arrive x=10.
+- Mutation proof: `SCORP_STEP 5→4` reddened exactly the 4
+  cadence/facing/source checks (223/227); determinism stayed green (both
+  traces mutate identically). Restored, tree clean.
+- Gates: `lint:mario` / `lint:fps` / `lint:ai` 0 errors; `npm run build`
+  green; merged via `scripts/forge-merge.sh` (main-ok green). Main had
+  moved mid-session (#5859 slot a, #5862, #5860) — fast-forwarded
+  cleanly, no file overlap.
+- Prod verified **by content**: live bundle `index-3QKOf_li.js` (deploy
+  `6982249`, descendant of `389a3a0`) carries `b=5, R=8` and the
+  minified law `pe.type==="scorpion"…Math.abs(Me)>=b&&(pe.face=Me>=0?1:-1,
+  He%R===0&&(pe.x+=pe.face*b))`; the old patrol's `pauseT` property has
+  **0** occurrences (spawn is `face:1`, was `vx:2, pauseT:0`); page 200.
 
 ## Filed
-- **#5847** — QA — CITY SKETCH · WEBGL2: polish pass (post slice 1),
-  labels `feedback` + `lane:qa`. Residuals: sky hatching, flat fills vs
-  the reference "almost no colour", walk-content fidelity (issue item
-  2), water/people/cars (items 3–4), ghost-double coverage is a per-
-  stroke coin flip, wander amplitude is distance-scaled only, phone
-  perf headroom unproven.
-- Umbrella **#5836 stays OPEN** (`lane:demos`, multi-slice flagship;
-  `building` removed per the #5817 part-1 precedent) with the merge +
-  prod-verify evidence comment posted.
+- **#5865** — QA — Pitfall: polish pass (post #5818), labels `feedback` +
+  `lane:qa`. Targets: scorpion art & fidelity rung (leg cycle, arrival
+  freeze pose, underground variant), screen-2 chase read at 1× and phone
+  scale, re-run the walk audits after any art change.
+- **#5818** relabeled `building` → `shipped` and closed with the
+  prod-verify comment (live URL + bundle evidence).
 
 ## Next queued
-- **#5836 continues** — next slice under the flagship umbrella; claims
-  are per-session, so re-claim with `scripts/forge-claim.sh 5836 <slot>`.
-  #5847 is the QA lane's map; the issue's own item list (items 2–4) is
-  the slice menu.
-- **#5817** — Pitfall ROM fidelity: part 1 (walls at the ROM's screen
-  edges) merged by slot b last session (`7b038b3`); the scorpion move
-  law ("towards harry") + ROM-scale hole fall-bounds remain. Open,
-  `bug` + `lane:games`, no `game-queue` label — this file is the
-  handoff.
+- **#5817 part 2** — Pitfall ROM-scale hole fall-bounds: still blocked on
+  the cave-network rebuild, not a quick fix; the scorpion-law half of
+  #5817 is DONE by this session. Open, `bug` + `lane:games`.
+- **#3941 slice 180** — GRIND CITY flagship continues (slot a's menu, per
+  its parked report; README honest-gap ladder, #5829 texture route named
+  sharper step). Claims are per-session: `scripts/forge-claim.sh 3941 <slot>`.
 
 ## Open questions
 None filed this session. Pre-existing AWAITING (unchanged, links only):
@@ -61,29 +69,30 @@ None filed this session. Pre-existing AWAITING (unchanged, links only):
 (lane:qa, deadline 2026-12-10), #5598 (speed chip's face — waiting-jon).
 
 ## Lessons (each cost real time this session)
-1. **Prod-verify curls must follow redirects.** `jalfern.com` 308s to
-   `www.jalfern.com`; plain `curl -s | grep marker` counts the 15-byte
-   redirect body and reports "not deployed" forever. Use `curl -sL`.
-2. **PR screenshots are committed evidence, not attachments.** Repo
-   precedent (`shots/qa-5832-*.png` etc.): copy before/after PNGs from
-   the gitignored `scripts/.shots/` into repo-root `shots/` named
-   `<issue>-<what>-<before|after>.png`, commit on the PR branch, embed
-   as `./shots/...` in the body. ~1.3 MB PNGs are within precedent.
-3. **Subdivision breaks two quiet invariants.** Uint16 indices (move to
-   Uint32 before the vertex count crosses 65k) and per-vertex boil
-   hashes (any parameter that varies along the stroke — like `aT` —
-   tears the line apart; hash the whole stroke instead).
-4. **QA issues carry two labels.** `feedback` alone files them off the
-   lane radar; precedent adds `lane:qa`.
+1. **A cross-screen chase audit is a category error.** Harry running east
+   from 500 exits the screen at n=75 and the NEXT screen's scorpion kills
+   him at n=153 — auditing that chase against this screen's facing fails
+   for a law that never applied. Capture samples carry `scr`; cut the
+   audit at the screen border and assert `escaped`.
+2. **A law change ripples into drivers, never the reverse.** #5213 broke
+   because the always-hop driver stepped onto a shelf where the jump law
+   is closed — the fix re-tuned the driver to #5193's conditional-hop
+   shape; the scorpion law stayed byte-exact. Same discipline as #5193.
+3. **DEV contract markers do not exist in prod.** `exposeGame` is a
+   no-op in production builds, so `scorpFaces`/`window.__pitfallTest`
+   never ship. Verify prod by minified constants (`b=5, R=8`), the code
+   shape of the law, and the ABSENCE of the old structure (`pauseT` ×0).
+4. **The issue's hypothesis can be a misread.** "Rests at edges" and
+   `harryPatPtr` are not in the ROM; the static trace of `moveScorpion`
+   is the spec. Post the disagreement note on the issue, then build the
+   ROM's law — the trace beats the guess.
 
 ## Repo state at exit
-Lane worktree (`~/Dev/retrogames-forge-citysketch-npr`) **removed** by
-mergeclean (gone from `git worktree list`); `forge/citysketch-npr`
-deleted remote + local; PR #5844 squash-merged via
-`scripts/forge-merge.sh`, cleanup complete (mergeclean: remote branch
-gone, stray main swept). Next demo lane re-creates its worktree from
-`origin/main` per the claim. Main checkout detached at `origin/main` with this
-STATE commit per step 9 (a demo merged this session — precedent
-`9dcdfb2`). Dev server stopped via `scripts/devstop.sh` (port 5178);
-no live corpse; `halt` issues: none. STATE.md parked to the slot path
-via `scripts/statepark.mjs park b`.
+Lane worktree (`~/Dev/retrogames-forge-pitfall-scorp`) detached at
+`origin/main`, branch `forge/pitfall-scorp` deleted remote + local; PR
+#5864 squash-merged via `scripts/forge-merge.sh`, cleanup complete
+(remote gone, lane re-detached). Main checkout detached at `origin/main`
+with this STATE commit per step 9 (a game merged this session —
+precedent `062d3b1`). Dev server stopped via `scripts/devstop.sh`
+(port 5178); no live corpse; `halt` issues: none. STATE.md parked to the
+slot path via `scripts/statepark.mjs park b`.
