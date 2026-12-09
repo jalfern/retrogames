@@ -500,6 +500,10 @@ const DefenderGame = () => {
             // #5509: a solid mass under the ridge — the band wireframe is the
             // rim light, not the body. One path per seam copy, dark and cool,
             // so the coloured bands read as glow along the ridge line.
+            // #5867: the mass is not a void — ART.md bar 3 wants grain in the
+            // ground. A vertical depth gradient, faint strata contours parallel
+            // to the surface, 1px speckle and a rim bounce under the ridge
+            // light: all deterministic by terrain index, no RNG touched.
             atSeam((off) => {
                 ctx.beginPath()
                 for (let i = 0; i <= nPts; i++) {
@@ -510,8 +514,50 @@ const DefenderGame = () => {
                 ctx.lineTo(nPts * 10 + off, viewHeight)
                 ctx.lineTo(off, viewHeight)
                 ctx.closePath()
-                ctx.fillStyle = '#0a1120'
+                const mass = ctx.createLinearGradient(0, 0, 0, viewHeight)
+                mass.addColorStop(0.55, '#121b2e')
+                mass.addColorStop(0.8, '#0a1120')
+                mass.addColorStop(1, '#04070d')
+                ctx.fillStyle = mass
                 ctx.fill()
+                ctx.save()
+                ctx.clip()
+                // Strata: contours parallel to the surface, fainter with depth.
+                ctx.lineWidth = 1
+                for (let k = 1; k <= 3; k++) {
+                    ctx.strokeStyle = k === 1 ? 'rgba(88,120,170,0.10)' : 'rgba(52,74,110,0.07)'
+                    ctx.beginPath()
+                    for (let i = 0; i <= nPts; i++) {
+                        const x = i * 10 + off
+                        const y = sim.terrain[i] + k * 16 + (i % 3) * 2
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke()
+                }
+                // Rim bounce: the ridge light spills a few px into the rock.
+                ctx.strokeStyle = 'rgba(130,170,230,0.13)'
+                ctx.lineWidth = 2
+                ctx.beginPath()
+                for (let i = 0; i <= nPts; i++) {
+                    const x = i * 10 + off
+                    const y = sim.terrain[i] + 2.5
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                }
+                ctx.stroke()
+                // Speckle grain, culled to the camera window like the stars.
+                for (let i = 0; i < 320; i++) {
+                    const ti = (i * 7) % (nPts + 1)
+                    const x = ti * 10 + off + ((i * 37) % 9)
+                    if (x < cameraX - 3 || x > camR + 3) continue
+                    const top = sim.terrain[ti] + 6
+                    const depth = Math.max(8, viewHeight - top - 6)
+                    const y = top + ((i * 53) % depth)
+                    ctx.globalAlpha = 0.05 + ((i * 29) % 10) / 100
+                    ctx.fillStyle = i % 5 === 0 ? '#020409' : '#2a3c5e'
+                    ctx.fillRect(x, y, 1.5, 1.5)
+                }
+                ctx.globalAlpha = 1
+                ctx.restore()
             })
             atSeam((off) => {
                 for (let k = 0; k < bandRuns.length; k++) {
