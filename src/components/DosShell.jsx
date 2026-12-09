@@ -381,7 +381,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // never between a key and its word — the before-shot wrapped "· Z" / "ZTATS".
   const nb = '\u00A0'
   const verbPair = (ch) => `${ch}${nb}${verbWords[ch]}`
-  const legend = keys.map((ch) => (verbWords[ch] ? verbPair(ch) : null)).filter(Boolean).join(' · ')
+  // #5701 — the bar row was still one free-flowing joined string while the
+  // sheet row below already carried the #4383 break grammar, so on the card's
+  // width the eight-verb line wrapped and the free separator could strand:
+  // a leading `·` in the before-shot, a trailing one at other widths. The bar
+  // row now keeps the sheet row's item shape — one nowrap span per verb with
+  // the separator bound inside it — so a break can only land BETWEEN verbs and
+  // both legend rows share one separator dialect.
+  const legendItems = keys.map((ch) => (verbWords[ch] ? { ch, pair: verbPair(ch) } : null)).filter(Boolean)
   // Sheet verbs (#4145). ULTIMA III answers eighteen single-key verbs; the bar
   // carries eight and the ⌨ sheet the rest — but the sheet is 36 unlabeled
   // letters, so the cold boot taught only half the wall. The card has the
@@ -710,9 +717,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     one line at desktop width; phones keep wrapping, but only at
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
-                {legend && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#c2b593', textAlign: 'center', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                    {legend}
+                {legendItems.length > 0 && (
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#c2b593', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                    {legendItems.map(({ ch, pair }, i) => (
+                      <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+                        {i === 0 ? pair : ` · ${pair}`}
+                      </span>
+                    ))}
                   </div>
                 )}
                 {sheetItems.length > 0 && (
