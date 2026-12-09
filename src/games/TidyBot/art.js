@@ -106,8 +106,10 @@ const makeClassic = () => {
             banner: '#ffd23f', level: '#9fe8b4',
         },
         paintRooms: (ctx) => {
-            // kitchen: sage checker tile, per-tile grain tint so the two
-            // tones never read as a flat camera-test wallpaper
+            // kitchen: sage checker tile with built-in joints — a per-tile
+            // grain tint wide enough to read at play scale, then a recessed 1px
+            // grout line on every tile edge, so the floor reads as tile instead
+            // of a flat camera-test wallpaper
             ctx.fillStyle = '#b9c2a4'; ctx.fillRect(WALL, WALL, VIEW_W - WALL * 2, VIEW_H - WALL * 2)
             const grainT = bg('tilegrain', 140, (r) => r())
             let gi = 0
@@ -115,13 +117,22 @@ const makeClassic = () => {
                 for (let tx = WALL; tx < VIEW_W - WALL; tx += 16) {
                     if (((tx + ty) / 16) % 2 === 0) continue
                     const g = grainT[gi++]
-                    const d = Math.round((g - 0.5) * 16)
+                    const d = Math.round((g - 0.5) * 26)
                     ctx.fillStyle = `rgb(${167 + d}, ${177 + d}, ${145 + d})`
                     ctx.fillRect(tx, ty, 16, 16)
                     // one speck per alternate tile — cheap grout life, no noise field
                     if (gi % 5 === 0) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(tx + 3 + Math.floor(g * 8), ty + 4, 1, 1) }
                 }
             }
+            // grout joints: lit bevel first, then the dark recessed line on top
+            // so the joints stay continuous where they cross — the same recipe
+            // the dining plank seams use, so both floors read as built surfaces
+            ctx.fillStyle = 'rgba(228,234,208,0.20)'
+            for (let x = WALL + 1; x < VIEW_W - WALL; x += 16) ctx.fillRect(x, WALL, 1, VIEW_H - WALL * 2 - 1)
+            for (let y = WALL + 1; y < VIEW_H - WALL; y += 16) ctx.fillRect(WALL, y, VIEW_W - WALL * 2 - 1, 1)
+            ctx.fillStyle = 'rgba(92,98,74,0.55)'
+            for (let x = WALL; x <= VIEW_W - WALL; x += 16) ctx.fillRect(x, WALL, 1, VIEW_H - WALL * 2)
+            for (let y = WALL; y <= VIEW_H - WALL; y += 16) ctx.fillRect(WALL, y, VIEW_W - WALL * 2, 1)
             // dining: oak planks (right half, below kitchen line)
             ctx.fillStyle = '#9a6a38'; ctx.fillRect(TABLE.x - 20, 100, VIEW_W - WALL - TABLE.x + 20, VIEW_H - WALL - 100)
             // plank seams every 8px — dark line with a 1px highlight just under it
