@@ -244,7 +244,15 @@ const BeeGame = () => {
         const stemGeo = keep(new THREE.CylinderGeometry(0.05, 0.075, 1, 6))
         const petalGeo = keep(new THREE.PlaneGeometry(0.5, 0.5))
         const centerGeo = keep(new THREE.CircleGeometry(0.2, 16))
-        const stemMat = keep(new THREE.MeshLambertMaterial({ color: 0x3f7a2c }))
+        // A flower head is a cup, not a plate. Horizontal petals and a flat center
+        // disc are edge-on from a flier's eye level — the meadow read as sticks in
+        // every playtest frame. Petals get cupped out-and-up at build time (see
+        // buildWorldNodes) and the center gets a dome under the bullseye so the
+        // head keeps a silhouette from the side.
+        const centerDomeGeo = keep(new THREE.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2))
+        const domeDayMat = keep(new THREE.MeshLambertMaterial({ color: 0x6b4a12 }))
+        const domeUvMat = keep(new THREE.MeshLambertMaterial({ color: 0x160b2e, emissive: 0x241058 }))
+        const stemMat = keep(new THREE.MeshLambertMaterial({ color: 0x4c8a33 }))
         const kindMats = {}
         for (const [kind, p] of Object.entries(PAL)) {
             kindMats[kind] = {
@@ -401,17 +409,26 @@ const BeeGame = () => {
                     const p = new THREE.Mesh(petalGeo, mats.petal)
                     const a = i / nP * Math.PI * 2
                     p.position.set(Math.cos(a) * 0.27, 0.07, Math.sin(a) * 0.27)
-                    p.rotation.set(-Math.PI / 2.1, 0, -a)
                     head.add(p); petals.push(p)
                 }
                 const center = new THREE.Mesh(centerGeo, mats.center)
                 center.rotation.x = -Math.PI / 2
-                center.position.y = 0.07
-                head.add(center)
+                center.position.y = 0.06
+                const dome = new THREE.Mesh(centerDomeGeo, domeDayMat)
+                dome.position.y = 0.05
+                head.add(center, dome)
                 g.add(head)
                 g.position.set(f.x, 0, f.z)
                 scene.add(g)
-                flowerNodes.push({ f, group: g, head, center, petals, mats })
+                // Cup the corolla: aim each petal out-and-up (~35°) so a flier at
+                // eye level sees flower colour, not a paper edge. lookAt reads the
+                // parent chain, hence after scene.add + updateMatrixWorld.
+                g.updateMatrixWorld(true)
+                petals.forEach((p, i) => {
+                    const a = i / nP * Math.PI * 2
+                    p.lookAt(f.x + Math.cos(a) * 0.8, f.stemH + 0.62, f.z + Math.sin(a) * 0.8)
+                })
+                flowerNodes.push({ f, group: g, head, center, dome, petals, mats })
             }
             for (const w of world.webs) {
                 const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wTex, transparent: true, opacity: 0.85, depthWrite: false }))
@@ -433,6 +450,7 @@ const BeeGame = () => {
             hiveGlow.material.color.set(uv ? 0x8f6bff : 0xffb45e)
             for (const n of flowerNodes) {
                 n.center.material = uv ? n.mats.uvCenter : n.mats.center
+                n.dome.material = uv ? domeUvMat : domeDayMat
                 for (const p of n.petals) p.material = uv ? n.mats.uvPetal : n.mats.petal
             }
         }
