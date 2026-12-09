@@ -1319,8 +1319,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
 
     { // the route home, from the LFSR itself: screen 12 is a pit+ladder room
       // whose underground wall stands right of the ladder foot (the ladder
-      // lands at x=400, west of the wall at x=450), and rooms 9/6/3 are
-      // wall-free — a westbound caver rides the 3-screen shortcut to home.
+      // lands at x=400, west of the wall at x=680 — #5817 put the walls at
+      // the screen edges), and rooms 9/6/3 are wall-free — a westbound caver
+      // rides the 3-screen shortcut to home.
         const lfsr = (b) => ((b << 1) & 0xFF) | (((b >> 3) & 1) ^ ((b >> 4) & 1) ^ ((b >> 5) & 1) ^ ((b >> 7) & 1))
         const byteAt = (n) => { let b = 0xC4; for (let i = 0; i < n; i++) b = lfsr(b); return b }
         const scene = (n) => (byteAt(n) >> 3) & 7
@@ -1534,8 +1535,12 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             JSON.stringify([...new Set(allLedges.map(l => l.y))]))
         const pitRisers = screens.filter(e => e.room === 'pit' && e.n !== 0)
             .flatMap(e => e.ledges).map(l => (l.riser === 'w' ? l.x : l.x + l.w))
+        // #5817 — the walls stand at the screen edges (bands 65–105 / 660–700),
+        // so a riser must keep clear of those too, beside the hole-edge bands
+        // (300±20, 500±20) and the ladder (400±20).
         r.check('#4995 pit-room risers stay clear of the wall band and the ladder',
             pitRisers.length > 0 && pitRisers.every(rx =>
+                !(rx > 65 && rx < 105) && !(rx > 660 && rx < 700) &&
                 !(rx > 280 && rx < 320) && !(rx > 480 && rx < 520) && !(rx > 380 && rx < 420)),
             JSON.stringify(pitRisers))
         // the riser's foot stands on solid cave floor: pit rooms are the only
@@ -2050,10 +2055,13 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 if (s.room === 'pit') {
                     // #5194 — the pit room's shaft rises in the pocket WITHOUT
                     // the ladder: strictly pocket-side, clear of the hole
-                    // patterns ±20 and the screen edges by 40.
+                    // patterns ±20 and the screen edges by 40. #5817 — the
+                    // wall stands at the screen edge, so the pocket is the
+                    // narrow strip beyond the wall band: west [40,56],
+                    // east [713,760].
                     const wallL = s.wallSide === 'left'
-                    if (wallL && (x < 40 || x > 290)) legalBad.push(`#${n} x=${x} outside the west pocket`)
-                    if (!wallL && (x < 510 || x > 760)) legalBad.push(`#${n} x=${x} outside the east pocket`)
+                    if (wallL && (x < 40 || x > 56)) legalBad.push(`#${n} x=${x} outside the west pocket`)
+                    if (!wallL && (x < 713 || x > 760)) legalBad.push(`#${n} x=${x} outside the east pocket`)
                     const holes = s.pitHoles === 'triple' ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
                     for (const [a, b] of holes) if (x >= a - 20 && x <= b + 20) legalBad.push(`#${n} x=${x} over hole ${a}-${b}`)
                 } else {
@@ -2246,7 +2254,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                     visits[last] = (visits[last] || 0) + 1
                     if (visits[last] > 6) return { stuck: `cycle@${last}` }
                 }
-                const wallX = s.wallSide === 'left' ? 350 : s.wallSide === 'right' ? 450 : null
+                const wallX = s.wallSide === 'left' ? 85 : s.wallSide === 'right' ? 680 : null // #5817
                 const inWest = wallX === null || s.x < wallX
                 const exits = [...(s.ladderXs || []), ...(s.shaftXs || [])]
                     .filter((x) => wallX === null || (inWest ? x < wallX : x > wallX))
@@ -2269,7 +2277,10 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             if (s.room !== 'pit') continue
             pitRooms++
             const wallL = s.wallSide === 'left'
-            const entries = [10, 790, wallL ? 165 : 250, wallL ? 550 : 635] // hop arrivals + pocket middles
+            // #5817 — hop arrivals (the screen edges) + the middles of both
+            // pockets: the wall at 85/680 leaves the west strip [0,65] and
+            // the east strip [700,800] as the narrow pockets.
+            const entries = [10, 790, wallL ? 35 : 250, wallL ? 550 : 750]
             for (const x of entries) {
                 T.warpTo(x, 550)
                 const r0 = escaper(4000)
@@ -2460,7 +2471,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         // The hop east too: screen 1 is a pit room (no scorpion to disturb the
         // plain walk), its east edge faces open rooms — still hops three,
         // landing on 4. Pit edges hop in both directions, whatever faces them.
-        T.warpScreen(1); T.warpTo(500, 550) // east of screen 1's wall, on the cave floor
+        T.warpScreen(1); T.warpTo(720, 550) // #5817 — east of screen 1's wall (right, at 680), in the pocket, on the cave floor
         const at4 = walkEastPlain(1)
         ok('#5213 a pit room still hops east too: screen 1\'s east edge lands on 4',
             at4.screen === 4 && at4.lives === 3, JSON.stringify({ screen: at4.screen, lives: at4.lives }))
