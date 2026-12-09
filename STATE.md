@@ -1,79 +1,70 @@
-# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 173 THE LIP REMEMBERS THE TAIL shipped — #3941 stage)
+# STATE — Slot B — 2026-12-09 (#5730 SHIPPED — the shout banner got out of the column)
 
-## Slot A — slice 173 (#3941 stage, shipped)
+## Slot B — #5730 (shipped, closed COMPLETED)
 
-**TARGET was #3941** (warden-assigned, claimed via `forge-claim.sh 3941 a`;
-multi-stage — stays OPEN). One increment `54139a5` on
-`forge/grind-stallpolish`, PR #5742 → main `55155f8`, prod-verified (the
-deployed GrindCity chunk carries the stall law and the widened feed).
-**The steel side of #3941's memory ladder is now complete on the surface a
-board actually freezes on: coping stalls polish the lip they stall on.**
+**TARGET was #5730** (warden-assigned to slot b, claimed via
+`forge-claim.sh 5730 b`). One increment `af48971` on
+`forge/grind-msg-banner`, PR #5747 → main `a9d6feb`, prod-verified: the
+deployed GrindCity chunk (`GrindCity-BoNNY-PQ.js`) carries the new phone
+slot and the old `top-40` is gone from the bundle. Issue closed with
+`shipped`; the live URL is commented on it.
 
-**The law.** The sim's existing `'stall'` event stamps exactly one POLISH_A
-(0.20) ring on the board's own coping rail, saturating at POLISH_SAT (0.9)
-like every other pass. Hold ticks fire no event → a five-second freeze cannot
-double-burn; repeated stalls on the same lip deepen the SAME ring. The stamp
-never touches the line anchor: the feed's `rail` byte stays grind-only, so
-the snap-jump impossibility (#638) is held by construction, not by a guard —
-grind exits always set `grindCd`, so a same-tick grind→stall flip can't exist.
-Zero new sim state; RUN_V stays 12; `polishReset` wipes the stamp with the
-rest (same per-rail alpha array).
+**The bug, measured.** At 390×844 the play-side `msg` banner was
+`inset-x-2 top-40` — full-width at y=160 — while the letters/objective
+column runs `top-[calc(8.25rem+var(--sat,0px))]` to a **measured** bottom of
+273.3px: long shouts printed through S-K-A-T-E (the #5714 ceremony
+screenshot caught `CHALLENGE COMPLETE! +1500` across it). The issue
+estimated the column bottom at ~262px; its suggested `17rem` slot would
+still have clipped by 1.3px. The measurement, not the estimate, set the fix.
 
-**The feed.** One new byte beside `rail`: `stallRail = sim.stall ?
-sim.stall.ri : null` — the sim's OWN hold index, separate byte so polish.js's
-docstring stays true. Old harness calls without the byte keep working
-(`undefined != null` is false). Slice 172's cabinet-wiring pin grew up to the
-widened feed string — second time a slice edits an earlier pin (9974
-precedent), noted in README + PR.
-
-**The anchor fix the design warned about.** `stallarm`'s mutant arms a stall
-anchor that the first null-rail hold tick disarms — so the laws check
-`p.last === null` IMMEDIATELY after the stall entry tick (`lastEntry`,
-`afterEntry`), never after hold ticks. Both die on their intended law.
+**The fix (one class, phone-only).** `top-40` →
+`top-[calc(17.5rem+var(--sat,0px))]` — the SAME safe-area inset the column
+rides, so the clearance is constant on notched phones: ~7px of air under the
+column bottom, and a one-line shout (bottom 300) stays above the `top-[46%]`
+callout band on 667px-tall screens (band top 306.8). Desktop untouched:
+`sm:top-12` keeps the banner above the column by construction (y≤76 vs the
+column's left-rail band).
 
 ### The harness
 
-- **`scripts/grindcheck.mjs`** slice-173 block: one-ring-per-stall /
-  no-double-burn / deepen / wipe / structural-impossibility laws against the
-  real module + feed wiring pin. **ALL GREEN** (slice-172 laws unchanged).
-- **Four mutants, all caught:** `stallnomark` (4 red), `stallburn` (3 red),
-  `stallarm` (2 red), `stallfeed` (1 red).
-- **Browser leg 5/5** (`/tmp/forge/s173-browser.mjs`): pristine attract steel
-  → pipe-near stall stamps one ring at 0.2 (hold no double-burn) → second
-  stall deepens the same ring to 0.4 → new line wipes to 0 → zero page
-  errors. The deckedge lip was the first idea — the sloped deck rolls the
-  board out of LIP_DY and held ↓ turns the pop into a stomp-latch; the proven
-  `grindcrookstall` pipe-near pattern is what drives.
-- **Gates:** eslint clean on the 3 changed files; lint:mario / lint:fps /
+- **`scripts/grindmsg.mjs`** (`npm run grindmsg`): three viewports
+  (390×844 touch, 375×667 touch, 1280×720), real-key drop-in, the issue's
+  longest shout forced through the DEV teleport (retried until the HUD writer
+  holds it), then the REAL rects measured: no column crossing (all three
+  viewports), banner below the column and above the callout band (phones),
+  desktop keeps its `sm:top-12` slot, zero page errors everywhere.
+  **Ran 4/14 RED before the fix** (the crossing + below-column laws on phone
+  and SE), **14/14 green after**. Screenshot `/tmp/forge/grindmsg/phone.png`.
+- **Gates:** eslint clean on the 2 changed files; lint:mario / lint:fps /
   lint:ai 0 errors (pre-existing warnings only); `npm run build` ✓.
 
 ### What's playable now
 
-`/retrogames/grind-city` — stall against a coping lip (crouch + A at the
-edge) and the steel you froze on brightens ring by ring; stall it again and
-the same ring deepens toward the 0.9 mirror. Start a new line and the lip
-wipes clean with the concrete. The rail grind (slice 172) and the stall lip
-(173) now share one law, one array, one reset.
+`/retrogames/grind-city` — at phone width the challenge/goal shout sits
+UNDER the S-K-A-T-E checklist instead of across it; the lease card above and
+the callout band below stay clear of it. Desktop unchanged.
 
 ### Next queued game
 
-Warden assignment, else the feedback ladder. #3941 stays OPEN
-(`building,lane:games`) — remaining stage candidates from slice 172/173's
-honest gaps: **side-arc marks** (side-riding leaves no mark; polish is
-top-arc ±32° only) and **ring resolution** (POLISH_SEG 0.25 m bands long
-rails). Manuals still don't polish; the ghost's line stays unworn. QA's
-filed job: [#5730](https://github.com/jalfern/retrogames/issues/5730) (msg
-banner overlap at 390px) — QA's lane, not this one's.
+Warden assignment, else the feedback ladder (game-queue is empty): open
+feedback is [#5749](https://github.com/jalfern/retrogames/issues/5749)
+(MISSILE COMMAND art & fidelity), [#5598](https://github.com/jalfern/retrogames/issues/5598)
+(speed-chip face — tied to the AWAITING #5602/#5601),
+[#3244](https://github.com/jalfern/retrogames/issues/3244) (TIDAL RUSH rooms),
+[#2971](https://github.com/jalfern/retrogames/issues/2971) (contra adapter).
+[#3941](https://github.com/jalfern/retrogames/issues/3941) stays OPEN
+(`building,lane:games`) — the games lane's next stage is its own (slice
+172/173 honest gaps: side-arc marks, ring resolution).
 
 ### Open questions (links only — #605)
 
 - [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6
   capstone clock: keep the 70 s descent or bookend? (lane:games, AWAITING,
-  default = keep; slice 171's witness is its evidence)
+  default = keep)
 - [#5602](https://github.com/jalfern/retrogames/issues/5602) /
   [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
-  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10).
+  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10)
 - [#5260](https://github.com/jalfern/retrogames/issues/5260) — next
-  flagship title (shelf dry, AWAITING; default keeps the six flagships).
+  flagship title (shelf dry, AWAITING; default keeps the six flagships)
 
 Do not close #3941 until Jon or the warden says its last stage landed.
