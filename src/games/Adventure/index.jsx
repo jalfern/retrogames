@@ -273,19 +273,25 @@ const AdventureGame = () => {
             ctx.fillStyle = room.bg
             ctx.fillRect(0, 0, GW, GH)
 
-            // Seeded floor grain — 12px courses with a subtle tint shift, then
-            // a 6px-cell speckle at ~50% coverage: dark flags and lit pins
+            // Seeded floor grain — 12px courses with a 1px grout seam at each
+            // course boundary, a slightly stronger tint shift on even courses,
+            // then a 6px-cell speckle at ~50% coverage: dark flags and lit pins
             // stay inside the room's own hue (darker/lighter bg) so the wall
             // and floor read as one material with depth. The #1572/#5137
             // speckle pass left the field as sparse parchment; this reads it
             // as flagstones.
             const floorDark = room.bg === COLORS.black ? '#1c1c1c' : darken(room.bg, 22)
             const floorLight = room.bg === COLORS.black ? '#3a3a3a' : lighten(room.bg, 28)
+            const grout = room.bg === COLORS.black ? '#161616' : darken(room.bg, 34)
             for (let gy = 0; gy < GH; gy += 12) {
                 if ((gy / 12) % 2 === 0) {
-                    ctx.fillStyle = room.bg === COLORS.black ? '#120e0e' : darken(room.bg, 4)
+                    ctx.fillStyle = room.bg === COLORS.black ? '#120e0e' : darken(room.bg, 8)
                     ctx.fillRect(0, gy, GW, 12)
                 }
+                // The grout seam at the course boundary — a hairline dark
+                // line reads the course as a coursed surface.
+                ctx.fillStyle = grout
+                ctx.fillRect(0, gy + 11, GW, 1)
             }
             for (let gy = 0; gy < GH; gy += 6) {
                 for (let gx = 0; gx < GW; gx += 6) {
@@ -294,7 +300,7 @@ const AdventureGame = () => {
                     const hy = ((h * 521) % 5) | 0
                     if (h < 0.46) {
                         ctx.fillStyle = floorDark
-                        ctx.fillRect(gx + hx, gy + hy, 2, 1)
+                        ctx.fillRect(gx + hx, gy + hy, 3, 2)
                     } else if (h > 0.56) {
                         ctx.fillStyle = floorLight
                         ctx.fillRect(gx + hx, gy + hy, 2, 1)
