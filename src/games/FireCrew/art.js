@@ -278,22 +278,28 @@ export function drawDarkness(ctx, g) {
         for (let x = 0; x < W; x++) {
             const l = lightAt(g, x, y, 0)
             if (l >= 0.999) continue
-            ctx.globalAlpha = Math.min(0.92, (1 - l) * 0.92)
+            // Cap 0.62, not 0.92 (#5727): an unlit tile keeps ~40% of its
+            // art, so the warehouse, crates and crew stay readable — they
+            // are the game (ART.md bars 1+3). The lit/unlit split is still
+            // obvious: fire pools sit at alpha ~0. lightAt() itself is
+            // untouched — render-side scale only, never the visibility law.
+            ctx.globalAlpha = Math.min(0.62, (1 - l) * 0.62)
             ctx.fillRect(x * T, y * T, T, T)
         }
     }
     ctx.globalAlpha = 1
-    // warm glow behind the dark so fires bleed through smoke
+    // warm glow behind the dark so fires bleed through smoke; radius 58 so
+    // the pool a fire casts on the floor it burns on actually reads (#5727)
     for (let i = 0; i < W * H; i++) {
         const c = g.cell[i]
         if (!c || !c.burning) continue
         const cx = (i % W) * T + 8; const cy = ((i / W) | 0) * T + 8
-        const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, 44)
-        grd.addColorStop(0, 'rgba(255,150,45,0.45)')
-        grd.addColorStop(0.45, 'rgba(255,120,30,0.26)')
+        const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, 58)
+        grd.addColorStop(0, 'rgba(255,150,45,0.5)')
+        grd.addColorStop(0.45, 'rgba(255,120,30,0.28)')
         grd.addColorStop(1, 'rgba(255,110,30,0)')
         ctx.fillStyle = grd
-        ctx.beginPath(); ctx.arc(cx, cy, 44, 0, 7); ctx.fill()
+        ctx.beginPath(); ctx.arc(cx, cy, 58, 0, 7); ctx.fill()
     }
 }
 
