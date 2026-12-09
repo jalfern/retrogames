@@ -444,6 +444,7 @@
     "shadowcrawl": "node scripts/shadowcrawl.mjs",
     "grindperf": "node scripts/grindperf.mjs",
     "grindstagesc": "node scripts/grindstagesc.mjs",
+    "grindface4": "node scripts/grindface4.mjs",
     "grindgrabdrive": "node scripts/grindgrabdrive.mjs",
     "grindcamcheck": "node scripts/grindcamcheck.mjs",
     "grindbankdrive": "node scripts/grindbankdrive.mjs",

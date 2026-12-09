@@ -3584,6 +3584,31 @@ const GrindCityGame = () => {
                 // dwell its own composed frame — THPS beat grammar, no smear.
                 // The camrig clearance solve below stays sovereign after the snap.
                 if (tArr72) { camPos.copy(tP72); camLook.copy(tL72) }
+            } else if (crownTop && crownT > 0 && screenRef.current === 'play' && !attractMode && !replayMode) {
+                // #5714 — the capstone's camera answer: the park's crown is the top
+                // rung's trophy and the ceremony's whole point is that the park
+                // answers its own crown — but the chase lens rides AWAY from the
+                // plaza it just cleared (the rider passes the monument at the
+                // clear tick, so the lit trophy ends up behind the rail). For the
+                // capstone's 5.2 s this branch owns the lens: it stands off the
+                // monument on the rider's own bearing — drifting slowly as the
+                // rider runs on — and holds the lit crown centre-frame while the
+                // card reads over it, then hands the rail back to the chase. An
+                // appendage lost the fight (the chase lerp out-eased it and the
+                // camera settled back on the rail); a branch owns pos+look the
+                // way the crane does. The mid-rung crowns keep the chase: their
+                // card names the rung, and the monument is still dim steel until
+                // the ladder is done. Free-cam orbit and the tour crane still win
+                // the chain — the player's lens is never stolen. View-side only:
+                // the sim never sees the pan, park.js stays one height field, and
+                // camrig's solid-body solve still rules below.
+                const mp = crownMon.g.position
+                const bx = vst.x - mp.x
+                const bz = vst.z - mp.z
+                const bl = Math.hypot(bx, bz) || 1
+                const stand = 8.5   // m off the crown — the trophy owns the frame, the beam reads
+                camPos.lerp(new THREE.Vector3(mp.x + (bx / bl) * stand, mp.y + 1.1, mp.z + (bz / bl) * stand), 0.08)
+                camLook.lerp(new THREE.Vector3(mp.x, mp.y, mp.z), 0.1)
             } else {
                 camPos.lerp(new THREE.Vector3(ideal.pos.x, ideal.pos.y, ideal.pos.z), k)
                 camLook.lerp(new THREE.Vector3(ideal.look.x, ideal.look.y, ideal.look.z), k * 1.5 > 1 ? 1 : k * 1.5)
@@ -4178,6 +4203,42 @@ const GrindCityGame = () => {
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
+                // #5714 — MONUMENT SIGHTLINE probe: the plaza crown projected
+                // to screen NDC through the live lens, plus a raycast of the
+                // sight-line (first hit classified: the crown itself, its beam,
+                // or whatever occludes it). So a browser leg can prove — or
+                // falsify — "the park itself wears the trophy" per rung, from
+                // the PLAY camera and not only the attract orbit. DEV-only.
+                monumentProbe: () => {
+                    const probe = (wx, wy, wz) => {
+                        const p = new THREE.Vector3(wx, wy, wz).project(camera)
+                        const onScreen = Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z > -1 && p.z < 1
+                        const dir = new THREE.Vector3(wx, wy, wz).sub(camera.position)
+                        const dist = dir.length()
+                        dir.normalize()
+                        const rc = new THREE.Raycaster(camera.position.clone(), dir, 0.05, dist + 2)
+                        rc.camera = camera   // Sprite.raycast billsboards through raycaster.camera — null crashes it
+                        rc.params.Points.threshold = 0.02   // a passing spark must not veto the sightline
+                        const hits = rc.intersectObject(scene, true).filter((h) => !h.object.isPoints)
+                        let first = 'none'
+                        for (const h of hits) {
+                            const obj = h.object
+                            if (obj === crownMon.beam) {
+                                // the column answers only when lit; an invisible one is
+                                // neither the trophy nor an occluder — look past it
+                                if (crownMon.beam.material.opacity > 0.01) { first = 'beam'; break }
+                                continue
+                            }
+                            let o = obj
+                            while (o) { if (o === crownMon.g) { first = 'mon'; break } o = o.parent }
+                            if (first === 'none') first = obj.name || obj.type
+                            break
+                        }
+                        return { ndc: [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000], onScreen, first, dist: Math.round(dist * 10) / 10 }
+                    }
+                    const gp = crownMon.g.position
+                    return { crown: probe(gp.x, gp.y, gp.z), beam: probe(gp.x, gp.y / 2, gp.z), ign: Math.round(monIgn * 100) / 100 }
+                },
                 // #3941 slice 143 — SPARK HUE probe: mean linear rgb of the live
                 // (life>0) spark/dust particles, so the live leg can prove the
                 // tint channel actually renders — during a pipe grind the spark
@@ -4815,7 +4876,7 @@ const GrindCityGame = () => {
                             do. At ≥1200px the stage is inset past the boards, the
                             column sits left of the wood, and the tight top band
                             comes back (min-[1200px] = RAIL_MQ, the same line). */}
-                        <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2 max-w-[38vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
+                        <div ref={hud.stageChip} data-q="stage-chip" className="absolute right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2 max-w-[48vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.14em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.chalChip} data-q="chal-chip" className="absolute right-3 top-[calc(6.75rem+var(--sat,0px))] min-[1200px]:top-10 max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         <div ref={hud.spotChip} data-q="spot-chip" className="absolute right-3 top-[calc(8.625rem+var(--sat,0px))] min-[1200px]:top-[4.4rem] max-w-[45vw] truncate rounded border bg-black/45 px-2 py-0.5 text-[10px] font-black italic tracking-[0.12em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }} />
                         {/* #3941 slice 6 — rival chip: the chase line's live score,
@@ -4901,8 +4962,8 @@ const GrindCityGame = () => {
                     on the WORLD clock — the hunt-card precedent, one notch
                     grander. Hoisted with the hunt card: the ceremony rides in
                     play, and mount-alter changes nothing. */}
-                <div ref={hud.crown} data-q="crown-card" className="pointer-events-none absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap rounded-2xl border-2 border-[#ffd700]/70 bg-black/60 px-6 py-2.5 text-center shadow-[0_0_38px_rgba(255,215,0,.35)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
-                    <div data-q="crown-title" className="text-xl font-black italic tracking-[0.2em] text-[#ffd700] sm:text-3xl" />
+                <div ref={hud.crown} data-q="crown-card" className="pointer-events-none absolute left-1/2 top-[30%] w-max max-w-[94vw] -translate-x-1/2 whitespace-normal rounded-2xl border-2 border-[#ffd700]/70 bg-black/60 px-6 py-2.5 text-center shadow-[0_0_38px_rgba(255,215,0,.35)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:whitespace-nowrap" style={{ opacity: 0 }}>
+                    <div data-q="crown-title" className="text-lg font-black italic tracking-[0.1em] text-[#ffd700] sm:text-3xl sm:tracking-[0.2em]" />
                     <div data-q="crown-sub" className="mt-1 text-[9px] font-black tracking-[0.12em] text-[#ffe98a] sm:text-[11px]" />
                 </div>
                 {screen === 'replay' && (
