@@ -662,15 +662,19 @@ const Bob = () => {
 
             const sc = screenRef.current
             if (sc === 'attract') {
-                ctx.fillStyle = 'rgba(3,3,12,0.60)'
+                // deep enough that the live scene stays visible but never
+                // competes with the message (#5804): sprites used to sit on
+                // top of the tagline and eat it
+                ctx.fillStyle = 'rgba(3,3,12,0.85)'
                 ctx.fillRect(0, 0, W, H)
                 text('BUBBLE', W / 2, 70, 24, '#7fe8ff', 12)
                 text('BOBBLE', W / 2, 92, 24, '#ff9fd8', 12)
-                // one message at a time, cycling (ART.md rule 6)
+                // one message at a time, cycling (ART.md rule 6); the glow
+                // separates the line from whatever drifts behind it
                 const msg = Math.floor(gs.tick / 120) % 3
-                if (msg === 0) text('TRAP • POP • CHAIN — 100 CAVES', W / 2, 118, 8, '#8fa3d8', 0)
-                else if (msg === 1) text('1 SOLO   2 +CPU BOB   3 TWO PLAYERS', W / 2, 118, 8, '#e9f7ff', 0)
-                else text('DEMO PLAYS THE PROVEN RUN', W / 2, 118, 7, '#5d7094', 0)
+                if (msg === 0) text('TRAP • POP • CHAIN — 100 CAVES', W / 2, 118, 8, '#8fa3d8', 3)
+                else if (msg === 1) text('1 SOLO   2 +CPU BOB   3 TWO PLAYERS', W / 2, 118, 8, '#e9f7ff', 3)
+                else text('DEMO PLAYS THE PROVEN RUN', W / 2, 118, 7, '#5d7094', 2)
                 if (Math.floor(gs.tick / 24) % 2 === 0) text('PRESS ANY KEY TO START', W / 2, 140, 9, '#ffd23f', 5)
                 const b = board()[0]
                 if (b) text(`HI-SCORE ${String(b.score).padStart(6, '0')}`, W / 2, 158, 8, '#5dc8ff', 3)
