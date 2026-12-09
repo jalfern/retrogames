@@ -74,7 +74,7 @@ export const SPREAD_B = STRUGGLE_A / 4
 // others. So each ring of the band carries its own GRAIN — a multiplier in
 // [GRAIN_LO, GRAIN_HI] — decided by the ring's own coordinates and NOTHING
 // else: the golden-ratio sequence u = frac(k·φ + ri·ψ), pure and
-// deterministic (the same ring always gets the same grain — no Math.random,
+// deterministic (the same ring always gets the same grain — no chance,
 // zero new state), and golden because a Kronecker sequence never lets
 // neighbouring rings coincide: |u(k) − u(k±1)| is structurally ≥ 1−φ ≈
 // 0.382, so the band's five strokes are five distinct strokes BY
