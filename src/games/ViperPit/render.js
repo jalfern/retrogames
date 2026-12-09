@@ -32,6 +32,15 @@ const limb = (geo, r, h, mtl, x = 0, y = 0, z = 0) => {
     m.position.set(x, y, z)
     return m
 }
+// Ball joint at a limb pivot: capsules rotate around their pivot, so a bent
+// elbow/knee opens a wedge between the two limb caps. A sphere sized to the
+// fatter limb closes the wedge at any angle, so the rig reads as one connected
+// body instead of floating sausages (art & fidelity pass, #5800).
+const ball = (r, mtl) => {
+    const m = new THREE.Mesh(SPH, mtl)
+    m.scale.setScalar(r * 2)
+    return m
+}
 
 // -- procedural textures -------------------------------------------------------------
 function asphaltTex(base, line, seed) {
@@ -123,9 +132,22 @@ export function buildFighter(def) {
     harness.rotation.z = Math.PI / 2
     harness.position.set(0, 0.09 * H, 0)
     torso.add(harness)
-    const head = new THREE.Group(); head.position.y = 0.58 * H; torso.add(head)
+    // Neck + head (#5800): the skull used to sit half-buried in the chest cap
+    // (0.58*H vs a chest top near 0.45*H + 0.24*B), so there was no neck line
+    // and the head read as a blob fused to the torso. Seat the head clear of the
+    // chest top over a visible neck column, and give it a face — brow, eyes,
+    // nose — so the head reads as a head at fight distance and in portraits.
+    const chestTop = 0.45 * H + 0.24 * B
+    const neck = limb(CYL, 0.07 * B, 0.16, skin, 0, chestTop - 0.02, 0)
+    torso.add(neck)
+    const head = new THREE.Group(); head.position.y = chestTop + 0.09; torso.add(head)
     const skull = new THREE.Mesh(SPH, skin); skull.scale.set(0.26 * B, 0.3, 0.26 * B); skull.position.y = 0.12; head.add(skull)
     const jaw = new THREE.Mesh(BOX, skin); jaw.scale.set(0.16 * B, 0.09, 0.16 * B); jaw.position.set(0, 0.0, 0.08); head.add(jaw)
+    const faceMtl = std(0x10131a, { rough: 0.5 })
+    const brow = new THREE.Mesh(BOX, faceMtl); brow.scale.set(0.17 * B, 0.025, 0.03); brow.position.set(0, 0.165, 0.125 * B); head.add(brow)
+    const eyeL = new THREE.Mesh(SPH, faceMtl); eyeL.scale.setScalar(0.045 * B); eyeL.position.set(-0.055 * B, 0.135, 0.125 * B); head.add(eyeL)
+    const eyeR = new THREE.Mesh(SPH, faceMtl); eyeR.scale.setScalar(0.045 * B); eyeR.position.set(0.055 * B, 0.135, 0.125 * B); head.add(eyeR)
+    const nose = new THREE.Mesh(BOX, skin); nose.scale.set(0.035 * B, 0.05, 0.045); nose.position.set(0, 0.095, 0.13 * B); head.add(nose)
     if (b.hair === 'hood') {
         const hood = new THREE.Mesh(SPH, top); hood.scale.set(0.34 * B, 0.34 * B, 0.34 * B); hood.position.set(0, 0.13, -0.05); head.add(hood)
     } else if (b.hair === 'mohawk') {
@@ -140,6 +162,8 @@ export function buildFighter(def) {
         const sh = new THREE.Group(); sh.position.set(0.26 * B * side, 0.48 * H, 0); torso.add(sh)
         const upper = limb(CAPS, 0.075 * B, 0.2 * H, top); upper.position.y = -0.14 * H; sh.add(upper)
         const el = new THREE.Group(); el.position.y = -0.28 * H; sh.add(el)
+        sh.add(ball(0.095 * B, top))   // shoulder seam (#5800)
+        el.add(ball(0.08 * B, skin))   // elbow: no wedge when the forearm bends (#5800)
         const fore = limb(CAPS, 0.065 * B, 0.18 * H, skin); fore.position.y = -0.13 * H; el.add(fore)
         const fist = new THREE.Mesh(SPH, b.gear === 'wrap' ? accent : skin); fist.scale.setScalar(0.09 * B); fist.position.y = -0.27 * H; el.add(fist)
         return { sh, el }
@@ -148,6 +172,8 @@ export function buildFighter(def) {
         const hip = new THREE.Group(); hip.position.set(0.11 * B * side, -0.02, 0); hips.add(hip)
         const thigh = limb(CAPS, 0.095 * B, 0.24 * H, pants); thigh.position.y = -0.18 * H; hip.add(thigh)
         const kn = new THREE.Group(); kn.position.y = -0.38 * H; hip.add(kn)
+        hip.add(ball(0.115 * B, pants))   // hip seam (#5800)
+        kn.add(ball(0.095 * B, pants))    // knee: no wedge when the leg bends (#5800)
         const shin = limb(CAPS, 0.075 * B, 0.22 * H, pants); shin.position.y = -0.16 * H; kn.add(shin)
         const boot = new THREE.Mesh(BOX, dark); boot.scale.set(0.12 * B, 0.08, 0.26); boot.position.set(0, -0.34 * H, 0.05); kn.add(boot)
         return { hip, kn }
