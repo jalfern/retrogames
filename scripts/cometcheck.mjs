@@ -34,14 +34,19 @@ const CHAIN_PTS_MIN = { gulch: 1050, sandbank: 1150, corkscomb: 1830, drylake: 8
 const CHAIN_VIO_MIN = { gulch: 120, sandbank: 130, corkscomb: 380, drylake: 125 }
 const CHAIN_SPIN_MAX = { gulch: 24, sandbank: 100, corkscomb: 132, drylake: 58 }
 // #1690: the LINK chain is alive per course (4-GP totals, seeds 0/7/9/42,
-// decide()-driven; measured 404/352/641/325 — the floors sit far below the
-// shipped counts and far above zero, so a links-off collapse dies on them).
+// decide()-driven; measured 404/352/641/325 pre-#5758, 445/354/626/342 after
+// the chain hunt — the floors sit far below the shipped counts and far above
+// zero, so a links-off collapse dies on them).
 const LINK_MIN = { gulch: 300, sandbank: 240, corkscomb: 480, drylake: 220 }
 // #1690: violet floors the corner-reactive target clears but a static
-// (pre-#1690) target undercuts — wired measures 298/344/692/240, static
-// 268/336/675/246. drylake separates by less than one GP's noise and is
-// honestly NOT gated here (its raise signal rides the gold column instead).
-const CORNER_VIO_MIN = { gulch: 285, sandbank: 340, corkscomb: 685 }
+// (pre-#1690) target undercuts. #5758 recalibration: the chain hunt moved the
+// wired counts to 300/335/665/248, and a corner-blind-ONLY mutation (drop the
+// kmax raise, KEEP chaining) measures HIGHER — 330/348/683/255 — because the
+// raise converts violet ambition into gold ambition. Only gulch separates
+// (wired 300 vs the corner-blind full regression's 268; floor 285).
+// sandbank/corkscomb/drylake honestly are NOT gated here — their raise signal
+// rides the gold column (GOLD_GRAD) and the CHAIN_PTS floor instead.
+const CORNER_VIO_MIN = { gulch: 285 }
 // gold-chasing gradient across the whole pack (accumulated by the per-course
 // audits, judged after the loop): front markers carry the gold-target skill.
 const GOLD_GRAD = { front: 0, back: 0 }
@@ -114,6 +119,43 @@ function drawSideBySide(path, refPts, gamePts) {
 const loadSim = async () => {
     const m = await import('../src/games/CometDrift/sim.js' + '?c=' + Math.random())
     return m
+}
+
+// #5758: the never-dump bridge rail. BLAZE (front-of-pack skill) is pinned
+// mid-straight, mid-drift, mid-boost holding a charge too small to bank. A
+// chaining rival must HOLD that runt charge across the straight to the next
+// corner instead of dumping it. The pin is the straightest W-sample window on
+// the course — W sized to the chain horizon at the chain's reference speed —
+// so the corner-chain law (aheadK over the window) reads FALSE here and only
+// the never-dump bridge can keep the drift alive. The mistake roll is
+// suppressed on every kart each tick (it is the only mid-race rnd() consumer),
+// so the rail is seed-proof and fully deterministic.
+function railBridge(m, T) {
+    const vRef = m.CFG.top + m.TIERS[0].over + m.LINK.overAdd
+    const arcPx = T.len / T.N
+    const look = Math.max(4, Math.round(vRef * 19.2 / arcPx))
+    const W = Math.round((look + 8) * m.DRIFT_PLAN.chain) + 2
+    let pin = 0; let best = Infinity
+    for (let i = 0; i < T.N; i++) {
+        const a = T.aheadK(i, W)
+        if (a < best) { best = a; pin = i }
+    }
+    const pinsOk = best < m.DRIFT_PLAN.kBend
+    const g = m.makeGame(5)
+    g.phase = 'race'
+    const B = g.karts.find((k) => k.name === 'BLAZE')
+    const p = T.pts[pin]
+    const re = () => { B.x = p.x; B.y = p.y; B.a = p.a; B.idx = pin; B.hint = pin }
+    B.v = 6; B.boostT = 60; B.boostTier = 0; B.link = 1; B.linkCarry = 0
+    B.charge = 20; B.driftT = 30; B.driftG = 9; B.lapStart = -999; B.mistWide = false; B.spinT = 0
+    const linkEvents = []
+    for (let i = 0; i < 24; i++) {
+        for (const k of g.karts) { k.mist = 50; k.mistWide = false }
+        re()
+        m.step(g, m.decide(g))
+        for (const ev of g.events.splice(0)) if (ev.e === 'link' && ev.who === 'BLAZE') linkEvents.push(ev)
+    }
+    return { pin, best, W, pinsOk, link: B.link, driftT: B.driftT, charge: B.charge, boostT: B.boostT, dumped: B.charge === -1, linkEvents }
 }
 
 // #1498: the corridor the sim escapes to is the corridor the art draws.
@@ -634,6 +676,22 @@ for (const c of COURSES) {
             `boostT ${boostBefore} -> ${P.boostT}, link ${P.link}`)
     }
 
+    console.log(`— ${c.id}: the never-dump bridge rail (#5758) —`)
+    {
+        // #5758: a chaining rival (front-of-pack skill, boost live) pinned
+        // mid-straight with a runt charge must HOLD the charge across the
+        // straight instead of dumping it — the never-dump bridge + the #517
+        // tap-tap. driftT >= 50 proves the bridge ran (a bridge without
+        // steering dies in the 9-tick grace); charge < blue proves it held a
+        // sub-bank charge; link === 1 proves the chain survived untouched.
+        const rail = railBridge(sim, T)
+        check(`${c.id}: the rail's straight is straighter than the chain window sees (#5758)`,
+            rail.pinsOk, `pin ${rail.pin} aheadK ${rail.best.toExponential(2)} < kBend ${sim.DRIFT_PLAN.kBend.toExponential(2)} over W=${rail.W}`)
+        check(`${c.id}: a chaining rival bridges the runt charge across the straight, never dumps it (#5758)`,
+            rail.link === 1 && !rail.dumped && rail.driftT >= 50 && rail.charge < sim.TIERS[0].t && rail.boostT > 0,
+            `link ${rail.link} driftT ${rail.driftT} charge ${rail.charge.toFixed(1)} boostT ${rail.boostT} dumped ${rail.dumped}`)
+    }
+
     console.log(`— ${c.id}: straights do not charge (#478) —`)
     {
         // #478 item 2: charge must be earned in bends, not on the clock.
@@ -760,12 +818,34 @@ check('#1687: the field drives the ladder on purpose — front markers out-gold 
         DRIFT_PLAN.target(0.86) === TIERS[2].t && DRIFT_PLAN.target(0.82) === TIERS[1].t && DRIFT_PLAN.target(0.79) === TIERS[0].t)
     const simSrc1690 = readFileSync(SIM, 'utf8')
     check('#1690: brain wires the target to the live brake curvature, not the static skill line',
-        /k\.charge < TIERS\[DRIFT_PLAN\.targetIdx\(skill, kmax\)\]\.t/.test(simSrc1690))
+        /const tIdx = chaining\s*\?\s*Math\.min\(DRIFT_PLAN\.targetIdx\(skill, kmax\), DRIFT_PLAN\.chainTarget\)\s*:\s*DRIFT_PLAN\.targetIdx\(skill, kmax\)/.test(simSrc1690) &&
+        /const hungry = k\.charge < TIERS\[tIdx\]\.t/.test(simSrc1690))
     check('#1690: chain breakage is coded at both seams — drained boost and spin reset link+carry',
         /if \(k\.boostT === 0\) \{ k\.boostTier = -1; k\.link = 0; k\.linkCarry = 0 \}/.test(simSrc1690) &&
         /k\.driftT = 0; k\.charge = -1; k\.driftG = 0\n\s*k\.link = 0; k\.linkCarry = 0/.test(simSrc1690))
     check('#1690: a no-pay dump during a live boost breaks the chain (no ext/carry survives it)',
         /else if \(k\.boostT > 0\) \{[\s\S]{0,240}?k\.link = 0; k\.linkCarry = 0/.test(simSrc1690))
+}
+
+// #5758: chain-ambition laws — the skill floor splits the front markers from
+// the field, the cap is violet, and the brain wires the never-dump bridge +
+// the #517 tap-tap. Pure exports + source pins, like the #1690 block above.
+{
+    const s0 = await loadSim()
+    const { RIVALS, DRIFT_PLAN, TIERS } = s0
+    const skills = RIVALS.map((r) => r.skill).sort((a, b) => b - a)
+    check('#5758: chainSkill splits the front markers from the field (<= 2nd skill, > 3rd)',
+        DRIFT_PLAN.chainSkill <= skills[1] && DRIFT_PLAN.chainSkill > skills[2],
+        `chainSkill ${DRIFT_PLAN.chainSkill} vs 2nd ${skills[1]} / 3rd ${skills[2]}`)
+    check('#5758: the chain cap is violet, a real tier below gold',
+        DRIFT_PLAN.chainTarget === 1 && 1 < TIERS.length && TIERS[1].t < TIERS[2].t)
+    const simSrc5758 = readFileSync(SIM, 'utf8')
+    check('#5758: brain gates the chain hunt on a live boost + the skill floor',
+        /const chaining = k\.boostT > 0 && skill >= DRIFT_PLAN\.chainSkill/.test(simSrc5758))
+    check('#5758: the never-dump clause fires only mid-boost, on-road, under the blue gate',
+        /if \(!inp\.drift && chaining && onRoad && k\.driftT < DRIFT_PLAN\.hold && k\.charge < TIERS\[0\]\.t\)/.test(simSrc5758))
+    check('#5758: the bridge taps the steer the #517 way, phase-locked to driftT',
+        /const tap = \(k\.driftT >> 2\) & 1\s+inp\.l = tap === 1\s+inp\.r = tap === 0/.test(simSrc5758))
 }
 
 console.log('— the course pack (#493) —')
@@ -2240,17 +2320,42 @@ if (process.argv.includes('--mutate')) {
             if (R.fail > before) console.log(`  MUTANT DIED — ${label}: the #1687 drift-economy gates are load-bearing`)
             else console.log(`  MUTANT SURVIVED — ${label}: the #1687 drift-economy gates are BLIND`)
         }
-        try {
-            plant(simPath, simSrcC.replace(`        const onRoad = !k.offroad && k.wpress === 0
+        const cornerLuckMut = simSrcC.replace(`        const onRoad = !k.offroad && k.wpress === 0
         if (k.driftT === 0) {
             inp.drift = k.v > 5 && bend && onRoad
         } else {
             // #1690: the target reads the corner actually in the brake
             // window — hairpins invite gold, sweepers pay blue onto the exit.
-            const hungry = k.charge < TIERS[DRIFT_PLAN.targetIdx(skill, kmax)].t
+            // #5758 chain ambition: while a boost is live, front-of-pack skill
+            // hunts the LINK chain — the tier target caps at violet (the top
+            // tier a re-seat can pay inside the boost life), and a charge too
+            // small to bank yet is HELD on-road instead of dumped. The human
+            // could already chain; the field never aimed.
+            const chaining = k.boostT > 0 && skill >= DRIFT_PLAN.chainSkill
+            const tIdx = chaining
+                ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
+                : DRIFT_PLAN.targetIdx(skill, kmax)
+            const hungry = k.charge < TIERS[tIdx].t
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
             inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
-        }`, '        inp.drift = k.v > 5 && bend'))
+            // #5758: never dump a small charge while chaining — hold the runt
+            // drift across the straight to the next corner (the charge only
+            // grows, it never resets). A drift with zero steering dies in the
+            // 9-tick grace, so the bridge taps the steer the #517 way — the
+            // zigzag a player uses to keep a drift alive down a straight. The
+            // phase rides driftT so the field doesn't wiggle in unison.
+            if (!inp.drift && chaining && onRoad && k.driftT < DRIFT_PLAN.hold && k.charge < TIERS[0].t) {
+                inp.drift = true
+                if (!inp.l && !inp.r) {
+                    const tap = (k.driftT >> 2) & 1
+                    inp.l = tap === 1
+                    inp.r = tap === 0
+                }
+            }
+        }`, '        inp.drift = k.v > 5 && bend')
+        check('#1687 corner-luck mutant applied (replace-string matches sim.js)', cornerLuckMut !== simSrcC)
+        try {
+            plant(simPath, cornerLuckMut)
             await diedC('the field is back to corner-luck (pre-#1687 hold-everything rule)', async () => {
                 const m = await loadSim()
                 for (const cc of COURSES) {
@@ -2285,8 +2390,7 @@ if (process.argv.includes('--mutate')) {
             if (R.fail > before) console.log(`  MUTANT DIED — ${label}: the #1690 LINK gates are load-bearing`)
             else console.log(`  MUTANT SURVIVED — ${label}: the #1690 LINK gates are BLIND`)
         }
-        try {
-            plant(simPathL, simSrcL.replace(`                    if (k.boostT > 0) {
+        const linksOffMut = simSrcL.replace(`                    if (k.boostT > 0) {
                         // #1690: re-seat while a boost is live — LINK. The chain
                         // extends the boost by ext*base per link and keeps the
                         // higher tier as its cap.
@@ -2296,7 +2400,10 @@ if (process.argv.includes('--mutate')) {
                         g.events.push({ e: 'link', who: k.name, tier: t, n: k.link })
                     } else {
                         k.boostT = base; k.boostTier = t
-                    }`, '                    k.boostT = base; k.boostTier = t'))
+                    }`, '                    k.boostT = base; k.boostTier = t')
+        check('#1690 links-off mutant applied (replace-string matches sim.js)', linksOffMut !== simSrcL)
+        try {
+            plant(simPathL, linksOffMut)
             await diedL('links OFF — re-seats pay plain base turbo again', async () => {
                 const m = await loadSim()
                 selectCourse('corkscomb'); selectCourse('corkscomb')
@@ -2322,14 +2429,20 @@ if (process.argv.includes('--mutate')) {
             })
         } finally { pull(simPathL) }
 
-        // #1690 mutant two: corner-BLIND target — the rival target goes back
-        // to static skill. The corner-reactive violet floors must fall short.
+        // #1690/#5758 mutant: full regression — chaining OFF and the target
+        // back on static skill. The never-dump bridge and the corner-reactive
+        // raise both die; the gulch violet floor must fall short.
+        const cornerBlindMut = simSrcL.replace(`            const chaining = k.boostT > 0 && skill >= DRIFT_PLAN.chainSkill
+            const tIdx = chaining
+                ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
+                : DRIFT_PLAN.targetIdx(skill, kmax)
+            const hungry = k.charge < TIERS[tIdx].t`,
+            `            const chaining = false
+            const hungry = k.charge < DRIFT_PLAN.target(skill)`)
+        check('#1690/#5758 corner-blind mutant applied (replace-string matches sim.js)', cornerBlindMut !== simSrcL)
         try {
-            plant(simPathL, simSrcL.replace(`            // #1690: the target reads the corner actually in the brake
-            // window — hairpins invite gold, sweepers pay blue onto the exit.
-            const hungry = k.charge < TIERS[DRIFT_PLAN.targetIdx(skill, kmax)].t`,
-                `            const hungry = k.charge < DRIFT_PLAN.target(skill)`))
-            await diedL('the target is back on static skill (corner-blind)', async () => {
+            plant(simPathL, cornerBlindMut)
+            await diedL('chaining off + static target (full regression)', async () => {
                 const m = await loadSim()
                 for (const cc of COURSES) {
                     if (!CORNER_VIO_MIN[cc.id]) continue
@@ -2344,11 +2457,46 @@ if (process.argv.includes('--mutate')) {
                             n++
                         }
                     }
-                    check(`${cc.id}: corner-reactive violet floor ${CORNER_VIO_MIN[cc.id]} against the corner-blind mutant (#1690)`,
+                    check(`${cc.id}: corner-reactive violet floor ${CORNER_VIO_MIN[cc.id]} against the full-regression mutant (#1690/#5758)`,
                         vio >= CORNER_VIO_MIN[cc.id], `violets ${vio}`)
                 }
             })
         } finally { pull(simPathL) }
+    }
+
+    // #5758 mutant: chainSkill above every rival — nobody hunts the LINK
+    // chain, the never-dump bridge never fires, and the bridge rail must go
+    // red: the runt charge dumps on the straight and the chain breaks.
+    {
+        const { fileURLToPath } = await import('node:url')
+        const simPathK = fileURLToPath(SIM)
+        const simSrcK = readFileSync(SIM, 'utf8')
+        const diedK = async (label, run) => {
+            const before = R.fail
+            await run()
+            if (R.fail > before) console.log(`  MUTANT DIED — ${label}: the #5758 chain-ambition gates are load-bearing`)
+            else console.log(`  MUTANT SURVIVED — ${label}: the #5758 chain-ambition gates are BLIND`)
+        }
+        const chainSkillMut = simSrcK.replace('    chainSkill: 0.84,', '    chainSkill: 99,')
+        check('#5758 chainSkill mutant applied (replace-string matches sim.js)', chainSkillMut !== simSrcK)
+        try {
+            plant(simPathK, chainSkillMut)
+            await diedK('chainSkill above the whole field (nobody hunts the chain)', async () => {
+                for (const cc of COURSES) {
+                    selectCourse(cc.id); selectCourse(cc.id)
+                    const m = await loadSim()
+                    const rail = railBridge(m, Tmod.TRACK)
+                    // Affirmative form, same as the base rail law: the check
+                    // asserts the law HOLDS, so under the mutant (nobody chains,
+                    // the bridge never fires, the runt dumps) it must FAIL and
+                    // grow R.fail — a negated assertion would pass under the
+                    // mutant and diedK would read the survivor as blind.
+                    check(`${cc.id}: chainSkill-99 kills the hunt — the rail law must go red (#5758)`,
+                        rail.link === 1 && !rail.dumped && rail.driftT >= 50 && rail.charge < m.TIERS[0].t && rail.boostT > 0,
+                        `link ${rail.link} driftT ${rail.driftT} charge ${rail.charge.toFixed(1)} boostT ${rail.boostT} dumped ${rail.dumped}`)
+                }
+            })
+        } finally { pull(simPathK) }
     }
 
     // #534 mutant: collapse the chevrons onto the centre — no thumb target, no
@@ -2660,7 +2808,14 @@ if (process.argv.includes('--mutate')) {
 
     // #478 mutant: restore the time-based accrual and the straight gate must die.
     try {
-        plant(path, src.replace('k.charge = k.charge < 0 ? bendW : k.charge + bendW', 'k.charge = Math.max(k.charge, k.driftT)'))
+        // #5758 drive-by: the FROM string went stale when the LINK PR grew the
+        // accrual term (bendW + linkCarry) — the replace was a silent no-op,
+        // the plant vacuous, and the gate reported a false BLIND on every run
+        // since (A/B probe: main and branch both bank 17.3 on the straight).
+        // Re-anchored to the live line + applied-guard, same pattern as #534.
+        const straitMut = src.replace('k.charge = k.charge < 0 ? bendW + (k.boostT > 0 ? k.linkCarry : 0) : k.charge + bendW', 'k.charge = Math.max(k.charge, k.driftT)')
+        check('#478 mutant applied (replace-string matches sim.js)', straitMut !== src)
+        plant(path, straitMut)
         const straightProbe = async () => {
             const mm = await loadSim()
             selectCourse('gulch')
