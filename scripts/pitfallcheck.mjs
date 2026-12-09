@@ -2658,6 +2658,34 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     }
 }
 
+// ------------------------------------------------- #5819 object voices ----
+// The four silent objects speak: the rolling log rumbles, the fire crackles,
+// the cobra hisses, the scorpion skitters. Each voice rides its own beat
+// (never the sprite's cadence alone, never another voice's), each is gated
+// to Harry's near half of the screen, and each is deterministic — the beats
+// are gameTime modulos, so two runs sound the same. Pinned at the source:
+// a deafened identity can only hide by EDITING this file, and then this
+// section reddens.
+{
+    const srcV = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5819 the rolling log rumbles once per roll cycle (58Hz sine, 12-tick beat, near-half gated)',
+        srcV.includes('if (obj.rolling && gameTime % 12 === 0 && Math.abs(player.x - obj.x) < 360)') &&
+        srcV.includes("audioController.playTone(58, 0.06, 'sine', 0.035)"))
+    r.check('#5819 the fire crackles off the flicker (9-tick high-cutoff noise pops)',
+        srcV.includes("if (obj.type === 'fire' && gameTime % 9 === 0 && Math.abs(player.x - obj.x) < 360)") &&
+        srcV.includes('audioController.playFilteredNoise(0.03, 0.016, 2400)'))
+    r.check('#5819 the cobra hisses on a 1.6s beat: one breath plus a quieter tail',
+        srcV.includes("if (obj.type === 'snake' && gameTime % 96 === 24 && Math.abs(player.x - obj.x) < 360)") &&
+        srcV.includes('audioController.playFilteredNoise(0.26, 0.026, 3000)') &&
+        srcV.includes('audioController.playFilteredNoise(0.14, 0.012, 2200, 0.22)'))
+    r.check('#5819 the scorpion skitters on the leg flip while it moves — the pause is silence, the surface is silence',
+        srcV.includes('if (obj.pauseT === 0 && gameTime % 8 === 0 &&') &&
+        srcV.includes('player.y > UNDERGROUND_Y - 40 && Math.abs(player.x - obj.x) < 320)') &&
+        srcV.includes("audioController.playTone(2100, 0.012, 'square', 0.011)"))
+    r.check('#5819 the voices are deterministic — no RNG anywhere in the jungle',
+        !/Math\.random\(\)/.test(srcV))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -2891,6 +2919,9 @@ if (process.argv.includes('--mutate')) {
             'if (tokenX !== null && !collectedCaveTokens.has(index)) {', 'if (tokenX !== null) {'],
         ['#5230 the rhythm thickens: a gem on every mouth screen', GAME_FILE,
             'if (i % 4 !== 1) return null', 'if (false) return null'],
+        ['#5819 the log\'s rumble is deafened: the roll is silent again', GAME_FILE,
+            "audioController.playTone(58, 0.06, 'sine', 0.035)",
+            '/* the log keeps its old silence */'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
