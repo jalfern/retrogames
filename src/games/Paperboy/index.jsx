@@ -286,6 +286,39 @@ const PaperboyGame = () => {
             // Flat by design (#186); the gate samples these columns.
             ctx.fillStyle = P.grass
             ctx.fillRect(-8, Y0, W + 16, H - Y0 + 16)
+            // hashed grass texture: tufts, daisies and shrubs scattered over
+            // the field so it stops reading as a void. Deterministic per world
+            // bucket (no flicker), painted under the road quads and props.
+            // Every colour is >24 RGB from P.grass — the paperplay gate skips
+            // them by design, so this can never move a band edge.
+            const B = 9
+            for (let b = Math.floor((gs.s - 24) / B); b * B < gs.s + LOOK; b++) {
+                for (let j = 0; j < 2; j++) {
+                    const h = Math.imul(b * 3 + j, 2654435761) >>> 0
+                    const side = h & 1 ? 1 : -1
+                    const x = side * (70 + (h >>> 1) % 46)
+                    const ds = b * B + ((h >>> 7) % B) - gs.s
+                    if (ds < -24 || ds > LOOK) continue
+                    const [ux, uy, uk] = proj(x, ds)
+                    const u = Math.max(1, Math.round(uk * 1.5))
+                    const kind = h % 3
+                    if (kind === 0) {
+                        ctx.fillStyle = P.grassLo
+                        ctx.fillRect(Math.round(ux - u), Math.round(uy - u), u * 2 + 1, u)
+                        ctx.fillRect(Math.round(ux), Math.round(uy - u * 2), u, u * 2)
+                    } else if (kind === 1) {
+                        ctx.fillStyle = P.grassHi
+                        ctx.fillRect(Math.round(ux), Math.round(uy - u * 2), 1, u * 2)
+                        ctx.fillStyle = P.flower
+                        ctx.fillRect(Math.round(ux - u), Math.round(uy - u * 3), u * 2 + 1, u * 2)
+                    } else {
+                        ctx.fillStyle = P.grassLo
+                        ctx.fillRect(Math.round(ux - u * 2), Math.round(uy - u * 2), u * 4 + 1, u * 2 + 1)
+                        ctx.fillStyle = P.grassHi
+                        ctx.fillRect(Math.round(ux - u * 2), Math.round(uy - u * 2), u * 4 + 1, u)
+                    }
+                }
+            }
             // haze wash over the treeline band — atmosphere, not paint
             const wash = ctx.createLinearGradient(0, Y0 - 16, 0, Y0 + 8)
             wash.addColorStop(0, 'rgba(255,255,255,0)')
@@ -394,6 +427,12 @@ const PaperboyGame = () => {
                 ctx.globalAlpha = 1
                 ctx.fillStyle = pal2
                 ctx.fillRect(hx - w / 2, hy - hh * 0.45, w / 3, hh * 0.45)
+                // eave shadow under the roofline and a foundation band at the
+                // foot, so the wall stops reading as one flat blank slab
+                ctx.fillStyle = 'rgba(0,0,0,0.22)'
+                ctx.fillRect(hx - w / 2, hy - hh, w, 2.2 * k)
+                ctx.fillStyle = pal2
+                ctx.fillRect(hx - w / 2, hy - 2.4 * k, w, 2.4 * k)
                 // chimney rising from the roof slope (painted before the roof
                 // triangle so the half inside it is hidden by the fill)
                 ctx.fillStyle = P.roof
@@ -402,6 +441,9 @@ const PaperboyGame = () => {
                 ctx.fillRect(hx - w * 0.32 - 0.7 * k, hy - hh - 9.2 * k, 4.6 * k, 1.4 * k)
                 ctx.fillStyle = P.roof
                 ctx.beginPath(); ctx.moveTo(hx - w / 2 - 3 * k, hy - hh); ctx.lineTo(hx, hy - hh - 11 * k); ctx.lineTo(hx + w / 2 + 3 * k, hy - hh); ctx.closePath(); ctx.fill()
+                // ridge cap catching the light along the apex
+                ctx.fillStyle = 'rgba(255,255,255,0.3)'
+                ctx.fillRect(hx - 2.4 * k, hy - hh - 11 * k, 4.8 * k, 1.4 * k)
                 ctx.fillStyle = P.door
                 ctx.fillRect(hx - 3 * k + p.side * 5 * k, hy - 9 * k, 6 * k, 9 * k)
                 ctx.fillStyle = P.win
@@ -411,6 +453,17 @@ const PaperboyGame = () => {
                 ctx.fillStyle = 'rgba(255,255,255,0.45)'
                 ctx.fillRect(hx - w * 0.32, hy - hh * 0.75, 5 * k, 1.2 * k)
                 ctx.fillRect(hx + w * 0.12, hy - hh * 0.75, 5 * k, 1.2 * k)
+                // mullion cross on each pane, a knob on the door, a step at
+                // the doorstep — the small reads that make a house a house
+                ctx.fillStyle = 'rgba(0,0,0,0.3)'
+                ctx.fillRect(hx - w * 0.32 + 2.1 * k, hy - hh * 0.75, 0.8 * k, 5 * k)
+                ctx.fillRect(hx - w * 0.32, hy - hh * 0.75 + 2.1 * k, 5 * k, 0.8 * k)
+                ctx.fillRect(hx + w * 0.12 + 2.1 * k, hy - hh * 0.75, 0.8 * k, 5 * k)
+                ctx.fillRect(hx + w * 0.12, hy - hh * 0.75 + 2.1 * k, 5 * k, 0.8 * k)
+                ctx.fillStyle = P.stripe
+                ctx.fillRect(hx - 3 * k + p.side * 5 * k + 4.2 * k, hy - 5 * k, 1.2 * k, 1.2 * k)
+                ctx.fillStyle = P.kerb
+                ctx.fillRect(hx - 4.5 * k + p.side * 5 * k, hy - 1.2 * k, 9 * k, 1.2 * k)
                 // the mailbox sits between the door and the road; its flag
                 // rises the moment the doorstep is delivered
                 const [mx, my, mk] = proj(p.side * 68, p.dy)
@@ -424,8 +477,18 @@ const PaperboyGame = () => {
                 const [tx, ty, k] = proj(p.side * 66, p.dy)
                 shadow(tx, ty + 1 * k, 8 * k, 2.4 * k)
                 ctx.fillStyle = P.trunk; ctx.fillRect(tx - 2 * k, ty - 16 * k, 4 * k, 16 * k)
+                // a three-lobe clump, not a lollipop: side lobes, main lobe,
+                // a highlight fleck and a dark underside for volume
                 ctx.fillStyle = P.tree
-                ctx.beginPath(); ctx.arc(tx, ty - 20 * k, 10 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx - 5 * k, ty - 17 * k, 7 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx + 5 * k, ty - 17 * k, 7 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.beginPath(); ctx.arc(tx, ty - 21 * k, 9 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = P.treeHi
+                ctx.beginPath(); ctx.arc(tx - 2.5 * k, ty - 24 * k, 3.2 * k, 0, Math.PI * 2); ctx.fill()
+                ctx.globalAlpha = 0.3
+                ctx.fillStyle = '#000'
+                ctx.beginPath(); ctx.arc(tx, ty - 15.8 * k, 6.2 * k, 0, Math.PI); ctx.fill()
+                ctx.globalAlpha = 1
             } else if (p.kind === 'crate') {
                 const [cx, cy, k] = proj(p.x, p.dy)
                 shadow(cx, cy + 1 * k, (p.w + 4) * k, 2.6 * k)
