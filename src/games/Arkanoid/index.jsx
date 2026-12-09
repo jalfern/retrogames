@@ -72,22 +72,27 @@ const ArkanoidGame = () => {
             b.fillStyle = '#050510'
             b.fillRect(0, 0, W, H)
             const g = b.createLinearGradient(0, 0, 0, H)
-            g.addColorStop(0, '#0d0d28'); g.addColorStop(0.55, '#0a0a22'); g.addColorStop(1, '#140e20')
+            g.addColorStop(0, '#0d0d28'); g.addColorStop(0.5, '#09091e'); g.addColorStop(0.8, '#050510'); g.addColorStop(1, '#03030a')
             b.fillStyle = g
             b.fillRect(0, 0, W, H)
-            // sparse static speckle — same language as the floor grain, kept faint so
-            // bricks and ball stay the brightest things on the field
+            // Graded starfield — same language as the floor grain, kept faint so
+            // bricks and ball stay the brightest things on the field. Three tiers:
+            // dust, mid, and a few bright ones with a 1px cross halo; cool-dominant
+            // with the occasional warm gold so the well reads as depth, not void.
             let seed = 0x5eed1
             const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
             const cols = ['233,247,255', '143,163,216', '93,200,255', '255,210,63']
-            for (let i = 0; i < 72; i++) {
+            for (let i = 0; i < 190; i++) {
                 const x = CFG.wallX + 3 + Math.floor(rnd() * (W - 2 * CFG.wallX - 7))
                 const y = CFG.ceilY + 3 + Math.floor(rnd() * (186 - CFG.ceilY - 3))
-                const col = cols[Math.floor(rnd() * cols.length)]
-                b.fillStyle = `rgba(${col},${(0.05 + rnd() * 0.12).toFixed(2)})`
+                const roll = rnd()
+                const warm = roll > 0.86 // ~14% warm gold, the rest cool
+                const col = warm ? cols[3] : cols[Math.floor(rnd() * 3)]
+                const a = roll < 0.55 ? 0.06 + rnd() * 0.09 : roll < 0.86 ? 0.16 + rnd() * 0.14 : 0.34 + rnd() * 0.2
+                b.fillStyle = `rgba(${col},${a.toFixed(2)})`
                 b.fillRect(x, y, 1, 1)
-                if (rnd() < 0.1) { // a few brighter stars get a 1px cross halo
-                    b.fillStyle = `rgba(${col},0.06)`
+                if (roll >= 0.86) { // bright stars get a 1px cross halo
+                    b.fillStyle = `rgba(${col},0.08)`
                     b.fillRect(x - 1, y, 3, 1); b.fillRect(x, y - 1, 1, 3)
                 }
             }
@@ -103,6 +108,25 @@ const ArkanoidGame = () => {
             f.fillStyle = 'rgba(0,0,0,0.16)'
             for (let y = 0; y < H; y += 3) f.fillRect(0, y, W, 1)
         }
+
+        // Live twinkle: a few stars pulse on a slow sine keyed to sim tick, so they
+        // pause with the game. Deterministic seed, draw-only — the sim is untouched.
+        const twinkles = (() => {
+            let s = 0x7a111
+            const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
+            const out = []
+            for (let i = 0; i < 18; i++) {
+                out.push({
+                    x: CFG.wallX + 4 + Math.floor(rnd() * (W - 2 * CFG.wallX - 9)),
+                    y: CFG.ceilY + 4 + Math.floor(rnd() * (182 - CFG.ceilY)),
+                    warm: rnd() < 0.25,
+                    speed: 0.02 + rnd() * 0.035,
+                    phase: rnd() * Math.PI * 2,
+                    big: rnd() < 0.3,
+                })
+            }
+            return out
+        })()
 
         let gs = makeGame(0)
         let raf = 0, last = 0, acc = 0
@@ -302,6 +326,13 @@ const ArkanoidGame = () => {
 
         const draw = () => {
             ctx.drawImage(bgLayer, 0, 0)
+            // Twinkling stars — slow sine keyed to sim tick, so they freeze with pause
+            for (let i = 0; i < twinkles.length; i++) {
+                const t = twinkles[i]
+                const a = 0.1 + 0.34 * (0.5 + 0.5 * Math.sin(gs.tick * t.speed + t.phase))
+                ctx.fillStyle = t.warm ? `rgba(255,210,63,${a.toFixed(2)})` : `rgba(233,247,255,${a.toFixed(2)})`
+                ctx.fillRect(t.x, t.y, t.big ? 2 : 1, t.big ? 2 : 1)
+            }
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.5 }
 
