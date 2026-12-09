@@ -1590,16 +1590,27 @@ export default function BombDefuseGame() {
                 }
                 const lift = Math.min(1, Math.max(0, (cam.z - 1) / 1.1))
                 g.fillStyle = `rgba(8,10,6,${(0.34 - 0.14 * lift).toFixed(3)})`; g.fillRect(0, 0, W, H)
-                g.fillStyle = 'rgba(6,8,4,0.62)'; g.fillRect(110, 96, 420, 84)
-                g.strokeStyle = C.amber; g.strokeRect(110, 96, 420, 84)
-                g.textAlign = 'center'
-                g.font = '24px "Press Start 2P", monospace'
-                g.fillStyle = Math.floor(now / 500) % 2 ? C.red : '#8a2019'
-                g.shadowColor = C.red; g.shadowBlur = 14
-                g.fillText('BOMB DEFUSE', 320, 132)
-                g.shadowBlur = 0
-                g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.amber
-                g.fillText('BOTH HANDS ON THE WIRE — ALWAYS', 320, 160)
+                // #5686: the title band rode over the fuse readout — the
+                // one instrument this game is about. The card sits in the
+                // top strip, above the case, only in the establishing wide;
+                // the marquee zooms the hero shot the instant the beat
+                // starts, and a fixed screen-space card can never sit clear
+                // of the zoomed case — so it fades out (fast) with the cam.
+                const bandA = Math.max(0, 1 - lift * 12)
+                if (bandA > 0) {
+                    g.globalAlpha = bandA
+                    g.fillStyle = 'rgba(6,8,4,0.66)'; g.fillRect(120, 5, 400, 56)
+                    g.strokeStyle = C.amber; g.strokeRect(120, 5, 400, 56)
+                    g.textAlign = 'center'
+                    g.font = '20px "Press Start 2P", monospace'
+                    g.fillStyle = Math.floor(now / 500) % 2 ? C.red : '#8a2019'
+                    g.shadowColor = C.red; g.shadowBlur = 14
+                    g.fillText('BOMB DEFUSE', 320, 30)
+                    g.shadowBlur = 0
+                    g.font = '8px "Press Start 2P", monospace'; g.fillStyle = C.amber
+                    g.fillText('BOTH HANDS ON THE WIRE — ALWAYS', 320, 50)
+                    g.globalAlpha = 1
+                }
                 const m = msgRef.current
                 if (now - m.at > 2600) { m.at = now; m.idx = (m.idx + 1) % ATTRACT_MSGS.length }
                 g.font = '9px "Press Start 2P", monospace'; g.fillStyle = C.green
