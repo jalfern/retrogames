@@ -221,6 +221,68 @@ export function buildPark(scene) {
     return mesh
 }
 
+// #5655 slice 166 — the sky gains its weather: soft cloud bands drift on the
+// world clock (stepLife advances them, so pause freezes the sky like the city),
+// a haze bank stands between the plaza walls and the tower ring so depth reads
+// as air, and the sun disc wears a glow. All baked canvas, no assets.
+const CLOUDS = []
+
+function makeCloudTexture(seed) {
+    const W = 256, H = 64
+    const cv = document.createElement('canvas')
+    cv.width = W; cv.height = H
+    const g = cv.getContext('2d')
+    // stacked soft blobs: one long lazy band, denser at its middle
+    for (let i = 0; i < 30; i++) {
+        const u = rnd01(i * 3 + seed)
+        const x = u * W
+        const y = H * 0.5 + (rnd01(i * 5 + seed) - 0.5) * H * 0.5
+        const r = 8 + rnd01(i * 7 + seed) * 20
+        const edge = Math.min(1, Math.min(u, 1 - u) * 4)          // fade the band ends
+        const a = (0.08 + rnd01(i * 11 + seed) * 0.14) * edge
+        const grad = g.createRadialGradient(x, y, 0, x, y, r)
+        grad.addColorStop(0, `rgba(255,252,244,${a})`)
+        grad.addColorStop(1, 'rgba(255,252,244,0)')
+        g.fillStyle = grad
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeHazeTexture() {
+    // vertical falloff for the mist bank: thick at the floor, gone by its top
+    const cv = document.createElement('canvas')
+    cv.width = 8; cv.height = 64
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 64, 0, 0)
+    grad.addColorStop(0, 'rgba(223,232,239,0.50)')
+    grad.addColorStop(0.55, 'rgba(223,232,239,0.22)')
+    grad.addColorStop(1, 'rgba(223,232,239,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 8, 64)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeGlowTexture() {
+    const S = 128
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = S
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    grad.addColorStop(0, 'rgba(255,242,192,0.55)')
+    grad.addColorStop(0.4, 'rgba(255,236,178,0.22)')
+    grad.addColorStop(1, 'rgba(255,236,178,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, S, S)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
 export function buildSky(scene) {
     // graded dusk-free SoCal sky: canvas gradient on a big dome
     const cv = document.createElement('canvas')
@@ -244,6 +306,32 @@ export function buildSky(scene) {
         new THREE.MeshBasicMaterial({ color: 0xfff2c0, fog: false }))
     sun.position.set(-120, 60, 180)
     scene.add(sun)
+    // the glow rides just inside the disc so the disc keeps its edge
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(52, 52),
+        new THREE.MeshBasicMaterial({ map: makeGlowTexture(), transparent: true, fog: false, depthWrite: false }))
+    glow.position.copy(sun.position).multiplyScalar(0.98)
+    glow.lookAt(0, sun.position.y, 0)
+    scene.add(glow)
+    // cloud bands: four long strips at three altitudes, inside the dome
+    for (let i = 0; i < 4; i++) {
+        const alt = 62 + rnd01(i * 13 + 1) * 58
+        const rad = 228 - i * 6
+        const w = 200 + rnd01(i * 17 + 2) * 140
+        const a0 = rnd01(i * 19 + 3) * Math.PI * 2
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, 22 + rnd01(i * 23) * 16),
+            new THREE.MeshBasicMaterial({ map: makeCloudTexture(i * 31 + 5), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide }))
+        scene.add(mesh)
+        CLOUDS.push({ mesh, rad, alt, a0, speed: 0.0016 + rnd01(i * 29) * 0.0012 })
+    }
+    // the haze bank: a mist wall seated just outside the ring road, in front of
+    // the tower ring — the layer the skyline was missing between it and the floor
+    const haze = new THREE.Mesh(
+        new THREE.CylinderGeometry(66, 68, 22, 48, 1, true),
+        new THREE.MeshBasicMaterial({ map: makeHazeTexture(), transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide })
+    )
+    haze.position.y = 11
+    haze.renderOrder = 2
+    scene.add(haze)
     return dome
 }
 
@@ -1452,17 +1540,32 @@ export function stepParticles(p, dt) {
 // one bake. Fog ON: the far towers wash toward the horizon colour — the depth
 // cue the flat gradient dome never gave.
 
-function makeWindowTexture() {
+// #5655 slice 166 — the facade families. The old city wore ONE window-grid
+// tile on every tower, so depth read as scale instead of atmosphere. Three
+// baked 64×128 tiles now: brick (warm masonry, silled punched windows), glass
+// (cool mullion stripes + slab bands, sparse lit panes), concrete (grey spandrel
+// grid with ledge lines). A tower's family is hashed from its index, so the
+// skyline is the same city every run and never repeats a neighbour.
+function makeBrickFacade() {
     const cv = document.createElement('canvas')
     cv.width = 64; cv.height = 128
     const g = cv.getContext('2d')
-    g.fillStyle = '#46536b'
-    g.fillRect(0, 0, 64, 128)
+    g.fillStyle = '#8a5644'; g.fillRect(0, 0, 64, 128)
+    // mortar courses + staggered head joints
+    g.strokeStyle = 'rgba(58,36,28,0.5)'; g.lineWidth = 1
+    for (let y = 4; y < 128; y += 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke() }
+    for (let y = 0; y < 128; y += 6) {
+        const off = (y / 6) % 2 ? 4 : 0
+        for (let x = off; x < 64; x += 8) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 6); g.stroke() }
+    }
+    // silled punched windows, a few lit
     for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 4; c++) {
-            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 !== 0
-            g.fillStyle = lit ? '#ffe3a1' : '#333d50'
-            g.fillRect(6 + c * 14, 8 + r * 15, 8, 9)
+        for (let c = 0; c < 3; c++) {
+            const lit = (r * 5 + c * 11 + ((r * c) % 4)) % 4 === 0
+            g.fillStyle = lit ? '#ffd98a' : '#2c2320'
+            g.fillRect(8 + c * 18, 8 + r * 15, 10, 9)
+            g.fillStyle = 'rgba(214,190,160,0.8)'
+            g.fillRect(7 + c * 18, 17 + r * 15, 12, 2)
         }
     }
     const tex = new THREE.CanvasTexture(cv)
@@ -1470,6 +1573,64 @@ function makeWindowTexture() {
     tex.colorSpace = THREE.SRGBColorSpace
     return tex
 }
+
+function makeGlassFacade() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 128
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, 0, 128)
+    grad.addColorStop(0, '#7d94ae'); grad.addColorStop(1, '#54687e')
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 128)
+    // vertical mullions + floor slab bands
+    g.fillStyle = 'rgba(38,50,64,0.85)'
+    for (let x = 0; x < 64; x += 8) g.fillRect(x, 0, 2, 128)
+    for (let y = 12; y < 128; y += 16) g.fillRect(0, y, 64, 3)
+    // sparse lit panes read as offices still burning
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            if ((r * 7 + c * 13) % 11 !== 0) continue
+            g.fillStyle = 'rgba(234,242,255,0.9)'
+            g.fillRect(2 + c * 8, 2 + r * 16, 6, 10)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+function makeConcreteFacade() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 128
+    const g = cv.getContext('2d')
+    g.fillStyle = '#98948a'; g.fillRect(0, 0, 64, 128)
+    // spandrel bands between floors + ledge shadow lines
+    for (let y = 0; y < 128; y += 16) {
+        g.fillStyle = 'rgba(122,118,110,0.9)'; g.fillRect(0, y + 10, 64, 6)
+        g.fillStyle = 'rgba(70,66,60,0.55)'; g.fillRect(0, y + 15, 64, 1)
+    }
+    // punched window grid
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 4; c++) {
+            const lit = (r * 7 + c * 13 + ((r * c) % 5)) % 3 === 0
+            g.fillStyle = lit ? '#ffe3a1' : '#39435a'
+            g.fillRect(6 + c * 14, 4 + r * 16, 9, 8)
+        }
+    }
+    const tex = new THREE.CanvasTexture(cv)
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+}
+
+const FACADE_MAKERS = [makeBrickFacade, makeGlassFacade, makeConcreteFacade]
+// per-family material tint multiplied over the tile: brick warm, glass cool,
+// concrete neutral — the per-building variety the skyline lacked
+const FACADE_TINT = [
+    [0.98, 0.74, 0.62],
+    [0.72, 0.86, 1.0],
+    [0.88, 0.87, 0.84],
+]
 
 function makeSignTexture(kind) {
     const cv = document.createElement('canvas')
@@ -1518,6 +1679,10 @@ export function buildCity(scene) {
     const fg = new THREE.BufferGeometry()
     fg.setAttribute('position', new THREE.BufferAttribute(fv, 3))
     fg.setIndex(fi)
+    // #5655 slice 166 — the frame and the road band carried NO normal attribute,
+    // so their lit material shaded unlit: the black void band under the towers.
+    // Normals make the city floor a floor again (every atmosphere fix sits on it).
+    fg.computeVertexNormals()
     const ground = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: 0xa39a8a, roughness: 1, side: THREE.DoubleSide }))
     g.add(ground)
     // the ring road: a dark band following the block, under both traffic lanes
@@ -1538,18 +1703,48 @@ export function buildCity(scene) {
         const rg = new THREE.BufferGeometry()
         rg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
         rg.setIndex(idx)
+        rg.computeVertexNormals()
         g.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4e5560, roughness: 0.95, side: THREE.DoubleSide })))
     }
-    const win = makeWindowTexture()
-    SKYLINE.forEach((b) => {
-        const tex = win.clone()
+    const facades = FACADE_MAKERS.map((make) => make())
+    const roofMat = new THREE.MeshBasicMaterial({ color: 0x767d8a })
+    const tankMat = new THREE.MeshBasicMaterial({ color: 0x8a6f52 })
+    SKYLINE.forEach((b, i) => {
+        const style = Math.floor(rnd01(i * 7 + 3) * 3) % 3
+        const tex = facades[style].clone()
         tex.needsUpdate = true
         tex.repeat.set(Math.max(1, Math.round(b.w / 5)), Math.max(2, Math.round(b.h / 5)))
         const tint = 0.62 + b.tone * 0.3
-        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * 0.72, tint * 0.8, tint) })
+        const ft = FACADE_TINT[style]
+        const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(tint * ft[0], tint * ft[1], tint * ft[2]) })
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.dp), mat)
         m.position.set(Math.cos(b.a) * b.r, b.h / 2, Math.sin(b.a) * b.r)
         m.rotation.y = -b.a
+        // #5655 slice 166 — rooftop machinery: children ride the tower's own
+        // transform, so the silhouette varies tower to tower (parapet on every
+        // roof, AC boxes on most, a water tank on the mid-rises, a mast on the
+        // tall ones). Unlit flat like the towers, fog washes them with distance.
+        const para = new THREE.Mesh(new THREE.BoxGeometry(b.w * 1.06, 0.5, b.dp * 1.06), roofMat)
+        para.position.y = b.h / 2 + 0.25
+        m.add(para)
+        const acs = 1 + (i % 2)
+        for (let k = 0; k < acs; k++) {
+            const ac = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.3), roofMat)
+            ac.position.set((k ? 1 : -1) * b.w * 0.24, b.h / 2 + 0.95, (k ? -1 : 1) * b.dp * 0.18)
+            m.add(ac)
+        }
+        if (b.h >= 12 && b.h <= 30 && style !== 1) {
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 8), tankMat)
+            tank.position.set(-b.w * 0.16, b.h / 2 + 1.5, b.dp * 0.16)
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.55, 8), tankMat)
+            cap.position.set(-b.w * 0.16, b.h / 2 + 2.7, b.dp * 0.16)
+            m.add(tank, cap)
+        }
+        if (b.h > 26) {
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 6.5, 6), roofMat)
+            mast.position.set(b.w * 0.26, b.h / 2 + 3.5, -b.dp * 0.2)
+            m.add(mast)
+        }
         g.add(m)
     })
     // lamp posts — pole, arm, warm bulb (static; the plaza keeps its own light rig)
@@ -1623,6 +1818,13 @@ export function buildLife(scene) {
 // step bob + leg swing), cars run the ring road. Pure placement — the sim is
 // never told any of this happened.
 export function stepLife(life, t) {
+    // #5655 slice 166 — the sky moves on the same world clock: cloud bands
+    // creep around the dome (pause freezes them, like the walkers)
+    for (const c of CLOUDS) {
+        const a = c.a0 + t * c.speed
+        c.mesh.position.set(Math.cos(a) * c.rad, c.alt, Math.sin(a) * c.rad)
+        c.mesh.lookAt(0, c.alt, 0)
+    }
     life.walkers.forEach((w, i) => {
         const p = walkerPose(i, t)
         w.g.position.set(p.x, p.y + p.bob, p.z)
