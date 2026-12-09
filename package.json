@@ -99,6 +99,7 @@
     "auroracheck": "node scripts/auroracheck.mjs",
     "citywalkcheck": "node scripts/citywalkcheck.mjs",
     "citysketchqwen4check": "node scripts/citysketchqwen4check.mjs",
+    "citysketchwebglcheck": "node scripts/citysketchwebglcheck.mjs",
     "cranescheck": "node scripts/cranescheck.mjs",
     "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
