@@ -486,11 +486,34 @@ const ArenaArcheryGame = () => {
                     const u = puffs[i]
                     if (u.age >= u.life) { puffs.splice(i, 1); continue }
                     const t = u.age / u.life
-                    ctx.globalAlpha = (u.ash ? 0.6 : u.tint ? 0.8 : 0.5) * (1 - t)
-                    ctx.fillStyle = u.tint || (u.ash ? '#8a7280' : '#b9c2d8')
+                    // #5793 art pass — the ring reads as a poof, not a flat
+                    // disc: a stroked rim carries the seat tint at full
+                    // alpha (the fill shrinks soft behind it), and three
+                    // spark pixels orbit the rim, hashed off (position, age)
+                    // so a paused arena freezes the ring exactly like the stone.
+                    const tint = u.tint || (u.ash ? '#a08a98' : '#c9d2e8')
+                    const rad = u.r + t * 10
+                    ctx.globalAlpha = (u.ash ? 0.42 : 0.85) * (1 - t)
+                    ctx.strokeStyle = tint
+                    ctx.lineWidth = 2
                     ctx.beginPath()
-                    ctx.arc(u.x, u.y - 2, u.r + t * 9, 0, Math.PI * 2)
+                    ctx.arc(u.x, u.y - 2, rad, 0, Math.PI * 2)
+                    ctx.stroke()
+                    ctx.globalAlpha = (u.ash ? 0.2 : 0.3) * (1 - t)
+                    ctx.fillStyle = u.ash ? '#8a7280' : (u.tint || '#b9c2d8')
+                    ctx.beginPath()
+                    ctx.arc(u.x, u.y - 2, rad * 0.66, 0, Math.PI * 2)
                     ctx.fill()
+                    if (!u.ash) {
+                        for (let s = 0; s < 3; s++) {
+                            const h = hash2((u.x | 0) + s * 37, (u.age | 0) + s * 11)
+                            const ang = h * Math.PI * 2
+                            const rr = rad + 2 + h * 5
+                            ctx.globalAlpha = 0.85 * (1 - t)
+                            ctx.fillStyle = s === 2 ? '#fff3c9' : tint
+                            ctx.fillRect(u.x + Math.cos(ang) * rr - 1.5, u.y - 2 + Math.sin(ang) * rr - 1.5, 3, 3)
+                        }
+                    }
                 }
                 // #2385 the fly-home: the rotted shaft arcs up toward the
                 // owner's quiver bar (top edge of the canvas, where the HUD
