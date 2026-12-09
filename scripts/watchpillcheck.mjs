@@ -416,6 +416,15 @@ rep.check("pin: /simcity-min keeps footer:'none' — the tool strip owns the bot
 rep.check("pin: /pick-rush keeps footer:'none' — the marquee owns the bottom band (#4506)",
     /path: '\/pick-rush',[\s\S]{0,500}footer: 'none'/.test(scCfg))
 
+// ---- Arena Archery #5656 — the masonry floor owns the bottom band ----------------
+// QA art pass: the shell footer painted JALFERN.COM + ARENA ARCHERY grey text
+// straight over the arena's floor row — the last grid row the archers stand on,
+// both viewports, attract and play — hiding the #4362 masonry under the print;
+// same class as #3436 / #3882 / #4506. The registry opts the footer out; this
+// pin keeps it out.
+rep.check("pin: /arena-archery keeps footer:'none' — the masonry floor owns the bottom band (#5656)",
+    /path: '\/arena-archery',[\s\S]{0,400}footer: 'none'/.test(scCfg))
+
 // ---- BeeZee #4408 — HUD row docks below the WATCH pill column ----------------------
 // #3916 dropped the row (SUN bar, nectar pips, pollen, ml-auto score) to 6.5rem —
 // clear of the old pill band, but #4048 lifted the docked pill to 4.75rem (y76-120)

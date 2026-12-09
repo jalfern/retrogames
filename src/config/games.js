@@ -667,6 +667,11 @@ export const GAMES = [
     },
     {
         path: '/arena-archery',
+        // #5656 art pass — the fixed JALFERN.COM footer was painted over the
+        // arena's floor row (the last grid row the archers stand on, both
+        // viewports, attract + play); the masonry floor owns the band now
+        // (Frogger #3436 lineage, simcity-min #3882 / pick-rush #4506).
+        footer: 'none',
         // #4331: the stick aims and moves P1 (arrows), ✕ DRAW is the hold-to-
         // draw verb; phone = one pad (the duel is a keyboard mode — #2513).
         pad: { layout: 'stick', buttons: [], aLabel: 'DRAW', analog: false, supports: ['stick', 'full'], reason: '#4331 — the stick aims + moves, ✕ DRAW is the hold-to-draw verb; full = the same verbs through the same channels (#3108 law)' },
