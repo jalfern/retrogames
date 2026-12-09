@@ -19,7 +19,7 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -476,6 +476,11 @@ const GrindCityGame = () => {
         // #3941 slice 153 — the hunt's first-lap title card: sells the DARE
         // loop to the walk-by player before the board bites its coping.
         huntCard: { current: null },
+        // #5697 slice 170 — the crown card: the ceremony's face. When a rung's
+        // tour closes mid-run, the park answers with gold at the rider, the
+        // camera's punch and this card — the moment the player SEES, not just
+        // hears (slice 169 gave the capstone a voice; this gives it a face).
+        crown: { current: null },
         // #3941 slice 11 — the coach chip: one beat of the pump→lip→air loop
         coach: { current: null },
     }).current
@@ -528,6 +533,10 @@ const GrindCityGame = () => {
         const gemObjs = buildGems(scene)
         const roofLine = buildRoofLine(scene)
         const secretHint = buildSecretHint(scene)
+        // #5697 slice 170 — the finale's monument: the plaza's crown, dim until
+        // the ladder is done, then lit. View-side dressing (the view loop owns
+        // its turn + ignite); the sim never sees it.
+        const crownMon = buildCrownMonument(scene)
         const rig = buildSkater(scene)
         // #3941 slice 6 — the rival: the same rig grammar in cyan glass. It is
         // a second skater, not an echo of the player: hoodie + deck recolored,
@@ -976,6 +985,17 @@ const GrindCityGame = () => {
         let huntPrevV = -1
         let prevSm153 = 0
         let lastInputByBot = false
+        // #5697 slice 170 — THE FINALE'S FACE: the crown ceremony's clocks.
+        // crownT rides WORLD time like the hunt card above (a catch-up frame
+        // must not starve it); crownTop is the capstone's bigger answer;
+        // sunFlare is the light answer's decay; crownWave arms the capstone's
+        // second gold wave (it falls as the first fades). monIgn eases the
+        // plaza monument between dim and lit — the done bit's face in the park.
+        let crownT = 0
+        let crownTop = false
+        let sunFlare = 0
+        let crownWave = 0
+        let monIgn = 0
 
         // ── run replay (#3225) ──────────────────────────────────────────────
         // The cabinet logs one packed input word per played tick. When a run
@@ -1252,6 +1272,19 @@ const GrindCityGame = () => {
             }
             audioController.playTone(660, 0.09, 'square', 0.09)
             audioController.playTone(880, 0.12, 'square', 0.09, 0.09)
+            // #5697 slice 170 — THE FINAL CARD's own voice: the capstone run
+            // opens with a gold motif — rising triangles, a held top note, and
+            // a low sine swell under it all. It starts AFTER the furniture
+            // (lease two-note at 0/0.08, run blips at 0/0.05, the 660/880 at
+            // 0/0.09) and speaks in a different family (triangle + sine, never
+            // square), so the card is heard as the card without fighting the
+            // start — the sting + fanfare stay the ceremony's; this is the
+            // rung's own face at the drop-in.
+            if (m === 'run' && stageSelRef.current === STAGES.length - 1) {
+                ;[523, 659, 784].forEach((f, i) => audioController.playTone(f, 0.14, 'triangle', 0.055, 0.18 + i * 0.09))
+                audioController.playTone(1046, 0.42, 'triangle', 0.05, 0.46)
+                audioController.playTone(131, 0.75, 'sine', 0.06, 0.18)
+            }
         }
 
         const toAttract = () => {
@@ -2049,6 +2082,19 @@ const GrindCityGame = () => {
             huntPrevV = attractV
             if (attractV === 12) { if (sim.grind) huntBitten = true } else huntBitten = false
             if (huntCardT > 0) huntCardT = Math.max(0, huntCardT - DT)
+            // #5697 slice 170 — the ceremony's clocks ride WORLD time like the
+            // hunt card's: the card fades, the flare dies, and the capstone's
+            // second gold wave falls at 0.9 s — the first burst still hanging
+            // in the air when the second one answers it.
+            if (crownT > 0) {
+                crownT = Math.max(0, crownT - DT)
+                if (crownWave && crownT <= 0.9) {
+                    crownWave = 0
+                    burst(fx.burst, sim.x, sim.y + 0.8, sim.z, 44, 0xffe28a)
+                    camCut = Math.max(camCut, 0.45)
+                }
+                if (crownT === 0) crownTop = false
+            }
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
@@ -2064,6 +2110,32 @@ const GrindCityGame = () => {
                     const n = Number.parseInt(e.slice(6, -6), 10)
                     if (Number.isInteger(n)) {
                         unlockStage(Math.min(n + 1, STAGES.length - 1))
+                        // #5697 slice 170 — THE CEREMONY: the park answers its
+                        // own crown with a FACE. Presentation only — the sim
+                        // already said its piece (unlock + sting + fanfare);
+                        // this is the answer: gold at the rider, the camera's
+                        // punch, the letters' heartbeat, the sun's flare, the
+                        // card that names it. Live runs only: attract never
+                        // crowns, and a replay re-reads a line the player
+                        // already saw crowned — the ceremony is for the tick.
+                        if (screenRef.current === 'play' && !attractMode && !replayMode) {
+                            const top = n === STAGES.length - 1
+                            crownTop = top
+                            crownT = top ? 5.2 : 3.2
+                            crownWave = top ? 1 : 0
+                            camCut = Math.max(camCut, top ? 1 : 0.7)
+                            sunFlare = top ? 1.35 : 0.9
+                            burst(fx.burst, sim.x, sim.y + 0.6, sim.z, top ? 56 : 30, 0xffd35e)
+                            const card = hud.crown.current
+                            if (card) {
+                                card.querySelector('[data-q="crown-title"]').textContent = top
+                                    ? '★ THE PARK IS YOURS ★'
+                                    : `RUNG ${n + 1} CLEARED — ${STAGES[n].name} ✓`
+                                card.querySelector('[data-q="crown-sub"]').textContent = top
+                                    ? 'THE FINAL CARD IS YOURS · EVERY RUNG CROWNED'
+                                    : `${STAGES[n].short} TOUR · ${STAGES[Math.min(n + 1, STAGES.length - 1)].name} UNLOCKED`
+                            }
+                        }
                         if (n === STAGES.length - 1 && !ladderDoneRef.current) {
                             ladderDoneRef.current = true
                             setLadderDone(true)
@@ -3061,6 +3133,12 @@ const GrindCityGame = () => {
             // it is the one on screen. View-side only: seats stay lettersAt(seed)
             // (the paint == ridden law is untouched) and the sim never sees it.
             tourFeatK = attractMode && tourLive && !!tourStops && tourDwell > 0 ? tourStops[tourI].k : null
+            // #5697 slice 170 — the ceremony's heartbeat: while the crown card
+            // rides, EVERY letter's glow beats with it (the capstone beats
+            // harder) — the park's own letters answer the park's own crown.
+            // Banked letters stay dark (they are paid; the beat is for the
+            // living word), so the pulse rides the un-got glow only.
+            const crownPulse = crownT > 0 ? (0.55 + 0.45 * Math.sin(clock * 9)) * (crownTop ? 1.3 : 0.9) : 0
             letterObjs.forEach((l, i) => {
                 l.sp.rotation.y += 0.03
                 const L = lay61[i]
@@ -3071,10 +3149,17 @@ const GrindCityGame = () => {
                 const target = got ? 0.001 : 1
                 const s0 = l.sp.scale.x + (target - l.sp.scale.x) * 0.2
                 l.sp.scale.setScalar(feat73 && !got ? s0 * (1 + 0.24 * (tourKickT / KICK_T)) : s0)
-                l.glow.intensity = got ? 0 : feat73
+                // #5697 slice 170 — the cards are unlit (MeshBasicMaterial):
+                // the glow light cannot reach them, so the ceremony's beat is
+                // painted INTO the card — a gold flare above white that settles
+                // back to 1,1,1 the tick the ceremony ends. Banked letters stay
+                // paid-white; the beat is for the living word.
+                const crownLit = !got && crownT > 0 ? 0.3 + 0.26 * Math.sin(clock * 9) : 0
+                l.sp.material.color.setRGB(1 + crownLit, 1 + crownLit * 0.85, 1 + crownLit * 0.4)
+                l.glow.intensity = got ? 0 : (feat73
                     ? 1.15 + 0.55 * Math.sin(clock * 6)
                     : (nxT && nxT.kind === 'letter' && nxT.k === lay61[i].k && tourFeatK === null)
-                        ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6
+                        ? 0.85 + 0.35 * Math.sin(clock * 5) : 0.6) + crownPulse
             })
 
             // #3941 slice 64 — TEACH BY RIDING: the lease's five words ride
@@ -3429,6 +3514,29 @@ const GrindCityGame = () => {
             const wantMode = tour ? 'tour' : replayMode ? 'replay' : wantAction ? 'action' : 'chase'
             if (wantMode !== camMode) { camMode = wantMode; camCut = 1 }
             camCut = Math.max(0, camCut - pdt84 * 5)
+            // #5697 slice 170 — the light answer: the sun flares with the
+            // ceremony and settles back to its base. Render-time decay (it is
+            // a camera answer, not a world rule — the sim's clock never sees
+            // it). The base 3.1 is the sun's own constructor number.
+            if (sunFlare > 0) {
+                sunFlare = Math.max(0, sunFlare - pdt84 * 0.55)
+                sun.intensity = 3.1 + sunFlare * 1.7
+            } else if (sun.intensity !== 3.1) {
+                sun.intensity = 3.1
+            }
+            // #5697 slice 170 — the monument answers the done bit: the plaza's
+            // crown turns slowly, dim steel-gold until the ladder is complete,
+            // then it lights — gold emissive beating, a warm PointLight, and a
+            // column of light down to the deck. "This is the top", read from
+            // the attract orbit. View-side only: the geometry and the sim
+            // never see it (park.js stays one height field).
+            monIgn += ((ladderDoneRef.current ? 1 : 0) - monIgn) * Math.min(1, pdt84 * 1.6)
+            crownMon.g.rotation.y += pdt84 * (0.25 + monIgn * 0.85)
+            const monPulse = 0.75 + 0.25 * Math.sin(clock * 2.2)
+            crownMon.gold.emissive.setRGB(0.62 * monIgn * monPulse, 0.48 * monIgn * monPulse, 0.1 * monIgn * monPulse)
+            crownMon.light.intensity = monIgn * (2.2 + 1.1 * monPulse)
+            crownMon.beam.material.opacity = monIgn * 0.14 * monPulse
+            crownMon.gem.scale.setScalar(1 + 0.14 * monIgn * monPulse)
             // #4316 — the camera is a solid body. camPose() is the sole pose
             // source (camrig.js: mode offsets, the air pullback + landing tilt,
             // the tumble settle); place() collides the smoothed candidate with
@@ -3654,6 +3762,16 @@ const GrindCityGame = () => {
                     ? String(Math.max(0, Math.min(1, (3.5 - huntCardT) / 0.5, huntCardT / 0.6)))
                     : '0'
             }
+            // #5697 slice 170 — the crown card fades in over 0.35 s and out
+            // over the last 0.7 s of the ceremony's world clock (the capstone
+            // holds longer — the biggest moment in the park gets the longest
+            // read). The loop owns the opacity; the tick armed the words.
+            if (hud.crown.current) {
+                const crownLen = crownTop ? 5.2 : 3.2
+                hud.crown.current.style.opacity = crownT > 0
+                    ? String(Math.max(0, Math.min(1, (crownLen - crownT) / 0.35, crownT / 0.7)))
+                    : '0'
+            }
             // #3941 slice 158 — the rung kick GETS ITS FACE: slice 136 wrote
             // this tell (#5251) to `hud.speed`, the chip that only mounts
             // inside the replay block — dead in play (the README slice-145
@@ -3808,11 +3926,17 @@ const GrindCityGame = () => {
             if (hud.stageChip.current) {
                 const el = hud.stageChip.current
                 const sg = STAGES[st.stage] ?? STAGES[0]
+                // #5697 slice 170 — THE FINAL CARD wears its own name: the top
+                // rung's chip carries the crown and pure gold, so the hardest
+                // card in the park no longer looks like the easiest one. The
+                // cleared state stays green (the crown's own colour is the
+                // rung's identity, the check is the run's fact).
+                const topRung = st.stage === STAGES.length - 1
                 el.textContent = st.stageClear
-                    ? `STAGE ${st.stage + 1} \u2713 ${sg.short}`
-                    : `STAGE ${st.stage + 1}/${STAGES.length} \u00b7 ${sg.short}`
-                el.style.color = st.stageClear ? '#7dffb0' : '#ffd35e'
-                el.style.borderColor = st.stageClear ? 'rgba(125,255,176,.6)' : 'rgba(255,211,94,.5)'
+                    ? `${topRung ? '\u{1F451} ' : ''}STAGE ${st.stage + 1} \u2713 ${sg.short}`
+                    : `${topRung ? '\u{1F451} ' : ''}STAGE ${st.stage + 1}/${STAGES.length} \u00b7 ${sg.short}`
+                el.style.color = st.stageClear ? '#7dffb0' : topRung ? '#ffd700' : '#ffd35e'
+                el.style.borderColor = st.stageClear ? 'rgba(125,255,176,.6)' : topRung ? 'rgba(255,215,0,.8)' : 'rgba(255,211,94,.5)'
                 el.style.opacity = st.mode === 'run' && st.phase === 'play' ? '0.85' : '0'
             }
             // rival ghost tell (#3941 slice 6): the ONE chip — it reads the
@@ -4745,6 +4869,16 @@ const GrindCityGame = () => {
                     <div className="text-xl font-black italic tracking-[0.22em] text-[#ff8a3d] sm:text-3xl">THE HUNT</div>
                     <div className="mt-0.5 text-[9px] font-black tracking-[0.1em] text-white/85 sm:text-[11px]">THE DECKEDGE · LIP PAY 1.9</div>
                 </div>
+                {/* #5697 slice 170 — THE CROWN CARD: the ceremony's face. The
+                    tick that closes a rung's tour arms it (name + gold class),
+                    the loop fades it in over 0.35 s and out over the last 0.7 s
+                    on the WORLD clock — the hunt-card precedent, one notch
+                    grander. Hoisted with the hunt card: the ceremony rides in
+                    play, and mount-alter changes nothing. */}
+                <div ref={hud.crown} data-q="crown-card" className="pointer-events-none absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap rounded-2xl border-2 border-[#ffd700]/70 bg-black/60 px-6 py-2.5 text-center shadow-[0_0_38px_rgba(255,215,0,.35)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)]" style={{ opacity: 0 }}>
+                    <div data-q="crown-title" className="text-xl font-black italic tracking-[0.2em] text-[#ffd700] sm:text-3xl" />
+                    <div data-q="crown-sub" className="mt-1 text-[9px] font-black tracking-[0.12em] text-[#ffe98a] sm:text-[11px]" />
+                </div>
                 {screen === 'replay' && (
                     <div className="absolute inset-0 flex flex-col justify-between p-4">
                         <div className="flex items-center gap-2">
@@ -4805,7 +4939,14 @@ const GrindCityGame = () => {
                             drop-in the career ladder returns everywhere. */}
                         <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
                             {/* #3941 slice 169 — a complete ladder wears the ★. */}
-                            {stageUnlocked > 0 ? '▲▼ ' : ''}{ladderDone ? '★ ' : ''}STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}
+                            {stageUnlocked > 0 ? '▲▼ ' : ''}{ladderDone ? '★ ' : ''}
+                            {/* #5697 slice 170 — THE FINAL CARD's lobby face: the
+                                top rung's selection wears the crown in pure
+                                gold with a glow, so picking it reads as picking
+                                THE moment — not rung six of six. */}
+                            {stageSel === STAGES.length - 1
+                                ? <span data-q="stage-final" className="text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.6)]">👑 STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}</span>
+                                : `STAGE ${stageSel + 1}/${STAGES.length} · ${STAGES[stageSel].name}`}
                         </div>
                         {!coachCard && stageSel < STAGES.length - 1 && (
                             <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
@@ -4813,6 +4954,13 @@ const GrindCityGame = () => {
                                     ? `NEXT UP · ${STAGES[stageSel + 1].name} — ${STAGES[stageSel + 1].blurb}`
                                     : `CROWN THE ${STAGES[stageSel].short} TOUR TO UNLOCK ${STAGES[stageSel + 1].name}`}
                             </div>
+                        )}
+                        {/* #5697 slice 170 — the card's sub-hint: selecting the
+                            top rung names what the card asks, before the drop-in.
+                            The complete ladder's line (#3941 slice 169) speaks
+                            once the crown is actually paid. */}
+                        {!coachCard && stageSel === STAGES.length - 1 && !ladderDone && (
+                            <div data-q="card-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd700]/85">THE FINAL CARD · FLOW ×2 · STEEL ×2 · THE SENTENCE</div>
                         )}
                         {/* #3941 slice 169 — the top rung's sub-hint was empty;
                             a complete ladder speaks there instead. */}
