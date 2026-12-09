@@ -2066,7 +2066,14 @@ const GrindCityGame = () => {
             // stall stamps the ring under the tail; `rail` stays grind-only, so
             // the line law never sees a hold and the anchor can never jump the
             // lip snap. Zero new sim state — RUN_V stays 12.
-            if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null })) polishLayer.refresh(polish)
+            // #3941 slice 175 — THE FREEZE REMEMBERS THE FIGHT: the feed gains
+            // the sim's OWN live danger tell beside the hold's index — while a
+            // stall is held, struggle = sim.tell (0..100, slice 149's meter:
+            // how close × how expensive), and the held stall's dot deepens
+            // with the fight. Read, never stored — zero new sim state, RUN_V
+            // stays 12, and the autopilot never stalls, so the attract and
+            // graded lines are provably unchanged.
+            if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }

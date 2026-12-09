@@ -114,7 +114,8 @@ if (MUTI > -1 && !MUT) {
         'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk',
         'polishjump', 'polishsat', 'polishlatch', 'polishnoreset',
         'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
-        'segcoarse', 'segskip']
+        'segcoarse', 'segskip',
+        'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -813,7 +814,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : artRaw
     const dataSrc = artMut
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
     const AM = artMut === artRaw
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
@@ -980,7 +981,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const ARTMOD = MUT === 'riderhook' ? await import('data:text/javascript;base64,' + Buffer.from(
         art15.replace('rig.hero && rig.heroPoseFn', 'false && rig.hero && rig.heroPoseFn')
             .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+            .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
             .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
     ).toString('base64')) : await import('../src/games/GrindCity/art.js')
     let hookCalls = []
@@ -1327,7 +1328,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : artRaw
     const dataSrc = artMut
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
     const AM = artMut === artRaw
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
@@ -11393,7 +11394,7 @@ const WORDS62 = {
     const artSrc91 = MUT === 'railflat' ? artRaw91.replace('gside * GRIND_LEAN', '0') : artRaw91
     const artData91 = artSrc91.replace("import * as THREE from 'three'",
         'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${BASE91}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${BASE91}$1.js'`)
     const AM91 = artSrc91 === artRaw91 ? await import('../src/games/GrindCity/art.js') : await import('data:text/javascript;base64,' + Buffer.from(artData91).toString('base64'))
     const fakeRig91 = () => ({
         g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
@@ -13799,7 +13800,7 @@ const WORDS62 = {
         : artRaw115
     const src115 = artMut115
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
     const AM115 = artMut115 === artRaw115
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(src115).toString('base64'))
@@ -13933,7 +13934,7 @@ const WORDS62 = {
     const artMut117 = MUT === 'truckflat' ? artRaw117.replace('export const CARVE_TRUCK_ROLL = 0.055', 'export const CARVE_TRUCK_ROLL = 0') : artRaw117
     const src117 = artMut117
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
     const AM117 = artMut117 === artRaw117
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(src117).toString('base64'))
@@ -14024,7 +14025,7 @@ const WORDS62 = {
     const artRaw118 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const rewrites118 = (src) => src
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
         .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
     const artMut118 = MUT === 'wreckdead' ? artRaw118.replace('if (s.bailT > RIG_SAVE_T) cv.full = true', 'if (false) cv.full = true')
         : MUT === 'wrecksave' ? artRaw118.replace('if (s.bailT > RIG_SAVE_T) cv.full = true', 'if (s.bailT > 0) cv.full = true')
@@ -14345,7 +14346,7 @@ const WORDS62 = {
     const cab5037 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const rewrites5037 = (src) => src
         .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+        .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
         .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
     const artMut5037 = MUT === 'nosedead' ? artRaw5037.replace('if (!(s.air && s.airTrick && s.airTrick.nollie && s.airTrick.flip)) return 0', 'if (true) return 0')
         : MUT === 'nosesign' ? artRaw5037.replace('pitch: -NOLLIE_DIP * k', 'pitch: NOLLIE_DIP * k')
@@ -15894,7 +15895,7 @@ const WORDS62 = {
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(artSrc143
             .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
-            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+            .replace(/from '\.\/(park|sim|ambience|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
     const hx = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
     const bshare = (n) => { const [r, g, b] = hx(n); return b / (r + g + b) }
 
@@ -15974,6 +15975,36 @@ const WORDS62 = {
             const warmAgain = du.cols.array[0] > du.cols.array[2] && coldSlot[2] > coldSlot[0]
             return base0 && warmBases && silentOk && redOk && warmAgain
         })())
+
+    // L4 — burst()'s OWN color path (#5697 slice 170 — the crown ceremony throws
+    // its gold through the same pool): a named burst paints every born slot the
+    // named hue, a silent burst keeps the pool base. sparkblind drops burst's
+    // color argument — this is the witness that hears it (L1/L3 only ever drove
+    // emit(), and String.replace hits burst's copy FIRST, so the source clause
+    // kept matching emit's untouched twin).
+    ok('#3941 slice 143 burst paints too — the radial burst (#5697 slice 170, the crown ceremony\'s gold) carries the SAME color law as emit: a silent burst keeps the pool\'s base amber in every born slot, and burst(..., 0x00ff00) drives exactly its n born slots to pure green inside the flare band (g ∈ [0.8,1.2], r,b ≈ 0) with their pool siblings alive — a burst that ignores its color argument (sparkblind) lands the base amber and dies here',
+        (() => {
+            const scene = { add() {} }
+            const p = AA143.buildParticles(scene, 1)
+            const sp = p.sparks
+            const a = sp.cols.array
+            sp.head = 0
+            AA143.burst(sp, 0, 0, 0, 4)
+            let silentOk = true
+            for (let i = 0; i < 4; i++) {
+                for (let c = 0; c < 3; c++) {
+                    if (!(Math.abs(a[i * 3 + c] / sp.base[c === 0 ? 'r' : c === 1 ? 'g' : 'b'] - 1) <= 0.21)) silentOk = false
+                }
+            }
+            sp.head = 0
+            AA143.burst(sp, 0, 0, 0, 4, 0x00ff00)
+            let greenOk = true
+            for (let i = 0; i < 4; i++) {
+                const r_ = a[i * 3], g_ = a[i * 3 + 1], b_ = a[i * 3 + 2]
+                if (!(g_ >= 0.8 && g_ <= 1.2 && r_ < 1e-9 && b_ < 1e-9 && sp.pool[i].life > 0)) greenOk = false
+            }
+            return silentOk && greenOk
+        })())
 }
 
 // ── #3941 slice 144 — EVERY STEEL DYES ITS OWN SPARKS, LIVE: the probe signs
@@ -15993,7 +16024,7 @@ const WORDS62 = {
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(artSrc144
             .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
-            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+            .replace(/from '\.\/(park|sim|ambience|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
 
     // N1 — source & site: the signature is ONE read of the SAME exported steelOf
     // the physics spends at the bite, beside the pools it labels; the live leg
@@ -16360,7 +16391,7 @@ const WORDS62 = {
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(artSrc147
             .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|sim|ambience)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+            .replace(/from '\.\/(park|sim|ambience|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
             .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)).toString('base64'))
     const ri147 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT147 = 1 / 60
@@ -16732,7 +16763,7 @@ const WORDS62 = {
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(artSrc149
             .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|ambience|sim)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+            .replace(/from '\.\/(park|ambience|sim|wear|polish)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
     const ri149 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT149 = 1 / 60
     const SB149 = 1.15
@@ -18921,8 +18952,8 @@ const WORDS62 = {
                 && p4.alpha.every(clean)
         })())
 
-    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field — slice 173 GREW this pin up: the same call site now also carries stallRail = sim.stall.ri, the pin below is the slice-173 text), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
-        n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null })) polishLayer.refresh(polish)") === 1
+    ok('#3941 slice 172 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the steel: ONE polishFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write), the feed\'s rail byte is the sim\'s OWN latch index (sim.grind.ri, never a new sim field — slice 173 GREW this pin up with the stallRail = sim.stall.ri byte and slice 175 grew it up again with the struggle = sim.stall ? sim.tell : 0 byte, the pin below is the slice-175 text), the layer is built beside the wear layer, THREE wipes (startGame / resumeInto / the harness reset — polishnoreset drops one, this pin is what dies), and the blit rides only changed ticks',
+        n172(cabRaw172, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
         && n172(cabMut172, 'polishReset(polish)') === 3
         && n172(cabRaw172, 'const polishLayer = buildPolishLayers(scene)') === 1
         && n172(cabRaw172, 'polishLayer.refresh(polish)') === 4
@@ -19046,8 +19077,8 @@ const WORDS62 = {
             return painted && p4.alpha.every(clean173) && p4.last === null
         })())
 
-    ok('#3941 slice 173 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN hold index: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds stallRail = sim.stall.ri beside the grind-only rail byte (stallfeed swaps it for sim.grind.ri — this pin is what dies), the sim grows no stallRail field, THREE wipes and FOUR refreshes stand (slice 172\'s counts, unchanged — the stall writes through the same feed)',
-        n173(cabMut173, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null })) polishLayer.refresh(polish)") === 1
+    ok('#3941 slice 173 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN hold index: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds stallRail = sim.stall.ri beside the grind-only rail byte (stallfeed swaps it for sim.grind.ri — this pin is what dies; slice 175 grew the same line up again with the struggle = sim.stall ? sim.tell : 0 byte — the pin below counts the slice-175 text), the sim grows no stallRail field, THREE wipes and FOUR refreshes stand (slice 172\'s counts, unchanged — the stall writes through the same feed)',
+        n173(cabMut173, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
         && n173(cabRaw173, 'polishReset(polish)') === 3
         && n173(cabRaw173, 'polishLayer.refresh(polish)') === 4)
 
@@ -19133,6 +19164,125 @@ const WORDS62 = {
             const cellM = L174 / (p2.alpha[0].length - 1)   // metres per ring on this rail
             return painted.length === 1 && painted.length * cellM <= 0.1 + 1e-9
         })())
+}
+
+// ── #3941 slice 175 — THE FREEZE REMEMBERS THE FIGHT: the held stall's dot deepens ──
+// Slice 173's own honest gap, the intent half: the freeze was remembered, but
+// not the wobble. Measured: a stall is positionally frozen (st.rt fixed at
+// entry, s.x/s.z/s.y re-pinned every tick), so the wobble is not movement —
+// it is the BALANCE FIGHT, and the sim already speaks it every tick as s.tell
+// (slice 149's live danger read, 0..100). A 4-second edge fight looked
+// identical to a half-second calm re-entry: one POLISH_A footprint, done.
+// The fight law deepens the SAME ring per held tick with the freeze's own
+// tell — the footprint stands exactly as slice 173 left it, the depth grows.
+// MUT=struggleflat burns flat STRUGGLE_A no matter how hard the freeze
+// fights, strugglecalm stamps at fight 0 too (a dead-steady freeze is not a
+// burn), strugglemelt writes the fight unclamped, strugglefeed drops the
+// cabinet's byte — each law below is what dies.
+{
+    const polishRaw175 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const cabRaw175 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw175 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const polishMut175 = MUT === 'struggleflat'
+        ? polishRaw175.replace('STRUGGLE_A * (fight / 100)', 'STRUGGLE_A')
+        : MUT === 'strugglecalm'
+            ? polishRaw175.replace('p.alpha[fri] && fight > 0', 'p.alpha[fri] && fight >= 0')
+            : MUT === 'strugglemelt'
+                ? polishRaw175.replace('if (stampRing(p, fri, fring, STRUGGLE_A * (fight / 100))) hit = true', 'p.alpha[fri][fring] += STRUGGLE_A * (fight / 100); hit = true')
+                : polishRaw175
+    const cabMut175 = MUT === 'strugglefeed'
+        ? cabRaw175.replace('struggle: sim.stall ? sim.tell : 0', 'struggle: 0')
+        : cabRaw175
+    const P175 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut175
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n175 = (s, x) => s.split(x).length - 1
+    // the plaza rail (ri 2) again — the slice-172/173 test bed. The fight law
+    // reads the FED byte (struggle), never the sim's table: the module never
+    // sees lipPay, so the rail choice is the test bed's, not the law's.
+    const PLAZA175 = RAILS[2]
+    const at175 = (t) => railAt(PLAZA175, t)
+    const clean175 = (arr) => arr.every((v) => v === 0)
+    const near175 = (v, t) => Math.abs(v - t) < 1e-6
+
+    ok('#3941 slice 175 footprint law — slice 173\'s footprint stands EXACTLY under slice 175: with struggle 0 or absent, the entry tick stamps one POLISH_A ring, 13 held ticks (12 at struggle 0 + one with no byte at all) stamp nothing and answer false, and the anchor stays null through the hold (strugglecalm answers true on the calm ticks — this law is what dies)',
+        (() => {
+            const p1 = P175.makePolish()
+            const entry = P175.polishFromEvents(p1, ['stall'], { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2, struggle: 0 })
+            let burn = false
+            for (let i = 0; i < 12; i++) if (P175.polishFromEvents(p1, [], { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2, struggle: 0 })) burn = true
+            const noByte = P175.polishFromEvents(p1, [], { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2 })
+            const r0 = P175.polishRing(PLAZA175, at175(0.3).x, at175(0.3).z)
+            return entry === true && burn === false && noByte === false && p1.last === null
+                && near175(p1.alpha[2][r0], P175.POLISH_A) && clean175(p1.alpha[0]) && clean175(p1.alpha[1])
+        })())
+
+    ok('#3941 slice 175 fight law — the freeze\'s dot deepens WITH its own tell: five batches of 40 held ticks at fight 10/30/50/70/90 strictly increase the same ring\'s alpha (a hotter freeze burns deeper), and the proportionality is the tell\'s own — a 60-tick hold at fight 100 adds EXACTLY five times what a 60-tick hold at fight 20 adds (struggleflat burns both at the same rate and the ratio collapses to one — this law is what dies); 60 ticks at fight 100 add EXACTLY 60 × STRUGGLE_A on top of the footprint (one polish pass per second at full tell — the constant\'s own meaning); the rings beside the dot and the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
+        (() => {
+            const pos = { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2 }
+            const p2 = P175.makePolish()
+            P175.polishFromEvents(p2, ['stall'], pos)
+            const r0 = P175.polishRing(PLAZA175, pos.x, pos.z)
+            let prev = p2.alpha[2][r0]
+            let mono = true
+            for (const f of [10, 30, 50, 70, 90]) {
+                for (let i = 0; i < 40; i++) P175.polishFromEvents(p2, [], { ...pos, struggle: f })
+                if (!(p2.alpha[2][r0] > prev)) mono = false
+                prev = p2.alpha[2][r0]
+            }
+            const holdAt = (f) => {
+                const p = P175.makePolish()
+                P175.polishFromEvents(p, ['stall'], pos)
+                for (let i = 0; i < 60; i++) P175.polishFromEvents(p, [], { ...pos, struggle: f })
+                return p
+            }
+            const cold = holdAt(20), hot = holdAt(100)
+            const coldDelta = cold.alpha[2][r0] - P175.POLISH_A
+            const hotDelta = hot.alpha[2][r0] - P175.POLISH_A
+            const R175 = p2.alpha[2].length
+            const beside = r0 > 0 && r0 < R175 - 1 && p2.alpha[2][r0 - 1] === 0 && p2.alpha[2][r0 + 1] === 0
+            // the alpha is float32 — 60 accumulated stamps carry ~1e-7 of
+            // rounding, so the proportionality reads as a RATIO (error/5 on
+            // the cold side, still ≪ 1e-4) and the one-pass check takes a
+            // float32-aware 1e-5. The law is exact in the law's own money:
+            // struggleflat collapses the ratio to one.
+            return mono && beside && p2.last === null && hot.last === null
+                && Math.abs(hotDelta / coldDelta - 5) < 1e-4
+                && Math.abs(hot.alpha[2][r0] - (P175.POLISH_A + 60 * P175.STRUGGLE_A)) < 1e-5
+                && clean175(p2.alpha[0]) && clean175(cold.alpha[1])
+        })())
+
+    ok('#3941 slice 175 dead-steady law — a freeze fought to a standstill leaves EXACTLY the footprint: 240 held ticks at fight 0 (a steered-to-zero meter, or free plaza steel whose tell is 0 at every tilt) stamp nothing, answer false on every tick, and the ring stands at POLISH_A — the mark remembers the fight only where there was a fight (strugglecalm stamps at fight 0 and answers true — this law is what dies)',
+        (() => {
+            const p3 = P175.makePolish()
+            const pos = { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2 }
+            P175.polishFromEvents(p3, ['stall'], pos)
+            const r0 = P175.polishRing(PLAZA175, pos.x, pos.z)
+            let burn = false
+            for (let i = 0; i < 240; i++) if (P175.polishFromEvents(p3, [], { ...pos, struggle: 0 })) burn = true
+            return burn === false && near175(p3.alpha[2][r0], P175.POLISH_A) && p3.last === null
+        })())
+
+    ok('#3941 slice 175 melt law — a freeze fought at full tell for the whole hold burns to EXACTLY POLISH_SAT and never past: 300 held ticks at fight 100 (the bail threshold\'s own 4-second hold is 240 — more than enough) saturate the dot through the module\'s own clamp (strugglemelt writes the fight unclamped and the dot burns THROUGH the steel — this law is what dies), and the anchor is still null',
+        (() => {
+            const p4 = P175.makePolish()
+            const pos = { x: at175(0.3).x, z: at175(0.3).z, rail: null, stallRail: 2 }
+            P175.polishFromEvents(p4, ['stall'], pos)
+            for (let i = 0; i < 300; i++) P175.polishFromEvents(p4, [], { ...pos, struggle: 100 })
+            const r0 = P175.polishRing(PLAZA175, pos.x, pos.z)
+            return near175(p4.alpha[2][r0], P175.POLISH_SAT) && p4.last === null
+        })())
+
+    ok('#3941 slice 175 cabinet wiring — the hold rides the tape\'s own gate on the sim\'s OWN tell: the ONE polishFromEvents call site inside the !attractMode && play gate now feeds struggle = sim.stall ? sim.tell : 0 beside the hold\'s index (strugglefeed drops the byte — this pin is what dies), the sim grows no struggle field, THREE wipes and FOUR refreshes stand (the fight writes through the same feed)',
+        n175(cabMut175, "if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)") === 1
+        && n175(cabRaw175, 'polishReset(polish)') === 3
+        && n175(cabRaw175, 'polishLayer.refresh(polish)') === 4)
+
+    ok('#3941 slice 175 sim discipline — the freeze remembers the fight with zero new sim state: RUN_V stays 12, no polish vocabulary AND no struggle field reaches sim.js (the sim owns sim.tell — slice 149\'s own meter; the feed reads it, the sim never grows a polish-shaped field), and the polish module stays pure — its only import is the park\'s own rail table, never three',
+        RUN_V === 12
+        && !/polishFromEvents|polishReset|makePolish|POLISH_|stallRail|struggle/.test(simRaw175)
+        && n175(polishRaw175, "import { RAILS, railLen, railClosest } from './park.js'") === 1
+        && !/from 'three'/.test(polishRaw175))
 }
 
 if (MUT) {
