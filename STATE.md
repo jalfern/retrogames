@@ -78,7 +78,10 @@ the pair sits on").
 ## Housekeeping
 
 - Dev server :5173 stopped with `scripts/devstop.sh` (by port).
-- Lane worktree `~/Dev/retrogames-forge-rungreadout` clean and detached at
-  `origin/main`; forge-merge completed the cleanup. Main checkout untouched.
+- Lane worktree `~/Dev/retrogames-forge-rungreadout` was REAPED by forge-merge's
+  mergeclean (clean + branch deleted — by design, `scripts/lib/mergeclean.mjs`
+  "forge-merge.sh removes it"); the next slot-a session opens its own per
+  FORGE.md step 1b. Main checkout clean and detached at `origin/main` (the
+  STATE.md report itself).
 - STATE.md ships via its own docs PR (licensed — a forge game merged this
   session, FORGE.md step 9). Shift report pushed with `SHIFTREPORT_PUSH=1`.
