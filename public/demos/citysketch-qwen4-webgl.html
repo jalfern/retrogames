@@ -49,8 +49,10 @@
    tested ink pass (screen-space expanded line quads: edges,
    hatching, lamp glow, GPU-animated chimney smoke, clouds),
    and a paper post pass (grain, vignette, warm sky wash).
-   Zero libraries. Every shape, stroke and sound is generated
-   here in code.
+   The ink is a pen, not a plotter: every stroke is subdivided
+   and wandered by a seeded two-sine wobble with pen-pressure
+   width and lifted ends (#5836 slice 1). Zero libraries.
+   Every shape, stroke and sound is generated here in code.
    ============================================================ */
 
 var cv = document.getElementById('c');
@@ -165,8 +167,8 @@ var INK_VS = '#version 300 es\n' +
   '  vec3 A = aA, B = aB;\n' +
   '  vec3 col = vec3(0.17,0.155,0.14);\n' +
   '  float alpha = 0.95, w = 2.1;\n' +
-  '  if (kind < 0.5) { w = 2.1; alpha = 0.95; }\n' +
-  '  else if (kind < 1.5) { w = 1.15; alpha = 0.42; }\n' +
+  '  if (kind < 0.5) { w = 2.45; alpha = 0.95; }\n' +
+  '  else if (kind < 1.5) { w = 1.3; alpha = 0.42; }\n' +
   '  else if (kind < 2.5) {\n' +
   '    col = vec3(0.87,0.62,0.24); w = 2.6;\n' +
   '    alpha = 0.5 + 0.28*sin(uTime*2.3 + aSeed*6.283);\n' +
@@ -181,45 +183,64 @@ var INK_VS = '#version 300 es\n' +
   '    col = vec3(0.42,0.41,0.42);\n' +
   '  } else if (kind < 4.5) { w = 1.8; alpha = 0.9; }\n' +
   '  else if (kind < 5.5) { w = 1.5; alpha = 0.5; col = vec3(0.45,0.47,0.52); }\n' +
+  '  else if (kind < 6.5) { w = 1.0; alpha = 0.30; }\n' +
+  '  else if (kind < 8.5) { w = 1.15; alpha = 0.26; col = vec3(0.23,0.21,0.19); }\n' +
   '  else { w = 1.0; alpha = 0.30; }\n' +
   '  if (kind > 2.5 && kind < 4.5) alpha *= smoothstep(0.55, 0.95, uDraw);\n' +
-  // boil: per-endpoint jitter, re-rolled ~7x a second, harder right after a tap
+  // pen weight varies stroke to stroke: every line drawn by a different hand
+  '  float pen = (kind < 1.5 || kind > 7.5) ? 1.0 : 0.0;\n' +
+  '  w *= mix(1.0, 0.82 + 0.42*h11(aSeed*5.31), pen);\n' +
+  // boil: whole-stroke jitter, re-rolled ~7x a second, harder right after a
+  // tap — keyed on the stroke only, so subdivided quads of one line cannot tear
   '  float tick = floor(uTime*7.0);\n' +
   '  float amp = 0.07*(1.0 + uPulse*3.5);\n' +
-  '  A += (vec3(h13(vec3(aSeed,aT,tick)), h13(vec3(aSeed+7.1,aT,tick)),\n' +
-  '        h13(vec3(aSeed+13.7,aT,tick))) - 0.5)*amp;\n' +
-  '  B += (vec3(h13(vec3(aSeed+3.3,1.0-aT,tick)), h13(vec3(aSeed+9.9,1.0-aT,tick)),\n' +
-  '        h13(vec3(aSeed+17.2,1.0-aT,tick))) - 0.5)*amp;\n' +
+  '  A += (vec3(h13(vec3(aSeed,0.37,tick)), h13(vec3(aSeed+7.1,0.37,tick)),\n' +
+  '        h13(vec3(aSeed+13.7,0.37,tick))) - 0.5)*amp;\n' +
+  '  B += (vec3(h13(vec3(aSeed+3.3,0.71,tick)), h13(vec3(aSeed+9.9,0.71,tick)),\n' +
+  '        h13(vec3(aSeed+17.2,0.71,tick))) - 0.5)*amp;\n' +
   // draw-in: the stroke grows from A once its ord comes up
   '  float rs = aOrd*0.62 + h11(aSeed*3.7)*0.38;\n' +
   '  float local = clamp((uDraw*1.3 - rs)/0.30, 0.0, 1.0);\n' +
   '  local = local*local*(3.0-2.0*local);\n' +
   '  if (local <= 0.002) { gl_Position = vec4(2.0,2.0,2.0,1.0); vCol = vec4(0.0); return; }\n' +
-  '  vec3 Bg = mix(A, B, local);\n' +
-  '  float wMul = 1.0 - aT*(1.0-local)*0.55;\n' +
-  // near-plane clip in view space (forward is -Z)
-  '  float za = (uView*vec4(A,1.0)).z;\n' +
-  '  float zb = (uView*vec4(Bg,1.0)).z;\n' +
-  '  if (za > -0.02 && zb > -0.02) { gl_Position = vec4(2.0,2.0,2.0,1.0); vCol = vec4(0.0); return; }\n' +
-  '  if (za > -0.02) { float t = (-0.02-za)/(zb-za); A = mix(A,Bg,t); za = -0.02; }\n' +
-  '  else if (zb > -0.02) { float t = (-0.02-zb)/(za-zb); Bg = mix(Bg,A,t); }\n' +
-  '  vec4 ca = uVP*vec4(A,1.0);\n' +
-  '  vec4 cb = uVP*vec4(Bg,1.0);\n' +
-  '  float dist = 0.5*(max(ca.w,0.0)+max(cb.w,0.0));\n' +
+  '  float tt = min(aT, local);\n' +
+  '  vec3 P = mix(A, B, tt);\n' +
+  // near-plane clip per vertex; the hardware clips the triangle at the plane
+  '  vec3 vpos = (uView*vec4(P,1.0)).xyz;\n' +
+  '  if (vpos.z > -0.02) { gl_Position = vec4(2.0,2.0,2.0,1.0); vCol = vec4(0.0); return; }\n' +
+  // the chord in screen space: one stable perpendicular for the whole wander
+  '  vec4 cA = uVP*vec4(A,1.0);\n' +
+  '  vec4 cB = uVP*vec4(B,1.0);\n' +
+  '  cA.w = max(cA.w, 0.02); cB.w = max(cB.w, 0.02);\n' +
+  '  vec2 sA = cA.xy/cA.w*0.5*uRes;\n' +
+  '  vec2 sB = cB.xy/cB.w*0.5*uRes;\n' +
+  '  vec2 dc = sB - sA;\n' +
+  '  float dcl = length(dc);\n' +
+  '  vec2 perp = dcl > 0.0001 ? vec2(-dc.y,dc.x)/dcl : vec2(1.0,0.0);\n' +
+  // hand wander: two seeded sines across the chord, anchored at both ends so
+  // corners still meet; amplitude follows the on-paper length of the stroke
+  '  float w1 = h11(aSeed*1.71), w2 = h11(aSeed*4.37), w3 = h11(aSeed*9.13);\n' +
+  '  float f1 = 1.2 + w1*2.2, f2 = 3.5 + w2*4.5;\n' +
+  '  float ph1 = w1*6.283, ph2 = w2*6.283;\n' +
+  '  float wamp = clamp(dcl*0.016, 0.8, 6.5);\n' +
+  '  float env = sin(tt*3.14159);\n' +
+  '  float wob = (sin(tt*f1*6.283+ph1)*0.62 + sin(tt*f2*6.283+ph2)*0.38)*wamp*env;\n' +
+  // pen pressure: width breathes along a pen stroke and lifts at its ends
+  '  float press = mix(1.0, 0.78 + 0.44*sin(tt*(2.2+w3*3.2)*6.283 + w3*6.283), pen);\n' +
+  '  float endT = min(aT, 1.0-aT);\n' +
+  '  float taper = mix(1.0, mix(kind < 0.5 ? 0.78 : 0.55, 1.0,\n' +
+  '                      smoothstep(0.0, 0.07, endT)), pen);\n' +
+  '  float wMul = local >= 0.999 ? 1.0 : mix(0.5, 1.0, clamp((local-aT)/0.15, 0.0, 1.0));\n' +
+  '  vec4 cp = uVP*vec4(P,1.0);\n' +
+  '  float dist = 0.5*(cA.w+cB.w);\n' +
   '  float pxs = clamp(uRes.y/720.0, 0.85, 2.4);\n' +
   '  float dfade = clamp(1.7 - dist/130.0, 0.22, 1.0);\n' +
-  '  w *= pxs*dfade;\n' +
+  '  w *= pxs*dfade*press*taper*wMul;\n' +
   '  alpha *= clamp(0.35+0.65*dfade, 0.0, 1.0);\n' +
-  '  ca.w = max(ca.w, 0.02); cb.w = max(cb.w, 0.02);\n' +
-  '  vec2 sa = ca.xy/ca.w*0.5*uRes;\n' +
-  '  vec2 sb = cb.xy/cb.w*0.5*uRes;\n' +
-  '  vec2 d = sb-sa;\n' +
-  '  float dl = length(d);\n' +
-  '  vec2 perp = dl > 0.0001 ? vec2(-d.y,d.x)/dl : vec2(1.0,0.0);\n' +
-  '  vec4 pos = mix(ca, cb, aT);\n' +
-  '  pos.xy += perp*aSide*w*wMul*vec2(2.0/uRes.x, 2.0/uRes.y)*pos.w;\n' +
+  '  cp.w = max(cp.w, 0.02);\n' +
+  '  cp.xy += perp*(wob + aSide*w)*vec2(2.0/uRes.x, 2.0/uRes.y)*cp.w;\n' +
   '  vCol = vec4(col, alpha);\n' +
-  '  gl_Position = pos;\n' +
+  '  gl_Position = cp;\n' +
   '}\n';
 var INK_FS = '#version 300 es\nprecision highp float;\nin vec4 vCol;\nout vec4 o;\n' +
   'void main(){ o = vCol; }\n';
@@ -287,9 +308,11 @@ var uPost = {
 /* ---------- geometry buffers ---------- */
 // fill: [pos3, col3, ord1] per vertex, non-indexed triangles
 var fillArr = [];
-// ink: per segment -> 4 verts of [A3, B3, side, t, seed, kind, ord]
+// ink: per sub-quad -> 4 verts of [A3, B3, side, t, seed, kind, ord];
+// A/B are the FULL stroke endpoints (the chord), t the global 0..1 parameter
+// so the vertex shader can wander one line without its quads tearing apart
 var inkArr = [];
-var fillCount = 0, inkSegs = 0;
+var fillCount = 0, inkSegs = 0, inkQuads = 0;
 
 function tri(ax, ay, az, bx, by, bz, cx, cy, cz, col, ord) {
   fillArr.push(ax, ay, az, col[0], col[1], col[2], ord);
@@ -312,13 +335,37 @@ function faceCol(base, nx, ny, nz) {
   var w = d * d;
   return [base[0] * f * (1 + 0.10 * w), base[1] * f * (1 + 0.02 * w), base[2] * f * (1 - 0.06 * w)];
 }
+function strokeQuad(ax, ay, az, bx, by, bz, seed, kind, ord, n) {
+  for (var i = 0; i < n; i++) {
+    var t0 = i / n, t1 = (i + 1) / n;
+    inkArr.push(
+      ax, ay, az, bx, by, bz, -1, t0, seed, kind, ord,
+      ax, ay, az, bx, by, bz, 1, t0, seed, kind, ord,
+      ax, ay, az, bx, by, bz, 1, t1, seed, kind, ord,
+      ax, ay, az, bx, by, bz, -1, t1, seed, kind, ord);
+    inkQuads++;
+  }
+}
 function seg(ax, ay, az, bx, by, bz, seed, kind, ord) {
-  inkArr.push(
-    ax, ay, az, bx, by, bz, -1, 0, seed, kind, ord,
-    ax, ay, az, bx, by, bz, 1, 0, seed, kind, ord,
-    ax, ay, az, bx, by, bz, 1, 1, seed, kind, ord,
-    ax, ay, az, bx, by, bz, -1, 1, seed, kind, ord);
   inkSegs++;
+  // every stroke is cut into sub-quads (~1 per 1.8 m, 2..9) so the vertex
+  // shader has vertices to wander between; short strokes still get two,
+  // which is enough for the belly of a hand-drawn flick
+  var dx = bx - ax, dy = by - ay, dz = bz - az;
+  var len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.0001;
+  strokeQuad(ax, ay, az, bx, by, bz, seed, kind, ord,
+    clamp(Math.round(len / 1.8), 2, 9));
+  // scratchy double: half the long pen edges get a second, lighter pass on
+  // its own wander seed, nudged off the first and overshooting the corners —
+  // the sketcher's re-stroked line (kind 8)
+  if (kind < 0.5 && len > 5 && (seed * 7.13) % 1 < 0.5) {
+    var vert = Math.abs(dy) > 0.7 * len;
+    var px = vert ? 0 : -dz / len, py = vert ? dz / len : 0, pz = vert ? -dy / len : dx / len;
+    var ox = dx / len * 0.18 + px * 0.10, oy = dy / len * 0.18 + py * 0.10,
+      oz = dz / len * 0.18 + pz * 0.10;
+    strokeQuad(ax - ox, ay - oy, az - oz, bx + ox, by + oy, bz + oz,
+      seed + 0.4713, 8, ord, clamp(Math.round((len + 0.36) / 1.8), 2, 9));
+  }
 }
 
 var vaoFill = gl.createVertexArray();
@@ -345,8 +392,8 @@ function uploadStatic() {
   gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, st, 32);
   gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, st, 36);
   gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, st, 40);
-  var idx = new Uint16Array(inkSegs * 6);
-  for (var s = 0; s < inkSegs; s++) {
+  var idx = new Uint32Array(inkQuads * 6);
+  for (var s = 0; s < inkQuads; s++) {
     var b = s * 4, o = s * 6;
     idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2;
     idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3;
@@ -1229,7 +1276,7 @@ function render() {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.bindVertexArray(vaoInk);
-  gl.drawElements(gl.TRIANGLES, inkSegs * 6, gl.UNSIGNED_SHORT, 0);
+  gl.drawElements(gl.TRIANGLES, inkQuads * 6, gl.UNSIGNED_INT, 0);
   gl.bindVertexArray(vaoDyn);
   if (dynCount > 0) gl.drawElements(gl.TRIANGLES, dynCount * 6, gl.UNSIGNED_SHORT, 0);
   gl.depthMask(true);
@@ -1332,7 +1379,7 @@ window.__citysketchWebglTest = {
   ink() { return readInk(null); },
   inkBand(frac) { return readInk(+frac || 0.72); },
   dbg() {
-    return { segs: inkSegs, tris: fillCount / 3, dyn: dynCount,
+    return { segs: inkSegs, quads: inkQuads, tris: fillCount / 3, dyn: dynCount,
       pigeons: PIG.length, perches: PERCHES.length, smoke: smokeSpots.length,
       msaa: hasMSAA, draw: +uDraw.toFixed(3) };
   }
