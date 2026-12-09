@@ -8,7 +8,10 @@
 // the ±2 feather pair at SPREAD_B, a quarter of the heart's rate. grindcheck
 // proves the law's math exactly in Node; this leg proves the PAGE wires it:
 // the fed struggle byte (sim.stall ? sim.tell : 0) flows live, the smear
-// paints live, and the wipe still wipes. Zero page errors.
+// paints live, and the wipe still wipes. Slice 179 signs the page half too:
+// the wipe is a DISSOLVE (reads 0/5 — the ghost rides alive right after the
+// wipe and lands at EXACTLY zero inside the window), and the pop CRUMBLES
+// (read 4 — the stall-edge tracker's burst, signed by sparkProbe). Zero page errors.
 //
 // WHY THE SEAT IS THE DECKEDGE, NOT THE PIPE. The pipe lips are FREE steel:
 // lipPay(y) = 1 below the 1.2 m floor, so tell is 0 at EVERY tilt there and
@@ -18,7 +21,8 @@
 // QA hook grindkiss/grinddare seat stalls with (drift 0 — the meter neither
 // grows nor washes, so tell is the seat's own number, seed-independent); the
 // pop and the new line ride REAL keys, and the probe is the DEV-only
-// polishProbe (painted ring count + max alpha across all rails).
+// polishProbe (painted ring count + max alpha across all rails — slice 179
+// added ghost + fading beside them).
 //
 // THE FIVE READINGS, on one wiped slate:
 //   1. dead-steady on EXPENSIVE steel (bal 0 → tell 0): the hold stamps
@@ -30,9 +34,13 @@
 //      climbs to 5 — the ±2 feather pair joins the band (slice 177's width
 //      tracks the fight, live) — and max keeps climbing (the same depth law).
 //   4. the pop (real A past the commit floor): the mark STAYS — painted 5,
-//      max unchanged (the steel remembers the pop).
-//   5. a new line (real Space restart): the slate wipes to 0 (the run, not
-//      the page, is what the steel remembers).
+//      max unchanged (the steel remembers the pop) — AND the crumble signs
+//      the pop: sparkProbe's burst pool reads n ≥ 10 right after the edge.
+//   5. a new line (real Space restart): the slate wipes to 0 — but as a
+//      DISSOLVE: the band rides to the ghost AT ONCE (painted/max 0, ghost
+//      alive, fading true) and the ghost lands at EXACTLY zero with the law
+//      disarmed inside the window (slice 179 — the steel lets go, it does
+//      not blink).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
@@ -52,9 +60,9 @@ const seat = (bal) => page.evaluate((b) => window.__grindTest.armStall('deckedge
 await page.keyboard.press('Space')
 await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && s.screen === 'play' && s.phase === 'play' }, null, { timeout: 8000 })
 const p0 = await probe()
-r.check('the run starts from the attract with a real key and the slate is clean — a new line wipes the steel with the concrete (the cabinet\'s own wipe): polishProbe reads zero painted rings and zero max alpha before any stall',
-    p0.painted === 0 && p0.max === 0,
-    `painted=${p0.painted} max=${p0.max}`)
+r.check('the run starts from the attract with a real key and the slate is clean — a new line wipes the steel with the concrete (the cabinet\'s own wipe): polishProbe reads zero painted rings and zero max alpha before any stall, and slice 179\'s clean-slate clause holds on the page — the factory ghost is zero and the fade law is disarmed (a wipe with nothing to dissolve arms nothing)',
+    p0.painted === 0 && p0.max === 0 && p0.ghost === 0 && p0.fading === false,
+    `painted=${p0.painted} max=${p0.max} ghost=${p0.ghost} fading=${p0.fading}`)
 
 // ── 1) DEAD-STEADY ON EXPENSIVE STEEL REMEMBERS NOTHING — the deckedge at
 // bal 0: tell 0 at every tick (drift 0, no steer), so the fight law and the
@@ -111,10 +119,11 @@ try {
     await page.waitForFunction(() => { const s = window.__grindTest.state(); return s.air && !s.stall }, null, { timeout: 2000 })
     popped = true
 } catch { /* judged below */ }
+const spPop = await page.evaluate(() => window.__grindTest.sparkProbe())
 const pPop = await probe()
-r.check('the pop leaves the smear behind — real A past the commit floor pops the freeze airborne (state wire air:true, stall:false), and the mark STAYS exactly where the fight put it: painted still 5, max not one step back (the hold ended, the memory did not)',
-    popped && pPop.painted === 5 && pPop.max >= pDeep.max,
-    `popped=${popped} painted=${pPop.painted} max=${pPop.max} (was ${pDeep.max})`)
+r.check('the pop leaves the smear behind — real A past the commit floor pops the freeze airborne (state wire air:true, stall:false), the mark STAYS exactly where the fight put it: painted still 5, max not one step back (the hold ended, the memory did not) — and slice 179\'s crumble signs the pop: the cabinet\'s stall-edge tracker fired the 14-spark burst on the ri held → null edge, so sparkProbe\'s burst pool reads n ≥ 10 right after the pop (nothing else throws burst in a seated flow — this sighting is the proof)',
+    popped && pPop.painted === 5 && pPop.max >= pDeep.max && spPop.burst.n >= 10,
+    `popped=${popped} burst=${spPop.burst.n} painted=${pPop.painted} max=${pPop.max} (was ${pDeep.max})`)
 
 // ── 5) A NEW LINE WIPES THE STEEL — real Space restarts the run; the cabinet's
 // wipe answers with the concrete: the slate reads zero again. The park AND the
@@ -122,9 +131,20 @@ r.check('the pop leaves the smear behind — real A past the commit floor pops t
 await page.evaluate(() => window.__grindTest.start())
 await page.waitForFunction(() => { const s = window.__grindTest.state(); return s && s.screen === 'play' && s.phase === 'play' }, null, { timeout: 8000 })
 const pWipe = await probe()
-r.check('a new line wipes the steel — the restart (the same hook the settle uses) drops in on clean steel: painted back to 0, max back to 0 (the THREE wipes stand; the smear is session-only exactly like the footprint and the line)',
-    pWipe.painted === 0 && pWipe.max === 0,
-    `painted=${pWipe.painted} max=${pWipe.max}`)
+// slice-179: the wipe is a DISSOLVE — the band's alpha rides to the ghost AT
+// ONCE (painted/max zero — the reset law stands byte-exact), the ghost decays
+// to EXACTLY zero inside the POLISH_FADE_S window, and the law disarms on the
+// landing tick. The landing is polled, not slept: the dissolve rides the
+// RENDER frame's own pdt, so the wait belongs to the frame, not the clock.
+let landed = false
+try {
+    await page.waitForFunction(() => { const p = window.__grindTest.polishProbe(); return p.ghost === 0 && p.fading === false }, null, { timeout: 4000 })
+    landed = true
+} catch { /* judged below */ }
+const pLand = await probe()
+r.check('a new line wipes the steel with a DISSOLVE — the restart (the same hook the settle uses) moves the whole band to the ghost AT ONCE (painted back to 0, max back to 0 — the THREE wipes stand) and arms the fade: the probe signs ghost alive and fading true right after the wipe, and the ghost lands at EXACTLY zero with the law disarmed inside the window (slice 179 — the steel lets go; it does not blink)',
+    pWipe.painted === 0 && pWipe.max === 0 && pWipe.ghost > 0 && pWipe.fading === true && landed && pLand.ghost === 0 && pLand.fading === false,
+    `painted=${pWipe.painted} max=${pWipe.max} ghost=${pWipe.ghost} fading=${pWipe.fading} landed=${landed} (ghost=${pLand.ghost} fading=${pLand.fading})`)
 
 await page.screenshot({ path: `${process.env.OUT_DIR || '.'}/smear-live.png` })
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
