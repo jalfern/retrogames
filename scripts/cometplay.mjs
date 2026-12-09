@@ -18,6 +18,8 @@
 //      (decide, skill 1.0 — the same line cometcheck proves wins in Node) runs
 //      the NEW Daytona/Laguna layouts (#513) end-to-end: four COMET lap events,
 //      a WIN, the end table, and real keys looping back through attract.
+//   7. THE FIELD HUNT READS AT SPEED — the #5758 chain hunt is visible from
+//      the seat: rival link pops fire during the autopilot race (#5769 item 2).
 // Speed-dependent stages seed POSITION only (the __bikeTest.setup precedent —
 // __cometTest.setup): the straights at 2560 scale are ~660px, too short for a
 // blind full-lock drive to survive to the corner, but every consequence of a
@@ -368,6 +370,12 @@ r.check('the countdown lifts to GO (real 3-2-1)', go, `phase=${(await probe()).p
     const fin = await probe()
     r.check('the certified line drives 4 laps of the NEW Daytona layout and WINS in the tab',
         win && new Set(fin.laps).size === 4 && fin.finished, `lap events {${fin.laps.join(',')}}`)
+    // #5769 item 2: the field hunt reads at speed — the #5758 chain hunt's
+    // rival link pops fire during the race. The counter is the fixed-step
+    // event drain's own deterministic count (sandbank seed-0 measures 80
+    // rival links per race; the floor of 10 is far below any honest read).
+    const fxs = await page.evaluate(() => window.__cometTest.fx())
+    r.check('the field hunt reads at speed — rival link pops fired in the race', fxs.pops >= 10, `pops ${fxs.pops}`)
     await wait(1200)
     await page.keyboard.press('KeyX')
     await wait(350)
