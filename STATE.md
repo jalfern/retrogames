@@ -1,108 +1,98 @@
-# STATE — Slots A+B — 2026-12-09 (GRIND CITY: slice 167 speed streaks + slice 166 ladder remainder)
+# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 168 "THE FINAL CARD" — #3941's capstone rung, shipped)
 
-Fold of two same-shift reports so nothing evaporates between lanes: slot b's
-slice-167 board is the freshest truth and is kept whole below; the slot-a
-slice-166 facts it does not carry are folded above. Slot a's standalone report
-stays parked at `/tmp/forge/STATE.a.parked.md`.
+## Slot A — slice 168 "THE FINAL CARD" (#3941 capstone, shipped)
 
-## Slot A — slice 166 "the ladder grows" (#3941 stage, shipped)
+**TARGET was #3941** (flagship steer, multi-stage): the ladder's capstone rung
+landed. Six rungs now: THE FINAL CARD (70 s) crowns the descent — DOUBLE FLOW
+×2 (1200) → DOUBLE STEEL · 2 RAIL GRABS (1600) → THE SENTENCE · SPOT LINE
+(2000), crown stays 1500 raw. The clock keeps descending (120/110/100/90/80 →
+70); whether 70 s is kind is a feel call, Jon's gate (#5680, default = keep).
+ONE merge: PR #5682 → `0357964`, prod-verified (live GrindCity chunk carries
+THE FINAL CARD + cardRev + the streak field). **#3941 stays OPEN** (multi-stage
+flagship; do not close until Jon/warden says its last stage landed).
 
-**TARGET was #3941** (warden-assigned flagship, multi-stage): the career ladder
-grew 3→5 rungs — RUSH HOUR (90 s: CAST TWICE 800 → TRIPLE REVERT 1200 →
-RAIL-GRAB DOUBLE 1600) + OVERTIME (80 s: SWITCH ×3 1000 → STALL ×3 1400 →
-MEGA RAMP ×3 1800); the descending clock continues 120/110/100 → 90/80, the
-crown stays 1500 raw. ONE merge: PR #5664 → `176bd23`, prod-verified (the live
-chunk carries RUSH HOUR / OVERTIME / CAST TWICE / TRIPLE DECKER).
+**Numbering note:** this rung was drafted as "slice 167" in parallel with the
+HUD speed streak field, which main merged first as 167 (#5677, slot b). The
+capstone took the next free number, **168** — the merge of the two landed via
+`39515a7` (README header + numbering note, grindcheck/levels/sim comment
+bytes; no code keyed on the number). Suite on the merged tree: 1108 ALL GREEN.
 
-**Zero new sim state.** Six new objective ids (`spell2`, `rev3`, `grab2`,
-`switch3`, `stall3`, `mega3`) gate counters the sim already kept; RUN_V stays
-12, pack/replay/hash frozen; `index.jsx` untouched — the lobby picker, unlock
-chain and stage chip are generic over `STAGES.length`. Harness: grindcheck
-stage laws re-anchored to five rungs with the **stage-0 tour pin
-byte-identical**; a windowed flow driver + two scenario proofs pin the
-hook-driven objective closes (bank the counter, fire the closing hook —
-chalCheck is addTrick/lift/secret/land, not per-tick); mutants stage/tour red
-7/8; grindcamcheck ALL GREEN; build green.
+**Zero new sim state.** The three gates (`cardRev`, `cardGrab`, `cardLine`)
+read counters and flags the sim already keeps (`revCount`, `railGrabCnt`,
+`spotDone` — slice 21's own once-per-run flag; the first gate that reads a
+FLAG, not a tally), so RUN_V stays 12 and the pack/replay/hash are frozen by
+construction. `index.jsx` untouched — the lobby picker, unlock chain and stage
+chip are generic over `STAGES.length` (slice 166 proved that path).
 
-**#5233 (rung-kick magnitude) RESOLVED + CLOSED**: the warden sweep took the
-default ("keep 1.2/0.5/2.2" = no change) at the 03:34Z deadline. Do not
-resurrect it.
+**The sentence gate + the no-trap law.** cardLine reads `spotDone`: grind a
+spot rail → land out → manual, all in one live chain, once per run. The
+sentence banks while FLOW ×2 is open and closes nothing until SPOT LINE's
+turn; spotDone never resets mid-run, so the banked sentence survives bails
+like every banked counter. The capstone proof banks the sentence FIRST behind
+the open FLOW ×2, then flow×2 → `chal:0:1200`, grab×2 → `chal:1:1600`, and
+the banked sentence pays the moment SPOT LINE opens → `chal:2:2000` + crown
++ `stage:5:clear`, crowning once (the sentence never re-fires).
 
-**#3941 named remainders** (README slice-166 section): the stagesc browser-leg
-extension (rungs 4–5 capture) and the OVERTIME MEGA×3-inside-80-seconds feel
-question (tight by construction; fun-tight is a playtest call, not a defect).
-
-## Slot B — slice 167 "the speed is felt as speed" (#5668 shipped)**TARGET was #5668** (warden-assigned QA polish round 2, post slice 166): shipped
-slice 167 "SPEED IS FELT AS SPEED". ONE merge: PR #5677 → `5b46299`, prod-verified
-(the live GrindCity chunk `GrindCity-CKLNHJS5.js` carries the field). **#5668 is
-CLOSED shipped.** The QA speed-chip face question (#5598/#5601/#5602) belongs to
-the qa lane and this slice did NOT duplicate it: the streaks are the NEXT tell
-past the ride lens, not a chip readout.
-
-### What this session built — slice 167
-
-**Cabinet-only presentation: sim.js byte-identical, RUN_V 12, no streak byte the
-hash could see.** 18 white rays (`data-q="speed-streak"`) radiate from the
-vanishing point, golden-angle spaced (137.508°) with a fixed-hash alpha ladder —
-no random byte, deterministic across reloads. Each ray cycles inner→outer on a
-flow clock with a sine envelope so nothing pops at either end.
-
-- **The gate** `STREAK_V0 = 8.5` (= `RIDE_FAST`, where `rideJuice` saturates —
-  the NEXT tell, not a duplicate of the lens) → `STREAK_V1 = 11.0` (a breath
-  under MAXV 11.5), eased 0.1/frame like `visTuck`; rays stretch `scaleX`
-  0.6→2.1 and brighten with it.
-- **The clock** ticks on `pdt84 · (0.35 + 1.9·visStreak)` so pause freezes the
-  field mid-air; idle writes ONE byte (the container gate) and the rays keep
-  their last frame underneath, invisible.
-- **MOUNT IS THE GATE** (slice-156 doctrine): first child of the
-  `screen === 'play'` fragment — every chip paints on top of it.
-- **Geometry coexists by construction** (#5668's own order, geometry first): the
-  field is `absolute inset-0 overflow-hidden` INSIDE the stage root, so slice
-  165's `--rail-w` inset frames it for free and no ray paints over the wood at
-  any width; no new `min-[1200px]:` class, so the count-of-6 pin reads untouched.
-- **Look tuned once against a still**: the first capture read too thin to feel
-  (2px rays, ~0.35 peak alpha over a bright sky) → 3px rays, alpha ladder
-  0.40→0.72, `via-white/95`. The pins hold strings, never the look.
-- **#5668 items 2–4, per the issue's either/or**: ground wear = honest README
-  by-design note; `trailRibbon(rail, 1.15, 0.04)` = README feel rationale
-  (deck-plus-spray width over a 0.24 m deck, grain-clearing lift) + a
-  single-source grindcheck pin on the one call site; the slice-166 art channels
-  named in README prose (ground marks, pose pair, bed gain).
+**Root-cause harness fix.** #4080's MANUAL_GRACE (0.22 s of landing grace)
+swallowed the next verb's A-edge — an edge inside it starts a manual, never
+the ollie. RUSH HOUR's last grab was silently failing and passing only
+through its banked counter; `park()` now sheds `manualT` like it sheds the
+spell's half-time, so every driver starts neutral after any landing. The
+sentence driver (SK `sentence`) is slice 21's proven phase machine: roll the
+stairs → ollie into the pad rail → ride it out → land → manual.
 
 ### Harness
 
-grindcheck slice-167 block: three laws (source-and-site; geometry coexistence —
-`min-[1200px]:` count 6, no streak byte in sim.js, RUN_V 12, `#6bff5e` once;
-ribbon single-source) ALL GREEN; four mutants (`streakloud`, `streakflat`,
-`streakspill`, `streakwide`) each caught exactly one law red, individually.
-The live geometry/behaviour proof is a one-off (slice-162/163 law: geometry has
-no QA pin, not committed) and ran 11/11: at 1280×720 with the boards up
-`--rail-w` resolves 124px and the streak container's rect equals the stage rect
-to the pixel (1032×720 @ 124,0) with computed overflow `hidden`; at crawl the
-probe reads `streak` 0 with container opacity '0' and all 18 rays mounted; held
-at 11.2 m/s the gate saturates (opacity '1', 16/18 rays lit); at 390×844 the
-rails collapse and the container spans the full viewport; zero page exceptions.
-Both state probes report the rounded `streak` field (the tuck/bedG precedent).
-Gates: eslint clean on the touched file, lint:mario / lint:fps / lint:ai 0
-errors, `npm run build` green.
+grindcheck re-anchored for six stages (laws: STAGES.length 6, the 70 s
+pinned; stamp: stage-5 pin at 70 s, junk `5` joins the valid rungs so `6`
+takes the clamp list; stage-0 tour pin byte-identical) + the capstone scenario
+proof (3 oks) + the chip pin (THE FINAL CARD opens on FLOW ×2 0/2). Full
+suite 1108 ALL GREEN on the merged tree (slot b's 3 streak laws coexist).
+Mutants `stage` (9 red) and `tour` (11 red) still caught — the tour mutant's
+spotDone reset makes the sentence re-fire, which the crowns-once proof names.
+Browser proof (one-off, not committed): lobby "STAGE 6/6 · THE FINAL CARD",
+clock 1:08, chip "GOAL 1/3 · FLOW ×2 0/2", OVERTIME regression "STAGE 5/6" +
+"SWITCH ×3 0/3", zero page errors. Gates: eslint clean, lint:mario / lint:fps
+/ lint:ai 0 errors, `npm run build` green.
+
+### What's playable now
+
+`/retrogames/grindcity` — six rungs. Pick THE FINAL CARD in the stage picker
+(rung 6, 70 s): the card the grammar itself teaches — flow ×2, steel ×2, and
+slice 21's SPOT LINE, the genre's own sentence. Plus slot b's HUD speed
+streaks (the field opens where the ride-tell saturates, 8.5 → 11.0 m/s).
+
+### #3941 named remainders (README slice-168 section)
+
+- The browser stagesc leg still replays rungs 1-2 only (slice 166's remainder
+  — replay-script work; the sim-side proofs are deterministic and the UI path
+  is generic over STAGES.length).
+- The planner-bot witness still proves winnability on rung 0 — whether a human
+  can land flow ×2 + grab ×2 + the full sentence inside 70 s is the FEEL
+  question #5680 owns; the harness proves the verbs close, not that the clock
+  is kind.
+- The rung ships with the existing stage-chip / lobby text only — no new art
+  or audio (the polish pass owns that surface; #5668 round 2 closed with the
+  streaks).
 
 ### Next queued game
 
-Nothing new claimed. #3941's remaining stages are owned elsewhere (slot a grew
-the ladder to five rungs in slice 166; the rung-6 capstone clock is an open
-question below). The qa lane owns the speed-chip face and the playtest backlog.
-Next forge target: warden assignment, else the feedback ladder.
+Nothing new claimed. #3941's stages are all landed (capstone shipped) but the
+issue stays OPEN per the lane decision. The qa lane owns the speed-chip face
+(#5602/#5601) and the playtest backlog. Next forge target: warden assignment,
+else the feedback ladder.
 
 ### Open questions (links only — #605)
 
 - [#5680](https://github.com/jalfern/retrogames/issues/5680) — rung-6 capstone
-  clock: keep the 70 s descent or bookend to 120 s? (lane:games, AWAITING)
+  clock: keep the 70 s descent or bookend to 120 s? (lane:games, AWAITING,
+  default = keep the 70 s that ships)
 - [#5602](https://github.com/jalfern/retrogames/issues/5602) /
   [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip live
-  readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10). This slice did
-  not touch the chip; the streak field is the next tell, not a duplicate.
+  readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10). Not this
+  slice's surface.
 - [#5260](https://github.com/jalfern/retrogames/issues/5260) — next flagship
   title (shelf dry, AWAITING; default keeps the six flagships).
 
-#3941 (GRIND CITY flagship steer) stays OPEN with `building,lane:games` — do not
-close it until its last stage lands.
+#3941 (GRIND CITY flagship steer) stays OPEN with `building,lane:games` — do
+not close it until Jon or the warden says its last stage landed.
