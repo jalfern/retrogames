@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX } from './music.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -1347,6 +1347,35 @@ const GrindCityGame = () => {
 
         // ── sound per sim event ─────────────────────────────────────────────
         const AC = audioController
+        // #3941 slice 178 — THE BOARD HAS A VOICE: the roll bed's lifecycle.
+        // Every other sound here is a one-shot; the roll bed is SUSTAINED, so
+        // it needs its own door laws. Start once when the ride begins; HUSH
+        // (not stop) on pause/hidden/contract — a stop/start cycle per pause
+        // would overlap two fading beds for a second; STOP when the board
+        // stops riding (over/menu/replay/flight) or on unmount. The per-frame
+        // law is music.js's rollVoice; grindcheck proves both halves, and the
+        // browser leg reads rollProbe.
+        let rollOn = false
+        const rollLast = { g: 0, c: 0 }   // the last law output the cabinet sent
+        const rollFrame = () => {
+            const live = (screenRef.current === 'play' || screenRef.current === 'attract') && rollRuns(sim.phase)
+            if (!live) {
+                if (rollOn) { rollOn = false; AC.stopLoopNoise() }
+                return
+            }
+            if (!rollOn) { rollOn = AC.startLoopNoise(ROLL_MAX); if (!rollOn) return }
+            if (pausedRef.current || contractHoldsLoop() || document.visibilityState === 'hidden') {
+                AC.setLoopNoise(0, 0)   // hush, keep the graph alive for the resume
+                rollLast.g = 0          // the probe tells the truth: what the mixer is asked for NOW
+                return
+            }
+            const v = rollVoice({ speed: sim.speed, air: sim.air, grind: !!sim.grind,
+                tumble: sim.phase === 'tumble' ? 1 - Math.min(1, sim.bailT / WRECK_T) : null,
+                attract: attractMode })
+            rollLast.g = v.gain; rollLast.c = v.cut
+            AC.setLoopNoise(v.gain, v.cut)
+        }
+        const rollHush = () => { if (rollOn) AC.setLoopNoise(0, 0) }
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
         let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
@@ -1608,7 +1637,7 @@ const GrindCityGame = () => {
         canvas.addEventListener('pointerdown', onPointer)
         // #3470: the moment the tab hides or the page unloads is exactly when
         // a skater walks away — bank the live line then, not only on the tick.
-        const onHide = () => { if (document.visibilityState === 'hidden') savePending() }
+        const onHide = () => { if (document.visibilityState === 'hidden') { savePending(); rollHush() } }
         window.addEventListener('pagehide', savePending)
         document.addEventListener('visibilitychange', onHide)
 
@@ -2473,6 +2502,11 @@ const GrindCityGame = () => {
                 clock += DT
                 ticks84++
             }
+            // #3941 slice 178 — the roll bed rides the RENDER frame: it is
+            // sustained, so its door laws (pause/hidden/contract hush, over/
+            // menu/replay stop) must run every frame the loop turns — not
+            // every sim tick, which pause and replay both withhold.
+            rollFrame()
             // sim-bound presentation clocks (coach windows, sparks, the chase
             // ease) ride the world's own tempo — slice 13's one-DT-per-tick,
             // counted instead of spilling across the tick loop from here.
@@ -4212,6 +4246,11 @@ const GrindCityGame = () => {
                     for (const a of polish.alpha) { for (const v of a) { if (v > 0) painted++; if (v > max) max = v } }
                     return { painted, max: Math.round(max * 1000) / 1000 }
                 },
+                // #3941 slice 178 — ROLL probe: the board's voice at a glance —
+                // whether the sustained bed is alive and the last law output
+                // the cabinet sent it — so a browser leg can prove the plaza
+                // speaks with speed (and falls silent when the board stops).
+                rollProbe: () => ({ on: rollOn, gain: rollLast.g, cut: rollLast.c }),
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
@@ -4811,6 +4850,9 @@ const GrindCityGame = () => {
             document.removeEventListener('visibilitychange', onHide)
             unexposeFeedbackState()
             if (import.meta.env.DEV) { unmountDbg(); unexposeGame(); delete window.__grindTest }
+            // #3941 slice 178 — the roll bed is sustained: unmount must silence
+            // it or the plaza keeps humming in a tab that no longer exists.
+            AC.stopLoopNoise()
             renderer.dispose()
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- hud holds stable ref boxes; the sim world is built once per mount

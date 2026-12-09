@@ -122,3 +122,64 @@ export function bedDrop(r) {
     const k = Math.max(0, Math.min(1, isFinite(r) ? r : 1))
     return BED_DROP + (1 - BED_DROP) * k
 }
+
+// ── #3941 slice 178 — THE BOARD HAS A VOICE.
+// The plaza was near-silent while you rode: the groove played, the event
+// one-shots fired, but the wheels themselves said nothing — speed was a
+// number in the HUD, not a sound in the ear. The ROLL bed is the board's
+// voice: a filtered-noise floor (AudioController's loop-noise API, #3272 —
+// the same bed that carries rain elsewhere) whose loudness AND brightness
+// ride the ride. Standing is silence; a slow roll is a muffled hum; top
+// speed is a bright roar; the air ducks it (wheels off the ground, the
+// world hushes mid-trick); the trucks on steel lift it and open the filter
+// (the grind's own clang still fires — this is the continuous scrape under
+// it); the slam is a dull scrape that fades as the rider gets back up.
+// Attract rides half the voice, the way the bed does. Stall needs no law:
+// a stalled board is at speed 0, and speed 0 is silence by construction.
+export const ROLL_MAX = 0.07        // the bed's ceiling gain at top speed
+export const ROLL_TOP = 11.5        // m/s: the sim's ground-speed ceiling (MAXV)
+export const ROLL_FLOOR = 2.0       // m/s: the roll starts here — standing is silent
+export const ROLL_CUT_LO = 260      // Hz: a slow roll is muffled
+export const ROLL_CUT_HI = 1500     // Hz: top speed is bright
+export const ROLL_AIR_K = 0.3       // airborne: the bed ducks toward a wind hush
+export const ROLL_AIR_CUT = 0.55    // airborne: the filter closes with it
+export const ROLL_GRIND_K = 1.3     // grinding: trucks on steel lift the bed …
+export const ROLL_GRIND_CUT = 2400  // … and open the filter toward the ring
+export const ROLL_TUMBLE_K = 0.55   // the slam: a dull scrape …
+export const ROLL_TUMBLE_CUT = 160  // … sitting low under the groove
+export const ROLL_ATTRACT_K = 0.5   // the demo rides half the voice
+
+// The law: sim facts in, { gain, cutoff } out — gain is the bed's loudness
+// (AudioController clamps it to the maxGain the bed was started with), cutoff
+// is the lowpass in Hz. Pure and rounded: the cabinet owns the lifecycle
+// (start on the ride, hush on pause/hidden/contract, stop on over/menu/
+// replay/unmount); grindcheck proves both halves.
+export function rollVoice(v) {
+    const sp = Math.max(0, Math.min(ROLL_TOP, isFinite(v.speed) ? v.speed : 0))
+    const run = Math.max(0, sp - ROLL_FLOOR) / (ROLL_TOP - ROLL_FLOOR)   // 0..1
+    let gain = ROLL_MAX * run
+    let cut = ROLL_CUT_LO + (ROLL_CUT_HI - ROLL_CUT_LO) * run
+    if (v.tumble !== null && v.tumble !== undefined) {
+        // the slam: r is recovery progress (0 = the bail, 1 = standing) —
+        // the scrape fades out as the rider gets back up, then the play
+        // law takes the voice again
+        const r = Math.max(0, Math.min(1, isFinite(v.tumble) ? v.tumble : 1))
+        gain = ROLL_MAX * ROLL_TUMBLE_K * (1 - r)
+        cut = ROLL_TUMBLE_CUT
+    } else if (v.air) {
+        gain *= ROLL_AIR_K
+        cut *= ROLL_AIR_CUT
+    } else if (v.grind) {
+        gain = Math.min(ROLL_MAX, gain * ROLL_GRIND_K)
+        cut = ROLL_GRIND_CUT
+    }
+    if (v.attract) gain *= ROLL_ATTRACT_K
+    return { gain: Math.round(gain * 1e4) / 1e4, cut: Math.round(cut) }
+}
+
+// The lifecycle law: the bed runs while the board rides — 'play' or
+// 'tumble'. menu/over/anything else is silence, and the cabinet stops the
+// bed on the frame the phase leaves the ride.
+export function rollRuns(phase) {
+    return phase === 'play' || phase === 'tumble'
+}

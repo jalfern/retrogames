@@ -10727,3 +10727,93 @@ instant — a fade or crumble on the pop remains open. And the width is
 proven by PROBE (painted 3 → 5), not pixels: the capture-diff leg —
 comparing ring brightness, hot tell versus dead-steady — is #5829's item
 and stays open.
+## Slice 178 — THE BOARD HAS A VOICE (#3941)
+
+Every sound in Grind City until now was a one-shot: a clang at the bite, a
+spark at the drop, a toast at the bank. The ROLL was silent — the one sound
+the ride never stops making. Slice 178 gives the board its sustained voice:
+a continuous wheel-roll bed on the AudioController loop-noise API (#3272),
+whose gain and cutoff track the ride's own facts — speed, air, grind,
+tumble, and the demo's half-volume. The laws are pure (`music.js`); the
+cabinet owns the lifecycle; grindcheck proves both halves and the browser
+leg reads the mixer's own door.
+
+- **THE LAW.** `rollVoice(v)` in `music.js` — sim facts in, `{ gain, cut }`
+  out, pure and rounded. The spine is one run fraction: `run = (speed −
+  ROLL_FLOOR) / (ROLL_TOP − ROLL_FLOOR)` clamped 0..1, so gain climbs
+  `0 → ROLL_MAX (0.07)` and the lowpass opens `ROLL_CUT_LO (260 Hz) →
+  ROLL_CUT_HI (1500 Hz)` across the sim's own speed band (ROLL_TOP = MAXV =
+  11.5 m/s — the voice tops out exactly where the board does). Modifiers in
+  precedence order: the SLAM replaces the law (`tumble` recovery progress
+  r: gain = ROLL_MAX × 0.55 × (1−r), cut pinned at 160 — a dull scrape that
+  fades as the rider stands, then the play law takes the voice again);
+  AIR ducks toward a wind hush (×0.3, cut ×0.55); GRIND lifts the bed toward
+  the ring (×1.3 capped at ROLL_MAX, cut opened to 2400 — trucks on steel);
+  ATTRACT halves whatever the demo earns (×0.5 — the plaza rides half the
+  voice). `rollRuns(phase)` is the lifecycle half: the bed runs on `'play'`
+  or `'tumble'` and nothing else.
+- **STANDING IS SILENCE — FOR FREE.** No stall rule was needed. A stall
+  forces `s.speed = 0` and returns from `step` before the cruise floor
+  (CRUISE_MIN 2.2) can fire, so the floor law does the whole job: speed at
+  or below ROLL_FLOOR (2.0) answers run 0, gain EXACT zero — the held board
+  is exact silence by construction, not by special case. And the floor sits
+  BELOW cruise on purpose: a cruising rider (the floor guarantees ≥ 2.2 m/s
+  on flat) rides the law's first decibel — run ≈ 2%, a whisper of a hum —
+  so the bed never claims a rider the sim is still moving, and never speaks
+  for one it has stopped.
+- **THE DOORS.** The bed is SUSTAINED, so it needs door laws the one-shots
+  never did. `rollFrame()` rides the RENDER frame, not the sim tick — pause
+  and replay both withhold sim ticks, and a sustained bed's doors must run
+  every frame the loop turns. Lifecycle: START once when the ride begins
+  (play/attract screen × `rollRuns(phase)`); HUSH — `setLoopNoise(0, 0)`,
+  graph kept alive — on pause, page-hidden and contract holds (a
+  stop/start cycle per pause would overlap two fading beds for a second);
+  STOP when the board stops riding (over/menu/replay/flight) or on unmount.
+  `onHide` hushes through the page-hide save path. The hush branch zeroes
+  the reported gain, so `rollProbe` tells the truth: what the mixer is
+  asked for NOW, not what the law last computed.
+- **HONESTY.** No new sim field — the voice reads only what the state
+  already exposes (speed, air, grind, `bailT` against the wreck clock,
+  attract). sim.js stays untouched: RUN_V 12, the state hash, the replay
+  wire, the pins — all frozen. The bed is single-slot in AudioController
+  and Grind City had no prior `startLoopNoise` user (Skyward is the only
+  other one, on another route) — no bed collision, no second graph. The
+  AudioContext stays suspended until the first gesture (App.jsx unlock);
+  `startLoopNoise` builds the graph anyway and resumes, and a rejected
+  pre-gesture `resume()` fires no page error — the browser leg proves zero
+  errors across the whole ride.
+- **Harness:** the slice-178 block runs the law module under test — eleven
+  laws: silence at rest (`rollVoice` at 0 and at the floor answer EXACT
+  zero), the monotone climb across the band (more speed never answers
+  quieter), the air duck, the grind lift WITH its cap, the tumble fade and
+  its pinned muffle, the attract half, the guards (a non-finite speed
+  answers 0, top speed clamps at ROLL_TOP), the lifecycle (`rollRuns` true
+  for play/tumble, false for menu/over) — plus the source/site pins: the
+  cabinet wiring (rollFrame on the render frame, hush and stop doors
+  present, the probe reporting the asked-for gain), the music anchors (the
+  ROLL_* constants exported under their names), and the sim discipline (no
+  new sim field, RUN_V 12). RULES grew `rollflat` (a flat law that ignores
+  speed) and `rollair` (the air duck inverted) — both mutants caught, one
+  red each. The #4173 import regex re-anchored to the chime pair: the
+  music import list grows per slice, the chime pair stays.
+- **Browser proof.** The seeded leg, 8/8: the attract bed alive at half
+  voice (gain 0.0054, cut ~450 — the demo's own crawl); the run starts;
+  speed speaks (10.5 m/s answers 0.0623 at 1363 Hz — loud and bright, the
+  law's own numbers); the air ducks mid-trick (0.0186 — ×0.3 of the roll);
+  THE STALL IS EXACT SILENCE (gain 0, cut parked at the ROLL_CUT_LO floor —
+  the sim's own speed-0 hold, the only honest standstill a browser leg can
+  reach); pause hushes the bed while the graph lives (gain 0, `on` still
+  true); resume returns the voice with the ride (0.0615); zero page errors
+  across the whole leg.
+
+**Honest gaps left.** The bed is single-slot: the grind lift and the
+attract half share one graph — a title needing two sustained beds at once
+would need an API extension (#3272's own ceiling), which this game does
+not. The voice reads ground speed, not wheel slip — a washout changes the
+bed's posture nowhere (slip is a balance and points phenomenon; the bed
+tracks what the wheels actually carry). The tumble scrape is a layer under
+the wreck's own one-shots, not a replacement for them. And the browser
+stall proof leans on the sim's own hold by necessity: a teleported rider's
+speed is transient (the cruise floor lifts it within ticks), so the floor
+law itself is proven in grindcheck against the pure module — the browser
+proves the wiring, the module proves the law.
