@@ -52,6 +52,20 @@ export const STRUGGLE_A = 0.003
 // a deep middle; a calm one still marks only its decimetre footprint.
 export const SPREAD_A = STRUGGLE_A / 2
 
+// #3941 slice 177 — THE BAND TRACKS THE FIGHT: the outer ring's rate. Slice
+// 176 gave the smear area but a FIXED width — the ±1 band was 0.3 m at every
+// fight. A hard fight rocks harder and further, so the band's own shape says:
+// a second ±2 ring appears ONLY past a fight of 50 and ramps from zero at that
+// gate to full SPREAD_B at fight 100 (the ramp is (fight−50)/50) — half of the
+// ±1 rate, so the ladder stays clean (heart : edge : feather = 4 : 2 : 1 at
+// fight 100). The
+// gate is the law's honesty: at fight 50 the outer band stamps NOTHING (rate
+// zero — no pop as the meter crosses 50), fight ≤ 50 leaves slice 176's band
+// BYTE-IDENTICAL, and the ramp is linear so a widening fight widens smoothly.
+// No wrap, no clamp — a ring past the rail's ends does not exist, same as the
+// ±1 band.
+export const SPREAD_B = STRUGGLE_A / 4
+
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {
     return Math.max(2, Math.ceil(railLen(rail) / POLISH_SEG) + 1)
@@ -170,6 +184,16 @@ export function polishFromEvents(p, events, board) {
     // rock), the origin's own law stands EXACTLY as slice 175 left it, and
     // the anchor is still never touched. Dead-steady (fight 0) and free plaza
     // steel (tell 0 at every tilt) leave the footprint alone.
+    // #3941 slice 177 — THE BAND TRACKS THE FIGHT: slice 176's own gap,
+    // closed. The smear was a fixed 0.3 m band — a bigger fight deepened its
+    // edges but never widened it. But the rock's amplitude IS the fight: a
+    // hard stall rocks further along the lip than a soft one, so the steel's
+    // memory of the rock grows with it. Past a fight of 50 the ±2 ring joins
+    // the band at SPREAD_B × ((fight−50)/50) — zero at the gate (no pop as
+    // the meter crosses 50), half of the ±1 rate at full tell (heart :
+    // edge : feather = 4 : 2 : 1). fight ≤ 50 leaves slice 176's band
+    // byte-identical; a ring past the rail's ends does not exist, same as the
+    // ±1 band. The law still never touches the anchor.
     const fri = board.stallRail
     const fight = Math.min(100, Math.max(0, board.struggle || 0))
     if (fri != null && Number.isInteger(fri) && p.alpha[fri] && fight > 0) {
@@ -179,6 +203,13 @@ export function polishFromEvents(p, events, board) {
         for (const d of [-1, 1]) {
             const k = fring + d
             if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }
+        }
+        if (fight > 50) {
+            const wide = SPREAD_B * ((fight - 50) / 50)
+            for (const d of [-2, 2]) {
+                const k = fring + d
+                if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, wide)) hit = true }
+            }
         }
     }
     return hit

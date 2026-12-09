@@ -10609,12 +10609,16 @@ path. Slice 176: the dot becomes a smear.
   accumulated stamps carry ~1e-7 of rounding, the one-pass checks take a
   float32-aware 1e-5 and the ratio reads at 1e-4.
 
-**Honest gaps left.** The smear is a FIXED three-ring / 0.3 m band: a
-bigger fight deepens the edges but never widens the band — the rock's
-amplitude does not reach the law (the sim exposes the lean, not the rock's
-travel; a wider band from a lean would paint a movement never measured).
-The texture route — shading noise along the strip, width earned by the
-fight — is the sharper next step for the mark's area, and stays open. The
+**Honest gaps left.** Slice 176 left the smear a FIXED three-ring / 0.3 m
+band: a bigger fight deepened the edges but never widened the band — the
+rock's amplitude did not reach the law. Slice 177 closed that gap (#5829):
+the width is now earned by the fight's OWN tell. The refusal here stands —
+the sim exposes the lean, not the rock's travel, and a wider band from a
+lean would paint a movement never measured — but the struggle byte is the
+sim's own measure of the fight, already fed to this very law, and slice 177
+widens the band from THAT, past a gate of 50. The texture route — per-ring
+alpha/grain, worn paint versus a stamped rectangle — is the sharper next
+step for the mark's area, and stays open. The
 tail-pose offset along the lip is still uncompensated (slice 175's named
 residual — the wear layer reads the same board point, its own reference).
 The side arc stays open with slice 174's measurement attached (`side` is
@@ -10626,5 +10630,100 @@ the law correctly never fires). Dead-steady seat (bal 0 → tell 0): 0.8 s
 of held freeze stamps NOTHING. Re-seated hot (bal 0.5 → tell 39): painted
 climbs to EXACTLY 3 — the origin plus both edges, the band's own 0.3 m —
 and max climbs while the hold stays hot (0.043 → 0.128, under
-`POLISH_SAT`). Real A pops the freeze: the mark STAYS (painted 3, max not
-one step back). A new line: the slate wipes to 0. Zero page errors.
+`POLISH_SAT`). Tell 39 sits under slice 177's gate, so this hot reading
+doubles as the gate law's page proof: the ±2 pair stays untouched. Real A
+pops the freeze: the mark STAYS (max not one step back). A new line: the
+slate wipes to 0. Zero page errors.
+
+## Slice 177 — THE BAND TRACKS THE FIGHT (#5829)
+
+Slice 176's own honest gap, the width half. The smear was a FIXED
+three-ring band: a bigger fight deepened the edges but never widened the
+band — the rock's amplitude did not reach the law. Slice 176 refused to
+invent the width: the sim exposes the lean, not the rock's travel, and a
+wider band from a lean would paint a movement never measured. Slice 177
+tracks the fight's OWN tell instead — the struggle byte, the sim's own
+measure of the fight, already fed to this very law. Past a gate of 50 the
+rock's amplitude has earned wider steel.
+
+- **THE LAW.** One gated ring pair inside `polish.js`'s fight law — THE
+  WIDTH LAW: `SPREAD_B = STRUGGLE_A / 4` (exactly half of `SPREAD_A`, a
+  quarter of the heart's rate — the 4:2:1 ladder heart : edge : feather,
+  the rock's own proportions, not a new knob); every held tick with
+  `fight > 50` stamps the ±2 rings at `SPREAD_B × ((fight − 50) / 50)` —
+  ZERO at the gate, a quarter-heart at fight 100, a continuous ramp, so
+  nothing pops as the meter crosses. The band grows 0.3 → 0.5 m (five
+  rings × `POLISH_SEG`): the smear's own 0.3 m core with a lighter feather
+  pair around it. The gate is the ramp's own zero — not a `max()` clamp: a
+  zero-rate stamp still reads as touched, and dead-steady (fight 0) and
+  soft fights (fight ≤ 50) stay BYTE-IDENTICAL to slice 176. The origin's
+  law and the ±1 smear stand untouched; no wrap, no clamp — a ring past the
+  rail's last ring is skipped, exactly as slice 176's edge law holds.
+- **HONESTY.** Same lip, three freezes: fought at tell 39 the mark is
+  slice 176's 0.3 m band (the gate holds); fought at tell 78 the mark is
+  the full 0.5 m band, feather live; steered to a dead standstill, the mark
+  is still just the decimetre footprint. The ramp reads the fight's OWN
+  tell — no new measurement, no new wire. The width is honest about depth
+  too: a real hold auto-pops at STALL_MAX_T's 4 s = 240 ticks, where a
+  fight-100 freeze leaves the feather pair at 0.18 — saturation needs 1200
+  ticks, so a real hold never burns THROUGH the outer band; the melt law
+  proves the feather's exact rate past the sim's own cap (700 × SPREAD_B =
+  0.525, still under POLISH_SAT).
+- **ZERO NEW WIRES.** The width rides the SAME fed byte slice 176 feeds
+  (`struggle: sim.stall ? sim.tell : 0` — the count still stands at 1).
+  `index.jsx` and `sim.js` are untouched: RUN_V 12, the state hash, the
+  replay wire, the `TELL_S` byte — all frozen. The sim never learns the
+  band has a second edge (no feather vocabulary in `sim.js`); `polish.js`
+  stays pure. The autopilot never stalls, so the attract and graded lines
+  are PROVABLY unchanged: the width is player-only, exactly like the fight
+  law itself.
+- **The pin grew up (again).** Slice 176's pins measured ±1; slice 177
+  grows the claim one ring further out: the melt law now pins the feather
+  pair at EXACTLY 700 × SPREAD_B, the smear law pins 60 × SPREAD_B on each
+  side ring beside 60 × SPREAD_A, and the edge law pins ring 2 at the
+  ramp's full rate with ring −2 skipped. The fight-20 batch proves the
+  gate: ±2 stays EXACTLY zero where the inner bands still burn. The
+  established pattern stands — 172 counted the feed line, 173 widened it,
+  175 widened it again, 176 gave the dot its area, 177 gives the area its
+  width.
+- **Harness:** the slice-177 block runs the law module under test — feather
+  rate (`SPREAD_B === SPREAD_A / 2 === STRUGGLE_A / 4`, the 4:2:1 ladder
+  itself), ramp law (a 60-tick hold at fight 60 adds EXACTLY
+  60 × SPREAD_B × 1/5 to EACH ring two out — the ramp foot — a twelfth of
+  the fight ring's own struggle burn over the same 60 ticks, so the 4:2:1
+  ladder holds at EVERY fight, and exactly FIVE rings are painted), gate
+  law (60 ticks at fight 50 stamp NOTHING in the ±2 pair — EXACTLY zero —
+  while the inner bands stand exactly where slice 176 left them; fight 51
+  opens the gate at the ramp foot, 60 × SPREAD_B × 0.02), and the cabinet
+  discipline (the feed text stands, RUN_V 12, no feather vocabulary in
+  `sim.js`, and the probe never grew — the browser leg proves the wiring
+  via painted 3 → 5; the width math is proven here). Three mutants:
+  `spreadouterflat` (paints the full feather rate the instant the gate
+  opens — the ramp law kills it), `spreadoutergate` (drops the gate — the
+  smear law's fight-20 pin kills it: a NEGATIVE alpha where the gate says
+  nothing), `spreadouterwrap` (wraps past the rail's ends — the edge law
+  kills it; at r0 = 0 the −2 key wraps to the last ring, painted 3 → 4) —
+  all three caught; slice 175's four and 176's five struggle/spread
+  mutants still die. Twelve on the board.
+- **Float32 honesty.** Same slate, same tolerance as slice 175/176: the
+  melt's 700 accumulated stamps carry ~2.7e-6 of rounding (measured),
+  inside the float32-aware 1e-5; the ratio and the ramp foot read at 1e-4.
+- **Browser proof.** `grindsmear` grows a FIVE-reading slate on one wiped
+  board: dead-steady seat (bal 0 → tell 0) stamps NOTHING (painted 0); hot
+  seat (bal 0.5 → tell 39) paints EXACTLY 3 — the gate holds, the hot
+  reading is the gate law's page proof; DEEP seat (bal 1.0 → tell 78)
+  paints FIVE — the feather pair joins live (painted 3 → 5, slice 177's
+  width on the page), max keeps climbing under POLISH_SAT; the pop leaves
+  painted 5, max not one step back; a new line wipes to 0. Zero page
+  errors.
+
+**Honest gaps left.** Slice 177 widened the band but the band is still
+STAMPED: the texture route — per-ring alpha/grain, worn paint versus a
+stamped rectangle — is #5829's sharper next step and stays open. The mark
+is still top-arc only; the side arc stays open with slice 174's
+measurement attached. The tail-pose offset along the lip is still
+uncompensated (slice 175's named residual). Pop and wipe are still
+instant — a fade or crumble on the pop remains open. And the width is
+proven by PROBE (painted 3 → 5), not pixels: the capture-diff leg —
+comparing ring brightness, hot tell versus dead-steady — is #5829's item
+and stays open.
