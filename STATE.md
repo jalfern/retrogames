@@ -1,65 +1,61 @@
-# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 169 "THE PARK IS YOURS" — #3941's finale rung, shipped)
+# STATE — Slot A — 2026-12-09 (GRIND CITY: slice 170 "THE PARK REMEMBERS" — per-run ground wear, shipped)
 
-## Slot A — slice 169 "THE PARK IS YOURS" (#3941 finale, shipped)
+## Slot A — slice 170 "THE PARK REMEMBERS" (#3941, shipped)
 
-**TARGET was #3941** (warden-assigned; the claim answered "already yours —
-resume it"). The previous session died after code-complete (checkpoint
-`d20654c`, gates green); this session resumed the corpse and closed the
-ladder's top: mutant sweep, browser proof 15/15, gates, PR #5695 →
-`04df1ae`, prod-verified (live GrindCity chunk `GrindCity-Dn_bSfy1.js`
-carries THE PARK IS YOURS + `data-q=ladder-done` + SIX RUNGS; LADDER
-COMPLETE is gone). **#3941 stays OPEN** (multi-stage flagship; do not close
-until Jon/warden says its last stage landed).
+**TARGET was #3941** (warden-assigned; resumed per the claim). This session
+shipped the #5668 item-2 gap: **the park now remembers the run**. Every grind,
+manual, hard landing, stall and bail paints a soft dark mark on the park's
+concrete — session-only, run-mode only, zero new sim state. PR #5704 →
+`f4dd859`, prod-verified (live bundle `index-MUzN5oUd.js`, deploy registered
+for `f4dd859`). **#3941 stays OPEN** (multi-stage flagship).
 
-**What the top rung got:** the stage store learns a wire-compatible `done`
-bit (legacy `{v:1, unlocked}` stores read false, junk refuses); the FIRST
-capstone crown flips + persists it and answers with a fanfare over the
-`chal:done` sting (the once-gate is `ladderDoneRef`, like `spotDone`'s —
-replays keep the sting, no re-cut); the over card's capstone clear becomes
-the finale line ("STAGE 6 CLEAR — THE PARK IS YOURS · EVERY RUNG CROWNED");
-the lobby wears ★ and the top rung's empty sub-hint speaks; the attract
-rotation gains the trophy line and SIX RUNGS replaces the stale THREE.
-Zero new sim state — RUN_V stays 12, the codec is storage, the finale is
-cabinet.
+### What shipped
 
-### The resume work (what this session proved)
+- **`src/games/GrindCity/wear.js`** (new, pure): all wear laws + constants
+  (grind R 0.45, manual R 0.6, line A 0.16, land V0/A/VA/VR, stall, bail,
+  SAT 1, SEG = MESH_STEP/2), `makeWear` / `wearReset` / `wearFromEvents`,
+  131×131 alpha grid, arm/disarm anchors. `seg` skips its start point (the
+  arming event stamps the anchor) so alpha is position-honest — no bright
+  endpoints. Only three import is the park grid's own stride.
+- **`art.js`**: `buildWearLayer(scene)` — duplicate of the ridden grid at
+  `parkHeight + WEAR_LIFT` (0.025), RGBA vertex colors, unlit transparent
+  `MeshBasicMaterial`, no depth write, polygon-offset, DoubleSide,
+  renderOrder 2; `refresh(w)` blits the law module's alphas.
+- **`index.jsx`**: layer built beside the ground marks; ONE feed call site
+  inside the `!attractMode && screen === 'play'` gate after `foldRecap`
+  (the rival-ghost discipline — attract, replays and the chase never write);
+  THREE wipes (`startGame` / `resumeInto` / DEV reset); `wearProbe` DEV hook
+  (painted count + max alpha).
+- **`scripts/grindcheck.mjs`**: 9 slice-170 laws + 4 mutants
+  (`wearthin`, `wearpaint`, `wearnoreset`, `wearjunk`) — ALL GREEN, all 4
+  mutants caught, each on its intended law.
 
-- **Mutant sweep** (targeted; CI `static` never runs `--mutate`, nightly
-  owns the full sweep): fin 1 red, store 1, stage 9, tour 11, ladder 1,
-  chal 2 — all caught. `grindcheck` ALL GREEN on the branch.
-- **Browser proof** (one-off, not committed, 15/15, zero page errors):
-  LEG A legacy store `{v:1,unlocked:5}` → no ★, rung 6 selectable, hint
-  silent; `teleport` drives a REAL `stage:5:clear` (chal=2 + spotDone →
-  cardLine closes on the next tick — the capstone proof's own gate path) →
-  finale line on the over card → store persists `{v:1,unlocked:5,done:true}`.
-  LEG B done store → lobby ★, top-rung hint speaks, trophy rides the
-  attract rotation, stale THREE RUNGS gone.
-  **Finding:** the FIRST LINE? coach card gates the hint (and the stage
-  sub-hints) until the hints ledger says `started` — the proof seeds
-  `grindcity.hints.v1` like any mid-ladder device. Not a bug; the card is
-  the lobby's first-run surface.
-- **Gates:** eslint clean on the changed files, lint:mario / lint:fps /
-  lint:ai 0 errors, `npm run build` green.
+### Proof
 
-### Polish pass filed (#5697)
+- Browser leg 4/4 PASS: attract paints nothing; `startGame` wipes; an ollie
+  landing paints (painted=4, max=0.162); a second line wipes. A/B captures:
+  six landings → painted=8, max=0.914, dark patch clearly visible.
+- eslint + lint:mario/fps/ai 0 errors; `npm run build` green.
+- Faithfulness call: one soft pass is faint by design — the SSX metaphor is
+  accumulation (hard landings and repeated lines read clearly; a fresh line
+  reads as a clean wipe). Constants stay tuned; no re-tune.
 
-Round 3, `feedback` + `lane:qa`: the finale has no face (no canvas-side
-ceremony — the crown is heard and read, never seen), the capstone's art /
-audio surface is the existing furniture, and the harness remainders stand
-(stagesc leg replays rungs 1-2 only; the planner witness proves rung 0
-only). #5668 round 2 closed with the streaks; this is the next round.
+### Coordination
+
+- Slot b (#5697, GrindCity finale face) ran parallel on #3941; this slice
+  merged first onto `origin/main` (`d5f4cba` was ultima4-only, no overlap),
+  so no rebase was needed. #3941 commented with the live URL; issue OPEN.
 
 ### What's playable now
 
-`/retrogames/grindcity` — crown THE FINAL CARD (rung 6, 70 s): flow ×2 →
-steel ×2 → the sentence, and the park answers. A complete ladder wears ★
-everywhere the ladder is worn, and the attract grows a trophy line.
+`/retrogames/grindcity` — grind a line twice and the concrete keeps the
+scars; land six times on one spot and the park shows a beaten patch; press
+start and the slate is clean.
 
 ### Next queued game
 
-Nothing new claimed. #3941 stays OPEN with `building,lane:games`. The qa
-lane owns #5697 (polish round 3), the speed-chip face (#5602/#5601) and the
-playtest backlog. Next forge target: warden assignment, else the feedback
+Nothing new claimed. #3941 stays OPEN with `building,lane:games`. Slot b owns
+#5697 (finale face). Next forge target: warden assignment, else the feedback
 ladder.
 
 ### Open questions (links only — #605)
@@ -69,8 +65,7 @@ ladder.
   AWAITING, default = keep the 70 s that ships)
 - [#5602](https://github.com/jalfern/retrogames/issues/5602) /
   [#5601](https://github.com/jalfern/retrogames/issues/5601) — speed chip
-  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10). Not
-  this slice's surface.
+  live readout vs event-only (lane:qa, AWAITING, deadline 2026-12-10).
 - [#5260](https://github.com/jalfern/retrogames/issues/5260) — next
   flagship title (shelf dry, AWAITING; default keeps the six flagships).
 
