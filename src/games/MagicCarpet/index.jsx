@@ -627,41 +627,110 @@ const MagicCarpetGame = () => {
             const flapL = Math.sin(gs.tick * 0.26) * flut
             const flapR = Math.sin(gs.tick * 0.26 + Math.PI) * flut
             const baseY = H - HUD_H
-            const yL = baseY - bk * 5
-            const yR = baseY + bk * 5
-            const yC = baseY - bk * 2.5
-            ctx.fillStyle = '#8a1f28'
-            ctx.beginPath()
-            ctx.moveTo(96 + sway, yL); ctx.lineTo(150 + sway, yC); ctx.lineTo(128 + sway + bk * 6, baseY - 16 + bob - stretch + flapL + squash); ctx.closePath(); ctx.fill()
-            ctx.beginPath()
-            ctx.moveTo(170 + sway, yC); ctx.lineTo(224 + sway, yR); ctx.lineTo(192 + sway + bk * 6, baseY - 16 + bob - stretch + flapR + squash); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = '#b8303c'
-            ctx.beginPath()
-            ctx.moveTo(104 + sway, yL + bk); ctx.lineTo(144 + sway, yC); ctx.lineTo(128 + sway + bk * 4, baseY - 11 + bob - stretch + flapL * 0.6 + squash); ctx.closePath(); ctx.fill()
-            ctx.beginPath()
-            ctx.moveTo(176 + sway, yC); ctx.lineTo(216 + sway, yR - bk); ctx.lineTo(192 + sway + bk * 4, baseY - 11 + bob - stretch + flapR * 0.6 + squash); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = '#d8a840'
-            for (let i = 0; i < 4; i++) {
-                ctx.fillRect(100 + i * 12 + sway, H - HUD_H - 2, 2, 2)
-                ctx.fillRect(178 + i * 12 + sway, H - HUD_H - 2, 2, 2)
+            // #5782: the carpet's front edge is ONE shallow curve from corner to
+            // corner over a BLUNT nose (a pointed ridge read as a tent; the old
+            // twin triangles read as two roofs). Bank lifts one corner and dips
+            // the other, flap ripples the edge, boost stretches the nose away.
+            // Sky-light on the far pile fading to hem shadow is what separates
+            // "carpet at a grazing angle" from a flat wall.
+            const noseY = baseY - 26 - stretch + bob * 0.5
+            const cLY = baseY - 9 - bk * 6 + flapL * 0.6
+            const cRY = baseY - 9 + bk * 6 + flapR * 0.6
+            const p0x = 14 + sway, p1x = 160 + sway, p2x = 306 + sway
+            const edge = (dy) => {
+                ctx.beginPath()
+                ctx.moveTo(p0x, cLY + dy)
+                ctx.quadraticCurveTo(70 + sway, baseY - 13 + dy - bk * 3, 132 + sway, noseY + 2 + dy + flapL * 0.4)
+                ctx.quadraticCurveTo(p1x, noseY - 3 + dy, 188 + sway, noseY + 2 + dy + flapL * 0.4)
+                ctx.quadraticCurveTo(250 + sway, baseY - 13 + dy + bk * 3, p2x, cRY + dy)
             }
-            const handY = (fl) => H - HUD_H - 2 + (fl > 0 ? -10 - fl : 0)
-            ctx.fillStyle = '#caa888'
-            ctx.fillRect(118 + sway, handY(flashL), 7, 8)
-            ctx.fillRect(196 + sway, handY(flashR), 7, 8)
+            ctx.beginPath()
+            edge(0)
+            ctx.lineTo(p2x, baseY); ctx.lineTo(p0x, baseY); ctx.closePath()
+            const field = ctx.createLinearGradient(0, noseY - 2, 0, baseY)
+            field.addColorStop(0, '#9c2733')
+            field.addColorStop(0.45, '#8a1f28')
+            field.addColorStop(1, '#571219')
+            ctx.fillStyle = field
+            ctx.fill()
+            // weave: two threads inside the field, fainter than the hem shadow
+            ctx.strokeStyle = 'rgba(46, 8, 14, 0.4)'
+            ctx.lineWidth = 1
+            edge(4); ctx.stroke()
+            ctx.strokeStyle = 'rgba(20, 4, 8, 0.35)'
+            edge(9); ctx.stroke()
+            // centre medallion: a gold diamond motif breaks the flat field
+            ctx.strokeStyle = 'rgba(216, 168, 64, 0.7)'
+            ctx.beginPath()
+            ctx.moveTo(160 + sway, baseY - 17)
+            ctx.lineTo(169 + sway, baseY - 12)
+            ctx.lineTo(160 + sway, baseY - 7)
+            ctx.lineTo(151 + sway, baseY - 12)
+            ctx.closePath()
+            ctx.stroke()
+            // trim: gold band along the edge with a light thread on its crest
+            ctx.strokeStyle = '#d8a840'
+            ctx.lineWidth = 2
+            edge(0); ctx.stroke()
+            ctx.strokeStyle = '#f2d489'
+            ctx.lineWidth = 0.8
+            edge(-1); ctx.stroke()
+            // fringe: tassels hang BELOW the leading edge over the field (past
+            // it they read as spikes), swaying with the flap. y comes from the
+            // parabola through (p0,cL)-(p1,nose)-(p2,cR).
+            const arcY = (x) => {
+                const u = (x - p0x) / (p2x - p0x)
+                const l0 = (u - 0.5) * (u - 1) / 0.5
+                const l1 = u * (u - 1) / -0.25
+                const l2 = u * (u - 0.5) / 0.5
+                return cLY * l0 + noseY * l1 + cRY * l2
+            }
+            ctx.fillStyle = '#c99a38'
+            for (let x = p0x + 16; x < p2x - 10; x += 22) {
+                const w = Math.sin(gs.tick * 0.26 + x * 0.11) * 0.8
+                ctx.fillRect(x + w, arcY(x) + 2, 1, 4)
+            }
+            // hands gripping the side of the pile: fingers curl OVER the gold
+            // trim, forearm widens toward the hem so it reads as reaching from
+            // the rider (a uniform column mid-field read as a planted post).
+            const handY = (fl) => baseY - 19 + (fl > 0 ? -4 - fl : 0)
+            const hand = (hx, fl) => {
+                const hy = handY(fl)
+                const hxx = hx + sway
+                ctx.fillStyle = '#43307a'
+                ctx.beginPath()
+                ctx.moveTo(hxx + 3, hy + 6)
+                ctx.lineTo(hxx + 13, hy + 6)
+                ctx.lineTo(hxx + 16, baseY)
+                ctx.lineTo(hxx, baseY)
+                ctx.closePath()
+                ctx.fill()
+                ctx.fillStyle = '#d8a840'
+                ctx.fillRect(hxx + 2, hy + 5, 12, 2)
+                ctx.fillStyle = '#caa888'
+                ctx.fillRect(hxx + 2, hy, 12, 5)
+                ctx.fillStyle = 'rgba(90, 55, 40, 0.5)'
+                ctx.fillRect(hxx + 6, hy + 1, 1, 3)
+                ctx.fillRect(hxx + 9, hy + 1, 1, 3)
+                ctx.fillStyle = 'rgba(90, 55, 40, 0.55)'
+                ctx.fillRect(hxx + 2, hy + 4, 12, 1)
+                return [hxx + 8, hy]
+            }
+            const [lhx, lhy] = hand(52, flashL)
+            const [rhx, rhy] = hand(240, flashR)
             const orbL = gs.hands.L ? SPELL_COLORS[gs.hands.L] : null
             const orbR = gs.hands.R ? SPELL_COLORS[gs.hands.R] : null
-            if (flashL > 0 && orbL) { ctx.fillStyle = orbL; ctx.beginPath(); ctx.arc(121 + sway, handY(flashL) - 3, 3.4, 0, Math.PI * 2); ctx.fill() }
-            if (flashR > 0 && orbR) { ctx.fillStyle = orbR; ctx.beginPath(); ctx.arc(199 + sway, handY(flashR) - 3, 3.4, 0, Math.PI * 2); ctx.fill() }
+            if (flashL > 0 && orbL) { ctx.fillStyle = orbL; ctx.beginPath(); ctx.arc(lhx, lhy - 2, 3.4, 0, Math.PI * 2); ctx.fill() }
+            if (flashR > 0 && orbR) { ctx.fillStyle = orbR; ctx.beginPath(); ctx.arc(rhx, rhy - 2, 3.4, 0, Math.PI * 2); ctx.fill() }
             const orbReady = (id, cool) => id && cool <= 0 && gs.mana >= (spellById(id)?.cost ?? 99)
             if (!(flashL > 0) && orbReady(gs.hands.L, gs.coolL)) {
                 ctx.globalAlpha = (0.4 + Math.sin(gs.tick * 0.15) * 0.12) * VA
-                ctx.fillStyle = orbL; ctx.beginPath(); ctx.arc(121 + sway, handY(0) - 3, 2.4, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = orbL; ctx.beginPath(); ctx.arc(lhx, lhy - 2, 2.4, 0, Math.PI * 2); ctx.fill()
                 ctx.globalAlpha = VA
             }
             if (!(flashR > 0) && orbReady(gs.hands.R, gs.coolR)) {
                 ctx.globalAlpha = (0.4 + Math.sin(gs.tick * 0.15 + 2) * 0.12) * VA
-                ctx.fillStyle = orbR; ctx.beginPath(); ctx.arc(199 + sway, handY(0) - 3, 2.4, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = orbR; ctx.beginPath(); ctx.arc(rhx, rhy - 2, 2.4, 0, Math.PI * 2); ctx.fill()
                 ctx.globalAlpha = VA
             }
             if (gs.heldEnt) {
