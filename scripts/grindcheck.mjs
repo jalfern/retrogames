@@ -18263,6 +18263,70 @@ const WORDS62 = {
         && n164(cabMut164, '#6bff5e') === 1)
 }
 
+// ── slice 165 — THE HUD STEPS OFF THE WOOD (#3941) ────────────────────────
+// The defect class #5160 fixed for Boulder Dash, live in the flagship: the
+// stage is `fixed inset-0`, so at ≥1200px GameChrome's woodgrain side boards
+// (z-[45], RAIL_W 124px) sat ON TOP of the canvas's outer wall columns AND of
+// every edge-pinned chip — the right column read `STA…` under the wood and the
+// left column under its board. And at EVERY width the chrome's top-right stack
+// (PAUSE 0.75rem, PADS 2.75rem, fixed, z-[60]) owned the band where the right
+// column's top-2/top-10/top-[4.4rem] chips live, with ARCADE/FEEDBACK owning
+// the same band on the left; on touch phones (#885) the site mark joins the
+// top-CENTRE band under the run clock. The slice is pure geometry: the stage
+// root insets past the boards with the published `--rail-w` (the
+// SSX/Contra/BoulderDash move — every absolute chip inside follows for free),
+// both edge columns yield the chrome band below the rail line and take the
+// tight band back at min-[1200px] (the same line RAIL_MQ publishes on), and
+// the clock yields the mark band on pointer-coarse ≤480px phones. sim.js stays
+// byte-identical: geometry is the cabinet's alone. The live proof is a one-off
+// (chip geometry has no QA pin — slice-162/163 law): 36 geometry checks across
+// 1280×720, 1920×1080, 900×700 and 390×844+touch — canvas and all six chips
+// between the boards at the wide pair, all six below the chrome stack at the
+// narrow pair, clock below the mark band, zero page errors. ──
+{
+    const simRaw165 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw165 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const chromeRaw165 = readFileSync(new URL('../src/components/GameChrome.jsx', import.meta.url), 'utf8')
+    const railMq = +(/const RAIL_MQ = '\(min-width: (\d+)px\)\'/.exec(chromeRaw165) || [])[1]
+    const stage165 = '<div className="fixed inset-0 flex items-center justify-center bg-black" ref={stageRef} style={{ left: \'var(--rail-w, 0px)\', right: \'var(--rail-w, 0px)\' }}>'
+    const cabMut165 = MUT === 'railignore'
+        ? cabRaw165.replace(stage165, () => '<div className="fixed inset-0 flex items-center justify-center bg-black" ref={stageRef}>')
+        : MUT === 'railhalf'
+            ? cabRaw165.replace(stage165, () => '<div className="fixed inset-0 flex items-center justify-center bg-black" ref={stageRef} style={{ left: \'var(--rail-w, 0px)\' }}>')
+            : MUT === 'chromeclip'
+                ? cabRaw165.replace('right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2', () => 'right-3 top-2')
+                : MUT === 'leftrail'
+                    ? cabRaw165.replace('left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16', () => 'left-3 top-16')
+                    : MUT === 'clockloud'
+                        ? cabRaw165.replace('[@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]', () => '')
+                        : cabRaw165
+    const n165 = (s, x) => s.split(x).length - 1
+    const chip164Line165 = "if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \\u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \\u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''"
+
+    ok('#3941 slice 165 source and site — THE HUD STEPS OFF THE WOOD (#5160 doctrine, the flagship\'s own late copy): the stage root — `fixed inset-0`, so it escapes every ancestor box — pins BOTH edges to the width the shell publishes (`left: \'var(--rail-w, 0px)\'` and `right: \'var(--rail-w, 0px)\'` on the ONE stage div that carries `ref={stageRef}`, once each: the boards\' wood stops eating the canvas\'s outer wall columns and every absolute chip inside (right-3 / left-3) follows the inset for free). The right column yields the chrome band below the rail line and takes the tight band back ON the rail line: stage/chal/spot chips each carry their dropped top (4.75/6.75/8.625rem + the safe-area inset, the sibling-game pill band Asteroids/Joust/QBert use — PAUSE ends at ~2.75rem + button height) beside the `min-[<RAIL_MQ>px]:` restore to top-2/top-10/top-[4.4rem], once each — the restore line is RAIL_MQ\'s own number read from GameChrome, not a hand-mirrored constant. The left column does the same for ARCADE/FEEDBACK (simmer 4.75, speed-play 6.25, letters 8.25rem, each beside its min-[1200px] restore), and the run clock yields the #885 top-centre mark band on pointer-coarse ≤480px phones (one arbitrary media variant, the mark\'s own MQ)',
+        n165(cabMut165, stage165) === 1
+        && n165(cabMut165, 'right-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2') === 1
+        && n165(cabMut165, 'right-3 top-[calc(6.75rem+var(--sat,0px))] min-[1200px]:top-10') === 1
+        && n165(cabMut165, 'right-3 top-[calc(8.625rem+var(--sat,0px))] min-[1200px]:top-[4.4rem]') === 1
+        && n165(cabMut165, 'left-3 top-[calc(4.75rem+var(--sat,0px))] min-[1200px]:top-2') === 1
+        && n165(cabMut165, 'left-3 top-[calc(6.25rem+var(--sat,0px))] min-[1200px]:top-8') === 1
+        && n165(cabMut165, 'left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16') === 1
+        && n165(cabMut165, '[@media(pointer:coarse)_and_(max-width:480px)]:top-[calc(3.5rem+var(--sat,0px))]') === 1
+        && railMq === 1200
+        && n165(cabMut165, 'min-[1200px]:') === 6)
+
+    ok('#3941 slice 165 presentation by construction — geometry is the cabinet\'s alone: sim.js carries no rail/geometry byte (no `--rail-w`, no `rail` style write — the sim keeps owning the world, the cabinet owns the frame), the chips keep their ONE data-q each (the pins above are the only surfaces slice 162/163/153/158 name), RUN_V stays 12 (a geometry slice adds no sim state the hash could see), the money chip line and the fraction declaration stay byte-identical (slice-164\'s pins still read — the seat rides inside the fraction, never on a moved surface), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide',
+        !/--rail-w/.test(simRaw165)
+        && n165(cabMut165, 'data-q="stage-chip"') === 1
+        && n165(cabMut165, 'data-q="chal-chip"') === 1
+        && n165(cabMut165, 'data-q="spot-chip"') === 1
+        && n165(cabMut165, 'data-q="simmer-chip"') === 1
+        && n165(cabMut165, 'ref={hud.speedPlay} data-q="speed-play"') === 1
+        && n165(cabMut165, chip164Line165) === 1
+        && RUN_V === 12
+        && n165(cabMut165, '#6bff5e') === 1)
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
