@@ -613,9 +613,14 @@ export default function GravelYard() {
                 for (let x = 0; x < GRID_W; x++) {
                     const k = cellKind(x, y)
                     const [px, py] = cellPx(x, y)
-                    if (k === 'fence') ctx.drawImage(S.fence, px, py)
+                    if (k === 'fence') {
+                        // dock gap: the row-8 fence at the trailer's columns is
+                        // open — the trailer parks across it, never clipped by rails
+                        if (y === 8 && x >= 14 && x <= 15) ctx.drawImage(S.dirt[(x + y) % 2], px, py)
+                        else ctx.drawImage(S.fence, px, py)
+                    }
                     else if (k === 'board') ctx.drawImage(S.board, px, py)
-                    else if (k === 'dock') ctx.drawImage(S.trailer, px, py) // parked across the fence gap
+                    else if (k === 'dock') ctx.drawImage(S.dirt[(x + y) % 2], px, py) // trailer drawn below, on top of the gap
                     else if (k === 'bay') {
                         const grade = x === BAY.coarse[0] && y === BAY.coarse[1] ? 'coarse' : 'fines'
                         ctx.drawImage(S.bay[grade][Math.min(BAY_CAP, g.bays[grade])], px, py)
@@ -649,6 +654,10 @@ export default function GravelYard() {
             ctx.fillStyle = 'rgba(236,209,152,0.10)'
             ctx.fillRect(laneX + 5, WORLD_Y + 3 * TILE, 1, 5 * TILE)
             ctx.fillRect(laneX + 18, WORLD_Y + 3 * TILE, 1, 5 * TILE)
+
+            // customer trailer parked across the row-8 fence gap — drawn on
+            // top of the ground so no fence post or rail can slice it
+            ctx.drawImage(S.trailer, WORLD_X + 14 * TILE, WORLD_Y + 7 * TILE)
 
             // the plant shudders while running
             const plantX = WORLD_X + 7 * TILE
