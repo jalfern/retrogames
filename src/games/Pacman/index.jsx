@@ -732,7 +732,8 @@ const PacmanGame = () => {
                         ctx.arc(x + CELL_SIZE / 2, y + CELL_SIZE / 2, 1.7, 0, Math.PI * 2)
                         ctx.fill()
                     } else if (map[r][c] === 3) {
-                        if (Date.now() % 400 < 200) {
+                        // #5678: blink rides tickN — 12t on/off ≈ old 400ms.
+                        if (Math.floor(tickN / 12) % 2 === 0) {
                             ctx.fillStyle = '#ffd2b0'
                             ctx.beginPath()
                             ctx.arc(x + CELL_SIZE / 2, y + CELL_SIZE / 2, 5, 0, Math.PI * 2)
@@ -758,7 +759,10 @@ const PacmanGame = () => {
             const py = (pacman.y + pacman.dir.y * pacman.progress) * CELL_SIZE + CELL_SIZE / 2
             ctx.fillStyle = '#ffff00'
             ctx.beginPath()
-            const mouthOpen = 0.2 * Math.sin(Date.now() / 50) + 0.2
+            // #5678 (art pass): the chomp rides the world clock too — tickN/3
+            // keeps the old ≈50ms period (a ≈315ms cycle), and with the blink
+            // above this leaves no wall-clock animation in the draw pass.
+            const mouthOpen = 0.2 * Math.sin(tickN / 3) + 0.2
             let angle = 0
             if (pacman.dir.x === 1) angle = 0
             if (pacman.dir.x === -1) angle = Math.PI
