@@ -7,10 +7,11 @@
 //
 // The laws live HERE, not in the sim or the cabinet: the sim keeps owning the
 // world (no polish byte in sim.js — RUN_V stays 12), the cabinet only feeds
-// this module the tick's fresh events plus the board state (one new byte:
-// `rail`, the sim's OWN latch index sim.grind.ri), and blits the result. The
-// strips themselves (art.buildPolishLayers) hug each cylinder's surface —
-// painted == ridden, the #638 lesson one layer up, on the steel this time.
+// this module the tick's fresh events plus the board state (`rail`, the sim's
+// OWN latch index sim.grind.ri; and beside it `stallRail`, the sim's OWN hold
+// index sim.stall.ri — #3941 slice 173), and blits the result. The strips
+// themselves (art.buildPolishLayers) hug each cylinder's surface — painted ==
+// ridden, the #638 lesson one layer up, on the steel this time.
 //
 // State: one Float32Array of alpha per RAILS entry, a ring per POLISH_SEG of
 // rail length, plus the line anchor (last grind rail + ring) so a line paints
@@ -57,14 +58,18 @@ function stampRing(p, ri, ring, a) {
 }
 
 // The feed: this tick's fresh sim events + the board's own state
-// {x, z, rail} — `rail` is the ri the board is grinding THIS tick (null
-// otherwise). Returns true when the steel changed (the cabinet blits only
-// then — idle ticks cost nothing). The line law reads the BOARD (grind is a
-// per-tick fact); the events arm and disarm the anchor. The start ring is
-// SKIPPED by the segment law — it was stamped where it armed (grind:start) —
-// so every ring of a line takes exactly one stamp per pass: position-honest
-// alpha, no bright endpoints, and a stale anchor on another rail can only
-// re-anchor, never paint a jump between disconnected states.
+// {x, z, rail, stallRail} — `rail` is the ri the board is grinding THIS tick
+// (null otherwise); `stallRail` is the ri the board's tail is HOLDING on a
+// coping stall (null otherwise — #3941 slice 173). Returns true when the
+// steel changed (the cabinet blits only then — idle ticks cost nothing). The
+// line law reads the BOARD (grind is a per-tick fact); the events arm and
+// disarm the anchor. The start ring is SKIPPED by the segment law — it was
+// stamped where it armed (grind:start) — so every ring of a line takes exactly
+// one stamp per pass: position-honest alpha, no bright endpoints, and a stale
+// anchor on another rail can only re-anchor, never paint a jump between
+// disconnected states. A stall is a hold, not a line: its law stamps the ring
+// under the tail and NEVER touches the anchor — the feed keeps `rail`
+// grind-only, so a stale anchor can never paint across the lip snap.
 export function polishFromEvents(p, events, board) {
     let hit = false
     // ── the line law ──
@@ -87,6 +92,24 @@ export function polishFromEvents(p, events, board) {
                 const ring = polishRing(RAILS[ri], board.x, board.z)
                 if (stampRing(p, ri, ring, POLISH_A)) hit = true
                 p.last = { ri, ring }
+            }
+        } else if (e === 'stall') {
+            // #3941 slice 173 — THE LIP REMEMBERS THE TAIL: a held stall stamps
+            // the ring under the board — the sim pins s.x/s.z to the lip point
+            // for the whole hold, so the stamp IS the hold's own footprint, at
+            // the module's ring resolution and the SAME railClosest projection
+            // as everything else (painted == ridden). The stall never touches
+            // the line anchor (the feed's `rail` stays grind-only): a held lip
+            // is not a passing line, and a stale anchor can never paint a jump
+            // across the lip snap — the #638 lesson held by construction. ENTRY
+            // ONLY: held ticks fire no event, so one stall = exactly one
+            // POLISH_A; repeated stalls on the same lip saturate at POLISH_SAT
+            // exactly as grinds do. The stamp lives in the SAME per-rail alpha
+            // array — polishReset wipes it with the rest of the run.
+            const sri = board.stallRail
+            if (sri != null && Number.isInteger(sri) && p.alpha[sri]) {
+                const ring = polishRing(RAILS[sri], board.x, board.z)
+                if (stampRing(p, sri, ring, POLISH_A)) hit = true
             }
         } else if (e === 'grind:end') p.last = null   // disarm
     }
