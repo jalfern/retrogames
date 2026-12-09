@@ -289,17 +289,22 @@ function fromMap(map, pal) {
 }
 
 // the gold: the original's nugget — a bright lump that blinks, not a chest.
-// g=body, G=sparkle, f=base. Two blink shades — BOTH pass lodeplay's
-// warm-yellow pixel test (r>150, g>110, b<140).
+// g=body, H=highlight crown (light from the top-left), D=shadowed lower-right
+// facet, G=sparkle, f=base. Same #5209 doctrine as the kits: the silhouette
+// is untouched — every '.' and every body pixel stays exactly where the flat
+// map had it, only the tone per pixel changes. Two blink shades; every body
+// and shadow tone stays inside lodeplay's warm-yellow window (r>150,
+// g>110, b<140) so the pixel grader reads gold in EITHER phase — the bright
+// frame's H/G are the white-hot exception, as the old sparkles always were.
 const NUGGET = [
     '.....gggggg.....',
-    '...gggggggggg...',
-    '..gggggggggggg..',
-    '.gggggggggggggg.',
-    '.ggGgggggggggGg.',
-    '.gggggggggggggg.',
-    '.gggggggggggggg.',
-    '.gggggggggggggg.',
+    '...HHHggggggg...',
+    '..HHHggggggggg..',
+    '.HHHggggggggDDD.',
+    '.ggGgggggggggGD.',
+    '.gggggggggggDDD.',
+    '.gggggggggggDDD.',
+    '.gggggggggDDDDD.',
     '..ffffffffffff..',
 ]
 
@@ -507,8 +512,10 @@ export function buildArt() {
     const ghost = frames(RUNNER, PALETTES.ghost)
     const art = {
         runner, guard, guard2, ghost,
-        gold: [nugget({ g: '#ffd23e', G: '#fff6c8', f: '#8a6a1c' }),
-            nugget({ g: '#b8922e', G: '#d8bc6e', f: '#6e5213' })],
+        // #5754: faceted nugget — H crown, D lower-right facet, per blink phase;
+        // body + shadow stay in the warm-yellow window in both phases
+        gold: [nugget({ g: '#ffd23e', H: '#ffec9e', D: '#e0a428', G: '#fff6c8', f: '#8a6a1c' }),
+            nugget({ g: '#b8922e', H: '#c9a83e', D: '#9a7820', G: '#d8bc6e', f: '#6e5213' })],
         brick: brickTile(SHADES[0]),
         bricks: SHADES.map((s) => brickTile(s)),   // one tile per stratum: deeper reads darker/coarser
         solid: solidTile(),
