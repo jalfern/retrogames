@@ -289,24 +289,39 @@ const ArenaArcheryGame = () => {
                     const r = hash2(x, y)
                     // four stone tones, lifted a step so ledges separate
                     // from the night sky behind them
-                    bgx.fillStyle = r < 0.28 ? '#3c4459' : r < 0.55 ? '#434d65' : r < 0.8 ? '#4a556e' : '#414a61'
+                    bgx.fillStyle = r < 0.28 ? '#3a4257' : r < 0.55 ? '#444e68' : r < 0.8 ? '#4c5772' : '#404962'
                     bgx.fillRect(px, py, CW, CW)
+                    // #5797 art pass — masonry, not flat fills (ART.md bar 3):
+                    // two 12 px brick courses per block, a recessed mortar line
+                    // between them with a catch-light under it, and a
+                    // half-brick-offset vertical joint per course. Courses
+                    // align across every cell so the wall reads as one laid
+                    // mass; joints offset by course parity so the bond runs,
+                    // and every offset is hashed off the course index —
+                    // deterministic, never crawling. Mortar is texture: the
+                    // air-boundary bevels below stay the only light and shade
+                    // (#4362's law).
+                    const course = y * 2
+                    bgx.fillStyle = 'rgba(12, 15, 26, 0.42)'
+                    bgx.fillRect(px, py + 11, CW, 1)
+                    bgx.fillRect(px, py + 23, CW, 1)
+                    const jo = course % 2 ? 20 : 8
+                    bgx.fillRect(px + jo, py, 1, 11)
+                    bgx.fillRect(px + (jo === 8 ? 20 : 8), py + 12, 1, 12)
+                    bgx.fillStyle = 'rgba(150, 165, 200, 0.08)'
+                    bgx.fillRect(px, py, CW, 1)
+                    bgx.fillRect(px, py + 12, CW, 1)
                     if (r < 0.5) {
                         // dark speckle, seeded — grain, never random
-                        bgx.fillStyle = 'rgba(0,0,0,0.28)'
+                        bgx.fillStyle = 'rgba(0,0,0,0.30)'
                         bgx.fillRect(px + 3 + ((r * 60) | 0) % (CW - 6), py + 3 + ((r * 93) | 0) % (CW - 6), 2, 1)
-                        bgx.fillStyle = 'rgba(0,0,0,0.20)'
+                        bgx.fillStyle = 'rgba(0,0,0,0.22)'
                         bgx.fillRect(px + 2 + ((r * 137) | 0) % (CW - 4), py + 6 + ((r * 179) | 0) % (CW - 8), 1, 2)
                     }
                     if (r > 0.33) {
                         // a single warm fleck
                         bgx.fillStyle = 'rgba(255, 214, 130, 0.10)'
                         bgx.fillRect(px + 2 + ((r * 47) | 0) % (CW - 5), py + 2 + ((r * 71) | 0) % (CW - 5), 1, 2)
-                    }
-                    if (r > 0.55 && r < 0.8) {
-                        // a mortar seam through the middle of some blocks
-                        bgx.fillStyle = 'rgba(10, 13, 24, 0.35)'
-                        bgx.fillRect(px + 1, py + (CW >> 1), CW - 2, 1)
                     }
                     // boundary bevels — cap where light falls, shade under
                     if (!solidAt(x, y - 1)) {
