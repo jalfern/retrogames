@@ -184,6 +184,20 @@ to clear, it is unclassic and lodecheck's winnability gate fails it.
   (Harness lesson: rects arriving with `left/top/right/bottom` must not be
   re-derived from `cx/cy` — the NaN silently failed every separation branch.)
 
+## Impact shake (#5711 art pass)
+
+- **The thud you feel** — ART.md bar 5's one missing element was screen shake
+  on impact. A pit landing (`fallInto`, mag 2) and a buried guard
+  (`guardBuried`, mag 3) now kick the whole world layer a couple of px for
+  300 ms: linear decay, the wobble from a fixed nine-step sequence indexed by
+  age (no `Math.random` — the same kick every run), and the exposed strip
+  painted in the vault's own navy. Paint-only: the sim, tick counter, event
+  log and replay hashes never see it, and it resets with the other cosmetics
+  on vault change and game over. The death card paints OUTSIDE the shake —
+  the card is the machine, not the world (lodeplay 6d grades it pixel-exact)
+  — and the attract demo stays still (`demoEvents` does not arm it), so the
+  marquee's graded chrome never moves.
+
 ## WATCH (#1637 batch 5)
 
 Y seats `planStep(gs)` at the same `CFG.moveEvery` phase the held-key stack
