@@ -92,16 +92,31 @@ function build() {
         cabinet(g)
     }
 
-    // --- counter: wood top, chrome edge, sneeze guard ------------------
+    // --- counter: wood slab with grain bands, lip shadow and chrome foot --
+    // Grain runs full-width (one band per 24px tile, staggered by the same
+    // fixed seed as the floor), so the whole run reads as one polished wood
+    // counter, not a flat stripe. The chrome foot stays the only metal.
     S.counter = mk(TILE, TILE)[0]
     {
         const g = S.counter.getContext('2d')
         g.fillStyle = PAL.wood; g.fillRect(0, 0, TILE, TILE)
-        g.fillStyle = PAL.woodHi; g.fillRect(0, 0, TILE, 5)
-        g.fillStyle = PAL.chrome; g.fillRect(0, 0, TILE, 2)
-        g.fillStyle = PAL.woodLo; g.fillRect(0, 6, TILE, 1)
-        for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect((k * 7 + 2) % TILE, 8 + k * 3, 5, 1) }
-        g.fillStyle = PAL.chromeLo; g.fillRect(0, TILE - 2, TILE, 2)
+        g.fillStyle = PAL.woodHi; g.fillRect(0, 2, TILE, 4) // highlight band under the lip
+        g.fillStyle = PAL.chrome; g.fillRect(0, 0, TILE, 2) // chrome lip
+        g.fillStyle = PAL.woodLo; g.fillRect(0, 6, TILE, 1) // lip shadow
+        // full-width grain bands: dark streaks with a light fleck in each,
+        // staggered so adjacent tiles don't align into a drum line
+        const bands = [
+            [9, 2, 0.16], [13, 1, 0.12], [17, 2, 0.18], [21, 1, 0.10],
+        ]
+        for (const [y, h, a] of bands) {
+            g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y, TILE, h)
+        }
+        g.fillStyle = 'rgba(180,120,62,0.5)'
+        g.fillRect(2, 9, 7, 1); g.fillRect(13, 17, 6, 1) // light flecks against the bands
+        // bolts along the foot, set in from the chrome edge
+        g.fillStyle = 'rgba(0,0,0,0.30)'
+        g.fillRect(2, TILE - 4, 2, 1); g.fillRect(TILE / 2 - 1, TILE - 4, 2, 1); g.fillRect(TILE - 4, TILE - 4, 2, 1)
+        g.fillStyle = PAL.chromeLo; g.fillRect(0, TILE - 2, TILE, 2) // chrome foot
     }
 
     // --- station: walk-in cooler (two tiles wide) -----------------------
