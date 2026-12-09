@@ -77,11 +77,12 @@ None filed this session. Pre-existing AWAITING (unchanged, links only):
    lane radar; precedent adds `lane:qa`.
 
 ## Repo state at exit
-Lane worktree (`~/Dev/retrogames-forge-citysketch-npr`) detached at
-`origin/main` (98dfa63 at exit; clean); `forge/citysketch-npr` deleted
-remote + local; PR #5844 squash-merged via `scripts/forge-merge.sh`,
-cleanup complete (mergeclean: remote branch gone, lane re-detached,
-stray main swept). Main checkout detached at `origin/main` with this
+Lane worktree (`~/Dev/retrogames-forge-citysketch-npr`) **removed** by
+mergeclean (gone from `git worktree list`); `forge/citysketch-npr`
+deleted remote + local; PR #5844 squash-merged via
+`scripts/forge-merge.sh`, cleanup complete (mergeclean: remote branch
+gone, stray main swept). Next demo lane re-creates its worktree from
+`origin/main` per the claim. Main checkout detached at `origin/main` with this
 STATE commit per step 9 (a demo merged this session — precedent
 `9dcdfb2`). Dev server stopped via `scripts/devstop.sh` (port 5178);
 no live corpse; `halt` issues: none. STATE.md parked to the slot path
