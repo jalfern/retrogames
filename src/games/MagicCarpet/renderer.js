@@ -504,6 +504,15 @@ void main(){
         (r0 - vnoise((vWorld.xz + epsB.xy) * 1.1 + 7.7)) * 0.12,
         0.0,
         (r0 - vnoise((vWorld.xz + epsB.yx) * 1.1 + 7.7)) * 0.12) * rfade * exp(-vDist * 0.015);
+    // ART pass (#5783 gap #1): a third octave on a SLOW fade. The two above
+    // die past ~100u (rfade exp(-vDist*0.0045/0.015)), so mid-distance slopes
+    // — the hills a flight actually looks at — catch no light and read flat
+    // under a low sun. This one rides 40-200u and hands the horizon back.
+    r0 = vnoise(vWorld.xz * 0.55 + 3.1);
+    bend += vec3(
+        (r0 - vnoise((vWorld.xz + vec2(1.2, 0.0)) * 0.55 + 3.1)) * 0.5,
+        0.0,
+        (r0 - vnoise((vWorld.xz + vec2(0.0, 1.2)) * 0.55 + 3.1)) * 0.5) * exp(-vDist * 0.0028);
     nrm = normalize(nrm + bend);
     float diff = max(dot(nrm, uSunDir), 0.0) * 0.72 + 0.34;
     float grain = fbm3(vWorld.xz * 0.35);
@@ -524,7 +533,21 @@ void main(){
     vec3 land = mix(uSand, mix(uGrassA, uGrassB, clamp(grain + (blotch - 0.5) * 0.55, 0.0, 1.0)), grassT);
     land = mix(land, uRock * (0.78 + 0.44 * grain), max(rockT, smoothstep(0.24, 0.5, slope)));
     land = mix(land, uSnow, snowT);
+    // ART pass (#5783 gap #1): mid-distance surface detail in the albedo.
+    // #5068's grain and fine octave fade out past ~60-100u, so at flight
+    // distance the hills read as smooth plastic and a near cliff face is a
+    // flat wedge. Two world-stable terms (seeded from vWorld + vH, nothing
+    // swims, the sim never sees them): STRATA — noise whose coords ride the
+    // height field, so steep faces wear sedimentary layering — and an EROSION
+    // streak that stretches the same field down the fall line on slopes.
+    // Both fade slowly (exp(-vDist*0.0028)) so 40-200u keeps readable grain
+    // while the horizon silhouette stays clean. Draw-side only.
+    float sFade = exp(-vDist * 0.0028);
+    float strata = 1.0 - abs(fbm2(vWorld.xz * 0.55 + vec2(vH * 1.35, 4.2)) * 2.0 - 1.0);
+    float streak = vnoise(vec2((vWorld.x - vWorld.z) * 1.6, vH * 0.35) + 8.4);
+    float slopeM = smoothstep(0.16, 0.42, slope);
     float tex = 0.80 + 0.32 * grain + (blotch - 0.5) * 0.10 + fine * 0.13 * exp(-vDist * 0.008);
+    tex *= (0.88 + 0.24 * strata * sFade) * (1.0 - 0.18 * streak * slopeM * sFade);
     land = land * tex;
     vec3 col = land * diff * mix(vec3(1.0), uSunCol, 0.25);
     vec3 V = normalize(uCamPos - vWorld);
