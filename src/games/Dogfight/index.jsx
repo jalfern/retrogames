@@ -528,42 +528,69 @@ function buildBiplane(faction, keep) {
     const fusSkin = fuselageTex(faction, keep)
     const wingTop = mat(0xffffff, { map: wingSkin, shin: 30, spec: 0x2e2a1c })
     const wingSide = mat(wingCol, { shin: 18 })
-    const wingBot = mat(shadeHex(wingCol, -36), { shin: 8 })
     const fusSide = mat(0xffffff, { map: fusSkin, shin: 22, spec: 0x26221a })
-    const fus = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 3.4), [
+    /* Rounded-tip planform: an extruded Shape with semicircular ends. BoxGeometry
+       wings read as planks at chase distance (#5732). ExtrudeGeometry emits
+       shape-space UVs, so they are remapped to 0..1 or the fabric smears; caps
+       are material group 0, side walls group 1 (wingSide is untextured, so its
+       UVs don't matter). Trade-off: both caps share wingTop — the underside
+       carries the roundels, accepted for the silhouette. */
+    const planform = (halfSpan, halfChord, thick) => {
+        const sh = new THREE.Shape()
+        sh.moveTo(-halfSpan + halfChord, -halfChord)
+        sh.lineTo(halfSpan - halfChord, -halfChord)
+        sh.absarc(halfSpan - halfChord, 0, halfChord, -Math.PI / 2, Math.PI / 2, false)
+        sh.lineTo(-halfSpan + halfChord, halfChord)
+        sh.absarc(-halfSpan + halfChord, 0, halfChord, Math.PI / 2, Math.PI * 1.5, false)
+        const geo = new THREE.ExtrudeGeometry(sh, {
+            depth: thick, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02,
+            bevelSegments: 1, curveSegments: 10,
+        })
+        geo.rotateX(-Math.PI / 2)
+        geo.translate(0, thick / 2, 0)
+        const uv = geo.attributes.uv
+        for (let i = 0; i < uv.count; i++) {
+            uv.setXY(i, (uv.getX(i) + halfSpan) / (2 * halfSpan), (uv.getY(i) + halfChord) / (2 * halfChord))
+        }
+        uv.needsUpdate = true
+        return geo
+    }
+    // Widened fuselage: 0.55 wide against an 8-wide span read as a stub (#5732).
+    const fus = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 3.4), [
         fusSide, fusSide, mat(shadeHex(body, 12), { shin: 16 }), mat(shadeHex(body, -32), { shin: 8 }),
         mat(shadeHex(body, -6)), mat(shadeHex(body, -6)),
     ])
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a }))
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.7, 0.7), mat(0x3a3a3a, { shin: 46, spec: 0x4a4a4a }))
     nose.position.set(0, 0.05, 1.9)
     // Cockpit: coaming, glass canopy, windscreen, pilot helmet — no more black
     // lump on the spine.
     const coaming = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.66), mat(shadeHex(body, -40), { shin: 10 }))
-    coaming.position.set(0, 0.34, -0.2)
+    coaming.position.set(0, 0.4, -0.2)
     const glass = new THREE.Mesh(
         new THREE.SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
         mat(0xa8c4d4, { shin: 110, spec: 0xd8ecf4, extra: { transparent: true, opacity: 0.5 } }),
     )
     glass.scale.set(1.05, 0.8, 1.6)
-    glass.position.set(0, 0.4, -0.2)
+    glass.position.set(0, 0.46, -0.2)
     const screen = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.2), mat(0xcfe0ea, { shin: 90, spec: 0xe8f4fa }))
     screen.rotation.x = -0.55
-    screen.position.set(0, 0.44, 0.14)
+    screen.position.set(0, 0.5, 0.14)
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat(0x4a3220, { shin: 20 }))
-    helmet.position.set(0, 0.42, -0.26)
+    helmet.position.set(0, 0.48, -0.26)
     const wing = (y, s) => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(8 * s, 0.14, 1.55 * s),
-            [wingSide, wingSide, wingTop, wingBot, wingSide, wingSide])
+        const w = new THREE.Mesh(planform(4 * s, 0.775 * s, 0.14), [wingTop, wingSide])
         w.position.set(0, y, 0.2)
         return w
     }
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.8),
-        [wingSide, wingSide, mat(0xffffff, { map: tailSkin, shin: 26, spec: 0x2a2618 }), wingBot, wingSide, wingSide])
+    const tail = new THREE.Mesh(planform(1.25, 0.4, 0.1),
+        [mat(0xffffff, { map: tailSkin, shin: 26, spec: 0x2a2618 }), wingSide])
     tail.position.set(0, 0, -1.7)
-    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.8), mat(trim, { shin: 20 }))
-    rudder.position.set(0, 0.3, -1.7)
-    const stab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.7), mat(0x3a3a3a, { shin: 30 }))
-    stab.position.set(0, 0.1, 1.75)
+    // Fin + rudder enlarged: the old 0.7×0.8 plate vanished at chase distance.
+    const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.95), mat(trim, { shin: 20 }))
+    rudder.position.set(0, 0.34, -1.78)
+    // Dark engine firewall plate behind the nose block (was misnamed 'stab').
+    const firewall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.7), mat(0x3a3a3a, { shin: 30 }))
+    firewall.position.set(0, 0.05, 1.75)
     const prop = new THREE.Group()
     for (const sgn of [1, -1]) {
         const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.06), mat(wood, { shin: 22, spec: 0x241a0e }))
@@ -574,13 +601,32 @@ function buildBiplane(faction, keep) {
     const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.34, 12), mat(trim, { shin: 40, spec: 0x505050 }))
     spinner.rotation.x = Math.PI / 2
     spinner.position.set(0, 0.05, 2.42)
-    g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, stab, prop, spinner)
-    for (const sx of [2.6, -2.6]) {
+    // Translucent prop-blur disc: the two-blade prop strobes to nothing at
+    // chase-cam frame rates; the disc keeps the arc read (#5732).
+    const blur = new THREE.Mesh(
+        new THREE.CircleGeometry(1.28, 26),
+        new THREE.MeshBasicMaterial({ color: 0x241c12, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
+    )
+    blur.position.set(0, 0.05, 2.38)
+    g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur)
+    for (const sx of [2.6, 1.3, -1.3, -2.6]) {
         const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.08), mat(wood, { shin: 14 }))
         strut.position.set(sx, 0.35, 0.2)
         g.add(strut)
     }
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.3), mat(trim, { shin: 24 }))
+    // Crossed bracing wires in the four bays between struts; the centre bay is
+    // left open because a wire there would cross the cockpit.
+    const wireGeo = new THREE.CylinderGeometry(0.013, 0.013, 2.17, 5)
+    const wireMat = mat(0x3a3428, { shin: 40, spec: 0x4a4438 })
+    for (const bx of [1.95, 0.85, -0.85, -1.95]) {
+        for (const dir of [1, -1]) {
+            const w = new THREE.Mesh(wireGeo, wireMat)
+            w.position.set(bx, 0.32, 0.2)
+            w.rotation.x = dir * 0.8
+            g.add(w)
+        }
+    }
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.8, 0.3), mat(trim, { shin: 24 }))
     band.position.set(0, 0.02, -1.1)
     g.add(band)
     g.userData.prop = prop
