@@ -10393,6 +10393,14 @@ a quarter-metre band, and the line that made it advances its tip every tick
 instead of chunking. The stall law itself is untouched — it was always a
 POINT law; only the resolution under it changed.
 
+**DEEPENED by slice 175** — THE FREEZE REMEMBERS THE FIGHT lands two
+sections down: the wobble was never movement — the stall is positionally
+frozen — it was the balance fight, and the sim already spoke it every tick
+as `s.tell`. The freeze's dot now deepens with that tell: this slice's
+footprint stands exactly, and a held fight burns it deeper. "The freeze is
+remembered, not the wobble" is now "the freeze remembers the wobble as
+depth".
+
 ## Slice 174 — THE STROKE IS ONE LINE (#3941)
 
 Slice 172's honest gap, the resolution half, and slice 173's own gap
@@ -10455,3 +10463,82 @@ proof is the seeded leg: teleport onto the deck-edge coping, ride the line —
 the tip advances every tick — stall with ↓+A and watch a decimetre dot
 deepen, then start a new line and watch the steel wipe clean, zero page
 errors.
+
+## Slice 175 — THE FREEZE REMEMBERS THE FIGHT (#3941)
+
+Slice 173's honest gap, the intent half. Measured first: a stall is
+positionally frozen — `st.rt` fixed at entry, `s.x`/`s.z`/`s.y` re-pinned to
+the lip point every tick — so the "wobble" slice 173 left open is not
+movement along the lip. It is the BALANCE FIGHT: `st.bal` leans with
+`drift×lipPay + steer`, and the sim already speaks it every tick as `s.tell`
+(slice 149's live danger read — how close × how expensive, 0..100). The
+freeze's mark was entry-only — exactly one `POLISH_A` footprint — so a
+4-second edge fight looked identical to a half-second calm re-entry. Slice
+175: the freeze remembers the fight. The held stall deepens its own dot with
+its own live danger read.
+
+- **THE LAW.** One new per-tick law in `polish.js` — THE FIGHT LAW: while
+  `board.stallRail` is held and `board.struggle > 0`, stamp
+  `STRUGGLE_A × (struggle/100)` on the frozen ring EVERY tick (the board is
+  pinned — the ring is stable for the whole hold). `STRUGGLE_A = 0.003` is
+  the per-tick alpha at full tell: a freeze fought at 100 burns ≈ one
+  `POLISH_A` pass per second (60 × 0.003 = 0.18). The clamp is the module's
+  own — a full-melt hold saturates at `POLISH_SAT` and never past. The
+  ENTRY law is untouched: the `'stall'` event still stamps exactly one
+  `POLISH_A` footprint (the entry tick's tell is 0 — a fresh freeze starts
+  its meter silent — so entry is footprint-only and the fight deepens from
+  tick 2). The fight law NEVER touches the line anchor: a hold is not a
+  line, and the #638 impossibility holds by construction.
+- **HONESTY.** Plaza steel is free: `lipPay(plaza) = 1.0` → premium 0 →
+  tell is 0 at every tilt → a freeze there remembers exactly its footprint,
+  never the fight. A dead-steady freeze (steered to a standstill, tell 0)
+  also leaves exactly the footprint and costs the cabinet nothing (the feed
+  answers false). The mark deepens only where there was a fight, and only
+  as much as the steel was expensive — the tell is close × expensive, the
+  same money the sparks pay.
+- **THE FEED.** One new byte beside the hold's index: `struggle: sim.stall
+  ? sim.tell : 0` — the sim's OWN live tell, read never stored, never a new
+  sim field. sim.js stays untouched: RUN_V 12, the state hash, the replay
+  wire, the `TELL_S` byte — all frozen. `polish.js` stays pure (its only
+  import is still the park's rail table). The autopilot never stalls
+  (grindcheck pins `botTouchedLip === 0` — the bot never presses ↓), so the
+  attract and graded lines are PROVABLY unchanged: the fight law is
+  player-only, exactly like the stall law itself.
+- **Two pins grew up (again).** Slice 172's cabinet-wiring pin counts the
+  feed line; slice 173 widened it, slice 175 widens it again, so both pins
+  now count the slice-175 text. The edit only acknowledges the shared call
+  site; the pins still die if the feed is ever unwired or re-gated.
+- **Harness:** the slice-175 block runs the law module under test —
+  footprint law (struggle 0/absent: the entry tick stamps one `POLISH_A`
+  ring, 13 held ticks stamp nothing and answer false — slice 173's footprint
+  stands exactly), fight law (five batches at fight 10/30/50/70/90 strictly
+  deepen the ring; a 60-tick hold at fight 100 adds five times what fight 20
+  adds — the ratio is the tell's own; 60 ticks at full tell add exactly
+  `60 × STRUGGLE_A`; rings beside and other rails stay factory; the anchor
+  stays null), dead-steady law (240 ticks at fight 0 stamp nothing, answer
+  false, the ring stands at `POLISH_A`), melt law (300 ticks at fight 100
+  saturate at EXACTLY `POLISH_SAT`) — plus the wiring pin (`struggle =
+  sim.stall ? sim.tell : 0`, THREE wipes / FOUR refreshes unchanged) and the
+  sim discipline (RUN_V 12, no `struggle` in sim.js). Four mutants:
+  `struggleflat` (flat `STRUGGLE_A` no matter the fight) dies on the fight
+  law's ratio, `strugglecalm` (stamps at fight 0) on the footprint and
+  dead-steady laws, `strugglemelt` (unclamped fight write) on the melt law,
+  `strugglefeed` (the cabinet drops the byte) on the wiring pin — all four
+  caught.
+- **Float32 honesty.** The alpha slate is float32: 60 accumulated stamps
+  carry ~1e-7 of rounding, so the fight law reads proportionality as a
+  RATIO (tolerance 1e-4) and the one-pass check takes a float32-aware 1e-5.
+  The law is exact in the law's own money — `struggleflat` collapses the
+  ratio to one.
+
+**Honest gaps left.** The tail-pose offset along the lip is still
+uncompensated (the wear layer reads the same board point — its own
+reference, not a new error). The side arc stays open with slice 174's
+measurement attached (`side` is presentation-only; no board ever contacts a
+rail's side — painting it would invent a contact model that does not
+exist). The mark is still top-arc only, one decimetre dot — slice 175 adds
+DEPTH to that dot, not area. The browser proof is the seeded leg: teleport
+onto the deck-edge coping, stall with ↓+A, fight the meter with steer —
+watch the lip's dot deepen while the fight is hot (`polishProbe` max climbs
+past `POLISH_A`); pop and stall again calmly — watch the mark stay shallow;
+start a new line — the steel wipes clean. Zero page errors.

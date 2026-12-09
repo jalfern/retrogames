@@ -8,8 +8,10 @@
 // The laws live HERE, not in the sim or the cabinet: the sim keeps owning the
 // world (no polish byte in sim.js — RUN_V stays 12), the cabinet only feeds
 // this module the tick's fresh events plus the board state (`rail`, the sim's
-// OWN latch index sim.grind.ri; and beside it `stallRail`, the sim's OWN hold
-// index sim.stall.ri — #3941 slice 173), and blits the result. The strips
+// OWN latch index sim.grind.ri; beside it `stallRail`, the sim's OWN hold
+// index sim.stall.ri — #3941 slice 173; and beside that `struggle`, the sim's
+// OWN live danger tell sim.tell while a stall is held — #3941 slice 175), and
+// blits the result. The strips
 // themselves (art.buildPolishLayers) hug each cylinder's surface — painted ==
 // ridden, the #638 lesson one layer up, on the steel this time.
 //
@@ -32,6 +34,15 @@ export const POLISH_A = 0.20       // alpha per pass; a line ground ~5 times rea
 // quarter-metre band (slice 173's own gap sharpened). The mesh budget stays
 // trivial: 281 rings × 5 arc points on the longest rail.
 export const POLISH_SEG = 0.1      // one polish ring per 0.1 m of rail
+
+// #3941 slice 175 — THE FREEZE REMEMBERS THE FIGHT: alpha per tick at full
+// tell. A held stall deepens its own dot with its own live danger read (the
+// sim's s.tell, fed as `struggle`, 0..100): STRUGGLE_A × (struggle/100) per
+// tick — a freeze fought at 100 burns ≈ one POLISH_A pass per second
+// (60 × 0.003 = 0.18), a dead-steady freeze (tell 0) burns nothing, and the
+// module's own clamp saturates a full-melt hold at POLISH_SAT. The entry
+// footprint (POLISH_A, slice 173) stands exactly as it was.
+export const STRUGGLE_A = 0.003
 
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {
@@ -66,9 +77,11 @@ function stampRing(p, ri, ring, a) {
 }
 
 // The feed: this tick's fresh sim events + the board's own state
-// {x, z, rail, stallRail} — `rail` is the ri the board is grinding THIS tick
-// (null otherwise); `stallRail` is the ri the board's tail is HOLDING on a
-// coping stall (null otherwise — #3941 slice 173). Returns true when the
+// {x, z, rail, stallRail, struggle} — `rail` is the ri the board is grinding
+// THIS tick (null otherwise); `stallRail` is the ri the board's tail is
+// HOLDING on a coping stall (null otherwise — #3941 slice 173); `struggle`
+// is the sim's OWN live danger tell while that stall is held (0..100,
+// slice 149's meter — #3941 slice 175). Returns true when the
 // steel changed (the cabinet blits only then — idle ticks cost nothing). The
 // line law reads the BOARD (grind is a per-tick fact); the events arm and
 // disarm the anchor. The start ring is SKIPPED by the segment law — it was
@@ -110,16 +123,35 @@ export function polishFromEvents(p, events, board) {
             // the line anchor (the feed's `rail` stays grind-only): a held lip
             // is not a passing line, and a stale anchor can never paint a jump
             // across the lip snap — the #638 lesson held by construction. ENTRY
-            // ONLY: held ticks fire no event, so one stall = exactly one
-            // POLISH_A; repeated stalls on the same lip saturate at POLISH_SAT
-            // exactly as grinds do. The stamp lives in the SAME per-rail alpha
-            // array — polishReset wipes it with the rest of the run.
+            // ONLY: the event itself stamps exactly one POLISH_A; slice 175's
+            // fight law deepens the SAME ring per held tick with the freeze's
+            // own tell — the footprint stands, the depth grows. Repeated
+            // stalls on the same lip saturate at POLISH_SAT exactly as grinds
+            // do. The stamp lives in the SAME per-rail alpha array —
+            // polishReset wipes it with the rest of the run.
             const sri = board.stallRail
             if (sri != null && Number.isInteger(sri) && p.alpha[sri]) {
                 const ring = polishRing(RAILS[sri], board.x, board.z)
                 if (stampRing(p, sri, ring, POLISH_A)) hit = true
             }
         } else if (e === 'grind:end') p.last = null   // disarm
+    }
+    // ── the fight law ──
+    // #3941 slice 175 — THE FREEZE REMEMBERS THE FIGHT: a held stall's own
+    // danger tell (the sim's live s.tell, fed as `struggle`, 0..100) deepens
+    // the freeze's dot every tick it is held: STRUGGLE_A × (struggle/100) on
+    // the SAME ring the entry law stamped (the board is pinned — the ring is
+    // stable for the whole hold). struggle 0 — a dead-steady freeze, a fresh
+    // entry tick, free plaza steel whose tell is 0 at every tilt — stamps
+    // NOTHING: the mark remembers the fight only where there was a fight,
+    // and slice 173's footprint stands exactly as it was. The fight law
+    // NEVER touches the anchor: a hold is not a line, and the #638
+    // impossibility holds by construction.
+    const fri = board.stallRail
+    const fight = Math.min(100, Math.max(0, board.struggle || 0))
+    if (fri != null && Number.isInteger(fri) && p.alpha[fri] && fight > 0) {
+        const fring = polishRing(RAILS[fri], board.x, board.z)
+        if (stampRing(p, fri, fring, STRUGGLE_A * (fight / 100))) hit = true
     }
     return hit
 }
