@@ -205,6 +205,22 @@ const paintBack = (ctx, c, P, tick, zone) => {
         skylineGlow.addColorStop(1, 'rgba(120,160,205,0.20)')
         ctx.fillStyle = skylineGlow
         ctx.fillRect(0, horizon(0.14, VIEW_H * 0.8) - 70, VIEW_W, 70)
+        // a deterministic night sky: tick-twinkling stars that wrap across the
+        // full width as the camera slides, no flicker, no draw-time RNG
+        // (attract-safe). Never the HERO cyan.
+        for (const b of bgSet(zone, 'star', 110, 71)) {
+            const sw = VIEW_W + 40
+            const sx = ((b.x - c.x * 0.06) % sw + sw) % sw - 20
+            const sy = b.v * VIEW_H * 0.66 - c.y * 0.04
+            const tw = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.03 + b.x))
+            const a = (0.35 + 0.55 * b.v) * tw
+            if (b.v > 0.55) {
+                ctx.fillStyle = `rgba(210,225,255,${a * 0.35})`
+                ctx.fillRect(sx - 1.5, sy - 1.5, 4.6, 4.6)
+            }
+            ctx.fillStyle = `rgba(225,238,255,${a})`
+            ctx.fillRect(sx, sy, 1.6, 1.6)
+        }
         for (const [layer, count, seed, par, cw, ch, bw0, bh0] of [
             ['far', 26, 11, 0.14, 22, 90, 14, 30],
             ['mid', 14, 23, 0.30, 44, 150, 26, 60],
