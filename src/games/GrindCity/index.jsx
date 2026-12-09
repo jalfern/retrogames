@@ -1307,6 +1307,14 @@ const GrindCityGame = () => {
         let peakHold159 = 0        // the ride's max tell so far — mirrors the sim's darePeak
         let ceilHold160 = 0        // the rung the ride's ceiling reached — mirrors the sim's grindRisk
         const kissTier160 = () => Math.min(KISS_T159, Math.round(KISS_FRACTION160 * ceilHold160))
+        // slice-164 — THE FRACTION NAMES ITS SEAT. The held fraction shows WHERE the
+        // number was banked: the seat (rail id) of the rail the run's max tell last
+        // updated on, uppercased, after the tier. Recorded exactly where the bank
+        // updates (so a later shallower tell never overwrites the deeper seat's name)
+        // and cleared exactly where the shape clears, so a quiet pair never carries a
+        // stale name. The sim stays untouched: RAILS and both tell sources are already
+        // cabinet-side, and both grind and stall carry the rail index.
+        let seat164 = ''
         let kisses159 = 0         // kisses since the last kissVoices() read (QA telemetry)
         let proxTicks159 = 0       // proximity ticks since the last kissVoices() read (QA telemetry)
         let flashT159 = 0          // glow clock for the kissed flash third (1.2 = the sim's dareFlashT window)
@@ -2593,8 +2601,19 @@ const GrindCityGame = () => {
             // shape the sim zeroes darePeak in — tell 0, dare 0, grounded. Crash
             // and kit clear on settle; the tier is per-ride (the next run's first
             // grounded frame starts from a clean slate, before any stall can seat).
+            // slice-164 — THE FRACTION NAMES ITS SEAT: the rail id the run's max tell
+            // last updated on, read off the live sim's own latch (stateOf carries no
+            // rail index — the same lookup the steel lines price by), recorded on the
+            // bank's OWN update tick so a later shallower tell never overwrites the
+            // deeper seat's name. A wire that carries no latch (a replay's rst over a
+            // live sim at rest) reads null and stays silent rather than lie. The name
+            // dies with the number: the bank's own zero takes seat164 with it, so a
+            // quiet pair never carries a stale seat.
+            const src164 = (vst.riskTell || 0) > peakHold159 ? (sim.grind || sim.stall) : null
             if ((vst.riskTell || 0) > peakHold159) { peakHold159 = vst.riskTell || 0; ceilHold160 = vst.grindRisk || 0 }
+            if (src164 && RAILS[src164.ri]) seat164 = RAILS[src164.ri].id
             if (!vst.stall && !vst.grinding && !vst.air && (vst.riskTell || 0) === 0 && !(vst.dare > 0)) { peakHold159 = 0; ceilHold160 = 0 }
+            if (peakHold159 === 0) seat164 = ''
             // #3941 slice 157 — THE STALL CRACKLES (#5556 gap #1): a frozen board
             // on a coping lip has no grind fan to throw, so it gets its own voice —
             // a low slow spark comb off the tail, one beat at a time, in the steel
@@ -3454,8 +3473,12 @@ const GrindCityGame = () => {
             // slice-160's roof kiss pays — readout and law finally agree. The tier
             // rule is untouched (the fraction is still the tell, not the law), and on
             // the ledge the rung IS the ceiling (22), so that steel's numbers never
-            // move. Plaza stays bare by the same pair gate.
-            const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}` : ''
+            // move. Plaza stays bare by the same pair gate. Slice 164 amended the
+            // tail in place (the slice-160/161/163 precedent): the fraction now
+            // carries the SEAT — seat164, the rail id the banked peak was last
+            // updated on, uppercased — so `89/88 DECKEDGE` says where the number
+            // came from, not just how deep it sits against the rung.
+            const frac163 = peakHold159 > 0 && ceilHold160 > 0 ? `${peakHold159}/${kissTier160()}${seat164 ? ` ${seat164.toUpperCase()}` : ''}` : ''
             if (hud.combo.current) hud.combo.current.textContent = st.chain > 0 ? `${st.chainPts} PTS${st.grindRisk > 0 ? ` RISK \u00d7${(1 + st.grindRisk / 100).toFixed(1)}` : ''}${frac163 ? ` \u00b7 ${frac163}` : ''}` : frac163 ? `RISK ${frac163}` : ''
             if (hud.mult.current) hud.mult.current.textContent = st.chain > 0 ? `x${Math.min(st.chain + 1, 10)}` : ''
             // #3941 slice 156 — the kick timer decrements with the cabinet's own

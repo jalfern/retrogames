@@ -9681,3 +9681,82 @@ law.) And the rung is named by NUMBER, not by word: `89/88` says the peak
 tops the rung, but the chip never speaks the word "kiss" — the kiss is
 still answered in sound and light, never in text. (The chip speaks depth;
 the kiss answers in octaves — slice 161's law.)
+
+## Slice 164 — THE FRACTION NAMES ITS SEAT (#3941)
+
+Slice-163's own honest gap #1, closed: the fraction named the rung the RUN'S
+MAX pair sat on, but never the RAIL the number came from — a run that banked
+the deckedge peak and then rode the roof read `89/88` with the seat going
+unsaid, and the player who wanted the name read the hunt card, not the chip.
+The fraction's tail now carries the rail id: `89/88 DECKEDGE`, `…/66 ROOF`,
+`…/22 LEDGE`. The doctrine holds: sim.js byte-identical, cabinet-only, and
+the slice-159/160 pins stay byte-identical — the seat rides as SEPARATE
+statements around the bank's own peak and clear lines, never inside them.
+
+- **THE SEAT THAT NAMES.** `seat164` is ONE local, recorded on the bank's OWN
+  update tick: the gate `const src164 = (vst.riskTell || 0) > peakHold159 ?
+  (sim.grind || sim.stall) : null` rides the SAME comparison the bank mirrors,
+  so a later shallower tell on another rail NEVER overwrites the deeper
+  seat's name (the comparison is strict — the FIRST rail to bank the run's
+  max keeps the seat). The read is the park's own table
+  (`RAILS[src164.ri].id`, the same lookup the steel lines price by) off the
+  live sim's grind/stall latch — stateOf carries no rail index, so a replay
+  wire with no latch reads null and stays silent rather than lie. The
+  declaration carries it behind the SAME pair gate, uppercased after the
+  rung: chain-0 `RISK 89/88 DECKEDGE`, chain `N PTS RISK ×1.9 · 89/88
+  DECKEDGE`. Plaza can never speak a seat (grindRisk 0 → no tell → no peak →
+  no update): bare `N PTS` stays byte-exact.
+- **THE NAME DIES WITH THE NUMBER.** `if (peakHold159 === 0) seat164 = ''` —
+  the bank's own zero takes the seat with it, so a quiet pair never carries a
+  stale seat. The tie law proved in BOTH directions by DOM: the pop is a
+  clean exit (the dare survives it — slice-159's law keeps the fraction
+  riding the pop too), so the bank lives and the seat rides; the bail's
+  consumption burns the dare, the clear shape zeroes the bank on settle, and
+  the name dies with the number. No third surface: the seat rides INSIDE the
+  fraction, never on a new chip line.
+- **THE TIER IS UNTOUCHED.** `kissTier160` and both readers keep
+  slice-160/161's pins byte-identical; the peak and clear lines of
+  slice-159/160 stay byte-identical (the seat is statements AROUND them).
+  Naming the seat adds nothing to the sim or the sim's privacy — the sim
+  keeps authorising the wire (riskTell, grindRisk), the cabinet only names
+  the rail it already sits on.
+
+Harness: the slice-162/163 grindcheck pins were amended IN PLACE (the
+declaration now carries the seat tail; the full-declaration pins for both
+slices moved to the seat-carrying text), and a slice-164 law block grew —
+source-and-site (the seat ONE local, the gate on the bank's own tick, the
+RAILS-table read, the death keyed to the bank's zero, the declaration and
+the chip line pinned whole) + presentation-by-construction (sim.js carries
+no seat164/src164, the cab writes no `s.grindRisk`, the tier rule stands,
+RUN_V stays 12, #6bff5e stays the flash's). Four mutants each proven red
+individually: `seatmissing` (the declaration drops the seat tail — slice-163's
+gap re-opened), `seatstale` (the death is disarmed — a quiet pair carries a
+stale name), `seatsteal` (the gate reads the latch every tick — a shallower
+tell steals the deeper seat), `seatlower` (the read is the fixed RAILS[0] —
+every seat is plaza). The three slice-163 mutants (`fracswap`/`ceilback`/
+`rungflat`) were re-anchored to the backtick-free substring
+`${peakHold159}/${kissTier160()}` (the declaration grew a nested template,
+which broke their old backtick-anchored strings) and re-proven red. The full
+RULES mutant sweep belongs to nightly (slice-142 precedent).
+
+One-off DOM proof (not a permanent check — the chip's DOM text has no QA pin,
+slice-162/163's law): `armStall` seats each rail at a held balance, the sim's
+own tell settles, and `[data-q="pts"]` is read back — plaza bal 1.14 → bare
+silence (no tell, no seat); deckedge bal 0.3 → `RISK 23/88 DECKEDGE`; roof
+bal 1.14 → `RISK 66/66 ROOF`; ledge bal 1.14 → `RISK 66/66 ROOF` (the
+shallower tell does NOT move the deeper seat); deckedge bal 1.14 → `RISK
+89/88 DECKEDGE`; pop + settle → the fraction AND the seat ride (bank lives,
+dare pending); bail (re-arm past STALL_BAIL) + settle → the chip goes bare
+(bank zeroed, seat died with the number). Seven checks, all pass, zero page
+errors.
+
+**Honest gaps left.** The seat names the rail the NUMBER came from — the run's
+max tell, banked by the FIRST rail to reach it — not the rider's CURRENT
+seat: a run that banked the deckedge peak (89) and then rides the roof still
+reads `…/66 ROOF` only if the roof's tell banks a NEW max; under the banked
+peak it reads `89/88 DECKEDGE` while the rider sits on the roof. That is the
+same run-pair law slice 159 pins (the chip speaks the very pair the kiss will
+judge), and the gap is the readout's, not the law — the player who wants the
+CURRENT rail still reads the hunt card. And the chip still never speaks the
+word "kiss": the rung is named by NUMBER, never in text (slice-161's law —
+the kiss answers in octaves, the chip speaks depth).
