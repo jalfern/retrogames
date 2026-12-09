@@ -1018,7 +1018,7 @@ export default function CometDrift() {
             }
             ctx.closePath(); ctx.stroke()
             drawText(ctx, COURSE.name, W / 2, sel.rowY, '#f2e6d2', dsz(11), 'center')
-            const msgs = [COURSE.tagline, '< > PICK COURSE  X GAS  S BRAKE', 'HOLD SPACE / B THROUGH A BEND = TURBO', 'BLUE VIOLET GOLD - THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST = LINK x3', 'C UP - THREE RACES FOR THE COMET CUP']
+            const msgs = ['FOUR LAPS TO THE WIN', '< > PICK COURSE  X GAS  S BRAKE', 'HOLD SPACE / B THROUGH A BEND = TURBO', 'BLUE VIOLET GOLD - THE LADDER PAYS', 'RE-DRIFT INSIDE A BOOST = LINK x3', 'C UP - THREE RACES FOR THE COMET CUP']
             drawText(ctx, msgs[Math.floor(g.tick / 120) % msgs.length], W / 2, Math.round(H * 0.62), '#f0b878', dsz(10), 'center')
             // #3903: best times ride a right-column ledger under the free
             // top-right zone (the instrument cluster no longer draws on the
