@@ -921,10 +921,10 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             <div style={{
               flexShrink: 0,
               display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-              padding: '4px 12px',
+              padding: '5px 12px',
               background: `rgba(${ph.rgb},0.04)`,
               borderTop: `1px solid rgba(${ph.rgb},0.25)`,
-              fontFamily: 'monospace', fontSize: 11, lineHeight: 1.4,
+              fontFamily: 'monospace', fontSize: 13, lineHeight: 1.45,
             }}>
               {!canWatch && (
                 /* The sequels have no Y-guide and no pill — the bar IS the
@@ -933,9 +933,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
                 <button
                   onClick={startAi}
                   style={{
-                    fontFamily: 'monospace', fontSize: 11, cursor: 'pointer',
+                    fontFamily: 'monospace', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                     background: 'transparent', border: `1px solid ${ph.core}`,
-                    color: ph.core, borderRadius: 6, padding: '3px 9px',
+                    color: ph.core, borderRadius: 6, padding: '5px 12px',
                   }}>
                   ▶ WATCH
                 </button>
