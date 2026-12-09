@@ -2852,8 +2852,13 @@ if (process.argv.includes('--mutate')) {
             plant(IDXJS, idxSrc1696.replace('const f = 1 - 0.11 * d * rutTexel(tx0, (key - tx0) / TEX, d)', 'const f = 1 - 0.11 * d'))
             await diedSD('applyDeform is back to the flat tint (the tread wiring is gone)', async () => {
                 const src = readFileSync(IDXJS, 'utf8')
+                // pinned to the 0.11 sand-fold literal: #5776 added a second
+                // rutTexel fold (RUBBER.k) on the same texel queue, so the bare
+                // rutTexel(...) pattern would match the rubber line and let this
+                // mutant live.
                 check('#1718 tread-dead: applyDeform still folds the tread law into the tint',
-                    /rutTexel\(tx0, \(key - tx0\) \/ TEX, d\)/.test(src), 'flat tint restored')
+                    /const f = 1 - 0\.11 \* d \* rutTexel\(tx0, \(key - tx0\) \/ TEX, d\)/.test(src),
+                    'flat tint restored')
             })
         } finally { pull(IDXJS) }
     }
