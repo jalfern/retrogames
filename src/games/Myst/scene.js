@@ -639,8 +639,8 @@ const BUILDERS = {
     for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(5.2, 0.2, 0.85), mat(TX.plank), 0, 6.6, 11 + i * 0.85, g)
     for (const px of [-2.3, 2.3]) mesh(new THREE.CylinderGeometry(0.16, 0.18, 6), mat(TX.wood), px, 3.6, 15.2, g)
     // the great stone stairway, rising away into the trees
-    for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(4.4, 0.3, 1.1), mat(TX.stoneD), 0, 7.05 + i * 0.55, 10 - i * 1.05, g).userData.landmark = 'landingStair'
-    mesh(new THREE.BoxGeometry(6, 0.3, 2.4), mat(TX.stoneD), 0, 10.4, 3.6, g).userData.landmark = 'landingStair'
+    for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(4.4, 0.55, 1.1), mat(TX.stoneD), 0, 7.05 + i * 0.55, 10 - i * 1.05, g).userData.landmark = 'landingStair'
+    mesh(new THREE.BoxGeometry(6, 0.55, 2.4), mat(TX.stoneD), 0, 10.2, 3.6, g).userData.landmark = 'landingStair'
     // side cliffs frame the stair; the trees close in over its top
     rocks(g, TX.stoneD, [[-8.5, 7, 8, 6, 12, 7, 0.15], [8.5, 7.5, 9, 7, 11, 6, -0.15], [-12, 10, 5, 5, 8, 5, 0.3]])
     tree(g, -3.2, 10.5, 4.2, 1.4, 0x2c5e2a, 'landingTree'); tree(g, 3.4, 10.3, 3.8, 1.2, 0x2c5e2a, 'landingTree'); tree(g, 0.6, 10.7, 2.4, 1.6, 0x33652f)
