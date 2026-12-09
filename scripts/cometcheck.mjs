@@ -2486,8 +2486,13 @@ if (process.argv.includes('--mutate')) {
                     selectCourse(cc.id); selectCourse(cc.id)
                     const m = await loadSim()
                     const rail = railBridge(m, Tmod.TRACK)
-                    check(`${cc.id}: the bridge rail rejects the chainSkill-99 mutant (#5758)`,
-                        !(rail.link === 1 && !rail.dumped && rail.driftT >= 50 && rail.charge < m.TIERS[0].t && rail.boostT > 0),
+                    // Affirmative form, same as the base rail law: the check
+                    // asserts the law HOLDS, so under the mutant (nobody chains,
+                    // the bridge never fires, the runt dumps) it must FAIL and
+                    // grow R.fail — a negated assertion would pass under the
+                    // mutant and diedK would read the survivor as blind.
+                    check(`${cc.id}: chainSkill-99 kills the hunt — the rail law must go red (#5758)`,
+                        rail.link === 1 && !rail.dumped && rail.driftT >= 50 && rail.charge < m.TIERS[0].t && rail.boostT > 0,
                         `link ${rail.link} driftT ${rail.driftT} charge ${rail.charge.toFixed(1)} boostT ${rail.boostT} dumped ${rail.dumped}`)
                 }
             })
@@ -2803,7 +2808,14 @@ if (process.argv.includes('--mutate')) {
 
     // #478 mutant: restore the time-based accrual and the straight gate must die.
     try {
-        plant(path, src.replace('k.charge = k.charge < 0 ? bendW : k.charge + bendW', 'k.charge = Math.max(k.charge, k.driftT)'))
+        // #5758 drive-by: the FROM string went stale when the LINK PR grew the
+        // accrual term (bendW + linkCarry) — the replace was a silent no-op,
+        // the plant vacuous, and the gate reported a false BLIND on every run
+        // since (A/B probe: main and branch both bank 17.3 on the straight).
+        // Re-anchored to the live line + applied-guard, same pattern as #534.
+        const straitMut = src.replace('k.charge = k.charge < 0 ? bendW + (k.boostT > 0 ? k.linkCarry : 0) : k.charge + bendW', 'k.charge = Math.max(k.charge, k.driftT)')
+        check('#478 mutant applied (replace-string matches sim.js)', straitMut !== src)
+        plant(path, straitMut)
         const straightProbe = async () => {
             const mm = await loadSim()
             selectCourse('gulch')
