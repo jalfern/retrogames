@@ -201,6 +201,13 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   sort), hatched facades with awnings and smoking chimneys, a cobbled street that
   grids under the camera, perch/scatter pigeons, an octagonal monument and a church
   rose window at the far end, synthesized bell and cooing (Qwen4 model-trial build), below.
+- `citysketch-qwen4-webgl.html` — CITY SKETCH · WEBGL2, model-test round 3: the same
+  ink-on-paper boulevard at golden hour, but this time real WebGL2 geometry — a
+  depth-buffered fill pass under screen-space ink strokes (11-float segments,
+  GPU-animated smoke, boiling @7 Hz), long hatched cast shadows across the cobbles,
+  a rose-windowed cathedral and twin spires ending the view, octagonal fountain
+  piazza, drifting clouds, circling birds, perch/scatter pigeons, synthesized bell,
+  birdsong and footsteps (Qwen4 build), below.
 - `cranes.html` — ORIZURU, interactive 3D origami crane workshop with living
   fluttering flock in WebGL2 (guest Gemini 4 Neon build), below.
 - `koi-neon.html` — NISHIKIGOI, living Shin-Hanga woodblock koi pond with 2D wave PDE
@@ -761,3 +768,33 @@ blank bottom band (the cobbled street must ink the lower quarter of the frame);
 walk advances and hold stops it; look pans; tap scatters pigeons; zero page
 errors on both viewports).
 Credits card `assist: 'solo'`.
+
+## citysketch-qwen4-webgl.html engine notes (#5676 — CITY SKETCH · WEBGL2)
+
+Model-test round 3: the round-2 boulevard reimagined at golden hour with raw WebGL2 —
+no libraries, no Canvas 2D scene drawing. Three shader programs over one scene:
+a **fill pass** (per-face paper→wash reveal keyed to `uDraw` with an order ramp so the
+city draws itself in — ground, cathedral, near-to-far buildings, details, smoke;
+aerial fade by depth; `polygonOffset` to keep ink on top), an **ink pass** (every edge
+is a segment of 11 floats expanded to a quad in screen space; kinds: 0 edge, 1 hatch,
+2 lamp glow, 3 GPU-animated chimney smoke, 4 birds, 5 clouds, 6 faint cobbles/curbs;
+boiling jitter at 7 Hz, draw-in stroke-grow, near-plane clip, depth-faded width and
+alpha), and a **post pass** (fullscreen triangle via `gl_VertexID`: paper grain,
+vignette, warm top wash). MSAA renderbuffers blit into an RGBA8 texture FBO;
+the context is `preserveDrawingBuffer` so the harness can `readPixels` the ink.
+Sun is low from the right, so the left facade row carries the shade and every building
+lays a long hatch shadow across the cobbles. Static geometry uploads once; pigeons,
+birds and smoke rebuild a small dynamic segment buffer per frame.
+Walk: drag to look, hold >250 ms to walk (2.4 m/s), tap to scatter pigeons ≤30 m,
+WASD/arrows, M mutes; bounds keep you on the boulevard, through the piazza, and in the
+square. Audio is synthesized WebAudio — wind, birdsong, a distant bell, footfalls.
+`window.__citysketchWebglTest` exposes ready, frames, start, pose/setPose, look,
+walk(on), tap, pigeons, ink, inkBand(frac), dbg (tri/seg counts, MSAA flag).
+Verified by `npm run citysketchwebglcheck` (18 gates: demo law — self-contained,
+indexed, inventoried, honest credit, absent from the arcade registry; DEV hook
+ready + frames advancing; GPU geometry counts; ink-on-paper fraction via
+`readPixels` at 1280×720 and 390×844 with no blank bottom band; walk advances and
+walk(true) stops it; look pans; tap scatters pigeons; zero page errors on both
+viewports).
+Credits card `assist: 'solo'`.
+

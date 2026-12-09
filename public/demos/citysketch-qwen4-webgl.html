@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CITY SKETCH · WEBGL2 — golden hour, drawn in ink</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#f3ead8;
+    overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+  #c { display:block; position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
+    touch-action:none; }
+  #title { position:fixed; top:calc(16px + env(safe-area-inset-top)); left:0; right:0;
+    text-align:center; pointer-events:none; color:#2b2735;
+    font-family:Georgia,'Times New Roman',serif; transition:opacity 1.4s ease; }
+  #title .t1 { font-size:clamp(18px,4.4vw,29px); letter-spacing:0.32em; text-indent:0.32em; }
+  #title .t2 { font-size:clamp(10px,2.4vw,13px); letter-spacing:0.2em; text-indent:0.2em;
+    font-style:italic; opacity:0.72; margin-top:5px; }
+  #hud { position:fixed; left:14px; bottom:calc(12px + env(safe-area-inset-bottom));
+    max-width:min(64%,360px); pointer-events:none; color:#2b2735;
+    font-family:Georgia,'Times New Roman',serif; font-style:italic;
+    font-size:clamp(11px,2.9vw,13.5px); letter-spacing:0.04em; opacity:0.82;
+    transition:opacity 1.4s ease; text-shadow:0 0 6px rgba(243,234,216,0.9); }
+  #snd { position:fixed; top:calc(12px + env(safe-area-inset-top));
+    right:calc(12px + env(safe-area-inset-right)); pointer-events:auto; cursor:pointer;
+    font-family:Georgia,'Times New Roman',serif; font-size:11px; letter-spacing:0.14em;
+    color:#2b2735; background:rgba(243,234,216,0.82); border:1.5px solid #2b2735;
+    border-radius:2px; padding:5px 9px; }
+  #snd.off { opacity:0.45; text-decoration:line-through; }
+  .fade { opacity:0 !important; }
+  @media (max-width:640px) {
+    #title .t1 { font-size:13px; letter-spacing:0.18em; text-indent:0.18em; }
+    #snd { top:calc(58px + env(safe-area-inset-top)); }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title"><div class="t1">CITY SKETCH · WEBGL2</div><div class="t2">golden hour, drawn in ink — model test round 3</div></div>
+<div id="hud">drag to look &nbsp;·&nbsp; hold to walk &nbsp;·&nbsp; tap to scatter the pigeons &nbsp;·&nbsp; M mutes</div>
+<button id="snd" type="button">sound on</button>
+<script>
+(function () {
+'use strict';
+/* ============================================================
+   CITY SKETCH · WEBGL2 (Qwen4, model-test round 3, #5676)
+   A golden-hour European district sketched in ink on paper,
+   with real geometry on the GPU: WebGL2 fill pass (paper-to-
+   wash vertex colour, sun shading, aerial fade), a depth-
+   tested ink pass (screen-space expanded line quads: edges,
+   hatching, lamp glow, GPU-animated chimney smoke, clouds),
+   and a paper post pass (grain, vignette, warm sky wash).
+   Zero libraries. Every shape, stroke and sound is generated
+   here in code.
+   ============================================================ */
+
+var cv = document.getElementById('c');
+var hud = document.getElementById('hud');
+var titleEl = document.getElementById('title');
+var sndBtn = document.getElementById('snd');
+var gl = cv.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true,
+  alpha: false, powerPreference: 'high-performance' });
+if (!gl) { hud.textContent = 'this sketch needs WebGL2 — try a recent browser'; return; }
+
+/* ---------- palette & constants ---------- */
+var PAPER = [0.949, 0.917, 0.851];
+var INK = [0.17, 0.155, 0.14];
+// sun: light travels along L; shaded faces point away from it
+var LX = 0.845, LY = -0.477, LZ = -0.245;            // normalized travel dir
+var SHX = 0.85, SHZ = -0.30;                         // shadow offset per unit height
+var FACADES = [
+  [0.87, 0.82, 0.70], [0.83, 0.72, 0.55], [0.80, 0.62, 0.55],
+  [0.72, 0.74, 0.62], [0.76, 0.58, 0.48], [0.88, 0.84, 0.74]
+];
+var ROOF_SLABE = [0.56, 0.58, 0.63], ROOF_TERRA = [0.72, 0.45, 0.33];
+var LIMESTONE = [0.88, 0.84, 0.74];
+var GROUND_ROAD = [0.80, 0.77, 0.72], GROUND_WALK = [0.86, 0.83, 0.76];
+var GROUND_PIAZZA = [0.88, 0.84, 0.75], GROUND_SQ = [0.87, 0.83, 0.74];
+var SHADOW_COL = [0.72, 0.65, 0.62];
+var WIN_DARK = [0.30, 0.32, 0.38], WIN_LIT = [0.95, 0.75, 0.42];
+var AWN_A = [0.71, 0.33, 0.18], AWN_B = [0.90, 0.86, 0.76];
+var IRON = [0.27, 0.26, 0.28];
+
+/* ---------- seeded RNG (the city is deterministic) ---------- */
+var seedI = 20261209;
+function rnd() {
+  seedI |= 0; seedI = (seedI + 0x6D2B79F5) | 0;
+  var t = Math.imul(seedI ^ (seedI >>> 15), 1 | seedI);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function rr(a, b) { return a + rnd() * (b - a); }
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+/* ---------- mat4 (column-major) ---------- */
+function mul4(a, b) {
+  var o = new Float32Array(16);
+  for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) {
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] +
+      a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  }
+  return o;
+}
+function persp4(fov, aspect, near, far) {
+  var f = 1 / Math.tan(fov / 2), m = new Float32Array(16);
+  m[0] = f / aspect; m[5] = f;
+  m[10] = (far + near) / (near - far); m[11] = -1;
+  m[14] = 2 * far * near / (near - far);
+  return m;
+}
+function view4(eye, yaw, pitch) {
+  var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  var rx = cy, ry = 0, rz = sy;                       // right
+  var fx = sy * cp, fy = sp, fz = -cy * cp;           // forward
+  var ux = -sy * sp, uy = cp, uz = cy * sp;           // up = right × forward
+  var m = new Float32Array(16);
+  m[0] = rx; m[4] = ry; m[8] = rz;  m[12] = -(rx * eye[0] + ry * eye[1] + rz * eye[2]);
+  m[1] = ux; m[5] = uy; m[9] = uz;  m[13] = -(ux * eye[0] + uy * eye[1] + uz * eye[2]);
+  m[2] = -fx; m[6] = -fy; m[10] = -fz; m[14] = fx * eye[0] + fy * eye[1] + fz * eye[2];
+  m[15] = 1;
+  return m;
+}
+
+/* ---------- shaders ---------- */
+var FILL_VS = '#version 300 es\n' +
+  'precision highp float;\n' +
+  'layout(location=0) in vec3 aPos;\n' +
+  'layout(location=1) in vec3 aCol;\n' +
+  'layout(location=2) in float aOrd;\n' +
+  'uniform mat4 uVP;\nuniform mat4 uView;\nuniform float uDraw;\n' +
+  'out vec3 vCol;\nout float vReveal;\n' +
+  'void main(){\n' +
+  '  vec4 vp = uView * vec4(aPos,1.0);\n' +
+  '  float dist = length(vp.xyz);\n' +
+  '  float reveal = clamp(uDraw*1.8 - aOrd*0.8, 0.0, 1.0);\n' +
+  '  float aerial = clamp((dist-70.0)/240.0, 0.0, 0.8);\n' +
+  '  vec3 paper = vec3(0.949,0.917,0.851);\n' +
+  '  vec3 col = mix(paper, aCol, reveal);\n' +
+  '  col = mix(col, paper, aerial*(1.0-reveal*0.55));\n' +
+  '  vCol = col; vReveal = reveal;\n' +
+  '  gl_Position = uVP * vec4(aPos,1.0);\n' +
+  '}\n';
+var FILL_FS = '#version 300 es\nprecision highp float;\n' +
+  'in vec3 vCol;\nin float vReveal;\nout vec4 o;\n' +
+  'void main(){\n' +
+  '  if (vReveal <= 0.003) discard;\n' +
+  '  o = vec4(vCol,1.0);\n' +
+  '}\n';
+
+var INK_VS = '#version 300 es\n' +
+  'precision highp float;\n' +
+  'layout(location=0) in vec3 aA;\n' +
+  'layout(location=1) in vec3 aB;\n' +
+  'layout(location=2) in float aSide;\n' +
+  'layout(location=3) in float aT;\n' +
+  'layout(location=4) in float aSeed;\n' +
+  'layout(location=5) in float aKind;\n' +
+  'layout(location=6) in float aOrd;\n' +
+  'uniform mat4 uVP;\nuniform mat4 uView;\nuniform vec2 uRes;\n' +
+  'uniform float uTime;\nuniform float uDraw;\nuniform float uPulse;\n' +
+  'out vec4 vCol;\n' +
+  'float h11(float p){ p=fract(p*0.1031); p*=p+33.33; p*=p+p; return fract(p); }\n' +
+  'float h13(vec3 q){ q=fract(q*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }\n' +
+  'void main(){\n' +
+  '  float kind = aKind;\n' +
+  '  vec3 A = aA, B = aB;\n' +
+  '  vec3 col = vec3(0.17,0.155,0.14);\n' +
+  '  float alpha = 0.95, w = 2.1;\n' +
+  '  if (kind < 0.5) { w = 2.1; alpha = 0.95; }\n' +
+  '  else if (kind < 1.5) { w = 1.15; alpha = 0.42; }\n' +
+  '  else if (kind < 2.5) {\n' +
+  '    col = vec3(0.87,0.62,0.24); w = 2.6;\n' +
+  '    alpha = 0.5 + 0.28*sin(uTime*2.3 + aSeed*6.283);\n' +
+  '  } else if (kind < 3.5) {\n' +
+  '    float age = fract(uTime*0.085 + aSeed*7.31);\n' +
+  '    float rise = age*7.5;\n' +
+  '    vec3 off = vec3(sin(age*6.283+aSeed*21.0)*0.7*age + 0.35*age, rise,\n' +
+  '                    cos(age*4.71+aSeed*13.0)*0.5*age);\n' +
+  '    A += off; B += off;\n' +
+  '    w = 1.4 + age*2.4;\n' +
+  '    alpha = 0.30*sin(age*3.14159);\n' +
+  '    col = vec3(0.42,0.41,0.42);\n' +
+  '  } else if (kind < 4.5) { w = 1.8; alpha = 0.9; }\n' +
+  '  else if (kind < 5.5) { w = 1.5; alpha = 0.5; col = vec3(0.45,0.47,0.52); }\n' +
+  '  else { w = 1.0; alpha = 0.30; }\n' +
+  '  if (kind > 2.5 && kind < 4.5) alpha *= smoothstep(0.55, 0.95, uDraw);\n' +
+  // boil: per-endpoint jitter, re-rolled ~7x a second, harder right after a tap
+  '  float tick = floor(uTime*7.0);\n' +
+  '  float amp = 0.07*(1.0 + uPulse*3.5);\n' +
+  '  A += (vec3(h13(vec3(aSeed,aT,tick)), h13(vec3(aSeed+7.1,aT,tick)),\n' +
+  '        h13(vec3(aSeed+13.7,aT,tick))) - 0.5)*amp;\n' +
+  '  B += (vec3(h13(vec3(aSeed+3.3,1.0-aT,tick)), h13(vec3(aSeed+9.9,1.0-aT,tick)),\n' +
+  '        h13(vec3(aSeed+17.2,1.0-aT,tick))) - 0.5)*amp;\n' +
+  // draw-in: the stroke grows from A once its ord comes up
+  '  float rs = aOrd*0.62 + h11(aSeed*3.7)*0.38;\n' +
+  '  float local = clamp((uDraw*1.3 - rs)/0.30, 0.0, 1.0);\n' +
+  '  local = local*local*(3.0-2.0*local);\n' +
+  '  if (local <= 0.002) { gl_Position = vec4(2.0,2.0,2.0,1.0); vCol = vec4(0.0); return; }\n' +
+  '  vec3 Bg = mix(A, B, local);\n' +
+  '  float wMul = 1.0 - aT*(1.0-local)*0.55;\n' +
+  // near-plane clip in view space (forward is -Z)
+  '  float za = (uView*vec4(A,1.0)).z;\n' +
+  '  float zb = (uView*vec4(Bg,1.0)).z;\n' +
+  '  if (za > -0.02 && zb > -0.02) { gl_Position = vec4(2.0,2.0,2.0,1.0); vCol = vec4(0.0); return; }\n' +
+  '  if (za > -0.02) { float t = (-0.02-za)/(zb-za); A = mix(A,Bg,t); za = -0.02; }\n' +
+  '  else if (zb > -0.02) { float t = (-0.02-zb)/(za-zb); Bg = mix(Bg,A,t); }\n' +
+  '  vec4 ca = uVP*vec4(A,1.0);\n' +
+  '  vec4 cb = uVP*vec4(Bg,1.0);\n' +
+  '  float dist = 0.5*(max(ca.w,0.0)+max(cb.w,0.0));\n' +
+  '  float pxs = clamp(uRes.y/720.0, 0.85, 2.4);\n' +
+  '  float dfade = clamp(1.7 - dist/130.0, 0.22, 1.0);\n' +
+  '  w *= pxs*dfade;\n' +
+  '  alpha *= clamp(0.35+0.65*dfade, 0.0, 1.0);\n' +
+  '  ca.w = max(ca.w, 0.02); cb.w = max(cb.w, 0.02);\n' +
+  '  vec2 sa = ca.xy/ca.w*0.5*uRes;\n' +
+  '  vec2 sb = cb.xy/cb.w*0.5*uRes;\n' +
+  '  vec2 d = sb-sa;\n' +
+  '  float dl = length(d);\n' +
+  '  vec2 perp = dl > 0.0001 ? vec2(-d.y,d.x)/dl : vec2(1.0,0.0);\n' +
+  '  vec4 pos = mix(ca, cb, aT);\n' +
+  '  pos.xy += perp*aSide*w*wMul*vec2(2.0/uRes.x, 2.0/uRes.y)*pos.w;\n' +
+  '  vCol = vec4(col, alpha);\n' +
+  '  gl_Position = pos;\n' +
+  '}\n';
+var INK_FS = '#version 300 es\nprecision highp float;\nin vec4 vCol;\nout vec4 o;\n' +
+  'void main(){ o = vCol; }\n';
+
+var POST_VS = '#version 300 es\nout vec2 vUv;\n' +
+  'void main(){\n' +
+  '  vec2 p = vec2(float((gl_VertexID&1)<<2)-1.0, float((gl_VertexID&2)<<1)-1.0);\n' +
+  '  vUv = p*0.5+0.5;\n' +
+  '  gl_Position = vec4(p,0.0,1.0);\n' +
+  '}\n';
+var POST_FS = '#version 300 es\nprecision highp float;\n' +
+  'in vec2 vUv;\nuniform sampler2D uTex;\nuniform vec2 uRes;\nuniform float uTime;\n' +
+  'out vec4 o;\n' +
+  'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }\n' +
+  'void main(){\n' +
+  '  vec3 col = texture(uTex, vUv).rgb;\n' +
+  '  float g = h21(vUv*uRes + fract(uTime)*61.7) - 0.5;\n' +
+  '  col += g*0.09;\n' +
+  '  vec2 q = vUv-0.5;\n' +
+  '  col *= 1.0 - dot(q,q)*0.30;\n' +
+  '  col = mix(col, vec3(0.99,0.94,0.83), smoothstep(0.62,1.0,vUv.y)*0.10);\n' +
+  '  o = vec4(col,1.0);\n' +
+  '}\n';
+
+function shader(type, src) {
+  var s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error('shader: ' + gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+function program(vs, fs) {
+  var p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('link: ' + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+var progFill = program(FILL_VS, FILL_FS);
+var progInk = program(INK_VS, INK_FS);
+var progPost = program(POST_VS, POST_FS);
+var uFill = {
+  vp: gl.getUniformLocation(progFill, 'uVP'),
+  view: gl.getUniformLocation(progFill, 'uView'),
+  draw: gl.getUniformLocation(progFill, 'uDraw')
+};
+var uInk = {
+  vp: gl.getUniformLocation(progInk, 'uVP'),
+  view: gl.getUniformLocation(progInk, 'uView'),
+  res: gl.getUniformLocation(progInk, 'uRes'),
+  time: gl.getUniformLocation(progInk, 'uTime'),
+  draw: gl.getUniformLocation(progInk, 'uDraw'),
+  pulse: gl.getUniformLocation(progInk, 'uPulse')
+};
+var uPost = {
+  tex: gl.getUniformLocation(progPost, 'uTex'),
+  res: gl.getUniformLocation(progPost, 'uRes'),
+  time: gl.getUniformLocation(progPost, 'uTime')
+};
+
+/* ---------- geometry buffers ---------- */
+// fill: [pos3, col3, ord1] per vertex, non-indexed triangles
+var fillArr = [];
+// ink: per segment -> 4 verts of [A3, B3, side, t, seed, kind, ord]
+var inkArr = [];
+var fillCount = 0, inkSegs = 0;
+
+function tri(ax, ay, az, bx, by, bz, cx, cy, cz, col, ord) {
+  fillArr.push(ax, ay, az, col[0], col[1], col[2], ord);
+  fillArr.push(bx, by, bz, col[0], col[1], col[2], ord);
+  fillArr.push(cx, cy, cz, col[0], col[1], col[2], ord);
+  fillCount += 3;
+}
+function quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col, ord) {
+  tri(ax, ay, az, bx, by, bz, cx, cy, cz, col, ord);
+  tri(ax, ay, az, cx, cy, cz, dx, dy, dz, col, ord);
+}
+// a fill segment pair helper for flat ground shapes given as a rect
+function rectFill(x0, z0, x1, z1, y, col, ord) {
+  quad(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1, col, ord);
+}
+// face colour from a normal, sun-shaded + golden-hour warm
+function faceCol(base, nx, ny, nz) {
+  var d = Math.max(nx * -LX + ny * -LY + nz * -LZ, 0);
+  var f = 0.70 + 0.30 * d;
+  var w = d * d;
+  return [base[0] * f * (1 + 0.10 * w), base[1] * f * (1 + 0.02 * w), base[2] * f * (1 - 0.06 * w)];
+}
+function seg(ax, ay, az, bx, by, bz, seed, kind, ord) {
+  inkArr.push(
+    ax, ay, az, bx, by, bz, -1, 0, seed, kind, ord,
+    ax, ay, az, bx, by, bz, 1, 0, seed, kind, ord,
+    ax, ay, az, bx, by, bz, 1, 1, seed, kind, ord,
+    ax, ay, az, bx, by, bz, -1, 1, seed, kind, ord);
+  inkSegs++;
+}
+
+var vaoFill = gl.createVertexArray();
+var bufFill = gl.createBuffer();
+var vaoInk = gl.createVertexArray();
+var bufInk = gl.createBuffer();
+var bufInkIdx = gl.createBuffer();
+// called once the city is built (chunk 2)
+function uploadStatic() {
+  gl.bindVertexArray(vaoFill);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufFill);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fillArr), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  gl.bindVertexArray(vaoInk);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufInk);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(inkArr), gl.STATIC_DRAW);
+  var st = 44;
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, st, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, st, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, st, 24);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, st, 28);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, st, 32);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, st, 36);
+  gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, st, 40);
+  var idx = new Uint16Array(inkSegs * 6);
+  for (var s = 0; s < inkSegs; s++) {
+    var b = s * 4, o = s * 6;
+    idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2;
+    idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3;
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufInkIdx);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+}
+
+/* ---------- dynamic ink buffer (pigeons, circling birds, clouds) ---------- */
+var DYN_SEGS = 1600;
+var dynData = new Float32Array(DYN_SEGS * 4 * 11);
+var dynCount = 0;
+var vaoDyn = gl.createVertexArray();
+var bufDyn = gl.createBuffer();
+var bufDynIdx = gl.createBuffer();
+(function () {
+  gl.bindVertexArray(vaoDyn);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufDyn);
+  gl.bufferData(gl.ARRAY_BUFFER, dynData.byteLength, gl.DYNAMIC_DRAW);
+  var st = 44;
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, st, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, st, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, st, 24);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, st, 28);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, st, 32);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, st, 36);
+  gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, st, 40);
+  var idx = new Uint16Array(DYN_SEGS * 6);
+  for (var s = 0; s < DYN_SEGS; s++) {
+    var b = s * 4, o = s * 6;
+    idx[o] = b; idx[o + 1] = b + 1; idx[o + 2] = b + 2;
+    idx[o + 3] = b; idx[o + 4] = b + 2; idx[o + 5] = b + 3;
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufDynIdx);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+})();
+function dseg(ax, ay, az, bx, by, bz, seed, kind, ord) {
+  if (dynCount >= DYN_SEGS) return;
+  var o = dynCount * 44;
+  for (var v = 0; v < 4; v++) {
+    dynData[o] = ax; dynData[o + 1] = ay; dynData[o + 2] = az;
+    dynData[o + 3] = bx; dynData[o + 4] = by; dynData[o + 5] = bz;
+    dynData[o + 6] = (v === 1 || v === 2) ? 1 : -1;
+    dynData[o + 7] = (v >= 2) ? 1 : 0;
+    dynData[o + 8] = seed; dynData[o + 9] = kind; dynData[o + 10] = ord;
+    o += 11;
+  }
+  dynCount++;
+}
+
+/* ---------- framebuffers: MSAA color+depth, blit to a texture for post ---------- */
+var W = 0, H = 0, DPR = 1;
+var fboMain = null, fboTex = null, fboMSAA = null, fboMS = null, fboDMS = null, fboDepth = null;
+var hasMSAA = false;
+function sizeFBO(w, h) {
+  if (fboMain) gl.deleteFramebuffer(fboMain);
+  if (fboMSAA) gl.deleteFramebuffer(fboMSAA);
+  if (fboTex) gl.deleteTexture(fboTex);
+  [fboMS, fboDMS, fboDepth].forEach(function (r) { if (r) gl.deleteRenderbuffer(r); });
+  fboMain = fboMSAA = fboTex = fboMS = fboDMS = fboDepth = null;
+  fboTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, fboTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  fboMain = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboMain);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+  var samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  hasMSAA = samples >= 2;
+  if (hasMSAA) {
+    fboMSAA = gl.createFramebuffer();
+    fboMS = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fboMS);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    fboDMS = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fboDMS);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT16, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboMSAA);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, fboMS);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDMS);
+  } else {
+    fboDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fboDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboMain);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDepth);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  var w = Math.max(2, Math.round(W * DPR)), h = Math.max(2, Math.round(H * DPR));
+  if (w === cv.width && h === cv.height) return;
+  cv.width = w; cv.height = h;
+  sizeFBO(w, h);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ============================================================
+   THE CITY — built once, deterministically, into two buffers.
+   Plan: boulevard along Z (+50 → -38), road x∈[-6,6], walks to
+   ±9, facade rows at x=±9. Cross streets at z∈[-14,-6] and
+   [-34,-26]. Piazza z∈[-58,-38] with an octagonal fountain at
+   (-7,-48); square z∈[-92,-70]; cathedral facade at z=-92.
+   Sun travels along (LX,LY,LZ): left row facades are shaded
+   and throw long hatch shadows across the cobbles.
+   ============================================================ */
+var smokeSpots = [];
+var PERCHES = [];
+var LAMPS = [];
+
+function boxWalls(x0, y0, z0, x1, y1, z1, col, ord, withTop) {
+  quad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, faceCol(col, 1, 0, 0), ord);
+  quad(x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1, faceCol(col, -1, 0, 0), ord);
+  quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, faceCol(col, 0, 0, 1), ord);
+  quad(x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, faceCol(col, 0, 0, -1), ord);
+  if (withTop) rectFill(x0, z0, x1, z1, y1, faceCol(col, 0, 1, 0), ord);
+}
+// ridge along X: gable triangles at the x ends face the street
+function prismX(x0, x1, z0, z1, yb, rh, col, ord) {
+  var zc = (z0 + z1) / 2, yr = yb + rh;
+  var run = zc - z0, len = Math.sqrt(run * run + rh * rh);
+  var nY = run / len, nZ = rh / len;
+  quad(x0, yb, z0, x1, yb, z0, x1, yr, zc, x0, yr, zc, faceCol(col, 0, nY, -nZ), ord);
+  quad(x0, yb, z1, x1, yb, z1, x1, yr, zc, x0, yr, zc, faceCol(col, 0, nY, nZ), ord);
+  tri(x0, yb, z0, x0, yb, z1, x0, yr, zc, faceCol(col, -1, 0, 0), ord);
+  tri(x1, yb, z0, x1, yb, z1, x1, yr, zc, faceCol(col, 1, 0, 0), ord);
+}
+// ridge along Z: slopes face ±X, gables face up/down the street
+function prismZ(x0, x1, z0, z1, yb, rh, col, ord) {
+  var xc = (x0 + x1) / 2, yr = yb + rh;
+  var run = xc - x0, len = Math.sqrt(run * run + rh * rh);
+  var nY = run / len, nX = rh / len;
+  quad(x0, yb, z0, x0, yb, z1, xc, yr, z1, xc, yr, z0, faceCol(col, -nX, nY, 0), ord);
+  quad(x1, yb, z0, x1, yb, z1, xc, yr, z1, xc, yr, z0, faceCol(col, nX, nY, 0), ord);
+  tri(x0, yb, z0, x1, yb, z0, xc, yr, z0, faceCol(col, 0, 0, -1), ord);
+  tri(x0, yb, z1, x1, yb, z1, xc, yr, z1, faceCol(col, 0, 0, 1), ord);
+}
+function pyr(x0, z0, x1, z1, yb, ya, col, ord) {
+  var xc = (x0 + x1) / 2, zc = (z0 + z1) / 2;
+  tri(x0, yb, z0, x1, yb, z0, xc, ya, zc, faceCol(col, 0, 0.7, -0.7), ord);
+  tri(x1, yb, z0, x1, yb, z1, xc, ya, zc, faceCol(col, 0.7, 0.7, 0), ord);
+  tri(x1, yb, z1, x0, yb, z1, xc, ya, zc, faceCol(col, 0, 0.7, 0.7), ord);
+  tri(x0, yb, z1, x0, yb, z0, xc, ya, zc, faceCol(col, -0.7, 0.7, 0), ord);
+}
+function cone(cx, yb, cz, r, h, col, ord) {
+  var n = 8;
+  for (var i = 0; i < n; i++) {
+    var a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+    var am = (a0 + a1) / 2;
+    tri(cx + Math.cos(a0) * r, yb, cz + Math.sin(a0) * r,
+      cx + Math.cos(a1) * r, yb, cz + Math.sin(a1) * r,
+      cx, yb + h, cz, faceCol(col, Math.cos(am) * 0.8, 0.6, Math.sin(am) * 0.8), ord);
+  }
+}
+
+function buildGround() {
+  rectFill(-6, -38, 6, 50, 0, GROUND_ROAD, 0.04);
+  rectFill(-9, -38, -6, 50, 0, GROUND_WALK, 0.06);
+  rectFill(6, -38, 9, 50, 0, GROUND_WALK, 0.06);
+  rectFill(-22, -14, 22, -6, 0, GROUND_ROAD, 0.10);
+  rectFill(-22, -34, 22, -26, 0, GROUND_ROAD, 0.10);
+  rectFill(-21, -58, 21, -38, 0, GROUND_PIAZZA, 0.08);
+  rectFill(-12, -70, 12, -58, 0, GROUND_WALK, 0.09);
+  rectFill(-24, -92, 24, -70, 0, GROUND_SQ, 0.07);
+  // curbs
+  seg(-6, 0.02, 50, -6, 0.02, -38, rnd(), 0, 0.05);
+  seg(6, 0.02, 50, 6, 0.02, -38, rnd(), 0, 0.05);
+  // cobbles: faint cross-lines every 2.8 m, staggered uprights between
+  var z, x;
+  for (z = 48.6; z > -37; z -= 2.8) seg(-6, 0.015, z, 6, 0.015, z, rnd(), 6, 0.12);
+  for (z = 47.2; z > -37; z -= 2.8) {
+    for (x = -4.5; x <= 4.6; x += 3) seg(x, 0.015, z, x, 0.015, z + 2.8, rnd(), 6, 0.12);
+  }
+  seg(-7.5, 0.015, 50, -7.5, 0.015, -38, rnd(), 6, 0.11);
+  seg(7.5, 0.015, 50, 7.5, 0.015, -38, rnd(), 6, 0.11);
+  for (z = 48.6; z > -37; z -= 2.8) {
+    seg(-9, 0.015, z, -6, 0.015, z, rnd(), 6, 0.12);
+    seg(6, 0.015, z, 9, 0.015, z, rnd(), 6, 0.12);
+  }
+  for (z = -13; z <= -7; z += 2) seg(-22, 0.015, z, 22, 0.015, z, rnd(), 6, 0.13);
+  for (z = -33; z <= -27; z += 2) seg(-22, 0.015, z, 22, 0.015, z, rnd(), 6, 0.13);
+  for (z = -56; z <= -39; z += 3.5) seg(-21, 0.015, z, 21, 0.015, z, rnd(), 6, 0.13);
+  for (x = -18; x <= 18; x += 3.5) seg(x, 0.015, -58, x, 0.015, -38, rnd(), 6, 0.13);
+  for (z = -90; z <= -71; z += 3.5) seg(-24, 0.015, z, 24, 0.015, z, rnd(), 6, 0.14);
+  for (x = -21; x <= 21; x += 3.5) seg(x, 0.015, -92, x, 0.015, -70, rnd(), 6, 0.14);
+}
+
+function buildBuilding(side, zA, zB) {
+  var d = rr(10, 14), h = rr(9, 18);
+  var fx = side * 9, bx = side * (9 + d);
+  var x0 = Math.min(fx, bx), x1 = Math.max(fx, bx);
+  var col = FACADES[(rnd() * FACADES.length) | 0];
+  var zc = (zA + zB) / 2;
+  var ord = 0.25 + 0.6 * clamp((zc + 36) / 84, 0, 1);
+  var n = -side;                       // facade normal, toward the road
+  var i, wy, wz;
+
+  boxWalls(x0, 0, zA, x1, h, zB, col, ord, false);
+
+  // roof: 70% gable-facing-street (ridge along X), else ridge along Z
+  var rh = rr(2.2, 3.6);
+  var gable = rnd() < 0.7;
+  var roofCol = rnd() < 0.6 ? ROOF_SLABE : ROOF_TERRA;
+  var io = ord + 0.02;
+  if (gable) {
+    prismX(x0, x1, zA, zB, h, rh, roofCol, ord);
+    seg(x0, h + rh, zc, x1, h + rh, zc, rnd(), 0, io);            // ridge
+    seg(fx, h, zA, fx, h + rh, zc, rnd(), 0, io);                  // street gable rakes
+    seg(fx, h, zB, fx, h + rh, zc, rnd(), 0, io);
+    seg(fx, h, zA, fx, h, zB, rnd(), 0, io);                       // cornice
+    seg(x0, h, zA, x1, h, zA, rnd(), 1, io);
+    seg(x0, h, zB, x1, h, zB, rnd(), 1, io);
+    for (i = 0; i < 2; i++) {                                      // slope contours
+      var t1 = 0.4 + i * 0.35, yy = h + rh * t1, zz = zA + (zc - zA) * t1;
+      seg(x0 + 0.4, yy, zz, x1 - 0.4, yy, zz, rnd(), 1, io);
+      seg(x0 + 0.4, yy, 2 * zc - zz, x1 - 0.4, yy, 2 * zc - zz, rnd(), 1, io);
+    }
+  } else {
+    var xc = (x0 + x1) / 2;
+    prismZ(x0, x1, zA, zB, h, rh, roofCol, ord);
+    seg(xc, h + rh, zA, xc, h + rh, zB, rnd(), 0, io);
+    seg(x0, h, zA, xc, h + rh, zA, rnd(), 0, io);
+    seg(x1, h, zA, xc, h + rh, zA, rnd(), 0, io);
+    seg(x0, h, zB, xc, h + rh, zB, rnd(), 0, io);
+    seg(x1, h, zB, xc, h + rh, zB, rnd(), 0, io);
+    seg(fx, h, zA, fx, h, zB, rnd(), 0, io);
+    seg(bx, h, zA, bx, h, zB, rnd(), 1, io);
+    for (i = 0; i < 2; i++) {
+      var t2 = 0.4 + i * 0.35, yy2 = h + rh * t2, xx = x0 + (xc - x0) * t2;
+      seg(xx, yy2, zA + 0.4, xx, yy2, zB - 0.4, rnd(), 1, io);
+      seg(2 * xc - xx, yy2, zA + 0.4, 2 * xc - xx, yy2, zB - 0.4, rnd(), 1, io);
+    }
+  }
+
+  // corners + base
+  seg(fx, 0, zA, fx, h, zA, rnd(), 0, io);
+  seg(fx, 0, zB, fx, h, zB, rnd(), 0, io);
+  seg(fx, 0.03, zA, fx, 0.03, zB, rnd(), 0, io);
+
+  // sun hatch on the shaded (left) row facades
+  if (side < 0) {
+    for (i = 0; i < 5; i++) {
+      wz = rr(zA + 1, zB - 1);
+      seg(fx + n * 0.03, 0.4, wz, fx + n * 0.03, h - 0.4, wz, rnd(), 1, ord + 0.06);
+    }
+  }
+
+  // windows: recessed dark fill + proud ink rect + mullion cross
+  var won = 0;
+  for (wy = 3.6; wy + 1.5 < h - 0.5 && won < 10; wy += 3.1) {
+    for (wz = zA + 1.5; wz + 1.1 < zB - 0.8 && won < 10; wz += 2.5) {
+      won++;
+      var lit = rnd() < 0.12;
+      var wx = fx + n * 0.015;
+      quad(wx, wy, wz, wx, wy, wz + 1.1, wx, wy + 1.5, wz + 1.1, wx, wy + 1.5, wz,
+        lit ? WIN_LIT : WIN_DARK, ord + 0.08);
+      var ix = fx + n * 0.035, s0 = rnd();
+      seg(ix, wy, wz, ix, wy, wz + 1.1, s0, 0, ord + 0.08);
+      seg(ix, wy + 1.5, wz, ix, wy + 1.5, wz + 1.1, s0, 0, ord + 0.08);
+      seg(ix, wy, wz, ix, wy + 1.5, wz, s0, 0, ord + 0.08);
+      seg(ix, wy, wz + 1.1, ix, wy + 1.5, wz + 1.1, s0, 0, ord + 0.08);
+      seg(ix, wy, wz + 0.55, ix, wy + 1.5, wz + 0.55, s0, 1, ord + 0.08);
+      seg(ix, wy + 0.75, wz, ix, wy + 0.75, wz + 1.1, s0, 1, ord + 0.08);
+    }
+  }
+
+  // door + fanlight
+  var dz = zc + rr(-1.5, 1.5);
+  var wx2 = fx + n * 0.015;
+  quad(wx2, 0, dz - 0.7, wx2, 0, dz + 0.7, wx2, 2.6, dz + 0.7, wx2, 2.6, dz - 0.7,
+    [0.24, 0.22, 0.24], ord + 0.08);
+  var ix2 = fx + n * 0.035, s1 = rnd();
+  seg(ix2, 0, dz - 0.7, ix2, 2.6, dz - 0.7, s1, 0, ord + 0.08);
+  seg(ix2, 0, dz + 0.7, ix2, 2.6, dz + 0.7, s1, 0, ord + 0.08);
+  seg(ix2, 2.6, dz - 0.7, ix2, 2.6, dz + 0.7, s1, 0, ord + 0.08);
+  for (i = 0; i < 5; i++) {                       // fanlight arc
+    var a0 = Math.PI * i / 5, a1 = Math.PI * (i + 1) / 5;
+    seg(ix2, 2.6 + Math.sin(a0) * 0.72, dz + Math.cos(a0) * 0.72,
+      ix2, 2.6 + Math.sin(a1) * 0.72, dz + Math.cos(a1) * 0.72, s1, 1, ord + 0.08);
+  }
+
+  // awning over the door (40%)
+  if (rnd() < 0.4) {
+    for (i = 0; i < 6; i++) {
+      var za = dz - 1.2 + i * 0.4, zb = za + 0.4;
+      var ac = i % 2 ? AWN_B : AWN_A;
+      quad(fx, 3.05, za, fx, 3.05, zb, fx + n * 1.35, 2.5, zb, fx + n * 1.35, 2.5, za,
+        [ac[0] * 0.95, ac[1] * 0.95, ac[2] * 0.95], ord + 0.09);
+    }
+    var s2 = rnd(), ax = fx + n * 1.35;
+    seg(ax, 2.5, dz - 1.2, ax, 2.5, dz + 1.2, s2, 0, ord + 0.09);
+    seg(fx, 3.05, dz - 1.2, ax, 2.5, dz - 1.2, s2, 1, ord + 0.09);
+    seg(fx, 3.05, dz + 1.2, ax, 2.5, dz + 1.2, s2, 1, ord + 0.09);
+  }
+
+  // chimney (60%) + smoke (cap 12 emitters)
+  if (rnd() < 0.6) {
+    var cx = gable ? rr(x0 + 1.5, x1 - 1.5) : (x0 + x1) / 2;
+    var cz = gable ? zc : rr(zA + 1.5, zB - 1.5);
+    var chy = h + rh - 0.4;
+    boxWalls(cx - 0.38, chy, cz - 0.38, cx + 0.38, chy + 1.7, cz + 0.38,
+      [0.62, 0.48, 0.42], ord + 0.08, true);
+    seg(cx - 0.38, chy + 1.72, cz - 0.38, cx + 0.38, chy + 1.72, cz - 0.38, rnd(), 0, ord + 0.1);
+    if (smokeSpots.length < 12) {
+      smokeSpots.push([cx, chy + 1.85, cz]);
+      for (i = 0; i < 7; i++) {
+        var p0x = cx + rr(-0.25, 0.25), p0y = chy + 1.85, p0z = cz + rr(-0.25, 0.25);
+        seg(p0x, p0y, p0z, p0x + rr(-0.3, 0.3), p0y + rr(0.1, 0.4), p0z + rr(-0.3, 0.3),
+          rnd(), 3, Math.min(ord + 0.2, 0.98));
+      }
+    }
+  }
+
+  // long cast shadow from the facade line, along the sun
+  var dx = SHX * h, dzz = SHZ * h;
+  quad(fx, 0.012, zA, fx, 0.012, zB, fx + dx, 0.012, zB + dzz, fx + dx, 0.012, zA + dzz,
+    SHADOW_COL, ord - 0.02);
+  for (i = 0; i < 5; i++) {
+    var t3 = (i + 0.5) / 5, sz = zA + (zB - zA) * t3;
+    seg(fx + dx * 0.15, 0.018, sz, fx + dx * 0.95, 0.018, sz + dzz * 0.95, rnd(), 1, ord + 0.04);
+  }
+  seg(fx + dx, 0.02, zB + dzz, fx + dx, 0.02, zA + dzz, rnd(), 1, ord + 0.04);
+
+  PERCHES.push({ x: fx + n * 0.55, y: 0.12, z: dz + rr(-0.9, 0.9) });
+}
+
+function buildRow(side) {
+  var zTop = 48;
+  while (zTop > -36) {
+    var w = rr(8, 13), zBot = zTop - w;
+    if (zBot < -6 && zTop > -14) { zTop = -14 - rr(0.5, 2.5); continue; }
+    if (zBot < -26 && zTop > -34) { zTop = -34 - rr(0.5, 2.5); continue; }
+    if (zBot < -36) { zBot = -36; if (zTop - zBot < 5) break; }
+    buildBuilding(side, zBot, zTop);
+    zTop = zBot - rr(0.6, 1.8);
+  }
+}
+
+function buildLamps() {
+  for (var side = -1; side <= 1; side += 2) {
+    var z = side < 0 ? 44 : 38;
+    for (; z > -34; z -= 12) {
+      var x = side * 7.3, n = -side;
+      LAMPS.push({ x: x, z: z });
+      boxWalls(x - 0.07, 0, z - 0.07, x + 0.07, 3.1, z + 0.07, IRON, 0.5, false);
+      seg(x, 0, z, x, 3.1, z, rnd(), 0, 0.52);
+      seg(x - 0.16, 0.03, z, x + 0.16, 0.03, z, rnd(), 0, 0.52);
+      var hx = x + n * 0.55, hy = 3.18;
+      seg(x, 3.1, z, hx, hy, z, rnd(), 0, 0.55);
+      boxWalls(hx - 0.14, hy - 0.3, z - 0.14, hx + 0.14, hy + 0.1, z + 0.14,
+        [0.9, 0.82, 0.55], 0.6, true);
+      for (var k = 0; k < 6; k++) {                 // warm halo ring
+        var a0 = k / 6 * Math.PI * 2, a1 = (k + 1) / 6 * Math.PI * 2;
+        seg(hx + Math.cos(a0) * 0.34, hy - 0.1 + Math.sin(a0) * 0.34, z,
+          hx + Math.cos(a1) * 0.34, hy - 0.1 + Math.sin(a1) * 0.34, z, rnd(), 2, 0.62);
+      }
+      if (rnd() < 0.75) PERCHES.push({ x: x + n * 0.3, y: 3.24, z: z + 0.14 });
+    }
+  }
+}
+
+function buildFountain() {
+  var fx = -7, fz = -48, r = 2.6, n = 8, i;
+  var pts = [];
+  for (i = 0; i < n; i++) {
+    var a = i / n * Math.PI * 2 + Math.PI / 8;
+    pts.push([fx + Math.cos(a) * r, fz + Math.sin(a) * r]);
+  }
+  for (i = 0; i < n; i++) {
+    var p0 = pts[i], p1 = pts[(i + 1) % n];
+    var mx = (p0[0] + p1[0]) / 2 - fx, mz = (p0[1] + p1[1]) / 2 - fz;
+    var ml = Math.sqrt(mx * mx + mz * mz) || 1;
+    quad(p0[0], 0, p0[1], p1[0], 0, p1[1], p1[0], 0.75, p1[1], p0[0], 0.75, p0[1],
+      faceCol([0.72, 0.68, 0.62], mx / ml, 0, mz / ml), 0.3);
+    seg(p0[0], 0.76, p0[1], p1[0], 0.76, p1[1], rnd(), 0, 0.36);
+    seg(p0[0], 0.56, p0[1], p1[0], 0.56, p1[1], rnd(), 6, 0.34);
+    tri(fx, 0.55, fz, p0[0], 0.55, p0[1], p1[0], 0.55, p1[1], [0.70, 0.76, 0.78], 0.3);
+  }
+  boxWalls(fx - 0.22, 0.55, fz - 0.22, fx + 0.22, 1.9, fz + 0.22, [0.7, 0.66, 0.6], 0.32, false);
+  rectFill(fx - 0.55, fz - 0.55, fx + 0.55, fz + 0.55, 1.95, [0.75, 0.71, 0.65], 0.33);
+  seg(fx, 0.55, fz, fx, 1.95, fz, rnd(), 0, 0.35);
+  // its shadow toward the sun
+  var dx = SHX * 1.9, dzz = SHZ * 1.9;
+  quad(fx - 1.6, 0.012, fz + 1.8, fx + 1.6, 0.012, fz + 1.8,
+    fx + 1.6 + dx, 0.012, fz + 1.8 + dzz, fx - 1.6 + dx, 0.012, fz + 1.8 + dzz,
+    SHADOW_COL, 0.31);
+  for (i = 0; i < 3; i++) {
+    var t = (i + 0.5) / 3;
+    seg(fx - 1.6 + dx * t * 0.9, 0.018, fz + 1.8 + dzz * t * 0.1,
+      fx + 1.6 + dx * (t * 0.9 + 0.1), 0.018, fz + 1.8 + dzz * 0.9, rnd(), 1, 0.35);
+  }
+  for (i = 0; i < 4; i++) {
+    var a2 = i / 4 * Math.PI * 2 + 0.4;
+    PERCHES.push({ x: fx + Math.cos(a2) * r * 0.9, y: 0.78, z: fz + Math.sin(a2) * r * 0.9 });
+  }
+}
+
+function buildCathedral() {
+  var C = LIMESTONE, ord = 0.06, i;
+  boxWalls(-13, 0, -118, 13, 16, -92, C, ord, false);
+  prismZ(-13, 13, -118, -92, 16, 8, C, ord);
+  // facade ink
+  seg(-13, 0, -91.97, -13, 16, -91.97, rnd(), 0, ord + 0.06);
+  seg(13, 0, -91.97, 13, 16, -91.97, rnd(), 0, ord + 0.06);
+  seg(-13, 16, -91.97, 13, 16, -91.97, rnd(), 0, ord + 0.06);
+  seg(-13, 8.2, -91.97, 13, 8.2, -91.97, rnd(), 1, ord + 0.08);
+  // twin towers + spires
+  var towers = [[-13, -6], [6, 13]];
+  for (var t = 0; t < 2; t++) {
+    var tx0 = towers[t][0], tx1 = towers[t][1], txc = (tx0 + tx1) / 2;
+    boxWalls(tx0, 0, -99, tx1, 30, -92, C, ord + 0.02, true);
+    pyr(tx0, -99, tx1, -92, 30, 44, C, ord + 0.02);
+    seg(tx0, 0, -91.97, tx0, 30, -91.97, rnd(), 0, ord + 0.08);
+    seg(tx1, 0, -91.97, tx1, 30, -91.97, rnd(), 0, ord + 0.08);
+    seg(tx0, 30, -91.97, tx1, 30, -91.97, rnd(), 0, ord + 0.08);
+    seg(tx0, 30, -92, txc, 44, -95.5, rnd(), 0, ord + 0.08);
+    seg(tx1, 30, -92, txc, 44, -95.5, rnd(), 0, ord + 0.08);
+    for (i = 0; i < 2; i++) {                    // belfry louvres
+      var lx = txc + (i ? 1.4 : -1.4);
+      quad(lx - 0.55, 20, -91.96, lx + 0.55, 20, -91.96, lx + 0.55, 26, -91.96,
+        lx - 0.55, 26, -91.96, [0.3, 0.28, 0.32], ord + 0.1);
+      seg(lx - 0.55, 20, -91.93, lx - 0.55, 26, -91.93, rnd(), 0, ord + 0.1);
+      seg(lx + 0.55, 20, -91.93, lx + 0.55, 26, -91.93, rnd(), 0, ord + 0.1);
+      seg(lx - 0.55, 26, -91.93, lx + 0.55, 26, -91.93, rnd(), 0, ord + 0.1);
+      for (var lv = 0; lv < 3; lv++) {
+        seg(lx - 0.55, 21.5 + lv * 1.5, -91.93, lx + 0.55, 21.5 + lv * 1.5, -91.93,
+          rnd(), 1, ord + 0.1);
+      }
+    }
+  }
+  // rose window (0, 12.4, -91.9) r 2.9
+  var ry = 12.4, rr2 = 2.9, rn = 20;
+  for (i = 0; i < rn; i++) {
+    var ra0 = i / rn * Math.PI * 2, ra1 = (i + 1) / rn * Math.PI * 2;
+    tri(0, ry, -91.96, Math.cos(ra0) * rr2, ry + Math.sin(ra0) * rr2, -91.96,
+      Math.cos(ra1) * rr2, ry + Math.sin(ra1) * rr2, -91.96, [0.33, 0.31, 0.36], ord + 0.1);
+    seg(Math.cos(ra0) * rr2, ry + Math.sin(ra0) * rr2, -91.93,
+      Math.cos(ra1) * rr2, ry + Math.sin(ra1) * rr2, -91.93, rnd(), 0, ord + 0.12);
+    if (i % 3 === 0) {
+      seg(Math.cos(ra0) * 1.0, ry + Math.sin(ra0) * 1.0, -91.93,
+        Math.cos(ra0) * rr2, ry + Math.sin(ra0) * rr2, -91.93, rnd(), 1, ord + 0.12);
+    }
+  }
+  for (i = 0; i < 10; i++) {                     // inner ring
+    var rb0 = i / 10 * Math.PI * 2, rb1 = (i + 1) / 10 * Math.PI * 2;
+    seg(Math.cos(rb0) * 1.0, ry + Math.sin(rb0) * 1.0, -91.93,
+      Math.cos(rb1) * 1.0, ry + Math.sin(rb1) * 1.0, -91.93, rnd(), 0, ord + 0.12);
+  }
+  // triple-portal
+  var arches = [[-2.2, 2.2, 4.6, 2.2], [-8.2, -5.2, 3.6, 1.5], [5.2, 8.2, 3.6, 1.5]];
+  for (t = 0; t < 3; t++) {
+    var ax0 = arches[t][0], ax1 = arches[t][1], ay = arches[t][2], ar = arches[t][3];
+    var acx = (ax0 + ax1) / 2;
+    quad(ax0, 0, -91.96, ax1, 0, -91.96, ax1, ay, -91.96, ax0, ay, -91.96,
+      [0.28, 0.26, 0.3], ord + 0.1);
+    var an = 8;
+    for (i = 0; i < an; i++) {
+      var aa0 = Math.PI * i / an, aa1 = Math.PI * (i + 1) / an;
+      tri(acx, ay, -91.96, acx + Math.cos(aa0) * ar, ay + Math.sin(aa0) * ar, -91.96,
+        acx + Math.cos(aa1) * ar, ay + Math.sin(aa1) * ar, -91.96, [0.28, 0.26, 0.3], ord + 0.1);
+      seg(acx + Math.cos(aa0) * ar, ay + Math.sin(aa0) * ar, -91.93,
+        acx + Math.cos(aa1) * ar, ay + Math.sin(aa1) * ar, -91.93, rnd(), 0, ord + 0.12);
+    }
+    seg(ax0, 0, -91.93, ax0, ay, -91.93, rnd(), 0, ord + 0.12);
+    seg(ax1, 0, -91.93, ax1, ay, -91.93, rnd(), 0, ord + 0.12);
+  }
+  // buttresses + side aisles
+  for (var s2 = -1; s2 <= 1; s2 += 2) {
+    for (var bz = -96; bz >= -116; bz -= 5) {
+      var bx0 = s2 < 0 ? -15.4 : 13, bx1 = s2 < 0 ? -13 : 15.4;
+      boxWalls(bx0, 0, bz - 1.1, bx1, 9, bz + 1.1, C, ord + 0.04, true);
+      pyr(bx0, bz - 1.1, bx1, bz + 1.1, 9, 11.4, C, ord + 0.04);
+      seg(s2 < 0 ? bx1 : bx0, 0, bz + 1.12, s2 < 0 ? bx1 : bx0, 9, bz + 1.12,
+        rnd(), 0, ord + 0.08);
+    }
+    var as0 = s2 < 0 ? -19 : 13, as1 = s2 < 0 ? -13 : 19;
+    boxWalls(as0, 0, -112, as1, 9, -92, C, ord + 0.03, false);
+    prismZ(as0, as1, -112, -92, 9, 3, C, ord + 0.03);
+    seg(s2 < 0 ? as1 : as0, 0, -91.97, s2 < 0 ? as1 : as0, 9, -91.97, rnd(), 0, ord + 0.07);
+    seg(as0, 9, -91.97, as1, 9, -91.97, rnd(), 0, ord + 0.07);
+  }
+}
+
+function buildSkyline() {
+  var i, x, z, w, d, h;
+  var muted = [[0.66, 0.64, 0.68], [0.7, 0.68, 0.64], [0.62, 0.66, 0.7]];
+  for (i = 0; i < 16; i++) {
+    x = rr(-150, 150); z = rr(-170, -100); w = rr(8, 18); d = rr(8, 16); h = rr(8, 30);
+    boxWalls(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, muted[i % 3], 0.16, true);
+  }
+  for (i = 0; i < 10; i++) {
+    var side = rnd() < 0.5 ? -1 : 1;
+    x = side * rr(38, 120); z = rr(-90, 40); w = rr(8, 16); d = rr(8, 14); h = rr(10, 26);
+    boxWalls(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, muted[(i + 1) % 3], 0.18, true);
+  }
+  // dome on the horizon
+  boxWalls(54, 0, -99, 62, 12, -91, [0.8, 0.78, 0.72], 0.15, true);
+  for (i = 0; i < 10; i++) {
+    var a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2;
+    tri(58 + Math.cos(a0) * 4, 12, -95 + Math.sin(a0) * 4,
+      58 + Math.cos(a1) * 4, 12, -95 + Math.sin(a1) * 4,
+      58, 19, -95, faceCol([0.62, 0.66, 0.68], Math.cos((a0 + a1) / 2) * 0.7, 0.7,
+        Math.sin((a0 + a1) / 2) * 0.7), 0.15);
+  }
+  // far spire
+  boxWalls(-72, 0, -112, -68, 34, -108, [0.75, 0.72, 0.68], 0.15, true);
+  pyr(-72, -112, -68, -108, 34, 46, [0.6, 0.64, 0.66], 0.16);
+}
+
+function buildTrees() {
+  var spots = [[-18, -78], [18, -78], [-18, -86], [18, -86]];
+  for (var i = 0; i < spots.length; i++) {
+    var x = spots[i][0], z = spots[i][1];
+    boxWalls(x - 0.18, 0, z - 0.18, x + 0.18, 2.2, z + 0.18, [0.42, 0.34, 0.28], 0.2, false);
+    cone(x, 2.0, z, 1.7, 2.4, [0.38, 0.46, 0.32], 0.22);
+    cone(x, 3.6, z, 1.2, 1.9, [0.42, 0.5, 0.34], 0.23);
+    seg(x, 0, z, x, 2.2, z, rnd(), 0, 0.24);
+    seg(x - 1.5, 2.6, z, x + 1.5, 2.6, z, rnd(), 1, 0.25);
+  }
+}
+
+/* ---------- dynamic entities: pigeons, circling birds, clouds ---------- */
+var PIG = [];
+function initPigeons() {
+  var idxs = PERCHES.map(function (p, i) { return i; });
+  for (var i = idxs.length - 1; i > 0; i--) {
+    var j = (rnd() * (i + 1)) | 0, t = idxs[i]; idxs[i] = idxs[j]; idxs[j] = t;
+  }
+  for (i = 0; i < 12 && i < idxs.length; i++) {
+    var p = PERCHES[idxs[i]];
+    PIG.push({ hx: p.x, hy: p.y, hz: p.z, x: p.x, y: p.y, z: p.z,
+      st: 0, vx: 0, vy: 0, vz: 0, age: 0, seed: rnd(), face: rnd() < 0.5 ? -1 : 1 });
+  }
+}
+var BIRDS = [
+  { cx: -20, cy: 26, cz: -80, R: 12, w: 0.32, ph: 0.7 },
+  { cx: 25, cy: 30, cz: -70, R: 15, w: -0.27, ph: 2.1 },
+  { cx: 0, cy: 22, cz: -48, R: 10, w: 0.4, ph: 4.0 },
+  { cx: 12, cy: 24, cz: 18, R: 9, w: -0.35, ph: 1.2 },
+  { cx: -14, cy: 28, cz: 2, R: 11, w: 0.3, ph: 5.3 }
+];
+var CLOUDS = [];
+(function () {
+  for (var i = 0; i < 4; i++) {
+    var cl = { x0: rr(-140, 140), y: rr(40, 56), z: rr(-150, -60), sp: rr(0.4, 0.9), segs: [] };
+    var ns = 5 + ((rnd() * 3) | 0);
+    for (var k = 0; k < ns; k++) {
+      cl.segs.push({ dx: rr(-9, 9), dy: rr(-1.5, 1.5), dz: rr(-4, 4),
+        len: rr(5, 13), seed: rnd() });
+    }
+    CLOUDS.push(cl);
+  }
+})();
+
+buildGround();
+buildRow(-1);
+buildRow(1);
+buildLamps();
+buildFountain();
+buildCathedral();
+buildSkyline();
+buildTrees();
+initPigeons();
+uploadStatic();
+
+/* ============================================================
+   CAMERA, CONTROLS, SOUND, LOOP
+   ============================================================ */
+var cam = { x: 0, y: 1.7, z: 40 };
+var S = { yaw: 0, pitch: 0.02, yawT: 0, pitchT: 0, speed: 0, walk: false };
+var time = 0, frameN = 0, uDraw = 0, uPulse = 0;
+var started = false, ready = false, muted = false;
+var keys = {};
+var stepAcc = 0, lastStep = 0, bobAmp = 0;
+var bellAt = 8, nextChirp = 2;
+
+/* ---------- audio (synthesized, unlocked on first gesture) ---------- */
+var AC = null, master = null, noiseBuf = null;
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  var Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return;
+  try { AC = new Ctor(); } catch (e) { return; }
+  master = AC.createGain();
+  master.gain.value = muted ? 0 : 0.5;
+  master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  var src = AC.createBufferSource();            // wind bed
+  src.buffer = noiseBuf; src.loop = true;
+  var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
+  var g = AC.createGain(); g.gain.value = 0.012;
+  src.connect(lp); lp.connect(g); g.connect(master);
+  src.start();
+}
+function env(g, t0, a, peak, dec) {
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec);
+}
+function noiseHit(dur, peak, ftype, f0, f1, q) {
+  if (!AC || muted) return;
+  var t0 = AC.currentTime;
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  src.playbackRate.value = 0.9 + Math.random() * 0.2;
+  var f = AC.createBiquadFilter(); f.type = ftype; f.frequency.value = f0;
+  if (q) f.Q.value = q;
+  if (f1) f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  var g = AC.createGain();
+  env(g, t0, 0.012, peak, dur);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+}
+function birdChirp() {
+  if (!AC || muted) return;
+  var base = 2400 + Math.random() * 1400;
+  var n = 2 + ((Math.random() * 2) | 0);
+  for (var i = 0; i < n; i++) {
+    (function (k) {
+      setTimeout(function () {
+        if (!AC || muted) return;
+        var t0 = AC.currentTime;
+        var o = AC.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(base * (1 + k * 0.12), t0);
+        o.frequency.exponentialRampToValueAtTime(base * (0.8 + k * 0.1), t0 + 0.07);
+        var g = AC.createGain();
+        env(g, t0, 0.012, 0.045, 0.07);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + 0.14);
+      }, k * 95);
+    })(i);
+  }
+}
+function bellSound() {
+  if (!AC || muted) return;
+  var t0 = AC.currentTime;
+  var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800;
+  lp.connect(master);
+  var parts = [233, 585, 1170], gains = [0.12, 0.055, 0.028];
+  for (var i = 0; i < 3; i++) {
+    var o = AC.createOscillator(); o.type = 'sine';
+    o.frequency.value = parts[i] * (1 + (Math.random() - 0.5) * 0.004);
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gains[i], t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8 - i * 0.6);
+    o.connect(g); g.connect(lp);
+    o.start(t0); o.stop(t0 + 3);
+  }
+}
+function stepSound() { noiseHit(0.07, 0.085, 'bandpass', 520, 0, 1.1); }
+function scratchSound() { noiseHit(0.09, 0.13, 'highpass', 1800); }
+function whooshSound() { noiseHit(0.35, 0.085, 'lowpass', 1200, 300); }
+function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.5;
+  sndBtn.classList.toggle('off', muted);
+  sndBtn.textContent = muted ? 'sound off' : 'sound on';
+}
+sndBtn.addEventListener('click', function () { audioInit(); toggleMute(); });
+
+/* ---------- pointer + keys ---------- */
+function begin() { started = true; }
+var ptr = { down: false, id: -1, x0: 0, y0: 0, lx: 0, ly: 0, t0: 0, moved: 0, holdT: 0 };
+cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+cv.addEventListener('pointerdown', function (e) {
+  audioInit(); begin();
+  ptr.down = true; ptr.id = e.pointerId;
+  ptr.x0 = ptr.lx = e.clientX; ptr.y0 = ptr.ly = e.clientY;
+  ptr.t0 = performance.now(); ptr.moved = 0;
+  clearTimeout(ptr.holdT);
+  ptr.holdT = setTimeout(function () {
+    if (ptr.down && ptr.moved < 8) S.walk = true;
+  }, 250);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+});
+cv.addEventListener('pointermove', function (e) {
+  if (!ptr.down || e.pointerId !== ptr.id) return;
+  ptr.moved += Math.abs(e.clientX - ptr.lx) + Math.abs(e.clientY - ptr.ly);
+  S.yawT += (e.clientX - ptr.lx) * 0.0045;
+  S.pitchT = clamp(S.pitchT - (e.clientY - ptr.ly) * 0.0035, -0.6, 0.6);
+  ptr.lx = e.clientX; ptr.ly = e.clientY;
+});
+function ptrEnd(e) {
+  if (!ptr.down || e.pointerId !== ptr.id) return;
+  clearTimeout(ptr.holdT);
+  var held = performance.now() - ptr.t0;
+  if (held < 250 && ptr.moved < 8) {           // tap: scratch the page, scatter
+    uPulse = 1;
+    var n = scatterPigeons();
+    scratchSound();
+    if (n > 0) whooshSound();
+  }
+  ptr.down = false; S.walk = false;
+}
+cv.addEventListener('pointerup', ptrEnd);
+cv.addEventListener('pointercancel', ptrEnd);
+window.addEventListener('keydown', function (e) {
+  if (e.code === 'KeyM') { audioInit(); toggleMute(); return; }
+  keys[e.code] = true;
+  audioInit(); begin();
+  if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+setTimeout(function () { titleEl.classList.add('fade'); }, 7000);
+setTimeout(function () { hud.classList.add('fade'); }, 9000);
+
+/* ---------- movement ---------- */
+function clampPos() {
+  cam.z = clamp(cam.z, -84, 46);
+  var lim = 5.4, z = cam.z;
+  if ((z <= -6 && z >= -14) || (z <= -26 && z >= -34)) lim = 22;
+  else if (z <= -38 && z >= -58) lim = 21;
+  else if (z < -58 && z >= -70) lim = 12;
+  else if (z < -70) lim = 24;
+  cam.x = clamp(cam.x, -lim, lim);
+  var dx = cam.x + 7, dz = cam.z + 48;
+  var d = Math.sqrt(dx * dx + dz * dz);
+  if (d < 3.3 && d > 0.001) {
+    cam.x = -7 + dx / d * 3.3;
+    cam.z = -48 + dz / d * 3.3;
+  }
+}
+function updateMove(dt) {
+  var sp = 0, strafe = 0;
+  if (!started) {
+    sp = 0.35;                                   // attract: a slow drift in
+  } else {
+    if (S.walk) sp = 2.4;
+    if (keys.KeyW || keys.ArrowUp) sp = 2.4;
+    if (keys.KeyS || keys.ArrowDown) sp = -1.5;
+    if (keys.KeyA || keys.ArrowLeft) strafe = -2.0;
+    if (keys.KeyD || keys.ArrowRight) strafe = 2.0;
+  }
+  S.speed = sp;
+  var cy = Math.cos(S.yaw), sy = Math.sin(S.yaw);
+  cam.x += (sy * sp + cy * strafe) * dt;
+  cam.z += (-cy * sp + sy * strafe) * dt;
+  clampPos();
+  var moving = Math.abs(sp) > 0.5 || Math.abs(strafe) > 0.5;
+  bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 4);
+  if (moving) {
+    stepAcc += Math.abs(sp) * dt;
+    if (stepAcc - lastStep > 0.62) { lastStep = stepAcc; stepSound(); }
+  }
+}
+
+/* ---------- pigeons ---------- */
+function scatterPigeons() {
+  var n = 0;
+  for (var i = 0; i < PIG.length; i++) {
+    var p = PIG[i];
+    if (p.st !== 0) continue;
+    var dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z;
+    if (dx * dx + dy * dy + dz * dz > 900) continue;   // 30 m
+    var d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    p.st = 1; p.age = 0;
+    p.vx = dx / d * rr(2.5, 4.5); p.vz = dz / d * rr(2.5, 4.5);
+    p.vy = rr(2.2, 3.6);
+    n++;
+  }
+  return n;
+}
+function updatePigeons(dt) {
+  for (var i = 0; i < PIG.length; i++) {
+    var p = PIG[i];
+    if (p.st !== 1) continue;
+    p.age += dt;
+    p.vy -= 4.2 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.y < 0.25) { p.y = 0.25; if (p.vy < 0) p.vy = 0; }
+    if (p.age > 2.4 || p.age > 9) {
+      var dx = p.hx - p.x, dy = p.hy - p.y, dz = p.hz - p.z;
+      var d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      if (d < 0.45 || p.age > 9) {
+        p.x = p.hx; p.y = p.hy; p.z = p.hz; p.st = 0;
+        p.vx = p.vy = p.vz = 0;
+      } else if (p.age > 2.4) {
+        p.vx = dx / d * 3.4; p.vy = dy / d * 3.4; p.vz = dz / d * 3.4;
+      }
+    }
+  }
+}
+
+/* ---------- dynamic ink: clouds, circling birds, pigeons ---------- */
+function fillDynamic(t) {
+  dynCount = 0;
+  var i, k;
+  for (i = 0; i < CLOUDS.length; i++) {
+    var cl = CLOUDS[i];
+    var x = (((cl.x0 + t * cl.sp + 150) % 300) + 300) % 300 - 150;
+    for (k = 0; k < cl.segs.length; k++) {
+      var sg = cl.segs[k];
+      var y = cl.y + sg.dy + Math.sin(sg.seed * 37) * 0.4;
+      dseg(x + sg.dx - sg.len / 2, y, cl.z + sg.dz,
+        x + sg.dx + sg.len / 2, y + 0.3, cl.z + sg.dz, sg.seed, 5, 0.9);
+    }
+  }
+  for (i = 0; i < BIRDS.length; i++) {
+    var b = BIRDS[i], a = t * b.w + b.ph;
+    var bx = b.cx + Math.cos(a) * b.R, bz = b.cz + Math.sin(a) * b.R;
+    var by = b.cy + Math.sin(t * 0.7 + b.ph) * 2.5;
+    var sgn = b.w < 0 ? -1 : 1;
+    var tx = -Math.sin(a) * sgn, tz = Math.cos(a) * sgn;
+    var px = -tz, pz = tx;
+    var flap = Math.sin(t * 9 + b.ph * 3) * 0.3;
+    dseg(bx - tx * 0.22, by, bz - tz * 0.22, bx + tx * 0.26, by + 0.05, bz + tz * 0.26, i * 0.13, 4, 0.9);
+    dseg(bx, by + 0.03, bz, bx + px * 0.34, by + 0.05 + flap, bz + pz * 0.34, i * 0.13 + 0.1, 4, 0.9);
+    dseg(bx, by + 0.03, bz, bx - px * 0.34, by + 0.05 + flap, bz - pz * 0.34, i * 0.13 + 0.2, 4, 0.9);
+    dseg(bx - tx * 0.22, by, bz - tz * 0.22, bx - tx * 0.36, by + 0.04, bz - tz * 0.36, i * 0.13 + 0.3, 4, 0.9);
+  }
+  for (i = 0; i < PIG.length; i++) {
+    var p = PIG[i], s = p.seed, f = p.face;
+    if (p.st === 0) {
+      dseg(p.x - 0.16 * f, p.y + 0.10, p.z, p.x + 0.18 * f, p.y + 0.16, p.z, s, 4, 0.9);
+      dseg(p.x - 0.14 * f, p.y + 0.02, p.z, p.x + 0.16 * f, p.y + 0.05, p.z, s + 0.1, 4, 0.9);
+      dseg(p.x + 0.18 * f, p.y + 0.16, p.z, p.x + 0.27 * f, p.y + 0.24, p.z, s + 0.2, 4, 0.9);
+      dseg(p.x - 0.16 * f, p.y + 0.10, p.z, p.x - 0.30 * f, p.y + 0.16, p.z, s + 0.3, 4, 0.9);
+      dseg(p.x - 0.06 * f, p.y + 0.10, p.z, p.x + 0.12 * f, p.y + 0.12, p.z, s + 0.4, 4, 0.9);
+    } else {
+      var flap2 = Math.sin(t * 16 + s * 9) * 0.26;
+      dseg(p.x - 0.2, p.y + 0.05, p.z, p.x + 0.22, p.y + 0.10, p.z, s, 4, 0.9);
+      dseg(p.x + 0.22, p.y + 0.10, p.z, p.x + 0.32, p.y + 0.16, p.z, s + 0.2, 4, 0.9);
+      dseg(p.x - 0.02, p.y + 0.08, p.z, p.x - 0.02, p.y + 0.10 + flap2, p.z + 0.32, s + 0.3, 4, 0.9);
+      dseg(p.x - 0.02, p.y + 0.08, p.z, p.x - 0.02, p.y + 0.10 + flap2, p.z - 0.32, s + 0.4, 4, 0.9);
+      dseg(p.x - 0.2, p.y + 0.05, p.z, p.x - 0.34, p.y + 0.10, p.z, s + 0.5, 4, 0.9);
+    }
+  }
+  if (dynCount > 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufDyn);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynData, 0, dynCount * 44);
+  }
+}
+
+/* ---------- render ---------- */
+var vaoPost = gl.createVertexArray();
+function render() {
+  var bob = Math.sin(stepAcc * Math.PI / 0.62) * 0.03 * bobAmp;
+  var proj = persp4(Math.PI / 3, cv.width / cv.height, 0.1, 420);
+  var view = view4([cam.x, cam.y + bob, cam.z], S.yaw, S.pitch);
+  var vp = mul4(proj, view);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, hasMSAA ? fboMSAA : fboMain);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(PAPER[0], PAPER[1], PAPER[2], 1);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.CULL_FACE);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.useProgram(progFill);
+  gl.uniformMatrix4fv(uFill.vp, false, vp);
+  gl.uniformMatrix4fv(uFill.view, false, view);
+  gl.uniform1f(uFill.draw, uDraw);
+  gl.enable(gl.POLYGON_OFFSET_FILL);
+  gl.polygonOffset(1, 4);
+  gl.bindVertexArray(vaoFill);
+  gl.drawArrays(gl.TRIANGLES, 0, fillCount);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+
+  gl.useProgram(progInk);
+  gl.uniformMatrix4fv(uInk.vp, false, vp);
+  gl.uniformMatrix4fv(uInk.view, false, view);
+  gl.uniform2f(uInk.res, cv.width, cv.height);
+  gl.uniform1f(uInk.time, time);
+  gl.uniform1f(uInk.draw, uDraw);
+  gl.uniform1f(uInk.pulse, uPulse);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.bindVertexArray(vaoInk);
+  gl.drawElements(gl.TRIANGLES, inkSegs * 6, gl.UNSIGNED_SHORT, 0);
+  gl.bindVertexArray(vaoDyn);
+  if (dynCount > 0) gl.drawElements(gl.TRIANGLES, dynCount * 6, gl.UNSIGNED_SHORT, 0);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  if (hasMSAA) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fboMSAA);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fboMain);
+    gl.blitFramebuffer(0, 0, cv.width, cv.height, 0, 0, cv.width, cv.height,
+      gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  gl.useProgram(progPost);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fboTex);
+  gl.uniform1i(uPost.tex, 0);
+  gl.uniform2f(uPost.res, cv.width, cv.height);
+  gl.uniform1f(uPost.time, time);
+  gl.disable(gl.DEPTH_TEST);
+  gl.bindVertexArray(vaoPost);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+var lastT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  var t = now / 1000;
+  var dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
+  lastT = t;
+  time += dt;
+  frameN++;
+  if (!started) uDraw = Math.min(1, uDraw + dt / 5.5);
+  uPulse = Math.max(0, uPulse - dt * 1.4);
+  S.yaw += (S.yawT - S.yaw) * Math.min(1, dt * 10);
+  S.pitch += (S.pitchT - S.pitch) * Math.min(1, dt * 10);
+  updateMove(dt);
+  updatePigeons(dt);
+  if (AC && started && !muted) {
+    if (time > nextChirp) { birdChirp(); nextChirp = time + 1.8 + Math.random() * 2.7; }
+    if (time > bellAt) { bellSound(); bellAt = time + 22 + Math.random() * 13; }
+  }
+  fillDynamic(time);
+  render();
+  if (!ready && frameN > 2) ready = true;
+}
+requestAnimationFrame(frame);
+
+/* ---------- DEV hooks ---------- */
+function readInk(frac) {
+  var w = cv.width, h = cv.height;
+  var bh = frac == null ? h : Math.max(1, Math.floor(h * (1 - frac)));
+  var px = new Uint8Array(w * bh * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, w, bh, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  var dark = 0, n = 0;
+  for (var i = 0; i < px.length; i += 16) {
+    n++;
+    if (px[i] < 150 && px[i + 1] < 150) dark++;
+  }
+  return +(dark / n).toFixed(5);
+}
+window.__citysketchWebglTest = {
+  get ready() { return ready; },
+  frames() { return frameN; },
+  start() {
+    audioInit(); begin(); uDraw = 1; uPulse = 0;
+    titleEl.classList.add('fade');
+    hud.classList.add('fade');
+  },
+  pose() {
+    return { x: +cam.x.toFixed(3), y: +cam.y.toFixed(3), z: +cam.z.toFixed(3),
+      yaw: +S.yaw.toFixed(3), pitch: +S.pitch.toFixed(3),
+      speed: +S.speed.toFixed(3), walk: S.walk,
+      draw: +uDraw.toFixed(3), t: +time.toFixed(2) };
+  },
+  setPose(o) {
+    o = o || {};
+    if (o.x != null) cam.x = o.x;
+    if (o.y != null) cam.y = o.y;
+    if (o.z != null) cam.z = o.z;
+    if (o.yaw != null) { S.yaw = S.yawT = o.yaw; }
+    if (o.pitch != null) { S.pitch = S.pitchT = o.pitch; }
+    if (o.speed != null) S.walk = o.speed > 0.01;
+    if (o.walk != null) S.walk = !!o.walk;
+  },
+  look(yaw, pitch) {
+    S.yawT = clamp(+yaw, -1.25, 1.25);
+    S.pitchT = clamp(+pitch, -0.6, 0.6);
+    S.yaw = S.yawT; S.pitch = S.pitchT;
+  },
+  walk(on) { S.walk = !!on; },
+  tap() { audioInit(); begin(); uPulse = 1; return scatterPigeons(); },
+  pigeons() {
+    return PIG.map(function (p) {
+      return { st: p.st, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
+    });
+  },
+  ink() { return readInk(null); },
+  inkBand(frac) { return readInk(+frac || 0.72); },
+  dbg() {
+    return { segs: inkSegs, tris: fillCount / 3, dyn: dynCount,
+      pigeons: PIG.length, perches: PERCHES.length, smoke: smokeSpots.length,
+      msaa: hasMSAA, draw: +uDraw.toFixed(3) };
+  }
+};
+
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CITY SKETCH · WEBGL2', accent: '#a3865a',
+  issues: [5676], span: '~1 h', shipped: '2026-12-09',
+  assist: 'solo',
+  note: "model test round 3: a golden-hour district sketched in ink with real WebGL2 geometry — depth-buffered fills, screen-space ink strokes, GPU-animated smoke; the city, the ink and the pace are the builder's own invention",
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

@@ -621,6 +621,22 @@
     <div class="meta"><span>WEBGL2 · TRUE 3D NPR · SYNTH AUDIO</span><span>2026-12-08</span></div>
   </a>
 
+  <p class="grouplabel">MODEL TEST · ROUND 3 — CITY SKETCH, RAW WEBGL2
+    <span class="gl-sub">GEOMETRY ON THE GPU, INK AS LINES — QWEN4 #5676</span></p>
+
+  <a class="card" id="citysketch-qwen4-webgl" style="margin-top:18px">
+    <div class="row">
+      <span class="name">CITY SKETCH · WEBGL2 <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Golden hour on a sketched boulevard: real geometry in WebGL2 with a depth
+      buffer — the same street page as the round-2 test, drawn in boiling ink on cream paper.
+      Long afternoon shadows hatch across the cobbles, the cathedral's rose window and twin
+      spires hold the view down the square, pigeons scatter at your tap and chimney smoke curls
+      over the roofs. Drag to look, hold to walk, tap to scatter.</p>
+    <div class="meta"><span>WEBGL2 · RAW GEOMETRY · DEPTH-BUFFERED INK</span><span>2026-12-09</span></div>
+  </a>
+
   <p class="more">MORE DEMOS COMING SOON</p>
 
   <footer>
@@ -675,6 +691,7 @@
   document.getElementById('citywalk-inkling').href = base + 'citywalk-inkling.html'
   document.getElementById('citysketch-inkling').href = base + 'citysketch-inkling.html'
   document.getElementById('citysketch-qwen4').href = base + 'citysketch-qwen4.html'
+  document.getElementById('citysketch-qwen4-webgl').href = base + 'citysketch-qwen4-webgl.html'
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -723,6 +740,8 @@ window.DEMO_INDEX = { demos: [
   { el: 'citysketch-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5444], span: '~1 h', assist: 'solo' },
   { el: 'citysketch-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5445], span: '~5 h', assist: 'solo' },
   { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
+  // model test round 3 — CITY SKETCH raw WebGL2 (#5676): qwen4
+  { el: 'citysketch-qwen4-webgl', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5676], span: '~1 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>
