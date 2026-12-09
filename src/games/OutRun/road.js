@@ -51,7 +51,7 @@ export const laneX = (lane) => (lane - (LANES - 1) / 2) * (2 / LANES)   // -0.66
 
 const addSegment = (segs, curve, y) => {
     const n = segs.length
-    segs.push({ index: n, curve, y, sprites: [] })
+    segs.push({ index: n, curve, y, sprites: [], deco: [] })
 }
 
 // one section of road: ease-in / hold / ease-out on both curve and hill
@@ -96,6 +96,19 @@ export function buildStage(depth, col) {
             segs[i].sprites.push({ offset: off, type: propType() })
         }
         if (rand() < 0.05) segs[i].sprites.push({ offset: (rand() < 0.5 ? -1 : 1) * (2.6 + rand() * 1.8), type: theme.band === 'mountain' ? 'pine' : propType() })
+    }
+
+    // Decorative roadside dressing — RENDER ONLY. The sim never reads `deco`, so
+    // collision, difficulty and the determinism hash are untouched. The arcade's
+    // coast is lined with palms and signs sweeping past; the collidable props are
+    // too sparse and too far out for the near field to ever look lined, so this
+    // layer paints a denser, tighter verge from its own seed (the layout seed
+    // above must not shift — terrain and collision depend on it).
+    const drand = rng(id * 40503 + 777)
+    const decoType = () => theme.props[Math.floor(drand() * theme.props.length)]
+    for (let i = 6; i < segCount - FORK_SEGS; i++) {
+        if (drand() < 0.30) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (1.12 + drand() * 0.30), type: decoType() })
+        if (drand() < 0.10) segs[i].deco.push({ offset: (drand() < 0.5 ? -1 : 1) * (2.4 + drand() * 1.6), type: theme.band === 'mountain' ? 'pine' : decoType() })
     }
     // a goal gantry on the last straight of a final-stage depth
     if (depth === 4) segs[segCount - 8].sprites.push({ offset: 0, type: 'goal', big: true })
