@@ -116,7 +116,8 @@ if (MUTI > -1 && !MUT) {
         'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
         'segcoarse', 'segskip',
         'struggleflat', 'strugglecalm', 'strugglemelt', 'strugglefeed',
-        'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn']
+        'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn',
+        'spreadouterflat', 'spreadoutergate', 'spreadouterwrap']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -19301,7 +19302,9 @@ const WORDS62 = {
 // anchor lets the smear arm the line anchor (a hold is not a line),
 // spreadburn writes the edges unclamped (the steel polishes THROUGH) — each
 // law below is what dies. strugglecalm (slice 175's own mutant) dies the
-// dead-steady law too: the shared fight gate is the smear's gate.
+// dead-steady law too: the shared fight gate is the smear's gate. Slice 177's
+// spreadoutergate and spreadouterwrap ride this chain as well — the fight-20
+// pin and the edge law below are what kill them.
 {
     const polishRaw176 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
     const polishMut176 = MUT === 'spreadflat'
@@ -19314,7 +19317,11 @@ const WORDS62 = {
                     ? polishRaw176.replace('if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true }', 'if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true; p.last = { ri: fri, ring: k } }')
                     : MUT === 'spreadburn'
                         ? polishRaw176.replace('if (stampRing(p, fri, k, SPREAD_A * (fight / 100))) hit = true', 'p.alpha[fri][k] += SPREAD_A * (fight / 100); hit = true')
-                        : polishRaw176
+                        : MUT === 'spreadoutergate'
+                            ? polishRaw176.replace('if (fight > 50) {', 'if (true) {')
+                            : MUT === 'spreadouterwrap'
+                                ? polishRaw176.replace('if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, wide)) hit = true }', 'const kw = (k + arr.length) % arr.length; if (stampRing(p, fri, kw, wide)) hit = true')
+                                : polishRaw176
     const P176 = await import(
         'data:text/javascript;base64,' + Buffer.from(polishMut176
             .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
@@ -19326,7 +19333,7 @@ const WORDS62 = {
     const near176 = (v, t) => Math.abs(v - t) < 1e-5   // float32-aware, slice 175's own tolerance
     const n176 = (s, x) => s.split(x).length - 1
 
-    ok('#3941 slice 176 smear law — the freeze\'s dot becomes a smear WITH its own tell: a 60-tick hold at fight 100 adds EXACTLY 60 × STRUGGLE_A to the origin ring (slice 175\'s law stands untouched) and EXACTLY 60 × SPREAD_A to EACH beside ring — the edges burn at half the heart\'s rate (the 2:1 ratio is the rock\'s own: a rocking contact patch spends half its passes at the band\'s edges; spreadflat burns them at the full rate and the ratio collapses to one, spreadsolo drops them and the dot comes back); the proportionality is the tell\'s own on the edges too (a fight-20 batch adds exactly a fifth of what fight 100 adds); the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
+    ok('#3941 slice 176 smear law — the freeze\'s dot becomes a smear WITH its own tell: a 60-tick hold at fight 100 adds EXACTLY 60 × STRUGGLE_A to the origin ring (slice 175\'s law stands untouched), EXACTLY 60 × SPREAD_A to EACH beside ring, and (slice 177) EXACTLY 60 × SPREAD_B to EACH ring two out — the edges burn at half the heart\'s rate and the feather at a quarter (4:2:1, the rock\'s own ladder; spreadflat burns the edges at the full rate and the ratio collapses to one, spreadsolo drops them and the dot comes back); the proportionality is the tell\'s own on the edges too (a fight-20 batch adds exactly a fifth of what fight 100 adds) and the ±2 gate holds at fight 20 (spreadoutergate stamps a NEGATIVE there and this law is what dies); the other rails stay factory and the anchor stays null through the whole hot hold (a hold is not a line)',
         (() => {
             const pos = { x: at176(0.3).x, z: at176(0.3).z, rail: null, stallRail: 2 }
             const p = P176.makePolish()
@@ -19338,13 +19345,17 @@ const WORDS62 = {
             for (let i = 0; i < 60; i++) P176.polishFromEvents(p2, [], { ...pos, struggle: 20 })
             const R = p.alpha[2].length
             const mid = p.alpha[2][r0] - P176.POLISH_A
-            return r0 > 0 && r0 < R - 1
+            return r0 > 1 && r0 < R - 2
                 && near176(mid, 60 * P176.STRUGGLE_A)
                 && near176(p.alpha[2][r0 - 1], 60 * P176.SPREAD_A)
                 && near176(p.alpha[2][r0 + 1], 60 * P176.SPREAD_A)
                 && Math.abs((p.alpha[2][r0 - 1] + p.alpha[2][r0 + 1]) / (2 * mid) - 0.5) < 1e-4
+                && near176(p.alpha[2][r0 - 2], 60 * P176.SPREAD_B)
+                && near176(p.alpha[2][r0 + 2], 60 * P176.SPREAD_B)
+                && Math.abs((p.alpha[2][r0 - 2] + p.alpha[2][r0 + 2]) / (2 * p.alpha[2][r0 - 1]) - 0.5) < 1e-4
                 && near176(p2.alpha[2][r0 - 1], 60 * P176.SPREAD_A * 0.2)
                 && near176(p2.alpha[2][r0 + 1], 60 * P176.SPREAD_A * 0.2)
+                && p2.alpha[2][r0 - 2] === 0 && p2.alpha[2][r0 + 2] === 0
                 && p.last === null && p2.last === null
                 && p.alpha[0].every((v) => v === 0) && p.alpha[1].every((v) => v === 0)
                 && p.alpha[3].every((v) => v === 0)
@@ -19365,7 +19376,7 @@ const WORDS62 = {
                 && p.alpha[2][r0 - 1] === 0 && p.alpha[2][r0 + 1] === 0 && p.last === null
         })())
 
-    ok('#3941 slice 176 edge law — the smear stops where the steel ends: a freeze locked at the rail\'s FIRST ring (t 0 → ring 0) smears ring 1 and never wraps to the last ring — the origin\'s own law stands exactly (no double burn: clamping would re-stamp ring 0 and lie about the rock), ring R-1 stays factory, and exactly TWO rings are painted (spreadwrap paints the ring that does not exist and this law is what dies)',
+    ok('#3941 slice 176 edge law — the smear stops where the steel ends: a freeze locked at the rail\'s FIRST ring (t 0 → ring 0) smears rings 1 and 2 (slice 177\'s ±2 pair: ring 2 at 60 × SPREAD_B, ring −2 does not exist and is skipped) and never wraps to the last ring — the origin\'s own law stands exactly (no double burn: clamping would re-stamp ring 0 and lie about the rock), ring R-1 stays factory, and exactly THREE rings are painted (spreadwrap and spreadouterwrap each paint a ring that does not exist and this law is what dies)',
         (() => {
             const pos = { x: at176(0).x, z: at176(0).z, rail: null, stallRail: 2 }
             const p = P176.makePolish()
@@ -19374,13 +19385,14 @@ const WORDS62 = {
             const R = p.alpha[2].length
             for (let i = 0; i < 60; i++) P176.polishFromEvents(p, [], { ...pos, struggle: 100 })
             const painted = p.alpha[2].filter((v) => v > 0).length
-            return r0 === 0 && painted === 2
+            return r0 === 0 && painted === 3
                 && near176(p.alpha[2][0], P176.POLISH_A + 60 * P176.STRUGGLE_A)
                 && near176(p.alpha[2][1], 60 * P176.SPREAD_A)
+                && near176(p.alpha[2][2], 60 * P176.SPREAD_B)
                 && p.alpha[2][R - 1] === 0 && p.last === null
         })())
 
-    ok('#3941 slice 176 melt law — the smear burns to EXACTLY POLISH_SAT and never past: 700 held ticks at fight 100 saturate the origin AND both edges at EXACTLY POLISH_SAT through the module\'s own clamp (a real hold auto-pops at STALL_MAX_T\'s 4 s = 240 ticks, where the edges stand at 0.36 — the clamp is proven past the sim\'s own cap, exactly as slice 175\'s melt law proves the origin\'s; spreadburn writes the edges unclamped and the steel polishes THROUGH — this law is what dies), and the anchor is still null',
+    ok('#3941 slice 176 melt law — the smear burns to EXACTLY POLISH_SAT and never past: 700 held ticks at fight 100 saturate the origin AND both edges at EXACTLY POLISH_SAT through the module\'s own clamp (a real hold auto-pops at STALL_MAX_T\'s 4 s = 240 ticks, where the edges stand at 0.36 — the clamp is proven past the sim\'s own cap, exactly as slice 175\'s melt law proves the origin\'s; spreadburn writes the edges unclamped and the steel polishes THROUGH — this law is what dies), the ±2 feather pair (slice 177) stands at EXACTLY 700 × SPREAD_B — a quarter-rate feather at fight 100 needs 1200 ticks to saturate, so a real hold never burns THROUGH the outer band — and the anchor is still null',
         (() => {
             const pos = { x: at176(0.3).x, z: at176(0.3).z, rail: null, stallRail: 2 }
             const p = P176.makePolish()
@@ -19390,6 +19402,8 @@ const WORDS62 = {
             return near176(p.alpha[2][r0], P176.POLISH_SAT)
                 && near176(p.alpha[2][r0 - 1], P176.POLISH_SAT)
                 && near176(p.alpha[2][r0 + 1], P176.POLISH_SAT)
+                && near176(p.alpha[2][r0 - 2], 700 * P176.SPREAD_B)
+                && near176(p.alpha[2][r0 + 2], 700 * P176.SPREAD_B)
                 && p.last === null
         })())
 
@@ -19398,6 +19412,87 @@ const WORDS62 = {
         && RUN_V === 12
         && !/struggle|STRUGGLE|spreadRail|spread:|SPREAD_A/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
         && n176(polishRaw176, "import { RAILS, railLen, railClosest } from './park.js'") === 1)
+}
+
+// ══ Slice 177 — THE BAND TRACKS THE FIGHT (#5829) ═══════════════════════════
+// polish.js grew one ring pair, gated: past a fight of 50 a second pair
+// rides at ±2 at the feather rate SPREAD_B, ramped (fight-50)/50 — the
+// steel's memory of the rock widens with the rock. The gate holds the line:
+// fight 50 and below stamp NOTHING there (dead-steady stays byte-identical
+// to slice 176 — the gate, not a max(), because a zero-rate stamp still
+// reads as touched), and the rate ramps continuously from 0 at the gate, so
+// nothing pops as the meter crosses 50. MUT=spreadouterflat paints the full
+// feather rate the instant the gate opens (the ramp law AND the gate law's
+// fight-51 foot kill it),
+// spreadoutergate drops the gate (the smear law's fight-20 pin kills it —
+// a NEGATIVE alpha where the gate says nothing), spreadouterwrap wraps past
+// the rail's ends (the edge law kills it — a ring that does not exist gets
+// painted).
+{
+    const polishRaw177 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const polishMut177 = MUT === 'spreadouterflat'
+        ? polishRaw177.replace('SPREAD_B * ((fight - 50) / 50)', 'SPREAD_B')
+        : MUT === 'spreadoutergate'
+            ? polishRaw177.replace('if (fight > 50) {', 'if (true) {')
+            : MUT === 'spreadouterwrap'
+                ? polishRaw177.replace('if (k >= 0 && k < arr.length) { if (stampRing(p, fri, k, wide)) hit = true }', 'const kw = (k + arr.length) % arr.length; if (stampRing(p, fri, kw, wide)) hit = true')
+                : polishRaw177
+    const P177 = await import(
+        'data:text/javascript;base64,' + Buffer.from(polishMut177
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    ok('#3941 slice 177 feather rate — the ±2 pair burns at SPREAD_B, EXACTLY half of SPREAD_A and a quarter of the heart\'s STRUGGLE_A (the 4:2:1 ladder: heart : edge : feather — the rock\'s own proportions, not a new knob)',
+        typeof P177.SPREAD_B === 'number' && P177.SPREAD_B === P177.SPREAD_A / 2 && P177.SPREAD_B === P177.STRUGGLE_A / 4)
+    const PLAZA177 = RAILS[2]
+    const at177 = (t) => railAt(PLAZA177, t)
+    const near177 = (v, t) => Math.abs(v - t) < 1e-5
+
+    ok('#3941 slice 177 ramp law — the band tracks the fight: a 60-tick hold at fight 60 adds EXACTLY 60 × SPREAD_B × 0.2 to EACH ring two out (the ramp foot: (60-50)/50 = 1/5) — a twelfth of the fight ring\'s own struggle burn, so heart : edge : feather = 4 : 2 : 1 at EVERY fight — and exactly FIVE rings are painted (the origin plus both pairs); the other rails stay factory and the anchor stays null (spreadouterflat paints the full feather rate the instant the gate opens — the ramp is what dies)',
+        (() => {
+            const pos = { x: at177(0.3).x, z: at177(0.3).z, rail: null, stallRail: 2 }
+            const p = P177.makePolish()
+            P177.polishFromEvents(p, ['stall'], pos)
+            const r0 = P177.polishRing(PLAZA177, pos.x, pos.z)
+            for (let i = 0; i < 60; i++) P177.polishFromEvents(p, [], { ...pos, struggle: 60 })
+            const mid = p.alpha[2][r0] - P177.POLISH_A
+            return p.alpha[2].filter((v) => v > 0).length === 5
+                && near177(mid, 60 * P177.STRUGGLE_A * 0.6)
+                && near177(p.alpha[2][r0 - 1], 60 * P177.SPREAD_A * 0.6)
+                && near177(p.alpha[2][r0 + 1], 60 * P177.SPREAD_A * 0.6)
+                && near177(p.alpha[2][r0 - 2], 60 * P177.SPREAD_B * 0.2)
+                && near177(p.alpha[2][r0 + 2], 60 * P177.SPREAD_B * 0.2)
+                && Math.abs((p.alpha[2][r0 - 2] + p.alpha[2][r0 + 2]) / (2 * mid) - 1 / 12) < 1e-4
+                && p.last === null
+                && p.alpha[0].every((v) => v === 0) && p.alpha[1].every((v) => v === 0)
+                && p.alpha[3].every((v) => v === 0)
+        })())
+
+    ok('#3941 slice 177 gate law — the gate holds the line: 60 held ticks at fight 50 stamp NOTHING in the ±2 pair (they stay EXACTLY zero — soft fights leave slice 176\'s band byte-identical; the gate, not a max(), because a zero-rate stamp still reads as touched) and leave the inner bands exactly where slice 176 left them (60 × SPREAD_A × 0.5 on EACH side); fight 51 opens the gate at the ramp foot — 60 × SPREAD_B × 0.02, a five-hundredth of full feather — so nothing pops as the meter crosses 50',
+        (() => {
+            const pos = { x: at177(0.3).x, z: at177(0.3).z, rail: null, stallRail: 2 }
+            const p = P177.makePolish()
+            P177.polishFromEvents(p, ['stall'], pos)
+            const r0 = P177.polishRing(PLAZA177, pos.x, pos.z)
+            for (let i = 0; i < 60; i++) P177.polishFromEvents(p, [], { ...pos, struggle: 50 })
+            const closed = p.alpha[2].filter((v) => v > 0).length === 3
+                && p.alpha[2][r0 - 2] === 0 && p.alpha[2][r0 + 2] === 0
+                && near177(p.alpha[2][r0 - 1], 60 * P177.SPREAD_A * 0.5)
+                && near177(p.alpha[2][r0 + 1], 60 * P177.SPREAD_A * 0.5)
+            const q = P177.makePolish()
+            P177.polishFromEvents(q, ['stall'], pos)
+            for (let i = 0; i < 60; i++) P177.polishFromEvents(q, [], { ...pos, struggle: 51 })
+            return closed
+                && q.alpha[2].filter((v) => v > 0).length === 5
+                && near177(q.alpha[2][r0 - 2], 60 * P177.SPREAD_B * 0.02)
+                && near177(q.alpha[2][r0 + 2], 60 * P177.SPREAD_B * 0.02)
+        })())
+
+    ok('#3941 slice 177 cabinet discipline — the width grows ZERO new wires: the ±2 band rides the SAME struggle byte slice 176 feeds (struggle = sim.stall ? sim.tell : 0 — count still 1), the feather rate lives ONLY in polish.js (index.jsx never names SPREAD_B), the sim never learns the band has a second edge (no SPREAD_B/spreadB/spreadOuter vocabulary in sim.js), and the probe never grew (the browser leg proves the wiring via painted 3 -> 5; the width math is proven here)',
+        (() => {
+            const idx = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+            return idx.split("struggle: sim.stall ? sim.tell : 0").length - 1 === 1
+                && !idx.includes('SPREAD_B')
+                && !/SPREAD_B|spreadB|spreadOuter/.test(readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8'))
+        })())
 }
 
 if (MUT) {

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// grindsmear — THE MARK GETS ITS AREA, PROVEN ON THE PAGE (#3941 slice 176).
-// Slice 175's fight law deepened the freeze's dot with its own tell; slice 176
-// gives the same fight an AREA — every held tick with fight > 0 stamps the ±1
-// rings beside the origin at SPREAD_A × (fight/100), half the heart's rate: a
-// 0.3 m smear with lighter edges around a deep middle. grindcheck proves the
-// law's math exactly in Node; this leg proves the PAGE wires it: the fed
-// struggle byte (sim.stall ? sim.tell : 0) flows live, the smear paints live,
-// and the wipe still wipes. Zero page errors.
+// grindsmear — THE MARK GETS ITS AREA, PROVEN ON THE PAGE (#3941 slice 176,
+// slice 177's width rides the same slate). Slice 175's fight law deepened the
+// freeze's dot with its own tell; slice 176 gives the same fight an AREA —
+// every held tick with fight > 0 stamps the ±1 rings beside the origin at
+// SPREAD_A × (fight/100), half the heart's rate: a 0.3 m smear with lighter
+// edges around a deep middle; slice 177 widens the band past a fight of 50 —
+// the ±2 feather pair at SPREAD_B, a quarter of the heart's rate. grindcheck
+// proves the law's math exactly in Node; this leg proves the PAGE wires it:
+// the fed struggle byte (sim.stall ? sim.tell : 0) flows live, the smear
+// paints live, and the wipe still wipes. Zero page errors.
 //
 // WHY THE SEAT IS THE DECKEDGE, NOT THE PIPE. The pipe lips are FREE steel:
 // lipPay(y) = 1 below the 1.2 m floor, so tell is 0 at EVERY tilt there and
@@ -18,15 +20,18 @@
 // pop and the new line ride REAL keys, and the probe is the DEV-only
 // polishProbe (painted ring count + max alpha across all rails).
 //
-// THE FOUR READINGS, on one wiped slate:
+// THE FIVE READINGS, on one wiped slate:
 //   1. dead-steady on EXPENSIVE steel (bal 0 → tell 0): the hold stamps
 //      NOTHING — painted stays 0 (the dead-steady law's page half).
 //   2. the hot freeze (bal 0.5 → tell 39): painted climbs to EXACTLY 3 —
 //      the origin plus both edges, the smear's own 0.3 m band — and max
 //      climbs while the hold is hot (slice 175's depth, live).
-//   3. the pop (real A past the commit floor): the mark STAYS — painted 3,
+//   3. the DEEP freeze (bal 1.0 → tell 78, past the gate's 50): painted
+//      climbs to 5 — the ±2 feather pair joins the band (slice 177's width
+//      tracks the fight, live) — and max keeps climbing (the same depth law).
+//   4. the pop (real A past the commit floor): the mark STAYS — painted 5,
 //      max unchanged (the steel remembers the pop).
-//   4. a new line (real Space restart): the slate wipes to 0 (the run, not
+//   5. a new line (real Space restart): the slate wipes to 0 (the run, not
 //      the page, is what the steel remembers).
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
 
@@ -81,9 +86,23 @@ r.check('the hot freeze marks its AREA on the page — the same lip re-seated at
     !!sHotB.stall && (sHotB.riskTell || 0) >= 30 && pB.painted === 3 && pB.max > pA.max && pA.max > 0 && pB.max < 0.9,
     `stall=${!!sHotB.stall} tell=${sHotB.riskTell} paintedA=${pA.painted} maxA=${pA.max} paintedB=${pB.painted} maxB=${pB.max}`)
 
-// ── 3) THE POP LEAVES THE MARK BEHIND — real A past the 0.30 s commit floor
+// ── 3) THE DEEP FREEZE WIDENS THE BAND — re-seat the SAME lip at bal 1.0:
+// tell 78, past the gate's 50. Slice 177's law says the band's width tracks
+// the fight: the ±2 feather pair joins the smear (painted 3 → 5) while the
+// origin keeps deepening (the same depth law, hotter). The gate held at 39
+// (reading 2's painted 3) and opens here — nothing pops as the meter crosses.
+await seat(1.0)
+try { await page.waitForFunction(() => window.__grindTest.state().stall, null, { timeout: 2000 }) } catch { /* judged below */ }
+try { await page.waitForFunction(() => window.__grindTest.polishProbe().painted === 5, null, { timeout: 3000 }) } catch { /* judged below */ }
+const sDeep = await st()
+const pDeep = await probe()
+r.check('the deep freeze widens the band on the page — the same lip re-seated at bal 1.0 reads tell 78 (past the gate\'s 50), and the held freeze paints FIVE rings: the ±2 feather pair joins slice 176\'s three (painted 3 → 5 is slice 177\'s width, live — the gate held at 39 and opens at 78); max keeps climbing (the depth law, hotter) and stays under POLISH_SAT (the steel never polishes through)',
+    !!sDeep.stall && (sDeep.riskTell || 0) >= 70 && pDeep.painted === 5 && pDeep.max > pB.max && pDeep.max < 0.9,
+    `stall=${!!sDeep.stall} tell=${sDeep.riskTell} painted=${pDeep.painted} max=${pDeep.max} (was ${pB.max})`)
+
+// ── 4) THE POP LEAVES THE MARK BEHIND — real A past the 0.30 s commit floor
 // pops the freeze airborne; the hold ends, the feed goes quiet, and the band
-// STAYS: painted 3, max unchanged (the steel remembers the run, pop and all).
+// STAYS: painted 5, max unchanged (the steel remembers the run, pop and all).
 await page.keyboard.down('Space')
 await page.waitForTimeout(120)
 await page.keyboard.up('Space').catch(() => {})
@@ -93,11 +112,11 @@ try {
     popped = true
 } catch { /* judged below */ }
 const pPop = await probe()
-r.check('the pop leaves the smear behind — real A past the commit floor pops the freeze airborne (state wire air:true, stall:false), and the mark STAYS exactly where the fight put it: painted still 3, max not one step back (the hold ended, the memory did not)',
-    popped && pPop.painted === 3 && pPop.max >= pB.max,
-    `popped=${popped} painted=${pPop.painted} max=${pPop.max} (was ${pB.max})`)
+r.check('the pop leaves the smear behind — real A past the commit floor pops the freeze airborne (state wire air:true, stall:false), and the mark STAYS exactly where the fight put it: painted still 5, max not one step back (the hold ended, the memory did not)',
+    popped && pPop.painted === 5 && pPop.max >= pDeep.max,
+    `popped=${popped} painted=${pPop.painted} max=${pPop.max} (was ${pDeep.max})`)
 
-// ── 4) A NEW LINE WIPES THE STEEL — real Space restarts the run; the cabinet's
+// ── 5) A NEW LINE WIPES THE STEEL — real Space restarts the run; the cabinet's
 // wipe answers with the concrete: the slate reads zero again. The park AND the
 // steel remember the RUN, not the page.
 await page.evaluate(() => window.__grindTest.start())
