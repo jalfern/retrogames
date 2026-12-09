@@ -1185,7 +1185,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             drop.deadAt.scorp.every((x, k) => x !== drop.deadAt.sSpawns[k]), JSON.stringify(drop.deadAt))
         r.check('#5107 the drop lands at x=80 and the logs sit back at their fixes — the whole scene resumes fixed',
             !!drop.land && drop.land.x === 80 && drop.land.logs.every((x, k) => x === drop.land.spawns[k]), JSON.stringify(drop.land))
-        r.check('#5107 the scorpion snaps back to its patrol anchor at the landing too',
+        r.check('#5107 the scorpion snaps back to its anchor at the landing too',
             !!drop.land && drop.land.scorp.every((x, k) => x === drop.land.sSpawns[k]), JSON.stringify(drop.land && drop.land.scorp))
         r.check('#5107 death stays clock-honest — the 20:00 clock burns through the dying (the #4995 law rides on)',
             drop.clockHonest === true, JSON.stringify(drop.clockHonest))
@@ -1199,23 +1199,31 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
     await sleep(100)
 }
 
-{ // ------------------------------------------------ #5230 scorpion drama ----
-    // The tunnel's scorpions have a rhythm: at each patrol turnaround the
-    // scorpion freezes for SCORP_PAUSE ticks before reversing, so a crossing
-    // reads "wait for the pause, slip past" instead of a metronome ping-pong.
-    // Pinned: the pause's length (fixed count, inside the issue's 20–30-tick
-    // window), the freeze (x frozen at the wall), the reversal (exactly one
-    // step the other way), determinism (same screen twice → same event), and
-    // the fresh stride (a retry never inherits a charged pause).
+{ // ------------------------------------------------ #5818 scorpion chase ----
+    // The ROM's law (moveScorpion, Jentzsch v0.9): the scorpion tracks
+    // Harry's x at one ROM px per eight frames, faces him every evaluation,
+    // and stops on arrival (`beq` on a zero difference) — no edge pause, no
+    // reversal (#5230's invention, retired here). ×5 scale: SCORP_STEP (5px)
+    // per SCORP_GATE (8 ticks), the global gate mirroring frameCnt & $07;
+    // arrival is "gap under one step" because 5px steps can't land exactly on
+    // Harry's x the way 1px steps do. Pinned off live traces: the cadence (a
+    // 5px step exactly every 8 ticks — never the old 24-tick freeze), the
+    // facing (tracks Harry, the ROM's reflectScorpion), the arrival (the
+    // chase ends in the kill line, not a pause), the re-track (Harry runs —
+    // the scorpion follows), and determinism (same screen twice → same trace).
 
-    const src5230 = readFileSync(GAME_FILE, 'utf8')
-    r.check('#5230 the pause is a fixed count wired to the turnaround, and its countdown rides the wire',
-        src5230.includes('const SCORP_PAUSE = 24') &&
-        src5230.includes('obj.pauseT = SCORP_PAUSE') &&
-        src5230.includes('scorpPauseTs:'), 'source')
+    const src5818 = readFileSync(GAME_FILE, 'utf8')
+    r.check('#5818 the chase law is wired — step, gate, arrive check, facing — and the #5230 pause is gone',
+        src5818.includes('const SCORP_STEP = 5') &&
+        src5818.includes('const SCORP_GATE = 8') &&
+        src5818.includes('Math.abs(d) >= SCORP_STEP') &&
+        src5818.includes('gameTime % SCORP_GATE === 0') &&
+        src5818.includes('obj.face = d >= 0 ? 1 : -1') &&
+        !src5818.includes('SCORP_PAUSE') &&
+        !src5818.includes('scorpPauseTs'), 'source')
 
-    // Sweep the fixed LFSR: every scorpion screen, and every fresh scene
-    // starts at full stride — x at its fix, pauseT 0 (no pre-charged pause).
+    // Sweep the fixed LFSR: every scorpion screen starts the chase fresh —
+    // x at its centre anchor, the ROM's default facing (NOREFLECT, right).
     const sweep = await page.evaluate(() => {
         const g = window.__game, T = window.__pitfallTest
         const out = []
@@ -1225,87 +1233,104 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             if (s.scorpXs.length > 0) out.push({
                 i, room: s.room, sp: s.scorpXs.length, sx: s.scorpSpawnXs[0],
                 fresh: s.scorpXs.every((x, k) => x === s.scorpSpawnXs[k]) &&
-                       s.scorpPauseTs.every(p => p === 0),
+                       s.scorpFaces.every(f => f === 1),
             })
         }
         return out
     })
-    r.check('#5230 every scorpion screen stamps a fresh stride — spawn fixed, pauseT 0',
+    r.check('#5818 every scorpion screen stamps a fresh chase — spawn fixed, face right',
         sweep.length > 0 && sweep.every(f => f.fresh), JSON.stringify(sweep.slice(0, 4)))
 
-    // Drive a scorpion screen to its first turnaround: per-tick (x, pauseT).
-    const capture = (i) => page.evaluate((i) => {
+    // Drive a scorpion screen with Harry parked at a known x: per-tick
+    // (x, face, px, dead). The scorpion closes in 5px steps every 8 ticks
+    // until the kill line takes the life — cadence, facing and arrival read
+    // off one trace.
+    const capture = (i, warpX, run) => page.evaluate(({ i, warpX, run }) => {
         const g = window.__game, T = window.__pitfallTest
         g.reset(0); T.warpScreen(i)
+        T.warpTo(warpX, 550)
         const samples = []
         for (let n = 0; n < 430; n++) {
-            g.step({})
+            g.step(run ? { right: true } : {})
             const s = g.state()
+            samples.push({ x: s.scorpXs[0], f: s.scorpFaces[0], px: s.x, scr: s.screen, dead: s.pstate === 'dead' })
             if (s.pstate === 'dead') break
-            samples.push({ x: s.scorpXs[0], p: s.scorpPauseTs[0] })
         }
         return samples
-    }, i)
-    const findEvent = (sm) => {
+    }, { i, warpX, run })
+
+    // The chase law off a trace: every x change is a `step` px move in the
+    // facing's direction, the face tracks Harry's side throughout, and no
+    // still run outlasts the gate — the #5230 freeze ran 24 ticks, the ROM
+    // law's longest hold is the 7-tick gap between steps.
+    const audit = (sm, step, face) => {
+        let steps = 0, maxStill = 0, still = 0, ok = true
         for (let k = 1; k < sm.length; k++) {
-            if (sm[k].p === 24 && sm[k - 1].p === 0) return k
+            if (sm[k].dead) break
+            if (sm[k].f !== face) ok = false
+            if (sm[k].x !== sm[k - 1].x) {
+                if (sm[k].x - sm[k - 1].x !== step) ok = false
+                steps++
+                if (still > maxStill) maxStill = still
+                still = 0
+            } else still++
         }
-        return -1
+        if (still > maxStill) maxStill = still
+        return { ok, steps, maxStill }
     }
-    // Fastest turnaround first (the east-most spawn reaches the wall soonest).
-    let samples = [], ev = -1, usedScreen = null
-    for (const f of [...sweep].sort((a, b) => b.sx - a.sx)) {
-        samples = await capture(f.i)
-        ev = findEvent(samples)
-        if (ev > 0) { usedScreen = f.i; break }
-    }
-    r.check('#5230 a turnaround fires on a scorpion screen (the pause arrives from a live patrol)',
-        ev > 0, `screen=${usedScreen} samples=${samples.length}`)
 
-    // The countdown: 24 exactly — p runs 24, 23, … 1, 0 over the freeze, and
-    // the frozen run sits inside the issue's 20–30-tick rhythm window.
-    let countdown = ev > 0
-    for (let k = 1; k <= 24 && countdown; k++) {
-        if (!samples[ev + k] || samples[ev + k].p !== 24 - k) countdown = false
-    }
-    let runLen = 0
-    for (let k = ev; k < samples.length && samples[k].p > 0; k++) runLen++
-    r.check('#5230 the freeze counts down 24→0 exactly and lasts the rhythm window (20–30 ticks)',
-        countdown && runLen === 24 && runLen >= 20 && runLen <= 30,
-        `ev=${ev} runLen=${runLen} tail=${JSON.stringify(samples.slice(Math.max(0, ev - 1), ev + 26).map(s => s.p))}`)
+    const chaseScreen = sweep.length > 0 ? sweep[0].i : null
 
-    // The freeze: x does not budge for the whole pause, and it froze AT the
-    // wall — a turnaround pause, not a stray stop mid-tunnel.
-    const edgeX = ev > 0 ? samples[ev].x : null
-    let frozen = ev > 0
-    for (let k = 1; k <= 24 && frozen; k++) {
-        if (!samples[ev + k] || samples[ev + k].x !== edgeX) frozen = false
-    }
-    const atWall = edgeX !== null && ((edgeX > 768 && edgeX < 776) || (edgeX > 24 && edgeX < 32))
-    r.check('#5230 the scorpion freezes at the wall for the whole pause — the drama is the turnaround',
-        frozen && atWall, `edgeX=${edgeX}`)
+    // West chase: Harry parked at 200, the scorpion at its 380 anchor tracks
+    // west (face −1), 5px per 8 ticks, ending in the kill line — the chase
+    // closes on Harry; it does not rest at an edge.
+    const west = chaseScreen !== null ? await capture(chaseScreen, 200, false) : []
+    const westAudit = audit(west, -5, -1)
+    const westEnd = west.length > 0 ? west[west.length - 1] : null
+    r.check('#5818 the scorpion tracks Harry west in 5px steps every 8 ticks — no freeze outlives the gate',
+        westAudit.ok && westAudit.steps > 20 && westAudit.maxStill <= 8,
+        `steps=${westAudit.steps} maxStill=${westAudit.maxStill} face=${west.length > 0 ? west[0].f : null}`)
+    r.check('#5818 the west chase ends in the kill line — the scorpion closes, it does not pause',
+        !!westEnd && westEnd.dead && Math.abs(westEnd.px - westEnd.x) < 15,
+        `end=${JSON.stringify(westEnd)}`)
 
-    // The reversal: one step the other way once the countdown ends — the
-    // pause ends in motion, never in a second freeze or a skipped flip.
-    let reversed = false
-    if (ev > 0 && ev + 25 < samples.length) {
-        const approach = samples[ev].x - samples[ev - 1].x
-        const after = samples[ev + 25].x - samples[ev + 24].x
-        reversed = approach !== 0 && after === -approach
-    }
-    r.check('#5230 the pause ends in exactly one reversed step — the rhythm carries on',
-        reversed, `ev=${ev} edgeX=${edgeX} next=${ev > 0 && ev + 25 < samples.length ? samples[ev + 25].x : null}`)
+    // East chase: the mirror — Harry parked at 500, the scorpion tracks east
+    // (face +1, the ROM's inc path with the carry surviving), same cadence.
+    const east = chaseScreen !== null ? await capture(chaseScreen, 500, false) : []
+    const eastAudit = audit(east, 5, 1)
+    r.check('#5818 the east chase mirrors — 5px steps east, face +1, the inc path walks',
+        eastAudit.ok && eastAudit.steps > 10 && eastAudit.maxStill <= 8,
+        `steps=${eastAudit.steps} maxStill=${eastAudit.maxStill}`)
 
-    // Determinism: the same screen twice gives the same event tick and the
-    // same wall — the rhythm is a law of the screen, not of the run.
-    if (usedScreen !== null) {
-        const again = await capture(usedScreen)
-        const ev2 = findEvent(again)
-        r.check('#5230 the turnaround is deterministic — same screen, same event, same wall',
-            ev2 === ev && again[ev2] && again[ev2].x === edgeX,
-            `ev=${ev} ev2=${ev2}`)
+    // The re-track: Harry RUNS east away from the scorpion — the chase
+    // follows him (face +1, 5px steps every 8 ticks) until he leaves the
+    // screen at its east border. The ROM's identity is the pursuit: a
+    // scorpion that gives up is a patrol. The window is ONE screen — past
+    // the border the next screen's scorpion takes over (spawn 380, fresh
+    // face), and auditing that chase against this screen's facing is a
+    // category error; the run used to die there, head-on, at tick ~153.
+    // The border cut IS the law: the chase is pinned on the screen it
+    // starts on, and the escape proves the scorpion never caught him.
+    const runTrace = chaseScreen !== null ? await capture(chaseScreen, 500, true) : []
+    let borderK = runTrace.length
+    for (let k = 0; k < runTrace.length; k++) {
+        if (runTrace[k].scr !== chaseScreen) { borderK = k; break }
+    }
+    const runAudit = audit(runTrace.slice(0, borderK), 5, 1)
+    const escaped = borderK < runTrace.length && !runTrace[borderK].dead
+    r.check('#5818 the scorpion re-tracks a running Harry — the chase follows, it does not give up',
+        runAudit.ok && runAudit.steps > 6 && runAudit.maxStill <= 8 && escaped,
+        `steps=${runAudit.steps} maxStill=${runAudit.maxStill} len=${borderK} escaped=${escaped}`)
+
+    // Determinism: the same screen twice gives the same trace — the chase is
+    // a law of the screen, not of the run.
+    if (chaseScreen !== null) {
+        const west2 = await capture(chaseScreen, 200, false)
+        r.check('#5818 the chase is deterministic — same screen, same trace',
+            west.length > 0 && JSON.stringify(west2) === JSON.stringify(west),
+            `len=${west2.length}`)
     } else {
-        r.check('#5230 the turnaround is deterministic — same screen, same event, same wall', false, 'no screen captured')
+        r.check('#5818 the chase is deterministic — same screen, same trace', false, 'no screen captured')
     }
 }
 
@@ -2078,7 +2103,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                     if (Math.abs(x - rx) < 30) legalBad.push(`#${n} x=${x} on a riser`)
                 }
                 // the live-climb stage wants a room it can stand in: no pool,
-                // and the patrol starts far enough to allow the climb.
+                // and the chase starts far enough to allow the climb.
                 if (!pick && s.room !== 'croc_pit' && s.room !== 'pit' && xs.length === 1 &&
                     (s.scorpSpawnXs || []).every((sp) => Math.abs(x - sp) >= 25)) {
                     pick = { n, x }
@@ -2335,10 +2360,11 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 if (wantW) mouths++
                 // a west-walk stage: open here and west, and the scorpion's
                 // anchor sits east of the human path (100px to the mouth).
-                // #5193 — every anchor is the dead centre (380) now: east of
-                // the corridor and walking further east; its first westward
-                // reach (past the east-wall bounce) is ~550 ticks, ten times
-                // the 900ms walk below.
+                // #5818 — the anchor is the dead centre (380): the tracker
+                // walks Harry's x, so a west-bound walker meets it head-on
+                // and the conditional-hop driver clears it; what the stage
+                // needs is the anchor off the mouth, so the walk-in never
+                // starts inside the kill line.
                 if (!pickW && wantW && s.room !== 'croc_pit' &&
                     (s.scorpSpawnXs || []).every((sp) => sp > 100)) pickW = n
             }
@@ -2350,9 +2376,9 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             detBad.length === 0, detBad.slice(0, 4).join(' '))
 
         // B — the cave answers Space: the tunnels put Harry on a floor with a
-        // patroller on it, so the hop must open underground too. Stand on the
+        // tracker on it, so the hop must open underground too. Stand on the
         // cave floor and press: y lifts clear of the scorpion line (540).
-        T.warpScreen(3); T.warpTo(200, 550) // scorpion here patrols from 380 east (#5193 centre anchor) — clear water
+        T.warpScreen(3); T.warpTo(200, 550) // scorpion here tracks from 380 (#5818 chase law) — clear water
         g.step({ a: true })
         let hopped = false
         for (let t = 0; t < 12 && !hopped; t++) { hopped = S().y < 540; if (!hopped) g.step({ a: true }) }
@@ -2369,7 +2395,19 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 const s = S()
                 if (s.screen !== from) return s
                 if (s.pstate === 'dead') return s
-                g.step({ left: true, a: true }) // bunny-hop: the airborne ticks pass the scorpion
+                // #5818 — the tracker changed the driver. The scorpion now
+                // follows Harry's x, so a west walk meets it head-on: the
+                // old always-hop landed Harry ON the shelf tops (where the
+                // jump law is closed, #5213), and he ran off the west lip
+                // into the waiting tracker. Same law as walkEast (#5193):
+                // plain walk UNDER the shelves at floor level, and one hop
+                // when the scorpion closes within 40px ahead — the airborne
+                // ticks carry him over the kill line, and the game ignores
+                // `a` airborne, so the hop clears the floor hazard and
+                // nothing more.
+                const scorp = s.scorpXs[0]
+                const hop = scorp !== undefined && scorp < s.x && s.x - scorp < 40
+                g.step({ left: true, a: hop })
             }
             return S()
         }
@@ -2583,7 +2621,8 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         // B — driven: stand on the gem, one tick, the ledger and the purse answer.
         // #5193 — the scorpion on a gem screen sits at the centre anchor (380);
         // the finder's anchor ban keeps the nearest candidate clear of it for
-        // the one tick (and the patrol walks east, further clear).
+        // the one tick (and one tick of #5818 chase moves it at most a single
+        // 5px step — still clear of the kill line).
         g.reset(3)
         T.warpScreen(p0.firstGem)
         const before = S()
@@ -2689,8 +2728,8 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         srcV.includes("if (obj.type === 'snake' && gameTime % 96 === 24 && Math.abs(player.x - obj.x) < 360)") &&
         srcV.includes('audioController.playFilteredNoise(0.26, 0.026, 3000)') &&
         srcV.includes('audioController.playFilteredNoise(0.14, 0.012, 2200, 0.22)'))
-    r.check('#5819 the scorpion skitters on the leg flip while it moves — the pause is silence, the surface is silence',
-        srcV.includes('if (obj.pauseT === 0 && gameTime % 8 === 0 &&') &&
+    r.check('#5819 the scorpion skitters on the leg flip while it tracks — the arrival is silence, the surface is silence',
+        srcV.includes('if (gameTime % SCORP_GATE === 0 && Math.abs(player.x - obj.x) >= SCORP_STEP &&') &&
         srcV.includes('player.y > UNDERGROUND_Y - 40 && Math.abs(player.x - obj.x) < 320)') &&
         srcV.includes("audioController.playTone(2100, 0.012, 'square', 0.011)"))
     r.check('#5819 the voices are deterministic — no RNG anywhere in the jungle',

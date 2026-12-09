@@ -34,11 +34,16 @@ const PitfallGame = () => {
         // a beat instead of snapping at the edge. Purely visual — the crossing's
         // law (tunnelAt, step) is untouched.
         const TUNNEL_DIP = 12
-        // #5230 — the scorpion's drama: at each patrol turnaround the scorpion
-        // freezes for SCORP_PAUSE ticks before reversing, so a tunnel crossing
-        // has a rhythm — wait for the pause, slip past — instead of a metronome
-        // ping-pong. Deterministic: the pause is a fixed tick count, never RNG.
-        const SCORP_PAUSE = 24
+        // #5818 — the ROM's scorpion move law (Jentzsch v0.9, moveScorpion:
+        // "move the scorpion towards harry"). The scorpion tracks Harry's x at
+        // one ROM pixel per eight frames — ×5 scale: SCORP_STEP px per
+        // SCORP_GATE ticks — and stops when it arrives. The ROM's arrive check
+        // is `beq` on a zero difference: 1px steps always land exactly on
+        // Harry's x, but 5px steps can't, so at this scale "gap under one
+        // step" is the arrival. No edge pause, no reversal — those were #5230's
+        // invention; the ROM has neither. When Harry moves away it re-tracks.
+        const SCORP_STEP = 5
+        const SCORP_GATE = 8
         // #5230 item 6 — the cave token: a rare bonus gem deep in the tunnels.
         // Purely additive: it never touches the 32-treasure escape law.
         const CAVE_TOKEN_VALUE = 250
@@ -1202,17 +1207,18 @@ const PitfallGame = () => {
 
             // Underground: rooms WITH ladders (0, 1) get a wall; rooms WITHOUT get a scorpion
             if (sceneBits >= 2) {
-                // #5107 — the scorpion stamps its patrol anchor too: the
-                // death-drop restores the whole scene, not just the gang.
-                // #5230 — pauseT starts at 0: the first turnaround is earned,
-                // not pre-charged.
+                // #5107 — the scorpion stamps its anchor too: the death-drop
+                // restores the whole scene, not just the gang.
                 // #5193 — the ROM's ContRandom seeds xPosScorpion at
                 // SCREENWIDTH/2−4 (76 → 380 scaled): dead centre of every
-                // scorpion room, not a per-screen hash. The patrol bounce is
-                // ours — the ROM's own move law is ambiguous (its comment says
-                // "towards harry", the assembly walks one way with a 0xFF wrap
-                // quirk), recorded on #5193; movement unchanged.
-                objects.push({ type: 'scorpion', x: 380, spawnX: 380, vx: 2, underground: true, pauseT: 0 })
+                // scorpion room, not a per-screen hash.
+                // #5818 — the ROM's move law now ships (moveScorpion, Jentzsch
+                // v0.9): the scorpion tracks Harry, SCORP_STEP px per
+                // SCORP_GATE ticks, facing him, stopping on arrival — no edge
+                // bounce, no pause (those were #5230's invention). face: 1 is
+                // the ROM's default (NOREFLECT — facing right) until Harry
+                // pulls it the other way.
+                objects.push({ type: 'scorpion', x: 380, spawnX: 380, face: 1, underground: true })
             }
 
             // #5230 item 6 — the cave token: one gem on a tunnel screen, under
@@ -1490,7 +1496,7 @@ const PitfallGame = () => {
                         })
                     }
                     // #5107 — the whole scene resumes fixed, not just the gang:
-                    // rolling logs and the scorpion's patrol return to their
+                    // rolling logs and the scorpion's anchor return to their
                     // stamped spawns at the landing. The death freezes the
                     // physics but the walk-up had already rolled the logs west
                     // of their fixes, and #4951's law — the retry must not face
@@ -1499,10 +1505,12 @@ const PitfallGame = () => {
                     // run afterwards") — belongs to every hazard, not crocs only.
                     activeObjects.forEach(o => {
                         if ((o.type === 'log' || o.type === 'scorpion') && o.spawnX !== undefined) o.x = o.spawnX
-                        // #5230 — a buried scorpion also loses its charged
-                        // pause: the retry's patrol starts from a full stride,
-                        // never mid-freeze at a stale edge.
-                        if (o.type === 'scorpion') o.pauseT = 0
+                        // #5818 — a buried scorpion also gets its fresh face:
+                        // the ROM re-centers xPosScorpion at the restart (line
+                        // 1350, "when Harry restarts at underground"), and the
+                        // retry's chase starts from the ROM's default facing,
+                        // never a stale one from the life that ended.
+                        if (o.type === 'scorpion') o.face = 1
                     })
                 }
                 gameTime++
@@ -1656,17 +1664,22 @@ const PitfallGame = () => {
                     if (obj.squash > 0) obj.squash--
                 }
                 if (obj.type === 'scorpion' && obj.underground) {
-                    // #5230 — the turnaround drama: at an edge the scorpion
-                    // freezes for SCORP_PAUSE ticks (vx untouched, x frozen),
-                    // then reverses. The freeze is the crossing's rhythm —
-                    // pause, then slip — and it is a fixed count, so the
-                    // rhythm is the same every run.
-                    if (obj.pauseT > 0) {
-                        obj.pauseT--
-                        if (obj.pauseT === 0) obj.vx = -obj.vx
-                    } else {
-                        obj.x += obj.vx
-                        if (obj.x > SCREEN_WIDTH - 30 || obj.x < 30) obj.pauseT = SCORP_PAUSE
+                    // #5818 — the ROM's law (moveScorpion, Jentzsch v0.9):
+                    // track Harry's x, one ROM px per eight frames, face him
+                    // every evaluation, stop on arrival (`beq` on a zero
+                    // difference). ×5 scale: SCORP_STEP px per SCORP_GATE
+                    // ticks; the arrive check is "gap under one step" — 5px
+                    // steps can't land exactly on Harry's x the way 1px steps
+                    // do, so closing within one step is arrival here. The
+                    // global gate (gameTime % SCORP_GATE) mirrors the ROM's
+                    // frameCnt & $07: one rhythm for the whole jungle. Facing
+                    // freezes on arrival (the beq skips the reflect store).
+                    // No edge pause, no reversal — #5230's invention, not the
+                    // ROM's; when Harry moves away the scorpion re-tracks.
+                    const d = player.x - obj.x
+                    if (Math.abs(d) >= SCORP_STEP) {
+                        obj.face = d >= 0 ? 1 : -1 // face Harry (stx reflectScorpion)
+                        if (gameTime % SCORP_GATE === 0) obj.x += obj.face * SCORP_STEP
                     }
                 }
             })
@@ -2112,9 +2125,11 @@ const PitfallGame = () => {
                     }
                     // #5819 — per-object sound identity: the scorpion skitters.
                     // A dry high tick on each leg flip (the sprite flips at 8),
-                    // only while it moves — the #5230 turnaround pause is
-                    // silence — and only for Harry under the jungle.
-                    if (obj.pauseT === 0 && gameTime % 8 === 0 &&
+                    // only while it tracks — the #5818 arrival is silence, as
+                    // the #5230 pause once was — and only for Harry under the
+                    // jungle. The gate tick IS the move tick (gameTime % 8 is
+                    // the ROM's frameCnt & $07), so the skitter rides the steps.
+                    if (gameTime % SCORP_GATE === 0 && Math.abs(player.x - obj.x) >= SCORP_STEP &&
                         player.y > UNDERGROUND_Y - 40 && Math.abs(player.x - obj.x) < 320) {
                         audioController.playTone(2100, 0.012, 'square', 0.011)
                     }
@@ -2209,7 +2224,7 @@ const PitfallGame = () => {
                 // grabbable only from the cave floor — an exit, never an
                 // entrance (getting DOWN is the pits' job). Its climb is the
                 // normal 2px/t: this way out is earned, and the scorpion
-                // patrols the floor it leaves. At the ground line Harry stands
+                // tracks the floor it leaves (#5818). At the ground line Harry stands
                 // back on the jungle surface, the SAME screen he fell under.
                 if (obj.type === 'shaft') {
                     const grabbable = player.onLadder ||
@@ -3116,7 +3131,7 @@ const PitfallGame = () => {
                 // Scorpion — underground only
                 if (obj.type === 'scorpion' && obj.underground) {
                     const scorpFrame = Math.floor(gameTime / 8) % 2 === 0 ? 'scorpion' : 'scorpion_1'
-                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.vx < 0)
+                    drawSprite(ctx, scorpFrame, obj.x - 19, UNDERGROUND_Y - 24, 3, obj.face < 0)
                 }
                 // #5230 item 6 — the cave token, drawn in code: no sprite. This
                 // stone is ours, cut from three slabs — crown, body, keel — in
@@ -3595,10 +3610,10 @@ const PitfallGame = () => {
             logRoll: activeObjects.filter(o => o.type === 'log').map(o => (o.rolling ? 1 : 0)),
             scorpXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.x),
             scorpSpawnXs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.spawnX),
-            // #5230 — the turnaround countdown: >0 means frozen this tick,
-            // so gates can pin the pause's length and the reversal off wire
-            // data instead of diffing x-plateaus.
-            scorpPauseTs: activeObjects.filter(o => o.type === 'scorpion').map(o => o.pauseT | 0),
+            // #5818 — the facing: +1 right, −1 left — the ROM's reflectScorpion
+            // on the wire, so gates can pin the chase law (face tracks Harry,
+            // freezes on arrival) off state instead of diffing x-plateaus.
+            scorpFaces: activeObjects.filter(o => o.type === 'scorpion').map(o => o.face),
             // #5198 — this screen's shaft(s), so gates audit the placement law
             // (presence, bans, determinism) instead of re-deriving the hash.
             shaftXs: activeObjects.filter(o => o.type === 'shaft').map(o => o.x),
