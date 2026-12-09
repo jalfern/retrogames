@@ -865,12 +865,14 @@ const MissileCommandGame = () => {
                 ctx.fillText(`P2 · ${String(gs.score2).padStart(6, '0')}`, SCREEN_WIDTH - 16, 62)
                 ctx.font = '24px monospace'
                 ctx.textAlign = 'center'
-                ctx.fillStyle = '#0000ff'
+                // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
+                ctx.fillStyle = '#00ffff'
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 30)
             } else {
                 ctx.fillStyle = '#ff0000'
                 ctx.fillText(`SCORE: ${gs.score}`, SCREEN_WIDTH / 2, 30)
-                ctx.fillStyle = '#0000ff'
+                // #5810: cyan WAVE row — #0000ff on the navy starfield failed contrast
+                ctx.fillStyle = '#00ffff'
                 ctx.fillText(`WAVE: ${gs.wave}`, SCREEN_WIDTH / 2, 60)
             }
             }
