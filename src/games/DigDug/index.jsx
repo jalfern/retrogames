@@ -169,7 +169,11 @@ const DigDugGame = () => {
                     for (let i = 0; i < 5; i++) {
                         const hh = hash2(c * 8 + i, r)
                         ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
-                        ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >> 4) % (CELL - 1)), 1, 1)
+                        // >>> not >>: hash2 returns a uint32, and the signed
+                        // shift went negative for hh >= 2^31 — the speckle then
+                        // landed up to 14px above its cell, floating in the air
+                        // band (#5852).
+                        ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >>> 4) % (CELL - 1)), 1, 1)
                     }
                     // grass surface cap on the farm's topsoil row (#5848):
                     // the dirt must read as dug earth under a grass horizon,
