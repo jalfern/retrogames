@@ -109,7 +109,8 @@ if (MUTI > -1 && !MUT) {
         'kissmono',
         'fracmissing', 'fracswap', 'fracchain', 'fracdeaf',
         'ceilback', 'rungflat', 'rungopen',
-        'seatmissing', 'seatstale', 'seatsteal', 'seatlower']
+        'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
+        'fin']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -3370,9 +3371,14 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     }
 
     // Ladder persistence: the store codec is as strict as every other store.
+    // Slice 169: the store also carries `done` — the finale bit. Legacy v1
+    // stores WITHOUT the field stay valid (they read false); a junk `done`
+    // refuses the whole store like any corruption. The mutant-aware law for
+    // the bit itself lives in the slice-169 block below.
     {
         const junk = [null, undefined, 7, 'x', [], {}, { v: 2, unlocked: 1 }, { unlocked: 1 },
-            { v: 1 }, { v: 1, unlocked: 'x' }, { v: 1, unlocked: -1 }, { v: 1, unlocked: STAGES.length }]
+            { v: 1 }, { v: 1, unlocked: 'x' }, { v: 1, unlocked: -1 }, { v: 1, unlocked: STAGES.length },
+            { v: 1, unlocked: 1, done: 'x' }, { v: 1, unlocked: 1, done: 1 }, { v: 1, unlocked: 1, done: null }]
         ok('#3941 stage store: junk refuses, honest rungs pass, pack clamps into range',
             junk.every(j => !validStageStore(j)) &&
             STAGES.map((_, i) => ({ v: 1, unlocked: i })).every(o => validStageStore(o)) &&
@@ -18575,6 +18581,64 @@ const WORDS62 = {
 
     ok('#5668 item 3 — the trail ribbon\'s dimensions are SINGLE-SOURCED: trailRibbon\'s 1.15 m width and 0.04 lift ride ONE call site (the README holds the feel rationale — deck-plus-spray width, grain-clearing lift, probe-tuned), so a future re-tune moves one line and this pin turns red first',
         n167(artRaw167, 'trailRibbon(rail, 1.15, 0.04)') === 1)
+}
+
+// ── #3941 slice 169 — THE PARK IS YOURS: the ladder's finale ───────────────
+// The top rung's crown is the one crown with no next. The codec learns a
+// wire-compatible `done` bit; the FIRST capstone flip persists it and the
+// park answers with its biggest voice over the chal:done sting; the cabinet
+// wears the trophy — lobby ★ + top-rung hint, the over card's finale line,
+// the attract's trophy rotation. Zero new sim state: RUN_V stays 12, the
+// codec is storage, the finale is cabinet. MUT=fin lies the bit out of the
+// pack — the codec law runs against the module under test and must see red.
+{
+    const simRaw169 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw169 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simMut169 = MUT === 'fin' ? simRaw169.replace('done: !!done', 'done: false') : simRaw169
+    const SIM169 = simMut169 === simRaw169 ? { packStages, validStageStore } : await import(
+        'data:text/javascript;base64,' + Buffer.from(simMut169
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)
+            .replace(/from '\.\/levels\.js'/g, `from '${new URL('../src/games/GrindCity/levels.js', import.meta.url).href}'`)).toString('base64'))
+    const n169 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 169 codec law — the done bit round-trips or refuses: packStages writes it honestly (a crowned pack keeps true, the no-crown pack writes false), every honest pack validates, a legacy v1 store WITHOUT the field stays valid (it reads false — the wire is compatible both ways), and a lying `done` refuses the whole store like any corruption',
+        (() => {
+            const crowned = JSON.parse(SIM169.packStages(5, true))
+            const plain = JSON.parse(SIM169.packStages(9))
+            return crowned.done === true && plain.done === false && crowned.unlocked === STAGES.length - 1
+                && SIM169.validStageStore(crowned) && SIM169.validStageStore(plain)
+                && SIM169.validStageStore({ v: 1, unlocked: 5 })
+                && !SIM169.validStageStore({ v: 1, unlocked: 1, done: 'x' })
+                && !SIM169.validStageStore({ v: 1, unlocked: 1, done: 1 })
+                && !SIM169.validStageStore({ v: 1, unlocked: 1, done: null })
+        })())
+
+    ok('#3941 slice 169 finale wiring — the FIRST capstone flip owns the bit: the flip asks the top rung AND the once-gate (!ladderDoneRef.current), persists through the SAME codec call (packStages(unlockedRef.current, true) — the only site in the file that writes true; the rung write in unlockStage keeps its packStages(n) shape), and answers with the fanfare layered over the chal:done sting — C-E-G-C arpeggio, held chord, the kiss\'s own C8 answer, the rising sweep; the boot read takes `done` off a valid store into BOTH the ref and the state',
+        n169(cabRaw169, 'if (n === STAGES.length - 1 && !ladderDoneRef.current) {') === 1
+        && n169(cabRaw169, 'window.localStorage.setItem(STAGES_KEY, packStages(unlockedRef.current, true))') === 1
+        && n169(cabRaw169, 'window.localStorage.setItem(STAGES_KEY, packStages(n))') === 1
+        && n169(cabRaw169, "[523, 659, 784, 1046].forEach((f, i) => AC.playTone(f, 0.12, 'square', 0.09, 0.45 + i * 0.1))") === 1
+        && n169(cabRaw169, "[1046, 1318, 1568, 2093].forEach((f, i) => AC.playTone(f, 0.5, 'triangle', 0.07, 0.9 + i * 0.02))") === 1
+        && n169(cabRaw169, "AC.playTone(4186, 0.35, 'sine', 0.06, 1.1)") === 1
+        && n169(cabRaw169, 'AC.playSweep(523, 2093, 0.7, \'triangle\', 0.05, null, 0.9)') === 1
+        && n169(cabRaw169, 'if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }') === 1)
+
+    ok('#3941 slice 169 cabinet surface — the trophy is worn everywhere the ladder is: the over card\'s capstone clear is the finale, not a door (data-q carries stage-clear vs ladder-done by the same `next` the line reads), the lobby wears the ★ and the top rung\'s empty sub-hint speaks (gated to the top rung, coach-card quiet), the attract rotation gains the trophy line ONLY when done, and the stale lines are gone — SIX RUNGS replaces THREE RUNGS in MESSAGES, no LADDER COMPLETE remains anywhere',
+        n169(cabRaw169, "data-q={next ? 'stage-clear' : 'ladder-done'}") === 1
+        && n169(cabRaw169, "'THE PARK IS YOURS · EVERY RUNG CROWNED'") === 1
+        && n169(cabRaw169, "{ladderDone ? '★ ' : ''}") === 1
+        && n169(cabRaw169, '{!coachCard && stageSel === STAGES.length - 1 && ladderDone && (') === 1
+        && n169(cabRaw169, 'data-q="ladder-hint"') === 1
+        && n169(cabRaw169, 'EVERY RUNG CROWNED — THE PARK IS YOURS') === 1
+        && n169(cabRaw169, '...(ladderDone ? [LADDER_DONE_MSG] : [])') === 1
+        && n169(cabRaw169, "const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'") === 1
+        && n169(cabRaw169, "'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SIX RUNGS, SIX LINES, SIX CLOCKS'") === 1
+        && !/THREE RUNGS/.test(cabRaw169) && !/LADDER COMPLETE/.test(cabRaw169))
+
+    ok('#3941 slice 169 sim discipline — the finale adds no sim state the hash could see: RUN_V stays 12, the validator line is the codec\'s whole done-law (`undefined` stays valid, a boolean passes, anything else refuses), and the sim carries no cabinet byte — the word ladderDone never reaches sim.js (the finale is the cabinet\'s alone)',
+        RUN_V === 12
+        && n169(simRaw169, "(o.done === undefined || typeof o.done === 'boolean')") === 1
+        && !/ladderDone/.test(simRaw169))
 }
 
 if (MUT) {
