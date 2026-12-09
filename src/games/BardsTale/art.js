@@ -244,6 +244,16 @@ export function drawDungeon(ctx, st, t) {
 }
 
 // ---------------------------------------------------------------- town view ----
+// Skara Brae from above: every tile wears deterministic grain (grainHash — stable,
+// never shimmers), walls read as roofed stone blocks with eaves and lit windows,
+// and the specials are little roofed stalls in their own colour instead of bare
+// letters. Torches on the tavern/temple/garth flicker with `t` so the town breathes.
+const STALL = {
+    guild: '#c9a227', garth: '#d08a3a', tavern: '#b0563a', temple: '#d8d8e8',
+    board: '#7aa0c8', sewer: '#5a8a5a', towergate: '#9a6ad0',
+}
+const GLYPH = { guild: 'G', garth: 'E', tavern: 'T', temple: '+', board: 'R', sewer: 'S', towergate: 'M' }
+
 export function drawTown(ctx, st, t) {
     const m = st.map
     ctx.fillStyle = '#0d1116'; ctx.fillRect(0, 0, VW, VH)
@@ -252,22 +262,60 @@ export function drawTown(ctx, st, t) {
     for (let y = 0; y < m.h; y++) {
         for (let x = 0; x < m.w; x++) {
             const px = ox + x * tile, py = oy + y * tile
-            const sp = m.specials.get(y * m.w + x)
+            const g = grainHash(x, y, 3)
             if (m.wall(x, y)) {
-                ctx.fillStyle = '#2a2f3a'; ctx.fillRect(px, py, tile, tile)
-                ctx.fillStyle = '#3a4150'; ctx.fillRect(px + 1, py + 1, tile - 2, 3)
+                // roofed stone block: lit roof plane, eave shadow, grained wall face
+                const w = grainHash(x, y, 5)
+                ctx.fillStyle = shade('#2a2f3a', 0.85 + w * 0.3); ctx.fillRect(px, py, tile, tile)
+                ctx.fillStyle = shade('#3a4150', 0.95 + g * 0.25); ctx.fillRect(px, py, tile, 5)
+                ctx.fillStyle = shade('#3a4150', 0.6); ctx.fillRect(px, py + 5, tile, 1)
+                // masonry grain on the face: two darker specks, deterministic
+                ctx.fillStyle = shade('#2a2f3a', 0.62)
+                ctx.fillRect(px + 2 + Math.floor(w * 8), py + 7 + Math.floor(g * 4), 2, 2)
+                ctx.fillRect(px + 9 - Math.floor(g * 6), py + 10 - Math.floor(w * 3), 2, 2)
+                // a lit window on some blocks — the town has people in it
+                if (w > 0.62) {
+                    ctx.fillStyle = '#1a1d24'; ctx.fillRect(px + 5, py + 8, 4, 4)
+                    ctx.fillStyle = `rgba(255,205,110,${0.55 + 0.25 * Math.sin(t / 340 + x * 1.7 + y)})`
+                    ctx.fillRect(px + 6, py + 9, 2, 2)
+                }
             } else {
-                ctx.fillStyle = '#12301f'; ctx.fillRect(px, py, tile, tile)
-                if (sp) {
-                    ctx.fillStyle = '#c9a227'
-                    ctx.font = 'bold 10px monospace'
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-                    const glyph = { guild: 'G', garth: 'E', tavern: 'T', temple: '+', board: 'R', sewer: 'S', towergate: 'M' }[sp.kind]
-                    ctx.fillText(glyph, px + tile / 2, py + tile / 2 + 1)
+                // grained ground: per-tile tone + sparse tufts and pebbles
+                ctx.fillStyle = shade('#12301f', 0.82 + g * 0.4); ctx.fillRect(px, py, tile, tile)
+                const p = grainHash(x, y, 11)
+                if (p > 0.62) {
+                    ctx.strokeStyle = shade('#12301f', 1.5); ctx.lineWidth = 1
+                    const tx = px + 2 + Math.floor(p * 9), ty = py + 3 + Math.floor(g * 8)
+                    ctx.beginPath(); ctx.moveTo(tx, ty + 3); ctx.lineTo(tx + 1, ty); ctx.moveTo(tx + 3, ty + 3); ctx.lineTo(tx + 2, ty + 1); ctx.stroke()
+                } else if (p < 0.18) {
+                    ctx.fillStyle = shade('#12301f', 1.7)
+                    ctx.fillRect(px + 3 + Math.floor(g * 7), py + 4 + Math.floor(p * 40) % 7, 2, 1)
                 }
             }
         }
     }
+    // specials as roofed stalls: coloured roof + body + the legend letter on the body
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    m.specials.forEach((sp, idx) => {
+        const x = idx % m.w, y = Math.floor(idx / m.w)
+        const px = ox + x * tile, py = oy + y * tile
+        const col = STALL[sp.kind] || '#c9a227'
+        ctx.fillStyle = shade(col, 0.45); ctx.fillRect(px + 2, py + 6, tile - 4, tile - 7)
+        ctx.fillStyle = col
+        ctx.beginPath(); ctx.moveTo(px + 1, py + 7); ctx.lineTo(px + tile / 2, py + 1); ctx.lineTo(px + tile - 1, py + 7); ctx.closePath(); ctx.fill()
+        ctx.fillStyle = '#10131a'
+        ctx.font = 'bold 8px monospace'
+        ctx.fillText(GLYPH[sp.kind] || '?', px + tile / 2, py + tile - 4)
+        // a flickering torch beside the places people gather
+        if (sp.kind === 'tavern' || sp.kind === 'temple' || sp.kind === 'garth') {
+            const fl = 0.35 + 0.3 * Math.sin(t / 150 + idx * 2.3)
+            ctx.fillStyle = `rgba(255,170,70,${Math.max(0.12, fl)})`
+            ctx.beginPath(); ctx.arc(px + tile - 2, py + 3, 2.4, 0, 7); ctx.fill()
+            ctx.fillStyle = '#ffd27a'
+            ctx.fillRect(px + tile - 3, py + 2, 1, 1)
+        }
+    })
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
     // party marker
     const pulse = (t % 700) / 700
     ctx.fillStyle = `rgba(80,220,120,${0.9 - pulse * 0.5})`
