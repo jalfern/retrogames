@@ -10386,3 +10386,72 @@ same resolution slice 172 chose for lines, deliberately not improved here.
 The browser proof is the seeded leg: teleport onto the deck-edge coping,
 stall with ↓+A, watch the lip brighten under the board, stall again and watch
 it deepen, then start a new line and watch the steel wipe clean.
+
+**SHARPENED by slice 174** — THE STROKE IS ONE LINE lands below: the
+freeze mark is still one ring, but the ring is now a decimetre dot instead of
+a quarter-metre band, and the line that made it advances its tip every tick
+instead of chunking. The stall law itself is untouched — it was always a
+POINT law; only the resolution under it changed.
+
+## Slice 174 — THE STROKE IS ONE LINE (#3941)
+
+Slice 172's honest gap, the resolution half, and slice 173's own gap
+sharpened in the same stroke: POLISH_SEG was 0.25 m, but the park's fastest
+stride is RUN_V 12 × dt 1/60 = **0.2 m per tick** — smaller than a cell, so
+on some ticks the stroke's tip advanced NO ring while the board moved: the
+line chunked, every wear boundary ramped across a quarter metre, and the
+28 m rails banded into a row of cells. At 0.1 m the ring under the board
+advances exactly 2 per tick at that stride: the tip tracks the board every
+tick, wear edges are hairlines, and a stall's freeze mark is a decimetre
+dot. One constant moved (`POLISH_SEG` 0.25 → 0.1); the law module, the
+layer and the feed are untouched — resolution was always single-sourced,
+which is why this slice is one line of law and a block of proofs.
+
+- **THE LAWS.** The slice-174 block runs the law module under test on the
+  longest steel in the park — the deckedge (ri 0), (-8,-29.5) → (20,-29.5),
+  28 m, the rail slice 172's gap named — at the park's own fastest stride:
+  **even-tip** (riding t=0.05 → 0.95 in 0.2 m ticks advances the anchor by
+  ≥ 1 ring on EVERY single tick — zero holds; every ring in the ridden span
+  carries exactly one POLISH_A stamp, the rail factory everywhere else —
+  one stroke, not a row of cells), **decimeter** (POLISH_SEG is 0.1,
+  `polishRings` single-sources the count on every rail, the deckedge is
+  pinned at 281 rings × 5 arc points, and the whole park's ring total stays
+  under 1400 — the blit's cost is law, not luck), **freeze-dot** (one stall
+  paints exactly ONE ring, and that ring's cell width is ≤ 0.1 m — slice
+  173's gap sharpened: the freeze remembers a POINT).
+- **One probe grew up.** Slice 172's segment law exits at a nominal t=0.7
+  and read the ring under `at(0.7)` — at 0.25 m resolution the 0.2 m tick
+  grid happened to align; at the decimeter it does not: the last RIDDEN tick
+  sits at t=0.69033 → ring 89, while ring(0.7)=90's cell starts at 0.6938
+  and the board's centre never entered it. The probe now reads the LAST
+  RIDDEN TICK's ring — the mark ends where the board last WAS, position-
+  honest, which is what the law always meant. The law's substance is
+  unchanged; this is the "a pin grew up" precedent (slices 172 → 173)
+  applied to a probe, not to a pin.
+- **Two mutants, honest counts.** `segcoarse` (SEG back to 0.25) dies on
+  all THREE new laws — the tip holds on some ticks, the 281-ring pin and
+  the decimeter cell fail, the freeze dot widens back to a band. `segskip`
+  (the forward loop stamps `k % 2 === 0` rings only) dies on ONE — the
+  even-tip law: the stroke breaks into bands and the tip holds on half the
+  ticks. (Correction to the design comment posted on #3941, which said
+  segskip dies on the segment law too: it does not — the slice-172 block
+  builds its own mutant view and never applies segskip, and the 174 block's
+  probe window happens to be skip-safe. One red is the honest count.)
+- **Budget.** 28 m rail → 281 rings × 5 arc points; the park's total is
+  1364 rings — the blit stays trivial, and the decimeter law pins the total
+  so a future rail can't grow the mesh by accident.
+
+**Honest gaps left.** The SIDE arc is now measured, not guessed: the sim's
+`side` is presentation-only (GRIND_LEAN 0.1 rad ≈ 6°; sim.js: "physics, RNG
+and scores never read it") and no board ever contacts a rail's side —
+painting side marks would invent a contact model that does not exist, so
+the side-arc half of slice 172's gap stays open WITH that measurement
+rather than being painted shut. Manuals and the ghost still do not polish
+(slice 172/173's rationale stands: concrete country, and a memory is not a
+rider). Resolution is still per-rail-axis on the top arc (±32°); a texture
+route would be sharper still, and the vertex route stays because it never
+clips the cylinder, never uploads, and stays pure-Node testable. The browser
+proof is the seeded leg: teleport onto the deck-edge coping, ride the line —
+the tip advances every tick — stall with ↓+A and watch a decimetre dot
+deepen, then start a new line and watch the steel wipe clean, zero page
+errors.
