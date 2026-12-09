@@ -533,10 +533,34 @@ const MissileBattleGame = () => {
                 ctx.fillStyle = auto ? SEAT_HEX[m.seat] : '#ffffff'
                 ctx.fillRect(m.x - 1, m.y - 1, 2, 2)
             }
+            // the original's signature read: not a filled disc but a bright
+            // vector starburst — rays grow, shimmer and collapse (#5640). The
+            // #2379 material tags keep their hues; only the shape becomes the
+            // era's. Lifecycle and kill physics are the sim's, untouched.
             for (const b of gs.blasts) {
                 const hue = BLAST_HUE[b.src] || BLAST_HUE.iv
-                ctx.fillStyle = b.chain ? `rgba(${hue},${0.5 + 0.3 * Math.sin(tk)})` : `rgba(${hue},${0.55 + 0.3 * Math.sin(tk / 2)})`
-                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r), 0, Math.PI * 2); ctx.fill()
+                const pulse = b.chain ? 0.5 + 0.3 * Math.sin(tk) : 0.55 + 0.3 * Math.sin(tk / 2)
+                const rot = (b.x * 13.7 + b.y * 7.3) % (Math.PI * 2)
+                const rays = b.rMax > 18 ? 9 : 6
+                // faint material halo: still reads as substance, not just outline
+                ctx.fillStyle = `rgba(${hue},${(pulse * 0.28).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * 0.7), 0, Math.PI * 2); ctx.fill()
+                // radiating spikes
+                ctx.strokeStyle = `rgba(${hue},${pulse.toFixed(3)})`
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                for (let s = 0; s < rays; s++) {
+                    const a = rot + (s / rays) * Math.PI * 2
+                    const len = b.r * (0.95 + 0.3 * Math.sin(tk / 2 + s * 2.4))
+                    ctx.moveTo(b.x + Math.cos(a) * b.r * 0.3, b.y + Math.sin(a) * b.r * 0.3)
+                    ctx.lineTo(b.x + Math.cos(a) * len, b.y + Math.sin(a) * len)
+                }
+                ctx.stroke()
+                // white-hot core while growing; cools to the material hue on shrink
+                ctx.fillStyle = b.state === 'shrink'
+                    ? `rgba(${hue},${(pulse * 0.9).toFixed(3)})`
+                    : `rgba(255,255,255,${(0.5 + 0.4 * Math.sin(tk)).toFixed(3)})`
+                ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(0.5, b.r * (b.state === 'shrink' ? 0.3 : 0.45)), 0, Math.PI * 2); ctx.fill()
             }
 
             // the reticle — where the next tap/Space will put a blast; in duo
