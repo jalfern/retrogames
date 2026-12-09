@@ -2134,12 +2134,17 @@ export const validBank = (b) => !!b && typeof b === 'object' && !Array.isArray(b
 
 // ── career ladder persistence (#3941 slice 7) — the shelf remembers how far
 // you climbed. `unlocked` = highest reachable stage index; a crown raises it.
-// Read is as strict as every other store here: junk falls back to rung 0.
+// Slice 169: `done` = the top rung has been crowned at least once — the
+// ladder's finale flag. Wire-compatible both ways: a v1 store WITHOUT the
+// field stays valid (it reads false), and a reader that predates the field
+// ignores it. Read is as strict as every other store here: junk falls back
+// to rung 0, and a junk `done` refuses the whole store like any corruption.
 export const STAGES_KEY = 'grindcity.stages.v1'
-export const packStages = (unlocked) =>
-    JSON.stringify({ v: 1, unlocked: Math.max(0, Math.min(STAGES.length - 1, unlocked)) })
+export const packStages = (unlocked, done) =>
+    JSON.stringify({ v: 1, unlocked: Math.max(0, Math.min(STAGES.length - 1, unlocked)), done: !!done })
 export const validStageStore = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && o.v === 1
     && Number.isInteger(o.unlocked) && o.unlocked >= 0 && o.unlocked < STAGES.length
+    && (o.done === undefined || typeof o.done === 'boolean')
 
 export function hashState(s) {
     let h = 2166136261

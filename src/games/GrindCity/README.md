@@ -10045,4 +10045,61 @@ planner-bot witness still proves winnability on rung 0 — whether a human
 can land flow ×2 + grab ×2 + the full sentence inside 70s is the FEEL
 question #5680 owns; the harness proves the verbs close, not that the clock
 is kind. And the rung ships with the existing stage-chip / lobby text only
-— no new art or audio (the polish pass, #5668, owns that surface).
+— no new art or audio (slice 169 picks the capstone's voice and trophy up;
+the park's own art stays as it is).
+
+## Slice 169 — THE PARK IS YOURS (#3941)
+
+The ladder's finale. Slice 168 crowned the capstone rung, but the cabinet
+stayed silent about it: `unlockStage(min(6,5))` early-returns (rung 5 is
+already the top), the over card said one bare "LADDER COMPLETE" line,
+nothing persisted, and the attract still told the player "THREE RUNGS" —
+stale since slice 166 grew the ladder to six. The crown with no next now
+answers like the crown it is.
+
+- **THE BIT.** The stage store learns `done`: `packStages(unlocked, done)`
+  writes `{v:1, unlocked, done:!!done}`, and `validStageStore` accepts the
+  field as boolean-or-absent. Wire-compatible both ways — a legacy store
+  without the field reads false, and a reader that predates the field
+  ignores it. Junk `done` (`'x'`, `1`, `null`) refuses the whole store like
+  any corruption. Zero new sim state: RUN_V stays 12, `stateOf`/`hashState`
+  and the replay wire are untouched — the codec is storage, the finale is
+  cabinet.
+- **THE FIRST FLIP.** In the tick-events loop, a `stage:5:clear` whose
+  `n` is the top rung AND `!ladderDoneRef.current` flips the bit: ref +
+  state, one persist through the same codec (`packStages(unlockedRef.current,
+  true)` — the only site that writes true; `unlockStage` keeps its
+  `packStages(n)` shape), and the fanfare. A replayed capstone keeps the
+  chal:done sting but never re-cuts — the once-gate is `ladderDoneRef`,
+  exactly like spotDone's.
+- **THE VOICE.** The fanfare layers over the sting the sound loop already
+  owns: C-E-G-C arpeggio (square, 0.45s in), the held C-major chord
+  (triangle, 0.9s in), the kiss's own C8 answer (4186 Hz sine at 1.1s), and
+  the rising sweep underneath (523→2093 at 0.9s). The sting lands first;
+  the fanfare rises over it. No new asset — every voice is
+  `audioController.playTone`/`playSweep`, the house rule.
+- **THE TROPHY.** The over card's capstone clear reads "THE PARK IS YOURS ·
+  EVERY RUNG CROWNED" where the others named the rung they unlocked
+  (`data-q` carries `stage-clear` vs `ladder-done` by the same `next` the
+  line reads). The lobby wears a ★ prefix when done, and the top rung's
+  formerly empty sub-hint speaks ("EVERY RUNG CROWNED — THE PARK IS YOURS",
+  gated to the top rung, coach-card quiet). The attract rotation gains
+  "THE PARK IS YOURS — EVERY RUNG CROWNED" only when done, and MESSAGES
+  finally says SIX RUNGS, SIX LINES, SIX CLOCKS.
+- **Harness:** the store laws re-anchor (junk `done` shapes join the refuse
+  list; the legacy shape-less store stays valid) and the slice-169 block
+  lands: the codec law runs against the module under test (a data-URL
+  import with the rigpop pattern's park.js + levels.js rewrites), the
+  finale wiring pins the flip condition, the once-gate, the persist call
+  and every fanfare voice, the cabinet surface pins the trophy strings and
+  the stale-line purge (no THREE RUNGS, no LADDER COMPLETE), and the sim
+  discipline pin holds RUN_V at 12. Mutant `fin` (`done: !!done` →
+  `done: false`) turns the codec law red — caught, 1 failure.
+
+**Honest gaps left.** No new park art — the finale is type, ★ and sound on
+surfaces that already exist; the park's own look stays as designed. The
+browser stagesc leg still replays rungs 1-2 only (slice 166's remainder —
+replay-script work), and the rung-5 planner witness remains the FEEL
+question #5680 owns (AWAITING; the default is the 70s that ships). The
+finale proof this session is the one-off browser leg: seed the store, run
+the capstone, watch the bit persist and the trophy wear.

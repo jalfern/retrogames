@@ -304,8 +304,12 @@ const MESSAGES = [
     'HOLD ◀/▶ THROUGH A SPIN — BIG AIRS COMMIT 360s AND BEYOND · RELEASE TO FREEZE IT',
     'CLEAN TRICKS CHARGE THE SPECIAL METER · REVERTS + MEGA AIRS COUNT DOUBLE · FULL = IT FIRES ON YOUR NEXT AIR — SCORE ×2',
     'THREE CHALLENGES TOUR THE PARK — GAP BIG AIR · 2 REVERTS · ROOF MEGA — EACH PAYS + A TOUR BONUS',
-    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — THREE RUNGS, THREE LINES, THREE CLOCKS',
+    'CROWN A STAGE TOUR TO UNLOCK THE NEXT — SIX RUNGS, SIX LINES, SIX CLOCKS',
 ]
+
+// #3941 slice 169 — the trophy: a device that has crowned the top rung rides
+// this line in the attract rotation (the lobby wears the ★ and the hint).
+const LADDER_DONE_MSG = 'THE PARK IS YOURS — EVERY RUNG CROWNED'
 
 const GrindCityGame = () => {
     const stageRef = useRef(null)
@@ -391,6 +395,12 @@ const GrindCityGame = () => {
     const [stageUnlocked, setStageUnlocked] = useState(0)
     const stageSelRef = useRef(0)
     const unlockedRef = useRef(0)
+    // #3941 slice 169 — THE PARK IS YOURS: the ladder's finale flag. The top
+    // rung crowned is the one crown with no next; the bit persists in the
+    // stage store (wire-compatible — a legacy store reads false) and the
+    // park answers the FIRST flip with its biggest voice.
+    const [ladderDone, setLadderDone] = useState(false)
+    const ladderDoneRef = useRef(false)
     const pausedRef = useRef(false)
     const screenRef = useRef('attract')
     const modeRef = useRef('run')
@@ -669,11 +679,16 @@ const GrindCityGame = () => {
         if (sharedLine) setSharedPts(sharedLine.score)
         // #3941 slice 7 — career ladder: read how far this device has climbed.
         // Junk falls back to rung 1; nothing to resume, nothing to fear.
+        // Slice 169: the store also carries `done` — the top rung crowned. A
+        // legacy store without the field reads false (the codec's law).
         try {
             const raw = window.localStorage.getItem(STAGES_KEY)
             if (raw) {
                 const o = JSON.parse(raw)
-                if (validStageStore(o)) { unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked) }
+                if (validStageStore(o)) {
+                    unlockedRef.current = o.unlocked; setStageUnlocked(o.unlocked)
+                    if (o.done) { ladderDoneRef.current = true; setLadderDone(true) }
+                }
             }
         } catch { /* no storage — the ladder starts at rung 1 */ }
         // #3941 slice 11 (#3964 finding 4) — the coach's ledger: which beats of
@@ -2020,10 +2035,28 @@ const GrindCityGame = () => {
             // #3941 slice 7 — a crowned tour unlocks the next rung the moment
             // it lands (the ladder survives the page; run mode is where the
             // sim emits `stage:<n>:clear` at all).
+            // #3941 slice 169 — THE PARK IS YOURS: the top rung's crown is the
+            // one crown with no next. The FIRST flip persists the done bit and
+            // the park answers with its biggest voice — the chal:done sting
+            // lands first (the sound loop owns it), the fanfare rises over it:
+            // C-E-G-C arpeggio, held C-major chord, the kiss's own C8 octave
+            // answer. A replayed capstone keeps the sting; the bit never
+            // re-cuts (ladderDoneRef is the once, exactly like spotDone's).
             for (const e of tickEvents) {
                 if (e.startsWith('stage:') && e.endsWith(':clear')) {
                     const n = Number.parseInt(e.slice(6, -6), 10)
-                    if (Number.isInteger(n)) unlockStage(Math.min(n + 1, STAGES.length - 1))
+                    if (Number.isInteger(n)) {
+                        unlockStage(Math.min(n + 1, STAGES.length - 1))
+                        if (n === STAGES.length - 1 && !ladderDoneRef.current) {
+                            ladderDoneRef.current = true
+                            setLadderDone(true)
+                            try { window.localStorage.setItem(STAGES_KEY, packStages(unlockedRef.current, true)) } catch { /* this visit still knows */ }
+                            ;[523, 659, 784, 1046].forEach((f, i) => AC.playTone(f, 0.12, 'square', 0.09, 0.45 + i * 0.1))
+                            ;[1046, 1318, 1568, 2093].forEach((f, i) => AC.playTone(f, 0.5, 'triangle', 0.07, 0.9 + i * 0.02))
+                            AC.playTone(4186, 0.35, 'sine', 0.06, 1.1)
+                            AC.playSweep(523, 2093, 0.7, 'triangle', 0.05, null, 0.9)
+                        }
+                    }
                 }
             }
             // rival ghost (#3941 slice 6): the chase ticks with the same clock —
@@ -4745,7 +4778,8 @@ const GrindCityGame = () => {
                             next-up sub-hint hides entirely. After the first
                             drop-in the career ladder returns everywhere. */}
                         <div data-q="stage-select" className={`mt-3 text-center text-[11px] font-black italic tracking-[0.18em] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] ${stageUnlocked > 0 ? 'text-[#ffd35e]' : 'text-white/70'} ${coachCard ? ' max-sm:hidden' : ''}`}>
-                            {stageUnlocked > 0 ? '▲▼ ' : ''}STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}
+                            {/* #3941 slice 169 — a complete ladder wears the ★. */}
+                            {stageUnlocked > 0 ? '▲▼ ' : ''}{ladderDone ? '★ ' : ''}STAGE {stageSel + 1}/{STAGES.length} · {STAGES[stageSel].name}
                         </div>
                         {!coachCard && stageSel < STAGES.length - 1 && (
                             <div className="mt-1 max-w-[88vw] text-center text-[10px] tracking-[0.14em] text-white/45">
@@ -4753,6 +4787,11 @@ const GrindCityGame = () => {
                                     ? `NEXT UP · ${STAGES[stageSel + 1].name} — ${STAGES[stageSel + 1].blurb}`
                                     : `CROWN THE ${STAGES[stageSel].short} TOUR TO UNLOCK ${STAGES[stageSel + 1].name}`}
                             </div>
+                        )}
+                        {/* #3941 slice 169 — the top rung's sub-hint was empty;
+                            a complete ladder speaks there instead. */}
+                        {!coachCard && stageSel === STAGES.length - 1 && ladderDone && (
+                            <div data-q="ladder-hint" className="mt-1 max-w-[88vw] text-center text-[10px] font-black tracking-[0.14em] text-[#ffd35e]">EVERY RUNG CROWNED — THE PARK IS YOURS</div>
                         )}
                         {/* #3941 slice 16 — the till: gems outlive the run and the
                             shop opens from here (and from the over card). It shows
@@ -4795,7 +4834,7 @@ const GrindCityGame = () => {
                                 )}
                             </div>
                         )}
-                        <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, PRESS]} /></div>
+                        <div className="mt-5 sm:mt-10"><AttractMessage messages={[...MESSAGES, ...(ladderDone ? [LADDER_DONE_MSG] : []), PRESS]} /></div>
                         </div>
                     </div>
                 )}
@@ -4829,8 +4868,12 @@ const GrindCityGame = () => {
                             {(() => {
                                 const sg = STAGES[result.stage ?? 0] ?? STAGES[0]
                                 const next = STAGES[(result.stage ?? 0) + 1]
+                                // #3941 slice 169 — the top rung's clear is the
+                                // finale, not a door: "THE PARK IS YOURS ·
+                                // EVERY RUNG CROWNED" where the others named
+                                // the rung they unlocked.
                                 return result.stageClear
-                                    ? <div className="font-black text-[#ffd35e]">{`STAGE ${(result.stage ?? 0) + 1} CLEAR — ${next ? `${next.name} UNLOCKED` : 'LADDER COMPLETE'}`}</div>
+                                    ? <div data-q={next ? 'stage-clear' : 'ladder-done'} className="font-black text-[#ffd35e]">{`STAGE ${(result.stage ?? 0) + 1} CLEAR — ${next ? `${next.name} UNLOCKED` : 'THE PARK IS YOURS · EVERY RUNG CROWNED'}`}</div>
                                     : <div className="text-white/50">{`STAGE ${(result.stage ?? 0) + 1}/${STAGES.length} · ${sg.short}`}</div>
                             })()}
                         </div>
