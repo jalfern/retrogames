@@ -29,6 +29,26 @@ const SIM_MS = 1000 / 60
 let proven = null
 const provenRun = () => { if (!proven) proven = plan(2, { maxTicks: 12000, levelCount: 4 }); return proven }
 
+// floor stone tones per material (base + two honest shades), memoized — the
+// flagstone pass in castView cycles them per cell from a seeded hash, never
+// random, so the stones never shimmer between frames
+const FLOOR_TONES = new Map()
+const mixHex = (a, b, t) => {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+    const c = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t)
+    return `rgb(${c(16)},${c(8)},${c(0)})`
+}
+const floorTones = (mat) => {
+    let t = FLOOR_TONES.get(mat)
+    if (!t) {
+        // floor sits in shadow: same hue as the walls, ~half the luminance, so
+        // the masonry pops and the depth cue reads
+        t = [mixHex(mat.base, mat.dark, 0.5), mixHex(mat.base, mat.dark, 0.34), mixHex(mat.base, mat.dark, 0.66)]
+        FLOOR_TONES.set(mat, t)
+    }
+    return t
+}
+
 const FourHallsGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -172,6 +192,79 @@ const FourHallsGame = () => {
             gnd.addColorStop(1, '#26222e')
             ctx.fillStyle = gnd
             ctx.fillRect(0, VH / 2, VW, VH / 2)
+
+            // flagstone floor: world-grid quads projected with the same camera
+            // math as the walls (so the stone meets the wall-base line exactly),
+            // per-cell seeded tone, mortar joints, same distance fog as walls
+            const fdx = Math.cos(h.a), fdy = Math.sin(h.a)
+            const fpx = -fdy * FOV, fpy = fdx * FOV
+            const finv = 1 / (fpx * fdy - fdx * fpy)
+            const hcx = Math.floor(h.x), hcy = Math.floor(h.y)
+            const tones = floorTones(mat)
+            const cp = new Float64Array(8)  // camera-space corners
+            const sp = new Float64Array(12) // projected polygon (<= 6 pts after clip)
+            ctx.lineJoin = 'round'
+            for (let j = hcy - 10; j <= hcy + 10; j++) {
+                for (let i = hcx - 10; i <= hcx + 10; i++) {
+                    if (cell(i + 0.5, j + 0.5) === '#') continue
+                    let tMin = 1e9
+                    for (let k = 0; k < 4; k++) {
+                        const dx = (k === 1 || k === 2 ? i + 1 : i) - h.x
+                        const dy = (k === 2 || k === 3 ? j + 1 : j) - h.y
+                        cp[k * 2] = finv * (fdy * dx - fdx * dy)
+                        cp[k * 2 + 1] = finv * (-fpy * dx + fpx * dy)
+                        if (cp[k * 2 + 1] < tMin) tMin = cp[k * 2 + 1]
+                    }
+                    if (tMin > 12) continue // past the fog floor; the gradient carries it
+                    // near-plane clip (ty >= 0.25) so the cell under the hero
+                    // doesn't smear across the bottom of the screen
+                    let n = 0
+                    for (let k = 0; k < 4; k++) {
+                        const cx = cp[k * 2], cy = cp[k * 2 + 1]
+                        const k2 = (k + 1) & 3
+                        const nx = cp[k2 * 2], ny = cp[k2 * 2 + 1]
+                        const cin = cy >= 0.25, nin = ny >= 0.25
+                        if (cin) { sp[n * 2] = cx; sp[n * 2 + 1] = cy; n++ }
+                        if (cin !== nin) {
+                            const t = (0.25 - cy) / (ny - cy)
+                            sp[n * 2] = cx + (nx - cx) * t; sp[n * 2 + 1] = 0.25; n++
+                        }
+                    }
+                    if (n < 3) continue
+                    // project to screen + cull; keep the mean depth for fog/grout
+                    let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9, tSum = 0
+                    for (let k = 0; k < n; k++) {
+                        const tx = sp[k * 2], ty = sp[k * 2 + 1]
+                        tSum += ty
+                        const sx = (VW / 2) * (1 + tx / ty)
+                        const sy = VH / 2 + VH / (2 * ty)
+                        sp[k * 2] = sx; sp[k * 2 + 1] = sy
+                        if (sx < bx0) bx0 = sx
+                        if (sx > bx1) bx1 = sx
+                        if (sy < by0) by0 = sy
+                        if (sy > by1) by1 = sy
+                    }
+                    if (bx1 < 0 || bx0 > VW || by0 > VH) continue
+                    const tAvg = tSum / n
+                    const fog = Math.max(0.12, 1 - tAvg / 11)
+                    let hh = Math.imul(i, 92837111) ^ Math.imul(j, 689287499)
+                    hh = Math.imul(hh ^ (hh >>> 13), 1274126177)
+                    hh ^= hh >>> 16
+                    const v = (hh >>> 0) % 10
+                    ctx.beginPath()
+                    ctx.moveTo(sp[0], sp[1])
+                    for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
+                    ctx.closePath()
+                    ctx.globalAlpha = fog
+                    ctx.fillStyle = v < 5 ? tones[0] : v < 8 ? tones[1] : tones[2]
+                    ctx.fill()
+                    ctx.strokeStyle = mat.mortar
+                    ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
+                    ctx.stroke()
+                }
+            }
+            ctx.globalAlpha = 1
+            ctx.lineJoin = 'miter'
 
             const dirX = Math.cos(h.a), dirY = Math.sin(h.a)
             const planeX = -dirY * FOV, planeY = dirX * FOV
