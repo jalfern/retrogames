@@ -369,11 +369,58 @@ void main(){
     const boltUp = new THREE.Vector3(0, 1, 0)
     const boltDir = new THREE.Vector3()
 
-    // thermal shimmer columns (where the lift lives)
-    const thermCols = world.thermals.map((c) => {
+    // thermal shimmer columns (where the lift lives). #5771 — the old open
+    // cylinder shells read as hard glass buckets: straight silhouettes, a hard
+    // top rim, and from above the open mouth of a cup parked on the hillside.
+    // Now a soft volumetric shaft: alpha dies at both rims, weights toward the
+    // silhouette (a heat veil glows at its edges, not across its face), carries
+    // a slow rising banding, and rides the scene fog so a distant column melts
+    // into the haze instead of stacking into a grey veil.
+    const thermCols = world.thermals.map((c, i) => {
         const m = new THREE.Mesh(
-            new THREE.CylinderGeometry(c.r * 0.7, c.r * 0.9, 80, 14, 1, true),
-            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })
+            new THREE.CylinderGeometry(c.r * 0.7, c.r * 0.9, 80, 24, 1, true),
+            new THREE.ShaderMaterial({
+                transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+                uniforms: THREE.UniformsUtils.merge([
+                    THREE.UniformsLib.fog,
+                    { uT: { value: 0 }, uPulse: { value: 0.5 }, uPhase: { value: i * 2.09 } },
+                ]),
+                vertexShader: `
+                    #include <fog_pars_vertex>
+                    varying vec2 vUv;
+                    varying vec3 vN;
+                    varying vec3 vW;
+                    varying vec3 vV;
+                    void main() {
+                        vUv = uv;
+                        vN = normalize(mat3(modelMatrix) * normal);
+                        vec4 wp = modelMatrix * vec4(position, 1.0);
+                        vW = wp.xyz;
+                        vV = cameraPosition - wp.xyz;
+                        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                        #include <fog_vertex>
+                        gl_Position = projectionMatrix * mvPosition;
+                    }`,
+                fragmentShader: `
+                    #include <fog_pars_fragment>
+                    uniform float uT;
+                    uniform float uPulse;
+                    uniform float uPhase;
+                    varying vec2 vUv;
+                    varying vec3 vN;
+                    varying vec3 vW;
+                    varying vec3 vV;
+                    void main() {
+                        vec3 V = normalize(vV);
+                        float edge = 1.0 - abs(dot(normalize(vN), V));
+                        float vert = smoothstep(0.02, 0.3, vUv.y) * (1.0 - smoothstep(0.66, 0.98, vUv.y));
+                        float band = 0.74 + 0.26 * sin(vUv.y * 21.0 - uT * 2.3 + uPhase
+                            + sin(vUv.x * 12.5664 + uT * 0.8 + uPhase) * 1.4);
+                        float a = (0.026 + uPulse * 0.02) * vert * band * (0.2 + 0.8 * pow(edge, 1.6));
+                        gl_FragColor = vec4(vec3(0.98, 0.995, 1.0), a);
+                        #include <fog_fragment>
+                    }`,
+            }),
         )
         m.position.set(c.x, 42, c.z)
         scene.add(m)
@@ -855,7 +902,9 @@ void main(){
             thermCols[i].position.x = tp.x
             thermCols[i].position.z = tp.z
             const pulse = world.thermalLift(tp.x, tp.z, t)
-            thermCols[i].material.opacity = 0.035 + pulse * 0.02
+            const uni = thermCols[i].material.uniforms
+            uni.uPulse.value = pulse
+            uni.uT.value = t
             thermCols[i].rotation.y = t * 0.1
         }
 
