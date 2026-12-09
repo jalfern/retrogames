@@ -276,10 +276,10 @@ const AdventureGame = () => {
             // Seeded floor grain — 12px courses with a 1px grout seam at each
             // course boundary, a slightly stronger tint shift on even courses,
             // then a 6px-cell speckle at ~50% coverage: dark flags and lit pins
-            // stay inside the room's own hue (darker/lighter bg) so the wall
-            // and floor read as one material with depth. The #1572/#5137
-            // speckle pass left the field as sparse parchment; this reads it
-            // as flagstones.
+            // stay inside the room's own hue (darker/lighter bg), reading the
+            // field as flagstones. The #1572/#5137 speckle pass left the field
+            // as sparse parchment. Walls are a separate material (#5809 —
+            // wallTones), so the grain belongs to the floor alone.
             const floorDark = room.bg === COLORS.black ? '#1c1c1c' : darken(room.bg, 22)
             const floorLight = room.bg === COLORS.black ? '#3a3a3a' : lighten(room.bg, 28)
             const grout = room.bg === COLORS.black ? '#161616' : darken(room.bg, 34)
@@ -313,12 +313,16 @@ const AdventureGame = () => {
                 }
             }
 
-            // Draw walls — with a one-pixel light strip along each wall's
-            // INNER edge (facing the walkable room, as the cart's lit
-            // stone read from above), so the walls have a top-lit edge
-            // instead of being a flat dark rectangle on the field.
-            const wallBase = room.bg === COLORS.black ? '#333333' : darken(room.bg)
-            const wallLight = room.bg === COLORS.black ? '#4d4d4d' : lighten(darken(room.bg), 26)
+            // Draw walls — stone masonry in a tone derived from the room's
+            // own color (#5809): wallTones desaturates toward gray, keeps a
+            // hue hint, and re-levels against the floor (bright floor →
+            // shadowed stone, dark floor → lit stone), so a 4px wall never
+            // camouflages into its own room. The one-pixel light strip along
+            // each wall's INNER edge (facing the walkable room, as the cart's
+            // lit stone read from above) keeps the top-lit read.
+            const tones = wallTones(room.bg)
+            const wallBase = tones.base
+            const wallLight = tones.light
             const wallShadow = room.bg === COLORS.black ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.28)'
             for (const wall of room.walls) {
                 // A cast shadow on the walkable floor beside the wall — sells
@@ -358,7 +362,7 @@ const AdventureGame = () => {
                 // Masonry — block divisions every 16 px along the wall face.
                 // A single dark 1-px line reads the wall as stacked stone
                 // (the #1572 polish pass's bricks were flat bands).
-                ctx.fillStyle = room.bg === COLORS.black ? '#242424' : darken(room.bg, 68)
+                ctx.fillStyle = tones.mortar
                 if (wall.w >= wall.h) {
                     for (let mx = wall.x + 8; mx < wall.x + wall.w - 1; mx += 8) {
                         ctx.fillRect(mx, wall.y, 1, wall.h)
@@ -432,6 +436,38 @@ const AdventureGame = () => {
             const g = Math.max(0, parseInt(hex.slice(3, 5), 16) - amount)
             const b = Math.max(0, parseInt(hex.slice(5, 7), 16) - amount)
             return `rgb(${r},${g},${b})`
+        }
+
+        // Wall stone for a room (#5809): take the room's bg, desaturate it
+        // 80% toward its own luminance (the leftover hue hint keeps the
+        // palette coherent), then re-level against the floor — bright floors
+        // get shadowed stone (×0.5), dark floors lit stone (lifted toward
+        // 150). Returns base fill, the +36 inner light edge, and the −26
+        // mortar joint, all derived from one tone so masonry never
+        // disappears into the wall it marks. Pure drawing — consumes no rand.
+        const wallTones = (hex) => {
+            const r = parseInt(hex.slice(1, 3), 16)
+            const g = parseInt(hex.slice(3, 5), 16)
+            const b = parseInt(hex.slice(5, 7), 16)
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b
+            let R = r + (lum - r) * 0.8
+            let G = g + (lum - g) * 0.8
+            let B = b + (lum - b) * 0.8
+            if (lum >= 70) {
+                R *= 0.5
+                G *= 0.5
+                B *= 0.5
+            } else {
+                R += (150 - R) * 0.34
+                G += (150 - G) * 0.34
+                B += (150 - B) * 0.34
+            }
+            const c = (v) => Math.max(0, Math.min(255, Math.round(v)))
+            return {
+                base: `rgb(${c(R)},${c(G)},${c(B)})`,
+                light: `rgb(${c(R + 36)},${c(G + 36)},${c(B + 36)})`,
+                mortar: `rgb(${c(R - 26)},${c(G - 26)},${c(B - 26)})`,
+            }
         }
 
         const drawPlayer = () => {
