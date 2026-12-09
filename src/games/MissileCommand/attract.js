@@ -33,7 +33,7 @@ export function attractFrame(tick, w, h) {
     const lines = [
         { text: 'MISSILE COMMAND', x: w / 2, y: h * 0.26, size: fitSize('MISSILE COMMAND', w, Math.floor(h * 0.16)), col: '#ff0000', glow: 0 },
         { text: msg, x: w / 2, y: h * 0.42, size: fitSize(msg, w, 15), col: '#00ffff', glow: 0 },
-        { text: PRESS, x: w / 2, y: h * 0.47, size: fitSize(PRESS, w, 18), col: '#ffffff', glow: 0, blink: true },
+        { text: PRESS, x: w / 2, y: h * 0.50, size: fitSize(PRESS, w, 18), col: '#ffffff', glow: 0, blink: true },
     ]
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)
 }
