@@ -18455,6 +18455,56 @@ const WORDS62 = {
         && n166(musRaw166, 'const k = Math.max(0, Math.min(1, isFinite(r) ? r : 1))') === 1)
 }
 
+// ── slice 167 — SPEED IS FELT AS SPEED (#5668) ─────────────────────────────
+// The polish pass's speed tell. SSX sells velocity with radial streaks; the
+// board's only speed tell was the chip number (plus the slice-138 lens). The
+// field opens where the ride-tell saturates (STREAK_V0 = RIDE_FAST 8.5 — the
+// NEXT tell, not a duplicate) and fulls a breath under the ceiling (MAXV
+// 11.5); the gate eases like visTuck, the flow ticks on the presentation clock
+// (pause freezes it), MOUNT IS THE GATE (the play fragment alone), and the
+// field is `absolute inset-0 overflow-hidden` INSIDE the stage root — slice
+// 165's --rail-w inset frames it for free and no ray paints over the wood at
+// any width. sim.js stays byte-identical. Geometry first, then the streaks
+// (#5668's own order): the slice-165 block above reads untouched, this block
+// re-pins the count at 6 in its own mutated copy, and the live proof is a
+// one-off (slice-162/163 law: geometry has no QA pin) — streak children
+// inside the stage rect at 1280×720 and 1920×1080, the field dead at crawl
+// speed, zero page errors. ──
+{
+    const simRaw167 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRaw167 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const artRaw167 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabMut167 = MUT === 'streakloud'
+        ? cabRaw167.replace("hud.streaks.current.style.opacity = idle167 ? '0' : '1'", () => "hud.streaks.current.style.opacity = '1'")
+        : MUT === 'streakflat'
+            ? cabRaw167.replace('const gWant = Math.max(0, Math.min(1, (st.speed - STREAK_V0) / (STREAK_V1 - STREAK_V0)))', () => 'const gWant = 1')
+            : MUT === 'streakspill'
+                ? cabRaw167.replace('pointer-events-none absolute inset-0 overflow-hidden', () => 'pointer-events-none absolute inset-0')
+                : MUT === 'streakwide'
+                    ? cabRaw167.replace('data-q="speed-streaks" className="pointer-events-none absolute inset-0 overflow-hidden"', () => 'data-q="speed-streaks" className="pointer-events-none absolute inset-0 overflow-hidden min-[1200px]:top-0"')
+                    : cabRaw167
+    const n167 = (s, x) => s.split(x).length - 1
+
+    ok('#3941 slice 167 source and site — SPEED IS FELT AS SPEED (#5668): the field mounts ONCE inside the play fragment (MOUNT IS THE GATE, slice-156 doctrine — the lobby and the tape keep their clean frames), its rays come from ONE Array.from over STREAK_N with golden-angle spacing (no random byte — deterministic across reloads), the gate is the honest span STREAK_V0 (RIDE_FAST: the streaks open where the ride-tell saturates) to STREAK_V1 (a breath under MAXV) eased 0.1 like visTuck, the flow ticks on pdt84 (pause freezes it mid-air), idle writes ONE byte (the container gate) while the rays keep their last frame underneath, and BOTH state probes report the rounded streak field (the tuck/bedG precedent) so a drive can prove the channel arms at speed',
+        n167(cabMut167, 'data-q="speed-streaks"') === 1
+        && n167(cabMut167, 'Array.from({ length: STREAK_N }, (_, i) => (') === 1
+        && n167(cabMut167, 'const STREAK_N = 18') === 1
+        && n167(cabMut167, 'const gWant = Math.max(0, Math.min(1, (st.speed - STREAK_V0) / (STREAK_V1 - STREAK_V0)))') === 1
+        && n167(cabMut167, "hud.streaks.current.style.opacity = idle167 ? '0' : '1'") === 1
+        && n167(cabMut167, 'streakFlow = (streakFlow + pdt84 * (0.35 + 1.9 * visStreak)) % 1') === 1
+        && n167(cabMut167, 'streak: Math.round(visStreak * 1000) / 1000') === 2)
+
+    ok('#3941 slice 167 geometry coexistence — slice 165 reads untouched: the field carries NO chrome-yield class (`min-[1200px]:` count stays 6 — the rays live inside the stage root, whose --rail-w inset frames them for free, so there is nothing to yield), the field is clipped (`pointer-events-none absolute inset-0 overflow-hidden` once — no ray paints over the wood at any width), sim.js carries no streak byte (the sim keeps owning the world; the field is the cabinet\'s alone), RUN_V stays 12 (a presentation slice adds no sim state the hash could see), and the hot green stays the flash\'s: #6bff5e appears exactly once file-wide (the rays are white)',
+        n167(cabMut167, 'min-[1200px]:') === 6
+        && n167(cabMut167, 'pointer-events-none absolute inset-0 overflow-hidden') === 1
+        && !/streak/i.test(simRaw167)
+        && RUN_V === 12
+        && n167(cabMut167, '#6bff5e') === 1)
+
+    ok('#5668 item 3 — the trail ribbon\'s dimensions are SINGLE-SOURCED: trailRibbon\'s 1.15 m width and 0.04 lift ride ONE call site (the README holds the feel rationale — deck-plus-spray width, grain-clearing lift, probe-tuned), so a future re-tune moves one line and this pin turns red first',
+        n167(artRaw167, 'trailRibbon(rail, 1.15, 0.04)') === 1)
+}
+
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)

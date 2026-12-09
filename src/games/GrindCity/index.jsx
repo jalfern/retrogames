@@ -48,6 +48,17 @@ const AMNESIA_COPY = {
     stares: 'SAVED STARES RESET — THE PARK FORGOT YOUR REWATCHES',
     both: 'SAVED HABITS + STARES RESET — THE PARK LOST ITS MEMORY',
 }
+// #3941 slice 167 — SPEED IS FELT AS SPEED (#5668): SSX's radial velocity
+// streaks. The gate opens where the ride-tell saturates (RIDE_FAST, 8.5 m/s —
+// the lens stops opening there, so the streaks are the NEXT tell, not a
+// duplicate) and fulls a breath under the ceiling (MAXV 11.5). Golden-angle
+// spacing keeps the rays even with no random byte; the alpha ladder is a fixed
+// hash of the index, so the field is deterministic across reloads.
+const STREAK_N = 18
+const STREAK_V0 = 8.5
+const STREAK_V1 = 11.0
+const STREAK_ANG = Array.from({ length: STREAK_N }, (_, i) => Math.round(((i * 137.508) % 360) * 10) / 10)
+const STREAK_A = Array.from({ length: STREAK_N }, (_, i) => Math.round((0.26 + 0.2 * (((i * 7919) % 13) / 13)) * 1000) / 1000)
 // #3941 slice 102 — WRECKAGE READER: the apology names the KEY; the wreckage
 // still says the WORDS. A torn JSON corpse keeps whatever its bytes still show
 // — complete `"WORD":` key shapes survive truncation, their counts rarely do.
@@ -433,6 +444,10 @@ const GrindCityGame = () => {
         // plays. `SPEED +k` only — the dare kick keeps its own shout tail +
         // flash suffix (slice 156): one voice per grant, no re-cut.
         speedPlay: { current: null },
+        // slice 167 — the speed-streak field (#5668): 18 radial rays off the
+        // vanishing point, gate eased off st.speed. MOUNT IS THE GATE like
+        // speedPlay: the field lives in the play fragment alone.
+        streaks: { current: null },
         near: { current: null },
         share: { current: null },
         shareChip: { current: null },
@@ -1007,6 +1022,10 @@ const GrindCityGame = () => {
         // #5655 slice 166 — the auto-tuck channel: eased 0..1 on the world
         // clock beside carve, folded into poseSkater as tuckA.
         let visTuck = 0
+        // #3941 slice 167 — the streak field's eased gate + flow clock (#5668):
+        // the flow ticks on the presentation delta, so pause freezes it mid-air.
+        let visStreak = 0
+        let streakFlow = 0
         let visBank = 0     // #3941 slice 116 — camera roll INTO the carve (camrig camBank; visCarve's camera sibling)
         // #3941 slice 149 — THE STEEL GROANS: one groan per danger-ride, armed
         // until the LIVE tell (riskTell, close × expensive) crosses TELL_WARN and
@@ -3607,6 +3626,30 @@ const GrindCityGame = () => {
                     }
                 }
             }
+            // #3941 slice 167 — SPEED IS FELT AS SPEED (#5668): the streak
+            // field opens where the ride-tell saturates (STREAK_V0 = RIDE_FAST)
+            // and fulls a breath under the ceiling; the gate eases like visTuck
+            // and the flow ticks on the presentation clock, so pause freezes it
+            // mid-air. MOUNT IS THE GATE (slice-156 doctrine) and the field is
+            // `absolute inset-0 overflow-hidden` INSIDE the stage root: slice
+            // 165's --rail-w inset frames it for free — no ray paints over the
+            // wood at any width. Idle writes ONE byte (the container gate); the
+            // rays keep their last frame underneath, invisible.
+            if (hud.streaks.current) {
+                const gWant = Math.max(0, Math.min(1, (st.speed - STREAK_V0) / (STREAK_V1 - STREAK_V0)))
+                visStreak += (gWant - visStreak) * 0.1
+                const idle167 = visStreak < 0.004
+                hud.streaks.current.style.opacity = idle167 ? '0' : '1'
+                if (!idle167) {
+                    streakFlow = (streakFlow + pdt84 * (0.35 + 1.9 * visStreak)) % 1
+                    const kids167 = hud.streaks.current.children
+                    for (let i = 0; i < kids167.length; i++) {
+                        const u167 = (streakFlow + i * 0.6180339887) % 1
+                        kids167[i].style.transform = `rotate(${STREAK_ANG[i]}deg) translateX(${(12 + u167 * 63).toFixed(2)}vmin) scaleX(${(0.6 + 1.5 * visStreak).toFixed(3)})`
+                        kids167[i].style.opacity = (visStreak * Math.sin(Math.PI * u167) * STREAK_A[i]).toFixed(3)
+                    }
+                }
+            }
             // manual live tell (#3233 tail): name + honest growing value.
             // manualPts is the exact commit formula, so what ticks up is what pays.
             if (hud.manual.current) {
@@ -3921,7 +3964,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -4471,7 +4514,7 @@ const GrindCityGame = () => {
                     }
                     return stateOf(sim)
                 },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick } : null, race: lastRace ? { ...lastRace } : null }),
                 canvas: () => canvas,
             })
         }
@@ -4521,6 +4564,19 @@ const GrindCityGame = () => {
                 <div data-q="callout" ref={hud.callout} className="absolute left-1/2 top-[46%] whitespace-nowrap text-2xl font-black italic tracking-[0.18em] text-[#ffd35e] drop-shadow-[0_0_16px_rgba(242,169,60,.7)] drop-shadow-[0_3px_0_rgba(0,0,0,.9)] sm:top-[32%] sm:text-4xl" style={{ opacity: 0 }} />
                 {screen === 'play' && (
                     <>
+                        {/* #3941 slice 167 — the speed field: SSX's velocity
+                            streaks (#5668), opening where the ride-tell
+                            saturates and fulling a breath under the ceiling.
+                            MOUNT IS THE GATE (play alone, slice-156 doctrine).
+                            overflow-hidden inside the stage root: slice 165's
+                            --rail-w inset frames it for free — no ray paints
+                            over the wood. First child: every chip paints on
+                            top of it. */}
+                        <div ref={hud.streaks} data-q="speed-streaks" className="pointer-events-none absolute inset-0 overflow-hidden" style={{ opacity: 0 }}>
+                            {Array.from({ length: STREAK_N }, (_, i) => (
+                                <div key={i} data-q="speed-streak" className="absolute left-1/2 top-1/2 h-[2px] w-[14vmin] origin-left rounded-full bg-gradient-to-r from-white/0 via-white/75 to-white/0" style={{ opacity: 0, transform: `rotate(${STREAK_ANG[i]}deg)` }} />
+                            ))}
+                        </div>
                         {/* #3941 slice 165 — on touch phones (#885) the site's
                             JALFERN.COM mark moves to the top-CENTRE band, right
                             where the run clock lives: the clock yields it the
