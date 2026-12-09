@@ -708,28 +708,74 @@ const DonkeyKongGame = () => {
                 return
             }
 
-            // Hat (red)
-            ctx.fillStyle = '#e40000'
-            ctx.fillRect(-4, -16, 10, 3)
-            ctx.fillRect(-5, -13, 3, 2)
+            // #5688 art pass — he was the last flat-fill character on the site:
+            // DK and Pauline got the outlined two-tone treatment in #5649 and
+            // the barrels in #4593, but he was still bare #e40000/#0000cc
+            // rects — red hat and shoulders dissolving into the red girders
+            // when he crosses them. Same idiom, same anchors: a 1px warm
+            // near-black halo (DK's #401404 — one stroke language), lit top and
+            // front edges, deep back and base, era palette. Halos go down
+            // before any fill (DK's #5649 order) so no fill eats a neighbour's
+            // outline. Draw-side only — sim, hitboxes, mallet geometry and the
+            // dice stream are untouched.
+            const OUT = '#401404'
+            const RED = '#e40000', RED_L = '#f83838', RED_D = '#a00000'
+            const BLUE = '#0000cc', BLUE_L = '#4848f8', BLUE_D = '#000080'
+            const SKIN = '#e8a060', SKIN_D = '#c07830'
+            const box = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
 
-            // Head (skin)
-            ctx.fillStyle = '#e8a060'
-            ctx.fillRect(-4, -13, 8, 5)
+            // Limb rects first (pose-dependent), then every halo, then fills.
+            const limbs = []
+            if (p.climbing) {
+                // Climbing animation
+                const climbOff = (Math.floor(p.climbFrame / 6) % 2) * 2
+                limbs.push([-5, -1, 3, 3 + climbOff], [2, -1, 3, 3 + (2 - climbOff)])
+                // Arms on ladder
+                limbs.push([-6, -10 - climbOff, 3, 3], [3, -10 - (2 - climbOff), 3, 3])
+            } else if (Math.abs(p.vx) > 0.3 && p.grounded) {
+                // Walking animation
+                const step = Math.floor(p.walkFrame / 4) % 4
+                if (step < 2) limbs.push([-4, -1, 3, 4], [2, -1, 3, 3])
+                else limbs.push([-4, -1, 3, 3], [2, -1, 3, 4])
+            } else if (!p.grounded) {
+                // Jumping
+                limbs.push([-5, -1, 3, 2], [3, -1, 3, 2])
+            } else {
+                // Standing
+                limbs.push([-4, -1, 3, 3], [2, -1, 3, 3])
+            }
+
+            // Outlined silhouette: crown, back flap, head, torso, limbs.
+            box(-5, -17, 12, 5, OUT)
+            box(-6, -14, 5, 4, OUT)
+            box(-5, -14, 10, 7, OUT)
+            box(-6, -9, 12, 8, OUT)
+            for (const [x, y, w, h] of limbs) box(x - 1, y - 1, w + 2, h + 2, OUT)
+
+            // Hat (red): lit crown, shadowed back flap.
+            box(-4, -16, 10, 3, RED)
+            box(-4, -16, 10, 1, RED_L)
+            box(-5, -13, 3, 2, RED_D)
+
+            // Head (skin): lit front, shadowed back column and jaw.
+            box(-4, -13, 8, 5, SKIN)
+            box(-4, -13, 2, 5, SKIN_D)
+            box(-4, -9, 8, 1, SKIN_D)
 
             // Eyes
-            ctx.fillStyle = '#000000'
-            ctx.fillRect(1, -12, 2, 2)
+            box(1, -12, 2, 2, '#000000')
 
-            // Body (blue overalls over red shirt)
-            ctx.fillStyle = '#e40000'
-            ctx.fillRect(-5, -8, 10, 4)
-            ctx.fillStyle = '#0000cc'
-            ctx.fillRect(-4, -6, 8, 5)
+            // Body (blue overalls over red shirt): lit top line, deep back
+            // column, lit front column.
+            box(-5, -8, 10, 4, RED)
+            box(-5, -8, 10, 1, RED_L)
+            box(-5, -7, 1, 3, RED_D)
+            box(-4, -6, 8, 5, BLUE)
+            box(-4, -6, 1, 5, BLUE_D)
+            box(3, -6, 1, 5, BLUE_L)
 
             // Belt
-            ctx.fillStyle = '#ffff00'
-            ctx.fillRect(-3, -6, 6, 1)
+            box(-3, -6, 6, 1, '#ffff00')
 
             // Mallet (#2018): carried on the shoulder, or mid-swing up / flat /
             // down (the original's sequence). The world already flipped by dir,
@@ -751,37 +797,10 @@ const DonkeyKongGame = () => {
                 }
             }
 
-            if (p.climbing) {
-                // Climbing animation
-                const climbOff = (Math.floor(p.climbFrame / 6) % 2) * 2
-                ctx.fillStyle = '#e8a060'
-                ctx.fillRect(-5, -1, 3, 3 + climbOff)
-                ctx.fillRect(2, -1, 3, 3 + (2 - climbOff))
-                // Arms on ladder
-                ctx.fillRect(-6, -10 - climbOff, 3, 3)
-                ctx.fillRect(3, -10 - (2 - climbOff), 3, 3)
-            } else if (Math.abs(p.vx) > 0.3 && p.grounded) {
-                // Walking animation
-                const step = Math.floor(p.walkFrame / 4) % 4
-                ctx.fillStyle = '#e8a060'
-                if (step < 2) {
-                    ctx.fillRect(-4, -1, 3, 4)
-                    ctx.fillRect(2, -1, 3, 3)
-                } else {
-                    ctx.fillRect(-4, -1, 3, 3)
-                    ctx.fillRect(2, -1, 3, 4)
-                }
-            } else if (!p.grounded) {
-                // Jumping
-                ctx.fillStyle = '#e8a060'
-                ctx.fillRect(-5, -1, 3, 2)
-                ctx.fillRect(3, -1, 3, 2)
-            } else {
-                // Standing
-                ctx.fillStyle = '#e8a060'
-                ctx.fillRect(-4, -1, 3, 3)
-                ctx.fillRect(2, -1, 3, 3)
-            }
+            // Limb fills last (over the mallet, as before): plain skin, as
+            // DK's fists are — a 3px limb with a shadow column reads as a dark
+            // block (outline + shadow outweigh the skin).
+            for (const [x, y, w, h] of limbs) box(x, y, w, h, SKIN)
 
             ctx.restore()
         }
