@@ -1,4 +1,4 @@
-# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857, chain hunt #5758)
+# COMET DRIFT GP — engine notes (#419, polished #435, course pack #493, retighten #1669, sand deform #1696, self-heal #1702, sand spray #1718, tap notch #1857, chain hunt #5758, drift rubber #5776)
 
 Original arcade kart racer. Course pack: SUNSET GULCH (dusk canyon),
 SANDBANK SPEED BOWL (noon, Daytona road-course spirit), CORKSCOMB DUNES
@@ -205,6 +205,13 @@ node scripts/comet-retighten.mjs  # re-derive the #1669 pulls (deterministic hil
                               #       output must stay == the appended TIGHTEN blocks;
                               #       never re-run blind — race gates were certified on
                               #       the shipped data, see README #1669 note)
+npm run cometcheck            # (+16 #5776 RUBBER gates: tier law at four
+                              #       charges, roll-lays-nothing, spin scuff,
+                              #       hottest-pass-wins, road-only + disjoint-
+                              #       from-sand over the seed-0 race, hash
+                              #       untouched, determinism, fresh-smooth,
+                              #       no-heal, source pins; --mutate adds 2
+                              #       rubber mutants — both die)
 npm run cometplay             # Chrome: real keys only — throttle/steer/drift-ladder/
 npm run cometsandplay         # Chrome: real keys on sand — rut/lip/crater census, the
                               # drawn bake carries the tint, and reset heals it flat (#1696)
@@ -454,6 +461,33 @@ The #419 "not yet cups" landed. `cup.js` holds the whole mode as pure rules:
   drift+sand+speed, silent for straight sand / road / kerb / wall / crawling,
   sub-linear saturating intensity, and source pins for the entry-edge call +
   apron tint since stepFx is DOM-only).
+- **CLOSED by #5776:** the asphalt REMEMBERS the drift — persistent rubber on
+  the road (`RUBBER` + `markRubberCell`/`carveRubber` in sim.js). Rolling lays
+  nothing; a held drift lays rubber at the two rear-wheel contacts, one depth
+  step deeper per ladder tier (runt/blue/violet/gold → depths 1/2/3/4); an
+  asphalt spin drags one depth-1 scuff (never a tier rut). The depth law is the
+  sand law's twin: hottest-pass-wins (max, never adds — a cooler re-pass writes
+  nothing), road texels ONLY (markRubberCell is the exact inverse of markCell's
+  sand guard, judged on the texel's own centre against the global nearest
+  line), and rubber NEVER heals (healSweep stays off the channel — racing lines
+  stay dark, the ask). Separate `g.rubber` Map + `g.rubberDelta` queue, rng-free
+  and tick-driven; `stateHash` ignores it (presentation, not physics — the
+  seed-0 autopilot still finishes at tick 9514 with an identical hash);
+  `makeGame` starts smooth. The renderer folds the channel over the PRISTINE
+  asphalt (`gndRubber` clone, same `rutTexel` tread law as the sand ruts) and
+  snapshot/restore carries the channel (a JSON-poor restore starts smooth —
+  #391 lineage). HD is a deliberate fork: the HD sim computes rubber, the HD
+  renderer does not draw it yet (#5780). Gates: cometcheck
+  RUBBER section — 16 checks (tier law at four charges, roll-lays-nothing,
+  spin scuff, max-law deltas on a shared texel, road-only + disjoint-from-sand
+  over the whole seed-0 race, hash-ignores-rubber, determinism, fresh-smooth,
+  no-heal, source pins) + 2 `--mutate` mutants (carve dead, road guard
+  inverted) — both die. The #1718 tread-dead probe was re-pinned to the 0.11
+  sand-fold literal the same pass: the rubber fold reuses the same
+  `rutTexel(tx0, (key - tx0) / TEX, d)` call, so the bare pattern had gone
+  blind on the new second fold. Residual, honestly: the HD renderer ignores the
+  channel (2D owns the visual; HD ground bake unchanged), and rubber depth is
+  presentation-only, so it never feeds physics.
 - **CLOSED by #2388:** the strata are true vertical canyon geometry — the rim
   loops extrude to quads at escape-law height (`wallRise`/`strataBreaks`),
   merged into the sprite far→near sort. The old texture-band note predates it.
