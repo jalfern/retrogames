@@ -736,36 +736,43 @@ function buildTextures() {
         noise(g, 67, 1200, ['rgba(0,0,0,0.30)', 'rgba(190,200,225,0.15)', 'rgba(100,120,75,0.12)'])
     }, 10)
 
-    // Stone cross-vault (#3305 art pass). The old bake was a near-black flat fill —
-    // the whole top of every frame read as void and the wall-top edge dissolved into
-    // it (ART.md bar 3: texture, not flat fills). Groin ribs, lit ridges and dark
-    // seams use the same masonry ink as the walls; the base stays a step darker than
-    // wall stone so the vault reads *overhead*, and ×0.12 fog still sinks the far web
-    // to black, so long halls keep their gloom and the fpscheck mid-door gap pin holds.
+    // Stone cross-vault (#5111 art pass). The old #3305 bake was 2x2 small panels
+    // with thin diagonal grout crossing every panel — at hero scale the whole top
+    // of the frame read as a black spiderweb of crossed lines and a horizontal seam
+    // band (ART.md bar 3: texture, not flat fills). A wide ridge + dark seam per
+    // strip reads as repeating vaults at any scale. Thick vertical ribs every 32px
+    // give the crossing groins relief without diagonal by-the-frame lines, and the
+    // soot blobs stay few, small and pale — the vault must read as masonry, not as
+    // void decorated with dark mushrooms. The base stays a step darker than wall
+    // stone so the vault reads *overhead*, and ×0.12 fog still sinks the far band
+    // to black, so long halls keep their gloom and the fpscheck mid-door gap pin.
     T.ceil = texCanvas((g) => {
-        g.fillStyle = '#262a38'; g.fillRect(0, 0, TEX, TEX)
+        g.fillStyle = '#33374a'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(71)
-        for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) {
-            const x = cx * 32, y = cy * 32
-            const t = 0.78 + r() * 0.3
-            g.fillStyle = `rgb(${Math.round(52 * t)},${Math.round(56 * t)},${Math.round(72 * t)})`
-            g.fillRect(x + 2, y + 2, 28, 28)
-            g.fillStyle = 'rgba(0,0,0,0.45)'
-            g.fillRect(x, y + 30, 32, 2); g.fillRect(x + 30, y, 2, 32)
-            g.fillStyle = 'rgba(210,220,245,0.10)'; g.fillRect(x + 2, y, 28, 1)
-            g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2
-            g.beginPath(); g.moveTo(x, y); g.lineTo(x + 16, y + 16); g.lineTo(x + 32, y); g.stroke()
-            g.beginPath(); g.moveTo(x, y + 32); g.lineTo(x + 16, y + 16); g.lineTo(x + 32, y + 32); g.stroke()
-            g.strokeStyle = 'rgba(190,200,225,0.16)'; g.lineWidth = 1
-            g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x + 16, y + 17); g.lineTo(x + 32, y + 1); g.stroke()
-            g.fillStyle = 'rgba(225,232,250,0.22)'; g.fillRect(x + 15, y + 15, 3, 3)
+        // One wide rib per 16px strip: dark seam, bright lit ridge, body below.
+        for (let cy = 0; cy < 4; cy++) {
+            const y = cy * 16
+            g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y, TEX, 2)
+            g.fillStyle = 'rgba(216,226,244,0.24)'; g.fillRect(0, y + 2, TEX, 2)
+            const t = 0.85 + r() * 0.24
+            g.fillStyle = `rgb(${Math.round(58 * t)},${Math.round(62 * t)},${Math.round(78 * t)})`
+            g.fillRect(0, y + 4, TEX, 12)
+            g.fillStyle = 'rgba(216,226,244,0.07)'; g.fillRect(0, y + 4, TEX, 1)
         }
-        for (let i = 0; i < 14; i++) {
-            const x = r() * TEX, y = r() * TEX, rad = 3 + r() * 8
-            g.fillStyle = 'rgba(8,9,14,0.30)'
+        // Vertical groins: thick seam + lit edge every 32px, so the vault reads as
+        // crossed ribs. No diagonal lines — those are what made the old bake look
+        // like webbing.
+        for (let x = 16; x < TEX; x += 32) {
+            g.fillStyle = 'rgba(0,0,0,0.50)'; g.fillRect(x - 2, 0, 3, TEX)
+            g.fillStyle = 'rgba(216,226,244,0.17)'; g.fillRect(x + 1, 0, 1, TEX)
+        }
+        // Soot: fewer, smaller, paler patches — weathering, not void.
+        for (let i = 0; i < 6; i++) {
+            const x = r() * TEX, y = r() * TEX, rad = 2 + r() * 4
+            g.fillStyle = 'rgba(10,11,18,0.20)'
             g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill()
         }
-        noise(g, 73, 300, ['rgba(0,0,0,0.30)', 'rgba(170,180,210,0.05)'])
+        noise(g, 73, 160, ['rgba(0,0,0,0.22)', 'rgba(170,180,210,0.06)'])
     }, 11)
 
     const out = {}
