@@ -126,15 +126,79 @@ export function drawSkylineRow(ctx, arr, parallax, color, winCol, camX, t) {
     ctx.restore()
 }
 
-export function drawGround(ctx, cityIndex) {
-    const P = pal(cityIndex)
-    const g = ctx.createLinearGradient(0, GROUND, 0, H)
-    g.addColorStop(0, P.ground[0]); g.addColorStop(1, P.ground[1])
-    ctx.fillStyle = g; ctx.fillRect(0, GROUND, W, H - GROUND)
+// The street is where every stomp happens, so it carries its share of the
+// light: paving joints and grain that scroll with the world, warm/cool pools
+// spilled by the lit lower windows of each tower, a dusk sheen along the curb,
+// and lane dashes that move with the camera (ART.md MODERN: real light, not
+// flat fills). All deterministic sin-hash — a given city never sparkles.
+export function drawGround(ctx, g) {
+    const P = pal(g.cityIndex)
+    const camX = g.camX
+    const SW = 44 // sidewalk depth; curb and lane line live at GROUND + SW
+    const base = ctx.createLinearGradient(0, GROUND, 0, H)
+    base.addColorStop(0, P.ground[0]); base.addColorStop(1, P.ground[1])
+    ctx.fillStyle = base; ctx.fillRect(0, GROUND, W, H - GROUND)
+    // sidewalk: paving joints + grain, both wrapped on the world scroll
+    ctx.save()
+    ctx.beginPath(); ctx.rect(0, GROUND, W, SW); ctx.clip()
+    ctx.strokeStyle = 'rgba(0,0,0,0.26)'; ctx.lineWidth = 1
+    const JOINT = 32
+    for (let jx = -(((camX % JOINT) + JOINT) % JOINT); jx < W; jx += JOINT) {
+        ctx.beginPath(); ctx.moveTo(jx, GROUND + 2); ctx.lineTo(jx, GROUND + SW); ctx.stroke()
+    }
+    for (let i = 0; i < 80; i++) {
+        const sx = ((h01(i * 3.7 + 1.3) * W - camX) % W + W) % W
+        const sy = GROUND + 3 + h01(i * 9.1 + 2.7) * (SW - 8)
+        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.30)'
+        ctx.fillRect(sx, sy, 2, 1)
+    }
+    ctx.restore()
+    // asphalt grain below the curb, sparser and darker
+    for (let i = 0; i < 70; i++) {
+        const sx = ((h01(i * 5.3 + 41.7) * W - camX * 1.0) % W + W) % W
+        const sy = GROUND + SW + 5 + h01(i * 7.9 + 53.1) * (H - GROUND - SW - 12)
+        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.32)'
+        ctx.fillRect(sx, sy, 2, 1)
+    }
+    // window light spilled on the sidewalk — warm panes cast warm, cool cast cool
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const b of g.buildings) {
+        if (!b.alive || b.crumbling) continue
+        const x = b.x - camX
+        if (x + b.w < -80 || x > W + 80) continue
+        let warm = 0, cool = 0
+        for (let r = Math.max(0, b.rows - 2); r < b.rows; r++) {
+            for (let c = 0; c < b.cols; c++) {
+                const win = b.wins[r * b.cols + c]
+                if (!win || win.shattered || !win.lit) continue
+                if (win.warm) warm++; else cool++
+            }
+        }
+        const n = warm + cool
+        if (!n) continue
+        const cx = x + b.w / 2
+        const rx = Math.max(44, b.w * 0.75)
+        const a = Math.min(0.13, 0.03 * n)
+        const col = warm >= cool ? '255,190,100' : '140,200,255'
+        const pool = ctx.createRadialGradient(cx, GROUND + 10, 6, cx, GROUND + 10, rx)
+        pool.addColorStop(0, `rgba(${col},${a})`); pool.addColorStop(1, `rgba(${col},0)`)
+        ctx.fillStyle = pool
+        ctx.beginPath(); ctx.ellipse(cx, GROUND + 12, rx, 16, 0, 0, 6.28); ctx.fill()
+    }
+    ctx.restore()
+    // dusk sheen fading down from the curb — the sky's last light on the road
+    const sheen = ctx.createLinearGradient(0, GROUND + SW, 0, GROUND + SW + 26)
+    sheen.addColorStop(0, hexA(P.haze, 0.10)); sheen.addColorStop(1, hexA(P.haze, 0))
+    ctx.fillStyle = sheen; ctx.fillRect(0, GROUND + SW, W, 26)
     ctx.strokeStyle = hexA(P.edge, 0.5); ctx.lineWidth = 2
     ctx.beginPath(); ctx.moveTo(0, GROUND + 1); ctx.lineTo(W, GROUND + 1); ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.moveTo(0, GROUND + SW + 0.5); ctx.lineTo(W, GROUND + SW + 0.5); ctx.stroke()
     ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
+    ctx.lineDashOffset = -(((camX % 56) + 56) % 56)
     ctx.beginPath(); ctx.moveTo(0, GROUND + 44); ctx.lineTo(W, GROUND + 44); ctx.stroke()
+    ctx.lineDashOffset = 0
     ctx.setLineDash([])
 }
 
@@ -586,6 +650,15 @@ export function drawMonster(ctx, gs, t) {
     const sway = idle ? Math.sin(t * 2.2) * 2.2 : 0
     ctx.fillStyle = 'rgba(5,3,10,0.4)'
     ctx.beginPath(); ctx.ellipse(x, y + 4, 22, 5, 0, 0, 6.28); ctx.fill()
+    // the monster's glow lights the street under it — the star of the show
+    // should never stand in a dead patch of asphalt
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const glowPool = ctx.createRadialGradient(x, y + 6, 4, x, y + 6, 54)
+    glowPool.addColorStop(0, hexA(m.glow, 0.20)); glowPool.addColorStop(1, hexA(m.glow, 0))
+    ctx.fillStyle = glowPool
+    ctx.beginPath(); ctx.ellipse(x, y + 6, 54, 15, 0, 0, 6.28); ctx.fill()
+    ctx.restore()
     const hurt = p.hurtT > 0 && Math.floor(t * 20) % 2 === 0
     const land = p.landT > 0 ? p.landT / 8 : 0
     const punchSquash = punchP > 0 ? Math.sin(Math.min(1, punchP) * Math.PI) * 0.12 : 0
