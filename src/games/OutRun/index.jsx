@@ -302,6 +302,18 @@ const OutRunGame = () => {
                 const { p1, seg, clip } = node
                 if (p1.y <= 0) continue
                 const k = p1.w / 640
+                // decorative verge first (far layer), collidable props over it
+                for (const sp of seg.deco || []) {
+                    const img = SP.props[sp.type]
+                    if (!img) continue
+                    const s = Math.max(0.10, Math.min(3.2, k))
+                    const dw = img.width * s, dh = img.height * s
+                    const sx = p1.x + sp.offset * p1.w - dw / 2
+                    const sy = p1.y - dh
+                    if (p1.y > clip + 4 && sy < clip) continue      // crest occlusion
+                    if (sy > H || sy + dh < HORIZON) continue
+                    ctx.drawImage(img, sx, sy, dw, dh)
+                }
                 for (const sp of seg.sprites) {
                     const img = sp.type === 'goal' ? SP.goal : SP.props[sp.type]
                     if (!img) continue
