@@ -353,7 +353,10 @@ void main(){
         lastScreenArgs = [id, flags, cut]
         const s = SCREENS[id]
         const dark = !!s.dark
-        scene.background = new THREE.Color(dark ? '#0d0b14' : '#22305a')
+        // #5716 art pass: the daytime void behind the island was slate blue
+        // (#22305a) — the "navy" half of the frame that fought the declared
+        // dusk-amber vale. Warm dusk plum so the lit island reads against it.
+        scene.background = new THREE.Color(dark ? '#0d0b14' : '#352631')
         hemi.intensity = dark ? 0.5 : 1.15
         sun.intensity = dark ? 0.12 : 2.4
         lantern.intensity = dark ? 4 : 0
