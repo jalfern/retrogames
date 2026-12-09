@@ -38,8 +38,8 @@ const KEEPER_NOTES = {
     idle: [392],
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
-import { makeWear, wearReset, wearFromEvents } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits
-import { makePolish, polishReset, polishFromEvents } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri)
+import { makeWear, wearReset, wearFromEvents, wearFade } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits; slice 179 — wearFade, the dissolve the wipe arms
+import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri); slice 179 — polishFade, the same dissolve on the strips
 import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
 // #3941 slice 101 — NAMED AMNESIA: the apology names what it lost. A
 // memory that survived is never mourned — the line is chosen by which keys
@@ -1376,6 +1376,24 @@ const GrindCityGame = () => {
             AC.setLoopNoise(v.gain, v.cut)
         }
         const rollHush = () => { if (rollOn) AC.setLoopNoise(0, 0) }
+        // #3941 slice 179 — THE PARK LETS GO: the slate's own frame door. The
+        // dissolves (wearFade / polishFade) ride the RENDER frame's pdt84 —
+        // the same presentation delta the lease cards spend — so a pause (the
+        // contract withholds pdt84) or a hidden tab simply HOLDS the dissolve
+        // mid-fade: the layer laws only advance on pdt, and this door keeps
+        // the cabinet quiet in the same breath (no repaint of a frozen
+        // frame). Deliberately NOT the full roll-hush gate: focus and scroll
+        // hold never freeze the world, so neither may the slate. Returns true
+        // when a layer law advanced — the caller blits only then (idle frames
+        // cost nothing, the slice-170/172 discipline one door up).
+        const slateFrame = (pdt) => {
+            if (pdt <= 0) return false
+            if (typeof document.visibilityState === 'string' && document.visibilityState === 'hidden') return false
+            let hit = false
+            if (wearFade(wear, pdt)) hit = true
+            if (polishFade(polish, pdt)) hit = true
+            return hit
+        }
         let railJuiceV = 0   // #3941 slice 137 — the grind's speed juice, set by the honest railflow byte at the latch; drives the clang
         let stompV = 0       // #3941 slice 140 — set by the `stomp` byte between railflow and grind:start; damps the latch clang (legs absorb the bite)
         let steelV = 'rail'  // #3941 slice 142 — set by the `steel` byte at every latch; the clang rings the steel it bit (coping sings, concrete thuds)
@@ -1979,6 +1997,15 @@ const GrindCityGame = () => {
             if (replayIdx >= inputLog.length) finishOver()
         }
 
+        // #3941 slice 179 — THE POP CRUMBLES: the cabinet's OWN stall-edge
+        // tracker, read = commit (the slice-157 idiom) — zero new sim state,
+        // RUN_V stays 12. stallRiPrev179 holds the sim's OWN stall index from
+        // the last tick; stallSimPrev179 holds the sim object it was read off,
+        // so a REPLACED sim (startGame / resumeInto / the harness reset / an
+        // attract wrap) carries no stale edge: the self-heal inside simTick
+        // re-binds and clears before any transition can fire.
+        let stallRiPrev179 = null, stallSimPrev179 = null
+
         const simTick = (inputOverride) => {
             // attract input: the banked best line if the session has one (#3374),
             // else the planner. The banked line plays back exactly as ridden and
@@ -2103,6 +2130,27 @@ const GrindCityGame = () => {
             // stays 12, and the autopilot never stalls, so the attract and
             // graded lines are provably unchanged.
             if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)
+            // #3941 slice 179 — THE PARK LETS GO, at the pop: the stall's mark
+            // STAYS on the lip (slice 177's law — the mark never blinks), but
+            // the moment the hold RELEASES the steel throws one parting burst:
+            // the pop's own spark hue (steelOf of the held rail, read = commit)
+            // off the lip point. The sim's stall branch returns BEFORE
+            // integrating, so sim.y on the pop tick IS the lip height — the
+            // burst sits exactly where the freeze was. Deck steel answers with
+            // its cold grit (STEEL_DUST.deck — the slice-142 stone lip's own
+            // byte); coping and rail ring sparks alone. The burst pool's base
+            // is gem green, so the tint is mandatory (slice-143 discipline).
+            // Gated like every feed: the player's OWN live run on the play
+            // screen — attract demos, replays and the chase never throw it.
+            // Self-heal first: a replaced sim carries no stale edge.
+            if (sim !== stallSimPrev179) { stallSimPrev179 = sim; stallRiPrev179 = null }
+            const stallRi179 = sim.stall ? sim.stall.ri : null
+            if (stallRiPrev179 !== null && stallRi179 === null && !attractMode && screenRef.current === 'play') {
+                const steelK179 = RAILS[stallRiPrev179] ? steelOf(RAILS[stallRiPrev179]) : 'rail'
+                burst(fx.burst, sim.x, sim.y, sim.z, 14, steelSpark(steelK179))
+                if (steelK179 === 'deck') emit(fx.dust, sim.x, sim.y + 0.02, sim.z, 0, 0, 0.7, STEEL_DUST.deck)
+            }
+            stallRiPrev179 = stallRi179
             // #3941 slice 13: pump lives in the input — the bot holding B on a
             // real slope (the live predicate, slope > 0.18) demonstrates it.
             if (lastInputByBot && input.b && sim.phase === 'play' && stateOf(sim).slope > 0.18) { demoMark('pump'); loopSeen.pump = 1 }
@@ -2507,6 +2555,11 @@ const GrindCityGame = () => {
             // menu/replay stop) must run every frame the loop turns — not
             // every sim tick, which pause and replay both withhold.
             rollFrame()
+            // #3941 slice 179 — the slate's own frame: the dissolves ride the
+            // RENDER frame's pdt84 (a pause or a hidden tab HOLDS them — the
+            // slateFrame door), and the blit rides only changed ticks, the
+            // slice-170/172 discipline one door up.
+            if (slateFrame(pdt84)) { wearLayer.refresh(wear); polishLayer.refresh(polish) }
             // sim-bound presentation clocks (coach windows, sparks, the chase
             // ease) ride the world's own tempo — slice 13's one-DT-per-tick,
             // counted instead of spilling across the tick loop from here.
@@ -4232,19 +4285,26 @@ const GrindCityGame = () => {
                 // #3941 slice 170 — WEAR probe: the session's slate at a
                 // glance (painted vertex count + max alpha), so a browser leg
                 // can prove the park remembers the run — and wipes clean.
+                // #3941 slice 179 — the probe also signs the DISSOLVE: ghost
+                // (the deepest dying cell, 3 dp) and fading (the law still
+                // armed), so a browser leg can prove the wipe fades instead
+                // of blinking — and lands at EXACTLY zero inside the window.
                 wearProbe: () => {
-                    let painted = 0, max = 0
+                    let painted = 0, max = 0, gmax = 0
                     for (const a of wear.alpha) { if (a > 0) painted++; if (a > max) max = a }
-                    return { painted, max: Math.round(max * 1000) / 1000 }
+                    for (const g of wear.ghost) { if (g > gmax) gmax = g }
+                    return { painted, max: Math.round(max * 1000) / 1000, ghost: Math.round(gmax * 1000) / 1000, fading: wear.fading }
                 },
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and
-                // wipe clean with it.
+                // wipe clean with it. Slice 179 signs the dissolve too: ghost
+                // (the deepest dying ring, 3 dp) and fading (the law armed).
                 polishProbe: () => {
-                    let painted = 0, max = 0
+                    let painted = 0, max = 0, gmax = 0
                     for (const a of polish.alpha) { for (const v of a) { if (v > 0) painted++; if (v > max) max = v } }
-                    return { painted, max: Math.round(max * 1000) / 1000 }
+                    for (const g of polish.ghost) { for (const v of g) { if (v > gmax) gmax = v } }
+                    return { painted, max: Math.round(max * 1000) / 1000, ghost: Math.round(gmax * 1000) / 1000, fading: polish.fading }
                 },
                 // #3941 slice 178 — ROLL probe: the board's voice at a glance —
                 // whether the sustained bed is alive and the last law output
@@ -4319,7 +4379,11 @@ const GrindCityGame = () => {
                     // HUD atomically, no cross-call race across a latch.
                     const vsP = stateOf(sim)
                     const chipEl = document.querySelector('[data-q="pts"]')
-                    return { steel: probeSteel, sparks: avg(fx.sparks), dust: avg(fx.dust), risk: vsP.grindRisk, chip: chipEl ? chipEl.textContent : '' }
+                    // #3941 slice 179 — the probe also counts the BURST pool, so
+                    // the live leg can prove the pop crumble threw: n ≥ 10 right
+                    // after the pop (burst life is 0.4–0.75 s, and nothing else
+                    // throws burst in a seated flow — the crumble is the proof).
+                    return { steel: probeSteel, sparks: avg(fx.sparks), burst: avg(fx.burst), dust: avg(fx.dust), risk: vsP.grindRisk, chip: chipEl ? chipEl.textContent : '' }
                 },
                 // #3941 slice 106 — PROJECTED-FEET view for the motion audit
                 // (shadowcrawl): deck contact, helmet crown and the rig's
