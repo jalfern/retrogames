@@ -271,6 +271,24 @@ export const DRIFT_PLAN = {
     // still never chase gold — the #1687 gradient law rides that).
     reachIdx: (kAhead) => (kAhead > 1 / 1500 ? 2 : kAhead > 1 / 2600 ? 1 : 0),
     targetIdx: (skill, kAhead) => Math.min(2, DRIFT_PLAN.skillIdx(skill) + (DRIFT_PLAN.reachIdx(kAhead) >= 1 ? 1 : 0)),
+    // #5769 item 3: the gradient INSIDE the raise. targetIdx caps the TIER
+    // (the #1687 skill law and the #5758 chain cap ride it, untouched);
+    // chargeTarget spends the raise on the CLIMB from the skill base to that
+    // tier: a sweeper (reachIdx 1) buys half the climb — the economy's own
+    // words, "a half-held drift is a half boost, never nothing" — a hairpin
+    // (reachIdx 2) buys the full climb, a flat horizon pays the base. The
+    // corner's severity now scales how much ambition the raise carries, so a
+    // rival no longer either steps up or doesn't: it steps up as far as the
+    // brake horizon earns. capIdx is the tier ceiling in charge space (the
+    // brain passes its tIdx, chaining-capped); the law never exceeds it.
+    reachFrac: (kAhead) => (DRIFT_PLAN.reachIdx(kAhead) >= 2 ? 1 : 0.5),
+    chargeTarget: (skill, kAhead, capIdx) => {
+        const base = DRIFT_PLAN.target(skill)
+        const cap = TIERS[capIdx].t
+        if (DRIFT_PLAN.reachIdx(kAhead) === 0) return Math.min(base, cap)
+        const top = TIERS[DRIFT_PLAN.targetIdx(skill, kAhead)].t
+        return Math.min(base + (top - base) * DRIFT_PLAN.reachFrac(kAhead), cap)
+    },
     target: (skill) => TIERS[DRIFT_PLAN.skillIdx(skill)].t,
 }
 
@@ -698,7 +716,10 @@ function brain(g, k, skill, driftSmart) {
             const tIdx = chaining
                 ? Math.min(DRIFT_PLAN.targetIdx(skill, kmax), DRIFT_PLAN.chainTarget)
                 : DRIFT_PLAN.targetIdx(skill, kmax)
-            const hungry = k.charge < TIERS[tIdx].t
+            // #5769 item 3: the ambition is a CHARGE target with the raise's
+            // gradient inside it (sweeper half-climb, hairpin full climb),
+            // capped by tIdx exactly as the flat TIERS[tIdx].t comparison was.
+            const hungry = k.charge < DRIFT_PLAN.chargeTarget(skill, kmax, tIdx)
             const chain = T.aheadK(k.idx, Math.round((look + 8) * DRIFT_PLAN.chain)) > DRIFT_PLAN.kBend
             inp.drift = onRoad && k.driftT < DRIFT_PLAN.hold && (hungry ? chain : bend)
             // #5758: never dump a small charge while chaining — hold the runt
