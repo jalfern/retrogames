@@ -197,8 +197,10 @@ function carveWheels(g, k, hot) {
 
 // #5776: the road-only twin of markCell — the sand guard's exact inverse.
 // A JSON-poor restore (#391) adopts a fresh Map rather than die on a missing
-// .get, like the sand channel.
-function markRubberCell(g, wx, wy, d) {
+// .get, like the sand channel. Exported so cometcheck can gate the hottest-
+// pass-wins law at the unit level (the same pose twice is the only way to
+// guarantee the re-pass lands on the same texel).
+export function markRubberCell(g, wx, wy, d) {
     const tx = Math.round(wx * TEX_S); const ty = Math.round(wy * TEX_S)
     if (tx < 0 || ty < 0 || tx >= TEX || ty >= TEX) return
     // rubber never churns the sand: a texel takes rubber only if its OWN
