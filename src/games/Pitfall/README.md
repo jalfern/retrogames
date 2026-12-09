@@ -174,7 +174,7 @@ dry ground is gator backs, and the quick-climb home.
   normal 2 — quick, it is — from the cave floor up through the canopy.
 - **The route in is the jungle's own, not a teleport.** Screen 12 is an
   LFSR pit+ladder room whose underground wall sits RIGHT of the ladder foot
-  (the ladder lands at x=400, west of the wall at 450), and rooms 9/6/3 are
+  (the ladder lands at x=400, west of the wall at 680), and rooms 9/6/3 are
   wall-free (sceneBits ≥ 2, scorpions only) — climb down at 12, walk west on
   the 3-screen shortcut, and the cavern is home. `pitfallcheck` re-derives
   that chain from the LFSR seed, so if the jungle ever changes and the route
@@ -194,11 +194,14 @@ end.
   wander on the cave floor.
 - **Layouts are hashed, not random.** Non-wall rooms pick from six hand-built
   layouts by `(index + 1) · 2654435761 mod 6` — the same hash family as
-  `crocLayout`. Wall rooms (sceneBits 0/1) compute ranges from the wall side:
-  the single hole (300–500) leaves west [100,250] / east [560,700] free; the
-  triple holes (180–300 / 340–460 / 500–620) push the shelves to the edges,
-  west [40,160] / east [640,760]. The ±12 landing reach keeps every shelf
-  clear of the hole zones, the wall band (wallX±20) and the pit ladder
+  `crocLayout`. Wall rooms (sceneBits 0/1) compute ranges from the scene and
+  the wall side (#5817 — the walls stand at the screen edges, 85/680): west
+  [117,276] (sceneBits 0) / [117,156] (sceneBits 1); east [524,648]
+  (sceneBits 0, either wall) or, on sceneBits 1, [644,760] against the left
+  wall / [633,648] against the right — the unique legal window between hole 3's
+  fall zone (ends at 632) and the band's 12px margin (648). The law: every
+  shelf edge stays outside every fall zone — the ±12 landing reach included —
+  and ≥12px from a wall band (wallX±20), and clear of the pit ladder
   (x=400±15) — a shelf stander is never over a hole (which would re-trigger
   the fall and its 100-point toll), and a falling player always reaches the
   cave floor.
@@ -252,14 +255,19 @@ and signed `WAY UP`: the quick-climb's exit vocabulary, a canopy shorter.
 - **Normal climb speed** (2px/t against the quick-climb's 3): this way out is
   earned, and the scorpion patrols the floor Harry leaves — its kill line
   (`y ≥ 540`) sits exactly where it was, so the climb starts under threat.
-- **Placement is deterministic.** A hashed start phase walks the 140–660 grid
-  and takes the first free slot, banned clear of the tar/sands kill bands ±40,
-  the river pool ±40, the room's own log/fire/snake spawns ±35, this room's
-  shelf risers ±30 and the screen edges. Same screen, same shaft, every lap —
-  the no-dice law of `crocLayout`/`caveLedges` applied to the cave's third
-  piece of furniture.
-- **Screen 0 and the pit rooms carry none** — the Alligator Cavern keeps its
-  #4930 laws, and the pit ladder already runs both ways.
+- **Placement is deterministic.** A scorpion room's hashed start phase walks
+  the 140–660 grid and takes the first free slot, banned clear of the
+  tar/sands kill bands ±40, the river pool ±40, the room's own log/fire/snake
+  spawns ±35, this room's shelf risers ±30 and the screen edges. A pit room
+  (#5194) places its shaft inside the ladder-less pocket instead — the wall
+  band seals the cave floor from both sides, so the shaft stands in the narrow
+  strip beyond the edge wall (#5817): west [40,56] holds one slot (the grab
+  rails' ±12 stay clear of the band at 65; the next 20-step would not), east
+  [713,760] holds three (rails clear of the band at 700, screen-edge law
+  keeps ≤760) — with the edge slot as the last resort so a pocket is never
+  without an exit. Same screen, same shaft, every lap — the no-dice law of
+  `crocLayout`/`caveLedges` applied to the cave's third piece of furniture.
+- **Screen 0 carries none** — the Alligator Cavern keeps its #4930 laws.
 - `state()` carries `shaftXs`, so gates audit placement instead of re-rolling
   the hash; the near-miss invitation (#4964) covers the shaft too, as the
   fourth ladder kind.
@@ -309,7 +317,10 @@ signed `TUNNEL W` / `TUNNEL E`. Walk into it and the next cave answers.
   with a dry tick (`playTone(300, square, 35 ms)`), gated on impact
   (`vy > 1.5`): falls and hops tick, standing and walking do not. Both
   laws are source-pinned in `pitfallcheck` (audio has no runtime spy —
-  the suite's audio law is source + mutants, like every other cue).
+  the suite's audio law is source + mutants, like every other cue). The wall
+  answers contact with one muffled thud (#5817, `playNoise(0.09, 0.16)`) —
+  onset-gated on `player.wallTouch`: a held direction re-snaps every tick,
+  an ungated noise would machine-gun.
 
 ## Driving it
 
@@ -406,16 +417,21 @@ hole-mouth hop retired, and the reel wired to the arc.
 
 ## Honest gaps
 
-- **Surface laws are ROM-read at stage 1 (#5193), but two halves wait.** The
-  underground **wall x** (ours 350/450, the ROM's edge 85/680) and the
-  **ROM-scale hole fall-bounds** (single hole ~35px, triple ~55px gaps) are
-  woven through the connected cave network — the shaft pocket bans, the
-  wall-room shelf spans, the #4930 landing chain and ~40 gameplay pins that
-  drive real falls/jumps/vine-crossings at today's widths. Moving them is a
-  cave-network rework, not a surface-law fix; the wall's presence + side is
-  already ROM-correct, only its x differs. And the **scorpion move law**
-  (chase vs patrol) is ambiguous in the disassembly — the position ships, the
-  movement is recorded, not gambled. Both are filed as follow-up issues.
+- **Surface laws are ROM-read at stage 1 (#5193); one half of the cave waits.**
+  ~~The underground **wall x** (ours 350/450, the ROM's edge 85/680)~~ CLOSED
+  by #5817: the wall stands at the ROM's screen-edge position — 85/680
+  (17/136 ×5, bit 7 of the room byte) — collision, draw, the shaft pockets
+  and the wall-room shelf spans all re-derived around the new bands, and a
+  wall contact thuds once per approach (onset-gated, never machine-gunned).
+  What waits is the **ROM-scale hole fall-bounds** (single hole ~35px, triple
+  ~55px gaps): woven through the connected cave network — the #4930 landing
+  chain and ~40 gameplay pins that drive real falls/jumps/vine-crossings at
+  today's widths. Moving them is a cave-network rework, not a surface-law
+  fix; the wall's presence + side was already ROM-correct, now its x is too.
+  And the **scorpion move law** (chase vs patrol) is ambiguous in the
+  disassembly — the position ships, the movement is recorded, not gambled
+  (#5818). Both stay filed; the hole-depth half stays open on #5817 for a
+  cave-network rebuild.
 - ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
   screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:
@@ -452,17 +468,22 @@ hole-mouth hop retired, and the reel wired to the arc.
   near-miss inside 64×80 throws Harry's arms up and blips once per jump, so a
   miss reads as a miss. The reel crosses by the same law: bank wait, lead
   take-off, release at the speed crest, flying ~524–560 clear of the tar.
-And the cave shafts (#5198): a 255-screen sweep says every scorpion room
-  carries exactly one shaft and screen 0 and the pit rooms carry none, every
-  shaft sits clear of pools/logs/risers/edges, and the same screen carries the
-  same shaft twice (no dice in the hash); a driven cave-floor climb stands
-  Harry on the surface of the SAME screen alive; the surface above a slot
+And the cave shafts (#5198): a 255-screen sweep says every room but screen
+  0's cavern carries exactly one shaft (#5194 gave every pit room one in its
+  pocket), every shaft sits clear of pools/logs/risers/edges, and the same
+  screen carries the same shaft twice (no dice in the hash); a driven
+  cave-floor climb stands Harry on the surface of the SAME screen alive; the surface above a slot
   refuses Down and Up alike — an exit, never an entrance; a sideways step lets
   go mid-climb and the cave floor takes him back; and a real ArrowUp (human
   path, real events) climbs it. Four mutants — entrance from above, pit rooms
   double-laddered, a climb stopped short, a hash keyed to the clock — each
   dies its own law.
   The late-release spin/stun (#4985) stands untouched.
+  And the ROM wall (#5817): a driven escaper bounces off the edge band on both
+  sides (85/680) into the snap, every pocket shaft sits inside its strip with
+  the grab rails' ±12 clear of the bands (65/700), the riser bands hold their
+  exact pins (65,105 / 660,700), and the wall thud is onset-gated in source —
+  one voice per approach, never a held-key machine-gun.
 - ~~Sound is our own shorthand (fanfare, yell, dragnet death) — no attempt at
   the 2600's actual cues.~~ CLOSED by #5062: the jungle now speaks the
   original's onomatopoeia, one voice per event (synthesized, no assets — see
