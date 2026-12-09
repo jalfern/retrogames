@@ -31,7 +31,7 @@ import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameCont
 const SIM_MS = 1000 / 60
 const g2s = (h) => (H - 46) - (h - 40) * 0.95
 const PAL = {
-    sky: '#5c94fc', hillFar: '#00a800', hillNear: '#1d7a2a',
+    sky: '#5c94fc', hillFar: '#4fb069', hillNear: '#1d7a2a',
     dirt: '#d07c30', dirt2: '#b5651d', edge: '#f0d080',
     mud: '#6b3f10', water: '#2050d0', waterHi: '#60a0ff',
     boost: '#ffe23f', gate: '#e40000',
@@ -453,12 +453,22 @@ const ExcitebikeGame = () => {
                 ctx.fillRect(sx0, cy0, 18, 2); ctx.fillRect(sx0 + 4, cy0 - 2, 9, 2)
             }
             ctx.globalAlpha = 1
-            // parallax hills (two layers, slower than the ground)
-            for (const [par, col, amp, base] of [[0.3, PAL.hillFar, 26, H - 70], [0.55, PAL.hillNear, 18, H - 50]]) {
+            // parallax hills (two layers, slower than the ground). Each
+            // silhouette's crest rides at or above the flat-ground line
+            // (g2s(96) ≈ 141) with a constant positive offset, so it rolls
+            // above the dirt everywhere instead of sinking under the ground
+            // fill in the slow sine's troughs — the old bases sat 30-50px
+            // below that line and both layers vanished for whole stretches
+            // of lap, leaving a dead horizon (#5841). Far layer wears a hazed
+            // green for aerial perspective, near the deep cartridge green.
+            for (const [par, col, a0, a1, f1, a2, f2] of [
+                [0.3, PAL.hillFar, 14, 8, 0.013, 4, 0.0031],
+                [0.55, PAL.hillNear, 9, 5, 0.021, 3, 0.004],
+            ]) {
                 ctx.fillStyle = col
                 for (let sx = 0; sx < W; sx += 2) {
                     const wx = camX * par + sx
-                    const hy = base - (Math.sin(wx * 0.02) * amp + Math.sin(wx * 0.005 + 2) * amp * 0.6)
+                    const hy = 141 - (a0 + a1 * Math.sin(wx * f1) + a2 * Math.sin(wx * f2 + 2))
                     ctx.fillRect(sx, hy, 2, H - hy)
                 }
             }
