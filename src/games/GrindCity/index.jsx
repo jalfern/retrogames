@@ -1051,20 +1051,21 @@ const GrindCityGame = () => {
         // a landing is motion, derived from how the axis pays, not feel).
         let wordSamples = []
         // One reader for the chip and both contract states: { paceAxis, pace,
-        // wordPace } — the axis the voice is listening to, the read on that
-        // axis (null while the ring is thin or the rival is done), and the
-        // word ring's read (always reported, so a leg can prove the axes
-        // speak separately). Additive keys only — the existing `pace` key
-        // keeps its meaning on the money axis, and a money-axis run answers
-        // byte-identically to slice 183.
+        // wordPace, moneyPace } — the axis the voice is listening to, the read
+        // on that axis (null while the ring is thin or the rival is done), and
+        // BOTH rings' reads (always reported, so a leg can witness the two
+        // axes speaking separately at one instant). Additive keys only — the
+        // existing `pace` key keeps its meaning on the deciding axis, and a
+        // money-axis run answers byte-identically to slice 183.
         function paceReads() {
-            if (!ghostSim || ghostSim.done) return { paceAxis: null, pace: null, wordPace: null }
+            if (!ghostSim || ghostSim.done) return { paceAxis: null, pace: null, wordPace: null, moneyPace: null }
             const rd = raceDelta(
                 { score: sim.score, letters: Object.keys(sim.letters).length },
                 { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length })
             const axis = paceAxis(rd.scoreDelta)
             const wordPace = paceRead(wordSamples, PACE_DEADBAND_L)
-            return { paceAxis: axis, pace: axis === 'word' ? wordPace : paceRead(paceSamples), wordPace }
+            const moneyPace = paceRead(paceSamples)
+            return { paceAxis: axis, pace: axis === 'word' ? wordPace : moneyPace, wordPace, moneyPace }
         }
         // race summary survives the replay screen (clearReplay nulls the live
         // ghost before the over card paints) and dies with the next line.
