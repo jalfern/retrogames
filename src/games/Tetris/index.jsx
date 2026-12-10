@@ -14,7 +14,7 @@ import { MESSAGES, PRESS, MODE_HINT } from './attract.js'
 // #4584 — the single attract cycle: six rules facts, then the WATCH door, then
 // the B/setup door; one line on screen at a time, colours as before.
 const ATTRACT_TEXTS = [...MESSAGES, WATCH_ATTRACT_HINT, MODE_HINT]
-const ATTRACT_COLORS = [...MESSAGES.map(() => 'text-cyan-100/80'), 'text-emerald-300/90', 'text-amber-300/90']
+const ATTRACT_COLORS = [...MESSAGES.map(() => 'text-cyan-100'), 'text-emerald-300', 'text-amber-300']
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
@@ -32,6 +32,8 @@ const W = 256, H = 240
 const CELL = 8
 const FX = 88, FY = 48
 const DEMO_SEED = 20261013
+const DEMO_WARM_LOCKS = 10 // #5998 attract opens on a lived-in well, not bare
+const DEMO_WARM_TICKS = 6000
 
 const TetrisGame = () => {
     const stageRef = useRef(null)
@@ -161,6 +163,16 @@ const TetrisGame = () => {
             demo = newGame(level, DEMO_SEED)
             demoMem = {}
             demoPlan = choosePlan(demo)
+            // #5998: warm-start — run the sim forward with the planner itself
+            // (the same step + driveInput + re-plan the frame loop uses) until
+            // the well shows ~DEMO_WARM_LOCKS locks, so the first frame a player
+            // sees is a game already in motion — a lived-in stack, a climbing
+            // score — instead of a bare board with all-zero HUD. Deterministic:
+            // the planner has no RNG, so the warm-start replays exactly.
+            for (let t = 0; t < DEMO_WARM_TICKS && demo.locks < DEMO_WARM_LOCKS && !demo.over; t++) {
+                step(demo, driveInput(demo, demoPlan, demoMem))
+                if (demoPlan && demo.locks !== demoMem.lastLocks && !demo.clearing) { demoMem = { lastLocks: demo.locks }; demoPlan = choosePlan(demo) }
+            }
         }
 
         // ------------------------------------------------------------ paint ----
@@ -639,7 +651,7 @@ const TetrisGame = () => {
 
             {screen === 'attract' && (
                 <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-                    <div className="w-[min(340px,70vw)] rounded-2xl bg-black/70 px-4 py-3 backdrop-blur-[2px]">
+                    <div className="w-[min(392px,86vw)] bg-black/45 px-4 py-3" style={{ textShadow: '2px 2px 0 #000' }}>
                         <AttractMessage className={`mb-6 ${ATTRACT_COLORS[atIdx % ATTRACT_TEXTS.length]}`} messages={ATTRACT_TEXTS} onIndex={setAtIdx} style={{ fontSize: '15px', lineHeight: '1.4' }} />
                         <p className="text-lg font-mono font-bold animate-pulse text-cyan-300">{PRESS}</p>
                     </div>
