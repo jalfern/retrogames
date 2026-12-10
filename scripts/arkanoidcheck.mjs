@@ -176,6 +176,24 @@ console.log('attract (rule 6)')
     ok(seen.size === INFO_MSGS.length, 'attract cycles through every message', `${seen.size}/${INFO_MSGS.length}`)
 }
 
+// ------------------------------------------------------------- paddle art ----
+// ART.md bars 1-3: the Vaus is a ship, not a bar — plated hull, an animated
+// cockpit pulse and a thruster flicker that answers motion. Render-only audit of
+// drawPaddle in index.jsx, so the law cannot rot away from the pixels.
+console.log('paddle art')
+{
+    const src = readFileSync(new URL('../src/games/Arkanoid/index.jsx', import.meta.url).pathname, 'utf8')
+    const start = src.indexOf('const drawPaddle =')
+    const end = src.indexOf('const drawCapsule')
+    ok(start !== -1 && end > start, 'drawPaddle is present in the renderer')
+    const body = src.slice(start, end)
+    const tones = new Set([...body.matchAll(/fillStyle = ([^\n]+)/g)].map((m) => m[1].trim()))
+    ok(tones.size >= 6, 'paddle hull carries at least 6 distinct tones', `${tones.size}: ${[...tones].join(' ')}`)
+    ok(/Math\.floor\(gs\.tick \/ 20\) % 2 === 0 \? '#e9f7ff' : '#ffffff'/.test(body), 'cockpit canopy pulses on a two-frame tick cycle')
+    ok(/lastPaddleX/.test(body) && body.includes('rgba(93,200,255,0.5)') && body.includes('rgba(93,200,255,0.25)'), 'thruster flicker answers paddle motion')
+    ok(/gs\.tick/.test(body), 'paddle animation is keyed to the sim tick (freezes with pause)')
+}
+
 // ------------------------------------------------------------------ mutants ----
 if (process.argv.includes('--mutate')) {
     const attractPath = new URL('../src/games/Arkanoid/attract.js', import.meta.url).pathname
