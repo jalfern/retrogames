@@ -863,7 +863,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               {/* #4687 — the verb wall is one flex group so it can't be split across rows.
                   flexShrink stays 1 (not 0) so the group can give as much width on a narrow
                   phone as it has and wrap its own keys instead of overflowing the pad. */}
-              <div data-dos="verbs" style={{ display: 'flex', flexShrink: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center', gap: verbsGap }}>
+              {/* #5997 (QA art pass) — the verb wall centered its rows by the band
+                  (#5316), but its own rows packed left: a narrow phone that wrapped
+                  the wall left the last key stranded on a ragged left-hugging
+                  second row (ULTIMA V's eight bar verbs break exactly here).
+                  justifyContent centers each wrapped row, so the orphan key reads
+                  as a centered continuation. Desktop is one row — unchanged. */}
+              <div data-dos="verbs" style={{ display: 'flex', flexShrink: 1, minWidth: 0, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: verbsGap }}>
                 <div data-dos="dpad" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: dpadGap }}>
                   <span />
                   <button className="dosbtn" style={arrow} onClick={() => tapKey(KEY.up, 220)}>↑</button>
