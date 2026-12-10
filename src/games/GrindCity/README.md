@@ -11562,3 +11562,61 @@ hide is missed forever, and whether a missed call should be recoverable
 is a doctrine call, not an engine one. Slice 185's remaining gaps stand:
 the pace tone is still direction-only (#5943), and the word ring still
 borrows the money ring's window.
+
+## Slice 187 — THE FLOW PAYS (#3941)
+
+Slice 186 gave the ride a verdict; this slice pays it. The run's PEAK flow
+tier banks a gem gift into the shop wallet at run end — #3406's ask
+("i kinda stall out") answered on the economy axis: momentum becomes
+currency, and the gauge the chip already speaks finally has teeth. The
+gift rides the WALLET, never the score — `bankGems(shop, gems + flowGiftN)`
+in checkEnd's ONE bank call, so the score axis, the 96 witness refs and
+the 83 score pins are untouched by construction. sim.js stays FROZEN,
+RUN_V stays 12; the contract gains additive keys only (`flow.peak`,
+`flow.gift` on both state() shapes).
+
+**The law.** `FLOW_GIFT = [0, 1, 2, 4]` in flow.js — COLD pays silence,
+WARM 1, HOT 2, REDLINE 4, calibrated against the world's 14 gems, gear
+costs of 4–40 and the 999 wallet cap: a redline run is a real head start,
+never a takeover. `flowGift(peakTier)` is pure and junk-hardened (a
+non-integer or out-of-range tier reads 0 — the gift law never guesses).
+The peak is tracked cabinet-side only (`flowPeakTier`), off the SAME
+flowRead the chip speaks — never a second read, never the sim. It resets
+at the new-run hand only (startGhost, which all three reset paths route
+through), NOT at chip-hide, so checkEnd reads it before the over-frame
+hides the chip; a bail keeps the gift (the run's peak was earned). The
+over card wears the tier: `FLOW <TIER> +N ◆` in the chip's own colour
+(REDLINE red, HOT orange, WARM gold), rendered only when the gift is
+positive — COLD's card carries no line at all.
+
+**Proven.** grindcheck's slice-187 block: three pure laws (the mapping is
+the table, junk reads 0, the table is frozen and the module stays pure)
+and one wiring law with four mutants — `giftpeak` (drop the peak track),
+`giftwire` (unwire the bank), `giftcard` (remove the over-card line),
+`giftcontract` (drop the contract keys) — all caught, plus `giftflat`
+(every tier pays the summit's gift) and `giftnoise` (junk guesses a gift)
+in the pure leg. The existing pins moved to the new bytes, not weakened:
+slice 186's flowwiring MUT/count/import pins carry the new keys, and
+slice 16's checkEnd law pins the ONE bank call as
+`bankGems(shop, pendingResult.gems + flowGiftN)`. gcdrive's live leg is
+the slice-186 FORCED WORLD: lock the loop, force REDLINE (speed 9 + the
+full line), hold a frame for the chip block to track the peak, force the
+clock out — the over card reads `FLOW REDLINE +4 ◆` in rgb(255,77,77) and
+the wallet moved by at least 4; then a COLD leg (cruise, no line) whose
+card carries NO flow-gift element.
+
+**Honest gaps left.** The gift reads the PEAK, not the sustained ride — a
+run that touched REDLINE for one tick and coasted home pays the summit
+price; whether sustained flow should pay more is a feel question the law
+defers (peak-only is the cheap, honest first payment). The wallet cap
+truncates silently at 999 (bankGems' own law — a capped gift is lost, not
+banked; the cap predates the gift and was not widened for it). There is
+no per-tier voice at bank time — the gift lands with the gem-bank sound,
+and whether REDLINE's +4 should sound different is untested. Resume
+carries the cleared peak: startGhost re-arms on resume too, so a resumed
+run's chip hides but the tracked peak survives into the next checkEnd —
+deliberate (the peak was earned in this run's history) but untested
+across a save/load boundary. And the gift is peak-of-the-run only: it does
+not compound across runs, carry into the shop's prices, or gate anything
+— it is one number on the over card, and the shop spends it like any
+other gem. Slice 186's remaining gaps stand.

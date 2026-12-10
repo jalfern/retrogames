@@ -799,6 +799,74 @@ try {
         flowLeg.fired3.calls === 3 && flowLeg.fired3.lastCall && flowLeg.fired3.lastCall.tier === 3 &&
         flowLeg.fired3.lastCall.tick - flowLeg.red.lastCall.tick >= 45,
         JSON.stringify({ fired3: flowLeg.fired3, redCall: flowLeg.red.lastCall }))
+
+    // #3941 slice 187 — THE FLOW PAYS live: the run's PEAK flow tier banks its
+    // gem gift into the shop wallet at run end, on the over card, and COLD pays
+    // silence. Same FORCED WORLD as the slice-186 leg (loop locked with one
+    // step before the first frame, every teleport re-forces the bytes the tier
+    // reads): force REDLINE, hold a frame so the chip block tracks the peak,
+    // then force the clock out — checkEnd runs inside step, and the gift rides
+    // the SAME bankGems call as the collected gems (wallet, never score). The
+    // COLD leg forces cruise speed with no line for a whole run: the peak stays
+    // 0 and the over card carries NO flow-gift line at all.
+    const giftLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        const wallet0 = t.state().shop.wallet
+        // REDLINE: top speed + the full line, 3 stepped ticks + a held frame —
+        // the chip block reads flowRead off the forced bytes and tracks the peak
+        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
+        const peak = t.state().flow
+        // force the clock out — checkEnd banks gems + gift in ONE call
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, peak, screen: mid.screen }
+    })
+    ok('#3941 live: the forced REDLINE peak is tracked while the run plays',
+        giftLeg.peak && giftLeg.peak.tier === 3 && giftLeg.peak.peak === 3 && giftLeg.peak.gift === 4,
+        JSON.stringify(giftLeg.peak))
+    await skipTo('over')
+    const giftOver = await page.evaluate(() => {
+        const t = window.__grindTest
+        const el = document.querySelector('[data-q="flow-gift"]')
+        const st = t.state()
+        return {
+            txt: el ? el.textContent.trim() : null,
+            color: el ? el.style.color : null,
+            wallet: st.shop.wallet, flowPeak: st.flow.peak,
+        }
+    })
+    ok('#3941 live: the over card pays the peak — FLOW REDLINE +4 in the chip\'s own red, and the wallet holds the gift',
+        giftOver.txt === 'FLOW REDLINE +4 ◆' && giftOver.color === 'rgb(255, 77, 77)' &&
+        giftOver.wallet - giftLeg.wallet0 >= 4 && giftOver.flowPeak === 3,
+        JSON.stringify(giftOver))
+    const coldLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        const wallet0 = t.state().shop.wallet
+        // COLD: cruise speed, no line — the peak never leaves 0 all run
+        t.teleport({ speed: 5.5, chain: [], chainClean: 0 }); g.step({}, 3); await frame()
+        const peak = t.state().flow
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, peak, screen: mid.screen }
+    })
+    ok('#3941 live: a cold run tracks no peak — the gift law reads 0 off the empty tier',
+        coldLeg.peak && coldLeg.peak.tier === 0 && coldLeg.peak.peak === 0 && coldLeg.peak.gift === 0,
+        JSON.stringify(coldLeg.peak))
+    await skipTo('over')
+    const coldOver = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flow-gift"]')
+        return { txt: el ? el.textContent.trim() : null, wallet: window.__grindTest.state().shop.wallet }
+    })
+    ok('#3941 live: COLD pays silence — no flow-gift line on the card, and the wallet only ever moved by collected gems',
+        coldOver.txt === null && coldOver.wallet - coldLeg.wallet0 < 4,
+        JSON.stringify(coldOver))
+
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
