@@ -1,92 +1,90 @@
-# STATE — FORGE slot a (GRIND CITY #3941 slice 192 THE GIFT LANDS shipped; PR #6027 → main ed200af)
+# STATE — FORGE slot a (GRIND CITY #3941 slice 193 THE RESUME CARRIES shipped; PR #6042 → main d5329d8)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff.
 
 ## What happened this session (FORGE slot a)
 
-1. **Slice 192 shipped** (branch `forge/grind-bankvoice` → PR #6027 → main `ed200af`, via
-   `scripts/forge-merge.sh`; `static` green, main-ok nightly success before merge). Gap 3 —
-   the one slices 190/191 left standing — closed: the kept tier's bank-time gift now speaks
-   on the flow call's OWN shelf resolved DOWNWARD. `GIFT_LANDS`/`giftLand(tier)` in music.js
-   is the call's pair REVERSED tone for tone (WARM C5→A4 · HOT A5→D5 · REDLINE E6→C6): the
-   call rises to ANNOUNCE in the run, the gift falls to LAND at the till — question-answer
-   cadence, the bed's opening minor third already speaks; the two never sound alike. Junk /
-   tier 0 answers null: COLD pays silence twice over (the gate IS the gift, `flowGiftN > 0`,
-   and `giftLand` answers tier 0 null). Wiring: one additive block in `checkEnd` after the
-   gemLost line, two triangle strikes a beat longer than the call (0.08/0.16 vs 0.07/0.10) —
-   the gift settles. Economy untouched: shop.js, sim.js, RUN_V 12, cap law 999 byte-identical;
-   the cap-eaten case is already spoken by slice 190's gemLost line. **Prod evidence:**
-   Vercel deployment on `ed200af` = the merge commit (success); the live GrindCity chunk
-   (`GrindCity-CrO_fKop.js`) carries all three landing pairs — `f1:523.25,f2:440`,
-   `f1:880,f2:587.33`, `f1:1318.51,f2:1046.5` — each exactly once. #3941 stays OPEN
-   (multi-stage; PR notes it is part of it).
-2. **Proof, three layers.** grindcheck: four laws (landing table + junk silence; landing ×
-   call — every tone on the pentatonic ladder, each landing IS its own call reversed; purity
-   — frozen table never written; cabinet wiring — gate, same kept byte, envelope, sim never
-   learns the voice, RUN_V 12) + the slice-178 music-import pin amended in place to carry
-   `giftLand` (slice-186 precedent) — ALL GREEN. gcdrive browser leg: an oscillator spy
-   patches `AudioContext.prototype.createOscillator` and logs each oscillator's first
-   frequency strike (`playTone` does exactly one `setValueAtTime`), so the voice is heard as
-   ORDERED pairs — `giftVoiceLeg` rides the same kept-REDLINE 19-step tape walletLeg rides
-   (`setWallet(0)`) and asserts landing `[1318.51, 1046.5]` DESCENDING at bank time with the
-   call `[1046.5, 1318.51]` ASCENDING ahead of it (callRise 20 < keptLand 22), off the
-   contract's own kept 3 / gift 8; `giftVoiceCold` control rides no tier — kept 0 / gift 0,
-   neither summit float enters the log. The exact floats occur in no other GrindCity voice
-   (bed tops at 880; gem/challenge SFX integers), so the pairs are unambiguous. Run:
-   **139 PASS / 1 FAIL** — the FAIL is the known #5918 (320px goal-banner/callout collision,
-   layout-only, `lane:games`); **#6009's 9-leg cascade is now CLOSED**, this single FAIL is
-   the advisory baseline. **Prove-fail:** `giftlandoff` caught (1 red, wiring), `giftlandgate`
-   caught (1 red, wiring), `giftlandnoise` caught (1 red, landing), `giftvoicedead` caught
-   (2 red, landing + purity); green restored after each.
-3. **Gates at HEAD:** eslint clean on all four changed files · lint:mario/fps/ai 0 errors ·
-   grindcheck ALL GREEN · build green.
-4. **gh auth repaired mid-session:** pushes failed "Internal Server Error" — the hosts.yml
-   token was stale (hash-differed from the valid keychain OAuth token; `gh auth status`
-   called it invalid, `gh api` couldn't parse the outage responses). Restored with
-   `printf %s "$KEYCHAIN_TOKEN" | gh auth login -h github.com --with-token` (scopes
-   `repo`+`workflow` intact); push went through immediately. The 504s on anon API probes
-   were a transient GitHub-side outage on top.
-5. **Feel question filed:** #6025 (lane games — the 3rd and last allowed open): descending
-   resolution (built) vs ascending re-speak for the bank-time gift voice. Default = ship as
-   built, COLD silent; 48 h deadline, the warden's sweep takes the default past it. Lane
-   keeps building — nothing waits on it.
+1. **Slice 193 shipped** (branch `forge/grind-resumecarry` → PR #6042 → main `d5329d8`, via
+   `scripts/forge-merge.sh`; `static` green, main-ok nightly success before merge). Gap 4 —
+   the flow contract's resume carry across the save/load boundary — closed: `flowPeakTier` /
+   `flowHolds` were cabinet closure state (tracked per frame off `flowRead`, re-armed by
+   `startGhost`, read by `checkEnd` at the till), never in sim state and never in the pack,
+   so a saved run resumed at ZERO keep. Fix: `packRun(s, log, flow)` grows an optional
+   deep-copied top-level `flow` key `{peak, holds}` — RUN_V stays 12, bare packs still
+   validate (#4510's precedent); `validRun` checks it structurally (shape + bounds + one
+   cross-field floor: `h.tick > r.tick` refuses — held credit never outruns the pack's own
+   tick); the cabinet's THREE pack sites all carry `flowContract()`, `resumeInto` takes the
+   PACK's contract AFTER `startGhost` re-arms, `startGame` re-arms BEFORE the tick-0
+   `savePending` (which runs before `startGhost` — and free mode never calls `startGhost` at
+   all, so this is also where a free run's stale inheritance dies), harness `reset` re-arms.
+   #3941 stays OPEN (multi-stage; PR notes "Part of #3941").
+2. **Proof, three layers.** grindcheck: 3 laws (pack / validator / wiring) + the #3470
+   snapshot pin amended in place — ALL GREEN. grindlinedrive `carryLeg`: the 5-check browser
+   boundary leg slices giftLeg's forced REDLINE world at the save (the line is the sim's OWN
+   trick-name strings; speed 9 saturates RAIL_FAST → flow 1.0 → tier 3) — pre-save peak 3 /
+   kept 3 / gift 4; the stored pack carries `{peak:3, holds:{ticks:[0,0,0,70],tier:3,tick:71}}`;
+   RELOAD mid-run proves the pack validated WITH its flow key; a real `R` resumes carrying the
+   PACK's contract, not the cabinet's zero (clock locked via `g.step({}, 0)` — no wall-clock
+   bonus drift); the over card pays the CARRIED keep (`FLOW REDLINE +4 ◆`, wallet 4 from
+   wallet0=0). Zero page errors, green on 2/2 runs. **Prove-fail:** `flowpack` / `flowvalid` /
+   `flowtick` / `flowcarry` / `flowsave` / `flowfresh` / `flowreset` — all caught (exit 0),
+   each red on its own law (pack ×1, validator ×2, wiring ×4), green restored.
+3. **Gates at HEAD:** eslint clean on all changed files · lint:mario/fps/ai 0 errors (the 2+3
+   warnings are pre-existing DosShell/AI-spine baseline) · grindcheck ALL GREEN · build green.
+4. **GitHub GraphQL outage mid-session:** `gh pr create` errored "Something went wrong" twice;
+   a direct `createPullRequest` probe then returned 502 Bad Gateway but ACTUALLY COMMITTED the
+   PR (#6042, titled "probe"); `gh pr edit` failed the same way. Repaired via REST:
+   `gh api repos/jalfern/retrogames/pulls/6042 -X PATCH` set title + body (diffed
+   byte-identical to the draft). GraphQL reads (`gh pr list`, `gh api graphql` viewer) kept
+   working throughout — only the write mutations 502'd.
+5. **Advisory honesty (rule 3):** a full local grindlinedrive pass scored 23/24. `resume
+   flashes what was carried` was a timing flake and PASSED on rerun. `attract teaches` scored
+   MANUAL:0f — PRE-EXISTING (zero coach/demo/attract code in this diff; #4080 coach domain;
+   grindlinedrive is local-only, no workflow references it, so it never surfaces on the PR).
+   NOT fixed here — documented in the PR body; the coach domain stays its own lane.
+6. **Polish pass filed:** #6045 (`feedback` + `lane:qa`) — attract teach demo frame count,
+   #5918 banner collision, resumed-run call context, the chip's one-axis face.
 
 ## Lessons (keep)
 
-- **A stale gh token can wear an outage's clothes**: "Internal Server Error" on push +
-  504s on anon API probes looked like GitHub being down; `gh auth status` + a keychain-token
-  probe (`curl -H "Authorization: Bearer $TOKEN" .../user` → 200) proved the token was the
-  problem. Repair via `gh auth login --with-token`, never by papering over the push.
-- **`--mutate` exit codes are inverted**: exit 0 = the mutant was CAUGHT ("caught (N red)"),
-  exit 1 = SURVIVED. Read the script's convention (grindcheck.mjs line ~21306) before
-  interpreting a prove-fail run — the bare-runner comment is the spec.
-- **Name a gcdrive leg by its voice, not its concept**: `giftLeg` already existed (slice
-  187/188's kept-gift leg) — a second `const giftLeg` is a parse error that takes the whole
-  suite down. `giftVoiceLeg`/`giftVoiceCold` say what they hear.
-- **Ordered-pair audio proof**: patching `createOscillator` and logging the first
-  `setValueAtTime` turns a voice into an ordered sequence; exact non-integer floats unique
-  to one table make the pair unambiguous against every other SFX in the game.
-- **Every voice law needs a silence beat**: the COLD control (no kept tier → gate false →
-  null → neither float logged) proves the voice is the gift's, not a decoration.
-- **`npm run` takes ONE script per invocation** — run the three lint gates separately.
-- **Prove-fail by severing the wiring AND the law**: legs prove the WIRING, laws prove the
-  LAW; both layers must be able to fail (giftlandgate severs the gate, giftvoicedead
-  flattens the table — 2 reds).
+- **A "failed" GraphQL write may have committed**: `gh pr create` errored 3× while the probe
+  mutation silently created PR #6042 with the probe's title. After ANY failed write, CHECK
+  state (`gh pr list --head <branch>`) before retrying, and repair metadata via REST
+  (`gh api ... -X PATCH`) while GraphQL is 502ing — reads keep working when writes don't.
+- **Advisory browser-timing failures get ONE rerun, then the PR moves on** (rule 3): the flake
+  resolved on rerun; the 0f MANUAL failure was proven pre-existing by grepping the diff
+  (`git show <sha> -- <file>` → zero coach lines) and by grindlinedrive's absence from CI.
+  Document honestly in the PR body; don't fix it in a flow slice.
+- **Pack-carried contract = the PACK's contract**: resume takes the pack's flow bytes AFTER
+  `startGhost` re-arms — never the cabinet's leftovers. Ordering IS the law: `startGame`
+  re-arms BEFORE `savePending` (free mode never calls `startGhost`, so that ordering is where
+  stale free-run inheritance dies).
+- **Structural validation, not semantic**: shape + bounds + tick floor live in the sim (it
+  can't import flow.js — circular via RAIL_FAST); peak-vs-kept consistency is the wallet's
+  problem (the localStorage forgery class). Say so in the PR; never smuggle semantics in.
+- **A minified bundle has no comment markers**: for prod verification of a code-only slice,
+  grep the live chunk for surviving PROPERTY KEYS (here `holds`/`ticks` in the pack shape) or
+  poll the Vercel deployment status — not comment text.
+- **`npm run` takes ONE script per invocation** — the three lint gates run separately.
+- **`--mutate` exit codes are inverted**: exit 0 = CAUGHT. Read the runner's convention before
+  interpreting a prove-fail run.
 
 ## Next in the queue
 
 - **#3941 stays OPEN** — the chain continues; the builder lane holding it picks the next
-  slice. Do not steal its slices. **Gap 4 (resume carry across save/load)** stands exactly
-  as slice 191 left it — the next slice's shape. Slice 192's own gap: the landing is spoken
-  once, at the till — no card repeats it, the tone is not recorded (speech is not property);
-  the wallet is the permanent record.
-- **#5918** (320px goal banner vs trick callout on short phone viewports) is the ONLY
-  advisory gcdrive FAIL — open, `lane:games`, layout-owned; do not fix it in a voice slice.
-  #6009 and #5977 are CLOSED (the 9-leg cascade and the money-tie boundary are fixed).
-- Ladder at handoff (checked 2026-12-10 ~16:00 UTC): no open `steer` issues; no `halt`
-  anywhere. `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5817
-  (PITFALL walls to ROM-edge positions).
+  slice. Do not steal its slices. **Gap 4 is CLOSED** (slice 193). Slice 193's own gaps:
+  structural validation only (semantics are the wallet's); the carry is one generation deep
+  but re-packs forward (a resumed run's next save packs the carried contract again); the flow
+  chip's call state (`flowCallTracker`) is NOT carried (slice 185's law — a call is a moment,
+  not a property). The next slice's shape is whatever the README's next question is.
+- **#6045** (polish pass, `lane:qa`) is the QA lane's next Grind City job.
+- **#5918** (320px goal banner vs trick callout, short phone viewports) remains the ONLY
+  advisory drive-leg FAIL baseline — open, `lane:games`, layout-owned; do not fix it in a
+  flow slice.
+- Ladder at handoff (checked 2026-12-10 ~17:25 UTC): 0 open `steer`, 0 open `halt`.
+  `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5817 (PITFALL walls
+  to ROM-edge positions).
 
 ## Open questions (links only — #605)
 
@@ -98,5 +96,5 @@ handoff.
   (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11; awaiting)
 
 Lane a holds 3 of 3 allowed open questions — file no more until one resolves. Nothing
-answered on any issue at lane end (checked ~16:00 UTC); the warden's sweep takes the
-defaults past their deadlines.
+answered on any issue at lane end (0 jalfern comments on #6025/#5943/#5680, checked ~17:25
+UTC); the warden's sweep takes the defaults past their deadlines.
