@@ -624,10 +624,49 @@ function drawWindowBar(g, gs, hold) {
     if (hold <= 0) return
     const w = E.curWindow(gs)
     const f = Math.max(0, 1 - hold / w)
-    g.fillStyle = '#12150e'; g.fillRect(220, 312, 200, 10)
-    g.fillStyle = f > 0.5 ? C.green : f > 0.25 ? C.amber : C.red
-    g.fillRect(222, 314, 196 * f, 6)
-    g.strokeStyle = '#000'; g.strokeRect(220, 312, 200, 10)
+    // #6069: the window was a bare rect straddling the plate's bottom bevel —
+    // the only timing-critical readout on the plate, and the only flat one.
+    // Now it's an instrument window: brushed-steel bezel seated inside the
+    // plate with a contact shadow, recessed glass with inner rim shading, the
+    // LED behind the glass with a tube highlight and glow, two sheen streaks
+    // over it. Pure view — the sim never sees any of it, and the color logic
+    // (f>0.5 green / f>0.25 amber / red) is byte-identical. Geometry clears
+    // the CUT kind's wire-end chevrons (base y=302) by seating the bezel at
+    // y 302..318, fully on the plate (which ends at 320).
+    const BX = 216, BY = 302, BW = 208, BH = 16
+    // seated contact shadow — peeks under the bezel onto the case edge
+    g.fillStyle = 'rgba(0,0,0,0.4)'
+    g.fillRect(BX, BY + 3, BW, BH)
+    // bezel: vertical brushed-steel gradient, light from above (#6064 vocabulary)
+    const bz = g.createLinearGradient(0, BY, 0, BY + BH)
+    bz.addColorStop(0, C.steelHi); bz.addColorStop(0.55, C.steel); bz.addColorStop(1, C.plateLo)
+    g.fillStyle = bz
+    g.fillRect(BX, BY, BW, BH)
+    g.fillStyle = 'rgba(255,255,255,0.16)'
+    g.fillRect(BX + 1, BY + 1, BW - 2, 1) // top bevel catch-light
+    g.strokeStyle = '#000'; g.strokeRect(BX, BY, BW, BH)
+    // glass recess: the old pool color, now with rim shading
+    g.fillStyle = '#12150e'; g.fillRect(220, 305, 200, 10)
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(220, 305, 200, 2)   // shadow from the top rim
+    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(220, 314, 200, 1) // catch-light on the bottom rim
+    // LED behind the glass — clipped to the recess so the glow stays in the tube
+    g.save()
+    g.beginPath(); g.rect(220, 305, 200, 10); g.clip()
+    if (f > 0) {
+        const col = f > 0.5 ? C.green : f > 0.25 ? C.amber : C.red
+        g.fillStyle = col
+        g.shadowColor = col; g.shadowBlur = 5
+        g.fillRect(222, 307, 196 * f, 6)
+        g.shadowBlur = 0
+        g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(222, 307, 196 * f, 1) // tube highlight
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(222, 312, 196 * f, 1)       // tube underside
+    }
+    // sheen: two diagonal streaks over the glass, left third (light from upper left)
+    g.fillStyle = 'rgba(255,255,255,0.10)'
+    g.beginPath(); g.moveTo(244, 315); g.lineTo(262, 305); g.lineTo(272, 305); g.lineTo(254, 315); g.closePath(); g.fill()
+    g.fillStyle = 'rgba(255,255,255,0.06)'
+    g.beginPath(); g.moveTo(282, 315); g.lineTo(300, 305); g.lineTo(305, 305); g.lineTo(287, 315); g.closePath(); g.fill()
+    g.restore()
     g.fillStyle = C.label; g.font = '7px "Press Start 2P", monospace'; g.textAlign = 'center'
     g.fillText('SYNC WINDOW', 320, 336)
     g.textAlign = 'left'
