@@ -1259,5 +1259,37 @@ console.log('\n— attract marquee camera (#1812 item 8) —')
         'the cutter-arm boxes carry bevel + corner rivets — no bare slabs')
 }
 
+// ---- #6075 art pass 3: the select/intro panels seat in the case material ----
+{
+    const jsxArt = readFileSync(join(here, '../src/games/BombDefuse/index.jsx'), 'utf8')
+    ok(jsxArt.includes('function panelGrain') && jsxArt.includes('const panelPlate ='),
+        'the overlay-plate helper exists — panels share the case material language')
+    const grainBody = jsxArt.slice(jsxArt.indexOf('function panelGrain'), jsxArt.indexOf('const panelPlate ='))
+    ok(grainBody.includes('let s = seed') && !grainBody.includes('Math.random'),
+        'panelGrain carries a FIXED seed per call site — grain is decor, never sim')
+    ok(grainBody.includes('panelGrainCv.has(key)'),
+        'panelGrain is pre-rendered once per size — the frame never re-seeds grain')
+    ok(/for \(let i = 0; i < streaks; i\+\+\)/.test(grainBody) && /for \(let i = 0; i < specks; i\+\+\)/.test(grainBody)
+        && grainBody.includes('corner rivets'),
+        'panels carry brush streaks AND grain specks AND corner rivets — material, not one fill')
+    const selStart = jsxArt.indexOf('const drawSelect')
+    const sel = jsxArt.slice(selStart, jsxArt.indexOf('raf = requestAnimationFrame(loop)', selStart))
+    ok(sel.includes('panelPlate(g, 140, 96, 360, 150') && sel.includes('panelPlate(g, x - 56, 140, 112, 66'),
+        'the select panel and both crew chips seat in the grain')
+    const intro = jsxArt.slice(jsxArt.indexOf('function drawIntro'), jsxArt.indexOf('function drawVentPanel'))
+    ok(intro.includes('panelPlate(g, 170, 8, 300, 44') && intro.includes('panelPlate(g, 140, 54, 360, 42'),
+        'the intro step card and the coach plate seat in the grain')
+    // no flat slab left standing IN THESE TWO SCREENS: every translucent panel
+    // fill is followed by its grain seat before the accent stroke draws
+    let unseated = 0
+    for (const body of [sel, intro]) {
+        for (const m of body.matchAll(/g\.fillStyle = 'rgba\(6,8,4,[\d.]+\)'; g\.fillRect\(([^)]+)\)/g)) {
+            const tail = body.slice(m.index + m[0].length, m.index + m[0].length + 160)
+            if (!tail.includes('panelPlate(')) unseated++
+        }
+    }
+    ok(unseated === 0, 'every translucent panel fill on select/intro is seated in the grain — no bare slabs', `unseated=${unseated}`)
+}
+
 console.log(`\ndefusecheck: ${pass}/${pass + fail} gates`)
 process.exit(fail ? 1 : 0)

@@ -211,6 +211,55 @@ function caseTex() {
     return cv
 }
 
+// #6075 art pass 3 — OVERLAY PLATE GRAIN. The select/intro panels were flat
+// translucent slabs (ART.md rule 3) floating over the case they belong to, while
+// every other surface carries the machined vocabulary (#5084 brushed steel,
+// bakelite bevel + rivets). One pre-rendered grain canvas per panel size —
+// brush streaks + specks + inner bevel + corner rivets, the caseTex/bakelite
+// language scaled to the panel — drawn OVER the caller's own fill so the
+// see-through base stays. Fixed LCG seed per call site: the grain is decor,
+// never sim, and replay pixels are stable (same contract as caseTex()).
+const panelGrainCv = new Map()
+function panelGrain(w, h, seed) {
+    const key = `${w}x${h}x${seed}`
+    if (panelGrainCv.has(key)) return panelGrainCv.get(key)
+    const cv = document.createElement('canvas')
+    cv.width = w; cv.height = h
+    const g = cv.getContext('2d')
+    let s = seed
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
+    // brush streaks — long horizontal hairlines, mixed light/dark (caseTex)
+    const streaks = Math.max(8, Math.floor(w * h / 220))
+    for (let i = 0; i < streaks; i++) {
+        const y = Math.floor(rnd() * h)
+        const x = Math.floor(rnd() * w * 0.7)
+        const sw = 20 + rnd() * Math.min(120, w * 0.5)
+        g.fillStyle = rnd() > 0.5
+            ? `rgba(255,255,255,${(0.03 + rnd() * 0.04).toFixed(3)})`
+            : `rgba(0,0,0,${(0.05 + rnd() * 0.06).toFixed(3)})`
+        g.fillRect(x, y, sw, 1)
+    }
+    // grain specks
+    const specks = Math.max(24, Math.floor(w * h / 26))
+    for (let i = 0; i < specks; i++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.055)'
+        g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), 1, 1)
+    }
+    // inner bevel — light top/left, dark bottom/right (bakelite #5084)
+    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h)
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, h - 1, w, 1); g.fillRect(w - 1, 0, 1, h)
+    // corner rivets — dark socket, bright rim (bakelite #5084)
+    const inset = Math.min(6, Math.floor(Math.min(w, h) / 4))
+    for (const [rx, ry] of [[inset, inset], [w - inset, inset], [inset, h - inset], [w - inset, h - inset]]) {
+        g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(rx, ry, 2.5, 0, 7); g.fill()
+        g.fillStyle = '#575e4b'; g.beginPath(); g.arc(rx - 0.5, ry - 0.5, 1.2, 0, 7); g.fill()
+    }
+    panelGrainCv.set(key, cv)
+    return cv
+}
+// seat a panel's grain at its rect (caller paints base fill + accent stroke)
+const panelPlate = (g, x, y, w, h, seed) => { g.drawImage(panelGrain(w, h, seed), x, y) }
+
 // #2363: MATERIAL MAP — the case is not one metal. A torn chunk carries the
 // MATERIAL of the region it came off: the steel chassis, the bakelite arm
 // panels, the brass step-dot fittings, the fuse glass. Source rects match the
@@ -679,6 +728,8 @@ function drawIntro(g, gs, coach) {
     // step showed neither the CUT target nor the VENT dial. It rides the
     // top strip now, clear of the case (the event banner dropped 10px).
     g.fillStyle = 'rgba(6,8,4,0.72)'; g.fillRect(170, 8, 300, 44)
+    // #6075: the card seats in the case's machined vocabulary, not a flat slab
+    panelPlate(g, 170, 8, 300, 44, 0x6075)
     g.strokeStyle = C.amber; g.strokeRect(170, 8, 300, 44)
     g.textAlign = 'center'
     g.font = '12px "Press Start 2P", monospace'; g.fillStyle = C.amber
@@ -689,6 +740,7 @@ function drawIntro(g, gs, coach) {
     // second plate under the step card while the READ intro runs.
     if (coach && coach.intro) {
         g.fillStyle = 'rgba(6,8,4,0.78)'; g.fillRect(140, 54, 360, 42)
+        panelPlate(g, 140, 54, 360, 42, 0x6076)
         g.strokeStyle = C.green; g.strokeRect(140, 54, 360, 42)
         g.font = '9px "Press Start 2P", monospace'; g.fillStyle = C.green
         g.fillText(coach.card, 320, 72)
@@ -1777,6 +1829,8 @@ export default function BombDefuseGame() {
 
         const drawSelect = (g) => {
             g.fillStyle = 'rgba(6,8,4,0.82)'; g.fillRect(140, 96, 360, 150)
+            // #6075: panel + chips seat in the case's machined vocabulary
+            panelPlate(g, 140, 96, 360, 150, 0x6077)
             g.strokeStyle = C.amber; g.strokeRect(140, 96, 360, 150)
             g.textAlign = 'center'
             g.font = '12px "Press Start 2P", monospace'; g.fillStyle = C.amber
@@ -1786,6 +1840,7 @@ export default function BombDefuseGame() {
                 const x = n === 1 ? 224 : 416
                 const on = pick === n
                 g.fillStyle = on ? '#1c2416' : '#12150e'; g.fillRect(x - 56, 140, 112, 66)
+                panelPlate(g, x - 56, 140, 112, 66, 0x6078)
                 g.strokeStyle = on ? C.green : '#333'
                 g.strokeRect(x - 56, 140, 112, 66)
                 g.font = '10px "Press Start 2P", monospace'; g.fillStyle = on ? C.green : C.label
