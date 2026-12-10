@@ -458,6 +458,109 @@ function DosShell({ bundleUrl, label, keys = [] }) {
     </span>
   )
 
+
+  // #5967 art pass — compact surfaces (#4733's narrow->compact rule, the
+  // portrait-phone shelf this shell lives on) used to render the 4:3 card
+  // floating in a dead shelf-wood band between the bezel and the pad: the
+  // tall surface left ~330px of grain-only void below the card while the
+  // legend stayed 4:3-locked. The cold boot now fills the whole deck on
+  // compact non-tiny surfaces — same card content, same animations, same
+  // 4:3 bezel still mounted underneath (the canvas and the frame stay
+  // exactly as they are; the card simply wears the full surface). Desktops
+  // and tiny surfaces keep the bezel-relative card byte-for-byte.
+  const fillCard = compact && !tiny
+  const bootCard = (
+                <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: fillCard ? '10px 10px 0 10px' : 0, zIndex: 10, background: fillCard ? 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%, #030409 100%)' : 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
+                  {/* #5959 art pass — framed-screen presence: the card was a flat
+                      void with no screen edge, reading as a plain card over the bezel
+                      instead of the guest's own glass. A hairline round line with a 1px
+                      lip and drop make it sit inside the bezel like the screen's own
+                      rim. 1px, no copied art, static (reduced-motion safe). */}
+                  <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)' }} />
+                  {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
+                      the card fills its void instead of reading as a card on black. */}
+                  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+                    {bootDust.map((d, i) => (
+                      <span
+                        key={i}
+                        className="dos-dust"
+                        style={{
+                          position: 'absolute',
+                          left: `${d.left}%`,
+                          top: `${d.top}%`,
+                          width: d.size,
+                          height: d.size,
+                          borderRadius: '50%',
+                          background: `rgba(${d.color},1)`,
+                          boxShadow: `0 0 5px rgba(${d.color},1)`,
+                          '--dust-o': d.o,
+                          '--dust-y': `${d.drift}px`,
+                          opacity: d.o,
+                          animation: `dos-dust ${d.dur}s ease-in-out infinite`,
+                          animationDelay: `${d.delay}s`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  {/* Contents ride above the dust — a speck must never glow over
+                      the title or the legend (#5500-ish polish). The inner wrapper
+                      keeps the exact same centered column, so layout is untouched. */}
+                  <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#e0d3b1', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
+                  <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
+                  <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
+                    <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: accent.ink, animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
+                  </div>
+                  {/* #5832 art pass — the load slot was ~1px of shimmer sweep over a
+                      5-6px track: at cabinet scale the instrument's own telling of "it's
+                      working" read as ink, failing ART.md §1 (recognizable at a glance).
+                      Taller track (6-7px), 52% sweep, brighter glow, warmer keyline —
+                      same animation, same themed gradient, same semantics. */}
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
+                  </div>
+                  {!tiny && (
+                    <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#c4b18c', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  )}
+                  {/* #5909 art pass — the status block (year/title/LOADING/bar/
+                      helper) and the teaching block (bar legend + sheet line) are
+                      two different jobs on one card: what the machine is doing
+                      now, vs. what the player will reach for. One column of
+                      near-identical ivory read as mush. A single gradient hairline
+                      between them — warm copper, quiet — separates the two
+                      without drawing attention to itself. */}
+                  {!tiny && legendItems.length > 0 && (
+                    <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: 'linear-gradient(90deg, transparent 0%, rgba(214,171,113,0.58) 50%, transparent 100%)' }} />
+                  )}
+                  {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
+                      ships eight bar verbs (~585px at these metrics), and a 560px
+                      box stranded `· T TALK` alone. Widened so the bar line sits on
+                      one line at desktop width; phones keep wrapping, but only at
+                      verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
+                      legitimately wraps — the wider box just balances its halves. */}
+                  {legendItems.length > 0 && (
+                    <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                      {legendItems.map(({ ch, pair }, i) => (
+                        <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+                          {i === 0 ? pair : ` · ${pair}`}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {sheetItems.length > 0 && (
+                    <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                      {sheetItems.map(({ ch, pair }, i) => (
+                        <span key={ch} style={{ whiteSpace: 'nowrap' }}>
+                          {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  </div>
+                </div>
+  )
+
   return (
     /* #5325 art pass — the room the cabinet stands in. The root wore flat
        bg-black: at cabinet scale the max-w-4xl chassis floated in a cutout
@@ -605,7 +708,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
         }}>
           {/* Deck screws: four tiny machined dots pin the machine to the deck —
               the chassis's own fasteners, original detail (not copied art). */}
-          {[
+          {!fillCard && [
             { position: 'absolute', top: 8, left: 10 },
             { position: 'absolute', top: 8, right: 10 },
             { position: 'absolute', bottom: 8, left: 10 },
@@ -687,97 +790,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
             {/* A boot that can take a minute is not a broken page: greet the
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
-            {(loading || exiting) && !error && (
-              <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
-                {/* #5959 art pass — framed-screen presence: the card was a flat
-                    void with no screen edge, reading as a plain card over the bezel
-                    instead of the guest's own glass. A hairline round line with a 1px
-                    lip and drop make it sit inside the bezel like the screen's own
-                    rim. 1px, no copied art, static (reduced-motion safe). */}
-                <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)' }} />
-                {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
-                    the card fills its void instead of reading as a card on black. */}
-                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-                  {bootDust.map((d, i) => (
-                    <span
-                      key={i}
-                      className="dos-dust"
-                      style={{
-                        position: 'absolute',
-                        left: `${d.left}%`,
-                        top: `${d.top}%`,
-                        width: d.size,
-                        height: d.size,
-                        borderRadius: '50%',
-                        background: `rgba(${d.color},1)`,
-                        boxShadow: `0 0 5px rgba(${d.color},1)`,
-                        '--dust-o': d.o,
-                        '--dust-y': `${d.drift}px`,
-                        opacity: d.o,
-                        animation: `dos-dust ${d.dur}s ease-in-out infinite`,
-                        animationDelay: `${d.delay}s`,
-                      }}
-                    />
-                  ))}
-                </div>
-                {/* Contents ride above the dust — a speck must never glow over
-                    the title or the legend (#5500-ish polish). The inner wrapper
-                    keeps the exact same centered column, so layout is untouched. */}
-                <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#e0d3b1', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
-                <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
-                <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: '#cfc0a4', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
-                  <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: compact ? 10 : 12, color: accent.ink, animation: 'dos-caret 1s steps(1,end) infinite' }}>▮</span>
-                </div>
-                {/* #5832 art pass — the load slot was ~1px of shimmer sweep over a
-                    5-6px track: at cabinet scale the instrument's own telling of "it's
-                    working" read as ink, failing ART.md §1 (recognizable at a glance).
-                    Taller track (6-7px), 52% sweep, brighter glow, warmer keyline —
-                    same animation, same themed gradient, same semantics. */}
-                <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
-                </div>
-                {!tiny && (
-                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#c4b18c', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
-                )}
-                {/* #5909 art pass — the status block (year/title/LOADING/bar/
-                    helper) and the teaching block (bar legend + sheet line) are
-                    two different jobs on one card: what the machine is doing
-                    now, vs. what the player will reach for. One column of
-                    near-identical ivory read as mush. A single gradient hairline
-                    between them — warm copper, quiet — separates the two
-                    without drawing attention to itself. */}
-                {!tiny && legendItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: 'linear-gradient(90deg, transparent 0%, rgba(214,171,113,0.58) 50%, transparent 100%)' }} />
-                )}
-                {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
-                    ships eight bar verbs (~585px at these metrics), and a 560px
-                    box stranded `· T TALK` alone. Widened so the bar line sits on
-                    one line at desktop width; phones keep wrapping, but only at
-                    verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
-                    legitimately wraps — the wider box just balances its halves. */}
-                {legendItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                    {legendItems.map(({ ch, pair }, i) => (
-                      <span key={ch} style={{ whiteSpace: 'nowrap' }}>
-                        {i === 0 ? pair : ` · ${pair}`}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {sheetItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
-                    {sheetItems.map(({ ch, pair }, i) => (
-                      <span key={ch} style={{ whiteSpace: 'nowrap' }}>
-                        {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                </div>
-              </div>
-            )}
+            {(loading || exiting) && !error && !fillCard && bootCard}
 
             {/* Error plate — the shell stays alive and says what happened. */}
             {error && (
@@ -788,6 +801,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
               </div>
             )}
           </div>
+            {(loading || exiting) && !error && fillCard && bootCard}
         </div>
 
         {!error && (
