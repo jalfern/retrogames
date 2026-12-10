@@ -787,9 +787,13 @@
     var bandBottom = L.bandY1 - 18
     var bandHalf = Math.max(18, (bandBottom - bandTop) / 2)
     var cy = (bandTop + bandBottom) / 2
-    // Earth (master, 100 teeth) caps at 46px radius; others are size-proportional
-    var maxR = Math.min(clamp(L.dialR * 0.34, 26, 46), bandHalf - 4)
-    var k = maxR / teethOf('EARTH') // 100
+    // The LARGEST gear (mars, most teeth) caps at maxR; every other gear is
+    // size-proportional under one k, so the mesh ratios stay honest and the
+    // whole train lives inside the band — no gear may pierce the plate rail or
+    // reach the caption line (clearance: bandHalf - 6 above cy).
+    var teethMax = GEARS.reduce(function (m, g) { return Math.max(m, g.teeth) }, 0)
+    var maxR = Math.min(clamp(L.dialR * 0.34, 26, 46), bandHalf - 6)
+    var k = maxR / teethMax
     var radii = GEARS.map(function (g) { return Math.max(8, g.teeth * k) })
     // total width = 2 * sum(radii) (touching chain) — cap to the frame
     var total = radii.reduce(function (s, r) { return s + r * 2 }, 0)
@@ -827,11 +831,13 @@
       var angle = gearRotation(row.g, tDays)
       drawGear(row.g, row.cx, row.cy, row.r, angle)
     }
-    // caption — single line naming the train and the master
-    ctx.font = 'italic 8px Georgia, serif'
+    // caption — single line naming the train and the master. Ink lives in the
+    // rail's brass family so it reads at a glance over the plate (the train now
+    // clears this line by construction: every gear ends above bandBottom - 6).
+    ctx.font = 'italic 9px Georgia, serif'
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'
-    ctx.fillStyle = 'rgba(160, 130, 76, 0.75)'
-    ctx.fillText('gear train · teeth ∝ period · Earth = master', W * 0.5, L.bandY1 - 2)
+    ctx.fillStyle = 'rgba(216, 189, 122, 0.82)'
+    ctx.fillText('gear train · teeth ∝ period · Earth = master', W * 0.5, L.bandY1 - 4)
   }
 
   // ---------------- camera / zoom ----------------
@@ -962,6 +968,10 @@
     gears: function () {
       return GEARS.map(function (g) { return { name: g.name, teeth: g.teeth, angle: gearRotation(g, tDays) } })
     },
+    gearRows: function () {
+      return gearRowLayout().map(function (row) { return { name: row.g.name, cx: row.cx, cy: row.cy, r: row.r } })
+    },
+    band: function () { return { y0: L.bandY0, y1: L.bandY1 } },
     zoom: function () { return { active: zoomPlanet >= 0, target: zoomPlanet, scale: zoomT, planet: zoomPlanet } },
     attract: function () { return attract },
     hud: function () { return { text: hudEl.textContent, gone: hudEl.classList.contains('gone') } },

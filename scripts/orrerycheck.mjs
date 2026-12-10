@@ -8,8 +8,11 @@
 //   3. LAW    — self-contained single file; not registered in games.js; one #hud caption;
 //               credits + feedback injectors present.
 //
-// Proven-fail mutant (intentional, not runnable here): in update(), drop the
-// `tDays += wind * dt` line -> wind/time gate goes red.
+// Proven-fail mutants (intentional, not runnable here): in update(), drop the
+// `tDays += wind * dt` line -> wind/time gate goes red. In gearRowLayout(),
+// restore the EARTH-master scale (`k = maxR / teethOf('EARTH')`) -> the band-
+// containment law goes red: mars (188 teeth) grows to r ~ 86px against a
+// ~60px band half-height and pierces the plate rail + caption line (#5985).
 
 import { spawn } from 'node:child_process'
 import { guardChrome } from './chromecleanup.mjs'
@@ -99,6 +102,17 @@ async function main() {
       const attractState = await page.evaluate(() => ({ wind: window.__orreryTest.wind(), on: window.__orreryTest.attract() }))
       ok('attract: self-winds at rest before any input', attractState.wind > 0.5 && attractState.on,
         `wind=${attractState.wind.toFixed(2)} attract=${attractState.on}`)
+
+      // band containment (#5985): the whole train lives inside the movement
+      // plate — no gear pierces the rail, and every gear clears the caption line
+      const band = await page.evaluate(() => window.__orreryTest.band())
+      const rows = await page.evaluate(() => window.__orreryTest.gearRows())
+      const worst = rows.reduce(function (w, row) {
+        const over = Math.max(band.y0 - (row.cy - row.r), (row.cy + row.r) - (band.y1 - 12))
+        return over > w.over ? { over: over, name: row.name, r: row.r } : w
+      }, { over: -Infinity, name: '', r: 0 })
+      ok('gear train contained in the band plate (caption clears)', worst.over <= 0,
+        `worst=${worst.name} r=${worst.r.toFixed(1)} over=${worst.over.toFixed(1)}px`)
 
       // wind: hold ArrowRight
       const daysBefore = await page.evaluate(() => window.__orreryTest.timeDays())
