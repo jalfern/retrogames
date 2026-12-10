@@ -60,12 +60,19 @@ export function forceReadableGl() {
 }
 
 function injectCss(href) {
-  if (document.querySelector(`link[data-jsdos]`)) return
-  const l = document.createElement('link')
-  l.rel = 'stylesheet'
-  l.href = href
-  l.dataset.jsdos = '1'
-  document.head.appendChild(l)
+  if (document.querySelector(`style[data-jsdos]`)) return
+  const s = document.createElement('style')
+  s.dataset.jsdos = '1'
+  // #6082 — layered import, not a bare <link>. js-dos.css is a vendored DaisyUI
+  // build whose unscoped `button { color: inherit; background-color: transparent }`
+  // resets outranked Tailwind's layered utilities (unlayered normal beats layered
+  // normal), ghosting every chrome pill on DOS pages. `layer(jsdos)` parks the
+  // sheet in the `jsdos` cascade layer, declared first (lowest) in index.css, so
+  // the arcade's utilities win and the vendor file stays untouched. The layer()
+  // argument needs Safari 15.4+/Chrome 99+ — below the app's existing color-mix
+  // floor (Safari 16.2+), so nothing new is required of the browser.
+  s.textContent = `@import url('${href}') layer(jsdos);`
+  document.head.appendChild(s)
 }
 
 /** Resolves to `window.Dos`. Safe to call from many components; loads once. */
