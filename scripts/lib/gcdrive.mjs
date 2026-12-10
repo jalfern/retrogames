@@ -516,18 +516,27 @@ try {
                 ld: gh ? Object.keys(st.letters).length - gh.letters : null,
             }
         }
+        // #5977 — LOCK FIRST, THEN A FIXED TICK. The old setup free-ran two
+        // frames before the first step, so the world landed at a jittered tick
+        // (t0 21–24) and the tie snapshot inherited that jitter: the word ring
+        // reads first-vs-last of the window, the ghost's first letter lands at
+        // tick 331 on seed 7, and a snapshot under 331 read STEADY — the tie
+        // leg flipped on a coin flip. The clock is now locked at tick 1 (one
+        // leading sample, both deltas zero), then stepped to a FIXED tick past
+        // the landing (332) — the same tick law grindcheck re-sims — so the
+        // tie snapshot witnesses the landed letter every run. The retry loops
+        // below stay: they guarantee the forced facts, not paper over jitter.
         g.reset(7); t.start()
-        await frame(); await frame()
-        g.step({}, 300)
+        g.step({}, 1)
+        await frame()
+        g.step({}, Math.max(0, 332 - t.state().tick))
         await frame()
         let racing = snap()
-        // The natural racing world is a RACE between the player's gem
-        // landings and the rival's chunk payouts — free-tick jitter decides
-        // which leads at the snapshot (the same setup has been witnessed at
-        // sd −50, 0 and +50). The law needs the money ring DECIDING a
-        // FALLING BACK drift: when the chaos hands the lead to the player,
-        // force the gap under the rival and re-witness — money decides
-        // either way, and the tie loop below retries from any state.
+        // At the fixed tick the racing world is ONE fact (seed 7, empty pad,
+        // locked clock): the law needs the money ring DECIDING a FALLING BACK
+        // drift. When the natural lead sits with the player, force the gap
+        // under the rival and re-witness — money decides either way, and the
+        // tie loop below retries from any state.
         for (let i = 0; i < 8 && !(racing.sd < 0 && racing.word === 'FALLING BACK'); i++) {
             const gh = t.state().ghost
             if (!gh) break
