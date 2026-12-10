@@ -12270,3 +12270,61 @@ ungated, pre-existing in kind. The column×VirtualControls-pad and
 callout×pad bleeds remain ungated (named in 194, still open). Landscape
 phones get the compaction only if they are under 640px wide; above that
 they are horizontally clear and need not compact.
+
+## Slice 196 — THE PARK WEARS ITS SKY (#3941)
+
+The park's metals were rendering the void. Crown monument (metalness 0.7),
+plaza rails (0.85), deck trucks (0.7), wheels (0.9): every MeshStandardMaterial
+in the plaza that was supposed to read as steel had no `scene.environment` to
+reflect, so at dusk-free noon they returned their base color times a near-black
+specular term — the crown's own comment promised "steel-gold" and delivered a
+hole in the sky. The fix is not a brighter light rig: the light rig was already
+honest (sun 3.1, hemi 1.35, two fills). What was missing is the third leg of a
+PBR triple — the environment.
+
+**The sky is ONE source of truth.** `art.js` now exports `SKY_GRAD` (the four
+dome stops), `SUN_SKY_COL` and `SUN_DIR`, and `buildSky` + the new
+`applySkyEnvironment(renderer, scene)` both loop the same array. The env is an
+equirect canvas — the same gradient rows, plus the sun disc placed by three's
+own equirect convention (`u = atan2(z,x)/2π + 0.5`, `v = asin(y)/π + 0.5`,
+canvas row = (1−v)·H, because THREE flips the canvas on upload so v=1 is row 0
+= zenith) — pushed through `PMREMGenerator.fromEquirectangular` into
+`scene.environment` at `SKY_ENV_INTENSITY = 0.5`. An env map that lies about
+the sky is worse than none: reflections would disagree with the backdrop the
+player sees, so the honesty law made the sharing structural, not disciplined.
+Clouds and haze stay OUT of the env on purpose — they are moving backdrop
+paint, and a PMREM of moving paint shimmers under the orbit cam.
+
+Wired once at boot, right after `buildSky(scene)`. Presentation only: zero sim
+bytes, RUN_V frozen, schema untouched (the solitude pin says so in text). A
+DEV knob (`__grindTest.skyenv(on/off)`, the #4327 windpop pattern) flips
+`environmentIntensity` between the shipped value and zero inside one session,
+which is what makes the A/B honest: same camera, same sim, one knob.
+
+**Proof.** `grindcheck` carries five slice-196 pins and three mutants, all
+caught: `envoff` severs the boot wire (metals stay void), `envflat` zeroes the
+intensity (the env renders but never lights), `envsplit` un-shares the stops
+so the env would lie about the sky. `scripts/grindsenv.mjs` drives the real
+render: one seeded run (`?seed=7`), chase cam converged on an idle skater, the
+knob flips off→on inside one session, and the frame is read in luminance BANDS
+(a per-pixel diff would be noise — rivals, walkers and the idle sway move a
+few pixels between captures; bands are drift-proof). Measured on this rig,
+320×180 downscale: mean luminance 122.0 → 160.1, under-lit band (<95) 62.0% →
+7.0%, blown band (>245) 0.0% → 0.0%, near-black band (<50) 0.8% → 0.6%. The
+dark→lit migration IS the slice: two thirds of the frame was under-lit void,
+one tenth is sky-lit park, and nothing clips to white on the way. Eyeballed
+against the same frames: the crown reads as the dim steel-gold its comment
+promised (lit state still owns emissive + PointLight + beam — ignite law
+untouched), rails read steel-blue, the deck's trucks surface.
+
+**Honest gaps left.** The leg proves the IBL lights the park in aggregate; it
+does not isolate per-metal reflection (the crown box moves with the cam
+between captures), so the metal-specific claim rests on the shared env path
+plus the eyeballed frames — a future leg with a frozen cam could pin the
+crown box itself. `SKY_ENV_INTENSITY = 0.5` is tuned by eye against the dome,
+not derived; a renderer change (tonemapping, a different sun) would re-tune
+it. The env is built once per load from a static sky — correct today because
+the dome never moves, but a future animated sky would need the env rebuilt or
+the shimmer law revisited. PMREM boot cost is one-off and ungated (no frame-
+time law names it). And the reflections show gradient + sun, never clouds:
+that is the shimmer law's price, paid on purpose.
