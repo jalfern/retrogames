@@ -755,23 +755,59 @@ const PickRushGame = () => {
                 const bodyGrad = ctx.createLinearGradient(0, y, 0, FLOOR_Y)
                 bodyGrad.addColorStop(0, '#28333f'); bodyGrad.addColorStop(1, '#1b232d')
                 ctx.fillStyle = bodyGrad; ctx.fillRect(b.x, y, b.w, FLOOR_Y - y + 2)
-                // #5567 interior depth: the cutaway back wall grades from lamp-lit
-                // at the mouth to near-black at the floor, with a lit left jamb and
-                // a shadowed right jamb — the old flat #1a222c read as a void.
+                // #5567 interior depth, #6041 material lift: the cutaway back wall
+                // grades from lamp-lit at the mouth to a shadowed floor, with a lit
+                // left jamb and a shadowed right jamb. The #5567 pass put that grade
+                // under the perceptual floor at 426×240 (≈10 luminance levels, all
+                // near-black; seams at alpha 0.05–0.18) so the bays — where every
+                // drop lands — still read as voids. This lifts the same grade one
+                // notch and gives the interior the far wall's own material language:
+                // two-tone panel divisions, a bevelled mid rail, seeded grain (a
+                // stable hash per cell, never per-frame rng — the frame must not
+                // shimmer) and visible corrugation ribs. Paint-only: the sim and
+                // the state hash never see any of it (#1142).
                 const innerGrad = ctx.createLinearGradient(0, y + 6, 0, FLOOR_Y)
-                innerGrad.addColorStop(0, '#242f3b'); innerGrad.addColorStop(0.55, '#1a222c'); innerGrad.addColorStop(1, '#121820')
+                innerGrad.addColorStop(0, '#2c3947'); innerGrad.addColorStop(0.55, '#202a36'); innerGrad.addColorStop(1, '#161d27')
                 ctx.fillStyle = innerGrad; ctx.fillRect(b.x + 3, y + 6, b.w - 6, FLOOR_Y - y - 4)
-                ctx.fillStyle = 'rgba(150,180,205,0.10)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
-                ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(b.x + b.w - 7, y + 6, 4, FLOOR_Y - y - 6)
-                // back-wall panel seam + corner rivets echo the far wall's language
-                ctx.strokeStyle = 'rgba(70,88,110,0.18)'; ctx.lineWidth = 1
-                ctx.beginPath(); ctx.moveTo(b.x + 5, y + 20); ctx.lineTo(b.x + b.w - 9, y + 20); ctx.stroke()
-                ctx.fillStyle = 'rgba(160,180,205,0.16)'
+                ctx.fillStyle = 'rgba(160,190,215,0.16)'; ctx.fillRect(b.x + 3, y + 6, 2, FLOOR_Y - y - 6)
+                ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.fillRect(b.x + b.w - 7, y + 6, 4, FLOOR_Y - y - 6)
+                // panel divisions: dark line + light line bevel, the far wall's
+                // column language at bay scale; plus a bevelled mid rail
+                ctx.lineWidth = 1
+                for (const px of [b.x + Math.round(b.w / 3), b.x + Math.round((2 * b.w) / 3)]) {
+                    ctx.strokeStyle = 'rgba(10,14,20,0.55)'; ctx.beginPath(); ctx.moveTo(px + 0.5, y + 7); ctx.lineTo(px + 0.5, FLOOR_Y - 4); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(150,180,205,0.14)'; ctx.beginPath(); ctx.moveTo(px + 1.5, y + 7); ctx.lineTo(px + 1.5, FLOOR_Y - 4); ctx.stroke()
+                }
+                ctx.strokeStyle = 'rgba(10,14,20,0.5)'; ctx.beginPath(); ctx.moveTo(b.x + 5, y + 20.5); ctx.lineTo(b.x + b.w - 9, y + 20.5); ctx.stroke()
+                ctx.strokeStyle = 'rgba(150,180,205,0.16)'; ctx.beginPath(); ctx.moveTo(b.x + 5, y + 21.5); ctx.lineTo(b.x + b.w - 9, y + 21.5); ctx.stroke()
+                ctx.fillStyle = 'rgba(160,180,205,0.22)'
                 ctx.fillRect(b.x + 5, y + 9, 1.5, 1.5); ctx.fillRect(b.x + b.w - 8, y + 9, 1.5, 1.5)
-                ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1
-                for (let cx = b.x + 8; cx < b.x + b.w - 6; cx += 8) { ctx.beginPath(); ctx.moveTo(cx, y + 7); ctx.lineTo(cx, FLOOR_Y - 3); ctx.stroke() }
+                // seeded grain: stable per-cell hash, two speckle tones at the
+                // metal's own values — texture without shimmer (#6041)
+                for (let cy = y + 8; cy < FLOOR_Y - 6; cy += 6) {
+                    for (let cx = b.x + 5; cx < b.x + b.w - 7; cx += 6) {
+                        const h = (cx * 73 + cy * 151 + i * 977) % 61
+                        if (h < 7) { ctx.fillStyle = 'rgba(170,200,225,0.10)'; ctx.fillRect(cx + (h % 3), cy + (h % 4), 1, 1) }
+                        else if (h < 12) { ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(cx + (h % 4), cy + (h % 3), 1, 1) }
+                    }
+                }
+                // corrugation ribs at a visible amplitude: light/dark 1px pair
+                // every 8px — the sheet-metal read #5201 asked for, above the floor
+                for (let cx = b.x + 8; cx < b.x + b.w - 6; cx += 8) {
+                    ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.beginPath(); ctx.moveTo(cx, y + 7); ctx.lineTo(cx, FLOOR_Y - 3); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.moveTo(cx + 1, y + 7); ctx.lineTo(cx + 1, FLOOR_Y - 3); ctx.stroke()
+                }
+                // #6041 tag spill: the bay's own ink lights the floor it feeds —
+                // a faint gradient from the shelf up, so the tag plate and the
+                // interior read as one object. Alpha stays under the meter's read.
+                const spill = ctx.createLinearGradient(0, FLOOR_Y - 19, 0, FLOOR_Y - 5)
+                spill.addColorStop(0, 'rgba(0,0,0,0)'); spill.addColorStop(1, BIN_TAG[i])
+                ctx.globalAlpha = 0.12
+                ctx.fillStyle = spill; ctx.fillRect(b.x + 4, FLOOR_Y - 19, b.w - 8, 14)
+                ctx.globalAlpha = 1
                 ctx.fillStyle = '#2e3c4c'; ctx.fillRect(b.x, y, b.w, 4)
-                ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
+                ctx.fillStyle = 'rgba(255,255,255,0.24)'; ctx.fillRect(b.x, y, b.w, 1) // rim lip
+                ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(b.x, y + 4, b.w, 1)    // lip under-line
                 ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(b.x, y, 2, FLOOR_Y - y)
                 // open mouth — gradient depth instead of a flat dark band
                 const mouthGrad = ctx.createLinearGradient(0, y + 1, 0, y + 4)
