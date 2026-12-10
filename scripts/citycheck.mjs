@@ -6,7 +6,8 @@
 // Sections: frozen Math.random · scenario audit · construction/economy pins
 // (ROAD adjacency, power-along-roads, POP-IS-RES-ONLY, ledger to the dollar)
 // · the tap path (cursor moves don't tick, taps queue, alerts survive)
-// · disaster pins (scripted fire, dousing, spread determinism, tornado cut)
+// · disaster pins (scripted fire, dousing, spread determinism, tornado cut,
+//   the smolder's year of lead time)
 // · doing nothing loses · the proven runs (the attract demo replays these)
 // · the SLACK RULE (one fewer plant, one fewer station, one plant less cash)
 // · the STABILITY/FUN stat harness (growth saturates, never explodes or
@@ -15,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
+import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
 import { plan } from '../src/games/SimCityMin/planner.js'
 import { SCEN, W, H } from '../src/games/SimCityMin/scen.js'
 
@@ -305,6 +306,55 @@ section('DISASTER PINS')
     const again = floodCity(true)
     runToYear(again, F.year)
     ok(drownOf(again) === drownOf(flooded), 'the same flood drowned different cells twice — the surge rolls dice')
+
+    // ── THE SMOLDER (#6099) — a year of lead time before the seed strikes ──
+    // Real stepping on a bare RIVERBEND (nothing developed: the seed duds at
+    // its strike year and stays armed — the fire law's own dud rule). The
+    // crackle fires exactly once, in the yearTick that makes f.year - 1, and
+    // the derived smolder state opens the same year and outlives the dud.
+    {
+        const g = newCity(0)
+        const F0 = SCEN[0].fires[0]
+        let watch = 0, watchYear = -1, dudYear = -1, strikeYear = -1
+        for (let t = 0; t < CFG.yearTicks * (F0.year + 2) && !g.end; t++) {
+            step(g, {})
+            for (const e of g.events) {
+                if (e.type === 'firewatch' && e.x === F0.x && e.y === F0.y) { watch++; watchYear = e.year }
+                if (e.type === 'dudfire') dudYear = e.year
+                if (e.type === 'fire') strikeYear = e.year
+            }
+        }
+        ok(watch === 1, `the seed's crackle fired ${watch} times — the watch must announce exactly once`)
+        ok(watchYear === F0.year - 1, `the crackle announced in year ${watchYear}, not ${F0.year - 1} — the lead time is not a year`)
+        ok(dudYear === F0.year, `the bare city's seed ${dudYear === -1 ? 'never duded' : `duded in year ${dudYear}`} — the dud law moved`)
+        ok(strikeYear === -1, 'a bare city struck a fire — nearDeveloped invented blocks out of nothing')
+        ok(smolderingSeeds(g).some((f) => f.x === F0.x && f.y === F0.y), 'the dud cleared the smolder — an armed seed must keep smoldering')
+    }
+    // the law itself, on every seed of every scenario: the watch opens at
+    // f.year - 1, a strike ('i') clears the smolder, a dud ('d') does not.
+    for (let sc = 0; sc < SCEN.length; sc++) {
+        for (let i = 0; i < SCEN[sc].fires.length; i++) {
+            const f = SCEN[sc].fires[i]
+            const g = newCity(sc)
+            const has = () => smolderingSeeds(g).some((s) => s.x === f.x && s.y === f.y)
+            g.year = f.year - 2
+            ok(!has(), `s${sc} seed ${i} smoldered before its watch year — the lead time is a lie`)
+            g.year = f.year - 1
+            ok(has(), `s${sc} seed ${i} did not smolder in its watch year — the city got no warning`)
+            g.doneFire.push(i + 'd')
+            ok(has(), `s${sc} seed ${i} lost its smolder to a dud — the seed is not armed anymore`)
+            g.doneFire.push(i + 'i')
+            ok(!has(), `s${sc} seed ${i} still smolders after the strike — the warning outlived the fire`)
+        }
+    }
+    // purity: the legibility layer never writes to the law
+    {
+        const g = newCity(2)
+        g.year = SCEN[2].fires[1].year - 1
+        const h0 = stateHash(g)
+        smolderingSeeds(g)
+        ok(stateHash(g) === h0, 'smolderingSeeds wrote to the city — the warning changed the law')
+    }
 
     // ── LEVEES (#6071) — the wall that answers water ──
     // The construction laws first: a levee is grass-only, road-adjacent,

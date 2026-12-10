@@ -150,6 +150,25 @@ function nearDeveloped(g, x, y) {
     return best
 }
 
+// #6099 the smolder — the fire script's year of lead time. One year before a
+// seed strikes (f.year - 1), its cell SMOLDERS: a charred patch, embers
+// breathing on the slow clock, an announced crackle. The smolder persists
+// until the seed actually strikes (doneFire 'i'); a dud year does NOT clear
+// it — the seed stays armed (the fire law's own dud rule), and so does its
+// warning. Derived state: a read-only walk over the script, no grid field,
+// stateHash untouched — the legibility layer shows the plan, never changes it.
+export function smolderingSeeds(g) {
+    const S = SCEN[g.sc]
+    const out = []
+    for (let i = 0; i < S.fires.length; i++) {
+        const f = S.fires[i]
+        if (f.year - 1 > g.year) continue           // the watch has not opened
+        if (g.doneFire?.includes(i + 'i')) continue // the seed has struck
+        out.push(f)
+    }
+    return out
+}
+
 // --------------------------------------------------------------- the economy ----
 function yearTick(g) {
     const S = SCEN[g.sc]
@@ -229,6 +248,19 @@ function yearTick(g) {
                 income += Math.max(0, Math.round(c.lvl * Math.max(0.2, v) * CFG.rate[c.t] * g.tax / 100))
             }
         }
+    }
+
+    // #6099 the smolder's crackle: ONE year before a seed strikes, the city
+    // hears it — the seed is armed and the map says so (drawCell reads
+    // smolderingSeeds: charred patch, breathing embers; derived state, no
+    // grid field). Years only ever advance +1 (step's yearTick), so
+    // f.year === g.year + 1 fires exactly once per seed. A dud does not
+    // re-announce: the seed stays armed and keeps smoldering, the script is
+    // never mutated, and the hash never moves.
+    for (let i = 0; i < S.fires.length; i++) {
+        const f = S.fires[i]
+        if (f.year !== g.year + 1 || g.doneFire?.includes(i + 'i')) continue
+        g.events.push({ type: 'firewatch', x: f.x, y: f.y, year: g.year })
     }
 
     // disasters: scripted ignition, deterministic spread, stations douse

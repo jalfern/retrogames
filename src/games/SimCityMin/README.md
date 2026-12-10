@@ -29,6 +29,15 @@ dice to roll and `citycheck` audits them like barrage patterns.
 - **Fires** — a scripted year strikes the nearest developed cell (the city
   where the city is). A fire station douses within its radius; unguarded,
   the lot burns to ash (`scar`), which decays but taxes growth while it lasts.
+- **The smolder** (#6099) — a year of lead time on every fire seed. One
+  year before a seed strikes (`f.year - 1`), its cell smolders: a charred
+  patch, embers breathing on the river's 24-tick clock, and a low filtered
+  crackle with the toast `SOMETHING SMOLDERS AT x,y`. The smolder persists
+  until the seed actually strikes; a dud year does NOT clear it — the seed
+  stays armed (the fire law's own dud rule), and so does its warning. It is
+  derived state (`smolderingSeeds(g)` — a read-only walk over the script,
+  no grid field): the warning shows the plan, never changes it, and
+  `stateHash` is untouched.
 - **Tornado** (EMBERFALL) — a scripted path; concrete plants stand, zones
   along the path burn, and the wreck rule (`t >= ROAD`, plants excepted)
   tears levees down like any other plant.
@@ -65,10 +74,13 @@ dice to roll and `citycheck` audits them like barrage patterns.
 
 ## Determinism & verification
 
-No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (227
+No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (261
 checks) pins the laws: growth phases, the jobF branches, fire dousing,
 tornado concrete, flood water-contact + one-strike-per-seed + the
-fire→jobs→shrink chain, the levee's build laws + hold/reach/wreck/upkeep
+fire→jobs→shrink chain, the smolder's watch window + dud-persistence on
+all seven seeds (prove-failed: removing the firewatch push reddens
+exactly the two event pins; making a dud clear the smolder reddens
+exactly the eight dud pins), the levee's build laws + hold/reach/wreck/upkeep
 pins (prove-failed: removing the `walled()` guard reddens 5 of them), the
 standing-water countdown (prove-failed: skipping the yearTick decrement
 reddens exactly the two drain pins), and three proven planner runs that
@@ -95,7 +107,7 @@ the budget allows.
 Cursor + tool + tap-to-place; `Space` taps the inbox; arrows pan/move the
 cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
 DEV hooks (`window.__scTest`): `probe` (with `cellAt(x,y)` — tile, lvl,
-burn, scar, flood), `start`, `hash`, `setTool`,
+burn, scar, flood — and `smolder`, the live watch list of seeds), `start`, `hash`, `setTool`,
 `cursorTo`, `place(x,y,tool)`, `years(n)`, and `step(input)` — the last
 drives the sim exactly the way `citycheck` does (tool + place per call).
 Plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
@@ -103,12 +115,18 @@ FIELD) — the honest decline is wired for every other key.
 
 ## Honest gaps
 
-- Flood visuals are a toast + particle burst (blue for drowned lots, earth
+- ~~Flood visuals are a toast + particle burst (blue for drowned lots, earth
   for held ones); no animated water leans on the berms, and a held or
-  drowned cell still reads only as intact lot or bare scarred land.
+  drowned cell still reads only as intact lot or bare scarred land.~~
+  #6081: shipped — standing water, the drain countdown and the levee lap
+  landed (see Standing water above), and `simcityfloodcheck` grades the
+  lake in pixels.
 - The fire script strikes the *nearest developed cell*, so a city that
   sprawls early meets fires in unexpected places — faithful to "the fire
   strikes the city where the city is", but it makes fire placement less
-  predictable than flood placement.
+  predictable than flood placement. The smolder (#6099) gives the seed a
+  visible year of lead time, but the strike cell is wherever the city
+  stood when the seed struck: the warning points at the seed, not the
+  damage.
 - No save/restore in the DEV hooks: the sim state holds functions JSON can't
   copy (#391), so replays are scripts, not snapshots.

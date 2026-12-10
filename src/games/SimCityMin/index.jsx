@@ -17,7 +17,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox } from './sim.js'
+import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds } from './sim.js'
 import { W, H, SCEN } from './scen.js'
 import { plan } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
@@ -121,6 +121,11 @@ const SimCityMinGame = () => {
                 else if (e.type === 'deny') audioController.playTone(90, 0.08, 'square', 0.05)
                 else if (e.type === 'doze') audioController.playNoise(0.05, 0.04)
                 else if (e.type === 'fire') { say(`FIRE AT ${e.x},${e.y}`); audioController.playSweep(320, 90, 0.5, 'sawtooth', 0.08); burst(e.x * TILE + 14, e.y * TILE + 14, 14, '#ff7d3d') }
+                // #6099 the smolder: a year of lead time — the crackle is a
+                // low filtered-noise bed, not the fire's sweep, and the burst
+                // is a third of the fire's size. The warning must read as a
+                // warning, never as the disaster itself.
+                else if (e.type === 'firewatch') { say(`SOMETHING SMOLDERS AT ${e.x},${e.y}`); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
                 else if (e.type === 'spread') { burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#ffb37a') }
                 else if (e.type === 'doused') { say('FIRE Doused'); audioController.playTone(660, 0.1, 'triangle', 0.05) }
                 else if (e.type === 'ash') { audioController.playNoise(0.12, 0.06) }
@@ -181,7 +186,7 @@ const SimCityMinGame = () => {
             ctx.fillRect(px, py, TILE, 1)
             ctx.fillRect(px, py, 1, TILE)
         }
-        const drawCell = (x, y, c, tk, lit) => {
+        const drawCell = (x, y, c, tk, lit, smolder) => {
             const px = x * TILE, py = y * TILE
             if (c.t === T.WATER) {
                 // #6046 banks: water touching land gets a shallow tone and a
@@ -402,15 +407,44 @@ const SimCityMinGame = () => {
                 ctx.fillRect(px + 4, py + TILE - 3 - (f >> 1), 5, f >> 1)
                 ctx.fillRect(px + 19, py + TILE - 3 - (f >> 1), 5, f >> 1)
             }
+            // #6099 the smolder: the year BEFORE a seed strikes, its cell is
+            // charred and its embers breathe — the fire's own pixel language
+            // at low heat. The 24-tick breath is the river's clock, not the
+            // fire's 4-tick flicker: it says "something is coming", and the
+            // scar tones say where. Positions are seeded (tileRand), so no
+            // two smolders are twins. A burning or drowned cell never
+            // smolders — fire and water own their cell's fate.
+            if (smolder && !c.burn && !c.flood) {
+                ctx.fillStyle = '#241f18'
+                ctx.fillRect(px + 4, py + 5, TILE - 8, TILE - 9)
+                ctx.fillRect(px + 5 + (tileRand(x, y, 60) % 6), py + 3 + (tileRand(x, y, 61) % 4), 9, 4)
+                ctx.fillRect(px + 8 + (tileRand(x, y, 62) % 7), py + TILE - 10 - (tileRand(x, y, 63) % 4), 10, 5)
+                ctx.fillStyle = '#3a3128'
+                ctx.fillRect(px + 5 + (tileRand(x, y, 64) % 15), py + 6 + (tileRand(x, y, 65) % 13), 2, 2)
+                ctx.fillRect(px + 15 - (tileRand(x, y, 66) % 10), py + 12 - (tileRand(x, y, 67) % 7), 2, 2)
+                const ph = Math.floor(tk / 24) % 2
+                ctx.fillStyle = ph === 0 ? '#8f2f2f' : '#ff7d3d'
+                ctx.fillRect(px + 7 + (tileRand(x, y, 68) % 5), py + 8 + (tileRand(x, y, 69) % 6), 2, 2)
+                ctx.fillRect(px + 15 + (tileRand(x, y, 70) % 5), py + 13 + (tileRand(x, y, 71) % 5), 2, 2)
+                if (ph === 1) {
+                    ctx.fillStyle = '#ffcf3d'
+                    ctx.fillRect(px + 11 + (tileRand(x, y, 72) % 5), py + 10 + (tileRand(x, y, 73) % 6), 1, 1)
+                }
+            }
             edge(px, py)
         }
 
         const paint = () => {
             const tk = gs.tick
             const lit = litSet(gs)
+            // #6099: the smolder set — derived from the fire script every
+            // frame (a handful of seeds; the walk is the export's whole job),
+            // never a grid field, so the warning cannot drift from the law
+            // it warns about.
+            const smolderSet = new Set(smolderingSeeds(gs).map((f) => f.y * W + f.x))
             ctx.fillStyle = '#0c1410'
             ctx.fillRect(0, 0, PXW, PXH)
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x))
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x))
             for (let i = parts.length - 1; i >= 0; i--) {
                 const p = parts[i]; p.t++; p.x += p.vx; p.y += p.vy
                 if (p.t > 30) { parts.splice(i, 1); continue }
@@ -617,6 +651,9 @@ const SimCityMinGame = () => {
                     lit: litSet(gs).size,
                     demand: gs.demand,
                     burning: gs.grid.map((c, i) => (c.burn > 0 ? [i % W, (i - (i % W)) / W] : null)).filter(Boolean),
+                    // #6099: the live watch list — [x, y] of every seed whose
+                    // smolder is on screen right now (the year of lead time).
+                    smolder: smolderingSeeds(gs).map((f) => [f.x, f.y]),
                     cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar, flood: c.flood } : null },
                     evLog: evLog.slice(-120),
                 }),
@@ -634,7 +671,7 @@ const SimCityMinGame = () => {
                 getState: () => [
                     `${SCEN[gs.sc].name}  Y${gs.year}/${SCEN[gs.sc].deadline}  pop ${gs.pop}/${SCEN[gs.sc].target}  jobs ${gs.jobs}  tax ${gs.tax}%`,
                     `funds $${gs.funds}  in $${gs.income}  out $${gs.expense}  score ${gs.score}  tool ${TOOLNAMES[toolIdx]}`,
-                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}  floods ${gs.grid.filter((c) => c.flood > 0).length}`,
+                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}  floods ${gs.grid.filter((c) => c.flood > 0).length}  smolders ${smolderingSeeds(gs).length}`,
                     gs.demand ? `demand  R +${gs.demand.res.up}/-${gs.demand.res.down} of ${gs.demand.res.n}   C +${gs.demand.com.up}/-${gs.demand.com.down} of ${gs.demand.com.n}   I +${gs.demand.ind.up}/-${gs.demand.ind.down} of ${gs.demand.ind.n}` : 'demand  (no snapshot)',
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end} ${gs.endWhy || ''}`,
                 ],
