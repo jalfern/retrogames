@@ -102,7 +102,17 @@ const IceGame = () => {
         let auth = { lvl: -1, g: null }
         const authored = (lvl) => { if (auth.lvl !== lvl) auth = { lvl, g: buildLevel(lvl).grid }; return auth.g }
         let starSeed = []
-        for (let i = 0; i < 40; i++) starSeed.push([Math.random() * VIEW_W, Math.random() * VIEW_H * 0.55, Math.random() * 6])
+        for (let i = 0; i < 56; i++) starSeed.push([Math.random() * VIEW_W, Math.random() ** 1.4 * VIEW_H * 0.8, Math.random() * 6])
+        // #5944: two distant ridge silhouettes on the snow horizon — the massif
+        // stood in a void before; now it stands in a landscape. Seeded, flat
+        // tones a step darker than the sky behind them, no texture: background,
+        // never climbable geometry.
+        const ridgeFar = [], ridgeNear = []
+        for (let i = 0; i <= 16; i++) {
+            const s1 = ((i * 73) % 17) / 17, s2 = ((i * 41) % 13) / 13
+            ridgeFar.push([i * (VIEW_W / 16), VIEW_H - 32 - 24 - 30 * s1])
+            ridgeNear.push([i * (VIEW_W / 16), VIEW_H - 32 - 8 - 18 * s2])
+        }
 
         const say = (m) => { toastMsg = m; toast = 100 }
         const burst = (cx, cy, n, col) => {
@@ -204,6 +214,13 @@ const IceGame = () => {
             }
             ctx.globalAlpha = 1
             ctx.save(); ctx.translate(sx, sy)
+            const ridge = (pts, col) => {
+                ctx.fillStyle = col
+                ctx.beginPath(); ctx.moveTo(0, VIEW_H)
+                for (const [rx, ry] of pts) ctx.lineTo(rx, ry)
+                ctx.lineTo(VIEW_W, VIEW_H); ctx.closePath(); ctx.fill()
+            }
+            ridge(ridgeFar, '#1a2a55'); ridge(ridgeNear, '#12204a')
             for (let y = 0; y < H; y++) {
                 for (let x = 0; x < W; x++) {
                     const t = gs.grid[y * W + x]
@@ -348,10 +365,39 @@ const IceGame = () => {
                         // base shadow at the seam where the massif meets the floor
                         if (y + 1 < H && gs.grid[(y + 1) * W + x] !== ICE) { ctx.fillStyle = 'rgba(20,32,72,0.40)'; ctx.fillRect(px, py + CELL - 3, CELL, 3) }
                     } else if (t === ROCK) {
-                        ctx.fillStyle = '#3a3550'; ctx.fillRect(px, py, CELL, CELL)
-                        if (y + 1 >= H || gs.grid[(y + 1) * W + x] !== ROCK) { /* bottom edge */ }
-                        if (y > 0 && gs.grid[(y - 1) * W + x] !== ROCK) { ctx.fillStyle = '#cfe0ff'; ctx.fillRect(px, py, CELL, 3) }
-                        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px + 4, py + 6, 4, 3); ctx.fillRect(px + 10, py + 11, 3, 3)
+                        if (y >= H - 2) {
+                            // #5944 snowfield: the floor is the one surface every
+                            // climb starts and ends on. Packed snow with a jagged
+                            // drift crest per column, grain and a moon sparkle —
+                            // texture, not the flat rule + void it was.
+                            ctx.fillStyle = y === H - 2 ? '#c7d6f0' : '#9fb2d9'
+                            ctx.fillRect(px, py, CELL, CELL)
+                            if (y === H - 2) {
+                                const g1 = (x * 29) % 3
+                                ctx.fillStyle = '#f4f9ff'
+                                ctx.fillRect(px, py, CELL, 2 + g1)
+                                ctx.fillStyle = 'rgba(96,116,178,0.4)'
+                                ctx.fillRect(px, py + 2 + g1, CELL, 1)
+                                ctx.fillStyle = 'rgba(126,146,204,0.5)'
+                                ctx.fillRect(px + 2 + (x * 7) % 9, py + 7, 2, 2)
+                                ctx.fillRect(px + 10 - (x * 5) % 6, py + 11, 2, 2)
+                                if ((x * 53) % 17 < 3) {
+                                    // moon sparkle on a tick phase — the snow lives
+                                    ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(gs.tick / 20 + x))
+                                    ctx.fillStyle = '#ffffff'
+                                    ctx.fillRect(px + 3 + (x * 11) % 10, py + 5 + (x * 3) % 6, 2, 2)
+                                    ctx.globalAlpha = 1
+                                }
+                            } else {
+                                ctx.fillStyle = 'rgba(70,90,150,0.45)'
+                                ctx.fillRect(px + 1 + (x * 7) % 10, py + 4, 3, 2)
+                                ctx.fillRect(px + 6 + (x * 3) % 7, py + 10, 2, 2)
+                            }
+                        } else {
+                            ctx.fillStyle = '#3a3550'; ctx.fillRect(px, py, CELL, CELL)
+                            if (y > 0 && gs.grid[(y - 1) * W + x] !== ROCK) { ctx.fillStyle = '#cfe0ff'; ctx.fillRect(px, py, CELL, 3) }
+                            ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(px + 4, py + 6, 4, 3); ctx.fillRect(px + 10, py + 11, 3, 3)
+                        }
                     } else if (t === PLAT) {
                         ctx.fillStyle = '#e8f2ff'; ctx.fillRect(px, py, CELL, 6)
                         ctx.fillStyle = '#7f9fd0'; ctx.fillRect(px, py + 6, CELL, 3)
