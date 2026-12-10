@@ -315,16 +315,34 @@ export function buildFloor(roomIdx, seed, w = 256) {
     crack(mx - dHalf, dMid, mx + 5, dMid + 2)
     crack(mx, dBot, mx - 7, dMid + 1)
     g.lineWidth = 1
-    // crowd band at the very top edge: varied bodies, a few lit shirts/heads
-    const shirts = ['#e8b04f', '#d43a3a', '#3a7dd4', '#5dcc6d', '#cfd8ff', '#8fff9f']
-    for (let x = 0; x < w; x += 4) {
-        const h = 5 + Math.floor(rnd() * 7)
-        const shade = ['#2e3346', '#343b52', '#252b3d', '#2a3040'][Math.floor(rnd() * 4)]
-        px(g, x, 0, 3, h, shade)
-        if (rnd() < 0.45) { // a lit shirt accent on the body
-            px(g, x + 1, 2, 1, Math.max(1, h - 2), shirts[Math.floor(rnd() * shirts.length)])
-        }
-        if (rnd() < 0.30) px(g, x + 1, 0, 1, 2, '#e8eef8') // head catches the light
+    // broadcast gantry along the top edge (#6031): the chrome border frame paints
+    // over floor rows 0-8, so an audience band drawn up there survived only as
+    // its body tips - colored 1px dashes dangling into the arena, read as a
+    // render glitch. The rig instead lives in the visible strip below the border:
+    // a steel catwalk with grating slats, cable loops and parked arena cams with
+    // red tally lights, shedding a soft shadow onto the play surface.
+    const gy = 9
+    const shadow = g.createLinearGradient(0, gy, 0, gy + 14)
+    shadow.addColorStop(0, 'rgba(5,6,10,0.50)')
+    shadow.addColorStop(1, 'rgba(5,6,10,0)')
+    g.fillStyle = shadow
+    g.fillRect(0, gy, w, 14)
+    px(g, 0, gy, w, 1, '#3a4158') // catwalk top rail catches the studio lights
+    px(g, 0, gy + 1, w, 5, '#23283a')
+    for (let x = 2; x < w; x += 4) px(g, x, gy + 1, 1, 5, '#161a28') // grating slats
+    px(g, 0, gy + 6, w, 1, '#10131d') // underside shade
+    g.strokeStyle = '#191d2b' // cable loops sag between the mounts
+    for (let x = 12; x < w - 12; x += 24) {
+        const sag = 2 + Math.floor(rnd() * 3)
+        g.beginPath(); g.moveTo(x + 0.5, gy + 7); g.quadraticCurveTo(x + 6.5, gy + 7 + sag, x + 12.5, gy + 7); g.stroke()
+    }
+    // parked arena cams: body, lens into the arena, glint, tally light on some
+    for (let x = 20; x < w - 8; x += 44 + Math.floor(rnd() * 8)) {
+        px(g, x, gy + 2, 5, 4, '#2b3145')
+        px(g, x, gy + 2, 5, 1, '#454c66')
+        px(g, x + 1, gy + 6, 3, 1, '#10141f') // lens barrel aiming at the floor
+        px(g, x + 2, gy + 6, 1, 1, '#5dc8ff')
+        if (rnd() < 0.6) px(g, x + 1, gy + 1, 1, 1, '#ff4f4f') // tally light
     }
     return c
 }
