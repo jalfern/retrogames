@@ -741,14 +741,8 @@ const PongGame = () => {
                 />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PONG')} onResume={handleResume} />}
                 {watching && screen !== 'attract' && <WatchToast className="absolute z-50" />}
+                {/* #6117 — pill repositioned 4.75rem → 7.5rem (clears the score band) */}
                 {screen === 'play' && !paused && (
-                    // #6117 — the pill used to sit at 4.75rem in play, where it
-                    // overlapped the right score band (scores draw y=12, height
-                    // max(40, 12% of the canvas)). It lives below the band now:
-                    // 7.5rem clears the band at every container size (600px cap,
-                    // ~800px tall → band bottom ≈108px). Mounted in play on
-                    // purpose (the check pins it); the attract one-tap button is
-                    // unchanged.
                     <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
                         <WatchButton on={watching} disabled={false} />
                     </div>
