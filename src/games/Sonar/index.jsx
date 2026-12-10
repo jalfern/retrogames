@@ -268,6 +268,33 @@ const SonarGame = () => {
                     ctx.fillStyle = `rgba(120,180,220,${(inten * 0.25 + fr * 0.4).toFixed(3)})`
                     ctx.fillRect(px + 1 + Math.floor(sp2 * (TS - 5)), py + 1 + Math.floor(sp3 * (TS - 4)), 3, 2)
                     ctx.fillRect(px + 1 + Math.floor(sp3 * (TS - 4)), py + 2 + Math.floor(sp2 * (TS - 6)), 2, 2)
+                    // QA #5971 gap 1 (ART.md bar 3 "texture, not flat fills"):
+                    // the two stamps above sit at α ≈ 0.05–0.12 once settled —
+                    // under the perceptual floor, so a settled wall read as a
+                    // flat slate slab beside the grained water (#3713 fixed
+                    // water; rock kept grain no eye could see). Cut strata into
+                    // the face: two seeded grooves per cell at seeded offsets
+                    // and lengths (never full-width, so the 16 px tile never
+                    // repeats as a pattern), plus a lit top lip and shaded
+                    // bottom lip on a seeded SUBSET of cells — irregular
+                    // masonry, not a grid. Every alpha rides the same inten/fr
+                    // knowledge terms as the specks: the texture is only as
+                    // loud as the sound that lit the cell, and the draw path
+                    // still sees no live truth.
+                    const groove = Math.min(0.5, 0.22 + inten * 0.5 + fr * 0.3)
+                    for (let g = 0; g < 2; g++) {
+                        const gy = py + 3 + Math.floor(speck(x + g * 13, y * 3 + 11) * (TS - 7))
+                        const gx = px + 1 + Math.floor(speck(y + g * 7, x + 5) * (TS - 9))
+                        const gl = 4 + Math.floor(speck(x * 5 + g, y + 2) * (TS - 8))
+                        ctx.fillStyle = `rgba(4,10,20,${groove.toFixed(3)})`
+                        ctx.fillRect(gx, gy, gl, 1)
+                    }
+                    if (sp2 > 0.45) {
+                        ctx.fillStyle = `rgba(150,210,240,${(0.10 + inten * 0.30 + fr * 0.35).toFixed(3)})`
+                        ctx.fillRect(px + 1 + Math.floor(sp3 * 4), py + 1, TS - 2 - Math.floor(sp * 5), 1)
+                        ctx.fillStyle = `rgba(2,6,12,${Math.min(0.55, 0.18 + inten * 0.4 + fr * 0.3).toFixed(3)})`
+                        ctx.fillRect(px + Math.floor(sp * 5), py + TS - 2, TS - Math.floor(sp * 6), 2)
+                    }
                 } else {
                     // #3713 item 4: open water was ONE flat fill — beside the grained
                     // rock faces it read like poster board. Same speck family as the

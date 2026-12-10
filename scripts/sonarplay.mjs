@@ -500,6 +500,104 @@ for (let i = 0; i < 900; i++) {
     r.check('lit open water carries hash grain (pixels)', grainOk, `levels=${grainSeen} @ ${grainCell}`)
 }
 
+// ---- QA #5971 gap 1: settled rock carries strata relief (pixels) ----------
+// Rock used to be one flat slate fill plus two specks at α ≈ 0.05–0.12 —
+// under the perceptual floor, so a settled wall read as a flat slab beside
+// the grained water (#3713 fixed water; rock kept grain no eye could see).
+// Gate: any TRUE rock cell (truth !openAt, harness eyes only, like
+// eels/pearlCells) 3–8 rings from the diver that is lit-and-settled —
+// memAge (knowledge, the knownAt family) in 9..50 ticks: past the frontier
+// stroke and the fresh shell, and a ring never re-crosses a cell the BFS
+// front has already passed (the radius only grows; memAge records the
+// latest arrival), so no ring light contaminates the patch; before the fade
+// — and clear of the vent, pearls and contact marks. A COUNT gate is not
+// enough: the two pre-fix speck stamps overlap on seeded cells and the
+// double blend fakes a third level (measured: 3 @ a9), all BRIGHTER than
+// the base. The strata fix cuts a DARK groove (rgba(4,10,20), α ≥ 0.32 at
+// any settled age) that lands ≥ 11 green bytes below the flat base across
+// the whole 9..50 window, and the grooves + first speck always intersect
+// the 12×12 interior. So the gate asks for structure, not tally: ≥3
+// distinct green levels AND the darkest at least 8 below the patch mode
+// (the base — it holds ≥ 68 of 144 px even with every overlay). Bright
+// contamination (ring, mark bleed) can only raise the max, never fake the
+// dark stratum. State-independent by design, same vantage logic as the
+// water grain: if no rock in range is settled yet, one honest ping and the
+// page-side poll wait for the front to cross and settle a dark candidate.
+{
+    let reliefOk = false, reliefSeen = 0, reliefCell = '-', recoveries = 0
+    const levels = (x, y) => page.evaluate(([x, y]) => {
+        const c = document.querySelector('canvas[data-sonar-stage]')
+        const d = c.getContext('2d').getImageData(x * 16 + 2, y * 16 + 2, 12, 12).data
+        const s = new Map()                                        // green channel tally
+        let min = 255
+        for (let i = 1; i < d.length; i += 4) {
+            const g = d[i]
+            s.set(g, (s.get(g) || 0) + 1)
+            if (g < min) min = g
+        }
+        let mode = 0, modeN = 0
+        for (const [g, n] of s) if (n > modeN) { mode = g; modeN = n }
+        return { n: s.size, min, mode }
+    }, [x, y])
+    const scan = s0 => page.evaluate(([p, marks, pearls, vent]) => {
+        const settled = [], dark = []
+        for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+            const cheb = Math.max(Math.abs(dx), Math.abs(dy))
+            if (cheb < 3 || cheb > 8) continue
+            const x = p.x + dx, y = p.y + dy
+            if (x < 1 || y < 1 || x > 47 || y > 25) continue
+            if (window.__sonarTest.openAt(x, y)) continue          // open water — not this gate
+            if (Math.abs(x - vent[0]) <= 1 && Math.abs(y - vent[1]) <= 1) continue
+            if (marks.some(m => m.x === x && m.y === y)) continue
+            if (pearls.some(q => q.x === x && q.y === y)) continue
+            const age = window.__sonarTest.memAge(x, y)
+            if (age >= 9 && age <= 50) settled.push({ x, y })
+            else if (age < 0) dark.push([x, y])
+        }
+        return { settled, dark }
+    }, [s0.player, s0.contactMarks, s0.pearlCells, [s0.vent.x, s0.vent.y]])
+    const sample = async cell => {
+        const lv = await levels(cell.x, cell.y)
+        const depth = lv.mode - lv.min
+        if (depth > reliefSeen) { reliefSeen = depth; reliefCell = `${cell.x},${cell.y}@a${await page.evaluate(c => window.__sonarTest.memAge(c.x, c.y), cell)} n=${lv.n}` }
+        if (lv.n >= 3 && depth >= 8) reliefOk = true
+    }
+    for (let attempt = 0; attempt < 12 && !reliefOk; attempt++) {
+        const s0 = await probe()
+        if (s0.screen !== 'play') {
+            if (++recoveries > 4) break
+            await tap('KeyT'); await wait(1100); attempt--
+            continue
+        }
+        const sc = await scan(s0)
+        for (const cell of sc.settled.slice(0, 3)) { await sample(cell); if (reliefOk) break }
+        if (reliefOk || !sc.dark.length || s0.cooldown > 1) {     // nothing to light (yet) — new vantage
+            if (!reliefOk) {
+                const h = await hint()
+                if (h && h !== 'PING') await swim(h)
+                await wait(150)
+            }
+            continue
+        }
+        await tap('Space')                                        // one honest ping…
+        const lit = await page.evaluate(cells => new Promise(res => {   // …wait for a front to CROSS and settle
+            const t0 = performance.now()
+            const poll = () => {
+                for (const [x, y] of cells) {
+                    const a = window.__sonarTest.memAge(x, y)
+                    if (a >= 9 && a <= 50) return res({ x, y })
+                }
+                if (performance.now() - t0 > 2200) return res(null)
+                setTimeout(poll, 60)
+            }
+            poll()
+        }), sc.dark)
+        if (!lit) continue
+        await sample(lit)
+    }
+    r.check('settled rock carries strata relief (pixels)', reliefOk, `dark-stratum depth=${reliefSeen} @ ${reliefCell}`)
+}
+
 // ---- #2594 pearl memory, in pixels + real keys: bright when heard, a dim
 // glint when remembered, bright again on re-hearing. Organic ghosting: after
 // one real SPACE ping the diver simply WAITS (the core dodge), so no wavefront
