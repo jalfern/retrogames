@@ -492,6 +492,46 @@ for (const game of games) {
     })
     r.check('kingsquest: chrome carries the CRT scanline veil (#4674)',
       texture.n >= 2 && texture.veiled === texture.n, JSON.stringify(texture))
+    // #6035 boot-handoff law: while the guest is dark the boot card must own
+    // the wait. ci-ready fires the moment the wasm parses (~4 s measured) while
+    // the guest is still tens of seconds from its first drawable frame headless;
+    // the old `onReady` unmounted the card at ci-ready and left a silent,
+    // motionless black tube for the rest of the wait. Watch the window: every
+    // sample while the tube is dark and un-errorred must find the card up and
+    // click-inert (the card must not eat the player's first tap either). The
+    // watch stops the moment the tube lights (legitimate handoff) or an error
+    // plate appears, so a fast machine and an honest failure both pass without
+    // flaking; a card that early-unmounts fails on its first dark sample.
+    let viol = null
+    for (let i = 0; i < 50; i++) {
+      const boot = await page.evaluate(() => {
+        const card = document.querySelector('[data-kq-boot="card"]')
+        const c = document.querySelector('canvas')
+        let lit = 0
+        if (c) {
+          const t = document.createElement('canvas')
+          t.width = 32; t.height = 20
+          const x = t.getContext('2d', { willReadFrequently: true })
+          x.imageSmoothingEnabled = false
+          x.drawImage(c, 0, 0, 32, 20)
+          const d = x.getImageData(0, 0, 32, 20).data
+          for (let j = 0; j < d.length; j += 4) {
+            if ((d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) / 1000 > 24) lit++
+          }
+        }
+        return {
+          card: !!card,
+          inert: card ? getComputedStyle(card).pointerEvents === 'none' : null,
+          lit: +(lit / 640).toFixed(3),
+          err: /SIGNAL LOST/.test(document.body.innerText),
+        }
+      })
+      if (boot.err || boot.lit > 0) break
+      if (!(boot.card && boot.inert)) { viol = boot; break }
+      await page.waitForTimeout(400)
+    }
+    r.check('kingsquest: boot card owns the dark wait — no silent tube (#6035)',
+      !viol, viol ? JSON.stringify(viol) : 'card held the dark wait until handoff')
   }
   // #4679 art law (ART.md #3 "one consistent stroke/palette language"): the
   // bezel's metalwork on the copper DosShell cabinets must be warm. The steel
@@ -623,6 +663,14 @@ for (const game of games) {
   }
 
   if (game === 'kingsquest' && hooked) {
+    // #6035: the handoff completes — once the tube has drawn, the boot card
+    // must not linger (DosShell #5662 allows exactly one 500 ms exit). A card
+    // still up 10 s after a lit tube means the poll never fired and the player
+    // is staring at the greeting over a working game.
+    const cardGone = await until(page, () => !document.querySelector('[data-kq-boot="card"]'), 10)
+    r.check('kingsquest: boot card hands off to the drawing tube (#6035)', cardGone,
+      cardGone ? 'card unmounted after first frame' : 'card still up 10 s after a lit tube')
+
     // #5246 art law (ART.md §1 "recognizable at a glance"): the tube wears live
     // CRT glass IN FRONT of the canvas — scanlines + curved-glass vignette +
     // amber phosphor wash, the DosShell #4419 stack in this cabinet's language.
