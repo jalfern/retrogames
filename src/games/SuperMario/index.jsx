@@ -108,6 +108,21 @@ const GRAIN = [
     [[7, 6, 1], [3, 12, 1], [13, 12, 1], [9, 8, 0], [5, 9, 0], [11, 5, 0]],
 ]
 
+// ---- Hill grain (#6109 art pass) ----------------------------------------
+// The same packed-grain idea as GRAIN, but for the foliage mounds: speckles in
+// the mound's OWN frame ([dx, up-from-base, light?]) so parallax never shimmers
+// them. Each set stays inside its tier's silhouette (base 64/32 wide, mid
+// 48/16, crown 24), so no speckle floats in sky.
+const HILL_GRAIN_BIG = [
+    [6, 4, 0], [16, 10, 1], [30, 6, 0], [44, 11, 0], [56, 5, 1], [10, 13, 0], [38, 14, 1],
+    [14, 20, 0], [26, 24, 1], [40, 19, 0], [50, 26, 0], [20, 29, 1],
+    [24, 36, 0], [32, 40, 1], [38, 35, 0],
+]
+const HILL_GRAIN_SMALL = [
+    [5, 3, 0], [12, 7, 1], [22, 4, 0], [27, 8, 0], [9, 12, 0], [19, 10, 1],
+    [14, 17, 0], [20, 19, 1],
+]
+
 // ---- Sky gradient (#5587 art pass) -------------------------------------
 // The surface sky was one flat fill — the largest flat area of the frame, and
 // ART.md bar #3 names skies outright. The fix stays inside the era: three
@@ -1885,13 +1900,20 @@ const SuperMarioGame = () => {
             ctx.fillRect(x + 25, y + 4, 6, 2)
             ctx.fillStyle = C.plantDark
             ctx.fillRect(x, y + 14, 36, 2)
+            // #6109 gap 1 — packed grain in the foliage body, the same texture
+            // language the ground band speaks, so the shrub reads as mass and not
+            // a flat stamp. Crowns stay the top lip, base the dark foot.
+            ctx.fillStyle = C.plantDark
+            ctx.fillRect(x + 7, y + 9, 1, 1); ctx.fillRect(x + 19, y + 8, 1, 1); ctx.fillRect(x + 29, y + 10, 1, 1)
+            ctx.fillStyle = C.plantLight
+            ctx.fillRect(x + 11, y + 11, 1, 1); ctx.fillRect(x + 25, y + 9, 1, 1)
         }
 
         const drawHill = (x, big) => {
             const g = 13 * TILE
-            ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
             // No face decals (#6092 gap 1): paired dots on the tiers read as eyes
             // and turn the foliage into a creature. Silhouette carries the read.
+            ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
             if (big) {
                 ctx.fillRect(x, g - 16, 64, 16)
                 ctx.fillRect(x + 8, g - 32, 48, 16)
@@ -1899,6 +1921,35 @@ const SuperMarioGame = () => {
             } else {
                 ctx.fillRect(x, g - 12, 32, 12)
                 ctx.fillRect(x + 8, g - 22, 16, 10)
+            }
+            // #6109 gap 1 — one pixel/stroke language with BRICK/GROUND/SOLID:
+            // a light top lip on every exposed horizontal (crown + shoulders), a
+            // dark seam down the vertical risers and a dark foot at the base, and
+            // packed grain in the body so the mound is never a flat fill
+            // (ART.md bar #3). Same 1px/2px strokes the tiles speak.
+            ctx.fillStyle = C.plantLight
+            if (big) {
+                ctx.fillRect(x + 20, g - 44, 24, 2)
+                ctx.fillRect(x + 8, g - 32, 12, 2); ctx.fillRect(x + 44, g - 32, 12, 2)
+                ctx.fillRect(x, g - 16, 8, 2); ctx.fillRect(x + 56, g - 16, 8, 2)
+            } else {
+                ctx.fillRect(x + 8, g - 22, 16, 2)
+                ctx.fillRect(x, g - 12, 8, 2); ctx.fillRect(x + 24, g - 12, 8, 2)
+            }
+            ctx.fillStyle = C.plantDark
+            if (big) {
+                ctx.fillRect(x, g - 1, 64, 1)
+                ctx.fillRect(x + 20, g - 42, 1, 10); ctx.fillRect(x + 43, g - 42, 1, 10)
+                ctx.fillRect(x + 8, g - 30, 1, 14); ctx.fillRect(x + 55, g - 30, 1, 14)
+                ctx.fillRect(x, g - 14, 1, 13); ctx.fillRect(x + 63, g - 14, 1, 13)
+            } else {
+                ctx.fillRect(x, g - 1, 32, 1)
+                ctx.fillRect(x + 8, g - 20, 1, 8); ctx.fillRect(x + 23, g - 20, 1, 8)
+                ctx.fillRect(x, g - 10, 1, 9); ctx.fillRect(x + 31, g - 10, 1, 9)
+            }
+            for (const [dx, up, light] of (big ? HILL_GRAIN_BIG : HILL_GRAIN_SMALL)) {
+                ctx.fillStyle = light ? C.plantLight : C.plantDark
+                ctx.fillRect(x + dx, g - up, 1, 1)
             }
         }
 

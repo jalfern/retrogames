@@ -278,5 +278,58 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         `mode=${gnd.foot.mode} distinct=${gnd.foot.distinct}`)
 }
 
+{
+    // #6109 art pass — the foliage mounds were flat monochrome steps: the one
+    // large surface in the frame with no tile grammar (the ground got it in
+    // #6102). Now they speak the same stroke language: a light top lip on the
+    // crown, packed light+dark grain in the body, and a dark foot sealing the
+    // base. Probe the live canvas at view 0 (teleport pins cam=0): the big
+    // hill (decor col 1) sits at logical x16..80 with its crown top at y164.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => window.__marioTest.teleport(2, 13))
+    await page.waitForTimeout(120)
+    const hill = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const box = (ly0, ly1, lx0, lx1) => {
+            const y = cy(ly0), x = cx(lx0)
+            const h = Math.max(1, cy(ly1) - y), w = Math.max(1, cx(lx1) - x)
+            const d = g.getImageData(x, y, w, h).data
+            const counts = new Map()
+            for (let i = 0; i < d.length; i += 4) {
+                const k = `${d[i]},${d[i + 1]},${d[i + 2]}`
+                counts.set(k, (counts.get(k) || 0) + 1)
+            }
+            let mode = '', best = 0
+            for (const [k, n] of counts) if (n > best) { best = n; mode = k }
+            return { mode, distinct: counts.size, counts }
+        }
+        const LIGHT = '88,216,84', DARK = '0,96,0'
+        const n = (s, c) => s.counts.get(c) || 0
+        const lip = box(164, 165, 38, 56)
+        const body = box(166, 190, 20, 76)
+        const foot = box(207, 207, 17, 31)
+        return {
+            lip: { mode: lip.mode, distinct: lip.distinct },
+            body: { light: n(body, LIGHT), dark: n(body, DARK) },
+            foot: { mode: foot.mode, distinct: foot.distinct },
+        }
+    })
+    r.check('#6109 hill: crown top carries a light lip (the flat mound had none)',
+        hill.lip.mode === '88,216,84' && hill.lip.distinct <= 2,
+        `mode=${hill.lip.mode} distinct=${hill.lip.distinct}`)
+    r.check('#6109 hill grain: body carries light and dark speckle (flat mound: neither)',
+        hill.body.light >= 2 && hill.body.dark >= 2,
+        `light=${hill.body.light} dark=${hill.body.dark}`)
+    r.check('#6109 hill courses: 1 px dark foot seals the base',
+        hill.foot.mode === '0,96,0' && hill.foot.distinct === 1,
+        `mode=${hill.foot.mode} distinct=${hill.foot.distinct}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
