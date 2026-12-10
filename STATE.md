@@ -1,88 +1,102 @@
-# STATE — FORGE slot a (GRIND CITY #3941 slice 191 THE SOCKS TELL shipped; PR #6017 → main 5e4bffd)
+# STATE — FORGE slot a (GRIND CITY #3941 slice 192 THE GIFT LANDS shipped; PR #6027 → main ed200af)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff.
 
 ## What happened this session (FORGE slot a)
 
-1. **Slice 191 shipped** (branch `forge/grind-sockvoice` → PR #6017 → main `5e4bffd`, via
-   `scripts/forge-merge.sh`; `static` green, main-ok before merge). The standing gap slice
-   190 left in its own README: `sellSocks` carried the SAME silent-truncation shape — a
-   wallet with ONE gem of room sold the socks forever and ate the second gem quietly, while
-   the keeper still claimed "2 gems for the socks you slept in." Fix = the truncation gets a
-   voice: `lost: capLoss(SOCKS_PRICE, added)` rides the sale (slice 190's unmodified pure law
-   — `added + lost === SOCKS_PRICE` by construction; loss > 0 ⟺ the till ended AT the cap);
-   the keeper's bubble tells the truncated truth ("1 gem for the socks — the till was full,
-   1 ◆ lost.", 50 chars, same id `sell-socks`, default arg keeps the classic joke
-   byte-identical); the shop card says `TILL FULL — N ◆ LOST` (`#ff4d4d`,
-   `data-q="sock-lost"`) while the customer stands at the till, and `closeShop` retires it
-   (speech is not property). Economy shape untouched: sale still happens at one gem of room,
-   CAP 999, PRICE 2, refusal path byte-identical, sim.js frozen, RUN_V 12. **Prod evidence:**
-   Vercel deployment SHA `5e4bffda53f1…` = the merge commit (Ready, production); the live
-   GrindCity chunk (`GrindCity-CENTV8Xj.js`) carries the `sock-lost` marker, the
-   `TILL FULL — ` line and the keeper's truncated bubble. #3941 stays OPEN (multi-stage; PR
-   notes it is part of it).
-2. **Proof, three layers.** grindcheck: four laws (composition over every wallet 0→999,
-   purity + anchors CAP 999 / PRICE 2 + the cap line byte-identical, keeper truth, cabinet
-   wiring) + four mutants (`sockloss` `socklie` `sockwire` `sockcard`) — ALL GREEN, 4/4
-   caught; two older laws re-grounded (`say(keeperSell())` → `say(keeperSell(r))`, the same
-   move slice 190 made on an older law). gcdrive socksLeg + control beat: from the over card
-   `setWallet(998)` → chip → sell → `TILL FULL — 1 ◆ LOST` in `rgb(255, 77, 77)`, wallet
-   ends exactly 999, keeper honest on contract AND frame; control = wiped store + reload
-   (grindshopdrive's fresh-shop pattern, no new DEV hook) → no chip at wallet 0,
-   `setWallet(2)` lights it, sale lands whole (wallet 4, classic joke, no lost line). Run:
-   **128 PASS / 9 FAIL = #6009 baseline verbatim** (same names, same values), +4 new PASS.
-   **Prove-fail:** each mutant `caught (1 red)` on its own law; green restored.
-3. **Gates at HEAD:** eslint on the changed files 0 · lint:mario/fps/ai 0 errors (DosShell/
-   Zork warnings pre-existing on main) · grindcheck ALL GREEN · build green · gcdrive failure
-   set identical to the clean-main baseline (#6009).
-4. **No polish pass filed** (FORGE 8b): GrindCity already carries two open polish passes
-   (#5840, #5861); slice 191 is mechanics/honesty — its gaps are owned by the open #3941
-   chain and recorded in README slice-191.
+1. **Slice 192 shipped** (branch `forge/grind-bankvoice` → PR #6027 → main `ed200af`, via
+   `scripts/forge-merge.sh`; `static` green, main-ok nightly success before merge). Gap 3 —
+   the one slices 190/191 left standing — closed: the kept tier's bank-time gift now speaks
+   on the flow call's OWN shelf resolved DOWNWARD. `GIFT_LANDS`/`giftLand(tier)` in music.js
+   is the call's pair REVERSED tone for tone (WARM C5→A4 · HOT A5→D5 · REDLINE E6→C6): the
+   call rises to ANNOUNCE in the run, the gift falls to LAND at the till — question-answer
+   cadence, the bed's opening minor third already speaks; the two never sound alike. Junk /
+   tier 0 answers null: COLD pays silence twice over (the gate IS the gift, `flowGiftN > 0`,
+   and `giftLand` answers tier 0 null). Wiring: one additive block in `checkEnd` after the
+   gemLost line, two triangle strikes a beat longer than the call (0.08/0.16 vs 0.07/0.10) —
+   the gift settles. Economy untouched: shop.js, sim.js, RUN_V 12, cap law 999 byte-identical;
+   the cap-eaten case is already spoken by slice 190's gemLost line. **Prod evidence:**
+   Vercel deployment on `ed200af` = the merge commit (success); the live GrindCity chunk
+   (`GrindCity-CrO_fKop.js`) carries all three landing pairs — `f1:523.25,f2:440`,
+   `f1:880,f2:587.33`, `f1:1318.51,f2:1046.5` — each exactly once. #3941 stays OPEN
+   (multi-stage; PR notes it is part of it).
+2. **Proof, three layers.** grindcheck: four laws (landing table + junk silence; landing ×
+   call — every tone on the pentatonic ladder, each landing IS its own call reversed; purity
+   — frozen table never written; cabinet wiring — gate, same kept byte, envelope, sim never
+   learns the voice, RUN_V 12) + the slice-178 music-import pin amended in place to carry
+   `giftLand` (slice-186 precedent) — ALL GREEN. gcdrive browser leg: an oscillator spy
+   patches `AudioContext.prototype.createOscillator` and logs each oscillator's first
+   frequency strike (`playTone` does exactly one `setValueAtTime`), so the voice is heard as
+   ORDERED pairs — `giftVoiceLeg` rides the same kept-REDLINE 19-step tape walletLeg rides
+   (`setWallet(0)`) and asserts landing `[1318.51, 1046.5]` DESCENDING at bank time with the
+   call `[1046.5, 1318.51]` ASCENDING ahead of it (callRise 20 < keptLand 22), off the
+   contract's own kept 3 / gift 8; `giftVoiceCold` control rides no tier — kept 0 / gift 0,
+   neither summit float enters the log. The exact floats occur in no other GrindCity voice
+   (bed tops at 880; gem/challenge SFX integers), so the pairs are unambiguous. Run:
+   **139 PASS / 1 FAIL** — the FAIL is the known #5918 (320px goal-banner/callout collision,
+   layout-only, `lane:games`); **#6009's 9-leg cascade is now CLOSED**, this single FAIL is
+   the advisory baseline. **Prove-fail:** `giftlandoff` caught (1 red, wiring), `giftlandgate`
+   caught (1 red, wiring), `giftlandnoise` caught (1 red, landing), `giftvoicedead` caught
+   (2 red, landing + purity); green restored after each.
+3. **Gates at HEAD:** eslint clean on all four changed files · lint:mario/fps/ai 0 errors ·
+   grindcheck ALL GREEN · build green.
+4. **gh auth repaired mid-session:** pushes failed "Internal Server Error" — the hosts.yml
+   token was stale (hash-differed from the valid keychain OAuth token; `gh auth status`
+   called it invalid, `gh api` couldn't parse the outage responses). Restored with
+   `printf %s "$KEYCHAIN_TOKEN" | gh auth login -h github.com --with-token` (scopes
+   `repo`+`workflow` intact); push went through immediately. The 504s on anon API probes
+   were a transient GitHub-side outage on top.
+5. **Feel question filed:** #6025 (lane games — the 3rd and last allowed open): descending
+   resolution (built) vs ascending re-speak for the bank-time gift voice. Default = ship as
+   built, COLD silent; 48 h deadline, the warden's sweep takes the default past it. Lane
+   keeps building — nothing waits on it.
 
 ## Lessons (keep)
 
-- **Read computed styles, not inline styles**: a Tailwind class (`text-[#ff4d4d]`) never
-  shows in `el.style.color` — `getComputedStyle(el).color` is the probe. When a leg fails on
-  ONE field with its siblings passing, suspect the probe before the game.
-- **Every voice law needs a silence beat**: the control (room in the till → no lost line)
-  proves the line is the truncation's voice, not a decoration.
-- **Wait for the DOM after a DEV hook that re-renders**: `setWallet` updates React state
-  async — clicking `[data-q="shop-chip"]` right after the `page.evaluate` races the chip's
-  appearance. `waitForFunction(() => !!document.querySelector(...))` between them.
-- **Fresh-shop pattern beats a new DEV hook**: the control beat wipes `grindcity.shop.v*` +
-  reloads (grindshopdrive's proven pattern) instead of growing a `setSocks` hook — the
-  harness does not grow for a gag (rule 6).
-- **Re-ground old laws when a signature grows a parameter**: the `keeperSell()` pins became
-  `keeperSell(r)` the way slice 190 re-grounded its own; the registry (`sell-socks`) stays
-  untouched — one beat, two truthful shapes.
+- **A stale gh token can wear an outage's clothes**: "Internal Server Error" on push +
+  504s on anon API probes looked like GitHub being down; `gh auth status` + a keychain-token
+  probe (`curl -H "Authorization: Bearer $TOKEN" .../user` → 200) proved the token was the
+  problem. Repair via `gh auth login --with-token`, never by papering over the push.
+- **`--mutate` exit codes are inverted**: exit 0 = the mutant was CAUGHT ("caught (N red)"),
+  exit 1 = SURVIVED. Read the script's convention (grindcheck.mjs line ~21306) before
+  interpreting a prove-fail run — the bare-runner comment is the spec.
+- **Name a gcdrive leg by its voice, not its concept**: `giftLeg` already existed (slice
+  187/188's kept-gift leg) — a second `const giftLeg` is a parse error that takes the whole
+  suite down. `giftVoiceLeg`/`giftVoiceCold` say what they hear.
+- **Ordered-pair audio proof**: patching `createOscillator` and logging the first
+  `setValueAtTime` turns a voice into an ordered sequence; exact non-integer floats unique
+  to one table make the pair unambiguous against every other SFX in the game.
+- **Every voice law needs a silence beat**: the COLD control (no kept tier → gate false →
+  null → neither float logged) proves the voice is the gift's, not a decoration.
 - **`npm run` takes ONE script per invocation** — run the three lint gates separately.
-- **Prove-fail by severing the wiring line, not the law**: legs prove the WIRING, laws prove
-  the LAW; both layers must be able to fail.
+- **Prove-fail by severing the wiring AND the law**: legs prove the WIRING, laws prove the
+  LAW; both layers must be able to fail (giftlandgate severs the gate, giftvoicedead
+  flattens the table — 2 reds).
 
 ## Next in the queue
 
 - **#3941 stays OPEN** — the chain continues; the builder lane holding it picks the next
-  slice. Do not steal its slices. Honest gaps stand (README slice-191): gap 3 (no per-tier
-  voice at bank time), gap 4 (resume carry), and slice 191's own — the loss is spoken once,
-  at the till; the wallet is the permanent record.
-- **#6009** (9 deterministic advisory gcdrive reds — replay-tape cascade) still open for any
-  harness/QA lane; this session's run matched it verbatim. #5977 (money-tie tick boundary)
-  still open.
-- Ladder at handoff (checked 2026-12-10 ~15:20 UTC): no open `steer` issues; no `halt`
-  anywhere. `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5918
-  (Grind City goal banner vs trick callout on short phone viewports), #5817 (PITFALL walls to
-  ROM-edge positions).
+  slice. Do not steal its slices. **Gap 4 (resume carry across save/load)** stands exactly
+  as slice 191 left it — the next slice's shape. Slice 192's own gap: the landing is spoken
+  once, at the till — no card repeats it, the tone is not recorded (speech is not property);
+  the wallet is the permanent record.
+- **#5918** (320px goal banner vs trick callout on short phone viewports) is the ONLY
+  advisory gcdrive FAIL — open, `lane:games`, layout-owned; do not fix it in a voice slice.
+  #6009 and #5977 are CLOSED (the 9-leg cascade and the money-tie boundary are fixed).
+- Ladder at handoff (checked 2026-12-10 ~16:00 UTC): no open `steer` issues; no `halt`
+  anywhere. `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5817
+  (PITFALL walls to ROM-edge positions).
 
 ## Open questions (links only — #605)
 
+- #6025 — GRIND CITY bank-time gift voice: descending resolution (built) or ascending
+  re-speak? (`question`, lane:games; default = ship as built, COLD silent; awaiting)
 - #5943 — GRIND CITY flip tone: direction-only or rate-scaled? (`question`, lane:games;
-  default direction-only; 0 comments — awaiting)
+  default direction-only; deadline 2026-12-12; awaiting)
 - #5680 — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s?
-  (`waiting-jon`, lane:games; default keep 70s; 0 comments — awaiting)
-- (#5602 / #5601 — speed-chip questions are `lane:qa`, also awaiting with 0 comments; listed
-  for completeness, not lane a's to answer.)
+  (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11; awaiting)
 
-Lane a filed no new questions — slice 191 had no feel question (a mechanics/honesty slice,
-chosen for exactly that). Nothing answered on any issue at lane end (checked ~15:20 UTC);
-the warden's sweep takes the defaults past their deadlines.
+Lane a holds 3 of 3 allowed open questions — file no more until one resolves. Nothing
+answered on any issue at lane end (checked ~16:00 UTC); the warden's sweep takes the
+defaults past their deadlines.
