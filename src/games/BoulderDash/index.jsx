@@ -380,8 +380,8 @@ const DashGame = () => {
             ctx.fillRect(px, py, TS, TS)
             ctx.fillStyle = '#7c4620'
             const m = (x + y) & 1
-            ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 2)
-            ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 2)
+            ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 3)   // #6111: bigger lattice specks
+            ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 3)
             // #5631: one lattice dot per cell takes a grain tone — the dot
             // POSITIONS are the #5159 parity grid, only the shade varies, so
             // the soil gains depth without the two-tone camo the old random
@@ -391,7 +391,14 @@ const DashGame = () => {
             ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
             ctx.fillStyle = '#7c4620'
             ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
-            const shaftShade = 0.04 + (y / H) * 0.20   // smooth darkening into the floor
+            // #6111: a warm lit chip marks a sixth of the cells — a lit grain
+            // chip inside the same parity grid (fixed positions, shade varies),
+            // so the soil read at scale-1 instead of as a flat slab.
+            if (speck(x + 47, y + 17) < 0.33) {
+                ctx.fillStyle = '#a4682e'
+                ctx.fillRect(px + (m ? 6 : 11), py + (m ? 11 : 6), 2, 2)
+            }
+            const shaftShade = 0.05 + (y / H) * 0.26   // #6111: deeper falloff, reads as shaft depth
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
             ctx.fillRect(px, py, TS, TS)
         }
