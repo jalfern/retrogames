@@ -714,7 +714,17 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
                 </div>
                 {!tiny && (
-                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#d9cdaa', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#c4b18c', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                )}
+                {/* #5909 art pass — the status block (year/title/LOADING/bar/
+                    helper) and the teaching block (bar legend + sheet line) are
+                    two different jobs on one card: what the machine is doing
+                    now, vs. what the player will reach for. One column of
+                    near-identical ivory read as mush. A single gradient hairline
+                    between them — warm copper, quiet — separates the two
+                    without drawing attention to itself. */}
+                {!tiny && legendItems.length > 0 && (
+                  <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: 'linear-gradient(90deg, transparent 0%, rgba(214,171,113,0.58) 50%, transparent 100%)' }} />
                 )}
                 {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                     ships eight bar verbs (~585px at these metrics), and a 560px
@@ -723,7 +733,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                     verb boundaries (the #4145 nbsp law). The sheet line (~1020px)
                     legitimately wraps — the wider box just balances its halves. */}
                 {legendItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 18, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, maxWidth: compact ? 560 : 700, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.1em', color: '#e6d6ae', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {legendItems.map(({ ch, pair }, i) => (
                       <span key={ch} style={{ whiteSpace: 'nowrap' }}>
                         {i === 0 ? pair : ` · ${pair}`}
@@ -732,7 +742,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   </div>
                 )}
                 {sheetItems.length > 0 && (
-                  <div aria-hidden="true" style={{ marginTop: compact ? 6 : 10, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 8 : 12, maxWidth: compact ? 560 : 720, fontFamily: 'monospace', fontSize: compact ? 10 : 11, letterSpacing: '0.08em', color: '#d3c092', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', rowGap: '0.1em', padding: '0 16px', lineHeight: compact ? 1.75 : 1.9 }}>
                     {sheetItems.map(({ ch, pair }, i) => (
                       <span key={ch} style={{ whiteSpace: 'nowrap' }}>
                         {i === 0 ? `[KEYS] ${pair}` : ` · ${pair}`}
