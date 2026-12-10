@@ -435,30 +435,51 @@ const trolo = createStorySfx()
 let trollArrive = ''
 let trollBand = ''
 let trollFired = []
-{
-  let reply = ''
-  for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
-  reply = await sendCap(trl.st, trl.vm, 'n')
-  trollArrive = reply
-  trollBand = trl.st.bands[trl.st.bands.length - 1]
-  trollFired = trolo.prompt(reply, trollBand)
-}
-// ZORK I monsters move when you do: on a fresh RNG draw the troll can step
-// out of its room before your twelve-command walk lands, and the presence gate
-// answers that arrival honestly — silence. The pin reboots and re-walks up to
-// four times (RESTART asks "Do you wish to restart? (Y is affordable)" — the
-// y is load-bearing; without it the route walks into a yes/no prompt and
-// every command misaligns, the exact trap probe p4 caught). The route is the
-// proof; the troll being home is a coin the ROM flips.
-for (let tries = 0; tries < 4 && trollFired.join(',') !== 'troll'; tries++) {
-  await sendCap(trl.st, trl.vm, 'restart')
-  await sendCap(trl.st, trl.vm, 'y')
-  await wait(140)
-  trolo.invalidate()
+let trollLookBand = ''
+let trollLookFired = []
+let trollWaitBand = ''
+let trollWaitFired = []
+// ZORK I monsters move when you do, and they HIT when you do: the route
+// carries the lamp and no sword, so the troll lands its axe on EVERY turn the
+// player stands in the room, and the killing blow can fall inside the
+// look/wait window — "The troll neatly removes your head … You have died"
+// drops the machine into Forest and both silence pins fail on the room
+// premise. Measured 3/40 walks (~7.5% per attempt); the law is sound (graze
+// lines stay silent via the `also` gate) — the coin is the ROM's, and a room
+// premise the ROM flipped is not a broken law. So the pin is ONE unified
+// retry: up to six attempts, each walking the route and then look and wait IN
+// SEQUENCE (no skipping — the steady-state silence rides the consecutive
+// turns, and the red proofs above must hold attempt-for-attempt: a dead room
+// pattern never greens the precondition, burns all six attempts, and the
+// answer pin falls while the two silence pins stand; steady flipped false
+// greens the arrival and falls the look pin). Between attempts: RESTART
+// ("Do you wish to restart? (Y is affordable)" — the y is load-bearing;
+// without it the route walks into a yes/no prompt and every command
+// misaligns, the exact trap probe p4 caught; a dead machine also sits at a
+// normal prompt, so restart reboots cleanly) + invalidate(). The loop breaks
+// when all three preconditions are green; the checks below then assert the
+// FINAL attempt's capture. Residual flake ~0.075^6 ≈ 2e-7 per nightly.
+for (let tries = 0; tries < 6; tries++) {
+  if (tries > 0) {
+    await sendCap(trl.st, trl.vm, 'restart')
+    await sendCap(trl.st, trl.vm, 'y')
+    await wait(140)
+    trolo.invalidate()
+  }
   for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
   trollArrive = await sendCap(trl.st, trl.vm, 'n')
   trollBand = trl.st.bands[trl.st.bands.length - 1]
   trollFired = trolo.prompt(trollArrive, trollBand)
+  const trollLook2 = await sendCap(trl.st, trl.vm, 'look')
+  trollLookBand = trl.st.bands[trl.st.bands.length - 1]
+  trollLookFired = trolo.prompt(trollLook2, trollLookBand)
+  const trollWait2 = await sendCap(trl.st, trl.vm, 'wait')
+  trollWaitBand = trl.st.bands[trl.st.bands.length - 1]
+  trollWaitFired = trolo.prompt(trollWait2, trollWaitBand)
+  if (shadowRoom(trollBand) === 'The Troll Room' && /nasty-looking troll/i.test(trollArrive) &&
+      trollFired.join(',') === 'troll' &&
+      shadowRoom(trollLookBand) === 'The Troll Room' && trollLookFired.length === 0 &&
+      shadowRoom(trollWaitBand) === 'The Troll Room' && trollWaitFired.length === 0) break
 }
 r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
   shadowRoom(trollBand) === 'The Troll Room' && /nasty-looking troll/i.test(trollArrive) && trollFired.join(',') === 'troll',
@@ -468,14 +489,12 @@ r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
 // load-bearing here; the silence is. (Observed once on a 105/106 run: ZORK I
 // monsters move when you do, and a mid-visit wander must not read as broken —
 // the anchor rides the ROOM, which is exactly what these pins assert.)
-const trollLook2 = await sendCap(trl.st, trl.vm, 'look')
 r.check('#4954: the breath is steady — a look in the room stays silent',
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollLook2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
-const trollWait2 = await sendCap(trl.st, trl.vm, 'wait')
+  shadowRoom(trollLookBand) === 'The Troll Room' && trollLookFired.length === 0,
+  `${JSON.stringify(trollLookBand).slice(0, 40)} / ${trollLookFired.join('+') || 'silent'}`)
 r.check("#4954: …and another turn in the troll's company is steady state — silence",
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollWait2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+  shadowRoom(trollWaitBand) === 'The Troll Room' && trollWaitFired.length === 0,
+  `${JSON.stringify(trollWaitBand).slice(0, 40)} / ${trollWaitFired.join('+') || 'silent'}`)
 // Leave and return: the anchor rides the ROOM. The Cellar band clears it, and
 // walking back into the troll's presence is a new arrival (the drip's
 // semantics). Synthetic bands, as in the #4933/#4941 siblings — the Troll Room
