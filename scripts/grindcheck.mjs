@@ -119,7 +119,7 @@ if (MUTI > -1 && !MUT) {
         'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn',
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
         'grainflat', 'grainorigin',
-        'rollflat', 'rollair', 'slipflat', 'slipair',
+        'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
         'paceflatter', 'paceblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -16523,7 +16523,7 @@ const WORDS62 = {
 
     // S1 — source & site: the SAME table pays at the crash; the flat literal is
     // gone; the save pays nothing; byte, wire, pill, voice and wreck all ride it.
-    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 10 (slice-149 re-anchor — slice 149\'s two tell meters joined the table; at this slice\'s own cut it was eight, the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (shape re-anchored by slice 148\'s bill branch — `rk > 1 ? (cut > 0 ? … — GROUND TAKES n : ×rk) : why`, the premium clause itself untouched), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.3, sweep 300→70) stands untouched; the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
+    ok('#3941 slice 147 source and site — THE CLOCK READS THE GROUND: sim.js exports BAIL_T = 1.15 once and spends it EXACTLY once as `s.bailT = BAIL_T * rk` with `const rk = lipPay(s.y)` once — the flat-era literal `s.bailT = 1.15` is gone — while the lipPay(s.y) count stands at EXACTLY 10 (slice-149 re-anchor — slice 149\'s two tell meters joined the table; at this slice\'s own cut it was eight, the slice-146 seven plus this fifth spend). The rig save stays flat: `s.bailT = RIG_SAVE_T` without a multiplier and zeroes fallRk — the kit absorbs the slam at any height. Every priced crash speaks: `fall:${s.fallRk}` once after `ev(s, \'bail\')`, state field `fallRk: 0,` once, the pill appends the premium ONLY above the floor (shape re-anchored by slice 148\'s bill branch — `rk > 1 ? (cut > 0 ? … — GROUND TAKES n : ×rk) : why`, the premium clause itself untouched), and stateOf grows ONE additive bailRisk = s.phase === \'tumble\' ? (s.fallRk || 0) : 0. The cabinet hears it: startsWith(\'fall\') parses rp clamped 0..100 and layers a sub-thud (`AC.playSweep(120, 44, 0.4 + 0.4 * rp, \'sine\', (0.1 + 0.14 * rp) * vs)`) behind `if (rp > 0)` — a plaza fall adds NOTHING and the bail voice (0.32/0.05, sweep 300→70, 0.03) stands as the supporting impact — subdued under the scrape (#5840); the clacks stretch with the flight (`wsc = 1 + (sim.fallRk || 0) / 100`, CLACK1 = WRECK_T·wsc·(1−WRECK_LAND), CLACK2 − WRECK_T2·wsc, legacy unwrapped form gone). Art stretches the choreography: wreckSettle(e, sc = 1), wreckPose hoists sc from s.fallRk with e = WRECK_T·sc − bailT (legacy `const e = WRECK_T - bailT` gone) and the bob settles across the stretched clock. Honest by construction: RUN_V stays 12 (fallRk is one additive counter, old packs read undefined → 0)',
         (simSrc147.match(/export const BAIL_T = 1\.15/g) || []).length === 1
         && (simSrc147.match(/s\.bailT = BAIL_T \* rk/g) || []).length === 1
         && !/s\.bailT = 1\.15/.test(simSrc147)
@@ -16539,7 +16539,7 @@ const WORDS62 = {
         && (cab147.match(/e\.startsWith\('fall'\)/g) || []).length === 1
         && /parseInt\(e\.slice\(5\), 10\)/.test(cab147) && /if \(rp > 0\)/.test(cab147)
         && /AC\.playSweep\(120, 44, 0\.4 \+ 0\.4 \* rp, 'sine', \(0\.1 \+ 0\.14 \* rp\) \* vs\)/.test(cab147)
-        && /AC\.playNoise\(0\.32, 0\.3 \* vs\); AC\.playSweep\(300, 70, 0\.3, 'sawtooth', 0\.14 \* vs\)/.test(cab147)
+        && /AC\.playNoise\(0\.32, 0\.05 \* vs\); AC\.playSweep\(300, 70, 0\.3, 'sawtooth', 0\.03 \* vs\)/.test(cab147)
         && /const wsc = 1 \+ \(sim\.fallRk \|\| 0\) \/ 100/.test(cab147)
         && /CLACK1 = WRECK_T \* wsc \* \(1 - WRECK_LAND\), CLACK2 = CLACK1 - WRECK_T2 \* wsc/.test(cab147)
         && !/CLACK1 = WRECK_T \* \(1 - WRECK_LAND\), CLACK2 = CLACK1 - WRECK_T2(?!\s*\* wsc)/.test(cab147)
@@ -19746,6 +19746,33 @@ const WORDS62 = {
         && n840(cabRaw840, 'if (slipLeft > 0) slipLeft = Math.max(0, slipLeft - DT)') === 1
         && n840(cabRaw840, 'rollSlip(ROLL_SLIP_T - slipLeft, slipV)') === 1
         && n840(cabRaw840, 'const slip = slipLeft > 0 ? rollSlip(') === 1)
+}
+
+// ── #5840 — THE SCRAPE LEADS THE SLAM: the tumble law at the bed's ceiling ──
+{
+    const musRaw5840 = readFileSync(new URL('../src/games/GrindCity/music.js', import.meta.url), 'utf8')
+    const musMut5840 = MUT === 'tumbleflat'
+        ? musRaw5840.replace('gain = ROLL_MAX * ROLL_TUMBLE_K * (1 - r)', () => 'gain = ROLL_MAX * 0.05 * (1 - r)')
+        : musRaw5840
+    const cabRaw5840 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabMut5840 = MUT === 'crashflat'
+        ? cabRaw5840.replace("AC.playNoise(0.32, 0.05 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.03 * vs)",
+                             "AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs)")
+        : cabRaw5840
+    const MU3 = musMut5840 === musRaw5840 ? { rollVoice, ROLL_MAX, ROLL_TOP } : await import('data:text/javascript;base64,' + Buffer.from(musMut5840).toString('base64'))
+    const GL3 = (v) => MU3.rollVoice({ speed: v.speed, air: !!v.air, grind: !!v.grind, tumble: v.tumble === undefined ? null : v.tumble, attract: !!v.attract })
+    const n5840 = (x) => cabMut5840.split(x).length - 1
+
+    ok('#5840 scrape-leads-the-slam law — the bed is the star: at the bail (recovery 0) the tumble scrape answers at the bed\'s own ceiling (the grind law caps at the same number — the slam rides at it, not at a trickle) and stays at the dull 160 Hz the fade was always shaped around; it fades monotonically to exactly zero as the rider stands',
+        GL3({ speed: ROLL_TOP, tumble: 0 }).gain === ROLL_MAX
+        && GL3({ speed: ROLL_TOP, tumble: 0 }).cut === ROLL_TUMBLE_CUT
+        && GL3({ speed: ROLL_TOP, tumble: 0 }).gain > GL3({ speed: ROLL_TOP, tumble: 0.25 }).gain
+        && GL3({ speed: ROLL_TOP, tumble: 0.25 }).gain > GL3({ speed: ROLL_TOP, tumble: 1 }).gain
+        && GL3({ speed: ROLL_TOP, tumble: 1 }).gain === 0)
+
+    ok('#5840 scrape-leads-the-slam law — the wreck is subdued to support: the bail crash noise and sweep both stand as the supporting impact (each exactly once, loud enough to be heard, clearly under the scrape the bed rides at), so the corner of the slam is the dull scrape, not the impact it once sat under',
+        n5840('AC.playNoise(0.32, 0.05 * vs)') === 1
+        && n5840('AC.playSweep(300, 70, 0.3, \'sawtooth\', 0.03 * vs)') === 1)
 }
 
 // ── #3941 slice 179 — THE PARK LETS GO: the wipe is a dissolve, not a blink ──
