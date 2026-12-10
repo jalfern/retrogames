@@ -10,6 +10,7 @@ import { botPad, makeBot, WP, WP_RAIL, WP_SPOT, WP_RIM, WP_AIR, WP_DARE } from '
 import { parkHeight, gradAt, LETTERS, RAILS, GEMS, GEM_PTS, SECRET, ROOF_Y, shadeAt, LEDGE_Y, SPOT, SPOT_PAD, railClosest, GAP, GAP_LIP, GAP_LAND, nextObjective, overVoid, AIM_AIR, SESSIONS, lettersAt, sessionTagAt, stationName, leaseCallAt, railAt, leaseMoversAt, deckWordsAt, PAINT_CANS, DROPIN_CREST, SADDLE_YAWS, SADDLE_ARCS, ARC_D, wordSeatDy, SEAT_E, SEAT_CLEAR, meshHeightAt, MESH_STEP, MESH_RANGE, tourPathAt, tourFrameAt, recapPathAt, PLATE_HW, PLATE_HH, TOUR_EDGE_TARGET, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, HALF_PLATE, TOUR_BACK, TOUR_UP, TOUR_CLEAR, TOUR_DWELL, TOUR_FLY, TOUR_TOTAL, tourFlyPoseAt, tourBreathAt, tourBreathScaleAt, tourArcSignAt, tourArcBendAt, tourArcScaleAt, tourArcPeakAt, tourArcShapeAt, TOUR_PEAK_LEN_K, tourChordSat, tourFamShare, tourLookShare, TOUR_PEAK_BEND_K, TOUR_PEAK_DWELL_K, tourWordShare, TOUR_PEAK_MIN, TOUR_PEAK_MAX, TOUR_LEN_REF, TOUR_DWELL_REF, tourBoundsOf, tourTotalOf, TOUR_ARC, TOUR_ARC_LIFT, TOUR_ARC_FLOOR, TOUR_ARC_SHARP, TOUR_ARC_PEAK, tourArcShape, TOUR_DWELL_MAX, TOUR_DWELL_ARC_K, TOUR_SET_K, TOUR_SET_MAX, TOUR_TOTAL_MAX, presentationDelta, PRES_CLAMP_MS, TOUR_STARE_MS } from '../src/games/GrindCity/park.js'
 import { BAR, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, sfxGain, KEEPER_SLOT_KEYS, buyChime, equipChime, rollVoice, rollRuns, ROLL_MAX, ROLL_TOP, ROLL_FLOOR, ROLL_CUT_LO, ROLL_CUT_HI, ROLL_AIR_K, ROLL_AIR_CUT, ROLL_GRIND_K, ROLL_GRIND_CUT, ROLL_TUMBLE_K, ROLL_TUMBLE_CUT, ROLL_ATTRACT_K, rollSlip, ROLL_SLIP_T, ROLL_SLIP_ATK } from '../src/games/GrindCity/music.js'
 import { newRecap, foldRecap, recapSummary, mergeTricks, recapText } from '../src/games/GrindCity/recap.js'
+import { PUDDLES, puddleAt, makePuddles, puddleReset, puddleTick, puddleSplash, PUDDLE_MIN_SPEED, PUDDLE_COOLDOWN_S } from '../src/games/GrindCity/puddles.js' // #3941 slice 198 — the park holds water: the law module under test
 import * as COACH from '../src/games/GrindCity/coach.js'
 import * as SHOP from '../src/games/GrindCity/shop.js'
 import { loadHabit, habitEff, habitBank, HABIT_HALF_MS, HABIT_MAX, loadDwell, dwellCredit, dwellSee, DWELL_CAP_MS, storeLost } from '../src/games/GrindCity/habit.js'
@@ -129,7 +130,8 @@ if (MUTI > -1 && !MUT) {
         'flipblind', 'flipgun', 'flipsteady',
         'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset',
         'envoff', 'envflat', 'envsplit',
-        'wearoff', 'wearbright', 'wearcrown', 'wearflat']
+        'wearoff', 'wearbright', 'wearcrown', 'wearflat',
+        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -21560,6 +21562,158 @@ const WORDS62 = {
     // solitude: the sim never hears about the paint — RUN_V and schema frozen
     ok('#3941 slice 197 presentation by construction — sim.js never mentions the field or the palettes (pins/schema/RUN_V frozen)',
         !simRaw197.includes('groundWear') && !simRaw197.includes('wearCols'))
+}
+
+// ── #3941 slice 198 — THE PARK HOLDS WATER ─────────────────────────────────
+// Three NAMED puddles at the park's true hydrological basins (slice 197's
+// honest gap: "the stain marks where water WOULD pool, not named puddles").
+// puddles.js is the law module: the basin list, the puddleAt falloff (the
+// art's vertex alpha rides it — single source), the splash gates and the
+// per-puddle cooldown on the presentation clock. art.js hugs each basin
+// floor (parkHeight + PUDDLE_LIFT, never clips — #638) with a sky-IBL
+// MeshStandardMaterial + a splash fan + a ripple pool; the cabinet feeds the
+// board's own facts under the wear feed's gate. sim.js never hears the word.
+// Mutants: pudorder sinks the water under the wear layer, pudrim kills the
+// rim falloff, pudgate drops the splash gates, pudcd drops the cooldown,
+// pudbox squares the ellipse — each must turn a pin red.
+{
+    const artRaw198 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw198 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw198 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const pudRaw198 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const artMut198 = MUT === 'pudorder'
+        ? artRaw198.replace('mesh.renderOrder = 3   // over the wear layer (2)', 'mesh.renderOrder = 0   // over the wear layer (2)')
+        : MUT === 'pudrim'
+            ? artRaw198.replace('col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)', 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, 1)')
+            : artRaw198
+    const PU198 = MUT === 'pudgate' || MUT === 'pudcd' || MUT === 'pudbox'
+        ? await import('data:text/javascript;base64,' + Buffer.from(pudRaw198
+            .replace('if (board.air || board.grind || board.manual || board.stall) return null', 'if (false) return null')
+            .replace('if (pu.cd[hit.puddle.id] > 0) return null', 'if (false) return null')
+            .replace('if (d2 > 1) continue', 'if (Math.abs(dx) > 1 || Math.abs(dz) > 1) continue')).toString('base64'))
+        : await import('../src/games/GrindCity/puddles.js')
+    const n198 = (s, x) => s.split(x).length - 1
+    // the geography law: the water heart is the basin's own low point — every
+    // footprint sample sits at or above it, the basin sits below the plaza
+    // datum, and nothing deeper hides in the neighbourhood (16-direction
+    // ring at radius + 1.5). The trench puddle rides the trench's flat floor
+    // (a rain puddle in a drained gap — equal heights are honest); the pipe
+    // and bowl sit at the bottoms of their curves.
+    let geoOk198 = true, geoLow198 = true
+    for (const p of PUDDLES) {
+        const hC = parkHeight(p.x, p.z)
+        if (hC >= -2) geoLow198 = false
+        for (let x = p.x - p.rx; x <= p.x + p.rx + 1e-9; x += 0.3) {
+            for (let z = p.z - p.rz; z <= p.z + p.rz + 1e-9; z += 0.3) {
+                const dx = (x - p.x) / p.rx, dz = (z - p.z) / p.rz
+                if (dx * dx + dz * dz > 1) continue
+                if (parkHeight(x, z) < hC - 1e-9) geoOk198 = false
+            }
+        }
+        for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2
+            if (parkHeight(p.x + Math.cos(a) * (p.rx + 1.5), p.z + Math.sin(a) * (p.rz + 1.5)) < hC - 1e-9) geoOk198 = false
+        }
+    }
+    ok('#3941 slice 198 the basins are the park\'s true lows — each water heart is the minimum of its footprint, sits below the plaza datum (< -2 m), and no 16-direction ring at radius + 1.5 hides a deeper dip',
+        geoOk198 && geoLow198)
+    // the falloff law: k = 1 at the heart, null off the ellipse (including
+    // the in-box out-of-ellipse corners — pudbox squares the ellipse and the
+    // rim stops being dry), junk answers null, and k stays in 0..1
+    const heart198 = PUDDLES.map((p) => PU198.puddleAt(p.x, p.z))
+    const offRim198 = [[8.4, 8.7], [-36.7, 1.9], [39.5, -5.3]]   // d2 > 1, |dx|,|dz| <= 1
+    let kOk198 = true
+    for (const p of PUDDLES) {
+        for (let x = p.x - p.rx; x <= p.x + p.rx + 1e-9; x += 0.35) {
+            for (let z = p.z - p.rz; z <= p.z + p.rz + 1e-9; z += 0.35) {
+                const hit = PU198.puddleAt(x, z)
+                const dx = (x - p.x) / p.rx, dz = (z - p.z) / p.rz
+                if (dx * dx + dz * dz <= 1) {
+                    if (!hit || hit.k < 0 || hit.k > 1) { kOk198 = false; break }
+                } else if (hit) { kOk198 = false; break }   // wet rim: pudbox squares the ellipse, this dies
+            }
+        }
+    }
+    ok('#3941 slice 198 the water is named, bounded and pure — k = 1 at every heart, the rim is dry (off-ellipse AND in-box corners answer null), junk answers null, k stays in 0..1 across each footprint, and the same query twice answers the same basin',
+        heart198.every((h, i) => h && h.k === 1 && h.puddle === PUDDLES[i])
+        && offRim198.every(([x, z]) => PU198.puddleAt(x, z) === null)
+        && PU198.puddleAt(NaN, 0) === null && PU198.puddleAt(Infinity, 1) === null
+        && kOk198
+        && (() => { const a = PU198.puddleAt(5, 7), b = PU198.puddleAt(5, 7); return a.puddle === b.puddle && a.k === b.k })())
+    // the splash-gate law: water throws for a playing, grounded, fast board
+    // over standing water — and ONLY then. Air, grind, manual, stall, a held
+    // phase, a slow roll and dry concrete all answer null; the cooldown holds
+    // the second throw of one crossing and puddleTick releases it; reset
+    // stands the water still.
+    const pu198 = PU198.makePuddles()
+    const board198 = (over) => ({ x: -35, z: -6, speed: 8, air: false, grind: false, manual: false, stall: false, phase: 'play', ...over })
+    const fire198 = PU198.puddleSplash(pu198, board198())
+    ok('#3941 slice 198 the splash gates hold — a playing grounded board at 8 m/s over the pipe heart throws; air, grind, manual, stall, phase, a sub-floor roll and dry concrete all answer null',
+        fire198 !== null && fire198.puddle.id === 'pipe'
+        && PU198.puddleSplash(pu198, board198({ air: true })) === null
+        && PU198.puddleSplash(pu198, board198({ grind: true })) === null
+        && PU198.puddleSplash(pu198, board198({ manual: true })) === null
+        && PU198.puddleSplash(pu198, board198({ stall: true })) === null
+        && PU198.puddleSplash(pu198, board198({ phase: 'menu' })) === null
+        && PU198.puddleSplash(pu198, board198({ speed: PU198.PUDDLE_MIN_SPEED - 0.1 })) === null
+        && PU198.puddleSplash(pu198, board198({ x: 0, z: 0 })) === null
+        && PU198.puddleSplash(pu198, null) === null)
+    ok('#3941 slice 198 one crossing throws once — the cooldown holds the second throw of the same basin, the presentation clock releases it, and a reset stands the water still',
+        PU198.puddleSplash(pu198, board198()) === null       // just fired — cooldown armed
+        && (PU198.puddleTick(pu198, PU198.PUDDLE_COOLDOWN_S), PU198.puddleSplash(pu198, board198())) !== null
+        && (PU198.puddleReset(pu198), pu198.cd.trench === 0 && pu198.cd.pipe === 0 && pu198.cd.bowl === 0))
+    // the killer law: the REAL bot line through the REAL sim under the REAL
+    // feed. Seed 7's driven line crosses the halfpipe GROUNDED at speed —
+    // the pipe MUST throw. The K1 kicker launches the line OVER the trench
+    // (airborne the whole crossing — the negative control is the park's own
+    // geography), and the bowl is never reached. The line runs to its natural
+    // end (it wins at ~1035 ticks — the floor is 900, and the done/phase pin
+    // rules out the 8000 cap). A gate that leaks (pudgate) or a cooldown that
+    // leaks (pudcd) turns this red.
+    {
+        const s198 = makeGame(7, 'run')
+        s198.phase = 'play'
+        const bot198 = makeBot()
+        const counts198 = { trench: 0, pipe: 0, bowl: 0 }
+        let ticks198 = 0
+        while (s198.phase === 'play' && !s198.done && ticks198 < 8000) {
+            step(s198, botPad(stateOf(s198), bot198))
+            ticks198++
+            const hit198 = PU198.puddleSplash(pu198, { x: s198.x, z: s198.z, speed: s198.speed, air: !!s198.air, grind: !!s198.grind, manual: !!s198.manual, stall: !!s198.stall, phase: s198.phase })
+            if (hit198) counts198[hit198.puddle.id] += 1
+            PU198.puddleTick(pu198, dt)
+        }
+        ok(`#3941 slice 198 the driven line really holds water — seed 7's bot crosses the halfpipe grounded and fast (pipe throws ${counts198.pipe}×), stays AIRBORNE over the trench (the K1 kicker's own gap: ${counts198.trench} throws) and never reaches the bowl (${counts198.bowl})`,
+            ticks198 >= 900 && (s198.done || s198.phase !== 'play') && counts198.pipe >= 1 && counts198.trench === 0 && counts198.bowl === 0,
+            `ticks=${ticks198} pipe=${counts198.pipe} trench=${counts198.trench} bowl=${counts198.bowl}`)
+    }
+    // the art wire: the meshes hug the basin floors, the vertex alpha IS the
+    // law's k, the material is the sky-IBL Standard (wet sheen, not decal),
+    // the water rides over the wear layer, and the splash/ripple writers exist
+    ok('#3941 slice 198 the art wire — art.js single-sources the basins, hugs parkHeight + PUDDLE_LIFT, rides puddleAt\'s own k into the vertex alpha, ships a roughness-0.14 MeshStandardMaterial (the sky IBL sheen) at renderOrder 3, and throws through splash() + buildRipples()',
+        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js'") === 1
+        && n198(artMut198, 'export function buildPuddles(scene)') === 1
+        && n198(artMut198, 'pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)') === 1
+        && n198(artMut198, 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)') === 1
+        && n198(artMut198, 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })') === 1
+        && n198(artMut198, 'mesh.renderOrder = 3   // over the wear layer (2) — water sits on the stained concrete') === 1
+        && n198(artMut198, 'export function splash(p, x, y, z, dirX, dirZ, power)') === 1
+        && n198(artMut198, 'const WATER_DROP = new THREE.Color(0x9fc4d8)') === 1
+        && n198(artMut198, 'export function buildRipples(scene)') === 1)
+    // the cabinet wire: the feed rides the wear feed's gate, the cooldowns
+    // ride the world clock, every reset stands the water still, and the DEV
+    // knob + probe sign the A/B leg
+    ok('#3941 slice 198 the cabinet wire — index.jsx single-sources the law module, feeds the board\'s own facts under the play-screen gate, ticks the cooldowns on worldDt84, resets with the slates at all three line changes, and ships the puddles knob + puddleProbe',
+        n198(cabRaw198, "import { makePuddles, puddleReset, puddleTick, puddleSplash } from './puddles.js'") === 1
+        && n198(cabRaw198, 'const hit198 = puddleSplash(puddles, { x: sim.x, z: sim.z, speed: sim.speed, air: !!sim.air, grind: !!sim.grind, manual: !!sim.manual, stall: !!sim.stall, phase: sim.phase })') === 1
+        && n198(cabRaw198, 'puddleCounts198[hit198.puddle.id] += 1') === 1
+        && n198(cabRaw198, 'puddleTick(puddles, worldDt84); ripples.step(worldDt84)') === 1
+        && n198(cabRaw198, 'wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)') === 3
+        && n198(cabRaw198, 'puddles: (on) => { puddleGroup.visible = !!on }') === 1
+        && n198(cabRaw198, 'puddleProbe: () => ({ ...puddleCounts198, cd: { ...puddles.cd } })') === 1)
+    // solitude: the sim never hears the word — RUN_V and schema frozen
+    ok('#3941 slice 198 presentation by construction — sim.js never mentions the puddles (pins/schema/RUN_V frozen)',
+        !simRaw198.includes('puddle') && !simRaw198.includes('Puddle'))
 }
 
 if (MUT) {
