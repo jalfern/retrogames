@@ -198,14 +198,14 @@ export function drawFire(ctx, g, t) {
         // cell flickers; charred bed under the feet, white-hot heart at the
         // base. Starving fuel shrinks the bed toward the joists (gap 5).
         const bh = Math.max(2, 5 - sag)
-        const hs = [7 + f, 17 - sag + ((f + 2) % 3), 6 + ((f + 1) % 3)]
+        const hs = [8 + f, 18 - sag + ((f + 2) % 3), 7 + ((f + 1) % 3)]
         const xs = [px + 2 + (f === 1 ? 1 : 0), px + 6, px + 10 - (f === 2 ? 1 : 0)]
         ctx.fillStyle = pal.mid
         for (let k = 0; k < 3; k++) ctx.fillRect(xs[k], py + 15 - Math.max(3, hs[k]), 4, Math.max(3, hs[k]))
         ctx.fillStyle = pal.base
         ctx.fillRect(px + 1, py + 16 - bh, T - 2, bh)
         ctx.fillStyle = pal.core
-        ctx.fillRect(px + 5, py + 10 - sag, 6, 5)
+        ctx.fillRect(px + 4, py + 9 - sag, 8, 6)
         ctx.fillRect(xs[1] + 1, py + 15 - Math.max(3, hs[1]), 2, 3) // core tip on the tall tongue
         if (warn) {
             ctx.fillStyle = COLLAPSE_CRACK
@@ -251,8 +251,10 @@ export function drawFx(ctx, g, t) {
 
 // --- smoke: the wind, drawn (#1411) -------------------------------------------
 // Tile haze from the sim's advected field, jittered per frame so the plume
-// reads as moving even between drift ticks. Sits under the darkness pass so
-// lights still punch through it; fire glow (drawn last) bleeds over both.
+// reads as moving even between drift ticks. Lives above the darkness pass but
+// its per-tile alpha is scaled by lightAt(), so a tile the light already
+// punches through stays clear — the haze never paints over its own source;
+// the fire glow (drawn last) bleeds over both.
 
 export function drawSmoke(ctx, g) {
     const t = (g.tick >> 2) & 1023
@@ -260,10 +262,16 @@ export function drawSmoke(ctx, g) {
         for (let x = 0; x < W; x++) {
             const s = g.smoke[y * W + x]
             if (s <= 0.04) continue
+            // The same lightAt() law the darkness pass and the sim use: a tile
+            // the light punches through stays clear — the haze never paints
+            // over its own source. (Previously the haze sat under the
+            // 0.62-black quad at ~0.48 alpha — net ~0.18 grey on the floor.)
+            const l = lightAt(g, x, y, 0)
+            if (l >= 0.86) continue
             const jx = ((hash(x, y, t) - 0.5) * 6) | 0
             const jy = ((hash(y, x, t ^ 0x5a) - 0.5) * 6) | 0
-            ctx.globalAlpha = Math.min(0.5, s * 0.48)
-            ctx.fillStyle = s > 0.55 ? '#8f8883' : '#6e6a66'
+            ctx.globalAlpha = Math.min(0.66, s * 0.66) * (1 - Math.min(1, l * 0.9))
+            ctx.fillStyle = s > 0.55 ? '#a2958a' : '#7d746d'
             ctx.fillRect(x * T + jx, y * T + jy, T, T)
         }
     }
@@ -288,18 +296,24 @@ export function drawDarkness(ctx, g) {
         }
     }
     ctx.globalAlpha = 1
-    // warm glow behind the dark so fires bleed through smoke; radius 58 so
-    // the pool a fire casts on the floor it burns on actually reads (#5727)
+}
+
+// --- fire glow: the source light, drawn last (#5727) ----------------------------
+// Warm pools over both the darkness and the smoke plume, so the fire bleeds
+// through the murk it makes. radius 46 so the pool a fire casts on the floor it
+// burns on reads as a flame, not a lamp.
+
+export function drawFireGlow(ctx, g) {
     for (let i = 0; i < W * H; i++) {
         const c = g.cell[i]
         if (!c || !c.burning) continue
         const cx = (i % W) * T + 8; const cy = ((i / W) | 0) * T + 8
-        const grd = ctx.createRadialGradient(cx, cy, 2, cx, cy, 58)
-        grd.addColorStop(0, 'rgba(255,150,45,0.5)')
-        grd.addColorStop(0.45, 'rgba(255,120,30,0.28)')
+        const grd = ctx.createRadialGradient(cx, cy, 1, cx, cy, 46)
+        grd.addColorStop(0, 'rgba(255,160,55,0.75)')
+        grd.addColorStop(0.4, 'rgba(255,125,35,0.34)')
         grd.addColorStop(1, 'rgba(255,110,30,0)')
         ctx.fillStyle = grd
-        ctx.beginPath(); ctx.arc(cx, cy, 58, 0, 7); ctx.fill()
+        ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill()
     }
 }
 
