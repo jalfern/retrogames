@@ -22,7 +22,7 @@ import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepB
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
-import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, freshShop, loadShop, packShop, bankGems, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
+import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
 
 // #4115 item 2 — the talking clerk's cadence (module scope so keeperSay's
@@ -2019,6 +2019,13 @@ const GrindCityGame = () => {
             const gb = bankGems(shop, pendingResult.gems + flowGiftN)
             if (gb.added > 0) { shop = gb.shop; persistShop(); setShopV({ ...shop }) }
             pendingResult.gemBank = gb.added
+            // #3941 slice 190 — THE WALLET TELLS: the cap stops eating in
+            // silence. gemLost is the honest difference between what this run
+            // asked to bank (gems + gift, the SAME number bankGems just read)
+            // and what landed — the card names it, and a loss > 0 is exactly
+            // "the till ended at the cap", so the line's "SHOP FULL" is true
+            // by construction. The cap law itself (999) is untouched.
+            pendingResult.gemLost = capLoss(pendingResult.gems + flowGiftN, gb.added)
             // #3941 slice 6 — race card: rival facts as of the tick the run
             // ended (its score freezes when its own line finishes — both numbers
             // are what the chip showed, read = commit #3233).
@@ -4498,6 +4505,18 @@ const GrindCityGame = () => {
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
+                // #3941 slice 190 — DEV wallet setter: browser legs force the
+                // till near the cap (or back to room) to prove the card tells
+                // the truncation truth in both directions. Clamped to the
+                // law's own ceiling and persisted like every wallet move —
+                // the hook rides the same shop the checkEnd reads, never a
+                // second store.
+                setWallet: (n) => {
+                    const v = Number.isFinite(n) ? Math.max(0, Math.min(WALLET_CAP, Math.floor(n))) : 0
+                    shop = { ...shop, wallet: v }
+                    persistShop()
+                    setShopV({ ...shop })
+                },
                 // #3941 slice 170 — WEAR probe: the session's slate at a
                 // glance (painted vertex count + max alpha), so a browser leg
                 // can prove the park remembers the run — and wipes clean.
@@ -5522,6 +5541,12 @@ const GrindCityGame = () => {
                             {/* #3941 slice 16 — the banked truth: what this run added
                                 to the wallet, and what the wallet now holds. */}
                             {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}
+                            {/* #3941 slice 190 — THE WALLET TELLS: what the 999 cap
+                                ate. Shown whenever the cap took something — a full
+                                till (gemBank 0) gets the line the bank line could
+                                never carry. Loss > 0 ⟺ the till ended AT the cap,
+                                so "SHOP FULL" is the truth, not a metaphor. */}
+                            {result.gemLost > 0 && <div data-q="gem-lost" className="font-black text-[#ff4d4d]">SHOP FULL — {result.gemLost} ◆ LOST</div>}
                             {/* #3941 slice 187 — THE FLOW PAYS: the peak flow tier's
                                 gem gift, the gauge turned gift. The tier wears the
                                 chip's own colour (REDLINE red, HOT orange, WARM gold). */}
