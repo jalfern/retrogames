@@ -48,6 +48,13 @@ const HAIRS = ['#2c2622', '#5a3b1e', '#8d1f1f', '#b3b6bd', '#1e1e28']
 // inherits the descriptor, grey only in color) land on the SAME shadow, and
 // the byte-identity doctrine stands. 26/255 steps keep the grey cut readable.
 const HAIR_SHADOW = HAIRS.map((h) => '#' + [1, 3, 5].map((i) => Math.max(0, parseInt(h.slice(i, i + 2), 16) - 26).toString(16).padStart(2, '0')).join(''))
+// #6024 SHADE TABLE — one step further down than the hair shadow: the skin's
+// own dark tone, for the lit-volume crescent the face now carries.
+const SKIN_SHADE = SKINS.map((s) => '#' + [1, 3, 5].map((i) => Math.max(0, parseInt(s.slice(i, i + 2), 16) - 38).toString(16).padStart(2, '0')).join(''))
+// #6024 WEAVE — one fixed speckle table for the shirt cloth (module-load
+// constant, so every render — counter, photo, mugshot, crowd — carries the
+// same cloth and the byte-identity probes stay byte-identical).
+const GRAIN = (() => { const g = []; let s = 0x2f6a; for (let i = 0; i < 56; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; g.push(2 + (s >>> 7) % 106, 94 + ((s >>> 3) % 26)) } return g })()
 const SHIRTS = ['#39466e', '#6e4b7a', '#4b7a5e', '#7a634b']
 // #1989 ONE-OFF CROWD inks — headwear and marks of a life, each its own exact
 // color so papersplay can count them as pixels. Chosen clear of every counted
@@ -473,10 +480,35 @@ const PapersPleaseMinGame = () => {
             }
             c.fillStyle = SKINS[f.skin]
             c.beginPath(); c.ellipse(x + P(55), y + P(52), P(f.narrow ? 27 : 34), P(40), 0, 0, Math.PI * 2); c.fill()
+            // #6024 SHADE TABLE — the head is a lit volume, not a flat oval:
+            // the booth halo sits above the portrait, so light falls from
+            // above and a shade crescent rides the inner lower-right rim
+            // while the chin casts one band of shadow onto the collar.
+            // Painted BEFORE ears, hair, features and marks, so every
+            // exact-hex window the prover counts (castPix's marks, the ear
+            // columns, portraitPix's sclera whites) repaints over it — the
+            // ink the gates read is the ink it always read.
+            c.save()
+            c.beginPath(); c.ellipse(x + P(55), y + P(52), P(f.narrow ? 27 : 34), P(40), 0, 0, Math.PI * 2); c.clip()
+            c.fillStyle = SKIN_SHADE[f.skin]
+            c.fillRect(x, y, P(110), P(92))
+            c.fillStyle = SKINS[f.skin]
+            c.beginPath(); c.ellipse(x + P(53), y + P(47), P(f.narrow ? 27 : 34), P(40), 0, 0, Math.PI * 2); c.fill()
+            c.restore()
+            c.fillStyle = SHIRT_DARK
+            c.fillRect(x + P(42), y + P(92), P(26), P(3))
+            // #6024 WEAVE — the seeded cloth speckle, same fixed table on
+            // every render; decor, never compared.
+            c.fillStyle = SHIRT_DARK
+            for (let i = 0; i < GRAIN.length; i += 2) c.fillRect(x + P(GRAIN[i]), y + P(GRAIN[i + 1]), 1, 1)
             // #1972 ears, painted BEFORE the hair so a sideburn cut buries
             // them the way the original's sprite does. Decor — never compared.
             // #1979: a regular with the `ear` mark grows them taller — one of
             // the four signature marks, decor by the doctrine of the nose.
+            // The ears inherit the SKIN fill (the gates count them as skin
+            // ink), so restate it — the shade/grain pass above leaves a
+            // shirt tone current.
+            c.fillStyle = SKINS[f.skin]
             const rx = P(f.narrow ? 27 : 34)
             const ey = f.mark === 'ear' ? P(40) : P(44), eh = f.mark === 'ear' ? P(ms ? 22 : 18) : P(10)
             c.fillRect(x + P(55) - rx - P(4), y + ey, P(5), eh); c.fillRect(x + P(55) + rx - P(1), y + ey, P(5), eh)
@@ -514,6 +546,10 @@ const PapersPleaseMinGame = () => {
             }
             c.fillStyle = HAIR_SHADOW[f.hairC]
             c.fillRect(x + P(20), y + P(hb - 3), P(70), P(3))
+            // #6024 STRANDS — a comb through the block: three 1px shadow
+            // strands that stop at row 28, above the wrinkle window's row
+            // 29, so the compared mark ink repaints over them untouched.
+            for (const sx of [32, 47, 63]) c.fillRect(x + P(sx), y + P(9), 1, P(Math.min(hb - 5, 20)))
             // #1989 HEADWEAR — the original's crowd wears its weather. Hats
             // cover the crown but never the whole head: the hairline stays
             // visible under the brim and past its edge (so a grey-haired
