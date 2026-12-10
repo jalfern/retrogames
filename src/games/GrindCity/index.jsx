@@ -342,6 +342,11 @@ const GrindCityGame = () => {
     // long-gone socks never fakes a fresh sale.
     const [soldFlash, setSoldFlash] = useState(false)
     const soldFlashTimer = useRef(0)
+    // #3941 slice 191 — THE SOCKS TELL: how many gems the cap ate on THIS
+    // shop visit's sock sale (0 = the truncation never happened). Presentation
+    // only, like soldFlash: the shop is the property, this is its voice —
+    // set on the sale tick, reset when the customer leaves the till.
+    const [sockLost, setSockLost] = useState(0)
     // #3941 slice 18 — the keeper's current line (session-only: speech is not
     // property, nothing about it crosses the store boundary).
     const [keeperLine, setKeeperLine] = useState(null)
@@ -766,7 +771,7 @@ const GrindCityGame = () => {
             audioController.playTone(520, 0.05, 'square', 0.04)   // door chime
             say(keeperGreet(shop, shopVisits))
         }
-        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk(); clearTimeout(soldFlashTimer.current); setSoldFlash(false) }   // the clerk stops mid-syllable when the customer leaves
+        const closeShop = () => { shopOpenRef.current = false; setShopOpen(false); clearTalk(); clearTimeout(soldFlashTimer.current); setSoldFlash(false); setSockLost(0) }   // the clerk stops mid-syllable when the customer leaves
         // Buying paints the live rig the tick it's paid for — the shop joy is
         // wearing it out the door. The buy-back badge earns its own jingle.
         const doBuy = (id) => {
@@ -818,11 +823,12 @@ const GrindCityGame = () => {
             setShopV({ ...shop })
             applyWear(rig, wornSet(shop))
             setSoldFlash(true)   // #4173 — the row deflates the tick the money lands
+            setSockLost(r.lost)  // #3941 slice 191 — the truncation's voice rides the sale itself
             clearTimeout(soldFlashTimer.current)
             soldFlashTimer.current = setTimeout(() => setSoldFlash(false), 600)
             audioController.playTone(440, 0.05, 'square', 0.05)
             audioController.playTone(660, 0.08, 'square', 0.05, 0.06)
-            say(keeperSell(), 'skate')
+            say(keeperSell(r), 'skate')   // #3941 slice 191 — the keeper never claims gems the till did not hand over
         }
         hud.shopFn.current = { open: openShop, close: closeShop, buy: doBuy, equip: doEquip, sell: doSell }
         // #3941 slice 13: the attract demo — which beats the riding bot has
@@ -5736,6 +5742,12 @@ const GrindCityGame = () => {
                             </div>
                         ))}
                     </div>
+                    {/* #3941 slice 191 — THE SOCKS TELL: the cap's voice in the shop.
+                        While the customer stands at the till, the line says what the
+                        truncation ate — "TILL", not "SHOP": you are inside the shop,
+                        and the till is the register, the game's own word for it. The
+                        red is slice 190's loss red; the line leaves when they do. */}
+                    {sockLost > 0 && <div data-q="sock-lost" className="mt-3 max-w-[92vw] text-center text-[11px] font-black italic tracking-[0.16em] text-[#ff4d4d]">TILL FULL — {sockLost} ◆ LOST</div>}
                     {shopV.buyback && <div data-q="buyback" className="mt-3 max-w-[92vw] animate-pulse text-center text-[11px] font-black italic tracking-[0.16em] text-[#ffd700] drop-shadow-[0_0_10px_rgba(255,215,0,.5)]">◆ YOU BOUGHT BACK THE GAME ◆ THANKS FOR KEEPING THE PLAZA ALIVE</div>}
                     <div data-q="shop-exit" className="mt-4 text-[10px] font-bold tracking-[0.3em] text-white/50 animate-pulse">ESC / TAP OUT — BACK TO THE PLAZA</div>
                 </div>

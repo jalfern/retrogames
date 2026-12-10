@@ -4054,6 +4054,109 @@ import { capLoss } from '../src/games/GrindCity/shop.js'
         !/\bgemLost\b|\bcapLoss\b/.test(simRawL))
 }
 
+// ── the socks tell (#3941 slice 191): the cap stops eating the genesis gag ──
+// Slice 190 gave truncation at bank time a voice and left the standing gap in
+// its own README: `sellSocks` carries the SAME silent-truncation shape —
+// `added = min(SOCKS_PRICE, CAP − wallet)`, a wallet with ONE gem of room
+// sells the socks FOREVER and eats the rest quietly, while the keeper still
+// claims "2 gems for the socks you slept in." This slice closes it with the
+// same shape: the existing pure capLoss rides the sale (`lost: capLoss(
+// SOCKS_PRICE, added)` — added + lost === SOCKS_PRICE by construction, and a
+// loss > 0 happens exactly when the till ended AT the cap), the keeper's
+// bubble tells the truncation truth, and the shop card names it ("TILL FULL —
+// N ◆ LOST", slice 190's loss red) while the customer stands at the till. The
+// economy's shape is untouched: the sale still happens at one gem of room,
+// WALLET_CAP stays 999, SOCKS_PRICE stays 2, the refusal path is unchanged;
+// sim.js stays FROZEN, RUN_V stays 12.
+{
+    // shop.js is import-free, so the pure mutant rides a data URL as-is:
+    // MUT=sockloss makes the sale eat the voice (lost: 0 — the composition
+    // law below sees red). The law runs against the module under test, the
+    // same way the bank laws run against bankGems.
+    const shopRawS = readFileSync(new URL('../src/games/GrindCity/shop.js', import.meta.url), 'utf8')
+    const shopMutS = MUT === 'sockloss' ? shopRawS.replace('lost: capLoss(SOCKS_PRICE, added)', 'lost: 0') : shopRawS
+    const SS = shopMutS === shopRawS ? SHOP : await import('data:text/javascript;base64,' + Buffer.from(shopMutS).toString('base64'))
+
+    // The sale tells — every wallet from empty to full composes: what landed
+    // + what the cap ate IS the price. The near-cap sale is the one the README
+    // called out (room for exactly 1 → 1 banks, 1 lost, socks still gone,
+    // till at the cap); a full till still says no; a full-price landing
+    // reports no loss.
+    ok('#3941 sellSocks tells: added + lost === SOCKS_PRICE for every wallet empty→full — room for 2 banks 2 and loses nothing, room for 1 banks 1 and loses 1 (the standing gap, spoken), no room says no',
+        (() => {
+            for (let w = 0; w <= SS.WALLET_CAP; w++) {
+                const r = SS.sellSocks({ ...SS.freshShop(), wallet: w })
+                if (w === SS.WALLET_CAP) { if (r !== null) return false }
+                else if (!r || r.added + r.lost !== SS.SOCKS_PRICE) return false
+            }
+            const near = SS.sellSocks({ ...SS.freshShop(), wallet: SS.WALLET_CAP - 1 })
+            const room = SS.sellSocks(SS.freshShop())
+            return !!near && near.added === 1 && near.lost === 1 && near.shop.wallet === SS.WALLET_CAP && near.shop.socks === false
+                && !!room && room.added === 2 && room.lost === 0 && room.shop.wallet === 2
+        })())
+
+    // Purity + the economy's own anchors: the sale never writes the shop it
+    // was handed, answers the same forever, the cap and price laws stand
+    // (999 / 2 — this slice gives truncation a voice, not a raise), and the
+    // min line the socksell mutant stands on is byte-identical.
+    ok('#3941 sellSocks: pure — the shop it reads is untouched, the same answer forever, WALLET_CAP stays 999, SOCKS_PRICE stays 2, and the cap law is still min(SOCKS_PRICE, CAP − wallet)',
+        (() => {
+            const s = { ...SS.freshShop(), wallet: SS.WALLET_CAP - 1 }
+            const snap = JSON.stringify(s)
+            const a = SS.sellSocks(s), b = SS.sellSocks(s)
+            return JSON.stringify(s) === snap && !!a && !!b && a.added === b.added && a.lost === b.lost
+                && SS.WALLET_CAP === 999 && SS.SOCKS_PRICE === 2
+                && /Math\.min\(SOCKS_PRICE, WALLET_CAP - shop\.wallet\)/.test(shopRawS)
+        })())
+
+    // The keeper tells the truncation truth — the bubble never claims gems the
+    // till did not hand over: the full sale still quotes the price (the
+    // classic joke, byte-identical), the capped sale names the gem that landed
+    // AND the gem the cap ate, one id, both inside the 64-char bubble budget.
+    // keeper.js leans on shop.js, so the mutant (MUT=socklie — the truth
+    // branch drops, the capped sale speaks the classic LIE) rides a data URL
+    // re-pointed at the real store module, the keepgreet pattern.
+    const shopUrlS = new URL('../src/games/GrindCity/shop.js', import.meta.url).href
+    const KEEP0 = await import('../src/games/GrindCity/keeper.js')
+    const keepRawS = readFileSync(new URL('../src/games/GrindCity/keeper.js', import.meta.url), 'utf8')
+    const keepMutS = MUT === 'socklie' ? keepRawS.replace('r.lost > 0', 'false') : keepRawS
+    const keepDataS = (src) => 'data:text/javascript;base64,' + Buffer.from(src.replace("from './shop.js'", `from '${shopUrlS}'`)).toString('base64')
+    const KS = keepMutS === keepRawS ? KEEP0 : await import(keepDataS(keepMutS))
+    const fullS = KS.keeperSell()
+    const cappedS = KS.keeperSell({ added: 1, lost: 1 })
+    ok('#3941 the keeper tells the truncation truth: the full sale quotes the till\'s own price, the capped sale names the gem that landed AND the gem the cap ate — never the full price — one id, both inside the 64-char bubble budget',
+        fullS.id === 'sell-socks' && fullS.text.includes(String(SHOP.SOCKS_PRICE)) && fullS.text.length <= 64
+        && cappedS.id === 'sell-socks' && cappedS.mood === 'happy'
+        && cappedS.text.includes('1 gem') && cappedS.text.includes('1 ◆ lost')
+        && !cappedS.text.includes(`${SHOP.SOCKS_PRICE} gems`)
+        && cappedS.text.length <= 64
+        && KS.keeperSell({ added: SHOP.SOCKS_PRICE, lost: 0 }).text === fullS.text)
+
+    // Cabinet wiring: the sale's own loss rides into the shop's voice — doSell
+    // sets sockLost off r.lost (the SAME number the keeper reads), the card
+    // names the loss in slice 190's red while the customer stands at the till,
+    // closeShop retires the line, and the sim never learns the vocabulary.
+    // MUT=sockwire severs the assignment, MUT=sockcard drops the card line
+    // (both see red here; the pure laws above stay green — the legs prove the
+    // WIRING, the laws prove the LAW, both layers fail).
+    const simRawS = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawS = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabS = MUT === 'sockwire'
+        ? cabRawS.replace('setSockLost(r.lost)', 'setSockLost(0)')
+        : MUT === 'sockcard'
+            ? cabRawS.replace(/\{sockLost > 0 && <div data-q="sock-lost"[^\n]*<\/div>\}/, '')
+            : cabRawS
+    ok('#3941 socks-tell wiring: doSell rides r.lost off the sale itself · the card names the loss in the loss red · closeShop retires the line · say(keeperSell(r)) carries the same truth · the sim never learns the loss · RUN_V stays 12',
+        RUN_V === 12 &&
+        /setSockLost\(r\.lost\)/.test(cabS) &&
+        /\{sockLost > 0 && <div data-q="sock-lost"/.test(cabS) &&
+        /TILL FULL — \{sockLost\} ◆ LOST/.test(cabS) &&
+        /text-\[#ff4d4d\]">TILL FULL/.test(cabS) &&
+        /setSoldFlash\(false\); setSockLost\(0\)/.test(cabS) &&
+        /say\(keeperSell\(r\), 'skate'\)/.test(cabS) &&
+        !/\bsockLost\b|\bcapLoss\b/.test(simRawS))
+}
+
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
 // Six rungs on ONE plaza (slice 168 crowned three → six): stage 0 is the
 // pre-slice-7 game byte-for-byte
@@ -4749,7 +4852,7 @@ import { capLoss } from '../src/games/GrindCity/shop.js'
             /say\(keeperGreet\(shop, shopVisits\)\)/.test(cab18) && /shopVisits \+= 1/.test(cab18)
             && /say\(keeperBuy\(id, flip, fit\), slotOf\(id\)\?\.key\)/.test(cab18) && /const flip = shop\.buyback && !was/.test(cab18)
             && /const fit = !dressedWas && fullyDressed\(shop\)/.test(cab18) && /const dressedWas = fullyDressed\(shop\)/.test(cab18)
-            && /say\(keeperEquip\(id\), slotOf\(id\)\?\.key\)/.test(cab18) && /say\(keeperSell\(\), 'skate'\)/.test(cab18)
+            && /say\(keeperEquip\(id\), slotOf\(id\)\?\.key\)/.test(cab18) && /say\(keeperSell\(r\), 'skate'\)/.test(cab18)
             && (cab18.match(/say\(keeperRefuse\(shop, /g) || []).length === 2
             && /const say = \(line, slotKey\) => keeperSay\(line, slotKey\)/.test(cab18) && /keeperRef\.current = line/.test(cab18)
             && /setKeeperLine\(line\)/.test(cab18) && /audioController\.playTone\(f,/.test(cab18))   // #4115: the talking moved into keeperSay (type + blips + flap); #4121 adds the shelf key; the law pins the wiring, not the old one-liner
@@ -4934,7 +5037,7 @@ import { capLoss } from '../src/games/GrindCity/shop.js'
             && /say\(keeperRefuse\(shop, id\), slotOf\(id\)\?\.key\)/.test(cabR2)
             && /say\(keeperBuy\(id, flip, fit\), slotOf\(id\)\?\.key\)/.test(cabR2)
             && /say\(keeperEquip\(id\), slotOf\(id\)\?\.key\)/.test(cabR2)
-            && /say\(keeperSell\(\), 'skate'\)/.test(cabR2) && /say\(keeperRefuse\(shop, 'socks'\), 'skate'\)/.test(cabR2)
+            && /say\(keeperSell\(r\), 'skate'\)/.test(cabR2) && /say\(keeperRefuse\(shop, 'socks'\), 'skate'\)/.test(cabR2)
             && !/say\(keeperGreet\(shop, shopVisits\), /.test(cabR2))
         ok('the shelf shows its gear (#4121): one GearIcon per row at 24px, tagged with the gear id, painted from the catalog fields themselves — deck plank + tape + wheels (+ glow rim), helm dome colour, pad blocks by kit (bare stays outlined), skate boot over its sole — no second palette anywhere',
             /const GearIcon = \(\{ slotKey, g, dim \}\) =>/.test(cabR2)
