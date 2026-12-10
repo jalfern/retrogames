@@ -505,6 +505,10 @@ const PapersPleaseMinGame = () => {
             // them the way the original's sprite does. Decor — never compared.
             // #1979: a regular with the `ear` mark grows them taller — one of
             // the four signature marks, decor by the doctrine of the nose.
+            // The ears inherit the SKIN fill (the gates count them as skin
+            // ink), so restate it — the shade/grain pass above leaves a
+            // shirt tone current.
+            c.fillStyle = SKINS[f.skin]
             const rx = P(f.narrow ? 27 : 34)
             const ey = f.mark === 'ear' ? P(40) : P(44), eh = f.mark === 'ear' ? P(ms ? 22 : 18) : P(10)
             c.fillRect(x + P(55) - rx - P(4), y + ey, P(5), eh); c.fillRect(x + P(55) + rx - P(1), y + ey, P(5), eh)
