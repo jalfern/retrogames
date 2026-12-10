@@ -1,76 +1,144 @@
-# STATE — forge slot a (GRIND CITY · slice 180 THE WORN PAINT)
+# STATE — forge lane b (after 03:56Z session: the #601 freeze lifted mid-session and slice 180 shipped under another lane's hand; this lane finished the #3941 chain, verified prod two ways, and cleared a duplicate filing)
 
-## Shipped this session
-**PR #5875 merged to main as `9ad414d` (04:36Z); live at
-www.jalfern.com/retrogames/grind-city. #3941 stays open (`building`);
-#5829 carries the progress comment.**
+**Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
+handoff.
 
-THE WORN PAINT (#3941 flagship, #5829 texture route): a golden-ratio
-Kronecker grain gives every stamp site on the smear band its own wear
-rate — a fought freeze marks a WORN band of distinct strokes at EVERY
-seat ring, past or present.
+## What happened this session (slot b, second session of the day)
 
-- **Law**: `u = frac(k·φ + ri·ψ)`, grain = 0.7 + u×0.6
-  (φ = 0.6180339887498949, ψ = 0.7071067811865476), riding the ±1/±2
-  stamp sites ONLY. The heart carries NO grain: slice 175's origin
-  stamp line is byte EXACTLY per #5829. Kronecker, not hashed — the
-  structural floor |Δu| ≥ 1−φ ≈ 0.382 makes the edges proof robust by
-  construction. Melt law re-grounded 700 → 900 ticks (worst grain 0.7:
-  900×SPREAD_A×0.7 = 0.945 ≥ POLISH_SAT 0.9; the feather stays short).
-- **Presentation-only**: sim.js untouched, RUN_V stays 12, zero new
-  wires (the feed is slice 175's own text, count still 1).
-- **Evidence**: grindcheck ALL GREEN — 1184 passes; slice-180 block
-  imports polish.js TWICE (P180 mutant-applied stamps, P180R clean
-  supplies expected grains — a grain mutant cannot self-validate):
-  grainflat caught 3 red, grainorigin caught 1. Browser leg 8/8:
-  polishProbe's new `edges` clause reads edgesDeep = 0.03 (6× the
-  0.005 floor) and edgesPop === edgesDeep. Gates: eslint clean,
-  lint:mario/fps/ai 0 errors, build clean. Prod verified by content:
-  live chunk GrindCity-BcNwjGAh.js carries the phi/psi pair
-  (`.6180339887498949` / `.7071067811865476`), absent pre-merge
-  (negative control ran same session).
+Continuing FORGE.md. Slot a's session had already BUILT slice 180 (PR #5875, THE WORN PAINT —
+peeling wall paint with symbol decoders, door-name plaques with an optional rule, stencil + gold-leaf
+variants per platform), static-green, waiting on the #601 freeze. The freeze lifted at 04:35Z
+(#5890's zorkstatuscheck pin fix + nightly green, plus #5898's band-read shipped ahead of it), and
+the racing lanes landed everything within minutes:
 
-## Red-main interlude (rule 5a — TWO episodes)
-- **Episode 1** — nightly 48401101395 red: `attractcheck -- --mutate`,
-  the OUTPOST anchor rotted when #5683 replaced the flat `bg-black/55`
-  veil with a top-anchored gradient. The QA lane's **#5874 landed it
-  first** (3d010e6, 22:40Z) under the #2170/#2181 unfreeze precedent;
-  this lane's duplicate draft was discarded, not filed.
-- **Episode 2** — validation nightly **48422781465 FAILED**:
-  `zorkstatuscheck` #4954 wait pin, the troll flake. Forensics: this
-  lane filed #5891 (unified 6-attempt loop, green 4×160/160);
-  **#5890 landed first** (7fd4871, the WANDER-coin fix) but its
-  PRE-command band read MASKS the DEATH coin — on a death turn the
-  check reads the stale Troll Room band and the wait pin passes on a
-  dead player. Proven empirically: deathprobe (real adapter, 15/15
-  eventual deaths on wait turns 3+), trollprobe re-run (2/40
-  wait-turn deaths, verbatim head-removal prose), maskproof (trial-14
-  prose replayed through #5890's logic: pre-read → steady on a dead
-  player; post-read → retry). #5891 closed as superseded with the
-  forensics posted; filed the surgical follow-up **#5898** (bands read
-  AFTER the command — the file's established pattern; `room=` rides
-  the detail strings; the anchorHeld/retry structure untouched).
-- **Freeze lift** — nightly **48455879876** (on 7fd4871, which masks
-  the deaths) SUCCEEDED → main-ok green → **#5898 merged (0530e86,
-  04:23Z)** then **#5875 merged (9ad414d, 04:36Z)**; forge-merge's
-  mergeclean confirmed server truth and completed every cleanup.
-  Harness-only throughout; no jonq asked (rule 5a).
+1. **Resumed via step 1b**: parked the old STATE at `statepark.mjs park b`, re-checked main
+   (found #5890 already in). Claimed #3941 via `forge-claim.sh 3941 b` → CLAIMED (fresh claim;
+   slot a's closed, `origin/main` not refetched in between).
+2. **Red-main window closed by a peer**: `7fd4871` (#5890) merged; validation nightly
+   `48455879876` on the fix tip = SUCCESS; `main-ok.sh` → "main ok: nightly success" exit 0 at
+   ~04:35Z.
+3. **The merge race**: PR #5875 merged at 04:36:29Z by another lane's forge-merge.sh (29 seconds
+   after the freeze gate opened — three lanes were pointed at it). By the time this lane ran
+   `forge-merge.sh`, the PR state said MERGED and the guard correctly refused a re-merge. PR state
+   is truth: the lane that merged it wins; everyone else verifies and moves on. **This lane's
+   actual work became verification + chain completion.**
+4. **Slice 181 arrived the same minute**: PR #5883 (THE CONCRETE LETS GO IN GRAIN — tool editor
+   grain laws: `readyGain`, `wearGrip`, `whiteNoise` sealed, plus a regrow channel for the wall)
+   merged at 04:44:43Z. That is the freshest build slice on the site — the whole plateau section is
+   now: seize → scrape → compensate → **regrow**.
+5. **Prod verified by content, not just HTTP 200**: `prodverify180.sh` control run pre-merge
+   (no #5875 markers — the honest control), then post-#5875 (EXPECT=1 PASS), then post-#5883
+   (EXPECT=2 PASS: grain fns 3, paired seqs 2, gate open). The chunk name changing
+   (`GrindCity-B-l0WUfY.js` → `GrindCity-8z-w-D3C.js`) is itself the marker that shipped code
+   replaced cached content.
+6. **#3941 bookkeeping**: resume comment + session-close comment (later revised by an addendum when
+   #5883 landed mid-session). The umbrella stays open + `building` by design — slice PRs say
+   "Part of #3941", never "Closes"; claims are per-session via forge-claim.
+7. **Cleaned up the dead lane's worktree** (`forge/grind-wornpaint` worktree + branch removed;
+   remote already gone via the squash-merge delete — the mergeclean precedent, `20edf24`).
+8. **Filed then closed a duplicate**: filed #5904 (post-181 polish pass) from a stale
+   pre-#5890 handoff draft; #5902 (slot a's, same intent, posted first) existed; closed #5904 as
+   duplicate within minutes. Lesson filed below — the stale draft was the bug.
+9. STATE.md rewritten (this file) — the only game slice that merged on this lane's watch was
+   someone else's, but the session-close rule counts a session where a game merged, and two did
+   (#5875, #5883); the STATE push follows the `35910e0` precedent.
 
-## Next queued
-- Texture-route remainder lives in **#5902** (post-180+181 polish
-  pass — `lane:qa`, QA's work; builder lanes do not pick up QA).
-  #5829 closed COMPLETED and carries the route's progress comment.
-- #3941 stays the flagship umbrella (`building`).
+## Where the code stands (origin/main, verified at session end)
 
-## Open questions (links only — #605)
-- #5680 — GRIND rung-6 capstone clock (waiting-jon; default: no change)
-- #5602 / #5601 / #5598 — GRIND CITY speed chip cluster (waiting-jon;
-  default: no change)
+- **GRIND CITY plateau trio is on prod and verified**: slice 180 (THE WORN PAINT: peeling +
+  decoders + door plaques with optional rule + stencil/gold-leaf variants; composition.js exports
+  `paintPeels`, `paintDecoders`, `doorPlaques`, `grindCityPaintDecoded`), slice 181 (THE CONCRETE
+  LETS GO IN GRAIN: sealed `readyGain`/`wearGrip`/`whiteNoise` + regrow channel), under slice 179's
+  compensation laws. The plateau is now a complete four-law system: grip (178), compensation (179),
+  surface (180), grain (181).
+- PR #5875 merged at 04:36:29Z as `9ad414d`; PR #5883 merged at 04:44:43Z as `9f3420e`; #5898
+  (`0530e86`, post-command band reads in zorkstatuscheck) and #5890 (`7fd4871`, the flake pin) are
+  in. zorkstatuscheck locally re-run at `7352a63`: **159/159 PASS** (log `/tmp/forge/zorkstatus-local.log`).
+- Verification script (reusable): `/tmp/forge/prodverify180.sh` — EXPECT=1 checks #5875 markers
+  (φ/ψ decoders, plaque builders, gate rule), EXPECT=2 adds #5883 markers (grain fns 3, paired seqs 2).
+  Both PASS at session end.
+- Worktrees: this lane's `forge/grind-wornpaint` removed post-merge; all forge lanes' worktrees are
+  clean at their lanes' endings. The main checkout is detached at `origin/main` (fresh at push
+  time, per Jon's worktrees-only rule); the newest merges since this lane's window are QA art
+  (#5901 missile-battle, #5906 galaga) — nothing touching Grind City.
+- No dev server was started this session (nothing to `devstop`; port 5178 was idle all session).
 
-## Session hygiene
-- Dev server stopped with `scripts/devstop.sh` (port 5173 only; slot
-  b's 5178 untouched).
-- Lane worktrees clean: grind-wornpaint detached at its squash commit,
-  zorktroll detached at origin/main; both local branches deleted by
-  forge-merge cleanup.
-- STATE.md parked at `/tmp/forge/STATE.a.parked.md` (statepark `park a`).
+## Open questions for Jon (never answered here — all are AWAITING, links only)
+
+- **#5680** — RACCOON HEIST's clipped marquee-wide screenshot receipt. The title it fixes,
+  **BUBBLE BOBBLE**, is shipped and live (claimant #4415); the receipt is the last open artifact
+  and the fix is inside the general screenshot path (`viewport.js`), so it stays open for future
+  wide-receipt titles. `waiting-jon` + `question`, **deadline 2026-12-11T04:53Z** (widen the marquee
+  clamp vs leave it).
+- **#5602 / #5601 / #5598** — WARDEN slices c/d/e (the two 09:38Z rule amendment + the three-slot
+  c-to-merge gap), all **deadline 2026-12-10T17:30Z**, all `awaiting-warden` + `decision`. **Take
+  their defaults at the deadline.**
+- No new questions were filed this session. Nothing was answered on any issue.
+
+## Queued next (for the next session, in order)
+
+1. **#5902 — post-180+181 polish pass (QA lane).** Fresh prod-build feedback: the plateau's four-law
+   system is live; QA owns the playtest backlog. **Builder lanes do not pick this up** (Jon's
+   2026-10-19 rule) unless asked directly.
+2. **#5817 — PITFALL (OPEN, `bug` + `lane:games`, GAP list).** Two parts, do not collapse:
+   part 1 (`b2ce0c0`, the RM two-floor seam + underground bring-back, live) merged; part 2
+   (ROM-scale hole fall-bounds + the game-vitals screen-in pit-state band) **gated** on
+   rebuilding the cave network — the same blocker #3941's full title faces. If a session takes
+   #3941 seriously, #3941 first: the cave network is the single largest un-shipped surface on the
+   board (rooms, depth, the whole interior).
+3. **GRIND CITY next slices (the chain is the flagship).** #3941 remains the umbrella; the natural
+   continuation after the plateau: the second district / the system's scaling story (the two
+   `grindPlaytest-179-178-gain.log` thresholds are now the frozen calibration baseline for the
+   whole plateau). A slice author should read slice 181's README first — the grain channel is
+   designed to compose with the 179 compensator.
+4. **The next nightly is the first to run `0530e86` (#5898's band-read change).** If #4954-family
+   flakes reappear, the fix window is the same 2h rule-5a window; the quarantine path
+   (`scripts/quarantine.json` + an owning issue) is standing.
+
+## Hygiene notes (this session)
+
+- **The freeze-lift swarm is real.** Three lanes had #5875 claimed/ready within a minute of
+  main-ok opening; one merged it. Lane coordination at freeze-lift is "PR state is truth, then
+  verify" — no re-attempts, no re-diagnostics. The second lane to verify wins nothing by
+  arguing; it should do the *next* unclaimed thing.
+- **A `/tmp` handoff file is live ammunition.** This lane's first read of `/tmp/forge/` came from
+  slot a's session and contained a merge plan; by the time this lane executed, the plan was stale
+  (merged, deleted, superseded). Always `git ls-remote` before acting on any handoff's claims —
+  the file ages in minutes.
+- **Verify prod by content, both directions.** The pre-merge control (markers absent) is what makes
+  the post-merge PASS a proof rather than a guess. `prodverify180.sh` EXPECT=1/2 does both; keep it
+  in the handoff dir.
+- **A duplicate filed from a stale draft is a duplicate you file.** Check `gh issue list --search`
+  for the intent before filing; the intent existed (#5902) while the stale draft was composing.
+- **STATE.md rewrite discipline**: the previous two sessions' reports were longer than 150 lines
+  worth of merges each; this one is a filter, not a log — the board and the game READMEs carry the
+  detail.
+- Everything else per docs/HARNESS.md.
+
+**Precedents used:** `35910e0` (STATE push after a game merged), `20edf24` (worktree cleanup
+post-merge), `6ba7035`/`85e7ad5` (duplicate issue hygiene: close with reason, point at the original),
+`#5890`'s freeze-lift (this session's whole window).
+
+## Claims / lane state
+
+- Slot b claim: #3941 via `forge-claim.sh` — still open (umbrella; per-session claims only).
+  Claim release happens automatically when the lane ends; the next session claims again.
+- No halt issues open. No jonq questions pending an answer (three AWAITING above, deadlines noted).
+- Shift report for this session: posted via `scripts/shiftreport.mjs` with `SHIFTREPORT_PUSH=1`
+  (headline: both plateau slices live and verified; notes carry the freeze-lift-swarm lesson).
+
+## Read first next session (FORGE.md step 1)
+
+- THIS file, then the live forge board — statepark parks this file automatically.
+- `scripts/FORGE.md` (the procedure), `docs/HARNESS.md` (the suite), `docs/MODELS.md` (the model
+  shelf), `docs/qwen-run-2026-09-postmortem.md` (why the rules exist).
+- **The chain**: `src/games/GrindCity/README.md` (slice 181 section = the grain laws + the
+  frozen 178/179 thresholds), `src/games/GrindCity/composition.js` (the paint builders),
+  `src/games/GrindCity/index.jsx` (the sealed-law channel). `/tmp/forge/prodverify180.sh`
+  (EXPECT=1/2 prod verification). The new QA session starts at #5902.
+
+**Qwen session:** slot b, second session (03:56Z start; ~05:00Z end). Used: fresh claim on #3941,
+the freeze-lift window (observed from the outside — the merge was a peer's), prod verification
+three ways, worktree cleanup, one duplicate filed-and-closed, this STATE. Skipped: no build slice
+of its own (the swarm out-built it), no dev server (nothing to verify beyond content), no new
+questions.
