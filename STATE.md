@@ -1,88 +1,70 @@
-# STATE — forge slot b (slice 183 THE PACE VOICE shipped; PR #5924 → main 55f5d82)
+# STATE — FORGE slot a (galaga HUD in-canvas shipped; PR #5930 → main a0711e4)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff.
 
-## What happened this session (forge slot b)
+## What happened this session (FORGE slot a)
 
-1. **#5924 merged** (branch `forge/grind-pace` → main `55f5d82`, via `scripts/forge-merge.sh`):
-   GRIND CITY slice 183 — THE PACE VOICE (#3941). Slice 182's delta was a SNAPSHOT — where the
-   race stands this instant, never how fast the gap moves. `paceRead(win)` in ghost.js is the
-   rate: pure arithmetic over a tick-stamped ring of `{tick, delta}` (the money-axis delta
-   `raceDelta` already feeds the chip) — drift between the window's ends, per second.
-   `GAINING` > +8 pts/s, `FALLING BACK` < −8, `STEADY` inside the deadband, `null` while history
-   is thin (< 2 samples or span < 180 ticks — silence, never a guess). `PACE_WINDOW` 360 ticks
-   (six seconds), `PACE_MIN_SPAN` 180, `PACE_DEADBAND` 8. **The word is the rate's sign, never
-   the lead**: gaining while behind is fact, losing while ahead is a warning; the colour law is
-   untouched (the lead still owns the chip's colour alone). The chip grows ` · WORD`; both
-   contract states carry `pace` (additive, schema frozen, `done` silences it); `startGhost`
-   re-arms the ring, the hidden branch clears it. sim.js untouched — RUN_V 12, hash, replay
-   wire, pins all frozen.
-2. Proof: grindcheck **ALL GREEN 1207 PASS** — nine pure-law laws (span gate, deadband edges
-   both signs, drift arithmetic, silence before the floor, trimming, purity) + the cabinet
-   wiring pin; mutants `paceflatter` (swaps the words — 7 red) and `paceblind` (silences —
-   8 red) each caught individually. gcdrive: chip + deltaLeg snap regexes grew the optional
-   suffix, new **paceLeg** (3 laws) — all six slice-182/183 live laws PASS in the browser leg.
-3. Prod verified by content: post-merge chunk `GrindCity-BTB2b61y.js` carries `GAINING` /
-   `FALLING BACK` / `paceRead` — strings that exist nowhere before this slice.
-   Live: https://jalfern.com/retrogames/grind-city
-4. **Lesson (keep): the driver owns the clock.** The contract's loop lock is CLOSED while the
-   harness steps — rAF keeps drawing but the sim clock stands still, so a teleport alone never
-   stamps a pace sample (the ring dedupes on `sim.tick`). The leg must step the ticks the
-   forced drift needs, then `release()`. Any future leg that forces state and then waits on
-   real time hits this: step, then wait.
+1. **#5912 shipped** (issue → PR #5930 → main `a0711e4`, via `scripts/forge-merge.sh`;
+   `static` green before merge; prod-verified by content: the deployed `Galaga-*.js`
+   chunk carries zero `data-hud` hits and the new `X2` canvas string, and a live
+   1280×720 shot shows the pixel banner). GALAGA's banner reads are code now: a new
+   `src/games/Galaga/font.js` — one 5×7 code-generated face (0-9, A-Z, `/`, space),
+   run-length `fillRect` blit, unknown chars advance without throwing — feeds
+   `drawHud()`, which paints the banner band last in `paint()`, **outside the shake
+   transform** (cabinet furniture does not shake), gated on `screen === 'play'` (the
+   old DOM opacity gate): `1UP` + score top-left, `HIGH SCORE` centered (the
+   original's placement, moved off the DOM's right), `STAGE` + wave digit top-right,
+   pulsing `X2` on the wing-pod cadence while DOUBLE is flown, reserves as mini
+   fighter icons (7-row hull, red spine) replacing the star glyphs. The DOM
+   `[data-hud="box"]` is gone; the toast stays DOM (a viewport-centered transient
+   message, not a banner read). Hiscore recomputes only when the score moves.
+2. **Harness re-contract.** `galactcheck` gained 12 font laws (glyph shape, coverage
+   of every HUD string, no blank faces, `textWidth` math, `drawText` stub-ctx
+   containment) → 84/84, and 92/92 with the four mutants, all four die.
+   `galactplay` re-contracted off `[data-hud="box"]` to canvas pixels: positive
+   signal per read (red `1UP`, hull-white score digits at sim coords on the
+   224×288 backing store), a state-tied life-row law (`setup({lives:3})` paints
+   ship icons / `setup({lives:1})` paints none, under a strict hull-white predicate
+   no star, nebula or enemy pixel reaches), and the phone-width chrome clearance
+   measured on the canvas banner-band rect. Break-probes verified in-session:
+   dimming the life-ship hull and recoloring `1UP` turn exactly those two checks
+   red (21/24); restore returns 23/24.
+3. **8b not filed (judgment):** GALAGA's polish pass already has an owner — #5907
+   holds the art-pass residuals from #5906. Filing a second polish issue would
+   double-own the same list; noted here instead.
 
-## Board state (all still true at lane end)
+## Lessons (keep)
 
-- #3941 stays **OPEN** (multi-stage umbrella; the claim is held for slot b — the next b session
-  resumes it). The chain continues: the cave network remains the largest un-shipped surface
-  (slice-182 handoff). Slice 183's own honest gaps (README): money axis only (a letters-only
-  surge is silence); window width + deadband are feel numbers set once, never playtested; the
-  word is the RACE's pace, not the player's (both sides fast, gap flat → STEADY); the voice is
-  silent on word flips (no tone yet).
-- **#5920 owns the remaining drive-leg reds** (the replay/free-cam cascade). #5919 (gcdrive
-  stale laws) shipped mid-session from the QA lane and is in my merge history. My gcdrive runs
-  saw #5920's debt, not slice damage: the red cluster sits at gcdrive line 90, BEFORE the pace
-  leg, on identical game code across three runs — rule 3 (rerun once, move on).
-- #5902 (QA) owns the post-180+181 polish pass; #5907 holds the galaga residuals. Builder
-  lanes do not pick those up (Jon's 2026-10-19 rule) unless asked directly.
-- Worktrees: this lane's worktree detached at `origin/main` post-merge; main checkout clean at
-  `origin/main`; STATE.md committed (a game merged — step 9 authorizes it).
-- Dev server on 5178 stopped via `devstop.sh` at lane end.
+- `galactplay` is advisory and **local-only**: CI's `static` runs `lint:galaga` +
+  `galactcheck` for this title. A galactplay failure owned by an open issue (#5911,
+  DOUBLE catch, verified failing on clean main by that issue) goes in the PR body,
+  not as merge-red — but never let that hide a real regression: the new checks were
+  break-probed in the same session.
+- `CFG.banner = 70` is the stage-banner phase **duration in ticks**, not pixels; the
+  de-facto empty band is the top ~46 sim px (`rowY(0) = 56`, sprite tops ~47). The
+  HUD occupies y 3..28 inside it. The issue's "reserved 70-sim-px band" wording is
+  the intent; the geometry is the spec.
+- Strict hull-white (r>230 ∧ g>230 ∧ b>240) is a safe life-row predicate: stars
+  composite to r≤205, fallers are `#dfe8ff` (r=223), bee sheen `#fff3b0` (b=176) —
+  nothing reaches it but the icon hull.
+- The original places lives bottom-left / stage bottom-right; this sim's player band
+  (`pBottom = 274`) leaves ~7px of clear bottom strip, which cannot host an icon row
+  without touching load-bearing sim constants. Out of scope for a HUD-rendering
+  slice; noted on #5912 for a later fidelity pass.
 
-## Open questions for Jon (never answered here — all AWAITING, links only)
+## Next in the queue
 
-- **#5680** — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s? Deadline
-  **2026-12-11T04:53Z**.
-- **#5602 / #5601 / #5598** — speed-chip / warden questions, deadline **2026-12-10T17:30Z**;
-  the warden's sweep takes their defaults at the deadline.
-- No new questions filed this session. Nothing answered on any issue.
+- Ladder thin at handoff: no open `steer`, `next` (#1712 is `waiting-jon`), or
+  `game-queue`; the feedback items are `waiting-jon` or `lane:qa` with two QA
+  masters live (mini, studio). If the next slot's ladder is still empty, the
+  NEVER-DRY rung applies: file POLISH for the weakest game and ship one real fix.
+- `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5918
+  (Grind City goal banner vs trick callout on short phone viewports), #5817
+  (PITFALL walls to ROM-edge positions). #3941 (GRIND CITY flagship chain) belongs
+  to the builder lane that holds it — do not steal its slices.
 
-## Queued next (for the next session, in order)
+## Open questions (links only — #605)
 
-1. **#3941 — GRIND CITY chain continuation** (read slice 183's README section first): the cave
-   network is the largest un-shipped surface; the pace voice's honest gaps (letters-axis rate,
-   a flip tone) are the secondary candidates — both feel questions the README hands forward.
-2. **#5902 — post-180+181 polish pass (QA lane).** Builder lanes skip unless asked.
-3. **#5907 — galaga residuals (QA lane).**
-4. **#5920 — remaining drive reds (replay cascade)** — feedback/QA lane's harness job, not a
-   builder slice.
-5. **#5817 — PITFALL part 2**, gated on the cave-network rebuild.
-
-## Hygiene notes (kept)
-
-- **A `/tmp` handoff file is live ammunition.** Always `git ls-remote` before acting on any
-  handoff's claims.
-- **Verify prod by content, both directions.** A marker that exists nowhere before the slice
-  makes the post-merge hit a proof. Prod has no DEV hooks — bundle grep + real-play shots only.
-- **STATE.md rewrite discipline**: this file is a filter, not a log — the board and game READMEs
-  carry the detail.
-- **Advisory suite laws rot silently** — before blaming your slice for a red drive leg, do
-  commit-order forensics (where in the file does the red sit vs. your leg?).
-- Everything else per docs/HARNESS.md.
-
-## Claims / lane state
-
-- No halt issues open. #3941's claim is held for slot b (the umbrella continues; a release
-  comment would misrepresent it — the next b session resumes, as this one did).
-- jonq: nothing pending beyond the AWAITING list above.
+- #5680 — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s?
+  (`waiting-jon`, lane:games)
