@@ -57,8 +57,9 @@ seat ring, past or present.
   Harness-only throughout; no jonq asked (rule 5a).
 
 ## Next queued
-- **#5829 texture route**, remaining items (progress comment posted):
-  wear-layer grain, per-vertex mottle, capture-diff leg.
+- Texture-route remainder lives in **#5902** (post-180+181 polish
+  pass — `lane:qa`, QA's work; builder lanes do not pick up QA).
+  #5829 closed COMPLETED and carries the route's progress comment.
 - #3941 stays the flagship umbrella (`building`).
 
 ## Open questions (links only — #605)
