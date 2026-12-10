@@ -127,7 +127,8 @@ if (MUTI > -1 && !MUT) {
         'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
         'paceflatter', 'paceblind', 'paceaxis', 'wordband',
         'flipblind', 'flipgun', 'flipsteady',
-        'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset']
+        'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset',
+        'envoff', 'envflat', 'envsplit']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -21431,6 +21432,52 @@ const WORDS62 = {
         cnt(tapRaw, 'tapSpaceGuard = true') === 4
         && cnt(op, 'tapSpaceGuard = true') === 4
         && !op.includes("=== 'play'"))
+}
+
+// ── #3941 slice 196 — THE PARK WEARS ITS SKY ───────────────────────────────
+// Presentation by construction again: the IBL environment is built from the
+// sky the game itself draws (ONE SKY_GRAD feeds the dome and the equirect
+// env), wired once at boot through PMREMGenerator, with a DEV knob so the
+// browser leg (grindsenv) can flip it off/on inside one session. sim.js
+// never hears about it — schema, pins and RUN_V stay frozen by construction.
+// The mutants: envoff severs the boot wire, envflat zeroes the intensity
+// (the env renders but never lights), envsplit un-shares the stops so the
+// env lies about the sky — each must turn a pin red.
+{
+    const artRaw196 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw196 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw196 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const artMut196 = MUT === 'envsplit'
+        ? artRaw196.replace('for (const [t, col] of SKY_GRAD) grad.addColorStop(t, col)', () => "grad.addColorStop(0, '#101418')")
+        : MUT === 'envflat'
+            ? artRaw196.replace('export const SKY_ENV_INTENSITY = 0.5', () => 'export const SKY_ENV_INTENSITY = 0')
+            : artRaw196
+    const cabMut196 = MUT === 'envoff'
+        ? cabRaw196.replace('applySkyEnvironment(renderer, scene)', () => 'void 0')
+        : cabRaw196
+    const n196 = (s, x) => s.split(x).length - 1
+    // the honesty law: dome and env read the SAME stops — two loops over
+    // SKY_GRAD, and the old inline '#2e6fd4' ladder is gone for good
+    ok('#3941 slice 196 the sky is ONE source of truth — the dome and the IBL both loop SKY_GRAD (envsplit un-shares the stops: the env would lie about the sky)',
+        n196(artMut196, 'of SKY_GRAD) grad.addColorStop') === 2
+        && !artMut196.includes("addColorStop(0, '#2e6fd4')"))
+    // the wire: boot calls it exactly once, and the knob's constant rides the import
+    ok('#3941 slice 196 the wire — index.jsx wires applySkyEnvironment once at boot and imports the knob constant (envoff severs the wire: metals stay void)',
+        n196(cabMut196, 'applySkyEnvironment(renderer, scene)') === 1
+        && cabMut196.includes('import { applySkyEnvironment, SKY_ENV_INTENSITY,'))
+    // the PMREM path: equirect in, scene.environment out, intensity shipped
+    ok('#3941 slice 196 the env builder — equirect → PMREMGenerator → scene.environment with a shipped intensity (envflat zeroes it: the env renders but never lights)',
+        artMut196.includes('pmrem.fromEquirectangular(tex).texture')
+        && artMut196.includes('scene.environment = envTex')
+        && /export const SKY_ENV_INTENSITY = (?:[1-9]|0\.[1-9])/.test(artMut196))
+    // the A/B knob: the leg's only handle on the light
+    ok('#3941 slice 196 the A/B knob — skyenv flips environmentIntensity between the shipped value and zero',
+        cabMut196.includes('skyenv: (on) => { scene.environmentIntensity = on ? SKY_ENV_INTENSITY : 0 }'))
+    // solitude: the sim never hears about the sky's light — RUN_V and schema frozen
+    ok('#3941 slice 196 presentation by construction — sim.js never mentions the env or the sky stops (pins/schema/RUN_V frozen)',
+        !simRaw196.includes('environmentIntensity')
+        && !simRaw196.includes('applySkyEnvironment')
+        && !simRaw196.includes('SKY_GRAD'))
 }
 
 if (MUT) {

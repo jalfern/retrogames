@@ -192,6 +192,9 @@ const REACT_TITLES = [
         import: '../src/games/SimCityMin/attract.js',
         slot: '<AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #6055 item 1: the watch hint was a stacked span over the cycle; it
+        // rides MESSAGES now. Forbid the token so the stack cannot return.
+        stack: 'WATCH_ATTRACT_HINT',
         // #5289: the scrim is a top-anchored gradient now — pin the gradient itself
         dimFrom: 'linear-gradient(to bottom, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 34%, rgba(0,0,0,0) 62%)',
         dimZero: 'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0) 62%)',
@@ -420,7 +423,7 @@ const MUTANTS = [
 
 const MUTATE_FILES = MODULES.filter((m) => /Defender|SpaceInvaders|Centipede|Gauntlet|DonkeyKong|Pitfall|MissileCommand|LunarLander|Tempest|OutRun|SmashTV/.test(m.file)).map((m) => m.file)
 
-async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, dimMin = 40, copy = 'MESSAGES' }) {
+async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, leak, blinkFrom, dimFrom, dimZero, dimMin = 40, copy = 'MESSAGES', stack }) {
     const { MESSAGES, PRESS } = await import(spec)
     console.log(`attract (rule 6) — ${label}`)
     if (!Array.isArray(MESSAGES) || typeof PRESS !== 'string') {
@@ -444,6 +447,10 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
         `${(block.match(/<AttractMessage/g) || []).length}`)
     ok((block.match(/<p\b/g) || []).length === 1, `${label}: only the press prompt is a raw paragraph (no stacked rules)`,
         `${(block.match(/<p\b/g) || []).length}`)
+    // #6055: the <p> census misses a stacked line that renders as a block
+    // <span> — SimCityMin's watch hint rode over the cycle unnoticed. A title
+    // that pins `stack` forbids that token anywhere inside its attract block.
+    if (stack) ok(!block.includes(stack), `${label}: no stacked extra line over the cycle`, stack)
     ok(block.includes(`{${copy}}`) && block.includes(`messages={${copy}}`), `${label}: the attract reads copy from the shared module (${copy})`)
     ok(block.includes('{PRESS}'), `${label}: the press prompt comes from the shared module`)
     ok(block.includes('animate-pulse'), `${label}: the press prompt blinks`)
@@ -477,6 +484,10 @@ async function auditReact({ label, jsx: jsxPath, mf, import: spec, slot, wrap, l
                 (blinkFrom || 'animate-pulse').replace('animate-pulse', 'opacity-100')],
             ['a message wraps the pane again', mf, wrap, `    'EVERY RULE AT ONCE: ARROWS FLY, SPACE FIRES, THE FLAGSHIP DROPS A TRACTOR BEAM THAT CAPTURES YOUR FIGHTER',\n`],
             ['a harness leak lands in a visible line', mf, leak, `    'attractcheck.mjs audits this attract screen',\n`],
+            // #6055: only titles that pin a stack token get this mutant — the
+            // stacked line it forbids is the one to re-plant.
+            ...(stack ? [['a stacked extra line rides over the cycle again', jsxPath,
+                blinkFrom, `${blinkFrom}\n                        <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>`]] : []),
         ]
         let died = 0
         for (const [name, file, from, to] of mutants) {

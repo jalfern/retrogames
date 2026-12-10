@@ -20,7 +20,7 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox } from './sim.js'
 import { W, H, SCEN } from './scen.js'
 import { plan } from './planner.js'
-import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT, NO_GUIDE } from '../../utils/watch'
+import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
@@ -625,7 +625,9 @@ const SimCityMinGame = () => {
                     <div className="absolute inset-x-0 top-4 text-center pointer-events-none">
                         <h1 className="text-4xl font-black" style={{ color: '#8fff9f', textShadow: '3px 0 0 #39d2ff, -3px 0 0 #ff7d3d, 0 10px 24px #000' }}>SIMCITY-MIN</h1>
                         <p className="text-white font-mono font-bold mt-2 animate-pulse">{PRESS}</p>
-                        <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                        {/* #6055 item 1: the watch hint was a stacked span here — a second
+                            message over the cycle (ART.md #6: one at a time). It rides the
+                            MESSAGES cycle now (attract.js). */}
                         <AttractMessage className="text-amber-100/80 mt-2 px-8" messages={MESSAGES} />
                     </div>
                 </>

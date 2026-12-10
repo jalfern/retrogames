@@ -20,7 +20,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WI
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -523,6 +523,11 @@ const GrindCityGame = () => {
         const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 600)
 
         buildSky(scene)
+        // #3941 slice 196 — THE PARK WEARS ITS SKY: the IBL is built from the
+        // sky itself (art.applySkyEnvironment shares SKY_GRAD with buildSky),
+        // so the metals finally reflect the backdrop instead of the void.
+        // Presentation only — zero sim bytes, RUN_V frozen.
+        applySkyEnvironment(renderer, scene)
         buildPark(scene)
         // #5655 slice 166 — the park is lived-in: grind trails under every rail
         // and splats at the rail feet / signboards, so the park remembers the
@@ -4536,6 +4541,10 @@ const GrindCityGame = () => {
                 // #4644 — long-frame telemetry view + reset for grindperf.
                 perf: () => PERF,
                 perfReset: () => PERF.reset(),
+                // #3941 slice 196 — sky-env A/B: the browser leg flips the IBL
+                // off/on to prove the metals actually reflect the sky (a pixel
+                // delta, not a vibe). Off = intensity 0, on = the shipped value.
+                skyenv: (on) => { scene.environmentIntensity = on ? SKY_ENV_INTENSITY : 0 },
                 quality: () => {
                     const gl = renderer.getContext()
                     return { steps: qStep, armed: qArmed, dpr: renderer.getPixelRatio(),
