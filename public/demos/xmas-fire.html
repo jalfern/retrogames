@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1210">
+<title>CHRISTMAS FIRE — hearthside</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #18100e;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+  #hud {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: max(14px, env(safe-area-inset-bottom)); z-index: 4; pointer-events: none; white-space: nowrap;
+    font: 9px/1.7 Georgia, serif; letter-spacing: .26em; text-transform: uppercase; text-align: center;
+    color: #e8c896; background: rgba(24, 16, 14, .58); border: 1px solid rgba(232, 200, 150, .28);
+    padding: 7px 15px; border-radius: 999px; backdrop-filter: blur(2px);
+    transition: opacity 1.6s;
+  }
+  #hud.gone { opacity: 0; }
+  @media (max-width: 640px) {
+    #hud { font-size: 8px; letter-spacing: .14em; padding: 6px 12px; max-width: 66vw; bottom: 92px; white-space: normal; line-height: 1.9; }
+  }
+  #sound { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top));
+    z-index: 6; font: 10px/1 Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: #e3c69a;
+    background: rgba(38, 26, 22, .82); border: 1px solid #5a3a22; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+  #sound[aria-pressed="true"] { color: #1e1508; background: #e8c896; border-color: #e8c896; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">tap to stoke &nbsp;·&nbsp; drag the light &nbsp;·&nbsp; M to mute</div>
+<button id="sound" aria-pressed="false">sound</button>
+<script>
+(function () {
+  'use strict'
+  // ── canvas + rng ──────────────────────────────────────────────
+  var canvas = document.getElementById('scene')
+  var ctx = canvas.getContext('2d')
+  var W = 0, H = 0, DPR = 1
+
+  function mulberry(seed) {
+    var a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      var t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)) }
+  function lerp(a, b, k) { return a + (b - a) * k }
+  function rand(a, b) { return a + Math.random() * (b - a) }
+
+  // ── layout: all geometry is a pure function of W/H (portrait-first) ──
+  var portrait = false
+  var wallLine = 0
+  var hearth = null, niche = null, mantel = null, win = null, rug = null
+
+  function layout() {
+    W = window.innerWidth; H = window.innerHeight
+    DPR = Math.min(2.5, (window.devicePixelRatio || 1))
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR)
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px'
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    portrait = H > W
+
+    wallLine = portrait ? H * 0.545 : H * 0.545
+    var hw = portrait ? W * 0.70 : Math.min(W * 0.44, H * 0.64)
+    var hh = portrait ? H * 0.38 : H * 0.46
+    var hx = (W - hw) / 2
+    var hearthBottom = wallLine + H * 0.02
+    var hy = hearthBottom - hh
+    hearth = { x: hx, y: hy, w: hw, h: hh }
+    niche = { x: hx + hw * 0.115, y: hy + hh * 0.20, w: hw * 0.77, h: hh * 0.74 }
+    mantel = { x: hx - hw * 0.045, y: niche.y - Math.max(9, hh * 0.032), w: hw * 1.09, h: Math.max(11, hh * 0.038) }
+    win = portrait
+      ? { x: W * 0.055, y: H * 0.018, w: W * 0.26, h: H * 0.145 }
+      : { x: W * 0.045, y: H * 0.115, w: W * 0.185, h: H * 0.30 }
+    rug = { x: W * 0.5 - (portrait ? W * 0.34 : W * 0.235), y: wallLine + H * 0.075, w: portrait ? W * 0.68 : W * 0.47, h: H * (portrait ? 0.075 : 0.072) }
+  }
+
+  // ── scene state ──
+  var t = 0, last = 0, frames = 0, dt = 0.016
+  var stokes = 0
+  var light = { x: 0.5, y: 0.42, tx: 0.5, ty: 0.42, pulse: 0 }
+  var embers = [], smoke = [], flakes = [], windowStars = []
+  var flameBreath = 1, flameTarget = 1
+
+  function layoutParticles() {
+    flakes = []
+    for (var i = 0; i < (portrait ? 34 : 26); i++) {
+      flakes.push({
+        x: Math.random(), y: Math.random(),
+        s: 0.9 + Math.random() * 1.7,
+        vy: 0.16 + Math.random() * 0.24,      // units/sec (fraction of glass height)
+        vx: 0.06 + Math.random() * 0.12,
+        ph: Math.random() * Math.PI * 2
+      })
+    }
+    windowStars = []
+    var rs = mulberry(7)
+    for (var j = 0; j < 9; j++) {
+      windowStars.push({ x: rs(), y: rs() * 0.55, s: 0.7 + rs() * 1.3, ph: rs() * 6.28 })
+    }
+  }
+
+  function flameRect() {
+    return { x: niche.x + niche.w * 0.28, y: niche.y + niche.h * 0.16, w: niche.w * 0.44, h: niche.h * 0.72 }
+  }
+  function flameCenter() {
+    var f = flameRect()
+    return { x: f.x + f.w * 0.5, y: f.y + f.h * 0.82, w: f.w, h: f.h }
+  }
+
+  function stoke() {
+    stokes++
+    flameTarget = 1.34
+    light.pulse = 1
+    var fl = flameCenter()
+    for (var i = 0; i < 26; i++) {
+      embers.push({
+        x: fl.x + (Math.random() - 0.5) * fl.w * 0.52,
+        y: fl.y + rand(-8, 6),
+        vx: (Math.random() - 0.5) * 60,
+        vy: -(70 + Math.random() * 150),
+        r: 1.1 + Math.random() * 2.3,
+        life: 34 + Math.random() * 52, max: 86,
+        hue: Math.random() < 0.5 ? '#ffb347' : (Math.random() < 0.5 ? '#ff7a33' : '#ffd98a')
+      })
+    }
+    playChime()
+  }
+
+  // ── drawing helpers ──
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2)
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.arcTo(x + w, y, x + w, y + h, r)
+    ctx.arcTo(x + w, y + h, x, y + h, r)
+    ctx.arcTo(x, y + h, x, y, r)
+    ctx.arcTo(x, y, x + w, y, r)
+    ctx.closePath()
+  }
+  function ellipse(x, y, rx, ry) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.283); ctx.fill()
+  }
+
+  // ── scene ──
+  function drawScene(time) {
+    // wall
+    var wallGrad = ctx.createLinearGradient(0, 0, 0, wallLine)
+    wallGrad.addColorStop(0, '#1b1114')
+    wallGrad.addColorStop(0.45, '#2a1a20')
+    wallGrad.addColorStop(1, '#331f1a')
+    ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, wallLine)
+
+    // floor
+    var floorGrad = ctx.createLinearGradient(0, wallLine, 0, H)
+    floorGrad.addColorStop(0, '#40251a')
+    floorGrad.addColorStop(0.30, '#2f1b12')
+    floorGrad.addColorStop(1, '#120a06')
+    ctx.fillStyle = floorGrad; ctx.fillRect(0, wallLine, W, H - wallLine)
+
+    // skirting
+    ctx.fillStyle = 'rgba(0,0,0,0.38)'
+    ctx.fillRect(0, wallLine - 2, W, 3)
+
+    drawWindow(time)
+    drawFireplace(time)
+    drawRug(time)
+    drawLight(time)
+    drawParticles(time)
+  }
+
+  function drawWindow(time) {
+    var w = win
+    // frame
+    rr(w.x - 9, w.y - 9, w.w + 18, w.h + 18, 7)
+    ctx.fillStyle = '#20130e'; ctx.fill()
+    // glass
+    var g = ctx.createLinearGradient(w.x, w.y, w.x, w.y + w.h)
+    g.addColorStop(0, '#111c31'); g.addColorStop(0.6, '#0d1526'); g.addColorStop(1, '#182238')
+    ctx.fillStyle = g
+    ctx.fillRect(w.x, w.y, w.w, w.h)
+    // stars
+    for (var i = 0; i < windowStars.length; i++) {
+      var s = windowStars[i]
+      var tw = 0.5 + 0.5 * Math.sin(time * 1.4 + s.ph)
+      ctx.fillStyle = 'rgba(226,236,255,' + (0.30 + 0.45 * tw).toFixed(2) + ')'
+      ctx.fillRect(w.x + s.x * w.w, w.y + s.y * w.h, s.s, s.s)
+    }
+    // snow clipped to glass
+    ctx.save()
+    ctx.beginPath(); ctx.rect(w.x, w.y, w.w, w.h); ctx.clip()
+    for (var j = 0; j < flakes.length; j++) {
+      var f = flakes[j]
+      f.y = (f.y + f.vy * dt) % 1.12
+
+      var fx = w.x + ((f.x + time * f.vx * 0.004 + Math.sin(time + f.ph) * 0.012) % 1) * w.w
+      var fy = w.y + (f.y % 1.12) * (w.h + 18) - 9
+      ctx.fillStyle = 'rgba(240,246,255,' + (0.55 + 0.35 * Math.sin(f.ph + time)).toFixed(2) + ')'
+      ellipse(fx, fy, f.s, f.s)
+    }
+    ctx.restore()
+    // muntins
+    ctx.fillStyle = '#241610'
+    ctx.fillRect(w.x + w.w * 0.485, w.y, Math.max(2, w.w * 0.035), w.h)
+    ctx.fillRect(w.x, w.y + w.h * 0.485, w.w, Math.max(2, w.h * 0.055))
+    // frost edges
+    var frost = ctx.createRadialGradient(w.x + w.w * 0.5, w.y + w.h * 0.5, w.w * 0.10, w.x + w.w * 0.5, w.y + w.h * 0.5, w.w * 0.78)
+    frost.addColorStop(0, 'rgba(180,210,240,0)')
+    frost.addColorStop(0.80, 'rgba(180,210,240,0.05)')
+    frost.addColorStop(1, 'rgba(200,225,250,0.40)')
+    ctx.fillStyle = frost
+    ctx.fillRect(w.x, w.y, w.w, w.h)
+    // inner wood line
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'
+    ctx.lineWidth = 1
+    ctx.strokeRect(w.x, w.y, w.w, w.h)
+    // sill
+    rr(w.x - 13, w.y + w.h + 9, w.w + 26, 9, 3)
+    ctx.fillStyle = '#402618'; ctx.fill()
+    ctx.fillStyle = '#54341e'
+    rr(w.x - 13, w.y + w.h + 9, w.w + 26, 3.5, 2); ctx.fill()
+  }
+
+  function drawRug(time) {
+    var r = rug
+    var cx = r.x + r.w * 0.5, cy = r.y + r.h * 0.5
+    // base slab, oval-ish
+    ctx.beginPath(); ctx.ellipse(cx, cy, r.w * 0.5, r.h * 0.5, 0, 0, 6.283)
+    ctx.fillStyle = '#5a2314'; ctx.fill()
+    ctx.beginPath(); ctx.ellipse(cx, cy, r.w * 0.46, r.h * 0.44, 0, 0, 6.283)
+    ctx.fillStyle = '#7e3320'; ctx.fill()
+    ctx.beginPath(); ctx.ellipse(cx, cy, r.w * 0.42, r.h * 0.36, 0, 0, 6.283)
+    ctx.strokeStyle = 'rgba(255,196,120,0.6)'; ctx.lineWidth = 2; ctx.stroke()
+    // center medallion
+    ctx.strokeStyle = 'rgba(255,205,135,0.5)'; ctx.lineWidth = 1.4
+    ctx.beginPath(); ctx.ellipse(cx, cy, r.w * 0.055, r.h * 0.24, 0, 0, 6.283); ctx.stroke()
+    ctx.beginPath(); ctx.ellipse(cx, cy, r.w * 0.026, r.h * 0.12, 0, 0, 6.283); ctx.stroke()
+    // side lozenges
+    ctx.strokeStyle = 'rgba(222,168,112,0.26)'; ctx.lineWidth = 1.2
+    var n = 3
+    for (var i = 0; i < n; i++) {
+      var px = r.x + r.w * (0.16 + i * 0.34)
+      ctx.beginPath()
+      ctx.moveTo(px, cy - r.h * 0.18)
+      ctx.lineTo(px + 4.5, cy)
+      ctx.lineTo(px, cy + r.h * 0.18)
+      ctx.lineTo(px - 4.5, cy)
+      ctx.closePath(); ctx.stroke()
+      var mx = r.x + r.w - (px - r.x)
+      ctx.beginPath()
+      ctx.moveTo(mx, cy - r.h * 0.18)
+      ctx.lineTo(mx + 4.5, cy)
+      ctx.lineTo(mx, cy + r.h * 0.18)
+      ctx.lineTo(mx - 4.5, cy)
+      ctx.closePath(); ctx.stroke()
+    }
+  }
+
+  function drawFireplace(time) {
+    var h = hearth
+    // mortar bed (dark) then bricks with bevels
+    ctx.fillStyle = '#180d0a'
+    ctx.fillRect(h.x, h.y, h.w, h.h)
+    var rows = Math.max(6, Math.round(h.h / 24))
+    var bw = h.w / 6
+    for (var row = 0; row < rows; row++) {
+      var by = h.y + (h.h / rows) * row
+      var bh = h.h / rows
+      for (var col = -1; col < 7; col++) {
+        var off = (row % 2) * bw * 0.5
+        var bx = h.x + col * bw - off
+        var tint = 0.46 + ((row * 7 + col * 3 + 3) % 5) * 0.095
+        var r0 = Math.round(92 * tint), g0 = Math.round(54 * tint), b0 = Math.round(38 * tint)
+        ctx.fillStyle = 'rgb(' + r0 + ',' + g0 + ',' + b0 + ')'
+        ctx.fillRect(bx + 2.5, by + 2.5, bw - 5, bh - 5)
+        ctx.fillStyle = 'rgba(255,190,130,0.16)'
+        ctx.fillRect(bx + 2.5, by + 2.5, bw - 5, 1.6)
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
+        ctx.fillRect(bx + 2.5, by + bh - 5, bw - 5, 1.8)
+      }
+    }
+    // niche interior: arch-top dark recess
+    var nr = Math.min(30, niche.w * 0.22)
+    ctx.beginPath()
+    ctx.moveTo(niche.x, niche.y + niche.h)
+    ctx.lineTo(niche.x, niche.y + nr)
+    ctx.arcTo(niche.x, niche.y, niche.x + niche.w * 0.5, niche.y, nr)
+    ctx.lineTo(niche.x + niche.w, niche.y + nr)
+    ctx.lineTo(niche.x + niche.w, niche.y + niche.h)
+    ctx.closePath()
+    ctx.fillStyle = '#0d0806'; ctx.fill()
+    // inner top shadow
+    var is = ctx.createLinearGradient(0, niche.y, 0, niche.y + niche.h * 0.45)
+    is.addColorStop(0, 'rgba(0,0,0,0.55)')
+    is.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = is
+    rr(niche.x, niche.y, niche.w, niche.h, Math.min(24, niche.w * 0.14)); ctx.fill()
+
+    // warm interior glow behind the fire
+    var ng = ctx.createRadialGradient(niche.x + niche.w * 0.5, niche.y + niche.h * 0.78, 6, niche.x + niche.w * 0.5, niche.y + niche.h * 0.78, niche.w * 0.62)
+    ng.addColorStop(0, 'rgba(255,128,44,' + (0.17 + light.pulse * 0.13).toFixed(2) + ')')
+    ng.addColorStop(1, 'rgba(255,128,44,0)')
+    ctx.fillStyle = ng
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(niche.x, niche.y + niche.h)
+    ctx.lineTo(niche.x, niche.y + 26)
+    ctx.arcTo(niche.x, niche.y, niche.x + niche.w * 0.5, niche.y, 26)
+    ctx.lineTo(niche.x + niche.w, niche.y + 26)
+    ctx.lineTo(niche.x + niche.w, niche.y + niche.h)
+    ctx.closePath()
+    ctx.clip()
+    ctx.fillRect(niche.x, niche.y, niche.w, niche.h)
+    ctx.restore()
+
+    // crossed logs, laid across the niche base (behind the flame)
+    var lr = flameRect()
+    ctx.save()
+    ctx.translate(niche.x + niche.w * 0.36, niche.y + niche.h * 0.90)
+    ctx.rotate(0.22)
+    drawLog(-lr.w * 0.40, -7, lr.w * 0.92, 18, '#3f2413', '#6b3d20')
+    ctx.restore()
+    ctx.save()
+    ctx.translate(niche.x + niche.w * 0.55, niche.y + niche.h * 0.925)
+    ctx.rotate(-0.24)
+    drawLog(-lr.w * 0.36, -7, lr.w * 0.86, 17, '#38200f', '#5e3620')
+    ctx.restore()
+
+    drawFlame(time)
+
+    // mantel shelf (sits just above the niche)
+    var m = mantel
+    ctx.fillStyle = '#452819'
+    rr(m.x - 7, m.y, m.w + 14, m.h + 5, 4); ctx.fill()
+    ctx.fillStyle = '#58331e'
+    rr(m.x - 7, m.y - 5, m.w + 14, 6, 3); ctx.fill()
+    ctx.fillStyle = '#6b4527'
+    rr(m.x - 7, m.y - 5, m.w + 14, 2.2, 2); ctx.fill()
+
+    // stockings hanging over the shelf
+    var n = portrait ? 3 : 4
+    for (var i = 0; i < n; i++) {
+      var sx = lerp(m.x + m.w * 0.14, m.x + m.w * 0.86, n === 1 ? 0.5 : i / (n - 1))
+      drawStocking(sx, m.y + m.h * 0.22, portrait ? 13.5 : 15, i)
+    }
+    // holly sprig (right edge of shelf)
+    drawHolly(m.x + m.w - 16, m.y - 7)
+    // little candle (left edge of shelf)
+    drawCandle(m.x + 24, m.y - 12)
+  }
+
+  function drawLog(x, y, w, h, cDark, cLight) {
+    rr(x, y, w, h, h / 2)
+    ctx.fillStyle = cDark; ctx.fill()
+    var g = ctx.createLinearGradient(x, y, x, y + h)
+    g.addColorStop(0, cLight); g.addColorStop(0.45, cDark); g.addColorStop(1, '#26140c')
+    rr(x, y - h * 0.22, w, h * 0.62, h / 2)
+    ctx.fillStyle = g; ctx.fill()
+    // end grain
+    ctx.fillStyle = '#7a4a2b'
+    ellipse(x + 3, y + h * 0.42, 3.6, h * 0.34)
+    ctx.fillStyle = '#3f2413'
+    ellipse(x + 3, y + h * 0.42, 2.1, h * 0.22)
+  }
+
+  function drawStocking(x, y, s, i) {
+    var colors = [['#a31f2d', '#e9d9b3'], ['#1f6b3a', '#e9d9b3'], ['#2c3d7a', '#e9d9b3'], ['#b03a4a', '#e9d9b3']]
+    var c = colors[i % colors.length]
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.fillStyle = c[0]
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.44, 0)
+    ctx.lineTo(s * 0.44, 0)
+    ctx.lineTo(s * 0.44, s * 1.34)
+    ctx.quadraticCurveTo(s * 0.44, s * 2.00, s * 0.96, s * 2.24)
+    ctx.quadraticCurveTo(s * 1.42, s * 2.50, s * 0.74, s * 2.98)
+    ctx.quadraticCurveTo(s * 0.08, s * 3.30, -s * 0.30, s * 2.78)
+    ctx.quadraticCurveTo(-s * 0.44, s * 2.20, -s * 0.44, s * 1.34)
+    ctx.closePath(); ctx.fill()
+    // knit rows
+    ctx.strokeStyle = 'rgba(0,0,0,0.20)'; ctx.lineWidth = 1
+    for (var k = 0; k < 4; k++) {
+      ctx.beginPath()
+      ctx.moveTo(-s * 0.44, s * (0.72 + k * 0.34))
+      ctx.lineTo(s * 0.44, s * (0.72 + k * 0.34))
+      ctx.stroke()
+    }
+    // toe patch
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'
+    ctx.beginPath()
+    ctx.ellipse(s * 0.60, s * 2.62, s * 0.34, s * 0.28, 0.5, 0, 6.283)
+    ctx.fill()
+    // cuff
+    rr(-s * 0.52, -s * 0.28, s * 1.04, s * 0.32, s * 0.10)
+    ctx.fillStyle = c[1]; ctx.fill()
+    ctx.fillStyle = 'rgba(0,0,0,0.24)'
+    rr(-s * 0.52, s * 0.03, s * 1.04, s * 0.06, s * 0.03); ctx.fill()
+    ctx.restore()
+  }
+
+  function drawHolly(x, y) {
+    ctx.save()
+    ctx.translate(x, y)
+    for (var i = -1; i <= 1; i++) {
+      ctx.save()
+      ctx.rotate(i * 0.72)
+      ctx.fillStyle = '#1d6b37'
+      ctx.beginPath()
+      ctx.ellipse(0, -7, 3.6, 9.5, 0, 0, 6.283)
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.fillStyle = '#c9202d'
+    ellipse(-3.2, 2.6, 2.7, 2.7)
+    ellipse(2.6, 4.0, 2.5, 2.5)
+    ctx.restore()
+  }
+
+  function drawCandle(x, y) {
+    ctx.save()
+    ctx.translate(x, y)
+    // glow
+    var cg = ctx.createRadialGradient(0, -14, 1, 0, -14, 26)
+    cg.addColorStop(0, 'rgba(255,180,90,0.30)'); cg.addColorStop(1, 'rgba(255,180,90,0)')
+    ctx.fillStyle = cg; ctx.fillRect(-26, -40, 52, 52)
+    // body
+    ctx.fillStyle = '#e9ddc4'
+    rr(-5, 0, 10, 20, 2.5); ctx.fill()
+    ctx.fillStyle = '#d8c9a6'
+    rr(-5, 16, 10, 4, 2); ctx.fill()
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(-5, 9, 10, 1.4); ctx.fillRect(-5, 14, 10, 1.2)
+    // wick
+    ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1.4
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -3); ctx.stroke()
+    // flame
+    var fl = 0.8 + Math.sin(t * 9.3) * 0.25 + Math.sin(t * 17.7) * 0.08
+    ctx.fillStyle = 'rgba(255,140,40,0.85)'
+    ctx.beginPath()
+    ctx.moveTo(0, -3 - 9 * fl)
+    ctx.quadraticCurveTo(5.4, -6, 0, -1)
+    ctx.quadraticCurveTo(-5.4, -6, 0, -3 - 9 * fl)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#ffe9a8'
+    ctx.beginPath()
+    ctx.moveTo(0, -3 - 5.4 * fl)
+    ctx.quadraticCurveTo(3.0, -5, 0, -2)
+    ctx.quadraticCurveTo(-3.0, -5, 0, -3 - 5.4 * fl)
+    ctx.closePath(); ctx.fill()
+    ctx.restore()
+  }
+
+  function drawFlame(time) {
+    var r = flameRect()
+    var breath = Math.sin(time * 2.6) * 0.05 + Math.sin(time * 7.1) * 0.022
+    flameBreath = lerp(flameBreath, flameTarget, 0.055)
+    if (flameTarget > 1.0) flameTarget = Math.max(1.0, flameTarget - 0.0042)
+    var sway = Math.sin(time * 6.3) * 0.5 + Math.sin(time * 3.2) * 0.5
+    var lean = (light.tx - 0.5) * 1.9
+
+    function layer(wMul, hMul, swayMul, fill, sparkle) {
+      var w = r.w * wMul
+      var h = r.h * hMul * (1 + breath) * flameBreath
+      var x = r.x + (r.w - w) * 0.5
+      var y = r.y + r.h - h
+      var tipX = x + w * 0.5 + sway * w * 0.11 * swayMul + lean * w * 0.11
+      var tipY = y + h * 0.12
+      var midY = y + h * 0.46
+      ctx.beginPath()
+      ctx.moveTo(x + w * 0.12, y + h * 0.99)
+      // left edge: wide flat base, rounded tip
+      ctx.bezierCurveTo(x - w * 0.02, y + h * 0.68, x + w * 0.22, midY, tipX - w * 0.13, y + h * 0.34)
+      ctx.quadraticCurveTo(tipX - w * 0.02, tipY, tipX + w * 0.06, y + h * 0.30)
+      // right edge
+      ctx.bezierCurveTo(x + w * 0.70, midY, x + w * 1.04, y + h * 0.68, x + w * 0.88, y + h * 0.99)
+      ctx.quadraticCurveTo(x + w * 0.5, y + h * 1.02, x + w * 0.12, y + h * 0.99)
+      ctx.closePath()
+      ctx.fillStyle = fill; ctx.fill()
+      if (sparkle) {
+        ctx.fillStyle = '#fff6d0'
+        ctx.beginPath(); ctx.arc(tipX, y + h * 0.20, Math.max(1.1, w * 0.030), 0, 6.283); ctx.fill()
+      }
+    }
+
+    // soft glow at the base of the flame
+    var bg = ctx.createRadialGradient(r.x + r.w * 0.5, r.y + r.h * 0.88, 4, r.x + r.w * 0.5, r.y + r.h * 0.88, r.w * 0.86)
+    bg.addColorStop(0, 'rgba(255,180,90,0.34)'); bg.addColorStop(1, 'rgba(255,140,50,0)')
+    ctx.fillStyle = bg; ctx.fillRect(r.x - r.w * 0.3, r.y + r.h * 0.4, r.w * 1.6, r.h * 0.72)
+
+    layer(0.88, 1.00, 1.0, 'rgba(206,54,14,0.94)', false)
+    layer(0.62, 0.80, 0.72, 'rgba(255,122,26,0.96)', false)
+    layer(0.42, 0.60, 0.50, 'rgba(255,180,52,0.97)', true)
+    layer(0.22, 0.38, 0.35, 'rgba(255,240,185,0.99)', false)
+
+    // coals along the base
+    var baseY = r.y + r.h * 0.96
+    for (var i = 0; i < 7; i++) {
+      var cx0 = lerp(r.x + 6, r.x + r.w - 6, (i + 0.5) / 7)
+      var pulse = 0.5 + 0.5 * Math.sin(time * 3.4 + i * 1.7)
+      var glowR = 8 + pulse * 7 + light.pulse * 9
+      var cg = ctx.createRadialGradient(cx0, baseY, 0, cx0, baseY, glowR)
+      cg.addColorStop(0, 'rgba(255,116,32,' + (0.55 + pulse * 0.40).toFixed(2) + ')')
+      cg.addColorStop(1, 'rgba(255,116,32,0)')
+      ctx.fillStyle = cg
+      ctx.beginPath(); ctx.arc(cx0, baseY, glowR, 0, 6.283); ctx.fill()
+      ctx.fillStyle = '#d84713'
+      ctx.beginPath(); ctx.arc(cx0, baseY, 3.2 + pulse * 1.6, 0, 6.283); ctx.fill()
+    }
+  }
+
+  function drawLight(time) {
+    light.x = lerp(light.x, light.tx, 0.06)
+    light.y = lerp(light.y, light.ty, 0.06)
+    light.pulse = Math.max(0, light.pulse - 0.018)
+    var h = hearth, m = mantel
+    var hx = h.x + h.w * 0.5, hy = h.y + h.h * 0.62
+    var lx = lerp(hx, W * light.x, 0.40)
+    var ly = lerp(hy + H * 0.02, H * (light.y + 0.22), 0.40)
+    var R = Math.max(W, H) * (0.30 + light.pulse * 0.16)
+    var g = ctx.createRadialGradient(lx, ly, 6, lx, ly, R)
+    g.addColorStop(0, 'rgba(255,182,96,' + (0.32 + light.pulse * 0.26).toFixed(2) + ')')
+    g.addColorStop(0.38, 'rgba(255,158,74,' + (0.15 + light.pulse * 0.12).toFixed(2) + ')')
+    g.addColorStop(0.78, 'rgba(255,140,62,0.045)')
+    g.addColorStop(1, 'rgba(255,140,62,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    // amber pool on the rug, stretched toward the viewer
+    var rc = { x: rug.x + rug.w * 0.5, y: rug.y + rug.h * 0.5 }
+    ctx.save()
+    ctx.beginPath(); ctx.ellipse(rc.x, rc.y, rug.w * 0.52, rug.h * 0.62, 0, 0, 6.283)
+    ctx.clip()
+    var rg = ctx.createRadialGradient(lx, rc.y, 4, lx, rc.y, rug.w * 1.05)
+    rg.addColorStop(0, 'rgba(255,166,80,' + (0.30 + light.pulse * 0.20).toFixed(2) + ')')
+    rg.addColorStop(1, 'rgba(255,166,80,0)')
+    ctx.fillStyle = rg
+    ctx.fillRect(rug.x - 24, rug.y - 26, rug.w + 48, rug.h + 52)
+    ctx.restore()
+    // hearth shadow vignette under the mantel
+    var sv = ctx.createLinearGradient(0, m.y, 0, m.y + m.h * 3.2)
+    sv.addColorStop(0, 'rgba(0,0,0,0.44)')
+    sv.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = sv
+    ctx.fillRect(m.x, m.y, m.w, m.h * 3.2)
+    // warm splash above the mantel
+    var wall = ctx.createRadialGradient(h.x + h.w * 0.5, m.y, 8, h.x + h.w * 0.5, m.y, h.w * 1.30)
+    wall.addColorStop(0, 'rgba(255,156,74,' + (0.15 + light.pulse * 0.11).toFixed(2) + ')')
+    wall.addColorStop(1, 'rgba(255,156,74,0)')
+    ctx.fillStyle = wall
+    ctx.fillRect(h.x - h.w * 0.35, m.y - h.w * 0.95, h.w * 1.7, h.w * 0.95)
+  }
+
+  function drawParticles(time) {
+    var fs = dt * 60, i, e
+    for (i = embers.length - 1; i >= 0; i--) {
+      e = embers[i]
+      e.x += (e.vx + Math.sin(time * 2.2 + e.y * 0.05) * 16) * dt
+      e.y += e.vy * dt
+      e.vy *= 0.988
+      e.life -= fs
+      var a = clamp(e.life / e.max, 0, 1)
+      ctx.globalAlpha = a * 0.9
+      ctx.fillStyle = e.hue
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.45 + 0.55 * a), 0, 6.283); ctx.fill()
+      if (e.life <= 0) embers.splice(i, 1)
+    }
+    ctx.globalAlpha = 1
+
+    // ambient embers rising from the flame
+    if (Math.random() < 0.09 * fs) {
+      var fl = flameCenter()
+      embers.push({
+        x: fl.x + (Math.random() - 0.5) * fl.w * 0.34,
+        y: fl.y + rand(-4, 10),
+        vx: (Math.random() - 0.5) * 30,
+        vy: -(30 + Math.random() * 80),
+        r: 0.9 + Math.random() * 1.7,
+        life: 60 + Math.random() * 70, max: 130,
+        hue: Math.random() < 0.6 ? '#ffb347' : '#ff8a3c'
+      })
+    }
+    if (embers.length > 130) embers.splice(0, embers.length - 130)
+
+    // smoke wisps
+    if (Math.random() < 0.135 * fs) {
+      var fl2 = flameCenter()
+      smoke.push({
+        x: fl2.x + (Math.random() - 0.5) * fl2.w * 0.28,
+        y: fl2.y - 8,
+        r: 8 + Math.random() * 9,
+        vy: -(15 + Math.random() * 22),
+        vx: (Math.random() - 0.5) * 9,
+        life: 110 + Math.random() * 90, max: 200,
+        ph: Math.random() * 6.28
+      })
+    }
+    for (var j = smoke.length - 1; j >= 0; j--) {
+      var s = smoke[j]
+      s.y += s.vy * dt
+      s.x += (s.vx * dt) + Math.sin(time * 0.9 + s.ph) * 0.9 * fs
+      s.r += 0.24 * fs
+      s.life -= fs
+      var sa = clamp(s.life / s.max, 0, 1) * 0.16
+      var sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r)
+      sg.addColorStop(0, 'rgba(170,160,154,' + sa.toFixed(3) + ')')
+      sg.addColorStop(1, 'rgba(170,160,154,0)')
+      ctx.fillStyle = sg
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill()
+      if (s.life <= 0) smoke.splice(j, 1)
+    }
+    if (smoke.length > 42) smoke.splice(0, smoke.length - 42)
+  }
+
+  // ── audio ──
+  var audio = null, muted = true, crackleTimer = null
+  function ensureAudio() {
+    if (audio) return audio
+    try { audio = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { audio = null }
+    return audio
+  }
+  function playChime() {
+    if (muted) return
+    var ac = ensureAudio(); if (!ac) return
+    var now = ac.currentTime
+    [880, 1318.5].forEach(function (f, i) {
+      var o = ac.createOscillator(), g = ac.createGain()
+      o.type = 'sine'; o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, now + i * 0.05)
+      g.gain.exponentialRampToValueAtTime(0.09 - i * 0.035, now + i * 0.05 + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.05 + 0.6)
+      o.connect(g); g.connect(ac.destination)
+      o.start(now + i * 0.05); o.stop(now + i * 0.05 + 0.7)
+    })
+  }
+  function scheduleCrackle() {
+    if (!audio || muted) { crackleTimer = null; return }
+    var ac = audio, now = ac.currentTime
+    var dur = 0.03 + Math.random() * 0.05
+    var src = ac.createBufferSource()
+    var buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate)
+    var d = buf.getChannelData(0)
+    for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
+    src.buffer = buf
+    var f = ac.createBiquadFilter()
+    f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 2600; f.Q.value = 2.2
+    var g = ac.createGain()
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.exponentialRampToValueAtTime(0.045 + Math.random() * 0.07, now + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+    src.connect(f); f.connect(g); g.connect(ac.destination)
+    src.start(now); src.stop(now + dur + 0.01)
+    crackleTimer = setTimeout(scheduleCrackle, 80 + Math.random() * 180)
+  }
+  function startCrackle() {
+    var ac = ensureAudio(); if (!ac) return
+    if (ac.state === 'suspended') ac.resume().catch(function () {})
+    if (muted) return
+    if (!crackleTimer) scheduleCrackle()
+  }
+
+  // ── pointer + keyboard ──
+  var dragging = false, moved = 0, startX = 0, startY = 0
+  var hudEl = document.getElementById('hud')
+  var soundBtn = document.getElementById('sound')
+  var hudTimer = 0
+
+  function onDown(e) {
+    if (e.target !== canvas) return
+    e.preventDefault()
+    dragging = true; moved = 0
+    startX = e.clientX; startY = e.clientY
+    startCrackle()
+  }
+  function onMove(e) {
+    if (!dragging) return
+    var rect = canvas.getBoundingClientRect()
+    var dx = e.clientX - startX, dy = e.clientY - startY
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(dy))
+    var nx = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1)
+    var ny = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1)
+    light.tx = clamp(nx, 0.16, 0.84)
+    light.ty = clamp(ny, 0.28, 0.80)
+  }
+  function onUp(e) {
+    if (!dragging) return
+    dragging = false
+    hudGone()
+    if (moved < 8) {
+      light.tx = 0.5; light.ty = 0.42
+      stoke()
+    } else {
+      light.tx = 0.5; light.ty = 0.42
+    }
+  }
+  function hudGone() { hudTimer = 0; hudEl.classList.add('gone') }
+
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointermove', onMove)
+  canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('pointercancel', onUp)
+  window.addEventListener('contextmenu', function (e) { e.preventDefault() })
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'KeyM') toggleMute()
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); ensureAudio(); stoke(); startCrackle(); hudGone() }
+  })
+  soundBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleMute() })
+  function toggleMute() {
+    muted = !muted
+    soundBtn.setAttribute('aria-pressed', String(!muted))
+    soundBtn.textContent = muted ? 'sound' : 'muted'
+    if (muted) {
+      if (crackleTimer) { clearTimeout(crackleTimer); crackleTimer = null }
+    } else {
+      startCrackle()
+    }
+  }
+
+  // ── frame loop ──
+  function frame(ts) {
+    if (!last) last = ts
+    dt = Math.min(50, ts - last) / 1000
+    last = ts
+    if (dt > 0.12) { last = ts; dt = 0.016 }   // tab hidden — reset clock
+    frames++
+    t += dt
+    hudTimer += dt
+    if (hudTimer > 7) hudEl.classList.add('gone')
+    var hook = window.__xmasFireTest
+    if (hook) { hook.frames = frames; hook.t = t }
+
+    ctx.clearRect(0, 0, W, H)
+    drawScene(t)
+    requestAnimationFrame(frame)
+  }
+
+  // ── DEV hook ──
+  window.__xmasFireTest = {
+    ready: false, frames: 0, t: 0,
+    stokes: function () { return stokes },
+    embers: function () { return embers.length },
+    smoke: function () { return smoke.length },
+    light: function () { return { x: +light.x.toFixed(3), y: +light.y.toFixed(3), pulse: +light.pulse.toFixed(3) } },
+    target: function () { return { x: +light.tx.toFixed(3), y: +light.ty.toFixed(3) } },
+    flame: function () { return { breath: +flameBreath.toFixed(3), target: +flameTarget.toFixed(3) } },
+    setLight: function (nx, ny) { light.tx = clamp(nx, 0.16, 0.84); light.ty = clamp(ny, 0.28, 0.80) },
+    stoke: stoke,
+    mute: function () { if (!muted) toggleMute() },
+    reset: function () {
+      t = 0; stokes = 0; embers = []; smoke = []
+      light.x = 0.5; light.y = 0.42; light.tx = 0.5; light.ty = 0.42; light.pulse = 0
+      flameBreath = 1; flameTarget = 1
+      window.__xmasFireTest.ready = true
+    },
+  }
+
+  window.addEventListener('resize', function () { layout(); layoutParticles() })
+  layout()
+  layoutParticles()
+  window.__xmasFireTest.ready = true
+  requestAnimationFrame(frame)
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'CHRISTMAS FIRE', accent: '#e8862a',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [5885], span: '~1 h', shipped: '2026-12-10',
+  assist: 'solo', note: "Christmas indie demo: a warm fireplace scene — original gouache canvas, no borrowed art",
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
