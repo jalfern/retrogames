@@ -1220,6 +1220,84 @@ try {
         JSON.stringify(sockCtrl))
     await page.keyboard.press('Escape')   // leave the till clean for the legs that follow
 
+    // #3941 slice 192 — THE GIFT LANDS live: the banked gift gets its own
+    // voice. The contract state carries the gift's NUMBER (kept, gift) but
+    // never its SOUND, so this leg spies the oscillator itself: every
+    // AudioContext.createOscillator logs its first frequency strike (playTone
+    // does exactly one setValueAtTime per tone). The harness runs with
+    // --autoplay-policy=no-user-gesture-required and the till's Escape just
+    // unlocked the context, so the spy hears everything. The kept-REDLINE tape
+    // (the SAME one walletLeg rode) announces with the flow CALL rising C6→E6
+    // [1046.5, 1318.51] on the first frame after the ride, then checkEnd —
+    // synchronous with the last drive step — pays the gift and the LANDING
+    // falls E6→C6 [1318.51, 1046.5], the call's pair reversed. The ORDERED
+    // pairs are the proof: 1046.5/1318.51 occur in no other GrindCity voice
+    // (the bed's RIFF tops out at 880, every gem/challenge SFX uses integers),
+    // so a DESCENDING pair can only be the landing. The COLD control never
+    // kept a tier: the gate (flowGiftN > 0) is false and giftLand answers null
+    // — neither float enters the log, silence twice over.
+    const giftVoiceLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        // the spy: one log entry per oscillator's first frequency strike
+        if (!window.__oscSpy) {
+            window.__oscSpy = true
+            window.__oscLog = []
+            const AC = window.AudioContext || window.webkitAudioContext
+            const orig = AC.prototype.createOscillator
+            AC.prototype.createOscillator = function () {
+                const o = orig.call(this)
+                const f = o.frequency
+                const sv = f.setValueAtTime.bind(f)
+                f.setValueAtTime = (v, when) => { window.__oscLog.push(v); return sv(v, when) }
+                return o
+            }
+        }
+        const pairAt = (log, a, b) => {
+            for (let i = 0; i + 1 < log.length; i++) if (log[i] === a && log[i + 1] === b) return i
+            return -1
+        }
+        t.setWallet(0)
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        window.__oscLog.length = 0   // the ride's own SFX are not the claim
+        for (let i = 0; i < 19; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()   // the first frame after the ride: the CALL rises C6→E6
+        const flow = t.state().flow
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)   // checkEnd: the gift LANDS E6→C6
+        const log = window.__oscLog.slice()
+        g.release()
+        return {
+            flow,
+            keptLand: pairAt(log, 1318.51, 1046.5),
+            callRise: pairAt(log, 1046.5, 1318.51),
+        }
+    })
+    ok('#3941 live: the kept summit\'s gift speaks at the till — REDLINE lands E6→C6 (1318.51→1046.5, ordered descending) at bank time, off the contract\'s own kept 3 / gift 8',
+        giftVoiceLeg.flow && giftVoiceLeg.flow.kept === 3 && giftVoiceLeg.flow.gift === 8 && giftVoiceLeg.keptLand >= 0,
+        JSON.stringify(giftVoiceLeg.flow))
+    ok('#3941 live: the call answered the gift — the same log carries the REDLINE call RISING C6→E6 (1046.5→1318.51) ahead of the landing FALLING: announce, then land, never alike',
+        giftVoiceLeg.callRise >= 0 && giftVoiceLeg.callRise < giftVoiceLeg.keptLand,
+        JSON.stringify({ callRise: giftVoiceLeg.callRise, keptLand: giftVoiceLeg.keptLand }))
+    // The control — a run that never kept a tier pays silence twice over: the
+    // gate IS the gift (flowGiftN 0) and giftLand answers tier 0 null. No
+    // ride, no rise, no landing: neither summit float ever enters the log.
+    const giftVoiceCold = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        t.setWallet(0)
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        window.__oscLog.length = 0
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const log = window.__oscLog.slice()
+        const flow = t.state().flow
+        g.release()
+        return { flow, top: log.includes(1318.51), low: log.includes(1046.5) }
+    })
+    ok('#3941 live: COLD pays silence twice over — a run that never kept a tier speaks no landing and no call: the gift is 0 and neither summit float (1318.51 / 1046.5) enters the log',
+        giftVoiceCold.flow && giftVoiceCold.flow.kept === 0 && giftVoiceCold.flow.gift === 0 &&
+        giftVoiceCold.top === false && giftVoiceCold.low === false,
+        JSON.stringify(giftVoiceCold.flow))
+
     // #6001 — ONE TAP, ONE SCREEN: the tapStart double-fire is guarded. App's
     // tapStart answers every canvas tap with a synthetic Space; before the
     // guard, a tap on a transition screen ALSO pressed that Space on the

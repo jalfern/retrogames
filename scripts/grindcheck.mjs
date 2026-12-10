@@ -4157,6 +4157,82 @@ import { capLoss } from '../src/games/GrindCity/shop.js'
         !/\bsockLost\b|\bcapLoss\b/.test(simRawS))
 }
 
+// ── the gift lands (#3941 slice 192): the banked gift gets its own voice ──
+// Slice 186 gave the flow TIER a voice IN the run (the CALL that announces a
+// rise, the LIFT that holds the bed); slices 187-189 made the KEPT tier pay a
+// gem gift at bank time — but the gift landed with the gem-bank sound alone,
+// and whether REDLINE's +4 should sound different was untested (the README's
+// standing gap). This slice answers it with the same shape the call already
+// speaks: the kept tier's gift lands at the till on the call's OWN shelf
+// resolved DOWNWARD — the call rises to ANNOUNCE (A4→C5 · D5→A5 · C6→E6), the
+// gift falls to LAND (C5→A4 · A5→D5 · E6→C6), the call's pair reversed tone
+// for tone. COLD pays silence twice over: the gate IS the gift (flowGiftN > 0)
+// and giftLand answers tier 0 null. The economy never hears this — the tone
+// rides the moment, never the wallet; shop.js, sim.js and RUN_V all stay put.
+import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
+{
+    // The landing IS the law: MUT=giftlandnoise lets junk guess a voice (the
+    // junk law sees red), MUT=giftvoicedead flattens every tier to silence (the
+    // mapping law sees red). The wrapper never throws — a broken law answers
+    // bad, it does not crash the check.
+    const GL = (t) => {
+        if (MUT === 'giftlandnoise' && !Number.isInteger(t)) return { f1: 523.25, f2: 440 }
+        if (MUT === 'giftvoicedead') return null
+        return giftLand(t)
+    }
+
+    // The landing law: the gift's voice is the call's pair REVERSED — WARM
+    // C5→A4, HOT A5→D5, REDLINE E6→C6 — and junk / tier 0 answer silence (the
+    // cold run's gift is silence, the gift law's own honesty in the voice's
+    // register).
+    ok('#3941 giftLand: the gift lands on the call\'s shelf resolved DOWNWARD — WARM C5→A4, HOT A5→D5, REDLINE E6→C6; junk and tier 0 answer silence',
+        GL(1) && GL(1).f1 === 523.25 && GL(1).f2 === 440 &&
+        GL(2) && GL(2).f1 === 880 && GL(2).f2 === 587.33 &&
+        GL(3) && GL(3).f1 === 1318.51 && GL(3).f2 === 1046.5 &&
+        GL(0) === null && GL(null) === null && GL(9) === null && GL(undefined) === null)
+
+    // The landing × the call: every landing tone sits on the bed's pentatonic
+    // ladder, and each landing IS its own call reversed — the call climbs, the
+    // gift falls, the two never sound alike (the README's untested question,
+    // answered by construction).
+    ok('#3941 giftLand × flowVoice: every landing tone sits on the pentatonic ladder, and each landing IS its call reversed — the call climbs, the gift falls',
+        (() => { const ladder = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]
+            const tones = Object.values(GIFT_LANDS).flatMap(g => [g.f1, g.f2])
+            return tones.length === 6 && tones.every(f => ladder.includes(f)) &&
+                [1, 2, 3].every(t => GIFT_LANDS[t].f1 === FLOW_CALLS[t].f2 && GIFT_LANDS[t].f2 === FLOW_CALLS[t].f1) })())
+
+    // Purity: the frozen table answers forever — the same tier the same
+    // landing, nothing written (a write to the frozen table would throw, and
+    // the law answers bad rather than crashing the check).
+    ok('#3941 giftLand: pure — the frozen table answers forever, the same tier the same landing, never written',
+        (() => { try { Object.freeze(GIFT_LANDS); const a = GL(2); const b = GL(2); return a === b && !!a && a.f1 === 880 && GIFT_LANDS[3].f2 === 1046.5 } catch { return false } })())
+
+    // Cabinet wiring: the voice rides the KEPT tier's gift at bank time — the
+    // gate IS the gift (flowGiftN > 0, a cold run never speaks), the voice
+    // reads giftLand of the SAME kept byte the wallet pays, two triangle
+    // strikes under the call's own envelope family (a beat longer on the
+    // landing — the gift settles), and the sim never learns the vocabulary.
+    // MUT=giftlandoff severs the bank-time voice (the wiring law sees red),
+    // MUT=giftlandgate drops the gate (a cold run would speak — the wiring law
+    // sees red).
+    const simRawL = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawL = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabL = MUT === 'giftlandoff'
+        ? cabRawL.replace(/if \(flowGiftN > 0\) \{\n\s*const gl = giftLand\(flowKeptTierN\)\n\s*if \(gl\) \{[^\n]*\n\s*\}\n/, '')
+        : MUT === 'giftlandgate'
+            ? cabRawL.replace('if (flowGiftN > 0) {', 'if (true) {')
+            : cabRawL
+    ok('#3941 gift-lands wiring: the voice rides the kept tier\'s gift at bank time · the gate IS the gift · the two strikes answer the call\'s envelope · the sim never learns the voice · RUN_V stays 12',
+        RUN_V === 12 &&
+        /import \{[^}]*flowVoice, flowBed, giftLand[^}]*\} from '\.\/music\.js'/.test(cabL) &&
+        /if \(flowGiftN > 0\) \{\n\s*const gl = giftLand\(flowKeptTierN\)\n\s*if \(gl\) \{ AC\.playTone\(gl\.f1, 0\.08, 'triangle', 0\.05\); AC\.playTone\(gl\.f2, 0\.16, 'triangle', 0\.045, 0\.07\) \}\n\s*\}/.test(cabL) &&
+        // the voice reads the SAME kept byte the wallet pays
+        /const flowKeptTierN = flowKeptTier\(flowHolds\)/.test(cabL) &&
+        // the gate precedes the voice: the gift is computed, then spoken
+        /pendingResult\.flowGift = flowGiftN/.test(cabL) &&
+        !/\bgiftLand\b|\bGIFT_LANDS\b/.test(simRawL))
+}
+
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
 // Six rungs on ONE plaza (slice 168 crowned three → six): stage 0 is the
 // pre-slice-7 game byte-for-byte
@@ -20669,8 +20745,8 @@ const WORDS62 = {
         rollRuns('play') === true && rollRuns('tumble') === true
         && rollRuns('menu') === false && rollRuns('over') === false && rollRuns(undefined) === false)
 
-    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll quintet (rollSlip and ROLL_SLIP_T ride with the trio — the #5840 scuff wires through the same door; slice 186 amended the pin in place: the flow voice and bed lift grew the same import), rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
-        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed } from') === 1
+    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll quintet (rollSlip and ROLL_SLIP_T ride with the trio — the #5840 scuff wires through the same door; slice 186 amended the pin in place: the flow voice and bed lift grew the same import; slice 192 amended it again: the gift\'s landing voice grew the same import), rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
+        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from') === 1
         && n178(cabRaw178, 'const rollFrame = () => {') === 1
         && (cabRaw178.match(/^\s*rollFrame\(\)$/gm) || []).length === 1
         && n178(cabRaw178, 'AC.startLoopNoise(ROLL_MAX)') === 1
