@@ -12213,3 +12213,60 @@ overlap with the VirtualControls pad area is likewise pre-existing and
 ungated. The 652px boundary is the issue's measured window, not a derivation
 from font metrics — a future OS scale change could move the natural-clear
 height, which is what the new law viewport is there to catch.
+
+## Slice 195 — THE CHECKLIST YIELDS THE BAND (#6053, part of #3941)
+
+Slice 194 fixed the goal banner and left an honest gap by name: the trick
+callout still bled into the S-K-A-T-E letters column on short phones —
+measured 1086px² at 320×568 and 2245px² at 320×540 with the issue's own
+worst-case string ('ROOF GRIND!') mounted at full opacity (the issue's
+pre-fix numbers were 1080/2250; same ink, fresh measurement). The column is
+content-sized — top fixed at 8.25rem+sat, seven rows, bottom at 273.3px —
+and the callout band is 46% of the shell, so every height where
+0.46·H < 273.3 (H ≤ 594) put the shout across the checklist.
+
+The fix moves the COLUMN, which is direction 1 from the issue — and slice
+194's lesson is why: move the element that doesn't worsen the other's
+adjacency. Capping or lifting the callout would re-crowd the banner band
+194 just fixed (the banner sits at `max(46% + 3.5rem, …)` directly under
+the callout's slot). Compacting the column leaves the callout top and the
+banner formula byte-identical.
+
+One stacked media window, `max-sm:` + `[@media(max-height:594px)]` — the
+194 pattern: gaps `space-y-1`→`space-y-0.5` (4→2px), `leading-none` on the
+container (text-xs rows 16→12px, the 10/9px chips collapse to their font
+size), and `leading-none` on the five letter `<b>`s (28→18px line, glyphs
+keep their 18px). The width scope is the measured overlap zone, not a vibe:
+the callout is centered and the column left-anchored, so they share ink
+only when the centered box reaches x=147 — W ≲ 500 with the worst-case
+string. Wide and landscape boxes park the callout horizontally clear anyway
+(measured at 844×390: callout x 267 > column right 147, and the touch
+letterbox lifts its top to 0.46×271). Notched phones (sat > 0) never enter
+the window: their H ≥ 812 puts 0.46·H ≥ 373 > 273+sat — the column's +sat
+and the callout's bare 46% only diverge where there is no overlap to begin
+with. The height number is a derivation, not a vibe: 0.46·H < 273.3 ⟺
+H ≤ 594, and 595 clears on its own (measured).
+
+−44.3px measured: column bottom 273.3 → 229 at both probe viewports. Air
+over the callout: 19.4px at 320×540 to the band top, 16.9px to the worst
+pop-top (the JS scale lift, ~2.46px, that no class ever sees); 32.3px at
+320×568. Tall screens (390×844, 360×640 — above the window) and desktop
+(`min-[1200px]`) are byte-identical.
+
+The law got stronger (Jon's rule): 320×540 joins the gcdrive phone loop and
+every viewport now gates callout×letters (`calloutLetters === 0`) with the
+same worst-case strings the banner gates use. TDD both ways: the gate went
+in first and ran RED with exactly the two new gates failing (1086/2245,
+every other leg passing at all four viewports); fix in → GREEN 160/0. The
+compiled CSS carries the window (`@media not all and (min-width:40rem){@media(max-height:594px){…}}`).
+
+**Honest gaps left.** The 594px boundary is derived from measured geometry
+(column bottom 273.3px, band at 46%) — an OS text-scale change could move
+the column bottom and the natural-clear height with it; the new law viewport
+is there to catch that. The W ≲ 500 horizontal bound assumes the worst-case
+string's rendered width (~206px at phone scale); a longer callout string at
+a wider-but-still-small box could reach the column inside the window —
+ungated, pre-existing in kind. The column×VirtualControls-pad and
+callout×pad bleeds remain ungated (named in 194, still open). Landscape
+phones get the compaction only if they are under 640px wide; above that
+they are horizontally clear and need not compact.
