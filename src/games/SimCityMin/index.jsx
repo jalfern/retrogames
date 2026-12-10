@@ -169,7 +169,19 @@ const SimCityMinGame = () => {
         const drawCell = (x, y, c, tk, lit) => {
             const px = x * TILE, py = y * TILE
             if (c.t === T.WATER) {
-                ctx.fillStyle = hashNoise(x, y) === 1 ? '#1e5279' : '#1a4668'
+                // #6046 banks: water touching land gets a shallow tone and a
+                // dark 2px wet seam on each land-facing side, so the river
+                // reads as a river with banks instead of a floating puddle.
+                // Map edges count as water — no banks at the border.
+                const onLand = (dx, dy) => {
+                    const nx = x + dx, ny = y + dy
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false
+                    return gs.grid[ny * W + nx].t !== T.WATER
+                }
+                const shore = onLand(0, -1) || onLand(0, 1) || onLand(-1, 0) || onLand(1, 0)
+                ctx.fillStyle = shore
+                    ? (hashNoise(x, y) === 1 ? '#2b6a8e' : '#265e83')
+                    : (hashNoise(x, y) === 1 ? '#1e5279' : '#1a4668')
                 ctx.fillRect(px, py, TILE, TILE)
                 // #3887 wave texture: two seeded ripple dashes per tile, so no
                 // two water cells are twins; the tick glint stays the bright one.
@@ -185,6 +197,12 @@ const SimCityMinGame = () => {
                     ctx.fillStyle = ph === 0 ? '#5497c4' : '#4e8bb8'
                     ctx.fillRect(px + (ph === 0 ? 4 : 8), py + (ph === 0 ? 9 : 15), 11, 2)
                 }
+                // wet seam over the ripples: the bank line itself.
+                ctx.fillStyle = 'rgba(8,26,40,0.5)'
+                if (onLand(0, -1)) ctx.fillRect(px, py, TILE, 2)
+                if (onLand(0, 1)) ctx.fillRect(px, py + TILE - 2, TILE, 2)
+                if (onLand(-1, 0)) ctx.fillRect(px, py, 2, TILE)
+                if (onLand(1, 0)) ctx.fillRect(px + TILE - 2, py, 2, TILE)
                 edge(px, py)
                 return
             }
