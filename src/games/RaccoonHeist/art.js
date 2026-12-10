@@ -153,8 +153,15 @@ function buildTex(key, a) {
                 const g = fbm(x / 7, y / 7, 3, 5)
                 const grit = hash2(x * 3.1, y * 7.7, 9) * 0.25
                 const crack = Math.pow(1 - Math.abs(fbm(x / 22, y / 5.5, 11) - 0.5) * 2.6, 6)
-                const v = 0.42 + g * 0.42 + grit - crack * 0.3
-                return mixC(0x38505f, 0x8fb0c4, Math.min(1, Math.max(0, v * 0.8)))
+                // Coarse patch tone so the field breaks into poured patches instead of
+                // one uniform noise — the alley reads at a glance (#5953).
+                const patch = (fbm(x / 46, y / 46, 31, 3) - 0.5) * 0.24
+                // Oil stains sit darker and a touch warm where the lamps catch them.
+                const oil = Math.max(0, fbm(x / 34, y / 30, 57, 3) - 0.62) * 2.2
+                const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch
+                const t = Math.min(1, Math.max(0, v * 0.8))
+                const col = mixC(PAL.asphalt, PAL.asphaltLit, t)
+                return [col[0] * (1 - oil * 0.35), col[1] * (1 - oil * 0.38), col[2] * (1 - oil * 0.3)]
             })
             paint(rough, (x, y) => {
                 const pool = fbm(x / 30, y / 26, 21, 4)
@@ -552,7 +559,7 @@ export function propMat(kind) {
             // the wrapper itself to `map:` is a crash, not a visual bug: three calls
             // map.updateMatrix()/map.matrix on it and dies in refreshTransformUniform.
             const a = makeTex('asphalt')
-            return mat('asphalt', { map: a.map, roughnessMap: a.rough, roughness: 0.45, metalness: 0.35, envMapIntensity: 1.5, color: 0xbfd4e2 })
+            return mat('asphalt', { map: a.map, roughnessMap: a.rough, roughness: 0.52, metalness: 0.1, envMapIntensity: 0.9, color: 0xb4c4d0 })
         }
         case 'cardboard': return mat('cardboard', { map: makeTex('cardboard'), roughness: 1 })
         case 'metal': return mat('metal', { map: makeTex('metal'), roughness: 0.45, metalness: 0.7, envMapIntensity: 1.1 })
