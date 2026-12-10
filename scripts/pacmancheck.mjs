@@ -707,9 +707,19 @@ console.log('round clear, intermission briefs, fruit cues & stage tell (#3667)')
 console.log('pellets: period peach, not cold white')
 {
     const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
-    ok(/ctx\.fillStyle = '#ffb8ae'[\s\S]{0,600}?map\[r\]\[c\] === 3[\s\S]{0,250}?fillStyle = '#ffd2b0'/.test(src),
+    // #6000: window widened 250 -> 2000 — the energizer's breath halo and its
+    // law comment sit between the tile test and the crisp fill now; the law
+    // (peach family, crisp fill present) is unchanged, and a cold-white mutant
+    // still dies.
+    ok(/ctx\.fillStyle = '#ffb8ae'[\s\S]{0,600}?map\[r\]\[c\] === 3[\s\S]{0,2000}?fillStyle = '#ffd2b0'/.test(src),
         'dots and energizer drawn in the period peach family (#4194)')
     ok(!/Dots[\s\S]{0,60}?fillStyle = '#ffffff'/.test(src), 'pellets are not cold white (#4194)')
+    // #5678 law, pinned at source: the blink gate rides tickN, untouched by #6000.
+    ok(/map\[r\]\[c\] === 3[\s\S]{0,600}?Math\.floor\(tickN \/ 12\) % 2 === 0/.test(src),
+        'the energizer blink still rides the world clock (#5678)')
+    // #6000: the breath halo exists, is world-clock driven and peach-family.
+    ok(/const breath = 0\.5 \+ 0\.5 \* Math\.sin\(tickN \/ 4\)[\s\S]{0,900}?rgba\(255, 205, 170/.test(src),
+        'the energizer breath halo is peach-family and rides tickN (#6000)')
 }
 
 // #5063 (art pass, gap 1): the wedge gets its face — ONE bead helper across

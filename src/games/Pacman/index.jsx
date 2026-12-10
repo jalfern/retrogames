@@ -313,6 +313,7 @@ const PacmanGame = () => {
 
         // Pre-compute wall contour loops once (recalculated on level reset)
         let wallContours = null
+        let fieldGlow = null // #6000: cached seated-field ambient (map-space, dims constant)
 
         const computeContours = () => {
             const S = CELL_SIZE
@@ -736,6 +737,22 @@ const PacmanGame = () => {
             if (phase === 'brief') {
                 drawBrief(ctx, mapWidth, mapHeight)
             } else {
+            // #6000 (art residual, gap 2): the field is SEATED, not void — a
+            // faint cool ambient pools under the maze so the lit walls rest on
+            // a surface instead of floating on #000. One radial gradient in the
+            // wall-bloom's phosphor family; corners fall back to pure black, so
+            // the board reads as a tube-lit cabinet at a glance. Draw-side only.
+            if (!fieldGlow) {
+                fieldGlow = ctx.createRadialGradient(
+                    mapWidth / 2, mapHeight / 2, mapHeight * 0.08,
+                    mapWidth / 2, mapHeight / 2, mapWidth * 0.6)
+                fieldGlow.addColorStop(0, 'rgba(40, 40, 140, 0.18)')
+                fieldGlow.addColorStop(0.55, 'rgba(26, 26, 96, 0.09)')
+                fieldGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
+            }
+            ctx.fillStyle = fieldGlow
+            ctx.fillRect(0, 0, mapWidth, mapHeight)
+
             drawWalls(ctx, phase === 'freeze' && Math.floor(phaseT / 15) % 2 === 0 ? '#e8ecff' : null)
 
             // Dots — period peach (#ffb8ae family), not cold UI white (#4194
@@ -752,6 +769,29 @@ const PacmanGame = () => {
                     } else if (map[r][c] === 3) {
                         // #5678: blink rides tickN — 12t on/off ≈ old 400ms.
                         if (Math.floor(tickN / 12) % 2 === 0) {
+                            // #6000 (art residual, gap 3): the energizer BREATHES
+                            // inside the ON phase — a soft radial halo oscillating
+                            // on tickN (period ≈25t, desynced from the 12t blink so
+                            // it never reads as mechanical). The blink gate above is
+                            // untouched: same on/off law, same world clock, sim never
+                            // sees it. Draw-side only.
+                            const breath = 0.5 + 0.5 * Math.sin(tickN / 4)
+                            const hx = x + CELL_SIZE / 2
+                            const hy = y + CELL_SIZE / 2
+                            // Halo radius clears the crisp r=5 circle at every breath
+                            // phase, and the mid stop sits OUTSIDE it so the visible
+                            // annulus carries the glow (first pass hid the halo under
+                            // the circle — critique on #6000).
+                            const hr = 8 + 6 * breath
+                            const a = 0.34 + 0.2 * breath
+                            const halo = ctx.createRadialGradient(hx, hy, 0.5, hx, hy, hr)
+                            halo.addColorStop(0, `rgba(255, 205, 170, ${a})`)
+                            halo.addColorStop(0.55, `rgba(255, 184, 174, ${a * 0.5})`)
+                            halo.addColorStop(1, 'rgba(255, 184, 174, 0)')
+                            ctx.fillStyle = halo
+                            ctx.beginPath()
+                            ctx.arc(hx, hy, hr, 0, Math.PI * 2)
+                            ctx.fill()
                             ctx.fillStyle = '#ffd2b0'
                             ctx.beginPath()
                             ctx.arc(x + CELL_SIZE / 2, y + CELL_SIZE / 2, 5, 0, Math.PI * 2)
