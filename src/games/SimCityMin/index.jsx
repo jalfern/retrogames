@@ -237,13 +237,22 @@ const SimCityMinGame = () => {
                 // #3887 ground grain: seeded speckles in two adjacent greens so
                 // the field reads as turf, not a spreadsheet (docs/ART.md #3).
                 // Within the RETRO bar — 2 px dots, era palette, zero motion.
+                // #6055: five speckles (~2.5% of the tile) still averaged to a
+                // flat dark-green sheet at a glance; the pass adds four more and
+                // a third, slightly lighter tone. Density, not blocks — the
+                // #5585 camo lesson was per-tile tone squares, not speckle count.
                 ctx.fillStyle = '#182f19'
                 ctx.fillRect(px + 2 + (tileRand(x, y, 0) % 21), py + 3 + (tileRand(x, y, 1) % 21), 2, 2)
                 ctx.fillRect(px + 2 + (tileRand(x, y, 2) % 21), py + 2 + (tileRand(x, y, 3) % 21), 2, 2)
                 ctx.fillRect(px + 4 + (tileRand(x, y, 6) % 19), py + 5 + (tileRand(x, y, 7) % 18), 2, 2)
+                ctx.fillRect(px + 1 + (tileRand(x, y, 10) % 24), py + 6 + (tileRand(x, y, 11) % 19), 2, 2)
+                ctx.fillRect(px + 9 + (tileRand(x, y, 12) % 16), py + 1 + (tileRand(x, y, 13) % 24), 2, 2)
+                ctx.fillStyle = '#356331'
+                ctx.fillRect(px + 2 + (tileRand(x, y, 14) % 23), py + 12 + (tileRand(x, y, 15) % 13), 2, 2)
                 ctx.fillStyle = '#2b5229'
                 ctx.fillRect(px + 3 + (tileRand(x, y, 4) % 20), py + 3 + (tileRand(x, y, 5) % 20), 2, 2)
                 ctx.fillRect(px + 6 + (tileRand(x, y, 8) % 17), py + 7 + (tileRand(x, y, 9) % 16), 2, 2)
+                ctx.fillRect(px + 12 + (tileRand(x, y, 16) % 13), py + 16 + (tileRand(x, y, 17) % 9), 2, 2)
             }
             if (c.t === T.ROAD) {
                 ctx.fillStyle = '#3b3b45'; ctx.fillRect(px, py, TILE, TILE)
@@ -254,15 +263,40 @@ const SimCityMinGame = () => {
                 ctx.fillStyle = '#57c95e'; ctx.fillRect(px + 8, py + 6, 8, 10)
                 ctx.fillStyle = '#7a5a3a'; ctx.fillRect(px + 11, py + 16, 2, 6)
             } else if (c.t === T.PLANT) {
+                // #6055: the plant was a flat crate with two dots hovering over
+                // it while the zones beside it wore the #4741 facade language.
+                // Now the body carries that language — roof lip, dark right
+                // flank, seeded grain, two seeded lit windows — and the old
+                // blink rides two real stacks rising off the roof. Same tk
+                // rhythm (no new motion), same tileRand register, era palette.
                 ctx.fillStyle = '#4d4436'; ctx.fillRect(px + 3, py + 5, TILE - 6, TILE - 9)
+                ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px + 3, py + 5, TILE - 6, 2)
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + TILE - 5, py + 7, 1, TILE - 11)
+                ctx.fillStyle = '#3a332a'
+                ctx.fillRect(px + 7, py + 1, 4, 5); ctx.fillRect(px + 16, py + 2, 3, 4)
                 ctx.fillStyle = tk % 40 < 20 ? '#ffd23e' : '#ffb32e'
-                ctx.fillRect(px + 8, py + 2, 5, 5); ctx.fillRect(px + 16, py + 3, 4, 4)
+                ctx.fillRect(px + 7, py + 1, 4, 2); ctx.fillRect(px + 16, py + 2, 3, 2)
+                if (tileRand(x, y, 64) % 3) { ctx.fillStyle = '#ffcf6b'; ctx.fillRect(px + 6, py + 10, 2, 2) }
+                if (tileRand(x, y, 65) % 3) { ctx.fillStyle = '#ffe9a6'; ctx.fillRect(px + 19, py + 12, 2, 2) }
+                ctx.fillStyle = '#40382b'
+                ctx.fillRect(px + 5 + (tileRand(x, y, 60) % 15), py + 10 + (tileRand(x, y, 61) % 9), 2, 2)
+                ctx.fillRect(px + 7 + (tileRand(x, y, 62) % 13), py + 14 + (tileRand(x, y, 63) % 7), 2, 2)
                 ctx.fillStyle = '#8f2f2f'; ctx.fillRect(px + 6, py + TILE - 8, TILE - 12, 4)
             } else if (c.t === T.FIRE) {
                 // a station, not a hospital: a flame over the roof line, same
                 // fire palette as the burning cells (a white cross read as a
                 // clinic and players bypassed it)
                 ctx.fillStyle = '#8f2f2f'; ctx.fillRect(px + 4, py + 10, TILE - 8, TILE - 14)
+                // #6055: the same #4741 facade language on the station body —
+                // roof lip, dark right flank, seeded grain, and two seeded lit
+                // windows flanking the door, so the masonry reads as masonry.
+                ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px + 4, py + 10, TILE - 8, 2)
+                if (tileRand(x, y, 70) % 3) { ctx.fillStyle = '#ffcf6b'; ctx.fillRect(px + 6, py + 14, 2, 2) }
+                if (tileRand(x, y, 71) % 3) { ctx.fillStyle = '#ffe9a6'; ctx.fillRect(px + 19, py + 14, 2, 2) }
+                ctx.fillStyle = '#6b2626'
+                ctx.fillRect(px + 5 + (tileRand(x, y, 72) % 6), py + 20 + (tileRand(x, y, 73) % 5), 2, 2)
+                ctx.fillRect(px + 18 + (tileRand(x, y, 74) % 4), py + 21 + (tileRand(x, y, 75) % 4), 2, 2)
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + TILE - 5, py + 12, 1, TILE - 16)
                 ctx.fillStyle = '#5e1d1d'; ctx.fillRect(px + 11, py + 17, 6, TILE - 17)
                 ctx.fillStyle = '#ff7d3d'; ctx.fillRect(px + 10, py + 3, 8, 7)
                 ctx.fillStyle = '#ffcf3d'; ctx.fillRect(px + 12, py + 5, 4, 5)
