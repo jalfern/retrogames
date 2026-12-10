@@ -142,21 +142,22 @@ const GalagaGame = () => {
         // ---------------------------------------------------------------- paint ----
         // Original insect enemy (invented, era palette, integer pixels): a banded
         // body with an antennae'd head flanked by a pair of tapered, sheened wings
-        // that FLAP between two frames — wide/tall, then tucked/short. The silhouette
+        // that FLAP through three beats — wide/tall, half-tucked, then short/low
+        // (#5907: the third beat adds flutter at no extra cost). The silhouette
         // is thin and tall — 4px body, tapered wings — so the swarm reads as winged
         // ships, not gold bricks (docs/ART.md bars #1 and #3).
         const drawBee = (x, y, f) => {
-            const flap = f % 14 < 7 ? 0 : 1
-            const reach = flap ? 3 : 4          // wing span: wide, then tucked
-            const wy = y - 4 + flap * 2
+            const beat = Math.floor((f % 21) / 7) // 0 wide → 1 half-tuck → 2 tucked
+            const reach = beat === 2 ? 3 : 4      // wing span: wide, wide, tucked
+            const wy = y - 4 + beat               // beat height: high, mid, low
             // Wings — tapered plates of deep-gold rim + gold face (probed) + pale
-            // sheen row; flap 1 tucks the wings short and raised instead of flipping
-            // a wide plate, so the swarm actually beats (docs/ART.md bar #1).
+            // sheen row; the tucked beat pulls the plates short and low instead of
+            // flipping a wide plate, so the swarm actually beats (docs/ART.md bar #1).
             for (const s of [-1, 1]) {
                 const ox = s < 0 ? x - 3 - reach : x + 2
                 for (let i = 0; i <= reach; i++) {
                     const taper = i >= reach - 1
-                    const tall = taper ? 3 : (flap ? 3 : 5)
+                    const tall = taper ? 3 : 5 - beat
                     const cy = wy + (taper ? 1 : 0)
                     const cx = ox + i
                     ctx.fillStyle = '#8a6a1a'                    // deep-gold rim
@@ -199,12 +200,12 @@ const GalagaGame = () => {
             ctx.fillStyle = sheen; ctx.fillRect(ox + 2, oy + 2, Math.max(w - 4, 1), 1)
         }
         // Armored flagship: the bee's anatomy scaled up — antennae'd head,
-        // sheened thorax, banded abdomen, red danger tail — on the SAME 2-frame
-        // wing-flap cadence as the bee, so the whole swarm moves alike.
+        // sheened thorax, banded abdomen, red danger tail — on the SAME 3-beat
+        // wing-flap cadence as the bee (#5907), so the whole swarm moves alike.
         const drawBoss = (x, y, f) => {
-            const flap = f % 14 < 7 ? 0 : 1
-            const wy = y - 6 + flap
-            const reach = flap ? 7 : 10
+            const beat = Math.floor((f % 21) / 7) // 0 wide → 1 half-tuck → 2 tucked
+            const wy = y - 6 + (beat === 2 ? 1 : 0) // plates settle 1 px on the tuck
+            const reach = beat === 2 ? 7 : beat === 1 ? 8 : 10
             for (const s of [-1, 1]) {
                 const ox = s < 0 ? x - reach : x + 1
                 plate(ox, wy, reach + 1, 9, '#16297c', '#3f6dff', '#9ecbff')
@@ -608,7 +609,11 @@ const GalagaGame = () => {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
                     <h2 className={`text-4xl font-black mb-1 ${end.win ? 'text-yellow-300' : 'text-red-400'}`}>{end.win ? 'HIVE CLEARED!' : 'GAME OVER'}</h2>
                     <p className="text-lg mb-4">{end.score} pts{end.win ? ' — every swarm broken' : ''}</p>
-                    <div className="bg-black/50 border border-cyan-400/40 rounded-lg p-4 w-80 max-w-full text-sm">
+                    {/* #5907: era-correct pixel bezel, not a rounded-lg panel — square
+                        corners, a hard 2px face line over a dark gap and a 1px rim line,
+                        in the boss-plate palette so the card reads as part of the swarm's
+                        stroke language (#3384). No buttons live here: any key/tap restarts. */}
+                    <div className="bg-black/80 p-4 w-80 max-w-full text-sm" style={{ border: '2px solid #3f6dff', boxShadow: '0 0 0 2px #0a0a14, 0 0 0 3px #16297c' }}>
                         <div className="text-cyan-300 font-bold mb-1 tracking-widest">HALL OF FAME</div>
                         {board().map((r, i) => (
                             <div key={i} className="flex justify-between gap-2"><span>{i + 1}.</span><span>{r.date}</span><span>{r.score}</span></div>
