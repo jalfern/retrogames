@@ -81,8 +81,32 @@ const SpyHunterGame = () => {
         const keys = { l: false, r: false, f: false, m: false, mEdge: false }
         const evLog = []
         const parts = []
-        const trees = []
-        for (let i = 0; i < 7; i++) trees.push([6 + (i % 2) * 9, (i * 37) % H, i % 3])
+        // verge vegetation (#5980): a seeded field, not a wallpaper column —
+        // per-instance silhouette (palm / bush / tuft), tone and spacing jitter.
+        // Integer rects and texHash only: deterministic, no Math.random.
+        const veg = []
+        for (let i = 0; i < 16; i++) {
+            const r = (n) => texHash(i * 13 + n, i * 7 + n * 3)
+            veg.push({
+                x: 4 + Math.floor(r(1) * (ROAD_L - 12)),
+                y: (i * 17 + Math.floor(r(2) * 11)) % H,
+                kind: Math.floor(r(3) * 3),
+                tone: Math.floor(r(4) * 2),
+                tall: r(5) < 0.4,
+            })
+        }
+        // tonal patches: the field changes tone across its width (three greens)
+        const PATCH = ['#186623', '#217c2f', '#166020']
+        const patches = []
+        for (let i = 0; i < 9; i++) {
+            patches.push({
+                x: Math.floor(texHash(i + 41, 7) * (ROAD_L - 18)),
+                y: Math.floor(texHash(i + 17, 91) * H),
+                w: 9 + Math.floor(texHash(i + 3, 55) * 13),
+                h: 5 + Math.floor(texHash(i + 29, 13) * 8),
+                t: i % 3,
+            })
+        }
 
         const say = (m) => { toastMsg = m; toast = 120 }
         const burst = (cx, cy, n, col) => {
@@ -222,6 +246,12 @@ const SpyHunterGame = () => {
             ctx.fillRect(0, 0, ROAD_L, H)
             ctx.fillStyle = '#186623'
             ctx.fillRect(ROAD_R, 0, W - ROAD_R, H)
+            // verge tonal patches (#5980) — ground cover, scrolls with the world
+            for (const p of patches) {
+                const py = (p.y + scr) % (H + 24) - 12
+                ctx.fillStyle = PATCH[p.t]
+                ctx.fillRect(p.x, py, p.w, p.h)
+            }
             // river
             ctx.fillStyle = '#2a5fd0'
             ctx.fillRect(ROAD_R + 6, 0, W - ROAD_R - 6, H)
@@ -313,13 +343,31 @@ const SpyHunterGame = () => {
                 }
             }
             // palms
-            for (const [tx, ty0, v] of trees) {
-                const ty = (ty0 + scr * 1.0) % (H + 24) - 12
-                ctx.fillStyle = v ? '#0e4d18' : '#123f10'
-                ctx.fillRect(tx - 1, ty, 3, 10)
-                ctx.fillStyle = '#1f9e3a'
-                ctx.fillRect(tx - 5, ty - 3, 11, 4)
-                ctx.fillRect(tx - 3, ty - 6, 7, 4)
+            for (const v of veg) {
+                const ty = (v.y + scr) % (H + 24) - 12
+                const trunk = v.tone ? '#0e4d18' : '#123f10'
+                const leaf = v.tone ? '#188a30' : '#1f9e3a'
+                if (v.kind === 0) {
+                    // palm: trunk height varies per instance, two frond tiers
+                    ctx.fillStyle = trunk
+                    ctx.fillRect(v.x - 1, ty, 3, v.tall ? 13 : 10)
+                    ctx.fillStyle = leaf
+                    ctx.fillRect(v.x - 5, ty - 3, 11, 4)
+                    ctx.fillRect(v.x - 3, ty - 6, 7, 4)
+                } else if (v.kind === 1) {
+                    // bush: wider two-blob crown on a short stem
+                    ctx.fillStyle = trunk
+                    ctx.fillRect(v.x - 1, ty + 3, 3, 4)
+                    ctx.fillStyle = leaf
+                    ctx.fillRect(v.x - 5, ty - 1, 11, 5)
+                    ctx.fillRect(v.x - 3, ty - 4, 7, 4)
+                } else {
+                    // grass tuft: three blades
+                    ctx.fillStyle = leaf
+                    ctx.fillRect(v.x, ty, 1, 4)
+                    ctx.fillRect(v.x + 2, ty - 2, 1, 6)
+                    ctx.fillRect(v.x + 4, ty, 1, 4)
+                }
             }
             ctx.save(); ctx.translate(sx, sy)
             // oil slicks — flat black read as potholes (#4198): oil gets dark
