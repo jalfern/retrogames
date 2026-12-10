@@ -233,14 +233,26 @@ const makeClassic = () => {
             ctx.fillStyle = '#8a5a30'; ctx.fillRect(TABLE.x, TABLE.y, TABLE.w, TABLE.h)
             ctx.fillStyle = 'rgba(220,180,130,0.18)'
             for (const g of bg('tblgrain', 12, (r) => [TABLE.x + 3 + Math.floor(r() * (TABLE.w - 6)), TABLE.y + 3 + Math.floor(r() * (TABLE.h - 6))])) ctx.fillRect(g[0], g[1], 14, 1)
-            // cloth — flat red with a woven stripe rhythm so it reads cloth
-            ctx.fillStyle = '#c4453a'; ctx.fillRect(TABLE.x + 10, TABLE.y + 8, TABLE.w - 20, TABLE.h - 16)
-            ctx.fillStyle = 'rgba(110,28,22,0.30)'
-            for (let y = TABLE.y + 11; y < TABLE.y + TABLE.h - 9; y += 6) ctx.fillRect(TABLE.x + 10, y, TABLE.w - 20, 1.6)
-            ctx.fillStyle = 'rgba(255,240,230,0.12)'
-            for (let y = TABLE.y + 14; y < TABLE.y + TABLE.h - 9; y += 6) ctx.fillRect(TABLE.x + 10, y, TABLE.w - 20, 1)
-            ctx.strokeStyle = 'rgba(255,240,230,0.35)'; ctx.lineWidth = 1
-            ctx.strokeRect(TABLE.x + 13, TABLE.y + 11, TABLE.w - 26, TABLE.h - 22)
+            // cloth — gingham weave legible at 1:1 (#6006 art pass): dark warp
+            // and weft bands every 8px overlap into checks (crossings double up,
+            // like real gingham), a light weft line rides each gap between bands,
+            // and a 2px dash hem + dark seat edge settle it on the wood. All
+            // integer pixels — the old 1.6px stripe fill AA-blurred at 320×240.
+            const CX = TABLE.x + 10, CY = TABLE.y + 8, CW = TABLE.w - 20, CH = TABLE.h - 16
+            ctx.fillStyle = '#c4453a'; ctx.fillRect(CX, CY, CW, CH)
+            ctx.fillStyle = 'rgba(146,42,34,0.5)'
+            for (let x = CX + 2; x <= CX + CW - 5; x += 8) ctx.fillRect(x, CY + 1, 3, CH - 2)
+            for (let y = CY + 2; y <= CY + CH - 5; y += 8) ctx.fillRect(CX + 1, y, CW - 2, 3)
+            ctx.fillStyle = 'rgba(255,225,210,0.13)'
+            for (let x = CX + 6; x <= CX + CW - 5; x += 8) ctx.fillRect(x, CY + 1, 1, CH - 2)
+            for (let y = CY + 6; y <= CY + CH - 5; y += 8) ctx.fillRect(CX + 1, y, CW - 2, 1)
+            ctx.lineWidth = 1
+            ctx.strokeStyle = 'rgba(255,236,226,0.42)' // hem stitch, inset 3px
+            ctx.setLineDash([2, 2])
+            ctx.strokeRect(CX + 3.5, CY + 3.5, CW - 7, CH - 7)
+            ctx.setLineDash([])
+            ctx.strokeStyle = 'rgba(92,28,22,0.55)' // dark seat edge on the wood rim
+            ctx.strokeRect(CX + 0.5, CY + 0.5, CW - 1, CH - 1)
         },
         paintContainer: (ctx, c, gs2, tick, skip) => {
             const cc = c.id === 'dw' ? gs2.dw : gs2.fr
