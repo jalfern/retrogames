@@ -20,10 +20,30 @@ fighter is **captured** (a life, but `escorts` grows). The next stage the
 captured fighter flies as a *captive* in the hive's formation — diving first,
 shooting at you. Shoot **your own escort** down and it falls as a rescue
 pod; catch the pod and you fly the **DOUBLE** (two fighters, two shot pairs).
-`galactcheck` runs the chain in Node (79 checks incl. 4 mutants);
-`galactplay` runs it in Chrome with **real key events only** (20 checks,
+`galactcheck` runs the chain in Node (84 checks, 92 with the 4 mutants —
+all four die);
+`galactplay` runs it in Chrome with **real key events only** (24 checks,
 including steering into the visible beam by sampling the canvas the browser
 actually painted).
+
+## The HUD is code, not DOM (#5912)
+
+The banner reads — `1UP` + score, `HIGH SCORE` centered, `STAGE` + wave
+digit, the pulsing `X2`, reserves as mini fighter icons — are drawn by
+`drawHud()` into the canvas' reserved top band at sim resolution: last in
+`paint()`, **outside the shake transform** (cabinet furniture does not
+shake), gated on `screen === 'play'` (the old DOM opacity gate). The glyphs
+come from `font.js`, one 5×7 code-generated face blitted run-length; unknown
+characters advance without throwing. The toast stays DOM — a
+viewport-centered transient message, not a banner read.
+
+`galactplay` re-contracted off `[data-hud="box"]` (the box is gone, pinned):
+positive pixel signals per read (red `1UP`, hull-white score digits), a
+state-tied life-row law (ship icons paint iff `lives > 1`, under a strict
+hull-white predicate no star, nebula or enemy pixel reaches), and the
+phone-width chrome clearance measured on the canvas band rect the reads sit
+in. `galactcheck` pins the font itself: glyph shape, coverage of every HUD
+string, no blank faces, `drawText` box containment.
 
 ## Rules that came from bugs
 

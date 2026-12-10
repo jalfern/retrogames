@@ -13,6 +13,7 @@
 import { makeGame, step, decide, CFG, stateHash } from '../src/games/Galaga/sim.js'
 import { REGISTRY, resolvePath, MAX_STEP, W, H } from '../src/games/Galaga/paths.js'
 import { plan } from '../src/games/Galaga/planner.js'
+import { FONT, GLYPH_W, GLYPH_H, GAP, glyphFor, textWidth, drawText } from '../src/games/Galaga/font.js'
 
 const MUT = process.argv.includes('--mutate')
 let pass = 0
@@ -245,6 +246,38 @@ section('DETERMINISM (the attract replay is not theatre)')
     const c = makeGame(0)
     pa.script.forEach((i, k) => step(c, k === j ? { ...i, f: 0 } : i))
     ok(stateHash(c) !== h1, 'dropping one fire changed nothing — the hash ignores bullets')
+}
+
+// ------------------------------------------------------------- the HUD font ----
+section('HUD FONT (the banner reads are code, not DOM — #5912)')
+{
+    // Every glyph is a full 7-row, 5-bit face; a ragged row would tear the banner.
+    const ragged = Object.entries(FONT).filter(([, rows]) =>
+        rows.length !== GLYPH_H || rows.some((r) => !Number.isInteger(r) || r < 0 || r > (1 << GLYPH_W) - 1))
+    ok(ragged.length === 0, `${ragged.length} glyph(s) are not ${GLYPH_H} rows of ${GLYPH_W} bits: ${ragged.map(([c]) => JSON.stringify(c)).join(' ')}`)
+    // A blank face (anything but space) draws nothing where the HUD expects a read.
+    const blanks = Object.entries(FONT).filter(([ch, rows]) => ch !== ' ' && rows.every((r) => r === 0))
+    ok(blanks.length === 0, `blank glyphs: ${blanks.map(([c]) => JSON.stringify(c)).join(' ') || 'none'}`)
+    // Coverage: the full face, and every string the in-canvas HUD draws.
+    const missing = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/ '].filter((ch) => !FONT[ch])
+    ok(missing.length === 0, `font is missing glyphs: ${missing.map((c) => JSON.stringify(c)).join(' ')}`)
+    for (const s of ['1UP', 'HIGH SCORE', 'STAGE', 'X2']) {
+        const miss = [...s].filter((ch) => !FONT[ch])
+        ok(miss.length === 0, `HUD string '${s}' has no glyph for ${miss.map((c) => JSON.stringify(c)).join(' ')}`)
+    }
+    ok(glyphFor('★') === null && glyphFor('?') === null, 'glyphFor invented a shape for a character the face does not have')
+    ok(textWidth('') === 0, `textWidth('') is ${textWidth('')}, expected 0`)
+    ok(textWidth('AB') === 2 * (GLYPH_W + GAP) - GAP, `textWidth('AB') is ${textWidth('AB')}, expected ${2 * (GLYPH_W + GAP) - GAP} (two glyphs, one gap)`)
+    // drawText: unknown characters advance without throwing; runs stay inside the box.
+    const rects = []
+    const stub = { fillStyle: '', fillRect: (x, y, w, h) => rects.push([x, y, w, h]) }
+    let threw = false
+    try { drawText(stub, 'A★B', 10, 3, '#ffffff') } catch { threw = true }
+    ok(!threw, 'drawText threw on an unknown character — one missing glyph must not take the frame down')
+    ok(rects.length > 0, 'drawText painted nothing for a known string')
+    const boxW = textWidth('A★B')
+    const escaped = rects.filter(([x, y, w, h]) => x < 10 || y < 3 || x + w > 10 + boxW || y + h > 3 + GLYPH_H)
+    ok(escaped.length === 0, `${escaped.length} fillRect(s) escaped the drawText box (10,3 ${boxW}x${GLYPH_H})`)
 }
 
 // ------------------------------------------------------------------ mutations ----
