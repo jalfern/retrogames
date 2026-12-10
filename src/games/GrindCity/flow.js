@@ -127,12 +127,65 @@ export function flowCallStep(tracker, tier, tick) {
  *  each): the gift is a real second source, never an inflation. */
 export const FLOW_GIFT = [0, 1, 2, 4]
 
-/** The flow gift: the gems the run's PEAK flow tier pays at run end. Pure and
+/** The flow gift: the gems the run's flow tier pays at run end. Pure and
  *  honest by construction — junk or out-of-range answers 0 (the gift law never
  *  guesses, the same silence the read answers a downed board), and the same
  *  tier answers the same gift forever. It reads the tier the chip already
- *  spoke and never touches the sim. */
+ *  spoke and never touches the sim. (Slice 187 read the PEAK; slice 188 reads
+ *  the tier the run KEPT — the table itself never moved.) */
 export function flowGift(peakTier) {
     if (!Number.isInteger(peakTier) || peakTier < 0 || peakTier >= FLOW_GIFT.length) return 0
     return FLOW_GIFT[peakTier]
+}
+
+// ── THE FLOW KEEPS (#3941 slice 188): the gift pays the ride you lived in ───
+// Slice 187 paid the PEAK — a run that TOUCHED the summit for one tick and
+// coasted home paid the summit price (the README's own honest gap). This slice
+// makes the payment follow the ride: a tier is KEPT when the run holds it a
+// full second, and the gift pays the highest tier kept. The table (FLOW_GIFT)
+// never moved — only the byte it indexes: the tier the run LIVED IN, off the
+// same flowRead the chip speaks, credited where the ride lands.
+
+/** A tier is KEPT when held this long — 60 ticks, one second at the sim's own
+ *  60 Hz clock (the chip's breath period is ~1.05 s, the ride's own second).
+ *  A tier held less is a touch or a wobble: the chip may have spoken it, but
+ *  the ride never landed there, and the gift never pays for a landing the
+ *  player did not make. */
+export const FLOW_KEEP_AT = 60
+
+/** The hold tracker's step — pure, the slice-185/186 shape verbatim: takes the
+ *  tracker, answers a NEW tracker, never mutates its inputs (frozen in, frozen
+ *  out; the same state answers the same way forever).
+ *  - The first read STARTS the clock and credits nothing (a read is a moment,
+ *    not an interval — the ride is credited from the first interval on).
+ *  - Each later read credits the elapsed ticks (tick - tracker.tick, floored
+ *    at 0) to the tier the read NOW speaks: the ride is credited where it
+ *    lands. Under the render pass's per-frame reads the granularity is one
+ *    frame — the same one-frame honesty the chip itself wears — and a boundary
+ *    wobble splits credit symmetrically, never favouring the touch.
+ *  - Junk tier or tick answers the tracker unchanged: the law never guesses
+ *    a credit it was not given. */
+export function flowKeepStep(holds, tier, tick) {
+    const h = holds && Array.isArray(holds.ticks) ? holds : { ticks: [0, 0, 0, 0], tier: null, tick: null }
+    if (!Number.isInteger(tier) || tier < 0 || tier >= FLOW_GIFT.length) return h
+    if (!Number.isFinite(tick)) return h
+    if (h.tier === null || h.tick === null) return { ticks: h.ticks.slice(), tier, tick }
+    const ticks = h.ticks.slice()
+    ticks[tier] += Math.max(0, tick - h.tick)
+    return { ticks, tier, tick }
+}
+
+/** The tier the run KEPT: the HIGHEST tier held ≥ FLOW_KEEP_AT ticks — a
+ *  summit you held a second pays the summit, a summit you touched pays
+ *  whatever you kept. Junk answers 0 (nothing kept, nothing paid — the same
+ *  silence the gift answers a cold run), and a never-read tier can never
+ *  qualify: the law reads the ticks the ride actually earned. */
+export function flowKeptTier(holds) {
+    if (!holds || !Array.isArray(holds.ticks)) return 0
+    let kept = 0
+    for (let t = 1; t < FLOW_GIFT.length; t++) {
+        const n = holds.ticks[t]
+        if (Number.isFinite(n) && n >= FLOW_KEEP_AT) kept = t
+    }
+    return kept
 }

@@ -809,33 +809,41 @@ try {
         flowLeg.fired3.lastCall.tick - flowLeg.red.lastCall.tick >= 45,
         JSON.stringify({ fired3: flowLeg.fired3, redCall: flowLeg.red.lastCall }))
 
-    // #3941 slice 187 — THE FLOW PAYS live: the run's PEAK flow tier banks its
-    // gem gift into the shop wallet at run end, on the over card, and COLD pays
-    // silence. Same FORCED WORLD as the slice-186 leg (loop locked with one
-    // step before the first frame, every teleport re-forces the bytes the tier
-    // reads): force REDLINE, hold a frame so the chip block tracks the peak,
-    // then force the clock out — checkEnd runs inside step, and the gift rides
-    // the SAME bankGems call as the collected gems (wallet, never score). The
-    // COLD leg forces cruise speed with no line for a whole run: the peak stays
-    // 0 and the over card carries NO flow-gift line at all.
+    // #3941 slice 188 — THE FLOW KEEPS live: the gift pays the tier the run
+    // KEPT (held ≥ FLOW_KEEP_AT ticks), not the tier it touched. Same FORCED
+    // WORLD as the slice-186/187 legs (loop locked with one step before the
+    // first frame, every teleport re-forces the bytes the tier reads): force
+    // REDLINE and HOLD it 70 stepped ticks in 10-tick sub-steps that re-force
+    // the bytes (drift < 0.05 m/s — the read lands where the law says), so the
+    // chip block's own read credits a full second to tier 3, then force the
+    // clock out — checkEnd banks the KEPT gift in the SAME bankGems call as
+    // the collected gems (wallet, never score). The touchLeg is the honest gap
+    // slice 187 left: touch REDLINE for 3 ticks, fall to WARM and hold 70 —
+    // the peak stays 3 (the chip's truth) but the payment follows the ride:
+    // kept 1, gift 1, card says WARM. The COLD leg forces cruise speed with no
+    // line for a whole run: nothing is kept and the over card carries NO
+    // flow-gift line at all.
     const giftLeg = await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         const frame = () => new Promise(r => setTimeout(r, 180))
         g.reset(7); t.start(); g.step({}, 1); await frame()
         const wallet0 = t.state().shop.wallet
-        // REDLINE: top speed + the full line, 3 stepped ticks + a held frame —
-        // the chip block reads flowRead off the forced bytes and tracks the peak
-        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
-        const peak = t.state().flow
-        // force the clock out — checkEnd banks gems + gift in ONE call
+        // REDLINE held a full second: 7 sub-steps of 10 stepped ticks, each
+        // re-forcing top speed + the full line, then a frame — the chip block
+        // credits the elapsed ticks to the tier the read NOW speaks
+        for (let i = 0; i < 7; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        const kept = t.state().flow
+        // force the clock out — checkEnd banks gems + KEPT gift in ONE call
         t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
         const mid = t.state()
         g.release()
-        return { wallet0, peak, screen: mid.screen }
+        return { wallet0, kept, screen: mid.screen }
     })
-    ok('#3941 live: the forced REDLINE peak is tracked while the run plays',
-        giftLeg.peak && giftLeg.peak.tier === 3 && giftLeg.peak.peak === 3 && giftLeg.peak.gift === 4,
-        JSON.stringify(giftLeg.peak))
+    ok('#3941 live: the forced REDLINE is KEPT — held 70 stepped ticks, the contract says peak 3, kept 3, gift 4',
+        giftLeg.kept && giftLeg.kept.tier === 3 && giftLeg.kept.peak === 3 &&
+        giftLeg.kept.kept === 3 && giftLeg.kept.gift === 4,
+        JSON.stringify(giftLeg.kept))
     await skipTo('over')
     const giftOver = await page.evaluate(() => {
         const t = window.__grindTest
@@ -844,13 +852,67 @@ try {
         return {
             txt: el ? el.textContent.trim() : null,
             color: el ? el.style.color : null,
-            wallet: st.shop.wallet, flowPeak: st.flow.peak,
+            wallet: st.shop.wallet, flowKept: st.flow.kept,
         }
     })
-    ok('#3941 live: the over card pays the peak — FLOW REDLINE +4 in the chip\'s own red, and the wallet holds the gift',
+    ok('#3941 live: the over card pays the KEPT tier — FLOW REDLINE +4 in the chip\'s own red, and the wallet holds the gift',
         giftOver.txt === 'FLOW REDLINE +4 ◆' && giftOver.color === 'rgb(255, 77, 77)' &&
-        giftOver.wallet - giftLeg.wallet0 >= 4 && giftOver.flowPeak === 3,
+        giftOver.wallet - giftLeg.wallet0 >= 4 && giftOver.flowKept === 3,
         JSON.stringify(giftOver))
+
+    // The touchLeg — slice 187's own honest gap, now the law: a summit you
+    // TOUCH and coast away from pays what you KEPT. Touch REDLINE for 3
+    // stepped ticks (the chip speaks the summit, the ride never lands there —
+    // the first read starts the clock and credits NOTHING to the touch),
+    // fall to WARM and hold 70 stepped ticks in sub-steps: the peak stays 3
+    // (the chip's truth, still tracked) but kept is 1 and the gift pays 1.
+    const touchLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        const wallet0 = t.state().shop.wallet
+        // TOUCH: REDLINE for 3 stepped ticks — the chip speaks the summit,
+        // the ride never lands there (the touch's own 3 ticks fall far below
+        // FLOW_KEEP_AT; only the peak tracks them)
+        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
+        // …then fall to WARM and HOLD it a full second (7 sub-steps of 10,
+        // each re-forcing the three-trick line below the HOT edge). The hold
+        // rides 6.3 m/s on a saturated chain axis (FLOW_CHAIN_AT of 3 — the
+        // axis can only grow, never shrink under a forced chainClean): flow
+        // reads 0.54 WARM, and the HOT edge needs 6.67 m/s. The seed-7 line
+        // pumps the board upward ~0.7 m/s per 10-tick window, so each sub-step
+        // RE-PINS the state after the step — the credit-bearing read must see
+        // the forced ride, not the drift (the same saturation giftLeg rides).
+        for (let i = 0; i < 7; i++) {
+            const pin = { speed: 6.3, chain: [1, 2, 3], chainClean: 0 }
+            t.teleport(pin); g.step({}, 10); t.teleport(pin); await frame()
+        }
+        await frame()
+        const kept = t.state().flow
+        // force the clock out — checkEnd banks the KEPT gift, not the touched peak
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, kept, screen: mid.screen }
+    })
+    ok('#3941 live: a touched summit pays what you kept — peak stays 3 (the chip\'s truth), kept 1 and gift 1 follow the ride, not the touch',
+        touchLeg.kept && touchLeg.kept.tier === 1 && touchLeg.kept.peak === 3 &&
+        touchLeg.kept.kept === 1 && touchLeg.kept.gift === 1,
+        JSON.stringify(touchLeg.kept))
+    await skipTo('over')
+    const touchOver = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flow-gift"]')
+        const st = window.__grindTest.state()
+        return {
+            txt: el ? el.textContent.trim() : null,
+            color: el ? el.style.color : null,
+            wallet: st.shop.wallet, flowKept: st.flow.kept,
+        }
+    })
+    ok('#3941 live: the over card says the KEPT tier — FLOW WARM +1 in gold (a peak-paying build would say REDLINE +4)',
+        touchOver.txt === 'FLOW WARM +1 ◆' && touchOver.color === 'rgb(255, 211, 94)' &&
+        touchOver.wallet - touchLeg.wallet0 >= 1 && touchOver.flowKept === 1,
+        JSON.stringify(touchOver))
     const coldLeg = await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         const frame = () => new Promise(r => setTimeout(r, 180))
