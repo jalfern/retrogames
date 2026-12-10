@@ -12,6 +12,7 @@ import {
     RULEBOOK, WIRE_COLORS, GLYPHS, QUOTA_BOMBS, MAX_STRIKES, STRIKE_FUSE_COST, LOCK_TICKS, variantPool, BACK_FACT_STAMPS, ruleOf,
 } from '../src/games/TalkMeDown/engine.js'
 import { parseCall, intentLabel, ACCEPTED_HINT, applyCallKey, KEY_CALL_HINT, TOUCH_CALL_HINT, CALL_LINE_MAX } from '../src/games/TalkMeDown/voice.js'
+import { ETCH, P } from '../src/games/TalkMeDown/art.js'
 import { createRecorder, verifyRecording, validate } from '../src/utils/recording.js'
 import { readFileSync } from 'node:fs'
 
@@ -313,6 +314,28 @@ const ok = (name, cond, extra = '') => {
         ACCEPTED_HINT.includes('"CUT RED"') && ACCEPTED_HINT.includes('"DIAL 7"') && ACCEPTED_HINT.includes('"SET"') && ACCEPTED_HINT.includes('"PRESS STAR"') && ACCEPTED_HINT.includes('"FLIP IT"') && ACCEPTED_HINT.includes('"PULL IT"'), ACCEPTED_HINT)
     const artSrc = readFileSync(new URL('../src/games/TalkMeDown/art.js', import.meta.url), 'utf8')
     ok('the LCD-rail footer draws the shared const (not a literal)', /ACCEPTED_HINT/.test(artSrc))
+}
+
+// ---- 12b. etched hardware row legibility (#5958) -------------------------------
+// The cabinet's identity row (serial plate, squad/strikes labels, flip hint) is
+// stamped metal: a dark etch bite under a bright ink (#5958). The ink must clear
+// 4.5:1 on BOTH backgrounds it sits on — plate and steel. The pre-#5958 serial
+// ink (#5c626c on #3a3e45) is the negative control: this law was red the day
+// before the fix, so it can fail.
+{
+    const lum = (hex) => {
+        const [r, gg, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+            .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * gg + 0.0722 * b
+    }
+    const contrast = (a, b) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+        return (x + 0.05) / (y + 0.05)
+    }
+    ok('etched ink clears 4.5:1 on the serial plate', contrast(ETCH.ink, P.plate) >= 4.5, contrast(ETCH.ink, P.plate).toFixed(2))
+    ok('etched ink clears 4.5:1 on the steel panel', contrast(ETCH.ink, P.steel) >= 4.5, contrast(ETCH.ink, P.steel).toFixed(2))
+    ok('the etch shadow stays a bite, not a second ink', contrast(ETCH.shadow, P.plate) < 2.0, contrast(ETCH.shadow, P.plate).toFixed(2))
+    ok('negative control: the pre-fix serial ink fails this law', contrast('#5c626c', P.plate) < 4.5, contrast('#5c626c', P.plate).toFixed(2))
 }
 
 // ---- 13. D4 anchor — the printed dial answer survives the whole bomb (#1708) --

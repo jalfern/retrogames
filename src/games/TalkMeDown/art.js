@@ -14,7 +14,7 @@ export const RAIL = { x: 416, y: 8, w: 216, h: 336 }
 // bump: rule type 7 -> 9px native = ~2mm at a 6-inch landscape scale.
 export const MANUAL_WIDE = { x: 8, y: 8, w: 400, h: 296 }
 
-const P = {
+export const P = {
     bench: '#17151c', benchHi: '#242031',
     steel: '#4a4f57', steelHi: '#7a808b', steelLo: '#2b2e33', seam: '#1c1e22',
     plate: '#3a3e45', plateHi: '#5c626c',
@@ -33,6 +33,12 @@ const P = {
     key: '#26282d', keyHi: '#3d4047', keyLo: '#15161a',
     led: '#33161a', ledOn: '#ffd23e',
 }
+
+// #5958: etched hardware row — stamped-metal legibility. A dark etch bite
+// under a bright ink so the printed cabinet row (serial plate, squad/strikes
+// labels, flip hint) reads at a glance on steel and plate, the same language
+// as the bevels. RETRO bar: still 1px Press Start 2P, still steel-family hues.
+export const ETCH = { ink: '#c9cfd9', shadow: '#20242a' }
 
 const FONT = size => `${size}px "Press Start 2P", monospace`
 
@@ -82,6 +88,13 @@ function bevel(g, r, hi = P.steelHi, lo = P.steelLo) {
     g.fillStyle = lo; g.fillRect(r.x, r.y + r.h - 2, r.w, 2); g.fillRect(r.x + r.w - 2, r.y, 2, r.h)
 }
 
+// #5958: stamped-metal etch — a dark bite one pixel down-right under the ink,
+// so printed hardware text sits INTO the steel instead of floating on it.
+export function stamped(g, text, x, y, ink = ETCH.ink) {
+    g.fillStyle = ETCH.shadow; g.fillText(text, x + 1, y + 1)
+    g.fillStyle = ink; g.fillText(text, x, y)
+}
+
 export function drawPanelShell(g) {
     bevel(g, PANEL)
     g.fillStyle = P.seam; g.fillRect(PANEL.x + 4, PANEL.y + 58, PANEL.w - 8, 1)
@@ -92,8 +105,8 @@ export function drawPanelShell(g) {
     // only tells you where it went (the original hides it — shout the joke).
     g.fillStyle = P.plate; g.fillRect(PANEL.x + 128, PANEL.y + 8, 116, 24)
     g.fillStyle = P.plateHi; g.fillRect(PANEL.x + 128, PANEL.y + 8, 116, 2); g.fillRect(PANEL.x + 128, PANEL.y + 8, 2, 24)
-    g.font = FONT(6); g.fillStyle = '#5c626c'
-    g.fillText('SERIAL: SEE BACK', PANEL.x + 134, PANEL.y + 23)
+    g.font = FONT(6)
+    stamped(g, 'SERIAL: SEE BACK', PANEL.x + 134, PANEL.y + 23)
     // bolt — #4010: lifted into the hardware row (rel 1..23) so the alarm
     // row (toast band, rel 25..47) passes below it without truncating the hex
     const bx = PANEL.x + 256, by = PANEL.y + 12
@@ -111,9 +124,9 @@ export function drawPanelShell(g) {
     for (let i = 0; i < 3; i++) { g.fillStyle = '#1c1e22'; g.fillRect(PANEL.x + 372 + i * 0, PANEL.y, 0, 0); g.beginPath(); g.arc(PANEL.x + 380 - i * 14, PANEL.y + 18, 5, 0, 7); g.fillStyle = '#20242a'; g.fill() }
     // labels — #4010: stepped down one row (baseline rel 54) so the alarm
     // row above them (rel 27..47, the drawBanner band) is never a strike cluster
-    g.font = FONT(7); g.fillStyle = '#9aa0aa'
-    g.fillText('BOMB  SQUAD', PANEL.x + 12, PANEL.y + 54)
-    g.fillText('STRIKES', PANEL.x + 336, PANEL.y + 54)
+    g.font = FONT(7)
+    stamped(g, 'BOMB  SQUAD', PANEL.x + 12, PANEL.y + 54)
+    stamped(g, 'STRIKES', PANEL.x + 336, PANEL.y + 54)
 }
 
 export function drawLeds(g, n) {
@@ -756,8 +769,7 @@ export function drawBack(g, batteries, tick, serial = 'XX0X0', held = 0, trayIn 
 // heard words make things visible, they never act).
 export function drawFlipHint(g, pulse, tick) {
     g.font = FONT(7)
-    g.fillStyle = pulse && tick % 16 < 10 ? '#ffd23e' : '#8a9098'
-    g.fillText('^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 54) // #4010: rides the stepped label row
+    stamped(g, '^ UP FLIPS IT', PANEL.x + 96, PANEL.y + 54, pulse && tick % 16 < 10 ? '#ffd23e' : ETCH.ink) // #4010: rides the stepped label row
 }
 
 // ---- chrome bits -----------------------------------------------------------
