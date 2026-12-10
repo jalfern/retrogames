@@ -294,22 +294,38 @@ const FourHallsGame = () => {
                 const wx = wallX - Math.floor(wallX)
                 let col = side === 0 ? base : dark
                 const stripe = wx > 0.06 && wx < 0.94
-                // masonry: per-band deterministic block variation (stable per
-                // map cell + band — no shimmer) with a 1px mortar line at
-                // each band joint, so the wall reads as stone, not a gradient
+                // masonry: running-bond courses — each band is a brick course,
+                // staggered half a brick per course, with per-brick tone, a
+                // head joint at every brick edge and a seeded chip speckle.
+                // Integer hashes only: stable per (cell, course, brick), so
+                // the wall never shimmers between frames.
                 const bands = Math.max(4, Math.min(12, Math.round(lh / 16)))
                 const bandH = lh / bands
                 for (let b = 0; b < bands; b++) {
                     const by = y0 + lh * b / bands
-                    const j = (mapX * 31 + mapY * 17 + b * 13 + (side * 5)) % 6
-                    // edge columns read as mortar; otherwise vary the block
-                    // honestly (col/lite/dark) — never a mortar-filled band
-                    const bc = !stripe ? mat.mortar : j === 5 ? lite : j === 4 ? dark : col
+                    const u = wx * 2 + (b & 1) * 0.5 // two bricks per cell, half-brick stagger
+                    const k = Math.floor(u)
+                    const fr = u - k
+                    let j = Math.imul(mapX * 7349 + mapY * 911 + side * 17, 2246822519) ^ Math.imul(b * 131 + k * 613, 3266489917)
+                    j = Math.imul(j ^ (j >>> 13), 1274126177)
+                    j = (j ^ (j >>> 16)) >>> 0
+                    const t = j % 10
+                    // head joints + the cell-edge seam read as mortar; the
+                    // brick face varies honestly (col/lite/dark) per brick
+                    const bc = !stripe || fr < 0.06 || fr > 0.94 ? mat.mortar
+                        : t < 6 ? col : t < 8 ? lite : dark
                     ctx.fillStyle = bc
                     ctx.globalAlpha = fog
                     ctx.fillRect(x, by, 1, bandH + 0.6)
+                    // seeded chip: a darker notch inside ~1 brick in 7
+                    if (bc !== mat.mortar && (j >>> 4) % 7 === 0) {
+                        ctx.fillStyle = dark
+                        ctx.globalAlpha = fog * 0.75
+                        const cy = by + bandH * (0.25 + 0.05 * ((j >>> 9) % 10))
+                        ctx.fillRect(x, cy, 1, Math.max(1, bandH * 0.16))
+                    }
                 }
-                // a 1px joint at the very top of each band except the first
+                // a 1px joint at the very top of each course except the first
                 ctx.fillStyle = mat.mortar
                 for (let b = 1; b < bands; b++) {
                     ctx.globalAlpha = fog * 0.85
