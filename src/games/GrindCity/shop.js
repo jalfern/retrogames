@@ -205,12 +205,19 @@ export function capLoss(asked, added) {
 /** The genesis gag, made liquid: cash in the socks you were born in. Once
  *  per skater, forever — the money is seed money, and until the first pair
  *  of skates the plaza sees bare feet. A wallet too full to hold the price
- *  says no, so `added` never lies about what the till handed over. */
+ *  says no, so `added` never lies about what the till handed over.
+ *  #3941 slice 191 — THE SOCKS TELL: when the cap eats part of the price,
+ *  the sale says so. `lost` rides the SAME pure capLoss law slice 190 gave
+ *  the bank line (added + lost === SOCKS_PRICE by construction, and a loss
+ *  > 0 happens exactly when the till ended AT the cap — the card's "TILL
+ *  FULL" is true by construction, not decoration). The economy's shape is
+ *  untouched: the sale still happens at one gem of room; the truncation
+ *  finally gets a voice. */
 export function sellSocks(shop) {
     if (!shop.socks) return null
     const added = Math.min(SOCKS_PRICE, WALLET_CAP - shop.wallet)
     if (added <= 0) return null
-    return { shop: { ...shop, wallet: shop.wallet + added, socks: false }, added }
+    return { shop: { ...shop, wallet: shop.wallet + added, socks: false }, added, lost: capLoss(SOCKS_PRICE, added) }
 }
 
 export const canBuy = (shop, id) => {

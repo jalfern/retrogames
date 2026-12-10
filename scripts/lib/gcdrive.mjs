@@ -1136,6 +1136,90 @@ try {
         walletCtrlOver.bank !== null && walletCtrlOver.wallet < 999,
         JSON.stringify(walletCtrlOver))
 
+    // #3941 slice 191 — THE SOCKS TELL live: the genesis gag's silent
+    // truncation gets a voice. From the over card, force the till one gem
+    // from the cap (DEV setWallet — room for exactly 1) and cash in the
+    // born-wearing socks: the sale still happens (the till's oldest joke
+    // never breaks), but the card names what the cap ate (TILL FULL — 1 ◆
+    // LOST, slice 190's loss red) and the keeper's bubble tells the truth —
+    // 1 gem landed, 1 lost, never "2 gems". The control beat restores a
+    // fresh store and re-sells from the plaza chip: with room, no lost line
+    // appears and the classic two-gem joke lands whole.
+    const sockPre = await page.evaluate(() => {
+        window.__grindTest.setWallet(998)   // room for exactly 1 — the price is 2
+        return window.__grindTest.state().shop
+    })
+    await page.waitForFunction(() => !!document.querySelector('[data-q="shop-chip"]'), { timeout: 3000 })
+    await page.click('[data-q="shop-chip"]')
+    await page.waitForFunction(() => !!document.querySelector('[data-q="shop-screen"]'), { timeout: 3000 })
+    await page.click('[data-q="gear-socks"] [role="button"]')
+    await page.waitForFunction(() => window.__grindTest.state().shop.socks === false, { timeout: 3000 })
+    const sockLeg = await page.evaluate(() => {
+        const lost = document.querySelector('[data-q="sock-lost"]')
+        const k = document.querySelector('[data-q="keeper"]')
+        const l = document.querySelector('[data-q="keeper-line"]')
+        const st = window.__grindTest.state()
+        return {
+            lost: lost ? lost.textContent.trim() : null,
+            lostColor: lost ? getComputedStyle(lost).color : null,
+            keeperId: st.keeper ? st.keeper.id : null,
+            keeperMood: st.keeper ? st.keeper.mood : null,
+            keeperMoodDom: k ? k.getAttribute('data-mood') : null,
+            keeperText: l ? l.textContent.trim() : null,
+            wallet: st.shop.wallet,
+            socks: st.shop.socks,
+        }
+    })
+    ok('#3941 live: the socks tell — one gem of room sells the socks anyway, the till ends at the cap, and the card names the gem the cap ate',
+        sockPre.wallet === 998 && sockPre.socks === true &&
+        sockLeg.lost === 'TILL FULL — 1 ◆ LOST' &&
+        sockLeg.lostColor === 'rgb(255, 77, 77)' &&
+        sockLeg.wallet === 999 && sockLeg.socks === false,
+        JSON.stringify(sockLeg))
+    ok('#3941 live: the keeper tells the truncation truth — the bubble names the gem that landed AND the gem the cap ate, contract and frame agree, never the full price',
+        sockLeg.keeperId === 'sell-socks' && sockLeg.keeperMood === 'happy' &&
+        sockLeg.keeperMoodDom === 'happy' &&
+        sockLeg.keeperText === '1 gem for the socks — the till was full, 1 ◆ lost.',
+        JSON.stringify(sockLeg))
+    // The control — a fresh store (both generations wiped, page reloaded), the
+    // till opened from the plaza chip: a first-timer with two gems sells whole.
+    // No lost line ever appears; the classic joke lands with the full price.
+    await page.keyboard.press('Escape')   // the customer leaves; the line retires
+    await page.evaluate(() => {
+        try { window.localStorage.removeItem('grindcity.shop.v2'); window.localStorage.removeItem('grindcity.shop.v1') } catch { /* no store */ }
+    })
+    await page.reload()
+    await page.waitForFunction(() => !!window.__game && !!window.__grindTest, { timeout: 20000 })
+    await new Promise(r => setTimeout(r, 400))
+    const sockCtrlPre = await page.evaluate(() => {
+        const st = window.__grindTest.state()
+        window.__grindTest.setWallet(2)
+        return { chipBefore: !!document.querySelector('[data-q="shop-chip"]'), wallet: st.shop.wallet, socks: st.shop.socks }
+    })
+    ok('#3941 slice 191 setup: the wiped store is born again — no wallet, no chip, socks in hand',
+        sockCtrlPre.chipBefore === false && sockCtrlPre.wallet === 0 && sockCtrlPre.socks === true,
+        JSON.stringify(sockCtrlPre))
+    await page.waitForFunction(() => !!document.querySelector('[data-q="shop-chip"]'), { timeout: 3000 })
+    await page.click('[data-q="shop-chip"]')
+    await page.waitForFunction(() => !!document.querySelector('[data-q="gear-socks"]'), { timeout: 3000 })
+    await page.click('[data-q="gear-socks"] [role="button"]')
+    await page.waitForFunction(() => window.__grindTest.state().shop.socks === false, { timeout: 3000 })
+    const sockCtrl = await page.evaluate(() => {
+        const lost = document.querySelector('[data-q="sock-lost"]')
+        const l = document.querySelector('[data-q="keeper-line"]')
+        const st = window.__grindTest.state()
+        return {
+            lost: lost ? lost.textContent.trim() : null,
+            keeperText: l ? l.textContent.trim() : null,
+            wallet: st.shop.wallet,
+        }
+    })
+    ok('#3941 live: with room in the till the classic sale lands whole — no lost line, +2 ◆, and the keeper still tells the oldest joke',
+        sockCtrl.lost === null && sockCtrl.wallet === 4 &&
+        sockCtrl.keeperText === '2 gems for the socks you slept in. Best deal of the century.',
+        JSON.stringify(sockCtrl))
+    await page.keyboard.press('Escape')   // leave the till clean for the legs that follow
+
     // #6001 — ONE TAP, ONE SCREEN: the tapStart double-fire is guarded. App's
     // tapStart answers every canvas tap with a synthetic Space; before the
     // guard, a tap on a transition screen ALSO pressed that Space on the

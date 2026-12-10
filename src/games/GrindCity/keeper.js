@@ -128,8 +128,15 @@ export function keeperEquip(id) {
     return { id: 'equip-wear', mood: 'happy', text: 'Out of the box, onto the skater.' }
 }
 
-/** The socks sold — the till's oldest joke, told with the money on the counter. */
-export const keeperSell = () => ({ id: 'sell-socks', mood: 'happy', text: `${SOCKS_PRICE} gems for the socks you slept in. Best deal of the century.` })
+/** The socks sold — the till's oldest joke, told with the money on the counter.
+ *  #3941 slice 191 — THE SOCKS TELL: when the cap ate part of the price the
+ *  keeper says so; the bubble never claims gems the till did not hand over.
+ *  The truncated sale always lands exactly what was left of SOCKS_PRICE (the
+ *  cap fills the till), so the honest line is short — and both sentences fit
+ *  the 64-char bubble budget. Same id: one beat, two truthful shapes. */
+export const keeperSell = (r = { added: SOCKS_PRICE, lost: 0 }) => r.lost > 0
+    ? { id: 'sell-socks', mood: 'happy', text: `${r.added} gem${r.added > 1 ? 's' : ''} for the socks — the till was full, ${r.lost} ◆ lost.` }
+    : { id: 'sell-socks', mood: 'happy', text: `${SOCKS_PRICE} gems for the socks you slept in. Best deal of the century.` }
 
 /** The till says no — and says it honestly, with the true shortfall printed.
  *  Selling already-sold socks is its own refusal; a purchase is short cash. */
