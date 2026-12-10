@@ -357,19 +357,31 @@ const DonkeyKongGame = () => {
                 ctx.translate(-cx, -p.y)
             }
             ctx.fillStyle = COL_GIRDER
-            // Draw platform as a series of small girder bricks
-            const brickW = 8
-            const brickH = 4
-            for (let bx = p.x; bx < p.x + p.w; bx += brickW) {
+            // Riveted steel girder (#5956): continuous horizontal bands, not
+            // offset courses — lit top edge, flange body, shadowed web with a
+            // bolted joint and rivet head per segment, shadow line, dark bottom
+            // flange. Reads as structural steel at a glance (ART.md bar 3).
+            const segW = 8
+            for (let bx = p.x; bx < p.x + p.w; bx += segW) {
                 const by = p.y + p.slope * (bx - p.x)
-                const bw = Math.min(brickW, p.x + p.w - bx)
-                // Two rows of bricks, offset
-                ctx.fillRect(bx, by, bw - 0.5, brickH)
-                ctx.fillRect(bx, by + brickH, bw - 0.5, brickH)
-                // Darker line between rows
-                ctx.fillStyle = '#801818'
-                ctx.fillRect(bx, by + brickH - 0.5, bw, 1)
-                ctx.fillStyle = COL_GIRDER
+                const bw = Math.min(segW, p.x + p.w - bx)
+                const end = bx + bw >= p.x + p.w - 0.01
+                ctx.fillStyle = '#ff8878'   // lit top edge of the flange
+                ctx.fillRect(bx, by, bw, 1)
+                ctx.fillStyle = COL_GIRDER  // top flange body
+                ctx.fillRect(bx, by + 1, bw, 2)
+                ctx.fillStyle = '#8a1e1e'   // web, in shadow
+                ctx.fillRect(bx, by + 3, bw, 2)
+                ctx.fillStyle = '#701414'   // shadow line under the web
+                ctx.fillRect(bx, by + 5, bw, 1)
+                ctx.fillStyle = '#801818'   // bottom flange
+                ctx.fillRect(bx, by + 6, bw, 2)
+                if (!end) {
+                    ctx.fillStyle = '#581010' // bolted joint at each segment end
+                    ctx.fillRect(bx + bw - 1, by + 1, 1, 6)
+                    ctx.fillStyle = '#e06050' // rivet head beside the joint
+                    ctx.fillRect(bx + bw - 2, by + 1, 1, 1)
+                }
             }
             ctx.restore()
         }
