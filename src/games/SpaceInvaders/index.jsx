@@ -516,27 +516,34 @@ const SpaceInvadersGame = () => {
             const bombFrame = Math.floor(world.tick / 4) % 2
             for (const b of world.enemyBullets) drawSprite(ctx, SPR.squig[bombFrame], b.x - 1, b.y - 1, '#ffffff')
 
-            // kill bursts (deterministic decor)
-            for (const p of parts) {
-                ctx.fillStyle = p.col
-                ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, p.h || 1)
-            }
+            // kill decor — view-only paint, never sim state. Hidden on the
+            // attract screen: the demo runs the same sim, and the value flashes
+            // and spark fans blinked through the one-message marquee (text under
+            // text, ART.md rule 6). The arrays are untouched — nothing leaks
+            // into the player's first frame either (clearDecor resets them).
+            if (!isAttractMode) {
+                // kill bursts (deterministic decor)
+                for (const p of parts) {
+                    ctx.fillStyle = p.col
+                    ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, p.h || 1)
+                }
 
-            // #3582 — the death boom blinks its two frames at the kill spot in
-            // the fallen invader's row colour; the spark fan shows through the
-            // glyph's gaps, so the burst reads as one event, not two layers.
-            for (const b of booms) {
-                drawSprite(ctx, Math.floor(b.life / 2) % 2 === 0 ? SPR.boomA : SPR.boomB, b.x, b.y, b.col)
-            }
+                // #3582 — the death boom blinks its two frames at the kill spot in
+                // the fallen invader's row colour; the spark fan shows through the
+                // glyph's gaps, so the burst reads as one event, not two layers.
+                for (const b of booms) {
+                    drawSprite(ctx, Math.floor(b.life / 2) % 2 === 0 ? SPR.boomA : SPR.boomB, b.x, b.y, b.col)
+                }
 
-            // #1906 — value flash where an invader (or the saucer) fell: the
-            // original blinks 10/20/30 at the kill spot for a beat.
-            ctx.font = '8px monospace'
-            ctx.textAlign = 'center'
-            for (const p of popups) {
-                if (Math.floor(p.life / 5) % 2 === 0) {
-                    ctx.fillStyle = '#ffffff'
-                    ctx.fillText(String(p.val), Math.round(p.x), Math.round(p.y))
+                // #1906 — value flash where an invader (or the saucer) fell: the
+                // original blinks 10/20/30 at the kill spot for a beat.
+                ctx.font = '8px monospace'
+                ctx.textAlign = 'center'
+                for (const p of popups) {
+                    if (Math.floor(p.life / 5) % 2 === 0) {
+                        ctx.fillStyle = '#ffffff'
+                        ctx.fillText(String(p.val), Math.round(p.x), Math.round(p.y))
+                    }
                 }
             }
 
