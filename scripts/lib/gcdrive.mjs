@@ -685,6 +685,120 @@ try {
         paceFlipLeg.wob && paceFlipLeg.wob.word === 'GAINING' && paceFlipLeg.wob.chip === 'GAINING' &&
         paceFlipLeg.wob.flipN === 2 && paceFlipLeg.wob.flip && paceFlipLeg.wob.flip.to === 'FALLING BACK',
         JSON.stringify(paceFlipLeg.wob))
+
+    // #3941 slice 186 — THE FLOW STATE live: the chip speaks the ride's own
+    // state off the SAME bytes the economy pays by. The leg is a FORCED WORLD,
+    // measured against the sim's real dynamics: the loop is LOCKED the instant
+    // it starts (one step before any frame can tick real time — before the
+    // first step the loop is NOT locked and frames tick on real time with
+    // jitter, which diverges run to run), and every teleport re-forces the
+    // bytes the tier reads: speed, chain AND chainClean. The chain only banks
+    // when chainClean crosses 0.6 s (36 ticks), so forcing chainClean keeps a
+    // line alive across a whole window. Speed is the one byte the world moves
+    // (terrain gravity + flat-ground push against rolling resistance), so every
+    // TIER TRANSITION is a 3-tick step at the forced bytes (drift < 0.05 m/s —
+    // the read lands where the law says) and every refractory window is a run
+    // of 10-tick sub-steps that re-force speed and chain, so the drift can
+    // never lift the read out of its band. COLD hides (no call ever), the
+    // first rise fires at once, the rise past the window fires, a wobble
+    // inside the refractory is SUPPRESSED (the tracker followed the fall), and
+    // the next real rise past the window still fires.
+    const flowLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const snap = () => {
+            const st = t.state()
+            const el = document.querySelector('[data-q="flow-chip"]')
+            return {
+                flow: st.flow.flow, tier: st.flow.tier, calls: st.flow.calls, lastCall: st.flow.lastCall,
+                speed: st.speed, chain: st.chain,
+                word: el ? el.textContent.trim() : null,
+                opacity: el ? parseFloat(el.style.opacity) : null,
+                color: el ? el.style.color : null,
+                tick: st.tick,
+            }
+        }
+        // a refractory window: 10-tick sub-steps that re-force the WARM line so
+        // the speed drift cannot lift the read past the band
+        const burnWindow = (n) => { for (let i = 0; i < n; i++) { t.teleport({ speed: 6.7, chain: [1, 2], chainClean: 0 }); g.step({}, 10) } }
+        // LOCK the loop at once, before any frame can tick real time
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        // BEAT 1 — COLD: cruise speed, no line. The chain axis is empty and the
+        // speed cannot lift the read past FLOW_CHIP_AT: the chip hides and no
+        // call has ever fired (the counter is zero, the last call null).
+        t.teleport({ speed: 5.5, chain: [], chainClean: 0 }); g.step({}, 3); await frame()
+        const cold = snap()
+        // BEAT 2 — WARM fire #1: a two-trick line at cruise. The first rise of
+        // a run has no last call, so it fires at once — the chip's arrival IS
+        // the announcement.
+        t.teleport({ speed: 6.5, chain: [1, 2], chainClean: 0 }); g.step({}, 3); await frame()
+        const warm = snap()
+        // BEAT 3 — the window: the same WARM line held 50 stepped ticks in
+        // 10-tick sub-steps that re-force speed and chain, burning the
+        // refractory without a second call.
+        burnWindow(5); await frame()
+        const hold = snap()
+        // BEAT 4 — REDLINE fire #2: top speed + the full line, 3 stepped ticks
+        // past the window — 53 since the first call, so the refractory (45) is
+        // clear and the rise fires.
+        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
+        const red = snap()
+        // BEAT 5 — the fall: the line banks back to two at cruise (WARM),
+        // observed in silence — the tracker follows the fall, the counter holds.
+        t.teleport({ speed: 6.7, chain: [1, 2], chainClean: 0 }); g.step({}, 3); await frame()
+        const fall = snap()
+        // BEAT 6 — the wobble: the rise comes back 6 ticks later (REDLINE
+        // again) — inside the refractory: SUPPRESSED, the tracker follows.
+        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
+        const wob = snap()
+        // BEAT 7 — fire #3: the fall is re-observed and the window burned (50
+        // stepped ticks at the stable WARM line), so the next real rise past
+        // the refractory fires from wherever the wobble settled — the slice-185
+        // lesson: a wobble never machine-guns.
+        burnWindow(5); await frame()
+        const hold2 = snap()
+        t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
+        const fired3 = snap()
+        g.release()
+        return { cold, warm, hold, red, fall, wob, hold2, fired3 }
+    })
+    ok('#3941 live: COLD is silence — cruise speed with no line hides the chip and the counter has never fired',
+        flowLeg.cold && flowLeg.cold.tier === 0 && flowLeg.cold.flow < 0.35 &&
+        flowLeg.cold.word === 'COLD' &&
+        flowLeg.cold.calls === 0 && flowLeg.cold.lastCall === null && flowLeg.cold.opacity === 0,
+        JSON.stringify(flowLeg.cold))
+    ok('#3941 live: the first rise fires at once — the two-trick line at cruise reads WARM in gold and the call is stamped on the rise tick itself',
+        flowLeg.warm && flowLeg.warm.tier === 1 && flowLeg.warm.flow >= 0.4 && flowLeg.warm.flow < 0.6 &&
+        flowLeg.warm.word === 'WARM' && flowLeg.warm.color === 'rgb(255, 211, 94)' &&
+        flowLeg.warm.opacity === 0.85 && flowLeg.warm.calls === 1 &&
+        flowLeg.warm.lastCall && flowLeg.warm.lastCall.tier === 1 && flowLeg.warm.lastCall.tick === flowLeg.warm.tick,
+        JSON.stringify(flowLeg.warm))
+    ok('#3941 live: the held line stays silent — 50 ticks at the same WARM tier burn the refractory without a second call',
+        flowLeg.hold && flowLeg.hold.tier === 1 && flowLeg.hold.word === 'WARM' &&
+        flowLeg.hold.calls === 1 &&
+        flowLeg.hold.lastCall && flowLeg.hold.lastCall.tick === flowLeg.warm.lastCall.tick,
+        JSON.stringify(flowLeg.hold))
+    ok('#3941 live: the rise past the refractory fires — top speed + the full line reads REDLINE, the chip breathes in red, the call is 45+ ticks after the first',
+        flowLeg.red && flowLeg.red.tier === 3 && flowLeg.red.flow >= 0.95 &&
+        flowLeg.red.word === 'REDLINE' && flowLeg.red.color === 'rgb(255, 77, 77)' &&
+        flowLeg.red.opacity >= 0.85 && flowLeg.red.opacity <= 1 && flowLeg.red.calls === 2 &&
+        flowLeg.red.lastCall && flowLeg.red.lastCall.tier === 3 &&
+        flowLeg.red.lastCall.tick - flowLeg.warm.lastCall.tick >= 45,
+        JSON.stringify({ red: flowLeg.red, warmCall: flowLeg.warm.lastCall }))
+    ok('#3941 live: a fall is silence — the line banks back to two, the chip says WARM, the counter holds at two',
+        flowLeg.fall && flowLeg.fall.tier === 1 && flowLeg.fall.word === 'WARM' &&
+        flowLeg.fall.flow >= 0.45 && flowLeg.fall.flow < 0.6 &&
+        flowLeg.fall.calls === 2 && flowLeg.fall.lastCall && flowLeg.fall.lastCall.tick === flowLeg.red.lastCall.tick,
+        JSON.stringify(flowLeg.fall))
+    ok('#3941 live: a wobble inside the refractory is suppressed — the rise comes back 6 ticks later, the counter STILL holds at two and the last call is unchanged',
+        flowLeg.wob && flowLeg.wob.tier === 3 && flowLeg.wob.word === 'REDLINE' && flowLeg.wob.flow >= 0.95 &&
+        flowLeg.wob.calls === 2 && flowLeg.wob.lastCall && flowLeg.wob.lastCall.tick === flowLeg.red.lastCall.tick,
+        JSON.stringify({ wob: flowLeg.wob, redCall: flowLeg.red.lastCall }))
+    ok('#3941 live: the next real rise past the window fires — the fall re-observed and the window burned, the rise to REDLINE calls a THIRD time',
+        flowLeg.fired3 && flowLeg.fired3.tier === 3 && flowLeg.fired3.word === 'REDLINE' &&
+        flowLeg.fired3.calls === 3 && flowLeg.fired3.lastCall && flowLeg.fired3.lastCall.tier === 3 &&
+        flowLeg.fired3.lastCall.tick - flowLeg.red.lastCall.tick >= 45,
+        JSON.stringify({ fired3: flowLeg.fired3, redCall: flowLeg.red.lastCall }))
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
