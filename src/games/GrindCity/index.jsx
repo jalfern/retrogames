@@ -4305,11 +4305,26 @@ const GrindCityGame = () => {
                 // a browser leg can prove the rails remember the run — and
                 // wipe clean with it. Slice 179 signs the dissolve too: ghost
                 // (the deepest dying ring, 3 dp) and fading (the law armed).
+                // Slice 180 signs the WORN BAND: edges is |α(r−1) − α(r+1)|
+                // of the deepest painted ring — the two feather strokes either
+                // side of the heart answer DIFFERENT alphas when the rock
+                // wears unevenly (a flat stamp answers 0), −1 when the ring
+                // has no neighbours to compare.
                 polishProbe: () => {
                     let painted = 0, max = 0, gmax = 0
                     for (const a of polish.alpha) { for (const v of a) { if (v > 0) painted++; if (v > max) max = v } }
                     for (const g of polish.ghost) { for (const v of g) { if (v > gmax) gmax = v } }
-                    return { painted, max: Math.round(max * 1000) / 1000, ghost: Math.round(gmax * 1000) / 1000, fading: polish.fading }
+                    let bri = -1, bk = 0, bmax = 0
+                    for (let ri = 0; ri < polish.alpha.length; ri++) {
+                        const a = polish.alpha[ri]
+                        for (let k = 0; k < a.length; k++) { if (a[k] > bmax) { bmax = a[k]; bri = ri; bk = k } }
+                    }
+                    let edges = -1
+                    if (bri >= 0 && bk > 0 && bk + 1 < polish.alpha[bri].length) {
+                        const a = polish.alpha[bri]
+                        edges = Math.round(Math.abs(a[bk - 1] - a[bk + 1]) * 1000) / 1000
+                    }
+                    return { painted, max: Math.round(max * 1000) / 1000, edges, ghost: Math.round(gmax * 1000) / 1000, fading: polish.fading }
                 },
                 // #3941 slice 178 — ROLL probe: the board's voice at a glance —
                 // whether the sustained bed is alive and the last law output

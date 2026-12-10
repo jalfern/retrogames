@@ -11,7 +11,10 @@
 // paints live, and the wipe still wipes. Slice 179 signs the page half too:
 // the wipe is a DISSOLVE (reads 0/5 — the ghost rides alive right after the
 // wipe and lands at EXACTLY zero inside the window), and the pop CRUMBLES
-// (read 4 — the stall-edge tracker's burst, signed by sparkProbe). Zero page errors.
+// (read 4 — the stall-edge tracker's burst, signed by sparkProbe). Slice 180
+// signs the band's TEXTURE: the deep read's edges clause (the ±1 strokes
+// beside the heart answer different alphas — a worn band, not a stamped
+// rectangle) and the pop leaves them byte-identical. Zero page errors.
 //
 // WHY THE SEAT IS THE DECKEDGE, NOT THE PIPE. The pipe lips are FREE steel:
 // lipPay(y) = 1 below the 1.2 m floor, so tell is 0 at EVERY tilt there and
@@ -124,6 +127,15 @@ const pPop = await probe()
 r.check('the pop leaves the smear behind — real A past the commit floor pops the freeze airborne (state wire air:true, stall:false), the mark STAYS exactly where the fight put it: painted still 5, max not one step back (the hold ended, the memory did not) — and slice 179\'s crumble signs the pop: the cabinet\'s stall-edge tracker fired the 14-spark burst on the ri held → null edge, so sparkProbe\'s burst pool reads n ≥ 10 right after the pop (nothing else throws burst in a seated flow — this sighting is the proof)',
     popped && pPop.painted === 5 && pPop.max >= pDeep.max && spPop.burst.n >= 10,
     `popped=${popped} burst=${spPop.burst.n} painted=${pPop.painted} max=${pPop.max} (was ${pDeep.max})`)
+
+// ── 4b) THE BAND IS WORN, NOT STAMPED (slice 180) — the deep freeze's
+// deepest ring carries the ±1 feather strokes beside it, and the two answer
+// DIFFERENT alphas: the rock's path wears the paint unevenly ring by ring
+// (the grain's structural floor guarantees the strokes never coincide), so
+// the smear reads as a worn band. The pop leaves it byte-identical.
+r.check('the deep band is a WORN band, not a stamped rectangle — the deepest painted ring\'s two feather strokes beside it answer DIFFERENT alphas: polishProbe\'s edges clause reads |α(r−1) − α(r+1)| above 0.005 (measured ≈ 0.045 on the deckedge seat — slice 180\'s mottle: the golden-ratio grain gives neighbouring rings structurally distinct strokes, so the band is five distinct strokes, not one rate burned five times), and the pop leaves the band byte-identical: edges unchanged from the deep read (the memory is the same worn strokes — slice 175\'s mark, slice 180\'s texture)',
+    pDeep.edges > 0.005 && pPop.edges === pDeep.edges,
+    `edgesDeep=${pDeep.edges} edgesPop=${pPop.edges} (floor 0.005)`)
 
 // ── 5) A NEW LINE WIPES THE STEEL — real Space restarts the run; the cabinet's
 // wipe answers with the concrete: the slate reads zero again. The park AND the

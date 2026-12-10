@@ -10931,3 +10931,101 @@ by design: a long-hidden tab resumes mid-fade — the slate waits for the
 frame, it does not race the clock. And the landing is proven by PROBE
 (ghost EXACTLY zero, `fading` false), not pixels: #5829's capture-diff leg
 stays open.
+
+## Slice 180 — THE WORN PAINT (#3941, #5829's texture route)
+
+Slice 176's band was a STAMPED RECTANGLE: every ring burned at the SAME
+rate, so a fought freeze marked three identical strokes — a rectangle, not
+a mark. #5829 named the sharper step: per-ring alpha/grain, worn paint
+versus a stamped rectangle. This is the smear half of that route. Real
+paint wears unevenly — the rocking patch spends more passes at some points
+of the lip than others — so each ring of the band carries its own GRAIN:
+a multiplier that tilts the stroke, never the ladder's proportions.
+
+- **THE LAW — THE GRAIN.** `polishGrain(ri, k)` in `polish.js`: the
+  golden-ratio Kronecker sequence `u = frac(k·φ + ri·ψ)` with φ =
+  0.6180339887498949 and ψ = 0.7071067811865476, mapped to
+  `GRAIN_LO + u × (GRAIN_HI − GRAIN_LO)` = [0.7, 1.3] by the ring's OWN
+  coordinates and nothing else. Pure, deterministic (the same ring always
+  answers the same grain), zero new state — the module's only import is
+  still the park's rail table. GOLDEN, NOT HASHED: an integer hash gives
+  adjacent-ring separation BY LUCK — the browser leg's edges proof could
+  round to zero on some seat, a timing-dependent assertion. The Kronecker
+  sequence separates BY CONSTRUCTION: |Δu| ≥ 1−φ ≈ 0.382 structurally, so
+  neighbouring rings' grains differ by at least (1−φ)×0.6 = 0.229180
+  (measured floor over the whole 1365-ring grid) and the ±1 pair — the two
+  strokes the page leg reads — differ by at least (2φ−1)×0.6 = 0.141641.
+  The mottle is a LAW, not luck. Mean u = ½, so the grain's mean is 1.0
+  (measured 0.999717) and the 4:2:1 ladder of slices 176/177 survives ON
+  AVERAGE — grain tilts each stroke, never the ladder's proportions.
+- **WHERE IT RIDES — THE STAMP SITES ONLY.** The ±1 smear burns
+  `SPREAD_A × (fight / 100) × polishGrain(fri, k)` and the ±2 feather
+  burns `wide × polishGrain(fri, k)` — each band ring its own stroke. The
+  ORIGIN'S LAW STAYS BYTE-IDENTICAL: `STRUGGLE_A × (fight / 100)`, no
+  grain — #5829 keeps the origin out of the texture route. The heart is
+  the fight; the grain is the rock's path. The seat is deterministic:
+  `armStall` pins rt 0.5 and the sim's stall branch snaps the board to
+  `railAt(ri, rt)` every tick, so the deckedge seat's rings (rail 0,
+  r0 = 140) are the same rings every run.
+- **THE MELT LAW RE-GROUNDED.** Slice 176's melt pinned the smear's edges
+  saturating at 700 held ticks; with grain the WORST edge burns at 0.7 ×
+  rate, and 700 ticks die at 0.735 — under POLISH_SAT's 0.9. The law
+  re-grounds at 900 ticks: worst grain 900 × SPREAD_A × 0.7 = 0.945 ≥ 0.9,
+  so EVERY ring of the worn band saturates whatever its grain. The ±2
+  feather clause stays honest about depth: worst case 900 × SPREAD_B × 1.3
+  = 0.8775, still short of POLISH_SAT — a real hold (auto-pop at 240 ticks)
+  never burns THROUGH the outer band. The band clauses are exact grain-aware
+  (local tolerance 1e-4 — the 900 accumulated float32 stamps measure 6e-6
+  of rounding); the saturation clauses stay EXACT (the clamp pins to
+  POLISH_SAT whatever the grain). Slice 179's dissolve bands became exact
+  grain-aware clauses too (tolerance 1e-6): the ±1/±2 feathers still die
+  to EXACTLY zero inside the 10-tick fade at the WORST grain (1.3 → 0.039
+  against the fade's 0.048) while the origin still rides above 0.2 — the
+  ghost rides the WORN band, each feather ring at its own coordinate's
+  grain.
+- **HONESTY — ZERO NEW WIRES.** The feed is still slice 175's own byte
+  (`struggle = sim.stall ? sim.tell : 0` — the count still stands at 1).
+  `sim.js` is untouched: RUN_V 12, the state hash, the replay wire — all
+  frozen; no grain vocabulary reaches it (the sim never learns the rock
+  wears unevenly). `index.jsx` grows only the probe's edges clause — it
+  reads alpha, never the law's internals. `art.js` is untouched: the grain
+  is a RATE multiplier, and the band's alpha IS the wear — no new
+  shader/texture vocabulary anywhere.
+- **Harness:** the slice-180 block imports `polish.js` TWICE — P180
+  (mutant-applied) stamps, P180R (always clean) supplies the expected
+  grains, so a grain mutant CANNOT self-validate its own law. Four laws:
+  the grain law (range, mean within 0.01, determinism, the GRAIN_ exports
+  once each, no chance source), the stamp law (a 60-tick hold adds EXACTLY
+  60 × STRUGGLE_A to the origin — the heart carries no grain — and each
+  band ring its own 60 × rate × P180R's grain; the fight-20 batch scales
+  the SAME grain; the fight-50 gate still stamps NOTHING in the ±2 pair),
+  the mottle law (the structural floors above, over the whole grid), and
+  the cabinet discipline (zero new wires, the origin stamp line byte-exact
+  once). RULES grew `grainflat` (polishGrain → 1 — the band stamps a
+  rectangle again: 3 red) and `grainorigin` (the grain rides the origin
+  ring — #5829's byte-identical pin dies: 1 red; the catch margin is
+  nineteen times the tolerance — grain(2, 39) tilts 0.0105 off 1, which
+  tilts the 0.18 origin pin by 0.0019 against the 1e-4). The
+  slice-176/177 chains re-anchored to the new stamp-site text and made
+  grain-aware (the ratio clauses removed — grain IS the ratio's tilt);
+  slice 175's four and 176's five and 177's three struggle/spread mutants
+  still die.
+- **Browser proof.** `polishProbe` grows an `edges` clause: |α(r−1) −
+  α(r+1)| of the deepest painted ring (−1 when it has no neighbours), 3 dp
+  — inserted BEFORE the ghost field so slice-179's probe-law pin stands
+  byte-exact. `grindsmear` read 4b: the deep band's edges read 0.03 —
+  six times the 0.005 floor, exactly the grain's structural separation on
+  the deckedge seat — and the pop leaves them byte-identical (edgesPop ===
+  edgesDeep: the memory is the same worn strokes). 8/8 checks, zero page
+  errors across the whole leg.
+
+**Honest gaps left.** The grain rides the POLISH band only — the concrete
+wear layer (wear.js) still stamps uniform, and #5829's texture route
+continues there. The grain is PER-RING, not per-vertex: the ring is the
+law's own resolution, and sub-ring mottle would need vertex-level alpha —
+a sharper #5829 step. The mark is still top-arc only (the side arc stays
+open with slice 174's measurement attached), and the tail-pose offset along
+the lip is still uncompensated (slice 175's named residual). And the width
+AND the texture are still proven by PROBE (painted 3 → 5, edges > 0), not
+pixels: #5829's capture-diff leg — comparing ring brightness, hot tell
+versus dead-steady — stays open.
