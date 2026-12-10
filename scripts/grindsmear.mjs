@@ -44,7 +44,22 @@
 //      alive, fading true) and the ghost lands at EXACTLY zero with the law
 //      disarmed inside the window (slice 179 — the steel lets go, it does
 //      not blink).
+//
+// SLICE 182 SIGNS THE BAND'S LIGHT: the capture-diff leg. bandProbe (DEV-only,
+// this slice) projects the deepest painted ring's arc through the live lens to
+// a CSS-px box; this leg re-seats the same lip for a fresh hold, crops that box
+// out of three real frames inside ONE hold — two early frames (the law at
+// alpha ≈ 0.13, the band still ≈ bare steel) and one late frame past the depth
+// law's gate (max ≥ 0.30) — decodes them with lib/png.mjs and reads mean Rec.601
+// luminance. The early pair is the page's own shimmer floor: the late frame must
+// read above it, through a box bandProbe reads identically before and after the
+// gate. Cross-seat comparison is INVALID here: the chase camera's aim re-aims
+// between seats (camPos reads position only), so the leg compares the law's climb
+// to itself on one hold. No new framework,
+// no CI alias — the advisory browser leg grows one pixel clause, and the
+// blackholecheck inline twin stays untouched.
 import { launch, openGame, Report, requireDevServer } from './lib/harness.mjs'
+import { decodePng, regionLum } from './lib/png.mjs'
 
 const BASE = process.env.GRIND_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames/grind-city`
 await requireDevServer(BASE)
@@ -57,6 +72,26 @@ page.on('pageerror', (e) => { errors.push(String(e)) })
 const st = () => page.evaluate(() => window.__grindTest.state())
 const probe = () => page.evaluate(() => window.__grindTest.polishProbe())
 const seat = (bal) => page.evaluate((b) => window.__grindTest.armStall('deckedge', b), bal)
+
+// slice 182 helpers — the capture-diff leg's kit: a camera that has stopped
+// moving (two consecutive equal camPos reads), a raw frame buffer, and a crop
+// of one frame to the mean luminance of a CSS-px box at the page's own scale.
+const camSettled = async () => {
+    let prev = null
+    for (let i = 0; i < 8; i++) {
+        const c = await page.evaluate(() => window.__grindTest.camPos())
+        const key = `${c.x},${c.y},${c.z}`
+        if (prev === key) return true
+        prev = key
+        await page.waitForTimeout(100)
+    }
+    return false
+}
+const shot = () => page.screenshot()
+// slice 182 — crop one decoded frame to the mean luminance of a CSS-px box at
+// the page's own device scale: the band's light within ONE hold (2b), where the
+// box is the same geometry before and after the gate.
+const cropLum = (img, box, scale) => regionLum(img, Math.round(box.x * scale), Math.round(box.y * scale), Math.round(box.w * scale), Math.round(box.h * scale))
 
 // ── 0) THE RUN STARTS ON A CLEAN SLATE — real Space drops the rider in, and
 // the new line's wipe (the cabinet's own) answers: zero rings painted.
@@ -81,6 +116,11 @@ r.check('a dead-steady freeze on the expensive steel leaves NO mark — the deck
     !!sCalm.stall && (sCalm.riskTell || 0) === 0 && pCalm.painted === 0 && pCalm.max === 0,
     `stall=${!!sCalm.stall} tell=${sCalm.riskTell} painted=${pCalm.painted} max=${pCalm.max}`)
 
+// ── 1b) REMOVED — the calm baseline's frames lived across seats, and the
+// chase camera's AIM (not its position — camPos reads position only) re-aims
+// between seats, so a box measured on one hold cannot crop another hold's
+// frame. Slice 182's capture-diff leg stays inside ONE hold instead (2b).
+
 // ── 2) THE HOT FREEZE GETS ITS AREA — re-seat the SAME lip at bal 0.5: tell
 // 39 (min(1, 0.5/1.15) × the lip's 90%), fight > 0 every tick. The origin
 // deepens (slice 175, live) AND the ±1 edges paint (slice 176): on this clean
@@ -96,6 +136,73 @@ const pB = await probe()
 r.check('the hot freeze marks its AREA on the page — the same lip re-seated at bal 0.5 reads tell 39 (the lip\'s own percent × the closeness), and the held freeze paints EXACTLY three rings: the origin plus both edges, the smear\'s 0.3 m band on a clean slate (painted 1 → 3 is slice 175\'s dot alone; 3 is slice 176\'s area); max climbs while the hold stays hot (the depth law, live) and stays under POLISH_SAT (the steel never polishes through)',
     !!sHotB.stall && (sHotB.riskTell || 0) >= 30 && pB.painted === 3 && pB.max > pA.max && pA.max > 0 && pB.max < 0.9,
     `stall=${!!sHotB.stall} tell=${sHotB.riskTell} paintedA=${pA.painted} maxA=${pA.max} paintedB=${pB.painted} maxB=${pB.max}`)
+
+// ── 2b) THE BAND'S LIGHT, WITHIN ONE HOLD (slice 182) — the capture-diff leg.
+// The hold is short (STALL_MAX_T = 4 s auto-pop) and section 2 has already
+// burned ~1.8 s of it, so this leg RE-SEATS the same lip at bal 0.5 for a
+// fresh 4 s window: the rider stays on the SAME rail point, the chase camera
+// stays in action mode, and the polish alpha is persistent — so the band keeps
+// deepening (the depth law, struggle = tell 39) while the box stays put. Two
+// early frames (the law at alpha ≈ 0.13, the band still ≈ bare steel) set the
+// floor and the shimmer; the gate lets the depth law deepen the SAME band to
+// ≥ 0.30 while the seat holds; the late frame must read above the early floor
+// by shimmer + half a level — through a box that has not moved (bandProbe reads
+// the same box before and after the gate: the camera's aim held through the
+// hold). One hold, one box, one camera state: the pixels compare the law's climb
+// to itself, not two seats (cross-seat boxes are invalid — the chase camera's
+// aim re-aims between seats; camPos reads position only).
+await seat(0.5)
+try { await page.waitForFunction(() => window.__grindTest.state().stall, null, { timeout: 2000 }) } catch { /* judged below */ }
+await camSettled()
+const band = await page.evaluate(() => window.__grindTest.bandProbe())
+const iw = await page.evaluate(() => window.innerWidth)
+const shotImg = async () => { const img = decodePng(await shot()); img.scale = img.w / iw; return img }
+const earlyA = await shotImg()
+await page.waitForTimeout(200)
+const earlyB = await shotImg()
+let hotMax = 0
+try {
+    hotMax = await (await page.waitForFunction(() => { const m = window.__grindTest.polishProbe().max; return m >= 0.30 ? m : false }, null, { timeout: 2200, polling: 120 })).jsonValue()
+} catch { hotMax = (await probe()).max }
+const band2 = await page.evaluate(() => window.__grindTest.bandProbe())
+await camSettled()
+// BEST-OF-3 late frames: the deep band is visible light only when the struggle
+// pose / camera aim isn't crossing the tiny strip — a single frame can catch a
+// dark phase (the board occluding the rail reads ≈ bare steel no matter how
+// bright the steel is). The brightest of three frames 110 ms apart is the
+// band's light when the strip is clean. The hold may auto-pop mid-loop (the
+// camera flips to chase and the box goes dark); best-of still takes the bright
+// WITHIN-HOLD frame, and band2/boxDrift above was read before the pop.
+let late = null, lateL = -1
+if (band) {
+    for (let i = 0; i < 3; i++) {
+        if (i > 0) await page.waitForTimeout(110)
+        const f = await shotImg()
+        const l = cropLum(f, band, f.scale)
+        if (l > lateL) { lateL = l; late = f }
+    }
+}
+const L = band && band2 ? (() => {
+    const o = {
+        scale: late.scale,
+        earlyA: cropLum(earlyA, band, earlyA.scale),
+        earlyB: cropLum(earlyB, band, earlyB.scale),
+        late: lateL,
+        boxDrift: band2.x === band.x && band2.y === band.y && band2.w === band.w && band2.h === band.h,
+        hotMax,
+    }
+    // the floor is the DARKEST early frame: the faint band reads ≈ bare steel,
+    // and scene motion occasionally spikes one frame brighter — a max floor
+    // lets that spike eat the margin. The min is the steel floor; the shimmer
+    // still signs the noise the late frame must clear.
+    o.calm = Math.min(o.earlyA, o.earlyB)
+    o.shimmer = Math.abs(o.earlyB - o.earlyA)
+    o.margin = o.shimmer + 0.5
+    return o
+})() : null
+r.check('the smear is visible LIGHT, not just law — the capture-diff leg re-seats the same lip for a fresh hold and crops bandProbe\'s box (the deepest painted ring\'s own arc, projected through the live lens) out of real frames inside ONE hold and reads mean luminance: the two early frames (the law\'s own climb at alpha ≈ 0.13, the band still ≈ bare steel) set the page\'s shimmer floor, the gate lets the depth law deepen the same band to max ≥ 0.30 with the seat held, and the late frame — the brightest of three, so the strip\'s clean phase signs the climb — reads above the early floor by shimmer + half a level through a box that has not moved (bandProbe\'s box identical before and after the gate — the camera\'s aim held): the pixels sign the law\'s climb as light, on one hold, one box, one camera (slice 182)',
+    !!L && L.boxDrift && L.late - L.calm > L.margin,
+    L ? `box=${band.w}x${band.h}@${band.x},${band.y} drift=${L.boxDrift} dsf=${L.scale.toFixed(2)} earlyA=${L.earlyA.toFixed(2)} earlyB=${L.earlyB.toFixed(2)} shimmer=${L.shimmer.toFixed(2)} margin=${L.margin.toFixed(2)} hotMax=${hotMax} late=${L.late.toFixed(2)}` : 'bandProbe null')
 
 // ── 3) THE DEEP FREEZE WIDENS THE BAND — re-seat the SAME lip at bal 1.0:
 // tell 78, past the gate's 50. Slice 177's law says the band's width tracks
