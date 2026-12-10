@@ -11690,3 +11690,96 @@ stands, deliberate but untested across a save/load boundary. The wallet
 cap still truncates silently at 999 (gap 2 stands), and there is still
 no per-tier voice at bank time (gap 3 stands). Slice 187's remaining
 gaps stand.
+
+## Slice 189 — THE KEEP BONUS (#3941)
+
+Slice 188 closed the touch gap and left one honest gap of its own: kept
+was BINARY per tier — a summit held one second and a summit held forever
+paid the same 4. "Whether holding REDLINE for five seconds should pay
+more than one is slice 189's feel question." This slice answers yes —
+the kept tier's OWN duration compounds. Every EXTRA FULL second beyond
+the first that the kept tier was held adds the tier's bonus, to a cap.
+The verdict never moves (slice 188's law stands — the highest tier kept
+IS the verdict); the bonus is the duration's voice on top. sim.js stays
+FROZEN, RUN_V stays 12; the contract gains additive keys only
+(`flow.bonus` on both state() shapes; the `flow.gift` key's meaning
+widened to the FULL payment — pins move, never weaken).
+
+**The law.** `FLOW_KEEP_BONUS = [0, 1, 1, 2]` — gems per extra full
+second, index IS the tier like the read: COLD 0 by construction (it can
+never be kept — the silence tier stays silent forever), WARM 1, HOT 1,
+REDLINE 2. The summit compounds fastest, the cruise modestly: duration
+is a mastery axis and the flagship's top ride pays most for it.
+`FLOW_KEEP_CAP = 4` extra seconds — the cap binds at exactly FIVE
+seconds held (`FLOW_KEEP_AT × (CAP + 1) = 300` ticks), so the law's full
+pay is five seconds of kept riding and a marathon mints no further; the
+gift's growth is bounded by the LAW, not by the wallet's 999.
+`flowKeepBonus(holds, keptTier)` = table byte ×
+`min(CAP, floor(ticks / FLOW_KEEP_AT) − 1)` on the KEPT tier's OWN
+ticks: the first second pays nothing (the keep law already paid it),
+seconds are floored at WHOLE seconds (a half-second of extra riding is
+not yet a second earned), and junk answers 0 — the bonus law never
+guesses, never throws. `flowGiftKept(holds)` = `flowGift(kept) +
+flowKeepBonus(holds, kept)` — the one number checkEnd banks and the
+contract's `gift` previews, so the card and the contract never disagree
+about what the run paid. Pure composition of the two laws above: same
+holds in, same payment out, forever. The holds stay ONE witness — the
+bonus reads the keep law's own tracker, never a second read, never the
+sim.
+
+**Calibration.** The cap at five seconds is the README's own example —
+the slice-188 paragraph that asked the question doubles as the law's
+full-pay horizon. Full-pay numbers: a kept REDLINE pays 12 (4 + 2×4), a
+kept HOT 6 (2 + 1×4), a kept WARM 5 (1 + 1×4); the first second of any
+tier pays exactly what slice 188 paid. The gift stays "a real second
+source, never an inflation" (slice 187's standing line): the bonus is
+bounded growth on the ride you actually lived in, and COLD's long
+silence pays nothing, ever.
+
+**Proven.** grindcheck's slice-189 block: five pure laws — the table +
+sequence law (190 ticks pays 4 on REDLINE, 120 pays 2, 119 and 60 and a
+3-tick touch pay 0; WARM and HOT 190 pay 2), the cap law (300, 360 and
+10000 ticks all pay 8 on REDLINE, WARM 10000 pays 4), the composition
+(`flowGiftKept`: a kept summit held 190 pays 8, a kept WARM held 70 pays
+1, a touch pays silence, a lower kept tier's duration does NOT compound),
+junk-answers-silence, and frozen-in/frozen-out purity — plus one wiring
+law with three mutants: `bonuswire` (pay the table only), `bonuscontract`
+(drop the contract keys), `bonuskey` (drop the bonus key). Four pure
+mutants join them: `bonustouch` (credit the clock where it started paying
+nothing — a 3-tick touch pays −2), `bonusuncap` (a marathon mints
+forever — 10000 ticks pays 330), `bonusfrac` (pay fractional seconds —
+119 ticks pays 1.967), `bonusall` (the summit's rate to every tier —
+WARM 190 pays 4) — all seven caught. Slice-186/187/188's contract-shape
+pins moved to the new shape, not weakened (counts stay 2). gcdrive's live
+legs ride the same FORCED WORLD: bonusLeg holds REDLINE 190 stepped
+ticks (10-tick sub-steps re-forcing the bytes) → gift 8 / bonus 4 and the
+card reads `FLOW REDLINE +8 ◆`; capLeg holds 360 stepped ticks → gift 12
+/ bonus 8 and the card reads `FLOW REDLINE +12 ◆` — 360, not 300, is the
+discriminating hold: at exactly 300 the cap and no-cap both pay 8 extra.
+The legs then REACH the card without a race: both tapes are replay-worthy
+(191/361 stepped ticks ≥ REPLAY_MIN), so a finished run parks on 'replay' —
+bonusLeg banks one letter (S: no recap flight), capLeg banks two (S+A: the
+crane earns its flight). A leg presses Space ONLY while the screen still
+reads 'replay' (nothing auto-advances the tape inside the window, so that
+press can never race), then polls: the flight lands on its own clock (~2.6 s
+and the card is there). It never clicks a transition screen — App's tapStart
+answers every canvas tap with a synthetic Space, so a click that lands the
+flight also presses Space on the card that just opened (over → attract, one
+tap past the user's own verdict; #6001 owns the game-side fix, the leg
+avoids the trap by construction). The old legs stay green by construction:
+giftLeg's and touchLeg's 70-tick holds floor to ZERO extra seconds, so
+their gifts never moved (4 and 1).
+
+**Honest gaps left.** The bonus rides the KEPT tier's OWN ticks only — a
+lower kept tier's duration does NOT compound (a run that lives WARM for
+300 ticks then keeps REDLINE for 190 pays 8, not 12): one verdict, one
+voice, and stacking durations would make the kept byte a ledger. The
+wallet cap still truncates silently at 999 (gap 2 stands), and there is
+still no per-tier voice at bank time (gap 3 stands). Resume still carries
+the cleared peak and holds — and the bonus inherits the same carry:
+startGhost re-arms on resume too, so a resumed run's kept ticks feed the
+bonus at the next checkEnd; slice 187's gap 4 stands, deliberate but
+untested across a save/load boundary. The boundary wobble and the
+hidden-tab catch-up gaps stand exactly as slice 188 described them — the
+bonus reads the SAME holds, so it inherits both. Slice 187's remaining
+gaps stand.
