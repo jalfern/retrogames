@@ -443,6 +443,25 @@ if (args.includes('--mutate-floor')) {
     })
 }
 
+// #5780 rubber mutant: kill the delta-path alpha in foldRubber so carved
+// cells never reach the DataTexture — the rubber census gates MUST go red.
+const RUBLINE = 'const a = Math.min(1, RUBBER.k * d * rutTexel(tx, ty, d))'
+const RUBUTIL = 'const a = 0 /* rubbermut */'
+let rubbermutat = false
+if (args.includes('--mutate-rubber')) {
+    const rsrc = readFileSync(SHARD, 'utf8')
+    if (!rsrc.includes(RUBLINE)) { console.error('MUTATE_RUBBER: fold alpha line not found — probing stale code.'); process.exit(2) }
+    plant(SHARD, rsrc.replace(RUBLINE, RUBUTIL))
+    rubbermutat = true
+    console.log('  ..    mutated: drift rubber never folds onto the texture — the #5780 census gates MUST report a FAIL')
+    process.on('exit', () => {
+        if (rubbermutat) {
+            pull(SHARD)
+            console.log('  ..    rubber mutation restored')
+        }
+    })
+}
+
 // ---------------------------------------------------------------- geometry
 console.log('track geometry (the HD rebuild of the Gulch):')
 const { stats, bounds, geos } = trackGeometryStats()
@@ -1971,6 +1990,41 @@ if (!SKIP_BROWSER) {
             ok((await page.evaluate(() => window.__cometHDTest.fx())).streaks > 0, 'a boosting rival leaves an afterburner trail')
         }
 
+        // #5780: rubber census — pinned gold drift legs carve cells; every
+        // carved cell must land in the DataTexture with the law's alpha, and
+        // the delta queue must drain to zero after each fold.
+        {
+            const TR = (await import('../src/games/CometDrift/track.js')).TRACK
+            await page.evaluate(() => window.__game.release())
+            await page.evaluate(() => {
+                const g = window.__cometHDTest.game()
+                window.__game.reset(g.seed)
+                g.count = 1 // unlock the countdown: the first step flips phase → race
+                window.__cometHDTest.foldRubber() // identity heal: fresh Map → cleared texture
+            })
+            const rc = await page.evaluate(({ legs }) => {
+                const t = window.__cometHDTest
+                for (const [idx, px, py, pa] of legs) {
+                    const K = t.game().karts[0]
+                    for (let i = 0; i < 36; i++) {
+                        K.x = px; K.y = py; K.a = pa; K.idx = idx; K.hint = idx
+                        K.v = Math.max(K.v, 5) // drift gate: v > 4.5
+                        K.charge = Math.max(K.charge, 170) // gold tier → d = 4
+                        K.spinT = 0; K.offroad = false
+                        window.__game.step({ up: true, right: true, a: true }, 1)
+                        t.foldRubber()
+                    }
+                }
+                return t.rubberCensus()
+            }, { legs: [[40, TR.pts[40].x, TR.pts[40].y, TR.pts[40].a], [80, TR.pts[80].x, TR.pts[80].y, TR.pts[80].a]] })
+            ok(rc.cells > 0, `pinned drift legs carve rubber cells (${rc.cells})`)
+            ok(rc.mapPainted === rc.cells, `every carved cell reaches the DataTexture (${rc.mapPainted}/${rc.cells})`)
+            ok(rc.painted === rc.cells, `the alpha channel holds every carved cell (${rc.painted} painted)`)
+            ok(rc.minA >= 41, `the law's floor alpha is present (minA ${rc.minA} >= 41)`)
+            ok(rc.maxA >= 98, `gold tier reaches full tread alpha (maxA ${rc.maxA} >= 98)`)
+            ok(rc.pending === 0, `the delta queue drains after every fold (${rc.pending})`)
+        }
+
         const p2 = await pixels()
         ok(p2.max - p2.min > 60, 'canvas still renders after a boost (not a dead black frame)')
 
@@ -2292,5 +2346,5 @@ console.log('floor vs elevation (#718 — nothing drives under the sand):')
 }
 
 console.log(`\ncometdrifthdcheck: ${pass} pass, ${fail} fail`)
-if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat) process.exit(fail > 0 ? 0 : 1)
+if (MUTATE || MUTATE_CHIME || MUTATE_BLOOM || spinmutat || streakmutat || starmutat || wallmutat || hudmutat || skinmutat || regmutat || healmutat || floormutat || gantrymutat || dunemutat || wmmutat || rubbermutat) process.exit(fail > 0 ? 0 : 1)
 process.exit(fail > 0 ? 1 : 0)
