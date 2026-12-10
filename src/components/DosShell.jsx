@@ -540,8 +540,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       keeps the same centered column; the two blocks are split into
                       a tight status half up top and the teaching half pinned to the
                       foot of the card (#6030 art pass): a 720-tall face no longer
-                      strands a void under the legend while the machine "loads". */}
-                  <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: compact ? '8px 0 10px' : '12px 0 16px' }}>
+                      strands a void under the legend while the machine "loads". #6087 art pass — the compact fill-card's greeting column used to ride the fixed ARCADE/PAUSE's chrome
+                      band (row 1 at y12-34, row 2 at y44-70), so "ORIGIN SYSTEMS · 1982"
+                      shared the pills row. The column now starts below the measured
+                      ~76px stack, mirroring the marquee rail's own clearance. */}
+                  <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: fillCard ? 'calc(76px + var(--sat, 0px)) 0 10px' : compact ? '8px 0 10px' : '12px 0 16px' }}>
                   <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#e0d3b1', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
                   <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                   <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
