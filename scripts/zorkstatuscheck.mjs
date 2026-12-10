@@ -478,11 +478,25 @@ r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
 // arrival coin above: the proof is a visit where the troll stays home across
 // look AND wait. The pins still assert on the LAST observed visit, wander or
 // not — silence is cheap, and a dead law must still fall.)
+// (And a SECOND coin, measured while #5890 was in flight: the troll hits on
+// EVERY turn the player stands in the room — the route carries the lamp, no
+// sword — and the killing blow can land on the wait turn itself. 2/40 walks
+// in a fresh probe run, 3/40 in the first: "The troll neatly removes your
+// head … You have died", and the ROM repaints the band into Forest. A
+// PRE-read band hands the room check the PREVIOUS turn's room — the stale
+// Troll Room band plus the `also` gate silencing the death prose would pass
+// the wait pin on a dead player (replayed verbatim, maskproof 2026-12-10).
+// So both bands below are read AFTER their command, the file's established
+// pattern: the room premise must see the room the turn actually ended in, or
+// the retry never sees the death — and the room rides the detail strings,
+// because a pin without its room hampered the triage of this very flake.)
 let trollSteady = false
 let trollLookOk = false
 let trollWaitOk = false
 let trollLookFired = []
 let trollWaitFired = []
+let trollLookBand = ''
+let trollWaitBand = ''
 for (let tries = 0; tries < 4 && !trollSteady; tries++) {
   if (tries > 0) {
     await sendCap(trl.st, trl.vm, 'restart')
@@ -492,24 +506,26 @@ for (let tries = 0; tries < 4 && !trollSteady; tries++) {
     for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
     trolo.prompt(await sendCap(trl.st, trl.vm, 'n'), trl.st.bands[trl.st.bands.length - 1])
   }
-  const lookBand = trl.st.bands[trl.st.bands.length - 1]
-  trollLookFired = trolo.prompt(await sendCap(trl.st, trl.vm, 'look'), lookBand)
-  const lookRoomOk = shadowRoom(lookBand) === 'The Troll Room'
+  const lookReply = await sendCap(trl.st, trl.vm, 'look')
+  trollLookBand = trl.st.bands[trl.st.bands.length - 1] // post-read: the room THIS turn ended in
+  trollLookFired = trolo.prompt(lookReply, trollLookBand)
+  const lookRoomOk = shadowRoom(trollLookBand) === 'The Troll Room'
   // The anchor rides the ROOM: it survives the look turn only while the
   // prose still names the living troll. A cleared anchor means the visit
   // wandered — the turns below proved nothing about the steady state.
   const anchorHeld = trolo.peek().steady.includes('troll:the troll room')
-  const waitBand = trl.st.bands[trl.st.bands.length - 1]
-  trollWaitFired = trolo.prompt(await sendCap(trl.st, trl.vm, 'wait'), waitBand)
-  const waitRoomOk = shadowRoom(waitBand) === 'The Troll Room'
+  const waitReply = await sendCap(trl.st, trl.vm, 'wait')
+  trollWaitBand = trl.st.bands[trl.st.bands.length - 1] // post-read: a death turn repaints to Forest
+  trollWaitFired = trolo.prompt(waitReply, trollWaitBand)
+  const waitRoomOk = shadowRoom(trollWaitBand) === 'The Troll Room'
   trollLookOk = lookRoomOk && trollLookFired.length === 0
   trollWaitOk = waitRoomOk && trollWaitFired.length === 0
   trollSteady = trollLookOk && trollWaitOk && anchorHeld
 }
 r.check('#4954: the breath is steady — a look in the room stays silent',
-  trollLookOk, `fired=${trollLookFired.join('+') || 'none'} steady=${trollSteady}`)
+  trollLookOk, `fired=${trollLookFired.join('+') || 'none'} steady=${trollSteady} room=${JSON.stringify(shadowRoom(trollLookBand))}`)
 r.check("#4954: …and another turn in the troll's company is steady state — silence",
-  trollWaitOk, `fired=${trollWaitFired.join('+') || 'none'} steady=${trollSteady}`)
+  trollWaitOk, `fired=${trollWaitFired.join('+') || 'none'} steady=${trollSteady} room=${JSON.stringify(shadowRoom(trollWaitBand))}`)
 // Leave and return: the anchor rides the ROOM. The Cellar band clears it, and
 // walking back into the troll's presence is a new arrival (the drip's
 // semantics). Synthetic bands, as in the #4933/#4941 siblings — the Troll Room
