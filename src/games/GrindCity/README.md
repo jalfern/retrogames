@@ -11257,3 +11257,86 @@ pace curve would need history the ghost's pad log does not carry. And the
 voice is silent on flips: the overtake beat has its ping (slice 182), but
 a word turning GAINING → FALLING BACK paints without a tone — whether a
 flip deserves one is a feel question, not an engine one.
+
+## Slice 184 — THE PACE HEARS THE WORD (#3941)
+
+Slice 183's voice read the MONEY axis only: a letters-only surge was
+silence or STEADY, never GAINING, because the letter tie-break had no rate
+of its own. Slice 184 lifts slice 182's own order onto the voice — money
+decides first, the word breaks a money tie — and teaches the pace read the
+word axis's quantum. `paceAxis(scoreDelta)` in ghost.js is the pure
+selection law: any money delta at all picks the money axis, `scoreDelta`
+exactly zero hands the voice to the word. The voice never picks an axis by
+loudness (a letters surge cannot outshout a money gap) and never averages
+the two (a mean would let one axis flatter the other) — the chip can never
+claim a race it is not in, on either axis. The word ring is read with
+`PACE_DEADBAND_L` = ZERO, by law: the word pays in discrete landings, not
+chunks, so a single S-K-A-T-E landing inside the window MOVED the race —
+any drift at all is motion, and the voice says so. The two axes calibrate
+differently because they PAY differently; that difference is the law, and
+grindcheck pins both. `paceRead(win, deadband = PACE_DEADBAND)` grew the
+additive deadband parameter — every slice-183 caller answers byte-identically.
+
+- **THE DECIDING AXIS OWNS THE VOICE.** On a money tie the chip's suffix
+  becomes the WORD ring's read — `GAINING` at letter quantum (a rate under
+  1 letter/s: a money surge pays hundreds of thousands, a landing pays one)
+  while the money ring stands tied STEADY. The lead still owns the colour
+  (slice 182); the sign still owns the word (slice 183); slice 184 only
+  decides WHICH ring speaks, and it decides by the same order the race
+  itself decides by. A 1-point money deficit is still a money race — the
+  word ring waits in the state for the tie, silent in the chip until then.
+- **WIRING.** The cabinet (`index.jsx`) grows a `wordSamples` ring beside
+  `paceSamples` — the letters-delta ring, sampled one point per sim tick
+  (deduped on `sim.tick`), trimmed to the same `PACE_WINDOW`, cleared by
+  the same two hands (`startGhost` re-arms both, the hidden branch clears
+  both). One `paceReads()` helper feeds the chip and both contract states:
+  `{ paceAxis, pace, wordPace, moneyPace }` — the axis being heard, the
+  read on that axis, and BOTH rings' reads always reported, so a leg can
+  witness the two axes speaking separately at one instant. Additive keys
+  only: `pace` keeps its meaning on the deciding axis, and a money-axis run
+  answers byte-identically to slice 183. `ghostSim.done` silences the whole
+  read with the rest of the race. sim.js stays untouched: RUN_V stays 12,
+  the state hash, the replay wire, the pins — all frozen. Both rings live
+  in the cabinet; the ghost sim never learns either exists.
+- **Harness:** grindcheck grows twelve laws — the axis selection three ways
+  (money-first however small, the tie hands over, every delta answers
+  exactly one axis), the zero deadband as law (the word axis is zero, the
+  money axis is not), the word quantum four ways (a winning landing says
+  GAINING under 1/s, a losing landing says FALLING BACK, a tied ring is
+  STEADY even at zero, the same drift reads differently on the two
+  deadbands), the sign across the whole letter ladder, the axis × read join
+  (a money tie speaks the word ring — a letters-only surge is no longer
+  silence), purity, and the money voice's byte-identity. The wiring pins
+  grew: the import regex names `paceAxis` and `PACE_DEADBAND_L`, and the
+  pace-wiring pin holds both rings and `...paceReads()` in both contract
+  states. RULES grew `paceaxis` (flips the axis selection — a letters
+  surge outshouts a money gap; 4 red) and `wordband` (gives the word axis
+  the money deadband — a single landing reads STEADY; 6 red); both caught,
+  and `paceblind`/`paceflatter` still catch (8/7 red). gcdrive's new
+  wordPaceLeg proves the voice against LIVE facts: it snaps the racing
+  state (money deciding — the drift says FALLING BACK on both the chip and
+  the state), forces the tie (the ghost scores in CHUNKS, so the tie takes
+  quiet ticks — teleport to the rival's score, step one, accept only while
+  the delta is exactly zero, ≤12 tries) and pins the word ring FALLING
+  BACK while the money ring stands STEADY at the same snapshot, then forces
+  a letters-only surge ON the tie (one letter ahead, capped at four — the
+  fifth lands the word, and this leg is about the voice): the chip's suffix
+  IS the state's spoken word at that same snapshot, GAINING at a rate under
+  1 letter/s while `moneyPace` reads STEADY — two rings, one instant,
+  different words, and the voice never picked by loudness.
+
+**Honest gaps left.** The chip still speaks ONE axis — the deciding one.
+A letters surge under a 1-point money gap is silence in the chip, though
+the state carries both rings' reads (`wordPace`/`moneyPace`): a two-word
+chip would need child spans the one-chip doctrine never grew, and whether
+the rival's letter race deserves its own voice mid-gap is a feel question.
+The word ring borrows the money ring's window and floor (360 ticks wide,
+180 before it speaks): the quantum is per-axis, the calibration is shared —
+whether letters deserve a tighter window is untested. Both rings only
+accumulate while the chip is painted: a hidden chip carries no history, so
+a word surge during hide returns to silence for a window's worth — the
+rings clear with the chip by design (no stale pace ever speaks), and
+whether a hidden run should keep banking history is a doctrine call, not an
+engine one. And slice 183's remaining gaps stand: the pace describes the
+RACE's drift, not the player's; a word turning GAINING → FALLING BACK
+paints without a tone.
