@@ -131,6 +131,39 @@ function surfaceTexture(kind, size = 256) {
             g.fillStyle = 'rgba(235,239,245,0.6)'
             g.beginPath(); g.arc(rx - 1, ry - 1, 1.6, 0, Math.PI * 2); g.fill()
         }
+    } else if (kind === 'arm') {
+        // painted-steel link plating (#5972 art pass): machined collars at the
+        // link ends, a panel seam with chamfer light mid-span, bolt heads and a
+        // fine brush grain. White-based luminance so the mint tint below keeps
+        // the hue — same trick as the other families.
+        g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, size, size)
+        for (let i = 0; i < 220; i++) { // brush grain, vertical
+            g.strokeStyle = `rgba(96,120,116,${0.04 + rnd() * 0.07})`
+            g.lineWidth = 1
+            const x = rnd() * size
+            g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (rnd() - 0.5) * 5, size); g.stroke()
+        }
+        const collar = (y) => { // machined collar band: shadow line + chamfer light
+            g.fillStyle = 'rgba(52,74,70,0.55)'; g.fillRect(0, y, size, 3)
+            g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, y + 3, size, 2)
+            g.fillStyle = 'rgba(52,74,70,0.35)'; g.fillRect(0, y + 5, size, 1)
+        }
+        collar(10); collar(size - 15)
+        const seam = Math.floor(size * 0.52) // mid-span panel seam
+        g.fillStyle = 'rgba(52,74,70,0.4)'; g.fillRect(0, seam, size, 2)
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, seam + 2, size, 1)
+        for (const bx of [size * 0.22, size * 0.78]) { // bolt heads on the seam
+            g.fillStyle = 'rgba(58,80,76,0.6)'
+            g.beginPath(); g.arc(bx, seam + 1, 5, 0, Math.PI * 2); g.fill()
+            g.fillStyle = 'rgba(240,246,244,0.55)'
+            g.beginPath(); g.arc(bx - 1.4, seam - 0.4, 1.8, 0, Math.PI * 2); g.fill()
+        }
+        for (let i = 0; i < 26; i++) { // paint scuffs
+            g.strokeStyle = `rgba(226,240,236,${0.08 + rnd() * 0.12})`
+            g.lineWidth = 1
+            const x = rnd() * size, y = rnd() * size
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 22, y + (rnd() - 0.5) * 6); g.stroke()
+        }
     } else if (kind === 'can') {
         // full-color label (this material drops its tint; the map carries it)
         g.fillStyle = '#d8464f'; g.fillRect(0, 0, size, size)
@@ -249,6 +282,9 @@ export default function RobotLab() {
             can: new THREE.MeshStandardMaterial({ map: surfaceTexture('can'), metalness: 0.7, roughness: 0.3 }),
             canCap: new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.8, roughness: 0.35 }),
             accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4 }),
+            // #5972 art pass: the arm link wears the same plated language as the
+            // bench and cabinet — machined collars, seam, bolts, brush grain.
+            arm: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x0f7a68, roughness: 0.4, map: surfaceTexture('arm') }),
             floor: new THREE.MeshStandardMaterial({ color: 0x171e2b, map: floorTex, roughness: 0.9 }),
         }
         const box = (w, h, d, m, x, y, z) => {
@@ -275,7 +311,7 @@ export default function RobotLab() {
             base: box(0.11, 0.42, 0.11, mat.dark, 0, 1.11, -0.30),
             yoke: box(0.1, 0.1, 0.09, mat.steel, 0, 1.30, -0.30),
             upper: box(0.064, 0.30, 0.064, mat.steel, 0, 1.2, -0.30),
-            fore: box(0.056, 0.30, 0.056, mat.accent, 0, 1.1, -0.20),
+            fore: box(0.056, 0.30, 0.056, mat.arm, 0, 1.1, -0.20),
             hand: box(0.07, 0.04, 0.06, mat.steel, 0, 1.0, -0.10),
             fingerL: box(0.024, 0.07, 0.04, mat.dark, 0.04, 0.95, -0.10),
             fingerR: box(0.024, 0.07, 0.04, mat.dark, -0.04, 0.95, -0.10),
