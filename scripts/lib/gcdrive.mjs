@@ -520,7 +520,22 @@ try {
         await frame(); await frame()
         g.step({}, 300)
         await frame()
-        const racing = snap()
+        let racing = snap()
+        // The natural racing world is a RACE between the player's gem
+        // landings and the rival's chunk payouts — free-tick jitter decides
+        // which leads at the snapshot (the same setup has been witnessed at
+        // sd −50, 0 and +50). The law needs the money ring DECIDING a
+        // FALLING BACK drift: when the chaos hands the lead to the player,
+        // force the gap under the rival and re-witness — money decides
+        // either way, and the tie loop below retries from any state.
+        for (let i = 0; i < 8 && !(racing.sd < 0 && racing.word === 'FALLING BACK'); i++) {
+            const gh = t.state().ghost
+            if (!gh) break
+            t.teleport({ score: gh.score - 1000 })
+            g.step({}, 2)
+            await frame()
+            racing = snap()
+        }
         // The drive owns the clock (the loop lock is closed while it steps):
         // a teleport alone never stamps a sample — step the tick, let the
         // frame paint it. The ghost scores in chunks, so the tie takes quiet
@@ -572,8 +587,12 @@ try {
     // GAINING↔FALLING BACK change — the race calls it, and the refractory
     // (PACE_FLIP_CD = PACE_WINDOW / 3 = 120 ticks) spaces the calls. The leg
     // forces the facts the way the pace legs do — the drive owns the clock,
-    // a teleport stamps the ring on the next stepped tick — and witnesses the
-    // CALL in the contract state beside the chip's word at every snapshot:
+    // the racing world is FORCED under the rival before the voice speaks (the
+    // natural world is a gem-vs-chunk race that lands sd at −50, 0 or +50 at
+    // the same tick), and the ring rides the RENDER pass (a locked step feeds
+    // it no samples, so the sustain is fed in chunks with frames between) —
+    // and witnesses the CALL in the contract state beside the chip's word at
+    // every snapshot:
     // the surge turns the word and calls (FALLING BACK → GAINING), the
     // sustained word never re-fires, the dump past the refractory calls back
     // (GAINING → FALLING BACK), and a wobble inside the refractory is
@@ -592,24 +611,51 @@ try {
                 rate: gh && gh.pace ? gh.pace.rate : null,
                 flip: gh ? gh.paceFlip : null,
                 flipN: gh ? gh.paceFlipN : null,
+                done: gh ? gh.done : null,
+                tick: st.tick,
             }
         }
         g.reset(7); t.start()
         await frame(); await frame()
-        g.step({}, 300)
+        // Force the racing world BEFORE the voice speaks: the player is
+        // teleported under the rival while the window is still thin (the
+        // first spoken word only arrives past PACE_MIN_SPAN), so the voice's
+        // FIRST word is FALLING BACK — null → FALLING is not a TURN
+        // (paceFlipTurn), so the call stays un-fired and the racing witness
+        // (word FALLING BACK, flip null) is deterministic. The natural world
+        // is a race between the player's gem landings and the rival's chunk
+        // payouts — free-tick jitter decides which leads at the snapshot (the
+        // same setup has been witnessed at sd −50, 0 and +50).
+        t.teleport({ score: -1000 })
+        g.step({}, 180)
         await frame()
         const racing = snap()
         // FIRE #1: the surge turns the word — the ring's head is still the
-        // race's own drift (the window reaches 360 ticks; the teleport is 3
-        // ticks old), so the rate rides +1e6 over it and the word turns.
+        // run-start silence (win[0] predates the teleport, delta ≈ 0), so the
+        // rate rides +1e6 over it and the word turns.
         t.teleport({ score: 1000000 }); g.step({}, 3); await frame()
         const fired = snap()
-        // The sustained word: 130 ticks on, the ring's head is still the
-        // pre-teleport drift — GAINING holds and the counter stands at one.
-        g.step({}, 130); await frame()
-        const held = snap()
-        // FIRE #2: the dump turns the word back — 133 ticks past the first
-        // call, past the 120-tick refractory, so the second call fires.
+        // The sustained word: the ring is fed by the RENDER pass — one
+        // tick-stamped sample per rendered frame, deduped on the tick — so a
+        // locked step feeds it NOTHING and one long step would leave the
+        // window thin (span < PACE_MIN_SPAN) and the voice SILENT. Feed the
+        // sustain in chunks with a frame between, the way the tie loop does,
+        // until 130 stepped ticks have passed AND the ring still speaks
+        // GAINING — win[0] still predates the surge (delta ≈ 0, then the
+        // forced −1000), so the rate rides +1e6 over it and GAINING never
+        // turns. The counter stands at one.
+        let heldTicks = 0
+        let held = null
+        for (let i = 0; i < 20; i++) {
+            g.step({}, 10)
+            heldTicks += 10
+            await frame()
+            const s = snap()
+            if (heldTicks >= 130 && s.word === 'GAINING' && s.chip === 'GAINING') { held = s; break }
+        }
+        // FIRE #2: the dump turns the word back — the sustain ran ≥130 stepped
+        // ticks (plus the frames' own drift), well past the 120-tick
+        // refractory, so the second call fires.
         t.teleport({ score: -1000000 }); g.step({}, 3); await frame()
         const fired2 = snap()
         // The wobble: 3 ticks later the word turns back to GAINING — inside
@@ -618,7 +664,7 @@ try {
         t.teleport({ score: 1000000 }); g.step({}, 3); await frame()
         const wob = snap()
         g.release()
-        return { racing, fired, held, fired2, wob }
+        return { racing, fired, held, heldTicks, fired2, wob }
     })
     ok('#3941 live: the pace tone calls the first turn — the racing word FALLS BACK, the surge turns it and the call fires with from/to',
         paceFlipLeg.racing && paceFlipLeg.racing.word === 'FALLING BACK' && paceFlipLeg.racing.chip === 'FALLING BACK' && paceFlipLeg.racing.flip === null &&
