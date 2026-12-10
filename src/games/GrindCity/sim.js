@@ -2194,10 +2194,17 @@ export const RUN_V = 12
 export const RUN_MAX = FREE_TIME * 60 + 600   // the 5:00 free clock + settle headroom
 export const RUN_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
-export function packRun(s, log) {
+export function packRun(s, log, flow) {
     const sim = JSON.parse(JSON.stringify(s))
     sim.events = []                       // drained — sound is not state
-    return { v: RUN_V, ms: Date.now(), seed: s.seed, mode: s.mode, tick: s.tick, sim, log: log.slice() }
+    const pack = { v: RUN_V, ms: Date.now(), seed: s.seed, mode: s.mode, tick: s.tick, sim, log: log.slice() }
+    // #3941 slice 193 — the flow contract rides the pack: the cabinet's tracked
+    // bytes (the run's peak tier and held ticks) are state at the save boundary,
+    // so they save with the run. Optional + additive — a bare pack still
+    // validates (#4510's precedent) — and deep-copied like the sim, so a later
+    // mutation of either side can't reach into the other.
+    if (flow) pack.flow = JSON.parse(JSON.stringify(flow))
+    return pack
 }
 
 export function unpackRun(r) {
@@ -2239,6 +2246,27 @@ export function validRun(r) {
     if (typeof s.msg !== 'string' && s.msg !== null) return false
     for (const k of ['grind', 'stall', 'manual', 'airTrick']) {
         if (!(s[k] === null || (typeof s[k] === 'object' && !Array.isArray(s[k])))) return false
+    }
+    // #3941 slice 193 — the flow contract, when present, validates strictly:
+    // shape and bounds only (the cabinet's tracked bytes ride the pack; the sim
+    // never learns the keep vocabulary, so this is structural — the same
+    // honesty as the schema check above). Legacy bare packs still validate
+    // (#4510's precedent): the key is optional, but once present it is exact.
+    if ('flow' in r) {
+        const f = r.flow
+        if (!f || typeof f !== 'object' || Array.isArray(f)) return false
+        if (!Number.isInteger(f.peak) || f.peak < 0 || f.peak > 3) return false
+        const h = f.holds
+        if (h !== null) {
+            if (!h || typeof h !== 'object' || Array.isArray(h)) return false
+            if (!Array.isArray(h.ticks) || h.ticks.length !== 4 || !h.ticks.every((n) => Number.isInteger(n) && n >= 0)) return false
+            if (h.tier !== null && (!Number.isInteger(h.tier) || h.tier < 0 || h.tier > 3)) return false
+            if (h.tick !== null && (!Number.isInteger(h.tick) || h.tick < 0)) return false
+            // cross-field honesty: held credit can never be stamped beyond the
+            // pack's own tick — the ride is credited where it lands, never in a
+            // future the save didn't reach.
+            if (h.tick !== null && h.tick > r.tick) return false
+        }
     }
     return true
 }

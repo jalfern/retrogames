@@ -126,7 +126,8 @@ if (MUTI > -1 && !MUT) {
         'grainflat', 'grainorigin',
         'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
         'paceflatter', 'paceblind', 'paceaxis', 'wordband',
-        'flipblind', 'flipgun', 'flipsteady']
+        'flipblind', 'flipgun', 'flipsteady',
+        'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2179,7 +2180,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         // #4510: the contract pack grew a view sidecar — the pin follows the
         // honest shape: sim+log still ride `r`, the coach/demo records ride `v`,
         // and restore must unwrap legacy bare packs (`p && p.r ? p.r : p`).
-        /snapshot: \(\) => \(\{\s*\n\s*r: packRun\(sim, inputLog\),\s*\n\s*v: \{/.test(cab70) &&
+        // #3941 slice 193: the pack also carries the flow contract (`flow`).
+        /snapshot: \(\) => \(\{\s*\n\s*r: packRun\(sim, inputLog, flowContract\(\)\),\s*\n\s*v: \{/.test(cab70) &&
         /restore: \(p\) => \{\s*\n\s*resumeInto\(p && p\.r \? p\.r : p\)/.test(cab70))
 
     // #3476 cabinet law: a paused screen is not a line in motion (pagehide
@@ -4231,6 +4233,135 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         // the gate precedes the voice: the gift is computed, then spoken
         /pendingResult\.flowGift = flowGiftN/.test(cabL) &&
         !/\bgiftLand\b|\bGIFT_LANDS\b/.test(simRawL))
+}
+
+// ── the resume carries (#3941 slice 193): the flow contract crosses the save/load boundary ──
+// Gap 4 of the flow contract: the run's peak tier and held ticks were cabinet
+// closure state — tracked per frame, cleared by startGhost, read by checkEnd —
+// so a saved run resumed at zero keep: the page could take the ride away
+// mid-line and the gift forgot what the line had earned. This slice makes the
+// contract ride the pack: packRun grows an optional `flow` key (additive — a
+// legacy bare pack still validates, #4510's precedent; RUN_V stays 12), the
+// cabinet's THREE pack sites pass flowContract(), resumeInto carries the PACK's
+// contract after startGhost re-arms, and the two fresh-line entries (startGame,
+// the harness reset) re-arm at zero — which is also where a free run's stale
+// inheritance dies (startGhost never ran for it). The sim stays the world: the
+// carry is structural bytes in the pack, never the keep vocabulary (the sim
+// laws above still hold), and held credit can never be stamped beyond the
+// pack's own tick — the ride is credited where it lands, never in a future the
+// save didn't reach. MUT=flowpack aliases the pack to the live bytes;
+// MUT=flowvalid drops the peak bounds; MUT=flowtick drops the tick floor;
+// MUT=flowcarry resumes at the cabinet's leftovers; MUT=flowsave drops the
+// contract from the waiting line; MUT=flowfresh / MUT=flowreset let a fresh
+// line inherit the last one's keep. Each must die.
+{
+    // A driven run to pack: 60 ticks of neutral pads, the schema law's own shape.
+    const p193 = makeGame(9, 'run'); p193.phase = 'play'
+    for (let k = 0; k < 60; k++) step(p193, {})
+    const log193 = new Array(p193.tick).fill(0)
+    const flow193 = { peak: 3, holds: { ticks: [70, 0, 0, 0], tier: 3, tick: p193.tick } }
+    const r193 = packRun(p193, log193, flow193)
+    const bare193 = packRun(p193, log193)
+
+    const simRaw193 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const simSrcPack = MUT === 'flowpack'
+        ? simRaw193.replace('if (flow) pack.flow = JSON.parse(JSON.stringify(flow))', 'if (flow) pack.flow = flow')
+        : simRaw193
+
+    // The pack law: the contract rides the pack byte-exact and DEEP — mutating
+    // either side after the pack can't reach into the other — and a bare pack
+    // (no flow key) still validates: legacy lines resume, #4510's precedent.
+    ok('#3941 slice 193 pack law: the flow contract rides the pack byte-exact, deep-copied (a later mutation of either side can\'t reach in), and the bare pack still validates — RUN_V stays 12',
+        RUN_V === 12 &&
+        JSON.stringify(r193.flow) === JSON.stringify(flow193) &&
+        validRun(r193) === true &&
+        !('flow' in bare193) && validRun(bare193) === true &&
+        // deep, not aliased: mutate the source, the pack stands
+        (() => { const src = { peak: 1, holds: { ticks: [5, 0, 0, 0], tier: 1, tick: 3 } }
+            const pk = packRun(p193, log193, src)
+            src.peak = 9; src.holds.ticks[0] = 99; src.holds.tick = 99
+            return pk.flow.peak === 1 && pk.flow.holds.ticks[0] === 5 && pk.flow.holds.tick === 3 })() &&
+        // deep, not aliased: mutate the pack, the source stands
+        (() => { const src = { peak: 2, holds: null }
+            const pk = packRun(p193, log193, src)
+            pk.flow.peak = 9
+            return src.peak === 2 })() &&
+        /if \(flow\) pack\.flow = JSON\.parse\(JSON\.stringify\(flow\)\)/.test(simSrcPack))
+
+    // The validator law: the carried pack survives the localStorage round-trip
+    // and unpacks clean; forged contracts refuse the resume — the key is
+    // optional, but once present it is exact (shape + bounds), and held credit
+    // can never outrun the pack's own tick.
+    const carried193 = JSON.parse(JSON.stringify(r193))   // the storage path
+    const forge = [
+        { ...r193, flow: null }, { ...r193, flow: 7 }, { ...r193, flow: [] },
+        { ...r193, flow: { holds: null } },                            // no peak
+        { ...r193, flow: { peak: 4, holds: null } },                   // tier out of range
+        { ...r193, flow: { peak: -1, holds: null } },
+        { ...r193, flow: { peak: 1.5, holds: null } },
+        { ...r193, flow: { peak: '2', holds: null } },
+        { ...r193, flow: { peak: 2 } },                                // no holds
+        { ...r193, flow: { peak: 2, holds: 'x' } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0], tier: null, tick: null } } },        // 3 ticks
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0, 0, 0], tier: null, tick: null } } },  // 5 ticks
+        { ...r193, flow: { peak: 2, holds: { ticks: [-1, 0, 0, 0], tier: null, tick: null } } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [1.5, 0, 0, 0], tier: null, tick: null } } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0, 0], tier: 4, tick: null } } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0, 0], tier: 0.5, tick: null } } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0, 0], tier: null, tick: -5 } } },
+        { ...r193, flow: { peak: 2, holds: { ticks: [0, 0, 0, 0], tier: null, tick: 2.5 } } },
+        { ...r193, flow: { peak: 3, holds: { ticks: [70, 0, 0, 0], tier: 3, tick: p193.tick + 1 } } }, // credit beyond the pack's own tick
+    ]
+    const simSrcValid = MUT === 'flowvalid'
+        ? simRaw193.replace('if (!Number.isInteger(f.peak) || f.peak < 0 || f.peak > 3) return false', 'if (!Number.isInteger(f.peak)) return false')
+        : simRaw193
+    const simSrcTick = MUT === 'flowtick'
+        ? simRaw193.replace('if (h.tick !== null && h.tick > r.tick) return false', 'if (false) return false')
+        : simRaw193
+    ok('#3941 slice 193 validator law: the carried pack survives the storage round-trip and unpacks clean; forged contracts refuse the resume — shape + bounds exact, and held credit never outruns the pack\'s own tick',
+        validRun(carried193) === true &&
+        unpackRun(carried193) !== null &&
+        // the well-formed edges pass: holds null, tick AT the floor, tick below it
+        validRun({ ...r193, flow: { peak: 0, holds: null } }) === true &&
+        validRun({ ...r193, flow: { peak: 3, holds: { ticks: [70, 0, 0, 0], tier: 3, tick: p193.tick } } }) === true &&
+        validRun({ ...r193, flow: { peak: 3, holds: { ticks: [70, 0, 0, 0], tier: 3, tick: p193.tick - 1 } } }) === true &&
+        // the honest boundary: the sim never learns the keep, so peak-vs-kept
+        // semantics are NOT checked here — a forged ledger is the wallet's
+        // problem (the localStorage forgery class), the shape is this law's.
+        validRun({ ...r193, flow: { peak: 0, holds: { ticks: [0, 0, 70, 0], tier: 2, tick: 10 } } }) === true &&
+        forge.every((j) => validRun(j) === false) &&
+        /Number\.isInteger\(f\.peak\) \|\| f\.peak < 0 \|\| f\.peak > 3/.test(simSrcValid) &&
+        /h\.tick > r\.tick\) return false/.test(simSrcTick))
+
+    // The wiring law: the contract rides all THREE packs (the waiting line +
+    // both contract snapshots), the resumed line takes the PACK's contract
+    // AFTER startGhost re-arms, and both fresh-line entries re-arm at zero —
+    // a new run never inherits the last line's keep, in either mode.
+    const cabRaw193 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabW193 = MUT === 'flowsave'
+        ? cabRaw193.replace('pendingRun = packRun(sim, inputLog, flowContract())', 'pendingRun = packRun(sim, inputLog)')
+        : MUT === 'flowcarry'
+            ? cabRaw193.replace('flowCarry(r.flow)', 'flowCarry(null)')
+            : MUT === 'flowfresh'
+                ? cabRaw193.replace('flowCarry(null)\n            savePending()', 'savePending()')
+                : MUT === 'flowreset'
+                    ? cabRaw193.replace('flowCarry(null)   // #3941 slice 193', '// #3941 slice 193')
+                    : cabRaw193
+    ok('#3941 slice 193 wiring law: the contract rides all THREE packs (the waiting line + both contract snapshots) · the resumed line takes the PACK\'s contract after startGhost re-arms · both fresh-line entries re-arm at zero — a new run never inherits the last line\'s keep, in either mode · the sim never imports the keep\'s module',
+        (cabRaw193.match(/const flowContract = \(\) =>/g) || []).length === 1 &&
+        (cabRaw193.match(/const flowCarry = \(f\) =>/g) || []).length === 1 &&
+        (cabW193.match(/packRun\(sim, inputLog, flowContract\(\)\)/g) || []).length === 3 &&
+        /pendingRun = packRun\(sim, inputLog, flowContract\(\)\)/.test(cabW193) &&
+        // the resume carries: startGhost re-arms at zero, THEN the pack's bytes land
+        /startGhost\(s\.tick\)\n[\s\S]{0,400}flowCarry\(r\.flow\)\n\s*return true/.test(cabW193) &&
+        // the fresh line re-arms BEFORE the tick-0 save (savePending runs before
+        // startGhost, and free mode never calls it — the re-arm lives here)
+        /flowCarry\(null\)\n\s*savePending\(\)/.test(cabW193) &&
+        // the harness reset drops in on a zero contract too
+        /flowCarry\(null\)[^\n]*\n\s*if \(modeRef\.current === 'run'\) startGhost\(0\)/.test(cabW193) &&
+        // the sim stays the world: no flow.js import reaches sim.js (the keep
+        // vocabulary stays cabinet-side — the laws above still hold)
+        !/from '\.\/flow\.js'/.test(simRaw193))
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────

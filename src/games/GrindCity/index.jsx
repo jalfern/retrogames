@@ -1087,6 +1087,24 @@ const GrindCityGame = () => {
         // Re-armed with the run (startGhost, like the peak), NOT cleared at the
         // chip's hide: checkEnd reads it after the over-frame hides the chip.
         let flowHolds = null
+        // #3941 slice 193 — THE RESUME CARRIES: the contract above is cabinet
+        // closure state, so it must ride the save/load boundary or a resumed
+        // run loses what it kept before the page went away. flowContract()
+        // reads the live bytes into the pack's `flow` key (deep copy — the
+        // pack outlives this frame); flowCarry() re-arms them: a fresh line
+        // starts at zero, a resumed line takes the PACK's contract — never the
+        // cabinet's leftovers (a legacy pack without the key resumes at zero,
+        // and startGhost's own zeroing can't leak across the boundary).
+        const flowContract = () => ({
+            peak: flowPeakTier,
+            holds: flowHolds ? { ticks: [...flowHolds.ticks], tier: flowHolds.tier, tick: flowHolds.tick } : null,
+        })
+        const flowCarry = (f) => {
+            flowPeakTier = f && Number.isInteger(f.peak) ? f.peak : 0
+            flowHolds = f && f.holds && Array.isArray(f.holds.ticks)
+                ? { ticks: [...f.holds.ticks], tier: f.holds.tier, tick: f.holds.tick }
+                : null
+        }
         // One reader for the chip and both contract states: { paceAxis, pace,
         // wordPace, moneyPace } — the axis the voice is listening to, the read
         // on that axis (null while the ring is thin or the rival is done), and
@@ -1218,7 +1236,7 @@ const GrindCityGame = () => {
             if (pausedRef.current) return   // #3476: a paused screen is not a line in motion — the last live save stands
             if (attractMode || replayMode || screenRef.current !== 'play') return
             if (!sim || sim.phase !== 'play' || sim.done) return
-            pendingRun = packRun(sim, inputLog)
+            pendingRun = packRun(sim, inputLog, flowContract())   // #3941 slice 193 — the contract rides the waiting line
             setPendingV(pendingRun)
             try { window.localStorage.setItem(RUN_KEY, JSON.stringify(pendingRun)) } catch { /* no storage — this visit can still resume */ }
         }
@@ -1248,6 +1266,11 @@ const GrindCityGame = () => {
             setCoachCard(false)
             // #3941 slice 6: the resumed run re-arms its chase at the exact tick
             if (s.mode === 'run') startGhost(s.tick)
+            // #3941 slice 193 — the resumed run's contract is the PACK's
+            // contract: startGhost just re-armed the cabinet's bytes at zero,
+            // so the carry lands AFTER it. A legacy pack (no flow key) resumes
+            // at zero — never at the cabinet's leftovers from the last line.
+            flowCarry(r.flow)
             return true
         }
         const resumePending = () => {
@@ -1342,6 +1365,12 @@ const GrindCityGame = () => {
             // chips teach the rest by standing at the park.
             if (coachFlags.started !== 1) { coachFlags = { ...coachFlags, started: 1 }; persistCoach() }
             setCoachCard(false)
+            // #3941 slice 193 — re-arm BEFORE the tick-0 save: the new line's
+            // first pack must carry a zero contract, not the last line's keep.
+            // savePending runs before startGhost below, and free mode never
+            // calls startGhost at all — the re-arm lives here, for both modes
+            // (this is also where the free run's stale inheritance dies).
+            flowCarry(null)
             savePending()   // #3470: the new line is the waiting line from tick 0
             // #3941 slice 6: runs are races — the plaza sends its best rider.
             lastRace = null
@@ -4740,7 +4769,7 @@ const GrindCityGame = () => {
                 letterPts: () => RENDER_STAMP.letters || projectLetters(),
                 // #3470 QA legs: pack/restore the live run, inspect + force the
                 // waiting-line store without waiting for the 2 s throttle.
-                snapshot: () => packRun(sim, inputLog),
+                snapshot: () => packRun(sim, inputLog, flowContract()),
                 restore: (p) => { resumeInto(p); return { ...stateOf(sim), hash: hashState(sim) } },
                 pending: () => pendingRun && { v: pendingRun.v, tick: pendingRun.tick, score: pendingRun.sim.score, letters: Object.keys(pendingRun.sim.letters).length },
                 forceSave: () => { savePending(); return !!pendingRun },
@@ -5156,6 +5185,7 @@ const GrindCityGame = () => {
                     attractMode = false
                     screenRef.current = 'play'
                     setScreen('play')
+                    flowCarry(null)   // #3941 slice 193 — a harness reset drops in on a zero contract (free mode never calls startGhost, so the re-arm lives here for both modes)
                     if (modeRef.current === 'run') startGhost(0)   // #3941 slice 6
                     return stateOf(sim)
                 },
@@ -5184,7 +5214,7 @@ const GrindCityGame = () => {
                 // records back exactly as they were. Bare packs still restore
                 // (legacy shape — they just can't rewind what they don't carry).
                 snapshot: () => ({
-                    r: packRun(sim, inputLog),
+                    r: packRun(sim, inputLog, flowContract()),
                     v: {
                         coachFlags: { ...coachFlags }, coachId, coachT, coachBurn: { ...coachBurn },
                         demoSeen: { ...demoSeen }, demoLit: { ...demoLit }, demoId, demoT, demoDoneV,
