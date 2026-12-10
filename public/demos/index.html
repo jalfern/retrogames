@@ -669,6 +669,25 @@
     <div class="meta"><span>CANVAS 2D · COZY HEARTH · TAP TO STOKE · DRAG THE LIGHT</span><span>2026-12-09</span></div>
   </a>
 
+  <p class="xmasgroup">CHRISTMAS — THE TREE CORNER
+    <span class="gl-sub">SEVEN TOYS UNDER THE LIT FIR · ORIGINAL CODE-DRAWN CANVAS · QWEN #5886</span></p>
+
+  <a class="card" id="xmas-presents" style="margin-top:18px">
+    <div class="row">
+      <span class="name">XMAS PRESENTS</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Christmas eve in the tree corner: a lit fir under two swags of
+      twinkling lights, snow drifting past the window, and a pyramid of seven wrapped
+      presents. Tap one and it shakes, pops its bow and lid, and bursts into confetti
+      around an original code-drawn toy — a wind-up tin mouse, a jack-in-the-box star,
+      a rocking horse, a drum, a chugging train, a marching soldier, a bouncing ball —
+      each with its own idle motion and a synthesized jingle. Open all seven and the
+      tree star flares, confetti rains, and the room says Merry Christmas; tap to wrap
+      them all again. Drag for a little parallax.</p>
+    <div class="meta"><span>CANVAS 2D · SEVEN TOYS · SYNTH JINGLES</span><span>2026-12-10</span></div>
+  </a>
+
   <p class="more">MORE DEMOS COMING SOON</p>
 
   <footer>
@@ -726,6 +745,7 @@
   document.getElementById('citysketch-qwen4').href = base + 'citysketch-qwen4.html'
   document.getElementById('citysketch-qwen4-webgl').href = base + 'citysketch-qwen4-webgl.html'
   document.getElementById('xmas-fire').href = base + 'xmas-fire.html'
+  document.getElementById('xmas-presents').href = base + 'xmas-presents.html'
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -778,6 +798,8 @@ window.DEMO_INDEX = { demos: [
   // model test round 3 — CITY SKETCH raw WebGL2 (#5676): qwen4
   { el: 'citysketch-qwen4-webgl', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5676], span: '~1 h', assist: 'solo' },
   { el: 'xmas-fire', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5885], span: '~1 h', assist: 'solo' },
+  // Christmas group (#5886) — theme group, not a model-test round
+  { el: 'xmas-presents', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [5886], span: '~1 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>
