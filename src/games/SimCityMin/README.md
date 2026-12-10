@@ -52,16 +52,39 @@ dice to roll and `citycheck` audits them like barrage patterns.
   cells it touched would be a trap for bonus-seekers. Placement remains
   the free counter — `citycheck` pins that a proven run takes zero flood
   damage without ever building a levee.
+- **Standing water** (#6081) — the flood's visible aftermath. A drowned
+  cell carries `c.flood = CFG.floodYears` (2), counting down one per
+  yearTick: a water overlay covers the lot while it drains, the waterline
+  drops and a mud band shows in the final year, and the scar (3 years)
+  outlives the water by one — a drained lake still reads as bare land.
+  A levee built beside standing water (N4 — the corridor's own adjacency,
+  not the flood's 8) wears an animated lap on its water-facing edge; the
+  lap follows the water, never the hold rule. Building or dozing a cell
+  displaces its water. `floodYears` is eye-tuned, not a rule: the flood
+  laws above are untouched (#6071).
 
 ## Determinism & verification
 
-No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (219
+No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (227
 checks) pins the laws: growth phases, the jobF branches, fire dousing,
 tornado concrete, flood water-contact + one-strike-per-seed + the
 fire→jobs→shrink chain, the levee's build laws + hold/reach/wreck/upkeep
-pins (prove-failed: removing the `walled()` guard reddens 5 of them), and
-three proven planner runs that win each scenario
-(s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450) with zero flood hits.
+pins (prove-failed: removing the `walled()` guard reddens 5 of them), the
+standing-water countdown (prove-failed: skipping the yearTick decrement
+reddens exactly the two drain pins), and three proven planner runs that
+win each scenario (s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450) with
+zero flood hits.
+
+`node scripts/simcityfloodcheck.mjs` grades the same lake in PIXELS, not
+state: a paused world (real `Shift+/`) driven through the DEV hooks, so
+the graded frame is the driven state with zero real-time drift. It pins
+the three things a player sees — drowned lots read water-blue, a levee
+raised after the surge wears the lap on its water face, and two years on
+the lake is bare scar and dry berm (prove-failed: gating the overlay off
+reddens exactly the two water pins). The fixture is citycheck's
+`floodCity(true)` with the station at (13,8) instead of (15,9): same
+dousing cover at fireRadius 5, and (15,9) stays the one grass cell
+road-adjacent AND beside a drowned lot — the lap's stage.
 
 `planner.js` is the autopilot: `plan(scenIdx, opts)` emits a build script the
 attract demo replays. The slack rule re-plans with fewer plants/stations when
@@ -71,7 +94,8 @@ the budget allows.
 
 Cursor + tool + tap-to-place; `Space` taps the inbox; arrows pan/move the
 cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
-DEV hooks (`window.__scTest`): `probe`, `start`, `hash`, `setTool`,
+DEV hooks (`window.__scTest`): `probe` (with `cellAt(x,y)` — tile, lvl,
+burn, scar, flood), `start`, `hash`, `setTool`,
 `cursorTo`, `place(x,y,tool)`, `years(n)`, and `step(input)` — the last
 drives the sim exactly the way `citycheck` does (tool + place per call).
 Plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
