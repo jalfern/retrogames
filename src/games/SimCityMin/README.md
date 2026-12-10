@@ -56,8 +56,10 @@ the budget allows.
 
 Cursor + tool + tap-to-place; `Space` taps the inbox; arrows pan/move the
 cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
-DEV hooks (`exposeGame`): `tick`, `state`, `cursorTo`, `place(x,y,tool)`,
-plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
+DEV hooks (`window.__scTest`): `probe`, `start`, `hash`, `setTool`,
+`cursorTo`, `place(x,y,tool)`, `years(n)`, and `step(input)` — the last
+drives the sim exactly the way `citycheck` does (tool + place per call).
+Plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
 FIELD) — the honest decline is wired for every other key.
 
 ## Honest gaps

@@ -519,6 +519,7 @@ const SimCityMinGame = () => {
                 cursorTo: (x, y) => { gs.cursor.x = Math.max(0, Math.min(W - 1, x)); gs.cursor.y = Math.max(0, Math.min(H - 1, y)) },
                 place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y) },
                 years: (n) => { for (let k = 0; k < n * CFG.yearTicks && !gs.end; k++) doSim({}) },
+                step: (inp) => doSim(inp), // DEV: drive the sim the way citycheck does
             }
             mountDbg({
                 title: 'SIMCITY-MIN',
