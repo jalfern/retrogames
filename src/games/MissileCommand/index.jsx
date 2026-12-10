@@ -61,8 +61,8 @@ const horizonGlow = (ctx) => {
     if (!horizonGrad) {
         horizonGrad = ctx.createLinearGradient(0, GROUND_Y - 150, 0, GROUND_Y)
         horizonGrad.addColorStop(0, 'rgba(226,190,120,0)')
-        horizonGrad.addColorStop(0.72, 'rgba(226,190,120,0.10)')
-        horizonGrad.addColorStop(1, 'rgba(226,190,120,0.22)')
+        horizonGrad.addColorStop(0.72, 'rgba(226,190,120,0.16)')
+        horizonGrad.addColorStop(1, 'rgba(226,190,120,0.30)')
     }
     return horizonGrad
 }
@@ -76,12 +76,12 @@ const groundSpecks = (() => {
     let s = GROUND_SEED >>> 0
     const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
     const arr = []
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 150; i++) {
         arr.push({
             x: Math.round(rnd() * SCREEN_WIDTH),
-            y: GROUND_Y + 7 + Math.round(rnd() * 36),
-            w: rnd() < 0.6 ? 2 : 3,
-            a: 0.12 + rnd() * 0.18,
+            y: GROUND_Y + 3 + Math.round(rnd() * 40),
+            w: rnd() < 0.55 ? 2 : rnd() < 0.30 ? 3 : 5,
+            a: 0.22 + rnd() * 0.30,
         })
     }
     return arr
@@ -519,10 +519,16 @@ const MissileCommandGame = () => {
             // #5393 — the ground band: a recessed dark strip + sparse grain
             // under the yellow line, so the line reads as a soil lip, not a
             // scanline floating over a void.
+            // 2026-12-10 QA pass (#6018): grain alpha and warm rim both
+            // lifted so the lip reads as city light, not a mat finish.
             ctx.fillStyle = '#08080e'
             ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, SCREEN_HEIGHT - GROUND_Y - 5)
             ctx.fillStyle = '#151524'
             ctx.fillRect(0, GROUND_Y + 5, SCREEN_WIDTH, 2)
+            // warm rim — a faint strip of horizon light hugging the lip so
+            // the strip reads as city light at the line, not a mat finish.
+            ctx.fillStyle = 'rgba(226,190,120,0.14)'
+            ctx.fillRect(0, GROUND_Y + 7, SCREEN_WIDTH, 2)
             for (const sp of groundSpecks) {
                 ctx.globalAlpha = sp.a
                 ctx.fillStyle = '#8a8aa8'
