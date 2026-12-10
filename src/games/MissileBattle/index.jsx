@@ -47,6 +47,39 @@ const STARS = Array.from({ length: 46 }, (_, i) => [(i * 97) % W, ((i * 61) % 15
 // black. Deterministic furniture: zero per-frame gradient cost, zero sim state.
 let skyLayer = null
 
+// #5895 — the ground is EARTH, not a slab: the band under groundY bakes once
+// (the sky's own pattern) into a static layer — a faint horizon-lit gradient
+// that darkens with depth, a 1px rim where the ridge's foot seats into it,
+// and a sparse seeded-speckle grain (ART.md bar 3: ground has grain). An
+// xorshift32 keeps the speckle identical every session; zero sim state, zero
+// per-frame cost. Craters, cities, batteries and the ownership border draw
+// over it, so the scars and the furniture stay on top.
+let groundLayer = null
+const groundGrain = () => {
+    if (groundLayer) return groundLayer
+    const gh = H - CFG.groundY
+    groundLayer = document.createElement('canvas')
+    groundLayer.width = W; groundLayer.height = gh
+    const gc = groundLayer.getContext('2d')
+    const gr = gc.createLinearGradient(0, 0, 0, gh)
+    gr.addColorStop(0, 'rgb(36,56,86)')
+    gr.addColorStop(0.55, 'rgb(28,44,68)')
+    gr.addColorStop(1, 'rgb(18,27,45)')
+    gc.fillStyle = gr
+    gc.fillRect(0, 0, W, gh)
+    gc.fillStyle = 'rgba(96,138,208,0.20)'
+    gc.fillRect(0, 0, W, 1)
+    let seed = 0x5895
+    const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296 }
+    gc.fillStyle = 'rgba(126,158,216,0.16)'
+    for (let i = 0; i < 190; i++) gc.fillRect((rnd() * W) | 0, (rnd() * gh) | 0, 1, 1)
+    gc.fillStyle = 'rgba(6,9,18,0.30)'
+    for (let i = 0; i < 190; i++) gc.fillRect((rnd() * W) | 0, (rnd() * gh) | 0, 1, 1)
+    gc.fillStyle = 'rgba(126,158,216,0.12)'
+    for (let i = 0; i < 40; i++) gc.fillRect((rnd() * W) | 0, (rnd() * gh) | 0, 2, 1)
+    return groundLayer
+}
+
 // #2379 — blasts are MATERIAL, not one warm memory: the interceptor's
 // white-hot flare, the chain pop's gold, the city plume's brick ember, the
 // battery's violet spark and the rubble-puff dud all read differently.
@@ -391,8 +424,7 @@ const MissileBattleGame = () => {
             ctx.lineTo(W, ridgeY(W)); ctx.lineTo(W, H); ctx.closePath(); ctx.fill()
             ctx.strokeStyle = 'rgba(70,104,168,0.5)'; ctx.lineWidth = 1
             ctx.beginPath(); for (let x = 0; x <= W; x += 2) { const y = ridgeY(x); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y) } ctx.stroke()
-            ctx.fillStyle = '#1c2c44'
-            ctx.fillRect(0, CFG.groundY, W, H - CFG.groundY)
+            ctx.drawImage(groundGrain(), 0, CFG.groundY)
             // persistent impact craters (#3979): a scorched notch carved into the
             // ridge at each structure destroyed this wave. Cities rebuild between
             // waves, so these scars are the record of THIS barrage.
