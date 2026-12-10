@@ -1666,8 +1666,25 @@ const GrindCityGame = () => {
         window.addEventListener('resize', resize)
 
         // ── input ───────────────────────────────────────────────────────────
+        // #6001 — TAP SPACE GUARD (the Pinball tapSpaceGuard precedent): App's
+        // tapStart answers every canvas tap with a synthetic Space. On a
+        // transition screen the tap's job IS the transition — the Space that
+        // follows must not act on the screen the tap just opened (one tap on
+        // the replay blew past the recap flight AND the card into the plaza;
+        // one tap on the over card started a brand-new run). Arm it in
+        // onPointer's transition branches, swallow the synthetic follow-up in
+        // onKeyDown; a trusted keystroke always outranks the guard. 'play'
+        // arms nothing: a tap there is not a transition, and the synthetic
+        // pair cannot pop anyway — App dispatches keydown+keyup in ONE task
+        // while the sim reads HELD Space, so no tick ever sees the press (the
+        // pad's A button, a [data-vc] the synthesizer skips, is the ollie).
+        // The issue's "unintended ollie on the drop-in" bullet overstates the
+        // trap; the double-screen skips are the real ones, and the guard
+        // closes all four transition branches.
+        let tapSpaceGuard = false
         const onKeyDown = (ev) => {
             const c = ev.code
+            if (ev.isTrusted) tapSpaceGuard = false   // #6001: a real keystroke outranks the guard
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) ev.preventDefault()
             // #3941 slice 16 — the till is open: the plaza waits. Escape closes;
             // nothing else reaches the game (no accidental drop-in mid-shop).
@@ -1683,6 +1700,8 @@ const GrindCityGame = () => {
                 return
             }
             if (pausedRef.current) return
+            // #6001: swallow the synthetic follow-up — the tap's job is done.
+            if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }
             if (screenRef.current === 'attract') {
                 // #3941 slice 72 skip law: any key that reaches the plaza ends
                 // the preview flight — and keeps its exact usual job (arrows
@@ -1717,13 +1736,17 @@ const GrindCityGame = () => {
             }
             keysRef.current[c] = true
         }
-        const onKeyUp = (ev) => { keysRef.current[ev.code] = false }
+        const onKeyUp = (ev) => { if (ev.code === 'Space') tapSpaceGuard = false; keysRef.current[ev.code] = false }   // #6001: the guard is one-tap one-shot — the tap's own keyup disarms it
         const onPointer = () => {
             if (pausedRef.current) return
-            if (screenRef.current === 'attract') startGame(modeRef.current)
-            else if (screenRef.current === 'replay') finishOver()
-            else if (screenRef.current === 'flight') { flightLive = false; commitDwell(); finishOver() }   // slice 75 skip law, tap edition (slice 99: watched seconds commit on the way out)
-            else if (screenRef.current === 'over') toAttract()
+            // #6001: arm the guard wherever the tap's job IS the transition —
+            // App's tapStart answers this tap with a synthetic Space that must
+            // not act on the screen the tap just opened. 'play' has no branch:
+            // there the synthetic Space IS the tap's job (tap-to-ollie).
+            if (screenRef.current === 'attract') { tapSpaceGuard = true; startGame(modeRef.current) }
+            else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }
+            else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }   // slice 75 skip law, tap edition (slice 99: watched seconds commit on the way out)
+            else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }
         }
         window.addEventListener('keydown', onKeyDown)
         window.addEventListener('keyup', onKeyUp)

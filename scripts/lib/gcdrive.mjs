@@ -1041,6 +1041,67 @@ try {
         capOver.wallet - capLeg.wallet0 >= 12 && capOver.flowGift === 12,
         JSON.stringify(capOver))
 
+    // #6001 — ONE TAP, ONE SCREEN: the tapStart double-fire is guarded. App's
+    // tapStart answers every canvas tap with a synthetic Space; before the
+    // guard, a tap on a transition screen ALSO pressed that Space on the
+    // screen the tap just opened — a tap on the replay blew past the recap
+    // flight AND the card into the plaza, and a tap on the over card started
+    // a brand-new run (the issue's exact repro). The guard (Pinball's
+    // tapSpaceGuard precedent) arms on every transition tap and swallows the
+    // synthetic follow-up; trusted keys outrank it. Fresh flight-worthy run
+    // first: the 360-tick REDLINE hold banks S+A (two letters earn the recap
+    // crane), the same tape capLeg proved above.
+    const tapLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        for (let i = 0; i < 36; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const screen = t.state().screen
+        g.release()
+        return { screen }
+    })
+    ok('#6001 setup: the flight-worthy run parks on the replay screen', tapLeg.screen === 'replay', `screen=${tapLeg.screen}`)
+    await page.mouse.click(300, 300)
+    await new Promise(r => setTimeout(r, 200))
+    const tapReplay = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 one tap on the replay advances exactly one screen — the flight, not past it', tapReplay === 'flight', `screen=${tapReplay}`)
+    await new Promise(r => setTimeout(r, 300))
+    const tapReplayHold = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 the flight is watched, not skipped — still the flight 500 ms after the tap', tapReplayHold === 'flight', `screen=${tapReplayHold}`)
+    await page.mouse.click(300, 300)
+    await new Promise(r => setTimeout(r, 200))
+    const tapFlight = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flow-gift"]')
+        return { screen: window.__grindTest.state().screen, card: el ? el.textContent.trim() : null }
+    })
+    ok('#6001 one tap on the flight lands the card — FLOW REDLINE +12 readable, no blow-past to the plaza',
+        tapFlight.screen === 'over' && tapFlight.card === 'FLOW REDLINE +12 ◆', JSON.stringify(tapFlight))
+    await new Promise(r => setTimeout(r, 300))
+    const tapFlightHold = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 the card is the verdict — still the over screen 500 ms after the tap', tapFlightHold === 'over', `screen=${tapFlightHold}`)
+    await page.mouse.click(300, 300)
+    await new Promise(r => setTimeout(r, 200))
+    const tapOver = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 one tap on the over card goes home — attract, not a brand-new run', tapOver === 'attract', `screen=${tapOver}`)
+    await new Promise(r => setTimeout(r, 300))
+    const tapOverHold = await page.evaluate(() => { const s = window.__grindTest.state(); const g = window.__game.state(); return { screen: s.screen, attract: g.attract } })
+    ok('#6001 the plaza holds — still attract 500 ms after the tap (the synthetic Space never started a run)',
+        tapOverHold.screen === 'attract' && tapOverHold.attract === true, JSON.stringify(tapOverHold))
+    await page.mouse.click(300, 300)
+    await new Promise(r => setTimeout(r, 200))
+    const tapAttract = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 one tap on the plaza drops in — play (tap-to-ollie stays a PLAY-screen job, unguarded)', tapAttract === 'play', `screen=${tapAttract}`)
+    // #6001 invariant, mid-run: a tap on a LIVE run skips nothing — App ignores
+    // it in 'play' (no arm), and the synthetic pair is a same-task no-op for the
+    // sim, which reads HELD Space. Three taps must leave the run flying.
+    await new Promise(r => setTimeout(r, 400))
+    await page.mouse.click(300, 300); await page.mouse.click(300, 300); await page.mouse.click(300, 300)
+    await new Promise(r => setTimeout(r, 300))
+    const tapMidRun = await page.evaluate(() => window.__grindTest.state().screen)
+    ok('#6001 mid-run: three canvas taps on a live run skip nothing — still play', tapMidRun === 'play', `screen=${tapMidRun}`)
+
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
