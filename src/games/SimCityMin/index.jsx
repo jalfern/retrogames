@@ -311,6 +311,35 @@ const SimCityMinGame = () => {
                 ctx.fillStyle = TOOLCOLS[toolIdx]
                 ctx.fillText(TOOLNAMES[toolIdx], x * TILE + 2, y * TILE - 3)
             }
+            // RCI demand bars (#6056) — the original's signature instrument,
+            // top-right where SimCity (1989) hung it: three bars over a baseline,
+            // green above when the city WANTS more of that zone, red below when
+            // it wants less. The bars read gs.demand — the sim's own yearTick
+            // verdicts — so the readout can never disagree with the economy.
+            // Bar colour = the zone's tool-strip colour; letters match the legend.
+            if (screenRef.current === 'play' && gs.demand) {
+                const px = PXW - 58, py = 6
+                ctx.fillStyle = 'rgba(0,0,0,0.55)'
+                ctx.fillRect(px, py, 52, 60)
+                ctx.strokeStyle = '#2a3a2c'
+                ctx.strokeRect(px + 0.5, py + 0.5, 51, 59)
+                const base = py + 30
+                ctx.strokeStyle = '#5a6a5c'
+                ctx.beginPath(); ctx.moveTo(px + 6, base + 0.5); ctx.lineTo(px + 46, base + 0.5); ctx.stroke()
+                const rows = [['R', gs.demand.res, '#57c95e'], ['C', gs.demand.com, '#4aa3ff'], ['I', gs.demand.ind, '#d07a3a']]
+                ctx.font = 'bold 10px monospace'
+                rows.forEach(([ch, d, col], i) => {
+                    const cx = px + 12 + i * 14
+                    const ratio = d.n ? Math.max(-1, Math.min(1, (d.up - d.down) / d.n)) : 0
+                    const len = ratio === 0 ? 0 : Math.max(2, Math.round(Math.abs(ratio) * 16))
+                    ctx.globalAlpha = ratio === 0 ? 1 : 0.45 + 0.55 * Math.abs(ratio)
+                    ctx.fillStyle = ratio >= 0 ? col : '#ff5d5d'
+                    if (len) ctx.fillRect(cx - 5, ratio >= 0 ? base - len : base + 1, 10, len)
+                    ctx.globalAlpha = 1
+                    ctx.fillStyle = col
+                    ctx.fillText(ch, cx - 3, py + 56)
+                })
+            }
             const barH = 18
             ctx.fillStyle = 'rgba(0,0,0,0.55)'
             ctx.fillRect(0, PXH - barH, PXW, barH)
@@ -470,6 +499,7 @@ const SimCityMinGame = () => {
                     funds: gs.funds, tax: gs.tax, score: gs.score, end: gs.end, why: gs.endWhy,
                     tool: TOOLNAMES[toolIdx], cursor: { ...gs.cursor }, sc: gs.sc,
                     lit: litSet(gs).size,
+                    demand: gs.demand,
                     burning: gs.grid.map((c, i) => (c.burn > 0 ? [i % W, (i - (i % W)) / W] : null)).filter(Boolean),
                     cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar } : null },
                     evLog: evLog.slice(-120),
@@ -488,6 +518,7 @@ const SimCityMinGame = () => {
                     `${SCEN[gs.sc].name}  Y${gs.year}/${SCEN[gs.sc].deadline}  pop ${gs.pop}/${SCEN[gs.sc].target}  jobs ${gs.jobs}  tax ${gs.tax}%`,
                     `funds $${gs.funds}  in $${gs.income}  out $${gs.expense}  score ${gs.score}  tool ${TOOLNAMES[toolIdx]}`,
                     `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}`,
+                    gs.demand ? `demand  R +${gs.demand.res.up}/-${gs.demand.res.down} of ${gs.demand.res.n}   C +${gs.demand.com.up}/-${gs.demand.com.down} of ${gs.demand.com.n}   I +${gs.demand.ind.up}/-${gs.demand.ind.down} of ${gs.demand.ind.n}` : 'demand  (no snapshot)',
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end} ${gs.endWhy || ''}`,
                 ],
                 actions: [

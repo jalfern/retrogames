@@ -195,6 +195,8 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'sim')
       - run: npm run citycheck
         if: contains(fromJSON(env.KEYS), 'sim')
+      - run: npm run simcitydemandcheck
+        if: contains(fromJSON(env.KEYS), 'sim')
       - run: npm run lint:britannia
         if: contains(fromJSON(env.KEYS), 'britannia')
       - run: npm run britanniacheck
