@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Treats &amp; Ornaments</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #171c33; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position:fixed; left:max(14px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom));
+    z-index:4; font:10px/1.7 Georgia, serif; letter-spacing:.22em; text-transform:uppercase;
+    color:#f3e9d2; background:rgba(20,24,44,.55); border:1px solid rgba(243,233,210,.3);
+    border-radius:999px; padding:8px 16px; pointer-events:none; transition:opacity 1.2s; white-space:nowrap;
+    box-sizing:border-box; /* credits.js reserves the tag's column by max-width (#1078) */
+  }
+  #hud.gone { opacity:0; }
+  @media (max-width: 640px) { #hud { font-size: 9px; letter-spacing:.14em; } }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">tap a bauble · tap a treat</div>
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const hintEl = document.getElementById('hud');
+  let W = 0, H = 0, DPR = 1;
+
+  // ---------- seeded PRNG (deterministic layout; the check script relies on it) ----------
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- palette: a cut-paper Christmas card — limited festive inks ----------
+  const C = {
+    skyTop: '#161b36', skyMid: '#232a4e', skyBot: '#3b3157',
+    star: '#f4ecd8', moon: '#f6eeda', moonRim: '#e9dfc4',
+    snow: '#eef4ff',
+    pineA: '#1d4030', pineB: '#27543c', pineC: '#33684a', pineRim: '#7fb08d',
+    berry: '#d84747',
+    woodA: '#7c5230', woodB: '#6a4426', woodLip: '#4e3119', grain: '#5d3b20',
+    plate: '#f0e6d2', plateRim: '#d8c8a6', plateShadow: 'rgba(20,10,4,0.35)',
+    dough: '#d9a05b', doughDark: '#b97a3c', crust: '#a5672f',
+    icing: '#f7efdd', icingRed: '#d84747', icingTeal: '#57c4b0',
+    mug: '#f0e6d2', mugStripe: '#c2453f', cocoa: '#4a2c1a',
+    candle: '#f3e9d2', wick: '#3a2a1a',
+    flameCore: '#fff3c4', flameMid: '#ffd98a', flameOut: '#f5a244',
+    glow: 'rgba(255,186,96,',
+    // glass baubles — the one "real" material on the card
+    glass: [
+      { body: '#e04747', deep: '#8f2323', pattern: 'dots' },
+      { body: '#f2b544', deep: '#a06f1c', pattern: 'zig' },
+      { body: '#57c4b0', deep: '#2a7a6c', pattern: 'flake' },
+      { body: '#f3e9d2', deep: '#b8a888', pattern: 'band' },
+      { body: '#a06494', deep: '#5f3557', pattern: 'stripes' },
+      { body: '#7fa8d9', deep: '#3f5f8f', pattern: 'diamond' },
+    ],
+    cap: '#d9b45f', capDeep: '#a5822f',
+  };
+
+  // ---------- layout: pure function of W/H, portrait-first, fills any viewport ----------
+  const L = {};
+  function layout() {
+    L.tableY = H * 0.645;            // table surface top edge
+    L.lipY = H * 0.93;               // front lip of the table
+    L.plate = { cx: W * 0.42, cy: H * 0.775, rx: W * 0.285, ry: H * 0.085 };
+    L.mug = { cx: W * 0.80, cy: H * 0.762, w: W * 0.135, h: H * 0.098 };
+    L.candle = { cx: W * 0.095, baseY: H * 0.752, w: W * 0.042, h: H * 0.105 };
+    L.cane = { x: W * 0.60, y: H * 0.878, len: H * 0.10, rot: -1.25 };
+    // garland swag: cubic bezier across the top
+    L.swag = {
+      p0: { x: -W * 0.04, y: H * 0.10 },
+      c1: { x: W * 0.30, y: H * 0.235 },
+      c2: { x: W * 0.70, y: H * 0.235 },
+      p3: { x: W * 1.04, y: H * 0.10 },
+    };
+    L.moon = { cx: W * 0.80, cy: H * 0.115, r: Math.min(W, H) * 0.052 };
+    // cookies on the plate (back row, then front row)
+    const u = Math.min(W * 0.062, H * 0.07); // cookie unit radius
+    L.cookieU = u;
+    L.cookies = [
+      { kind: 'star',   x: W * 0.245, y: H * 0.757 },
+      { kind: 'tree',   x: W * 0.365, y: H * 0.750 },
+      { kind: 'heart',  x: W * 0.485, y: H * 0.756 },
+      { kind: 'swirl',  x: W * 0.598, y: H * 0.766 },
+      { kind: 'bell',   x: W * 0.312, y: H * 0.800 },
+      { kind: 'gumdrop', x: W * 0.520, y: H * 0.802 },
+    ];
+    // ornaments hanging from the swag at seeded hook points
+    const rs = mulberry32(1225);
+    L.hooks = [0.13, 0.27, 0.41, 0.59, 0.73, 0.87].map((t, i) => {
+      const p = bez(t);
+      return {
+        t, x: p.x, y: p.y,
+        thread: H * (0.045 + rs() * 0.075),
+        r: u * (0.72 + rs() * 0.34),
+        gi: i % C.glass.length,
+        phase: rs() * Math.PI * 2,
+        omega: 0.9 + rs() * 0.5,
+      };
+    });
+  }
+  function bez(t) {
+    const s = L.swag, m = 1 - t;
+    return {
+      x: m*m*m*s.p0.x + 3*m*m*t*s.c1.x + 3*m*t*t*s.c2.x + t*t*t*s.p3.x,
+      y: m*m*m*s.p0.y + 3*m*m*t*s.c1.y + 3*m*t*t*s.c2.y + t*t*t*s.p3.y,
+    };
+  }
+
+  // ---------- baked layers (redrawn only on resize; per-frame they are drawImage) ----------
+  let skyLayer = null, branchLayer = null, tableLayer = null, grain = null;
+  let cookieSprites = [];
+  function bake() {
+    bakeSky(); bakeBranch(); bakeTable(); bakeCookies(); makeGrain();
+  }
+  let MARG = 14; // baked-layer margin so parallax drag never shows an edge
+  function layerCanvas() {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.floor((W + MARG * 2) * DPR));
+    c.height = Math.max(1, Math.floor((H + MARG * 2) * DPR));
+    const g = c.getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.translate(MARG, MARG);
+    return [c, g];
+  }
+
+  function bakeCookies() {
+    cookieSprites = [];
+    const pad = L.cookieU * 1.7;
+    for (const k of L.cookies) {
+      const c = document.createElement('canvas');
+      c.width = c.height = Math.max(2, Math.ceil(pad * 2 * DPR));
+      const g = c.getContext('2d');
+      g.scale(DPR, DPR);
+      // contact shadow so the cut-paper cookie sits on the plate (wobbles with it)
+      g.fillStyle = 'rgba(40,20,8,0.28)';
+      g.beginPath();
+      g.ellipse(pad, pad + L.cookieU * 0.62, L.cookieU * 1.02, L.cookieU * 0.3, 0, 0, 7);
+      g.fill();
+      drawCookie(g, { kind: k.kind, x: pad, y: pad, r: L.cookieU });
+      cookieSprites.push({ c, pad, x: k.x, y: k.y, wob: 0 });
+    }
+  }
+
+  // --------------------------------------------- interaction
+
+  const tap = { down: false, moved: 0, x0: 0, y0: 0, t0: 0 };
+  const drag = { tx: 0, ty: 0 };
+  const particles = [];
+  const tapState = { tapped: new Set(), rounds: 0 }; // persists across resize
+  let warmPulse = 0;
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function burst(x, y, n, kind) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (kind === 'snow' ? 0.06 : 0.1) + Math.random() * 0.16;
+      particles.push({
+        x, y, kind,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - (kind === 'spark' ? 0.1 : 0),
+        life: 0.7 + Math.random() * 0.5,
+        r: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  function handleTap(x, y) {
+    hintEl.classList.add('gone');
+    const ox = drag.tx * 0.55, oy = drag.ty * 0.55;
+    // ornaments first (front-most layer)
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < L.hooks.length; i++) {
+      const h = L.hooks[i];
+      if (tapState.tapped.has(i)) continue;
+      const pose = ornamentPose(h, t, wind);
+      const dx = x - (pose.bx + ox), dy = y - (pose.by + oy);
+      const d2 = dx * dx + dy * dy;
+      const rad = h.r * 1.5;
+      if (d2 < rad * rad && d2 < bestD) { bestD = d2; best = i; }
+    }
+    if (best >= 0) { tapOrnament(best); return; }
+    // cookies (ride the table layer, parallax 0.8)
+    best = -1; bestD = Infinity;
+    for (let i = 0; i < cookieSprites.length; i++) {
+      const sp = cookieSprites[i];
+      const dx = x - (sp.x + drag.tx * 0.8), dy = y - (sp.y + drag.ty * 0.8);
+      const d2 = dx * dx + dy * dy;
+      const rad = L.cookieU * 1.6;
+      if (d2 < rad * rad && d2 < bestD) { bestD = d2; best = i; }
+    }
+    if (best >= 0) { tapCookie(best); return; }
+    // snow puff anywhere else
+    burst(x, y, 6, 'snow');
+  }
+
+  function tapOrnament(i) {
+    const h = L.hooks[i];
+    h.tapped = true;
+    h.kick = 1;
+    tapState.tapped.add(i);
+    const pose = ornamentPose(h, t, wind);
+    const ox = drag.tx * 0.55, oy = drag.ty * 0.55;
+    burst(pose.bx + ox, pose.by + oy + h.r * 0.4, 10, 'spark');
+    particles.push({ x: pose.bx + ox, y: pose.by + oy + h.r * 0.5, kind: 'ring', vx: 0, vy: 0, life: 0.8, r: h.r * 0.4 });
+    chime(i);
+    if (tapState.tapped.size >= L.hooks.length) {
+      tapState.rounds++;
+      warmPulse = 1;
+      for (let k = 0; k < 6; k++) chime(k, 0.14 + k * 0.09);
+    }
+  }
+
+  function tapCookie(i) {
+    const sp = cookieSprites[i];
+    sp.wob = 1;
+    thump();
+    burst(sp.x, sp.y - L.cookieU * 0.4, 7, 'crumb');
+  }
+
+  // --------------------------------------------- audio (synth, no assets)
+
+  let actx = null;
+  let muted = false;
+  const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5]; // C major pentatonic-ish, one note per ornament
+
+  function unlockAudio() {
+    if (!actx) {
+      try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { actx = null; }
+    }
+    if (actx && actx.state === 'suspended') actx.resume();
+  }
+
+  function chime(i, when = 0) {
+    if (!actx || muted) return;
+    const t0 = actx.currentTime + when;
+    const f = SCALE[((i % SCALE.length) + SCALE.length) % SCALE.length];
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t0); o.stop(t0 + 1);
+  }
+
+  function thump() {
+    if (!actx || muted) return;
+    const t0 = actx.currentTime;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(180, t0);
+    o.frequency.exponentialRampToValueAtTime(70, t0 + 0.12);
+    g.gain.setValueAtTime(0.13, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t0); o.stop(t0 + 0.2);
+  }
+
+  // --------------------------------------------- pointer input
+
+  function canvasXY(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio();
+    const p = canvasXY(e);
+    tap.down = true;
+    tap.moved = 0;
+    tap.x0 = p.x; tap.y0 = p.y; tap.t0 = performance.now();
+    drag.tx = 0; drag.ty = 0;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* ok */ }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!tap.down) return;
+    const p = canvasXY(e);
+    const dx = p.x - tap.x0, dy = p.y - tap.y0;
+    tap.moved = Math.max(tap.moved, Math.hypot(dx, dy));
+    if (tap.moved > 8) {
+      drag.tx = clamp(dx, -W * 0.025, W * 0.025);
+      drag.ty = clamp(dy, -H * 0.015, H * 0.015);
+      wind = clamp(wind + (e.movementX || 0) * 0.004, -0.7, 0.7);
+    }
+  });
+
+  function pointerEnd(e) {
+    if (!tap.down) return;
+    tap.down = false;
+    if (tap.moved < 8 && performance.now() - tap.t0 < 450) {
+      const p = canvasXY(e);
+      handleTap(p.x, p.y);
+    }
+    drag.tx = 0; drag.ty = 0;
+  }
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', () => { tap.down = false; drag.tx = 0; drag.ty = 0; });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') muted = !muted;
+  });
+
+  function bakeSky() {
+    const [c, g] = layerCanvas();
+    const grad = g.createLinearGradient(0, 0, 0, L.tableY);
+    grad.addColorStop(0, C.skyTop); grad.addColorStop(0.55, C.skyMid); grad.addColorStop(1, C.skyBot);
+    g.fillStyle = grad; g.fillRect(-MARG - 2, -MARG - 2, W + MARG * 2 + 4, L.tableY + MARG + 4);
+    // stars (seeded; the bright ones twinkle live)
+    const rs = mulberry32(777);
+    stars.length = 0;
+    for (let i = 0; i < 80; i++) {
+      const x = rs() * W, y = rs() * L.tableY * 0.92, r = 0.5 + rs() * 1.3;
+      const bright = rs() < 0.3;
+      stars.push({ x, y, r, bright, phase: rs() * Math.PI * 2, speed: 0.6 + rs() * 1.6 });
+      if (!bright) {
+        g.fillStyle = 'rgba(244,236,216,' + (0.25 + rs() * 0.4).toFixed(2) + ')';
+        g.beginPath(); g.arc(x, y, r * 0.8, 0, 7); g.fill();
+      }
+    }
+    // paper-cut moon: cream disc, rim shadow, soft halo
+    const m = L.moon;
+    const halo = g.createRadialGradient(m.cx, m.cy, m.r * 0.6, m.cx, m.cy, m.r * 3.2);
+    halo.addColorStop(0, 'rgba(246,238,218,0.16)'); halo.addColorStop(1, 'rgba(246,238,218,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(m.cx, m.cy, m.r * 3.2, 0, 7); g.fill();
+    g.save();
+    g.shadowColor = 'rgba(8,6,18,0.5)'; g.shadowBlur = m.r * 0.5; g.shadowOffsetY = m.r * 0.18;
+    g.fillStyle = C.moon; g.beginPath(); g.arc(m.cx, m.cy, m.r, 0, 7); g.fill();
+    g.restore();
+    g.strokeStyle = C.moonRim; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(m.cx, m.cy, m.r - 1, 0, 7); g.stroke();
+    // a few paper craters (flat cut shapes, not gradients)
+    g.fillStyle = 'rgba(214,201,170,0.55)';
+    crater(g, m.cx - m.r * 0.3, m.cy - m.r * 0.25, m.r * 0.16);
+    crater(g, m.cx + m.r * 0.25, m.cy + m.r * 0.3, m.r * 0.12);
+    crater(g, m.cx + m.r * 0.35, m.cy - m.r * 0.35, m.r * 0.09);
+    // mid-ground: moonlit snow drifts + cut-paper pine silhouettes on the horizon
+    const hg = g.createLinearGradient(0, L.tableY - H * 0.17, 0, L.tableY);
+    hg.addColorStop(0, 'rgba(130,150,200,0)'); hg.addColorStop(1, 'rgba(160,180,225,0.13)');
+    g.fillStyle = hg; g.fillRect(-MARG - 2, L.tableY - H * 0.17, W + MARG * 2 + 4, H * 0.17);
+    g.fillStyle = '#2b3153';
+    drift(g, W * 0.25, L.tableY + H * 0.012, W * 0.78, H * 0.052);
+    drift(g, W * 0.88, L.tableY + H * 0.012, W * 0.6, H * 0.042);
+    pine(g, W * 0.13, L.tableY - H * 0.014, H * 0.082, '#15271e');
+    pine(g, W * 0.235, L.tableY - H * 0.01, H * 0.058, '#1b392b');
+    pine(g, W * 0.615, L.tableY - H * 0.013, H * 0.072, '#15271e');
+    pine(g, W * 0.715, L.tableY - H * 0.009, H * 0.05, '#1b392b');
+    pine(g, W * 0.93, L.tableY - H * 0.011, H * 0.064, '#15271e');
+    g.fillStyle = '#343a5e';
+    drift(g, W * 0.55, L.tableY + H * 0.022, W * 1.05, H * 0.05);
+    skyLayer = c;
+  }
+  function drift(g, cx, cy, rx, ry) {
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+    g.closePath(); g.fill();
+  }
+  function pine(g, x, baseY, h, color) {
+    g.fillStyle = color;
+    const w = h * 0.66;
+    for (let i = 0; i < 3; i++) {
+      const ty = baseY - h + (i * h) / 3.6;
+      const tw = w * (0.5 + i * 0.3);
+      g.beginPath();
+      g.moveTo(x, ty);
+      g.lineTo(x + tw / 2, ty + h * 0.46);
+      g.lineTo(x - tw / 2, ty + h * 0.46);
+      g.closePath(); g.fill();
+    }
+  }
+  function crater(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+  // needle cluster: three layered cut-paper fans + needle strokes + snow cap
+  function needleCluster(g, x, y, size, ang, rs, snowCap) {
+    const tones = [C.pineA, C.pineB, C.pineC];
+    for (let layer = 0; layer < 3; layer++) {
+      const s = size * (1 - layer * 0.24);
+      g.save();
+      g.translate(x, y); g.rotate(ang + (layer - 1) * 0.12);
+      g.fillStyle = tones[layer];
+      if (layer === 0) { g.shadowColor = 'rgba(6,8,16,0.4)'; g.shadowBlur = s * 0.3; g.shadowOffsetY = s * 0.22; }
+      g.beginPath();
+      // scalloped fan: a run of overlapping arcs = cut-paper needles
+      const n = 7;
+      g.moveTo(-s, 0);
+      for (let i = 0; i < n; i++) {
+        const x0 = -s + (2 * s * i) / n, x1 = -s + (2 * s * (i + 1)) / n;
+        g.quadraticCurveTo((x0 + x1) / 2, -s * (0.5 + rs() * 0.35) * (1 - Math.abs(i / (n - 1) - 0.5)), x1, 0);
+      }
+      g.quadraticCurveTo(0, s * 0.34, -s, 0);
+      g.fill();
+      g.restore();
+    }
+    // needle strokes on top
+    g.save();
+    g.translate(x, y); g.rotate(ang);
+    g.strokeStyle = C.pineRim; g.globalAlpha = 0.5; g.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const t = (i / 5 - 0.5) * 2;
+      g.beginPath(); g.moveTo(t * size * 0.8, 0);
+      g.lineTo(t * size * 0.8 + size * 0.16, -size * (0.4 + rs() * 0.3)); g.stroke();
+    }
+    g.restore();
+    if (snowCap) {
+      g.save();
+      g.translate(x, y); g.rotate(ang);
+      g.fillStyle = 'rgba(238,244,255,0.7)';
+      g.beginPath();
+      g.moveTo(-size * 0.7, -size * 0.06);
+      for (let i = 0; i <= 5; i++) {
+        const t = -size * 0.7 + (size * 1.4 * i) / 5;
+        g.quadraticCurveTo(t + size * 0.12, -size * (0.14 + rs() * 0.1), t + size * 0.26, -size * 0.05);
+      }
+      g.quadraticCurveTo(0, size * 0.1, -size * 0.7, -size * 0.06);
+      g.fill();
+      g.restore();
+    }
+  }
+
+  function bakeBranch() {
+    const [c, g] = layerCanvas();
+    const rs = mulberry32(31337);
+    // woody core of the swag
+    g.save();
+    g.strokeStyle = '#3a2a1c'; g.lineWidth = Math.max(3, W * 0.008); g.lineCap = 'round';
+    g.shadowColor = 'rgba(6,8,16,0.45)'; g.shadowBlur = 8; g.shadowOffsetY = 5;
+    g.beginPath();
+    g.moveTo(L.swag.p0.x, L.swag.p0.y);
+    g.bezierCurveTo(L.swag.c1.x, L.swag.c1.y, L.swag.c2.x, L.swag.c2.y, L.swag.p3.x, L.swag.p3.y);
+    g.stroke();
+    g.restore();
+    // needle clusters along the swag — dense, overlapping cut-paper fans
+    const N = 19;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const p = bez(t);
+      const p2 = bez(Math.min(1, t + 0.02));
+      const ang = Math.atan2(p2.y - p.y, p2.x - p.x) + Math.PI / 2; // fans hang downward-ish
+      const size = W * (0.062 + rs() * 0.022) * (0.8 + 0.4 * Math.sin(t * Math.PI));
+      // two drooping sprays per point, left and right of the tangent
+      needleCluster(g, p.x, p.y + size * 0.16, size, ang - 0.45 + rs() * 0.16, rs, rs() < 0.5);
+      needleCluster(g, p.x, p.y + size * 0.34, size * 0.85, ang + 0.5 - rs() * 0.16, rs, false);
+    }
+    // berry clusters (cut-paper dots)
+    for (let i = 0; i < 5; i++) {
+      const t = 0.1 + rs() * 0.8;
+      const p = bez(t);
+      const bx = p.x + (rs() - 0.5) * W * 0.02, by = p.y + W * 0.016 + rs() * H * 0.014;
+      g.fillStyle = 'rgba(6,8,16,0.35)';
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(bx + k * 4 - 4 + 1.5, by + (k % 2) * 3 + 1.5, 3.2, 0, 7); g.fill(); }
+      g.fillStyle = C.berry;
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(bx + k * 4 - 4, by + (k % 2) * 3, 3.2, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(bx + k * 4 - 5.2, by + (k % 2) * 3 - 1.2, 0.9, 0, 7); g.fill(); }
+    }
+    branchLayer = c;
+  }
+
+  function bakeTable() {
+    const [c, g] = layerCanvas();
+    const rs = mulberry32(5150);
+    // warm surface
+    const grad = g.createLinearGradient(0, L.tableY, 0, H);
+    grad.addColorStop(0, C.woodA); grad.addColorStop(0.75, C.woodB); grad.addColorStop(1, C.woodLip);
+    g.fillStyle = grad; g.fillRect(-MARG - 2, L.tableY, W + MARG * 2 + 4, H - L.tableY + MARG + 2);
+    // back edge shadow (the card's table sheet casts onto the sky)
+    g.fillStyle = 'rgba(10,8,20,0.4)'; g.fillRect(-MARG - 2, L.tableY, W + MARG * 2 + 4, 3);
+    // grain streaks
+    g.strokeStyle = C.grain; g.globalAlpha = 0.35;
+    for (let i = 0; i < 26; i++) {
+      const y = L.tableY + rs() * (H - L.tableY);
+      const x = rs() * W, len = W * (0.08 + rs() * 0.2);
+      g.lineWidth = 0.8 + rs() * 1.4;
+      g.beginPath(); g.moveTo(x, y);
+      g.quadraticCurveTo(x + len / 2, y + (rs() - 0.5) * 5, x + len, y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    // front lip
+    g.fillStyle = C.woodLip; g.fillRect(-MARG - 2, L.lipY, W + MARG * 2 + 4, H - L.lipY + MARG + 2);
+    g.fillStyle = 'rgba(255,220,160,0.12)'; g.fillRect(-MARG - 2, L.lipY, W + MARG * 2 + 4, 2);
+
+    // candle glow wash over the table (baked; the live flame pulses on top)
+    const cd = L.candle;
+    const wash = g.createRadialGradient(cd.cx, cd.baseY - cd.h, 4, cd.cx, cd.baseY - cd.h * 0.4, W * 0.42);
+    wash.addColorStop(0, C.glow + '0.20)'); wash.addColorStop(1, C.glow + '0)');
+    g.fillStyle = wash; g.fillRect(-MARG - 2, L.tableY - 2, W + MARG * 2 + 4, H - L.tableY + 2);
+
+    drawCandleBody(g);
+    drawPlate(g);
+    // icing-sugar dust on the plate
+    const rsd = mulberry32(99);
+    g.fillStyle = 'rgba(255,252,244,0.75)';
+    for (let i = 0; i < 16; i++) {
+      const a = rsd() * Math.PI * 2, rr = Math.sqrt(rsd());
+      dot(g, L.plate.cx + Math.cos(a) * L.plate.rx * 0.82 * rr,
+            L.plate.cy + Math.sin(a) * L.plate.ry * 0.82 * rr, 0.7 + rsd() * 1.1);
+    }
+    for (const ck of L.cookies) { /* cookies live in their own sprites (live wobble) */ }
+    drawMug(g);
+    drawCane(g);
+    // scattered crumbs
+    g.fillStyle = C.crust;
+    for (let i = 0; i < 9; i++) {
+      const x = W * (0.16 + rs() * 0.55), y = H * (0.83 + rs() * 0.07);
+      g.beginPath(); g.arc(x, y, 1 + rs() * 1.8, 0, 7); g.fill();
+    }
+    tableLayer = c;
+  }
+
+  function shadowOn(g, blur, oy) { g.shadowColor = 'rgba(16,8,4,0.4)'; g.shadowBlur = blur; g.shadowOffsetY = oy; }
+
+  function drawCandleBody(g) {
+    const cd = L.candle;
+    g.save(); shadowOn(g, 10, 4);
+    g.fillStyle = C.candle;
+    roundRect(g, cd.cx - cd.w / 2, cd.baseY - cd.h, cd.w, cd.h, cd.w * 0.18);
+    g.fill();
+    g.restore();
+    // wax drip + rim
+    g.fillStyle = '#e7dcc2';
+    g.beginPath();
+    g.ellipse(cd.cx, cd.baseY - cd.h, cd.w / 2, cd.w * 0.16, 0, 0, 7); g.fill();
+    g.fillStyle = C.candle;
+    g.beginPath();
+    g.moveTo(cd.cx - cd.w * 0.3, cd.baseY - cd.h + 2);
+    g.quadraticCurveTo(cd.cx - cd.w * 0.42, cd.baseY - cd.h + cd.h * 0.3, cd.cx - cd.w * 0.24, cd.baseY - cd.h + cd.h * 0.34);
+    g.quadraticCurveTo(cd.cx - cd.w * 0.1, cd.baseY - cd.h + cd.h * 0.2, cd.cx - cd.w * 0.16, cd.baseY - cd.h + 2);
+    g.fill();
+    // warm side light from its own flame
+    const sg = g.createLinearGradient(cd.cx - cd.w / 2, 0, cd.cx + cd.w / 2, 0);
+    sg.addColorStop(0, 'rgba(255,200,120,0.25)'); sg.addColorStop(0.5, 'rgba(255,200,120,0)');
+    g.fillStyle = sg;
+    roundRect(g, cd.cx - cd.w / 2, cd.baseY - cd.h, cd.w, cd.h, cd.w * 0.18); g.fill();
+    // wick
+    g.strokeStyle = C.wick; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cd.cx, cd.baseY - cd.h); g.lineTo(cd.cx, cd.baseY - cd.h - 5); g.stroke();
+  }
+
+  function drawPlate(g) {
+    const p = L.plate;
+    g.save(); shadowOn(g, 14, 6);
+    g.fillStyle = C.plateShadow;
+    g.beginPath(); g.ellipse(p.cx, p.cy + p.ry * 0.16, p.rx, p.ry, 0, 0, 7); g.fill();
+    g.restore();
+    g.fillStyle = C.plate;
+    g.beginPath(); g.ellipse(p.cx, p.cy, p.rx, p.ry, 0, 0, 7); g.fill();
+    g.strokeStyle = C.plateRim; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(p.cx, p.cy, p.rx * 0.86, p.ry * 0.8, 0, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(216,71,71,0.5)'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(p.cx, p.cy, p.rx * 0.93, p.ry * 0.88, 0, 0, 7); g.stroke();
+  }
+
+  // ---------- cookies: original cut-paper shapes with icing ----------
+  function cookiePath(g, kind, x, y, u) {
+    g.beginPath();
+    if (kind === 'star') {
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? u : u * 0.46;
+        const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+        i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+      }
+      g.closePath();
+    } else if (kind === 'tree') {
+      g.moveTo(x, y - u);
+      g.lineTo(x + u * 0.62, y + u * 0.55); g.lineTo(x - u * 0.62, y + u * 0.55);
+      g.closePath();
+    } else if (kind === 'heart') {
+      g.moveTo(x, y + u * 0.75);
+      g.bezierCurveTo(x - u * 1.3, y - u * 0.2, x - u * 0.5, y - u * 1.1, x, y - u * 0.35);
+      g.bezierCurveTo(x + u * 0.5, y - u * 1.1, x + u * 1.3, y - u * 0.2, x, y + u * 0.75);
+      g.closePath();
+    } else if (kind === 'swirl') {
+      g.arc(x, y, u * 0.92, 0, 7);
+    } else if (kind === 'bell') {
+      g.moveTo(x - u * 0.7, y + u * 0.5);
+      g.quadraticCurveTo(x - u * 0.62, y - u * 0.75, x, y - u * 0.85);
+      g.quadraticCurveTo(x + u * 0.62, y - u * 0.75, x + u * 0.7, y + u * 0.5);
+      g.quadraticCurveTo(x, y + u * 0.78, x - u * 0.7, y + u * 0.5);
+      g.closePath();
+    } else { // gumdrop square
+      roundRectPath(g, x - u * 0.78, y - u * 0.78, u * 1.56, u * 1.56, u * 0.4);
+    }
+  }
+  function drawCookie(g, ck) {
+    const u = L.cookieU;
+    g.save(); shadowOn(g, 6, 3);
+    g.fillStyle = C.dough;
+    cookiePath(g, ck.kind, ck.x, ck.y, u); g.fill();
+    g.restore();
+    // baked rim
+    g.strokeStyle = C.crust; g.lineWidth = 1.6; g.globalAlpha = 0.8;
+    cookiePath(g, ck.kind, ck.x, ck.y, u * 0.96); g.stroke();
+    g.globalAlpha = 1;
+    // icing per kind — all original code-drawn decoration
+    g.strokeStyle = C.icing; g.fillStyle = C.icing; g.lineWidth = Math.max(1.4, u * 0.09); g.lineCap = 'round';
+    if (ck.kind === 'star') {
+      g.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        const px = ck.x + Math.cos(a) * u * 0.5, py = ck.y + Math.sin(a) * u * 0.5;
+        i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+      }
+      g.closePath(); g.stroke();
+    } else if (ck.kind === 'tree') {
+      g.beginPath();
+      g.moveTo(ck.x - u * 0.34, ck.y + u * 0.1);
+      g.quadraticCurveTo(ck.x, ck.y - u * 0.18, ck.x + u * 0.34, ck.y + u * 0.1);
+      g.stroke();
+      g.fillStyle = C.icingRed;
+      dot(g, ck.x - u * 0.2, ck.y - u * 0.28, u * 0.1);
+      g.fillStyle = C.icingTeal;
+      dot(g, ck.x + u * 0.22, ck.y + 0.02 * u, u * 0.1);
+    } else if (ck.kind === 'heart') {
+      g.beginPath();
+      g.moveTo(ck.x - u * 0.5, ck.y - u * 0.1);
+      g.quadraticCurveTo(ck.x, ck.y + u * 0.28, ck.x + u * 0.5, ck.y - u * 0.1);
+      g.stroke();
+      g.fillStyle = C.icingRed; dot(g, ck.x, ck.y - u * 0.42, u * 0.1);
+    } else if (ck.kind === 'swirl') {
+      g.beginPath();
+      for (let a = 0; a < Math.PI * 4.6; a += 0.2) {
+        const r = u * 0.12 + (a / (Math.PI * 4.6)) * u * 0.62;
+        const px = ck.x + Math.cos(a) * r, py = ck.y + Math.sin(a) * r;
+        a === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+      }
+      g.stroke();
+    } else if (ck.kind === 'bell') {
+      g.beginPath();
+      g.moveTo(ck.x - u * 0.44, y2(ck.y, u, 0.18));
+      g.quadraticCurveTo(ck.x, y2(ck.y, u, 0.42), ck.x + u * 0.44, y2(ck.y, u, 0.18));
+      g.stroke();
+      g.fillStyle = C.icingRed; dot(g, ck.x, ck.y + u * 0.62, u * 0.12);
+    } else {
+      // gumdrop square: three gumdrops + white sugar sparkle
+      const cols = [C.icingRed, C.icingTeal, '#f2b544'];
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = cols[i];
+        dot(g, ck.x + (i - 1) * u * 0.42, ck.y + (i % 2 ? 0.18 : -0.14) * u, u * 0.17);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 6; i++) dot(g, ck.x + (i - 2.5) * u * 0.3, ck.y - u * 0.5 + (i % 2) * u * 0.2, u * 0.045);
+    }
+  }
+  function y2(cy, u, f) { return cy + f * u; }
+  function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+  function drawMug(g) {
+    const m = L.mug;
+    g.save(); shadowOn(g, 10, 4);
+    g.fillStyle = C.mug;
+    roundRect(g, m.cx - m.w / 2, m.cy - m.h / 2, m.w, m.h, m.w * 0.16); g.fill();
+    g.restore();
+    // handle
+    g.strokeStyle = C.mug; g.lineWidth = m.w * 0.14;
+    g.beginPath(); g.arc(m.cx + m.w / 2 + m.w * 0.1, m.cy, m.h * 0.28, -Math.PI / 2, Math.PI / 2); g.stroke();
+    // red stripe
+    g.fillStyle = C.mugStripe;
+    g.fillRect(m.cx - m.w / 2, m.cy - m.h * 0.1, m.w, m.h * 0.2);
+    // cocoa surface
+    g.fillStyle = C.cocoa;
+    g.beginPath(); g.ellipse(m.cx, m.cy - m.h / 2 + 2, m.w * 0.44, m.h * 0.13, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,235,200,0.25)';
+    g.beginPath(); g.ellipse(m.cx - m.w * 0.12, m.cy - m.h / 2 + 1, m.w * 0.16, m.h * 0.05, 0, 0, 7); g.fill();
+    // mini marshmallows
+    g.fillStyle = '#f7efdd';
+    dot(g, m.cx + m.w * 0.1, m.cy - m.h / 2 + 2, m.w * 0.07);
+    dot(g, m.cx - m.w * 0.05, m.cy - m.h / 2 + 4, m.w * 0.06);
+  }
+
+  function drawCane(g) {
+    const cn = L.cane;
+    g.save();
+    g.translate(cn.x, cn.y); g.rotate(cn.rot);
+    const w = Math.max(5, cn.len * 0.16);
+    const path = () => {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, -cn.len * 0.62);
+      g.arc(cn.len * 0.19, -cn.len * 0.62, cn.len * 0.19, Math.PI, 0);
+      g.lineTo(cn.len * 0.38, -cn.len * 0.5);
+    };
+    g.lineCap = 'round';
+    g.save(); shadowOn(g, 6, 3);
+    g.strokeStyle = '#f7efdd'; g.lineWidth = w; path(); g.stroke();
+    g.restore();
+    g.strokeStyle = C.icingRed; g.lineWidth = w;
+    g.setLineDash([w * 0.9, w * 1.1]);
+    path(); g.stroke();
+    g.setLineDash([]);
+    g.restore();
+  }
+
+  function roundRect(g, x, y, w, h, r) { roundRectPath(g, x, y, w, h, r); }
+  function roundRectPath(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  function makeGrain() {
+    const g = document.createElement('canvas');
+    g.width = 128; g.height = 128;
+    const gc = g.getContext('2d');
+    const img = gc.createImageData(128, 128);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 118 + Math.random() * 20;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 26;
+    }
+    gc.putImageData(img, 0, 0);
+    grain = g;
+  }
+
+  // ---------- live state ----------
+  const stars = [];
+  let flakes = [];
+  function seedSnow() {
+    const rs = mulberry32(2424);
+    flakes = [];
+    for (let i = 0; i < 90; i++) {
+      const near = rs() < 0.4;
+      flakes.push({
+        x: rs(), y: rs(),
+        r: near ? 1.6 + rs() * 1.8 : 0.8 + rs() * 1.0,
+        speed: near ? 0.028 + rs() * 0.02 : 0.012 + rs() * 0.012,
+        drift: 0.4 + rs() * 1.2,
+        phase: rs() * Math.PI * 2,
+        near,
+      });
+    }
+  }
+
+  // ornament live pose: pendulum sway around its hook
+  function ornamentPose(h, t, wind) {
+    const kick = h.kick || 0;
+    const ang = (0.06 + Math.abs(wind) * 0.5) * Math.sin(h.omega * t + h.phase) + wind * 0.6
+      + Math.sin(t * 26) * 0.16 * kick;
+    const hx = h.x, hy = h.y;
+    const bx = hx + Math.sin(ang) * h.thread;
+    const by = hy + Math.cos(ang) * h.thread;
+    return { hx, hy, bx, by, ang };
+  }
+
+  function drawOrnament(g, h, pose, t) {
+    const gl = C.glass[h.gi];
+    // thread
+    g.strokeStyle = 'rgba(230,220,190,0.6)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(pose.hx, pose.hy); g.lineTo(pose.bx, pose.by - h.r); g.stroke();
+    // glass glow on the card below
+    const glow = g.createRadialGradient(pose.bx, pose.by, h.r * 0.3, pose.bx, pose.by, h.r * 2.4);
+    glow.addColorStop(0, hexA(gl.body, 0.20)); glow.addColorStop(1, hexA(gl.body, 0));
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(pose.bx, pose.by, h.r * 2.4, 0, 7); g.fill();
+    // cap
+    g.save();
+    g.translate(pose.bx, pose.by); g.rotate(pose.ang);
+    g.fillStyle = C.capDeep;
+    g.fillRect(-h.r * 0.22, -h.r - h.r * 0.3, h.r * 0.44, h.r * 0.34);
+    g.fillStyle = C.cap;
+    g.fillRect(-h.r * 0.18, -h.r - h.r * 0.28, h.r * 0.36, h.r * 0.26);
+    g.strokeStyle = C.cap; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(0, -h.r - h.r * 0.42, h.r * 0.16, 0, 7); g.stroke();
+    // body: deep edge + glass gradient
+    const bg = g.createRadialGradient(-h.r * 0.35, -h.r * 0.4, h.r * 0.1, 0, 0, h.r * 1.15);
+    bg.addColorStop(0, lighten(gl.body, 0.35));
+    bg.addColorStop(0.55, gl.body);
+    bg.addColorStop(1, gl.deep);
+    g.fillStyle = bg;
+    g.beginPath(); g.arc(0, 0, h.r, 0, 7); g.fill();
+    // painted pattern (original, per-ornament)
+    g.save();
+    g.beginPath(); g.arc(0, 0, h.r * 0.98, 0, 7); g.clip();
+    g.strokeStyle = hexA(C.icing, 0.85); g.fillStyle = hexA(C.icing, 0.85);
+    g.lineWidth = Math.max(1.2, h.r * 0.09);
+    if (gl.pattern === 'dots') {
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + 0.4;
+        dot(g, Math.cos(a) * h.r * 0.55, Math.sin(a) * h.r * 0.55, h.r * 0.11);
+      }
+      dot(g, 0, 0, h.r * 0.13);
+    } else if (gl.pattern === 'zig') {
+      g.beginPath();
+      for (let i = -3; i <= 3; i++) {
+        const x = i * h.r * 0.3;
+        i === -3 ? g.moveTo(x, -h.r * 0.1 + (i % 2 ? h.r * 0.16 : -h.r * 0.16)) : g.lineTo(x, (i % 2 ? h.r * 0.16 : -h.r * 0.16));
+      }
+      g.stroke();
+      g.beginPath();
+      for (let i = -3; i <= 3; i++) {
+        const x = i * h.r * 0.3;
+        i === -3 ? g.moveTo(x, h.r * 0.5 + (i % 2 ? h.r * 0.14 : -h.r * 0.14)) : g.lineTo(x, h.r * 0.5 + (i % 2 ? h.r * 0.14 : -h.r * 0.14));
+      }
+      g.stroke();
+    } else if (gl.pattern === 'flake') {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.beginPath(); g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * h.r * 0.72, Math.sin(a) * h.r * 0.72); g.stroke();
+        dot(g, Math.cos(a) * h.r * 0.5, Math.sin(a) * h.r * 0.5, h.r * 0.06);
+      }
+    } else if (gl.pattern === 'band') {
+      g.strokeStyle = hexA(C.icingRed, 0.8);
+      g.lineWidth = h.r * 0.22;
+      g.beginPath(); g.moveTo(-h.r, h.r * 0.15); g.lineTo(h.r, h.r * 0.15); g.stroke();
+      g.fillStyle = hexA(C.icingRed, 0.8);
+      for (let i = -2; i <= 2; i++) dot(g, i * h.r * 0.36, h.r * 0.15, h.r * 0.05);
+    } else if (gl.pattern === 'stripes') {
+      g.lineWidth = h.r * 0.14;
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath(); g.moveTo(-h.r, i * h.r * 0.42 - h.r * 0.2); g.lineTo(h.r, i * h.r * 0.42 + h.r * 0.2); g.stroke();
+      }
+    } else { // diamond lattice
+      g.lineWidth = Math.max(1, h.r * 0.07);
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath(); g.moveTo(-h.r + i * h.r * 0.5, -h.r); g.lineTo(i * h.r * 0.5, h.r); g.stroke();
+        g.beginPath(); g.moveTo(i * h.r * 0.5, -h.r); g.lineTo(-h.r + i * h.r * 0.5, h.r); g.stroke();
+      }
+    }
+    g.restore();
+    // glass specular: the one real-material cue
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.beginPath(); g.ellipse(-h.r * 0.38, -h.r * 0.42, h.r * 0.2, h.r * 0.12, -0.6, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.4)';
+    dot(g, h.r * 0.3, h.r * 0.45, h.r * 0.08);
+    // rim light: thin bright arc on the upper-left limb reads as glass curvature
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = Math.max(1, h.r * 0.07);
+    g.beginPath(); g.arc(0, 0, h.r * 0.92, Math.PI * 1.02, Math.PI * 1.52); g.stroke();
+    // bottom bounce light
+    g.strokeStyle = hexA(lighten(gl.body, 0.5), 0.5); g.lineWidth = h.r * 0.1;
+    g.beginPath(); g.arc(0, 0, h.r * 0.82, Math.PI * 0.25, Math.PI * 0.75); g.stroke();
+    // tapped: a soft gold halo so the player sees what has rung
+    if (h.tapped) {
+      g.strokeStyle = 'rgba(242,181,68,0.55)'; g.lineWidth = Math.max(1.5, h.r * 0.08);
+      g.beginPath(); g.arc(0, 0, h.r * 1.16, 0, 7); g.stroke();
+    }
+    // kick: a white glint sweeps across the glass
+    const kick = h.kick || 0;
+    if (kick > 0.02) {
+      g.save();
+      g.beginPath(); g.arc(0, 0, h.r, 0, 7); g.clip();
+      const gx = (((t * 1.3) % 1) * 2.6 - 1.3) * h.r;
+      const lg = g.createLinearGradient(gx - h.r * 0.45, -h.r, gx + h.r * 0.45, h.r);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.5, `rgba(255,255,255,${(0.7 * kick).toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lg;
+      g.fillRect(-h.r, -h.r, h.r * 2, h.r * 2);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+  }
+  function lighten(hex, f) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, (n >> 16 & 255) + 255 * f) | 0;
+    const g = Math.min(255, (n >> 8 & 255) + 255 * f) | 0;
+    const b = Math.min(255, (n & 255) + 255 * f) | 0;
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // ---------- flame + steam (live) ----------
+  function drawFlame(g, t) {
+    const cd = L.candle;
+    const fx = cd.cx, fy = cd.baseY - cd.h - 6;
+    const flick = Math.sin(t * 9.3) * 0.5 + Math.sin(t * 23.7) * 0.3 + Math.sin(t * 4.1) * 0.2;
+    const fh = cd.h * 0.16 * (1 + flick * 0.12);
+    const fw = fh * 0.42;
+    // pulsing halo
+    const halo = g.createRadialGradient(fx, fy - fh * 0.4, 2, fx, fy - fh * 0.4, fh * 5);
+    halo.addColorStop(0, C.glow + (0.30 + flick * 0.05).toFixed(3) + ')');
+    halo.addColorStop(1, C.glow + '0)');
+    g.fillStyle = halo;
+    g.beginPath(); g.arc(fx, fy - fh * 0.4, fh * 5, 0, 7); g.fill();
+    // teardrop flame, three temps
+    flame(g, fx + flick * 1.2, fy, fw * 1.5, fh * 1.25, C.flameOut, 0.85);
+    flame(g, fx + flick * 0.9, fy, fw, fh, C.flameMid, 0.95);
+    flame(g, fx + flick * 0.6, fy + fh * 0.1, fw * 0.5, fh * 0.55, C.flameCore, 1);
+  }
+  function flame(g, x, y, w, h, color, alpha) {
+    g.fillStyle = color; g.globalAlpha = alpha;
+    g.beginPath();
+    g.moveTo(x, y - h);
+    g.bezierCurveTo(x + w, y - h * 0.35, x + w * 0.8, y + h * 0.12, x, y + h * 0.16);
+    g.bezierCurveTo(x - w * 0.8, y + h * 0.12, x - w, y - h * 0.35, x, y - h);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  function drawSteam(g, t) {
+    const m = L.mug;
+    const sx = m.cx, sy = m.cy - m.h / 2 - 2;
+    g.save();
+    g.lineCap = 'round';
+    for (let s = 0; s < 3; s++) {
+      const ph = t * 0.9 + s * 2.1;
+      g.strokeStyle = `rgba(240,235,220,${0.16 - s * 0.03})`;
+      g.lineWidth = 3.4 - s * 0.7;
+      g.beginPath();
+      for (let i = 0; i <= 16; i++) {
+        const f = i / 16;
+        const y = sy - f * H * 0.13;
+        const x = sx + Math.sin(ph + f * 5.2) * (4 + f * 12) * (1 - f * 0.3) + (s - 1) * 7 * f;
+        i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // ---------- frame ----------
+  let t = 0, frames = 0, lastTs = 0;
+  let wind = 0; // drag gust, stage 2
+  function frame(ts) {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    t += dt; frames++;
+
+    // drag gust decay, ornament kicks, warm pulse, particles
+    if (!tap.down) { drag.tx *= Math.exp(-dt * 5); drag.ty *= Math.exp(-dt * 5); }
+    wind *= Math.exp(-dt * 1.1);
+    warmPulse *= Math.exp(-dt * 0.7);
+    for (const h of L.hooks) if (h.kick) h.kick *= Math.exp(-dt * 1.6);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt * (p.kind === 'ring' ? 1.6 : 1.3);
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      if (p.kind === 'ring') { p.r += dt * 60; continue; }
+      p.x += p.vx * dt * 240; p.y += p.vy * dt * 240;
+      if (p.kind === 'crumb') p.vy += dt * 2.4;
+      if (p.kind === 'spark') p.vy -= dt * 0.5;
+    }
+    const ox = drag.tx, oy = drag.ty;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // sky layer (+ live twinkles), parallax 0.25
+    ctx.drawImage(skyLayer, -MARG + ox * 0.25, -MARG + oy * 0.25, W + MARG * 2, H + MARG * 2);
+    ctx.fillStyle = C.star;
+    for (const s of stars) {
+      if (!s.bright) continue;
+      const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+      ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.arc(s.x + ox * 0.25, s.y + oy * 0.25, s.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // far snow behind the branch
+    drawSnow(false);
+
+    // branch swag, parallax 0.55
+    ctx.drawImage(branchLayer, -MARG + ox * 0.55, -MARG + oy * 0.55, W + MARG * 2, H + MARG * 2);
+
+    // ornaments hang in front of the swag (same 0.55 offset)
+    ctx.save();
+    ctx.translate(ox * 0.55, oy * 0.55);
+    for (const h of L.hooks) {
+      drawOrnament(ctx, h, ornamentPose(h, t, wind), t);
+    }
+    ctx.restore();
+
+    // table + everything on it, parallax 0.8
+    ctx.drawImage(tableLayer, -MARG + ox * 0.8, -MARG + oy * 0.8, W + MARG * 2, H + MARG * 2);
+    // cookie sprites (live wobble)
+    ctx.save();
+    ctx.translate(ox * 0.8, oy * 0.8);
+    for (const sp of cookieSprites) {
+      sp.wob *= Math.exp(-dt * 4.5);
+      const rot = Math.sin(t * 26) * 0.14 * sp.wob;
+      const sc = 1 + sp.wob * 0.05;
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(rot);
+      ctx.scale(sc, sc);
+      ctx.drawImage(sp.c, -sp.pad, -sp.pad, sp.pad * 2, sp.pad * 2);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(ox * 0.8, oy * 0.8);
+    drawFlame(ctx, t);
+    drawSteam(ctx, t);
+    ctx.restore();
+    if (warmPulse > 0.01) {
+      ctx.fillStyle = C.glow + (warmPulse * 0.10).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // near snow in front of everything
+    drawSnow(true);
+
+    // tap particles (sparks, crumbs, snow puffs, rings)
+    drawParticles();
+
+    // vignette + paper grain
+    const vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.42, W / 2, H * 0.5, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,6,16,0.45)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    if (grain) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = ctx.createPattern(grain, 'repeat');
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function drawSnow(nearPass) {
+    ctx.fillStyle = C.snow;
+    for (const f of flakes) {
+      if (f.near !== nearPass) continue;
+      f.y += f.speed * 0.016;
+      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      const x = ((f.x + Math.sin(t * f.drift + f.phase) * 0.012) % 1.04) * W - W * 0.02;
+      const y = f.y * H;
+      ctx.globalAlpha = nearPass ? 0.85 : 0.5;
+      ctx.beginPath(); ctx.arc(x, y, f.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const a = Math.max(0, Math.min(1, p.life));
+      if (p.kind === 'ring') {
+        ctx.strokeStyle = `rgba(242,214,140,${(a * 0.8).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke();
+      } else if (p.kind === 'spark') {
+        ctx.fillStyle = `rgba(246,222,150,${a.toFixed(3)})`;
+        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+      } else if (p.kind === 'crumb') {
+        ctx.fillStyle = `rgba(196,150,92,${a.toFixed(3)})`;
+        ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+      } else {
+        ctx.fillStyle = `rgba(255,255,255,${(a * 0.9).toFixed(3)})`;
+        ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+      }
+    }
+  }
+
+  // ---------- boot ----------
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    MARG = Math.ceil(W * 0.025) + 6; // covers the largest parallax shift
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    layout();
+    bake();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  seedSnow();
+  requestAnimationFrame(frame);
+
+  window.__xmastreatsTest = {
+    ready: true, frames: 0, t: 0,
+    state: () => ({
+      wind: +wind.toFixed(3), flakes: flakes.length,
+      ornaments: L.hooks.length, cookies: L.cookies.length,
+      tapped: tapState.tapped.size, rounds: tapState.rounds,
+      muted, warmPulse: +warmPulse.toFixed(2),
+      drag: { tx: +drag.tx.toFixed(2), ty: +drag.ty.toFixed(2) },
+      particles: particles.length,
+      W, H,
+    }),
+    hookPos: (i) => { const p = ornamentPose(L.hooks[i], t, wind); return { x: p.bx, y: p.by, r: L.hooks[i].r }; },
+    cookieAt: (i) => ({ x: L.cookies[i].x, y: L.cookies[i].y }),
+    tap: (x, y) => { unlockAudio(); handleTap(x, y); },
+    tapOrnament: (i) => { unlockAudio(); if (L.hooks[i] && !tapState.tapped.has(i)) tapOrnament(i); },
+    tapCookie: (i) => { unlockAudio(); if (cookieSprites[i]) tapCookie(i); },
+    setDrag: (tx, ty) => { drag.tx = tx; drag.ty = ty; },
+    holdDrag: (tx, ty) => { tap.down = true; drag.tx = tx; drag.ty = ty; },
+    releaseDrag: () => { tap.down = false; },
+    setWind: (w) => { wind = w; },
+    mute: (m) => { muted = !!m; },
+    reset: () => {
+      for (const h of L.hooks) { h.tapped = false; h.kick = 0; }
+      tapState.tapped.clear(); tapState.rounds = 0;
+      particles.length = 0; warmPulse = 0;
+      hintEl.classList.remove('gone');
+    },
+  };
+  setInterval(() => {
+    window.__xmastreatsTest.frames = frames;
+    window.__xmastreatsTest.t = t;
+  }, 250);
+})();
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'TREATS & ORNAMENTS', accent: '#f2b544',
+  builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' },
+  issues: [5887], span: '~6 h', shipped: '2026-12-10',
+  assist: 'solo', note: 'Christmas demo: a cut-paper card of treats and glass ornaments — no borrowed art',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

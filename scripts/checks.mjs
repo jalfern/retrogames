@@ -269,6 +269,9 @@ export const MANUAL_CHECKS = [
   // #5886: CHRISTMAS PRESENTS — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run xmaspresentscheck.
   "scripts/xmaspresentscheck.mjs",
+  // #5887: CHRISTMAS TREATS — browser-driven demo gate (Chrome via CDP over
+  // file://, no dev server); advisory from the lane: npm run xmastreatscheck.
+  "scripts/xmastreatscheck.mjs",
   // #3939: the portrait fit gate — browser-driven Chromium AND WebKit against
   // the dev server (WebKit never installs on CI); advisory from the lane: npm run padfitcheck.
   "scripts/padfitcheck.mjs",
