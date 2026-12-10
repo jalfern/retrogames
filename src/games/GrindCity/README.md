@@ -11783,3 +11783,69 @@ untested across a save/load boundary. The boundary wobble and the
 hidden-tab catch-up gaps stand exactly as slice 188 described them — the
 bonus reads the SAME holds, so it inherits both. Slice 187's remaining
 gaps stand.
+
+## #6001 — ONE TAP, ONE SCREEN (the tapStart guard)
+
+The bug (issue #6001): App's `useTapStart` answers every canvas tap with a
+synthetic Space pair, so on a transition screen one tap fired Space TWICE —
+once to leave the screen the user was looking at, and once on the screen
+that tap just opened. The issue's repro: from the replay screen, a tap
+blew past the recap flight AND the card and dropped into the plaza
+attract; from the over card, the same tap started a brand-new run without
+the user ever choosing to restart. Pinball already carried the fix shape —
+`tapSpaceGuard` — so GrindCity got the same precedent, not a new idea.
+
+The guard (index.jsx, `onKeyDown`/`onPointer`):
+
+- `let tapSpaceGuard = false` lives beside the key handlers.
+- Every transition-screen pointer branch ('replay', 'flight', 'over',
+  'attract') arms it: `tapSpaceGuard = true` immediately before dispatching
+  its own synthetic Space. The 'play' branch NEVER arms — tap-to-ollie is
+  a play-screen job and stays unguarded.
+- A trusted keydown clears it first: `if (ev.isTrusted) tapSpaceGuard = false`
+  at the top of `onKeyDown`. A real human key always outranks the guard.
+- The swallow sits between the paused check and the screen branches:
+  `if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }`.
+  One synthetic Space is eaten; the next event (trusted or another tap)
+  behaves normally.
+- Keyup disarms: `if (ev.code === 'Space') tapSpaceGuard = false` — the
+  guard can never outlive the tap that armed it, even if the synthetic
+  keydown somehow arrived twice.
+
+A disagreement with the issue, noted per FORGE: the issue's bullet "an
+unintended ollie on the drop-in" is mechanically impossible on this shell.
+App dispatches the synthetic keydown AND keyup in ONE task, and the sim
+reads HELD Space (`a: !!keysRef.current.Space`) — no fixed step ever sees
+the press, so the ollie input never exists. The pad's A button is a
+`[data-vc]` element, which the tap synthesizer skips by construction; the
+real ollie stays a real press. The guard is still right for the screens
+(the double-fire on transitions is real and the issue's repro proves it);
+only the ollie bullet is not reachable.
+
+Proof, three layers:
+
+1. grindcheck wiring laws (four): the guard is declared once and the
+   trusted-key clear runs before the swallow; the swallow sits between the
+   paused check and the first screen branch; all four transition branches
+   arm and keyup disarms; and tap-to-ollie survives — exactly four arms in
+   the file and in `onPointer`, none on the 'play' branch. Slice-75's pin
+   re-grounded on the new branch shape (`#6001 re-ground` annotation).
+2. gcdrive tapLeg (nine browser assertions): a fresh flight-worthy run
+   parks on 'replay'; one tap → 'flight' and the flight is still flying
+   500 ms later (not past it); one tap → 'over' with the FLOW card
+   readable (`FLOW REDLINE +12 ◆`), still over 500 ms later; one tap →
+   'attract' with `__game.state().attract === true` — a NEW RUN would show
+   attract false — and the plaza still holds 500 ms later; one tap →
+   'play'; and three taps on a LIVE run skip nothing.
+3. The pre-fix repro is the issue's own event log: untrusted Window Space
+   keydown/keyup pairs at t+0 ms and the canvas tap at t+409 ms are the
+   double-fire; with the guard the pair is swallowed and only the screen
+   change the user tapped for happens.
+
+Honest gaps: the guard covers the Space channel only — other synthetic
+channels App might add later would need their own arm (none exist today).
+The 500 ms holds in tapLeg are wall-clock sleeps on a live page, not world
+ticks; a starved CI box could stretch them (advisory suite, rule 3: rerun
+once, move on). Slice-189's note that its legs "avoid the trap by
+construction" stands as history — the legs still do; tapLeg is the proof
+the trap is now closed for everyone.

@@ -11361,7 +11361,7 @@ const WORDS62 = {
         && cabRaw75.includes('if (flightLive) return')
         && cabRaw75.includes('if (pendingFlight && pendingFlight.length >= 2)')
         && cabRaw75.includes("if (flying) { flightEcho = ''; flightSaid = true; flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 103 re-ground — landing now also consumes the carried whisper (the beat was held, the crane said it); the exit shape otherwise rides byte-identical
-        && cabRaw75.includes("if (screenRef.current === 'flight') { flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 99 re-ground — the exits bank the watching spent
+        && cabRaw75.includes("if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")   // #3941 slice 99 re-ground — the exits bank the watching spent; #6001 re-ground — the tap branch arms the guard first, the exit itself is byte-identical
         && cabRaw75.includes("AC.playTone(330 + i72 * 60, 0.06, 'triangle', 0.05)")
         && cabRaw75.includes("flight: () => ({ on: flightLive")
         && (cabRaw75.match(/data-q="tour-chip"/g) || []).length === 1
@@ -20992,6 +20992,39 @@ const WORDS62 = {
         && n181(wearRaw181, 'w.ghost[i] = w.alpha[i]') === 1
         && n181(wearRaw181, STEP181) === 1
         && n181(wearRaw181, RATIO181) === 1)
+}
+
+// --- #6001: the tap-Space guard wiring laws ---------------------------------
+// App's tapStart answers every canvas tap with a synthetic Space. On a
+// transition screen the tap's job IS the transition — the Space that follows
+// must be swallowed, or one tap blows past two screens (replay tap → flight →
+// card → plaza; over tap → new run). The Pinball precedent (pinballcheck
+// '#3290 a tap that opens the bench never presses A through tapStart') proves
+// the shape; these laws pin it for GRIND CITY. The browser legs in gcdrive
+// prove the same thing at runtime; these pin the wiring so a refactor can't
+// quietly drop an arm.
+{
+    const tapRaw = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const kd = tapRaw.slice(tapRaw.indexOf('const onKeyDown = (ev) => {'), tapRaw.indexOf('const onKeyUp'))
+    const op = tapRaw.slice(tapRaw.indexOf('const onPointer = () => {'), tapRaw.indexOf("window.addEventListener('keydown'"))
+    const cnt = (s, sub) => s.split(sub).length - 1
+    ok('#6001 the guard exists exactly once and a trusted keystroke outranks it',
+        cnt(tapRaw, 'let tapSpaceGuard = false') === 1
+        && kd.includes('if (ev.isTrusted) tapSpaceGuard = false')
+        && kd.indexOf('ev.isTrusted') < kd.indexOf('tapSpaceGuard && c ==='))
+    ok('#6001 the swallow sits between the paused check and the screen branches — the synthetic Space can never reach a transition',
+        kd.indexOf("if (tapSpaceGuard && c === 'Space') { tapSpaceGuard = false; return }") > kd.indexOf('if (pausedRef.current) return')
+        && kd.indexOf("if (tapSpaceGuard && c === 'Space')") < kd.indexOf("if (screenRef.current === 'attract') {"))
+    ok('#6001 all four transition arms carry the guard and the tap\'s own keyup disarms it',
+        tapRaw.includes("if (screenRef.current === 'attract') { tapSpaceGuard = true; startGame(modeRef.current) }")
+        && tapRaw.includes("else if (screenRef.current === 'replay') { tapSpaceGuard = true; finishOver() }")
+        && tapRaw.includes("else if (screenRef.current === 'flight') { tapSpaceGuard = true; flightLive = false; commitDwell(); finishOver() }")
+        && tapRaw.includes("else if (screenRef.current === 'over') { tapSpaceGuard = true; toAttract() }")
+        && tapRaw.includes("if (ev.code === 'Space') tapSpaceGuard = false"))
+    ok('#6001 tap-to-ollie survives — onPointer arms exactly the four transitions, never a play branch',
+        cnt(tapRaw, 'tapSpaceGuard = true') === 4
+        && cnt(op, 'tapSpaceGuard = true') === 4
+        && !op.includes("=== 'play'"))
 }
 
 if (MUT) {
