@@ -435,12 +435,21 @@ const SpaceInvadersGame = () => {
                 drawSprite(ctx, sp, i.x + (INVADER_W - sp[0].length) / 2, i.y, ROW_COL[i.row])
             }
 
-            // the four destructible forts (original overlay green), 2x2 bricks
-            ctx.fillStyle = '#00ff00'
+            // the four destructible forts (original overlay green), 2x2 bricks.
+            // Each live brick is a mortar base, a bright top lip and a lit corner —
+            // flat #00ff00 was the frame's one large untextured surface (#5932).
             for (const b of world.bunkers) {
                 for (let r = 0; r < BUNKER_ROWS; r++) {
                     const m = b.cells[r]
-                    for (let c = 0; c < 11; c++) if ((m >> c) & 1) ctx.fillRect(b.x + c * 2, b.y + r * 2, 2, 2)
+                    for (let c = 0; c < 11; c++) if ((m >> c) & 1) {
+                        const x = b.x + c * 2, y = b.y + r * 2
+                        ctx.fillStyle = '#005c00'
+                        ctx.fillRect(x, y, 2, 2)
+                        ctx.fillStyle = '#00ff00'
+                        ctx.fillRect(x, y, 2, 1)
+                        ctx.fillStyle = '#5aff5a'
+                        ctx.fillRect(x, y, 1, 1)
+                    }
                 }
             }
 
