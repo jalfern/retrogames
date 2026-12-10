@@ -565,7 +565,10 @@ const BritanniaGame = () => {
             }
             // #5242 stone grain: rock and hill carry seeded cracks + chips in
             // their own palette tones and a relief wedge on the downhill half
-            // of the noise slope — the slabs get a material, not flat concrete
+            // of the noise slope — the slabs get a material, not flat concrete.
+            // #6008: boulder masses join the grain, lit with the canopy's
+            // language (rim top-left, shadow bottom-right) so rock reads as
+            // clustered stone instead of grey static.
             if (v === 3 || v === 4) {
                 const g = stoneGrain(tx, ty, v)
                 // mineral mottle first: the slab's body, continuous across tiles
@@ -577,6 +580,23 @@ const BritanniaGame = () => {
                     ctx.fillRect(sx + (k % 2) * (TILE / 2), sy + Math.floor(k / 2) * (TILE / 2), TILE / 2, TILE / 2)
                 }
                 ctx.globalAlpha = 1
+                // boulders: body fill, then lit rim arc (left→top) and shadow
+                // arc (right→bottom) — guarded, a flattened stub has no boulders
+                ctx.lineWidth = 1
+                for (const b of g.boulders || []) {
+                    ctx.fillStyle = b.body
+                    ctx.beginPath()
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r, b.r * 0.8, 0, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.strokeStyle = b.litC
+                    ctx.beginPath()
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * 0.8 - 0.5, 0, Math.PI * 0.95, Math.PI * 1.85)
+                    ctx.stroke()
+                    ctx.strokeStyle = b.darkC
+                    ctx.beginPath()
+                    ctx.ellipse(sx + b.x, sy + b.y, b.r - 0.5, b.r * 0.8 - 0.5, 0, -0.15, Math.PI * 0.75)
+                    ctx.stroke()
+                }
                 if (g.wedge) {
                     ctx.globalAlpha = g.wedge.a
                     ctx.fillStyle = g.wedge.c
