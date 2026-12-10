@@ -101,6 +101,14 @@ const SimCityMinGame = () => {
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
+            // floods (#6062): one surge can drown several lots in the same
+            // yearTick — one toast, one sweep, a burst per drowned lot
+            const floods = evts.filter((e) => e.type === 'flood')
+            if (floods.length) {
+                say(floods.length === 1 ? 'FLOOD' : `FLOOD — ${floods.length} LOTS DROWNED`)
+                audioController.playSweep(420, 70, 0.7, 'sine', 0.09)
+                for (const e of floods) burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#6fb7ff')
+            }
             for (const e of evts) {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
                 else if (e.type === 'deny') audioController.playTone(90, 0.08, 'square', 0.05)
@@ -511,6 +519,7 @@ const SimCityMinGame = () => {
                 cursorTo: (x, y) => { gs.cursor.x = Math.max(0, Math.min(W - 1, x)); gs.cursor.y = Math.max(0, Math.min(H - 1, y)) },
                 place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y) },
                 years: (n) => { for (let k = 0; k < n * CFG.yearTicks && !gs.end; k++) doSim({}) },
+                step: (inp) => doSim(inp), // DEV: drive the sim the way citycheck does
             }
             mountDbg({
                 title: 'SIMCITY-MIN',

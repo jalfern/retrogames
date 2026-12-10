@@ -245,6 +245,74 @@ section('DISASTER PINS')
     }
     ok(eastLitBefore === true, 'the far bank was never lit to begin with — the cut test is vacuous')
     ok(eastLitAfter === false, 'the tornado cut the corridor and the far bank stayed powered — power does not ride the road')
+
+    // floods (#6062): the river's second signature disaster. A scripted surge
+    // drowns DEVELOPED zones in the floodplain (cells touching water within
+    // the seed's radius); roads and plants stand; a station's dousing range
+    // covers the lots and the water answers neither; the same world twice
+    // drowns the same cells. Placement is the counter — and the proven runs
+    // never build in a floodplain, so no pin below may see a flood event.
+    // The test city hugs RIVERBEND's north/east banks: road row y7, IND at
+    // (14,8) (jobs — residents follow), two RES lots at (15,8)/(16,8) (the
+    // (16,8) lot also earns the water bonus), a plant at (17,8), and a
+    // station at (15,9) whose dousing range covers both lots.
+    const floodCity = (withStation) => {
+        const g = newCity(0)
+        for (let x = 13; x <= 17; x++) step(g, { tool: T.ROAD, place: [x, 7] })
+        step(g, { tool: T.IND, place: [14, 8] })
+        step(g, { tool: T.RES, place: [15, 8] })
+        step(g, { tool: T.RES, place: [16, 8] })
+        step(g, { tool: T.PLANT, place: [17, 8] })
+        step(g, { tool: T.ROAD, place: [14, 9] })
+        if (withStation) step(g, { tool: T.FIRE, place: [15, 9] })
+        return g
+    }
+    const runToYear = (g, yy) => { while (g.year < yy && !g.end) step(g, {}) }
+    const F = SCEN[0].floods[0]
+    const flooded = floodCity(true)
+    runToYear(flooded, F.year - 1)
+    // vacuity guard: the lots must be developed and lit BEFORE the surge
+    ok(flooded.grid[idx(15, 8)].t === T.RES && flooded.grid[idx(15, 8)].lvl >= 1 && flooded.grid[idx(15, 8)].lit,
+        'the flood test city never developed its riverbank lots — the drown test is vacuous')
+    ok(flooded.grid[idx(16, 8)].t === T.RES && flooded.grid[idx(16, 8)].lvl >= 1,
+        'the water-bonus lot never developed — the drown test is vacuous')
+    const si = flooded.grid.findIndex((c) => c.t === T.FIRE)
+    const sx = si % W, sy = (si - sx) / W
+    ok(si >= 0 && Math.max(Math.abs(sx - 15), Math.abs(sy - 8)) <= CFG.fireRadius,
+        'the station was never in dousing range of the lots — the no-answer test is vacuous')
+    runToYear(flooded, F.year)
+    const drownOf = (g) => g.grid.map((c, i) => (c.t === T.GRASS && c.scar > 0 ? i : null)).filter((i) => i !== null).join(',')
+    ok(flooded.grid[idx(15, 8)].t === T.GRASS && flooded.grid[idx(15, 8)].scar > 0,
+        'a developed riverbank lot stood through the surge — floods are theatre')
+    ok(flooded.grid[idx(16, 8)].t === T.GRASS && flooded.grid[idx(16, 8)].scar > 0,
+        'the water-bonus lot stood through the surge — the floodplain means nothing')
+    ok(flooded.grid[idx(17, 8)].t === T.PLANT && flooded.grid[idx(14, 9)].t === T.ROAD && flooded.grid[idx(15, 9)].t === T.FIRE,
+        'the surge washed away the corridor — plants, roads and stations stand (the fire laws)')
+    ok(flooded.grid[idx(14, 8)].t === T.IND && flooded.grid[idx(14, 8)].lvl >= 1,
+        'a lot inside the surge radius but away from water drowned — the floodplain is water contact, not radius alone')
+    // no answer from infrastructure is proven ABOVE: the station's dousing
+    // range covered both lots and the water drowned them anyway. The bare
+    // city (no station) tells the other half of the rule — the surge only
+    // drowns what STANDS: unguarded, the year-9 fire took the factory, the
+    // jobless homes shrank to level 0, and the year-16 surge found a dead
+    // riverbank with nothing to drown.
+    const bare = floodCity(false)
+    runToYear(bare, F.year)
+    ok(bare.grid[idx(14, 8)].t === T.GRASS && bare.grid[idx(15, 8)].lvl === 0 && bare.grid[idx(16, 8)].lvl === 0,
+        'the bare city did not follow the fire→jobs→shrink law — the comparison is meaningless')
+    ok(drownOf(bare) === '', 'the surge drowned level-0 lots — the flood is a rule about developed riverbank lots, not a map eraser')
+    // determinism: two runs of the identical world drown the identical cells
+    const again = floodCity(true)
+    runToYear(again, F.year)
+    ok(drownOf(again) === drownOf(flooded), 'the same flood drowned different cells twice — the surge rolls dice')
+    // placement is the counter: the proven runs never build in a floodplain
+    for (const sc of [0, 1, 2]) {
+        const r = plan(sc)
+        const g = newCity(sc)
+        let floods = 0
+        for (const inp of r.script) { step(g, inp); for (const e of g.events) if (e.type === 'flood') floods++ }
+        ok(r.ok && floods === 0, `s${sc} ${SCEN[sc].name}: the competent city took ${floods} flood(s) — placement stopped being the counter`)
+    }
 }
 
 // ---------------------------------------------------- the dumb recipe (#270) ----
