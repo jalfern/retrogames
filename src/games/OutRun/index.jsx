@@ -350,7 +350,11 @@ const OutRunGame = () => {
             let angle = lean * 0.32
             let bob = 0
             if (gs.spin > 0) { const dur = gs.flip > 0 ? 54 : 26; angle += gs.spinDir * (1 - gs.spin / dur) * Math.PI * 2; bob = Math.sin(gs.spin / 6) * 4 }
-            const img = SP.player[1]
+            // suspension + hair-flap frame (#5968): the bounce cycles with the
+            // world tick, faster at speed; spins hold frame 1 so the tumble
+            // stays readable. Visual only — the sim never sees this choice.
+            const cyc = gs.speed > HIGH_TOP * 0.66 ? 4 : 7
+            const img = SP.player[gs.spin > 0 ? 1 : Math.floor(gs.tick / cyc) % 3]
             // exhaust puffs while accelerating on the road
             if (gs.speed > HIGH_TOP * 0.4 && !gs.spin) {
                 smokePhase += 1

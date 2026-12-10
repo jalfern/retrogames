@@ -8,21 +8,35 @@ export const SPR = {}
 function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 
 // ---- cars ----------------------------------------------------------------
-function carCanvas(w, h, col, withCouple) {
+// `frame` (0..2) is the suspension/hair-flap cycle: the body rides a pixel of
+// bounce against the planted wheels, and the passenger's hair streams harder on
+// the extended frame. The renderer picks the frame from tick + speed, so the
+// car breathes and the hair flaps instead of sliding as one baked sticker.
+const BOUNCE = [1, 0, -1]
+const FLOW = [0.6, 1.0, 1.35]
+
+function carCanvas(w, h, col, withCouple, frame = 1) {
     const c = cv(w, h), x = c.getContext('2d')
     const bw = w, bh = h
-    const r = (a, b, cw, ch, fill) => { x.fillStyle = fill; x.fillRect(Math.round(a), Math.round(b), Math.round(cw), Math.round(ch)) }
-    // drop shadow
+    const dy = BOUNCE[frame % 3]             // suspension stroke of the body group
+    const r = (a, b, cw, ch, fill) => { x.fillStyle = fill; x.fillRect(Math.round(a), Math.round(b + dy), Math.round(cw), Math.round(ch)) }
+    // drop shadow (planted — the body strokes over it)
     x.fillStyle = 'rgba(0,0,0,0.28)'; x.beginPath(); x.ellipse(bw / 2, bh - 2, bw * 0.46, bh * 0.14, 0, 0, Math.PI * 2); x.fill()
-    // wheels
-    r(bw * 0.06, bh * 0.58, bw * 0.16, bh * 0.40, '#111')
-    r(bw * 0.78, bh * 0.58, bw * 0.16, bh * 0.40, '#111')
-    r(bw * 0.09, bh * 0.62, bw * 0.10, bh * 0.30, '#2a2a2a')
-    r(bw * 0.81, bh * 0.62, bw * 0.10, bh * 0.30, '#2a2a2a')
-    // body: dark bottom valance + main coat + lighter highlight band
+    // wheels (planted — drawn raw, they never stroke with the body)
+    const pw = (a, b, cw, ch, fill) => { x.fillStyle = fill; x.fillRect(Math.round(a), Math.round(b), Math.round(cw), Math.round(ch)) }
+    pw(bw * 0.06, bh * 0.58, bw * 0.16, bh * 0.40, '#111')
+    pw(bw * 0.78, bh * 0.58, bw * 0.16, bh * 0.40, '#111')
+    pw(bw * 0.09, bh * 0.62, bw * 0.10, bh * 0.30, '#2a2a2a')
+    pw(bw * 0.81, bh * 0.62, bw * 0.10, bh * 0.30, '#2a2a2a')
+    // body: dark bottom valance + main coat, shaded in three horizontal bands
+    // (lit deck over mid coat over shadowed flank tops) so the coat reads curved
     r(bw * 0.08, bh * 0.74, bw * 0.84, bh * 0.20, shade(col, -0.35))
     r(bw * 0.06, bh * 0.40, bw * 0.88, bh * 0.42, col)
-    r(bw * 0.10, bh * 0.44, bw * 0.80, bh * 0.10, shade(col, 0.22))
+    r(bw * 0.06, bh * 0.40, bw * 0.88, bh * 0.07, shade(col, 0.26))
+    r(bw * 0.10, bh * 0.47, bw * 0.80, bh * 0.06, shade(col, 0.10))
+    // flanks in shadow — the sides of the coat turn away from the sun
+    r(bw * 0.06, bh * 0.47, bw * 0.09, bh * 0.35, shade(col, -0.18))
+    r(bw * 0.85, bh * 0.47, bw * 0.09, bh * 0.35, shade(col, -0.18))
     // rear window / cowl
     r(bw * 0.20, bh * 0.26, bw * 0.60, bh * 0.20, '#101820')
     r(bw * 0.22, bh * 0.28, bw * 0.56, bh * 0.06, '#26313d')
@@ -34,9 +48,14 @@ function carCanvas(w, h, col, withCouple) {
     // exhaust
     r(bw * 0.44, bh * 0.90, bw * 0.12, bh * 0.05, '#333')
     if (withCouple) {
-        // driver (left) + passenger (right), wind-in-hair passenger head
-        head(x, bw * 0.36, bh * 0.24, bh * 0.14, '#e8b48a', false)
-        head(x, bw * 0.62, bh * 0.24, bh * 0.14, '#e8b48a', true)
+        // shoulders first — wider than the headrests so jacket/top flank them
+        // and the heads sit ON torsos, not float over the cowl
+        r(bw * 0.25, bh * 0.30, bw * 0.21, bh * 0.10, '#20486e')   // driver jacket
+        r(bw * 0.52, bh * 0.30, bw * 0.21, bh * 0.10, '#e8e0d0')   // passenger top
+        // driver (left) + passenger (right), wind-in-hair passenger head —
+        // heads ride the body stroke (dy), the hair streams by frame flow
+        head(x, bw * 0.36, bh * 0.24 + dy, bh * 0.14, '#e8b48a', false)
+        head(x, bw * 0.62, bh * 0.24 + dy, bh * 0.14, '#e8b48a', true, FLOW[frame % 3])
         // headrests
         r(bw * 0.30, bh * 0.34, bw * 0.12, bh * 0.08, '#5a1414')
         r(bw * 0.56, bh * 0.34, bw * 0.12, bh * 0.08, '#5a1414')
@@ -44,16 +63,18 @@ function carCanvas(w, h, col, withCouple) {
     return c
 }
 
-function head(x, cx, cy, r, skin, hair) {
+function head(x, cx, cy, r, skin, hair, flow = 1) {
     const c = x
     if (hair) {                              // long hair streaming back in the wind
         c.fillStyle = '#5a3413'
         c.beginPath(); c.moveTo(cx - r * 0.4, cy - r * 0.2)
-        c.quadraticCurveTo(cx - r * 2.4, cy - r * 0.6, cx - r * 2.6, cy + r * 1.1)
-        c.quadraticCurveTo(cx - r * 1.4, cy + r * 0.4, cx - r * 0.2, cy + r * 0.7)
+        c.quadraticCurveTo(cx - r * 2.4 * flow, cy - r * 0.6, cx - r * 2.6 * flow, cy + r * (0.7 + 0.4 * flow))
+        c.quadraticCurveTo(cx - r * 1.4 * flow, cy + r * 0.4, cx - r * 0.2, cy + r * 0.7)
         c.closePath(); c.fill()
         c.fillStyle = '#6e4118'
-        c.fillRect(cx - r * 0.9, cy - r * 0.5, r * 1.6, r * 0.5)
+        // the strand slides LEFT as the wind picks up — never past the head's
+        // right edge, where it read as a flag rather than hair
+        c.fillRect(cx - r * (0.9 + 0.5 * (flow - 1)), cy - r * 0.5, r * 1.6, r * 0.5)
     }
     c.fillStyle = skin; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill()
     c.fillStyle = hair ? '#6e4118' : '#1a1a1a'
@@ -74,7 +95,7 @@ function shade(hex, amt) {
 export function buildSprites() {
     if (SPR.built) return SPR
     SPR.built = true
-    SPR.player = [carCanvas(96, 60, '#d81f26', true), carCanvas(96, 60, '#d81f26', true), carCanvas(96, 60, '#d81f26', true)]
+    SPR.player = [0, 1, 2].map((f) => carCanvas(96, 60, '#d81f26', true, f))
     const trafficCols = ['#2a6fd0', '#e0e0e6', '#2fa04a', '#f0a81e', '#8a4ad0', '#18b8c8']
     SPR.traffic = trafficCols.map((col) => carCanvas(76, 52, col, false))
     SPR.trafficHues = trafficCols.length
