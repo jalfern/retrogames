@@ -227,29 +227,67 @@ await wait(300)
     r.check('a real ? closes it again', (await page.locator('text=RESUME GAME').count()) === 0)
 }
 
-// ---- #3358 HUD-in-banner: no chrome button overlaps the score/lives read ----
-// On a phone shape the canvas fills the width, so the fixed ARCADE/FEEDBACK
-// (top-left) and PAUSE/mute (top-right) chrome sit directly over the banner.
-// Anchoring the DOM HUD inside the canvas banner band must keep every read
-// clear of every chrome button — the old viewport-anchored row collided.
+// ---- #5912 HUD-in-canvas: the banner reads are PIXELS, state-tied ----
+// The DOM box is gone; score/lives/stage are drawn into the canvas' reserved
+// banner band at sim resolution. Prove them three ways: a positive signal per
+// read (red 1UP, hull-white score digits), a state-tied law (reserves paint
+// ship icons iff lives > 1, under a strict hull-white predicate no star,
+// nebula or enemy pixel reaches), and the phone-width chrome clearance on the
+// canvas band rect the reads sit in — on a phone shape the canvas fills the
+// width, so the fixed ARCADE/FEEDBACK (top-left) and PAUSE/mute (top-right)
+// chrome sit directly over the band; the reads must stay clear of it (#3358).
 await page.setViewportSize({ width: 390, height: 844 })
 await wait(400)
 {
+    const gone = await page.evaluate(() => !document.querySelector('[data-hud="box"]'))
+    r.check('the DOM HUD box is gone — the reads are canvas pixels now', gone)
+    const px = await page.evaluate(() => {
+        const g = document.querySelector('canvas[data-galaga-stage]').getContext('2d')
+        const count = (x, y, w, h, pred) => {
+            const d = g.getImageData(x, y, w, h).data
+            let n = 0
+            for (let i = 0; i < d.length; i += 4) if (pred(d[i], d[i + 1], d[i + 2])) n++
+            return n
+        }
+        const red = (R, G, B) => R > 200 && G < 110 && B < 110
+        const hull = (R, G, B) => R > 230 && G > 230 && B > 240
+        return {
+            up: count(8, 3, 18, 7, red),
+            score: count(8, 12, 36, 7, hull),
+        }
+    })
+    r.check('the banner reads are painted: red 1UP, hull-white score digits',
+        px.up > 8 && px.score > 8, `1UP red=${px.up} score white=${px.score}`)
+    await page.evaluate(() => window.__galagaTest.setup({ lives: 3 }))
+    await wait(150)
+    const lifeRowWhite = () => page.evaluate(() => {
+        const g = document.querySelector('canvas[data-galaga-stage]').getContext('2d')
+        const d = g.getImageData(6, 20, 73, 10).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 240) n++
+        return n
+    })
+    const withReserves = await lifeRowWhite()
+    await page.evaluate(() => window.__galagaTest.setup({ lives: 1 }))
+    await wait(150)
+    const noReserves = await lifeRowWhite()
+    r.check('reserves paint ship icons in the life row iff lives > 1',
+        withReserves > 20 && noReserves === 0, `white px ${withReserves} (lives 3) vs ${noReserves} (lives 1)`)
     const hits = await page.evaluate(() => {
-        const hud = document.querySelector('[data-hud="box"]')
-        if (!hud) return ['no [data-hud=box]']
-        const hb = hud.getBoundingClientRect()
+        const cr = document.querySelector('canvas[data-galaga-stage]').getBoundingClientRect()
+        const band = { l: cr.left, r: cr.right, t: cr.top, b: cr.top + cr.height * (30 / 288) }
         const out = []
         for (const sel of ['[data-nav="arcade"]', '[data-nav="pause"]', '[data-feedback="open"]', '[aria-label="Mute"]']) {
             const el = document.querySelector(sel)
             if (!el) continue
             const c = el.getBoundingClientRect()
             if (c.width === 0 || c.height === 0) continue
-            if (hb.left < c.right && hb.right > c.left && hb.top < c.bottom && hb.bottom > c.top) out.push(sel)
+            if (band.l < c.right && band.r > c.left && band.t < c.bottom && band.b > c.top) out.push(sel)
         }
         return out
     })
-    r.check('HUD banner clears all fixed chrome at phone width', hits.length === 0, hits.join(', ') || 'clear')
+    r.check('the canvas banner band (where the reads live) clears all fixed chrome at phone width',
+        hits.length === 0, hits.join(', ') || 'clear')
 }
 await page.setViewportSize({ width: 620, height: 900 })
 await wait(300)
