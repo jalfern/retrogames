@@ -150,6 +150,14 @@ function yearTick(g) {
     g.year++
     const lit = litSet(g)
     const P = g.pop, J = g.jobs
+    // RCI demand snapshot (#6056): the counters the zone loop below fills with
+    // the sim's OWN grow/shrink verdicts — the original's signature instrument,
+    // read by the shell's bars. Desire, not the phase-gated build: a lot that
+    // WANTS up counts even on an off-beat year. Reset every year.
+    const dem = g.demand
+    dem.res.up = dem.res.down = dem.res.n = 0
+    dem.com.up = dem.com.down = dem.com.n = 0
+    dem.ind.up = dem.ind.down = dem.ind.n = 0
     let income = 0
     let expense = CFG.overhead
     let pop = 0, jobs = 0
@@ -187,6 +195,16 @@ function yearTick(g) {
                 const qv0 = 0.85 + (c.lit ? 0.3 : -1.6) + (roadA ? 0 : -1.3) - taxPen(g.tax) - (g.tax > 13 ? 0.6 : 0)
                 qv = (c.lvl >= 1 && resNear(g, x, y) < 1) ? qv0 - 1.5 : qv0
             }
+            // the demand tally (#6056) mirrors the two growth branches below
+            // MINUS the build beat: up when the lot wants a level, down when
+            // it wants out (and stands to lose one). Exclusive per lot, so
+            // up+down never exceeds the lots that exist. Burning lots are
+            // skipped above — a burning block is not demand, it is ash waiting.
+            const dk = c.t === T.RES ? dem.res : c.t === T.COM ? dem.com : dem.ind
+            dk.n++
+            const wantsUp = qv >= 0.7 && c.lit && roadA && c.lvl < CFG.maxLvl
+            if (wantsUp) dk.up++
+            else if ((qv <= -0.4 || !c.lit || !roadA) && c.lvl > 0) dk.down++
             // growth is BLOCK BY BLOCK: a level only rises when the demand
             // says yes AND the construction cooldown has run out, so a city
             // ratchets toward its job base instead of saturating in a season
@@ -315,6 +333,11 @@ export function newCity(scenIdx = 0, { fundsCut = 0 } = {}) {
         tick: 0, year: 0, yTick: 0, spent: 0,
         funds: S.funds - fundsCut, tax: S.tax, tool: T.ROAD,
         pop: 0, jobs: 0, income: 0, expense: 0, score: 0,
+        // RCI demand snapshot (#6056): per zone type, the grow/shrink verdict
+        // counts yearTick made for the year just past. Read-only output for the
+        // shell's bars — deliberately NOT in stateHash, so replays and pins
+        // compare the world, never the readout.
+        demand: { res: { up: 0, down: 0, n: 0 }, com: { up: 0, down: 0, n: 0 }, ind: { up: 0, down: 0, n: 0 } },
         grid, events: [], end: null, endWhy: null,
         doneFire: [], tornadoAt: null, popHistory: [], inbox: [],
         cursor: { x: 11, y: 8 },
