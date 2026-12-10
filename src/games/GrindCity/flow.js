@@ -189,3 +189,58 @@ export function flowKeptTier(holds) {
     }
     return kept
 }
+
+// ── THE KEEP BONUS (#3941 slice 189): the kept ride compounds ───────────────
+// Slice 188 made the gift pay the tier the run KEPT — but kept is binary per
+// tier: a REDLINE held one second and a REDLINE held five pay the same 4 (the
+// README's own honest gap: "whether holding REDLINE for five seconds should
+// pay more than one is slice 189's feel question"). This slice answers yes —
+// the kept tier's OWN duration compounds: every extra FULL second beyond the
+// first adds the tier's bonus, to a cap. The verdict never moves (slice 188's
+// law stands — the highest tier kept IS the verdict); the bonus is the
+// duration's voice on top of it, and it reads the SAME held ticks the keep
+// law already tracks (one witness, never a second read, never the sim).
+
+/** The keep bonus — gems per EXTRA full second the kept tier was held, index
+ *  IS the tier like the read: COLD 0 (the silence tier can never be kept, so
+ *  its bonus is silence by construction), WARM 1, HOT 1, REDLINE 2 — the
+ *  summit compounds fastest, the cruise modestly: duration is a mastery axis
+ *  and the flagship's top ride pays most for it. The table is the law's own
+ *  calibration — the gift stays "a real second source, never an inflation"
+ *  (slice 187's standing line). */
+export const FLOW_KEEP_BONUS = [0, 1, 1, 2]
+
+/** The bonus cap: the law counts at most FLOW_KEEP_CAP extra seconds — the
+ *  cap binds at exactly FIVE seconds held (FLOW_KEEP_AT × (CAP + 1) = 300
+ *  ticks), so the law's full pay is five seconds of kept riding and a
+ *  marathon mints no further. The wallet's own 999 cap is the economy's
+ *  boundary; this is the law's, so the gift's growth is bounded by the law,
+ *  not by the wallet. */
+export const FLOW_KEEP_CAP = 4
+
+/** The keep bonus: the gems the kept tier's DURATION pays on top of the
+ *  table's byte. Pure and honest by construction — junk answers 0 (the bonus
+ *  law never guesses), a tier not kept (held < FLOW_KEEP_AT ticks) pays
+ *  silence, and the counted seconds are floored at WHOLE seconds: a
+ *  half-second of extra riding is not yet a second earned. COLD can never
+ *  qualify (flowKeptTier's loop starts at t=1, and FLOW_KEEP_BONUS[0] is 0),
+ *  so a cold run's long silence pays nothing, ever. The law reads the ticks
+ *  the ride actually earned and never writes one. */
+export function flowKeepBonus(holds, keptTier) {
+    if (!holds || !Array.isArray(holds.ticks)) return 0
+    if (!Number.isInteger(keptTier) || keptTier < 1 || keptTier >= FLOW_GIFT.length) return 0
+    const n = holds.ticks[keptTier]
+    if (!Number.isFinite(n) || n < FLOW_KEEP_AT) return 0
+    const extra = Math.min(FLOW_KEEP_CAP, Math.floor(n / FLOW_KEEP_AT) - 1)
+    return FLOW_KEEP_BONUS[keptTier] * extra
+}
+
+/** The gift the kept tier pays IN FULL — the table's byte plus the duration's
+ *  bonus: the one number checkEnd banks and the contract's `gift` previews
+ *  (the card and the contract never disagree about what the run paid). Pure
+ *  composition of the two laws above — same holds in, same payment out,
+ *  forever. */
+export function flowGiftKept(holds) {
+    const t = flowKeptTier(holds)
+    return flowGift(t) + flowKeepBonus(holds, t)
+}
