@@ -725,7 +725,8 @@ const DashGame = () => {
             if (hud.timeSec) hud.timeSec.textContent = String(Math.max(0, Math.ceil((meta.timeTicks - gs.tick) / CFG.caHz)))
             if (hud.gems) hud.gems.textContent = `${gs.have}/${meta.need}`
             if (hud.score) hud.score.textContent = String(gs.score).padStart(6, '0')
-            if (hud.lvl) hud.lvl.textContent = `${levelIdx + 1}. ${meta.name}`
+            if (hud.lvlNo) hud.lvlNo.textContent = `${levelIdx + 1}.`
+            if (hud.lvlName) hud.lvlName.textContent = meta.name
             if (hud.exit) hud.exit.style.color = gs.have >= meta.need ? '#59e05e' : '#c9a24a'
         }
 
@@ -956,13 +957,18 @@ const DashGame = () => {
                     the cave name folded to three lines into the FEEDBACK pill and
                     the score slid under PAUSE. Now one nowrap dock: every item
                     shrink-0, the two expendable labels hide below sm, and the
-                    score keeps ml-auto so it never meets the chrome cluster. */}
+                    score keeps ml-auto so it never meets the chrome cluster.
+                    #5880: at ≤700px the dock never collapses — EXIT hides under lg
+                    and the cave-name suffix ("FIRST CUT") folds away below lg,
+                    leaving level-number + clock + bar + gems + score, so the
+                    score never meets the EXIT label, the mute icon or PAUSE. */}
                 {/* #5159: at >=1200px the shell's SideRails (#4688, 124px woodgrain
                     boards at z-45) ride over the canvas edge; the 5.5rem inset put
                     the cave name under the left board. The right inset (8.25rem)
                     already clears the right one. */}
                 <div className="absolute top-2 left-[calc(5.5rem+var(--sal,0px))] min-[1200px]:left-[8.5rem] flex flex-nowrap items-center gap-2 sm:gap-3 text-amber-50 font-mono text-xs whitespace-nowrap" style={{ right: 'calc(8.25rem + var(--sar, 0px))' }}>
-                    <span id="dash-lvl" ref={setHud('lvl')} className="shrink-0 font-bold tracking-widest text-sm" />
+                    <span id="dash-lvl" ref={setHud('lvlNo')} className="shrink-0 font-bold tracking-widest text-sm">1.</span>
+                    <span ref={setHud('lvlName')} className="hidden lg:inline shrink-0 font-bold tracking-widest text-sm" />
                     <span className="hidden sm:inline shrink-0 font-bold tracking-widest text-[10px] opacity-80">TIME</span>
                     <div className="w-16 sm:w-28 h-2.5 shrink-0 bg-black/50 rounded overflow-hidden border border-black/50">
                         <div ref={setHud('time')} className="h-full" style={{ background: 'linear-gradient(90deg,#59e05e,#ffd83d,#e23b3b)', width: '100%' }} />
@@ -971,7 +977,7 @@ const DashGame = () => {
                         couldn't tell it was a countdown until it ran out. */}
                     <span ref={setHud('timeSec')} className="shrink-0 font-bold tabular-nums -ml-1" />
                     <span className="shrink-0">GEMS <span ref={setHud('gems')} className="font-bold text-cyan-300" /></span>
-                    <span ref={setHud('exit')} className="hidden sm:inline shrink-0">EXIT</span>
+                    <span ref={setHud('exit')} className="hidden lg:inline shrink-0">EXIT</span>
                     <span className="ml-auto shrink-0 text-lg sm:text-xl font-bold" style={{ textShadow: '0 2px 5px #000' }}>
                         <span ref={setHud('score')}>000000</span>
                     </span>
