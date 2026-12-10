@@ -102,6 +102,33 @@ const buildBootDust = (accent) => {
   return specks
 }
 
+// #6012 art pass — the compact (phone) fill-card's top band is where the dead
+// void shows: the shared dust spreads its 40 far + 32 near specks across the
+// whole card, so the honest top ~40% still reads as a sparse card on black.
+// This extra layer — one more 12 near-field speck set, biased to the upper
+// half, slightly larger and slower — gives the void a kept-room texture
+// without touching the desktop card (byte-identical) or the near/far rhythm.
+const buildTopDust = (accent) => {
+  let s = 0xa411c0
+  const rand = () => { // mulberry32 — same generator family as buildBootDust
+    s |= 0; s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
+  return Array.from({ length: 18 }, (_, i) => ({
+    left: 4 + rand() * 92,                   // % — across the card
+    top: 1.5 + rand() * 24,                  // % — upper band only
+    size: 3.2 + rand() * 3.2,                // px — near-field, larger
+    o: 0.24 + rand() * 0.24,                 // peak opacity — dim
+    drift: 6 + rand() * 9,                   // px of upward drift per cycle
+    dur: 11 + rand() * 10,                   // s — slow
+    delay: -rand() * 18,                     // s, staggered start
+    color: warm[(i + 1) % 3],                // stays in-register
+  }))
+}
+
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -384,6 +411,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // accent; the seed alone already gives a fixed pattern, but the memo keeps
   // the re-allocation from repeating on every loading/error state flip.
   const bootDust = useMemo(() => buildBootDust(accent), [accent.glow, accent.hot])
+  // #6012 art pass — compact surfaces only: the top-band dust layer (see buildTopDust).
+  const bootTopDust = useMemo(() => buildTopDust(accent), [accent.glow, accent.hot])
 
   // Verb legend (#4140). The bar shows bare letters; the boot card owns the
   // slow cold boot — use it to say what the amber keys DO. Words come from
@@ -470,7 +499,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // and tiny surfaces keep the bezel-relative card byte-for-byte.
   const fillCard = compact && !tiny
   const bootCard = (
-                <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: fillCard ? '10px 10px 0 10px' : 0, zIndex: 10, background: fillCard ? 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%, #030409 100%)' : 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
+                <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: fillCard ? '10px 10px 0 10px' : 0, zIndex: 10, background: fillCard ? 'radial-gradient(88% 46% at 50% 2%, rgba(214,171,113,0.13) 0%, rgba(214,171,113,0.045) 48%, transparent 72%), radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%, #030409 100%)' : 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
                   {/* #5959 art pass — framed-screen presence: the card was a flat
                       void with no screen edge, reading as a plain card over the bezel
                       instead of the guest's own glass. A hairline round line with a 1px
@@ -480,7 +509,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                       the card fills its void instead of reading as a card on black. */}
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-                    {bootDust.map((d, i) => (
+                    {/* #6012 art pass — on compact fill-cards the top ~40% is the dead
+                        void; the shared dust gives it sparse specks only. Add a small
+                        near-field layer biased to the upper band. Desktop renders the
+                        exact same array, so it is byte-identical. */}
+                    {(fillCard ? bootDust.concat(bootTopDust) : bootDust).map((d, i) => (
                       <span
                         key={i}
                         className="dos-dust"
