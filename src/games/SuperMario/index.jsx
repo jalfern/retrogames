@@ -1847,28 +1847,37 @@ const SuperMarioGame = () => {
             ctx.fillRect(x + 8, y - 4, 12, 8)
             ctx.fillRect(x + 20, y - 2, 10, 8)
         }
+        // Three-hump scallop shrub (#6092 gap 1): 2px-stepped rounded crowns over a
+        // continuous mass, one green family (bush / plantLight crowns / plantDark base).
+        // No face decals — the old eye squares read as a creature. Bottom row sits on
+        // the ground surface (y+16), not 4px above it.
         const drawBush = (x, y) => {
             ctx.fillStyle = C.bush
-            ctx.fillRect(x + 4, y, 24, 8)
-            ctx.fillRect(x, y + 4, 36, 8)
-            ctx.fillStyle = '#00d000'
-            ctx.fillRect(x + 8, y + 2, 6, 4); ctx.fillRect(x + 20, y + 2, 6, 4)
+            ctx.fillRect(x, y + 12, 36, 4)
+            ctx.fillRect(x + 2, y + 6, 32, 6)
+            ctx.fillRect(x + 4, y + 4, 8, 2)
+            ctx.fillRect(x + 12, y + 2, 12, 4)
+            ctx.fillRect(x + 24, y + 4, 8, 2)
+            ctx.fillStyle = C.plantLight
+            ctx.fillRect(x + 5, y + 4, 6, 2)
+            ctx.fillRect(x + 13, y + 2, 10, 2)
+            ctx.fillRect(x + 25, y + 4, 6, 2)
+            ctx.fillStyle = C.plantDark
+            ctx.fillRect(x, y + 14, 36, 2)
         }
 
         const drawHill = (x, big) => {
             const g = 13 * TILE
             ctx.fillStyle = big ? '#00a800' : '#2fbf2f'
+            // No face decals (#6092 gap 1): paired dots on the tiers read as eyes
+            // and turn the foliage into a creature. Silhouette carries the read.
             if (big) {
                 ctx.fillRect(x, g - 16, 64, 16)
                 ctx.fillRect(x + 8, g - 32, 48, 16)
                 ctx.fillRect(x + 20, g - 44, 24, 12)
-                ctx.fillStyle = '#007000'
-                ctx.fillRect(x + 22, g - 26, 4, 4); ctx.fillRect(x + 38, g - 26, 4, 4)
             } else {
                 ctx.fillRect(x, g - 12, 32, 12)
                 ctx.fillRect(x + 8, g - 22, 16, 10)
-                ctx.fillStyle = '#1f9f1f'
-                ctx.fillRect(x + 12, g - 18, 3, 3); ctx.fillRect(x + 20, g - 18, 3, 3)
             }
         }
 
