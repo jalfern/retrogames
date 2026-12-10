@@ -836,14 +836,34 @@ const LemGame = () => {
             ctx.fillStyle = '#241608'
             ctx.fillRect(meta.spawn.x * TS - 3, (meta.spawn.y - 1) * TS, TS + 6, TS + 2)
             const ex = Math.round(meta.exit.x * TS), ey = Math.round(meta.exit.y * TS - TS)
+            // #6120: the goal of the whole game read as a flat green pill.
+            // Redrawn in the house hardware grammar (vents, trampolines,
+            // teleports): a steel frame sunk into the terrain, a two-panel
+            // door — lit porthole above, solid kick panel below — with a hot
+            // threshold and rivet glints. The porthole breathes on the WORLD
+            // clock (deterministic, replay-safe): single hue + hot rim,
+            // docs/ART.md RETRO bar.
+            ctx.fillStyle = '#454f59'
+            ctx.fillRect(ex - 2, ey - 2, TS + 4, TS * 2 + 2)                // frame block
+            ctx.fillStyle = '#8b98a2'
+            ctx.fillRect(ex - 2, ey - 2, TS + 4, 2)                         // lintel
+            ctx.fillRect(ex - 2, ey - 2, 2, TS * 2 + 2)                     // cheeks
+            ctx.fillRect(ex + TS, ey - 2, 2, TS * 2 + 2)
+            ctx.fillStyle = '#c8d2da'
+            ctx.fillRect(ex - 1, ey - 1, 1, 1); ctx.fillRect(ex + TS, ey - 1, 1, 1)   // rivet glints
             ctx.fillStyle = '#0e2412'
-            ctx.fillRect(ex, ey, TS, TS * 2 - 1)
-            ctx.fillStyle = '#59e05e'
-            ctx.fillRect(ex, ey, TS, 2)                       // glowing lip
-            ctx.fillRect(ex, ey + 2, 2, TS * 2 - 3)           // side glow
-            ctx.fillRect(ex + TS - 2, ey + 2, 2, TS * 2 - 3)
-            ctx.fillStyle = 'rgba(89,224,94,0.35)'
-            ctx.fillRect(ex + 2, ey + 3, TS - 4, TS * 2 - 6)  // inner light
+            ctx.fillRect(ex, ey, TS, TS * 2 - 1)                            // jamb
+            const breathe = ['#3fae46', '#59e05e', '#7dffa0', '#59e05e'][Math.floor(gs.tick / 12) % 4]
+            ctx.fillStyle = breathe
+            ctx.fillRect(ex + 1, ey + 1, TS - 2, 6)                         // porthole
+            ctx.fillStyle = '#eafff0'
+            ctx.fillRect(ex + 2, ey + 2, 2, 1)                              // porthole glint
+            ctx.fillStyle = '#123018'
+            ctx.fillRect(ex + 1, ey + 8, TS - 2, 5)                         // kick panel
+            ctx.fillStyle = '#2a5c33'
+            ctx.fillRect(ex + 1, ey + 8, TS - 2, 1)                         // kick panel edge
+            ctx.fillStyle = '#7dffa0'
+            ctx.fillRect(ex, ey + TS * 2 - 1, TS, 1)                        // hot threshold
             // #3949: goal beacon — a pixel chevron pumping above the door on the
             // world clock, so first-time eyes find the exit without a legend.
             // Deterministic (gs.tick), cosmetic, and every era's arcade marked
