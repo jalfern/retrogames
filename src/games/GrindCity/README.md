@@ -11029,3 +11029,97 @@ the lip is still uncompensated (slice 175's named residual). And the width
 AND the texture are still proven by PROBE (painted 3 → 5, edges > 0), not
 pixels: #5829's capture-diff leg — comparing ring brightness, hot tell
 versus dead-steady — stays open.
+
+## Slice 181 — THE CONCRETE LETS GO IN GRAIN (#3941)
+
+Slice 179's honest gap, the texture half (#5829): the dissolve was a
+VERTEX-ALPHA dissolve at ONE shared rate — every cell faded linearly at the
+same tick-for-tick pace, so the ghost let go like flat paper. Real worn
+concrete does not: the park's grain decides who leaves first. Slice 181
+puts a static grain field under the concrete's wipe — each cell's fade rate
+tilted by its OWN grain, coarse concrete leaving first, fine concrete
+lingering — while the pinned 0.9 s window stands invariant. The steel's
+smear half is slice 180 (#5875, in flight); until it lands, `polish.js`
+keeps the uniform-rate law.
+
+- **THE LAW — GRAIN TILTS THE RATE, NEVER THE WINDOW.** `wearGrain(i, j) =
+  0.7 + frac(i·φ + j·ψ) × 0.6` over the (N+1)² lattice (i = x index, j = z
+  index): φ = 0.6180339887498949 and ψ = 0.7071067811865476 are the
+  module's OWN private constants (the golden-ratio conjugate and √2/2 — the
+  irrationals decorrelate neighbours by construction, never by luck), the
+  range exports once each as `WEAR_GRAIN_LO` / `WEAR_GRAIN_HI`. Static and
+  deterministic: the same cell always answers the same grain, no RNG, no
+  per-frame state. `wearReset` arms `fadeRate = max(alpha_i ÷ grain) /
+  WEAR_FADE_S` — the deepest band's rate normalized by its OWN grain — and
+  `wearFade` steps every cell by `fadeRate × wearGrain(cell) × dt`. The
+  worst cell (the ratio's argmax) still lands at its predicted tick, so the
+  WINDOW is untouched; every other cell leaves EARLIER, in proportion to
+  its grain. The reset's copy line `w.ghost[i] = w.alpha[i]` stays
+  byte-identical: the feed never sees the dissolve.
+- **THE MEASURED BED.** One `land:8.0` stamp (center 0.5 + the d=0.8 ring's
+  four byte-identical 0.1396 feathers): the center (65,65) carries grain
+  0.78049, tilting its ratio to 0.640623 — it stays the argmax by 4.4×
+  (beating every feather even at the shallowest grain 0.95623). The worst
+  cell's predicted crossing is EXACTLY tick 54 (0.9 s at dt 1/60; the
+  window law pins the PREDICTED float64 crossings, not the observed ticks —
+  the center's float32 accumulation zeroes it at tick 55, and done@56 keeps
+  its one-tick margin). The four feathers leave at FOUR distinct ticks —
+  10, 11, 12, 13 — strictly ordered deepest-grain-first (1.20475 first,
+  0.95623 last), all inside the old tick-20 faint-edge bound while the 0.5
+  center still rides above 0.3 at the last feather's exit. The wiped slate
+  wears in DISTINCT STROKES.
+- **HONESTY.** sim.js stays untouched: RUN_V 12, the state hash, the replay
+  wire, the pins — all frozen. The grain vocabulary (`wearGrain` /
+  `WEAR_GRAIN_LO` / `WEAR_GRAIN_HI`; φ and ψ private) never reaches sim.js
+  or index.jsx — the sim never learns the concrete wears unevenly, and the
+  cabinet keeps feeding slice 175's own events text and blitting the
+  alpha+ghost composite. The grain lives in the module, never imported;
+  wear.js's only import is still the park's grid stride.
+- **Harness:** the slice-181 block imports wear.js TWICE — W181 runs the
+  mutant-applied sim, W181R is always-clean and supplies the expected
+  grains (#5875's P180R pattern) — and runs five laws: the GRAIN law (the
+  field stays inside [0.7, 1.3) over all 17161 cells — touches 0.7 EXACTLY
+  at cell (0,0), comes within 0.005 of 1.3 (measured 1.299991 — frac < 1,
+  the sequence never quite reaches the top), mean 1.0 within 0.01 (measured
+  0.9999877): the grain tilts each cell's rate, never the dissolve's budget
+  as a whole; pure and deterministic, zero new wires), the SEPARATION law
+  (i-adjacent grains differ by ≥ 0.229180 — the structural floor
+  (1−φ)×0.6 — and j-adjacent by ≥ 0.175736 = (1−ψ)×0.6: no two neighbouring
+  patches can ever leave at the same rate), the WINDOW law (every cell's
+  predicted crossing ≤ 54, the worst EXACTLY 54), the MOTTLE law (the four
+  byte-identical feathers zero at four distinct, strictly ordered ticks),
+  and the CABINET DISCIPLINE law (no grain vocabulary past wear.js; the
+  ghost-copy line byte-exact; both mutant targets exist exactly once; RUN_V
+  stays 12). Slice-179 re-grounded with it: the wear law's armed pin and
+  faintFirst now compute the grain-normalized worst ratio (ghost ÷ grain,
+  stride N+1), and the additive law stands untouched — the center's decay
+  is grain-invariant (0.5 − 5×0.5/54 = 0.4537: the center's OWN grain
+  cancels in the normalization). RULES grew `weargrainflat` (the per-cell
+  step loses its grain — the mottle law dies: four identical strokes at one
+  shared tick 12) and `wearfadeunnorm` (the reset arms the raw max — the
+  window law dies: fadeRate 0.5556, the center needs 69 ticks, the tick-56
+  slate is still fading at 0.095); `fadehold` retargeted to the new per-cell
+  step line; `wearblink` untouched (its ghost-copy target is byte-exact).
+  Each caught in its own law (2 / 2 / 1 / 1 red), and the legacy wear
+  mutants (wearthin / wearpaint / wearjunk / wearnoreset) plant lines the
+  slice never touched — verified, no stale plants.
+- **Browser proof.** grainleg 4/4 on the seeded leg: the run starts on a
+  clean concrete slate (painted 0, ghost 0, law disarmed); the real run
+  paints the concrete with NO seat — sim events alone (painted 6, max
+  0.311); THE WIPE DISSOLVES — the restart moves the alpha to the ghost at
+  once (ghost 0.311 alive, `fading` true), the grain-tilted fade reads 0.242
+  at 200 ms and lands at EXACTLY zero with the law disarmed inside the
+  window. grindsmear re-run 7/7 with the grain in force (the steel half and
+  the slate door unchanged). Zero page errors across both legs.
+
+**Honest gaps left.** The grain is RATE-only: the ghost is still the
+layer's own alpha copy, so the grain tilts WHEN a cell leaves, never the
+cell's texture while it rides — a per-cell alpha/grain texture on the blit
+is #5829's next step, and the steel half waits on slice 180. The grain
+field is STATIC per lattice cell: a line re-wiped at the same spot gets the
+same grain every run — no per-run variation, and the field answers the
+grid, not the stamp (a feather's grain is its CELL's, not the stroke's).
+The window law pins PREDICTED crossings; the observed center zeroing rides
+float32 at tick 55 — done@56 keeps the margin, but a future per-layer
+window would re-measure it. And the page leg signs the dissolve by PROBE
+(ghost alive → EXACTLY zero), not pixels: the capture-diff leg stays open.
