@@ -50,9 +50,23 @@ try {
         padDrive(60, { a: true })          // ollies
         padDrive(120, { b: true })        // pumps
         const before = g.state()
-        padDrive(7400, {})               // clock out → run over
-        const end = g.state()
-        g.release()
+        // #6009: clock out EXACTLY. The run's last tick arms the replay tape
+        // synchronously (simTick → checkEnd → startReplay), and every locked
+        // step after arming drains the tape through this very hook (#4806:
+        // under drive, tick() IS the loop — `else if (replayMode) stepReplay()`).
+        // The old fixed padDrive(7400) overshot the clock by ~619 steps and ate
+        // ~580 of the tape's 600 ticks INSIDE the drive, so the replay legs
+        // inherited a corpse (the last ~20 ticks then burned out during the bed
+        // wait). Drive in chunks and stop the instant `done` flips — done and
+        // phase='over' flip atomically at clock-out (sim.js), so the run-end
+        // assertion still holds and the tape is left genuinely mid-replay
+        // (worst case: one chunk of drain, ~99 of 600 ticks).
+        let end = g.state()
+        for (let k = 0; k < 120 && !end.done; k++) { padDrive(100, {}); end = g.state() }
+        // #6009: NO release() in here — the loop stays LOCKED through the slow
+        // PNG/lum capture below, so the tape's real-time window starts with the
+        // replay-screen legs instead of under the capture reads; the release
+        // moves after the lum check.
         return { zero, mid, before, end }
     })
     ok('driving moves the skater', Math.abs(res.mid.x - res.zero.x) + Math.abs(res.mid.z - res.zero.z) > 3)
@@ -78,6 +92,11 @@ try {
         return s / (d.length / 4)
     })
     ok('scene renders (not black)', lum > 40, `mean lum=${lum.toFixed(1)}`)
+
+    // #6009: the loop was locked through the capture above — open it HERE, so
+    // the tape's ~10 s real-time window starts with the replay-screen legs,
+    // not under the PNG/lum reads.
+    await page.evaluate(() => window.__game.release())
 
     // #3225: a finished run shows the REPLAY screen on the replay cam
     const rp = await page.evaluate(() => window.__grindTest.state())
@@ -1214,7 +1233,14 @@ try {
         nm.screen === 'replay' && !!nm.replay && nm.replay.near === true,
         `screen=${nm.screen} near=${nm.replay ? nm.replay.near : '-'} n=${nm.replay ? nm.replay.n : '-'}`)
     const badge = await page.evaluate(() => {
-        const el = document.querySelector('[class~="top-[30%]"]')
+        // #6009: the crown card (#5697 slice 170) shares top-[30%] and mounts
+        // FIRST in the DOM — a bare class selector grabs the empty, dark crown
+        // instead of the badge. Anchor on the badge's own words, the phone
+        // legs' txt() precedent: only the NEAR MISS div starts with them.
+        const els = [...document.querySelectorAll('div')]
+            .filter((d) => d.textContent.trim().startsWith('NEAR MISS'))
+            .sort((a, b) => a.textContent.length - b.textContent.length)
+        const el = els[0]
         return el ? { txt: el.textContent, op: Number(el.style.opacity) } : null
     })
     ok('#3374 the near replay wears its badge', !!badge && /NEAR MISS/.test(badge.txt) && badge.op > 0.5, JSON.stringify(badge))
