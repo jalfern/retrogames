@@ -210,6 +210,9 @@ function spawnEnemy(gs) {
     gs.enemies.push({
         x: gate,
         y: CFG.ceilY + 4,
+        // render-only: which silhouette draws (crab scuttler / sphere diver).
+        // Deterministic from the spawn counter; physics and stateHash ignore it.
+        kind: gs.enemySeq % 2 ? 'sphere' : 'crab',
         vx: gs.enemySeq % 2 ? 1.1 : -1.1,
         vy: 1.2,
         state: 'enter',
