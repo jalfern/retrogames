@@ -11932,3 +11932,88 @@ wallet too full to hold the price says no"), but a wallet with ONE gem of
 room sells the socks and eats the rest quietly. The cap (999) stands: this
 slice gave truncation a voice, not a raise. Slice-189's gaps stand exactly
 as it left them.
+
+## Slice 191 — THE SOCKS TELL (#3941)
+
+The gap slice 190 left standing in its own honest-gaps paragraph, closed:
+`sellSocks` carried the SAME silent-truncation shape the bank line had —
+`added = min(SOCKS_PRICE, CAP − wallet)`, and a wallet with ONE gem of room
+sold the socks FOREVER and ate the second gem without a word, while the
+keeper still claimed "2 gems for the socks you slept in." The economy's
+shape is untouched: WALLET_CAP stays 999, SOCKS_PRICE stays 2, the sale
+still happens at one gem of room, a full till still says no (the refusal
+path is byte-identical), sim.js stays frozen, RUN_V stays 12. The slice
+gives the truncation a voice, nothing more — and the economy's own truth
+makes the wording honest by construction: `lost = capLoss(SOCKS_PRICE,
+added)`, so `added + lost === SOCKS_PRICE` always, and a loss > 0 happens
+exactly when the till ended AT the cap.
+
+The law (`shop.js`, `sellSocks`): one additive field on the sale's own
+return — `lost`, riding the SAME pure capLoss law slice 190 gave the bank
+line, unmodified (whole gems, never negative, junk answers 0). The sale
+never writes the shop it reads; the same wallet always gets the same
+answer; the `min(SOCKS_PRICE, WALLET_CAP - shop.wallet)` line stands
+byte-identical (the slice-17 `socksell` mutant still stands on it).
+
+The keeper (`keeper.js`, `keeperSell(r)`): the bubble never claims gems the
+till did not hand over. The full sale still quotes the price — the classic
+joke, byte-identical ("2 gems for the socks you slept in. Best deal of the
+century.", 60 chars). The capped sale names what landed AND what the cap
+ate ("1 gem for the socks — the till was full, 1 ◆ lost.", 50 chars), one
+id (`sell-socks` — one beat, two truthful shapes), both inside the 64-char
+bubble budget. The default argument (`r = { added: SOCKS_PRICE, lost: 0 }`)
+keeps every old call site on the classic line.
+
+The wiring (index.jsx, `doSell`): one additive line beside the sold flash —
+`setSockLost(r.lost)`, the SAME number the keeper reads, placed AFTER
+`applyWear` so the doSell wiring laws' regex distances stay green.
+`closeShop` retires the line (`setSockLost(0)` beside
+`setSoldFlash(false)`) — speech is not property (slice 18's law): the loss
+is spoken at the till, where the transaction happened, and never outlives
+the visit.
+
+The card (`data-q="sock-lost"`): `{sockLost > 0 && <div>TILL FULL — N ◆
+LOST</div>}` in `#ff4d4d`, slice 190's loss red. "TILL", not "SHOP": the
+over card says SHOP FULL because the shop is elsewhere; this line is read
+standing AT the till. With room in the wallet the line never appears at all
+(the control beat proves the absence).
+
+Proof, three layers:
+
+1. grindcheck laws (four): the composition law (every wallet from empty to
+   full: `added + lost === SOCKS_PRICE` — room for 2 banks 2 and loses
+   nothing, room for 1 banks 1 and loses 1 (the standing gap, spoken), no
+   room says no), the purity + anchors law (the sale never writes the shop
+   it reads, the same answer forever, CAP 999 / PRICE 2 stand, the cap line
+   byte-identical), the keeper truth law (the full sale quotes the price,
+   the capped sale names both numbers and never the full price, one id,
+   both inside the bubble budget), and the cabinet wiring law (doSell rides
+   `r.lost` off the sale itself, the card names the loss in the loss red,
+   closeShop retires the line, `say(keeperSell(r))` carries the same truth,
+   the sim never learns the vocabulary, RUN_V stays 12). Two older laws
+   re-grounded the way slice 190 re-grounded its own: the `say(keeperSell())`
+   pins become `say(keeperSell(r))`. Four mutants, all caught: `sockloss`
+   (`lost: 0` — the sale eats the voice), `socklie` (the truth branch
+   drops, the capped sale speaks the classic LIE), `sockwire` (the
+   assignment severed), `sockcard` (the card line dropped).
+2. gcdrive socksLeg + control beat: from the over card, `setWallet(998)`
+   (room for exactly 1), the shop chip, the socks row — the card reads
+   `TILL FULL — 1 ◆ LOST` in `rgb(255, 77, 77)`, the wallet ends exactly
+   999, the socks are gone, and the keeper's bubble tells the truncation
+   truth on both the contract and the frame. The control beat wipes the
+   store and reloads — the fresh-shop pattern grindshopdrive proved, NOT a
+   new setSocks DEV hook (the harness does not grow for a gag): a fresh
+   device has no chip, `setWallet(2)` lights it, the sale lands whole — no
+   lost line, wallet 4, the classic joke. The landing is deterministic by
+   construction: price 2 into room 1 leaves exactly one outcome.
+3. Prove-fail: each of the four mutants runs the check red on its own law
+   (composition; keeper; wiring ×2) — `caught (1 red)` each — and green
+   restored. The laws have teeth at every layer, pure and wired.
+
+**Honest gaps left.** Slice 190's gaps stand exactly as it left them: gap 3
+(no per-tier voice at bank time — the card says what landed, never WHICH
+tier paid it) and gap 4 (resume carries the cleared peak and holds,
+untested across a save/load boundary). This slice adds one of its own: the
+loss is spoken once, at the till — close the shop and no card ever repeats
+it. The wallet is the permanent record (999 sits on every chip thereafter),
+and a line that outlived the transaction would be a receipt, not a voice.
