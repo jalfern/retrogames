@@ -3,7 +3,7 @@
 // ridden park. Everything else (letters, skater rig, particles) is code too.
 
 import * as THREE from 'three'
-import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
+import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { WEAR_LIFT, WEAR_SAT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module; slice 179 — WEAR_SAT, the dissolve's cap, same source
@@ -33,7 +33,11 @@ function rnd01(i) {
     return (h % 1000) / 1000
 }
 
-function concreteColor(x, z, y, out) {
+// #3941 slice 197 — `worn` (optional): the static surface-wear field from
+// park.groundWear({pack, stain}). Packed corridors darken the deck stroke,
+// damp stains pool in the flats. STRICTLY DARKENING: every multiplier below
+// is <= 1, so worn is never brighter than clean (grindcheck pins it).
+function concreteColor(x, z, y, out, worn) {
     const g = gradAt(x, z)
     const slope = Math.hypot(g.gx, g.gz)
     let r = 0.93, gr = 0.91, b = 0.86                      // sun-baked concrete (warm neutral; #3233 de-mud)
@@ -77,6 +81,12 @@ function concreteColor(x, z, y, out) {
             const scuff = d < 0.3 ? 1 - (1 - d / 0.3) * 0.22 : 1   // dark ridden core
             r *= polish * scuff; gr *= polish * scuff; b *= polish * (scuff * 0.98 + 0.02)
         }
+    }
+    // #3941 slice 197 — THE GROUND REMEMBERS: packed corridor strokes and
+    // damp stains, both strictly darkening (multipliers <= 1).
+    if (worn) {
+        if (worn.pack > 0) { const k = 1 - worn.pack * 0.24; r *= k; gr *= k * 0.99; b *= k * 0.96 }
+        if (worn.stain > 0) { const k = 1 - worn.stain * 0.30; r *= k; gr *= k * 0.96; b *= k * 0.90 }
     }
     return out.setRGB(r * wear, gr * wear, b * wear)
 }
@@ -444,8 +454,14 @@ export function buildPark(scene) {
     const N = Math.ceil((RANGE * 2) / STEP)
     const pos = new Float32Array((N + 1) * (N + 1) * 3)
     const col = new Float32Array((N + 1) * (N + 1) * 3)
+    // #3941 slice 197 — the worn twin of `col`: same geometry, same AO, only
+    // the concrete carries the park's remembered lines. Both arrays live on
+    // mesh.userData.wearCols so the DEV knob swaps them without a rebuild
+    // (the #4327 A/B pattern).
+    const colWorn = new Float32Array((N + 1) * (N + 1) * 3)
     const idx = []
     const c = new THREE.Color()
+    const c2 = new THREE.Color()
     let p = 0
     for (let i = 0; i <= N; i++) {
         for (let j = 0; j <= N; j++) {
@@ -453,6 +469,7 @@ export function buildPark(scene) {
             const y = parkHeight(x, z)
             pos[p] = x; pos[p + 1] = y; pos[p + 2] = z
             concreteColor(x, z, y, c)
+            concreteColor(x, z, y, c2, groundWear(x, z, y))
             // baked curvature AO (#3233): transitions darken cool (the same law
             // as the bowl depth tint), crowns warm slightly into the sun.
             const ao = shadeAt(x, z)
@@ -460,6 +477,9 @@ export function buildPark(scene) {
             col[p] = c.r * dk * lt
             col[p + 1] = c.g * dk * (1 + (lt - 1) * 0.75)
             col[p + 2] = c.b * (dk + (1 - dk) * 0.45) * (1 + (lt - 1) * 0.35)
+            colWorn[p] = c2.r * dk * lt
+            colWorn[p + 1] = c2.g * dk * (1 + (lt - 1) * 0.75)
+            colWorn[p + 2] = c2.b * (dk + (1 - dk) * 0.45) * (1 + (lt - 1) * 0.35)
             p += 3
         }
     }
@@ -471,7 +491,9 @@ export function buildPark(scene) {
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    // ships WORN by default — the ground remembers; the DEV knob can show
+    // the clean twin for A/B proof.
+    geo.setAttribute('color', new THREE.BufferAttribute(colWorn, 3))
     // 4 m-tiling UVs for the concrete texture
     const uv = new Float32Array((N + 1) * (N + 1) * 2)
     let u = 0
@@ -506,6 +528,9 @@ export function buildPark(scene) {
     const mat = new THREE.MeshStandardMaterial({ map: concreteTex, bumpMap: concreteTex, bumpScale: 0.5, vertexColors: true, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.receiveShadow = true
+    // #3941 slice 197 — both concrete palettes ride on the mesh so the DEV
+    // knob (and the A/B proof) can swap vertex colors in place.
+    mesh.userData.wearCols = { worn: colWorn, clean: col }
     scene.add(mesh)
 
     // rails

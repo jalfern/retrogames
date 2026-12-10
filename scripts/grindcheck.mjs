@@ -128,7 +128,8 @@ if (MUTI > -1 && !MUT) {
         'paceflatter', 'paceblind', 'paceaxis', 'wordband',
         'flipblind', 'flipgun', 'flipsteady',
         'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset',
-        'envoff', 'envflat', 'envsplit']
+        'envoff', 'envflat', 'envsplit',
+        'wearoff', 'wearbright', 'wearcrown', 'wearflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -21478,6 +21479,87 @@ const WORDS62 = {
         !simRaw196.includes('environmentIntensity')
         && !simRaw196.includes('applySkyEnvironment')
         && !simRaw196.includes('SKY_GRAD'))
+}
+
+// ── #3941 slice 197 — THE GROUND REMEMBERS ─────────────────────────────────
+// Static surface wear: the concrete itself carries the lines the park was
+// ridden on. park.groundWear(x, z, y) is pure and deterministic — packed
+// corridors as polylines through the park's OWN landmark constants (GAP_LIP,
+// GAP_LAND, the letters' houses, DROPIN_CREST, the spot's stair rail) plus
+// slope-gated damp stains that pool only in the flats. Both strictly
+// darkening. art.js bakes the worn AND clean vertex-color palettes onto the
+// park mesh, ships WORN, and the DEV knob swaps the arrays for the A/B leg
+// (the grindsenv pattern). sim.js never hears about it — RUN_V frozen.
+// Mutants: wearoff severs the field from the worn palette, wearbright flips
+// the pack stroke to LIGHTENING, wearcrown/wearflat drop the stain gates —
+// each must turn a pin red.
+{
+    const artRaw197 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw197 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw197 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const parkRaw197 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
+    const artMut197 = MUT === 'wearoff'
+        ? artRaw197.replace('concreteColor(x, z, y, c2, groundWear(x, z, y))', 'concreteColor(x, z, y, c2)')
+        : MUT === 'wearbright'
+            ? artRaw197.replace('const k = 1 - worn.pack * 0.24', 'const k = 1 + worn.pack * 0.24')
+            : artRaw197
+    const parkMut197 = MUT === 'wearcrown'
+        ? parkRaw197.replace('* flat * (1 - crown)', '* flat')
+        : MUT === 'wearflat'
+            ? parkRaw197.replace('const flat = 1 - Math.min(1, slope / 0.22)', 'const flat = 1')
+            : parkRaw197
+    const PK197 = MUT === 'wearcrown' || MUT === 'wearflat'
+        ? await import('data:text/javascript;base64,' + Buffer.from(parkMut197).toString('base64'))
+        : await import('../src/games/GrindCity/park.js')
+    const n197 = (s, x) => s.split(x).length - 1
+    // the corridors law: the pack stroke sits EXACTLY on the ridden lines —
+    // every landmark anchor packs to 1, and off-corridor concrete is pristine
+    const anchors197 = [[PK197.GAP_LIP.x, PK197.GAP_LIP.z], [PK197.GAP_LAND.x, PK197.GAP_LAND.z], [5, 13], [PK197.DROPIN_CREST.x, PK197.DROPIN_CREST.z], [5.8, -25], [-12, -1], [-35, -3.8], [20.4, 1.8]]
+    const far197 = [[30, 30], [-30, 25], [35, -20], [-40, -33.6]]
+    ok('#3941 slice 197 the corridors are the park\'s own geography — pack hits 1 at every ridden anchor (GAP_LIP, GAP_LAND, A, DROPIN_CREST, S, E, T, the spot rail end) and is exactly 0 more than 3 m off any line',
+        anchors197.every(([x, z]) => PK197.groundWear(x, z, PK197.parkHeight(x, z)).pack === 1)
+        && far197.every(([x, z]) => PK197.groundWear(x, z, PK197.parkHeight(x, z)).pack === 0))
+    // the stain gates law: damp pools in the FLATS only — every stained vertex
+    // on the mesh grid is below the slope gate and off the crowns (wearcrown/
+    // wearflat open a gate and stains bleed onto crowns and steep faces)
+    let stainLeaks197 = 0, stainHits197 = 0
+    for (let x = -PK197.MESH_RANGE; x <= PK197.MESH_RANGE; x += PK197.MESH_STEP) {
+        for (let z = -PK197.MESH_RANGE; z <= PK197.MESH_RANGE; z += PK197.MESH_STEP) {
+            const w = PK197.groundWear(x, z, PK197.parkHeight(x, z))
+            if (w.stain <= 0) continue
+            stainHits197++
+            const g = PK197.gradAt(x, z)
+            if (Math.hypot(g.gx, g.gz) >= 0.22 || PK197.shadeAt(x, z) >= 1.06) stainLeaks197++
+        }
+    }
+    ok('#3941 slice 197 stains pool where water would — every stained vertex on the mesh grid is flat (slope < 0.22) and crown-free (shadeAt < 1.06), and the flats DO stain (wearcrown/wearflat drop a gate: stains bleed onto crowns and steep faces)',
+        stainHits197 > 0 && stainLeaks197 === 0)
+    // purity: deterministic, bounded, junk answers zero
+    const wA197 = PK197.groundWear(5, 12, 0.3), wB197 = PK197.groundWear(5, 12, 0.3)
+    ok('#3941 slice 197 the field is pure — same input twice answers identical, junk answers zero, and every pack/stain on the grid stays in 0..1',
+        wA197.pack === wB197.pack && wA197.stain === wB197.stain
+        && PK197.groundWear(NaN, 0, 0).pack === 0 && PK197.groundWear(NaN, 0, 0).stain === 0
+        && PK197.groundWear(Infinity, 1, 2).pack === 0
+        && (() => { for (let x = -40; x <= 40; x += 1.6) for (let z = -40; z <= 40; z += 1.6) { const w = PK197.groundWear(x, z, PK197.parkHeight(x, z)); if (w.pack < 0 || w.pack > 1 || w.stain < 0 || w.stain > 1) return false } return true })())
+    // the art wire: the field feeds the worn palette, strictly darkening, and
+    // both palettes ride the mesh (wearoff severs the feed; wearbright
+    // lightens — the darkening line dies)
+    ok('#3941 slice 197 the art wire — art.js imports the field, concreteColor takes the worn flag, buildPark bakes BOTH palettes (worn via groundWear, clean untouched), the mesh ships WORN and carries wearCols (wearoff severs the feed, wearbright lightens the stroke)',
+        n197(artMut197, 'shadeAt, groundWear, SPOT_PAD') === 1
+        && n197(artMut197, 'function concreteColor(x, z, y, out, worn)') === 1
+        && n197(artMut197, 'concreteColor(x, z, y, c2, groundWear(x, z, y))') === 1
+        && n197(artMut197, 'const k = 1 - worn.pack * 0.24; r *= k; gr *= k * 0.99; b *= k * 0.96') === 1
+        && n197(artMut197, 'const k = 1 - worn.stain * 0.30; r *= k; gr *= k * 0.96; b *= k * 0.90') === 1
+        && n197(artMut197, "geo.setAttribute('color', new THREE.BufferAttribute(colWorn, 3))") === 1
+        && n197(artMut197, 'mesh.userData.wearCols = { worn: colWorn, clean: col }') === 1)
+    // the cabinet knob: the leg's only handle — swaps the color attribute
+    // between the two palettes in place
+    ok('#3941 slice 197 the A/B knob — index.jsx captures the park mesh and the wear knob swaps the vertex-color array between worn and clean in place',
+        n197(cabRaw197, 'const parkMesh = buildPark(scene)') === 1
+        && n197(cabRaw197, 'attr.array = on ? parkMesh.userData.wearCols.worn : parkMesh.userData.wearCols.clean') === 1)
+    // solitude: the sim never hears about the paint — RUN_V and schema frozen
+    ok('#3941 slice 197 presentation by construction — sim.js never mentions the field or the palettes (pins/schema/RUN_V frozen)',
+        !simRaw197.includes('groundWear') && !simRaw197.includes('wearCols'))
 }
 
 if (MUT) {

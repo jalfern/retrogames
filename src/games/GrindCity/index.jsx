@@ -528,7 +528,11 @@ const GrindCityGame = () => {
         // so the metals finally reflect the backdrop instead of the void.
         // Presentation only — zero sim bytes, RUN_V frozen.
         applySkyEnvironment(renderer, scene)
-        buildPark(scene)
+        // #3941 slice 197 — THE GROUND REMEMBERS: the concrete is built with
+        // two vertex-color palettes (worn/clean) on mesh.userData.wearCols;
+        // the DEV knob below swaps them for the A/B proof. Presentation only —
+        // zero sim bytes, RUN_V frozen.
+        const parkMesh = buildPark(scene)
         // #5655 slice 166 — the park is lived-in: grind trails under every rail
         // and splats at the rail feet / signboards, so the park remembers the
         // thousands of runs before this one.
@@ -4545,6 +4549,15 @@ const GrindCityGame = () => {
                 // off/on to prove the metals actually reflect the sky (a pixel
                 // delta, not a vibe). Off = intensity 0, on = the shipped value.
                 skyenv: (on) => { scene.environmentIntensity = on ? SKY_ENV_INTENSITY : 0 },
+                // #3941 slice 197 — surface-wear A/B: swap the park's vertex
+                // colors between the worn palette (shipped default) and the
+                // clean twin (pre-197 concrete). The browser leg measures the
+                // luminance drift on/off the ridden corridors.
+                wear: (on) => {
+                    const attr = parkMesh.geometry.attributes.color
+                    attr.array = on ? parkMesh.userData.wearCols.worn : parkMesh.userData.wearCols.clean
+                    attr.needsUpdate = true
+                },
                 quality: () => {
                     const gl = renderer.getContext()
                     return { steps: qStep, armed: qArmed, dpr: renderer.getPixelRatio(),
