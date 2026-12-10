@@ -510,23 +510,36 @@ const AsteroidsGame = () => {
             }
 
             // UI
-            if (gs.attract) {
-                ctx.fillStyle = '#ffffff'
-                ctx.font = '20px monospace'
+            // #5894 — overlay text on the beam, not on paint: the attract and
+            // game-over chrome was the last raw-#ffffff surface left on the
+            // field, against the #4785 "one tint, not raw white" doctrine and
+            // the #5612/#3568 beam-burn policy every stroke obeys. Same
+            // overplot as the hull — a wide faint stroke under a bright core —
+            // so the letters read as phosphor. Draw-time only.
+            const beamText = (text, x, y, size, alpha = 1) => {
+                ctx.font = `${size}px monospace`
                 ctx.textAlign = 'center'
-                ctx.fillText("PRESS ANY KEY TO START", gs.width / 2, gs.height - 50)
-                ctx.fillText("ATTRACT MODE", gs.width / 2, 50)
+                ctx.globalAlpha = 0.28 * alpha
+                ctx.strokeStyle = INK_BRIGHT
+                ctx.lineWidth = Math.max(2.5, size * 0.18)
+                ctx.strokeText(text, x, y)
+                ctx.globalAlpha = alpha
+                ctx.fillStyle = INK_BRIGHT
+                ctx.fillText(text, x, y)
+                ctx.globalAlpha = 1
+            }
+            if (gs.attract) {
+                // The start prompt breathes like the play-again prompt does;
+                // the title holds steady.
+                const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(gs.tickN / 18))
+                beamText("PRESS ANY KEY TO START", gs.width / 2, gs.height - 50, 20, pulse)
+                beamText("ATTRACT MODE", gs.width / 2, 50, 20)
             }
             if (gs.over) {
-                ctx.fillStyle = '#ffffff'
-                ctx.textAlign = 'center'
-                ctx.font = '22px monospace'
-                ctx.fillText('GAME OVER', gs.width / 2, gs.height / 2 - 8)
-                ctx.font = '14px monospace'
-                ctx.fillText(`FINAL SCORE ${gs.score}`, gs.width / 2, gs.height / 2 + 14)
+                beamText('GAME OVER', gs.width / 2, gs.height / 2 - 8, 22)
+                beamText(`FINAL SCORE ${gs.score}`, gs.width / 2, gs.height / 2 + 14, 14)
                 if (Math.floor(gs.tickN / 30) % 2 === 0) {
-                    ctx.font = '12px monospace'
-                    ctx.fillText('PRESS ANY KEY TO PLAY AGAIN', gs.width / 2, gs.height / 2 + 36)
+                    beamText('PRESS ANY KEY TO PLAY AGAIN', gs.width / 2, gs.height / 2 + 36, 12)
                 }
             }
         }
