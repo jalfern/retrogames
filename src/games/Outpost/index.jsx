@@ -79,6 +79,19 @@ const rockHalo = (t) => {
 // (near may reach idx 6, never a face's 7+), so lit rock always reads brighter.
 const rockTone = (halo, grain) => (halo === 1 ? 7 + grain % 3 : halo === 2 ? 3 + grain % 4 : grain % 6)
 
+// #5948 mass pass: solid tile bodies behind the glyph field, so the rock reads
+// as a mass and dug space reads as carved ground instead of ink on a void.
+// Rock bodies are the glyph shade halved — strictly darker than any ink — so
+// the #4396 depth law (peak-ink separation) and outpostplay's cool-rock /
+// warm-zero pins hold; the halo band still lights the dig face. Floor bodies
+// are a warm dark grain (the floor hue), never cool, keeping the floor pin.
+const shadeHalf = (hex) => {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgb(${Math.round(((n >> 16) & 255) * 0.5)},${Math.round(((n >> 8) & 255) * 0.5)},${Math.round((n & 255) * 0.5)})`
+}
+const ROCK_BODIES = ROCK_SHADES.map(shadeHalf)
+const FLOOR_BODIES = ['#251a10', '#2b1f13', '#1f150c']
+
 let demos = {}
 const demoRun = (seed) => {
     if (!demos[seed]) demos[seed] = plan(seed).script
@@ -206,10 +219,15 @@ const OutpostGame = () => {
                     const px = x * CW, py = y * CH
                     const t = gs.cave.t[i]
                     if (t === ROCK) {
-                        bgx.fillStyle = ROCK_SHADES[rockTone(halo[i], rockGrain(i))]
+                        const tone = rockTone(halo[i], rockGrain(i))
+                        bgx.fillStyle = ROCK_BODIES[tone]
+                        bgx.fillRect(px, py, CW, CH)
+                        bgx.fillStyle = ROCK_SHADES[tone]
                         bgx.fillText('#', px + CW / 2, py + CH - 7)
                         if (gs.cave.ore[i]) { bgx.fillStyle = '#d8b23e'; bgx.fillText('%', px + CW / 2, py + CH - 7) }
                     } else {
+                        bgx.fillStyle = FLOOR_BODIES[rockGrain(i) % FLOOR_BODIES.length]
+                        bgx.fillRect(px, py, CW, CH)
                         bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#6b5433'
                         bgx.fillText(t === STAIRS ? '>' : '.', px + CW / 2, py + CH - 7)
                     }
