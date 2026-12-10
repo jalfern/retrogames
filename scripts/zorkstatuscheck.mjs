@@ -424,8 +424,12 @@ r.check("#4946: the loudness law — no shadow voice reaches the grue's dread",
 //     driven arrival, the synthetic new arrival, the appears pair, the restart
 //     re-answer) and the two silence-pins stand — silence is cheap, the
 //     response is the proof;
-//   • steady flipped false → the enumeration pin falls (kind) and the look
-//     pin falls (every presence reprint answers again).
+//   • steady flipped false → the enumeration pin falls (kind), the look pin
+//     falls (every presence reprint answers again), and the driven wait pin
+//     falls with it on any turn whose prose reprints the presence after a held
+//     look — the axe-chatter reply fails the `also` gate itself and stays
+//     quiet either way, so the ROM's RNG decides whether that turn comes; the
+//     look pin is the proof, the wait pin its RNG-bound witness.
 // #4954 pin block — see storySfx.js for the law.
 const TROLL_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']
 const TROLL_IN = 'A nasty-looking troll, brandishing a bloody axe, blocks all passages out of the room.'
@@ -468,14 +472,34 @@ r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
 // load-bearing here; the silence is. (Observed once on a 105/106 run: ZORK I
 // monsters move when you do, and a mid-visit wander must not read as broken —
 // the anchor rides the ROOM, which is exactly what these pins assert.)
+//
+// The look pin is strict silence. The wait pin asserts what the law actually
+// PROMISES, because the ROM's RNG is unseeded (ifvms ZVM.random() falls back
+// to Math.random — there is no determinism to pin against): the troll can step
+// out before the look turn, the `also` gate withholds the anchor, the look
+// stays honestly silent — and the wanderer's RETURN on the wait turn is then a
+// new arrival, the same semantics the appears-pair pin below proves ("the
+// voice follows the creature"). What the pin can promise is: while the look
+// HELD the anchor (its prose named the troll), the wait turn never answers the
+// troll's arrival again. Nightly 48422781465 failed the strict form once on
+// exactly that wander-and-return; 11 local boots never saw it — a low-rate
+// coin the ROM flips, not a regression (the strict look pin still carries the
+// steady=false proof, and a transient thief fire belongs to the thief's own
+// pin, not this one).
 const trollLook2 = await sendCap(trl.st, trl.vm, 'look')
+const trollLookBand = trl.st.bands[trl.st.bands.length - 1]
+const trollLookFired = trolo.prompt(trollLook2, trollLookBand)
+const lookHeld = /nasty-looking troll/i.test(trollLook2)
 r.check('#4954: the breath is steady — a look in the room stays silent',
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollLook2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+  shadowRoom(trollLookBand) === 'The Troll Room' && trollLookFired.length === 0,
+  `lookHeld=${lookHeld} fired=${trollLookFired.join('+') || '(silent)'}`)
 const trollWait2 = await sendCap(trl.st, trl.vm, 'wait')
+const trollWaitBand = trl.st.bands[trl.st.bands.length - 1]
+const trollWaitFired = trolo.prompt(trollWait2, trollWaitBand)
 r.check("#4954: …and another turn in the troll's company is steady state — silence",
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollWait2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+  shadowRoom(trollWaitBand) === 'The Troll Room' &&
+    (!lookHeld || !trollWaitFired.includes('troll')),
+  `lookHeld=${lookHeld} fired=${trollWaitFired.join('+') || '(silent)'} room=${shadowRoom(trollWaitBand)}`)
 // Leave and return: the anchor rides the ROOM. The Cellar band clears it, and
 // walking back into the troll's presence is a new arrival (the drip's
 // semantics). Synthetic bands, as in the #4933/#4941 siblings — the Troll Room
