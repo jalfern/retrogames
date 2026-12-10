@@ -256,21 +256,59 @@ const ArkanoidGame = () => {
                 ctx.fillRect(x + w - 3, y + h - 3, 1, 1)
             }
         }
+        let lastPaddleX = null
         const drawPaddle = (P) => {
+            const x0 = P.x - P.w / 2
+            const y0 = CFG.paddleY
+            const h = CFG.paddleH
+            // plated hull: lit deck plate over a darker waterline
             ctx.fillStyle = '#0e2c4a'
-            ctx.fillRect(P.x - P.w / 2, CFG.paddleY, P.w, CFG.paddleH)
-            ctx.fillStyle = '#5dc8ff'
-            ctx.fillRect(P.x - P.w / 2, CFG.paddleY, P.w, 2)
-            ctx.fillStyle = '#e9f7ff'
-            ctx.fillRect(P.x - 2, CFG.paddleY + 1, 4, 2)
-            ctx.fillStyle = '#ff5db0'
-            ctx.fillRect(P.x - P.w / 2, CFG.paddleY, 3, CFG.paddleH)
-            ctx.fillRect(P.x + P.w / 2 - 3, CFG.paddleY, 3, CFG.paddleH)
-            // body tone + contact shadow — the paddle reads as a lit plate, not a bar
+            ctx.fillRect(x0, y0, P.w, h)
+            ctx.fillStyle = '#16405f'
+            ctx.fillRect(x0, y0, P.w, h - 2)
             ctx.fillStyle = '#2a5a7a'
-            ctx.fillRect(P.x - P.w / 2 + 3, CFG.paddleY + 4, P.w - 6, 2)
+            ctx.fillRect(x0 + 2, y0 + h - 3, P.w - 4, 2)
+            // lit rail along the top edge, brighter toward midship
+            ctx.fillStyle = '#5dc8ff'
+            ctx.fillRect(x0, y0, P.w, 2)
+            ctx.fillStyle = '#9fe0ff'
+            ctx.fillRect(x0 + 4, y0, P.w - 8, 1)
+            // pink flare caps with lit tips — the Vaus side identity
+            ctx.fillStyle = '#ff5db0'
+            ctx.fillRect(x0, y0, 3, h)
+            ctx.fillRect(x0 + P.w - 3, y0, 3, h)
+            ctx.fillStyle = '#e9f7ff'
+            ctx.fillRect(x0, y0, 3, 1)
+            ctx.fillRect(x0 + P.w - 3, y0, 3, 1)
+            // cockpit pod: canopy pulses on a two-frame cycle keyed to the sim tick
+            ctx.fillStyle = '#0e2c4a'
+            ctx.fillRect(P.x - 5, y0 + 1, 10, h - 2)
+            ctx.fillStyle = Math.floor(gs.tick / 20) % 2 === 0 ? '#e9f7ff' : '#ffffff'
+            ctx.fillRect(P.x - 4, y0 + 2, 8, 2)
+            ctx.fillStyle = 'rgba(93,200,255,0.5)'
+            ctx.fillRect(P.x - 3, y0 + 4, 6, 1)
+            // directional thruster flicker: plume trails the side the hull moves away from
+            const dx = lastPaddleX === null ? 0 : P.x - lastPaddleX
+            lastPaddleX = P.x
+            if (dx !== 0) {
+                const len = Math.floor(gs.tick / 3) % 2 === 0 ? 6 : 4
+                if (dx > 0) {
+                    ctx.fillStyle = 'rgba(93,200,255,0.5)'
+                    ctx.fillRect(x0 - 3, y0 + 2, 3, 3)
+                    ctx.fillStyle = 'rgba(93,200,255,0.25)'
+                    ctx.fillRect(x0 - len, y0 + 3, len - 3, 2)
+                } else {
+                    ctx.fillStyle = 'rgba(93,200,255,0.5)'
+                    ctx.fillRect(x0 + P.w, y0 + 2, 3, 3)
+                    ctx.fillStyle = 'rgba(93,200,255,0.25)'
+                    ctx.fillRect(x0 + P.w + 3, y0 + 3, len - 3, 2)
+                }
+            }
+            // contact shadow with a cyan floor sheen — the Vaus hovers above the floor
             ctx.fillStyle = 'rgba(0,0,0,0.5)'
-            ctx.fillRect(P.x - P.w / 2, CFG.paddleY + CFG.paddleH + 1, P.w, 2)
+            ctx.fillRect(x0, y0 + h + 1, P.w, 2)
+            ctx.fillStyle = 'rgba(93,200,255,0.18)'
+            ctx.fillRect(x0 + 2, y0 + h + 1, P.w - 4, 1)
         }
         const drawCapsule = (c) => {
             ctx.fillStyle = CAPCOL[c.kind] || '#fff'
