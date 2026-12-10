@@ -425,7 +425,8 @@ r.check("#4946: the loudness law — no shadow voice reaches the grue's dread",
 //     re-answer) and the two silence-pins stand — silence is cheap, the
 //     response is the proof;
 //   • steady flipped false → the enumeration pin falls (kind) and the look
-//     pin falls (every presence reprint answers again).
+//     pin falls (every presence reprint answers again — the wait pin with it,
+//     2026-12-10: the steady pins now ride a bounded re-walk, see below);
 // #4954 pin block — see storySfx.js for the law.
 const TROLL_ROUTE = ['s', 'e', 'open window', 'enter window', 'w', 'move rug', 'open trap door', 'open case', 'take lamp', 'turn on lamp', 'd', 'n']
 const TROLL_IN = 'A nasty-looking troll, brandishing a bloody axe, blocks all passages out of the room.'
@@ -465,17 +466,50 @@ r.check('#4954: twelve commands reach The Troll Room and the arrival breathes',
   `${trollFired.join('+')} / ${JSON.stringify(trollBand).slice(0, 40)}`)
 // While the room holds, everything else in it is steady state — looks that
 // re-print the presence line, axe-chatter, even a wander. The prose is not
-// load-bearing here; the silence is. (Observed once on a 105/106 run: ZORK I
-// monsters move when you do, and a mid-visit wander must not read as broken —
-// the anchor rides the ROOM, which is exactly what these pins assert.)
-const trollLook2 = await sendCap(trl.st, trl.vm, 'look')
+// load-bearing here; the silence is. (Observed twice — a 105/106 run once,
+// and nightly 48422781465 on 2026-12-10: ZORK I monsters move when you do,
+// and on a fresh RNG draw the troll can step OUT on the look turn — the
+// prose stops naming it, the `also` gate withholds, the steady anchor clears
+// — then step back IN on the wait turn, where the re-printed presence line
+// answers as a NEW arrival. That is the creature law below working correctly
+// ("the voice follows the creature"), not a steady-state breach — but the
+// old pin read the re-answer as a broken silence. A wander visit proves
+// nothing about the steady state, so the pin reboots and re-walks like the
+// arrival coin above: the proof is a visit where the troll stays home across
+// look AND wait. The pins still assert on the LAST observed visit, wander or
+// not — silence is cheap, and a dead law must still fall.)
+let trollSteady = false
+let trollLookOk = false
+let trollWaitOk = false
+let trollLookFired = []
+let trollWaitFired = []
+for (let tries = 0; tries < 4 && !trollSteady; tries++) {
+  if (tries > 0) {
+    await sendCap(trl.st, trl.vm, 'restart')
+    await sendCap(trl.st, trl.vm, 'y')
+    await wait(140)
+    trolo.invalidate()
+    for (const cmd of TROLL_ROUTE.slice(0, -1)) await sendCap(trl.st, trl.vm, cmd)
+    trolo.prompt(await sendCap(trl.st, trl.vm, 'n'), trl.st.bands[trl.st.bands.length - 1])
+  }
+  const lookBand = trl.st.bands[trl.st.bands.length - 1]
+  trollLookFired = trolo.prompt(await sendCap(trl.st, trl.vm, 'look'), lookBand)
+  const lookRoomOk = shadowRoom(lookBand) === 'The Troll Room'
+  // The anchor rides the ROOM: it survives the look turn only while the
+  // prose still names the living troll. A cleared anchor means the visit
+  // wandered — the turns below proved nothing about the steady state.
+  const anchorHeld = trolo.peek().steady.includes('troll:the troll room')
+  const waitBand = trl.st.bands[trl.st.bands.length - 1]
+  trollWaitFired = trolo.prompt(await sendCap(trl.st, trl.vm, 'wait'), waitBand)
+  const waitRoomOk = shadowRoom(waitBand) === 'The Troll Room'
+  trollLookOk = lookRoomOk && trollLookFired.length === 0
+  trollWaitOk = waitRoomOk && trollWaitFired.length === 0
+  trollSteady = trollLookOk && trollWaitOk && anchorHeld
+}
 r.check('#4954: the breath is steady — a look in the room stays silent',
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollLook2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
-const trollWait2 = await sendCap(trl.st, trl.vm, 'wait')
+  trollLookOk, `fired=${trollLookFired.join('+') || 'none'} steady=${trollSteady}`)
 r.check("#4954: …and another turn in the troll's company is steady state — silence",
-  shadowRoom(trl.st.bands[trl.st.bands.length - 1]) === 'The Troll Room' &&
-    trolo.prompt(trollWait2, trl.st.bands[trl.st.bands.length - 1]).length === 0)
+  trollWaitOk, `fired=${trollWaitFired.join('+') || 'none'} steady=${trollSteady}`)
 // Leave and return: the anchor rides the ROOM. The Cellar band clears it, and
 // walking back into the troll's presence is a new arrival (the drip's
 // semantics). Synthetic bands, as in the #4933/#4941 siblings — the Troll Room
