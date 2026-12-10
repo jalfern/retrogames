@@ -11195,3 +11195,65 @@ feel question the gates own, not this slice. And the colour law rides the
 WHOLE chip: pink is the rival's identity even while the chip shouts
 ▲+150 in green — a two-tone chip (pink base, coloured delta) would need
 child spans the one-chip doctrine never grew.
+
+## Slice 183 — THE PACE VOICE (#3941)
+
+Slice 182 left the delta a SNAPSHOT: the chip says where the race stands
+this instant, never how fast the gap is moving. Slice 183 gives the chip a
+second voice — the RATE. `paceRead(win)` in ghost.js is a pure law over a
+tick-stamped ring of `{tick, delta}` samples (the money-axis delta the
+same `raceDelta` already feeds the chip's first voice): it takes the
+drift between the window's first and last sample, divides by the span in
+seconds, and names the drift. `GAINING` above +8 pts/s, `FALLING BACK`
+below −8, `STEADY` inside the deadband — and `null` while the history is
+thin (fewer than two samples, or a span under `PACE_MIN_SPAN` = 180
+ticks): silence, never a guess. The ring is `PACE_WINDOW` = 360 ticks
+(six seconds of race) wide; the cabinet samples one point per sim tick
+(deduped on `sim.tick`, so the read is frame-rate independent) and trims
+the front as the window slides.
+
+- **THE WORD IS THE RATE'S SIGN, NEVER THE LEAD.** Gaining while behind
+  is fact — the voice says `GAINING` while the chip is red with `▼-300`.
+  Losing while ahead is a warning — `FALLING BACK` rides a green `▲+150`.
+  The honesty doctrine slice 182 wrote for the delta (the chip can never
+  flatter) extends to the rate: the voice describes the drift, and the
+  drift does not care who is winning. The colour law is untouched — the
+  LEAD still owns the chip's colour alone (slice 182); the pace word is
+  text at the tail, same pink/green/red chip.
+- **WIRING.** The chip block (`index.jsx`) samples `rd.scoreDelta` per
+  tick while the chip is painted, trims, and appends ` · WORD` to the
+  chip text only when `paceRead` speaks. Both contract states carry
+  `pace` (the law's `{word, rate}` or null) inside the existing ghost
+  object — additive, schema frozen; `ghostSim.done` silences it with the
+  rest of the race read. `startGhost` re-arms the ring with the run and
+  the hidden branch clears it, so a paused, replayed or finished chip
+  never carries a stale pace. sim.js stays untouched: RUN_V stays 12,
+  the state hash, the replay wire, the pins — all frozen. The ring lives
+  in the cabinet; the ghost sim never learns it exists.
+- **Harness:** grindcheck grows nine pure-law laws (the span gate, the
+  deadband edges both signs, the drift arithmetic to a tenth, the
+  silence-before-the-floor, window trimming, purity — same samples, same
+  read, no mutation) plus a wiring law pinning the cabinet's regexes
+  (sample-per-tick, trim, the suffix, both states carrying `pace`).
+  RULES grew `paceflatter` (swaps GAINING ↔ FALLING BACK — the honesty
+  laws die, 7 red) and `paceblind` (always null — the voice laws die,
+  8 red); both caught. gcdrive's chip regex and deltaLeg's snap regex
+  grew the optional ` · WORD` suffix, and the new paceLeg proves the
+  voice against LIVE facts: early in a run the chip is painted but the
+  voice is silent; once the window fills, the chip's suffix IS the
+  state's own word at the same snapshot; and teleport forces the drift
+  both ways — a +1,000,000 surge says `GAINING` with rate > 0, a
+  −1,000,000 dump says `FALLING BACK` with rate < 0.
+
+**Honest gaps left.** The voice reads the MONEY axis only — a letters-only
+surge is silence or STEADY, never GAINING (the delta the ring samples is
+`raceDelta.scoreDelta`; the letter tie-break has no rate of its own). The
+window width (360 ticks) and the deadband (8 pts/s) are feel numbers set
+once and never playtested — the gates own the calibration, and a slower
+drift than the deadband is by design a STEADY race, not a quiet one. The
+word describes the RACE's pace, not the player's: both sides paying fast
+with the gap flat reads STEADY, because the gap IS steady — a per-side
+pace curve would need history the ghost's pad log does not carry. And the
+voice is silent on flips: the overtake beat has its ping (slice 182), but
+a word turning GAINING → FALLING BACK paints without a tone — whether a
+flip deserves one is a feel question, not an engine one.
