@@ -15,8 +15,11 @@ import { CFG } from './sim.js'
 // at its edges rather than the maze's far corners)
 export const TORCH_REACH = CFG.torchReach
 
-// the maze never goes fully black: the ambient the stone keeps out of reach
-export const AMBIENT = 0.28
+// the maze never goes fully black: the ambient the stone keeps out of reach.
+// High enough that the whole dungeon's brickwork reads at a glance, the way
+// the cabinet's uniformly-lit halls do — the torch pool is the warm accent on
+// top of a visible maze, not the only thing keeping it from a void.
+export const AMBIENT = 0.5
 
 // torch brightness at a point, in [0,1]: 1 at the hero, falling to 0 at
 // TORCH_REACH cells away. Monotonic in distance (never brighter the farther
@@ -74,14 +77,14 @@ export const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 // and ten worlds stop sharing one black floor. The floor keeps a lower ambient
 // than the walls AND a darkened stone, so at every torch level it stays below
 // the wall bodies — raised brick remains the brightest thing in the frame.
-export const FLOOR_AMBIENT = 0.12
+export const FLOOR_AMBIENT = 0.2
 
 // a stone colour scaled toward black, as #rrggbb
 const scaleHex = (stone, k) => '#' + hex(stone)
     .map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join('')
 
 export function floorTones(mat) {
-    return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }
+    return { a: scaleHex(mat.dark, 0.66), b: scaleHex(mat.dark, 0.55), seam: mat.mortar }
 }
 
 // #5187 — floor grain: every world's ground wears the marks of the stone it
