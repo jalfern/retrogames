@@ -150,6 +150,15 @@ function nearDeveloped(g, x, y) {
     return best
 }
 
+// #6110 the strike law, in one place. The seed cell when it stands developed,
+// else the nearest developed burnable cell — the rule the strike loop runs and
+// the rule the fire forecast (#6110) points at. ONE helper, two readers: the
+// warning cannot drift from the law it warns about, because it IS the law.
+export function strikeCellFor(g, x, y) {
+    const at = g.grid[idx(x, y)]
+    return isZone(at.t) && at.lvl > 0 ? [x, y] : nearDeveloped(g, x, y)
+}
+
 // #6099 the smolder — the fire script's year of lead time. One year before a
 // seed strikes (f.year - 1), its cell SMOLDERS: a charred patch, embers
 // breathing on the slow clock, an announced crackle. The smolder persists
@@ -165,6 +174,29 @@ export function smolderingSeeds(g) {
         if (f.year - 1 > g.year) continue           // the watch has not opened
         if (g.doneFire?.includes(i + 'i')) continue // the seed has struck
         out.push(f)
+    }
+    return out
+}
+
+// #6110 the fire forecast — the smolder's year of lead time, pointed at the
+// damage. Same window as smolderingSeeds (the watch year on, until the seed
+// strikes), and each entry carries the cell the fire law will strike, computed
+// through strikeCellFor — the strike loop's own helper. Derived state: a
+// read-only walk over the script, no grid field, stateHash untouched — the
+// smolder's own precedent, one layer further: the smolder says SOMETHING is
+// coming, the forecast says WHERE. The forecast is the city as it stands; the
+// strike is the city as the strike year's economy left it — one growth beat of
+// honest uncertainty (the original never told you where the fire would break
+// either), and a station inside the marked cell's douse ring answers it either
+// way. A null strike is the dud year made visible: nothing developed anywhere.
+export function fireForecasts(g) {
+    const S = SCEN[g.sc]
+    const out = []
+    for (let i = 0; i < S.fires.length; i++) {
+        const f = S.fires[i]
+        if (f.year - 1 > g.year) continue           // the watch has not opened
+        if (g.doneFire?.includes(i + 'i')) continue // the seed has struck
+        out.push({ i, x: f.x, y: f.y, strike: strikeCellFor(g, f.x, f.y) })
     }
     return out
 }
@@ -260,7 +292,11 @@ function yearTick(g) {
     for (let i = 0; i < S.fires.length; i++) {
         const f = S.fires[i]
         if (f.year !== g.year + 1 || g.doneFire?.includes(i + 'i')) continue
-        g.events.push({ type: 'firewatch', x: f.x, y: f.y, year: g.year })
+        // #6110: the crackle carries the forecast — the cell the fire law will
+        // strike, computed on the same city the player is looking at (the
+        // strike loop below runs the identical helper on the strike year's
+        // economy). The toast can now point at the damage, not just the seed.
+        g.events.push({ type: 'firewatch', x: f.x, y: f.y, year: g.year, strike: strikeCellFor(g, f.x, f.y) })
     }
 
     // disasters: scripted ignition, deterministic spread, stations douse
@@ -273,9 +309,11 @@ function yearTick(g) {
         // that is silent, and the script itself is never mutated.
         if (f.year > g.year || g.doneFire?.includes(i + 'i')) continue
         // plants are concrete — they stand (the tornado rule is the fire
-        // rule): an undoused fire burns blocks and scar, never the grid
-        const at = g.grid[idx(f.x, f.y)]
-        const cell = isZone(at.t) && at.lvl > 0 ? [f.x, f.y] : nearDeveloped(g, f.x, f.y)
+        // rule): an undoused fire burns blocks and scar, never the grid.
+        // #6110: the strike runs the forecast's own helper — the law is one
+        // code path, so the marked cell and the struck cell cannot disagree
+        // about what the law is (only about the year's growth).
+        const cell = strikeCellFor(g, f.x, f.y)
         if (cell) {
             g.doneFire.push(i + 'i')
             g.grid[idx(cell[0], cell[1])].burn = CFG.fireYears
