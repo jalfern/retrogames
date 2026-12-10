@@ -136,6 +136,10 @@ const PickRushGame = () => {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    // #6048: on attract the shift-clear announcement cycles as its own message
+    // in the attract card stack instead of painting a canvas plate + toast that
+    // crowd the sign. demoRewind resets the cycle on every demo run.
+    const [attractMsgs, setAttractMsgs] = useState(PICK_ATTRACT)
     const [watching, setWatching] = useState(false) // #1637 WATCH: pickcheck's autopilot runs seat 1
     const watchingRef = useRef(false)
     const [canWatch, setCanWatch] = useState(false) // #2764 over card: a banked take exists → offer the reel
@@ -426,7 +430,15 @@ const PickRushGame = () => {
                     audioController.playTone(523, 0.1, 'square', 0.07)
                     audioController.playTone(659, 0.1, 'square', 0.07, 0.32)
                     audioController.playTone(784, 0.2, 'square', 0.07, 0.43)
-                    say(`SHIFT ${e.shift + 1} CLEAR — LINE SPEED UP`, '#5dff8f')
+                    // #6048: on attract the demo's shift clear rides the attract
+                    // cycle as its own message — the canvas plate and the toast
+                    // are the play-screen channels and would crowd the sign.
+                    if (screenRef.current === 'attract') {
+                        const line = `SHIFT ${e.shift + 1} CLEAR — LINE SPEED UP`
+                        setAttractMsgs((ms) => (ms.includes(line) ? ms : [...ms, line]))
+                    } else {
+                        say(`SHIFT ${e.shift + 1} CLEAR — LINE SPEED UP`, '#5dff8f')
+                    }
                     boost = 52
                 }
                 else if (e.type === 'fire') { audioController.playDeath(); shake = 9; flash = 12 }
@@ -492,6 +504,7 @@ const PickRushGame = () => {
             gs = makeGame(DEMO_SEEDS[demoSpin++ % DEMO_SEEDS.length], 2)
             while (gs.tick < DEMO_PREROLL && !gs.end) step(gs, [autopilot(gs, 0), autopilot(gs, 1)])
             gs.ev.length = 0 // the pre-roll paints nothing — the laws are ahead, not behind
+            setAttractMsgs(PICK_ATTRACT) // #6048: the cycle restarts with each demo run
         }
         demoRewind() // the floor opens mid-shift so a load-time viewer learns at once
 
@@ -1038,6 +1051,12 @@ const PickRushGame = () => {
             // floating verdict labels
             for (let i = gs.fx.length - 1; i >= 0; i--) {
                 const f = gs.fx[i]
+                // #6048: on attract the shift clear + its clean-sheet subline
+                // are one celebration unit and both ride the attract cycle as
+                // their own message (see handleEvents) — painting them here
+                // stacked them between the sign and the subtitle. The fx still
+                // age in sim.js, so a skipped paint splices out at k > 46.
+                if (screenRef.current === 'attract' && (f.t === 'shift' || f.t === 'perfect')) continue
                 if (f.k > 46) { gs.fx.splice(i, 1); continue }
                 ctx.globalAlpha = Math.max(0, 1 - f.k / 46)
                 ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'
@@ -1672,7 +1691,7 @@ const PickRushGame = () => {
             </div>
             {screen === 'attract' && (
                 <div className="absolute bottom-8 inset-x-0 flex flex-col items-center gap-2 pointer-events-none">
-                    <AttractMessage messages={PICK_ATTRACT} ms={2600} className="text-amber-200/80" />
+                    <AttractMessage messages={attractMsgs} ms={2600} className="text-amber-200/80" />
                     <span className="font-mono font-bold tracking-wider text-amber-200/70">{WATCH_ATTRACT_HINT}</span>
                 </div>
             )}
