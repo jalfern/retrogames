@@ -60,6 +60,7 @@ function DosGame({ bundleUrl, label }) {
   // does arrive this badge must keep printing the arm it is sensing with.
   const [arm, setArm] = useState(() => effectiveArm(GAMES.find(g => g.label === label)))
   const [loading, setLoading] = useState(true)
+  const [exiting, setExiting] = useState(false)
   const [error, setError] = useState(null)
   const [inputVal, setInputVal] = useState('')
 
@@ -71,7 +72,6 @@ function DosGame({ bundleUrl, label }) {
     // its listeners as it starts.
     const dos = mountDos(rootRef.current, bundleUrl, {
       before: () => installDosKeys(),
-      onReady: () => setLoading(false),
       onError: (e) => setError(e.message),
     })
     return () => {
@@ -79,6 +79,55 @@ function DosGame({ bundleUrl, label }) {
       resetDosKeys()
     }
   }, [bundleUrl])
+
+  // #6035 — boot handoff (the DosShell #4669/#5662 idiom): ci-ready fires the
+  // moment the wasm parses (≈4 s measured), while the guest is still tens of
+  // seconds from its first drawable frame headless. `onReady: () =>
+  // setLoading(false)` used to unmount the card there and leave a silent,
+  // motionless black tube for most of the wait. The card now owns the wait:
+  // poll the raw buffer for lit pixels and die on the guest's first real
+  // frame. A 120 s cap keeps the failure honest — a black canvas past two
+  // minutes falls back to the raw glass instead of greeting forever.
+  useEffect(() => {
+    if (!loading) return undefined
+    const t0 = Date.now()
+    const iv = setInterval(() => {
+      try {
+        const buf = sampleBuffer(rootRef.current)
+        if (buf) {
+          let lit = 0
+          for (let i = 0; i < buf.data.length; i += 4) {
+            const l = (buf.data[i] * 299 + buf.data[i + 1] * 587 + buf.data[i + 2] * 114) / 1000
+            if (l > 24) lit++
+          }
+          if (lit / (buf.data.length / 4) >= 0.02) {
+            clearInterval(iv)
+            setLoading(false)
+            return
+          }
+        }
+      } catch { /* canvas not ready yet */ }
+      if (Date.now() - t0 > 120000) {
+        clearInterval(iv)
+        setLoading(false)
+      }
+    }, 350)
+    return () => clearInterval(iv)
+  }, [loading])
+
+  // #6035 — the card keeps drawing for 500 ms after the guest answers, then
+  // unmounts (DosShell #5662), so the cut from styled card to drawing tube is
+  // a hand-off, not a jump. loading never re-rises, so exiting always clears;
+  // the 120 s cap (the honest failure) hands off the same way. Reduced-motion
+  // players keep the instant hand-off: no linger, no animation.
+  useEffect(() => {
+    if (loading || error) { setExiting(false); return undefined }
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return undefined
+    setExiting(true)
+    const t = setTimeout(() => setExiting(false), 500)
+    return () => clearTimeout(t)
+  }, [loading, error])
 
   // Seedless report (#1473): King's Quest runs a binary AGI ROM in js-dos — no
   // seed to pin and game memory is unreadable from the shell. tick is elapsed
@@ -196,6 +245,16 @@ function DosGame({ bundleUrl, label }) {
         @keyframes kq-dust { 0% { transform: translateY(0); opacity: 0 } 16% { opacity: var(--kq-dust-peak) } 68% { opacity: calc(var(--kq-dust-peak) * 0.55) } 100% { transform: translateY(-54px); opacity: 0 } }
         .kq-dust { opacity: calc(var(--kq-dust-peak) * 0.5) }
         @keyframes kq-title-glow { 0%, 100% { text-shadow: 0 0 14px rgba(245,179,1,.38), 0 0 44px rgba(245,179,1,.16) } 50% { text-shadow: 0 0 24px rgba(245,179,1,.52), 0 0 64px rgba(245,179,1,.22) } }
+        /* #6035 — boot handoff (DosShell #5662 idiom): the card used to cut
+           straight from styled chrome to raw canvas with no transition. It
+           eases in on mount and eases out at the hand-off, over the guest
+           already drawing underneath. Reduced-motion players get the instant
+           swap back. */
+        @keyframes kq-card-in { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+        @keyframes kq-card-out { from { opacity: 1; transform: none } to { opacity: 0; transform: translateY(-8px) } }
+        .kq-card { animation: kq-card-in 0.24s ease-out }
+        .kq-card.kq-card-exiting { animation: kq-card-out 0.45s ease-out forwards }
+        @media (prefers-reduced-motion: reduce) { .kq-card, .kq-card.kq-card-exiting { animation: none !important } }
         .kqinput::placeholder { color: #8a7a5c; opacity: 1 }
         .kqbtn:hover { border-color: #7a6a4a !important; color: #fdf3d8 !important }
         .kqbtn:active { transform: translateY(1px) }
@@ -243,9 +302,14 @@ function DosGame({ bundleUrl, label }) {
             </div>
 
             {/* A boot that can take a minute is not a broken page: while the
-                emulator loads, say so. No fake percentage — only that we wait. */}
-            {loading && !error && (
-              <div style={{ position: 'absolute', inset: 0, zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(58% 30% at 50% 33%, rgba(245,179,1,0.075) 0%, transparent 70%), radial-gradient(46% 26% at 50% 105%, rgba(255,196,88,0.20) 0%, transparent 66%), radial-gradient(125% 70% at 50% 106%, rgba(245,179,1,0.22) 0%, rgba(176,120,44,0.09) 46%, transparent 72%), radial-gradient(130% 100% at 50% 38%, #100d08 0%, #060504 74%)` }}>
+                emulator loads, say so. No fake percentage — only that we wait.
+                The card stays up until the guest's first real frame (#6035,
+                the poll above) and eases out over the drawing tube (#5662).
+                pointer-events:none keeps every click and focus reaching the
+                emulator underneath — doscheck clicks the canvas center while
+                the tube is still dark. */}
+            {(loading || exiting) && !error && (
+              <div data-kq-boot="card" className={exiting ? 'kq-card kq-card-exiting' : 'kq-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(58% 30% at 50% 33%, rgba(245,179,1,0.075) 0%, transparent 70%), radial-gradient(46% 26% at 50% 105%, rgba(255,196,88,0.20) 0%, transparent 66%), radial-gradient(125% 70% at 50% 106%, rgba(245,179,1,0.22) 0%, rgba(176,120,44,0.09) 46%, transparent 72%), radial-gradient(130% 100% at 50% 38%, #100d08 0%, #060504 74%)` }}>
                 {/* The room the title sits in (#5568): seeded dust drifting in
                     the tube's light over the warm horizon wash. Decorative and
                     pointer-inert; the text stack above it stays the signal. */}
