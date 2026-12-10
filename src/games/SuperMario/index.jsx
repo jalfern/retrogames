@@ -96,6 +96,18 @@ const C = {
     flag: '#00a800',
 }
 
+// ---- Ground-tile grain (#6102 art pass) --------------------------------
+// Four speckle patterns of packed soil, [dx, dy, light?]: three dark grains
+// and three light grains each, so no tile ever reads as a bare stamp. The
+// pattern index comes from the tile's own column/row, so adjacent tiles
+// differ and the field shimmers instead of tiling one motif.
+const GRAIN = [
+    [[3, 6, 1], [9, 11, 1], [7, 13, 1], [12, 5, 0], [10, 8, 0], [5, 12, 0]],
+    [[5, 8, 1], [11, 12, 1], [6, 13, 1], [3, 10, 0], [8, 5, 0], [13, 9, 0]],
+    [[4, 5, 1], [10, 9, 1], [8, 13, 1], [6, 11, 0], [12, 12, 0], [2, 8, 0]],
+    [[7, 6, 1], [3, 12, 1], [13, 12, 1], [9, 8, 0], [5, 9, 0], [11, 5, 0]],
+]
+
 // ---- Sky gradient (#5587 art pass) -------------------------------------
 // The surface sky was one flat fill — the largest flat area of the frame, and
 // ART.md bar #3 names skies outright. The fix stays inside the era: three
@@ -1777,11 +1789,20 @@ const SuperMarioGame = () => {
         const drawTile = (t, x, y, c, r) => {
             const P = pal()
             if (t === GROUND) {
+                // #6102: the flat orange field was the one surface in the frame
+                // with no tile grammar. Now the shared one — a 2 px light lip
+                // and a 1 px dark foot + right seam so the tiles read as
+                // courses, like SOLID/BRICK — plus packed-soil grain (GRAIN)
+                // in the interior. ART.md bar #3: the ground has grain.
                 ctx.fillStyle = P.ground; ctx.fillRect(x, y, TILE, TILE)
-                ctx.fillStyle = P.groundLight; ctx.fillRect(x, y, TILE, 3)
+                ctx.fillStyle = P.groundLight; ctx.fillRect(x, y, TILE, 2)
                 ctx.fillStyle = P.groundDark
-                ctx.fillRect(x, y + 3, 1, TILE - 3); ctx.fillRect(x + 7, y + 6, 1, TILE - 6)
-                ctx.fillRect(x + 3, y + 8, 4, 1); ctx.fillRect(x + 11, y + 11, 4, 1)
+                ctx.fillRect(x, y + TILE - 1, TILE, 1); ctx.fillRect(x + TILE - 1, y + 2, 1, TILE - 2)
+                const grain = GRAIN[((x >> 4) * 7 + (y >> 4) * 13) & 3]
+                ctx.fillStyle = P.groundDark
+                for (const [dx, dy, light] of grain) if (!light) ctx.fillRect(x + dx, y + dy, 1, 1)
+                ctx.fillStyle = P.groundLight
+                for (const [dx, dy, light] of grain) if (light) ctx.fillRect(x + dx, y + dy, 1, 1)
             } else if (t === BRICK) {
                 ctx.fillStyle = P.brick; ctx.fillRect(x, y, TILE, TILE)
                 ctx.fillStyle = P.brickLine
