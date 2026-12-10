@@ -1526,7 +1526,12 @@ const GrindCityGame = () => {
                 AC.playTone(th.f, th.d, 'sine', th.g * vs)
                 slipLeft = ROLL_SLIP_T; slipV = v   // #5840 — the wheels bite: the bed gains a beat of scuff
             }
-            else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.3 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.14 * vs) }
+            // #5840 — THE SCRAPE LEADS THE SLAM: the crash noise and sweep are
+            // subdued to a supporting thud — the bed's dull 160 Hz scrape (the
+            // tumble law, at the bed's own ceiling) is the star of the moment,
+            // and the wreck is just the impact it rides under (the fall byte's
+            // own sub-thud still layers on deckedge bails).
+            else if (e.startsWith('bail')) { AC.playNoise(0.32, 0.05 * vs); AC.playSweep(300, 70, 0.3, 'sawtooth', 0.03 * vs) }
             // #3941 slice 147 — THE GROUND ANSWERS THE DROP: the fall byte carries the
             // premium the tumble clock just paid (0..100, read = commit), and the crash
             // gets a deeper, longer sub-thud layered under the bail's own crash scaled
