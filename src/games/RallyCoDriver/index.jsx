@@ -108,6 +108,7 @@ export default function RallyCoDriver() {
     const pausedRef = useRef(false) // shared by the loop (sim gate) and PauseOverlay resume
     const [voiceUi, setVoiceUi] = useState(null) // { on, said, ok, label }
     const [netUi, setNetUi] = useState(null) // #1448 lobby state for the shared Lobby overlay
+    const [pillBox, setPillBox] = useState(null) // canvas-box rect (px) for the attract WATCH pill
     const netEntryRef = useRef(null) // guest code entry -> lobby.join (set in the effect)
     const wrapTapRef = useRef(null) // host tap-to-start over the lobby (set in the effect)
 
@@ -1644,6 +1645,27 @@ export default function RallyCoDriver() {
         }
     }, [])
 
+    // The attract WATCH pill anchors to the canvas box, not the viewport: at
+    // non-16:9 letterboxes the canvas can sit high/low in the viewport and a
+    // viewport-anchored pill floats off the poster band. Measure the canvas
+    // box (incl. letterbox offsets) and position the pill inside it.
+    useEffect(() => {
+        const el = wrapRef.current
+        if (!el) return undefined
+        const measure = () => {
+            const c = canvasRef.current
+            if (!c) return
+            const r = c.getBoundingClientRect()
+            const p = el.getBoundingClientRect()
+            setPillBox({ left: r.left - p.left, top: r.top - p.top, width: r.width, height: r.height })
+        }
+        measure()
+        const ro = new ResizeObserver(measure)
+        ro.observe(el)
+        window.addEventListener('resize', measure)
+        return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+    }, [])
+
     return (
         <div
             ref={wrapRef}
@@ -1666,10 +1688,18 @@ export default function RallyCoDriver() {
                     <div className="mt-1 text-[10px] tracking-wider text-amber-200/90">THE WIRE OWNS THE SEATS · SOLO ONLY</div>
                 </div>
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && !netUi && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
+            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button.
+                Anchored to the canvas box (not the viewport) so it stays inside
+                the poster band at any letterbox size; bottom 24% puts its
+                bottom edge at canvas y≈205 — the art law's pill band (189–205)
+                with the start line (y=222) and the hint (y=235) below it. */}
+            {screen === 'attract' && !netUi && pillBox && (
+                <div className="absolute z-[70] pointer-events-none"
+                     style={{ left: pillBox.left, top: pillBox.top, width: pillBox.width, height: pillBox.height }}>
+                    <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center"
+                         style={{ bottom: '24%' }}>
+                        <AttractWatchButton />
+                    </div>
                 </div>
             )}
             {screen === 'play' && !paused && (
