@@ -443,6 +443,10 @@ export const GAMES = [
         controls: ['Arrow Keys / D-pad: Fly the bottom band', 'Space / A: Fire (your shots only kill the OPPOSITE color)', 'X / B button: FLIP POLARITY — the whole game is this one decision', 'Same-color fire is absorbed and charges FLUX — a full charge plus a flip nukes everything except the core shell', 'Telegraph lines mark incoming walls (find the gap) and storms (colorless — move)', 'The clock never wipes a stage: stall it and you pay a fighter and run it again', WATCH_HELP, '?: Pause and read the controls'],
     },
     {
+        // #5878: the ground band below groundY is part of the 256×224 play field — the
+        // shared JALFERN.COM footer painted over it (#3882 simcity-min precedent;
+        // Frogger #3436 law: the game owns its bottom band)
+        footer: 'none',
         path: '/missile-battle',
         pad: { layout: 'stick', buttons: [], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
         builtBy: 'forge',
