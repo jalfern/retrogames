@@ -120,7 +120,7 @@ if (MUTI > -1 && !MUT) {
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
         'grainflat', 'grainorigin',
         'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
-        'paceflatter', 'paceblind']
+        'paceflatter', 'paceblind', 'paceaxis', 'wordband']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2979,7 +2979,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, paceRead, PACE_DEADBAND, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { makeBotLine, paceAxis, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3117,6 +3117,66 @@ import { makeBotLine, paceRead, PACE_DEADBAND, PACE_MIN_SPAN, PACE_WINDOW, raceD
                 return a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && win.length === 2 })())
     }
 
+    // ── slice 184 THE PACE HEARS THE WORD: the voice listens to the axis
+    // that decides ───────────────────────────────────────────────────────────
+    // Slice 183's voice read the MONEY axis only: a letters-only surge was
+    // silence or STEADY, never GAINING, because the letter tie-break had no
+    // rate of its own. Slice 184 lifts slice 182's own order onto the voice:
+    // money decides first, the word breaks a money tie — the pace read
+    // listens to the DECIDING axis (paceAxis), and the word ring is read
+    // with the word axis's own quantum (PACE_DEADBAND_L = 0: the word pays
+    // in discrete landings, so any drift inside the window moved the race —
+    // derived from the axis quantum, not a feel call). The voice never
+    // picks an axis by loudness (a letters surge can't outshout a money
+    // gap) and never averages the two (a mean would let one axis flatter
+    // the other). MUT=paceaxis flips the selection (a letters surge
+    // outshouts a money gap — the axis laws die); MUT=wordband gives the
+    // word axis the money deadband (a single landing reads STEADY — the
+    // quantum laws die). Accessors never throw under a mutant.
+    {
+        const AX = (sd) => { const a = paceAxis(sd); return MUT === 'paceaxis' ? (a === 'money' ? 'word' : 'money') : a }
+        const PL = (win) => paceRead(win, MUT === 'wordband' ? 8 : PACE_DEADBAND_L)
+        const W = (a, b, c, d) => [{ tick: a, delta: b }, { tick: c, delta: d }]
+        ok('#3941 paceAxis: money decides first — any money delta picks the money axis, however small',
+            AX(1) === 'money' && AX(-1) === 'money' && AX(500) === 'money' && AX(-500) === 'money')
+        ok('#3941 paceAxis: a money tie hands the voice to the word — the order slice 182 already pays',
+            AX(0) === 'word')
+        ok('#3941 paceAxis: total — every delta answers exactly one axis, and only the tie answers word',
+            (() => { let all = true
+                for (const sd of [-600, -49, -1, 0, 1, 49, 600])
+                    all = all && (AX(sd) === 'money' || AX(sd) === 'word') &&
+                        (sd !== 0 ? AX(sd) === 'money' : AX(sd) === 'word')
+                return all })())
+        ok('#3941 PACE_DEADBAND_L: the word axis pays in landings — its deadband is ZERO by law, and the money axis is not zero',
+            PACE_DEADBAND_L === 0 && PACE_DEADBAND > PACE_DEADBAND_L)
+        ok('#3941 word pace: a single landing inside the window is motion — GAINING at letter quantum',
+            (() => { const p = PL(W(0, 0, 360, 1)); return !!p && p.word === 'GAINING' && p.rate > 0 && p.rate < 1 })())
+        ok('#3941 word pace: a losing landing is motion too — FALLING BACK at letter quantum',
+            (() => { const p = PL(W(0, 1, 360, 0)); return !!p && p.word === 'FALLING BACK' && p.rate < 0 })())
+        ok('#3941 word pace: no drift is still — a tied word ring reads STEADY even at zero deadband',
+            PL(W(0, 2, 360, 2)).word === 'STEADY')
+        ok('#3941 the axes calibrate differently BY LAW — the same drift reads differently on the two deadbands',
+            (() => { const win = W(0, 0, 360, 1)
+                return paceRead(win).word === 'STEADY' && PL(win).word === 'GAINING' })())
+        ok('#3941 word pace × sign: the word follows the rate across the whole letter ladder — every landing count, every span',
+            (() => { let all = true
+                for (const span of [PACE_MIN_SPAN, 240, PACE_WINDOW]) for (const drift of [-3, -1, 0, 1, 3]) {
+                    const p = PL(W(0, 0, span, drift)); if (!p) { all = false; continue }
+                    const rate = drift / (span / 60)
+                    all = all && p.word === (rate > PACE_DEADBAND_L ? 'GAINING' : rate < -PACE_DEADBAND_L ? 'FALLING BACK' : 'STEADY')
+                }
+                return all })())
+        ok('#3941 paceAxis × paceRead: on a money tie the voice speaks the word ring — a letters-only surge is no longer silence',
+            AX(0) === 'word' && (() => { const p = PL(W(0, 0, 360, 1)); return !!p && p.word === 'GAINING' })())
+        ok('#3941 word pace: pure — frozen window, same read every time, no mutation',
+            (() => { const win = Object.freeze([Object.freeze({ tick: 0, delta: 0 }), Object.freeze({ tick: 360, delta: 2 })])
+                const a = PL(win), b = PL(win)
+                return a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && win.length === 2 })())
+        ok('#3941 the money voice is untouched — the default deadband still reads slice 183 byte-for-byte',
+            paceRead(W(0, 0, 360, 48)).word === 'STEADY' && paceRead(W(0, 0, 360, 49)).word === 'GAINING' &&
+            paceRead(W(0, 200, 360, 0)).word === 'FALLING BACK')
+    }
+
     // Isolation: the player sim carries NO ghost field — hash, waiting-line
     // schema and share wire stay exactly what they were before this slice.
     {
@@ -3144,22 +3204,34 @@ import { makeBotLine, paceRead, PACE_DEADBAND, PACE_MIN_SPAN, PACE_WINDOW, raceD
             /raceOvertakeN\+\+/.test(cabG) && /prevRaceLead === 'BEHIND' && rd\.lead === 'AHEAD'/.test(cabG) &&
             /prevRaceLead = null; raceOvertakeN = 0/.test(cabG) &&
             (cabG.match(/overtake: raceOvertakeN/g) || []).length === 2 &&
-            // slice 183 amended the pin in place: the import grew the pace voice.
-            /import \{ makeBotLine, paceRead, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+            // slice 183 amended the pin in place: the import grew the pace voice;
+            // slice 184 grew it again — the axis law and the word quantum ride
+            // the same import.
+            /import \{ makeBotLine, paceAxis, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
         // slice 183 — THE PACE VOICE: the tick-stamped ring, its two clears
         // (the run re-arms it, the chip's hide empties it — a paused, replayed
         // or finished chip never carries a stale pace), the trim to the window,
         // the chip's suffix, and the read in BOTH contract states (the harness
         // sees what the chip shows). The colour law is untouched: the lead
         // still owns the colour; the pace never recolors and never flatters.
-        ok('#3941 pace-voice wiring: tick-stamped ring · cleared with the run and the hide · trimmed · chip suffix · pace in both states',
+        // slice 184 amended the pin in place: the voice hears BOTH rings —
+        // the word ring rides the money ring's clock (sampled, trimmed and
+        // cleared beside it), the chip reads the shared paceReads() (axis-
+        // selected), and BOTH contract states spread it (paceAxis · pace ·
+        // wordPace — additive keys; a money-axis run answers byte-identically
+        // to slice 183).
+        ok('#3941 pace-voice wiring: tick-stamped rings · cleared with the run and the hide · trimmed · chip suffix · pace in both states',
             /let paceSamples = \[\]/.test(cabG) &&
-            /prevRaceLead = null; raceOvertakeN = 0; paceSamples\.length = 0/.test(cabG) &&
-            /prevRaceLead = null; paceSamples\.length = 0/.test(cabG) &&
+            /let wordSamples = \[\]/.test(cabG) &&
+            /prevRaceLead = null; raceOvertakeN = 0; paceSamples\.length = 0; wordSamples\.length = 0/.test(cabG) &&
+            /prevGhostProx = false; prevRaceLead = null; paceSamples\.length = 0; wordSamples\.length = 0/.test(cabG) &&
             /paceSamples\.push\(\{ tick: tk, delta: rd\.scoreDelta \}\)/.test(cabG) &&
+            /wordSamples\.push\(\{ tick: tk, delta: rd\.lettersDelta \}\)/.test(cabG) &&
             /tk - paceSamples\[0\]\.tick > PACE_WINDOW/.test(cabG) &&
+            /tk - wordSamples\[0\]\.tick > PACE_WINDOW/.test(cabG) &&
             /pace \? ` \\u00b7 \$\{pace\.word\}` : ''/.test(cabG) &&
-            (cabG.match(/pace: ghostSim\.done \? null : paceRead\(paceSamples\)/g) || []).length === 2)
+            /function paceReads\(\)/.test(cabG) &&
+            (cabG.match(/\.\.\.paceReads\(\)/g) || []).length === 2)
     }
 }
 
