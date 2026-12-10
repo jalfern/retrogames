@@ -1594,6 +1594,26 @@ if (!NODE_ONLY) {
             pips.spawn0 === 0 && pips.total0 === 4 && pips.spawn1 >= 2 && pips.lit0 >= 120 && pips.lit1 <= pips.lit0 - 60,
             JSON.stringify(pips))
 
+        // ANCHOR (#6049): the pip row hangs from the belt frame on two 1px stems
+        // in the seam-wire colour (world x 197 / 229, y 112-120, device ×2). The
+        // pre-#6049 flat band painted NOTHING in those columns, so the law is
+        // can-fail: silence the stems and the signature count drops to zero.
+        const anchor = await page.evaluate(async () => {
+            const g = window.__game
+            g.reset(7, 1)
+            g.step([{}], 4)
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))
+            const c = window.__pickrushTest.canvas()
+            const d = c.getContext('2d').getImageData(392, 224, 4, 16).data // world 196-198 × 112-120 ×2
+            let n = 0
+            for (let p = 0; p < d.length; p += 4) {
+                if (Math.abs(d[p] - 66) < 14 && Math.abs(d[p + 1] - 81) < 14 && Math.abs(d[p + 2] - 99) < 14) n++
+            }
+            return n
+        })
+        rep.check('ANCHOR: the wave lamp row hangs from the belt frame on a painted stem (#6049)',
+            anchor >= 8, JSON.stringify({ anchor }))
+
         // WAVE-STEP live (#2223): the component keys the cue's pitch to the
         // line slot — the first two announcements of a shift step +2 and +4
         // semitones, and the recorded index matches the name being shown.
