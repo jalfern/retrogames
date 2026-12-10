@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { GAMES } from '../../config/games'
-import { attractFrame, DIM } from './attract.js'
+import { attractFrame, estWidth, DIM } from './attract.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { serveBall, tickPong, BASE_SPEED, PADDLE_HEIGHT, BALL_SIZE, DIFFS, RANGES } from './sim.js'
 import { rallyVoice, serveEcho, wallVoice, scoreThud, detentVoice } from './voice.js'
@@ -445,8 +445,13 @@ const PongGame = () => {
                 ctx.fillRect(0, 0, state.width, state.height)
                 for (const l of attractFrame(attractTick, state.width, state.height)) {
                     if (l.text === 'PONG') continue // the word-mark below (#3536)
+                    // #5913-art — one voice on the tube: white machine text on
+                    // a dark plate (the cycling line collided with the live
+                    // paddles/ball behind it); the blinking PRESS keeps amber.
                     ctx.font = `${l.size}px monospace`
-                    ctx.fillStyle = l.col
+                    ctx.fillStyle = 'rgba(4, 5, 10, 0.78)'
+                    ctx.fillRect(Math.round(l.x - (estWidth(l) + 16) / 2), Math.round(l.y - l.size - 5), estWidth(l) + 16, l.size + 10)
+                    ctx.fillStyle = l.blink ? l.col : 'rgba(255, 255, 255, 0.78)'
                     ctx.fillText(l.text, l.x, l.y)
                 }
                 // #3536 — the video word-mark: block P·O·N·G, the machine's
@@ -457,7 +462,7 @@ const PongGame = () => {
                 // #3536 — 0.66→0.62: at phone height the big WATCH pill covers
                 // the hint at 0.66 (measured 667×375); above it both read.
                 ctx.font = '11px monospace'
-                ctx.fillStyle = '#7dd39a'
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
                 ctx.fillText(WATCH_ATTRACT_HINT, state.width / 2, state.height * 0.62)
                 // #3502 — the AUTO/RANGE selector, drawn here for the same
                 // reason: the rule-6 audit owns attract.js, this is chrome.
@@ -469,7 +474,7 @@ const PongGame = () => {
                 // height): labels/values/rails moved up as one block, the PRESS
                 // line (attract.js, rule-6 audited) stays put.
                 ctx.font = '11px monospace'
-                ctx.fillStyle = '#9aa4b2'
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
                 ctx.fillText('SELECT GAME', state.width * 0.28, state.height * 0.452)
                 ctx.fillText('SELECT RANGE', state.width * 0.72, state.height * 0.452)
                 ctx.font = '14px monospace'
