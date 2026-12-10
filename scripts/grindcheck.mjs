@@ -120,7 +120,8 @@ if (MUTI > -1 && !MUT) {
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
         'grainflat', 'grainorigin',
         'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
-        'paceflatter', 'paceblind', 'paceaxis', 'wordband']
+        'paceflatter', 'paceblind', 'paceaxis', 'wordband',
+        'flipblind', 'flipgun', 'flipsteady']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2979,7 +2980,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, paceAxis, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_FLIP_CD, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3177,6 +3178,103 @@ import { makeBotLine, paceAxis, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_M
             paceRead(W(0, 200, 360, 0)).word === 'FALLING BACK')
     }
 
+    // ── slice 185 THE PACE SPEAKS IN TONE: the sign gets a voice ────────────
+    // Slice 183's voice PAINTS a word; slice 184 taught it to hear both
+    // axes. The word still changed in silence — this rung gives the sign a
+    // voice: when the spoken word TURNS (a DIRECT GAINING↔FALLING BACK
+    // change), the race calls it. The refractory (PACE_FLIP_CD, a third of
+    // the window — derived, not a feel call) spaces the calls so a rate
+    // wobbling near the deadband can never machine-gun; silence (thin
+    // window, rival done) resets the tracker so no stale turn ever speaks;
+    // and the tracker follows the SPOKEN word across axes — the player
+    // hears ONE chip voice. MUT=flipblind never fires (the call laws die);
+    // MUT=flipgun ignores the refractory (the spacing laws die);
+    // MUT=flipsteady counts STEADY as a turn (the turn laws die). The clean
+    // path delegates to the product code byte-for-byte.
+    {
+        const TURN = (a, b) => {
+            if (MUT === 'flipsteady') return a !== b
+            return paceFlipTurn(a, b)
+        }
+        const STEP = (tracker, spoken, tick) => {
+            if (MUT === 'flipblind') return { fire: null, tracker: tracker || { word: null, lastFlipTick: null } }
+            if (MUT === 'flipgun' || MUT === 'flipsteady') {
+                const prev = tracker || { word: null, lastFlipTick: null }
+                if (!spoken) return { fire: null, tracker: { word: null, lastFlipTick: null } }
+                const turn = TURN(prev.word, spoken.word)
+                const ready = MUT === 'flipgun' || prev.lastFlipTick === null || tick - prev.lastFlipTick >= PACE_FLIP_CD
+                if (turn && ready) return { fire: { tick, from: prev.word, to: spoken.word, rate: spoken.rate }, tracker: { word: spoken.word, lastFlipTick: tick } }
+                return { fire: null, tracker: { word: spoken.word, lastFlipTick: prev.lastFlipTick } }
+            }
+            return paceFlipStep(tracker, spoken, tick)
+        }
+        const G = { word: 'GAINING', rate: 33.3 }        // a money-quantum read
+        const F = { word: 'FALLING BACK', rate: -33.3 }
+        const S = { word: 'STEADY', rate: 0 }
+        ok('#3941 paceFlipTurn: a turn is a DIRECT reversal — GAINING↔FALLING BACK, both ways',
+            TURN('GAINING', 'FALLING BACK') === true && TURN('FALLING BACK', 'GAINING') === true)
+        ok('#3941 paceFlipTurn: STEADY is not a direction — a pass through the middle is two non-turns',
+            TURN('GAINING', 'STEADY') === false && TURN('STEADY', 'FALLING BACK') === false && TURN('STEADY', 'GAINING') === false)
+        ok('#3941 paceFlipTurn: the same word is not a change, and silence is not a word',
+            TURN('GAINING', 'GAINING') === false && TURN('FALLING BACK', 'FALLING BACK') === false &&
+            TURN(null, 'GAINING') === false && TURN('GAINING', null) === false && TURN(null, null) === false)
+        ok('#3941 PACE_FLIP_CD: the refractory is DERIVED from the window — a third of it, not a new feel number',
+            PACE_FLIP_CD === PACE_WINDOW / 3 && PACE_FLIP_CD === 120)
+        ok('#3941 paceFlipStep: the first word never turns — from silence the first DIRECT reversal calls at once',
+            (() => { const a = STEP(null, G, 300)
+                const b = STEP(a.tracker, F, 360)
+                return a.fire === null && a.tracker.word === 'GAINING' &&
+                    b.fire !== null && b.fire.from === 'GAINING' && b.fire.to === 'FALLING BACK' &&
+                    b.fire.tick === 360 && b.fire.rate === -33.3 })())
+        ok('#3941 paceFlipStep: the refractory boundary is strict — a turn CD ticks after the call fires, one tick less is silence',
+            (() => { let t = STEP(null, G, 0).tracker
+                t = STEP(t, F, 100).tracker                       // call #1 at 100
+                const early = STEP(t, G, 100 + PACE_FLIP_CD - 1)  // 219 → suppressed
+                const late = STEP(early.tracker, F, 100 + PACE_FLIP_CD)  // 220 → fires
+                return early.fire === null && late.fire !== null &&
+                    late.fire.from === 'GAINING' && late.fire.to === 'FALLING BACK' })())
+        ok('#3941 paceFlipStep: a wobble never machine-guns — suppressed turns fire NOTHING yet still track the word, and the NEXT turn past the CD fires from where the wobble settled',
+            (() => { let t = STEP(null, G, 0).tracker
+                t = STEP(t, F, 60).tracker                        // call at 60
+                const s1 = STEP(t, G, 90)                         // suppressed, tracks GAINING
+                const s2 = STEP(s1.tracker, F, 120)               // suppressed, tracks FALLING BACK
+                const r = STEP(s2.tracker, G, 181)                // 181-60 = 121 ≥ 120 → fires
+                return s1.fire === null && s2.fire === null &&
+                    s1.tracker.word === 'GAINING' && s2.tracker.word === 'FALLING BACK' &&
+                    r.fire !== null && r.fire.from === 'FALLING BACK' && r.fire.to === 'GAINING' })())
+        ok('#3941 paceFlipStep: silence RESETS — a null spoken word empties the tracker, so the next run never carries a stale turn',
+            (() => { let t = STEP(null, G, 300).tracker
+                t = STEP(t, F, 360).tracker                       // call at 360
+                const r = STEP(t, null, 900)                      // thin window / rival done → reset
+                const b = STEP(r.tracker, G, 960)                 // first word after reset: no fire
+                const c = STEP(b.tracker, F, 1020)                // the turn fires — lastFlipTick was cleared
+                return r.fire === null && r.tracker.word === null && r.tracker.lastFlipTick === null &&
+                    b.fire === null && c.fire !== null })())
+        ok('#3941 paceFlipStep: the tracker follows the SPOKEN word across axes — a handover where the word turns is still a turn',
+            (() => { const a = STEP(null, G, 300)                 // money axis says GAINING
+                const b = STEP(a.tracker, { word: 'GAINING', rate: 0.2 }, 360)   // word axis says GAINING — same word, no turn
+                const c = STEP(b.tracker, { word: 'FALLING BACK', rate: -0.2 }, 420)  // word axis turns — fires
+                return b.fire === null && c.fire !== null && c.fire.from === 'GAINING' && c.fire.to === 'FALLING BACK' })())
+        ok('#3941 paceFlipStep: pure — frozen tracker and spoken word, same answer every time, no mutation',
+            (() => { const t = Object.freeze({ word: 'GAINING', lastFlipTick: 100 })
+                const s = Object.freeze({ word: 'FALLING BACK', rate: -33.3 })
+                const a = STEP(t, s, 500), b = STEP(t, s, 500)
+                return !!a.fire && !!b.fire && a.fire.tick === b.fire.tick && a.fire.from === b.fire.from && a.fire.to === b.fire.to &&
+                    a.tracker.word === b.tracker.word && t.word === 'GAINING' && t.lastFlipTick === 100 })())
+        ok('#3941 paceFlipStep: total — every spoken word answers exactly one way: a call with the right from/to, silence that tracks the word, or a reset',
+            (() => { let all = true
+                for (const w1 of [null, G, F, S]) for (const w2 of [null, G, F, S]) for (const tick of [0, 60, 120, 240, 480]) {
+                    const t0 = w1 ? STEP(null, w1, 0).tracker : null
+                    const r = STEP(t0, w2, tick)
+                    if (!r || !r.tracker) { all = false; continue }
+                    all = all && (w2 === null
+                        ? (r.fire === null && r.tracker.word === null && r.tracker.lastFlipTick === null)
+                        : (r.tracker.word === w2.word &&
+                            (r.fire === null || (r.fire.to === w2.word && r.fire.tick === tick && r.fire.from !== null))))
+                }
+                return all })())
+    }
+
     // Isolation: the player sim carries NO ghost field — hash, waiting-line
     // schema and share wire stay exactly what they were before this slice.
     {
@@ -3206,8 +3304,9 @@ import { makeBotLine, paceAxis, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_M
             (cabG.match(/overtake: raceOvertakeN/g) || []).length === 2 &&
             // slice 183 amended the pin in place: the import grew the pace voice;
             // slice 184 grew it again — the axis law and the word quantum ride
-            // the same import.
-            /import \{ makeBotLine, paceAxis, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+            // the same import; slice 185 grew it once more — the flip state
+            // machine rides the same import.
+            /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
         // slice 183 — THE PACE VOICE: the tick-stamped ring, its two clears
         // (the run re-arms it, the chip's hide empties it — a paused, replayed
         // or finished chip never carries a stale pace), the trim to the window,
@@ -3232,6 +3331,24 @@ import { makeBotLine, paceAxis, paceRead, PACE_DEADBAND, PACE_DEADBAND_L, PACE_M
             /pace \? ` \\u00b7 \$\{pace\.word\}` : ''/.test(cabG) &&
             /function paceReads\(\)/.test(cabG) &&
             (cabG.match(/\.\.\.paceReads\(\)/g) || []).length === 2)
+        // slice 185 — THE PACE SPEAKS IN TONE: the flip beat rides the chip's
+        // tick region beside the overtake beat, the tracker clears at BOTH
+        // existing clear hands (the run re-arms it, the chip's hide empties
+        // it — a paused, replayed or finished chip never carries a stale
+        // turn), the calls are direction-only fixed-volume triangle sweeps
+        // (the overtake beat's interval family), and BOTH contract states
+        // carry the call and its count (additive keys — the counter, not a
+        // flag, is the proof the tone can fire but the refractory spaces it).
+        ok('#3941 flip-tone wiring: flip step on the chip clock · tracker cleared with the run and the hide · direction-only calls · flip in both states',
+            /let paceFlipTracker = null, paceFlip = null, paceFlipN = 0/.test(cabG) &&
+            /prevRaceLead = null; raceOvertakeN = 0; paceSamples\.length = 0; wordSamples\.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0/.test(cabG) &&
+            /prevGhostProx = false; prevRaceLead = null; paceSamples\.length = 0; wordSamples\.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0/.test(cabG) &&
+            /const flip = paceFlipStep\(paceFlipTracker, pace, sim\.tick\)/.test(cabG) &&
+            /paceFlipTracker = flip\.tracker/.test(cabG) &&
+            /paceFlip = flip\.fire/.test(cabG) && /paceFlipN\+\+/.test(cabG) &&
+            /AC\.playSweep\(523, 784, 0\.09, 'triangle', 0\.05\)/.test(cabG) &&
+            /AC\.playSweep\(784, 523, 0\.09, 'triangle', 0\.05\)/.test(cabG) &&
+            (cabG.match(/paceFlip, paceFlipN, \.\.\.paceReads\(\)/g) || []).length === 2)
     }
 }
 

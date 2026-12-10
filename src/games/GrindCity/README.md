@@ -11340,3 +11340,87 @@ whether a hidden run should keep banking history is a doctrine call, not an
 engine one. And slice 183's remaining gaps stand: the pace describes the
 RACE's drift, not the player's; a word turning GAINING → FALLING BACK
 paints without a tone.
+
+## Slice 185 — THE PACE SPEAKS IN TONE (#3941)
+
+Slice 183 gave the chip a voice that PAINTS a word; slice 184 taught it to
+hear both axes. The word still changed in silence — slice 183's own honest
+gap called it out ("a word turning GAINING → FALLING BACK paints without a
+tone"). Slice 185 answers it: when the spoken word TURNS, the race CALLS
+it. `paceFlipTurn(prev, next)` in ghost.js is the pure turn law — a turn is
+a DIRECT GAINING↔FALLING BACK change; STEADY is not a direction (a pass
+through the middle is two non-turns), the same word is not a change, and
+silence is not a word. `PACE_FLIP_CD = PACE_WINDOW / 3` is the refractory,
+DERIVED from the window the voice already reads — not a new feel number:
+the call fires at most once per third of the history, so a rate wobbling
+near the deadband can never machine-gun the tone. `paceFlipStep(tracker,
+spoken, tick)` is the pure state machine — `{ fire, tracker }` out, frozen
+in, frozen out.
+
+- **THE TURN IS A FACT, NOT A CLAIM.** The tone says which way the race is
+  MOVING, never where the lead stands: slice 182's colour law stands (the
+  lead owns the colour), and the call rides the SPOKEN word across axes —
+  the player hears ONE chip voice, and an axis handover where the word
+  turns is still a turn. GAINING calls RISE (523→784 Hz), FALLING BACK
+  calls FALL (784→523 Hz) — fixed-volume triangle fifth-family sweeps in
+  the overtake beat's own interval family (slice 182), distinct from the
+  proximity ping's square. Direction-only by design: the two axes' quanta
+  differ by orders of magnitude (hundreds of thousands vs one letter), so
+  rate-scaled volume would need per-axis tuning this chain has not earned
+  (#5943 asks; the default builds direction-only).
+- **SILENCE RESETS.** A null spoken word — thin window, rival done, chip
+  hidden — empties the tracker: a paused, replayed or finished chip never
+  carries a stale turn, and the next run's first call is never a ghost of
+  the last. Suppressed turns still TRACK the word, so a wobble fires
+  nothing yet the next real turn past the refractory fires from wherever
+  the wobble settled — silence is a pause in the conversation, not a
+  reset of what was said.
+- **WIRING.** The flip beat rides the chip's tick region beside the
+  overtake beat (`index.jsx`): the tracker clears at BOTH existing clear
+  hands (`startGhost` re-arms it, the hidden branch empties it — no new
+  hands, no new state to forget), and `paceFlip` (the last call, `{tick,
+  from, to, rate}` or null) + `paceFlipN` (the count — the counter, not a
+  flag, is the proof the tone can fire but the refractory spaces it) ride
+  BOTH contract states as additive keys (the overtake-counter precedent).
+  sim.js stays untouched: RUN_V stays 12, the state hash, the replay wire,
+  the pins — all frozen. The ghost sim never learns the tone exists.
+- **Harness:** grindcheck grows eleven laws — the turn predicate three ways
+  (a direct reversal both ways, STEADY is not a direction, the same word
+  and silence are not changes), the refractory as derived law (a third of
+  the window, pinned to 120), the state machine five ways (the first word
+  never turns and the first reversal calls at once, the boundary is strict
+  — CD ticks after the call fire and one tick less is silence, a wobble
+  fires nothing yet tracks and re-arms, silence resets and the next turn
+  is never stale, the tracker follows the SPOKEN word across axes), purity
+  (frozen in, frozen out), and totality (every spoken word answers exactly
+  one way: a call with the right from/to, silence that tracks, or a
+  reset). The wiring pins grew: the import regex names `paceFlipStep`
+  (amended in place — slice 185's third amendment), and a new flip-tone
+  pin holds the tracker declaration, both extended clear hands, the step
+  call on the chip clock, the two direction-only sweeps, and the flip keys
+  in both contract states. RULES grew `flipblind` (never fires — 7 red),
+  `flipgun` (ignores the refractory — the boundary and wobble laws die,
+  2 red) and `flipsteady` (counts STEADY as a turn — 7 red); all three
+  caught. gcdrive's new paceFlipLeg proves the tone against LIVE facts:
+  the racing snap (word FALLING BACK, no call yet — the first word never
+  turns), the surge (FIRE #1: from FALLING BACK to GAINING, counter one,
+  chip and state agreeing at the snapshot), 130 ticks of sustained GAINING
+  (no re-fire), the dump past the refractory (FIRE #2: from GAINING to
+  FALLING BACK, ≥120 ticks after the first), and a wobble 3 ticks later
+  (SUPPRESSED — the counter holds at two, the last call still says FALLING
+  BACK). Every snapshot witnesses the chip suffix === the state's word.
+
+**Honest gaps left.** The tone is direction-only — a letter-quantum turn
+calls at the same volume as a hundred-thousand-point money turn, because
+scaling would need per-axis tuning (#5943). A pass through STEADY is
+silent by law (GAINING → STEADY → FALLING BACK never calls); whether the
+race should call the landing on the far side is a feel question the direct-
+reversal law defers. The call is per TURN, not per word change — a rate
+that oscillates GAINING → FALLING BACK → GAINING past the refractory calls
+twice, and whether two calls in a run's first window reads as chatter is
+untested. And the tone shares the chip's frame: a hidden tab pauses the
+conversation (the tracker clears with the hide), so a turn missed in hide
+is missed forever — the same doctrine as the rings (no stale pace ever
+speaks), and whether a missed call should be recoverable is a doctrine
+call, not an engine one. Slice 184's remaining gaps stand: the chip still
+speaks ONE axis, and the word ring still borrows the money ring's window.

@@ -156,3 +156,50 @@ export function paceRead(win, deadband = PACE_DEADBAND) {
 export function paceAxis(scoreDelta) {
     return scoreDelta !== 0 ? 'money' : 'word'
 }
+
+// ── #3941 slice 185 — THE PACE SPEAKS IN TONE ───────────────────────────────
+// Slice 183 gave the chip a voice that PAINTS a word; slice 184 taught it to
+// hear both axes. The word still changed in silence. This rung gives the sign
+// a voice of its own: when the spoken word TURNS — GAINING to FALLING BACK or
+// back — the race calls it. A turn is a fact about the race's motion, never a
+// claim about the lead: slice 182's colour law stands (the lead owns the
+// colour), and the tone only ever says which way the race is moving. The
+// tracker follows the SPOKEN word regardless of axis — the player hears ONE
+// chip voice, and an axis handover where the word turns is still a turn.
+
+/** The refractory (ticks): a third of the window, DERIVED from it — not a
+ *  new feel number. The call can fire at most once per third of the history
+ *  the voice reads, so a rate wobbling near the deadband can never
+ *  machine-gun the tone. */
+export const PACE_FLIP_CD = PACE_WINDOW / 3
+
+/** The turn law: a turn is a DIRECT GAINING↔FALLING BACK change. STEADY is
+ *  not a direction — a pass through the middle is two non-turns — and the
+ *  same word is not a change. Silence (null) is not a word: the first word
+ *  after a thin window never "turns" into anything. */
+export function paceFlipTurn(prev, next) {
+    if (prev === next) return false
+    return (prev === 'GAINING' && next === 'FALLING BACK') ||
+        (prev === 'FALLING BACK' && next === 'GAINING')
+}
+
+/** The flip state machine — pure: takes the tracker, answers `{ fire, tracker }`
+ *  with a NEW tracker, and never mutates its inputs (frozen in, frozen out;
+ *  the same state answers the same way forever).
+ *  - `spoken` null (thin window, rival done, chip hidden) RESETS the tracker:
+ *    a paused, replayed or finished chip never carries a stale turn.
+ *  - The tracker follows the spoken word even on SUPPRESSED turns, so a
+ *    wobble never machine-guns — and the next real turn past the refractory
+ *    still fires, from the word the wobble settled on.
+ *  - Fire only when the turn is direct AND `tick - lastFlipTick >= PACE_FLIP_CD`
+ *    (the first turn of a run has no last call, so it fires at once). */
+export function paceFlipStep(tracker, spoken, tick) {
+    const prev = tracker || { word: null, lastFlipTick: null }
+    if (!spoken) return { fire: null, tracker: { word: null, lastFlipTick: null } }
+    const turn = paceFlipTurn(prev.word, spoken.word)
+    const ready = prev.lastFlipTick === null || tick - prev.lastFlipTick >= PACE_FLIP_CD
+    if (turn && ready) {
+        return { fire: { tick, from: prev.word, to: spoken.word, rate: spoken.rate }, tracker: { word: spoken.word, lastFlipTick: tick } }
+    }
+    return { fire: null, tracker: { word: spoken.word, lastFlipTick: prev.lastFlipTick } }
+}
