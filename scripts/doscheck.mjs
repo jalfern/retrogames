@@ -84,7 +84,7 @@ for (const n of [1, 2, 3, 4, 5]) {
   const shellSrc = await readFile(new URL('../src/components/DosShell.jsx', import.meta.url), 'utf8')
   const gamesSrc = await readFile(new URL('../src/config/games.js', import.meta.url), 'utf8')
   const builds = /game\?\.controls/.test(shellSrc) && /\^\(\[A-Z\]\): \(\.\+\)\$/.test(shellSrc)
-  const renders = /legend &&/.test(shellSrc) && />\s*\{legend\}\s*</.test(shellSrc)
+  const renders = /legendItems\.length/.test(shellSrc) && /legendItems\.map/.test(shellSrc)
   r.check('dosshell: boot card renders a verb legend derived from registry controls',
     builds && renders, `derives=${builds} renders=${renders}`)
   for (const n of [1, 2, 3, 4, 5]) {
@@ -210,7 +210,7 @@ for (const n of [1, 2, 3, 4, 5]) {
   // to 560 → ULTIMA V (and I) go red; widen but shrink the font back later
   // without widening the box → red again. Phones still wrap — only at verb
   // boundaries, the #4145 nbsp law.
-  const barDiv = /style=\{\{([^}]*)\}\}>\s*\{legend\}\s*</.exec(shellSrc)
+  const barDiv = /style=\{\{([^}]*)\}\}>\s*\{legendItems\.map/.exec(shellSrc)
   // #4349 (drift fix) — #4248 made the card compact-aware (`compact ? 9 : 11`)
   // and these bare-number regexes silently fell to NaN, so all five ultima rows
   // went red on main. The check is a DESKTOP law (phones wrap at verb
