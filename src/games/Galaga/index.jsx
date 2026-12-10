@@ -10,7 +10,7 @@
 //
 // Layout: 1. proven script 2. palette + painters 3. fixed-timestep loop
 // (250 ms catch-up cap — the heist lesson) 4. input 5. DEV hook + DebugKit
-// 6. React + HUD.
+// 6. React + toast — the HUD itself is in-canvas (#5912).
 
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import PauseOverlay from '../../components/PauseOverlay'
@@ -26,6 +26,7 @@ import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexp
 import { W, H, CFG, makeGame, step, stateHash } from './sim.js'
 import { plan, policy } from './planner.js' // policy = #1637 WATCH: the greedy closed-loop brain, live
 import { WAVES } from './waves.js'
+import { drawText, textWidth } from './font.js'
 
 const SIM_MS = 1000 / 60
 
@@ -37,7 +38,6 @@ const provenRun = () => {
 
 const GalagaGame = () => {
     const stageRef = useRef(null)
-    const hudBoxRef = useRef(null) // #3358: HUD parks inside the canvas banner band, not the viewport corners
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
@@ -267,6 +267,51 @@ const GalagaGame = () => {
             }
         }
 
+        // #5912: the reserve fleet as mini fighters — the original's ship-icon idea
+        // at sim scale. Seven-row hull (1,3,3,5,7,5,3), hull-white so the galactplay
+        // life-row probe gets a strict predicate no star, nebula or enemy pixel can
+        // reach, with the same red spine the hero flies.
+        const LIFE_ROWS = [1, 3, 3, 5, 7, 5, 3]
+        const drawLifeShip = (cx, y) => {
+            ctx.fillStyle = '#f4f4ff'
+            for (let r = 0; r < LIFE_ROWS.length; r++) ctx.fillRect(cx - (LIFE_ROWS[r] >> 1), y + r, LIFE_ROWS[r], 1)
+            ctx.fillStyle = '#ff4a4a'; ctx.fillRect(cx, y + 1, 1, 4)   // spine
+            ctx.fillStyle = '#59f7ff'; ctx.fillRect(cx, y + 3, 1, 1)   // canopy glint
+        }
+
+        // The high-score board is localStorage; recompute it only when the score
+        // moves, not on every frame the banner is painted.
+        let hiCache = { score: -1, hi: 0 }
+        const hiscoreNow = () => {
+            if (hiCache.score !== gs.score) {
+                hiCache = { score: gs.score, hi: Math.max(gs.score, ...board().map((b) => b.score), 0) }
+            }
+            return hiCache.hi
+        }
+
+        // #5912: the banner is code now. Every read is drawn into the reserved top
+        // band at sim resolution with the 5x7 face from ./font.js — placed as the
+        // original places them (1UP + score top-left, HIGH SCORE centered, stage
+        // top-right, reserves as ship icons) — and painted OUTSIDE the shake
+        // transform: cabinet furniture does not shake. Gated on screen === 'play',
+        // the same gate the DOM HUD's opacity used to carry.
+        const drawHud = () => {
+            drawText(ctx, '1UP', 8, 3, '#ff4a4a')
+            drawText(ctx, String(gs.score).padStart(6, '0'), 8, 12, '#f4f4ff')
+            const hiLabel = 'HIGH SCORE'
+            drawText(ctx, hiLabel, Math.round((W - textWidth(hiLabel)) / 2), 3, '#ff4a4a')
+            const hi = String(hiscoreNow()).padStart(6, '0')
+            drawText(ctx, hi, Math.round((W - textWidth(hi)) / 2), 12, '#f8e9a0')
+            const stageLabel = 'STAGE'
+            drawText(ctx, stageLabel, W - 8 - textWidth(stageLabel), 3, '#9ecbff')
+            const wave = String(gs.wave + 1)
+            drawText(ctx, wave, W - 8 - textWidth(wave), 12, '#dfe8ff')
+            // X2 pulses on the wing-pod cadence (f%24<14) while DOUBLE is flown.
+            if (gs.double) drawText(ctx, 'X2', W - 8 - textWidth('X2'), 21, gs.tick % 24 < 14 ? '#59f7ff' : '#2a90a8')
+            const reserves = Math.min(Math.max(0, gs.lives - 1), 6)
+            for (let i = 0; i < reserves; i++) drawLifeShip(12 + i * 11, 21)
+        }
+
         const paint = () => {
             const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0
             const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0
@@ -352,6 +397,7 @@ const GalagaGame = () => {
                 ctx.fillRect(pa.x, pa.y, 2, 2)
             }
             ctx.globalAlpha = 1
+            if (screenRef.current === 'play') drawHud()
         }
 
         let lastHud = 0
@@ -359,12 +405,10 @@ const GalagaGame = () => {
             const now = performance.now()
             if (now - lastHud < 80) return
             lastHud = now
+            // #5912: only the toast is DOM now — score/hiscore/stage/lives/DOUBLE
+            // are drawn in-canvas by drawHud(); the toast is a viewport-centered
+            // transient message, not a banner read.
             const h = hudRef.current
-            if (h.score) h.score.textContent = String(gs.score).padStart(6, '0')
-            if (h.hiscore) h.hiscore.textContent = String(Math.max(gs.score, ...board().map((b) => b.score), 0)).padStart(6, '0')
-            if (h.wave) h.wave.textContent = String(gs.wave + 1)
-            if (h.lives) h.lives.textContent = '★'.repeat(Math.max(0, gs.lives - 1))
-            if (h.dbled) h.dbled.style.opacity = gs.double ? '1' : '0'
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (toast > 0 && !pausedRef.current) toast--
         }
@@ -437,15 +481,10 @@ const GalagaGame = () => {
             const sc = Math.min(r.width / W, r.height / H)
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
-            // #3358: the DOM HUD lives over the canvas' reserved banner (70 sim px),
-            // which the letterbox keeps clear of the ARCADE/FEEDBACK/PAUSE chrome at
-            // every viewport shape — viewport-anchored corners collided on phones.
-            const box = hudBoxRef.current
-            if (box) {
-                box.style.left = `${(r.width - W * sc) / 2 + 10}px`
-                box.style.width = `${W * sc - 20}px`
-                box.style.top = `${(r.height - H * sc) / 2 + 6}px`
-            }
+            // #5912: the HUD lives in the canvas banner band now, so there is no
+            // DOM box to place — the letterbox keeps the band clear of the
+            // ARCADE/FEEDBACK/PAUSE chrome at every viewport shape (#3358), and
+            // galactplay measures that clearance on the canvas rect instead.
         }
         window.addEventListener('resize', resize)
         resize()
@@ -566,27 +605,8 @@ const GalagaGame = () => {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            <div ref={hudBoxRef} data-hud="box" className={`absolute pointer-events-none font-mono transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`} style={{ top: 6, left: 10 }}>
-                <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-col gap-0.5">
-                        <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold text-red-400 tracking-[0.2em]">1UP</span>
-                            <span className="text-xl font-bold text-white" style={{ textShadow: '0 2px 5px #000' }}><span ref={setHud('score')}>000000</span></span>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs">
-                            <span className="text-red-300 font-bold">★ <span ref={setHud('lives')}>★★</span></span>
-                            <span ref={setHud('dbled')} className="text-cyan-300 font-bold transition-opacity duration-300" style={{ opacity: 0 }}>x2</span>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <div className="flex flex-col items-center leading-tight">
-                            <span className="text-[10px] font-bold text-red-400 tracking-[0.2em]">HIGH SCORE</span>
-                            <span className="text-sm text-yellow-200/90"><span ref={setHud('hiscore')}>000000</span></span>
-                        </div>
-                        <span ref={setHud('wave')} className="border border-sky-300/60 text-sky-200 px-2 py-0.5 rounded bg-black/40 text-xs">1</span>
-                    </div>
-                </div>
-            </div>
+            {/* #5912: score/hiscore/stage/lives/DOUBLE moved in-canvas (drawHud).
+                The toast stays DOM: a viewport-centered transient message. */}
             <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center text-cyan-100 font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #0af' }} />
 
             {screen === 'attract' && (
