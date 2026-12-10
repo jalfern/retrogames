@@ -116,22 +116,43 @@ export const PACE_MIN_SPAN = 180
  *  pays in chunks, so a window that caught one side's trick and the other's
  *  quiet genuinely moves; a window where both sides skim reads steady. */
 export const PACE_DEADBAND = 8
+/** The WORD axis's deadband (letters per second): ZERO, by law — the word
+ *  pays in discrete landings, not chunks: a single S-K-A-T-E landing inside
+ *  the window moved the race, so any drift at all is motion, and the voice
+ *  says so (derived from the axis quantum, not a feel call). The two axes
+ *  calibrate differently because they PAY differently — that difference is
+ *  the law, and grindcheck pins both. */
+export const PACE_DEADBAND_L = 0
 
-/** The pace read (#3941 slice 183): the money-axis delta's rate over a
- *  window of {tick, delta} samples (ascending, oldest first — the cabinet
- *  pushes one per sim tick and trims to PACE_WINDOW). Returns
- *  `{ word, rate }` — rate in points per second, rounded to a tenth — or
- *  null when the history is too thin to speak (fewer than two samples, or a
- *  span under PACE_MIN_SPAN). Pure arithmetic over frozen samples: the same
- *  window answers the same pace forever, and it never touches the sim. */
-export function paceRead(win) {
+/** The pace read (#3941 slice 183; #3941 slice 184 taught it a deadband): the
+ *  delta's rate over a window of {tick, delta} samples (ascending, oldest
+ *  first — the cabinet pushes one per sim tick and trims to PACE_WINDOW).
+ *  Returns `{ word, rate }` — rate per second, rounded to a tenth — or null
+ *  when the history is too thin to speak (fewer than two samples, or a span
+ *  under PACE_MIN_SPAN). The default deadband is the money axis's; the word
+ *  axis passes PACE_DEADBAND_L (zero) — the additive parameter leaves every
+ *  slice-183 caller byte-identical. Pure arithmetic over frozen samples: the
+ *  same window answers the same pace forever, and it never touches the sim. */
+export function paceRead(win, deadband = PACE_DEADBAND) {
     if (!win || win.length < 2) return null
     const first = win[0], last = win[win.length - 1]
     const span = last.tick - first.tick
     if (span < PACE_MIN_SPAN) return null
     const rate = (last.delta - first.delta) / (span / 60)
-    const word = rate > PACE_DEADBAND ? 'GAINING'
-        : rate < -PACE_DEADBAND ? 'FALLING BACK'
+    const word = rate > deadband ? 'GAINING'
+        : rate < -deadband ? 'FALLING BACK'
         : 'STEADY'
     return { word, rate: Math.round(rate * 10) / 10 }
+}
+
+/** The deciding axis (#3941 slice 184 — THE PACE HEARS THE WORD): slice 182's
+ *  own order, lifted out of the chip and onto the voice — money decides
+ *  first, the word breaks a money tie. The pace read listens to the DECIDING
+ *  axis: when the money deltas differ at all, the money ring speaks; when
+ *  they tie, the word ring speaks. The voice never picks an axis by loudness
+ *  (a letters surge can't outshout a money gap) and never averages the two —
+ *  a mean would let one axis flatter the other, and the chip can never claim
+ *  a race it is not in. */
+export function paceAxis(scoreDelta) {
+    return scoreDelta !== 0 ? 'money' : 'word'
 }
