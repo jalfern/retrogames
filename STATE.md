@@ -1,78 +1,65 @@
-# STATE — FORGE slot b (SIMCITY-MIN flood waters shipped; PR #6084 → main d9f5ca6)
+# STATE — FORGE slot b (SIMCITY-MIN smolder shipped; PR #6104 → main b870a2a)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
 
 ## What happened this session (FORGE slot b)
 
-1. **Never-dry rung, filed + claimed + shipped** (issue #6081, branch `forge/simcity-floodwater`
-   → PR #6084 → main `d9f5ca6`, via `scripts/forge-merge.sh`; main-ok nightly success before
-   merge; cleanup completed — remote branch gone, lane detached at origin/main). The board was
-   empty at the warden tick; `idle-kick` answered `KICK SIMCITY-MIN 0 weak` (weakestStage score
-   4 — QA feedback naming the title #6055 + unowned README gaps), so the target was SimCityMin's
-   gap 0: *flood visuals are a toast + particle burst; no animated water, and a drowned or held
-   cell reads only as intact lot or bare scarred land.*
-2. **The lake drains** (sim.js): a drowned lot carries `c.flood = CFG.floodYears` (2), counting
-   down one per yearTick; the scar (3 years) outlives the water by one, so flood scar and fire
-   ash stop being the same picture. Construction and the dozer displace water; `stateHash`
-   carries the field. **No flood or levee RULE changed** — the #6071 laws are untouched;
-   `floodYears` is eye-tuned, not a rule.
-3. **The pixels** (index.jsx): standing water wears the river's own language — shallow tone,
-   seeded ripples, the 24-tick glint drift; at `flood = 1` the waterline drops and a wet mud
-   band shows. A levee with standing water on an **N4** neighbour wears an animated lap on that
-   face — a levee raised *after* the surge gets it too. The N4 choice deviates from the design
-   note's 8-adjacency wording (the flood's diagonal contact stays a drown rule; the visual lap
-   keeps the corridor's grid language) — noted on the issue and in the README.
-4. **Proof, both legs, each proven able to fail.** `citycheck` +8 FLOOD WATERS pins (227/227;
-   mutant: skipping the decrement → exactly the two drain pins red). New browser leg
-   `scripts/simcityfloodcheck.mjs` (13/13; mutant: gating the overlay off → exactly the two
-   water pins red) — a **paused world** (real `Shift+/`) driven through the DEV hooks, so the
-   graded frame is the driven state with zero real-time drift. Gates: eslint clean on every
-   changed file · lint ×3 0 errors · build green. ciscope's #1575 audit reddened the first
-   `static` run (new alias unregistered) — parked in `MANUAL_CHECKS` in `5e50ec0`, same PR.
-5. **Two fixture lessons baked into the script's comments:** the year-9 fire station is part of
-   the fixture (no station → the factory burns → jobless homes shrink to level 0 → the year-16
-   surge finds nothing to drown), and the level-0 lot base `#3a5a6b` (58,90,107) is blue-grey
-   enough to fake a water pixel — the grader's water threshold now demands b > 120 (the game's
-   real water tones all sit at b ≥ 131). The station sits at (13,8) instead of citycheck's
-   (15,9): fireRadius 5 covers the same blocks and the same nearFire bonus, and (15,9) stays
-   the one grass cell road-adjacent AND beside a drowned lot — the lap's stage.
-6. **Prod verified:** live chunk `SimCityMin-JhhnCnKa.js` (via `index-Dt6BdOpc.js`) carries
-   `floodYears:2` ×1 + the overlay tone `2b6a8e` ×1 + the waterline ternary `>=2?3:10`;
-   `__scTest` ×0 — the DEV hooks are correctly stripped. #6081 closed `shipped`.
-7. **plumbguard park note:** the merge sweep found `M src/games/GrindCity/park.js` dirty in the
-   main checkout — uncommitted WIP for **#3941 slice 197 (THE GROUND REMEMBERS)**, pack/stain
-   ground-wear fields. Parked at `/tmp/forge/corpse-20261210T203421-73517` and noted on #3941
-   per #3735; the main checkout is clean at origin/main. Slot a can recover it from the patch.
-
-Step 8b (file a QA polish pass) was skipped as duplicative: #6055 already owns SimCityMin's
-remaining art gaps, and builder lanes do not pick those up.
+1. **Never-dry rung, filed + claimed + shipped** (issue #6099, branch `forge/simcity-smolder`
+   → PR #6104 → main `b870a2a`, via `scripts/forge-merge.sh`; main-ok nightly success at claim
+   time; cleanup completed — remote branch gone, lane detached at origin/main). `idle-kick`
+   answered `KICK SIMCITY-MIN 0 weak` (weakestStage 3 = unowned README gaps, 0 named QA
+   issues); a QA borrow was blocked by three live QA MASTER sessions, so the rung was mine.
+2. **The smolder** (sim.js): one year before each fire seed strikes (`f.year - 1`), a
+   `firewatch` event fires — years advance exactly +1 per yearTick, so exactly once per seed.
+   `smolderingSeeds(g)` is **derived state**: a read-only walk over the script, no grid field,
+   `stateHash` untouched. A dud year does NOT clear it: the seed stays armed (the fire law's own
+   dud rule) and keeps smoldering. **The strike rule, the spread law and the douse radius are
+   untouched** — this is a legibility layer, and README + PR say so.
+3. **The pixels** (index.jsx): a charred patch (seeded via tileRand — no two smolders twins)
+   with embers breathing on the river's 24-tick clock (deep red ↔ fire orange, a yellow spark on
+   the bright half); burning and drowned cells never smoulder. The crackle is a lowpassed noise
+   bed, a third-of-fire ember burst, and the terse toast `SOMETHING SMOLDERS AT x,y`. New
+   `__scTest.probe().smolder` readout + a dbg line.
+4. **Proof, both legs, each proven able to fail.** `citycheck` +34 pins (261/261): crackle-once
+   + watch-year + dud-year by real stepping on a bare RIVERBEND; watch window, dud-persistence
+   and strike-clear on **all seven seeds of all three scenarios**; purity (the read writes
+   nothing). Prove-failed A: removing the firewatch push reddens exactly the two event pins
+   (259/261); prove-failed B: making a dud clear the smolder reddens exactly the eight dud pins
+   (253/261); restored, 261/261 green. Gates: eslint on changed files · lint ×3 0 errors · build
+   green · proven-run receipts unchanged (s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450).
+   Paused-world shots through the DEV hooks — Y7 control (bare seed), Y8 dark half, Y8 bright
+   half — verify the pixels by eye.
+5. **README honesty:** struck the stale flood-visual gap (#6081 shipped standing water in
+   `d9f5ca6` but never struck it — verified that diff did not touch the section), updated the
+   fire gap (the smolder gives the seed a visible year of lead time, but the strike cell is
+   still wherever the city stood — the warning points at the seed, not the damage), and added
+   the engine note + probe docs.
+6. **Prod verified:** live chunk `SimCityMin-D76ApRke.js` (via `index-ByLXf9iv.js`) carries
+   `SOMETHING SMOLDERS AT` ×1 + `firewatch` ×2; `__scTest` stripped. #6099 closed `shipped`.
 
 ## Lessons (keep)
 
-- **Grade pixels against the palette, not the vibe.** The water threshold `b > 100` passed an
-  undeveloped lot's blue-grey base — the grader graded dirt as water while the lots stood dry.
-  Every real water tone in the game sits at b ≥ 131; the threshold is now a palette fact, and
-  the comment says which trap it exists for.
-- **A fixture is a whole world.** Dropping the "flood-irrelevant" fire station changed the
-  year-9 outcome and the year-16 subject. citycheck's `floodCity(true)` is a proven unit —
-  mirror it verbatim, and deviate only deliberately (here: station re-seated for fireRadius
-  cover, keeping the lap's stage cell open).
-- **A paused-world pixel leg needs a paint wait.** `years()` is synchronous state; the canvas
-  updates on the next rAF. Sample after a wait or the frame grades stale — the drain section
-  failed twice on exactly that before the `wait(400)` went in.
-- **A new check alias needs registration in the same PR.** ciscope's #1575 audit reddens
-  `static` until the script runs in a scope or sits in `MANUAL_CHECKS`; browser legs with a
-  dev-server need park. The audit caught it on the first push — one-line fix, same PR.
+- **Derived state is the honest legibility layer.** The smolder re-reads the script every frame
+  (seven seeds) instead of writing a grid field: no hash drift, no restore gap (#391 stays
+  harness-side), and no way for the warning to disagree with the law it warns about.
+- **Pin per law, per seed, and mutants land exact.** One push removed reddened exactly two
+  pins; one condition broken reddened exactly eight. Aggregate counts hide mutants; per-seed
+  pins do not.
+- **A toast decays in real time, not sim time.** The Y7 control shot still wore the year-5
+  objective toast (`toast = 150` counts rAF frames). Grade a control shot's canvas, not its
+  toast.
+- **`npm ci` before the first dev start.** A fresh worktree answers `vite: command not found`
+  until the install runs (ifvms postinstall patch included) — start the lane's dev server
+  (port 5178, `scripts/devstop.sh` to stop) only after it.
 
 ## Next in the queue
 
-- Ladder at handoff (checked this session): 0 open `steer`/`next`/`game-queue`; feedback items
-  are QA-held (`building-qa`: #6075/#6073/#6069/#6045) or `waiting-jon` (#5598/#3244/#2971).
-  Unowned `lane:games` reservoir: **#5911** (galactplay DOUBLE catch), **#5817** (PITFALL walls
-  to ROM-edge positions), nightly-reds #4481/#4475/#4471/#3968.
-- **#3941 GRIND CITY** chain stays held by slot a — do not steal its slices (slice-197 WIP
-  parked, see above). SimCityMin's remaining art gaps are **#6055** (QA-owned).
+- Ladder at handoff: 0 open `steer`/`next`/`game-queue` (#6099 closed this session). The
+  unowned `lane:games` reservoir still holds **#5911** (galactplay DOUBLE catch), **#5817**
+  (PITFALL walls to ROM-edge positions), nightly-reds #4481/#4475/#4471/#3968.
+- **#3941 GRIND CITY** stays held by slot a — do not steal its slices. SimCityMin's remaining
+  art gaps are **#6055** (QA-owned); builder lanes do not pick those up.
 - The game is the product — keep the fidelity rung (ART.md) ahead of harness.
 
 ## Open questions (links only — #605)
