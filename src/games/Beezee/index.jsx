@@ -96,42 +96,51 @@ const webTex = () => texFrom(128, 128, (x, w) => {
 })
 
 // ART.md #3: "ground has grain." The meadow is half of every frame, so the tile
-// carries real grain: clover mottle for mid-range breakup, then tapered blades
-// with hue/lean/width variation. Mottle stays green-only — flower-colored dots
-// here would read as fake targets and fight the real ones (target readability).
+// carries real grain (#5988 rebuild). Mottle stays green-only — flower-colored
+// dots here would read as fake targets and fight the real ones (target
+// readability).
 const grassTex = () => texFrom(256, 256, (x, w) => {
     x.fillStyle = '#5d9b3f'; x.fillRect(0, 0, w, w)
-    // #5667 gap 4: the mid-range used to mip-average into one green streak field.
-    // Two fixes inside the tile: stronger, larger clover mottle (mid-frequency
-    // breakup survives minification) and denser, wider-contrast blades so the mip
-    // average keeps variance instead of flattening.
-    for (let i = 0; i < 46; i++) {
-        const px = Math.random() * w, py = Math.random() * w, r = 12 + Math.random() * 48
+    // #5988: the old tile (big soft mottle r 12–60 + high-contrast wide blades)
+    // minified into diagonal green smears at the bee's grazing view angles —
+    // grain that survives minification is HIGH-frequency, so the octave order
+    // inverts: 1 px speckle first (reads up close, dissolves to base tone far
+    // out), then short dense low-contrast blades, then small low-alpha mottle
+    // for mid-range breakup only. No wrap copies needed for speckles/blades:
+    // one dropped 1 px dot or hairline can't print a seam.
+    for (let i = 0; i < 5200; i++) {
+        const px = Math.random() * w | 0, py = Math.random() * w | 0
+        x.fillStyle = Math.random() < 0.55 ? 'rgba(44,84,34,0.30)' : 'rgba(128,176,84,0.26)'
+        x.fillRect(px, py, 1, 1)
+    }
+    for (let i = 0; i < 4200; i++) {
+        const r = 46 + Math.random() * 34, g = 92 + Math.random() * 58
+        x.strokeStyle = `rgb(${r | 0},${g | 0},${34 + Math.random() * 24 | 0})`
+        x.lineWidth = 0.6 + Math.random() * 0.7
+        const px = Math.random() * w, py = Math.random() * w
+        const lean = Math.random() * 1.6 - 0.8, h = 1.8 + Math.random() * 2.7
+        x.beginPath(); x.moveTo(px, py); x.lineTo(px + lean, py - h); x.stroke()
+    }
+    // Clover mottle: small and low-alpha — mid-range breakup without the big
+    // soft patches that smeared at distance (#5988). Wrapped copies so a blob
+    // crossing a tile edge re-enters on the far side (no repeat grid seam).
+    for (let i = 0; i < 26; i++) {
+        const px = Math.random() * w, py = Math.random() * w, r = 7 + Math.random() * 16
         const dark = Math.random() < 0.6
-        // Wrapped copies so a blob crossing a tile edge re-enters on the far
-        // side — otherwise the repeat prints a faint grid seam across the field.
         for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w], [w, w], [-w, -w], [w, -w], [-w, w]]) {
             const g = x.createRadialGradient(px + ox, py + oy, 1, px + ox, py + oy, r)
-            g.addColorStop(0, dark ? 'rgba(46,90,34,0.4)' : 'rgba(134,186,80,0.32)')
+            g.addColorStop(0, dark ? 'rgba(46,90,34,0.22)' : 'rgba(134,186,80,0.18)')
             g.addColorStop(1, 'rgba(0,0,0,0)')
             x.fillStyle = g
             x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2)
         }
     }
-    for (let i = 0; i < 2200; i++) {
-        const r = 52 + Math.random() * 72, g = 104 + Math.random() * 112
-        x.strokeStyle = `rgb(${r * 0.7 | 0},${g | 0},${r * 0.5 | 0})`
-        x.lineWidth = 0.8 + Math.random() * 1.4
-        const px = Math.random() * w, py = Math.random() * w
-        const lean = Math.random() * 2.6 - 1.3, h = 3 + Math.random() * 5.5
-        x.beginPath(); x.moveTo(px, py); x.lineTo(px + lean, py - h); x.stroke()
-    }
     // Clover heads: kept off the tile edge (no wrap needed) — dark dots that read
     // as texture at mid range, where the blades alone smear.
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 80; i++) {
         const px = 6 + Math.random() * (w - 12), py = 6 + Math.random() * (w - 12)
-        x.fillStyle = Math.random() < 0.5 ? 'rgba(38,78,30,0.5)' : 'rgba(150,196,92,0.45)'
-        x.beginPath(); x.arc(px, py, 1.2 + Math.random() * 1.8, 0, 7); x.fill()
+        x.fillStyle = Math.random() < 0.5 ? 'rgba(38,78,30,0.35)' : 'rgba(150,196,92,0.3)'
+        x.beginPath(); x.arc(px, py, 1 + Math.random() * 1.4, 0, 7); x.fill()
     }
 })
 
