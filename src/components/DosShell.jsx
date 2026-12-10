@@ -71,7 +71,13 @@ const buildBootDust = (accent) => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
   const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
-  return Array.from({ length: 40 }, (_, i) => ({
+  // #5937 — the cold-boot dust used to read as a sparse near-field sprinkle
+  // (40 tiny specks over a flat void; the bands above/below the content were
+  // dead). The first 40 specks are byte-identical to the old layer (same seed,
+  // same call order); 32 near-field specks are appended after them — larger,
+  // dimmer, slower — so the card reads as an ambient room rather than a card
+  // on void (ART.md §3).
+  const specks = Array.from({ length: 40 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % across the card
     top: 10 + rand() * 82,                    // % down the card (below the header band)
     size: 1.7 + rand() * 2.6,                 // px
@@ -81,6 +87,19 @@ const buildBootDust = (accent) => {
     delay: -rand() * 14,                      // s, staggered start
     color: warm[i % 3],
   }))
+  for (let i = 0; i < 32; i++) {
+    specks.push({
+      left: 3 + rand() * 94,                  // % across the card
+      top: 6 + rand() * 88,                   // % down the card, full band
+      size: 2.4 + rand() * 2.2,               // px — near-field, larger
+      o: 0.22 + rand() * 0.22,                // peak opacity — dimmer
+      drift: 6 + rand() * 10,                 // px of upward drift per cycle
+      dur: 9 + rand() * 8,                    // s per cycle — slow
+      delay: -rand() * 16,                    // s, staggered start
+      color: warm[(i + 1) % 3],               // next hue, stays in-register
+    })
+  }
+  return specks
 }
 
 function DosShell({ bundleUrl, label, keys = [] }) {
