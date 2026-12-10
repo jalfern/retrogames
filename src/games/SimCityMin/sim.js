@@ -13,7 +13,7 @@
 
 import { W, H, SCEN, terrainOf } from './scen.js'
 
-export const T = { GRASS: 0, WATER: 1, ROCK: 2, ROAD: 3, PLANT: 4, RES: 5, COM: 6, IND: 7, FIRE: 8, PARK: 9 }
+export const T = { GRASS: 0, WATER: 1, ROCK: 2, ROAD: 3, PLANT: 4, RES: 5, COM: 6, IND: 7, FIRE: 8, PARK: 9, LEVEE: 10 }
 export const isZone = (t) => t >= T.RES && t <= T.IND
 const conducts = (t) => t === T.ROAD || t === T.PLANT
 
@@ -27,9 +27,11 @@ export const CFG = {
     jobsI: 14, jobsC: 7,
     maxLvl: 4,
     overhead: 20,            // civic overhead: doing NOTHING still bills
-    cost: { road: 10, plant: 150, res: 20, com: 20, ind: 20, fire: 160, park: 15, doze: 2 },
+    leveeRadius: 3,          // #6071: Chebyshev reach of a levee — a developed lot
+                             // within it of ANY levee stands when the surge comes
+    cost: { road: 10, plant: 150, res: 20, com: 20, ind: 20, fire: 160, park: 15, levee: 40, doze: 2 },
     rate: { [T.RES]: 14, [T.COM]: 20, [T.IND]: 26 },
-    upkeep: { [T.ROAD]: 1, [T.PLANT]: 6, [T.FIRE]: 4, [T.PARK]: 1 },
+    upkeep: { [T.ROAD]: 1, [T.PLANT]: 6, [T.FIRE]: 4, [T.PARK]: 1, [T.LEVEE]: 2 },
     growCooldown: 3,         // a level rises at most every N years per tile
     taxBest: 7,
     taxMax: 20,
@@ -55,7 +57,7 @@ function place(g, x, y) {
         return true
     }
     if (cell.t !== T.GRASS || cell.burn) { g.events.push({ type: 'deny', why: 'GROUND', x, y }); return false }
-    const cost = CFG.cost[[null, null, null, 'road', 'plant', 'res', 'com', 'ind', 'fire', 'park'][tool]]
+    const cost = CFG.cost[[null, null, null, 'road', 'plant', 'res', 'com', 'ind', 'fire', 'park', 'levee'][tool]]
     if (cost === undefined) { g.events.push({ type: 'deny', why: 'TOOL', x, y }); return false }
     if (tool !== T.ROAD && !roadAdj(g, x, y)) { g.events.push({ type: 'deny', why: 'NOROAD', x, y }); return false }
     if (g.funds < cost) { g.events.push({ type: 'deny', why: 'BROKE', x, y }); return false }
@@ -250,16 +252,30 @@ function yearTick(g) {
     // drowns DEVELOPED zones in the floodplain: cells within the seed's
     // Chebyshev radius that touch water (8-adjacency — water spreads
     // diagonally). Roads and plants stand (graded corridor, concrete — the
-    // fire laws), parks stand, and NO station answers water: the counter is
-    // placement, not infrastructure. Burning lots are skipped — fire already
+    // fire laws), parks stand, and burning lots are skipped — fire already
     // owns that cell's fate. Deterministic: fixed grid scan, no dice, and a
     // set operation cannot tie. The surge strikes once per seed, in the
     // yearTick that makes f.year — after the economy has counted the year
     // that just passed, exactly like the fire script above.
+    //
+    // #6071 — the levee answers water. A developed lot within Chebyshev
+    // reach of ANY levee stands: the wall holds the river back from the
+    // district behind it, the same radius language as the floodplain and
+    // the station's douse ring. A held lot is NOT silent — it reports a
+    // `floodheld` event so the shell can show the wall doing its job. The
+    // reach is checked per lot against the levee map frozen at the surge:
+    // fixed scan order, no dice, and building a levee mid-sweep cannot
+    // save a lot already drowned earlier in the same yearTick.
     for (let i = 0; i < (S.floods || []).length; i++) {
         const f = S.floods[i]
         if (f.year > g.year || g.doneFlood.includes(i)) continue
         g.doneFlood.push(i)
+        const levees = []
+        for (let li = 0; li < g.grid.length; li++) if (g.grid[li].t === T.LEVEE) levees.push(li)
+        const walled = (x, y) => levees.some((li) => {
+            const lx = li % W, ly = (li - lx) / W
+            return Math.max(Math.abs(x - lx), Math.abs(y - ly)) <= CFG.leveeRadius
+        })
         for (let y = 0; y < H; y++) {
             for (let x = 0; x < W; x++) {
                 if (Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) > f.r) continue
@@ -273,6 +289,7 @@ function yearTick(g) {
                     }
                 }
                 if (!touches) continue
+                if (walled(x, y)) { g.events.push({ type: 'floodheld', x, y, year: g.year }); continue }
                 c.t = T.GRASS; c.lvl = 0; c.burn = 0; c.scar = 3
                 g.events.push({ type: 'flood', x, y, year: g.year })
             }
