@@ -20,23 +20,30 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 // the pure-RGB arcade trails hold full contrast; the outer letterbox stays
 // true black. Stars dodge the SCORE/WAVE rows (top-centre) and the skyline
 // band, so nothing twinkles behind text or furniture.
+// #5982 art pass — the sky now carries its depth instead of reading as a flat
+// black void: the grade lifts toward the horizon (light source at the city
+// line), a dim warm haze band hugs the ground line (city light), and the
+// starfield is ~1.6x denser and brighter so every star survives the DIM 0.55
+// attract overlay. All paint-only, seeded — same discipline as #4166.
 const SKY_SEED = 0x19800617
-const STAR_MIN_A = 0.35 // #3638 lesson: sub-0.3 alpha smears at the phone letterbox
-const SKY_TOP = '#0a0e28'
-const SKY_MID = '#050614'
+const STAR_MIN_A = 0.55 // #3638 lesson: sub-0.3 alpha smears at the phone letterbox
+const SKY_TOP = '#101736'
+const SKY_MID = '#0a0f26'
+const SKY_HORIZON = '#131c30' // slight lift toward the horizon — the light source
 const skyStars = (() => {
     let s = SKY_SEED >>> 0
     const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
     const stars = []
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 150; i++) {
         const x = 4 + Math.round(rnd() * (SCREEN_WIDTH - 8))
         const y = 8 + Math.round(rnd() * (GROUND_Y - 72)) // leave the skyline band bare
         if (x > 240 && x < 560 && y < 70) continue // SCORE / WAVE rows stay clean
         const tint = rnd()
+        const hot = rnd() > 0.85
         stars.push({
             x, y,
-            r: rnd() < 0.75 ? 1 : 2,
-            a: STAR_MIN_A + rnd() * 0.5,
+            r: hot ? 2 : 1,
+            a: STAR_MIN_A + rnd() * 0.45,
             p: rnd() * Math.PI * 2,
             w: 0.05 + rnd() * 0.1,
             c: tint < 0.1 ? '#9fd0ff' : tint < 0.16 ? '#ffd9a8' : '#ffffff',
@@ -44,6 +51,21 @@ const skyStars = (() => {
     }
     return stars
 })()
+
+// The dim warm haze hugging the horizon line — city light, not a sunset. A
+// low-alpha gradient so the sky reads as depth without touching the arcade
+// trails' contrast (they paint on top) and without breaking the black
+// letterbox below. Seeded palette, paint-only.
+let horizonGrad = null
+const horizonGlow = (ctx) => {
+    if (!horizonGrad) {
+        horizonGrad = ctx.createLinearGradient(0, GROUND_Y - 150, 0, GROUND_Y)
+        horizonGrad.addColorStop(0, 'rgba(226,190,120,0)')
+        horizonGrad.addColorStop(0.72, 'rgba(226,190,120,0.10)')
+        horizonGrad.addColorStop(1, 'rgba(226,190,120,0.22)')
+    }
+    return horizonGrad
+}
 
 // #5393 art pass — the ground is texture too (rule 3). GROUND_SPECK is seeded
 // once at module load (same discipline as skyStars): the band beneath the
@@ -69,8 +91,9 @@ const skyGradient = (ctx) => {
     if (!skyGrad) {
         skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y)
         skyGrad.addColorStop(0, SKY_TOP)
-        skyGrad.addColorStop(0.62, SKY_MID)
-        skyGrad.addColorStop(1, '#000000')
+        skyGrad.addColorStop(0.55, SKY_MID)
+        skyGrad.addColorStop(0.85, SKY_HORIZON)
+        skyGrad.addColorStop(1, '#0a0e1e')
     }
     return skyGrad
 }
@@ -480,10 +503,14 @@ const MissileCommandGame = () => {
             // #4166 — graded night sky first, then the starfield beneath every
             // sprite (trails, cities and blasts all paint over it). The twinkle
             // rides gs.tick (world seconds, harness-safe); no dice touched.
+            // #5982 — the grade lifts toward the horizon; a dim warm haze band
+            // hugs the ground line (city light); stars glow brighter.
             ctx.fillStyle = skyGradient(ctx)
             ctx.fillRect(0, 0, SCREEN_WIDTH, GROUND_Y)
+            ctx.fillStyle = horizonGlow(ctx)
+            ctx.fillRect(0, GROUND_Y - 150, SCREEN_WIDTH, 150)
             for (const st of skyStars) {
-                ctx.globalAlpha = Math.max(STAR_MIN_A * 0.4, st.a * (0.72 + 0.28 * Math.sin(gs.tick * st.w + st.p)))
+                ctx.globalAlpha = Math.max(0.32, st.a * (0.78 + 0.22 * Math.sin(gs.tick * st.w + st.p)))
                 ctx.fillStyle = st.c
                 ctx.fillRect(st.x, st.y, st.r, st.r)
             }
