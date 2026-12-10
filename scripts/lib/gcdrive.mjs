@@ -1041,6 +1041,82 @@ try {
         capOver.wallet - capLeg.wallet0 >= 12 && capOver.flowGift === 12,
         JSON.stringify(capOver))
 
+    // #3941 slice 190 — THE WALLET TELLS live: the 999 cap stops eating in
+    // silence. Force the till two gems from the cap (DEV setWallet), ride the
+    // SAME kept-REDLINE tape as bonusLeg (190 stepped ticks → gift 8, so the
+    // ask is ≥ 8 into room 2 — the landing is deterministic: +2 BANKED, the
+    // till at 999), force the clock out: the card says what landed AND what
+    // the cap ate (SHOP FULL — N ◆ LOST, N = ask − 2 ≥ 6). The economy's own
+    // truth makes the wording honest: a loss > 0 happens exactly when the
+    // till ended AT the cap. The control beat restores the till and re-rides
+    // the same tape: with room, the lost line never appears and the full
+    // ask banks.
+    const walletLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const wallet0 = t.state().shop.wallet
+        t.setWallet(997)   // room for exactly 2 — the ask (gems + 8) overfills it
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        for (let i = 0; i < 19; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        const flow = t.state().flow
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, flow, screen: mid.screen }
+    })
+    ok('#3941 live: the near-cap till rides the same kept summit — gift 8 into room 2, the ask overfills the cap',
+        walletLeg.flow && walletLeg.flow.kept === 3 && walletLeg.flow.gift === 8,
+        JSON.stringify(walletLeg.flow))
+    await reachOver()
+    const walletOver = await page.evaluate(() => {
+        const t = window.__grindTest
+        const bank = document.querySelector('[data-q="gem-bank"]')
+        const lost = document.querySelector('[data-q="gem-lost"]')
+        const st = t.state()
+        return {
+            bank: bank ? bank.textContent.trim() : null,
+            lost: lost ? lost.textContent.trim() : null,
+            lostColor: lost ? getComputedStyle(lost).color : null,
+            screen: st.screen, wallet: st.shop.wallet,
+        }
+    })
+    ok('#3941 live: the cap stops eating in silence — +2 BANKED into a till at 999, and the card names what the cap ate',
+        walletOver.screen === 'over' &&
+        walletOver.bank === '+2 ◆ BANKED — 999 IN THE SHOP' &&
+        /^SHOP FULL — \d+ ◆ LOST$/.test(walletOver.lost || '') &&
+        parseInt((walletOver.lost || '').match(/\d+/)[0], 10) >= 6 &&
+        walletOver.lostColor === 'rgb(255, 77, 77)' &&
+        walletOver.wallet === 999,
+        JSON.stringify(walletOver))
+    // The control — room in the till: the lost line never appears, the full
+    // ask banks (the line is the truncation's voice, not a decoration).
+    const walletCtrl = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        t.setWallet(0)
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        for (let i = 0; i < 19; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        g.release()
+        return true
+    })
+    await reachOver()
+    const walletCtrlOver = await page.evaluate(() => {
+        const bank = document.querySelector('[data-q="gem-bank"]')
+        const lost = document.querySelector('[data-q="gem-lost"]')
+        return {
+            bank: bank ? bank.textContent.trim() : null,
+            lost: lost ? lost.textContent.trim() : null,
+            wallet: window.__grindTest.state().shop.wallet,
+        }
+    })
+    ok('#3941 live: with room in the till the card says nothing lost — no gem-lost line, the full ask banks',
+        walletCtrl && walletCtrlOver.lost === null &&
+        walletCtrlOver.bank !== null && walletCtrlOver.wallet < 999,
+        JSON.stringify(walletCtrlOver))
+
     // #6001 — ONE TAP, ONE SCREEN: the tapStart double-fire is guarded. App's
     // tapStart answers every canvas tap with a synthetic Space; before the
     // guard, a tap on a transition screen ALSO pressed that Space on the
