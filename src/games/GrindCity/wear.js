@@ -25,11 +25,35 @@ export const WEAR_SAT = 1         // alpha saturates — the park can never wear
 // blanked the concrete in one frame. This gives the blank its own body: the
 // old alpha moves to `ghost`, alpha zeroes AT ONCE (the reset law's own pin
 // stands — a resumed line rides clean concrete from its first stamp), and
-// the ghost decays linearly at ONE shared rate: the deepest band takes
-// WEAR_FADE_S to reach exactly zero, faint edges leave first. The art blit
+// the ghost decays linearly: slice 181 tilts each cell's step by its OWN
+// grain, normalized so the deepest band ÷ its own grain takes WEAR_FADE_S
+// to reach exactly zero — faint edges leave first, in uneven strokes. The art blit
 // composites alpha + ghost capped at WEAR_SAT (single-sourced here), so the
 // concrete shows the old run fading UNDER the new one — never through it.
 export const WEAR_FADE_S = 0.9   // the pinned window: nothing lingers past it
+
+// #3941 slice 181 — GRAIN RIDES THE DISSOLVE: each cell's fade step is tilted
+// by its OWN grain — a multiplier in [WEAR_GRAIN_LO, WEAR_GRAIN_HI] from the
+// golden-ratio Kronecker sequence frac(i·φ + j·ψ) over the cell's own grid
+// coordinates. Pure, deterministic, zero randomness, and structurally
+// non-coincident: moving one cell along an axis shifts u by φ or ψ, and the
+// fractional distance to the nearest integer is ≥ 1−φ ≈ 0.382 or ≥ 1−ψ ≈
+// 0.293 by construction — neighbouring concrete can NEVER leave at the same
+// rate, so a wiped slate wears in distinct strokes as a LAW, not luck. The
+// grain tilts the RATE, never the WINDOW: wearReset normalizes the shared
+// fadeRate by the worst cell's own grain (deepest alpha ÷ its grain), so the
+// deepest band still lands at EXACTLY zero at WEAR_FADE_S — slice 179's
+// window pin stands, now per-cell. Stamps are untouched: the grain rides the
+// dissolve alone (slice 170's stamp laws stay byte-identical).
+export const WEAR_GRAIN_LO = 0.7
+export const WEAR_GRAIN_HI = 1.3
+const WEAR_PHI = 0.6180339887498949   // golden-ratio conjugate — the i axis's clock
+const WEAR_PSI = 0.7071067811865476   // sqrt(1/2) — incommensurate with φ on the j axis
+
+// The grain of one grid cell: i is the x index, j the z index (0..N).
+export function wearGrain(i, j) {
+    return WEAR_GRAIN_LO + ((i * WEAR_PHI + j * WEAR_PSI) % 1) * (WEAR_GRAIN_HI - WEAR_GRAIN_LO)
+}
 
 // Line laws: a grind line is deck-thin (0.45 m — the rail's own width plus a
 // breath); a manual is wheels dragging on concrete, a touch wider (0.6 m).
@@ -64,38 +88,42 @@ export function makeWear() {
 // A new line wipes the concrete: the park remembers the RUN, not the page.
 // Slice 179 — the wipe is a dissolve: the old alpha moves to `ghost` (the
 // blit composites alpha + ghost, capped at WEAR_SAT), alpha zeroes at once
-// (the reset law stands byte-exact), and the ghost is armed to decay at one
-// shared rate — fadeRate is the deepest band's own rate, so the window from
-// reset to exactly-zero slate is pinned at WEAR_FADE_S for every run, deep
-// or shallow. A clean slate arms nothing (nothing to fade — fading stays
+// (the reset law stands byte-exact). Slice 181 — the arm is grain-normalized:
+// fadeRate is the WORST cell's own rate (its alpha ÷ its own grain, scaled to
+// WEAR_FADE_S), so every cell — deep or shallow, coarse or fine — lands at
+// EXACTLY zero inside the pinned window, and each fade step then rides its
+// cell's grain. A clean slate arms nothing (nothing to fade — fading stays
 // false and the fade law costs zero).
 export function wearReset(w) {
-    let max = 0
+    let worst = 0
     for (let i = 0; i < w.alpha.length; i++) {
         w.ghost[i] = w.alpha[i]
-        if (w.alpha[i] > max) max = w.alpha[i]
+        const r = w.alpha[i] / wearGrain(Math.floor(i / (N + 1)), i % (N + 1))
+        if (r > worst) worst = r
         w.alpha[i] = 0
     }
     w.lastLine = null
     w.lastManual = null
-    if (max > 0) { w.fading = true; w.fadeRate = max / WEAR_FADE_S }
+    if (worst > 0) { w.fading = true; w.fadeRate = worst / WEAR_FADE_S }
     else { w.fading = false; w.fadeRate = 0 }
 }
 
-// The dissolve law: decay every ghost cell linearly at the shared rate.
-// Pure — dt in, state out, no clock of its own (the cabinet hands it the
-// presentation delta, so a pause simply holds the dissolve). Returns true
-// while the slate is dissolving (the cabinet blits only then — idle frames
-// cost nothing), and the FINAL zeroing tick deactivates: `fading` flips
-// false exactly when the last ghost cell hits zero, inside the pinned window
-// WEAR_FADE_S. A slate that never faded costs one boolean read.
+// The dissolve law: decay every ghost cell linearly at its OWN rate — the
+// shared fadeRate tilted by the cell's grain (slice 181), so the strokes wear
+// unevenly while the window holds. Pure — dt in, state out, no clock of its
+// own (the cabinet hands it the presentation delta, so a pause simply holds
+// the dissolve). Returns true while the slate is dissolving (the cabinet
+// blits only then — idle frames cost nothing), and the FINAL zeroing tick
+// deactivates: `fading` flips false exactly when the last ghost cell hits
+// zero, inside the pinned window WEAR_FADE_S. A slate that never faded costs
+// one boolean read.
 export function wearFade(w, dt) {
     if (!w.fading) return false
-    const step = w.fadeRate * dt
     let live = false
     for (let i = 0; i < w.ghost.length; i++) {
         const g = w.ghost[i]
         if (g <= 0) continue
+        const step = w.fadeRate * wearGrain(Math.floor(i / (N + 1)), i % (N + 1)) * dt
         const v = g > step ? g - step : 0
         w.ghost[i] = v
         if (v > 0) live = true

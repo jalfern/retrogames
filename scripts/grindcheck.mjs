@@ -111,7 +111,7 @@ if (MUTI > -1 && !MUT) {
         'ceilback', 'rungflat', 'rungopen',
         'seatmissing', 'seatstale', 'seatsteal', 'seatlower',
         'fin',
-        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk', 'wearblink', 'fadehold',
+        'wearthin', 'wearpaint', 'wearnoreset', 'wearjunk', 'wearblink', 'fadehold', 'weargrainflat', 'wearfadeunnorm',
         'polishjump', 'polishsat', 'polishlatch', 'polishnoreset', 'polishblink',
         'stallnomark', 'stallburn', 'stallarm', 'stallfeed',
         'segcoarse', 'segskip',
@@ -19632,7 +19632,8 @@ const WORDS62 = {
 // line blanked the concrete in one frame. This block proves the exits — the
 // Mark never blinks. wearReset / polishReset move the old alpha to a ghost
 // copy and zero alpha AT ONCE (the reset law's own pin stands byte-exact),
-// wearFade / polishFade decay the ghosts linearly at ONE shared rate — the
+// wearFade / polishFade decay the ghosts linearly — the wear side tilted by
+// each cell's OWN grain (slice 181), the polish side at ONE shared rate — the
 // deepest band lingers, faint edges leave first — to EXACT zero inside the
 // pinned WEAR_FADE_S / POLISH_FADE_S window, and the art blit composites
 // alpha + ghost capped at the single-sourced WEAR_SAT / POLISH_SAT. The
@@ -19640,8 +19641,9 @@ const WORDS62 = {
 // HOLD the dissolve mid-fade; the slice-178 hush gate stays untouched), and
 // the stall edge (ri held -> null in play) crumbles a 14-spark steel burst +
 // deck dust where the freeze was. Mutants: wearblink zeroes the concrete's
-// ghost copy, fadehold freezes the wear rate at zero, polishblink zeroes the
-// strips' ghost copy — each law below is what dies.
+// ghost copy, fadehold freezes the wear step at zero, polishblink zeroes the
+// strips' ghost copy — each law below is what dies. (Slice 181 adds
+// weargrainflat / weargrainunnorm — the grain laws own their deaths.)
 {
     const wearRaw179 = readFileSync(new URL('../src/games/GrindCity/wear.js', import.meta.url), 'utf8')
     const polishRaw179 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
@@ -19651,7 +19653,7 @@ const WORDS62 = {
     const wearMut179 = MUT === 'wearblink'
         ? wearRaw179.replace('w.ghost[i] = w.alpha[i]', () => 'w.ghost[i] = 0')
         : MUT === 'fadehold'
-            ? wearRaw179.replace('const step = w.fadeRate * dt', () => 'const step = 0')
+            ? wearRaw179.replace('const step = w.fadeRate * wearGrain(Math.floor(i / (N + 1)), i % (N + 1)) * dt', () => 'const step = 0')
             : wearRaw179
     const polishMut179 = MUT === 'polishblink'
         ? polishRaw179.replace('g[i] = a[i]', () => 'g[i] = 0')
@@ -19676,12 +19678,17 @@ const WORDS62 = {
     const PLAZA179 = RAILS[2]
     const at179 = (t) => railAt(PLAZA179, t)
 
-    ok('#3941 slice 179 wear dissolve law — the wipe is a DISSOLVE, not a blink: one land:8.0 stamp (center 0.5, the d=0.8 ring 0.1396) wiped moves its alpha to the ghost AT ONCE (alpha every zero — the reset law stands byte-exact) and arms ONE shared rate (fadeRate = max / WEAR_FADE_S), faint edges leave first (the 0.1396 ring is EXACTLY zero by tick 20 while the 0.5 band still rides above 0.3), the window is not outrun (tick 53 the deepest band lives, fading true), and the slate lands at EXACTLY zero inside the pinned window (tick 56: every ghost cell === 0, fading false, fadeRate 0) — and a clean slate arms nothing (fading false, the fade law costs one boolean read; wearblink zeroes the ghost copy, fadehold freezes the rate at zero — these laws are what dies)',
+    ok('#3941 slice 179 wear dissolve law — the wipe is a DISSOLVE, not a blink: one land:8.0 stamp (center 0.5, the d=0.8 ring 0.1396) wiped moves its alpha to the ghost AT ONCE (alpha every zero — the reset law stands byte-exact) and arms ONE rate normalized by the WORST cell\'s own grain (fadeRate = max(ghost ÷ wearGrain) / WEAR_FADE_S — slice 181: the deepest band divided by its OWN grain lands at EXACTLY zero at WEAR_FADE_S), faint edges leave first (the 0.1396 ring is EXACTLY zero by tick 20 while the 0.5 band still rides above 0.3), the window is not outrun (tick 53 the deepest band lives, fading true), and the slate lands at EXACTLY zero inside the pinned window (tick 56: every ghost cell === 0, fading false, fadeRate 0) — and a clean slate arms nothing (fading false, the fade law costs one boolean read; wearblink zeroes the ghost copy, fadehold freezes the wear step at zero — these laws are what dies)',
         (() => {
             const w = W179.makeWear()
             W179.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
             W179.wearReset(w)
-            const armed = w.fading === true && near179(w.fadeRate, 0.5 / W179.WEAR_FADE_S)
+            let worst179 = 0
+            for (let i = 0; i < w.ghost.length; i++) {
+                const r = w.ghost[i] / W179.wearGrain(Math.floor(i / (N179 + 1)), i % (N179 + 1))
+                if (r > worst179) worst179 = r
+            }
+            const armed = w.fading === true && near179(w.fadeRate, worst179 / W179.WEAR_FADE_S)
                 && w.lastLine === null && w.lastManual === null
                 && w.alpha.every((v) => v === 0)
                 && near179(maxG179(w), 0.5)
@@ -19895,6 +19902,153 @@ const WORDS62 = {
         && !/polishGrain|GRAIN_LO|GRAIN_HI|GRAIN_PHI|GRAIN_PSI/.test(readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8'))
         && n180(polishRaw180, 'if (stampRing(p, fri, fring, STRUGGLE_A * (fight / 100))) hit = true') === 1
         && n180(polishRaw180, "import { RAILS, railLen, railClosest } from './park.js'") === 1)
+}
+
+// ── #3941 slice 181 — THE CONCRETE WEARS UNEVEN: grain rides the dissolve ──
+// Slice 179's wipe faded every cell at ONE rate: honest but uniform — the
+// slate melted like a fade-to-black, every patch leaving at the same moment.
+// Slice 181 gives the ghost its own GRAIN: each cell's fade step is tilted by
+// wearGrain(i, j), a multiplier in [0.7, 1.3] from the golden-ratio Kronecker
+// sequence frac(i·φ + j·ψ) over the cell's own coordinates — pure,
+// deterministic, and structurally non-coincident (moving one cell along an
+// axis shifts u by φ or ψ; the fractional distance to the nearest integer is
+// ≥ 1−φ ≈ 0.382 or ≥ 1−ψ ≈ 0.293 by construction), so neighbouring cells can
+// NEVER leave at the same rate: the mottle is a LAW, not luck. The WINDOW is
+// untouched — wearReset normalizes the shared fadeRate by the worst cell's
+// own grain (deepest ÷ grain), so the deepest band still lands at EXACTLY
+// zero at WEAR_FADE_S (predicted tick 54; the float32 slate confirms done by
+// 56 — slice 179's pins stand). Stamps are byte-identical: the grain rides
+// the dissolve alone. The block imports the module TWICE: W181 (mutant-
+// applied) runs the sim, W181R (always clean) supplies the expected grains —
+// a grain mutant cannot self-validate its own law. Mutants: weargrainflat
+// flattens the per-cell step (four identical strokes leave at one tick — the
+// mottle law dies), wearfadeunnorm arms the raw max (the center then needs
+// 69 ticks — the window law dies).
+{
+    const wearRaw181 = readFileSync(new URL('../src/games/GrindCity/wear.js', import.meta.url), 'utf8')
+    const cabRaw181 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw181 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const STEP181 = 'const step = w.fadeRate * wearGrain(Math.floor(i / (N + 1)), i % (N + 1)) * dt'
+    const RATIO181 = 'const r = w.alpha[i] / wearGrain(Math.floor(i / (N + 1)), i % (N + 1))'
+    const wearMut181 = MUT === 'weargrainflat'
+        ? wearRaw181.replace(STEP181, () => 'const step = w.fadeRate * dt')
+        : MUT === 'wearfadeunnorm'
+            ? wearRaw181.replace(RATIO181, () => 'const r = w.alpha[i]')
+            : wearRaw181
+    const import181 = (src) => import(
+        'data:text/javascript;base64,' + Buffer.from(src
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const W181 = await import181(wearMut181)
+    const W181R = await import181(wearRaw181)
+    const n181 = (s, x) => s.split(x).length - 1
+    const near181 = (v, t) => Math.abs(v - t) < 1e-6
+    const N181 = Math.ceil((MESH_RANGE * 2) / MESH_STEP)
+    const cell181 = (ix, iz) => ix * (N181 + 1) + iz
+    // the stamp bed again: one land:8.0 at the origin — center 0.5, the ±0.8
+    // ring four IDENTICAL 0.1396 feathers (slice 179's bed, reset armed)
+    const mk181 = (M) => {
+        const w = M.makeWear()
+        M.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+        M.wearReset(w)
+        return w
+    }
+    const RING181 = [[66, 65], [64, 65], [65, 66], [65, 64]]   // x=+0.8, x=−0.8, z=+0.8, z=−0.8 as grid (ix, iz)
+
+    ok('#3941 slice 181 grain law — the dissolve\'s grain is a well-formed wear curve: over the WHOLE 131×131 grid wearGrain stays inside [WEAR_GRAIN_LO, WEAR_GRAIN_HI] — 0.7 to 1.3, exported once each — touches 0.7 EXACTLY (the u=0 point: cell 0,0) and comes within 0.005 of 1.3 (measured 1.299991 — frac < 1, the sequence never quite reaches the top), and its MEAN is 1.0 within 0.01 (measured 0.9999877 over all 17161 cells): the grain tilts each cell\'s rate, never the dissolve\'s budget as a whole. Pure and deterministic: the same cell always answers the same grain (two calls, one number), no Math.random anywhere in the module, φ and ψ are the module\'s own constants, and the only import is still the park\'s grid stride ("from \'./" count 1 — the grain grows ZERO new wires)',
+        (() => {
+            let sum = 0, n = 0, min = 2, max = 0
+            for (let i = 0; i <= N181; i++) {
+                for (let j = 0; j <= N181; j++) {
+                    const g = W181R.wearGrain(i, j)
+                    sum += g; n++
+                    if (g < min) min = g
+                    if (g > max) max = g
+                }
+            }
+            return min >= W181R.WEAR_GRAIN_LO && max < W181R.WEAR_GRAIN_HI
+                && min <= W181R.WEAR_GRAIN_LO + 1e-9
+                && max > W181R.WEAR_GRAIN_HI - 0.005
+                && Math.abs(sum / n - 1) < 0.01
+                && W181R.wearGrain(65, 65) === W181R.wearGrain(65, 65)
+                && n181(wearRaw181, 'export const WEAR_GRAIN_LO = 0.7') === 1
+                && n181(wearRaw181, 'export const WEAR_GRAIN_HI = 1.3') === 1
+                && n181(wearRaw181, 'export function wearGrain') === 1
+                && n181(wearRaw181, 'const WEAR_PHI = 0.6180339887498949') === 1
+                && n181(wearRaw181, 'const WEAR_PSI = 0.7071067811865476') === 1
+                && !/Math\.random/.test(wearRaw181)
+                && n181(wearRaw181, "from './") === 1
+        })())
+
+    ok('#3941 slice 181 separation law — neighbouring cells NEVER share a grain: over the whole grid, i-adjacent grains differ by at least 0.229 (measured 0.229180 — the structural floor (1−φ)×0.6 to 6 dp: the sequence moves u by φ and the fractional distance to the nearest integer is ≥ 1−φ ≈ 0.382 by construction, not luck) and j-adjacent by at least 0.175 (measured 0.175736 = (1−ψ)×0.6): the dissolve\'s mottle is a LAW at EVERY cell of the park — no two neighbouring patches of concrete can leave at the same rate, so a wiped slate always wears in distinct strokes, past or present',
+        (() => {
+            let minI = 1, minJ = 1
+            for (let i = 0; i < N181; i++) {
+                for (let j = 0; j <= N181; j++) {
+                    const d = Math.abs(W181R.wearGrain(i + 1, j) - W181R.wearGrain(i, j))
+                    if (d < minI) minI = d
+                }
+            }
+            for (let i = 0; i <= N181; i++) {
+                for (let j = 0; j < N181; j++) {
+                    const d = Math.abs(W181R.wearGrain(i, j + 1) - W181R.wearGrain(i, j))
+                    if (d < minJ) minJ = d
+                }
+            }
+            return minI >= 0.229 && minJ >= 0.175
+        })())
+
+    ok('#3941 slice 181 window law — the grain tilts the RATE, never the WINDOW: fadeRate is armed at max(ghost ÷ the cell\'s OWN grain) / WEAR_FADE_S, so in the land:8.0 bed the worst cell IS the 0.5 center (its grain 0.78049 tilts the ratio to 0.640623, beating every 0.1396 feather even at the shallowest grain 0.95623 — the center stays the argmax by 4.4×), every cell\'s predicted crossing is ≤ tick 54 and the worst cell\'s is EXACTLY 54 (0.9 s at dt 1/60 — slice 179\'s window pin stands, per-cell): weargrainunnorm arms the raw max instead (fadeRate 0.5556) — the center then needs 69 ticks and the tick-56 slate is still fading at 0.095 — and this law is what dies',
+        (() => {
+            const w = mk181(W181)
+            const center = cell181(65, 65)
+            let worst = 0, wi = -1, maxCross = 0
+            for (let i = 0; i < w.ghost.length; i++) {
+                const g = w.ghost[i]
+                if (g <= 0) continue
+                const r = g / W181R.wearGrain(Math.floor(i / (N181 + 1)), i % (N181 + 1))
+                if (r > worst) { worst = r; wi = i }
+            }
+            for (let i = 0; i < w.ghost.length; i++) {
+                if (w.ghost[i] <= 0) continue
+                const gr = W181R.wearGrain(Math.floor(i / (N181 + 1)), i % (N181 + 1))
+                const c = w.ghost[i] / (w.fadeRate * gr * dt)
+                if (c > maxCross) maxCross = c
+            }
+            return wi === center && worst > 0
+                && near181(w.fadeRate, worst / W181R.WEAR_FADE_S)
+                && maxCross <= 54 + 1e-6 && maxCross >= 54 - 1e-6
+        })())
+
+    ok('#3941 slice 181 mottle law — the wiped slate wears in DISTINCT strokes: one land:8.0 wipe paints four BYTE-IDENTICAL 0.1396 feathers (the stamp carries no grain — they leave the reset equal to the last byte) at four structurally distinct grains (0.95623, 1.00967, 1.15131, 1.20475 — the separation law\'s floor at work), so they hit EXACTLY zero at four different ticks — 10, 11, 12, 13, the shallowest grain leaving LAST and the deepest FIRST, strictly ordered — all inside the old tick-20 faint-edge bound while the 0.5 center still rides above 0.3 at the last feather\'s exit, and weargrainflat fades them flat (one shared tick 12 — four identical strokes; the distinctness and the order both die)',
+        (() => {
+            const w = mk181(W181)
+            const g0 = w.ghost[cell181(RING181[0][0], RING181[0][1])]
+            const identical = g0 > 0.1 && g0 < 0.2 && RING181.every(([ix, iz]) => w.ghost[cell181(ix, iz)] === g0)
+            const tick = [0, 0, 0, 0]
+            let centerAt13 = 0
+            for (let t = 1; t <= 20; t++) {
+                W181.wearFade(w, dt)
+                for (let c = 0; c < 4; c++) {
+                    if (!tick[c] && w.ghost[cell181(RING181[c][0], RING181[c][1])] === 0) tick[c] = t
+                }
+                if (t === 13) centerAt13 = w.ghost[cell181(65, 65)]
+            }
+            const grains = RING181.map(([ix, iz]) => W181R.wearGrain(ix, iz))
+            const order = [0, 1, 2, 3].sort((a, b) => grains[b] - grains[a])   // deepest grain leaves first
+            return identical
+                && tick.every((t) => t >= 10 && t <= 20)
+                && new Set(tick).size === 4
+                && tick[order[0]] < tick[order[1]] && tick[order[1]] < tick[order[2]] && tick[order[2]] < tick[order[3]]
+                && centerAt13 > 0.3
+        })())
+
+    ok('#3941 slice 181 cabinet discipline — the grain grows ZERO new wires: no grain vocabulary (wearGrain / WEAR_GRAIN_ / WEAR_PHI / WEAR_PSI) reaches sim.js or index.jsx — the sim never learns the concrete wears unevenly, and the cabinet keeps feeding slice 175\'s own events text and blitting the alpha+ghost composite (the grain lives in the module, never imported); the reset copy line is still byte-exact and both mutant targets still exist exactly once (wearblink\'s, weargrainflat\'s, wearfadeunnorm\'s — slice 179\'s reset pin cannot drift), and RUN_V stays 12',
+        RUN_V === 12
+        && !/wearGrain|WEAR_GRAIN|WEAR_PHI|WEAR_PSI/.test(simRaw181)
+        && !/wearGrain|WEAR_GRAIN|WEAR_PHI|WEAR_PSI/.test(cabRaw181)
+        && n181(wearRaw181, 'w.ghost[i] = w.alpha[i]') === 1
+        && n181(wearRaw181, STEP181) === 1
+        && n181(wearRaw181, RATIO181) === 1)
 }
 
 if (MUT) {
