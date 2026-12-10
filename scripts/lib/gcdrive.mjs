@@ -853,7 +853,8 @@ try {
 
     // The touchLeg — slice 187's own honest gap, now the law: a summit you
     // TOUCH and coast away from pays what you KEPT. Touch REDLINE for 3
-    // stepped ticks (the chip speaks the summit, the ride never lands there),
+    // stepped ticks (the chip speaks the summit, the ride never lands there —
+    // the first read starts the clock and credits NOTHING to the touch),
     // fall to WARM and hold 70 stepped ticks in sub-steps: the peak stays 3
     // (the chip's truth, still tracked) but kept is 1 and the gift pays 1.
     const touchLeg = await page.evaluate(async () => {
@@ -862,11 +863,21 @@ try {
         g.reset(7); t.start(); g.step({}, 1); await frame()
         const wallet0 = t.state().shop.wallet
         // TOUCH: REDLINE for 3 stepped ticks — the chip speaks the summit,
-        // the ride never lands there (the frame credits ~3 ticks to tier 3)
+        // the ride never lands there (the touch's own 3 ticks fall far below
+        // FLOW_KEEP_AT; only the peak tracks them)
         t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 3); await frame()
         // …then fall to WARM and HOLD it a full second (7 sub-steps of 10,
-        // each re-forcing the two-trick line at cruise)
-        for (let i = 0; i < 7; i++) { t.teleport({ speed: 6.7, chain: [1, 2], chainClean: 0 }); g.step({}, 10) }
+        // each re-forcing the three-trick line below the HOT edge). The hold
+        // rides 6.3 m/s on a saturated chain axis (FLOW_CHAIN_AT of 3 — the
+        // axis can only grow, never shrink under a forced chainClean): flow
+        // reads 0.54 WARM, and the HOT edge needs 6.67 m/s. The seed-7 line
+        // pumps the board upward ~0.7 m/s per 10-tick window, so each sub-step
+        // RE-PINS the state after the step — the credit-bearing read must see
+        // the forced ride, not the drift (the same saturation giftLeg rides).
+        for (let i = 0; i < 7; i++) {
+            const pin = { speed: 6.3, chain: [1, 2, 3], chainClean: 0 }
+            t.teleport(pin); g.step({}, 10); t.teleport(pin); await frame()
+        }
         await frame()
         const kept = t.state().flow
         // force the clock out — checkEnd banks the KEPT gift, not the touched peak
