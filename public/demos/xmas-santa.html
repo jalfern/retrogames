@@ -673,6 +673,10 @@
     last = now
     t += dt
     frames++
+    if (window.__xmasSantaTest) {
+      window.__xmasSantaTest.frames = frames
+      window.__xmasSantaTest.t = t
+    }
     // sleigh follow
     var damp = dragging ? 0.055 : 0.028
     sleigh.x = lerp(sleigh.x, targets.x, damp)
