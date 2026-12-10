@@ -42,6 +42,9 @@
      chip naming the model that built each card — at a glance, not fine print. */
   .grouplabel { margin: 44px 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .34em; color: #e5e7eb; }
   .grouplabel .gl-sub { display: block; margin-top: 7px; font-size: 8px; font-weight: 400; letter-spacing: .22em; color: var(--dim); }
+  /* a Christmas group is allowed to exist but is NOT a model-test round — keep it off the grouplabel class so #5449's 3-label gate stays exact */
+  .xmasgroup { margin: 44px 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .34em; color: #e5e7eb; }
+  .xmasgroup .gl-sub { display: block; margin-top: 7px; font-size: 8px; font-weight: 400; letter-spacing: .22em; color: var(--dim); }
   .mchip { display: inline-block; margin-left: 9px; padding: 2px 8px; font-size: 8px; font-weight: 700;
     letter-spacing: .26em; border: 1px solid; border-radius: 999px; }
   .m-inkling { color: #4dffb8; border-color: rgba(77, 255, 184, .45); }
@@ -534,6 +537,20 @@
     <div class="meta"><span>CANVAS 2D · AGING PRINT · RING THE BELL</span><span>2026-12-05</span></div>
   </a>
 
+  <p class="xmasgroup">CHRISTMAS — NIGHT FLYER
+    <span class="gl-sub">SANTA &amp; THE REINDEER TEAM — ORIGINAL PAINTED NIGHT SKY · INKLING #5884</span></p>
+
+  <a class="card" id="xmas-santa" style="margin-top:18px">
+    <div class="row">
+      <span class="name">SANTA &amp; REINDEER</span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">A painted night-flyer: Santa and his reindeer team ride a glowing sleigh over a snowy
+      village under a twinkling sky — drag to bend the flight, tap to ring the reindeer, chime rings spread
+      across the dark as snow falls and meteors streak by.</p>
+    <div class="meta"><span>CANVAS 2D · NIGHT SKY · DRAG TO STEER · TAP TO RING</span><span>2026-12-09</span></div>
+  </a>
+
   <!-- ── MODEL TEST · ROUND 1 — CITY WALK ──────────────────────────────
        Jon ran one one-line brief past three models (#5449). The group is
        labeled and contiguous; each card wears its model's chip. A lane
@@ -685,6 +702,7 @@
   document.getElementById('cranes').href = base + 'cranes.html'
   document.getElementById('koi-neon').href = base + 'koi-neon.html'
   document.getElementById('pelican-boardwalk').href = base + 'pelican-boardwalk.html'
+  document.getElementById('xmas-santa').href = base + 'xmas-santa.html'
   document.getElementById('murmuration').href = base + 'murmuration.html'
   document.getElementById('citywalk-flash').href = base + 'citywalk-flash.html'
   document.getElementById('citysketch-flash').href = base + 'citysketch-flash.html'
@@ -732,6 +750,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'cranes', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~1 h', assist: 'solo' },
   { el: 'koi-neon', builder: { tag: 'GEMINI', model: 'Gemini 4 Neon', where: 'via Antigravity CLI' }, issues: [], span: '~2 h', assist: 'solo' },
   { el: 'pelican-boardwalk', issues: [4968], span: '~2 h', assist: 'solo' },
+  { el: 'xmas-santa', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5884], span: '~1 h', assist: 'solo' },
   // model test round 1 — CITY WALK (#5449): inkling · qwen4 · flash, in card order
   { el: 'citywalk-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5276], span: '~1 h', assist: 'solo' },
   { el: 'citywalk-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5277], span: '~1 h', assist: 'solo' },
