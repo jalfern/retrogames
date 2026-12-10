@@ -36,6 +36,7 @@
     "murmurationcheck": "node scripts/murmurationcheck.mjs",
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
     "xmas-santacheck": "node scripts/xmas-santacheck.mjs",
+    "xmaspresentscheck": "node scripts/xmaspresentscheck.mjs",
     "citywalkflashcheck": "node scripts/citywalkflashcheck.mjs",
     "citywalkinlingcheck": "node scripts/citywalkinlingcheck.mjs",
     "orrerycheck": "node scripts/orrerycheck.mjs",
