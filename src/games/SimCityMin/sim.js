@@ -246,6 +246,38 @@ function yearTick(g) {
             g.events.push({ type: 'dudfire', x: f.x, y: f.y, year: g.year })
         }
     }
+    // floods (#6062): the river's second signature disaster — a scripted surge
+    // drowns DEVELOPED zones in the floodplain: cells within the seed's
+    // Chebyshev radius that touch water (8-adjacency — water spreads
+    // diagonally). Roads and plants stand (graded corridor, concrete — the
+    // fire laws), parks stand, and NO station answers water: the counter is
+    // placement, not infrastructure. Burning lots are skipped — fire already
+    // owns that cell's fate. Deterministic: fixed grid scan, no dice, and a
+    // set operation cannot tie. The surge strikes once per seed, in the
+    // yearTick that makes f.year — after the economy has counted the year
+    // that just passed, exactly like the fire script above.
+    for (let i = 0; i < (S.floods || []).length; i++) {
+        const f = S.floods[i]
+        if (f.year > g.year || g.doneFlood.includes(i)) continue
+        g.doneFlood.push(i)
+        for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) {
+                if (Math.max(Math.abs(x - f.x), Math.abs(y - f.y)) > f.r) continue
+                const c = g.grid[idx(x, y)]
+                if (!isZone(c.t) || c.lvl <= 0 || c.burn) continue
+                let touches = false
+                for (let dy = -1; dy <= 1 && !touches; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx, ny = y + dy
+                        if (inB(nx, ny) && g.grid[idx(nx, ny)].t === T.WATER) { touches = true; break }
+                    }
+                }
+                if (!touches) continue
+                c.t = T.GRASS; c.lvl = 0; c.burn = 0; c.scar = 3
+                g.events.push({ type: 'flood', x, y, year: g.year })
+            }
+        }
+    }
     if (S.tornado && g.year >= S.tornado.startYear && g.year - S.tornado.startYear < S.tornado.path.length) {
         const [tx, ty] = S.tornado.path[g.year - S.tornado.startYear]
         for (let dy = -1; dy <= 1; dy++) {
@@ -339,7 +371,7 @@ export function newCity(scenIdx = 0, { fundsCut = 0 } = {}) {
         // compare the world, never the readout.
         demand: { res: { up: 0, down: 0, n: 0 }, com: { up: 0, down: 0, n: 0 }, ind: { up: 0, down: 0, n: 0 } },
         grid, events: [], end: null, endWhy: null,
-        doneFire: [], tornadoAt: null, popHistory: [], inbox: [],
+        doneFire: [], doneFlood: [], tornadoAt: null, popHistory: [], inbox: [],
         cursor: { x: 11, y: 8 },
     }
 }
@@ -386,5 +418,5 @@ export function stateHash(g) {
         if (c.t !== 0 || c.lvl || c.burn || c.scar || c.gc) cells.push(`${i}:${c.t}/${c.lvl}/${c.burn}/${c.scar}/${c.gc}`)
     }
     return [g.tick, g.year, g.funds, g.tax, g.pop, g.jobs, g.score, g.tool, g.end, g.endWhy,
-        g.cursor.x, g.cursor.y, g.inbox.length, g.doneFire.join('-'), JSON.stringify(g.tornadoAt), cells.join(',')].join('|')
+        g.cursor.x, g.cursor.y, g.inbox.length, g.doneFire.join('-'), g.doneFlood.join('-'), JSON.stringify(g.tornadoAt), cells.join(',')].join('|')
 }

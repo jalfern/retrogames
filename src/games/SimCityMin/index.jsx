@@ -101,6 +101,14 @@ const SimCityMinGame = () => {
         const handleEvents = (evts) => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
+            // floods (#6062): one surge can drown several lots in the same
+            // yearTick — one toast, one sweep, a burst per drowned lot
+            const floods = evts.filter((e) => e.type === 'flood')
+            if (floods.length) {
+                say(floods.length === 1 ? 'FLOOD' : `FLOOD — ${floods.length} LOTS DROWNED`)
+                audioController.playSweep(420, 70, 0.7, 'sine', 0.09)
+                for (const e of floods) burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#6fb7ff')
+            }
             for (const e of evts) {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
                 else if (e.type === 'deny') audioController.playTone(90, 0.08, 'square', 0.05)

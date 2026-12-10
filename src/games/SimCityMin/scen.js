@@ -42,6 +42,15 @@ export const SCEN = [
         fires: [
             { year: 9, x: 13, y: 3 },
         ],
+        // the surge of '16: the river overflows mid-game, well before the
+        // deadline. The floodplain is the bank ring around this stretch —
+        // water-touching cells within the radius. The competent city builds
+        // on the north rows (citycheck pins that no flood ever touches it):
+        // building by the water is a choice, and the +0.5 water income bonus
+        // is the payoff it carries with it.
+        floods: [
+            { year: 16, x: 17, y: 12, r: 4 },
+        ],
         tornado: null,
     },
     {
@@ -77,6 +86,13 @@ export const SCEN = [
             { year: 22, x: 13, y: 12 },
             { year: 33, x: 19, y: 4 },
         ],
+        // the surge of '18 lands between the first two fires: the factory
+        // floor's creek overflows its banks. The floodplain is the ring
+        // around the top-left water — the competent city builds on the south
+        // rows and never meets it (citycheck pins that).
+        floods: [
+            { year: 18, x: 3, y: 1, r: 3 },
+        ],
         tornado: null,
     },
     {
@@ -111,6 +127,13 @@ export const SCEN = [
             { year: 9, x: 4, y: 4 },
             { year: 19, x: 16, y: 7 },
             { year: 29, x: 17, y: 13 },
+        ],
+        // the surge of '15 rises on the SOUTH reach of the river, below both
+        // bridges — the avenue row and the tornado row stay dry, and the
+        // competent city (avenue row 5) never meets it (citycheck pins that).
+        // The south bank is where a bold city reaches for the water bonus.
+        floods: [
+            { year: 15, x: 11, y: 13, r: 3 },
         ],
         // years 26..31, one cell per year across the lower bridge — it burns
         // every zone in a 3x3 footprint and cuts the road corridor the power
