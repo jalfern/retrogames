@@ -229,26 +229,40 @@ const GalagaGame = () => {
             ctx.fillStyle = f % 24 < 12 ? '#59f7ff' : '#2a90a8'            // pulse
             ctx.fillRect(x - 1, y - 2, 2, 2)
         }
-        // A captured fighter: the player's own silhouette held dim by the hive,
+        // A captured fighter: the player's own pixel silhouette held dim by the hive,
         // with a tow clamp overhead and a red distress cockpit — never mistakable
-        // for the live player triangle.
+        // for the live player. Same fillRect grammar as every other sprite (#5905).
         const drawCaptive = (x, y, f) => {
             ctx.fillStyle = '#26305e'
-            ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 5, y + 5); ctx.lineTo(x - 5, y + 5); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = '#9aa7d8'
-            ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 3, y + 3); ctx.lineTo(x - 3, y + 3); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = f % 20 < 10 ? '#ff5d5d' : '#7a2230'            // distress blink
+            for (const [dy, w] of [[-6, 2], [-5, 2], [-4, 4], [-3, 4], [-2, 6],
+                                   [-1, 8], [0, 10], [1, 8], [2, 6], [3, 4]])
+                ctx.fillRect(x - (w >> 1), y + dy, w, 1)
+            ctx.fillStyle = '#9aa7d8'; ctx.fillRect(x - 2, y - 4, 4, 6)     // dim inner core
+            ctx.fillStyle = f % 20 < 10 ? '#ff5d5d' : '#7a2230'             // distress blink
             ctx.fillRect(x - 1, y - 1, 2, 3)
             ctx.fillStyle = '#59f7ff'                                       // tow clamp
             ctx.fillRect(x - 2, y - 8, 4, 1); ctx.fillRect(x - 2, y - 8, 1, 2); ctx.fillRect(x + 1, y - 8, 1, 2)
         }
+        // The hero fighter, in the same integer fillRect grammar as the bees: a
+        // pixel hull widening to the wing band, red spine, cyan canopy, and a
+        // two-frame thruster so the ship breathes like the rest of the cast.
         const drawPlayer = (x, y, f) => {
             ctx.fillStyle = '#f4f4ff'
-            ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x, y + 3); ctx.lineTo(x - 7, y + 6); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = '#ff4a4a'; ctx.fillRect(x - 1, y - 6, 2, 8)
+            for (const [dy, w] of [[-9, 2], [-8, 2], [-7, 4], [-6, 4], [-5, 6], [-4, 8],
+                                   [-3, 10], [-2, 14], [-1, 14], [0, 12], [1, 10],
+                                   [2, 8], [3, 6], [4, 4]])
+                ctx.fillRect(x - (w >> 1), y + dy, w, 1)
+            ctx.fillStyle = '#9aa7d8'                                      // tail shade
+            ctx.fillRect(x - 6, y, 12, 1); ctx.fillRect(x - 5, y + 1, 10, 1)
+            ctx.fillStyle = '#ff4a4a'; ctx.fillRect(x - 1, y - 8, 2, 10)   // spine stripe
+            ctx.fillStyle = '#59f7ff'; ctx.fillRect(x - 1, y - 6, 2, 2)    // canopy glass
+            const burn = f % 12 < 6
+            ctx.fillStyle = burn ? '#59f7ff' : '#2a90a8'                   // thruster, two frames
+            ctx.fillRect(x - 1, y + 5, 2, burn ? 3 : 2)
+            if (burn) { ctx.fillStyle = '#f4f4ff'; ctx.fillRect(x - 1, y + 5, 2, 1) }
             if (gs.double && f % 24 < 14) {
                 ctx.fillStyle = 'rgba(200,210,255,0.85)'
-                ctx.fillRect(x - 12, y - 2, 3, 7); ctx.fillRect(x + 9, y - 2, 3, 7)
+                ctx.fillRect(x - 10, y - 3, 3, 6); ctx.fillRect(x + 7, y - 3, 3, 6)   // wing pods
             }
         }
 
