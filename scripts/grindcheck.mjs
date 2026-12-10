@@ -61,6 +61,7 @@ if (MUTI > -1 && !MUT) {
         'flowblind', 'flowgift', 'flowflat', 'flowtier', 'flowdeaf', 'flowgun', 'flowstale',
         'flowvoicenoise', 'flowbeddead', 'flowwiring', 'flowbedoff', 'flowchipvanish',
         'giftflat', 'giftnoise', 'giftpeak', 'giftwire', 'giftcard', 'giftcontract',
+        'keeptouch', 'keepthin', 'keeplow', 'keepwire', 'keepcard', 'keepcontract', 'keepjunk',
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
@@ -3521,7 +3522,7 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
     const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabF = MUT === 'flowwiring'
-        ? cabRawF.replace(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g, 'flow: null')
+        ? cabRawF.replace(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g, 'flow: null')
         : MUT === 'flowbedoff'
             ? cabRawF.replace(' * (attractMode || replayMode ? 1 : flowBed(flowRead(sim).tier))', '')
             : MUT === 'flowchipvanish'
@@ -3529,7 +3530,7 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
                 : cabRawF
     ok('#3941 flow wiring: the chip is the gate · the tracker clears at both hands · the bed lift rides the one law · the read in both states · the sim never learns flow · RUN_V stays 12',
         RUN_V === 12 &&
-        /import \{ flowRead, flowCallStep, flowGift, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabF) &&
+        /import \{ flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabF) &&
         /import \{[^}]*flowVoice, flowBed[^}]*\} from '\.\/music\.js'/.test(cabF) &&
         /let flowCallTracker = null, flowLastCall = null, flowCallN = 0/.test(cabF) &&
         // the run re-arms the tracker beside the slice-185 clears…
@@ -3551,8 +3552,9 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
         (cabF.match(/data-q="flow-chip"/g) || []).length === 1 &&
         /ref=\{hud\.flow\} data-q="flow-chip"/.test(cabF) &&
         // the read in BOTH contract states (additive keys — count is 2; slice
-        // 187 rides the same two states with its peak/gift keys)
-        (cabF.match(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g) || []).length === 2 &&
+        // 187 rides the same two states with its peak/gift keys, slice 188
+        // with the kept byte)
+        (cabF.match(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g) || []).length === 2 &&
         // the sim never learns flow: no flow vocabulary reaches sim.js (the
         // railflow/RUNG_FLOW bytes it already carries are the economy's, not
         // the read's), and the ghost import pin is undisturbed
@@ -3562,11 +3564,12 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
 
 // ── the flow pays (#3941 slice 187): the gauge becomes a gift ──────────────
 // Slice 186 left flow a READ — a gauge that measures the ride, never pays it.
-// This slice pays it through the PROGRESSION axis: the run's PEAK flow tier
-// banks a gem gift into the shop wallet at run end. The gift rides the WALLET
-// (shop.js bankGems), never the score — the sim is untouched, RUN_V stays 12,
-// and no pin moves by construction. The gift is the PEAK, not the average: a
-// run that TOUCHED the summit is paid for the summit. COLD pays silence.
+// This slice pays it through the PROGRESSION axis: the run's flow tier banks
+// a gem gift into the shop wallet at run end. The gift rides the WALLET
+// (shop.js bankGems), never the score — the sim is untouched, RUN_V stays 12.
+// Slice 187 read the PEAK; slice 188 (below) moved the indexed byte to the
+// tier the run KEPT — the gift table and these laws never moved, only the
+// wiring pins below that speak the indexed byte. COLD pays silence.
 import { flowGift, FLOW_GIFT } from '../src/games/GrindCity/flow.js'
 {
     // The gift IS the law: MUT=giftflat pays every tier the summit's gift (the
@@ -3616,11 +3619,11 @@ import { flowGift, FLOW_GIFT } from '../src/games/GrindCity/flow.js'
             : MUT === 'giftcard'
                 ? cabRawG.replace(/\n\s*\{result\.flowGift > 0 && <div data-q="flow-gift"[^\n]*/, '')
                 : MUT === 'giftcontract'
-                    ? cabRawG.replace(/, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g, ' }')
+                    ? cabRawG.replace(/, peak: flowPeakTier, gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g, ' }')
                     : cabRawG
     ok('#3941 flow wiring: the peak rides the chip\'s read · a new run re-arms it · the hide keeps it · the gift banks WITH the gems · the over card says it in the chip\'s colours · both states carry it · the sim never learns the gift · RUN_V stays 12',
         RUN_V === 12 &&
-        /import \{ flowRead, flowCallStep, flowGift, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabG) &&
+        /import \{ flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabG) &&
         /let flowPeakTier = 0/.test(cabG) &&
         // a new run re-arms the peak beside the slice-186 clears (startGhost)
         /paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0/.test(cabG) &&
@@ -3632,21 +3635,195 @@ import { flowGift, FLOW_GIFT } from '../src/games/GrindCity/flow.js'
         // the hide clears the CALL tracker but keeps the peak — checkEnd reads
         // it after the over-frame hide (the gift outlives the chip by a frame)
         /el\.style\.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0\n\s*\} else \{/.test(cabG) &&
-        // checkEnd: the gift is computed off the tracked peak and banks WITH
-        // the collected gems in the ONE bankGems call — wallet, never score
-        /const flowGiftN = flowGift\(flowPeakTier\)/.test(cabG) &&
+        // checkEnd: the gift is computed off the KEPT byte (slice 188) and
+        // banks WITH the collected gems in the ONE bankGems call — wallet,
+        // never score
+        /const flowGiftN = flowGift\(flowKeptTierN\)/.test(cabG) &&
         /pendingResult\.flowGift = flowGiftN/.test(cabG) &&
         /pendingResult\.flowPeakTier = flowPeakTier/.test(cabG) &&
         /const gb = bankGems\(shop, pendingResult\.gems \+ flowGiftN\)/.test(cabG) &&
         // the over card says the gift out loud, in the chip's own tier colours
         (cabG.match(/data-q="flow-gift"/g) || []).length === 1 &&
         /result\.flowGift > 0 && <div data-q="flow-gift"/.test(cabG) &&
-        /result\.flowPeakTier === 3 \? '#ff4d4d' : result\.flowPeakTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabG) &&
-        /FLOW \{FLOW_TIERS\[result\.flowPeakTier\]/.test(cabG) &&
-        // the gift in BOTH contract states (additive keys — count is 2)
-        (cabG.match(/peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g) || []).length === 2 &&
+        /result\.flowKeptTier === 3 \? '#ff4d4d' : result\.flowKeptTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabG) &&
+        /FLOW \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabG) &&
+        // the gift + kept byte in BOTH contract states (additive keys — count 2)
+        (cabG.match(/peak: flowPeakTier, gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g) || []).length === 2 &&
         // the sim never learns the gift: no gift vocabulary reaches sim.js
         !/\bflowGift\b|\bFLOW_GIFT\b/.test(simRawG))
+}
+
+// ── the flow keeps (#3941 slice 188): the gift pays the ride you lived in ──
+// Slice 187 paid the PEAK — a run that TOUCHED the summit for one tick and
+// coasted home paid the summit price (the README's own honest gap). This
+// slice makes the payment follow the ride: a tier is KEPT when the run holds
+// it a full second (FLOW_KEEP_AT = 60 ticks at the sim's own 60 Hz clock),
+// and the gift pays the highest tier kept. The table (FLOW_GIFT) never
+// moved — only the byte it indexes: peak → kept. The holds ride the chip's
+// OWN read (one witness), the sim never learns the keep vocabulary, RUN_V
+// stays 12. COLD still pays silence.
+import { flowKeepStep, flowKeptTier, FLOW_KEEP_AT } from '../src/games/GrindCity/flow.js'
+{
+    // The keep law IS the law: MUT=keeptouch credits the ride where it CAME
+    // from (the touch side keeps the summit — the landing law sees red),
+    // MUT=keepthin makes the threshold strict (an exactly-60 hold stops
+    // being kept — the boundary law sees red), MUT=keeplow pays the LOWEST
+    // kept tier (the highest law sees red), MUT=keepjunk lets junk guess a
+    // credit (the junk law sees red). Each wrapper never throws — a broken
+    // law answers bad, it does not crash the check.
+    const FK = (holds, tier, tick) => {
+        if (MUT === 'keeptouch') {
+            const h = holds && Array.isArray(holds.ticks) ? holds : { ticks: [0, 0, 0, 0], tier: null, tick: null }
+            if (!Number.isInteger(tier) || tier < 0 || tier >= FLOW_GIFT.length) return h
+            if (!Number.isFinite(tick)) return h
+            if (h.tier === null || h.tick === null) return { ticks: h.ticks.slice(), tier, tick }
+            const ticks = h.ticks.slice()
+            ticks[h.tier] += Math.max(0, tick - h.tick)   // credited where it CAME from
+            return { ticks, tier, tick }
+        }
+        if (MUT === 'keepjunk') {
+            const h = holds && Array.isArray(holds.ticks) ? holds : { ticks: [0, 0, 0, 0], tier: null, tick: null }
+            if (h.tier === null || h.tick === null) return { ticks: h.ticks.slice(), tier, tick }
+            const ticks = h.ticks.slice()
+            ticks[tier] += Math.max(0, tick - h.tick)   // no junk guard
+            return { ticks, tier, tick }
+        }
+        return flowKeepStep(holds, tier, tick)
+    }
+    const FKt = (holds) => {
+        if (MUT === 'keepthin') {
+            if (!holds || !Array.isArray(holds.ticks)) return 0
+            let kept = 0
+            for (let t = 1; t < FLOW_GIFT.length; t++) {
+                const n = holds.ticks[t]
+                if (Number.isFinite(n) && n > FLOW_KEEP_AT) kept = t
+            }
+            return kept
+        }
+        if (MUT === 'keeplow') {
+            if (!holds || !Array.isArray(holds.ticks)) return 0
+            for (let t = 1; t < FLOW_GIFT.length; t++) {
+                const n = holds.ticks[t]
+                if (Number.isFinite(n) && n >= FLOW_KEEP_AT) return t   // the LOWEST kept
+            }
+            return 0
+        }
+        return flowKeptTier(holds)
+    }
+
+    // The step machine: the first read STARTS the clock and credits nothing
+    // (a read is a moment, not an interval), and each later read credits the
+    // elapsed ticks to the tier the read NOW speaks — the ride is credited
+    // where it lands. The discriminating sequence: WARM 30, a touch of
+    // REDLINE for 10, a fall back to WARM for 60 — the touch of the summit
+    // pays NOTHING, the ride lives in WARM.
+    ok('#3941 flowKeepStep: the first read starts the clock crediting nothing, each later read credits where the ride LANDS — a touch of the summit pays the tier you lived in',
+        FLOW_KEEP_AT === 60 &&
+        (() => {
+            let h = FK(null, 1, 0)
+            const started = h.ticks.every(n => n === 0) && h.tier === 1 && h.tick === 0
+            h = FK(h, 1, 30)
+            h = FK(h, 3, 40)
+            h = FK(h, 1, 100)
+            return started && h.ticks.join(',') === '0,90,0,10' && h.tier === 1 && h.tick === 100
+        })())
+
+    // Junk answers the tracker unchanged — the keep law never guesses a
+    // credit it was not given, and never throws on a tier or tick the world
+    // was not asked for.
+    ok('#3941 flowKeepStep: junk answers the tracker unchanged — a junk tier or tick is never credited, never thrown on',
+        (() => {
+            const fresh = FK(null, 'x', 5)
+            if (fresh.tier !== null || fresh.tick !== null || fresh.ticks.join(',') !== '0,0,0,0') return false
+            const h = { ticks: [0, 30, 0, 0], tier: 1, tick: 30 }
+            const jt = FK(h, 2.5, 40)
+            const jk = FK(h, 1, NaN)
+            const jn = FK(h, 1, -Infinity)
+            return jt === h && jt.ticks.join(',') === '0,30,0,0' &&
+                jk === h && jk.ticks.join(',') === '0,30,0,0' &&
+                jn === h && jn.ticks.join(',') === '0,30,0,0'
+        })())
+
+    // The kept tier: the HIGHEST tier held ≥ FLOW_KEEP_AT — a touch pays
+    // silence, a full second pays the tier, and of several kept tiers the
+    // highest wins. Junk holds answer 0 (nothing kept, nothing paid — the
+    // same silence the gift answers a cold run).
+    ok('#3941 flowKeptTier: the highest tier HELD ≥ FLOW_KEEP_AT is kept — a touch pays silence, exactly 60 IS kept, of several kept tiers the highest wins, junk answers 0',
+        FKt(null) === 0 && FKt({}) === 0 &&
+        FKt({ ticks: [0, 0, 0, 0], tier: null, tick: null }) === 0 &&
+        FKt({ ticks: [5, 59, 0, 0], tier: 1, tick: 59 }) === 0 &&
+        FKt({ ticks: [0, 60, 0, 0], tier: 1, tick: 60 }) === 1 &&
+        FKt({ ticks: [0, 90, 0, 10], tier: 1, tick: 100 }) === 1 &&
+        FKt({ ticks: [0, 70, 0, 70], tier: 3, tick: 140 }) === 3 &&
+        FKt({ ticks: [0, 0, 0, 120], tier: 3, tick: 120 }) === 3 &&
+        FKt({ ticks: [NaN, 70, NaN, 70], tier: 3, tick: 140 }) === 3)
+
+    // The composition: the untouched table indexes the KEPT byte — a kept
+    // summit pays 4, a kept HOT pays 2, a kept WARM pays 1, a touch pays 0.
+    ok('#3941 flowGift ∘ flowKeptTier: the untouched table indexes the KEPT byte — a kept summit pays 4, a touch pays silence',
+        flowGift(FKt({ ticks: [0, 0, 0, 120], tier: 3, tick: 120 })) === 4 &&
+        flowGift(FKt({ ticks: [0, 0, 65, 0], tier: 2, tick: 65 })) === 2 &&
+        flowGift(FKt({ ticks: [0, 60, 0, 0], tier: 1, tick: 60 })) === 1 &&
+        flowGift(FKt({ ticks: [0, 0, 0, 20], tier: 3, tick: 20 })) === 0)
+
+    // Purity: frozen holds in, a NEW tracker out, the same state answers the
+    // same way forever — the keep law never writes what it was given.
+    ok('#3941 flowKeepStep/flowKeptTier: pure — frozen holds in, a NEW tracker out, the same state answers the same way forever',
+        (() => {
+            const h = Object.freeze({ ticks: Object.freeze([0, 90, 0, 10]), tier: 1, tick: 100 })
+            const a = FK(h, 1, 160); const b = FK(h, 1, 160)
+            const k = Object.freeze({ ticks: Object.freeze([0, 70, 0, 70]), tier: 3, tick: 140 })
+            const ka = FKt(k); const kb = FKt(k)
+            return h.ticks.join(',') === '0,90,0,10' &&
+                a.ticks.join(',') === '0,150,0,10' && b.ticks.join(',') === '0,150,0,10' && a !== h &&
+                ka === 3 && kb === 3
+        })())
+
+    // Cabinet wiring: the holds ride the chip's OWN read (one witness — the
+    // same flowRead the peak rides, in the SAME render block), a new run
+    // re-arms them at startGhost's hand, the chip's HIDE keeps them
+    // (checkEnd reads them after the over-frame hide), the gift reads the
+    // KEPT byte and banks WITH the collected gems in the ONE bankGems call,
+    // the over card says the KEPT tier in the chip's own colours, and BOTH
+    // contract states carry kept. MUT=keepwire drops the hold track (the
+    // wiring law sees red), MUT=keepcard removes the over-card line (the
+    // card law sees red), MUT=keepcontract drops the contract keys (the
+    // count law sees red).
+    const simRawK = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawK = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabK = MUT === 'keepwire'
+        ? cabRawK.replace(/\n\s*flowHolds = flowKeepStep\(flowHolds, fr\.tier, sim\.tick\)[^\n]*/, '')
+        : MUT === 'keepcard'
+            ? cabRawK.replace(/\n\s*\{result\.flowGift > 0 && <div data-q="flow-gift"[^\n]*/, '')
+            : MUT === 'keepcontract'
+                ? cabRawK.replace(/, peak: flowPeakTier, gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g, ' }')
+                : cabRawK
+    ok('#3941 flow keeps wiring: the holds ride the chip\'s read · a new run re-arms them · the hide keeps them · the gift reads the kept byte · the over card says the kept tier in the chip\'s colours · both states carry kept · the sim never learns the keep · RUN_V stays 12',
+        RUN_V === 12 &&
+        /import \{ flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabK) &&
+        /let flowHolds = null/.test(cabK) &&
+        // a new run re-arms the holds beside the slice-187 clears (startGhost)
+        /flowPeakTier = 0; flowHolds = null/.test(cabK) &&
+        (cabK.match(/flowHolds = null/g) || []).length === 2 &&
+        // the holds ride the chip's own read — the SAME flowRead, one witness,
+        // tracked in the SAME render block as the peak
+        /const fr = flowRead\(sim\)\n\s*if \(fr\.tier > flowPeakTier\) flowPeakTier = fr\.tier[^\n]*\n\s*flowHolds = flowKeepStep\(flowHolds, fr\.tier, sim\.tick\)/.test(cabK) &&
+        (cabK.match(/flowHolds = flowKeepStep/g) || []).length === 1 &&
+        // the hide clears the CALL tracker but keeps the holds — checkEnd
+        // reads them after the over-frame hide (the gift outlives the chip)
+        /el\.style\.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0\n\s*\} else \{/.test(cabK) &&
+        // checkEnd: the gift reads the KEPT byte and banks WITH the gems
+        /const flowKeptTierN = flowKeptTier\(flowHolds\)/.test(cabK) &&
+        /const flowGiftN = flowGift\(flowKeptTierN\)/.test(cabK) &&
+        /pendingResult\.flowKeptTier = flowKeptTierN/.test(cabK) &&
+        /const gb = bankGems\(shop, pendingResult\.gems \+ flowGiftN\)/.test(cabK) &&
+        // the over card says the KEPT tier out loud, in the chip's colours
+        /result\.flowKeptTier === 3 \? '#ff4d4d' : result\.flowKeptTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabK) &&
+        /FLOW \{FLOW_TIERS\[result\.flowKeptTier\]/.test(cabK) &&
+        // the kept byte in BOTH contract states (additive keys — count is 2)
+        (cabK.match(/gift: flowGift\(flowKeptTier\(flowHolds\)\), kept: flowKeptTier\(flowHolds\) \}/g) || []).length === 2 &&
+        // the sim never learns the keep: no keep vocabulary reaches sim.js
+        !/\bflowKeepStep\b|\bflowKeptTier\b|\bFLOW_KEEP\b|\bflowHolds\b/.test(simRawK))
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
