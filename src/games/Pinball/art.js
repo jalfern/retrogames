@@ -327,6 +327,31 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         ctx.fillStyle = `rgba(${pal.spark},${a.toFixed(3)})`;
         ctx.fillRect(x, y, 1, 1);
     }
+    // #6032 lacquer — the field is a lit, reflective surface, not a void:
+    // seeded lacquer grain, one diagonal sheen band (cabinet light on glass)
+    // and light pools under the lit elements, so the table reads as lamps
+    // under glass. Baked into the cached field canvas: free per frame.
+    // MODERN bar: "a lit, reflective cabinet"; ART.md #3: texture, not fills.
+    for (let i = 0; i < 150; i++) {
+        const x = rnd() * W, y = rnd() * H, len = 40 + rnd() * 130;
+        const a = 0.012 + rnd() * 0.028;
+        ctx.fillStyle = i % 3 ? `rgba(${pal.spark},${a.toFixed(3)})` : `rgba(0,0,0,${(a * 1.6).toFixed(3)})`;
+        ctx.fillRect(x, y, 1, len);
+    }
+    const sheen = ctx.createLinearGradient(0, 0, W, H * 0.7);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.3, `rgba(${pal.spark},0.045)`);
+    sheen.addColorStop(0.52, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
+    // light pool — a radial falloff of one palette glow laid onto the field
+    const pool = (x, y, r, rgb, a) => {
+        const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, `rgba(${rgb},${a})`);
+        rg.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    // the display leaks its light onto the glass around it
+    pool(DMD.x + (DMD.cols * DMD.dot) / 2, DMD.y + (DMD.rows * DMD.dot) / 2, 74, pal.laneRgb, 0.08);
     // big stylised chevrons — original art: power lanes, centred on the bank
     const bcx = tb ? tb.view.bankCx : 187;
     ctx.save();
@@ -349,6 +374,11 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     ctx.stroke(); ctx.restore();
     if (!tb) return;
     const v = tb.view;
+    // lamps under glass: every lit element throws its glow onto the field
+    for (const b of tb.bumpers || []) pool(b.x, b.y, b.r * 3.4, pal.hotRgb, 0.13);
+    if (tb.magnet) pool(tb.magnet.x, tb.magnet.y, 52, pal.magRgb, 0.13);
+    if (tb.kb) pool((tb.kb.x1 + tb.kb.x2) / 2, tb.kb.yFrom, 26, pal.laneRgb, 0.1);
+    if (tb.kbL) pool((tb.kbL.x1 + tb.kbL.x2) / 2, tb.kbL.yFrom, 26, pal.laneRgb, 0.1);
     // firelane bed — a dim strip down the dome's flank holding the lane,
     // descending chevrons that read "this lane runs DOWN into the tower".
     ctx.save();
