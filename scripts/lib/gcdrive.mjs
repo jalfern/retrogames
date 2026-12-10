@@ -357,7 +357,7 @@ try {
         ghostLeg.arm && ghostLeg.arm.src === 'THE PRO' && ghostLeg.arm.done === false && ghostLeg.arm.score >= 0,
         JSON.stringify(ghostLeg.arm))
     ok('#3941 live: the rival chip paints live DOM on the run',
-        ghostLeg.chipOn && ghostLeg.chipOn.op > 0.5 && /^RIVAL \d+ \u00b7 \d\/5( \u00b7 CLOSE)?$/.test(ghostLeg.chipOn.txt),
+        ghostLeg.chipOn && ghostLeg.chipOn.op > 0.5 && /^RIVAL \d+ \u00b7 \d\/5( \u00b7 CLOSE)?( \u00b7 (\u25b2|\u25bc)[+-]\d+(L)?| \u00b7 =EVEN)?$/.test(ghostLeg.chipOn.txt),
         JSON.stringify(ghostLeg.chipOn))
     ok('#3941 live: the rival ticks with the sim — its line pays while you skate',
         ghostLeg.mid && ghostLeg.mid.score >= 50 && ghostLeg.mid.letters >= 1, JSON.stringify(ghostLeg.mid))
@@ -375,6 +375,61 @@ try {
     ok('#3941 live: the rival re-lives the same record identically',
         !!ghostDet.a && !!ghostDet.b && ghostDet.a.src === 'THE PRO' && ghostDet.a.score === ghostDet.b.score && ghostDet.a.letters === ghostDet.b.letters,
         JSON.stringify(ghostDet))
+
+    // ── #3941 slice 182 THE RACE READS, live ────────────────────────────────
+    // The chip's delta voice must say what the LIVE facts say. The leg
+    // re-derives the read from state() at the same instant it reads the DOM —
+    // no frame between (the sim only steps inside RAF, so chip and facts are
+    // ONE snapshot) — and it never imports the game's own text law: it
+    // recomputes what the chip MUST show. Then teleport forces the lead and
+    // the overtake counter proves the beat is one-shot: it fires once per
+    // run and never re-arms, however many times the race turns.
+    const deltaLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const snap = () => {
+            const st = t.state()
+            const gh = st.ghost
+            if (!gh) return null
+            const el = document.querySelector('[data-q="rival-chip"]')
+            const sd = st.score - gh.score
+            const ld = Object.keys(st.letters).length - gh.letters
+            const want = sd !== 0 ? `${sd > 0 ? '\u25b2' : '\u25bc'}${sd > 0 ? '+' : '-'}${Math.abs(sd)}`
+                : ld !== 0 ? `${ld > 0 ? '\u25b2' : '\u25bc'}${ld > 0 ? '+' : '-'}${Math.abs(ld)}L`
+                : '=EVEN'
+            const m = el ? el.textContent.trim().match(/ \u00b7 ((?:\u25b2|\u25bc)[+-]\d+(?:L)?|=EVEN)$/) : null
+            return { chip: m ? m[1] : null, want, lead: gh.lead, overtake: gh.overtake, sd, ld }
+        }
+        g.reset(7); t.start()
+        await frame(); await frame()
+        g.step({}, 300)
+        await frame()
+        const live = snap()
+        g.step({}, 60); await frame()
+        const live2 = snap()
+        t.teleport({ score: 0 }); await frame()
+        const behind = snap()
+        t.teleport({ score: 1000000 }); await frame()
+        const ahead = snap()
+        t.teleport({ score: 0 }); await frame()
+        const behind2 = snap()
+        t.teleport({ score: 1000000 }); await frame()
+        const ahead2 = snap()
+        return { live, live2, behind, ahead, behind2, ahead2 }
+    })
+    ok('#3941 live: the chip delta voice says what the live facts say — every snapshot, both axes',
+        [deltaLeg.live, deltaLeg.live2].every(s => s && s.chip === s.want &&
+            s.lead === (s.want.startsWith('\u25b2') ? 'AHEAD' : s.want.startsWith('\u25bc') ? 'BEHIND' : 'EVEN')),
+        JSON.stringify({ live: deltaLeg.live, live2: deltaLeg.live2 }))
+    ok('#3941 live: forcing the facts turns the voice — money ahead paints \u25b2, behind \u25bc',
+        deltaLeg.behind && deltaLeg.behind.lead === 'BEHIND' && deltaLeg.behind.chip === deltaLeg.behind.want && deltaLeg.behind.want.startsWith('\u25bc') &&
+        deltaLeg.ahead && deltaLeg.ahead.lead === 'AHEAD' && deltaLeg.ahead.chip === deltaLeg.ahead.want && deltaLeg.ahead.want.startsWith('\u25b2+'),
+        JSON.stringify({ behind: deltaLeg.behind, ahead: deltaLeg.ahead }))
+    ok('#3941 live: the overtake beat is one-shot per run — the counter fires once, never re-arms',
+        deltaLeg.ahead && deltaLeg.ahead.overtake === 1 &&
+        deltaLeg.behind2 && deltaLeg.behind2.overtake === 1 && deltaLeg.behind2.lead === 'BEHIND' &&
+        deltaLeg.ahead2 && deltaLeg.ahead2.overtake === 1 && deltaLeg.ahead2.lead === 'AHEAD',
+        JSON.stringify({ ahead: deltaLeg.ahead, behind2: deltaLeg.behind2, ahead2: deltaLeg.ahead2 }))
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)

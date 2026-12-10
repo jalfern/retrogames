@@ -32,7 +32,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
+    const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
         'keeptryon', 'equipchime', 'deckmarks', 'stickyheads', 'soldflash',
@@ -2978,7 +2978,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { makeBotLine, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3021,6 +3021,46 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
     ok('#3941 verdict: a dead heat is honest, never flattered', V({ score: 900, letters: 5, allTick: 600 }, { score: 900, letters: 5, allTick: 600 }) === 'DEAD HEAT \u2014 TIE')
     ok('#3941 verdict: a player who never finishes cannot win on speed', V({ score: 950, letters: 4, allTick: null }, { score: 900, letters: 5, allTick: 600 }) === 'OUTPACED THE RIVAL')
 
+    // ── slice 182 THE RACE READS: the live delta on the verdict's own axes ──
+    // raceVerdict fires at the buzzer; the chip wants the race situation NOW,
+    // on the same two axes the verdict pays out — money decides first, the
+    // word breaks a money tie. Lexicographic honesty: AHEAD only when the
+    // player strictly leads an axis, BEHIND when money trails (letters never
+    // flatter it — the word axis is not decisive until the buzzer), EVEN when
+    // nothing separates them. The chip can never flatter the player.
+    {
+        const D = (ps, pl, rs, rl) => raceDelta({ score: ps, letters: pl }, { score: rs, letters: rl })
+        ok('#3941 raceDelta: the money axis decides first — ahead on score reads AHEAD even behind on letters',
+            D(1100, 2, 1000, 4).lead === 'AHEAD' && D(1100, 2, 1000, 4).scoreDelta === 100 && D(1100, 2, 1000, 4).lettersDelta === -2)
+        ok('#3941 raceDelta: tied on money the word breaks it — letters lead reads AHEAD',
+            D(1000, 3, 1000, 1).lead === 'AHEAD' && D(1000, 3, 1000, 1).lettersDelta === 2)
+        ok('#3941 raceDelta: behind on money reads BEHIND — letters never flatter it',
+            D(900, 4, 1000, 1).lead === 'BEHIND' && D(900, 1, 1000, 3).lead === 'BEHIND')
+        ok('#3941 raceDelta: a dead heat reads EVEN — the chip never flatters',
+            D(1000, 2, 1000, 2).lead === 'EVEN' && D(0, 0, 0, 0).lead === 'EVEN')
+        ok('#3941 raceDelta: pure — frozen facts, same read every time, no mutation',
+            (() => { const p = Object.freeze({ score: 1150, letters: 3 }); const r = Object.freeze({ score: 1000, letters: 1 })
+                const a = raceDelta(p, r); const b = raceDelta(p, r)
+                return a.lead === 'AHEAD' && b.lead === 'AHEAD' && a.scoreDelta === b.scoreDelta && a.lettersDelta === b.lettersDelta })())
+        // MUT=racedelta flips the up-arrow down — the flattery law sees red.
+        const DT = (rd) => { const t = raceReadText(rd); return MUT === 'racedelta' ? t.replace('\u25b2', '\u25bc') : t }
+        ok('#3941 raceReadText: money first — the word with an L on a money tie, a dead heat says so',
+            DT({ scoreDelta: 150, lettersDelta: 2, lead: 'AHEAD' }) === '\u25b2+150' &&
+            DT({ scoreDelta: -80, lettersDelta: -1, lead: 'BEHIND' }) === '\u25bc-80' &&
+            DT({ scoreDelta: 0, lettersDelta: 1, lead: 'AHEAD' }) === '\u25b2+1L' &&
+            DT({ scoreDelta: 0, lettersDelta: -2, lead: 'BEHIND' }) === '\u25bc-2L' &&
+            DT({ scoreDelta: 0, lettersDelta: 0, lead: 'EVEN' }) === '=EVEN')
+        ok('#3941 raceDelta × raceReadText: the text says what the read is — on every lead, every axis',
+            (() => { let all = true
+                for (const ps of [0, 900, 1000, 1100]) for (const rs of [0, 900, 1000, 1100])
+                    for (const pl of [0, 2, 5]) for (const rl of [0, 2, 5]) {
+                        const rd = D(ps, pl, rs, rl); const t = raceReadText(rd)
+                        all = all && (rd.lead === 'EVEN' ? t === '=EVEN'
+                            : rd.lead === 'AHEAD' ? t.startsWith('\u25b2+') : t.startsWith('\u25bc-'))
+                    }
+                return all })())
+    }
+
     // Isolation: the player sim carries NO ghost field — hash, waiting-line
     // schema and share wire stay exactly what they were before this slice.
     {
@@ -3039,6 +3079,16 @@ import { makeBotLine, raceFrom, raceVerdict, RIVAL_SEED } from '../src/games/Gri
             /if \(ghostSim && !attractMode && screenRef\.current === 'play'\)/.test(cabG) &&
             /!attractMode && !replayMode && screenRef\.current === 'play' && !ghostSim\.done/.test(cabG) &&
             /startGhost\(s\.tick\)/.test(cabG) && /data-q="rival-chip"/.test(cabG))
+        // slice 182 — THE RACE READS: the delta voice on the ONE chip, the
+        // lead colour law, the one-shot overtake counter, and the read in
+        // BOTH contract states (the harness sees what the chip shows).
+        ok('#3941 race-reads wiring: delta voice · lead colours · one-shot overtake · lead in both states',
+            /raceReadText\(rd\)/.test(cabG) &&
+            /rd\.lead === 'AHEAD' \? '#7dffb0' : rd\.lead === 'BEHIND' \? '#ff6b6b'/.test(cabG) &&
+            /raceOvertakeN\+\+/.test(cabG) && /prevRaceLead === 'BEHIND' && rd\.lead === 'AHEAD'/.test(cabG) &&
+            /prevRaceLead = null; raceOvertakeN = 0/.test(cabG) &&
+            (cabG.match(/overtake: raceOvertakeN/g) || []).length === 2 &&
+            /import \{ makeBotLine, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
     }
 }
 
