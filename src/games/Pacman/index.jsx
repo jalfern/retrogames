@@ -460,6 +460,24 @@ const PacmanGame = () => {
             ctx.lineCap = 'round'
             ctx.lineJoin = 'round'
 
+            // #5996 (art pass, gap 1): the maze is LIT, not drawn — CRT phosphor
+            // bloom. Two soft wide low-alpha passes under the crisp stroke give the
+            // blue lines their arcade-tube halo; the destination-out cutout below
+            // still punches the black gap, so the era's double-line identity, the
+            // geometry and the freeze-flash colour all ride unchanged. Draw-side
+            // only — the sim never sees it.
+            const base = stroke || '#2121ff'
+            ctx.save()
+            ctx.strokeStyle = base
+            traceContours()
+            ctx.globalAlpha = 0.13
+            ctx.lineWidth = 9
+            ctx.stroke()
+            ctx.globalAlpha = 0.2
+            ctx.lineWidth = 5
+            ctx.stroke()
+            ctx.restore()
+
             // Pass 1: Blue wall outline
             ctx.strokeStyle = stroke || '#2121ff'
             ctx.lineWidth = 3

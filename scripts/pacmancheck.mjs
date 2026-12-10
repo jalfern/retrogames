@@ -302,6 +302,19 @@ console.log('scared flash: two-stage tell on the world timer')
     ok(/Math\.floor\(tickN \/ 12\) % 2 \? \[6, 5, 6, 5, 6\] : \[5, 6, 5, 6, 5\]/.test(src), 'the ghost skirt flaps 2-frame on the world timer (#4193)')
 }
 
+// ---------------------------------------------------- CRT-lit walls (#5996) ----
+// ART.md bar #3 / fidelity: the maze reads as lit phosphor, not flat ink — two
+// soft bloom passes sit under the crisp stroke and the double-line cutout still
+// punches the gap. Draw-side law: the bloom must not eat the era's line identity.
+console.log('lit walls: phosphor bloom under the crisp double line')
+{
+    const src = readFileSync('src/games/Pacman/index.jsx', 'utf8')
+    ok(/ctx\.globalAlpha = 0\.13\s*\n\s*ctx\.lineWidth = 9/.test(src) &&
+        /ctx\.globalAlpha = 0\.2\s*\n\s*ctx\.lineWidth = 5/.test(src), 'two bloom passes sit under the wall stroke')
+    ok(/globalCompositeOperation = 'destination-out'[\s\S]{0,80}ctx\.lineWidth = 1\s*\n\s*traceContours\(\)/.test(src),
+        'the double-line cutout still punches the black gap')
+}
+
 // ------------------------------------------------------- fruit (#1517) ----
 // The arcade drops bonus fruit twice a stage at the 70th and 170th pellet, it
 // sits below the ghost house for ~10 s of WORLD ticks, is worth 100, then goes.
