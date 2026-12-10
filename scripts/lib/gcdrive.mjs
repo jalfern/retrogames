@@ -608,19 +608,19 @@ try {
         await pg.evaluate(() => window.__grindTest.start())
         await new Promise(r => setTimeout(r, 200))
         const hud = await pg.evaluate(() => {
-            const msg = document.querySelector('[class~="top-40"]')
+            const msg = document.querySelector('[data-q="msg"]')
             if (msg) msg.textContent = 'OFF THE MAP! SECRET SPOT +2500'   // longest goal banner
             const co = document.querySelector('[class~="top-[46%]"]')
             if (co) { co.textContent = 'ROOF GRIND!'; co.style.opacity = 1; co.style.transform = 'translate(-50%,0)' }
             const rc = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, sw: el.scrollWidth, cw: el.clientWidth } }
-            const M = rc(msg), C = rc(co), L = rc(document.querySelector('[class~="top-16"]'))
+            const M = rc(msg), C = rc(co), L = rc(document.querySelector('[data-q="letters-chip"]')?.parentElement)
             const S = rc(document.querySelector('[class~="bottom-3"]')), CO = rc(document.querySelector('[class~="bottom-[3.75rem]"]'))
             const vw = window.innerWidth
             const ov = (a, b) => (!a || !b) ? 0 : Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y))
-            return { vw, msgLetters: ov(M, L), msgCallout: ov(M, C), scoreCombo: ov(S, CO),
+            return { vw, hasMsg: !!M, hasLetters: !!L, msgLetters: ov(M, L), msgCallout: ov(M, C), scoreCombo: ov(S, CO),
                 msgOver: M ? Math.max(0, -M.x, M.r - vw) : 1e3, calloutOver: C ? Math.max(0, -C.x, C.r - vw) : 1e3, msgClip: M ? M.sw - M.cw : 1e3 }
         })
-        ok(`phone ${vp.width}px: goal banner clears the S-K-A-T-E checklist`, hud.msgLetters === 0 && hud.msgCallout === 0, `msg×letters=${Math.round(hud.msgLetters)} msg×callout=${Math.round(hud.msgCallout)}`)
+        ok(`phone ${vp.width}px: goal banner clears the S-K-A-T-E checklist`, hud.hasMsg && hud.hasLetters && hud.msgLetters === 0 && hud.msgCallout === 0, `msg×letters=${Math.round(hud.msgLetters)} msg×callout=${Math.round(hud.msgCallout)} msg=${hud.hasMsg} letters=${hud.hasLetters}`)
         ok(`phone ${vp.width}px: banners stay on-screen`, hud.msgOver === 0 && hud.calloutOver === 0, `msgOverflow=${Math.round(hud.msgOver)} calloutOverflow=${Math.round(hud.calloutOver)}`)
         ok(`phone ${vp.width}px: banner text fits its box`, hud.msgClip <= 1, `clip=${Math.round(hud.msgClip)}px`)
         ok(`phone ${vp.width}px: score clears the combo line`, hud.scoreCombo === 0, `score×combo=${Math.round(hud.scoreCombo)}`)
@@ -690,13 +690,21 @@ try {
         const b = el.getBoundingClientRect()
         return { txt: el.textContent, op: Number(el.style.opacity), r: b.right, vw: window.innerWidth }
     })
+    // #5914 — the chip reads `LOOP <n>/<STYLE_N> · <RIDER>` off the live ring;
+    // parse it instead of pinning a ring size or rider name (the ring grew
+    // 4→13 and the fresh-plaza default moved off CLASSIC).
+    const chipParse = (txt) => {
+        const m = /^LOOP (\d+)\/(\d+) · (\S+)/.exec(txt || '')
+        return m ? { loop: +m[1], ring: +m[2], rider: m[3] } : null
+    }
     for (let k = 0; k < 24; k++) {
         await new Promise(r => setTimeout(r, 500))
         const st = await p4.evaluate(() => window.__grindTest.state())
         if (st.thinks && st.screen === 'attract') thinksSeen = true
         const chip = await chipOf(p4)
         if (chip && chip.op > 0.5) {
-            if (/LOOP 4\/4 · THINKING/.test(chip.txt)) chipNamed = true
+            const cp = chipParse(chip.txt)
+            if (cp && cp.rider === 'THINKING' && cp.ring >= 4) chipNamed = true
             if (/✓ COMMIT/.test(chip.txt)) chipFlash = true
             chipOver = Math.max(chipOver, chip.r - (chip.vw - 6))
         }
@@ -725,7 +733,10 @@ try {
     await p5.waitForFunction('window.__game', { timeout: 20000 })
     await new Promise(r => setTimeout(r, 450))
     const chip0 = await chipOf(p5)
-    ok('#3401 a fresh plaza names the classic rider', !!chip0 && /LOOP 1\/4 · CLASSIC/.test(chip0.txt) && chip0.op > 0.5, JSON.stringify(chip0))
+    const cp0 = chip0 ? chipParse(chip0.txt) : null
+    // #5914 — the default rider is a design constant (RAIL today, whatever the
+    // ring says tomorrow): assert a live ring + a named rider, never the name.
+    ok('#3401 a fresh plaza names the default rider on the live ring', !!chip0 && chip0.op > 0.5 && !!cp0 && cp0.ring >= 4 && cp0.loop >= 1 && /^[A-Z]+$/.test(cp0.rider), JSON.stringify(chip0))
     await p5.close()
 
     const p6 = await openGame(browser, { url: `${BASE}/grind-city?style=3`, viewport: { width: 390, height: 844 }, hook: '__grindTest', touch: true })
@@ -739,7 +750,8 @@ try {
         const c = await chipOf(p6)
         if (c && c.op > 0.5) { chipPhone = c; break }
     }
-    ok('#3401 phone 390px: the thinker wears its chip', !!chipPhone && /LOOP 4\/4 · THINKING/.test(chipPhone.txt) && chipPhone.r <= chipPhone.vw - 6,
+    const cpPh = chipPhone ? chipParse(chipPhone.txt) : null
+    ok('#3401 phone 390px: the thinker wears its chip', !!chipPhone && !!cpPh && cpPh.rider === 'THINKING' && cpPh.ring >= 4 && chipPhone.r <= chipPhone.vw - 6,
         chipPhone ? `txt="${chipPhone.txt}" r=${Math.round(chipPhone.r)}/${chipPhone.vw}` : 'chip missing')
     // the first cut drew the chip into the ARCADE button — pin that corner peace
     // forever: the chip's box must not intersect any chrome button it shares with.
