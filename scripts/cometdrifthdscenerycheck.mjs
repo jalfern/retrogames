@@ -177,26 +177,27 @@ for (const c of COURSES) {
 
     // FACING LAW (#808): every 'across' prop looks at the racing line from its
     // own side — its front (local +z, rotated by the yaw both renderers apply)
-    // must face the nearest track point. The side-blind mutant must die here.
+    // must face the track point it is anchored to: scenery.js places the prop
+    // at p + side·off along perp(a), so the track centre lies along -side·perp(a)
+    // and yaw = -a + (side > 0 ? π : 0) puts the front exactly on it.
+    // #5796: measuring against the globally nearest track point misfires at
+    // geometry seams where another section sits closer than the prop's own
+    // anchor — sandbank's pit_building (side -1, off 470) failed that proxy at
+    // dot 0.004 while facing its own line at dot 1.0. The side-blind mutant
+    // must die here (it turns every side>0 front to dot -1).
     {
-        let facing = 0; let bad = 0
+        let facing = 0; const away = []
         for (const e of plan) {
             if (e.orient !== 'across') continue
             facing++
             const p = TRACK.pts[e.i % TRACK.N]
             const yaw = yawFor(e.orient, p.a, e.rot, e.side)
             const fx = Math.sin(yaw); const fz = Math.cos(yaw)
-            let bx = 0; let bz = 0; let bd = Infinity
-            for (let j = 0; j < TRACK.N; j += 2) {
-                const q = TRACK.pts[j]
-                const dd = (q.x - e.wx) ** 2 + (q.y - e.wz) ** 2
-                if (dd < bd) { bd = dd; bx = q.x; bz = q.y }
-            }
-            const dx = bx - e.wx; const dz = bz - e.wz
-            if ((fx * dx + fz * dz) / (Math.hypot(dx, dz) || 1) < 0.3) bad++
+            const dx = p.x - e.wx; const dz = p.y - e.wz
+            if ((fx * dx + fz * dz) / (Math.hypot(dx, dz) || 1) < 0.3) away.push(`${e.id} (side ${e.side}, anchor i ${e.i})`)
         }
         ok(facing >= 8, `${c.id}: ${facing} across-facing props audited (≥ 8)`)
-        ok(bad === 0, `${c.id}: every across-facing prop looks at the racing line (${bad} look away)`)
+        ok(away.length === 0, `${c.id}: every across-facing prop looks at the racing line (${away.length} look away${away.length ? `: ${away.join('; ')}` : ''})`)
     }
 
     // RULES: racing line clear — no prop within the sim clamp.
