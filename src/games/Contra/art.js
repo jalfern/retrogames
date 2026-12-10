@@ -10,12 +10,12 @@ import { CFG, LOOP_FX, LOOP_SKY_HOT, SOMERSAULT_TICKS, HALL_RANKS } from './sim.
 const C = {
     skyTop: '#04140b', skyMid: '#0b3018', skyLow: '#17512a',
     mtnFar: '#0a2416', mtnNear: '#0e301d',
-    canopy: '#123f22', canopyLit: '#1c5c30',
+    canopy: '#123f22', canopyLit: '#1c5c30', canopyDeep: '#0b2c17',
     // #5350 art pass: dapple tone for leaf speckle — one step above canopyLit
     // so speckle reads as light on foliage without leaving the viridian family.
     dapLit: '#1f6234',
     grass: '#2f9e44', grassLit: '#57c96a', dirt: '#3e2a18', dirtDark: '#241708', dirtLit: '#5a4026',
-    trunk: '#33230f', trunkLit: '#4d3618',
+    trunk: '#33230f', trunkLit: '#4d3618', trunkDark: '#1f1508',
     leaf: '#1e6e33', leafLit: '#2f9e44', leafDark: '#123f22',
     skin: '#e8b88f', skinDark: '#b07850',
     band: '#e23b2e', tank: '#ece7d8', pants: '#2b4fc4', boots: '#20242c',
@@ -322,6 +322,9 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     // and the near canopy. Same speeds, same palette, deterministic hashes.
     const band = (speed, base, rMin, rVar, step, sil, lit) => {
         const off = cam * speed
+        // #6100 art pass: a deeper tone for the shade side of the crown wall —
+        // without it the bands read as flat fills with a rim, not foliage.
+        const deep = mixHex(sil, '#03100a', 0.5)
         ctx.fillStyle = sil
         ctx.fillRect(0, base - 2, 384, 198 - base)
         for (let i = Math.floor(off / step) - 1; i * step - off < 410; i++) {
@@ -340,6 +343,20 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
                 ctx.fillRect(x - Math.floor(r * 0.8), y - Math.floor(r * 0.4), 1, 1)
                 ctx.fillRect(x - Math.floor(r * 0.4), y - Math.floor(r * 0.8), 1, 1)
             }
+            // #6100: depth inside the crown wall — a hashed trunk-and-stub-branch
+            // silhouette in the deep tone, plus shade dappling opposite the lit
+            // rim, so the band reads as jungle with gaps instead of a flat mass.
+            if (((i * 15485863) >>> 0) % 3 === 0) {
+                ctx.fillStyle = deep
+                const bh = r + 3 + Math.floor(h1 * 7)
+                const bx2 = x + (h2 > 0.5 ? 2 : -3)
+                ctx.fillRect(bx2, base - 2 - bh, 2, bh)
+                ctx.fillRect(bx2 + (h2 > 0.5 ? -2 : 2), base - 2 - bh + 3, 2, 1)
+            }
+            if (((i * 69069) >>> 0) % 3 === 0) {
+                ctx.fillStyle = deep
+                ctx.fillRect(x + Math.floor(r * 0.5), y + Math.floor(r * 0.5), 2, 1)
+            }
         }
     }
     band(0.22, 150, 10, 12, 26, C.mtnFar, C.mtnNear)
@@ -352,6 +369,19 @@ export function drawBackground (ctx, cam, tick, loop = 1) {
     for (let bx = m3 - 48; bx < 384 + 48; bx += 48) {
         ctx.beginPath(); ctx.arc(bx + 12, 178, 10, Math.PI, 0); ctx.fill()
         ctx.beginPath(); ctx.arc(bx + 32, 180, 7, Math.PI, 0); ctx.fill()
+    }
+    // #6100: stems standing in the near canopy — dark columns with a lit left
+    // edge and one stub branch, so the bottom band reads as trunks in foliage
+    // instead of a solid wall. Same 0.7 parallax as the canopy it stands in.
+    const m4 = -(cam * 0.7) % 96
+    for (let tx = m4 - 96; tx < 384 + 96; tx += 96) {
+        const h = ((((tx + 4091) * 7919) >>> 5) % 4)
+        const th = 14 + h * 3
+        ctx.fillStyle = C.canopyDeep
+        ctx.fillRect(tx + 20, 196 - th, 3, th)
+        ctx.fillStyle = C.canopyLit
+        ctx.fillRect(tx + 20, 196 - th, 1, th)
+        ctx.fillRect(tx + 23, 199 - th, 4, 1)
     }
     // dapple speckle across the near canopy so it reads as leaf, not band
     ctx.fillStyle = C.dapLit
@@ -397,12 +427,32 @@ export function drawGround (ctx, cam, tick) {
     // sand beach the hero walks on
     ctx.fillStyle = C.sand
     ctx.fillRect(x0, 196, x1 - x0, 12)
+    // #6100: wet-sand step where the sea laps — a darker band under the foam
+    // lip so the sand/sea boundary reads as waterline, not a hard cut.
+    ctx.fillStyle = C.sandDark
+    ctx.fillRect(x0, 203, x1 - x0, 5)
     ctx.fillStyle = C.grass
     ctx.fillRect(x0, 194, x1 - x0, 3)
-    ctx.fillStyle = C.grassLit
+    // #6100: grass line as clustered three-blade tufts (two-tone), hash-placed
+    // so the row never aliases into an even line of lone specks like the old
+    // 1px dashes did.
     for (let gx = Math.floor(x0 / 8) * 8; gx < x1; gx += 8) {
-        if (((gx * 7919) >>> 3) % 3 === 0) ctx.fillRect(gx, 192, 2, 2)
-        if (((gx * 104729) >>> 2) % 4 === 0) ctx.fillRect(gx + 3, 191, 1, 3)
+        const h = ((gx * 7919) >>> 5) % 4
+        if (h === 0) {
+            ctx.fillStyle = C.grass
+            ctx.fillRect(gx, 190, 1, 4); ctx.fillRect(gx + 2, 191, 1, 3); ctx.fillRect(gx + 4, 192, 1, 2)
+            ctx.fillStyle = C.grassLit
+            ctx.fillRect(gx, 189, 1, 2); ctx.fillRect(gx + 2, 190, 1, 2)
+        } else if (h === 1) {
+            ctx.fillStyle = C.grassLit
+            ctx.fillRect(gx + 1, 191, 1, 3)
+        }
+    }
+    // pebbles and shell flecks scattered through the dry sand
+    ctx.fillStyle = C.sandDark
+    for (let gx = Math.floor(x0 / 10) * 10; gx < x1; gx += 10) {
+        const h = ((gx * 104729) >>> 7) % 6
+        if (h < 2) ctx.fillRect(gx + h * 3, 198 + ((gx >> 4) % 4), 2, 1)
     }
     ctx.fillStyle = C.sandDark
     for (let gx = Math.floor(x0 / 12) * 12; gx < x1; gx += 12) {
@@ -435,6 +485,22 @@ export function drawGround (ctx, cam, tick) {
         ctx.fillRect(tx + 60, 60, 14, 136)
         ctx.fillStyle = C.trunkLit
         ctx.fillRect(tx + 60, 60, 4, 136)
+        // #6100: bark grain — hashed dark dashes down both halves so the column
+        // reads as bark, not a plank; root flare at the floor line and a contact
+        // shadow on the sand so the pillar stands ON the beach, not over it.
+        ctx.fillStyle = C.trunkDark
+        for (let by = 64; by < 186; by += 6) {
+            const h = ((((by + tx) * 48271) >>> 6) % 5)
+            if (h < 2) ctx.fillRect(tx + 61 + h * 2, by, 2, 3)
+            if (h > 2) ctx.fillRect(tx + 69, by + 2, 3, 2)
+        }
+        ctx.fillStyle = C.trunk
+        ctx.fillRect(tx + 56, 186, 22, 10)
+        ctx.fillRect(tx + 52, 192, 30, 4)
+        ctx.fillStyle = C.trunkLit
+        ctx.fillRect(tx + 56, 186, 4, 10)
+        ctx.fillStyle = C.sandDark
+        ctx.fillRect(tx + 50, 197, 34, 2)
         ctx.fillStyle = C.trunk
         ctx.fillRect(tx + 48, 52, 22, 10)
         ctx.fillRect(tx + 70, 44, 24, 10)
