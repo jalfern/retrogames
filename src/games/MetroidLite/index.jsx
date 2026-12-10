@@ -77,6 +77,34 @@ function rockTiles() {
     return out
 }
 
+// Depth dither (#5976): three ordered-dither patterns (Bayer 4×4, NES-era
+// two-colour dither, same language as the rock variants) that darken rock with
+// distance from the nearest air-facing face, so the mass carries ambient-
+// occlusion volume instead of one flat value from cap to cave bottom. Built
+// once per context, lazily, like rockTiles().
+let depthPat = null, depthPatCtx = null
+function depthPatterns(ctx) {
+    if (depthPat && depthPatCtx === ctx) return depthPat
+    const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    // coverage 25% / 44% / 75%, tones tightening as the dither thickens
+    const steps = [
+        { col: '#1a2540', cut: 4 },
+        { col: '#16203a', cut: 7 },
+        { col: '#121a2e', cut: 12 },
+    ]
+    depthPat = steps.map(s => {
+        const cv = document.createElement('canvas')
+        cv.width = 4; cv.height = 4
+        const c2 = cv.getContext('2d')
+        c2.fillStyle = s.col
+        for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++)
+            if (BAYER[x][y] < s.cut) c2.fillRect(x, y, 1, 1)
+        return ctx.createPattern(cv, 'repeat')
+    })
+    depthPatCtx = ctx
+    return depthPat
+}
+
 let proven = null
 const provenScript = () => {
     if (!proven) {
@@ -264,6 +292,43 @@ const MetroidGame = () => {
             // tiles
             const x0 = Math.floor(c.x / TS), x1 = Math.ceil((c.x + VIEW_W) / TS)
             const y0 = Math.floor(c.y / TS), y1 = Math.ceil((c.y + VIEW_H) / TS)
+            // Depth field (#5976): chamfer distance from the nearest air-facing
+            // face over the padded visible window — renderer-side only, sim.js
+            // stays pure and byte-deterministic. 0 = surface tile, grows into
+            // the mass; tileAt answers ROCK off-grid so map borders stay solid.
+            const PAD = 12
+            const dx0 = Math.max(0, x0 - PAD), dx1 = Math.min(MW - 1, x1 + PAD)
+            const dy0 = Math.max(0, y0 - PAD), dy1 = Math.min(MH - 1, y1 + PAD)
+            const dw = dx1 - dx0 + 1
+            const depth = new Int16Array(dw * (dy1 - dy0 + 1)).fill(999)
+            const didx = (x, y) => (y - dy0) * dw + (x - dx0)
+            for (let y = dy0; y <= dy1; y++) for (let x = dx0; x <= dx1; x++)
+                if (tileAt(gs.world.grid, x, y) !== ROCK) depth[didx(x, y)] = 0
+            for (let pass = 0; pass < 2; pass++) {
+                const fwd = pass === 0
+                const ys = fwd ? dy0 : dy1, ye = fwd ? dy1 : dy0, ystep = fwd ? 1 : -1
+                const xs = fwd ? dx0 : dx1, xe = fwd ? dx1 : dx0, xstep = fwd ? 1 : -1
+                for (let y = ys; y !== ye + ystep; y += ystep) for (let x = xs; x !== xe + xstep; x += xstep) {
+                    const i = didx(x, y)
+                    if (depth[i] === 0) continue
+                    let m = depth[i]
+                    if (fwd) {
+                        if (x > dx0 && depth[i - 1] + 10 < m) m = depth[i - 1] + 10
+                        if (y > dy0 && depth[i - dw] + 10 < m) m = depth[i - dw] + 10
+                        if (x > dx0 && y > dy0 && depth[i - dw - 1] + 14 < m) m = depth[i - dw - 1] + 14
+                        if (x < dx1 && y > dy0 && depth[i - dw + 1] + 14 < m) m = depth[i - dw + 1] + 14
+                    } else {
+                        if (x < dx1 && depth[i + 1] + 10 < m) m = depth[i + 1] + 10
+                        if (y < dy1 && depth[i + dw] + 10 < m) m = depth[i + dw] + 10
+                        if (x < dx1 && y < dy1 && depth[i + dw + 1] + 14 < m) m = depth[i + dw + 1] + 14
+                        if (x > dx0 && y < dy1 && depth[i + dw - 1] + 14 < m) m = depth[i + dw - 1] + 14
+                    }
+                    depth[i] = m
+                }
+            }
+            const depthAt = (tx, ty) => (tx < dx0 || tx > dx1 || ty < dy0 || ty > dy1
+                ? 99 : Math.min(99, depth[didx(tx, ty)] / 10))
+            const dPats = depthPatterns(ctx)
             for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
                 const t = tileAt(gs.world.grid, tx, ty)
                 if (t === EMPTY) continue
@@ -282,6 +347,14 @@ const MetroidGame = () => {
                     // variant pick: speck hash rotated by position so adjacent
                     // tiles rarely repeat; deterministic, no Math.random
                     ctx.drawImage(rockTiles()[(speck(tx + 3, ty + 5) * 4) | 0], px, py)
+                    // depth dither (#5976): the mass darkens with distance from
+                    // the nearest air-facing face — ordered-dither AO volume in
+                    // the era palette; seams, cap and strata draw over it
+                    const dep = depthAt(tx, ty)
+                    if (dep >= 3) {
+                        ctx.fillStyle = dep >= 8 ? dPats[2] : dep >= 5 ? dPats[1] : dPats[0]
+                        ctx.fillRect(px, py, TS, TS)
+                    }
                     // row-level strata (#5409): one dithered band per rock row,
                     // continuous across neighbouring tiles, so the mass reads as
                     // sedimentary rock instead of isolated per-tile patches
@@ -317,11 +390,22 @@ const MetroidGame = () => {
                             ctx.fillRect(px + 10, py + TS - 1, 6, 1)
                         } else ctx.fillRect(px, py + TS - 1, TS, 1)
                     }
-                    // dark outline on air-facing sides; shadow under ledges
+                    // dark shadow under ledges; air-facing vertical sides get a
+                    // lit chamfer instead of a flat dark outline (#5976: light
+                    // from upper-left — left face lit, right face in mid shade —
+                    // so cave walls read as carved faces, not paper edges)
                     ctx.fillStyle = '#101828'
                     if (openBot) ctx.fillRect(px, py + TS - 2, TS, 2)
-                    if (openL) ctx.fillRect(px, py, 1, TS)
-                    if (openR) ctx.fillRect(px + TS - 1, py, 1, TS)
+                    if (openL) {
+                        ctx.fillStyle = '#3a4c72'
+                        ctx.fillRect(px, py, 1, TS)
+                        ctx.fillStyle = '#2c3c5e'
+                        ctx.fillRect(px + 1, py, 1, TS)
+                    }
+                    if (openR) {
+                        ctx.fillStyle = '#263554'
+                        ctx.fillRect(px + TS - 1, py, 1, TS)
+                    }
                     // lit top edge where the tile faces open air (platform read):
                     // per-column highlight height + rare chip bite, so a ledge
                     // reads as broken rock, not a ruler line (#5409)
