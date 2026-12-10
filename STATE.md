@@ -31,13 +31,17 @@ handoff.
 
 ## Board state carried from forge slot b (session ended ~05:00Z; all still true)
 
-- **GRIND CITY plateau trio is on prod and verified**: slice 180 (THE WORN PAINT: peeling +
-  decoders + door plaques + stencil/gold-leaf), slice 181 (THE CONCRETE LETS GO IN GRAIN: sealed
-  `readyGain`/`wearGrip`/`whiteNoise` + regrow channel), under slice 179's compensation laws — a
-  complete four-law system: grip (178), compensation (179), surface (180), grain (181). PRs
+- **GRIND CITY plateau trio is on prod and verified**: slice 180 (THE WORN PAINT: a
+  golden-ratio Kronecker grain `u = frac(k·φ + ri·ψ)` on the smear band's ±1/±2 stamp sites —
+  a fought freeze marks a worn band of structurally distinct strokes; presentation-only,
+  sim.js untouched), slice 181 (THE CONCRETE LETS GO IN GRAIN: `wearGrain(i, j)` gives every
+  cell of the 131×131 dissolve lattice its own grain in [0.7, 1.3], and `fadeRate` arms at
+  max(ghost ÷ the cell's OWN grain) / 0.9 s — grain tilts each cell's RATE, never the pinned
+  window). PRs
   #5875/#5883 merged during the #601 freeze-lift window; #5890/#5898 in. `prodverify180.sh`
-  EXPECT=1/2 PASS. zorkstatuscheck 159/159 at `7352a63`.
-- Freeze lifted at 04:35Z; the merge-race lesson: **PR state is truth** at freeze-lift — verify
+  EXPECT=1/2 PASS on the final chunk `GrindCity-BNjco-g1.js` (φ×2, ψ×2, lo/hi pairs×2,
+  grain fns×3; pre-merge control 0 hits — non-vacuous). zorkstatuscheck 159/159 at `7352a63`.
+- Freeze lifted at 04:36:00Z (nightly 48455879876 on `7fd4871`); the merge-race lesson: **PR state is truth** at freeze-lift — verify
   and move to the next unclaimed thing, never re-attempt.
 - Worktrees: all clean at their lanes' endings; main checkout detached at `origin/main`.
 - No dev server left running by either lane this cycle.
