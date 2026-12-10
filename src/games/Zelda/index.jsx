@@ -165,6 +165,31 @@ function drawShot(ctx, q) {
 // original) — bottom-edge chrome sat in the VirtualControls pad zone on every
 // view where the canvas reaches the screen bottom. drawScene now renders under
 // this band (translate by HUD); coordinates below are band-relative (y 0..64).
+// #5990 art pass: the LIFE hearts read as red crowns, never a heart. NES-era
+// shape — nubs + body — redrawn as a pixel map, with a shade on the bottom rows
+// and a glint on the top-left nub (the era's own heart silhouette, original to
+// this game). v is 2 = full, 1 = half (left lit), 0 = empty.
+const HEART = [
+    '.XX.XX..',
+    'XXXXXXXX',
+    'XXXXXXXX',
+    '.XXXXXX.',
+    '..XXXX..',
+    '...XX...',
+]
+function drawHeart(ctx, x, y, v) {
+    for (let r = 0; r < HEART.length; r++) for (let c = 0; c < 8; c++) {
+        if (HEART[r][c] !== 'X') continue
+        let col
+        if (v >= 2) col = r >= 4 ? '#a00000' : '#f80000'
+        else if (v === 1) col = c < 4 ? (r >= 4 ? '#a00000' : '#f80000') : '#400000'
+        else col = '#400000'
+        ctx.fillStyle = col
+        ctx.fillRect(x + c, y + r, 1, 1)
+    }
+    if (v >= 1) { ctx.fillStyle = '#f8b8b8'; ctx.fillRect(x + 1, y + 1, 2, 1) }
+}
+
 // #4524: the shell chrome pills (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right)
 // park ON this band, so the band's left/right edges are inert black — the
 // painted content lives in the pill-clear center column at the top and in the
@@ -177,10 +202,7 @@ function drawHud(ctx, s) {
     ctx.fillStyle = '#f8f8f8'
     ctx.fillText('LIFE', 52, 13)
     for (let i = 0; i < Math.ceil(s.maxHearts / 2); i++) {
-        const v = s.hearts - i * 2
-        ctx.fillStyle = v >= 2 ? '#f80000' : v === 1 ? '#a00000' : '#400000'
-        const x = 84 + i * 10; const y = 6
-        ctx.fillRect(x + 1, y + 1, 8, 5); ctx.fillRect(x + 1, y - 1, 3, 3); ctx.fillRect(x + 6, y - 1, 3, 3)
+        drawHeart(ctx, 84 + i * 11, 5, s.hearts - i * 2)
     }
     ctx.fillStyle = '#f8f8f8'
     ctx.fillText('RUPEE', 122, 13)
