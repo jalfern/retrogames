@@ -562,8 +562,26 @@ const MinesweeperGame = () => {
                 const lift = s.planted ? 0 : 1
                 ctx.fillStyle = sunk ? '#2a3554' : lift ? '#3a4668' : '#333f5f'
                 ctx.fillRect(px, py, c, c)
-                ctx.fillStyle = sunk ? '#232c47' : lift ? '#556494' : '#4d5c88'
+                ctx.fillStyle = sunk ? '#232c47' : lift ? '#5e719e' : '#56679a'
                 ctx.fillRect(px, py, c, 2); ctx.fillRect(px, py, 2, c)
+                // #5946 texture: subtle deterministic per-cell grain so the
+                // covered board reads as individual tiles instead of flat
+                // slate (docs/ART.md #3). Seeded off the cell index — every
+                // cell keeps its own speckle layout, no per-frame randomness,
+                // purely cosmetic. The sunk press-hold tile stays clean flat.
+                if (!sunk) {
+                    let h = (i * 2654435761 + 0x9e3779b9) >>> 0
+                    const n = c >= 16 ? 3 : 2
+                    for (let k = 0; k < n; k++) {
+                        h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+                        const u = (h & 0xff) / 255, v = ((h >>> 8) & 0xff) / 255
+                        const sw = Math.max(1, Math.round(c * 0.10))
+                        const sx = px + 3 + Math.round(u * (c - 4 - sw))
+                        const sy = py + 3 + Math.round(v * (c - 4 - sw))
+                        ctx.fillStyle = k % 2 === 0 ? 'rgba(8,13,28,0.38)' : 'rgba(255,255,255,0.09)'
+                        ctx.fillRect(sx, sy, sw, sw)
+                    }
+                }
                 ctx.fillStyle = sunk ? '#4d5c88' : '#232c47'
                 ctx.fillRect(px, py + c - 2, c, 2); ctx.fillRect(px + c - 2, py, 2, c)
                 if (s.flag[i] || cascPaint) {
