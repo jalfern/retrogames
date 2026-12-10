@@ -55,6 +55,35 @@ const drawSprite = (ctx, rows, x, y, col) => {
     }
 }
 
+// #5934 — the void gets depth. An original, code-generated starfield: sparse,
+// dim, single-pixel stars in muted palette tones, each on its own twinkle phase
+// so the backdrop breathes without ever competing with the fleet (drawn under
+// every sprite). Seeded from a local PRNG so the audited gameplay rand stream in
+// sim.js is never touched, and positions are fixed so nothing snaps between runs.
+const makeStars = () => {
+    let s = 0x5934a17
+    const rnd = () => {
+        s |= 0; s = (s + 0x6D2B79F5) | 0
+        let t = Math.imul(s ^ (s >>> 15), 1 | s)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const cols = ['#ffffff', '#ffffff', '#c9ccd1', '#c9ccd1', '#9be7ff', '#ff8a80']
+    const out = []
+    for (let i = 0; i < 54; i++) {
+        out.push({
+            x: Math.floor(rnd() * GW),
+            y: 14 + Math.floor(rnd() * (GH - 22)),
+            a: 0.12 + rnd() * 0.3,
+            tw: 0.02 + rnd() * 0.05,
+            ph: rnd() * Math.PI * 2,
+            col: cols[Math.floor(rnd() * cols.length)],
+        })
+    }
+    return out
+}
+const STARS = makeStars()
+
 
 // #4139 — the attract prose earns its own well. Each line of the attract
 // screen (title, info, press, the wave stamp, the losing beat) gets a soft
@@ -404,6 +433,18 @@ const SpaceInvadersGame = () => {
             ctx.scale(viewScale, viewScale)
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, GW, GH)
+
+            // #5934 — the starfield: dim 1px stars under the whole fleet, each
+            // on its own twinkle phase driven by the sim clock, so the void
+            // breathes and freezes honestly on pause (world.tick only moves
+            // while the sim runs). Drawn before every sprite, never over them.
+            for (const st of STARS) {
+                const tw = 0.6 + 0.4 * Math.sin(world.tick * st.tw + st.ph)
+                ctx.globalAlpha = st.a * tw
+                ctx.fillStyle = st.col
+                ctx.fillRect(st.x, st.y, 1, 1)
+            }
+            ctx.globalAlpha = 1
 
             // original-style score header (red zone of the overlay). On the
             // attract screen the title lives in this band — the demo's live
