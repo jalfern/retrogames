@@ -74,6 +74,8 @@ const C = {
     shroomSpot: '#ffffff',
     shroomStem: '#f8d8b0',
     marioRed: '#e02020',
+    marioRedLight: '#f86060',
+    marioRedDark: '#a01818',
     marioSkin: '#f8b888',
     marioBlue: '#3030e0',
     marioShoe: '#6a2800',
@@ -2199,9 +2201,18 @@ const SuperMarioGame = () => {
             ctx.textAlign = 'center'
             ctx.fillText('WORLD', 140, 13)
             ctx.fillText(level.id, 140, 25)
-            // lives: mini red-hat head + count (center-right)
-            ctx.fillStyle = C.marioRed; ctx.fillRect(158, 17, 6, 5)
-            ctx.fillStyle = C.marioSkin; ctx.fillRect(159, 22, 4, 3)
+            // lives: mini head in the field sprite's hat/face/eye language at
+            // HUD scale (#6109 gap 2) — light lip over the crown, brim with a
+            // dark underside, sideburn and a 1 px eye — so the glyph reads as a
+            // capped head beside the count instead of two stacked blocks. Same
+            // 6x8 footprint and gutters as before: no layout shift.
+            ctx.fillStyle = C.marioRedLight; ctx.fillRect(160, 17, 3, 1)
+            ctx.fillStyle = C.marioRed; ctx.fillRect(160, 18, 3, 1)
+            ctx.fillRect(158, 19, 6, 1)
+            ctx.fillStyle = C.marioRedDark; ctx.fillRect(158, 20, 6, 1)
+            ctx.fillStyle = C.marioSkin; ctx.fillRect(159, 21, 4, 4)
+            ctx.fillStyle = C.marioRed; ctx.fillRect(159, 21, 1, 3)
+            ctx.fillStyle = C.black; ctx.fillRect(161, 22, 1, 1)
             ctx.fillStyle = white; ctx.textAlign = 'left'
             ctx.fillText('x' + lives, 166, 25)
             // TIME (right; kept clear of the DOM WATCH pill)
