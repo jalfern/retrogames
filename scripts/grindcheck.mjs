@@ -3958,6 +3958,102 @@ import { flowKeepBonus, flowGiftKept, FLOW_KEEP_BONUS, FLOW_KEEP_CAP } from '../
         !/\bflowKeepBonus\b|\bflowGiftKept\b|\bFLOW_KEEP_BONUS\b|\bFLOW_KEEP_CAP\b/.test(simRawB))
 }
 
+// ── the wallet tells (#3941 slice 190): the 999 cap stops eating in silence ──
+// Slice 187 filed the gap and slices 188/189 left it standing: the wallet's
+// 999 cap TRUNCATES SILENTLY — bankGems' own law ("a capped gift is lost, not
+// banked"), and the over card's bank line is gated on gemBank > 0, so a full
+// till showed NOTHING and a partial fill showed the landed number without the
+// eaten one. This slice makes the truncation honest without touching the
+// economy: capLoss(asked, added) in shop.js is the honest difference between
+// what the run asked to bank (gems + gift — the SAME number bankGems reads)
+// and what landed; checkEnd rides it as additive pendingResult.gemLost; the
+// card names it ("SHOP FULL — N ◆ LOST") whenever the cap ate something. The
+// economy's own truth makes the wording honest by construction: added =
+// min(got, CAP − wallet) means a loss > 0 happens EXACTLY when the till
+// ended AT the cap. bankGems, WALLET_CAP and the score axis are untouched;
+// sim.js stays FROZEN, RUN_V stays 12.
+import { capLoss } from '../src/games/GrindCity/shop.js'
+{
+    // The wrapper carries the pure mutants: MUT=lossjunk lets junk GUESS a
+    // loss (capLoss(10, null) answers 10 — the junk law sees red), MUT=lossneg
+    // drops the floor (a landed-greater-than-asked run answers −7 — the
+    // loss law and the composition law both see red). A broken law answers
+    // bad; it does not crash the check.
+    const CL = (asked, added) => {
+        if (MUT === 'lossjunk') {
+            if (!Number.isFinite(asked)) return 0
+            if (!Number.isFinite(added)) return Math.max(0, Math.floor(asked))
+            return capLoss(asked, added)
+        }
+        if (MUT === 'lossneg') return (Number.isFinite(asked) ? Math.floor(asked) : 0) - (Number.isFinite(added) ? Math.floor(added) : 0)
+        return capLoss(asked, added)
+    }
+
+    // The loss law: the honest difference, whole gems, never negative — the
+    // cap ate 6 of 10 when 4 landed; it ate nothing when all of it landed.
+    ok('#3941 capLoss: the loss law — asked − landed in whole gems, never negative: 10 asked / 4 landed loses 6, 8 / 2 loses 6, a full landing loses nothing',
+        CL(10, 4) === 6 && CL(8, 2) === 6 && CL(12, 4) === 8 &&
+        CL(5, 5) === 0 && CL(3, 10) === 0 && CL(0, 0) === 0 &&
+        CL(10.9, 4.2) === 6 && CL(-5, 0) === 0 && CL(10, -3) === 10)
+
+    // Junk answers silence — the loss law never guesses what the cap did to
+    // numbers it was not given, and never throws.
+    ok('#3941 capLoss: junk answers silence — the law never guesses, never throws',
+        [null, undefined, NaN, Infinity, -Infinity, 'x', {}, true].every(j =>
+            CL(j, 4) === 0 && CL(10, j) === 0))
+
+    // The composition with the bank law ITSELF: what landed + what the cap
+    // ate IS what the run asked — the card's two numbers reconstruct the ask,
+    // for every wallet from empty to full and every ask from silence to a
+    // fortune. (added + loss === got is the law's whole reason to exist: the
+    // card never disagrees with the till about what the run was owed.)
+    ok('#3941 capLoss composes with bankGems: added + loss === the ask, every wallet from empty to full, every ask from silence to a fortune',
+        [0, 1, 500, 997, 998, 999].every(w => [0, 1, 4, 8, 12, 40, 999, 1500].every(n => {
+            const { added } = SHOP.bankGems({ wallet: w }, n)
+            return added + CL(n, added) === n
+        })))
+
+    // Purity: the same answer forever, the law never writes, and the cap
+    // law itself is untouched (999 — this slice makes truncation VISIBLE,
+    // it does not widen the economy).
+    ok('#3941 capLoss: pure — the same answer forever, the law never writes, and WALLET_CAP stays 999 (the cap is the economy\'s law, not this slice\'s)',
+        (() => {
+            try {
+                const a = CL(10, 4); const b = CL(10, 4)
+                return a === 6 && b === 6 && typeof capLoss === 'function' && SHOP.WALLET_CAP === 999
+            } catch { return false }
+        })())
+
+    // Cabinet wiring: checkEnd rides the additive gemLost key off the SAME
+    // asked number bankGems reads, the card names the loss whenever the cap
+    // ate something, and the sim never learns the vocabulary. MUT=lostwire
+    // drops the assignment (the key law sees red), MUT=lostcard drops the
+    // card line (the card law sees red), MUT=lostlie claims the WHOLE ask was
+    // eaten (capLoss(asked, 0) — the truth law sees red), MUT=lostask counts
+    // only the gift (gems lost to the cap go unspoken — the truth law sees
+    // red).
+    const simRawL = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawL = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabL = MUT === 'lostwire'
+        ? cabRawL.replace(/\n\s*pendingResult\.gemLost = capLoss\(pendingResult\.gems \+ flowGiftN, gb\.added\)[^\n]*/, '')
+        : MUT === 'lostcard'
+            ? cabRawL.replace(/\{result\.gemLost > 0 && <div data-q="gem-lost"[^\n]*<\/div>\}/, '')
+            : MUT === 'lostlie'
+                ? cabRawL.replace('capLoss(pendingResult.gems + flowGiftN, gb.added)', 'capLoss(pendingResult.gems + flowGiftN, 0)')
+                : MUT === 'lostask'
+                    ? cabRawL.replace('capLoss(pendingResult.gems + flowGiftN, gb.added)', 'capLoss(flowGiftN, gb.added)')
+                    : cabRawL
+    ok('#3941 wallet-tells wiring: checkEnd rides gemLost off the SAME asked number bankGems reads · the card names the loss when the cap ate · the bank line keeps its own gate · the sim never learns the loss · RUN_V stays 12',
+        RUN_V === 12 &&
+        /import \{[^}]*\bcapLoss\b[^}]*\} from '\.\/shop\.js'/.test(cabL) &&
+        /pendingResult\.gemLost = capLoss\(pendingResult\.gems \+ flowGiftN, gb\.added\)/.test(cabL) &&
+        /pendingResult\.gemBank = gb\.added/.test(cabL) &&
+        /\{result\.gemLost > 0 && <div data-q="gem-lost"/.test(cabL) &&
+        /SHOP FULL — \{result\.gemLost\} ◆ LOST/.test(cabL) &&
+        // the sim never learns the loss: no loss vocabulary reaches sim.js
+        !/\bgemLost\b|\bcapLoss\b/.test(simRawL))
+}
+
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
 // Six rungs on ONE plaza (slice 168 crowned three → six): stage 0 is the
 // pre-slice-7 game byte-for-byte

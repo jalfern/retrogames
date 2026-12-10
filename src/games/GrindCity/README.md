@@ -11849,3 +11849,86 @@ ticks; a starved CI box could stretch them (advisory suite, rule 3: rerun
 once, move on). Slice-189's note that its legs "avoid the trap by
 construction" stands as history — the legs still do; tapLeg is the proof
 the trap is now closed for everyone.
+
+## Slice 190 — THE WALLET TELLS (#3941)
+
+The standing gap 2, closed: the wallet cap (999) truncated SILENTLY. A run
+whose gift overfilled the till banked what fit and ate the rest without a
+word — the card said `+2 ◆ BANKED` and never said the other six gems were
+gone. The cap law itself is untouched (WALLET_CAP = 999 stands); the slice
+gives the truncation a voice, nothing more. The economy's own truth makes
+the wording honest: `bankGems` computes `added = min(got, CAP − wallet)`,
+so a loss > 0 happens exactly when the till ended AT the cap — the card's
+"SHOP FULL" is true by construction, not decoration.
+
+The law (`shop.js`, `capLoss(asked, added)`): the honest difference between
+what the run asked to bank and what landed. It never guesses — junk on
+either side answers 0, whole gems only (floor), and a loss is never
+negative (landed ≥ asked means the cap ate nothing). Pure, side-effect
+free, read-only: it reads the same two numbers `bankGems` already produced,
+so it can never disagree with the till.
+
+The wiring (index.jsx, `checkEnd`): one additive line beside the bank line
+— `pendingResult.gemLost = capLoss(pendingResult.gems + flowGiftN,
+gb.added)`, reading the SAME ask `bankGems(shop, gems + flowGiftN)` just
+consumed. `gemBank` keeps its meaning (what landed); `gemLost` is what the
+cap ate. Nothing else moves: the score pins, the gift table, the bonus, the
+persist path — all untouched.
+
+The card (`data-q="gem-lost"`): `{result.gemLost > 0 && <div>SHOP FULL —
+N ◆ LOST</div>}` in `#ff4d4d`, immediately after the gem-bank line. The
+line is the truncation's voice, not a decoration — with room in the till it
+never appears at all (the control beat proves the absence).
+
+The DEV hook (`__grindTest.setWallet(n)`): clamped to the law's own ceiling
+(`max(0, min(WALLET_CAP, floor(n)))`), persisted like every wallet move
+(`persistShop` + `setShopV`), riding the SAME shop object `checkEnd` reads —
+never a second store. It exists so a browser leg can force the till near the
+cap deterministically; a real run reaches 999 the same way it always did.
+
+Proof, three layers:
+
+1. grindcheck laws (five): the loss law (asked 10 landed 4 → 6; landed ≥
+   asked → 0), the junk law (NaN/undefined/Infinity strings on either side →
+   0), the composition law against the REAL `bankGems` (`added + capLoss(n,
+   added) === n` — every wallet from empty to full, every ask from silence
+   to a fortune; the card's two numbers always reconstruct the ask), the
+   purity law (WALLET_CAP is 999 and the law mutates nothing), and the wiring law (checkEnd rides `gemLost` off
+   the SAME asked number `bankGems` reads, the card names the loss when the
+   cap ate, the bank line keeps its own gate, the sim never learns the
+   loss, RUN_V stays 12). Six mutants, all caught: `lossjunk` (junk pays
+   the ask), `lossneg` (a full till reports a negative loss), `lostwire`
+   (the assignment dropped), `lostcard` (the card line dropped), `lostlie`
+   (the card claims the WHOLE ask was eaten — `capLoss(asked, 0)`),
+   `lostask` (counts only the gift — gems lost to the cap go unspoken).
+2. gcdrive walletLeg + control beat: the leg rides the SAME seed-7
+   kept-REDLINE tape as bonusLeg (19 × 10-tick sub-steps → gift 8), forces
+   the till to 997 via `setWallet` (room for exactly 2 — the ask overfills
+   it), forces the clock out, and the card reads `+2 ◆ BANKED — 999 IN THE
+   SHOP` AND `SHOP FULL — 6 ◆ LOST` (N = ask − 2 ≥ 6) in `rgb(255, 77, 77)`,
+   wallet ends exactly 999. The control beat restores the till (0) and re-
+   rides the same tape: with room, the lost line never appears and the full
+   +8 banks — the line is the truncation's voice, and silence is its other
+   truthful sentence. The landing is deterministic by construction: gift 8
+   into room 2 leaves exactly one outcome.
+3. Prove-fail: severing the `capLoss` assignment in `checkEnd` turns the
+   card leg red (`lost: null` — the line vanishes) while the bank and
+   control beats stay green; restored byte-identical.
+
+One harness lesson, recorded because it cost a run: the first walletLeg read
+the lost line's colour via `el.style.color` and got `""` — the card wears
+the Tailwind class `text-[#ff4d4d]`, not an inline style. The leg now reads
+`getComputedStyle(el).color`. The game was never wrong; the probe was.
+
+**Honest gaps left.** Gap 3 stands: there is still no per-tier voice at
+bank time — the card says what landed, never WHICH tier paid it. Gap 4
+stands: resume still carries the cleared peak and holds, and a resumed run's
+kept ticks still feed the bonus (and now the loss) at the next checkEnd —
+deliberate, untested across a save/load boundary. `sellSocks` carries the
+SAME silent-truncation shape this slice closed for runs: `added =
+min(SOCKS_PRICE, CAP − wallet)` with `added > 0` banking a partial sum and
+no voice for the difference — the sock gag's own comment admits it ("a
+wallet too full to hold the price says no"), but a wallet with ONE gem of
+room sells the socks and eats the rest quietly. The cap (999) stands: this
+slice gave truncation a voice, not a raise. Slice-189's gaps stand exactly
+as it left them.

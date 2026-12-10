@@ -186,6 +186,22 @@ export function bankGems(shop, n) {
     return { shop: { ...shop, wallet: shop.wallet + added }, added }
 }
 
+/** #3941 slice 190 — THE WALLET TELLS: what the cap ATE. The honest
+ *  difference between what the run asked to bank and what actually landed
+ *  (the README's standing gap 2: truncation at 999 was silent — a capped
+ *  gift was lost, not banked, and the card never said so). The law never
+ *  guesses: junk on either side answers 0, whole gems only, and a loss is
+ *  never negative (landed ≥ asked means the cap ate nothing). Note the
+ *  economy's own truth: a loss > 0 happens exactly when the till ended AT
+ *  the cap (added = min(got, CAP − wallet) fills it), so the card's
+ *  "SHOP FULL" wording is true by construction, not decoration. */
+export function capLoss(asked, added) {
+    if (!Number.isFinite(asked) || !Number.isFinite(added)) return 0
+    const a = Math.max(0, Math.floor(asked))
+    const d = Math.max(0, Math.floor(added))
+    return Math.max(0, a - d)
+}
+
 /** The genesis gag, made liquid: cash in the socks you were born in. Once
  *  per skater, forever — the money is seed money, and until the first pair
  *  of skates the plaza sees bare feet. A wallet too full to hold the price
