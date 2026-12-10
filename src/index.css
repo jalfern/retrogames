@@ -1,3 +1,14 @@
+/* #6082 — the emulator sheet declares itself the FIRST cascade layer. js-dos.css
+   (public/js-dos/, vendored, injected on demand by utils/jsdos.js) is a DaisyUI
+   build whose unscoped element resets — `button { color: inherit }`,
+   `button { background-color: transparent }` — outranked every Tailwind utility,
+   because unlayered normal declarations beat layered ones no matter the
+   specificity. That greyed out all four chrome pills on DOS pages (ghost
+   ARCADE/FEEDBACK/PAUSE/PADS over the tube card). `@layer jsdos;` here puts the
+   whole vendor sheet in the lowest layer (first appearance = lowest), so the
+   arcade's utilities win and the vendor file stays untouched; js-dos's own UI
+   classes are unaffected — nothing above the jsdos layer targets them. */
+@layer jsdos;
 @import "tailwindcss";
 
 /* Installable-arcade safe areas (#433): expose the notch/home-bar insets to the
