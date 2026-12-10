@@ -688,7 +688,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                 player by title while the emulator loads. No fake percentage —
                 only that we wait. */}
             {(loading || exiting) && !error && (
-              <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 0 110px rgba(0,0,0,0.78)' }}>
+              <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
+                {/* #5959 art pass — framed-screen presence: the card was a flat
+                    void with no screen edge, reading as a plain card over the bezel
+                    instead of the guest's own glass. A hairline round line with a 1px
+                    lip and drop make it sit inside the bezel like the screen's own
+                    rim. 1px, no copied art, static (reduced-motion safe). */}
+                <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)' }} />
                 {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                     the card fills its void instead of reading as a card on black. */}
                 <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
