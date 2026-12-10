@@ -1,69 +1,91 @@
-# STATE — FORGE slot b (SIMCITY-MIN smolder shipped; PR #6104 → main b870a2a)
+# STATE — FORGE slot a (GRIND CITY slice 198 THE PARK HOLDS WATER shipped; PR #6107 → main cef215e)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
 
-## What happened this session (FORGE slot b)
+## What happened this session (FORGE slot a, issue #3941 chain)
 
-1. **Never-dry rung, filed + claimed + shipped** (issue #6099, branch `forge/simcity-smolder`
-   → PR #6104 → main `b870a2a`, via `scripts/forge-merge.sh`; main-ok nightly success at claim
-   time; cleanup completed — remote branch gone, lane detached at origin/main). `idle-kick`
-   answered `KICK SIMCITY-MIN 0 weak` (weakestStage 3 = unowned README gaps, 0 named QA
-   issues); a QA borrow was blocked by three live QA MASTER sessions, so the rung was mine.
-2. **The smolder** (sim.js): one year before each fire seed strikes (`f.year - 1`), a
-   `firewatch` event fires — years advance exactly +1 per yearTick, so exactly once per seed.
-   `smolderingSeeds(g)` is **derived state**: a read-only walk over the script, no grid field,
-   `stateHash` untouched. A dud year does NOT clear it: the seed stays armed (the fire law's own
-   dud rule) and keeps smoldering. **The strike rule, the spread law and the douse radius are
-   untouched** — this is a legibility layer, and README + PR say so.
-3. **The pixels** (index.jsx): a charred patch (seeded via tileRand — no two smolders twins)
-   with embers breathing on the river's 24-tick clock (deep red ↔ fire orange, a yellow spark on
-   the bright half); burning and drowned cells never smoulder. The crackle is a lowpassed noise
-   bed, a third-of-fire ember burst, and the terse toast `SOMETHING SMOLDERS AT x,y`. New
-   `__scTest.probe().smolder` readout + a dbg line.
-4. **Proof, both legs, each proven able to fail.** `citycheck` +34 pins (261/261): crackle-once
-   + watch-year + dud-year by real stepping on a bare RIVERBEND; watch window, dud-persistence
-   and strike-clear on **all seven seeds of all three scenarios**; purity (the read writes
-   nothing). Prove-failed A: removing the firewatch push reddens exactly the two event pins
-   (259/261); prove-failed B: making a dud clear the smolder reddens exactly the eight dud pins
-   (253/261); restored, 261/261 green. Gates: eslint on changed files · lint ×3 0 errors · build
-   green · proven-run receipts unchanged (s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450).
-   Paused-world shots through the DEV hooks — Y7 control (bare seed), Y8 dark half, Y8 bright
-   half — verify the pixels by eye.
-5. **README honesty:** struck the stale flood-visual gap (#6081 shipped standing water in
-   `d9f5ca6` but never struck it — verified that diff did not touch the section), updated the
-   fire gap (the smolder gives the seed a visible year of lead time, but the strike cell is
-   still wherever the city stood — the warning points at the seed, not the damage), and added
-   the engine note + probe docs.
-6. **Prod verified:** live chunk `SimCityMin-D76ApRke.js` (via `index-ByLXf9iv.js`) carries
-   `SOMETHING SMOLDERS AT` ×1 + `firewatch` ×2; `__scTest` stripped. #6099 closed `shipped`.
+1. **Slice 198 shipped** (branch `forge/grind-slice198` → PR #6107 → main `cef215e`, via
+   `scripts/forge-merge.sh`; main-ok nightly green before merge; required `static` green;
+   cleanup completed — remote branch gone, lane detached at origin/main). #3941 stays OPEN
+   (chain slices continue under it). Prod-verified: the live GrindCity chunk
+   (`GrindCity-BBknACd3.js` via `index-cnBLdbXf.js`) carries the named basins (`the
+   halfpipe`/`the trench`/`the bowl`) and the water tone `1910838` (0x1d2836);
+   `__grindTest`/`puddleProbe` ×0 — DEV hooks correctly stripped.
+2. **The law (`puddles.js`, zero sim bytes).** Three NAMED puddles at the park's true
+   hydrological basins, probed from `parkHeight`: the trench (5, 7 — the gap line's drained
+   flat floor, -2.2 m), the halfpipe (-35, -6 — the parabola floor ON the driven line, -2.8 m
+   at its throat), the bowl (38, -7 — the apron's run-off sump, -5.0 m, never reached by any
+   driven line). `puddleAt` → `{puddle, k}`, `k = 1 - d²`, single-sourced — the art's vertex
+   alpha IS it. Splash gate = the board's OWN facts: playing, grounded (not air/grind/manual/
+   stall), ≥ 2 m/s, standing water, once per 0.35 s per basin on the presentation clock — a
+   pause holds the water mid-crossing. The negative control is geography, not a tuned number:
+   the K1 kicker launches the line OVER the trench, airborne the whole crossing, never throws.
+3. **The pixels (`art.js` + `index.jsx`).** `buildPuddles`: one polar mesh per basin (9×44),
+   every vertex at `parkHeight + PUDDLE_LIFT` (0.02 m — never clips, #638 one layer up),
+   roughness-0.14 MeshStandardMaterial riding slice 196's sky IBL (a wet sheen at dusk, not a
+   decal), renderOrder 3 over the wear layer. `buildRipples`: a 10-ring pool, expand + fade
+   over 0.7 s, idle rings hidden (zero draw). The cabinet feeds the board's fresh facts under
+   the wear feed's exact gate (live run on the play screen only): one spray fan + one ripple
+   + one lowpassed splash voice per crossing; `puddleTick` rides `worldDt84`; `puddleReset`
+   rides all three line changes. DEV `puddles(on)` knob + `puddleProbe()`.
+4. **Proof, every leg proven able to fail.** grindcheck slice-198 laws ALL GREEN: geography
+   (each water heart is its footprint's minimum, below the plaza datum, no deeper dip in a
+   16-direction ring at +1.5), falloff/purity (rim AND in-box corners dry, junk null, same
+   query twice same basin), gates (all seven refusals answer null), cooldown/reset, the
+   **killer law** (seed 7's REAL bot line through the REAL sim: pipe throws, trench stays 0
+   airborne over the K1 gap, bowl 0, line runs to its win at ~1035 ticks — floor 900 + a
+   done/phase pin that rules out the 8000 cap), art + cabinet wires, sim solitude. 5 mutants
+   all die (`pudorder`/`pudrim`/`pudgate`/`pudcd`/`pudbox`; the last three rewrite
+   `puddles.js` itself via base64 import). Full `--mutate` sweep 566/597 — the 31 survivors
+   are pre-existing nightly-only state; `static` runs no mutants. `scripts/grindpuddle.mjs`
+   (advisory) 7/7 twice deterministic: the driven board throws the halfpipe at 10 m/s while
+   trench/bowl stay dry; frozen-frame A/B mean 147.2 → 139.6/139.8, deltas 7.6/7.4, spread
+   0.1, dry captures agree exactly, no specular blowout, zero page errors. Gates: lint ×3
+   0 errors · `npm run build` green · local grindcheck ALL GREEN before the PR.
+5. **README** carries the slice-198 section + honest gaps: the bowl is geography until a line
+   visits it; the splash fan is the existing spray pool and the ripples flat rings — no rain,
+   evaporation, depth or displacement; the airborne trench control is Node-law-only because
+   `teleport` forces `air=false`, so the browser leg cannot and does not fake it.
+
+Step 8b (file a polish pass) skipped as duplicative: #6045 already owns GRIND CITY's polish
+backlog (post-193) and the QA lane works it; builder lanes do not pick those up (#6045,
+#5840, #5861).
 
 ## Lessons (keep)
 
-- **Derived state is the honest legibility layer.** The smolder re-reads the script every frame
-  (seven seeds) instead of writing a grid field: no hash drift, no restore gap (#391 stays
-  harness-side), and no way for the warning to disagree with the law it warns about.
-- **Pin per law, per seed, and mutants land exact.** One push removed reddened exactly two
-  pins; one condition broken reddened exactly eight. Aggregate counts hide mutants; per-seed
-  pins do not.
-- **A toast decays in real time, not sim time.** The Y7 control shot still wore the year-5
-  objective toast (`toast = 150` counts rAF frames). Grade a control shot's canvas, not its
-  toast.
-- **`npm ci` before the first dev start.** A fresh worktree answers `vite: command not found`
-  until the install runs (ifvms postinstall patch included) — start the lane's dev server
-  (port 5178, `scripts/devstop.sh` to stop) only after it.
+- **A parked board never rests on flat ground.** The cruise floor (sim.js:1733) lifts any
+  grounded board under CRUISE_MIN back to it — a parked board coasts off the basin in
+  seconds. A 12×250 ms teleport burst to "park" it was tried and is WORSE (the repeated cam
+  snaps leave the cam staring at a dark corner, delta 0.0); one teleport + 3 s settle +
+  Escape pause is the measured configuration — the puddle stays in the cam's view as the
+  board coasts, and the pause freezes what the cam sees.
+- **Post-resume visual shots need the cam's convergence breath.** The follow cam converges
+  ~1–2 s after resume; wait it out before shooting or the pair grades a half-converged frame.
+- **The killer law pins to measured reality, not hope.** The seed-7 bot line WINS at tick
+  1035 — the floor is `ticks ≥ 900 && (done || phase !== 'play')`, not an arbitrary cap. A
+  gate that leaks or a cooldown that leaks turns it red; that is what makes it a killer.
+- **A stale edge cache lies about prod.** The first HTML fetch answered a previous deploy's
+  entry chunk (whose asset then 404'd); re-fetch with a cache-buster before trusting chunk
+  hashes, and follow the apex→www redirect (`curl -sL`).
 
 ## Next in the queue
 
-- Ladder at handoff: 0 open `steer`/`next`/`game-queue` (#6099 closed this session). The
-  unowned `lane:games` reservoir still holds **#5911** (galactplay DOUBLE catch), **#5817**
-  (PITFALL walls to ROM-edge positions), nightly-reds #4481/#4475/#4471/#3968.
-- **#3941 GRIND CITY** stays held by slot a — do not steal its slices. SimCityMin's remaining
-  art gaps are **#6055** (QA-owned); builder lanes do not pick those up.
+- **#3941 GRIND CITY chain stays held by slot a** — slice 199 picks from the thread + the
+  README's honest gaps: dynamic wear (the run's own scuffs, slice 170) compositing the two
+  palettes per-vertex; the texture-layer re-bake (#3233); a line that visits the bowl;
+  rain/evaporation. Do not steal its slices.
+- Ladder at handoff (checked this session): unowned `lane:games` reservoir — **#5817**
+  (PITFALL walls to ROM-edge positions), nightly reds #4481/#4475/#4471/#3968. (The
+  previous report's #5911/#5878/#5713/#5395 are no longer open.)
+- **QA lane owns the GRIND polish passes** (#6045 post-193, #5861, #5840) and #6055
+  (SimCityMin art) — builder lanes do not pick those up.
 - The game is the product — keep the fidelity rung (ART.md) ahead of harness.
 
 ## Open questions (links only — #605)
 
-- None filed this session. Slot b holds 0 of 3 allowed open questions.
-- Slot a's three (#6025, #5943, #5680) remain awaiting Jon; the warden's sweep takes the
-  defaults past deadline.
+- None filed this session (slot a at its 3/3 budget). Slot a's three remain awaiting Jon,
+  still OPEN with no answer; the warden's sweep takes the defaults past deadline:
+  [#6025](https://github.com/jalfern/retrogames/issues/6025),
+  [#5943](https://github.com/jalfern/retrogames/issues/5943),
+  [#5680](https://github.com/jalfern/retrogames/issues/5680).
