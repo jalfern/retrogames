@@ -119,7 +119,8 @@ if (MUTI > -1 && !MUT) {
         'spreadflat', 'spreadsolo', 'spreadwrap', 'spreadanchor', 'spreadburn',
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
         'grainflat', 'grainorigin',
-        'rollflat', 'rollair', 'slipflat', 'slipair']
+        'rollflat', 'rollair', 'slipflat', 'slipair',
+        'paceflatter', 'paceblind']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -2978,7 +2979,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
 }
 
 // ── rival ghost (#3941 slice 6): the park races its own record ──────────
-import { makeBotLine, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
+import { makeBotLine, paceRead, PACE_DEADBAND, PACE_MIN_SPAN, PACE_WINDOW, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED } from '../src/games/GrindCity/ghost.js'
 {
     // Fallback rival = witness recital. The pro that haunts every cold plaza
     // is the graded witness line itself — same win, same pin, so the rival
@@ -3061,6 +3062,61 @@ import { makeBotLine, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED
                 return all })())
     }
 
+    // ── slice 183 THE PACE VOICE: the rate the snapshot never told ─────────
+    // Slice 182's delta says where the race stands THIS instant; the pace
+    // voice says how fast the gap is moving — the money-axis delta's drift
+    // per second over a tick-stamped window the cabinet trims. The word is
+    // a function of the rate's sign ALONE, never of the lead, so it can
+    // flatter nothing: gaining ground while behind is a fact, losing ground
+    // while ahead is a warning. Thin history is silence — the chip never
+    // guesses a pace. MUT=paceflatter swaps GAINING ↔ FALLING BACK (the
+    // honesty laws die); MUT=paceblind silences the voice (the voice laws
+    // die). Accessors never throw under a mutant: a crash reads SURVIVED.
+    {
+        const P = (win) => {
+            const p = paceRead(win)
+            if (MUT === 'paceblind') return null
+            if (MUT === 'paceflatter' && p) return { ...p, word: p.word === 'GAINING' ? 'FALLING BACK' : p.word === 'FALLING BACK' ? 'GAINING' : p.word }
+            return p
+        }
+        const PW = (win) => { const p = P(win); return p ? p.word : null }
+        const PR = (win) => { const p = P(win); return p ? p.rate : NaN }
+        const W = (a, b, c, d) => [{ tick: a, delta: b }, { tick: c, delta: d }]
+        ok('#3941 paceRead: thin history is silence — no samples, one sample, or a span under the minimum (and a full-window reach does speak)',
+            P([]) === null && P([{ tick: 0, delta: 0 }]) === null && P(W(0, 0, 100, 500)) === null &&
+            P(W(0, 0, PACE_MIN_SPAN - 1, 900)) === null && PW(W(0, 0, PACE_WINDOW, 600)) === 'GAINING',
+            `WINDOW=${PACE_WINDOW} MIN_SPAN=${PACE_MIN_SPAN} DEADBAND=${PACE_DEADBAND}`)
+        ok('#3941 paceRead: rising delta reads GAINING — gaining ground is a fact from any seat',
+            PW(W(0, 0, 360, 200)) === 'GAINING' && PW(W(0, -500, 360, -300)) === 'GAINING' && PR(W(0, 0, 360, 200)) === 33.3)
+        ok('#3941 paceRead: falling delta reads FALLING BACK — losing ground while ahead is a warning, never a flatter',
+            PW(W(0, 200, 360, 0)) === 'FALLING BACK' && PW(W(0, 500, 360, 100)) === 'FALLING BACK' && PR(W(0, 200, 360, 0)) === -33.3)
+        ok('#3941 paceRead: the deadband reads STEADY — |rate| under 8 pts/s is a window where both sides skim',
+            PW(W(0, 0, 360, 20)) === 'STEADY' && PW(W(0, 0, 360, 48)) === 'STEADY' &&
+            PW(W(0, 0, 360, -48)) === 'STEADY' && PW(W(0, 48, 360, 0)) === 'STEADY')
+        ok('#3941 paceRead: the boundary is strict — 8.0 is steady, 8.2 moves',
+            PR(W(0, 0, 360, 48)) === 8 && PW(W(0, 0, 360, 48)) === 'STEADY' &&
+            PR(W(0, 0, 360, 49)) === 8.2 && PW(W(0, 0, 360, 49)) === 'GAINING' &&
+            PW(W(0, 0, 360, -49)) === 'FALLING BACK')
+        ok('#3941 paceRead: the rate is per second — a 3s span and a 6s span with the same drift-per-second read the same',
+            (() => { const a = P(W(0, 0, PACE_MIN_SPAN, 96)), b = P(W(0, 0, PACE_WINDOW, 192))
+                return !!a && !!b && a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && a.rate === 32 })())
+        ok('#3941 paceRead: the word is a function of the rate alone — the same motion reads the same ahead or behind (the chip never flatters)',
+            PW(W(0, 300, 360, 500)) === 'GAINING' && PW(W(0, -500, 360, -300)) === 'GAINING' &&
+            PW(W(0, 500, 360, 300)) === 'FALLING BACK' && PW(W(0, -300, 360, -500)) === 'FALLING BACK')
+        ok('#3941 paceRead × sign: the word follows the rate across the whole ladder — every drift, every span',
+            (() => { let all = true
+                for (const span of [PACE_MIN_SPAN, 240, PACE_WINDOW]) for (const drift of [-600, -97, -49, -48, -20, 0, 20, 48, 49, 97, 600]) {
+                    const p = P(W(0, 0, span, drift)); if (!p) { all = false; continue }
+                    const rate = drift / (span / 60)
+                    all = all && p.word === (rate > PACE_DEADBAND ? 'GAINING' : rate < -PACE_DEADBAND ? 'FALLING BACK' : 'STEADY')
+                }
+                return all })())
+        ok('#3941 paceRead: pure — frozen window, same read every time, no mutation',
+            (() => { const win = Object.freeze([Object.freeze({ tick: 0, delta: 0 }), Object.freeze({ tick: 360, delta: 200 })])
+                const a = paceRead(win), b = paceRead(win)
+                return a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && win.length === 2 })())
+    }
+
     // Isolation: the player sim carries NO ghost field — hash, waiting-line
     // schema and share wire stay exactly what they were before this slice.
     {
@@ -3088,7 +3144,22 @@ import { makeBotLine, raceDelta, raceFrom, raceReadText, raceVerdict, RIVAL_SEED
             /raceOvertakeN\+\+/.test(cabG) && /prevRaceLead === 'BEHIND' && rd\.lead === 'AHEAD'/.test(cabG) &&
             /prevRaceLead = null; raceOvertakeN = 0/.test(cabG) &&
             (cabG.match(/overtake: raceOvertakeN/g) || []).length === 2 &&
-            /import \{ makeBotLine, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+            // slice 183 amended the pin in place: the import grew the pace voice.
+            /import \{ makeBotLine, paceRead, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabG))
+        // slice 183 — THE PACE VOICE: the tick-stamped ring, its two clears
+        // (the run re-arms it, the chip's hide empties it — a paused, replayed
+        // or finished chip never carries a stale pace), the trim to the window,
+        // the chip's suffix, and the read in BOTH contract states (the harness
+        // sees what the chip shows). The colour law is untouched: the lead
+        // still owns the colour; the pace never recolors and never flatters.
+        ok('#3941 pace-voice wiring: tick-stamped ring · cleared with the run and the hide · trimmed · chip suffix · pace in both states',
+            /let paceSamples = \[\]/.test(cabG) &&
+            /prevRaceLead = null; raceOvertakeN = 0; paceSamples\.length = 0/.test(cabG) &&
+            /prevRaceLead = null; paceSamples\.length = 0/.test(cabG) &&
+            /paceSamples\.push\(\{ tick: tk, delta: rd\.scoreDelta \}\)/.test(cabG) &&
+            /tk - paceSamples\[0\]\.tick > PACE_WINDOW/.test(cabG) &&
+            /pace \? ` \\u00b7 \$\{pace\.word\}` : ''/.test(cabG) &&
+            (cabG.match(/pace: ghostSim\.done \? null : paceRead\(paceSamples\)/g) || []).length === 2)
     }
 }
 

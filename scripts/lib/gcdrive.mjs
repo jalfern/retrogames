@@ -357,7 +357,7 @@ try {
         ghostLeg.arm && ghostLeg.arm.src === 'THE PRO' && ghostLeg.arm.done === false && ghostLeg.arm.score >= 0,
         JSON.stringify(ghostLeg.arm))
     ok('#3941 live: the rival chip paints live DOM on the run',
-        ghostLeg.chipOn && ghostLeg.chipOn.op > 0.5 && /^RIVAL \d+ \u00b7 \d\/5( \u00b7 CLOSE)?( \u00b7 (\u25b2|\u25bc)[+-]\d+(L)?| \u00b7 =EVEN)?$/.test(ghostLeg.chipOn.txt),
+        ghostLeg.chipOn && ghostLeg.chipOn.op > 0.5 && /^RIVAL \d+ \u00b7 \d\/5( \u00b7 CLOSE)?( \u00b7 (\u25b2|\u25bc)[+-]\d+(L)?| \u00b7 =EVEN)?( \u00b7 (GAINING|FALLING BACK|STEADY))?$/.test(ghostLeg.chipOn.txt),
         JSON.stringify(ghostLeg.chipOn))
     ok('#3941 live: the rival ticks with the sim — its line pays while you skate',
         ghostLeg.mid && ghostLeg.mid.score >= 50 && ghostLeg.mid.letters >= 1, JSON.stringify(ghostLeg.mid))
@@ -397,7 +397,7 @@ try {
             const want = sd !== 0 ? `${sd > 0 ? '\u25b2' : '\u25bc'}${sd > 0 ? '+' : '-'}${Math.abs(sd)}`
                 : ld !== 0 ? `${ld > 0 ? '\u25b2' : '\u25bc'}${ld > 0 ? '+' : '-'}${Math.abs(ld)}L`
                 : '=EVEN'
-            const m = el ? el.textContent.trim().match(/ \u00b7 ((?:\u25b2|\u25bc)[+-]\d+(?:L)?|=EVEN)$/) : null
+            const m = el ? el.textContent.trim().match(/ \u00b7 ((?:\u25b2|\u25bc)[+-]\d+(?:L)?|=EVEN)(?: \u00b7 (?:GAINING|FALLING BACK|STEADY))?$/) : null
             return { chip: m ? m[1] : null, want, lead: gh.lead, overtake: gh.overtake, sd, ld }
         }
         g.reset(7); t.start()
@@ -430,6 +430,56 @@ try {
         deltaLeg.behind2 && deltaLeg.behind2.overtake === 1 && deltaLeg.behind2.lead === 'BEHIND' &&
         deltaLeg.ahead2 && deltaLeg.ahead2.overtake === 1 && deltaLeg.ahead2.lead === 'AHEAD',
         JSON.stringify({ ahead: deltaLeg.ahead, behind2: deltaLeg.behind2, ahead2: deltaLeg.ahead2 }))
+
+    // ── #3941 slice 183 THE PACE VOICE, live ────────────────────────────────
+    // The chip's second voice: the drift of the money delta itself, per
+    // second. Early in a run the window is thin and the voice stays SILENT
+    // (null — never a guess) even though the chip is painted; once real race
+    // time has passed it speaks a word, and the chip's suffix is the SAME
+    // word state() carries at that one snapshot (two witnesses, no frame
+    // between). Teleport forces the drift both ways — the surge says GAINING,
+    // the dump says FALLING BACK — proving the word follows the RATE's sign,
+    // never the lead (slice 182's colour law stays the lead's alone).
+    const paceLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const snap = () => {
+            const st = t.state()
+            const gh = st.ghost
+            const el = document.querySelector('[data-q="rival-chip"]')
+            const m = el ? el.textContent.trim().match(/ \u00b7 (GAINING|FALLING BACK|STEADY)$/) : null
+            return { chip: m ? m[1] : null, op: el ? Number(el.style.opacity) : 0, word: gh && gh.pace ? gh.pace.word : null, rate: gh && gh.pace ? gh.pace.rate : null }
+        }
+        g.reset(7); t.start()
+        await frame()
+        const early = snap()
+        g.step({}, 300)
+        await frame()
+        const racing = snap()
+        // The contract's loop lock is CLOSED while the driver steps — the rAF
+        // loop keeps drawing but the sim clock stands still, so a teleport
+        // alone never stamps a new sample (the ring dedupes on sim.tick).
+        // The drive owns the clock: step the ticks the forced drift needs,
+        // then let the frame paint them.
+        t.teleport({ score: 1000000 }); g.step({}, 3); await frame()
+        const surged = snap()
+        t.teleport({ score: -1000000 }); g.step({}, 3); await frame()
+        const dumped = snap()
+        g.release()
+        return { early, racing, surged, dumped }
+    })
+    ok('#3941 live: the pace voice is silent while the window is thin — chip painted, no word, no guess',
+        paceLeg.early && paceLeg.early.op > 0.5 && paceLeg.early.chip === null && paceLeg.early.word === null,
+        JSON.stringify(paceLeg.early))
+    ok('#3941 live: the chip pace suffix matches the state pace word — one snapshot, two witnesses',
+        paceLeg.racing && paceLeg.racing.word !== null &&
+        ['GAINING', 'FALLING BACK', 'STEADY'].includes(paceLeg.racing.word) &&
+        paceLeg.racing.chip === paceLeg.racing.word,
+        JSON.stringify(paceLeg.racing))
+    ok('#3941 live: the word follows the drift sign — a surge says GAINING, a dump FALLING BACK',
+        paceLeg.surged && paceLeg.surged.word === 'GAINING' && paceLeg.surged.chip === 'GAINING' && paceLeg.surged.rate > 0 &&
+        paceLeg.dumped && paceLeg.dumped.word === 'FALLING BACK' && paceLeg.dumped.chip === 'FALLING BACK' && paceLeg.dumped.rate < 0,
+        JSON.stringify({ surged: paceLeg.surged, dumped: paceLeg.dumped }))
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)

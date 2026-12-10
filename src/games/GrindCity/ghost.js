@@ -96,3 +96,42 @@ export function raceReadText(rd) {
     if (rd.scoreDelta !== 0) return `${arrow}${rd.scoreDelta > 0 ? '+' : '-'}${Math.abs(rd.scoreDelta)}`
     return `${arrow}${rd.lettersDelta > 0 ? '+' : '-'}${Math.abs(rd.lettersDelta)}L`
 }
+
+// ── #3941 slice 183 — THE PACE VOICE ───────────────────────────────────────
+// Slice 182's delta is a SNAPSHOT: it says where the race stands this
+// instant, never how fast the gap is moving. The pace voice reads the rate —
+// the money-axis delta's drift per second over a tick-stamped window the
+// cabinet trims. The word is a function of the rate's sign ALONE, never of
+// the lead: gaining ground while behind says GAINING (a fact, not a claim),
+// and losing ground while ahead says FALLING BACK (a warning, not a flatter).
+// The chip can never claim a race it is not in — the arrows and the colour
+// still carry the lead; the pace only ever says which way the race is moving.
+
+/** The pace window (ticks at the sim's 60 Hz clock): the ring's reach. */
+export const PACE_WINDOW = 360
+/** The minimum span before the voice speaks (ticks): half the window. Less
+ *  history than this is silence — the chip never guesses a pace. */
+export const PACE_MIN_SPAN = 180
+/** The deadband (points per second): |rate| under this reads STEADY. Money
+ *  pays in chunks, so a window that caught one side's trick and the other's
+ *  quiet genuinely moves; a window where both sides skim reads steady. */
+export const PACE_DEADBAND = 8
+
+/** The pace read (#3941 slice 183): the money-axis delta's rate over a
+ *  window of {tick, delta} samples (ascending, oldest first — the cabinet
+ *  pushes one per sim tick and trims to PACE_WINDOW). Returns
+ *  `{ word, rate }` — rate in points per second, rounded to a tenth — or
+ *  null when the history is too thin to speak (fewer than two samples, or a
+ *  span under PACE_MIN_SPAN). Pure arithmetic over frozen samples: the same
+ *  window answers the same pace forever, and it never touches the sim. */
+export function paceRead(win) {
+    if (!win || win.length < 2) return null
+    const first = win[0], last = win[win.length - 1]
+    const span = last.tick - first.tick
+    if (span < PACE_MIN_SPAN) return null
+    const rate = (last.delta - first.delta) / (span / 60)
+    const word = rate > PACE_DEADBAND ? 'GAINING'
+        : rate < -PACE_DEADBAND ? 'FALLING BACK'
+        : 'STEADY'
+    return { word, rate: Math.round(rate * 10) / 10 }
+}
