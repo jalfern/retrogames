@@ -2,8 +2,10 @@
 // (pure, seeded); this file draws it and wires input, audio, the pad, the
 // pause screen and the harness hooks.
 //
-// Look: a control-room blueprint of a night shift — deep navy floor with a
-// pale survey grid, amber hazard-stripe walls, a conveyor with running
+// Look: a control-room blueprint of a night shift — a deep navy concrete slab
+// baked once into an offscreen texture (plate seams, scratches, oil stains,
+// grain, faded walkway dashes) so the floor reads as a surface, not a void,
+// amber hazard-stripe walls, a conveyor with running
 // chevrons, orange pallet racks, teal hauler plates with a single amber eye,
 // and a green shipping pad that pulses when a truck seals. Rush hour bathes
 // the whole floor in amber. Vector title: drawn at screen resolution.
@@ -562,29 +564,109 @@ const FloorBossGame = () => {
         }
 
         // ---------- painter ----------
-        const paintFloor = () => {
-            // overhead-light falloff: brightest at the shift's centre, darkening
-            // to the perimeter — a flat fill reads as a page, the gradient reads
-            // as a lit warehouse floor (ART.md §3: texture, not flat fills).
+        // #5936 art pass: the old paintFloor redrew gradient + seams + grid
+        // every frame, and every stroke it drew was static — yet at those
+        // alphas the floor still read as a black page (ART.md §3: texture, not
+        // flat fills). So the floor is BAKED once into an offscreen canvas, the
+        // way IronKeep's art.js bakes shade tables: per-plate tonal jitter,
+        // seeded grain, oil stains and scuff arcs, a faded painted walkway and
+        // the dock's hazard hatch, then the light pool and vignette on top.
+        // One drawImage per frame replaces ~50 strokes; the constant seed means
+        // every player sees the same wear pattern.
+        const fbRand = (seed) => () => {
+            seed |= 0; seed = (seed + 0x6D2B79F5) | 0
+            let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+        }
+        let floorTex = null
+        const buildFloorTex = () => {
             const fw = COLS * TILE, fh = ROWS * TILE
-            const light = ctx.createRadialGradient(GX + fw / 2, GY + fh * 0.38, TILE * 2, GX + fw / 2, GY + fh * 0.46, Math.max(fw, fh) * 0.74)
-            light.addColorStop(0, '#161f2a')
-            light.addColorStop(0.55, '#101b26')
-            light.addColorStop(1, '#090f17')
-            ctx.fillStyle = light; ctx.fillRect(GX, GY, fw, fh)
-            // 2x2-tile panel seams: a coarser masonry grid under the fine 1-tile
-            // grid, so the floor reads as plated steel instead of an empty page.
-            ctx.strokeStyle = 'rgba(118,158,188,0.13)'; ctx.lineWidth = 1.5
-            for (let x = 0; x <= COLS; x += 2) { ctx.beginPath(); ctx.moveTo(GX + x * TILE, GY); ctx.lineTo(GX + x * TILE, GY + fh); ctx.stroke() }
-            for (let y = 0; y <= ROWS; y += 2) { ctx.beginPath(); ctx.moveTo(GX, GY + y * TILE); ctx.lineTo(GX + fw, GY + y * TILE); ctx.stroke() }
-            ctx.strokeStyle = 'rgba(76,120,150,0.14)'; ctx.lineWidth = 1
-            for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(GX + x * TILE + 0.5, GY); ctx.lineTo(GX + x * TILE + 0.5, GY + fh); ctx.stroke() }
-            for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(GX, GY + y * TILE + 0.5); ctx.lineTo(GX + fw, GY + y * TILE + 0.5); ctx.stroke() }
-            // edge vignette: the lighting falls away to the walls
-            const vign = ctx.createRadialGradient(GX + fw / 2, GY + fh / 2, Math.min(fw, fh) * 0.42, GX + fw / 2, GY + fh / 2, Math.max(fw, fh) * 0.78)
+            const tex = document.createElement('canvas')
+            tex.width = fw; tex.height = fh
+            const c = tex.getContext('2d')
+            const rnd = fbRand(0x5936)
+            // steel plates (2x2 tiles), each a shade off its neighbour — wear
+            // is never uniform, and the jitter is what kills the flat-fill read
+            for (let py = 0; py < ROWS; py += 2) for (let px = 0; px < COLS; px += 2) {
+                const l = 18 + Math.floor(rnd() * 8)
+                c.fillStyle = `rgb(${l - 4},${l + 4},${l + 12})`
+                c.fillRect(px * TILE, py * TILE, 2 * TILE, 2 * TILE)
+                // a few worn plates carry scratches
+                if (rnd() < 0.18) {
+                    c.strokeStyle = 'rgba(150,185,215,0.05)'; c.lineWidth = 1
+                    for (let s = 0; s < 2; s++) {
+                        const sx = px * TILE + 4 + rnd() * (2 * TILE - 14), sy = py * TILE + 4 + rnd() * (2 * TILE - 14)
+                        c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 6 + rnd() * 10, sy + (rnd() - 0.5) * 6); c.stroke()
+                    }
+                }
+            }
+            // plate seams: a dark groove plus a 1px catch-light on the lit side
+            for (let x = 0; x <= COLS; x += 2) {
+                c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
+                c.beginPath(); c.moveTo(x * TILE, 0); c.lineTo(x * TILE, fh); c.stroke()
+                c.strokeStyle = 'rgba(126,166,196,0.06)'; c.lineWidth = 1
+                c.beginPath(); c.moveTo(x * TILE + 1.5, 0); c.lineTo(x * TILE + 1.5, fh); c.stroke()
+            }
+            for (let y = 0; y <= ROWS; y += 2) {
+                c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
+                c.beginPath(); c.moveTo(0, y * TILE); c.lineTo(fw, y * TILE); c.stroke()
+                c.strokeStyle = 'rgba(126,166,196,0.06)'; c.lineWidth = 1
+                c.beginPath(); c.moveTo(0, y * TILE + 1.5); c.lineTo(fw, y * TILE + 1.5); c.stroke()
+            }
+            // the fine survey grid, kept pale over the plates
+            c.strokeStyle = 'rgba(76,120,150,0.12)'; c.lineWidth = 1
+            for (let x = 0; x <= COLS; x++) { c.beginPath(); c.moveTo(x * TILE + 0.5, 0); c.lineTo(x * TILE + 0.5, fh); c.stroke() }
+            for (let y = 0; y <= ROWS; y++) { c.beginPath(); c.moveTo(0, y * TILE + 0.5); c.lineTo(fw, y * TILE + 0.5); c.stroke() }
+            // seeded grain — the speckle that reads as a surface, not a page
+            for (let i = 0; i < 9000; i++) {
+                const gx = (rnd() * fw) | 0, gy = (rnd() * fh) | 0, a = 0.02 + rnd() * 0.05
+                c.fillStyle = rnd() < 0.5 ? `rgba(150,190,225,${a.toFixed(3)})` : `rgba(0,0,0,${(a * 1.4).toFixed(3)})`
+                c.fillRect(gx, gy, 1, 1)
+            }
+            // oil stains and scuff arcs: the floor has a history
+            for (let i = 0; i < 8; i++) {
+                const ox = rnd() * fw, oy = rnd() * fh, or = 16 + rnd() * 34
+                const og = c.createRadialGradient(ox, oy, 1, ox, oy, or)
+                og.addColorStop(0, 'rgba(3,6,10,0.30)')
+                og.addColorStop(1, 'rgba(3,6,10,0)')
+                c.fillStyle = og; c.beginPath(); c.arc(ox, oy, or, 0, Math.PI * 2); c.fill()
+            }
+            for (let i = 0; i < 5; i++) {
+                const ox = rnd() * fw, oy = rnd() * fh, or = 8 + rnd() * 18, a0 = rnd() * Math.PI * 2
+                c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 1.5
+                c.beginPath(); c.arc(ox, oy, or, a0, a0 + 0.9 + rnd()); c.stroke()
+            }
+            // faded painted markings: a walkway lane across the aisles, and the
+            // dock's diagonal hazard hatch where the truck loads
+            c.setLineDash([14, 10])
+            c.strokeStyle = 'rgba(201,151,31,0.16)'; c.lineWidth = 2
+            c.beginPath(); c.moveTo(0, 262); c.lineTo(fw, 262); c.stroke()
+            c.strokeStyle = 'rgba(201,151,31,0.09)'; c.lineWidth = 1.5
+            c.beginPath(); c.moveTo(0, 270); c.lineTo(fw, 270); c.stroke()
+            c.setLineDash([])
+            c.save(); c.beginPath(); c.rect(fw - 122, fh - 86, 114, 78); c.clip()
+            c.strokeStyle = 'rgba(201,151,31,0.09)'; c.lineWidth = 3
+            for (let i = -78; i < 192; i += 9) { c.beginPath(); c.moveTo(fw - 122 + i, fh - 8); c.lineTo(fw - 122 + i + 78, fh - 86); c.stroke() }
+            c.restore()
+            c.strokeStyle = 'rgba(201,151,31,0.15)'; c.lineWidth = 1.5
+            c.strokeRect(fw - 122, fh - 86, 114, 78)
+            // light pool: a cool lift at the shift's centre falling away to the
+            // perimeter, then the edge vignette the old painter had
+            const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.74)
+            lift.addColorStop(0, 'rgba(200,228,255,0.06)')
+            lift.addColorStop(0.55, 'rgba(0,0,0,0)')
+            lift.addColorStop(1, 'rgba(0,0,0,0.24)')
+            c.fillStyle = lift; c.fillRect(0, 0, fw, fh)
+            const vign = c.createRadialGradient(fw / 2, fh / 2, Math.min(fw, fh) * 0.42, fw / 2, fh / 2, Math.max(fw, fh) * 0.78)
             vign.addColorStop(0, 'rgba(0,0,0,0)')
-            vign.addColorStop(1, 'rgba(0,0,0,0.42)')
-            ctx.fillStyle = vign; ctx.fillRect(GX, GY, fw, fh)
+            vign.addColorStop(1, 'rgba(0,0,0,0.40)')
+            c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
+            return tex
+        }
+        const paintFloor = () => {
+            if (!floorTex) floorTex = buildFloorTex()
+            ctx.drawImage(floorTex, GX, GY)
         }
 
         const paintWalls = () => {
