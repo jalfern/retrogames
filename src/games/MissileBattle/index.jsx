@@ -241,19 +241,80 @@ const MissileBattleGame = () => {
         }
 
         // ---------------------------------------------------------------- paint ----
-        const drawCity = (x, alive) => {
+        // #5896: six named silhouettes, not six identical domes. CITY_FORMS
+        // gives each city one of three families — block, spire, antenna —
+        // seeded by city index so the skyline never shuffles between waves.
+        // Draw-only: zero sim change. The dead variants are the same family
+        // collapsed — wall stubs for a block, a stepped stump for a spire, a
+        // flat base with the mast down for an antenna — with brick embers
+        // still glowing in the rubble.
+        const CITY_FORMS = [1, 0, 2, 2, 0, 1] // 0 block, 1 spire, 2 antenna
+        const drawCity = (x, alive, ci) => {
+            const gY = CFG.groundY
+            const form = CITY_FORMS[ci] ?? 0
             if (alive) {
-                ctx.fillStyle = '#39d2ff'
-                ctx.fillRect(x - 8, CFG.groundY - 6, 16, 6)
-                ctx.fillStyle = '#8fe8ff'
-                ctx.beginPath(); ctx.arc(x, CFG.groundY - 6, 7, Math.PI, 0); ctx.fill()
-                ctx.fillStyle = '#0a2233'
-                ctx.fillRect(x - 5, CFG.groundY - 5, 2, 2); ctx.fillRect(x + 3, CFG.groundY - 5, 2, 2)
+                if (form === 1) {
+                    // spire: tapered tower, lit tip, window slits
+                    ctx.fillStyle = '#2fb9e8'
+                    ctx.beginPath()
+                    ctx.moveTo(x - 6, gY); ctx.lineTo(x - 2, gY - 11); ctx.lineTo(x, gY - 15); ctx.lineTo(x + 2, gY - 11); ctx.lineTo(x + 6, gY)
+                    ctx.closePath(); ctx.fill()
+                    ctx.fillStyle = '#8fe8ff'
+                    ctx.fillRect(x - 1, gY - 15, 2, 2)
+                    ctx.fillStyle = '#0a2233'
+                    ctx.fillRect(x - 3, gY - 8, 2, 2); ctx.fillRect(x + 1, gY - 8, 2, 2); ctx.fillRect(x - 1, gY - 4, 2, 2)
+                } else if (form === 2) {
+                    // antenna: low hut, one mast, a beacon that blinks out of
+                    // phase with its neighbours so the skyline never pulses as one
+                    ctx.fillStyle = '#39d2ff'
+                    ctx.fillRect(x - 6, gY - 5, 12, 5)
+                    ctx.fillStyle = '#0a2233'
+                    ctx.fillRect(x - 4, gY - 4, 2, 2); ctx.fillRect(x + 2, gY - 4, 2, 2)
+                    ctx.strokeStyle = '#8fe8ff'
+                    ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.moveTo(x + 0.5, gY - 5); ctx.lineTo(x + 0.5, gY - 14); ctx.stroke()
+                    ctx.fillStyle = (gs.tick + ci * 13) % 48 < 24 ? '#ff9d8a' : '#4d2b30'
+                    ctx.fillRect(x - 1, gY - 16, 2, 2)
+                } else {
+                    // block: flat-roofed slab, bright cornice, window grid
+                    ctx.fillStyle = '#2fb9e8'
+                    ctx.fillRect(x - 7, gY - 11, 14, 11)
+                    ctx.fillStyle = '#bff2ff'
+                    ctx.fillRect(x - 7, gY - 11, 14, 1)
+                    ctx.fillStyle = '#0a2233'
+                    for (const wy of [-8, -4]) { ctx.fillRect(x - 4, gY + wy, 2, 2); ctx.fillRect(x + 2, gY + wy, 2, 2) }
+                }
             } else {
                 ctx.fillStyle = '#4d2b30'
-                ctx.fillRect(x - 8, CFG.groundY - 3, 16, 3)
-                ctx.fillStyle = '#6b3a3a'
-                ctx.fillRect(x - 5, CFG.groundY - 5, 3, 2); ctx.fillRect(x + 2, CFG.groundY - 4, 4, 1)
+                if (form === 1) {
+                    // collapsed spire: stepped stump, tip fallen sideways
+                    ctx.fillRect(x - 5, gY - 6, 10, 6)
+                    ctx.fillStyle = '#6b3a3a'
+                    ctx.fillRect(x - 5, gY - 6, 4, 2); ctx.fillRect(x + 1, gY - 4, 4, 2)
+                    ctx.fillStyle = '#4d2b30'
+                    ctx.fillRect(x + 3, gY - 2, 5, 1)
+                } else if (form === 2) {
+                    // downed antenna: flattened hut, mast lying flat, dark beacon
+                    ctx.fillRect(x - 6, gY - 3, 12, 3)
+                    ctx.fillStyle = '#6b3a3a'
+                    ctx.fillRect(x - 6, gY - 3, 5, 1)
+                    ctx.strokeStyle = '#4d2b30'
+                    ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.moveTo(x - 3.5, gY - 4.5); ctx.lineTo(x + 7.5, gY - 4.5); ctx.stroke()
+                    ctx.fillStyle = '#4d2b30'
+                    ctx.fillRect(x + 6, gY - 5, 2, 2)
+                } else {
+                    // collapsed block: wall stubs either side of a gap
+                    ctx.fillRect(x - 8, gY - 4, 5, 4)
+                    ctx.fillRect(x + 3, gY - 3, 5, 3)
+                    ctx.fillStyle = '#6b3a3a'
+                    ctx.fillRect(x - 8, gY - 4, 5, 1); ctx.fillRect(x + 3, gY - 3, 5, 1)
+                }
+                // embers still glowing in the brick
+                ctx.fillStyle = '#ff6842'
+                ctx.fillRect(x - 2, gY - 1, 1, 1); ctx.fillRect(x + 4, gY - 2, 1, 1)
+                ctx.fillStyle = '#a04a30'
+                ctx.fillRect(x - 6, gY - 2, 1, 1); ctx.fillRect(x + 1, gY - 1, 1, 1)
             }
         }
         const drawBattery = (b, i) => {
@@ -342,7 +403,7 @@ const MissileBattleGame = () => {
                 ctx.strokeStyle = 'rgba(150,86,58,0.55)'
                 ctx.beginPath(); ctx.ellipse(cr.x, CFG.groundY, rx, ry, 0, 0, Math.PI); ctx.stroke()
             }
-            for (const c of gs.cities) drawCity(c.x, c.alive)
+            gs.cities.forEach((c, ci) => drawCity(c.x, c.alive, ci))
             gs.bases.forEach((b, i) => drawBattery(b, i))
             // #2473 duo: the map is a border — cyan west, amber east, the
             // centre line pulsing in whoever's turn it is. Fallen sectors go
