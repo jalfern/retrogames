@@ -150,6 +150,87 @@ export function gradAt(x, z) {
     }
 }
 
+// ── Ground wear (#3941 slice 197): THE GROUND REMEMBERS ───────────────────
+// VISUAL ONLY, shadeAt's own law: the sim never sees a byte of colour. A
+// decade of lines leaves the park marked, and concrete records exactly one
+// thing — WHERE THE LINES RAN. Two pure fields the park mesh's vertex colours
+// read at build time:
+//   pack  — packed concrete along the ride corridors: darker, faintly cooler.
+//           The corridors are polylines through the park's OWN landmark
+//           constants (the word's five houses, the gap lip→landing run, the
+//           drop-in run, the pipe run-out and floor, the spot line) — the same
+//           geography the physics and the proof bot ride, so the paint can
+//           never drift from the surface it describes.
+//   stain — damp pools in the flats: slope-gated deterministic noise patches.
+//           Water and dirt collect where water would; crowns (convex curvature,
+//           shadeAt > 1) and steep faces stay clean.
+// Both are strictly darkening: the renderer multiplies channels down, never
+// up, so worn is never brighter than clean (grindcheck pins it).
+const WEAR_LINES = [
+    // the gap line: lip → landing → the A house
+    { id: 'gapline', w: 1.6, pts: [[4, 3.2], [5, 12], [5, 13]] },
+    // the drop-in run: crest → the S house → plaza → the lip
+    { id: 'dropin', w: 1.8, pts: [[5.5, -29.5], [5.8, -25], [3, -14], [2, -4], [4, 3.2]] },
+    // the pipe run-out: plaza rail's far end → the E house → the pipe mouth
+    { id: 'pipeline', w: 1.5, pts: [[-4, 2], [-12, -1], [-19, -5], [-25, -8]] },
+    // the pipe floor: mouth → the T house
+    { id: 'pipefloor', w: 1.5, pts: [[-25, -8], [-30, -6.5], [-35, -3.8]] },
+    // the spot line: across the stair rail on the pad
+    { id: 'spotline', w: 1.4, pts: [[15.5, -1.2], [18, -0.4], [20.4, 1.8]] },
+]
+
+/** Deterministic integer hash → 0..1 (park.js carries no RNG; the wear must
+ *  replay identically with the mesh). */
+function wearHash(i, j) {
+    let h = Math.imul(i ^ 0x27d4eb2d, 0x165667b1) ^ Math.imul(j ^ 0x9e3779b9, 0x85ebca77)
+    h = (h ^ (h >>> 15)) >>> 0
+    return (h % 100000) / 100000
+}
+
+/** Bilinear-smoothed value noise over 4 m cells — the stain patches' grain. */
+function wearNoise(x, z) {
+    const s = 4
+    const xi = Math.floor(x / s), zi = Math.floor(z / s)
+    const fx = x / s - xi, fz = z / s - zi
+    const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz)
+    const a = wearHash(xi, zi), b = wearHash(xi + 1, zi)
+    const c = wearHash(xi, zi + 1), d = wearHash(xi + 1, zi + 1)
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
+
+/** Distance from (x,z) to a polyline's nearest segment, in metres. */
+function lineDist(pts, x, z) {
+    let best = Infinity
+    for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1]
+        const dx = bx - ax, dz = bz - az
+        const L2 = dx * dx + dz * dz
+        let t = L2 > 0 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0
+        t = Math.max(0, Math.min(1, t))
+        const px = ax + dx * t - x, pz = az + dz * t - z
+        const d = px * px + pz * pz
+        if (d < best) best = d
+    }
+    return Math.sqrt(best)
+}
+
+/** { pack, stain } both 0..1 — pure, deterministic, junk answers zero. */
+export function groundWear(x, z, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return { pack: 0, stain: 0 }
+    let pack = 0
+    for (const L of WEAR_LINES) {
+        const d = lineDist(L.pts, x, z)
+        const k = 1 - ss(L.w * 0.45, L.w, d)
+        if (k > pack) pack = k
+    }
+    const g = gradAt(x, z)
+    const slope = Math.hypot(g.gx, g.gz)
+    const flat = 1 - Math.min(1, slope / 0.22)
+    const crown = Math.max(0, Math.min(1, (shadeAt(x, z) - 1) / 0.06))
+    const stain = ss(0.62, 0.85, wearNoise(x, z)) * flat * (1 - crown)
+    return { pack, stain }
+}
+
 // ── Grindable lines ──────────────────────────────────────────────────────
 export const RAILS = [
     { id: 'deckedge', ax: -8, ay: DECK_Y + 0.7, az: -29.5, bx: 20, by: DECK_Y + 0.7, bz: -29.5, kind: 'coping' },
