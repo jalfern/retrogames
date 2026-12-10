@@ -480,6 +480,92 @@ try {
         paceLeg.surged && paceLeg.surged.word === 'GAINING' && paceLeg.surged.chip === 'GAINING' && paceLeg.surged.rate > 0 &&
         paceLeg.dumped && paceLeg.dumped.word === 'FALLING BACK' && paceLeg.dumped.chip === 'FALLING BACK' && paceLeg.dumped.rate < 0,
         JSON.stringify({ surged: paceLeg.surged, dumped: paceLeg.dumped }))
+
+    // ── #3941 slice 184 THE PACE HEARS THE WORD, live ──────────────────────
+    // The voice listens to the DECIDING axis: while the money deltas differ,
+    // the money ring speaks; on a money tie the word ring speaks — with the
+    // word axis's own quantum (zero deadband: one landing inside the window
+    // is motion). The leg forces the tie (the ghost scores in CHUNKS, so a
+    // tie needs a quiet tick — teleport to its score, step one, accept only
+    // while the delta is exactly zero) and then forces a LETTERS-ONLY surge
+    // on the tie: the word ring must say GAINING at letter quantum (< 1 /s —
+    // a money surge pays hundreds of thousands), while the money ring stands
+    // tied STEADY. Two rings, one instant, different words — and the chip's
+    // suffix is the state's spoken word at that same snapshot (two witnesses,
+    // no frame between). The voice never picks an axis by loudness: a
+    // letters surge cannot outshout a money gap — and here there is no money
+    // gap to outshout, only the tie the word decides.
+    const wordPaceLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const snap = () => {
+            const st = t.state()
+            const gh = st.ghost
+            const el = document.querySelector('[data-q="rival-chip"]')
+            const m = el ? el.textContent.trim().match(/ \u00b7 (GAINING|FALLING BACK|STEADY)$/) : null
+            return {
+                chip: m ? m[1] : null,
+                axis: gh ? gh.paceAxis : null,
+                word: gh && gh.pace ? gh.pace.word : null,
+                rate: gh && gh.pace ? gh.pace.rate : null,
+                wordPace: gh && gh.wordPace ? gh.wordPace.word : null,
+                wordRate: gh && gh.wordPace ? gh.wordPace.rate : null,
+                moneyPace: gh && gh.moneyPace ? gh.moneyPace.word : null,
+                paceEqWord: !!(gh && gh.pace && gh.wordPace && gh.pace.word === gh.wordPace.word && gh.pace.rate === gh.wordPace.rate),
+                sd: gh ? st.score - gh.score : null,
+                ld: gh ? Object.keys(st.letters).length - gh.letters : null,
+            }
+        }
+        g.reset(7); t.start()
+        await frame(); await frame()
+        g.step({}, 300)
+        await frame()
+        const racing = snap()
+        // The drive owns the clock (the loop lock is closed while it steps):
+        // a teleport alone never stamps a sample — step the tick, let the
+        // frame paint it. The ghost scores in chunks, so the tie takes quiet
+        // ticks — retry until one lands with the delta exactly zero.
+        let tied = null
+        for (let i = 0; i < 12 && !tied; i++) {
+            t.teleport({ score: t.state().ghost.score })
+            g.step({}, 1)
+            await frame()
+            const s = snap()
+            if (s.sd === 0) tied = s
+        }
+        // A letters-only surge on the tie: one letter ahead of the rival
+        // (capped at four — the fifth lands the word, and this leg is about
+        // the voice, not the buzzer), money held tied beside it.
+        let surged = null
+        for (let i = 0; i < 12 && !surged; i++) {
+            const gh = t.state().ghost
+            const keys = ['S', 'K', 'A', 'T', 'E'].slice(0, Math.min(gh.letters + 1, 4))
+            const letters = {}
+            for (const k of keys) letters[k] = true
+            t.teleport({ score: gh.score, letters })
+            g.step({}, 1)
+            await frame()
+            const s = snap()
+            if (s.sd === 0 && s.ld > 0) surged = s
+        }
+        g.release()
+        return { racing, tied, surged }
+    })
+    ok('#3941 live: while money decides the voice rides the money ring — the drift says FALLING BACK',
+        wordPaceLeg.racing && wordPaceLeg.racing.sd < 0 && wordPaceLeg.racing.axis === 'money' &&
+        wordPaceLeg.racing.word === 'FALLING BACK' && wordPaceLeg.racing.chip === 'FALLING BACK',
+        JSON.stringify(wordPaceLeg.racing))
+    ok('#3941 live: a money tie hands the voice to the word — the word ring FALLS BACK while the money ring stands tied STEADY',
+        wordPaceLeg.tied && wordPaceLeg.tied.sd === 0 && wordPaceLeg.tied.axis === 'word' &&
+        wordPaceLeg.tied.word === 'FALLING BACK' && wordPaceLeg.tied.chip === 'FALLING BACK' &&
+        wordPaceLeg.tied.paceEqWord && wordPaceLeg.tied.moneyPace === 'STEADY',
+        JSON.stringify(wordPaceLeg.tied))
+    ok('#3941 live: a letters-only surge on the tie speaks at letter quantum — GAINING under 1/s while money stands tied',
+        wordPaceLeg.surged && wordPaceLeg.surged.sd === 0 && wordPaceLeg.surged.ld > 0 &&
+        wordPaceLeg.surged.axis === 'word' && wordPaceLeg.surged.word === 'GAINING' &&
+        wordPaceLeg.surged.wordRate < 1 && wordPaceLeg.surged.chip === 'GAINING' &&
+        wordPaceLeg.surged.paceEqWord && wordPaceLeg.surged.moneyPace === 'STEADY',
+        JSON.stringify(wordPaceLeg.surged))
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
