@@ -88,6 +88,7 @@ const SimCityMinGame = () => {
         let toolIdx = 0
         let taxDirty = null
         let parts = []
+        let dustTk = -1 // #6118: the tick the tornado's dust last flew from
         const evLog = []
 
         const say = (m) => { toastMsg = m; toast = 150 }
@@ -133,7 +134,7 @@ const SimCityMinGame = () => {
                 else if (e.type === 'spread') { burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#ffb37a') }
                 else if (e.type === 'doused') { say('FIRE Doused'); audioController.playTone(660, 0.1, 'triangle', 0.05) }
                 else if (e.type === 'ash') { audioController.playNoise(0.12, 0.06) }
-                else if (e.type === 'tornado') { say('TORNADO'); audioController.playSweep(80, 400, 0.7, 'sawtooth', 0.1) }
+                else if (e.type === 'tornado') { say('TORNADO'); audioController.playSweep(80, 400, 0.7, 'sawtooth', 0.1); audioController.playFilteredNoise(1.6, 0.055, 130) }
                 else if (e.type === 'wreck') { audioController.playNoise(0.08, 0.07); burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#c8b89a') }
                 else if (e.type === 'year') {
                     audioController.playTone(e.delta >= 0 ? 520 : 160, 0.03, 'square', 0.02)
@@ -467,6 +468,43 @@ const SimCityMinGame = () => {
                 ctx.fillRect(bx + TILE - 8, by + 2, 6, 2); ctx.fillRect(bx + TILE - 4, by + 2, 2, 6)
                 ctx.fillRect(bx + 2, by + TILE - 4, 6, 2); ctx.fillRect(bx + 2, by + TILE - 8, 2, 6)
                 ctx.fillRect(bx + TILE - 8, by + TILE - 4, 6, 2); ctx.fillRect(bx + TILE - 4, by + TILE - 8, 2, 6)
+            }
+            // #6118 the tornado, made visible: the law has always walked
+            // g.tornadoAt one cell a year — this is the funnel that walk draws.
+            // A crown-wide, waist-narrow stack of dust bands, swaying harder the
+            // higher it climbs, on a clock faster than the fire's flicker;
+            // contact grit orbits the foot and dust trails out as it passes.
+            // Earth-family dust — the road's own tones, no new hue: a tornado
+            // is dirt in the air, and this palette already said so.
+            if (gs.tornadoAt) {
+                const [tx, ty] = gs.tornadoAt
+                const cx = tx * TILE + (TILE >> 1)
+                const foot = ty * TILE + TILE - 4
+                const ph = Math.floor(tk / 3)
+                for (let b = 0; b < 13; b++) {
+                    const t = b / 12
+                    const w = 4 + Math.round(t * 15)
+                    const sway = Math.round(Math.sin(b * 0.9 + ph * 0.8) * (0.5 + t * 2))
+                    const bx = cx - (w >> 1) + sway
+                    const by = foot - (b + 1) * 4
+                    ctx.fillStyle = b % 3 === 0 ? '#c8b89a' : b % 3 === 1 ? '#b3905e' : '#8f7448'
+                    ctx.fillRect(bx, by, w, 4)
+                    ctx.fillStyle = '#4a4034'
+                    ctx.fillRect(bx + w - 2, by, 2, 4)
+                }
+                // the contact swirl — debris orbiting the foot, two frames
+                ctx.fillStyle = '#3a3226'
+                ctx.fillRect(cx - 7 + (ph % 2) * 9, foot - 1, 4, 2)
+                ctx.fillRect(cx + 3 - (ph % 2) * 7, foot + 2, 3, 2)
+                // trailing dust, kicked up every few ticks while it walks —
+                // tk-gated so a paused world stays one frozen frame
+                if (tk !== dustTk && tk % 5 === 0) {
+                    dustTk = tk
+                    for (let k = 0; k < 2; k++) {
+                        const a = (tk * 0.7 + k * 2.4) % 6.28
+                        parts.push({ x: cx + Math.cos(a) * 7, y: foot - 2 + Math.sin(a) * 3, vx: Math.cos(a) * 0.8, vy: -0.5 - Math.abs(Math.sin(a)) * 0.5, t: 0, col: k ? '#c9b48a' : '#b3905e' })
+                    }
+                }
             }
             for (let i = parts.length - 1; i >= 0; i--) {
                 const p = parts[i]; p.t++; p.x += p.vx; p.y += p.vy

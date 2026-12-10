@@ -76,6 +76,21 @@ section('TERRAIN TEXTURE (#3887)')
     ok(raw.includes("'#2f6690'"), 'the river lost its ripple tone — water is flat again')
 }
 
+// ---------------------------------------------------- tornado presentation ----
+// #6118 — the funnel the law always walked is drawn at last: the shell gets
+// the same source pin the terrain got (#3887). The toast and the sweep were
+// the whole performance — g.tornadoAt persisted for the active year and
+// nothing rendered it. A mutant that drops the funnel back to an invisible
+// toast reddens these lines; the PR carries the before/after pixels.
+section('TORNADO PRESENTATION (#6118)')
+{
+    const raw = readFileSync(join(HERE, '../src/games/SimCityMin/index.jsx'), 'utf8')
+    ok(/if \(gs\.tornadoAt\) \{/.test(raw), 'the funnel is gone — the tornado is an invisible toast again')
+    ok(raw.includes("'#c8b89a'") && raw.includes("'#b3905e'") && raw.includes("'#8f7448'"), 'the funnel lost its dust-band tones')
+    ok(/e\.type === 'tornado'[\s\S]{0,220}playFilteredNoise/.test(raw), 'the tornado lost its rumble bed')
+    ok(/dustTk/.test(raw), 'the funnel lost its trailing dust')
+}
+
 // ------------------------------------------------------------- construction pins ----
 section('ENGINE PINS')
 {
