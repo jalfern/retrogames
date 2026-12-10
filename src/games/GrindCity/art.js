@@ -417,6 +417,9 @@ export function buildPolishLayers(scene) {
     })
     return {
         layers,
+        // #5902 — the arc's own width (vertices per ring), so the DEV band-shot
+        // probe can slice one ring's rendered vertices out of the geometry.
+        arc: POLISH_ARC.length,
         // blit the law module's per-rail alphas into each strip's alpha channel.
         // #3941 slice 179 — the composite: live alpha plus the dissolving
         // ghost, capped at POLISH_SAT (single-sourced), so a wiped rail shows

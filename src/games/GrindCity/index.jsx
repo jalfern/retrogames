@@ -4331,6 +4331,45 @@ const GrindCityGame = () => {
                 // the cabinet sent it — so a browser leg can prove the plaza
                 // speaks with speed (and falls silent when the board stops).
                 rollProbe: () => ({ on: rollOn, gain: rollLast.g, cut: rollLast.c }),
+                // #5902 — BAND probe: the screen-space box (CSS px) of the
+                // deepest painted ring's arc, projected through the live lens —
+                // so the capture-diff leg can clip its screenshot to exactly the
+                // strip the rails are arguing about. The alpha summed here is the
+                // same composite refresh() blits (live + ghost, pre-cap), so the
+                // box tracks what the pixels actually show. null when nothing is
+                // painted yet or a vertex is behind the camera / past the far.
+                bandProbe: () => {
+                    let best = 0, bri = -1, bk = -1
+                    for (let ri = 0; ri < polish.alpha.length; ri++) {
+                        const a = polish.alpha[ri], g = polish.ghost[ri]
+                        for (let k = 0; k < a.length; k++) {
+                            const v = a[k] + g[k]
+                            if (v > best) { best = v; bri = ri; bk = k }
+                        }
+                    }
+                    if (bri < 0 || best <= 0) return null
+                    const pos = polishLayer.layers[bri].geo.attributes.position.array
+                    const W = polishLayer.arc
+                    const el = renderer.domElement
+                    const cw = el.clientWidth, ch = el.clientHeight
+                    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+                    const pv = new THREE.Vector3()
+                    for (let b = 0; b < W; b++) {
+                        const p3 = (bk * W + b) * 3
+                        pv.set(pos[p3], pos[p3 + 1], pos[p3 + 2]).project(camera)
+                        if (pv.z > 1 || pv.z < -1) return null
+                        const sx = (pv.x * 0.5 + 0.5) * cw, sy = (1 - (pv.y * 0.5 + 0.5)) * ch
+                        if (sx < x0) x0 = sx
+                        if (sx > x1) x1 = sx
+                        if (sy < y0) y0 = sy
+                        if (sy > y1) y1 = sy
+                    }
+                    if (!(x1 > x0) || !(y1 > y0)) return null
+                    // pad 3 px so the feather strokes never clip at the box edge
+                    x0 = Math.max(0, Math.floor(x0) - 3); y0 = Math.max(0, Math.floor(y0) - 3)
+                    x1 = Math.min(cw, Math.ceil(x1) + 3); y1 = Math.min(ch, Math.ceil(y1) + 3)
+                    return { ri: bri, ring: bk, alpha: Math.round(best * 1000) / 1000, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+                },
                 // #4316 QA: the live camera body — position + signed clearance
                 // above the ridden height field (grindcamstrip reads this).
                 camPos: () => ({ x: Math.round(camera.position.x * 100) / 100, y: Math.round(camera.position.y * 100) / 100, z: Math.round(camera.position.z * 100) / 100, clear: Math.round(camClearance(camera.position.x, camera.position.y, camera.position.z) * 100) / 100, mode: camMode, solid: CAM_SOLID, fov: Math.round(camera.fov * 10) / 10 }),
