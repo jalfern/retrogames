@@ -11424,3 +11424,141 @@ is missed forever — the same doctrine as the rings (no stale pace ever
 speaks), and whether a missed call should be recoverable is a doctrine
 call, not an engine one. Slice 184's remaining gaps stand: the chip still
 speaks ONE axis, and the word ring still borrows the money ring's window.
+
+## Slice 186 — THE FLOW STATE (#3941)
+
+Momentum is kept (slices 29/31/33/49/139), displayed (158/167) and bought
+via dare kicks (155) — but speed never SCORES, and the run has no arc: a
+fast clean line sounds and looks the same as a cold start, so the player
+is never told the ride is getting good (#3406: "need more inherent
+momentum. i kinda stall out."). The witness line proves the geometry is
+fine — seed 7 recites 19530 points at 8.03 m/s mean with 33.7% of ticks
+at or above 9 m/s — the gap was never the park, it is the READ. Slice 186
+is that read: `flowRead(s)` in flow.js answers `{ flow, tier }` — the
+ride's own state, NOW — and the chip, the bed and the call all speak off
+the ONE law, so nothing the player sees can claim a flow the sim isn't
+carrying.
+
+- **THE LAW READS THE ECONOMY'S OWN BYTES.** Speed axis: `s.speed` — the
+  carried speed the landing law holds (`max(speed×0.94, |airVXZ|)`, so a
+  big air at speed still flows: momentum carried through the air IS
+  momentum). Chain axis: `s.chain` — the LIVE line at stake the bank law
+  commits, so the read resets each bank BY DESIGN (an at-stake read, not
+  a lifetime tally). The phase gate is structural, not a modifier: menu,
+  tumble and over carry NO flow — a downed board is not flowing — and
+  junk answers the same silence (non-finite speed reads the floor, a
+  missing chain reads cold). Pure module: the sim is read, never touched.
+- **THE BAND IS THE LAW'S OWN SPLIT.** `FLOW_SPEED_W = 0.6`,
+  `FLOW_CHAIN_W = 0.4` — they sum to 1, and neither axis can flatter the
+  other. The ceiling is DERIVED — `FLOW_SPEED_HI = RAIL_FAST`, one
+  landmark, not two: the band saturates exactly where the rail's juice
+  saturates. The floor is the cruise band's top end (5.5 m/s): below it
+  the board is WORKING, not flowing. `FLOW_CHAIN_AT = 3`: a line of one
+  is a trick, a line of three is a flow, and a line of five never
+  overpays a line of three. A fast line with no tricks reads HOT on
+  speed alone (the momentum fantasy — #3406's ask); a slow technical
+  line reads WARM (tricks without momentum are tricks — the chain chip
+  and the ladder already celebrate those).
+- **THE TIER EDGES ARE THE LAW'S.** COLD below 0.35 (the chip never
+  nags — a cold start is silence), WARM→HOT at 0.6, HOT→REDLINE at 0.85.
+  Strict boundaries: the value ON a threshold wears the higher tier. The
+  witness line rides the band the chip narrates — peak speed + a full
+  line reads REDLINE, the mean with a full line reads HOT, cruise reads
+  cold. The chip tells the story the geometry already pays.
+- **THE CALL IS THE SLICE-185 MACHINE, VERBATIM.** `flowCallStep(tracker,
+  tier, tick)` — `{ fire, tracker }` out, frozen in, frozen out. The
+  refractory is `FLOW_CALL_CD = 45` ticks (0.75 s), chosen against the
+  bank cycle: `CHAIN_BANK_T = 0.6 s` (36 ticks), so a tier wobble near a
+  boundary — the chain axis dropping when a line banks — can never
+  machine-gun the call. The first rise of a run fires at once (the
+  chip's arrival IS the announcement); a fall is silence (the drop is
+  felt, never narrated); the tracker follows the tier even on SUPPRESSED
+  rises, so the next real rise past the window fires from wherever the
+  wobble settled; tier ≤ 0 RESETS the tracker — a paused, replayed or
+  downed chip never carries a stale rise.
+- **THE VOICE AND THE BED ARE THE BED'S OWN SHELF.** `flowVoice(tier)`
+  in music.js — WARM takes the bed's opening minor third (A4→C5, the
+  board wakes), HOT its fifth (D5→A5, the line opens), REDLINE the top
+  shelf the bed has never played (C6→E6, the summit call); every tone
+  sits on the bed's A-minor pentatonic ladder, triangle pairs in the
+  overtake beat's own family. `flowBed(tier)` lifts the groove while a
+  tier holds — WARM 1.05, HOT 1.12, REDLINE 1.20 — a capped STEP per
+  tier that MULTIPLIES the swell (bedSwell's own 1.6 ceiling still
+  rules: flow lifts the groove above wherever the facts already carried
+  it, never resets it). Tier 0 and junk answer exactly 1: the pre-slice
+  bed, byte for byte. Attract rides the calm bed; replay is excluded.
+- **WIRING.** The chip (`data-q="flow-chip"`) sits in the phone-safe
+  right column above the rival chip — MOUNT IS THE GATE: the play
+  fragment alone, hidden the frame the board goes down. Gold → orange →
+  red as the flow climbs; REDLINE breathes (the summit state is visibly
+  alive; the other tiers hold steady). The tracker clears at BOTH
+  existing clear hands (the run re-arms it beside the slice-185 clears,
+  the chip's hide empties it — no new hands, no new state to forget).
+  `flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall }`
+  rides BOTH contract states as additive keys (the counter, not a flag,
+  is the proof the call can fire but the refractory spaces it). sim.js
+  stays untouched: RUN_V stays 12, and no flow vocabulary reaches the
+  sim — the `railflow`/`RUNG_FLOW` bytes it already carries are the
+  economy's, not the read's.
+- **Harness:** grindcheck grows fourteen laws — the phase gate four ways
+  (menu, tumble, over, junk), the band's honesty (cruise cold, ceiling
+  clamps at RAIL_FAST, negative and junk speeds read the floor), the
+  split (sums to 1; speed alone peaks HOT, chain alone WARM), the chain
+  saturation (three tricks, five never overpay), the strict edges (the
+  value ON 0.35/0.6/0.85 wears the higher tier, just below wears the
+  lower — pinned at exact binary-representable flows), purity (frozen
+  state in, identical read out), the witness band (peak REDLINE, mean
+  HOT, cruise cold, slow tricks WARM), the call machine five ways (first
+  rise at once, same tier and fall are silence, the refractory boundary
+  — CD ticks fire and one tick less is suppressed-but-tracked, hidden
+  resets and the next rise is never stale), purity again, the voice table
+  (every tone on the pentatonic ladder, junk and tier 0 answer null),
+  and the bed table (capped monotone steps, junk answers exactly 1). The
+  wiring pin holds the imports, both clear hands, the step on the chip
+  clock, the triangle pair, the colour law, the breath, the bed lift's
+  one-law shape, the mount count, the read in both contract states, the
+  undisturbed ghost-import pin, and RUN_V 12. RULES grew twelve mutants:
+  `flowblind` (read silenced — 7 red), `flowgift` (phase gate dropped —
+  1 red), `flowflat` (chain axis dropped — 5 red), `flowtier` (edges made
+  strict — 4 red), `flowdeaf` (call never fires — 4 red), `flowgun`
+  (refractory ignored — 1 red), `flowstale` (stale rise survives a hide —
+  1 red), `flowvoicenoise` (junk answers a call — 1 red), `flowbeddead`
+  (bed lift flattened — 1 red), `flowwiring` (contract key dropped —
+  1 red), `flowbedoff` (bed lift unwired — 1 red), `flowchipvanish` (chip
+  mount removed — 1 red); all twelve caught. gcdrive's new flowLeg proves
+  the chip against LIVE facts in seven deterministic snaps — a FORCED WORLD
+  measured against the sim's real dynamics. The loop is LOCKED the instant
+  it starts (one step before any frame can tick real time — before the first
+  step the loop is NOT locked and frames tick on real time with jitter,
+  which diverges run to run), and every teleport re-forces the bytes the
+  tier reads: speed, chain AND chainClean. The chain only banks when
+  chainClean crosses 0.6 s (36 ticks), so forcing chainClean keeps a line
+  alive across a whole window. Speed is the one byte the world moves (terrain
+  gravity + flat-ground push against rolling resistance), so every tier
+  TRANSITION is a 3-tick step at the forced bytes (drift < 0.05 m/s) and
+  every refractory window is a run of 10-tick sub-steps that re-force speed
+  and chain, so the drift can never lift the read out of its band. The snaps: COLD hides (counter never
+  fired), the first rise fires at once (two tricks at cruise — WARM, gold,
+  stamped at the rise tick itself), the held line stays silent 50 ticks
+  (the window burns without a second call), the rise past the window fires
+  (top speed + the full line — REDLINE, breathing, 53 ticks after the
+  first), a fall is silence (counter holds), a rise 6 ticks later is
+  SUPPRESSED (counter STILL holds, last call unchanged), and the next real
+  rise past the burned window fires a THIRD time.
+
+**Honest gaps left.** Flow does not SCORE — it is a gauge, not a gift
+(the railflow doctrine: gauges measure, they don't pay; a speed-paying
+economy would re-ground 96 witness refs and 83 score pins, a project, not
+a slice). The band's floor is a chosen constant (the cruise band's top
+end); only the ceiling is derived. The chip speaks per TIER, not per
+value — 0.61 and 0.99 wear the same word, and whether REDLINE should
+carry a number is a feel question the law defers. The call narrates RISES
+only: a fall is felt through the bed's step down, never called. The bed
+lift is a per-tier step, not continuous with flow — the groove jumps a
+fifth of a dB at a boundary, and whether it should glide is untested. And
+the breath rides the presentation clock: a hidden tab pauses it (the same
+doctrine as the rings — no stale state ever speaks), so a call missed in
+hide is missed forever, and whether a missed call should be recoverable
+is a doctrine call, not an engine one. Slice 185's remaining gaps stand:
+the pace tone is still direction-only (#5943), and the word ring still
+borrows the money ring's window.

@@ -216,3 +216,36 @@ export function rollSlip(age, v) {
 export function rollRuns(phase) {
     return phase === 'play' || phase === 'tumble'
 }
+
+// ── #3941 slice 186 — THE FLOW STATE SPEAKS: the tier gets a voice and the
+// bed gets to know the state. Slice 166's swell already loudens with chain
+// and speed — CONTINUOUS facts — but the flow TIER is a gated STATE (the
+// chip's, the law's), and state deserves its own two voices: the CALL that
+// announces a rise, and the LIFT that holds the bed above cruise while the
+// state lasts. Both are pure tables over the bed's own A-minor pentatonic
+// shelf (the riff plays A4·C5·D5·E5·A5; the call climbs the same shelf —
+// WARM takes the bed's opening interval, HOT its fifth, REDLINE the top
+// shelf the bed has never played), and both refuse junk: no tier, no call,
+// no lift. Tier 0 is byte-identical to the pre-slice bed — the groove the
+// cold start rides is exactly the groove it always was.
+
+/** The tier call: two tones per tier, from the bed's own shelf — WARM
+ *  440→523.25 (A4→C5, the bed's opening minor third — the board wakes),
+ *  HOT 587.33→880 (D5→A5, the bed's own fifth — the line opens), REDLINE
+ *  1046.50→1318.51 (C6→E6, the shelf above the groove — the summit call).
+ *  Junk / tier 0 answers null: silence is the law's answer to no state. */
+export const FLOW_CALLS = {
+    1: { f1: 440.0, f2: 523.25 },
+    2: { f1: 587.33, f2: 880.0 },
+    3: { f1: 1046.50, f2: 1318.51 },
+}
+export const flowVoice = (tier) => FLOW_CALLS[tier] || null
+
+/** The bed lift: the groove sits above its cruise gain while a tier holds —
+ *  WARM 1.05, HOT 1.12, REDLINE 1.20. The lift is a STEP per tier, capped
+ *  below shrill, and it multiplies the swell rather than replacing it:
+ *  bedSwell's own ceiling (1.6) still rules — flow lifts the groove above
+ *  wherever the facts already carried it, never resets it. Junk / tier 0
+ *  answers exactly 1: the pre-slice bed, byte for byte. */
+export const FLOW_BED = { 1: 1.05, 2: 1.12, 3: 1.2 }
+export const flowBed = (tier) => FLOW_BED[tier] || 1

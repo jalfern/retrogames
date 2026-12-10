@@ -58,6 +58,8 @@ if (MUTI > -1 && !MUT) {
         'revertgain', 'revertclimb', 'revertarc', 'revertwire', 'revertleak', 'revertmirror', 'revertstore',
         'flipbeat', 'dflipbeat', 'askshort', 'daskdead', 'askwire', 'noflipearn', 'nodflipearn',
         'arrownext', 'fliplane', 'pitblind',
+        'flowblind', 'flowgift', 'flowflat', 'flowtier', 'flowdeaf', 'flowgun', 'flowstale',
+        'flowvoicenoise', 'flowbeddead', 'flowwiring', 'flowbedoff', 'flowchipvanish',
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
@@ -3350,6 +3352,210 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
             /AC\.playSweep\(784, 523, 0\.09, 'triangle', 0\.05\)/.test(cabG) &&
             (cabG.match(/paceFlip, paceFlipN, \.\.\.paceReads\(\)/g) || []).length === 2)
     }
+}
+
+// ── flow state (#3941 slice 186): the ride gets a verdict of its own ──────
+import { flowRead, flowCallStep, FLOW_TIERS, FLOW_CHIP_AT, FLOW_T2, FLOW_T3, FLOW_CALL_CD, FLOW_CHAIN_AT, FLOW_SPEED_LO, FLOW_SPEED_HI, FLOW_SPEED_W, FLOW_CHAIN_W } from '../src/games/GrindCity/flow.js'
+import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity/music.js'
+{
+    // The read IS the law: MUT=flowblind silences it (the band laws see red),
+    // MUT=flowgift drops the phase gate (the downed-board law sees red),
+    // MUT=flowflat drops the chain axis (the lift law sees red), MUT=flowtier
+    // makes every threshold strict (the boundary law sees red). Each wrapper
+    // never throws — a broken law answers bad, it does not crash the check.
+    const FR = (s) => {
+        if (MUT === 'flowblind') return { flow: 0, tier: 0 }
+        if (MUT === 'flowgift' && s && s.phase !== 'play') return flowRead({ ...s, phase: 'play' })
+        if (MUT === 'flowflat' && s) return flowRead({ ...s, chain: [] })
+        const r = flowRead(s)
+        if (MUT === 'flowtier') return { ...r, tier: r.flow > FLOW_T3 ? 3 : r.flow > FLOW_T2 ? 2 : r.flow > FLOW_CHIP_AT ? 1 : 0 }
+        return r
+    }
+
+    // The phase gate is structural, not a modifier: menu, tumble and junk
+    // answer the same silence — a downed board is not flowing, and the chip
+    // hides the frame the board goes down.
+    ok('#3941 flowRead: a downed board carries no flow — menu, tumble, null and junk answer the silence',
+        FR({ phase: 'menu', speed: 9, chain: [1, 2, 3] }).tier === 0 &&
+        FR({ phase: 'tumble', speed: 9, chain: [1, 2, 3] }).tier === 0 &&
+        FR({ phase: 'over', speed: 9, chain: [1, 2, 3] }).tier === 0 &&
+        FR(null).tier === 0 && FR({}).tier === 0 &&
+        FR({ phase: 'play', speed: NaN }).tier === 0 &&
+        FR({ phase: 'play' }).flow === 0 && FR({ phase: 'play', speed: 9 }).tier === 2)
+
+    // The band is honest: cruise (the floor) reads cold, the ceiling clamps
+    // exactly at RAIL_FAST (one landmark, not two), junk speed reads the floor.
+    ok('#3941 flowRead: the band is honest — cruise reads cold, top speed saturates the speed axis, junk and negative speeds read the floor',
+        FR({ phase: 'play', speed: FLOW_SPEED_LO, chain: [] }).flow === 0 &&
+        FR({ phase: 'play', speed: 0, chain: [] }).flow === 0 &&
+        FR({ phase: 'play', speed: -3, chain: [] }).flow === 0 &&
+        FR({ phase: 'play', speed: 99, chain: [] }).flow === 0.6 &&
+        FR({ phase: 'play', speed: 12, chain: [] }).flow === 0.6 &&
+        FLOW_SPEED_HI === 9 && FLOW_SPEED_LO === 5.5)
+
+    // The law's own split: speed is the BODY (0.6), the line at stake the LIFT
+    // (0.4) — they sum to 1, and neither axis can flatter the other. A fast
+    // line with no tricks reads HOT on speed alone (#3406's momentum ask);
+    // a slow technical line reads WARM (tricks without momentum are tricks).
+    ok('#3941 flowRead: the law\'s split — speed the body, chain the lift, summing to 1; speed alone peaks HOT, chain alone peaks WARM',
+        FLOW_SPEED_W + FLOW_CHAIN_W === 1 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [] }).flow === 0.6 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_LO, chain: [1, 2, 3] }).flow === 0.4 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [1, 2, 3] }).flow === 1 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [] }).tier === 2 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_LO, chain: [1, 2, 3] }).tier === 1)
+
+    // The chain axis saturates at THREE (FLOW_CHAIN_AT — the same live array
+    // the bank law commits and the mult law counts): a line of one is a trick,
+    // a line of three is a flow, and a line of five never overpays a line of
+    // three.
+    ok('#3941 flowRead: three tricks is a line — the chain axis saturates at FLOW_CHAIN_AT and never overpays',
+        FLOW_CHAIN_AT === 3 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [1] }).flow === 0.73 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [1, 2] }).flow === 0.87 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [1, 2, 3] }).flow === 1 &&
+        FR({ phase: 'play', speed: FLOW_SPEED_HI, chain: [1, 2, 3, 4, 5] }).flow === 1)
+
+    // The tier edges are the law's: the value ON a threshold wears the higher
+    // tier (strict boundaries both ways — below reads lower, on reads higher).
+    // 7.541666… m/s is the exact speed whose flow lands ON FLOW_CHIP_AT;
+    // 8.125 m/s + a full line lands ON FLOW_T3; 9 m/s lands ON FLOW_T2.
+    ok('#3941 flowRead: the tier edges are the law\'s — the value ON a threshold wears the higher tier, just below wears the lower',
+        FLOW_CHIP_AT === 0.35 && FLOW_T2 === 0.6 && FLOW_T3 === 0.85 &&
+        FR({ phase: 'play', speed: 7.541666666666667, chain: [] }).tier === 1 &&
+        FR({ phase: 'play', speed: 8.9, chain: [] }).tier === 1 &&
+        FR({ phase: 'play', speed: 9, chain: [] }).tier === 2 &&
+        FR({ phase: 'play', speed: 8.05, chain: [1, 2, 3] }).tier === 2 &&
+        FR({ phase: 'play', speed: 8.125, chain: [1, 2, 3] }).tier === 3 &&
+        FLOW_TIERS.join(',') === 'COLD,WARM,HOT,REDLINE')
+
+    // Purity: frozen state in, the same read out, nothing written — the same
+    // ride answers the same flow forever (the sim is read, never touched).
+    ok('#3941 flowRead: pure — frozen state in, identical read out, the sim never written',
+        (() => { const s = Object.freeze({ phase: 'play', speed: 8.125, chain: Object.freeze([1, 2, 3]) })
+            const a = FR(s); const b = FR(s)
+            return a.flow === b.flow && a.tier === b.tier && a.flow === 0.85 && a.tier === 3 })())
+
+    // The witness band: the graded line (seed 7 — 19530 pts, 8.03 m/s mean,
+    // 33.7% of ticks ≥ 9 m/s) rides the band the chip narrates — peak speed +
+    // a full line reads REDLINE, the mean with a full line reads HOT, cruise
+    // reads cold. The chip tells the story the geometry already pays.
+    ok('#3941 flowRead: the witness line rides the band — peak + full line REDLINE, mean + full line HOT, cruise cold, slow tricks WARM',
+        FR({ phase: 'play', speed: 9, chain: [1, 2, 3] }).tier === 3 &&
+        FR({ phase: 'play', speed: 8.03, chain: [1, 2, 3] }).tier === 2 &&
+        FR({ phase: 'play', speed: 5.5, chain: [] }).tier === 0 &&
+        FR({ phase: 'play', speed: 5.5, chain: [1, 2, 3] }).tier === 1)
+
+    // The call machine — the slice-185 shape verbatim: pure, frozen in /
+    // frozen out, a NEW tracker per answer. MUT=flowdeaf silences it (the
+    // first-rise law sees red), MUT=flowgun ignores the refractory (the
+    // suppression law sees red), MUT=flowstale keeps a stale rise across a
+    // hide (the reset law sees red).
+    const FC = (tracker, tier, tick) => {
+        const r = flowCallStep(tracker, tier, tick)
+        if (MUT === 'flowdeaf') return { fire: null, tracker: r.tracker }
+        if (MUT === 'flowgun' && tier > 0) {
+            const prev = tracker || { tier: 0, lastCallTick: null }
+            return tier > prev.tier ? { fire: { tick, tier }, tracker: { tier, lastCallTick: tick } } : r
+        }
+        if (MUT === 'flowstale' && !tier) {
+            const prev = tracker || { tier: 0, lastCallTick: null }
+            return { fire: null, tracker: { tier: 0, lastCallTick: prev.lastCallTick } }
+        }
+        return r
+    }
+    ok('#3941 flowCallStep: the first rise of a run fires at once — the chip\'s arrival IS the announcement',
+        (() => { const r = FC(null, 1, 0)
+            return r.fire && r.fire.tick === 0 && r.fire.tier === 1 && r.tracker.tier === 1 && r.tracker.lastCallTick === 0 })())
+    ok('#3941 flowCallStep: the same tier is not a rise and a fall is silence — the drop is felt, never narrated',
+        (() => { const t = { tier: 2, lastCallTick: 10 }
+            const same = FC(t, 2, 20); const fall = FC(t, 1, 30)
+            return same.fire === null && same.tracker.tier === 2 &&
+                fall.fire === null && fall.tracker.tier === 1 })())
+    ok('#3941 flowCallStep: the refractory spaces the calls — a rise inside FLOW_CALL_CD is suppressed but the tracker follows it, the next rise past the window fires',
+        FLOW_CALL_CD === 45 &&
+        (() => { const inside = FC({ tier: 1, lastCallTick: 0 }, 2, 44)   // 44 − 0 < 45
+            const edge = FC({ tier: 2, lastCallTick: 0 }, 3, 45)          // exactly 45
+            return inside.fire === null && inside.tracker.tier === 2 && inside.tracker.lastCallTick === 0 &&
+                edge.fire && edge.fire.tick === 45 && edge.fire.tier === 3 && edge.tracker.lastCallTick === 45 })())
+    ok('#3941 flowCallStep: a hidden chip resets — a paused, replayed or downed chip never carries a stale rise, and the next rise fires at once',
+        (() => { const r = FC({ tier: 3, lastCallTick: 1000 }, 0, 1001)
+            if (r.fire !== null || r.tracker.tier !== 0 || r.tracker.lastCallTick !== null) return false
+            const next = FC(r.tracker, 1, 1002)   // no last call → fires at once
+            return next.fire && next.fire.tick === 1002 && next.fire.tier === 1 })())
+    ok('#3941 flowCallStep: pure — frozen tracker in, a NEW tracker out, the same state answers the same way forever',
+        (() => { const t = Object.freeze({ tier: 2, lastCallTick: 10 })
+            const a = FC(t, 3, 60); const b = FC(t, 3, 60)
+            return t.tier === 2 && t.lastCallTick === 10 &&
+                a.fire && a.fire.tier === 3 && b.fire && b.fire.tier === 3 && a.tracker !== t })())
+
+    // The tier voices: the bed's own A-minor pentatonic shelf — WARM takes the
+    // bed's opening third (A4→C5), HOT its fifth (D5→A5), REDLINE the top
+    // shelf the bed has never played (C6→E6). MUT=flowvoicenoise lets junk
+    // answer a call (the junk law sees red), MUT=flowbeddead flattens the bed
+    // lift (the table law sees red).
+    const FV = (tier) => (MUT === 'flowvoicenoise' ? flowVoice(tier) || FLOW_CALLS[1] : flowVoice(tier))
+    const FB = (tier) => (MUT === 'flowbeddead' ? 1 : flowBed(tier))
+    ok('#3941 flowVoice: the call climbs the bed\'s own shelf — WARM its opening third, HOT its fifth, REDLINE the top; junk and tier 0 answer silence',
+        FV(1) && FV(1).f1 === 440 && FV(1).f2 === 523.25 &&
+        FV(2) && FV(2).f1 === 587.33 && FV(2).f2 === 880 &&
+        FV(3) && FV(3).f1 === 1046.5 && FV(3).f2 === 1318.51 &&
+        FV(0) === null && FV(null) === null && FV(9) === null && FV(undefined) === null)
+    ok('#3941 flowVoice × flowBed: every call tone sits on the pentatonic ladder, every bed lift is a capped step — junk and tier 0 answer exactly 1 (the pre-slice bed, byte for byte)',
+        (() => { const ladder = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]
+            const tones = Object.values(FLOW_CALLS).flatMap(c => [c.f1, c.f2])
+            return tones.length === 6 && tones.every(f => ladder.includes(f)) &&
+                FB(1) === 1.05 && FB(2) === 1.12 && FB(3) === 1.2 &&
+                FB(0) === 1 && FB(null) === 1 && FB(9) === 1 &&
+                FB(1) < FB(2) && FB(2) < FB(3) && FB(3) <= 1.2 })())
+
+    // Cabinet wiring: the chip is the GATE (play fragment alone, hidden the
+    // frame the board goes down), the tracker clears at BOTH hands (the run
+    // re-arms it, the chip's hide empties it), the bed lift rides the ONE law
+    // (attract rides the calm bed, replay excluded), and BOTH contract states
+    // carry the read (additive keys — the harness sees what the chip shows).
+    // MUT=flowwiring drops the contract key (the count law sees red),
+    // MUT=flowbedoff unwires the bed lift (the bed law sees red),
+    // MUT=flowchipvanish removes the chip mount (the mount law sees red).
+    const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabF = MUT === 'flowwiring'
+        ? cabRawF.replace(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall \}/g, 'flow: null')
+        : MUT === 'flowbedoff'
+            ? cabRawF.replace(' * (attractMode || replayMode ? 1 : flowBed(flowRead(sim).tier))', '')
+            : MUT === 'flowchipvanish'
+                ? cabRawF.replace(/\s*<div ref=\{hud\.flow\} data-q="flow-chip"[^\n]*\n/, '\n')
+                : cabRawF
+    ok('#3941 flow wiring: the chip is the gate · the tracker clears at both hands · the bed lift rides the one law · the read in both states · the sim never learns flow · RUN_V stays 12',
+        RUN_V === 12 &&
+        /import \{ flowRead, flowCallStep, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabF) &&
+        /import \{[^}]*flowVoice, flowBed[^}]*\} from '\.\/music\.js'/.test(cabF) &&
+        /let flowCallTracker = null, flowLastCall = null, flowCallN = 0/.test(cabF) &&
+        // the run re-arms the tracker beside the slice-185 clears…
+        /paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0/.test(cabF) &&
+        // …and the chip's hide empties it (attract, replay, non-play)
+        /el\.style\.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0/.test(cabF) &&
+        /if \(attractMode \|\| replayMode \|\| screenRef\.current !== 'play'\)/.test(cabF) &&
+        /const fr = flowRead\(sim\)/.test(cabF) &&
+        /const fs = flowCallStep\(flowCallTracker, fr\.tier, sim\.tick\)/.test(cabF) &&
+        /flowCallTracker = fs\.tracker/.test(cabF) &&
+        /flowLastCall = fs\.fire; flowCallN\+\+/.test(cabF) &&
+        /AC\.playTone\(fv\.f1, 0\.07, 'triangle', 0\.05\); AC\.playTone\(fv\.f2, 0\.10, 'triangle', 0\.045, 0\.06\)/.test(cabF) &&
+        /el\.textContent = FLOW_TIERS\[fr\.tier\]/.test(cabF) &&
+        /fr\.tier === 3 \? '#ff4d4d' : fr\.tier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabF) &&
+        /0\.85 \+ 0\.15 \* Math\.abs\(Math\.sin\(clock \* 6\)\)/.test(cabF) &&
+        // the bed lift: one law, attract rides the calm bed, replay excluded
+        /bedGain = \(attractMode \? 0\.6 : 1\) \* bedSwell\(sim\.chain\.length, sim\.speed\) \* bedDrop\(r\) \* \(attractMode \|\| replayMode \? 1 : flowBed\(flowRead\(sim\)\.tier\)\)/.test(cabF) &&
+        // MOUNT IS THE GATE: the chip lives in the play fragment's right column
+        (cabF.match(/data-q="flow-chip"/g) || []).length === 1 &&
+        /ref=\{hud\.flow\} data-q="flow-chip"/.test(cabF) &&
+        // the read in BOTH contract states (additive keys — count is 2)
+        (cabF.match(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall \}/g) || []).length === 2 &&
+        // the sim never learns flow: no flow vocabulary reaches sim.js (the
+        // railflow/RUNG_FLOW bytes it already carries are the economy's, not
+        // the read's), and the ghost import pin is undisturbed
+        !/\bflowRead\b|\bflowCallStep\b|\bFLOW_CHIP_AT\b|\bFLOW_SPEED|\bFLOW_CHAIN|\bFLOW_T2\b|\bFLOW_T3\b|\bFLOW_CALL/.test(simRawF) &&
+        /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
@@ -19864,8 +20070,8 @@ const WORDS62 = {
         rollRuns('play') === true && rollRuns('tumble') === true
         && rollRuns('menu') === false && rollRuns('over') === false && rollRuns(undefined) === false)
 
-    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll quintet (rollSlip and ROLL_SLIP_T ride with the trio — the #5840 scuff wires through the same door), rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
-        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T } from') === 1
+    ok('#3941 slice 178 cabinet wiring — the board\'s voice has its own door laws: the music import carries the roll quintet (rollSlip and ROLL_SLIP_T ride with the trio — the #5840 scuff wires through the same door; slice 186 amended the pin in place: the flow voice and bed lift grew the same import), rollFrame is defined once and called once per RENDER frame (pause and replay withhold sim ticks — a sustained bed must ride the frame the loop turns, not the tick), the bed starts once at ROLL_MAX, stops on the frame the phase leaves the ride AND on unmount (TWO stopLoopNoise sites — a sustained bed outlives the component or the plaza hums in a dead tab), the hush gate covers pause + contract + hidden (hush, not stop — a stop/start cycle per pause would overlap two fading beds), rollHush rides the visibilitychange handler, and the DEV probe reports on/gain/cut',
+        n178(cabRaw178, 'rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed } from') === 1
         && n178(cabRaw178, 'const rollFrame = () => {') === 1
         && (cabRaw178.match(/^\s*rollFrame\(\)$/gm) || []).length === 1
         && n178(cabRaw178, 'AC.startLoopNoise(ROLL_MAX)') === 1
