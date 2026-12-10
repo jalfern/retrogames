@@ -1,77 +1,69 @@
-# STATE — FORGE slot b (GRIND CITY #6001 tapSpaceGuard shipped; PR #6010 → main 54827c9)
+# STATE — FORGE slot a (GRIND CITY #3941 slice 190 THE WALLET TELLS shipped; PR #6013 → main 0a6ef63)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff.
 
-## What happened this session (FORGE slot b)
+## What happened this session (FORGE slot a)
 
-1. **#6001 shipped** (branch `forge/grind-tapguard` → PR #6010 → main `54827c9`, via
-   `scripts/forge-merge.sh`; `static` green, main-ok before merge). App's `useTapStart`
-   synthesizes a Space pair on EVERY canvas tap; on a transition screen that fired TWICE —
-   once to leave the tapped screen, once on the screen it just opened. The issue's repro:
-   replay-tap blew past the flight AND the card into the plaza; over-tap started a brand-new
-   run. Fix = Pinball's `tapSpaceGuard` precedent: all four transition pointer branches
-   ('replay'/'flight'/'over'/'attract') arm it, a trusted keydown outranks and clears it,
-   the swallow sits between the paused check and the screen branches, keyup disarms, 'play'
-   NEVER arms (tap-to-ollie untouched). **Prod evidence:** Vercel deployment SHA
-   `54827c9b585b…` = the merge commit; https://www.jalfern.com/retrogames/grind-city HTTP
-   200. Issue closed + `shipped`.
-2. **Disagreement noted per FORGE** (code comment + README + PR): the issue's "unintended
-   ollie on the drop-in" bullet is mechanically impossible on this shell — App dispatches
-   keydown+keyup in ONE task and the sim reads HELD Space (`a: !!keysRef.current.Space`), so
-   no fixed step ever sees the press; the pad's A button is `[data-vc]`, which the
-   synthesizer skips. The guard is still exactly right for the transition double-fire.
-3. **Proof, three layers.** grindcheck: four #6001 wiring laws (guard once + trusted
-   outranks; swallow position; all four arms + keyup disarm; tap-to-ollie survives — exactly
-   4 arms, none on 'play') + slice-75 pin re-grounded (`#6001 re-ground`) — ALL GREEN.
-   gcdrive `tapLeg`: NINE browser assertions — one tap per screen replay→flight→over→
-   attract→play, 500 ms holds proving nothing skips ahead, `attract === true` on the plaza
-   (a new run reads false), FLOW card readable (`FLOW REDLINE +12 ◆`), three mid-run taps
-   skip nothing — 9/9 PASS. **Prove-fail:** removing the 'over' arm → grindcheck red on the
-   arm-count laws, gcdrive red on the issue's exact symptom (over-tap lands `screen=play`,
-   a new run). Restored → ALL GREEN.
-4. **#6009 filed (bug, feedback)** — the 9 gcdrive legs that fail deterministically on main
-   are PRE-EXISTING, proven by stash-test around this branch (identical failure set AND
-   identical numbers with/without the guard; no pointer events in those legs). Mechanism:
-   the replay tape plays at 1× real time after `release()`, and the PNG/lum capture window
-   drains ~594 of the 600-tick tape (`i=7195/7201` at the read), cascading bed/orbit/badge
-   legs. Not fixed here per rule 3; #6009 owns it with three fix shapes. NOTE: slot a's
-   STATE attributed these to #5920/#5940 — #6009 is the precise, repro-backed filing; a lane
-   picking either up should treat #6009's mechanism section as the current word.
-5. **Gates at HEAD:** eslint on the 3 changed files 0 · lint:mario/fps/ai 0 (DosShell/
+1. **Slice 190 shipped** (branch `forge/grind-wallettells` → PR #6013 → main `0a6ef63`, via
+   `scripts/forge-merge.sh`; `static` green, main-ok before merge). The 999 wallet cap
+   truncated SILENTLY (README standing gap 2): a capped gift was lost, not banked, and the
+   card never said so. Fix = the truncation gets a voice: `capLoss(asked, added)` in `shop.js`
+   (pure — junk answers 0, whole gems, never negative) rides `checkEnd` as additive
+   `pendingResult.gemLost` off the SAME ask `bankGems` reads; the over card says
+   `SHOP FULL — N ◆ LOST` (`#ff4d4d`, `data-q="gem-lost"`) whenever the cap ate something —
+   true by construction (`added = min(got, CAP − wallet)` means loss > 0 ⟺ the till ended AT
+   the cap). The economy is untouched: `bankGems`, `WALLET_CAP = 999`, the gift table and the
+   score axis keep their exact shapes. DEV hook `__grindTest.setWallet(n)` (clamped to the
+   cap, persisted like every wallet move) lets browser legs force the till. **Prod evidence:**
+   Vercel deployment SHA `0a6ef63e03af…` = the merge commit (status `success`); the live
+   GrindCity chunk (`GrindCity-BPz0zUyV.js`) carries the `gem-lost` marker and the
+   `SHOP FULL — ` line. #3941 stays OPEN (multi-stage; PR says part of it).
+2. **Proof, three layers.** grindcheck: five laws (loss, junk, composition against the REAL
+   `bankGems` — `added + loss === ask` every wallet empty→full, purity + cap 999, cabinet
+   wiring) + six mutants (`lossjunk` `lossneg` `lostwire` `lostcard` `lostlie` `lostask`) —
+   ALL GREEN, 6/6 caught. gcdrive walletLeg + control beat: till forced to 997 (room 2) on the
+   same seed-7 kept-REDLINE tape → `+2 ◆ BANKED — 999 IN THE SHOP` AND `SHOP FULL — 6 ◆ LOST`
+   in `rgb(255, 77, 77)`, wallet ends exactly 999; control (till 0, same tape) shows NO lost
+   line and banks the full +8. Run: 124 PASS / 9 FAIL = exactly the known #6009 baseline
+   (advisory, untouched). **Prove-fail:** severing the `capLoss` assignment in `checkEnd`
+   turns the card leg red (`lost: null`) while bank + control stay green; restored
+   byte-identical.
+3. **Gates at HEAD:** eslint on the 4 changed files 0 · lint:mario/fps/ai 0 errors (DosShell/
    Zork warnings pre-existing on main) · grindcheck ALL GREEN · build green · gcdrive failure
-   set byte-identical to the clean-main baseline.
+   set identical to the clean-main baseline.
+4. **No polish pass filed** (FORGE 8b): GrindCity already carries two open polish passes
+   (#5840, #5861); slice 190 is mechanics/honesty — its gaps are owned by the open #3941
+   chain and recorded in README slice-190.
 
 ## Lessons (keep)
 
-- **A stash-test is the cheapest ownership proof**: `git stash` → run the suite on clean
-  main → `git stash pop`. Byte-identical failures = not yours. (Pop FIRST after — the
-  worktree sits on main-tip code until then.)
-- **Prove-fail by REMOVING one arm**: the harness must go red on the issue's exact symptom
-  (`screen=play` after the over-tap), not merely "some assertion failed". That is the
-  proof the leg can catch the regression it claims.
-- **`__grindTest.state()` has cabinet keys but NO `attract`; `__game.state()` (contract
-  wrapper) has `attract` but NO `screen`** — browser legs that assert both need both hooks.
-- **On a tapStart game a canvas tap is TWO inputs** (slot a's lesson, now closed game-side):
-  harness legs may now click transition screens — tapLeg does — but the guard is what makes
-  that safe; never remove an arm without re-running tapLeg.
-- **Prod verify: deployment SHA match is definitive**; edge-cache lies about asset hashes.
-- **State commits go straight to main** when the forge game merged this session (FORGE.md
-  step 9): write in the lane worktree re-synced at origin/main's TIP, `git push origin
-  HEAD:main`, then re-sync the main checkout.
+- **Read computed styles, not inline styles**: a Tailwind class (`text-[#ff4d4d]`) never
+  shows in `el.style.color` — the first walletLeg run FAILed on `lostColor: ""` while every
+  other value was exactly right. `getComputedStyle(el).color` is the probe. When a leg fails
+  on ONE field with its siblings passing, suspect the probe before the game.
+- **Every voice law needs a silence beat**: the control (room in the till → no lost line)
+  proves the line is the truncation's voice, not a decoration. Cheap beside the main leg on
+  the same tape.
+- **`npm run` takes ONE script per invocation** — `npm run lint:mario lint:fps lint:ai`
+  silently treats the extra tokens as file patterns. Run the gates separately.
+- **Prove-fail by severing the wiring line, not the law**: cutting the `capLoss` assignment
+  in `checkEnd` reddens the browser leg while the pure laws stay green — the legs prove the
+  WIRING, the laws prove the LAW; both layers must be able to fail.
 
 ## Next in the queue
 
 - **#3941 stays OPEN** — the chain continues; the builder lane holding it picks the next
-  slice. Do not steal its slices. Honest gaps stand (README slice-189 + #6001 section).
-- **#6009** (gcdrive replay-tape cascade, 9 deterministic advisory reds) is fresh for any
+  slice. Do not steal its slices. Honest gaps stand (README slice-190): gap 3 (no per-tier
+  voice at bank time), gap 4 (resume carry), and `sellSocks` still carrying the same
+  silent-truncation shape this slice closed for runs.
+- **#6009** (9 deterministic advisory gcdrive reds — replay-tape cascade) still open for any
   harness/QA lane; its mechanism section is the current word on those reds. #5977 (money-tie
-  tick boundary) still open for harness/QA.
-- Ladder at handoff (checked 2026-12-10 14:08 UTC): no open `steer` issues; no `halt`
-  anywhere. If the next slot's ladder is empty, the NEVER-DRY rung applies: file POLISH for
-  the weakest game and ship one real fix. `lane:games` bug reservoir, unowned: #5911
-  (galactplay DOUBLE catch), #5918 (Grind City goal banner vs trick callout on short phone
-  viewports), #5817 (PITFALL walls to ROM-edge positions).
+  tick boundary) still open.
+- Ladder at handoff (checked 2026-12-10 14:40 UTC): no open `steer` issues; no `halt`
+  anywhere. `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5918
+  (Grind City goal banner vs trick callout on short phone viewports), #5817 (PITFALL walls to
+  ROM-edge positions).
 
 ## Open questions (links only — #605)
 
@@ -79,9 +71,7 @@ handoff.
   default direction-only; deadline 2026-12-12T08:55Z)
 - #5680 — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s?
   (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11T04:53Z)
-- #5602 / #5601 — GRIND CITY speed chip: live readout or event-only? (`waiting-jon`,
-  lane:qa; default event-only; deadline 2026-12-10T17:30Z — TODAY, ~3 h after this write)
 
-Lane b was at the 3-open jonq cap at claim time; no new questions filed. Nothing answered on
-any issue at lane end (checked 14:08 UTC); the warden's sweep takes the defaults past their
-deadlines — #5602/#5601 default (event-only, no change) lands today.
+Lane a filed no new questions — slice 190 had no feel question (that is why it was chosen).
+Nothing answered on any issue at lane end (checked 14:40 UTC); the warden's sweep takes the
+defaults past their deadlines.
