@@ -30,13 +30,22 @@ const PHOSPHORS = {
   green: {
     core: '#33ff33',
     rgb: '51, 255, 51',
-    commandClass: 'text-amber-400',
-    commandStyle: { textShadow: '0 0 5px rgba(251, 191, 36, 0.5)' },
-    systemClass: 'text-cyan-400 italic',
-    systemStyle: undefined,
-    errorClass: 'text-red-400',
-    errorStyle: undefined,
-    loadErrorStyle: { color: '#ff3333' },
+    // #6085: the P1 glass keeps #4429's own law — ONE ink family, the roles a
+    // colour tube splits across hues carried as brightness, weight, slant and
+    // reverse video, exactly the encoding the amber palette above already keeps
+    // (and the mirror of it, role for role): the player's own echo rides WEIGHT
+    // and a hotter beam, the coaching voice rides SLANT and a dimmer one, an
+    // error is REVERSE VIDEO at the band's own ink. A 1981 monochrome tube had
+    // no second hue to spend; the frame stops reading as a green tube with web
+    // accents pasted on. The death banner keeps its documented #4966 hot red —
+    // a dying tube outranks the page, and that call is already on the record.
+    commandClass: 'font-bold',
+    commandStyle: { color: '#b8ffb8', textShadow: '0 0 6px rgba(51, 255, 51, 0.55)' },
+    systemClass: 'italic',
+    systemStyle: { color: '#2bd42b' },
+    errorClass: '',
+    errorStyle: { color: '#001400', background: '#33ff33' },
+    loadErrorStyle: { color: '#001400', background: '#33ff33' },
     // #4966 item 2: the death banner. A green P1 splits its alarm across hues
     // — the error red, pushed hot with a glow so the banner outranks the page.
     deathClass: 'font-bold',
