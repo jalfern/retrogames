@@ -305,6 +305,104 @@ section('DISASTER PINS')
     const again = floodCity(true)
     runToYear(again, F.year)
     ok(drownOf(again) === drownOf(flooded), 'the same flood drowned different cells twice — the surge rolls dice')
+
+    // ── LEVEES (#6071) — the wall that answers water ──
+    // The construction laws first: a levee is grass-only, road-adjacent,
+    // $40 a cell, $2 a year of upkeep, and doze-able like any plant.
+    {
+        const g = newCity(0)
+        const f0 = g.funds
+        step(g, { tool: T.LEVEE, place: [5, 5] })
+        ok(!!g.events.find((e) => e.type === 'deny' && e.why === 'NOROAD'), 'an inland levee with no road answered nothing, not NOROAD')
+        step(g, { tool: T.ROAD, place: [16, 8] })
+        step(g, { tool: T.LEVEE, place: [16, 9] })
+        ok(!!g.events.find((e) => e.type === 'deny' && e.why === 'GROUND'), 'water accepted a levee — the berm is earth, not a bridge')
+        step(g, { tool: T.LEVEE, place: [16, 8] })
+        ok(!!g.events.find((e) => e.type === 'deny' && e.why === 'GROUND'), 'a levee was placed on a road tile')
+        step(g, { tool: T.LEVEE, place: [16, 7] })
+        ok(g.grid[idx(16, 7)].t === T.LEVEE && g.funds === f0 - CFG.cost.road - CFG.cost.levee,
+            `a road-adjacent levee was refused, or charged ${g.funds === f0 - CFG.cost.road - CFG.cost.levee ? '?' : f0 - g.funds - CFG.cost.road} instead of ${CFG.cost.levee}`)
+        step(g, { tool: T.LEVEE, place: [16, 7] })
+        ok(!!g.events.find((e) => e.type === 'deny' && e.why === 'GROUND'), 'a second levee on the same berm was accepted')
+        step(g, { tool: 'doze', place: [16, 7] })
+        ok(g.grid[idx(16, 7)].t === T.GRASS, 'the dozer could not reclaim the levee — walls are forever')
+        const upkeepOf = () => {
+            let ev = []
+            for (let t = 0; t < CFG.yearTicks * 2; t++) { step(g, {}); ev = ev.concat(g.events.filter((e) => e.type === 'year')) }
+            return ev.length ? ev[ev.length - 1].expense : -1
+        }
+        ok(upkeepOf() === CFG.overhead + CFG.upkeep[T.ROAD], 'the road-only upkeep baseline is wrong — the levee bill has nothing to stand on')
+        step(g, { tool: T.LEVEE, place: [16, 7] })
+        ok(upkeepOf() === CFG.overhead + CFG.upkeep[T.ROAD] + CFG.upkeep[T.LEVEE],
+            `a levee did not add its $${CFG.upkeep[T.LEVEE]}/yr to the upkeep bill`)
+    }
+    // the hold: the SAME riverbank city, two berms north of the frontage.
+    // (15,6)/(16,6) sit Chebyshev 2 from the (15,8)/(16,8) lots — inside
+    // leveeRadius 3 — so the year-16 surge must find both lots STANDING and
+    // two floodheld events on the ledger. The no-wall twin above is the
+    // control: same city, same seed, drown instead of hold.
+    {
+        const g = floodCity(true)
+        step(g, { tool: T.LEVEE, place: [15, 6] })
+        step(g, { tool: T.LEVEE, place: [16, 6] })
+        ok(g.grid[idx(15, 6)].t === T.LEVEE && g.grid[idx(16, 6)].t === T.LEVEE, 'the test city could not raise its berms — the hold test is vacuous')
+        runToYear(g, F.year - 1)
+        ok(g.grid[idx(15, 8)].t === T.RES && g.grid[idx(15, 8)].lvl >= 1 && g.grid[idx(15, 8)].lit,
+            'the walled city never developed its riverbank lots — the hold test is vacuous')
+        ok(g.grid[idx(16, 8)].t === T.RES && g.grid[idx(16, 8)].lvl >= 1,
+            'the walled city never developed its water-bonus lot — the hold test is vacuous')
+        let held = 0, floods = 0, ledger = true, funds = g.funds
+        while (g.year < F.year && !g.end) {
+            step(g, {})
+            held += g.events.filter((e) => e.type === 'floodheld').length
+            floods += g.events.filter((e) => e.type === 'flood').length
+            const ye = g.events.find((e) => e.type === 'year')
+            if (ye) { ledger = ledger && g.funds === funds + ye.income - ye.expense - ye.spent; funds = g.funds }
+        }
+        ok(g.grid[idx(15, 8)].t === T.RES && g.grid[idx(15, 8)].scar === 0 && g.grid[idx(15, 8)].lvl >= 1,
+            `the walled city's riverbank lot drowned behind its own berm — the levee is theatre (t${g.grid[idx(15, 8)].t} lvl${g.grid[idx(15, 8)].lvl} scar${g.grid[idx(15, 8)].scar})`)
+        ok(g.grid[idx(16, 8)].t === T.RES && g.grid[idx(16, 8)].scar === 0,
+            'the walled city drowned its water-bonus lot behind its own berm')
+        ok(held === 2, `the surge held ${held} lots behind the berms — want 2 floodheld events`)
+        ok(floods === 0, `the surge drowned ${floods} lots in a walled city — the hold leaked`)
+        ok(drownOf(g) === '', 'the walled city drowned SOMETHING — the berm radius is not what the pin says it is')
+        ok(ledger, 'the walled city broke its ledger across the surge year — the hold is not free, it is accounted')
+        ok(g.grid[idx(15, 6)].t === T.LEVEE && g.grid[idx(16, 6)].t === T.LEVEE,
+            'the surge washed the berms away — the wall is not earth that stands in water')
+    }
+    // reach is a radius, not a presence: a berm four cells from the lots
+    // (Chebyshev 4 > leveeRadius 3) must hold NOTHING — the same two lots
+    // drown as the no-wall control. Without this pin, "any levee anywhere
+    // saves the city" would pass every check above.
+    {
+        const g = floodCity(true)
+        step(g, { tool: T.ROAD, place: [13, 5] })
+        step(g, { tool: T.LEVEE, place: [13, 4] })
+        ok(g.grid[idx(13, 4)].t === T.LEVEE, 'the out-of-reach berm could not be raised — the reach test is vacuous')
+        runToYear(g, F.year)
+        ok(g.grid[idx(15, 8)].t === T.GRASS && g.grid[idx(15, 8)].scar > 0 && g.grid[idx(16, 8)].t === T.GRASS,
+            'a berm out of reach still held the lots — the levee is a presence, not a radius')
+        ok(!g.events.some((e) => e.type === 'floodheld'), 'an out-of-reach berm reported a hold — the reach check is dead code')
+    }
+    // the tornado is the one water-proof thing that still takes a levee:
+    // EMBERFALL's storm walks row 9 (years 26..31) and the wreck rule
+    // (t >= ROAD, plants excepted) tears the berm like any other plant.
+    {
+        const g = newCity(2)
+        step(g, { tool: T.ROAD, place: [9, 9] })
+        step(g, { tool: T.LEVEE, place: [10, 9] })
+        ok(g.grid[idx(10, 9)].t === T.LEVEE, 'the storm fixture could not raise its berm — the wreck test is vacuous')
+        let wrecked = null
+        for (let t = 0; t < CFG.yearTicks * (SCEN[2].tornado.startYear + 3) && !g.end; t++) {
+            step(g, {})
+            const w = g.events.find((e) => e.type === 'wreck' && e.x === 10 && e.y === 9)
+            if (w) { wrecked = w.year; break }
+        }
+        ok(wrecked !== null && wrecked >= SCEN[2].tornado.startYear,
+            `the tornado never tore the levee on its path — the wreck rule spares walls (wrecked@${wrecked})`)
+        ok(g.grid[idx(10, 9)].t === T.GRASS && g.grid[idx(10, 9)].scar > 0,
+            'the torn berm did not scar the earth')
+    }
     // placement is the counter: the proven runs never build in a floodplain
     for (const sc of [0, 1, 2]) {
         const r = plan(sc)
@@ -581,6 +679,23 @@ if (MUT) {
         let ev = []
         for (let t = 0; t < CFG.yearTicks * 2; t++) { step(g, {}); ev = ev.concat(g.events.filter((e) => e.type === 'year')) }
         return ev.length > 0 && ev[ev.length - 1].expense === CFG.overhead + 17
+    })
+
+    // 8. #6071 the levee radius collapses to nothing: berms stand but hold
+    //    nothing, and the walled riverbank city drowns like the control
+    tryMut('leveeRadius 3 -> 0 (the wall stops answering water)', { leveeRadius: 0 }, () => {
+        const g = newCity(0)
+        for (let x = 13; x <= 17; x++) step(g, { tool: T.ROAD, place: [x, 7] })
+        step(g, { tool: T.IND, place: [14, 8] })
+        step(g, { tool: T.RES, place: [15, 8] })
+        step(g, { tool: T.RES, place: [16, 8] })
+        step(g, { tool: T.PLANT, place: [17, 8] })
+        step(g, { tool: T.ROAD, place: [14, 9] })
+        step(g, { tool: T.FIRE, place: [15, 9] })
+        step(g, { tool: T.LEVEE, place: [15, 6] })
+        step(g, { tool: T.LEVEE, place: [16, 6] })
+        while (g.year < SCEN[0].floods[0].year && !g.end) step(g, {})
+        return g.grid[idx(15, 8)].t === T.RES && g.grid[idx(16, 8)].t === T.RES
     })
 }
 

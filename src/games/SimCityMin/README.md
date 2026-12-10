@@ -7,7 +7,7 @@ with a fixed tax rate, starting funds, population target and deadline.
 
 ## Rules (the original's, not ours)
 
-- **Tools**: ROAD, PLANT, RES, COM, IND, PARK, FIRE, DOZE. A road must exist
+- **Tools**: ROAD, PLANT, RES, COM, IND, PARK, FIRE, LEVEE, DOZE. A road must exist
   before any non-road tool can place on that cell — the corridor law.
 - **Power**: plants light their radius; unlit zones never grow (`lit` set).
 - **Growth is block-by-block**: a lot rises a level only when RCI demand says
@@ -30,22 +30,37 @@ dice to roll and `citycheck` audits them like barrage patterns.
   where the city is). A fire station douses within its radius; unguarded,
   the lot burns to ash (`scar`), which decays but taxes growth while it lasts.
 - **Tornado** (EMBERFALL) — a scripted path; concrete plants stand, zones
-  along the path burn.
+  along the path burn, and the wreck rule (`t >= ROAD`, plants excepted)
+  tears levees down like any other plant.
 - **Floods** (#6062) — the river's second signature disaster. At the
   scripted year, every DEVELOPED zone within the seed's Chebyshev radius
   that touches water (8-adjacency — water spreads diagonally) drowns: the
   lot resets to bare land with a scar. Roads, plants, parks and stations
-  stand (the fire laws). **No station answers water** — the counter is
-  placement, not infrastructure: competent cities never build in the
-  floodplain, and `citycheck` pins that a proven run takes zero flood damage.
-  A flood never follows a fire — water everywhere douses itself.
+  stand (the fire laws). **No station answers water.** A flood never
+  follows a fire — water everywhere douses itself.
+- **Levees** (#6071) — the original's flood walls, the river's answer.
+  $40 a cell, $2/yr upkeep, grass-only and road-adjacent (the corridor
+  law), doze-able. At surge time a developed lot within **Chebyshev ≤ 3**
+  (`CFG.leveeRadius`) of ANY levee **stands** and reports a `floodheld`
+  event — the shell toasts the hold and bursts earth, not water. The levee
+  map is frozen at the surge: building mid-sweep cannot save a lot already
+  drowned. Levees never drown (the sweep skips non-zones) and never burn
+  (fires strike zones), but the tornado takes them — a levee is insurance,
+  and the surge is spent by storm year. Radius protection over
+  water-cell placement was deliberate: waling the frontage forfeits the
+  +0.5 water-income bonus (N4 adjacency), so a wall that only saved the
+  cells it touched would be a trap for bonus-seekers. Placement remains
+  the free counter — `citycheck` pins that a proven run takes zero flood
+  damage without ever building a levee.
 
 ## Determinism & verification
 
-No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (195
+No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (219
 checks) pins the laws: growth phases, the jobF branches, fire dousing,
 tornado concrete, flood water-contact + one-strike-per-seed + the
-fire→jobs→shrink chain, and three proven planner runs that win each scenario
+fire→jobs→shrink chain, the levee's build laws + hold/reach/wreck/upkeep
+pins (prove-failed: removing the `walled()` guard reddens 5 of them), and
+three proven planner runs that win each scenario
 (s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450) with zero flood hits.
 
 `planner.js` is the autopilot: `plan(scenIdx, opts)` emits a build script the
@@ -64,9 +79,9 @@ FIELD) — the honest decline is wired for every other key.
 
 ## Honest gaps
 
-- Flood visuals are a toast + blue particle burst; drowned cells read as
-  bare scarred land. No levees/dams (the original's flood walls) — placement
-  is deliberately the only counter.
+- Flood visuals are a toast + particle burst (blue for drowned lots, earth
+  for held ones); no animated water leans on the berms, and a held or
+  drowned cell still reads only as intact lot or bare scarred land.
 - The fire script strikes the *nearest developed cell*, so a city that
   sprawls early meets fires in unexpected places — faithful to "the fire
   strikes the city where the city is", but it makes fire placement less
