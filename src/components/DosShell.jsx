@@ -537,8 +537,11 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   </div>
                   {/* Contents ride above the dust — a speck must never glow over
                       the title or the legend (#5500-ish polish). The inner wrapper
-                      keeps the exact same centered column, so layout is untouched. */}
-                  <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                      keeps the same centered column; the two blocks are split into
+                      a tight status half up top and the teaching half pinned to the
+                      foot of the card (#6030 art pass): a 720-tall face no longer
+                      strands a void under the legend while the machine "loads". */}
+                  <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: compact ? '8px 0 10px' : '12px 0 16px' }}>
                   <div style={{ fontFamily: 'monospace', fontSize: compact ? 9 : 11, letterSpacing: '0.35em', color: '#e0d3b1', textTransform: 'uppercase', marginBottom: compact ? 9 : 16 }}>ORIGIN SYSTEMS · {bootYear}</div>
                   <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: compact ? 'clamp(24px, 6vw, 40px)' : 'clamp(26px, 6vw, 54px)', letterSpacing: '0.18em', lineHeight: 1.18, textAlign: 'center', color: accent.ink, animation: 'dos-title-glow 2.6s ease-in-out infinite' }}>{label || 'ULTIMA'}</h1>
                   <div style={{ marginTop: compact ? 12 : 24, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -556,13 +559,12 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   {!tiny && (
                     <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#c4b18c', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                   )}
-                  {/* #5909 art pass — the status block (year/title/LOADING/bar/
-                      helper) and the teaching block (bar legend + sheet line) are
-                      two different jobs on one card: what the machine is doing
-                      now, vs. what the player will reach for. One column of
-                      near-identical ivory read as mush. A single gradient hairline
-                      between them — warm copper, quiet — separates the two
-                      without drawing attention to itself. */}
+                  {/* #6030 art pass — the machine's work (year/title/LOADING/bar/
+                      helper) sits up top as a tight cluster; the teaching block
+                      (hairline/legend/sheet) is pinned to the card's foot via
+                      marginTop: auto. Free space between them is no longer a void
+                      under the legend, and the two jobs stay two things. */}
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'auto' }}>
                   {!tiny && legendItems.length > 0 && (
                     <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: 'linear-gradient(90deg, transparent 0%, rgba(214,171,113,0.58) 50%, transparent 100%)' }} />
                   )}
@@ -590,6 +592,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       ))}
                     </div>
                   )}
+                  </div>
                   </div>
                 </div>
   )
