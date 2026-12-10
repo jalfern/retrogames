@@ -332,6 +332,10 @@ export const MANUAL_CHECKS = [
   // #4955: WATCH MOVEMENT (3D) — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run watchmovementcheck.
   "scripts/watchmovementcheck.mjs",
+  // #5884: SANTA'S NIGHT — browser-driven demo gate like the other demo
+  // gates (Chrome via CDP over file://, no dev server); advisory from the
+  // lane: npm run xmas-santacheck.
+  "scripts/xmas-santacheck.mjs",
   "scripts/ws2check.mjs",
   "scripts/ws3check.mjs",
   "scripts/zorkuicheck.mjs",
