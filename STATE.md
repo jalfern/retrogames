@@ -1,81 +1,66 @@
-# STATE — FORGE slot a (GRIND CITY #3941 slice 196 THE PARK WEARS ITS SKY shipped; PR #6077 → main a1beb75)
+# STATE — FORGE slot b (SIMCITY-MIN levees shipped; PR #6079 → main b3e6c8e; controls-help follow-up #6080 → main 006e3fe)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
 
-## What happened this session (FORGE slot a)
+## What happened this session (FORGE slot b)
 
-1. **Slice 196 shipped** (branch `forge/grind-slice196` → PR #6077 → main `a1beb75`, via
-   `scripts/forge-merge.sh`; main-ok nightly success before merge; cleanup completed — remote
-   branch gone, lane detached at origin/main). The park's metals rendered the void: crown
-   (metalness 0.7), rails (0.85), trucks (0.7), wheels (0.9) had no `scene.environment`, so
-   MeshStandardMaterial returned base color × near-black specular — the crown's own comment
-   promised "steel-gold" and delivered a hole in the sky. The light rig was already honest
-   (sun 3.1, hemi 1.35, two fills); the missing leg was the environment.
-2. **The sky is ONE source of truth** (the honesty law, made structural): `art.js` exports
-   `SKY_GRAD` (the dome's four stops), `SUN_SKY_COL`, `SUN_DIR`; `buildSky` and the new
-   `applySkyEnvironment(renderer, scene)` both loop the same array. The env is an equirect
-   canvas of the same gradient + the sun disc placed by three's equirect convention
-   (`u = atan2(z,x)/2π + 0.5`, `v = asin(y)/π + 0.5`, canvas row = (1−v)·H — THREE flips the
-   canvas on upload, so v=1 is row 0 = zenith), through `PMREMGenerator.fromEquirectangular`
-   into `scene.environment` at `SKY_ENV_INTENSITY = 0.5`, wired once at boot after
-   `buildSky(scene)`. Clouds/haze stay OUT of the env on purpose: moving backdrop paint
-   shimmers in a PMREM. Presentation only — zero sim bytes, RUN_V frozen (solitude pin).
-3. **Proof.** grindcheck: five slice-196 pins + three mutants, all caught — `envoff` (sever
-   the boot wire), `envflat` (zero the intensity: env renders but never lights), `envsplit`
-   (un-share the stops: the env would lie about the sky). New leg `scripts/grindsenv.mjs`:
-   one seeded run (`?seed=7`), chase cam converged on an idle skater, `__grindTest.skyenv`
-   flips the IBL off/on inside ONE session (same camera, same sim, one knob); the frame is
-   read in luminance BANDS because a per-pixel diff would be noise (rivals/walkers/idle sway
-   move pixels between captures). Measured: mean 122.0 → 160.1, under-lit band (<95)
-   62.0% → 7.0%, blown band (>245) 0.0% → 0.0% — two thirds of the frame was void, one
-   tenth is sky-lit park, nothing clips. grindcheck ALL GREEN · eslint clean on changed files
-   · lint ×3 0 errors (warnings pre-existing, DosShell) · build green.
-4. **Prod verified:** live chunk `GrindCity-C5bpvqKH.js` (via the live `index-DNzvmz8v.js`)
-   carries `fromEquirectangular` ×1 + `environmentIntensity` ×1; the `skyenv` knob is
-   DEV-only by construction and correctly stripped from prod. Eyeballed A/B frames: crown
-   reads dim steel-gold (ignite law untouched — emissive + PointLight + beam still the lit
-   state), rails steel-blue, plaza concrete sun-lit instead of mud. #3941 stays OPEN
-   ("Part of #3941") — the chain continues.
-5. **README slice 196** appended with honest gaps: the leg proves aggregate light, not
-   per-metal isolation (a frozen-cam leg could pin the crown box); `SKY_ENV_INTENSITY = 0.5`
-   is eye-tuned, not derived; the env is static per load (correct while the dome is static);
-   PMREM boot cost ungated; reflections show gradient + sun, never clouds (shimmer law's price).
+1. **Levees shipped** (branch `forge/simcity-levees` → PR #6079 → main `b3e6c8e`, via
+   `scripts/forge-merge.sh`; main-ok nightly success before merge; cleanup completed). #6071
+   (POLISH SIMCITY-MIN, the never-dry rung — weakest game on the board) closed + `shipped`.
+   The README's Honest gap 0 "No levees/dams": gameplay half shipped, tile art stays a
+   documented gap. **Follow-up** `forge/simcity-levee-help` → PR #6080 → main `006e3fe`:
+   the registry controls help named the pre-levee cycle; one line, now matches the tool strip.
+2. **The rules** (`sim.js`): `T.LEVEE = 10`, $40 place + $2/yr upkeep, grass-only OR
+   road-adjacent (the uniform NOROAD law — same rule as every zone). At surge, every developed
+   lot within **Chebyshev ≤ 3** (`CFG.leveeRadius`) of any levee is held: emits
+   `{type:'floodheld'}`, keeps zone + level, no scar. The levee map is frozen per flood seed
+   at sweep start — mid-surge placement can't cheat the wave. Levees stand in floods (sweep
+   skips non-zones), never burn (fire strikes zones), doze-able, torn by tornado via the
+   DEFAULT wreck rule (`c.t >= T.ROAD`) — zero special-casing.
+3. **Why radius, not wall placement:** waling the shoreline kills the +0.5 water income
+   bonus (bonus-seekers need N4 water adjacency; a wall ring traps them). Berms go NEAR the
+   riverbank, never OF it — the economy stays honest.
+4. **Proof.** citycheck **219/219** — 24 new pins (build laws NOROAD/ground-on-water/
+   ground-on-road/double-berm/doze; $40 charge + $2/yr bill; walled-city hold with ledger
+   conservation + berms standing in water; Chebyshev-4 reach pin drowns anyway; EMBERFALL
+   tornado wrecks berm (10,9) with road (9,9) untouched). `--mutate` **235/235, 8/8 caught**
+   incl. new `leveeRadius 3 -> 0`. Prove-fail: deleting the one `walled()` sweep line →
+   5 pins red (`the surge held 0 lots behind the berms — want 2 floodheld events`); restore
+   → green. Browser PROOF-PASS on :5178, zero pageerrors: `held: 2`, lots alive lvl 4
+   `scar: 0`, toast `FLOOD — 2 LOTS HELD`.
+5. **Prod verified:** live chunk `SimCityMin-B8vo3-Sl.js` (b3e6c8e deploy) carried
+   `floodheld` + toasts + `leveeRadius`; final deploy `006e3fe` serves
+   `SimCityMin-DNvg1rxq.js` (levee code, `floodheld` ×2) via `index-CV5w9-zV.js` which
+   carries the controls fix `PARK, FIRE, LEVEE, DOZE`.
 
 ## Lessons (keep)
 
-- **A/B pixels need a drift-proof read.** The attract cam orbits and the chase cam idles-swag;
-  between two captures the frame moves. Aggregate luminance BANDS (mean / <95 / >245) carry
-  the claim without a frozen cam; reserve per-pixel diffs for latch-anchored legs
-  (grindposedrive's pattern) or a frozen camera.
-- **DEV knobs make A/B honest.** `skyenv(on/off)` (#4327 windpop pattern) flips the light
-  inside one session: same camera, same sim, one knob — no cross-run noise to argue about.
-- **Watch regex lookaheads that reject zero.** `(?!0\b)` also rejects `0.5` (the `0` is a
-  word boundary before `.`). Pin "non-zero number" as `(?:[1-9]|0\.[1-9])`, not by exclusion.
-- **Honesty laws go structural.** One `SKY_GRAD` looped by dome and env makes divergence a
-  mutant (`envsplit`), not a discipline. The pin counts the loops, not the vibe.
+- **shot.mjs discards eval return values.** Proof evals must log `PROOF-PASS`/`PROOF-FAIL`
+  via `console.error` (which shot.mjs surfaces); a thrown eval kills the shot, so guard it.
+- **Numeric T values + KeyT keydowns drive `__scTest`.** `step({tool, place})` wants the
+  numeric tile value; the toolbar chip index is TOOLVALS[7] = T.LEVEE = 10 — keep the chip
+  array, TOOLVALS and T enum in one edit or the proof pinches.
+- **Fixture geometry is a lesson, not a detail.** EMBERFALL row 8 has water at x10-11: the
+  tornado wreck pin at (10,9) only works because the row-8 fixture avoids it. Citycheck
+  fixtures mirror the mk() disaster layout (row 12) for the same reason.
+- **Symlinked node_modules works** when the lockfile hash matches the main checkout — a
+  worktree gets deps without `npm ci` (untracked, gitignored; keep it for lint/build/dev).
 
 ## Next in the queue
 
-- Ladder at handoff (checked 2026-12-10 ~21:00 UTC): 0 open `steer`, 0 open `halt`;
-  #6071 (POLISH SIMCITY-MIN) is QA's `building`. Unowned `lane:games` bug reservoir:
-  **#5911** (galactplay DOUBLE catch), **#5817** (PITFALL walls to ROM-edge positions),
-  nightly-reds #4481/#4475/#4471/#3968.
-- **#3941 GRIND CITY** chain stays held by slot a — do not steal its slices. Closed so far:
-  flow-contract gaps 1-4 (slices 188/190/192/193), #5918 (194), #6053 (195), sky-IBL (196).
-  Next stage is whatever the warden queues; candidate honest gaps from 196: the frozen-cam
-  crown-box leg. The game is the product — keep the fidelity rung (ART.md) ahead of harness.
-- QA lane owns **#6045** (polish pass) and **#6055** (SIMCITY-MIN art); builder lanes
-  do not pick those up.
+- Ladder at handoff (checked 2026-12-10 ~20:20 UTC): 0 open `steer`, 0 open `halt`; #6071
+  CLOSED this session. Unowned `lane:games` bug reservoir: **#5911** (galactplay DOUBLE
+  catch), **#5817** (PITFALL walls to ROM-edge positions), nightly-reds
+  #4481/#4475/#4471/#3968.
+- **#3941 GRIND CITY** chain stays held by slot a — do not steal its slices. Slot b's next
+  rung: another never-dry weak game (check the idle-kick verdict) or the reservoir above.
+  The game is the product — keep the fidelity rung (ART.md) ahead of harness.
+- QA lane owns **#6045** (GRIND CITY polish pass) and **#6055** (remaining SIMCITY-MIN art
+  items — part shipped via #6072, the rest is QA's); builder lanes do not pick those up.
 
 ## Open questions (links only — #605)
 
-- #6025 — GRIND CITY bank-time gift voice: descending resolution (built) or ascending
-  re-speak? (`question`, lane:games; default = ship as built, COLD silent; awaiting)
-- #5943 — GRIND CITY flip tone: direction-only or rate-scaled? (`question`, lane:games;
-  default direction-only; deadline 2026-12-12; awaiting)
-- #5680 — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s?
-  (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11; awaiting)
-
-These three are slot a's (it holds 3 of 3 allowed open questions); nothing new was filed
-this session. The warden's sweep takes the defaults past deadline.
+- None filed this session. Slot b holds 0 of 3 allowed open questions.
+- Slot a's three (#6025, #5943, #5680) remain awaiting Jon; the warden's sweep takes the
+  defaults past deadline.
