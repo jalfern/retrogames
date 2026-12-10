@@ -325,10 +325,56 @@ function drawBombView(g, gs, now, opts = {}) {
         g.fillText('TURN BOTH KEYS', cx, 176)
         for (let i = 0; i < 2; i++) {
             const kx = i === 0 ? 150 : 490
-            // chrome key barrel
-            g.fillStyle = '#12150e'; g.beginPath(); g.arc(kx, cy + 10, 26, 0, 7); g.fill()
-            g.fillStyle = C.chrome; g.beginPath(); g.arc(kx, cy + 10, 20, 0, 7); g.fill()
-            g.fillStyle = C.steelLo; g.beginPath(); g.arc(kx, cy + 10, 15, 0, 7); g.fill()
+            const ky = cy + 10
+            // #6064: machined key dial. The case plate is brushed steel (#5084)
+            // but the keys were three flat circles. Now: seated shadow, dark
+            // socket ring, knurled bezel, radial-shaded chrome face with an
+            // inner recess and a 12-o'clock index tick — hardware you could
+            // grip. Pure view; the sim never sees any of it.
+            g.fillStyle = 'rgba(0,0,0,0.4)'
+            g.beginPath(); g.ellipse(kx, ky + 4, 28, 24, 0, 0, 7); g.fill()
+            g.fillStyle = '#0b0d08'
+            g.beginPath(); g.arc(kx, ky, 27, 0, 7); g.fill()
+            const bz = g.createRadialGradient(kx - 8, ky - 9, 4, kx, ky, 26)
+            bz.addColorStop(0, C.steelHi); bz.addColorStop(0.65, C.steel); bz.addColorStop(1, C.plateLo)
+            g.fillStyle = bz
+            g.beginPath(); g.arc(kx, ky, 26, 0, 7); g.fill()
+            g.strokeStyle = '#000'; g.beginPath(); g.arc(kx, ky, 26, 0, 7); g.stroke()
+            // knurl: dark ticks on the rim, light ticks half a step offset —
+            // two-tone reads as machined grip, not a decal
+            g.lineWidth = 1.5
+            for (let t = 0; t < 20; t++) {
+                const a = (t / 20) * Math.PI * 2 + 0.08
+                g.strokeStyle = 'rgba(0,0,0,0.55)'
+                g.beginPath()
+                g.moveTo(kx + Math.cos(a) * 22, ky + Math.sin(a) * 22)
+                g.lineTo(kx + Math.cos(a) * 25.5, ky + Math.sin(a) * 25.5)
+                g.stroke()
+                const b = a + Math.PI / 20
+                g.strokeStyle = 'rgba(255,255,255,0.14)'
+                g.beginPath()
+                g.moveTo(kx + Math.cos(b) * 22.5, ky + Math.sin(b) * 22.5)
+                g.lineTo(kx + Math.cos(b) * 25, ky + Math.sin(b) * 25)
+                g.stroke()
+            }
+            g.lineWidth = 1
+            // face: radial brushed shading, light from the upper left
+            const fc = g.createRadialGradient(kx - 7, ky - 8, 2, kx, ky, 20)
+            fc.addColorStop(0, '#e9efec'); fc.addColorStop(0.5, C.chrome); fc.addColorStop(1, '#68716d')
+            g.fillStyle = fc
+            g.beginPath(); g.arc(kx, ky, 20, 0, 7); g.fill()
+            g.strokeStyle = '#000'; g.beginPath(); g.arc(kx, ky, 20, 0, 7); g.stroke()
+            // inner recess: darker pool with a shadow falling from the rim
+            g.fillStyle = C.steelLo
+            g.beginPath(); g.arc(kx, ky, 15, 0, 7); g.fill()
+            const rc = g.createRadialGradient(kx + 5, ky + 6, 1, kx, ky, 15)
+            rc.addColorStop(0, 'rgba(0,0,0,0.4)'); rc.addColorStop(1, 'rgba(0,0,0,0)')
+            g.fillStyle = rc
+            g.beginPath(); g.arc(kx, ky, 15, 0, 7); g.fill()
+            // 12-o'clock index tick on the face
+            g.strokeStyle = C.ink; g.lineWidth = 2
+            g.beginPath(); g.moveTo(kx, ky - 19); g.lineTo(kx, ky - 14); g.stroke()
+            g.lineWidth = 1
             // key blade rotates in when the seat turns its key. #1812 item 2:
             // the pose springs (gs.keys is the press-tick truth, the barrel
             // lags, overshoots once); the blade lights as it crosses the
@@ -337,7 +383,7 @@ function drawBombView(g, gs, now, opts = {}) {
             const pose = opts.keyPos ? opts.keyPos[i] : (on ? 1 : 0)
             const lit = pose >= E.TURN.RATCHET
             g.save()
-            g.translate(kx, cy + 10)
+            g.translate(kx, ky)
             g.rotate(E.keyAngle(pose))
             g.fillStyle = lit ? C.brass : '#7a6f4a'
             if (lit) { g.shadowColor = C.brass; g.shadowBlur = 10 }
