@@ -1,7 +1,8 @@
-// BLOB BATTLE — look, generated at runtime. The cabinet's identity: glossy
-// enamel orbs with a specular dot, a midnight-indigo stage with a dithered
-// glow, chrome well walls, and a chunky 3x5 house font. Nothing here is
-// borrowed from another title's art.js.
+// BLOB BATTLE — look, generated at runtime. The cabinet's identity: banded
+// enamel orbs with a chunky pixel specular (ART.md: hard bands, not
+// airbrush), a midnight-indigo stage with a dithered glow, chrome well walls,
+// and a chunky 3x5 house font. Nothing here is borrowed from another title's
+// art.js.
 
 const W = 368, H = 240
 export const CANVAS = { W, H }
@@ -30,40 +31,87 @@ export const ORB_COLORS = {
 
 const cache = new Map()
 
+// ---- pixel shade ladder ------------------------------------------------------
+// ART.md bar 1: the 1991 cabinet shades every sphere in hard bands, not
+// airbrush. Each orb is built on an N×N art-pixel grid — a 5-tone ladder from
+// ORB_COLORS, a Lambert term dithered with a 2×2 Bayer matrix at the band
+// edges, a hard dark rim, a chunky specular — then upscaled nearest-neighbour.
+const BAYER = [[0, 2], [3, 1]]
+
+function hexRgb(h) {
+    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+}
+
+function mixHex(a, b, t) {
+    const A = hexRgb(a)
+    const B = hexRgb(b)
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('')
+}
+
+// five tones, light → dark, from the orb's three anchor colours
+function shadeLadder(p) {
+    return [mixHex(p.hi, '#ffffff', 0.45), p.hi, p.mid, mixHex(p.mid, '#000000', 0.3), p.lo]
+}
+
+// paint one sphere on the N×N art grid at (ox, oy): hard round silhouette,
+// light from the top-left, Bayer dither at the band edges, dark rim, spec
+function paintOrb(g, N, ox, oy, ladder, specColor) {
+    const R = (N - 1) / 2
+    for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+            const nx = (x - R) / R
+            const ny = (y - R) / R
+            const d2 = nx * nx + ny * ny
+            if (d2 > 1.02) continue
+            const nz = Math.sqrt(Math.max(0, 1 - d2))
+            const lam = nx * -0.48 + ny * -0.6 + nz * 0.64
+            const dither = BAYER[x & 1][y & 1] / 4 - 0.375
+            const t = Math.min(0.999, Math.max(0, lam + dither * 0.22))
+            let band = Math.floor(t * ladder.length)
+            if (d2 > 0.78) band = ladder.length - 1 // hard dark rim
+            g.fillStyle = ladder[band]
+            g.fillRect(ox + x, oy + y, 1, 1)
+        }
+    }
+    // chunky specular: 2×2 block (+1 px tail) on the art grid, 1×1 on previews
+    const s = N >= 12 ? 2 : 1
+    const sx = ox + Math.round(N * 0.3)
+    const sy = oy + Math.round(N * 0.26)
+    g.fillStyle = specColor
+    g.fillRect(sx, sy, s, s)
+    if (N >= 12) g.fillRect(sx + s, sy + s, 1, 1)
+}
+
 export function orbSprite(size) {
     const key = 'orb' + size
     if (cache.has(key)) return cache.get(key)
     const out = {}
+    const N = size >= 16 ? 16 : size
     for (const id of [1, 2, 3, 4, 5]) {
         const c = document.createElement('canvas')
         c.width = size
         c.height = size
         const g = c.getContext('2d')
-        const p = ORB_COLORS[id]
-        const r = size / 2
-        const grd = g.createRadialGradient(r * 0.68, r * 0.6, size * 0.1, r, r, r * 1.05)
-        grd.addColorStop(0, p.hi)
-        grd.addColorStop(0.45, p.mid)
-        grd.addColorStop(1, p.lo)
-        g.fillStyle = grd
-        g.beginPath()
-        g.arc(r, r, r - 0.5, 0, Math.PI * 2)
-        g.fill()
-        g.strokeStyle = 'rgba(0,0,0,0.55)'
-        g.stroke()
-        // specular dot — the enamel shine that makes these read as orbs
-        g.fillStyle = 'rgba(255,255,255,0.85)'
-        g.beginPath()
-        g.arc(size * 0.32, size * 0.3, Math.max(1, size * 0.12), 0, Math.PI * 2)
-        g.fill()
+        g.imageSmoothingEnabled = false
+        const art = document.createElement('canvas')
+        art.width = N
+        art.height = N
+        const ag = art.getContext('2d')
+        paintOrb(ag, N, 0, 0, shadeLadder(ORB_COLORS[id]), mixHex(ORB_COLORS[id].hi, '#ffffff', 0.6))
         if (id === 5) {
             // garbage: riveted slab — a flat dark band with two bolts
-            g.fillStyle = 'rgba(0,0,0,0.35)'
-            g.fillRect(2, size * 0.62, size - 4, 2)
-            g.fillStyle = 'rgba(255,255,255,0.25)'
-            g.fillRect(3, 3, 2, 2)
-            g.fillRect(size - 5, 3, 2, 2)
+            ag.fillStyle = 'rgba(0,0,0,0.35)'
+            ag.fillRect(2, Math.round(N * 0.62), N - 4, 2)
+            ag.fillStyle = 'rgba(255,255,255,0.25)'
+            if (N >= 12) {
+                ag.fillRect(3, 3, 2, 2)
+                ag.fillRect(N - 5, 3, 2, 2)
+            } else {
+                ag.fillRect(1, 1, 1, 1)
+                ag.fillRect(N - 2, 1, 1, 1)
+            }
         }
+        g.drawImage(art, 0, 0, N, N, 0, 0, size, size)
         out[id] = c
     }
     cache.set(key, out)
@@ -81,40 +129,37 @@ export function championOrb(size) {
     c.width = size
     c.height = h
     const g = c.getContext('2d')
+    g.imageSmoothingEnabled = false
     const cx = size / 2
     const r = size / 2
     const cy = h - r // orb sits at the bottom, crown above
-    const grd = g.createRadialGradient(cx - r * 0.32, cy - r * 0.3, size * 0.08, cx, cy, r * 1.04)
-    grd.addColorStop(0, '#fff3c8')
-    grd.addColorStop(0.45, PALETTE.gold)
-    grd.addColorStop(1, '#7a4e05')
-    g.fillStyle = grd
-    g.beginPath()
-    g.arc(cx, cy, r - 0.5, 0, Math.PI * 2)
-    g.fill()
-    g.strokeStyle = 'rgba(0,0,0,0.5)'
-    g.lineWidth = 1
-    g.stroke()
-    // specular dot
-    g.fillStyle = 'rgba(255,255,255,0.9)'
-    g.beginPath()
-    g.arc(size * 0.34, cy - r * 0.35, Math.max(1, size * 0.12), 0, Math.PI * 2)
-    g.fill()
-    // crown: a gold band + three points with bright tips, resting on the orb
-    const baseY = cy - r + 1
+    // same pixel shade ladder as the orbs, gold-toned
+    const N = 16
+    const ladder = [mixHex('#fff3c8', '#ffffff', 0.4), '#fff3c8', PALETTE.gold, mixHex(PALETTE.gold, '#000000', 0.3), '#7a4e05']
+    const art = document.createElement('canvas')
+    art.width = N
+    art.height = N
+    paintOrb(art.getContext('2d'), N, 0, 0, ladder, '#ffffff')
+    g.drawImage(art, 0, 0, N, N, cx - r, cy - r, size, size)
+    // crown: a gold band + three stair-stepped points with bright tips, all
+    // fillRects so the crown keeps the same pixel language as the orb
+    const baseY = Math.round(cy - r + 1)
     const cw = r * 1.5
+    const bx = Math.round(cx - cw / 2)
     g.fillStyle = PALETTE.gold
-    g.fillRect(cx - cw / 2, baseY - 3, cw, 3)
+    g.fillRect(bx, baseY - 3, Math.round(cw), 3)
+    const ph = Math.max(3, Math.round(size * 0.22))
+    const steps = 3
+    const stepH = Math.ceil(ph / steps)
     for (const dx of [-cw / 2, 0, cw / 2]) {
-        g.beginPath()
-        g.moveTo(cx + dx - r * 0.3, baseY - 2)
-        g.lineTo(cx + dx, baseY - size * 0.22)
-        g.lineTo(cx + dx + r * 0.3, baseY - 2)
-        g.closePath()
-        g.fill()
+        for (let s = 0; s < steps; s++) {
+            const ww = Math.max(2, Math.round(r * 0.6 * (1 - s / steps)))
+            g.fillRect(Math.round(cx + dx - ww / 2), baseY - 2 - (steps - s) * stepH, ww, stepH)
+        }
+        g.fillStyle = '#ffffff'
+        g.fillRect(Math.round(cx + dx) - 1, baseY - 2 - ph, 2, 2)
+        g.fillStyle = PALETTE.gold
     }
-    g.fillStyle = '#ffffff'
-    for (const dx of [-cw / 2, 0, cw / 2]) g.fillRect(cx + dx - 1, baseY - size * 0.22, 2, 2)
     cache.set(key, c)
     return c
 }
