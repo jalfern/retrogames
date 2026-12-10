@@ -37,6 +37,7 @@
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
     "xmas-santacheck": "node scripts/xmas-santacheck.mjs",
     "xmaspresentscheck": "node scripts/xmaspresentscheck.mjs",
+    "xmastreatscheck": "node scripts/xmastreatscheck.mjs",
     "citywalkflashcheck": "node scripts/citywalkflashcheck.mjs",
     "citywalkinlingcheck": "node scripts/citywalkinlingcheck.mjs",
     "orrerycheck": "node scripts/orrerycheck.mjs",

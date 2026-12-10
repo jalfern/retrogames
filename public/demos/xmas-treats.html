@@ -12,6 +12,7 @@
     z-index:4; font:10px/1.7 Georgia, serif; letter-spacing:.22em; text-transform:uppercase;
     color:#f3e9d2; background:rgba(20,24,44,.55); border:1px solid rgba(243,233,210,.3);
     border-radius:999px; padding:8px 16px; pointer-events:none; transition:opacity 1.2s; white-space:nowrap;
+    box-sizing:border-box; /* credits.js reserves the tag's column by max-width (#1078) */
   }
   #hud.gone { opacity:0; }
   @media (max-width: 640px) { #hud { font-size: 9px; letter-spacing:.14em; } }
@@ -19,7 +20,7 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div id="hud">tap an ornament · tap a treat</div>
+<div id="hud">tap a bauble · tap a treat</div>
 <script>
 (() => {
   const canvas = document.getElementById('scene');
@@ -1093,6 +1094,8 @@
     tapOrnament: (i) => { unlockAudio(); if (L.hooks[i] && !tapState.tapped.has(i)) tapOrnament(i); },
     tapCookie: (i) => { unlockAudio(); if (cookieSprites[i]) tapCookie(i); },
     setDrag: (tx, ty) => { drag.tx = tx; drag.ty = ty; },
+    holdDrag: (tx, ty) => { tap.down = true; drag.tx = tx; drag.ty = ty; },
+    releaseDrag: () => { tap.down = false; },
     setWind: (w) => { wind = w; },
     mute: (m) => { muted = !!m; },
     reset: () => {
