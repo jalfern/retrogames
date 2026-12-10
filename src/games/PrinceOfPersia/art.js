@@ -906,13 +906,14 @@ function palaceWall(ctx, c0, decos, tick) {
 // hash-pinned, no flicker. Render only; the sim never sees it.
 function dungeonWall(ctx, c0) {
     const BH = T / 2
+    const baseY = GROUND * T - 2
     // A directional key wash across the whole wall — a lit top-left corner
     // falling into shade at the lower-right, the same lean the palace has —
     // so the dungeon is a plane the torches and moon pools fall ON, never one
     // flat dark field. Cheap: one gradient.
     const key = ctx.createLinearGradient(0, 0, RW * T, VH)
-    key.addColorStop(0, 'rgba(255,236,204,0.11)')
-    key.addColorStop(0.45, 'rgba(255,236,204,0.04)')
+    key.addColorStop(0, 'rgba(255,236,204,0.13)')
+    key.addColorStop(0.45, 'rgba(255,236,204,0.05)')
     key.addColorStop(1, 'rgba(10,10,26,0.20)')
     ctx.fillStyle = key
     ctx.fillRect(c0 * T - 1, 0, RW * T + 2, VH)
@@ -934,6 +935,14 @@ function dungeonWall(ctx, c0) {
             const dr = tone < 0.2 ? -6 : tone < 0.45 ? -3 : tone < 0.72 ? 2 : 5
             ctx.fillStyle = `rgba(${(46 + j * 5 + dr) | 0},${(45 + j2 * 4 + dr * 0.8 | 0)},${(82 + j * 7 + dr * 1.2 | 0)},0.58)`
             ctx.fillRect(x, y, T - 1, BH - 1)
+            // cut-stone internal shade: a lit bed lip under the top joint falling
+            // into a shadow band above the bottom joint — two steps, not a
+            // gradient, so each course reads as a cut block catching the key
+            // light even where the brick's own tone whisper is sub-visible (#6037)
+            ctx.fillStyle = 'rgba(236,232,244,0.10)'
+            ctx.fillRect(x + 1, y + 1, T - 2, 1)
+            ctx.fillStyle = 'rgba(6,6,18,0.16)'
+            ctx.fillRect(x + 1, y + BH - 4, T - 2, 3)
             // a hair of key along each bed joint so the coursing reads even unlit;
             // the joints themselves stay the darkest thing on the wall
             ctx.fillStyle = 'rgba(190,190,220,0.10)'
@@ -963,11 +972,27 @@ function dungeonWall(ctx, c0) {
             }
         }
     }
+    // mid-scale weathering: seeded damp blooms and mineral patches span several
+    // bricks, so the plane carries variation the eye reads at a glance — the
+    // per-brick whisper (#5629) stays quiet but the wall is no longer one tone
+    // field. Per-room deterministic (c0-seeded), under the foot-course so the
+    // grounded seam stays crisp (#6037).
+    for (let i = 0; i < 4; i++) {
+        const s = c0 * 97 + i * 31 + 7
+        const bx = c0 * T + 8 + ((hash(s) * (RW * T - 16)) | 0)
+        const by = 26 + ((hash(s + 1) * (baseY - 70)) | 0)
+        const br = 18 + ((hash(s + 2) * 22) | 0)
+        const damp = hash(s + 3) > 0.35
+        const bloom = ctx.createRadialGradient(bx, by, 2, bx, by, br)
+        bloom.addColorStop(0, damp ? 'rgba(6,8,20,0.16)' : 'rgba(196,200,220,0.06)')
+        bloom.addColorStop(1, 'rgba(6,8,20,0)')
+        ctx.fillStyle = bloom
+        ctx.fillRect(bx - br, by - br, br * 2, br * 2)
+    }
     // a lit foot-course at the wall's base, where it meets the floor row: a
     // pale lip along the top, a dark band below, and a per-course stagger —
     // the wall stands on something and reads grounded instead of floating
     // over the pit. Drawn tightly under the ground row's own top edge.
-    const baseY = GROUND * T - 2
     // damp rise / contact shade where the wall meets the floor: a soft dark
     // gradient creeping up from the foot-course, so the junction reads as a
     // shadowed seam the floor stands against, not a hard butt line
