@@ -218,5 +218,65 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         `seamA=${sky.seamA.distinct} seamB=${sky.seamB.distinct}`)
 }
 
+{
+    // #6102 art pass — the ground field was flat orange with two tick marks:
+    // the one surface in the frame without tile grammar (ART.md bar #3 names
+    // ground grain). Now: 2 px light lip, 1 px dark foot + right seam (the
+    // courses read like SOLID/BRICK), and a deterministic speckle grain in
+    // the interior. Probe the live canvas in play at the surface course
+    // (logical rows 208..239): the lip row is pure light, the row under it
+    // carries the course seam, the interior block carries light AND dark
+    // grains (the flat field had zero light px below its lip), and the foot
+    // row is pure dark. Rows are clear of decor: bushes/hills sit above 208,
+    // pipes start past column 16 at view 0.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    const gnd = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        // The backing store is at device scale (~3x logical), so a logical row
+        // spans ~3 device rows and any row touching a band edge reads as a
+        // blend. Sample at band CENTRES: one device row fully inside the
+        // logical row, exact palette colors.
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const scan = (ly0, ly1) => {
+            const y = cy(ly0)
+            const h = Math.max(1, cy(ly1) - y)
+            const d = g.getImageData(0, y, W, h).data
+            const counts = new Map()
+            for (let i = 0; i < d.length; i += 4) {
+                const k = `${d[i]},${d[i + 1]},${d[i + 2]}`
+                counts.set(k, (counts.get(k) || 0) + 1)
+            }
+            let mode = '', best = 0
+            for (const [k, n] of counts) if (n > best) { best = n; mode = k }
+            return { mode, distinct: counts.size, counts }
+        }
+        const LIGHT = '232,144,88', DARK = '136,64,10', BASE = '200,76,12'
+        const lip = scan(209, 209), seam = scan(210, 210), inner = scan(211, 221), foot = scan(223, 223)
+        const n = (s, c) => s.counts.get(c) || 0
+        return {
+            lip: { mode: lip.mode, distinct: lip.distinct },
+            seam: { mode: seam.mode, dark: n(seam, DARK) },
+            inner: { light: n(inner, LIGHT), dark: n(inner, DARK), distinct: inner.distinct },
+            foot: { mode: foot.mode, distinct: foot.distinct },
+        }
+    })
+    r.check('#6102 ground: 2 px light lip over soil (row 209 pure light)',
+        gnd.lip.mode === '232,144,88' && gnd.lip.distinct === 1,
+        `mode=${gnd.lip.mode} distinct=${gnd.lip.distinct}`)
+    r.check('#6102 ground: course seam starts under the lip (row 210 base + dark seam px)',
+        gnd.seam.mode === '200,76,12' && gnd.seam.dark >= 8,
+        `mode=${gnd.seam.mode} dark=${gnd.seam.dark}`)
+    r.check('#6102 ground grain: interior soil block carries light and dark speckle (flat field: zero light)',
+        gnd.inner.light >= 20 && gnd.inner.dark >= 20,
+        `light=${gnd.inner.light} dark=${gnd.inner.dark} distinct=${gnd.inner.distinct}`)
+    r.check('#6102 ground courses: 1 px dark foot seals the course (row 223 pure dark)',
+        gnd.foot.mode === '136,64,10' && gnd.foot.distinct === 1,
+        `mode=${gnd.foot.mode} distinct=${gnd.foot.distinct}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
