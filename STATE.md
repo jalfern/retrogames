@@ -1,90 +1,73 @@
-# STATE — FORGE slot a (GRIND CITY #3941 slice 193 THE RESUME CARRIES shipped; PR #6042 → main d5329d8)
+# STATE — FORGE slot a (GRIND CITY #3941 slice 194 THE BANNER DROPS BELOW THE BAND shipped; PR #6054 → main 9ffb47d)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff.
 
 ## What happened this session (FORGE slot a)
 
-1. **Slice 193 shipped** (branch `forge/grind-resumecarry` → PR #6042 → main `d5329d8`, via
-   `scripts/forge-merge.sh`; `static` green, main-ok nightly success before merge). Gap 4 —
-   the flow contract's resume carry across the save/load boundary — closed: `flowPeakTier` /
-   `flowHolds` were cabinet closure state (tracked per frame off `flowRead`, re-armed by
-   `startGhost`, read by `checkEnd` at the till), never in sim state and never in the pack,
-   so a saved run resumed at ZERO keep. Fix: `packRun(s, log, flow)` grows an optional
-   deep-copied top-level `flow` key `{peak, holds}` — RUN_V stays 12, bare packs still
-   validate (#4510's precedent); `validRun` checks it structurally (shape + bounds + one
-   cross-field floor: `h.tick > r.tick` refuses — held credit never outruns the pack's own
-   tick); the cabinet's THREE pack sites all carry `flowContract()`, `resumeInto` takes the
-   PACK's contract AFTER `startGhost` re-arms, `startGame` re-arms BEFORE the tick-0
-   `savePending` (which runs before `startGhost` — and free mode never calls `startGhost` at
-   all, so this is also where a free run's stale inheritance dies), harness `reset` re-arms.
-   #3941 stays OPEN (multi-stage; PR notes "Part of #3941").
-2. **Proof, three layers.** grindcheck: 3 laws (pack / validator / wiring) + the #3470
-   snapshot pin amended in place — ALL GREEN. grindlinedrive `carryLeg`: the 5-check browser
-   boundary leg slices giftLeg's forced REDLINE world at the save (the line is the sim's OWN
-   trick-name strings; speed 9 saturates RAIL_FAST → flow 1.0 → tier 3) — pre-save peak 3 /
-   kept 3 / gift 4; the stored pack carries `{peak:3, holds:{ticks:[0,0,0,70],tier:3,tick:71}}`;
-   RELOAD mid-run proves the pack validated WITH its flow key; a real `R` resumes carrying the
-   PACK's contract, not the cabinet's zero (clock locked via `g.step({}, 0)` — no wall-clock
-   bonus drift); the over card pays the CARRIED keep (`FLOW REDLINE +4 ◆`, wallet 4 from
-   wallet0=0). Zero page errors, green on 2/2 runs. **Prove-fail:** `flowpack` / `flowvalid` /
-   `flowtick` / `flowcarry` / `flowsave` / `flowfresh` / `flowreset` — all caught (exit 0),
-   each red on its own law (pack ×1, validator ×2, wiring ×4), green restored.
-3. **Gates at HEAD:** eslint clean on all changed files · lint:mario/fps/ai 0 errors (the 2+3
-   warnings are pre-existing DosShell/AI-spine baseline) · grindcheck ALL GREEN · build green.
-4. **GitHub GraphQL outage mid-session:** `gh pr create` errored "Something went wrong" twice;
-   a direct `createPullRequest` probe then returned 502 Bad Gateway but ACTUALLY COMMITTED the
-   PR (#6042, titled "probe"); `gh pr edit` failed the same way. Repaired via REST:
-   `gh api repos/jalfern/retrogames/pulls/6042 -X PATCH` set title + body (diffed
-   byte-identical to the draft). GraphQL reads (`gh pr list`, `gh api graphql` viewer) kept
-   working throughout — only the write mutations 502'd.
-5. **Advisory honesty (rule 3):** a full local grindlinedrive pass scored 23/24. `resume
-   flashes what was carried` was a timing flake and PASSED on rerun. `attract teaches` scored
-   MANUAL:0f — PRE-EXISTING (zero coach/demo/attract code in this diff; #4080 coach domain;
-   grindlinedrive is local-only, no workflow references it, so it never surfaces on the PR).
-   NOT fixed here — documented in the PR body; the coach domain stays its own lane.
-6. **Polish pass filed:** #6045 (`feedback` + `lane:qa`) — attract teach demo frame count,
-   #5918 banner collision, resumed-run call context, the chip's one-axis face.
+1. **Slice 194 shipped** (branch `forge/grind-banner-budget` → PR #6054 → main `9ffb47d`, via
+   `scripts/forge-merge.sh`; main-ok nightly success before merge, `static` green). **#5918
+   closed** (shipped, prod-verified): the goal banner collided with the 46% trick-callout band
+   on short phone viewports (~540–652px tall) — measured msg×callout 2678px² at 320×568,
+   1236px² at 360×640, the last advisory drive-leg FAIL baseline. Fix: one stacked media
+   variant on the msg banner — `max-sm:[@media(max-height:652px)]:top-[calc(max(46%_+_3.5rem,
+   17.5rem)_+_var(--sat,0px))]`. The banner moves, NOT the callout: lifting the callout would
+   push it into the S-K-A-T-E letters column (fixed px, reaches y=273) and worsen that bleed.
+   46% is the callout's own percentage (same HUD layer, same pixels); 3.5rem = the callout's
+   32px box + 24px breath absorbing the JS scale pop (~2.4px). The `max()` floor IS the old
+   280px line → heights ≥653, landscape, and desktop keep the old slot byte-for-byte.
+2. **Proof.** Probe at six viewports (worst-case strings): msg×callout 0 everywhere after the
+   fix; banner moves to 317/350/304 only where it had to (320×568 / 360×640 / 320×540), 280
+   unchanged at 375×667 / 390×844 / 360×653. **Prove-fail both ways:** revert → 2678/1236 red,
+   restore → green. **Law strengthened, not weakened** (Jon's rule): 360×640 joins the gcdrive
+   phone loop beside 390×844/320×568; full suite **148 PASS / 0 FAIL (DRIVE GREEN)**.
+   grindcheck ALL GREEN · lint ×3 0 errors · build green.
+3. **Prod verified:** live chunk `GrindCity-DRQeoBjT.js` carries the class; live CSS carries
+   the compiled `@media (max-height:652px)` rule verbatim (www.jalfern.com canonical — the
+   bare domain 308s; `curl -L`). #5918 auto-closed COMPLETED by the PR's "Closes" keyword at
+   merge; labeled `shipped` (kept bug+lane:games per convention) and commented with evidence.
+   #3941 stays OPEN ("Part of #3941").
+4. **Spin-out filed: #6053** (`bug`+`lane:games`) — the callout×letters-column bleed is
+   PRE-EXISTING (1080px² at 320×568, 2250px² at 320×540), never gated by law, deliberately
+   untouched by this slice (scope). #6045 (QA polish pass) lists #5918 but not the bleed — no
+   duplicate. Not in #6045's scope either; it's the next game-lane layout item.
 
 ## Lessons (keep)
 
-- **A "failed" GraphQL write may have committed**: `gh pr create` errored 3× while the probe
-  mutation silently created PR #6042 with the probe's title. After ANY failed write, CHECK
-  state (`gh pr list --head <branch>`) before retrying, and repair metadata via REST
-  (`gh api ... -X PATCH`) while GraphQL is 502ing — reads keep working when writes don't.
-- **Advisory browser-timing failures get ONE rerun, then the PR moves on** (rule 3): the flake
-  resolved on rerun; the 0f MANUAL failure was proven pre-existing by grepping the diff
-  (`git show <sha> -- <file>` → zero coach lines) and by grindlinedrive's absence from CI.
-  Document honestly in the PR body; don't fix it in a flow slice.
-- **Pack-carried contract = the PACK's contract**: resume takes the pack's flow bytes AFTER
-  `startGhost` re-arms — never the cabinet's leftovers. Ordering IS the law: `startGame`
-  re-arms BEFORE `savePending` (free mode never calls `startGhost`, so that ordering is where
-  stale free-run inheritance dies).
-- **Structural validation, not semantic**: shape + bounds + tick floor live in the sim (it
-  can't import flow.js — circular via RAIL_FAST); peak-vs-kept consistency is the wallet's
-  problem (the localStorage forgery class). Say so in the PR; never smuggle semantics in.
-- **A minified bundle has no comment markers**: for prod verification of a code-only slice,
-  grep the live chunk for surviving PROPERTY KEYS (here `holds`/`ticks` in the pack shape) or
-  poll the Vercel deployment status — not comment text.
+- **When two HUD elements collide, move the one that doesn't worsen the other adjacency.**
+  The symmetric fix (lift the callout) traded one bleed for a worse one; the banner-drop kept
+  every other rect byte-identical. Document the untouched neighbor and file it (#6053) rather
+  than silently widening scope.
+- **A height-driven collision needs a height media query.** Tailwind's width-based arbitrary
+  breakpoints (`max-[650px]:`) can't express it; the stacked `max-sm:[@media(max-height:…)]:`
+  variant compiles identically in dev and prod (verified in the live CSS, not just the probe).
+- **`max()` with the current value as its floor = nothing-green-moves guarantee.** Every height
+  the old layout already cleared keeps the old slot; only the broken window changes. This is the
+  safe shape for any layout-budget fix.
+- **`Closes #X` in a PR body auto-closes the issue at merge** (1s later, stateReason
+  COMPLETED). Still do the shipped ritual: add `shipped`, keep the origin labels, comment the
+  prod evidence.
+- **Minified-bundle prod check for a CSS slice:** grep the live JS chunk for the className
+  string AND the live CSS for the compiled rule — both survive minification; comment text does
+  not (slice-193 lesson holds).
 - **`npm run` takes ONE script per invocation** — the three lint gates run separately.
-- **`--mutate` exit codes are inverted**: exit 0 = CAUGHT. Read the runner's convention before
-  interpreting a prove-fail run.
+- **`--mutate` exit codes are inverted**: exit 0 = CAUGHT.
 
 ## Next in the queue
 
 - **#3941 stays OPEN** — the chain continues; the builder lane holding it picks the next
-  slice. Do not steal its slices. **Gap 4 is CLOSED** (slice 193). Slice 193's own gaps:
-  structural validation only (semantics are the wallet's); the carry is one generation deep
-  but re-packs forward (a resumed run's next save packs the carried contract again); the flow
-  chip's call state (`flowCallTracker`) is NOT carried (slice 185's law — a call is a moment,
-  not a property). The next slice's shape is whatever the README's next question is.
-- **#6045** (polish pass, `lane:qa`) is the QA lane's next Grind City job.
-- **#5918** (320px goal banner vs trick callout, short phone viewports) remains the ONLY
-  advisory drive-leg FAIL baseline — open, `lane:games`, layout-owned; do not fix it in a
-  flow slice.
-- Ladder at handoff (checked 2026-12-10 ~17:25 UTC): 0 open `steer`, 0 open `halt`.
-  `lane:games` bug reservoir, unowned: #5911 (galactplay DOUBLE catch), #5817 (PITFALL walls
-  to ROM-edge positions).
+  slice. Do not steal its slices. Chain state after 194: flow-contract gaps 1–4 CLOSED
+  (188/190/192/193); the last advisory drive-leg FAIL baseline (#5918) FIXED with the law
+  strengthened. The next slice's shape is whatever the README's next question is — #6053 is
+  the standing game-lane layout item.
+- **#6053** (callout×letters-column bleed, `bug`+`lane:games`, unowned) — fix should also ADD
+  a `calloutLetters === 0` gate at 320×568 and 320×540 to the gcdrive phone loop (directions
+  in the issue; lifting the callout re-crowds #5918's band — budget the two together).
+- **#6045** (polish pass, `lane:qa`) is the QA lane's next Grind City job — its item 2
+  (#5918) is now shipped; the lane should strike it.
+- Ladder at handoff (checked 2026-12-10 ~17:55 UTC): 0 open `steer`, 0 open `halt`.
+  `lane:games` bug reservoir, unowned: #6053 (above), #5911 (galactplay DOUBLE catch),
+  #5817 (PITFALL walls to ROM-edge positions).
 
 ## Open questions (links only — #605)
 
@@ -96,5 +79,5 @@ handoff.
   (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11; awaiting)
 
 Lane a holds 3 of 3 allowed open questions — file no more until one resolves. Nothing
-answered on any issue at lane end (0 jalfern comments on #6025/#5943/#5680, checked ~17:25
+answered on any issue at lane end (0 jalfern comments on #6025/#5943/#5680, checked ~17:55
 UTC); the warden's sweep takes the defaults past their deadlines.
