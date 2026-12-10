@@ -961,10 +961,67 @@ const CentipedeGame = () => {
             ctx.fillStyle = lit;  ctx.fillRect(x + 4, y + 7, 2, 1)   // lit corner
         }
 
+        // art(#5928): the garden gets its ground — a render-only backdrop.
+        // The arcade's black is a backdrop, not a texture budget (ART.md #3):
+        // a near-black vertical gradient, a seeded static spore dither, dim
+        // stalk silhouettes for mid-depth and an earth-and-grass strip under
+        // the zapper's pad, so the caps read as planted in a garden instead of
+        // floating in a void. Seeded PRNG, built once per size into an
+        // offscreen canvas at device resolution (crisp 1px at any dpr) — pure
+        // render: field, hitboxes, pace and the marquee are untouched.
+        const bgCache = { key: '', canvas: null }
+        const buildBackdrop = (w, h, dpr) => {
+            const cv = document.createElement('canvas')
+            cv.width = Math.max(1, Math.round(w * dpr))
+            cv.height = Math.max(1, Math.round(h * dpr))
+            const g = cv.getContext('2d')
+            g.setTransform(dpr, 0, 0, dpr, 0, 0)
+            const grad = g.createLinearGradient(0, 0, 0, h)
+            grad.addColorStop(0, '#000000')
+            grad.addColorStop(0.6, '#03060a')
+            grad.addColorStop(1, '#08110d')
+            g.fillStyle = grad
+            g.fillRect(0, 0, w, h)
+            let seed = 987654321
+            const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+            const groundH = Math.max(16, Math.round(h * 0.05))
+            // static spore dither — sparse and dim, kept above the ground line
+            const specks = Math.round((w * h) / 700)
+            for (let i = 0; i < specks; i++) {
+                const x = Math.floor(rnd() * w)
+                const y = Math.floor(rnd() * (h - groundH - 6))
+                g.fillStyle = `rgba(126, 216, 192, ${(0.05 + rnd() * 0.08).toFixed(3)})`
+                g.fillRect(x, y, 1, 1)
+            }
+            // a few dim stalk silhouettes for mid-depth between void and ground
+            for (let i = 0; i < Math.round(w / 22); i++) {
+                const x = Math.floor(rnd() * w)
+                const top = h - groundH - 6 - Math.floor(rnd() * h * 0.18)
+                g.fillStyle = `rgba(56, 122, 94, ${(0.16 + rnd() * 0.12).toFixed(3)})`
+                g.fillRect(x, top, 1, h - groundH - top)
+            }
+            // earth strip, grass tufts poking over the horizon, hairline edge
+            g.fillStyle = '#0d1b10'
+            g.fillRect(0, h - groundH, w, groundH)
+            g.fillStyle = '#17351e'
+            for (let x = 0; x < w; x += 2) {
+                const th = 2 + Math.floor(rnd() * 3)
+                g.fillRect(x, h - groundH - th, 1, th)
+            }
+            g.fillStyle = 'rgba(96, 190, 156, 0.32)'
+            g.fillRect(0, h - groundH - 1, w, 1)
+            return cv
+        }
+
         const draw = () => {
-            // Bg
-            ctx.fillStyle = 'black'
-            ctx.fillRect(0, 0, state.width, state.height)
+            // Bg — #5928: the garden's ground, not a void (render-only)
+            const dpr = window.devicePixelRatio || 1
+            const bgKey = `${state.width}x${state.height}x${dpr}`
+            if (bgCache.key !== bgKey) {
+                bgCache.key = bgKey
+                bgCache.canvas = buildBackdrop(state.width, state.height, dpr)
+            }
+            ctx.drawImage(bgCache.canvas, 0, 0, state.width, state.height)
 
             // Mushrooms — colourful toadstools (was flat white squares); red
             // caps are the scorpion's venom (#3604).
