@@ -2046,6 +2046,62 @@ if (!NODE_ONLY) {
         rep.check('BRAG-CUT: any key cuts the reel back to attract and clears it',
             bragCut.mode === 'attract' && bragCut.s === null, JSON.stringify(bragCut))
 
+        // SEAT (#6050): a belt-seated piece carries a seeded contact shadow —
+        // a 1px near-black contact row at its footprint (rgba(0,0,0,.70):
+        // channel sums ≈46 over the lit tread's ≈155). Measured, can-fail:
+        // pre-#6050 the contact row is LIT end-to-end (min sum 155, 0 dark
+        // px); the belt's own seam band two CSS rows lower goes dark even
+        // without the fix (49 px), so the law samples EXACTLY the two device
+        // rows of the contact row and no more. Heights and widths written
+        // INLINE (the sprite's own KINDS shapes) so the gate checks the paint
+        // against the sim's cargo, not against itself.
+        // LAST in the browser section on purpose: it resets the world, and the
+        // laws above it carry state forward (a mid-section reset flipped the
+        // BRAG/REC family by changing what the next take banked).
+        // PLAY screen, not attract: paintAttract dims the whole world
+        // rgba(8,10,16,0.62), which would drag the pre-#6050 tread rows
+        // under the dark threshold and fake the law green. BRAG-CUT above
+        // left the reel on attract, so a real Space clocks back in (the
+        // launch law's own move; a synthesized hook press can be swallowed).
+        await page.keyboard.press('Space')
+        await page.waitForTimeout(120)
+        const seat = await page.evaluate(async () => {
+            const g = window.__game
+            g.reset(7, 1)
+            const H = { crate: 14, can: 16, barrel: 15, bottle: 18, coil: 12, scrap: 13 }
+            const W = { crate: 15, can: 12, barrel: 15, bottle: 9, coil: 16, scrap: 14 }
+            // Sample EARLY: an idle arm misses every piece, three misses fire
+            // the shift and clear the belt — the first wave seats a piece
+            // around tick ~330-400, long before the firing (tick ~700+).
+            // x kept mid-belt: the wave marquee lives at the mouth, the end
+            // machinery and rollers past BELT_END.
+            const seated = () => window.__pickrushTest.sim().items
+                .find((i2) => i2.onBelt && i2.carriedBy === -1 && i2.x > 70 && i2.x < 380)
+            for (let t = 0; t < 10; t++) {
+                g.step({}, 60) // single pad: contract holds it n=60 ticks (an ARRAY pad steps ONE tick, n ignored — gameContract.js #494)
+                if (seated()) break
+            }
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))
+            // re-read AFTER the paint frame: the live loop keeps riding the
+            // piece, so the window is widened ±10 world px to cover the drift
+            // between this read and the frame that painted (pre-#6050 those
+            // rows hold no dark pixel anywhere on the tread, can-fail holds).
+            const it = seated()
+            if (!it) return { n: -1, why: 'no belt-seated piece within 600 ticks' }
+            const c = window.__pickrushTest.canvas()
+            const x0 = Math.max(0, Math.round(Math.round(it.x) - W[it.kind] / 2 - 10) * 2)
+            const y0 = Math.round((Math.round(it.y) + H[it.kind] / 2) * 2)
+            const wpx = Math.min((W[it.kind] + 20) * 2, c.width - x0)
+            const d = c.getContext('2d').getImageData(x0, y0, wpx, 2).data // the contact row only: 1 CSS px = 2 device px
+            let n = 0
+            for (let p = 0; p < d.length; p += 4) {
+                if (d[p] + d[p + 1] + d[p + 2] < 80) n++
+            }
+            return { n, kind: it.kind, x: Math.round(it.x) }
+        })
+        rep.check('SEAT: belt-seated pieces carry a seeded contact shadow on the tread (#6050)',
+            seat.n >= 20, JSON.stringify(seat))
+
         rep.check('ZERO page errors', pageErrors === 0, String(pageErrors))
     } finally {
         rep.exit(browser)
