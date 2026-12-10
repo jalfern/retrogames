@@ -476,6 +476,7 @@
     "grindposedrive": "node scripts/grindposedrive.mjs",
     "grindyawdrive": "node scripts/grindyawdrive.mjs",
     "grindarcdrive": "node scripts/grindarcdrive.mjs",
+    "grindbeddrive": "node scripts/grindbeddrive.mjs",
     "grindyawshot": "node scripts/grindyawshot.mjs",
     "grindriderface": "node scripts/grindriderface.mjs",
     "grindposedriveab": "POSEAB=1 node scripts/grindposedrive.mjs",
