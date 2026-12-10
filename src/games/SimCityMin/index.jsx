@@ -29,10 +29,10 @@ const TILE = 28
 const PXW = W * TILE
 const PXH = H * TILE
 
-const TOOLCOLS = ['#9aa0ad', '#ffd23e', '#57c95e', '#4aa3ff', '#d07a3a', '#3fae6b', '#ff5d5d', '#c8b89a']
-const TOOLNAMES = ['ROAD', 'PLANT', 'RES', 'COM', 'IND', 'PARK', 'FIRE', 'DOZE']
-const TOOLTIPS = [CFG.cost.road, CFG.cost.plant, CFG.cost.res, CFG.cost.com, CFG.cost.ind, CFG.cost.park, CFG.cost.fire, CFG.cost.doze]
-const TOOLVALS = [T.ROAD, T.PLANT, T.RES, T.COM, T.IND, T.PARK, T.FIRE, 'doze']
+const TOOLCOLS = ['#9aa0ad', '#ffd23e', '#57c95e', '#4aa3ff', '#d07a3a', '#3fae6b', '#ff5d5d', '#b3905e', '#c8b89a']
+const TOOLNAMES = ['ROAD', 'PLANT', 'RES', 'COM', 'IND', 'PARK', 'FIRE', 'LEVEE', 'DOZE']
+const TOOLTIPS = [CFG.cost.road, CFG.cost.plant, CFG.cost.res, CFG.cost.com, CFG.cost.ind, CFG.cost.park, CFG.cost.fire, CFG.cost.levee, CFG.cost.doze]
+const TOOLVALS = [T.ROAD, T.PLANT, T.RES, T.COM, T.IND, T.PARK, T.FIRE, T.LEVEE, 'doze']
 
 let demos = {}
 const demoRun = (sc) => {
@@ -102,12 +102,19 @@ const SimCityMinGame = () => {
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
             // floods (#6062): one surge can drown several lots in the same
-            // yearTick — one toast, one sweep, a burst per drowned lot
+            // yearTick — one toast, one sweep, a burst per drowned lot.
+            // #6071: a levee's hold shares the surge's toast — a wall the
+            // city never SEES is a wall it never learns to trust. Held lots
+            // report their own events and get an earth burst, not a water one.
             const floods = evts.filter((e) => e.type === 'flood')
-            if (floods.length) {
-                say(floods.length === 1 ? 'FLOOD' : `FLOOD — ${floods.length} LOTS DROWNED`)
+            const held = evts.filter((e) => e.type === 'floodheld')
+            if (floods.length || held.length) {
+                say(floods.length && held.length ? `FLOOD — ${floods.length} DROWNED, ${held.length} HELD`
+                    : floods.length ? (floods.length === 1 ? 'FLOOD' : `FLOOD — ${floods.length} LOTS DROWNED`)
+                    : (held.length === 1 ? 'FLOOD — A LEVEE HELD' : `FLOOD — ${held.length} LOTS HELD`))
                 audioController.playSweep(420, 70, 0.7, 'sine', 0.09)
                 for (const e of floods) burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#6fb7ff')
+                for (const e of held) burst(e.x * TILE + 14, e.y * TILE + 14, 5, '#c9b48a')
             }
             for (const e of evts) {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
@@ -259,6 +266,27 @@ const SimCityMinGame = () => {
                 ctx.fillStyle = '#5e1d1d'; ctx.fillRect(px + 11, py + 17, 6, TILE - 17)
                 ctx.fillStyle = '#ff7d3d'; ctx.fillRect(px + 10, py + 3, 8, 7)
                 ctx.fillStyle = '#ffcf3d'; ctx.fillRect(px + 12, py + 5, 4, 5)
+            } else if (c.t === T.LEVEE) {
+                // #6071 a levee is an earth berm, not a wall: dark packed
+                // earth, a sunlit crest, seeded grain (docs/ART.md #3 — the
+                // same language as the turf), and a wet seam on every side
+                // that faces water, so the river reads as leaning on it.
+                ctx.fillStyle = '#54432e'; ctx.fillRect(px + 2, py + 6, TILE - 4, TILE - 10)
+                ctx.fillStyle = '#8f7448'; ctx.fillRect(px + 2, py + 6, TILE - 4, 3)
+                ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(px + 2, py + 9, 2, TILE - 13)
+                ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 2, py + TILE - 6, TILE - 4, 2)
+                ctx.fillStyle = '#3a2e1e'
+                ctx.fillRect(px + 4 + (tileRand(x, y, 40) % (TILE - 9)), py + 11 + (tileRand(x, y, 41) % 8), 2, 2)
+                ctx.fillRect(px + 6 + (tileRand(x, y, 42) % (TILE - 13)), py + 13 + (tileRand(x, y, 43) % 7), 2, 2)
+                const wet = (dx, dy) => {
+                    const nx = x + dx, ny = y + dy
+                    return nx >= 0 && ny >= 0 && nx < W && ny < H && gs.grid[ny * W + nx].t === T.WATER
+                }
+                ctx.fillStyle = 'rgba(8,26,40,0.55)'
+                if (wet(0, -1)) ctx.fillRect(px + 2, py + 6, TILE - 4, 2)
+                if (wet(0, 1)) ctx.fillRect(px + 2, py + TILE - 8, TILE - 4, 2)
+                if (wet(-1, 0)) ctx.fillRect(px + 2, py + 9, 2, TILE - 13)
+                if (wet(1, 0)) ctx.fillRect(px + TILE - 4, py + 9, 2, TILE - 13)
             } else if (T.RES <= c.t && c.t <= T.IND) {
                 const base = ['#3a5a6b', '#274a5e', '#33465e', '#1e3a4e'][Math.min(3, c.lvl)]
                 ctx.fillStyle = base; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
