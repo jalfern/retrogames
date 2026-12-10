@@ -82,6 +82,12 @@ if (MUT) {
         rainribbon: { file: 'src/games/TidalRush/art.js', from: 'g.scale(0.17, 1)', to: 'g.scale(1, 1)', note: '#5558 rain sprite bakes as a round blob, not a falling needle' },
         // the shallows stop shimmering (#3218) — beach caustics gone.
         causticoff: { file: 'src/games/TidalRush/art.js', from: 'float shoreK = length(vWorld.xz) / 180.0;', to: 'float shoreK = 0.0;', note: 'beach caustics disabled' },
+        // #6016 art pass: the sea is flat plastic again — the ripple gradient
+        // stops tilting the fragment normal and the mid-field loses its chop.
+        chopflat: { file: 'src/games/TidalRush/art.js', from: 'n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);', to: 'n = normalize(n);', note: 'ripple chop gone — the sea reads flat again at play distance' },
+        // #6016 art pass: the whitecap streaks die — mid-field foam falls back
+        // to the tallest summits only.
+        capoff: { file: 'src/games/TidalRush/art.js', from: 'float cap = smoothstep(0.55, 0.90, rH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);', to: 'float cap = 0.0;', note: 'whitecap streaks gone — foam returns to crest summits only' },
         // the flat 360 lands in silence again (#3218) — no whoosh-in.
         trickdry: { file: 'src/games/TidalRush/index.jsx', from: "trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06);", to: 'trick: () => {', note: 'flat-360 landing loses its whoosh-in' },
         // hull 0 is fed the local analog pad instead of its wire bytes (#3220) —
@@ -1200,6 +1206,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('the shallows shimmer: caustics keyed to distance from the bay mouth', artJs.includes('float shoreK = length(vWorld.xz) /') && artJs.includes('pow(csA * csB, 2.5) * shallow'))
     ok('the caustic ring tracks the mesh span (divisor = SIZE/2)', sizeM !== null && artJs.includes(`/ ${Number(sizeM[1]) / 2}.0`))
     ok('storm water swallows the shimmer', artJs.includes('shallow * (1.0 - uStorm * 0.85)'))
+    // #6016 art pass: the sea wears chop. A ripple gradient tilts the fragment
+    // normal (fresnel/sun/glitter read structure) and whitecap streaks ride the
+    // swell faces. Pure render cue — the ridden table is untouched, so the sim
+    // must never hear of it.
+    ok('the sea wears chop: ripple gradient tilts the fragment normal', artJs.includes('n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);') && artJs.includes('float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0)'))
+    ok('whitecap streaks ride rising swell faces', artJs.includes('float cap = smoothstep(0.55, 0.90, rH)') && artJs.includes('foam = clamp(foam + cap, 0.0, 1.0);'))
+    ok('chop is render-only — the sim still rides the table', !/ripK|rgrad|whitecap/i.test(simJs))
     // the flat 360 lands with air in it: sfx.trick carries a whoosh sweep.
     ok('the flat-360 landing carries a whoosh-in', /trick: \(\) => \{ audioController\.playSweep\(/.test(jsx2))
 }
