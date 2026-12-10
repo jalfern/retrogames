@@ -1540,7 +1540,11 @@ try {
     // score must not brush the combo line. Worst-case strings the sim actually renders.
     // #5918: 360×640 joins the loop — the short-phone window (~540–652px tall) where the
     // 46% callout band climbed across the 280px banner line and the two shouts overlapped.
-    for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 360, height: 640 }]) {
+    // #6053: 320×540 joins, and the loop now gates callout×letters too — the callout band
+    // (46% of H) crosses the content-sized letters column (bottom ≈273px) whenever
+    // 0.46·H < 273 (H ≤ 594): measured 1086px² at 320×568, 2245px² at 320×540 with the
+    // worst-case callout string ('ROOF GRIND!') mounted at full opacity.
+    for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 320, height: 540 }, { width: 360, height: 640 }]) {
         const pg = await openGame(browser, { url: `${BASE}/grind-city`, viewport: vp, hook: '__grindTest', touch: true })
         await pg.waitForFunction('window.__game', { timeout: 20000 })
         await pg.evaluate(() => window.__grindTest.start())
@@ -1555,13 +1559,14 @@ try {
             const S = rc(document.querySelector('[class~="bottom-3"]')), CO = rc(document.querySelector('[class~="bottom-[3.75rem]"]'))
             const vw = window.innerWidth
             const ov = (a, b) => (!a || !b) ? 0 : Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y))
-            return { vw, hasMsg: !!M, hasLetters: !!L, msgLetters: ov(M, L), msgCallout: ov(M, C), scoreCombo: ov(S, CO),
+            return { vw, hasMsg: !!M, hasLetters: !!L, msgLetters: ov(M, L), msgCallout: ov(M, C), calloutLetters: ov(C, L), scoreCombo: ov(S, CO),
                 msgOver: M ? Math.max(0, -M.x, M.r - vw) : 1e3, calloutOver: C ? Math.max(0, -C.x, C.r - vw) : 1e3, msgClip: M ? M.sw - M.cw : 1e3 }
         })
-        ok(`phone ${vp.width}px: goal banner clears the S-K-A-T-E checklist`, hud.hasMsg && hud.hasLetters && hud.msgLetters === 0 && hud.msgCallout === 0, `msg×letters=${Math.round(hud.msgLetters)} msg×callout=${Math.round(hud.msgCallout)} msg=${hud.hasMsg} letters=${hud.hasLetters}`)
-        ok(`phone ${vp.width}px: banners stay on-screen`, hud.msgOver === 0 && hud.calloutOver === 0, `msgOverflow=${Math.round(hud.msgOver)} calloutOverflow=${Math.round(hud.calloutOver)}`)
-        ok(`phone ${vp.width}px: banner text fits its box`, hud.msgClip <= 1, `clip=${Math.round(hud.msgClip)}px`)
-        ok(`phone ${vp.width}px: score clears the combo line`, hud.scoreCombo === 0, `score×combo=${Math.round(hud.scoreCombo)}`)
+        ok(`phone ${vp.width}×${vp.height}px: goal banner clears the S-K-A-T-E checklist`, hud.hasMsg && hud.hasLetters && hud.msgLetters === 0 && hud.msgCallout === 0, `msg×letters=${Math.round(hud.msgLetters)} msg×callout=${Math.round(hud.msgCallout)} msg=${hud.hasMsg} letters=${hud.hasLetters}`)
+        ok(`phone ${vp.width}×${vp.height}px: trick callout clears the S-K-A-T-E checklist`, hud.hasLetters && hud.calloutLetters === 0, `callout×letters=${Math.round(hud.calloutLetters)}`)
+        ok(`phone ${vp.width}×${vp.height}px: banners stay on-screen`, hud.msgOver === 0 && hud.calloutOver === 0, `msgOverflow=${Math.round(hud.msgOver)} calloutOverflow=${Math.round(hud.calloutOver)}`)
+        ok(`phone ${vp.width}×${vp.height}px: banner text fits its box`, hud.msgClip <= 1, `clip=${Math.round(hud.msgClip)}px`)
+        ok(`phone ${vp.width}×${vp.height}px: score clears the combo line`, hud.scoreCombo === 0, `score×combo=${Math.round(hud.scoreCombo)}`)
         // #3379 — the replay tail earned surfaces the old loop never saw: the widest
         // attract chip (ALL-TIME prefix) and the near-miss replay's badge/chip/hint stack.
         // A 25-char badge on nowrap at 0.2em tracking is wider than a 320px screen, and
@@ -1587,7 +1592,7 @@ try {
         const chip = await pg.evaluate(`(() => { const { rc, txt } = ${RC}
             const c = rc(txt('ALL-TIME BEST LINE'))
             return c ? { x: c.x, r: c.r, b: c.b, vw: window.innerWidth } : null })()`)
-        ok(`phone ${vp.width}px: attract bank chip exists and keeps its side margins`, !!chip && chip.x > 6 && chip.r <= chip.vw - 6,
+        ok(`phone ${vp.width}×${vp.height}px: attract bank chip exists and keeps its side margins`, !!chip && chip.x > 6 && chip.r <= chip.vw - 6,
             chip ? `chip x=${Math.round(chip.x)} r=${Math.round(chip.r)} vw=${chip.vw}` : 'chip missing')
         // near-miss replay: badge + SPEED chip + SHARE chip + skip hint all on at once
         await pg.evaluate(() => { const g = window.__game; g.reset(5); g.release() })
@@ -1601,9 +1606,9 @@ try {
             const st = window.__grindTest.state()
             return { vw, screen: st.screen, near: !!(st.replay && st.replay.near), shareHint: ov(share, hint), badgeSpeed: ov(badge, speed),
                 badgeOver: badge ? Math.max(0, -badge.x, badge.r - vw) : 1e3, badgeClip: badge ? badge.sw - badge.cw : 1e3 } })()`)
-        ok(`phone ${vp.width}px: near-miss replay reached with its badge`, rp.screen === 'replay' && rp.near, `screen=${rp.screen} near=${rp.near}`)
-        ok(`phone ${vp.width}px: NEAR MISS badge on-screen and inside its box`, rp.badgeOver === 0 && rp.badgeClip <= 1, `overflow=${Math.round(rp.badgeOver)} clip=${Math.round(rp.badgeClip)}px`)
-        ok(`phone ${vp.width}px: badge clears SPEED, SHARE clears the skip hint`, rp.badgeSpeed === 0 && rp.shareHint === 0, `badge×speed=${Math.round(rp.badgeSpeed)} share×hint=${Math.round(rp.shareHint)}`)
+        ok(`phone ${vp.width}×${vp.height}px: near-miss replay reached with its badge`, rp.screen === 'replay' && rp.near, `screen=${rp.screen} near=${rp.near}`)
+        ok(`phone ${vp.width}×${vp.height}px: NEAR MISS badge on-screen and inside its box`, rp.badgeOver === 0 && rp.badgeClip <= 1, `overflow=${Math.round(rp.badgeOver)} clip=${Math.round(rp.badgeClip)}px`)
+        ok(`phone ${vp.width}×${vp.height}px: badge clears SPEED, SHARE clears the skip hint`, rp.badgeSpeed === 0 && rp.shareHint === 0, `badge×speed=${Math.round(rp.badgeSpeed)} share×hint=${Math.round(rp.shareHint)}`)
         await pg.close()
     }
 

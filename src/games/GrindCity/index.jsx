@@ -5360,12 +5360,36 @@ const GrindCityGame = () => {
                             MOUNT IS THE GATE: it exists in play alone, so no
                             screen test guards its writes. */}
                         <div ref={hud.speedPlay} data-q="speed-play" className="pointer-events-none absolute left-3 top-[calc(6.25rem+var(--sat,0px))] min-[1200px]:top-8 rounded border border-white/40 bg-black/50 px-2 py-0.5 text-[11px] font-black italic tracking-[0.14em] text-[#ffd35e] drop-shadow-[0_2px_0_rgba(0,0,0,.9)] transition-opacity duration-150" style={{ opacity: 0 }} />
-                        <div className="absolute left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16 space-y-1 text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
+                        {/* #3941 slice 195 (#6053) — the callout band (top-[46%])
+                            crosses this content-sized column (bottom 273.3px
+                            measured) whenever 0.46·H < 273.3 (H ≤ 594) AND the
+                            centered callout reaches the left edge (W ≲ 500 with
+                            the worst-case 'ROOF GRIND!'): measured 1086px² at
+                            320×568, 2245px² at 320×540. Direction 1 from the
+                            issue — compact the column, leaving the callout top
+                            and the msg-banner formula (slice 194) byte-identical.
+                            max-sm + height window, the slice-194 pattern: the
+                            overlap zone is narrow-screen portrait — wide and
+                            landscape boxes park the centered callout horizontally
+                            clear of the column anyway (measured at 844×390:
+                            callout x 267 > column right 147, and the touch
+                            letterbox lifts its top to 0.46×271). Notched phones
+                            (sat > 0) sit outside the window anyway: their
+                            H ≥ 812 puts 0.46·H ≥ 373 > 273+sat — the column's
+                            +sat and the callout's bare 46% only diverge where
+                            there is no overlap to begin with. Inside the window:
+                            gaps 4→2px, every row's leading collapses to 1
+                            (text-xs rows 16→12, the 10/9px chips to their font
+                            size, the S-K-A-T-E <b>s keep their 18px glyphs at a
+                            28→18px line). −44px measured: column bottom 273.3 →
+                            229 vs the callout's worst pop-top ≈246 at H=540 —
+                            ≈17px of air; tall screens and desktop never see it. */}
+                        <div className="absolute left-3 top-[calc(8.25rem+var(--sat,0px))] min-[1200px]:top-16 space-y-1 max-sm:[@media(max-height:594px)]:space-y-0.5 max-sm:[@media(max-height:594px)]:leading-none text-xs tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,.9)]">
                             {/* #3941 slice 71 — the spell target: inline-block so
                                 the reveal kick (transform scale) applies; the view
                                 loop lights these boxes as the card spells. */}
                             <div ref={hud.letters} data-q="letters-chip" className="font-bold tracking-[0.2em]">
-                                <b className="inline-block text-lg">S</b>{' '}<b className="inline-block text-lg">K</b>{' '}<b className="inline-block text-lg">A</b>{' '}<b className="inline-block text-lg">T</b>{' '}<b className="inline-block text-lg">E</b>
+                                <b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">S</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">K</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">A</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">T</b>{' '}<b className="inline-block text-lg max-sm:[@media(max-height:594px)]:leading-none">E</b>
                             </div>
                             <div ref={hud.smove} data-q="session-spot" className="text-[10px] font-black italic tracking-[0.14em] text-[#ffd35e]/85" />
                             {/* #3941 slice 74 — MOVERS TEACH: the chip's colour
