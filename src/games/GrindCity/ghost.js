@@ -66,3 +66,33 @@ export function raceVerdict(p, r) {
     if (p.score === r.score && p.letters === r.letters) return 'DEAD HEAT — TIE'
     return 'RIVAL AHEAD'
 }
+
+/** The live race read (#3941 slice 182 — THE RACE READS): raceVerdict only
+ *  fires at the buzzer; the chip wants the race situation NOW, on the same
+ *  two axes the verdict pays out — money first, the word (S-K-A-T-E letters)
+ *  as tie-break. Lexicographic and honest: AHEAD only when the player
+ *  strictly leads an axis (score decides first), BEHIND when money trails —
+ *  letters never flatter it, because the word axis is not decisive until the
+ *  buzzer — and EVEN when nothing separates them. Pure arithmetic over the
+ *  same facts shape raceVerdict takes; it never touches the sim. */
+export function raceDelta(p, r) {
+    const scoreDelta = p.score - r.score
+    const lettersDelta = p.letters - r.letters
+    const lead = scoreDelta > 0 ? 'AHEAD'
+        : scoreDelta < 0 ? 'BEHIND'
+        : lettersDelta > 0 ? 'AHEAD'
+        : lettersDelta < 0 ? 'BEHIND'
+        : 'EVEN'
+    return { scoreDelta, lettersDelta, lead }
+}
+
+/** The chip's delta voice (#3941 slice 182): the read as text — money first
+ *  (`\u25b2+150` / `\u25bc-80`), the word breaking a money tie (`\u25b2+1L` /
+ *  `\u25bc-1L`), and a dead heat saying so (`=EVEN`). The arrows only point
+ *  where the facts point: the chip can never flatter the player. */
+export function raceReadText(rd) {
+    if (rd.lead === 'EVEN') return '=EVEN'
+    const arrow = rd.lead === 'AHEAD' ? '\u25b2' : '\u25bc'
+    if (rd.scoreDelta !== 0) return `${arrow}${rd.scoreDelta > 0 ? '+' : '-'}${Math.abs(rd.scoreDelta)}`
+    return `${arrow}${rd.lettersDelta > 0 ? '+' : '-'}${Math.abs(rd.lettersDelta)}L`
+}
