@@ -566,6 +566,79 @@ try {
         wordPaceLeg.surged.wordRate < 1 && wordPaceLeg.surged.chip === 'GAINING' &&
         wordPaceLeg.surged.paceEqWord && wordPaceLeg.surged.moneyPace === 'STEADY',
         JSON.stringify(wordPaceLeg.surged))
+
+    // ── #3941 slice 185 THE PACE SPEAKS IN TONE, live ──────────────────────
+    // The word's sign gets a voice: when the spoken word TURNS — a DIRECT
+    // GAINING↔FALLING BACK change — the race calls it, and the refractory
+    // (PACE_FLIP_CD = PACE_WINDOW / 3 = 120 ticks) spaces the calls. The leg
+    // forces the facts the way the pace legs do — the drive owns the clock,
+    // a teleport stamps the ring on the next stepped tick — and witnesses the
+    // CALL in the contract state beside the chip's word at every snapshot:
+    // the surge turns the word and calls (FALLING BACK → GAINING), the
+    // sustained word never re-fires, the dump past the refractory calls back
+    // (GAINING → FALLING BACK), and a wobble inside the refractory is
+    // SILENCE — suppressed, not queued.
+    const paceFlipLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        const snap = () => {
+            const st = t.state()
+            const gh = st.ghost
+            const el = document.querySelector('[data-q="rival-chip"]')
+            const m = el ? el.textContent.trim().match(/ · (GAINING|FALLING BACK|STEADY)$/) : null
+            return {
+                chip: m ? m[1] : null,
+                word: gh && gh.pace ? gh.pace.word : null,
+                rate: gh && gh.pace ? gh.pace.rate : null,
+                flip: gh ? gh.paceFlip : null,
+                flipN: gh ? gh.paceFlipN : null,
+            }
+        }
+        g.reset(7); t.start()
+        await frame(); await frame()
+        g.step({}, 300)
+        await frame()
+        const racing = snap()
+        // FIRE #1: the surge turns the word — the ring's head is still the
+        // race's own drift (the window reaches 360 ticks; the teleport is 3
+        // ticks old), so the rate rides +1e6 over it and the word turns.
+        t.teleport({ score: 1000000 }); g.step({}, 3); await frame()
+        const fired = snap()
+        // The sustained word: 130 ticks on, the ring's head is still the
+        // pre-teleport drift — GAINING holds and the counter stands at one.
+        g.step({}, 130); await frame()
+        const held = snap()
+        // FIRE #2: the dump turns the word back — 133 ticks past the first
+        // call, past the 120-tick refractory, so the second call fires.
+        t.teleport({ score: -1000000 }); g.step({}, 3); await frame()
+        const fired2 = snap()
+        // The wobble: 3 ticks later the word turns back to GAINING — inside
+        // the refractory, so the turn is SUPPRESSED: the counter holds at 2
+        // and the last call still says FALLING BACK.
+        t.teleport({ score: 1000000 }); g.step({}, 3); await frame()
+        const wob = snap()
+        g.release()
+        return { racing, fired, held, fired2, wob }
+    })
+    ok('#3941 live: the pace tone calls the first turn — the racing word FALLS BACK, the surge turns it and the call fires with from/to',
+        paceFlipLeg.racing && paceFlipLeg.racing.word === 'FALLING BACK' && paceFlipLeg.racing.chip === 'FALLING BACK' && paceFlipLeg.racing.flip === null &&
+        paceFlipLeg.fired && paceFlipLeg.fired.word === 'GAINING' && paceFlipLeg.fired.chip === 'GAINING' &&
+        paceFlipLeg.fired.flip && paceFlipLeg.fired.flip.from === 'FALLING BACK' && paceFlipLeg.fired.flip.to === 'GAINING' &&
+        paceFlipLeg.fired.flipN === 1,
+        JSON.stringify({ racing: paceFlipLeg.racing, fired: paceFlipLeg.fired }))
+    ok('#3941 live: the sustained word never re-fires — GAINING held 130 ticks on, the counter stands at one',
+        paceFlipLeg.held && paceFlipLeg.held.word === 'GAINING' && paceFlipLeg.held.chip === 'GAINING' &&
+        paceFlipLeg.held.flip && paceFlipLeg.held.flip.to === 'GAINING' && paceFlipLeg.held.flipN === 1,
+        JSON.stringify(paceFlipLeg.held))
+    ok('#3941 live: the dump turns the word back PAST the refractory — the second call fires, ≥ 120 ticks after the first',
+        paceFlipLeg.fired2 && paceFlipLeg.fired2.word === 'FALLING BACK' && paceFlipLeg.fired2.chip === 'FALLING BACK' &&
+        paceFlipLeg.fired2.flip && paceFlipLeg.fired2.flip.from === 'GAINING' && paceFlipLeg.fired2.flip.to === 'FALLING BACK' &&
+        paceFlipLeg.fired2.flipN === 2 && paceFlipLeg.fired2.flip.tick - paceFlipLeg.fired.flip.tick >= 120,
+        JSON.stringify({ fired: paceFlipLeg.fired, fired2: paceFlipLeg.fired2 }))
+    ok('#3941 live: a wobble inside the refractory is silence — the turn is suppressed, the counter holds at two',
+        paceFlipLeg.wob && paceFlipLeg.wob.word === 'GAINING' && paceFlipLeg.wob.chip === 'GAINING' &&
+        paceFlipLeg.wob.flipN === 2 && paceFlipLeg.wob.flip && paceFlipLeg.wob.flip.to === 'FALLING BACK',
+        JSON.stringify(paceFlipLeg.wob))
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
