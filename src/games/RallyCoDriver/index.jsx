@@ -108,6 +108,7 @@ export default function RallyCoDriver() {
     const pausedRef = useRef(false) // shared by the loop (sim gate) and PauseOverlay resume
     const [voiceUi, setVoiceUi] = useState(null) // { on, said, ok, label }
     const [netUi, setNetUi] = useState(null) // #1448 lobby state for the shared Lobby overlay
+    const [pillBox, setPillBox] = useState(null) // { left, width, bottom } (px) of the attract WATCH pill in the shell
     const netEntryRef = useRef(null) // guest code entry -> lobby.join (set in the effect)
     const wrapTapRef = useRef(null) // host tap-to-start over the lobby (set in the effect)
 
@@ -1644,6 +1645,30 @@ export default function RallyCoDriver() {
         }
     }, [])
 
+    // The attract WATCH pill anchors to the measured canvas box, not the viewport:
+    // the 480x270 canvas letterboxes inside the inset-0 shell, so a shell-%
+    // bottom lands on the poster copy at most letterboxes (measured pill-on-start-line).
+    useEffect(() => {
+        const el = wrapRef.current
+        if (!el) return undefined
+        const measure = () => {
+            const c = canvasRef.current
+            if (!c) return
+            const r = c.getBoundingClientRect()
+            const p = el.getBoundingClientRect()
+            setPillBox({
+                left: r.left - p.left,
+                width: r.width,
+                bottom: p.height - (r.bottom - p.top) + 0.24 * r.height,
+            })
+        }
+        measure()
+        const ro = new ResizeObserver(measure)
+        ro.observe(el)
+        window.addEventListener('resize', measure)
+        return () => { ro.disconnect(); window.removeEventListener('resize', measure) }
+    }, [])
+
     return (
         <div
             ref={wrapRef}
@@ -1666,11 +1691,11 @@ export default function RallyCoDriver() {
                     <div className="mt-1 text-[10px] tracking-wider text-amber-200/90">THE WIRE OWNS THE SEATS · SOLO ONLY</div>
                 </div>
             )}
-            {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
-            {screen === 'attract' && !netUi && (
-                <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
-                    <AttractWatchButton />
-                </div>
+            {/* #1656 measured canvas-box pill */}
+            {screen === 'attract' && !netUi && pillBox && (
+              <div className="absolute z-[70] flex justify-center pointer-events-none" style={{ left: pillBox.left, width: pillBox.width, bottom: pillBox.bottom }}>
+                <AttractWatchButton />
+              </div>
             )}
             {screen === 'play' && !paused && (
                 <div className="absolute pointer-events-auto z-50" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>

@@ -59,6 +59,7 @@ const ATTRACT_ANCHOR_OVERRIDE = {
     SmashTV: { re: /bottom: '16%'/, note: 'stage-anchored safe strip (shell band overflows the stage) — #4367' },
     SpaceInvaders: { re: /bottom: bandBottom/, note: 'stage-anchored px from resize() — the integer-letterboxed stage makes shell-% land on the bunkers (measured pill-on-fort at 1280×720 and 390×844) — #4454' },
     IceClimber: { re: /bottom-3[\s\S]{0,120}right: 'calc\(0\.75rem \+ var\(--rail-w, 0px\)\)'|right-3\s+bottom-3/, note: 'corner pill in the bottom-right gutter (rail-inset since #5170: identical at phone widths where --rail-w is 0px) — the demo route never leaves the left floor, the shaft band and the shelf, so the only empty floor is well right of the massif (measured pill-over-climber at 390×667) — #4665' },
+    RallyCoDriver: { re: /bottom: pillBox\.bottom/, note: 'stage-anchored px from the measured canvas box — the 480x270 canvas letterboxes inside the inset-0 shell, so a shell-% bottom rides the poster copy (measured pill-on-start-line at 1280x720) — #6052' },
     CometDriftHD: { re: /bottom: 'calc\(22% - 50px\)'/, note: 'pill top pinned at 0.78H+6 at every height (offset = 0.22H − 50) — the old 24% anchor bisected the attract msg/blink band the canvas draws full-corridor at short heights (measured pill-on-msg at 440×420) — #5419' },
 }
 
