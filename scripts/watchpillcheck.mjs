@@ -457,16 +457,23 @@ rep.check(`BeeZee score keeps ≥4px off the pill everywhere (worst ${bzWorst.to
 // #3566 lesson: a centred element cannot reach the right-anchored pill column
 // at any viewport. Pins + a re-derived clearance over every viewport whose
 // stage fits (the collision window included, plus the tightest small-width
-// windows, which are stricter than any real phone landscape).
+// windows, which are stricter than any real phone landscape.
+// #6051: the REC beacon moved to its own row inside the chip, so the chip is
+// one width (half 31) in both states and only grows DOWN while recording
+// (band [27,49]); the clearance law below is re-derived over that taller
+// envelope, which is the worst case for both the pill column and PAUSE.
 const prIdx = read('../src/games/PickRush/index.jsx')
-const PR_HALF_REC = 42, PR_HALF = 31, PR_BAND = [27, 40]  // canvas units (pinned below)
+const PR_HALF = 31, PR_BAND = [27, 49]  // canvas units (pinned below)
 rep.check('pin: PickRush fuse box + REC left the top-right corner (#4042)',
     !prIdx.includes("ctx.fillText('FUSES', VIEW_W - 8, 9)") &&
     !prIdx.includes("ctx.fillText('REC', VIEW_W - 8, 26)"))
-rep.check('pin: PickRush fuse chip is centred with the pinned widths',
-    prIdx.includes('const half = rec ? 42 : 31') &&
+rep.check('pin: PickRush fuse chip is centred with the pinned widths (#6051: one width, row two for REC)',
+    prIdx.includes('const half = 31') &&
+    prIdx.includes('const ch = rec ? 22 : 13') &&
     prIdx.includes('const cx = VIEW_W / 2') &&
-    prIdx.includes("ctx.fillText('FUSES', cx - 5, 36)"))
+    prIdx.includes("ctx.fillText('FUSES', cx - 5, 36)") &&
+    prIdx.includes('circle(ctx, cx - 8, 44.5, 2.6)') &&
+    prIdx.includes("ctx.fillText('REC', cx - 2, 47)"))
 const PR_VPS = [
     ...VPS,
     { w: 640, h: 520 }, { w: 640, h: 480 }, { w: 700, h: 500 }, { w: 800, h: 600 },
@@ -479,7 +486,7 @@ for (const vp of PR_VPS) {
     const s = stageW / 426
     const top = (vp.h - stageW * 240 / 426) / 2
     const xoff = (vp.w - stageW) / 2
-    const chip = { x: xoff + (213 - PR_HALF_REC) * s, y: top + PR_BAND[0] * s, w: PR_HALF_REC * 2 * s, h: (PR_BAND[1] - PR_BAND[0]) * s }
+    const chip = { x: xoff + (213 - PR_HALF) * s, y: top + PR_BAND[0] * s, w: PR_HALF * 2 * s, h: (PR_BAND[1] - PR_BAND[0]) * s }
     const pill = { x: vp.w - CHROME_INSET - sar - PILL_W, y: (vp.sat || 0) + 4.75 * REM, w: PILL_W, h: PILL_H }
     if (intersect(chip, pill)) rep.check(`PickRush fuse chip clears the pill on ${vp.w}x${vp.h}`, false, JSON.stringify({ chip, pill }))
     const gap = pill.x - (chip.x + chip.w)
