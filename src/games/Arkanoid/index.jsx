@@ -321,15 +321,63 @@ const ArkanoidGame = () => {
             ctx.textAlign = 'center'
             ctx.fillText(c.kind === '+' ? '2P' : c.kind, c.x, c.y + 2.5)
         }
+        // Enemies get the same pressed-plastic grammar as the bricks — dark rim,
+        // lit crown, dimmed face — so they read as molded units of the field,
+        // not floating rects. Two-frame cycle keyed to the fixed tick: crab
+        // scuttles its pincers/legs, sphere swaps its fins; diving ones trail an
+        // ember. Render-only: physics and stateHash never read this.
         const drawEnemy = (e) => {
-            ctx.fillStyle = e.kind === 'crab' ? '#ff8a5d' : '#b08cff'
-            ctx.fillRect(e.x - 5, e.y - 3, 10, 6)
-            ctx.fillStyle = 'rgba(255,255,255,0.35)'
-            ctx.fillRect(e.x - 5, e.y - 3, 10, 1)
-            ctx.fillStyle = '#06121f'
-            ctx.fillRect(e.x - 3, e.y - 1, 2, 2); ctx.fillRect(e.x + 1, e.y - 1, 2, 2)
-            ctx.fillStyle = e.kind === 'crab' ? '#ffd23f' : '#e9f7ff'
-            ctx.fillRect(e.x - 6, e.y + 3, 2, 2); ctx.fillRect(e.x + 4, e.y + 3, 2, 2)
+            const frame = Math.floor(gs.tick / 8) % 2
+            const x = Math.round(e.x), y = Math.round(e.y)
+            const diving = e.state === 'dive'
+            if (e.kind === 'crab') {
+                const main = '#ff8a5d'
+                ctx.fillStyle = shade(main, -0.55)
+                ctx.fillRect(x - 6, y - 5, 12, 10)
+                ctx.fillStyle = main
+                ctx.fillRect(x - 5, y - 4, 10, 6)
+                ctx.fillStyle = shade(main, 0.45)
+                ctx.fillRect(x - 5, y - 4, 10, 1)
+                ctx.fillRect(x - 5, y - 3, 1, 5)
+                ctx.fillStyle = shade(main, -0.4)
+                ctx.fillRect(x - 5, y + 1, 10, 1)
+                ctx.fillStyle = '#06121f'
+                ctx.fillRect(x - 3, y - 2, 2, 2); ctx.fillRect(x + 1, y - 2, 2, 2)
+                ctx.fillStyle = '#ffd23f'
+                ctx.fillRect(x - 3, y - 2, 1, 1); ctx.fillRect(x + 1, y - 2, 1, 1)
+                // pincers: alternating reach
+                ctx.fillStyle = '#ffd23f'
+                if (frame === 0) { ctx.fillRect(x - 8, y - 4, 3, 2); ctx.fillRect(x + 5, y - 4, 3, 2) }
+                else { ctx.fillRect(x - 7, y - 1, 2, 2); ctx.fillRect(x + 5, y - 1, 2, 2) }
+                // legs: three per side, shifting with the frame
+                ctx.fillStyle = shade(main, -0.3)
+                if (frame === 0) { ctx.fillRect(x - 4, y + 5, 1, 2); ctx.fillRect(x - 1, y + 5, 1, 2); ctx.fillRect(x + 2, y + 5, 1, 2) }
+                else { ctx.fillRect(x - 3, y + 5, 1, 2); ctx.fillRect(x, y + 5, 1, 2); ctx.fillRect(x + 3, y + 5, 1, 2) }
+                if (diving) {
+                    ctx.fillStyle = frame === 0 ? '#ffd23f' : '#ff8a5d'
+                    ctx.fillRect(x - 1, y + 7, 2, frame === 0 ? 3 : 2)
+                }
+            } else {
+                const main = '#b08cff'
+                ctx.fillStyle = shade(main, -0.55)
+                ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = main
+                ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = shade(main, 0.4)
+                ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 2, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#06121f'
+                ctx.fillRect(x - 4, y - 1, 8, 2)
+                ctx.fillStyle = '#e9f7ff'
+                ctx.fillRect(x - 3, y - 1, 2, 1)
+                // fins: swap up/down each frame
+                ctx.fillStyle = shade(main, -0.35)
+                if (frame === 0) { ctx.fillRect(x - 7, y + 1, 2, 3); ctx.fillRect(x + 5, y + 1, 2, 3) }
+                else { ctx.fillRect(x - 7, y - 2, 2, 3); ctx.fillRect(x + 5, y - 2, 2, 3) }
+                if (diving) {
+                    ctx.fillStyle = frame === 0 ? '#e9f7ff' : '#b08cff'
+                    ctx.fillRect(x - 1, y + 7, 2, frame === 0 ? 3 : 2)
+                }
+            }
         }
         const drawBoss = (bo) => {
             const x = bo.x, y = bo.y
@@ -438,7 +486,7 @@ const ArkanoidGame = () => {
             if (gs.boss) drawBoss(gs.boss)
             for (const b of gs.bricks) if (b.alive) drawBrick(b)
             for (const c of gs.capsules) drawCapsule(c)
-            for (const e of gs.enemies) if (e.alive) drawEnemy(e)
+            for (const e of gs.enemies) if (e.state !== 'dead') drawEnemy(e)
             for (const u of gs.bullets) {
                 ctx.fillStyle = '#ffd23f'
                 ctx.fillRect(u.x - 1, u.y - 3, 2, 6)
