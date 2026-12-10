@@ -287,6 +287,24 @@ const SimCityMinGame = () => {
                 if (wet(0, 1)) ctx.fillRect(px + 2, py + TILE - 8, TILE - 4, 2)
                 if (wet(-1, 0)) ctx.fillRect(px + 2, py + 9, 2, TILE - 13)
                 if (wet(1, 0)) ctx.fillRect(px + TILE - 4, py + 9, 2, TILE - 13)
+                // #6081 the lap: while standing flood presses on the berm the
+                // water itself leans on the wall — an animated band on every
+                // flooded-facing side, drifting on the river's 24-tick breath.
+                // A levee raised AFTER the surge gets the lap too: the river is
+                // still up, and the wall takes the pressure it was built for.
+                const lapped = (dx, dy) => {
+                    const nx = x + dx, ny = y + dy
+                    return nx >= 0 && ny >= 0 && nx < W && ny < H && gs.grid[ny * W + nx].flood > 0
+                }
+                const drift = Math.floor(tk / 24) % 2
+                ctx.fillStyle = 'rgba(38,94,131,0.9)'
+                if (lapped(0, -1)) ctx.fillRect(px + 2, py + 3 + drift, TILE - 4, 3)
+                if (lapped(0, 1)) ctx.fillRect(px + 2, py + TILE - 6 - drift, TILE - 4, 3)
+                if (lapped(-1, 0)) ctx.fillRect(px + 3 + drift, py + 9, 3, TILE - 13)
+                if (lapped(1, 0)) ctx.fillRect(px + TILE - 6 - drift, py + 9, 3, TILE - 13)
+                ctx.fillStyle = '#5497c4'
+                if (lapped(0, -1)) ctx.fillRect(px + 6 + drift * 4, py + 4 + drift, 6, 1)
+                if (lapped(0, 1)) ctx.fillRect(px + 10 - drift * 4, py + TILE - 5 - drift, 6, 1)
             } else if (T.RES <= c.t && c.t <= T.IND) {
                 const base = ['#3a5a6b', '#274a5e', '#33465e', '#1e3a4e'][Math.min(3, c.lvl)]
                 ctx.fillStyle = base; ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6)
@@ -313,6 +331,34 @@ const SimCityMinGame = () => {
                 for (let k = 0; k * 4 + 5 <= h2; k++) {
                     ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(px + 15, t2 + 3 + k * 4, 7, 1)
                     if (tileRand(x, y, 30 + k) % 3) { ctx.fillStyle = LIT[(x + y + k + 1) % 2]; ctx.fillRect(px + 16, t2 + 1 + k * 4, 2, 2) }
+                }
+            }
+            // #6081 standing water: a drowned lot keeps the river's own pixel
+            // language — shallow tone, seeded ripples, the same 24-tick glint
+            // drift — and the lake DRAINS: flood=2 covers the cell, flood=1
+            // pulls the waterline down and leaves a wet mud band above it. When
+            // the countdown ends the scar reads bare, so flood scar and fire
+            // ash stop being the same picture.
+            if (c.flood > 0) {
+                const wl = c.flood >= 2 ? 3 : 10        // waterline row within the tile
+                ctx.fillStyle = hashNoise(x, y) === 1 ? '#2b6a8e' : '#265e83'
+                ctx.fillRect(px + 2, py + wl, TILE - 4, TILE - 3 - wl)
+                ctx.fillStyle = '#2f6690'
+                ctx.fillRect(px + 4 + (tileRand(x, y, 50) % 9), py + wl + 3 + (tileRand(x, y, 51) % 4), 6, 2)
+                ctx.fillStyle = '#3f7fae'
+                ctx.fillRect(px + 10 + (tileRand(x, y, 52) % 8), py + wl + 8 + (tileRand(x, y, 53) % 5), 8, 2)
+                const ph = Math.floor(tk / 24) % 2
+                if ((x + y + Math.floor(tk / 12)) % 3 === 0) {
+                    ctx.fillStyle = ph === 0 ? '#5497c4' : '#4e8bb8'
+                    ctx.fillRect(px + (ph === 0 ? 5 : 9), py + wl + 5, 10, 2)
+                }
+                if (c.flood === 1) {
+                    // the drained year: wet mud where the waterline used to be
+                    ctx.fillStyle = '#3a3226'
+                    ctx.fillRect(px + 2, py + 3, TILE - 4, 7)
+                    ctx.fillStyle = '#4a4034'
+                    ctx.fillRect(px + 6, py + 5, 3, 3)
+                    ctx.fillRect(px + 17, py + 6, 2, 2)
                 }
             }
             if (c.burn) {
@@ -537,7 +583,7 @@ const SimCityMinGame = () => {
                     lit: litSet(gs).size,
                     demand: gs.demand,
                     burning: gs.grid.map((c, i) => (c.burn > 0 ? [i % W, (i - (i % W)) / W] : null)).filter(Boolean),
-                    cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar } : null },
+                    cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar, flood: c.flood } : null },
                     evLog: evLog.slice(-120),
                 }),
                 start: startPlay,
@@ -554,7 +600,7 @@ const SimCityMinGame = () => {
                 getState: () => [
                     `${SCEN[gs.sc].name}  Y${gs.year}/${SCEN[gs.sc].deadline}  pop ${gs.pop}/${SCEN[gs.sc].target}  jobs ${gs.jobs}  tax ${gs.tax}%`,
                     `funds $${gs.funds}  in $${gs.income}  out $${gs.expense}  score ${gs.score}  tool ${TOOLNAMES[toolIdx]}`,
-                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}`,
+                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}  floods ${gs.grid.filter((c) => c.flood > 0).length}`,
                     gs.demand ? `demand  R +${gs.demand.res.up}/-${gs.demand.res.down} of ${gs.demand.res.n}   C +${gs.demand.com.up}/-${gs.demand.com.down} of ${gs.demand.com.n}   I +${gs.demand.ind.up}/-${gs.demand.ind.down} of ${gs.demand.ind.n}` : 'demand  (no snapshot)',
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end} ${gs.endWhy || ''}`,
                 ],
