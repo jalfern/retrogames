@@ -458,11 +458,29 @@ const DonkeyKongGame = () => {
         const drawHammerItem = (h) => {
             if (h.taken) return
             const tw = Math.floor(gs.tickN / 20) % 2 // idle twinkle so it reads as a pickup
-            // Handle (wood) up from its shelf, steel head on top.
-            ctx.fillStyle = '#c88040'
-            ctx.fillRect(h.x - 1, h.y + 1, 2, 8)
-            ctx.fillStyle = tw ? '#e8e8e8' : '#a8a8a8'
-            ctx.fillRect(h.x - 5, h.y - 3, 10, 5)
+            // #5994 art pass — the stage mallet was the last flat-fill sprite on
+            // the stage (bare #c88040/#e8e8e8 while DK/Pauline/Jumpman/barrels
+            // carry the halo idiom) and its T silhouette read as a signpost at
+            // play scale. Same idiom and same anchors as #5649/#5688: 1px warm
+            // near-black halo down first so no fill eats a neighbour's outline,
+            // then two-tone wood (lit front edge, grip band) and a steel head
+            // with a lit top face and a deep cheek, so the head reads as a head.
+            // Footprint unchanged — sim hitboxes and shelf geometry untouched.
+            const OUT = '#401404'
+            const WOOD = '#c88040', WOOD_L = '#e8a860', WOOD_D = '#8a5020'
+            const STEEL = tw ? '#e8e8e8' : '#c0c0c0', STEEL_L = '#ffffff', STEEL_D = '#808080'
+            const box = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
+            // Halos first: handle, then head.
+            box(h.x - 2, h.y, 4, 10, OUT)
+            box(h.x - 6, h.y - 4, 12, 7, OUT)
+            // Handle (wood) up from its shelf: lit front edge, deep grip band.
+            box(h.x - 1, h.y + 1, 2, 8, WOOD)
+            box(h.x - 1, h.y + 1, 1, 8, WOOD_L)
+            box(h.x - 1, h.y + 5, 2, 1, WOOD_D)
+            // Steel head on top: lit face line, base body, deep trailing cheek.
+            box(h.x - 5, h.y - 3, 10, 5, STEEL)
+            box(h.x - 5, h.y - 3, 10, 1, STEEL_L)
+            box(h.x + 2, h.y - 2, 3, 4, STEEL_D)
         }
 
         const drawOilBarrel = () => {
@@ -794,18 +812,28 @@ const DonkeyKongGame = () => {
             // so forward is +x here.
             if (gs.hammer > 0) {
                 const phase = gs.swing > 0 ? (gs.swingSeq - 1) % 3 : -1
+                // #5994 art pass — the carried mallet was the same flat fill as
+                // the stage pickup; now the stage mallet's idiom (#5994): halo
+                // down first, two-tone wood and steel. Same geometry per phase.
+                const mall = (x, y, w, h, hx, hy, hw, hh) => {
+                    ctx.fillStyle = OUT
+                    ctx.fillRect(x - 1, y - 1, w + 2, h + 2)
+                    ctx.fillRect(hx - 1, hy - 1, hw + 2, hh + 2)
+                    box(x, y, w, h, '#c88040')
+                    box(x, y, w, 1, '#e8a860')
+                    box(x, y + h - 1, w, 1, '#8a5020')
+                    box(hx, hy, hw, hh, '#e8e8e8')
+                    box(hx, hy, hw, 1, '#ffffff')
+                    box(hx, hy + hh - 1, hw, 1, '#909090')
+                }
                 if (phase === 0) { // overhead wind-up
-                    ctx.fillStyle = '#c88040'; ctx.fillRect(3, -16, 2, 7)
-                    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(1, -21, 7, 5)
+                    mall(3, -16, 2, 7, 1, -21, 7, 5)
                 } else if (phase === 1) { // flat strike
-                    ctx.fillStyle = '#c88040'; ctx.fillRect(3, -9, 7, 2)
-                    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(9, -12, 6, 6)
+                    mall(3, -9, 7, 2, 9, -12, 6, 6)
                 } else if (phase === 2) { // low smash
-                    ctx.fillStyle = '#c88040'; ctx.fillRect(3, -4, 2, 7)
-                    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(1, -1, 7, 5)
+                    mall(3, -4, 2, 7, 1, -1, 7, 5)
                 } else { // at rest on the shoulder
-                    ctx.fillStyle = '#c88040'; ctx.fillRect(1, -13, 2, 6)
-                    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(-1, -17, 7, 5)
+                    mall(1, -13, 2, 6, -1, -17, 7, 5)
                 }
             }
 
