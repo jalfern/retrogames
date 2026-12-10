@@ -20,7 +20,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WI
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, buildPuddles, buildRipples, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -530,20 +530,24 @@ const GrindCityGame = () => {
         // Presentation only — zero sim bytes, RUN_V frozen.
         applySkyEnvironment(renderer, scene)
         // #3941 slice 197 — THE GROUND REMEMBERS: the concrete is built with
-        // two vertex-color palettes (worn/clean) on mesh.userData.wearCols;
-        // the DEV knob below swaps them for the A/B proof. Presentation only —
-        // zero sim bytes, RUN_V frozen.
+        // its vertex-color palettes (worn/clean/run/live) on
+        // mesh.userData.wearCols; the DEV knobs below swap them for the A/B
+        // proofs. Presentation only — zero sim bytes, RUN_V frozen.
         const parkMesh = buildPark(scene)
         // #5655 slice 166 — the park is lived-in: grind trails under every rail
         // and splats at the rail feet / signboards, so the park remembers the
         // thousands of runs before this one.
         buildGroundMarks(scene)
         // #3941 slice 170 — THE PARK REMEMBERS: this run paints its own wear
-        // into the concrete under the board (grind lines, landings, bails),
-        // on a layer lifted off the same heightfield. Session-only: a new
-        // line wipes the slate; the sim never sees a wear byte.
+        // into the concrete under the board (grind lines, landings, bails).
+        // Session-only: a new line wipes the slate; the sim never sees a wear
+        // byte. Slice 199 — THE PARK WEARS YOUR LINE: the blit composites the
+        // run's scuffs INTO the park mesh's own vertex palette (worn ← run,
+        // weighted by the wear law's own cap) — lit by the sky IBL and AO'd
+        // by the park's shade law instead of sitting on top as an unlit
+        // overlay (retired with buildWearLayer).
         const wear = makeWear()
-        const wearLayer = buildWearLayer(scene)
+        const wearBlit = parkMesh.userData.refreshRun
         // #3941 slice 172 — THE STEEL REMEMBERS: this run's grinds also polish
         // the rails they ride — a strip hugging each cylinder's top, alpha IS
         // the polish. Session-only: a new line wipes the steel with the concrete.
@@ -1273,7 +1277,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
-            wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again
+            wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
@@ -1351,7 +1355,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
-            wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate
+            wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
@@ -2300,7 +2304,7 @@ const GrindCityGame = () => {
             // chase never write the slate, and every new line wipes it first
             // (startGame / resumeInto / the harness reset). Zero new sim
             // state — RUN_V stays 12 — and the blit rides only changed ticks.
-            if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)
+            if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearBlit(wear)
             // #3941 slice 172 — THE STEEL REMEMBERS: the SAME fresh words that
             // fold the tape and paint the concrete also polish the steel — every
             // ring of rail the board ground this tick brightens. The feed's one
@@ -2775,7 +2779,7 @@ const GrindCityGame = () => {
             // RENDER frame's pdt84 (a pause or a hidden tab HOLDS them — the
             // slateFrame door), and the blit rides only changed ticks, the
             // slice-170/172 discipline one door up.
-            if (slateFrame(pdt84)) { wearLayer.refresh(wear); polishLayer.refresh(polish) }
+            if (slateFrame(pdt84)) { wearBlit(wear); polishLayer.refresh(polish) }
             // sim-bound presentation clocks (coach windows, sparks, the chase
             // ease) ride the world's own tempo — slice 13's one-DT-per-tick,
             // counted instead of spilling across the tick loop from here.
@@ -4582,12 +4586,28 @@ const GrindCityGame = () => {
                 // delta, not a vibe). Off = intensity 0, on = the shipped value.
                 skyenv: (on) => { scene.environmentIntensity = on ? SKY_ENV_INTENSITY : 0 },
                 // #3941 slice 197 — surface-wear A/B: swap the park's vertex
-                // colors between the worn palette (shipped default) and the
+                // colors between the live composite (shipped default) and the
                 // clean twin (pre-197 concrete). The browser leg measures the
                 // luminance drift on/off the ridden corridors.
+                // #3941 slice 199 — the shipped palette is now the per-vertex
+                // COMPOSITE (worn ← run, weighted by the wear law): swapping
+                // back to `live` re-blits from the current slate, so the knob
+                // always shows what the run has actually painted.
                 wear: (on) => {
                     const attr = parkMesh.geometry.attributes.color
-                    attr.array = on ? parkMesh.userData.wearCols.worn : parkMesh.userData.wearCols.clean
+                    attr.array = on ? parkMesh.userData.wearCols.live : parkMesh.userData.wearCols.clean
+                    if (on) parkMesh.userData.refreshRun(wear)
+                    attr.needsUpdate = true
+                },
+                // #3941 slice 199 — RUN-WEAR A/B: swap the composite for the
+                // pristine worn palette — the run's OWN scuffs off/on with the
+                // static bake held byte-identical. This is the slice-199
+                // browser leg's handle: the delta between the two frames is
+                // the run's line, nothing else.
+                runwear: (on) => {
+                    const attr = parkMesh.geometry.attributes.color
+                    attr.array = on ? parkMesh.userData.wearCols.live : parkMesh.userData.wearCols.worn
+                    if (on) parkMesh.userData.refreshRun(wear)
                     attr.needsUpdate = true
                 },
                 quality: () => {
@@ -5239,7 +5259,7 @@ const GrindCityGame = () => {
                     visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
-                    wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water
+                    wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)

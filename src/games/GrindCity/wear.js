@@ -6,9 +6,11 @@
 // The laws live HERE, not in the sim or the cabinet: the sim keeps owning the
 // world (no wear byte in sim.js — RUN_V stays 12), the cabinet only feeds
 // this module the tick's fresh events plus the board state, and blits the
-// result. The layer itself (art.buildWearLayer) is a duplicate of the park
-// grid lifted by WEAR_LIFT, so wear hugs every slope without ever clipping —
-// painted == ridden, the #638 lesson one layer up.
+// result. Slice 199: the blit composites the run's scuffs INTO the park
+// mesh's own vertex palette (color = worn + (run − worn) · w, weight capped
+// here) — the scuffs ride slice 196's sky and the park's own AO instead of
+// sitting on top as an unlit overlay. Painted == ridden, the #638 lesson
+// now living inside the grid itself.
 //
 // State: one Float32Array of alpha over the MESH grid (131×131), plus the
 // two line anchors (last grind point, last manual point) so a line paints as
@@ -17,7 +19,6 @@
 
 import { MESH_RANGE, MESH_STEP } from './park.js'
 
-export const WEAR_LIFT = 0.025    // the layer floats above the grid (single source: art.js)
 export const WEAR_SAT = 1         // alpha saturates — the park can never wear THROUGH
 
 // #3941 slice 179 — THE PARK LETS GO: the wipe is a DISSOLVE, not a blink.
@@ -202,4 +203,34 @@ export function wearFromEvents(w, events, board) {
         // `manual` rides every held tick — the board law above already paints it
     }
     return hit
+}
+
+// #3941 slice 199 — THE PARK WEARS YOUR LINE: the run's scuffs stop being an
+// overlay and become the concrete itself. Slice 170 painted them as an UNLIT
+// black mesh lifted over the park; slice 196 lit the ground with a sky IBL,
+// so the overlay read as a shadow ON the ground, not ground. The blit now
+// composites per-vertex: the park mesh's color attribute is a live buffer,
+// `color = worn + (run − worn) · w` with the weight single-sourced HERE —
+// the wear law's own cap (min(WEAR_SAT, alpha + ghost)): the same ghost
+// dissolve slices 179/181 own, now through a palette instead of an alpha.
+// The laws above (stamps, anchors, dissolve, grain) are untouched — only the
+// blit target changed. Pure: out, worn, run are RGB vertex palettes over the
+// SAME grid (length (N+1)²·3), alpha/ghost are the wear state's planes;
+// the composite is a lerp, so run and worn are the two exact endpoints and
+// the result can never leave their span (no overshoot, no palette clobber).
+export function wearWeight(alpha, ghost) {
+    const w = alpha + ghost
+    return w > WEAR_SAT ? WEAR_SAT : w
+}
+
+export function wearComposite(out, worn, run, alpha, ghost) {
+    for (let c = 0, v = 0; c < out.length; c += 3, v++) {
+        // no zero-weight skip: worn + (run − worn) · 0 is EXACT in floats, so
+        // a fully-dissolved slate lands byte-exact back on the worn bake —
+        // the return law below is what that buys.
+        const w = wearWeight(alpha[v], ghost[v])
+        out[c] = worn[c] + (run[c] - worn[c]) * w
+        out[c + 1] = worn[c + 1] + (run[c + 1] - worn[c + 1]) * w
+        out[c + 2] = worn[c + 2] + (run[c + 2] - worn[c + 2]) * w
+    }
 }

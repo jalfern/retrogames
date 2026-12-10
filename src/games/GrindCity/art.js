@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, shadeAt, groundWear, SPOT_PAD, wordSeatDy, MESH_RANGE, MESH_STEP, ARC_D } from './park.js'
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
-import { WEAR_LIFT, WEAR_SAT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module; slice 179 — WEAR_SAT, the dissolve's cap, same source
+import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module
 import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips
 
@@ -317,53 +317,11 @@ export function buildGroundMarks(scene) {
     return g
 }
 
-// #3941 slice 170 — THE PARK REMEMBERS: the wear layer duplicates the park
-// grid lifted by WEAR_LIFT, so it hugs every slope without ever clipping
-// (painted == ridden, the #638 lesson one layer up). The run's grinds,
-// landings, stalls and bails paint darkened alpha into its vertex colors —
-// unlit polished concrete over the lit park, drawn after the ground marks.
-// Zero textures, zero uploads until a tick actually changes the slate.
-export function buildWearLayer(scene) {
-    const N = Math.ceil((RANGE * 2) / STEP)
-    const pos = new Float32Array((N + 1) * (N + 1) * 3)
-    const col = new Float32Array((N + 1) * (N + 1) * 4)   // RGBA: the alpha channel IS the wear
-    const idx = []
-    let p = 0
-    for (let i = 0; i <= N; i++) {
-        for (let j = 0; j <= N; j++) {
-            const x = -RANGE + i * STEP, z = -RANGE + j * STEP
-            pos[p] = x; pos[p + 1] = parkHeight(x, z) + WEAR_LIFT; pos[p + 2] = z
-            p += 3
-        }
-    }
-    for (let i = 0; i < N; i++) {
-        for (let j = 0; j < N; j++) {
-            const a = i * (N + 1) + j, b = a + 1, d = a + (N + 1), e = d + 1
-            idx.push(a, d, b, b, d, e)
-        }
-    }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
-    geo.setIndex(idx)
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.renderOrder = 2
-    scene.add(mesh)
-    return {
-        mesh,
-        // blit the law module's alphas into the color attribute's alpha channel.
-        // #3941 slice 179 — the blit is a COMPOSITE: live alpha plus the
-        // dissolving ghost, capped at WEAR_SAT (single-sourced from the law
-        // module), so a wiped slate shows the old run fading UNDER the new
-        // one — and the concrete can never wear THROUGH, mid-dissolve included.
-        refresh(w) {
-            const c = geo.attributes.color.array
-            for (let i = 0; i < w.alpha.length; i++) c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])
-            geo.attributes.color.needsUpdate = true
-        },
-    }
-}
+// #3941 slice 170 painted the run's scuffs as an UNLIT black overlay mesh
+// lifted over the park grid — retired by slice 199. The scuffs are the park
+// mesh's OWN vertex palette now (buildPark's colRun + refreshRun): lit by
+// the sky IBL, AO'd by the park's shade law, dissolved through the same
+// grain-tilted ghost the overlay rode. Painted == ridden, inside the grid.
 
 // #3941 slice 198 — THE PARK HOLDS WATER: three named puddles at the park's
 // true hydrological basins (puddles.js single-sources the list, the falloff
@@ -372,7 +330,8 @@ export function buildWearLayer(scene) {
 // and never clips it (the #638 lesson one layer up), and the vertex alpha IS
 // puddleAt's own k — 1 at the heart, 0 at the rim — so the pixels and the
 // law can never disagree about where the water ends. The material is
-// MeshStandardMaterial, not the wear layer's unlit Basic: the water picks up
+// MeshStandardMaterial, not the unlit Basic of the retired slice-170
+// overlay: the water picks up
 // slice 196's sky IBL (scene.environment) — a wet sheen at dusk, not a
 // decal. Dark wet concrete, low roughness. Zero textures; one mesh per basin.
 const WATER_RGB = new THREE.Color(0x1d2836)   // wet concrete at dusk: cool, dark, still
@@ -410,7 +369,7 @@ export function buildPuddles(scene) {
         geo.setIndex(idx)
         const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geo, mat)
-        mesh.renderOrder = 3   // over the wear layer (2) — water sits on the stained concrete
+        mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — water sits on the stained concrete
         g.add(mesh)
     }
     scene.add(g)
@@ -468,7 +427,8 @@ export function buildRipples(scene) {
 // == ridden, the #638 lesson on the steel). The arc frame is world-up
 // projected perpendicular to the rail axis, so the SLOPED rails (drop-in)
 // carry their polish on the side the board actually rides. RGBA vertex colors
-// with the alpha channel IS the polish — the wear layer's own recipe: unlit
+// with the alpha channel IS the polish — the recipe the retired slice-170
+// wear layer rode: unlit
 // MeshBasicMaterial, transparent, no depth write, polygon-offset, DoubleSide.
 // The rail cylinders stay byte-identical; the strip only exists where this
 // run has ground it (alpha 0 = invisible steel).
@@ -551,21 +511,30 @@ export function buildPark(scene) {
     const pos = new Float32Array((N + 1) * (N + 1) * 3)
     const col = new Float32Array((N + 1) * (N + 1) * 3)
     // #3941 slice 197 — the worn twin of `col`: same geometry, same AO, only
-    // the concrete carries the park's remembered lines. Both arrays live on
-    // mesh.userData.wearCols so the DEV knob swaps them without a rebuild
-    // (the #4327 A/B pattern).
+    // the concrete carries the park's remembered lines.
+    // #3941 slice 199 — plus the RUN twin `colRun`: the most-ridden concrete
+    // the recipe can make (full pack, the cell's own stain), and `colLive` —
+    // the mesh's color attribute becomes a live per-vertex COMPOSITE of worn
+    // and run, blitted by refreshRun through the wear law's own weight. All
+    // four arrays live on mesh.userData.wearCols so the DEV knobs swap them
+    // without a rebuild (the #4327 A/B pattern).
     const colWorn = new Float32Array((N + 1) * (N + 1) * 3)
+    const colRun = new Float32Array((N + 1) * (N + 1) * 3)
+    const colLive = new Float32Array(colWorn)
     const idx = []
     const c = new THREE.Color()
     const c2 = new THREE.Color()
+    const c3 = new THREE.Color()
     let p = 0
     for (let i = 0; i <= N; i++) {
         for (let j = 0; j <= N; j++) {
             const x = -RANGE + i * STEP, z = -RANGE + j * STEP
             const y = parkHeight(x, z)
             pos[p] = x; pos[p + 1] = y; pos[p + 2] = z
+            const st = groundWear(x, z, y)
             concreteColor(x, z, y, c)
-            concreteColor(x, z, y, c2, groundWear(x, z, y))
+            concreteColor(x, z, y, c2, st)
+            concreteColor(x, z, y, c3, { pack: 1, stain: st.stain })
             // baked curvature AO (#3233): transitions darken cool (the same law
             // as the bowl depth tint), crowns warm slightly into the sun.
             const ao = shadeAt(x, z)
@@ -576,6 +545,9 @@ export function buildPark(scene) {
             colWorn[p] = c2.r * dk * lt
             colWorn[p + 1] = c2.g * dk * (1 + (lt - 1) * 0.75)
             colWorn[p + 2] = c2.b * (dk + (1 - dk) * 0.45) * (1 + (lt - 1) * 0.35)
+            colRun[p] = c3.r * dk * lt
+            colRun[p + 1] = c3.g * dk * (1 + (lt - 1) * 0.75)
+            colRun[p + 2] = c3.b * (dk + (1 - dk) * 0.45) * (1 + (lt - 1) * 0.35)
             p += 3
         }
     }
@@ -587,9 +559,9 @@ export function buildPark(scene) {
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    // ships WORN by default — the ground remembers; the DEV knob can show
-    // the clean twin for A/B proof.
-    geo.setAttribute('color', new THREE.BufferAttribute(colWorn, 3))
+    // ships WORN by default — the ground remembers; the DEV knobs can show
+    // the clean twin or the raw run palette for A/B proof (#4327 pattern).
+    geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))
     // 4 m-tiling UVs for the concrete texture
     const uv = new Float32Array((N + 1) * (N + 1) * 2)
     let u = 0
@@ -626,7 +598,14 @@ export function buildPark(scene) {
     mesh.receiveShadow = true
     // #3941 slice 197 — both concrete palettes ride on the mesh so the DEV
     // knob (and the A/B proof) can swap vertex colors in place.
-    mesh.userData.wearCols = { worn: colWorn, clean: col }
+    // #3941 slice 199 — `run` is the most-ridden twin the composite lerps
+    // toward, `live` is the color attribute itself; refreshRun is the blit
+    // (the law module's wearComposite — weight cap single-sourced there).
+    mesh.userData.wearCols = { worn: colWorn, clean: col, run: colRun, live: colLive }
+    mesh.userData.refreshRun = (w) => {
+        wearComposite(colLive, colWorn, colRun, w.alpha, w.ghost)
+        geo.attributes.color.needsUpdate = true
+    }
     scene.add(mesh)
 
     // rails
