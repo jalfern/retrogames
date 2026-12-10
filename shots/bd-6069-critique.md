@@ -1,0 +1,11 @@
+**Critique — BOMB DEFUSE case plate (RETRO bar), ranked against the e″ rubric** (readability at a glance, palette coherence, motion, one consistent pixel/stroke language, HUD/text clarity, detail & fidelity):
+
+1. **HUD clarity / readability — the SYNC WINDOW readout is the weakest instrument on the plate, and it's the only timing-critical one.** The fuse is burning on it, yet it draws as a bare `#12150e` rect with a 1px stroke, sitting *across* the plate's bottom bevel (bar y 312–322; the plate ends at y 320), label orphaned on the case rail 14px below. Every other surface reads as hardware — #6064's machined key dials, riveted bakelite arm boxes, recessed gauge — while the bar reads as a debug overlay. Fix: seat a steel bezel + recessed glass window fully inside the plate, LED fill logic untouched.
+2. **Palette coherence** — the track color itself is fine (screen family), but there is no bezel material tying it to the `steelHi → steel → plateLo` vocabulary the dials use, so the window floats outside the case's material language.
+3. **Motion** — the LED fill is the only moving part and it's flat: no glow, no glass response, and as the window closes the readout just dies. A view-only sheen + LED glow gives the same information more life; the sim never sees any of it.
+4. **Pixel/stroke language** — the 1px black stroke is consistent, but the straddling geometry breaks the plate's edge language (bevel seams, corner rivets): nothing else on the plate interrupts its own border.
+5. **Detail & fidelity (RETRO)** — the era-correct fix is an instrument window: brushed-steel bezel with seated shadow, inner recess shadow, two diagonal glass sheen streaks, LED top highlight — all in-palette, all code-drawn. No sprites borrowed; compare against our own #6064 dial work, per ART.md.
+
+**Deferred (item 3 of this issue):** `drawSelect` / `drawIntro` flat fills — same pass family, but the window bar is the timing-critical readout and ranks #1 ("fix #1 only"). I'll file the follow-up so this issue can close with the merge.
+
+Fixing #1 now: view-only `drawWindowBar` rework. No sim, controls or difficulty change.
