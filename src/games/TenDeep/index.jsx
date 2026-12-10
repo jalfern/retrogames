@@ -1313,7 +1313,7 @@ const TenDeepGame = () => {
             if (h.gold) h.gold.textContent = String(purse(gs))
             if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
             if (h.cmd) h.cmd.textContent = gs.mode === 'town'
-                ? (gs.town.b ? (gs.town.b === 'T' && gs.town.cand ? '↑↓ paper · ←→ way · R reroll · SPACE accept · L leave' : '↑↓ hero · ←→ service · SPACE buys · L leave') : '←→ doors · SPACE enter · F descends')
+                ? (gs.town.b ? (gs.town.b === 'T' && gs.town.cand ? '↑↓ paper · ←→ way · R reroll · SPACE accept · L leave' : '↑↓ hero · ←→ service · SPACE buys · L leave') : '')   // #5368: the cue lives on the street strip, not twice
                 : gs.mode === 'combat' ? `SPACE attack · G guard · F ${pickSpell('dmg') ? SPELLS[pickSpell('dmg')].name : 'no fire'} · H ${pickSpell('heal') ? SPELLS[pickSpell('heal')].name : 'no heal'} · P drink · L flee` : 'ARROWS walk · SPACE use · P potion'
             if (h.dir) h.dir.textContent = ['EAST', 'SOUTH', 'WEST', 'NORTH'][gs.dir]
             // keep the pad's B verb honest with the mode (#1275): DRINK in the
