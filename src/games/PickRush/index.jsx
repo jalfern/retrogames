@@ -696,6 +696,25 @@ const PickRushGame = () => {
             // faint rivets scatter the mid-wall, echoing the far wall's rivets
             ctx.fillStyle = 'rgba(160,180,205,0.10)'
             for (const p of bgSet('rivets-lower', 40, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34)])) ctx.fillRect(p[0], p[1], 1.5, 1.5)
+            // #6049 — seeded sheet-metal language on the mid band. The critique's
+            // flat field (the only large untextured area between belt and bay
+            // mouths) gets patched plates in the far wall's own riveted-panel
+            // language at band scale — seeded size/place, 1px lit-top/dark-bottom
+            // bevel, four corner rivets — plus grime blotches and scuff dashes.
+            // All seeded through bgSet (zero RNG at draw time), painter-only.
+            for (const p of bgSet('plate-mid', 4, (r) => [24 + Math.floor(r() * (VIEW_W - 96)), BELT_Y + 16 + Math.floor(r() * 14), 26 + Math.floor(r() * 20), 13 + Math.floor(r() * 9)])) {
+                const [px, py, pw, ph] = p
+                ctx.fillStyle = 'rgba(36,48,62,0.58)'; ctx.fillRect(px, py, pw, ph)
+                ctx.fillStyle = 'rgba(150,180,205,0.13)'; ctx.fillRect(px, py, pw, 1); ctx.fillRect(px, py, 1, ph)
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px, py + ph - 1, pw, 1); ctx.fillRect(px + pw - 1, py, 1, ph)
+                ctx.fillStyle = 'rgba(160,180,205,0.26)'
+                ctx.fillRect(px + 2, py + 2, 1.5, 1.5); ctx.fillRect(px + pw - 3.5, py + 2, 1.5, 1.5)
+                ctx.fillRect(px + 2, py + ph - 3.5, 1.5, 1.5); ctx.fillRect(px + pw - 3.5, py + ph - 3.5, 1.5, 1.5)
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.18)'
+            for (const gr of bgSet('grime-mid', 8, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 30), 8 + Math.floor(r() * 16), 4 + Math.floor(r() * 6)])) ctx.fillRect(gr[0], gr[1], gr[2], gr[3])
+            ctx.fillStyle = 'rgba(150,180,205,0.07)'
+            for (const sc of bgSet('scuff-mid', 14, (r) => [Math.floor(r() * VIEW_W), BELT_Y + 16 + Math.floor(r() * 34), 5 + Math.floor(r() * 10)])) ctx.fillRect(sc[0], sc[1], sc[2], 1)
             // I-beam uprights on the bin-gap centres, plus two posts framing the rack
             for (const cx of [33, 105, 177, 249, 321, 393]) {
                 const top = BELT_Y + 8
@@ -1138,9 +1157,19 @@ const PickRushGame = () => {
                 const wv = WAVES[Math.min(gs.shift, WAVES.length - 1)][gs.wave.wi]
                 const pipW = wv.kinds.length * 8 - 4
                 const px0 = Math.round(VIEW_W / 2 - pipW / 2)
+                // #6049 — anchor the row to the wall: two hang stems from the
+                // belt frame's underside, corner bolt heads and a 1px drop
+                // shadow, so the chip reads as mounted hardware instead of a
+                // rectangle pasted on the mid band (the wire + bolt-head
+                // language the belt/stripe seam and the uprights already use).
+                ctx.strokeStyle = 'rgba(120,146,176,0.5)'; ctx.lineWidth = 1
+                ctx.beginPath(); ctx.moveTo(px0 - 2, 112); ctx.lineTo(px0 - 2, 121); ctx.moveTo(px0 + pipW + 2, 112); ctx.lineTo(px0 + pipW + 2, 121); ctx.stroke()
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(px0 - 4, 134, pipW + 8, 1)
                 ctx.fillStyle = 'rgba(8,12,18,0.72)'; ctx.fillRect(px0 - 5, 121, pipW + 10, 12)
                 ctx.strokeStyle = 'rgba(96,120,145,0.35)'; ctx.lineWidth = 1
                 ctx.strokeRect(px0 - 4.5, 121.5, pipW + 9, 11)
+                ctx.fillStyle = 'rgba(160,180,205,0.8)'
+                ctx.fillRect(px0 - 3, 123, 2, 2); ctx.fillRect(px0 + pipW + 1, 123, 2, 2)
                 for (let i = 0; i < wv.kinds.length; i++) {
                     const coming = i >= gs.wave.ki
                     ctx.fillStyle = coming ? '#7fd4ff' : '#243140'
