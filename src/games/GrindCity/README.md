@@ -11123,3 +11123,75 @@ The window law pins PREDICTED crossings; the observed center zeroing rides
 float32 at tick 55 — done@56 keeps the margin, but a future per-layer
 window would re-measure it. And the page leg signs the dissolve by PROBE
 (ghost alive → EXACTLY zero), not pixels: the capture-diff leg stays open.
+
+## Slice 182 — THE RACE READS (#3941)
+
+Slice 6 gave every run a rival, and slice 6's verdict gave the race an
+honest ending — but until the buzzer, the rival chip told you only the
+RIVAL's numbers (`RIVAL 1200 · 3/5`): where YOU stood in the race was
+arithmetic the player had to do. Slice 182 makes the chip read the race
+live — the verdict's own axes, mid-run, with the lead wearing its own
+colour. Every run is a race (slice 6's doctrine): now the race says so
+while you skate it.
+
+- **THE LAW — MONEY DECIDES FIRST, THE WORD BREAKS A MONEY TIE.**
+  `raceDelta(p, r)` in ghost.js reads the live facts on the same two axes
+  `raceVerdict` pays out at the buzzer: `scoreDelta` and `lettersDelta`,
+  and a lexicographic `lead` — AHEAD only when the player strictly leads
+  an axis (score first), BEHIND when money trails, EVEN when nothing
+  separates them. Letters never flatter it: the word axis is not decisive
+  until the buzzer (the allTick race cannot be read mid-run), so a letters
+  lead on money behind reads BEHIND — the same call the verdict would make.
+  Pure arithmetic over the facts shape raceVerdict takes: no DOM, no sim,
+  no RNG; frozen inputs answer the same read forever.
+- **THE CHIP'S VOICE.** `raceReadText(rd)` turns the read into text —
+  `▲+150` / `▼-80` on the money axis, `▲+1L` / `▼-1L` when money is tied
+  and the word decides, `=EVEN` on a dead heat — and the ONE rival chip
+  (slice 6's single voice, unchanged) grows that suffix after the rival's
+  own line: `RIVAL 1200 · 3/5 · CLOSE · ▲+150`. The chip wears the lead's
+  colour: win-green (#7dffb0) ahead, danger-red (#ff6b6b) behind, the
+  rival's pink (#ff9de2) on a dead heat — and pink again the moment its own
+  line finishes (`RIVAL ✓`). The arrows only point where the facts point:
+  the chip can never flatter the player.
+- **THE OVERTAKE BEAT.** Crossing from BEHIND to AHEAD fires ONE rising
+  call per run — triangle 660→990, a distinct voice from the proximity
+  ping (square 1180/1480): this is the race turning, not the rival
+  closing. The counter in the contract state (`overtake`) is the one-shot
+  proof: it fires 0→1 and never re-arms, however many times the race
+  turns. `startGhost` re-arms both (a new run re-arms the race read); the
+  hidden branch clears the edge, so a paused, replayed or finished chip
+  never carries a stale lead.
+- **HONESTY.** sim.js stays untouched: RUN_V stays 12, the state hash, the
+  replay wire, the pins — all frozen. The read is presentation: the
+  cabinet reads `sim.score` / `sim.letters` and the ghost sim's live facts
+  (the same numbers the chip already showed) and derives the delta. Both
+  contract states (`__grindTest` and `exposeGame`) carry `lead` +
+  `overtake` inside the existing ghost object — additive, the schema
+  frozen. `raceVerdict` is unchanged: the buzzer still pays the same six
+  lines, and the race card on the over screen is the same card.
+- **Harness:** grindcheck's ghost block grows eight laws — money-axis
+  primacy (AHEAD on score even behind on letters), the word tie-break,
+  behind-is-behind (letters never flatter), dead-heat EVEN, purity (frozen
+  facts, same read, no mutation), the text law (`▲+150` / `▼-80` / `▲+1L`
+  / `▼-2L` / `=EVEN`), an exhaustive read×text sweep over 144 fact pairs
+  (the text always says what the read is), and the cabinet wiring (delta
+  voice, lead colours, the one-shot counter, both states carrying the
+  read). RULES grew `racedelta` (flips the up-arrow down — the flattery
+  law dies, 1 red). gcdrive's chip regex grew the suffix, and the new
+  deltaLeg proves the voice against LIVE facts: it re-derives the read
+  from `state()` at the same instant it reads the DOM (the sim only steps
+  inside RAF — chip and facts are ONE snapshot), never imports the game's
+  own text law, then forces the lead with teleport and pins the overtake
+  counter at 1 across a second crossing.
+
+**Honest gaps left.** The delta is a SNAPSHOT, not a pace: it reads where
+the race stands this instant, never how fast either side is closing (a
+rate would need the ghost's own history — its log is pads, not a pace
+curve). The letters tie-break speaks only when money is EXACTLY tied: a
+1-point money deficit hides a 2-letter lead (money decides first, by
+law). The overtake beat is once per run by design — being caught and
+overtaking again is silence, and whether a second call is wanted is a
+feel question the gates own, not this slice. And the colour law rides the
+WHOLE chip: pink is the rival's identity even while the chip shouts
+▲+150 in green — a two-tone chip (pink base, coloured delta) would need
+child spans the one-chip doctrine never grew.
