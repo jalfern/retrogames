@@ -12394,3 +12394,107 @@ aggregate darkening, not per-corridor pixels; the geography claim rides the
 per-vertex laws in grindcheck instead. And the worn/clean split is a mesh
 palette, not a shader: a future dynamic-wear slice (the run's own scuffs,
 slice 170) would want the two palettes composited per-vertex, not swapped.
+
+## Slice 198 — THE PARK HOLDS WATER (#3941)
+
+Slice 197's honest gap, closed: "the stain marks where water WOULD pool, not
+named puddles". Three NAMED puddles now sit at the park's true hydrological
+basins — probed from `parkHeight`, not placed by eye. Presentation only:
+zero sim bytes, RUN_V stays 12, sim.js never hears the word "puddle". The sim
+keeps owning the world; `puddles.js` is the law, and the cabinet feeds it the
+board's fresh tick facts.
+
+**The law (`puddles.js`).** `PUDDLES` names the three basins: **the trench**
+(5, 7 — the gap line's drained floor, flat at -2.2 m, a rain puddle in a gap;
+rx 3.5, rz 1.8), **the halfpipe** (-35, -6 — the parabola floor ON the driven
+line, -2.8 m at its throat; rx 1.8, rz 8) and **the bowl** (38, -7 — the
+apron's run-off sump at -5.0 m; rx 1.6, rz 1.8). `puddleAt(x, z)` answers
+`{puddle, k}` with `k = 1 - d²` inside the ellipse and null outside — junk
+answers null, the rim is dry concrete. The splash gate is the board's OWN
+facts: playing, on the ground (not air, not grind, not manual, not stalled),
+at or over `PUDDLE_MIN_SPEED` (2 m/s — under it the board rolls through
+silent, a wet edge, no throw), over standing water, and each basin answers
+once per `PUDDLE_COOLDOWN_S` (0.35 s) so one crossing throws one fan, never
+a per-tick hose. The cooldowns ride the PRESENTATION clock (the cabinet hands
+`worldDt84` — the world's own tempo), so a pause holds the water exactly like
+the wear dissolve; every reset stands the water still (`puddleReset` — the
+harness reset drops in on standing water, same as clean concrete). The
+negative control is the park's own geography, not a tuned number: the K1
+kicker launches the line OVER the trench, airborne the whole crossing, so the
+gap never throws.
+
+**The art (`art.js`).** `buildPuddles` hugs each basin: a polar mesh (9 rings
+× 44 segments) whose every vertex sits at `parkHeight + PUDDLE_LIFT` (0.02 m
+— one breath above the basin floor, never clips it; the #638 lesson one layer
+up), and whose vertex alpha IS `puddleAt`'s own k — the falloff is
+single-sourced in the law module, so the pixels and the law can never
+disagree about where the water ends. The material is `MeshStandardMaterial`
+(roughness 0.14, metalness 0.05), not the wear layer's unlit Basic: the water
+picks up slice 196's sky IBL — a wet sheen at dusk, not a decal. Dark wet
+concrete (`WATER_RGB` 0x1d2836), zero textures, one mesh per basin, at
+renderOrder 3 — over the wear layer (2), water sits on the stained concrete.
+`buildRipples` is the surface answering: a pool of 10 flat rings, each
+expanding from its splash point over 0.7 s while its opacity fades to zero
+(unlit pale blue 0xa8c8d8 — a highlight riding the dark water, never a
+glow); idle rings are hidden, zero draw when nothing splashes.
+
+**The wire (`index.jsx`).** The board's fresh facts feed the law under the
+wear feed's exact gate — the player's OWN live run on the play screen;
+attract demos, replays and the chase never throw it. A hit spends three
+things: one low fan off the existing spray pool (`splash()`, heading-forward,
+power `min(3, speed × 0.25)`), one ripple ring at the board's point, and one
+lowpassed splash voice (`AC.playFilteredNoise(0.22, 0.028, 640 + rand×320)`)
+— synthesized, like every sound in the park. `puddleTick` + `ripples.step`
+ride `worldDt84`; `puddleReset` rides all three line changes (resume, new
+line, harness reset). DEV knobs: `puddles(on)` swaps the group's visibility
+(slice 86's hold door, the grindwear A/B pattern) and `puddleProbe()` signs
+the session's per-basin splash counts + live cooldowns.
+
+**Proof.** `grindcheck` carries the slice-198 laws and five mutants, all
+caught: the geography law (each water heart is the minimum of its own
+footprint, sits below the plaza datum, and no 16-direction ring at radius
++1.5 hides a deeper dip), the falloff law (k = 1 at every heart, the rim is
+dry — off-ellipse AND in-box corners answer null, junk null, k in 0..1, the
+same query twice answers the same basin), the gate law (a playing grounded
+board at 8 m/s over the pipe heart throws; air, grind, manual, stall, phase,
+a sub-floor roll and dry concrete all answer null), the cooldown law (one
+crossing throws once; the presentation clock releases it; reset stands the
+water still), the KILLER law (seed 7's REAL bot line through the REAL sim:
+the pipe throws ≥ 1×, the trench stays at 0 — airborne over the K1 gap — the
+bowl at 0, and the line runs to its natural end: it wins at ~1035 ticks, so
+the floor is 900 + a done/phase pin that rules out the 8000 cap), the art
+wire and the cabinet wire, and sim solitude. Mutants: `pudorder` sinks the
+water under the wear layer (renderOrder 0), `pudrim` kills the rim falloff
+(alpha 1 everywhere), `pudgate` drops the splash gates, `pudcd` drops the
+cooldown, `pudbox` squares the ellipse — the last three rewrite puddles.js
+itself via a base64 import, so a leak in any gate turns the killer law red.
+
+`scripts/grindpuddle.mjs` (advisory) proves the water is REAL on the page,
+7/7, twice deterministic. The DRIVE: teleport onto the halfpipe's own
+parabola floor (-35, -14, y -2.8) and roll +z through the basin's heart at
+10 m/s — the probe counts the pipe throwing while the trench and bowl stay
+at 0 (the airborne trench control is NOT faked here: `teleport` forces
+`air=false`, so that leg belongs to the Node killer law alone). THE PIXELS:
+one teleport onto the trench puddle's heart (5, 7, y -2.2), a 3 s settle for
+the follow cam, Escape freezes the frame, then two off/on knob pairs — mean
+luminance 147.2 → 139.6 / 139.8, deltas 7.6 / 7.4, spread 0.1: same
+direction, past the noise floor, twice; the two dry captures agree exactly
+(the knob, not the scene, is the noise floor); the blown band never grows;
+zero page errors. The visual pair rides the LIVE frame after resume (the
+follow cam converges ~1–2 s after resume, so the shots wait it out). Staging
+note kept in the file: the sim has NO rest state on flat ground — the cruise
+floor (sim.js:1733) lifts any grounded board under CRUISE_MIN back to it, so
+a parked board coasts off the basin in seconds; a 12×250 ms teleport burst
+to "park" it was tried and is WORSE (the repeated cam snaps leave the cam
+staring at a dark corner, delta 0.0) — one settle + pause is the measured
+configuration, and the puddle stays in the cam's view as the board coasts.
+
+**Honest gaps left.** The bowl's sump is never reached by any driven line —
+its water is geography, not gameplay, until a future line visits it. The
+splash fan is the existing spray pool, not a dedicated water sprite, and the
+ripples are flat unlit rings, not surface displacement. The water is a static
+mesh: no rain, no evaporation, no depth — slice 197's stain still owns
+"where water would pool"; this slice only names the three places it actually
+sits. And the airborne trench control is proven by the Node killer law only:
+the browser leg's teleport forces `air=false`, so it cannot — and does not
+pretend to — prove the gap stays dry in the air.

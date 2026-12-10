@@ -7,6 +7,7 @@ import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, 
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { WEAR_LIFT, WEAR_SAT } from './wear.js' // #3941 slice 170 — the wear layer's lift, single-sourced from the law module; slice 179 — WEAR_SAT, the dissolve's cap, same source
+import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module
 import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
@@ -360,6 +361,101 @@ export function buildWearLayer(scene) {
             const c = geo.attributes.color.array
             for (let i = 0; i < w.alpha.length; i++) c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])
             geo.attributes.color.needsUpdate = true
+        },
+    }
+}
+
+// #3941 slice 198 — THE PARK HOLDS WATER: three named puddles at the park's
+// true hydrological basins (puddles.js single-sources the list, the falloff
+// and the lift). Each puddle is a polar mesh inside its own ellipse: every
+// vertex hugs parkHeight + PUDDLE_LIFT, so the water lies ON the basin floor
+// and never clips it (the #638 lesson one layer up), and the vertex alpha IS
+// puddleAt's own k — 1 at the heart, 0 at the rim — so the pixels and the
+// law can never disagree about where the water ends. The material is
+// MeshStandardMaterial, not the wear layer's unlit Basic: the water picks up
+// slice 196's sky IBL (scene.environment) — a wet sheen at dusk, not a
+// decal. Dark wet concrete, low roughness. Zero textures; one mesh per basin.
+const WATER_RGB = new THREE.Color(0x1d2836)   // wet concrete at dusk: cool, dark, still
+const PUDDLE_RINGS = 9
+const PUDDLE_SEGS = 44
+
+export function buildPuddles(scene) {
+    const g = new THREE.Group()
+    for (const p of PUDDLES) {
+        const pos = [p.x, parkHeight(p.x, p.z) + PUDDLE_LIFT, p.z]
+        const col = [WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, puddleAt(p.x, p.z).k]
+        const idx = []
+        for (let ri = 1; ri <= PUDDLE_RINGS; ri++) {
+            const t = ri / PUDDLE_RINGS
+            for (let si = 0; si < PUDDLE_SEGS; si++) {
+                const a = (si / PUDDLE_SEGS) * Math.PI * 2
+                const x = p.x + Math.cos(a) * p.rx * t
+                const z = p.z + Math.sin(a) * p.rz * t
+                pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)
+                const hit = puddleAt(x, z)
+                col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)
+            }
+        }
+        for (let si = 0; si < PUDDLE_SEGS; si++) idx.push(0, 1 + (si + 1) % PUDDLE_SEGS, 1 + si)
+        for (let ri = 0; ri < PUDDLE_RINGS - 1; ri++) {
+            for (let si = 0; si < PUDDLE_SEGS; si++) {
+                const v0 = 1 + ri * PUDDLE_SEGS + si
+                const v1 = 1 + ri * PUDDLE_SEGS + (si + 1) % PUDDLE_SEGS
+                idx.push(v0, v0 + PUDDLE_SEGS, v1, v1, v0 + PUDDLE_SEGS, v1 + PUDDLE_SEGS)
+            }
+        }
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
+        geo.setIndex(idx)
+        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })
+        const mesh = new THREE.Mesh(geo, mat)
+        mesh.renderOrder = 3   // over the wear layer (2) — water sits on the stained concrete
+        g.add(mesh)
+    }
+    scene.add(g)
+    return g
+}
+
+// The ripples: the surface answering a splash — a small pool of flat ring
+// meshes, one per live splash. Each ring expands from its splash point over
+// RIPPLE_LIFE_S while its opacity fades to zero; idle rings are hidden (zero
+// draw when nothing splashes). Unlit pale blue — a highlight riding the dark
+// water, never a glow. The rings ride PUDDLE_LIFT above the basin floor too.
+const RIPPLE_LIFE_S = 0.7
+const RIPPLE_POOL = 10
+
+export function buildRipples(scene) {
+    const geo = new THREE.RingGeometry(0.82, 1, 32)
+    geo.rotateX(-Math.PI / 2)
+    let head = 0
+    const pool = Array.from({ length: RIPPLE_POOL }, () => {
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+        mesh.visible = false
+        mesh.renderOrder = 4
+        scene.add(mesh)
+        return { mesh, life: 0 }
+    })
+    return {
+        spawn(x, y, z) {
+            const it = pool[head]
+            head = (head + 1) % pool.length
+            it.life = RIPPLE_LIFE_S
+            it.mesh.position.set(x, y + PUDDLE_LIFT * 2, z)
+            it.mesh.visible = true
+            it.mesh.scale.set(0.2, 1, 0.2)
+            it.mesh.material.opacity = 0.45
+        },
+        step(dt) {
+            for (const it of pool) {
+                if (it.life <= 0) continue
+                it.life -= dt
+                if (it.life <= 0) { it.life = 0; it.mesh.visible = false; continue }
+                const t = 1 - it.life / RIPPLE_LIFE_S
+                const s = 0.2 + t * 1.5
+                it.mesh.scale.set(s, 1, s)
+                it.mesh.material.opacity = 0.45 * (1 - t)
+            }
         },
     }
 }
@@ -1940,6 +2036,33 @@ export function dust(p, x, y, z, dirX, dirZ, power) {
         // puffs repaint their slots to the pool's warm base rather than inheriting.
         const j = 0.9 + Math.random() * 0.2
         p.cols.setXYZ(idx, p.base.r * j, p.base.g * j, p.base.b * j)
+    }
+    p.cols.needsUpdate = true
+}
+
+// #3941 slice 198 — the water throws: a low WIDE fan off the spray pool,
+// water-tinted (the pool's base is carving white; every writer repaints its
+// own slots — slice-143 discipline). Low and fast: barely any lift, the
+// horizontal throw wide around the travel heading — water displaced by a
+// board, not dust kicked by it. power is the splash's own strength (the
+// cabinet feeds it the crossing speed).
+const WATER_DROP = new THREE.Color(0x9fc4d8)   // droplets catching the dusk sky
+export function splash(p, x, y, z, dirX, dirZ, power) {
+    const n = 9 + Math.min(9, Math.round(power * 4))
+    const base = Math.atan2(dirZ, dirX)
+    for (let k = 0; k < n; k++) {
+        const idx = p.head
+        const it = p.pool[p.head]
+        p.head = (p.head + 1) % p.pool.length
+        const a = base + (Math.random() - 0.5) * 2.2   // a wide fan around travel
+        const sp = 1.2 + Math.random() * 1.6 + power * 0.3
+        it.life = 0.3 + Math.random() * 0.25
+        it.x = x + (Math.random() - 0.5) * 0.25; it.y = y + 0.03; it.z = z + (Math.random() - 0.5) * 0.25
+        it.vx = Math.cos(a) * sp
+        it.vy = 0.35 + Math.random() * 0.75
+        it.vz = Math.sin(a) * sp
+        const j = 0.85 + Math.random() * 0.3
+        p.cols.setXYZ(idx, WATER_DROP.r * j, WATER_DROP.g * j, WATER_DROP.b * j)
     }
     p.cols.needsUpdate = true
 }

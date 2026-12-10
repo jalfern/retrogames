@@ -20,7 +20,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WI
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, buildPuddles, buildRipples, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -40,6 +40,7 @@ const KEEPER_NOTES = {
 }
 import { GEMS, RAILS, nextObjective, LETTERS, lettersAt, sessionTagAt, leaseCallAt, leaseMoversAt, deckWordsAt, tourPathAt, recapPathAt, TOUR_FLY, TOUR_LOOK_LIFT, TOUR_LETTER_FLOAT, TOUR_DOLLY, tourBreathScaleAt, HALF_PLATE, tourFlyPoseAt, tourBoundsOf, tourTotalOf, parkHeight, meshHeightAt, presentationDelta, PRES_CLAMP_MS } from './park.js'
 import { makeWear, wearReset, wearFromEvents, wearFade } from './wear.js' // #3941 slice 170 — the park remembers the run: the laws live in wear.js, the cabinet only feeds and blits; slice 179 — wearFade, the dissolve the wipe arms
+import { makePuddles, puddleReset, puddleTick, puddleSplash } from './puddles.js' // #3941 slice 198 — the park holds water: named puddles at the true basins; the laws live in puddles.js, the cabinet only feeds the board's facts and spends the throw
 import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js' // #3941 slice 172 — the steel remembers the run: same discipline, one byte more (the latch's own ri); slice 179 — polishFade, the same dissolve on the strips
 import { loadHabit, habitEff, habitBank, loadDwell, dwellCredit, dwellSee, storeLost } from './habit.js'
 // #3941 slice 101 — NAMED AMNESIA: the apology names what it lost. A
@@ -548,6 +549,15 @@ const GrindCityGame = () => {
         // the polish. Session-only: a new line wipes the steel with the concrete.
         const polish = makePolish()
         const polishLayer = buildPolishLayers(scene)
+        // #3941 slice 198 — THE PARK HOLDS WATER: three named puddles at the
+        // park's true basins (puddles.js owns the list, the falloff, the
+        // gates). The meshes hug the basin floors; the ripple pool answers
+        // every splash; the counts sign the probe. Session-only like the
+        // slates: a new line resets the cooldowns, the sim never sees water.
+        const puddles = makePuddles()
+        const puddleGroup = buildPuddles(scene)
+        const ripples = buildRipples(scene)
+        const puddleCounts198 = { trench: 0, pipe: 0, bowl: 0 }
         const letterObjs = buildLetters(scene)
         // #3941 slice 64 — TEACH BY RIDING: the lease's station words ride
         // the deck as paint (art.buildDeckWords); the view loop poses them
@@ -1263,7 +1273,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
-            wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page
+            wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
@@ -1341,7 +1351,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
-            wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page
+            wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
@@ -2311,6 +2321,25 @@ const GrindCityGame = () => {
             // stays 12, and the autopilot never stalls, so the attract and
             // graded lines are provably unchanged.
             if (!attractMode && screenRef.current === 'play' && polishFromEvents(polish, fresh, { x: sim.x, z: sim.z, rail: sim.grind ? sim.grind.ri : null, stallRail: sim.stall ? sim.stall.ri : null, struggle: sim.stall ? sim.tell : 0 })) polishLayer.refresh(polish)
+            // #3941 slice 198 — THE PARK HOLDS WATER: the board's OWN fresh
+            // facts feed the puddle law. When the rider crosses a named basin
+            // fast enough — playing, on the ground — the water throws: one low
+            // fan off the spray pool, one ripple ring, one lowpassed splash
+            // voice. Gated exactly like every feed above: the player's OWN
+            // live run on the play screen — attract demos, replays and the
+            // chase never throw it. The cooldown rides the world clock
+            // (puddleTick below), so a pause holds the water mid-crossing.
+            // Zero new sim state — RUN_V stays 12.
+            if (!attractMode && screenRef.current === 'play') {
+                const hit198 = puddleSplash(puddles, { x: sim.x, z: sim.z, speed: sim.speed, air: !!sim.air, grind: !!sim.grind, manual: !!sim.manual, stall: !!sim.stall, phase: sim.phase })
+                if (hit198) {
+                    puddleCounts198[hit198.puddle.id] += 1
+                    const hx198 = Math.cos(sim.heading), hz198 = Math.sin(sim.heading)
+                    splash(fx.spray, sim.x, sim.y + 0.02, sim.z, hx198, hz198, Math.min(3, sim.speed * 0.25))
+                    ripples.spawn(sim.x, sim.y, sim.z)
+                    AC.playFilteredNoise(0.22, 0.028, 640 + Math.random() * 320)
+                }
+            }
             // #3941 slice 179 — THE PARK LETS GO, at the pop: the stall's mark
             // STAYS on the lip (slice 177's law — the mark never blinks), but
             // the moment the hold RELEASES the steel throws one parting burst:
@@ -3152,6 +3181,9 @@ const GrindCityGame = () => {
             }
             const ta84 = PERF ? performance.now() : 0
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
+            // #3941 slice 198 — the water's own clocks ride the world's tempo:
+            // cooldowns and ripples freeze exactly like the particles on pause.
+            puddleTick(puddles, worldDt84); ripples.step(worldDt84)
             // #3941 slice 11 (#3964 finding 7): the city lives on the world
             // clock — pause freezes it exactly like the park.
             stepLife(life, clock)
@@ -4599,6 +4631,15 @@ const GrindCityGame = () => {
                     for (const g of wear.ghost) { if (g > gmax) gmax = g }
                     return { painted, max: Math.round(max * 1000) / 1000, ghost: Math.round(gmax * 1000) / 1000, fading: wear.fading }
                 },
+                // #3941 slice 198 — THE PARK HOLDS WATER, A/B: the browser leg
+                // flips the named puddles off/on to prove the basins actually
+                // darken the frame (wet concrete over sun-baked concrete).
+                puddles: (on) => { puddleGroup.visible = !!on },
+                // #3941 slice 198 — PUDDLE probe: this session's splash counts
+                // per basin + the live cooldowns, so a browser leg can prove
+                // the pipe throws, the gap stays dry over the kicker's air,
+                // and the bowl is never reached by the driven line.
+                puddleProbe: () => ({ ...puddleCounts198, cd: { ...puddles.cd } }),
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and
@@ -5198,7 +5239,7 @@ const GrindCityGame = () => {
                     visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
-                    wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: the harness reset drops in on clean concrete
+                    wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
