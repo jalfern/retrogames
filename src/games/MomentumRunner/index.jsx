@@ -168,6 +168,66 @@ const facade = (zone, layer, i, w, h, P) => {
     return (texCache[key] = cv)
 }
 
+// Baked deck strip (ART bar 3 on the RIDEN surface): one tileable 256x56
+// offscreen canvas per zone, seeded once — the deck the hero rides on gets the
+// material language the towers already have: a lit lip bevel under the neon
+// edge, plate rows with bevels and seeded shade patches, speck grain, wear
+// scratches and bolt clusters. Drawn slope-aligned and clipped to the segment
+// body in paint(), so the surface reads as carved plate, not a flat gradient.
+// Deterministic — same seed every frame, no draw-time RNG, no flicker.
+const deckTex = (zone, P) => {
+    const key = `deck:${zone}`
+    if (texCache[key]) return texCache[key]
+    const W = 256, H = 56
+    const cv = document.createElement('canvas')
+    cv.width = W; cv.height = H
+    const g = cv.getContext('2d')
+    const rnd = srand(zone * 31337 + 17)
+    // top bevel: the neon edge catches light on the plate lip, shade sits under it
+    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, 0, W, 1)
+    g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(0, 1, W, 2)
+    // the edge's own glow spills a few px onto the plate
+    const tint = g.createLinearGradient(0, 0, 0, 14)
+    tint.addColorStop(0, P.glow + '0.10)')
+    tint.addColorStop(1, P.glow + '0)')
+    g.fillStyle = tint; g.fillRect(0, 0, W, 14)
+    // plate rows: horizontal seams with a light line under each dark one, and
+    // per-row seeded shade patches so the plates are not a uniform field
+    for (let row = 0; row < 3; row++) {
+        const y0 = 4 + row * 17
+        for (let px = 0; px < W;) {
+            const pw = 32 + Math.floor(rnd() * 3) * 16
+            g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.07)'
+            g.fillRect(px, y0, Math.min(pw, W - px), 16)
+            px += pw
+        }
+        g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y0 + 16, W, 1)
+        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(0, y0 + 17, W, 1)
+    }
+    // speck grain + wear: the surface is used, not printed
+    for (let k = 0; k < 240; k++) {
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.10)'
+        g.fillRect(Math.floor(rnd() * W), 3 + Math.floor(rnd() * (H - 6)), 1, 1)
+    }
+    for (let k = 0; k < 7; k++) {
+        const x0 = rnd() * W, y0 = 6 + rnd() * (H - 12), ln = 6 + rnd() * 9
+        g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + ln, y0 + (rnd() - 0.5) * 3); g.stroke()
+    }
+    // bolt clusters at a seeded few plate corners
+    for (let k = 0; k < 10; k++) {
+        const x0 = Math.floor(rnd() * (W - 4)), y0 = 4 + Math.floor(rnd() * 3) * 17
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x0, y0, 2, 2)
+        g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(x0, y0 - 1, 1, 1)
+    }
+    // the strip's foot fades into the void haze the frame already paints
+    const fade = g.createLinearGradient(0, H - 10, 0, H)
+    fade.addColorStop(0, 'rgba(0,0,0,0)')
+    fade.addColorStop(1, 'rgba(0,0,0,0.22)')
+    g.fillStyle = fade; g.fillRect(0, H - 10, W, 10)
+    return (texCache[key] = cv)
+}
+
 // zone-specific deep parallax: far -> mid -> near, each anchored to a horizon
 // that drifts with the camera; animated bits (traffic, sparks, pulses) run off
 // the sim tick so the attract demo stays deterministic
@@ -692,6 +752,21 @@ const MomentumGame = () => {
                 const panel = ctx.createLinearGradient(0, Math.min(py1, py2), 0, botCl)
                 panel.addColorStop(0, P.panel0); panel.addColorStop(1, P.panel1)
                 ctx.fillStyle = panel; ctx.fill()
+                // ART bar 3 on the ridden surface: the baked deck strip, clipped
+                // to this segment's body and drawn slope-aligned, so plate rows
+                // and grain follow the slope instead of sitting screen-flat.
+                // Decor under the deck line only — the sim's spatial contract
+                // and the paint-follows-physics check see none of it.
+                const tex = deckTex(gs.zone, P)
+                ctx.save()
+                ctx.beginPath()
+                ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.lineTo(px2, botCl); ctx.lineTo(px1, botCl)
+                ctx.closePath(); ctx.clip()
+                ctx.translate(px1, py1)
+                ctx.rotate(Math.atan2(y2 - y1, x2 - x1))
+                const lenD = Math.hypot(x2 - x1, y2 - y1)
+                for (let ox = 0; ox < lenD; ox += tex.width) ctx.drawImage(tex, ox, 2)
+                ctx.restore()
                 const yAt = (wx) => y1 + (wx - x1) * (y2 - y1) / (x2 - x1)
                 ctx.strokeStyle = P.seam; ctx.lineWidth = 1
                 for (let wx = Math.ceil(x1 / 28) * 28; wx < x2; wx += 28) {
