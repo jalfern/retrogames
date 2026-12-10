@@ -149,7 +149,7 @@ export function buildWorld(level) {
     const floorMat = new THREE.MeshStandardMaterial({
         name: 'floor',
         map: asphaltTex.map, roughnessMap: asphaltTex.rough, roughness: 0.58, metalness: 0.06,
-        color: theme === 'museum' ? 0x8ea4b4 : 0xd2e5f2, envMapIntensity: 0.9, flatShading: false,
+        color: theme === 'museum' ? 0x7f93a2 : 0xa9b8c2, envMapIntensity: 0.9, flatShading: false,
     })
     const floor = new THREE.Mesh(floorGeometry(level, [T.FLOOR, T.WATER]), floorMat)
     floor.rotation.x = 0
