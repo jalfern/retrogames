@@ -119,6 +119,25 @@ const drawItem = (ctx, kind, x, y, rot, tiny = false, squashY = 1) => {
     ctx.restore()
 }
 
+// #6050 contact shadow: belt-seated pieces rode the 1px top lip with nothing
+// under them — the #5567 shelf columns got per-column seating shadows and the
+// belt got none, so cargo floated in a still. A seeded dark band seats each
+// belt-riding piece on the tread: a 1px contact row at the footprint plus a
+// 1px spill row a seeded pixel wider, in the belt's own 1px-band language
+// (hard edges, no blur). Seeded per piece id through srand (zero RNG at draw
+// time) so a piece keeps its shadow shape all ride and never flickers.
+// Painter-only: sim, cadence, state hashes untouched.
+const contactShadow = (ctx, it) => {
+    const K = KINDS[it.kind]
+    const px = Math.round(it.x), bottom = Math.round(it.y) + K.h / 2 // same anchor drawItem seats on
+    const r = srand(it.id * 31 + 7)
+    const j = Math.floor(r() * 2) // 0..1 seeded spill jitter, stable per piece
+    ctx.fillStyle = 'rgba(0,0,0,0.70)'
+    ctx.fillRect(px - K.w / 2 + 1, bottom, K.w - 2, 1)
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'
+    ctx.fillRect(px - K.w / 2 - 1 + j, bottom + 1, K.w + 1, 1)
+}
+
 const PICK_ATTRACT = [
     'CONVEYOR LIVE — SORT EVERY PIECE BEFORE THE WHISTLE',
     'A LOWERS THE CLAW — GRAB, HOIST, DROP IT IN ITS BIN',
@@ -1330,6 +1349,7 @@ const PickRushGame = () => {
             // items behind the claw? cargo under the belt line draws over bins
             for (const it of gs.items) {
                 if (it.carriedBy !== -1) continue
+                if (it.onBelt) contactShadow(ctx, it) // #6050 seat the piece on the tread
                 drawItem(ctx, it.kind, Math.round(it.x), Math.round(it.y), it.rot)
                 paintTell(it, tick) // #2684 catch ring / fragile glint
             }
