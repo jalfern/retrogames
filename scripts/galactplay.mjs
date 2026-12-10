@@ -129,7 +129,12 @@ await wait(300)
 
 // ---- THE CAPTURE CHAIN, end to end, real keys only ----
 {
-    await page.evaluate(() => window.__galagaTest.setup({ wave: 1, player: { x: 112, y: 258, state: 'alive', invuln: 0 }, lives: 9 }))
+    // #5911: invulnerable pilot through the capture phase — fleet fire cannot steal the
+    // beam. The capture restart rewinds invuln to 100 ticks (sim.js endStage 'capture'),
+    // so the chain tops it back up once after the restart, below. This section proves the
+    // capture/rescue MECHANICS with real keys, not survivability: section 4 proves
+    // lethality separately, and the Node galactcheck chain runs invulnerable the same way.
+    await page.evaluate(() => window.__galagaTest.setup({ wave: 1, player: { x: 112, y: 258, state: 'alive', invuln: 1e9 }, lives: 9 }))
     // the band is a fixed band on a scripted path: STEER into it with real keys
     let capped = null
     for (let i = 0; i < 1200 && !capped; i++) {
@@ -155,6 +160,13 @@ await wait(300)
         }
         r.check('a captured fighter becomes a captive escort on the restarted stage',
             s.escorts >= 1 && s.enemies.some((e) => e.kind === 'captive'), `escorts=${s.escorts} captive-in-fleet=${s.enemies.some((e) => e.kind === 'captive')}`)
+        // #5911: the capture restart reset invuln to 100 ticks; top the pilot back up ONCE
+        // here — after the restart, before the dive/catch phases. No `wave` key, so setup
+        // merges the player field without rebuilding the stage, and evLog holds only the
+        // already-consumed 'captured' event: the clear cannot race the 'fighterloose' /
+        // 'rescued' detections below (both fire later). A death mid-fall (deadT 90 ticks
+        // outlives the pod fall) would only steal the catch this section is about.
+        await page.evaluate(() => window.__galagaTest.setup({ player: { invuln: 1e9 } }))
         // wait for the captive to dive, then shoot it with REAL Space presses
         let loose = null
         for (let i = 0; i < 500 && !loose; i++) {
@@ -166,9 +178,15 @@ await wait(300)
                     await page.keyboard.down(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
                     await wait(90)
                     await page.keyboard.up(dx > 0 ? 'ArrowRight' : 'ArrowLeft')
-                } else {
+                } else if (st.player.shots === 0) {
+                    // #5911: fire only with no bullet in flight. A stray bullet still
+                    // travelling at the kill moment shoots down the just-released falling
+                    // fighter — the game's real friendly-fire rule — and the catch never
+                    // lands (diag: lostfighter 4 ticks after fighterloose, pod 2px away).
                     await page.keyboard.press('Space')
                     await wait(90)
+                } else {
+                    await wait(40) // bullet in flight; let it travel before firing again
                 }
             } else {
                 await wait(50)
