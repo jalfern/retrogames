@@ -938,6 +938,109 @@ try {
         coldOver.txt === null && coldOver.wallet - coldLeg.wallet0 < 4,
         JSON.stringify(coldOver))
 
+    // #3941 slice 189 — THE KEEP BONUS live: the kept tier's DURATION
+    // compounds. Same FORCED WORLD as the slice-186/187/188 legs (loop locked,
+    // every teleport re-forces the bytes the tier reads): force REDLINE and
+    // HOLD it 190 stepped ticks in 10-tick sub-steps — three full seconds
+    // held: the first second the keep law already paid, TWO EXTRA full seconds
+    // at the summit's +2 rate — gift 4 + 4 = 8, and the contract previews the
+    // SAME 8 (the gift and bonus keys agree with the card: one number, two
+    // witnesses). The capLeg is the law's boundary: 360 stepped ticks is six
+    // seconds held, past the cap's five (FLOW_KEEP_AT × (CAP + 1) = 300) —
+    // the gift stops growing at 12 (4 + 2×4), a marathon mints no further.
+    // 360 (not 300) is the discriminating hold: at exactly 300 the cap and
+    // no-cap both pay 8 extra.
+    //
+    // REACHING THE CARD (#6001): the tape is replay-worthy (191/361 stepped
+    // ticks ≥ REPLAY_MIN), so a finished run parks on 'replay' — Space skips
+    // it, but ONLY while the screen still reads 'replay' (nothing auto-
+    // advances the tape inside the window, so that press can never race).
+    // A run that banked TWO letters earns the recap flight (capLeg banks
+    // S+A; bonusLeg only S), and the flight must NOT be pressed: App's
+    // tapStart answers every canvas tap with a synthetic Space (#6001), so
+    // a click that lands the flight also presses Space on the card that
+    // just opened — over → attract, one tap past the user's own verdict.
+    // Poll the flight's natural landing instead (it lands on its own clock,
+    // ~2.6 s); the card is read on a screen the leg never races to see.
+    const reachOver = async () => {
+        for (let i = 0; i < 20; i++) {
+            const s = await page.evaluate(() => window.__grindTest.state().screen)
+            if (s === 'over') return true
+            if (s === 'replay') await page.keyboard.press('Space')
+            await new Promise(r => setTimeout(r, 300))
+        }
+        return false
+    }
+    const bonusLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        const wallet0 = t.state().shop.wallet
+        // REDLINE held three full seconds: 19 sub-steps of 10 stepped ticks,
+        // each re-forcing top speed + the full line
+        for (let i = 0; i < 19; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        const flow = t.state().flow
+        // force the clock out — checkEnd banks gems + table + bonus in ONE call
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, flow, screen: mid.screen }
+    })
+    ok('#3941 live: the kept summit\'s duration compounds — held 190 stepped ticks, the contract says peak 3, kept 3, gift 8, bonus 4',
+        bonusLeg.flow && bonusLeg.flow.tier === 3 && bonusLeg.flow.peak === 3 &&
+        bonusLeg.flow.kept === 3 && bonusLeg.flow.gift === 8 && bonusLeg.flow.bonus === 4,
+        JSON.stringify(bonusLeg.flow))
+    await reachOver()
+    const bonusOver = await page.evaluate(() => {
+        const t = window.__grindTest
+        const el = document.querySelector('[data-q="flow-gift"]')
+        const st = t.state()
+        return {
+            txt: el ? el.textContent.trim() : null,
+            color: el ? el.style.color : null,
+            screen: st.screen,
+            wallet: st.shop.wallet, flowKept: st.flow.kept, flowGift: st.flow.gift,
+        }
+    })
+    ok('#3941 live: the over card pays table + bonus — FLOW REDLINE +8 in the chip\'s own red, and the wallet holds the full gift',
+        bonusOver.txt === 'FLOW REDLINE +8 ◆' && bonusOver.color === 'rgb(255, 77, 77)' &&
+        bonusOver.wallet - bonusLeg.wallet0 >= 8 && bonusOver.flowKept === 3 && bonusOver.flowGift === 8,
+        JSON.stringify(bonusOver))
+
+    const capLeg = await page.evaluate(async () => {
+        const g = window.__game, t = window.__grindTest
+        const frame = () => new Promise(r => setTimeout(r, 180))
+        g.reset(7); t.start(); g.step({}, 1); await frame()
+        const wallet0 = t.state().shop.wallet
+        // REDLINE held six full seconds: 36 sub-steps of 10 — past the cap's
+        // five. The law counts at most FLOW_KEEP_CAP extra seconds.
+        for (let i = 0; i < 36; i++) { t.teleport({ speed: 9, chain: [1, 2, 3], chainClean: 0 }); g.step({}, 10) }
+        await frame()
+        const flow = t.state().flow
+        t.teleport({ timeLeft: 0.01 }); g.step({}, 2)
+        const mid = t.state()
+        g.release()
+        return { wallet0, flow, screen: mid.screen }
+    })
+    ok('#3941 live: the cap binds at five seconds held — 360 stepped ticks still pay gift 12, bonus 8 (a marathon mints no further)',
+        capLeg.flow && capLeg.flow.kept === 3 && capLeg.flow.gift === 12 && capLeg.flow.bonus === 8,
+        JSON.stringify(capLeg.flow))
+    await reachOver()
+    const capOver = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flow-gift"]')
+        const st = window.__grindTest.state()
+        return {
+            txt: el ? el.textContent.trim() : null,
+            screen: st.screen,
+            wallet: st.shop.wallet, flowGift: st.flow.gift,
+        }
+    })
+    ok('#3941 live: the over card pays the capped gift — FLOW REDLINE +12, the wallet holds it',
+        capOver.txt === 'FLOW REDLINE +12 ◆' &&
+        capOver.wallet - capLeg.wallet0 >= 12 && capOver.flowGift === 12,
+        JSON.stringify(capOver))
+
     await page.evaluate(async () => {
         const g = window.__game, t = window.__grindTest
         g.reset(5)
