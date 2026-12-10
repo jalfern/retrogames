@@ -86,15 +86,34 @@ export function cobbleBlock(tx, ty, bx, by) {
 export function stoneGrain(tx, ty, v = 3) {
     const wx = tx * TILE + TILE / 2, wy = ty * TILE + TILE / 2
     const [lo, mid, hi] = TERR[v]
+    // boulder mass (#6008): the slab reads as clustered stone, not a speckled
+    // field — seeded centres + radii, colours in the tile's OWN palette. The
+    // renderer lights each with the canopy's language: lit rim top-left,
+    // shadowed body bottom-right. Deterministic and per-tile seeded like the
+    // rest of the grain, so britanniacheck's variety law still bites.
+    const boulders = []
+    // mixHex takes (hex, rgb[], t) — lo is a hex string, so parse it once
+    const loRgb = [1, 3, 5].map(i => parseInt(lo.slice(i, i + 2), 16))
+    for (let i = 0; i < 3; i++) {
+        boulders.push({
+            x: 7 + hash2(tx, ty, 61 + i) * (TILE - 14),
+            y: 7 + hash2(tx, ty, 67 + i) * (TILE - 14),
+            r: 5 + hash2(tx, ty, 73 + i) * 4,
+            // per-boulder tint so a cluster is not three clones (seeded)
+            body: mixHex(mid, loRgb, 0.3 + hash2(tx, ty, 79 + i) * 0.35),
+            litC: mixHex(hi, [240, 244, 235], 0.18),
+            darkC: mixHex(lo, [0, 0, 0], 0.5),
+        })
+    }
     const cracks = []
     for (let i = 0; i < 2; i++) {
-        // a crack walks 3 seeded steps from a seeded edge point toward the tile
+        // a crack walks 4 seeded steps from a seeded edge point toward the tile
         // (sub-pixel start: an integer start only carries 5 bits an axis, and
         // neighbouring tiles would share stamps by birthday alone)
         let x = hash2(tx, ty, 21 + i) * TILE
         let y = 1 + hash2(tx, ty, 25 + i) * (TILE - 2)
         const line = [[x, y]]
-        for (let k = 0; k < 2; k++) {
+        for (let k = 0; k < 3; k++) {
             x += Math.floor((hash2(tx, ty, 31 + i * 4 + k) - 0.5) * 10)
             y += Math.floor((hash2(tx, ty, 37 + i * 4 + k) - 0.5) * 10)
             x = Math.max(1, Math.min(TILE - 2, x))
@@ -103,12 +122,18 @@ export function stoneGrain(tx, ty, v = 3) {
         }
         cracks.push(line)
     }
-    // speckle grain: eight 1px chips, half light half dark — the stone's own
-    // palette on both sides, so the slab reads as mineral, not as twigs on it
+    // mineral glints (#6008): seated on the boulder rims, not scattered over
+    // the slab — a uniform 1px scatter read as sensor noise at cabinet scale.
+    // Same seeded angles as before (variety law), half light half dark, in the
+    // stone's own palette on both sides.
     const chips = []
     for (let i = 0; i < 8; i++) {
-        chips.push([1 + Math.floor(hash2(tx, ty, 41 + i) * (TILE - 2)),
-            1 + Math.floor(hash2(tx, ty, 53 + i) * (TILE - 2))])
+        const b = boulders[i % boulders.length]
+        const ang = hash2(tx, ty, 41 + i) * Math.PI * 2
+        chips.push([
+            Math.max(1, Math.min(TILE - 2, Math.round(b.x + Math.cos(ang) * (b.r - 1)))),
+            Math.max(1, Math.min(TILE - 2, Math.round(b.y + Math.sin(ang) * (b.r * 0.8 - 1)))),
+        ])
     }
     // relief: the noise gradient says which way the ridge falls; the downhill
     // half of the dominant axis takes a soft shadow in the tile's own dark.
@@ -127,7 +152,7 @@ export function stoneGrain(tx, ty, v = 3) {
         wedge.c = mixHex(lo, [10, 12, 16], 0.55)
     }
     return {
-        cracks, chips, wedge,
+        cracks, chips, boulders, wedge,
         crackC: mixHex(lo, [12, 10, 8], 0.22),
         chipC: mixHex(hi, [240, 244, 235], 0.35),
         speckC: mixHex(lo, [0, 0, 0], 0.5),
