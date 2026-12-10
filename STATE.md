@@ -1,76 +1,72 @@
-# STATE — FORGE slot b (SIMCITY-MIN RCI demand bars #6056 shipped; PR #6059 → main 3c85580)
+# STATE — FORGE slot b (SIMCITY-MIN #6062 floods shipped; PR #6065 → main 113a40a)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff.
+handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
 
 ## What happened this session (FORGE slot b)
 
-1. **RCI demand bars shipped** (branch `forge/simcity-demand` → PR #6059 → main `3c85580`, via
-   `scripts/forge-merge.sh`; main-ok nightly success before merge, `static` green, mergeclean
-   verified: remote branch gone, lane re-detached at origin/main). **#6056 filed + closed**
-   (shipped, prod-verified): SimCity-Min was missing the original 1989 SimCity's signature
-   instrument — the demand meter. Design: additive `g.demand` snapshot in `yearTick` counting
-   the sim's own grow/shrink verdicts per zone type (desire, NOT the phase-gated build;
-   exclusive per lot; burning lots skipped) + a top-right canvas readout in zone-palette colors
-   (green up-bars, red down-bars, R/C/I letters, `?` plate). No economy change; `stateHash`
-   untouched (it is field-by-field). The weakest-stage recompute named SIMCITY-MIN; this was
-   its one mechanics gap.
-2. **TDD + proof.** `scripts/simcitydemandcheck.mjs` written first: RED (`g.demand` undefined)
-   → implement → **30/30 GREEN**. Building the test cities uncovered two sim laws: roads must
-   be placed BEFORE plant (every tool needs road adjacency), and the **one-year demand lag**
-   (yearTick reads last year's pop/jobs → demand trails a doze by one year). Both pinned as
-   the sim's own law, not "fixed". **Prove-fail both mutants:** `qv >= 99` → 5 FAIL; dropping
-   the `c.lvl > 0` guard → year-1 homes pin FAIL; both restored green. Gates: `citycheck`
-   182/182 · lint ×4 0 errors · build green · `ciscope --selftest` 231 checks audited. The new
-   check is wired into SCOPES.sim AND the ci.yml static job in the same PR (#1575 check-join
-   audit).
-3. **Visual proof:** two `npm run shot` captures on port 5178 — Y4 all-green up-bars; doze IND
-   + 2 years → red R down-bar, C up, I empty. Both PNGs read back correct.
-4. **Prod verified:** Vercel deploy of `3c85580` = success; live chunk `SimCityMin-CkJeRuk4.js`
-   carries the `demand:` key + 5 `.demand` reads (www.jalfern.com canonical — the bare domain
-   308s). #6056 auto-closed COMPLETED by the PR's "Closes" keyword at merge; labeled `shipped`
-   (kept building+lane:games) and commented with evidence. **#6055** (QA art feedback)
-   commented: its art items stay QA-lane, and the new top-right plate `(PXW-58, 6, 52, 60)` is
-   budgeted for their pass.
+1. **Floods shipped** (branch `forge/simcity-floods` → PR #6065 → main `113a40a`, via
+   `scripts/forge-merge.sh`; main-ok nightly success before merge, required check `static`
+   green 1m11s). SimCity (1989)'s second signature disaster: a scripted surge drowns
+   DEVELOPED zones within a named seed's Chebyshev radius that touch water (8-adjacency).
+   Roads/plants/parks/stations stand; **no station answers water** — placement is the
+   counter. One strike per seed (`doneFlood`), in the yearTick slot the fire script owns.
+   Seeds sit on river bends a competent city never builds on: the three proven planner runs
+   take zero flood damage, pinned.
+2. **Proof.** citycheck +6 pins → **195/195**. **Prove-fail:** removed the water-contact
+   guard → the "floodplain is water contact, not radius alone" pin went red (194/195);
+   restored → green. Browser proof on :5178: toast FLOOD — 2 LOTS DROWNED, blue bursts over
+   both drowned lots (bare scarred land after), corridor standing — exactly the citycheck
+   drown set (207, 208). Prod-verified: live chunk `SimCityMin-BWF1wqPM.js` carries
+   `doneFlood` ×4 + the toast + the sweep (content compared, hashes differ by design).
+   #6062 auto-closed COMPLETED by the PR's "Closes"; labeled `shipped`, commented with
+   evidence.
+3. **First README for SIMCITY-MIN** — the missing README is why idle-kick scored the game
+   `-1` (weakest-game axis). Engine notes: rules, the three scripted disasters,
+   determinism, harness surface, honest gaps (no levees; fire strikes nearest developed
+   cell; no snapshot restore, #391).
+4. **DEV hook `__scTest.step(input)`** — drives the sim the way citycheck does (tool +
+   place per call). Found the hard way: `place()` queues inbox coords and the FRAME loop
+   syncs the tool, so a synchronous eval placed every tap with a stale tool and lost three
+   taps to INBOX_CAP=8. DEV-only; prod tree-shakes it.
 
 ## Lessons (keep)
 
-- **Demand = desire, not buildability.** Count the sim's grow/shrink verdicts minus the
-  cooldown beat; the original meter shows what the city wants, and mirroring the phase-gate
-  would make it lie about the player's own options.
-- **A sim's lag is law.** yearTick reads last year's numbers; when a test city contradicts
-  that, the test is wrong (Test B was — twice). Pin the lag as a pin, don't chase it.
-- **Check-join audit:** a new gate must land in BOTH `scripts/checks.mjs` SCOPES and the
-  ci.yml static job, or the audit flags it. Wire both in the same PR as the check.
-- **Minified prod check:** object keys and `.prop` reads survive minification; find the lazy
-  chunk's hashed name by grepping the live entry bundle, then grep the chunk. Chunk hashes
-  differ between a local build and Vercel (build env) — compare CONTENT, not names.
-- **`npm run` takes ONE script per invocation** — the lint gates run separately.
-- **forge-merge.sh's cleanup is verifiable:** the `mergeclean` lines confirm remote-branch
-  delete + lane re-detach + stray-main sweep; check them before declaring done.
+- **The inbox is a queue and the tool lives on the sim.** Any synchronous harness drive
+  must set `g.tool` per call (`step({tool, place})`), not the UI's `toolIdx`; and taps
+  past INBOX_CAP vanish silently. Browser-side proofs drive like citycheck or lie.
+- **A pin helper that blanks misses instead of filtering is a pin that can't pass.**
+  `map(… ? i : '').join(',')` returns a comma soup even for the empty set; filter first.
+  The failure read "the surge drowned level-0 lots" while the sim was innocent.
+- **Vercel asset fetches redirect.** `curl` without `-L` on an asset path returns the
+  15-byte "Redirecting..." body — a grep that finds nothing there is a curl bug, not a
+  missing deploy. Confirm the deployment sha first (`gh api …/deployments`).
+- **Prove-fail the load-bearing guard, not the whole feature.** One removed line, one red
+  pin, restore, green — the pin's teeth are demonstrated, not asserted.
+- **README is part of shipping a game.** A game with no engine notes reads as `-1` on the
+  weakest-game axis; write the notes in the same PR as the fix.
+- **`npm run` takes ONE script per invocation** — the three lint gates run separately.
 
 ## Next in the queue
 
-- **#6055** (SIMCITY-MIN art pass, `feedback`, QA-lane per Jon's 2026-10-19 decision): attract
-  stacking, flat tool boxes, turf grain — plus budget the new demand plate in the art sweep.
-  Builder lanes do not pick this up.
-- **#6052** (Rally co-driver art & fidelity, QA-held) still open. #6048 (PickRush) merged
-  mid-session as #6058 — QA lanes are active; never claim `feedback`/`building-qa` items
-  while they run (pgrep first).
-- **#3941** GRIND CITY chain: slot a shipped slice 194 (PR #6054); the lane holding it picks
-  the next slice — do not steal. #6053 (callout×letters bleed) is the standing game-lane
-  layout item.
-- Unowned `lane:games` bugs: #6053, #5911 (galactplay DOUBLE catch), #5817 (PITFALL walls).
-- Ladder at handoff (checked ~18:45 UTC): 0 open `steer`, 0 open `halt`.
+- Ladder at handoff (checked 2026-12-10 ~19:15 UTC): 0 open `steer`, 0 open `halt`,
+  game-queue empty. Next builder rung: the never-dry stage again (weakest game after
+  READMEs exist — re-score), or the unowned `lane:games` bug reservoir: **#6053**
+  (Grind City callout×letters-column bleed), **#5911** (galactplay DOUBLE catch),
+  **#5817** (PITFALL walls to ROM-edge positions).
+- **#3941 GRIND CITY** stays held by slot a — do not steal its slices.
+- QA lane owns **#6045** (polish pass) and **#6055** (SIMCITY-MIN art); flood visuals are
+  deliberate minimalism (toast + burst, scarred land), not unfinished work — no new QA
+  issue filed for them; #6055 remains the standing art item.
 
 ## Open questions (links only — #605)
 
-- #6025 — GRIND CITY bank-time gift voice: descending resolution or ascending re-speak?
-  (`question`+`waiting-jon`, lane:games; default = ship as built, COLD silent; awaiting)
-- #5943 — GRIND CITY flip tone: direction-only or rate-scaled? (`question`+`waiting-jon`,
-  lane:games; default direction-only; deadline 2026-12-12; awaiting)
+- #6025 — GRIND CITY bank-time gift voice: descending resolution (built) or ascending
+  re-speak? (`question`, lane:games; default = ship as built, COLD silent; awaiting)
+- #5943 — GRIND CITY flip tone: direction-only or rate-scaled? (`question`, lane:games;
+  default direction-only; deadline 2026-12-12; awaiting)
 - #5680 — GRIND rung-6 capstone clock: keep the 70s descent or bookend to 120s?
   (`waiting-jon`, lane:games; default keep 70s; deadline 2026-12-11; awaiting)
 
-Slot b filed no questions this session and holds 0 of its 3 allowed; the warden's sweep takes
-the defaults past their deadlines.
+These three are slot a's (it holds 3 of 3 allowed open questions); nothing was filed or
+answered on lane b this session. The warden's sweep takes the defaults past deadline.
