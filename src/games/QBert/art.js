@@ -183,25 +183,48 @@ export function bertSprite(frame, facing) {
     const f = ((frame % 7) + 7) % 7
     return sprite(`bert-${f}-${facing}`, 18, 20, (g) => {
         const b = PAL.bert, d = PAL.bertDark
+        const ink = shade(PAL.bertDark, 0.5)    // near-black brown outline
+        const lit = shade(b, 1.22)              // sunlit crown
+        const sole = shade(PAL.bertFoot, 0.62)  // shaded foot sole
         const { fy, bh, splay } = BERT_GEO[f]
         const bt = fy - bh
-        // neck: only when the compressed body drops below the head
-        if (bt > 8) px(g, 7, 8, 4, bt - 8, b)
-        // big hind feet (splayed outward in the squash frames)
-        px(g, 1 - splay, fy, 6, 3, PAL.bertFoot)
-        px(g, 11 + splay, fy, 6, 3, PAL.bertFoot)
-        if (f === 1 || f === 2) { px(g, 2, fy + 2, 5, 1, shade(PAL.bertFoot, 0.7)); px(g, 11, fy + 2, 5, 1, shade(PAL.bertFoot, 0.7)) }
+        // ink silhouette: one dark row around the whole body so the bird reads
+        // as a shape against any cube colour (the flat single-tone body used to
+        // melt into the background). Every rect below stays at its pinned spot.
+        px(g, 1 - splay, bt - 1, 16 + 2 * splay, bh + 2, ink)
+        // neck: only when the compressed body drops below the head; dark so it
+        // recedes behind the crown
+        if (bt > 8) px(g, 7, 8, 4, bt - 8, d)
         // body
         px(g, 3, bt, 12, bh - 2, b)
         px(g, 2 - splay, bt + 2, 14 + splay * 2, bh - 2, b)
+        // lit crown + dark belly: a three-tone body instead of one flat orange
+        px(g, 3, bt, 12, 2, lit)
         px(g, 3, fy - 2, 12, 2, d)
-        // long snout (faces `facing`: 1 right, -1 left)
-        const fx = facing > 0 ? 13 : -1
-        px(g, fx < 0 ? 1 : 14, fy - 8, 4, 3, b)
-        px(g, fx < 0 ? 0 : 16, fy - 7, 2, 2, b)
-        // eyes on the stalk
+        // eye stalks: shaded on the outer side so they read as stalks, not antennae
         px(g, 5, 4, 3, 5, b)
         px(g, 10, 4, 3, 5, b)
+        px(g, 5, 4, 1, 5, d)
+        px(g, 12, 4, 1, 5, d)
+        // little arms
+        px(g, 1 - splay, fy - 6, 2, 3, d)
+        px(g, 15 + splay, fy - 6, 2, 3, d)
+        // big hind feet (splayed outward in the squash frames), shaded sole on
+        // every frame — the old fy+2 detail clipped away on the grounded frames
+        px(g, 1 - splay, fy, 6, 3, PAL.bertFoot)
+        px(g, 11 + splay, fy, 6, 3, PAL.bertFoot)
+        px(g, 1 - splay, fy + 1, 6, 2, sole)
+        px(g, 11 + splay, fy + 1, 6, 2, sole)
+        // long beak (faces `facing`: 1 right, -1 left) in foot-yellow with an
+        // ink mouth line — the old orange snout read as a second body blob
+        const fx = facing > 0 ? 13 : -1
+        px(g, fx < 0 ? 1 : 14, fy - 8, 4, 3, PAL.bertFoot)
+        px(g, fx < 0 ? 0 : 16, fy - 7, 2, 2, PAL.bertFoot)
+        px(g, fx < 0 ? 0 : 14, fy - 7, fx < 0 ? 5 : 4, 1, ink)
+        // eyes on the stalks: ink socket frames drawn over the stalk tops, so
+        // each white sits IN a socket with a 1px ink line under it
+        px(g, 3, 0, 6, 6, ink)
+        px(g, 9, 0, 6, 6, ink)
         px(g, 4, 1, 4, 4, '#f8f8f8')
         px(g, 10, 1, 4, 4, '#f8f8f8')
         if (f === 6) {
@@ -212,9 +235,6 @@ export function bertSprite(frame, facing) {
             px(g, 11 + (facing > 0 ? 1 : 0) - 1, 2, 1, 2, '#101010')
             if (f === 2) px(g, 7, 6, 4, 1, d)  // the apex-tuck smile
         }
-        // little arms
-        px(g, 1 - splay, fy - 6, 2, 3, d)
-        px(g, 15 + splay, fy - 6, 2, 3, d)
     })
 }
 
@@ -528,9 +548,18 @@ export function paintBg(ctx, Wn, Hn, tick = 0) {
 }
 
 export function lifeGlyph(ctx, x, y) {
-    px(ctx, x + 1, y + 3, 5, 4, PAL.bert)
-    px(ctx, x + 2, y, 3, 3, '#f8f8f8')
-    px(ctx, x + 3, y + 1, 1, 1, '#101010')
+    // the HUD bird speaks the same language as the hero sprite: ink outline,
+    // lit crown, dark belly, foot-yellow feet — still a 7x8 footprint, because
+    // index.jsx spaces the icons 9px apart.
+    const ink = shade(PAL.bertDark, 0.5)
+    const lit = shade(PAL.bert, 1.22)
+    px(ctx, x + 1, y, 5, 3, ink)            // eye socket block
+    px(ctx, x, y + 2, 7, 5, ink)            // body outline
+    px(ctx, x + 1, y + 3, 5, 3, PAL.bert)   // body
+    px(ctx, x + 1, y + 3, 5, 1, lit)        // sunlit crown
+    px(ctx, x + 1, y + 5, 5, 1, PAL.bertDark) // dark belly
+    px(ctx, x + 2, y + 1, 3, 2, '#f8f8f8')  // eye in its socket
+    px(ctx, x + 3, y + 1, 1, 1, '#101010')  // pupil
     px(ctx, x, y + 7, 2, 1, PAL.bertFoot)
     px(ctx, x + 5, y + 7, 2, 1, PAL.bertFoot)
 }
