@@ -17,7 +17,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds } from './sim.js'
+import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds, fireForecasts } from './sim.js'
 import { W, H, SCEN } from './scen.js'
 import { plan } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
@@ -125,7 +125,11 @@ const SimCityMinGame = () => {
                 // low filtered-noise bed, not the fire's sweep, and the burst
                 // is a third of the fire's size. The warning must read as a
                 // warning, never as the disaster itself.
-                else if (e.type === 'firewatch') { say(`SOMETHING SMOLDERS AT ${e.x},${e.y}`); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
+                // #6110: the toast points at the DAMAGE — the forecast cell the
+                // fire law will strike rides the event, so the crackle says
+                // both where the seed is and where the fire waits. A null
+                // strike (nothing developed anywhere) leaves the old terse line.
+                else if (e.type === 'firewatch') { say(e.strike ? `SOMETHING SMOLDERS AT ${e.x},${e.y} — FIRE WAITS AT ${e.strike[0]},${e.strike[1]}` : `SOMETHING SMOLDERS AT ${e.x},${e.y}`); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
                 else if (e.type === 'spread') { burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#ffb37a') }
                 else if (e.type === 'doused') { say('FIRE Doused'); audioController.playTone(660, 0.1, 'triangle', 0.05) }
                 else if (e.type === 'ash') { audioController.playNoise(0.12, 0.06) }
@@ -437,14 +441,33 @@ const SimCityMinGame = () => {
         const paint = () => {
             const tk = gs.tick
             const lit = litSet(gs)
-            // #6099: the smolder set — derived from the fire script every
-            // frame (a handful of seeds; the walk is the export's whole job),
-            // never a grid field, so the warning cannot drift from the law
-            // it warns about.
-            const smolderSet = new Set(smolderingSeeds(gs).map((f) => f.y * W + f.x))
+            // #6099/#6110: the smolder set and the fire forecast — BOTH derived
+            // from the fire script every frame in ONE walk (a handful of seeds;
+            // the walk is the export's whole job), never a grid field, so the
+            // warning cannot drift from the law it warns about. The smolder
+            // marks the seed; the forecast marks the cell the law will strike.
+            const fore = fireForecasts(gs)
+            const smolderSet = new Set(fore.map((f) => f.y * W + f.x))
             ctx.fillStyle = '#0c1410'
             ctx.fillRect(0, 0, PXW, PXH)
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x))
+            // #6110 the forecast: corner brackets on the marked cell. The
+            // smolder says SOMETHING is coming; the brackets say WHERE. Fire's
+            // own colors at warning height — the smolder's embers breathe at
+            // low heat, these are the target lock — on the river's 24-tick
+            // clock, so the two warnings breathe together. 2px arms inset 2px:
+            // distinct from the cursor's full 1px rectangle. Two seeds may
+            // mark the same cell; identical overdraw, one look. A null strike
+            // is the dud year: nothing developed anywhere, nothing to mark.
+            ctx.fillStyle = Math.floor(tk / 24) % 2 === 0 ? '#ff7d3d' : '#ffcf3d'
+            for (const f of fore) {
+                if (!f.strike) continue
+                const bx = f.strike[0] * TILE, by = f.strike[1] * TILE
+                ctx.fillRect(bx + 2, by + 2, 6, 2); ctx.fillRect(bx + 2, by + 2, 2, 6)
+                ctx.fillRect(bx + TILE - 8, by + 2, 6, 2); ctx.fillRect(bx + TILE - 4, by + 2, 2, 6)
+                ctx.fillRect(bx + 2, by + TILE - 4, 6, 2); ctx.fillRect(bx + 2, by + TILE - 8, 2, 6)
+                ctx.fillRect(bx + TILE - 8, by + TILE - 4, 6, 2); ctx.fillRect(bx + TILE - 4, by + TILE - 8, 2, 6)
+            }
             for (let i = parts.length - 1; i >= 0; i--) {
                 const p = parts[i]; p.t++; p.x += p.vx; p.y += p.vy
                 if (p.t > 30) { parts.splice(i, 1); continue }
@@ -654,6 +677,10 @@ const SimCityMinGame = () => {
                     // #6099: the live watch list — [x, y] of every seed whose
                     // smolder is on screen right now (the year of lead time).
                     smolder: smolderingSeeds(gs).map((f) => [f.x, f.y]),
+                    // #6110: the live forecast — [seedX, seedY, strikeX,
+                    // strikeY] per smoldering seed; a -1,-1 strike is the dud
+                    // year (nothing developed anywhere for the law to strike).
+                    forecast: fireForecasts(gs).map((f) => [f.x, f.y, f.strike ? f.strike[0] : -1, f.strike ? f.strike[1] : -1]),
                     cellAt: (x, y) => { const c = gs.grid[y * W + x]; return c ? { t: c.t, lvl: c.lvl, burn: c.burn, scar: c.scar, flood: c.flood } : null },
                     evLog: evLog.slice(-120),
                 }),
@@ -671,7 +698,7 @@ const SimCityMinGame = () => {
                 getState: () => [
                     `${SCEN[gs.sc].name}  Y${gs.year}/${SCEN[gs.sc].deadline}  pop ${gs.pop}/${SCEN[gs.sc].target}  jobs ${gs.jobs}  tax ${gs.tax}%`,
                     `funds $${gs.funds}  in $${gs.income}  out $${gs.expense}  score ${gs.score}  tool ${TOOLNAMES[toolIdx]}`,
-                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}  floods ${gs.grid.filter((c) => c.flood > 0).length}  smolders ${smolderingSeeds(gs).length}`,
+                    `cursor ${gs.cursor.x},${gs.cursor.y}  lit ${litSet(gs).size}  fires ${gs.grid.filter((c) => c.burn).length}  scars ${gs.grid.filter((c) => c.scar).length}  floods ${gs.grid.filter((c) => c.flood > 0).length}  smolders ${smolderingSeeds(gs).length}  forecast ${fireForecasts(gs).filter((f) => f.strike).length} marked`,
                     gs.demand ? `demand  R +${gs.demand.res.up}/-${gs.demand.res.down} of ${gs.demand.res.n}   C +${gs.demand.com.up}/-${gs.demand.com.down} of ${gs.demand.com.n}   I +${gs.demand.ind.up}/-${gs.demand.ind.down} of ${gs.demand.ind.n}` : 'demand  (no snapshot)',
                     `screen ${screenRef.current}  paused ${pausedRef.current}  end ${gs.end} ${gs.endWhy || ''}`,
                 ],

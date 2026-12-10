@@ -7,7 +7,7 @@
 // (ROAD adjacency, power-along-roads, POP-IS-RES-ONLY, ledger to the dollar)
 // · the tap path (cursor moves don't tick, taps queue, alerts survive)
 // · disaster pins (scripted fire, dousing, spread determinism, tornado cut,
-//   the smolder's year of lead time)
+//   the smolder's year of lead time, the forecast's marked cell)
 // · doing nothing loses · the proven runs (the attract demo replays these)
 // · the SLACK RULE (one fewer plant, one fewer station, one plant less cash)
 // · the STABILITY/FUN stat harness (growth saturates, never explodes or
@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
+import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, fireForecasts, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
 import { plan } from '../src/games/SimCityMin/planner.js'
 import { SCEN, W, H } from '../src/games/SimCityMin/scen.js'
 
@@ -354,6 +354,124 @@ section('DISASTER PINS')
         const h0 = stateHash(g)
         smolderingSeeds(g)
         ok(stateHash(g) === h0, 'smolderingSeeds wrote to the city — the warning changed the law')
+    }
+
+    // ── THE FORECAST (#6110) — the smolder's warning, pointed at the damage ──
+    // fireForecasts is the smolder's window with the strike law's own answer
+    // attached: same year gate, same doneFire gate, and every entry's strike
+    // computed through strikeCellFor — the helper the strike loop runs. These
+    // pins hold that promise from three sides: the window (per seed, every
+    // scenario), the answer (an independent re-implementation of the
+    // nearest-developed-burnable-cell law, agreeing on a developed city and
+    // going null on a bare one), and the payoff (real stepping: the marked
+    // cell is where the fire lands, and a station in its ring answers it).
+    // purity: the legibility layer never writes to the law
+    {
+        const g = newCity(2)
+        g.year = SCEN[2].fires[1].year - 1
+        const h0 = stateHash(g)
+        fireForecasts(g)
+        ok(stateHash(g) === h0, 'fireForecasts wrote to the city — the forecast changed the law')
+    }
+    // the window itself, on every seed of every scenario: the forecast opens
+    // at f.year - 1, a dud ('d') keeps it, a strike ('i') ends it
+    for (let sc = 0; sc < SCEN.length; sc++) {
+        for (let i = 0; i < SCEN[sc].fires.length; i++) {
+            const f = SCEN[sc].fires[i]
+            const g = newCity(sc)
+            const has = () => fireForecasts(g).some((p) => p.i === i)
+            g.year = f.year - 2
+            ok(!has(), `s${sc} seed ${i} was forecast before its watch year — the warning is a lie`)
+            g.year = f.year - 1
+            ok(has(), `s${sc} seed ${i} had no forecast in its watch year — the city got no warning`)
+            g.doneFire.push(i + 'd')
+            ok(has(), `s${sc} seed ${i} lost its forecast to a dud — the seed is not armed anymore`)
+            g.doneFire.push(i + 'i')
+            ok(!has(), `s${sc} seed ${i} still forecasts after the strike — the warning outlived the fire`)
+        }
+    }
+    // the answer: an independent oracle. The check script re-implements the
+    // fire law from its README text — the seed cell when it stands developed,
+    // else the nearest developed burnable cell, fixed scan order, strict <,
+    // ties to the lower index, burning cells skipped — and it must agree with
+    // the forecast on a developed city at the watch year. Vacuity guards:
+    // the seed stands on terrain, and the city has lots for the law to find.
+    const oracleStrike = (g, x, y) => {
+        const zone = (t) => t >= T.RES && t <= T.IND
+        const at = g.grid[idx(x, y)]
+        if (zone(at.t) && at.lvl > 0) return [x, y]
+        let best = null, bd = Infinity
+        for (let i = 0; i < g.grid.length; i++) {
+            const c = g.grid[i]
+            if (c.burn) continue
+            if (!zone(c.t) || c.lvl <= 0) continue
+            const nx = i % W, ny = (i - nx) / W
+            const d = (nx - x) * (nx - x) + (ny - y) * (ny - y)
+            if (d < bd) { bd = d; best = [nx, ny] }
+        }
+        return best
+    }
+    {
+        const f0 = SCEN[0].fires[0]
+        const g = floodCity(true)
+        runToYear(g, f0.year - 1)
+        const seed = g.grid[idx(f0.x, f0.y)]
+        ok(!(seed.t >= T.RES && seed.t <= T.IND && seed.lvl > 0),
+            'the seed cell stood developed — the oracle agreement never tests the near-law')
+        const fc = fireForecasts(g).find((p) => p.i === 0)
+        const want = oracleStrike(g, f0.x, f0.y)
+        ok(!!want, 'the oracle found nothing to burn in a developed city — the agreement test is vacuous')
+        ok(!!fc && !!fc.strike && fc.strike[0] === want[0] && fc.strike[1] === want[1],
+            `the forecast marked ${fc && fc.strike ? fc.strike.join(',') : 'nothing'}, the law strikes ${want ? want.join(',') : 'nothing'}`)
+        ok(!!fc && !!fc.strike && !(fc.strike[0] === f0.x && fc.strike[1] === f0.y),
+            'the forecast echoed the seed — it points at the corner, not the damage')
+        // the bare city: the dud year made visible — nothing developed, null strike
+        const bare = newCity(0)
+        bare.year = f0.year - 1
+        const bf = fireForecasts(bare)
+        ok(bf.length > 0 && bf.every((p) => p.strike === null),
+            'a bare city forecast a strike — the dud year is not null')
+    }
+    // the payoff, by real stepping: on the station city the marked cell is
+    // where the fire lands AND the station answers it (doused, burn cleared
+    // in the same yearTick). On the bare city the same mark is doom: the
+    // fire lands on it and burns (CFG.fireYears of it, no station to answer).
+    {
+        const f0 = SCEN[0].fires[0]
+        const guarded = floodCity(true)
+        runToYear(guarded, f0.year - 1)
+        const fc = fireForecasts(guarded).find((p) => p.i === 0)
+        ok(!!fc && !!fc.strike, 'the guarded city had no forecast at its watch year — the counterplay test is vacuous')
+        const si = guarded.grid.findIndex((c) => c.t === T.FIRE)
+        ok(si >= 0 && !!fc && !!fc.strike && Math.max(Math.abs((si % W) - fc.strike[0]), Math.abs(((si - (si % W)) / W) - fc.strike[1])) <= CFG.fireRadius,
+            "the station sat outside the marked cell's douse ring — the answer test is vacuous")
+        let fireEvt = null, doused = false
+        for (let t = 0; t < CFG.yearTicks * 2 && !guarded.end; t++) {
+            step(guarded, {})
+            for (const e of guarded.events) {
+                if (e.type === 'fire' && !fireEvt) fireEvt = e
+                if (e.type === 'doused') doused = true
+            }
+            if (fireEvt && doused) break
+        }
+        ok(!!fireEvt, 'the guarded city never saw its forecast fire — the promise is theatre')
+        ok(!!fireEvt && !!fc && fireEvt.x === fc.strike[0] && fireEvt.y === fc.strike[1],
+            `the fire struck ${fireEvt ? fireEvt.x + ',' + fireEvt.y : 'nothing'}, the forecast marked ${fc && fc.strike ? fc.strike.join(',') : 'nothing'}`)
+        ok(doused && !!fc && !!fc.strike && guarded.grid[idx(fc.strike[0], fc.strike[1])].burn === 0,
+            "the station never answered the forecast fire — the marked cell's ring is a lie")
+        const bare = floodCity(false)
+        runToYear(bare, f0.year - 1)
+        const bf = fireForecasts(bare).find((p) => p.i === 0)
+        let bareEvt = null
+        for (let t = 0; t < CFG.yearTicks * 2 && !bare.end; t++) {
+            step(bare, {})
+            for (const e of bare.events) if (e.type === 'fire' && !bareEvt) bareEvt = e
+            if (bareEvt) break
+        }
+        ok(!!bareEvt && !!bf && bareEvt.x === bf.strike[0] && bareEvt.y === bf.strike[1],
+            `the bare city's fire struck ${bareEvt ? bareEvt.x + ',' + bareEvt.y : 'nothing'}, the forecast marked ${bf && bf.strike ? bf.strike.join(',') : 'nothing'}`)
+        ok(!!bareEvt && bare.grid[idx(bareEvt.x, bareEvt.y)].burn > 0,
+            "the bare city's forecast fire burned nothing — the marked cell was doom and survived")
     }
 
     // ── LEVEES (#6071) — the wall that answers water ──

@@ -38,6 +38,18 @@ dice to roll and `citycheck` audits them like barrage patterns.
   derived state (`smolderingSeeds(g)` — a read-only walk over the script,
   no grid field): the warning shows the plan, never changes it, and
   `stateHash` is untouched.
+- **The forecast** (#6110) — the smolder's warning, pointed at the damage.
+  During the smolder year the map also marks the cell the fire law will
+  strike (corner brackets on the river's clock; the toast reads
+  `SOMETHING SMOLDERS AT x,y — FIRE WAITS AT a,b`), computed through
+  `strikeCellFor` — the strike loop's own helper — so warning and law
+  cannot diverge about what the law is. The mark is the city as it stands;
+  the strike is the city as the strike year's economy left it — one growth
+  beat of honest uncertainty (the original never told you where the fire
+  would break either), and a station inside the marked cell's douse ring
+  answers it either way. Derived state like the smolder (`fireForecasts(g)`,
+  `stateHash` untouched); a null mark (nothing developed anywhere) keeps
+  the terse toast — the dud year stays a dud.
 - **Tornado** (EMBERFALL) — a scripted path; concrete plants stand, zones
   along the path burn, and the wreck rule (`t >= ROAD`, plants excepted)
   tears levees down like any other plant.
@@ -74,13 +86,16 @@ dice to roll and `citycheck` audits them like barrage patterns.
 
 ## Determinism & verification
 
-No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (261
+No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (302
 checks) pins the laws: growth phases, the jobF branches, fire dousing,
 tornado concrete, flood water-contact + one-strike-per-seed + the
 fire→jobs→shrink chain, the smolder's watch window + dud-persistence on
 all seven seeds (prove-failed: removing the firewatch push reddens
 exactly the two event pins; making a dud clear the smolder reddens
-exactly the eight dud pins), the levee's build laws + hold/reach/wreck/upkeep
+exactly the eight dud pins), the forecast's window + an independent
+oracle of the strike law + real-stepping counterplay on the marked cell
+(prove-failed: the shared watch-year line broken one year early reddens
+every window pin — smolder and forecast read the same line), the levee's build laws + hold/reach/wreck/upkeep
 pins (prove-failed: removing the `walled()` guard reddens 5 of them), the
 standing-water countdown (prove-failed: skipping the yearTick decrement
 reddens exactly the two drain pins), and three proven planner runs that
@@ -107,7 +122,8 @@ the budget allows.
 Cursor + tool + tap-to-place; `Space` taps the inbox; arrows pan/move the
 cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
 DEV hooks (`window.__scTest`): `probe` (with `cellAt(x,y)` — tile, lvl,
-burn, scar, flood — and `smolder`, the live watch list of seeds), `start`, `hash`, `setTool`,
+burn, scar, flood — `smolder`, the live watch list of seeds, and `forecast`,
+the marked cells: `[seedX, seedY, strikeX, strikeY]`, -1 for a null strike), `start`, `hash`, `setTool`,
 `cursorTo`, `place(x,y,tool)`, `years(n)`, and `step(input)` — the last
 drives the sim exactly the way `citycheck` does (tool + place per call).
 Plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
@@ -121,12 +137,18 @@ FIELD) — the honest decline is wired for every other key.
   #6081: shipped — standing water, the drain countdown and the levee lap
   landed (see Standing water above), and `simcityfloodcheck` grades the
   lake in pixels.
-- The fire script strikes the *nearest developed cell*, so a city that
+- ~~The fire script strikes the *nearest developed cell*, so a city that
   sprawls early meets fires in unexpected places — faithful to "the fire
   strikes the city where the city is", but it makes fire placement less
   predictable than flood placement. The smolder (#6099) gives the seed a
   visible year of lead time, but the strike cell is wherever the city
   stood when the seed struck: the warning points at the seed, not the
-  damage.
+  damage.~~
+  #6110: shipped — the fire forecast marks the cell the law will strike
+  during the smolder year (see The forecast above): `strikeCellFor` is one
+  helper read by both the strike loop and the map, so warning and law are
+  one code path. The strike law itself is unchanged — the mark carries the
+  honest uncertainty of the year's growth, and a station inside the marked
+  cell's douse ring answers it either way.
 - No save/restore in the DEV hooks: the sim state holds functions JSON can't
   copy (#391), so replays are scripts, not snapshots.
