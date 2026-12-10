@@ -186,5 +186,95 @@ r.check('a day-old line retires instead of waiting',
     (await chip()) === null && (await pending()) === null && (await storageTick()) === null,
     `chip ${await chip()}, stored ${await storageTick()}`)
 
+// #3941 slice 193 — THE RESUME CARRIES THE CONTRACT: the flow state lives in
+// the cabinet's render closure (flowPeakTier/flowHolds — never in the sim), so
+// before this slice a resumed run lost everything it kept: startGhost re-armed
+// both at zero and the pack had nowhere to carry them. gcdrive's giftLeg proved
+// the keep in one life; this leg packs a kept REDLINE, walks away (reload), and
+// resumes with a real R — the over card must still pay the gift off the PACK's
+// contract. The forced ride's line is the sim's OWN trick names (strings):
+// flowRead only ever reads chain.length, but validRun demands strings, so the
+// packed sim must pass validation on reload or the line would retire.
+const carryLeg = await page.evaluate(async () => {
+    const g = window.__game, t = window.__grindTest
+    const frame = () => new Promise(r => setTimeout(r, 180))
+    g.reset(7); t.start(); g.step({}, 1); await frame()
+    const wallet0 = t.state().shop.wallet
+    // giftLeg's forced world, byte for byte — except the line is three real
+    // trick names: 7 sub-steps of 10 stepped ticks re-forcing top speed + the
+    // line, then the frame that credits the elapsed ticks to tier 3.
+    for (let i = 0; i < 7; i++) { t.teleport({ speed: 9, chain: ['Melon', '50-50', 'Boardslide'], chainClean: 0 }); g.step({}, 10) }
+    await frame()
+    const kept = t.state().flow
+    t.forceSave()
+    let stored = null
+    try { stored = JSON.parse(window.localStorage.getItem('grindcity.run.v1')) } catch { /* no storage */ }
+    return { wallet0, kept, stored }
+})
+r.check('#3941 live: the forced REDLINE is kept before the save — peak 3, kept 3, gift 4 (giftLeg\'s world, sliced at the boundary)',
+    carryLeg.kept && carryLeg.kept.tier === 3 && carryLeg.kept.peak === 3 &&
+    carryLeg.kept.kept === 3 && carryLeg.kept.gift === 4,
+    JSON.stringify(carryLeg.kept))
+r.check('#3941 live: the contract rides the waiting line — the stored pack carries peak 3, the REDLINE hold and a kept second (ticks[3] ≥ 60)',
+    carryLeg.stored && carryLeg.stored.flow && carryLeg.stored.flow.peak === 3 &&
+    carryLeg.stored.flow.holds && carryLeg.stored.flow.holds.tier === 3 &&
+    carryLeg.stored.flow.holds.ticks[3] >= 60,
+    JSON.stringify(carryLeg.stored && carryLeg.stored.flow))
+
+// walk away: reload the page mid-run — a pack whose flow key failed validation
+// would retire the line (validRun refuses a bad shape), so the chip is the
+// proof the contract survived the boundary
+await page.reload()
+await waitForHook()
+r.check('#3941 live: after reload the line still waits — the chip proves the pack validated WITH its flow key',
+    (await chip() || '').includes('LINE WAITS'), await chip())
+
+// a real R resumes — and the resumed run's contract is the PACK's contract
+await page.keyboard.press('KeyR')
+await page.waitForTimeout(150)
+// lock the clock the moment the resume lands: the carried hold credits from the
+// pack's own tick (one frame of granularity, the chip's), so a frozen world keeps
+// the gift's arithmetic exact — +4, never a bonus drift from wall-clock reading
+await page.evaluate(() => window.__game.step({}, 0))
+const carried = await probe()
+r.check('#3941 live: the real R resume carries the contract — peak 3, kept 3, gift 4 off the pack, not the cabinet\'s zero',
+    carried.screen === 'play' && carried.flow && carried.flow.peak === 3 &&
+    carried.flow.kept === 3 && carried.flow.gift === 4,
+    JSON.stringify(carried.flow))
+
+// force the clock out — checkEnd banks the KEPT gift off the CARRIED contract
+// (the same bankGems call as the collected gems, wallet never score)
+await page.evaluate(() => {
+    const t = window.__grindTest
+    t.teleport({ timeLeft: 0.01 })
+    window.__game.step({}, 2)
+    window.__game.release()
+})
+// the card rises with the React commit; Space retires an 'over' card, so poll
+// — and only a recap screen ever earns a key
+for (let i = 0; i < 8; i++) {
+    const s = await page.evaluate(() => window.__grindTest.state().screen)
+    if (s === 'over') {
+        if (await page.evaluate(() => !!document.querySelector('[data-q="flow-gift"]'))) break
+        await page.waitForTimeout(150)
+        continue
+    }
+    if (s === 'replay' || s === 'flight') { await page.keyboard.press('Space'); await page.waitForTimeout(250) }
+    else await page.waitForTimeout(150)
+}
+const giftOver = await page.evaluate(() => {
+    const t = window.__grindTest
+    const el = document.querySelector('[data-q="flow-gift"]')
+    return {
+        txt: el ? el.textContent.trim() : null,
+        color: el ? el.style.color : null,
+        wallet: t.state().shop.wallet, flowKept: t.state().flow.kept,
+    }
+})
+r.check('#3941 live: the over card pays the CARRIED keep — FLOW REDLINE +4 in the chip\'s own red, and the wallet holds the gift',
+    giftOver.txt === 'FLOW REDLINE +4 ◆' && giftOver.color === 'rgb(255, 77, 77)' &&
+    giftOver.wallet - carryLeg.wallet0 >= 4 && giftOver.flowKept === 3,
+    JSON.stringify(giftOver))
+
 r.check('zero page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 r.exit(browser)
