@@ -12166,3 +12166,50 @@ it packed. The flow chip's call state (`flowCallTracker`) is NOT carried — a
 resumed run's first rise fires from a zero tracker, which is the call's own
 honesty (a call is a moment, not a property; slice 185's law). The next
 slice's shape is whatever the README's next question is.
+
+## Slice 194 — THE BANNER DROPS BELOW THE BAND (#5918, part of #3941)
+
+The fix #5918 asked for, on the game lane's side of the ledger. The goal
+banner sat on a fixed 17.5rem (280px) line; the trick callout rides 46% of
+the stage height. On a tall phone the band starts below 280 and the two
+shouts never meet — but on a SHORT phone (~540–652px tall) the band climbs
+ACROSS the fixed line and the two prints overlapped: measured msg×callout
+2678px² at 320×568 and 1236px² at 360×640, the law's own phone loop red on
+the drive leg (the only advisory FAIL baseline left when this slice opened).
+
+The fix moves the BANNER, not the callout — and that direction is the whole
+design. Lifting the callout would have pushed it INTO the S-K-A-T-E letters
+column (fixed px, content-sized, reaching y=273), trading one bleed for a
+worse one. Instead the banner now tracks the band on short screens: a
+stacked media variant (`max-sm:` + `[@media(max-height:652px)]:`) puts the
+top at `max(46% + 3.5rem, 17.5rem) + sat`. The 46% is the callout's OWN
+percentage and both are direct children of the same HUD layer, so the
+percentages mean the same pixels on both. 3.5rem = the callout's own 32px
+box (text-2xl) plus a 24px breath that absorbs the JS scale pop (~2.4px of
+visual growth the class never sees — the sim writes only textContent to
+hud.msg, the class is the sole position authority). The height query, not a
+width query: the collision is height-driven and Tailwind's width-based
+arbitrary breakpoints can't express it; 652px is the issue's window top —
+653 clears on its own (measured).
+
+The `max()` floor IS today's line, so nothing that was green moves: every
+height ≥653 keeps the 280px slot byte-for-byte, every landscape box keeps it
+too (below ~487px tall the floor wins and the callout is far above anyway),
+and desktop never enters the variant (`sm:top-12` sits above the column by
+construction). Prove-fail ran both ways: revert the class → 2678/1236 red;
+restore → 0 at all six probe viewports (320×568, 360×640, 375×667, 390×844,
+320×540, 360×653), banner at 317/350/304 only where it had to move, 280
+everywhere it didn't.
+
+The law got STRONGER, not weaker (Jon's rule — don't green a rule by
+loosening it): 360×640 joins the gcdrive phone loop beside 390×844 and
+320×568, same worst-case strings, same gates. The callout selector
+(`top-[46%]`) is untouched.
+
+**Honest gaps left.** The callout×letters-column bleed is PRE-EXISTING and
+untouched — 1080px² at 320×568, 2250px² at 320×540 — the law never gated
+it and this slice doesn't pretend to; it gets its own issue. The banner's
+overlap with the VirtualControls pad area is likewise pre-existing and
+ungated. The 652px boundary is the issue's measured window, not a derivation
+from font metrics — a future OS scale change could move the natural-clear
+height, which is what the new law viewport is there to catch.

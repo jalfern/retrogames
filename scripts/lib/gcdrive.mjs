@@ -1538,7 +1538,9 @@ try {
     // #3233 tail — phone-width HUD collision gate: the goal/trick banner must clear the
     // persistent S-K-A-T-E checklist, stay on-screen at small-phone widths, and the tall
     // score must not brush the combo line. Worst-case strings the sim actually renders.
-    for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    // #5918: 360×640 joins the loop — the short-phone window (~540–652px tall) where the
+    // 46% callout band climbed across the 280px banner line and the two shouts overlapped.
+    for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 360, height: 640 }]) {
         const pg = await openGame(browser, { url: `${BASE}/grind-city`, viewport: vp, hook: '__grindTest', touch: true })
         await pg.waitForFunction('window.__game', { timeout: 20000 })
         await pg.evaluate(() => window.__grindTest.start())

@@ -5399,9 +5399,21 @@ const GrindCityGame = () => {
                             so the shout printed through S-K-A-T-E at 390px. 17.5rem (280px)
                             on the SAME inset clears the column by ~7px and keeps even a
                             one-line shout above the 46% callout band on 667px-tall screens.
+                            #5918: on SHORT phone viewports (~540–652px tall) the callout
+                            band — 46% of H — climbs ACROSS the 280px line and the two
+                            shouts overlapped (law red: msg×callout 2739px² at 320×568).
+                            The budget now tracks the callout there: top = max(46% + 3.5rem,
+                            17.5rem) + sat, scoped to phone width AND max-height 652px (the
+                            issue's window top; ≥653 clears on its own). The 17.5rem floor IS
+                            today's line, so every height the callout already clears — and
+                            every landscape box — keeps the old slot byte-for-byte; 3.5rem =
+                            the callout's own 32px box (text-2xl) + a 24px breath that
+                            absorbs the JS scale pop (~2.4px of visual growth). Same
+                            containing block as the callout (both direct children of the HUD
+                            layer), so 46% means the same pixels on both.
                             Desktop is untouched: sm:top-12 sits above the column by
                             construction (banner y≤76, column starts at 64 but left-rail). */}
-                        <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-[calc(17.5rem+var(--sat,0px))] text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
+                        <div data-q="msg" ref={hud.msg} className="absolute inset-x-2 top-[calc(17.5rem+var(--sat,0px))] max-sm:[@media(max-height:652px)]:top-[calc(max(46%_+_3.5rem,17.5rem)_+_var(--sat,0px))] text-center whitespace-normal text-sm font-bold italic tracking-wider text-[#ffe98a] drop-shadow-[0_2px_0_rgba(0,0,0,.85)] sm:left-1/2 sm:right-auto sm:top-12 sm:-translate-x-1/2 sm:whitespace-nowrap sm:text-lg" />
                     </>
                 )}
                 {/* #3941 slice 72 — tour chip: the preview flight names
