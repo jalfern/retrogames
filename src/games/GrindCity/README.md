@@ -12328,3 +12328,69 @@ the dome never moves, but a future animated sky would need the env rebuilt or
 the shimmer law revisited. PMREM boot cost is one-off and ungated (no frame-
 time law names it). And the reflections show gradient + sun, never clouds:
 that is the shimmer law's price, paid on purpose.
+
+## Slice 197 — THE GROUND REMEMBERS (#3941)
+
+The audit that picked the slice: the attract and chase-cam frames showed
+uniform unmarked grey concrete everywhere — a park ridden a thousand times
+standing on pristine ground. Slice 197 bakes the memory into the concrete
+itself. Presentation only: zero sim bytes, RUN_V frozen, sim.js never
+mentions the field.
+
+**The field (`park.js`).** `groundWear(x, z, y)` → `{pack, stain}`, both
+0..1, pure, deterministic, junk answers zero. `pack` is the packed-corridor
+stroke: five polylines (`WEAR_LINES`) through the park's OWN landmark
+constants — the gap line (GAP_LIP → GAP_LAND → A), the drop-in run
+(DROPIN_CREST → S → plaza → the lip), the pipe run-out (plaza rail's far end
+→ E → pipe mouth), the pipe floor (mouth → T), the spot line (across the
+stair rail on the pad). The paint rides the same geography the physics and
+the proof bot ride, so it can never drift from the surface it describes.
+`stain` is the damp pool: slope-gated (slope < 0.22) and crown-gated
+(shadeAt < 1.06) bilinear value noise over 4 m cells — water and dirt
+collect where water would, crowns and steep faces stay clean. Both are
+strictly darkening by construction: the renderer multiplies channels down,
+never up.
+
+**The wire (`art.js`, `index.jsx`).** `concreteColor` grows an optional worn
+flag — pack darkens the deck stroke (≤1 multipliers, faintly cool), stain
+darkens warmer — on top of everything the concrete already carries.
+`buildPark` bakes BOTH vertex-color palettes in one pass: `col` (clean) and
+`colWorn` (worn), the same curvature AO on both, and parks them on
+`mesh.userData.wearCols`. The mesh ships WORN; `__grindTest.wear(on)` swaps
+the color attribute's array in place (the #4327 A/B pattern) so one session
+can show both concretes.
+
+**Proof.** `grindcheck` carries six slice-197 laws and four mutants, all
+caught: the corridors law (pack hits 1 at every ridden anchor — GAP_LIP,
+GAP_LAND, A, DROPIN_CREST, S, E, T, the spot rail's end — and is exactly 0
+more than 3 m off any line), the stain-gates law (a full mesh-grid scan:
+every stained vertex is flat and crown-free, and the flats DO stain), the
+purity law (same input twice identical, junk zero, everything in 0..1), the
+art wire (the worn feed, the darkening multipliers, both palettes on the
+mesh, ships WORN), the A/B knob, and sim solitude. Mutants: `wearoff`
+severs the field from the worn palette, `wearbright` flips the pack stroke
+to lightening, `wearcrown`/`wearflat` drop a stain gate so stains bleed onto
+crowns and steep faces — each turns a pin red.
+
+`scripts/grindwear.mjs` (advisory) drives the real render on a FROZEN frame:
+Escape pauses the run (slice 86's hold door stops sim AND the presentation
+clock while the renderer keeps turning — the first draft of this leg captured
+a live idle run and the scene's own drift, 15 luminance points between two
+identical-state captures, swallowed the 3-point wear signal), then two
+off→on knob pairs with 200 ms settles. Measured on this rig, 320×180
+downscale: mean luminance drops 3.5 and 3.3 in the two pairs (spread 0.2),
+the two clean captures agree to 0.2 (the noise floor is the knob, not the
+scene), and the blown band (>245) never grows — strictly darkening on the
+page, twice. Run twice: identical numbers. Eyeballed against the same frozen
+frame (`scripts/.shots/gc197-ab-clean.png` vs `gc197-ab-worn.png`): damp
+flats and packed bands read as lived-in concrete; nothing brightens.
+
+**Honest gaps left.** The 0.8 m vertex grid carries broad strokes only (the
+#3233 diagnosis): the corridors read as soft packed bands at distance and
+crisp up close; the texture layer already owns the fine grit and this slice
+does not re-bake it. Stain placement is deterministic but arbitrary — it
+marks where water would pool, not named puddles. The frozen-frame leg proves
+aggregate darkening, not per-corridor pixels; the geography claim rides the
+per-vertex laws in grindcheck instead. And the worn/clean split is a mesh
+palette, not a shader: a future dynamic-wear slice (the run's own scuffs,
+slice 170) would want the two palettes composited per-vertex, not swapped.
