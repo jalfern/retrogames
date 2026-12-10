@@ -29,6 +29,9 @@ export const CFG = {
     overhead: 20,            // civic overhead: doing NOTHING still bills
     leveeRadius: 3,          // #6071: Chebyshev reach of a levee — a developed lot
                              // within it of ANY levee stands when the surge comes
+    floodYears: 2,           // #6081: years standing water persists after a surge —
+                             // the lake DRAINS (scar=3 outlives it by a year, so the
+                             // water recedes before the scarred land reads bare)
     cost: { road: 10, plant: 150, res: 20, com: 20, ind: 20, fire: 160, park: 15, levee: 40, doze: 2 },
     rate: { [T.RES]: 14, [T.COM]: 20, [T.IND]: 26 },
     upkeep: { [T.ROAD]: 1, [T.PLANT]: 6, [T.FIRE]: 4, [T.PARK]: 1, [T.LEVEE]: 2 },
@@ -52,7 +55,7 @@ function place(g, x, y) {
         if (g.funds < CFG.cost.doze) { g.events.push({ type: 'deny', why: 'BROKE', x, y }); return false }
         g.funds -= CFG.cost.doze
         g.spent += CFG.cost.doze
-        cell.t = T.GRASS; cell.lvl = 0; cell.burn = 0
+        cell.t = T.GRASS; cell.lvl = 0; cell.burn = 0; cell.flood = 0
         g.events.push({ type: 'doze', x, y, cost: CFG.cost.doze })
         return true
     }
@@ -64,6 +67,7 @@ function place(g, x, y) {
     g.funds -= cost
     g.spent += cost
     cell.t = tool
+    cell.flood = 0            // #6081: construction displaces standing water
     g.events.push({ type: 'place', t: tool, x, y, cost })
     return true
 }
@@ -174,6 +178,7 @@ function yearTick(g) {
                 if (inB(x + dx, y + dy) && lit.has(idx(x + dx, y + dy))) { c.lit = true; break }
             }
             if (c.scar > 0) c.scar--
+            if (c.flood > 0) c.flood--   // #6081: the lake drains one year per yearTick
             expense += CFG.upkeep[c.t] || 0
             if (!isZone(c.t)) continue
             if (c.burn) continue
@@ -291,6 +296,10 @@ function yearTick(g) {
                 if (!touches) continue
                 if (walled(x, y)) { g.events.push({ type: 'floodheld', x, y, year: g.year }); continue }
                 c.t = T.GRASS; c.lvl = 0; c.burn = 0; c.scar = 3
+                // #6081: the drowned lot keeps its water — standing flood for
+                // CFG.floodYears, so the surge leaves a visible lake that drains
+                // instead of a scar pixel-identical to fire ash.
+                c.flood = CFG.floodYears
                 g.events.push({ type: 'flood', x, y, year: g.year })
             }
         }
@@ -370,7 +379,7 @@ export function newCity(scenIdx = 0, { fundsCut = 0 } = {}) {
     for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
             const ch = rows[y][x]
-            grid.push({ t: ch === '~' ? T.WATER : ch === '#' ? T.ROCK : T.GRASS, lvl: 0, scar: 0, burn: 0, lit: false, gc: 0 })
+            grid.push({ t: ch === '~' ? T.WATER : ch === '#' ? T.ROCK : T.GRASS, lvl: 0, scar: 0, burn: 0, flood: 0, lit: false, gc: 0 })
         }
     }
     if (S.seed) {
@@ -432,7 +441,7 @@ export function stateHash(g) {
     const cells = []
     for (let i = 0; i < g.grid.length; i++) {
         const c = g.grid[i]
-        if (c.t !== 0 || c.lvl || c.burn || c.scar || c.gc) cells.push(`${i}:${c.t}/${c.lvl}/${c.burn}/${c.scar}/${c.gc}`)
+        if (c.t !== 0 || c.lvl || c.burn || c.scar || c.flood || c.gc) cells.push(`${i}:${c.t}/${c.lvl}/${c.burn}/${c.scar}/${c.flood}/${c.gc}`)
     }
     return [g.tick, g.year, g.funds, g.tax, g.pop, g.jobs, g.score, g.tool, g.end, g.endWhy,
         g.cursor.x, g.cursor.y, g.inbox.length, g.doneFire.join('-'), g.doneFlood.join('-'), JSON.stringify(g.tornadoAt), cells.join(',')].join('|')

@@ -384,6 +384,48 @@ section('DISASTER PINS')
             'a berm out of reach still held the lots — the levee is a presence, not a radius')
         ok(!g.events.some((e) => e.type === 'floodheld'), 'an out-of-reach berm reported a hold — the reach check is dead code')
     }
+    // ── FLOOD WATERS (#6081) — the lake that drains ──
+    // The surge leaves standing water on every drowned lot: c.flood starts at
+    // CFG.floodYears, counts down one per yearTick, and is gone BEFORE the
+    // scar (scar=3 outlives it by a year — the water recedes, then the bare
+    // earth reads). Construction displaces it; held lots stay dry (the wall
+    // holds the LOT — no water stands on it); the renderer's berm lap reads
+    // c.flood on the N4 neighbour, so a levee raised AFTER the surge still
+    // gets water leaning on it.
+    {
+        const g = floodCity(true)
+        runToYear(g, F.year)
+        ok(g.grid[idx(15, 8)].flood === CFG.floodYears && g.grid[idx(16, 8)].flood === CFG.floodYears,
+            'the surge drowned its lots without leaving standing water — the flood is still a toast')
+        ok(g.grid[idx(14, 8)].flood === 0 && g.grid[idx(17, 8)].flood === 0,
+            'standing water appeared on a lot the surge did not drown — the water is a map eraser')
+        // the held city: the wall holds the lots, and NO water stands anywhere
+        const w = floodCity(true)
+        step(w, { tool: T.LEVEE, place: [15, 6] })
+        step(w, { tool: T.LEVEE, place: [16, 6] })
+        runToYear(w, F.year)
+        ok(w.grid[idx(15, 8)].flood === 0 && w.grid[idx(16, 8)].flood === 0,
+            'a held lot kept standing water — the levee holds the lot, the water holds nothing')
+        // the drain: one year per yearTick, scar outliving the water by one year
+        runToYear(g, F.year + 1)
+        ok(g.grid[idx(15, 8)].flood === CFG.floodYears - 1 && g.grid[idx(15, 8)].scar === 2,
+            'the lake did not drain one year per yearTick — the waterline is frozen')
+        runToYear(g, F.year + 2)
+        ok(g.grid[idx(15, 8)].flood === 0 && g.grid[idx(15, 8)].scar > 0,
+            'the water receded but the scar went with it — flood scar and fire ash are the same picture again')
+        // construction displaces standing water: a road over the lake, then the dozer
+        const c2 = floodCity(true)
+        runToYear(c2, F.year)
+        step(c2, { tool: T.ROAD, place: [15, 8] })
+        ok(c2.grid[idx(15, 8)].flood === 0 && c2.grid[idx(15, 8)].t === T.ROAD,
+            'paving a drowned lot kept its standing water — roads do not float')
+        step(c2, { tool: 'doze', place: [15, 8] })
+        ok(c2.grid[idx(15, 8)].flood === 0 && c2.grid[idx(15, 8)].t === T.GRASS,
+            'the dozer returned standing water to reclaimed earth')
+        // determinism survives the new field: the same world twice drains alike
+        const h1 = stateHash(g), h2 = (() => { const r = floodCity(true); runToYear(r, F.year + 2); return stateHash(r) })()
+        ok(h1 === h2, 'the flood-water world diverged across identical runs — the countdown rolls dice')
+    }
     // the tornado is the one water-proof thing that still takes a levee:
     // EMBERFALL's storm walks row 9 (years 26..31) and the wreck rule
     // (t >= ROAD, plants excepted) tears the berm like any other plant.
