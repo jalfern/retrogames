@@ -22,10 +22,15 @@ export function worldToHex(x, z) {
 const hash2 = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 
 const H = { [T.OCEAN]: 0.02, [T.COAST]: 0.05, [T.GRASS]: 0.14, [T.PLAINS]: 0.13, [T.DESERT]: 0.12, [T.HILLS]: 0.36, [T.MOUNTAIN]: 0.72 }
+// #5991 art pass: day grade. The old palette was muted enough that, under the
+// explored-but-dim multiplier and the dark fog, grass/plains/hills differed by a
+// few percent of value and the board read as night at turn 7. Lifted toward the
+// era's hues with more separation between terrains; SHROUD derives from COL and
+// keeps its 0.19 max-channel cap, so the unseenMin > 0.10 floor still holds.
 const COL = {
-    [T.OCEAN]: [0.06, 0.16, 0.34], [T.COAST]: [0.11, 0.34, 0.52], [T.GRASS]: [0.24, 0.55, 0.24],
-    [T.PLAINS]: [0.56, 0.55, 0.26], [T.DESERT]: [0.76, 0.66, 0.36], [T.HILLS]: [0.34, 0.42, 0.24],
-    [T.MOUNTAIN]: [0.44, 0.44, 0.5],
+    [T.OCEAN]: [0.07, 0.2, 0.42], [T.COAST]: [0.13, 0.42, 0.6], [T.GRASS]: [0.3, 0.66, 0.28],
+    [T.PLAINS]: [0.66, 0.64, 0.3], [T.DESERT]: [0.85, 0.74, 0.42], [T.HILLS]: [0.44, 0.52, 0.28],
+    [T.MOUNTAIN]: [0.55, 0.55, 0.62],
 }
 // #5549 art pass: the fog shroud keeps each terrain's hue family. The old shroud
 // painted every unseen land tile the same cold slate, so a turn-2 board read as
@@ -450,8 +455,8 @@ export function createView(gs) {
         scene.background = skyTex
     }
 
-    const sun = new THREE.DirectionalLight(0xfff2d8, 1.15); sun.position.set(-40, 70, 30); scene.add(sun)
-    scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.55))
+    const sun = new THREE.DirectionalLight(0xfff2d8, 1.3); sun.position.set(-40, 70, 30); scene.add(sun)
+    scene.add(new THREE.HemisphereLight(0x9ec3ff, 0x20160a, 0.68))
 
     // ---- terrain: instanced hex prism, per-instance colour ----
     const count = W * RH
@@ -618,7 +623,7 @@ export function updateView(view, gs, extra = {}) {
     const { hexes, cones, cityGroup, campGroup, unitGroup, roadGroup, workGroup, resGroup, wonderGroup } = view
     const col = new THREE.Color()
     const animate = !extra.lite
-    const sunK = (i) => { const r = Math.floor(i / CFG.W); return 0.82 + 0.18 * (1 - r / CFG.H) }   // gentle north light
+    const sunK = (i) => { const r = Math.floor(i / CFG.W); return 0.88 + 0.12 * (1 - r / CFG.H) }   // gentle north light (#5991: floor lifted with the day grade)
     let hz = 0   // #2075 probe: how many sea tiles carried the horizon tint last frame
     for (let i = 0; i < gs.tiles.length; i++) {
         const tl = gs.tiles[i]
@@ -639,7 +644,7 @@ export function updateView(view, gs, extra = {}) {
             col.setRGB(base[0] * k, base[1] * k, base[2] * k)
             const owner = tl.owner
             if (owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
-            col.multiplyScalar(fogv >= 1 ? 1 : 0.72)
+            col.multiplyScalar(fogv >= 1 ? 1 : 0.86)   // #5991: explored-but-dim lifted 0.72 → 0.86; the dim-vs-in-sight step stays
         }
         // selection reach highlight
         if (extra.reach && extra.reach.has(i) && gs.visible[0][i]) col.lerp(REACHCOL, 0.42)
@@ -658,7 +663,7 @@ export function updateView(view, gs, extra = {}) {
         const i = fr[n].i
         const explored = gs.explored[0][i]
         if (!explored) col.setRGB(0.04, 0.115, 0.07)   // #5549 dim forest green, darker than every land shroud — silhouette survives, never pure black
-        else col.setRGB(0.13, 0.34, 0.16).multiplyScalar(gs.visible[0][i] ? 1 : 0.72)
+        else col.setRGB(0.13, 0.34, 0.16).multiplyScalar(gs.visible[0][i] ? 1 : 0.86)
         cones.setColorAt(n, col)
     }
     if (cones.instanceColor) cones.instanceColor.needsUpdate = true
