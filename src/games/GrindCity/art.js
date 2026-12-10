@@ -594,16 +594,68 @@ function makeGlowTexture() {
     return tex
 }
 
+// ── the sky is ONE source of truth ─────────────────────────────────────────
+// The dome, the sun disc, and the IBL environment below all read SKY_GRAD /
+// SUN_SKY_COL / SUN_DIR. Slice 196 (#3941): the park's metals — crown 0.7,
+// rails 0.85, trucks 0.7, wheels 0.9 metalness — rendered near-black from
+// every angle because nothing fed scene.environment. An env map that lies
+// about the sky is worse than none (reflections would disagree with the
+// backdrop the player sees), so the environment is BUILT from the same stops
+// the dome draws.
+export const SKY_GRAD = [
+    [0, '#2e6fd4'],    // zenith
+    [0.45, '#7db4e8'], // mid
+    [0.75, '#cfe3f2'], // haze band
+    [1, '#f4e9d0'],    // horizon warm
+]
+export const SUN_SKY_COL = '#fff2c0'              // the SKY's sun disc
+export const SUN_DIR = { x: -120, y: 60, z: 180 } // where the dome puts it
+export const SKY_ENV_INTENSITY = 0.5              // tuned by eye against the dome
+
+// IBL from the game's own sky: an equirect canvas (the same SKY_GRAD rows the
+// dome uses + the sun disc at SUN_DIR) → PMREMGenerator → scene.environment.
+// Canvas row 0 = zenith: THREE flips the canvas on upload, so texture v=1
+// (dir.y = +1, straight up) samples row 0. Sun placement follows three's
+// equirect convention: u = atan2(z, x)/2π + 0.5, v = asin(y)/π + 0.5, and
+// canvas row = (1 − v)·H. Clouds and haze stay OUT of the env: they are
+// backdrop paint that moves, and a PMREM of moving paint shimmers.
+export function applySkyEnvironment(renderer, scene) {
+    const W = 512, H = 256
+    const cv = document.createElement('canvas')
+    cv.width = W; cv.height = H
+    const g = cv.getContext('2d')
+    const grad = g.createLinearGradient(0, 0, 0, H)
+    for (const [t, col] of SKY_GRAD) grad.addColorStop(t, col)
+    g.fillStyle = grad
+    g.fillRect(0, 0, W, H)
+    const d = new THREE.Vector3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z).normalize()
+    const u = Math.atan2(d.z, d.x) / (Math.PI * 2) + 0.5
+    const v = Math.asin(d.y) / Math.PI + 0.5
+    const sx = u * W, sy = (1 - v) * H
+    const halo = g.createRadialGradient(sx, sy, 0, sx, sy, 30)
+    halo.addColorStop(0, SUN_SKY_COL)
+    halo.addColorStop(0.3, 'rgba(255,242,192,0.75)')
+    halo.addColorStop(1, 'rgba(255,242,192,0)')
+    g.fillStyle = halo
+    g.fillRect(sx - 30, sy - 30, 60, 60)
+    const tex = new THREE.CanvasTexture(cv)
+    tex.colorSpace = THREE.SRGBColorSpace
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const envTex = pmrem.fromEquirectangular(tex).texture
+    tex.dispose()
+    pmrem.dispose()
+    scene.environment = envTex
+    scene.environmentIntensity = SKY_ENV_INTENSITY
+    return envTex
+}
+
 export function buildSky(scene) {
     // graded dusk-free SoCal sky: canvas gradient on a big dome
     const cv = document.createElement('canvas')
     cv.width = 16; cv.height = 256
     const g = cv.getContext('2d')
     const grad = g.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#2e6fd4')
-    grad.addColorStop(0.45, '#7db4e8')
-    grad.addColorStop(0.75, '#cfe3f2')
-    grad.addColorStop(1, '#f4e9d0')
+    for (const [t, col] of SKY_GRAD) grad.addColorStop(t, col)
     g.fillStyle = grad
     g.fillRect(0, 0, 16, 256)
     const tex = new THREE.CanvasTexture(cv)
@@ -614,8 +666,8 @@ export function buildSky(scene) {
     scene.add(dome)
     // low sun + glow
     const sun = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfff2c0, fog: false }))
-    sun.position.set(-120, 60, 180)
+        new THREE.MeshBasicMaterial({ color: SUN_SKY_COL, fog: false }))
+    sun.position.set(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z)
     scene.add(sun)
     // the glow rides just inside the disc so the disc keeps its edge
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(52, 52),
