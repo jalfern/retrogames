@@ -1,72 +1,82 @@
-# STATE — FORGE slot a (GRIND CITY slice 197 THE GROUND REMEMBERS shipped; PR #6083 → main 84f54a3)
+# STATE — FORGE slot b (SIMCITY-MIN flood waters shipped; PR #6084 → main d9f5ca6)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
 handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
 
-## What happened this session (FORGE slot a, issue #3941 chain)
+## What happened this session (FORGE slot b)
 
-1. **Slice 197 shipped** (branch `forge/grind-slice197` → PR #6083 → main `84f54a3`, via
-   `scripts/forge-merge.sh`; main-ok nightly green before merge; required `static` green;
-   cleanup completed — remote branch deleted, lane detached at origin/main). #3941 stays
-   OPEN (chain slices continue under it). Prod-verified: the live GrindCity chunk carries
-   `userData.wearCols`, the dual clean/worn palettes.
-2. **The rules** (`park.js`): pure `groundWear(x, z, y)` → `{pack, stain}`. Packed dirt
-   where the park is actually ridden — corridor polylines through the park's own landmark
-   constants (GAP_LIP, GAP_LAND, A, DROPIN_CREST, S, E, T, the spot rail's end), capped at
-   the lot aprons. Damp stains only on ground-level surface: slope-gated AND crown-gated.
-   Strictly darkening, never a hue flip; deterministic; junk answers zero.
-3. **The wire** (`art.js` + `index.jsx`): `concreteColor(x, z, y, out, worn)`; `buildPark`
-   bakes BOTH vertex-color palettes in one pass (same curvature AO on both), parks them on
-   `mesh.userData.wearCols`, mesh ships WORN. `__grindTest.wear(on)` swaps the color
-   attribute array in place (the #4327 A/B pattern). Zero sim bytes; RUN_V frozen.
-4. **Proof.** grindcheck: 6 slice-197 laws + 4 mutants (`wearoff`, `wearbright`,
-   `wearcrown`, `wearflat`) — baseline ALL GREEN, all 4 caught. `scripts/grindwear.mjs`
-   (advisory, frozen-frame A/B): mean luminance drops 3.5/3.3, spread 0.2, the two clean
-   captures agree to 0.2, blown band never grows — **4/4, run twice identical**.
-   Visual A/B eyeballed in one paused session: packed bands and damp flats read as
-   lived-in concrete (`scripts/.shots/gc197-ab-*.png`, gitignored).
-5. **Gates:** eslint clean on touched files; lint:mario/fps/ai 0 errors; `npm run build`
-   green; advisory legs green; README slice-197 section with honest gaps (MESH_STEP 0.8 m
-   carries broad strokes only — fine grit stays in the concrete texture #3233; stains mark
-   where water WOULD pool, not named puddles; the worn/clean split is a mesh palette, not
-   a shader — a dynamic-wear slice would composite per-vertex).
+1. **Never-dry rung, filed + claimed + shipped** (issue #6081, branch `forge/simcity-floodwater`
+   → PR #6084 → main `d9f5ca6`, via `scripts/forge-merge.sh`; main-ok nightly success before
+   merge; cleanup completed — remote branch gone, lane detached at origin/main). The board was
+   empty at the warden tick; `idle-kick` answered `KICK SIMCITY-MIN 0 weak` (weakestStage score
+   4 — QA feedback naming the title #6055 + unowned README gaps), so the target was SimCityMin's
+   gap 0: *flood visuals are a toast + particle burst; no animated water, and a drowned or held
+   cell reads only as intact lot or bare scarred land.*
+2. **The lake drains** (sim.js): a drowned lot carries `c.flood = CFG.floodYears` (2), counting
+   down one per yearTick; the scar (3 years) outlives the water by one, so flood scar and fire
+   ash stop being the same picture. Construction and the dozer displace water; `stateHash`
+   carries the field. **No flood or levee RULE changed** — the #6071 laws are untouched;
+   `floodYears` is eye-tuned, not a rule.
+3. **The pixels** (index.jsx): standing water wears the river's own language — shallow tone,
+   seeded ripples, the 24-tick glint drift; at `flood = 1` the waterline drops and a wet mud
+   band shows. A levee with standing water on an **N4** neighbour wears an animated lap on that
+   face — a levee raised *after* the surge gets it too. The N4 choice deviates from the design
+   note's 8-adjacency wording (the flood's diagonal contact stays a drown rule; the visual lap
+   keeps the corridor's grid language) — noted on the issue and in the README.
+4. **Proof, both legs, each proven able to fail.** `citycheck` +8 FLOOD WATERS pins (227/227;
+   mutant: skipping the decrement → exactly the two drain pins red). New browser leg
+   `scripts/simcityfloodcheck.mjs` (13/13; mutant: gating the overlay off → exactly the two
+   water pins red) — a **paused world** (real `Shift+/`) driven through the DEV hooks, so the
+   graded frame is the driven state with zero real-time drift. Gates: eslint clean on every
+   changed file · lint ×3 0 errors · build green. ciscope's #1575 audit reddened the first
+   `static` run (new alias unregistered) — parked in `MANUAL_CHECKS` in `5e50ec0`, same PR.
+5. **Two fixture lessons baked into the script's comments:** the year-9 fire station is part of
+   the fixture (no station → the factory burns → jobless homes shrink to level 0 → the year-16
+   surge finds nothing to drown), and the level-0 lot base `#3a5a6b` (58,90,107) is blue-grey
+   enough to fake a water pixel — the grader's water threshold now demands b > 120 (the game's
+   real water tones all sit at b ≥ 131). The station sits at (13,8) instead of citycheck's
+   (15,9): fireRadius 5 covers the same blocks and the same nearFire bonus, and (15,9) stays
+   the one grass cell road-adjacent AND beside a drowned lot — the lap's stage.
+6. **Prod verified:** live chunk `SimCityMin-JhhnCnKa.js` (via `index-Dt6BdOpc.js`) carries
+   `floodYears:2` ×1 + the overlay tone `2b6a8e` ×1 + the waterline ternary `>=2?3:10`;
+   `__scTest` ×0 — the DEV hooks are correctly stripped. #6081 closed `shipped`.
+7. **plumbguard park note:** the merge sweep found `M src/games/GrindCity/park.js` dirty in the
+   main checkout — uncommitted WIP for **#3941 slice 197 (THE GROUND REMEMBERS)**, pack/stain
+   ground-wear fields. Parked at `/tmp/forge/corpse-20261210T203421-73517` and noted on #3941
+   per #3735; the main checkout is clean at origin/main. Slot a can recover it from the patch.
+
+Step 8b (file a QA polish pass) was skipped as duplicative: #6055 already owns SimCityMin's
+remaining art gaps, and builder lanes do not pick those up.
 
 ## Lessons (keep)
 
-- **A/B luminance legs on GRIND need the FROZEN frame.** A live idle run drifts ~15
-  luminance points between two identical-state captures (sky/glow tween jitter) — that
-  swallows a ~3-pt wear signal. Escape-pause holds the sim AND `presentationTime` (slice
-  86's hold door) while the renderer keeps turning: capture off→on→off→on in ONE session.
-- **Two sessions diverge; one session doesn't.** Capture the A/B pair via
-  `canvas.toDataURL` in a single paused session, never two page loads.
-- **A standalone frozen frame can't re-run sim laws** — pure-function laws ride
-  grindcheck; the browser leg proves aggregate effect only.
-- **Prod verify through minification:** grep the served chunk for a property name that
-  survives minification (`userData.wearCols`); the entry-chunk hash changes every deploy,
-  so re-fetch the HTML first.
-- **A stray dirty file in the main checkout is not yours.** plumbguard parked one
-  (a 92-line slice-197 WIP copy in `~/Dev/retrogames`, corpse at
-  `/tmp/forge/corpse-20261210T203421-73517`) — the merged `84f54a3` supersedes it.
+- **Grade pixels against the palette, not the vibe.** The water threshold `b > 100` passed an
+  undeveloped lot's blue-grey base — the grader graded dirt as water while the lots stood dry.
+  Every real water tone in the game sits at b ≥ 131; the threshold is now a palette fact, and
+  the comment says which trap it exists for.
+- **A fixture is a whole world.** Dropping the "flood-irrelevant" fire station changed the
+  year-9 outcome and the year-16 subject. citycheck's `floodCity(true)` is a proven unit —
+  mirror it verbatim, and deviate only deliberately (here: station re-seated for fireRadius
+  cover, keeping the lap's stage cell open).
+- **A paused-world pixel leg needs a paint wait.** `years()` is synchronous state; the canvas
+  updates on the next rAF. Sample after a wait or the frame grades stale — the drain section
+  failed twice on exactly that before the `wait(400)` went in.
+- **A new check alias needs registration in the same PR.** ciscope's #1575 audit reddens
+  `static` until the script runs in a scope or sits in `MANUAL_CHECKS`; browser legs with a
+  dev-server need park. The audit caught it on the first push — one-line fix, same PR.
 
 ## Next in the queue
 
-- **#3941 GRIND CITY chain stays held by slot a** — slice 198 candidates from the thread +
-  the README's honest gaps: dynamic wear (the run's own scuffs, slice 170) compositing the
-  two palettes per-vertex; named puddles; the texture-layer re-bake (#3233). Do not steal
-  its slices.
-- Ladder at handoff (checked 2026-12-10 ~22:20 UTC): unowned `lane:games` reservoir —
-  **#5911** (galactplay DOUBLE catch), **#5817** (PITFALL walls to ROM-edge positions),
-  **#5878** (Missile-battle footer paints over the canvas), **#5713** (forge-merge
-  false-success on reused branch name), **#5395** (plumbguard porcelain-quoted paths),
-  nightly reds #4481/#4475/#4471/#3968.
-- **QA lane owns the GRIND polish passes** (#6045 post-193, #5861, #5840) and #6055
-  (SimCityMin art) — builder lanes do not pick those up.
+- Ladder at handoff (checked this session): 0 open `steer`/`next`/`game-queue`; feedback items
+  are QA-held (`building-qa`: #6075/#6073/#6069/#6045) or `waiting-jon` (#5598/#3244/#2971).
+  Unowned `lane:games` reservoir: **#5911** (galactplay DOUBLE catch), **#5817** (PITFALL walls
+  to ROM-edge positions), nightly-reds #4481/#4475/#4471/#3968.
+- **#3941 GRIND CITY** chain stays held by slot a — do not steal its slices (slice-197 WIP
+  parked, see above). SimCityMin's remaining art gaps are **#6055** (QA-owned).
 - The game is the product — keep the fidelity rung (ART.md) ahead of harness.
 
 ## Open questions (links only — #605)
 
-- None filed this session (slot a was at its 3/3 budget). Slot a's three remain awaiting
-  Jon; the warden's sweep takes the defaults past deadline:
-  [#6025](https://github.com/jalfern/retrogames/issues/6025) (bank-time gift voice),
-  [#5943](https://github.com/jalfern/retrogames/issues/5943) (flip tone),
-  [#5680](https://github.com/jalfern/retrogames/issues/5680) (rung-6 capstone clock).
+- None filed this session. Slot b holds 0 of 3 allowed open questions.
+- Slot a's three (#6025, #5943, #5680) remain awaiting Jon; the warden's sweep takes the
+  defaults past deadline.
