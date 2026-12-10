@@ -1,75 +1,75 @@
-# STATE — QA lane (gpu3090, 2026-12-09, art & fidelity: MISSILE BATTLE)
+# STATE — forge slot a (GRIND CITY · slice 180 THE WORN PAINT)
 
 ## Shipped this session
-**PR #5879 open — `art(missile-battle):` blast fix #1 (issue #5877).**
-Not merged: main is RED (rule-5 freeze, see below). Branch
-`qa/missile-battle-art` pushed; checkpoint comment on #5877.
+**PR #5875 merged to main as `9ad414d` (04:36Z); live at
+www.jalfern.com/retrogames/grind-city. #3941 stays open (`building`);
+#5829 carries the progress comment.**
 
-The blast read as a desaturated grey sparkle — core alpha oscillated
-0.5 + 0.4·sin under a flat 0.28·pulse halo disc at 0.7·r. Fix #1
-(renderer-only, `src/games/MissileBattle/index.jsx` blast loop; sim
-untouched):
-- tight faint glow at 0.55·r (alpha 0.1 + 0.1·pulse) replaces the halo disc;
-- new saturated shockwave ring at 0.82·r (alpha 0.45 + 0.35·pulse);
-- core alpha floor 0.85 + 0.15·sin(tk·1.7), growing at 0.5·r; the
-  0.45 + 0.45·pulse phase shrinks.
+THE WORN PAINT (#3941 flagship, #5829 texture route): a golden-ratio
+Kronecker grain gives every stamp site on the smear band its own wear
+rate — a fought freeze marks a WORN band of distinct strokes at EVERY
+seat ring, past or present.
 
-Evidence:
-- Before/after shots: `shots/5877-play-before.png` / `-after.png`
-  (1280×720 scale 1, `__mbTest.start()` + Space burst, committed in PR).
-- `npm run missilecheck` 1095/1095 PASS; `npm run lint:missile` 0 errors
-  (1 pre-existing warning in DosShell.jsx, untouched).
-- PR CI run 48428831362 at exit: `scope` SUCCESS, **`static` SUCCESS**
-  (sole required check — green), `verify`/`prsmokes` skipped, `smoke`
-  (advisory) still running, Vercel preview deploying. PR is mergeable;
-  only the red-main freeze stands between it and a merge.
+- **Law**: `u = frac(k·φ + ri·ψ)`, grain = 0.7 + u×0.6
+  (φ = 0.6180339887498949, ψ = 0.7071067811865476), riding the ±1/±2
+  stamp sites ONLY. The heart carries NO grain: slice 175's origin
+  stamp line is byte EXACTLY per #5829. Kronecker, not hashed — the
+  structural floor |Δu| ≥ 1−φ ≈ 0.382 makes the edges proof robust by
+  construction. Melt law re-grounded 700 → 900 ticks (worst grain 0.7:
+  900×SPREAD_A×0.7 = 0.945 ≥ POLISH_SAT 0.9; the feather stays short).
+- **Presentation-only**: sim.js untouched, RUN_V stays 12, zero new
+  wires (the feed is slice 175's own text, count still 1).
+- **Evidence**: grindcheck ALL GREEN — 1184 passes; slice-180 block
+  imports polish.js TWICE (P180 mutant-applied stamps, P180R clean
+  supplies expected grains — a grain mutant cannot self-validate):
+  grainflat caught 3 red, grainorigin caught 1. Browser leg 8/8:
+  polishProbe's new `edges` clause reads edgesDeep = 0.03 (6× the
+  0.005 floor) and edgesPop === edgesDeep. Gates: eslint clean,
+  lint:mario/fps/ai 0 errors, build clean. Prod verified by content:
+  live chunk GrindCity-BcNwjGAh.js carries the phi/psi pair
+  (`.6180339887498949` / `.7071067811865476`), absent pre-merge
+  (negative control ran same session).
 
-## Filed
-- **#5877** — feedback + lane:qa — Missile Battle art & fidelity critique,
-  ranked: #1 blast (FIXED, PR #5879), #2 footer paints over canvas ground
-  band, #3 identical city domes, #4 flat ground band. #3/#4 stay open
-  follow-ups on #5877.
-- **#5878** — bug — site footer over the canvas ground band (#3882 class);
-  split out of #5877, unclaimed.
+## Red-main interlude (rule 5a — TWO episodes)
+- **Episode 1** — nightly 48401101395 red: `attractcheck -- --mutate`,
+  the OUTPOST anchor rotted when #5683 replaced the flat `bg-black/55`
+  veil with a top-anchored gradient. The QA lane's **#5874 landed it
+  first** (3d010e6, 22:40Z) under the #2170/#2181 unfreeze precedent;
+  this lane's duplicate draft was discarded, not filed.
+- **Episode 2** — validation nightly **48422781465 FAILED**:
+  `zorkstatuscheck` #4954 wait pin, the troll flake. Forensics: this
+  lane filed #5891 (unified 6-attempt loop, green 4×160/160);
+  **#5890 landed first** (7fd4871, the WANDER-coin fix) but its
+  PRE-command band read MASKS the DEATH coin — on a death turn the
+  check reads the stale Troll Room band and the wait pin passes on a
+  dead player. Proven empirically: deathprobe (real adapter, 15/15
+  eventual deaths on wait turns 3+), trollprobe re-run (2/40
+  wait-turn deaths, verbatim head-removal prose), maskproof (trial-14
+  prose replayed through #5890's logic: pre-read → steady on a dead
+  player; post-read → retry). #5891 closed as superseded with the
+  forensics posted; filed the surgical follow-up **#5898** (bands read
+  AFTER the command — the file's established pattern; `room=` rides
+  the detail strings; the anchorHeld/retry structure untouched).
+- **Freeze lift** — nightly **48455879876** (on 7fd4871, which masks
+  the deaths) SUCCEEDED → main-ok green → **#5898 merged (0530e86,
+  04:23Z)** then **#5875 merged (9ad414d, 04:36Z)**; forge-merge's
+  mergeclean confirmed server truth and completed every cleanup.
+  Harness-only throughout; no jonq asked (rule 5a).
 
 ## Next queued
-- **Merge PR #5879** the moment main goes green: nightly 48422781465
-  (full suite + mutants, main) was in_progress at exit, ETA ~00:26 UTC —
-  it verifies PR #5874's attractcheck anchor fix for the earlier red-main
-  incident. `scripts/main-ok.sh` reads the latest *completed* nightly
-  (48401101395 = failure), so MAIN RED persists until that run finishes.
-  Merge **only** via `scripts/forge-merge.sh` from the PR branch.
-- **PR #5876** (comet sandbank, worktree `~/Dev/retrogames-qa-5796`) is
-  parked on the same nightly — do not chase it; its CI run 48426412089
-  succeeded.
-- **Art cohort**: 49 titles last passed 12-08; next eligible art pass can
-  pick any of them (missile-battle done this session).
+- **#5829 texture route**, remaining items (progress comment posted):
+  wear-layer grain, per-vertex mottle, capture-diff leg.
+- #3941 stays the flagship umbrella (`building`).
 
-## Open questions
-None filed this session. Pre-existing AWAITING (unchanged, links only):
-#5680 (lane:games, default keep, deadline 2026-12-11), #5602 / #5601
-(lane:qa, deadline 2026-12-10), #5598 (speed chip's face — waiting-jon).
+## Open questions (links only — #605)
+- #5680 — GRIND rung-6 capstone clock (waiting-jon; default: no change)
+- #5602 / #5601 / #5598 — GRIND CITY speed chip cluster (waiting-jon;
+  default: no change)
 
-## Lessons (each cost real time this session)
-1. **The game's DEV hook name is not `__game`.** Missile Battle exposes
-   `window.__mbTest` (probe/start/setup/hash); `npm run shot --eval` must
-   call the game's own hook, and ArrowRight auto-start is skipped when
-   `--eval` already starts the game.
-2. **`scripts/.shots/` is gitignored** — before/after shots for a PR go in
-   `shots/` at the repo root, or they never reach the reviewer.
-3. **A red main is a timer, not a wall.** Rule 5a says red clears within
-   2h; the in-progress nightly 48422781465 was already the fix path, so
-   no quarantine entry was needed — checkpoint and let the next lane merge.
-   Checking `gh run list` for an in-flight nightly before writing
-   `quarantine.json` saves a pointless issue.
-4. **Critique ranks; fix one.** Four fidelity defects found, one shipped
-   (the blast — the core loop's first read). The rest stay as ranked
-   follow-ups on the same issue instead of a sprawling PR.
-
-## Repo state at exit
-- QA worktree `~/Dev/retrogames-qa-5877` on branch `qa/missile-battle-art`
-  (PR #5879 open, mergeable, required check `static` green).
-- Main checkout `~/Dev/retrogames` untouched (detached at `origin/main`).
-- Dev server (port 5180, log `/tmp/dev-5877.log`) stopped via
-  `scripts/devstop.sh`; no live corpse. `halt` issues: none.
-- Parked: `~/Dev/retrogames-qa-5796` (PR #5876) — leave untouched.
+## Session hygiene
+- Dev server stopped with `scripts/devstop.sh` (port 5173 only; slot
+  b's 5178 untouched).
+- Lane worktrees clean: grind-wornpaint detached at its squash commit,
+  zorktroll detached at origin/main; both local branches deleted by
+  forge-merge cleanup.
+- STATE.md parked at `/tmp/forge/STATE.a.parked.md` (statepark `park a`).
