@@ -16,7 +16,7 @@ import { plan, simCourse, bestCourse } from '../src/games/Joust/planner.js'
 import { SFX, SFX_IDS } from '../src/games/Joust/sounds.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/Joust/attract.js'
-import { stoneCarve } from '../src/games/Joust/art.js'
+import { stoneCarve, ridgeHeight } from '../src/games/Joust/art.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { plant, pull } from './lib/mutateguard.mjs'
@@ -575,11 +575,53 @@ const ATTRACT = {
     r.check('stoneTile draws from stoneCarve', artSrc.includes('const c = stoneCarve(ti)'))
 }
 
+// ridgeHeight is pure of the canvas, so the silhouette is audited here in Node
+// the same way as the sim and the carves: heights on 2px steps, deterministic,
+// peaks that actually vary (the old sawtooth repeated identical triangles
+// every 37px and tiled visibly), no repeat period inside the frame, and the
+// renderer must draw from the field. Prove-it-can-fail: --mutate reverts the
+// field to a tiling single octave and un-quantizes the heights.
+{
+    const W = 256
+    const f1 = Array.from({ length: W }, (_, x) => ridgeHeight(7919, x))
+    let detBad = 0
+    for (let x = 0; x < W; x++) if (ridgeHeight(7919, x) !== f1[x]) detBad++
+    r.check('ridgeHeight is deterministic per (seed, column)', detBad === 0, `${detBad}/256`)
+    const f2 = Array.from({ length: W }, (_, x) => ridgeHeight(104729, x))
+    r.check('the two seeds draw different ridges', f1.some((h, x) => h !== f2[x]))
+    const quantBad = f1.filter((h) => h % 2 !== 0).length
+    r.check('ridge heights land on 2px steps', quantBad === 0, `${quantBad}/256 off-step`)
+    const bandBad = f1.filter((h) => h < 0 || h > 34).length
+    r.check('ridge heights stay inside the sky band', bandBad === 0, `${bandBad}/256 out of band`)
+    const distinct = new Set(f1).size
+    let maxima = 0
+    for (let x = 1; x < W - 1; x++) if (f1[x] > f1[x - 1] && f1[x] >= f1[x + 1]) maxima++
+    const range = Math.max(...f1) - Math.min(...f1)
+    r.check('the ridge silhouette varies (no repeated triangle stamp)', distinct >= 12 && range >= 16, `${distinct} distinct, range ${range}px`)
+    r.check('the ridge has real peaks along the frame', maxima >= 6, `${maxima} maxima`)
+    // a true repeat period means f(x+p) === f(x) everywhere (the sawtooth
+    // matched 100% at p=37); quantized noise merely changes slowly, so the
+    // tell is exact-match rate, not mean drift
+    let worstMatch = 0, worstP = 0
+    for (let p = 2; p <= 48; p++) {
+        let same = 0
+        for (let x = 0; x + p < W; x++) if (f1[x + p] === f1[x]) same++
+        const rate = same / (W - p)
+        if (rate > worstMatch) { worstMatch = rate; worstP = p }
+    }
+    r.check('no repeat period in the ridge (the 37px sawtooth tell)', worstMatch < 0.9, `worst p=${worstP} match=${(worstMatch * 100).toFixed(0)}%`)
+    const artSrc = readFileSync('src/games/Joust/art.js', 'utf8')
+    r.check('paintSky draws the ridges from ridgeHeight', artSrc.includes('ridgeHeight(seed, x)'))
+    r.check('the sawtooth path ridge is gone (fillRect discipline)', !artSrc.includes('% 37') && !artSrc.includes('lineTo'))
+}
+
 if (process.argv.includes('--mutate')) {
     const MUTANTS = [
         ['#5200 the seam reverts to a straight full-height mortar (girder)', 'src/games/Joust/art.js', 'const seam = [[seamC, 2], [seamC, 3], [seamC + seamStep, 4], [seamC + seamStep, 5], [seamC, 6]]', 'const seam = [[seamC, 2], [seamC, 3], [seamC, 4], [seamC, 5], [seamC, 6]]'],
         ['#5200 every tile stamps the same carve', 'src/games/Joust/art.js', 'let s = (Math.imul(ti + 1, 2654435761) >>> 16) >>> 0', 'let s = (Math.imul(1, 2654435761) >>> 16) >>> 0'],
         ['#5200 the cap notch is zeroed (machined straight cap)', 'src/games/Joust/art.js', 'const nw = 2 + rnd(3)', 'const nw = 0'],
+        ['#5952 the ridge reverts to a tiling single octave', 'src/games/Joust/art.js', 'const h = oct(41, 26, s % 7) + oct(9, 8, (s * 3) % 11)', 'const h = oct(9, 8, (s * 3) % 11)'],
+        ['#5952 the ridge heights leave their 2px steps', 'src/games/Joust/art.js', 'return Math.round(h / 2) * 2', 'return Math.round(h)'],
         ['the slot pins one message (never cycles)', ATTRACT.JX, 'messages={MESSAGES}', 'messages={[MESSAGES[0]]}'],
         ['a second rules slot stacks over the demo', ATTRACT.JX, ATTRACT.STACK, `${ATTRACT.STACK}\n                    <AttractMessage className="text-white/70" messages={MESSAGES} />`],
         ['the demo stops dimming', ATTRACT.JX, 'bg-black/55', 'bg-black/0'],

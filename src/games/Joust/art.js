@@ -224,6 +224,39 @@ export function stoneCarve(ti) {
     }
 }
 
+// Ridge silhouette height field, pure of any canvas so joustcheck can audit
+// it in Node. The old sky ridge was `(x*seed)%37` sawtooth — identical
+// triangles every 37 px, drawn as the only anti-aliased canvas-path stroke
+// in an otherwise fillRect frame (#5952 art pass). This is seeded value
+// noise: two octaves (broad hills ~41 px, crags ~9 px) with offsets that
+// share no wavelength, quantized to 2 px steps, so paintSky draws it as
+// integer columns and nothing tiles.
+const hash1 = (n) => {
+    let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b)
+    h ^= h >>> 13
+    h = Math.imul(h, 0xc2b2ae35)
+    h ^= h >>> 16
+    return (h >>> 0) / 4294967296
+}
+const smooth = (t) => t * t * (3 - 2 * t)
+
+/**
+ * Ridge height at column x for seed s: silhouette top measured up from its
+ * base, in whole 2px steps. Deterministic — same (s, x) → same height.
+ */
+export function ridgeHeight(s, x) {
+    const oct = (period, amp, off) => {
+        const p = x / period + off
+        const i = Math.floor(p)
+        const t = smooth(p - i)
+        const a = hash1(s * 131071 + i)
+        const b = hash1(s * 131071 + i + 1)
+        return (a + (b - a) * t) * amp
+    }
+    const h = oct(41, 26, s % 7) + oct(9, 8, (s * 3) % 11)
+    return Math.round(h / 2) * 2
+}
+
 // Stone ledge: 8px of carved rock — chipped cap, stepped seam, broken strata,
 // facet and glints from stoneCarve. Cracked variant for ledges that will not
 // forgive a second visit. `ti` (tile index) picks the carve so neighbours differ.
@@ -371,25 +404,25 @@ export function paintSky(ctx, W, H, groundY, t) {
         const on = ((t >> 5) + mx + my) % 6 !== 0
         if (on) px(ctx, mx, my, 1, 1, s2 % 2 ? '#8a8ab0' : '#6a6a92')
     }
-    // distant mountain silhouettes, two ridges — read against the warmer
-    // horizon, rim-lit where they catch the light just above the glow
-    const ridge = (col, amp, step, seed) => {
+    // distant mountain silhouettes, two ridges — pixel-native: every column
+    // is an integer fillRect from the ridgeHeight field, and the haze rim is
+    // a 1px row on the column tops, so the sky keeps the frame's fillRect
+    // discipline (the old sawtooth path/stroke repeated every 37 px, #5952)
+    const ridge = (col, rim, seed, topBase, scale) => {
+        const tops = []
         ctx.fillStyle = col
-        ctx.beginPath()
-        ctx.moveTo(0, groundY)
-        for (let x = 0; x <= W; x += step) ctx.lineTo(x, groundY - 10 - Math.abs(((x * seed) % 37) - 18) * amp)
-        ctx.lineTo(W, groundY)
-        ctx.fill()
-        // a haze rim along the jagged top edge — the horizon light catches
-        // the peaks, so the ridge reads as a silhouette, not a cut-out
-        ctx.strokeStyle = 'rgba(248,170,90,0.22)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        for (let x = 0; x <= W; x += step) ctx.lineTo(x, groundY - 10 - Math.abs(((x * seed) % 37) - 18) * amp)
-        ctx.stroke()
+        for (let x = 0; x < W; x++) {
+            const top = Math.round((topBase - ridgeHeight(seed, x) * scale) / 2) * 2
+            tops.push(top)
+            ctx.fillRect(x, top, 1, groundY - top)
+        }
+        // the horizon light catches the peaks, so the ridge reads as a
+        // silhouette, not a cut-out
+        ctx.fillStyle = rim
+        for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
     }
-    ridge('#241c50', 0.8, 16, 7919)
-    ridge('#2e2258', 0.6, 12, 104729)
+    ridge('#241c50', 'rgba(248,170,90,0.22)', 7919, groundY - 10, 1)
+    ridge('#2e2258', 'rgba(248,170,90,0.14)', 104729, groundY - 6, 0.62)
 }
 
 export function paintLava(ctx, x0, x1, top, H, t) {
