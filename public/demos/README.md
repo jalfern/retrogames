@@ -798,3 +798,29 @@ walk(true) stops it; look pans; tap scatters pigeons; zero page errors on both
 viewports).
 Credits card `assist: 'solo'`.
 
+
+## xmas-fire.html engine notes (#5885 — CHRISTMAS FIRE)
+
+A cozy gouache hearth scene on a self-contained Canvas 2D page — no libraries, no
+WebGL, no fetched assets (all geometry is a pure function of W/H, portrait-first).
+The scene: a masonry fireplace (mortar bed, deep red-brown beveled bricks) with an
+arched dark niche; a 4-layer teardrop flame (outer glow, warm belly, inner body,
+white-hot core) that rises in front of crossed logs, with a pulsing cast-iron grate
+of coals; a mantel with four stockings (knit rows, toe patches), a holly sprig and a
+lit candle; a left window of falling snow over a star field with frost; a rug
+(double-ellipse gouache slab, gold trim, center medallion, side lozenges) lit by a
+warm light pool that leans on drag and pulses on stoke; ember and smoke particles
+from the hearth. Audio is synthesized WebAudio (crackle + warm chime on stoke),
+OFF until the first gesture (`muted` toggle via the header pill or M).
+Interaction: tap = stoke (26-ember burst, flame swell, chime), drag = bend the
+light across the rug, Space/Enter = stoke, M = mute.
+`window.__xmasFireTest` exposes ready, frames, t, stokes, embers, smoke, light
+(with x/y/pulse), target, flame (breath/target), setLight(nx,ny), stoke, mute,
+reset. Verified by `npm run xmas-firecheck` (15 gates: demo law — self-contained,
+no external links/scripts, not registered in games.js, inventoried in DEMO_INDEX,
+honest credit card; DEV hook ready + frames advancing; desktop 960×600 and phone
+390×844 viewports (zero page errors each); pixels grade the window glass dark
+indigo with star pinpoints, upper wall dark, flame region warm, rug band amber;
+stoke spawns embers and a pulse; setLight moves the target and the light glides
+toward it).
+Credits card `assist: 'solo'`.

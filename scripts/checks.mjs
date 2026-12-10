@@ -175,6 +175,9 @@ export const MANUAL_CHECKS = [
   // CITY SKETCH · WEBGL2 (#5676) — browser-driven WebGL2 demo gate (needs
   // the dev server); advisory from the lane: npm run citysketchwebglcheck.
   "scripts/citysketchwebglcheck.mjs",
+  // CHRISTMAS FIRE (#5885) — browser-driven hearth-scene demo gate (Chrome
+  // via CDP over file://, no dev server); advisory from the lane: npm run xmas-firecheck.
+  "scripts/xmas-firecheck.mjs",
   // #5276: INKLING CITY WALK — browser-driven demo gate (Chrome over file://,
   // no dev server); advisory from the lane: npm run citywalkinlingcheck.
   "scripts/citywalkinlingcheck.mjs",
