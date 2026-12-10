@@ -11620,3 +11620,73 @@ across a save/load boundary. And the gift is peak-of-the-run only: it does
 not compound across runs, carry into the shop's prices, or gate anything
 — it is one number on the over card, and the shop spends it like any
 other gem. Slice 186's remaining gaps stand.
+
+## Slice 188 — THE FLOW KEEPS (#3941)
+
+Slice 187 paid the PEAK — and its own honest-gap paragraph admitted the
+cost: a run that touched REDLINE for one tick and coasted home paid the
+summit price. This slice closes exactly that gap — the gift now pays the
+ride you LIVED IN. A tier is KEPT when the run holds it a full second
+(`FLOW_KEEP_AT = 60` ticks at the sim's own 60 Hz clock), and the gift
+pays the highest tier kept. The table (`FLOW_GIFT`) never moved — only
+the byte it indexes: peak → kept. sim.js stays FROZEN, RUN_V stays 12;
+the contract gains additive keys only (`flow.kept` on both state()
+shapes; the `flow.gift` key's meaning moved to the kept preview — pins
+move, never weaken).
+
+**The law.** `flowKeepStep(holds, tier, tick)` is the slice-185/186
+shape verbatim — pure, frozen in / frozen out, a NEW tracker per answer.
+The first read STARTS the clock and credits nothing (a read is a moment,
+not an interval); each later read credits the elapsed ticks to the tier
+the read NOW speaks — the ride is credited where it lands (one frame of
+granularity under real per-frame reads; gcdrive's touch leg stays
+deterministic under its coarse locked-loop observation). Junk tier or
+tick answers the tracker unchanged, and the law never throws.
+`flowKeptTier(holds)` is the highest tier with ticks ≥ FLOW_KEEP_AT;
+junk answers 0, and the loop starts at t=1 — COLD, the silence tier, can
+never qualify. The holds are tracked cabinet-side only (`flowHolds`), in
+the SAME render block off the SAME flowRead as the peak — one witness,
+never a second read, never the sim. Re-armed at startGhost (like the
+peak), NOT cleared at chip-hide: checkEnd reads them after the over-frame
+hide. checkEnd computes `flowKeptTierN` / `flowGiftN` and banks in the
+ONE bankGems call; `pendingResult.flowKeptTier` is additive; the over
+card's word and colour key off `result.flowKeptTier` — a kept summit
+still wears red, a kept WARM still wears gold.
+
+**Proven.** grindcheck's slice-188 block: five pure laws — the
+discriminating touch sequence (WARM 30 → a touch of REDLINE for 10 → a
+fall back to WARM for 60 pays the tier you lived in: ticks [0, 90, 0,
+10], kept 1, the summit touch pays nothing), the highest-kept law (a
+touch pays silence, exactly 60 IS kept, of several kept tiers the
+highest wins, junk answers 0), the composition (the untouched table
+indexes the KEPT byte), junk-unchanged, and frozen-in/frozen-out purity —
+plus one wiring law with three mutants: `keepwire` (drop the hold
+track), `keepcard` (remove the over-card line), `keepcontract` (drop the
+contract keys). Four pure mutants join them: `keeptouch` (credit the
+ride where it CAME from — the touch side keeps the summit), `keepthin`
+(strict threshold — an exactly-60 hold stops being kept), `keeplow` (pay
+the LOWEST kept tier), `keepjunk` (junk guesses a credit) — all seven
+caught. Slice-186/187's pins moved to the kept contract shape, not
+weakened. gcdrive's live legs are the slice-186 FORCED WORLD: giftLeg
+holds REDLINE 70 stepped ticks (10-tick sub-steps re-forcing the bytes)
+→ peak 3 / kept 3 / gift 4 and the card reads `FLOW REDLINE +4 ◆`;
+touchLeg touches REDLINE 3 ticks, falls to WARM and holds 70 → the peak
+stays 3 (the chip's truth) but kept is 1, the gift pays 1, and the card
+reads `FLOW WARM +1 ◆` — the touched summit pays what you kept. The COLD
+leg is unchanged: nothing kept, no card line.
+
+**Honest gaps left.** No keep bonus for longer holds — kept is binary
+per tier (≥ 60 ticks or nothing), and whether holding REDLINE for five
+seconds should pay more than one is slice 189's feel question; the law
+defers it. A boundary wobble splits credit symmetrically: a tier
+oscillating across the 60-tick boundary splits credit between the tiers
+it lands on, never favouring the touch — but a wobble AT the boundary can
+cost the keep. A hidden-tab catch-up burst credits the current tier
+bounded by PRES_CLAMP_MS — the world silently loses time and the holds
+inherit the loss (a paused ride does not keep). Resume still carries the
+cleared peak and holds: startGhost re-arms on resume too, so a resumed
+run's kept ticks survive into the next checkEnd — slice 187's gap 4
+stands, deliberate but untested across a save/load boundary. The wallet
+cap still truncates silently at 999 (gap 2 stands), and there is still
+no per-tier voice at bank time (gap 3 stands). Slice 187's remaining
+gaps stand.
