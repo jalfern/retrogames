@@ -96,27 +96,49 @@ globalThis.DungeonRenderer = (function () {
           const bx1 = Math.min(ox + TILE, ox + off + c * (TILE / 2) + TILE / 2 - 2);
           if (bx1 <= bx0) continue;
           const by = oy + r * bh + 2, bbh = bh - 4;
-          const v = (rnd() - 0.5) * 34;
+          const v = (rnd() - 0.5) * 58;
           g.fillStyle = `rgb(${clamp(96 + v, 0, 255) | 0},${clamp(76 + v, 0, 255) | 0},${clamp(60 + v * 0.8, 0, 255) | 0})`;
           g.fillRect(bx0, by, bx1 - bx0, bbh);
-          g.fillStyle = 'rgba(255,225,190,0.10)'; g.fillRect(bx0, by, bx1 - bx0, 2);
-          g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(bx0, by + bbh - 2, bx1 - bx0, 2);
+          // bevel: lit top lip, sunk bottom edge, shaded left cheek — the
+          // mortar reads as depth at play distance, not a hairline seam
+          g.fillStyle = 'rgba(255,225,190,0.20)'; g.fillRect(bx0, by, bx1 - bx0, 2);
+          g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(bx0, by + bbh - 3, bx1 - bx0, 3);
+          g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(bx0, by, 2, bbh);
         }
       }
-      for (let k = 0; k < 26; k++) {
-        g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.20)' : 'rgba(255,230,200,0.10)';
+      for (let k = 0; k < 44; k++) {
+        g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.30)' : 'rgba(255,230,200,0.16)';
         g.fillRect(ox + rnd() * TILE, oy + rnd() * TILE, 1 + rnd() * 3, 1 + rnd() * 2);
       }
+      // damp blooms: big soft stains break the flat field so a wall face has
+      // two scales of detail (clipped to the tile so neighbours stay clean)
+      g.save();
+      g.beginPath(); g.rect(ox, oy, TILE, TILE); g.clip();
+      for (let k = 0; k < 5; k++) {
+        const dx0 = ox + rnd() * TILE, dy0 = oy + rnd() * TILE, dr = 14 + rnd() * 22;
+        const gr = g.createRadialGradient(dx0, dy0, 2, dx0, dy0, dr);
+        gr.addColorStop(0, 'rgba(12,9,7,0.24)'); gr.addColorStop(1, 'rgba(12,9,7,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(dx0, dy0, dr, 0, 7); g.fill();
+      }
+      g.restore();
     }
     // 1 FLAG — big worn flagstones with grit and pale seams
-    speckle(MAT.FLAG, '#4c4a44', 10, 420, 46);
+    speckle(MAT.FLAG, '#4c4a44', 10, 420, 64);
     {
       const { ox, oy } = T(MAT.FLAG);
-      g.strokeStyle = 'rgba(20,18,16,0.55)'; g.lineWidth = 3;
+      g.strokeStyle = 'rgba(16,14,12,0.72)'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(ox, oy + TILE / 2); g.lineTo(ox + TILE, oy + TILE / 2); g.stroke();
       g.beginPath(); g.moveTo(ox + TILE / 2, oy); g.lineTo(ox + TILE / 2, oy + TILE); g.stroke();
-      g.strokeStyle = 'rgba(150,146,134,0.20)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(160,156,142,0.30)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(ox, oy + TILE / 2 + 3); g.lineTo(ox + TILE, oy + TILE / 2 + 3); g.stroke();
+      // hairline cracks across two stones — the floor's second scale
+      g.strokeStyle = 'rgba(22,20,17,0.45)'; g.lineWidth = 1;
+      for (let k = 0; k < 3; k++) {
+        const cx0 = ox + rnd() * TILE, cy0 = oy + rnd() * TILE;
+        g.beginPath(); g.moveTo(cx0, cy0);
+        g.bezierCurveTo(cx0 + 14, cy0 + 6, cx0 + 26, cy0 - 8, cx0 + 40, cy0 + 4);
+        g.stroke();
+      }
     }
     // 2 TIMBER — dark dungeon planks with grain and knots
     {
@@ -124,10 +146,10 @@ globalThis.DungeonRenderer = (function () {
       g.fillStyle = '#3a2818'; g.fillRect(ox, oy, TILE, TILE);
       const pw = TILE / 4;
       for (let p = 0; p < 4; p++) {
-        const v = (rnd() - 0.5) * 24;
+        const v = (rnd() - 0.5) * 36;
         g.fillStyle = `rgb(${clamp(74 + v, 0, 255) | 0},${clamp(50 + v * 0.8, 0, 255) | 0},${clamp(28 + v * 0.6, 0, 255) | 0})`;
         g.fillRect(ox + p * pw + 1, oy, pw - 2, TILE);
-        g.strokeStyle = 'rgba(25,15,8,0.6)'; g.lineWidth = 2;
+        g.strokeStyle = 'rgba(22,13,7,0.75)'; g.lineWidth = 2;
         g.beginPath(); g.moveTo(ox + p * pw, oy); g.lineTo(ox + p * pw, oy + TILE); g.stroke();
         for (let k = 0; k < 6; k++) {
           g.strokeStyle = 'rgba(30,18,10,0.35)'; g.lineWidth = 1;
@@ -573,7 +595,13 @@ out vec4 o;
 void main(){
   vec2 base = vec2(mod(vMat, 4.0), floor(vMat / 4.0));
   vec2 suv = (base + clamp(vUv, 0.004, 0.996)) / 4.0;
-  vec3 c = texture(uAtlas, suv).rgb * vLight;
+  vec3 alb = texture(uAtlas, suv).rgb;
+  vec3 c = alb * vLight;
+  // cool shadow fill: unlit stone reads blue-grey instead of crushing to
+  // black-brown, so wall, floor and ceiling separate at a glance; the fill
+  // fades out as the torch light rises. Then a midtone lift opens the mud.
+  c += alb * vec3(0.085, 0.10, 0.145) * (1.0 - clamp(dot(vLight, vec3(0.3333)), 0.0, 1.0));
+  c = pow(c, vec3(0.90));
   if (vMat > 2.5 && vMat < 3.5) c += vec3(0.015, 0.09, 0.15) * (0.55 + 0.45 * sin(vUv.y * 42.0 + vUv.x * 7.0));
   o = vec4(c, 1.0);
 }`;
