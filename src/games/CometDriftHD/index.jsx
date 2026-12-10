@@ -8,9 +8,9 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { mountDbg } from '../../utils/DebugKit'
 import { exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
-import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS } from '../CometDrift/sim.js'
+import { makeGame, step, decide, stateHash, fmtTime, CFG, LAPS, TIERS, RUBBER } from '../CometDrift/sim.js'
 import { bankVoices, engineRegister, crowdSwellGain, nearestStandPx, CROWD_GAIN, CROWD_PERIOD, CROWD_BURST, CROWD_FREQ } from './audio.js'
-import { TRACK, surfaceAt, SCENERY, COURSE, COURSES, selectCourse, crestDust } from '../CometDrift/track.js'
+import { TRACK, surfaceAt, SCENERY, COURSE, COURSES, selectCourse, crestDust, TEX, TX, TY, rutTexel } from '../CometDrift/track.js'
 import { selectorHit } from '../CometDrift/selector.js'
 import { padState, steerPedals, smoothSteer, STEER_PIPELINE, setStick } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
@@ -376,6 +376,24 @@ export default function CometDriftHD() {
         let propsGroup = null
         let propsPlan = null // resolved plan (grandstand centres) for the crowd swell
         let propsRev = 0
+        // #5780: the drift rubber, folded like #5776 did for the 2D bake — the
+        // same g.rubber Map, the same hottest-pass-wins law, the same tread
+        // dashes (rutTexel). HD keeps the pristine asphalt untouched, so the
+        // marks live on their own world-space overlay: one DataTexture over
+        // the whole bake grid (alpha = RUBBER.k · d · rutTexel, black,
+        // transparent) plus a clone of the road band with planar UVs lifted
+        // 0.03 above it. The sim never reads any of this back.
+        const rubberData = new Uint8Array(TEX * TEX * 4)
+        const rubberTex = new THREE.DataTexture(rubberData, TEX, TEX, THREE.RGBAFormat)
+        rubberTex.magFilter = rubberTex.minFilter = THREE.NearestFilter
+        rubberTex.generateMipmaps = false
+        rubberTex.wrapS = rubberTex.wrapT = THREE.ClampToEdgeWrapping
+        rubberTex.flipY = false
+        rubberTex.unpackAlignment = 1
+        rubberTex.colorSpace = THREE.NoColorSpace
+        rubberTex.needsUpdate = true
+        const rubberMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, map: rubberTex, depthWrite: false })
+        let rubberRef = null
         const disposeProps = (g) => { if (g) g.traverse((o) => { if (o.isMesh && o.geometry && !o.userData.keepGeo) o.geometry.dispose() }) }
         const buildTrackMeshes = () => {
             disposeProps(propsGroup)
@@ -386,6 +404,26 @@ export default function CometDriftHD() {
             propsRev++
             const M = trackGeometryStats().geos
             trackGroup.add(new THREE.Mesh(M.road, mat(tex(asphaltTex()), { roughness: 0.82, metalness: 0.05, vertexColors: true })))
+            // #5780: the rubber overlay — a clone of the road band with planar
+            // UVs (u = x/(S·TX), v = z/(S·TY); TEX_S·TY = TEX, so texel (tx,ty)
+            // lands on pixel (tx,ty) 1:1) and a rigid +0.03 lift that hugs the
+            // banked surface everywhere (the bowl rolls in y only, so a rigid
+            // translation stays exactly 0.03 above the road at every vertex).
+            // renderOrder -1 keeps it under sparks and streaks in the
+            // transparent pass; depthWrite off lets the opaque karts occlude it.
+            const rubberGeo = M.road.clone()
+            const rpos = rubberGeo.attributes.position
+            const ruv = new Float32Array(rpos.count * 2)
+            for (let i = 0; i < rpos.count; i++) {
+                ruv[i * 2] = rpos.getX(i) / (S * TX)
+                ruv[i * 2 + 1] = rpos.getZ(i) / (S * TY)
+            }
+            rubberGeo.setAttribute('uv', new THREE.BufferAttribute(ruv, 2))
+            const rubberMesh = new THREE.Mesh(rubberGeo, rubberMat)
+            rubberMesh.position.y = 0.03
+            rubberMesh.renderOrder = -1
+            rubberMesh.name = 'rubberOverlay'
+            trackGroup.add(rubberMesh)
             trackGroup.add(new THREE.Mesh(M.kerbL, kerbMat))
             trackGroup.add(new THREE.Mesh(M.kerbR, kerbMat))
             const gutL = new THREE.Mesh(M.gutterL, sandMat)
@@ -1425,6 +1463,43 @@ export default function CometDriftHD() {
         }
 
         // ---- world clock ---------------------------------------------------
+        // #5780: fold this tick's rubber delta into the overlay texture — the
+        // HD twin of the 2D bake's applyDeform rubber branch. The heal path (a
+        // NEW game — the Map changed identity — or a JSON-poor restore adopting
+        // a fresh Map) wipes the grid, repaints every surviving cell and rides
+        // one FULL upload (painted bytes land in rubberData before the upload,
+        // and the heal must NOT push ranges or the upload would skip the wiped
+        // rest). The steady path writes only the touched texels and uploads
+        // those rows through r180's updateRanges. Hottest-pass-wins: delta
+        // pairs arrive in increasing depth per key, so direct writes keep the
+        // last (hottest) — the same law the 2D bake follows.
+        const foldRubber = () => {
+            if (g.rubber !== rubberRef) {
+                rubberData.fill(0)
+                rubberTex.clearUpdateRanges()
+                rubberRef = g.rubber
+                if (g.rubber instanceof Map) {
+                    for (const [key, d] of g.rubber) {
+                        const a = Math.min(1, RUBBER.k * d * rutTexel(key % TEX, (key / TEX) | 0, d))
+                        rubberData[key * 4 + 3] = Math.round(a * 255)
+                    }
+                }
+                rubberTex.needsUpdate = true
+            } else if (g.rubberDelta && g.rubberDelta.length) {
+                const rows = new Map()
+                for (const [key, d] of g.rubberDelta) {
+                    const tx = key % TEX
+                    const ty = (key / TEX) | 0
+                    const a = Math.min(1, RUBBER.k * d * rutTexel(tx, ty, d))
+                    rubberData[key * 4 + 3] = Math.round(a * 255)
+                    const r = rows.get(ty)
+                    if (r) { if (tx < r[0]) r[0] = tx; if (tx > r[1]) r[1] = tx } else rows.set(ty, [tx, tx])
+                }
+                for (const [ty, [lo, hi]] of rows) rubberTex.updateRanges.push({ start: (ty * TEX + lo) * 4, count: (hi - lo + 1) * 4 })
+                rubberTex.needsUpdate = true
+            }
+            if (g.rubberDelta) g.rubberDelta.length = 0
+        }
         let steerSm = 0
         const tickWorld = (live) => {
             const p = padState
@@ -1446,6 +1521,7 @@ export default function CometDriftHD() {
                 inp = { u: !!(keys.KeyX || keys.ArrowUp), d: !!(keys.KeyS || keys.ArrowDown), l: !!keys.ArrowLeft, r: !!keys.ArrowRight, drift: !!(keys.Space || keys.KeyZ || keys.KeyR || keys.KeyC) }
             }
             step(g, live ? inp : decide(g))
+            foldRubber()
             if (wear) {
                 const rep = stampKarts(wear, g.karts, sandHints)
                 decayWear(wear)
@@ -1735,6 +1811,36 @@ export default function CometDriftHD() {
 
         window.__cometHDTest = {
             game: () => g,
+            // ---- QA probes for #5780 (drift-rubber fold) ----
+            foldRubber, // drain g.rubberDelta onto the DataTexture exactly like tickWorld does
+            rubberCensus: () => {
+                const d = rubberData
+                let painted = 0, mapPainted = 0, minA = 255, maxA = 0
+                for (let i = 3; i < d.length; i += 4) {
+                    const a = d[i]
+                    if (a > 0) {
+                        painted += 1
+                        if (a < minA) minA = a
+                        if (a > maxA) maxA = a
+                    }
+                }
+                const rm = g.rubber
+                if (rm instanceof Map) {
+                    for (const key of rm.keys()) {
+                        const off = key * 4
+                        if (off < 0 || off + 3 >= d.length) continue
+                        if (d[off + 3] > 0) mapPainted += 1
+                    }
+                }
+                return {
+                    cells: rm instanceof Map ? rm.size : -1,
+                    mapPainted,
+                    painted,
+                    minA: painted ? minA : 0,
+                    maxA,
+                    pending: g.rubberDelta ? g.rubberDelta.length : -1,
+                }
+            },
             simulateDeviceLoss: () => {
                 const gl = nodeGL || (renderer && ((renderer.getContext && renderer.getContext()) || (renderer.backend && renderer.backend.gl))) || glCanvas.getContext('webgl2') || glCanvas.getContext('webgl')
                 const ext = gl && gl.getExtension('WEBGL_lose_context')
