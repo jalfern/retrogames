@@ -306,6 +306,9 @@ export const MANUAL_CHECKS = [
   "scripts/roomcheck.mjs",
   "scripts/shelfcheck.mjs",
   "scripts/shorecheck.mjs",
+  // #6081: SIMCITY-MIN flood waters — browser-driven pixel gate (needs the
+  // dev server); advisory from the lane: npm run simcityfloodcheck.
+  "scripts/simcityfloodcheck.mjs",
   "scripts/slotcheck.mjs",
   // #3076: STARRY NIGHT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run starrynightcheck.
