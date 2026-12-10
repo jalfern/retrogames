@@ -249,3 +249,30 @@ export const flowVoice = (tier) => FLOW_CALLS[tier] || null
  *  answers exactly 1: the pre-slice bed, byte for byte. */
 export const FLOW_BED = { 1: 1.05, 2: 1.12, 3: 1.2 }
 export const flowBed = (tier) => FLOW_BED[tier] || 1
+
+// ── #3941 slice 192 — THE GIFT LANDS: the banked gift gets its own voice ──
+// Slice 186 gave the flow TIER a voice IN the run (the CALL that announces a
+// rise, the LIFT that holds the bed); slices 187-189 made the KEPT tier pay a
+// gem gift at bank time — but the gift landed with the gem-bank sound alone,
+// and whether REDLINE's +4 should sound different was untested (the README's
+// standing gap). This table answers it: at the tick the run ends, the kept
+// tier's gift speaks at the till on the call's OWN shelf resolved DOWNWARD —
+// the call rises to ANNOUNCE (WARM A4→C5 · HOT D5→A5 · REDLINE C6→E6), the
+// gift falls to LAND (C5→A4 · A5→D5 · E6→C6), the same question-answer
+// cadence the bed's opening minor third already speaks. The landing IS the
+// call reversed, tone for tone — the two never sound alike (one climbs, one
+// falls), and both live on the bed's pentatonic shelf. Junk / tier 0 answers
+// null: COLD pays silence, byte for byte — the gift law's own honesty, in
+// the voice's register.
+
+/** The gift landing: two tones per tier, the call's pair reversed — WARM
+ *  523.25→440 (C5→A4, the bed's opening third settling home), HOT
+ *  880→587.33 (A5→D5, the bed's own fifth coming down), REDLINE
+ *  1318.51→1046.5 (E6→C6, the summit shelf resolving). Junk / tier 0
+ *  answers null: the cold run's gift is silence. */
+export const GIFT_LANDS = {
+    1: { f1: 523.25, f2: 440.0 },
+    2: { f1: 880.0, f2: 587.33 },
+    3: { f1: 1318.51, f2: 1046.50 },
+}
+export const giftLand = (tier) => GIFT_LANDS[tier] || null

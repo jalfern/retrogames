@@ -12017,3 +12017,73 @@ untested across a save/load boundary). This slice adds one of its own: the
 loss is spoken once, at the till — close the shop and no card ever repeats
 it. The wallet is the permanent record (999 sits on every chip thereafter),
 and a line that outlived the transaction would be a receipt, not a voice.
+
+## Slice 192 — THE GIFT LANDS (#3941)
+
+Gap 3, which slices 190 and 191 each left standing, closed: the card says
+what landed, never WHICH tier paid it. Since slice 187 the kept tier's gem
+gift has landed at the till on the gem-bank sound alone, and whether
+REDLINE's +4 should sound different was the README's untested question.
+The slice answers it with the shape the call already speaks: at the tick
+the run ends, the kept tier's gift speaks on the call's OWN shelf resolved
+DOWNWARD — the call rises to ANNOUNCE (WARM A4→C5 · HOT D5→A5 · REDLINE
+C6→E6), the gift falls to LAND (C5→A4 · A5→D5 · E6→C6), the same
+question-answer cadence the bed's opening minor third already speaks. The
+economy's shape is untouched: shop.js, sim.js and RUN_V all stay put, the
+cap law (999) is byte-identical, and the cap-eaten case is already spoken
+by slice 190's gemLost line — this slice gives the payment's own cadence a
+voice, nothing more.
+
+The law (`music.js`, `GIFT_LANDS` / `giftLand(tier)`): the call's pair
+REVERSED, tone for tone — WARM 523.25→440 (the bed's opening third settling
+home), HOT 880→587.33 (the bed's own fifth coming down), REDLINE
+1318.51→1046.5 (the summit shelf resolving). The landing IS the call
+reversed, so the two never sound alike (one climbs, one falls), and all six
+tones sit on the bed's pentatonic ladder. Junk / tier 0 answers null: COLD
+pays silence, byte for byte — the gift law's own honesty, in the voice's
+register. The table is frozen and pure: the same tier the same landing,
+forever, never written.
+
+The wiring (index.jsx, `checkEnd`): one additive block after the gemLost
+line — the gate IS the gift (`flowGiftN > 0`: a cold run never speaks, and
+`giftLand` answers tier 0 null, silence twice over), the voice reads
+`giftLand(flowKeptTierN)` — the SAME kept byte the wallet pays — and two
+triangle strikes ride the call's own envelope family, a beat longer on the
+landing (0.08 / 0.16 against the call's 0.07 / 0.10): the gift settles.
+The tone rides the moment, never the wallet; the slice-178 music-import pin
+was amended in place to carry `giftLand` (the slice-186 precedent).
+
+Proof, three layers:
+
+1. grindcheck laws (four): the landing law (every tier's pair against the
+   table; junk and tier 0 answer silence), the landing × call law (every
+   landing tone on the pentatonic ladder, each landing IS its own call
+   reversed), the purity law (the frozen table answers forever, never
+   written), and the cabinet wiring law (the gate IS the gift, the voice
+   reads the same kept byte, the two strikes answer the call's envelope,
+   the sim never learns the vocabulary, RUN_V stays 12). Four mutants, all
+   caught: `giftlandoff` (the bank-time voice severed), `giftlandgate` (the
+   gate dropped — a cold run would speak), `giftlandnoise` (junk guesses a
+   voice), `giftvoicedead` (every tier flattened to silence).
+2. gcdrive giftVoiceLeg + giftVoiceCold control: an oscillator spy patches
+   `AudioContext.prototype.createOscillator` in-page and logs each
+   oscillator's first frequency strike (`playTone` does exactly one
+   `setValueAtTime`), so the browser leg hears the voice as ordered pairs.
+   The REDLINE ride (the same kept-3 tape walletLeg rides, `setWallet(0)`)
+   asserts the landing pair [1318.51, 1046.5] DESCENDING at bank time and
+   the call pair [1046.5, 1318.51] ASCENDING ahead of it — announce, then
+   land, never alike — off the contract's own kept 3 / gift 8. The exact
+   floats occur in no other GrindCity voice (the bed tops at 880; every
+   gem/challenge SFX uses integers), so the ordered pairs are unambiguous.
+   The COLD control rides no tier: the gate is false, `giftLand` answers
+   null, and neither summit float ever enters the log — silence twice over.
+3. Prove-fail: each of the four mutants runs the check red on its own law
+   (wiring ×2; landing; mapping) — caught — and green restored.
+
+**Honest gaps left.** Gap 3 is closed. Gap 4 (resume carries the cleared
+peak and holds, untested across a save/load boundary) stands exactly as
+slice 191 left it, and is the next slice's shape. This slice adds one of
+its own: the landing is spoken once, at the till — no card ever repeats
+it, and the tone is not recorded (speech is not property, slice 18's law).
+The wallet is the permanent record; a landing that outlived the transaction
+would be a receipt, not a voice.

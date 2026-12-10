@@ -17,7 +17,7 @@ import { STAGES } from './levels.js'
 import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
-import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed } from './music.js'
+import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
@@ -2032,6 +2032,18 @@ const GrindCityGame = () => {
             // "the till ended at the cap", so the line's "SHOP FULL" is true
             // by construction. The cap law itself (999) is untouched.
             pendingResult.gemLost = capLoss(pendingResult.gems + flowGiftN, gb.added)
+            // #3941 slice 192 — THE GIFT LANDS: the banked gift gets its own
+            // voice. The flow CALL (slice 186) rises to ANNOUNCE a tier in the
+            // run; the gift LANDS at the till at run end and answers with the
+            // same shelf resolved DOWN — the payment's own cadence, per kept
+            // tier (giftLand's table, the call's pair reversed). COLD never
+            // speaks twice over: the gate IS the gift (flowGiftN > 0), and
+            // giftLand answers tier 0 null. The economy never hears this —
+            // the tone rides the moment, never the wallet.
+            if (flowGiftN > 0) {
+                const gl = giftLand(flowKeptTierN)
+                if (gl) { AC.playTone(gl.f1, 0.08, 'triangle', 0.05); AC.playTone(gl.f2, 0.16, 'triangle', 0.045, 0.07) }
+            }
             // #3941 slice 6 — race card: rival facts as of the tick the run
             // ended (its score freezes when its own line finishes — both numbers
             // are what the chip showed, read = commit #3233).
