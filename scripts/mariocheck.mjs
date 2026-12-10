@@ -331,5 +331,56 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         `mode=${hill.foot.mode} distinct=${hill.foot.distinct}`)
 }
 
+{
+    // #6109 gap 2 — the HUD lives icon was two flat stacked blocks (red over
+    // skin): at a glance it read as neither a head nor a lives marker, and it
+    // was the only HUD glyph without the house stroke grammar (the coin icon
+    // has its bevel, #5202). Now it is the field sprite's head language at HUD
+    // scale on the same 6x8 footprint: light lip over the crown, brim with a
+    // dark underside, sideburn, 1 px eye. Probe the live canvas in play — the
+    // HUD is camera-independent; icon box is logical x158..163, y17..24.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    const lives = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const box = (ly0, ly1, lx0, lx1) => {
+            const y = cy(ly0), x = cx(lx0)
+            const h = Math.max(1, cy(ly1) - y), w = Math.max(1, cx(lx1) - x)
+            const d = g.getImageData(x, y, w, h).data
+            const counts = new Map()
+            for (let i = 0; i < d.length; i += 4) {
+                const k = `${d[i]},${d[i + 1]},${d[i + 2]}`
+                counts.set(k, (counts.get(k) || 0) + 1)
+            }
+            let mode = '', best = 0
+            for (const [k, n] of counts) if (n > best) { best = n; mode = k }
+            return { mode, distinct: counts.size }
+        }
+        return {
+            lip: box(17, 17, 160, 162),
+            brim: box(20, 20, 158, 163),
+            eye: box(22, 22, 161, 161),
+            side: box(21, 23, 159, 159),
+        }
+    })
+    r.check('#6109 lives icon: light lip over the crown (two flat blocks: plain red)',
+        lives.lip.mode === '248,96,96' && lives.lip.distinct === 1,
+        `mode=${lives.lip.mode} distinct=${lives.lip.distinct}`)
+    r.check('#6109 lives icon: brim carries a dark underside (two flat blocks: plain red)',
+        lives.brim.mode === '160,24,24' && lives.brim.distinct === 1,
+        `mode=${lives.brim.mode} distinct=${lives.brim.distinct}`)
+    r.check('#6109 lives icon: 1 px eye on the face (two flat blocks: skin there)',
+        lives.eye.mode === '0,0,0' && lives.eye.distinct === 1,
+        `mode=${lives.eye.mode} distinct=${lives.eye.distinct}`)
+    r.check('#6109 lives icon: sideburn seals the hat-to-face edge (two flat blocks: skin)',
+        lives.side.mode === '224,32,32' && lives.side.distinct === 1,
+        `mode=${lives.side.mode} distinct=${lives.side.distinct}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
