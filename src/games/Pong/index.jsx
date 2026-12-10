@@ -741,6 +741,18 @@ const PongGame = () => {
                 />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PONG')} onResume={handleResume} />}
                 {watching && screen !== 'attract' && <WatchToast className="absolute z-50" />}
+                {screen === 'play' && !paused && (
+                    // #6117 — the pill used to sit at 4.75rem in play, where it
+                    // overlapped the right score band (scores draw y=12, height
+                    // max(40, 12% of the canvas)). It lives below the band now:
+                    // 7.5rem clears the band at every container size (600px cap,
+                    // ~800px tall → band bottom ≈108px). Mounted in play on
+                    // purpose (the check pins it); the attract one-tap button is
+                    // unchanged.
+                    <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
+                        <WatchButton on={watching} disabled={false} />
+                    </div>
+                )}
                 {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
                 {screen === 'attract' && (
                     <div className="absolute inset-x-0 z-[70] flex justify-center pointer-events-none" style={{ bottom: '24%' }}>
@@ -786,11 +798,6 @@ const PongGame = () => {
                         }}
                         style={{ position: 'absolute', top: '43%', height: '9.5%', left: '54%', width: '42%', zIndex: 60, background: 'transparent', border: 0, cursor: 'pointer', padding: 0 }}
                     />
-                )}
-                {screen === 'play' && !paused && (
-                    <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(4.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
-                        <WatchButton on={watching} disabled={false} />
-                    </div>
                 )}
             </div>
             {/* #3529 — the touch quit path: a QUIT chip on the #2324
