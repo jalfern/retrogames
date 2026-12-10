@@ -573,6 +573,12 @@ const FloorBossGame = () => {
         // the dock's hazard hatch, then the light pool and vignette on top.
         // One drawImage per frame replaces ~50 strokes; the constant seed means
         // every player sees the same wear pattern.
+        // #6096 art pass: the bake existed but read as a black page at play
+        // exposure — plate luma 18–25 with Δ8 jitter, grain at 0.02–0.05 and a
+        // 0.40 vignette cancelled every detail (ART.md §3). This rebalance moves
+        // the same wear pattern into a visible luma/alpha band: plates read as
+        // slate under the lights, grain and stains show, the vignette frames
+        // instead of swallowing. Seed unchanged — same floor, finally visible.
         const fbRand = (seed) => () => {
             seed |= 0; seed = (seed + 0x6D2B79F5) | 0
             let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -589,12 +595,12 @@ const FloorBossGame = () => {
             // steel plates (2x2 tiles), each a shade off its neighbour — wear
             // is never uniform, and the jitter is what kills the flat-fill read
             for (let py = 0; py < ROWS; py += 2) for (let px = 0; px < COLS; px += 2) {
-                const l = 18 + Math.floor(rnd() * 8)
+                const l = 26 + Math.floor(rnd() * 10)
                 c.fillStyle = `rgb(${l - 4},${l + 4},${l + 12})`
                 c.fillRect(px * TILE, py * TILE, 2 * TILE, 2 * TILE)
                 // a few worn plates carry scratches
                 if (rnd() < 0.18) {
-                    c.strokeStyle = 'rgba(150,185,215,0.05)'; c.lineWidth = 1
+                    c.strokeStyle = 'rgba(150,185,215,0.09)'; c.lineWidth = 1
                     for (let s = 0; s < 2; s++) {
                         const sx = px * TILE + 4 + rnd() * (2 * TILE - 14), sy = py * TILE + 4 + rnd() * (2 * TILE - 14)
                         c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 6 + rnd() * 10, sy + (rnd() - 0.5) * 6); c.stroke()
@@ -605,22 +611,22 @@ const FloorBossGame = () => {
             for (let x = 0; x <= COLS; x += 2) {
                 c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
                 c.beginPath(); c.moveTo(x * TILE, 0); c.lineTo(x * TILE, fh); c.stroke()
-                c.strokeStyle = 'rgba(126,166,196,0.06)'; c.lineWidth = 1
+                c.strokeStyle = 'rgba(126,166,196,0.11)'; c.lineWidth = 1
                 c.beginPath(); c.moveTo(x * TILE + 1.5, 0); c.lineTo(x * TILE + 1.5, fh); c.stroke()
             }
             for (let y = 0; y <= ROWS; y += 2) {
                 c.strokeStyle = 'rgba(5,9,14,0.5)'; c.lineWidth = 1.5
                 c.beginPath(); c.moveTo(0, y * TILE); c.lineTo(fw, y * TILE); c.stroke()
-                c.strokeStyle = 'rgba(126,166,196,0.06)'; c.lineWidth = 1
+                c.strokeStyle = 'rgba(126,166,196,0.11)'; c.lineWidth = 1
                 c.beginPath(); c.moveTo(0, y * TILE + 1.5); c.lineTo(fw, y * TILE + 1.5); c.stroke()
             }
             // the fine survey grid, kept pale over the plates
-            c.strokeStyle = 'rgba(76,120,150,0.12)'; c.lineWidth = 1
+            c.strokeStyle = 'rgba(76,120,150,0.15)'; c.lineWidth = 1
             for (let x = 0; x <= COLS; x++) { c.beginPath(); c.moveTo(x * TILE + 0.5, 0); c.lineTo(x * TILE + 0.5, fh); c.stroke() }
             for (let y = 0; y <= ROWS; y++) { c.beginPath(); c.moveTo(0, y * TILE + 0.5); c.lineTo(fw, y * TILE + 0.5); c.stroke() }
             // seeded grain — the speckle that reads as a surface, not a page
             for (let i = 0; i < 9000; i++) {
-                const gx = (rnd() * fw) | 0, gy = (rnd() * fh) | 0, a = 0.02 + rnd() * 0.05
+                const gx = (rnd() * fw) | 0, gy = (rnd() * fh) | 0, a = 0.05 + rnd() * 0.09
                 c.fillStyle = rnd() < 0.5 ? `rgba(150,190,225,${a.toFixed(3)})` : `rgba(0,0,0,${(a * 1.4).toFixed(3)})`
                 c.fillRect(gx, gy, 1, 1)
             }
@@ -628,39 +634,39 @@ const FloorBossGame = () => {
             for (let i = 0; i < 8; i++) {
                 const ox = rnd() * fw, oy = rnd() * fh, or = 16 + rnd() * 34
                 const og = c.createRadialGradient(ox, oy, 1, ox, oy, or)
-                og.addColorStop(0, 'rgba(3,6,10,0.30)')
+                og.addColorStop(0, 'rgba(3,6,10,0.34)')
                 og.addColorStop(1, 'rgba(3,6,10,0)')
                 c.fillStyle = og; c.beginPath(); c.arc(ox, oy, or, 0, Math.PI * 2); c.fill()
             }
             for (let i = 0; i < 5; i++) {
                 const ox = rnd() * fw, oy = rnd() * fh, or = 8 + rnd() * 18, a0 = rnd() * Math.PI * 2
-                c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 1.5
+                c.strokeStyle = 'rgba(0,0,0,0.17)'; c.lineWidth = 1.5
                 c.beginPath(); c.arc(ox, oy, or, a0, a0 + 0.9 + rnd()); c.stroke()
             }
             // faded painted markings: a walkway lane across the aisles, and the
             // dock's diagonal hazard hatch where the truck loads
             c.setLineDash([14, 10])
-            c.strokeStyle = 'rgba(201,151,31,0.16)'; c.lineWidth = 2
+            c.strokeStyle = 'rgba(201,151,31,0.24)'; c.lineWidth = 2
             c.beginPath(); c.moveTo(0, 262); c.lineTo(fw, 262); c.stroke()
-            c.strokeStyle = 'rgba(201,151,31,0.09)'; c.lineWidth = 1.5
+            c.strokeStyle = 'rgba(201,151,31,0.13)'; c.lineWidth = 1.5
             c.beginPath(); c.moveTo(0, 270); c.lineTo(fw, 270); c.stroke()
             c.setLineDash([])
             c.save(); c.beginPath(); c.rect(fw - 122, fh - 86, 114, 78); c.clip()
-            c.strokeStyle = 'rgba(201,151,31,0.09)'; c.lineWidth = 3
+            c.strokeStyle = 'rgba(201,151,31,0.14)'; c.lineWidth = 3
             for (let i = -78; i < 192; i += 9) { c.beginPath(); c.moveTo(fw - 122 + i, fh - 8); c.lineTo(fw - 122 + i + 78, fh - 86); c.stroke() }
             c.restore()
-            c.strokeStyle = 'rgba(201,151,31,0.15)'; c.lineWidth = 1.5
+            c.strokeStyle = 'rgba(201,151,31,0.22)'; c.lineWidth = 1.5
             c.strokeRect(fw - 122, fh - 86, 114, 78)
             // light pool: a cool lift at the shift's centre falling away to the
             // perimeter, then the edge vignette the old painter had
             const lift = c.createRadialGradient(fw / 2, fh * 0.40, TILE * 2, fw / 2, fh * 0.46, Math.max(fw, fh) * 0.74)
-            lift.addColorStop(0, 'rgba(200,228,255,0.06)')
+            lift.addColorStop(0, 'rgba(200,228,255,0.10)')
             lift.addColorStop(0.55, 'rgba(0,0,0,0)')
-            lift.addColorStop(1, 'rgba(0,0,0,0.24)')
+            lift.addColorStop(1, 'rgba(0,0,0,0.20)')
             c.fillStyle = lift; c.fillRect(0, 0, fw, fh)
             const vign = c.createRadialGradient(fw / 2, fh / 2, Math.min(fw, fh) * 0.42, fw / 2, fh / 2, Math.max(fw, fh) * 0.78)
             vign.addColorStop(0, 'rgba(0,0,0,0)')
-            vign.addColorStop(1, 'rgba(0,0,0,0.40)')
+            vign.addColorStop(1, 'rgba(0,0,0,0.30)')
             c.fillStyle = vign; c.fillRect(0, 0, fw, fh)
             return tex
         }
