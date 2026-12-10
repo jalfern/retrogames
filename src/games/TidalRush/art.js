@@ -100,6 +100,23 @@ varying vec3 vNormalW;
 void main() {
   // smooth analytic normal (varying), not the screen-space derivative
   vec3 n = normalize(vNormalW);
+  // #6016 — the sea wears chop. The Gerstner sum is the swell; real bay water
+  // carries wind ripple on EVERY face, and without it the mid-field reads as
+  // smooth plastic at play distance (the flat-fill failure of ART.md §3).
+  // Three seeded sine octaves advect against the wind; their analytic gradient
+  // tilts the normal so fresnel, the sun lobe, the glitter and the foam slope
+  // term all read ripple structure. Fades with distance (aliasing floor) and
+  // steps back in the storm, whose own chop already foams hard. Heights are
+  // untouched — this is a render cue, the ridden surface is still the table.
+  vec2 rp = vWorld.xz;
+  float ra = 1.7 * rp.x + 1.1 * rp.y - uT * 2.2;
+  float rb = 3.1 * rp.x - 2.3 * rp.y + uT * 3.1 + 1.7;
+  float rc = 5.3 * (rp.x + rp.y) - uT * 4.4 + 4.2;
+  vec2 rgrad = vec2(
+    0.85 * cos(ra) + 0.93 * cos(rb) + 1.06 * cos(rc),
+    0.55 * cos(ra) - 0.69 * cos(rb) + 1.06 * cos(rc));
+  float ripK = 0.14 * clamp(1.0 - length(uCam - vWorld) / 150.0, 0.0, 1.0) * (1.0 - uStorm * 0.35);
+  n = normalize(n + vec3(-rgrad.x, 0.0, -rgrad.y) * ripK);
   vec3 v = normalize(uCam - vWorld);
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   // #5133 — the ridden bay reads as water: flat water sits mid-jewel-tone,
@@ -131,6 +148,14 @@ void main() {
   float crest = smoothstep(0.95 - uStorm * 0.45, 1.42 - uStorm * 0.35, vH);
   float face = smoothstep(0.30, 0.60, 1.0 - n.y);
   float foam = clamp(crest * 0.85 + face * (0.22 + uStorm * 0.28), 0.0, 1.0);
+  // #6016 — wind-ripple whitecaps: thin streaks where a chop crest rides a
+  // rising swell face, so the mid-field carries surface texture instead of
+  // waiting for the tallest summits to foam. Crest-only (the swell slope is
+  // the wave's own crest line); storms barely add more because they already
+  // foam hard on the swell crests.
+  float rH = 0.5 * sin(ra) + 0.3 * sin(rb) + 0.2 * sin(rc);
+  float cap = smoothstep(0.55, 0.90, rH) * smoothstep(0.15, 0.60, vH) * (0.55 - uStorm * 0.25);
+  foam = clamp(foam + cap, 0.0, 1.0);
   float tw = 0.85 + 0.15 * sin(vWorld.x * 7.3 + vWorld.z * 5.1 + uT * 9.0);
   // #3329 — BEAT cue: where the two crossing seas stack ABOVE both swells a
   // real sea breaks white there. Mark exactly those constructive crests extra
