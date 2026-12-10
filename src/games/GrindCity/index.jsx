@@ -18,7 +18,7 @@ import { botPad, makeBot } from './planner.js'
 import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed } from './music.js'
-import { flowRead, flowCallStep, FLOW_TIERS } from './flow.js'
+import { flowRead, flowCallStep, flowGift, FLOW_TIERS } from './flow.js'
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
 import { buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildWearLayer, buildDeckWords, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
@@ -1068,6 +1068,12 @@ const GrindCityGame = () => {
         // but the refractory (FLOW_CALL_CD) spaces it. Cleared with the run
         // and with the chip's hide, so no stale rise ever speaks.
         let flowCallTracker = null, flowLastCall = null, flowCallN = 0
+        // #3941 slice 187 — THE FLOW PAYS: the run's PEAK flow tier, the one
+        // byte the gift reads. Tracked off the SAME flowRead the chip speaks
+        // (never the sim), cleared with the run, and banked at checkEnd as a
+        // gem gift into the wallet — flow's gauge becomes a gift, the score
+        // pins untouched (the gift rides the wallet, not the score).
+        let flowPeakTier = 0
         // One reader for the chip and both contract states: { paceAxis, pace,
         // wordPace, moneyPace } — the axis the voice is listening to, the read
         // on that axis (null while the ring is thin or the rival is done), and
@@ -1262,7 +1268,7 @@ const GrindCityGame = () => {
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
             ghostAllTick = null; playerAllTick = null
             prevGhostProx = false; ghostPingCd = 0
-            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0   // slices 182/183/184/185/186 — a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone and the flow call
+            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0   // slices 182/183/184/185/186/187 — a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone, the flow call and the flow gift's peak
             for (let i = 0; i < skip && ghostIdx < ghostLog.length && ghostSim.phase === 'play'; i++) {
                 step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
                 if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
@@ -1960,7 +1966,16 @@ const GrindCityGame = () => {
             // at the tick the run ends. checkEnd is the sim's single finisher and
             // attract lines returned above, so the bots never shop; a bail keeps
             // what it collected. The over card prints the number that landed.
-            const gb = bankGems(shop, pendingResult.gems)
+            // #3941 slice 187 — THE FLOW PAYS: the run's PEAK flow tier banks a
+            // gem gift into the wallet ALONGSIDE the collected gems. The gift
+            // rides the WALLET, never the score — flow's gauge becomes a gift
+            // (#3406: momentum pays), and the witness refs / score pins are
+            // untouched by construction. COLD pays silence; the peak is the one
+            // byte flowRead already spoke, read here off the tracked tier.
+            const flowGiftN = flowGift(flowPeakTier)
+            pendingResult.flowGift = flowGiftN
+            pendingResult.flowPeakTier = flowPeakTier
+            const gb = bankGems(shop, pendingResult.gems + flowGiftN)
             if (gb.added > 0) { shop = gb.shop; persistShop(); setShopV({ ...shop }) }
             pendingResult.gemBank = gb.added
             // #3941 slice 6 — race card: rival facts as of the tick the run
@@ -4244,6 +4259,7 @@ const GrindCityGame = () => {
                     el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0
                 } else {
                     const fr = flowRead(sim)
+                    if (fr.tier > flowPeakTier) flowPeakTier = fr.tier   // #3941 slice 187 — the run's PEAK flow tier, the one byte the gift reads (off the same flowRead the chip speaks; never the sim)
                     const fs = flowCallStep(flowCallTracker, fr.tier, sim.tick)
                     flowCallTracker = fs.tracker
                     if (fs.fire) {
@@ -4436,7 +4452,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall } }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift(flowPeakTier) } }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -5111,7 +5127,7 @@ const GrindCityGame = () => {
                     }
                     return stateOf(sim)
                 },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall } }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift(flowPeakTier) } }),
                 canvas: () => canvas,
             })
         }
@@ -5458,6 +5474,10 @@ const GrindCityGame = () => {
                             {/* #3941 slice 16 — the banked truth: what this run added
                                 to the wallet, and what the wallet now holds. */}
                             {result.gemBank > 0 && <div data-q="gem-bank" className="font-black text-[#7dffb0]">+{result.gemBank} ◆ BANKED — {shopV ? shopV.wallet : 0} IN THE SHOP</div>}
+                            {/* #3941 slice 187 — THE FLOW PAYS: the peak flow tier's
+                                gem gift, the gauge turned gift. The tier wears the
+                                chip's own colour (REDLINE red, HOT orange, WARM gold). */}
+                            {result.flowGift > 0 && <div data-q="flow-gift" className="font-black" style={{ color: result.flowPeakTier === 3 ? '#ff4d4d' : result.flowPeakTier === 2 ? '#ff8a3d' : '#ffd35e' }}>FLOW {FLOW_TIERS[result.flowPeakTier] || ''} +{result.flowGift} ◆</div>}
                             <div className={result.secret ? 'font-bold text-[#7dffb0]' : 'text-white/50'}>{result.secret ? '★ SECRET SPOT FOUND' : '★ SECRET SPOT · HIDDEN IN THE PARK'}</div>
                             {(() => {
                                 const objs = STAGES[result.stage ?? 0]?.objs ?? CHALLENGES

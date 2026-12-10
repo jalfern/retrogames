@@ -104,3 +104,35 @@ export function flowCallStep(tracker, tier, tick) {
     }
     return { fire: null, tracker: { tier, lastCallTick: prev.lastCallTick } }
 }
+
+// ── THE FLOW PAYS (#3941 slice 187): the gauge becomes a gift ───────────────
+// Slice 186 left flow a READ — a gauge that measures the ride, never pays it
+// (the railflow doctrine, verbatim: "gauges measure, they don't pay"). The
+// score-axis gift is a project (a speed-paying economy re-grounds the witness
+// refs and score pins). This slice pays flow through the PROGRESSION axis: the
+// run's PEAK flow tier banks a gem gift into the shop wallet at run end, so
+// momentum literally pays (#3406) and the gift feeds the deck/helm/pad/skate
+// loop. The gift rides the WALLET (shop.js bankGems), never the score — the
+// sim is untouched, RUN_V stays 12, and no pin moves by construction.
+//
+// The gift is the peak, not the average: a run that TOUCHED the summit is paid
+// for the summit, the same honesty the chip already wears (it spoke the tier,
+// now the tier pays). COLD pays silence — the gift is for the flow, and a cold
+// run earned nothing.
+
+/** The gift the flow pays — gems banked at run end for the run's PEAK tier,
+ *  index IS the tier like the read: COLD 0 (a cold run earned nothing), WARM
+ *  1, HOT 2, REDLINE 4 — a deck's worth (NEON LINE costs 6, CRANIUM 4) for the
+ *  summit ride. Calibrated against the world's own gems (14 laid, +1 wallet
+ *  each): the gift is a real second source, never an inflation. */
+export const FLOW_GIFT = [0, 1, 2, 4]
+
+/** The flow gift: the gems the run's PEAK flow tier pays at run end. Pure and
+ *  honest by construction — junk or out-of-range answers 0 (the gift law never
+ *  guesses, the same silence the read answers a downed board), and the same
+ *  tier answers the same gift forever. It reads the tier the chip already
+ *  spoke and never touches the sim. */
+export function flowGift(peakTier) {
+    if (!Number.isInteger(peakTier) || peakTier < 0 || peakTier >= FLOW_GIFT.length) return 0
+    return FLOW_GIFT[peakTier]
+}

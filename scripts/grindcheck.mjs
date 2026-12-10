@@ -60,6 +60,7 @@ if (MUTI > -1 && !MUT) {
         'arrownext', 'fliplane', 'pitblind',
         'flowblind', 'flowgift', 'flowflat', 'flowtier', 'flowdeaf', 'flowgun', 'flowstale',
         'flowvoicenoise', 'flowbeddead', 'flowwiring', 'flowbedoff', 'flowchipvanish',
+        'giftflat', 'giftnoise', 'giftpeak', 'giftwire', 'giftcard', 'giftcontract',
         'wordscramble', 'freespawn', 'klip',
         'pitface', 'freecommit',
         'wordstay', 'sdetached', 'lettershift',
@@ -3520,7 +3521,7 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
     const simRawF = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cabRawF = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
     const cabF = MUT === 'flowwiring'
-        ? cabRawF.replace(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall \}/g, 'flow: null')
+        ? cabRawF.replace(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g, 'flow: null')
         : MUT === 'flowbedoff'
             ? cabRawF.replace(' * (attractMode || replayMode ? 1 : flowBed(flowRead(sim).tier))', '')
             : MUT === 'flowchipvanish'
@@ -3528,7 +3529,7 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
                 : cabRawF
     ok('#3941 flow wiring: the chip is the gate · the tracker clears at both hands · the bed lift rides the one law · the read in both states · the sim never learns flow · RUN_V stays 12',
         RUN_V === 12 &&
-        /import \{ flowRead, flowCallStep, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabF) &&
+        /import \{ flowRead, flowCallStep, flowGift, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabF) &&
         /import \{[^}]*flowVoice, flowBed[^}]*\} from '\.\/music\.js'/.test(cabF) &&
         /let flowCallTracker = null, flowLastCall = null, flowCallN = 0/.test(cabF) &&
         // the run re-arms the tracker beside the slice-185 clears…
@@ -3549,13 +3550,103 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
         // MOUNT IS THE GATE: the chip lives in the play fragment's right column
         (cabF.match(/data-q="flow-chip"/g) || []).length === 1 &&
         /ref=\{hud\.flow\} data-q="flow-chip"/.test(cabF) &&
-        // the read in BOTH contract states (additive keys — count is 2)
-        (cabF.match(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall \}/g) || []).length === 2 &&
+        // the read in BOTH contract states (additive keys — count is 2; slice
+        // 187 rides the same two states with its peak/gift keys)
+        (cabF.match(/flow: \{ \.\.\.flowRead\(sim\), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g) || []).length === 2 &&
         // the sim never learns flow: no flow vocabulary reaches sim.js (the
         // railflow/RUNG_FLOW bytes it already carries are the economy's, not
         // the read's), and the ghost import pin is undisturbed
         !/\bflowRead\b|\bflowCallStep\b|\bFLOW_CHIP_AT\b|\bFLOW_SPEED|\bFLOW_CHAIN|\bFLOW_T2\b|\bFLOW_T3\b|\bFLOW_CALL/.test(simRawF) &&
         /import \{ makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict \} from '\.\/ghost\.js'/.test(cabF))
+}
+
+// ── the flow pays (#3941 slice 187): the gauge becomes a gift ──────────────
+// Slice 186 left flow a READ — a gauge that measures the ride, never pays it.
+// This slice pays it through the PROGRESSION axis: the run's PEAK flow tier
+// banks a gem gift into the shop wallet at run end. The gift rides the WALLET
+// (shop.js bankGems), never the score — the sim is untouched, RUN_V stays 12,
+// and no pin moves by construction. The gift is the PEAK, not the average: a
+// run that TOUCHED the summit is paid for the summit. COLD pays silence.
+import { flowGift, FLOW_GIFT } from '../src/games/GrindCity/flow.js'
+{
+    // The gift IS the law: MUT=giftflat pays every tier the summit's gift (the
+    // mapping law sees red), MUT=giftnoise lets junk guess a gift (the junk law
+    // sees red). The wrapper never throws — a broken law answers bad.
+    const FG = (t) => {
+        if (MUT === 'giftflat') return FLOW_GIFT[3]
+        if (MUT === 'giftnoise' && !Number.isInteger(t)) return 1
+        return flowGift(t)
+    }
+
+    // The gift law: the table indexes the read itself (same index IS the tier),
+    // COLD pays silence, and the ladder climbs — a summit ride is worth more
+    // than a warm one, a warm one more than silence.
+    ok('#3941 flowGift: the gift law — the table indexes the read itself: COLD pays silence, WARM 1, HOT 2, REDLINE 4',
+        FLOW_GIFT.length === FLOW_TIERS.length && FLOW_TIERS.length === 4 &&
+        FLOW_GIFT.join(',') === '0,1,2,4' &&
+        FG(0) === 0 && FG(1) === 1 && FG(2) === 2 && FG(3) === 4)
+
+    // Junk answers silence — the gift law never guesses a tier it was not
+    // given: the same honesty the read answers a downed board.
+    ok('#3941 flowGift: junk answers silence — the gift law never guesses',
+        [-1, 4, 5, 99, -0.5, 1.5, 2.5, NaN, Infinity, -Infinity, null, undefined, '1', '3', {}, [], true, false].every(j => FG(j) === 0))
+
+    // Purity: the frozen table answers forever — the same tier the same gift,
+    // nothing written (a write to the frozen table would throw, and the law
+    // answers bad rather than crashing the check).
+    ok('#3941 flowGift: pure — the frozen table answers forever, the same tier the same gift, never written',
+        (() => { try { Object.freeze(FLOW_GIFT); const a = FG(2); const b = FG(2); return a === b && a === 2 && FLOW_GIFT.join(',') === '0,1,2,4' } catch { return false } })())
+
+    // Cabinet wiring: the peak rides the chip's OWN read (one witness — the
+    // same flowRead the chip speaks), a new run re-arms it at startGhost's
+    // hand, the chip's HIDE keeps it (checkEnd reads it after the over-frame
+    // hide — the gift outlives the chip by one frame), the gift banks WITH
+    // the collected gems in the ONE bankGems call (the wallet, never the
+    // score), the over card says it in the chip's own tier colours, and BOTH
+    // contract states carry the read. MUT=giftpeak drops the peak track (the
+    // wiring law sees red), MUT=giftwire unwires the bank (the bank law sees
+    // red), MUT=giftcard removes the over-card line (the card law sees red),
+    // MUT=giftcontract drops the contract keys (the count law sees red).
+    const simRawG = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const cabRawG = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const cabG = MUT === 'giftpeak'
+        ? cabRawG.replace(/\n\s*if \(fr\.tier > flowPeakTier\) flowPeakTier = fr\.tier[^\n]*/, '')
+        : MUT === 'giftwire'
+            ? cabRawG.replace('const gb = bankGems(shop, pendingResult.gems + flowGiftN)', 'const gb = bankGems(shop, pendingResult.gems)')
+            : MUT === 'giftcard'
+                ? cabRawG.replace(/\n\s*\{result\.flowGift > 0 && <div data-q="flow-gift"[^\n]*/, '')
+                : MUT === 'giftcontract'
+                    ? cabRawG.replace(/, peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g, ' }')
+                    : cabRawG
+    ok('#3941 flow wiring: the peak rides the chip\'s read · a new run re-arms it · the hide keeps it · the gift banks WITH the gems · the over card says it in the chip\'s colours · both states carry it · the sim never learns the gift · RUN_V stays 12',
+        RUN_V === 12 &&
+        /import \{ flowRead, flowCallStep, flowGift, FLOW_TIERS \} from '\.\/flow\.js'/.test(cabG) &&
+        /let flowPeakTier = 0/.test(cabG) &&
+        // a new run re-arms the peak beside the slice-186 clears (startGhost)
+        /paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0/.test(cabG) &&
+        // the peak rides the chip's own read — the SAME flowRead, one witness
+        /const fr = flowRead\(sim\)\n\s*if \(fr\.tier > flowPeakTier\) flowPeakTier = fr\.tier/.test(cabG) &&
+        // the peak count is exact: declared once, re-armed once, tracked once
+        (cabG.match(/flowPeakTier = 0/g) || []).length === 2 &&
+        (cabG.match(/flowPeakTier = fr\.tier/g) || []).length === 1 &&
+        // the hide clears the CALL tracker but keeps the peak — checkEnd reads
+        // it after the over-frame hide (the gift outlives the chip by a frame)
+        /el\.style\.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0\n\s*\} else \{/.test(cabG) &&
+        // checkEnd: the gift is computed off the tracked peak and banks WITH
+        // the collected gems in the ONE bankGems call — wallet, never score
+        /const flowGiftN = flowGift\(flowPeakTier\)/.test(cabG) &&
+        /pendingResult\.flowGift = flowGiftN/.test(cabG) &&
+        /pendingResult\.flowPeakTier = flowPeakTier/.test(cabG) &&
+        /const gb = bankGems\(shop, pendingResult\.gems \+ flowGiftN\)/.test(cabG) &&
+        // the over card says the gift out loud, in the chip's own tier colours
+        (cabG.match(/data-q="flow-gift"/g) || []).length === 1 &&
+        /result\.flowGift > 0 && <div data-q="flow-gift"/.test(cabG) &&
+        /result\.flowPeakTier === 3 \? '#ff4d4d' : result\.flowPeakTier === 2 \? '#ff8a3d' : '#ffd35e'/.test(cabG) &&
+        /FLOW \{FLOW_TIERS\[result\.flowPeakTier\]/.test(cabG) &&
+        // the gift in BOTH contract states (additive keys — count is 2)
+        (cabG.match(/peak: flowPeakTier, gift: flowGift\(flowPeakTier\) \}/g) || []).length === 2 &&
+        // the sim never learns the gift: no gift vocabulary reaches sim.js
+        !/\bflowGift\b|\bFLOW_GIFT\b/.test(simRawG))
 }
 
 // ── CAREER STAGES (#3941 slice 7): the shelf gets a ladder ────────────────
@@ -4062,7 +4153,7 @@ import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity
         let cab16 = cab16raw
         if (MUT === 'shoppaint') cab16 = cab16raw.replace('applyDeck(rig, styleOf(shop))\n            applyWear(rig, wornSet(shop))\n            audioController.playTone(660', 'audioController.playTone(660')
         ok('live wiring: checkEnd — the single finisher — banks the run\'s gems once and prints what landed; every purchase persists the store',
-            /const gb = bankGems\(shop, pendingResult\.gems\)/.test(cab16)
+            /const gb = bankGems\(shop, pendingResult\.gems \+ flowGiftN\)/.test(cab16)
             && /pendingResult\.gemBank = gb\.added/.test(cab16)
             && /window\.localStorage\.setItem\(SHOP_KEY, packShop\(shop\)\)/.test(cab16))
         ok('live wiring: the board wears the shop — paint applied at load, on buy, and on equip',
