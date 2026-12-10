@@ -138,14 +138,40 @@ function houses(ctx, camX) {
         const top = DEEP_TOP - hgt + 4
         ctx.fillStyle = '#141b33'
         ctx.fillRect(bx, top, 62, hgt)
+        // siding boards + a shaded left edge — texture, not a flat block
+        ctx.fillStyle = '#10172e'
+        ctx.fillRect(bx, top, 3, hgt)
+        for (let b = 8; b < 62; b += 10) ctx.fillRect(bx + b, top, 1, hgt)
+        // moonlit eave line where the roof meets the wall
+        ctx.fillStyle = '#232c4e'
+        ctx.fillRect(bx, top, 62, 1)
         // roof
         ctx.fillStyle = '#0d1226'
         ctx.fillRect(bx - 3, top - 4, 68, 5)
-        // lit windows — deterministic per house
+        ctx.fillStyle = '#1a2140'
+        ctx.fillRect(bx - 3, top - 4, 68, 1)
+        // lit windows — deterministic per house; framed, sill, mullion, glow
         for (let wI = 0; wI < 6; wI++) {
             if (R(seed * 7 + wI) > 0.48) {
-                ctx.fillStyle = R(seed * 11 + wI) > 0.6 ? '#ffd98a' : '#b8933f'
-                ctx.fillRect(bx + 6 + (wI % 3) * 18, top + 8 + Math.floor(wI / 3) * 14, 7, 8)
+                const lit = R(seed * 11 + wI) > 0.6
+                const wx = bx + 6 + (wI % 3) * 18
+                const wy = top + 8 + Math.floor(wI / 3) * 14
+                // warm spill on the wall around the pane
+                ctx.fillStyle = lit ? 'rgba(255,217,138,0.10)' : 'rgba(184,147,63,0.08)'
+                ctx.fillRect(wx - 2, wy - 2, 11, 12)
+                // inset frame
+                ctx.fillStyle = '#0a0e1d'
+                ctx.fillRect(wx - 1, wy - 1, 9, 10)
+                // pane
+                ctx.fillStyle = lit ? '#ffd98a' : '#b8933f'
+                ctx.fillRect(wx, wy, 7, 8)
+                // mullion cross
+                ctx.fillStyle = lit ? '#c9a55e' : '#8a6c2c'
+                ctx.fillRect(wx + 3, wy, 1, 8)
+                ctx.fillRect(wx, wy + 3, 7, 1)
+                // moonlit sill under the frame
+                ctx.fillStyle = '#39415c'
+                ctx.fillRect(wx - 1, wy + 9, 9, 1)
             }
         }
     }
@@ -175,18 +201,28 @@ function fenceHedge(ctx, camX) {
         const fx = Math.round(i * 40 - off)
         ctx.fillStyle = '#2c3550'
         ctx.fillRect(fx, DEEP_TOP - 26, 2, 26)
+        ctx.fillStyle = '#3d4a6b'
+        ctx.fillRect(fx, DEEP_TOP - 26, 2, 1) // post cap catches the moon
         ctx.fillStyle = '#232b44'
         ctx.fillRect(fx - 20, DEEP_TOP - 24, 2, 24)
+        // chain-link hint: two diagonal ticks in the panel between posts
+        ctx.fillStyle = '#232b44'
+        for (let t = 0; t < 2; t++) ctx.fillRect(fx + 5 + t * 8, DEEP_TOP - 21 + t * 7, 3, 1)
     }
     ctx.fillStyle = '#1c2338'
     ctx.fillRect(0, DEEP_TOP - 26, W, 2)
     ctx.fillRect(0, DEEP_TOP - 8, W, 2)
-    // hedge blobs along the fence foot
+    // hedge blobs along the fence foot — leaf dither, not a flat band
     for (let x = 0; x < W; x += 8) {
         const wx = x + camX * 0.8
         const h = 5 + Math.floor(R(Math.floor(wx / 8)) * 7)
         ctx.fillStyle = R(Math.floor(wx / 8)) > 0.5 ? '#1d3a24' : '#16301d'
         ctx.fillRect(x, DEEP_TOP - h, 8, h + 2)
+        // lit leaves on the crown, shade at the foot
+        ctx.fillStyle = '#2a4d31'
+        ctx.fillRect(x + (Math.floor(wx / 8) % 3) * 2 + 1, DEEP_TOP - h, 2, 1)
+        ctx.fillStyle = '#0e2413'
+        ctx.fillRect(x, DEEP_TOP + 1, 8, 1)
     }
 }
 
