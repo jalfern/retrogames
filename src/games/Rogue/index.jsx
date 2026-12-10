@@ -116,6 +116,9 @@ const CRT_CSS = `
 .rogue-crt-overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background:
+    // #5925 — ambient phosphor haze: black-over-black scanlines can't read on a
+    // dark tube, so the glass itself carries a faint green wash (lit, not flat).
+    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.055) 0%, rgba(70,255,140,0.02) 45%, rgba(0,0,0,0) 75%),
     repeating-linear-gradient(0deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 1px, transparent 1px, transparent 3px),
     radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,0.55) 100%);
   animation: rogueCrtFlicker 3.6s ease-in-out infinite;
@@ -152,20 +155,20 @@ const CRT_CSS = `
    stays {char,color}; these classes only layer shadows/tints. */
 .rogue-crt .m-wall-h {
   text-shadow: 0 0 5px currentColor, 0 1px 0 rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.08);
-  background: rgba(160,160,160,.05);
+  background: rgba(60,226,115,.05);
 }
 .rogue-crt .m-wall-v {
   text-shadow: 0 0 5px currentColor, 1px 0 0 rgba(0,0,0,.5), -1px 0 0 rgba(255,255,255,.08);
-  background: rgba(160,160,160,.05);
+  background: rgba(60,226,115,.05);
 }
 .rogue-crt .m-floor { text-shadow: 0 0 4px currentColor }
 .rogue-crt .m-floor-b { text-shadow: 0 0 4px currentColor, 0 1px 0 rgba(90,160,90,.18) }
 .rogue-crt .m-corridor { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(150,150,150,.4) }
 .rogue-crt .m-door {
-  text-shadow: 0 0 6px currentColor, 0 0 2px rgba(255,190,90,.45), 0 1px 0 rgba(0,0,0,.4);
-  background: rgba(204,136,51,.06);
+  text-shadow: 0 0 6px currentColor, 0 0 2px rgba(125,255,174,.45), 0 1px 0 rgba(0,0,0,.4);
+  background: rgba(125,255,174,.07);
 }
-.rogue-crt .m-door-open { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(170,119,68,.4) }
+.rogue-crt .m-door-open { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(125,255,174,.35) }
 /* #5275 item 3 — idle motion: the stairs breathe (the dungeon's standing
    invitation) and the message caret blinks, re-armed on every turn (the view
    keys it off state.turn — a turn-bound cue, not a timer). */
@@ -199,6 +202,24 @@ function materialClass(ch, x, y) {
   if (ch === "'") return 'm-door-open'
   if (ch === '%') return 'm-stairs'
   return undefined
+}
+
+// ── #5925 — the phosphor ramp: the machine is ONE green tube, so every glyph is
+// a luminance tier of a single hue — the 1980 terminal's own trick, structure
+// reads by brightness and identity by glyph. Draw side only: the cell keeps its
+// {char,color} (roguecheck fingerprints buildGrid); the view chooses the hue.
+const PHOS_HERO = '#e6fff1'     // hero: phosphor overdrive, top of the ramp
+const PHOS_BRIGHT = '#7dffae'   // doors, stairs, items, monsters
+const PHOS_STRUCT = '#3ce273'   // walls and corridors
+const PHOS_FLOOR = '#1e6f3c'    // room floor, dim — two grain variants
+const PHOS_FLOOR_B = '#185c31'
+const PHOS_MEMORY = '#12402a'   // explored ground: phosphor afterglow, deepest tier
+function phosphorColor(ch, x, y, dim, blind) {
+  if (ch === '@') return blind ? PHOS_FLOOR : PHOS_HERO    // blinded hero: the tube dims
+  if (dim) return ch === '.' ? PHOS_MEMORY : PHOS_FLOOR_B // memory: ground sinks deepest
+  if (ch === '-' || ch === '|' || ch === '#') return PHOS_STRUCT
+  if (ch === '.') return (x * 7 + y * 13) % 4 === 0 ? PHOS_FLOOR_B : PHOS_FLOOR
+  return PHOS_BRIGHT
 }
 
 // ── Mobile d-pad ──────────────────────────────────────────────────────────────
@@ -824,7 +845,7 @@ export default function RogueGame() {
       <div style={{
         padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear the left rail
         paddingRight: 'calc(124px + var(--sar, 0px) + var(--rail-w, 0px))', // clear the fixed WATCH pill (112px min + 0.75rem inset) + right rail
-        color: '#dddd88', fontSize: isMobile ? 11 : 13, lineHeight: '18px',
+        color: PHOS_BRIGHT, fontSize: isMobile ? 11 : 13, lineHeight: '18px',
         overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
       }}>
         {lastMsg || '\u00A0'}
@@ -858,9 +879,12 @@ export default function RogueGame() {
             <div key={y} style={{ height: charH, display: 'flex', justifyContent: 'center' }}>
               {row.map((cell, x) => {
                 const isHero = cell.char === '@'
+                // #5925: explored-but-not-visible = phosphor memory (read the sim's
+                // own fog arrays; the {char,color} contract stays untouched).
+                const dim = !!state.explored?.[y]?.[x] && !state.visible?.[y]?.[x]
                 // #: the hero re-mounts each turn so its tick pulse re-fires
                 return (
-                <span key={isHero ? `hero-${state.turn}` : x} className={isHero ? 'rogue-hero-tick' : materialClass(cell.char, x, y)} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : cell.color, minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
+                <span key={isHero ? `hero-${state.turn}` : x} className={isHero ? 'rogue-hero-tick' : materialClass(cell.char, x, y)} style={{ color: springCells?.has(`${x},${y}`) ? '#ffffff' : flashCells.has(`${x},${y}`) && /[A-Z]/.test(cell.char) ? '#ffd75e' : phosphorColor(cell.char, x, y, dim, state.player.blind > 0), minWidth: charW, display: 'inline-block', textAlign: 'center' }}>
                   {cell.char}
                 </span>
                 )
@@ -873,7 +897,7 @@ export default function RogueGame() {
       {/* Status bar */}
       <div style={{
         padding: '1px calc(6px + var(--rail-w, 0px))', flexShrink: 0, // #5272: clear both rails
-        color: '#88ee88', fontSize: isMobile ? 10 : 12, lineHeight: '18px',
+        color: PHOS_STRUCT, fontSize: isMobile ? 10 : 12, lineHeight: '18px',
         borderTop: '1px solid #222', overflow: 'hidden', whiteSpace: 'nowrap',
       }}>
         {statusStr}
