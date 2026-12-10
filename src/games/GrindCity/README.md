@@ -12087,3 +12087,82 @@ its own: the landing is spoken once, at the till — no card ever repeats
 it, and the tone is not recorded (speech is not property, slice 18's law).
 The wallet is the permanent record; a landing that outlived the transaction
 would be a receipt, not a voice.
+
+## Slice 193 — THE RESUME CARRIES (#3941)
+
+Gap 4, which slices 190 through 192 each left standing, closed: the flow
+contract did not cross the save/load boundary. The peak tier and the held
+ticks were cabinet closure state — tracked per frame off the same flowRead
+the chip speaks, re-armed at zero by startGhost, read by checkEnd at the
+till — so a saved run resumed at zero keep: the page could take the ride
+away mid-line and the gift forgot what the line had earned. Slice 191 named
+it ("resume still carries the cleared peak and holds … deliberate, untested
+across a save/load boundary"); this slice makes the contract ride the pack.
+
+The pack (`sim.js`, `packRun(s, log, flow)`): an optional top-level `flow`
+key — `{ peak, holds }` — deep-copied like the sim, so a later mutation of
+either side can't reach into the other. Additive and optional: RUN_V stays
+12, a bare pack still validates (#4510's precedent — legacy lines resume,
+they just can't carry what they don't have), and the sim never learns the
+keep vocabulary (the slice-188 sim law still holds; sim.js cannot import
+flow.js — the import would be circular via RAIL_FAST — so the validation is
+structural, the same honesty as the schema check above it).
+
+The validator (`validRun`): once the key is present it is exact. Shape and
+bounds only — `peak` an integer 0..3; `holds` null or `{ ticks }` of four
+non-negative integers, `tier` null or 0..3, `tick` null or a non-negative
+integer — and one cross-field honesty: held credit can never be stamped
+beyond the pack's own tick (`h.tick > r.tick` refuses), the ride is credited
+where it lands, never in a future the save didn't reach. The honest boundary:
+peak-vs-kept semantics are NOT checked — a forged ledger (peak 0 with a
+kept-3 hold) is the wallet's problem, the localStorage forgery class; the
+shape is this law's.
+
+The wiring (`index.jsx`): `flowContract()` reads the live bytes into the
+pack; `flowCarry(f)` re-arms them. All THREE pack sites carry the contract
+(the waiting line + both contract snapshots). `resumeInto` takes the PACK's
+contract AFTER `startGhost` re-arms — a resumed run's contract is the pack's
+contract, never the cabinet's leftovers; a legacy pack (no flow key) resumes
+at zero. Both fresh-line entries re-arm at zero: `startGame` (BEFORE the
+tick-0 `savePending`, which runs before `startGhost` — and free mode never
+calls `startGhost` at all, so this is also where a free run's stale
+inheritance dies) and the harness `reset`.
+
+Proof, three layers:
+
+1. grindcheck laws (three): the pack law (byte-exact deep carry, bare pack
+   still validates, RUN_V stays 12), the validator law (storage round-trip +
+   unpack clean, nineteen forged contracts refuse, the honest boundary
+   passes), and the wiring law (three pack sites, carry-after-startGhost,
+   both re-arms, the sim never imports flow.js). Seven mutants, all caught:
+   `flowpack` (the pack aliases the live bytes), `flowvalid` (peak bounds
+   dropped), `flowtick` (the tick floor dropped), `flowcarry` (resume at the
+   cabinet's leftovers), `flowsave` (the waiting line drops the contract),
+   `flowfresh` / `flowreset` (a fresh line inherits the last one's keep).
+2. grindlinedrive carryLeg: the boundary leg slices giftLeg's forced REDLINE
+   world at the save — the line is the sim's OWN trick names (strings), seven
+   sub-steps of 10 stepped ticks re-forcing top speed + the line, then the
+   frame that credits the elapsed ticks to tier 3. Pre-save: peak 3, kept 3,
+   gift 4. The stored pack carries the contract (peak 3, the REDLINE hold, a
+   kept second). RELOAD mid-run: the chip proves the pack validated WITH its
+   flow key (a bad shape would retire the line). A real R resumes — and the
+   resumed run's contract is the pack's: peak 3, kept 3, gift 4 off the
+   pack, not the cabinet's zero. The clock locks the moment the resume lands
+   (one frame of granularity, the chip's), so the gift's arithmetic stays
+   exact — +4, never a bonus drift from wall-clock reading. Time forced out:
+   the over card pays the CARRIED keep — FLOW REDLINE +4 ◆ in the chip's own
+   red, and the wallet holds the gift.
+3. Prove-fail: each of the seven mutants runs the check red on its own law
+   (pack ×1; validator ×2; wiring ×4) — caught — and green restored.
+
+**Honest gaps left.** Gap 4 is closed. The carry is structural validation
+only — the shape is this law's, the semantics (peak-vs-kept consistency) are
+the wallet's problem, the same forgery class slice 190 named. The contract
+rides the waiting line in play (the QA snapshot hooks carry it too, but they
+never cross localStorage). The carry is one generation deep but re-packs
+forward: a resumed run's next save packs the carried contract again, so the
+chain never loses it — but a pack that is never re-saved carries only what
+it packed. The flow chip's call state (`flowCallTracker`) is NOT carried — a
+resumed run's first rise fires from a zero tracker, which is the call's own
+honesty (a call is a moment, not a property; slice 185's law). The next
+slice's shape is whatever the README's next question is.
