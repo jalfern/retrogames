@@ -727,6 +727,12 @@ const TidalRushGame = () => {
                     const sideZ = c.z - Math.sin(c.heading) * (c.steer > 0 ? -0.8 : 0.8)
                     spraySpawn(spray, sideX, c.y + 0.25, sideZ, 3, 0.9, 3.6, false)
                 }
+                // bow punch (slice 4): a hull slamming through a trough throws
+                // a short forward burst off the nose — the WR64 trough bite
+                if (!c.airborne && c.sink > 0.35 && c.speed > 9 && gs.tick % 3 === 0) {
+                    spraySpawn(spray, c.x + Math.sin(c.heading) * 2.0, c.y + 0.12,
+                        c.z + Math.cos(c.heading) * 2.0, 3, 0.8, 2.8, false, 0.5)
+                }
                 // emit-time wake width — the spray arms (#3342) and the ribbon share it
                 const wakeW = 0.55 + c.speed * 0.085 + (c.boosting ? 0.5 : 0)
                 if (c.speed > 3 && gs.tick % 3 === 0) wakeSpray(spray, sternX, c.y + 0.05, sternZ, c.heading, wakeW)
@@ -855,7 +861,9 @@ const TidalRushGame = () => {
             gs.crafts.forEach((c, i) => {
                 const m = skiMeshes[i]
                 m.root.visible = attractSolo ? i === mySeat() : true
-                m.root.position.set(c.x, c.y, c.z)
+                // slice 4: trough bite — a hull in a deep trough sits lower in
+                // the water (the sea is opaque, so it clips under the line)
+                m.root.position.set(c.x, c.y - (c.sink || 0) * 0.25, c.z)
                 m.root.rotation.y = c.heading + (c.airborne ? c.spin : 0)
                 // #3276: the pitch verbs ride the tilt group — flip over the bow
                 // or nose-down inverted; the sky-dim below reads how deep upside-down Kai is.
