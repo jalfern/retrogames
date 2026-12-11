@@ -276,6 +276,9 @@ export const MANUAL_CHECKS = [
   // #6176: SELF-FOLDING ORIGAMI — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run origamiqwen4check.
   "scripts/origamiqwen4check.mjs",
+  // #6172: SELF-FOLDING ORIGAMI (inkling) — browser-driven demo gate (Chrome via
+  // CDP over file://, no dev server); advisory from the lane: npm run origami-inklingcheck.
+  "scripts/origami-inklingcheck.mjs",
   // #3647: ORRERY — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run orrerycheck.
   "scripts/orrerycheck.mjs",
