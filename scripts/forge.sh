@@ -267,7 +267,8 @@ echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT" >> "$LOG"
     gh issue list --repo jalfern/retrogames --label game-queue --json number,title --jq '.[] | "queued #\(.number) \(.title)"' 2>/dev/null
 } >> "$LOG"
 
-# prune to the newest 50 runs (both slots)
+# prune to the newest 50 runs (each slot); nonomatch: a slot with no logs yet (c, d) must not abort the script
+setopt nonomatch
 ls -t "$LOG_DIR"/2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-b2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-c2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
