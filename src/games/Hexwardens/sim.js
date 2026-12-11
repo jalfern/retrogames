@@ -59,9 +59,9 @@ export function hexDist(c1, r1, c2, r2) {
     return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z))
 }
 export function neighbors(c, r) {
-    const { x, y, z } = toCube(c, r)
+    const { x, z } = toCube(c, r)
     const out = []
-    for (const [dx, dy, dz] of CUBE_DIRS) {
+    for (const [dx, , dz] of CUBE_DIRS) {
         const p = fromCube(x + dx, z + dz)
         if (inBounds(p.c, p.r)) out.push(p)
     }
@@ -157,7 +157,6 @@ export function makeGame(seed) {
         const ed = deployTiles(rng, 1)
         // deployment tiles must be passable ground and the field must connect
         const okDep = pd.every((p) => Math.abs(e[key(p.c, p.r)] - e[key(pd[0].c, pd[0].r)]) <= 2)
-            && ed.every((p) => true)
         let ok = okDep
         if (ok) {
             for (let i = 1; i < pd.length && ok; i++) ok = connected(e, pd[0], pd[i])
@@ -174,12 +173,9 @@ export function makeGame(seed) {
         eDep = deployTiles(seedRng(seed ^ 0x9e), 1)
     }
     const tiles = terr.map((t, i) => ({ elev: elev[i], terr: t.terr }))
-    // force deployment ground plain and level with its neighbour band
-    const put = (list, side) => list.forEach((p, i) => {
-        const cls = side === 0 ? SQUAD[i] : WARBAND[i]
-        tiles[key(p.c, p.r)].terr = 'plain'
-    })
-    put(pDep, 0); put(eDep, 1)
+    // force deployment ground plain (the ≤2 elevation band check ran at generation)
+    const put = (list) => list.forEach((p) => { tiles[key(p.c, p.r)].terr = 'plain' })
+    put(pDep); put(eDep)
 
     const units = []
     let id = 0
@@ -344,10 +340,6 @@ export function waitUnit(gs, id) {
     u.acted = true
     gs.sel = null
     return true
-}
-
-function allActed(gs) {
-    return gs.units.filter((u) => u.alive && u.side === 0).every((u) => u.acted)
 }
 
 export function endPlayerTurn(gs) {
