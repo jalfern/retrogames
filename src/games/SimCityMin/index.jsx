@@ -541,6 +541,46 @@ const SimCityMinGame = () => {
             ctx.fillStyle = '#0c1410'
             ctx.fillRect(-4, -4, PXW + 8, PXH + 8)
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x))
+            // #6278 the fire plan made visible: while the FIRE tool is in hand,
+            // the douse law stops being a footnote. Every cell a standing station
+            // covers — Chebyshev CFG.fireRadius, the SAME reach the lifecycle's
+            // douse check uses, read fresh every frame so the tint can never
+            // disagree with the law — carries a warm ember tint, and the cursor
+            // previews the coverage a NEW station here would ADD (the marginal
+            // gain, not the overlap). The preview only lights where the law would
+            // accept the build: bare ground, not burning, road-adjacent, affordable.
+            // Static, one walk, no motion of its own: a planning surface, not an
+            // event — the fire family's own warning colors at planning height.
+            if (screenRef.current === 'play' && TOOLVALS[toolIdx] === T.FIRE) {
+                const R = CFG.fireRadius
+                const covered = new Set()
+                for (let i = 0; i < gs.grid.length; i++) {
+                    if (gs.grid[i].t !== T.FIRE) continue
+                    const sx = i % W, sy = (i - sx) / W
+                    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+                        const cx = sx + dx, cy = sy + dy
+                        if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue
+                        covered.add(cy * W + cx)
+                    }
+                }
+                ctx.fillStyle = 'rgba(255,125,61,0.50)'
+                for (const i of covered) ctx.fillRect((i % W) * TILE, Math.floor(i / W) * TILE, TILE, TILE)
+                const { x: cx0, y: cy0 } = gs.cursor
+                const cc = gs.grid[cy0 * W + cx0]
+                const nearRoad = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+                    const nx = cx0 + dx, ny = cy0 + dy
+                    return nx >= 0 && ny >= 0 && nx < W && ny < H && gs.grid[ny * W + nx].t === T.ROAD
+                })
+                if (cc.t === T.GRASS && !cc.burn && nearRoad && gs.funds >= CFG.cost.fire) {
+                    ctx.fillStyle = 'rgba(255,207,61,0.18)'
+                    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+                        const px = cx0 + dx, py = cy0 + dy
+                        if (px < 0 || py < 0 || px >= W || py >= H) continue
+                        if (covered.has(py * W + px)) continue
+                        ctx.fillRect(px * TILE, py * TILE, TILE, TILE)
+                    }
+                }
+            }
             // #6110 the forecast: corner brackets on the marked cell. The
             // smolder says SOMETHING is coming; the brackets say WHERE. Fire's
             // own colors at warning height — the smolder's embers breathe at
