@@ -186,7 +186,8 @@ carries `rigContract`, the task left across the field).
   `bonusoff`) each go red.
 
 **Honest gaps (slice 5):** the contract read lives on the carry HUD only — there is no
-per-rig board anywhere else; the tier beacon colours cap at four (tier 5+ keeps the blue);
+per-rig board anywhere else (landed in slice 8 — below); the tier beacon colours cap at four
+(tier 5+ keeps the blue);
 wind push still has no visual on the ship itself, and distant cells still don't dim the moon
 (slice-4 gaps that remain).
 
@@ -232,7 +233,8 @@ mirror of it.
   a cell's core — max push, everything fires at once), plus a DebugKit wind-push readout.
 
 **Honest gaps (slice 6):** the contract read still lives on the carry HUD only (no per-rig
-board); the tier beacon colours still cap at four; distant cells still don't dim the moon.
+board — landed in slice 8, below); the tier beacon colours still cap at four; distant cells
+still don't dim the moon (landed in slice 7, above).
 
 ## The moon dims with the approaching systems (slice 7)
 
@@ -261,7 +263,42 @@ calls `moonDim`, so the hash never moves.
   DebugKit moon-dim readout.
 
 **Honest gaps (slice 7):** the contract read still lives on the carry HUD only (no per-rig
-board); the tier beacon colours still cap at four.
+board — landed in slice 8, below); the tier beacon colours still cap at four.
+
+## The rig reads its own task (slice 8)
+
+The contract lived on the carry HUD alone: fly to a rig with no load aboard and the steel
+showed nothing of its task — you filled contracts by memory and guesswork. Slice 8 puts the
+read on the rig itself: a diegetic steel board at the deck's south rail, painted with the
+contract law's own numbers. **Presentation-only**: `tickSim` never calls `contractBoard`, so
+the hash never moves.
+
+- **`contractBoard(rig)` — the read as a named law** (`sim.js`): `{ tier, done, len }` where
+  `done = clamp(len − contract)` — exactly the fills the board may show, never more. Pure, no
+  presentation, no rng.
+- **`boardDirty(prev, next)` — the no-lie mirror rule** (`sim.js`): fires on the first paint
+  (`!prev`) and on ANY field moving (`tier`, `done`, `len`); silent when nothing moved. A
+  frozen board is a lying board, so the check is deliberately dumb — three `!==` comparisons.
+- **The board**: `buildBoard(rig)` (`art.js`) — two posts and a slatted panel at the south
+  rail, painted on a 512×256 canvas: rust blotches and rivets on a seeded rng (0x8A0D — the
+  plate never shimmers between repaints), a stencilled `C O N T R A C T` header, the tier chip
+  in its beacon colour, the big `done/len`, and a progress bar with a tick per delivery.
+  Self-lit (`MeshBasicMaterial`) like the deck lamps — it reads at night and in the storm.
+- **The draw loop obeys the mirror**: each frame reads `contractBoard(v.r)` and repaints only
+  when `boardDirty` fires; the panel yaws (yaw only) to face the ship, so the board reads as
+  the rig looking at you. Rebuilds (a fill rolls the tier) get a fresh board via `rebuildRigs`.
+- **The harness**: `skyhookcheck` §12 pins the law — fresh boards read `{done:0, len:quota,
+  tier:1}`, one scripted delivery moves exactly one board, a full contract rolls the tier
+  (tier 2, done 0, len quota+1), purity across 50 reads (hash/contract/tick never drift), and
+  the mirror fires exactly on change and first paint. Three mutants join — `board-lie` (the
+  board shows the remainder), `board-dirtydead` (the mirror never repaints), `board-noretask`
+  (the refilled contract starts at the flat quota — a phantom first fill). DEV hook:
+  `__skyhookTest.board(i)` (live read + yaw vs. the ship-bearing law) plus a DebugKit boards
+  line. Teach line: "RIGS WEAR THEIR TASK ON THE DECK BOARD — FILL A CONTRACT FOR BONUS PAY".
+
+**Honest gaps (slice 8):** the tier beacon colours still cap at four (tier 5+ keeps the blue,
+on the beacon and the board chip alike); the board shows counts, not the pay table (what a
+delivery is worth lives on the HUD).
 
 ## Attract mode is the win proof
 
