@@ -627,10 +627,20 @@ export function drawEnemy(ctx, e, t) {
     ctx.beginPath(); ctx.arc(ex, ey + hr * 0.28, hr * 0.74, 0.1 * Math.PI, 0.9 * Math.PI); ctx.fill()
     ctx.strokeStyle = rim; ctx.lineWidth = 2
     ctx.beginPath(); ctx.arc(ex, ey, hr, 0, 7); ctx.stroke()
-    // eyes (menacing, facing left toward the cottage)
-    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.arc(ex - hr * 0.4, ey - hr * 0.1, hr * 0.26, 0, 7); ctx.fill()
-    ctx.fillStyle = '#1a1208'; ctx.beginPath(); ctx.arc(ex - hr * 0.54, ey - hr * 0.1, hr * 0.13, 0, 7); ctx.fill()
-    // teeth
+    // eyes (menacing, facing left toward the cottage). #6316: the old pinprick
+    // was a cousin of the body hue — #ffe14a on a #c9d94a Sprinter or a #b9d46a
+    // Imp vanished, so the two palest raiders carried no gaze at play scale.
+    // Now a dark brow ridge over a warm-white sclera and a near-black pupil,
+    // with the grin set in a dark mouth line: one stroke language, era-legible
+    // on every body tone in the ENEMIES table. Render-only — silhouette,
+    // gaits and sim untouched.
+    ctx.strokeStyle = rim; ctx.lineWidth = Math.max(1.5, hr * 0.18); ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(ex - hr * 0.74, ey - hr * 0.44); ctx.lineTo(ex - hr * 0.10, ey - hr * 0.30); ctx.stroke()
+    ctx.fillStyle = '#f6f2e6'; ctx.beginPath(); ctx.ellipse(ex - hr * 0.38, ey - hr * 0.06, hr * 0.26, hr * 0.22, 0, 0, 7); ctx.fill()
+    ctx.fillStyle = '#1a1208'; ctx.beginPath(); ctx.arc(ex - hr * 0.50, ey - hr * 0.04, hr * 0.12, 0, 7); ctx.fill()
+    // teeth, in a dark mouth line so the grin sits on a face instead of floating
+    ctx.fillStyle = 'rgba(26,18,8,0.55)'
+    ctx.beginPath(); ctx.ellipse(ex - hr * 0.44, ey + hr * 0.44, hr * 0.36, hr * 0.17, 0, 0, 7); ctx.fill()
     ctx.fillStyle = '#fff'
     ctx.beginPath(); ctx.moveTo(ex - hr * 0.7, ey + hr * 0.36); ctx.lineTo(ex - hr * 0.46, ey + hr * 0.68); ctx.lineTo(ex - hr * 0.22, ey + hr * 0.36); ctx.closePath(); ctx.fill()
     // per-type gear
