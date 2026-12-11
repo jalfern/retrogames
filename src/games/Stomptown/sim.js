@@ -55,13 +55,40 @@ const STOMP_CAR_X = 54           // foot-box half-width against a car (body half
 const STOMP_CIV_X = 34           // foot-box half-width against a civilian (body half ~8, arms ±14)
 const STOMP_TANK_X = 58          // foot-box half-width against a tank (hull half ~38)
 
+// The hunter sinks (#6362): a chopper's loft band (y 70–160) sits 464–554 px
+// above the street — no street-level attack can reach it, so the sky was
+// scenery, not a fight. Now a reloaded chopper with the giant in range makes
+// an attack run instead: it dives from the loft band to a strafe band, holds
+// and fires there, then climbs home. The strafe band is where the giant's
+// up-punch owns the sky — at the jump apex (feet y≈400) the up-punch hit
+// point sits at y≈290 and a strafing chopper's hit-circle centre at y≈338,
+// inside the 82 px punch budget with room to align. Only the strafe fires;
+// the dive is the telegraph. The stomp stays street-only (#6355).
+export const STRAFE_Y = 320        // strafe-band centre — reachable by the jump up-punch
+const STRAFE_T = 90                // ticks held in the band (~1.5 s): jump, align, punch
+const HELI_VY = 150 / 60           // px/tick dive & climb — the sink reads as a telegraph
+
 // Our own monster cast (#3094: no names, characters or credits from the 1986 original).
 export const MONSTERS = {
-    grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape' },
-    zarra: { name: 'ZARRA', sub: 'THE RIPSAW', ac: '#35e0d4', glow: '#9ffff4', dark: '#0b3a38', body: 'reptile' },
-    fenris: { name: 'FENRIS', sub: 'THE MOONFANG', ac: '#c98cff', glow: '#e2bdff', dark: '#2c1744', body: 'wolf' },
+    grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape', power: 'TOWERS TAKE 2 PER PUNCH' },
+    zarra: { name: 'ZARRA', sub: 'THE RIPSAW', ac: '#35e0d4', glow: '#9ffff4', dark: '#0b3a38', body: 'reptile', power: 'A MEAL HEALS 24' },
+    fenris: { name: 'FENRIS', sub: 'THE MOONFANG', ac: '#c98cff', glow: '#e2bdff', dark: '#2c1744', body: 'wolf', power: 'FRENZY AT 40 HP: +35% SPEED' },
 }
 export const MONSTER_KEYS = Object.keys(MONSTERS)
+
+// The roster is no longer cosmetic (#6376): one signature rule per monster,
+// keyed here so the pick changes the RULES, not just the rig. Zero new rng
+// draws live in any of them — seed + pads stay hash-identical (#494).
+export const MONSTER_RULES = {
+    grog: { punchDmg: 2 },                                         // THE BREAKER: a punch costs a tower 2 hp
+    zarra: { eatHeal: 24 },                                        // THE RIPSAW: a meal heals 24, not 16
+    fenris: { frenzyHp: 40, frenzyMove: 1.35, frenzyClimb: 1.35 }, // THE MOONFANG: at hp<=40 it walks & climbs x1.35
+}
+export const monsterRule = (gs) => MONSTER_RULES[gs.monster] || {}
+export const isFrenzied = (gs) => {
+    const rule = MONSTER_RULES[gs.monster]
+    return !!rule && rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp
+}
 
 // A US tour of real cities (geography, not anyone's IP) — the prototype's list.
 export const CITIES = ['PEORIA, IL', 'CHICAGO, IL', 'DULUTH, MN', 'KANSAS CITY, MO', 'ST. LOUIS, MO', 'JACKSONVILLE, FL', 'ATLANTA, GA', 'TAMPA, FL', 'MIAMI, FL', 'NEW ORLEANS, LA', 'HOUSTON, TX', 'DALLAS, TX', 'AUSTIN, TX', 'EL PASO, TX', 'SAN ANTONIO, TX', 'OKLAHOMA CITY, OK', 'TULSA, OK', 'SPRINGFIELD, MO', 'COLUMBIA, MO', 'WICHITA, KS', 'TOPEKA, KS', 'DENVER, CO', 'SALT LAKE CITY, UT', 'LAS VEGAS, NV', 'PHOENIX, AZ', 'LOS ANGELES, CA', 'SAN DIEGO, CA', 'SAN FRANCISCO, CA', 'SEATTLE, WA', 'PORTLAND, OR', 'VANCOUVER, BC', 'TORONTO, ON', 'MONTREAL, QC', 'OTTAWA, ON']
@@ -173,7 +200,14 @@ export function buildCity(gs) {
         gs.cars.push({ x: rnd(gs, 100, gs.cityLen - 100), y: GROUND, vx: (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 90, 160) / 60, hp: 2, reload: rnd(gs, 1.4, 3) * 60, wob: gs.rng() * 6.28 })
     }
     for (let i = 0; i < Math.min(1 + Math.floor(gs.day / 3), 3); i++) {
-        gs.helicopters.push({ x: rnd(gs, 200, gs.cityLen - 200), y: rnd(gs, 70, 160), vx: (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 60, 110) / 60, hp: 3, reload: rnd(gs, 1.2, 2.6) * 60, wob: gs.rng() * 6.28 })
+        // draw order fixed (x, band, sign, speed, reload, wobble) — the loft
+        // band is also the climb-home target (#6362), so it is kept in loftY
+        const hx = rnd(gs, 200, gs.cityLen - 200)
+        const hy = rnd(gs, 70, 160)
+        const vx = (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 60, 110) / 60
+        const reload = rnd(gs, 1.2, 2.6) * 60
+        const wob = gs.rng() * 6.28
+        gs.helicopters.push({ x: hx, y: hy, loftY: hy, vx, hp: 3, reload, wob, mode: 'loft', strafeT: 0 })
     }
 }
 
@@ -194,7 +228,9 @@ export function windowRect(b, r, c) {
 
 function damageBuilding(gs, b) {
     if (!b.alive || b.crumbling) return
-    b.hp--
+    // GROG, THE BREAKER: a punch costs a tower 2 hp (#6376) — demolition runs
+    // about twice as fast; every other monster lands 1.
+    b.hp -= monsterRule(gs).punchDmg || 1
     gs.events.push({ t: 'punch', x: b.x + b.w / 2, y: GROUND - b.h })
     if (b.hp <= 0) {
         b.crumbling = 0.0001
@@ -249,7 +285,9 @@ function killCivilian(gs, c, byPunch) {
 function eatCivilian(gs, c) {
     c.corpse = true
     c.eaten = true
-    gs.player.hp = Math.min(HP_MAX, gs.player.hp + EAT_HEAL)
+    // ZARRA, THE RIPSAW: the combo engine bites harder — a meal heals 24,
+    // not 16 (#6376). Window FOOD is city loot and stays 18 for everyone.
+    gs.player.hp = Math.min(HP_MAX, gs.player.hp + (monsterRule(gs).eatHeal || EAT_HEAL))
     addScore(gs, 250, c.x, c.y - 70)
     gs.combo = Math.min(gs.combo + 0.5, COMBO_CAP)
     gs.comboT = COMBO_DECAY
@@ -484,8 +522,8 @@ export function step(gs, pad) {
             p.x = side === -1 ? b.x - p.w / 2 - 1 : b.x + b.w + p.w / 2 + 1
             p.facing = side === -1 ? 1 : -1
             p.vx = 0; p.vy = 0
-            if (heldUp) p.y -= CLIMB_V
-            if (heldDown) p.y += CLIMB_V
+            if (heldUp) p.y -= CLIMB_V * (isFrenzied(gs) ? monsterRule(gs).frenzyClimb : 1)
+            if (heldDown) p.y += CLIMB_V * (isFrenzied(gs) ? monsterRule(gs).frenzyClimb : 1)
             if (left || right) {
                 const away = side === -1 ? -1 : 1
                 p.climb = null; p.onGround = false
@@ -507,7 +545,10 @@ export function step(gs, pad) {
     if (!p.climb) {
         const wasAirborne = !p.onGround
         const target = (right ? 1 : 0) - (left ? 1 : 0)
-        p.vx = target * MOVE
+        // FENRIS, THE MOONFANG: at hp<=40 the wolf frenzies — it walks x1.35
+        // (#6376). attackT is a visual window only, so the frenzy lives in the
+        // two real movement rates, walk and climb.
+        p.vx = target * MOVE * (isFrenzied(gs) ? monsterRule(gs).frenzyMove : 1)
         if (target !== 0) p.facing = target
         if (jump) {
             const climb = nearestClimbBuilding(gs)
@@ -653,10 +694,24 @@ export function step(gs, pad) {
         if (h.x > gs.cityLen - 100) h.vx = -Math.abs(h.vx)
         h.reload--
         const dist = Math.abs(h.x - p.x)
-        if (h.reload <= 0 && dist < 640) {
-            h.reload = rnd(gs, 1.5, 2.8) * 60
-            fireBullet(gs, h.x, h.y + 30, p.x, p.y - 40, 380, '#ff6b8a')
-            gs.events.push({ t: 'shoot' })
+        // the hunter sinks (#6362): loft → dive → strafe-and-fire → climb.
+        // No new rng draws on the ticks — the determinism law (#494) holds.
+        if (h.mode === 'loft') {
+            if (h.reload <= 0 && dist < 640) h.mode = 'dive'
+        } else if (h.mode === 'dive') {
+            h.y += HELI_VY
+            if (h.y >= STRAFE_Y) { h.y = STRAFE_Y; h.mode = 'strafe'; h.strafeT = STRAFE_T }
+        } else if (h.mode === 'strafe') {
+            if (h.reload <= 0 && dist < 640) {
+                h.reload = rnd(gs, 1.5, 2.8) * 60
+                fireBullet(gs, h.x, h.y + 30, p.x, p.y - 40, 380, '#ff6b8a')
+                gs.events.push({ t: 'shoot' })
+            }
+            h.strafeT--
+            if (h.strafeT <= 0) h.mode = 'climb'
+        } else {
+            h.y -= HELI_VY
+            if (h.y <= h.loftY) { h.y = h.loftY; h.mode = 'loft' }
         }
     }
     for (const b of gs.bullets) {

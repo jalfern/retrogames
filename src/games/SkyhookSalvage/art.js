@@ -11,7 +11,7 @@
 
 import * as THREE from 'three'
 import { SEA_GLSL, SEA_COMPS } from './sea.js'
-import { mulberry32, RIG_DECK } from './sim.js'
+import { mulberry32, RIG_DECK, contractBoard } from './sim.js'
 
 export const PALETTE = {
     deep: 0x081c28,        // trough water
@@ -517,7 +517,129 @@ export function buildRig(rig, rustTex) {
     beacon.position.set(-5, D + dH + 0.5, -5)
     group.add(beacon)
 
-    return { group, flame, beacon }
+    // slice 8: the contract board — the rig's task, painted on steel at the
+    // south rail. buildBoard owns the paint; the draw loop yaws it to the
+    // pilot and repaints it when contractBoard's read moves.
+    const board = buildBoard(rig)
+    board.group.position.set(0, D, 6.5)
+    group.add(board.group)
+
+    return { group, flame, beacon, board }
+}
+
+// — the contract board (slice 8) —
+// buildBoard(rig): two posts and a slatted panel at the deck's south rail —
+// the crew's task board, diegetic steel, not a HUD. The canvas wears the
+// contract law's read: CONTRACT header, the tier chip in its beacon colour,
+// the big done/len and the progress bar. Self-lit (MeshBasicMaterial) like
+// the deck lamps and the crown beacon — the board reads at night and in the
+// storm. The weathering is seeded: every repaint is the same board.
+// redraw(read) repaints in place; the mirror in index.jsx calls it exactly
+// when contractBoard's read moves (boardDirty).
+export function buildBoard(rig) {
+    const group = new THREE.Group()
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x4a545c, roughness: 0.6, metalness: 0.5 })
+    for (const px of [-3.1, 3.1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 3.6, 6), postMat)
+        post.position.set(px, 1.8, 0)
+        group.add(post)
+    }
+    const read0 = contractBoard(rig)
+    if (typeof document === 'undefined') {
+        // Node (skyhookcheck): no canvas here — the steel still builds, the
+        // paint is stubbed. The board's LAWS are pinned in sim.js (§12);
+        // the canvas is presentation and browser-only.
+        return { group, read: read0, redraw(read) { this.read = read } }
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = 512; canvas.height = 256
+    const ctx = canvas.getContext('2d')
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.anisotropy = 4
+    paintBoard(ctx, 512, 256, read0)
+    const faceMat = new THREE.MeshBasicMaterial({ map: tex })
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x39414a, roughness: 0.7, metalness: 0.4 })
+    // box material order: +x, −x, +y, −y, +z (the painted face), −z (dark back)
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 0.22),
+        [plateMat, plateMat, plateMat, plateMat, faceMat, plateMat])
+    panel.position.y = 3.6 + 1.7
+    group.add(panel)
+    return {
+        group,
+        read: read0,
+        redraw(read) { paintBoard(ctx, 512, 256, read); tex.needsUpdate = true; this.read = read },
+    }
+}
+
+// The board's paint: steel plate, rust blotches, a riveted frame, the header,
+// the tier chip in its beacon colour, the big count and the progress bar.
+// Seeded weathering (0x8A0D) — the plate never shimmers between repaints.
+function paintBoard(g, w, h, read) {
+    const rng = mulberry32(0x8A0D)
+    const grad = g.createLinearGradient(0, 0, 0, h)
+    grad.addColorStop(0, '#2b333b')
+    grad.addColorStop(1, '#1c2229')
+    g.fillStyle = grad
+    g.fillRect(0, 0, w, h)
+    // rust blotches — few, like the jacket's
+    for (let i = 0; i < 9; i++) {
+        const x = rng() * w, y = rng() * h, r = 16 + rng() * 46
+        const rg = g.createRadialGradient(x, y, 2, x, y, r)
+        rg.addColorStop(0, `rgba(110,70,48,${0.10 + rng() * 0.13})`)
+        rg.addColorStop(1, 'rgba(110,70,48,0)')
+        g.fillStyle = rg
+        g.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+    // riveted frame
+    g.strokeStyle = 'rgba(96,106,116,0.9)'
+    g.lineWidth = 6
+    g.strokeRect(7, 7, w - 14, h - 14)
+    g.fillStyle = 'rgba(126,136,146,0.85)'
+    for (const [rx, ry] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) {
+        g.beginPath(); g.arc(rx, ry, 5, 0, Math.PI * 2); g.fill()
+    }
+    const tierColor = '#' + TIER_BEACON[Math.min(read.tier - 1, TIER_BEACON.length - 1)].toString(16).padStart(6, '0')
+    // header — the board's name, stencil-wide
+    g.fillStyle = '#aebbc6'
+    g.font = 'bold 30px monospace'
+    g.textBaseline = 'alphabetic'
+    g.textAlign = 'left'
+    g.fillText('C O N T R A C T', 36, 62)
+    // tier chip — the beacon's colour, right of the header
+    g.fillStyle = tierColor
+    g.fillRect(w - 158, 34, 32, 32)
+    g.strokeStyle = 'rgba(20,24,28,0.8)'
+    g.lineWidth = 3
+    g.strokeRect(w - 158, 34, 32, 32)
+    g.fillStyle = '#e8f0f4'
+    g.font = 'bold 30px monospace'
+    g.fillText(`T${read.tier}`, w - 114, 61)
+    // the big count — deliveries logged on this contract
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = 'bold 86px monospace'
+    g.fillStyle = '#e8f0f4'
+    g.fillText(`${read.done}/${read.len}`, w / 2, 132)
+    // the progress bar — filled in the tier colour, one tick per delivery
+    const bx = 40, bw = w - 80, by = 196, bh = 26
+    g.fillStyle = '#141a20'
+    g.fillRect(bx, by, bw, bh)
+    const frac = read.len > 0 ? read.done / read.len : 0
+    if (frac > 0) {
+        g.fillStyle = tierColor
+        g.fillRect(bx + 3, by + 3, (bw - 6) * frac, bh - 6)
+    }
+    g.strokeStyle = 'rgba(96,106,116,0.9)'
+    g.lineWidth = 3
+    g.strokeRect(bx, by, bw, bh)
+    g.strokeStyle = 'rgba(20,24,28,0.55)'
+    g.lineWidth = 2
+    for (let i = 1; i < read.len; i++) {
+        const tx = bx + (bw * i) / read.len
+        g.beginPath(); g.moveTo(tx, by + 3); g.lineTo(tx, by + bh - 3); g.stroke()
+    }
+    g.textAlign = 'left'
+    g.textBaseline = 'alphabetic'
 }
 
 // — the sea —

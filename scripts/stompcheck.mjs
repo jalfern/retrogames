@@ -15,6 +15,7 @@
 
 import {
     makeGame, step, stateHash, buildingsLeft, cityName, damagePlayer, buildCity,
+    MONSTERS, MONSTER_KEYS, MONSTER_RULES,
     W, GROUND, DAYS,
 } from '../src/games/Stomptown/sim.js'
 import { plan } from '../src/games/Stomptown/planner.js'
@@ -179,12 +180,18 @@ const flatten = (gs) => {
 {
     const gs = makeGame({ seed: 7 })
     disarm(gs)
+    isolate(gs)   // civilians to the boulevard edges: a punched bystander would lift the combo off the literal 300
     clearEv(gs)
     const b = gs.buildings[0]
+    // the punch-count proof needs a pure hp stream: pre-shattered windows roll
+    // no loot, so no BOMB stun can swallow a press mid-count (stompcheck's
+    // count only trusts lands)
+    b.wins.forEach((w) => { w.shattered = true })
     sideOf(gs, b, -1)
-    let n = 0
-    while (b.alive && b.crumbling === 0 && n++ < 400) play(gs, { a: gs.tick % 2 === 0 })
-    r.check('a tower takes exactly ceil(height/34) solid hits before it starts to fall', b.hp === 0 && b.crumbling > 0, `hp-was=${Math.ceil(b.maxhp)} h=${b.h}`)
+    let hits = 0, press = false
+    while (b.alive && b.crumbling === 0 && hits < 400) { press = !press; play(gs, { a: press }); if (press) hits++ }
+    r.check('GROG, THE BREAKER: a punch costs a tower 2 hp — this 12 hp tower falls in 6 punches (#6376)',
+        b.maxhp === 12 && hits === 6 && b.crumbling > 0, `maxhp=${b.maxhp} hits=${hits}`)
     const evs = []
     until(gs, () => !b.alive, 90); evs.push(...clearEv(gs))
     r.check('the falling tower flattens into rubble and reports landed', !b.alive && b.crumbling === 0 && gs.rubbles.length === 1 && evs.some((e) => e.t === 'landed'))
@@ -194,6 +201,86 @@ const flatten = (gs) => {
         flatten(gs2)
         return gs2.state === 'clear' && clearEv(gs2).some((e) => e.t === 'points' && e.pts === 1000)
     })())
+}
+
+// --------------------------------------- the roster is not cosmetic (#6376) ----
+// One signature rule per monster, pinned with literal numbers (the TETRIS
+// lesson): GROG's punch costs a tower 2, ZARRA's meal heals 24, FENRIS
+// frenzies at hp<=40 into x1.35 walk and climb. The rates are literals too:
+// MOVE = 330/60 = 5.5 px/tick (frenzy 7.425), CLIMB_V = 195/60 = 3.25
+// (frenzy 4.3875).
+{
+    // the same tower, counted per monster: seed 7's first tower has maxhp 12
+    const punchCount = (monster) => {
+        const gs = makeGame({ seed: 7, monster })
+        disarm(gs); isolate(gs); clearEv(gs)
+        const b = gs.buildings[0]
+        b.wins.forEach((w) => { w.shattered = true })   // pure hp stream: no loot roll, no BOMB stun mid-count
+        sideOf(gs, b, -1)
+        let hits = 0, press = false
+        while (b.alive && b.crumbling === 0 && hits < 400) { press = !press; play(gs, { a: press }); if (press) hits++ }
+        return { hits, maxhp: b.maxhp }
+    }
+    const zz = punchCount('zarra'), zf = punchCount('fenris')
+    r.check('ZARRA and FENRIS land 1 per punch — the same 12 hp tower takes all 12 (#6376)',
+        zz.maxhp === 12 && zz.hits === 12 && zf.maxhp === 12 && zf.hits === 12,
+        `zarra=${zz.hits}/${zz.maxhp} fenris=${zf.hits}/${zf.maxhp}`)
+
+    // ZARRA, THE RIPSAW: the meal heal, measured off the same setup as the
+    // grog 60->76 pin above — hers must read 60 -> 84.
+    {
+        const gs = makeGame({ seed: 2, monster: 'zarra' }); disarm(gs)
+        gs.player.hp = 60; gs.combo = 1; gs.comboT = 0
+        const c = gs.civilians[0]
+        gs.civilians.forEach((cc, i) => { if (i !== 0) cc.x = c.x > gs.cityLen / 2 ? 60 : gs.cityLen - 60 })
+        gs.player.x = c.x
+        clearEv(gs)
+        play(gs, { b: true })
+        r.check('ZARRA, THE RIPSAW: her meal heals 24 — 60 climbs to 84, not 76 (#6376)',
+            gs.player.hp === 84, `hp=${gs.player.hp}`)
+    }
+
+    // FENRIS, THE MOONFANG: the frenzy, at the literal boundary and in the
+    // literal rates. Walk runs left from the spawn (x 140) into clear street;
+    // the climb grabs seed 3's first facade and holds UP.
+    {
+        const walk10 = (monster, hp) => {
+            const gs = makeGame({ seed: 3, monster }); isolate(gs)
+            gs.player.hp = hp
+            const x0 = gs.player.x
+            for (let i = 0; i < 10; i++) play(gs, { left: true })
+            return gs.player.x - x0
+        }
+        const dF = walk10('fenris', 40), d41 = walk10('fenris', 41), dG = walk10('grog', 40)
+        r.check('FENRIS, THE MOONFANG: frenzy at hp<=40 — 74.25 px in 10 ticks, not 55 (#6376)',
+            Math.abs(dF + 74.25) < 1e-6, `dx=${dF}`)
+        r.check('the frenzy threshold is literal: at hp 41 the wolf walks the standard 55',
+            Math.abs(d41 + 55) < 1e-6, `dx=${d41}`)
+        r.check('frenzy is the wolf\'s alone: GROG at hp 40 still walks 55',
+            Math.abs(dG + 55) < 1e-6, `dx=${dG}`)
+        const climb10 = (monster, hp) => {
+            const gs = makeGame({ seed: 3, monster }); isolate(gs)
+            gs.player.hp = hp
+            const b = gs.buildings[0]
+            sideOf(gs, b, -1)
+            play(gs, { up: true })   // the grab tick takes hold of the wall — no vertical move
+            const y0 = gs.player.y
+            for (let i = 0; i < 10; i++) play(gs, { up: true })
+            return y0 - gs.player.y
+        }
+        const cF = climb10('fenris', 40), c41 = climb10('fenris', 41)
+        r.check('the frenzied wolf scales the facade at 4.3875 px/tick — 43.875 in 10 (#6376)',
+            Math.abs(cF - 43.875) < 1e-6, `drop=${cF}`)
+        r.check('at hp 41 the climb is the standard 3.25 px/tick — 32.5 in 10',
+            Math.abs(c41 - 32.5) < 1e-6, `drop=${c41}`)
+    }
+
+    // the structural law: no monster may be a cosmetic member
+    r.check('every monster carries a rule set and a select-screen power line (#6376)',
+        MONSTER_KEYS.every((k) => !!MONSTER_RULES[k]) &&
+        MONSTER_KEYS.every((k) => typeof MONSTERS[k].power === 'string' && MONSTERS[k].power.length > 0) &&
+        /MONSTERS\[k\]\.power/.test(readFileSync(JX, 'utf8')),
+        MONSTER_KEYS.map((k) => `${k}:${!!MONSTER_RULES[k]}`).join(' '))
 }
 
 // --------------------------------------------------- the new-day ledger ----
@@ -540,6 +627,97 @@ const flatten = (gs) => {
     }
 }
 
+// ---------------------------------------------------------- the sky fight ----
+{
+    // #6362: the hunter sinks. The loft band (y 70–160) sat 464–554 px above
+    // the street where no street-level attack could reach — the sky was
+    // scenery, not a fight. Now a reloaded chopper with the giant in range
+    // makes an attack run: it dives to the strafe band (a literal 320), holds
+    // and fires there, then climbs home to its loft. The jump up-punch owns
+    // the band. Expectations are literal numbers (the TETRIS lesson):
+    // 320 / 90 / 2.5 / 3 / 500 / 82 are written out, not imported.
+    const sky = (seed, setup) => {
+        const gs = makeGame({ seed })
+        disarm(gs)
+        gs.civilians.length = 0
+        // raze the skyline but keep ONE tower standing: the city-clear law
+        // (remaining === 0) would otherwise fire mid-pin and pay a literal 1000
+        gs.buildings.slice(1).forEach((b) => { b.alive = false })
+        const p = gs.player
+        p.x = gs.cityLen - 420; p.y = GROUND; p.vx = 0; p.vy = 0; p.onGround = true; p.facing = 1
+        // one hunter parked exactly over the fist's reach: the punch point is
+        // p.x + 74 facing right, so ox = 0 and the pin measures the geometry
+        gs.helicopters.push({ x: p.x + 74, y: 110, loftY: 110, vx: 0, hp: 3, reload: 30, wob: 0, mode: 'loft', strafeT: 0 })
+        if (setup) setup(gs)
+        clearEv(gs)
+        return gs
+    }
+
+    {   // the attack run begins: reloaded + in range → the dive, never a loft shot
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        const nDive = until(gs, () => h.mode !== 'loft', 200)
+        r.check('a reloaded chopper with the giant in range dives off its loft — the loft sniper is dead',
+            nDive > 0 && nDive < 100 && h.mode === 'dive', `mode=${h.mode} n=${nDive}`)
+        const nStrafe = until(gs, () => h.mode === 'strafe', 400)
+        r.check('the dive sinks to a literal 320 strafe band and holds — a telegraphed sink, not a teleport',
+            nStrafe > 60 && h.y === 320 && h.mode === 'strafe', `y=${h.y} n=${nStrafe}`)
+    }
+    {   // the telegraph law: no shell from altitude — the shot comes from the run
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        let shots = 0
+        for (let i = 0; i < 110; i++) {
+            play(gs)
+            shots += clearEv(gs).filter((e) => e.t === 'shoot').length
+        }
+        r.check('a diving chopper never fires from altitude — zero shells before the strafe run',
+            shots === 0 && (h.mode === 'dive' || h.mode === 'strafe'), `shots=${shots} mode=${h.mode}`)
+        until(gs, () => h.mode === 'strafe', 200)
+        play(gs)   // the strafe tick: reloaded since the dive → it fires
+        const b = gs.bullets[0]
+        r.check('the strafe run fires — and the shell starts at the band, not the loft',
+            !!b && b.y > 300 && b.y < 420 && b.vy > 0, `y=${b ? Math.round(b.y) : 'none'} vy=${b ? b.vy.toFixed(1) : '-'}`)
+    }
+    {   // the money pin: the jump up-punch owns the sky — three punches, one run
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        until(gs, () => h.mode === 'strafe', 400)
+        h.reload = 1e9   // isolate the anti-air rule from the fire rule
+        clearEv(gs)
+        const s0 = gs.score
+        play(gs, { up: true })   // jump — just('up') fires on the press edge only
+        for (let i = 1; i <= 46; i++) {
+            // punch edges every 2 ticks through the hit window: the apex lands
+            // ~tick 25 (feet y≈400) and the fist connects while feet ∈ (366, 530)
+            play(gs, { up: true, a: i >= 10 && i % 2 === 0 })
+        }
+        r.check('the jump up-punch owns the strafe band — three punches in one run down a hunter (hp 3→0)',
+            h.dead === true && gs.helicopters.length === 0, `dead=${h.dead} hp=${h.hp}`)
+        r.check('the downed hunter pays a literal 500', gs.score - s0 === 500, `+${gs.score - s0}`)
+    }
+    {   // the run ends with a climb — and the hunt cycles
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        until(gs, () => h.mode === 'strafe', 400)
+        h.reload = 1e9
+        const n = until(gs, () => h.mode === 'loft', 400)
+        r.check('the strafe hold expires (~1.5 s) and the hunter climbs home to its literal 110 loft',
+            n > 80 && h.y === 110 && h.mode === 'loft', `n=${n} y=${h.y}`)
+        h.reload = 5
+        const m = until(gs, () => h.mode === 'dive', 50)
+        r.check('the hunt cycles: reloaded at the loft, the same chopper dives again',
+            m > 0 && m < 20, `mode=${h.mode} m=${m}`)
+    }
+    r.check('the strafe band lives inside the jump up-punch reach — the fix is geometry, not hope',
+        (() => {
+            const apex = (1080 / 60) ** 2 / (2 * (2600 / 3600))    // JUMP_V² / 2·GRAV ≈ 224.3 px
+            const fist = (624 - apex) - 110                        // feet at apex, up-aim offset −110
+            const off = Math.abs((320 + 18) - fist)                // heli hit-circle centre vs fist point
+            return off < 82 && Math.sqrt(82 * 82 - off * off) > 25 // inside the punch budget, room to align
+        })(), 'literal geometry: 320+18 vs 624−224.3−110, budget 82')
+}
+
 // ------------------------------------------------- the window loot table ----
 {
     const evs = []
@@ -757,6 +935,17 @@ if (process.argv.includes('--mutate')) {
         ['the tank shrugs off the stomp', SIMF, 'export const STOMP_DMG = 2', 'export const STOMP_DMG = 4'],
         ['the tank charges through the giant', SIMF, 'dist < 620 && dist > STOMP_RANGE', 'dist < 620'],
         ['the walk-over grinds the tank too', SIMF, 'if (streetLanding) {', 'if (true) {'],
+        // the sky fight (#6362): each mutant kills a law of the attack run
+        ['the hunter never leaves its loft', SIMF, `if (h.reload <= 0 && dist < 640) h.mode = 'dive'`, `if (false) h.mode = 'dive'`],
+        ['the strafe band sits above the fist', SIMF, 'export const STRAFE_Y = 320', 'export const STRAFE_Y = 180'],
+        ['the strafe run never fires', SIMF, 'if (h.reload <= 0 && dist < 640) {', 'if (false) {'],
+        ['the hunter parks at the band forever', SIMF, `if (h.strafeT <= 0) h.mode = 'climb'`, `if (false) h.mode = 'climb'`],
+        ['the dive teleports instead of sinking', SIMF, 'h.y += HELI_VY', 'h.y = STRAFE_Y'],
+        // the roster rules (#6376): each mutant kills one signature law
+        ['the breaker punches for 1', SIMF, 'grog: { punchDmg: 2 }', 'grog: { punchDmg: 1 }'],
+        ['the ripsaw heals like anyone', SIMF, 'zarra: { eatHeal: 24 }', 'zarra: { eatHeal: 16 }'],
+        ['the moonfang never frenzies', SIMF, 'rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp', 'false'],
+        ['the frenzy slows the wolf', SIMF, 'frenzyMove: 1.35', 'frenzyMove: 1'],
         ['the lift moment goes silent again', JX, "case 'lift': if (audible) sfx.lift(); rotorWash(e.x); break", "case 'lift': break"],
     ]
     let died = 0

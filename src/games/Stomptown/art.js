@@ -581,7 +581,11 @@ export function drawHeli(ctx, h, camX, t) {
     ctx.fillStyle = 'rgba(5,3,10,0.3)'
     ctx.beginPath(); ctx.ellipse(x, GROUND, 30, 5, 0, 0, 6.28); ctx.fill()
     ctx.save(); ctx.translate(x, y)
-    const tilt = Math.sin(t * 3 + h.wob) * 0.06
+    // the sink reads on the sprite (#6362): nose-down on the dive, nose-up on
+    // the climb home, level through the strafe run. Mode-only — the sprite is
+    // never flipped, so a vx-sign tilt would lean the wrong way half the time.
+    const modeTilt = h.mode === 'dive' ? -0.1 : h.mode === 'climb' ? 0.1 : 0
+    const tilt = Math.sin(t * 3 + h.wob) * 0.06 + modeTilt
     ctx.rotate(tilt)
     ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.ellipse(0, -36, 74, 5, 0, 0, 6.28); ctx.fill()
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4; ctx.lineCap = 'round'
