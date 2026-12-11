@@ -155,7 +155,12 @@ const buildMidDust = (accent) => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
   const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
-  return Array.from({ length: 20 }, (_, i) => ({
+  // #6364 art pass (ULTIMA III) — the first 20 specks are the same seed/call-order
+  // as the old layer; 12 near-field specks are appended after them — larger and
+  // brighter, so the void between the status cluster and the teaching block reads
+  // as a kept-room texture instead of a sparse splash screen. Same band cap (top
+  // <=76%), same warm register, same drift/dur family.
+  const specks = Array.from({ length: 20 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % — across the card
     top: 42 + rand() * 34,                   // % — the dead band: status cluster ends ~40%, teaching block pinned from the foot, specks kept above it
     size: 2.6 + rand() * 2.6,                // px — near-field, larger
@@ -165,6 +170,19 @@ const buildMidDust = (accent) => {
     delay: -rand() * 20,                     // s, staggered start
     color: warm[(i + 2) % 3],                // stays in-register
   }))
+  for (let i = 0; i < 12; i++) {
+    specks.push({
+      left: 3 + rand() * 94,                 // % — across the card
+      top: 40 + rand() * 36,                 // % — the dead band, kept above the teaching block
+      size: 3.2 + rand() * 2.4,              // px — near-field, larger
+      o: 0.28 + rand() * 0.2,                // peak opacity — brighter
+      drift: 5 + rand() * 8,                 // px of upward drift per cycle
+      dur: 13 + rand() * 10,                 // s — slow
+      delay: -rand() * 22,                   // s, staggered start
+      color: warm[(i + 1) % 3],              // next hue, stays in-register
+    })
+  }
+  return specks
 }
 
 function DosShell({ bundleUrl, label, keys = [] }) {
