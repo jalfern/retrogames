@@ -91,6 +91,25 @@ section('TORNADO PRESENTATION (#6118)')
     ok(/dustTk/.test(raw), 'the funnel lost its trailing dust')
 }
 
+// ----------------------------------------------------------- quake presentation (#6238)
+// The toast is a pure function of gs.tick: one line per yearTick with a
+// priority slot, so the year's warning can never be swallowed by a routine
+// event in the same tick, and the strike line can never linger into the next
+// year. The scar is the quake's own language — rubble, a broken block, a
+// charred smear, a torn seam — the fire/flood look never leans on it. The
+// per-lot burst is the earth speaking cell by cell.
+section('QUAKE PRESENTATION (#6238)')
+{
+    const raw = readFileSync(join(HERE, '../src/games/SimCityMin/index.jsx'), 'utf8')
+    ok(/const TOAST_TICKS = 150/.test(raw), 'the toast lifetime is gone — the line could outlive its year')
+    ok(raw.includes('const resetToast'), 'resetToast is gone — the line can linger across modes')
+    ok(raw.includes('prio > toastPrio') && raw.includes('toastPrio = 0'), 'the toast is not a priority-slot per yearTick anymore')
+    ok(raw.includes('const say = (m, prio = 10)'), 'say() lost its default priority — every sayer is equal again')
+    ok(/if \(c\.scar > 0\) \{/.test(raw), 'the scar branch is gone — collapsed lots are flat earth again')
+    ok(raw.includes("'#4a4034'") && raw.includes("'#16120d'") && raw.includes("'#0f0d09'"), 'the scar lost its rubble/char/seam tones — the ground is undifferentiated')
+    ok(/for \(const e of quakes\) burst\(/.test(raw), 'the per-lot earth burst is gone — the quake is silent in space')
+}
+
 // ------------------------------------------------------------- construction pins ----
 section('ENGINE PINS')
 {

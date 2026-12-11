@@ -84,7 +84,15 @@ const SimCityMinGame = () => {
         let demoAt = 0, demoSc = 0
         let watchAt = 0
         let watchRun = null
-        let toast = 0, toastMsg = ''
+        // #6238: the toast is a pure function of gs.tick — the same 150 ticks
+        // wherever it fires (real frames, the DEV hook's year loop, pause) —
+        // a frame counter made the line linger under low-fps or synchronous
+        // drivers, the bug this issue pins.
+        const TOAST_TICKS = 150
+        let toastMsg = ''
+        let toastAt = -1e9
+        let toastPrio = 0
+        const resetToast = () => { toastMsg = ''; toastAt = -1e9; toastPrio = 0 }
         let toolIdx = 0
         let taxDirty = null
         let parts = []
@@ -92,7 +100,12 @@ const SimCityMinGame = () => {
         let shakeUntil = 0 // #6213: the tick the quake's shake ends — paint() translates the world layer under it
         const evLog = []
 
-        const say = (m) => { toastMsg = m; toast = 150 }
+        // #6238 the toast slot: one line, several sayers. The toast is the
+        // city's heads-up — the warning must never be swallowed by a routine
+        // event in the same yearTick, and the consolidated summary must never
+        // be overwritten mid-tick. Ticks open with a fresh slot; a say that
+        // arrives after a higher-priority say in the same tick is dropped.
+        const say = (m, prio = 10) => { if (prio > toastPrio) { toastMsg = m; toastAt = gs.tick; toastPrio = prio } }
         const burst = (cx, cy, n, col) => {
             for (let i = 0; i < n; i++) {
                 const a = (i / n) * Math.PI * 2, sp = 0.6 + ((i * 7) % 10) / 5
@@ -101,6 +114,7 @@ const SimCityMinGame = () => {
         }
 
         const handleEvents = (evts) => {
+            toastPrio = 0 // fresh slot per yearTick — the warning keeps this tick's word
             for (const e of evts) evLog.push({ ...e, tick: gs.tick })
             if (evLog.length > 240) evLog.splice(0, evLog.length - 240)
             // floods (#6062): one surge can drown several lots in the same
@@ -113,7 +127,7 @@ const SimCityMinGame = () => {
             if (floods.length || held.length) {
                 say(floods.length && held.length ? `FLOOD — ${floods.length} DROWNED, ${held.length} HELD`
                     : floods.length ? (floods.length === 1 ? 'FLOOD' : `FLOOD — ${floods.length} LOTS DROWNED`)
-                    : (held.length === 1 ? 'FLOOD — A LEVEE HELD' : `FLOOD — ${held.length} LOTS HELD`))
+                    : (held.length === 1 ? 'FLOOD — A LEVEE HELD' : `FLOOD — ${held.length} LOTS HELD`), 100)
                 audioController.playSweep(420, 70, 0.7, 'sine', 0.09)
                 for (const e of floods) burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#6fb7ff')
                 for (const e of held) burst(e.x * TILE + 14, e.y * TILE + 14, 5, '#c9b48a')
@@ -125,7 +139,7 @@ const SimCityMinGame = () => {
             // ticks, decaying — the ground moves, the HUD does not.
             const quakes = evts.filter((e) => e.type === 'quake')
             if (quakes.length) {
-                say(quakes.length === 1 ? 'EARTHQUAKE — A LOT COLLAPSED' : `EARTHQUAKE — ${quakes.length} LOTS COLLAPSED`)
+                say(quakes.length === 1 ? 'EARTHQUAKE — A LOT COLLAPSED' : `EARTHQUAKE — ${quakes.length} LOTS COLLAPSED`, 100)
                 audioController.playSweep(90, 35, 0.9, 'sawtooth', 0.11)
                 audioController.playFilteredNoise(1.4, 0.07, 90)
                 shakeUntil = gs.tick + 40
@@ -135,7 +149,7 @@ const SimCityMinGame = () => {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
                 else if (e.type === 'deny') audioController.playTone(90, 0.08, 'square', 0.05)
                 else if (e.type === 'doze') audioController.playNoise(0.05, 0.04)
-                else if (e.type === 'fire') { say(`FIRE AT ${e.x},${e.y}`); audioController.playSweep(320, 90, 0.5, 'sawtooth', 0.08); burst(e.x * TILE + 14, e.y * TILE + 14, 14, '#ff7d3d') }
+                else if (e.type === 'fire') { say(`FIRE AT ${e.x},${e.y}`, 50); audioController.playSweep(320, 90, 0.5, 'sawtooth', 0.08); burst(e.x * TILE + 14, e.y * TILE + 14, 14, '#ff7d3d') }
                 // #6099 the smolder: a year of lead time — the crackle is a
                 // low filtered-noise bed, not the fire's sweep, and the burst
                 // is a third of the fire's size. The warning must read as a
@@ -144,27 +158,28 @@ const SimCityMinGame = () => {
                 // fire law will strike rides the event, so the crackle says
                 // both where the seed is and where the fire waits. A null
                 // strike (nothing developed anywhere) leaves the old terse line.
-                else if (e.type === 'firewatch') { say(e.strike ? `SOMETHING SMOLDERS AT ${e.x},${e.y} — FIRE WAITS AT ${e.strike[0]},${e.strike[1]}` : `SOMETHING SMOLDERS AT ${e.x},${e.y}`); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
+                else if (e.type === 'firewatch') { say(e.strike ? `SOMETHING SMOLDERS AT ${e.x},${e.y} — FIRE WAITS AT ${e.strike[0]},${e.strike[1]}` : `SOMETHING SMOLDERS AT ${e.x},${e.y}`, 80); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
                 // #6213 the foreshock: the year BEFORE the quake the ground
                 // stirs — lower and longer than the smolder's crackle (the
                 // earth speaks below the fire), an earth burst, and the crack
                 // marker rides quakeWatch in paint(). A warning, never the
                 // disaster itself.
-                else if (e.type === 'quakewatch') { say(`THE GROUND STIRS AT ${e.x},${e.y}`); audioController.playFilteredNoise(1.2, 0.06, 70); burst(e.x * TILE + 14, e.y * TILE + 14, 4, '#8f7448') }
+                else if (e.type === 'quakewatch') { say(`THE GROUND STIRS AT ${e.x},${e.y}`, 80); audioController.playFilteredNoise(1.2, 0.06, 70); burst(e.x * TILE + 14, e.y * TILE + 14, 4, '#8f7448') }
                 else if (e.type === 'spread') { burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#ffb37a') }
-                else if (e.type === 'doused') { say('FIRE Doused'); audioController.playTone(660, 0.1, 'triangle', 0.05) }
+                else if (e.type === 'doused') { say('FIRE Doused', 60); audioController.playTone(660, 0.1, 'triangle', 0.05) }
                 else if (e.type === 'ash') { audioController.playNoise(0.12, 0.06) }
-                else if (e.type === 'tornado') { say('TORNADO'); audioController.playSweep(80, 400, 0.7, 'sawtooth', 0.1); audioController.playFilteredNoise(1.6, 0.055, 130) }
+                else if (e.type === 'tornado') { say('TORNADO', 70); audioController.playSweep(80, 400, 0.7, 'sawtooth', 0.1); audioController.playFilteredNoise(1.6, 0.055, 130) }
                 else if (e.type === 'wreck') { audioController.playNoise(0.08, 0.07); burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#c8b89a') }
                 else if (e.type === 'year') {
                     audioController.playTone(e.delta >= 0 ? 520 : 160, 0.03, 'square', 0.02)
-                    if (e.year === 5) say(`${SCEN[gs.sc].target} RESIDENTS BY YEAR ${SCEN[gs.sc].deadline}`)
+                    if (e.year === 5) say(`${SCEN[gs.sc].target} RESIDENTS BY YEAR ${SCEN[gs.sc].deadline}`, 10)
                 } else if (e.type === 'win') audioController.playSweep(400, 1600, 0.9, 'square', 0.08)
                 else if (e.type === 'lose') audioController.playSweep(300, 60, 1.1, 'sawtooth', 0.1)
             }
         }
 
         const finish = (win) => {
+            resetToast() // over-mode never advances gs.tick — no lingering line
             setEnd({ win, why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score })
             if (win) {
                 const best = JSON.parse(localStorage.getItem('simcitymin.best') || '{}')
@@ -183,7 +198,7 @@ const SimCityMinGame = () => {
 
         const tickDemo = () => {
             const run = demoRun(demoSc)
-            if (gs.end || demoAt >= run.length) { demoSc = (demoSc + 1) % SCEN.length; gs = newCity(demoSc); demoAt = 0; shakeUntil = 0 }
+            if (gs.end || demoAt >= run.length) { demoSc = (demoSc + 1) % SCEN.length; gs = newCity(demoSc); demoAt = 0; shakeUntil = 0; resetToast() }
             doSim(run[demoAt++])
         }
 
@@ -260,10 +275,43 @@ const SimCityMinGame = () => {
             // #5585: one turf tone. The old 3-tone hashNoise base broke the
             // field into same-tone squares that read as camo at tile scale;
             // ART #3's texture lives in the seeded grain below, not in blocks.
+            // A scar keeps the same one-tone base but reads as torn earth:
+            // #6238 — rubble speckles in two packed-earth tones, one broken
+            // block, a charred smear and a torn diagonal seam. Same register
+            // as the grass grain (#3887): 1-3px era rects, seeded, no motion.
             ctx.fillStyle = c.scar > 0 ? '#2a2620' : '#1f3e20'
             ctx.fillRect(px, py, TILE, TILE)
-            if (c.scar > 0) { ctx.fillStyle = '#4a4034'; ctx.fillRect(px + 6, py + TILE - 8, 3, 4); ctx.fillRect(px + 16, py + TILE - 6, 2, 3) }
-            else {
+            if (c.scar > 0) {
+                // rubble: packed-earth speckles, no two scars twin
+                ctx.fillStyle = '#4a4034'
+                for (let k = 0; k < 4; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 90 + k) % 22), py + 1 + (tileRand(x, y, 95 + k) % 22), 2 + (tileRand(x, y, 100 + k) % 2), 2)
+                ctx.fillStyle = '#5a4e40'
+                ctx.fillRect(px + 2 + (tileRand(x, y, 96) % 13), py + 3 + (tileRand(x, y, 97) % 11), 3, 2)
+                // one broken block: face, darker under-edge
+                ctx.fillStyle = '#4a4034'
+                const bx = px + 2 + (tileRand(x, y, 101) % 16), by = py + 2 + (tileRand(x, y, 102) % 15)
+                ctx.fillRect(bx, by, 5, 4)
+                ctx.fillStyle = '#1a1712'
+                ctx.fillRect(bx, by + 3, 5, 1)
+                // charred smear: the ground burned a coal seam into itself —
+                // charcoal only, never ember red (fire's own language)
+                ctx.fillStyle = '#16120d'
+                ctx.fillRect(px + 2 + (tileRand(x, y, 103) % 17), py + 1 + (tileRand(x, y, 104) % 9), 3, 2)
+                ctx.fillRect(px + 3 + (tileRand(x, y, 105) % 13), py + 4 + (tileRand(x, y, 106) % 10), 2, 2)
+                // torn seam: a jagged crack stepping across the tile, pale
+                // rim on the light side — the ground split, not just dirt
+                const sx = px + 1 + (tileRand(x, y, 107) % 3)
+                const sy = py + 3 + (tileRand(x, y, 108) % 5)
+                ctx.fillStyle = '#0f0d09'
+                ctx.fillRect(sx, sy, 2, 2)
+                ctx.fillRect(sx + 3, sy + 3, 2, 2)
+                ctx.fillRect(sx + 6, sy + 5, 2, 2)
+                ctx.fillRect(sx + 9, sy + 6, 2, 2)
+                ctx.fillStyle = '#3d3327'
+                ctx.fillRect(sx, sy + 2, 2, 1)
+                ctx.fillRect(sx + 3, sy + 5, 2, 1)
+                ctx.fillRect(sx + 6, sy + 7, 2, 1)
+            } else {
                 // #3887 ground grain: seeded speckles in two adjacent greens so
                 // the field reads as turf, not a spreadsheet (docs/ART.md #3).
                 // Within the RETRO bar — 2 px dots, era palette, zero motion.
@@ -644,8 +692,7 @@ const SimCityMinGame = () => {
             if (h.year) h.year.textContent = `Y${gs.year}/${S.deadline}`
             if (h.jobs) h.jobs.textContent = `J ${gs.jobs}`
             if (h.tax) h.tax.textContent = `tax ${gs.tax}%`
-            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = toast > 0 ? '1' : '0' }
-            if (toast > 0 && !pausedRef.current) toast--
+            if (h.toast) { h.toast.textContent = toastMsg; h.toast.style.opacity = (toastMsg && (gs.tick - toastAt) < TOAST_TICKS) ? '1' : '0' }
         }
 
         const frame = (ts) => {
@@ -663,11 +710,11 @@ const SimCityMinGame = () => {
 
         const startPlay = (sc = 0) => {
             gs = newCity(sc)
-            evLog.length = 0; parts = []; shakeUntil = 0
+            evLog.length = 0; parts = []; shakeUntil = 0; resetToast()
             toolIdx = 0; taxDirty = null
             watchingRef.current = false; setWatching(false); watchRun = null; watchAt = 0 // #1637 a new city starts in your hands
             setMode('play')
-            say(SCEN[sc].blurb.toUpperCase())
+            say(SCEN[sc].blurb.toUpperCase(), 10) // a fresh city does not inherit the last city's toast
             audioController.playSweep(330, 660, 0.2, 'square', 0.07)
         }
 
@@ -718,8 +765,8 @@ const SimCityMinGame = () => {
                     if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1654
                     else {
                         const seat = seatWatch()   // #1637 batch 7: witness-state swap, or the honest decline
-                        if (seat) { gs = seat.city; watchRun = seat.run; watchAt = seat.at; shakeUntil = 0; watchingRef.current = true; setWatching(true); playWatchStart(); say('THE PLANNER RUNS THE CITY') } // #1654
-                        else say('ONLY A CITY THAT MATCHES THE PROVEN PLAN CAN WATCH') // #1654 the decline names the rule
+                        if (seat) { gs = seat.city; watchRun = seat.run; watchAt = seat.at; shakeUntil = 0; watchingRef.current = true; setWatching(true); playWatchStart(); resetToast(); say('THE PLANNER RUNS THE CITY') } // #1654
+                        else { resetToast(); say('ONLY A CITY THAT MATCHES THE PROVEN PLAN CAN WATCH') } // #1654 the decline names the rule
                     }
                 }
                 return
@@ -768,6 +815,9 @@ const SimCityMinGame = () => {
         if (import.meta.env.DEV) {
             window.__scTest = {
                 watchSfx: watchSfxLog, // #1654 the shared handoff blip log
+                // #6238: the toast slot, read by the browser drive — msg, the
+                // tick it fired, and whether it is on screen right now.
+                toast: () => ({ msg: toastMsg, at: toastAt, ticks: gs.tick - toastAt, shown: !!(toastMsg && (gs.tick - toastAt) < TOAST_TICKS) }),
                 probe: () => ({
                     screen: screenRef.current, tick: gs.tick, year: gs.year, pop: gs.pop, jobs: gs.jobs,
                     funds: gs.funds, tax: gs.tax, score: gs.score, end: gs.end, why: gs.endWhy,
@@ -807,7 +857,7 @@ const SimCityMinGame = () => {
                     // the inbox keeps only events the restored city has lived
                     // through — stamps are monotonic, so this is cap-safe
                     while (evLog.length && evLog[evLog.length - 1].tick > gs.tick) evLog.pop()
-                    taxDirty = null; parts = []
+                    taxDirty = null; parts = []; resetToast()
                     watchRun = null; watchAt = 0 // a restore hands the city back to you
                     watchingRef.current = false; setWatching(false)
                     if (gs.end) {
