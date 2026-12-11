@@ -103,6 +103,7 @@
     "auroracheck": "node scripts/auroracheck.mjs",
     "citywalkcheck": "node scripts/citywalkcheck.mjs",
     "citysketchqwen4check": "node scripts/citysketchqwen4check.mjs",
+    "inkwaterqwen4check": "node scripts/inkwaterqwen4check.mjs",
     "citysketchwebglcheck": "node scripts/citysketchwebglcheck.mjs",
     "xmas-firecheck": "node scripts/xmas-firecheck.mjs",
     "snowviaductcheck": "node scripts/snowviaductcheck.mjs",

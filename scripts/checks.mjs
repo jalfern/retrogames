@@ -233,6 +233,9 @@ export const MANUAL_CHECKS = [
   "scripts/horsecheck.mjs",
   "scripts/horsegeminicheck.mjs",
   "scripts/horsegeminihdcheck.mjs",
+  // INK IN WATER (Qwen4, #6174) — browser-driven demo gate (needs the dev
+  // server); advisory from the lane: npm run inkwaterqwen4check.
+  "scripts/inkwaterqwen4check.mjs",
   "scripts/invaderscheck.mjs",
   "scripts/ironringcheck.mjs",
   "scripts/juicecheck.mjs",

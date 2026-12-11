@@ -824,3 +824,34 @@ indigo with star pinpoints, upper wall dark, flame region warm, rug band amber;
 stoke spawns embers and a pulse; setLight moves the target and the light glides
 toward it).
 Credits card `assist: 'solo'`.
+
+## inkwater-qwen4.html engine notes (#6174 — INK IN WATER, Qwen4 model trial)
+
+Drops of ink fall from a glass dropper into a tank of water and curl into
+plumes — a real fluid simulation, the Qwen4 half of the two-build model trial
+Jon ran (#6174 here; the Inkling build is #6170 — the two never see each
+other's code). Engine: a Stam-style stable-fluids solver on a 104×168
+interior grid (72×116 under `?lite=1`) — semi-Lagrangian advection, Jacobi
+pressure projection (20 iterations), vorticity confinement (VORT 0.10; above
+~0.2 it shreds the sumi core into purple filaments), and dye that sinks under
+its own weight (SINK 6.0) with a faint ambient current (BUOY_DRIFT) so the
+water never dies. The dropper cycles on its own: a forming/squeeze/release
+animation, a teardrop that falls, an impact that injects dye at the waterline
+and rings surface ripples. Rendering is raw Canvas 2D: the dye field is
+composite as sumi-black core over an indigo heart on depth-tinted water, on a
+dark studio set — key-light shaft with dust motes, film grain, vignette, table
+caustics, tank reflection. Audio is synthesized (plop on impact, filtered
+noise while stirring; M mutes; unlocked on the first gesture).
+Interaction: tap the water = a wisp of ink answers at the finger, drag = stir
+the plumes, tap elsewhere = release a drop from the dropper, M = mute.
+`window.__inkwaterTest` exposes ready, frames, t, drops, drop(x), stir,
+inkStats (coverage/meanDye/centroidY), muted, mute, reset. Verified by
+`npm run inkwaterqwen4check` (demo law — self-contained, credits.js +
+feedback.js, index card + DEMO_INDEX entry, honest QWEN4 credit, not
+registered in games.js; boot + rAF; the dropper cycles unattended and
+drop(x) raises coverage; plumes sink — centroidY climbs; stir moves the dye
+far beyond ambient drift by differential canvas pixel diff; reset empties the
+tank; phone 390×844 touchscreen tap injects ink; zero page errors on both
+viewports).
+Credits card `assist: 'solo'`, builder tag QWEN4 (model trial — the card names
+the real model, `Qwen4 35B-A3B oQ4e (MTP)` via opencode).
