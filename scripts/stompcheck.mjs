@@ -590,7 +590,7 @@ if (process.argv.includes('--mutate')) {
         ['shells fly through concrete', SIMF, 'if (cover >= 0 && cover !== b.inB) {', 'if (false) {'],
         ['the crowd runs into the monster\'s mouth', SIMF, 'const dir = Math.sign(c.x - p.x) || 1', 'const dir = Math.sign(p.x - c.x) || 1'],
         ['the blimp drops you at half health', SIMF, 'p.hp = HP_MAX\n            p.invuln = RESPAWN_T', 'p.hp = 50\n            p.invuln = RESPAWN_T'],
-        ['the blimp rescue stays at a fixed corner', SIMF, 'const d = Math.sign(p.humanX - p.blimp.x) || 1', 'const d = Math.sign(160 - p.blimp.x) || 1'],
+        ['the blimp rescue stays at a fixed corner', SIMF, 'const d = Math.sign(p.humanX - p.blimp.x) || 1\n        p.blimp.x += d * 265 / 60\n        if (Math.abs(p.blimp.x - p.humanX) < 14) { p.revertPhase = \'descend\'; p.revertT = 0 }', 'const d = Math.sign(160 - p.blimp.x) || 1\n        p.blimp.x += d * 265 / 60\n        if (Math.abs(p.blimp.x - 160) < 14) { p.revertPhase = \'descend\'; p.revertT = 0 }'],
         ['attract copy wraps the pane', MF, '    \'FALL AND THE NEWS BLIMP HAULS YOU BACK\',\n', '    \'FALL FLAT ON THE BOULEVARD AND THE NEWS CREW FILMS IT ALL AND HAULS YOUR HUMAN HALF BACK TO THE DAWN\',\n'],
         ['a harness leak lands in a visible line', MF, '    \'EAT THE TRAFFIC TO HEAL\',\n', '    \'stompcheck.mjs audits the loot table rolls\',\n'],
         ['the demo stops dimming', JX, 'bg-black/55', 'bg-black/0'],
