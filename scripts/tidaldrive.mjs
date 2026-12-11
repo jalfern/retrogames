@@ -254,6 +254,112 @@ try {
         ok('champion screen → any key returns to the attract', back === 'attract', `screen=${back}`)
     }
 
+    // #6168 slice 3 — the WR64 championship pause menu + the record law, in
+    // two fresh seasons. A: race 1 settles normally (first crossings RECORD,
+    // the sheet carries BEST), then the menu opens on the pause sheet and
+    // QUITs the season. B: RETIRE mid-race 1 (the round settles at zero),
+    // then START FROM BEGINNING (same seed, race 1, table cleared), then
+    // QUIT. Every pick rides REAL keys: Slash opens, ▲▼ walks the cursor,
+    // Space picks — the menu is the WR64 pause sheet, keyboard first.
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(300)
+        await page.evaluate(() => window.__tidalTest.setPlayMode('series'))
+        await page.keyboard.press('Space')
+        await wait(600)
+        const mstA = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('menu leg A: a fresh season starts for the pause menu', !!mstA && mstA.settled === 0,
+            JSON.stringify(mstA && { settled: mstA.settled }))
+        // race 1: the contract autopilot drives to the FIELD settle — all
+        // three cross, and a first crossing IS the record (best starts at ∞)
+        await page.evaluate(() => {
+            for (let i = 0; i < 60 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.autoDrive(2000)
+        })
+        const recSheet = await page.evaluate(() => ({ text: document.body.textContent, st: window.__tidalTest.seriesState() }))
+        const heroBest = recSheet.st && recSheet.st.standings.find((r) => r.id === 0)
+        ok('first crossings RECORD and the sheet carries the BEST column',
+            recSheet.text.includes('RECORD') && recSheet.text.includes('BEST') && !!heroBest && heroBest.best !== null,
+            `heroBest=${heroBest && heroBest.best}`)
+        // NEXT RACE, then the real pause key: the championship menu rides it
+        await page.keyboard.press('Space')
+        await wait(600)
+        await page.keyboard.press('Slash')
+        await wait(400)
+        const menu = await page.evaluate(() => {
+            const m = document.querySelector('[data-season-menu]')
+            return m ? [...m.querySelectorAll('[data-season-action]')].map((b) => b.getAttribute('data-season-action')) : null
+        })
+        ok('Slash pauses into the championship menu (real key), in WR64 order',
+            !!menu && menu.join('|') === 'CONTINUE|RETIRE|START FROM BEGINNING|QUIT THE GAME', JSON.stringify(menu))
+        const t1 = await page.evaluate(() => window.__tidalTest.probe().tick)
+        await wait(600)
+        const t2 = await page.evaluate(() => window.__tidalTest.probe().tick)
+        ok('the pause menu freezes the bay', t1 === t2, `${t1}→${t2}`)
+        // CONTINUE: the cursor starts on it; Space resumes, the season rides on
+        await page.keyboard.press('Space')
+        await wait(400)
+        const cont = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, menu: !!document.querySelector('[data-season-menu]'), st: window.__tidalTest.seriesState() }))
+        ok('CONTINUE resumes the race, the season rides on',
+            cont.screen === 'play' && !cont.menu && !!cont.st && cont.st.settled === 1,
+            JSON.stringify(cont.st && { settled: cont.st.settled }))
+        // QUIT THE GAME: ▼▼▼ + Space — the season leaves for the bay
+        await page.keyboard.press('Slash')
+        await wait(300)
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Space')
+        await wait(600)
+        const quitA = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, st: window.__tidalTest.seriesState() }))
+        ok('QUIT THE GAME ends the season and returns to the bay',
+            quitA.screen === 'attract' && quitA.st === null, JSON.stringify(quitA))
+
+        // ---- season B: the retire law ----
+        await page.evaluate(() => window.__tidalTest.setPlayMode('series'))
+        await page.keyboard.press('Space')
+        await wait(600)
+        const seedB = await page.evaluate(() => window.__tidalTest.probe().seed)
+        // mid-race RETIRE: ▼ + Space — WR64 abandons the round: it settles
+        // now, the hero is paid ZERO, the field that raced keeps its pay.
+        // (Race 1 keeps THE CUT out of the picture — one settled race only.)
+        await page.keyboard.press('Slash')
+        await wait(300)
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Space')
+        await wait(600)
+        const ret = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, text: document.body.textContent, st: window.__tidalTest.seriesState() }))
+        const retHero = ret.st && ret.st.standings.find((r) => r.id === 0)
+        ok('RETIRE settles the round now: hero RETIRED at zero, sheet says so',
+            ret.screen === 'over' && !!retHero && retHero.pts === 0 && retHero.best === null
+                && ret.text.includes('RETIRED') && ret.text.includes('ZERO POINTS THIS ROUND'),
+            JSON.stringify(retHero))
+        ok('RETIRE still pays the field that raced (7 + 4 = 11)',
+            !!ret.st && ret.st.standings.reduce((a, r) => a + r.pts, 0) === 11,
+            `total=${ret.st && ret.st.standings.reduce((a, r) => a + r.pts, 0)}`)
+        // NEXT RACE, then START FROM BEGINNING: the same GP again — same
+        // schedule seed, race 1, the carried table cleared.
+        await page.keyboard.press('Space')
+        await wait(600)
+        await page.keyboard.press('Slash')
+        await wait(300)
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Space')
+        await wait(600)
+        const rest = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, seed: window.__tidalTest.probe().seed, st: window.__tidalTest.seriesState() }))
+        ok('START FROM BEGINNING restarts the GP: same seed, race 1, table cleared',
+            !!rest.st && rest.screen === 'play' && rest.st.settled === 0 && rest.st.race === 0
+                && rest.st.standings.length === 0 && rest.st.schedule[0].seed === seedB && rest.seed === seedB,
+            JSON.stringify(rest.st && { settled: rest.st.settled, standings: rest.st.standings.length, seed: rest.st.schedule[0].seed }))
+        // and the menu still walks after a restart — QUIT out
+        await page.keyboard.press('Slash')
+        await wait(300)
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('Space')
+        await wait(600)
+        const quitB = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, st: window.__tidalTest.seriesState() }))
+        ok('QUIT THE GAME after a restart — the bay takes the season back',
+            quitB.screen === 'attract' && quitB.st === null, JSON.stringify(quitB))
+    }
+
     ok('zero page errors end-to-end', errors.length === 0, errors.join(';'))
 
     // #3365 phone chrome clearance — the centre bay/gate banner must stay on
