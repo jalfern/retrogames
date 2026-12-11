@@ -357,6 +357,28 @@ const SPR = has ? {
     }),
 } : {}
 
+// #6304 mercy shield: the invuln ghost used to stroke a cyan marquee rectangle
+// around the hull — the only vector shape in a pixel game, and on the attract
+// card it read as a selection artifact. The shield is now the hull itself:
+// pre-rendered cyan-tinted variants that blink in on ghost frames, so the mercy
+// state reads as a shielded hull (never a dropped sprite, #2818) in the
+// sprite's own pixel language.
+if (has) {
+    const shieldTint = (src) => {
+        const c = document.createElement('canvas')
+        c.width = src.width
+        c.height = src.height
+        const g = c.getContext('2d')
+        g.drawImage(src, 0, 0)
+        g.globalCompositeOperation = 'source-atop'
+        g.fillStyle = 'rgba(120,224,255,0.55)'
+        g.fillRect(0, 0, c.width, c.height)
+        return c
+    }
+    SPR.shipShield = SPR.ship.map(shieldTint)
+    SPR.wingShield = SPR.wingShip.map(shieldTint)
+}
+
 // ----------------------------------------------------------- background ----
 function mulberry(seed) {
     let a = seed >>> 0
@@ -475,35 +497,24 @@ export function drawBackground(ctx, camX, tick) {
 export function drawShip(ctx, ship, camX) {
     if (ship.dead) return
     // mercy state reads as a SHIELD, not as a missing ship (#2818: full-invisible
-    // flicker frames over a bright starfield looked like a dropped sprite)
+    // flicker frames over a bright starfield looked like a dropped sprite).
+    // #6304: the shield is the hull's own cyan tint blinking on the ghost frames —
+    // the old strokeRect marquee read as a selection artifact on the attract card.
     const ghost = ship.inv > 0 && (ship.inv >> 2) % 2 === 0
-    if (ghost) ctx.globalAlpha = 0.38
     const f = (ship.anim >> 2) % 2
     const sx = Math.round(ship.x - camX) - 13, sy = Math.round(ship.y) - 8
-    ctx.drawImage(SPR.ship[f], sx, sy)
-    if (ghost) {
-        ctx.globalAlpha = 1
-        ctx.strokeStyle = 'rgba(55,208,255,0.55)'
-        ctx.lineWidth = 1
-        ctx.strokeRect(sx - 1.5, sy - 1.5, 29, 19)
-    }
+    ctx.drawImage(ghost ? SPR.shipShield[f] : SPR.ship[f], sx, sy)
 }
 
 // seat two (S4): same silhouette in the 2P blue livery; a human at the seat
 // gets a thin cyan halo so the takeover reads at a glance
 export function drawShipWing(ctx, w, camX) {
     if (!w || w.dead || w.out) return
+    // #6304: same shield-as-hull treatment as seat one (see drawShip)
     const ghost = w.inv > 0 && (w.inv >> 2) % 2 === 0
-    if (ghost) ctx.globalAlpha = 0.38
     const f = (w.anim >> 2) % 2
     const sx = Math.round(w.x - camX) - 13, sy = Math.round(w.y) - 8
-    ctx.drawImage(SPR.wingShip[f], sx, sy)
-    if (ghost) {
-        ctx.globalAlpha = 1
-        ctx.strokeStyle = 'rgba(55,208,255,0.55)'
-        ctx.lineWidth = 1
-        ctx.strokeRect(sx - 1.5, sy - 1.5, 29, 19)
-    }
+    ctx.drawImage(ghost ? SPR.wingShield[f] : SPR.wingShip[f], sx, sy)
     if (w.human) {
         ctx.strokeStyle = 'rgba(138,224,255,0.35)'
         ctx.lineWidth = 1
