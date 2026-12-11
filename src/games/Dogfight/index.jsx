@@ -374,11 +374,49 @@ const groundTex = () => texFrom(1024, 1024, (x, w) => {
     road([[90, 180], [260, 60], [430, 90]])
 })
 
-const cloudTex = () => texFrom(128, 128, (x, w) => {
-    const g = x.createRadialGradient(w / 2, w / 2, 6, w / 2, w / 2, w / 2)
-    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.7, 'rgba(246,248,255,0.35)')
-    g.addColorStop(1, 'rgba(246,248,255,0)')
-    x.fillStyle = g; x.fillRect(0, 0, w, w)
+// Cumulus skin (docs/ART.md MODERN: texture, not flat fills — the old single
+// radial blob stretched to 0.42 read as a grey smear in both attract and play).
+// A row of radial-gradient lobes over a flat shadowed deck; 'source-atop'
+// tints underside shade and the sun-lit crown only where cloud already is,
+// 'destination-out' cuts the flat base and softens the canvas edges so the
+// stretched sprite never shows a seam. seed 0 = towering cumulus, 1 = stratus.
+const cloudTex = (seed) => texFrom(256, 128, (x, w, h) => {
+    const stratus = seed === 1
+    const base = h * (stratus ? 0.62 : 0.74)
+    const lobes = stratus ? 5 : 7
+    for (let i = 0; i < lobes; i++) {
+        const t = (i + 0.5) / lobes
+        const cx = w * (0.08 + 0.84 * t + (groundRand(i, seed + 3) - 0.5) * 0.06)
+        const bell = Math.sin(Math.PI * t) ** (stratus ? 0.6 : 1.1)
+        const r = h * (stratus ? 0.3 : 0.24) * (0.45 + bell) * (0.75 + groundRand(i, seed + 5) * 0.5)
+        const cy = base - r * (stratus ? 0.35 : 0.62)
+        const g = x.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
+        g.addColorStop(0, 'rgba(255,255,255,0.95)')
+        g.addColorStop(0.62, 'rgba(247,250,255,0.6)')
+        g.addColorStop(1, 'rgba(247,250,255,0)')
+        x.fillStyle = g
+        x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill()
+    }
+    x.globalCompositeOperation = 'source-atop'
+    let g = x.createLinearGradient(0, base - h * 0.34, 0, base)
+    g.addColorStop(0, 'rgba(96,110,132,0)')
+    g.addColorStop(1, 'rgba(96,110,132,0.5)')
+    x.fillStyle = g; x.fillRect(0, 0, w, base)
+    g = x.createLinearGradient(0, 0, 0, base - h * 0.3)
+    g.addColorStop(0, 'rgba(255,247,222,0.55)')
+    g.addColorStop(1, 'rgba(255,247,222,0)')
+    x.fillStyle = g; x.fillRect(0, 0, w, base - h * 0.3)
+    x.globalCompositeOperation = 'destination-out'
+    const fade = (x0, x1) => {
+        const gg = x.createLinearGradient(x0, 0, x1, 0)
+        gg.addColorStop(0, 'rgba(0,0,0,1)'); gg.addColorStop(1, 'rgba(0,0,0,0)')
+        x.fillStyle = gg; x.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), h)
+    }
+    g = x.createLinearGradient(0, base - h * 0.06, 0, h)
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)')
+    x.fillStyle = g; x.fillRect(0, base - h * 0.06, w, h)
+    fade(0, w * 0.1); fade(w, w * 0.9)
+    x.globalCompositeOperation = 'source-over'
 })
 
 const sparkTex = () => texFrom(32, 32, (x, w) => {
@@ -707,14 +745,19 @@ const DogfightGame = () => {
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
 
-        const cTex = keep(cloudTex())
-        const clouds = []
+        // Two cumulus skins, per-cloud tilt/opacity/scale: a sky of identical
+        // stretched blobs reads as wallpaper (the smear this replaces).
+        const cTexs = [keep(cloudTex(0)), keep(cloudTex(1))]
         for (let i = 0; i < (LITE ? 14 : 30); i++) {
-            const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cTex, transparent: true, opacity: 0.8, depthWrite: false }))
+            const s = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: cTexs[i % 2], transparent: true,
+                opacity: 0.62 + groundRand(i, 99) * 0.28, depthWrite: false,
+            }))
+            s.material.rotation = (groundRand(i, 97) - 0.5) * 0.16
             const sc = 120 + ((i * 71) % 160)
-            s.scale.set(sc, sc * 0.42, 1)
+            s.scale.set(sc, sc * (i % 2 ? 0.38 : 0.5), 1)
             s.position.set(((i * 379) % 1500) - 750, 160 + ((i * 53) % 260), ((i * 227) % 1500) - 750)
-            scene.add(s); clouds.push(s)
+            scene.add(s)
         }
 
         const scout = buildBiplane(0, keep)
