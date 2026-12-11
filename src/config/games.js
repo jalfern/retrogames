@@ -1110,6 +1110,10 @@ export const GAMES = [
         component: BubbleBobbleGame,
         label: 'BUBBLE BOBBLE',
         theme: 'dark',
+        // #6298 — the cave paints its own 1UP/HI/counter strip at the canvas top
+        // (index.jsx HUD block): declare the band so the fixed pills recede
+        // (#4715) instead of sitting on the counter row.
+        topHud: true,
         description: 'Taito\'s 1986 cave clear-out, rebuilt honest: blow a bubble, and any enemy that wanders into it is TRAPPED — the bubble floats up with its passenger; touch it to pop and the catch pays by CHAIN (100, 200, 300... the consecutive pops climb the classic pay table) and drops fruit. Leave a trap too long and the enemy bursts out ANGRY and the chain resets. Max-size bubbles block your own walk, platforms are one-way (jump up through, drop down with DOWN), ladders run from floor to ceiling. Every 7th bubble carries a letter — E,X,T,E,N,D spells EXTEND for a 1UP. Chain four-plus for transforms: red breathes fire, cyan doubles bubbles, green speeds you up, pink throws long. Chain nine drops LIGHTNING, which zaps the whole screen — even Baron von Blubba, the bat who arrives when a level runs long and rides you down until the lightning. Water in ten of the themes turns walkers into snails. Every 20th cave holds a boss who needs three direct hits; the door opens when the roster is empty. One screen per cave, one hundred caves; solo, with CPU partner Bob, or two players on one keyboard.',
         controls: ['Arrows / the pad: move — UP jumps and climbs ladders, DOWN drops through a platform', 'SPACE / B / A: blow a bubble — walk into a trapped bubble to pop it', 'Chain pops in one cave to climb the pay table; 4+ chains drop power-ups, 9+ drops lightning', 'Collect E-X-T-E-N-D for an extra life; the door opens when every enemy is down', 'At start: 1 solo · 2 solo + CPU Bob · 3 two players (P2: WASD + F)', 'Linger too long and von Blubba comes — only lightning moves him · ? pauses', WATCH_HELP],
     },

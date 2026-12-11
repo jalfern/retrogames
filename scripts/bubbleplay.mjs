@@ -54,6 +54,10 @@ try {
     await page.keyboard.press('Space')
     const b = await settle((p) => p.screen === 'play')
     r.check(b.screen === 'play', 'SPACE starts the game', b.screen)
+    // #6298 — the canvas top strip is the game's own HUD (#4715): the fixed
+    // corner pills must recede or they sit on the 1UP / "N left" rows.
+    const recede = await page.evaluate(() => document.querySelectorAll('[data-recede="1"]').length)
+    r.check(recede >= 2, 'chrome pills recede off the canvas HUD (topHud declared)', `recede=${recede}`)
 
     await page.keyboard.down('ArrowRight')
     const w0 = await probe()
