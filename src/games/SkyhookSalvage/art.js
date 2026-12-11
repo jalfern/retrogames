@@ -459,9 +459,12 @@ export function buildRig(rig, rustTex) {
         group.add(lamp)
     }
 
-    // crown beacon — red, blinking on the derrick top
+    // crown beacon — blinking on the derrick top. Slice 5: it wears the rig's
+    // TIER colour (red → amber → green → blue) — rebuildRigs on delivery makes
+    // the upgrade visible on the steel.
+    const TIER_BEACON = [0xff3b30, 0xffb340, 0x9dffb0, 0x7fd7ff]
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xff3b30 }))
+        new THREE.MeshBasicMaterial({ color: TIER_BEACON[Math.min((rig.tier || 1) - 1, TIER_BEACON.length - 1)] }))
     beacon.position.set(-5, D + dH + 0.5, -5)
     group.add(beacon)
 
