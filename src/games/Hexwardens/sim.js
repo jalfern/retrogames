@@ -227,6 +227,11 @@ export function makeGame(seed) {
     let id = 0
     pDep.forEach((p, i) => units.push(mkUnit(id++, 0, squadRoster[i], p.c, p.r)))
     eDep.forEach((p, i) => units.push(mkUnit(id++, 1, armyRoster[i], p.c, p.r)))
+    // rung 4 — freight doctrine: the shrine's exit rides the CART as a unit
+    // property. The brain reads UNITS, never mission names: a unit carrying a
+    // goal hauls to it. makeGame is the data layer that wires mission→unit,
+    // exactly as rung 3 wired armies→units.
+    if (mission.exit) for (const u of units) if (u.cls === 'cart') u.goal = { c: mission.exit.c, r: mission.exit.r }
 
     const gs = {
         seed, tick: 0, turn: 1, phase: 'player', end: null, score: 0,
@@ -476,6 +481,47 @@ function objectivesLost(gs) {
 const TARGET_VALUE = { skirmisher: 6, vigil: 4, brute: 2, fighter: 0, lancer: 0, warden: 0, general: 0 }
 const COUNTER_W = 5        // score weight of a strike's expected counter damage
 const THREAT_W = 4         // score weight of a move tile's incoming threat
+const SCREEN_W = 6         // score weight of a move tile that screens the freight
+
+// ---------------------------------------------------- freight doctrine ------
+// Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
+// hauls AND screens. Two laws, both reading UNITS only — never mission names.
+//
+// HAUL: makeGame stamps the shrine's exit onto the cart as `u.goal` (the data
+// layer wires mission→unit, exactly as rung 3 wired armies→units). A unit
+// carrying a goal hauls to it, ahead of seen foes, memory and probe.
+//
+// SCREEN: symmetry with the general's bodyguard. A foe within 2 of OUR cart
+// is an intruder — fog-honest, because the cart's sight is 2, so anything
+// that close is always seen by the cart's side. It gets the same +20 guard
+// bonus in strikeScore and becomes the intercept move target; and any tile
+// that stands between a SEEN foe and the cart scores SCREEN_W, so the guard
+// forms a lane even before the foe is next to the freight.
+export function ownFreight(gs, u) {
+    if (u.cls === 'cart') return null
+    return gs.units.find((x) => x.side === u.side && x.cls === 'cart' && x.alive) || null
+}
+export function freightIntruder(gs, u) {
+    const cart = ownFreight(gs, u)
+    if (!cart) return null
+    return gs.units.find((f) => f.alive && f.side !== u.side
+        && hexDist(f.c, f.r, cart.c, cart.r) <= 2) || null
+}
+// Does tile (c,r) screen the cart — nearer the cart than a SEEN foe and on
+// the lane between them? Exported: hexwardenscheck pins the geometry.
+export function screensFreight(gs, u, c, r) {
+    const cart = ownFreight(gs, u)
+    if (!cart) return false
+    const dc = hexDist(c, r, cart.c, cart.r)
+    for (const f of gs.units) {
+        if (!f.alive || f.side === u.side) continue
+        if (!visibleTo(gs, u.side, f.c, f.r)) continue
+        const df = hexDist(f.c, f.r, cart.c, cart.r)
+        if (dc >= df) continue
+        if (hexDist(f.c, f.r, c, r) + dc <= df + 1) return true
+    }
+    return false
+}
 
 // The worst damage `u` would take standing on each landable tile, from the
 // enemy's NEXT-TURN reach: every enemy unit's Dijkstra landing tiles (plus
@@ -518,10 +564,11 @@ function counterAgainst(gs, u, k, f) {
 
 // ONE scoring law for every strike option the brain weighs: damage ×10, the
 // kill +80, target value, the wounded +3×missing hp, counter risk −5×expected
-// counter, the general prize +25 on both sides, the bodyguard +20. Returns
-// null when the hold-fire floor refuses the trade — the counter would kill u
-// and this strike would not kill f — and the unit repositions instead.
-function strikeScore(gs, u, k, f, intruder) {
+// counter, the general prize +25 on both sides, the bodyguard +20 (general's
+// intruder OR the freight's intruder — `guard`). Returns null when the
+// hold-fire floor refuses the trade — the counter would kill u and this
+// strike would not kill f — and the unit repositions instead.
+function strikeScore(gs, u, k, f, guard) {
     const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
         - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
     const counter = counterAgainst(gs, u, k, f)
@@ -531,7 +578,7 @@ function strikeScore(gs, u, k, f, intruder) {
     s += TARGET_VALUE[f.cls] ?? 0
     s += (f.maxHp - f.hp) * 3
     s -= counter * COUNTER_W
-    if (f === intruder) s += 20
+    if (f === guard) s += 20
     return { s, dmg, counter, killed: f.hp <= dmg }
 }
 
@@ -548,6 +595,10 @@ export function cpuActUnit(gs, u) {
     const intruder = ownGen && u.cls !== 'general'
         ? foes.find((f) => hexDist(f.c, f.r, ownGen.c, ownGen.r) <= 2) || null
         : null
+    // freight doctrine (rung 4): the cart's intruder gets the same guard
+    // bonus. Side 1 fields no cart, so this law lives on the escort side.
+    const fintruder = freightIntruder(gs, u)
+    const guard = intruder || fintruder
     let best = null
     for (const k of land) {
         const c = k % COLS, r = (k / COLS) | 0
@@ -555,7 +606,7 @@ export function cpuActUnit(gs, u) {
             const [lo, hi] = CLASSES[u.cls].rng
             const d = hexDist(c, r, f.c, f.r)
             if (d < lo || d > hi) continue
-            const sc = strikeScore(gs, u, k, f, intruder)
+            const sc = strikeScore(gs, u, k, f, guard)
             if (!sc) continue                                  // hold-fire floor: refused
             const s = sc.s + gs.rng() * 0.5                    // seeded tie-break
             if (!best || s > best.s) best = { k, c, r, f, s, dmg: sc.dmg, counter: sc.counter }
@@ -586,9 +637,16 @@ export function cpuActUnit(gs, u) {
     // no strike available — move
     const seen = foes.filter((f) => visibleTo(gs, u.side, f.c, f.r))
     let target = null
-    if (intruder) {
+    if (u.goal) {
+        // HAUL: the freight's destination outranks everything — the cart
+        // cannot fight, so its only job is to move the cargo.
+        target = { c: u.goal.c, r: u.goal.r, kind: 'haul' }
+    } else if (intruder) {
         // bodyguard first: the intercept IS the objective, seen or not
         target = { c: intruder.c, r: intruder.r, kind: 'intercept' }
+    } else if (fintruder) {
+        // freight screen: a foe at the cart — close it down, seen or not
+        target = { c: fintruder.c, r: fintruder.r, kind: 'screen' }
     } else if (seen.length) {
         seen.sort((a, b) => hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r))
         target = { c: seen[0].c, r: seen[0].r, kind: 'seen' }
@@ -621,7 +679,8 @@ export function cpuActUnit(gs, u) {
         }
     }
     // step toward the target: best landable tile minimises distance, then
-    // elevation, then cover, then sheds threat weight, seeded tie-break.
+    // elevation, then cover, then sheds threat weight, plus SCREEN_W for a
+    // tile that screens the freight, seeded tie-break.
     // Urgency: near the clock the world must resolve, so threat weight fades
     // (×0.25 past turn MAX_TURNS−12) — measured, the turtle hazard is real.
     const urgency = gs.turn > MAX_TURNS - 12 ? 0.25 : 1
@@ -631,7 +690,9 @@ export function cpuActUnit(gs, u) {
         if (c === u.c && r === u.r) continue
         const d = hexDist(c, r, target.c, target.r)
         const s = -d * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k])
-            - threatAt(k) * THREAT_W * urgency + gs.rng() * 0.5
+            - threatAt(k) * THREAT_W * urgency
+            + (screensFreight(gs, u, c, r) ? SCREEN_W : 0)
+            + gs.rng() * 0.5
         if (!stepBest || s > stepBest.s) stepBest = { k, c, r, s }
     }
     if (stepBest && (stepBest.c !== u.c || stepBest.r !== u.r)) {
@@ -642,7 +703,7 @@ export function cpuActUnit(gs, u) {
         const t2 = targetsFrom(gs, u, u.c, u.r).filter((f) => visibleTo(gs, u.side, f.c, f.r))
         let best2 = null
         for (const f of t2) {
-            const sc = strikeScore(gs, u, key(u.c, u.r), f, intruder)
+            const sc = strikeScore(gs, u, key(u.c, u.r), f, guard)
             if (!sc) continue                                  // hold-fire floor: refused
             const s = sc.s + gs.rng() * 0.5
             if (!best2 || s > best2.s) best2 = { f, s }

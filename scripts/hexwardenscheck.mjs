@@ -6,7 +6,8 @@
 // turn flow · win/loss · rung 3 (mission data, marsh, grove heal, survive,
 // escort) · CPU brain (slice 1: strike/perch/memory; slice 2: threat map,
 // threat-avoid movement, wounded preference, hold-fire floor, bodyguard
-// intercept, general retreat) · self-play termination + determinism.
+// intercept, general retreat) · rung 4 (freight doctrine: haul, screen) ·
+// self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
 // every distance the scenes rely on is re-derived with the sim's OWN hex
@@ -20,6 +21,7 @@ import {
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
+    ownFreight, freightIntruder, screensFreight,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -36,6 +38,7 @@ function scene(spec, { turn = 1, phase = 'cpu', tiles = null, mission = null } =
         id: i, side: u.side, cls: u.cls, c: u.c, r: u.r,
         hp: u.hp ?? CLASSES[u.cls].hp, maxHp: CLASSES[u.cls].hp,
         acted: false, moved: false, alive: true,
+        ...(u.goal && { goal: { ...u.goal } }),
     }))
     gs.phase = phase; gs.end = null; gs.turn = turn; gs.events = []
     gs.mission = mission || MISSIONS[0]
@@ -584,6 +587,163 @@ const strikeReach = (gs, u, c, rr) => {
             (g.c !== 6 || g.r !== 6) && thEnd < thStart,
             `threat ${thStart}→${thEnd}`)
     }
+}
+
+// ------------------------------------------------ rung 4: freight doctrine ---
+{
+    // HAUL — the data layer: makeGame stamps the shrine's exit onto the cart
+    // as a unit property. Seeds 3/4/5 walk ambush/ford/shrine (seed % 3).
+    const gShrine = makeGame(5)
+    const cartS = gShrine.units.find((u) => u.cls === 'cart')
+    const gSlay = makeGame(3), gFord = makeGame(4)
+    r.check('freight: the shrine cart carries the exit as its goal',
+        !!cartS && !!cartS.goal && cartS.goal.c === MISSIONS[2].exit.c && cartS.goal.r === MISSIONS[2].exit.r,
+        JSON.stringify(cartS && cartS.goal))
+    r.check('freight: no goal outside the shrine mission',
+        gSlay.units.every((u) => !u.goal) && gFord.units.every((u) => !u.goal))
+
+    // HAUL A/B — one board, two carts: one carries the goal, one does not.
+    // The foe sits 6 due north (outside the cart's sight 2, so no memory):
+    // the goal-less cart probes north, the goal-carrying cart hauls south.
+    // Distances re-derived with the sim's own hex laws; SKIP loudly on drift.
+    const GOAL = { c: 7, r: 9 }, FOE = { c: 7, r: 0 }
+    const dGoal0 = hexDist(7, 6, GOAL.c, GOAL.r), dFoe0 = hexDist(7, 6, FOE.c, FOE.r)
+    if (dGoal0 !== 3 || dFoe0 !== 6) {
+        r.skip('haul A/B', `geometry drifted: dGoal ${dGoal0}, dFoe ${dFoe0}`)
+    } else {
+        const gsA = scene([
+            { side: 0, cls: 'cart', c: 7, r: 6, goal: { ...GOAL } },
+            { side: 1, cls: 'brute', c: FOE.c, r: FOE.r },
+        ])
+        const gsB = scene([
+            { side: 0, cls: 'cart', c: 7, r: 6 },
+            { side: 1, cls: 'brute', c: FOE.c, r: FOE.r },
+        ])
+        cpuActUnit(gsA, at(gsA, 0))
+        cpuActUnit(gsB, at(gsB, 0))
+        const a = at(gsA, 0), b = at(gsB, 0)
+        const dGoalA = hexDist(a.c, a.r, GOAL.c, GOAL.r), dFoeA = hexDist(a.c, a.r, FOE.c, FOE.r)
+        const dGoalB = hexDist(b.c, b.r, GOAL.c, GOAL.r), dFoeB = hexDist(b.c, b.r, FOE.c, FOE.r)
+        r.check('haul: the goal-carrying cart steps toward its goal',
+            dGoalA < dGoal0 && dFoeA >= dFoe0, `dGoal ${dGoal0}→${dGoalA}, dFoe ${dFoe0}→${dFoeA}`)
+        r.check('haul: the goal-less cart ignores the goal tile and probes the foe',
+            dFoeB < dFoe0 && dGoalB >= dGoal0, `dFoe ${dFoe0}→${dFoeB}, dGoal ${dGoal0}→${dGoalB}`)
+    }
+
+    // SCREEN — the strike bonus: a foe within 2 of the cart is the freight's
+    // intruder and earns the bodyguard's +20. The wounded fighter (hp 7,
+    // value 0) outscores the healthy skirmisher (value +6) ONLY with the
+    // bonus — 63 vs 66 without it, 83 vs 66 with it. Ids differ between the
+    // two scenes (the cart shifts them), so the hit is read back by class.
+    const gsA = scene([
+        { side: 0, cls: 'cart', c: 7, r: 6 },
+        { side: 0, cls: 'warden', c: 5, r: 6 },
+        { side: 1, cls: 'fighter', c: 6, r: 6, hp: 7 },      // intruder: dist 1 to cart
+        { side: 1, cls: 'skirmisher', c: 5, r: 9 },            // richer decoy, dist 3 to cart
+    ])
+    const gsB = scene([
+        { side: 0, cls: 'warden', c: 5, r: 6 },
+        { side: 1, cls: 'fighter', c: 6, r: 6, hp: 7 },
+        { side: 1, cls: 'skirmisher', c: 5, r: 9 },
+    ])
+    const wA = at(gsA, 1), fi = freightIntruder(gsA, wA)
+    if (!fi || fi.cls !== 'fighter') {
+        r.skip('freight screen strike', 'no fighter intruder at the cart — scene drifted')
+    } else if (hexDist(5, 9, 7, 6) <= 2) {
+        r.skip('freight screen strike', 'the decoy is also at the cart — scene drifted')
+    } else if (strikeReach(gsA, wA, fi.c, fi.r) > 2 || strikeReach(gsA, wA, 5, 9) > 3) {
+        r.skip('freight screen strike', 'the warden cannot reach both targets — scene drifted')
+    } else {
+        cpuActUnit(gsA, wA)
+        cpuActUnit(gsB, at(gsB, 0))
+        const hitA = attacksIn(gsA).find((e) => e.att === wA.id)
+        const hitB = attacksIn(gsB).find((e) => e.att === 0)
+        const clsA = hitA && gsA.units.find((u) => u.id === hitA.def)?.cls
+        const clsB = hitB && gsB.units.find((u) => u.id === hitB.def)?.cls
+        r.check('freight screen: the intruder at the cart wins the strike', clsA === 'fighter',
+            `struck ${clsA}`)
+        r.check('freight screen: without the cart the richer target wins', clsB === 'skirmisher',
+            `struck ${clsB}`)
+    }
+
+    // SCREEN movement — symmetry with the bodyguard intercept: a foe at the
+    // cart pulls the guard even past a closer seen decoy. Brute B (hp 2 —
+    // hold-fire refuses any strike that trades) closes on the intruder I,
+    // ignoring the decoy D one step away.
+    const gs = scene([
+        { side: 0, cls: 'cart', c: 7, r: 6 },
+        { side: 0, cls: 'brute', c: 10, r: 8, hp: 2 },
+        { side: 1, cls: 'fighter', c: 6, r: 6 },              // I — intruder, dist 1 to cart
+        { side: 1, cls: 'fighter', c: 11, r: 8 },             // D — decoy, dist 1 to B
+    ])
+    const b = at(gs, 1), i = at(gs, 2), d = at(gs, 3)
+    const dI0 = hexDist(b.c, b.r, i.c, i.r), dD0 = hexDist(b.c, b.r, d.c, d.r)
+    const land = reachable(gs, b)
+    const dmin = Math.min(...[...land.keys()].map((k) => hexDist(k % COLS, (k / COLS) | 0, i.c, i.r)))
+    if (dI0 <= CLASSES.brute.mov + CLASSES.brute.rng[1]) {
+        r.skip('freight screen move', 'the brute could strike the intruder — scene drifted')
+    } else if (!visibleTo(gs, 0, d.c, d.r) || dD0 >= dI0) {
+        r.skip('freight screen move', 'decoy not seen or not closer — scene drifted')
+    } else {
+        cpuActUnit(gs, b)
+        r.check('freight screen: ignores the closer decoy, closes on the intruder at the cart',
+            attacksIn(gs).length === 0 && hexDist(b.c, b.r, i.c, i.r) === dmin && dmin < dI0 &&
+            hexDist(b.c, b.r, d.c, d.r) > dD0,
+            `dI ${dI0}→${hexDist(b.c, b.r, i.c, i.r)} (min ${dmin}), dD ${dD0}→${hexDist(b.c, b.r, d.c, d.r)}`)
+    }
+
+    // screensFreight — the lane geometry, pinned directly (exported): a tile
+    // screens when it is nearer the cart than a SEEN foe and on the lane.
+    const geo = scene([
+        { side: 0, cls: 'cart', c: 7, r: 6 },
+        { side: 0, cls: 'warden', c: 9, r: 6 },               // watcher, sight 3
+        { side: 1, cls: 'fighter', c: 10, r: 6 },              // foe, dist 3 from the cart
+    ])
+    const w = at(geo, 1), cart = at(geo, 0)
+    if (!visibleTo(geo, 0, 10, 6)) {
+        r.skip('screensFreight geometry', 'the watcher cannot see the foe — scene drifted')
+    } else {
+        r.check('screensFreight: ownFreight finds the cart for pawns, never for the cart',
+            ownFreight(geo, w) === cart && ownFreight(geo, cart) === null)
+        r.check('screensFreight: lane tiles between a seen foe and the cart screen',
+            screensFreight(geo, w, 8, 6) && screensFreight(geo, w, 9, 6))
+        r.check('screensFreight: a nearer-but-off-lane tile does not screen',
+            !screensFreight(geo, w, 7, 8))
+        const geo2 = scene([
+            { side: 0, cls: 'cart', c: 7, r: 6 },
+            { side: 0, cls: 'warden', c: 7, r: 9 },            // sight 3 — foe 6 away, unseen
+            { side: 1, cls: 'fighter', c: 10, r: 6 },
+        ])
+        r.check('screensFreight: an unseen foe screens nothing',
+            !visibleTo(geo2, 0, 10, 6) && !screensFreight(geo2, at(geo2, 1), 8, 6))
+        const geo3 = scene([
+            { side: 0, cls: 'warden', c: 9, r: 6 },
+            { side: 1, cls: 'fighter', c: 10, r: 6 },
+        ])
+        r.check('screensFreight: no cart fielded → nothing to screen',
+            !screensFreight(geo3, at(geo3, 0), 9, 6) && !screensFreight(geo, cart, 8, 6))
+    }
+}
+
+// ------------------------------------------- rung 4: shrine winnability ------
+{
+    // The doctrine's promise, measured: escort seeds (seed % 3 === 2) are
+    // winnable CPU-vs-CPU. Before the freight doctrine the self-play squad
+    // went 1 win in 20 on this batch (the cart wandered and broke); with
+    // haul + screen it wins the majority. Pinned as a floor with headroom —
+    // a regression to "the cart always breaks" turns this red.
+    let wins = 0, stalls = 0, games = 0
+    for (let seed = 2000; seed < 2060; seed++) {
+        if (seed % 3 !== 2) continue
+        games++
+        const gs = makeGame(seed)
+        let n = 0
+        while (!gs.end && n < 20000) { autoStep(gs); n++ }
+        if (!gs.end) stalls++
+        else if (gs.end === 'win') wins++
+    }
+    r.check('shrine: escort is winnable self-play (haul + screen doctrine)',
+        games === 20 && stalls === 0 && wins >= 7, `win ${wins}/${games}, stall ${stalls}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------
