@@ -167,6 +167,10 @@ if (MUT) {
         // #6168 slice 2: the cut hull lines up again — the back half is full
         // field and THE CUT is a paint-only gesture.
         cutout: { file: 'src/games/TidalRush/sim.js', from: 'if (out.includes(i + 1)) continue', to: 'if (false && out.includes(i + 1)) continue', note: 'THE CUT ignored at the grid — the struck hull races again' },
+        // #6249: the cut sheet goes text-only again — the stinger never fires.
+        cutmute: { file: 'src/games/TidalRush/index.jsx', from: 'if (eliminated) sfx.cutHero(); else sfx.cut()', to: '', note: 'THE CUT fires in silence — no stinger at the strike' },
+        // #6249: the struck row stops reading as struck — no strike-through.
+        cutplain: { file: 'src/games/TidalRush/index.jsx', from: "'line-through opacity-60'", to: "''", note: 'the struck hull row loses its strike-through' },
         // the shell stops watching the field — a settled season never pays.
         settlegate: { file: 'src/games/TidalRush/index.jsx', from: 'if (playing) { drainEvents(); checkSeriesSettle() }', to: 'if (playing) { drainEvents() }', note: 'simTick settle call removed — the season hangs on the hero’s line' },
     }
@@ -2100,6 +2104,16 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             && jsxS2.includes('makeGame(seed >>> 0, bayName, outArg)') && jsxS2.includes('sr.eliminated')
             && jsxS2.includes('ELIMINATED — QUALIFY OR IT'),
         'cut wiring missing in index.jsx')
+
+    // #6249: the cut drama — the stinger fires at the strike, the struck row
+    // is struck through and flashes, and the hero's ELIMINATED heading lands
+    // on a beat (after the toll), not with the sheet.
+    ok('#6249 THE CUT gets its drama: stinger at the strike, struck row, hero beat',
+        jsxS2.includes('if (eliminated) sfx.cutHero(); else sfx.cut()')
+            && jsxS2.includes('cut: () =>') && jsxS2.includes('cutHero: () =>')
+            && jsxS2.includes('line-through') && jsxS2.includes('cut-flash')
+            && jsxS2.includes('cut-drop 0.5s ease-out 1.15s both'),
+        'cut drama missing in index.jsx')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

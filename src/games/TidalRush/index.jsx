@@ -348,6 +348,21 @@ const TidalRushGame = () => {
                 const base = win ? [523, 659, 784, 1047] : [392, 330, 262]
                 base.forEach((f, i) => audioController.playTone(f, 0.16, 'square', 0.12, i * 0.13))
             },
+            // #6249: THE CUT drama — a descending horn as the strike lands.
+            // The hero's cut falls darker: a long descent into the deep, a
+            // held beat of silence, then a low toll over dead water.
+            cut: () => {
+                audioController.playTone(330, 0.13, 'sawtooth', 0.11)
+                audioController.playTone(262, 0.13, 'sawtooth', 0.11, 0.12)
+                audioController.playTone(196, 0.34, 'sawtooth', 0.12, 0.24)
+                audioController.playTone(98, 0.3, 'triangle', 0.12, 0.24)
+            },
+            cutHero: () => {
+                audioController.playSweep(233, 58, 0.85, 'sawtooth', 0.13)
+                audioController.playNoise(0.4, 0.05)
+                audioController.playTone(87, 0.7, 'triangle', 0.14, 1.25)
+                audioController.playTone(65, 0.9, 'sine', 0.1, 1.25)
+            },
         }
 
         let trickPop = ''
@@ -424,7 +439,7 @@ const TidalRushGame = () => {
             // a hero cut ends the season — ELIMINATED, retry the same seed.
             const cutId = theCut(sr)
             const eliminated = cutId === 0
-            if (cutId !== null) { sr.out = [cutId]; sr.eliminated = eliminated }
+            if (cutId !== null) { sr.out = [cutId]; sr.eliminated = eliminated; if (eliminated) sfx.cutHero(); else sfx.cut() }
             const last = seriesDone(sr) || eliminated
             const table = standingsTable(sr.standings, RIDE_NAMES)
             heroFinishTRef.current = 0
@@ -1562,6 +1577,14 @@ const TidalRushGame = () => {
                 voice (NEXT RACE, or the champion's crown). */}
             {screen === 'over' && seriesView && !(netUi && podium) && (
                 <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
+                    {/* #6249: the struck row flashes as the sheet opens; the
+                        hero's ELIMINATED heading lands on a beat — after the
+                        toll, not with the sheet. */}
+                    <style>{`
+                        @keyframes cut-flash { 0%, 100% { background: transparent } 50% { background: rgba(248, 113, 113, 0.28) } }
+                        @keyframes cut-drop { 0% { opacity: 0; transform: scale(1.5) } 60% { opacity: 1; transform: scale(0.95) } 100% { opacity: 1; transform: scale(1) } }
+                        .cut-struck { animation: cut-flash 0.45s ease-in-out 2 }
+                    `}</style>
                     <h2 className="text-3xl font-black mb-1 text-yellow-300">
                         {seriesView.eliminated ? 'SEASON OVER' : seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
                     </h2>
@@ -1585,9 +1608,9 @@ const TidalRushGame = () => {
                     <div className="flex flex-col gap-0.5 w-80 max-w-full mb-4">
                         <div className="text-[9px] tracking-[0.3em] text-cyan-200/50 mb-1">STANDINGS</div>
                         {seriesView.table.map((r, i) => (
-                            <div key={r.id} className={`flex items-center gap-2 px-3 py-0.5 text-xs ${r.id === 0 ? 'text-yellow-200' : 'text-cyan-100/80'}`}>
+                            <div key={r.id} className={`flex items-center gap-2 px-3 py-0.5 text-xs ${seriesView.out.includes(r.id) ? 'cut-struck' : r.id === 0 ? 'text-yellow-200' : 'text-cyan-100/80'}`}>
                                 <span className="w-5">{i + 1}</span>
-                                <span className="flex-1 text-left font-bold">{r.name}</span>
+                                <span className={`flex-1 text-left font-bold ${seriesView.out.includes(r.id) ? 'line-through opacity-60' : ''}`}>{r.name}</span>
                                 {seriesView.out.includes(r.id) && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">OUT</span>}
                                 <span className="tabular-nums">{`${r.pts} PTS`}</span>
                                 <span className="tabular-nums opacity-70">{`${r.wins} W`}</span>
@@ -1596,7 +1619,7 @@ const TidalRushGame = () => {
                     </div>
                     {seriesView.eliminated ? (
                         <>
-                            <h3 className="text-2xl font-black text-red-400 mb-2" style={{ textShadow: '2px 2px 0 #000' }}>ELIMINATED — QUALIFY OR IT'S GAME OVER</h3>
+                            <h3 className="text-2xl font-black text-red-400 mb-2" style={{ textShadow: '2px 2px 0 #000', animation: 'cut-drop 0.5s ease-out 1.15s both' }}>ELIMINATED — QUALIFY OR IT'S GAME OVER</h3>
                             <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`THE CUT TAKES ${seriesView.cut.name} AT THE MIDPOINT · THE SEASON ENDS AT RACE ${seriesView.race}`}</p>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RETRY THE SEASON · ◀ ▶ BACK TO THE BAY</p>
                         </>
