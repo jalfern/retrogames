@@ -41,7 +41,7 @@ import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
-    CELLS_MAX, STRIKE_R, STRIKE_WARN,
+    CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
 } from './sim.js'
@@ -572,6 +572,12 @@ export default function SkyhookSalvageGame() {
                     rebuildWrecks()
                     say('SALVAGE STOWED ABOARD', 2.0)
                     audioController.playSweep(420, 840, 0.3, 'triangle', 0.12)
+                } else if (ev.type === 'outrange') {
+                    // the deck can't take it from here (#6398) — name the
+                    // recovery loop the winch laws already allow
+                    say('OUT OF RANGE — RELEASE, CREEP IN, HAUL AGAIN', 3.0)
+                    audioController.playTone(392, 0.12, 'square', 0.1)
+                    audioController.playTone(311, 0.18, 'square', 0.1, 0.13)
                 } else if (ev.type === 'warn') {
                     // the amber ring is where the bolt will fall — climb above
                     // the arc and the surge finds the water instead of her
@@ -1122,15 +1128,28 @@ export default function SkyhookSalvageGame() {
                     }
                 },
                 // park the ship at the core of cell i — max push, so the
-                // attitude, the vapor and the audio bed all fire at once
-                warpCell: (i = 0) => {
+                // attitude, the vapor and the audio bed all fire at once.
+                // `dist` parks the ship `dist` m out from the cell, facing it —
+                // the curtain-silhouette proof hook (#6318): before/after shots
+                // of the storm wall from the same spot. (The #6318 hook used to
+                // shadow this one — duplicate keys, last wins, the documented
+                // core-park dead; merged into one hook.) Cells drift with their
+                // wind, so re-warp right before the capture, not before a drive.
+                warpCell: (i = 0, dist = 0) => {
                     const c = gs.cells[i]
                     if (!c) return 'no cells'
                     const s = gs.ship
-                    s.x = c.x; s.z = c.z
+                    if (dist > 0) {
+                        s.x = c.x + dist; s.z = c.z
+                        s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the cell
+                    } else {
+                        s.x = c.x; s.z = c.z
+                    }
                     s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
                     s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
-                    return `warped to cell ${i} (r ${Math.round(c.r)})`
+                    return dist > 0
+                        ? `warped to cell ${i} r${Math.round(c.r)} dist ${dist}`
+                        : `warped to cell ${i} (r ${Math.round(c.r)})`
                 },
                 // park the ship `dist` m off rig i, facing it — the slice-5
                 // proof hook: flare, beacon and say-line all live at the rig.
@@ -1165,19 +1184,35 @@ export default function SkyhookSalvageGame() {
                         gotHex: v ? '#' + v.beacon.material.color.getHex().toString(16).padStart(6, '0') : 'no rig vis',
                     }
                 },
-                // park the ship `dist` m out from cell i, facing it — the
-                // curtain-silhouette proof hook (#6318): before/after shots of
-                // the storm wall from the same spot. Cells drift with their
-                // wind, so re-warp right before the capture, not before a drive.
-                warpCell: (i = 0, dist = 150) => {
-                    const c = gs.cells[i]
-                    if (!c) return 'no cells'
-                    const s = gs.ship
-                    s.x = c.x + dist; s.z = c.z
-                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the cell
-                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
-                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
-                    return `warped to cell ${i} r${Math.round(c.r)} dist ${dist}`
+                // #6398: stage a hooked load `dist` m from rig i in the given
+                // carry mode, head 11 above the deck — the out-of-range
+                // callout's browser proof (the warp/tier precedent). The field
+                // is parked far away so the rig's own ring is the only one.
+                stageLoad: (i = 0, dist = 25, wet = true) => {
+                    const r = gs.rigs[i]
+                    if (!r) return 'no rigs'
+                    const w = gs.wrecks[0]
+                    if (!w) return 'no wrecks'
+                    w.surveyed = true; w.progress = SURVEY_HOLD
+                    const s = gs.ship, wch = gs.winch
+                    const ang = Math.PI * 0.25
+                    s.x = r.x + Math.sin(ang) * dist; s.z = r.z + Math.cos(ang) * dist
+                    s.heading = Math.atan2(r.x - s.x, r.z - s.z)
+                    const spd = wet ? CRUISE * CARRY_WET_DRAG : CRUISE
+                    s.speed = spd
+                    s.pvx = Math.sin(s.heading) * spd; s.pvz = Math.cos(s.heading) * spd
+                    s.vy = 0; s.yaw = 0
+                    const surf = seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm)
+                    s.y = surf + RIG_DECK + 11
+                    wch.state = 'hooked'; wch.wreck = w; wch.wet = wet; wch.warned = false
+                    const hookY = wet ? surf - 1.8 : surf + 3.0
+                    wch.L = Math.max(CABLE_MIN, s.y - hookY)
+                    wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+                    // the field stays alive but far from the corridor
+                    w.x = r.x + 3000; w.z = r.z + 3000
+                    gs.wrecks.push({ x: r.x - 3000, z: r.z - 3000, surveyed: false, progress: 0, kind: 0, tilt: 0, mast: 1 })
+                    rebuildWrecks()
+                    return `staged ${wet ? 'wet' : 'dry'} load ${dist} m from rig ${i}, head 11`
                 },
             }
             mountDbg({

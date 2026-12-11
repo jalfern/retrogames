@@ -173,7 +173,7 @@ export function makeGame(seed) {
         over: null,
         wrecks: [],
         rigs: [],
-        winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false },
+        winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false, warned: false },
         nextStrike: STRIKE_MEAN * (0.5 + rng()),
         cells: [],        // slice 4: storm systems — the weather has structure
         strike: null,     // slice 4: the pending bolt {x, z, fuse} — sim state, hashed
@@ -378,6 +378,20 @@ function deckCatch(g, hp) {
     return null
 }
 
+// The out-of-range callout's law (#6398): is the load out of the deck's reach?
+// True when the ship AND the hook are both outside RIG_RANGE of every rig —
+// DP has stopped her somewhere the deck cannot take the load — while still
+// inside some rig's ring (SURVEY_R): the delivery's own field. Open water is
+// quiet — there the haul-aboard is the verb, not a missed set-down.
+function hookOutOfRange(g, hp) {
+    let overDeck = false, inField = false
+    for (const r of g.rigs) {
+        if (Math.hypot(r.x - hp.x, r.z - hp.z) < RIG_RANGE) overDeck = true
+        if (Math.hypot(r.x - g.ship.x, r.z - g.ship.z) < SURVEY_R) inField = true
+    }
+    return !overDeck && inField
+}
+
 // One fixed step. pad: { up, down, left, right, x, y, a } — the d-pad verbs or
 // the analog stick (x/y, −1..1); the stick overrides when pushed past a thumb.
 // a is the winch motor (the pad's "A" button, lowercase like every other): held
@@ -429,6 +443,20 @@ export function tickSim(g, pad = {}) {
         if (!w.surveyed) {
             if (d < SURVEY_R && s.y - localPre < SURVEY_ALT) { fieldHot = true; break }
         } else if (d < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }
+    }
+    // — the rig rings too: one law, two fields (#6398) —
+    // "The field IS the brake" used to have one field. A ship arriving at a
+    // rig had no brake but the winch itself — and DP's station-hold froze her
+    // wherever the motor engaged, coast included (wet 13.2 m/s → 7 m of coast;
+    // dry 24 → 24 m): engage outside RIG_RANGE and the deck could never take
+    // the load — a silent STOW. Rigs ring her the same way — inside SURVEY_R,
+    // under the winch altitude, the throttle pulls back to work speed — so the
+    // set-down approach, and the release-and-creep recovery after an
+    // out-of-range haul, fly braked instead of at cruise.
+    if (!fieldHot) {
+        for (const r of g.rigs) {
+            if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }
+        }
     }
     // — dynamic positioning: the winch motor holds station —
     // lowering or hauling, she stops dead so the hook works over one spot;
@@ -573,6 +601,7 @@ export function tickSim(g, pad = {}) {
     const homeHook = () => {
         wch.state = 'stowed'; wch.wreck = null; wch.wet = false
         wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+        wch.warned = false
     }
     if (wch.state === 'stowed') {
         if (motor) {
@@ -613,7 +642,7 @@ export function tickSim(g, pad = {}) {
     } else if (wch.state === 'hooked') {
         if (motor) wch.state = 'hauling'
     } else if (wch.state === 'hauling') {
-        if (!motor) { wch.state = 'hooked' }   // release: the load hangs and swings
+        if (!motor) { wch.state = 'hooked'; wch.warned = false }   // release: the load hangs and swings — the callout gets a fresh episode
         else {
             const hp = hookPos(g)
             const surf = seaHeight(g.sea, hp.x, hp.z, g.t, g.storm)
@@ -676,6 +705,20 @@ export function tickSim(g, pad = {}) {
                     g.events.push({ type: 'quota', x: catchRig.x, z: catchRig.z, tier: catchRig.tier, pay })
                 }
                 homeHook()
+            } else if (!wch.warned && hookOutOfRange(g, hp)) {
+                // — the out-of-range callout (#6398) —
+                // DP holds station while the winch works: the engage point IS
+                // the stop point, minus a coast that depends on the carry state
+                // (wet 13.2 m/s → 7 m; dry 24 → 24 m — the player cannot see
+                // which coast they get). Engage outside every rig's RIG_RANGE
+                // and the cable bottoms out with the load out of reach: a
+                // silent STOW costing the rigpay and the contract. The rig
+                // rings brake the approach now; when she is still out of reach
+                // inside a rig's ring, the sim says so — once per haul — and
+                // the winch laws already allow the recovery: release, creep
+                // in, haul again. Open water stays quiet (hookOutOfRange).
+                wch.warned = true
+                g.events.push({ type: 'outrange', x: hp.x, z: hp.z })
             } else if (wch.L <= CABLE_MIN + 0.4) {
                 // stowed aboard: pay, clear her from the field, the hook comes home
                 const w = wch.wreck
