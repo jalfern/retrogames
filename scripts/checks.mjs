@@ -150,6 +150,9 @@ export const MANUAL_CHECKS = [
   "scripts/audcheck.mjs",
   "scripts/auroracheck.mjs",
   "scripts/autopilotcheck.mjs",
+  // #6173: BALLOON DAWN — browser-driven demo gate (needs the dev server);
+  // advisory from the lane: npm run ballooncheck.
+  "scripts/ballooncheck.mjs",
   "scripts/blackholecheck.mjs",
   "scripts/blobcheck.mjs",
   // #2770: BRITANNIA readiness gate — browser-driven (route-throttles the map
