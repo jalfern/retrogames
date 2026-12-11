@@ -623,16 +623,25 @@ function frame(now) {
   ctx.fillStyle = 'rgba(228,234,244,0.9)';
   ctx.beginPath(); ctx.arc(mx, my, H * 0.026, 0, 6.29); ctx.fill();
 
-  /* cloud bands */
+  /* cloud bands — soft lobed masses, feathered edges, not flat ellipses */
   for (const c of clouds) {
     /* wrap the whole band (own drift + scroll) so the sky never empties */
     const span = W * 1.4;
     let u0 = ((c.x + t * c.v - cam * 0.12 / span) % 1.4 + 1.4) % 1.4;
     const cx = u0 * span - W * 0.2;
-    ctx.fillStyle = `rgba(120,134,158,${c.a})`;
-    ctx.beginPath();
-    ctx.ellipse(cx, c.y * H, c.w * W * 0.5, c.h * H, 0, 0, 6.29);
-    ctx.fill();
+    const cy = c.y * H, rw = c.w * W * 0.5, rh = c.h * H;
+    for (const [ox, oy, sx, sy] of [[0, 0, 1, 1], [-0.34, 0.22, 0.6, 0.78], [0.32, 0.26, 0.52, 0.7]]) {
+      ctx.save();
+      ctx.translate(cx + ox * rw, cy + oy * rh);
+      ctx.scale(1, (rh * sy) / (rw * sx));
+      const cg = ctx.createRadialGradient(0, -rw * sx * 0.25, rw * sx * 0.1, 0, 0, rw * sx);
+      cg.addColorStop(0, `rgba(146,160,184,${c.a * 1.7})`);
+      cg.addColorStop(0.65, `rgba(120,134,158,${c.a})`);
+      cg.addColorStop(1, 'rgba(120,134,158,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, 0, rw * sx, 0, 6.29); ctx.fill();
+      ctx.restore();
+    }
   }
 
   /* far ridges */
@@ -695,17 +704,33 @@ function frame(now) {
   drawFlakes(snowFar, t, 0.5);
   drawFlakes(snowMid, t, 0.8);
 
-  /* signal lamp beside the track (tiny warm counterpoint) */
-  /* trackside lamp — world-fixed, so it slides past and wraps around */
+  /* trackside lamp — world-fixed, so it slides past and wraps around.
+     A real lantern head: post, cap with snow, warm glass in a dark box. */
   const SPAN = W * 1.5;
   let lx = (W * 0.06 - cam) % SPAN; if (lx < 0) lx += SPAN; lx -= W * 0.25;
   const ly = l.deckY + H * 0.02;
-  ctx.strokeStyle = '#171c28'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - H * 0.075); ctx.stroke();
-  const lampG = ctx.createRadialGradient(lx, ly - H * 0.078, 0, lx, ly - H * 0.078, H * 0.02);
-  lampG.addColorStop(0, 'rgba(255,120,90,0.9)'); lampG.addColorStop(1, 'rgba(255,120,90,0)');
+  const hy = ly - H * 0.075;                       /* lantern centre */
+  const flick = 0.8 + 0.2 * Math.sin(t * 6.3 + lx * 0.7);
+  const lampG = ctx.createRadialGradient(lx, hy, 0, lx, hy, H * 0.035);
+  lampG.addColorStop(0, `rgba(255,140,90,${0.5 * flick})`);
+  lampG.addColorStop(0.5, `rgba(255,120,90,${0.16 * flick})`);
+  lampG.addColorStop(1, 'rgba(255,120,90,0)');
   ctx.fillStyle = lampG;
-  ctx.beginPath(); ctx.arc(lx, ly - H * 0.078, H * 0.02, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(lx, hy, H * 0.035, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = '#171c28'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, hy + H * 0.012); ctx.stroke();
+  ctx.fillStyle = '#10141d';
+  ctx.fillRect(lx - H * 0.009, hy - H * 0.013, H * 0.018, H * 0.024);
+  ctx.fillStyle = `rgba(255,176,100,${0.85 * flick})`;
+  ctx.fillRect(lx - H * 0.0055, hy - H * 0.009, H * 0.011, H * 0.016);
+  ctx.strokeStyle = 'rgba(16,20,29,0.9)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(lx, hy - H * 0.009); ctx.lineTo(lx, hy + H * 0.007); ctx.stroke();
+  ctx.fillStyle = '#171c28';
+  ctx.beginPath();
+  ctx.moveTo(lx - H * 0.013, hy - H * 0.013); ctx.lineTo(lx + H * 0.013, hy - H * 0.013);
+  ctx.lineTo(lx, hy - H * 0.026); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(214,224,238,0.75)';
+  ctx.fillRect(lx - H * 0.011, hy - H * 0.0165, H * 0.022, H * 0.0035);
 
   drawFlakes(snowNear, t, 1.15);
 
