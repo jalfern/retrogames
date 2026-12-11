@@ -12850,3 +12850,87 @@ honest visibility witness, and it is: 0.50 s ≥ floor). Sign-off keeps all seve
 ✓, the chip-DOM agreement leg passes, and the resume/line/redline legs are
 untouched. The pre-fix probe (`demoLit.manual` = 0, 47 v11 samples) is the
 before; the drive's `~0.50s` is the after.
+
+## Slice 202 — THE WATER REMEMBERS THE PASS (#3941)
+
+Slice 198 named the puddles but left its own gap honest: "the ripples are
+flat unlit rings, not surface displacement." The splash threw a fan and a
+pale ring STICKER floated over the water while the surface itself never
+answered — and the ring's own numbers (life, travel, fade) lived in art.js,
+not the law. Slice 202 moves them into puddles.js and gives the water a
+surface: the ring highlight rides the law's crest, and the basin's vertices
+displace under it, normals and all, so the swell catches slice 196's sky IBL
+instead of sliding past it.
+
+**The law (`puddles.js`).** Five numbers single-source the ripple:
+`RIPPLE_LIFE_S = 0.7` s, `RIPPLE_R0 = 0.2` m (crest radius at birth),
+`RIPPLE_SPAN = 1.5` m (how far the crest travels over its life),
+`RIPPLE_BAND = 0.5` m (the swell's width), `RIPPLE_AMP = 0.05` m (the crest
+height at birth). `rippleRadius(age)` is the crest's own radius, clamped at
+both ends; `rippleCrest(d, age)` is a CREST-ONLY raised cosine — 0 outside
+the band, 0 once the ring is dead, peaking at `RIPPLE_AMP · (1 − t)` exactly
+on the crest's radius — so the water rises where the ring passes and never
+digs a trough through the basin floor (PUDDLE_LIFT is only 0.02 m).
+`rippleSwellY(rings, x, z)` sums the field over the live rings: a ring only
+swells the water near its OWN birth point (the band gate reads zero 50 m
+away), junk rings and junk points answer 0, and the rest state is exactly 0.
+Pure numbers, no three; art.js re-declares no local RIPPLE_LIFE_S anymore.
+
+**The art (`art.js`).** `buildRipples`' pool now carries `{x, z, age}`
+counting UP: the ring's scale IS `rippleRadius(age)`, its opacity fades with
+its life, and its y is `baseY + rippleCrest(r, age)` — the highlight rides
+the crest it draws, so sticker and swell read ONE law. `rings()` hands the
+live field to the art half, `crest()` signs the tallest lift for the probe,
+`reset()` drops every ring on a wipe. `rippleSwell(puddleGroup, rings)`
+displaces each basin's vertices by the field and RECOMPUTES THE NORMALS —
+the raised crest catches the sky, the gap slice 198 left honest. While no
+ring is alive one final pass restores the rest state from
+`mesh.userData.baseY` (a build-time copy) — byte-identical to the build —
+and the mesh sleeps: idle costs zero. The cabinet wires it in the SAME tick
+line as the ring step (`ripples.step(worldDt84); rippleSwell(puddleGroup,
+ripples.rings())`), so the swell is never a frame behind the sticker, and
+all three slates drop the rings with the water. Zero sim bytes: RUN_V stays
+12; sim.js never hears the word.
+
+**The proof.** grindcheck's slice-202 block pins the law on the MUTANT
+module (the crest's peak sits on its own radius at AMP·(1−t), the band edge
+and midpoint answer the raised cosine's own numbers, dead and junk ages 0,
+the field superposes exactly, two rings at twice AMP on their shared point),
+the art wire (the ring's y rides the crest, the surface displaces, the
+normals recompute, the rest state restores) and the cabinet wire (the same
+tick line, three slates, the DEV `rippleProbe`); mutants `rippledead`
+(zeroes the crest), `ripplescope` (kills the fade), `rippleflat` (boxes the
+band), `rippletravel` (freezes the crest's radius), `ringfall` (drops the
+highlight off the crest) and `swellflat` (stops the surface answering) all
+die; prove-fail: break the tick line and the suite goes red, restore and
+green. The PAGE half is `scripts/grindswell.mjs` (`DEV_PORT=5173 node
+scripts/grindswell.mjs`, needs `npm run dev`) — 7/7. The drive is
+grindpuddle's own: teleport onto the halfpipe's floor and roll through the
+basin at 10 m/s, the ring thrown by the board's REAL splash facts (no
+injected event). An in-page poll owns the 0.7 s life: born at +252 ms with
+rings 2 over the crossing (the cooldown law), crest max 0.049 m ≈ the law's
+AMP, swell max 0.048 m — the basin's OWN vertices displaced, the surface
+answering under the ring. Escape freezes the swell mid-life (the frozen
+probe still counts rings 1, crest 0.049, swell 0.047 — worldDt84 = 0), and
+once the board leaves the basin and the last ring dies the probe answers
+rings 0 / crest 0 / swell 0: the restore pass is real on the page. Slice
+198's own leg (`grindpuddle.mjs`) still passes 7/7 after the rework.
+
+**Honest gaps left.** The swell is CREST-ONLY: a real ripple carries a
+trailing trough, and this law does not — a negative swell would dig through
+the 0.02 m lift onto the basin floor, so the water rises and the floor is
+never touched. The crest is 5 cm on a multi-meter basin: at 1280×720 the
+swell's pixel signature is SUBTLE by design, and the leg's proof is the
+probe's vertex-displacement numbers, not a luminance A/B — the captures
+(`swell-live.png`, `swell-rest.png`) record the scene (the ring visible over
+the wet stain), not the 5 cm bump; a per-vertex normal-sheen A/B is not
+written. The basin mesh keeps slice 198's 9 rings × 44 segments: the 0.5 m
+band is covered, but a single INSTANT swell read can answer 0 between two
+vertices as the crest sweeps, so the leg takes the ring's LIFETIME max —
+stated honest, the wait is the leg's, not the law's. The ring highlight
+remains slice 198's unlit pale-blue annulus riding the crest; the SURFACE
+below it is lit (normals + sky IBL), the sticker is not — lighting the
+sticker is a later slice's work, not this one's. And the drive is
+harness-seated (teleport onto the basin's floor); the real run reaches the
+same basin through the same gate, and grindcheck's killer law owns the
+airborne trench control this leg cannot fake.
