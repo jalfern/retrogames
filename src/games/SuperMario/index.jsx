@@ -2011,14 +2011,19 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = skin; ctx.fillRect(2, 5, 9, 5)
                 ctx.fillStyle = C.black; ctx.fillRect(8, 6, 1, 2) // eye
                 ctx.fillStyle = red; ctx.fillRect(0, 6, 2, 3) // sideburn
+                ctx.fillStyle = C.black; ctx.fillRect(4, 8, 4, 1) // moustache
                 // shirt/arms
                 ctx.fillStyle = red; ctx.fillRect(1, 10, 12, 8)
                 // overalls
                 ctx.fillStyle = blue; ctx.fillRect(3, 14, 8, 8); ctx.fillRect(2, 12, 3, 4); ctx.fillRect(9, 12, 3, 4)
-                // arms (raise front arm when jumping)
+                // arms (raise front arm when jumping): red sleeve at the shoulder
+                // end, skin hand beyond it — the arm joins the shirt, not floats
+                ctx.fillStyle = red
+                if (jumping) { ctx.fillRect(0, 12, 2, 2); ctx.fillRect(12, 8, 3, 2) } // sleeves (raised arm caps at its bottom)
+                else { ctx.fillRect(0, 12, 2, 2); ctx.fillRect(12, 12, 2, 2) }
                 ctx.fillStyle = skin
-                if (jumping) { ctx.fillRect(0, 12, 2, 5); ctx.fillRect(12, 5, 3, 5) }
-                else { ctx.fillRect(0, 12, 2, 6); ctx.fillRect(12, 12, 2, 6) }
+                if (jumping) { ctx.fillRect(0, 14, 2, 3); ctx.fillRect(12, 5, 3, 3) } // hands
+                else { ctx.fillRect(0, 14, 2, 4); ctx.fillRect(12, 14, 2, 4) }
                 // legs
                 ctx.fillStyle = blue
                 if (jumping) { ctx.fillRect(1, 20, 5, 4); ctx.fillRect(8, 20, 5, 4) }
@@ -2038,11 +2043,18 @@ const SuperMarioGame = () => {
                 ctx.fillStyle = red; ctx.fillRect(2, 0, 8, 3); ctx.fillRect(0, 2, 11, 2) // hat
                 ctx.fillStyle = skin; ctx.fillRect(2, 4, 7, 4) // face
                 ctx.fillStyle = C.black; ctx.fillRect(6, 5, 1, 1) // eye
+                ctx.fillStyle = C.black; ctx.fillRect(4, 6, 4, 1) // moustache
+                ctx.fillStyle = red; ctx.fillRect(0, 5, 2, 3) // sideburn
                 ctx.fillStyle = red; ctx.fillRect(1, 8, 9, 4) // shirt
                 ctx.fillStyle = blue; ctx.fillRect(2, 11, 7, 3) // shorts
+                // arms: red sleeve at the shoulder end, skin hand beyond it —
+                // the same face+arm grammar the big sprite carries
+                ctx.fillStyle = red
+                if (jumping) { ctx.fillRect(0, 9, 1, 2); ctx.fillRect(10, 7, 2, 2) } // sleeves (raised arm caps at its bottom)
+                else { ctx.fillRect(0, 9, 1, 2); ctx.fillRect(10, 9, 1, 2) }
                 ctx.fillStyle = skin
-                if (jumping) { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 6, 2, 3) } // front arm up
-                else { ctx.fillRect(0, 9, 1, 3); ctx.fillRect(10, 9, 1, 3) } // arms
+                if (jumping) { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 6, 2, 1) } // hands
+                else { ctx.fillRect(0, 11, 1, 1); ctx.fillRect(10, 11, 1, 1) }
                 ctx.fillStyle = shoe
                 if (jumping) { ctx.fillRect(1, 14, 4, 2); ctx.fillRect(7, 14, 4, 2) }
                 else if (frame === 3) { ctx.fillRect(0, 14, 5, 2); ctx.fillRect(8, 13, 4, 2) } // skid

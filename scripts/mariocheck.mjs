@@ -436,5 +436,93 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         cloud.pairs > 1000 && cloud.mism <= 200, `mism=${cloud.mism} pairs=${cloud.pairs}`)
 }
 
+{
+    // #6109 gap 4 — the face was a blank slab and the arms were detached
+    // bare-skin tabs: small carried one floating eye (no moustache, no
+    // sideburn) and neither size had a red sleeve cap at the shoulder end,
+    // so the arm read as a sticker beside the torso. Now ONE face+arm
+    // grammar on both sizes: a black 4x1 moustache one row under the eye
+    // (chin row left skin), a red sideburn under the brim (small added, big
+    // already had it), and a red sleeve cap at each arm's shoulder end with
+    // the skin hand beyond it (the raised jump arm caps at its rect bottom).
+    // All strokes go through the existing `red` var, so fire follows the
+    // shirt colour. Probe the live canvas at cam=0 (teleport pins it): small
+    // stands at logical x96..107, y192..207; setPower('big') keeps the feet
+    // planted at y180..207. Sample the CENTRE device px of each logical px
+    // (the backing store is device-scaled; centres land on exact palette
+    // colours) and require exact counts. Every pin is red on the old flat
+    // slab: 0 black in the moustache rows, 0 red in the sideburn/cap bands.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => window.__marioTest.teleport(6, 13))
+    await page.waitForTimeout(150)
+    const probe = () => page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const scan = (lx0, ly0, lx1, ly1) => {
+            let black = 0, red = 0, skin = 0
+            for (let ly = ly0; ly <= ly1; ly++) for (let lx = lx0; lx <= lx1; lx++) {
+                const d = g.getImageData(cx(lx), cy(ly), 1, 1).data
+                if (d[0] + d[1] + d[2] < 150) black++
+                else if (d[0] > 150 && d[1] < 90 && d[2] < 90) red++
+                else if (d[0] > 200 && d[1] > 120 && d[2] > 80 && d[2] < 200) skin++
+            }
+            return { black, red, skin }
+        }
+        return {
+            mustache: scan(100, 198, 103, 198), // small local x4..7 y6 (eye row +1)
+            sideburn: scan(96, 197, 97, 199),   // small local x0..1 y5..7
+            capL: scan(96, 201, 96, 202),       // small local (0,9)-(0,10)
+            capR: scan(106, 201, 106, 202),     // small local (10,9)-(10,10)
+            handL: scan(96, 203, 96, 203),      // small local (0,11)
+            handR: scan(106, 203, 106, 203),    // small local (10,11)
+        }
+    })
+    const small = await probe()
+    await page.evaluate(() => window.__marioTest.setPower('big'))
+    await page.waitForTimeout(150)
+    const big = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const scan = (lx0, ly0, lx1, ly1) => {
+            let black = 0, red = 0, skin = 0
+            for (let ly = ly0; ly <= ly1; ly++) for (let lx = lx0; lx <= lx1; lx++) {
+                const d = g.getImageData(cx(lx), cy(ly), 1, 1).data
+                if (d[0] + d[1] + d[2] < 150) black++
+                else if (d[0] > 150 && d[1] < 90 && d[2] < 90) red++
+                else if (d[0] > 200 && d[1] > 120 && d[2] > 80 && d[2] < 200) skin++
+            }
+            return { black, red, skin }
+        }
+        return {
+            mustache: scan(100, 188, 103, 188), // big local x4..7 y8 (eye ends y7)
+            capL: scan(96, 192, 97, 193),       // big local x0..1 y12..13
+            capR: scan(108, 192, 109, 193),     // big local x12..13 y12..13
+            hand: scan(96, 195, 97, 195),       // big local x0..1 y15 (hand band y14..17)
+        }
+    })
+    r.check('#6109 gap 4 small: 4 px black moustache row under the eye (blank slab: zero black)',
+        small.mustache.black === 4, JSON.stringify(small.mustache))
+    r.check('#6109 gap 4 small: red sideburn ties the face to the hat brim (blank slab: skin)',
+        small.sideburn.red === 6, JSON.stringify(small.sideburn))
+    r.check('#6109 gap 4 small: red sleeve caps at both shoulders (detached tabs: skin)',
+        small.capL.red === 2 && small.capR.red === 2, JSON.stringify({ l: small.capL, r: small.capR }))
+    r.check('#6109 gap 4 small: skin hands beyond the caps',
+        small.handL.skin === 1 && small.handR.skin === 1, JSON.stringify({ l: small.handL, r: small.handR }))
+    r.check('#6109 gap 4 big: 4 px black moustache row under the eye (eye+sideburn only: zero black)',
+        big.mustache.black === 4, JSON.stringify(big.mustache))
+    r.check('#6109 gap 4 big: red sleeve caps at both shoulders (detached tabs: skin)',
+        big.capL.red === 4 && big.capR.red === 4, JSON.stringify({ l: big.capL, r: big.capR }))
+    r.check('#6109 gap 4 big: skin hands beyond the caps',
+        big.hand.skin === 2, JSON.stringify(big.hand))
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
