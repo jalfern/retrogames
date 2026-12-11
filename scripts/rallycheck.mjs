@@ -552,9 +552,9 @@ ok('model seat: the spine digest rides the same determinism law on a second seed
     const rx = readFileSync('src/games/RallyCoDriver/index.jsx', 'utf8')
     const dw = rx.slice(rx.indexOf('const drawWorld'), rx.indexOf('const drawHud'))
     ok('grain hash is deterministic and seeded per road distance', /function grainHash\(s, k\)/.test(rx) && /Math\.imul\(h \^ \(h >>> 13\), 1274126177\)/.test(rx))
-    ok('worn tyre lanes are drawn down the asphalt, not implied', /worn tyre lanes/.test(dw) && /rgba\(10,12,16,0\.35\)/.test(dw))
+    ok('worn tyre lanes are drawn down the asphalt, not implied', /worn tyre lanes/.test(dw) && /rgba\(10,12,16,0\.45\)/.test(dw))
     ok('a white edge line binds asphalt to gravel on both sides', /binding asphalt to gravel/.test(dw) && /rgba\(220,216,204,0\.5\)/.test(dw))
-    ok('asphalt and gravel carry seeded speckle (texture, not flat fills)', /grainHash\(s, k\)/.test(dw) && /rgba\(126,110,84,0\.40\)/.test(dw) && /rgba\(210,220,235,0\.10\)/.test(dw))
+    ok('asphalt and gravel carry seeded speckle (texture, not flat fills)', /grainHash\(s, k\)/.test(dw) && /rgba\(126,110,84,0\.50\)/.test(dw) && /rgba\(210,220,235,0\.16\)/.test(dw))
 }
 
 console.log(`\nrallycheck: ${pass} passed, ${fail} failed`)
