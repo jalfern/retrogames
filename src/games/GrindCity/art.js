@@ -8,7 +8,7 @@ import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — t
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module
-import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source)
+import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -437,7 +437,10 @@ export function buildRipples(scene) {
 // rail cylinders stay byte-identical; the strip only exists where this run has
 // ground it (alpha 0 = invisible steel).
 const POLISH_ARC = [-32, -16, 0, 16, 32].map((d) => (d * Math.PI) / 180)   // cross-section angles from the top
-const POLISH_RGB = [0.92, 0.95, 1.0]   // the metal's albedo: a bright cool white that tints the sky the mirror reflects
+// #3941 slice 201 — THE CONSTANT MIRROR TINT IS GONE: slice 200's POLISH_RGB
+// moved into polish.js and became the gradient's MIRROR endpoint. The strip's
+// vertex RGB is now graded per-ring by polishTint, from each ring's own
+// composite alpha — the shine is earned at every depth, not switched on.
 
 export function buildPolishLayers(scene) {
     const layers = RAILS.map((r, ri) => {
@@ -450,6 +453,10 @@ export function buildPolishLayers(scene) {
         const idx = []
         let p3 = 0
         const rad = RAIL_R + POLISH_LIFT
+        // #3941 slice 201 — build-time color is the ground-steel end of the
+        // gradient (alpha 0): a strip nobody has ground reads as unridden
+        // steel even before the first refresh blits its alphas.
+        const tint0 = polishTint(0)
         for (let k = 0; k < R; k++) {
             const t = k / (R - 1)
             const cx = r.ax + ax * t, cy = r.ay + ay * t, cz = r.az + az * t
@@ -463,7 +470,7 @@ export function buildPolishLayers(scene) {
                 pos[p3 + 1] = cy + rad * rd[1]
                 pos[p3 + 2] = cz + rad * rd[2]
                 nor[p3] = rd[0]; nor[p3 + 1] = rd[1]; nor[p3 + 2] = rd[2]
-                col[p3] = POLISH_RGB[0]; col[p3 + 1] = POLISH_RGB[1]; col[p3 + 2] = POLISH_RGB[2]
+                col[p3] = tint0[0]; col[p3 + 1] = tint0[1]; col[p3 + 2] = tint0[2]
                 p3 += 3
             }
         }
@@ -496,6 +503,9 @@ export function buildPolishLayers(scene) {
         // ghost, capped at POLISH_SAT (single-sourced), so a wiped rail shows
         // the old line fading UNDER the new one — and the steel can never
         // polish THROUGH, even while the ghost is still up.
+        // #3941 slice 201 — and the tint: each ring's RGB is graded by its own
+        // composite v through polishTint, so the mirror's brightness climbs
+        // with the earned depth instead of starting at full shine.
         refresh(p) {
             for (const { geo, ri } of layers) {
                 const c = geo.attributes.color.array
@@ -503,7 +513,12 @@ export function buildPolishLayers(scene) {
                 const g = p.ghost[ri]
                 for (let k = 0; k < a.length; k++) {
                     const v = Math.min(POLISH_SAT, a[k] + g[k])
-                    for (let b = 0; b < POLISH_ARC.length; b++) c[(k * POLISH_ARC.length + b) * 4 + 3] = v
+                    const t = polishTint(v)
+                    for (let b = 0; b < POLISH_ARC.length; b++) {
+                        const p4 = (k * POLISH_ARC.length + b) * 4
+                        c[p4] = t[0]; c[p4 + 1] = t[1]; c[p4 + 2] = t[2]
+                        c[p4 + 3] = v
+                    }
                 }
                 geo.attributes.color.needsUpdate = true
             }
@@ -613,8 +628,13 @@ export function buildPark(scene) {
     }
     scene.add(mesh)
 
-    // rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })
+    // rails — #3941 slice 201 — WEATHERED STEEL, not bright steel: the polish
+    // strip is a mirror (metalness 0.95, roughness 0.12) over the rail, and a
+    // mirror over bright metal reads the SAME under sky IBL — the earned shine
+    // was invisible (measured: the strip's whole pixel contribution was 0.44/255
+    // at the chase seat). A darker, rougher, oxidized rail gives the mirror
+    // something to read against: the ridden line is the bright one.
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })
     const capMat = new THREE.MeshStandardMaterial({ color: 0xf2b13c, roughness: 0.5, metalness: 0.4 })
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)

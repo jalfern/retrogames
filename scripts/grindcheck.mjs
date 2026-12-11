@@ -133,7 +133,7 @@ if (MUTI > -1 && !MUT) {
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
-        'polishunlit', 'polishnorm', 'polishflat']
+        'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -20294,7 +20294,7 @@ const WORDS62 = {
 
     ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), lit vertex-alpha material (slice 200 — MeshStandardMaterial mirror at polish.js\'s own POLISH_ROUGHNESS / POLISH_METALNESS; the transparent, no-depth-write, polygon-offset, DoubleSide recipe of the retired slice-170 overlay is kept, and the unlit recipe is gone from art.js), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
         n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
-        && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js'") === 1
+        && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js'") === 1
         && n172(artRaw172, 'const RAIL_R = 0.055') === 1
         && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10)') === 1
         && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
@@ -21142,7 +21142,7 @@ const WORDS62 = {
         && n179(wearRaw179, 'return w > WEAR_SAT ? WEAR_SAT : w') === 1
         && n179(artRaw179, 'Math.min(POLISH_SAT, a[k] + g[k])') === 1
         && n179(artRaw179, "import { wearComposite } from './wear.js'") === 1
-        && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js'") === 1)
+        && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js'") === 1)
 
     ok('#3941 slice 179 sim discipline — the dissolve is presentation\'s alone: RUN_V stays 12, no fade vocabulary and no slate-door call reaches sim.js (the sim owns the world\'s facts — stall, speed, events; the cabinet reads them; the laws live in wear.js / polish.js and the cabinet\'s own slateFrame), and the sim never grows a ghost-shaped field',
         RUN_V === 12
@@ -21985,12 +21985,17 @@ const WORDS62 = {
     // finish law — the strip is a MIRROR over the rail's brushed steel: the
     // constants ride polish.js (single source, imported by art.js), and they
     // are strictly smoother and brighter than the railMat numbers they sit on.
-    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s 0.32 roughness and above its 0.85 metalness (the railMat reference string is pinned in art.js), and the strip material rides the CONSTANTS, never re-declared literals',
+    // #3941 slice 201 WEATHERED the rail (0x6e767f / 0.5 / 0.6) so the earned
+    // mirror reads against it — a mirror over bright metal read the same under
+    // sky IBL (the strip's whole pixel contribution was 0.44/255). The relation
+    // this pin argues (mirror strictly smoother + brighter than the rail it sits
+    // on) is unchanged and now reads against the weathered numbers.
+    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s roughness and above its metalness (the railMat reference string is pinned in art.js — weathered by slice 201 to 0x6e767f / 0.5 / 0.6 so the earned mirror has contrast; the mirror still strictly outranks it), and the strip material rides the CONSTANTS, never re-declared literals',
         P200R.POLISH_ROUGHNESS === 0.12
         && P200R.POLISH_METALNESS === 0.95
-        && P200R.POLISH_ROUGHNESS < 0.32
-        && P200R.POLISH_METALNESS > 0.85
-        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })') === 1
+        && P200R.POLISH_ROUGHNESS < 0.5
+        && P200R.POLISH_METALNESS > 0.6
+        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })') === 1
         && n200(artRaw200, 'roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS') === 1)
 
     // lit-by-construction — one mesh recipe, one normal attribute, one helper
@@ -22009,6 +22014,97 @@ const WORDS62 = {
         RUN_V === 12
         && !/polishRadial|POLISH_ROUGHNESS|POLISH_METALNESS/.test(simRaw200)
         && !/from 'three'/.test(polishRaw200))
+}
+
+// ── #3941 slice 201 — THE SHINE IS EARNED: the tint gradient ──
+// Slice 200 lit the strip as a mirror, but its vertex RGB was a CONSTANT
+// mirror tint at every depth: the earned part was only the alpha ramp, so a
+// freshly-latched strip already reflected full mirror brightness — the shine
+// was switched on, not earned. Slice 201 grades the finish with its own
+// composite alpha: polish.js's polishTint(v) climbs from POLISH_TINT_RAW
+// (ground steel — what unridden steel reads as) toward POLISH_TINT_MIRROR
+// (slice 200's mirror albedo, moved into the law module with its gradient)
+// as v climbs 0 → POLISH_SAT. With the finish's metalness 0.95 the vertex
+// RGB tints the sky the mirror reflects (F0), so grading RGB grades the
+// mirror's brightness — the shine is earned at EVERY depth. The alpha laws
+// are untouched (same v, same cap, same dissolve — the blit is
+// value-identical), zero sim bytes: RUN_V stays 12.
+// MUT=polishflat201 flattens art.js's per-ring tint to the constant mirror
+// endpoint (the wiring pin dies — a fresh strip would light up again);
+// MUT=polishinvert inverts the gradient's t (the endpoint + climb law on the
+// MUTANT module dies — ground steel would out-shine the mirror). The
+// gradient law evaluates the MUTANT module (P201); the constant-value
+// checks use the clean module (P201R), so a mutant cannot validate its own
+// constants.
+{
+    const artRaw201 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const polishRaw201 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const simRaw201 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const TINTWIRE201 = 'const t = polishTint(v)'
+    const artMut201 = MUT === 'polishflat201'
+        ? artRaw201.replace(TINTWIRE201, 'const t = POLISH_TINT_MIRROR')
+        : artRaw201
+    const polishMut201 = MUT === 'polishinvert'
+        ? polishRaw201.replace('const t = Math.min(1, Math.max(0, v / POLISH_SAT))', 'const t = 1 - Math.min(1, Math.max(0, v / POLISH_SAT))')
+        : polishRaw201
+    const import201 = (src) => import(
+        'data:text/javascript;base64,' + Buffer.from(src
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const P201 = await import201(polishMut201)
+    const P201R = await import201(polishRaw201)
+    const n201 = (s, sub) => s.split(sub).length - 1
+
+    // gradient law — on the MUTANT module: the endpoints are the two
+    // single-sourced tints (float tolerance ~1e-9 — 0.82 + (0.92 − 0.82) is
+    // not 0.92 exactly), out-of-range v clamps to the ends, and the Rec.601
+    // luminance climbs STRICTLY from ground steel to mirror (a flat or
+    // inverted gradient answers equal-or-decreasing luminance).
+    let gradOK201 = true
+    const lum201 = (t) => 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]
+    const t0 = P201.polishTint(0)
+    const tS = P201.polishTint(P201R.POLISH_SAT)
+    const tHi = P201.polishTint(P201R.POLISH_SAT * 3)
+    const tLo = P201.polishTint(-1)
+    if (Math.abs(t0[0] - P201R.POLISH_TINT_RAW[0]) > 1e-9 || Math.abs(t0[1] - P201R.POLISH_TINT_RAW[1]) > 1e-9 || Math.abs(t0[2] - P201R.POLISH_TINT_RAW[2]) > 1e-9) gradOK201 = false
+    if (Math.abs(tS[0] - P201R.POLISH_TINT_MIRROR[0]) > 1e-9 || Math.abs(tS[1] - P201R.POLISH_TINT_MIRROR[1]) > 1e-9 || Math.abs(tS[2] - P201R.POLISH_TINT_MIRROR[2]) > 1e-9) gradOK201 = false
+    if (Math.abs(tHi[0] - P201R.POLISH_TINT_MIRROR[0]) > 1e-9 || Math.abs(tHi[2] - P201R.POLISH_TINT_MIRROR[2]) > 1e-9) gradOK201 = false
+    if (Math.abs(tLo[0] - P201R.POLISH_TINT_RAW[0]) > 1e-9 || Math.abs(tLo[2] - P201R.POLISH_TINT_RAW[2]) > 1e-9) gradOK201 = false
+    for (let i = 1; i <= 10; i++) {
+        if (lum201(P201.polishTint((i / 10) * P201R.POLISH_SAT)) <= lum201(P201.polishTint(((i - 1) / 10) * P201R.POLISH_SAT))) gradOK201 = false
+    }
+    ok('#3941 slice 201 the shine is earned at every depth — polishTint\'s endpoints are the two single-sourced tints (0 → POLISH_TINT_RAW, POLISH_SAT → POLISH_TINT_MIRROR, out-of-range v clamps to the ends), and its Rec.601 luminance climbs STRICTLY from ground steel to mirror, so a freshly-latched strip reads as unridden steel and only the earned depth reaches full mirror (polishinvert flips the gradient — the endpoints and the climb die)',
+        gradOK201)
+
+    // constants — on the CLEAN module: the gradient's two ends export once
+    // each, RAW is strictly darker than MIRROR on every channel (the climb
+    // has a direction), and the mirror end keeps slice 200's albedo values.
+    ok('#3941 slice 201 the gradient\'s ends are single-sourced — POLISH_TINT_RAW [0.82, 0.85, 0.90] and POLISH_TINT_MIRROR [0.92, 0.95, 1.0] export once each from the law module, RAW strictly darker than MIRROR on every channel, and the mirror end keeps slice 200\'s mirror albedo values',
+        P201R.POLISH_TINT_RAW[0] === 0.82 && P201R.POLISH_TINT_RAW[1] === 0.85 && P201R.POLISH_TINT_RAW[2] === 0.90
+        && P201R.POLISH_TINT_MIRROR[0] === 0.92 && P201R.POLISH_TINT_MIRROR[1] === 0.95 && P201R.POLISH_TINT_MIRROR[2] === 1.0
+        && P201R.POLISH_TINT_RAW.every((c, i) => c < P201R.POLISH_TINT_MIRROR[i]))
+
+    // wiring — art.js composites THROUGH polishTint: the import carries it,
+    // the constant mirror tint is GONE (count 0), no tint literal is
+    // re-declared in art.js (one source), the build-time write rides the
+    // gradient's ground-steel end (tint0), and refresh() grades each ring's
+    // RGB by its own composite v while the alpha blit stays value-identical
+    // to slice 200 (polishflat201 flattens the wiring to the constant
+    // endpoint — these pins die).
+    ok('#3941 slice 201 the cabinet composites through the law — art.js imports polishTint, ships NO constant POLISH_RGB and no re-declared tint literal, writes build-time color from polishTint(0) (tint0), and refresh() grades each ring\'s RGB by its own composite v (const t = polishTint(v)) with the alpha blit value-identical to slice 200 (polishflat201 flattens the wiring — the pins die)',
+        n201(artMut201, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js'") === 1
+        && n201(artMut201, 'const POLISH_RGB') === 0
+        && !/0\.82, 0\.85, 0\.90/.test(artMut201)
+        && !/0\.92, 0\.95, 1\.0/.test(artMut201)
+        && n201(artMut201, 'const tint0 = polishTint(0)') === 1
+        && n201(artMut201, 'col[p3] = tint0[0]; col[p3 + 1] = tint0[1]; col[p3 + 2] = tint0[2]') === 1
+        && n201(artMut201, TINTWIRE201) === 1
+        && n201(artMut201, 'const v = Math.min(POLISH_SAT, a[k] + g[k])') === 1
+        && n201(artMut201, 'c[p4 + 3] = v') === 1)
+
+    ok('#3941 slice 201 presentation by construction — the gradient rides zero sim state: RUN_V stays 12, no tint vocabulary reaches sim.js (the sim keeps owning the world; the shine is polish.js\'s and art.js\'s alone), and the law module stays pure — never three',
+        RUN_V === 12
+        && !/polishTint|POLISH_TINT/.test(simRaw201)
+        && !/from 'three'/.test(polishRaw201))
 }
 
 if (MUT) {

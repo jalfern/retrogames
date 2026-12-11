@@ -4698,13 +4698,22 @@ const GrindCityGame = () => {
                 // same composite refresh() blits (live + ghost, pre-cap), so the
                 // box tracks what the pixels actually show. null when nothing is
                 // painted yet or a vertex is behind the camera / past the far.
-                bandProbe: () => {
+                bandProbe: (ri) => {
+                    // #3941 slice 201 — optional rail index: scan ONLY that rail
+                    // and echo it back, binding the leg to the rail it meant; an
+                    // invalid index returns null. No argument → the #5902 global
+                    // scan, behavior-identical.
+                    let lo = 0, hi = polish.alpha.length
+                    if (ri !== undefined) {
+                        if (!Number.isInteger(ri) || ri < 0 || ri >= polish.alpha.length) return null
+                        lo = ri; hi = ri + 1
+                    }
                     let best = 0, bri = -1, bk = -1
-                    for (let ri = 0; ri < polish.alpha.length; ri++) {
-                        const a = polish.alpha[ri], g = polish.ghost[ri]
+                    for (let r = lo; r < hi; r++) {
+                        const a = polish.alpha[r], g = polish.ghost[r]
                         for (let k = 0; k < a.length; k++) {
                             const v = a[k] + g[k]
-                            if (v > best) { best = v; bri = ri; bk = k }
+                            if (v > best) { best = v; bri = r; bk = k }
                         }
                     }
                     if (bri < 0 || best <= 0) return null

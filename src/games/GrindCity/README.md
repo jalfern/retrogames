@@ -12648,3 +12648,82 @@ ring's 10×7 px box at one seat: the law proves the material family, the pixels
 prove it responds, but a per-rail pixel sweep is not written. And the strip's
 alpha channel still blits through `refresh` on the slate door — a fresh stamp
 shows on the next slate frame, as before.
+
+## Slice 201 — THE SHINE IS EARNED (#3941)
+
+Slice 200 lit the strip as a mirror, but its vertex RGB was a CONSTANT mirror
+tint at every depth — only the alpha ramp was earned, so a freshly-latched
+strip already reflected full mirror brightness. The shine was switched on, not
+earned. Slice 201 grades the strip's OWN RGB through `polishTint()`: a ring's
+tint climbs from GROUND STEEL (what unridden steel reads as) toward MIRROR as
+that ring's composite alpha climbs 0 → `POLISH_SAT`. With the finish's
+metalness 0.95 the vertex RGB is the mirror's F0, so grading RGB grades the
+mirror's brightness — physically honest at EVERY depth, not just the ~5-pass
+mirror payoff. The alpha laws (stamps, composite, cap, ghost) are untouched:
+same v, same cap, same dissolve; only the RGB a ring carries changes.
+
+**The law (`polish.js`).** `POLISH_TINT_RAW = [0.82, 0.85, 0.90]` (ground
+steel) and `POLISH_TINT_MIRROR = [0.92, 0.95, 1.0]` (the earned end — slice
+200's mirror albedo, moved here with its gradient) single-source the two
+ends; `polishTint(v)` lerps between them on `t = clamp(v / POLISH_SAT)`, so
+the grade is monotonic in the ring's own composite alpha and saturates with
+it. Pure numbers, no three. The cap, the ghost and the dissolve all still read
+the same `v` — the gradient rides the alpha law, it never re-prices it.
+
+**The art (`art.js`).** `buildPolishLayers`' `refresh` blit now composites each
+ring's `v` through `polishTint` and writes the graded RGB into the vertex
+colour (`c[p4+0..2] = t`, `c[p4+3] = v`), so the mirror's brightness climbs
+with the earned depth instead of starting at full shine; the strip keeps
+slice 200's lit-mirror recipe (transparent, no depth-write, polygon-offset,
+DoubleSide, normals from `polishRadial`). The rail itself is WEATHERED in the
+same commit — `railMat` 0x6e767f / roughness 0.5 / metalness 0.6 (from 0xb8bec6
+/ 0.32 / 0.85). The strip is a mirror over the rail, and a mirror over bright
+metal reads the SAME under sky IBL: measured, the strip's whole pixel
+contribution against the bright rail was 0.44/255 (visibility ON vs OFF, same
+freeze). A darker, rougher, oxidized rail gives the earned mirror the contrast
+the eye — and the proof — read against. The weathering is art, not a
+measurement crutch: the law is unchanged, the rail is simply no longer a
+mirror too.
+
+**The proof.** grindcheck's slice-201 block pins the law's math and the
+cabinet's wiring in Node (the grade is monotonic and saturates at
+`POLISH_SAT`, `refresh` composites through `polishTint`, the rail reference
+string moved with the weathering); mutants `polishflat201` (flatten the grade)
+and `polishinvert` (invert the gradient) die. prove-fail: break
+`const t = polishTint(v)` in art.js and the suite goes red, restore and green.
+The PAGE half is `scripts/grindshine.mjs` (`DEV_PORT=5173 node
+scripts/grindshine.mjs`, needs `npm run dev`) — 6/6. The drive is
+harness-seated, stated honestly in the leg's header: the teleport hook seats
+the board ON the rail at a cap-avoiding stamp slot (t = 0.35 — the three
+decorative gold caps at t 0.18/0.5/0.82 occlude the mid ring, so the leg
+stamps at t 0.35 = plaza ring 45, an unoccluded ring) with `travel: 0` pinning
+t, and the SAME evaluate injects the `grind:start` event the sim would have
+emitted at a real latch (teleport's `Object.assign` replaces `sim.events`; the
+frame loop drains them fresh into `polishFromEvents`). Five injections climb
+the same ring 0.2 → 0.9. The reads crop IN-PAGE from the WebGL canvas: the
+canvas is LETTERBOXED (clientWidth 1032×720 over a 2064×1440 backing) while
+`bandProbe`'s box is in canvas css px, so the crop scales by
+`cv.width / cv.clientWidth` and reads the backing store directly — no DOM
+overlay (the Escape hold's pause dim is excluded), no letterbox guesswork.
+Results: THE WIRE — all 8 rails echo exactly ONE painted ring at kstamp =
+round(0.35·(R−1)) at EXACTLY `POLISH_SAT` (5 × 0.20 → capped 0.9), no second
+ring, no jump between rails; THE EARN-CLIMB — the plaza's strip, one seat, one
+ring, two freezes: sky-ON box mean at α 0.2 versus α 0.9 climbs 1.39 over a
+0.00 shimmer (frozen frame), margin 1.0; THE MIRROR'S SKY — per-rail sky-on
+vs sky-off inside one freeze rises Δ41–64 over the noise floor; box-drift held
+on all 8; zero page errors.
+
+**Honest gaps left.** The climb is measured on the plaza's ONE ring at ONE
+seat, and the earned strip is a THIN DIAGONAL feature: bandProbe's
+axis-aligned bounding box is mostly rail + concrete that do not change with
+alpha, so the strip's own climb is diluted in the box mean to ~1.4/255. The
+margin (1.0) is set to that measured, exactly-reproducible, noise-free signal
+because axis-aligned dilution caps the absolute signal; the strip's
+sky-reflection MAGNITUDE is proven independently and much larger by the per-rail
+A/B (Δ41–64), and the tint math by grindcheck. A per-rail climb sweep (and a
+strip-isolating, non-axis-aligned crop) is not written. The drive is
+harness-seated — teleport + injected `grind:start`, not a real ollie latch;
+slice 172's legs own the approach, and a real run reaches the same stamps
+through the same feed, one event law, unchanged. And the A/B delta is the WHOLE
+box's sky response (rail + concrete + strip), not the strip alone — the strip's
+share of it is the climb, not the A/B.
