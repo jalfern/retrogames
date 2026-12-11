@@ -55,6 +55,19 @@ const STOMP_CAR_X = 54           // foot-box half-width against a car (body half
 const STOMP_CIV_X = 34           // foot-box half-width against a civilian (body half ~8, arms ±14)
 const STOMP_TANK_X = 58          // foot-box half-width against a tank (hull half ~38)
 
+// The hunter sinks (#6362): a chopper's loft band (y 70–160) sits 464–554 px
+// above the street — no street-level attack can reach it, so the sky was
+// scenery, not a fight. Now a reloaded chopper with the giant in range makes
+// an attack run instead: it dives from the loft band to a strafe band, holds
+// and fires there, then climbs home. The strafe band is where the giant's
+// up-punch owns the sky — at the jump apex (feet y≈400) the up-punch hit
+// point sits at y≈290 and a strafing chopper's hit-circle centre at y≈338,
+// inside the 82 px punch budget with room to align. Only the strafe fires;
+// the dive is the telegraph. The stomp stays street-only (#6355).
+export const STRAFE_Y = 320        // strafe-band centre — reachable by the jump up-punch
+const STRAFE_T = 90                // ticks held in the band (~1.5 s): jump, align, punch
+const HELI_VY = 150 / 60           // px/tick dive & climb — the sink reads as a telegraph
+
 // Our own monster cast (#3094: no names, characters or credits from the 1986 original).
 export const MONSTERS = {
     grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape' },
@@ -173,7 +186,14 @@ export function buildCity(gs) {
         gs.cars.push({ x: rnd(gs, 100, gs.cityLen - 100), y: GROUND, vx: (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 90, 160) / 60, hp: 2, reload: rnd(gs, 1.4, 3) * 60, wob: gs.rng() * 6.28 })
     }
     for (let i = 0; i < Math.min(1 + Math.floor(gs.day / 3), 3); i++) {
-        gs.helicopters.push({ x: rnd(gs, 200, gs.cityLen - 200), y: rnd(gs, 70, 160), vx: (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 60, 110) / 60, hp: 3, reload: rnd(gs, 1.2, 2.6) * 60, wob: gs.rng() * 6.28 })
+        // draw order fixed (x, band, sign, speed, reload, wobble) — the loft
+        // band is also the climb-home target (#6362), so it is kept in loftY
+        const hx = rnd(gs, 200, gs.cityLen - 200)
+        const hy = rnd(gs, 70, 160)
+        const vx = (gs.rng() < 0.5 ? -1 : 1) * rnd(gs, 60, 110) / 60
+        const reload = rnd(gs, 1.2, 2.6) * 60
+        const wob = gs.rng() * 6.28
+        gs.helicopters.push({ x: hx, y: hy, loftY: hy, vx, hp: 3, reload, wob, mode: 'loft', strafeT: 0 })
     }
 }
 
@@ -653,10 +673,24 @@ export function step(gs, pad) {
         if (h.x > gs.cityLen - 100) h.vx = -Math.abs(h.vx)
         h.reload--
         const dist = Math.abs(h.x - p.x)
-        if (h.reload <= 0 && dist < 640) {
-            h.reload = rnd(gs, 1.5, 2.8) * 60
-            fireBullet(gs, h.x, h.y + 30, p.x, p.y - 40, 380, '#ff6b8a')
-            gs.events.push({ t: 'shoot' })
+        // the hunter sinks (#6362): loft → dive → strafe-and-fire → climb.
+        // No new rng draws on the ticks — the determinism law (#494) holds.
+        if (h.mode === 'loft') {
+            if (h.reload <= 0 && dist < 640) h.mode = 'dive'
+        } else if (h.mode === 'dive') {
+            h.y += HELI_VY
+            if (h.y >= STRAFE_Y) { h.y = STRAFE_Y; h.mode = 'strafe'; h.strafeT = STRAFE_T }
+        } else if (h.mode === 'strafe') {
+            if (h.reload <= 0 && dist < 640) {
+                h.reload = rnd(gs, 1.5, 2.8) * 60
+                fireBullet(gs, h.x, h.y + 30, p.x, p.y - 40, 380, '#ff6b8a')
+                gs.events.push({ t: 'shoot' })
+            }
+            h.strafeT--
+            if (h.strafeT <= 0) h.mode = 'climb'
+        } else {
+            h.y -= HELI_VY
+            if (h.y <= h.loftY) { h.y = h.loftY; h.mode = 'loft' }
         }
     }
     for (const b of gs.bullets) {
