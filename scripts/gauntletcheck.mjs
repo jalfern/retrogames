@@ -1162,9 +1162,12 @@ if (process.argv.includes('--mutate')) {
         ['walls never fall off with the torch', 'src/games/Gauntlet/walls.js', 'return Math.max(0, Math.min(1, 1 - d / reach))', 'return 1'],
         ['the wall course is one tone', 'src/games/Gauntlet/walls.js', 'return { recess: mat.mortar, bevel: mat.lite }', 'return { recess: mat.mortar, bevel: mat.mortar }'],
         ['every world lays the same bond (#4628)', 'src/games/Gauntlet/walls.js', "const WORLD_BOND = { red: 'brick', green: 'cobble', blue: 'plate', purple: 'slab', iron: 'plate', teal: 'cobble', arcane: 'slab', sand: 'brick', gold: 'plate', obsidian: 'slab' }", "const WORLD_BOND = { red: 'brick', green: 'brick', blue: 'brick', purple: 'brick', iron: 'brick', teal: 'brick', arcane: 'brick', sand: 'brick', gold: 'brick', obsidian: 'brick' }"],
-        ['the floor ignores the material (#4293)', 'src/games/Gauntlet/walls.js', 'return { a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42), seam: mat.mortar }', "return { a: '#1a1723', b: '#171420', seam: mat.mortar }"],
+        // anchor re-pinned 2026-12-11 (red-main fix): #5942 (0956ea8) raised the
+        // stone ambient — floorTones went 0.5/0.42 → 0.66/0.55 of mat.dark. Same
+        // disease, new tones: pin the ambient the floor actually wears now.
+        ['the floor ignores the material (#4293)', 'src/games/Gauntlet/walls.js', 'return { a: scaleHex(mat.dark, 0.66), b: scaleHex(mat.dark, 0.55), seam: mat.mortar }', "return { a: '#1a1723', b: '#171420', seam: mat.mortar }"],
         ['every floor shares one grain (#5187)', 'src/games/Gauntlet/walls.js', "return FLOOR_GRAIN[WORLD_BOND[name] || 'brick']", 'return { flecks: 1, catch: 1, scratch: 0, chip: 0 }'],
-        ['the floor outranks its wall (#4293)', 'src/games/Gauntlet/walls.js', 'a: scaleHex(mat.dark, 0.5), b: scaleHex(mat.dark, 0.42)', 'a: mat.base, b: mat.lite'],
+        ['the floor outranks its wall (#4293)', 'src/games/Gauntlet/walls.js', 'a: scaleHex(mat.dark, 0.66), b: scaleHex(mat.dark, 0.55)', 'a: mat.base, b: mat.lite'],
         ['the floor never takes the torch (#4293)', 'src/games/Gauntlet/index.jsx', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT)', 'litColor((c + r) % 2 === 0 ? ft.a : ft.b, 0, FLOOR_AMBIENT)'],
         ['a tap on a card picks no hero', 'src/games/Gauntlet/select.js', 'if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i', 'if (false) return i'],
         ['a pad-driven partner ignores its input', 'src/games/Gauntlet/sim.js', 'if (partnerInp) {', 'if (false) {'],
