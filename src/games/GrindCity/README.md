@@ -12728,6 +12728,83 @@ through the same feed, one event law, unchanged. And the A/B delta is the WHOLE
 box's sky response (rail + concrete + strip), not the strip alone — the strip's
 share of it is the climb, not the A/B.
 
+## Slice 201 — THE ECHO RE-STATES THE CONTRACT (#6045 item 3)
+
+#6045 asked the park for one honest thing on resume: when a run comes back
+from the pause screen, the flow chip should re-state the streak you carried
+in — without faking a call to do it. Slice 193 proved the carry rides the
+save/load boundary; slice 201 gives it a beat. The chip glows the carried
+tier for `FLOW_ECHO_T` world seconds, then falls silent. It is a
+RE-STATEMENT, not a call: `flowCallStep` never fires, `flowCallN` never
+moves — the voice law keeps its word (one call per real rise), and the
+slice-185/193 laws stay byte-intact. No banner text changed: #5918's
+short-viewport collision is untouched.
+
+**The law (`flow.js`).** `FLOW_ECHO_T = 2.6` exports once — the echo's whole
+life in world seconds, a whole number of frames (×60 = 156, integer, so the
+world-time decay never drifts a frame). The cabinet imports it on its OWN
+line: the slice-185 laws pin the existing flow.js import's exact braces, so
+the echo's constant rides beside them, never inside them.
+
+**The beat (`index.jsx`).** `flowCarry` arms the echo from the CARRIED
+contract — `{ tier: flowHolds.tier, tick0: sim.tick }` when the held tier is
+above zero, `null` otherwise: a fresh run and a legacy pack (no flow key)
+resume in silence, exactly like the gift. `resumePending` — the single human
+resume path (attract tap via `hud.resumeFn` + KeyR) — adds one soft B5
+(987.77) blip gated on the arm; 987.77 collides with no FLOW_CALLS rung
+(440/523.25/587.33/880/1046.50/1318.51), so the voice grammar never confuses
+the re-statement for a call. The render block decays on WORLD time
+(`(sim.tick - tick0) / 60`), sets `data-echo` with the carried tier and a
+tier-colored glow (redline 255,77,77 / hot 255,138,61 / warm 255,211,94,
+fading with the age) while alive, and removes BOTH the attribute and the
+glow on expiry and on the no-echo path. The hide branch clears the echo
+before the chip goes dark — a hidden board re-states nothing — and
+`startGhost` clears it with the held ticks: the echo dies with the run it
+echoed. Both `state()` definitions expose `flowEcho` as a top-level sibling
+(`{ tier, tick0 }` or null) so a drive can witness arm and decay without
+touching the `flow` object the slice-185/193 laws pin. The sim never sees the
+beat: RUN_V stays 12, no echo byte reaches sim.js — presentation, the
+cabinet's alone.
+
+**The proof.** grindcheck's slice-201 block, seven laws: the constant's
+honest life (one export, 2.6, integer frames); the arm re-states the
+contract not the ride (carried tier, one `let flowEcho`, one dedicated
+import, and `flowCallStep(` / `flowCallN++` each appear exactly once in the
+cabinet — the echo fires NEITHER); the beat dies where the ride ends (hide
+clear before the dark, startGhost clear with the held ticks); the beat is
+world-time bounded (sim.tick decay, expiry at FLOW_ECHO_T, two removeAttribute
+and two standalone boxShadow clears); the voice never confuses the
+re-statement for a call (one gated B5, no rung collision); the beat is
+observable (both state() siblings); the sim never sees the beat (RUN_V 12).
+Five mutants — `echofake` (the arm counts a call), `echozero` (arms on a
+zero tier), `echopersist` (drops the hide clear), `echoendless` (freezes the
+decay), `echodeaf` (drops the chirp's gate) — each runs the check red on its
+own law, caught, green restored. Driven for real, two live checks in
+grindlinedrive: the ARM (resume into a carried tier-3 run → `data-echo="3"`,
+the redline glow on the chip, `carried.flow.calls === 1` — the first-read
+rise fired once; the echo added NO call) and the DECAY (cold teleport freezes
+the ticks, 160 banked ticks + one released frame → `flowEcho` null, attribute
+gone, glow cleared, screen still 'play' — the echo's own decay is the sole
+clearer; the hide branch never fires off-'play'). The gift text still reads
+'FLOW REDLINE +4 ◆' exactly; zero page errors. Drive 25/26: the one failure
+is the pre-existing attract-teach MANUAL:0f (the rAF-starved manual window
+the check's own comment warns about — identical before and after this diff,
+which touches no coach code; advisory, documented, not chased).
+
+**Honest gaps left.** The echo glows the CARRIED held tier — the contract's
+word — not the live read: a resumed run whose ride has already cooled shows
+the tier it carried while the chip itself answers to the ride. The
+first-read rise after resume is UNCHANGED (slice 193's honesty: the tracker
+is not carried, the first rise fires from zero — a call is a moment, not a
+property); the echo is a separate framed beat layered over it, not a
+replacement, so the resume window carries the rise's voice pair plus the
+chirp's blip — two sounds in one window is the price of re-stating without
+faking. The decay needs a rendered frame to be seen (the contract exposes no
+`draw`), so the drive banks ticks and releases the loop rather than trusting
+`step` alone. And the chirp is the echo's only sound on the human path — the
+harness's `restore`/`reset` call `resumeInto` directly, arming the echo
+visually in silence, like the gift.
+
 ## Slice 202 — THE PLATE RIDES THE MANUAL TOO (#6045)
 
 #6045 item 1: `grindlinedrive`'s attract-teach leg scored `MANUAL:0f` — the
