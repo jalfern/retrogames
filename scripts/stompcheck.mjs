@@ -355,6 +355,9 @@ const flatten = (gs) => {
     const gs = makeGame({ seed: 2 }); disarm(gs)
     gs.player.hp = 60; gs.combo = 1; gs.comboT = 0
     const c = gs.civilians[0]
+    // isolate the bystanders: the stomp crushes whatever stands under the boots,
+    // so the meal-at-point-blank pin needs clear street around the target
+    gs.civilians.forEach((cc, i) => { if (i !== 0) cc.x = c.x > gs.cityLen / 2 ? 60 : gs.cityLen - 60 })
     gs.player.x = c.x
     clearEv(gs)
     play(gs, { b: true })
