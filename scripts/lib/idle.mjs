@@ -2,9 +2,10 @@
 // extended to the whole shelf by #1571).
 //
 // The old rule STOPped the studio on an empty queue. The new tail of the
-// claim order (after claimOrder misses and after the QA-borrow step —
-// FORGE.md step 2 keeps QA borrow first, and never here, since a live QA
-// lane owns `feedback`) is two rungs: first Jon's flagship polish stage —
+// claim order (after claimOrder misses and after the builder feedback rung —
+// #6178: player bug reports are claimed directly by the builder, and the
+// QA lane's own `QA —` passes stay with QA, never landing here) is two
+// rungs: first Jon's flagship polish stage —
 // one of his flagship games, oldest item in its README's honest-gaps list
 // that no open QA issue already owns; then (#1571) the NEVER-DRY rung: the
 // weakest game on the SHELF, judged by open QA feedback naming it plus the
@@ -188,7 +189,8 @@ export function qaIdleStage({ issues = [], gapsByGame = {} } = {}) {
 
 // ---- the never-dry rung (#1571) ----------------------------------------
 // Jon's standing rule (#1544/#1557): the lanes never run dry. When the
-// ladder, the QA-borrow and the flagship stage all miss, pick the weakest
+// ladder (player-feedback rung included, #6178) and the flagship stage all
+// miss, pick the weakest
 // game on the shelf and ship one real gameplay fix. Weakest is judged by
 // what the board can honestly see: open QA feedback naming the game, plus
 // README honest gaps no QA issue owns. Ties break toward the older title

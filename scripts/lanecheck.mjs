@@ -74,6 +74,20 @@ section('A. pure planner')
     ok(JSON.stringify(ladder) === JSON.stringify([7, 9, 4, 5, 1]), `A1 ladder order: got ${ladder}`)
 }
 
+// A1b — #6178: the builder feedback rung is PLAYER bug reports. The QA
+// lane's own passes (title "QA — …", the warden triage's discriminator)
+// never enter the ladder; player bugs rank after the queue, oldest first.
+{
+    const issues = [
+        { ...iss(1, ['feedback']), title: 'BUG: the rider falls through the ramp lip' },
+        { ...iss(4, ['feedback']), title: 'BUG: score never banks', created_at: '2026-10-03T00:00:00Z' },
+        { ...iss(2, ['feedback']), title: 'QA — SKYHOOK SALVAGE: polish pass' },
+        { ...iss(3, ['game-queue']), created_at: '2026-10-05T00:00:00Z' },
+    ]
+    const ladder = builderLadder(issues).map((i) => i.number)
+    ok(JSON.stringify(ladder) === JSON.stringify([3, 1, 4]), `A1b QA pass excluded, player bugs after queue oldest-first: got ${ladder}`)
+}
+
 // A2 — unclaimable labels never enter the ladder
 {
     const ladder = builderLadder([

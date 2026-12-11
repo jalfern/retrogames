@@ -347,7 +347,8 @@ main() {
     # node trick). Slot a's pattern also matches pre-#1258 prompts, so a
     # session in flight across the deploy still owns its slot. Claim order
     # comes from scripts/lanes.mjs (pure core, pinned by lanecheck): games
-    # first, then feedback — the whole queue, every lane. Work that waits for
+    # first, then player feedback bugs (#6178 — the QA lane's own passes stay
+    # with QA) — the whole queue, every lane. Work that waits for
     # a lane that is NOT idle (a half-built game `building`) outranks; a game
     # `stalled` waits for Jon. jalfern's `steer` (#605) ranks after a corpse
     # but before `next`. A question (waiting-jon/question) is never a work item.

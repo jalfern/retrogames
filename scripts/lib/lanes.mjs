@@ -7,12 +7,16 @@
 // the board and both playbooks read the same ladder:
 //
 //   Builder ladder — games first ("builders the reverse"):
-//     corpses (`building`: half-built or multi-stage) → jalfern `steer` →
-//     `next` → oldest `game-queue` → oldest unclaimed `feedback` (the FORGE.md
-//     "borrow the QA lane" rule, now a ranked position instead of a last
-//     resort). Items a QA lane holds (`building-qa`) never enter the ladder,
-//     and neither do hand-run lanes' items (`lane:manual`, #3093 — the label
-//     is the hand lane's claim on the work; see docs/MANUAL-LANE.md).
+//     corpses → jalfern `steer` → `next` → oldest `game-queue` → oldest
+//     unclaimed player `feedback` bug. The feedback rung is the builder's
+//     OWN work, taken with the normal claim — not a QA borrow (#6178, Jon
+//     2026-12-10: player bug reports are game code, and an idle builder must
+//     not fall through to unasked polish work while they wait). Items a QA
+//     lane holds (`building-qa`) never enter the ladder — nor the QA lane's
+//     own feedback passes (title `QA — …`, the warden triage's discriminator;
+//     polish and art & fidelity passes stay with QA) — nor hand-run lanes'
+//     items (`lane:manual`, #3093 — the label is the hand lane's claim on the
+//     work; see docs/MANUAL-LANE.md).
 //   QA studio — feedback first (FORGE-QA.md keeps its own pick order inside
 //     that); when NO free feedback item exists it may take the queue, but only
 //     when queue items outnumber the free builder slots — a queued game goes to
@@ -52,6 +56,10 @@ const has = (i, name) => (i.labels || []).some((l) => (typeof l === 'string' ? l
 export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
 const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') || has(i, 'question') || has(i, 'stalled')
 const qaHeld = (i) => has(i, 'building-qa')
+// #6178: the QA lane files its own feedback items titled "QA — <GAME>: …"
+// (the warden's triage uses the same QA* title discriminator). Those stay
+// with the QA lanes; only player bug reports ride the builder feedback rung.
+const qaPass = (i) => /^QA\b/i.test(String(i.title || '').trim())
 // #3093: `lane:manual` marks work a hand-run lane owns or will own (docs/MANUAL-LANE.md).
 // It never enters any automatic ladder — not the builder tiers (a manual claim carries
 // `building` too, which would otherwise ride the corpse rung straight to a builder), and
@@ -68,7 +76,7 @@ export function builderLadder(issues, { owner = OWNER } = {}) {
         ...ok.filter((i) => !isB(i) && steer(i)),
         ...ok.filter((i) => !isB(i) && !steer(i) && has(i, 'next')),
         ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && has(i, 'game-queue')).sort(byAge),
-        ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && !has(i, 'game-queue') && has(i, 'feedback')).sort(byAge)]
+        ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && !has(i, 'game-queue') && has(i, 'feedback') && !qaPass(i)).sort(byAge)]
     const seen = new Set()
     return tier.filter((i) => (seen.has(i.number) ? false : (seen.add(i.number), true)))
 }

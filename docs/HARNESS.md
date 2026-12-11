@@ -304,8 +304,8 @@ new-issue link — anything Jon files joins the queue. The loop: **launchd**
 09/13/17/21 with one instruction — execute `scripts/FORGE.md` (the playbook: claim oldest
 issue → build per conventions + a harness that can fail → the only allowed merge path →
 verify prod → rewrite STATE.md). One game per session, 3-hour cap, stalled-loop exits.
-**Idle has an order (#841):** claim miss → borrow ONE QA `feedback` fix (only with no live
-QA session) → flagship polish stage (`scripts/lib/idle.mjs`: first unowned "Honest gaps"
+**Idle has an order (#841, #6178):** claim miss → oldest unclaimed player `feedback` bug,
+taken directly (player reports are game code — Jon, 2026-12-10; the QA lane's own `QA —` passes stay with QA) → flagship polish stage (`scripts/lib/idle.mjs`: first unowned "Honest gaps"
 item of SSX/Emberwood/COMET DRIFT HD/Myst/DOUBLE DRAGON/R-TYPE (the last two
 by Jon's answered #2795), skipping games QA holds `building-qa`, filed as
 its own `game-queue` issue then claimed normally) → only then STOP. The pick logic is
