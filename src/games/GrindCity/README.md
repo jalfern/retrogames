@@ -12727,3 +12727,49 @@ slice 172's legs own the approach, and a real run reaches the same stamps
 through the same feed, one event law, unchanged. And the A/B delta is the WHOLE
 box's sky response (rail + concrete + strip), not the strip alone — the strip's
 share of it is the climb, not the A/B.
+
+## Slice 202 — THE PLATE RIDES THE MANUAL TOO (#6045)
+
+#6045 item 1: `grindlinedrive`'s attract-teach leg scored `MANUAL:0f` — the
+coach-demo manual chip never crossed its readable floor inside the 260 s drive
+window, so the sign-off beat `MANUAL` was earned (the bot performs it) but
+never *shown*, and the lesson went unteached.
+
+**Root cause.** Manual had exactly one home inside the window: the v2 MANUAL
+loop, which arrives past 340 s — outside the drive's clock. The plate (v11) was
+the one loop that already rode a manual: the planner hands manual its LOOSE gate
+at v11 (`bot.cool === 0`, the same arm live play uses), the owed-mask re-opens
+manual when its lit clock sits under the floor, and `pickHint` returns it. But
+`pickDemo` promises only `DEMO_BASE.concat(extra)`, and `LOOP_EXTRA[11]` was
+`['rung']` — slice 133 grew the rung's word and never carried manual beside it.
+The filter killed the hint the planner was already giving, so the chip was never
+promised, never lit, never crossed the floor. The probe made it concrete: the
+rotation reaches v11 at ~168 s (47 samples, hints only `null`/`"rung"`),
+`demoLit.manual` stayed 0 for the ENTIRE run, and the 21 s of `seen.manual`
+were earned incidentally during v4's idle gate — earned but never shown.
+
+**The fix is one array.** `LOOP_EXTRA[11] = ['manual', 'rung']` (coach.js):
+the plate's loop now carries manual beside rung, matching the planner's own law.
+The array's order is cosmetic — `extra` is an inclusion filter, never a priority;
+`pickHint`'s return is untouched, and the truth table is untouched (the live133
+fixtures carry `manual: true`, so the manual gate stays silent at the plate; the
+driven leg's equalities hold because the mirror closer already closes rung at the
+cap, the manual gate is silent during the hold, and `lit.rung` counts the same
+ticks on both sides). The mirror chip, the floor lock and the owed mask need no
+edits: they were already built for a second word.
+
+**Honest amendments.** Slice 133's pin said rung was key 11's "only word" — that
+was rung's exclusivity among the LOOPS' words, not a claim that v11 skips
+manual; the planner's loose gate is the spec, and the pin grew manual's word the
+way C132's description already grew slice 133's honestly. Five JSON pins, four
+mutant search strings (the dare-leak mutant's replace side too, so it isolates
+the leak alone), and two join pins amended; no prose law changed meaning.
+
+**Proof.** `grindlinedrive` 24/24 — the teach leg now reads
+`MANUAL:0f~0.50s`: the contract's lit clock carries manual across its 0.5 s
+floor (the DOM frame count is 0 because software-render rAF starves below the
+~0.45 s land-bound window — the drive's own comment names the lit clock the
+honest visibility witness, and it is: 0.50 s ≥ floor). Sign-off keeps all seven
+✓, the chip-DOM agreement leg passes, and the resume/line/redline legs are
+untouched. The pre-fix probe (`demoLit.manual` = 0, 47 v11 samples) is the
+before; the drive's `~0.50s` is the after.

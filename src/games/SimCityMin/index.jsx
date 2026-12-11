@@ -17,7 +17,7 @@ import { PRESS, MESSAGES } from './attract.js'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds, fireForecasts } from './sim.js'
+import { CFG, T, newCity, step, stateHash, litSet, moveCursor, tapInbox, smolderingSeeds, fireForecasts, quakeWatch } from './sim.js'
 import { W, H, SCEN } from './scen.js'
 import { plan } from './planner.js'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, NO_GUIDE } from '../../utils/watch'
@@ -89,6 +89,7 @@ const SimCityMinGame = () => {
         let taxDirty = null
         let parts = []
         let dustTk = -1 // #6118: the tick the tornado's dust last flew from
+        let shakeUntil = 0 // #6213: the tick the quake's shake ends — paint() translates the world layer under it
         const evLog = []
 
         const say = (m) => { toastMsg = m; toast = 150 }
@@ -117,6 +118,19 @@ const SimCityMinGame = () => {
                 for (const e of floods) burst(e.x * TILE + 14, e.y * TILE + 14, 8, '#6fb7ff')
                 for (const e of held) burst(e.x * TILE + 14, e.y * TILE + 14, 5, '#c9b48a')
             }
+            // earthquake (#6213): one shake can collapse several lots in the
+            // same yearTick — one toast, one low sweep under a rumble of
+            // filtered noise, a burst per fallen lot. The shake itself rides
+            // gs.tick: paint() translates the world layer under it for 40
+            // ticks, decaying — the ground moves, the HUD does not.
+            const quakes = evts.filter((e) => e.type === 'quake')
+            if (quakes.length) {
+                say(quakes.length === 1 ? 'EARTHQUAKE — A LOT COLLAPSED' : `EARTHQUAKE — ${quakes.length} LOTS COLLAPSED`)
+                audioController.playSweep(90, 35, 0.9, 'sawtooth', 0.11)
+                audioController.playFilteredNoise(1.4, 0.07, 90)
+                shakeUntil = gs.tick + 40
+                for (const e of quakes) burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#c8b89a')
+            }
             for (const e of evts) {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
                 else if (e.type === 'deny') audioController.playTone(90, 0.08, 'square', 0.05)
@@ -131,6 +145,12 @@ const SimCityMinGame = () => {
                 // both where the seed is and where the fire waits. A null
                 // strike (nothing developed anywhere) leaves the old terse line.
                 else if (e.type === 'firewatch') { say(e.strike ? `SOMETHING SMOLDERS AT ${e.x},${e.y} — FIRE WAITS AT ${e.strike[0]},${e.strike[1]}` : `SOMETHING SMOLDERS AT ${e.x},${e.y}`); audioController.playFilteredNoise(0.6, 0.1, 240); burst(e.x * TILE + 14, e.y * TILE + 14, 3, '#c9603a') }
+                // #6213 the foreshock: the year BEFORE the quake the ground
+                // stirs — lower and longer than the smolder's crackle (the
+                // earth speaks below the fire), an earth burst, and the crack
+                // marker rides quakeWatch in paint(). A warning, never the
+                // disaster itself.
+                else if (e.type === 'quakewatch') { say(`THE GROUND STIRS AT ${e.x},${e.y}`); audioController.playFilteredNoise(1.2, 0.06, 70); burst(e.x * TILE + 14, e.y * TILE + 14, 4, '#8f7448') }
                 else if (e.type === 'spread') { burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#ffb37a') }
                 else if (e.type === 'doused') { say('FIRE Doused'); audioController.playTone(660, 0.1, 'triangle', 0.05) }
                 else if (e.type === 'ash') { audioController.playNoise(0.12, 0.06) }
@@ -163,7 +183,7 @@ const SimCityMinGame = () => {
 
         const tickDemo = () => {
             const run = demoRun(demoSc)
-            if (gs.end || demoAt >= run.length) { demoSc = (demoSc + 1) % SCEN.length; gs = newCity(demoSc); demoAt = 0 }
+            if (gs.end || demoAt >= run.length) { demoSc = (demoSc + 1) % SCEN.length; gs = newCity(demoSc); demoAt = 0; shakeUntil = 0 }
             doSim(run[demoAt++])
         }
 
@@ -449,8 +469,19 @@ const SimCityMinGame = () => {
             // marks the seed; the forecast marks the cell the law will strike.
             const fore = fireForecasts(gs)
             const smolderSet = new Set(fore.map((f) => f.y * W + f.x))
+            // #6213 the shake: for 40 ticks after a quake the world layer
+            // translates under a decaying, tk-seeded jitter — deterministic
+            // (screenshots and replays see the same frame; no dice in the
+            // juice either). The HUD draws OUTSIDE the wrap below: the ground
+            // moves, the instruments do not.
+            const shakeLeft = shakeUntil - tk
+            ctx.save()
+            if (shakeLeft > 0) {
+                const amp = Math.max(1, Math.min(3, Math.ceil(shakeLeft / 14)))
+                ctx.translate(((tk * 13) % (amp * 2 + 1)) - amp, ((tk * 7) % (amp * 2 + 1)) - amp)
+            }
             ctx.fillStyle = '#0c1410'
-            ctx.fillRect(0, 0, PXW, PXH)
+            ctx.fillRect(-4, -4, PXW + 8, PXH + 8)
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(x, y, gs.grid[y * W + x], tk, lit.has(y * W + x), smolderSet.has(y * W + x))
             // #6110 the forecast: corner brackets on the marked cell. The
             // smolder says SOMETHING is coming; the brackets say WHERE. Fire's
@@ -468,6 +499,37 @@ const SimCityMinGame = () => {
                 ctx.fillRect(bx + TILE - 8, by + 2, 6, 2); ctx.fillRect(bx + TILE - 4, by + 2, 2, 6)
                 ctx.fillRect(bx + 2, by + TILE - 4, 6, 2); ctx.fillRect(bx + 2, by + TILE - 8, 2, 6)
                 ctx.fillRect(bx + TILE - 8, by + TILE - 4, 6, 2); ctx.fillRect(bx + TILE - 4, by + TILE - 8, 2, 6)
+            }
+            // #6213 the foreshock's crack: the year before the quake, the
+            // epicenter is marked — a jagged earth-tone fissure on the seed
+            // and corner brackets on the shake zone, the fire forecast's own
+            // warning language at earth height: the smolder says SOMETHING,
+            // the brackets say WHERE, and these say the GROUND will move.
+            // Derived from quakeWatch — the same law yearTick pushes the
+            // quakewatch event under — breathing on the river's 24-tick clock.
+            const qw = quakeWatch(gs)
+            if (qw) {
+                const ex = qw.x * TILE, ey = qw.y * TILE
+                const warm = Math.floor(tk / 24) % 2 === 0
+                // the fissure: three seeded jagged legs walking out of the center
+                ctx.fillStyle = warm ? '#c8b89a' : '#8f7448'
+                for (let k = 0; k < 3; k++) {
+                    let fx = ex + 13, fy = ey + 13
+                    for (let s = 0; s < 4; s++) {
+                        fx += (tileRand(qw.x, qw.y, 80 + k * 10 + s) % 7) - 3
+                        fy += (tileRand(qw.x, qw.y, 81 + k * 10 + s) % 7) - 3
+                        ctx.fillRect(fx, fy, 2, 2)
+                    }
+                }
+                // the shake zone: corner brackets on the (2r+1) box — arms
+                // pointing in, same 2px language as the fire forecast
+                ctx.fillStyle = warm ? '#8f7448' : '#c8b89a'
+                const bx = (qw.x - qw.r) * TILE, by = (qw.y - qw.r) * TILE
+                const bw = (qw.r * 2 + 1) * TILE
+                ctx.fillRect(bx + 2, by + 2, 6, 2); ctx.fillRect(bx + 2, by + 2, 2, 6)
+                ctx.fillRect(bx + bw - 8, by + 2, 6, 2); ctx.fillRect(bx + bw - 4, by + 2, 2, 6)
+                ctx.fillRect(bx + 2, by + bw - 4, 6, 2); ctx.fillRect(bx + 2, by + bw - 8, 2, 6)
+                ctx.fillRect(bx + bw - 8, by + bw - 4, 6, 2); ctx.fillRect(bx + bw - 4, by + bw - 8, 2, 6)
             }
             // #6118 the tornado, made visible: the law has always walked
             // g.tornadoAt one cell a year — this is the funnel that walk draws.
@@ -513,6 +575,7 @@ const SimCityMinGame = () => {
                 ctx.fillRect(p.x, p.y, 2.5, 2.5)
             }
             ctx.globalAlpha = 1
+            ctx.restore() // #6213: end the shake wrap — the HUD below draws unshaken
             if (screenRef.current === 'play') {
                 const { x, y } = gs.cursor
                 ctx.strokeStyle = tk % 36 < 18 ? '#ffffff' : TOOLCOLS[toolIdx]
@@ -600,7 +663,7 @@ const SimCityMinGame = () => {
 
         const startPlay = (sc = 0) => {
             gs = newCity(sc)
-            evLog.length = 0; parts = []
+            evLog.length = 0; parts = []; shakeUntil = 0
             toolIdx = 0; taxDirty = null
             watchingRef.current = false; setWatching(false); watchRun = null; watchAt = 0 // #1637 a new city starts in your hands
             setMode('play')
@@ -655,7 +718,7 @@ const SimCityMinGame = () => {
                     if (watchingRef.current) { watchingRef.current = false; setWatching(false); playWatchStop() } // #1654
                     else {
                         const seat = seatWatch()   // #1637 batch 7: witness-state swap, or the honest decline
-                        if (seat) { gs = seat.city; watchRun = seat.run; watchAt = seat.at; watchingRef.current = true; setWatching(true); playWatchStart(); say('THE PLANNER RUNS THE CITY') } // #1654
+                        if (seat) { gs = seat.city; watchRun = seat.run; watchAt = seat.at; shakeUntil = 0; watchingRef.current = true; setWatching(true); playWatchStart(); say('THE PLANNER RUNS THE CITY') } // #1654
                         else say('ONLY A CITY THAT MATCHES THE PROVEN PLAN CAN WATCH') // #1654 the decline names the rule
                     }
                 }
@@ -730,6 +793,34 @@ const SimCityMinGame = () => {
                 place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y) },
                 years: (n) => { for (let k = 0; k < n * CFG.yearTicks && !gs.end; k++) doSim({}) },
                 step: (inp) => doSim(inp), // DEV: drive the sim the way citycheck does
+                // #6211 save/restore. The #391 omission ("the sim's state holds
+                // functions JSON can't copy") never applied here: sim.js's own
+                // contract says the city is pure data that round-trips through
+                // structuredClone, and the engine has zero Math.random (citycheck
+                // enforces), so a restored city replays deterministically —
+                // replays can be state snapshots, not just scripts.
+                snapshot: () => ({ gs: structuredClone(gs), tool: toolIdx }),
+                restore: (s) => {
+                    if (!s || !s.gs) return false
+                    gs = structuredClone(s.gs) // clone both ways: a snapshot stays reusable
+                    toolIdx = Math.max(0, Math.min(TOOLVALS.length - 1, s.tool | 0))
+                    // the inbox keeps only events the restored city has lived
+                    // through — stamps are monotonic, so this is cap-safe
+                    while (evLog.length && evLog[evLog.length - 1].tick > gs.tick) evLog.pop()
+                    taxDirty = null; parts = []
+                    watchRun = null; watchAt = 0 // a restore hands the city back to you
+                    watchingRef.current = false; setWatching(false)
+                    if (gs.end) {
+                        // reproduce the end screen finish() would have shown
+                        setEnd({ win: gs.end === 'win', why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score })
+                        overAtRef.current = performance.now()
+                        setMode('over')
+                    } else {
+                        setEnd(null)
+                        setMode('play')
+                    }
+                    return true
+                },
             }
             mountDbg({
                 title: 'SIMCITY-MIN',

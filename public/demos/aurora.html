@@ -191,7 +191,7 @@ function buildSkateTexture() {
 
   // 1. Hero graceful Figure-8 loops right across the foreground/mid-lake
   const fig8Configs = [
-    { cx: 512, cy: 480, rx: 195, ry: 118, rot: -0.18, turns: 1.95, w: 1.45, a: 0.90 },
+    { cx: 512, cy: 480, rx: 195, ry: 118, rot: -0.18, turns: 1.95, w: 1.60, a: 0.95 },
     { cx: 305, cy: 610, rx: 145, ry: 88,  rot: 0.30,  turns: 1.65, w: 1.25, a: 0.72 },
     { cx: 725, cy: 455, rx: 155, ry: 92,  rot: -0.44, turns: 1.75, w: 1.20, a: 0.70 },
     { cx: 520, cy: 255, rx: 170, ry: 88,  rot: 0.12,  turns: 1.80, w: 1.15, a: 0.65 },
@@ -247,7 +247,7 @@ function buildSkateTexture() {
   }
 
   // 3. Long sweeping skating arcs crossing the lake at varied angles
-  for (let s = 0; s < 18; s++) {
+  for (let s = 0; s < 12; s++) {
     const x0 = rng() * 1024;
     const y0 = rng() * 1024;
     const ang = (rng() - 0.5) * Math.PI * 2.0;
@@ -263,7 +263,7 @@ function buildSkateTexture() {
       cx += Math.cos(a) * ds;
       cy += Math.sin(a) * ds;
     }
-    strokeCurve(pts, 0.85 + rng() * 0.65, 0.28 + rng() * 0.44, rng() > 0.5 ? 2.4 : 0, 0.08);
+    strokeCurve(pts, 0.8 + rng() * 0.5, 0.12 + rng() * 0.22, rng() > 0.5 ? 2.4 : 0, 0.05);
   }
 
   // 4. Delicate figure-skater spin rosettes (concentric scratch whorls)
@@ -283,11 +283,11 @@ function buildSkateTexture() {
       const rad = sp.r * (0.20 + 0.80 * u);
       pts.push([sp.cx + Math.cos(th) * rad, sp.cy + Math.sin(th) * rad * 0.85]);
     }
-    strokeCurve(pts, 0.95, 0.68, 0, 0.26);
+    strokeCurve(pts, 0.95, 0.52, 0, 0.16);
   }
 
   // 5. Crisp hockey-stop carving crescents with delicate frosted snow spray
-  for (let h = 0; h < 10; h++) {
+  for (let h = 0; h < 6; h++) {
     const cx = 140 + rng() * 744;
     const cy = 140 + rng() * 744;
     const r = 42 + rng() * 56;
@@ -298,11 +298,11 @@ function buildSkateTexture() {
       const th = a0 + (i / 28) * span;
       pts.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r]);
     }
-    strokeCurve(pts, 1.55, 0.82, 3.6, 0.38);
+    strokeCurve(pts, 1.35, 0.55, 3.6, 0.22);
   }
 
   // 6. Faint older hair-thin cross-scratches from earlier skaters
-  for (let m = 0; m < 56; m++) {
+  for (let m = 0; m < 30; m++) {
     const x0 = rng() * 1024;
     const y0 = rng() * 1024;
     const x1 = x0 + (rng() - 0.5) * 380;
@@ -317,7 +317,7 @@ function buildSkateTexture() {
         it * it * y0 + 2 * it * t * my + t * t * y1,
       ]);
     }
-    strokeCurve(pts, 0.65 + rng() * 0.55, 0.14 + rng() * 0.24, 0, 0.02);
+    strokeCurve(pts, 0.65 + rng() * 0.55, 0.09 + rng() * 0.13, 0, 0.02);
   }
 
   const cutData = cCtx.getImageData(0, 0, S, S).data;
