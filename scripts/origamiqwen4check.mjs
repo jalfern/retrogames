@@ -55,12 +55,12 @@ async function launch() {
 }
 
 // authored silhouette bboxes (paper units), pinned from the FIGURES data:
-//   crane = envelope base -> half fold -> kite base
-//   frog  = envelope base -> bottom tip up -> two leg folds
+//   crane = envelope -> half fold -> kite -> wedge tail (body + tapering tail)
+//   frog  = envelope -> bottom tip up -> two angled splayed leg folds
 //   boat  = hat chain -> hull strip
 const BBOX = {
-  crane: { x0: -0.5, y0: -1.0, x1: 0.5, y1: 0.0 },
-  frog: { x0: -0.7, y0: -0.19, x1: 0.7, y1: 0.68 },
+  crane: { x0: -0.5, y0: -0.15, x1: 0.5, y1: 0.70 },
+  frog: { x0: -0.70, y0: -0.19, x1: 0.70, y1: 0.68 },
   boat: { x0: -1.0, y0: 0.0, x1: 1.0, y1: 0.5 },
 }
 
@@ -121,7 +121,7 @@ async function main() {
     ok('auto-loop folds itself (no tap needed)', loop.folded, loop.phase)
 
     // fold engine: each figure's completed silhouette matches the authored data
-    for (const [name, fig, n] of [['crane', 0, 7], ['frog', 1, 7], ['boat', 2, 4]]) {
+    for (const [name, fig, n] of [['crane', 0, 8], ['frog', 1, 7], ['boat', 2, 4]]) {
       const r = await page.evaluate(([fig, n]) => {
         const T = window.__origamiqwen4Test
         T.setFigure(fig)
