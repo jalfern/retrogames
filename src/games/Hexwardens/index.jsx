@@ -288,6 +288,7 @@ export default function HexwardensGame() {
                     mission: gs.mission ? gs.mission.id : '',
                     squad: gs.units.filter((u) => u.alive && u.side === 0).length,
                     warband: gs.units.filter((u) => u.alive && u.side === 1).length,
+                    grudge: gs ? [gs.grudge[0].size, gs.grudge[1].size] : null,
                     hash: stateHash(gs),
                 } : { st: screenRef.current }),
                 probe: () => (gs ? { turn: gs.turn, phase: gs.phase, score: gs.score, end: gs.end || '', seed: gs.seed } : {}),

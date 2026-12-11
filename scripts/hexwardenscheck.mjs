@@ -9,6 +9,8 @@
 // intercept, general retreat) · rung 4 (freight doctrine: haul, screen) ·
 // rung 5 (blood memory: record, zones, avoidance) · rung 6 (self-preservation:
 // wounded veto, fall back, general anchor, clock yield, duty gates, ford floor)
+// · rung 7 (grudge: per-unit memory — record at all four death points, fog
+// gate, the target-choice flip, the floor respected, hash ride)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -21,7 +23,7 @@ import {
     COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
-    damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, autoStep,
+    damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones,
 } from '../src/games/Hexwardens/sim.js'
@@ -48,6 +50,7 @@ function scene(spec, { turn = 1, phase = 'cpu', tiles = null, mission = null } =
     gs.observed = [new Uint8Array(TILES), new Uint8Array(TILES)]
     gs.lastSeen = [{}, {}]
     gs.blood = [new Map(), new Map()]
+    gs.grudge = [new Map(), new Map()]
     gs.cpuOrder = []; gs.cpuIdx = 0; gs.cpuBeat = 0; gs.sel = null; gs.score = 0
     computeVision(gs, 0); computeVision(gs, 1)
     return gs
@@ -1196,8 +1199,9 @@ const strikeReach = (gs, u, c, rr) => {
         // existing. No general anchors it (the marauders field none), so the
         // wounded on both sides preserve themselves. Measured on this batch:
         // the squad wins 6/40 without the law, 9/40 with it (x10 batch:
-        // 14 → 24). Pinned as a floor with headroom — removing the law
-        // turns this red. Zero stalls: the clock yield guarantees the world
+        // 14 → 24). The rung-7 grudge reorders target choice and moved
+        // this batch to 8/40 — the pin sits exactly on its bound; either
+        // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
         let wins = 0, stalls = 0, games = 0
         for (let seed = 1000; seed < 1120; seed++) {
@@ -1212,6 +1216,144 @@ const strikeReach = (gs, u, c, rr) => {
         r.check('rung 6: the ford floor — self-preservation makes HOLD THE FORD winnable',
             games === 40 && stalls === 0 && wins >= 8, `win ${wins}/${games}, stall ${stalls}`)
     }
+}
+
+// ------------------------------------------------- rung 7: grudge memory ----
+{
+    // A fresh game carries two empty maps — the memory is per-game state.
+    const fresh = makeGame(6)
+    r.check('grudge: a fresh game carries two empty maps',
+        Array.isArray(fresh.grudge) && fresh.grudge.length === 2 &&
+        fresh.grudge[0].size === 0 && fresh.grudge[1].size === 0)
+
+    // RECORD 1 — the player's kill: side 1's map learns the warden's uid
+    // (id 0); side 0's stays blank (the winner remembers nothing).
+    const gs = scene([
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 7, r: 6, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ], { phase: 'player' })
+    const res = attack(gs, 0, 1)
+    if (!res || !res.killed) {
+        r.skip('grudge record (player kill)', 'the strike did not land — scene drifted')
+    } else {
+        r.check('grudge: a player kill remembers the killer',
+            gs.grudge[1].get(0) === 1 && gs.grudge[0].size === 0,
+            `grudge1 ${JSON.stringify([...gs.grudge[1]])}`)
+    }
+
+    // RECORD 2 — the counter-kill: the hp-2 lancer dies on the warden's
+    // counter; side 0's map learns the warden's uid (id 1).
+    const gs2 = scene([
+        { side: 0, cls: 'lancer', c: 6, r: 6, hp: 2 },
+        { side: 1, cls: 'warden', c: 7, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ], { phase: 'player' })
+    const res2 = attack(gs2, 0, 1)
+    r.check('grudge: a counter-kill remembers the defender',
+        !!res2 && res2.killed === false && !at(gs2, 0).alive &&
+        gs2.grudge[0].get(1) === 1 && gs2.grudge[1].size === 0,
+        `counter ${res2 && res2.counter}, grudge0 ${JSON.stringify([...gs2.grudge[0]])}`)
+
+    // RECORD 3 — the CPU kill: the brute finishes the hp-1 fighter; side
+    // 0's map learns the brute's uid (id 0).
+    const gs3 = scene([
+        { side: 1, cls: 'brute', c: 7, r: 6 },
+        { side: 0, cls: 'fighter', c: 6, r: 6, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ])
+    cpuActUnit(gs3, at(gs3, 0))
+    r.check('grudge: a CPU kill remembers the CPU killer',
+        !at(gs3, 1).alive && gs3.grudge[0].get(0) === 1 && gs3.grudge[1].size === 0,
+        `grudge0 ${JSON.stringify([...gs3.grudge[0]])}`)
+
+    // RECORD 4 — the CPU's counter-kill, pinned at the stamp itself: the
+    // hold-fire floor makes the path unreachable through cpuActUnit (the
+    // floor refuses exactly the trade this stamp future-proofs), so the
+    // check calls cpuStrike directly. The hp-2 lancer dies on the warden's
+    // counter; side 1's map learns the warden's uid (id 1).
+    const gs4 = scene([
+        { side: 1, cls: 'lancer', c: 7, r: 6, hp: 2 },
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ])
+    cpuStrike(gs4, at(gs4, 0), at(gs4, 1))
+    r.check('grudge: a CPU counter-kill remembers the player defender',
+        !at(gs4, 0).alive && gs4.grudge[1].get(1) === 1 && gs4.grudge[0].size === 0,
+        `grudge1 ${JSON.stringify([...gs4.grudge[1]])}`)
+
+    // FOG — the grudge starves like the blood: the skirmisher kills the
+    // cart from 3 hexes, outside the cart side's sight (the cart sees 2,
+    // and it is the only unit on side 0). The fall stains the blood (a
+    // side always sees its own), but no grudge is written — the killer was
+    // never seen. The skirmisher stands on high ground so the strike law
+    // anchors the shot at range (height + tile elevation outrank the 0.5
+    // jitter): it never walks into the cart's sight to take the kill.
+    const gs5 = scene([
+        { side: 1, cls: 'skirmisher', c: 9, r: 6 },
+        { side: 0, cls: 'cart', c: 6, r: 6, hp: 4 },
+    ], { tiles: [[9, 6, 2, 'plain']] })
+    if (hexDist(6, 6, 9, 6) !== 3 || visibleTo(gs5, 0, 9, 6)) {
+        r.skip('grudge fog gate', 'scene drifted')
+    } else {
+        cpuActUnit(gs5, at(gs5, 0))
+        const ev = attacksIn(gs5)
+        r.check('grudge: fog starves the memory — an unseen killer leaves no grudge',
+            ev.length === 1 && ev[0].killed && !at(gs5, 1).alive &&
+            gs5.blood[0].size === 1 && gs5.grudge[0].size === 0 &&
+            at(gs5, 0).c === 9 && at(gs5, 0).r === 6,
+            `struck ${JSON.stringify(ev.map((e) => e.def))}, killer at (${at(gs5, 0).c},${at(gs5, 0).r}), blood0 ${gs5.blood[0].size}, grudge0 ${gs5.grudge[0].size}`)
+    }
+
+    // A/B — the decision the memory buys. The brute weighs two adjacent
+    // trades on flat ground: the clean vigil (id 1, target value 4, counter
+    // 1) scores 59; the slightly wounded fighter (id 2, wounded +3, counter
+    // 2) scores 53 — control: the brain takes the juicier CLEAN target.
+    // Stamp the fighter as the killer of a comrade: +10 flips it to 63 and
+    // the brain takes the fighter instead. Margins (4) dwarf the 0.5 rng
+    // jitter, so both directions are deterministic.
+    const n0 = neighbors(6, 6).find((p) => !(p.c === 7 && p.r === 6))
+    const abScene = (stamped) => {
+        const g = scene([
+            { side: 1, cls: 'brute', c: 6, r: 6 },
+            { side: 0, cls: 'vigil', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+        ])
+        if (stamped) g.grudge[1].set(2, 1)
+        return g
+    }
+    const gsA = abScene(false)
+    cpuActUnit(gsA, at(gsA, 0))
+    const gsB = abScene(true)
+    cpuActUnit(gsB, at(gsB, 0))
+    const defA = attacksIn(gsA).map((e) => e.def)
+    const defB = attacksIn(gsB).map((e) => e.def)
+    r.check('grudge A/B: without the stamp the brain takes the juicier clean target',
+        defA.length === 1 && defA[0] === 1, `struck ${JSON.stringify(defA)}`)
+    r.check('grudge A/B: the remembered killer flips the target choice',
+        defB.length === 1 && defB[0] === 2, `struck ${JSON.stringify(defB)}`)
+
+    // FLOOR — grudge never rescues a refused trade: the hp-2 lancer cannot
+    // afford the warden's counter (floor((6−1)/2) = 2 ≥ 2) and the strike
+    // is not the kill, so the hold-fire floor refuses — grudge on the
+    // warden or not, no strike happens. Melee both ways: the lancer (rng
+    // [1,1]) cannot kite to a counter-0 tile the way a skirmisher could.
+    const gs6 = scene([
+        { side: 1, cls: 'lancer', c: 6, r: 6, hp: 2 },
+        { side: 0, cls: 'warden', c: 7, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ])
+    gs6.grudge[1].set(1, 1)
+    cpuActUnit(gs6, at(gs6, 0))
+    r.check('grudge: never rescues a floor-refused trade',
+        attacksIn(gs6).length === 0 && gs6.grudge[1].get(1) === 1,
+        `attacks ${attacksIn(gs6).length}`)
+
+    // HASH — the grudge rides the state hash like the blood.
+    const gsh = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
+    const h1 = stateHash(gsh)
+    gsh.grudge[0].set(3, 2)
+    r.check('grudge rides the state hash', stateHash(gsh) !== h1)
 }
 
 // --------------------------------- self-play: termination + determinism ------

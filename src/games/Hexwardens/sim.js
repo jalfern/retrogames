@@ -241,6 +241,7 @@ export function makeGame(seed) {
         vis: [new Set(), new Set()],
         lastSeen: [{}, {}],           // side → { unitId: {c,r,turn} } — memory of the enemy
         blood: [new Map(), new Map()], // side → Map(tileKey → deaths) — memory of where OURS fell
+        grudge: [new Map(), new Map()], // side → Map(killerUid → deaths) — memory of WHO killed OURS
         sel: null,                    // { id, moved } | null
         cursor: { c: pDep[0].c, r: pDep[0].r },
         prev: { left: false, right: false, up: false, down: false, a: false, b: false },
@@ -372,12 +373,12 @@ export function attack(gs, attId, defId) {
     const dmg = damageOf(gs, att, def)
     def.hp -= dmg
     const killed = def.hp <= 0
-    if (killed) { def.hp = 0; def.alive = false; markBlood(gs, def, def.c, def.r) }
+    if (killed) { def.hp = 0; def.alive = false; markBlood(gs, def, def.c, def.r); markGrudge(gs, def, att) }
     let counter = 0
     if (!killed && canAttack(gs, def, att)) {
         counter = Math.max(1, Math.floor(damageOf(gs, def, att) / 2))
         att.hp -= counter
-        if (att.hp <= 0) { att.hp = 0; att.alive = false; markBlood(gs, att, att.c, att.r) }
+        if (att.hp <= 0) { att.hp = 0; att.alive = false; markBlood(gs, att, att.c, att.r); markGrudge(gs, att, def) }
     }
     att.acted = true; att.moved = true
     gs.sel = null
@@ -506,6 +507,7 @@ const WOUND_N = 1, WOUND_D = 3   // wounded ⇔ hp·WOUND_D ≤ maxHp·WOUND_N (
 const FLEE_D = 6                 // score weight per tile of distance from the threat
 const FLEE_W = 10                // score weight of a fall-back tile's threat (the general's own)
 const HEAL_W = 8                 // score weight of grove ground — groves heal at turn start
+const GRUDGE_W = 10              // score weight of striking the killer of a comrade (grudge)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -592,6 +594,23 @@ function markBlood(gs, dead, c, r) {
     m.set(k, (m.get(k) ?? 0) + 1)
 }
 
+// ------------------------------------------------------ grudge memory ------
+// Rung 7 (#6167): the side that bled remembers WHO did it. Alongside every
+// blood stamp, a witnessed death writes the killer's uid onto the dying
+// side's grudge map; strikeScore adds a flat GRUDGE_W to any trade against
+// a remembered killer. The weight is deliberately small — under the kill
+// (+80), the general (+25) and the bodyguard (+20) — so it only reorders
+// trades the floor already allowed: it never rescues a hold-fire refusal,
+// never overrides the rung-6 wounded veto, and puts duty above vengeance.
+// Fog honesty lives in the stamp, as with blood: a unit killed by an
+// unseen bow leaves no grudge — the fog starves the memory the same way.
+function markGrudge(gs, dead, killer) {
+    if (!killer || !killer.alive) return
+    if (!visibleTo(gs, dead.side, killer.c, killer.r)) return   // fog: only seen killers are grudged
+    const m = gs.grudge[dead.side]
+    m.set(killer.id, (m.get(killer.id) ?? 0) + 1)
+}
+
 // The worst damage `u` would take standing on each landable tile, from the
 // enemy's NEXT-TURN reach: every enemy unit's Dijkstra landing tiles (plus
 // where it stands), its range band around the candidate tile, and the damage
@@ -657,6 +676,9 @@ function strikeScore(gs, u, k, f, guard, anchored) {
     s += (f.maxHp - f.hp) * 3
     s -= counter * COUNTER_W
     if (f === guard) s += 20
+    // Grudge (rung 7): the killer of a comrade is preferred — a flat bonus
+    // that reorders only the trades the floor above already allowed.
+    if ((gs.grudge[u.side].get(f.id) ?? 0) >= 1) s += GRUDGE_W
     return { s, dmg, counter, killed: f.hp <= dmg }
 }
 
@@ -854,18 +876,21 @@ export function cpuActUnit(gs, u) {
     return { held: true }
 }
 
-function cpuStrike(gs, u, f) {
+// Exported: hexwardenscheck pins the counter-kill stamp directly — the
+// hold-fire floor makes this path unreachable through cpuActUnit, and the
+// stamp is future-proofing for any caller.
+export function cpuStrike(gs, u, f) {
     const dmg = damageOf(gs, u, f)
     f.hp -= dmg
     const killed = f.hp <= 0
-    if (killed) { f.hp = 0; f.alive = false; markBlood(gs, f, f.c, f.r) }
+    if (killed) { f.hp = 0; f.alive = false; markBlood(gs, f, f.c, f.r); markGrudge(gs, f, u) }
     let counter = 0
     if (!killed && canAttack(gs, f, u)) {
         counter = Math.max(1, Math.floor(damageOf(gs, f, u) / 2))
         u.hp -= counter
         // the hold-fire floor refuses trades that kill u without killing f,
         // so this stamp is future-proofing: the law holds for any caller
-        if (u.hp <= 0) { u.hp = 0; u.alive = false; markBlood(gs, u, u.c, u.r) }
+        if (u.hp <= 0) { u.hp = 0; u.alive = false; markBlood(gs, u, u.c, u.r); markGrudge(gs, u, f) }
     }
     if (f.side === 0) gs.score = Math.max(0, gs.score - counter * 5)
     gs.events.push({ type: 'attack', att: u.id, def: f.id, dmg, counter, killed, at: [f.c, f.r], cpu: true })
@@ -1031,8 +1056,9 @@ export function stateHash(gs) {
         put(u.id); put(u.side); put(u.c); put(u.r); put(u.hp); put(u.alive ? 1 : 0); put(u.acted ? 1 : 0)
     }
     // blood memory rides the hash (rung 5): Map iteration is insertion order,
-    // so the same action sequence hashes the same.
+    // so the same action sequence hashes the same. Grudge (rung 7) rides it too.
     for (const m of gs.blood) for (const [k, n] of m) { put(k); put(n) }
+    for (const m of gs.grudge) for (const [id, n] of m) { put(id); put(n) }
     for (let s = 0; s < 2; s++) {
         let sum = 0
         for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]
