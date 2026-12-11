@@ -84,6 +84,26 @@ function roundRect(g, x, y, w, h, r) {
     g.closePath()
 }
 
+// Seeded asphalt grain for the Mode 7 ground (ART.md bar 3 — "ground has
+// grain"): a 2x2-block speckle plus a coarser wear-patch layer. Pure and
+// node-safe, so kartcheck can pin its density and luminance neutrality
+// without a browser: symmetric ±5 speckle and ±3 patches keep the mean at
+// zero, so the road still grades as grey asphalt (#226's pin) while the
+// surface stops reading as a flat slab.
+export function grainShift(px, py) {
+    const h = (px * 73 + py * 1597 + ((px * py) & 63)) >>> 0
+    const cell = (((px >> 4) * 2654435761) ^ ((py >> 4) * 40503)) >>> 0
+    const speck = h % 100
+    let k = 0
+    if (speck < 17) k = -5
+    else if (speck < 34) k = 5
+    const c = cell % 100
+    let p = 0
+    if (c < 14) p = -3
+    else if (c >= 86) p = 3
+    return k + p
+}
+
 // ---- the Mode 7 ground: one 2048² texture painted once at boot ----
 //
 // Concentric strokes, WIDEST first. Each stroke is centred on the centerline,
@@ -156,7 +176,32 @@ export function buildGround() {
     // the grandstands no longer stand on the grass as flat cards — they live
     // in the parallax background band (buildSky.stand), where the far scenery
     // belongs. The ground texture is road / kerb / barrier / grass only now.
-    return x.getImageData(0, 0, TX, TY)
+    const img = x.getImageData(0, 0, TX, TY)
+
+    // asphalt grain: ride ONLY the road's named grey, so kerb, dash panels,
+    // the start line and the grass keep their own language untouched
+    const d = img.data
+    const R = 138, G = 138, B = 146   // SNES.road #8a8a92
+    for (let py = 0; py < TY; py += 2) {
+        for (let px = 0; px < TX; px += 2) {
+            const s = grainShift(px, py)
+            if (s === 0) continue
+            for (let oy = 0; oy < 2; oy++) {
+                const row = (py + oy) * TX
+                for (let ox = 0; ox < 2; ox++) {
+                    const i = (row + px + ox) * 4
+                    if (Math.abs(d[i] - R) > 2 || Math.abs(d[i + 1] - G) > 2 || Math.abs(d[i + 2] - B) > 2) continue
+                    const v = d[i] + s
+                    d[i] = v < 0 ? 0 : v > 255 ? 255 : v
+                    const v2 = d[i + 1] + s
+                    d[i + 1] = v2 < 0 ? 0 : v2 > 255 ? 255 : v2
+                    const v3 = d[i + 2] + s
+                    d[i + 2] = v3 < 0 ? 0 : v3 > 255 ? 255 : v3
+                }
+            }
+        }
+    }
+    return img
 }
 
 // ---- sky: a fixed parallax mask, sampled against the camera heading ----
