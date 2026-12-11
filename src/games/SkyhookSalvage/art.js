@@ -17,7 +17,7 @@ export const PALETTE = {
     deep: 0x081c28,        // trough water
     shallow: 0x12384a,     // crest water
     foam: 0xc9dde6,        // crest foam
-    skyZenith: 0x0b1016,   // storm charcoal overhead
+    skyZenith: 0x0f161e,   // storm charcoal overhead (lifted off pure black)
     skyHorizon: 0x26313b,  // the grey band the sea fades into
     fog: 0x222c35,
     moon: 0xbfd2e2,
@@ -420,6 +420,7 @@ export function buildSky() {
         uZenith: { value: new THREE.Color(PALETTE.skyZenith) },
         uHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
         uFlash: { value: 0 },
+        uMoonDir: { value: MOON_DIR.clone() },
     }
     const mat = new THREE.ShaderMaterial({
         uniforms,
@@ -437,10 +438,40 @@ export function buildSky() {
             uniform vec3 uZenith;
             uniform vec3 uHorizon;
             uniform float uFlash;
+            uniform vec3 uMoonDir;
             varying vec3 vDir;
+
+            float hash13(vec3 p) {
+                p = fract(p * 0.1031);
+                p += dot(p, p.zyx + 31.32);
+                return fract((p.x + p.y) * p.z);
+            }
+
             void main() {
-                float y = clamp(normalize(vDir).y, 0.0, 1.0);
+                vec3 d = normalize(vDir);
+                float y = clamp(d.y, 0.0, 1.0);
                 vec3 col = mix(uHorizon, uZenith, pow(y, 0.55));
+                // storm glow hugging the horizon so the sea line reads
+                col += vec3(0.09, 0.12, 0.15) * exp(-y * 7.0);
+
+                // sparse stars, overhead only, thinned toward the horizon
+                vec3 sp = d * 90.0;
+                vec3 cell = floor(sp);
+                float h = hash13(cell);
+                vec3 jitter = vec3(hash13(cell + 1.7), hash13(cell + 3.1), hash13(cell + 5.3)) - 0.5;
+                float dd = length(fract(sp) - 0.5 - jitter * 0.6);
+                float star = step(0.993, h);
+                star *= 1.0 - smoothstep(0.05, 0.28, dd);
+                star *= smoothstep(0.05, 0.30, y);
+                col += star * vec3(0.70, 0.80, 0.90) * 0.8;
+
+                // the moon that drives the water light: a small disc + halo
+                float md = dot(d, normalize(uMoonDir));
+                float mc = clamp(md, 0.0, 1.0);
+                float disc = smoothstep(0.99940, 0.99980, md);
+                float halo = pow(mc, 220.0) * 0.55 + pow(mc, 36.0) * 0.10;
+                col += vec3(0.78, 0.85, 0.92) * (disc * 1.25 + halo);
+
                 col += uFlash * vec3(0.5, 0.58, 0.68) * (0.35 + 0.65 * (1.0 - y));
                 gl_FragColor = vec4(col, 1.0);
             }
