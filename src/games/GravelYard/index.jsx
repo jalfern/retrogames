@@ -191,7 +191,7 @@ export default function GravelYard() {
     const selectRef = useRef(1)
     const keys1Ref = useRef({})
     const keys2Ref = useRef({})
-    const hudRef = useRef({ toast: '', toastT: 0, radio: null, radioT: 0, shake: 0, flash: 0, popT: 0, popCents: 0, boardShake: 0, stampT: 0, jamFlash: 0, tipT: 0, pinT: 0, puffs: [], plumes: [] })
+    const hudRef = useRef({ toast: '', toastT: 0, radio: null, radioT: 0, shake: 0, flash: 0, popT: 0, popCents: 0, popLossT: 0, popLossC: 0, boardShake: 0, stampT: 0, jamFlash: 0, tipT: 0, pinT: 0, puffs: [], plumes: [] })
     const overAtRef = useRef(0)
     const seedRef = useRef(1)
     const modelSeatRef = useRef(null)
@@ -311,7 +311,8 @@ export default function GravelYard() {
             if (f.k === 'radio') { hud.radio = { who: f.who, text: f.text }; hud.radioT = 170 }
             if (f.k === 'orderDone') { hud.popT = 26; hud.popCents = f.cents || 0 }
             if (f.k === 'jam') { hud.shake = 26; hud.jamFlash = 30 }
-            if (f.k === 'spill' || f.k === 'refuse') hud.shake = 16
+            if (f.k === 'spill') { hud.shake = 16; if (f.cost) { hud.popLossT = 26; hud.popLossC = f.cost } } // #6349: the charge rides the spill fx
+            if (f.k === 'refuse') hud.shake = 16
             if (f.k === 'refuse') hud.boardShake = 22 // the order board rattles on a strike
             if (f.k === 'pin') hud.pinT = 18 // #1759: fresh pin — the ticket frame flashes
             if (f.k === 'ruined') hud.shake = 40
@@ -706,6 +707,7 @@ export default function GravelYard() {
             if (hud.toastT > 0) hud.toastT--
             if (hud.radioT > 0) hud.radioT--
             if (hud.popT > 0) hud.popT--
+            if (hud.popLossT > 0) hud.popLossT--
             if (hud.boardShake > 0) hud.boardShake--
             if (hud.stampT > 0) hud.stampT--
             if (hud.shake > 0) hud.shake--
@@ -922,6 +924,16 @@ export default function GravelYard() {
                 ctx.globalAlpha = Math.min(1, hud.popT / 12)
                 ctx.fillStyle = '#7ae07a'
                 ctx.fillText(`+${hud.popCents}C`, 158, 12 - (26 - hud.popT) * 0.45)
+                ctx.globalAlpha = 1
+                ctx.font = '9px "Press Start 2P", monospace'
+            }
+            if (hud.popLossT > 0 && hud.popLossC > 0) { // #6349: the yard's charge floats up in red beside the ticker
+                ctx.font = '8px "Press Start 2P", monospace'
+                ctx.globalAlpha = Math.min(1, hud.popLossT / 12)
+                ctx.fillStyle = '#ff5252'
+                let lx = 158
+                if (hud.popT > 0 && hud.popCents > 0) lx += ctx.measureText(`+${hud.popCents}C`).width + 6
+                ctx.fillText(`-${hud.popLossC}C`, lx, 12 - (26 - hud.popLossT) * 0.45)
                 ctx.globalAlpha = 1
                 ctx.font = '9px "Press Start 2P", monospace'
             }

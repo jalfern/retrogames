@@ -372,7 +372,16 @@ function stepPlant(gs) {
         gs.log.push({ b: p.batch, c: coarse, f: fines, s: spillC + spillF })
         gs.fx.push({ k: 'batchEnd', c: coarse, f: fines, tick: gs.tick })
         radio(gs, 'SCREEN', coarse > fines ? 'COARSE OUT' : fines > coarse ? 'FINES OUT' : 'HALF AND HALF')
-        if (spillC + spillF > 0) { gs.fx.push({ k: 'spill', n: spillC + spillF, tick: gs.tick }); radio(gs, 'SCREEN', 'BAYS OVERFLOWING!') }
+        if (spillC + spillF > 0) {
+            // #6349: the yard charges for waste — the README's "-$ at spill" rule
+            // finally exists. Grade rates (RATE, no new magic number), floored at 0
+            // exactly like the lapse rule; the radio names the charge the way
+            // "... LAPSED -20C" names its own.
+            const cost = spillC * RATE.coarse + spillF * RATE.fines
+            gs.score = Math.max(0, gs.score - cost)
+            gs.fx.push({ k: 'spill', n: spillC + spillF, cost, tick: gs.tick })
+            radio(gs, 'SCREEN', `BAYS OVERFLOWING! -${cost}C`)
+        }
         p.batch = 0
         p.batchWet = 0
     }
@@ -859,7 +868,23 @@ function operatorPlan(gs) {
     const d = demand(gs)
     const want = d.coarse > d.fines ? 'wide' : d.fines > d.coarse ? 'narrow' : 'medium'
     if (p.gate !== want) return { act: 'r' }
-    return { act: 'a' }
+    // #6349: bay awareness — the yard now charges grade-rate credit for a spill,
+    // so a batch that would overflow a bay is rerouted through a gate that fits,
+    // or held until a bay clears. The projection is stepPlant's exact math
+    // (batch === hopper at start); the bays render their fill levels in-world,
+    // so the CPU reads the same sprites a human does. A spoken RUN IT / gate
+    // order above still overrides all of this — the foreman's word wins.
+    const fits = (gate) => {
+        const c = Math.max(0, Math.min(p.hopper, Math.round(p.hopper * GATE_RATIO[p.gate])))
+        return gs.bays.coarse + c <= BAY_CAP && gs.bays.fines + (p.hopper - c) <= BAY_CAP
+    }
+    if (fits(p.gate)) return { act: 'a' }
+    const ok = GATES.filter((g) => g !== p.gate && fits(g))
+    if (!ok.length) return {} // nothing fits — hold the batch until a bay clears
+    // among fitting gates, demand still picks (the same coarse/fines rule as `want`)
+    const next = ok.find((g) => (g === 'wide' && d.coarse > d.fines) || (g === 'narrow' && d.fines > d.coarse) ||
+        (g === 'medium' && d.coarse === d.fines)) || ok[0]
+    return { act: gateStep(p.gate, next) }
 }
 
 // pad emitter for a cpu seat. Same rules as makeCpuEmitter in the kitchen: holds

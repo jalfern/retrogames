@@ -41,8 +41,10 @@ cols 0/15
   a cell that would wall one in (#1306: seed-5 entombment froze the CPU digger).
 - **Refusals**: tipping a grade no open order wants is REFUSED — a strike, and
   three strikes ruin the shift. The load stays in the bed. Mixed loads are
-  refused at the bay instead (no mixing). Bay overflow (-$ at spill) and
-  lapsed orders (-20C) cost credit but not strikes.
+  refused at the bay instead (no mixing). Bay overflow charges the spilled
+  units at grade rates — coarse 30C/u, fines 22C/u, floored at 0 like lapse
+  (#6349: the rule below was law before it was code) — and lapsed orders cost
+  20C. Credit only, never strikes.
 - **The yard speaks (#6323)**: every silent deny in the work chain now radios
   its blocker in the yard's own words — the same vocabulary `submitVoice`
   already refuses a shouted command with. The plant seat says JAM FIRST — JOG
@@ -103,13 +105,16 @@ A third LOCAL seat is refused by law: a third keyboard would crowd the pad
 the third seat goes human over the room wire instead (#1705).
 
 Known CPU reference results (engine seeds): the full CPU crew makes quota on
-**8/8 seeds** (663-985C vs 600); with one unit less on EVERY pile cell
-(slack rule) it still wins **7/8**; a two-handed crew (digger by pad, rest
-CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
+**8/8 seeds** (622-999C vs 600) and keeps the bays clear — the operator
+projects the batch split through the gate and reroutes or holds rather than
+spill (#6349), so full-CPU runs waste 0 units on every seed; with one unit
+less on EVERY pile cell (slack rule) it still wins **7/8**; a two-handed crew
+(digger by pad, rest CPU) wins 8/8. `simulate(seed, players)` in the engine is
+the reference driver.
 
 ## Harness
 
-- `npm run gravelcheck` — 159 engine assertions (layout, determinism, dig/dump/
+- `npm run gravelcheck` — 165 engine assertions (layout, determinism, dig/dump/
   batch/gate/jam/load/tip/refuse/strike/orders/overflow, the #1759 pin law:
   board cycle none->o1->o2->none, face-and-position guards, pinned-first tip
   with the older order kept open, oldest-verbatim with no pin, grade-law
@@ -117,7 +122,10 @@ CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
   full-CPU never pins, CPU load prefers the pinned grade, and src pins on the
   deciding lines per #1744), the #6323 deny-callout law (every work-chain
   refusal names its blocker, misfires leave the sim untouched, full-CPU stays
-  silent) plus win + slack and the #1306 juice contract: drone
+  silent), the #6349 charge-for-waste law (a spill costs exact grade-rate
+  credit, floors at 0, the radio names the charge, a fitting batch costs
+  nothing, full-CPU spills zero units) plus win + slack and the #1306 juice
+  contract: drone
   cadence, radio voice IDs, orderDone cents) plus
   the #1672 twin-box and #1705 three-box lockstep proofs (seat law, roster
   rows, pad loss, per-peer hash referee, replay determinism, source pins) and

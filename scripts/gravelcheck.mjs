@@ -15,7 +15,7 @@
 
 import {
     createGame, stepGame, simState, drainFx, makeCpuEmitter, simulate, cellKind, driveable, submitVoice,
-    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, BUCKET_CAP, HOPPER_CAP, BED_CAP, BAY_CAP,
+    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, BUCKET_CAP, HOPPER_CAP, BED_CAP, BAY_CAP, RATE,
     PILE, DIG_TICKS, DUMP_TICKS, LOAD_TICKS,
     HOPPER_FRONT, CONSOLE_FRONT, HOPPER_STAND, CONSOLE_STAND, BAY, BAY_LOAD, DOCK_SPOTS, BOARD,
     digSwingFrame, tipSeqFrame, TIP_TICKS, demand,
@@ -163,6 +163,47 @@ console.log('— plant: gate / batch / jam —')
     tap(ov, 2, { a: true })
     step(ov, [{}, {}, {}], 120 + 60 + 2)
     ok('full bays overflow and waste', ov.wasted === 4 && ov.bays.coarse === BAY_CAP, `wasted=${ov.wasted}`)
+}
+
+console.log('— #6349: the yard charges for waste (bay overflow costs grade-rate credit) —')
+{
+    // The README's "-$ at spill" rule finally exists: spilled units are charged
+    // at RATE (coarse 30C/u, fines 22C/u), floored at 0 exactly like the lapse
+    // rule, and the radio names the charge the way "... LAPSED -20C" names its
+    // own. Mutant: delete the deduction line in stepPlant and these go red;
+    // restore = green.
+    const spillRun = (score) => {
+        const g = createGame(5, 1)
+        g.score = score
+        g.bays.coarse = BAY_CAP; g.bays.fines = BAY_CAP
+        g.plant.gate = 'medium'; g.plant.hopper = 4
+        tap(g, 2, { a: true })
+        step(g, [{}, {}, {}], 120 + 60 + 2)
+        return g
+    }
+    const g1 = spillRun(200)
+    // medium gate, batch 4 -> 2 coarse + 2 fines; both bays full -> 2*30 + 2*22 = 104
+    ok('overflow charges grade-rate credit (200 -> 96)', g1.score === 200 - (2 * RATE.coarse + 2 * RATE.fines), `score=${g1.score}`)
+    const fx1 = drainFx(g1)
+    ok('the spill fx carries the cost', fx1.some((f) => f.k === 'spill' && f.n === 4 && f.cost === 2 * RATE.coarse + 2 * RATE.fines),
+        JSON.stringify(fx1.filter((f) => f.k === 'spill')))
+    const radio1 = fx1.filter((f) => f.k === 'radio').map((f) => `${f.who}:${f.text}`)
+    ok('the radio names the charge (SCREEN:BAYS OVERFLOWING! -104C)',
+        radio1.includes(`SCREEN:BAYS OVERFLOWING! -${2 * RATE.coarse + 2 * RATE.fines}C`), radio1.join(','))
+    const g2 = spillRun(50)
+    ok('the charge floors at 0 (the lapse rule)', g2.score === 0, `score=${g2.score}`)
+    // a batch that fits pays nothing — the charge is for waste, not for running
+    const g3 = createGame(5, 1)
+    g3.score = 100
+    g3.plant.gate = 'medium'; g3.plant.hopper = 4
+    tap(g3, 2, { a: true })
+    step(g3, [{}, {}, {}], 120 + 60 + 2)
+    ok('a batch that fits costs nothing', g3.score === 100 && g3.wasted === 0, `score=${g3.score} wasted=${g3.wasted}`)
+    // fairness companion: the CPU operator reads the bay fill levels (the same
+    // sprites a human sees) — full-CPU runs spill nothing on any seed.
+    const spills = []
+    for (let s = 1; s <= 8; s++) spills.push(simulate(s, 3).wasted)
+    ok('full-CPU crew spills zero units on 8/8 seeds', spills.every((w) => w === 0), `wasted=${spills.join(',')}`)
 }
 
 console.log('— truck: load / no-mix / tip / refuse —')
