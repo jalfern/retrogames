@@ -1132,17 +1132,19 @@ export default function SkyhookSalvageGame() {
                     s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
                     return `warped to cell ${i} (r ${Math.round(c.r)})`
                 },
-                // park the ship 70 m off rig i, facing it — the slice-5 proof
-                // hook: flare, beacon and say-line all live at the rig
-                warp: (i = 0) => {
+                // park the ship `dist` m off rig i, facing it — the slice-5
+                // proof hook: flare, beacon and say-line all live at the rig.
+                // Slice 9: dist is a parameter (the warpCell precedent) — 26 m
+                // puts the board chip within reading distance.
+                warp: (i = 0, dist = 70) => {
                     const r = gs.rigs[i]
                     if (!r) return 'no rigs'
                     const s = gs.ship
-                    s.x = r.x + 70; s.z = r.z
+                    s.x = r.x + dist; s.z = r.z
                     s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the rig
                     s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
                     s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
-                    return `warped to rig ${i} T${r.tier}`
+                    return `warped to rig ${i} T${r.tier} at ${dist} m`
                 },
                 // slice 9: set rig i to tier n — the crown-ramp proof hook.
                 // Re-tasks the contract like the sim and rebuilds, so the
@@ -1158,6 +1160,7 @@ export default function SkyhookSalvageGame() {
                     const v = rigVis[i]
                     return {
                         tier: r.tier,
+                        x: r.x,
                         wantHex: '#' + tierBeacon(r.tier).toString(16).padStart(6, '0'),
                         gotHex: v ? '#' + v.beacon.material.color.getHex().toString(16).padStart(6, '0') : 'no rig vis',
                     }
