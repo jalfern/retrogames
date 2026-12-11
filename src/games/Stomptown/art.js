@@ -141,7 +141,7 @@ export function drawGround(ctx, g) {
     // sidewalk: paving joints + grain, both wrapped on the world scroll
     ctx.save()
     ctx.beginPath(); ctx.rect(0, GROUND, W, SW); ctx.clip()
-    ctx.strokeStyle = 'rgba(0,0,0,0.26)'; ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 1
     const JOINT = 32
     for (let jx = -(((camX % JOINT) + JOINT) % JOINT); jx < W; jx += JOINT) {
         ctx.beginPath(); ctx.moveTo(jx, GROUND + 2); ctx.lineTo(jx, GROUND + SW); ctx.stroke()
@@ -149,7 +149,7 @@ export function drawGround(ctx, g) {
     for (let i = 0; i < 80; i++) {
         const sx = ((h01(i * 3.7 + 1.3) * W - camX) % W + W) % W
         const sy = GROUND + 3 + h01(i * 9.1 + 2.7) * (SW - 8)
-        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.30)'
+        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.38)'
         ctx.fillRect(sx, sy, 2, 1)
     }
     ctx.restore()
@@ -157,7 +157,7 @@ export function drawGround(ctx, g) {
     for (let i = 0; i < 70; i++) {
         const sx = ((h01(i * 5.3 + 41.7) * W - camX * 1.0) % W + W) % W
         const sy = GROUND + SW + 5 + h01(i * 7.9 + 53.1) * (H - GROUND - SW - 12)
-        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.32)'
+        ctx.fillStyle = i % 4 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.40)'
         ctx.fillRect(sx, sy, 2, 1)
     }
     // window light spilled on the sidewalk — warm panes cast warm, cool cast cool
@@ -178,22 +178,22 @@ export function drawGround(ctx, g) {
         const n = warm + cool
         if (!n) continue
         const cx = x + b.w / 2
-        const rx = Math.max(44, b.w * 0.75)
-        const a = Math.min(0.13, 0.03 * n)
+        const rx = Math.max(56, b.w * 0.9)
+        const a = Math.min(0.22, 0.05 * n)
         const col = warm >= cool ? '255,190,100' : '140,200,255'
         const pool = ctx.createRadialGradient(cx, GROUND + 10, 6, cx, GROUND + 10, rx)
         pool.addColorStop(0, `rgba(${col},${a})`); pool.addColorStop(1, `rgba(${col},0)`)
         ctx.fillStyle = pool
-        ctx.beginPath(); ctx.ellipse(cx, GROUND + 12, rx, 16, 0, 0, 6.28); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(cx, GROUND + 12, rx, 19, 0, 0, 6.28); ctx.fill()
     }
     ctx.restore()
     // dusk sheen fading down from the curb — the sky's last light on the road
     const sheen = ctx.createLinearGradient(0, GROUND + SW, 0, GROUND + SW + 26)
-    sheen.addColorStop(0, hexA(P.haze, 0.10)); sheen.addColorStop(1, hexA(P.haze, 0))
+    sheen.addColorStop(0, hexA(P.haze, 0.16)); sheen.addColorStop(1, hexA(P.haze, 0))
     ctx.fillStyle = sheen; ctx.fillRect(0, GROUND + SW, W, 26)
     ctx.strokeStyle = hexA(P.edge, 0.5); ctx.lineWidth = 2
     ctx.beginPath(); ctx.moveTo(0, GROUND + 1); ctx.lineTo(W, GROUND + 1); ctx.stroke()
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5
+    ctx.strokeStyle = 'rgba(255,255,255,0.17)'; ctx.lineWidth = 1.5
     ctx.beginPath(); ctx.moveTo(0, GROUND + SW + 0.5); ctx.lineTo(W, GROUND + SW + 0.5); ctx.stroke()
     ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3; ctx.setLineDash([26, 30])
     ctx.lineDashOffset = -(((camX % 56) + 56) % 56)
