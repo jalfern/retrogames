@@ -149,7 +149,7 @@ through the descent — unless a flip is winding, because gas over brake-alone
 reads handstand (#3280) — and the bar tapers to parallel in the final
 `DISC_SETTLE_T` 0.45 s window. Measured over the nine pinned seeds: unpaid
 brake landings 6.2%/4.5% → 0.0%/0.0%, mean exit quality 0.746→0.826 (sunny)
-and 0.799→0.885 (storm), field speed lost at exits −34%, hero P1 on all nine
+and 0.799→0.885 (storm), field speed lost at exits −34%/−40%, hero P1 on all nine
 (the law rides BOTH pads — rival-only discipline flipped the win pins). The
 attract preview keeps its held-brake scripted flip by design (the wrapper
 overrides the pad after the law); race air on the pinned seeds is too short
@@ -273,19 +273,20 @@ static job; every pushed commit is commented on #3104.
   handstand), and tapers the bar to parallel in the final 0.45 s window.
   Measured over the nine pinned seeds: unpaid brake landings 6.2%/4.5% →
   0.0%/0.0%, mean exit quality 0.746→0.826 sunny / 0.799→0.885 storm, field
-  speed lost at exits −34%, hero P1 on all nine (rival-only discipline
+  speed lost at exits −34%/−40%, hero P1 on all nine (rival-only discipline
   flipped the win pins, so the head learns the same law). Pinned by 22 §23
   pins plus the forced long-air grab contract (race air on the pinned seeds
   is too short for a CPU pitch verb by design); six mutants
   (`discflat`/`discauto`/`discflip`/`discgas`/`discsettle`/`discblind`)
-  proven red. **Honest gaps:** the 92%
+  proven red. **Honest gap:** the 92%
   floor is inferred from the manual, not measured off WR64 footage (the
-  original shows no explicit landing-scrub mechanic); a perfect exit has no
-  visual signature of its own — the water doesn't rooster, the splash only
-  reads the impact. Still
+  original shows no explicit landing-scrub mechanic). The exit's visual
+  signature already shipped (#6396: a bow rooster scaled by (q−0.7)/0.3,
+  plus a seat-only drive-out tone), so a disciplined field visibly roosters
+  its clean exits; what stays open is the hull's reflection on the water
+  plane. Still
   missing: nothing queued on the #6168 chain beyond rung 8 — the next rung
-  needs a fresh measured target (README + playtest), and the visual gaps
-  above (the rooster, the reflection) stay queued. Series is
+  needs a fresh measured target (README + playtest). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
