@@ -96,3 +96,59 @@ export function puddleSplash(pu, board) {
     pu.cd[hit.puddle.id] = PUDDLE_COOLDOWN_S
     return hit
 }
+
+// ── #3941 slice 202 — THE WATER REMEMBERS THE PASS ──────────────────────────
+// Slice 198's honest gap, still open: "the ripples are flat unlit rings, not
+// surface displacement." The splash threw a fan and a pale ring STICKER floated
+// over the water while the surface itself never answered. This slice moves the
+// ripple's own numbers out of art.js and into the law, and gives the water a
+// surface to move: a CREST-ONLY swell (≥ 0 everywhere — a swell never digs a
+// trough through the basin floor, and PUDDLE_LIFT is only 0.02 m) that fades
+// with the ring's life. Pure numbers, one field, no clock of its own — the
+// cabinet hands it the live rings' {x, z, age} and reads the answer.
+
+// The ripple's travel: born at RIPPLE_R0, crosses RIPPLE_SPAN metres over its
+// RIPPLE_LIFE_S — the SAME motion slice 198's sticker had (scale 0.2 → 1.7),
+// now the law's own. The swell is a raised-cosine ridge RIPPLE_BAND wide,
+// peaking at RIPPLE_AMP on the crest's own radius and decaying with its life.
+export const RIPPLE_LIFE_S = 0.7   // s, presentation clock — moved from art.js
+export const RIPPLE_R0 = 0.2       // m, crest radius at birth
+export const RIPPLE_SPAN = 1.5     // m, how far the crest travels over its life
+export const RIPPLE_BAND = 0.5     // m, full swell width (crest ± BAND/2)
+export const RIPPLE_AMP = 0.05     // m, crest height at birth (fades with life)
+
+// Where is the crest? age 0 → RIPPLE_R0, clamped through RIPPLE_R0 + SPAN at
+// the end of life. Junk answers the birth radius — the crest gate owns death.
+export function rippleRadius(age) {
+    if (!Number.isFinite(age)) return RIPPLE_R0
+    const t = Math.min(1, Math.max(0, age / RIPPLE_LIFE_S))
+    return RIPPLE_R0 + RIPPLE_SPAN * t
+}
+
+// The swell at a point: 0 outside the band, 0 once the ring is dead, and a
+// raised cosine (peak RIPPLE_AMP · fade exactly on the crest's radius) inside
+// it. CREST-ONLY: never negative — the water rises where the ring passes and
+// the basin floor below is never touched.
+export function rippleCrest(d, age) {
+    if (!Number.isFinite(d) || !Number.isFinite(age)) return 0
+    if (age < 0 || age >= RIPPLE_LIFE_S) return 0
+    const r = rippleRadius(age)
+    const u = (d - r) / (RIPPLE_BAND * 0.5)
+    if (u <= -1 || u >= 1) return 0
+    const fade = 1 - age / RIPPLE_LIFE_S
+    return RIPPLE_AMP * fade * 0.5 * (1 + Math.cos(Math.PI * u))
+}
+
+// The field: the sum over the live rings at (x, z). A ring only ever swells
+// the water near its OWN birth point — far vertices read zero by the band
+// gate, so one field serves every basin and the swell can never leap a park.
+// Junk rings and junk points answer 0; the rest state is exactly 0.
+export function rippleSwellY(rings, x, z) {
+    if (!Array.isArray(rings) || !Number.isFinite(x) || !Number.isFinite(z)) return 0
+    let y = 0
+    for (const ring of rings) {
+        if (!ring || !Number.isFinite(ring.x) || !Number.isFinite(ring.z)) continue
+        y += rippleCrest(Math.hypot(x - ring.x, z - ring.z), ring.age)
+    }
+    return y
+}

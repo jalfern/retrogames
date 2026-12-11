@@ -134,7 +134,8 @@ if (MUTI > -1 && !MUT) {
         'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
-        'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf']
+        'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
+        'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -20084,7 +20085,7 @@ const WORDS62 = {
                 ? wearRaw170.replace('vy >= WEAR_LAND_V0', 'vy >= 0')
                 : wearRaw170
     const cabMut170 = MUT === 'wearnoreset'
-        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete', ';')
+        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete', ';')
         : cabRaw170
     const W170 = await import(
         'data:text/javascript;base64,' + Buffer.from(wearMut170
@@ -21713,7 +21714,7 @@ const WORDS62 = {
     // law's k, the material is the sky-IBL Standard (wet sheen, not decal),
     // and the splash/ripple writers exist
     ok('#3941 slice 198 the art wire — art.js single-sources the basins, hugs parkHeight + PUDDLE_LIFT, rides puddleAt\'s own k into the vertex alpha, ships a roughness-0.14 MeshStandardMaterial (the sky IBL sheen) at renderOrder 3, and throws through splash() + buildRipples()',
-        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js'") === 1
+        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js'") === 1
         && n198(artMut198, 'export function buildPuddles(scene)') === 1
         && n198(artMut198, 'pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)') === 1
         && n198(artMut198, 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)') === 1
@@ -22223,6 +22224,146 @@ const WORDS62 = {
     ok("#3941 slice 201 the sim never sees the beat — RUN_V stays 12 and no flowEcho or FLOW_ECHO byte reaches sim.js (the sim keeps owning the world; the echo is presentation, the cabinet's alone)",
         RUN_V === 12
         && !/flowEcho|FLOW_ECHO/.test(simRaw201))
+}
+
+// ── #3941 slice 202 — THE WATER REMEMBERS THE PASS: the crest-only swell ──
+// Slice 198's honest gap, still open: "the ripples are flat unlit rings, not
+// surface displacement." The splash threw a fan and a pale ring STICKER
+// floated over the water while the surface itself never answered — and the
+// ring's own numbers (life, travel, fade) lived in art.js, not the law. Slice
+// 202 moves them into puddles.js (RIPPLE_LIFE_S / RIPPLE_R0 / RIPPLE_SPAN /
+// RIPPLE_BAND / RIPPLE_AMP, rippleRadius, rippleCrest, rippleSwellY) and
+// gives the water a surface: rippleSwell displaces each basin's vertices by
+// the live rings' field and RECOMPUTES THE NORMALS, so a raised crest catches
+// slice 196's sky IBL instead of sliding past it. CREST-ONLY (≥ 0 everywhere):
+// the water rises where the ring passes, never digs a trough through the
+// basin floor (PUDDLE_LIFT is only 0.02 m). The ring highlight rides the
+// crest — its y is baseY + rippleCrest at its own radius — so the sticker and
+// the swell below it read ONE law. Zero sim bytes: RUN_V stays 12, sim.js
+// never hears the word.
+// Mutants: rippledead zeroes the crest, ripplescope kills the life fade,
+// rippleflat boxes the band, rippletravel freezes the crest's radius,
+// ringfall drops the highlight off the crest, swellflat stops the surface
+// answering — each must turn a pin red. The law pins evaluate the MUTANT
+// module (P202); the constant-value checks use the clean module (P202R), so
+// a mutant cannot validate its own constants. puddles.js has no imports, so
+// the data-URL needs no rewriter.
+{
+    const artRaw202 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw202 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw202 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const pudRaw202 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const artMut202 = MUT === 'ringfall'
+        ? artRaw202.replace('it.mesh.position.y = it.baseY + rippleCrest(r, it.age)', 'it.mesh.position.y = it.baseY')
+        : MUT === 'swellflat'
+            ? artRaw202.replace('pos.setY(i, base[i * 3 + 1] + rippleSwellY(rings, pos.getX(i), pos.getZ(i)))', 'pos.setY(i, base[i * 3 + 1])')
+            : artRaw202
+    const pudMut202 = MUT === 'rippledead'
+        ? pudRaw202.replace('return RIPPLE_AMP * fade * 0.5 * (1 + Math.cos(Math.PI * u))', 'return 0')
+        : MUT === 'ripplescope'
+            ? pudRaw202.replace('const fade = 1 - age / RIPPLE_LIFE_S', 'const fade = 1')
+            : MUT === 'rippleflat'
+                ? pudRaw202.replace('0.5 * (1 + Math.cos(Math.PI * u))', '1')
+                : MUT === 'rippletravel'
+                    ? pudRaw202.replace('return RIPPLE_R0 + RIPPLE_SPAN * t', 'return RIPPLE_R0')
+                    : pudRaw202
+    const import202 = (src) => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'))
+    const P202 = await import202(pudMut202)
+    const P202R = await import202(pudRaw202)
+    const n202 = (s, sub) => s.split(sub).length - 1
+    const LIFE = P202R.RIPPLE_LIFE_S, R0 = P202R.RIPPLE_R0, SPAN = P202R.RIPPLE_SPAN, BAND = P202R.RIPPLE_BAND, AMP = P202R.RIPPLE_AMP
+
+    // constants — on the CLEAN module: the ripple's five numbers export once
+    // each from the law module, and art.js re-declares NO local RIPPLE_LIFE_S
+    // (slice 198's sticker had its own copy — one source now).
+    ok('#3941 slice 202 the ripple\'s numbers live in the law — RIPPLE_LIFE_S 0.7 s, RIPPLE_R0 0.2 m, RIPPLE_SPAN 1.5 m, RIPPLE_BAND 0.5 m and RIPPLE_AMP 0.05 m export once each from puddles.js, and art.js re-declares no local RIPPLE_LIFE_S (slice 198\'s sticker carried its own copy; one source now)',
+        LIFE === 0.7 && R0 === 0.2 && SPAN === 1.5 && BAND === 0.5 && AMP === 0.05
+        && n202(artRaw202, 'const RIPPLE_LIFE_S') === 0)
+
+    // travel law — on the MUTANT module: the crest's radius is born at R0 and
+    // crosses SPAN metres over its life, clamped at both ends, junk answers
+    // the birth radius (rippletravel freezes the crest at birth — the pins die).
+    ok('#3941 slice 202 the crest travels — rippleRadius answers R0 at birth, R0 + SPAN/2 at mid-life, R0 + SPAN at death, clamps past both ends, and junk answers the birth radius (rippletravel freezes the crest at birth)',
+        P202.rippleRadius(0) === R0
+        && Math.abs(P202.rippleRadius(LIFE / 2) - (R0 + SPAN / 2)) < 1e-9
+        && Math.abs(P202.rippleRadius(LIFE) - (R0 + SPAN)) < 1e-9
+        && P202.rippleRadius(LIFE * 3) === R0 + SPAN
+        && P202.rippleRadius(-1) === R0
+        && P202.rippleRadius(NaN) === R0)
+
+    // crest law — on the MUTANT module: the peak sits exactly on the crest's
+    // own radius at AMP·(1−t), the band edge answers 0, the band MIDPOINT
+    // answers half the peak (the raised cosine's own 0.5·(1+cos(π/2))), dead
+    // and junk ages answer 0, the crest is never negative, and the crest
+    // LEAVES its birth radius (at mid-life the birth radius is dry).
+    let crestOK202 = true
+    for (const t of [0, 0.25, 0.5, 0.75, 0.999]) {
+        const age = t * LIFE
+        const r = P202R.rippleRadius(age)   // the CLEAN radius — the crest pin's own ruler
+        if (Math.abs(P202.rippleCrest(r, age) - AMP * (1 - t)) > 1e-9) crestOK202 = false
+        if (P202.rippleCrest(r + BAND / 2, age) !== 0) crestOK202 = false
+        if (P202.rippleCrest(r - BAND / 2, age) !== 0) crestOK202 = false
+        if (Math.abs(P202.rippleCrest(r + BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
+        if (Math.abs(P202.rippleCrest(r - BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
+        if (P202.rippleCrest(r, age) < 0) crestOK202 = false
+    }
+    if (P202.rippleCrest(0.5, LIFE) !== 0 || P202.rippleCrest(0.5, LIFE + 1) !== 0 || P202.rippleCrest(0.5, -0.5) !== 0) crestOK202 = false
+    if (P202.rippleCrest(NaN, 0) !== 0 || P202.rippleCrest(0, NaN) !== 0) crestOK202 = false
+    if (P202.rippleCrest(R0, LIFE / 2) !== 0) crestOK202 = false   // travel: the birth radius is dry at mid-life
+    ok('#3941 slice 202 the crest is a raised cosine that fades and travels — peak AMP·(1−t) exactly on the crest\'s own radius, band edge 0, band midpoint half the peak, dead and junk ages 0, never negative, and at mid-life the birth radius is dry (rippledead zeroes it, ripplescope stops the fade, rippleflat boxes the band, rippletravel freezes the crest at birth)',
+        crestOK202)
+
+    // the field — rippleSwellY sums the live rings: empty, null and junk
+    // rings answer 0, a ring 50 m away reads 0 by its own band gate (one
+    // field serves every basin — the swell never leaps a park), and two equal
+    // rings superpose exactly on their shared point.
+    let fieldOK202 = true
+    if (P202.rippleSwellY([], 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY(null, 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY([null, { x: NaN, z: 0, age: 0 }, { x: 0, z: 0, age: NaN }], 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY([{ x: 0, z: 0, age: 0 }], 50, 50) !== 0) fieldOK202 = false
+    const one202 = P202.rippleSwellY([{ x: 0, z: 0, age: 0 }], R0, 0)
+    const two202 = P202.rippleSwellY([{ x: 0, z: 0, age: 0 }, { x: 2 * R0, z: 0, age: 0 }], R0, 0)
+    if (Math.abs(one202 - AMP) > 1e-9) fieldOK202 = false
+    if (Math.abs(two202 - 2 * AMP) > 1e-9) fieldOK202 = false
+    ok('#3941 slice 202 the field is the sum over the live rings — empty, null and junk-ring fields answer 0, a ring 50 m away reads 0 by its own band gate, and two rings superpose exactly (one crest at AMP, both at twice AMP on the shared point)',
+        fieldOK202)
+
+    // the art wire — the pool carries {x, z, age} counting UP, the ring's
+    // scale IS rippleRadius(age), its opacity fades with its life, its y RIDES
+    // THE CREST it draws, rippleSwell displaces each basin vertex by the
+    // field and recomputes the normals, the rest state restores from
+    // userData.baseY, and rings() hands the live field out (ringfall drops
+    // the highlight off the crest, swellflat stops the surface answering —
+    // the pins die).
+    ok('#3941 slice 202 the art wire — buildRipples\' pool carries {x, z, age} counting UP, the ring\'s scale IS rippleRadius(age), its opacity fades with its life, its y rides the crest it draws (baseY + rippleCrest at its own radius), rippleSwell displaces each basin vertex by the field and recomputes the normals, the rest state restores from userData.baseY, and rings() hands the live field out (ringfall drops the highlight off the crest, swellflat stops the surface answering — the pins die)',
+        n202(artMut202, 'export function rippleSwell(puddleGroup, rings)') === 1
+        && n202(artMut202, 'mesh.userData.baseY = geo.attributes.position.array.slice()') === 1
+        && n202(artMut202, 'const r = rippleRadius(it.age)') === 1
+        && n202(artMut202, 'it.mesh.scale.set(r, 1, r)') === 1
+        && n202(artMut202, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
+        && n202(artMut202, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n202(artMut202, 'if (it.age < RIPPLE_LIFE_S && it.mesh.visible) live.push(it)') === 1
+        && n202(artMut202, 'pos.setY(i, base[i * 3 + 1] + rippleSwellY(rings, pos.getX(i), pos.getZ(i)))') === 1
+        && n202(artMut202, 'for (let i = 0; i < pos.count; i++) pos.setY(i, base[i * 3 + 1])') === 1
+        && n202(artMut202, 'mesh.geometry.computeVertexNormals()') === 1)
+
+    // the cabinet wire — index.jsx imports rippleSwell, the world tick steps
+    // the rings and hands their field to the basins in the SAME line (the
+    // swell is never a frame behind the sticker), all three slates drop the
+    // rings with the water, and the DEV rippleProbe signs rings / crest /
+    // swell for the browser leg.
+    ok('#3941 slice 202 the cabinet wire — index.jsx imports rippleSwell from art.js, the world tick steps the rings and hands their field to the basins in the same line (the swell is never a frame behind the sticker), all three slates drop the rings with the water (ripples.reset() × 3), and the DEV rippleProbe signs rings / crest / swell',
+        n202(cabRaw202, 'buildPuddles, buildRipples, rippleSwell, splash') === 1
+        && n202(cabRaw202, 'ripples.step(worldDt84); rippleSwell(puddleGroup, ripples.rings())') === 1
+        && n202(cabRaw202, 'wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()') === 3
+        && n202(cabRaw202, 'rippleProbe: () => {') === 1
+        && n202(cabRaw202, 'return { rings: ripples.rings().length, crest: Math.round(ripples.crest() * 1000) / 1000, swell: Math.round(swell * 1000) / 1000 }') === 1)
+
+    ok('#3941 slice 202 presentation by construction — the swell rides zero sim state: RUN_V stays 12, no ripple vocabulary reaches sim.js (the sim keeps owning the world; the water answers on its own), and the law module stays pure — never three',
+        RUN_V === 12
+        && !/ripple|RIPPLE/.test(simRaw202)
+        && !/from 'three'/.test(pudRaw202))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
