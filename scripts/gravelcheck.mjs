@@ -5,7 +5,9 @@
 //   2. its rules hold— Node-first assertions on the pure sim: dig/dump/batch/
 //                      gate/jam/load/tip/refuse/strike/order/overflow + determinism
 //   3. it can be won — the CPU crew reaches quota on 8/8 seeds, and still ~7/8
-//                      with one unit less on every pile cell (slack rule)
+//                      with one unit less on every pile cell (slack rule);
+//                      the #6346 bay-aware chart sweeps 30/30 full-CPU seeds
+//                      with <=20 units spilled across all of them
 //
 // Run: npm run gravelcheck        (dev server on DEV_PORT, default 5173)
 //      GY_SKIP_BROWSER=1 npm run gravelcheck   (rules/win only)
@@ -690,6 +692,19 @@ console.log('— win proof (CPU crew) —')
     let twoWins = 0
     for (let s = 1; s <= 8; s++) { const r = simulate(s, 2); if (r.win) twoWins++ }
     ok('two-handed crew wins >=6/8', twoWins >= 6, `wins=${twoWins}`)
+    // #6346: bay-aware demand — the 30-seed full-CPU sweep. The orders-only
+    // chart (pre-fix) spilled 57 units and dropped seeds 11+22 (28/30 wins);
+    // the deficit chart spills 13 and wins all 30. Mutant proof: revert
+    // operatorPlan's gate choice to orders-only and BOTH rules go red.
+    let sweepWins = 0
+    let sweepWasted = 0
+    for (let s = 1; s <= 30; s++) {
+        const r = simulate(s, 3)
+        if (r.win && r.score >= QUOTA) sweepWins++
+        sweepWasted += r.wasted
+    }
+    ok('bay-aware crew wins >=29/30 seeds (#6346)', sweepWins >= 29, `wins=${sweepWins}`)
+    ok('bay-aware crew spills <=20 units across 30 seeds (#6346)', sweepWasted <= 20, `wasted=${sweepWasted}`)
 }
 
 // ---------- #1672 lobby seats: twin-box lockstep proof (pure Node) ----------

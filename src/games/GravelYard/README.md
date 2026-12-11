@@ -103,13 +103,17 @@ A third LOCAL seat is refused by law: a third keyboard would crowd the pad
 the third seat goes human over the room wire instead (#1705).
 
 Known CPU reference results (engine seeds): the full CPU crew makes quota on
-**8/8 seeds** (663-985C vs 600); with one unit less on EVERY pile cell
-(slack rule) it still wins **7/8**; a two-handed crew (digger by pad, rest
-CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
+**8/8 seeds** (678-1018C vs 600); with one unit less on EVERY pile cell
+(slack rule) it still wins **8/8**; a two-handed crew (digger by pad, rest
+CPU) wins 8/8; the #6346 bay-aware chart (gate on per-grade deficit — open
+orders minus bay stock — not raw orders) sweeps **30/30** full-CPU seeds
+with **13** units spilled across all of them; the orders-only chart it
+replaced spilled 57 and lost seeds 11+22. `simulate(seed, players)` in the
+engine is the reference driver.
 
 ## Harness
 
-- `npm run gravelcheck` — 159 engine assertions (layout, determinism, dig/dump/
+- `npm run gravelcheck` — 161 engine assertions (layout, determinism, dig/dump/
   batch/gate/jam/load/tip/refuse/strike/orders/overflow, the #1759 pin law:
   board cycle none->o1->o2->none, face-and-position guards, pinned-first tip
   with the older order kept open, oldest-verbatim with no pin, grade-law
@@ -117,7 +121,8 @@ CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
   full-CPU never pins, CPU load prefers the pinned grade, and src pins on the
   deciding lines per #1744), the #6323 deny-callout law (every work-chain
   refusal names its blocker, misfires leave the sim untouched, full-CPU stays
-  silent) plus win + slack and the #1306 juice contract: drone
+  silent) plus win + slack, the #6346 bay-aware 30-seed sweep (wins >=29/30,
+  spilled <=20) and the #1306 juice contract: drone
   cadence, radio voice IDs, orderDone cents) plus
   the #1672 twin-box and #1705 three-box lockstep proofs (seat law, roster
   rows, pad loss, per-peer hash referee, replay determinism, source pins) and
@@ -195,7 +200,7 @@ CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
 
 ## WATCH (#1637 batch 22) — Y seats the proven crew
 `Y` hands the whole yard to `makeCpuEmitter(0..2)` — the same digger/truck/
-operator brains `gravelcheck` makes quota with on 8/8 seeds (`simulate(s,3)`).
+operator brains `gravelcheck` proves on 30/30 seeds (`simulate(s,3)`).
 These are literally the attract demo's brains: unfilled seats already run
 them; WATCH seats the human's digger too, and after a takeover the crew keeps
 working the seats nobody steers. Re-planned from live state every tick, so a
