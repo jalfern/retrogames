@@ -200,6 +200,10 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   five-layer ridge parallax, pre-rendered fields layer with a noisy warm horizon edge,
   drifting fog tiles, tap/hold burner burn with buoyancy, drag-pan, synthesized wind and
   roar (Qwen4 model-trial build), below.
+- `snowviaduct-qwen4.html` — SNOW VIADUCT, steam train crossing a stone viaduct in
+  falling snow on Canvas 2D: camera rides the consist while arches, drifts, snow-capped
+  trees and a lantern slide past at their own parallax, world-anchored smoke trails the
+  stack, tap whistles (synthesized), drag-look (Qwen4 model-trial build), below.
 - `citysketch-qwen4.html` — CITY SKETCH, a slow daytime walk down a boulevard drawn
   as a living ink page: software-3D Canvas 2D (view transform, near-clip, painter
   sort), hatched facades with awnings and smoking chimneys, a cobbled street that
@@ -888,3 +892,37 @@ horizon warm, cream gore stripes aloft, a pinned burner flare jumps warm flame
 pixels vs idle; tap hits an envelope and hold accumulates burn seconds;
 drag-pan shifts the scene; portrait 390×844 fields band carries content — no
 blank band). Credits card `assist: 'solo'`.
+
+## snowviaduct-qwen4.html engine notes (#6175 — SNOW VIADUCT, Qwen4 model trial)
+
+A steam train crossing a stone viaduct in falling snow — the Qwen4 half of the
+two-build model trial Jon ran (#6175 here; the Inkling build is #6171 — the two
+never see each other's code). Engine: raw Canvas 2D, one fixed-seed `mulberry`
+sky, three parallax snowflake layers (far/mid/near) over a world-scrolling
+scene — the camera rides the consist, so `worldScroll` grows every frame and
+the viaduct, drifts, trees and lantern slide past at their own parallax factors
+while the pinned consist keeps its riding wobble. The viaduct is one even-odd
+stone mass with arch openings cut out, faint course joints inside the clip, a
+cool rim on the opening edges and the valley floor seen through each arch; the
+consist is a code-drawn steam loco (flared stack, domes, banded boiler, three
+spoked drivers with a phase-locked side rod), coal tender and three
+arched-roof coaches with framed lit windows. Smoke is world-anchored: puffs
+store the stack's world x at birth, so the plume trails as the train moves.
+Art pass: trees are recursive limbs drawn as a dark core with a cool rim only
+on thick segments plus a pale snow cap riding the top face of every upward
+branch (the first pass ghosted a light stroke along every segment and read as
+chalk skeletons); clouds are three-lobed feathered masses; the trackside lamp
+is a real lantern head with flickering warm glass. Interaction: a tap (≤8 px,
+≤400 ms) sounds a synthesized steam whistle (sawtooth root+fifth+octave
+breathing up into pitch over a bandpassed steam breath) and shakes a seven-puff
+burst off the stack; drag looks around with inertia. Audio is fully
+synthesized, unlocked on first gesture.
+
+`window.__snowviaductTest` exposes ready, frames, setPose, whistle, state
+(panX, worldScroll, puffTotal). Verified by `npm run snowviaductqwen4check`
+(15 gates: demo law — self-contained, credits.js + feedback.js, honest Qwen4
+credit, not registered in games.js, inventoried in README + index card +
+DEMO_INDEX; boots with zero page errors; rAF advancing; worldScroll grows
+unattended; rendered motion over a 2 s window; whistle() bursts the stack;
+a real drag shifts panX; portrait 390×844 touch boots clean and a real
+touchscreen tap whistles). Credits card `assist: 'solo'`.

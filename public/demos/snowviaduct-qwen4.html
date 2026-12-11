@@ -6,7 +6,7 @@
 <title>Snow Viaduct (Qwen4)</title>
 <style>
   html, body { margin: 0; height: 100%; background: #10141f; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
   #title {
     position: fixed; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0;
     text-align: center; pointer-events: none;
@@ -17,21 +17,29 @@
   }
   #title small { display: block; letter-spacing: 0.18em; text-indent: 0.18em;
     font-size: 10px; color: #8fa0b8; margin-top: 4px; }
-  #hint {
-    position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0;
-    text-align: center; pointer-events: none;
-    font: 500 10px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
-    letter-spacing: 0.22em; text-indent: 0.22em; color: #7d8ea6;
-    text-shadow: 0 1px 6px rgba(8, 12, 22, 0.9);
-    opacity: 0.6; transition: opacity 1.4s ease;
+  /* the caption is a bottom-LEFT pill (#hud, #1078): the credits tag owns the
+     bottom-right corner, so the hint must never reach into it */
+  #hud {
+    position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 4; pointer-events: none;
+    font: 500 10px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.18em; color: #9fb0c6;
+    background: rgba(10, 14, 24, 0.55); border: 1px solid rgba(120, 136, 160, 0.28);
+    border-radius: 999px; padding: 7px 14px; white-space: nowrap; box-sizing: border-box;
+    opacity: 0.85; transition: opacity 1.4s ease;
   }
-  #hint.off { opacity: 0; }
+  #hud.off { opacity: 0; }
+  @media (max-width: 640px) {
+    /* phone: the tag column is narrow — drop the drag half of the caption */
+    #hud { font-size: 9px; letter-spacing: 0.12em; }
+    #hud .wide { display: none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="title">SNOW VIADUCT<small>a steam train in falling snow</small></div>
-<div id="hint">tap — whistle &nbsp;·&nbsp; drag — look around</div>
+<div id="hud">tap — whistle<span class="wide"> · drag — look around</span></div>
 <script>
 'use strict';
 /* SNOW VIADUCT — Qwen4 model trial (#6175).
@@ -104,7 +112,7 @@ function tree(seed, x, y, hgt, lean) {
   const r2 = mulberry(seed);
   const segs = [];
   (function branch(px, py, ang, len, w, depth) {
-    if (depth > 5 || len < 0.004) return;   /* fractions of H, not px */
+    if (depth > 6 || len < 0.003) return;   /* fractions of H, not px */
     const nx = px + Math.cos(ang) * len, ny = py + Math.sin(ang) * len;
     segs.push([px, py, nx, ny, w]);
     const n = depth < 2 ? 2 + (r2() < 0.4 ? 1 : 0) : 2;
@@ -113,7 +121,7 @@ function tree(seed, x, y, hgt, lean) {
       branch(nx, ny, ang - spread * (0.6 + r2() * 0.7), len * (0.62 + r2() * 0.2), w * 0.62, depth + 1);
       if (r2() < 0.7) branch(nx, ny, ang + spread * (0.6 + r2() * 0.7), len * (0.58 + r2() * 0.22), w * 0.6, depth + 1);
     }
-  })(x, y, -Math.PI / 2 + lean, hgt * 0.42, hgt * 0.045, 0);
+  })(x, y, -Math.PI / 2 + lean, hgt * 0.42, hgt * 0.05, 0);
   return segs;
 }
 /* foreground trees: stand IN the bright drifts so the silhouette reads
@@ -126,8 +134,10 @@ const trees = [
 
 /* ---- smoke puffs: world-anchored, so the plume trails as the train moves ---- */
 const puffs = [];
+let puffTotal = 0;
 function spawnPuff(t, wx) {
   puffs.push({ born: t, wx, jitter: (Math.random() - 0.5) });
+  puffTotal++;
   if (puffs.length > 40) puffs.shift();
 }
 
@@ -197,7 +207,7 @@ window.addEventListener('pointerup', () => {
   dragging = false;
   if (moved < 8 && performance.now() - downT < 400) {
     whistle(); steamBurst();
-    const h = document.getElementById('hint'); if (h) h.classList.add('off');
+    const h = document.getElementById('hud'); if (h) h.classList.add('off');
   }
 });
 
@@ -675,19 +685,32 @@ function frame(now) {
   driftBand(l.baseY - H * 0.012, H * 0.016, 5, '#8b96ab', 'rgba(96,110,138,0.5)', 1, cam);
   driftBand(l.baseY + H * 0.055, H * 0.026, 9, '#a7b1c2', 'rgba(122,134,158,0.45)', 1, cam);
 
-  /* trees standing in the field — dark core + snow-lit edge so the
-     silhouette reads against both the stone band and the bright drifts */
+  /* trees standing in the field — art pass: a dark core with mass, a cool
+     rim only where the limb is thick enough to carry one, and SNOW RIDING
+     THE TOP FACE of every upward branch (a pale cap stroke hugging the
+     limb, thicker where the limb is). The first pass ghosted a full-length
+     light stroke along every segment and the trees read as chalk skeletons;
+     snow-on-top is how bare winter trees actually catch the moon. */
   ctx.lineCap = 'round';
   for (const tr of trees) {
     for (const [ax, ay, bx, by, w] of tr.segs) {
       const x1 = ax * W - cam * 1.05, y1 = ay * H;
       const x2 = bx * W - cam * 1.05, y2 = by * H;
+      const pw = Math.max(1.4, w * H);
       ctx.strokeStyle = '#1b2130';
-      ctx.lineWidth = Math.max(1.2, w * H);
+      ctx.lineWidth = pw;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(206,216,232,0.5)';
-      ctx.lineWidth = Math.max(0.6, w * H * 0.4);
-      ctx.beginPath(); ctx.moveTo(x1 - 0.8, y1 - 1.2); ctx.lineTo(x2 - 0.8, y2 - 1.2); ctx.stroke();
+      if (pw >= 2.2) {
+        ctx.strokeStyle = 'rgba(178,194,218,0.30)';
+        ctx.lineWidth = Math.max(0.6, pw * 0.32);
+        ctx.beginPath(); ctx.moveTo(x1 - 0.7, y1 - 1.0); ctx.lineTo(x2 - 0.7, y2 - 1.0); ctx.stroke();
+      }
+      if (ay - by > 0.002) {
+        const off = Math.min(2.6, Math.max(0.85, pw * 0.5));
+        ctx.strokeStyle = `rgba(221,230,244,${0.30 + Math.min(0.42, pw * 0.10)})`;
+        ctx.lineWidth = off;
+        ctx.beginPath(); ctx.moveTo(x1, y1 - off * 0.8); ctx.lineTo(x2, y2 - off * 0.8); ctx.stroke();
+      }
     }
   }
 
@@ -750,8 +773,21 @@ window.__snowviaductTest = {
   frames: () => frames,
   setPose: (p) => { if (p && typeof p.panX === 'number') panX = p.panX; },
   whistle: () => { whistle(); steamBurst(); },
-  state: () => ({ frames, panX: Math.round(panX * 10) / 10, w: W, h: H }),
+  state: () => ({
+    frames, panX: Math.round(panX * 10) / 10, worldScroll: Math.round(worldScroll),
+    puffTotal, w: W, h: H,
+  }),
 };
 </script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'SNOW VIADUCT', accent: '#ffb054',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+  issues: [6175], span: '~12 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'Jon’s brief: a steam train crossing a stone viaduct in falling snow, smoke trailing, a lit window in each car — push it as far as you can',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
 </body>
 </html>
