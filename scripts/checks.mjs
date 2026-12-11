@@ -312,6 +312,9 @@ export const MANUAL_CHECKS = [
   // #6081: SIMCITY-MIN flood waters — browser-driven pixel gate (needs the
   // dev server); advisory from the lane: npm run simcityfloodcheck.
   "scripts/simcityfloodcheck.mjs",
+  // #6211: SIMCITY-MIN save/restore — the DEV hook's snapshot round-trips the
+  // pure-data city; advisory from the lane: npm run simcitysnapcheck.
+  "scripts/simcitysnapcheck.mjs",
   "scripts/slotcheck.mjs",
   // #3076: STARRY NIGHT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run starrynightcheck.

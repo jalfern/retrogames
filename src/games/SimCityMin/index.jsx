@@ -793,6 +793,34 @@ const SimCityMinGame = () => {
                 place: (x, y, ti) => { if (ti !== undefined) toolIdx = ti; gs.cursor.x = x; gs.cursor.y = y; tapInbox(gs, x, y) },
                 years: (n) => { for (let k = 0; k < n * CFG.yearTicks && !gs.end; k++) doSim({}) },
                 step: (inp) => doSim(inp), // DEV: drive the sim the way citycheck does
+                // #6211 save/restore. The #391 omission ("the sim's state holds
+                // functions JSON can't copy") never applied here: sim.js's own
+                // contract says the city is pure data that round-trips through
+                // structuredClone, and the engine has zero Math.random (citycheck
+                // enforces), so a restored city replays deterministically —
+                // replays can be state snapshots, not just scripts.
+                snapshot: () => ({ gs: structuredClone(gs), tool: toolIdx }),
+                restore: (s) => {
+                    if (!s || !s.gs) return false
+                    gs = structuredClone(s.gs) // clone both ways: a snapshot stays reusable
+                    toolIdx = Math.max(0, Math.min(TOOLVALS.length - 1, s.tool | 0))
+                    // the inbox keeps only events the restored city has lived
+                    // through — stamps are monotonic, so this is cap-safe
+                    while (evLog.length && evLog[evLog.length - 1].tick > gs.tick) evLog.pop()
+                    taxDirty = null; parts = []
+                    watchRun = null; watchAt = 0 // a restore hands the city back to you
+                    watchingRef.current = false; setWatching(false)
+                    if (gs.end) {
+                        // reproduce the end screen finish() would have shown
+                        setEnd({ win: gs.end === 'win', why: gs.endWhy, year: gs.year, pop: gs.pop, funds: gs.funds, score: gs.score })
+                        overAtRef.current = performance.now()
+                        setMode('over')
+                    } else {
+                        setEnd(null)
+                        setMode('play')
+                    }
+                    return true
+                },
             }
             mountDbg({
                 title: 'SIMCITY-MIN',

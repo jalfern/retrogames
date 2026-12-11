@@ -189,6 +189,7 @@
     "lint:sim": "eslint src/games/SimCityMin src/components src/utils src/config src/main.jsx scripts",
     "citycheck": "node scripts/citycheck.mjs",
     "simcityfloodcheck": "node scripts/simcityfloodcheck.mjs",
+    "simcitysnapcheck": "node scripts/simcitysnapcheck.mjs",
     "cityplay": "node scripts/cityplay.mjs",
     "simcitydemandcheck": "node scripts/simcitydemandcheck.mjs",
     "lint:outpost": "eslint src/games/Outpost src/components src/utils src/config src/main.jsx scripts",
