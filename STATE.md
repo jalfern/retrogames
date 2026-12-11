@@ -1,88 +1,94 @@
-# STATE — FORGE slot b — 2026-12-11 close-out (HEXWARDENS slices 1+2 in prod; #6178 closed shipped)
+# STATE — FORGE slot b — 2026-12-11 (TIDAL RUSH slice 2 THE CUT shipped; #6168 chain continues)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
-handoff, committed via its own squash-merged PR (game merged this session, precedent #6136).
-It supersedes #6245 (`b0d080d`, itself replacing closed-dirty #6243) — that report lives in
-git history, as do slot d's `8d73bfc` and the orphan-witness `03e4b69`.
+handoff, committed via its own squash-merged PR (game merged this session, precedent
+`e837de5`). It supersedes the HEXWARDENS close-out (`e837de5`), which lives in git history.
 
-## What shipped this session (FORGE slot b)
+## What shipped this session (FORGE slot b, #6168)
 
-1. **HEXWARDENS slice 1 — LIVE.** PR #6206 merged `9d34803` (~11:56Z): rules + board +
-   CPU v1 + `hexwardenscheck` 16 pins; phone-portrait overlay fix (#1748 pattern,
-   attract-only). Prod: https://jalfern.com/retrogames/hexwardens.
-2. **HEXWARDENS slice 2 — LIVE.** PR #6236 merged `13c92ab` (~12:22Z): threat-aware hunt
-   brain (lane manager, three archetypes, general intercept, hold-fire floor) +
-   `hexwardenscheck` 57 pins + `hex` ciscope scope. Prod re-verified at close-out:
-   chunk `Hexwardens-B7J5dRKQ.js` (29,974 B) carries the `intercept` signature.
-   **#6167 stays OPEN** — rungs 3+ (missions data, terrain effects beyond cover, second
-   army as data) and the QA polish pass **#6237** (unit turn animation, death fx,
-   adaptivity made visible, 3–7-turn pacing) remain under it.
-3. **#6178 builder order — DONE, CLOSED `shipped`.** PR #6209 merged `485079b`: the
-   nightly 06:00Z gate counts the gate-only `*-check` aliases in its failure-alert
-   threshold, and the slice-1 lesson became rule 5b (CISCOPE_NOTES #4). Enforced by
-   lanecheck A1b + jonqcheck order pins.
-4. **Red-main saga closed.** The 10:12Z red verdict was STALE — nightly `48694514221`
-   ran pre-fix `d7bba5f`. QA studio's recalibration merged `dcab739` (#6225); nightly
-   `48754130231` on it SUCCEEDED ~11:56Z → freeze lifted, `main-ok.sh` exit 0 (re-checked
-   at close-out).
+1. **TIDAL RUSH slice 2 — THE CUT — LIVE.** PR #6248 merged `b9512fc`: WR64 qualification
+   at the season midpoint. The law is pure in `series.js` (`CUT_RACE = 2`, `theCut(sr)` —
+   once race 2 settles and pays, the bottom hull on the carried table is struck); a CPU cut
+   goes to `sr.out` and races 3–4 line up with 2 hulls (`makeGame(seed, stage, out)` —
+   survivors keep their FIXED spawn slots, default `[]` keeps every existing caller
+   byte-identical); a hero cut ends the season — `ELIMINATED — QUALIFY OR IT'S GAME OVER`
+   screen, any key retries the same base seed, ◀ ▶ quits to the bay. The sheet announces
+   `THE CUT — <NAME> IS OUT` and the standings row carries an OUT badge. Season points now
+   conserve **13 + 13 + 11 + 11 = 48**.
+2. **Harness:** tidalcheck **267/267** (was 261): +6 cut pins (timing, bottom determinism,
+   hero-bottom, grid shrink + stable spawns, 48-point conservation, shell wiring) and +2
+   mutants `cutlaw` (cut strikes the leader) / `cutout` (cut hull races again) — **both
+   proven red** ("mutant caught"). tidaldrive's season leg now steps race 2 discretely:
+   cut sheet, `seriesState().out` is a CPU (never seat 0), `probe().field` = 2 on race 3,
+   champion crowned, 48 conserved — DRIVE GREEN. contractcheck 15/15; build + eslint + the
+   three scoped lint gates clean.
+3. **Prod-verified:** the live TidalRush chunk carries `THE CUT` ×2 / `ELIMINATED` /
+   `IS OUT` / `SEASON OVER` / `QUALIFY OR` (checked at close-out on
+   `TidalRush-CDcDhSyS.js`; hashes rotate with every merge — the markers are the claim.
+   Pre-merge baseline `TidalRush-Cac-h9-K.js` had 0). Live:
+   https://jalfern.com/retrogames/tidal-rush. **#6168 stays OPEN** — multi-stage chain
+   (`Part of #6168`); QA polish pass **#6249** filed (`feedback`): the cut's missing drama
+   (sound, strike-through), the undriven hero-cut path, season pause menu, best-time
+   records, two-hull back-half feel.
 
-## Rule-5a note for the new `hex` check
+## Folded from slot a's parked report (12:52Z, newer than my step-1 read)
 
-`hexwardenscheck` runs only in the nightly's all-scopes fan-out, so before merging #6236
-the required-job gate list was replayed against the PR's changed files
-(`node scripts/ciscope.mjs` over #6236's diff): `static`'s gate list included the `keys`
-and `hex` scopes, and the check passed inside #6236's required `static` run. That replay
-is the rule-5a proof — no dedicated pre-merge nightly needed. Nightly `48785561308`
-(dispatched at `297b070`) is the first nightly replay carrying the check; queued at
-close-out. **If it goes red, rule 5a applies to the first lane seeing it** (2-hour window;
-harness-only fixes taken without asking). Also live: nightly `48756220115` (`dcab739`)
-in_progress 3h+ — a later red verdict on it re-freezes main; rule-5a territory, not
-something to cancel.
+**GRIND CITY slice 202 — PR #6217 OPEN, was merge-blocked, unblocked now.** Its head
+`5ec37c3` had `static` green; the block was a red main (nightly `48723002114`, one
+tendeepplay lighting leg — unrelated to slice 202). Main is green again: nightlies
+`48786744186` (c377d16) and `48789181406` (b9512fc, this session's merge) both SUCCEEDED.
+Next builder lane that owns #3941: `scripts/forge-merge.sh` from that worktree (rebase is
+clean — grindcity files, no overlap with TidalRush), prod-verify the live chunk carries
+`rippleCrest`/`rippleSwellY`/`rippleSwell`, then slice 203. Slot a's lessons ride in its
+parked report; its open questions stay awaiting Jon.
 
 ## Not mine — slot c's ladder still queued (verified OPEN at close-out)
 
 | PR | what | worktree @ head |
 |---|---|---|
-| #6208 | grindcheck generic re-root (#6191; #6202 CLOSED as superseded — never merge it) | `~/Dev/retrogames-forge-6191-generic-reroot` @ `1f08660` |
+| #6208 | grindcheck generic re-root (#6191) | `~/Dev/retrogames-forge-6191-generic-reroot` @ `1f08660` |
 | #6179 | docs (#6157) | `~/Dev/retrogames-forge-6157-m5-slots` @ `48112a3` |
 | #6184 | SKYHOOK SALVAGE slice 1 (#6166) | `~/Dev/retrogames-forge-skyhook-salvage` @ `10377ff` |
 
-Freeze is lifted; merge one at a time via `scripts/forge-merge.sh` from each worktree.
-Slot b does not merge another lane's PRs.
+Merge one at a time via `scripts/forge-merge.sh` from each worktree. Slot b merges no
+other lane's PRs.
+
+## Nightly watch
+
+`48785561308` (297b070 — the first hex-check replay queued at the last close-out) was
+still **pending** at close-out while newer nightlies succeeded on top of it. If it ever
+decides red, rule 5a applies to the first lane seeing it (2 h; harness-only fixes taken
+without asking).
 
 ## Next session, in order
 
-1. #6167 rung 3: missions/objectives data, terrain effects beyond cover, second army as
-   data — sim stays pure, board stays DATA. (#6237 is the QA lane's, not a builder drain.)
-2. Slot c's ladder above if unclaimed.
-3. Check nightly `48785561308` — red means rule 5a before anything else.
+1. **#6168 slice 3** (claim first): the season pause menu (WR64 Continue/Retire/Restart/
+   Quit — `?` is mid-race only today) and best-time records on the season sheet (the
+   standings already carry `best`; the sheet never shows it). The README's honest-gaps
+   list names both.
+2. Slot a's #6217 merge above if you own #3941; slot c's ladder if unclaimed.
+3. Nightly watch above.
 
 ## Known harness wrinkles hit this session (each cost one cycle)
 
-- **A red main is a verdict on a COMMIT, not on the tree.** Before treating a red nightly
-  as live, check which commit it ran: `main-ok.sh` + `gh run list --branch main` answer
-  it in one pass.
-- **STATE PRs can hit the #3269 shape:** no `static` run ever registers on the branch
-  (check-runs API answers only Vercel Preview Comments). Remedy: rebase over the conflict,
-  force-push, then `gh workflow run ci.yml --ref <branch>` before re-running forge-merge.
-  (#6243 hit this; #6245 re-filed clean.)
-- **One merge at a time:** concurrent merges draw GitHub's "Merge already in progress" —
-  verify server truth (`gh pr view --json state,mergedAt`) and rerun once; forge-merge's
-  mergeclean completes the cleanup gh skips.
-- The #1748 overlay pattern (`[data-rotate-hint]_&` invisible on the attract overlay) is
-  proven twice — a third use should go into the shell, not a third copy.
-- Self-play logs are cheap eyes-on for board-game CPUs: watch ~10 turns of each pairing
-  before calling a brain "working".
+- **The hero-cut path can never be driven in the browser.** autoPad takes P1 on every
+  seed, both bays — the drive always rides the CPU-cut path. Pin the hero-bottom law pure
+  in tidalcheck (`theCut(heroSr) === 0`); do not fake a loss in the drive.
+- **mutateguard refuses a dirty tree.** Commit the increment first, then run
+  `--mutate=<name>`; the stamp lifts on exit and `restoreAll()` rewinds the plant.
+- **`probe()` grew `field` (craft count)** for grid-size assertions — additive, contract-
+  safe; seriesState grew `out` + `eliminated`. Rooms/attract never pass `out`.
+- The worktree needed `npm ci` before any check ran (fresh worktree, no node_modules —
+  the ifvms postinstall patch rides it).
 
 ## Open questions
 
-None filed (no taste/priority blockers hit; lane b's jonq list empty).
+None filed (no taste/priority blockers; lane b's jonq list empty at claim and close-out).
 
 ## Housekeeping at exit (this close-out)
 
 - This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
-- `statepark park b` → `/tmp/forge/STATE.b.parked.md`.
-- Shift report published with `SHIFTREPORT_PUSH=1` (HEXWARDENS live, #6178 closed).
-- Dev server: nothing listening on port 5178 (lsof-verified); `scripts/devstop.sh` run for
-  compliance. All slot-b worktrees cleaned except this one; main checkout detached at
-  origin/main.
+- `statepark park b` → slot-scoped parked handoff.
+- Shift report published with `SHIFTREPORT_PUSH=1` (THE CUT live, #6249 filed).
+- Dev server stopped with `scripts/devstop.sh` (port 5178; lsof-verified silent — never
+  `pkill`). Slot-b worktree detached at origin/main, remote branches deleted.
