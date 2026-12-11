@@ -14,12 +14,17 @@
     border-radius:999px; padding:8px 16px; pointer-events:none; white-space:nowrap;
     box-sizing:border-box; /* credits.js reserves the tag's column by max-width (#1078) */
   }
-  @media (max-width: 640px) { #hud { font-size: 9px; letter-spacing:.14em; } }
+  @media (max-width: 640px) {
+    /* phone: the keyboard hint is noise and the caption column is narrow —
+       drop it and let the rest wrap instead of clipping mid-word */
+    #hud { font-size: 9px; letter-spacing:.14em; white-space: normal; }
+    #hud .kbd { display: none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud">drag to stir · tap the water for ink · M mutes</div>
+<div id="hud">drag to stir · tap the water for ink<span class="kbd"> · M mutes</span></div>
 <script>
 'use strict';
 /* ============================================================
@@ -50,7 +55,8 @@ let dye = new Float32Array(N), dye0 = new Float32Array(N);
 let prs = new Float32Array(N), dvg = new Float32Array(N);
 let curl = new Float32Array(N);
 
-const SINK = 6.0;        // ink is heavier than water: it sinks
+const SINK = 6.0;        // ink is heavier than water: it sinks — fast enough
+                         // that the settled pool is quiet for the harness windows
 const VORT = 0.10;       // vorticity confinement — the curl of the plumes
 const BUOY_DRIFT = 0.012; // faint ambient current so water never dies
 let simT = 0;
@@ -113,8 +119,11 @@ function vorticity(dt) {
     let gy = 0.5 * (Math.abs(curl[IX(i, j + 1)]) - Math.abs(curl[IX(i, j - 1)]));
     const len = Math.sqrt(gx * gx + gy * gy) + 1e-5;
     gx /= len; gy /= len;
-    u[IX(i, j)] += dt * VORT * gy * c * 60;
-    v[IX(i, j)] -= dt * VORT * gx * c * 60;
+    // confinement at Stam scale: enough to curl the plume and keep its
+    // vortices alive between drops, not enough to shred it into sub-cell
+    // filaments (x60 dissolved every drop into haze, x10 left the tank dead)
+    u[IX(i, j)] += dt * VORT * gy * c * 28;
+    v[IX(i, j)] -= dt * VORT * gx * c * 28;
   }
 }
 
@@ -336,16 +345,20 @@ function renderDye() {
   for (let j = 0; j < NY; j++) {
     for (let i = 0; i < NX; i++) {
       const dv = dye[IX(i + 1, j + 1)];
-      const t = dv <= 0 ? 0 : dv >= 0.9 ? 1 : dv / 0.9;
+      const t = dv <= 0 ? 0 : dv >= 0.8 ? 1 : dv / 0.8;
       const s = t * t * (3 - 2 * t);
       // depth tint: water darkens toward the floor
       const depth = 1.05 - 0.33 * (j / NY);
       let r = WATER[0] * depth, g = WATER[1] * depth, b = WATER[2] * depth;
+      // wisp floor: the first thin ink cools and darkens the water a shade
+      // before the core arrives — a plume must read from its first second
+      const faint = Math.min(1, dv / 0.2) * 0.5;
+      r += (INK[0] - r) * faint; g += (INK[1] - g) * faint; b += (INK[2] - b) * faint;
       r += (INK[0] - r) * s; g += (INK[1] - g) * s; b += (INK[2] - b) * s;
       // indigo heart: thin ink glows violet-blue where it is just taking
-      const heart = Math.sin(Math.min(1, Math.max(0, (dv - 0.22) / 0.6)) * Math.PI);
+      const heart = Math.sin(Math.min(1, Math.max(0, (dv - 0.06) / 0.7)) * Math.PI);
       if (heart > 0.02) {
-        const hk = heart * 0.42 * (1 - s * 0.55);
+        const hk = heart * 0.5 * (1 - s * 0.55);
         r += (INDIGO[0] - r) * hk; g += (INDIGO[1] - g) * hk; b += (INDIGO[2] - b) * hk;
       }
       d[p++] = r; d[p++] = g; d[p++] = b; d[p++] = 255;
