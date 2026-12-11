@@ -134,14 +134,31 @@ if (MUTI > -1 && !MUT) {
         'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert']
+    const survived = []
+    const crashed = []
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
-        // child convention below: exit 0 = the rule broke and the check saw red
-        if (res.status === 0) { died++; console.log(`mutant dies: ${rule}`) }
-        else console.log(`mutant SURVIVES: ${rule} — check is toothless`)
+        // The child's tail line is the only trustworthy verdict (#6203):
+        // `mutate <rule>: caught` / `mutate <rule>: SURVIVED`. A non-zero exit
+        // without a tail is a harness crash (link/syntax/signal) — never a survivor.
+        const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`
+        if (res.status === 0 && out.includes(`mutate ${rule}: caught`)) { died++; console.log(`mutant dies: ${rule}`) }
+        else if (res.status === 1 && out.includes(`mutate ${rule}: SURVIVED`)) { survived.push(rule); console.log(`mutant SURVIVES: ${rule} — check is toothless`) }
+        else {
+            crashed.push(rule)
+            const why = res.error ? res.error.message : `exit ${res.status}${res.signal ? `, signal ${res.signal}` : ''}`
+            console.error(`mutant CRASHED: ${rule} — harness fault, not a survivor (${why})`)
+            const tail = out.trimEnd().split('\n').slice(-8).map((l) => `  | ${l}`).join('\n')
+            if (tail.trim()) console.error(tail)
+        }
     }
-    console.log(died === RULES.length ? `ALL MUTANTS CAUGHT (${died}/${RULES.length})` : `${died}/${RULES.length} mutants caught`)
-    process.exit(died === RULES.length ? 0 : 1)
+    console.log(`mutants: ${died}/${RULES.length} caught`
+        + (survived.length ? `, ${survived.length} SURVIVED (${survived.join(', ')})` : '')
+        + (crashed.length ? `, ${crashed.length} CRASHED (${crashed.join(', ')})` : ''))
+    if (crashed.length) { console.error(`HARNESS FAULT — ${crashed.length} mutant children crashed; the check never ran them. Fix the harness; do not read this as a toothless check (#6203).`); process.exit(1) }
+    if (survived.length) { console.error('check is toothless: rules above survived'); process.exit(1) }
+    console.log(`ALL MUTANTS CAUGHT (${died}/${RULES.length})`)
+    process.exit(0)
 }
 
 // ── boot ──────────────────────────────────────────────────────────────────
@@ -22107,6 +22124,8 @@ const WORDS62 = {
         && !/from 'three'/.test(polishRaw201))
 }
 
+// Verdict contract (#6203): these two tail lines are the only signal the
+// `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)
