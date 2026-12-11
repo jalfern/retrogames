@@ -439,7 +439,12 @@
     // Full spanW wide, drawn once per frame at the ridge's parallax: no tiling,
     // so no seam can slice a lobe.
     poolSheets = [];
-    for (const L of [1, 3]) {
+    // stage 11: the ridge behind the floor band (L4, the dark silhouette row
+    // over the fields) had no pool — its crest ran straight into the sky glow
+    // and the floor band had no misty base. One more crest-hug pool, baked on
+    // the desktop band only (rwBake > 1): phone keeps the stage-7 pair
+    // byte-exact and the gate's portrait pin stays untouched.
+    for (const L of rwBake > 1 ? [1, 3, 4] : [1, 3]) {
       const r = ridges[L];
       const cn = document.createElement('canvas');
       cn.width = Math.ceil(spanW); cn.height = Math.ceil(r.amp * 5);
@@ -1088,6 +1093,17 @@
         ctx.restore();
         drawFog(t, L === 1 ? 0 : 1, r.baseY - r.amp * (L === 1 ? 0.2 : 0.1),
           L === 1 ? 0.5 : 0.72, (0.12 + r.z * 0.5), L === 1 ? 0.20 : 0.26);
+      } else if (L === 4 && poolSheets.length > 2) {
+        // stage 11: the L4 crest pool — desktop band only (the bake gates it).
+        // Same breathe as the L1/L3 pools so the mist family moves as one, but
+        // thinned to 0.45: at full alpha the lobes swallowed the dark silhouette
+        // row whole (ridge-base band 127.7 -> 179.4 lum, a second milk smear);
+        // thinned the mist hugs the crest and the ridge keeps its anchor.
+        const ps = poolSheets[2];
+        ctx.save();
+        ctx.globalAlpha = (0.82 + 0.10 * Math.sin(t * 0.25 + L * 2.1)) * 0.45;
+        ctx.drawImage(ps, px, py);
+        ctx.restore();
       }
     }
 
