@@ -1202,7 +1202,8 @@ const strikeReach = (gs, u, c, rr) => {
         // wounded on both sides preserve themselves. Measured on this batch:
         // the squad wins 6/40 without the law, 9/40 with it (x10 batch:
         // 14 → 24). The rung-7 grudge reorders target choice and moved
-        // this batch to 8/40 — the pin sits exactly on its bound; either
+        // this batch to 8/40 — rung 8's deepening-and-cooling re-measured
+        // the same 8/40. The pin sits exactly on its bound; either
         // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
         let wins = 0, stalls = 0, games = 0

@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–6)
+# HEXWARDENS (#6167 — rungs 1–8)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -245,10 +245,68 @@ and a killer remains grudged forever once stamped. And it still cannot
 read a bait or a feign: the memory records *who* died, not *why* — the
 reading-half of the rung-5 gap stays open.
 
+### Rung 8 — the grudge deepens and cools
+
+Rung 7's memory was flat: one death bought +10, forever. Its honest gap —
+"the grudge is one death deep — no accumulation, no decay, and a killer
+remains grudged forever once stamped" — is this rung: the memory gains
+depth and a cooling clock.
+
+**The law.** The stamp becomes `{n, t}` — n remembered deaths, t the turn
+of the LAST one. `markGrudge` accumulates and refreshes `t` at all four
+witnessed death points; the fog gate is rung-7 law, untouched (an unseen
+killer is still never grudged). The new exported `grudgeWeight(gs, side,
+uid)` is the law's only reader in `strikeScore`, replacing the flat term:
+
+- **Depth** — `GRUDGE_W + GRUDGE_STEP · (min(n, GRUDGE_CAP) − 1)` = 10 /
+  14 / 18: rung 7's flat kept exactly for the first death, and the cap
+  keeps the maximum under bodyguard +20, general +25 and kill +80, so duty
+  still outranks vengeance and the grudge can never tie a duty term.
+- **Cooling** — a linear fade over `GRUDGE_FADE = 6` turns since the last
+  stamp (age 0 → full weight, age ≥ 6 → zero): grief cools in about one
+  battle's time, and a killer who keeps killing stays hot (every stamp
+  refreshes `t`).
+- **Gates are not weights** — the hold-fire floor and the rung-6 wounded
+  veto are hard `null` gates BEFORE scoring: no stack can rescue a refused
+  trade (pinned with an n:5 deep grudge).
+
+The stack rides `stateHash` together with `t` (Map iteration is insertion
+order, `grudgeWeight` pure with zero rng — determinism holds).
+
+Measured (the rung-5/6/7 batches, CPU-vs-CPU, squad perspective —
+baseline → rung 8): ford (1000–1119, 40 games) 8 → **8** wins, stalls 0,
+turns 7.20 → 7.22 — the floor pin still sits exactly on its bound; shrine
+(2000–2059) 10 → 9, turns 4.70 → 4.65; all-mission (1000–1099, 100 games)
+33 → 30, stalls 0; wide (1000–1299, 300 games) 97 → **97**, stalls 0. The
+wide batch is identical: depth and cooling reorder *who gets shot* inside a
+mission, outcomes shift within noise on the smaller batches (all-mission
+−3 is 0.6σ), and nothing stalls — the grudge stays behavioural texture,
+not a rebalance.
+
+Pins: hexwardenscheck **134/134** — the rung-7 shape pins evolved to
+`{n, t}` (the four record pins now pin `t` too), plus six new: accumulation
+(two kills by one blade → n:2 with `t` refreshing), the weight law direct
+(10 / 14 / 18 / cap / half-cooled / near-cooled / zero / unremembered), the
+decision A/B pair (equal grudges keep the juicier base target; the deeper
+grudge ALONE flips it), the cooled-grudge revert (the same stamp aged past
+the fade — the flip dies), the deep-grudge floor pin, and `t`-rides-hash.
+Mutation-proved by hand, 4/4 on their named pins: `GRUDGE_STEP`→0 (weight +
+stack-flip red), decay removed (weight + revert red), cap removed (weight:
+n:9 → 42), `markGrudge`→no-op (the 4 record pins + accumulation red).
+
+Honest gaps: the fade is one linear window for every grudge — a beloved
+enemy's killer and a forgotten one cool at the same rate; there is no
+per-killer rhythm. The stack (like rung 7's flat) only reorders STRIKE
+choice — step and move scores never read the grudge, so a grudged killer
+does not draw a hunt across the map. And it still cannot read a bait or a
+feign: the memory records who died and how deep, not why — the reading-half
+of the rung-5 gap stays open. The law is CPU-only; a human player's own
+blood feuds stay in the human player's hands.
+
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 128 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 134 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -283,7 +341,12 @@ reading-half of the rung-5 gap stays open.
   the blood stain but no grudge; A/B — the brain takes the juicier clean
   target, and the remembered killer flips the choice; the floor is
   respected — a refused trade stays refused with the grudge stamped; the
-  two sides' maps never mix; grudge rides the state hash),
+  two sides' maps never mix; grudge rides the state hash; **the grudge
+   deepens and cools** (weight law pinned directly — first death flat +10,
+   each further death +4 up to a cap of 3 (+18 max), the stack A/B flips
+   the target choice where equal grudges would not, the cooled grudge
+   reverts the flip, the floor re-stamped deep at n:5; count AND
+   timestamp ride the hash),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -303,7 +366,10 @@ reading-half of the rung-5 gap stays open.
   four grudge mutants fail their named pins — `GRUDGE_W` 10→0 and the
   dropped strikeScore term each fail the A/B flip, `markGrudge`→no-op
   fails all 4 record pins, the removed fog gate fails the fog pin (the
-  unseen killer's grudge appears: grudge0 1).
+  unseen killer's grudge appears: grudge0 1). Rung 8: all four mutants fail
+  their named pins — `GRUDGE_STEP`→0 (weight law + stack-flip red), decay
+  removed (weight law + cooled-revert red), cap removed (weight law: n:9
+  scores 42), `markGrudge`→no-op (the 4 record pins + accumulation red).
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
