@@ -27,6 +27,7 @@
 //      node scripts/tidalcheck.mjs --mutate=readskill  (skill ceiling gone → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=readblind  (readSea blind → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=exitflat   (THE EXIT dead → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=discflip   (the commit never holds → red, #6168)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -220,6 +221,15 @@ if (MUT) {
         bumpcap: { from: 'const impact = Math.min(BUMP_MAX, Math.abs(closing))', to: 'const impact = Math.abs(closing)', note: 'impact cap gone — a head-on explodes the hull' },
         // bumpeps: the graze threshold is removed — every contact pays, even a kiss.
         bumpeps: { from: 'if (impact < BUMP_EPS) return null', to: 'if (impact < 0) return null', note: 'graze threshold gone — every contact pays, even a kiss' },
+        // #6168 rung 8 — LANDING DISCIPLINE: the approach law shapes both heads.
+        // discflat/discauto are the wiring mutants — the law functions stay intact,
+        // only the head that should learn it forgets.
+        discflat: { from: 'return landingDiscipline(gs, c, { throttle: Math.min(1, throttle), steer, brake, a, b })', to: 'return { throttle: Math.min(1, throttle), steer, brake, a, b }', note: 'rival discipline dead — unreachable commits are held to the splash' },
+        discauto: { from: 'return landingDiscipline(gs, c, { throttle, steer, brake: false, a, b })', to: 'return { throttle, steer, brake: false, a, b }', note: 'head discipline dead — the harness head neither floors nor settles' },
+        discflip: { from: 'if (brake && (c.trickArmed === 2 || c.trickArmed === 3)) brake = discHoldCommit(c, tau)', to: 'if (brake && (c.trickArmed === 2 || c.trickArmed === 3)) brake = false', note: 'the hold logic dead — every commit releases, no flip can ever bank' },
+        discgas: { from: 'if (falling && !flipWind) throttle = Math.max(throttle, DISC_GAS)', to: 'if (false && falling && !flipWind) throttle = Math.max(throttle, DISC_GAS)', note: 'gas floor dead — the descent rides the coast band' },
+        discsettle: { from: 'if (falling && tau < DISC_SETTLE_T) steer *= Math.max(0, tau / DISC_SETTLE_T)', to: 'if (false && falling && tau < DISC_SETTLE_T) steer *= Math.max(0, tau / DISC_SETTLE_T)', note: 'lean settle dead — the hull splashes at full lean' },
+        discblind: { from: 'export function timeToWater(gs, c) {', to: 'export function timeToWater(gs, c) { return 0', note: 'the ballistic clock blind — tau always 0, every commit releases' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -232,6 +242,7 @@ if (MUT) {
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
+    FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
@@ -543,28 +554,45 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const s1 = stateOf(g1)
     ok('stateOf carries the cosmetic fields (grab/land, JSON-safe)',
         s1.grab === 'none' && s1.land === 'flip' && JSON.stringify(s1) !== '')
-    let aiGrab = false
-    for (const seed of [7, 31, 42, 99, 1234, 555]) {
-        const g5 = makeGame(seed)
-        for (let t = 0; t < 60 * 90 && !g5.done; t++) {
-            step(g5, autoPad(g5))
-            if (g5.crafts.some((c) => c.grab === 'flip')) { aiGrab = true; break }
+    // Rung 8: the discipline holds a commit ONLY while the trick can still pay,
+    // and the race air on the pinned seeds is too short for a pitch verb
+    // (measured: armed tauMax ≤ 0.52 s vs the 0.52 s flip wind) — so the old
+    // organic grab hunt can no longer fire, by design. The contract is proven
+    // where the law allows it: force long air on a rival (through step(), so
+    // rivalPad rides it) and the commit — and the pose hanging off it — holds.
+    const forceRivalAir = (seed, armed, h, vy) => {
+        const g = makeGame(seed)
+        for (let t = 0; t < 90; t++) step(g, autoPad(g)) // wait out the lights
+        const c = g.crafts[1]
+        const fr = g.front
+        const surf = fr
+            ? mixHeight(c.x, c.z, g.t, g.seaCur, g.seaTarget, frontW(c.x, c.z, fr))
+            : heightAt(c.x, c.z, g.t, g.seaCur)
+        Object.assign(c, {
+            airborne: true, trickArmed: armed, vy, airT: 0,
+            flipAng: 0, hsT: 0, hsPaid: 0, trickClaimed: false,
+            y: surf + h,
+        })
+        let grab = 'none', land = ''
+        for (let t = 0; t < 150 && c.airborne; t++) {
+            step(g, autoPad(g))
+            if (c.grab !== 'none') grab = c.grab
+            if (!c.airborne) { land = c.lastLand; break }
         }
-        if (aiGrab) break
+        return { grab, land }
     }
-    ok('CPU riders grab on their armed flips too (pose hangs off the commit bit)', aiGrab)
+    const flipAir = forceRivalAir(7, 2, 4.5, -1.0) // tau ≈ 0.86 s — the wind is affordable
+    ok('CPU riders grab on their armed flips too (pose hangs off the commit bit)',
+        flipAir.grab === 'flip', JSON.stringify(flipAir))
+    ok('rung 8: the held flip BANKS — long air pays the commit (lastLand = flip)',
+        flipAir.land === 'flip', JSON.stringify(flipAir))
     // #3281: armed 3 (handstand intent) — the braking CPU-gas commit, the
     // pose hanging off brake+gas exactly like the human verb.
-    let aiHandstand = false
-    for (const seed of [7, 31, 42, 99, 1234, 555]) {
-        const g5 = makeGame(seed)
-        for (let t = 0; t < 60 * 90 && !g5.done; t++) {
-            step(g5, autoPad(g5))
-            if (g5.crafts.some((c) => c.grab === 'handstand')) { aiHandstand = true; break }
-        }
-        if (aiHandstand) break
-    }
-    ok('CPU riders grab on their armed handstands too (brake+gas, pose hangs off the commit bit)', aiHandstand)
+    const handAir = forceRivalAir(7, 3, 4.5, -1.0)
+    ok('CPU riders grab on their armed handstands too (brake+gas, pose hangs off the commit bit)',
+        handAir.grab === 'handstand', JSON.stringify(handAir))
+    ok('rung 8: the held handstand pays its chunk — long air lands handstand',
+        handAir.land === 'handstand', JSON.stringify(handAir))
 }
 // 6d. #3281: airPose reads the pitch verbs the way the shell does — the pose
 // is a state-out like any other, so the harness pins it and the shell can't
@@ -2744,6 +2772,150 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const ram2 = ramRun()
     ok('slice 7: identical twins bump byte-identical — the law never moves the lockstep stream',
         stateHash(ram2.g) === stateHash(ram.g))
+}
+
+// 23. the landing discipline (rung 8, #6168) — the approach law: release the
+// trick commit that cannot pay, hold the gas through the descent, settle the
+// lean to parallel before the splash. Pure in (gs, c, pad); zero rng.
+{
+    const idlePad = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    // (a) timeToWater — the ballistic clock on the SAME front-mixed surface
+    // stepCraft samples (drawn ≡ ridden), pure in (x, z, t, tables, front).
+    const g = makeGame(7)
+    for (let t = 0; t < 92; t++) step(g, idlePad)
+    const c = g.crafts[1]
+    const surfAt = (cc, gg) => (gg.front
+        ? mixHeight(cc.x, cc.z, gg.t, gg.seaCur, gg.seaTarget, frontW(cc.x, cc.z, gg.front))
+        : heightAt(cc.x, cc.z, gg.t, gg.seaCur))
+    const expect = (vy, h) => (vy + Math.sqrt(vy * vy + 2 * G * h)) / G
+    Object.assign(c, { x: 3.2, z: -1.7, vy: 1.5, airborne: true })
+    c.y = surfAt(c, g)
+    ok('rung 8: on the water the ballistic clock reads zero', timeToWater(g, c) === 0)
+    c.y = surfAt(c, g) + 2.0
+    ok('rung 8: the clock is the ballistic mirror of the sampled surface (bit-exact)',
+        timeToWater(g, c) === expect(1.5, 2.0), `${timeToWater(g, c)} vs ${expect(1.5, 2.0)}`)
+    c.vy = -1.5
+    ok('rung 8: a falling hull clocks shorter than a rising one at the same height',
+        timeToWater(g, c) < expect(1.5, 2.0))
+    c.vy = 1.5; c.y = surfAt(c, g) + 4.0
+    ok('rung 8: the clock grows with height', timeToWater(g, c) > expect(1.5, 2.0))
+    // under a front the clock must ride the MIXED table, not the outgoing one
+    g.seaTarget = stormSea(7, 1)
+    g.front = makeFront(g.seaTarget, RX + 26, RZ + 26)
+    g.front.prog = g.front.band * 0.9
+    let fp = null
+    for (let x = -90; x <= 90; x += 2) for (let z = -60; z <= 60; z += 2) {
+        const w = frontW(x, z, g.front)
+        if (!fp || w > fp.w) fp = { x, z, w }
+    }
+    Object.assign(c, { x: fp.x, z: fp.z, vy: 1.5 })
+    c.y = mixHeight(fp.x, fp.z, g.t, g.seaCur, g.seaTarget, fp.w) + 2.0
+    const mixed = mixHeight(fp.x, fp.z, g.t, g.seaCur, g.seaTarget, fp.w)
+    ok('rung 8: under a front the clock samples the mixed surface — not the outgoing one',
+        fp.w > 0.5 && mixed !== heightAt(fp.x, fp.z, g.t, g.seaCur)
+            && timeToWater(g, c) === expect(1.5, 2.0), `frontW=${fp.w}`)
+
+    // (a2) discHoldCommit — the bank-or-reach decision. Rates hand-copied
+    // (FLIP_RATE 11, HAND_RATE 7, HAND_VERT 1.15, HAND_STEP 0.5, HAND_CAP 3):
+    // the mirror must catch constant drift, not just logic drift.
+    const FR = 11.0, HR = 7.0, HV = 1.15, HS = 0.5, HC = 3
+    const hold = (armed, flipAng, tau, hsPaid = 0, hsT = 0) =>
+        discHoldCommit({ trickArmed: armed, flipAng, hsPaid, hsT }, tau)
+    ok('rung 8: a flip with the wind affordable holds the commit',
+        hold(2, 0, 0.6) === true && hold(2, 0, FLIP_BAND / FR - 0.01) === false)
+    ok('rung 8: a banked flip releases — the pay is already made',
+        hold(2, FLIP_BAND, 9) === false && hold(2, FLIP_BAND + 0.4, 9) === false)
+    ok('rung 8: the wind need shrinks as the flip winds — the release never flickers back on',
+        hold(2, 3.0, 0.3) === true && hold(2, 3.0, 0.2) === false && hold(2, FLIP_BAND - 0.02, 0.01) === true)
+    ok('rung 8: a fresh handstand needs vert + a full chunk of air',
+        hold(3, 0, HV / HR + HS) === true && hold(3, 0, HV / HR + HS - 0.01) === false)
+    ok('rung 8: accrued hold time shortens the next chunk need',
+        hold(3, -HV, 0.3, 0, 0.25) === true && hold(3, -HV, 0.3, 0, 0) === false)
+    ok('rung 8: a fully-charged handstand releases — nothing left to bank',
+        hold(3, -HV, 9, HC, 1.5) === false)
+    ok('rung 8: spins and idle air never commit the brake',
+        hold(1, 0, 9) === false && hold(0, 0, 9) === false)
+    ok('rung 8: the commit decision is pure — same state in, same answer out',
+        hold(2, 1.0, 0.5) === hold(2, 1.0, 0.5) && discHoldCommit.length === 2)
+
+    // (b) the wiring: a forced air pocket on a rival, read straight off the pad
+    const airPad = (armed, h, vy) => {
+        const gg = makeGame(7)
+        for (let t = 0; t < 92; t++) step(gg, idlePad)
+        const cc = gg.crafts[1]
+        Object.assign(cc, {
+            airborne: true, trickArmed: armed, vy, airT: 0,
+            flipAng: 0, hsT: 0, hsPaid: 0, trickClaimed: false,
+            y: heightAt(cc.x, cc.z, gg.t, gg.seaCur) + h,
+        })
+        return { g: gg, c: cc, pad: rivalPad(gg, cc) }
+    }
+    const gG = makeGame(7)
+    for (let t = 0; t < 92; t++) step(gG, idlePad)
+    const raw = { throttle: 0.7, steer: -0.4, brake: true, a: true, b: true }
+    ok('rung 8: a grounded hull passes the pad through untouched — same object',
+        !gG.crafts[1].airborne && landingDiscipline(gG, gG.crafts[1], raw) === raw)
+    const shortHop = airPad(2, 0.3, -1.0) // tau ≈ 0.17 s — the wind is unreachable
+    ok('rung 8: the unreachable flip commit is RELEASED — the short hop rides gas',
+        shortHop.pad.brake === false && shortHop.pad.throttle >= DISC_GAS,
+        JSON.stringify(shortHop.pad))
+    const longFlip = airPad(2, 4.5, -1.0) // tau ≈ 0.86 s — the wind is affordable
+    ok('rung 8: the affordable flip commit HOLDS — brake alone, gas eased (no invert)',
+        longFlip.pad.brake === true && longFlip.pad.throttle <= 0.4,
+        JSON.stringify(longFlip.pad))
+    const longHand = airPad(3, 4.5, -1.0)
+    ok('rung 8: the handstand commit holds and the gas floor keeps the reach upright',
+        longHand.pad.brake === true && longHand.pad.throttle >= DISC_GAS,
+        JSON.stringify(longHand.pad))
+    // the lean settle: inside the final ballistic window the bar tapers toward
+    // parallel; outside it, the bar passes through. The gas floor rides either way.
+    const hs = airPad(0, 0.3, -1.0)
+    const tauS = timeToWater(hs.g, hs.c)
+    const inW = landingDiscipline(hs.g, hs.c, { throttle: 0.2, steer: 0.8, brake: false, a: false, b: false })
+    ok('rung 8: inside the settle window the steer tapers by tau/window — and the gas floors',
+        tauS < DISC_SETTLE_T && Math.abs(inW.steer - 0.8 * (tauS / DISC_SETTLE_T)) < 1e-12
+            && inW.throttle === DISC_GAS && inW.brake === false && inW.a === false && inW.b === false,
+        `tau=${tauS.toFixed(3)} steer=${inW.steer}`)
+    const ho = airPad(0, 4.5, -1.0)
+    const outW = landingDiscipline(ho.g, ho.c, { throttle: 0.2, steer: 0.8, brake: false, a: false, b: false })
+    ok('rung 8: outside the window the bar passes through — the gas floor still rides',
+        timeToWater(ho.g, ho.c) >= DISC_SETTLE_T && outW.steer === 0.8 && outW.throttle === DISC_GAS)
+    const mut = { throttle: 0.2, steer: 0.8, brake: false, a: false, b: false }
+    landingDiscipline(ho.g, ho.c, mut)
+    ok('rung 8: the law returns a new pad — the caller’s object is untouched',
+        mut.throttle === 0.2 && mut.steer === 0.8 && mut.brake === false && mut.a === false && mut.b === false)
+    // the harness head never brakes — for it the law is the gas floor + the
+    // settle. Point it away from the gate so the bar is full, then taper must show.
+    const gH = makeGame(7)
+    for (let t = 0; t < 92; t++) step(gH, idlePad)
+    const cH = gH.crafts[0]
+    Object.assign(cH, {
+        airborne: true, vy: -1.0, trickArmed: 0, airT: 0,
+        heading: cH.heading + Math.PI,
+        y: heightAt(cH.x, cH.z, gH.t, gH.seaCur) + 0.3,
+    })
+    const head = autoPad(gH)
+    ok('rung 8: the head learns the same descent — no brake, the full bar tapers in the window',
+        head.brake === false && timeToWater(gH, cH) < DISC_SETTLE_T
+            && Math.abs(head.steer) > 0.2 && Math.abs(head.steer) < 0.9,
+        `steer=${head.steer} tau=${timeToWater(gH, cH).toFixed(3)}`)
+
+    // (c) lockstep: the discipline path itself — two identical worlds forced
+    // into the SAME air stay byte-identical; the law draws nothing.
+    const twin = () => {
+        const g2 = makeGame(42)
+        for (let t = 0; t < 60 * 30; t++) step(g2, autoPad(g2))
+        const cc = g2.crafts[1]
+        Object.assign(cc, {
+            airborne: true, trickArmed: 2, vy: -1.0, airT: 0,
+            flipAng: 0, hsT: 0, hsPaid: 0, trickClaimed: false,
+            y: heightAt(cc.x, cc.z, g2.t, g2.seaCur) + 4.5,
+        })
+        for (let t = 0; t < 120; t++) step(g2, autoPad(g2))
+        return g2
+    }
+    ok('rung 8: identical twins land the disciplined air byte-identical — the law never moves the lockstep stream',
+        stateHash(twin()) === stateHash(twin()))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
