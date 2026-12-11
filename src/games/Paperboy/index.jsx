@@ -556,34 +556,101 @@ const PaperboyGame = () => {
             ctx.moveTo(4.6, -0.2); ctx.lineTo(10, -0.2)
             ctx.stroke()
             ctx.globalAlpha = 1
-            // rear wheel, seen from behind: a vertical sliver
+            // Every part gets a 1px dark outline then an inset fill, and the
+            // fills carry two value steps — the era's way of making a 20px
+            // sprite read at a glance (QA #6266: the old pile of flat rects).
+            const O = '#141821'
+            // rear wheel, seen from behind: outlined sliver, hub, turning shine
+            ctx.fillStyle = O
+            ctx.fillRect(-3, -9, 6, 10)
             ctx.fillStyle = '#1c2027'
             ctx.fillRect(-2, -8, 4, 9)
-            // shine runs down the sliver — the wheel is actually turning
             const shine = (gs.tick * 0.08) % 3.4
             ctx.fillStyle = '#c9ced6'
             ctx.fillRect(-1, -6 + shine, 2, 2.6)
+            ctx.fillStyle = '#8d939d'
+            ctx.fillRect(-1, -4.6, 2, 1.6)
             // pedal knob riding the crank to sell the ride
             const px = Math.sin(ph) * 4.5
+            ctx.fillStyle = O
+            ctx.fillRect(px - 2.1, -3.7, 4.2, 2.6)
             ctx.fillStyle = '#1c2027'
             ctx.fillRect(px - 1.6, -3.2, 3.2, 1.8)
-            // red frame: fender plus the forks working out to each side
+            // red frame: outlined fender (shaded underside) plus the forks
+            ctx.fillStyle = O
+            ctx.fillRect(-5, -10, 10, 3.2)
+            ctx.fillRect(-5.6, -7.6, 3.2, 5.6)
+            ctx.fillRect(2.4, -7.6, 3.2, 5.6)
             ctx.fillStyle = '#e8443a'
-            ctx.fillRect(-4.5, -9, 9, 2)
-            ctx.fillRect(-5, -7, 2, 5)
-            ctx.fillRect(3, -7, 2, 5)
-            // rider, back view
+            ctx.fillRect(-4.5, -9.5, 9, 2)
+            ctx.fillStyle = '#b32b24'
+            ctx.fillRect(-4.5, -8.1, 9, 0.9)
+            ctx.fillStyle = '#e8443a'
+            ctx.fillRect(-5, -7, 2, 4.6)
+            ctx.fillRect(3, -7, 2, 4.6)
+            // rider, back view: outlined torso, sun on the shoulders, shade at
+            // the waist so the back has form instead of one flat blue slab
+            ctx.fillStyle = O
+            ctx.fillRect(-4.6, -17 + bob, 9.2, 10)
             ctx.fillStyle = '#2e6fd8'
-            ctx.fillRect(-4, -16 + bob, 8, 9)
-            ctx.fillRect(-6, -15 + bob, 2, 6)
-            ctx.fillRect(4, -15 + bob, 2, 6)
+            ctx.fillRect(-4, -16.4 + bob, 8, 8.8)
+            ctx.fillStyle = '#4f8ae8'
+            ctx.fillRect(-4, -16.4 + bob, 8, 2.4)
+            ctx.fillStyle = '#1d4fa8'
+            ctx.fillRect(-4, -9.6 + bob, 8, 2)
+            // satchel at the hip, tucked under the arm: pages peek over the
+            // bag lip, strap crosses the back; gone when the bundle is spent
+            if (gs.papers > 0) {
+                ctx.strokeStyle = '#5d3a20'
+                ctx.lineWidth = 1.4
+                ctx.beginPath()
+                ctx.moveTo(-3.5, -15.6 + bob); ctx.lineTo(4.5, -10.6 + bob)
+                ctx.stroke()
+                ctx.fillStyle = '#f5f2e8'
+                ctx.fillRect(4.8, -12.2 + bob, 3.4, 2.4)
+                ctx.fillStyle = '#b9b4a4'
+                ctx.fillRect(4.8, -11.6 + bob, 3.4, 0.5)
+                ctx.fillRect(4.8, -10.9 + bob, 3.4, 0.5)
+                ctx.fillStyle = O
+                ctx.fillRect(4.2, -10.8 + bob, 4.6, 5)
+                ctx.fillStyle = '#7a4a28'
+                ctx.fillRect(4.6, -10.4 + bob, 3.8, 4.2)
+                ctx.fillStyle = '#96603a'
+                ctx.fillRect(4.6, -10.4 + bob, 3.8, 1.2)
+            }
+            // arms bent to the hidden bars: sleeve out from the shoulder,
+            // skin forearm angled in, both outlined
+            ctx.fillStyle = O
+            ctx.fillRect(-7, -16.2 + bob, 3.4, 4.4)
+            ctx.fillRect(3.6, -16.2 + bob, 3.4, 4.4)
+            ctx.fillStyle = '#2e6fd8'
+            ctx.fillRect(-6.5, -15.7 + bob, 2.5, 3.5)
+            ctx.fillRect(4, -15.7 + bob, 2.5, 3.5)
+            ctx.fillStyle = O
+            ctx.fillRect(-6.1, -12.8 + bob, 2.8, 3.6)
+            ctx.fillRect(3.3, -12.8 + bob, 2.8, 3.6)
             ctx.fillStyle = '#e8b088'
-            ctx.fillRect(-6, -10 + bob, 2, 2)
-            ctx.fillRect(4, -10 + bob, 2, 2)
-            ctx.fillRect(-3, -20 + bob, 6, 5)
+            ctx.fillRect(-5.6, -12.3 + bob, 1.9, 2.7)
+            ctx.fillRect(3.7, -12.3 + bob, 1.9, 2.7)
+            // head with ears, then the cap: crown overhangs the head a half
+            // pixel each side, darker band at the strap, one highlight on top
+            ctx.fillStyle = O
+            ctx.fillRect(-3.6, -21.2 + bob, 7.2, 5.6)
+            ctx.fillStyle = '#e8b088'
+            ctx.fillRect(-3, -20.6 + bob, 6, 4.6)
+            ctx.fillStyle = '#e8b088'
+            ctx.fillRect(-4, -19.2 + bob, 1, 1.7)
+            ctx.fillRect(3, -19.2 + bob, 1, 1.7)
+            ctx.fillStyle = '#c98d66'
+            ctx.fillRect(-3, -16.9 + bob, 6, 0.9)
+            ctx.fillStyle = O
+            ctx.fillRect(-4, -23.6 + bob, 8, 3.8)
             ctx.fillStyle = '#e8443a'
-            ctx.fillRect(-3, -22 + bob, 6, 3)
-            if (gs.papers > 0) { ctx.fillStyle = '#f5f2e8'; ctx.fillRect(-8, -13 + bob, 4, 4) }
+            ctx.fillRect(-3.5, -23.1 + bob, 7, 2.9)
+            ctx.fillStyle = '#b32b24'
+            ctx.fillRect(-3.5, -21 + bob, 7, 1)
+            ctx.fillStyle = '#ff6a5e'
+            ctx.fillRect(-3, -22.7 + bob, 4, 0.9)
             ctx.restore()
         }
 
