@@ -109,6 +109,23 @@ export const EXIT_BRAKE = 0.2    // commit band: brake held (or gas+brake) = bai
 export const EXIT_COAST = 0.5    // commit band: coasting = the hull settles
 export const EXIT_MIN = 0.92     // the worst exit keeps 92% of its way
 export const EXIT_MAX = 1.00     // a perfect exit keeps ALL of it
+// --- rung 7 — THE BUMP (#6168): contact pays for IMPACT, never for mere touch --
+// The old law ground both hulls ×0.985 EVERY tick inside the 2.4 m bubble —
+// geometry-blind (it bit even separating hulls) and compounding over stuck
+// contact: slice 5 measured it grinding 17 m/s to a crawl below the launch
+// gate (30–55 s per rival) and had to build its one-sided read around the
+// stick. WR64 canon: boat-to-boat contact is racing — you shoulder a rival
+// off the line and they lose way; a graze costs nothing. The new law reads
+// the CLOSING speed along the contact normal: the hull moving into the other
+// pays a small toll, the hull being moved into pays the sink. It self-resolves
+// — equal speeds along n mean zero closing, and the contact goes free. Zero
+// rng (the lockstep stream never moves); speed is already in the referee hash.
+export const BUMP_R = 2.4       // bubble radius (metres — unchanged from the old law)
+export const BUMP_PUSH = 0.5    // positional separation per hull per tick (unchanged)
+export const BUMP_SINK = 0.015  // per tick: share of the impact the absorbed hull loses
+export const BUMP_TOLL = 0.005  // per tick: share of the impact the initiator pays
+export const BUMP_MAX = 6.0     // m/s impact cap — a head-on saturates, never explodes
+export const BUMP_EPS = 0.05    // m/s closing under which contact is a graze — free
 const BOOST_DRAIN = 0.30      // meter per second while sprinting
 const GATE_R = 9.0            // judgement radius around a buoy
 const SKIP_MARGIN = 14        // past the gate line by this much unjudged = miss
@@ -392,6 +409,47 @@ export function exitQuality(brake, throttle, lean, absorb) {
 }
 export function exitMultiplier(brake, throttle, lean, absorb) {
     return EXIT_MIN + exitQuality(brake, throttle, lean, absorb) * (EXIT_MAX - EXIT_MIN)
+}
+
+// --- rung 7: THE BUMP — the contact law, pure ----------------------------------
+// No game state, no rng: bumpPass wires these in per contact tick. `bumpRoles`
+// returns who initiates (the rammer) and who absorbs (the target), based on
+// which hull is moving toward the other along the contact normal n (a→b).
+// `bumpLoss` turns the closing speed into this tick's way-loss: null = graze
+// (free), otherwise the absorbed hull pays `sink` and the initiator `toll`,
+// both capped at BUMP_MAX.
+export function bumpRoles(sa, ha, sb, hb, nx, nz) {
+    const pa = sa * (Math.sin(ha) * nx + Math.cos(ha) * nz)   // a's velocity along n
+    const pb = sb * (Math.sin(hb) * nx + Math.cos(hb) * nz)   // b's velocity along n
+    // a initiates if moving toward b (pa > 0); b initiates if moving toward a (pb < 0)
+    const aInitiates = pa > 0
+    const bInitiates = pb < 0
+    let initiator, absorber, closing
+    if (aInitiates && bInitiates) {
+        // Both moving toward each other — the faster approach initiates
+        const aApproach = pa
+        const bApproach = -pb
+        if (aApproach >= bApproach) {
+            initiator = 'a'; absorber = 'b'; closing = aApproach + bApproach
+        } else {
+            initiator = 'b'; absorber = 'a'; closing = aApproach + bApproach
+        }
+    } else if (aInitiates) {
+        // Only a is moving toward b
+        initiator = 'a'; absorber = 'b'; closing = pa - pb
+    } else if (bInitiates) {
+        // Only b is moving toward a
+        initiator = 'b'; absorber = 'a'; closing = pa - pb
+    } else {
+        // Neither is moving toward the other — separating, graze
+        return { initiator: null, absorber: null, closing: 0 }
+    }
+    return { initiator, absorber, closing }
+}
+export function bumpLoss(closing) {
+    const impact = Math.min(BUMP_MAX, Math.abs(closing))
+    if (impact < BUMP_EPS) return null
+    return { impact, sink: BUMP_SINK * impact, toll: BUMP_TOLL * impact }
 }
 
 // per-craft physics; pad = {throttle 0..1, steer -1..1, brake, a, b}
@@ -808,6 +866,13 @@ export function rankAt(gs, id) {
 }
 
 // rival-vs-rival and rival-vs-player proximity: spark, shove, noise.
+// Rung 7 — THE BUMP: the sticky `speed *= 0.985` grind is gone. A contact now
+// pays by the law: the positional push stays, and the impact follows the
+// closing speed along the contact normal (bumpRoles/bumpLoss). Graze or
+// separating contact pays nothing but the push; ramming pays in m/s, once per
+// fire, scaled by the pair's role. The old throttled 'bump' SFX event is
+// unchanged (shell reads only type === 'bump'); the numeric 'bumpLaw' event
+// carries the attribution for measurement.
 function bumpPass(gs) {
     const cs = gs.crafts
     for (let i = 0; i < cs.length; i++) {
@@ -815,12 +880,20 @@ function bumpPass(gs) {
             const a = cs[i], b = cs[j]
             const dx = b.x - a.x, dz = b.z - a.z
             const d2 = dx * dx + dz * dz
-            if (d2 < 2.4 * 2.4 && d2 > 0.0001) {
+            if (d2 < BUMP_R * BUMP_R && d2 > 0.0001) {
                 const d = Math.sqrt(d2), nx = dx / d, nz = dz / d
-                const push = (2.4 - d) * 0.5
+                const push = (BUMP_R - d) * BUMP_PUSH
                 a.x -= nx * push; a.z -= nz * push
                 b.x += nx * push; b.z += nz * push
-                a.speed *= 0.985; b.speed *= 0.985
+                const roles = bumpRoles(a.speed, a.heading, b.speed, b.heading, nx, nz)
+                const loss = roles.initiator ? bumpLoss(roles.closing) : null
+                if (loss) {
+                    const init = roles.initiator === 'a' ? a : b
+                    const abs = roles.absorber === 'a' ? a : b
+                    init.speed = Math.max(0, init.speed - loss.toll)
+                    abs.speed = Math.max(0, abs.speed - loss.sink)
+                    gs.events.push({ t: gs.tick, type: 'bumpLaw', a: a.id, b: b.id, j: loss.impact, sink: loss.sink, toll: loss.toll, sinkId: abs.id, tollId: init.id, d })
+                }
                 a.hits += 1; b.hits += 1
                 if (gs.tick % 12 === 0) {
                     if (a.id === 0 || b.id === 0) gs.events.push({ t: gs.tick, type: 'bump', id: 0 })
