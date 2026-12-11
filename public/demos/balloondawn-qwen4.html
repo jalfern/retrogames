@@ -270,13 +270,43 @@
         const x = gr() * tw, y = th * 0.25 + gr() * th * 0.6;
         const r = 24 + gr() * 66;
         const a = 0.06 + gr() * 0.10;
-        const rg2 = gc.createRadialGradient(x, y, 0, x, y, r);
-        rg2.addColorStop(0, `rgba(244,222,206,${a})`);
-        rg2.addColorStop(1, 'rgba(244,222,206,0)');
-        gc.fillStyle = rg2;
-        gc.save(); gc.translate(x, y); gc.scale(1.9, 0.62); gc.translate(-x, -y);
-        gc.beginPath(); gc.arc(x, y, r, 0, 7); gc.fill();
-        gc.restore();
+        // bake with wrap: a blob straddling the tile edge repeats on both
+        // sides, so tiling never shows a sliced-blob vertical seam
+        for (const ox of [-tw, 0, tw]) {
+          const rg2 = gc.createRadialGradient(x + ox, y, 0, x + ox, y, r);
+          rg2.addColorStop(0, `rgba(244,222,206,${a})`);
+          rg2.addColorStop(1, 'rgba(244,222,206,0)');
+          gc.fillStyle = rg2;
+          gc.save(); gc.translate(x + ox, y); gc.scale(1.9, 0.62); gc.translate(-(x + ox), -y);
+          gc.beginPath(); gc.arc(x + ox, y, r, 0, 7); gc.fill();
+          gc.restore();
+        }
+      }
+      fogTiles.push(cn);
+    }
+
+    // valley-mist tiles: two more sheets — warm dawn-lit and cool shaded —
+    // flatter and denser than the ridge fog, so they pool in the valley lows
+    for (let k = 0; k < 2; k++) {
+      const tw = 512, th = 150;
+      const cn = document.createElement('canvas'); cn.width = tw; cn.height = th;
+      const gc = cn.getContext('2d');
+      const gr = mulberry32(911 + k * 131);
+      const tint = k === 0 ? '255,206,160' : '206,186,204';
+      for (let i = 0; i < 74; i++) {
+        const x = gr() * tw, y = th * 0.3 + gr() * th * 0.55;
+        const r = 30 + gr() * 80;
+        const a = k === 0 ? 0.09 + gr() * 0.14 : 0.05 + gr() * 0.09;
+        // bake with wrap so the tile seam never slices a blob
+        for (const ox of [-tw, 0, tw]) {
+          const rg2 = gc.createRadialGradient(x + ox, y, 0, x + ox, y, r);
+          rg2.addColorStop(0, `rgba(${tint},${a})`);
+          rg2.addColorStop(1, `rgba(${tint},0)`);
+          gc.fillStyle = rg2;
+          gc.save(); gc.translate(x + ox, y); gc.scale(2.3, 0.5); gc.translate(-(x + ox), -y);
+          gc.beginPath(); gc.arc(x + ox, y, r, 0, 7); gc.fill();
+          gc.restore();
+        }
       }
       fogTiles.push(cn);
     }
@@ -809,6 +839,29 @@
 
     // sun glitter on the river (column under the sun)
     drawGlitter(t, fpx, fpy);
+
+    // --- valley mist: the dawn light pools on the valley floor ---
+    // cool shaded mist pools across the valley; the warm sheet rides additive
+    // so the mist glows wherever the dawn pool lands — no clipped column seam
+    const mistY = fpy + fields.height * 0.10;
+    drawFog(t, 3, mistY + H * 0.06, 1.25, 0.85, 0.26);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    drawFog(t, 2, mistY, 1.1, 0.85, 0.45);
+    ctx.restore();
+    // dawn pool: a warm radial settled on the valley floor under the sun
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const poolR = W * 0.52;
+    ctx.translate(sx, mistY + H * 0.10);
+    ctx.scale(1, 0.34);
+    const pg = ctx.createRadialGradient(0, 0, 0, 0, 0, poolR);
+    pg.addColorStop(0, 'rgba(255,176,116,0.16)');
+    pg.addColorStop(0.55, 'rgba(255,158,104,0.07)');
+    pg.addColorStop(1, 'rgba(255,150,96,0)');
+    ctx.fillStyle = pg;
+    ctx.fillRect(-poolR, -poolR, poolR * 2, poolR * 2);
+    ctx.restore();
 
     // --- balloons, far to near ---
     let maxBurn = 0;
