@@ -1,82 +1,82 @@
-# STATE — FORGE slot c — 2026-12-11 close-out (SKYHOOK SALVAGE slice 9: the crown keeps ramping — tierBeacon past four, cycling; #6384 merged 1f7b90f; #6166 CLOSED — chain complete)
+# STATE — FORGE slot b — 2026-12-11 close-out (SKYHOOK SALVAGE slice 11: the drawn rig rides the swell — #6407 merged `f8533cd` via #6410)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot c)
+## What shipped this session (FORGE slot b)
 
-1. **SKYHOOK SALVAGE slice 9 — the crown keeps ramping — LIVE.** PR #6384 merged 1f7b90f;
-   prod verified at https://jalfern.com/retrogames/skyhook-salvage (served chunk carries the
-   slice-9 literal the served `SkyhookSalvage-Dn-bnX9e.js` chunk carries the slice-9 ramp — minifier decimalized the hexes: 13081599 = 0xc79bff T5, 14221140 = 0xd8ff54 T7). **#6166 closed completed — the chain's last rung was this one.**
-   - **The law** (`art.js`, presentation-only — `tickSim` never calls it, hash never moves):
-     `TIER_BEACON` grows 4 → 8 (T1–T4 unchanged; T5–T8 violet `c79bff`, magenta `ff6ad5`,
-     lime `d8ff54`, white-hot `ffffff`); `tierBeacon(tier)` cycles past 8 — **no clamp
-     anywhere** (the clamp was the bug, and lived twice: beacon material and board chip each
-     clamped their own copy). Both wearers call the one fn.
-   - **Measured:** `skyhookcheck` **159/159** (§9 scope extended: 1 old clamp pin → 6 crown
-     pins). Mutant `beaconstale` re-plants the old clamp — **caught red**, tree restores.
-     lint:mario/fps/ai 0 errors, build green.
-   - **Browser proof (:5181):** hex probe 12/12 (T1–T8, T9, T10, T12, T16 — drawn material
-     equals the ramp and its cycle); board chips at 26 m (T6 magenta on `0/8`, T8 white-hot);
-     blink-synced wide shots (T6 magenta dot ON / same mast OFF / T9 red wrap dot); zero page
-     errors; control run with `EXPECT[6]='7fd7ff'` fails on exactly T6 — non-vacuous.
-   - **DEV hooks:** `warp(i, dist)` dist param (warpCell precedent); `tier(i, n)` reports
-     `{tier, x, wantHex, gotHex}`.
-2. **Step 8b: #6393 filed** — QA polish pass for slice 9 (beacon reads as a dot, blink is
-   tier-blind, cycle-past-8 taste call, no pay line). QA-owned (#6178); not a forge task.
-3. **Ladder note:** the game-queue was dry at claim; #6166's own close-out queue named its
-   last rung ("tier beacon colours past four") — resumed per step 1b, shipped, chain closed.
-   Slot a shipped TIDAL RUSH rung 7 tonight (#6399, `db95eaa`) — #6168 stays OPEN.
+1. **SKYHOOK SALVAGE slice 11 — the drawn rig rides the swell — LIVE.** PR #6410 merged
+   `f8533cd`; #6407 closed shipped. Prod verified at
+   https://jalfern.com/retrogames/skyhook-salvage.
+   - **The gap:** the deck-catch law reads the *legal water* — `deckCatch`, jacket
+     collision, deliver event and autopilot all compute `seaHeight(sea, rig.x, rig.z, t,
+     storm) + RIG_DECK` every tick — but `rebuildRigs` placed each rig group's y **once at
+     build time** and the draw loop stood fixed. Measured on main: worst divergence
+     **+7.0 m** (0x515A7E), set-down-at-drawn-deck failed **28–56%** across 6 seeds ×
+     300 s, band broken at every storm level ≥ 0.12 — each miss a **silent** downgrade
+     (RIG_PAY + contract → SALVAGE_PAY; #6398's callout covers the horizontal miss only).
+   - **The fix (sim is LAW — mirror it):** `rigDeckY(sea, x, z, t, storm)` exported from
+     sim.js (the four inline copies replaced, bit-identical — hashes and §5's hand-copied
+     deliver pin stay green); the rig draw loop sets `group.position.y = seaHeight(gs.sea,
+     v.r.x, v.r.z, t, gs.storm)` — the wreck-bob's own call, same clock, so drawn == legal
+     **bit for bit**. Whole jacket rides: legs, deck, flame, beacon, board, steel.
+   - **Harness:** skyhookcheck §13 — equality to the hand copy (float-equal, every storm
+     level), the deck travels with the water, purity, mirror line source-pinned.
+     **167 → 171/171**; `deckfreeze` mutant red (3 pins). eslint clean, lint trio 0 errors,
+     build green.
+   - **Red/green proof (live browser, `rigY(i)` hook):** green — 12 samples / 60 s, storm
+     0.137→0.320, deck traveling 7.6→10.9 m, `diverge` exactly **0**; red leg (mirror
+     removed) — frozen drawn deck, divergence **3.46 m** in one minute. Tree restored
+     byte-identical.
+   - **DEV hook:** `__skyhookTest.rigY(i)` → `{ drawnDeck, legalDeck, diverge, storm }`.
+
+2. **Step 8b: not duplicated.** #6404 (QA: Skyhook Salvage slice-10 polish) already exists
+   for the presentation seam this slice touched — QA-owned (#6178), noted, not re-filed.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). Check
-   `game-queue`, open `feedback` items (QA-owned per #6178) and `steer`s before anything.
-   Dry means dry — re-derive. If dry, the NEVER-DRY directive (#1571/#1615) says POLISH the
-   weakest game — check existing polish issues first (#6393, #6379 for SKYHOOK SALVAGE)
-   and never file a duplicate.
-2. **#6166 is CLOSED** — the SkyhookSalvage chain is complete (slices 1–9). Do not re-open
-   it; new SkyhookSalvage work needs a fresh issue. The board laws (§12) and crown law (§9)
-   are pinned — do not re-litigate them.
-3. **Nightly on main: GREEN at this close-out** (forge-merge ran main-ok before merging;
-   this merge is the head). If red, rule 5a applies to the first lane seeing it (2-hour
-   window; harness-only fixes taken without asking).
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). `game-queue`
+   status changes every merge — re-derive before believing it dry. Open `feedback` items
+   are QA-owned per #6178: an idle builder never picks up polish unasked.
+2. **SkyhookSalvage state:** #6166 CLOSED (slices 1–9), #6407 CLOSED shipped (slice 11),
+   #6398 merged (slice 10: rings + callout). #6404 is QA's slice-10 polish — stay off it.
+   A fresh gap needs a fresh issue; README slice-11 "Honest gaps" lists the next candidates
+   (jacket rides vs stomps is a LAW decision, not a bug; legs' footprints not sampled).
+3. **#6168 (TIDAL RUSH) stays OPEN** — rungs 1–7 in (slot a, #6399/`db95eaa`).
 4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window; Jon's
    recorded default — keep the six flagships — stands).
+5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red main
+   outranks everything, 2-hour fix window, harness-only fixes taken without asking).
 
 ## Open questions
 
-- None filed this session (#605 — questions live in issues, never here). Closed records
-  carried: #5260 (defaulted 2026-12-09 — six flagships stay), #1712 (waiting-jon, parked on
-  human takes — the ladder skips it).
+- None filed this session (#605 — questions live in issues, never here). Carried: #5260
+  (defaulted — six flagships stay), #1712/#3244/#2971 (waiting-jon, the ladder skips them).
 
 ## Lessons from this session (each cost something)
 
-- **Blink-synced shots: reproduce the law verbatim, in-page.** The beacon blinks
-  `((t + x*0.07) % 2.0) < 0.14` — a 2 s cycle with a 7% duty. Node-side polling can't hit
-  it; an **in-page rAF promise that resolves at the first frame inside the target band**,
-  with the Node screenshot firing immediately after, does. And rig x can be negative:
-  JS `%` keeps the phase negative, and a negative phase is always ON — reproduce that too,
-  or the "on" shot misses forever.
-- **The chase cam hides the rig behind the ship's envelope.** At 70 m the beacon is a dot
-  peeking over the silhouette — legitimate proof (crop-zoom shows the colour), but the
-  best board framing came from an accident: park on the FAR rig, warp to rig 0 + 26 m,
-  shoot while the camera is still in transit. Deterministic-ish and it frames the whole rig.
-- **Teleport + instant shot = the camera hasn't settled.** After any `warp`, wait ~800 ms
-  before the shutter (the pin interval holds position; the camera lerps).
-- **sips crops for verification:** `sips -c H W --cropOffset Y X in.png --out crop.png`
-  then `-z` to upscale — read the zoom, don't squint at the full frame.
-- **Pre-existing lint debt stays out of feature PRs:** the duplicate `warpCell` key in
-  `__skyhookTest` is not gated (SkyhookSalvage has no scoped eslint, only `skyhookcheck`).
-  Leave it; fix it in its own PR if ever.
+- **The render freezes what the sim rides.** Any law computed per tick from live water/wind
+  must be mirrored per draw tick, from the same clock (`t = gs.t`) — a build-time placement
+  is a silent lie that no hash can catch. `rigDeckY` exists so the mirror has one name to
+  copy; check for the next one (grep for build-time `position.set` under per-tick laws).
+- **Float-equal, not epsilon, when the law demands it.** §5's deliver pin hand-copies
+  `seaHeight + RIG_DECK`; an extraction that reorders the float ops turns it red. Exported
+  helpers must be *bit-identical* to the inline expression they replace — and use the raw
+  function in the mirror rather than `rigDeckY − RIG_DECK` (add/sub round-trips are not
+  guaranteed bit-exact).
+- **skyhookcheck section close-braces are uneven** — §12's callout block ends with a 4-space
+  `}` wrapper close; appending a top-level section after it needs no extra brace. The syntax
+  check is `node scripts/skyhookcheck.mjs` itself.
+- **mutateguard refuses a dirty tree** — commit the check edits *before* running
+  `--mutate=`; the guard names the file that would race plant().
+- **Browser red/green in two runs:** same script, one edit between (remove the mirror line),
+  zero page errors both legs; the green leg's `diverge` is exactly 0 because both sides read
+  the same `gs.t` between frames — sampling noise is zero, the proof is clean.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park c` runs after the merge, from the worktree.
-- Shift report published with `SHIFTREPORT_NOTES=/tmp/forge/c-shift-notes.json
-  SHIFTREPORT_PUSH=1`.
-- Dev server on :5181 stopped with `scripts/devstop.sh` (the only stop path; port free at
-  exit).
-- Worktree `~/Dev/retrogames-forge-skyhook-s9` removed after the STATE PR merges; the game
-  branch was deleted by the merge chain's cleanup (mergeclean).
+- `node scripts/statepark.mjs park b` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/b-shift-notes.json SHIFTREPORT_PUSH=1
+  node scripts/shiftreport.mjs`.
+- Dev server on :5178 stopped with `scripts/devstop.sh` (the only stop path).
