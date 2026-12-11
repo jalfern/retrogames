@@ -196,6 +196,10 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   old town in boiling pen-and-ink line art on paper: hatched sky, lit windows,
   lamp halos, plaza fountains, a church tower ahead the whole walk, scatter-on-tap
   pigeons and synthesized footsteps (Qwen4 model-trial build), below.
+- `balloondawn-qwen4.html` — BALLOON DAWN, sunrise hot-air-balloon flight sim on Canvas 2D:
+  five-layer ridge parallax, pre-rendered fields layer with a noisy warm horizon edge,
+  drifting fog tiles, tap/hold burner burn with buoyancy, drag-pan, synthesized wind and
+  roar (Qwen4 model-trial build), below.
 - `citysketch-qwen4.html` — CITY SKETCH, a slow daytime walk down a boulevard drawn
   as a living ink page: software-3D Canvas 2D (view transform, near-clip, painter
   sort), hatched facades with awnings and smoking chimneys, a cobbled street that
@@ -855,3 +859,32 @@ tank; phone 390×844 touchscreen tap injects ink; zero page errors on both
 viewports).
 Credits card `assist: 'solo'`, builder tag QWEN4 (model trial — the card names
 the real model, `Qwen4 35B-A3B oQ4e (MTP)` via opencode).
+
+## balloondawn-qwen4.html engine notes (#6173 — BALLOON DAWN)
+
+A sunrise flight scene, not a game loop: five gore-striped envelopes rise on
+buoyancy while the burner roars, over a valley drawn as pre-rendered layers.
+Scene build is deterministic (`mulberry32` seeds) and re-runs on resize: sky
+gradient + star field, a cached sun-glow sprite, five ridge silhouettes (each a
+wide pre-rendered canvas with crest rim-light and base haze so layers melt into
+each other), then one foreground fields canvas — patchwork quads, a winding
+river with sun glitter, tree clusters, a barn with chimney smoke, parked
+launch envelopes, a chalk road — cut at a noisy wavy top edge (`destination-out`
+erase, then a `source-atop` warm haze so the horizon never reads as a straight
+seam) and melted into the ridge haze. Fog is two tiled soft-blob sheets drawn
+between ridge layers and over the fields.
+
+Interaction: tap = burn (ember burst, roar swell), hold = hang the flame on
+(buoyancy lift scales with burn and depth), drag = pan the valley (per-layer
+parallax), M = mute. Audio is fully synthesized (`windGain` + `roarGain`
+through a filter), unlocked on first gesture.
+
+`window.__balloonDawnTest` exposes ready, frames, t, burns, balloons(),
+setHold, setTap, setPan, setMute, forceBurn. Verified by `npm run ballooncheck`
+(17 gates: demo law — self-contained, no network assets, not registered in
+games.js, inventoried in README + index card + DEMO_INDEX; DEV hook ready with
+zero page errors; frames advancing; pixels grade the zenith indigo and the
+horizon warm, cream gore stripes aloft, a pinned burner flare jumps warm flame
+pixels vs idle; tap hits an envelope and hold accumulates burn seconds;
+drag-pan shifts the scene; portrait 390×844 fields band carries content — no
+blank band). Credits card `assist: 'solo'`.

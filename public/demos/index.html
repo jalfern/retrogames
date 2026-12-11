@@ -654,6 +654,22 @@
     <div class="meta"><span>WEBGL2 · RAW GEOMETRY · DEPTH-BUFFERED INK</span><span>2026-12-09</span></div>
   </a>
 
+  <p class="grouplabel">MODEL TEST · ROUND 4 — BALLOON DAWN
+    <span class="gl-sub">SUNRISE FLIGHT SIM · ORIGINAL CODE-DRAWN CANVAS · QWEN4 #6173</span></p>
+
+  <a class="card" id="balloondawn-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BALLOON DAWN <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">First light over the launch fields: five striped envelopes breathe with
+      burner roar under a peach-and-indigo dawn sky, mist pooling between the ridges while a
+      river catches the sun. Tap an envelope to fire the burner and lift, hold to hang the
+      flame on, drag to pan the valley; embers, chimney smoke and birds keep the hour honest.
+      Synthesized wind and roar, zero libraries.</p>
+    <div class="meta"><span>CANVAS 2D · SUNRISE PARALLAX · TAP-TO-BURN</span><span>2026-12-11</span></div>
+  </a>
+
   <p class="xmasgroup">CHRISTMAS — HEARTH
     <span class="gl-sub">A WARM FIREPLACE SCENE · ORIGINAL GOUACHE CANVAS · INKLING #5885</span></p>
 
@@ -811,6 +827,7 @@
   document.getElementById('citysketch-inkling').href = base + 'citysketch-inkling.html'
   document.getElementById('citysketch-qwen4').href = base + 'citysketch-qwen4.html'
   document.getElementById('citysketch-qwen4-webgl').href = base + 'citysketch-qwen4-webgl.html'
+  document.getElementById('balloondawn-qwen4').href = base + 'balloondawn-qwen4.html'
   document.getElementById('xmas-fire').href = base + 'xmas-fire.html'
   document.getElementById('xmas-presents').href = base + 'xmas-presents.html'
   document.getElementById('xmas-treats').href = base + 'xmas-treats.html'
@@ -870,6 +887,8 @@ window.DEMO_INDEX = { demos: [
   { el: 'citysketch-flash', issues: [5446], span: '~6 h', assist: 'solo' },
   // model test round 3 — CITY SKETCH raw WebGL2 (#5676): qwen4
   { el: 'citysketch-qwen4-webgl', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [5676], span: '~1 h', assist: 'solo' },
+  // model test round 4 — BALLOON DAWN (#6173): qwen4
+  { el: 'balloondawn-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [6173], span: '~1 h', assist: 'solo' },
   { el: 'xmas-fire', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [5885], span: '~1 h', assist: 'solo' },
   // Christmas group (#5886) — theme group, not a model-test round
   { el: 'xmas-presents', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [5886], span: '~1 h', assist: 'solo' },
