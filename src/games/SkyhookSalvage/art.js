@@ -252,6 +252,41 @@ export function buildAirship() {
     return { group, props, strobes, hook: hookGroup }
 }
 
+// — the live winch cable (slice 2) —
+// A world-space rig: the cable stretches from the gondola's winch point to the
+// hook — the sim owns where the hook is (`hookPos`) — and the hook rides at the
+// cable's end. Hidden while stowed; the parked tease under the gondola covers
+// that look. The cable is a unit cylinder pivoted at its TOP, so scaling.y is
+// the length and one quaternion aims it; the hook copies the cable's rotation
+// so it hangs in line with the rope however it swings.
+export function buildWinchRig() {
+    const group = new THREE.Group()
+    const cableGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 6)
+    cableGeo.translate(0, -0.5, 0) // top at the origin: scale.y = length, no offset math
+    const cable = new THREE.Mesh(cableGeo,
+        new THREE.MeshStandardMaterial({ color: 0x7d8890, roughness: 0.4, metalness: 0.6 }))
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16, Math.PI * 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x8b959d, roughness: 0.35, metalness: 0.7 }))
+    group.add(cable, hook)
+    group.visible = false
+    const DOWN = new THREE.Vector3(0, -1, 0)
+    const dir = new THREE.Vector3()
+    const nrm = new THREE.Vector3()
+    // anchor + hook in world meters; the rig places itself at the anchor
+    const setCable = (ax, ay, az, hx, hy, hz) => {
+        group.position.set(ax, ay, az)
+        dir.set(hx - ax, hy - ay, hz - az)
+        const len = dir.length()
+        if (len < 0.01) { cable.scale.y = 0.01; hook.position.set(0, -0.01, 0); return }
+        cable.scale.y = len
+        nrm.copy(dir).divideScalar(len)
+        cable.quaternion.setFromUnitVectors(DOWN, nrm)
+        hook.position.copy(dir)
+        hook.quaternion.copy(cable.quaternion)
+    }
+    return { group, cable, hook, setCable }
+}
+
 // — the wrecks —
 
 export function buildWreck(w, rustTex) {

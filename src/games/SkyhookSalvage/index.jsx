@@ -27,9 +27,11 @@ import { seaHeight, stormAmp } from './sea.js'
 import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
+    hookPos, WRECK_DECK, WRECK_GRAB_DEPTH,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
+    buildWinchRig,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -82,6 +84,9 @@ export default function SkyhookSalvageGame() {
         scene.add(sky.mesh)
         const ship = buildAirship()
         scene.add(ship.group)
+        // the live winch cable — world-space, the sim owns where the hook is
+        const rig = buildWinchRig()
+        scene.add(rig.group)
 
         // wreck meshes + survey rings, rebuilt whenever the sim's field changes
         let wreckVis = []
@@ -228,7 +233,11 @@ export default function SkyhookSalvageGame() {
         const drainEvents = () => {
             for (const ev of gs.events) {
                 if (ev.type === 'splash') {
-                    burstSpray(gs.ship.x, gs.ship.y, gs.ship.z, ev.power)
+                    // contact splash bursts around the hull; the wet haul's
+                    // chop splash carries the hook's waterline — burst there
+                    burstSpray(ev.x === undefined ? gs.ship.x : ev.x,
+                        ev.y === undefined ? gs.ship.y : ev.y,
+                        ev.z === undefined ? gs.ship.z : ev.z, ev.power)
                     shake = Math.max(shake, 0.35 * ev.power)
                     audioController.playNoise(0.22, 0.1 + 0.1 * ev.power)
                 } else if (ev.type === 'ping') {
@@ -240,6 +249,9 @@ export default function SkyhookSalvageGame() {
                     say(`AREA ${ev.area - 1} CLEAR  +${AREA_PAY * ev.area}  — THE WEATHER TURNS`, 3.2)
                     audioController.playSweep(320, 640, 0.35, 'triangle', 0.14)
                     audioController.playSweep(480, 960, 0.4, 'triangle', 0.1, 0, 0.12)
+                    rebuildWrecks()
+                } else if (ev.type === 'stow') {
+                    // stowed aboard: the wreck is off the field — rebuild clears her mesh
                     rebuildWrecks()
                 } else if (ev.type === 'strike') {
                     flash = Math.max(flash, ev.power)
@@ -269,6 +281,8 @@ export default function SkyhookSalvageGame() {
         // — draw —
         const tmpV = new THREE.Vector3()
         const camTarget = new THREE.Vector3()
+        const workAim = new THREE.Vector3()
+        let workBlend = 0 // eases the work cam toward the hook while the winch works
         const draw = (dt) => {
             const t = gs.t
             const s = gs.ship
@@ -285,6 +299,23 @@ export default function SkyhookSalvageGame() {
             const blink = (t % 1.25) < 0.09
             for (const st of ship.strobes) st.visible = blink
             hearth.position.set(s.x, s.y - 6.5, s.z)
+
+            // — the winch cable: parked tease when stowed, live rig when out —
+            // The rig anchors at the same ship-local point the tease hangs from
+            // (0,-8,3.5). Early pay-out clamps the hook to the tease's parked
+            // depth (anchor - 2.75) so the stowed→out switch has no jump: the
+            // sim's stowed hook sits ABOVE the parked look, and until the real
+            // hook drops past it the render holds the parked depth.
+            const cableOut = gs.winch.state !== 'stowed'
+            const hp = cableOut ? hookPos(gs) : null
+            ship.hook.visible = !cableOut
+            rig.group.visible = cableOut
+            if (cableOut) {
+                ship.group.updateMatrixWorld() // matrixWorld is stale until render
+                tmpV.set(0, -8, 3.5).applyMatrix4(ship.group.matrixWorld)
+                rig.setCable(tmpV.x, tmpV.y, tmpV.z,
+                    hp.x, Math.min(hp.y, tmpV.y - 2.75), hp.z)
+            }
 
             // sea follows the ship on a 10 m grid — the shader is world-space,
             // so moving the plane never moves a wave
@@ -305,13 +336,24 @@ export default function SkyhookSalvageGame() {
             sky.uniforms.uFlash.value = flash
             moon.intensity = 1.15 + flash * 2.2
 
-            // wrecks bob on the same sea; rings float and pulse
+            // wrecks bob on the same sea; rings float and pulse — except the
+            // one on the hook, which rides the cable (grab point is submerged:
+            // hook + WRECK_GRAB_DEPTH - WRECK_DECK puts the deck at the waterline)
             for (const v of wreckVis) {
                 const w = v.w
+                const riding = !!hp && gs.winch.wreck === w &&
+                    (gs.winch.state === 'hooked' || gs.winch.state === 'hauling')
+                v.strobe.visible = ((t + w.x * 0.13) % 1.6) < 0.1
+                if (riding) {
+                    v.group.position.set(hp.x, hp.y + WRECK_GRAB_DEPTH - WRECK_DECK, hp.z)
+                    v.ring.visible = false
+                    v.beam.visible = false
+                    continue
+                }
+                v.ring.visible = true
                 const h = seaHeight(gs.sea, w.x, w.z, t, gs.storm)
                 v.group.position.set(w.x, h, w.z)
                 v.wreck.position.y = 0
-                v.strobe.visible = ((t + w.x * 0.13) % 1.6) < 0.1
                 const dShip = Math.hypot(w.x - s.x, w.z - s.z)
                 if (w.surveyed || v.doneFade > 0) {
                     v.doneFade = Math.max(0, v.doneFade - dt * 0.5)
@@ -376,6 +418,15 @@ export default function SkyhookSalvageGame() {
                 if (!camInit) { camera.position.copy(camTarget); camInit = true }
                 else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3.4))
                 tmpV.set(s.x + fx * 14, s.y - 2, s.z + fz * 14)
+                // the work cam: while the winch is working the ship DP-holds and
+                // the look eases down to the hook — the breach is the money shot
+                const winchWorking = gs.winch.state === 'lowering' ||
+                    gs.winch.state === 'hooked' || gs.winch.state === 'hauling'
+                workBlend += ((winchWorking ? 1 : 0) - workBlend) * Math.min(1, dt * 2.5)
+                if (hp && workBlend > 0.01) {
+                    workAim.set(hp.x, hp.y + 5, hp.z)
+                    tmpV.lerp(workAim, workBlend)
+                }
                 camera.lookAt(tmpV)
             } else {
                 attrT += dt

@@ -338,7 +338,9 @@ export function tickSim(g, pad = {}) {
             }
             const haul = wch.wet ? HAUL_WET : HAUL_SPEED
             if (wch.wet && g.splashCd <= 0) {
-                g.events.push({ type: 'splash', power: 0.25 })
+                // the chop sheds spray at the LOAD's waterline, not the hull —
+                // the render needs where, not just how hard
+                g.events.push({ type: 'splash', power: 0.25, x: hp.x, z: hp.z, y: surf })
                 g.splashCd = 0.3
             }
             changeL(Math.max(CABLE_MIN, wch.L - haul * dt))
