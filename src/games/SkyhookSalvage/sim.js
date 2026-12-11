@@ -1,11 +1,14 @@
-// sim.js — SKYHOOK SALVAGE slice 2: the pure, seeded sim.
+// sim.js — SKYHOOK SALVAGE slice 3: the pure, seeded sim.
 //
 // Flight over a stormy sea: one-stick controls with momentum, a hull the
-// swells bite, a survey loop that marks each wreck, and — slice 2 — the
-// WINCH: a cable and hook slung under the gondola that lowers onto a surveyed
-// wreck, sets, hauls it up (slow and wet until it breaches) and stows it
-// aboard. The field clears by salvage, not by sight; the storm steps up and a
-// bigger field seeds. The run ends when the hull does.
+// swells bite, a survey loop that marks each wreck, the WINCH (slice 2): a
+// cable and hook that lowers onto a surveyed wreck, sets, hauls it up (slow
+// and wet until it breaches) — and — slice 3 — the RIGS: fixed jacket
+// platforms seeded around which half the field spawns, and the SET-DOWN:
+// carry a load over a rig, low enough, and the deck CATCHES it (RIG_PAY,
+// better than the hold); fly high and it stows aboard as before. The field
+// clears by salvage, not by sight; the storm steps up and a bigger field
+// seeds. The run ends when the hull does.
 //
 // Determinism law: every random the sim consumes comes from the seed's rng
 // (mulberry32). Presentation juice (particles, shake) may use Math.random —
@@ -79,6 +82,25 @@ export const PEND_C = 1.6         // damping, empty
 export const PEND_C_LOAD = 0.55   // …and swings longer
 export const PEND_COUPLE = 0.8    // how hard the ship's accel whips the hook
 
+// — the rigs and the set-down (slice 3) —
+export const RIGS_BASE = 2        // rigs seeded per area…
+export const RIGS_AREA_STEP = 1   // …+1 per area beyond the first
+export const RIG_DECK = 9         // m the deck rides above the LOCAL water —
+                                 // fixed jacket legs, above every crest the
+                                 // storm can raise (max combined ≈ 6.5 m)
+export const RIG_RANGE = 16      // m — the HOOK must be over the deck to set down
+export const CATCH_HEADROOM = 16 // m — the ship must be this close above the deck:
+                                 // fly higher and the load sails past the deck
+                                 // and stows aboard (the skill is the approach)
+export const RIG_PAY = 400       // base pay per wreck set down on a rig — the
+                                 // rigs pay better than the hold (SALVAGE_PAY)
+export const RIG_RING_IN = 40    // m — half of each field seeds AROUND a rig,
+export const RIG_RING_OUT = 120  // …a ring this wide: salvage within carrying
+                                 // distance, so the rigs are reachable
+export const CARRY_WET_DRAG = 0.55 // a submerged load drags — wet carry is slow;
+                                   // breach it first and carry it dry
+export const CARRY_RANGE = 170   // m — the autopilot will carry to a rig this near
+
 // — The weather turns —
 export const STORM_START = 0.12
 export const STORM_RAMP = 1 / 300 // passive rise per second
@@ -108,18 +130,23 @@ export function makeGame(seed) {
         done: false,
         over: null,
         wrecks: [],
+        rigs: [],
         winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false },
         nextStrike: STRIKE_MEAN * (0.5 + rng()),
         events: [],      // drained by the renderer every tick (presentation)
         splashCd: 0,     // rate-limits the splash event stream
         hash: 0,
     }
-    spawnWrecks(g, WRECKS_BASE)
+    spawnRigs(g, RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP)
+    spawnWrecks(g, WRECKS_BASE + (g.area - 1) * WRECK_AREA_STEP)
     g.hash = hashState(g)
     return g
 }
 
-function spawnWrecks(g, n) {
+// The rig field: fixed jacket platforms in the same annulus as the wrecks,
+// ≥260 m apart. Seeded, pure — positions and derrick variety ride the rng in
+// order, so a replay sees the same rigs.
+function spawnRigs(g, n) {
     for (let i = 0; i < n; i++) {
         let x = 0, z = 0
         for (let tries = 0; tries < 40; tries++) {
@@ -127,7 +154,37 @@ function spawnWrecks(g, n) {
             const rad = 260 + g.rng() * 620 + (g.area - 1) * 70
             x = Math.sin(ang) * rad
             z = Math.cos(ang) * rad
-            if (g.wrecks.every((w) => Math.hypot(w.x - x, w.z - z) > 190)) break
+            if (g.rigs.every((r) => Math.hypot(r.x - x, r.z - z) > 260)) break
+        }
+        g.rigs.push({ x, z, delivered: 0, placed: [], derrick: 0.8 + g.rng() * 0.5 })
+    }
+}
+
+function spawnWrecks(g, n) {
+    // Half the field seeds AROUND a rig (slice 3): salvage sites within
+    // carrying distance, so a set-down is always reachable. The rest scatter
+    // under the slice-2 law — and stay off a rig's footprint.
+    const ringCount = Math.ceil(n / 2)
+    for (let i = 0; i < n; i++) {
+        let x = 0, z = 0
+        if (i < ringCount && g.rigs.length > 0) {
+            for (let tries = 0; tries < 40; tries++) {
+                const r = g.rigs[Math.floor(g.rng() * g.rigs.length)]
+                const ang = g.rng() * Math.PI * 2
+                const rad = RIG_RING_IN + g.rng() * (RIG_RING_OUT - RIG_RING_IN)
+                x = r.x + Math.sin(ang) * rad
+                z = r.z + Math.cos(ang) * rad
+                if (g.wrecks.every((w) => Math.hypot(w.x - x, w.z - z) > 55)) break
+            }
+        } else {
+            for (let tries = 0; tries < 40; tries++) {
+                const ang = g.rng() * Math.PI * 2
+                const rad = 260 + g.rng() * 620 + (g.area - 1) * 70
+                x = Math.sin(ang) * rad
+                z = Math.cos(ang) * rad
+                if (g.wrecks.every((w) => Math.hypot(w.x - x, w.z - z) > 190) &&
+                    g.rigs.every((r) => Math.hypot(r.x - x, r.z - z) > 40)) break
+            }
         }
         g.wrecks.push({
             x, z,
@@ -151,6 +208,19 @@ export function hookPos(g) {
     const lat2 = w.ox * w.ox + w.oz * w.oz
     const drop = Math.sqrt(Math.max(w.L * w.L - lat2, 0.04))
     return { x: s.x + w.ox, y: s.y - drop, z: s.z + w.oz }
+}
+
+// The set-down law (slice 3): which rig's deck catches a load at the hook's
+// position right now — the hook over the deck (RIG_RANGE), at deck level
+// (the haul crosses it on the way up), and the ship low enough above the deck
+// to set it down (CATCH_HEADROOM). Null = the load keeps going up: aboard.
+function deckCatch(g, hp) {
+    for (const r of g.rigs) {
+        if (Math.hypot(r.x - hp.x, r.z - hp.z) >= RIG_RANGE) continue
+        const deckY = seaHeight(g.sea, r.x, r.z, g.t, g.storm) + RIG_DECK
+        if (hp.y >= deckY - 0.6 && hp.y <= deckY + 2.5 && g.ship.y - deckY < CATCH_HEADROOM) return r
+    }
+    return null
 }
 
 // One fixed step. pad: { up, down, left, right, x, y, a } — the d-pad verbs or
@@ -210,7 +280,11 @@ export function tickSim(g, pad = {}) {
     // a hooked load released, she flies again and the load swings under her.
     const wch = g.winch
     const winching = wch.state === 'lowering' || wch.state === 'hauling'
-    const speedTarget = winching ? 0 : fieldHot ? LOITER : CRUISE
+    // a submerged load drags (slice 3): carrying wet, the field's work-speed
+    // targets scale down — breach it first and carry it dry, faster.
+    const carryingWet = wch.state === 'hooked' && wch.wet
+    let speedTarget = winching ? 0 : fieldHot ? LOITER : CRUISE
+    if (carryingWet) speedTarget *= CARRY_WET_DRAG
     s.speed += clamp(speedTarget - s.speed, -SPEED_ACC * dt, SPEED_ACC * dt)
 
     s.x += Math.sin(s.heading) * s.speed * dt
@@ -345,7 +419,24 @@ export function tickSim(g, pad = {}) {
                 g.splashCd = 0.3
             }
             changeL(Math.max(CABLE_MIN, wch.L - haul * dt))
-            if (wch.L <= CABLE_MIN + 0.4) {
+            // — the deck catches the load (slice 3) —
+            // Haul the load up over a rig and the deck takes it: the hook
+            // crosses the deck level, the ship is low enough above it — the
+            // load is SET DOWN on the rig (RIG_PAY, better than the hold).
+            // Fly higher and the load sails past the deck and stows aboard.
+            const catchRig = deckCatch(g, hookPos(g))
+            if (catchRig) {
+                const w = wch.wreck
+                catchRig.delivered++
+                catchRig.placed.push({ kind: w.kind, tilt: w.tilt, mast: w.mast })
+                g.score += RIG_PAY + (g.area - 1) * 150
+                g.wrecks = g.wrecks.filter((x) => x !== w)
+                g.events.push({
+                    type: 'deliver', x: catchRig.x, z: catchRig.z,
+                    y: seaHeight(g.sea, catchRig.x, catchRig.z, g.t, g.storm) + RIG_DECK,
+                })
+                homeHook()
+            } else if (wch.L <= CABLE_MIN + 0.4) {
                 // stowed aboard: pay, clear her from the field, the hook comes home
                 const w = wch.wreck
                 g.score += SALVAGE_PAY + (g.area - 1) * 100
@@ -365,6 +456,9 @@ export function tickSim(g, pad = {}) {
         g.area++
         g.score += AREA_PAY * g.area
         g.storm = Math.min(1, g.storm + AREA_STORM_STEP)
+        // new waters, new rigs — the old field's deliveries go down with them
+        g.rigs = []
+        spawnRigs(g, RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP)
         spawnWrecks(g, WRECKS_BASE + (g.area - 1) * WRECK_AREA_STEP)
         g.events.push({ type: 'clear', area: g.area })
     }
@@ -380,30 +474,57 @@ export function tickSim(g, pad = {}) {
     return g
 }
 
+// Steering helper: bearing to a target, closing the error. Heading falls on a
+// right turn (see tickSim), so closing a POSITIVE heading error — target
+// bearing greater than ours — means pressing LEFT.
+function steerTo(g, tx, tz, pad) {
+    const s = g.ship
+    const want = Math.atan2(tx - s.x, tz - s.z)
+    let err = want - s.heading
+    while (err > Math.PI) err -= Math.PI * 2
+    while (err < -Math.PI) err += Math.PI * 2
+    if (err > 0.07) pad.left = true
+    else if (err < -0.07) pad.right = true
+    return pad
+}
+
 // The autopilot: the attract demo and the harness's win proof both fly it.
-// Survey the unsurveyed, winch the surveyed — the whole salvage cycle.
+// Survey the unsurveyed, winch the surveyed, CARRY the load to a rig when one
+// is in range and set it down — the whole salvage cycle (slice 3).
 export function autopilotPad(g) {
     const s = g.ship
     const wch = g.winch
-    // mid-cycle the motor stays on: lower, set, haul, stow — DP holds station
-    if (wch.state === 'lowering' || wch.state === 'hooked' || wch.state === 'hauling') return { a: true }
+    // mid-cycle the motor stays on: lower, set, haul — DP holds station
+    if (wch.state === 'lowering' || wch.state === 'hauling') return { a: true }
+    if (wch.state === 'hooked') {
+        // carrying (slice 3): deliver if a rig is within carrying range — fly
+        // to it, settle into the deck band, then hold the motor over the deck
+        // and the catch takes the load. No rig in range: haul aboard.
+        let rig = null, bd = Infinity
+        for (const r of g.rigs) {
+            const d = Math.hypot(r.x - s.x, r.z - s.z)
+            if (d < bd) { bd = d; rig = r }
+        }
+        if (!rig || bd > CARRY_RANGE) return { a: true }
+        const pad = steerTo(g, rig.x, rig.z, {})
+        const deckY = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK
+        const head = s.y - deckY
+        if (head > 14) pad.down = true
+        else if (head < 5) pad.up = true
+        // over the deck, inside the band: hold the motor — the hook rises
+        // through the deck level and the deck catches the load
+        if (bd < 9 && head > 3 && head < 14) return { a: true }
+        return pad
+    }
     let best = null, bd = Infinity
     for (const w of g.wrecks) {
         const d = Math.hypot(w.x - s.x, w.z - s.z)
         if (d < bd) { bd = d; best = w }
     }
     if (!best) return {}
-    const want = Math.atan2(best.x - s.x, best.z - s.z)
-    let err = want - s.heading
-    while (err > Math.PI) err -= Math.PI * 2
-    while (err < -Math.PI) err += Math.PI * 2
+    const pad = steerTo(g, best.x, best.z, {})
     const local = seaHeight(g.sea, s.x, s.z, g.t, g.storm)
     const alt = s.y - local
-    const pad = {}
-    // heading falls on a right turn (see tickSim), so closing a POSITIVE heading
-    // error — target bearing greater than ours — means pressing LEFT.
-    if (err > 0.07) pad.left = true
-    else if (err < -0.07) pad.right = true
     if (best.surveyed) {
         // the salvage approach: settle into the work band, close inside hooking
         // range, then engage — the DP hold stops her drift and the hook goes down.
@@ -437,6 +558,8 @@ export function stateOf(g) {
         over: g.over,
         surveyed: surveyedCount(g),
         wrecks: g.wrecks.length,
+        rigs: g.rigs.length,
+        rigDelivered: g.rigs.reduce((n, r) => n + r.delivered, 0),
         winch: {
             state: w.state,
             cable: Math.round(w.L * 10) / 10,
@@ -467,6 +590,10 @@ export function hashState(g) {
     mix(w.wreck ? 1 : 0)
     for (const w of g.wrecks) {
         mix(w.x); mix(w.z); mix(w.progress); mix(w.surveyed ? 1 : 0); mix(w.tilt); mix(w.mast)
+    }
+    for (const r of g.rigs) {
+        mix(r.x); mix(r.z); mix(r.delivered); mix(r.derrick)
+        for (const p of r.placed) { mix(p.kind); mix(p.tilt); mix(p.mast) }
     }
     return h >>> 0
 }
