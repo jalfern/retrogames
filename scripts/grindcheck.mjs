@@ -135,7 +135,8 @@ if (MUTI > -1 && !MUT) {
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
-        'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat']
+        'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
+        'stickunlit', 'stickglow']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22364,6 +22365,54 @@ const WORDS62 = {
         RUN_V === 12
         && !/ripple|RIPPLE/.test(simRaw202)
         && !/from 'three'/.test(pudRaw202))
+}
+
+// ── #3941 slice 203 — THE STICKER WEARS THE SKY: the ring is lit water ──
+// Slice 202 left the gap honest: "the SURFACE below it is lit (normals + sky
+// IBL), the sticker is not — lighting the sticker is a later slice's work."
+// The ripple highlight was a MeshBasicMaterial — self-colored, the same pale
+// blue at noon and at night: a sticker PASTED over the water. It is now a
+// MeshStandardMaterial answering the park's own sky the way the basin's
+// surface already does (scene.environment + environmentIntensity are global —
+// no per-material wiring), with the water's OWN roughness/metalness so
+// sticker and surface never disagree about what water looks like. No
+// emissive: "never a glow" survives as a law the material itself enforces —
+// a dark park darkens the ring. Slice 202's law is untouched: the five
+// numbers, the crest-ride, the fade, the swell, the same-tick wiring, zero
+// sim bytes.
+// Mutants: stickunlit reverts the ring to MeshBasicMaterial (the sticker is
+// pasted back over the water), stickglow adds emissive (the ring glows on
+// its own) — each must turn the material-law pin red. The pins evaluate the
+// MUTANT source, so a mutant cannot validate its own text.
+{
+    const artRaw203 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const ringLit203 = 'new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false })'
+    const artMut203 = MUT === 'stickunlit'
+        ? artRaw203.replace(ringLit203, 'new THREE.MeshBasicMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false })')
+        : MUT === 'stickglow'
+            ? artRaw203.replace(ringLit203, ringLit203.replace('fog: false })', 'emissive: 0xa8c8d8, emissiveIntensity: 0.6, fog: false })'))
+            : artRaw203
+    const n203 = (s, sub) => s.split(sub).length - 1
+
+    // the material law — on the MUTANT source: the ring's material is the lit
+    // water-like standard literal (EXACT — no emissive, no per-material
+    // envMap override: the global sky serves it), the unlit sticker is gone,
+    // and the water's own roughness/metalness ride BOTH the basin surface and
+    // the ring so they never disagree about what water looks like.
+    ok('#3941 slice 203 the sticker wears the sky — the ring\'s material is the lit water-like standard literal (exact: no emissive, no per-material envMap — the global sky serves it), the unlit MeshBasicMaterial sticker is gone, and the water\'s own roughness 0.14 / metalness 0.05 ride BOTH the basin surface and the ring so they never disagree about what water looks like (stickunlit pastes the sticker back over the water, stickglow lets the ring glow on its own)',
+        n203(artMut203, ringLit203) === 1
+        && n203(artMut203, 'new THREE.MeshBasicMaterial({ color: 0xa8c8d8,') === 0
+        && n203(artMut203, 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })') === 1
+        && n203(artMut203, 'roughness: 0.14, metalness: 0.05') === 2)
+
+    // slice 202's law is untouched — the ring still fades with its life and
+    // rides the crest it draws, and the surface still answers under it: the
+    // same literals the 202 pins own (a material swap must not move a single
+    // vertex law).
+    ok('#3941 slice 203 slice 202\'s law is untouched — the ring still fades with its life and rides the crest it draws, and the surface still answers under it (the same literals the 202 pins own)',
+        n203(artMut203, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
+        && n203(artMut203, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n203(artMut203, 'export function rippleSwell(puddleGroup, rings)') === 1)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the

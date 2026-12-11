@@ -387,11 +387,16 @@ export function buildPuddles(scene) {
 // scale, fade and height all read rippleRadius / rippleCrest, so the highlight
 // and the swelling surface below it can never disagree. Each ring expands from
 // its splash point over its life while its opacity fades to zero; idle rings
-// are hidden (zero draw when nothing splashes). Unlit pale blue — a highlight
-// riding the dark water, never a glow. The rings ride PUDDLE_LIFT above the
-// basin floor, plus the crest's own lift at their radius (the ring floats ON
-// the swell it draws). rings() hands the live {x, z, age} field to
-// rippleSwell; reset() drops every ring on a wipe.
+// are hidden (zero draw when nothing splashes). #3941 slice 203 — THE STICKER
+// WEARS THE SKY: the highlight is no longer an unlit self-colored sticker
+// pasted over the water; it is a lit water-like surface answering the park's
+// own sky (scene.environment + SKY_ENV_INTENSITY are global), with the
+// water's own roughness/metalness so sticker and surface never disagree about
+// what water looks like. No emissive — "never a glow" survives as a law the
+// material itself enforces: a dark park darkens the ring. The rings ride
+// PUDDLE_LIFT above the basin floor, plus the crest's own lift at their
+// radius (the ring floats ON the swell it draws). rings() hands the live
+// {x, z, age} field to rippleSwell; reset() drops every ring on a wipe.
 const RIPPLE_POOL = 10
 
 export function buildRipples(scene) {
@@ -399,7 +404,7 @@ export function buildRipples(scene) {
     geo.rotateX(-Math.PI / 2)
     let head = 0
     const pool = Array.from({ length: RIPPLE_POOL }, () => {
-        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false }))
         mesh.visible = false
         mesh.renderOrder = 4
         scene.add(mesh)
