@@ -89,6 +89,15 @@ dice to roll and `citycheck` audits them like barrage patterns.
   radius (`q.r`) falls to bare land with a scar — **zones only**: roads,
   plants, stations, parks and levees stand (the grid is engineered, the
   lots are not). Burning lots are skipped — fire owns that cell's fate.
+  **The aftermath** (#6272, the 1989 manual's "start fires… control the
+  scattered fires"): each collapsed lot ignites when its scatter hash
+  `(x·7 + y·13 + year) % quakeFireMod` lands — a deterministic scattered
+  subset, never all of them and never none, in the fire law's own hash
+  family. Lit rubble burns on the EXISTING fire lifecycle: the douse
+  radius fights it, the spread hash carries it, burnout leaves scar — the
+  aftermath is the fire law playing out, not a second disaster. The shell
+  folds the count into the quake toast ("N LOTS COLLAPSED — M FIRES IN
+  THE RUBBLE") with one crackle sweep per strike and a burst per lit lot.
   The year before, the ground stirs: a `quakewatch` event, a low filtered
   rumble, and a crack marker on the epicenter — a fissure plus corner
   brackets on the (2r+1) shake zone, breathing on the river's 24-tick
@@ -102,7 +111,7 @@ dice to roll and `citycheck` audits them like barrage patterns.
 
 ## Determinism & verification
 
-No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (340
+No `Math.random` anywhere in the sim. `node scripts/citycheck.mjs` (364
 checks) pins the laws: growth phases, the jobF branches, fire dousing,
 tornado concrete, flood water-contact + one-strike-per-seed + the
 fire→jobs→shrink chain, the smolder's watch window + dud-persistence on
@@ -117,7 +126,9 @@ standing-water countdown (prove-failed: skipping the yearTick decrement
 reddens exactly the two drain pins), the quake's script sanity + the
 foreshock's exactly-once window + the zones-only collapse on a fixture
 city (prove-failed: dropping the `c.lvl <= 0` guard reddens the
-stunted-lot pin and the law-match pin), and three proven planner runs that
+stunted-lot pin and the law-match pin), the aftermath's scattered subset
+in both directions (prove-failed: `quakeFireMod` 3→999 never lights and
+3→1 turns the aftermath to lava), and three proven planner runs that
 win each scenario (s0 y16 pop 432, s1 y13 pop 396, s2 y28 pop 450) with
 zero flood hits — and each run TAKE its quake (struck, untouched).
 
@@ -181,9 +192,8 @@ FIELD) — the honest decline is wired for every other key.
   the snapshot) and the end screen included — and `simcitysnapcheck`
   grades the wire round-trip, the deterministic replay and the screen
   re-seat.
-- The quake does not start the scattered fires the 1989 manual promises ("it
-  will destroy buildings and start fires… you will have to take charge and
-  control the scattered fires"): the strike collapses developed lots to scar
-  and stops there. Igniting the rubble so the fire law owns the aftermath is
-  a second mechanic with its own tuning (spread, douse rings, the win lines),
-  so it is its own gap (#6213's PR carries the manual line), not a bolt-on.
+- ~~The quake does not start the scattered fires the 1989 manual promises~~
+  — **CLOSED by #6272**: collapsed lots now ignite on a deterministic
+  scatter hash and the existing fire law (douse rings, spread, burnout)
+  owns the aftermath — the manual's "control the scattered fires", with
+  no second mechanic bolted on.
