@@ -504,7 +504,8 @@
     "grindflare": "node scripts/grindflare.mjs",
     "grindspeedface": "node scripts/grindspeedface.mjs",
     "grindkiss": "node scripts/grindkiss.mjs",
-    "grindmsg": "node scripts/grindmsg.mjs"
+    "grindmsg": "node scripts/grindmsg.mjs",
+    "origami-inklingcheck": "node scripts/origami-inklingcheck.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

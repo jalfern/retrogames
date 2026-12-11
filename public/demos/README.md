@@ -926,3 +926,39 @@ DEMO_INDEX; boots with zero page errors; rAF advancing; worldScroll grows
 unattended; rendered motion over a 2 s window; whistle() bursts the stack;
 a real drag shifts panX; portrait 390×844 touch boots clean and a real
 touchscreen tap whistles). Credits card `assist: 'solo'`.
+
+## origami-inkling.html engine notes (#6172 — SELF-FOLDING ORIGAMI)
+
+A flat cream sheet of washi paper folds itself, one honest crease at a time,
+into three origami figures — crane, frog, boat — on a warm blueprint workbench.
+Engine: raw Canvas 2D, no assets. The sheet is committed geometry: every fold
+is a hinge line through the current committed parts; the flap set is split by
+`intersectLineWithPoly` (signed distance per vertex), split into flat
+sub-parts, each stored as pre-fold (P0) geometry with a crease-segment list.
+The frame loop animates the moving flaps by true 3D rotation about the hinge
+normal (`angle = easeInOut(t) * PI`, position `p = step.p + a*dir + d*m̂*cosθ,
+z = d*sinθ`), with the crease segments rotated in the same frame and the
+stored face normal used for visibility (`frontVisible` — the opposite face is
+drawn when the flap turns away). Draw is painter-sorted by depth; the active
+hinge glows amber while it folds. Creases persist across unfolds: `history`
+records each committed fold step, and the unfold branch walks it backwards
+with raw P0 geometry (no re-rotation of committed parts). The cycle runs
+FOLDING → (commit) → HOLDING-STEP → HOLDING → UNFOLDING → FLAT → next figure,
+auto-looping, clearing creases at the cycle boundary. Figures are reached by
+setFigure(i)/reset on the DEV hook. Audio is synthesized (fold sweep, commit
+thud+tick, unfold swell, completion chime; M mutes with click), unlocked on
+first gesture. Interaction: tap = jump the current fold (or start the unfold
+when the figure is held), drag ↕ = tilt the bench, M = mute.
+
+`window.__origamiTest` exposes ready, frames, t, figure, figureIndex, nFigures,
+state, foldIndex, stepCount, foldProgress, creases, muted, figures,
+fold(), unfold(), setFigure(i), setElevation(), reset(), toggleMute().
+Verified by `npm run origami-inklingcheck` (13 gates: demo law — self-contained
+single file, no external scripts/links, no network assets, not registered in
+games.js, credits card + credits.js + feedback.js, index card + DEMO_INDEX
+entry; DEV hook ready with zero page errors; rAF advancing; fold() completes a
+fold and creases score on the sheet; figures switch CRANE → FROG → BOAT →
+reset; the sheet auto-folds unattended; phone 390×844 boots clean with the
+canvas filling the viewport; zero page errors across the run). Credits card
+`assist: 'solo'`, builder tag INKLING (the original brief — model trial round 4
+against inkling's sibling build #6176).
