@@ -43,7 +43,7 @@ import {
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
     CELLS_MAX, STRIKE_R, STRIKE_WARN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
-    windAt, CELL_WIND_MAX,
+    windAt, moonDim, CELL_WIND_MAX,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -287,6 +287,10 @@ export default function SkyhookSalvageGame() {
         const vaporRng = mulberry32(0x0A17) // juice rng — presentation only
         // the renderer-eased wind at the hull — gusts build and fade (~1 s)
         const windEase = { x: 0, z: 0 }
+        // slice 7: the systems' shadow on the moon — eased the same way, so a
+        // system's grip builds and lets go instead of snapping on re-seed
+        const moonEase = { v: 0 }
+        const MOON_COL = new THREE.Color(PALETTE.moon) // the sea glitter's base, scaled per frame
 
         // — slice 4: the weather has structure —
         // Each cell is a curtain: a translucent storm wall from the waterline
@@ -484,7 +488,7 @@ export default function SkyhookSalvageGame() {
             for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
             cellFlick = 0; flickCell = -1
             for (let i = 0; i < VAPOR_MAX; i++) { vaporLife[i] = 0; vaporPos[i * 3 + 1] = -9999 }
-            vaporAcc = 0; windEase.x = 0; windEase.z = 0
+            vaporAcc = 0; windEase.x = 0; windEase.z = 0; moonEase.v = 0
             setResult(null)
             screenRef.current = 'play'
             setScreen('play')
@@ -735,7 +739,17 @@ export default function SkyhookSalvageGame() {
             }
             cellFlick *= Math.exp(-dt * 6)
             sky.uniforms.uFlash.value = Math.max(flash, cellFlick * 0.1)
-            moon.intensity = 1.15 + flash * 2.2
+            // slice 7: the moon dims with the approaching systems — the disc
+            // and halo in the sky shader, the light that paints the hull, the
+            // ambient sky and the silver edge on every crest all follow the
+            // one law (moonDim), eased like the wind. The flash stays absolute:
+            // a bolt is not the moon.
+            const dimNow = moonDim(gs.cells, s.x, s.z)
+            moonEase.v += (dimNow - moonEase.v) * (1 - Math.exp(-dt * 1.4))
+            sky.uniforms.uMoonDim.value = moonEase.v
+            moon.intensity = 1.15 * (1 - moonEase.v * 0.8) + flash * 2.2
+            hemi.intensity = 0.85 * (1 - moonEase.v * 0.35)
+            sea.uniforms.uMoon.value.copy(MOON_COL).multiplyScalar(1 - moonEase.v * 0.85)
 
             // — the systems overhead: curtain walls that walk with the sim's
             // cells (waterline to deck), one crackling at a time —
@@ -1081,6 +1095,13 @@ export default function SkyhookSalvageGame() {
                     const w = windAt(gs, gs.ship.x, gs.ship.z)
                     return { x: w.x, z: w.z, push: w.push }
                 },
+                // slice 7: the live moon dim at the hull — target from the law,
+                // ease what the renderer draws — the browser proof reads this
+                moon: () => ({
+                    dim: moonDim(gs.cells, gs.ship.x, gs.ship.z),
+                    ease: moonEase.v,
+                    light: moon.intensity,
+                }),
                 // park the ship at the core of cell i — max push, so the
                 // attitude, the vapor and the audio bed all fire at once
                 warpCell: (i = 0) => {
@@ -1129,6 +1150,8 @@ export default function SkyhookSalvageGame() {
                         `systems ${st.cells} · strike ${st.strikeFuse === null ? '—' : `${st.strikeFuse}s`}`,
                         // slice 6: the push at the hull, from the law itself
                         `wind push ${windAt(gs, gs.ship.x, gs.ship.z).push.toFixed(2)} m/s`,
+                        // slice 7: the systems' shadow on the moon, from the law
+                        `moon dim ${moonDim(gs.cells, gs.ship.x, gs.ship.z).toFixed(2)}`,
                         `rig contracts ${gs.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' ') || '—'}`,
                         `ship ${st.ship.x},${st.ship.y},${st.ship.z} hdg ${st.ship.heading} vy ${st.ship.vy}`,
                         `screen ${screenRef.current} · seed ${st.seed}`,

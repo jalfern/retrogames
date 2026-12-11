@@ -21,7 +21,7 @@ that don't need it. **Every mesh, texture and sound is generated at runtime.** N
 | `index.jsx` | renderer, camera, input, HUD, run flow, event juice | rules |
 
 `sea.js` and `sim.js` import cleanly into **plain Node**. That is not tidiness — it is what
-lets `npm run skyhookcheck` audit the whole salvage cycle (107 assertions, 18 mutants, a
+lets `npm run skyhookcheck` audit the whole salvage cycle (144 assertions, 21 mutants, a
 five-seed win proof) in about a second, with no browser, before a pixel is drawn. The sim is
 pure and seeded: one seed + one pad ⇒ one hash stream, tick for tick.
 
@@ -233,6 +233,35 @@ mirror of it.
 
 **Honest gaps (slice 6):** the contract read still lives on the carry HUD only (no per-rig
 board); the tier beacon colours still cap at four; distant cells still don't dim the moon.
+
+## The moon dims with the approaching systems (slice 7)
+
+Fair weather sat under a moon that never noticed: the sky drew the same disc whether a
+system was one radius out or ten. Slice 7 makes the night read the storm field — the closer
+the systems to the core, the darker the moon gets. **Presentation-only**: `tickSim` never
+calls `moonDim`, so the hash never moves.
+
+- **`moonDim(cells, x, z)` — the law as a named function** (`sim.js`): per system, a linear
+  penumbra grip `1 − d/(r·MOON_REACH)` (reach 2.4 radii — zero outside it) times a life grip
+  `min(1, life/MOON_LIFE_FADE)` (40 s — a dying system lets go), summed over the field and
+  capped at `MOON_DIM_MAX` (0.72): **a shred of moonlight always stays**, the sea never goes
+  ink-black. No storm term — the storm's bite already lives in the curtain and the sky glow.
+- **The sky obeys**: `buildSky` grew a `uMoonDim` uniform; the shader scales the disc and its
+  halo by `1 − dim·0.9`, so at the cap the moon is a pale smear behind the rain.
+- **The night obeys too**: the moon light dims `1.15 → 0.23` at full ease (the storm's
+  lightning flash stays absolute — it must out-punch the murk), the hemisphere fill drops
+  35 %, and the sea's glitter path fades 85 % — the moonlit lane on the water narrows as the
+  systems close in. All renderer-eased (~1 s, `moonEase`) so the dim breathes rather than snaps.
+- **The harness**: `skyhookcheck` §11 pins the law — fair weather zero, cap at the core and
+  never zero, the penumbra (linear just past the cap point at 0.67 r, `1 − d/(r·REACH)` at r
+  and 1.5 r, zero beyond reach), three-system sum, half-life grip, monotone approach, and
+  purity across 50 reads. Three mutants join — `moondim-reach` (falloff desyncs),
+  `moondim-nolife` (the dying-system release dies), `moondim-clamp` (the cap dies — the moon
+  could go fully black). DEV hooks: `__skyhookTest.moon()` (live dim/ease/light) plus a
+  DebugKit moon-dim readout.
+
+**Honest gaps (slice 7):** the contract read still lives on the carry HUD only (no per-rig
+board); the tier beacon colours still cap at four.
 
 ## Attract mode is the win proof
 
