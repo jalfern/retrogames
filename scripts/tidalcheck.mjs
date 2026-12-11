@@ -22,6 +22,10 @@
 //      node scripts/tidalcheck.mjs --mutate=skyflag   (sky off the front-pass mix → red, #3348)
 //      node scripts/tidalcheck.mjs --mutate=push      (crosswind zeroed → red)
 //      node scripts/tidalcheck.mjs --mutate=graboff    (nobody grabs the rail → red)
+//      node scripts/tidalcheck.mjs --mutate=readoff    (sea-read law dead → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=readflip   (read amplifies climbs → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=readskill  (skill ceiling gone → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=readblind  (readSea blind → red, #6168)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -191,6 +195,11 @@ if (MUT) {
         menuattr: { file: 'src/components/PauseOverlay.jsx', from: 'data-season-action={a.label}', to: 'data-season-action="x"', note: 'menu buttons lose their names — the harness cannot pick RETIRE' },
         // #6277: the record ceremony goes silent — the arpeggio never fires.
         recmute: { file: 'src/games/TidalRush/index.jsx', from: 'if (records.length > 0) sfx.record(records.includes(0))', to: '', note: 'records land without ceremony — the rising arpeggio is dead' },
+        // #6168 slice 5 — the sea-read law: the pack answers the gradient it looks at.
+        readoff: { from: 'const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))', to: 'const strain = 0', note: 'sea-read law dead — rivals steer by waypoints alone' },
+        readflip: { from: 'const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))', to: 'const strain = Math.max(0, Math.max(-1, readSea(gs, c) / READ_REF))', note: 'read amplifies on climbs — the bump-bubble grind returns' },
+        readskill: { from: 'steer * (1 + strain * READ_GAIN * c.skill)', to: 'steer * (1 + strain * READ_GAIN)', note: 'skill ceiling removed — every rival reads at full skill' },
+        readblind: { from: 'export function readSea(gs, c) {', to: 'export function readSea(gs, c) { return 0', note: 'readSea blind — the lookahead never sees the sea' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -201,8 +210,8 @@ if (MUT) {
     console.log(`[mutant] ${a.note} — check must go red`)
 }
 
-const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose,
+const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
@@ -2373,6 +2382,128 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         ok('slice 4: stateOf carries the sink window (rounded, harness-readable)',
             stateOf(gh).sink === 1 && typeof stateOf(makeGame(3)).sink === 'number')
     }
+}
+
+// 20. READING THE SEA (slice 5, #6168): the rivals answer the gradient they
+// LOOK AT — a speed-scaled look-ahead, one-sided straighten-and-harvest, skill
+// as the ceiling. Pinned on the pad itself (readSea/rivalPad exported), with
+// every expectation re-derived here from water.js and HAND-COPIED law
+// constants: a dead law, an inverted law, a de-scheduled law or a blind read
+// all turn this section red — and the lockstep stream never moves (zero rng
+// in the read; the quiescent pad path draws nothing).
+{
+    console.log('\n20. reading the sea (slice 5)')
+
+    const HEAD = 0.9           // one heading for every placement (as in §19)
+    const V = 17               // V_MAX — the read is scanned at racing speed
+    // law constants hand-copied from sim.js — re-tuning the law reddens these
+    // pins on purpose; the constants ARE the law
+    const REF = 0.50, GAIN = 0.30
+    // the sim's front-mixed sampler, re-derived here from water.js (not sim.js)
+    const surf = (g, px, pz) => (g.front ? mixHeight(px, pz, g.t, g.seaCur, g.seaTarget, frontW(px, pz, g.front)) : heightAt(px, pz, g.t, g.seaCur))
+    const read2 = (g, x, z, heading) => {
+        const look = 3.0 + 0.35 * V, back = look * 0.4
+        const fx = Math.sin(heading), fz = Math.cos(heading)
+        return (surf(g, x + fx * look, z + fz * look) - surf(g, x - fx * back, z - fz * back)) / (look + back)
+    }
+    const inBay = (x, z) => (x / (RX + 14)) ** 2 + (z / (RZ + 14)) ** 2 <= 0.8
+    const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const g = makeGame(7)
+    for (let t = 0; t < 92; t++) step(g, idle) // past GO: the same warm-up §19 uses
+
+    // scan the bay for the steepest downhill and the steepest climb along HEAD
+    let dn = null, up = null
+    for (let x = -60; x <= 60; x += 3) for (let z = -36; z <= 36; z += 3) {
+        if (!inBay(x, z)) continue
+        const r = read2(g, x, z, HEAD)
+        if (!dn || r < dn.r) dn = { x, z, r }
+        if (!up || r > up.r) up = { x, z, r }
+    }
+    ok('slice 5: the sunny sea pays downhill AND climbs (both signs exist)',
+        dn.r < -0.2 && up.r > 0.2, `dn=${dn.r.toFixed(3)} up=${up.r.toFixed(3)}`)
+
+    const c = g.crafts[1]
+    const makoSkill = c.skill
+    const quiescent = (s) => Object.assign(c, { x: s.x, z: s.z, heading: HEAD, speed: V, vy: 0, airborne: false, trickArmed: 0, boost: 0 })
+    const rngS = g.rngS
+
+    // (a) the read: bit-identical to the independent re-derivation, pure, and
+    // never touches the rng stream (a blind readSea reddens the first pin)
+    quiescent(dn)
+    const rDn = readSea(g, c)
+    ok('slice 5: readSea ≡ independent water.js re-derivation (bit-exact)', rDn === dn.r, `${rDn} vs ${dn.r}`)
+    ok('slice 5: readSea is pure — same state twice, and the rng never moves',
+        readSea(g, c) === rDn && g.rngS === rngS)
+
+    // (b) the law on the pad: one-sided straighten-and-harvest, skill-scaled.
+    // skill 0 is the pre-law steer (factor exactly 1); the ladder expectations
+    // mirror sim.js's float ops so equality is bit-exact, same-engine.
+    c.skill = 0; const pad0 = rivalPad(g, c)
+    c.skill = 0.5; const pad05 = rivalPad(g, c)
+    c.skill = 1; const pad1 = rivalPad(g, c)
+    c.skill = makoSkill
+    const strainD = Math.min(0, Math.max(-1, rDn / REF))
+    const expect = (sk) => Math.max(-1, Math.min(1, pad0.steer * (1 + (strainD * GAIN) * sk)))
+    ok('slice 5: downhill — the read pays (strain < 0 at the scanned spot)', strainD < 0, `strain=${strainD.toFixed(4)}`)
+    ok('slice 5: downhill — skill 1 straightens by exactly the law (bit-exact)',
+        pad1.steer === expect(1), `${pad1.steer} vs ${expect(1)}`)
+    ok('slice 5: downhill — skill 0.5 sits exactly between (bit-exact)',
+        pad05.steer === expect(0.5), `${pad05.steer} vs ${expect(0.5)}`)
+    ok('slice 5: the skill ladder is strictly monotone — more skill, straighter',
+        Math.abs(pad0.steer) > 0.5 && Math.abs(pad1.steer) < Math.abs(pad05.steer) && Math.abs(pad05.steer) < Math.abs(pad0.steer),
+        `${Math.abs(pad0.steer).toFixed(4)} / ${Math.abs(pad05.steer).toFixed(4)} / ${Math.abs(pad1.steer).toFixed(4)}`)
+    ok('slice 5: the law never flips the steer — one-sided, magnitude-shrinking only',
+        pad0.steer * pad1.steer > 0 && Math.abs(pad1.steer) <= Math.abs(pad0.steer))
+    ok('slice 5: the quiescent pad path draws zero rng — the law adds nothing to the lockstep stream',
+        g.rngS === rngS)
+
+    // (c) one-sided on purpose: on a CLIMB the law is silent (the amplify half
+    // once cut a rival into the hero's bump bubble — seed 7 sunny, #6168)
+    quiescent(up)
+    const rUp = readSea(g, c)
+    c.skill = 0; const padU0 = rivalPad(g, c)
+    c.skill = 1; const padU1 = rivalPad(g, c)
+    c.skill = makoSkill
+    ok('slice 5: uphill — the read is positive and the law stays silent (bit-exact)',
+        rUp > 0 && padU1.steer === padU0.steer, `r=${rUp.toFixed(4)} ${padU0.steer} vs ${padU1.steer}`)
+
+    // (d) drawn ≡ ridden under a front: with a live squall the read MUST come
+    // off the mixed table, not the outgoing one
+    const g2 = makeGame(99, 'storm')
+    for (let t = 0; t < 92; t++) step(g2, idle)
+    g2.seaTarget = stormSea(99, 1)
+    g2.front = makeFront(g2.seaTarget, RX + 26, RZ + 26)
+    g2.front.prog = g2.front.band * 0.9 // deep inside the band
+    let fp = null
+    for (let x = -90; x <= 90; x += 2) for (let z = -60; z <= 60; z += 2) {
+        const w = frontW(x, z, g2.front)
+        if (!fp || w > fp.w) fp = { x, z, w }
+    }
+    const c2 = g2.crafts[1]
+    Object.assign(c2, { x: fp.x, z: fp.z, heading: HEAD, speed: V, vy: 0, airborne: false, trickArmed: 0, boost: 0 })
+    const look = 3.0 + 0.35 * V, back = look * 0.4
+    const fx = Math.sin(HEAD), fz = Math.cos(HEAD)
+    const rMix = readSea(g2, c2)
+    const rPure = (heightAt(fp.x + fx * look, fp.z + fz * look, g2.t, g2.seaCur)
+        - heightAt(fp.x - fx * back, fp.z - fz * back, g2.t, g2.seaCur)) / (look + back)
+    ok('slice 5: under a front the read is deep inside the band (frontW > 0.5)', fp.w > 0.5, `frontW=${fp.w}`)
+    ok('slice 5: under a front readSea ≡ the MIXED table (bit-exact) and differs from the outgoing one',
+        rMix === read2(g2, fp.x, fp.z, HEAD) && Math.abs(rMix - rPure) > 1e-6,
+        `mix=${rMix.toFixed(6)} pure=${rPure.toFixed(6)}`)
+
+    // (e) the wiring: step() gives the hero its raw pad and the rivals the law
+    // — the hero returns to the exact baseline line (the read is a rival law)
+    const g3 = makeGame(7)
+    for (let t = 0; t < 92; t++) step(g3, idle)
+    const c3 = g3.crafts[1]
+    Object.assign(c3, { x: dn.x, z: dn.z, heading: HEAD, speed: V, vy: 0, airborne: false, trickArmed: 0, boost: 0 })
+    const prePad = rivalPad(g3, c3)
+    step(g3, { throttle: 1, steer: 0.37, brake: false, a: false, b: false })
+    ok('slice 5: step passes the hero pad through raw — the law never touches the hero line',
+        g3.crafts[0].steer === 0.37, `${g3.crafts[0].steer}`)
+    ok('slice 5: step applies rivalPad to the rivals — the law lives on the rival pad path',
+        g3.crafts[1].steer === prePad.steer && Math.abs(prePad.steer) < 1,
+        `${g3.crafts[1].steer} vs ${prePad.steer}`)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

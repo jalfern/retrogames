@@ -59,6 +59,27 @@ export const SINK_DECAY = 2.6  // trough-sink recovery rate (per second)
 // caps near 0.1–0.2 m for this wave table, so the gain maps that range onto
 // the full sink window (0 → 1) instead of waiting for a depth that never comes.
 export const SINK_GAIN = 6.0
+// ---- slice 5: "reading the sea" — the pack answers the ocean's push ----------
+// Rivals read the water they are ABOUT to ride and answer it with the bar:
+// downhill (read < 0) the sea is about to accelerate the hull — authority
+// rises, scrub gets expensive — so the bar straightens and the run is
+// harvested. The read is ONE-SIDED on purpose: the amplify-on-climbs half was
+// measured (seed 7 sunny, MAKO) to cut a rival into the hero's bump bubble,
+// where the contact law (speed ×0.985/tick, bumpPass) grinds 17 m/s down to a
+// crawl below the launch gate — 30–55 s per rival. Straighten-only keeps the
+// harvest and stays out of the pack's geometry. READ_REF 0.50 (not 0.30): at
+// 0.30 the read saturated on EVERY sunny downhill and the drift locked MAKO
+// against TUNDRA (seed 1234, 323-tick contact); at 0.50 sunny reads stay
+// ≤0.79 and the 9-seed protocol runs clean — storm's 0.561 faces still
+// saturate, so the harvest lives where the gradient is. Skill scales the read
+// (MAKO sharper than TUNDRA): the tunable skill ceiling. The read is a pure
+// water sample — zero rng draws, so the lockstep stream never moves.
+export const READ_LOOK = 3.0   // base look-ahead, metres
+export const READ_SPEED = 0.35 // extra look-ahead metres per m/s of speed
+export const READ_BACK = 0.4   // stern anchor, fraction of the look-ahead
+export const READ_REF = 0.50   // slope that saturates the read at −1 (sunny's
+                               // 0.393 max chord reads ≤0.79; storm's 0.561 saturates)
+export const READ_GAIN = 0.30  // steer straightening at a full read × full skill
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -612,8 +633,25 @@ function stepCraft(gs, c, pad) {
     }
 }
 
+// --- slice 5: reading the sea --------------------------------------------------
+// The water gradient the hull LOOKS AT — not the chord it rides (that is the
+// attitude block's): a speed-scaled look-ahead telling the pad how steep the
+// sea is that the hull is about to fall into (or climb). Sampled with the
+// SAME front-mixed sampler the attitude rides (drawn ≡ ridden), pure in
+// (gs, c) — zero rng draws, so the lockstep stream never moves.
+export function readSea(gs, c) {
+    const old = gs.seaCur, next = gs.seaTarget, fr = gs.front
+    const hS = (px, pz) => (fr ? mixHeight(px, pz, gs.t, old, next, frontW(px, pz, fr)) : heightAt(px, pz, gs.t, old))
+    const look = READ_LOOK + READ_SPEED * c.speed
+    const back = look * READ_BACK
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
+    return (hS(c.x + fx * look, c.z + fz * look) - hS(c.x - fx * back, c.z - fz * back)) / (look + back)
+}
+
 // --- rivals: waypoint autopilot over the SAME rules ---------------------------
-function rivalPad(gs, c) {
+// Exported for the harness: the read law is pinned exactly on the pad itself
+// (slice 5), the way the series law is pinned on series.js.
+export function rivalPad(gs, c) {
     const g = gs.course.gates
     let i = c.judged.findIndex((j) => j === 0)
     if (i < 0) i = 0
@@ -628,7 +666,16 @@ function rivalPad(gs, c) {
     let d = want - c.heading
     while (d > Math.PI) d -= Math.PI * 2
     while (d < -Math.PI) d += Math.PI * 2
-    const steer = Math.max(-1, Math.min(1, d / 0.55))
+    let steer = Math.max(-1, Math.min(1, d / 0.55))
+    // slice 5: reading the sea — the pack answers the push. Downhill ahead the
+    // sea is about to pay the hull in speed (scrub expensive at that speed):
+    // straighten and harvest. One-sided ON PURPOSE — the amplify-on-climbs
+    // half cut a rival into the hero's bump bubble (seed 7 sunny: contact at
+    // 2.4 m, ×0.985/tick grind, 17 → 6.7 m/s, never re-launches); straighten
+    // alone keeps the harvest and never tightens a line into the pack.
+    // Skill scales the read — the tunable ceiling.
+    const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))
+    steer = Math.max(-1, Math.min(1, steer * (1 + strain * READ_GAIN * c.skill)))
     // skill decides throttle discipline in the turns and when to send it
     const corner = Math.abs(d) > 0.5 && c.speed > 11 ? 0.55 : 1
     let throttle = corner * c.skill + (gs.t > 3 ? 0.02 * (rand(gs) - 0.5) : 0)
@@ -702,6 +749,10 @@ export function autoPad(gs) {
     while (d > Math.PI) d -= Math.PI * 2
     while (d < -Math.PI) d += Math.PI * 2
     const steer = Math.max(-1, Math.min(1, d / 0.5))
+    // No sea-read here: slice 5's read is a RIVAL law (the pack compensating
+    // the ocean). The harness head keeps the plain baseline line, so the win
+    // pins prove the course, not the law — and the attract preview inherits
+    // the unchanged head through the wrap.
     const throttle = Math.abs(d) > 0.55 && c.speed > 12 ? 0.5 : 1
     // tricks are the point: flat-spin in clean air, barrel-roll on carved crests
     const a = c.airborne && Math.abs(steer) < 0.5
