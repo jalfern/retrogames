@@ -28,6 +28,9 @@ const arg = (name, dflt) => {
 const LISTEN = Number(arg('listen', 8010))
 const UPSTREAM = Number(arg('upstream', 8000))
 const HOST = arg('host', '127.0.0.1')
+// Where the upstream lives when it is NOT on this machine (M5 builder slots,
+// #6156): the tap listens on loopback but proxies to a tailnet host.
+const UP_HOST = arg('upstream-host', HOST)
 const OUT = arg('out', '/tmp/forge/stream-builder.log')
 const MAX_BYTES = 8 * 1024 * 1024
 
@@ -76,8 +79,8 @@ const server = http.createServer((req, res) => {
     }
 
     const up = http.request({
-        host: HOST, port: UPSTREAM, path: req.url, method: req.method,
-        headers: { ...req.headers, host: `${HOST}:${UPSTREAM}` },
+        host: UP_HOST, port: UPSTREAM, path: req.url, method: req.method,
+        headers: { ...req.headers, host: `${UP_HOST}:${UPSTREAM}` },
     }, (upRes) => {
         res.writeHead(upRes.statusCode, upRes.headers)
         res.flushHeaders()

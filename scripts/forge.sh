@@ -123,19 +123,25 @@ git -C "$REPO" show origin/main:scripts/lib/keysync.mjs > "$KEYSYNC" 2>/dev/null
 # in ~/.config/opencode/opencode.json, route this session through it so
 # `watch.sh --live` shows tokens as they generate. #1356: each slot gets its
 # OWN tap (:8010 slot a, :8012 slot b) so the live panes don't mix streams.
+# #6156: the M5 slots get their own too (:8016 c, :8017 d, upstream-host
+# 100.65.45.116) so the live viewer's panes show the M5 build streams.
 # Fail-open: no tap, or no provider -> the session talks to oMLX directly, as
 # before. (The model string still contains no lane pattern: see watch.sh.)
 if [[ "$SLOT" == a ]]; then
     TAPPORT=8010; TAPPROV=omlxtap; TAPJOB=com.jalfern.tap-builder
 elif [[ "$SLOT" == b ]]; then
     TAPPORT=8012; TAPPROV=omlxtapb; TAPJOB=com.jalfern.tap-builderb
+elif [[ "$SLOT" == c ]]; then
+    TAPPORT=8016; TAPPROV=omlxtapc; TAPJOB=com.jalfern.tap-builderc
+elif [[ "$SLOT" == d ]]; then
+    TAPPORT=8017; TAPPROV=omlxtapd; TAPJOB=com.jalfern.tap-builderd
 else
-    TAPPORT=""; TAPPROV=""; TAPJOB=""   # M5 slots: no tap yet, routed below
+    TAPPORT=""; TAPPROV=""; TAPJOB=""
 fi
 # merge = install (the tap-studio pattern): slot b's tap plist comes from
 # origin/main, never the lagging working tree.
 OCFG="$HOME/.config/opencode/opencode.json"
-if [[ "$SLOT" == b ]]; then
+if [[ -n "$TAPJOB" ]]; then
     # #2286: launchd ONLY loads *.plist from LaunchAgents — the original
     # install path here lacked the extension, so bootstrap silently never
     # loaded, :8012 stayed dead and the BUILDER·B LIVE pane never showed
@@ -152,9 +158,16 @@ if [[ "$SLOT" == b ]]; then
             echo "$(date): bootstrapped $TAPJOB" >> "$LOG"
         fi
     fi
-    # clone the provider from omlx so the apiKey stays on the machine (#1356)
-    if jq -e '.provider.omlx' "$OCFG" >/dev/null 2>&1 && ! jq -e '.provider.omlxtapb' "$OCFG" >/dev/null 2>&1; then
-        T=$(mktemp) && jq '.provider.omlxtapb = (.provider.omlx | .options.baseURL = "http://127.0.0.1:8012/v1")' "$OCFG" > "$T" \
+    # clone the provider from the slot's model source so the apiKey stays on
+    # the machine (#1356); the M5 slots clone omlxm5 (#6156)
+    case "$SLOT" in
+        c) TAPSRC=omlxm5; TAPCLONE=8016 ;;
+        d) TAPSRC=omlxm5; TAPCLONE=8017 ;;
+        *) TAPSRC=omlx; TAPCLONE=$TAPPORT ;;
+    esac
+    if jq -e ".provider.$TAPSRC" "$OCFG" >/dev/null 2>&1 && ! jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
+        T=$(mktemp) && jq --arg p "$TAPPROV" --arg s "$TAPSRC" --arg u "http://127.0.0.1:$TAPCLONE/v1" \
+            '.provider[$p] = (.provider[$s] | .options.baseURL = $u)' "$OCFG" > "$T" \
             && mv "$T" "$OCFG" || rm -f "$T"
     fi
 fi
@@ -173,7 +186,15 @@ if [[ "$SLOT" == c || "$SLOT" == d ]]; then
         exit 0
     fi
     M=$(jq -r '.model' "$REPO/opencode.json")
-    MODEL_ARGS=(--model "$M5_PROV/${M#*/}")
+    # #6156: ride the slot's tap when it answers and its provider exists
+    # (same fail-open rule as a/b); otherwise straight to M5's oMLX.
+    TAP_CODE=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$TAPPORT/v1/models")
+    if [[ "$TAP_CODE" != 000 && "$TAP_CODE" != 502 ]] \
+       && jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
+        MODEL_ARGS=(--model "$TAPPROV/${M#*/}")
+    else
+        MODEL_ARGS=(--model "$M5_PROV/${M#*/}")
+    fi
 else
 TAP_CODE=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$TAPPORT/v1/models")
 if [[ "$TAP_CODE" != 000 && "$TAP_CODE" != 502 ]] \

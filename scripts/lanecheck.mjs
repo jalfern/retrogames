@@ -583,6 +583,19 @@ ok(tapMini.includes('<string>com.jalfern.tap-mini</string>') && /<string>8013<\/
 ok(forge.includes('8012') && forge.includes('omlxtapb') && forge.includes('com.jalfern.tap-builderb')
     && forge.includes('origin/main:scripts/$TAPJOB.plist') && forge.includes('launchctl bootstrap'),
     'forge.sh routes slot b through its own tap :8012 and self-bootstraps the plist (#1356)')
+const tapC = read('com.jalfern.tap-builderc.plist'), tapD = read('com.jalfern.tap-builderd.plist')
+ok(tapC.includes('<string>com.jalfern.tap-builderc</string>') && /<string>8016<\/string>/.test(tapC)
+    && tapC.includes('<string>100.65.45.116</string>') && tapC.includes('stream-builderc.log')
+    && tapC.includes('<key>KeepAlive</key>'),
+    'tap-builderc plist: :8016 -> M5 :8000 -> stream-builderc.log, KeepAlive (#6156)')
+ok(tapD.includes('<string>com.jalfern.tap-builderd</string>') && /<string>8017<\/string>/.test(tapD)
+    && tapD.includes('<string>100.65.45.116</string>') && tapD.includes('stream-builderd.log')
+    && tapD.includes('<key>KeepAlive</key>'),
+    'tap-builderd plist: :8017 -> M5 :8000 -> stream-builderd.log, KeepAlive (#6156)')
+ok(forge.includes('TAPPROV=omlxtapc') && forge.includes('TAPPROV=omlxtapd')
+    && forge.includes('8016') && forge.includes('8017')
+    && read('tap.mjs').includes("arg('upstream-host'"),
+    'forge.sh routes M5 slots c/d through their own taps :8016/:8017, fail-open (#6156)')
 ok(qafa.includes('TAPPORT=8013') && qafa.includes('omlxtapmini')
     && qafa.includes('SRC_PROV=omlxmini') && qafa.includes('!= 502'),
     'forge-qa.sh routes the mini session through tap :8013, cloned from omlxmini, fail-open (#1356)')
