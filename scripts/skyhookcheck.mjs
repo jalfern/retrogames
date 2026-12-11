@@ -709,7 +709,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 4: the weather turns)')
     const warnEv = collect(fuse, 'warn')
     ok('weather: the warn telegraphs the landing place',
         warnEv && warnEv.x === fuse.strike.x && warnEv.z === fuse.strike.z)
-    fuse.strike.fuse = 0.005   // burn it down
+    if (fuse.strike) fuse.strike.fuse = 0.005   // burn it down
     tickSim(fuse, {})
     const boltEv = collect(fuse, 'strike')
     ok('weather: the bolt lands where the warn glowed (x/z equal — a replay sees the same warnings)',
@@ -866,10 +866,11 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 4: the weather turns)')
     boltDeath.hull = 5
     boltDeath.nextStrike = 0.01
     tickSim(boltDeath, {})
+    const bdX = boltDeath.strike.x, bdZ = boltDeath.strike.z
     boltDeath.strike.fuse = 0.005
     for (let i = 0; i < 10 && !boltDeath.done; i++) {
         const s = boltDeath.ship
-        s.x = boltDeath.strike.x + 5; s.z = boltDeath.strike.z
+        s.x = bdX + 5; s.z = bdZ
         s.y = seaHeight(boltDeath.sea, s.x, s.z, boltDeath.t, boltDeath.storm) + 10
         s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
         tickSim(boltDeath, {})
