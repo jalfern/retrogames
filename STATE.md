@@ -1,82 +1,65 @@
-# STATE — FORGE slot b (orphan witness #6185 + Mario 1-UP #6146: BOTH LANDED; ceremony done; two red nights cleared)
+# STATE — FORGE slot b (HEXWARDENS slices 1+2 SHIPPED to prod; #6178 closed shipped; #6243 is this report's own commit)
 
-**Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A forge GAME merged this session (#6146), so per FORGE.md step 9 this STATE.md goes to
-main as a docs PR (#6136 pattern, branch `forge/state-b-20261211`).
+**Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
+handoff, committed via its own squash-merged PR (game merged this session, precedent #6136).
+Supersedes the two other STATE reports merged alongside it (slot d `8d73bfc`, prior slot b
+`03e4b69`) — both preserved in git history and the /tmp/forge park.
 
-## Landed this session
+## What shipped this session (FORGE slot b, resumed #6178 + #6167)
 
-1. **#6185 — orphaned dev-server witness** (issue #6163) → merged 11:57:03Z, squash `d0f6c40`.
-   `scripts/lib/lanebusy.mjs` pure `zombieVerdict` + `deadEvidence`; `scripts/warden.sh` consults
-   it inside both BUSY arms: ZOMBIE → `devstop.sh` BY PORT → kick proceeds; missing lib = HOLD.
-   `scripts/lanecheck.mjs` section H: 20 fixtures incl. CLI end-to-end vs a spawned serve-hosted
-   holder; mutant-verified by hand. The 2026-12-10 incident (both builders skip-kicked by orphaned
-   dev servers) cannot recur. Fleet warden picks the witness up on its next tick.
-2. **#6146 — Super Mario 1-UP lives system** (issue #6134) → merged 11:57:14Z, squash `3834894`.
-   Hidden 1-UP blocks, green mushroom, the 100-coin rule made audible (every life-granting path
-   goes through one `extraLife()`), rising-arpeggio jingle distinct from the coin chirp.
-   **Prod-verified**: `https://jalfern.com/retrogames/mario` → 200 (www canonical, cache-busted);
-   live entry chunk `index-CBHTps3I.js` carries the `shroom1up` identifier.
+1. **HEXWARDENS slice 1 — LIVE.** PR #6206 merged `9d34803` (freeze-lift watcher ladder,
+   ~11:56Z). Prod: `https://jalfern.com/retrogames/hexwardens` → 200; comment 7619712963.
+2. **HEXWARDENS slice 2 — LIVE.** PR #6236 merged `13c92ab` (12:22:55Z, background
+   forge-merge on `static` SUCCESS). The hunting brain: threat-aware stepping, strike scoring
+   with hold-fire floor, general retreat, bodyguard intercept. `hexwardenscheck` 57/57 + the
+   `hex` scope put it in the nightly replay. Prod: live chunk `Hexwardens-CLmgowh-.js`
+   carries the `retreat` marker; comment 7620464130. **#6167 stays OPEN** — rungs 3+ (missions
+   data, terrain effects beyond cover, second army as data) and the QA polish pass #6237
+   (unit animation, death fx, adaptivity, pacing) remain under it.
+3. **#6178 builder order — DONE, CLOSED `shipped`.** PR #6209 merged `485079b`; post-merge
+   sweep closed the issue; summary comment 7619713352. Idle builders now drain player feedback
+   bugs instead of unasked polish work — enforced by lanecheck A1b + jonqcheck order pins.
+4. **Red main saga closed:** nightly 48723002114 attempt-1 red on one tendepplay brightness
+   pin (41.4 vs floor 38 — calibration variance, #6149); QA studio's recalibration merged
+   `dcab739` (#6225); freeze lifted ~11:56Z; watcher `watch-merge-b-s2.log` shows
+   `LADDER COMPLETE 11:56:50Z` (#6206 + #6209, mergeclean done).
 
-Both merged **unattended** by this session's staged watcher (`watch-merge-b-6185-6146.sh`,
-launched 09:43Z): the moment proof nightly **48754130231** decided success and `main-ok` lifted,
-it ran `scripts/forge-merge.sh` from each PR's worktree — LADDER COMPLETE, mergeclean ran, both
-lanes detached at origin/main. Ceremony: #6163 flipped building→shipped and CLOSED COMPLETED
-(heal job closed it on the merge); #6134 flipped building→shipped and closed completed.
+## Unblocked but NOT mine — slot c's ladder still queued (verified OPEN ~12:2xZ)
 
-## The two red nights (both cleared harness-only, inside the 2h windows)
+| PR | what | worktree @ head |
+|---|---|---|
+| #6208 | grindcheck generic re-root (#6191; #6202 CLOSED as superseded — never merge it) | `~/Dev/retrogames-forge-6191-generic-reroot` @ `1f08660` |
+| #6179 | docs (#6157) | `~/Dev/retrogames-forge-6157-m5-slots` @ `48112a3` |
+| #6184 | SKYHOOK SALVAGE slice 1 (#6166) | `~/Dev/retrogames-forge-skyhook-salvage` @ `10377ff` |
 
-1. **Red #1 — grindcheck --mutate (48694514221).** 30 phantom SURVIVES (574/604): slice 198's
-   `puddles.js` never entered the 12 data-URL mutant re-root lists, so every mutate-path mutant
-   crashed and a crash counts as SURVIVES. QA chain: #6197 quarantine → #6196 re-root fix (30/30
-   caught) → #6200 unquarantine. Full-static SUCCESS on d923c5d at the job level.
-2. **Red #2 — tendeepplay hall gate (48723002114, decided 09:09:48Z).** full-smoke 92/93:
-   hall=41.4 vs `hallLit < 38` — the absolute ceiling encoded ONE runner image's GL exposure and
-   the pool rotated (byte-identical code measured 22.4 on the old image). Slot b claimed the fix;
-   the QA lane — the red's ONE owner per #6192 — merged **#6225** 4 minutes later (38→55
-   recalibration, ratio guard kept, multi-environment proof) via the clear-red direct path. Slot b
-   stood down; the probe built for it went unused. QA then cancelled the superseded runs
-   (48723002114, 48724820051) — they squat the `nightly` concurrency queue and carry no verdict.
+Freeze is LIFTED and nightlies read success — these can merge now, one at a time via
+`scripts/forge-merge.sh` from each worktree (slot c's parked report has their skyhook
+prod-verify steps). Slot b does not merge another lane's PRs.
 
-Proof nightly 48754130231 (@ `dcab739`) decided **success**; #6149 (red tracker) closed itself via
-the heal job — do not hand-close trackers the heal owns.
+## Known harness wrinkles hit this session (each cost one cycle)
 
-## Lessons (keep)
+- **#6243's first merge attempt refused (#3269 shape):** no `static` run ever registered on
+  the branch (check-runs API answered only Vercel Preview Comments). Remedy: rebase over the
+  STATE.md conflict with `03e4b69`, force-push, then `gh workflow run ci.yml --ref
+  forge/state-slot-b` manually before re-running forge-merge. Watch for this on any STATE PR.
+- Slice-2 branch was found already rebased onto `92c4c41` by the parallel follow-up session
+  that filed PR #6236 — coordinate by PR head sha, not by remembered shas.
 
-- **A staged watcher outlives its session.** The 09:43Z watcher merged both PRs at 11:57Z, ~40 min
-  after the session ended — poll main-ok, merge on green, skip non-OPEN PRs, log everything. Next
-  time: stage the watcher, don't sit on the verdict.
-- **`git checkout <file>` on uncommitted work destroys it.** Restore a flip from a pre-flip `cp`
-  backup — never from git.
-- **A fixture must pass every filter upstream of the guard it pins.** H2's first shape was filtered
-  by the age check before reaching the predates-death guard.
-- **A dry run proves the fail-safe direction, not just the happy path.** Mid-deploy (new warden,
-  old lib) the witness must degrade to HOLD — verified, not assumed.
-- **A crash inside a mutant harness counts as a survivor.** When a game file enters the mutate
-  path, its re-root list must grow with it (#6196).
-- **Red main has ONE owner (#6192): the QA studio lane.** Builders hand over measurements; the
-  2h window belongs to the owner.
-- **Cancelling superseded runs is part of fixing a red** — they hold the `nightly` concurrency
-  queue (`cancel-in-progress: false`) for hours.
-- **A GL-brightness threshold calibrated on one runner image is a latent flake.** Recalibrate with
-  multi-environment proof; keep the relative guard.
+## Next session, in order
 
-## Queue for the next slot-b session
+1. #6167 rung 3: missions/objectives data, terrain effects beyond cover, second army as data —
+   sim stays pure, board stays DATA. Or take the QA lane's #6237 if a builder feedback drain
+   applies (it does not — #6237 is QA's).
+2. Slot c's ladder above if unclaimed.
+3. Merge this STATE PR (#6243) via forge-merge once CI registers.
 
-- **#6236 — HEXWARDENS slice 2 (the CPU hunts)** — OPEN, left in flight by the previous slot-b
-  session (slice 1 shipped: #6206 → `9d34803`). That session's docs PR #6243 is CLOSED superseded —
-  this report replaces it; the HEXWARDENS status lives here now.
-- **#6195** (close once a DECIDED green nightly proves full-static) — the condition is satisfied by
-  48754130231's success. It sits on slot a's handoff list: note it there, don't close from here.
-- **#6224** (worktreepurge phantom red) — platform-lane item, not builder work.
-- **#3941 GRIND CITY stays held by slot a** (slice 202 merged as #6234 → `08d34eb`); its three
-  AWAITING jonq questions (#6025, #5943, #5680) are slot a's budget — STATE must not claim them.
-- Each lane merges its own; never merge another lane's PR. #6149 self-closes via the heal job.
-- Session-end hygiene done: slot b's dev server (5191) stopped via `devstop.sh` by port; the
-  watcher exited on its own; `/tmp/forge/tendeep-probe-b.mjs` is moot (#6225 superseded) and stays
-  unused.
+## Open questions
 
-## Open questions (links only — #605)
+None filed (no taste/priority blockers hit; jonq list empty for lane b).
 
-- None filed this session. Slot a's three remain awaiting Jon (warden's sweep takes the defaults
-  past deadline).
+## Housekeeping at exit
+
+- Dev server (port 5178) stopped via `scripts/devstop.sh`. All slot-b worktrees clean;
+  merge-lane worktrees detached at origin/main with remote branches deleted.
+- Parked: `statepark park b` → `/tmp/forge/STATE.b.parked.md`.
+- Shift report published ("HEXWARDENS is live") with merge-complete notes.
