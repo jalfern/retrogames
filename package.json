@@ -104,6 +104,7 @@
     "citysketchqwen4check": "node scripts/citysketchqwen4check.mjs",
     "citysketchwebglcheck": "node scripts/citysketchwebglcheck.mjs",
     "xmas-firecheck": "node scripts/xmas-firecheck.mjs",
+    "snowviaductcheck": "node scripts/snowviaductcheck.mjs",
     "cranescheck": "node scripts/cranescheck.mjs",
     "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
