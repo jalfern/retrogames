@@ -12498,3 +12498,96 @@ mesh: no rain, no evaporation, no depth — slice 197's stain still owns
 sits. And the airborne trench control is proven by the Node killer law only:
 the browser leg's teleport forces `air=false`, so it cannot — and does not
 pretend to — prove the gap stays dry in the air.
+
+## Slice 199 — THE PARK WEARS YOUR LINE (#3941)
+
+Slice 170 painted the run's scuffs as an UNLIT black mesh lifted over the park;
+slice 196 lit the ground with a sky IBL, so the overlay read as a shadow ON the
+ground, not ground. Slice 199 retires the overlay: the scuffs are composited
+INTO the park mesh's own vertex palette — `color = worn + (run − worn) · w`,
+the weight single-sourced in the law module — so they ride slice 196's sky and
+the park's own AO like the concrete they are. Painted == ridden, the #638
+lesson now living inside the grid. Presentation only: zero sim bytes, RUN_V
+stays 12, sim.js never hears the word "composite".
+
+**The law (`wear.js`).** `wearWeight(alpha, ghost)` is the wear law's own cap
+— `min(WEAR_SAT, alpha + ghost)` — moved HERE from the blit so the composite
+has exactly one weight. `wearComposite(out, worn, run, alpha, ghost)` lerps
+per-vertex with NO zero-weight skip: `worn + (run − worn) · 0` is EXACT in
+floats, so a fully-dissolved slate lands byte-exact back on the worn bake —
+the return law is what that buys. The composite is a lerp, so `worn` and
+`run` are its two exact endpoints and the result can never leave their span:
+no overshoot, no palette clobber. The stamps, anchors, dissolve and grain
+slices 170–181 own are untouched — only the blit TARGET changed.
+
+**The art (`art.js`).** `buildWearLayer` is GONE and `WEAR_LIFT` retired with
+it (the strips are the only unlit alpha mesh left). `buildPark` bakes a THIRD
+palette off the SAME `groundWear` sample: `colRun` at full pack (the run's
+scuff darkening, ~24%), beside `worn` and `clean`. The mesh's color attribute
+is now a LIVE buffer — `colLive`, a copy of `worn` until the first stamp —
+and `mesh.userData.refreshRun(w)` composites it per-vertex through
+`wearComposite`; `wearCols` carries all four palettes for the knobs.
+
+**The wire (`index.jsx`).** `wearBlit` is `refreshRun`; the slice-179 FIVE
+blit doors stand (feed gate, `slateFrame`'s dissolve, resume, new line,
+harness reset). `wear(on)` now swaps live↔clean and re-blits on the way back
+to live; the new `runwear(on)` swaps live↔PRISTINE `worn` — with the static
+bake held byte-identical across the flip, the pixel delta between the two
+frames IS the run's line, nothing else. That knob is the browser leg's handle.
+
+**Proof.** `grindcheck` carries the slice-199 laws and four mutants, all
+caught: the weight law (the cap lands on EXACTLY WEAR_SAT — 0.7 + 0.6 → 1,
+not 1.3 — rides the ghost alone mid-dissolve, never undershoots a real
+stamp), the endpoint/span law (zero weight answers the worn bake byte-exact,
+full weight the run palette byte-exact, mid-weight strictly INSIDE the span
+on every channel), the dissolve-through-palette law (a wiped stamp keeps
+darkening the composite mid-window, and WEAR_FADE_S after the wipe every
+vertex is byte-exact back on worn, fading false), the KILLER law (seed 7's
+REAL bot line paints its honest vertices — ollies and landings, it never
+grinds — and a plaza-rail pass then paints the band under the line laws' own
+anchors at 0.2 m/tick: every painted vertex rides strictly darker than the
+bake and never through the run palette, every untouched vertex stays
+byte-exact, the rim 2.4 m off rides clean, and the wipe lands the whole grid
+back on worn inside the window), the art wire, the A/B knobs, and sim
+solitude. Mutants: `runsat` uncaps the weight, `runflip` reverses the lerp,
+`runghost` drops the ghost from the weight, `runcap` severs the run palette
+from the blit — each dies. Two earlier slices' silent survivors were re-
+anchored to the new wire: `wearnoreset` (its wipe pin watched the retired
+overlay's reset) and `pudorder` (its sink watched the retired layer's
+renderOrder).
+
+`scripts/grindrunwear.mjs` (advisory) proves the composite is REAL on the
+page, 7/7. THE DRIVE: the corridor rides z = -8 on purpose — at z = 0 the
+plaza rail's latch window (GRIND_LL 0.6 m, the rail ~0.4 m under a moderate
+ollie's apex BY DESIGN) would catch the ollie, pop the board mid-air, and
+land the manual press's line in the trench; at z = -8 the nearest rail is
+≥ 2 m off the arc. Ollie → the landing's 0.22 s grace → held manual (the
+sim's own edge law), five teleport-rewound passes over ONE corridor (the
+slate remembers the RUN, not the position) so the alpha saturates: painted
+33, max 1. THE FREEZE: rewind to the line's EASTERN tail facing back down
+its length (heading π) so the chase cam looks ALONG the band, then Escape —
+and settle 2.5 s past the hold door, because the door stops the SIM but the
+chase cam keeps converging ~1.5 s after it closes (measured: 20,831 px move
+across pause+0.6→1.2 s, then 291 and 216 px once settled — the creep IS the
+cam, not the scene). THE READ is a BAND DIFF, not a whole-frame mean: the
+captures' raw bytes stay IN PAGE (the canvas's real 2064×1440 readback melts
+the CDP evaluate) and the diff counts what MOVED — pristine-vs-pristine 341
+px (the noise floor is the knob, not the scene), the two pairs 12,578 /
+12,522 px (spread 56), meanΔ 28.7 / 28.4, luminance 156.9→147.9 /
+156.8→147.6 (the composite is the DARKER side — strictly darkening), bbox
+identical in both pairs (the band ahead of the board, reaching the
+camera-side floor). A whole-frame-luminance version of this leg measured
+drops of 0.0 / 0.5 and failed its own threshold: a 0.6 m band is ~5% of the
+frame, and a frame-wide mean dilutes its drop below any honest threshold —
+the band diff is the read. The eye record (`runwear-line.png` /
+`runwear-clean.png`) rides the live frame after resume: the scuff corridor
+down the middle of the concrete, and the same view pristine.
+
+**Honest gaps left.** The scuffs are vertex-resolution — one vertex wide by
+law on the 0.8 m mesh grid, not pixel-resolution, and a line can only DARKEN
+the concrete (the run palette is a full-pack scuff; nothing lightens the
+slate). The composite re-blits only on changed and slate ticks (`slateFrame`'s
+door), so a fresh stamp shows on the next slate frame, never mid-blit. And
+the retirement leaves slice 172's polish strips as the park's only unlit
+alpha mesh — a future slice may light them the same way the concrete got
+lit; today they ride the old recipe.

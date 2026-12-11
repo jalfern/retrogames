@@ -131,6 +131,7 @@ if (MUTI > -1 && !MUT) {
         'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset',
         'envoff', 'envflat', 'envsplit',
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
+        'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
@@ -20063,7 +20064,7 @@ const WORDS62 = {
                 ? wearRaw170.replace('vy >= WEAR_LAND_V0', 'vy >= 0')
                 : wearRaw170
     const cabMut170 = MUT === 'wearnoreset'
-        ? cabRaw170.replace('wearReset(wear); wearLayer.refresh(wear)   // #3941 slice 170: a new line wipes the concrete', ';')
+        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete', ';')
         : cabRaw170
     const W170 = await import(
         'data:text/javascript;base64,' + Buffer.from(wearMut170
@@ -20143,24 +20144,24 @@ const WORDS62 = {
                 && w.alpha.every(a => a === 0)
         })())
 
-    ok('#3941 slice 170 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the park: ONE wearFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write the slate), the layer is built beside the ground marks, THREE wipes (startGame / resumeInto / the harness reset — wearnoreset drops one, this pin is what dies), the blit rides only changed ticks, and slice 179 grew the refresh count to FIVE with the slate door (slateFrame\'s own refresh rides the dissolve; the feed\'s site is untouched)',
-        n170(cabRaw170, "if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearLayer.refresh(wear)") === 1
+    ok('#3941 slice 170 cabinet wiring — the feed rides the tape\'s own gate and nothing else writes the park: ONE wearFromEvents call site inside the !attractMode && play gate (the rival-ghost discipline — attract demos, replays and the chase never write the slate), the blit rides the park mesh\'s own refreshRun (slice 199 retired the overlay layer), THREE wipes (startGame / resumeInto / the harness reset — wearnoreset drops one, this pin is what dies), the blit rides only changed ticks, and slice 179 grew the blit count to FIVE with the slate door (slateFrame\'s own refresh rides the dissolve; the feed\'s site is untouched)',
+        n170(cabRaw170, "if (!attractMode && screenRef.current === 'play' && wearFromEvents(wear, fresh, { x: sim.x, z: sim.z, grind: !!sim.grind, manual: !!sim.manual })) wearBlit(wear)") === 1
         && n170(cabMut170, 'wearReset(wear)') === 3
-        && n170(cabRaw170, 'const wearLayer = buildWearLayer(scene)') === 1
-        && n170(cabRaw170, 'wearLayer.refresh(wear)') === 5
-        && n170(cabRaw170, 'buildGroundMarks, buildWearLayer, buildDeckWords') === 1)
+        && n170(cabRaw170, 'const wearBlit = parkMesh.userData.refreshRun') === 1
+        && n170(cabRaw170, 'wearBlit(wear)') === 5
+        && n170(cabRaw170, 'buildGroundMarks, buildDeckWords') === 1)
 
-    ok('#3941 slice 170 layer law — the wear layer hugs the ridden park: buildWearLayer duplicates the MESH grid at parkHeight + WEAR_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha concrete (transparent, no depth write, polygon-offset, DoubleSide like the grid it covers), and refresh blits the law module\'s alphas into the color attribute\'s alpha channel — slice 179 blits the composite: alpha + the dissolving ghost, capped at WEAR_SAT single-sourced from the law module, so a wiped slate shows the old marks dissolving through the fresh paint',
-        n170(artRaw170, 'export function buildWearLayer(scene) {') === 1
-        && n170(artRaw170, 'parkHeight(x, z) + WEAR_LIFT') === 1
-        && n170(artRaw170, "import { WEAR_LIFT, WEAR_SAT } from './wear.js'") === 1
-        // slice 172: the polish strips share BOTH the color attribute and the
-        // concrete recipe verbatim — the park has one vertex-alpha recipe, so
-        // these pins count two sites; a recipe deleted from the wear layer
-        // still drops the count and this law still dies
-        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 2
-        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 2
-        && n170(artRaw170, 'c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])') === 1)
+    ok('#3941 slice 170 blit law — the run\'s scuffs are the park\'s OWN concrete (#3941 slice 199 retired the unlit overlay): buildWearLayer is GONE from art.js, the mesh\'s color attribute ships the live composite buffer (colLive, a copy of worn until the first stamp), and refreshRun composites it per-vertex through the law module\'s wearComposite — weight cap single-sourced in wear.js, so a wiped slate shows the old marks dissolving through the fresh paint, lit by the sky and AO\'d by the park',
+        n170(artRaw170, 'buildWearLayer') === 0
+        && n170(artRaw170, 'WEAR_LIFT') === 0
+        && n170(artRaw170, "import { wearComposite } from './wear.js'") === 1
+        && n170(artRaw170, 'wearComposite(colLive, colWorn, colRun, w.alpha, w.ghost)') === 1
+        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))") === 1
+        // slice 172: the polish strips share the concrete's vertex-alpha
+        // recipe verbatim — the retired overlay used to make this count TWO;
+        // slice 199 leaves the strips as the only unlit alpha mesh left
+        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1
+        && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1)
 
     ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
         RUN_V === 12
@@ -20290,7 +20291,7 @@ const WORDS62 = {
         && n172(cabRaw172, "import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js'") === 1
         && n172(cabRaw172, 'buildCrownMonument, buildPolishLayers, steelSpark') === 1)
 
-    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the wear layer\'s own recipe), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
+    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the recipe of the retired slice-170 overlay; slice 199 left the strips as the only one), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
         n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
         && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1
         && n172(artRaw172, 'const RAIL_R = 0.055') === 1
@@ -20298,8 +20299,8 @@ const WORDS62 = {
         && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
         && n172(artRaw172, 'const polishRings(r)') === 0
         && n172(artRaw172, 'polishRings(r)') === 1
-        && n172(artRaw172, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 2
-        && n172(artRaw172, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 2)
+        && n172(artRaw172, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1
+        && n172(artRaw172, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1)
 
     ok('#3941 slice 172 sim discipline — the steel remembers with zero new sim state: RUN_V stays 12, no polish vocabulary reaches sim.js (the sim keeps owning the world; the polish is polish.js\'s and the cabinet\'s alone), and the polish module stays pure — its only import is the park\'s own rail table, never three',
         RUN_V === 12
@@ -21111,7 +21112,7 @@ const WORDS62 = {
         && n179(cabRaw179, "if (typeof document.visibilityState === 'string' && document.visibilityState === 'hidden') return false") === 1
         && n179(cabRaw179, 'if (wearFade(wear, pdt)) hit = true') === 1
         && n179(cabRaw179, 'if (polishFade(polish, pdt)) hit = true') === 1
-        && n179(cabRaw179, 'if (slateFrame(pdt84)) { wearLayer.refresh(wear); polishLayer.refresh(polish) }') === 1
+        && n179(cabRaw179, 'if (slateFrame(pdt84)) { wearBlit(wear); polishLayer.refresh(polish) }') === 1
         && n179(cabRaw179, "makeWear, wearReset, wearFromEvents, wearFade } from './wear.js'") === 1
         && n179(cabRaw179, "makePolish, polishReset, polishFromEvents, polishFade } from './polish.js'") === 1)
 
@@ -21130,16 +21131,16 @@ const WORDS62 = {
         && n179(cabRaw179, 'ghost: Math.round(gmax * 1000) / 1000, fading: polish.fading }') === 1
         && n179(cabRaw179, 'burst: avg(fx.burst)') === 1)
 
-    ok('#3941 slice 179 law module anchors — the window is pinned in the law modules and the cap is single-sourced: WEAR_FADE_S / POLISH_FADE_S export 0.9 once each (nothing lingers past the window), both modules stay pure (wear.js\'s only import is the grid\'s stride, polish.js\'s the rail table — never three), and art.js blits the composite capped at the imported caps — one Math.min(WEAR_SAT, alpha + ghost) on the concrete, one Math.min(POLISH_SAT, a + g) per strip ring, with WEAR_SAT / POLISH_SAT imported, never re-declared',
+    ok('#3941 slice 179 law module anchors — the window is pinned in the law modules and the cap is single-sourced: WEAR_FADE_S / POLISH_FADE_S export 0.9 once each (nothing lingers past the window), both modules stay pure (wear.js\'s only import is the grid\'s stride, polish.js\'s the rail table — never three), and the caps ride the law modules — slice 199 moved the concrete\'s cap into wear.js\'s wearWeight (the composite\'s single source, imported by art.js), the strips keep art.js\'s own Math.min(POLISH_SAT, a + g), with the caps imported, never re-declared',
         n179(wearRaw179, 'export const WEAR_FADE_S = 0.9') === 1
         && n179(polishRaw179, 'export const POLISH_FADE_S = 0.9') === 1
         && n179(wearRaw179, "import { MESH_RANGE, MESH_STEP } from './park.js'") === 1
         && !/from 'three'/.test(wearRaw179)
         && n179(polishRaw179, "import { RAILS, railLen, railClosest } from './park.js'") === 1
         && !/from 'three'/.test(polishRaw179)
-        && n179(artRaw179, 'c[i * 4 + 3] = Math.min(WEAR_SAT, w.alpha[i] + w.ghost[i])') === 1
+        && n179(wearRaw179, 'return w > WEAR_SAT ? WEAR_SAT : w') === 1
         && n179(artRaw179, 'Math.min(POLISH_SAT, a[k] + g[k])') === 1
-        && n179(artRaw179, "import { WEAR_LIFT, WEAR_SAT } from './wear.js'") === 1
+        && n179(artRaw179, "import { wearComposite } from './wear.js'") === 1
         && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1)
 
     ok('#3941 slice 179 sim discipline — the dissolve is presentation\'s alone: RUN_V stays 12, no fade vocabulary and no slate-door call reaches sim.js (the sim owns the world\'s facts — stall, speed, events; the cabinet reads them; the laws live in wear.js / polish.js and the cabinet\'s own slateFrame), and the sim never grows a ghost-shaped field',
@@ -21501,7 +21502,7 @@ const WORDS62 = {
     const simRaw197 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const parkRaw197 = readFileSync(new URL('../src/games/GrindCity/park.js', import.meta.url), 'utf8')
     const artMut197 = MUT === 'wearoff'
-        ? artRaw197.replace('concreteColor(x, z, y, c2, groundWear(x, z, y))', 'concreteColor(x, z, y, c2)')
+        ? artRaw197.replace('concreteColor(x, z, y, c2, st)', 'concreteColor(x, z, y, c2)')
         : MUT === 'wearbright'
             ? artRaw197.replace('const k = 1 - worn.pack * 0.24', 'const k = 1 + worn.pack * 0.24')
             : artRaw197
@@ -21546,19 +21547,20 @@ const WORDS62 = {
     // the art wire: the field feeds the worn palette, strictly darkening, and
     // both palettes ride the mesh (wearoff severs the feed; wearbright
     // lightens — the darkening line dies)
-    ok('#3941 slice 197 the art wire — art.js imports the field, concreteColor takes the worn flag, buildPark bakes BOTH palettes (worn via groundWear, clean untouched), the mesh ships WORN and carries wearCols (wearoff severs the feed, wearbright lightens the stroke)',
+    ok('#3941 slice 197 the art wire — art.js imports the field, concreteColor takes the worn flag, buildPark bakes the palettes off ONE groundWear sample (worn via st, clean untouched; slice 199 adds the run twin off the same st), the mesh ships the live composite and carries wearCols (wearoff severs the feed, wearbright lightens the stroke)',
         n197(artMut197, 'shadeAt, groundWear, SPOT_PAD') === 1
         && n197(artMut197, 'function concreteColor(x, z, y, out, worn)') === 1
-        && n197(artMut197, 'concreteColor(x, z, y, c2, groundWear(x, z, y))') === 1
+        && n197(artMut197, 'const st = groundWear(x, z, y)') === 1
+        && n197(artMut197, 'concreteColor(x, z, y, c2, st)') === 1
         && n197(artMut197, 'const k = 1 - worn.pack * 0.24; r *= k; gr *= k * 0.99; b *= k * 0.96') === 1
         && n197(artMut197, 'const k = 1 - worn.stain * 0.30; r *= k; gr *= k * 0.96; b *= k * 0.90') === 1
-        && n197(artMut197, "geo.setAttribute('color', new THREE.BufferAttribute(colWorn, 3))") === 1
-        && n197(artMut197, 'mesh.userData.wearCols = { worn: colWorn, clean: col }') === 1)
+        && n197(artMut197, "geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))") === 1
+        && n197(artMut197, 'mesh.userData.wearCols = { worn: colWorn, clean: col, run: colRun, live: colLive }') === 1)
     // the cabinet knob: the leg's only handle — swaps the color attribute
-    // between the two palettes in place
-    ok('#3941 slice 197 the A/B knob — index.jsx captures the park mesh and the wear knob swaps the vertex-color array between worn and clean in place',
+    // in place (slice 199: live composite vs the clean twin)
+    ok('#3941 slice 197 the A/B knob — index.jsx captures the park mesh and the wear knob swaps the vertex-color array between the live composite and the clean twin in place',
         n197(cabRaw197, 'const parkMesh = buildPark(scene)') === 1
-        && n197(cabRaw197, 'attr.array = on ? parkMesh.userData.wearCols.worn : parkMesh.userData.wearCols.clean') === 1)
+        && n197(cabRaw197, 'attr.array = on ? parkMesh.userData.wearCols.live : parkMesh.userData.wearCols.clean') === 1)
     // solitude: the sim never hears about the paint — RUN_V and schema frozen
     ok('#3941 slice 197 presentation by construction — sim.js never mentions the field or the palettes (pins/schema/RUN_V frozen)',
         !simRaw197.includes('groundWear') && !simRaw197.includes('wearCols'))
@@ -21573,7 +21575,7 @@ const WORDS62 = {
 // floor (parkHeight + PUDDLE_LIFT, never clips — #638) with a sky-IBL
 // MeshStandardMaterial + a splash fan + a ripple pool; the cabinet feeds the
 // board's own facts under the wear feed's gate. sim.js never hears the word.
-// Mutants: pudorder sinks the water under the wear layer, pudrim kills the
+// Mutants: pudorder sinks the water under the ground marks, pudrim kills the
 // rim falloff, pudgate drops the splash gates, pudcd drops the cooldown,
 // pudbox squares the ellipse — each must turn a pin red.
 {
@@ -21582,7 +21584,7 @@ const WORDS62 = {
     const simRaw198 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const pudRaw198 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
     const artMut198 = MUT === 'pudorder'
-        ? artRaw198.replace('mesh.renderOrder = 3   // over the wear layer (2)', 'mesh.renderOrder = 0   // over the wear layer (2)')
+        ? artRaw198.replace('mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2)', 'mesh.renderOrder = 0   // over the ground marks (1) and polish strips (2)')
         : MUT === 'pudrim'
             ? artRaw198.replace('col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)', 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, 1)')
             : artRaw198
@@ -21689,14 +21691,14 @@ const WORDS62 = {
     }
     // the art wire: the meshes hug the basin floors, the vertex alpha IS the
     // law's k, the material is the sky-IBL Standard (wet sheen, not decal),
-    // the water rides over the wear layer, and the splash/ripple writers exist
+    // and the splash/ripple writers exist
     ok('#3941 slice 198 the art wire — art.js single-sources the basins, hugs parkHeight + PUDDLE_LIFT, rides puddleAt\'s own k into the vertex alpha, ships a roughness-0.14 MeshStandardMaterial (the sky IBL sheen) at renderOrder 3, and throws through splash() + buildRipples()',
         n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js'") === 1
         && n198(artMut198, 'export function buildPuddles(scene)') === 1
         && n198(artMut198, 'pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)') === 1
         && n198(artMut198, 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)') === 1
         && n198(artMut198, 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })') === 1
-        && n198(artMut198, 'mesh.renderOrder = 3   // over the wear layer (2) — water sits on the stained concrete') === 1
+        && n198(artMut198, 'mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — water sits on the stained concrete') === 1
         && n198(artMut198, 'export function splash(p, x, y, z, dirX, dirZ, power)') === 1
         && n198(artMut198, 'const WATER_DROP = new THREE.Color(0x9fc4d8)') === 1
         && n198(artMut198, 'export function buildRipples(scene)') === 1)
@@ -21708,12 +21710,213 @@ const WORDS62 = {
         && n198(cabRaw198, 'const hit198 = puddleSplash(puddles, { x: sim.x, z: sim.z, speed: sim.speed, air: !!sim.air, grind: !!sim.grind, manual: !!sim.manual, stall: !!sim.stall, phase: sim.phase })') === 1
         && n198(cabRaw198, 'puddleCounts198[hit198.puddle.id] += 1') === 1
         && n198(cabRaw198, 'puddleTick(puddles, worldDt84); ripples.step(worldDt84)') === 1
-        && n198(cabRaw198, 'wearReset(wear); wearLayer.refresh(wear); puddleReset(puddles)') === 3
+        && n198(cabRaw198, 'wearReset(wear); wearBlit(wear); puddleReset(puddles)') === 3
         && n198(cabRaw198, 'puddles: (on) => { puddleGroup.visible = !!on }') === 1
         && n198(cabRaw198, 'puddleProbe: () => ({ ...puddleCounts198, cd: { ...puddles.cd } })') === 1)
     // solitude: the sim never hears the word — RUN_V and schema frozen
     ok('#3941 slice 198 presentation by construction — sim.js never mentions the puddles (pins/schema/RUN_V frozen)',
         !simRaw198.includes('puddle') && !simRaw198.includes('Puddle'))
+}
+
+// ── #3941 slice 199 — THE PARK WEARS YOUR LINE ─────────────────────────────
+// Slice 197's honest gap, named twice: "a future dynamic-wear slice (the
+// run's own scuffs, slice 170) would want the two palettes composited
+// per-vertex, not swapped." The run's scuffs were an UNLIT black overlay
+// mesh (slice 170) — after slice 196 lit the ground with a sky IBL, the
+// overlay read as a shadow ON the concrete, not concrete. This slice bakes
+// the RUN tone (concreteColor at full pack, the cell's own stain — the
+// most-ridden concrete the recipe can make, strictly darkening + cool) and
+// turns the park mesh's color attribute into a live composite:
+// color = worn + (run − worn) · w, w = wearWeight(alpha, ghost) — the wear
+// law's own cap, single-sourced in wear.js. The overlay retires; every wear
+// law (stamps, anchors, dissolve, grain) is untouched. Mutants: runsat
+// uncaps the weight, runflip reverses the lerp, runghost drops the ghost
+// from the weight, runcap lerps the composite toward itself — each must
+// turn a pin red.
+{
+    const wearRaw199 = readFileSync(new URL('../src/games/GrindCity/wear.js', import.meta.url), 'utf8')
+    const artRaw199 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw199 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw199 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const wearMut199 = MUT === 'runsat'
+        ? wearRaw199.replace('return w > WEAR_SAT ? WEAR_SAT : w', 'return w')
+        : MUT === 'runflip'
+            ? wearRaw199.replace('out[c] = worn[c] + (run[c] - worn[c]) * w', 'out[c] = worn[c] - (run[c] - worn[c]) * w')
+            : MUT === 'runghost'
+                ? wearRaw199.replace('const w = alpha + ghost', 'const w = alpha')
+                : wearRaw199
+    const artMut199 = MUT === 'runcap'
+        ? artRaw199.replace('wearComposite(colLive, colWorn, colRun, w.alpha, w.ghost)', 'wearComposite(colLive, colWorn, colWorn, w.alpha, w.ghost)')
+        : artRaw199
+    const W199 = await import(
+        'data:text/javascript;base64,' + Buffer.from(wearMut199
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const n199 = (s, x) => s.split(x).length - 1
+    // the synthetic palette pair — the real bake can't be imported (art.js
+    // needs THREE + document), so the laws run on the SHAPE the bake has:
+    // run strictly darker than worn on every channel, the concrete's own
+    // warm-neutral ordering preserved. The killer law below rides the real
+    // bot line's real weight field through this pair.
+    const V199 = (Math.ceil((MESH_RANGE * 2) / MESH_STEP) + 1) ** 2
+    const mkPal199 = (r, g, b) => { const a = new Float32Array(V199 * 3); for (let i = 0; i < V199; i++) { a[i * 3] = r; a[i * 3 + 1] = g; a[i * 3 + 2] = b } return a }
+    const worn199 = mkPal199(0.80, 0.78, 0.75), run199 = mkPal199(0.58, 0.55, 0.52)
+
+    // the weight law: the wear law's own cap, single-sourced — alpha + ghost
+    // saturates at WEAR_SAT and never past (runsat uncaps: a doubly-stamped
+    // cell would lerp PAST run, through the palette)
+    ok('#3941 slice 199 the weight is the wear law\'s own — wearWeight caps alpha + ghost at EXACTLY WEAR_SAT (0.7 + 0.6 lands on 1, not 1.3), rides the ghost alone mid-dissolve (0 + 0.4 = 0.4), and never undershoots a real stamp (runsat uncaps the weight — this law is what dies)',
+        W199.wearWeight(0.7, 0.6) === W199.WEAR_SAT && W199.wearWeight(0.2, 0.3) === 0.5
+        && W199.wearWeight(0, 0.4) === 0.4
+        && W199.wearWeight(2, 2) === W199.WEAR_SAT && W199.wearWeight(0, 0) === 0)
+
+    // the composite endpoint + span law: worn and run are the two EXACT
+    // endpoints, the lerp never leaves their span, and zero weight lands
+    // byte-exact back on the bake (runflip reverses the lerp — painted
+    // concrete would BRIGHTEN)
+    ok('#3941 slice 199 the composite is a lerp with exact endpoints — zero weight answers the worn bake byte-exact, full weight answers the run palette byte-exact, and mid-weight lands strictly INSIDE the span on every channel (runflip reverses the lerp — this law is what dies)',
+        (() => {
+            const out = new Float32Array(3)
+            W199.wearComposite(out, worn199.subarray(0, 3), run199.subarray(0, 3), new Float32Array([0]), new Float32Array([0]))
+            const zero = out[0] === worn199[0] && out[1] === worn199[1] && out[2] === worn199[2]
+            W199.wearComposite(out, worn199.subarray(0, 3), run199.subarray(0, 3), new Float32Array([1]), new Float32Array([1]))
+            const full = out[0] === run199[0] && out[1] === run199[1] && out[2] === run199[2]
+            W199.wearComposite(out, worn199.subarray(0, 3), run199.subarray(0, 3), new Float32Array([0.5]), new Float32Array([0.25]))
+            const mid = out[0] > 0.58 && out[0] < 0.80 && out[1] > 0.55 && out[1] < 0.78 && out[2] > 0.52 && out[2] < 0.75
+            return zero && full && mid
+        })())
+
+    // the dissolve-window law THROUGH the composite: the old run fades under
+    // the palette exactly as it faded under alpha — mid-window the deepest
+    // cell still rides strictly darker than the bake, and inside the pinned
+    // window every vertex lands byte-exact back on worn (runghost drops the
+    // ghost from the weight — the mid-window half dies)
+    ok('#3941 slice 199 the wipe dissolves through the palette — a wiped stamp keeps darkening the composite mid-window (the ghost rides the weight), and WEAR_FADE_S after the wipe every vertex is byte-exact back on the worn bake, fading false (runghost drops the ghost from the weight — this law is what dies)',
+        (() => {
+            const w = W199.makeWear()
+            W199.wearFromEvents(w, ['land:8.0'], { x: 0, z: 0, grind: false, manual: false })
+            const live = new Float32Array(worn199)
+            W199.wearReset(w)
+            for (let i = 0; i < 5; i++) W199.wearFade(w, dt)
+            W199.wearComposite(live, worn199, run199, w.alpha, w.ghost)
+            const N199 = Math.sqrt(V199) | 0
+            const k = Math.round((0 + MESH_RANGE) / MESH_STEP) * N199 + Math.round((0 + MESH_RANGE) / MESH_STEP)
+            const midDark = live[k * 3] < worn199[k * 3] && w.ghost[k] > 0 && w.fading === true
+            for (let i = 0; i < Math.ceil(W199.WEAR_FADE_S / dt) + 2; i++) W199.wearFade(w, dt)
+            W199.wearComposite(live, worn199, run199, w.alpha, w.ghost)
+            let exact = w.fading === false
+            for (let i = 0; i < V199 * 3 && exact; i++) if (live[i] !== worn199[i]) exact = false
+            return midDark && exact
+        })())
+
+    // the killer law: seed 7's REAL bot line through the REAL sim under the
+    // REAL feed, composited per-vertex — and the same slate then takes a
+    // REAL grind pass along the plaza rail at the sim's own tick stride.
+    // The bot never grinds (its 1035-tick line is ollies and two landings —
+    // the honest 7 painted vertices), so the LINE half of "the park wears
+    // your line" rides the plaza rail: deck-thin band strictly darker along
+    // the whole pass, rim 2.4 m off byte-exact, and the wipe lands the whole
+    // grid back on worn inside the pinned window. runsat / runflip /
+    // runghost each turn this red.
+    {
+        const s199 = makeGame(7, 'run')
+        s199.phase = 'play'
+        const bot199 = makeBot()
+        const w199 = W199.makeWear()
+        let ticks199 = 0
+        while (s199.phase === 'play' && !s199.done && ticks199 < 8000) {
+            step(s199, botPad(stateOf(s199), bot199))
+            ticks199++
+            const fresh = s199.events.splice(0, s199.events.length)
+            W199.wearFromEvents(w199, fresh, { x: s199.x, z: s199.z, grind: !!s199.grind, manual: !!s199.manual })
+        }
+        const live199 = new Float32Array(worn199)
+        W199.wearComposite(live199, worn199, run199, w199.alpha, w199.ghost)
+        let botPainted = 0, darkOk = true, spanOk = true, untouchedOk = true
+        for (let v = 0; v < V199; v++) {
+            const w = W199.wearWeight(w199.alpha[v], w199.ghost[v])
+            for (let ch = 0; ch < 3; ch++) {
+                const i = v * 3 + ch
+                if (w > 0) {
+                    if (!(live199[i] < worn199[i])) darkOk = false
+                    if (!(live199[i] >= run199[i])) spanOk = false
+                } else if (live199[i] !== worn199[i]) untouchedOk = false
+            }
+            if (w199.alpha[v] > 0) botPainted++
+        }
+        // the grind pass: the plaza rail (ri 2 — slice 179/180's own test
+        // bed) walked at 0.2 m/tick, the sim's real stride, under the line
+        // laws' own anchors
+        const PLAZA199 = RAILS[2]
+        const len199 = Math.hypot(PLAZA199.bx - PLAZA199.ax, PLAZA199.bz - PLAZA199.az)
+        const at199 = (t) => railAt(PLAZA199, t)
+        const p0 = at199(0)
+        W199.wearFromEvents(w199, ['grind:start'], { x: p0.x, z: p0.z, grind: true, manual: false })
+        const steps199 = Math.ceil(len199 / 0.2)
+        for (let i = 1; i <= steps199; i++) {
+            const p = at199(Math.min(1, (i * 0.2) / len199))
+            W199.wearFromEvents(w199, [], { x: p.x, z: p.z, grind: true, manual: false })
+        }
+        const pEnd = at199(1)
+        W199.wearFromEvents(w199, ['grind:end'], { x: pEnd.x, z: pEnd.z, grind: false, manual: false })
+        W199.wearComposite(live199, worn199, run199, w199.alpha, w199.ghost)
+        // the band: the vertex under the rail at 20/50/80% rides strictly
+        // darker; the band is wide (>= 20 painted vertices past the bot's);
+        // the rim: 2.4 m off the rail's own line stays byte-exact
+        const N199b = Math.sqrt(V199) | 0
+        const cellAt199 = (x, z) => (Math.round((x + MESH_RANGE) / MESH_STEP) * N199b + Math.round((z + MESH_RANGE) / MESH_STEP)) * 3
+        const mid199 = at199(0.5)
+        const dirX = (PLAZA199.bx - PLAZA199.ax) / len199, dirZ = (PLAZA199.bz - PLAZA199.az) / len199
+        let bandOk = true
+        for (const t of [0.2, 0.5, 0.8]) {
+            const p = at199(t)
+            const i = cellAt199(p.x, p.z)
+            if (!(live199[i] < worn199[i] && live199[i + 1] < worn199[i + 1] && live199[i + 2] < worn199[i + 2])) bandOk = false
+        }
+        const rim199a = at199(0.5), rimOff = 2.4
+        const rimX = rim199a.x - dirZ * rimOff, rimZ = rim199a.z + dirX * rimOff
+        const ir = cellAt199(rimX, rimZ)
+        const rimOk = live199[ir] === worn199[ir] && live199[ir + 1] === worn199[ir + 1] && live199[ir + 2] === worn199[ir + 2]
+        let bandPainted = 0
+        for (let v = 0; v < V199; v++) if (w199.alpha[v] > 0) bandPainted++
+        // the wipe: the whole slate — bot's landings AND the grind pass —
+        // lands byte-exact back on the bake inside the pinned window
+        W199.wearReset(w199)
+        for (let i = 0; i < Math.ceil(W199.WEAR_FADE_S / dt) + 2; i++) W199.wearFade(w199, dt)
+        W199.wearComposite(live199, worn199, run199, w199.alpha, w199.ghost)
+        let wipedOk = w199.fading === false
+        for (let i = 0; i < V199 * 3 && wipedOk; i++) if (live199[i] !== worn199[i]) wipedOk = false
+        ok(`#3941 slice 199 the driven line wears into the concrete — seed 7's bot paints its honest ${botPainted} vertices (ollies + landings; it never grinds), the plaza-rail pass then paints ${bandPainted} under the line laws' own anchors; every painted vertex rides strictly darker than the bake and never through the run palette, every untouched vertex stays byte-exact, the rim 2.4 m off rides clean, and the wipe lands the whole grid back on worn inside the window`,
+            ticks199 >= 900 && (s199.done || s199.phase !== 'play') && botPainted >= 5
+            && darkOk && spanOk && untouchedOk && bandOk && rimOk && bandPainted >= 25 && wipedOk,
+            `ticks=${ticks199} bot=${botPainted} band=${bandPainted} dark=${darkOk} span=${spanOk} untouched=${untouchedOk} band=${bandOk} rim=${rimOk} wiped=${wipedOk}`)
+    }
+
+    // the art wire: the run palette is baked off the SAME groundWear sample
+    // (full pack, the cell's own stain — strictly darkening + cool, slice
+    // 197's own law at its extreme), the live buffer is the color attribute,
+    // and refreshRun is the blit (runcap lerps the composite toward itself —
+    // the wiring pin dies)
+    ok('#3941 slice 199 the art wire — buildPark bakes colRun off the same st at full pack, ships colLive (a copy of worn) as the color attribute, carries all four palettes on wearCols, and refreshRun composites through the law module\'s wearComposite (runcap severs the run palette from the blit)',
+        n199(artMut199, 'const colRun = new Float32Array((N + 1) * (N + 1) * 3)') === 1
+        && n199(artMut199, 'const colLive = new Float32Array(colWorn)') === 1
+        && n199(artMut199, 'concreteColor(x, z, y, c3, { pack: 1, stain: st.stain })') === 1
+        && n199(artMut199, 'colRun[p] = c3.r * dk * lt') === 1
+        && n199(artMut199, 'mesh.userData.wearCols = { worn: colWorn, clean: col, run: colRun, live: colLive }') === 1
+        && n199(artMut199, 'mesh.userData.refreshRun = (w) => {') === 1
+        && n199(artMut199, 'wearComposite(colLive, colWorn, colRun, w.alpha, w.ghost)') === 1)
+
+    // the cabinet wire: the A/B handles — `wear` swaps live ↔ clean (the
+    // slice-197 leg, re-blitting on the way back), `runwear` swaps live ↔
+    // worn (this slice's leg: the run's own scuffs off/on, the static bake
+    // held byte-identical)
+    ok('#3941 slice 199 the A/B knobs — index.jsx ships the wear knob over the live composite and the runwear knob beside it, both re-blitting from the current slate on the way back to live',
+        n199(cabRaw199, 'attr.array = on ? parkMesh.userData.wearCols.live : parkMesh.userData.wearCols.worn') === 1
+        && n199(cabRaw199, 'if (on) parkMesh.userData.refreshRun(wear)') === 2)
+
+    // solitude: the sim never hears the word — RUN_V and schema frozen
+    ok('#3941 slice 199 presentation by construction — sim.js never mentions the composite or its palettes (pins/schema/RUN_V frozen)',
+        RUN_V === 12
+        && !/wearComposite|wearWeight|refreshRun|colRun|colLive/.test(simRaw199))
 }
 
 if (MUT) {
