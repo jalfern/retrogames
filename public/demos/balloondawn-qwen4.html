@@ -174,15 +174,24 @@
       const ph = (14 + frnd() * 46) * (0.6 + py / fields.height);
       fc.save();
       fc.translate(px, py); fc.rotate((frnd() - 0.5) * 0.24);
-      fc.globalAlpha = 0.68;
+      fc.globalAlpha = 0.78;
       fc.fillStyle = fieldCols[(frnd() * fieldCols.length) | 0];
       fc.fillRect(-pw / 2, -ph / 2, pw, ph);
-      // stage 3: the low sun rims every plot's crest — a warm 1.5px line on the
+      // stage 6: a dark seam around every plot — the additive mist sheets lift
+      // the floor band uniformly, so a plot with no boundary reads as a pale
+      // slab floating in milk; the seam gives each parcel its edge against land
+      fc.globalAlpha = 0.5;
+      fc.strokeStyle = 'rgba(24,17,34,0.5)';
+      fc.lineWidth = 1;
+      fc.strokeRect(-pw / 2, -ph / 2, pw, ph);
+      // stage 3: the low sun rims every plot's crest — a warm line on the
       // up-slope edge so the patchwork reads THROUGH the valley mist instead of
       // dissolving into it (the wash was eating the plotwork whole)
-      fc.globalAlpha = 0.5;
+      // stage 6: 1.5px/0.5 -> 2px/0.6 — at 390x844 the thinner rim vanished
+      // under the fog stack; the heavier rim survives it
+      fc.globalAlpha = 0.6;
       fc.strokeStyle = 'rgba(255,186,130,0.55)';
-      fc.lineWidth = 1.5;
+      fc.lineWidth = 2;
       fc.beginPath(); fc.moveTo(-pw / 2, -ph / 2); fc.lineTo(pw / 2, -ph / 2); fc.stroke();
       fc.restore();
     }
@@ -201,19 +210,27 @@
     // shadow bank so water has an edge against land, a sky-reflecting cool core
     // (water mirrors the dawn sky, not the ground), and a thin warm sheen thread
     // the sun column's glitter can ride — three strokes, one water language.
-    fc.lineWidth = Math.max(12, H * 0.028);
-    fc.strokeStyle = 'rgba(50,38,64,0.62)'; fc.stroke();
+    // stage 6: the bank widens and darkens (0.62 -> 0.8) and the core drops a
+    // step — under the additive sheets the old pair clipped to a white
+    // glow-stick; water keeps a dark edge and a sky-cool core instead
+    fc.lineWidth = Math.max(14, H * 0.034);
+    fc.strokeStyle = 'rgba(44,32,58,0.8)'; fc.stroke();
     fc.lineWidth = Math.max(6, H * 0.014);
-    fc.strokeStyle = '#a1849f'; fc.stroke();
+    fc.strokeStyle = '#93779a'; fc.stroke();
     fc.lineWidth = Math.max(2.5, H * 0.006);
-    fc.strokeStyle = 'rgba(255,190,140,0.45)'; fc.stroke();
+    fc.strokeStyle = 'rgba(255,190,140,0.35)'; fc.stroke();
     // trees: clustered blobs along the river and field seams
     const trnd = mulberry32(31337);
     for (let i = 0; i < 90; i++) {
       const tx = trnd() * spanW;
-      const ty = trnd() < 0.55
-        ? riverPts[clamp(Math.round(tx / 24), 0, riverPts.length - 1)][1] + (trnd() - 0.5) * 26
-        : trnd() * fields.height;
+      // stage 6: every third cluster sits in the near band (bottom 34%) — the
+      // phone-portrait bottom quarter had only the river for shape; near
+      // clusters (bigger by the ty scale below) give the floor dark anchors
+      const ty = i % 3 === 0
+        ? fields.height * (0.66 + trnd() * 0.34)
+        : (trnd() < 0.55
+          ? riverPts[clamp(Math.round(tx / 24), 0, riverPts.length - 1)][1] + (trnd() - 0.5) * 26
+          : trnd() * fields.height);
       const tr = (3 + trnd() * 7) * (0.7 + ty / fields.height * 0.8);
       fc.fillStyle = trnd() < 0.5 ? '#241c33' : '#2c2138';
       fc.beginPath();
@@ -227,6 +244,22 @@
       const hx = trnd() * spanW, hy = trnd() * fields.height;
       fc.fillStyle = trnd() < 0.5 ? 'rgba(90,70,95,0.20)' : 'rgba(30,22,42,0.25)';
       fc.fillRect(hx, hy, 2 + trnd() * 3, 1 + trnd() * 2);
+    }
+    // stage 6: the near band gets its own density pass — darker dots and short
+    // plot-seam strokes in the bottom 40%. The mist sheets lift the floor to
+    // milk; 0.20-alpha texture cannot survive that lift, 0.4+ can
+    const srnd = mulberry32(424242);
+    for (let i = 0; i < 520; i++) {
+      const hx = srnd() * spanW, hy = fields.height * (0.6 + srnd() * 0.4);
+      fc.fillStyle = srnd() < 0.5 ? 'rgba(58,44,72,0.38)' : 'rgba(20,14,30,0.45)';
+      fc.fillRect(hx, hy, 2 + srnd() * 4, 1 + srnd() * 2);
+    }
+    for (let i = 0; i < 26; i++) {
+      const hx = srnd() * spanW, hy = fields.height * (0.62 + srnd() * 0.36);
+      const hl = 18 + srnd() * 46;
+      fc.strokeStyle = 'rgba(24,17,34,0.42)';
+      fc.lineWidth = 1;
+      fc.beginPath(); fc.moveTo(hx, hy); fc.lineTo(hx + hl, hy + (srnd() - 0.5) * 8); fc.stroke();
     }
     // barn + silo (a landmark for scale, lower-left of scene)
     const bx = spanW * 0.16, by = fields.height * 0.50;
@@ -939,13 +972,17 @@
     // cool shaded mist pools across the valley; the warm sheet rides additive
     // so the mist glows wherever the dawn pool lands — no clipped column seam
     const mistY = fpy + fields.height * 0.10;
-    drawFog(t, 3, mistY + H * 0.06, 1.25, 0.85, 0.26);
+    // stage 6: 0.26 -> 0.20 — the cool sheet plus the additive one plus the
+    // foreground wisp stacked three milky layers over the floor band; the
+    // stage-6 density pass needs the stack thinner to read through
+    drawFog(t, 3, mistY + H * 0.06, 1.25, 0.85, 0.20);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // stage 3: 0.45 -> 0.30 — at 0.45 the additive sheet clipped the river core
     // to white along its whole length; 0.30 keeps the pool glowing without
     // blowing the valley floor out
-    drawFog(t, 2, mistY, 1.1, 0.85, 0.30);
+    // stage 6: 0.30 -> 0.24 — same stack reason as the cool sheet
+    drawFog(t, 2, mistY, 1.1, 0.85, 0.24);
     ctx.restore();
     // dawn pool: a warm radial settled on the valley floor under the sun
     ctx.save();
@@ -987,7 +1024,10 @@
     }
 
     // foreground fog wisps over the fields (balloons sink into them)
-    drawFog(t, 0, H * 0.9 - state.camY * 0.9, 0.85, 0.9, 0.28);
+    // stage 6: 0.85/0.28 -> 0.7/0.18 — this wisp sits exactly on the phone
+    // bottom quarter; thinner and lighter keeps the sink cue without milking
+    // the parcels beneath it
+    drawFog(t, 0, H * 0.9 - state.camY * 0.9, 0.7, 0.9, 0.18);
 
     // embers (near layer, additive)
     ctx.save();
