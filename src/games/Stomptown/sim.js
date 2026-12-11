@@ -555,10 +555,13 @@ export function step(gs, pad) {
     }
 
     // ---- civilians ----
+    // Panic runs AWAY from the threat (#6336): within earshot the crowd flees
+    // the monster — away, not into its mouth. The boulevard-edge clamp below
+    // corners the fleeing, so a meal is a chase and a catch, never a gift.
     for (const c of gs.civilians) {
         if (c.corpse) continue
         c.wob += 1 / 60
-        const dir = Math.sign(p.x - c.x) || 1
+        const dir = Math.sign(c.x - p.x) || 1
         c.vx = Math.abs(p.x - c.x) < 420 ? dir * 55 / 60 : Math.sin(c.wob * 0.7) * 22 / 60
         c.x += c.vx
         c.x = Math.max(50, Math.min(gs.cityLen - 50, c.x))
