@@ -137,6 +137,16 @@ back but editing the URL, and the just-finished seed was display-only. Now:
   join runs the script itself, no commands added; `sonarcheck` pins the
   aim and a `attractJoin:false` mutant dies).
 
+## Diver fidelity (#6148)
+- The diver used to be a static blob regardless of which way he swam. He now
+  faces the direction of his last successful stroke and kicks on the move
+  cadence (fins cycle power/recovery/glide for 8 ticks after each stroke, then
+  settle into an idle breath-bob). Facing and kick phase are closure vars
+  (`face`, `moveT`) written by `movePlayer` and reset in `loadDepth` — never
+  sim state, so `stateHash`/replays/sonarcheck are untouched. Paint stays in
+  the existing rect+arc vocabulary at the same α bands (glow 0.16), so the
+  `sonarcheck` α-window checks keep passing.
+
 ## Remaining polish candidates (#2383 follow-ups)
 - Attract could also surface the SHAPE cue in copy (a cycling line about the
   chevron), if the heat cue gets adopted widely.

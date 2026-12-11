@@ -89,6 +89,10 @@ const SonarGame = () => {
         let toast = 0
         let runScore = 0, livesCarry = CFG.lives
         const held = []
+        // #6148 render-only facing/kick — the diver's self-knowledge from the last
+        // successful stroke. Never sim state: paint reads these, playerMove writes.
+        let face = 1        // 1 right, -1 left (mirror the sprite)
+        let moveT = -99     // gs.tick of the last landing move (drives the kick)
         // #2601 item 5: read the ?seed= pin ONCE at mount (startPlay used to
         // re-read the query on every start — the #1473 pin held forever with no
         // escape but editing the URL). U pulls it; see onDown.
@@ -132,6 +136,8 @@ const SonarGame = () => {
                 byTick = indexCmds(cmds)
             } else byTick = null
             held.length = 0
+            // #6148: fresh cave, fresh stroke — diver faces right and glides.
+            face = 1; moveT = -99
         }
         loadDepth(1, true)
 
@@ -174,6 +180,13 @@ const SonarGame = () => {
         const movePlayer = (dir) => {
             const before = gs.events.length
             const okd = playerMove(gs, dir)
+            if (okd) {
+                // #6148: remember the last landing stroke so paint can face the
+                // diver the way it swam and ride the kick to this cadence.
+                moveT = gs.tick
+                if (dir === 'ArrowLeft') face = -1
+                else if (dir === 'ArrowRight') face = 1
+            }
             handleEvents(gs.events.slice(before))
             return okd
         }
@@ -453,14 +466,44 @@ const SonarGame = () => {
             }
             // the diver — you always know your own lungs
             const pxp = cx(gs.player.c) * TS, pyp = cy(gs.player.c) * TS
+            // #6148: own-light halo, α band untouched (0.16) so sonarcheck's
+            // grain/ghost/bright floors still read the same behind the sprite.
             ctx.fillStyle = 'rgba(120,220,255,0.16)'
             ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, TS, 0, Math.PI * 2); ctx.fill()
-            ctx.fillStyle = '#1f7fa8'; ctx.fillRect(pxp + 4, pyp + 6, 9, 6)
-            ctx.fillStyle = '#ffd9a0'; ctx.fillRect(pxp + 6, pyp + 3, 5, 4)
-            ctx.fillStyle = '#ffdd55'; ctx.fillRect(pxp + 5, pyp + 4, 2, 2)
-            const kick = Math.floor(t / 2) % 2
+            // #6148: facing + kick are RENDER-ONLY (face/moveT written in
+            // movePlayer, reset in loadDepth). A landing stroke kicks the fins
+            // for a few ticks, then the diver glides; idle adds a slow 1px
+            // breath-bob. Mirrored around the tile centre when swimming left.
+            const since = Math.max(0, t - moveT)
+            const kicking = since < 8
+            const stroke = Math.floor(since / 2) % 2          // 0/1 fin sweep phase
+            const bob = kicking ? 0 : Math.floor(t / 40) % 2  // idle breath (slow)
+            ctx.save()
+            ctx.translate(0, bob)
+            if (face < 0) { ctx.translate(pxp + 8, 0); ctx.scale(-1, 1); ctx.translate(-(pxp + 8), 0) }
+            // air tank on the back (upper-left when facing right) + cap + strap
+            ctx.fillStyle = '#0e4a66'; ctx.fillRect(pxp + 2, pyp + 4, 3, 6)
+            ctx.fillStyle = '#0a3a50'; ctx.fillRect(pxp + 2, pyp + 3, 3, 1)
+            ctx.fillStyle = '#0e4a66'; ctx.fillRect(pxp + 5, pyp + 7, 1, 3)
+            // suit torso + underside shade + leading arm
+            ctx.fillStyle = '#1f7fa8'; ctx.fillRect(pxp + 4, pyp + 7, 7, 4)
+            ctx.fillStyle = '#155f80'; ctx.fillRect(pxp + 4, pyp + 10, 7, 1)
+            ctx.fillStyle = '#1f7fa8'; ctx.fillRect(pxp + 10, pyp + 9, 3, 2)
+            // helmet (skin) + dark mask + glint + forehead lamp
+            ctx.fillStyle = '#ffd9a0'; ctx.beginPath(); ctx.arc(pxp + 10, pyp + 6, 3, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = '#0b2e44'; ctx.fillRect(pxp + 10, pyp + 5, 3, 3)
+            ctx.fillStyle = '#bff4ff'; ctx.fillRect(pxp + 11, pyp + 5, 1, 1)
+            ctx.fillStyle = '#ffdd55'; ctx.fillRect(pxp + 10, pyp + 2, 2, 2)
+            // fins trail behind (lower-left), sweeping together on the stroke
             ctx.fillStyle = '#155f80'
-            ctx.fillRect(pxp + 2, pyp + 8 + kick, 3, 2); ctx.fillRect(pxp + 2, pyp + 10 - kick, 3, 2)
+            if (kicking && stroke === 0) {          // power stroke: fins swept down/back
+                ctx.fillRect(pxp + 1, pyp + 10, 4, 2); ctx.fillRect(pxp + 2, pyp + 12, 3, 2)
+            } else if (kicking) {                   // recovery: fins lifted apart
+                ctx.fillRect(pxp + 1, pyp + 8, 4, 2); ctx.fillRect(pxp + 1, pyp + 13, 4, 1)
+            } else {                                // glide: fins trailing, together
+                ctx.fillRect(pxp + 1, pyp + 11, 4, 2); ctx.fillRect(pxp + 2, pyp + 13, 3, 1)
+            }
+            ctx.restore()
         }
 
         const hud = hudRef.current

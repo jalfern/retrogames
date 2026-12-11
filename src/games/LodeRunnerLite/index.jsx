@@ -857,13 +857,19 @@ const LodeRunnerLiteGame = () => {
                     reports it) and the exit flag duplicates on-canvas state (the
                     ladder is visible; unlocking it toasts). The remaining
                     vault/gold/lives center in a pill-width-reserved column
-                    (GrindCity's pr…sm:pr-0 shape). */}
-                <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs max-sm:pr-[8rem]">
+                    (GrindCity's pr…sm:pr-0 shape). #6205 e″ pass: the same
+                    collision survives at 640-727px — from sm: up the strip
+                    centers on the FULL width and its right edge reaches the
+                    docked pill (HIDDEN LADDER cut mid-word, rule 6 text-over-
+                    text). So the breakpoint moves sm → md: below 768px the
+                    compression applies; at ≥md the centered strip clears the
+                    pill with ~20px to spare. */}
+                <div className="absolute top-20 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs max-md:pr-[8rem]">
                     <span ref={setHud('vault')} className="border border-orange-300/60 text-orange-200 px-2 py-0.5 rounded bg-black/40">VAULT 1/3</span>
                     <span ref={setHud('gold')} className="text-yellow-300">GOLD 0/5</span>
                     <span ref={setHud('lives')} className="text-red-300/90">LIVES 3</span>
-                    <span ref={setHud('score')} className="hidden sm:inline text-amber-200">SCORE 0</span>
-                    <span ref={setHud('exit')} className="hidden sm:inline text-emerald-300/90">HIDDEN LADDER</span>
+                    <span ref={setHud('score')} className="hidden md:inline text-amber-200">SCORE 0</span>
+                    <span ref={setHud('exit')} className="hidden md:inline text-emerald-300/90">HIDDEN LADDER</span>
                 </div>
                 {/* #5435: top-1/4 drops under the 80-118px HUD band on short
                     viewports (landscape phones: 25% of 375-471px < 118). The

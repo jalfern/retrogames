@@ -704,6 +704,18 @@
     <div class="meta"><span>CANVAS 2D · SIX BAUBLES · SYNTH CHIMES</span><span>2026-12-10</span></div>
   </a>
 
+  <a class="card" id="balloondawn-inkling" style="margin-top:18px">
+    <div class="row">
+      <span class="name">BALLOON DAWN <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Hot-air balloons rising slowly out of a valley at sunrise — first light over layered
+      silhouette ridges, haze drifting through the notch, a winding river catching the sun, soft paper
+      grain over everything. Tap to flare the burner and kick the hero balloon up; hold for a sustained
+      burn; M mutes the synthesized wind and burner. Portrait phone first.</p>
+    <div class="meta"><span>CANVAS 2D · SUNRISE VALLEY · TAP / HOLD BURNS</span><span>2026-12-10</span></div>
+  </a>
+
   <a class="card" id="snowviaduct-inkling" style="margin-top:18px">
     <div class="row">
       <span class="name">SNOW VIADUCT <span class="mchip m-inkling" title="Inkling-2-Mini-oQ4e-mtp · via opencode">INKLING</span></span>
@@ -727,6 +739,7 @@
       drag to stir the ink and slide the bottle; M mutes the synthesized plip and hush. Portrait
       phone first.</p>
     <div class="meta"><span>CANVAS 2D · DYE SIM · TAP TO DROP · DRAG TO STIR</span><span>2026-12-11</span></div>
+  </a>
   </a>
 
   <a class="card" id="inkwater-qwen4" style="margin-top:18px">
@@ -804,6 +817,8 @@
   document.getElementById('snowviaduct-inkling').href = base + 'snowviaduct-inkling.html'
   document.getElementById('inkwater-inkling').href = base + 'inkwater-inkling.html'
   document.getElementById('inkwater-qwen4').href = base + 'inkwater-qwen4.html'
+  document.getElementById('balloondawn-inkling').href = base + 'balloondawn-inkling.html'
+
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -864,6 +879,7 @@ window.DEMO_INDEX = { demos: [
   { el: 'inkwater-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [6170], span: '~2 h', assist: 'solo' },
   // model trial round 4 — INK IN WATER (#6174): qwen4, the same brief Inkling built on #6170
   { el: 'inkwater-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [6174], span: '~7 h', assist: 'solo' },
+  { el: 'balloondawn-inkling', builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' }, issues: [6169], span: '~1 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>
