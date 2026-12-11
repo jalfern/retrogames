@@ -260,8 +260,22 @@ export default function SkyhookSalvageGame() {
         const vaporGeo = new THREE.BufferGeometry()
         vaporGeo.setAttribute('position', new THREE.BufferAttribute(vaporPos, 3))
         vaporGeo.setAttribute('color', new THREE.BufferAttribute(vaporCol, 3))
+        // soft round wisp — a runtime radial gradient, so the points read as
+        // vapor and not as squares (no assets, same law as the sea textures)
+        const vaporTex = (() => {
+            const cv = document.createElement('canvas')
+            cv.width = cv.height = 64
+            const g2 = cv.getContext('2d')
+            const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 30)
+            grad.addColorStop(0, 'rgba(255,255,255,1)')
+            grad.addColorStop(1, 'rgba(255,255,255,0)')
+            g2.fillStyle = grad
+            g2.fillRect(0, 0, 64, 64)
+            return new THREE.CanvasTexture(cv)
+        })()
         const vaporMat = new THREE.PointsMaterial({
-            color: 0xcfe0ea, size: 1.7, transparent: true, opacity: 0.4,
+            color: 0xcfe0ea, size: 2.4, transparent: true, opacity: 0.5,
+            map: vaporTex,
             depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending,
             vertexColors: true,
         })
@@ -663,9 +677,9 @@ export default function SkyhookSalvageGame() {
                     vaporPos[i * 3] = tmpVP.x
                     vaporPos[i * 3 + 1] = tmpVP.y
                     vaporPos[i * 3 + 2] = tmpVP.z
-                    vaporVel[i * 3] = wNow.x * (0.7 + vaporRng() * 0.5) + (vaporRng() - 0.5) * 2
-                    vaporVel[i * 3 + 1] = 1.5 + vaporRng() * 2
-                    vaporVel[i * 3 + 2] = wNow.z * (0.7 + vaporRng() * 0.5) + (vaporRng() - 0.5) * 2
+                    vaporVel[i * 3] = wNow.x * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
+                    vaporVel[i * 3 + 1] = 2 + vaporRng() * 3
+                    vaporVel[i * 3 + 2] = wNow.z * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
                     vaporLife[i] = 0.8 + vaporRng() * 0.5
                     vaporCol[i * 3] = 1; vaporCol[i * 3 + 1] = 1; vaporCol[i * 3 + 2] = 1
                 }

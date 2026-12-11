@@ -190,6 +190,50 @@ per-rig board anywhere else; the tier beacon colours cap at four (tier 5+ keeps 
 wind push still has no visual on the ship itself, and distant cells still don't dim the moon
 (slice-4 gaps that remain).
 
+## The ship feels the wind (slice 6)
+
+The push law from slice 4 was invisible on the ship itself — the hull drifted and showed
+nothing. Slice 6 makes the ship feel it, **presentation-only**: the sim's push loop stays
+verbatim (bit-identical accumulation, the hash never moves) and everything new reads a pure
+mirror of it.
+
+- **`windAt(g, x, z)` — the law as a named function** (`sim.js`): an exact mirror of the
+  tickSim push — winch gate, per-cell linear falloff, storm scaling, multi-cell vector sum —
+  no mutation, no rng. The renderer, the rain and the checks all read the SAME law. The
+  hand-copied text differs from the sim's push line on purpose so the mutant anchors stay
+  unique; the differential pin is what proves the mirror.
+- **Crab and heel**: `windAt` at the hull, renderer-eased (~1 s, `windEase`) so gusts build
+  and fade. The nose weathervanes upwind (≤ 0.09 rad) and the hull heels downwind (≤ 0.13
+  rad), added to the turn bank; the slung hook's idle sway gains its downwind component, so
+  the rope reads the air at the work cam too. Drawn pose stays a function of logical state
+  plus presentation easing — the same category as the prop spin.
+- **The rain shear obeys the law**: every streak inside a system shears toward `windAt` at
+  ITS OWN position (slice 4 sampled a random cell bearing instead) — streams hardest at the
+  core, dies at the edge, and DP stills it while the winch works, exactly like the hull.
+- **Vapor strips off the envelope**: above `VAPOR_PUSH_MIN` (2 m/s) of hull push, pale wisps
+  tear off the windward side — spawned on the ellipsoid surface facing into the wind
+  (6.2 × 22, ship-local, through `matrixWorld`), streaming downwind in world space. Additive
+  point pool (`VAPOR_MAX` 220, `vaporRng` — presentation-only), ~1 s lives, each wisp fading
+  over its last 0.4 s through the additive color.
+- **The air howls**: AudioController's wind-rush bed (#3300 — the same opt-in law Skyward
+  rides). `startLoopWind` at run start, `setLoopWind` per frame from the push at the hull —
+  gain and cutoff open together — zero outside a cell: fair weather is silent, a gale is
+  audible with eyes closed. Stopped at the over-card and at teardown, like the engine and
+  storm beds.
+- **The harness**: `skyhookcheck` §10 pins the law — zero-outside, edge-zero, core, half-
+  radius and 90 % falloff, multi-cell vector sum, storm scaling, the DP and done gates,
+  purity across 50 reads, and a one-tick **differential mirror** (same seed, wind vs wind=0:
+  the position delta IS `windAt·dt`). The mirror tolerance is 1e-4 m, not exact, because the
+  sim eases speed, integrates cruise and ramps the storm before the push reads the moved
+  position (~2.5e-5 m of legitimate drift); exactness lives in the hand-copied-law pin (1e-12).
+  Two mutants join the suite — `windat-fade` (falloff desyncs) and `windat-gate` (the winch
+  gate dies) — and the slice-4 `wind` mutant now also goes red through the differential pin.
+  DEV hooks: `__skyhookTest.wind()` (the live vector at the hull) and `.warpCell(i)` (park at
+  a cell's core — max push, everything fires at once), plus a DebugKit wind-push readout.
+
+**Honest gaps (slice 6):** the contract read still lives on the carry HUD only (no per-rig
+board); the tier beacon colours still cap at four; distant cells still don't dim the moon.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
