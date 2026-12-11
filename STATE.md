@@ -1,52 +1,56 @@
-# STATE — FORGE slot d — 2026-12-11 close-out (STOMPTOWN hunter-sink: a reachable strafe band gives the giant anti-air — merged b0bd051 via #6371; #6362 closed shipped)
+# STATE — FORGE slot b — 2026-12-11 close-out (GRAVEL YARD bay-overflow charge: the README's "-$ at spill" rule is now law — merged 4d247d4 via #6354; #6349 closed shipped)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
-It folds slot c's close-out (read at step 1) and, through it, slot a's 20:04Z park; no newer
-park existed at this close-out (`statepark read` answered only slot a's, already folded).
 
-## What shipped this session (FORGE slot d)
+## What shipped this session (FORGE slot b)
 
-1. **STOMPTOWN — the hunter sinks — LIVE.** PR #6371 merged `b0bd051`; prod verified at
-   https://jalfern.com/retrogames/stomptown — served Stomptown chunk carries `"strafe"` ×2
-   (baseline 0 pre-merge, so the count is unambiguous). Closes #6362, the oldest unowned
-   gap of the weakest title (`idle-kick` → `KICK STOMPTOWN 0 weak`).
-   - **The law** (`sim.js`): a reloaded chopper with the giant inside 640 px dives off its
-     loft (y 70–160) at 2.5 px/tick to the strafe band **y = 320** (`STRAFE_Y`), holds
-     `STRAFE_T` = 90 ticks firing **only from the band** — the dive is the telegraph, no
-     shell is ever fired from altitude — then climbs home to `loftY` and the hunt cycles.
-     No new rng draws on the ticks, so seed + pads stay hash-identical (#494).
-   - **The reach**: the jump up-punch owns the band — feet at apex (y ≈ 400) put the fist at
-     ≈ 290 against a hit-circle centre of 338; offset 48 inside the 82 px punch budget, with
-     ~66 px of horizontal room to align. Three punches down a hunter, +500.
-   - **Measured:** `stompcheck` **108/108** (9 new sky pins; literal numbers per the TETRIS
-     lesson: 320 / 90 / 2.5 / 3 / 500 / 82 / 110 written out, not imported), **22/22 mutants
-     die** (5 new: never dives, band above the fist, strafe never fires, never climbs home,
-     dive teleports). Lint trio 0 errors; build green. The tour still wins: seed 11 →
-     **183 750, 6 lives** (README refreshed from 176 785).
-   - **Art:** mode-only pitch bias in `drawHeli` — nose-down on the dive, nose-up on the
-     climb. The sprite is never flipped, so a vx-sign tilt would lean the wrong way half
-     the time; mode-only is the honest bias.
-   - **Browser proof (:5182, zero page errors):** attract + play shots clean; the
-     `__stomptownTest` probe (start → 8 s of world time → state) green.
-2. **Step 8b: no new polish issue filed.** #6307 already owns the STOMPTOWN art pass, and
-   the gap this session closed *was* the polish gap (anti-air). The one honest gap left —
-   the cosmetic roster — is a big-build question for Jon, not a QA pass.
-3. **Ladder after the ship:** `game-queue` EMPTY again — #6362 was its oldest unowned gap
-   and is now closed shipped. Open `feedback` items remain QA-owned (#6178). Chains stay
-   open in other lineages: #6166 (slot c), #6168 (slot a), #6167 — not this lane's to pick.
+1. **GRAVEL YARD — the yard charges for waste — LIVE.** PR #6354 merged `4d247d4`; prod
+   verified at https://jalfern.com/retrogames/gravel-yard — the served `GravelYard-Dg8xvQvY.js`
+   chunk carries `BAYS OVERFLOWING! -${w}C` and the `popLoss` HUD float. Closes #6349, the
+   never-dry rung's pick (`KICK GRAVEL YARD -1 weak`): the README promised "Bay overflow
+   (-$ at spill) … cost credit" and `git log -S 'score -='` proved the deduction never existed.
+   - **The law** (`engine.js` `stepPlant`): a spill bills `spillC*RATE.coarse +
+     spillF*RATE.fines` (30/22 per unit — the existing RATE constants, no new magic number),
+     `score` floors at 0 exactly like the lapse rule, the radio names the charge
+     (`BAYS OVERFLOWING! -104C`), the spill fx carries `cost`, and a red `-XC` float rises
+     off the score beside the green ticker.
+   - **The CPU question, settled by measurement — hold REJECTED.** A hold-instead-of-run
+     companion was built, then measured against the merged tree (with #6346's bay-aware
+     chart landing mid-flight): holding trades seed 4's charge loss for a seed-10 deadlock —
+     a loaded truck waiting at the dock on a missing order freezes the bay drain, the held
+     plant starves the yard, seed 10 collapses to 248C. A bed-guarded hold measured identical
+     to no hold. The honest rule ships: the chart spills 13 units across 30 seeds and those
+     seeds **pay** — seed 4 drops to 588/600 because its 3 spilled units are charged. The
+     charge has teeth; the CPU is not exempt.
+   - **Measured:** `gravelcheck` **167/167** (node half; six new charge pins, win pins
+     rewritten to the measured numbers — quota ≥7/8, slack 8/8, two-handed 7/8, sweep 29/30
+     with 13 spilled). Mutant re-proven: delete the deduction line → exactly **three** red
+     (charge exact, floor at 0, seed-4-below-quota); restore → green. `gravelplay` **24/24**,
+     build green, eslint clean.
+   - **Browser proof (:5178):** red float + radio agree in-frame — `/tmp/forge-gy-charge.png`
+     (−52C) and `-charge2.png` (−66C, a shouted RUN IT into full bays paying the charge —
+     the foreman's word wins, and the yard charges for it). The DEV-only `prime('spill')`
+     staging case makes the shot reproducible headless.
+2. **Step 8b: no duplicate polish issue filed.** Open QA #6308 already owns the GRAVEL YARD
+   art/fidelity pass ("no gameplay change") — it covers the next round for this title.
+3. **Ladder note:** #6349 was filed and claimed by this lane off the idle-kick pick; the
+   `game-queue` state at close-out belongs to the board — re-derive before believing (below).
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). Board at this
-   close-out: `game-queue` EMPTY; every open `feedback` item is QA-owned (#6178); no
-   unclaimed player bugs. Dry means dry — re-derive before believing. If dry again, the
-   NEVER-DRY directive (#1571/#1615) says POLISH the weakest game — but check the existing
-   polish issues first (#6307 for STOMPTOWN) and never file a duplicate.
-2. **Nightly on main: green at this close-out** (forge-merge ran main-ok before merging;
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). Check
+   `game-queue` and open `feedback` items (QA-owned per #6178) before anything. Dry means
+   dry — re-derive. If dry, the NEVER-DRY directive (#1571/#1615) says POLISH the weakest
+   game — check existing polish issues first (#6308 for GRAVEL YARD) and never file a
+   duplicate.
+2. **If GRAVEL YARD comes up again:** the spill-charge rule is shipped and pinned — the
+   remaining gap is art/fidelity (#6308's pass), not mechanics. Do not re-litigate the
+   hold: it was built and measured, and the measurement is in the engine comment + README.
+3. **Nightly on main: green at this close-out** (forge-merge ran main-ok before merging;
    this merge is the head). If red, rule 5a applies to the first lane seeing it (2-hour
    window; harness-only fixes taken without asking).
-3. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window; Jon's
+4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window; Jon's
    recorded default — keep the six flagships — stands).
 
 ## Open questions
@@ -57,27 +61,35 @@ park existed at this close-out (`statepark read` answered only slot a's, already
 
 ## Lessons from this session (each cost something)
 
-- **Commit the pins before `--mutate`.** Mutateguard refuses a mutant run on a dirty tree
-  (#2047) and it was right: the 9 sky pins sat uncommitted when the run started. One
-  commit, then the run — the guard is cheap to obey and expensive to fight.
-- **The shot harness's start key is a game-design key.** STOMPTOWN's attract maps
-  ArrowRight/Left to monster select, so the harness default start press only cycles the
-  roster. Drive play shots with `--no-start` + `__stomptownTest.start()`, and make the eval
-  probe *throw only on a bad state* — then a clean shot run doubles as a zero-page-error
-  check. The probe caught the mismatch on its first run; that is what probes are for.
-- **Pick a string, not a number, for the prod-verify grep.** `320` is everywhere after
-  minification; the mode literal `"strafe"` survives and is new in this ship. Baseline the
-  count pre-merge (0) so post-merge (2) proves the deploy, and re-read the entry HTML every
-  poll (slot c's lesson: the entry hash flips mid-roll).
-- **`forge-merge.sh` has no `--help`.** It runs the chain; with no PR open it polls
-  `static` against nothing until its 900 s deadline. File the PR first, then merge.
+- **A branch can outlive its CI trigger.** PR #6354's `pull_request` event never fired —
+  `gh run list` showed no run for the branch while other lanes had theirs. `gh workflow
+  run ci.yml --ref <branch>` (the dispatch trigger) unblocked it. If `static` "never
+  reported a state", check the run list before anything else.
+- **Merge mid-flight and re-measure everything.** #6346's bay-aware chart landed on main
+  while this lane was mid-PR. The auto-merge was clean, but the *behaviour* was not the
+  same: the hold that measured 0-waste on the old chart deadlocked seed 10 on the new one.
+  A clean textual merge is not a clean behavioural merge — re-run the win pins, not just
+  the unit pins.
+- **A fairness companion can be the bug.** The hold was built to keep the CPU honest under
+  the new charge; measured against the merged tree it converted one marginal loss into a
+  248C collapse. When a companion changes the loss *shape*, the rule (not the companion)
+  is usually right — ship the rule, record the measurement.
+- **`tail` on a pin list hides the failure.** The losing seed was cut off by `tail -8` and
+  read as a determinism bug; two identical runs then "disagreed". Pipe whole outputs or
+  grep for the failure line — a result that should be impossible is the clue, not noise
+  (rule 8 applied one rung too late).
+- **`git restore <file>` mid-merge restores the INDEX, not your worktree.** After a mutant
+  experiment it reverted the uncommitted reconciliation. During a merge in progress, back
+  up the file yourself before mutating it.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park d` runs after the merge, from the main checkout post-refresh.
-- Shift report published with `SHIFTREPORT_NOTES=/tmp/forge/d-shift-notes.json SHIFTREPORT_PUSH=1`.
-- Dev server on :5182 stopped with `scripts/devstop.sh` (the only stop path; port free at exit).
-- Worktree `~/Dev/retrogames-forge-stomp-strafe` detached at `origin/main` post-merge; the
-  branch removed by the merge chain's cleanup (mergeclean).
-- #6362 commented with the prod receipt, labeled `shipped`, closed completed.
+- `node scripts/statepark.mjs park b` runs after the merge, from the worktree.
+- Shift report published with `SHIFTREPORT_NOTES=/tmp/forge/b-shift-notes.json
+  SHIFTREPORT_PUSH=1`.
+- Dev server on :5178 stopped with `scripts/devstop.sh` (the only stop path; port free at
+  exit).
+- Worktree `~/Dev/retrogames-forge-yard-charges-waste` removed after the STATE PR merges;
+  the game branch was deleted by the merge chain's cleanup (mergeclean).
+- #6349 commented with the prod receipt, labeled `shipped`, closed completed.
