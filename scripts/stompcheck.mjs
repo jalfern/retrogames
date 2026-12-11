@@ -89,6 +89,24 @@ const sideOf = (gs, b, side) => {
     r.check('npm run stompcheck is wired', /"stompcheck":\s*"node scripts\/stompcheck\.mjs"/.test(readFileSync(PKG, 'utf8')))
 }
 
+// --------------------------------------------- facade texture, ART.md §3 ----
+// #6307 ranked item 2: the masonry on the closest facades was dark-on-dark
+// (0.32 black mortar, 0.05 specks) and vanished at scale 1. The texture must
+// carry light strokes to read on the near-black facade — and still keep its
+// dark shadow courses, so it stays a bevel and not a white grid.
+{
+    const m = readFileSync(path.join(GAME, 'art.js'), 'utf8').match(/function masonry\([\s\S]*?\n\}/)
+    const alphas = (re) => (m ? [...m[0].matchAll(re)].map((g) => parseFloat(g[1])) : [])
+    const dark = alphas(/rgba\(0,0,0,([0-9.]+)\)/g)
+    const light = alphas(/rgba\(255,255,255,([0-9.]+)\)/g)
+    r.check('facade masonry carries light strokes readable at scale 1 (>= 0.07 alpha)',
+        m !== null && Math.max(0, ...light) >= 0.07,
+        m ? `light alphas: ${light.join(', ')}` : 'masonry() not found in art.js')
+    r.check('masonry keeps dark shadow courses (bevel, not a white grid)',
+        m !== null && Math.max(0, ...dark) >= 0.25,
+        m ? `dark alphas: ${dark.join(', ')}` : 'masonry() not found in art.js')
+}
+
 // ---------------------------------------------------------- attract copy ----
 {
     r.check('attract lines stay short (<= 44 chars)', MESSAGES.every((m) => m.length <= 44), `longest=${Math.max(...MESSAGES.map((m) => m.length))}`)
