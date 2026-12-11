@@ -199,10 +199,56 @@ FLEE_D (6/hex) dominates the terrain terms and the construction is
 fiddly. The law is CPU-only; a human player's self-preservation stays in
 their own hands.
 
+### Rung 7 — the grudge (per-unit memory)
+
+Rung 5's blood is *spatial* memory — the side that bled remembers where
+it fell. Rung 6 made the wounded fall back. Both left the other half of
+the honest gap open: the brain knew its side had died, but not **who did
+it**. The grudge is that half — per-unit memory. A side that lost a unit
+to a killer it *saw* remembers that killer's uid and prefers that target.
+
+**The law.** `gs.grudge[side]` — Map(killer uid → deaths caused). Every
+death stamps it beside the blood stamp, at all four witnessed death
+points: the player's kill, the player's counter-kill, the CPU's kill and
+the CPU's counter-kill (the last pinned by calling `cpuStrike` directly —
+the hold-fire floor refuses exactly the trade that stamp future-proofs,
+so `cpuActUnit` can never reach it). Fog honesty lives in the stamp, as
+with blood: only a killer the dying side could see is grudged — a unit
+killed by an unseen bow leaves no grudge, and the fog starves the memory
+the same way it starves the blood.
+
+The effect lives in `strikeScore`: a flat `GRUDGE_W = 10` against a
+remembered killer. The weight is deliberately small — under the kill
+(+80), the general (+25) and the bodyguard (+20) — so it only reorders
+trades the floor already allowed: it never rescues a hold-fire refusal,
+never overrides the rung-6 wounded veto, and puts duty above vengeance.
+It rides the state hash like the blood.
+
+In a human game the stamps run the other way from the blood: the CPU's
+grudge is written by the *player's* kills — an army that butchers the
+squaddies gets hunted by the survivors' families. In self-play both
+sides learn from their own losses, one killer at a time.
+
+Measured (same batches as the rung-5/6 baselines, CPU-vs-CPU, squad
+perspective — baseline → grudge): ford (1000–1119, 40 games) 9 → 8 wins,
+zero stalls, turns 7.47 → 7.20 — the ford floor pin now measures its
+`wins >= 8` bound exactly (deterministic, seeded); shrine (2000–2059)
+10 → 10, turns 5.00 → 4.70; all-mission (1000–1099, 100 games) squad
+wins 24 → **33**, stalls 0; wide (1000–1299, 300 games) 100 → 97,
+stalls 0. The law reorders *who gets shot*, not *who wins*: outcomes
+shift chaotically within noise on the wide batches, the all-mission
+batch improves clearly, and nothing stalls — the grudge is behavioural
+texture (the survivors remember the face), not a rebalance.
+
+Honest gaps: the grudge is one death deep — no accumulation, no decay,
+and a killer remains grudged forever once stamped. And it still cannot
+read a bait or a feign: the memory records *who* died, not *why* — the
+reading-half of the rung-5 gap stays open.
+
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 118 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 128 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -229,7 +275,15 @@ their own hands.
   argmax, the grove corner held; anchor yields the fallback; clock veto +
   clock fallback — both yields fade past turn 48; screen duty — a
   freight-screen unit does not yield; haul duty — a cart hauler does not
-  yield; ford floor — 40-game wide batch, `wins >= 8`, measured 9/40),
+  yield; ford floor — 40-game wide batch, `wins >= 8`, measured 9/40
+  without the grudge, 8/40 under it — the floor holds at its bound),
+  **grudge memory** (record stamped at all four death points — player
+  kill, counter-kill, CPU kill, CPU counter-kill via a direct
+  `cpuStrike` call; fresh maps empty; fog gate — an unseen killer leaves
+  the blood stain but no grudge; A/B — the brain takes the juicier clean
+  target, and the remembered killer flips the choice; the floor is
+  respected — a refused trade stays refused with the grudge stamped; the
+  two sides' maps never mix; grudge rides the state hash),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -245,7 +299,11 @@ their own hands.
   `!u.goal` (haul), drop `!fintruder` (screen), hold→always-move (hold),
   `const anchored = true` law-off (ford floor) — the law is proven term
   by term, and four of them also trip legacy pins (brain wounded-
-  preference, freight screen, memory hunt, threat-avoid).
+  preference, freight screen, memory hunt, threat-avoid). Rung 7: all
+  four grudge mutants fail their named pins — `GRUDGE_W` 10→0 and the
+  dropped strikeScore term each fail the A/B flip, `markGrudge`→no-op
+  fails all 4 record pins, the removed fog gate fails the fog pin (the
+  unseen killer's grudge appears: grudge0 1).
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
