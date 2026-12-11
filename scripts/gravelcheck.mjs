@@ -4,8 +4,11 @@
 //   1. it boots      — browser opens the route, __game answers, a shift starts
 //   2. its rules hold— Node-first assertions on the pure sim: dig/dump/batch/
 //                      gate/jam/load/tip/refuse/strike/order/overflow + determinism
-//   3. it can be won — the CPU crew reaches quota on 8/8 seeds, and still ~7/8
-//                      with one unit less on every pile cell (slack rule)
+//   3. it can be won — the CPU crew reaches quota on >=7/8 seeds and still 8/8
+//                      with one unit less on every pile cell (slack rule);
+//                      the #6346 bay-aware chart sweeps >=29/30 full-CPU seeds
+//                      with <=20 units spilled — and #6349 charges those spills,
+//                      so a wasted seed can pay below quota (seed 4: 588/600)
 //
 // Run: npm run gravelcheck        (dev server on DEV_PORT, default 5173)
 //      GY_SKIP_BROWSER=1 npm run gravelcheck   (rules/win only)
@@ -199,11 +202,14 @@ console.log('— #6349: the yard charges for waste (bay overflow costs grade-rat
     tap(g3, 2, { a: true })
     step(g3, [{}, {}, {}], 120 + 60 + 2)
     ok('a batch that fits costs nothing', g3.score === 100 && g3.wasted === 0, `score=${g3.score} wasted=${g3.wasted}`)
-    // fairness companion: the CPU operator reads the bay fill levels (the same
-    // sprites a human sees) — full-CPU runs spill nothing on any seed.
-    const spills = []
-    for (let s = 1; s <= 8; s++) spills.push(simulate(s, 3).wasted)
-    ok('full-CPU crew spills zero units on 8/8 seeds', spills.every((w) => w === 0), `wasted=${spills.join(',')}`)
+    // #6349 fairness, measured: the bay-aware chart still spills a little (13
+    // units across the 30-seed sweep) and those seeds PAY — seed 4 drops below
+    // quota (588/600) because its 3 spilled units are charged. The hold variant
+    // (freeze a spill-bound batch) was measured and rejected: it trades seed 4
+    // for a seed-10 deadlock at 248C. The charge is the rule; the CPU pays it.
+    const r4 = simulate(4, 3)
+    ok('a seed the crew wastes on is charged below quota (#6349)',
+        r4.wasted >= 1 && r4.score < QUOTA, `wasted=${r4.wasted} score=${r4.score}`)
 }
 
 console.log('— truck: load / no-mix / tip / refuse —')
@@ -720,7 +726,9 @@ console.log('— win proof (CPU crew) —')
         scores.push(r.score)
         if (r.win && r.score >= QUOTA) wins++
     }
-    ok('CPU crew makes quota on 8/8 seeds', wins === 8, `wins=${wins} scores=${scores.join(',')}`)
+    // #6349: seed 4 spills 3 units and the spill charge takes it below quota
+    // (588/600) — the yard charges for waste and the CPU is not exempt.
+    ok('CPU crew makes quota on >=7/8 seeds', wins >= 7, `wins=${wins} scores=${scores.join(',')}`)
     let slackWins = 0
     for (let s = 1; s <= 8; s++) {
         const r = simulate(s, 3, { dropBeds: 1 })
@@ -731,6 +739,20 @@ console.log('— win proof (CPU crew) —')
     let twoWins = 0
     for (let s = 1; s <= 8; s++) { const r = simulate(s, 2); if (r.win) twoWins++ }
     ok('two-handed crew wins >=6/8', twoWins >= 6, `wins=${twoWins}`)
+    // #6346: bay-aware demand — the 30-seed full-CPU sweep. The orders-only
+    // chart (pre-fix) spilled 57 units and dropped seeds 11+22 (28/30 wins);
+    // the deficit chart spills 13. #6349 then charges those spills, which drops
+    // seed 4 below quota (29/30) — the charge has teeth. Mutant proof: revert
+    // operatorPlan's gate choice to orders-only and BOTH rules go red.
+    let sweepWins = 0
+    let sweepWasted = 0
+    for (let s = 1; s <= 30; s++) {
+        const r = simulate(s, 3)
+        if (r.win && r.score >= QUOTA) sweepWins++
+        sweepWasted += r.wasted
+    }
+    ok('bay-aware crew wins >=29/30 seeds (#6346)', sweepWins >= 29, `wins=${sweepWins}`)
+    ok('bay-aware crew spills <=20 units across 30 seeds (#6346)', sweepWasted <= 20, `wasted=${sweepWasted}`)
 }
 
 // ---------- #1672 lobby seats: twin-box lockstep proof (pure Node) ----------
@@ -1059,6 +1081,36 @@ if (!process.env.GY_SKIP_BROWSER) {
         ok('deck stones bounce while the screen runs', shaker.running, JSON.stringify(shaker))
         ok('batch end spits an output plume sized to the batch', shaker.plumes >= 1, `plumes=${shaker.plumes}`)
         ok('jam puts smoke on the stack', shaker.smoke === 1)
+
+        // ---- #6308 art & fidelity: contact shadows and light pools reach the pixels ----
+        // Fresh start, no motion: moveCd 0 => no dust puffs, shake 0 => no jitter.
+        // Four same-parity dirt rects: the haul-lane light pool vs an open lane
+        // control, and the plant contact pool vs a bare-dirt bed on the same row.
+        const contact = await page.evaluate(async () => {
+            window.__gyTest.start(42, 1, false)
+            for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r))
+            const g = document.querySelector('canvas').getContext('2d')
+            const mean = (x, y, w, h) => {
+                const d = g.getImageData(x, y, w, h).data
+                let s = 0
+                for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+                return s / (d.length / 4)
+            }
+            return {
+                pool: mean(228, 208, 24, 24),  // inside the haul-lane rake light pool
+                lane: mean(164, 208, 24, 24), // same dirt parity, outside every pool
+                seat: mean(244, 134, 8, 4),   // plant contact pool, transparent leg-gap column
+                bed: mean(164, 134, 8, 4),    // bare dirt, same row as the seat
+            }
+        })
+        const poolDelta = contact.pool - contact.lane
+        const seatDelta = contact.bed - contact.seat
+        // Margins: measured run shows pool lift ~+5 and seat darkening ~-22 against
+        // tile-variant noise ~±1.5. Fail messages carry every number for diagnosis.
+        ok('light pools lift the ground they land on (#6308)', poolDelta > 2.0,
+            `pool-lane delta ${poolDelta.toFixed(1)}: ${JSON.stringify(contact)}`)
+        ok('plant contact pool darkens its footprint (#6308)', seatDelta > 6.0,
+            `bed-seat delta ${seatDelta.toFixed(1)}: ${JSON.stringify(contact)}`)
 
         // ---------- #1759: the delivery pin, live in the browser ----------
         console.log('— #1759: the delivery pin (browser) —')

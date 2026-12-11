@@ -70,6 +70,9 @@ const FIGURES = [
       { a: [-1, 0], b: [1, 0], side: 1 },        // bottom half up
       { a: [-0.5, -0.5], b: [0, 0], side: 1 },   // left edge to centre
       { a: [0.5, -0.5], b: [0, 0], side: -1 },   // right edge to centre -> kite
+      // tail — upper kite folds down across the wide mid-body, tapering
+      // into a long tail pointing down (body + tail = the bird silhouette)
+      { a: [-1, -0.15], b: [1, -0.15], side: -1 },
     ],
   },
   {
@@ -78,8 +81,9 @@ const FIGURES = [
     folds: [
       ...ENVELOPE,
       { a: [-1, 0.5], b: [1, 0.5], side: 1 },    // bottom tip up
-      { a: [-1, 0.5], b: [-0.35, 0.05], side: -1 }, // left leg
-      { a: [1, 0.5],  b: [0.35, 0.05],  side: 1 },  // right leg
+      // two angled leg folds — splayed back legs
+      { a: [-1, 0.5], b: [-0.35, 0.05], side: -1 },   // left leg
+      { a: [1, 0.5],  b: [0.35, 0.05],  side: 1 },    // right leg
     ],
   },
   {
@@ -127,28 +131,71 @@ function reflectPt(f, p) {
 
 // A "poly" = { pts, creases:[{a,b}], back:false }. Creases live in paper
 // space and are reflected along with the polygon when it moves.
+// Optional foldRec.only = { a, b, side } — a half-plane region. When set,
+// only the part of the moving side that lies inside the region reflects;
+// the rest of the moving side stays static. No mask => bit-identical to the
+// unmasked path.
 function applyFold(polys, foldRec) {
   const f = frame(foldRec.a, foldRec.b);
+  const regionSide = foldRec.only ? foldRec.only.side : null;
+  const rF = foldRec.only ? frame(foldRec.only.a, foldRec.only.b) : null;
   const out = [];
   let moved = false;
+
+  if (!rF) {
+    for (const poly of polys) {
+      const mv = clipPoly(poly.pts, f, foldRec.side);
+      const st = clipPoly(poly.pts, f, -foldRec.side);
+      if (st.length >= 3) {
+        const creases = [];
+        for (const c of poly.creases) {
+          const mid = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
+          if (sd(f, mid) * -foldRec.side >= 0) creases.push(c);
+        }
+        out.push({ pts: st, creases, back: poly.back });
+      }
+      if (mv.length >= 3) {
+        moved = true;
+        const creases = [];
+        for (const c of poly.creases) {
+          const mid = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
+          if (sd(f, mid) * foldRec.side >= 0)
+            creases.push({ a: reflectPt(f, c.a), b: reflectPt(f, c.b) });
+        }
+        out.push({ pts: mv.map((p) => reflectPt(f, p)), creases, back: !poly.back });
+      }
+    }
+    return { polys: out, moved };
+  }
+
   for (const poly of polys) {
-    const mv = clipPoly(poly.pts, f, foldRec.side);
-    const st = clipPoly(poly.pts, f, -foldRec.side);
-    if (st.length >= 3) {
-      // creases split too: keep those whose midpoint stays on the static side
+    const stFull = clipPoly(poly.pts, f, -foldRec.side);
+    const mvFull = clipPoly(poly.pts, f, foldRec.side);
+    const mv = clipPoly(mvFull, rF, regionSide);
+    const stOut = clipPoly(mvFull, rF, -regionSide);
+    if (stFull.length >= 3) {
       const creases = [];
       for (const c of poly.creases) {
         const mid = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
         if (sd(f, mid) * -foldRec.side >= 0) creases.push(c);
       }
-      out.push({ pts: st, creases, back: poly.back });
+      out.push({ pts: stFull, creases, back: poly.back });
+    }
+    if (stOut.length >= 3) {
+      const creases = [];
+      for (const c of poly.creases) {
+        const mid = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
+        if (sd(f, mid) * foldRec.side >= 0 && sd(rF, mid) * regionSide < 0)
+          creases.push(c);
+      }
+      out.push({ pts: stOut, creases, back: poly.back });
     }
     if (mv.length >= 3) {
       moved = true;
       const creases = [];
       for (const c of poly.creases) {
         const mid = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2];
-        if (sd(f, mid) * foldRec.side >= 0)
+        if (sd(f, mid) * foldRec.side >= 0 && sd(rF, mid) * regionSide >= 0)
           creases.push({ a: reflectPt(f, c.a), b: reflectPt(f, c.b) });
       }
       out.push({ pts: mv.map((p) => reflectPt(f, p)), creases, back: !poly.back });

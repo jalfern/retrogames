@@ -106,12 +106,23 @@ export function drawSky(ctx, cityIndex, t, stars, clouds) {
     ctx.fillStyle = hz; ctx.fillRect(0, GROUND - 170, W, 170)
 }
 
-export function drawSkylineRow(ctx, arr, parallax, color, winCol, camX, t) {
+export function drawSkylineRow(ctx, arr, parallax, color, winCol, camX, t, haze = null, depth = 0) {
     ctx.save()
     ctx.translate(-camX * parallax, 0)
     for (const b of arr) {
         const y = GROUND - b.h
         ctx.fillStyle = color; ctx.fillRect(b.x, y, b.w, b.h)
+        // Aerial perspective (ART.md MODERN): each row washes toward the
+        // horizon haze by its depth, so the parallax bands stack by value
+        // instead of merging into one silhouette mass; the per-tower jitter
+        // (deterministic sin-hash, drawGround's discipline — a given city
+        // never sparkles) keeps neighbours apart too. Windows draw over the
+        // wash, so distant lights stay readable through the haze.
+        if (depth > 0 && haze) {
+            const wash = Math.min(0.85, Math.max(0, depth + 0.06 * Math.sin(b.x * 0.37 + b.h * 0.23)))
+            ctx.fillStyle = hexA(haze, wash)
+            ctx.fillRect(b.x, y, b.w, b.h)
+        }
         ctx.fillStyle = winCol
         for (let wx = b.x + 12; wx < b.x + b.w - 10; wx += 18) {
             for (let wy = y + 14; wy < GROUND - 20; wy += 26) {

@@ -107,6 +107,25 @@ const sideOf = (gs, b, side) => {
         m ? `dark alphas: ${dark.join(', ')}` : 'masonry() not found in art.js')
 }
 
+// ------------------------------------------ skyline depth, ART.md MODERN ----
+// #6307 ranked item 3: the parallax rows were flat single-value masses — the
+// FAR row even darker than MID, inverting aerial perspective — so adjacent
+// towers merged into one silhouette band. Each row must now wash toward the
+// horizon haze by its depth (FAR deeper than MID), with per-tower jitter.
+{
+    const row = readFileSync(path.join(GAME, 'art.js'), 'utf8').match(/function drawSkylineRow\([\s\S]*?\n\}/)
+    r.check('drawSkylineRow washes toward the horizon haze (aerial perspective)',
+        row !== null && /hexA\(haze,/.test(row[0]),
+        row !== null ? 'haze wash present' : 'drawSkylineRow() not found in art.js')
+    const calls = [...readFileSync(JX, 'utf8').matchAll(/drawSkylineRow\(ctx, (FAR|MID),.*$/gm)]
+        .map((m) => ({ row: m[1], d: parseFloat((m[0].match(/([0-9.]+)\)\s*$/) || [])[1]) }))
+    const far = calls.find((c) => c.row === 'FAR')
+    const mid = calls.find((c) => c.row === 'MID')
+    r.check('FAR skyline row washes deeper than MID (bands stack by value)',
+        far && mid && far.d > mid.d && mid.d > 0,
+        `far=${far && far.d} mid=${mid && mid.d}`)
+}
+
 // ---------------------------------------------------------- attract copy ----
 {
     r.check('attract lines stay short (<= 44 chars)', MESSAGES.every((m) => m.length <= 44), `longest=${Math.max(...MESSAGES.map((m) => m.length))}`)
@@ -355,6 +374,9 @@ const flatten = (gs) => {
     const gs = makeGame({ seed: 2 }); disarm(gs)
     gs.player.hp = 60; gs.combo = 1; gs.comboT = 0
     const c = gs.civilians[0]
+    // isolate the bystanders: the stomp crushes whatever stands under the boots,
+    // so the meal-at-point-blank pin needs clear street around the target
+    gs.civilians.forEach((cc, i) => { if (i !== 0) cc.x = c.x > gs.cityLen / 2 ? 60 : gs.cityLen - 60 })
     gs.player.x = c.x
     clearEv(gs)
     play(gs, { b: true })
@@ -380,6 +402,123 @@ const flatten = (gs) => {
     const pts = clearEv(gs2).filter((e) => e.t === 'points').map((e) => e.pts)
     r.check('mercy is not in the score table: a waving civilian pays 100 + 150 and lifts the combo',
         pts.includes(100) && pts.includes(150) && gs2.combo === 1.5, `pts=${pts.join('+')} combo=${gs2.combo}`)
+}
+
+// ------------------------------------------------------------- the stomp ----
+{
+    // #6355: the giant's feet are a weapon. A boot landing on the street
+    // flattens what stands under it; walking over traffic crushes it too;
+    // tanks are armored against the walk-over and hold a stand-off instead of
+    // driving through the monster. Expectations are literal numbers (the
+    // TETRIS lesson): 300 / 100 / 400 / 2 / 130 are written out, not imported.
+    const mkCiv = (x) => ({ x, y: GROUND, vx: 0, wob: 0, waving: false, corpse: false, eaten: false, color: '#d98a8a', hat: false })
+    const street = (seed, setup) => {
+        const gs = makeGame({ seed })
+        disarm(gs)
+        gs.civilians.length = 0
+        // raze the skyline but keep ONE tower standing: the city-clear law
+        // (remaining === 0) would otherwise fire mid-pin and pay a literal 1000
+        gs.buildings.slice(1).forEach((b) => { b.alive = false })
+        const p = gs.player
+        p.x = gs.cityLen - 420; p.y = GROUND; p.vx = 0; p.vy = 0; p.onGround = true; p.facing = 1
+        if (setup) setup(gs)
+        clearEv(gs)
+        return gs
+    }
+    const drop = (gs) => { gs.player.y = GROUND - 60; gs.player.vy = 300; gs.player.onGround = false }
+
+    {   // a landing boot flattens the car under it
+        const gs = street(6, (g) => { g.cars.push({ x: g.player.x, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 }) })
+        const s0 = gs.score
+        drop(gs)
+        play(gs)
+        const evs = clearEv(gs)
+        r.check('a landing boot flattens the car under it — a literal 300, gone from the street',
+            gs.cars.length === 0 && gs.score - s0 === 300, `cars=${gs.cars.length} +${gs.score - s0}`)
+        r.check('the crush reports a boom and a stomp for the shell',
+            evs.some((e) => e.t === 'boom') && evs.some((e) => e.t === 'stomp'))
+    }
+    {   // a landing boot puts a civilian down — and lifts no combo
+        const gs = street(6, (g) => { g.civilians.push(mkCiv(g.player.x)) })
+        const s0 = gs.score
+        drop(gs)
+        play(gs)
+        r.check('a landing boot puts a civilian down for a literal 100 — and lifts no combo',
+            gs.civilians[0].corpse === true && gs.score - s0 === 100 && gs.combo === 1, `+${gs.score - s0} combo=${gs.combo}`)
+    }
+    {   // walking over traffic crushes it too — cars and civilians, no combo
+        const gs = street(6, (g) => {
+            g.cars.push({ x: g.player.x + 120, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+            g.civilians.push(mkCiv(g.player.x + 200))
+        })
+        const s0 = gs.score
+        for (let i = 0; i < 60; i++) play(gs, { right: true })
+        r.check('walking over traffic flattens it: the car pays a literal 300, the civilian a literal 100',
+            gs.cars.length === 0 && gs.civilians[0].corpse === true && gs.score - s0 === 400,
+            `cars=${gs.cars.length} corpse=${gs.civilians[0].corpse} +${gs.score - s0}`)
+        r.check('the stomp adds no combo — meals are the combo engine', gs.combo === 1, `combo=${gs.combo}`)
+    }
+    {   // tanks are armored against the walk-over: the giant steps over
+        const gs = street(6, (g) => { g.tanks.push({ x: g.player.x + 100, y: GROUND, vx: 0, hp: 4, reload: 1e9, wob: 0 }) })
+        for (let i = 0; i < 40; i++) play(gs, { right: true })
+        r.check('walking over a tank spares it — the boot only falls, it does not grind',
+            gs.player.x > gs.tanks[0].x + 60 && gs.tanks[0].hp === 4,
+            `hp=${gs.tanks[0].hp} crossed=${Math.round(gs.player.x - gs.tanks[0].x)}px`)
+    }
+    {   // a real jump: the landing boot deals a literal 2 — two stomps kill
+        const gs = street(6, (g) => { g.tanks.push({ x: g.player.x, y: GROUND, vx: 0, hp: 4, reload: 1e9, wob: 0 }) })
+        const t = gs.tanks[0]
+        play(gs, { up: true })
+        r.check('the giant leaves the ground on UP', !gs.player.onGround && gs.player.vy < 0, `vy=${gs.player.vy.toFixed(1)}`)
+        let n = 0
+        while (!gs.player.onGround && n++ < 200) play(gs)
+        r.check('a landing boot deals a literal 2 to the tank deck — armored, not flattened',
+            t.hp === 2 && !t.dead && gs.tanks.length === 1, `hp=${t.hp}`)
+        const s1 = gs.score
+        play(gs, { up: true })
+        while (!gs.player.onGround && n++ < 400) play(gs)
+        r.check('a second landing boot kills the tank — a literal 400',
+            t.dead && gs.tanks.length === 0 && gs.score - s1 === 400, `dead=${t.dead} +${gs.score - s1}`)
+    }
+    {   // a roof landing never reaches the street
+        const gs = makeGame({ seed: 12 })
+        disarm(gs)
+        gs.civilians.length = 0
+        const b = gs.buildings[2]
+        gs.cars.push({ x: b.x + b.w / 2, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 })
+        const p = gs.player
+        p.x = b.x + b.w / 2
+        p.y = GROUND - b.h - 10; p.vy = 30; p.onGround = false
+        const s0 = gs.score
+        play(gs)
+        r.check('a roof landing never reaches the street — the car underneath is spared',
+            p.onGround && Math.abs(p.y - (GROUND - b.h)) < 1 && gs.cars.length === 1 && gs.score === s0,
+            `y=${Math.round(p.y)} top=${Math.round(GROUND - b.h)} cars=${gs.cars.length}`)
+    }
+    {   // jumping OVER traffic spares it — the boot only falls where it lands
+        const gs = street(13, (g) => { g.cars.push({ x: g.player.x + 150, y: GROUND, vx: 0, hp: 2, reload: 1e9, wob: 0 }) })
+        const carX = gs.cars[0].x
+        play(gs, { up: true, right: true })
+        let n = 0
+        while (!gs.player.onGround && n++ < 200) play(gs, { right: true })
+        r.check('jumping OVER traffic spares it — the crush box is the boot, not the wake',
+            gs.player.onGround && gs.cars.length === 1 && Math.abs(gs.player.x - carX) > 54,
+            `landed=${Math.round(gs.player.x)} car=${Math.round(carX)}`)
+    }
+    {   // the stand-off: a chasing tank holds a literal 130px and keeps firing
+        const gs = street(15, (g) => { g.tanks.push({ x: g.player.x + 400, y: GROUND, vx: 0, hp: 4, reload: 120, wob: 0 }) })
+        const p = gs.player
+        let shots = 0
+        for (let i = 0; i < 600; i++) {
+            play(gs)
+            for (const e of clearEv(gs)) if (e.t === 'shoot') shots++
+        }
+        const dist = Math.abs(gs.tanks[0].x - p.x)
+        r.check('a chasing tank holds a literal 130px stand-off — it never drives through the giant',
+            dist >= 128 && dist <= 131 && gs.tanks[0].hp === 4, `dist=${dist.toFixed(1)} hp=${gs.tanks[0].hp}`)
+        r.check('the stand-off tank still guns the giant — it holds, it does not surrender',
+            shots > 0, `shots=${shots}`)
+    }
 }
 
 // ------------------------------------------------- the window loot table ----
@@ -595,6 +734,10 @@ if (process.argv.includes('--mutate')) {
         ['a harness leak lands in a visible line', MF, '    \'EAT THE TRAFFIC TO HEAL\',\n', '    \'stompcheck.mjs audits the loot table rolls\',\n'],
         ['the demo stops dimming', JX, 'bg-black/55', 'bg-black/0'],
         ['the press prompt stops blinking', JX, 'animate-pulse text-yellow-300', 'opacity-100 text-yellow-300'],
+        ['the stomp spares the traffic', SIMF, 'if (Math.abs(c.x - p.x) < STOMP_CAR_X) {', 'if (false) {'],
+        ['the tank shrugs off the stomp', SIMF, 'export const STOMP_DMG = 2', 'export const STOMP_DMG = 4'],
+        ['the tank charges through the giant', SIMF, 'dist < 620 && dist > STOMP_RANGE', 'dist < 620'],
+        ['the walk-over grinds the tank too', SIMF, 'if (streetLanding) {', 'if (true) {'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

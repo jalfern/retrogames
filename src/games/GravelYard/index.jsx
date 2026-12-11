@@ -130,6 +130,20 @@ function groundOverlay() {
         g.fillStyle = 'rgba(212,179,132,0.35)'
         g.fillRect(P(x) + 14, P(y0) + len - 2, 1, 1)
     }
+    // #6308 light pool: sun through the haze on open gravel — a dithered warm
+    // speckle in the pixel language (seeded, so the yard never shimmers),
+    // baked into the overlay so it lands only on open cells and stays under props
+    const lightPool = (cx, cy, rx, ry, a, n) => {
+        g.save()
+        g.globalAlpha = a
+        for (let i = 0; i < n; i++) {
+            const t = rnd() * Math.PI * 2
+            const r = Math.sqrt(rnd())
+            g.fillStyle = rnd() < 0.72 ? '#ecd198' : '#d8a878'
+            g.fillRect(Math.round(cx + Math.cos(t) * r * rx), Math.round(cy + Math.sin(t) * r * ry), 1, 1)
+        }
+        g.restore()
+    }
 
     // compacted pads: where machines stand, load and turn, the dirt is packed
     pad(7, 3, 9, 4, 0.10)  // plant apron: hopper feed, console, the two stands
@@ -155,6 +169,12 @@ function groundOverlay() {
     // drainage and oil: berm runs, a leak under the shaker stack
     damp(5, 1, 3)
     damp(10, 1, 3)
+    // #6308 light pools: the yard is lit, not flat — sun patches where the
+    // ground is open, kept off the lane control strip and the plant's leg gap
+    lightPool(P(2.5), P(6.5), 44, 20, 0.16, 700)   // west of the haul lane, by the pile face
+    lightPool(P(10), P(3) + 16, 34, 20, 0.13, 500) // east of the plant, around its stands
+    lightPool(P(14), P(2), 24, 24, 0.15, 450)      // the undisturbed east corner
+    lightPool(P(8), P(5) + 16, 60, 13, 0.27, 1400) // the haul lane, raked bright
     g.fillStyle = 'rgba(52,36,22,0.15)'
     g.fillRect(P(7), P(4), 2 * TILE, TILE)
     for (let i = 0; i < 4; i++) {
@@ -747,7 +767,13 @@ export default function GravelYard() {
                         if (y === 8 && x >= 14 && x <= 15) ovBlit(x, y, px, py)
                         else ctx.drawImage(S.fence, px, py)
                     }
-                    else if (k === 'board') ctx.drawImage(S.board, px, py)
+                    else if (k === 'board') {
+                        // #6308: contact shadow at the post foot, kept inside the
+                        // cell — row 5 is drawn after and would erase any spill
+                        ctx.fillStyle = 'rgba(20,10,4,0.30)'
+                        ctx.beginPath(); ctx.ellipse(px + 16, py + 30, 6, 2, 0, 0, Math.PI * 2); ctx.fill()
+                        ctx.drawImage(S.board, px, py)
+                    }
                     else if (k === 'dock') ovBlit(x, y, px, py) // trailer drawn below, on top of the gap
                     else if (k === 'bay') {
                         const grade = x === BAY.coarse[0] && y === BAY.coarse[1] ? 'coarse' : 'fines'
@@ -764,11 +790,28 @@ export default function GravelYard() {
 
             // customer trailer parked across the row-8 fence gap — drawn on
             // top of the ground so no fence post or rail can slice it
-            ctx.drawImage(S.trailer, WORLD_X + 14 * TILE, WORLD_Y + 7 * TILE)
+            // #6308: wheel contact + a pressed pool, so the trailer sits, not floats
+            const tX = WORLD_X + 14 * TILE, tY = WORLD_Y + 7 * TILE
+            ctx.fillStyle = 'rgba(20,10,4,0.20)'
+            ctx.fillRect(tX + 2, tY + 60, 60, 4)
+            ctx.fillStyle = 'rgba(20,10,4,0.30)'
+            for (const wx of [tX + 10, tX + 54]) {
+                ctx.beginPath(); ctx.ellipse(wx, tY + 61, 8, 2, 0, 0, Math.PI * 2); ctx.fill()
+            }
+            ctx.drawImage(S.trailer, tX, tY)
 
             // the plant shudders while running
             const plantX = WORLD_X + 7 * TILE
             const plantY = WORLD_Y + 1 * TILE + (g.plant.running && !g.plant.jammed ? Math.floor(t / 3) % 2 : 0)
+            // #6308: the plant stands on the yard — contact pool + leg blobs at a
+            // FIXED base, so the shaker jitter rides above while the shadow stays put
+            const baseY = WORLD_Y + 1 * TILE + 64
+            ctx.fillStyle = 'rgba(20,10,4,0.16)'
+            ctx.fillRect(plantX + 4, baseY - 6, 88, 8)
+            ctx.fillStyle = 'rgba(20,10,4,0.30)'
+            for (const lx of [plantX + 12, plantX + 44, plantX + 80]) {
+                ctx.beginPath(); ctx.ellipse(lx, baseY - 1, 7, 3, 0, 0, Math.PI * 2); ctx.fill()
+            }
             ctx.drawImage(S.plant, plantX, plantY)
             // #1390 shaker life: stones bounce on the deck while it runs...
             if (g.plant.running && !g.plant.jammed) {
@@ -875,6 +918,10 @@ export default function GravelYard() {
             const drawMachine = (m, sprite, w, h, extra) => {
                 const cx = WORLD_X + m.x * TILE + TILE / 2
                 const cy = WORLD_Y + m.y * TILE + TILE / 2
+                // #6308: contact shadow under the tracks — drawn unrotated, so it
+                // stays on the ground whatever way the machine faces
+                ctx.fillStyle = 'rgba(20,10,4,0.25)'
+                ctx.beginPath(); ctx.ellipse(cx, cy + h / 2 - 2, w / 2 - 3, 3.5, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.save()
                 ctx.translate(cx, cy)
                 ctx.rotate(ROTS[m.face] || 0)

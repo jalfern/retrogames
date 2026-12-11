@@ -71,6 +71,19 @@ export function buildFighter(def) {
     const head = new THREE.Group(); head.position.y = 0.66 * H; torso.add(head)
     const skull = box(0.3, 0.3, 0.3, skin); skull.position.y = 0.16; head.add(skull)
     const nose = box(0.06, 0.05, 0.06, skin); nose.position.set(0, 0.15, 0.16); head.add(nose)
+    // #6342: the face — the medium-shot camera makes the head the read, and a
+    // bare skin box reads as a greybox doll. Brow ridge (glare-angled, hair
+    // colour), eyes (sclera + pupil dot), mouth line (shaded skin). Boxes on
+    // the +Z front like the nose; generated in code, per-fighter via palette.
+    const browMtl = hair, mouthMtl = mat(new THREE.Color(c.skin).multiplyScalar(0.5).getHex(), { rough: 0.6 })
+    const scleraMtl = mat(0xf4efe6, { rough: 0.35 }), pupilMtl = mat(0x18120c, { rough: 0.3 })
+    const browR = at(0.075, 0.21, 0.155, 0.09, 0.022, 0.02, browMtl); browR.rotation.z = 0.18; head.add(browR)
+    const browL = at(-0.075, 0.21, 0.155, 0.09, 0.022, 0.02, browMtl); browL.rotation.z = -0.18; head.add(browL)
+    head.add(at(0.07, 0.175, 0.152, 0.055, 0.05, 0.02, scleraMtl))
+    head.add(at(-0.07, 0.175, 0.152, 0.055, 0.05, 0.02, scleraMtl))
+    head.add(at(0.07, 0.173, 0.166, 0.022, 0.028, 0.02, pupilMtl))
+    head.add(at(-0.07, 0.173, 0.166, 0.022, 0.028, 0.02, pupilMtl))
+    head.add(at(0, 0.075, 0.152, 0.07, 0.02, 0.02, mouthMtl))
     const hairGroup = new THREE.Group(); head.add(hairGroup)
     if (b.hair === 'headband') {
         hairGroup.add(at(0, 0.26, 0, 0.34, 0.07, 0.34, accent))

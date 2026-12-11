@@ -865,23 +865,29 @@ function operatorPlan(gs) {
     if (p.jammed) return { act: 'b' }
     if (p.running) return {}
     if (p.hopper < 2) return {}
+    // #6346: demand = what the bays don't already cover. The old chart read
+    // open-board units alone, so a full coarse bay still pulled WIDE batches
+    // and spilled them (BAYS OVERFLOWING! while fines orders lapsed). The
+    // deficit per grade is the stock the crew actually needs; a batch that
+    // fits the bays is stock for the next order, so there is no hold — only
+    // the gate choice changed. demand() itself is untouched: the #1771 shout
+    // path above still preempts the chart verbatim.
     const d = demand(gs)
-    const want = d.coarse > d.fines ? 'wide' : d.fines > d.coarse ? 'narrow' : 'medium'
+    const nc = d.coarse - gs.bays.coarse
+    const nf = d.fines - gs.bays.fines
+    let want
+    if (nc > nf) want = 'wide'
+    else if (nf > nc) want = 'narrow'
+    else want = 'medium'
     if (p.gate !== want) return { act: 'r' }
-    // #6349: bay awareness — the yard now charges grade-rate credit for a spill,
-    // so a batch that would overflow a bay is held until a bay clears. The
-    // projection is stepPlant's exact math (batch === hopper at start); the
-    // bays render their fill levels in-world, so the CPU reads the same sprites
-    // a human does. HOLD, not reroute: a gate that fits by making the wrong
-    // grade clogs a bay with gravel no order wants (measured: reroute cost the
-    // slack pin a win). A spoken RUN IT / gate order above still overrides —
-    // the foreman's word wins, and the yard charges for it.
-    const fits = (gate) => {
-        const c = Math.max(0, Math.min(p.hopper, Math.round(p.hopper * GATE_RATIO[gate])))
-        return gs.bays.coarse + c <= BAY_CAP && gs.bays.fines + (p.hopper - c) <= BAY_CAP
-    }
-    if (fits(p.gate)) return { act: 'a' }
-    return {}
+    // #6349 measured and rejected: HOLDING a spill-bound batch instead of
+    // running it and paying the charge trades one lost seed for a worse one.
+    // A loaded truck waiting at the dock on a missing order freezes the bay
+    // drain; the held plant then starves the yard and seed 10 collapses to
+    // 248C (a reroute variant was worse still — the wrong grade clogs a bay).
+    // Running and paying is the honest rule: the yard charges for waste, and
+    // the CPU crew is not exempt (measured: seed 4 pays below quota).
+    return { act: 'a' }
 }
 
 // pad emitter for a cpu seat. Same rules as makeCpuEmitter in the kitchen: holds

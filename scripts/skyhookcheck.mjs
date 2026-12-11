@@ -35,6 +35,11 @@
 //      bonus, patches the hull and UPGRADES the rig (tier: better pay per
 //      delivery, a longer next contract, a new beacon colour); a clear
 //      re-seeds fresh contracts — and the task rides the sim (stateOf, hash);
+//   10. the ship feels the wind (slice 6) — windAt is the law the renderer
+//      reads: an exact mirror of the tickSim push (winch gate, linear fade,
+//      storm scaling, multi-cell sum), pure and rng-free. The one-tick
+//      differential pin proves the mirror IS the law: two identical runs,
+//      sky vs cleared sky — the position delta between them is windAt·dt;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -59,6 +64,8 @@
 //      node scripts/skyhookcheck.mjs --mutate=tierflat  (the upgraded rig pays flat → red)
 //      node scripts/skyhookcheck.mjs --mutate=norepair  (filling patches no hull → red)
 //      node scripts/skyhookcheck.mjs --mutate=bonusoff  (a filled contract pays no bonus → red)
+//      node scripts/skyhookcheck.mjs --mutate=windat-fade (windAt's fade desyncs from the law → red)
+//      node scripts/skyhookcheck.mjs --mutate=windat-gate (windAt's winch gate dies → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -121,6 +128,11 @@ if (MUT) {
         norepair: { from: 'g.hull = Math.min(HULL_MAX, g.hull + QUOTA_REPAIR)', to: 'g.hull = Math.min(HULL_MAX, g.hull + 0 * QUOTA_REPAIR)', note: 'filling the contract patches no hull' },
         // the filled contract pays no bonus — the task is free.
         bonusoff: { from: 'g.score += bonus', to: 'g.score += 0 * bonus', note: 'a filled contract pays no bonus' },
+        // windAt's fade desyncs from the sim's law — the renderer reads a
+        // different wind than the hull feels (the mirror pin goes red).
+        'windat-fade': { from: 'const fade = 1 - d / c.r', to: 'const fade = 1 - d / (c.r * 1.5)', note: "windAt's fade desyncs from the sim's law" },
+        // windAt's winch gate dies — DP stops eating the wind in the mirror.
+        'windat-gate': { from: "if (wch.state === 'lowering' || wch.state === 'hauling') return { x: 0, z: 0, push: 0 }", to: "if (wch.state === 'lowering-haul') return { x: 0, z: 0, push: 0 }", note: "windAt's winch gate dies — DP no longer eats the wind" },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -133,7 +145,7 @@ if (MUT) {
 
 const { makeSea, seaHeight, SEA_GLSL, SEA_COMPS, stormAmp, stormRate } = await import('../src/games/SkyhookSalvage/sea.js')
 const {
-    makeGame, tickSim, autopilotPad, stateOf, hashState, hookPos, mulberry32,
+    makeGame, tickSim, autopilotPad, stateOf, hashState, hookPos, mulberry32, windAt,
     HULL_MAX, CONTACT_CLEAR, HULL_BITE, SURVEY_R, SURVEY_ALT, SURVEY_HOLD, SURVEY_DECAY,
     SURVEY_PAY, AREA_PAY, WRECKS_BASE, AREA_STORM_STEP, CRUISE, LOITER, SPEED_ACC,
     CABLE_MIN, CABLE_MAX, LOWER_SPEED, RETRACT_SPEED, HAUL_SPEED, HAUL_WET,
@@ -198,7 +210,7 @@ const setDownCycle = (g, alt = 20) => {
     return { rig, w, events, removed: !g.wrecks.includes(w) }
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 5: the rigs task)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 6: the ship feels the wind)')
 
 // — 1. boot —
 {
@@ -1052,6 +1064,164 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 5: the rigs task)')
         g.rigs[0].contract++
         g.rigs[0].tier++
         ok('quota: the tier rides the hash — the upgrade is sim state', hashState(g) !== h1)
+    }
+}
+
+// — 10. the ship feels the wind (slice 6) —
+// windAt is the law the renderer reads: an exact mirror of the tickSim push —
+// winch gate, linear fade, storm scaling, multi-cell vector sum — pure, no
+// rng, no mutation. The differential pin at the end is the load-bearing one:
+// two identical runs (same seed, same park), one under a crafted sky and one
+// under a cleared sky — the position delta between them IS windAt·dt, so the
+// mirror cannot drift from the law the sim actually applies without going red.
+{
+    const cell = (x, z, r, dir, wind) => ({ x, z, r, dir, wind, drift: 0, life: 1e6 })
+    const park = (g, x, z, alt = 60) => {
+        const s = g.ship
+        s.x = x; s.z = z; s.heading = 0
+        s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0
+        s.y = seaHeight(g.sea, x, z, g.t, g.storm) + alt
+    }
+
+    // — zero outside every cell —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(300, 0, 80, 0.7, 5)]
+        park(g, 300 + 80 + 1, 0)          // a metre past the edge
+        const far = windAt(g, g.ship.x, g.ship.z)
+        ok('wind: outside every cell the air is still',
+            far.push === 0 && far.x === 0 && far.z === 0, `push ${far.push}`)
+        park(g, 300 + 80, 0)              // exactly ON the edge: d >= r → no push
+        const edge = windAt(g, g.ship.x, g.ship.z)
+        ok('wind: the edge itself contributes nothing (d >= r)', edge.push === 0, `push ${edge.push}`)
+    }
+
+    // — the core: full strength along the cell's own bearing (storm 1) —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0.7, 5)]
+        g.storm = 1                        // 0.5 + 0.5·storm = 1 → push = wind
+        const w = windAt(g, 0, 0)
+        ok('wind: the core pushes at full strength along the bearing',
+            Math.abs(w.x - Math.sin(0.7) * 5) < 1e-12 && Math.abs(w.z - Math.cos(0.7) * 5) < 1e-12 &&
+            Math.abs(w.push - 5) < 1e-12, `(${w.x.toFixed(3)}, ${w.z.toFixed(3)}) |${w.push.toFixed(3)}|`)
+    }
+
+    // — the fade is linear to the edge —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0, 4)]  // dir 0 → pushes +z only
+        g.storm = 1
+        const half = windAt(g, 0, 50)      // d = r/2 → fade 0.5
+        const near = windAt(g, 0, 90)      // d = 0.9r → fade 0.1
+        ok('wind: the push fades linearly to the edge (half radius, half push)',
+            Math.abs(half.z - 2) < 1e-12 && Math.abs(half.x) < 1e-12, `z ${half.z}`)
+        ok('wind: 90% of the radius leaves 10% of the push',
+            Math.abs(near.z - 0.4) < 1e-12, `z ${near.z}`)
+    }
+
+    // — overlapping systems sum as vectors —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0, 4), cell(50, 0, 100, Math.PI / 2, 3)]
+        g.storm = 1
+        // at the origin: cell A at its core (4 along +z), cell B 50 m out
+        // (fade 0.5 → 1.5 along +x) — the sum is the wind the hull would feel
+        const w = windAt(g, 0, 0)
+        ok('wind: overlapping systems sum as vectors',
+            Math.abs(w.x - 1.5) < 1e-12 && Math.abs(w.z - 4) < 1e-12, `(${w.x}, ${w.z})`)
+    }
+
+    // — the storm scales the push —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0, 4)]
+        g.storm = 0
+        const calm = windAt(g, 0, 0)
+        g.storm = 1
+        const full = windAt(g, 0, 0)
+        ok('wind: the storm scales the push (0.5× at calm, 1× at full)',
+            Math.abs(calm.z - 2) < 1e-12 && Math.abs(full.z - 4) < 1e-12,
+            `calm ${calm.z}, full ${full.z}`)
+    }
+
+    // — DP eats the wind: the gate is lowering/hauling, and nothing else —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0, 4)]
+        g.storm = 1
+        g.winch.state = 'lowering'
+        ok('wind: DP eats the wind — lowered, the mirror reads still air',
+            windAt(g, 0, 0).push === 0)
+        g.winch.state = 'hauling'
+        ok('wind: DP eats the wind — hauling, the mirror reads still air',
+            windAt(g, 0, 0).push === 0)
+        g.winch.state = 'hooked'
+        ok('wind: a released load flies — hooked is NOT the gate, the wind is live',
+            windAt(g, 0, 0).push > 3.9, `push ${windAt(g, 0, 0).push}`)
+        g.winch.state = 'stowed'
+        ok('wind: stowed, the wind is live', windAt(g, 0, 0).push > 3.9)
+    }
+
+    // — the over-card: the sea goes on without you, and so does its weather —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0, 4)]
+        g.storm = 1
+        g.done = true
+        ok('wind: over the card the wind goes still (the sim stopped pushing)',
+            windAt(g, 0, 0).push === 0)
+    }
+
+    // — pure: windAt reads the sim, it never writes it —
+    {
+        const g = makeGame(0x51e0)
+        g.cells = [cell(0, 0, 100, 0.7, 5), cell(60, 40, 90, 2.2, 4.5)]
+        const h0 = hashState(g)
+        const snap = JSON.stringify({ ship: g.ship, cells: g.cells, winch: g.winch, tick: g.tick, t: g.t })
+        for (let i = 0; i < 50; i++) windAt(g, i * 7 - 100, i * 13 - 200)
+        ok('wind: pure — 50 reads never move the hash, the state or the clock',
+            hashState(g) === h0 &&
+            JSON.stringify({ ship: g.ship, cells: g.cells, winch: g.winch, tick: g.tick, t: g.t }) === snap)
+    }
+
+    // — THE MIRROR IS THE LAW: one tick, two identical runs —
+    // Crafted sky vs cleared sky, same seed, same park, no jacket (rigs
+    // cleared), no bolt (nextStrike out of range), no drift (the cell holds
+    // still). Everything else cancels: cruise, field and sea evolve
+    // identically, so the position delta between the runs is the push and
+    // nothing else — windAt·dt, to the last float.
+    {
+        const seed = 0x5eed2
+        const A = makeGame(seed)
+        const B = makeGame(seed)
+        A.cells = [cell(0, 0, 120, 1.1, 5.5)]
+        B.cells = []
+        A.rigs = []; B.rigs = []
+        A.nextStrike = 1e9; B.nextStrike = 1e9
+        A.storm = 0.8; B.storm = 0.8
+        park(A, 10, -6)
+        park(B, 10, -6)
+        const w0 = windAt(A, A.ship.x, A.ship.z)
+        const x0 = A.ship.x, z0 = A.ship.z
+        tickSim(A, {})
+        tickSim(B, {})
+        const dx = A.ship.x - B.ship.x
+        const dz = A.ship.z - B.ship.z
+        // tolerance is presentation-grade, not float-grade: tickSim integrates
+        // cruise BEFORE the push reads the position, so the wind acts at a spot
+        // ~SPEED_ACC·dt² (≈2 mm) past the parked one. The EXACT law lives in
+        // the hand-copied pin below; this pin proves the mirror and the sim
+        // agree on the law they share — and the windat-fade mutant lands
+        // ~2.6 mm off here, 26× over the line.
+        ok('wind: the mirror IS the law — the one-tick differential is windAt·dt',
+            w0.push > 1 &&
+            Math.abs(dx - w0.x * DT) < 1e-4 && Math.abs(dz - w0.z * DT) < 1e-4,
+            `Δ(${dx.toFixed(6)}, ${dz.toFixed(6)}) vs wind·dt (${(w0.x * DT).toFixed(6)}, ${(w0.z * DT).toFixed(6)})`)
+        // and the same law read at the parked point, off-centre, mid-fade
+        const manual = 5.5 * (0.5 + 0.5 * 0.8) * (1 - Math.hypot(10, -6) / 120)
+        ok('wind: the off-centre push matches the hand-copied law',
+            Math.abs(w0.push - manual) < 1e-12, `${w0.push.toFixed(9)} vs ${manual.toFixed(9)}`)
     }
 }
 
