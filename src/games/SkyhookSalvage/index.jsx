@@ -43,7 +43,7 @@ import {
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
     CELLS_MAX, STRIKE_R, STRIKE_WARN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
-    windAt, moonDim, CELL_WIND_MAX,
+    windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -164,7 +164,7 @@ export default function SkyhookSalvageGame() {
                 })
                 built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
                 scene.add(built.group)
-                return { r, group: built.group, flame: built.flame, beacon: built.beacon }
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon, board: built.board }
             })
         }
         rebuildRigs()
@@ -498,7 +498,7 @@ export default function SkyhookSalvageGame() {
             audioController.startLoopNoise(0.05)
             audioController.startLoopWind(0.05)
             say('SURVEY AND WINCH — THEN CARRY THE LOAD LOW OVER A RIG', 3.6)
-            say('RIGS TASK: FILL A CONTRACT FOR BONUS PAY AND A HULL PATCH', 3.2)
+            say('RIGS WEAR THEIR TASK ON THE DECK BOARD — FILL A CONTRACT FOR BONUS PAY', 3.2)
         }
 
         // — sim tick + event drain —
@@ -875,6 +875,12 @@ export default function SkyhookSalvageGame() {
                 )
                 v.flame.material.opacity = 0.65 + Math.random() * 0.35
                 v.beacon.visible = ((t + v.r.x * 0.07) % 2.0) < 0.14
+                // slice 8: the board mirrors the sim's task — repaint exactly
+                // when contractBoard's read moves — and swivels to the pilot
+                // (yaw only: the panel stays vertical, the text never skews)
+                const read = contractBoard(v.r)
+                if (boardDirty(v.board.read, read)) v.board.redraw(read)
+                v.board.group.rotation.y = Math.atan2(gs.ship.x - v.r.x, gs.ship.z - v.r.z)
             }
 
             // rain — world-space streaks pooled around the ship
@@ -1102,6 +1108,18 @@ export default function SkyhookSalvageGame() {
                     ease: moonEase.v,
                     light: moon.intensity,
                 }),
+                // slice 8: the live board at rig i — the read from the law and
+                // the yaw the panel wears — the browser proof reads both: the
+                // yaw must face the ship, the read must track the sim
+                board: (i = 0) => {
+                    const v = rigVis[i]
+                    if (!v) return 'no rigs'
+                    return {
+                        read: contractBoard(v.r),
+                        yaw: v.board.group.rotation.y,
+                        wantYaw: Math.atan2(gs.ship.x - v.r.x, gs.ship.z - v.r.z),
+                    }
+                },
                 // park the ship at the core of cell i — max push, so the
                 // attitude, the vapor and the audio bed all fire at once
                 warpCell: (i = 0) => {
@@ -1153,6 +1171,8 @@ export default function SkyhookSalvageGame() {
                         // slice 7: the systems' shadow on the moon, from the law
                         `moon dim ${moonDim(gs.cells, gs.ship.x, gs.ship.z).toFixed(2)}`,
                         `rig contracts ${gs.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' ') || '—'}`,
+                        // slice 8: what the deck boards read, from the law
+                        `boards ${gs.rigs.map((r) => { const b = contractBoard(r); return `T${b.tier}:${b.done}/${b.len}` }).join(' ') || '—'}`,
                         `ship ${st.ship.x},${st.ship.y},${st.ship.z} hdg ${st.ship.heading} vy ${st.ship.vy}`,
                         `screen ${screenRef.current} · seed ${st.seed}`,
                     ]

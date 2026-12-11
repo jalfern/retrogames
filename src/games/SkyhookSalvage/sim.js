@@ -335,6 +335,27 @@ export function moonDim(cells, x, z) {
     return Math.min(dim, MOON_DIM_MAX)
 }
 
+// — the rig reads its own task (slice 8) —
+// Presentation-only law, the windAt/moonDim pattern: tickSim never calls this
+// and the hash never moves. The contract used to live on the carry HUD only —
+// and only while hooked and in range — so a pilot flying out with an empty
+// hold could not see a rig's tier or how close it was to a filled contract.
+// The deck board reads the task instead: contractBoard(rig) is the read the
+// board paints, boardDirty(a, b) decides when a repaint is owed. Both pure,
+// both rng-free; skyhookcheck §12 pins them against scripted set-downs.
+export function contractBoard(rig) {
+    const len = rig.contractLen
+    const done = Math.max(0, Math.min(len, len - rig.contract))
+    return { tier: rig.tier || 1, done, len }
+}
+
+// The mirror law: the board repaints exactly when its read changes — a frozen
+// board is a lying board, so the check fires on ANY field moving (or a first
+// paint, prev === null).
+export function boardDirty(prev, next) {
+    return !prev || prev.tier !== next.tier || prev.done !== next.done || prev.len !== next.len
+}
+
 // Where the hook is, right now: a rope of length L from the gondola anchor,
 // so the drop shortens as the hook swings out (the load stays ON the rope).
 export function hookPos(g) {
