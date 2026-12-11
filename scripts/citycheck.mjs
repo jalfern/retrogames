@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, fireForecasts, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
+import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, fireForecasts, quakeWatch, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
 import { plan } from '../src/games/SimCityMin/planner.js'
 import { SCEN, W, H } from '../src/games/SimCityMin/scen.js'
 
@@ -635,6 +635,116 @@ section('DISASTER PINS')
         let floods = 0
         for (const inp of r.script) { step(g, inp); for (const e of g.events) if (e.type === 'flood') floods++ }
         ok(r.ok && floods === 0, `s${sc} ${SCEN[sc].name}: the competent city took ${floods} flood(s) — placement stopped being the counter`)
+    }
+    // earthquake (#6213): the original's fourth disaster — scripted epicenter,
+    // Chebyshev shake radius, zones-only collapse (roads/plants/stations/parks/
+    // levees stand), burning lots skipped, and the year-before `quakewatch`
+    // foreshock (derived quakeWatch — the shell's crack marker). The quake has
+    // NO counter: placement is the whole answer, so the proven runs must TAKE
+    // the strike (it falls inside all three winning runs) and be touched by
+    // nothing — every epicenter is a field the competent city never builds on.
+    for (const sc of [0, 1, 2]) {
+        const S = SCEN[sc], q = S.quake
+        ok(!!q && q.year >= 2 && q.year < S.deadline && q.r >= 1 && inB(q.x, q.y),
+            `s${sc} ${S.name}: the quake script is not sane (${JSON.stringify(q)})`)
+        ok(S.map[q.y][q.x] !== '~', `s${sc}: the epicenter sits in water — the crack would float`)
+    }
+    {
+        // the fixture city hugs SMOKESTACK's quake field (the north-east
+        // flats, rows 3-7 cols 16-20, are all grass): a road row with a stub,
+        // a plant, two IND (the job base — residents follow), two RES, and
+        // the standing proof — a station, a park, a levee — ALL inside the
+        // shake radius. One more IND is set alight the year before the
+        // strike (AFTER the capture, so the !burn guard excludes it): fire
+        // owns a burning cell's fate, the quake must skip it. The builder
+        // also collects the foreshock count and the pre-strike capture of
+        // what SHOULD fall — developed, unburned zones inside the radius.
+        const q = SCEN[1].quake
+        const quakeCity = () => {
+            const g = newCity(1)
+            for (let x = 16; x <= 20; x++) step(g, { tool: T.ROAD, place: [x, 5] })
+            step(g, { tool: T.ROAD, place: [16, 4] })
+            step(g, { tool: T.PLANT, place: [16, 6] })
+            step(g, { tool: T.IND, place: [17, 4] })
+            step(g, { tool: T.IND, place: [18, 4] })
+            step(g, { tool: T.IND, place: [19, 6] })
+            step(g, { tool: T.RES, place: [19, 4] })
+            step(g, { tool: T.RES, place: [20, 4] })
+            step(g, { tool: T.FIRE, place: [16, 3] })
+            step(g, { tool: T.PARK, place: [20, 6] })
+            step(g, { tool: T.LEVEE, place: [17, 6] })
+            // the stunted lot: surgery, because place() would demand a road.
+            // Unlit and roadless at (20,7) — inside the shake radius, its qv
+            // sits at ~-1.15 every year: it NEVER develops, and an
+            // undeveloped lot has nothing to collapse (the flood law's guard).
+            g.grid[idx(20, 7)].t = T.RES
+            let burnSet = false, watch = 0, expected = null, sawWatch = false
+            for (let t = 0; t < CFG.yearTicks * (q.year + 1) && !g.end; t++) {
+                step(g, {})
+                watch += g.events.filter((e) => e.type === 'quakewatch').length
+                if (g.year === q.year - 1) {
+                    sawWatch = true
+                    if (!burnSet) { g.grid[idx(19, 6)].burn = CFG.fireYears; burnSet = true }
+                    expected = []
+                    for (let yy = q.y - q.r; yy <= q.y + q.r; yy++) {
+                        for (let xx = q.x - q.r; xx <= q.x + q.r; xx++) {
+                            if (!inB(xx, yy)) continue
+                            const c = g.grid[idx(xx, yy)]
+                            if (c.t >= T.RES && c.t <= T.IND && c.lvl > 0 && !c.burn) expected.push(`${xx},${yy}`)
+                        }
+                    }
+                }
+                if (g.year === q.year) break
+            }
+            return { g, watch, expected, sawWatch }
+        }
+        const { g, watch, expected, sawWatch } = quakeCity()
+        ok(g.year === q.year, `the fixture never reached the quake year (ended at ${g.year}, end=${g.end}) — the pin is vacuous`)
+        // the foreshock: exactly one quakewatch, and quakeWatch is silent
+        // outside the watch year (the crack is the warning, never the quake)
+        ok(sawWatch, 'the fixture never reached the watch year — the foreshock pin is vacuous')
+        ok(watch === 1, `the foreshock fired ${watch}× — the ground must stir exactly once`)
+        ok(g.doneQuake === true, 'the strike never fired — doneQuake is false after the quake year')
+        ok(quakeWatch(g) === null, 'quakeWatch still barked after the strike — the crack would outlive the warning')
+        ok(quakeWatch(newCity(1)) === null, 'quakeWatch barked before the watch year opened')
+        // the collapse law: the strike's events ARE the pre-strike capture
+        ok(expected !== null && expected.length >= 4, `only ${expected === null ? 0 : expected.length} developed lots inside the shake radius — the fixture built nothing to collapse`)
+        const quakes = g.events.filter((e) => e.type === 'quake')
+        ok(quakes.length === expected.length && quakes.every((e) => expected.includes(`${e.x},${e.y}`)),
+            `the quake collapsed [${quakes.map((e) => `${e.x},${e.y}`).join(' ')}] but the law said [${expected ? expected.join(' ') : '?'}]`)
+        for (const e of quakes) {
+            const c = g.grid[idx(e.x, e.y)]
+            ok(c.t === T.GRASS && c.lvl === 0 && c.scar === 3, `the collapsed lot at ${e.x},${e.y} is not scarred earth`)
+        }
+        // the standing proof: roads, plant, station, park, levee — all inside
+        // the radius, all engineered, all stand
+        for (const [x, y, t] of [[16, 5, T.ROAD], [17, 5, T.ROAD], [18, 5, T.ROAD], [19, 5, T.ROAD], [20, 5, T.ROAD], [16, 4, T.ROAD], [16, 6, T.PLANT], [16, 3, T.FIRE], [20, 6, T.PARK], [17, 6, T.LEVEE]]) {
+            ok(g.grid[idx(x, y)].t === t, `the cell at ${x},${y} fell — only zones collapse`)
+        }
+        // fire owns a burning cell: the quake skipped the lit lot
+        ok(!quakes.some((e) => e.x === 19 && e.y === 6), 'the quake collapsed a burning lot — fire owns that cell\'s fate')
+        // the stunted lot: undeveloped ground inside the radius stands — the
+        // quake falls on BUILT lots, never on empty zoning (prove-failed:
+        // dropping the `c.lvl <= 0` guard reddens this pin and the match)
+        ok(!quakes.some((e) => e.x === 20 && e.y === 7) && g.grid[idx(20, 7)].t === T.RES,
+            'an undeveloped lot collapsed — nothing to collapse, the quake spares empty ground')
+        // determinism: the same world twice collapses the same lots
+        const { g: g2 } = quakeCity()
+        const scarOf = (c) => c.grid.map((cell, i) => (cell.scar ? i : '')).join(',')
+        ok(scarOf(g) === scarOf(g2), 'the same quake fell different lots twice — the scan rolls dice')
+    }
+    // placement is the counter: the quake strikes DURING every proven run and
+    // touches nothing — and it must actually strike (an empty sky proves less)
+    for (const sc of [0, 1, 2]) {
+        const r = plan(sc)
+        const g = newCity(sc)
+        let hits = 0, struck = false
+        for (const inp of r.script) {
+            step(g, inp)
+            for (const e of g.events) if (e.type === 'quake') hits++
+            if (g.doneQuake) struck = true
+        }
+        ok(r.ok && hits === 0 && struck, `s${sc} ${SCEN[sc].name}: the competent city took ${hits} quake hit(s), struck=${struck} — placement stopped being the counter`)
     }
 }
 

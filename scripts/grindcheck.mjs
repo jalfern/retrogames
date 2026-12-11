@@ -1634,9 +1634,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && CE.pickHint(roll14({ grinding: true }), F14({ grind: 1 })) === null
         && CE.pickHint(roll14({ slope: 0.3, manualT: 0.2 }), F14()) === 'pump'
         && CE.pickHint(roll14(), F14()) === 'ollie')
-    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop, and since slice 133 the rung rides only the RUNG loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times; slice 133 fifth)',
+    ok('the demo promises only what the local rides: manual rides the MANUAL loop — and since #6045 slice 202 the v11 plate too, because the planner hands manual its loose gate there — grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop, and since slice 133 the rung rides only the RUNG loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times; slice 133 fifth; slice 202 sixth)',
         CE.LOOP_EXTRA[2].join(',') === 'manual' && CE.LOOP_EXTRA[4].join(',') === 'grind' && CE.LOOP_EXTRA[5].join(',') === 'spot'
-        && CE.LOOP_EXTRA[11].join(',') === 'rung'
+        && CE.LOOP_EXTRA[11].join(',') === 'manual,rung'
         && CE.LOOP_EXTRA[0] === undefined && CE.LOOP_EXTRA[1] === undefined && CE.LOOP_EXTRA[3] === undefined
         && CE.DEMO_BASE.join(',') === 'pump,ollie,grab,push' && CE.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && CE.demoDone({ pump: 1, ollie: 1, grab: 1 }) === false
@@ -1685,7 +1685,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw15 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const plRaw15 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let coMut15 = coRaw15
-    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
+    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
     let plMut15 = plRaw15
     if (MUT === 'railpop') plMut15 = plRaw15.replace('bot.v === 4 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
     if (MUT === 'railhold') plMut15 = plRaw15.replace('bot.gb < 27', 'bot.gb < 8')
@@ -7471,7 +7471,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'teacharm') coMut39 = coRaw39.replace('st.manualArm === true', 'false')
     if (MUT === 'teachhold') coMut39 = coRaw39.replace('st.manualHold === true', 'true')
     if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < 720', 'Math.abs(st.manualTarget) < 900')
-    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
     const C39 = coMut39 === coRaw39 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut39).toString('base64'))
 
     const simRaw39 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -7612,7 +7612,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         C39.pickDemo(armed, {}, ['manual']) === null
         && C39.pickDemo(live(180), {}, ['manual', 'grind', 'spot', 'pump', 'ollie', 'grab', 'push']) === null
         && JSON.stringify(C39.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -7850,7 +7850,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'revertgain') coMut43 = coRaw43.replace("return 'revert'", 'return null')
     if (MUT === 'revertclimb') coMut43 = coRaw43.replace('const revClimb = f.plant === 1', 'const revClimb = false')
     if (MUT === 'revertarc') coMut43 = coRaw43.replace('const revArc = st.air && st.airPlant === true', 'const revArc = false')
-    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
     if (MUT === 'revertstore') coMut43 = coRaw43.replace("'plant', 'revert', 'manspin'", "'plant', 'manspin'")
     const C43 = coMut43 === coRaw43 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut43).toString('base64'))
 
@@ -7967,7 +7967,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && C43.pickDemo(arc43, SPENT43, ['manual']) === null
         && C43.pickDemo(arc43, {}, []) === null
         && JSON.stringify(C43.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -16117,7 +16117,7 @@ const WORDS62 = {
 
     ok('#3941 slice 132 the card never speaks it (slice-13 honesty, unchanged by slice 133) — DEMO_BASE, DEMO_BEATS and the seven-word card are byte-frozen; pickDemo refuses the beat in every loop that does not ride it (the MANUAL loop at a live climb still answers nothing). Slice 133 superseded the rest of this law\'s pre-shape honestly: LOOP_EXTRA grew key 11:[rung] and the teach-gate roster carries v11, so RUNG became a teaching loop and the paid wire demoMarks — see the slice-133 legs',
         C132.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
-        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C132.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C132.pickDemo(live132(540), { manspin: 1 }, ['manual']) === null
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11/.test(cabRaw132))
@@ -16196,7 +16196,7 @@ const WORDS62 = {
     const live133 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
     const ROSTER133 = /\(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/g
 
-    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join and its only word, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
+    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join — rung\'s word alone until #6045 slice 202 grew manual beside it, because the planner hands v11 manual\'s loose gate so the plate rides the MANUAL too, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
         (cabMut133.match(ROSTER133) || []).length === 2
         && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].join(',') === 'rung'
         && /extra\.includes\('rung'\)\) f\.manspin = 1/.test(coRaw133)
@@ -18994,7 +18994,7 @@ const WORDS62 = {
     let coMut153 = coRaw153
     if (MUT === 'daregate') coMut153 = coRaw153.replace('fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare >= 0')
     if (MUT === 'dareremind') coMut153 = coRaw153.replace('!f.dare && fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare > 0')
-    if (MUT === 'daredemo') coMut153 = coRaw153.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'dare'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }")
+    if (MUT === 'daredemo') coMut153 = coRaw153.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'dare'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }")
     if (MUT === 'daretext') coMut153 = coRaw153.replace("'HOT STEEL — LAND CLEAN, CASH IT'", "'HOT STEEL — LAND CLEAN AND CASH IT NOW'")
     if (MUT === 'daresteal') coMut153 = coRaw153.replace('if (!f.pump && rolling(st)', "if (!f.dare && fin(st.dare) && st.dare > 0) return 'dare'\n    if (!f.pump && rolling(st)")
     const C153 = coMut153 === coRaw153 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut153).toString('base64'))
@@ -19047,7 +19047,7 @@ const WORDS62 = {
         && Object.values(C153.LOOP_EXTRA).every((ex) => C153.pickDemo(hot153, SPENT153, ex) === null)
         && C153.pickDemo(hot153, {}, []) === null
         && JSON.stringify(C153.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C153.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C153.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C153.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C153.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -19164,7 +19164,7 @@ const WORDS62 = {
         CB.pickDemo(quietB, SPENTB, []) === null
         && Object.values(CB.LOOP_EXTRA).every((ex) => CB.pickDemo(quietB, SPENTB, ex) === null)
         && JSON.stringify(CB.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(CB.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(CB.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && !CB.DEMO_BEATS.includes('bite'))
 
     ok('#5517 the cabinet wires the pair honestly — the paid `dare:` byte retires BOTH lessons at the tail of the retire chain (never on the hot tell), the live bite closer mirrors the gate (coachId === \'bite\' shuts the tick the quiet rise ends — off steel, meter settled, or the purse armed), no demoMark signs it, the gate sits between the flip family and the dare gate in the source, and the coach stays presentation-pure (imports no sim)',

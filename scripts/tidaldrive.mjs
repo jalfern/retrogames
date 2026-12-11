@@ -144,6 +144,95 @@ try {
     await wait(500)
     const restarted = await page.evaluate(() => window.__tidalTest.probe())
     ok('over → any key restarts', over === 'over' && restarted.screen === 'play', `over=${over} now=${restarted.screen}`)
+
+    // #6168 BAY SERIES — a full 4-race season in the browser. Real keys pick
+    // the mode, the bay and every start; the game's OWN autopilot fast-forwards
+    // each race; the season's voice (sheet → NEXT RACE → champion) is read off
+    // the DOM, and the carried table is read back through seriesState().
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(400)
+        // real key: ▲ on the menu picks BAY SERIES
+        await page.keyboard.press('ArrowUp')
+        await wait(250)
+        const chipOn = await page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('BAY SERIES'))
+            return !!b && b.className.includes('border-yellow-300')
+        })
+        ok('menu ▲▼ picks BAY SERIES (real key)', chipOn)
+        // real key: the bay picker still means something — race 1 rides it.
+        // The legs above leave the bay wherever they left it, so read it,
+        // flip it, and assert against the flip — never a hardcoded bay.
+        const bay0 = await page.evaluate(() => window.__tidalTest.probe().stage)
+        await page.keyboard.press('ArrowRight')
+        await wait(250)
+        const bay1 = await page.evaluate(() => window.__tidalTest.probe().stage)
+        ok('menu ◀ ▶ still flips the bay under the series picker', bay1 !== bay0, `${bay0}→${bay1}`)
+        // real key: start the season
+        await page.keyboard.press('Space')
+        await wait(600)
+        let st = await page.evaluate(() => window.__tidalTest.seriesState())
+        const seed0 = await page.evaluate(() => window.__tidalTest.probe().seed)
+        ok('season starts on race 1, the picked bay, the schedule seed',
+            !!st && st.settled === 0 && st.schedule[0].bay === bay1 && seed0 === st.schedule[0].seed,
+            `bay=${st && st.schedule[0].bay}/${bay1} seed=${seed0}/${st && st.schedule[0].seed}`)
+        const hudSeries = await page.evaluate(() => {
+            const el = [...document.querySelectorAll('div')].find((d) => /^SERIES \d\/4$/.test(d.textContent.trim()))
+            return el ? el.textContent.trim() : ''
+        })
+        ok('HUD carries the SERIES chip', hudSeries === 'SERIES 1/4', `hud="${hudSeries}"`)
+        // race 1: the contract autopilot drives to the FIELD settle
+        const r1 = await page.evaluate(() => {
+            for (let i = 0; i < 60 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.autoDrive(2000)
+            return window.__tidalTest.seriesState()
+        })
+        ok('race 1 settles on the FIELD, not the hero line', !!r1 && r1.settled === 1 && r1.race === 1,
+            JSON.stringify(r1 && { settled: r1.settled, race: r1.race }))
+        const sheet = await page.evaluate(() => document.body.textContent)
+        const race2Bay = bay1 === 'storm' ? 'SUNNY' : 'STORM'
+        ok('series sheet shows results + standings + the next-race voice',
+            sheet.includes('RACE 1/4 — RESULTS') && sheet.includes('STANDINGS') && sheet.includes(`RACE 2/4: ${race2Bay} BAY`), '')
+        // real key: NEXT RACE — bay and seed follow the schedule
+        await page.keyboard.press('Space')
+        await wait(600)
+        st = await page.evaluate(() => window.__tidalTest.seriesState())
+        const seed1 = await page.evaluate(() => window.__tidalTest.probe().seed)
+        const stage1 = await page.evaluate(() => window.__tidalTest.probe().stage)
+        ok('NEXT RACE rides schedule race 2 (flipped bay, its own seed)',
+            st.settled === 1 && seed1 === st.schedule[1].seed && stage1 === race2Bay.toLowerCase(),
+            `seed=${seed1}/${st && st.schedule[1].seed} stage=${stage1}`)
+        // races 2–4: fast-forward to the crown (dispatched keys mirror the
+        // real ones; keyup rides along so nothing sticks in the pad). Space
+        // is the season's voice ONLY while races remain — one autoDrive burst
+        // can settle the FINAL race inside the same iteration, and pressing
+        // Space on the champion sheet would clear the season before we read.
+        const season = await page.evaluate(async () => {
+            for (let i = 0; i < 120; i++) {
+                const s = window.__tidalTest.seriesState()
+                if (!s || s.done) break
+                window.__tidalTest.autoDrive(2000)
+                const s2 = window.__tidalTest.seriesState()
+                if (window.__tidalTest.probe().screen === 'over' && s2 && !s2.done) {
+                    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+                    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+                }
+                await new Promise((r) => setTimeout(r, 0))
+            }
+            return window.__tidalTest.seriesState()
+        })
+        ok('the season completes all 4 races', !!season && season.done && season.settled === 4,
+            JSON.stringify(season && { settled: season.settled, done: season.done }))
+        const crown = await page.evaluate(() => document.body.textContent)
+        ok('GP COMPLETE crowns a champion with the carried table', crown.includes('GP COMPLETE') && crown.includes('CHAMPION —'), '')
+        const ptsTotal = season ? season.standings.reduce((a, r) => a + r.pts, 0) : -1
+        ok('season points conserve 4 × 13 = 52', ptsTotal === 52, `total=${ptsTotal}`)
+        // real key: the champion sheet returns to the bay
+        await page.keyboard.press('Space')
+        await wait(500)
+        const back = await page.evaluate(() => window.__tidalTest.probe().screen)
+        ok('champion screen → any key returns to the attract', back === 'attract', `screen=${back}`)
+    }
+
     ok('zero page errors end-to-end', errors.length === 0, errors.join(';'))
 
     // #3365 phone chrome clearance — the centre bay/gate banner must stay on

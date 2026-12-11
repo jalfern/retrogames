@@ -46,8 +46,10 @@ AGENTS.md wins.
     a `steer` issue by `jalfern` first (Jon's "do this next", #605 — it
     outranks `next` but never a half-built `building` corpse, step 1b), then
     any issue labeled `next` (Jon's manual override), then the oldest
-    `game-queue`, then the oldest unclaimed `feedback` — builders work the
-    whole queue games-first (#1258, "builders the reverse"); items labeled
+    `game-queue`, then the oldest unclaimed player `feedback` bug (the QA
+    lane's own `QA — …` passes never enter the builder ladder — #6178) —
+    builders work the whole queue games-first (#1258, "builders the
+    reverse"); items labeled
     `building-qa` are held by the QA lane and never candidates, and items
     labeled `lane:manual` belong to hand-run lanes (docs/MANUAL-LANE.md) — also never candidates. NEVER adopt an unlabeled issue, and never one labeled
     `needs-approval`: outside submissions are untrusted until Jon labels them
@@ -76,19 +78,23 @@ AGENTS.md wins.
      Your dev server port is named in your prompt (5173 = slot a, 5178 = slot b).
      Stop it only with `scripts/devstop.sh` (by port). Never `pkill -f` a pattern such as
      "npm run dev": it matches every lane's `opencode run` (the prompt is in argv) and kills them.
-    If the ladder points at a `feedback` item (the queue is empty — "builders
-    the reverse", #1258), **borrow the QA lane's job instead.** Only if `pgrep -f "QA MASTER"` finds no live QA
-    session (the two lanes must never double-claim): take that ONE open `feedback`
-    item — the QA lane's own priority order (`/priority` by `jalfern` first,
-    then `+1`s, then oldest) — and execute `scripts/FORGE-QA.md` steps 2–5 on
-    it: claim `building-qa`, own `qa/<slug>` worktree, reproduce, fix, gate,
-    ship with `Closes #<n>` in the PR body. You run the *procedure* on your
-    own model; the mini stays out of it (you are the studio's only stream).
-    **One ship per session still holds:** a game if you claimed one, else this one
-    QA fix. Report it in STATE.md as `QA: fixed #<n> via PR #<m>`.
-    **Never idle the builder (#841).** If the QA lane has nothing claimable
-    (or a live QA session owns the borrow), do not STOP — run a flagship
-    polish stage instead. Pick one of Jon's flagship games in his order —
+    If the ladder points at a `feedback` item (the queued games are spent),
+    **take it directly — a player bug report is builder work, not a borrow.**
+    Jon, 2026-12-10 (#6178): with four builder slots on one shared queue, an
+    idle builder must not fall through to unasked polish work while
+    player-reported bugs wait. Claim it the normal way (step 2's
+    `forge-claim.sh`) — the `building` label is what keeps the QA lanes off
+    the same item, their own feedback pick order (FORGE-QA.md) is unchanged,
+    and claim-time liveness (#878) settles any race. Build, gate and ship it
+    like any claimed game item, `Closes #<n>` in the PR body — a player bug
+    IS game code. The QA lane's own passes (title `QA — …`) stay with the QA
+    lanes: PR reviews, polish and art & fidelity passes, playtest backlogs
+    and harness work are never builder candidates. **One ship per session
+    still holds:** the one item you claimed, game or player bug.
+    **Never idle the builder (#841).** If the ladder is empty — no corpse,
+    steer, `next`, queued game or open player `feedback` bug — do not STOP
+    and do not idle: run a flagship polish stage instead. Pick one of Jon's
+    flagship games in his order —
     **SSX, Emberwood, COMET DRIFT HD, Myst, DOUBLE DRAGON, R-TYPE** — the last
     two join by Jon's answered #2795 ("both flagships starting with double
     dragon") — skipping any game the QA lane

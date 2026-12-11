@@ -3282,6 +3282,9 @@ const GrindCityGame = () => {
                 // line, so the sentence itself is demonstrated (LOOP_EXTRA 5).
                 // #3941 slice 133 adds the RUNG loop — it climbs the ladder to
                 // its ceiling (LOOP_EXTRA 11), so the climb itself is taught.
+                // #6045 slice 202: the same loop also rides the MANUAL (the
+                // planner hands manual its loose gate at v11), so manual joins
+                // rung in LOOP_EXTRA 11 — the plate chip crosses the floor.
                 const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
