@@ -477,7 +477,11 @@ function objectivesLost(gs) {
 // it for less than they take, screens its general (anything within 2 is
 // intercepted), and the general retreats to safe ground when badly threatened
 // with no kill available. Rung 5 adds blood memory: the step law shuns ground
-// where this side has already fallen. Slice 1's laws survive: strike what it
+// where this side has already fallen. Rung 6 adds self-preservation: the
+// wounded fall back — a trade veto in strikeScore and a fall-back move that
+// reads units only (hp, goal, duty, the generals), never mission names;
+// a living general — either banner — anchors the field and the law yields.
+// Slice 1's laws survive: strike what it
 // can see, hunt what it has seen, the empty-field ambush perch. Still
 // deterministic: seeded tie-breaks only, zero Math.random.
 const TARGET_VALUE = { skirmisher: 6, vigil: 4, brute: 2, fighter: 0, lancer: 0, warden: 0, general: 0 }
@@ -486,6 +490,22 @@ const THREAT_W = 4         // score weight of a move tile's incoming threat
 const SCREEN_W = 6         // score weight of a move tile that screens the freight
 const BLOOD_N = 2          // deaths in a neighborhood that stain it (blood memory)
 const BLOOD_W = 12         // score weight of a step tile inside a blood zone
+// Rung 6 (#6237 item 5): self-preservation — "the wounded fall back". The
+// measured lopsidedness (README, rung 5): combat is a grind to the last man,
+// ford the cruelest (squad survivors 0.2 vs marauders 2.2 — the squad fights
+// to the death instead of kiting). The law reads UNITS only, like every law
+// here: a unit at a third of its hp or less stops trading blood and falls
+// back to safe ground. It is anchored out by a living general — EITHER
+// banner: the brain's own centre of gravity (prize, bodyguard, retreat,
+// perch all read it), so while a head walks the field the battle turns on
+// it and the wounded hold; where no general anchors (the marauders' ford,
+// a fight to the last man) the wounded preserve themselves. Near the clock
+// (turn > MAX_TURNS−12) the whole law yields — the world must resolve, the
+// turtle hazard is real.
+const WOUND_N = 1, WOUND_D = 3   // wounded ⇔ hp·WOUND_D ≤ maxHp·WOUND_N (⅓ of max hp)
+const FLEE_D = 6                 // score weight per tile of distance from the threat
+const FLEE_W = 10                // score weight of a fall-back tile's threat (the general's own)
+const HEAL_W = 8                 // score weight of grove ground — groves heal at turn start
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -616,12 +636,21 @@ function counterAgainst(gs, u, k, f) {
 // counter, the general prize +25 on both sides, the bodyguard +20 (general's
 // intruder OR the freight's intruder — `guard`). Returns null when the
 // hold-fire floor refuses the trade — the counter would kill u and this
-// strike would not kill f — and the unit repositions instead.
-function strikeScore(gs, u, k, f, guard) {
+// strike would not kill f — and the unit repositions instead. `anchored`:
+// a general walks the field (either banner) — the rung-6 self-preservation
+// veto yields while it lives (the battle turns on the head).
+function strikeScore(gs, u, k, f, guard, anchored) {
     const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
         - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
     const counter = counterAgainst(gs, u, k, f)
     if (counter >= u.hp && f.hp > dmg) return null
+    // Self-preservation (rung 6): the wounded refuse a trade that would bleed
+    // them — the counter hurts and this strike is not the kill. The kill is
+    // always taken (offence is still defence), and a counter-0 shot — fired
+    // from outside the foe's band, the skirmisher's kite — is always taken.
+    // A living general anchors the field (either banner): the veto yields.
+    // Near the clock the law yields too: the world must resolve.
+    if (!anchored && gs.turn <= MAX_TURNS - 12 && u.hp * WOUND_D <= u.maxHp * WOUND_N && f.hp > dmg && counter > 0) return null
     let s = dmg * 10 + (f.hp <= dmg ? 80 : 0) + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 3
     if (f.cls === 'general') s += 25
     s += TARGET_VALUE[f.cls] ?? 0
@@ -634,6 +663,13 @@ function strikeScore(gs, u, k, f, guard) {
 export function cpuActUnit(gs, u) {
     if (!u.alive || gs.phase !== 'cpu') return false
     const foes = gs.units.filter((e) => e.alive && e.side !== u.side)
+    // The rung-6 anchor: a general walks the field — either banner. While a
+    // head lives the battle turns on it and self-preservation yields (the law
+    // reads UNITS only, and the general is the brain's own centre of gravity:
+    // prize, bodyguard, retreat and perch all read it). The marauders field
+    // no general — their ford is a fight to the last man, and there the
+    // wounded preserve themselves.
+    const anchored = gs.units.some((e) => e.alive && e.cls === 'general')
     const land = [...reachable(gs, u).keys()]
     const threat = strikeThreat(gs, u)
     const threatAt = (k) => threat.get(k) ?? 0
@@ -655,7 +691,7 @@ export function cpuActUnit(gs, u) {
             const [lo, hi] = CLASSES[u.cls].rng
             const d = hexDist(c, r, f.c, f.r)
             if (d < lo || d > hi) continue
-            const sc = strikeScore(gs, u, k, f, guard)
+            const sc = strikeScore(gs, u, k, f, guard, anchored)
             if (!sc) continue                                  // hold-fire floor: refused
             const s = sc.s + gs.rng() * 0.5                    // seeded tie-break
             if (!best || s > best.s) best = { k, c, r, f, s, dmg: sc.dmg, counter: sc.counter }
@@ -681,6 +717,56 @@ export function cpuActUnit(gs, u) {
         if (safe && (safe.c !== u.c || safe.r !== u.r)) {
             u.c = safe.c; u.r = safe.r; u.acted = true
             return { moved: true, retreat: true }
+        }
+    }
+    // SELF-PRESERVATION (rung 6): the wounded fall back. A unit at a third of
+    // its hp or less — with no freight goal and no bodyguard duty, the two
+    // laws that outrank self-preservation — stops trading blood: the veto
+    // above refuses the bleeding strikes, the kill is always taken first, and
+    // with no strike taken the unit falls back to the safest ground it can
+    // reach. Distance from the nearest threat is paid, threat is shunned with
+    // the general's own weight, groves are preferred (they heal at turn
+    // start), cover and height break ties, blood ground is shunned like the
+    // step law, seeded tie-break. Fog-honest: the threat it flees is a SEEN
+    // foe, else the freshest memory — nothing seen or remembered ⇒ nothing to
+    // flee ⇒ the unit advances as before. A living general anchors the field
+    // (either banner) and the whole law yields while it walks — the battle
+    // turns on the head. Near the clock the law yields too (the world must
+    // resolve), and a unit already on the safest ground holds it — in HOLD
+    // THE FORD, holding IS the objective. (A courier defending its OWN
+    // general needs no term of its own: the carrier has its general in
+    // sight by definition, so `!anchored` already subsumes that guard.)
+    if (!anchored && gs.turn <= MAX_TURNS - 12 && u.hp * WOUND_D <= u.maxHp * WOUND_N
+        && !u.goal && !fintruder) {
+        const seenF = foes.filter((f) => visibleTo(gs, u.side, f.c, f.r))
+        let src = null
+        if (seenF.length) {
+            seenF.sort((a, b) => hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r))
+            src = { c: seenF[0].c, r: seenF[0].r }
+        } else {
+            const mem = Object.entries(gs.lastSeen[u.side]).map(([id, m]) => ({ id: +id, ...m }))
+            mem.sort((a, b) => (b.turn - a.turn) || (hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r)))
+            if (mem.length) src = { c: mem[0].c, r: mem[0].r }
+        }
+        if (src) {
+            const zones = bloodZones(gs, u.side)
+            let fb = null
+            for (const k of land) {
+                const c = k % COLS, r = (k / COLS) | 0
+                const d = hexDist(c, r, src.c, src.r)
+                const s = d * FLEE_D - threatAt(k) * FLEE_W
+                    + (gs.tiles[k].terr === 'grove' ? HEAL_W : 0)
+                    + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 2
+                    - (zones.has(k) ? BLOOD_W : 0)
+                    + gs.rng() * 0.5
+                if (!fb || s > fb.s) fb = { k, c, r, s }
+            }
+            if (fb && fb.k !== key(u.c, u.r)) {
+                u.c = fb.c; u.r = fb.r; u.acted = true
+                return { moved: true, fallback: true }
+            }
+            u.acted = true
+            return { held: true }
         }
     }
     // no strike available — move
@@ -756,7 +842,7 @@ export function cpuActUnit(gs, u) {
         const t2 = targetsFrom(gs, u, u.c, u.r).filter((f) => visibleTo(gs, u.side, f.c, f.r))
         let best2 = null
         for (const f of t2) {
-            const sc = strikeScore(gs, u, key(u.c, u.r), f, guard)
+            const sc = strikeScore(gs, u, key(u.c, u.r), f, guard, anchored)
             if (!sc) continue                                  // hold-fire floor: refused
             const s = sc.s + gs.rng() * 0.5
             if (!best2 || s > best2.s) best2 = { f, s }

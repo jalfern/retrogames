@@ -7,8 +7,9 @@
 // escort) · CPU brain (slice 1: strike/perch/memory; slice 2: threat map,
 // threat-avoid movement, wounded preference, hold-fire floor, bodyguard
 // intercept, general retreat) · rung 4 (freight doctrine: haul, screen) ·
-// rung 5 (blood memory: record, zones, avoidance) ·
-// self-play termination + determinism.
+// rung 5 (blood memory: record, zones, avoidance) · rung 6 (self-preservation:
+// wounded veto, fall back, general anchor, clock yield, duty gates, ford floor)
+// · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
 // every distance the scenes rely on is re-derived with the sim's OWN hex
@@ -890,6 +891,327 @@ const strikeReach = (gs, u, c, rr) => {
     }
     r.check('shrine: escort is winnable self-play (haul + screen doctrine)',
         games === 20 && stalls === 0 && wins >= 7, `win ${wins}/${games}, stall ${stalls}`)
+}
+
+// ------------------------------- rung 6: the wounded fall back --------------
+{
+    // The pacing law (#6237 item 5), measured: without it combat is a grind
+    // to the last man — on the ford the squad's survivors ran 0.2 against the
+    // marauders' 2.2. The law reads UNITS only, like every law here: a unit
+    // at a third of its hp or less stops trading blood. The veto (in
+    // strikeScore) refuses the strikes that would bleed it; the kill is
+    // always taken; with no strike taken the unit falls back to the safest
+    // ground it can reach — distance from the threat paid, threat shunned
+    // with the general's own weight, groves preferred, cover and height
+    // breaking ties, blood ground shunned. A living general on EITHER banner
+    // anchors the field and the whole law yields (the battle turns on the
+    // head); near the clock it yields too (the world must resolve); duty
+    // outranks self-preservation (the hauling courier hauls, the bodyguard
+    // screens); and a unit already on the safest ground HOLDS it — in HOLD
+    // THE FORD, holding is the objective. No win rule, deployment count or
+    // damage curve is touched: the law only changes what the brain does with
+    // the rules it already has.
+    //
+    // Wounded := hp·3 ≤ maxHp. The scene hp values sit on exact boundaries —
+    // lancer 4/15, vigil 4/13, skirmisher 4/12, cart 2/8 wounded; 15/15,
+    // 13/13, 3/8 not. Every distance is re-derived with the sim's own hex
+    // laws; a scene that drifted SKIPs loudly.
+    const wounded = (cls, hp) => hp * 3 <= CLASSES[cls].hp
+
+    // ---- the veto: the wounded refuse a bleeding trade ----
+    {
+        // A wounded lancer (4/15) next to a full fighter: the trade pays dmg
+        // 5 for counter 2 — refused. With no strike taken, the unit falls
+        // back instead: both halves of the law in one scene.
+        const gs = scene([
+            { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+        ])
+        if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4)) {
+            r.skip('rung 6: veto', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: the wounded refuse a bleeding trade — and fall back',
+                res.fallback === true && attacksIn(gs).length === 0 && at(gs, 0).hp === 4,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // Control: the healthy lancer (15/15) takes the same trade.
+        const gs = scene([
+            { side: 0, cls: 'lancer', c: 8, r: 6 },
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+        ])
+        if (hexDist(8, 6, 7, 6) !== 1 || wounded('lancer', CLASSES.lancer.hp)) {
+            r.skip('rung 6: veto control', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: the healthy do not — the trade is taken',
+                res.dmg === 5 && at(gs, 1).hp === 8 && at(gs, 0).hp === 13,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // The kill is always taken — offence is still defence: the fighter
+        // at 3 hp dies to the strike, and the dead deal no counter.
+        const gs = scene([
+            { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 7, r: 6, hp: 3 },
+        ])
+        if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4)) {
+            r.skip('rung 6: kill', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: the kill is always taken — no counter from the dead',
+                res.killed === true && res.counter === 0 && !at(gs, 1).alive && at(gs, 0).hp === 4,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // The counter-0 kite: the wounded skirmisher (4/12) shoots from
+        // range 2 — outside the fighter's band — so no counter can answer.
+        // A shot that cannot bleed the shooter is always taken.
+        const gs = scene([
+            { side: 0, cls: 'skirmisher', c: 5, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+        ])
+        if (hexDist(5, 6, 7, 6) !== 2 || !wounded('skirmisher', 4)) {
+            r.skip('rung 6: kite', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: a counter-0 shot is always taken — the kite holds',
+                res.dmg === 4 && res.counter === 0 && at(gs, 1).hp === 9 && at(gs, 0).hp === 4,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // THE ANCHOR: a living general on either banner turns the battle on
+        // its head — the veto yields. The same board as the first pin plus a
+        // general the lancer cannot reach (d 7, mov 5): the wounded lancer
+        // now takes the trade it refused at turn 1.
+        const gs = scene([
+            { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 1, cls: 'general', c: 12, r: 11 },
+        ])
+        if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4)
+            || strikeReach(gs, at(gs, 0), 12, 11) <= 1) {
+            r.skip('rung 6: anchor veto', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: a living general anchors the field — the veto yields',
+                res.dmg === 5 && at(gs, 1).hp === 8 && at(gs, 0).hp === 2,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+
+    // ---- the fall back: no strike taken ⇒ run for safer ground ----
+    {
+        // A wounded vigil (4/13) with a fighter at exactly its sight range —
+        // visible, but beyond the fighter's reach (mov 4 + band 1 = 5). No
+        // strike is possible, so the unit falls back: the distance from the
+        // threat grows.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 8, r: 6 },
+        ])
+        if (hexDist(2, 6, 8, 6) !== CLASSES.vigil.sight || !wounded('vigil', 4)) {
+            r.skip('rung 6: fall back', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            const u = at(gs, 0)
+            r.check('rung 6: the wounded fall back to safer ground',
+                res.fallback === true && hexDist(u.c, u.r, 8, 6) > CLASSES.vigil.sight,
+                `landed (${u.c},${u.r}), res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // Control: the healthy vigil (13/13) advances on the seen foe —
+        // self-preservation is a wounded man's law only.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6 },
+            { side: 1, cls: 'fighter', c: 8, r: 6 },
+        ])
+        if (hexDist(2, 6, 8, 6) !== CLASSES.vigil.sight || wounded('vigil', CLASSES.vigil.hp)) {
+            r.skip('rung 6: fall back control', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            const u = at(gs, 0)
+            r.check('rung 6: the healthy advance — no fall back',
+                !res.fallback && res.moved === true && hexDist(u.c, u.r, 8, 6) <= CLASSES.vigil.sight,
+                `landed (${u.c},${u.r}), res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // Fog-honest: the threat it flees is a SEEN foe, else the freshest
+        // memory. The fighter is out of sight (d 10 > 6) — the wounded vigil
+        // still flees the ground it remembers.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 12, r: 6 },
+        ])
+        gs.lastSeen[0][99] = { c: 8, r: 6, turn: 1 }
+        if (hexDist(2, 6, 12, 6) !== 10 || hexDist(2, 6, 12, 6) <= CLASSES.vigil.sight
+            || !wounded('vigil', 4)) {
+            r.skip('rung 6: memory', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            const u = at(gs, 0)
+            r.check('rung 6: the wounded flee the freshest memory — fog-honest',
+                res.fallback === true && hexDist(u.c, u.r, 8, 6) > 6,
+                `landed (${u.c},${u.r}), res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // HOLD: a unit already on the safest ground holds it — in HOLD THE
+        // FORD, holding IS the objective. The corner (0,0) on a grove, the
+        // threat remembered at (0,8): rows diverge in cube space, so every
+        // tile on row 0 sits at distance 8 from the mark — the grove (+8)
+        // and its cover (+2) make the corner the unique argmax by a margin
+        // the seeded jitter (≤ 0.5) cannot flip. The score is re-derived
+        // here with the sim's own laws; drift SKIPs loudly.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 0, r: 0, hp: 4 },
+            { side: 1, cls: 'fighter', c: 14, r: 11 },
+        ], { tiles: [[0, 0, 0, 'grove']] })
+        gs.lastSeen[0][99] = { c: 0, r: 8, turn: 1 }
+        const u = at(gs, 0)
+        const threat = strikeThreat(gs, u)
+        const zones = bloodZones(gs, 0)
+        let top = null, second = null
+        for (const k of reachable(gs, u).keys()) {
+            const t = gs.tiles[k]
+            const s = hexDist(k % COLS, (k / COLS) | 0, 0, 8) * 6 - (threat.get(k) ?? 0) * 10
+                + (t.terr === 'grove' ? 8 : 0) + t.elev * 2 + terrDef(t) * 2
+                - (zones.has(k) ? 12 : 0)
+            if (!top || s > top.s) { second = top; top = { k, s } }
+            else if (!second || s > second.s) second = { k, s }
+        }
+        if (hexDist(0, 0, 0, 8) !== 8 || hexDist(0, 0, 14, 11) <= CLASSES.vigil.sight
+            || !wounded('vigil', 4) || !top || top.k !== key(0, 0) || top.s - second.s <= 0.5) {
+            r.skip('rung 6: hold', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, u)
+            r.check('rung 6: a unit already on the safest ground holds it',
+                res.held === true && u.c === 0 && u.r === 0 && u.acted === true,
+                `argmax ${top.s} vs ${second?.s}, res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // THE ANCHOR, fall-back side: the wounded vigil of the fall-back pin
+        // plus a general far out of its reach (this pins the anchor, not a
+        // strike): the law yields and the vigil advances on the seen foe.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 8, r: 6 },
+            { side: 1, cls: 'general', c: 12, r: 11 },
+        ])
+        if (hexDist(2, 6, 8, 6) !== CLASSES.vigil.sight || !wounded('vigil', 4)
+            || strikeReach(gs, at(gs, 0), 12, 11) <= 1) {
+            r.skip('rung 6: anchor fall back', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: a living general anchors the field — the fall back yields',
+                !res.fallback && res.moved === true && attacksIn(gs).length === 0,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+
+    // ---- the clock: near it the world must resolve ----
+    {
+        // Turn 49 — the first turn past MAX_TURNS−12: the veto yields and
+        // the wounded lancer takes the trade it refused at turn 1.
+        const gs = scene([
+            { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+        ], { turn: MAX_TURNS - 11 })
+        if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4) || gs.turn <= MAX_TURNS - 12) {
+            r.skip('rung 6: clock veto', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: near the clock the veto yields — the trade is taken',
+                res.dmg === 5 && at(gs, 1).hp === 8,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // Same turn, fall-back side: the wounded vigil no longer runs — it
+        // advances on the seen foe like any healthy unit.
+        const gs = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+            { side: 1, cls: 'fighter', c: 8, r: 6 },
+        ], { turn: MAX_TURNS - 11 })
+        if (hexDist(2, 6, 8, 6) !== CLASSES.vigil.sight || !wounded('vigil', 4)
+            || gs.turn <= MAX_TURNS - 12) {
+            r.skip('rung 6: clock fall back', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            r.check('rung 6: near the clock the fall back yields — the world resolves',
+                !res.fallback && res.moved === true,
+                `res=${JSON.stringify(res)}`)
+        }
+    }
+
+    // ---- duty outranks self-preservation ----
+    {
+        // SCREEN: a foe at the cart. The wounded vigil (4/13), six hexes
+        // from that foe, does NOT fall back while the freight is threat-
+        // ened — it closes the distance instead (bodyguard duty).
+        const gs = scene([
+            { side: 0, cls: 'cart', c: 3, r: 6 },
+            { side: 1, cls: 'fighter', c: 5, r: 6 },
+            { side: 0, cls: 'vigil', c: 11, r: 6, hp: 4 },
+        ])
+        if (hexDist(3, 6, 5, 6) !== 2 || hexDist(11, 6, 5, 6) !== 6 || !wounded('vigil', 4)) {
+            r.skip('rung 6: screen duty', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 2))
+            const u = at(gs, 2)
+            r.check('rung 6: the bodyguard does not fall back — the screen holds',
+                !res.fallback && hexDist(u.c, u.r, 5, 6) <= 6,
+                `landed (${u.c},${u.r}), res=${JSON.stringify(res)}`)
+        }
+    }
+    {
+        // HAUL: the wounded cart (2/8) with a fighter at its wheel (visible,
+        // d 2) keeps hauling — the freight's destination outranks everything.
+        const gs = scene([
+            { side: 0, cls: 'cart', c: 3, r: 6, hp: 2, goal: { c: 9, r: 6 } },
+            { side: 1, cls: 'fighter', c: 5, r: 6 },
+        ])
+        if (hexDist(3, 6, 5, 6) !== 2 || hexDist(3, 6, 9, 6) !== 6 || !wounded('cart', 2)) {
+            r.skip('rung 6: haul duty', 'scene drifted')
+        } else {
+            const res = cpuActUnit(gs, at(gs, 0))
+            const u = at(gs, 0)
+            r.check('rung 6: the hauling courier keeps hauling — duty outranks self-preservation',
+                res.moved === true && !res.fallback && hexDist(u.c, u.r, 9, 6) < 6,
+                `landed (${u.c},${u.r}), res=${JSON.stringify(res)}`)
+        }
+    }
+
+    // ---- the measured promise: the ford floor ----
+    {
+        // HOLD THE FORD is the cruelest mission — the law's reason for
+        // existing. No general anchors it (the marauders field none), so the
+        // wounded on both sides preserve themselves. Measured on this batch:
+        // the squad wins 6/40 without the law, 9/40 with it (x10 batch:
+        // 14 → 24). Pinned as a floor with headroom — removing the law
+        // turns this red. Zero stalls: the clock yield guarantees the world
+        // resolves; the law never turtles.
+        let wins = 0, stalls = 0, games = 0
+        for (let seed = 1000; seed < 1120; seed++) {
+            if (seed % 3 !== 1) continue
+            games++
+            const gs = makeGame(seed)
+            let n = 0
+            while (!gs.end && n < 20000) { autoStep(gs); n++ }
+            if (!gs.end) stalls++
+            else if (gs.end === 'win') wins++
+        }
+        r.check('rung 6: the ford floor — self-preservation makes HOLD THE FORD winnable',
+            games === 40 && stalls === 0 && wins >= 8, `win ${wins}/${games}, stall ${stalls}`)
+    }
 }
 
 // --------------------------------- self-play: termination + determinism ------
