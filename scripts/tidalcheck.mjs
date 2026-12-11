@@ -210,8 +210,8 @@ if (MUT) {
         exitnolevel: { from: 'EXIT_LEVEL * level', to: 'EXIT_LEVEL * 0', note: 'the level term dead — a leaned hull exits as straight as a level one' },
         exitmin: { from: 'export const EXIT_MIN = 0.92', to: 'export const EXIT_MIN = 0.80', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
         // #6168 slice 7 — THE BUMP: the contact law replaces the sticky grind.
-        // bumpgrind: the old sticky grind returns — both hulls pay 1.5% per tick.
-        bumpgrind: { from: 'init.speed = Math.max(0, init.speed - loss.toll)', to: 'init.speed *= 0.985; abs.speed *= 0.985; init.speed = Math.max(0, init.speed - loss.toll)', note: 'the sticky grind returns on top of the law' },
+        // bumpgrind: the old sticky grind returns — the law is replaced, not augmented.
+        bumpgrind: { from: 'const loss = roles.initiator ? bumpLoss(roles.closing) : null', to: 'const loss = null; a.speed *= 0.985; b.speed *= 0.985', note: 'the sticky grind returns — THE BUMP law dead' },
         // bumptonull: the law never fires — contacts are free (positional push only).
         bumptonull: { from: 'const loss = roles.initiator ? bumpLoss(roles.closing) : null', to: 'const loss = null', note: 'THE BUMP dead — contacts pay nothing' },
         // bumpflip: the roles invert — the rammer absorbs, the target pays toll.
