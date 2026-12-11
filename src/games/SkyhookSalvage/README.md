@@ -108,7 +108,8 @@ amber corner lamps, and a blinking red crown beacon. Delivered silhouettes stack
 the delivery log, in steel.
 
 **Honest gaps (slice 3, as shipped):** no rig quotas or upgrades (the rigs pay, they don't
-task); the flare is cosmetic. Rig collision landed in slice 4 — below.
+task); the flare is cosmetic. Rig collision landed in slice 4, quotas and upgrades in slice 5 —
+below.
 
 ## The weather turns (slice 4)
 
@@ -150,9 +151,44 @@ that teach the ring (`STRIKE INBOUND — CLIMB ABOVE THE ARC`). None of it touch
 randomness: the juice rngs (`rainRng`, `sprayRng`, `boltRng`) are presentation-only mulberry
 streams, exactly like the spray.
 
-**Honest gaps (slice 4):** no rig quotas or upgrades still (slice 5 — the rigs pay, they don't
-task); the flare is still cosmetic; wind push has no visual on the ship itself (the rain
-shear and the drift are the tell); distant cells don't dim the moon.
+**Honest gaps (slice 4):** no rig quotas or upgrades still (landed in slice 5 — below); the
+flare is still cosmetic; wind push has no visual on the ship itself (the rain shear and the
+drift are the tell); distant cells don't dim the moon.
+
+## The rigs task, and they upgrade (slice 5)
+
+The rigs stop being pure paywalls and become **tasks**. Every rig seeds a CONTRACT
+(`spawnRigs`): `RIG_QUOTA` (3) deliveries to fill it, +`RIG_QUOTA_AREA_STEP` (1) per area
+beyond the first. Deterministic from area — **zero new rng draws**: the lockstep stream never
+moves on its own, and `tier`/`contract` ride `hashState` like any other sim state (`stateOf`
+carries `rigContract`, the task left across the field).
+
+- **Fill it**: each set-down ticks the contract down. While carrying, the HUD reads the
+  nearest rig — `RIG T# · CONTRACT done/len` — so the task is legible mid-flight.
+- **Pay it off**: a FILLED contract pays `QUOTA_BONUS` (900, +`QUOTA_BONUS_AREA_STEP` 300 per
+  area) on top of the deliveries, and the crew patches `QUOTA_REPAIR` (30) hull, capped at
+  `HULL_MAX`.
+- **Upgrade it**: `tier++`. An upgraded rig pays `TIER_PAY` (150) more per delivery and tasks
+  a longer contract next (`contractLen` grows +1 per tier above 1). The crown beacon wears
+  the tier colour — red → amber → green → blue (`TIER_BEACON` in `art.js`) — and the
+  `rebuildRigs` on the delivery makes the upgrade visible on the steel.
+- **The flare payoff**: the `quota` event fires signal flares from the rig's flare stack —
+  additive spheres that climb, slow against the night, hang and fall (`flareRng`, a
+  presentation-only mulberry stream — the same law as the spray and the bolt juice). A whistle
+  up, a higher chime, a burning hiss; the `say`-line names the bonus, the patch and the new
+  tier. Cosmetic by design — the sim never sees a flare.
+- **A clear re-seeds**: new waters, new jackets, fresh contracts at tier 1 — the upgrades die
+  with the area, like the deliveries.
+- **The autopilot is untouched**: it still flies the survey→winch→stow/set-down cycle and
+  delivers on every win-proof seed; the contract is a player-facing task the proof doesn't
+  need. `skyhookcheck` section 9 pins the whole ladder — seeds, fill, bonus, patch (exact and
+  capped), tier pay, re-seed, hash — and four mutants (`quotaskip`, `tierflat`, `norepair`,
+  `bonusoff`) each go red.
+
+**Honest gaps (slice 5):** the contract read lives on the carry HUD only — there is no
+per-rig board anywhere else; the tier beacon colours cap at four (tier 5+ keeps the blue);
+wind push still has no visual on the ship itself, and distant cells still don't dim the moon
+(slice-4 gaps that remain).
 
 ## Attract mode is the win proof
 
