@@ -30,6 +30,11 @@
 //      fair ring), surging 8–24 hull within STRIKE_R below STRIKE_ALT; the
 //      jacket is SOLID below the deck (pushed out, momentum killed, clang)
 //      and open above it; the autopilot climbs for a lit fuse;
+//   9. the rigs task, and they upgrade (slice 5) — every rig seeds a
+//      CONTRACT (deliveries fill it, +1 per area); a filled contract pays a
+//      bonus, patches the hull and UPGRADES the rig (tier: better pay per
+//      delivery, a longer next contract, a new beacon colour); a clear
+//      re-seeds fresh contracts — and the task rides the sim (stateOf, hash);
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -50,6 +55,10 @@
 //      node scripts/skyhookcheck.mjs --mutate=cellmix  (no bolt ever falls in a cell → red)
 //      node scripts/skyhookcheck.mjs --mutate=steel    (the legs don't kill momentum → red)
 //      node scripts/skyhookcheck.mjs --mutate=ghost    (the jacket is fly-through → red)
+//      node scripts/skyhookcheck.mjs --mutate=quotaskip (the contract never fills → red)
+//      node scripts/skyhookcheck.mjs --mutate=tierflat  (the upgraded rig pays flat → red)
+//      node scripts/skyhookcheck.mjs --mutate=norepair  (filling patches no hull → red)
+//      node scripts/skyhookcheck.mjs --mutate=bonusoff  (a filled contract pays no bonus → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -104,6 +113,14 @@ if (MUT) {
         steel: { from: 's.speed = 0', to: 's.speed = CRUISE', note: 'the steel does not kill the momentum' },
         // the jacket is fly-through — the legs are not solid below the deck.
         ghost: { from: 'if (s.y >= deckY + RIG_SOLID_BELOW) continue', to: 'if (s.y >= deckY - RIG_SOLID_BELOW * 1e6) continue', note: 'the jacket is fly-through — the legs never bite' },
+        // the contract never fills — deliveries never tick it down.
+        quotaskip: { from: 'catchRig.contract--', to: 'catchRig.contract += 0', note: 'the contract never fills' },
+        // the upgraded rig pays flat — the tier bonus is dead.
+        tierflat: { from: 'g.score += (catchRig.tier - 1) * TIER_PAY', to: 'g.score += 0 * (catchRig.tier - 1) * TIER_PAY', note: 'the tier bonus pays nothing' },
+        // filling patches no hull — the crew's repair is dead.
+        norepair: { from: 'g.hull = Math.min(HULL_MAX, g.hull + QUOTA_REPAIR)', to: 'g.hull = Math.min(HULL_MAX, g.hull + 0 * QUOTA_REPAIR)', note: 'filling the contract patches no hull' },
+        // the filled contract pays no bonus — the task is free.
+        bonusoff: { from: 'g.score += bonus', to: 'g.score += 0 * bonus', note: 'a filled contract pays no bonus' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -129,8 +146,9 @@ const {
     STRIKE_WARN, STRIKE_CELL_CHANCE, STRIKE_FAIR_IN, STRIKE_FAIR_OUT,
     STRIKE_R, STRIKE_ALT, STRIKE_DMG_MIN, STRIKE_DMG_MAX, DODGE_R,
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
+    RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
 } = await import('../src/games/SkyhookSalvage/sim.js')
-const { buildSeaMesh, buildRig } = await import('../src/games/SkyhookSalvage/art.js')
+const { buildSeaMesh, buildRig, TIER_BEACON } = await import('../src/games/SkyhookSalvage/art.js')
 
 const DT = 1 / 60
 const runFor = (g, seconds, padFn) => {
@@ -180,7 +198,7 @@ const setDownCycle = (g, alt = 20) => {
     return { rig, w, events, removed: !g.wrecks.includes(w) }
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 4: the weather turns)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 5: the rigs task)')
 
 // — 1. boot —
 {
@@ -920,6 +938,121 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 4: the weather turns)')
     const hasher2 = makeGame(0xc0ffee)
     hasher2.cells[0].x += 1
     ok('weather: the cells ride the hash — the sky is sim state', hashState(hasher2) !== hPlain)
+}
+
+// — 9. the rigs task, and they upgrade (slice 5) —
+// Every rig seeds a CONTRACT; deliveries fill it. A filled contract pays a
+// bonus, patches the hull and UPGRADES the rig — better pay per delivery, a
+// longer next contract, a new beacon colour. Contracts are deterministic
+// from area: zero rng draws, the lockstep stream never moves on its own.
+{
+    // — boot: every rig seeds a fresh contract, deterministic from area —
+    const boot = makeGame(0x5eed)
+    ok('quota: every rig seeds tier 1 with a full contract',
+        boot.rigs.every((r) => r.tier === 1 && r.contract === RIG_QUOTA && r.contractLen === RIG_QUOTA),
+        boot.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' '))
+    // the contract grows with the area — drive the sim's own clear to get there
+    const grown = makeGame(0x5eed)
+    grown.wrecks = []   // clear the area-1 field: the clear steps area → 2
+    tickSim(grown, {})
+    ok('quota: the contract grows with the area (+1 per area beyond the first)',
+        grown.area === 2 && grown.rigs.every((r) => r.tier === 1 &&
+            r.contract === r.contractLen &&
+            r.contractLen === RIG_QUOTA + (grown.area - 1) * RIG_QUOTA_AREA_STEP),
+        `${grown.rigs[0].contractLen} at area ${grown.area}`)
+
+    // — fill a contract: three set-downs on the SAME rig — the bonus lands,
+    // the rig upgrades and re-tasks, the quota event names the payoff —
+    {
+        const g = makeGame(0x5eed)
+        g.nextStrike = 1e9   // isolate: no bolt over the task
+        const score0 = g.score
+        const fill = []
+        for (let i = 0; i < RIG_QUOTA; i++) fill.push(setDownCycle(g, 20))
+        const all = fill.flatMap((f) => f.events)
+        const deliver = all.filter((e) => e.type === 'deliver')
+        const quota = all.find((e) => e.type === 'quota')
+        const rig = g.rigs[0]
+        ok('quota: three set-downs fill the contract — exactly one quota event',
+            deliver.length === RIG_QUOTA && fill.every((f) => f.removed) && !!quota,
+            `deliver=${deliver.length} quota=${!!quota}`)
+        ok('quota: filling pays the bonus on top of the deliveries',
+            g.score >= score0 + RIG_QUOTA * RIG_PAY + QUOTA_BONUS,
+            `+${g.score - score0} ≥ ${RIG_QUOTA * RIG_PAY + QUOTA_BONUS}`)
+        ok('quota: the rig upgrades — tier 2, a longer next contract, re-tasked',
+            rig.tier === 2 && rig.contract === rig.contractLen &&
+            rig.contractLen === RIG_QUOTA + (rig.tier - 1) * RIG_QUOTA_AREA_STEP,
+            `T${rig.tier} ${rig.contract}/${rig.contractLen}`)
+        ok('quota: the quota event names the new tier and the pay',
+            !!quota && quota.tier === 2 && quota.pay >= QUOTA_BONUS,
+            `tier ${quota && quota.tier} pay ${quota && quota.pay}`)
+        ok('quota: each deliver event carries its real pay',
+            deliver.every((e) => e.pay >= RIG_PAY))
+    }
+
+    // — the crew patches the hull on completion: +QUOTA_REPAIR, capped —
+    {
+        const g = makeGame(0x5eed)
+        g.nextStrike = 1e9
+        g.hull = 50
+        for (let i = 0; i < RIG_QUOTA; i++) setDownCycle(g, 20)
+        ok('quota: filling the contract patches the hull (+' + QUOTA_REPAIR + ')',
+            g.hull === 50 + QUOTA_REPAIR, `hull ${g.hull}`)
+        const cap = makeGame(0x5eed)
+        cap.nextStrike = 1e9
+        cap.hull = HULL_MAX - 5
+        for (let i = 0; i < RIG_QUOTA; i++) setDownCycle(cap, 20)
+        ok('quota: the patch never overfills the hull', cap.hull === HULL_MAX, `hull ${cap.hull}`)
+    }
+
+    // — the upgraded rig pays better: TIER_PAY extra per delivery —
+    {
+        const g = makeGame(0x5eed)
+        g.nextStrike = 1e9
+        for (let i = 0; i < RIG_QUOTA; i++) setDownCycle(g, 20)  // fill → tier 2
+        const score0 = g.score
+        const { events } = setDownCycle(g, 20)                    // the 4th: tier-2 pay
+        const paid = events.filter((e) => e.type === 'deliver').reduce((n, e) => n + e.pay, 0)
+        ok('quota: the upgraded rig pays TIER_PAY more per delivery',
+            g.score >= score0 + RIG_PAY + TIER_PAY && paid >= RIG_PAY + TIER_PAY,
+            `score +${g.score - score0}, event pay ${paid}`)
+    }
+
+    // — a clear re-seeds FRESH contracts — the upgrades die with the area —
+    {
+        const g = makeGame(0x5eed)
+        g.rigs[0].tier = 3; g.rigs[0].contract = 1
+        for (const w of [...g.wrecks]) stowCycle(g, w)
+        ok('quota: a clear re-seeds fresh contracts at tier 1',
+            g.rigs.every((r) => r.tier === 1 && r.contract === r.contractLen &&
+                r.contractLen === RIG_QUOTA + (g.area - 1) * RIG_QUOTA_AREA_STEP),
+            g.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' '))
+    }
+
+    // — the upgrade is visible on the steel: the beacon wears the tier —
+    {
+        const beaconHex = (tier) => buildRig({ derrick: 1.0, tier }, null).beacon.material.color.getHex()
+        ok('quota: the crown beacon wears the tier colour (clamped at the last)',
+            beaconHex(1) === TIER_BEACON[0] && beaconHex(2) === TIER_BEACON[1] &&
+            beaconHex(3) === TIER_BEACON[2] && beaconHex(4) === TIER_BEACON[3] &&
+            beaconHex(9) === TIER_BEACON[TIER_BEACON.length - 1],
+            TIER_BEACON.map((c) => c.toString(16)).join(' '))
+    }
+
+    // — the task rides the sim: stateOf counts what's left, the hash mixes it —
+    {
+        const g = makeGame(0x5eed)
+        const left = g.rigs.reduce((n, r) => n + r.contract, 0)
+        ok('quota: stateOf carries the contracts left', stateOf(g).rigContract === left,
+            `${stateOf(g).rigContract} vs ${left}`)
+        const h0 = hashState(g)
+        g.rigs[0].contract--
+        ok('quota: the contract rides the hash', hashState(g) !== h0)
+        const h1 = hashState(g)
+        g.rigs[0].contract++
+        g.rigs[0].tier++
+        ok('quota: the tier rides the hash — the upgrade is sim state', hashState(g) !== h1)
+    }
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

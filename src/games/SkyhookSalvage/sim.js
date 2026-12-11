@@ -1,14 +1,16 @@
-// sim.js — SKYHOOK SALVAGE slice 4: the pure, seeded sim.
+// sim.js — SKYHOOK SALVAGE slice 5: the pure, seeded sim.
 //
 // Flight over a stormy sea: one-stick controls with momentum, a hull the
 // swells bite, a survey loop that marks each wreck, the WINCH (slice 2),
-// the RIGS and the SET-DOWN (slice 3) — and — slice 4 — THE WEATHER TURNS:
-// storm cells with real structure (a wind that pushes the hull, systems
-// that live out a life and re-seed mid-area), lightning that is a hazard
-// (warned 2.2 s ahead, lands AT A PLACE, surges the hull at low clearance),
-// and the jacket is SOLID below the deck — the sea is no longer the only
-// hazard. The field clears by salvage, not by sight; the storm steps up
-// and a bigger field seeds. The run ends when the hull does.
+// the RIGS and the SET-DOWN (slice 3), THE WEATHER TURNS (slice 4: storm
+// cells with real structure, lightning that lands AT A PLACE, the jacket
+// SOLID below the deck) — and — slice 5 — THE RIGS TASK: every rig seeds a
+// CONTRACT (deliveries that fill it); a filled contract pays a bonus,
+// patches the hull and UPGRADES the rig (tier: better pay per delivery, a
+// longer next contract, a new beacon colour). Contracts are deterministic
+// from area — no rng draws, the lockstep stream never moves on its own.
+// The field clears by salvage, not by sight; the storm steps up and a
+// bigger field seeds. The run ends when the hull does.
 //
 // Determinism law: every random the sim consumes comes from the seed's rng
 // (mulberry32). Presentation juice (particles, shake) may use Math.random —
@@ -138,6 +140,15 @@ export const RIG_SOLID_BELOW = 1   // m — under deck + this, the steel is ther
                                    // it is open sky, so the set-down band is untouched
 export const RIG_CLANG = 26        // hull per second while she grinds the legs
 
+// — slice 5: the rigs task, and they upgrade —
+export const RIG_QUOTA = 3         // deliveries to fill a rig's contract…
+export const RIG_QUOTA_AREA_STEP = 1 // …+1 per area beyond the first
+export const QUOTA_BONUS = 900     // bonus pay when the contract is filled…
+export const QUOTA_BONUS_AREA_STEP = 300 // …+300 per area beyond the first
+export const QUOTA_REPAIR = 30     // hull points the rig's crew patches on completion
+export const TIER_PAY = 150        // extra pay per delivery for each tier above 1 —
+                                   // an upgraded rig pays better, and tasks bigger
+
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 // The winch states, in order of the cycle:
@@ -191,7 +202,16 @@ function spawnRigs(g, n) {
             z = Math.cos(ang) * rad
             if (g.rigs.every((r) => Math.hypot(r.x - x, r.z - z) > 260)) break
         }
-        g.rigs.push({ x, z, delivered: 0, placed: [], derrick: 0.8 + g.rng() * 0.5 })
+        g.rigs.push({
+            x, z, delivered: 0, placed: [], derrick: 0.8 + g.rng() * 0.5,
+            // slice 5: every rig seeds a CONTRACT — deliveries fill it; filling
+            // it pays a bonus, patches the hull and upgrades the rig (tier:
+            // better pay per delivery, a longer next contract). Deterministic
+            // from area — no rng draws, the lockstep stream never moves.
+            tier: 1,
+            contractLen: RIG_QUOTA + (g.area - 1) * RIG_QUOTA_AREA_STEP,
+            contract: RIG_QUOTA + (g.area - 1) * RIG_QUOTA_AREA_STEP,
+        })
     }
 }
 
@@ -544,11 +564,40 @@ export function tickSim(g, pad = {}) {
                 catchRig.delivered++
                 catchRig.placed.push({ kind: w.kind, tilt: w.tilt, mast: w.mast })
                 g.score += RIG_PAY + (g.area - 1) * 150
+                // — slice 5: the rigs task — the delivery fills the rig's
+                // contract. An upgraded rig (tier > 1) pays TIER_PAY more per
+                // delivery; a FILLED contract pays a bonus, the crew patches
+                // the hull, and the rig upgrades: better pay, a longer next
+                // contract, a new beacon colour (draw). The anchor line above
+                // is the rigpay mutant's — it stays verbatim.
+                let pay = RIG_PAY + (g.area - 1) * 150
+                if (catchRig.tier > 1) {
+                    g.score += (catchRig.tier - 1) * TIER_PAY
+                    pay += (catchRig.tier - 1) * TIER_PAY
+                }
+                catchRig.contract--
+                let filled = false
+                if (catchRig.contract <= 0) {
+                    filled = true
+                    const bonus = QUOTA_BONUS + (g.area - 1) * QUOTA_BONUS_AREA_STEP
+                    g.score += bonus
+                    pay += bonus
+                    g.hull = Math.min(HULL_MAX, g.hull + QUOTA_REPAIR)
+                    catchRig.tier++
+                    catchRig.contractLen = RIG_QUOTA + (g.area - 1) * RIG_QUOTA_AREA_STEP + (catchRig.tier - 1)
+                    catchRig.contract = catchRig.contractLen
+                }
                 g.wrecks = g.wrecks.filter((x) => x !== w)
                 g.events.push({
                     type: 'deliver', x: catchRig.x, z: catchRig.z,
                     y: seaHeight(g.sea, catchRig.x, catchRig.z, g.t, g.storm) + RIG_DECK,
+                    pay,
                 })
+                if (filled) {
+                    // the flare payoff: the renderer launches signal flares from
+                    // the rig's stack, names the bonus and the new tier
+                    g.events.push({ type: 'quota', x: catchRig.x, z: catchRig.z, tier: catchRig.tier, pay })
+                }
                 homeHook()
             } else if (wch.L <= CABLE_MIN + 0.4) {
                 // stowed aboard: pay, clear her from the field, the hook comes home
@@ -735,6 +784,7 @@ export function stateOf(g) {
         wrecks: g.wrecks.length,
         rigs: g.rigs.length,
         rigDelivered: g.rigs.reduce((n, r) => n + r.delivered, 0),
+        rigContract: g.rigs.reduce((n, r) => n + r.contract, 0), // slice 5: task left
         cells: g.cells.length,
         strikeFuse: g.strike ? Math.round(g.strike.fuse * 10) / 10 : null,
         winch: {
@@ -770,6 +820,7 @@ export function hashState(g) {
     }
     for (const r of g.rigs) {
         mix(r.x); mix(r.z); mix(r.delivered); mix(r.derrick)
+        mix(r.tier); mix(r.contract)   // slice 5: the task rides the hash
         for (const p of r.placed) { mix(p.kind); mix(p.tilt); mix(p.mast) }
     }
     for (const c of g.cells) {

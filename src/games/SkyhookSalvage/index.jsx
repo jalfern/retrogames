@@ -42,6 +42,7 @@ import {
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
     CELLS_MAX, STRIKE_R, STRIKE_WARN,
+    QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -348,6 +349,39 @@ export default function SkyhookSalvageGame() {
             bolt.visible = true
         }
 
+        // — slice 5: signal flares — the payoff when a rig's contract fills.
+        // Bright arcs that climb from the rig's flare stack, slow against the
+        // night, hang, and fall. Purely cosmetic (flareRng) — the same law as
+        // the spray and the bolt juice: the sim never sees these.
+        const flareRng = mulberry32(0x51E7) // juice rng — presentation only
+        const flareGeo = new THREE.SphereGeometry(0.5, 8, 8)
+        const flarePool = []
+        for (let i = 0; i < 12; i++) {
+            const m = new THREE.Mesh(flareGeo, new THREE.MeshBasicMaterial({
+                color: 0xaef4c4, transparent: true, opacity: 0,
+                blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+            }))
+            m.visible = false
+            m.frustumCulled = false
+            scene.add(m)
+            flarePool.push({ mesh: m, life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })
+        }
+        const throwFlare = (x, y, z) => {
+            for (let i = 0; i < 3; i++) {
+                const f = flarePool.find((p) => p.life <= 0)
+                if (!f) break
+                f.max = 2.6 + flareRng() * 0.8
+                f.life = f.max
+                f.x = x + (flareRng() - 0.5) * 1.5
+                f.y = y
+                f.z = z + (flareRng() - 0.5) * 1.5
+                f.vx = (flareRng() - 0.5) * 3
+                f.vy = 26 + flareRng() * 10
+                f.vz = (flareRng() - 0.5) * 3
+                f.mesh.visible = true
+            }
+        }
+
         // — presentation state —
         let flash = 0
         let shake = 0
@@ -399,6 +433,7 @@ export default function SkyhookSalvageGame() {
             rebuildRigs()
             flash = 0; shake = 0; camInit = false; msgs = []
             boltLife = 0; bolt.visible = false
+            for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
             cellFlick = 0; flickCell = -1
             setResult(null)
             screenRef.current = 'play'
@@ -408,9 +443,26 @@ export default function SkyhookSalvageGame() {
             audioController.startLoopEngine(46, 0.055)
             audioController.startLoopNoise(0.05)
             say('SURVEY AND WINCH — THEN CARRY THE LOAD LOW OVER A RIG', 3.6)
+            say('RIGS TASK: FILL A CONTRACT FOR BONUS PAY AND A HULL PATCH', 3.2)
         }
 
         // — sim tick + event drain —
+        // the quota payoff, as a function: the drain calls it on the sim's
+        // event, and the DebugKit action calls it DIRECTLY — an event pushed
+        // between ticks is wiped by the next tickSim (g.events.length = 0)
+        // before the drain ever sees it.
+        const fireQuota = (ev) => {
+            // slice 5: the contract is FILLED — the rig fires signal
+            // flares from its stack, the crew patches the hull, the rig
+            // upgrades (the beacon wears the new tier after rebuild).
+            const fy = seaHeight(gs.sea, ev.x, ev.z, gs.t, gs.storm)
+            throwFlare(ev.x + 6.5, fy + RIG_DECK + 12.5, ev.z + 6.5)
+            say(`RIG CONTRACT FILLED  +${QUOTA_BONUS + (gs.area - 1) * QUOTA_BONUS_AREA_STEP}` +
+                `  — HULL +${QUOTA_REPAIR}, RIG UPGRADED TO TIER ${ev.tier}`, 3.6)
+            audioController.playSweep(660, 1320, 0.4, 'triangle', 0.13)   // the flare's whistle up
+            audioController.playTone(988, 0.25, 'sine', 0.1, 0.18)        // the pay chime, higher
+            audioController.playNoise(0.5, 0.06)                          // burning hiss
+        }
         const drainEvents = () => {
             for (const ev of gs.events) {
                 if (ev.type === 'splash') {
@@ -434,14 +486,17 @@ export default function SkyhookSalvageGame() {
                     rebuildRigs() // new waters, new jackets
                 } else if (ev.type === 'deliver') {
                     // set down on a rig: the wreck leaves the field, the rig's
-                    // stack grows, the pay lands — thud, chime, a small shake
+                    // stack grows, the pay lands — thud, chime, a small shake.
+                    // ev.pay is the real pay (tier bonus included, slice 5).
                     rebuildWrecks()
                     rebuildRigs()
-                    say(`SET DOWN ON THE RIG  +${RIG_PAY + (gs.area - 1) * 150}  — BETTER THAN THE HOLD`, 3.0)
+                    say(`SET DOWN ON THE RIG  +${ev.pay}  — BETTER THAN THE HOLD`, 3.0)
                     audioController.playTone(98, 0.3, 'square', 0.15)          // the thud on the deck
                     audioController.playNoise(0.25, 0.13)                       // steel on steel
                     audioController.playSweep(520, 780, 0.3, 'triangle', 0.11, 0, 0.12) // the pay chime
                     shake = Math.max(shake, 0.3)
+                } else if (ev.type === 'quota') {
+                    fireQuota(ev)
                 } else if (ev.type === 'lower') {
                     say('WINCH AWAY — LOWERING', 1.6)
                     audioController.playSweep(300, 120, 0.5, 'sawtooth', 0.05)
@@ -635,6 +690,23 @@ export default function SkyhookSalvageGame() {
                 if (boltLife <= 0) bolt.visible = false
             }
 
+            // signal flares — climb, slow, hang, fall (slice 5, cosmetic)
+            for (const f of flarePool) {
+                if (f.life <= 0) continue
+                f.life -= dt
+                f.vy -= 16 * dt
+                f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt
+                f.mesh.position.set(f.x, f.y, f.z)
+                const k = Math.max(0, f.life / f.max)
+                f.mesh.material.opacity = Math.min(1, k * 2) * (0.7 + flareRng() * 0.3)
+                f.mesh.scale.set(
+                    0.8 + (1 - k) * 0.5,
+                    1.3 + Math.max(0, f.vy) * 0.05,
+                    0.8 + (1 - k) * 0.5,
+                )
+                if (f.life <= 0) { f.mesh.visible = false; f.mesh.material.opacity = 0 }
+            }
+
             rainCells = gs.cells // the rain shears inside the sim's systems
 
             // wrecks bob on the same sea; rings float and pulse — except the
@@ -777,11 +849,19 @@ export default function SkyhookSalvageGame() {
                 } else {
                     const verb = { lowering: 'LOWERING', hooked: 'HOOKED — HOLD A TO HAUL', hauling: 'HAULING', retracting: 'RETRACTING' }[w.state] || w.state
                     // carrying: tell the pilot where the better pay is — a rig
-                    // within carrying range, and whether the load still drags
+                    // within carrying range, its TIER and how much of the
+                    // CONTRACT is left to fill (slice 5), and whether the load
+                    // still drags
                     let carry = ''
                     if (w.state === 'hooked' && w.wreck) {
-                        const near = gs.rigs.some((r) => Math.hypot(r.x - s.x, r.z - s.z) < CARRY_RANGE)
-                        carry = near ? ' — A RIG IS NE: FLY LOW, SET HER DOWN' : ''
+                        let near = null, nd = Infinity
+                        for (const r of gs.rigs) {
+                            const d = Math.hypot(r.x - s.x, r.z - s.z)
+                            if (d < nd) { nd = d; near = r }
+                        }
+                        carry = near && nd < CARRY_RANGE
+                            ? ` — RIG T${near.tier} · CONTRACT ${near.contractLen - near.contract}/${near.contractLen} — FLY LOW, SET HER DOWN`
+                            : ''
                         if (w.wet) carry += ' · WET LOAD — SHE DRAGS'
                     }
                     hud.winch.textContent = `WINCH ${w.L.toFixed(1)}m — ${verb}${carry}`
@@ -875,6 +955,18 @@ export default function SkyhookSalvageGame() {
                 state: () => stateOf(gs),
                 screen: () => screenRef.current,
                 cells: () => gs.cells.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: Math.round(c.r) })),
+                // park the ship 70 m off rig i, facing it — the slice-5 proof
+                // hook: flare, beacon and say-line all live at the rig
+                warp: (i = 0) => {
+                    const r = gs.rigs[i]
+                    if (!r) return 'no rigs'
+                    const s = gs.ship
+                    s.x = r.x + 70; s.z = r.z
+                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the rig
+                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
+                    return `warped to rig ${i} T${r.tier}`
+                },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
@@ -884,6 +976,7 @@ export default function SkyhookSalvageGame() {
                         `tick ${st.tick} · score ${st.score} · hull ${st.hull}`,
                         `area ${st.area} · storm ${st.storm} · wrecks ${st.surveyed}/${st.wrecks}`,
                         `systems ${st.cells} · strike ${st.strikeFuse === null ? '—' : `${st.strikeFuse}s`}`,
+                        `rig contracts ${gs.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' ') || '—'}`,
                         `ship ${st.ship.x},${st.ship.y},${st.ship.z} hdg ${st.ship.heading} vy ${st.ship.vy}`,
                         `screen ${screenRef.current} · seed ${st.seed}`,
                     ]
@@ -891,6 +984,22 @@ export default function SkyhookSalvageGame() {
                 actions: [
                     { label: 'START', run: () => { beginRun(); return 'flying' } },
                     { label: 'NEXT AREA', run: () => { for (const w of gs.wrecks) w.surveyed = true; return 'cleared' } },
+                    // slice 5: fire the contract payoff on rig[0] — the flare,
+                    // the say-line and the tier beacon, without three hauls
+                    { label: 'FILL CONTRACT', run: () => {
+                        const r = gs.rigs[0]
+                        if (!r) return 'no rigs'
+                        r.contract = 0; r.tier++
+                        gs.hull = Math.min(HULL_MAX, gs.hull + QUOTA_REPAIR)
+                        // re-task like the sim: a longer contract, freshly full
+                        r.contractLen = RIG_QUOTA + (gs.area - 1) * RIG_QUOTA_AREA_STEP + (r.tier - 1)
+                        r.contract = r.contractLen
+                        rebuildRigs()
+                        // fire the payoff directly — a pushed event would be
+                        // wiped by the next tickSim before the drain sees it
+                        fireQuota({ x: r.x, z: r.z, tier: r.tier, pay: QUOTA_BONUS })
+                        return `flare fired — rig tier ${r.tier}, contract ${r.contract}`
+                    } },
                 ],
             })
         }
@@ -985,6 +1094,7 @@ export default function SkyhookSalvageGame() {
                         FLY THE CARGO AIRSHIP OVER THE STORM SEA.<br />
                         SURVEY, WINCH AND HAUL — THEN THE LOAD HAS A DESTINATION.<br />
                         CARRY IT LOW OVER AN OIL RIG DECK AND SHE'LL TAKE IT.<br />
+                        FILL THE RIG'S CONTRACT — BONUS PAY, A HULL PATCH, AN UPGRADED RIG.<br />
                         CLEAR THE AREA — BUT THE WEATHER TURNS.<br />
                         <span style={{ color: '#ffc857' }}>AN AMBER RING IS WHERE THE BOLT FALLS — CLIMB ABOVE IT.</span>
                     </div>
