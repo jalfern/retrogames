@@ -740,7 +740,7 @@ const PongGame = () => {
                     }}
                 />
                 {paused && <PauseOverlay game={GAMES.find(g => g.label === 'PONG')} onResume={handleResume} />}
-                {watching && screen !== 'attract' && <WatchToast className="absolute z-50" />}
+                {watching && screen !== 'attract' && <WatchToast className="absolute z-50" style={{ top: 'calc(11rem + var(--sat, 0px))' }} />}
                 {/* #6117 — pill repositioned 4.75rem → 7.5rem (clears the score band) */}
                 {screen === 'play' && !paused && (
                     <div className="absolute z-50 pointer-events-auto" style={{ top: 'calc(7.5rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}>
