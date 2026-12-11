@@ -43,7 +43,7 @@ const TURN_K = 1.16           // rad/s at full lock, speed-scaled below
 export const LEAN_MAX = 0.62  // body-lean angle at full lock (radians)
 const LAUNCH_VY = -1.90       // sunny: surface falling this fast under a fast hull = kicker
 const LAUNCH_VY_STORM = -2.35 // storm seas are bigger; a hair higher threshold keeps lines rideable
-const G = 9.81
+export const G = 9.81
 // ---- slice 4: "the sea pushes back" (WR64 feel rung, measured by sweep) -----
 // The hull's own attitude pulls speed along the water's gradient: a downhill
 // bow gains, an uphill bow loses. Sampled from the SAME pitch samples the
