@@ -15,7 +15,8 @@ edges, parallax skyline.
   the seed, so seed + pads ⇒ identical `stateHash` (#494). Rules: walk/climb/punch/eat,
   the stomp (a landing boot crushes street traffic; tanks hold a 130 px stand-off, #6355),
   windows (`0.45 FOOD · 0.35 CASH · 0.12 BOMB · 0.08 STUN`), the military (tanks/cars/
-  choppers, harder each dawn — and standing towers STOP their shells, #6326: a facade
+  choppers, harder each dawn — choppers hunt in sink runs to a reachable strafe band,
+  #6362 — and standing towers STOP their shells, #6326: a facade
   is cover, a razed lane is not), civilians panic-flee the monster — edge-clamped so
   corners get cornered, and eaten on the chomp cadence (#6336), revert-and-blimp-rescue
   (day score rewinds to dawn),
@@ -51,13 +52,15 @@ you fell and hauls you back at full power (#6338 — no more 4 000 px walk home)
 but the day's score unwinds to dawn. Clear all towers to bank +1000 and roll to
 the next city. Twelve cities = the tour.
 
+**The hunter sinks** (#6362): a reloaded chopper with the giant inside 640 px
+dives off its loft (y 70–160) down to the strafe band **y = 320**, holds 90
+ticks firing *only from there*, then climbs home. The dive is the telegraph —
+no shell is ever fired from altitude. The jump up-punch owns the band: feet at
+apex (y ≈ 400) put the fist at ≈ 290 against a hit-circle centre of 338, well
+inside the 82 px punch budget. Three punches down a hunter (+500).
+
 ## Honest gaps
 
-- **No anti-air for the giant.** Choppers fly at y 70–160 — 464–554 px above the
-  street — while the jump apex is ~224 px. A stomp or straight punch can never reach
-  one; only an up-punch from a tall roof or a BOMB-window splash (260 px) can.
-  Closing this needs a rise mechanic or a reachable altitude band: a design decision,
-  not a one-line fix.
 - **The roster is cosmetic.** GROG / ZARRA / FENRIS share one rule set; the monster
   pick changes color and rig only. Per-monster abilities would be a big-build-sized
   change and belong in a question to Jon first.
@@ -65,12 +68,13 @@ the next city. Twelve cities = the tour.
 ## Verify
 
 ```bash
-npm run stompcheck            # 97 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
-                              # loot statistics, pilot tour win, determinism, attract-copy + ownership pins
-node scripts/stompcheck.mjs --mutate   # 17 mutants, all must die
+npm run stompcheck            # 108 Node checks: rules, the stomp + stand-off, cover, panic-flee, rescue locality,
+                              # loot statistics, the sky fight (dive → strafe band → up-punch kill → climb),
+                              # pilot tour win, determinism, attract-copy + ownership pins
+node scripts/stompcheck.mjs --mutate   # 22 mutants, all must die
 npm run dev -- --port 5173 --strictPort
 # → /retrogames/stomptown
 ```
 
 The autopilot razes day 1 in ~28 s of world time and wins the whole 12-city tour
-(seed 11: score 176 785, 6 lives left) replay hash-for-hash.
+(seed 11: score 183 750, 6 lives left) replay hash-for-hash.
