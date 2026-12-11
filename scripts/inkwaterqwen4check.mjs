@@ -161,9 +161,16 @@ try {
   // must hit where the ink is, at real-drag strength (the pointer path passes
   // ~11 grid cells per fast move event; stirAt scales by the hook's 2.2 amount).
   // The settle keeps the ambient baseline quiet: a fresh plume is in its most
-  // active phase and its own sinking would drown the stir signal.
+  // active phase and its own sinking would drown the stir signal. The auto-
+  // dropper is silenced for the same reason (auto(false)): its 3.6–6.0 s cycle
+  // lands an un-timed fresh drop inside the measurement windows — that was the
+  // ambient spike (0.006 → 0.009) that ate the 5x margin run-to-run. With the
+  // dropper muted the 6 s settle quiets the baseline to ~0.0003, but a settled
+  // haze gives the stir too little concentrated dye to move (stirred collapsed
+  // to 0.0096 < the 0.01 vacuity floor at 14 bursts) — hence 24 bursts below.
   await page.evaluate(() => {
     window.__inkwaterTest.reset()
+    window.__inkwaterTest.auto(false)
     window.__inkwaterTest.drop(0.44)
     window.__inkwaterTest.drop(0.56)
   })
@@ -177,15 +184,16 @@ try {
   // centroid (inkStats), re-injected through the window. A real stir is
   // rotational (a spoon sweeping back and forth); projection eats divergent
   // stirs and keeps the rolling motion, so the sign alternates by HEIGHT, not
-  // by call. Probed (2026-12-11): centroid sits ~0.2 at the 8 s mark and the
-  // auto-dropper keeps feeding it, so a fixed ys misses the plume — aim at the
-  // centroid and give 14 bursts for margin over the 5x threshold.
+  // by call. Probed (2026-12-11): with the dropper muted and the settle at 4 s
+  // the centroid sits ~0.15-0.2, so a fixed ys misses the plume — aim at the
+  // live centroid and give 24 bursts for margin over the 5x threshold (the
+  // stirred signal scales with burst count; the 2 s ambient baseline does not).
   const cy = await page.evaluate(() => window.__inkwaterTest.inkStats().centroidY)
   await page.evaluate(async (args) => {
     const [b, c] = args
     window.__store('stir0', b)
     const ys = [Math.max(0.05, c - 0.08), c, Math.min(0.95, c + 0.08)], sgn = [9, -9, 9]
-    for (let burst = 0; burst < 14; burst++) {
+    for (let burst = 0; burst < 24; burst++) {
       for (let h = 0; h < 3; h++) {
         window.__inkwaterTest.stir(0.5, ys[h], sgn[h], 0.6)
       }

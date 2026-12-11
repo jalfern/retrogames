@@ -218,6 +218,8 @@ const drops = [];    // {x, y, vy, r, trail}
 const ripples = [];  // {x, t}  (surface rings, visual)
 let forming = null;  // {r, squeeze}
 let nextAuto = 2.2;  // first drop comes quickly — the demo lives on its own
+let autoOn = true;   // DEV hook gate: the harness silences the auto-dropper so
+                     // a measurement window sees only the plumes it seeded
 let dropCount = 0;
 
 /* ---------- dust drifting in the key-light shaft ---------- */
@@ -573,7 +575,7 @@ function tick(now) {
     // dropper cycle: form, squeeze, release
     if (!forming) {
       nextAuto -= DT;
-      if (nextAuto <= 0) { startForm(); nextAuto = 3.6 + Math.random() * 2.4; }
+      if (nextAuto <= 0) { if (autoOn) startForm(); nextAuto = 3.6 + Math.random() * 2.4; }
     }
     if (forming) {
       forming.squeeze = Math.min(1, forming.squeeze + DT * 2.2);
@@ -634,9 +636,13 @@ window.__inkwaterTest = {
   },
   get muted() { return muted; },
   mute() { muted = !muted; return muted; },
+  // DEV hook: silence (or restore) the auto-dropper. The harness uses this so
+  // a measurement window sees only the plumes it seeded — an un-timed auto drop
+  // landing mid-window is the "most active phase" noise the gates can't price.
+  auto(on) { autoOn = !!on; return autoOn; },
   reset() {
     u.fill(0); v.fill(0); dye.fill(0); drops.length = 0; ripples.length = 0;
-    forming = null; dropCount = 0; nextAuto = 1.2; simT = 0;
+    forming = null; dropCount = 0; nextAuto = 1.2; simT = 0; autoOn = true;
   },
 };
 </script>
