@@ -37,16 +37,17 @@ windows for loot; panic runs civilians AWAY from the giant (55 px/s within earsh
 cornered at the boulevard edges), so a meal is a chase and a catch (+16 HP, combo).
 Standing towers stop
 enemy shells — hugging a facade is cover, razing the lane is not (#6326). Empty
-HP bar → shrink to human, the news blimp hauls you back at full power but the
-day's score unwinds to dawn. Clear all towers to bank +1000 and roll to the next
-city. Twelve cities = the tour.
+HP bar → shrink to human; the news blimp enters ahead of you, intercepts where
+you fell and hauls you back at full power (#6338 — no more 4 000 px walk home),
+but the day's score unwinds to dawn. Clear all towers to bank +1000 and roll to
+the next city. Twelve cities = the tour.
 
 ## Verify
 
 ```bash
-npm run stompcheck            # 79 Node checks: rules, cover, panic-flee, loot statistics,
+npm run stompcheck            # 84 Node checks: rules, cover, panic-flee, rescue locality, loot statistics,
                               # pilot tour win, determinism, attract-copy + ownership pins
-node scripts/stompcheck.mjs --mutate   # 12 mutants, all must die
+node scripts/stompcheck.mjs --mutate   # 13 mutants, all must die
 npm run dev -- --port 5173 --strictPort
 # → /retrogames/stomptown
 ```

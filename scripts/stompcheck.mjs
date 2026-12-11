@@ -220,6 +220,46 @@ const flatten = (gs) => {
     r.check('the blimp drifts off frame after the drop, and no extra life is spent', !!gs.blimpOut && gs.lives === 2)
 }
 
+// ------------------------------- the rescue is local (#6338) ----
+// The old sim flew the blimp to a fixed x=160 corner: a right-half giant was
+// hauled 4 000+ px home while the camera whipped across a razed city to an
+// empty street corner. The blimp now enters ahead of the fleeing human and
+// tracks them — the lift happens OVER the human, the drop lands where they fell.
+{
+    const gs = makeGame({ seed: 3 }); disarm(gs)
+    const deathX = gs.cityLen - 600            // right half, far from any corner
+    gs.player.x = deathX
+    gs.player.invuln = 0
+    damagePlayer(gs, 999)
+    let guard = 0, interceptGap = null
+    while (gs.player.reverting && guard++ < 2500) {
+        const p = gs.player
+        if (p.revertPhase === 'descend' && interceptGap === null) interceptGap = Math.abs(p.blimp.x - p.humanX)
+        play(gs)
+    }
+    r.check('the blimp reaches the human before it lifts (intercept, not a corner)',
+        interceptGap !== null && interceptGap < 20, `gap=${interceptGap === null ? 'never lifted' : Math.round(interceptGap)}`)
+    r.check('a right-half giant is hauled back to where it fell, not to the left edge',
+        gs.player.x > gs.cityLen / 2 && Math.abs(gs.player.x - deathX) < 300,
+        `respawn=${Math.round(gs.player.x)} fell=${deathX} half=${gs.cityLen / 2}`)
+    r.check('the local rescue still rewinds the day and shields the drop',
+        gs.score === gs.dayStartScore && gs.player.invuln >= 100 && gs.player.hp === 100)
+}
+{
+    // the city edges: the human is clamped, the blimp still finds them
+    for (const [label, x] of [['right', null], ['left', 60]]) {
+        const gs = makeGame({ seed: 3 }); disarm(gs)
+        const deathX = label === 'right' ? gs.cityLen - 30 : x
+        gs.player.x = deathX
+        gs.player.invuln = 0
+        damagePlayer(gs, 999)
+        until(gs, () => !gs.player.reverting, 2500)
+        r.check(`the ${label}-edge rescue is local too (clamped human, tracking blimp)`,
+            !gs.player.reverting && Math.abs(gs.player.x - deathX) < 300 && gs.player.hp === 100,
+            `respawn=${Math.round(gs.player.x)} fell=${deathX}`)
+    }
+}
+
 // -------------------------------------------------------- the lives law ----
 {
     const gs = makeGame({ seed: 4, lives: 1 })
@@ -550,6 +590,7 @@ if (process.argv.includes('--mutate')) {
         ['shells fly through concrete', SIMF, 'if (cover >= 0 && cover !== b.inB) {', 'if (false) {'],
         ['the crowd runs into the monster\'s mouth', SIMF, 'const dir = Math.sign(c.x - p.x) || 1', 'const dir = Math.sign(p.x - c.x) || 1'],
         ['the blimp drops you at half health', SIMF, 'p.hp = HP_MAX\n            p.invuln = RESPAWN_T', 'p.hp = 50\n            p.invuln = RESPAWN_T'],
+        ['the blimp rescue stays at a fixed corner', SIMF, 'const d = Math.sign(p.humanX - p.blimp.x) || 1\n        p.blimp.x += d * 265 / 60\n        if (Math.abs(p.blimp.x - p.humanX) < 14) { p.revertPhase = \'descend\'; p.revertT = 0 }', 'const d = Math.sign(160 - p.blimp.x) || 1\n        p.blimp.x += d * 265 / 60\n        if (Math.abs(p.blimp.x - 160) < 14) { p.revertPhase = \'descend\'; p.revertT = 0 }'],
         ['attract copy wraps the pane', MF, '    \'FALL AND THE NEWS BLIMP HAULS YOU BACK\',\n', '    \'FALL FLAT ON THE BOULEVARD AND THE NEWS CREW FILMS IT ALL AND HAULS YOUR HUMAN HALF BACK TO THE DAWN\',\n'],
         ['a harness leak lands in a visible line', MF, '    \'EAT THE TRAFFIC TO HEAL\',\n', '    \'stompcheck.mjs audits the loot table rolls\',\n'],
         ['the demo stops dimming', JX, 'bg-black/55', 'bg-black/0'],
