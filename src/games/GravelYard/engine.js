@@ -150,6 +150,7 @@ export function createGame(seed = 1, players = 1) {
         strikes: 0,
         delivered: 0,
         wasted: 0,
+        spillPaid: 0,
         done: false,
         win: false,
         seats,
@@ -378,6 +379,7 @@ function stepPlant(gs) {
             // exactly like the lapse rule; the radio names the charge the way
             // "... LAPSED -20C" names its own.
             const cost = spillC * RATE.coarse + spillF * RATE.fines
+            gs.spillPaid += cost
             gs.score = Math.max(0, gs.score - cost)
             gs.fx.push({ k: 'spill', n: spillC + spillF, cost, tick: gs.tick })
             radio(gs, 'SCREEN', `BAYS OVERFLOWING! -${cost}C`)
@@ -685,6 +687,7 @@ export function simState(gs) {
         strikes: gs.strikes,
         delivered: gs.delivered,
         wasted: gs.wasted,
+        spillPaid: gs.spillPaid,
         seed: gs.seed,
         quota: QUOTA,
         orders: gs.orders.map((o) => ({ grade: o.grade, units: o.units, left: o.left, total: o.total, pinned: o.id === gs.pin })),
@@ -986,5 +989,5 @@ export function simulate(seed, players, { seatsCpu = null, dropBeds = 0 } = {}) 
         for (const s of cpuSet) pads[s] = emitters[s]({ gs, tick: gs.tick })
         stepGame(gs, pads)
     }
-    return { score: gs.score, win: gs.win, strikes: gs.strikes, delivered: gs.delivered, wasted: gs.wasted, batches: gs.log.length }
+    return { score: gs.score, win: gs.win, strikes: gs.strikes, delivered: gs.delivered, wasted: gs.wasted, spillPaid: gs.spillPaid, batches: gs.log.length }
 }

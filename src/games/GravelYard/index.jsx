@@ -1032,6 +1032,16 @@ export default function GravelYard() {
                 ctx.fillText(g.plant.gate === 'wide' ? 'WIDE' : g.plant.gate === 'medium' ? 'MED' : 'NARO', gx + 22, gy + 18)
             }
 
+            // #6358: waste + what the yard took — the #6349 charge finally has a visible
+            // ledger. Lives in the free pocket right of the logo: the DOM #1637 WATCH pill
+            // owns the right edge of this bar (it is a DOM overlay over the canvas), so the
+            // readout must not sit under it.
+            ctx.font = '6px "Press Start 2P", monospace'
+            ctx.fillStyle = '#d8c49a'
+            ctx.fillText(`WASTE ${g.wasted}`, 46, 12)
+            ctx.fillStyle = g.spillPaid > 0 ? '#ff8a70' : '#8a6c4a'
+            ctx.fillText(`PAID ${g.spillPaid}C`, 46, 24)
+
             // radio banner
             if (hud.radioT > 0 && hud.radio) {
                 ctx.font = '7px "Press Start 2P", monospace'
@@ -1178,6 +1188,10 @@ export default function GravelYard() {
                 ctx.fillText(`${g2.score}C OF ${QUOTA}   HAULED ${g2.delivered}`, CANVAS_W / 2, 118)
                 ctx.fillStyle = '#e8d8b0'
                 ctx.fillText(g2.win ? 'THE FOREMAN NODS' : `GOAL WAS ${QUOTA}C${g2.strikes >= MAX_STRIKES ? ' - THREE REFUSALS' : ''}`, CANVAS_W / 2, 136)
+                if (g2.wasted > 0) { // #6358: the yard's ledger — what was dumped and what it cost
+                    ctx.fillStyle = '#ff8a70'
+                    ctx.fillText(`WASTED ${g2.wasted}  PAID ${g2.spillPaid}C`, CANVAS_W / 2, 152)
+                }
                 if (Math.floor(t / 30) % 2) { ctx.fillStyle = '#ffd048'; ctx.fillText('SPACE FOR THE NEXT SHIFT', CANVAS_W / 2, 166) }
                 if (g2.win && hud.stampT > 0) { // #1306 the foreman's stamp slams in
                     const age = 50 - hud.stampT
@@ -1259,9 +1273,8 @@ export default function GravelYard() {
                     if (what === 'spill') {
                         // #6349: stage the overflow charge — bays at cap, medium gate,
                         // hopper 4: the batch spills 2 coarse + 2 fines = 104C (the
-                        // gravelcheck scenario). The CPU operator HOLDS a batch that
-                        // would spill, so shout RUN IT to run it anyway — the voice
-                        // override is the law, and the yard charges for it.
+                        // gravelcheck scenario). The CPU runs spill-bound batches and
+                        // pays the charge — the #6349 rule, no hold.
                         g.score = 240
                         g.bays.coarse = BAY_CAP; g.bays.fines = BAY_CAP
                         g.truck.bed = BED_CAP; g.bedGrade = 'coarse' // a full bed cannot load: the bays stay at cap
