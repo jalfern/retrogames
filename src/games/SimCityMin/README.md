@@ -143,8 +143,11 @@ cursor; `'?'` pauses. VirtualControls dispatch the standard arrow/Space set.
 DEV hooks (`window.__scTest`): `probe` (with `cellAt(x,y)` — tile, lvl,
 burn, scar, flood — `smolder`, the live watch list of seeds, and `forecast`,
 the marked cells: `[seedX, seedY, strikeX, strikeY]`, -1 for a null strike), `start`, `hash`, `setTool`,
-`cursorTo`, `place(x,y,tool)`, `years(n)`, and `step(input)` — the last
-drives the sim exactly the way `citycheck` does (tool + place per call).
+`cursorTo`, `place(x,y,tool)`, `years(n)`, `step(input)` — the last
+drives the sim exactly the way `citycheck` does (tool + place per call) —
+and `snapshot()`/`restore(s)` (#6211: the city round-trips as pure data,
+so replays can be state snapshots, not just scripts; `simcitysnapcheck`
+grades the round-trip).
 Plus a PROGNOSIS panel and two sandbox cheats (BAIL OUT +500, IGNITE A
 FIELD) — the honest decline is wired for every other key.
 
@@ -169,8 +172,15 @@ FIELD) — the honest decline is wired for every other key.
   one code path. The strike law itself is unchanged — the mark carries the
   honest uncertainty of the year's growth, and a station inside the marked
   cell's douse ring answers it either way.
-- No save/restore in the DEV hooks: the sim state holds functions JSON can't
-  copy (#391), so replays are scripts, not snapshots.
+- ~~No save/restore in the DEV hooks: the sim state holds functions JSON can't
+  copy (#391), so replays are scripts, not snapshots.~~
+  #6211: upgraded — the premise never applied here: sim.js's city is pure
+  data that round-trips through `structuredClone` (the contract sim.js
+  itself states) and the engine carries zero Math.random. `snapshot()` /
+  `restore()` now round-trip the city — tool, inbox (no events from after
+  the snapshot) and the end screen included — and `simcitysnapcheck`
+  grades the wire round-trip, the deterministic replay and the screen
+  re-seat.
 - The quake does not start the scattered fires the 1989 manual promises ("it
   will destroy buildings and start fires… you will have to take charge and
   control the scattered fires"): the strike collapses developed lots to scar
