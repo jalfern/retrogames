@@ -32,15 +32,20 @@
 // for builders, the Nov 22 double-kick). All four verified by hand. For #3419
 // flip the `stampCapMin` default to 0 in scripts/lib/slotlive.mjs — G2 goes
 // red (a mid-sweep mutant stamp would stop blocking kicks, the Nov 25
-// double-spawn). Verified by hand.
+// double-spawn). Verified by hand. For #6163 flip `l.startedSec > death.exitSec`
+// to `<` in scripts/lib/lanebusy.mjs zombieVerdict — H1 and H2 go red (the
+// predates-death guard inverted: an orphan would HOLD while a listener newer
+// than the corpse — possibly #2121's live serve driver — would be killed)
+// and H19 goes red (the CLI's BUSY fixture prints ZOMBIE — the same flip is
+// the ms-vs-s exitSec unit bug seen end to end). Verified by hand.
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builderLadder, lanePlan } from './lib/lanes.mjs'
-import { laneVerdict } from './lib/lanebusy.mjs'
+import { laneVerdict, zombieVerdict, deadEvidence } from './lib/lanebusy.mjs'
 import { slotVerdict, slotLive, DEFAULT_STAMP_CAP_MIN, DEFAULT_LOG_CAP_MIN } from './lib/slotlive.mjs'
 import { parkPath, newestReport, readReport, parkReport } from './lib/statepark.mjs'
 import { flagshipStage, heldGames, qaIdleStage, weakestStage, parseGaps } from './lib/idle.mjs'
@@ -917,6 +922,117 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
             ok(slotLive({ pat: 'lanecheck-never-matches-xyz', log }).why === 'mutant-sweep',
                 'G12d a just-written log/stamp (age rounds negative) still reads LIVE, not nonsense')
         } finally { rmSync(tmp, { recursive: true, force: true }) }
+    }
+}
+
+// ---- H. ORPHAN WITNESS (#6163) ----------------------------------------------
+// BUSY is not always ALIVE: a session that ended leaves its dev server
+// listening, and the serve host that spawned it holds it in the ancestor
+// chain forever — the port witness reads BUSY for the whole 5400s cap while
+// the slot sits idle (2026-12-10: both builders skip-kicked ~30 min past
+// their sessions' deaths, cleared by hand). The prescription: no live session
+// (no pid + the log tail carries `session exit=`) → stop the listener it left
+// and kick, don't wait for the cap. H1-H6 pin zombieVerdict (the #2121 guard:
+// a listener NEWER than the corpse might be a live serve driver → HOLD),
+// H7-H10 pin deadEvidence's log-tail rule, H11-H17 that warden.sh consults
+// the witness at both BUSY arms and stops via devstop, H18-H20 drive the CLI
+// for real against a spawned holder — the ms-vs-s exitSec unit bug that would
+// re-open #2121 turns H19 red.
+{
+    const now = 1000000
+    const orphan = { pid: 100, startedSec: now - 600, chain: ['opencode serve', 'vite'] }
+    // Started AFTER the death (exitSec = now - 50) but still young: the case
+    // the age filter cannot catch — only the predates-death guard can.
+    const newer = { pid: 101, startedSec: now - 10, chain: ['opencode serve', 'vite'] }
+    const died = { pidAlive: false, exitSec: now - 50 }
+    const z = zombieVerdict([orphan], 5400, now, died)
+    ok(z && z.zombie === true && z.pid === 100,
+        'H1 an orphan that predates the session exit is a ZOMBIE: stop it, kick now')
+    ok(zombieVerdict([newer], 5400, now, died) === null,
+        'H2 a listener that started AFTER the death (young, but newer than the corpse) → HOLD (#2121 guard)')
+    ok(zombieVerdict([orphan, { pid: 102, startedSec: now - 5, chain: ['opencode serve'] }], 5400, now, died) === null,
+        'H3 mixed evidence (one orphan + one young) is never a kill → HOLD')
+    ok(zombieVerdict([orphan], 5400, now, null) === null
+        && zombieVerdict([orphan], 5400, now, { pidAlive: false, exitSec: null }) === null,
+        'H4 no death evidence (missing death / no exit line) → HOLD')
+    ok(zombieVerdict([], 5400, now, died) === null,
+        'H5 no listeners → nothing to witness (the BUSY veto never fires)')
+    // The guard is `exitSec == null`, not truthiness: with a tiny clock an
+    // epoch-0 listener is within cap, and exitSec=0 is then real evidence.
+    ok(zombieVerdict([{ pid: 1, startedSec: 0, chain: ['opencode serve'] }], 5400, 1000,
+        { pidAlive: false, exitSec: 0 }) !== null,
+        'H6 exitSec=0 is evidence, not absence (typeof guard, not truthiness) → zombie')
+
+    // deadEvidence — the same tail rule slotlive uses, over the fs.
+    const evDir = mkdtempSync(join(tmpdir(), 'orphan-witness-'))
+    const evLog = join(evDir, 'session.log')
+    try {
+        writeFileSync(evLog, 'step 1: work\nsession exit=0\n')
+        const ev = deadEvidence('lanecheck-never-matches-xyz', evLog)
+        ok(ev && ev.pidAlive === false && Math.abs(ev.exitSec - Math.floor(Date.now() / 1000)) <= 2,
+            `H7 the exit line in the tail is death: exitSec=${ev && ev.exitSec}`)
+        writeFileSync(evLog, 'step 1: work\nstill going\n')
+        ok(deadEvidence('lanecheck-never-matches-xyz', evLog).exitSec === null,
+            'H8 no exit line in the tail → no death (a live session reads its own forge.sh)')
+        ok(deadEvidence('lanecheck-never-matches-xyz', join(evDir, 'missing.log')).exitSec === null,
+            'H9 a missing log is silence, never death')
+        ok(deadEvidence('[', evLog).pidAlive === true,
+            'H10 a blind witness (pgrep fails with anything but exit 1) never claims death')
+    } finally { rmSync(evDir, { recursive: true, force: true }) }
+
+    // Wiring: both BUSY arms consult the witness; the stop goes through devstop.
+    ok(warden.includes('orphan_driven "$dev" "$spat" "$slog"'),
+        'H11 kick_slot consults the orphan witness with the slot\'s own session pattern + log')
+    ok(warden.includes('orphan_driven "$dev" "opencode run.*QA MASTER on node $node\\\\." "$qa_log"'),
+        'H12 the QA loop consults it with the same node-suffixed pattern slot_live uses')
+    ok(warden.includes('act zsh "$DEVSTOP" "$1"'),
+        'H13 the orphan stop runs devstop.sh through act — DRY-safe, by port, never a pattern kill')
+    ok(warden.includes('origin/main:scripts/devstop.sh'),
+        'H14 devstop.sh is materialised from origin/main (sleepwatch law, like lanebusy/slotlive)')
+    ok(warden.includes('orphan-stopped:$s') && warden.includes('orphan-stopped:qa-$node'),
+        'H15 the slog records the orphan stop on both arms')
+    ok((warden.match(/\[\[ -s "\$LBJ" \]\] \|\| return 1/g) || []).length === 2,
+        'H16 a missing lanebusy blocks neither port witness: both fail open (E7\'s shape, twice)')
+    const lb = read('lib/lanebusy.mjs')
+    ok(lb.includes('--dead-pat') && lb.includes('ZOMBIE'),
+        'H17 the lanebusy CLI carries the witness flags and the ZOMBIE verdict line')
+
+    // H18-H20: the CLI for real. Holder = a node whose argv carries the
+    // serve-host token ("opencode"), bound to an ephemeral port — the shape a
+    // serve-hosted dev server has on the fleet. The session pattern never
+    // matches it (the session is dead), so death rides on the log tail alone.
+    const cliDir = mkdtempSync(join(tmpdir(), 'orphan-cli-'))
+    const portFile = join(cliDir, 'port')
+    const deadLog = join(cliDir, 'session.log')
+    const holder = spawn(process.execPath, ['-e',
+        '/*opencode*/const net=require("net"),fs=require("fs");' +
+        'const s=net.createServer();s.listen(0,"127.0.0.1",()=>{' +
+        'fs.writeFileSync(process.argv[1],String(s.address().port));setInterval(()=>{},60000)})',
+        portFile], { stdio: 'ignore' })
+    try {
+        let port = 0
+        for (let i = 0; i < 100 && !port; i++) {
+            try { port = Number(readFileSync(portFile, 'utf8').trim()) || 0 } catch { /* not bound yet */ }
+            if (!port) execFileSync('sleep', ['0.1'])
+        }
+        ok(port > 0, 'H18a the holder bound an ephemeral port')
+        const runCli = (args) => execFileSync(process.execPath,
+            [join(here, 'lib', 'lanebusy.mjs'), '--port', String(port), '--cap', '60', ...args],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+                env: { ...process.env, LANG: 'C', LC_ALL: 'C' } }).trim()
+        const SESSION_PAT = 'lanecheck-forge-slot-zz-no-such-session'
+        writeFileSync(deadLog, 'THE FORGE on slot b\nsession exit=0\n')
+        ok(/^ZOMBIE \d+ age=\d+s$/.test(runCli(['--dead-pat', SESSION_PAT, '--dead-log', deadLog])),
+            'H18 dead session + young serve-hosted listener → ZOMBIE (the warden stops it and kicks)')
+        const hourAgo = Math.floor(Date.now() / 1000) - 3600
+        utimesSync(deadLog, hourAgo, hourAgo)
+        ok(runCli(['--dead-pat', SESSION_PAT, '--dead-log', deadLog]).startsWith('BUSY'),
+            'H19 a listener NEWER than the death stays BUSY — the ms-vs-s exitSec unit bug prints ZOMBIE here')
+        ok(runCli(['--dead-pat', 'opencode', '--dead-log', deadLog]).startsWith('BUSY'),
+            'H20 a pid the witness CAN name (the holder itself) is alive → HOLD, never a kill')
+    } finally {
+        holder.kill()
+        rmSync(cliDir, { recursive: true, force: true })
     }
 }
 
