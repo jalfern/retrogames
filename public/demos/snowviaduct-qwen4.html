@@ -114,15 +114,18 @@ const trees = [
   { segs: tree(37, 0.665, 0.99, 0.17, 0.04) },
 ];
 
-/* ---- smoke puffs (stage 1: lightweight particle loop) ---- */
+/* ---- smoke puffs: world-anchored, so the plume trails as the train moves ---- */
 const puffs = [];
-function spawnPuff(t) {
-  puffs.push({ born: t, jitter: (Math.random() - 0.5) });
-  if (puffs.length > 34) puffs.shift();
+function spawnPuff(t, wx) {
+  puffs.push({ born: t, wx, jitter: (Math.random() - 0.5) });
+  if (puffs.length > 40) puffs.shift();
 }
 
 /* ---- camera: drag-to-look pan with layer parallax ---- */
 let panX = 0, panVX = 0, dragging = false, lastPX = 0;
+/* stage 3: the train's own progress. The camera rides with it, so the
+   world slides past: worldScroll grows, cam = panX - worldScroll shrinks. */
+let worldScroll = 0, wheelAng = 0;
 cv.addEventListener('pointerdown', e => { dragging = true; lastPX = e.clientX; panVX = 0; });
 window.addEventListener('pointermove', e => {
   if (!dragging) return;
@@ -132,13 +135,15 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', () => { dragging = false; });
 
 /* ---- drawing helpers ---- */
-function driftBand(yBase, amp, seed, fill, shadow) {
+/* `f` is the layer's parallax factor against the camera: the drift's
+   pattern lives in world space, so it slides with the scroll. */
+function driftBand(yBase, amp, seed, fill, shadow, f, cam) {
   const r2 = mulberry(seed);
   const ph = [r2() * 6.28, r2() * 6.28, r2() * 6.28];
   ctx.beginPath();
   ctx.moveTo(-4, H + 4);
   for (let x = -4; x <= W + 4; x += 8) {
-    const t = x / W;
+    const t = (x + cam * f) / W;
     const y = yBase
       + Math.sin(t * 5.1 + ph[0]) * amp
       + Math.sin(t * 11.3 + ph[1]) * amp * 0.45
@@ -154,7 +159,7 @@ function driftBand(yBase, amp, seed, fill, shadow) {
     ctx.beginPath();
     ctx.moveTo(-4, yBase + amp * 2.2);
     for (let x = -4; x <= W + 4; x += 8) {
-      const t = x / W;
+      const t = (x + cam * f) / W;
       ctx.lineTo(x, yBase + amp * 1.1
         + Math.sin(t * 5.1 + ph[0]) * amp * 0.8
         + Math.sin(t * 11.3 + ph[1]) * amp * 0.4);
@@ -164,11 +169,11 @@ function driftBand(yBase, amp, seed, fill, shadow) {
   }
 }
 
-function drawArchStone(l, t) {
+function drawArchStone(l, t, cam) {
   /* stone mass with arch openings cut by even-odd */
   const { deckY, baseY, archW, pierW } = l;
   const n = Math.ceil(W / archW) + 2;
-  const x0 = -((panX * 0.9) % archW) - archW;
+  const x0 = -(cam % archW) - archW; /* world plane f=1: the deck the train rides on */
   ctx.beginPath();
   ctx.rect(x0 - archW, deckY + H * 0.028, W + archW * 4, baseY - deckY);
   const openR = (archW - pierW) * 0.5;
@@ -243,26 +248,59 @@ function drawArchStone(l, t) {
   ctx.beginPath(); ctx.moveTo(x0 - archW, deckY + H * 0.052); ctx.lineTo(W + archW, deckY + H * 0.052); ctx.stroke();
 }
 
-function drawTrain(l, t) {
-  const { deckY, archW } = l;
+/* stage 2: the main subject — a full steam consist, drawn in code.
+   Loco faces left: smokebox + flared stack + domes + banded boiler,
+   cab with a lit window, three spoked drivers with a side rod, lead
+   truck + cowcatcher, headlight throwing a beam into the snow. Then a
+   coal tender and three arched-roof coaches, every window lit. */
+function wheelDisc(x, y, r, spokes, wa) {
+  ctx.fillStyle = '#0a0c12';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(150,170,200,0.30)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x, y, r - 0.6, -2.6, -0.7); ctx.stroke();
+  if (spokes && r > 4) {
+    ctx.strokeStyle = 'rgba(96,111,136,0.45)';
+    for (let a = 0; a < 4; a++) {
+      const ang = a * Math.PI / 4 + 0.3 + (wa || 0);
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(ang) * (r - 1.2), y - Math.sin(ang) * (r - 1.2));
+      ctx.lineTo(x + Math.cos(ang) * (r - 1.2), y + Math.sin(ang) * (r - 1.2));
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(150,170,200,0.5)';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.18, 0, 6.29); ctx.fill();
+  }
+}
+
+function drawTrain(l, t, cam, wheelAng) {
+  const { deckY } = l;
   const railY = deckY + H * 0.024;
-  const carH = Math.min(H * 0.040, W * 0.052); /* phone: scale with width so the train fits the frame */
-  const carW = carH * 2.5;
-  const locoW = carH * 3.1;
-  const trainX = W * 0.30 + Math.sin(t * 0.05) * W * 0.012 - panX * 0.9; /* slow crawl */
-  const dark = '#12151d';
+  const u = Math.min(H * 0.040, W * 0.052); /* one car-height unit; phone scales with width */
+  const locoW = u * 3.4, carW = u * 2.4, gap = u * 0.18;
+  /* the camera rides with the train, so the consist stays pinned to the
+     screen (with a slow riding wobble) while the world slides past */
+  const trainX = W * 0.22 + Math.sin(t * 0.05) * W * 0.012;
+  const dark = '#12151d', dark2 = '#0a0c12', body = '#161a26';
+  const wheelY = railY - u * 0.30;
+  const cf = 0.9 + 0.1 * Math.sin(t * 2.7);
+
+  /* rails: a steel glint across the deck, shadow line under it */
+  ctx.strokeStyle = 'rgba(10,12,18,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-4, railY + 1.6); ctx.lineTo(W + 4, railY + 1.6); ctx.stroke();
+  ctx.strokeStyle = 'rgba(168,184,208,0.38)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-4, railY); ctx.lineTo(W + 4, railY); ctx.stroke();
 
   ctx.save();
-  /* --- smoke first (behind nothing, above train) --- */
-  const stackX = trainX + locoW * 0.16, stackY = railY - carH * 1.28;
+  /* --- smoke: world-anchored puffs trailing behind the stack --- */
+  const stackX = trainX + locoW * 0.18, stackY = railY - u * 1.52;
   for (const p of puffs) {
     const age = t - p.born;
     if (age < 0 || age > 7.5) continue;
     const k = age / 7.5;
-    const px = stackX + k * W * 0.10 + p.jitter * 14 + Math.sin(age * 0.8 + p.jitter * 5) * 7;
-    const py = stackY - age * H * 0.030 - k * k * H * 0.02;
-    const r = carH * (0.30 + k * 1.5);
-    const a = 0.30 * (1 - k) * (1 - k * 0.4);
+    const px = p.wx - cam + k * W * 0.06 + p.jitter * 12 + Math.sin(age * 0.8 + p.jitter * 5) * 6;
+    const py = stackY - age * H * 0.028 - k * k * H * 0.018;
+    const r = u * (0.24 + k * 1.6);
+    const a = 0.32 * (1 - k) * (1 - k * 0.4);
     const g = ctx.createRadialGradient(px, py, r * 0.2, px, py, r);
     g.addColorStop(0, `rgba(196,204,216,${a})`);
     g.addColorStop(1, 'rgba(196,204,216,0)');
@@ -270,53 +308,183 @@ function drawTrain(l, t) {
     ctx.beginPath(); ctx.arc(px, py, r, 0, 6.29); ctx.fill();
   }
 
-  /* --- cars --- */
+  /* --- headlight beam into the falling snow (laid under the body) --- */
+  const lensX = trainX + locoW * 0.04, lensY = railY - u * 1.24;
+  const bg = ctx.createLinearGradient(lensX, 0, lensX - u * 2.2, 0);
+  bg.addColorStop(0, 'rgba(255,206,132,0.16)');
+  bg.addColorStop(1, 'rgba(255,206,132,0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(lensX, lensY - u * 0.10);
+  ctx.lineTo(lensX - u * 2.2, lensY - u * 0.52);
+  ctx.lineTo(lensX - u * 2.2, lensY + u * 0.62);
+  ctx.lineTo(lensX, lensY + u * 0.12);
+  ctx.closePath(); ctx.fill();
+
+  /* --- coaches: arched roof, snow drift on it, framed lit windows --- */
   const nCars = 3;
-  for (let i = 0; i < nCars; i++) {
-    const x = trainX + locoW + i * (carW + carH * 0.18);
-    ctx.fillStyle = dark;
-    roundRect(x, railY - carH, carW, carH, carH * 0.16); ctx.fill();
-    /* roof snow */
-    ctx.fillStyle = 'rgba(210,220,234,0.85)';
-    roundRect(x + 1, railY - carH - 2, carW - 2, 3.2, 1.6); ctx.fill();
-    /* lit windows — the warm accent */
-    const nw = 4, ww = carW * 0.14, wh = carH * 0.42;
-    for (let wi = 0; wi < nw; wi++) {
-      const wx = x + carW * (0.10 + wi * (0.80 / (nw - 1))) - ww * 0.5 + ww * 0.5;
-      const wy = railY - carH * 0.78;
-      const flick = 0.86 + 0.14 * Math.sin(t * 2.1 + wi * 2.4 + i);
-      ctx.fillStyle = `rgba(255,176,84,${0.22 * flick})`;
-      roundRect(wx - 3, wy - 3, ww + 6, wh + 6, 3); ctx.fill();
-      ctx.fillStyle = `rgba(255,196,110,${0.95 * flick})`;
-      roundRect(wx, wy, ww, wh, 1.6); ctx.fill();
+  const tendX = trainX + locoW + gap * 0.5, tendW = u * 2.2;
+  for (let i = nCars - 1; i >= 0; i--) {
+    const x = tendX + tendW + gap + i * (carW + gap);
+    const uh = u * 0.86, topY = railY - u * 0.34 - uh;
+    ctx.fillStyle = body;
+    roundRect(x, topY, carW, uh, uh * 0.26); ctx.fill();
+    /* roof snow: an uneven drift, not a flat bar */
+    ctx.fillStyle = 'rgba(212,222,236,0.88)';
+    ctx.beginPath();
+    ctx.moveTo(x + uh * 0.22, topY + 2.6);
+    for (let sx = x + uh * 0.22; sx <= x + carW - uh * 0.22; sx += 3) {
+      ctx.lineTo(sx, topY + 0.6 + Math.sin(sx * 0.21 + i) * 0.7 + Math.sin(sx * 0.047) * 0.8);
     }
-    /* wheels hint */
-    ctx.fillStyle = '#0a0c12';
-    ctx.fillRect(x + carW * 0.12, railY - 2, carW * 0.76, 3);
+    ctx.lineTo(x + carW - uh * 0.22, topY + 3.0);
+    ctx.closePath(); ctx.fill();
+    /* vestibule ends read darker */
+    ctx.fillStyle = 'rgba(8,10,16,0.55)';
+    ctx.fillRect(x + 1, topY + uh * 0.18, carW * 0.045, uh * 0.82);
+    ctx.fillRect(x + carW - 1 - carW * 0.045, topY + uh * 0.18, carW * 0.045, uh * 0.82);
+    /* the warm accent: lit windows, framed and flickering */
+    const nw = 4, ww = carW * 0.15, wh = uh * 0.42;
+    const wy = topY + uh * 0.20;
+    for (let wi = 0; wi < nw; wi++) {
+      const wx = x + carW * (0.115 + wi * 0.2567) - ww * 0.5;
+      const wf = 0.86 + 0.14 * Math.sin(t * 2.1 + wi * 2.4 + i * 1.7);
+      ctx.fillStyle = `rgba(255,176,84,${0.16 * wf})`;
+      roundRect(wx - 2.5, wy - 2.5, ww + 5, wh + 5, 2.5); ctx.fill();
+      const wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      wg.addColorStop(0, `rgba(255,208,124,${0.95 * wf})`);
+      wg.addColorStop(1, `rgba(255,164,62,${0.88 * wf})`);
+      ctx.fillStyle = wg;
+      roundRect(wx, wy, ww, wh, 1.4); ctx.fill();
+      ctx.strokeStyle = 'rgba(8,10,16,0.9)'; ctx.lineWidth = 1;
+      roundRect(wx, wy, ww, wh, 1.4); ctx.stroke();
+    }
+    /* underframe + bogie wheels */
+    ctx.fillStyle = dark2;
+    ctx.fillRect(x + carW * 0.05, railY - u * 0.34, carW * 0.90, u * 0.13);
+    for (const f of [0.17, 0.30, 0.70, 0.83]) wheelDisc(x + carW * f, wheelY, u * 0.15);
+    if (i < nCars - 1) {
+      ctx.fillStyle = dark2;
+      ctx.fillRect(x + carW, railY - u * 0.30, gap, u * 0.05);
+    }
   }
 
-  /* --- locomotive --- */
+  /* --- tender: coal heap with a cool sheen + snow dusting --- */
+  const th = u * 0.80, ttop = railY - u * 0.36 - th;
+  ctx.fillStyle = body;
+  roundRect(tendX, ttop, tendW, th + u * 0.06, u * 0.08); ctx.fill();
+  ctx.fillStyle = '#1a1f2b';
+  for (const f of [0.16, 0.34, 0.52, 0.70, 0.86]) {
+    ctx.beginPath(); ctx.arc(tendX + tendW * f, ttop - u * 0.05, u * 0.17, 0, 6.29); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(148,166,196,0.20)'; ctx.lineWidth = 1;
+  for (const f of [0.16, 0.34, 0.52, 0.70, 0.86]) {
+    ctx.beginPath(); ctx.arc(tendX + tendW * f, ttop - u * 0.05, u * 0.17, -2.4, -0.9); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(214,224,238,0.28)';
+  for (const f of [0.34, 0.70]) {
+    ctx.beginPath(); ctx.arc(tendX + tendW * f, ttop - u * 0.05, u * 0.17, -2.2, -1.2); ctx.stroke();
+  }
+  for (const f of [0.20, 0.50, 0.80]) wheelDisc(tendX + tendW * f, wheelY, u * 0.16);
+  ctx.fillStyle = dark2;
+  ctx.fillRect(trainX + locoW, railY - u * 0.30, gap * 0.5, u * 0.05);
+
+  /* --- locomotive (faces left) --- */
+  const L = locoW;
+  /* cowcatcher */
+  ctx.fillStyle = dark2;
+  ctx.beginPath();
+  ctx.moveTo(trainX - u * 0.10, railY - u * 0.02);
+  ctx.lineTo(trainX + L * 0.16, railY - u * 0.36);
+  ctx.lineTo(trainX + L * 0.16, railY - u * 0.02);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,102,124,0.4)'; ctx.lineWidth = 1;
+  for (const f of [0.35, 0.6, 0.85]) {
+    ctx.beginPath();
+    ctx.moveTo(trainX + L * 0.16 * f, railY - u * 0.36 * f);
+    ctx.lineTo(trainX + L * 0.16 * f, railY - u * 0.02);
+    ctx.stroke();
+  }
+  /* frame + banded boiler + smokebox */
   ctx.fillStyle = dark;
-  roundRect(trainX, railY - carH * 1.06, locoW, carH * 1.06, carH * 0.18); ctx.fill();
-  /* cab */
-  roundRect(trainX + locoW * 0.62, railY - carH * 1.42, locoW * 0.36, carH * 0.42, carH * 0.1); ctx.fill();
-  ctx.fillStyle = 'rgba(210,220,234,0.85)';
-  roundRect(trainX + locoW * 0.62, railY - carH * 1.46, locoW * 0.36, 3, 1.5); ctx.fill();
-  /* cab window (lit) */
-  const flick = 0.9 + 0.1 * Math.sin(t * 2.7);
-  ctx.fillStyle = `rgba(255,186,96,${flick})`;
-  roundRect(trainX + locoW * 0.70, railY - carH * 1.32, locoW * 0.18, carH * 0.24, 1.4); ctx.fill();
-  /* stack */
+  ctx.fillRect(trainX + L * 0.04, railY - u * 0.40, L * 0.96, u * 0.16);
+  ctx.fillStyle = body;
+  roundRect(trainX + L * 0.08, railY - u * 1.14, L * 0.66, u * 0.76, u * 0.30); ctx.fill();
+  ctx.fillStyle = dark2;
+  roundRect(trainX + L * 0.05, railY - u * 1.10, L * 0.17, u * 0.70, u * 0.10); ctx.fill();
+  ctx.strokeStyle = 'rgba(150,166,192,0.28)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(trainX + L * 0.105, railY - u * 0.75, u * 0.17, 0, 6.29); ctx.stroke();
+  ctx.strokeStyle = 'rgba(122,138,164,0.22)'; ctx.lineWidth = 1;
+  for (const f of [0.34, 0.48, 0.62]) {
+    ctx.beginPath(); ctx.moveTo(trainX + L * f, railY - u * 1.12); ctx.lineTo(trainX + L * f, railY - u * 0.42); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(162,180,206,0.30)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(trainX + L * 0.16, railY - u * 1.13); ctx.lineTo(trainX + L * 0.70, railY - u * 1.13); ctx.stroke();
+  /* flared stack + steam and sand domes */
   ctx.fillStyle = dark;
-  ctx.fillRect(trainX + locoW * 0.12, railY - carH * 1.30, locoW * 0.09, carH * 0.28);
-  /* headlight glow */
-  const hx = trainX + locoW * 0.04, hy = railY - carH * 0.72;
-  const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, carH * 1.1);
-  hg.addColorStop(0, 'rgba(255,214,140,0.85)');
-  hg.addColorStop(0.3, 'rgba(255,190,100,0.25)');
+  ctx.fillRect(trainX + L * 0.14, railY - u * 1.40, L * 0.085, u * 0.30);
+  ctx.beginPath();
+  ctx.moveTo(trainX + L * 0.115, railY - u * 1.40);
+  ctx.lineTo(trainX + L * 0.245, railY - u * 1.40);
+  ctx.lineTo(trainX + L * 0.225, railY - u * 1.52);
+  ctx.lineTo(trainX + L * 0.135, railY - u * 1.52);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(162,180,206,0.30)';
+  ctx.beginPath(); ctx.moveTo(trainX + L * 0.225, railY - u * 1.52); ctx.lineTo(trainX + L * 0.245, railY - u * 1.40); ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.beginPath(); ctx.arc(trainX + L * 0.40, railY - u * 1.14, u * 0.16, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.arc(trainX + L * 0.56, railY - u * 1.14, u * 0.19, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = 'rgba(162,180,206,0.26)';
+  ctx.beginPath(); ctx.arc(trainX + L * 0.56, railY - u * 1.14, u * 0.19, -2.2, -1.1); ctx.stroke();
+  /* cab: roof overhang with snow, lit window + spectacle */
+  ctx.fillStyle = '#141824';
+  ctx.fillRect(trainX + L * 0.70, railY - u * 1.60, L * 0.30, u * 1.30);
+  ctx.fillStyle = dark2;
+  roundRect(trainX + L * 0.66, railY - u * 1.70, L * 0.38, u * 0.11, u * 0.05); ctx.fill();
+  ctx.fillStyle = 'rgba(214,224,238,0.8)';
+  roundRect(trainX + L * 0.665, railY - u * 1.72, L * 0.37, u * 0.035, u * 0.017); ctx.fill();
+  ctx.fillStyle = `rgba(255,176,84,${0.18 * cf})`;
+  roundRect(trainX + L * 0.745, railY - u * 1.465, L * 0.19, u * 0.36, 2.5); ctx.fill();
+  ctx.fillStyle = `rgba(255,196,110,${0.95 * cf})`;
+  roundRect(trainX + L * 0.76, railY - u * 1.45, L * 0.16, u * 0.30, 1.4); ctx.fill();
+  ctx.fillStyle = `rgba(255,176,84,${0.35 * cf})`;
+  roundRect(trainX + L * 0.78, railY - u * 1.02, L * 0.10, u * 0.18, 1.2); ctx.fill();
+  /* headlight box + lens + its glow */
+  ctx.fillStyle = dark;
+  roundRect(trainX + L * 0.005, railY - u * 1.36, L * 0.10, u * 0.24, u * 0.04); ctx.fill();
+  ctx.fillStyle = `rgba(255,214,140,${0.9 * cf})`;
+  roundRect(trainX + L * 0.015, railY - u * 1.31, L * 0.05, u * 0.15, 1.2); ctx.fill();
+  const hg = ctx.createRadialGradient(lensX, lensY, 0, lensX, lensY, u * 0.8);
+  hg.addColorStop(0, 'rgba(255,214,140,0.55)');
   hg.addColorStop(1, 'rgba(255,190,100,0)');
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.arc(hx, hy, carH * 1.1, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(lensX, lensY, u * 0.8, 0, 6.29); ctx.fill();
+
+  /* warm spill of the lit windows onto the deck */
+  for (let i = 0; i < nCars; i++) {
+    const x = tendX + tendW + gap + i * (carW + gap);
+    const sg = ctx.createRadialGradient(x + carW * 0.5, railY + 1, 0, x + carW * 0.5, railY + 1, carW * 0.55);
+    sg.addColorStop(0, 'rgba(255,170,80,0.10)');
+    sg.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(x + carW * 0.5, railY + 1, carW * 0.55, u * 0.30, 0, 0, 6.29); ctx.fill();
+  }
+
+  /* wheels over the frame: three spoked drivers + truck + trailing,
+     spinning with the scroll; the crank pins orbit and the side rod
+     rides them (all cranks in phase, as on a real loco) */
+  const rC = u * 0.10;
+  const pinX = Math.cos(wheelAng) * rC, pinY = Math.sin(wheelAng) * rC;
+  for (const f of [0.34, 0.56, 0.78]) wheelDisc(trainX + L * f, wheelY, u * 0.30, true, wheelAng);
+  wheelDisc(trainX + L * 0.15, wheelY, u * 0.14, false, wheelAng * 2);
+  wheelDisc(trainX + L * 0.25, wheelY, u * 0.14, false, wheelAng * 2);
+  wheelDisc(trainX + L * 0.90, wheelY, u * 0.16, false, wheelAng * 1.6);
+  /* side rod + crank pins */
+  ctx.strokeStyle = 'rgba(186,199,219,0.45)'; ctx.lineWidth = Math.max(1, u * 0.05);
+  ctx.beginPath(); ctx.moveTo(trainX + L * 0.34 + pinX, wheelY + pinY); ctx.lineTo(trainX + L * 0.78 + pinX, wheelY + pinY); ctx.stroke();
+  ctx.fillStyle = 'rgba(200,212,230,0.55)';
+  for (const f of [0.34, 0.56, 0.78]) {
+    ctx.beginPath(); ctx.arc(trainX + L * f + pinX, wheelY + pinY, u * 0.035, 0, 6.29); ctx.fill();
+  }
   ctx.restore();
   return { stackX, stackY };
 }
@@ -352,6 +520,14 @@ function frame(now) {
   if (!dragging) { panX += panVX; panVX *= 0.92; }
   panX = Math.max(-W * 0.18, Math.min(W * 0.18, panX));
 
+  /* stage 3: the train keeps moving; the camera rides with it. The loco
+     faces left, so the world slides right past the camera and the drivers
+     spin counter-clockwise (wheelAng runs backwards). */
+  const SPEED = W * 0.016 + 3;             /* px/s — a majestic crawl */
+  worldScroll += SPEED * dt;
+  const cam = panX - worldScroll;
+  wheelAng -= SPEED / (Math.min(H * 0.040, W * 0.052) * 0.30) * dt;
+
   const l = L();
 
   /* sky */
@@ -365,11 +541,12 @@ function frame(now) {
   for (const s of stars) {
     const a = s.a * (0.6 + 0.4 * Math.sin(t * 0.8 + s.tw));
     ctx.fillStyle = `rgba(226,233,244,${a})`;
-    ctx.beginPath(); ctx.arc(s.x * W - panX * 0.08, s.y * H, s.r, 0, 6.29); ctx.fill();
+    const sx = ((s.x * W - cam * 0.05) % W + W) % W;   /* wrap: the stars never run out */
+    ctx.beginPath(); ctx.arc(sx, s.y * H, s.r, 0, 6.29); ctx.fill();
   }
 
   /* moon + halo */
-  const mx = W * 0.74 - panX * 0.10, my = H * 0.14;
+  const mx = W * 0.74 - cam * 0.06, my = H * 0.14;
   const halo = ctx.createRadialGradient(mx, my, 0, mx, my, H * 0.16);
   halo.addColorStop(0, 'rgba(214,224,240,0.30)');
   halo.addColorStop(0.4, 'rgba(190,202,224,0.10)');
@@ -381,7 +558,10 @@ function frame(now) {
 
   /* cloud bands */
   for (const c of clouds) {
-    const cx = ((c.x + t * c.v) % 1.4) * (W + W * 0.4) - W * 0.2 - panX * 0.15;
+    /* wrap the whole band (own drift + scroll) so the sky never empties */
+    const span = W * 1.4;
+    let u0 = ((c.x + t * c.v - cam * 0.12 / span) % 1.4 + 1.4) % 1.4;
+    const cx = u0 * span - W * 0.2;
     ctx.fillStyle = `rgba(120,134,158,${c.a})`;
     ctx.beginPath();
     ctx.ellipse(cx, c.y * H, c.w * W * 0.5, c.h * H, 0, 0, 6.29);
@@ -393,7 +573,7 @@ function frame(now) {
   ctx.beginPath();
   ctx.moveTo(-4, l.horizon + 6);
   for (let x = -4; x <= W + 4; x += 14) {
-    const tt = (x + panX * 0.25) / W;
+    const tt = (x + cam * 0.25) / W;
     ctx.lineTo(x, l.horizon - H * (0.030 + 0.022 * Math.sin(tt * 7.3) + 0.012 * Math.sin(tt * 17.1)));
   }
   ctx.lineTo(W + 4, l.horizon + 6); ctx.closePath(); ctx.fill();
@@ -401,7 +581,7 @@ function frame(now) {
   ctx.beginPath();
   ctx.moveTo(-4, l.horizon + 8);
   for (let x = -4; x <= W + 4; x += 14) {
-    const tt = (x + panX * 0.4) / W;
+    const tt = (x + cam * 0.4) / W;
     ctx.lineTo(x, l.horizon - H * (0.014 + 0.014 * Math.sin(tt * 5.1 + 2) + 0.008 * Math.sin(tt * 13.7)));
   }
   ctx.lineTo(W + 4, l.horizon + 8); ctx.closePath(); ctx.fill();
@@ -413,19 +593,19 @@ function frame(now) {
   ctx.fillRect(0, l.horizon, W, H - l.horizon);
 
   /* viaduct (stone + arches) */
-  drawArchStone(l, t);
+  drawArchStone(l, t, cam);
 
   /* mid + front drifts (bury the pier feet) */
-  driftBand(l.baseY - H * 0.012, H * 0.016, 5, '#8b96ab', 'rgba(96,110,138,0.5)');
-  driftBand(l.baseY + H * 0.055, H * 0.026, 9, '#a7b1c2', 'rgba(122,134,158,0.45)');
+  driftBand(l.baseY - H * 0.012, H * 0.016, 5, '#8b96ab', 'rgba(96,110,138,0.5)', 1, cam);
+  driftBand(l.baseY + H * 0.055, H * 0.026, 9, '#a7b1c2', 'rgba(122,134,158,0.45)', 1, cam);
 
   /* trees standing in the field — dark core + snow-lit edge so the
      silhouette reads against both the stone band and the bright drifts */
   ctx.lineCap = 'round';
   for (const tr of trees) {
     for (const [ax, ay, bx, by, w] of tr.segs) {
-      const x1 = ax * W - panX * 1.05, y1 = ay * H;
-      const x2 = bx * W - panX * 1.05, y2 = by * H;
+      const x1 = ax * W - cam * 1.05, y1 = ay * H;
+      const x2 = bx * W - cam * 1.05, y2 = by * H;
       ctx.strokeStyle = '#1b2130';
       ctx.lineWidth = Math.max(1.2, w * H);
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
@@ -436,19 +616,22 @@ function frame(now) {
   }
 
   /* train + smoke */
-  const st = drawTrain(l, t);
+  const st = drawTrain(l, t, cam, wheelAng);
   puffAcc += dt;
-  if (puffAcc > 0.22) { puffAcc = 0; spawnPuff(t); }
+  if (puffAcc > 0.22) { puffAcc = 0; spawnPuff(t, st.stackX + cam); }
 
   /* front drift (closest, brightest) */
-  driftBand(H * 0.955, H * 0.020, 13, '#c3cad8', 'rgba(150,160,182,0.4)');
+  driftBand(H * 0.955, H * 0.020, 13, '#c3cad8', 'rgba(150,160,182,0.4)', 1.1, cam);
 
   /* snow layers */
   drawFlakes(snowFar, t, 0.5);
   drawFlakes(snowMid, t, 0.8);
 
   /* signal lamp beside the track (tiny warm counterpoint) */
-  const lx = W * 0.06 - panX * 0.9, ly = l.deckY + H * 0.02;
+  /* trackside lamp — world-fixed, so it slides past and wraps around */
+  const SPAN = W * 1.5;
+  let lx = (W * 0.06 - cam) % SPAN; if (lx < 0) lx += SPAN; lx -= W * 0.25;
+  const ly = l.deckY + H * 0.02;
   ctx.strokeStyle = '#171c28'; ctx.lineWidth = 2.4;
   ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - H * 0.075); ctx.stroke();
   const lampG = ctx.createRadialGradient(lx, ly - H * 0.078, 0, lx, ly - H * 0.078, H * 0.02);
