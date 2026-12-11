@@ -127,11 +127,22 @@ water (`SINK_GAIN`/`SINK_DECAY` — cosmetic: it rides `stateOf`, never the
 hash, and the renderer sinks it 0.25 m under the opaque surface with a
 bow-punch spray past 0.35). The autopilots feel the same laws and do not
 compensate — a human leans into the push.
+The pack reads the sea (slice 5): rivals answer the water they are ABOUT to
+ride. `readSea` samples the same front-mixed table the attitude rides — a
+speed-scaled look-ahead (3.0 m + 0.35 m per m/s, stern anchor 0.4·look) — and
+downhill the bar straightens and the run is harvested (`READ_GAIN` 0.30 ×
+skill, the tunable ceiling: MAKO sharper than TUNDRA). One-sided ON PURPOSE:
+the amplify-on-climbs half was measured to cut a rival into the hero's 2.4 m
+bump bubble, where the contact law grinds 17 m/s to a crawl below the launch
+gate (30–55 s per rival); `READ_REF` 0.50 keeps sunny reads unsaturated (its
+0.393 max chord reads ≤0.79) while storm's 0.561 faces still pay. The read is
+pure — zero rng draws, the lockstep stream never moves — and rivals-only: the
+hero's pad passes through raw, so the win pins prove the course, not the law.
 
 ## Verify
 
 ```
-npm run tidalcheck                     # 289 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 303 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -146,7 +157,10 @@ npm run tidalcheck                     # 289 gates: boot, rules, win (both bays)
                                        #   bottom-hull strike, 2-hull back half, 48-point season),
                                        #   pause-menu law + records (#6168 slice 3: retired hull
                                        #   settles last and pays zero, recordRows beats-own-best,
-                                       #   menu wiring + BEST column on the sheet)
+                                       #   menu wiring + BEST column on the sheet),
+                                       #   sea-read law (#6168 slice 5: lookahead re-derivation
+                                       #   bit-exact, one-sided straighten-and-harvest, skill
+                                       #   ladder monotone, front-mixed read, hero pad raw)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -174,6 +188,10 @@ node scripts/tidalcheck.mjs --mutate=menuattr    # menu buttons lose their names
 node scripts/tidalcheck.mjs --mutate=slopeoff    # the sea stops pushing the hull — must go red (#6168 slice 4)
 node scripts/tidalcheck.mjs --mutate=scruboff    # cornering is free again — must go red (#6168 slice 4)
 node scripts/tidalcheck.mjs --mutate=sinkoff     # the trough bite dies — must go red (#6168 slice 4)
+node scripts/tidalcheck.mjs --mutate=readoff     # sea-read law dead — waypoints alone — must go red (#6168 slice 5)
+node scripts/tidalcheck.mjs --mutate=readflip    # read amplifies climbs — bump-bubble grind returns — must go red (#6168 slice 5)
+node scripts/tidalcheck.mjs --mutate=readskill   # skill ceiling gone — every rival reads at full skill — must go red (#6168 slice 5)
+node scripts/tidalcheck.mjs --mutate=readblind   # readSea blind — the lookahead never sees the sea — must go red (#6168 slice 5)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -206,8 +224,9 @@ static job; every pushed commit is commented on #3104.
   ~~no best-time records~~ **CLOSED by slice 3** — a finish beats the
   hull's own carried best (`recordRows` in `series.js`), the sheet carries
   a BEST column and a RECORD badge; retired/DNF never record. Still
-  missing: nothing on the #6168 chain beyond slices 1–4 (slice 4 is the
-  WR64 feel rung — the sea's push on the hull, not a series gap). Series is
+  missing: nothing on the #6168 chain beyond slices 1–5 (slices 4–5 are the
+  WR64 feel rung — the sea's push on the hull, and the pack's read of it,
+  not a series gap). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
