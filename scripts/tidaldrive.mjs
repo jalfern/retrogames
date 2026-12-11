@@ -147,8 +147,9 @@ try {
 
     // #6168 BAY SERIES — a full 4-race season in the browser. Real keys pick
     // the mode, the bay and every start; the game's OWN autopilot fast-forwards
-    // each race; the season's voice (sheet → NEXT RACE → champion) is read off
-    // the DOM, and the carried table is read back through seriesState().
+    // each race; THE CUT (slice 2) must land at the season midpoint; the
+    // season's voice (sheet → THE CUT → NEXT RACE → champion) is read off the
+    // DOM, and the carried table is read back through seriesState().
     {
         await page.evaluate(() => window.__tidalTest.setMode('attract'))
         await wait(400)
@@ -201,7 +202,27 @@ try {
         ok('NEXT RACE rides schedule race 2 (flipped bay, its own seed)',
             st.settled === 1 && seed1 === st.schedule[1].seed && stage1 === race2Bay.toLowerCase(),
             `seed=${seed1}/${st && st.schedule[1].seed} stage=${stage1}`)
-        // races 2–4: fast-forward to the crown (dispatched keys mirror the
+        // race 2: fast-forward to the settle — THE CUT must land at the
+        // season midpoint (#6168 slice 2).
+        const r2 = await page.evaluate(() => {
+            for (let i = 0; i < 60 && window.__tidalTest.seriesState().settled === 1; i++) window.__tidalTest.autoDrive(2000)
+            return window.__tidalTest.seriesState()
+        })
+        ok('race 2 settles at the season midpoint', !!r2 && r2.settled === 2 && r2.race === 2,
+            JSON.stringify(r2 && { settled: r2.settled, race: r2.race }))
+        const cutSheet = await page.evaluate(() => document.body.textContent)
+        ok('THE CUT sheet names the struck hull', cutSheet.includes('THE CUT —') && cutSheet.includes('IS OUT'), '')
+        const st2 = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('THE CUT takes a CPU (autoPad wins P1 — the hero is never bottom)',
+            !!st2 && st2.out.length === 1 && st2.out[0] !== 0 && st2.eliminated === false,
+            JSON.stringify(st2 && { out: st2.out, eliminated: st2.eliminated }))
+        // real key: NEXT RACE — the back half lines up with the field the
+        // cut leaves; the struck hull never returns to the grid.
+        await page.keyboard.press('Space')
+        await wait(600)
+        const field3 = await page.evaluate(() => window.__tidalTest.probe().field)
+        ok('race 3 lines up with 2 hulls — the cut hull never returns', field3 === 2, `field=${field3}`)
+        // races 3-4: fast-forward to the crown (dispatched keys mirror the
         // real ones; keyup rides along so nothing sticks in the pad). Space
         // is the season's voice ONLY while races remain — one autoDrive burst
         // can settle the FINAL race inside the same iteration, and pressing
@@ -225,7 +246,7 @@ try {
         const crown = await page.evaluate(() => document.body.textContent)
         ok('GP COMPLETE crowns a champion with the carried table', crown.includes('GP COMPLETE') && crown.includes('CHAMPION —'), '')
         const ptsTotal = season ? season.standings.reduce((a, r) => a + r.pts, 0) : -1
-        ok('season points conserve 4 × 13 = 52', ptsTotal === 52, `total=${ptsTotal}`)
+        ok('season points conserve 13 + 13 + 11 + 11 = 48 (the cut shrinks the back half)', ptsTotal === 48, `total=${ptsTotal}`)
         // real key: the champion sheet returns to the bay
         await page.keyboard.press('Space')
         await wait(500)

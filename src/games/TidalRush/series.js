@@ -14,10 +14,11 @@
 //     honest mapping is ALTERNATION: the bay is the weather theme, the seed
 //     is the course layout (buildCourse(seed)), so [sunny, storm, sunny,
 //     storm] with four distinct seeds is four distinct races.
-//   - WR64 also gates progression on a minimum points/rank per race
-//     ("qualify or it's game over") and offers a season pause menu
-//     (Continue / Retire / Restart / Quit). Those are later slices — the
-//     gaps are named in the README, not silently dropped.
+//   - WR64 gates progression on qualification ("qualify or it's game
+//     over"). Slice 2 (#6168) lands it as THE CUT: at the season midpoint
+//     the bottom hull on the carried table is struck from the championship
+//     (CUT_RACE / theCut below). A season pause menu (Continue / Retire /
+//     Restart / Quit) stays a named gap in the README, not silently dropped.
 //   - WR64's championship tie-break is not documented in our sources; the
 //     law below (points → wins → best race time → seat) is the honest
 //     adaptation, deterministic by construction.
@@ -26,6 +27,14 @@ export const GP_RACES = 4
 
 // WR64 championship table, truncated to the three-hull field (see header).
 export const GP_POINTS = [7, 4, 2]
+
+// THE CUT (#6168 slice 2): WR64's qualification law. With a three-hull
+// field a cut after every race would collapse the season, so the honest
+// mapping lands it at the MIDPOINT: once CUT_RACE races have settled, the
+// bottom hull on the carried table is out. Hero cut → the season ends
+// (ELIMINATED — retry the same base seed); a CPU cut → the back half runs
+// with the field the cut leaves (sr.out feeds makeGame).
+export const CUT_RACE = 2
 
 // Safety valve, not a rule: WR64 had no DNF, but a stalled bay must not hang
 // the series. Once the hero has crossed, if the field has not all settled
@@ -66,6 +75,8 @@ export function createSeries(baseSeed, startBay) {
         race: 0,
         results: [],
         standings: {},
+        out: [],           // #6168 slice 2: seat ids struck by THE CUT
+        eliminated: false, // the hero was the cut hull — the season is over
     }
 }
 
@@ -114,6 +125,17 @@ export function standingsTable(standings, names) {
         }
         return a.id - b.id
     })
+}
+
+// THE CUT (#6168 slice 2), pure: once exactly CUT_RACE races have settled,
+// return the seat id of the bottom hull on the carried table — the hull
+// struck from the championship. Null at any other point (or once a cut has
+// already landed). The table is the source of truth: points ↓ → wins ↓ →
+// best time ↑ → seat ↑, last row out. A field of one cannot be cut.
+export function theCut(sr) {
+    if (sr.results.length !== CUT_RACE || sr.out.length > 0) return null
+    const table = standingsTable(sr.standings, null)
+    return table.length > 1 ? table[table.length - 1].id : null
 }
 
 export function champion(table) {

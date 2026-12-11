@@ -21,7 +21,7 @@ import { makeGame, step, autoPad, attractPad, stateOf, stateHash, rankAt, LAPS, 
 import { mixWater, mixHeight, frontW } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
-import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, standingsTable, champion, seriesDone } from './series.js'
+import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, standingsTable, champion, seriesDone, theCut } from './series.js'
 import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -418,14 +418,24 @@ const TidalRushGame = () => {
             const points = awardRace(rows, sr.standings)
             rows.forEach((r, i) => { r.points = points[i] })
             sr.results.push({ race: sr.race, rows })
-            const last = seriesDone(sr)
+            // #6168 slice 2 THE CUT: at the season midpoint the bottom hull on
+            // the carried table is struck from the championship. A CPU cut
+            // shrinks the field for the back half (sr.out feeds makeGame);
+            // a hero cut ends the season — ELIMINATED, retry the same seed.
+            const cutId = theCut(sr)
+            const eliminated = cutId === 0
+            if (cutId !== null) { sr.out = [cutId]; sr.eliminated = eliminated }
+            const last = seriesDone(sr) || eliminated
             const table = standingsTable(sr.standings, RIDE_NAMES)
             heroFinishTRef.current = 0
             sr.race += 1
             setSeriesView({
                 race: sr.results.length, rows, table, done: last,
-                champion: last ? champion(table) : null,
+                champion: last && !eliminated ? champion(table) : null,
                 nextBay: last ? null : sr.schedule[sr.race].bay,
+                cut: cutId !== null ? { id: cutId, name: RIDE_NAMES[cutId] } : null,
+                eliminated,
+                out: sr.out.slice(),
             })
             setMode('over')
         }
@@ -966,8 +976,11 @@ const TidalRushGame = () => {
 
         // --- input / screens ----------------------------------------------------
         let humanSeed = seedFromQuery() ?? freshSeed()
-        const startRaceWith = (seed, bayName, online, humansArg) => {
-            gs = makeGame(seed >>> 0, bayName)
+        const startRaceWith = (seed, bayName, online, humansArg, outArg = []) => {
+            // #6168 slice 2: outArg carries THE CUT's struck seats — a hull
+            // out of the championship never lines up. The series is solo-only,
+            // so rooms and the attract preview always ride the default [].
+            gs = makeGame(seed >>> 0, bayName, outArg)
             // #3244 item 2: watchers never ride — racing seats are < SEATS and
             // never a slot that announced itself with 'spec'. When the host's
             // 'go' carries the roster it is the authority: every rider freezes
@@ -980,8 +993,9 @@ const TidalRushGame = () => {
             net.racing = !!online
             net.solo = online && net.humans.length <= 1
             // seats freeze at kickoff (the #1705 roster law): who rides which
-            // hull is fixed for the whole race on every box.
-            gs.crafts.forEach((c, i) => { c.human = online && net.humans.includes(i) })
+            // hull is fixed for the whole race on every box. Keyed by seat id,
+            // not array index — a cut field is not contiguous (#6168 slice 2).
+            gs.crafts.forEach((c) => { c.human = online && net.humans.includes(c.id) })
             ls.reset()
             if (online) ls.setPeers(net.humans.filter((s) => s !== mySeat()))
             mirrors.forEach((m) => m.clear())
@@ -1094,11 +1108,30 @@ const TidalRushGame = () => {
         const seriesAdvance = (code) => {
             const sr = seriesRef.current
             if (!sr || screenRef.current !== 'over' || net.active) return false
+            // #6168 slice 2: THE CUT took the hero — the season is over. Any
+            // key retries the same base seed (WR64: qualify or it's game
+            // over); ◀ ▶ quits to the bay instead.
+            if (sr.eliminated) {
+                if (code === 'ArrowLeft' || code === 'ArrowRight') {
+                    seriesRef.current = null
+                    setSeriesView(null)
+                    setMode('attract')
+                    return true
+                }
+                if (code === 'Tab') return true
+                seriesRef.current = createSeries(sr.base, bayRef.current)
+                heroFinishTRef.current = 0
+                setSeriesView(null)
+                const r0 = seriesRef.current.schedule[0]
+                startRaceWith(r0.seed, r0.bay, false)
+                return true
+            }
             if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Tab') return true
             if (!seriesDone(sr)) {
                 const next = sr.schedule[sr.race]
                 setSeriesView(null)
-                startRaceWith(next.seed, next.bay, false)
+                // the cut hull never lines up again — the back half rides sr.out
+                startRaceWith(next.seed, next.bay, false, null, sr.out)
             } else {
                 seriesRef.current = null
                 setSeriesView(null)
@@ -1302,7 +1335,7 @@ const TidalRushGame = () => {
                 setPad: (o) => Object.assign(padRef, o),
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
-                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current }),
+                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length }),
                 evidence: () => ({ rows: evidence.rows.length, text: evidence.text(net.code, mySeat()) }),
                 autoDrive: (n = 60) => {
                     // DEV-only: drive Kai with the game's OWN autopilot through the
@@ -1327,6 +1360,7 @@ const TidalRushGame = () => {
                         race: sr.race, settled: sr.results.length, done: seriesDone(sr),
                         schedule: sr.schedule.map((r) => ({ seed: r.seed, bay: r.bay })),
                         standings: table.map((r) => ({ id: r.id, name: r.name, pts: r.pts, wins: r.wins, best: Number.isFinite(r.best) ? r.best : null })),
+                        out: sr.out.slice(), eliminated: !!sr.eliminated,
                     }
                 },
                 pickBay: (b) => { bayRef.current = b === 'storm' ? 'storm' : 'sunny'; setBay(bayRef.current); if (screenRef.current !== 'play') previewRef.current() },
@@ -1529,7 +1563,7 @@ const TidalRushGame = () => {
             {screen === 'over' && seriesView && !(netUi && podium) && (
                 <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-cyan-50 font-mono px-6">
                     <h2 className="text-3xl font-black mb-1 text-yellow-300">
-                        {seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
+                        {seriesView.eliminated ? 'SEASON OVER' : seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
                     </h2>
                     <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">BAY SERIES · WR64-STYLE · POINTS CARRY</p>
                     <div className="flex flex-col gap-1 w-80 max-w-full mb-3">
@@ -1543,18 +1577,30 @@ const TidalRushGame = () => {
                             </div>
                         ))}
                     </div>
+                    {seriesView.cut && !seriesView.eliminated && (
+                        <p className="text-sm font-black text-red-300 mb-3 tracking-[0.15em] text-center" style={{ textShadow: '1px 1px 0 #000' }}>
+                            {`THE CUT — ${seriesView.cut.name} IS OUT · RACES ${seriesView.race + 1}-${GP_RACES} RUN WITH THE FIELD IT LEAVES`}
+                        </p>
+                    )}
                     <div className="flex flex-col gap-0.5 w-80 max-w-full mb-4">
                         <div className="text-[9px] tracking-[0.3em] text-cyan-200/50 mb-1">STANDINGS</div>
                         {seriesView.table.map((r, i) => (
                             <div key={r.id} className={`flex items-center gap-2 px-3 py-0.5 text-xs ${r.id === 0 ? 'text-yellow-200' : 'text-cyan-100/80'}`}>
                                 <span className="w-5">{i + 1}</span>
                                 <span className="flex-1 text-left font-bold">{r.name}</span>
+                                {seriesView.out.includes(r.id) && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">OUT</span>}
                                 <span className="tabular-nums">{`${r.pts} PTS`}</span>
                                 <span className="tabular-nums opacity-70">{`${r.wins} W`}</span>
                             </div>
                         ))}
                     </div>
-                    {seriesView.done ? (
+                    {seriesView.eliminated ? (
+                        <>
+                            <h3 className="text-2xl font-black text-red-400 mb-2" style={{ textShadow: '2px 2px 0 #000' }}>ELIMINATED — QUALIFY OR IT'S GAME OVER</h3>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`THE CUT TAKES ${seriesView.cut.name} AT THE MIDPOINT · THE SEASON ENDS AT RACE ${seriesView.race}`}</p>
+                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RETRY THE SEASON · ◀ ▶ BACK TO THE BAY</p>
+                        </>
+                    ) : seriesView.done ? (
                         <>
                             <h3 className="text-2xl font-black text-yellow-300 mb-2" style={{ textShadow: '2px 2px 0 #000' }}>{`CHAMPION — ${seriesView.champion.name} · ${seriesView.champion.pts} PTS`}</h3>
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — BACK TO THE BAY</p>
