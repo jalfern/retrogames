@@ -127,6 +127,25 @@ const sideOf = (gs, b, side) => {
         `far=${far && far.d} mid=${mid && mid.d}`)
 }
 
+// ------------------------------------------ lift-moment payoff, ART.md ----
+// #6307 FORGE-a addendum item 1: the sim pushes { t: 'lift' } when the gondola
+// reaches the street, but the renderer consumed nothing — the rescue's payoff
+// beat was silent on the wire (no wash, no cue). The consumer must throw a
+// rotor wash at street level and sound a cue that climbs: the hoist reads
+// upward, unlike revert's falling sweep.
+{
+    const jx = readFileSync(JX, 'utf8')
+    const liftCase = (jx.match(/case 'lift':([^\n]*)/) || [])[1]
+    r.check('the lift moment throws a rotor wash (payoff beat is seen, not silent)',
+        liftCase !== undefined && /rotorWash\(/.test(liftCase),
+        liftCase !== undefined ? liftCase.trim() : "no case 'lift' in index.jsx")
+    const sfxLift = (jx.match(/lift\(\) \{([^}]*)\}/) || [])[1]
+    const climb = sfxLift && sfxLift.match(/sweep\(\s*([0-9.]+),\s*([0-9.]+)/)
+    r.check('the lift cue climbs (hoist reads upward, distinct from revert\'s fall)',
+        climb !== undefined && Number(climb[1]) < Number(climb[2]) && /nzs\(/.test(sfxLift),
+        climb ? `sweep ${climb[1]}→${climb[2]}` : 'no lift() sfx in index.jsx')
+}
+
 // ---------------------------------------------------------- attract copy ----
 {
     r.check('attract lines stay short (<= 44 chars)', MESSAGES.every((m) => m.length <= 44), `longest=${Math.max(...MESSAGES.map((m) => m.length))}`)
@@ -927,6 +946,7 @@ if (process.argv.includes('--mutate')) {
         ['the ripsaw heals like anyone', SIMF, 'zarra: { eatHeal: 24 }', 'zarra: { eatHeal: 16 }'],
         ['the moonfang never frenzies', SIMF, 'rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp', 'false'],
         ['the frenzy slows the wolf', SIMF, 'frenzyMove: 1.35', 'frenzyMove: 1'],
+        ['the lift moment goes silent again', JX, "case 'lift': if (audible) sfx.lift(); rotorWash(e.x); break", "case 'lift': break"],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

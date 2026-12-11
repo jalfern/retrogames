@@ -106,6 +106,17 @@ const StomptownGame = () => {
                 parts.push({ x: x + rand(-w * 0.4, w * 0.4), y: GROUND + rand(-4, 4), vx: rand(-45, 45), vy: rand(-70, -25), g: -36, t: 0, life: rand(2.3, 3.5), r: rand(22, 34), col: 'rgba(158,140,124,0.5)', fog: true, grow: 0.22 })
             }
         }
+        // Rotor wash at the lift moment (#6307 FORGE-a addendum item 1): the
+        // gondola's downwash pushes dust outward along the street in both
+        // directions and lifts a low haze — the rescue's payoff beat has to be
+        // seen, not silent. Street-level, original palette, fog puffs.
+        const rotorWash = (x) => {
+            for (let i = 0; i < 28; i++) {
+                const dir = i % 2 === 0 ? 1 : -1
+                parts.push({ x: x + rand(-16, 16), y: GROUND - rand(0, 10), vx: dir * rand(150, 280), vy: rand(-80, -10), g: 150, t: 0, life: rand(0.45, 0.95), r: rand(7, 16), col: 'rgba(168,148,132,0.38)', fog: true })
+            }
+            dust(x, GROUND, 8)
+        }
         const rubbleAt = (g, e) => {
             if (!g) return null
             let best = null, bd = 80
@@ -147,6 +158,9 @@ const StomptownGame = () => {
             stun() { sweep(1200, 300, 0.28, 'sine', 0.08) },
             blimp() { sweep(75, 70, 0.5, 'sawtooth', 0.1); nzs(0.35, 0.06, 260) },
             revert() { sweep(520, 90, 0.3, 'sine', 0.12); nzs(0.3, 0.14, 500) },
+            // climbs (the hoist reads upward) + a longer, brighter noise bed
+            // than blimp_in's — distinct from both revert's fall and its hum
+            lift() { sweep(85, 235, 0.5, 'sine', 0.09); nzs(0.5, 0.15, 700) },
         }
 
         const handleEvents = (g, audible) => {
@@ -174,6 +188,7 @@ const StomptownGame = () => {
                     case 'shoot': if (audible) sfx.shoot(); break
                     case 'revert': if (audible) sfx.revert(); banner = 'HUMAN!'; bannerT = 9999; break
                     case 'blimp_in': if (audible) sfx.blimp(); banner = 'BLIMP INCOMING'; break
+                    case 'lift': if (audible) sfx.lift(); rotorWash(e.x); break
                     case 'back': banner = ''; popups.push({ x: e.x, y: e.y, msg: 'BACK!', ttl: 60 }); flash = Math.max(flash, 8); if (audible) sfx.jump(); break
                     case 'clear':
                         if (audible) audioController.playFanfare()
