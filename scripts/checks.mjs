@@ -113,6 +113,11 @@ export const SCOPES = {
   // SKYWARD (#3105): pure-seeded flight school; the rules gate is Node-only (the
   // three.js shell has its own browser lane-run, skywardplay).
   skyward: { dirs: ['src/games/Skyward'], lint: [], checks: ['skywardcheck', ['skywardcheck', true]], smoke: [] },
+  // HEXWARDENS (#6167): pure-seeded turn-based hex tactics; the rules gate is
+  // Node-only (the sim is pure, no DOM). No mutant leg: FORGE.md step 5 — no
+  // mutant suite for a new game; the 57 pins are the gate (can-fail proven by
+  // hand-mutation, README "Checks").
+  hex: { dirs: ['src/games/Hexwardens'], lint: [], checks: ['hexwardenscheck'], smoke: [] },
   // MARBLE RUSH (#3107): pure-seeded sky-shelf marble roller; the rules gate is
   // Node-only (the three.js shell gets its browser drive on the lane:
   // `npm run rollercheck -- --browser`, harness §8).
