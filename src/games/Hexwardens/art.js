@@ -153,6 +153,9 @@ function terrainSig(gs) {
     return (v * 1000003 + acc) >>> 0
 }
 
+// unit anim lifetimes (ms): snappy GBA tactics — a hop, a thrust, a wobble
+const ANIM = { move: 240, lunge: 300, hit: 180, counter: 220, ghost: 800, max: 360 }
+
 // ------------------------------------------------------------------ fx ------
 export function makeFx() {
     const cache = document.createElement('canvas')
@@ -160,6 +163,7 @@ export function makeFx() {
     return {
         cache, tctx: cache.getContext('2d'), cacheSig: -1,
         parts: [], pops: [], flash: new Map(),
+        anim: new Map(), ghosts: [],
         shake: 0, shakeUntil: 0, s: (Date.now() >>> 0) || 7,
     }
 }
@@ -182,19 +186,31 @@ export function consumeEvents(fx, gs, now) {
             const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
             burst(fx, tx, ty, now, ev.cpu ? CRIMSON : GOLD, ev.killed ? 14 : 8)
             fx.pops.push({ x: tx, y: ty - 12, text: `-${ev.dmg}`, color: ev.killed ? '#ff8a5c' : '#ffffff', t0: now, life: 650 })
+            fx.anim.set(ev.att, { kind: 'lunge', tc, tr, t0: now })
+            if (ev.killed) {
+                // a fall reads differently from a graze: dark shards + a sinking shade
+                burst(fx, tx, ty, now + 60, '#2a2f3d', 8, 520)
+                const du = gs.units.find((u) => u.id === ev.def)
+                if (du) fx.ghosts.push({ side: du.side, cls: du.cls, c: du.c, r: du.r, t0: now })
+            } else {
+                fx.anim.set(ev.def, { kind: 'hit', t0: now })
+            }
             if (ev.counter) {
                 const au = gs.units.find((u) => u.id === ev.att)
                 if (au) {
                     const ax = OX + hexX(au.c, au.r)
                     const ay = OY + hexY(au.r) - gs.tiles[key(au.c, au.r)].elev * LIFT
                     fx.pops.push({ x: ax, y: ay - 12, text: `-${ev.counter}`, color: '#9fb4ff', t0: now + 130, life: 550 })
+                    // the counter-thrust lands with the counter popup, not before
+                    fx.anim.set(ev.def, { kind: 'counter', tc: au.c, tr: au.r, t0: now + 130 })
                 }
             }
             fx.flash.set(ev.def, { x: tx, y: ty, t0: now })
-            fx.shake = Math.max(fx.shake, ev.killed ? 5 : 2.5)
+            fx.shake = Math.max(fx.shake, ev.killed ? 6 : 2.5)
             fx.shakeUntil = now + (ev.killed ? 320 : 180)
         } else if (ev.type === 'move') {
             const [tc, tr] = ev.to
+            fx.anim.set(ev.id, { kind: 'move', fc: ev.from[0], fr: ev.from[1], tc, tr, t0: now })
             burst(fx, OX + hexX(tc, tr), OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT + 4, now, '#8b93a5', 4, 240)
         } else if (ev.type === 'cpuact') {
             const u = gs.units.find((x) => x.id === ev.id)
@@ -252,11 +268,45 @@ function glyph(ctx, cls, x, y) {
     }
 }
 
-function drawUnit(ctx, gs, u, now) {
-    const x = OX + hexX(u.c, u.r)
-    const y = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT
+function drawUnit(ctx, gs, u, now, anim) {
+    let x = OX + hexX(u.c, u.r)
+    let y = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT
+    let squash = 0
+    if (anim) {
+        const e = now - anim.t0
+        if (anim.kind === 'move' && e >= 0 && e < ANIM.move) {
+            // hop from the old plate to the new one, slight arc
+            const t = e / ANIM.move
+            const x0 = OX + hexX(anim.fc, anim.fr)
+            const y0 = OY + hexY(anim.fr) - gs.tiles[key(anim.fc, anim.fr)].elev * LIFT
+            x = x0 + (x - x0) * t
+            y = y0 + (y - y0) * t - Math.sin(Math.PI * t) * 3.5
+        } else if ((anim.kind === 'lunge' || anim.kind === 'counter') && e >= 0 && e < ANIM[anim.kind]) {
+            // thrust toward the target plate, snap back
+            const t = e / ANIM[anim.kind]
+            const dx = OX + hexX(anim.tc, anim.tr) - x
+            const dy = OY + hexY(anim.tr) - gs.tiles[key(anim.tc, anim.tr)].elev * LIFT - y
+            const d = Math.hypot(dx, dy) || 1
+            const k = Math.sin(Math.PI * t) * (anim.kind === 'lunge' ? 4.5 : 3.5)
+            x += (dx / d) * k
+            y += (dy / d) * k
+        } else if (anim.kind === 'hit' && e >= 0 && e < ANIM.hit) {
+            // knocked back: squash-and-stretch plus a wobble that settles
+            const t = e / ANIM.hit
+            squash = Math.sin(Math.PI * t)
+            x += Math.sin(e * 0.9) * 1.4 * (1 - t)
+        }
+    }
+
     const col = u.side === 0 ? GOLD : CRIMSON
     const sel = gs.sel && gs.sel.id === u.id
+
+    ctx.save()
+    if (squash > 0) {
+        ctx.translate(x, y)
+        ctx.scale(1 + 0.16 * squash, 1 - 0.13 * squash)
+        ctx.translate(-x, -y)
+    }
 
     // shadow + puck
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
@@ -302,6 +352,17 @@ function drawUnit(ctx, gs, u, now) {
         ctx.moveTo(x - 3, y - 17 + bob); ctx.lineTo(x + 3, y - 17 + bob); ctx.lineTo(x, y - 13.5 + bob)
         ctx.closePath(); ctx.fill()
     }
+    ctx.restore()
+}
+
+// death crumble: the fallen puck lingers as a fading, sinking shade
+function drawGhost(ctx, g, x, y, t) {
+    ctx.globalAlpha = (1 - t) * 0.55
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2)
+    ctx.fillStyle = shade(g.side === 0 ? GOLD : CRIMSON, -70)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
+    glyph(ctx, g.cls, x, y)
     ctx.globalAlpha = 1
 }
 
@@ -380,12 +441,24 @@ export function paint(ctx, gs, fx, now) {
         }
     }
 
+    // expire unit anims; death shades sink under the living pucks
+    for (const [id, a] of fx.anim) if (now - a.t0 > ANIM.max) fx.anim.delete(id)
+    fx.ghosts = fx.ghosts.filter((g) => {
+        const t = (now - g.t0) / ANIM.ghost
+        if (t < 0) return true
+        if (t >= 1) return false
+        const x = OX + hexX(g.c, g.r)
+        const y = OY + hexY(g.r) - gs.tiles[key(g.c, g.r)].elev * LIFT + t * 5
+        drawGhost(ctx, g, x, y, t)
+        return true
+    })
+
     // units, painter order (rows top→bottom so lower pucks overlap)
     for (let r = 0; r < ROWS; r++) {
         for (const u of gs.units) {
             if (!u.alive || u.r !== r) continue
             if (u.side === 1 && !visibleTo(gs, 0, u.c, u.r)) continue
-            drawUnit(ctx, gs, u, now)
+            drawUnit(ctx, gs, u, now, fx.anim.get(u.id))
         }
     }
 
