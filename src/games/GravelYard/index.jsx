@@ -28,7 +28,7 @@ import {
     createGame, stepGame, simState, drainFx, makeCpuEmitter, simulate, hashState, submitVoice,
     GRID_W, GRID_H, SHIFT_TICKS, QUOTA, MAX_STRIKES, BAY_CAP, cellKind,
     HOPPER_FRONT, CONSOLE_FRONT, HOPPER_STAND, CONSOLE_STAND, BAY, BAY_LOAD,
-    DOCK_SPOTS, BOARD, digSwingFrame, tipSeqFrame, TIP_TICKS,
+    DOCK_SPOTS, BOARD, PILE, digSwingFrame, tipSeqFrame, TIP_TICKS,
 } from './engine.js'
 import { sprites, TILE, CANVAS_W, CANVAS_H, WORLD_X, WORLD_Y } from './art.js'
 import { playFx } from './audio.js'
@@ -47,6 +47,123 @@ const ATTRACT_MSGS = [
     'ANY SEAT: HUMAN, CPU OR MODEL',
 ]
 const GRADE_COLOR = { coarse: '#c8a880', fines: '#f0d8a0' }
+
+// #6308 ground material pass: the yard's material structure baked once into a
+// static world-space overlay — compacted work pads where machines stand and
+// turn, haul ruts with depth (sunken grooves, sunlit shoulders, stones thrown
+// from the edges), loose fines spill off the pile face and drifts in the
+// undisturbed corners, and drainage runs off the berm. Blitted per open cell
+// in draw() so stations keep their own sprites on top. Surface only: no
+// gameplay, control or difficulty touch; all values stay in the earth palette.
+let groundOv = null
+function groundOverlay() {
+    if (groundOv) return groundOv
+    const c = document.createElement('canvas')
+    c.width = GRID_W * TILE
+    c.height = GRID_H * TILE
+    const g = c.getContext('2d')
+    g.imageSmoothingEnabled = false
+    let s = 0x6308
+    const rnd = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0; return (s >>> 8) / 16777216 }
+    const P = (v) => v * TILE
+    // compacted apron: a dark smooth slab with nicked edges and pressed stones
+    const pad = (x0, y0, x1, y1, a) => {
+        g.fillStyle = `rgba(66,44,26,${a})`
+        g.fillRect(P(x0), P(y0), (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE)
+        for (let i = 0; i < 12; i++) { // nick the rim so it reads worn, not stamped
+            const ex = x0 + Math.floor(rnd() * (x1 - x0 + 1))
+            const ey = rnd() < 0.5 ? y0 : y1
+            g.clearRect(P(ex) + Math.floor(rnd() * TILE), P(ey) + (ey === y0 ? 0 : TILE - 2), 2 + Math.floor(rnd() * 3), 2)
+        }
+        g.fillStyle = 'rgba(40,26,14,0.22)'
+        for (let i = 0; i < 10; i++) {
+            g.fillRect(P(x0) + Math.floor(rnd() * (x1 - x0 + 1) * TILE), P(y0) + Math.floor(rnd() * (y1 - y0 + 1) * TILE), 2, 1)
+        }
+    }
+    // haul rut: a sunken groove in wheel slaps, sunlit shoulder on both sides,
+    // stones thrown from the groove edges (the #5396 belts, given depth)
+    const ruts = (x0, y0, len, horiz) => {
+        for (const off of [8, 15]) {
+            for (let d = 0; d < len; d += 9) {
+                const l = Math.min(7, len - d)
+                if (horiz) {
+                    g.fillStyle = 'rgba(58,38,22,0.40)'
+                    g.fillRect(P(x0) + d, P(y0) + off, l, 4)
+                    g.fillStyle = 'rgba(30,20,12,0.32)'
+                    g.fillRect(P(x0) + d + 1, P(y0) + off + 1, l - 2, 2)
+                } else {
+                    g.fillStyle = 'rgba(58,38,22,0.40)'
+                    g.fillRect(P(x0) + off, P(y0) + d, 4, l)
+                    g.fillStyle = 'rgba(30,20,12,0.32)'
+                    g.fillRect(P(x0) + off + 1, P(y0) + d + 1, 2, l - 2)
+                }
+            }
+            for (const side of [-1, 4]) { // sunlit shoulders
+                g.fillStyle = 'rgba(236,209,152,0.18)'
+                if (horiz) g.fillRect(P(x0), P(y0) + off + side, len, 1)
+                else g.fillRect(P(x0) + off + side, P(y0), 1, len)
+            }
+            for (let d = 2; d < len; d += 5 + Math.floor(rnd() * 4)) {
+                g.fillStyle = rnd() < 0.5 ? 'rgba(138,96,56,0.55)' : 'rgba(216,168,120,0.45)'
+                const t = off + (rnd() < 0.5 ? -2 : 5)
+                if (horiz) g.fillRect(P(x0) + d, P(y0) + t, 1, 1)
+                else g.fillRect(P(x0) + t, P(y0) + d, 1, 1)
+            }
+        }
+    }
+    // loose drift: rough bright spill where nothing has packed it down
+    const drift = (x0, y0, x1, y1) => {
+        for (let i = 0; i < 26; i++) {
+            const dx = P(x0) + Math.floor(rnd() * (x1 - x0 + 1) * TILE)
+            const dy = P(y0) + Math.floor(rnd() * (y1 - y0 + 1) * TILE)
+            g.fillStyle = rnd() < 0.6 ? '#d8a878' : '#ecd198'
+            g.fillRect(dx, dy, 1 + Math.floor(rnd() * 2), 1)
+            if (rnd() < 0.25) { g.fillStyle = '#8a6038'; g.fillRect(dx, dy + 1, 1, 1) } // pebble shadow
+        }
+    }
+    // drainage: a damp run off the berm with a seep glint at its foot
+    const damp = (x, y0, len) => {
+        for (let d = 0; d < len; d += 3) {
+            g.fillStyle = 'rgba(70,52,36,0.20)'
+            g.fillRect(P(x) + 14, P(y0) + d, 2, 2)
+        }
+        g.fillStyle = 'rgba(212,179,132,0.35)'
+        g.fillRect(P(x) + 14, P(y0) + len - 2, 1, 1)
+    }
+
+    // compacted pads: where machines stand, load and turn, the dirt is packed
+    pad(7, 3, 9, 4, 0.10)  // plant apron: hopper feed, console, the two stands
+    pad(13, 6, 15, 7, 0.12) // dock pad: trailer and dock spots
+    pad(12, 1, 12, 2, 0.10) // bay-load apron: the truck waits west of the bays
+    pad(2, 3, 4, 3, 0.12)  // pile face: the digger's working line
+    pad(5, 3, 6, 4, 0.08)  // turn apron where the haul lane leaves the pile
+    pad(1, 4, 14, 6, 0.06) // the row-5 lane, packed by every haul
+    pad(12, 3, 14, 7, 0.06) // the column-13 lane down to the dock
+    // the same lanes, now with depth
+    ruts(1, 5, 14 * TILE, true)
+    ruts(13, 3, 5 * TILE, false)
+    // fines spill: a drift of loose clasts along the pile working line
+    const faceXs = [...new Set(PILE.map(([x]) => x))]
+    for (const fx of faceXs) {
+        for (let i = 0; i < 8; i++) {
+            g.fillStyle = rnd() < 0.5 ? '#d8a878' : '#ecd198'
+            g.fillRect(P(fx) + Math.floor(rnd() * TILE), P(3) + Math.floor(rnd() * TILE), 1, 1)
+        }
+    }
+    drift(14, 1, 15, 3) // undisturbed east corner
+    drift(1, 6, 2, 7)   // undisturbed west corner below the lane
+    // drainage and oil: berm runs, a leak under the shaker stack
+    damp(5, 1, 3)
+    damp(10, 1, 3)
+    g.fillStyle = 'rgba(52,36,22,0.15)'
+    g.fillRect(P(7), P(4), 2 * TILE, TILE)
+    for (let i = 0; i < 4; i++) {
+        g.fillStyle = 'rgba(212,179,132,0.30)'
+        g.fillRect(P(7) + Math.floor(rnd() * 2 * TILE), P(4) + Math.floor(rnd() * TILE), 1, 1)
+    }
+    groundOv = c
+    return c
+}
 const PAL_DECK_A = '#b08e60' // deck stones, two gravel tints (#1390)
 const PAL_DECK_B = '#ecd198'
 
@@ -609,6 +726,15 @@ export default function GravelYard() {
             if (hud.shake > 0) ctx.translate((hud.shake % 2 ? 1 : -1) * Math.min(3, hud.shake >> 1), (hud.shake % 3 ? 1 : -1))
 
             // ground + fences + stations
+            // #6308: open dirt cells composite the static ground overlay
+            // (compacted pads, haul ruts with depth, fines spill, drifts,
+            // damp runs) over the base tile, so the yard carries material
+            // structure instead of one flat value sheet. Fence/bay/pile/board
+            // cells never receive the overlay — their own sprites stay clean.
+            const ovBlit = (x, y, px, py) => {
+                ctx.drawImage(S.dirt[(x + y) % 2], px, py)
+                ctx.drawImage(groundOverlay(), x * TILE, y * TILE, TILE, TILE, px, py, TILE, TILE)
+            }
             for (let y = 0; y < GRID_H; y++) {
                 for (let x = 0; x < GRID_W; x++) {
                     const k = cellKind(x, y)
@@ -616,11 +742,11 @@ export default function GravelYard() {
                     if (k === 'fence') {
                         // dock gap: the row-8 fence at the trailer's columns is
                         // open — the trailer parks across it, never clipped by rails
-                        if (y === 8 && x >= 14 && x <= 15) ctx.drawImage(S.dirt[(x + y) % 2], px, py)
+                        if (y === 8 && x >= 14 && x <= 15) ovBlit(x, y, px, py)
                         else ctx.drawImage(S.fence, px, py)
                     }
                     else if (k === 'board') ctx.drawImage(S.board, px, py)
-                    else if (k === 'dock') ctx.drawImage(S.dirt[(x + y) % 2], px, py) // trailer drawn below, on top of the gap
+                    else if (k === 'dock') ovBlit(x, y, px, py) // trailer drawn below, on top of the gap
                     else if (k === 'bay') {
                         const grade = x === BAY.coarse[0] && y === BAY.coarse[1] ? 'coarse' : 'fines'
                         ctx.drawImage(S.bay[grade][Math.min(BAY_CAP, g.bays[grade])], px, py)
@@ -629,31 +755,10 @@ export default function GravelYard() {
                         const u = c ? c.units : 0
                         ctx.drawImage(c && c.wet ? (Math.floor(t / 8) % 2 ? S.pile.wetB[u] : S.pile.wet[u]) : S.pile.dry[u], px, py)
                     } else if (k === 'hopper' || k === 'console') {
-                        ctx.drawImage(S.dirt[1], px, py) // face cells belong to the plant sprite
-                    } else ctx.drawImage(S.dirt[(x + y) % 2], px, py)
+                        ovBlit(x, y, px, py) // face cells belong to the plant sprite
+                    } else ovBlit(x, y, px, py)
                 }
             }
-
-            // Haul tracks: the paths the machines actually work — sunken
-            // darker belts with sunlit shoulders. Drawn after the tiles,
-            // before the plant and machines, so the ground reads as a
-            // worked yard instead of static (#5396). Kept to open yard
-            // cells (row 5 across, column 13 down to the dock) so no
-            // station sprite gets painted over.
-            const roadY = WORLD_Y + 5 * TILE
-            ctx.fillStyle = 'rgba(96,66,38,0.26)'
-            ctx.fillRect(WORLD_X + TILE, roadY + 6, 14 * TILE, 5)
-            ctx.fillRect(WORLD_X + TILE, roadY + 15, 14 * TILE, 3)
-            ctx.fillStyle = 'rgba(236,209,152,0.10)'
-            ctx.fillRect(WORLD_X + TILE, roadY + 5, 14 * TILE, 1)
-            ctx.fillRect(WORLD_X + TILE, roadY + 18, 14 * TILE, 1)
-            const laneX = WORLD_X + 13 * TILE
-            ctx.fillStyle = 'rgba(96,66,38,0.22)'
-            ctx.fillRect(laneX + 6, WORLD_Y + 3 * TILE, 5, 5 * TILE)
-            ctx.fillRect(laneX + 15, WORLD_Y + 3 * TILE, 3, 5 * TILE)
-            ctx.fillStyle = 'rgba(236,209,152,0.10)'
-            ctx.fillRect(laneX + 5, WORLD_Y + 3 * TILE, 1, 5 * TILE)
-            ctx.fillRect(laneX + 18, WORLD_Y + 3 * TILE, 1, 5 * TILE)
 
             // customer trailer parked across the row-8 fence gap — drawn on
             // top of the ground so no fence post or rail can slice it
