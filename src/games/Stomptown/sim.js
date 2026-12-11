@@ -368,16 +368,21 @@ function updateRevert(gs) {
         if (p.revertT > WALK_T || p.humanX <= 24 || p.humanX >= gs.cityLen - 24) {
             p.revertPhase = 'blimp_in'
             p.revertT = 0
-            p.blimp = { x: Math.max(160, Math.min(gs.cityLen - 160, 140)), y: 92 }
+            // The news blimp enters one screen-length AHEAD of the fleeing human
+            // and intercepts them where they fell (#6338: the old fixed x=160
+            // corner hauled a right-half giant 4 000+ px home and left the
+            // camera whipping across a razed city to an empty street corner).
+            p.blimp = { x: p.humanX + p.humanDir * 560, y: 92 }
             gs.events.push({ t: 'blimp_in' })
         }
     } else if (p.revertPhase === 'blimp_in') {
         p.humanX += p.humanDir * 36 / 60
         p.humanX = Math.max(24, Math.min(gs.cityLen - 24, p.humanX))
-        const targetX = Math.max(160, Math.min(gs.cityLen - 160, 140))
-        const d = Math.sign(targetX - p.blimp.x) || 1
+        // track the human, not a corner: the lift happens over them, so the
+        // gondola hang in the renderer is continuous — no teleport at 'descend'
+        const d = Math.sign(p.humanX - p.blimp.x) || 1
         p.blimp.x += d * 265 / 60
-        if ((d > 0 && p.blimp.x >= targetX) || (d < 0 && p.blimp.x <= targetX)) { p.revertPhase = 'descend'; p.revertT = 0 }
+        if (Math.abs(p.blimp.x - p.humanX) < 14) { p.revertPhase = 'descend'; p.revertT = 0 }
     } else if (p.revertPhase === 'descend') {
         p.blimp.y += 215 / 60
         if (p.blimp.y >= GROUND - 175) { p.blimp.y = GROUND - 175; p.revertPhase = 'carry'; p.revertT = 0; gs.events.push({ t: 'lift', x: p.blimp.x, y: p.blimp.y + 84 }) }
