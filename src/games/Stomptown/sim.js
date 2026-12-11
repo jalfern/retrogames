@@ -45,6 +45,16 @@ export const LIFE_CAP = 6
 export const DAYS = 12          // clear the twelfth city and the tour is won
 export const COMBO_CAP = 8
 
+// The stomp: the giant's feet are a weapon, not just travel (#never-dry rung).
+// A boot landing on the street flattens traffic and civilians; tanks are too
+// heavy to crush underfoot — they take a stomp only on the landing edge, and
+// they hold STOMP_RANGE away instead of driving through the monster.
+export const STOMP_DMG = 2       // a landing boot deals 2 to a tank deck (tank hp is 4)
+export const STOMP_RANGE = 130   // tanks hold this far from the giant — never charge through
+const STOMP_CAR_X = 54           // foot-box half-width against a car (body half ~33)
+const STOMP_CIV_X = 34           // foot-box half-width against a civilian (body half ~8, arms ±14)
+const STOMP_TANK_X = 58          // foot-box half-width against a tank (hull half ~38)
+
 // Our own monster cast (#3094: no names, characters or credits from the 1986 original).
 export const MONSTERS = {
     grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape' },
@@ -442,6 +452,7 @@ export function step(gs, pad) {
     const prev = gs.prev            // capture BEFORE overwriting: the just() closure
     gs.prev = { ...pad }           // must compare against LAST tick's pads, not this one's
     const just = (k) => !!pad[k] && !prev[k]
+    let streetLanding = false   // set when a boot meets the STREET after being airborne — the stomp edge
 
     if (gs.state === 'clear') {
         gs.clearT--
@@ -523,7 +534,7 @@ export function step(gs, pad) {
                 }
             }
             if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.onGround = true }
-            if (wasAirborne && p.onGround) { p.landT = LAND_T; gs.events.push({ t: 'land', x: p.x, y: p.y }) }
+            if (wasAirborne && p.onGround) { p.landT = LAND_T; gs.events.push({ t: 'land', x: p.x, y: p.y }); if (p.y >= GROUND - 8) streetLanding = true }
             p.x = Math.max(40, Math.min(gs.cityLen - 40, p.x))
 
             // buildings block the street: push-out
@@ -572,11 +583,49 @@ export function step(gs, pad) {
         c.x = Math.max(50, Math.min(gs.cityLen - 50, c.x))
     }
 
+    // ---- the stomp: the giant's feet are a weapon ----
+    // A boot landing on the street flattens whatever is under it, and simply
+    // walking over traffic crushes cars and civilians too. Tanks are too heavy
+    // to flatten underfoot — they take a stomp ONLY on the landing edge
+    // (STOMP_DMG per boot, never a walk-over), and below they hold their
+    // ground at STOMP_RANGE instead of driving through the monster. The EAT
+    // above already ran, so a meal at point-blank wins the race.
+    if (!p.climb && p.onGround && p.y >= GROUND - 8) {
+        for (const c of gs.cars) {
+            if (c.dead) continue
+            if (Math.abs(c.x - p.x) < STOMP_CAR_X) {
+                c.dead = true
+                gs.events.push({ t: 'boom', x: c.x, y: c.y - 25, s: 0.8 })
+                addScore(gs, 300, c.x, c.y - 70)
+                gs.events.push({ t: 'stomp', x: c.x, y: GROUND })
+            }
+        }
+        for (const c of gs.civilians) {
+            if (c.corpse || c.eaten) continue
+            if (Math.abs(c.x - p.x) < STOMP_CIV_X) {
+                killCivilian(gs, c, true)
+                gs.events.push({ t: 'stomp', x: c.x, y: GROUND })
+            }
+        }
+        if (streetLanding) {
+            for (const t of gs.tanks) {
+                if (t.dead) continue
+                if (Math.abs(t.x - p.x) < STOMP_TANK_X) {
+                    t.hp -= STOMP_DMG
+                    gs.events.push({ t: 'stomp', x: t.x, y: GROUND })
+                    if (t.hp <= 0) { t.dead = true; gs.events.push({ t: 'boom', x: t.x, y: t.y - 40, s: 1.1 }); addScore(gs, 400, t.x, t.y - 90) }
+                }
+            }
+        }
+    }
+
     // ---- the military ----
     for (const t of gs.tanks) {
         const dir = Math.sign(p.x - t.x) || 1
         const dist = Math.abs(p.x - t.x)
-        t.vx = dist < 620 ? dir * 42 / 60 : 0
+        // stand-off: the tank holds STOMP_RANGE off the giant and guns it from
+        // there — it never drives through the monster to reach the far side.
+        t.vx = dist < 620 && dist > STOMP_RANGE ? dir * 42 / 60 : 0
         t.x += t.vx
         t.reload--
         if (t.reload <= 0 && dist < 780) {

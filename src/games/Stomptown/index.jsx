@@ -137,6 +137,7 @@ const StomptownGame = () => {
             hit() { sweep(220, 70, 0.2, 'sawtooth', 0.1) },
             jump() { sweep(180, 340, 0.12, 'sine', 0.07) },
             boom() { nzs(0.6, 0.3, 300); sweep(55, 25, 0.5, 'sawtooth', 0.2) },
+            stomp() { sweep(95, 38, 0.16, 'sawtooth', 0.15); nzs(0.2, 0.18, 220) },
             shoot() { tone(880, 0.06, 'square', 0.04) },
             select() { sweep(660, 880, 0.08, 'square', 0.07) },
             shatter() { nzs(0.14, 0.16, 3200); tone(1500, 0.05, 'triangle', 0.06) },
@@ -169,6 +170,7 @@ const StomptownGame = () => {
                     case 'boom': if (audible) sfx.boom(); fire(e.x, e.y, e.s); break
                     case 'jump': if (audible) sfx.jump(); break
                     case 'land': dust(e.x, e.y, 6); break
+                    case 'stomp': if (audible) sfx.stomp(); shake = Math.max(shake, 13); dust(e.x, GROUND, 10); break
                     case 'shoot': if (audible) sfx.shoot(); break
                     case 'revert': if (audible) sfx.revert(); banner = 'HUMAN!'; bannerT = 9999; break
                     case 'blimp_in': if (audible) sfx.blimp(); banner = 'BLIMP INCOMING'; break
