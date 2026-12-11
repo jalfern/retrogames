@@ -1090,7 +1090,7 @@ export default function GravelYard() {
             // ---------- screens ----------
             const sc = screenRef.current
             if (sc !== 'play' && sc !== 'over') {
-                ctx.fillStyle = 'rgba(18,11,6,0.52)'
+                ctx.fillStyle = 'rgba(18,11,6,0.62)'
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
             }
             if (sc === 'attract') {
@@ -1101,7 +1101,23 @@ export default function GravelYard() {
                 glow.addColorStop(1, 'rgba(255,190,90,0)')
                 ctx.fillStyle = glow
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+                // #6308 value hierarchy: every text group sits on its own sign
+                // plate, so the title, the cycling message and the footer never
+                // compete with the shed, the dirt or a roaming machine behind
+                // them. Plates are the site's own language — flat fill, one
+                // rule of lit edge — sized to the glyphs they carry.
+                const plate = (w, y, h) => {
+                    const x = Math.round(CANVAS_W / 2 - w / 2)
+                    ctx.fillStyle = '#221409'
+                    ctx.fillRect(x, y, w, h)
+                    ctx.fillStyle = '#66431f'
+                    ctx.fillRect(x, y, w, 1)
+                    ctx.fillRect(x, y + h - 1, w, 1)
+                    ctx.fillRect(x, y, 1, h)
+                    ctx.fillRect(x + w - 1, y, 1, h)
+                }
                 ctx.font = '16px "Press Start 2P", monospace'
+                plate(Math.ceil(ctx.measureText('GRAVEL').width) + 28, 62, 54)
                 ctx.fillStyle = '#241608'
                 ctx.fillText('GRAVEL', CANVAS_W / 2 + 1, 85)
                 ctx.fillText('YARD', CANVAS_W / 2 + 1, 107)
@@ -1110,12 +1126,19 @@ export default function GravelYard() {
                 ctx.fillStyle = '#e8d8b0'
                 ctx.fillText('YARD', CANVAS_W / 2, 106)
                 ctx.font = '7px "Press Start 2P", monospace'
+                const msg = ATTRACT_MSGS[Math.floor(t / 150) % ATTRACT_MSGS.length]
+                plate(Math.ceil(ctx.measureText(msg).width) + 24, 130, 18)
                 ctx.fillStyle = '#fff4d0'
-                ctx.fillText(ATTRACT_MSGS[Math.floor(t / 150) % ATTRACT_MSGS.length], CANVAS_W / 2, 142)
+                ctx.fillText(msg, CANVAS_W / 2, 142)
                 // #1654: every pilot advertises its guide on the title (and the
                 // crew exists offline only — the wire is the online guide).
-                if (!netRef.current.active) { ctx.fillStyle = '#8fe0ae'; ctx.fillText(WATCH_ATTRACT_HINT, CANVAS_W / 2, 196) }
-                if (Math.floor(t / 32) % 2) { ctx.fillStyle = '#7ef058'; ctx.fillText('PRESS ANY KEY  /  TAP', CANVAS_W / 2, 216) }
+                // #6308: hint + prompt live on one footer plate, low and clear
+                // of the yard, instead of floating over whatever drives by.
+                const prompt = 'PRESS ANY KEY  /  TAP'
+                const footW = Math.ceil(ctx.measureText(!netRef.current.active ? WATCH_ATTRACT_HINT : prompt).width) + 28
+                plate(Math.max(footW, Math.ceil(ctx.measureText(prompt).width) + 28), 298, 34)
+                if (!netRef.current.active) { ctx.fillStyle = '#74c298'; ctx.fillText(WATCH_ATTRACT_HINT, CANVAS_W / 2, 312) }
+                if (Math.floor(t / 32) % 2) { ctx.fillStyle = '#7ef058'; ctx.fillText(prompt, CANVAS_W / 2, 326) }
                 ctx.textAlign = 'left'
             } else if (sc === 'select') {
                 ctx.textAlign = 'center'
