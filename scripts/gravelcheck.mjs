@@ -15,7 +15,7 @@
 
 import {
     createGame, stepGame, simState, drainFx, makeCpuEmitter, simulate, cellKind, driveable, submitVoice,
-    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, HOPPER_CAP, BED_CAP, BAY_CAP,
+    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, BUCKET_CAP, HOPPER_CAP, BED_CAP, BAY_CAP,
     PILE, DIG_TICKS, DUMP_TICKS, LOAD_TICKS,
     HOPPER_FRONT, CONSOLE_FRONT, HOPPER_STAND, CONSOLE_STAND, BAY, BAY_LOAD, DOCK_SPOTS, BOARD,
     digSwingFrame, tipSeqFrame, TIP_TICKS, demand,
@@ -361,6 +361,71 @@ console.log('— radio crew-notices (#1769): pin redirect announced, board owner
     k.truck.x = BOARD[0] - 1; k.truck.y = BOARD[1]; k.truck.face = 'right'
     tap(k, 1, { a: true })
     ok('truck at its own board pins, no ownership noise', k.pin === 91 && !radios(k).some((r) => r.includes('OWNS')), `pin=${k.pin}`)
+}
+
+console.log('— the yard speaks (#6323): every deny in the work chain teaches its rule —')
+{
+    // fx-only law: a denied action rides gs.fx, never the sim. The snapshot is
+    // the proof — refill pinned out of the tap window where piles are involved.
+    const sim = (g) => JSON.stringify({
+        bucket: g.digger.bucket, wet: g.digger.wet, hopper: g.plant.hopper, hopperWet: g.plant.hopperWet,
+        jammed: g.plant.jammed, jamNeed: g.plant.jamNeed, running: g.plant.running, batch: g.plant.batch,
+        bed: g.truck.bed, bedGrade: g.bedGrade, bays: g.bays,
+        orders: g.orders.map((o) => `${o.id}:${o.grade}:${o.units}:${o.total}`),
+        pin: g.pin, score: g.score, wasted: g.wasted, delivered: g.delivered,
+    })
+    const misfire = (setup, seat, pad) => {
+        const g = createGame(3, 1)
+        setup(g)
+        g.refillT = 900
+        const before = sim(g)
+        drainFx(g)
+        tap(g, seat, pad)
+        const fx = drainFx(g)
+        return {
+            denied: fx.filter((f) => f.k === 'deny').length === 1,
+            say: fx.filter((f) => f.k === 'radio').map((f) => `${f.who}:${f.text}`).join(','),
+            untouched: sim(g) === before,
+        }
+    }
+    const P = PILE[0] // stand south of the first seam, facing the pile
+    const atSeam = (g) => { g.digger.x = P[0]; g.digger.y = P[1] + 1; g.digger.face = 'up' }
+    const atBay = (g, grade) => { g.truck.x = BAY_LOAD[grade][0]; g.truck.y = BAY_LOAD[grade][1]; g.truck.face = 'left' }
+    const atDock = (g) => { g.truck.x = DOCK_SPOTS[0][0]; g.truck.y = DOCK_SPOTS[0][1]; g.truck.face = 'left' }
+
+    const jb = misfire((g) => { g.plant.jammed = true; g.plant.jamNeed = 3 }, 2, { a: true })
+    ok('batch on a jam: denied and taught (JAM FIRST — JOG IT)', jb.denied && jb.say === 'SCREEN:JAM FIRST — JOG IT', jb.say)
+    ok('the jam lesson touches nothing in the sim', jb.untouched)
+    const rb = misfire((g) => { g.plant.running = true; g.plant.t = 5 }, 2, { a: true })
+    ok('batch while running: denied and taught (PLANT RUNS ALREADY)', rb.denied && rb.say === 'SCREEN:PLANT RUNS ALREADY', rb.say)
+    const lb = misfire((g) => { g.plant.hopper = 1 }, 2, { a: true })
+    ok('batch on a low hopper: denied and taught (HOPPER TOO LOW)', lb.denied && lb.say === 'SCREEN:HOPPER TOO LOW', lb.say)
+    const nj = misfire(() => {}, 2, { b: true })
+    ok('jog with no jam: denied and taught (NO JAM)', nj.denied && nj.say === 'SCREEN:NO JAM', nj.say)
+    const ep = misfire((g) => { g.orders = []; g.truck.x = BOARD[0] - 1; g.truck.y = BOARD[1]; g.truck.face = 'right' }, 1, { a: true })
+    ok('pin tap on an empty board: denied and taught (NO OPEN ORDERS)', ep.denied && ep.say === 'BOARD:NO OPEN ORDERS', ep.say)
+    const fb = misfire((g) => { atSeam(g); g.digger.bucket = BUCKET_CAP }, 0, { a: true })
+    ok('dig with a full bucket: denied and taught (BUCKET FULL — DUMP AT THE HOPPER)', fb.denied && fb.say === 'DIGGER:BUCKET FULL — DUMP AT THE HOPPER', fb.say)
+    ok('the full-bucket lesson touches nothing in the sim', fb.untouched)
+    const sc = misfire((g) => { atSeam(g); g.pile.find((c) => c.x === P[0] && c.y === P[1]).units = 0 }, 0, { a: true })
+    ok('dig at a spent cell: denied and taught (CELL SPENT — DIG ELSEWHERE)', sc.denied && sc.say === 'DIGGER:CELL SPENT — DIG ELSEWHERE', sc.say)
+    const eb = misfire((g) => { g.digger.x = HOPPER_STAND[0]; g.digger.y = HOPPER_STAND[1]; g.digger.face = 'up' }, 0, { b: true })
+    ok('dump with an empty bucket: denied and taught (EMPTY BUCKET — DIG FIRST)', eb.denied && eb.say === 'DIGGER:EMPTY BUCKET — DIG FIRST', eb.say)
+    const ff = misfire((g) => { atBay(g, 'coarse'); g.truck.bed = BED_CAP; g.bays.coarse = 0 }, 1, { a: true })
+    ok('load with a full bed: denied and taught (BED FULL — TIP AT THE DOCK, beats the empty bay)', ff.denied && ff.say === 'TRUCK:BED FULL — TIP AT THE DOCK', ff.say)
+    ok('the full-bed lesson touches nothing in the sim', ff.untouched)
+    const eba = misfire((g) => { atBay(g, 'fines'); g.bays.fines = 0 }, 1, { a: true })
+    ok('load at an empty bay: denied and taught (FINES BAY EMPTY — RUN A BATCH)', eba.denied && eba.say === 'TRUCK:FINES BAY EMPTY — RUN A BATCH', eba.say)
+    const ed = misfire((g) => { atDock(g) }, 1, { b: true })
+    ok('tip with an empty bed: denied and taught (EMPTY BED — LOAD AT A BAY)', ed.denied && ed.say === 'TRUCK:EMPTY BED — LOAD AT A BAY', ed.say)
+
+    // the no-spam law: the CPU never presses a denied button (verified pad by
+    // pad), so a full-CPU stretch emits zero deny fx — teaching, never chatter.
+    const cpuFx = drainFx(runEm(7, 3, 3000))
+    ok('full-CPU run emits zero deny fx', !cpuFx.some((f) => f.k === 'deny'))
+    const SPEAKS = ['JAM FIRST', 'PLANT RUNS ALREADY', 'HOPPER TOO LOW', 'NO JAM', 'NO OPEN ORDERS', 'BUCKET FULL', 'CELL SPENT', 'EMPTY BUCKET', 'BED FULL', 'BAY EMPTY', 'EMPTY BED']
+    const chatter = cpuFx.filter((f) => f.k === 'radio' && SPEAKS.some((s) => f.text.includes(s)))
+    ok('full-CPU run emits zero deny callouts', chatter.length === 0, chatter.map((f) => f.text).join(','))
 }
 
 // ---------- #1771: shouted orders (#1249 pattern, the yard's own radio words) ----------

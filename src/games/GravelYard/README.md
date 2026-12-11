@@ -43,6 +43,18 @@ cols 0/15
   three strikes ruin the shift. The load stays in the bed. Mixed loads are
   refused at the bay instead (no mixing). Bay overflow (-$ at spill) and
   lapsed orders (-20C) cost credit but not strikes.
+- **The yard speaks (#6323)**: every silent deny in the work chain now radios
+  its blocker in the yard's own words — the same vocabulary `submitVoice`
+  already refuses a shouted command with. The plant seat says JAM FIRST — JOG
+  IT / PLANT RUNS ALREADY / HOPPER TOO LOW / NO JAM; the board says NO OPEN
+  ORDERS; the digger says BUCKET FULL — DUMP AT THE HOPPER / CELL SPENT — DIG
+  ELSEWHERE / EMPTY BUCKET — DIG FIRST; the truck says BED FULL — TIP AT THE
+  DOCK / COARSE|FINES BAY EMPTY — RUN A BATCH / EMPTY BED — LOAD AT A BAY.
+  Bed-full is checked before bay-empty: at a full bed the dock is the blocker,
+  not the bay. fx-only sugar — `fx` never joins `hashState`, the CPU never
+  presses a denied button (full-CPU runs emit zero deny fx), and taps on empty
+  ground stay silent: there is no lesson there. Extends #1769's ownership
+  lesson to the whole chain.
 - **Shift**: 10 800 ticks (180 s). Orders print from t=120 every ~20-30 s,
   2 open max, 3-7 units each. Quota 600C = CLEAN SHIFT.
 - **Delivery PIN (#1759)**: the truck owns the ORDER BOARD — parked at (13,4)
@@ -97,13 +109,15 @@ CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
 
 ## Harness
 
-- `npm run gravelcheck` — 131 engine assertions (layout, determinism, dig/dump/
+- `npm run gravelcheck` — 159 engine assertions (layout, determinism, dig/dump/
   batch/gate/jam/load/tip/refuse/strike/orders/overflow, the #1759 pin law:
   board cycle none->o1->o2->none, face-and-position guards, pinned-first tip
   with the older order kept open, oldest-verbatim with no pin, grade-law
   invariance, pin retirement on fill AND lapse, hash inclusion + divergence,
   full-CPU never pins, CPU load prefers the pinned grade, and src pins on the
-  deciding lines per #1744) plus win + slack and the #1306 juice contract: drone
+  deciding lines per #1744), the #6323 deny-callout law (every work-chain
+  refusal names its blocker, misfires leave the sim untouched, full-CPU stays
+  silent) plus win + slack and the #1306 juice contract: drone
   cadence, radio voice IDs, orderDone cents) plus
   the #1672 twin-box and #1705 three-box lockstep proofs (seat law, roster
   rows, pad loss, per-peer hash referee, replay determinism, source pins) and
@@ -123,7 +137,9 @@ CPU) wins 8/8. `simulate(seed, players)` in the engine is the reference driver.
   restore = green. #1759 mutant (2026-11-07): make `tip()` ignore the pin
   (`const match = open[0]`) — exactly three go red: "tip fills the PINNED
   younger order", "pin retires with its filled order", and the tip src pin;
-  restore = green 96/96 (Node half).
+  restore = green 96/96 (Node half). #6323 mutant (2026-12-11): delete the
+  NO JAM radio line in `jog()` and "jog with no jam: denied and taught" goes
+  red; restore = green 159/159 (Node half).
 - `npm run contractcheck` includes `gravel-yard` (`scripts/lib/contractGames.mjs`).
 - DEV hooks: `window.__gyTest` ({state, screen, start, press, release, hash}).
   `window.__game` per the standard contract; `sources()` reports live seat kinds
