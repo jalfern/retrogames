@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — slices 1–3)
+# HEXWARDENS (#6167 — slices 1–4)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -63,16 +63,41 @@ threat-aware stepping, and a post-move strike re-run. Slice 3 left the brain
 untouched: `TARGET_VALUE` falls through `?? 0` for the cart, so the
 ironclad hunt freight like any soft target — no new law, no roster reading.
 
-Honest gaps: self-play resolves fast but the mission mix is uneven — across
-seeds 1000–1023 the squad wins 4/24 (ambush and ford take their wins; the
-CPU-driven cart in shrine seeds dies early because the brain protects
-nothing). Human play differs: the player can screen the cart, and the brain
-has no adaptivity to a player's plan. Threat memory is per-side only.
+### Rung 4 — the freight doctrine
+
+The escort is winnable CPU-vs-CPU now, by two laws that read UNITS only —
+never mission names (same discipline as rung 3):
+
+- **Haul**: `makeGame` stamps the shrine's exit onto the cart as a unit
+  property (`u.goal`) — the data layer wires mission→unit exactly as rung 3
+  wired armies→units. In `cpuActUnit` the move-target chain puts a carried
+  goal FIRST: the cart cannot fight, so its only job is to move the cargo.
+- **Screen**: symmetry with the general's bodyguard. `freightIntruder` — a
+  foe within 2 of OUR cart — is fog-honest (the cart's sight is 2, so
+  anything that close is always seen by the cart's side), earns the same
+  +20 guard bonus in `strikeScore` (`guard = intruder || fintruder`) and
+  becomes the intercept move target. `screensFreight` adds `SCREEN_W` (6)
+  to step scoring for tiles that stand between a SEEN foe and the cart —
+  closer than the foe, on the lane — so the guard forms a lane before the
+  foe reaches the freight. No new rng calls: determinism holds.
+
+Measured (self-play, seeds 2000–2059, `seed % 3 === 2` = shrine, 20 games):
+**1 win before → 11 wins after**, zero stalls; every win has the living cart
+on the exit tile. The doctrine is a strict no-op outside shrine seeds — no
+army or squad fields a cart elsewhere — and the batch confirms it: ambush
+10/20 and ford 2/20 are identical before and after.
+
+Honest gaps: the brain still has no adaptivity to a player's plan and no
+pacing sense (the closed #6237 follow-ups 4–5) — ford stays 2/20 in
+self-play because the CPU squad fights to the last man instead of kiting,
+and shrine losses are still frequent (9/20): the screen law deters, it does
+not guarantee. Threat memory is per-side only. A human player still plays
+side 0 by hand; the doctrine only drives the attract loop and the harness.
 
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 78 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 91 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -81,10 +106,15 @@ has no adaptivity to a player's plan. Threat memory is per-side only.
   the `>` is strict), **escort** (cart on exit wins through `moveUnit`,
   broken cart loses with the squad alive, no-cart fielded never insta-
   loses), strikeThreat sanity, hold-fire floor both directions, threat-avoid
-  conformance, bodyguard intercept, general retreat, self-play termination
+  conformance, bodyguard intercept, general retreat, **freight doctrine**
+  (goal stamping + haul A/B, freight-intruder strike A/B, screen move
+  target, `screensFreight` lane geometry pinned directly, shrine
+  winnability 11/20 floored at 7), self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
-  fails 1.
+  fails 1, goal-stamp disabled fails 2 (stamping + winnability collapses
+  to 2/20 — the haul A/B stays green because its scenes carry `goal` by
+  hand, isolating the brain law from the data layer).
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
