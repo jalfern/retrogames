@@ -18,6 +18,21 @@ const hexRgb = (hex) => {
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
+const hexHsl = (hex) => {
+    const [r, g, b] = hexRgb(hex).map((v) => v / 255)
+    const max = Math.max(r, g, b)
+    const min = Math.min(r, g, b)
+    const l = (max + min) / 2
+    if (max === min) return [0, 0, Math.round(l * 100)]
+    const d = max - min
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    let h
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0)
+    else if (max === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    return [Math.round(h * 60), Math.round(s * 100), Math.round(l * 100)]
+}
+
 export function makeStars(seed) {
     let a = (seed * 0x9E3779B9) | 0
     const rnd = () => {
@@ -69,17 +84,30 @@ export function drawTube(ctx, g, tick, opts = {}) {
     const step = Math.max(1, Math.round(n / 32))
     const hue = opts.hue || ['#3ae0ff', '#59ffb6', '#ffd053', '#ff7ce6'][Math.max(0, g.level - 1) % 4]
     const a = opts.alpha === undefined ? 1 : opts.alpha
+
+    // colorizer cycle (#6256): the 1981 cabinet never held one static hue per
+    // wave — its colorizer rotated hue continuously and spread it along the
+    // tube's depth, so rainbow bands march toward the rim. Render-only: the
+    // hex-override path (wave cross-fade, tempestcheck's contract) stays
+    // byte-identical, and enemy/bullet hues are untouched for readability.
+    const cycling = !opts.hue
+    const [ah, asat, alit] = cycling ? hexHsl(hue) : [0, 0, 0]
+    const cyc = (t) => (ah + tick * 0.6 + t * 165) % 360
+    const col = (t) => (cycling ? `hsl(${cyc(t).toFixed(1)}, ${asat}%, ${alit}%)` : hue)
+    const [fr, fg, fb] = hexRgb(hue)
+    const colA = (t, alpha) => (cycling
+        ? `hsla(${cyc(t).toFixed(1)}, ${asat}%, ${alit}%, ${alpha})`
+        : `rgba(${fr},${fg},${fb},${alpha})`)
     ctx.lineWidth = 1
 
     // mouth fog: the tube's whole read is a lit vector tunnel, so the void
     // between the rings gets a faint hue wash that brightens toward the rim —
     // volume without paint, alpha stays in phosphor-glow territory (#5870).
     {
-        const [fr, fg, fb] = hexRgb(hue)
         const fog = ctx.createRadialGradient(CX, CY, RF * 0.9, CX, CY, RN)
-        fog.addColorStop(0, `rgba(${fr},${fg},${fb},0)`)
-        fog.addColorStop(0.6, `rgba(${fr},${fg},${fb},${0.02 * a})`)
-        fog.addColorStop(1, `rgba(${fr},${fg},${fb},${0.07 * a})`)
+        fog.addColorStop(0, colA(0.5, 0))
+        fog.addColorStop(0.6, colA(0.5, 0.02 * a))
+        fog.addColorStop(1, colA(0.5, 0.07 * a))
         ctx.fillStyle = fog
         ctx.beginPath(); ctx.arc(CX, CY, RN, 0, Math.PI * 2); ctx.fill()
     }
@@ -89,15 +117,16 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // web — the cabinet's whole read is perspective, so the falloff carries it.
     // The near segment carries the same glow language as the rings (#5870):
     // an unlit line on black next to a glowing rim reads as a different stroke.
-    ctx.strokeStyle = hue
     const SEG_T = [0, 0.34, 0.68, 1]
     const SEG_A = [0.16, 0.55, 0.8]
     for (let i = 0; i < n; i += step) {
         for (let k = 0; k < 3; k++) {
             const p0 = ringPt(g, i, SEG_T[k])
             const p1 = ringPt(g, i, SEG_T[k + 1])
+            const c = col((SEG_T[k] + SEG_T[k + 1]) / 2)
             ctx.globalAlpha = SEG_A[k] * a
-            if (k === 2) { ctx.shadowColor = hue; ctx.shadowBlur = 6 }
+            ctx.strokeStyle = c
+            if (k === 2) { ctx.shadowColor = c; ctx.shadowBlur = 6 }
             ctx.lineWidth = k === 2 ? 1.4 : 1
             ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke()
             if (k === 2) { ctx.shadowBlur = 0 }
@@ -110,9 +139,11 @@ export function drawTube(ctx, g, tick, opts = {}) {
     for (const [t, ha, lw] of [[0.34, 0.4, 0.9], [0.68, 0.55, 1.05]]) {
         ctx.globalAlpha = ha * a
         ctx.lineWidth = lw
+        const c = col(t)
         ctx.save()
-        ctx.shadowColor = hue
+        ctx.shadowColor = c
         ctx.shadowBlur = 5
+        ctx.strokeStyle = c
         ctx.beginPath()
         for (let i = 0; i <= n; i++) {
             const p = ringPt(g, i, t)
@@ -126,18 +157,18 @@ export function drawTube(ctx, g, tick, opts = {}) {
 
     // deep-center glow: the far end breathes with the rim pulse
     const pulse = 0.55 + 0.45 * Math.sin(tick * 0.06)
-    const [gr, gg, gb] = hexRgb(hue)
     const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, RF * 0.92)
-    grad.addColorStop(0, `rgba(${gr},${gg},${gb},${0.26 * pulse * a})`)
-    grad.addColorStop(1, `rgba(${gr},${gg},${gb},0)`)
+    grad.addColorStop(0, colA(0, 0.26 * pulse * a))
+    grad.addColorStop(1, colA(0, 0))
     ctx.fillStyle = grad
     ctx.beginPath(); ctx.arc(CX, CY, RF * 0.92, 0, Math.PI * 2); ctx.fill()
 
     // far ring, faintly powered — glows with the rim pulse instead of going flat
     ctx.save()
-    ctx.shadowColor = hue
+    const cf = col(0)
+    ctx.shadowColor = cf
     ctx.shadowBlur = (5 + 2.5 * Math.sin(tick * 0.06)) * a
-    ctx.strokeStyle = hue
+    ctx.strokeStyle = cf
     ctx.lineWidth = 1.8
     ctx.beginPath()
     for (let i = 0; i <= n; i++) {
@@ -150,6 +181,7 @@ export function drawTube(ctx, g, tick, opts = {}) {
     // ridge chevrons (diamond tubes): bulging mid-depth lines on alternating faces
     if (g.ridge) {
         ctx.globalAlpha = 0.65 * a
+        ctx.strokeStyle = col(0.5)
         for (let i = 0; i < n; i += 2) {
             ctx.beginPath()
             for (let k = 0; k <= 3; k++) {
@@ -168,9 +200,10 @@ export function drawTube(ctx, g, tick, opts = {}) {
 
     // near rim, brightest with glow
     ctx.save()
-    ctx.shadowColor = hue
+    const cr = col(1)
+    ctx.shadowColor = cr
     ctx.shadowBlur = (10 + 3 * Math.sin(tick * 0.06)) * a
-    ctx.strokeStyle = hue
+    ctx.strokeStyle = cr
     ctx.lineWidth = 2
     ctx.beginPath()
     for (let i = 0; i <= n; i++) {

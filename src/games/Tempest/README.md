@@ -106,6 +106,10 @@ throughput scheduling, so the harness handicaps the whole economy at once.
 - Arrival alarm: while any enemy has `t > 0.8` a rising tone loops (pitch with
   t, every 5 ticks) and the rim segment under the imminent arrival glows hot red.
 - Wave clear cross-fades the tube palette over 1s (`drawTube` hue/alpha opts).
+- Colorizer cycle (#6256): the tube hue rotates 0.6°/tick and spreads 165°
+  along depth — rainbow bands march toward the rim like the 1981 colorizer.
+  The hex-override path (cross-fade, `tempestcheck`'s contract) stays static;
+  enemy/bullet hues are untouched for readability.
 - Far-ring center breathes: radial gradient pulsing with the rim phase.
 - Ship hue rate is tied to wave/score (12°/frame at wave 1, −1 per wave and per
   8k score, floor 4) instead of a flat 6.
