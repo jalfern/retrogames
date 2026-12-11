@@ -1878,12 +1878,18 @@ const SuperMarioGame = () => {
             ctx.fillStyle = '#fff0a0'; ctx.fillRect(x + 3, y + 2 + (fl ? 0 : 1), 2, 2)
         }
 
+        // Mirror-symmetric cloud (#6109 gap 3): every lobe mirrors the base about
+        // one vertical axis (x+18). The old crown was left-heavy — band inset 4/8
+        // of the base, lobes 12x8 at y-4 vs 10x8 at y-2 reaching past the band.
+        // Same 36x18 footprint (rows y-4..y+13), same single fill: two equal
+        // lobes over a centred band over the slab, original geometry in code.
         const drawCloud = (x, y) => {
             ctx.fillStyle = C.cloud
-            ctx.fillRect(x + 4, y, 24, 8)
-            ctx.fillRect(x, y + 6, 36, 8)
-            ctx.fillRect(x + 8, y - 4, 12, 8)
-            ctx.fillRect(x + 20, y - 2, 10, 8)
+            ctx.fillRect(x, y + 6, 36, 8)        // base slab
+            ctx.fillRect(x + 4, y + 2, 28, 6)    // middle band, margins 4/4
+            ctx.fillRect(x + 6, y - 4, 10, 8)    // left lobe  x+6..x+16
+            ctx.fillRect(x + 20, y - 4, 10, 8)   // right lobe x+20..x+30 (mirror)
+            ctx.fillRect(x + 14, y - 2, 8, 6)    // centre fill, closes the nick
         }
         // Three-hump scallop shrub (#6092 gap 1): 2px-stepped rounded crowns over a
         // continuous mass, one green family (bush / plantLight crowns / plantDark base).

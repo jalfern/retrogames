@@ -382,5 +382,59 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         `mode=${lives.side.mode} distinct=${lives.side.distinct}`)
 }
 
+{
+    // #6109 gap 3 — the cloud was the only silhouette in the frame not mirrored
+    // about its own axis: the top band inset 4/8 of the 36 px base (2 columns
+    // off centre) and the two crown lobes differing in both dimensions (left
+    // 12x8 at y-4, right 10x8 at y-2 reaching past the band). Now every lobe
+    // mirrors the base about x+18. Probe the live canvas at cam=0 (teleport
+    // pins it): cloud 0 sits at logical x128..164, y36..54. Binarise white over
+    // sky, mirror the mask about its own centre axis, count disagreeing
+    // mirror pairs. The old cloud measured 2254/22684 (9.9%); a symmetric
+    // sprite lands in the AA rounding budget (measured 2).
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => window.__marioTest.teleport(2, 13))
+    await page.waitForTimeout(120)
+    const cloud = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const x0 = cx(118), x1 = cx(174), y0 = cy(32), y1 = cy(62)
+        const w = x1 - x0, h = y1 - y0
+        const d = g.getImageData(x0, y0, w, h).data
+        const mask = []
+        let white = 0, minX = 1e9, maxX = -1, minY = 1e9, maxY = -1
+        for (let r = 0; r < h; r++) {
+            const row = []
+            for (let c = 0; c < w; c++) {
+                const i = (r * w + c) * 4
+                const isW = d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200
+                row.push(isW)
+                if (isW) { white++; if (c < minX) minX = c; if (c > maxX) maxX = c; if (r < minY) minY = r; if (r > maxY) maxY = r }
+            }
+            mask.push(row)
+        }
+        const ax = (minX + maxX) / 2
+        let mism = 0, pairs = 0
+        for (let r = minY; r <= maxY; r++) {
+            for (let c = minX; c <= maxX; c++) {
+                const m = Math.round(2 * ax - c)
+                if (m < minX || m > maxX) continue
+                pairs++
+                if (mask[r][c] !== mask[r][m]) mism++
+            }
+        }
+        return { white, mism, pairs }
+    })
+    r.check('#6109 cloud: sprite present in the sky band (no cloud: zero white)',
+        cloud.white > 8000, `white=${cloud.white}`)
+    r.check('#6109 cloud: mirror-symmetric about its centre axis (old cloud: 2254/22684 pairs disagreed)',
+        cloud.pairs > 1000 && cloud.mism <= 200, `mism=${cloud.mism} pairs=${cloud.pairs}`)
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)
