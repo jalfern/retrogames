@@ -88,6 +88,7 @@ const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborn
 // and HOLD it (HANDSTAND, paid by the half-second inverted). Autopilots never
 // brake, so a flip/handstand is always a committed input — never an accident.
 const FLIP_RATE = 11.0        // rad/s back-flip pitch while brake held alone
+export const FLIP_BAND = Math.PI * 2 - 0.6 // rotation that banks the flip (stepCraft's pay check rides this)
 const HAND_RATE = 7.0         // rad/s nose-down pitch while brake + throttle held
 const HAND_VERT = 1.15        // rad nose-down past which the rider reads inverted
 const HAND_STEP = 0.5         // seconds inverted per payment
@@ -416,6 +417,77 @@ export function exitMultiplier(brake, throttle, lean, absorb) {
     return EXIT_MIN + exitQuality(brake, throttle, lean, absorb) * (EXIT_MAX - EXIT_MIN)
 }
 
+// --- rung 8: LANDING DISCIPLINE — the approach law, pure -------------------------
+// Slice 6 made the splash pay for the hull's state at touchdown; this rung makes
+// the PADS know that state is manageable. WR64 canon, the manual's own words:
+// "land parallel to the water, gas on." A human reads that; the autopilots
+// used to land whatever attitude the air gave them — the trick brake held
+// through the landing tick (the 0.2 bail band, and the brake anchor bleeds way
+// in the air too), corner throttle sinking under the 0.5 gas band, lean never
+// settled. Measured first (9-seed baseline, /tmp/forge/tidal-rung8-baseline):
+// the level axis ate the most (avg 0.14–0.23 of 0.35), and most brake landings
+// were UNPAID — armed for a flip, landed short of the band, eating the full
+// bail for nothing. The law is ONE-SIDED ON PURPOSE the other way: rival-only
+// discipline outran the plain head (margins of 5.6–11.2 m on the storm seeds
+// vs a ~12–17 m expected gain), so the head learns the same law — a field that
+// lands clean is racing, and the win pins prove the course with both pads
+// disciplined. Zero rng: every input is state the tick already carries, so the
+// wire stream only moves where trajectories move (lockstep stays identical).
+export const DISC_GAS = 0.55       // gas floor through descent — the splash reads commit = 1
+export const DISC_SETTLE_T = 0.45  // ballistic window: the lean settles to parallel
+
+// Ballistic time to the water under the hull — the SAME front-mixed surface
+// stepCraft samples (deterministic in (x, z, t, sea tables, front); no rng).
+export function timeToWater(gs, c) {
+    const fr = gs.front
+    const surf = fr
+        ? mixHeight(c.x, c.z, gs.t, gs.seaCur, gs.seaTarget, frontW(c.x, c.z, fr))
+        : heightAt(c.x, c.z, gs.t, gs.seaCur)
+    const h = c.y - surf
+    if (h <= 0) return 0
+    return (c.vy + Math.sqrt(c.vy * c.vy + 2 * G * h)) / G
+}
+
+// Should the trick commit still be held? A flip banks at FLIP_BAND; a handstand
+// banks per HAND_STEP chunk to HAND_CAP. The pays are STATE-based (stepCraft
+// reads flipAng/hsPaid at the splash), so releasing the brake once the bank is
+// made — or once it is unreachable in the remaining air — keeps the trick and
+// trades the bail band for the gas band. Holding a commit that cannot pay is
+// the worst of both worlds: the measured baseline is full of exactly that.
+export function discHoldCommit(c, tau) {
+    if (c.trickArmed === 2) {
+        // flip: wind time left vs air time left (τ shrinks faster than the wind
+        // near the water, so the release is monotone — no flicker)
+        return Math.abs(c.flipAng) < FLIP_BAND && tau >= (FLIP_BAND - Math.abs(c.flipAng)) / FLIP_RATE
+    }
+    if (c.trickArmed === 3) {
+        if (c.hsPaid >= HAND_CAP) return false // fully charged — nothing left to bank
+        const toVert = Math.max(0, (HAND_VERT - Math.abs(c.flipAng)) / HAND_RATE)
+        const toChunk = Math.max(0, (c.hsPaid + 1) * HAND_STEP - c.hsT)
+        return tau >= toVert + toChunk
+    }
+    return false
+}
+
+// The approach, as one pure pad-shaping call: release the unreachable/banked
+// trick commit, hold the gas through the descent (the flip WIND keeps its
+// eased gas — #3280: gas over brake-alone reads handstand), and settle the
+// lean to parallel in the final ballistic window. Returns a new pad; the
+// caller's object is untouched.
+export function landingDiscipline(gs, c, pad) {
+    if (!c.airborne) return pad
+    const tau = timeToWater(gs, c)
+    const falling = c.vy < 0
+    let brake = pad.brake
+    if (brake && (c.trickArmed === 2 || c.trickArmed === 3)) brake = discHoldCommit(c, tau)
+    let throttle = pad.throttle
+    const flipWind = brake && c.trickArmed === 2 // brake-alone winding: gas would invert it
+    if (falling && !flipWind) throttle = Math.max(throttle, DISC_GAS)
+    let steer = pad.steer
+    if (falling && tau < DISC_SETTLE_T) steer *= Math.max(0, tau / DISC_SETTLE_T)
+    return { throttle, steer, brake, a: pad.a, b: pad.b }
+}
+
 // --- rung 7: THE BUMP — the contact law, pure ----------------------------------
 // No game state, no rng: bumpPass wires these in per contact tick. `bumpRoles`
 // returns who initiates (the rammer) and who absorbs (the target), based on
@@ -613,7 +685,7 @@ function stepCraft(gs, c, pad) {
             c.airborne = false; c.y = surfY; c.vy = surfVy
             const spun = c.spin >= Math.PI * 2 - 0.6
             const rolled = Math.abs(c.rollSpin) >= Math.PI * 2 - 0.8
-            const flipped = Math.abs(c.flipAng) >= Math.PI * 2 - 0.6
+            const flipped = Math.abs(c.flipAng) >= FLIP_BAND
             if (!c.trickClaimed && flipped) {
                 // flip: nose over tail and back — harder than the flat 360, worth more
                 c.boost = Math.min(1, c.boost + 0.34)
@@ -806,7 +878,9 @@ export function rivalPad(gs, c) {
     }
     if (!c.airborne && c.vy > 0) c.trickArmed = 0
     const b = c.boost > 0.5 && Math.abs(d) < 0.25 && !c.finished
-    return { throttle: Math.min(1, throttle), steer, brake, a, b }
+    // rung 8: the approach law — release/bank the trick commit, gas through the
+    // descent, lean settled to parallel before the splash (the manual's canon).
+    return landingDiscipline(gs, c, { throttle: Math.min(1, throttle), steer, brake, a, b })
 }
 
 // --- the attract/check autopilot (drives slot 0 — Kai) ------------------------
@@ -862,7 +936,10 @@ export function autoPad(gs) {
     // tricks are the point: flat-spin in clean air, barrel-roll on carved crests
     const a = c.airborne && Math.abs(steer) < 0.5
     const b = c.boost > 0.3 && Math.abs(d) < 0.25 && !c.finished
-    return { throttle, steer, brake: false, a, b }
+    // rung 8: the head learns the same law as the field (measured, not assumed —
+    // a rival-only discipline outran the plain head on the storm seeds). The
+    // harness head never brakes, so this is the gas floor + the lean settle.
+    return landingDiscipline(gs, c, { throttle, steer, brake: false, a, b })
 }
 
 export function rankAt(gs, id) {

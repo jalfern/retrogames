@@ -138,11 +138,28 @@ gate (30–55 s per rival); `READ_REF` 0.50 keeps sunny reads unsaturated (its
 0.393 max chord reads ≤0.79) while storm's 0.561 faces still pay. The read is
 pure — zero rng draws, the lockstep stream never moves — and rivals-only: the
 hero's pad passes through raw, so the win pins prove the course, not the law.
+CPU landing discipline (rung 8): the field now lands like it means it.
+`landingDiscipline` in `sim.js` (pure, zero rng) shapes the rival pad — and
+the harness head's — through every descent. `timeToWater` clocks the ballistic
+time to the SAME front-mixed surface the hull samples; `discHoldCommit`
+releases a trick commit once the bank is made or the wind is unreachable in
+the air left (the pays are state-based, so releasing keeps the pay and swaps
+the 0.2 bail band for the 1.0 gas band); the gas floors at `DISC_GAS` 0.55
+through the descent — unless a flip is winding, because gas over brake-alone
+reads handstand (#3280) — and the bar tapers to parallel in the final
+`DISC_SETTLE_T` 0.45 s window. Measured over the nine pinned seeds: unpaid
+brake landings 6.2%/4.5% → 0.0%/0.0%, mean exit quality 0.746→0.826 (sunny)
+and 0.799→0.885 (storm), field speed lost at exits −34%, hero P1 on all nine
+(the law rides BOTH pads — rival-only discipline flipped the win pins). The
+attract preview keeps its held-brake scripted flip by design (the wrapper
+overrides the pad after the law); race air on the pinned seeds is too short
+for a CPU pitch verb (armed τ_max ≤ 0.52 s vs the 0.52 s flip wind), so the
+grab contract is pinned on forced long air instead.
 
 ## Verify
 
 ```
-npm run tidalcheck                     # 303 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 354 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -160,7 +177,11 @@ npm run tidalcheck                     # 303 gates: boot, rules, win (both bays)
                                        #   menu wiring + BEST column on the sheet),
                                        #   sea-read law (#6168 slice 5: lookahead re-derivation
                                        #   bit-exact, one-sided straighten-and-harvest, skill
-                                       #   ladder monotone, front-mixed read, hero pad raw)
+                                       #   ladder monotone, front-mixed read, hero pad raw),
+                                       #   landing-discipline law (#6168 rung 8: ballistic clock
+                                       #   bit-exact on the mixed surface, bank-or-release
+                                       #   corners, gas floor + lean settle through rivalPad and
+                                       #   autoPad, forced long-air grab contract, lockstep twin)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -192,6 +213,12 @@ node scripts/tidalcheck.mjs --mutate=readoff     # sea-read law dead — waypoin
 node scripts/tidalcheck.mjs --mutate=readflip    # read amplifies climbs — bump-bubble grind returns — must go red (#6168 slice 5)
 node scripts/tidalcheck.mjs --mutate=readskill   # skill ceiling gone — every rival reads at full skill — must go red (#6168 slice 5)
 node scripts/tidalcheck.mjs --mutate=readblind   # readSea blind — the lookahead never sees the sea — must go red (#6168 slice 5)
+node scripts/tidalcheck.mjs --mutate=discflat    # rival discipline dead — unreachable commits held to the splash — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=discauto    # head discipline dead — no gas floor, no settle — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=discflip    # the hold logic dead — no flip can ever bank — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=discgas     # gas floor dead — the descent rides the coast band — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=discsettle  # lean settle dead — the hull splashes at full lean — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=discblind   # ballistic clock blind — every commit releases — must go red (#6168 rung 8)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -236,15 +263,29 @@ static job; every pushed commit is commented on #3104.
   constants, plus two forced landings verified against a full float-op
   mirror of the touchdown tick; five mutants (`exitflat`/`exitnobrake`/
   `exitflip`/`exitnolevel`/`exitmin`) proven red — two of them also break
-  the autoPad storm win, the law genuinely carries winnability. **Honest
-  gaps:** the autopilots have no landing discipline (autoPad never brakes —
-  a clean exit is a human-only reward and the CPU eats the scrub); the 92%
+  the autoPad storm win, the law genuinely carries winnability.
+  ~~the autopilots have no landing discipline~~ **CLOSED by rung 8** —
+  `landingDiscipline` in `sim.js` (pure, zero rng) shapes BOTH heads through
+  every descent: the ballistic clock (`timeToWater`, the same front-mixed
+  surface the hull samples) releases a trick commit once the bank is made or
+  the wind is unreachable in the air left, floors the gas at 0.55 through the
+  descent (a winding flip keeps its eased gas — gas over brake-alone reads
+  handstand), and tapers the bar to parallel in the final 0.45 s window.
+  Measured over the nine pinned seeds: unpaid brake landings 6.2%/4.5% →
+  0.0%/0.0%, mean exit quality 0.746→0.826 sunny / 0.799→0.885 storm, field
+  speed lost at exits −34%, hero P1 on all nine (rival-only discipline
+  flipped the win pins, so the head learns the same law). Pinned by 22 §23
+  pins plus the forced long-air grab contract (race air on the pinned seeds
+  is too short for a CPU pitch verb by design); six mutants
+  (`discflat`/`discauto`/`discflip`/`discgas`/`discsettle`/`discblind`)
+  proven red. **Honest gaps:** the 92%
   floor is inferred from the manual, not measured off WR64 footage (the
   original shows no explicit landing-scrub mechanic); a perfect exit has no
   visual signature of its own — the water doesn't rooster, the splash only
   reads the impact. Still
-  missing: nothing queued on the #6168 chain beyond slice 6 — the next rung
-  needs a fresh measured target. Series is
+  missing: nothing queued on the #6168 chain beyond rung 8 — the next rung
+  needs a fresh measured target (README + playtest), and the visual gaps
+  above (the rooster, the reflection) stay queued. Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
