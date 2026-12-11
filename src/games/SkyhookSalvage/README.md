@@ -371,6 +371,45 @@ and creeps themselves (by design: the winch laws are the spec); the ring brake k
 rig's ring only, not the contract's urgency; a dry 40 m engage still coasts past the deck
 before the ring can bite at 24 m — the callout is what catches that one.
 
+## The drawn rig rides the swell (slice 11, #6407)
+
+The deck-catch law reads the **legal water**: `deckCatch`, the jacket collision, the
+deliver event and the autopilot hover all compute `seaHeight(sea, rig.x, rig.z, t, storm)
++ RIG_DECK` **every tick** — the deck rides the swell. The render did not: `rebuildRigs`
+placed each rig group's y **once at build time** and the draw loop "stood fixed". Every
+wave the law moved and the drawing didn't. Measured on main (6 seeds × 300 s): worst
+divergence **+7.0 m** (seed 0x515A7E @ t≈295 s), against an asymmetric catch band of
+`[deckY−0.6, deckY+2.5]` — a hook at the *drawn* deck catches only when the divergence
+lands in `[−2.5, +0.6]`. Set-down-at-drawn-deck failed **28–56%** across the seeds, and
+each miss is the slice-10 disease one axis over: **silent** — `RIG_PAY` + contract tick
+become `SALVAGE_PAY`, no callout, because the callout covers the *horizontal* miss and
+the vertical one was invisible. The storm sweep broke the band at **every** level ≥ 0.12.
+
+The sim is LAW (fidelity beats provability) — the fix mirrors it in the render, one line:
+
+- **`rigDeckY(sea, x, z, t, storm)`** (sim.js): the law's own number, exported — the four
+  inline `seaHeight(...) + RIG_DECK` copies replaced, bit-identical (hashes and §5's
+  hand-copied deliver pin stay green). One source of truth; the render and the checks
+  cannot drift from the law again.
+- **The mirror** (index.jsx rig draw loop): `v.group.position.y = seaHeight(gs.sea, v.r.x,
+  v.r.z, t, gs.storm)` — the wreck-bob's own call, same clock (`t = gs.t`), so drawn deck
+  == legal deck **bit for bit**, not approximately. The whole jacket rides: legs, deck,
+  flame, crown beacon, board, stacked steel — all children of the group.
+- **skyhookcheck §13**: `rigDeckY` is the law (float-**equal** to the hand copy at every
+  storm level — §5's epsilon-free deliver pin demands it), the deck genuinely travels with
+  the water at full storm, purity across 50 reads, and the mirror line source-pinned (the
+  wreck-bob's call verbatim). **171/171**; the `deckfreeze` mutant (the law stops riding
+  the water) goes red — 3 pins.
+- **DEV hook**: `__skyhookTest.rigY(i)` → `{ drawnDeck, legalDeck, diverge, storm }` — the
+  browser proof reads the divergence directly; with the mirror it is 0 at every storm.
+
+**Honest gaps (slice 11):** the jacket *rides* rather than *stomps* — a real jacket platform
+is fixed to the seabed and the deck-catch law says the deck rides the local water, so the
+render follows the law, not the oceanography (the rule is the spec); the mirror updates on
+draw ticks, so a paused sim freezes both alike (the law's clock is the sim's, and the sim
+is paused); `rigDeckY` reads water at the rig's own x/z — the legs' footprints are not
+individually sampled (they never were; `RIG_FOOT` is collision-only).
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
