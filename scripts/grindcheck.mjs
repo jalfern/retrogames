@@ -16217,7 +16217,7 @@ const WORDS62 = {
 
     ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join — rung\'s word alone until #6045 slice 202 grew manual beside it, because the planner hands v11 manual\'s loose gate so the plate rides the MANUAL too, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
         (cabMut133.match(ROSTER133) || []).length === 2
-        && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].join(',') === 'rung'
+        && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].includes('rung')
         && /extra\.includes\('rung'\)\) f\.manspin = 1/.test(coRaw133)
         && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133)
         && /demoId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133))
