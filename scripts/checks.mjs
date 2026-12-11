@@ -273,6 +273,9 @@ export const MANUAL_CHECKS = [
   // advisory from the lane: npm run nightmarketcheck.
   "scripts/nightmarketcheck.mjs",
   "scripts/oceancheck.mjs",
+  // #6176: SELF-FOLDING ORIGAMI — browser-driven demo gate (Chrome via CDP over
+  // file://, no dev server); advisory from the lane: npm run origamiqwen4check.
+  "scripts/origamiqwen4check.mjs",
   // #3647: ORRERY — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run orrerycheck.
   "scripts/orrerycheck.mjs",

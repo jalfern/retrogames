@@ -110,6 +110,7 @@
     "xmas-firecheck": "node scripts/xmas-firecheck.mjs",
     "snowviaductcheck": "node scripts/snowviaductcheck.mjs",
     "snowviaductqwen4check": "node scripts/snowviaductqwen4check.mjs",
+    "origamiqwen4check": "node scripts/origamiqwen4check.mjs",
     "cranescheck": "node scripts/cranescheck.mjs",
     "koineoncheck": "node scripts/koineoncheck.mjs",
     "platecheck": "node scripts/platecheck.mjs",
