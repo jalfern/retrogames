@@ -165,8 +165,24 @@
     const fg = fc.createLinearGradient(0, 0, 0, fields.height);
     fg.addColorStop(0, FIELD_TOP); fg.addColorStop(1, FIELD_BOT);
     fc.fillStyle = fg; fc.fillRect(0, 0, spanW, fields.height);
+    // stage 8: the floor's density law is per-AREA, not per-frame. spanW scales
+    // with W (2176 at 1280x720 vs 663 at 390x844) but every census below was a
+    // fixed count with absolute sizes, so the desktop band spread stage-6's
+    // texture ~3.3x thinner per screen area and its 1px seams / H-scaled river
+    // strokes dissolved under the mist lift — pale slabs and a white glow-stick.
+    // rw keys stroke weights to spanW; dens keys counts to it. Phone (spanW 663)
+    // clamps both to 1 and keeps the stage-6 numbers byte-exact.
+    const rw = clamp(spanW / 1200, 1, 2.2);
+    const dens = spanW / 663;
     // patchwork fields: soft quads in muted dawn tones
     const fieldCols = ['#3d3049', '#463649', '#513c47', '#5c4344', '#39304a', '#4a3a52', '#63494a'];
+    // stage 8: the desktop band gets a darker parcel palette. The fills above
+    // sit LIGHTER than the field gradient, so on the wide band (sparse quads,
+    // heavy mist lift) every plot reads as a pale slab floating on dark land;
+    // these step the same hues toward the ground tone so the parcel is land
+    // with an edge (seam + rim) instead of a card on milk. Phone keeps the
+    // stage-6 palette byte-exact.
+    const fieldColsDark = ['#2b2136', '#332737', '#3a2c34', '#423032', '#292137', '#352a3c', '#463436'];
     const frnd = mulberry32(777);
     for (let i = 0; i < 46; i++) {
       const px = frnd() * spanW, py = frnd() * fields.height * 0.9;
@@ -175,23 +191,26 @@
       fc.save();
       fc.translate(px, py); fc.rotate((frnd() - 0.5) * 0.24);
       fc.globalAlpha = 0.78;
-      fc.fillStyle = fieldCols[(frnd() * fieldCols.length) | 0];
+      fc.fillStyle = (rw > 1 ? fieldColsDark : fieldCols)[(frnd() * fieldCols.length) | 0];
       fc.fillRect(-pw / 2, -ph / 2, pw, ph);
       // stage 6: a dark seam around every plot — the additive mist sheets lift
       // the floor band uniformly, so a plot with no boundary reads as a pale
       // slab floating in milk; the seam gives each parcel its edge against land
-      fc.globalAlpha = 0.5;
+      // stage 8: the seam is what keeps a plot reading as land instead of a
+      // pale slab; 1px survives the lift on the phone band, the desktop band
+      // gets a 2px/0.6 seam
+      fc.globalAlpha = rw > 1 ? 0.6 : 0.5;
       fc.strokeStyle = 'rgba(24,17,34,0.5)';
-      fc.lineWidth = 1;
+      fc.lineWidth = rw > 1 ? 2 : 1;
       fc.strokeRect(-pw / 2, -ph / 2, pw, ph);
       // stage 3: the low sun rims every plot's crest — a warm line on the
       // up-slope edge so the patchwork reads THROUGH the valley mist instead of
       // dissolving into it (the wash was eating the plotwork whole)
       // stage 6: 1.5px/0.5 -> 2px/0.6 — at 390x844 the thinner rim vanished
       // under the fog stack; the heavier rim survives it
-      fc.globalAlpha = 0.6;
+      fc.globalAlpha = rw > 1 ? 0.7 : 0.6;
       fc.strokeStyle = 'rgba(255,186,130,0.55)';
-      fc.lineWidth = 2;
+      fc.lineWidth = rw > 1 ? 3 : 2;
       fc.beginPath(); fc.moveTo(-pw / 2, -ph / 2); fc.lineTo(pw / 2, -ph / 2); fc.stroke();
       fc.restore();
     }
@@ -213,15 +232,30 @@
     // stage 6: the bank widens and darkens (0.62 -> 0.8) and the core drops a
     // step — under the additive sheets the old pair clipped to a white
     // glow-stick; water keeps a dark edge and a sky-cool core instead
-    fc.lineWidth = Math.max(14, H * 0.034);
+    // stage 8: bank/core/sheen scale with spanW (rw) — at 1280x720 the H-scaled
+    // pair was proportionally thin across a 2176px span and the additive sheet
+    // clipped it to a white glow-stick; a dark shoulder inside the bank gives
+    // the water its shaded edge so it reads as a channel cut into land. Phone
+    // clamps rw to 1: the same strokes as stage 6.
+    const rBank = Math.max(14, H * 0.034) * rw;
+    const rCore = Math.max(6, H * 0.014) * rw;
+    fc.lineWidth = rBank;
     fc.strokeStyle = 'rgba(44,32,58,0.8)'; fc.stroke();
-    fc.lineWidth = Math.max(6, H * 0.014);
-    fc.strokeStyle = '#93779a'; fc.stroke();
-    fc.lineWidth = Math.max(2.5, H * 0.006);
+    if (rw > 1) {
+      fc.lineWidth = rCore * 1.5;
+      fc.strokeStyle = 'rgba(30,22,42,0.5)'; fc.stroke();
+    }
+    fc.lineWidth = rCore;
+    // stage 8: the core one step darker on the desktop band — #93779a plus the
+    // additive stack (cool 0.20 + warm 0.24 + dawn pool) clips to white; the
+    // darker mauve survives the lift as sunlit water inside the dark shoulder
+    fc.strokeStyle = rw > 1 ? '#6d5878' : '#93779a'; fc.stroke();
+    fc.lineWidth = Math.max(2.5, H * 0.006) * rw;
     fc.strokeStyle = 'rgba(255,190,140,0.35)'; fc.stroke();
     // trees: clustered blobs along the river and field seams
     const trnd = mulberry32(31337);
-    for (let i = 0; i < 90; i++) {
+    // stage 8: census per area, not per frame — the phone band keeps 90 exactly
+    for (let i = 0; i < Math.round(90 * dens); i++) {
       const tx = trnd() * spanW;
       // stage 6: every third cluster sits in the near band (bottom 34%) — the
       // phone-portrait bottom quarter had only the river for shape; near
@@ -240,7 +274,7 @@
       fc.fill();
     }
     // hedgerow dots (fine texture so fields never read flat)
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < Math.round(900 * dens); i++) {
       const hx = trnd() * spanW, hy = trnd() * fields.height;
       fc.fillStyle = trnd() < 0.5 ? 'rgba(90,70,95,0.20)' : 'rgba(30,22,42,0.25)';
       fc.fillRect(hx, hy, 2 + trnd() * 3, 1 + trnd() * 2);
@@ -249,17 +283,40 @@
     // plot-seam strokes in the bottom 40%. The mist sheets lift the floor to
     // milk; 0.20-alpha texture cannot survive that lift, 0.4+ can
     const srnd = mulberry32(424242);
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < Math.round(520 * dens); i++) {
       const hx = srnd() * spanW, hy = fields.height * (0.6 + srnd() * 0.4);
       fc.fillStyle = srnd() < 0.5 ? 'rgba(58,44,72,0.38)' : 'rgba(20,14,30,0.45)';
       fc.fillRect(hx, hy, 2 + srnd() * 4, 1 + srnd() * 2);
     }
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < Math.round(26 * dens); i++) {
       const hx = srnd() * spanW, hy = fields.height * (0.62 + srnd() * 0.36);
       const hl = 18 + srnd() * 46;
       fc.strokeStyle = 'rgba(24,17,34,0.42)';
       fc.lineWidth = 1;
       fc.beginPath(); fc.moveTo(hx, hy); fc.lineTo(hx + hl, hy + (srnd() - 0.5) * 8); fc.stroke();
+    }
+    // stage 8: darker hedgerow anchors — flat dark clump rows in the near band
+    // (desktop band only; the phone floor already carries stage-6's anchors).
+    // Each is four overlapping arcs, wide and low like a hedge seen from the
+    // air, with an occasional warm crest where the dawn catches it: the dark
+    // anchors the bottom quarter was missing under the milk lift.
+    if (rw > 1) {
+      const arnd = mulberry32(90210);
+      for (let i = 0; i < Math.round(16 * dens); i++) {
+        const ax = arnd() * spanW, ay = fields.height * (0.58 + arnd() * 0.42);
+        const aw = 12 + arnd() * 20, ah = 4 + arnd() * 4;
+        fc.fillStyle = arnd() < 0.5 ? 'rgba(26,19,38,0.62)' : 'rgba(36,27,50,0.55)';
+        for (let k = 0; k < 4; k++) {
+          fc.beginPath();
+          fc.arc(ax + (k - 1.5) * aw * 0.3, ay + (arnd() - 0.5) * 2, ah * (0.7 + arnd() * 0.5), 0, 7);
+          fc.fill();
+        }
+        if (arnd() < 0.4) {
+          fc.strokeStyle = 'rgba(255,186,130,0.30)';
+          fc.lineWidth = 1;
+          fc.beginPath(); fc.moveTo(ax - aw * 0.5, ay - ah * 0.8); fc.lineTo(ax + aw * 0.5, ay - ah * 0.8); fc.stroke();
+        }
+      }
     }
     // barn + silo (a landmark for scale, lower-left of scene)
     const bx = spanW * 0.16, by = fields.height * 0.50;
