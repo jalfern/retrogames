@@ -210,16 +210,26 @@ export function drawGround(ctx, g) {
 function masonry(ctx, x, y, w, h, seed) {
     const course = 15
     for (let r = 0, ry = y + course; ry < y + h - 2; r++, ry += course) {
-        ctx.fillStyle = 'rgba(0,0,0,0.32)'
+        // grooved course: dark shadow line with a lit edge right under it.
+        // Dark-on-dark alone (0.32 black on the near-black facade) vanishes at
+        // scale 1, so every course also carries a faint light stroke — the
+        // bevel pair is what reads as stone at 1:1 (ART.md §3, texture not flat).
+        ctx.fillStyle = 'rgba(0,0,0,0.30)'
         ctx.fillRect(x, ry, w, 1)
+        ctx.fillStyle = 'rgba(255,255,255,0.09)'
+        ctx.fillRect(x, ry + 1, w, 1)
         let jx = x + ((Math.sin(r * 12.9898 + seed * 0.37) * 43758.5453) % 1 + 1) * 14
         while (jx < x + w - 4) {
+            ctx.fillStyle = 'rgba(0,0,0,0.26)'
             ctx.fillRect(jx, ry, 1, course)
+            ctx.fillStyle = 'rgba(255,255,255,0.06)'
+            ctx.fillRect(jx + 1, ry, 1, course)
             const hsh = Math.sin(r * 78.233 + jx * 0.61 + seed * 0.11) * 43758.5453
             jx += 26 + Math.abs(hsh % 1) * 16
             if (hsh % 1 > 0.45) {
-                ctx.fillStyle = 'rgba(255,255,255,0.05)'
-                ctx.fillRect(jx - 13, ry - course + 3, 11, 4)
+                // lit-stone catchlight, lifted from 0.05 (invisible) to read
+                ctx.fillStyle = 'rgba(255,255,255,0.12)'
+                ctx.fillRect(jx - 13, ry - course + 3, 9, 3)
             }
         }
     }
