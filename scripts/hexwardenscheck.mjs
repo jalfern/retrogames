@@ -11,6 +11,8 @@
 // wounded veto, fall back, general anchor, clock yield, duty gates, ford floor)
 // · rung 7 (grudge: per-unit memory — record at all four death points, fog
 // gate, the target-choice flip, the floor respected, hash ride)
+// · rung 8 (grudge deepens and cools — the {n, t} stamp, accumulation, the
+// cap, the linear fade, the stack-flip and fade-revert decision A/Bs)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -25,7 +27,7 @@ import {
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
-    ownFreight, freightIntruder, screensFreight, bloodZones,
+    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -1200,7 +1202,8 @@ const strikeReach = (gs, u, c, rr) => {
         // wounded on both sides preserve themselves. Measured on this batch:
         // the squad wins 6/40 without the law, 9/40 with it (x10 batch:
         // 14 → 24). The rung-7 grudge reorders target choice and moved
-        // this batch to 8/40 — the pin sits exactly on its bound; either
+        // this batch to 8/40 — rung 8's deepening-and-cooling re-measured
+        // the same 8/40. The pin sits exactly on its bound; either
         // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
         let wins = 0, stalls = 0, games = 0
@@ -1238,7 +1241,7 @@ const strikeReach = (gs, u, c, rr) => {
         r.skip('grudge record (player kill)', 'the strike did not land — scene drifted')
     } else {
         r.check('grudge: a player kill remembers the killer',
-            gs.grudge[1].get(0) === 1 && gs.grudge[0].size === 0,
+            gs.grudge[1].get(0)?.n === 1 && gs.grudge[1].get(0)?.t === gs.turn && gs.grudge[0].size === 0,
             `grudge1 ${JSON.stringify([...gs.grudge[1]])}`)
     }
 
@@ -1252,7 +1255,7 @@ const strikeReach = (gs, u, c, rr) => {
     const res2 = attack(gs2, 0, 1)
     r.check('grudge: a counter-kill remembers the defender',
         !!res2 && res2.killed === false && !at(gs2, 0).alive &&
-        gs2.grudge[0].get(1) === 1 && gs2.grudge[1].size === 0,
+        gs2.grudge[0].get(1)?.n === 1 && gs2.grudge[0].get(1)?.t === gs2.turn && gs2.grudge[1].size === 0,
         `counter ${res2 && res2.counter}, grudge0 ${JSON.stringify([...gs2.grudge[0]])}`)
 
     // RECORD 3 — the CPU kill: the brute finishes the hp-1 fighter; side
@@ -1264,7 +1267,7 @@ const strikeReach = (gs, u, c, rr) => {
     ])
     cpuActUnit(gs3, at(gs3, 0))
     r.check('grudge: a CPU kill remembers the CPU killer',
-        !at(gs3, 1).alive && gs3.grudge[0].get(0) === 1 && gs3.grudge[1].size === 0,
+        !at(gs3, 1).alive && gs3.grudge[0].get(0)?.n === 1 && gs3.grudge[0].get(0)?.t === gs3.turn && gs3.grudge[1].size === 0,
         `grudge0 ${JSON.stringify([...gs3.grudge[0]])}`)
 
     // RECORD 4 — the CPU's counter-kill, pinned at the stamp itself: the
@@ -1279,7 +1282,7 @@ const strikeReach = (gs, u, c, rr) => {
     ])
     cpuStrike(gs4, at(gs4, 0), at(gs4, 1))
     r.check('grudge: a CPU counter-kill remembers the player defender',
-        !at(gs4, 0).alive && gs4.grudge[1].get(1) === 1 && gs4.grudge[0].size === 0,
+        !at(gs4, 0).alive && gs4.grudge[1].get(1)?.n === 1 && gs4.grudge[1].get(1)?.t === gs4.turn && gs4.grudge[0].size === 0,
         `grudge1 ${JSON.stringify([...gs4.grudge[1]])}`)
 
     // FOG — the grudge starves like the blood: the skirmisher kills the
@@ -1319,7 +1322,7 @@ const strikeReach = (gs, u, c, rr) => {
             { side: 0, cls: 'vigil', c: 7, r: 6 },
             { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
         ])
-        if (stamped) g.grudge[1].set(2, 1)
+        if (stamped) g.grudge[1].set(2, { n: 1, t: g.turn })
         return g
     }
     const gsA = abScene(false)
@@ -1338,22 +1341,109 @@ const strikeReach = (gs, u, c, rr) => {
     // is not the kill, so the hold-fire floor refuses — grudge on the
     // warden or not, no strike happens. Melee both ways: the lancer (rng
     // [1,1]) cannot kite to a counter-0 tile the way a skirmisher could.
+    // Rung 8 stamps the grudge DEEP (n: 5 — past the cap): the stack cannot
+    // resurrect a refused trade either; the floor is a gate before scoring.
     const gs6 = scene([
         { side: 1, cls: 'lancer', c: 6, r: 6, hp: 2 },
         { side: 0, cls: 'warden', c: 7, r: 6 },
         { side: 0, cls: 'cart', c: 0, r: 0 },
     ])
-    gs6.grudge[1].set(1, 1)
+    gs6.grudge[1].set(1, { n: 5, t: 1 })
     cpuActUnit(gs6, at(gs6, 0))
     r.check('grudge: never rescues a floor-refused trade',
-        attacksIn(gs6).length === 0 && gs6.grudge[1].get(1) === 1,
+        attacksIn(gs6).length === 0 && gs6.grudge[1].get(1)?.n === 5,
         `attacks ${attacksIn(gs6).length}`)
 
-    // HASH — the grudge rides the state hash like the blood.
+    // HASH — the grudge rides the state hash like the blood: the stack count
+    // AND the last-stamp turn both ride (rung 8).
     const gsh = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
     const h1 = stateHash(gsh)
-    gsh.grudge[0].set(3, 2)
+    gsh.grudge[0].set(3, { n: 2, t: 1 })
     r.check('grudge rides the state hash', stateHash(gsh) !== h1)
+    const h2 = stateHash(gsh)
+    gsh.grudge[0].set(3, { n: 2, t: 2 })
+    r.check('grudge: the last-stamp turn rides the hash too', stateHash(gsh) !== h2)
+}
+
+// ------------------------------------------- rung 8: deepen and cool ----
+{
+    // ACCUMULATION — the same blade falls twice: the stamp counts (n: 1 → 2)
+    // and the turn refires (t tracks the LAST witnessed death). The warden
+    // kills the hp-1 fighter on turn 1, the hp-1 vigil on turn 3.
+    const n0 = neighbors(6, 6).find((p) => !(p.c === 7 && p.r === 6))
+    const gsa = scene([
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 7, r: 6, hp: 1 },
+        { side: 1, cls: 'vigil', c: n0.c, r: n0.r, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ], { phase: 'player' })
+    const ra = attack(gsa, 0, 1)
+    gsa.turn = 3
+    const rb = attack(gsa, 0, 2)
+    r.check('rung 8: the memory deepens — two kills by one blade stack to n:2, t refreshes',
+        !!ra && ra.killed && !!rb && rb.killed &&
+        gsa.grudge[1].get(0)?.n === 2 && gsa.grudge[1].get(0)?.t === 3,
+        `grudge1 ${JSON.stringify([...gsa.grudge[1]])}`)
+
+    // WEIGHT — the exported law directly: rung 7's flat for the first death,
+    // the stack per further death, the cap, the linear fade, the zero.
+    const gw = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }], { turn: 10 })
+    gw.grudge[0].set(7, { n: 1, t: 10 })    // fresh, one death  → 10 (rung 7's flat, kept)
+    gw.grudge[0].set(8, { n: 2, t: 10 })    // fresh, two deaths → 14
+    gw.grudge[0].set(9, { n: 3, t: 10 })    // fresh, three      → 18 (cap weight)
+    gw.grudge[0].set(10, { n: 9, t: 10 })   // deep past the cap → 18 (cap holds)
+    gw.grudge[0].set(11, { n: 1, t: 7 })    // age 3 of 6        → 5 (half-cooled)
+    gw.grudge[0].set(12, { n: 2, t: 5 })    // age 5 of 6        → 14/6 (near-cooled)
+    gw.grudge[0].set(13, { n: 3, t: 4 })    // age 6 ≥ FADE      → 0 (cold)
+    r.check('rung 8: the weight stacks and cools — 10 / 14 / 18 / cap / half / near / zero',
+        grudgeWeight(gw, 0, 7) === 10 && grudgeWeight(gw, 0, 8) === 14 &&
+        grudgeWeight(gw, 0, 9) === 18 && grudgeWeight(gw, 0, 10) === 18 &&
+        grudgeWeight(gw, 0, 11) === 5 &&
+        Math.abs(grudgeWeight(gw, 0, 12) - 14 / 6) < 1e-9 &&
+        grudgeWeight(gw, 0, 13) === 0 && grudgeWeight(gw, 0, 99) === 0,
+        `w ${grudgeWeight(gw, 0, 7)},${grudgeWeight(gw, 0, 8)},${grudgeWeight(gw, 0, 9)},${grudgeWeight(gw, 0, 10)},${grudgeWeight(gw, 0, 11)},${grudgeWeight(gw, 0, 12)},${grudgeWeight(gw, 0, 13)}`)
+
+    // DECISION A/B — the stack alone flips the choice. The brute weighs the
+    // same two trades as the rung-7 A/B (vigil 59 base, fighter 53): with
+    // BOTH grudged one death each the juicier base target holds (69 vs 63 —
+    // equal memory, duty decides); deepen the fighter's memory to three and
+    // the stack alone flips it (69 vs 71). The n's are the only difference.
+    const stackScene = (vn, fn) => {
+        const g = scene([
+            { side: 1, cls: 'brute', c: 6, r: 6 },
+            { side: 0, cls: 'vigil', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+        ])
+        if (vn) g.grudge[1].set(1, { n: vn, t: g.turn })
+        if (fn) g.grudge[1].set(2, { n: fn, t: g.turn })
+        return g
+    }
+    const gsE = stackScene(1, 1)
+    cpuActUnit(gsE, at(gsE, 0))
+    const gsF = stackScene(1, 3)
+    cpuActUnit(gsF, at(gsF, 0))
+    const defE = attacksIn(gsE).map((e) => e.def)
+    const defF = attacksIn(gsF).map((e) => e.def)
+    r.check('rung 8 A/B: equal grudges keep the juicier base target',
+        defE.length === 1 && defE[0] === 1, `struck ${JSON.stringify(defE)}`)
+    r.check('rung 8 A/B: the deeper grudge alone flips the target choice',
+        defF.length === 1 && defF[0] === 2, `struck ${JSON.stringify(defF)}`)
+
+    // DECISION A/B — the fade reverts the flip. The rung-7 scene with the
+    // fighter stamped ONE death: fresh (t = turn) the +10 flips the choice to
+    // the fighter (the rung-7 pin above); aged past GRUDGE_FADE turns the
+    // memory is cold, the weight is zero, and the base order returns. The
+    // stamp's n is identical — only its age differs.
+    const gsG = scene([
+        { side: 1, cls: 'brute', c: 6, r: 6 },
+        { side: 0, cls: 'vigil', c: 7, r: 6 },
+        { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+    ], { turn: 8 })
+    gsG.grudge[1].set(2, { n: 1, t: 2 })   // stamped turn 2, now turn 8 — age 6 = FADE
+    cpuActUnit(gsG, at(gsG, 0))
+    const defG = attacksIn(gsG).map((e) => e.def)
+    r.check('rung 8 A/B: the cooled grudge reverts to the base choice',
+        defG.length === 1 && defG[0] === 1, `struck ${JSON.stringify(defG)}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------

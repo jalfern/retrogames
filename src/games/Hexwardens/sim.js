@@ -241,7 +241,7 @@ export function makeGame(seed) {
         vis: [new Set(), new Set()],
         lastSeen: [{}, {}],           // side → { unitId: {c,r,turn} } — memory of the enemy
         blood: [new Map(), new Map()], // side → Map(tileKey → deaths) — memory of where OURS fell
-        grudge: [new Map(), new Map()], // side → Map(killerUid → deaths) — memory of WHO killed OURS
+        grudge: [new Map(), new Map()], // side → Map(killerUid → {n, t}) — memory of WHO killed OURS, how deep, how fresh (rung 8)
         sel: null,                    // { id, moved } | null
         cursor: { c: pDep[0].c, r: pDep[0].r },
         prev: { left: false, right: false, up: false, down: false, a: false, b: false },
@@ -507,7 +507,10 @@ const WOUND_N = 1, WOUND_D = 3   // wounded ⇔ hp·WOUND_D ≤ maxHp·WOUND_N (
 const FLEE_D = 6                 // score weight per tile of distance from the threat
 const FLEE_W = 10                // score weight of a fall-back tile's threat (the general's own)
 const HEAL_W = 8                 // score weight of grove ground — groves heal at turn start
-const GRUDGE_W = 10              // score weight of striking the killer of a comrade (grudge)
+const GRUDGE_W = 10              // grudge weight of the FIRST remembered death (rung 7's flat — kept)
+const GRUDGE_STEP = 4            // extra weight per further remembered death, up to the cap (rung 8)
+const GRUDGE_CAP = 3             // stack ceiling: max 10+4·2 = +18 — under bodyguard 20 / general 25 / kill 80
+const GRUDGE_FADE = 6            // turns until the memory fully cools; a re-stamp re-ignites it (rung 8)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -597,18 +600,40 @@ function markBlood(gs, dead, c, r) {
 // ------------------------------------------------------ grudge memory ------
 // Rung 7 (#6167): the side that bled remembers WHO did it. Alongside every
 // blood stamp, a witnessed death writes the killer's uid onto the dying
-// side's grudge map; strikeScore adds a flat GRUDGE_W to any trade against
-// a remembered killer. The weight is deliberately small — under the kill
+// side's grudge map; strikeScore adds a bonus to any trade against a
+// remembered killer. The weight is deliberately small — under the kill
 // (+80), the general (+25) and the bodyguard (+20) — so it only reorders
 // trades the floor already allowed: it never rescues a hold-fire refusal,
 // never overrides the rung-6 wounded veto, and puts duty above vengeance.
 // Fog honesty lives in the stamp, as with blood: a unit killed by an
 // unseen bow leaves no grudge — the fog starves the memory the same way.
+//
+// Rung 8: the memory DEEPENS and COOLS. The stamp is {n, t} — n remembered
+// deaths, t the turn of the LAST one. The weight stacks with the deaths
+// (GRUDGE_W + GRUDGE_STEP per death past the first, capped at GRUDGE_CAP so
+// it never reaches a duty term) and fades linearly over GRUDGE_FADE turns
+// since the last stamp: grief cools in about one battle's time, and a
+// killer who keeps killing stays hot (every stamp refreshes t).
 function markGrudge(gs, dead, killer) {
     if (!killer || !killer.alive) return
     if (!visibleTo(gs, dead.side, killer.c, killer.r)) return   // fog: only seen killers are grudged
     const m = gs.grudge[dead.side]
-    m.set(killer.id, (m.get(killer.id) ?? 0) + 1)
+    const e = m.get(killer.id)
+    m.set(killer.id, { n: (e?.n ?? 0) + 1, t: gs.turn })
+}
+
+// The grudge's current score weight for `side` striking `uid`: rung 7's flat
+// GRUDGE_W for one remembered death, stacked by GRUDGE_STEP per further
+// death up to GRUDGE_CAP, faded linearly to zero over GRUDGE_FADE turns
+// since the last stamp (age 0 → full, age ≥ FADE → nothing). Pure, no rng —
+// exported: hexwardenscheck pins it directly.
+export function grudgeWeight(gs, side, uid) {
+    const e = gs.grudge[side].get(uid)
+    if (!e) return 0
+    const age = Math.max(0, gs.turn - e.t)
+    if (age >= GRUDGE_FADE) return 0
+    const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
+    return w * (1 - age / GRUDGE_FADE)
 }
 
 // The worst damage `u` would take standing on each landable tile, from the
@@ -676,9 +701,10 @@ function strikeScore(gs, u, k, f, guard, anchored) {
     s += (f.maxHp - f.hp) * 3
     s -= counter * COUNTER_W
     if (f === guard) s += 20
-    // Grudge (rung 7): the killer of a comrade is preferred — a flat bonus
-    // that reorders only the trades the floor above already allowed.
-    if ((gs.grudge[u.side].get(f.id) ?? 0) >= 1) s += GRUDGE_W
+    // Grudge (rung 7→8): the killer of a comrade is preferred — the memory
+    // stacks with how many fell to that blade and cools with the turns since
+    // (grudgeWeight). It reorders only the trades the floor above allowed.
+    s += grudgeWeight(gs, u.side, f.id)
     return { s, dmg, counter, killed: f.hp <= dmg }
 }
 
@@ -1056,9 +1082,10 @@ export function stateHash(gs) {
         put(u.id); put(u.side); put(u.c); put(u.r); put(u.hp); put(u.alive ? 1 : 0); put(u.acted ? 1 : 0)
     }
     // blood memory rides the hash (rung 5): Map iteration is insertion order,
-    // so the same action sequence hashes the same. Grudge (rung 7) rides it too.
+    // so the same action sequence hashes the same. Grudge (rung 7) rides it
+    // too — and rung 8's stack count and last-stamp turn both ride it.
     for (const m of gs.blood) for (const [k, n] of m) { put(k); put(n) }
-    for (const m of gs.grudge) for (const [id, n] of m) { put(id); put(n) }
+    for (const m of gs.grudge) for (const [id, e] of m) { put(id); put(e.n); put(e.t) }
     for (let s = 0; s < 2; s++) {
         let sum = 0
         for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]
