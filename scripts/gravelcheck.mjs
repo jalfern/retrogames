@@ -1019,6 +1019,36 @@ if (!process.env.GY_SKIP_BROWSER) {
         ok('batch end spits an output plume sized to the batch', shaker.plumes >= 1, `plumes=${shaker.plumes}`)
         ok('jam puts smoke on the stack', shaker.smoke === 1)
 
+        // ---- #6308 art & fidelity: contact shadows and light pools reach the pixels ----
+        // Fresh start, no motion: moveCd 0 => no dust puffs, shake 0 => no jitter.
+        // Four same-parity dirt rects: the haul-lane light pool vs an open lane
+        // control, and the plant contact pool vs a bare-dirt bed on the same row.
+        const contact = await page.evaluate(async () => {
+            window.__gyTest.start(42, 1, false)
+            for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r))
+            const g = document.querySelector('canvas').getContext('2d')
+            const mean = (x, y, w, h) => {
+                const d = g.getImageData(x, y, w, h).data
+                let s = 0
+                for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
+                return s / (d.length / 4)
+            }
+            return {
+                pool: mean(228, 208, 24, 24),  // inside the haul-lane rake light pool
+                lane: mean(164, 208, 24, 24), // same dirt parity, outside every pool
+                seat: mean(244, 134, 8, 4),   // plant contact pool, transparent leg-gap column
+                bed: mean(164, 134, 8, 4),    // bare dirt, same row as the seat
+            }
+        })
+        const poolDelta = contact.pool - contact.lane
+        const seatDelta = contact.bed - contact.seat
+        // Margins: measured run shows pool lift ~+5 and seat darkening ~-22 against
+        // tile-variant noise ~±1.5. Fail messages carry every number for diagnosis.
+        ok('light pools lift the ground they land on (#6308)', poolDelta > 2.0,
+            `pool-lane delta ${poolDelta.toFixed(1)}: ${JSON.stringify(contact)}`)
+        ok('plant contact pool darkens its footprint (#6308)', seatDelta > 6.0,
+            `bed-seat delta ${seatDelta.toFixed(1)}: ${JSON.stringify(contact)}`)
+
         // ---------- #1759: the delivery pin, live in the browser ----------
         console.log('— #1759: the delivery pin (browser) —')
         const pinCycle = await page.evaluate(() => {
