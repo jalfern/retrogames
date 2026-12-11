@@ -212,6 +212,43 @@ console.log('— #6349: the yard charges for waste (bay overflow costs grade-rat
         r4.wasted >= 1 && r4.score < QUOTA, `wasted=${r4.wasted} score=${r4.score}`)
 }
 
+console.log('— #6358: the waste ledger is tracked and surfaced —')
+{
+    // Mutant: delete the `gs.spillPaid += cost` line in stepPlant and the
+    // tracked-charge pins go red; restore = green.
+    const spillRun = (score) => {
+        const g = createGame(5, 1)
+        g.score = score
+        g.bays.coarse = BAY_CAP; g.bays.fines = BAY_CAP
+        g.plant.gate = 'medium'; g.plant.hopper = 4
+        tap(g, 2, { a: true })
+        step(g, [{}, {}, {}], 120 + 60 + 2)
+        return g
+    }
+    // medium gate, batch 4 -> 2 coarse + 2 fines; both bays full -> 2*30 + 2*22 = 104
+    const g1 = spillRun(200)
+    ok('the charge is tracked as it comes off the score (200 -> 96, paid 104)',
+        g1.spillPaid === 2 * RATE.coarse + 2 * RATE.fines && g1.score === 200 - g1.spillPaid,
+        `paid=${g1.spillPaid} score=${g1.score}`)
+    const g2low = spillRun(50)
+    ok('the floor-at-0 rule still tracks the full charge (paid 104, score 0)',
+        g2low.spillPaid === 2 * RATE.coarse + 2 * RATE.fines && g2low.score === 0,
+        `paid=${g2low.spillPaid} score=${g2low.score}`)
+    // a clean batch pays nothing and reports nothing
+    const g3 = createGame(5, 1)
+    g3.score = 100
+    g3.plant.gate = 'medium'; g3.plant.hopper = 4
+    tap(g3, 2, { a: true })
+    step(g3, [{}, {}, {}], 120 + 60 + 2)
+    ok('a batch that fits pays nothing (paid 0, wasted 0)', g3.spillPaid === 0 && g3.wasted === 0,
+        `paid=${g3.spillPaid} wasted=${g3.wasted}`)
+    // the ledger the HUD reads (the #6358 HUD line): simState carries it through
+    const st = simState(g1)
+    ok('simState carries the waste + charge ledger (the HUD reads it)',
+        st.wasted === g1.wasted && st.spillPaid === g1.spillPaid,
+        `wasted=${st.wasted} paid=${st.spillPaid}`)
+}
+
 console.log('— truck: load / no-mix / tip / refuse —')
 {
     const gs = createGame(1, 1)

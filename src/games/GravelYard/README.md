@@ -45,6 +45,12 @@ cols 0/15
   units at grade rates — coarse 30C/u, fines 22C/u, floored at 0 like lapse
   (#6349: the rule below was law before it was code) — and lapsed orders cost
   20C. Credit only, never strikes.
+- **The waste ledger (#6358)**: the #6349 charge is no longer silent. The HUD
+  carries `WASTE n / PAID nC` in the pocket right of the logo (clear of the
+  #1637 WATCH pill, which owns the bar's right edge — a canvas-side readout
+  under it would be unreadable), and the shift-over receipt names what the yard
+  dumped and what it cost beside the foreman line. Waste remains bookkeeping —
+  never a strike, never an economy term of its own; the charge is the economy.
 - **The yard speaks (#6323)**: every silent deny in the work chain now radios
   its blocker in the yard's own words — the same vocabulary `submitVoice`
   already refuses a shouted command with. The plant seat says JAM FIRST — JOG
