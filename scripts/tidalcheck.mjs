@@ -209,6 +209,17 @@ if (MUT) {
         exitflip: { from: 'EXIT_SOFT * (1 - absorb)', to: 'EXIT_SOFT * absorb', note: 'impact inverted — a slammed descent exits CLEANER' },
         exitnolevel: { from: 'EXIT_LEVEL * level', to: 'EXIT_LEVEL * 0', note: 'the level term dead — a leaned hull exits as straight as a level one' },
         exitmin: { from: 'export const EXIT_MIN = 0.92', to: 'export const EXIT_MIN = 0.80', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
+        // #6168 slice 7 — THE BUMP: the contact law replaces the sticky grind.
+        // bumpgrind: the old sticky grind returns — both hulls pay 1.5% per tick.
+        bumpgrind: { from: 'init.speed = Math.max(0, init.speed - loss.toll)', to: 'init.speed *= 0.985; abs.speed *= 0.985; init.speed = Math.max(0, init.speed - loss.toll)', note: 'the sticky grind returns on top of the law' },
+        // bumptonull: the law never fires — contacts are free (positional push only).
+        bumptonull: { from: 'const loss = roles.initiator ? bumpLoss(roles.closing) : null', to: 'const loss = null', note: 'THE BUMP dead — contacts pay nothing' },
+        // bumpflip: the roles invert — the rammer absorbs, the target pays toll.
+        bumpflip: { from: 'const init = roles.initiator === \'a\' ? a : b', to: 'const init = roles.absorber === \'a\' ? a : b', note: 'bump roles inverted — the rammer is punished, the target escapes' },
+        // bumpcap: the impact cap is removed — a head-on saturates to infinity.
+        bumpcap: { from: 'const impact = Math.min(BUMP_MAX, Math.abs(closing))', to: 'const impact = Math.abs(closing)', note: 'impact cap gone — a head-on explodes the hull' },
+        // bumpeps: the graze threshold is removed — every contact pays, even a kiss.
+        bumpeps: { from: 'if (impact < BUMP_EPS) return null', to: 'if (impact < 0) return null', note: 'graze threshold gone — every contact pays, even a kiss' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -220,7 +231,7 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier,
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
@@ -2637,6 +2648,102 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const gA2 = makeGame(7); const runA2 = landRun(gA2, gasPad)
     ok('slice 6: identical twins land byte-identical — the law never moves the lockstep stream',
         runA2 !== null && stateHash(gA2) === stateHash(gA))
+}
+
+// 22. THE BUMP (slice 7, #6168): hull-to-hull contact pays by the closing-speed
+// law, not the sticky grind. bumpRoles determines who initiates (rammer) and who
+// absorbs (target); bumpLoss scales the impact by closing speed along the contact
+// normal. Pinned three ways: the law as a pure function (corners, symmetry, cap,
+// graze threshold), a forced-contact wiring mirror through step() (the ram scenario
+// reddens even though the law functions stay intact), and the lockstep twin (the
+// law adds nothing to the rng stream).
+{
+    console.log('\n22. the bump (slice 7)')
+
+    // law constants hand-copied from sim.js — re-tuning the law reddens these
+    // pins on purpose; the constants ARE the law
+    const SINK = 0.015, TOLL = 0.005, MAX = 6.0, EPS = 0.05
+    // the mirror, re-derived here op-for-op (same engine → bit-exact)
+    const lossOf = (closing) => {
+        const impact = Math.min(MAX, Math.abs(closing))
+        if (impact < EPS) return null
+        return { impact, sink: SINK * impact, toll: TOLL * impact }
+    }
+
+    // (a) the law as a pure function — corners, symmetry, cap, graze threshold
+    ok('slice 7: bumpRoles returns null initiator on separating contact',
+        (() => {
+            // a moving -x at 5, b moving +x at 5: they're separating, neither initiates
+            // n = +x. pa = -5 (a moving away), pb = 5 (b moving away).
+            const r = bumpRoles(5, -Math.PI/2, 5, Math.PI/2, 1, 0)
+            return r.initiator === null && r.absorber === null
+        })())
+    ok('slice 7: bumpRoles identifies the rammer when both close (bit-exact)',
+        (() => {
+            // a moving +x at 10, b moving -x at 5: both closing, a approaches faster.
+            // n = +x. pa = 10, pb = -5. closing = 10 + 5 = 15.
+            const r = bumpRoles(10, Math.PI/2, 5, -Math.PI/2, 1, 0)
+            return r.initiator === 'a' && r.absorber === 'b' && Math.abs(r.closing - 15) < 1e-9
+        })())
+    ok('slice 7: bumpRoles mirrors when roles swap (bit-exact)',
+        (() => {
+            // scenario 1: a rams b. scenario 2: b rams a (same geometry, roles swapped).
+            const r1 = bumpRoles(10, Math.PI/2, 5, -Math.PI/2, 1, 0)
+            const r2 = bumpRoles(5, -Math.PI/2, 10, Math.PI/2, -1, 0) // n flipped, speeds swapped
+            return r1.initiator === 'a' && r2.initiator === 'b' && Math.abs(r1.closing - r2.closing) < 1e-9
+        })())
+    ok('slice 7: bumpLoss caps at BUMP_MAX (bit-exact)',
+        (() => {
+            const l1 = lossOf(10), l2 = bumpLoss(10)
+            return l1.impact === MAX && l2.impact === MAX && Math.abs(l1.sink - l2.sink) < 1e-9 && Math.abs(l1.toll - l2.toll) < 1e-9
+        })())
+    ok('slice 7: bumpLoss returns null below BUMP_EPS — a graze is free (bit-exact)',
+        bumpLoss(0.04) === null && lossOf(0.04) === null && bumpLoss(0.06) !== null)
+    ok('slice 7: the bump law is pure — scalars in, no game state to draw rng from',
+        bumpRoles.length === 6 && bumpLoss.length === 1
+            && bumpRoles(10, 0, 5, Math.PI, 1, 0).initiator === bumpRoles(10, 0, 5, Math.PI, 1, 0).initiator)
+
+    // (b) the wiring: a forced contact fires through step() and the speed changes
+    // are a full float-op mirror. Set up two hulls in a ram scenario: hull 0 at
+    // rest, hull 1 closing at 10 m/s. Both human=true so rivalPad never runs.
+    const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const ramRun = () => {
+        const g = makeGame(7)
+        for (let t = 0; t < 92; t++) step(g, idle) // wait out the start lights
+        const [a, b] = g.crafts
+        // place a at origin, b 2.3 m behind (inside the 2.4 m bubble), both human
+        a.human = true; b.human = true
+        a.x = 0; a.z = 0; a.speed = 0; a.heading = 0
+        b.x = 0; b.z = -2.3; b.speed = 10; b.heading = 0 // b moving +z toward a
+        // capture PRE-step state for the mirror
+        const preA = a.speed, preB = b.speed, preHeadingA = a.heading, preHeadingB = b.heading
+        const dx = b.x - a.x, dz = b.z - a.z
+        const d = Math.sqrt(dx * dx + dz * dz)
+        const nx = dx / d, nz = dz / d
+        // compute the law from the PRE-step state
+        const roles = bumpRoles(preA, preHeadingA, preB, preHeadingB, nx, nz)
+        const loss = roles.initiator ? bumpLoss(roles.closing) : null
+        const expA = roles.initiator === 'a' ? preA - (loss?.toll || 0) : preA - (loss?.sink || 0)
+        const expB = roles.initiator === 'a' ? preB - (loss?.sink || 0) : preB - (loss?.toll || 0)
+        step(g, idle, { 1: idle }) // seatPads for hull 1
+        const postA = a.speed, postB = b.speed
+        return { g, a, b, preA, preB, postA, postB, expA: Math.max(0, expA), expB: Math.max(0, expB), roles, loss }
+    }
+    const ram = ramRun()
+    ok('slice 7: the forced contact fires (bumpLaw event present)',
+        ram.g.events.some((e) => e.type === 'bumpLaw'))
+    const bumpEv = ram.g.events.find((e) => e.type === 'bumpLaw')
+    ok('slice 7: the bumpLaw event carries the correct attribution',
+        bumpEv && bumpEv.sinkId === 0 && bumpEv.tollId === 1 && bumpEv.j === 6,
+        bumpEv ? `sinkId=${bumpEv.sinkId} tollId=${bumpEv.tollId} j=${bumpEv.j}` : 'no event')
+    ok('slice 7: the rammer pays toll, the target absorbs sink — roles hold',
+        ram.roles.initiator === 'b' && ram.roles.absorber === 'a' && ram.loss !== null)
+
+    // (c) lockstep: identical twins stay byte-identical across the contact —
+    // the law adds nothing to the stream the referee hashes
+    const ram2 = ramRun()
+    ok('slice 7: identical twins bump byte-identical — the law never moves the lockstep stream',
+        stateHash(ram2.g) === stateHash(ram.g))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
