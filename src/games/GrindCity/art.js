@@ -8,7 +8,7 @@ import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — t
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
 import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module
-import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips
+import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source)
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -426,41 +426,43 @@ export function buildRipples(scene) {
 // axis, so the strip floats 4 mm above the steel and never clips it (painted
 // == ridden, the #638 lesson on the steel). The arc frame is world-up
 // projected perpendicular to the rail axis, so the SLOPED rails (drop-in)
-// carry their polish on the side the board actually rides. RGBA vertex colors
-// with the alpha channel IS the polish — the recipe the retired slice-170
-// wear layer rode: unlit
-// MeshBasicMaterial, transparent, no depth write, polygon-offset, DoubleSide.
-// The rail cylinders stay byte-identical; the strip only exists where this
-// run has ground it (alpha 0 = invisible steel).
+// carry their polish on the side the board actually rides — and that same
+// outward radial is the strip's NORMAL (polishRadial, single-sourced: offset
+// and normal ride one vector). RGBA vertex colors with the alpha channel IS
+// the polish. #3941 slice 200 — THE STEEL WEARS THE SKY: the strip is no
+// longer the park's last UNLIT decal. It rides slice 196's sky IBL as a lit
+// MIRROR — MeshStandardMaterial at POLISH_ROUGHNESS / POLISH_METALNESS,
+// smoother and brighter than the rail's own brushed 0.32 / 0.85 — so a ground
+// rail reflects the dusk sky instead of carrying a flat white sticker. The
+// rail cylinders stay byte-identical; the strip only exists where this run has
+// ground it (alpha 0 = invisible steel).
 const POLISH_ARC = [-32, -16, 0, 16, 32].map((d) => (d * Math.PI) / 180)   // cross-section angles from the top
-const POLISH_RGB = [0.92, 0.95, 1.0]   // polished steel: a bright cool white over the 0xb8bec6 base
+const POLISH_RGB = [0.92, 0.95, 1.0]   // the metal's albedo: a bright cool white that tints the sky the mirror reflects
 
 export function buildPolishLayers(scene) {
     const layers = RAILS.map((r, ri) => {
         const R = polishRings(r)
         const W = POLISH_ARC.length
-        // the axis frame: a = unit axis, p = world-up projected perpendicular
-        // to it (the board's own "up" on a slope), q = a × p
-        const ax = r.bx - r.ax, ay = r.by - r.ay, az = r.bz - r.az
-        const L3 = Math.hypot(ax, ay, az) || 1
-        const ux = ax / L3, uy = ay / L3, uz = az / L3
-        let px = -ux * uy, py = 1 - uy * uy, pz = -uz * uy
-        const pl = Math.hypot(px, py, pz) || 1
-        px /= pl; py /= pl; pz /= pl
-        const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px
+        const ax = r.bx - r.ax, ay = r.by - r.ay, az = r.bz - r.az   // the axis the strip runs along
         const pos = new Float32Array(R * W * 3)
+        const nor = new Float32Array(R * W * 3)   // slice 200 — the lit strip's outward normals
         const col = new Float32Array(R * W * 4)
         const idx = []
         let p3 = 0
+        const rad = RAIL_R + POLISH_LIFT
         for (let k = 0; k < R; k++) {
             const t = k / (R - 1)
             const cx = r.ax + ax * t, cy = r.ay + ay * t, cz = r.az + az * t
             for (const phi of POLISH_ARC) {
-                const c = Math.cos(phi), s = Math.sin(phi)
-                const rad = RAIL_R + POLISH_LIFT
-                pos[p3] = cx + rad * (c * px + s * qx)
-                pos[p3 + 1] = cy + rad * (c * py + s * qy)
-                pos[p3 + 2] = cz + rad * (c * pz + s * qz)
+                // slice 200 — polishRadial is the strip's OWN outward radial, the
+                // SINGLE source for both the offset and the normal: the position
+                // rides rad·rd, the normal rides rd, so the two can never diverge
+                // and the lit mirror's normal is honest by construction.
+                const rd = polishRadial(r, phi)
+                pos[p3] = cx + rad * rd[0]
+                pos[p3 + 1] = cy + rad * rd[1]
+                pos[p3 + 2] = cz + rad * rd[2]
+                nor[p3] = rd[0]; nor[p3 + 1] = rd[1]; nor[p3 + 2] = rd[2]
                 col[p3] = POLISH_RGB[0]; col[p3 + 1] = POLISH_RGB[1]; col[p3 + 2] = POLISH_RGB[2]
                 p3 += 3
             }
@@ -473,9 +475,12 @@ export function buildPolishLayers(scene) {
         }
         const geo = new THREE.BufferGeometry()
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))   // slice 200 — the mirror needs normals to shade
         geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
         geo.setIndex(idx)
-        const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
+        // slice 200 — THE STEEL WEARS THE SKY: the lit mirror finish (single-
+        // sourced from the law module), riding scene.environment like the water.
+        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geo, mat)
         mesh.renderOrder = 2
         scene.add(mesh)
