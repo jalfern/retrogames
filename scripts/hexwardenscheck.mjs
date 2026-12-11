@@ -7,6 +7,7 @@
 // escort) · CPU brain (slice 1: strike/perch/memory; slice 2: threat map,
 // threat-avoid movement, wounded preference, hold-fire floor, bodyguard
 // intercept, general retreat) · rung 4 (freight doctrine: haul, screen) ·
+// rung 5 (blood memory: record, zones, avoidance) ·
 // self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -21,7 +22,7 @@ import {
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
-    ownFreight, freightIntruder, screensFreight,
+    ownFreight, freightIntruder, screensFreight, bloodZones,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -45,6 +46,7 @@ function scene(spec, { turn = 1, phase = 'cpu', tiles = null, mission = null } =
     gs.vis = [new Set(), new Set()]
     gs.observed = [new Uint8Array(TILES), new Uint8Array(TILES)]
     gs.lastSeen = [{}, {}]
+    gs.blood = [new Map(), new Map()]
     gs.cpuOrder = []; gs.cpuIdx = 0; gs.cpuBeat = 0; gs.sel = null; gs.score = 0
     computeVision(gs, 0); computeVision(gs, 1)
     return gs
@@ -725,6 +727,148 @@ const strikeReach = (gs, u, c, rr) => {
     }
 }
 
+// ------------------------------------------------- rung 5: blood memory ---
+{
+    // A fresh game carries two empty maps — the memory is per-game state.
+    const fresh = makeGame(5)
+    r.check('blood: a fresh game carries two empty maps',
+        Array.isArray(fresh.blood) && fresh.blood.length === 2 &&
+        fresh.blood[0].size === 0 && fresh.blood[1].size === 0)
+
+    // RECORD — the player's strike law: a kill stamps the dead unit's tile on
+    // the dead unit's OWN side's map. The fighter falls at (7,6): side 1's
+    // map learns it, side 0's stays blank (the winner learned nothing). The
+    // far cart keeps the squad alive so the game does not end mid-pin.
+    const gs = scene([
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 7, r: 6, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ], { phase: 'player' })
+    const res = attack(gs, 0, 1)
+    if (!res || !res.killed) {
+        r.skip('blood record (player kill)', 'the strike did not land — scene drifted')
+    } else {
+        r.check('blood: a kill stains the losing side',
+            gs.blood[1].get(key(7, 6)) === 1 && gs.blood[0].size === 0,
+            `blood1 ${JSON.stringify([...gs.blood[1]])}, blood0 ${gs.blood[0].size}`)
+    }
+
+    // RECORD — the counter-kill: the player's strike dies on the counter.
+    // The hp-2 lancer strikes the warden (dmg 4, warden lives) and the
+    // counter (floor((6−1)/2) = 2) kills it: side 0's map learns (6,6).
+    const gs2 = scene([
+        { side: 0, cls: 'lancer', c: 6, r: 6, hp: 2 },
+        { side: 1, cls: 'warden', c: 7, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ], { phase: 'player' })
+    const res2 = attack(gs2, 0, 1)
+    r.check('blood: a counter-kill stains the striking side',
+        !!res2 && res2.killed === false && res2.counter === 2 &&
+        !at(gs2, 0).alive && gs2.blood[0].get(key(6, 6)) === 1 && gs2.blood[1].size === 0,
+        `counter ${res2 && res2.counter}, blood0 ${JSON.stringify([...gs2.blood[0]])}`)
+
+    // RECORD — the CPU strike law: the warband's kill stamps side 0's map.
+    // The brute (atk 7) finishes the hp-1 fighter at (6,6); the far cart
+    // again keeps the squad alive.
+    const gs3 = scene([
+        { side: 1, cls: 'brute', c: 7, r: 6 },
+        { side: 0, cls: 'fighter', c: 6, r: 6, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ])
+    cpuActUnit(gs3, at(gs3, 0))
+    r.check('blood: a CPU kill stains the losing side',
+        !at(gs3, 1).alive && gs3.blood[0].get(key(6, 6)) === 1 && gs3.blood[1].size === 0,
+        `blood0 ${JSON.stringify([...gs3.blood[0]])}`)
+
+    // ZONES — the geometry, pinned directly (exported). Two single deaths
+    // flanking a tile stain ONLY that tile: the flanks hold one death each
+    // (below BLOOD_N), the middle holds both.
+    const geo = scene([
+        { side: 1, cls: 'lancer', c: 5, r: 6 },
+        { side: 0, cls: 'cart', c: 12, r: 6 },
+    ])
+    geo.blood[1].set(key(9, 6), 1)
+    geo.blood[1].set(key(11, 6), 1)
+    const z1 = bloodZones(geo, 1)
+    r.check('blood zones: flanking deaths stain exactly the tile between',
+        z1.size === 1 && z1.has(key(10, 6)), JSON.stringify([...z1]))
+    const geo2 = scene([{ side: 1, cls: 'lancer', c: 5, r: 6 }])
+    geo2.blood[1].set(key(10, 6), 1)
+    r.check('blood zones: a lone death stains nothing (threshold)',
+        bloodZones(geo2, 1).size === 0)
+    const geo3 = scene([{ side: 1, cls: 'lancer', c: 5, r: 6 }])
+    geo3.blood[1].set(key(7, 6), 2)
+    const want = new Set([key(7, 6), ...neighbors(7, 6).map((p) => key(p.c, p.r))])
+    const z3 = bloodZones(geo3, 1)
+    r.check('blood zones: a double death stains the tile and its ring',
+        z3.size === want.size && [...want].every((k) => z3.has(k)),
+        `zones ${z3.size}, want ${want.size}`)
+    r.check('blood zones: the maps never mix sides',
+        bloodZones(geo, 0).size === 0 && geo.blood[1].size === 2)
+
+    // AVOIDANCE A/B — the decision the memory buys. One board, one lancer,
+    // one far cart (the probe target at d7: out of strike reach, unseen; its
+    // reach brushes threat onto the corridor tile alone). Clean ground: the
+    // lancer takes the unique best step (10,6), d2 from the target. Stained:
+    // deaths at (9,6)+(11,6) zone (10,6) and the lancer steps aside to the
+    // clean high tile (9,6). Geometry re-derived with the sim's own hex
+    // laws; SKIP loudly on drift.
+    const L = { c: 5, r: 6 }, T = { c: 12, r: 6 }
+    const dLT = hexDist(L.c, L.r, T.c, T.r)
+    const stain = (g) => { g.blood[1].set(key(9, 6), 1); g.blood[1].set(key(11, 6), 1) }
+    const mkAB = (opts) => scene([
+        { side: 1, cls: 'lancer', c: L.c, r: L.r },
+        { side: 0, cls: 'cart', c: T.c, r: T.r },
+    ], { tiles: [[9, 6, 1]], ...opts })
+    if (dLT !== 7) {
+        r.skip('blood A/B', `geometry drifted: dLT ${dLT}`)
+    } else {
+        const gsA = mkAB()
+        if (visibleTo(gsA, 1, T.c, T.r)) {
+            r.skip('blood A/B', 'the cart is in lancer sight — scene drifted')
+        } else if (strikeReach(gsA, at(gsA, 0), T.c, T.r) <= CLASSES.lancer.rng[1]) {
+            r.skip('blood A/B', 'the lancer can reach the cart — scene drifted')
+        } else {
+            cpuActUnit(gsA, at(gsA, 0))
+            const a = at(gsA, 0)
+            r.check('blood A/B: clean ground — the lancer closes the distance',
+                a.c === 10 && a.r === 6 && attacksIn(gsA).length === 0,
+                `landed (${a.c},${a.r})`)
+        }
+        const gsB = mkAB()
+        stain(gsB)
+        const zB = bloodZones(gsB, 1)
+        if (zB.size !== 1 || !zB.has(key(10, 6))) {
+            r.skip('blood A/B stained', `zone geometry drifted: ${JSON.stringify([...zB])}`)
+        } else {
+            cpuActUnit(gsB, at(gsB, 0))
+            const b = at(gsB, 0)
+            r.check('blood A/B: stained ground — the lancer steps aside',
+                b.c === 9 && b.r === 6 && attacksIn(gsB).length === 0,
+                `landed (${b.c},${b.r})`)
+        }
+        // URGENCY — near the clock the aversion fades (×0.25): the stained
+        // shortcut wins again, because the world must resolve.
+        const gsC = mkAB({ turn: MAX_TURNS - 10 })
+        stain(gsC)
+        if (gsC.turn <= MAX_TURNS - 12) {
+            r.skip('blood urgency', 'turn no longer past the fade line — scene drifted')
+        } else {
+            cpuActUnit(gsC, at(gsC, 0))
+            const cc = at(gsC, 0)
+            r.check('blood: near the clock the aversion fades — the shortcut wins',
+                cc.c === 10 && cc.r === 6 && attacksIn(gsC).length === 0,
+                `landed (${cc.c},${cc.r})`)
+        }
+    }
+
+    // HASH — blood rides the state hash: same board, stained ≠ clean.
+    const gH = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }])
+    const hBefore = stateHash(gH)
+    gH.blood[0].set(key(7, 6), 1)
+    r.check('hash: blood memory rides the state hash', stateHash(gH) !== hBefore)
+}
+
 // ------------------------------------------- rung 4: shrine winnability ------
 {
     // The doctrine's promise, measured: escort seeds (seed % 3 === 2) are
@@ -732,6 +876,8 @@ const strikeReach = (gs, u, c, rr) => {
     // went 1 win in 20 on this batch (the cart wandered and broke); with
     // haul + screen it wins the majority. Pinned as a floor with headroom —
     // a regression to "the cart always breaks" turns this red.
+    // Rung 5 re-measure: blood memory is neutral within noise — this batch
+    // 9/20 with blood, 67-game batch 26/67 with vs 29/67 without (0.7σ).
     let wins = 0, stalls = 0, games = 0
     for (let seed = 2000; seed < 2060; seed++) {
         if (seed % 3 !== 2) continue
