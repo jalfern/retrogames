@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Viaduct (Qwen4)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10141f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #title {
+    position: fixed; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0;
+    text-align: center; pointer-events: none;
+    font: 600 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.42em; text-indent: 0.42em; color: #cfd8e6;
+    text-shadow: 0 1px 8px rgba(8, 12, 22, 0.9);
+    opacity: 0.85;
+  }
+  #title small { display: block; letter-spacing: 0.18em; text-indent: 0.18em;
+    font-size: 10px; color: #8fa0b8; margin-top: 4px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title">SNOW VIADUCT<small>a steam train in falling snow</small></div>
+<script>
+'use strict';
+/* SNOW VIADUCT — Qwen4 model trial (#6175).
+   Stage 1: composition. A stone viaduct crosses the frame at mid height,
+   a train with lit windows sits on the deck, snow falls in three parallax
+   layers over a drift-field. Portrait phone is the primary frame: the
+   vertical stack (sky / viaduct band / field) carries the whole picture.
+   Art direction: 19th-century railway engraving structure + Turner snow
+   mood — cold slate blues, one warm accent (the lit windows). All original,
+   all drawn in code, zero libraries. */
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* deterministic pseudo-random (same sky every load) */
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- layout (fractions of height; width spans) ---- */
+const L = () => ({
+  deckY:   H * 0.50,          // top of the viaduct deck (train rail line)
+  baseY:   H * 0.86,          // where piers meet the snow field
+  horizon: H * 0.585,         // far field line behind the viaduct
+  archW:   Math.max(W / 4.6, H * 0.24),
+  pierW:   Math.max(W / 4.6, H * 0.24) * 0.30,
+});
+
+/* ---- sky furniture (fixed seeds) ---- */
+const rnd = mulberry(20261210);
+const stars = Array.from({ length: 70 }, () => ({
+  x: rnd(), y: rnd() * 0.42, r: 0.4 + rnd() * 0.9, a: 0.15 + rnd() * 0.4,
+  tw: rnd() * 6.28,
+}));
+const clouds = Array.from({ length: 4 }, (_, i) => ({
+  x: rnd(), y: 0.10 + rnd() * 0.24, w: 0.34 + rnd() * 0.4, h: 0.030 + rnd() * 0.035,
+  v: 0.0016 + rnd() * 0.0022, a: 0.05 + rnd() * 0.05,
+}));
+
+/* ---- snow: three parallax layers ---- */
+function makeFlakes(n, rMin, rMax, vMin, vMax, a) {
+  const r2 = mulberry(991 + n * 17 + Math.round(rMin * 100));
+  return Array.from({ length: n }, () => ({
+    x: r2(), y: r2(), r: rMin + r2() * (rMax - rMin),
+    v: vMin + r2() * (vMax - vMin), a: a * (0.6 + r2() * 0.4),
+    ph: r2() * 6.28, sw: 6 + r2() * 14,
+  }));
+}
+const snowFar  = makeFlakes(110, 0.7, 1.4, 10, 18, 0.35);
+const snowMid  = makeFlakes(70, 1.4, 2.3, 22, 36, 0.55);
+const snowNear = makeFlakes(38, 2.4, 3.8, 44, 66, 0.8);
+
+/* ---- bare trees (recursive silhouette) ---- */
+function tree(seed, x, y, hgt, lean) {
+  const r2 = mulberry(seed);
+  const segs = [];
+  (function branch(px, py, ang, len, w, depth) {
+    if (depth > 5 || len < 0.004) return;   /* fractions of H, not px */
+    const nx = px + Math.cos(ang) * len, ny = py + Math.sin(ang) * len;
+    segs.push([px, py, nx, ny, w]);
+    const n = depth < 2 ? 2 + (r2() < 0.4 ? 1 : 0) : 2;
+    for (let i = 0; i < n; i++) {
+      const spread = 0.5 + r2() * 0.55;
+      branch(nx, ny, ang - spread * (0.6 + r2() * 0.7), len * (0.62 + r2() * 0.2), w * 0.62, depth + 1);
+      if (r2() < 0.7) branch(nx, ny, ang + spread * (0.6 + r2() * 0.7), len * (0.58 + r2() * 0.22), w * 0.6, depth + 1);
+    }
+  })(x, y, -Math.PI / 2 + lean, hgt * 0.42, hgt * 0.045, 0);
+  return segs;
+}
+/* foreground trees: stand IN the bright drifts so the silhouette reads
+   (dark-on-dark stone swallowed them in the first pass) */
+const trees = [
+  { segs: tree(11, 0.075, 1.03, 0.34, 0.08) },
+  { segs: tree(23, 0.905, 1.01, 0.30, -0.10) },
+  { segs: tree(37, 0.665, 0.99, 0.17, 0.04) },
+];
+
+/* ---- smoke puffs (stage 1: lightweight particle loop) ---- */
+const puffs = [];
+function spawnPuff(t) {
+  puffs.push({ born: t, jitter: (Math.random() - 0.5) });
+  if (puffs.length > 34) puffs.shift();
+}
+
+/* ---- camera: drag-to-look pan with layer parallax ---- */
+let panX = 0, panVX = 0, dragging = false, lastPX = 0;
+cv.addEventListener('pointerdown', e => { dragging = true; lastPX = e.clientX; panVX = 0; });
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  panVX = (e.clientX - lastPX) * 0.55; lastPX = e.clientX;
+  panX += panVX;
+});
+window.addEventListener('pointerup', () => { dragging = false; });
+
+/* ---- drawing helpers ---- */
+function driftBand(yBase, amp, seed, fill, shadow) {
+  const r2 = mulberry(seed);
+  const ph = [r2() * 6.28, r2() * 6.28, r2() * 6.28];
+  ctx.beginPath();
+  ctx.moveTo(-4, H + 4);
+  for (let x = -4; x <= W + 4; x += 8) {
+    const t = x / W;
+    const y = yBase
+      + Math.sin(t * 5.1 + ph[0]) * amp
+      + Math.sin(t * 11.3 + ph[1]) * amp * 0.45
+      + Math.sin(t * 23.7 + ph[2]) * amp * 0.18;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W + 4, H + 4);
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (shadow) {
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.moveTo(-4, yBase + amp * 2.2);
+    for (let x = -4; x <= W + 4; x += 8) {
+      const t = x / W;
+      ctx.lineTo(x, yBase + amp * 1.1
+        + Math.sin(t * 5.1 + ph[0]) * amp * 0.8
+        + Math.sin(t * 11.3 + ph[1]) * amp * 0.4);
+    }
+    ctx.lineTo(W + 4, H + 4); ctx.lineTo(-4, H + 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawArchStone(l, t) {
+  /* stone mass with arch openings cut by even-odd */
+  const { deckY, baseY, archW, pierW } = l;
+  const n = Math.ceil(W / archW) + 2;
+  const x0 = -((panX * 0.9) % archW) - archW;
+  ctx.beginPath();
+  ctx.rect(x0 - archW, deckY + H * 0.028, W + archW * 4, baseY - deckY);
+  const openR = (archW - pierW) * 0.5;
+  const springY = baseY - openR * 1.55;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + i * archW + archW * 0.5;
+    ctx.moveTo(cx - openR, baseY + 2);
+    ctx.lineTo(cx - openR, springY);
+    ctx.arc(cx, springY, openR, Math.PI, 0);
+    ctx.lineTo(cx + openR, baseY + 2);
+    ctx.closePath();
+  }
+  const g = ctx.createLinearGradient(0, deckY, 0, baseY);
+  g.addColorStop(0, '#39414f'); g.addColorStop(0.55, '#2c333f'); g.addColorStop(1, '#232936');
+  ctx.fillStyle = g;
+  ctx.fill('evenodd');
+
+  /* courses: faint horizontal joints + staggered verticals (engraving hint) */
+  ctx.save();
+  ctx.clip('evenodd');
+  ctx.strokeStyle = 'rgba(16,20,30,0.30)'; ctx.lineWidth = 1;
+  for (let y = deckY + H * 0.05; y < baseY; y += H * 0.032) {
+    ctx.beginPath(); ctx.moveTo(x0 - archW, y); ctx.lineTo(W + archW, y); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(16,20,30,0.18)';
+  for (let y = deckY + H * 0.05, row = 0; y < baseY; y += H * 0.032, row++) {
+    const off = (row % 2) * archW * 0.25;
+    for (let x = x0 + off; x < W + archW; x += archW * 0.5) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + H * 0.032); ctx.stroke();
+    }
+  }
+  /* cool rim light on opening edges (moon side) */
+  ctx.strokeStyle = 'rgba(150,170,200,0.16)'; ctx.lineWidth = 1.6;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + i * archW + archW * 0.5;
+    ctx.beginPath();
+    ctx.arc(cx, springY, openR - 1, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+  }
+  /* the valley seen THROUGH each arch, in shadow — the stone keeps its
+     weight instead of reading as a lattice of light boxes (drawn after the
+     even-odd clip is released, or the openings are outside the clip) */
+  ctx.restore();
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + i * archW + archW * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - openR, baseY + 2);
+    ctx.lineTo(cx - openR, springY);
+    ctx.arc(cx, springY, openR, Math.PI, 0);
+    ctx.lineTo(cx + openR, baseY + 2);
+    ctx.closePath();
+    const vg = ctx.createLinearGradient(0, springY - openR, 0, baseY);
+    vg.addColorStop(0, '#1b2231'); vg.addColorStop(0.7, '#2a3346'); vg.addColorStop(1, '#39445c');
+    ctx.fillStyle = vg; ctx.fill();
+    /* snow on the valley floor, seen through the opening */
+    ctx.fillStyle = 'rgba(148,161,184,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - openR * 0.16, openR * 0.82, openR * 0.20, 0, 0, 6.29);
+    ctx.fill();
+  }
+
+  /* snow cap along the deck edge + parapet line */
+  ctx.beginPath();
+  ctx.moveTo(x0 - archW, deckY + H * 0.030);
+  for (let x = x0 - archW; x <= W + archW; x += 10) {
+    ctx.lineTo(x, deckY + H * 0.026 + Math.sin(x * 0.05 + 2.2) * 1.6 + Math.sin(x * 0.013) * 2.2);
+  }
+  ctx.lineTo(W + archW, deckY + H * 0.052); ctx.lineTo(x0 - archW, deckY + H * 0.052);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(214,224,238,0.9)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(24,29,40,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x0 - archW, deckY + H * 0.052); ctx.lineTo(W + archW, deckY + H * 0.052); ctx.stroke();
+}
+
+function drawTrain(l, t) {
+  const { deckY, archW } = l;
+  const railY = deckY + H * 0.024;
+  const carH = Math.min(H * 0.040, W * 0.052); /* phone: scale with width so the train fits the frame */
+  const carW = carH * 2.5;
+  const locoW = carH * 3.1;
+  const trainX = W * 0.30 + Math.sin(t * 0.05) * W * 0.012 - panX * 0.9; /* slow crawl */
+  const dark = '#12151d';
+
+  ctx.save();
+  /* --- smoke first (behind nothing, above train) --- */
+  const stackX = trainX + locoW * 0.16, stackY = railY - carH * 1.28;
+  for (const p of puffs) {
+    const age = t - p.born;
+    if (age < 0 || age > 7.5) continue;
+    const k = age / 7.5;
+    const px = stackX + k * W * 0.10 + p.jitter * 14 + Math.sin(age * 0.8 + p.jitter * 5) * 7;
+    const py = stackY - age * H * 0.030 - k * k * H * 0.02;
+    const r = carH * (0.30 + k * 1.5);
+    const a = 0.30 * (1 - k) * (1 - k * 0.4);
+    const g = ctx.createRadialGradient(px, py, r * 0.2, px, py, r);
+    g.addColorStop(0, `rgba(196,204,216,${a})`);
+    g.addColorStop(1, 'rgba(196,204,216,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, 6.29); ctx.fill();
+  }
+
+  /* --- cars --- */
+  const nCars = 3;
+  for (let i = 0; i < nCars; i++) {
+    const x = trainX + locoW + i * (carW + carH * 0.18);
+    ctx.fillStyle = dark;
+    roundRect(x, railY - carH, carW, carH, carH * 0.16); ctx.fill();
+    /* roof snow */
+    ctx.fillStyle = 'rgba(210,220,234,0.85)';
+    roundRect(x + 1, railY - carH - 2, carW - 2, 3.2, 1.6); ctx.fill();
+    /* lit windows — the warm accent */
+    const nw = 4, ww = carW * 0.14, wh = carH * 0.42;
+    for (let wi = 0; wi < nw; wi++) {
+      const wx = x + carW * (0.10 + wi * (0.80 / (nw - 1))) - ww * 0.5 + ww * 0.5;
+      const wy = railY - carH * 0.78;
+      const flick = 0.86 + 0.14 * Math.sin(t * 2.1 + wi * 2.4 + i);
+      ctx.fillStyle = `rgba(255,176,84,${0.22 * flick})`;
+      roundRect(wx - 3, wy - 3, ww + 6, wh + 6, 3); ctx.fill();
+      ctx.fillStyle = `rgba(255,196,110,${0.95 * flick})`;
+      roundRect(wx, wy, ww, wh, 1.6); ctx.fill();
+    }
+    /* wheels hint */
+    ctx.fillStyle = '#0a0c12';
+    ctx.fillRect(x + carW * 0.12, railY - 2, carW * 0.76, 3);
+  }
+
+  /* --- locomotive --- */
+  ctx.fillStyle = dark;
+  roundRect(trainX, railY - carH * 1.06, locoW, carH * 1.06, carH * 0.18); ctx.fill();
+  /* cab */
+  roundRect(trainX + locoW * 0.62, railY - carH * 1.42, locoW * 0.36, carH * 0.42, carH * 0.1); ctx.fill();
+  ctx.fillStyle = 'rgba(210,220,234,0.85)';
+  roundRect(trainX + locoW * 0.62, railY - carH * 1.46, locoW * 0.36, 3, 1.5); ctx.fill();
+  /* cab window (lit) */
+  const flick = 0.9 + 0.1 * Math.sin(t * 2.7);
+  ctx.fillStyle = `rgba(255,186,96,${flick})`;
+  roundRect(trainX + locoW * 0.70, railY - carH * 1.32, locoW * 0.18, carH * 0.24, 1.4); ctx.fill();
+  /* stack */
+  ctx.fillStyle = dark;
+  ctx.fillRect(trainX + locoW * 0.12, railY - carH * 1.30, locoW * 0.09, carH * 0.28);
+  /* headlight glow */
+  const hx = trainX + locoW * 0.04, hy = railY - carH * 0.72;
+  const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, carH * 1.1);
+  hg.addColorStop(0, 'rgba(255,214,140,0.85)');
+  hg.addColorStop(0.3, 'rgba(255,190,100,0.25)');
+  hg.addColorStop(1, 'rgba(255,190,100,0)');
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.arc(hx, hy, carH * 1.1, 0, 6.29); ctx.fill();
+  ctx.restore();
+  return { stackX, stackY };
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawFlakes(layer, t, windMul) {
+  ctx.fillStyle = '#e8eef7';
+  for (const f of layer) {
+    const x = ((f.x * W + Math.sin(t * 0.35 + f.ph) * f.sw + t * 6 * windMul) % (W + 20) + W + 20) % (W + 20) - 10;
+    const y = ((f.y * H + t * f.v) % (H + 20) + H + 20) % (H + 20) - 10;
+    ctx.globalAlpha = f.a;
+    ctx.beginPath(); ctx.arc(x, y, f.r, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---- main loop ---- */
+let t0 = performance.now(), frames = 0, last = t0, puffAcc = 0;
+function frame(now) {
+  const t = (now - t0) / 1000;
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  frames++;
+
+  if (!dragging) { panX += panVX; panVX *= 0.92; }
+  panX = Math.max(-W * 0.18, Math.min(W * 0.18, panX));
+
+  const l = L();
+
+  /* sky */
+  const sky = ctx.createLinearGradient(0, 0, 0, l.horizon + H * 0.1);
+  sky.addColorStop(0, '#141b2b');
+  sky.addColorStop(0.55, '#25314a');
+  sky.addColorStop(1, '#46536b');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  /* stars (thin, overcast-break stars) */
+  for (const s of stars) {
+    const a = s.a * (0.6 + 0.4 * Math.sin(t * 0.8 + s.tw));
+    ctx.fillStyle = `rgba(226,233,244,${a})`;
+    ctx.beginPath(); ctx.arc(s.x * W - panX * 0.08, s.y * H, s.r, 0, 6.29); ctx.fill();
+  }
+
+  /* moon + halo */
+  const mx = W * 0.74 - panX * 0.10, my = H * 0.14;
+  const halo = ctx.createRadialGradient(mx, my, 0, mx, my, H * 0.16);
+  halo.addColorStop(0, 'rgba(214,224,240,0.30)');
+  halo.addColorStop(0.4, 'rgba(190,202,224,0.10)');
+  halo.addColorStop(1, 'rgba(190,202,224,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(mx, my, H * 0.16, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(228,234,244,0.9)';
+  ctx.beginPath(); ctx.arc(mx, my, H * 0.026, 0, 6.29); ctx.fill();
+
+  /* cloud bands */
+  for (const c of clouds) {
+    const cx = ((c.x + t * c.v) % 1.4) * (W + W * 0.4) - W * 0.2 - panX * 0.15;
+    ctx.fillStyle = `rgba(120,134,158,${c.a})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, c.y * H, c.w * W * 0.5, c.h * H, 0, 0, 6.29);
+    ctx.fill();
+  }
+
+  /* far ridges */
+  ctx.fillStyle = '#2b3549';
+  ctx.beginPath();
+  ctx.moveTo(-4, l.horizon + 6);
+  for (let x = -4; x <= W + 4; x += 14) {
+    const tt = (x + panX * 0.25) / W;
+    ctx.lineTo(x, l.horizon - H * (0.030 + 0.022 * Math.sin(tt * 7.3) + 0.012 * Math.sin(tt * 17.1)));
+  }
+  ctx.lineTo(W + 4, l.horizon + 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#333e54';
+  ctx.beginPath();
+  ctx.moveTo(-4, l.horizon + 8);
+  for (let x = -4; x <= W + 4; x += 14) {
+    const tt = (x + panX * 0.4) / W;
+    ctx.lineTo(x, l.horizon - H * (0.014 + 0.014 * Math.sin(tt * 5.1 + 2) + 0.008 * Math.sin(tt * 13.7)));
+  }
+  ctx.lineTo(W + 4, l.horizon + 8); ctx.closePath(); ctx.fill();
+
+  /* far snow field */
+  const fg = ctx.createLinearGradient(0, l.horizon, 0, H);
+  fg.addColorStop(0, '#5a6880'); fg.addColorStop(0.35, '#77839a'); fg.addColorStop(1, '#98a3b6');
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, l.horizon, W, H - l.horizon);
+
+  /* viaduct (stone + arches) */
+  drawArchStone(l, t);
+
+  /* mid + front drifts (bury the pier feet) */
+  driftBand(l.baseY - H * 0.012, H * 0.016, 5, '#8b96ab', 'rgba(96,110,138,0.5)');
+  driftBand(l.baseY + H * 0.055, H * 0.026, 9, '#a7b1c2', 'rgba(122,134,158,0.45)');
+
+  /* trees standing in the field — dark core + snow-lit edge so the
+     silhouette reads against both the stone band and the bright drifts */
+  ctx.lineCap = 'round';
+  for (const tr of trees) {
+    for (const [ax, ay, bx, by, w] of tr.segs) {
+      const x1 = ax * W - panX * 1.05, y1 = ay * H;
+      const x2 = bx * W - panX * 1.05, y2 = by * H;
+      ctx.strokeStyle = '#1b2130';
+      ctx.lineWidth = Math.max(1.2, w * H);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(206,216,232,0.5)';
+      ctx.lineWidth = Math.max(0.6, w * H * 0.4);
+      ctx.beginPath(); ctx.moveTo(x1 - 0.8, y1 - 1.2); ctx.lineTo(x2 - 0.8, y2 - 1.2); ctx.stroke();
+    }
+  }
+
+  /* train + smoke */
+  const st = drawTrain(l, t);
+  puffAcc += dt;
+  if (puffAcc > 0.22) { puffAcc = 0; spawnPuff(t); }
+
+  /* front drift (closest, brightest) */
+  driftBand(H * 0.955, H * 0.020, 13, '#c3cad8', 'rgba(150,160,182,0.4)');
+
+  /* snow layers */
+  drawFlakes(snowFar, t, 0.5);
+  drawFlakes(snowMid, t, 0.8);
+
+  /* signal lamp beside the track (tiny warm counterpoint) */
+  const lx = W * 0.06 - panX * 0.9, ly = l.deckY + H * 0.02;
+  ctx.strokeStyle = '#171c28'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - H * 0.075); ctx.stroke();
+  const lampG = ctx.createRadialGradient(lx, ly - H * 0.078, 0, lx, ly - H * 0.078, H * 0.02);
+  lampG.addColorStop(0, 'rgba(255,120,90,0.9)'); lampG.addColorStop(1, 'rgba(255,120,90,0)');
+  ctx.fillStyle = lampG;
+  ctx.beginPath(); ctx.arc(lx, ly - H * 0.078, H * 0.02, 0, 6.29); ctx.fill();
+
+  drawFlakes(snowNear, t, 1.15);
+
+  /* vignette — keeps the frame painterly, no flat fills at edges */
+  const vg = ctx.createRadialGradient(W * 0.5, H * 0.52, Math.min(W, H) * 0.42, W * 0.5, H * 0.52, Math.max(W, H) * 0.78);
+  vg.addColorStop(0, 'rgba(10,14,24,0)');
+  vg.addColorStop(1, 'rgba(10,14,24,0.34)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---- DEV hook (harness senses the demo) ---- */
+window.__snowviaductTest = {
+  ready: () => frames > 4,
+  frames: () => frames,
+  setPose: (p) => { if (p && typeof p.panX === 'number') panX = p.panX; },
+  state: () => ({ frames, panX: Math.round(panX * 10) / 10, w: W, h: H }),
+};
+</script>
+</body>
+</html>
