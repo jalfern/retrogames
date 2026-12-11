@@ -174,9 +174,16 @@
       const ph = (14 + frnd() * 46) * (0.6 + py / fields.height);
       fc.save();
       fc.translate(px, py); fc.rotate((frnd() - 0.5) * 0.24);
-      fc.globalAlpha = 0.5;
+      fc.globalAlpha = 0.68;
       fc.fillStyle = fieldCols[(frnd() * fieldCols.length) | 0];
       fc.fillRect(-pw / 2, -ph / 2, pw, ph);
+      // stage 3: the low sun rims every plot's crest — a warm 1.5px line on the
+      // up-slope edge so the patchwork reads THROUGH the valley mist instead of
+      // dissolving into it (the wash was eating the plotwork whole)
+      fc.globalAlpha = 0.5;
+      fc.strokeStyle = 'rgba(255,186,130,0.55)';
+      fc.lineWidth = 1.5;
+      fc.beginPath(); fc.moveTo(-pw / 2, -ph / 2); fc.lineTo(pw / 2, -ph / 2); fc.stroke();
       fc.restore();
     }
     fc.globalAlpha = 1;
@@ -188,10 +195,18 @@
     fc.beginPath();
     fc.moveTo(riverPts[0][0], riverPts[0][1]);
     for (const [x, y] of riverPts) fc.lineTo(x, y);
-    fc.lineWidth = Math.max(7, H * 0.016);
-    fc.strokeStyle = '#7c6a86'; fc.lineCap = 'round'; fc.stroke();
-    fc.lineWidth = Math.max(4, H * 0.009);
-    fc.strokeStyle = '#c98f74'; fc.stroke();
+    fc.lineCap = 'round';
+    // stage 3: the river was one tan core under the additive mist sheet, and the
+    // additive pass clipped it to a full-width white glow-stick. Now: a wide
+    // shadow bank so water has an edge against land, a sky-reflecting cool core
+    // (water mirrors the dawn sky, not the ground), and a thin warm sheen thread
+    // the sun column's glitter can ride — three strokes, one water language.
+    fc.lineWidth = Math.max(12, H * 0.028);
+    fc.strokeStyle = 'rgba(50,38,64,0.62)'; fc.stroke();
+    fc.lineWidth = Math.max(6, H * 0.014);
+    fc.strokeStyle = '#a1849f'; fc.stroke();
+    fc.lineWidth = Math.max(2.5, H * 0.006);
+    fc.strokeStyle = 'rgba(255,190,140,0.45)'; fc.stroke();
     // trees: clustered blobs along the river and field seams
     const trnd = mulberry32(31337);
     for (let i = 0; i < 90; i++) {
@@ -847,7 +862,10 @@
     drawFog(t, 3, mistY + H * 0.06, 1.25, 0.85, 0.26);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    drawFog(t, 2, mistY, 1.1, 0.85, 0.45);
+    // stage 3: 0.45 -> 0.30 — at 0.45 the additive sheet clipped the river core
+    // to white along its whole length; 0.30 keeps the pool glowing without
+    // blowing the valley floor out
+    drawFog(t, 2, mistY, 1.1, 0.85, 0.30);
     ctx.restore();
     // dawn pool: a warm radial settled on the valley floor under the sun
     ctx.save();
