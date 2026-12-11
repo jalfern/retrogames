@@ -9,7 +9,7 @@ import { SCREENS, TS, SW, SH, tileAt, isSolidTile } from '../src/games/Emberwood
 import { createSim, stepSim, simState, hashState, spawnRoom, saveState, loadState } from '../src/games/Emberwood/sim.js'
 import { proveGame, tilePath } from '../src/games/Emberwood/solver.js'
 import { attractBot, watchSnapshot, watchRestore } from '../src/games/Emberwood/bot.js'
-import { WIND, SHELF_DECOR } from '../src/games/Emberwood/render.js'
+import { WIND, SHELF_DECOR, POST } from '../src/games/Emberwood/render.js'
 import { MUSIC } from '../src/utils/AudioController.js'
 import { MUSIC_STEP, battleHeat, musicStepFor, musicBedFor } from '../src/games/Emberwood/art.js'
 import { readFileSync } from 'node:fs'
@@ -1898,6 +1898,20 @@ if (!SKIP_BROWSER) {
     ok(tickFx(inp({ ap: true })).some(e => e.k === 'ready'), '#3148 an A-press ticks the grip the same frame')
     ok(!tickFx(inp({ a: true })).some(e => e.k === 'ready'), '#3148 a held A ticks the grip only once')
     ok(tickFx(inp({ ar: true })).some(e => e.k === 'sword'), '#3148 the tap still pays its sword on release')
+}
+
+// ---- #6125 art: the tilt-shift focus must not cover the playfield ----
+{
+    // HD-2D read: crisp pixel sprites inside a lit diorama. The old band
+    // (0.16-0.42, mix 0.5, r 2.2) softened every mid-ground prop and left
+    // bleed-halos on the void; these pins keep that regression out.
+    ok(POST.softBand[0] >= 0.3, '#6125 the soft band starts past the town ring (mid-ground stays crisp)')
+    ok(POST.softBand[1] <= 0.62, '#6125 the soft band still ends inside the frame (depth falloff at the edges)')
+    ok(POST.softMix <= 0.35, '#6125 the soft mix stays a depth cue, not a field-wide blur')
+    ok(POST.softRadius <= 1.8, '#6125 the soft blur radius keeps sprite edges legible inside the falloff')
+    const rsrc = readFileSync(new URL('../src/games/Emberwood/render.js', import.meta.url), 'utf8')
+    ok(rsrc.includes('smoothstep(${POST.softBand[0]}, ${POST.softBand[1]}'), '#6125 the compose shader interpolates POST (pin tracks the shipped chain)')
+    ok(rsrc.includes('blurMat.uniforms.r.value = POST.softRadius'), '#6125 draw() feeds POST.softRadius to the soft pass')
 }
 
 console.log(`\nemberwoodcheck: ${pass} pass, ${fail} fail${SKIP_BROWSER ? '' : `  [node ${nodeResult.pass}/${nodeResult.fail ? nodeResult.fail : 0}, chrome ${chromePass}/${chromeFail}]`}`)

@@ -93,6 +93,20 @@ export function paintNpc(n) {
 const MAX_LONG = 1280
 const DPR_CAP = 2
 
+// #6125 art: post-chain tuning lives in one named object so
+// scripts/emberwoodcheck.mjs can pin it. The tilt-shift focus must NOT cover
+// the playfield: on this perched camera the whole diorama sits at mid
+// distance, so a band starting at 0.16 blurred every prop (soft sprites,
+// bleed-halos on the void) and lost the HD-2D crisp-in-lit-diorama read.
+// The soft band now starts past the town ring and mixes gently; distance
+// corners still fall off for depth.
+export const POST = {
+    bloomMix: 0.7,
+    softMix: 0.32,
+    softBand: [0.3, 0.6],
+    softRadius: 1.7,
+}
+
 export function createRenderer(canvas, { lite = false, width = 480, height = 288 } = {}) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true })
     renderer.setPixelRatio(1)
@@ -250,9 +264,9 @@ vec3 lin2srgb(vec3 c){
 }
 void main(){
   vec3 c = texture2D(tScene, vUv).rgb;
-  c += texture2D(tBloom, vUv).rgb * 0.7;
-  float f = smoothstep(0.16, 0.42, distance(vUv, focus));
-  c = mix(c, texture2D(tSoft, vUv).rgb, f * 0.5);
+  c += texture2D(tBloom, vUv).rgb * ${POST.bloomMix};
+  float f = smoothstep(${POST.softBand[0]}, ${POST.softBand[1]}, distance(vUv, focus));
+  c = mix(c, texture2D(tSoft, vUv).rgb, f * ${POST.softMix});
   float v = 1.0 - (0.4 + vig) * pow(length(vUv - 0.5) * 1.42, 2.2);
   c *= clamp(v, 0.55, 1.0);
   // The scene RT samples back as linear; the canvas is blitted raw, so encode
@@ -1004,7 +1018,7 @@ void main(){
         renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam)
         blurMat.uniforms.tSrc.value = rtB.texture; blurMat.uniforms.dir.value.set(0, 1)
         renderer.setRenderTarget(rtA); renderer.render(quadScene, quadCam)
-        blurMat.uniforms.r.value = 2.2
+        blurMat.uniforms.r.value = POST.softRadius
         blurMat.uniforms.tSrc.value = rtScene.texture; blurMat.uniforms.dir.value.set(1, 0)
         renderer.setRenderTarget(rtC); renderer.render(quadScene, quadCam)
         blurMat.uniforms.tSrc.value = rtC.texture; blurMat.uniforms.dir.value.set(0, 1)
