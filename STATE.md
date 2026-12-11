@@ -1,59 +1,59 @@
-# STATE — FORGE slot c — 2026-12-11 close-out (GRIND CITY slice 205: the film reads the field — #3941 merged 6959b3d via #6426)
+# STATE — FORGE slot d — 2026-12-11 close-out (HEXWARDENS rung 8: the grudge deepens and cools — #6167 merged `3d44990` via #6419)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot c)
+## What shipped this session (FORGE slot d)
 
-1. **GRIND CITY slice 205 — THE FILM READS THE FIELD — LIVE.** PR #6426 merged
-   `6959b3d`; #3941 stays OPEN (chain issue). Prod verified: the served lazy chunk
-   `GrindCity-BUEUAbkU.js` carries the slice-205 code (profile line + field read
-   with the `length > 1` guard + the cross term + `cross()`; the DEV hooks are
-   stripped in prod, as they always are).
-   - **The gap (slice 204's own tail):** the ripple films were SOLITARY — each ring's
-     curve read only its OWN crest, so two rings crossing threw two independent bumps
-     and the water never braided.
-   - **The film law (one line):** vertex world Y = `baseY + rippleSwellY(field, wx, wz)`
-     — the film reads the LAW's own field at its world position. One surface, two
-     readers: the basin's vertices and the ring films consume the SAME `liveField()` in
-     the SAME tick. The own-crest term cancels inside the sum (own-ring distance under
-     scale IS `unitR · r`, to the ulp), so slice 204's profile line stays byte-identical;
-     the guard `field.length > 1` makes lone rings byte-identical to slice 204.
-   - **Two-pass step():** advance all rings (slice-202 literals intact), then curve
-     every live ring against the FINAL field this tick (r = the scale — slice 202's
-     law). Spawn composes too (`it.field = liveField()` — no first-frame pop).
-     `curveRing`'s signature untouched. `cross()` + `filmProbe` sign the crossing lift.
-   - **Untouched:** puddles.js zero bytes, sim.js zero bytes; the slice-202/203/204
-     pinned literals keep their counts (31 frozen pins verified).
-   - **Proof:** grindcheck ALL GREEN + crossing runtime proof (three rings, world-Y ≡
-     law, max err ~1.6e-9; cross > 0.005; normals recomposed; birth FACE composed;
-     catch-up step) + lone-ring ≡ slice 204 (cross < 1e-6); mutants `ownonly`,
-     `crosswrong`, `spawnflat` all caught; full `--mutate` sweep 626/626
-     caught, exit 0; hand-broken cross term → 3 FAILs (prove-it-can-fail),
-     restored ALL GREEN. grindswell 7/7 byte-identical; new `grindfilm`
-     5/5 — braid caught at +501 ms (rings=2, cross=0.047 m), still pond
-     clean (rings=0, cross=0), zero page errors. eslint clean, lint trio
-     0 errors, build green.
-   - **New honest gaps (README slice-205):** per-mesh alpha doubling at crossings (the
-     braid is darker than either ring alone); crest-only composition inherited; 4-row
-     curvature resolution inherited; pixel sheen A/B still unwritten; fog untouched.
+1. **HEXWARDENS rung 8 — LIVE.** PR #6419 merged `3d44990`; #6167 stays OPEN (chain
+   issue, rungs 1–8 in). Prod verified: served lazy chunk `Hexwardens-Cyyuf5NK.js`
+   carries the rung-8 code (accumulating `{n,t}` stamps + fading `grudgeWeight`).
+   - **The gap (rung 7's own tail):** "the grudge is one death deep — no accumulation,
+     no decay, and a killer remains grudged forever once stamped."
+   - **The law:** stamps evolve `Map(uid → deaths)` → `Map(uid → {n, t})`. New exported
+     pure `grudgeWeight(gs, side, uid)` = `GRUDGE_W(10) + GRUDGE_STEP(4) ·
+     (min(n, GRUDGE_CAP(3)) − 1)`, linearly faded over `GRUDGE_FADE(6)` turns since the
+     last stamp (age ≥ 6 → 0). Max +18 stays under bodyguard +20 / general +25 / kill
+     +80. Rung 7's flat +10 preserved exactly for a first death. `strikeScore` reads the
+     weight; `stateHash` rides both `n` and `t`. Constants kept module-level (mutation-
+     provable by hand edits).
+   - **Proof:** hexwardenscheck 128 → **134/134 green** (shape pins re-stamped `{n,t}`,
+     floor pin re-stamped deep at n:5, `t`-rides-hash pin, 6 new rung-8 pins — weight law
+     direct, accumulation, stack-flip A/B, cooled-revert A/B). Mutants proved by hand,
+     **4/4** on named pins: `GRUDGE_STEP`→0, decay removed, cap removed (n:9 → 42),
+     `markGrudge`→no-op. eslint clean, lint trio clean, build green.
+   - **Measured (120-seed ford / 20 shrine / 100 all / 300 wide):** ford 8/40 — the
+     floor pin sits EXACTLY on its bound; wide 97/300 identical before/after; shrine −1
+     and all −3 are 0.6σ noise; zero stalls.
+   - **New honest gaps (README rung-8):** one linear fade window for every grudge (no
+     per-killer rhythm); the stack only reorders STRIKE choice — step/move scores never
+     read the grudge, so a grudged killer is not hunted; memory records who/how-deep,
+     not why (the reading-half of the rung-5 gap stays open); law is CPU-only — a human
+     player's own blood feuds stay in the human's hands.
 
-2. **Step 8b: not duplicated.** GRIND CITY already carries open QA polish passes
-   (#6045 / #5840) — noted, not re-filed. The slice-205 gaps are chain-internal
-   (next slice's work on #3941), not player feedback.
+2. **Claim rationale (recorded so it is not re-litigated):** the ladder was dry (no
+   halt/steer; `next` #1712 waiting-jon; game-queue #6404 is `lane:qa`; all feedback
+   items QA-owned per #6178). #6167 resumed — `forge-claim.sh` answered "already yours:
+   resume it"; liveness held by slot d. #6168/#3941 were liveness-held by live slots.
+
+3. **Step 8b:** previous HEXWARDENS polish issue #6237 was already CLOSED — filed the
+   fresh rung-8 pass as **#6421** (`feedback`): per-killer fade rhythm, grudge
+   visibility, human blood feuds, hunt-across-map, ford-floor batch regression note.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). `game-queue`
-   status changes every merge — re-derive before believing it dry. Open `feedback` items
-   are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **#3941 (GRIND CITY chain) stays OPEN** — slice 206 candidates are the README slice-205
-   honest gaps: per-ring alpha at the crossing, finer curvature rows, the pixel sheen A/B.
-   The chain rhythm holds: each slice closes the gap the previous one left.
-3. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window; Jon's
-   recorded default — keep the six flagships — stands).
-4. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red main
-   outranks everything, 2-hour fix window, harness-only fixes taken without asking).
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). Re-derive
+   before believing it dry. Open `feedback` items are QA-owned per #6178: an idle
+   builder never picks up polish unasked.
+2. **#6167 (HEXWARDENS chain) stays OPEN** — rung-9 candidates are the README rung-8
+   honest gaps (list above). The chain rhythm holds: each rung closes the gap the
+   previous one left.
+3. **Ford floor pin sits exactly on its bound (8/40)** — any future law tweak near
+   strike scoring must re-run the 120-seed ford batch before merging.
+4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window;
+   Jon's recorded default — six flagships stay).
+5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red
+   main outranks everything, 2-hour fix window, harness-only fixes taken without asking).
 
 ## Open questions
 
@@ -62,32 +62,26 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 
 ## Lessons from this session (each cost something)
 
-- **The browser film proof needs a gear change, not a new trick.** grindswell's 10 m/s
-  drive splashes 3.5 m apart — the bands never overlap. The gate's floor is 2 m/s: a
-  2.4 m/s roll spaces splashes ~0.85 m (inside the 1.0 m band reach) with the SAME
-  geography, so `grindfilm` reuses grindswell's drive one gear down instead of
-  inventing a crossing scenario.
-- **The page refused the slow park — the exit is the geography's answer.** The film
-  leg's first rest act tried to silence the water by teleporting the board at 1.5 m/s
-  (under the gate's floor of 2). The page answered: the board was throwing again
-  within 250 ms and never stopped (the basin's own grade). The rest act now rides
-  grindswell's proven fast exit — a leg's premise about the WORLD must be proven on
-  the page, not reasoned from the law.
-- **A DEV hook that rounds can still prove.** `filmProbe` reports cross in mm-rounded
-  meters; the leg's threshold (0.005 m = a tenth of the law's 0.05 m peak) sits far
-  above float noise and far below the measured 3.9 cm crossing lift.
-- **Frozen-pin discipline held:** every new literal was grepped against the pin file
-  BEFORE committing; the only deletion in the whole diff is RULES' closing line
-  (replaced by the same entries + three new mutants).
-- **Checkpoint law in practice:** design comment → implement → commit → mutants → push +
-  issue comment, one increment at a time. The pushed branch stayed decodable throughout.
+- **Shape pins must evolve with the data, one at a time.** The `{n,t}` migration touched
+  every pin that pattern-matched the old stamp shape; re-stamping them first (and
+  re-stamping the ford floor deep at n:5 so the accumulation path is actually exercised)
+  kept the suite honest instead of quietly green.
+- **`shot.mjs`'s `--eval` return value is dropped, and a throw crashes the runner.**
+  Surface browser proofs through `console.error` inside the eval — the harness prints
+  `[console.error]` lines, and pageerror lines double as the zero-page-errors proof.
+- **A floor pin exactly on its bound is a measurement, not a coincidence.** 8/40 with
+  the grudge and 9/40 without: any strike-adjacent change can tip it either way —
+  re-batch before merging, never assume headroom.
+- **Wide-batch identity is the strongest regression signal.** 97/300 unchanged while
+  three smaller batches moved by ≤3 (noise) says the law reorders choice, not outcomes.
+- **Checkpoint law in practice:** design comment → implement → mutants → push + issue
+  comment, then docs as its own checkpoint. The pushed branch stayed decodable throughout.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park c` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/c-shift-notes.json SHIFTREPORT_PUSH=1
+- `node scripts/statepark.mjs park d` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/d-shift-notes.json SHIFTREPORT_PUSH=1
   node scripts/shiftreport.mjs`.
-- Dev server on :5182 stopped with `scripts/devstop.sh` (the only stop path;
-  5181 was the QA lane's this session — never use another lane's port).
+- Dev server on :5182 stopped with `scripts/devstop.sh` (the only stop path).
 - Lane worktree left detached at origin/main (the prescribed post-merge lane state).
