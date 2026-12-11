@@ -88,6 +88,46 @@ function advect(b, d, d0, uu, vv, dt) {
   setBnd(b, d);
 }
 
+/* curl-noise wobble on the dye backtrace (#6246): the same semi-Lagrangian
+   sample, but each ink parcel is additionally displaced along a divergence-
+   free field — the curl of an animated stream function — so thin filaments
+   stretch and curl into tendrils instead of diffusing into a blob. The wobble
+   never touches u/v (vorticity confinement is documented fragile: x60 haze,
+   x10 dead tank), and it is masked by ink presence so clear water never
+   jitters the ambient pixel baseline. */
+const WOB = 6.0; // wobble strength, cells/s at full ink
+let wobT = 0;
+
+function advectDye(dt) {
+  wobT += dt;
+  for (let j = 1; j <= NY; j++) {
+    for (let i = 1; i <= NX; i++) {
+      const k = IX(i, j);
+      let x = i - dt * u[k]; // velocity in cells/s
+      let y = j - dt * v[k];
+      const dv = dye[k];
+      if (dv > 0.003) {
+        // psi = sin(a) + 0.7 sin(b) + 0.5 sin(c); wobble velocity =
+        // (dPsi/dy, -dPsi/dx) — divergence-free by construction.
+        // Wavelength ~4 cells: shear across a filament, not a whole-tank sway.
+        const a = i * 1.44 + j * 0.88 + wobT * 0.9;
+        const b = i * 0.83 - j * 1.68 - wobT * 0.7 + 1.7;
+        const c = (i + j) * 1.2 + wobT * 1.3 + 4.2;
+        const m = Math.min(1, dv * 4) * WOB;
+        x += dt * m * (0.88 * Math.cos(a) - 1.176 * Math.cos(b) + 0.6 * Math.cos(c));
+        y -= dt * m * (1.44 * Math.cos(a) + 0.581 * Math.cos(b) + 0.6 * Math.cos(c));
+      }
+      if (x < 0.5) x = 0.5; if (x > NX + 0.5) x = NX + 0.5;
+      if (y < 0.5) y = 0.5; if (y > NY + 0.5) y = NY + 0.5;
+      const i0 = x | 0, j0 = y | 0;
+      const s1 = x - i0, s0 = 1 - s1, t1 = y - j0, t0 = 1 - t1;
+      dye[k] = s0 * (t0 * dye0[IX(i0, j0)] + t1 * dye0[IX(i0, j0 + 1)]) +
+               s1 * (t0 * dye0[IX(i0 + 1, j0)] + t1 * dye0[IX(i0 + 1, j0 + 1)]);
+    }
+  }
+  setBnd(0, dye);
+}
+
 function project() {
   const h = 1 / NX;
   for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
@@ -142,22 +182,37 @@ function simStep(dt) {
   advect(2, v, v0, u0, v0, dt);
   project();
   dye0.set(dye);
-  advect(0, dye, dye0, u, v, dt);
+  advectDye(dt);
   for (let k = 0; k < N; k++) dye[k] *= 0.9995; // ink never truly leaves
 }
 
-/* inject a drop's worth of dye + momentum below the surface */
+/* inject a drop's worth of dye + momentum below the surface.
+   Thin filament, not a blob: a narrow core with a weak lateral kick
+   stretches into tendrils under the same flow — the old ±3 shear split
+   every drop into a bilobed blob (#6246). Momentum rides a vortex-ring
+   cross-section: two softened counter-rotating cores beside the drop.
+   The flow they induce between them carries the ink straight down and the
+   pair keeps propagating, so the drop draws a tail instead of dying into
+   a smudge — and it is solenoidal, so project() keeps it. (A Gaussian
+   v-blob is divergent; the projection ate the old momentum, which is why
+   drops never stretched.) Peak dye is unchanged. */
 function injectDrop(gx, gy, power) {
-  const R = 3.2;
+  const R = 2.2;
+  const RING = 3.5, G = 60 * power;
   for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
     const dx = i - gx, dy = j - gy;
     const d2 = dx * dx + dy * dy;
-    if (d2 > R * R * 4) continue;
+    if (d2 > R * R * 9) continue;
     const w = Math.exp(-d2 / (R * R));
     const k = IX(i, j);
     dye[k] += 4.0 * w * power;
-    v[k] += 34 * w * power;          // the fall's momentum, carried down
-    u[k] += (Math.random() - 0.5) * 3 * w;
+    let ax = i - (gx - RING), ay = j - gy;   // left core, ccw
+    let f = G / (ax * ax + ay * ay + 4);
+    u[k] += -f * ay; v[k] += f * ax;
+    ax = i - (gx + RING);                    // right core, cw
+    f = -G / (ax * ax + ay * ay + 4);
+    u[k] += -f * ay; v[k] += f * ax;
+    u[k] += (Math.random() - 0.5) * 1.4 * w;
   }
 }
 
