@@ -33,6 +33,7 @@
     "shorewebkit": "node scripts/shorewebkit.mjs",
     "campfirecheck": "node scripts/campfirecheck.mjs",
     "fireflymeadowcheck": "node scripts/fireflymeadowcheck.mjs",
+    "ballooncheck": "node scripts/ballooncheck.mjs",
     "murmurationcheck": "node scripts/murmurationcheck.mjs",
     "snowglobecheck": "node scripts/snowglobecheck.mjs",
     "xmas-santacheck": "node scripts/xmas-santacheck.mjs",
