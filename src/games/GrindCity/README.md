@@ -12934,3 +12934,50 @@ sticker is a later slice's work, not this one's. And the drive is
 harness-seated (teleport onto the basin's floor); the real run reaches the
 same basin through the same gate, and grindcheck's killer law owns the
 airborne trench control this leg cannot fake.
+
+## Slice 203 — THE STICKER WEARS THE SKY (#3941)
+
+Slice 202 shipped the water a surface and left its own gap honest: "the
+SURFACE below it is lit (normals + sky IBL), the sticker is not — lighting
+the sticker is a later slice's work." This is that slice. The ripple
+highlight was a `MeshBasicMaterial` — self-colored, the same pale blue at
+noon and at night: a sticker PASTED over the water while the water beneath
+it answered the sky. The ring is now lit water.
+
+**The change (`art.js`, one material).** The ring's `MeshBasicMaterial`
+becomes a `MeshStandardMaterial` with the water's OWN response —
+`roughness: 0.14, metalness: 0.05`, the same numbers the basin surface
+carries — so sticker and surface never disagree about what water looks
+like. The annulus faces up, so under the global `scene.environment`
+(slice 196's sky IBL at `SKY_ENV_INTENSITY`) it samples the same sky rows
+the water does: its sheen is the sky's and not its own. No per-material
+envMap wiring, no emissive — "never a glow" survives as a law the material
+itself enforces: a dark park darkens the ring instead of pasting a
+self-lit sticker over it. Slice 202's law is untouched: the five numbers,
+the crest-ride (`baseY + rippleCrest`), the life fade, the swell
+displacement, the same-tick wiring, zero sim bytes — a material swap does
+not move a single vertex law, and the grindswell leg's probe numbers must
+not move.
+
+**The proof.** grindcheck's slice-203 block pins the material law on the
+MUTANT source: the ring's material is the exact lit standard literal (no
+emissive, no per-material envMap), the unlit `MeshBasicMaterial({ color:
+0xa8c8d8 …` sticker is gone, and `roughness: 0.14, metalness: 0.05` rides
+BOTH the basin surface and the ring (×2) so the match is pinned, not
+promised; a second pin re-owns slice 202's literals (the fade, the
+crest-ride, `rippleSwell`) so a material swap cannot quietly move the
+water's law. Mutants `stickunlit` (revert to MeshBasicMaterial — the
+sticker is pasted back) and `stickglow` (add emissive — the ring glows on
+its own) both die. The page legs re-run as-is: grindswell 7/7 (the probe
+numbers are vertex laws; the material swap leaves them byte-identical) and
+slice 198's grindpuddle leg.
+
+**Honest gaps left.** The pixel sheen A/B is still unwritten (slice 202's
+gap (b)): at 1280×720 the ring is a few pixels wide and the lit-vs-unlit
+difference rides the sky's brightness at that instant — the proof is the
+material law, not a luminance A/B. The ring remains slice 198's flat
+annulus (no curvature shading of its own — it is a raised film of water,
+not a lens); shading the annulus by the crest's SLOPE is a later slice's
+work. And the fog law is untouched: the ring keeps `fog: false` (a crisp
+highlight near the player), the basin surface keeps the park's fog — if
+that ever reads as disagreement, it is a one-key slice, not this one's.
