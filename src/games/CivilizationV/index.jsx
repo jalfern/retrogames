@@ -1207,7 +1207,14 @@ const CivilizationVGame = () => {
                 convention, see VirtualControls) or every left-half button dies
                 at the phone shape — hit-test lands on data-vc="stick". */}
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100 z-50' : 'opacity-0'}`}>
-                <div className="absolute top-2 left-3 right-3 flex flex-wrap items-center gap-2 text-white font-mono text-xs">
+                {/* #6205 e″ pass: this strip used to sit at top-2, i.e. exactly in
+                    the chrome band — ROME rode ARCADE, the war span rode FEEDBACK,
+                    and the I·VICTORY button's right end went under the docked WATCH
+                    pill. Dock it below the chrome band on the MetroidLite/#4268
+                    idiom (4.75rem + safe-area, the same line the pill docks on) and
+                    reserve the pill column on the right (pr…8rem, the GrindCity/
+                    LodeRunner shape) so no span or button ever reaches x = W−124. */}
+                <div className="absolute left-3 right-3 flex flex-wrap items-center gap-2 pr-[8rem] text-white font-mono text-xs" style={{ top: 'calc(4.75rem + var(--sat, 0px))' }}>
                     <span className="px-2 py-0.5 rounded bg-red-700/70 border border-red-300/50 text-red-50 font-bold">ROME</span>
                     <span ref={setHud('turn')} className="text-cyan-200">TURN 1/40</span>
                     <span ref={setHud('cap')} className="text-amber-200">NO CITY — press E to settle</span>
@@ -1233,7 +1240,10 @@ const CivilizationVGame = () => {
                     <button onClick={() => actRef.current.toggleVPanel && actRef.current.toggleVPanel()} className="pointer-events-auto border border-yellow-300/60 rounded px-2 py-0.5 bg-black/40 text-yellow-100 text-[11px]">I · VICTORY</button>
                     <span ref={setHud('sel')} className="text-white/70 ml-auto">tap a unit</span>
                 </div>
-                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/4 text-center font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />
+                {/* #6205 e″ pass: docking the strip below the chrome pushed its last
+                    row (founded-state) into the toast's old top-1/4 band; top-1/3
+                    clears the strip's deepest wrap at desktop shapes. */}
+                <div ref={setHud('toast')} className="absolute inset-x-0 top-1/3 text-center font-mono font-bold text-xl transition-opacity duration-500" style={{ opacity: 0, color: '#ffe9a8', textShadow: '0 0 12px #c80' }} />
                 <span ref={setHud('hint')} className="absolute left-1/2 top-14 -translate-x-1/2 px-3 py-1 rounded bg-black/60 border border-amber-300/40 text-amber-100 font-mono text-xs font-bold whitespace-nowrap tracking-wider" style={{ display: 'none' }} />
                 <div className="absolute bottom-3 right-3 pointer-events-none flex flex-col items-end gap-1.5">
                     <div className="border border-amber-300/50 rounded px-3 py-1 bg-black/50 text-amber-100 font-mono text-[11px]">END TURN · Space</div>
@@ -1547,7 +1557,12 @@ const CivilizationVGame = () => {
             )}
 
             {screen === 'play' && helpOpen && (
-                <div className="absolute inset-x-0 top-16 flex justify-center pointer-events-none px-4">
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-4">
+                    {/* #6205 e″ pass: the HOW YOU WIN card auto-opens in startPlay and
+                        used to dock at top-16, putting its top edge through the HUD
+                        strip row and its top-right corner under the WATCH pill. Center
+                        it as a modal so the whole top band (chrome, strip, pill) stays
+                        clear; the card is pointer-events-auto and closes on GOT IT. */}
                     <div className="pointer-events-auto max-w-[min(92vw,560px)] rounded-lg border border-amber-300/50 bg-black/85 px-4 py-3 font-mono text-amber-100 text-[11px] leading-5 shadow-[0_14px_50px_#000]">
                         <b className="text-amber-300 tracking-widest">HOW YOU WIN</b> — take all 3 rival capitals, or reach Spaceflight and launch the ARK, or out-shimmer every rival in TOURISM; growing your capital to size {GOAL} is the golden shortcut.
                         <div className="opacity-80 mt-1">E settles · 1–4 build · Space ends the turn · drag to pan · right-drag orbits · Home re-centers · I tracks all three races (Q welds an Ark plate).</div>
