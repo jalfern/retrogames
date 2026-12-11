@@ -70,11 +70,25 @@ const HELI_VY = 150 / 60           // px/tick dive & climb — the sink reads as
 
 // Our own monster cast (#3094: no names, characters or credits from the 1986 original).
 export const MONSTERS = {
-    grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape' },
-    zarra: { name: 'ZARRA', sub: 'THE RIPSAW', ac: '#35e0d4', glow: '#9ffff4', dark: '#0b3a38', body: 'reptile' },
-    fenris: { name: 'FENRIS', sub: 'THE MOONFANG', ac: '#c98cff', glow: '#e2bdff', dark: '#2c1744', body: 'wolf' },
+    grog: { name: 'GROG', sub: 'THE BREAKER', ac: '#4dff7a', glow: '#8dffb3', dark: '#123a1f', body: 'ape', power: 'TOWERS TAKE 2 PER PUNCH' },
+    zarra: { name: 'ZARRA', sub: 'THE RIPSAW', ac: '#35e0d4', glow: '#9ffff4', dark: '#0b3a38', body: 'reptile', power: 'A MEAL HEALS 24' },
+    fenris: { name: 'FENRIS', sub: 'THE MOONFANG', ac: '#c98cff', glow: '#e2bdff', dark: '#2c1744', body: 'wolf', power: 'FRENZY AT 40 HP: +35% SPEED' },
 }
 export const MONSTER_KEYS = Object.keys(MONSTERS)
+
+// The roster is no longer cosmetic (#6376): one signature rule per monster,
+// keyed here so the pick changes the RULES, not just the rig. Zero new rng
+// draws live in any of them — seed + pads stay hash-identical (#494).
+export const MONSTER_RULES = {
+    grog: { punchDmg: 2 },                                         // THE BREAKER: a punch costs a tower 2 hp
+    zarra: { eatHeal: 24 },                                        // THE RIPSAW: a meal heals 24, not 16
+    fenris: { frenzyHp: 40, frenzyMove: 1.35, frenzyClimb: 1.35 }, // THE MOONFANG: at hp<=40 it walks & climbs x1.35
+}
+export const monsterRule = (gs) => MONSTER_RULES[gs.monster] || {}
+export const isFrenzied = (gs) => {
+    const rule = MONSTER_RULES[gs.monster]
+    return !!rule && rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp
+}
 
 // A US tour of real cities (geography, not anyone's IP) — the prototype's list.
 export const CITIES = ['PEORIA, IL', 'CHICAGO, IL', 'DULUTH, MN', 'KANSAS CITY, MO', 'ST. LOUIS, MO', 'JACKSONVILLE, FL', 'ATLANTA, GA', 'TAMPA, FL', 'MIAMI, FL', 'NEW ORLEANS, LA', 'HOUSTON, TX', 'DALLAS, TX', 'AUSTIN, TX', 'EL PASO, TX', 'SAN ANTONIO, TX', 'OKLAHOMA CITY, OK', 'TULSA, OK', 'SPRINGFIELD, MO', 'COLUMBIA, MO', 'WICHITA, KS', 'TOPEKA, KS', 'DENVER, CO', 'SALT LAKE CITY, UT', 'LAS VEGAS, NV', 'PHOENIX, AZ', 'LOS ANGELES, CA', 'SAN DIEGO, CA', 'SAN FRANCISCO, CA', 'SEATTLE, WA', 'PORTLAND, OR', 'VANCOUVER, BC', 'TORONTO, ON', 'MONTREAL, QC', 'OTTAWA, ON']
@@ -214,7 +228,9 @@ export function windowRect(b, r, c) {
 
 function damageBuilding(gs, b) {
     if (!b.alive || b.crumbling) return
-    b.hp--
+    // GROG, THE BREAKER: a punch costs a tower 2 hp (#6376) — demolition runs
+    // about twice as fast; every other monster lands 1.
+    b.hp -= monsterRule(gs).punchDmg || 1
     gs.events.push({ t: 'punch', x: b.x + b.w / 2, y: GROUND - b.h })
     if (b.hp <= 0) {
         b.crumbling = 0.0001
@@ -269,7 +285,9 @@ function killCivilian(gs, c, byPunch) {
 function eatCivilian(gs, c) {
     c.corpse = true
     c.eaten = true
-    gs.player.hp = Math.min(HP_MAX, gs.player.hp + EAT_HEAL)
+    // ZARRA, THE RIPSAW: the combo engine bites harder — a meal heals 24,
+    // not 16 (#6376). Window FOOD is city loot and stays 18 for everyone.
+    gs.player.hp = Math.min(HP_MAX, gs.player.hp + (monsterRule(gs).eatHeal || EAT_HEAL))
     addScore(gs, 250, c.x, c.y - 70)
     gs.combo = Math.min(gs.combo + 0.5, COMBO_CAP)
     gs.comboT = COMBO_DECAY
@@ -504,8 +522,8 @@ export function step(gs, pad) {
             p.x = side === -1 ? b.x - p.w / 2 - 1 : b.x + b.w + p.w / 2 + 1
             p.facing = side === -1 ? 1 : -1
             p.vx = 0; p.vy = 0
-            if (heldUp) p.y -= CLIMB_V
-            if (heldDown) p.y += CLIMB_V
+            if (heldUp) p.y -= CLIMB_V * (isFrenzied(gs) ? monsterRule(gs).frenzyClimb : 1)
+            if (heldDown) p.y += CLIMB_V * (isFrenzied(gs) ? monsterRule(gs).frenzyClimb : 1)
             if (left || right) {
                 const away = side === -1 ? -1 : 1
                 p.climb = null; p.onGround = false
@@ -527,7 +545,10 @@ export function step(gs, pad) {
     if (!p.climb) {
         const wasAirborne = !p.onGround
         const target = (right ? 1 : 0) - (left ? 1 : 0)
-        p.vx = target * MOVE
+        // FENRIS, THE MOONFANG: at hp<=40 the wolf frenzies — it walks x1.35
+        // (#6376). attackT is a visual window only, so the frenzy lives in the
+        // two real movement rates, walk and climb.
+        p.vx = target * MOVE * (isFrenzied(gs) ? monsterRule(gs).frenzyMove : 1)
         if (target !== 0) p.facing = target
         if (jump) {
             const climb = nearestClimbBuilding(gs)

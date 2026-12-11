@@ -15,6 +15,7 @@
 
 import {
     makeGame, step, stateHash, buildingsLeft, cityName, damagePlayer, buildCity,
+    MONSTERS, MONSTER_KEYS, MONSTER_RULES,
     W, GROUND, DAYS,
 } from '../src/games/Stomptown/sim.js'
 import { plan } from '../src/games/Stomptown/planner.js'
@@ -160,12 +161,18 @@ const flatten = (gs) => {
 {
     const gs = makeGame({ seed: 7 })
     disarm(gs)
+    isolate(gs)   // civilians to the boulevard edges: a punched bystander would lift the combo off the literal 300
     clearEv(gs)
     const b = gs.buildings[0]
+    // the punch-count proof needs a pure hp stream: pre-shattered windows roll
+    // no loot, so no BOMB stun can swallow a press mid-count (stompcheck's
+    // count only trusts lands)
+    b.wins.forEach((w) => { w.shattered = true })
     sideOf(gs, b, -1)
-    let n = 0
-    while (b.alive && b.crumbling === 0 && n++ < 400) play(gs, { a: gs.tick % 2 === 0 })
-    r.check('a tower takes exactly ceil(height/34) solid hits before it starts to fall', b.hp === 0 && b.crumbling > 0, `hp-was=${Math.ceil(b.maxhp)} h=${b.h}`)
+    let hits = 0, press = false
+    while (b.alive && b.crumbling === 0 && hits < 400) { press = !press; play(gs, { a: press }); if (press) hits++ }
+    r.check('GROG, THE BREAKER: a punch costs a tower 2 hp — this 12 hp tower falls in 6 punches (#6376)',
+        b.maxhp === 12 && hits === 6 && b.crumbling > 0, `maxhp=${b.maxhp} hits=${hits}`)
     const evs = []
     until(gs, () => !b.alive, 90); evs.push(...clearEv(gs))
     r.check('the falling tower flattens into rubble and reports landed', !b.alive && b.crumbling === 0 && gs.rubbles.length === 1 && evs.some((e) => e.t === 'landed'))
@@ -175,6 +182,86 @@ const flatten = (gs) => {
         flatten(gs2)
         return gs2.state === 'clear' && clearEv(gs2).some((e) => e.t === 'points' && e.pts === 1000)
     })())
+}
+
+// --------------------------------------- the roster is not cosmetic (#6376) ----
+// One signature rule per monster, pinned with literal numbers (the TETRIS
+// lesson): GROG's punch costs a tower 2, ZARRA's meal heals 24, FENRIS
+// frenzies at hp<=40 into x1.35 walk and climb. The rates are literals too:
+// MOVE = 330/60 = 5.5 px/tick (frenzy 7.425), CLIMB_V = 195/60 = 3.25
+// (frenzy 4.3875).
+{
+    // the same tower, counted per monster: seed 7's first tower has maxhp 12
+    const punchCount = (monster) => {
+        const gs = makeGame({ seed: 7, monster })
+        disarm(gs); isolate(gs); clearEv(gs)
+        const b = gs.buildings[0]
+        b.wins.forEach((w) => { w.shattered = true })   // pure hp stream: no loot roll, no BOMB stun mid-count
+        sideOf(gs, b, -1)
+        let hits = 0, press = false
+        while (b.alive && b.crumbling === 0 && hits < 400) { press = !press; play(gs, { a: press }); if (press) hits++ }
+        return { hits, maxhp: b.maxhp }
+    }
+    const zz = punchCount('zarra'), zf = punchCount('fenris')
+    r.check('ZARRA and FENRIS land 1 per punch — the same 12 hp tower takes all 12 (#6376)',
+        zz.maxhp === 12 && zz.hits === 12 && zf.maxhp === 12 && zf.hits === 12,
+        `zarra=${zz.hits}/${zz.maxhp} fenris=${zf.hits}/${zf.maxhp}`)
+
+    // ZARRA, THE RIPSAW: the meal heal, measured off the same setup as the
+    // grog 60->76 pin above — hers must read 60 -> 84.
+    {
+        const gs = makeGame({ seed: 2, monster: 'zarra' }); disarm(gs)
+        gs.player.hp = 60; gs.combo = 1; gs.comboT = 0
+        const c = gs.civilians[0]
+        gs.civilians.forEach((cc, i) => { if (i !== 0) cc.x = c.x > gs.cityLen / 2 ? 60 : gs.cityLen - 60 })
+        gs.player.x = c.x
+        clearEv(gs)
+        play(gs, { b: true })
+        r.check('ZARRA, THE RIPSAW: her meal heals 24 — 60 climbs to 84, not 76 (#6376)',
+            gs.player.hp === 84, `hp=${gs.player.hp}`)
+    }
+
+    // FENRIS, THE MOONFANG: the frenzy, at the literal boundary and in the
+    // literal rates. Walk runs left from the spawn (x 140) into clear street;
+    // the climb grabs seed 3's first facade and holds UP.
+    {
+        const walk10 = (monster, hp) => {
+            const gs = makeGame({ seed: 3, monster }); isolate(gs)
+            gs.player.hp = hp
+            const x0 = gs.player.x
+            for (let i = 0; i < 10; i++) play(gs, { left: true })
+            return gs.player.x - x0
+        }
+        const dF = walk10('fenris', 40), d41 = walk10('fenris', 41), dG = walk10('grog', 40)
+        r.check('FENRIS, THE MOONFANG: frenzy at hp<=40 — 74.25 px in 10 ticks, not 55 (#6376)',
+            Math.abs(dF + 74.25) < 1e-6, `dx=${dF}`)
+        r.check('the frenzy threshold is literal: at hp 41 the wolf walks the standard 55',
+            Math.abs(d41 + 55) < 1e-6, `dx=${d41}`)
+        r.check('frenzy is the wolf\'s alone: GROG at hp 40 still walks 55',
+            Math.abs(dG + 55) < 1e-6, `dx=${dG}`)
+        const climb10 = (monster, hp) => {
+            const gs = makeGame({ seed: 3, monster }); isolate(gs)
+            gs.player.hp = hp
+            const b = gs.buildings[0]
+            sideOf(gs, b, -1)
+            play(gs, { up: true })   // the grab tick takes hold of the wall — no vertical move
+            const y0 = gs.player.y
+            for (let i = 0; i < 10; i++) play(gs, { up: true })
+            return y0 - gs.player.y
+        }
+        const cF = climb10('fenris', 40), c41 = climb10('fenris', 41)
+        r.check('the frenzied wolf scales the facade at 4.3875 px/tick — 43.875 in 10 (#6376)',
+            Math.abs(cF - 43.875) < 1e-6, `drop=${cF}`)
+        r.check('at hp 41 the climb is the standard 3.25 px/tick — 32.5 in 10',
+            Math.abs(c41 - 32.5) < 1e-6, `drop=${c41}`)
+    }
+
+    // the structural law: no monster may be a cosmetic member
+    r.check('every monster carries a rule set and a select-screen power line (#6376)',
+        MONSTER_KEYS.every((k) => !!MONSTER_RULES[k]) &&
+        MONSTER_KEYS.every((k) => typeof MONSTERS[k].power === 'string' && MONSTERS[k].power.length > 0) &&
+        /MONSTERS\[k\]\.power/.test(readFileSync(JX, 'utf8')),
+        MONSTER_KEYS.map((k) => `${k}:${!!MONSTER_RULES[k]}`).join(' '))
 }
 
 // --------------------------------------------------- the new-day ledger ----
@@ -835,6 +922,11 @@ if (process.argv.includes('--mutate')) {
         ['the strafe run never fires', SIMF, 'if (h.reload <= 0 && dist < 640) {', 'if (false) {'],
         ['the hunter parks at the band forever', SIMF, `if (h.strafeT <= 0) h.mode = 'climb'`, `if (false) h.mode = 'climb'`],
         ['the dive teleports instead of sinking', SIMF, 'h.y += HELI_VY', 'h.y = STRAFE_Y'],
+        // the roster rules (#6376): each mutant kills one signature law
+        ['the breaker punches for 1', SIMF, 'grog: { punchDmg: 2 }', 'grog: { punchDmg: 1 }'],
+        ['the ripsaw heals like anyone', SIMF, 'zarra: { eatHeal: 24 }', 'zarra: { eatHeal: 16 }'],
+        ['the moonfang never frenzies', SIMF, 'rule.frenzyHp != null && gs.player.hp <= rule.frenzyHp', 'false'],
+        ['the frenzy slows the wolf', SIMF, 'frenzyMove: 1.35', 'frenzyMove: 1'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {

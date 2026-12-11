@@ -541,6 +541,7 @@ const StomptownGame = () => {
                             <div key={k} className="font-mono px-3 py-2 rounded-lg border" style={{ borderColor: i === sel ? MONSTERS[k].ac : 'rgba(255,255,255,.14)', color: i === sel ? MONSTERS[k].ac : 'rgba(255,255,255,.55)', boxShadow: i === sel ? `0 0 18px ${MONSTERS[k].ac}44` : 'none' }}>
                                 <span className="font-bold text-sm">{MONSTERS[k].name}</span>
                                 <span className="block text-[8px] tracking-widest opacity-70">{MONSTERS[k].sub}</span>
+                                <span className="block text-[8px] tracking-wider mt-1" style={{ opacity: i === sel ? 0.95 : 0.5 }}>{MONSTERS[k].power}</span>
                             </div>
                         ))}
                     </div>
