@@ -586,6 +586,47 @@ main() {
     kick_slot a "${A_TARGET:-}" com.jalfern.forge
     kick_slot b "${B_TARGET:-}" "$SLOTB_JOB"
 
+    # ---- 4a. M5 BUILDER SLOTS c, d (2026-12-10, Jon) ----------------------
+    # Two more builders whose model runs on the M5 Ultra Studio's oMLX
+    # (sfm5studio, 100.65.45.116 over Tailscale; forge.sh routes them through
+    # provider omlxm5). They are deliberately OUTSIDE lanes.mjs's two-slot
+    # plan: a free M5 slot is kicked UNTARGETED and its session runs
+    # FORGE.md's own ladder; forge-claim.sh (one liveness namespace for every
+    # lane id) keeps it off items another lane holds. Merging this IS the
+    # install (the slot-b pattern): the jobs bootstrap from origin/main.
+    # Guards: halt, the M5 answering, the slot's own liveness (pid, pinned dev
+    # port, #3419 witnesses) and a 30-minute per-slot throttle, so a slot that
+    # finds nothing to claim cannot loop.
+    if [[ "$HALTED" != yes ]]; then
+        M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
+        for m5s in c d; do
+            m5job=com.jalfern.forge-$m5s
+            m5dev=5181; [[ "$m5s" == d ]] && m5dev=5182
+            if [[ "$DRY" != 1 ]] && ! launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1; then
+                if git -C "$REPO" show "origin/main:scripts/$m5job.plist" > "$HOME/Library/LaunchAgents/$m5job.plist" 2>/dev/null \
+                   && launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$m5job.plist" >> "$LOG" 2>&1; then
+                    log "installed $m5job (M5 slot $m5s)"; ACTIONS+=("m5-installed:$m5s")
+                else
+                    log "$m5job install failed"; rm -f "$HOME/Library/LaunchAgents/$m5job.plist"
+                fi
+            fi
+            launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1 || continue
+            if [[ -z "$M5_CODE" || "$M5_CODE" == 000 ]]; then
+                log "M5 slot $m5s: model unreachable — not kicked"; ACTIONS+=("m5-down:$m5s"); continue
+            fi
+            m5pat="opencode run.*THE FORGE on slot $m5s\\."
+            pgrep -f "$m5pat" >/dev/null 2>&1 && continue
+            if lane_driven "$m5dev" || slot_live "$m5pat" "$LOG_DIR/last-forge-$m5s.log"; then
+                ACTIONS+=("slot-alive:$m5s"); continue
+            fi
+            m5last=$(cat "$LOG_DIR/m5kick-$m5s.last" 2>/dev/null || echo 0)
+            (( $(date +%s) - ${m5last:-0} < 1800 )) && continue
+            [[ "$DRY" != 1 ]] && print -r -- "$(date +%s)" > "$LOG_DIR/m5kick-$m5s.last"
+            act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
+            ACTIONS+=("kicked:$m5s"); log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"
+        done
+    fi
+
     # ---- 4b. IDLE NEVER-DRY KICK (#869, shelf-wide #1571, per-slot #1615) --
     # #841's "never idle" lives inside the FORGE session, but a session only
     # starts when step 4 kicks: an empty TARGET left the builder idle for

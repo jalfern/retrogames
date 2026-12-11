@@ -26,6 +26,8 @@ sessions() {
         case "$args" in
             *"QA MASTER on node "*) lane="QA $(print -r -- "$args" | sed -E 's/.*QA MASTER on node ([a-z]+).*/\1/')" ;;
             *"THE FORGE on slot b"*) lane="builder-b" ;;
+            *"THE FORGE on slot c"*) lane="builder-c (M5)" ;;
+            *"THE FORGE on slot d"*) lane="builder-d (M5)" ;;
             *"THE FORGE"*)          lane="builder-a" ;;
             *)                      lane="other opencode run" ;;
         esac
@@ -41,6 +43,13 @@ show() {
     pgrep -f "opencode run.*THE FORGE( on slot a)?\." >/dev/null && n=$((n + 1))
     pgrep -f "opencode run.*THE FORGE on slot b\." >/dev/null && n=$((n + 1))
     echo "builders: $n/2 slots busy"
+    # M5 slots c, d (model on the M5 Ultra Studio): shown once their jobs are loaded.
+    if launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1; then
+        local m=0
+        pgrep -f "opencode run.*THE FORGE on slot c\." >/dev/null && m=$((m + 1))
+        pgrep -f "opencode run.*THE FORGE on slot d\." >/dev/null && m=$((m + 1))
+        echo "M5 builders: $m/2 slots busy"
+    fi
     if [[ -f "$HOME/Dev/retrogames/scripts/studiotrial.mjs" ]]; then
         echo "trial: $(node "$HOME/Dev/retrogames/scripts/studiotrial.mjs" status 2>/dev/null)"
     fi
