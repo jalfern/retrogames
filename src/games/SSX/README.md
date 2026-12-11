@@ -734,3 +734,18 @@ drag or pad button takes over and your held keys keep working. The watcher is
 the same autopilot as the CPU field and the attract, minus the attract's hot
 tricks — ssxcheck's #1624 gate rides five seeded tournaments on it alone.
 Browser leg in `npm run watchcheck` — needs `npm run dev`.
+
+## Drift field + feathered piste edge (#6363 — art pass)
+
+`surfaceInfo` layers a slow sine drift field over the lump noise: asymmetric
+troughs (pulled toward the theme shadow, blue excess halved so the day
+near-white guard keeps ~4 luma of headroom) and slight crests, so the piste
+keeps low-frequency luma variation that survives light clipping instead of
+clipping to a featureless white void at chase distance. The piste band no
+longer ends in a hard 50/50 edge: past |x| = 0.86 a `sin²` feather blends
+toward `T.edge`, peaking ~0.55 near |x| ≈ 1.10 and gone by 1.35 — the ramp
+starts late on purpose, because course 2 is dusk and the express-trough lane
+check (lane luma < side − 10 **and** lane blue ≥ red) needs the lane to stay
+blue-pushed; a ramp reaching x = 0.90 flips lane b−r to −1.2 and fails
+`ssxterraincheck`. Render-only: no `terrainY`, `SURF_TILE`, UV or `SASTRUGI`
+change. Pinned by ssxterraincheck (85), ssxcheck (363), ssxmountaincheck (266).

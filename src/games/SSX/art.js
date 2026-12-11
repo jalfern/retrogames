@@ -253,6 +253,22 @@ export function surfaceInfo(c, s, x) {
     const bz = Math.cos(x * 2.7 + s * 0.11) * Math.sin(s * 0.61 + x * 0.6 + c.rollPhase * 1.7)
     const lump = bx * 0.55 + bz * 0.45
     rgb = rgb.map((v) => v * (1 + 0.03 * lump) + (lump < 0 ? T.shadow[0] * 0.012 * -lump : 0))
+    // #6363 drift field: broad asymmetric wind drift. Symmetric modulation gets
+    // eaten by sun clipping on bright piste (the snowfield read as a featureless
+    // white void at chase distance), so troughs pull toward T.shadow — the
+    // shadow side never clips — while crests only lift a hair. Two sine pairs
+    // (≈84–134 m along the run, ≈63–113 m across) keep the drift coherent at
+    // distance; amplitudes stay inside the #638 continuity budget.
+    const dw = Math.sin(s * 0.075 + x * 0.8 + Math.sin(x * 0.13 - s * 0.02) * 1.6)
+    const dw2 = Math.sin(s * 0.047 - x * 0.5)
+    const drift = -0.12 * Math.max(0, -dw) ** 1.4 - 0.05 * Math.max(0, -dw2)
+        + 0.035 * Math.max(0, dw) ** 1.2 + 0.015 * Math.max(0, dw2)
+    // trough target: shadow with its blue excess halved — dark enough to
+    // survive the sun clip, but the open-face whiteness guard (ssxmountaincheck:
+    // b-r < 40 on the day course) only had ~1 luma of headroom before this
+    const dd = T.shadow[2] - 0.55 * (T.shadow[2] - T.shadow[0])
+    if (drift < 0) rgb = rgb.map((v, k) => v + ((k === 2 ? dd : T.shadow[k]) - v) * -drift)
+    else rgb = rgb.map((v) => v * (1 + drift))
 
     // ---- snow vs rock ----
     const gx = (nat(s, x + 0.05) - nat(s, x - 0.05)) / 0.9
@@ -293,7 +309,17 @@ export function surfaceInfo(c, s, x) {
         const tc = Math.sin(s * 0.011) * 0.35 + Math.sin(s * 0.004 + 1.3) * 0.25
         const track = smooth01(1 - Math.abs(x - tc) / 0.55)
         rgb = rgb.map((v, k) => v * (1 - track * TRACK_DARKEN) + T.snowB[k] * 0.8 * track * TRACK_DARKEN)
-        if (a > 0.92 && a < 1.06) rgb = T.edge.map((v, k) => (v + rgb[k]) / 2)
+        // #6363 feathered edge: the old 50/50 band at |x|≈0.92–1.06 left a hard
+        // cyan decal at chase distance. A wide sin² ramp (|x| 0.86→1.35, peak
+        // ≈0.55 at |x|≈1.10) still marks the piste but bleeds into the snow on
+        // both sides — no hard line anywhere in the sweep. The ramp starts out
+        // past the express-trough lanes so a dusk lane keeps its blue-packed
+        // read (ssxterraincheck pins b ≥ r there).
+        if (a > 0.86) {
+            const u = Math.min(1, (a - 0.86) / 0.49)
+            const edgeT = 0.55 * Math.sin(Math.PI * u) ** 2
+            if (edgeT > 0) rgb = rgb.map((v, k) => v + (T.edge[k] - v) * edgeT)
+        }
         rockT = Math.min(rockT, smooth01((grad - 0.5) / 0.4))
     }
     if (rockT > 0) {
@@ -398,7 +424,7 @@ export function detailTexture(theme) {
                 const cy = 1 + Math.floor(rnd() * 3)
                 const ph = rnd() * Math.PI * 2
                 const amp = 4 + rnd() * 3
-                for (const [style, lift] of [['rgba(96,108,140,0.16)', 0], ['rgba(255,255,255,0.30)', -2.5]]) {
+                for (const [style, lift] of [['rgba(96,108,140,0.24)', 0], ['rgba(255,255,255,0.30)', -2.5]]) {
                     g.strokeStyle = style
                     g.lineWidth = lift === 0 ? 5 : 2.6
                     g.beginPath()
