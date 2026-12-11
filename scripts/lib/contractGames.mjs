@@ -63,6 +63,7 @@ const GAMES = [
     { id: 'grind-city', path: '/grind-city' }, // #3106: skate park, one park long lines
     { id: 'skyward', path: '/skyward' }, // #3105: flight school, rung 1
     { id: 'marble-rush', path: '/marble-rush' }, // #3107: sky-shelf marble roller, rung 1
+    { id: 'skyhook-salvage', path: '/skyhook-salvage' }, // #6166: cargo airship over a storm sea, slice 1
     { id: 'pitfall', path: '/pitfall' }, // #4894: the jungle joins the spine with its escape endings
     { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
 ]
@@ -158,6 +159,10 @@ const PATTERNS = {
     // hashes stay deterministic.
     'skyward': (i) => ({ x: Math.sin(i * 0.05) * 0.65, y: Math.sin(i * 0.031) * 0.5 - 0.15, a: i % 97 < 5, b: i % 211 === 0 }),
     'marble-rush': (i) => ({ up: i % 180 < 130, left: i % 97 < 22, right: i % 97 >= 30 && i % 97 < 55, down: i % 149 >= 90 && i % 149 < 100, x: Math.sin(i * 0.04) * 0.5 }),
+    // #6166: the airship — gentle analog yaw and a slow altitude hunt so the
+    // survey loop gets flown and the hull occasionally bites (splashdowns are
+    // legal; the run keeps ticking and hashes stay deterministic).
+    'skyhook-salvage': (i) => ({ x: Math.sin(i * 0.037) * 0.7, y: Math.sin(i * 0.021) * 0.6, up: i % 151 < 40, down: i % 151 >= 110 && i % 151 < 140 }),
     contra: (i) => ({ left: i % 89 < 18, right: i % 89 >= 24 && i % 89 < 70, up: i % 53 < 8, down: i % 53 >= 30 && i % 53 < 38, a: i % 17 < 2, b: i % 5 < 3 }),
     // #2808: the pod-shooter — steady stream, sideways sway to sample the
     // lane war, occasional thrusts (death by edge is legal; respawn keeps

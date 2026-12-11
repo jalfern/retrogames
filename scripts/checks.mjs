@@ -133,6 +133,11 @@ export const SCOPES = {
   // pass, and the runtime pop knob snaps only the wind-channel composition,
   // not the #4315 clip crossfade that dominates the pixels (see #4327).
   skate: { dirs: ['src/games/GrindCity'], lint: [], checks: ['grindcheck', ['grindcheck', true], 'grindcamcheck'], smoke: ['grindposedrive'] },
+  // SKYHOOK SALVAGE (#6166): cargo airship over the storm sea; the sim is pure
+  // and the survey loop is its own witness, so skyhookcheck is Node-only —
+  // 29 tests pin the field brake, the survey earn, the storm ladder and
+  // determinism, plus four mutants on the nightly.
+  skyhook: { dirs: ['src/games/SkyhookSalvage'], lint: [], checks: ['skyhookcheck', ['skyhookcheck', true]], smoke: [] },
 };
 
 // #1575: the explicit manual park. A check script that joins scripts/ with a
