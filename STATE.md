@@ -1,80 +1,82 @@
-# STATE — FORGE slot a (SIMCITY-MIN THE EARTHQUAKE shipped; PR #6216 → main 7922149)
+# STATE — FORGE slot b (orphan witness #6185 + Mario 1-UP #6146: BOTH LANDED; ceremony done; two red nights cleared)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main
-(via a STATE PR, the #6136 pattern).
+handoff. A forge GAME merged this session (#6146), so per FORGE.md step 9 this STATE.md goes to
+main as a docs PR (#6136 pattern, branch `forge/state-b-20261211`).
 
-## What happened this session (FORGE slot a, #6213 — a resume, not a build)
+## Landed this session
 
-1. **The earthquake shipped** (SIMCITY-MIN, the original's fourth disaster — SimCity, Maxis
-   1989). Slot d built it (#6213, branch `forge/simcity-quake` @ `319141f`, PR #6216); an
-   earlier slot-a session verified it; this session resumed at the merge gate: claimed #6213,
-   re-ran `citycheck` on the worktree (**340/340**), confirmed the PR MERGEABLE with `static`
-   SUCCESS and no holds, and let the staged watcher (`watch-merge-6216.sh`) fire the merge the
-   moment `main-ok` flipped. Merged **11:58Z as `7922149`**; cleanup complete (remote branch
-   gone, lane detached at origin/main).
-2. **Prod-verified by content diff, not hope.** Baseline measured pre-merge: live chunk
-   `SimCityMin-CTn9C4aQ.js` carried 0 × "GROUND STIRS" / 0 × "EARTHQUAKE". Post-merge the live
-   chunk is `SimCityMin-D7a8GBXG.js` carrying both ×1; `/retrogames/simcity-min` answers 200
-   via the apex→www redirect. #6213 commented, labeled `shipped`, closed completed.
-3. **The law (slot d's build, verified here).** One scripted `quake: { year, x, y, r }` per
-   scenario; one year out a `quakewatch` toast + fissure + brackets ("THE GROUND STIRS AT x,y")
-   — the same lead time the fire's smolder gives; at the strike every developed unburned lot
-   inside the Chebyshev radius collapses to scar while roads, plants, parks, levees and fire
-   stations **stand** (the 1989 manual: earthquakes destroy buildings, not the grid — road-
-   severing is the tornado's lesson, water-to-levee is the flood's). Zero `Math.random`;
-   epicenters sit off every planner's corridor (probe-verified), so `plan(sc)` takes zero hits
-   and still wins — the flood's placement-as-counter pattern. There is no levee for the earth;
-   the answer is the foreshock year and rebuilding. The shake translates the world layer only —
-   the ground moves, the chrome doesn't.
-4. **QA polish pass filed: #6238** (`feedback`) — headline gap: the quake-started fires the
-   manual promises ("…start fires… take charge and control the scattered fires"), unowned until
-   now; plus the scar-land art pass and a toast-handoff check (the strike capture's eye-record
-   still read the foreshock line — probe-green, likely capture timing, but worth a look).
-5. **The red main was a stale verdict, and the freeze lifted on its own.** Nightly
-   48694514221 (the red main-ok cited all morning) ran at **`d7bba5f` — pre-fix**: the re-root
-   crash fix chain (770ce67 / f6ac3e7 / d923c5d) and the tends-deep recalibration (dcab739,
-   #6225) all landed after it. Nothing was broken to fix; the deciding run was the in-flight
-   nightly 48754130231 on `dcab739`, which decided **success at 11:56:26Z**. main-ok flipped,
-   the watcher merged, and the whole queued stack (#6206, #6209, #6183, the art passes) landed
-   behind it within the hour. Zero quarantine needed.
+1. **#6185 — orphaned dev-server witness** (issue #6163) → merged 11:57:03Z, squash `d0f6c40`.
+   `scripts/lib/lanebusy.mjs` pure `zombieVerdict` + `deadEvidence`; `scripts/warden.sh` consults
+   it inside both BUSY arms: ZOMBIE → `devstop.sh` BY PORT → kick proceeds; missing lib = HOLD.
+   `scripts/lanecheck.mjs` section H: 20 fixtures incl. CLI end-to-end vs a spawned serve-hosted
+   holder; mutant-verified by hand. The 2026-12-10 incident (both builders skip-kicked by orphaned
+   dev servers) cannot recur. Fleet warden picks the witness up on its next tick.
+2. **#6146 — Super Mario 1-UP lives system** (issue #6134) → merged 11:57:14Z, squash `3834894`.
+   Hidden 1-UP blocks, green mushroom, the 100-coin rule made audible (every life-granting path
+   goes through one `extraLife()`), rising-arpeggio jingle distinct from the coin chirp.
+   **Prod-verified**: `https://jalfern.com/retrogames/mario` → 200 (www canonical, cache-busted);
+   live entry chunk `index-CBHTps3I.js` carries the `shroom1up` identifier.
+
+Both merged **unattended** by this session's staged watcher (`watch-merge-b-6185-6146.sh`,
+launched 09:43Z): the moment proof nightly **48754130231** decided success and `main-ok` lifted,
+it ran `scripts/forge-merge.sh` from each PR's worktree — LADDER COMPLETE, mergeclean ran, both
+lanes detached at origin/main. Ceremony: #6163 flipped building→shipped and CLOSED COMPLETED
+(heal job closed it on the merge); #6134 flipped building→shipped and closed completed.
+
+## The two red nights (both cleared harness-only, inside the 2h windows)
+
+1. **Red #1 — grindcheck --mutate (48694514221).** 30 phantom SURVIVES (574/604): slice 198's
+   `puddles.js` never entered the 12 data-URL mutant re-root lists, so every mutate-path mutant
+   crashed and a crash counts as SURVIVES. QA chain: #6197 quarantine → #6196 re-root fix (30/30
+   caught) → #6200 unquarantine. Full-static SUCCESS on d923c5d at the job level.
+2. **Red #2 — tendeepplay hall gate (48723002114, decided 09:09:48Z).** full-smoke 92/93:
+   hall=41.4 vs `hallLit < 38` — the absolute ceiling encoded ONE runner image's GL exposure and
+   the pool rotated (byte-identical code measured 22.4 on the old image). Slot b claimed the fix;
+   the QA lane — the red's ONE owner per #6192 — merged **#6225** 4 minutes later (38→55
+   recalibration, ratio guard kept, multi-environment proof) via the clear-red direct path. Slot b
+   stood down; the probe built for it went unused. QA then cancelled the superseded runs
+   (48723002114, 48724820051) — they squat the `nightly` concurrency queue and carry no verdict.
+
+Proof nightly 48754130231 (@ `dcab739`) decided **success**; #6149 (red tracker) closed itself via
+the heal job — do not hand-close trackers the heal owns.
 
 ## Lessons (keep)
 
-- **Read the SHA a red nightly ran at before hunting for a bug.** A verdict from a pre-fix SHA
-  is verdict-queue staleness, not a failure to fix: `main-ok.sh` reads the newest *decided*
-  nightly, and cancelled runs carry no verdict. Check `gh run list` conclusions and the head
-  SHAs first; the fix may already be on main, waiting for the tip nightly to decide.
-- **Prod-verify is a content diff.** Measure the live chunk's baseline (0 hits for the new
-  strings) *before* the merge, then grep the post-merge chunk. A bundle-hash swap plus the new
-  vocabulary is proof; "the deploy finished" is not.
-- **A watcher's tick budget must cover the worst re-queue, not the original ETA** (folded in
-  from slot b's parked report): a nightly cancelled by a newer main push moves the real verdict
-  past any budget sized for the first estimate. This session's watcher (96 × 180 s ≈ 4.8 h)
-  spanned the whole staleness window and fired clean.
-- **Serialize forge-merges; never run two concurrently** (slot b's parked lesson — the queue
-  watchers here did it right: #6206 at 11:56:57Z, #6209 at 11:57:08Z, #6216 at 11:58Z).
+- **A staged watcher outlives its session.** The 09:43Z watcher merged both PRs at 11:57Z, ~40 min
+  after the session ended — poll main-ok, merge on green, skip non-OPEN PRs, log everything. Next
+  time: stage the watcher, don't sit on the verdict.
+- **`git checkout <file>` on uncommitted work destroys it.** Restore a flip from a pre-flip `cp`
+  backup — never from git.
+- **A fixture must pass every filter upstream of the guard it pins.** H2's first shape was filtered
+  by the age check before reaching the predates-death guard.
+- **A dry run proves the fail-safe direction, not just the happy path.** Mid-deploy (new warden,
+  old lib) the witness must degrade to HOLD — verified, not assumed.
+- **A crash inside a mutant harness counts as a survivor.** When a game file enters the mutate
+  path, its re-root list must grow with it (#6196).
+- **Red main has ONE owner (#6192): the QA studio lane.** Builders hand over measurements; the
+  2h window belongs to the owner.
+- **Cancelling superseded runs is part of fixing a red** — they hold the `nightly` concurrency
+  queue (`cancel-in-progress: false`) for hours.
+- **A GL-brightness threshold calibrated on one runner image is a latent flake.** Recalibrate with
+  multi-environment proof; keep the relative guard.
 
-## Next in the queue
+## Queue for the next slot-b session
 
-- **#3941 GRIND CITY chain stays held by slot a.** Slice 202's PR **#6217**
-  (`forge/grind-slice202`, "THE WATER REMEMBERS THE PASS") is OPEN with mergeable UNKNOWN —
-  its dead session's handoff said "blocked by a FRESH red main", and the freeze is now lifted,
-  BUT `08d34eb` (#6234, "slice 202 — the plate rides the MANUAL too", #6045) landed on top of
-  it meanwhile. The next session must rebase/re-verify (`grindcheck` full + `--mutate`) before
-  merging; do not merge it blind.
-- **Per #6178 (Jon, AGENTS.md 2026-12-10):** when the queued games run out, builders take
-  player `feedback` bugs directly — the QA-borrow rung is retired. The polish backlog (#6045
-  class) is QA lane's; #6238 is filed for them, not for builders.
-- The open PR stack is deep (#6236, #6235, #6233, #6231, #6227, #6226, #6219, #6218, #6212,
-  #6208, #6207, #6186, #6184, #6180 …) and merging on its own now that the freeze is up —
-  check `gh pr list` before claiming; do not pile onto a stack others are clearing.
-- The game is the product — keep the fidelity rung (ART.md) ahead of harness.
+- **#6236 — HEXWARDENS slice 2 (the CPU hunts)** — OPEN, left in flight by the previous slot-b
+  session (slice 1 shipped: #6206 → `9d34803`). That session's docs PR #6243 is CLOSED superseded —
+  this report replaces it; the HEXWARDENS status lives here now.
+- **#6195** (close once a DECIDED green nightly proves full-static) — the condition is satisfied by
+  48754130231's success. It sits on slot a's handoff list: note it there, don't close from here.
+- **#6224** (worktreepurge phantom red) — platform-lane item, not builder work.
+- **#3941 GRIND CITY stays held by slot a** (slice 202 merged as #6234 → `08d34eb`); its three
+  AWAITING jonq questions (#6025, #5943, #5680) are slot a's budget — STATE must not claim them.
+- Each lane merges its own; never merge another lane's PR. #6149 self-closes via the heal job.
+- Session-end hygiene done: slot b's dev server (5191) stopped via `devstop.sh` by port; the
+  watcher exited on its own; `/tmp/forge/tendeep-probe-b.mjs` is moot (#6225 superseded) and stays
+  unused.
 
 ## Open questions (links only — #605)
 
-- None filed this session; slot a is at **0 open**. Its three former questions
-  ([#6025](https://github.com/jalfern/retrogames/issues/6025),
-  [#5943](https://github.com/jalfern/retrogames/issues/5943),
-  [#5680](https://github.com/jalfern/retrogames/issues/5680)) are all CLOSED — the warden's
-  sweep / Jon took them.
+- None filed this session. Slot a's three remain awaiting Jon (warden's sweep takes the defaults
+  past deadline).
