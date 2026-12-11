@@ -129,6 +129,41 @@ const buildTopDust = (accent) => {
   }))
 }
 
+
+// #6126 art pass — the void between the status cluster (origin/title/loading/
+// helper, pinned up top) and the teaching block (pinned to the foot) is the
+// card's largest empty region on EVERY surface — desktop ~30% of the card, the
+// compact fill-card ~60% — so the card reads as a sparse splash screen instead
+// of a lit, ambient machine (ART.md §3: texture, not flat fills; the near/far
+// speck rhythm is the dust's own language). The shared dust spreads 40 far + 32
+// near specks over the WHOLE card, but the ~44–84% band carries almost nothing
+// specific — the top band got its near-field layer at #6012 and the void only
+// got what the random spread happens to drop. This layer adds a mid-band set:
+// 20 near-field specks biased to that dead band (44–84% top), slightly larger
+// and dimmer, slower — the same mulberry32 family and warm register as the rest
+// of the card's dust. Applies to desktop and compact alike (byte-identical
+// builders, same seed family), since the void is the whole card.
+const buildMidDust = (accent) => {
+  let s = 0x5e11a0
+  const rand = () => { // mulberry32 — same generator family as buildBootDust
+    s |= 0; s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
+  return Array.from({ length: 20 }, (_, i) => ({
+    left: 4 + rand() * 92,                   // % — across the card
+    top: 42 + rand() * 42,                   // % — the dead band: status cluster ends ~40%, teaching block pinned from the foot
+    size: 2.6 + rand() * 2.6,                // px — near-field, larger
+    o: 0.18 + rand() * 0.22,                 // peak opacity — dim
+    drift: 5 + rand() * 8,                   // px of upward drift per cycle
+    dur: 12 + rand() * 11,                   // s — slow
+    delay: -rand() * 20,                     // s, staggered start
+    color: warm[(i + 2) % 3],                // stays in-register
+  }))
+}
+
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -413,6 +448,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const bootDust = useMemo(() => buildBootDust(accent), [accent.glow, accent.hot])
   // #6012 art pass — compact surfaces only: the top-band dust layer (see buildTopDust).
   const bootTopDust = useMemo(() => buildTopDust(accent), [accent.glow, accent.hot])
+  // #6126 art pass — the mid-band void layer (see buildMidDust).
+  const bootMidDust = useMemo(() => buildMidDust(accent), [accent.glow, accent.hot])
 
   // Verb legend (#4140). The bar shows bare letters; the boot card owns the
   // slow cold boot — use it to say what the amber keys DO. Words come from
@@ -513,7 +550,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                         void; the shared dust gives it sparse specks only. Add a small
                         near-field layer biased to the upper band. Desktop renders the
                         exact same array, so it is byte-identical. */}
-                    {(fillCard ? bootDust.concat(bootTopDust) : bootDust).map((d, i) => (
+                    {(fillCard ? bootDust.concat(bootTopDust).concat(bootMidDust) : bootDust.concat(bootMidDust)).map((d, i) => (
                       <span
                         key={i}
                         className="dos-dust"
