@@ -217,6 +217,11 @@ function makeCraft(id, name, color, startArc, skill) {
         // lastLand — set from sim signals at the event, decayed per tick, never
         // on the wire, never in the hash. The rider's jump/land pose rides them.
         pop: 0, absorb: 0, sink: 0, // sink: slice-4 trough bite — cosmetic, never hashed
+        // slice 6 — THE EXIT: quality (0..1) of the hull's last drive-out,
+        // captured at touchdown. Same cosmetic kind as pop/absorb: never in
+        // the hash, never on the wire. The renderer's bow rooster and the
+        // seat's drive-out tone ride it; the physics rides the multiplier.
+        exitQ: 0,
         boost: 0, boosting: false,
         penalty: 0,                   // seconds of choked throttle left
         score: 0,                     // #3220: this hull's own bank — humans ride
@@ -497,6 +502,8 @@ function stepCraft(gs, c, pad) {
     // is wallpaper, not a moment.
     c.pop = Math.max(0, c.pop - DT * 2.4)
     c.absorb = Math.max(0, c.absorb - DT * 2.8)
+    // slice 6: the exit glow fades ~0.45 s — a moment, not wallpaper
+    c.exitQ = Math.max(0, c.exitQ - DT * 2.2)
 
     // --- hull on the swell ---------------------------------------------------
     // Rung 3: every sample is the front-mixed surface — the outgoing table
@@ -597,6 +604,9 @@ function stepCraft(gs, c, pad) {
             // water the difference. `absorb` is the impact captured above;
             // `c.throttle` is post-penalty-cap, so a missed gate also costs the
             // clean-exit commit. Zero rng — the lockstep stream never moves.
+            // The cosmetic twin of the multiplier: same inputs, no physics —
+            // the renderer/sound read this to paint the drive-out.
+            c.exitQ = exitQuality(pad.brake, c.throttle, c.lean, c.absorb)
             c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)
         }
     } else {
@@ -936,6 +946,8 @@ export function stateOf(gs) {
         pop: Math.round(p.pop * 100) / 100, absorb: Math.round(p.absorb * 100) / 100,
         // slice 4: trough-sink window strength (cosmetic, never hashed)
         sink: Math.round((p.sink || 0) * 100) / 100,
+        // slice 6: last-exit quality (cosmetic, never hashed)
+        exitQ: Math.round((p.exitQ || 0) * 100) / 100,
         stage: gs.stage,
         // swell as KAI feels it: front-mixed dominant amplitude at the hull
         swell: Math.round((gs.seaCur[0].amp + (gs.seaTarget[0].amp - gs.seaCur[0].amp) * frontW(gs.crafts[0].x, gs.crafts[0].z, gs.front)) * 100) / 100,
