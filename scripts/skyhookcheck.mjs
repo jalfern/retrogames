@@ -148,7 +148,7 @@ const {
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
 } = await import('../src/games/SkyhookSalvage/sim.js')
-const { buildSeaMesh, buildRig } = await import('../src/games/SkyhookSalvage/art.js')
+const { buildSeaMesh, buildRig, TIER_BEACON } = await import('../src/games/SkyhookSalvage/art.js')
 
 const DT = 1 / 60
 const runFor = (g, seconds, padFn) => {
@@ -1027,6 +1027,16 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 5: the rigs task)')
             g.rigs.every((r) => r.tier === 1 && r.contract === r.contractLen &&
                 r.contractLen === RIG_QUOTA + (g.area - 1) * RIG_QUOTA_AREA_STEP),
             g.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' '))
+    }
+
+    // — the upgrade is visible on the steel: the beacon wears the tier —
+    {
+        const beaconHex = (tier) => buildRig({ derrick: 1.0, tier }, null).beacon.material.color.getHex()
+        ok('quota: the crown beacon wears the tier colour (clamped at the last)',
+            beaconHex(1) === TIER_BEACON[0] && beaconHex(2) === TIER_BEACON[1] &&
+            beaconHex(3) === TIER_BEACON[2] && beaconHex(4) === TIER_BEACON[3] &&
+            beaconHex(9) === TIER_BEACON[TIER_BEACON.length - 1],
+            TIER_BEACON.map((c) => c.toString(16)).join(' '))
     }
 
     // — the task rides the sim: stateOf counts what's left, the hash mixes it —

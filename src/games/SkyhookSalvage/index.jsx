@@ -447,6 +447,22 @@ export default function SkyhookSalvageGame() {
         }
 
         // — sim tick + event drain —
+        // the quota payoff, as a function: the drain calls it on the sim's
+        // event, and the DebugKit action calls it DIRECTLY — an event pushed
+        // between ticks is wiped by the next tickSim (g.events.length = 0)
+        // before the drain ever sees it.
+        const fireQuota = (ev) => {
+            // slice 5: the contract is FILLED — the rig fires signal
+            // flares from its stack, the crew patches the hull, the rig
+            // upgrades (the beacon wears the new tier after rebuild).
+            const fy = seaHeight(gs.sea, ev.x, ev.z, gs.t, gs.storm)
+            throwFlare(ev.x + 6.5, fy + RIG_DECK + 12.5, ev.z + 6.5)
+            say(`RIG CONTRACT FILLED  +${QUOTA_BONUS + (gs.area - 1) * QUOTA_BONUS_AREA_STEP}` +
+                `  — HULL +${QUOTA_REPAIR}, RIG UPGRADED TO TIER ${ev.tier}`, 3.6)
+            audioController.playSweep(660, 1320, 0.4, 'triangle', 0.13)   // the flare's whistle up
+            audioController.playTone(988, 0.25, 'sine', 0.1, 0.18)        // the pay chime, higher
+            audioController.playNoise(0.5, 0.06)                          // burning hiss
+        }
         const drainEvents = () => {
             for (const ev of gs.events) {
                 if (ev.type === 'splash') {
@@ -480,16 +496,7 @@ export default function SkyhookSalvageGame() {
                     audioController.playSweep(520, 780, 0.3, 'triangle', 0.11, 0, 0.12) // the pay chime
                     shake = Math.max(shake, 0.3)
                 } else if (ev.type === 'quota') {
-                    // slice 5: the contract is FILLED — the rig fires signal
-                    // flares from its stack, the crew patches the hull, the rig
-                    // upgrades (the beacon wears the new tier after rebuild).
-                    const fy = seaHeight(gs.sea, ev.x, ev.z, gs.t, gs.storm)
-                    throwFlare(ev.x + 6.5, fy + RIG_DECK + 12.5, ev.z + 6.5)
-                    say(`RIG CONTRACT FILLED  +${QUOTA_BONUS + (gs.area - 1) * QUOTA_BONUS_AREA_STEP}` +
-                        `  — HULL +${QUOTA_REPAIR}, RIG UPGRADED TO TIER ${ev.tier}`, 3.6)
-                    audioController.playSweep(660, 1320, 0.4, 'triangle', 0.13)   // the flare's whistle up
-                    audioController.playTone(988, 0.25, 'sine', 0.1, 0.18)        // the pay chime, higher
-                    audioController.playNoise(0.5, 0.06)                          // burning hiss
+                    fireQuota(ev)
                 } else if (ev.type === 'lower') {
                     say('WINCH AWAY — LOWERING', 1.6)
                     audioController.playSweep(300, 120, 0.5, 'sawtooth', 0.05)
@@ -984,11 +991,13 @@ export default function SkyhookSalvageGame() {
                         if (!r) return 'no rigs'
                         r.contract = 0; r.tier++
                         gs.hull = Math.min(HULL_MAX, gs.hull + QUOTA_REPAIR)
-                        gs.events.push({ type: 'quota', x: r.x, z: r.z, tier: r.tier, pay: QUOTA_BONUS })
                         // re-task like the sim: a longer contract, freshly full
                         r.contractLen = RIG_QUOTA + (gs.area - 1) * RIG_QUOTA_AREA_STEP + (r.tier - 1)
                         r.contract = r.contractLen
                         rebuildRigs()
+                        // fire the payoff directly — a pushed event would be
+                        // wiped by the next tickSim before the drain sees it
+                        fireQuota({ x: r.x, z: r.z, tier: r.tier, pay: QUOTA_BONUS })
                         return `flare fired — rig tier ${r.tier}, contract ${r.contract}`
                     } },
                 ],
