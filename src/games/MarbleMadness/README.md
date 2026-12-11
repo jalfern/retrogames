@@ -176,3 +176,13 @@ policy-permanent (AudioController header).*
   slow 5.5 Hz vibrato (12→26 cents) in the same ≤10s warning band the tick-beep
   lives in. `setMusicVibrato` is opt-in on the engine: notes without it keep the
   exact old graph.*
+
+## Art pass — palette identity (#6137)
+
+The course palette was the original implementation's pastels (#264) and was never
+revisited. The 1984 cabinet's identity is polished silver checker tops, electric-blue
+cliff skirts and a near-black blue void, so `PAIRS` now holds three hues plus inverted
+twins (silver/gunmetal, electric teal, amber/rust) — keeping all six `race.pairs`
+indices distinct — and `SIDE1`/`SIDE2`/`SKY_BOT` follow the cabinet. The #3895 grain
+language (`tileTint`) is untouched; `marblecheck` asserts tint structure, not hex,
+so the palette is free to change.
