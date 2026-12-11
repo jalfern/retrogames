@@ -1,5 +1,6 @@
-// HEXWARDENS — turn-based hex tactics. Four wardens against a warband of
-// five on a seeded field of stone, groves, ruins and fog.
+// HEXWARDENS — turn-based hex tactics. Three seeded missions — slay the
+// general, hold the ford, escort the cart — against three armies on a field
+// of stone, groves, ruins, marsh and fog.
 //
 // Shell: one fixed-timestep rAF loop (FIXED_DT = 1000/60), canvas painted by
 // art.js, all game logic in sim.js (pure, seeded, Node-importable). Attract
@@ -20,13 +21,30 @@ import {
 } from '../../utils/gameContract'
 import { PRESS, MESSAGES } from './attract.js'
 import {
-    makeGame, step, autoStep, endTurnNow, tapAt, stateHash,
+    makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
 
 const SIM_MS = 1000 / 60
 const DEMO_BEAT = 26          // ticks between self-play unit actions in attract
+// The mission HUD line: name + live progress against the objective law.
+const missionProgress = (g) => {
+    const o = g.mission && g.mission.objective
+    if (!o) return ''
+    if (o.kind === 'slay') {
+        const gen = g.units.find((u) => u.side === 1 && u.cls === 'general')
+        return gen && !gen.alive ? 'GENERAL SLAIN' : 'SLAY THE GENERAL'
+    }
+    if (o.kind === 'survive') return `HOLD ${Math.min(g.turn, o.turns)}/${o.turns}`
+    if (o.kind === 'escort') {
+        const cart = g.units.find((u) => u.side === 0 && u.cls === o.cls)
+        if (!cart || !cart.alive) return 'CART LOST'
+        const d = hexDist(cart.c, cart.r, g.mission.exit.c, g.mission.exit.r)
+        return d === 0 ? 'AT THE SHRINE' : `CART ${d} OUT`
+    }
+    return ''
+}
 const KEYMAP = {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
     Space: 'a', KeyZ: 'a', KeyJ: 'a',
@@ -90,7 +108,11 @@ export default function HexwardensGame() {
 
         const endGame = () => {
             overAtRef.current = performance.now()
-            setEnd({ result: gs.end, score: gs.score, turn: gs.turn })
+            setEnd({
+                result: gs.end, score: gs.score, turn: gs.turn,
+                mission: gs.mission ? gs.mission.name : '',
+                line: gs.mission ? (gs.end === 'win' ? gs.mission.winLine : gs.mission.loseLine) : '',
+            })
             setMode('over')
             if (gs.end === 'win') {
                 [523, 659, 784, 1047].forEach((f, i) => audioController.playTone(f, 0.14, 'square', 0.07, i * 0.13))
@@ -118,6 +140,8 @@ export default function HexwardensGame() {
                 } else if (ev.type === 'turn') {
                     if (ev.side === 0) audioController.playSweep(330, 494, 0.14, 'triangle', 0.055)
                     else audioController.playSweep(220, 165, 0.16, 'triangle', 0.055)
+                } else if (ev.type === 'heal') {
+                    audioController.playSweep(520, 784, 0.12, 'sine', 0.04)
                 }
             }
         }
@@ -134,7 +158,8 @@ export default function HexwardensGame() {
                 }
                 return
             }
-            if (sc !== 'play' || !gs || gs.end) return
+            if (sc !== 'play' || !gs) return
+            if (gs.end) { endGame(); return }   // an external driver (the auto hook) ended it
             const pad = {
                 left: held.has('left'), right: held.has('right'),
                 up: held.has('up'), down: held.has('down'),
@@ -162,9 +187,11 @@ export default function HexwardensGame() {
                     : g.phase === 'player' ? '#ffd23e' : '#e5484d'
             }
             if (h.score) h.score.textContent = `SCORE ${g.score}`
+            if (h.mission) h.mission.textContent = g.mission ? `${g.mission.name} · ${missionProgress(g)}` : ''
             if (h.squad) {
                 const alive = (side) => g.units.filter((u) => u.alive && u.side === side).length
-                h.squad.textContent = `${'▮'.repeat(alive(0))}${'▯'.repeat(Math.max(0, 4 - alive(0)))} vs ${'▮'.repeat(alive(1))}${'▯'.repeat(Math.max(0, 5 - alive(1)))}`
+                const squadMax = g.squadMax || 4, armyMax = g.armyMax || 5
+                h.squad.textContent = `${'▮'.repeat(alive(0))}${'▯'.repeat(Math.max(0, squadMax - alive(0)))} vs ${'▮'.repeat(alive(1))}${'▯'.repeat(Math.max(0, armyMax - alive(1)))}`
             }
             if (endBtnRef.current) {
                 endBtnRef.current.style.display =
@@ -258,6 +285,7 @@ export default function HexwardensGame() {
                 state: () => (gs ? {
                     tick: gs.tick, turn: gs.turn, phase: gs.phase, score: gs.score,
                     end: gs.end || '', seed: gs.seed, st: screenRef.current,
+                    mission: gs.mission ? gs.mission.id : '',
                     squad: gs.units.filter((u) => u.alive && u.side === 0).length,
                     warband: gs.units.filter((u) => u.alive && u.side === 1).length,
                     hash: stateHash(gs),
@@ -285,6 +313,7 @@ export default function HexwardensGame() {
                 title: 'HEXWARDENS',
                 getState: () => gs ? [
                     `turn=${gs.turn} phase=${gs.phase} score=${gs.score} seed=${gs.seed} end=${gs.end || '-'}`,
+                    `mission=${gs.mission ? gs.mission.id : '-'} ${gs.mission ? missionProgress(gs) : ''}`,
                     `squad=${gs.units.filter((u) => u.alive && u.side === 0).map((u) => `${CLASSES[u.cls].name[0]}${u.hp}`).join(' ')} warband=${gs.units.filter((u) => u.alive && u.side === 1).map((u) => `${CLASSES[u.cls].name[0]}${u.hp}`).join(' ')}`,
                     `cursor=${gs.cursor.c},${gs.cursor.r} sel=${gs.sel ? gs.sel.id : '-'} hash=${stateHash(gs)}`,
                 ] : ['no game'],
@@ -311,6 +340,7 @@ export default function HexwardensGame() {
                 tick: gs ? gs.tick : 0, turn: gs ? gs.turn : 0, score: gs ? gs.score : 0,
                 done: gs ? !!gs.end : false, won: gs ? gs.end === 'win' : false,
                 seed: gs ? gs.seed : 0, phase: gs ? gs.phase : '-',
+                mission: gs && gs.mission ? gs.mission.id : '',
                 squad: gs ? gs.units.filter((u) => u.alive && u.side === 0).length : 0,
                 warband: gs ? gs.units.filter((u) => u.alive && u.side === 1).length : 0,
                 hash: gs ? stateHash(gs) : 0,
@@ -352,6 +382,7 @@ export default function HexwardensGame() {
                 <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
                     <span ref={setHud('turn')} className="text-amber-200 font-bold">TURN 1</span>
                     <span ref={setHud('phase')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">YOUR TURN</span>
+                    <span ref={setHud('mission')} className="hidden sm:inline text-emerald-200/70"></span>
                     <span ref={setHud('score')} className="hidden sm:inline text-white/70">SCORE 0</span>
                     <span ref={setHud('squad')} className="hidden lg:inline text-yellow-300/80">▮▮▮▮ vs ▮▮▮▮▮</span>
                 </div>
@@ -376,7 +407,7 @@ export default function HexwardensGame() {
                    centered copy while the hint is set (ArenaArchery/Myst). */
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none [html[data-rotate-hint]_&]:invisible">
                     <h1 className="text-4xl font-black mb-2" style={{ color: '#ffd23e', textShadow: '3px 0 0 #7a4a1f, -3px 0 0 #4a5568, 0 10px 24px #000' }}>HEXWARDENS</h1>
-                    <div className="font-mono mb-6" style={{ fontSize: 10, letterSpacing: '.4em', color: 'rgba(255,255,255,.55)' }}>FOUR WARDENS · ONE WARBAND · FOG AND HIGH GROUND</div>
+                    <div className="font-mono mb-6" style={{ fontSize: 10, letterSpacing: '.4em', color: 'rgba(255,255,255,.55)' }}>THREE MISSIONS · THREE ARMIES · FOG AND HIGH GROUND</div>
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                     <span className="block mt-4 text-amber-200/70 font-mono font-bold tracking-wider">◀▶▲▼ CURSOR · SPACE ACT · X / B CANCEL &amp; END TURN</span>
@@ -386,13 +417,16 @@ export default function HexwardensGame() {
 
             {screen === 'over' && end && (
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6 text-center">
+                    {end.mission && (
+                        <p className="text-xs tracking-[.35em] text-amber-200/60 mb-2">{end.mission}</p>
+                    )}
                     <h2 className={`text-4xl font-black mb-2 ${end.result === 'win' ? 'text-yellow-300' : 'text-red-400'}`}>
-                        {end.result === 'win' ? 'THE GENERAL FALLS' : 'THE WARDENS BREAK'}
+                        {end.line || (end.result === 'win' ? 'THE GENERAL FALLS' : 'THE WARDENS BREAK')}
                     </h2>
                     <p className="text-lg mb-1">SCORE {end.score} · TURN {end.turn}</p>
                     <p className="text-sm text-amber-200/80 mb-4">
                         {end.result === 'win'
-                            ? 'the warband scatters into the fog — the field is yours'
+                            ? 'the mission is done — the field remembers it'
                             : 'the field keeps its dead; regroup and take it again'}
                     </p>
                     <p className="text-sm text-amber-100/80 mb-4">R runs it back · any other key returns to the marquee</p>

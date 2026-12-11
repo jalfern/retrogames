@@ -3,9 +3,10 @@
 // game runs on is pinned here with crafted, deterministic scenes.
 //
 // Groups: boot · source hygiene · hex laws · movement · combat math · fog ·
-// turn flow · win/loss · CPU brain (slice 1: strike/perch/memory; slice 2:
-// threat map, threat-avoid movement, wounded preference, hold-fire floor,
-// bodyguard intercept, general retreat) · self-play termination + determinism.
+// turn flow · win/loss · rung 3 (mission data, marsh, grove heal, survive,
+// escort) · CPU brain (slice 1: strike/perch/memory; slice 2: threat map,
+// threat-avoid movement, wounded preference, hold-fire floor, bodyguard
+// intercept, general retreat) · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
 // every distance the scenes rely on is re-derived with the sim's OWN hex
@@ -14,18 +15,20 @@
 import { readFileSync } from 'node:fs'
 import { Report } from './lib/harness.mjs'
 import {
-    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, WARBAND,
+    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
-    damageOf, attack, endPlayerTurn, cpuStep, cpuActUnit, autoStep,
-    stateHash, strikeThreat, unitAt,
+    damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, autoStep,
+    stateHash, strikeThreat, unitAt, healAtTurnStart,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
 
 // A crafted board: flat plains unless `tiles` overrides, units placed by hand.
 // ids are the spec order. phase defaults to 'cpu' so cpuActUnit's guard passes.
-function scene(spec, { turn = 1, phase = 'cpu', tiles = null } = {}) {
+// mission defaults to MISSIONS[0] (ambush — the old slay-the-general law), so
+// every legacy scene keeps its semantics; objective groups pass their own.
+function scene(spec, { turn = 1, phase = 'cpu', tiles = null, mission = null } = {}) {
     const gs = makeGame(1)
     for (const t of gs.tiles) { t.elev = 0; t.terr = 'plain' }
     if (tiles) for (const [c, rr, e, terr] of tiles) gs.tiles[key(c, rr)] = { elev: e, terr: terr || 'plain' }
@@ -35,6 +38,7 @@ function scene(spec, { turn = 1, phase = 'cpu', tiles = null } = {}) {
         acted: false, moved: false, alive: true,
     }))
     gs.phase = phase; gs.end = null; gs.turn = turn; gs.events = []
+    gs.mission = mission || MISSIONS[0]
     gs.vis = [new Set(), new Set()]
     gs.observed = [new Uint8Array(TILES), new Uint8Array(TILES)]
     gs.lastSeen = [{}, {}]
@@ -53,19 +57,39 @@ const strikeReach = (gs, u, c, rr) => {
 
 // ------------------------------------------------------------------- boot ---
 {
-    const gs = makeGame(7)
-    r.check('boot: 9 units (4 squad + 5 warband)', gs.units.length === 9 &&
-        gs.units.filter((u) => u.side === 0).length === 4 && gs.units.filter((u) => u.side === 1).length === 5)
+    // seeds 3/4/5 walk the three missions in order (seed % MISSIONS.length)
+    const gsA = makeGame(3), gsF = makeGame(4), gsS = makeGame(5)
+    r.check('boot: mission pick follows seed % 3 (ambush/ford/shrine)',
+        gsA.mission.id === 'ambush' && gsF.mission.id === 'ford' && gsS.mission.id === 'shrine' &&
+        makeGame(7).mission.id === 'ford' && makeGame(8).mission.id === 'shrine' && makeGame(9).mission.id === 'ambush')
+    r.check('boot: ambush fields 4 squad + 5 warband', gsA.units.length === 9 &&
+        gsA.units.filter((u) => u.side === 0).length === 4 && gsA.units.filter((u) => u.side === 1).length === 5)
     r.check('boot: squad/warband classes exact',
-        gs.units.filter((u) => u.side === 0).map((u) => u.cls).sort().join() === [...SQUAD].sort().join() &&
-        gs.units.filter((u) => u.side === 1).map((u) => u.cls).sort().join() === [...WARBAND].sort().join())
-    r.check('boot: opens on player turn 1, full hp', gs.phase === 'player' && gs.turn === 1 &&
-        gs.units.every((u) => u.alive && u.hp === CLASSES[u.cls].hp))
-    r.check('boot: board is COLS×ROWS tiles', gs.tiles.length === TILES && gs.tiles.every((t) => t.elev >= 0 && t.elev <= 3))
-    const order = gs.cpuOrder.map((id) => gs.units.find((u) => u.id === id).cls)
+        gsA.units.filter((u) => u.side === 0).map((u) => u.cls).sort().join() === [...SQUAD].sort().join() &&
+        gsA.units.filter((u) => u.side === 1).map((u) => u.cls).sort().join() === [...ARMIES.warband.roster].sort().join())
+    r.check('boot: ford fields the general-less marauders; shrine fields the cart',
+        !gsF.units.some((u) => u.cls === 'general') && gsF.units.filter((u) => u.side === 1).length === 5 &&
+        gsS.units.some((u) => u.side === 0 && u.cls === 'cart') && gsS.units.length === 10)
+    let bootOk = true
+    for (const gs of [gsA, gsF, gsS]) {
+        if (!(gs.phase === 'player' && gs.turn === 1)) bootOk = false
+        if (!gs.units.every((u) => u.alive && u.hp === CLASSES[u.cls].hp)) bootOk = false
+        if (!(gs.tiles.length === TILES && gs.tiles.every((t) => t.elev >= 0 && t.elev <= 3))) bootOk = false
+        if (new Set(gs.units.map((u) => key(u.c, u.r))).size !== gs.units.length) bootOk = false
+        if (!gs.units.every((u) => inBounds(u.c, u.r))) bootOk = false
+        if (gs.squadMax !== gs.units.filter((u) => u.side === 0).length) bootOk = false
+        if (gs.armyMax !== gs.units.filter((u) => u.side === 1).length) bootOk = false
+    }
+    r.check('boot: every mission opens on player turn 1, full hp, distinct in-bounds deployment', bootOk)
+    // cpu order: the general acts LAST — for both armies that field one
+    const order = gsA.cpuOrder.map((id) => gsA.units.find((u) => u.id === id).cls)
     r.check('boot: cpu order puts the general LAST', order[order.length - 1] === 'general' && order.length === 5)
-    r.check('boot: deployment tiles distinct and in bounds',
-        new Set(gs.units.map((u) => key(u.c, u.r))).size === 9 && gs.units.every((u) => inBounds(u.c, u.r)))
+    const orderS = gsS.cpuOrder.map((id) => gsS.units.find((u) => u.id === id).cls)
+    r.check('boot: ironclad cpu order also ends on its general', orderS[orderS.length - 1] === 'general')
+    // the shrine exit is plain ground nobody stands on at boot
+    r.check('boot: shrine exit tile is plain and empty at boot',
+        gsS.tiles[key(MISSIONS[2].exit.c, MISSIONS[2].exit.r)].terr === 'plain' &&
+        !unitAt(gsS, MISSIONS[2].exit.c, MISSIONS[2].exit.r))
 }
 
 // --------------------------------------------------------- source hygiene ---
@@ -233,6 +257,143 @@ const strikeReach = (gs, u, c, rr) => {
     ])
     cpuActUnit(gsL, at(gsL, 0))
     r.check('end: squad wiped → loss, board over', gsL.end === 'loss' && gsL.phase === 'over')
+}
+
+// -------------------------------------------------- rung 3: mission data -----
+{
+    // one mission per law, well-formed rosters, distinct armies, full terrain
+    const kinds = MISSIONS.map((m) => m.objective.kind).join()
+    r.check('data: three missions, one per law (slay/survive/escort)',
+        MISSIONS.length === 3 && kinds === 'slay,survive,escort')
+    let rosterOk = true
+    for (const m of MISSIONS) {
+        if (!ARMIES[m.army]) rosterOk = false
+        for (const cls of [...m.squad, ...ARMIES[m.army].roster]) if (!CLASSES[cls]) rosterOk = false
+        if (!m.squad.includes('warden')) rosterOk = false
+        if (m.objective.kind === 'survive' && !(m.objective.turns > 0)) rosterOk = false
+        if (m.objective.kind === 'escort' &&
+            !(m.exit && inBounds(m.exit.c, m.exit.r) && m.squad.includes(m.objective.cls))) rosterOk = false
+        if (!m.name || !m.winLine || !m.loseLine) rosterOk = false
+    }
+    r.check('data: every mission fields a known roster, a warden, honest objective data', rosterOk)
+    const sig = (roster) => [...roster].sort().join()
+    const arms = Object.values(ARMIES).map((a) => sig(a.roster))
+    r.check('data: the three armies are distinct', arms.length === 3 && new Set(arms).size === 3)
+    let terrOk = true
+    for (const t of ['plain', 'grove', 'ruin', 'marsh']) {
+        const e = TERRAIN[t]
+        if (!e || typeof e.def !== 'number' || typeof e.cost !== 'number' || typeof e.heal !== 'number') terrOk = false
+    }
+    r.check('data: terrain table covers every terr with def/cost/heal', terrOk &&
+        TERRAIN.grove.def === 1 && TERRAIN.ruin.def === 1 && TERRAIN.plain.def === 0 && TERRAIN.marsh.def === 0 &&
+        TERRAIN.grove.heal === 1 && TERRAIN.ruin.heal === 0 && TERRAIN.marsh.heal === 0 &&
+        TERRAIN.plain.cost === 1 && TERRAIN.grove.cost === 1 && TERRAIN.ruin.cost === 1 && TERRAIN.marsh.cost === 2)
+}
+
+// -------------------------------------------------------- terrain: marsh -----
+{
+    // marsh costs 2: a mov-3 warden reaches the first marsh hex at cost 2 but
+    // cannot cross a chained pair (2+2 = 4 > 3)
+    const gs = scene([
+        { side: 0, cls: 'warden', c: 7, r: 6 },
+    ], { tiles: [[8, 6, 0, 'marsh'], [9, 6, 0, 'marsh']] })
+    const land = reachable(gs, at(gs, 0))
+    r.check('marsh: entering costs 2 — first hex at 2, chained pair out of reach',
+        land.get(key(8, 6)) === 2 && !land.has(key(9, 6)))
+    r.check('marsh: no cover — terrDef is 0 like plain', terrDef({ terr: 'marsh' }) === 0)
+    // the damage math agrees: a strike INTO marsh shaves nothing
+    const gsD = scene([
+        { side: 0, cls: 'lancer', c: 7, r: 6 },
+        { side: 1, cls: 'warden', c: 8, r: 6 },
+    ], { phase: 'player', tiles: [[8, 6, 0, 'marsh']] })
+    r.check('marsh: damage 6−2−0 = 4 (no cover shave)', damageOf(gsD, at(gsD, 0), at(gsD, 1)) === 4)
+}
+
+// --------------------------------------------------------- terrain: heal -----
+{
+    // groves mend at the START of the owner's turn: a wounded fighter on grove
+    // ground heals when the cpu phase drains back to the player
+    const gs = scene([
+        { side: 0, cls: 'fighter', c: 7, r: 6, hp: 5 },
+    ], { phase: 'player', tiles: [[7, 6, 0, 'grove']] })
+    endPlayerTurn(gs)
+    gs.cpuBeat = CPU_BEAT
+    cpuStep(gs)   // empty cpu order drains → startPlayerTurn → side-0 heal
+    r.check('heal: wounded fighter on grove mends 1 at turn start (5→6)',
+        at(gs, 0).hp === 6 && gs.events.some((e) => e.type === 'heal' && e.id === 0 && e.amount === 1))
+    // plain ground: no mend, no event
+    const gsP = scene([
+        { side: 0, cls: 'fighter', c: 7, r: 6, hp: 5 },
+    ], { phase: 'player' })
+    endPlayerTurn(gsP)
+    gsP.cpuBeat = CPU_BEAT
+    cpuStep(gsP)
+    r.check('heal: plain ground mends nothing', at(gsP, 0).hp === 5 && !gsP.events.some((e) => e.type === 'heal'))
+    // the cap: heals to maxHp and never past; full hp emits nothing
+    const gsC = scene([
+        { side: 0, cls: 'fighter', c: 7, r: 6, hp: 12 },   // maxHp 13
+    ], { phase: 'player', tiles: [[7, 6, 0, 'grove']] })
+    healAtTurnStart(gsC, 0)
+    r.check('heal: mends to the cap (12→13), never past maxHp', at(gsC, 0).hp === 13)
+    healAtTurnStart(gsC, 0)
+    r.check('heal: full hp emits nothing', at(gsC, 0).hp === 13 &&
+        gsC.events.filter((e) => e.type === 'heal').length === 1)
+    // side 1 heals too — the warband mends at the top of ITS turn
+    const gsE = scene([
+        { side: 1, cls: 'brute', c: 7, r: 6, hp: 10 },   // maxHp 16
+    ], { phase: 'player', tiles: [[7, 6, 0, 'grove']] })
+    endPlayerTurn(gsE)
+    r.check('heal: side 1 mends at endPlayerTurn (10→11)', at(gsE, 0).hp === 11)
+}
+
+// ----------------------------------------------------- objective: survive ----
+{
+    // hold the field for 12 turns: the win lands at the START of turn 13 —
+    // turn 12 itself is still playing (the > is strict)
+    const SURVIVE = { id: 'test-survive', name: 'TEST', objective: { kind: 'survive', turns: 12, title: 'x' } }
+    const gs = scene([
+        { side: 0, cls: 'warden', c: 1, r: 1 },
+        { side: 1, cls: 'general', c: 12, r: 6 },
+    ], { phase: 'player', turn: 11, mission: SURVIVE })
+    endPlayerTurn(gs)
+    gs.cpuBeat = CPU_BEAT
+    cpuStep(gs)   // drains → startPlayerTurn → turn 12
+    r.check('survive: turn 12 arrives, still playing (not yet the win)', gs.turn === 12 && gs.end === null)
+    endPlayerTurn(gs)
+    gs.cpuBeat = CPU_BEAT
+    cpuStep(gs)   // → turn 13 → checkEnd fires the survive win
+    r.check('survive: start of turn 13 (> 12) wins, board over', gs.end === 'win' && gs.phase === 'over')
+}
+
+// ----------------------------------------------------- objective: escort -----
+{
+    const ESCORT = MISSIONS[2]   // shrine: cart to exit (7,6)
+    // win: the cart lands on the shrine tile through moveUnit
+    const gs = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'general', c: 12, r: 6 },
+    ], { phase: 'player', mission: ESCORT })
+    r.check('escort: cart mov 2 reaches the exit one step away', moveUnit(gs, 0, 7, 6))
+    r.check('escort: cart on the shrine tile → win, board over', gs.end === 'win' && gs.phase === 'over')
+    // loss: the cart breaks while the squad stands — chargeLost, squad alive.
+    // The brain takes the strike: the cart is hp 2 (kill bonus dominates).
+    const gsL = scene([
+        { side: 0, cls: 'warden', c: 7, r: 5 },
+        { side: 0, cls: 'cart', c: 7, r: 6, hp: 2 },
+        { side: 1, cls: 'brute', c: 8, r: 6 },
+    ], { mission: ESCORT })
+    gsL.cpuOrder = [2]
+    gsL.cpuBeat = CPU_BEAT
+    cpuStep(gsL)   // the brute strikes the cart
+    r.check('escort: cart broken → loss with the squad alive', gsL.end === 'loss' && gsL.phase === 'over' &&
+        at(gsL, 0).alive && at(gsL, 1).alive === false)
+    // the fielded guard: a hand-built scene with NO cart never insta-loses
+    const gsN = scene([
+        { side: 0, cls: 'warden', c: 7, r: 6 },
+        { side: 1, cls: 'general', c: 12, r: 6 },
+    ], { phase: 'player', mission: { id: 'test-escortless', objective: { kind: 'escort', cls: 'cart', title: 'x' }, exit: { c: 7, r: 6 } } })
+    const moved = moveUnit(gsN, 0, 8, 6)
+    r.check('escort: no cart fielded → the mission never insta-loses', moved && gsN.end === null)
 }
 
 // ------------------------------------------------- CPU brain: strikeThreat ---
@@ -449,6 +610,10 @@ const strikeReach = (gs, u, c, rr) => {
     }
     r.check('determinism: same seed replays identically', run(42) === run(42))
     r.check('determinism: different seed diverges', run(42) !== run(43))
+    // the mission id rides the hash: same board, different mission ≠ same hash
+    const g1 = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }], { mission: MISSIONS[0] })
+    const g2 = scene([{ side: 0, cls: 'warden', c: 7, r: 6 }], { mission: MISSIONS[1] })
+    r.check('hash: the mission id rides the state hash', stateHash(g1) !== stateHash(g2))
 }
 
 r.exit()
