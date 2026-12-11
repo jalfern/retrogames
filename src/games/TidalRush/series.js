@@ -17,8 +17,13 @@
 //   - WR64 gates progression on qualification ("qualify or it's game
 //     over"). Slice 2 (#6168) lands it as THE CUT: at the season midpoint
 //     the bottom hull on the carried table is struck from the championship
-//     (CUT_RACE / theCut below). A season pause menu (Continue / Retire /
-//     Restart / Quit) stays a named gap in the README, not silently dropped.
+//     (CUT_RACE / theCut below).
+//   - Slice 3 (#6168): the championship pause menu — Continue / Retire /
+//     Start From Beginning / Quit The Game — and the record law: "whenever
+//     a record time occurs, it will be recorded" (recordRows below). Retire
+//     abandons the round: the hull settles last and is paid ZERO (WR64's
+//     retire law); a retired hull stays on the table at 0 pts, so THE CUT
+//     can still strike it — faithful, qualify or it's game over.
 //   - WR64's championship tie-break is not documented in our sources; the
 //     law below (points → wins → best race time → seat) is the honest
 //     adaptation, deterministic by construction.
@@ -77,16 +82,23 @@ export function createSeries(baseSeed, startBay) {
         standings: {},
         out: [],           // #6168 slice 2: seat ids struck by THE CUT
         eliminated: false, // the hero was the cut hull — the season is over
+        // #6168 slice 3: transient retire flag (WR64 pause menu). The shell
+        // sets it when the hero RETIREs mid-race; the settle reads it (the
+        // hero row settles last, paid zero) and clears it. Never persisted.
+        retired: false,
     }
 }
 
 // The finish sheet law: finished hulls first, swift-course-first (finish time
 // up, seat up as the tie — the same law as the room podium); any hull that
 // never crossed (only reachable via SETTLE_CAP_S) follows, ranked by progress.
-// Input rows: { id, finished, finishT, rank }. Output: seat ids, in pay order.
+// #6168 slice 3: a RETIRED hull (WR64 pause menu — round abandoned) settles
+// after everyone still racing, finished or not. Input rows: { id, finished,
+// finishT, rank, retired? }. Output: seat ids, in pay order.
 export function settleOrder(crafts) {
     return crafts.slice()
         .sort((a, b) => {
+            if (!!a.retired !== !!b.retired) return a.retired ? 1 : -1
             if (a.finished !== b.finished) return a.finished ? -1 : 1
             if (a.finished) return (a.finishT - b.finishT) || (a.id - b.id)
             return (a.rank - b.rank) || (a.id - b.id)
@@ -96,15 +108,36 @@ export function settleOrder(crafts) {
 
 // Pay the WR64 table onto the field and carry it. Mutates `standings`
 // (seat → { pts, wins, best }); returns the points paid per finishing row.
+// #6168 slice 3: a retired row is paid ZERO — the hull keeps its table entry
+// (0 pts, no win, no best) so THE CUT can still reach it, but the round pays
+// nothing. Rows without the flag settle byte-for-byte as before.
 export function awardRace(rows, standings) {
     const points = rows.map((_, i) => GP_POINTS[Math.min(i, GP_POINTS.length - 1)])
     rows.forEach((r, i) => {
         const s = standings[r.id] || (standings[r.id] = { pts: 0, wins: 0, best: Infinity })
+        if (r.retired) { points[i] = 0; return }
         s.pts += points[i]
         if (i === 0) s.wins += 1
         if (r.finished && r.finishT < s.best) s.best = r.finishT
     })
     return points
+}
+
+// #6168 slice 3 — WR64: "whenever a record time occurs, it will be recorded."
+// A hull that crossed and beat its OWN carried best set a record; a hull with
+// no carried entry yet (first crossing) records too — best starts at
+// Infinity, so the first finish IS the record. Pure: call it BEFORE
+// awardRace, which carries the new bests forward. Retired and never-crossed
+// rows never record. Input rows: { id, finished, finishT, retired? };
+// standings: the carried table (seat → { best }). Output: seat ids.
+export function recordRows(rows, standings) {
+    const out = []
+    for (const r of rows) {
+        if (r.retired || !r.finished) continue
+        const s = standings[r.id]
+        if (r.finishT < (s ? s.best : Infinity)) out.push(r.id)
+    }
+    return out
 }
 
 // The carried table, sorted: points down → wins down → best race time up →
