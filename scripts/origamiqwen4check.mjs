@@ -59,7 +59,7 @@ async function launch() {
 //   frog  = envelope -> bottom tip up -> two angled splayed leg folds
 //   boat  = hat chain -> hull strip
 const BBOX = {
-  crane: { x0: -0.5, y0: -0.35, x1: 0.5, y1: 0.30 },
+  crane: { x0: -0.5, y0: -0.15, x1: 0.5, y1: 0.70 },
   frog: { x0: -0.70, y0: -0.19, x1: 0.70, y1: 0.68 },
   boat: { x0: -1.0, y0: 0.0, x1: 1.0, y1: 0.5 },
 }
