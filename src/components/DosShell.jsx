@@ -73,13 +73,14 @@ const buildBootDust = (accent) => {
   const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
   // #5937 — the cold-boot dust used to read as a sparse near-field sprinkle
   // (40 tiny specks over a flat void; the bands above/below the content were
-  // dead). The first 40 specks are byte-identical to the old layer (same seed,
-  // same call order); 32 near-field specks are appended after them — larger,
-  // dimmer, slower — so the card reads as an ambient room rather than a card
-  // on void (ART.md §3).
+  // dead). The first 40 specks are the same seed/call-order as the old layer;
+  // 32 near-field specks are appended after them — larger, dimmer, slower —
+  // so the card reads as an ambient room rather than a card on void (ART.md §3).
+  // #6143 art pass — both sets (far and near) stop at 76% top so no speck can
+  // land on the letter-glyphs of the teaching block pinned to the foot.
   const specks = Array.from({ length: 40 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % across the card
-    top: 10 + rand() * 82,                    // % down the card (below the header band)
+    top: 10 + rand() * 66,                    // % down the card (below the header band, above the teaching band)
     size: 1.7 + rand() * 2.6,                 // px
     o: 0.36 + rand() * 0.58,                  // peak opacity
     drift: 8 + rand() * 12,                   // px of upward drift per cycle
@@ -90,7 +91,7 @@ const buildBootDust = (accent) => {
   for (let i = 0; i < 32; i++) {
     specks.push({
       left: 3 + rand() * 94,                  // % across the card
-      top: 6 + rand() * 88,                   // % down the card, full band
+      top: 6 + rand() * 70,                    // % down the card, above the teaching band
       size: 2.4 + rand() * 2.2,               // px — near-field, larger
       o: 0.22 + rand() * 0.22,                // peak opacity — dimmer
       drift: 6 + rand() * 10,                 // px of upward drift per cycle
@@ -136,13 +137,15 @@ const buildTopDust = (accent) => {
 // compact fill-card ~60% — so the card reads as a sparse splash screen instead
 // of a lit, ambient machine (ART.md §3: texture, not flat fills; the near/far
 // speck rhythm is the dust's own language). The shared dust spreads 40 far + 32
-// near specks over the WHOLE card, but the ~44–84% band carries almost nothing
-// specific — the top band got its near-field layer at #6012 and the void only
-// got what the random spread happens to drop. This layer adds a mid-band set:
-// 20 near-field specks biased to that dead band (44–84% top), slightly larger
-// and dimmer, slower — the same mulberry32 family and warm register as the rest
-// of the card's dust. Applies to desktop and compact alike (byte-identical
-// builders, same seed family), since the void is the whole card.
+// near specks over the void, but the ~42–76% band carried only what the random
+// spread happened to drop. This layer adds a mid-band set: 20 near-field
+// specks biased to that dead band (44–76% top), slightly larger and dimmer,
+// slower — the same mulberry32 family and warm register as the rest of the card's
+// dust. Applies to desktop and compact alike (byte-identical builders, same seed
+// family), since the void is the whole card.
+// #6143 art pass — specks stay out of the teaching band (legend/sheet pinned to
+// the foot): a speck landed right on a letter glyph ("À ATTACK"), so every layer
+// now caps its top at <=76% — the same rhythm, clipped clear of the reading zone.
 const buildMidDust = (accent) => {
   let s = 0x5e11a0
   const rand = () => { // mulberry32 — same generator family as buildBootDust
@@ -154,7 +157,7 @@ const buildMidDust = (accent) => {
   const warm = [accent.glow, '238,220,186', hexTriplet(accent.hot)]
   return Array.from({ length: 20 }, (_, i) => ({
     left: 4 + rand() * 92,                   // % — across the card
-    top: 42 + rand() * 42,                   // % — the dead band: status cluster ends ~40%, teaching block pinned from the foot
+    top: 42 + rand() * 34,                   // % — the dead band: status cluster ends ~40%, teaching block pinned from the foot, specks kept above it
     size: 2.6 + rand() * 2.6,                // px — near-field, larger
     o: 0.18 + rand() * 0.22,                 // peak opacity — dim
     drift: 5 + rand() * 8,                   // px of upward drift per cycle
@@ -548,8 +551,8 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
                     {/* #6012 art pass — on compact fill-cards the top ~40% is the dead
                         void; the shared dust gives it sparse specks only. Add a small
-                        near-field layer biased to the upper band. Desktop renders the
-                        exact same array, so it is byte-identical. */}
+                        near-field layer biased to the upper band. Compact-only: the
+                        desktop card omits this layer and is byte-identical to before. */}
                     {(fillCard ? bootDust.concat(bootTopDust).concat(bootMidDust) : bootDust.concat(bootMidDust)).map((d, i) => (
                       <span
                         key={i}
