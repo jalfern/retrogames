@@ -1,13 +1,16 @@
-// sim.js — SKYHOOK SALVAGE slice 1: the pure, seeded sim.
+// sim.js — SKYHOOK SALVAGE slice 2: the pure, seeded sim.
 //
 // Flight over a stormy sea: one-stick controls with momentum, a hull the
-// swells bite, and a survey loop — hold position over each seeded wreck site
-// until its survey completes, clear the area, and the storm steps up. The
-// run ends when the hull does.
+// swells bite, a survey loop that marks each wreck, and — slice 2 — the
+// WINCH: a cable and hook slung under the gondola that lowers onto a surveyed
+// wreck, sets, hauls it up (slow and wet until it breaches) and stows it
+// aboard. The field clears by salvage, not by sight; the storm steps up and a
+// bigger field seeds. The run ends when the hull does.
 //
 // Determinism law: every random the sim consumes comes from the seed's rng
 // (mulberry32). Presentation juice (particles, shake) may use Math.random —
-// nothing here does. seed + pads ⇒ identical hashes.
+// nothing here does. seed + pads ⇒ identical hashes. The pendulum reads only
+// the ship's own state, so the swing is part of that stream too.
 
 import { makeSea, seaHeight } from './sea.js'
 
@@ -25,7 +28,7 @@ export const DT = 1 / 60
 // — The ship —
 export const HULL_MAX = 100
 export const CRUISE = 24          // m/s horizontal cruise
-export const LOITER = 6           // m/s — the survey field slows her to a work speed
+export const LOITER = 6           // m/s — a wreck ring slows her to a work speed
 export const SPEED_ACC = 12       // m/s² — she spools down/up between cruise and loiter
 export const CLIMB_MAX = 11       // m/s climb at full stick
 export const CLIMB_MAX_DOWN = 9   // m/s dive at full stick
@@ -50,6 +53,32 @@ export const WRECK_AREA_STEP = 1  // +1 wreck per area beyond the first
 export const SURVEY_PAY = 100     // base pay per wreck
 export const AREA_PAY = 500       // × area number, on clearing an area
 
+// — The winch (slice 2) —
+export const CABLE_MIN = 3.5      // m stowed — the hook teases just under the gondola
+export const CABLE_MAX = 46       // m full pay-out; nothing down there, it comes home
+export const RETRACT_SPEED = 12   // m/s the empty cable comes back
+export const LOWER_SPEED = 9      // m/s of cable paid out
+export const HAUL_SPEED = 6       // m/s of reel-in, dry
+export const HAUL_WET = 2.6       // m/s while the load drags through the water
+export const WINCH_RANGE = 15     // m — the ring a surveyed wreck can be winched from
+export const WINCH_ALT = 40       // m above the local water — no winching from the ceiling
+export const HOOK_GRAB = 10       // m — the hook sets within this of a wreck's center
+export const WRECK_DECK = 1.2     // m a wreck's deck rides above the local water
+export const WRECK_GRAB_DEPTH = 3 // m below the deck the hook catches the hull — the
+                                  // load starts SUBMERGED, so the haul is wet and slow
+                                  // until it breaches the surface (see HAUL_WET)
+export const SALVAGE_PAY = 250    // base pay per wreck stowed aboard
+// The pendulum: the hook is a point mass on a rope of length L. Lateral
+// offset is a damped spring driven by the ship's acceleration; stiffness
+// scales 1/L (T ∝ √L, the rope law) and a hooked load drops both stiffness
+// and damping — heavy wrecks swing slower and longer.
+export const PEND_REF = 10        // m — the reference drop where stiffness is K
+export const PEND_K = 26          // ω² of the empty hook at the reference
+export const PEND_K_LOAD = 9      // a hooked wreck swings slower…
+export const PEND_C = 1.6         // damping, empty
+export const PEND_C_LOAD = 0.55   // …and swings longer
+export const PEND_COUPLE = 0.8    // how hard the ship's accel whips the hook
+
 // — The weather turns —
 export const STORM_START = 0.12
 export const STORM_RAMP = 1 / 300 // passive rise per second
@@ -58,6 +87,9 @@ export const STRIKE_MEAN = 9      // s between lightning at calm; the storm shor
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
+// The winch states, in order of the cycle:
+//   stowed → lowering → hooked → hauling → (stow) → stowed
+//   a missed lower or a released motor passes through retracting.
 export function makeGame(seed) {
     const rng = mulberry32(seed >>> 0)
     const g = {
@@ -66,7 +98,9 @@ export function makeGame(seed) {
         sea: makeSea(rng),
         tick: 0,
         t: 0,
-        ship: { x: 0, y: 42, z: 0, heading: 0, vy: 0, yaw: 0, roll: 0, speed: CRUISE },
+        // pvx/pvz: last tick's horizontal velocity — the pendulum reads the
+        // accel that gets them (heading 0 at spawn ⇒ all of it in +z).
+        ship: { x: 0, y: 42, z: 0, heading: 0, vy: 0, yaw: 0, roll: 0, speed: CRUISE, pvx: 0, pvz: CRUISE },
         hull: HULL_MAX,
         score: 0,
         area: 1,
@@ -74,6 +108,7 @@ export function makeGame(seed) {
         done: false,
         over: null,
         wrecks: [],
+        winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false },
         nextStrike: STRIKE_MEAN * (0.5 + rng()),
         events: [],      // drained by the renderer every tick (presentation)
         splashCd: 0,     // rate-limits the splash event stream
@@ -109,8 +144,19 @@ export function surveyedCount(g) {
     return g.wrecks.reduce((n, w) => n + (w.surveyed ? 1 : 0), 0)
 }
 
-// One fixed step. pad: { up, down, left, right, x, y } — the d-pad verbs or
+// Where the hook is, right now: a rope of length L from the gondola anchor,
+// so the drop shortens as the hook swings out (the load stays ON the rope).
+export function hookPos(g) {
+    const s = g.ship, w = g.winch
+    const lat2 = w.ox * w.ox + w.oz * w.oz
+    const drop = Math.sqrt(Math.max(w.L * w.L - lat2, 0.04))
+    return { x: s.x + w.ox, y: s.y - drop, z: s.z + w.oz }
+}
+
+// One fixed step. pad: { up, down, left, right, x, y, a } — the d-pad verbs or
 // the analog stick (x/y, −1..1); the stick overrides when pushed past a thumb.
+// a is the winch motor (the pad's "A" button, lowercase like every other): held
+// = lower/haul, released = hold the load.
 export function tickSim(g, pad = {}) {
     g.events.length = 0
     if (g.done) {
@@ -129,6 +175,7 @@ export function tickSim(g, pad = {}) {
     const up = !!(pad.up || pad.y > 0.25)
     const down = !!(pad.down || pad.y < -0.25)
     const turn = clamp((pad.right ? 1 : 0) - (pad.left ? 1 : 0) + (pad.x || 0), -1, 1)
+    const motor = !!pad.a
 
     // — flight: momentum in both axes —
     const vyTarget = up ? CLIMB_MAX : down ? -CLIMB_MAX_DOWN : 0
@@ -142,23 +189,41 @@ export function tickSim(g, pad = {}) {
     s.heading -= s.yaw * dt
     s.roll += (clamp(-turn, -1, 1) * BANK_MAX - s.roll) * Math.min(1, 4 * dt)
 
-    // — the survey field slows her to a work speed —
-    // inside an unsurveyed wreck's ring and under the survey altitude, the
-    // scan tether pulls the throttle back so she can HOLD; outside, she spools
-    // back to cruise. One stick, no brake button: the field IS the brake.
     const localPre = seaHeight(g.sea, s.x, s.z, g.t, g.storm)
+
+    // — the wreck rings slow her to a work speed —
+    // inside a wreck's ring under the working altitude, the field pulls the
+    // throttle back so she can HOLD; outside, she spools back to cruise. One
+    // stick, no brake button: the field IS the brake. A surveyed wreck keeps the
+    // SAME ring (only the altitude floor drops to the winch band): shrinking the
+    // ring at the survey flip used to spool a ship between the rings straight to
+    // cruise, and she would overshoot and orbit the wreck forever.
     let fieldHot = false
     for (const w of g.wrecks) {
-        if (w.surveyed) continue
-        if (Math.hypot(w.x - s.x, w.z - s.z) < SURVEY_R && s.y - localPre < SURVEY_ALT) { fieldHot = true; break }
+        const d = Math.hypot(w.x - s.x, w.z - s.z)
+        if (!w.surveyed) {
+            if (d < SURVEY_R && s.y - localPre < SURVEY_ALT) { fieldHot = true; break }
+        } else if (d < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }
     }
-    const speedTarget = fieldHot ? LOITER : CRUISE
+    // — dynamic positioning: the winch motor holds station —
+    // lowering or hauling, she stops dead so the hook works over one spot;
+    // a hooked load released, she flies again and the load swings under her.
+    const wch = g.winch
+    const winching = wch.state === 'lowering' || wch.state === 'hauling'
+    const speedTarget = winching ? 0 : fieldHot ? LOITER : CRUISE
     s.speed += clamp(speedTarget - s.speed, -SPEED_ACC * dt, SPEED_ACC * dt)
 
     s.x += Math.sin(s.heading) * s.speed * dt
     s.z += Math.cos(s.heading) * s.speed * dt
     s.y += s.vy * dt
     if (s.y > CEIL) { s.y = CEIL; s.vy = Math.min(0, s.vy) }
+
+    // the ship's horizontal acceleration — what whips the hook
+    const vx = Math.sin(s.heading) * s.speed
+    const vz = Math.cos(s.heading) * s.speed
+    const ax = (vx - s.pvx) / dt
+    const az = (vz - s.pvz) / dt
+    s.pvx = vx; s.pvz = vz
 
     g.t += dt
     g.tick++
@@ -184,11 +249,9 @@ export function tickSim(g, pad = {}) {
     }
     g.splashCd = Math.max(0, g.splashCd - dt)
 
-    // — the survey loop —
-    let allDone = g.wrecks.length > 0
+    // — the survey loop: marks each wreck for the winch —
     for (const w of g.wrecks) {
         if (w.surveyed) continue
-        allDone = false
         const d = Math.hypot(w.x - s.x, w.z - s.z)
         if (d < SURVEY_R && s.y - local < SURVEY_ALT) {
             w.progress += dt
@@ -201,12 +264,107 @@ export function tickSim(g, pad = {}) {
             w.progress = Math.max(0, w.progress - SURVEY_DECAY * dt)
         }
     }
-    if (allDone) {
-        // Area clear: the storm steps up and a fresh field of wrecks lights.
+
+    // — the winch: the hook under the gondola goes to work (slice 2) —
+    // The pendulum rides whatever the ship does, always: lateral offset is a
+    // damped spring driven by the ship's accel, stiffness ∝ 1/L (T ∝ √L), and
+    // a hooked load drops stiffness and damping — heavy wrecks swing slower
+    // and longer. Every L change re-scales the swing cone, so the load stays
+    // ON the rope.
+    {
+        const kEff = (wch.wreck ? PEND_K_LOAD : PEND_K) * (PEND_REF / Math.max(wch.L, CABLE_MIN))
+        const cEff = wch.wreck ? PEND_C_LOAD : PEND_C
+        wch.vx += (-kEff * wch.ox - cEff * wch.vx - PEND_COUPLE * ax) * dt
+        wch.vz += (-kEff * wch.oz - cEff * wch.vz - PEND_COUPLE * az) * dt
+        wch.ox += wch.vx * dt
+        wch.oz += wch.vz * dt
+    }
+    const changeL = (newL) => {
+        const ratio = newL / wch.L
+        wch.L = newL
+        wch.ox *= ratio; wch.oz *= ratio
+        wch.vx *= ratio; wch.vz *= ratio
+    }
+    const homeHook = () => {
+        wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+        wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+    }
+    if (wch.state === 'stowed') {
+        if (motor) {
+            // engage: the nearest surveyed wreck inside the winch ring, under
+            // the winch altitude. Unsurveyed wrecks have nothing to grab.
+            let t = null, bd = WINCH_RANGE
+            const alt = s.y - localPre
+            if (alt < WINCH_ALT) {
+                for (const w of g.wrecks) {
+                    if (!w.surveyed) continue
+                    const d = Math.hypot(w.x - s.x, w.z - s.z)
+                    if (d < bd) { bd = d; t = w }
+                }
+            }
+            if (t) { wch.state = 'lowering'; wch.wreck = t; g.events.push({ type: 'lower', x: t.x, z: t.z }) }
+        }
+    } else if (wch.state === 'lowering') {
+        if (!motor) { wch.state = 'retracting'; wch.wreck = null }
+        else {
+            changeL(Math.min(CABLE_MAX, wch.L + LOWER_SPEED * dt))
+            const hp = hookPos(g)
+            const t = wch.wreck
+            if (t && t.surveyed && g.wrecks.includes(t)) {
+                const dxz = Math.hypot(hp.x - t.x, hp.z - t.z)
+                const deckY = seaHeight(g.sea, t.x, t.z, g.t, g.storm) + WRECK_DECK
+                // the hook catches the HULL at a submerged grab point, not the deck
+                // in mid-air — so the load starts under water and the haul is wet
+                // (HAUL_WET) until it breaches the surface.
+                const grabY = deckY - WRECK_GRAB_DEPTH
+                if (dxz < HOOK_GRAB && hp.y <= grabY + 0.5 && hp.y >= grabY - 8) {
+                    wch.state = 'hooked'; wch.wet = true
+                    g.events.push({ type: 'set', x: t.x, z: t.z })
+                }
+            } else { wch.state = 'retracting'; wch.wreck = null }
+            // full pay-out with nothing grabbed: the cable comes home empty
+            if (wch.state === 'lowering' && wch.L >= CABLE_MAX) { wch.state = 'retracting'; wch.wreck = null }
+        }
+    } else if (wch.state === 'hooked') {
+        if (motor) wch.state = 'hauling'
+    } else if (wch.state === 'hauling') {
+        if (!motor) { wch.state = 'hooked' }   // release: the load hangs and swings
+        else {
+            const hp = hookPos(g)
+            const surf = seaHeight(g.sea, hp.x, hp.z, g.t, g.storm)
+            // hysteresis so a chop can't flicker the load wet/dry on a crest
+            if (wch.wet ? hp.y > surf + 2.2 : hp.y < surf + 1.0) {
+                wch.wet = !wch.wet
+                if (!wch.wet) g.events.push({ type: 'breach', x: hp.x, z: hp.z })
+            }
+            const haul = wch.wet ? HAUL_WET : HAUL_SPEED
+            if (wch.wet && g.splashCd <= 0) {
+                // the chop sheds spray at the LOAD's waterline, not the hull —
+                // the render needs where, not just how hard
+                g.events.push({ type: 'splash', power: 0.25, x: hp.x, z: hp.z, y: surf })
+                g.splashCd = 0.3
+            }
+            changeL(Math.max(CABLE_MIN, wch.L - haul * dt))
+            if (wch.L <= CABLE_MIN + 0.4) {
+                // stowed aboard: pay, clear her from the field, the hook comes home
+                const w = wch.wreck
+                g.score += SALVAGE_PAY + (g.area - 1) * 100
+                g.wrecks = g.wrecks.filter((x) => x !== w)
+                g.events.push({ type: 'stow', x: w.x, z: w.z })
+                homeHook()
+            }
+        }
+    } else if (wch.state === 'retracting') {
+        changeL(Math.max(CABLE_MIN, wch.L - RETRACT_SPEED * dt))
+        if (wch.L <= CABLE_MIN) homeHook()
+    }
+
+    // — a cleared field: the storm steps up and a bigger one seeds —
+    // Salvage is the verb now: every wreck stowed aboard, not just surveyed.
+    if (g.wrecks.length === 0) {
         g.area++
         g.score += AREA_PAY * g.area
         g.storm = Math.min(1, g.storm + AREA_STORM_STEP)
-        g.wrecks = []
         spawnWrecks(g, WRECKS_BASE + (g.area - 1) * WRECK_AREA_STEP)
         g.events.push({ type: 'clear', area: g.area })
     }
@@ -223,12 +381,14 @@ export function tickSim(g, pad = {}) {
 }
 
 // The autopilot: the attract demo and the harness's win proof both fly it.
-// Nose to the nearest unsurveyed wreck, hold a surveyable altitude band.
+// Survey the unsurveyed, winch the surveyed — the whole salvage cycle.
 export function autopilotPad(g) {
     const s = g.ship
+    const wch = g.winch
+    // mid-cycle the motor stays on: lower, set, haul, stow — DP holds station
+    if (wch.state === 'lowering' || wch.state === 'hooked' || wch.state === 'hauling') return { a: true }
     let best = null, bd = Infinity
     for (const w of g.wrecks) {
-        if (w.surveyed) continue
         const d = Math.hypot(w.x - s.x, w.z - s.z)
         if (d < bd) { bd = d; best = w }
     }
@@ -244,14 +404,27 @@ export function autopilotPad(g) {
     // error — target bearing greater than ours — means pressing LEFT.
     if (err > 0.07) pad.left = true
     else if (err < -0.07) pad.right = true
-    if (alt > 44) pad.down = true
-    else if (alt < 30) pad.up = true
+    if (best.surveyed) {
+        // the salvage approach: settle into the work band, close inside hooking
+        // range, then engage — the DP hold stops her drift and the hook goes down.
+        if (alt > 24) pad.down = true
+        else if (alt < 15) pad.up = true
+        if (bd < 6.5 && alt < 26 && alt > 12) pad.a = true
+        return pad
+    }
+    // the survey: hold the band and fly the ring. The band stays UNDER the winch
+    // altitude (WINCH_ALT): a wreck flipping to surveyed above it would cool the
+    // field instantly, spool her to cruise, and a cruise turn circle is wider
+    // than the ring — she would overshoot and orbit the wreck forever.
+    if (alt > 36) pad.down = true
+    else if (alt < 26) pad.up = true
     return pad
 }
 
 // — state —
 export function stateOf(g) {
     const s = g.ship
+    const w = g.winch
     return {
         tick: g.tick,
         t: Math.round(g.t * 100) / 100,
@@ -264,6 +437,11 @@ export function stateOf(g) {
         over: g.over,
         surveyed: surveyedCount(g),
         wrecks: g.wrecks.length,
+        winch: {
+            state: w.state,
+            cable: Math.round(w.L * 10) / 10,
+            load: w.wreck ? 1 : 0,
+        },
         ship: {
             x: Math.round(s.x * 100) / 100,
             y: Math.round(s.y * 100) / 100,
@@ -279,10 +457,14 @@ export function stateOf(g) {
 // FNV-1a over the quantized sim state — the replay's disagreement pointer.
 export function hashState(g) {
     const s = g.ship
+    const w = g.winch
     let h = 2166136261
     const mix = (v) => { h ^= Math.round(v * 1000) | 0; h = Math.imul(h, 16777619) }
     mix(g.tick); mix(g.score); mix(g.hull); mix(g.area); mix(g.storm)
     mix(s.x); mix(s.y); mix(s.z); mix(s.heading); mix(s.vy); mix(s.yaw); mix(s.roll); mix(s.speed)
+    mix(w.L); mix(w.ox); mix(w.oz); mix(w.vx); mix(w.vz)
+    mix(w.state === 'stowed' ? 0 : w.state === 'lowering' ? 1 : w.state === 'hooked' ? 2 : w.state === 'hauling' ? 3 : 4)
+    mix(w.wreck ? 1 : 0)
     for (const w of g.wrecks) {
         mix(w.x); mix(w.z); mix(w.progress); mix(w.surveyed ? 1 : 0); mix(w.tilt); mix(w.mast)
     }
