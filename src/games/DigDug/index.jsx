@@ -107,8 +107,29 @@ const DigDugGame = () => {
             setMode('over')
         }
 
+        // Dirt spray while the pump works a cell (ART.md rules 2+5): the sim's
+        // dig event only fires when the cell pops, so the 8-20 tick dig itself
+        // needs its own feed. One grain every 3 ticks off the dirt face, kicked
+        // back over the digger (up-and-back for sideways, away-from-the-hole for
+        // vertical). Visual only — reads digT, never touches the sim.
+        const sprayDig = () => {
+            const p = gs.player
+            if (p.deadT > 0 || p.digT <= 0 || gs.tick % 3 !== 0) return
+            const dx = p.dir[0], dy = p.dir[1]
+            const r = Math.floor((p.y - FIELD_Y0) / CELL), c = Math.floor(p.x / CELL)
+            const tr = r + dy, tc = c + dx
+            const lay = gs.dirt[tr] && gs.dirt[tr][tc] ? layerOf(tr) : layerOf(r)
+            parts.push({
+                x: p.x + dx * 7, y: p.y + dy * 7,
+                vx: dx !== 0 ? -dx * (0.4 + Math.random()) : (Math.random() - 0.5) * 1.2,
+                vy: dy !== 0 ? -dy * (0.5 + Math.random() * 0.9) : -(0.3 + Math.random() * 1.1),
+                t: 0, col: LAYERS[lay], s: 2,
+            })
+        }
+
         const doSim = (inp) => {
             step(gs, inp)
+            sprayDig()
             handleEvents(gs.events.splice(0))
             if (gs.end) finish(gs.end === 'win')
         }
@@ -225,31 +246,39 @@ const DigDugGame = () => {
                 ctx.beginPath(); ctx.arc(p.x, p.y, 8 + t * 10, 0, Math.PI * 2); ctx.globalAlpha = 1 - t; ctx.fill(); ctx.globalAlpha = 1
                 return
             }
-            const stepF = p.moving ? Math.floor(gs.tick / 7) % 2 : 0
+            // Digging is the whole game (ART.md rule 2 — everything that moves
+            // animates): while the pump works a cell the digger thrusts 1px into
+            // the dirt on a 5-tick pump cycle, feet alternating, gun riding the
+            // thrust. The sim owns digT; we only read it.
+            const digging = p.digT > 0
+            const pump = digging ? Math.floor(gs.tick / 5) % 2 : -1
+            const th = digging && pump === 1 ? 1 : 0
+            const bx = p.x + p.dir[0] * th, by = p.y + p.dir[1] * th
+            const stepF = digging ? pump : (p.moving ? Math.floor(gs.tick / 7) % 2 : 0)
             ctx.fillStyle = '#2a5fd0'
-            ctx.fillRect(p.x - 4, p.y - 3, 8, 8)
+            ctx.fillRect(bx - 4, by - 3, 8, 8)
             ctx.fillStyle = '#e9f7ff'
-            ctx.beginPath(); ctx.arc(p.x, p.y - 4, 5, Math.PI, 0); ctx.fill()
-            ctx.fillRect(p.x - 5, p.y - 4, 10, 2)
+            ctx.beginPath(); ctx.arc(bx, by - 4, 5, Math.PI, 0); ctx.fill()
+            ctx.fillRect(bx - 5, by - 4, 10, 2)
             ctx.fillStyle = '#0b0b1c'
-            ctx.fillRect(p.x + (p.dir[0] >= 0 ? 1 : -3), p.y - 3, 2, 2)
+            ctx.fillRect(bx + (p.dir[0] >= 0 ? 1 : -3), by - 3, 2, 2)
             ctx.fillStyle = '#ffd23f'
-            if (stepF === 0) ctx.fillRect(p.x - 5, p.y + 5, 3, 2); else ctx.fillRect(p.x + 2, p.y + 5, 3, 2)
+            if (stepF === 0) ctx.fillRect(bx - 5, by + 5, 3, 2); else ctx.fillRect(bx + 2, by + 5, 3, 2)
             // the pump gun (#5851): steel barrel + pump block carried in the
             // facing hand, held in the idle and run pose (1px bob on the step);
             // drawn over the suit so the harpoon leaves along the barrel
             const fd = p.dir[0] >= 0 ? 1 : -1
-            const gy = p.y - 1 + stepF
+            const gy = by - 1 + stepF
             ctx.fillStyle = '#2a5fd0'
-            ctx.fillRect(p.x + (fd > 0 ? 2 : -4), gy, 2, 3)
+            ctx.fillRect(bx + (fd > 0 ? 2 : -4), gy, 2, 3)
             ctx.fillStyle = '#9fb0d0'
-            ctx.fillRect(p.x + (fd > 0 ? 4 : -10), gy, 6, 2)
+            ctx.fillRect(bx + (fd > 0 ? 4 : -10), gy, 6, 2)
             ctx.fillStyle = '#5b6884'
-            ctx.fillRect(p.x + (fd > 0 ? 4 : -10), gy + 2, 6, 1)
+            ctx.fillRect(bx + (fd > 0 ? 4 : -10), gy + 2, 6, 1)
             ctx.fillStyle = '#e9f7ff'
-            ctx.fillRect(p.x + (fd > 0 ? 10 : -12), gy, 2, 2)
+            ctx.fillRect(bx + (fd > 0 ? 10 : -12), gy, 2, 2)
             ctx.fillStyle = '#ffd23f'
-            ctx.fillRect(p.x + (fd > 0 ? 1 : -3), gy + 2, 2, 2)
+            ctx.fillRect(bx + (fd > 0 ? 1 : -3), gy + 2, 2, 2)
         }
         const drawEnemy = (e) => {
             if (e.state === 'gone') return
