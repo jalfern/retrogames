@@ -42,7 +42,7 @@ import {
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
     CELLS_MAX, STRIKE_R, STRIKE_WARN,
-    QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR,
+    QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -948,6 +948,18 @@ export default function SkyhookSalvageGame() {
                 state: () => stateOf(gs),
                 screen: () => screenRef.current,
                 cells: () => gs.cells.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: Math.round(c.r) })),
+                // park the ship 70 m off rig i, facing it — the slice-5 proof
+                // hook: flare, beacon and say-line all live at the rig
+                warp: (i = 0) => {
+                    const r = gs.rigs[i]
+                    if (!r) return 'no rigs'
+                    const s = gs.ship
+                    s.x = r.x + 70; s.z = r.z
+                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the rig
+                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
+                    return `warped to rig ${i} T${r.tier}`
+                },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
@@ -973,8 +985,11 @@ export default function SkyhookSalvageGame() {
                         r.contract = 0; r.tier++
                         gs.hull = Math.min(HULL_MAX, gs.hull + QUOTA_REPAIR)
                         gs.events.push({ type: 'quota', x: r.x, z: r.z, tier: r.tier, pay: QUOTA_BONUS })
+                        // re-task like the sim: a longer contract, freshly full
+                        r.contractLen = RIG_QUOTA + (gs.area - 1) * RIG_QUOTA_AREA_STEP + (r.tier - 1)
+                        r.contract = r.contractLen
                         rebuildRigs()
-                        return `flare fired — rig tier ${r.tier}`
+                        return `flare fired — rig tier ${r.tier}, contract ${r.contract}`
                     } },
                 ],
             })
