@@ -513,21 +513,38 @@ const FroggerGame = () => {
         }
 
         const drawLog = (x, w, h) => {
-            ctx.fillStyle = '#7a4a1f'
+            ctx.fillStyle = '#6b421c'
             ctx.fillRect(x, h - 13, w, 12)
-            ctx.fillStyle = '#5b3413'
+            ctx.fillStyle = '#8a5a2a'                       // sunlit top plank
+            ctx.fillRect(x, h - 13, w, 3)
+            ctx.fillStyle = '#5b3413'                       // grain streaks
+            for (let i = 0; i < w - 8; i += 11) ctx.fillRect(x + 4 + i, h - 8 + (i % 2), 7, 1)
+            ctx.fillStyle = '#9c6b33'
+            for (let i = 5; i < w - 8; i += 11) ctx.fillRect(x + 4 + i, h - 5, 5, 1)
+            ctx.fillStyle = '#4a2b0f'                       // shaded underside
+            ctx.fillRect(x, h - 3, w, 2)
+            ctx.fillStyle = '#5b3413'                       // ringed end caps
             ctx.fillRect(x, h - 13, 3, 12)
             ctx.fillRect(x + w - 3, h - 13, 3, 12)
-            ctx.fillStyle = '#9c6b33'
-            for (let i = x + 6; i < x + w - 6; i += 9) ctx.fillRect(i, h - 9, 4, 1)
+            ctx.fillStyle = '#a97c44'
+            ctx.fillRect(x + 1, h - 11, 1, 8)
+            ctx.fillRect(x + w - 2, h - 11, 1, 8)
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'               // waterline shade
+            ctx.fillRect(x + 1, h - 1, w - 2, 2)
         }
 
-        const drawTurtles = (x, w, h, up) => {
+        // Pixel-native turtle (#6142): shell with plate seams and a rim light,
+        // head + eye on the drift side, flippers on a 2-frame swim cycle.
+        // Rects only — the board's pixel language; the old concentric circles
+        // read as a life ring, hiding the dive mechanic.
+        const drawTurtles = (x, w, h, up, dir, tick) => {
             if (!up) {
+                ctx.fillStyle = 'rgba(8,32,56,0.55)'        // the shell under the surface
+                ctx.fillRect(x + CELL / 2 - 6, h - 6, 12, 4)
                 ctx.fillStyle = 'rgba(255,255,255,0.45)'
                 for (let i = 0; i < 3; i++) {
                     ctx.beginPath()
-                    ctx.arc(x + CELL / 2 + i * CELL, h - 6 + ((i % 2) * 3), 2, 0, Math.PI * 2)
+                    ctx.arc(x + CELL / 2 + i * CELL, h - 7 + ((i % 2) * 3), 2, 0, Math.PI * 2)
                     ctx.fill()
                 }
                 return
@@ -535,16 +552,32 @@ const FroggerGame = () => {
             const n = Math.round(w / CELL)
             for (let i = 0; i < n; i++) {
                 const cx = x + CELL / 2 + i * CELL
-                ctx.fillStyle = '#2f8f3f'
-                ctx.beginPath()
-                ctx.arc(cx, h - 7, 8, 0, Math.PI * 2)
-                ctx.fill()
-                ctx.fillStyle = '#175a24'
-                ctx.beginPath()
-                ctx.arc(cx, h - 7, 5, 0, Math.PI * 2)
-                ctx.fill()
-                ctx.fillStyle = '#79c96f'
-                ctx.fillRect(cx - 1, h - 16, 2, 3)
+                const fin = (Math.floor(tick / 9) + i) % 2  // swim frame
+                ctx.fillStyle = '#2f8f3f'                   // shell body
+                ctx.fillRect(cx - 7, h - 9, 14, 8)
+                ctx.fillStyle = '#3fae4f'                   // rim light
+                ctx.fillRect(cx - 5, h - 10, 10, 2)
+                ctx.fillRect(cx - 7, h - 9, 2, 6)
+                ctx.fillRect(cx + 5, h - 9, 2, 6)
+                ctx.fillStyle = '#175a24'                   // plate seams + shade
+                ctx.fillRect(cx - 1, h - 9, 1, 8)
+                ctx.fillRect(cx - 7, h - 5, 14, 1)
+                ctx.fillRect(cx - 6, h - 2, 12, 2)
+                ctx.fillStyle = '#79c96f'                   // plate highlights
+                ctx.fillRect(cx - 4, h - 8, 2, 2)
+                ctx.fillRect(cx + 2, h - 8, 2, 2)
+                ctx.fillRect(cx - 4, h - 4, 2, 1)
+                ctx.fillRect(cx + 2, h - 4, 2, 1)
+                const hx = dir > 0 ? cx + 7 : cx - 11       // head on the drift side
+                ctx.fillStyle = '#4fbf5f'
+                ctx.fillRect(hx, h - 6, 4, 4)
+                ctx.fillStyle = '#0b2a12'
+                ctx.fillRect(dir > 0 ? hx + 3 : hx, h - 5, 1, 1)
+                ctx.fillStyle = '#2f8f3f'                   // flippers, 2-frame cycle
+                ctx.fillRect(cx - 8, h - 9 + fin, 2, 3)
+                ctx.fillRect(cx + 6, h - 9 + fin, 2, 3)
+                ctx.fillRect(cx - 8, h - 2 - fin, 2, 3)
+                ctx.fillRect(cx + 6, h - 2 - fin, 2, 3)
             }
         }
 
@@ -578,15 +611,17 @@ const FroggerGame = () => {
                 const riverY = y - CELL / 2
                 band(riverY, CELL, r % 2 ? '#12406e' : '#103758', 1.22, 0.78)
                 grain(riverY, CELL, 23 + r * 7)
-                ctx.fillStyle = 'rgba(255,255,255,0.07)'
-                for (let i = 0; i < COLS; i++) ctx.fillRect(i * CELL + ((r * 7 + i * 11) % 12), y - 2 + (i % 3) * 4, 8, 1)
+                ctx.fillStyle = 'rgba(160,215,255,0.09)'
+                // shimmer drifts with the row's current (#6142) — read-only off tickN
+                const off = ((gs.tickN * (r % 2 ? 0.18 : -0.14)) % 16 + 16) % 16
+                for (let i = 0; i < COLS; i++) ctx.fillRect((i * CELL + Math.floor(off)) % (W + 10) - 10, y - 4 + (i % 3) * 6, 9, 1)
             }
             gs.riverLanes.forEach((lane, i) => {
                 const y = rowMid(RIVER_TOP + i)
                 spansOf(lane).forEach(s => {
                     if (s.x > W || s.x + s.w < 0) return
                     if (lane.kind === 'log') drawLog(s.x, s.w, y + CELL / 2)
-                    else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane))
+                    else drawTurtles(s.x, s.w, y + CELL / 2, surfaced(lane), lane.dir, gs.tickN)
                 })
                 // #3692 — the lady frog rides her log (drawn on top of it; the
                 // player's frog may overlap her, as on the cabinet).
