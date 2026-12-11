@@ -139,13 +139,16 @@ weather turns **mid-area**, not just per clear.
   works (the motor still turns), `{up}` when stowed or holding — so the win proof stays green
   with the weather armed.
 
-The render mirrors it, juice-only: pooled cloud decks over the sim's cells (flickering from
-inside between bolts), rain that thickens and shears along the wind bearing inside a system,
+The render mirrors it, juice-only: each cell is a **curtain** — a translucent moonlit wall from
+the waterline to the deck (a deck disc on top, for the climb phase — the chase cam pitches ~24°
+down, so a horizontal deck alone is off-frame and the storm read as a black sky) — flickering
+from inside between bolts, rain that thickens and shears along the wind bearing inside a system,
 an amber warn ring drawn at the **true** `STRIKE_R` on the water plus a faint beam that burns
-down with the fuse (pulsing faster as it falls), a jagged bolt thrown on the `strike` event
-and faded in 0.22 s, and `say`-lines that teach the ring (`STRIKE INBOUND — CLIMB ABOVE THE
-ARC`). None of it touches the sim's randomness: the juice rngs (`rainRng`, `sprayRng`,
-`boltRng`) are presentation-only mulberry streams, exactly like the spray.
+down with the fuse (pulsing faster as it falls, kept under the deck so it never pierces the
+cloud mass), a jagged bolt thrown on the `strike` event and faded in 0.22 s, and `say`-lines
+that teach the ring (`STRIKE INBOUND — CLIMB ABOVE THE ARC`). None of it touches the sim's
+randomness: the juice rngs (`rainRng`, `sprayRng`, `boltRng`) are presentation-only mulberry
+streams, exactly like the spray.
 
 **Honest gaps (slice 4):** no rig quotas or upgrades still (slice 5 — the rigs pay, they don't
 task); the flare is still cosmetic; wind push has no visual on the ship itself (the rain

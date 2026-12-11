@@ -31,7 +31,13 @@ export const PALETTE = {
     strobe: 0xffd9a0,
     ring: 0x59d7e6,        // survey ring
     ringDone: 0x7fe2a0,
-    cell: 0x141e28,        // the storm systems overhead — decks darker than the sky
+    cell: 0x141e28,        // the storm deck overhead — darker than the sky, a
+                           // silhouette mass up high (seen on the climb)
+    cellWall: 0x3a4754,    // the storm curtain — moonlit slate. From the chase
+                           // cam the cells read as walls rising off the black
+                           // water; night cloud reads as the thing that
+                           // catches light. The crackle drives both toward
+                           // the bolt's white.
     bolt: 0xd8ecff,        // the arc itself, cold white-blue
     warn: 0xffc857,        // amber: where the bolt will fall, and the pay chime's kin
 }
@@ -47,6 +53,36 @@ function canvasTex(w, h, draw) {
     const t = new THREE.CanvasTexture(c)
     t.anisotropy = 4
     return t
+}
+
+// The storm decks (slice 4): a soft radial mass, white so the material can
+// tint it PALETTE.cell — and lerp it toward the bolt's white when a system
+// crackles from inside. Edges fade to nothing so the deck has no rim.
+export function cloudTexture() {
+    return canvasTex(128, 128, (g, w, h) => {
+        const grad = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2)
+        grad.addColorStop(0, 'rgba(255,255,255,0.95)')
+        grad.addColorStop(0.5, 'rgba(255,255,255,0.72)')
+        grad.addColorStop(0.8, 'rgba(255,255,255,0.28)')
+        grad.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = grad
+        g.fillRect(0, 0, w, h)
+    })
+}
+
+// The storm wall (slice 4): dense at the waterline, fading to nothing at the
+// deck — so the curtain reads as cloud mass, not a cylinder with a hard top
+// edge. Vertical linear gradient; v=0 is the bottom of the cylinder UVs.
+export function wallTexture() {
+    return canvasTex(16, 128, (g, w, h) => {
+        const grad = g.createLinearGradient(0, h, 0, 0) // canvas y is flipped: bottom of texture = v 0
+        grad.addColorStop(0, 'rgba(255,255,255,0.9)')
+        grad.addColorStop(0.45, 'rgba(255,255,255,0.55)')
+        grad.addColorStop(0.8, 'rgba(255,255,255,0.18)')
+        grad.addColorStop(1, 'rgba(255,255,255,0)')
+        g.fillStyle = grad
+        g.fillRect(0, 0, w, h)
+    })
 }
 
 // The envelope: weathered fabric panels, weld rings, rivets, rust weeps and

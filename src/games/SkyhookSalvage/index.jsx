@@ -45,7 +45,7 @@ import {
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
-    buildWinchRig, buildRig,
+    buildWinchRig, buildRig, cloudTexture, wallTexture,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -242,21 +242,46 @@ export default function SkyhookSalvageGame() {
         }
 
         // — slice 4: the weather has structure —
-        // Cloud decks overhead: one pooled disc per cell, walked by the sim,
-        // flickering from inside (visual only — the sim owns the bolts).
-        const CLOUD_Y = 150
+        // Each cell is a curtain: a translucent storm wall from the waterline
+        // to the deck, plus the deck disc on top. The wall is what reads from
+        // gameplay altitude — the chase cam pitches ~24° down, the frame tops
+        // out ~4° above horizontal, so a horizontal deck 35 m up only enters
+        // the shot 500 m out; a wall fills the sky band from the horizon up and
+        // surrounds the ship when she flies through the cell. The deck is for
+        // the climb phase, when the ship is up in or above the masses.
+        // fog:false everywhere — these are silhouettes/lit masses against the
+        // sky; the scene fog would blend them straight back into it.
+        const CLOUD_Y = 96
         const cloudGeo = new THREE.CircleGeometry(1, 28)
         cloudGeo.rotateX(-Math.PI / 2)
+        const wallGeo = new THREE.CylinderGeometry(1, 1, 1, 26, 1, true)
+        wallGeo.translate(0, 0.5, 0) // bottom at y=0 — scale.y sets the height
+        const cloudTex = cloudTexture()
+        const cloudWallTex = wallTexture()
+        const cloudBase = new THREE.Color(PALETTE.cell)
+        const wallBaseCol = new THREE.Color(PALETTE.cellWall)
+        const cloudFlash = new THREE.Color(PALETTE.bolt)
+        const cloudTmp = new THREE.Color()
+        const wallTmp = new THREE.Color()
         const clouds = []
+        const walls = []
         for (let i = 0; i < CELLS_MAX; i++) {
             const mat = new THREE.MeshBasicMaterial({
-                color: PALETTE.cell, transparent: true, opacity: 0.5,
-                depthWrite: false, side: THREE.DoubleSide,
+                color: PALETTE.cell, map: cloudTex, transparent: true, opacity: 0.5,
+                depthWrite: false, side: THREE.DoubleSide, fog: false,
             })
             const m = new THREE.Mesh(cloudGeo, mat)
             m.visible = false
             scene.add(m)
             clouds.push(m)
+            const wallMat = new THREE.MeshBasicMaterial({
+                color: PALETTE.cellWall, map: cloudWallTex, transparent: true, opacity: 0.5,
+                depthWrite: false, side: THREE.DoubleSide, fog: false,
+            })
+            const wall = new THREE.Mesh(wallGeo, wallMat)
+            wall.visible = false
+            scene.add(wall)
+            walls.push(wall)
         }
         let cellFlick = 0            // 0..1 — an interior flash, decays fast
         let flickCell = -1
@@ -268,15 +293,17 @@ export default function SkyhookSalvageGame() {
         warnRingGeo.rotateX(-Math.PI / 2)
         const warnMat = new THREE.MeshBasicMaterial({
             color: PALETTE.warn, transparent: true, opacity: 0,
-            side: THREE.DoubleSide, depthWrite: false,
+            side: THREE.DoubleSide, depthWrite: false, fog: false,
         })
         const warnRing = new THREE.Mesh(warnRingGeo, warnMat)
         warnRing.visible = false
         scene.add(warnRing)
-        const warnBeamGeo = new THREE.CylinderGeometry(STRIKE_R * 0.45, STRIKE_R * 0.9, 110, 14, 1, true)
+        // height 70 at wy+35 — the beam stays under the deck (CLOUD_Y 96) so
+        // it never pierces the cloud mass it falls from
+        const warnBeamGeo = new THREE.CylinderGeometry(STRIKE_R * 0.45, STRIKE_R * 0.9, 70, 14, 1, true)
         const warnBeamMat = new THREE.MeshBasicMaterial({
             color: PALETTE.warn, transparent: true, opacity: 0,
-            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
         })
         const warnBeam = new THREE.Mesh(warnBeamGeo, warnBeamMat)
         warnBeam.visible = false
@@ -291,7 +318,7 @@ export default function SkyhookSalvageGame() {
         boltGeo.setAttribute('position', new THREE.BufferAttribute(boltPos, 3))
         const boltMat = new THREE.LineBasicMaterial({
             color: PALETTE.bolt, transparent: true, opacity: 0,
-            blending: THREE.AdditiveBlending, depthWrite: false,
+            blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
         })
         const bolt = new THREE.LineSegments(boltGeo, boltMat)
         bolt.frustumCulled = false
@@ -549,17 +576,38 @@ export default function SkyhookSalvageGame() {
             sky.uniforms.uFlash.value = Math.max(flash, cellFlick * 0.1)
             moon.intensity = 1.15 + flash * 2.2
 
-            // — the systems overhead: dark decks that walk with the sim's
-            // cells, one flickering at a time —
+            // — the systems overhead: curtain walls that walk with the sim's
+            // cells (waterline to deck), one crackling at a time —
             for (let i = 0; i < CELLS_MAX; i++) {
                 const m = clouds[i]
+                const wall = walls[i]
                 const c = gs.cells[i]
-                if (!c) { m.visible = false; continue }
+                if (!c) { m.visible = false; wall.visible = false; continue }
                 m.visible = true
                 m.position.set(c.x, CLOUD_Y, c.z)
                 m.scale.set(c.r, 1, c.r)
-                const base = 0.38 + Math.min(0.34, gs.storm * 0.34)
-                m.material.opacity = i === flickCell ? base + cellFlick * 0.4 : base
+                wall.visible = true
+                wall.position.set(c.x, 0, c.z)
+                wall.scale.set(c.r, CLOUD_Y, c.r)
+                const base = 0.5 + Math.min(0.35, gs.storm * 0.35)
+                // the walls carry the read at gameplay altitude — opaque enough
+                // to cut the horizon band at any range, thinner than the deck
+                const wallBase = 0.45 + Math.min(0.2, gs.storm * 0.2)
+                if (i === flickCell && cellFlick > 0.02) {
+                    // the crackle: the mass lights from inside toward the
+                    // bolt's white, then settles back to charcoal
+                    cloudTmp.copy(cloudBase).lerp(cloudFlash, cellFlick * 0.55)
+                    m.material.color.copy(cloudTmp)
+                    m.material.opacity = base + cellFlick * 0.3
+                    wallTmp.copy(wallBaseCol).lerp(cloudFlash, cellFlick * 0.55)
+                    wall.material.color.copy(wallTmp)
+                    wall.material.opacity = Math.min(0.85, wallBase + cellFlick * 0.25)
+                } else {
+                    m.material.color.copy(cloudBase)
+                    m.material.opacity = base
+                    wall.material.color.copy(wallBaseCol)
+                    wall.material.opacity = wallBase
+                }
             }
 
             // — the warning burns down with the fuse: the ring is the surge
@@ -573,7 +621,7 @@ export default function SkyhookSalvageGame() {
                 warnRing.position.set(st.x, wy + 0.5, st.z)
                 warnMat.opacity = (0.2 + frac * 0.55) * (0.55 + pulse * 0.45)
                 warnBeam.visible = true
-                warnBeam.position.set(st.x, wy + 55, st.z)
+                warnBeam.position.set(st.x, wy + 35, st.z)
                 warnBeamMat.opacity = 0.04 + frac * 0.08 + pulse * 0.03
             } else {
                 warnRing.visible = false
@@ -826,6 +874,7 @@ export default function SkyhookSalvageGame() {
                 start: (seed) => beginRun(seed),
                 state: () => stateOf(gs),
                 screen: () => screenRef.current,
+                cells: () => gs.cells.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: Math.round(c.r) })),
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
