@@ -34,7 +34,12 @@
 //      CONTRACT (deliveries fill it, +1 per area); a filled contract pays a
 //      bonus, patches the hull and UPGRADES the rig (tier: better pay per
 //      delivery, a longer next contract, a new beacon colour); a clear
-//      re-seeds fresh contracts — and the task rides the sim (stateOf, hash);
+//      re-seeds fresh contracts — and the task rides the sim (stateOf, hash).
+//      Slice 9: the beacon colour is the CROWN LAW — tierBeacon(tier), an
+//      eight-colour ramp that CYCLES past eight (T1–T4 the shipped ramp,
+//      T5–T8 violet/magenta/lime/white-hot); the crown beacon and the board's
+//      chip/bar read the one function, so no clamp lives anywhere and the
+//      wearers can never lie about each other;
 //   10. the ship feels the wind (slice 6) — windAt is the law the renderer
 //      reads: an exact mirror of the tickSim push (winch gate, linear fade,
 //      storm scaling, multi-cell sum), pure and rng-free. The one-tick
@@ -86,6 +91,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=board-lie     (the board shows the remainder → red)
 //      node scripts/skyhookcheck.mjs --mutate=board-dirtydead (the board never repaints → red)
 //      node scripts/skyhookcheck.mjs --mutate=board-noretask  (the refilled contract lies → red)
+//      node scripts/skyhookcheck.mjs --mutate=beaconstale  (the crown clamps again → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -167,6 +173,9 @@ if (MUT) {
         // the re-task resets to the first-tier quota — a tier-2 board shows
         // phantom progress (done 1 of q+1) the moment the contract refills.
         'board-noretask': { from: 'catchRig.contract = catchRig.contractLen', to: 'catchRig.contract = RIG_QUOTA', note: 'the refilled contract starts at the flat quota — the board lies' },
+        // the crown clamps again — past the fourth colour every tier wears
+        // the last one forever (the slice-9 disease; the wrap pins go red).
+        beaconstale: { file: 'src/games/SkyhookSalvage/art.js', from: 'return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]', to: 'return TIER_BEACON[Math.min((tier || 1) - 1, TIER_BEACON.length - 1)]', note: 'the crown clamps — the ramp stops cycling' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -196,7 +205,7 @@ const {
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
     contractBoard, boardDirty,
 } = await import('../src/games/SkyhookSalvage/sim.js')
-const { buildSeaMesh, buildRig, TIER_BEACON } = await import('../src/games/SkyhookSalvage/art.js')
+const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon } = await import('../src/games/SkyhookSalvage/art.js')
 
 const DT = 1 / 60
 const runFor = (g, seconds, padFn) => {
@@ -1077,14 +1086,31 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             g.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' '))
     }
 
-    // — the upgrade is visible on the steel: the beacon wears the tier —
+    // — slice 9: the crown keeps ramping — every tier wears its own colour —
     {
         const beaconHex = (tier) => buildRig({ derrick: 1.0, tier }, null).beacon.material.color.getHex()
-        ok('quota: the crown beacon wears the tier colour (clamped at the last)',
-            beaconHex(1) === TIER_BEACON[0] && beaconHex(2) === TIER_BEACON[1] &&
-            beaconHex(3) === TIER_BEACON[2] && beaconHex(4) === TIER_BEACON[3] &&
-            beaconHex(9) === TIER_BEACON[TIER_BEACON.length - 1],
-            TIER_BEACON.map((c) => c.toString(16)).join(' '))
+        const hx = (n) => n.toString(16).padStart(6, '0')
+        ok('crown: tiers 1–4 keep the shipped ramp — never re-litigated',
+            beaconHex(1) === 0xff3b30 && beaconHex(2) === 0xffb340 &&
+            beaconHex(3) === 0x9dffb0 && beaconHex(4) === 0x7fd7ff,
+            TIER_BEACON.slice(0, 4).map(hx).join(' '))
+        ok('crown: tiers 5–8 wear their own colours — none stays the old blue',
+            beaconHex(5) === 0xc79bff && beaconHex(6) === 0xff6ad5 &&
+            beaconHex(7) === 0xd8ff54 && beaconHex(8) === 0xffffff,
+            TIER_BEACON.slice(4).map(hx).join(' '))
+        ok('crown: the whole ramp is eight distinct colours',
+            TIER_BEACON.length === 8 && new Set(TIER_BEACON).size === 8,
+            `${TIER_BEACON.length} entries, ${new Set(TIER_BEACON).size} distinct`)
+        ok('crown: the ramp CYCLES past eight — no tier clamps onto another',
+            beaconHex(9) === beaconHex(1) && beaconHex(10) === beaconHex(2) &&
+            beaconHex(12) === beaconHex(4) && beaconHex(16) === beaconHex(8),
+            `T9=${hx(beaconHex(9))} T12=${hx(beaconHex(12))} T16=${hx(beaconHex(16))}`)
+        ok('crown: the beacon wears the law — buildRig and tierBeacon agree',
+            [1, 4, 5, 8, 9, 12].every((t) => beaconHex(t) === tierBeacon(t)),
+            'beacon hex vs tierBeacon across the wrap')
+        ok('crown: tierBeacon is pure and guards the empty rig',
+            tierBeacon(undefined) === TIER_BEACON[0] && tierBeacon(0) === TIER_BEACON[0] &&
+            Array.from({ length: 50 }, () => tierBeacon(6)).every((c) => c === 0xff6ad5))
     }
 
     // — the task rides the sim: stateOf counts what's left, the hash mixes it —
