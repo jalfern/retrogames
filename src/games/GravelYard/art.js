@@ -133,6 +133,10 @@ function build() {
                     const hgt = 4 + u * 6
                     g.fillStyle = 'rgba(24,12,4,0.30)' // long golden-hour shadow
                     g.beginPath(); g.ellipse(TILE / 2 + 4, TILE - 3, 6 + u * 2.5, 3, 0, 0, Math.PI * 2); g.fill()
+                    // #6308 contact: a tighter, darker pool where the cone meets
+                    // the bed — the long cast shadow alone left the pile floating
+                    g.fillStyle = 'rgba(20,10,4,0.38)'
+                    g.beginPath(); g.ellipse(TILE / 2 + 1, TILE - 2, 7 + u * 2, 2.2, 0, 0, Math.PI * 2); g.fill()
                     const base = wet ? PAL.wetHi : PAL.gravel
                     const lo = wet ? PAL.wetLo : PAL.gravelLo
                     const hi = wet ? PAL.dampHi : PAL.gravelHi
@@ -182,10 +186,17 @@ function build() {
             g.fillStyle = PAL.dirtA
             g.fillRect(0, 0, TILE, TILE)
             speckle(g, TILE, TILE, 12, [PAL.speck, PAL.speckLo], u + base.length)
+            // #6308 contact: a pressed rim so every bay cell reads seated in the
+            // bed, and (under a cone) a tight dark pool where it meets the pad
+            g.fillStyle = 'rgba(40,26,14,0.26)'
+            g.fillRect(0, 0, TILE, 1); g.fillRect(0, TILE - 1, TILE, 1)
+            g.fillRect(0, 0, 1, TILE); g.fillRect(TILE - 1, 0, 1, TILE)
             if (u > 0) {
                 const rr = 4 + u * 1.6
                 g.fillStyle = lo
                 g.beginPath(); g.ellipse(TILE / 2, TILE - 4, rr + 2, rr / 2 + 1, 0, 0, Math.PI * 2); g.fill()
+                g.fillStyle = 'rgba(20,10,4,0.30)'
+                g.beginPath(); g.ellipse(TILE / 2 + 1, TILE - 3.5, rr * 0.85, rr / 2.8, 0, 0, Math.PI * 2); g.fill()
                 g.fillStyle = base
                 g.beginPath(); g.ellipse(TILE / 2, TILE - 6 - u * 0.9, rr, rr / 2, 0, 0, Math.PI * 2); g.fill()
                 g.fillStyle = hi
