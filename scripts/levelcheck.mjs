@@ -34,7 +34,7 @@ const page = await openMario(browser, { url, start: true })
 await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 20000 })
 const r = new Report('levelcheck')
 
-const solid = (t) => t > 0          // EMPTY=0; GROUND/BRICK/QUESTION/SOLID/USED/PIPE are 1..6
+const solid = (t) => t > 0 && t !== 7   // EMPTY=0; GROUND/BRICK/QUESTION/SOLID/USED/PIPE are 1..6; 7 = HIDDEN 1-UP block — invisible and non-solid in game semantics (#6134), so it is not a standing surface here either
 
 // Read the whole tilemap out in one round trip.
 async function gridOf(idx) {

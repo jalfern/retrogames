@@ -33,6 +33,12 @@ const QUESTION = 3
 const SOLID = 4
 const USED = 5
 const PIPE = 6
+// HIDDEN — the invisible 1-UP block (#6134). Deliberately NOT in SOLID_SET:
+// it is a floor-less, wall-less phantom to every solidAt-based system (enemy
+// physics, mushrooms, fall prediction), so certified autopilot lines never
+// change behaviour. The one system that sees it is collideY's rising-head
+// scan, via hiddenAt() — bumping it from below reveals a green 1-up mushroom.
+const HIDDEN = 7
 const SOLID_SET = new Set([GROUND, BRICK, QUESTION, SOLID, USED, PIPE])
 
 // Piranha plant sprite / hitbox. The hitbox is only the part that has actually
@@ -71,6 +77,7 @@ const C = {
     koopaShellDark: '#006000',
     koopaSkin: '#f8d878',
     shroom: '#e02020',
+    shroom1up: '#00a800',
     shroomSpot: '#ffffff',
     shroomStem: '#f8d8b0',
     marioRed: '#e02020',
@@ -193,6 +200,10 @@ const LEVEL_1 = buildLevel({
         a.set(20, 5, BRICK); a.set(21, 5, BRICK); a.set(22, 5, QUESTION); a.set(23, 5, BRICK); a.set(24, 5, BRICK)
         // pipes
         a.pipe(28, 2); a.pipe(38, 3); a.pipe(46, 4); a.pipe(57, 4)
+        // Hidden 1-UP (#6134): the walk corridor between the warp pipe (57 — its
+        // hop lands before col 57) and pit [69,70] (takeoff ~68). No goomba,
+        // ?-block or pipe trigger sits under it, so no certified line jumps here.
+        a.set(63, 9, HIDDEN)
         // mid section
         a.set(78, 9, QUESTION)
         a.row(80, 87, 5, BRICK)
@@ -328,6 +339,10 @@ const LEVEL_3 = buildLevel({
         a.row(86, 92, 9, BRICK); a.set(89, 9, QUESTION)
         a.row(110, 116, 6, BRICK); a.set(113, 6, QUESTION)
         a.row(136, 142, 9, BRICK)
+        // Hidden 1-UP (#6134): capping the brick run. The pit [150,157] takeoff
+        // is ~148 and the goomba-152 hop fires ~149 — both arc AWAY from 143,
+        // so no certified line ever rises into it.
+        a.set(143, 9, HIDDEN)
         a.stairUp(164, 8)
         a.set(178, 12, SOLID)
     },
@@ -385,6 +400,10 @@ const LEVEL_4 = buildLevel({
         for (const [c1, c2] of [[22, 25], [42, 46], [66, 70], [90, 94], [112, 116], [134, 138]])
             for (let c = c1; c <= c2; c++) { a.set(c, 13, EMPTY); a.set(c, 14, EMPTY) }
         a.row(0, 175, 2, BRICK)                 // low brick ceiling: this is a dungeon
+        // Hidden 1-UP (#6134): the opening corridor. The goomba-16 hop fires
+        // ~12 and the first lava is at 22 — nothing makes a player (or the
+        // autopilot) jump before col 12, so the block stays a secret.
+        a.set(6, 9, HIDDEN)
         // Stalactites / hanging walls you run under, and low walls you hop. Alternating
         // them squeezes the corridor so the firebars have teeth without being unfair.
         a.wall(12, 3, 7); a.wall(18, 8, 12)
@@ -743,6 +762,12 @@ const SuperMarioGame = () => {
         const solidAt = (c, r) => {
             if (r < 0 || r >= ROWS || c < 0 || c >= level.cols) return false
             return SOLID_SET.has(level.grid[r][c])
+        }
+        // The hidden 1-UP block is invisible to solidAt on purpose (#6134); only
+        // the head-bump scan asks for it, so nothing else in the sim changes.
+        const hiddenAt = (c, r) => {
+            if (r < 0 || r >= ROWS || c < 0 || c >= level.cols) return false
+            return level.grid[r][c] === HIDDEN
         }
         const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 
@@ -1265,10 +1290,16 @@ const SuperMarioGame = () => {
                     coins++; addScore(200, c * TILE, r * TILE - 8, '200')
                     audioController.playTone(988, 0.06, 'square', 0.12)
                     setTimeout(() => audioController.playTone(1319, 0.12, 'square', 0.12), 70)
+                    if (coins % 100 === 0) extraLife()   // the 100-coin rule covers ?-block coins too (#6134)
                 }
             } else if (t === BRICK) {
                 if (mario.big) breakBrick(c, r)
                 else audioController.playTone(180, 0.05, 'square', 0.1)
+            } else if (t === HIDDEN) {
+                // Invisible 1-UP block: reveals a green mushroom, no score (#6134).
+                // Big Mario cannot break it — it is not a BRICK.
+                level.grid[r][c] = USED
+                spawnPower(c, r, 'oneup')
             } else {
                 audioController.playTone(140, 0.04, 'square', 0.08)
             }
@@ -1288,6 +1319,21 @@ const SuperMarioGame = () => {
             spark(mario.x + mario.w / 2, mario.y + mario.h / 2, ['#ffffff', '#ffe888', '#ff8000', '#ff4000'], 14, 2)
             audioController.playSweep(500, 1200, 0.5, 'square', 0.14)
             addScore(1000, mario.x, mario.y - 10, ''); if (mode === 'evolve') evoBonus += 250
+        }
+
+        // The 1-UP jingle: a rising arpeggio, deliberately distinct from the coin
+        // chirp (988->1319) so an audible 1-UP never masquerades as a coin (#6134).
+        const oneUpJingle = () => {
+            const notes = [523, 659, 784, 1047, 1319]
+            notes.forEach((f, i) => setTimeout(
+                () => audioController.playTone(f, i === notes.length - 1 ? 0.14 : 0.055, 'square', 0.12),
+                i * 55))
+        }
+        // Every path that grants a life goes through here: jingle always, the
+        // increment capped at 9 like the original (#6134).
+        const extraLife = () => {
+            oneUpJingle()
+            if (lives < 9) lives++
         }
 
         const hurt = () => {
@@ -1357,7 +1403,7 @@ const SuperMarioGame = () => {
                 for (let c = left; c <= right; c++) if (solidAt(c, r)) { mario.y = r * TILE - mario.h; mario.vy = 0; mario.onGround = true; break }
             } else if (mario.vy < 0) {
                 const r = Math.floor(mario.y / TILE)
-                for (let c = left; c <= right; c++) if (solidAt(c, r)) {
+                for (let c = left; c <= right; c++) if (solidAt(c, r) || hiddenAt(c, r)) {
                     mario.y = (r + 1) * TILE; mario.vy = 0; bumpBlock(c, r); break
                 }
             }
@@ -1605,7 +1651,7 @@ const SuperMarioGame = () => {
                     co.taken = true; coins++; addScore(200, co.x, co.y - 6, '200')
                     audioController.playTone(988, 0.05, 'square', 0.12)
                     setTimeout(() => audioController.playTone(1319, 0.1, 'square', 0.12), 60)
-                    if (coins % 100 === 0 && lives < 9) lives++
+                    if (coins % 100 === 0) extraLife()   // audible + consistent with ?-block coins (#6134)
                 }
             }
 
@@ -1621,7 +1667,7 @@ const SuperMarioGame = () => {
                 const mid = Math.floor((s.y + s.h / 2) / TILE)
                 if (s.vx > 0) { const c = Math.floor((s.x + s.w) / TILE); if (solidAt(c, mid)) { s.x = c * TILE - s.w; s.vx *= -1 } }
                 else { const c = Math.floor(s.x / TILE); if (solidAt(c, mid)) { s.x = (c + 1) * TILE; s.vx *= -1 } }
-                if (overlap(mario, s)) { s.taken = true; if (s.kind === 'flower') fireUp(); else grow() }
+                if (overlap(mario, s)) { s.taken = true; if (s.kind === 'flower') fireUp(); else if (s.kind === 'oneup') extraLife(); else grow() }
             }
             shrooms = shrooms.filter(s => !s.taken && s.y < VIEW_H + 40)
 
@@ -2143,7 +2189,8 @@ const SuperMarioGame = () => {
 
         const drawShroom = (s) => {
             const x = px(s.x), y = px(s.y)
-            ctx.fillStyle = C.shroom; ctx.fillRect(x, y + 3, 12, 6); ctx.fillRect(x + 2, y, 8, 4)
+            // Green cap = 1-UP (#6134); red cap = grow mushroom. Same body, same spots.
+            ctx.fillStyle = s.kind === 'oneup' ? C.shroom1up : C.shroom; ctx.fillRect(x, y + 3, 12, 6); ctx.fillRect(x + 2, y, 8, 4)
             ctx.fillStyle = C.shroomSpot; ctx.fillRect(x + 1, y + 3, 3, 3); ctx.fillRect(x + 8, y + 3, 3, 3); ctx.fillRect(x + 4, y + 1, 3, 3)
             ctx.fillStyle = C.shroomStem; ctx.fillRect(x + 3, y + 9, 6, 5)
             ctx.fillStyle = C.black; ctx.fillRect(x + 4, y + 10, 1, 2); ctx.fillRect(x + 7, y + 10, 1, 2)
@@ -2603,6 +2650,7 @@ const SuperMarioGame = () => {
                     else if (p === 'big') { if (mario.power === 'small') mario.y -= 12; mario.power = 'big'; mario.big = true; mario.h = 28 }
                     else if (p === 'fire') { if (mario.power === 'small') mario.y -= 12; mario.power = 'fire'; mario.big = true; mario.h = 28 }
                 },
+                setCoins: (n) => { coins = n },
                 throwFire: () => { firePressed = true },
                 powerUp: () => { fireUp() },
                 startFlag: () => { if (state === 'intro') { state = 'play' } startFlag() },
