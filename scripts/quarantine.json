@@ -4,6 +4,7 @@
     {"label": "missileplay", "issue": 4000, "reason": "tick-wait still flakes on saturated CI after #3969 (nightly 46214214175 NIGHTLY RED (1): missileplay); #4000 owns re-hardening"},
     {"label": "vpadboot", "issue": 4475, "reason": "#1221 pin counts the dead pill-era DOM — #4325 moulded the d-pad into one CrossVisual child, so the ===4 pin reads children=1 deterministically (nightlies 46712767031, 46792752756; local-replay proven NOT a flake); the mould-law fix ships in #4472, remove this entry when it merges"},
     {"label": "watchcheck", "issue": 4471, "reason": "MYST watcher reads len/sfx before the route arms at CI fps≈1 (nightly 46792752756 suffix 0 of 108, route 0->105); #4471 owns the arm-wait fix in #4472"},
-    {"label": "grindposedrive", "issue": 4471, "reason": "settle thirds are single samples at the n=3 CI ceiling — drift 2.8 vs hold 1.3 at ν=1.6 measures one wobble cycle, not a trend (nightly 46792752756); #4471 owns the fix in #4472"}
+    {"label": "grindposedrive", "issue": 4471, "reason": "settle thirds are single samples at the n=3 CI ceiling — drift 2.8 vs hold 1.3 at ν=1.6 measures one wobble cycle, not a trend (nightly 46792752756); #4471 owns the fix in #4472"},
+    {"label": "grindcheck -- --mutate", "issue": 6195, "reason": "30 mutants survive post slice-199/200 GrindCity waves — the art rewrote the pinned meshes (nightly 48694514221 574/604, deterministic); #6195 owns the re-pin, remove this entry in the PR that closes it"}
   ]
 }
