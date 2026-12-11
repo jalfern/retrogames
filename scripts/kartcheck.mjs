@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { TRACK, BOOSTS, BOXES, CHECKPOINTS, surfaceAt } from '../src/games/MarioKart/track.js'
 import { makeGame, step, stateHash, fmtTime, CFG } from '../src/games/MarioKart/sim.js'
 import { decide } from '../src/games/MarioKart/planner.js'
-import { SNES, KART, buildSky } from '../src/games/MarioKart/art.js'
+import { SNES, KART, buildSky, grainShift } from '../src/games/MarioKart/art.js'
 
 const R = { fail: 0 }
 const check = (label, ok, detail = '') => {
@@ -259,6 +259,17 @@ console.log('— art (#226: the SNES redraw) —')
 check('named SNES palette (~16 colours)', SNES && Object.keys(SNES).length >= 14 && Object.keys(SNES).length <= 24,
     `${Object.keys(SNES).length} named`)
 check('road is GREY asphalt, not the old tan #e8d8b8', isGrey(SNES.road) && SNES.road !== '#e8d8b8', SNES.road)
+// ART.md bar 3: ground has grain. grainShift is pure, so the grain's density
+// and neutrality grade in Node: a flat-slab regression (grain off or too
+// sparse) or grain that tints the asphalt both go red here.
+let gNz = 0, gSum = 0, gN = 0
+for (let y = 0; y < 512; y += 2) for (let xx = 0; xx < 512; xx += 2) {
+    const s = grainShift(xx, y)
+    if (s !== 0) gNz++
+    gSum += s; gN++
+}
+check('the road wears grain, not a flat slab', gNz / gN >= 0.35, `${(100 * gNz / gN).toFixed(1)}% of blocks shifted`)
+check('the road grain is luminance-neutral (the road still grades grey)', Math.abs(gSum / gN) <= 0.3, `mean ${(gSum / gN).toFixed(2)}`)
 check('kerb carries red AND white', !!SNES.kerbRed && !!SNES.kerbWhite, `${SNES.kerbRed} / ${SNES.kerbWhite}`)
 check('a low barrier ring is named', !!SNES.barrier && !!SNES.barrierTop, `${SNES.barrier} / ${SNES.barrierTop}`)
 check('the kart reads WIDER than tall', KART.w > KART.h, `${KART.w} x ${KART.h}`)
