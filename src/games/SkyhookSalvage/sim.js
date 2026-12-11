@@ -279,6 +279,33 @@ export function surveyedCount(g) {
     return g.wrecks.reduce((n, w) => n + (w.surveyed ? 1 : 0), 0)
 }
 
+// — the wind law, as a named function (slice 6) —
+// An exact mirror of the push tickSim applies inside a cell: the winch gate
+// (DP eats the wind while the motor turns), the per-cell linear fade to the
+// edge, the storm scaling, and the vector sum over overlapping systems. Pure —
+// no mutation, no rng. The renderer reads it for the ship's attitude, the
+// rain's shear and the vapor; skyhookcheck §10 pins it against the real push
+// with a one-tick differential (same seed, wind vs wind=0 — the position
+// delta IS windAt·dt). The sim's push loop stays verbatim: its accumulation
+// order is bit-identical, so this function never moves the hash. The wording
+// differs from the loop's on purpose — the two must agree as LAW, and the
+// mutant anchors stay unambiguous with one textual form each.
+export function windAt(g, x, z) {
+    if (g.done) return { x: 0, z: 0, push: 0 }   // the sea goes on without you
+    const wch = g.winch
+    if (wch.state === 'lowering' || wch.state === 'hauling') return { x: 0, z: 0, push: 0 }
+    let px = 0, pz = 0
+    for (const c of g.cells) {
+        const d = Math.hypot(c.x - x, c.z - z)
+        if (d >= c.r) continue
+        const fade = 1 - d / c.r
+        const push = c.wind * (0.5 + 0.5 * g.storm) * fade
+        px += Math.sin(c.dir) * push
+        pz += Math.cos(c.dir) * push
+    }
+    return { x: px, z: pz, push: Math.hypot(px, pz) }
+}
+
 // Where the hook is, right now: a rope of length L from the gondola anchor,
 // so the drop shortens as the hook swings out (the load stays ON the rope).
 export function hookPos(g) {

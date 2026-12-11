@@ -43,6 +43,7 @@ import {
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
     CELLS_MAX, STRIKE_R, STRIKE_WARN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
+    windAt, CELL_WIND_MAX,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -179,15 +180,14 @@ export default function SkyhookSalvageGame() {
         rain.frustumCulled = false
         scene.add(rain)
         const rainRng = mulberry32(0x7A1A) // juice rng — presentation only
-        let rainCells = []          // the sim's cells, refreshed each draw — rain shears inside them
+        let rainCells = []          // the sim's cells, refreshed each draw — rain thickens inside them
         const dropReset = (i, sx, sy, sz) => {
             let x = sx + (rainRng() - 0.5) * 220
             let z = sz + (rainRng() - 0.5) * 220
             const y = sy + 30 + rainRng() * 90
             let vx = (rainRng() - 0.5) * 6
             let vz = (rainRng() - 0.5) * 6
-            // inside a system the rain thickens and shears along the wind
-            // bearing — the same direction the sim pushes the hull
+            // inside a system the rain thickens around the cell
             if (rainCells.length) {
                 const c = rainCells[Math.floor(rainRng() * rainCells.length)]
                 if (Math.abs(c.x - sx) < c.r + 120 && Math.abs(c.z - sz) < c.r + 120 && rainRng() < 0.5) {
@@ -195,10 +195,15 @@ export default function SkyhookSalvageGame() {
                     const rad = Math.sqrt(rainRng()) * c.r
                     x = c.x + Math.sin(a) * rad
                     z = c.z + Math.cos(a) * rad
-                    vx += Math.sin(c.dir) * c.wind * 0.7
-                    vz += Math.cos(c.dir) * c.wind * 0.7
                 }
             }
+            // slice 6: the shear obeys the law — windAt at the streak's OWN
+            // position, not a sampled bearing: streams hardest at the core,
+            // dies at the edge, and DP stills it while the winch works,
+            // exactly like the hull it passes
+            const w = windAt(gs, x, z)
+            vx += w.x * 0.8
+            vz += w.z * 0.8
             rainVel[i * 3] = vx
             rainVel[i * 3 + 1] = -(46 + rainRng() * 30)
             rainVel[i * 3 + 2] = vz
@@ -241,6 +246,47 @@ export default function SkyhookSalvageGame() {
                 sprayLife[i] = 0.7 + sprayRng() * 0.5
             }
         }
+
+        // — slice 6: vapor pool: pale wisps tear off the windward side of the
+        // envelope and stream downwind — the visible tell of the push the sim
+        // applies invisibly. Additive points, own juice rng, ~1 s lives. —
+        const VAPOR_MAX = 220
+        const VAPOR_PUSH_MIN = 2.0 // m/s of hull push before the air shows
+        const vaporPos = new Float32Array(VAPOR_MAX * 3)
+        const vaporCol = new Float32Array(VAPOR_MAX * 3)
+        const vaporVel = new Float32Array(VAPOR_MAX * 3)
+        const vaporLife = new Float32Array(VAPOR_MAX)
+        for (let i = 0; i < VAPOR_MAX; i++) vaporPos[i * 3 + 1] = -9999
+        const vaporGeo = new THREE.BufferGeometry()
+        vaporGeo.setAttribute('position', new THREE.BufferAttribute(vaporPos, 3))
+        vaporGeo.setAttribute('color', new THREE.BufferAttribute(vaporCol, 3))
+        // soft round wisp — a runtime radial gradient, so the points read as
+        // vapor and not as squares (no assets, same law as the sea textures)
+        const vaporTex = (() => {
+            const cv = document.createElement('canvas')
+            cv.width = cv.height = 64
+            const g2 = cv.getContext('2d')
+            const grad = g2.createRadialGradient(32, 32, 2, 32, 32, 30)
+            grad.addColorStop(0, 'rgba(255,255,255,1)')
+            grad.addColorStop(1, 'rgba(255,255,255,0)')
+            g2.fillStyle = grad
+            g2.fillRect(0, 0, 64, 64)
+            return new THREE.CanvasTexture(cv)
+        })()
+        const vaporMat = new THREE.PointsMaterial({
+            color: 0xcfe0ea, size: 2.4, transparent: true, opacity: 0.5,
+            map: vaporTex,
+            depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending,
+            vertexColors: true,
+        })
+        const vapor = new THREE.Points(vaporGeo, vaporMat)
+        vapor.frustumCulled = false
+        scene.add(vapor)
+        let vaporCursor = 0
+        let vaporAcc = 0
+        const vaporRng = mulberry32(0x0A17) // juice rng — presentation only
+        // the renderer-eased wind at the hull — gusts build and fade (~1 s)
+        const windEase = { x: 0, z: 0 }
 
         // — slice 4: the weather has structure —
         // Each cell is a curtain: a translucent storm wall from the waterline
@@ -437,6 +483,8 @@ export default function SkyhookSalvageGame() {
             boltLife = 0; bolt.visible = false
             for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
             cellFlick = 0; flickCell = -1
+            for (let i = 0; i < VAPOR_MAX; i++) { vaporLife[i] = 0; vaporPos[i * 3 + 1] = -9999 }
+            vaporAcc = 0; windEase.x = 0; windEase.z = 0
             setResult(null)
             screenRef.current = 'play'
             setScreen('play')
@@ -444,6 +492,7 @@ export default function SkyhookSalvageGame() {
             setPaused(false)
             audioController.startLoopEngine(46, 0.055)
             audioController.startLoopNoise(0.05)
+            audioController.startLoopWind(0.05)
             say('SURVEY AND WINCH — THEN CARRY THE LOAD LOW OVER A RIG', 3.6)
             say('RIGS TASK: FILL A CONTRACT FOR BONUS PAY AND A HULL PATCH', 3.2)
         }
@@ -554,6 +603,7 @@ export default function SkyhookSalvageGame() {
                     setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over })
                     audioController.stopLoopEngine()
                     audioController.stopLoopNoise()
+                    audioController.stopLoopWind()
                     audioController.playSweep(220, 40, 0.9, 'sawtooth', 0.2)
                     audioController.playNoise(0.6, 0.3)
                 }
@@ -570,6 +620,7 @@ export default function SkyhookSalvageGame() {
 
         // — draw —
         const tmpV = new THREE.Vector3()
+        const tmpVP = new THREE.Vector3() // vapor spawn: ship-local → world
         const camTarget = new THREE.Vector3()
         const workAim = new THREE.Vector3()
         let workBlend = 0 // eases the work cam toward the hook while the winch works
@@ -584,8 +635,62 @@ export default function SkyhookSalvageGame() {
             ship.group.rotation.z = -s.roll
             ship.group.rotation.x = -Math.max(-0.5, Math.min(0.5, s.vy / CRUISE)) * 0.55
             for (const p of ship.props) p.rotation.z += dt * 26
-            ship.hook.rotation.x = Math.sin(t * 1.2) * 0.1 - ship.group.rotation.x * 0.6
-            ship.hook.rotation.z = Math.sin(t * 0.83) * 0.09 - s.roll * 0.55
+
+            // slice 6: crab and heel — the drawn pose answers the push.
+            // windAt at the hull, renderer-eased so gusts build and fade;
+            // the nose weathervanes upwind (≤ ~5°) and the hull heels
+            // downwind (≤ ~7.5°), added to the turn bank. The pose stays a
+            // function of logical state plus presentation easing — the same
+            // category as the prop spin and the hook sway.
+            const wNow = windAt(gs, s.x, s.z)
+            const wEase = 1 - Math.exp(-dt * 1.1)
+            windEase.x += (wNow.x - windEase.x) * wEase
+            windEase.z += (wNow.z - windEase.z) * wEase
+            const fxw = Math.sin(s.heading), fzw = Math.cos(s.heading)
+            const wLat = windEase.x * fzw - windEase.z * fxw // + = blowing toward starboard
+            const wLon = windEase.x * fxw + windEase.z * fzw // + = blowing toward the stern
+            const windN = Math.max(-1, Math.min(1, wLat / CELL_WIND_MAX))
+            ship.group.rotation.y += -windN * 0.09 // the nose yaws upwind (weathervane)
+            ship.group.rotation.z += -windN * 0.13 // the hull heels downwind
+            // the slung hook reads the air at the hull too — the idle sway
+            // gains its downwind component
+            ship.hook.rotation.x = Math.sin(t * 1.2) * 0.1 - ship.group.rotation.x * 0.6 + wLon * 0.03
+            ship.hook.rotation.z = Math.sin(t * 0.83) * 0.09 - s.roll * 0.55 + wLat * 0.03
+            ship.group.updateMatrixWorld() // the vapor spawns in ship-local space; the cable reads the same matrix
+
+            // slice 6: vapor — above the push threshold pale wisps tear off
+            // the windward side of the envelope. Spawned on the ellipsoid
+            // surface facing into the wind (6.2 × 22, ship-local), they stream
+            // downwind in world space and die in ~1 s
+            if (playing && wNow.push > VAPOR_PUSH_MIN) {
+                vaporAcc = Math.min(vaporAcc + dt * (14 + wNow.push * 10), 6)
+                const ln = Math.hypot(wLat, wLon) || 1
+                const ux = -wLat / ln, uz = -wLon / ln // upwind, ship-local
+                const rSurf = 1 / Math.hypot(ux / 6.2, uz / 22)
+                while (vaporAcc >= 1) {
+                    vaporAcc -= 1
+                    const i = vaporCursor
+                    vaporCursor = (vaporCursor + 1) % VAPOR_MAX
+                    tmpVP.set(
+                        ux * (rSurf + 0.6) + (vaporRng() - 0.5) * 3,
+                        (vaporRng() - 0.5) * 5,
+                        uz * (rSurf + 0.6) + (vaporRng() - 0.5) * 3,
+                    ).applyMatrix4(ship.group.matrixWorld)
+                    vaporPos[i * 3] = tmpVP.x
+                    vaporPos[i * 3 + 1] = tmpVP.y
+                    vaporPos[i * 3 + 2] = tmpVP.z
+                    vaporVel[i * 3] = wNow.x * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
+                    vaporVel[i * 3 + 1] = 2 + vaporRng() * 3
+                    vaporVel[i * 3 + 2] = wNow.z * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
+                    vaporLife[i] = 0.8 + vaporRng() * 0.5
+                    vaporCol[i * 3] = 1; vaporCol[i * 3 + 1] = 1; vaporCol[i * 3 + 2] = 1
+                }
+            }
+
+            // slice 6: the air howls — gain and brightness open together
+            // with the push; outside a cell the bed is silent (fair weather)
+            audioController.setLoopWind(Math.min(0.05, wNow.push * 0.01), 320 + wNow.push * 240)
+
             const blink = (t % 1.25) < 0.09
             for (const st of ship.strobes) st.visible = blink
             hearth.position.set(s.x, s.y - 6.5, s.z)
@@ -601,8 +706,7 @@ export default function SkyhookSalvageGame() {
             ship.hook.visible = !cableOut
             rig.group.visible = cableOut
             if (cableOut) {
-                ship.group.updateMatrixWorld() // matrixWorld is stale until render
-                tmpV.set(0, -8, 3.5).applyMatrix4(ship.group.matrixWorld)
+                tmpV.set(0, -8, 3.5).applyMatrix4(ship.group.matrixWorld) // matrix fresh from the pose block
                 rig.setCable(tmpV.x, tmpV.y, tmpV.z,
                     hp.x, Math.min(hp.y, tmpV.y - 2.75), hp.z)
             }
@@ -790,6 +894,20 @@ export default function SkyhookSalvageGame() {
             sprayGeo.attributes.position.needsUpdate = true
             sprayMat.opacity = 0.85
 
+            // slice 6: vapor — drifts downwind with a slight lift, and the
+            // additive color fades each wisp out over its last 0.4 s
+            for (let i = 0; i < VAPOR_MAX; i++) {
+                if (vaporLife[i] <= 0) { vaporPos[i * 3 + 1] = -9999; continue }
+                vaporLife[i] -= dt
+                vaporPos[i * 3] += vaporVel[i * 3] * dt
+                vaporPos[i * 3 + 1] += vaporVel[i * 3 + 1] * dt
+                vaporPos[i * 3 + 2] += vaporVel[i * 3 + 2] * dt
+                const k = Math.min(1, vaporLife[i] / 0.4)
+                vaporCol[i * 3] = k; vaporCol[i * 3 + 1] = k; vaporCol[i * 3 + 2] = k
+            }
+            vaporGeo.attributes.position.needsUpdate = true
+            vaporGeo.attributes.color.needsUpdate = true
+
             // camera — chase in play, slow orbit on the title
             shake *= Math.exp(-dt * 3.2)
             if (playing) {
@@ -957,6 +1075,23 @@ export default function SkyhookSalvageGame() {
                 state: () => stateOf(gs),
                 screen: () => screenRef.current,
                 cells: () => gs.cells.map((c) => ({ x: Math.round(c.x), z: Math.round(c.z), r: Math.round(c.r) })),
+                // slice 6: the live wind vector at the hull, from the same law
+                // that pushes it — the browser proof reads this
+                wind: () => {
+                    const w = windAt(gs, gs.ship.x, gs.ship.z)
+                    return { x: w.x, z: w.z, push: w.push }
+                },
+                // park the ship at the core of cell i — max push, so the
+                // attitude, the vapor and the audio bed all fire at once
+                warpCell: (i = 0) => {
+                    const c = gs.cells[i]
+                    if (!c) return 'no cells'
+                    const s = gs.ship
+                    s.x = c.x; s.z = c.z
+                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
+                    return `warped to cell ${i} (r ${Math.round(c.r)})`
+                },
                 // park the ship 70 m off rig i, facing it — the slice-5 proof
                 // hook: flare, beacon and say-line all live at the rig
                 warp: (i = 0) => {
@@ -992,6 +1127,8 @@ export default function SkyhookSalvageGame() {
                         `tick ${st.tick} · score ${st.score} · hull ${st.hull}`,
                         `area ${st.area} · storm ${st.storm} · wrecks ${st.surveyed}/${st.wrecks}`,
                         `systems ${st.cells} · strike ${st.strikeFuse === null ? '—' : `${st.strikeFuse}s`}`,
+                        // slice 6: the push at the hull, from the law itself
+                        `wind push ${windAt(gs, gs.ship.x, gs.ship.z).push.toFixed(2)} m/s`,
                         `rig contracts ${gs.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' ') || '—'}`,
                         `ship ${st.ship.x},${st.ship.y},${st.ship.z} hdg ${st.ship.heading} vy ${st.ship.vy}`,
                         `screen ${screenRef.current} · seed ${st.seed}`,
@@ -1033,6 +1170,7 @@ export default function SkyhookSalvageGame() {
             unexposeFeedbackState()
             audioController.stopLoopEngine()
             audioController.stopLoopNoise()
+            audioController.stopLoopWind()
             if (import.meta.env.DEV) {
                 delete window.__skyhookTest
                 unmountDbg()
