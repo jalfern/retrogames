@@ -176,6 +176,12 @@ if (MUT) {
         // the crown clamps again — past the fourth colour every tier wears
         // the last one forever (the slice-9 disease; the wrap pins go red).
         beaconstale: { file: 'src/games/SkyhookSalvage/art.js', from: 'return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]', to: 'return TIER_BEACON[Math.min((tier || 1) - 1, TIER_BEACON.length - 1)]', note: 'the crown clamps — the ramp stops cycling' },
+        // the rig ring is dead — inside SURVEY_R of a rig she keeps cruising
+        // (the #6398 brake; the ring pins go red).
+        ringoff: { from: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }', to: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R * 0 && s.y - localPre < WINCH_ALT) { fieldHot = true; break }', note: 'the rig ring stops braking the approach' },
+        // the callout never speaks — the out-of-range haul STOWs in silence
+        // (the #6398 callout; the callout pins go red).
+        calloutoff: { from: '} else if (!wch.warned && hookOutOfRange(g, hp)) {', to: '} else if (false && !wch.warned && hookOutOfRange(g, hp)) {', note: 'the out-of-range callout never fires' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -1408,6 +1414,168 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('board: boardDirty fires on done', boardDirty(b0, { ...b0, done: b0.done + 1 }) === true)
         ok('board: boardDirty fires on tier', boardDirty(b0, { ...b0, tier: b0.tier + 1 }) === true)
         ok('board: boardDirty fires on len', boardDirty(b0, { ...b0, len: b0.len + 1 }) === true)
+    }
+
+    // — 12. the rig rings and the out-of-range callout (#6398) —
+    {
+        // "The field IS the brake" now reaches the rigs: inside a rig's
+        // SURVEY_R, under WINCH_ALT, she spools down to a work speed even with
+        // no wreck near — the coast into the deck gets short and known. And
+        // when a haul stops out of reach inside a ring, the sim says so once:
+        // the silent STOW that ate the rigpay and the contract is gone.
+
+        // every wreck far from the rig, so only the rig's own ring bites
+        const fieldFar = (g, rig) => { for (const w of g.wrecks) { w.x = rig.x + 3000; w.z = rig.z - 3000 } }
+        // the ship flying at `dist` m from the rig, `speed` m/s, head `head` m
+        // above the deck, winch stowed — the approach corridor. By default she
+        // heads AT the rig; `outward` reverses the heading (the control run —
+        // flying at the rig, she would cross the ring and brake for real).
+        const flyCorridor = (g, rig, dist, speed, head = 11, outward = false) => {
+            const s = g.ship
+            const ang = Math.PI * 0.25
+            s.x = rig.x + Math.sin(ang) * dist
+            s.z = rig.z + Math.cos(ang) * dist
+            s.heading = outward
+                ? Math.atan2(s.x - rig.x, s.z - rig.z)
+                : Math.atan2(rig.x - s.x, rig.z - s.z)
+            s.speed = speed; s.pvx = Math.sin(s.heading) * speed; s.pvz = Math.cos(s.heading) * speed
+            s.vy = 0; s.yaw = 0
+            s.y = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK + head
+            const wch = g.winch
+            wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+            wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+        }
+
+        // — the ring is the brake —
+        // 0.35 s of flight: the in-ring ship stays inside the ring (she covers
+        // < 8 m of the 15 m gap) and spools down at SPEED_ACC; the controls fly
+        // where no ring can reach them and hold cruise to the letter.
+        const brake = (dist, alt, outward) => {
+            const g = makeGame(4242)
+            const rig = g.rigs[0]
+            fieldFar(g, rig)
+            flyCorridor(g, rig, dist, CRUISE, 11, outward)
+            if (alt !== undefined) g.ship.y = seaHeight(g.sea, g.ship.x, g.ship.z, g.t, g.storm) + alt
+            runFor(g, 0.35, () => ({}))
+            return g.ship.speed
+        }
+        const inRing = brake(15)                       // inside SURVEY_R, head 11 — the ring bites
+        const outRing = brake(SURVEY_R + 12, undefined, true) // no ring in reach — cruise holds
+        const highRing = brake(15, WINCH_ALT + 5)      // above the gate — the ring sleeps
+        ok('ring: inside a rig ring under WINCH_ALT the field brakes her', inRing < CRUISE - 3, `${inRing}`)
+        ok('ring: outside the ring she keeps her cruise', outRing > CRUISE - 0.5, `${outRing}`)
+        ok('ring: above WINCH_ALT the rig ring sleeps — no winch from the ceiling', highRing > CRUISE - 0.5, `${highRing}`)
+
+        // — the callout: a tow that stops out of reach says so —
+        // survey and winch a load aboard (motor held), then stage the ship in
+        // the corridor at `dist` m carrying wet or dry, the carried wreck (and
+        // a keep-alive dummy) parked far so only the rig's ring is near.
+        const stageHooked = (g, alt = 20) => {
+            const w = g.wrecks[0]
+            w.surveyed = true; w.progress = SURVEY_HOLD
+            const s = g.ship
+            s.x = w.x; s.z = w.z; s.heading = 0
+            s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0
+            s.y = seaHeight(g.sea, w.x, w.z, g.t, g.storm) + alt
+            const wch = g.winch
+            wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+            wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+            for (let i = 0; i < 60 * 30 && g.winch.state !== 'hooked' && !g.done; i++) {
+                tickSim(g, { a: true })
+                if (g.winch.state === 'hooked') break
+            }
+            return w
+        }
+        const corridorLoad = (g, w, rig, dist, wet) => {
+            flyCorridor(g, rig, dist, wet ? CRUISE * CARRY_WET_DRAG : CRUISE)
+            const s = g.ship, wch = g.winch
+            const surf = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm)
+            wch.state = 'hooked'; wch.wreck = w; wch.wet = wet
+            const hookY = wet ? surf - 1.8 : surf + 3.0
+            wch.L = Math.max(CABLE_MIN, s.y - hookY)
+            wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+            w.x = rig.x + 3000; w.z = rig.z + 3000
+            g.wrecks.push({ x: rig.x - 3000, z: rig.z - 3000, surveyed: false, progress: 0, kind: 0, tilt: 0, mast: 1 })
+        }
+        // bang-bang delivery policy (the probe's law): hold the deck band,
+        // engage the motor at `engageD`, steer while the motor is off. With
+        // `rescue`, the first callout releases the motor for half a second —
+        // the recovery the winch laws already allow: creep in, haul again.
+        const haulPolicy = (g, rig, engageD, rescue) => {
+            const s = g.ship
+            const del0 = rig.delivered
+            let delivered = false, stowed = false, calls = 0, releaseT = 0
+            for (let t = 0; t < 120 * 60 && !g.done; t++) {
+                const pad = {}
+                const bd = Math.hypot(rig.x - s.x, rig.z - s.z)
+                const deckY = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK
+                const head = s.y - deckY
+                if (head > 14) pad.down = true
+                else if (head < 6) pad.up = true
+                const st = g.winch.state
+                if (releaseT > 0) releaseT--
+                if (st === 'hooked') {
+                    if (releaseT === 0 && (bd < engageD || (rescue && bd < 8))) pad.a = true
+                } else if (st === 'hauling') {
+                    if (releaseT === 0) pad.a = true
+                }
+                if (!pad.a && st !== 'stowed') {
+                    const want = Math.atan2(rig.x - s.x, rig.z - s.z)
+                    let err = want - s.heading
+                    while (err > Math.PI) err -= Math.PI * 2
+                    while (err < -Math.PI) err += Math.PI * 2
+                    if (err > 0.07) pad.left = true
+                    else if (err < -0.07) pad.right = true
+                }
+                tickSim(g, pad)
+                for (const e of g.events) {
+                    if (e.type === 'outrange') { calls++; if (rescue && releaseT === 0) releaseT = 30 }
+                    if (e.type === 'stow') stowed = true
+                }
+                if (rig.delivered > del0) { delivered = true; break }
+            }
+            return { delivered, stowed, calls }
+        }
+
+        // (a) the silent STOW speaks now: wet at 25 m — the wet coast (7 m)
+        // stops her short of RIG_RANGE, and the haul says so before it stows
+        {
+            const g = makeGame(99)
+            const rig = g.rigs[0]
+            const w = stageHooked(g)
+            corridorLoad(g, w, rig, 25, true)
+            const r = haulPolicy(g, rig, 25, false)
+            ok('callout: a wet 25 m tow opens the callout before the stow', r.calls >= 1 && r.stowed && !r.delivered, JSON.stringify(r))
+            ok('callout: the callout fires once per haul', r.calls === 1, `${r.calls}`)
+        }
+        // (b) the recovery the laws already allow: release, creep in (the ring
+        // holds her at work speed), haul again — the load rides home on the deck
+        {
+            const g = makeGame(99)
+            const rig = g.rigs[0]
+            const w = stageHooked(g)
+            corridorLoad(g, w, rig, 25, true)
+            const r = haulPolicy(g, rig, 25, true)
+            ok('callout: release-creep-haul delivers after the callout', r.delivered && r.calls >= 1, JSON.stringify(r))
+        }
+        // (c) engage in range and the sim stays quiet — no phantom callout
+        {
+            const g = makeGame(99)
+            const rig = g.rigs[0]
+            const w = stageHooked(g)
+            corridorLoad(g, w, rig, 25, true)
+            const r = haulPolicy(g, rig, 8, false)
+            ok('callout: engaging inside RIG_RANGE delivers and stays quiet', r.delivered && r.calls === 0, JSON.stringify(r))
+        }
+        // (d) open water stays quiet — there the haul-aboard is the verb
+        {
+            const g = makeGame(99)
+            for (const r of g.rigs) { r.x += 3000; r.z += 3000 }
+            const w = g.wrecks[0]
+            const r = stowCycle(g, w, 20)
+            ok('callout: open water stays quiet — no rig ring, no callout',
+                r.removed && !r.events.some((e) => e.type === 'outrange'))
+        }
     }
 
 

@@ -334,6 +334,43 @@ owed); the ramp cycles at eight — a rig ground past T9 repeats colours, and wh
 elite band (or a pulse keyed to tier) is worth it is a taste call; the beacon is a flat
 self-lit sphere — no halo, no tier-keyed blink rate.
 
+## The rig rings, and the haul that speaks (slice 10, #6398)
+
+Slice 3's set-down law has a seam the win proof never walked: **DP holds station, so the
+engage point IS the stop point** — minus a coast of v²/2·SPEED_ACC that the player cannot
+see. Wet carries at 13.2 m/s (0.55× drag) and coast ~7 m; dry flies at 24 and coasts the
+full 24 m. Engage outside every rig's `RIG_RANGE` and the cable bottoms out with the load
+out of reach: a **silent STOW** — the hold pay, no rig pay, no contract tick. The measured
+matrix (5 seeds × wet/dry × engage 8/15/25/40 m): wet STOWed at **every** seed at engage
+≥ 25 m. The autopilot dodges it by engaging at `bd < 9`; a human has no way to know, and
+the recovery the winch laws already allow (release → creep → haul again) was unbraked near
+rigs — `fieldHot` only counted wrecks, so a recovery creep flew at cruise into the legs.
+
+- **The rig rings**: inside a rig's `SURVEY_R`, under `WINCH_ALT`, the field is hot — the
+  ship spools down to a work speed even with no wreck near. Same law as the wreck rings,
+  same altitude gate ("no winching from the ceiling"), zero new buttons. The approach to a
+  deck now brakes itself.
+- **The `outrange` callout**: hauling with the hook outside every rig's `RIG_RANGE` while
+  the ship sits inside a rig's ring, the sim says so **once per haul** — `OUT OF RANGE —
+  RELEASE, CREEP IN, HAUL AGAIN` plus a two-tone square cue. The set-down law itself is
+  untouched; the callout names the recovery, and the ring holds the creep at work speed so
+  the re-engage stops within reach. Open water stays quiet (`hookOutOfRange` asks both:
+  hook off every deck AND ship inside some ring) — there the haul-aboard is the verb.
+- **The `warned` flag lives on the winch, not the hash**: reset on `homeHook` and on the
+  hauling→hooked release (a fresh episode), never mixed into `hashState` — the determinism
+  stream is untouched.
+- **The harness**: skyhookcheck §12 — the ring brake (in-ring decay, out-ring cruise held
+  to the letter, above-`WINCH_ALT` the ring sleeps), the callout (wet 25 m speaks once
+  before the stow; release-creep-haul delivers end-to-end; engaging in range and open
+  water stay silent). **167/167**; the `ringoff` and `calloutoff` mutants go red.
+- **DEV hook**: `__skyhookTest.stageLoad(i, dist, wet)` stages a hooked load `dist` m from
+  rig i at head 11 — the browser proof of the callout line.
+
+**Honest gaps (slice 10):** the callout is a voice, not a hand — the player still releases
+and creeps themselves (by design: the winch laws are the spec); the ring brake keys off the
+rig's ring only, not the contract's urgency; a dry 40 m engage still coasts past the deck
+before the ring can bite at 24 m — the callout is what catches that one.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
