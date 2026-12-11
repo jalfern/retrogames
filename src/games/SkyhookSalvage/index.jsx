@@ -699,8 +699,9 @@ export default function SkyhookSalvageGame() {
             }
 
             // slice 6: the air howls — gain and brightness open together
-            // with the push; outside a cell the bed is silent (fair weather)
-            audioController.setLoopWind(Math.min(0.05, wNow.push * 0.01), 320 + wNow.push * 240)
+            // with the push; #6367 keeps a breath of ambient sea-wind under
+            // the bed so entering a gale isn't silence→pop. Peak unchanged.
+            audioController.setLoopWind(0.006 + Math.min(0.044, wNow.push * 0.01), 300 + wNow.push * 260)
 
             const blink = (t % 1.25) < 0.09
             for (const st of ship.strobes) st.visible = blink
@@ -1170,6 +1171,16 @@ export default function SkyhookSalvageGame() {
                     return dist > 0
                         ? `warped to cell ${i} r${Math.round(c.r)} dist ${dist}`
                         : `warped to cell ${i} (r ${Math.round(c.r)})`
+                },
+                // #6367: point the ship's nose at the moon's azimuth — the
+                // before/after proof hook for the low-moon disc (the warpCell
+                // precedent). The chase cam frames the disc at the top of the
+                // shot once the moon rides under ~10° elevation.
+                faceMoon: () => {
+                    const s = gs.ship
+                    s.heading = Math.atan2(PALETTE.moonDir[0], PALETTE.moonDir[2])
+                    s.speed = 0; s.pvx = 0; s.pvz = 0
+                    return 'facing moon'
                 },
                 // park the ship `dist` m off rig i, facing it — the slice-5
                 // proof hook: flare, beacon and say-line all live at the rig.
