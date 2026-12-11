@@ -261,7 +261,11 @@
     // darker mauve survives the lift as sunlit water inside the dark shoulder
     fc.strokeStyle = rw > 1 ? '#6d5878' : '#93779a'; fc.stroke();
     fc.lineWidth = Math.max(2.5, H * 0.006) * rw;
-    fc.strokeStyle = 'rgba(255,190,140,0.35)'; fc.stroke();
+    // stage 10: the sheen thread feeds the additive glitter stack over the
+    // column — one step cooler on the desktop band; phone (rw 1) keeps 0.35
+    // byte-exact
+    const sheenK = Math.min(1, Math.max(0, (rw - 1) / 0.8));
+    fc.strokeStyle = `rgba(255,190,140,${0.35 - 0.12 * sheenK})`; fc.stroke();
     // trees: clustered blobs along the river and field seams
     const trnd = mulberry32(31337);
     // stage 8: census per area, not per frame — the phone band keeps 90 exactly
@@ -1267,6 +1271,12 @@
     // the river lives in fields-space at y ~ 0.30..0.43 of its height;
     // glitter = dashes in the sun's column, shimmering
     const sunColX = W * SUN_X;
+    // stage 10: the additive column burns hot over the river at desktop (probe
+    // at the column read (204,164,178)) — cap the dash alpha with the same
+    // spanW law as the density pass; phone (spanW 663 -> rw 1) keeps 0.5
+    // byte-exact. The glitter rides a sheen, not a fuse.
+    const rwG = Math.min(2.2, Math.max(1, (W * 1.7) / 1200));
+    const glitterK = Math.min(1, Math.max(0, (rwG - 1) / 0.8));
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 26; i++) {
@@ -1276,7 +1286,7 @@
       const d = Math.abs(rx - sunColX);
       if (d > W * 0.16) continue;
       const fl = 0.5 + 0.5 * Math.sin(t * 7 + i * 2.4);
-      const a = (1 - d / (W * 0.16)) * 0.5 * fl;
+      const a = (1 - d / (W * 0.16)) * (0.5 - 0.22 * glitterK) * fl;
       if (a < 0.03) continue;
       ctx.fillStyle = `rgba(255,214,150,${a})`;
       ctx.fillRect(rx - 4 - fl * 3, ry - 1, 8 + fl * 6, 2);
