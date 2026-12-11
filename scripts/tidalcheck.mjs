@@ -161,6 +161,12 @@ if (MUT) {
         seriesorder: { file: 'src/games/TidalRush/series.js', from: 'if (a.finished) return (a.finishT - b.finishT) || (a.id - b.id)', to: 'if (a.finished) return (a.finishT - b.finishT) || (b.id - a.id)', note: 'settle tie-break inverted — slowest seat first on equal times' },
         // the carried table sorts points ascending — the champion comes last.
         seriestable: { file: 'src/games/TidalRush/series.js', from: 'if (b.pts !== a.pts) return b.pts - a.pts', to: 'if (b.pts !== a.pts) return a.pts - b.pts', note: 'standings inverted — the leader sits at the bottom' },
+        // #6168 slice 2: THE CUT strikes the LEADER again — the bottom hull
+        // survives and the championship inverts.
+        cutlaw: { file: 'src/games/TidalRush/series.js', from: 'return table.length > 1 ? table[table.length - 1].id : null', to: 'return table.length > 1 ? table[0].id : null', note: 'THE CUT strikes the leader — qualification inverted' },
+        // #6168 slice 2: the cut hull lines up again — the back half is full
+        // field and THE CUT is a paint-only gesture.
+        cutout: { file: 'src/games/TidalRush/sim.js', from: 'if (out.includes(i + 1)) continue', to: 'if (false && out.includes(i + 1)) continue', note: 'THE CUT ignored at the grid — the struck hull races again' },
         // the shell stops watching the field — a settled season never pays.
         settlegate: { file: 'src/games/TidalRush/index.jsx', from: 'if (playing) { drainEvents(); checkSeriesSettle() }', to: 'if (playing) { drainEvents() }', note: 'simTick settle call removed — the season hangs on the hero’s line' },
     }
@@ -175,7 +181,7 @@ if (MUT) {
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose } = await import('../src/games/TidalRush/sim.js')
-const { GP_RACES, GP_POINTS, SETTLE_CAP_S, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, standingsTable, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
+const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
     const events = []
@@ -2016,6 +2022,84 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#6168 the hero finish anchors the settle cap and keeps the field racing',
         jsxS.includes('heroFinishTRef.current = gs.t') && jsxS.includes('THE FIELD RACES ON'),
         'finish handler does not anchor the season wait')
+}
+
+// #6168 slice 2 — THE CUT: the WR64 qualification law. At the season
+// midpoint the bottom hull on the carried table is struck from the
+// championship; a hero cut ends the season, a CPU cut shrinks the field
+// for the back half. Pure law first, then the grid, then the shell wiring.
+{
+    ok('#6168 THE CUT is the midpoint law, carried on the series state',
+        CUT_RACE === 2 && createSeries(9, 'sunny').out.length === 0 && createSeries(9, 'sunny').eliminated === false,
+        `CUT_RACE=${CUT_RACE}`)
+
+    // the cut timing, pure: null before the midpoint, the table's bottom at
+    // it, null after — and never twice. Races 1-2 pay KAI 14, MAKO 6/best 95,
+    // TUNDRA 6/best 96 → the best-time tie puts TUNDRA (seat 2) at the bottom.
+    const cutSr = createSeries(1234, 'sunny')
+    const cutBefore = theCut(cutSr) === null
+    awardRace([{ id: 0, finishT: 90 }, { id: 1, finishT: 95 }, { id: 2, finishT: 99 }], cutSr.standings)
+    cutSr.results.push({ race: 0 })
+    const cutAfterOne = theCut(cutSr) === null
+    awardRace([{ id: 0, finishT: 91 }, { id: 2, finishT: 96 }, { id: 1, finishT: 98 }], cutSr.standings)
+    cutSr.results.push({ race: 1 })
+    const cutId = theCut(cutSr)
+    cutSr.out = [cutId]
+    const cutTwice = theCut(cutSr) === null
+    cutSr.results.push({ race: 2 })
+    ok('#6168 THE CUT fires once, at the midpoint, on the table bottom',
+        cutBefore && cutAfterOne && cutId === 2 && cutTwice && theCut(cutSr) === null,
+        `before=${cutBefore}/${cutAfterOne} cut=${cutId} once=${cutTwice} after3=${theCut(cutSr)}`)
+
+    // a hero at the bottom is the cut — seat 0, the ELIMINATED path, pinned pure.
+    const heroSr = createSeries(555, 'storm')
+    awardRace([{ id: 2, finishT: 90 }, { id: 1, finishT: 95 }, { id: 0, finishT: 99 }], heroSr.standings)
+    heroSr.results.push({ race: 0 })
+    awardRace([{ id: 1, finishT: 91 }, { id: 2, finishT: 96 }, { id: 0, finishT: 98 }], heroSr.standings)
+    heroSr.results.push({ race: 1 })
+    ok('#6168 a hero at the bottom is the cut — the season ends (ELIMINATED law)',
+        theCut(heroSr) === 0, `cut=${theCut(heroSr)}`)
+
+    // the grid: the struck seat never lines up; survivors keep their FIXED
+    // spawn slot; the default roster is the full field, byte-for-byte.
+    const full = makeGame(77, 'sunny')
+    const cutField = makeGame(77, 'sunny', [1])
+    const defaultField = makeGame(77, 'sunny', [])
+    const fullBy = Object.fromEntries(full.crafts.map((c) => [c.id, c]))
+    ok('#6168 THE CUT shrinks the grid but never moves a survivor',
+        cutField.crafts.length === 2 && cutField.crafts.map((c) => c.id).join() === '0,2'
+            && cutField.crafts.every((c) => c.arc === fullBy[c.id].arc && c.x === fullBy[c.id].x && c.z === fullBy[c.id].z)
+            && defaultField.crafts.length === 3 && defaultField.crafts.map((c) => c.id).join() === '0,1,2',
+        `ids=${cutField.crafts.map((c) => c.id)}/${defaultField.crafts.map((c) => c.id)}`)
+
+    // the cut season conserves 13 + 13 + 11 + 11 = 48: the back half pays the
+    // two-hull truncation of the WR64 table, and the struck hull keeps its carry.
+    const cs = createSeries(31337, 'sunny')
+    awardRace([{ id: 0, finishT: 90 }, { id: 1, finishT: 95 }, { id: 2, finishT: 99 }], cs.standings)
+    cs.results.push({ race: 0 })
+    awardRace([{ id: 0, finishT: 91 }, { id: 1, finishT: 96 }, { id: 2, finishT: 98 }], cs.standings)
+    cs.results.push({ race: 1 })
+    const struck = theCut(cs) // KAI 14, MAKO 8, TUNDRA 4 → TUNDRA is out
+    cs.out = [struck]
+    for (const race of [2, 3]) {
+        const rows = [0, 1, 2].filter((id) => id !== struck).map((id, i) => ({ id, finishT: 90 + race + i }))
+        awardRace(rows, cs.standings)
+        cs.results.push({ race })
+    }
+    const csTable = standingsTable(cs.standings, ['KAI', 'MAKO', 'TUNDRA'])
+    ok('#6168 the cut season conserves 13 + 13 + 11 + 11 = 48, the struck hull keeps its carry',
+        struck === 2 && cs.results.length === 4 && csTable.reduce((a, r) => a + r.pts, 0) === 48
+            && csTable.find((r) => r.id === struck).pts === 4,
+        `struck=${struck} total=${csTable.reduce((a, r) => a + r.pts, 0)}`)
+
+    // the shell wiring: the settle applies the cut, the back half rides sr.out
+    // into the grid, and the eliminated hero gets the retry voice.
+    const jsxS2 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    ok('#6168 the shell applies THE CUT at the settle and rides it into the grid',
+        jsxS2.includes('theCut(sr)') && jsxS2.includes('startRaceWith(next.seed, next.bay, false, null, sr.out)')
+            && jsxS2.includes('makeGame(seed >>> 0, bayName, outArg)') && jsxS2.includes('sr.eliminated')
+            && jsxS2.includes('ELIMINATED — QUALIFY OR IT'),
+        'cut wiring missing in index.jsx')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
