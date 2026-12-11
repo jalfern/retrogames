@@ -521,6 +521,97 @@ const flatten = (gs) => {
     }
 }
 
+// ---------------------------------------------------------- the sky fight ----
+{
+    // #6362: the hunter sinks. The loft band (y 70–160) sat 464–554 px above
+    // the street where no street-level attack could reach — the sky was
+    // scenery, not a fight. Now a reloaded chopper with the giant in range
+    // makes an attack run: it dives to the strafe band (a literal 320), holds
+    // and fires there, then climbs home to its loft. The jump up-punch owns
+    // the band. Expectations are literal numbers (the TETRIS lesson):
+    // 320 / 90 / 2.5 / 3 / 500 / 82 are written out, not imported.
+    const sky = (seed, setup) => {
+        const gs = makeGame({ seed })
+        disarm(gs)
+        gs.civilians.length = 0
+        // raze the skyline but keep ONE tower standing: the city-clear law
+        // (remaining === 0) would otherwise fire mid-pin and pay a literal 1000
+        gs.buildings.slice(1).forEach((b) => { b.alive = false })
+        const p = gs.player
+        p.x = gs.cityLen - 420; p.y = GROUND; p.vx = 0; p.vy = 0; p.onGround = true; p.facing = 1
+        // one hunter parked exactly over the fist's reach: the punch point is
+        // p.x + 74 facing right, so ox = 0 and the pin measures the geometry
+        gs.helicopters.push({ x: p.x + 74, y: 110, loftY: 110, vx: 0, hp: 3, reload: 30, wob: 0, mode: 'loft', strafeT: 0 })
+        if (setup) setup(gs)
+        clearEv(gs)
+        return gs
+    }
+
+    {   // the attack run begins: reloaded + in range → the dive, never a loft shot
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        const nDive = until(gs, () => h.mode !== 'loft', 200)
+        r.check('a reloaded chopper with the giant in range dives off its loft — the loft sniper is dead',
+            nDive > 0 && nDive < 100 && h.mode === 'dive', `mode=${h.mode} n=${nDive}`)
+        const nStrafe = until(gs, () => h.mode === 'strafe', 400)
+        r.check('the dive sinks to a literal 320 strafe band and holds — a telegraphed sink, not a teleport',
+            nStrafe > 60 && h.y === 320 && h.mode === 'strafe', `y=${h.y} n=${nStrafe}`)
+    }
+    {   // the telegraph law: no shell from altitude — the shot comes from the run
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        let shots = 0
+        for (let i = 0; i < 110; i++) {
+            play(gs)
+            shots += clearEv(gs).filter((e) => e.t === 'shoot').length
+        }
+        r.check('a diving chopper never fires from altitude — zero shells before the strafe run',
+            shots === 0 && (h.mode === 'dive' || h.mode === 'strafe'), `shots=${shots} mode=${h.mode}`)
+        until(gs, () => h.mode === 'strafe', 200)
+        play(gs)   // the strafe tick: reloaded since the dive → it fires
+        const b = gs.bullets[0]
+        r.check('the strafe run fires — and the shell starts at the band, not the loft',
+            !!b && b.y > 300 && b.y < 420 && b.vy > 0, `y=${b ? Math.round(b.y) : 'none'} vy=${b ? b.vy.toFixed(1) : '-'}`)
+    }
+    {   // the money pin: the jump up-punch owns the sky — three punches, one run
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        until(gs, () => h.mode === 'strafe', 400)
+        h.reload = 1e9   // isolate the anti-air rule from the fire rule
+        clearEv(gs)
+        const s0 = gs.score
+        play(gs, { up: true })   // jump — just('up') fires on the press edge only
+        for (let i = 1; i <= 46; i++) {
+            // punch edges every 2 ticks through the hit window: the apex lands
+            // ~tick 25 (feet y≈400) and the fist connects while feet ∈ (366, 530)
+            play(gs, { up: true, a: i >= 10 && i % 2 === 0 })
+        }
+        r.check('the jump up-punch owns the strafe band — three punches in one run down a hunter (hp 3→0)',
+            h.dead === true && gs.helicopters.length === 0, `dead=${h.dead} hp=${h.hp}`)
+        r.check('the downed hunter pays a literal 500', gs.score - s0 === 500, `+${gs.score - s0}`)
+    }
+    {   // the run ends with a climb — and the hunt cycles
+        const gs = sky(7)
+        const h = gs.helicopters[0]
+        until(gs, () => h.mode === 'strafe', 400)
+        h.reload = 1e9
+        const n = until(gs, () => h.mode === 'loft', 400)
+        r.check('the strafe hold expires (~1.5 s) and the hunter climbs home to its literal 110 loft',
+            n > 80 && h.y === 110 && h.mode === 'loft', `n=${n} y=${h.y}`)
+        h.reload = 5
+        const m = until(gs, () => h.mode === 'dive', 50)
+        r.check('the hunt cycles: reloaded at the loft, the same chopper dives again',
+            m > 0 && m < 20, `mode=${h.mode} m=${m}`)
+    }
+    r.check('the strafe band lives inside the jump up-punch reach — the fix is geometry, not hope',
+        (() => {
+            const apex = (1080 / 60) ** 2 / (2 * (2600 / 3600))    // JUMP_V² / 2·GRAV ≈ 224.3 px
+            const fist = (624 - apex) - 110                        // feet at apex, up-aim offset −110
+            const off = Math.abs((320 + 18) - fist)                // heli hit-circle centre vs fist point
+            return off < 82 && Math.sqrt(82 * 82 - off * off) > 25 // inside the punch budget, room to align
+        })(), 'literal geometry: 320+18 vs 624−224.3−110, budget 82')
+}
+
 // ------------------------------------------------- the window loot table ----
 {
     const evs = []
@@ -738,6 +829,12 @@ if (process.argv.includes('--mutate')) {
         ['the tank shrugs off the stomp', SIMF, 'export const STOMP_DMG = 2', 'export const STOMP_DMG = 4'],
         ['the tank charges through the giant', SIMF, 'dist < 620 && dist > STOMP_RANGE', 'dist < 620'],
         ['the walk-over grinds the tank too', SIMF, 'if (streetLanding) {', 'if (true) {'],
+        // the sky fight (#6362): each mutant kills a law of the attack run
+        ['the hunter never leaves its loft', SIMF, `if (h.reload <= 0 && dist < 640) h.mode = 'dive'`, `if (false) h.mode = 'dive'`],
+        ['the strafe band sits above the fist', SIMF, 'export const STRAFE_Y = 320', 'export const STRAFE_Y = 180'],
+        ['the strafe run never fires', SIMF, 'if (h.reload <= 0 && dist < 640) {', 'if (false) {'],
+        ['the hunter parks at the band forever', SIMF, `if (h.strafeT <= 0) h.mode = 'climb'`, `if (false) h.mode = 'climb'`],
+        ['the dive teleports instead of sinking', SIMF, 'h.y += HELI_VY', 'h.y = STRAFE_Y'],
     ]
     let died = 0
     for (const [name, file, from, to] of MUTANTS) {
