@@ -199,7 +199,7 @@ git -C /Users/jon/Dev/retrogames show origin/main:scripts/lib/runway.mjs > /tmp/
 # renders now rides the same CDN pipe as telemetry.json; the browser makes
 # ONE anonymous raw fetch, which that limit cannot starve the same way.
 python3 - <<'PYB'
-import json, re, subprocess, base64
+import json, os, re, subprocess, base64
 
 def gh(path):
     r = subprocess.run(['gh', 'api', path, '--jq', '.'], capture_output=True, text=True)
@@ -285,6 +285,12 @@ def live(pat):
 slots = {
     'a': live('opencode run.*THE FORGE( on slot a)?\\.'),
     'b': live('opencode run.*THE FORGE on slot b\\.'),
+    # M5 builder slots (#6156): present only while their launchd job is loaded,
+    # so the board shows them exactly when the forge can run them.
+    **({'c': live('opencode run.*THE FORGE on slot c\\.'),
+        'd': live('opencode run.*THE FORGE on slot d\\.')}
+       if subprocess.run(['launchctl', 'print', 'gui/%d/com.jalfern.forge-c' % os.getuid()],
+                         capture_output=True).returncode == 0 else {}),
     'qaStudio': live('opencode run.*QA MASTER on node studio\\.'),
     'qaMini': live('opencode run.*QA MASTER on node mini\\.'),
     'qaMini2': live('opencode run.*QA MASTER on node mini2\\.'),

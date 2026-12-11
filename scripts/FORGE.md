@@ -63,7 +63,8 @@ AGENTS.md wins.
     <default>`). Never wait on an AWAITING one — ask via step 9's `jonq ask`
     and keep building.
      Claim it with `scripts/forge-claim.sh <n> <slot> "<one-line plan>"` — your
-     slot is named in your prompt ("THE FORGE on slot a|b."; no slot named = a).
+     slot is named in your prompt ("THE FORGE on slot a|b|c|d."; no slot named = a.
+     Slots c and d are the M5 slots: same playbook, model on the M5 Ultra Studio).
      Never claim by hand: #1258 put a second builder slot on the Studio and
      opened the queue to the QA lanes, so the live check at claim time — one
      liveness namespace (`FORGE (<slot>):` and `QA (<node>):` claimed/checkpoint,
