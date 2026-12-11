@@ -95,6 +95,20 @@ const HAND_PAY = 150          // points per inverted half-second
 const HAND_CAP = 3            // pays per air — the hold must end sometime
 const AIR_BONUS_RATE = 50     // score per second of hang-time under a landed trick
 const AIR_BONUS_CAP = 100     // a 2 s send gets the whole cap
+// --- slice 6 — THE EXIT (#6168 chain): touchdown is no longer a flat whisper --
+// How the hull meets the water decides how much way it keeps — WR64's own canon:
+// land it straight with the gas on and the ski drives out of the splash with
+// ALL its way; bail on the brake, land it leaned over, or slam it down and the
+// water keeps the difference. Quality = commit + straightened hull + softness;
+// the impact term is risk/reward (sending harder lands harder), the other two
+// are the player's. Constants are hand-copied into the §21 pins — they ARE the law.
+export const EXIT_COMMIT = 0.55  // weight: throttle/brake committed at the splash
+export const EXIT_LEVEL = 0.35   // weight: hull straight (lean → 0) at the splash
+export const EXIT_SOFT = 0.10    // weight: soft touchdown (absorb → 0)
+export const EXIT_BRAKE = 0.2    // commit band: brake held (or gas+brake) = bailed
+export const EXIT_COAST = 0.5    // commit band: coasting = the hull settles
+export const EXIT_MIN = 0.92     // the worst exit keeps 92% of its way
+export const EXIT_MAX = 1.00     // a perfect exit keeps ALL of it
 const BOOST_DRAIN = 0.30      // meter per second while sprinting
 const GATE_R = 9.0            // judgement radius around a buoy
 const SKIP_MARGIN = 14        // past the gate line by this much unjudged = miss
@@ -363,6 +377,23 @@ export function windGust(gs) {
     return 0.78 + 0.22 * Math.sin(gs.t * 1.7 + s * 0.64) * Math.sin(gs.t * 0.53 + 1.7)
 }
 
+// --- slice 6: THE EXIT — the touchdown law, pure --------------------------------
+// No game state, no rng: the landing tick wires this in with one call, and
+// tidalcheck §21 pins the exact multiplier bit-for-bit against a hand-copied
+// mirror of the constants. q blends the three hull-state axes (commit from
+// throttle/brake — post-penalty, so a missed gate also costs the clean exit;
+// level from lean; softness from the captured impact); the multiplier keeps
+// between EXIT_MIN and EXIT_MAX of the way in.
+export function exitQuality(brake, throttle, lean, absorb) {
+    const commit = brake ? EXIT_BRAKE : (throttle > 0.5 ? 1 : EXIT_COAST)
+    const level = 1 - Math.min(1, Math.abs(lean) / LEAN_MAX)
+    return Math.min(1, Math.max(0,
+        EXIT_COMMIT * commit + EXIT_LEVEL * level + EXIT_SOFT * (1 - absorb)))
+}
+export function exitMultiplier(brake, throttle, lean, absorb) {
+    return EXIT_MIN + exitQuality(brake, throttle, lean, absorb) * (EXIT_MAX - EXIT_MIN)
+}
+
 // per-craft physics; pad = {throttle 0..1, steer -1..1, brake, a, b}
 function stepCraft(gs, c, pad) {
     const g = gs.course.gates
@@ -560,7 +591,13 @@ function stepCraft(gs, c, pad) {
             c.rollSpin = 0
             c.airT = 0
             c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false
-            c.speed *= 0.985 // slap the water, lose a whisper
+            // slice 6 — THE EXIT: the splash pays for the hull's state at
+            // touchdown. Gas held and the hull straight drives out with all its
+            // way; a brake bail, a hard lean, or a slammed descent hands the
+            // water the difference. `absorb` is the impact captured above;
+            // `c.throttle` is post-penalty-cap, so a missed gate also costs the
+            // clean-exit commit. Zero rng — the lockstep stream never moves.
+            c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)
         }
     } else {
         c.y = surfY
