@@ -39,6 +39,9 @@ const MESSAGES = [
 const freshSeed = () => (Date.now() ^ Math.round(performance.now() * 1024)) >>> 0
 
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
+// #6277 item 4: WR64 read course records as xx.xx — the BEST column carries
+// hundredths (the finish column keeps the race clock's tenths).
+const fmtBest = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor((t * 100) % 100)).padStart(2, '0')}`
 
 const TidalRushGame = () => {
     const stageRef = useRef(null)
@@ -371,6 +374,27 @@ const TidalRushGame = () => {
                 audioController.playTone(87, 0.7, 'triangle', 0.14, 1.25)
                 audioController.playTone(65, 0.9, 'sine', 0.1, 1.25)
             },
+            // #6277: the WR64 menu spoke — the cursor beeped on every step and
+            // a chime confirmed picks; QUIT THE GAME closes the season, so it
+            // gets the season's own ending. All game-side: the shared overlay
+            // stays byte-identical for every other title.
+            menuMove: () => audioController.playTone(1245, 0.045, 'square', 0.06),
+            menuPick: () => { audioController.playTone(880, 0.06, 'square', 0.09); audioController.playTone(1320, 0.09, 'square', 0.09, 0.055) },
+            menuQuit: () => { audioController.playSweep(660, 220, 0.5, 'triangle', 0.1); audioController.playTone(165, 0.4, 'sine', 0.09, 0.4) },
+            // #6277: WR64 celebrated a record time. A rising arpeggio lands
+            // when the sheet opens (offset past the cut horn); the hero's
+            // record rings louder than a CPU's.
+            record: (hero) => {
+                const g = hero ? 0.14 : 0.07
+                ;[523, 659, 784, 1047, 1319].forEach((f, i) => audioController.playTone(f, 0.12, 'square', g, 0.3 + i * 0.09))
+            },
+            // #6277: RETIRE has weight — a short descending horn as the round
+            // is abandoned, under the settle.
+            retire: () => {
+                audioController.playTone(392, 0.16, 'sawtooth', 0.11)
+                audioController.playTone(311, 0.16, 'sawtooth', 0.11, 0.15)
+                audioController.playTone(233, 0.3, 'sawtooth', 0.12, 0.3)
+            },
         }
 
         let trickPop = ''
@@ -445,6 +469,11 @@ const TidalRushGame = () => {
             // recorded." Records read the table BEFORE awardRace carries the
             // new bests forward (a retired/DNF row never records).
             const records = recordRows(rows, sr.standings)
+            // #6277 item 4: the delta marker needs the carried best BEFORE
+            // awardRace moves it — presentation data read off the same table,
+            // the law itself is untouched.
+            const prevBest = {}
+            for (const r of rows) prevBest[r.id] = sr.standings[r.id] ? sr.standings[r.id].best : Infinity
             const points = awardRace(rows, sr.standings)
             rows.forEach((r, i) => { r.points = points[i] })
             const retired = !!sr.retired
@@ -457,6 +486,11 @@ const TidalRushGame = () => {
             const cutId = theCut(sr)
             const eliminated = cutId === 0
             if (cutId !== null) { sr.out = [cutId]; sr.eliminated = eliminated; if (eliminated) sfx.cutHero(); else sfx.cut() }
+            // #6277: the round's voices land with the sheet — a retire horn
+            // (not under the elimination toll: that voice already ends the
+            // season), and the record arpeggio when anyone beat their carry.
+            if (retired && !eliminated) sfx.retire()
+            if (records.length > 0) sfx.record(records.includes(0))
             const last = seriesDone(sr) || eliminated
             const table = standingsTable(sr.standings, RIDE_NAMES)
             heroFinishTRef.current = 0
@@ -470,6 +504,8 @@ const TidalRushGame = () => {
                 out: sr.out.slice(),
                 // #6168 slice 3: the record law + the retire voice for the sheet
                 records, retired,
+                // #6277 item 4: the carried best each row entered the round with
+                prevBest,
             })
             setMode('over')
         }
@@ -492,8 +528,9 @@ const TidalRushGame = () => {
         const retireSeason = () => {
             const sr = seriesRef.current
             // a hero already over the line has nothing to retire — the round
-            // is theirs either way; the menu just resumes.
-            if (!sr || sr.results[sr.race] || gs.crafts[0].finished) { setPause(false); return }
+            // is theirs either way; the menu just resumes (with the pick chime:
+            // the RETIRE voice belongs to a settle that never happens).
+            if (!sr || sr.results[sr.race] || gs.crafts[0].finished) { sfx.menuPick(); setPause(false); return }
             sr.retired = true
             settleSeriesRace() // WR64 ends the round on a retire — settle now
             setPause(false)
@@ -515,13 +552,15 @@ const TidalRushGame = () => {
             endToMenu()
             setPause(false)
         }
-        // the render side picks by index — 0 CONTINUE … 3 QUIT (WR64 order)
+        // the render side picks by index — 0 CONTINUE … 3 QUIT (WR64 order).
+        // #6277: every pick speaks — CONTINUE/RESTART chime, QUIT closes the
+        // season with its own ending; RETIRE's voice is the settle's horn.
         seasonRef.current = {
             pick: (i) => {
-                if (i === 0) setPause(false)
+                if (i === 0) { sfx.menuPick(); setPause(false) }
                 else if (i === 1) retireSeason()
-                else if (i === 2) restartSeason()
-                else quitSeason()
+                else if (i === 2) { sfx.menuPick(); restartSeason() }
+                else { sfx.menuQuit(); quitSeason() }
             },
         }
 
@@ -1377,6 +1416,7 @@ const TidalRushGame = () => {
                         const n = (seasonSelRef.current + (e.code === 'ArrowDown' ? 1 : 3)) % 4
                         seasonSelRef.current = n
                         setSeasonSel(n)
+                        sfx.menuMove() // #6277: WR64's cursor beeped on every step
                     } else {
                         seasonRef.current?.pick(seasonSelRef.current)
                     }
@@ -1661,6 +1701,11 @@ const TidalRushGame = () => {
                         @keyframes cut-flash { 0%, 100% { background: transparent } 50% { background: rgba(248, 113, 113, 0.28) } }
                         @keyframes cut-drop { 0% { opacity: 0; transform: scale(1.5) } 60% { opacity: 1; transform: scale(0.95) } 100% { opacity: 1; transform: scale(1) } }
                         .cut-struck { animation: cut-flash 0.45s ease-in-out 2 }
+                        /* #6277: WR64 celebrated a record time — the record row
+                           pulses emerald as the sheet opens (same flash language
+                           as THE CUT's struck row, in the record's ink). */
+                        @keyframes rec-glow { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }
+                        .rec-row { animation: rec-glow 0.8s ease-in-out 2 }
                     `}</style>
                     <h2 className="text-3xl font-black mb-1 text-yellow-300">
                         {seriesView.eliminated ? 'SEASON OVER' : seriesView.done ? 'GP COMPLETE' : `RACE ${seriesView.race}/${GP_RACES} — RESULTS`}
@@ -1668,7 +1713,7 @@ const TidalRushGame = () => {
                     <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">BAY SERIES · WR64-STYLE · POINTS CARRY</p>
                     <div className="flex flex-col gap-1 w-80 max-w-full mb-3">
                         {seriesView.rows.map((r, i) => (
-                            <div key={r.id} className={`flex items-center gap-2 rounded border px-3 py-1 text-sm font-bold ${i === 0 ? 'border-yellow-300/60 bg-yellow-300/10 text-yellow-200' : 'border-cyan-300/25 bg-cyan-300/5 text-cyan-100'}`}>
+                            <div key={r.id} className={`flex items-center gap-2 rounded border px-3 py-1 text-sm font-bold ${i === 0 ? 'border-yellow-300/60 bg-yellow-300/10 text-yellow-200' : 'border-cyan-300/25 bg-cyan-300/5 text-cyan-100'} ${r.finished && seriesView.records && seriesView.records.includes(r.id) ? 'rec-row' : ''}`}>
                                 <span className="w-6 shrink-0">{`P${i + 1}`}</span>
                                 <span className="flex-1 text-left">{r.name}</span>
                                 <span className="tabular-nums">{r.finished ? fmt(r.finishT) : r.retired ? 'RETIRED' : '—'}</span>
@@ -1682,7 +1727,9 @@ const TidalRushGame = () => {
                             </div>
                         ))}
                         {seriesView.retired && (
-                            <p className="text-[10px] tracking-[0.25em] text-red-300 mt-1 text-center">RETIRED — ZERO POINTS THIS ROUND</p>
+                            /* #6277: RETIRE lands with weight — the struck-row
+                               flash THE CUT already uses, on heavier ink. */
+                            <p className="cut-struck text-xs font-black tracking-[0.25em] text-red-300 mt-1 text-center" style={{ textShadow: '1px 1px 0 #000' }}>RETIRED — ZERO POINTS THIS ROUND</p>
                         )}
                     </div>
                     {seriesView.cut && !seriesView.eliminated && (
@@ -1705,7 +1752,15 @@ const TidalRushGame = () => {
                                 {seriesView.retired && r.id === 0 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">RET</span>}
                                 <span className="tabular-nums">{`${r.pts} PTS`}</span>
                                 <span className="tabular-nums opacity-70">{`${r.wins} W`}</span>
-                                <span className="tabular-nums opacity-70 w-14 text-right">{Number.isFinite(r.best) ? fmt(r.best) : '—'}</span>
+                                {/* #6277 item 4: the delta a record earner shaved
+                                    off its own carry — WR64 read times as course
+                                    records; the sheet now shows the hundredths
+                                    and, when the new best beat the carry by a
+                                    margin, the margin itself. */}
+                                {Number.isFinite(r.best) && Number.isFinite(seriesView.prevBest?.[r.id]) && seriesView.prevBest[r.id] - r.best >= 0.05 && (
+                                    <span className="text-[9px] tabular-nums text-emerald-300">{`▼${(seriesView.prevBest[r.id] - r.best).toFixed(2)}`}</span>
+                                )}
+                                <span className="tabular-nums opacity-70 w-14 text-right">{Number.isFinite(r.best) ? fmtBest(r.best) : '—'}</span>
                             </div>
                         ))}
                     </div>

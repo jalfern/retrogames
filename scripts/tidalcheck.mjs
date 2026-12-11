@@ -180,6 +180,8 @@ if (MUT) {
         retireflag: { file: 'src/games/TidalRush/index.jsx', from: 'retired: heroRetired && id === 0', to: 'retired: false', note: 'the settle never flags the hero row — RETIRE pays like a finish' },
         restartlaw: { file: 'src/games/TidalRush/index.jsx', from: 'const ns = createSeries(sr.base, sr.schedule[0].bay)', to: 'const ns = createSeries((sr.base + 1) >>> 0, sr.schedule[0].bay)', note: 'START FROM BEGINNING rerolls the seed — not the same GP' },
         menuattr: { file: 'src/components/PauseOverlay.jsx', from: 'data-season-action={a.label}', to: 'data-season-action="x"', note: 'menu buttons lose their names — the harness cannot pick RETIRE' },
+        // #6277: the record ceremony goes silent — the arpeggio never fires.
+        recmute: { file: 'src/games/TidalRush/index.jsx', from: 'if (records.length > 0) sfx.record(records.includes(0))', to: '', note: 'records land without ceremony — the rising arpeggio is dead' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -2192,6 +2194,33 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             && jsxS3.includes('RETIRED — ZERO POINTS THIS ROUND')
             && jsxS3.includes('>RECORD</span>') && jsxS3.includes('>BEST</span>'),
         'cursor/sheet wiring missing in index.jsx')
+
+    // #6277: the juice round — the menu speaks (WR64's cursor beep + pick
+    // chime + the season-ending QUIT), a record lands with ceremony (rising
+    // arpeggio, louder for the hero; the row pulses as the sheet opens),
+    // RETIRE lands with weight (descending horn + the struck-row flash on
+    // heavier ink), and the BEST column reads course-record hundredths with
+    // the margin a record shaved off the carry. Every voice is game-side:
+    // the shared overlay stays byte-identical for the other titles.
+    ok('#6277 the WR64 menu speaks: cursor blip, pick chime, season-ending QUIT',
+        jsxS3.includes('menuMove: () =>') && jsxS3.includes('menuPick: () =>') && jsxS3.includes('menuQuit: () =>')
+            && jsxS3.includes('sfx.menuMove()') && jsxS3.includes('sfx.menuPick()') && jsxS3.includes('sfx.menuQuit()'),
+        'menu voice missing in index.jsx')
+    ok('#6277 the overlay stays shared — no game sound wired into PauseOverlay',
+        !poS.includes('menuMove') && !poS.includes('menuPick') && !poS.includes('menuQuit'),
+        'PauseOverlay grew game sound — other games must stay byte-identical')
+    ok('#6277 a record lands with ceremony: arpeggio at the settle, pulse on the row',
+        jsxS3.includes('record: (hero) =>') && jsxS3.includes('if (records.length > 0) sfx.record(records.includes(0))')
+            && jsxS3.includes('rec-glow') && jsxS3.includes('rec-row'),
+        'record ceremony missing in index.jsx')
+    ok('#6277 RETIRE lands with weight: horn at the settle, struck flash on the zero line',
+        jsxS3.includes('retire: () =>') && jsxS3.includes('if (retired && !eliminated) sfx.retire()')
+            && jsxS3.includes('cut-struck text-xs font-black'),
+        'retire weight missing in index.jsx')
+    ok('#6277 the BEST column reads hundredths, with the delta a record shaved',
+        jsxS3.includes('const fmtBest =') && /fmtBest\(r\.best\)/.test(jsxS3)
+            && jsxS3.includes('prevBest') && jsxS3.includes('▼'),
+        'BEST column formatting missing in index.jsx')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
