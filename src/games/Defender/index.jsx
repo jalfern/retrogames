@@ -523,9 +523,11 @@ const DefenderGame = () => {
                 ctx.save()
                 ctx.clip()
                 // Strata: contours parallel to the surface, fainter with depth.
+                // #6275: alphas raised from 0.10/0.07 — below the perceptual
+                // floor on the dark mass, the geology only read as the rim line.
                 ctx.lineWidth = 1
                 for (let k = 1; k <= 3; k++) {
-                    ctx.strokeStyle = k === 1 ? 'rgba(88,120,170,0.10)' : 'rgba(52,74,110,0.07)'
+                    ctx.strokeStyle = k === 1 ? 'rgba(88,120,170,0.20)' : 'rgba(52,74,110,0.13)'
                     ctx.beginPath()
                     for (let i = 0; i <= nPts; i++) {
                         const x = i * 10 + off
@@ -544,6 +546,25 @@ const DefenderGame = () => {
                     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
                 }
                 ctx.stroke()
+                // #6275 band echo: each coloured band mirrors its ridge ~6px
+                // down into the rock at low alpha, so the crust reads as a
+                // layered cross-section under the rim light, not a void.
+                ctx.lineWidth = 1.5
+                for (let k = 0; k < bandRuns.length; k++) {
+                    const r = bandRuns[k]
+                    if (r.s * 10 + off > camR + 12 || r.e * 10 + off < cameraX - 12) continue
+                    ctx.globalAlpha = 0.10
+                    ctx.strokeStyle = TERRAIN_BANDS[k % TERRAIN_BANDS.length]
+                    ctx.beginPath()
+                    for (let i = r.s; i <= r.e; i++) {
+                        const x = i * 10 + off
+                        const y = sim.terrain[i <= nPts ? i : i - nPts] + 6
+                        if (i === r.s) ctx.moveTo(x, y)
+                        else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke()
+                }
+                ctx.globalAlpha = 1
                 // Speckle grain, culled to the camera window like the stars.
                 for (let i = 0; i < 320; i++) {
                     const ti = (i * 7) % (nPts + 1)
@@ -552,7 +573,7 @@ const DefenderGame = () => {
                     const top = sim.terrain[ti] + 6
                     const depth = Math.max(8, viewHeight - top - 6)
                     const y = top + ((i * 53) % depth)
-                    ctx.globalAlpha = 0.05 + ((i * 29) % 10) / 100
+                    ctx.globalAlpha = 0.10 + ((i * 29) % 10) / 70 // #6275: visible grain
                     ctx.fillStyle = i % 5 === 0 ? '#020409' : '#2a3c5e'
                     ctx.fillRect(x, y, 1.5, 1.5)
                 }
