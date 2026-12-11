@@ -12981,3 +12981,63 @@ not a lens); shading the annulus by the crest's SLOPE is a later slice's
 work. And the fog law is untouched: the ring keeps `fog: false` (a crisp
 highlight near the player), the basin surface keeps the park's fog — if
 that ever reads as disagreement, it is a one-key slice, not this one's.
+
+## Slice 204 — THE FILM RIDES ITS OWN CREST (#3941)
+
+Slice 203 left its own gap honest: "the ring remains slice 198's flat
+annulus (no curvature shading of its own — it is a raised film of water,
+not a lens); shading the annulus by the crest's SLOPE is a later slice's
+work." This is that slice. The ring was a flat sticker riding the crest —
+the highlight had no face of its own for the sky to catch.
+
+**The change (`art.js`, one profile).** The annulus gains curvature to
+ride: `RingGeometry(0.82, 1, 32, 3)` — 3 phi segments, 4 radial rows at
+unit radii 0.82 / 0.88 / 0.94 / 1.0 — and every mesh now owns a CLONE of
+the master geometry (the pool's riders never fight over one flat shape;
+the material stays shared). `curveRing(it, r, age)` writes each vertex's
+local height as `rippleCrest(unitR · r, age) − rippleCrest(r, age)` and
+recomputes the normals: the outer edge (unitR = 1) sits exactly on the
+crest line the mesh origin already rides, and the inner rows dip by the
+raised cosine's own fall toward the peak — the film IS the wave face, and
+its normals shade by the crest's slope under slice 203's lit material.
+The mesh origin law is untouched (`position.y = baseY + rippleCrest(r,
+age)`), so a vertex's world Y is `baseY + rippleCrest(unitR · r, age)` —
+the film and the swell below it read ONE law at every radius. The profile
+writes on `spawn()` too, so the rest state is pure: no first-frame pop.
+The unit radii are precomputed once per geometry (`Math.hypot` over the
+rotated vertices); per frame only live rings are re-curled. Slice 202/203
+laws untouched: the five numbers, the crest-ride, the fade, the scale,
+the material, `rippleSwell`, zero puddles bytes, zero sim bytes — the
+film re-shapes geometry inside the ring's own footprint and nothing else,
+so the grindswell leg's probe numbers do not move.
+
+**The proof.** grindcheck's slice-204 block pins the film law on the
+MUTANT source: the 4-row annulus, the per-ring geometry clone, the
+precomputed unit radii, the `crest(unitR · r) − crest(r)` profile with
+`computeVertexNormals`, and the spawn-time write — plus an untouched-laws
+pin re-owning slice 202/203's literals (the origin ride, the fade, the
+scale, `rippleSwell`) and zero-byte pins on puddles.js and sim.js. A
+headless runtime proof runs the REAL module: two riders at different
+ages own different geometries, every vertex sits exactly on the law's
+world height (outer edge on the crest line, inner rows dipping by the
+cosine's fall — spread > 5 mm mid-life), the normals tilt with the slope
+(a flat annulus would answer 1), and a fresh spawn is already curved.
+Mutants `flatfilm` (flatten the annulus), `originwrong` (drop the
+−crest(r) term — the film double-counts the origin's rise), `nonormal`
+(stale flat shading) and `sharedgeo` (one shared flat shape again) all
+die. The page legs re-run as-is: grindswell 7/7 with the probe numbers
+byte-identical (the film lives inside the ring's own footprint; the
+basin's swell field never hears it).
+
+**Honest gaps left.** The film's own crest is its whole law: where TWO
+rings overlap, each film shades its OWN crest — the superposed swell the
+basin reads (rippleSwellY sums every ring) is not composited into the
+film's face, so a crossing reads as two faces, not one. Composing the
+field across rings is a later slice's work. The curvature's resolution
+is the geometry's (4 radial rows): the dip is smooth but coarse, and a
+finer band would be a segment-count knob, not a law. And the pixel sheen
+A/B is still unwritten (slice 202's gap (b), restated by 203): at
+1280×720 the ring is a few pixels wide and the slope-shading difference
+rides the sky's brightness at that instant — the proof is the law and
+the runtime geometry, not a luminance A/B. The fog law is untouched: the
+ring keeps `fog: false`, the basin surface keeps the park's fog.

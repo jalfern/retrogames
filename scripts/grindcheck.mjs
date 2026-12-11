@@ -144,7 +144,8 @@ if (MUTI > -1 && !MUT) {
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
-        'stickunlit', 'stickglow']
+        'stickunlit', 'stickglow',
+        'flatfilm', 'originwrong', 'nonormal', 'sharedgeo']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22404,6 +22405,116 @@ const WORDS62 = {
         n203(artMut203, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
         && n203(artMut203, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
         && n203(artMut203, 'export function rippleSwell(puddleGroup, rings)') === 1)
+}
+
+// ── #3941 slice 204 — THE FILM RIDES ITS OWN CREST: the ring is a wave face ──
+// Slice 203 left the gap honest: "the ring remains slice 198's flat annulus (no
+// curvature shading of its own — it is a raised film of water, not a lens);
+// shading the annulus by the crest's SLOPE is a later slice's work." The film
+// now rides the crest at its OWN radius: every vertex's localY is
+// crest(unitR · r, age) − crest(r, age), so the outer edge sits exactly on the
+// crest line the mesh origin already rides and the inner rows dip by the
+// raised cosine's own fall — the annulus IS the wave face, and its recomputed
+// normals shade by the crest's slope under the lit material. Geometry is
+// per-ring (a clone each) so the pool's riders never fight over one flat
+// shape; the profile writes on spawn() too, so the rest state is pure. The
+// origin law, the fade, the scale, the material, rippleSwell and the whole
+// law module are untouched — zero sim bytes, zero puddles bytes.
+// Mutants: flatfilm flattens the annulus again, originwrong drops the −crest(r)
+// term (the film double-counts the origin's rise and floats above the crest
+// line), nonormal stops recomputing the normals (stale flat shading), sharedgeo
+// shares one flat geometry across the pool again — each must turn a pin red.
+// The pins evaluate the MUTANT source, so a mutant cannot validate its own
+// text; the runtime probe runs the REAL module (mutants are string plants in
+// this script, never disk edits).
+{
+    const artRaw204 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const pudRaw204 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const simRaw204 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const setY204 = 'pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)'
+    const artMut204 = MUT === 'flatfilm'
+        ? artRaw204.replace(setY204, 'pos.setY(i, 0)')
+        : MUT === 'originwrong'
+            ? artRaw204.replace('rippleCrest(it.unitR[i] * r, age) - outer', 'rippleCrest(it.unitR[i] * r, age)')
+            : MUT === 'nonormal'
+                ? artRaw204.replace('ringGeo.computeVertexNormals()', 'void 0')
+                : MUT === 'sharedgeo'
+                    ? artRaw204.replace('const geo = master.clone()', 'const geo = master')
+                    : artRaw204
+    const n204 = (s, sub) => s.split(sub).length - 1
+
+    // the film law — on the MUTANT source: the annulus has curvature to ride
+    // (RingGeometry with 3 phi segments → 4 radial rows at unit radii
+    // 0.82/0.88/0.94/1.0), each mesh owns its geometry (a clone — the pool's
+    // riders never fight over one shape), every vertex's unit radius is
+    // precomputed, the profile writes crest(unitR · r) − crest(r) with normals
+    // recomputed, and the profile writes on spawn() too (the rest state is
+    // pure — no first-frame pop).
+    ok('#3941 slice 204 the film rides its own crest — the annulus has curvature to ride (RingGeometry 0.82–1 with 3 phi segments: 4 radial rows), every mesh owns a geometry CLONE of the master (sharedgeo shares one flat shape again), each vertex\'s unit radius is precomputed with Math.hypot, the profile writes localY = crest(unitR · r, age) − crest(r, age) (flatfilm flattens the annulus, originwrong drops the −crest(r) term and floats the film above the crest line) with computeVertexNormals so the lit material shades by the crest\'s SLOPE (nonormal keeps stale flat shading), and the profile writes on spawn() too — the rest state is pure, no first-frame pop',
+        n204(artMut204, 'const master = new THREE.RingGeometry(0.82, 1, 32, 3)') === 1
+        && n204(artMut204, 'const geo = master.clone()') === 1
+        && n204(artMut204, 'unitR[i] = Math.hypot(pos.getX(i), pos.getZ(i))') === 1
+        && n204(artMut204, 'const outer = rippleCrest(r, age)') === 1
+        && n204(artMut204, setY204) === 1
+        && n204(artMut204, 'ringGeo.computeVertexNormals()') === 1
+        && n204(artMut204, 'curveRing(it, RIPPLE_R0, it.age)') === 1
+        && n204(artMut204, 'curveRing(it, r, it.age)') === 1)
+
+    // the untouched laws — the mesh origin still rides the crest, the fade and
+    // the scale are slice 202's, rippleSwell still answers under the film, and
+    // neither the law module nor the sim heard a byte of this slice (the film
+    // re-shapes geometry inside the ring's own footprint and nothing else).
+    ok('#3941 slice 204 the untouched laws — the mesh origin still rides the crest (position.y = baseY + rippleCrest at its own radius), the opacity fade and the scale are slice 202\'s literals, rippleSwell still answers under the film, and this slice spent ZERO bytes on puddles.js (no unitR / curveRing vocabulary reaches the law) and zero on sim.js (RUN_V stays 12 — presentation by construction)',
+        n204(artMut204, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n204(artMut204, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
+        && n204(artMut204, 'it.mesh.scale.set(r, 1, r)') === 1
+        && n204(artMut204, 'export function rippleSwell(puddleGroup, rings)') === 1
+        && !/unitR|curveRing/.test(pudRaw204)
+        && !/ripple|RIPPLE/.test(simRaw204))
+
+    // the runtime proof — the REAL module, headless: two riders at different
+    // ages own different geometries, every vertex sits exactly on the law's
+    // world height (baseY + crest at its own radius), the outer edge sits on
+    // the crest line (localY 0) while the inner rows dip by the cosine's own
+    // fall (spread ≈ 1.9 cm mid-life — the film has a FACE), the normals tilt
+    // with the slope (a flat annulus would answer 1), and a fresh spawn is
+    // already curved (the rest state is pure).
+    const AA204 = await import('../src/games/GrindCity/art.js')
+    const PL204 = await import('../src/games/GrindCity/puddles.js')
+    const rip204 = AA204.buildRipples({ add() {} })
+    rip204.spawn(0, 0, 0)
+    rip204.step(0.2)
+    rip204.spawn(3, 0, 1)
+    rip204.step(0.15)
+    const live204 = rip204.rings()
+    let filmOK204 = live204.length === 2
+    if (live204[0].mesh.geometry === live204[1].mesh.geometry) filmOK204 = false   // sharedgeo: one shape, two riders
+    for (const it of live204) {
+        const r204 = PL204.rippleRadius(it.age)
+        const peak204 = PL204.rippleCrest(r204, it.age)
+        if (Math.abs(it.mesh.position.y - (it.baseY + peak204)) > 1e-9) filmOK204 = false   // the origin law is untouched
+        const pos204 = it.mesh.geometry.attributes.position
+        for (let i = 0; i < pos204.count; i++) {
+            const want204 = PL204.rippleCrest(it.unitR[i] * r204, it.age) - peak204
+            if (Math.abs(pos204.getY(i) - want204) > 1e-6) filmOK204 = false   // the vertex rides the crest at ITS OWN radius
+        }
+    }
+    const posA204 = live204[0].mesh.geometry.attributes.position
+    let lo204 = Infinity, hi204 = -Infinity
+    for (let i = 0; i < posA204.count; i++) { const y = posA204.getY(i); if (y < lo204) lo204 = y; if (y > hi204) hi204 = y }
+    if (!(hi204 - lo204 > 0.005)) filmOK204 = false   // mid-life spread ≈ 1.9 cm — curvature reads
+    const nrmA204 = live204[0].mesh.geometry.attributes.normal
+    let minNY204 = 1
+    for (let i = 0; i < nrmA204.count; i++) minNY204 = Math.min(minNY204, nrmA204.getY(i))
+    if (!(minNY204 < 0.999)) filmOK204 = false        // the normals follow the slope (flat answers 1)
+    const ripB204 = AA204.buildRipples({ add() {} })
+    ripB204.spawn(0, 0, 0)
+    const posB204 = ripB204.rings()[0].mesh.geometry.attributes.position
+    let restMin204 = 0
+    for (let i = 0; i < posB204.count; i++) restMin204 = Math.min(restMin204, posB204.getY(i))
+    if (!(restMin204 < -0.001)) filmOK204 = false     // spawn() already curves — no first-frame pop
+    ok('#3941 slice 204 the runtime proof — two riders at different ages own different geometries, every vertex sits exactly on the law\'s world height (baseY + crest at its own radius) with the outer edge on the crest line and the inner rows dipping by the raised cosine\'s own fall (spread > 5 mm mid-life), the normals tilt with the slope, and a fresh spawn is already curved (the rest state is pure)',
+        filmOK204)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
