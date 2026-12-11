@@ -242,6 +242,55 @@ r.check('#3941 live: the real R resume carries the contract — peak 3, kept 3, 
     carried.flow.kept === 3 && carried.flow.gift === 4,
     JSON.stringify(carried.flow))
 
+// #6045 item 3 (slice 201): the resume echo — one framed beat, not a fake
+// call. It arms at flowCarry with the CONTRACT's held tier (the pack's, not
+// the live chip's), rides the flow chip for FLOW_ECHO_T (2.6 s) of WORLD
+// time, and #5918's bar holds: no new words — the beat is a data attribute
+// and a tier glow, so the short-viewport collision cannot worsen.
+const echoArm = await page.evaluate(() => {
+    const el = document.querySelector('[data-q="flow-chip"]')
+    const s = window.__grindTest.state()
+    return {
+        echo: s.flowEcho, attr: el && el.getAttribute('data-echo'),
+        shadow: el ? el.style.boxShadow : null,
+    }
+})
+r.check('#6045 live: the resume echo arms at the carried tier with its glow — data-echo="3", tier-3 red — and fakes no call: flow.calls stays the resume\'s single first-read rise',
+    echoArm.echo && echoArm.echo.tier === 3 && echoArm.attr === '3' &&
+    echoArm.shadow.replace(/\s+/g, '').includes('255,77,77') && carried.flow.calls === 1,
+    JSON.stringify({ ...echoArm, calls: carried.flow.calls }))
+
+// the 2.6 s decay window rides WORLD time (the drive's clock-freezing step)
+// and cold-teleports first: at speed 0 / empty chain the read speaks tier 0,
+// so the window credits ticks[0] and leaves ticks[3] frozen — the +4 gift
+// below stays exact (a tier-3 window would credit past FLOW_KEEP_AT and grow
+// flowKeepBonus). The screen stays 'play' (timeLeft is minutes), so the
+// echo block's own decay is the only thing that can clear it — not the hide
+// branch, which only fires off the play screen.
+await page.evaluate(() => {
+    const t = window.__grindTest
+    t.teleport({ speed: 0, chain: [] })
+    window.__game.step({}, 160) // > FLOW_ECHO_T * 60 = 156 ticks
+})
+// the contract carries no draw, so step() banks the ticks but the chip's DOM
+// sync rides the rAF loop — open the lock and let ONE frame land: echoAge is
+// already past 2.6 s from the banked ticks alone, so the first frame decays
+// the echo (the poll is just the frame boundary, not extra world time)
+await page.evaluate(() => window.__game.release())
+let echoGone = null
+for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(200)
+    echoGone = await page.evaluate(() => {
+        const el = document.querySelector('[data-q="flow-chip"]')
+        const s = window.__grindTest.state()
+        return { screen: s.screen, echo: s.flowEcho, attr: el && el.getAttribute('data-echo'), shadow: el ? el.style.boxShadow : null }
+    })
+    if (!echoGone.echo) break
+}
+r.check('#6045 live: the echo decays on world time and leaves no trace — after 160 ticks flowEcho is null, attribute and glow gone, screen still play (decay cleared it, not the hide branch)',
+    echoGone.screen === 'play' && echoGone.echo === null && echoGone.attr === null && echoGone.shadow === '',
+    JSON.stringify(echoGone))
+
 // force the clock out — checkEnd banks the KEPT gift off the CARRIED contract
 // (the same bankGems call as the collected gems, wallet never score)
 await page.evaluate(() => {

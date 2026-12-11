@@ -133,7 +133,8 @@ if (MUTI > -1 && !MUT) {
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
-        'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert']
+        'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
+        'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -3384,6 +3385,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
 
 // ── flow state (#3941 slice 186): the ride gets a verdict of its own ──────
 import { flowRead, flowCallStep, FLOW_TIERS, FLOW_CHIP_AT, FLOW_T2, FLOW_T3, FLOW_CALL_CD, FLOW_CHAIN_AT, FLOW_SPEED_LO, FLOW_SPEED_HI, FLOW_SPEED_W, FLOW_CHAIN_W } from '../src/games/GrindCity/flow.js'
+import { FLOW_ECHO_T } from '../src/games/GrindCity/flow.js'   // #6045 item 3 (slice 201) — its own line: the slice-185 laws pin that import's exact braces
 import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity/music.js'
 {
     // The read IS the law: MUT=flowblind silences it (the band laws see red),
@@ -22122,6 +22124,105 @@ const WORDS62 = {
         RUN_V === 12
         && !/polishTint|POLISH_TINT/.test(simRaw201)
         && !/from 'three'/.test(polishRaw201))
+}
+
+// ── #3941 slice 201 — THE ECHO RE-STATES THE CONTRACT (#6045 item 3) ────────
+// A resumed run with a held tier glows its chip once — ONE framed beat, not a
+// fake call. The honesty rule (#6045 item 3): the echo must NOT fire
+// flowCallStep and must NOT increment flowCallN — the voice grammar counts
+// CALLS, and a re-statement of a contract already paid for is not a call. The
+// beat is world-time bounded (FLOW_ECHO_T seconds from the resumed tick, so
+// the drive's frozen clock holds it still), cleared on hide and on a new run,
+// voiced by ONE B5 chirp clear of every FLOW_CALLS rung, and the sim never
+// sees it (RUN_V stays 12, no echo byte in sim.js). MUT=echofake lets the arm
+// also count a call (the no-fake-call pins die), echozero arms on a zero tier
+// (the contract-tier pin dies), echopersist drops the hide clear (the decay
+// pins die), echoendless freezes the decay (the bounded pins die), echodeaf
+// drops the chirp gate (the voice pin dies).
+{
+    const cabRaw201 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const flowRaw201 = readFileSync(new URL('../src/games/GrindCity/flow.js', import.meta.url), 'utf8')
+    const simRaw201 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const n201 = (s, sub) => s.split(sub).length - 1
+    // standalone-line count: the echo's two clears are the ONLY lines whose
+    // whole statement is `el.style.boxShadow = ''` (the HUD reset's three are
+    // compound statements on one line and never match)
+    const n201re = (s, re) => (s.match(re) || []).length
+    const cabMut201 = MUT === 'echofake'
+        ? cabRaw201.replace(
+            'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null',
+            'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null; if (flowEcho) flowCallN++')
+        : MUT === 'echozero'
+            ? cabRaw201.replace(
+                'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null',
+                'flowEcho = { tier: flowHolds ? flowHolds.tier : 0, tick0: sim.tick }')
+            : MUT === 'echopersist'
+                ? cabRaw201.replace(
+                    "flowEcho = null; el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0",
+                    "el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0")
+                : MUT === 'echoendless'
+                    ? cabRaw201.replace('if (echoAge >= FLOW_ECHO_T) {', 'if (false) {')
+                    : MUT === 'echodeaf'
+                        ? cabRaw201.replace(
+                            "if (flowEcho) audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)",
+                            "audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)")
+                        : cabRaw201
+
+    // the echo's honest life — one constant, world seconds, a whole number of
+    // frames (the decay counts sim.tick, so a fractional life would drift)
+    ok("#3941 slice 201 the echo's life is one honest constant — flow.js exports FLOW_ECHO_T exactly once at 2.6 world seconds, finite and a whole number of frames (FLOW_ECHO_T·60 integer, so the world-time decay never drifts a frame)",
+        n201(flowRaw201, 'export const FLOW_ECHO_T') === 1
+        && FLOW_ECHO_T === 2.6
+        && Number.isFinite(FLOW_ECHO_T)
+        && Number.isInteger(FLOW_ECHO_T * 60))
+
+    // the arm — the contract's held tier, not the live read; one declaration,
+    // one dedicated import (its own line, so the slice-185 laws keep their
+    // exact braces), and NEVER a call: flowCallStep( and flowCallN++ each keep
+    // their single count in the cabinet — the echo fires NEITHER
+    ok('#3941 slice 201 the arm re-states the contract, not the ride — flowCarry arms the echo on the CARRIED held tier (flowHolds.tier > 0, tick0 = the resumed tick), one `let flowEcho = null`, one dedicated FLOW_ECHO_T import (the slice-185 import laws keep their exact braces), and the voice grammar stays honest: flowCallStep( and flowCallN++ each appear exactly once in the cabinet — the echo fires NEITHER (echofake makes the arm count a call, echozero arms on a zero tier — these pins die)',
+        n201(cabMut201, 'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null') === 1
+        && n201(cabMut201, 'let flowEcho = null') === 1
+        && n201(cabMut201, "import { FLOW_ECHO_T } from './flow.js'") === 1
+        && n201(cabMut201, 'flowCallStep(') === 1
+        && n201(cabMut201, 'flowCallN++') === 1)
+
+    // the clears — hide and a new run both kill the beat; the hide line keeps
+    // its shape to the voice laws' own `flowCallN = 0` boundary (no trailing
+    // words after it, ever)
+    ok("#3941 slice 201 the beat dies where the ride ends — the hide branch clears flowEcho BEFORE the chip goes dark (one line, ending at `flowCallN = 0` exactly as the voice laws pin it), and a new run clears it with the held ticks (`flowHolds = null; flowEcho = null` — echopersist drops the hide clear, this pin dies)",
+        n201(cabMut201, "flowEcho = null; el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0") === 1
+        && n201(cabMut201, 'flowHolds = null; flowEcho = null') === 1)
+
+    // the decay — world-time bounded: the age rides sim.tick (the drive's
+    // frozen clock holds the beat still), expires at FLOW_ECHO_T, and the chip
+    // answers only while the beat lives: attribute + glow in, BOTH gone on
+    // expiry and on the no-echo path
+    ok("#3941 slice 201 the beat is world-time bounded — the decay rides sim.tick (`(sim.tick - flowEcho.tick0) / 60`), expires at FLOW_ECHO_T, sets data-echo with the CARRIED tier while alive, and removes BOTH the attribute and the glow on expiry and on the no-echo path (two removeAttribute, two standalone boxShadow clears — echoendless freezes the decay, these pins die)",
+        n201(cabMut201, 'const echoAge = (sim.tick - flowEcho.tick0) / 60') === 1
+        && n201(cabMut201, 'if (echoAge >= FLOW_ECHO_T) {') === 1
+        && n201(cabMut201, 'el.dataset.echo = String(flowEcho.tier)') === 1
+        && n201(cabMut201, "el.removeAttribute('data-echo')") === 2
+        && n201re(cabMut201, /^\s*el\.style\.boxShadow = ''\s*$/gm) === 2)
+
+    // the voice — ONE B5 chirp, gated on the carried contract, clear of every
+    // FLOW_CALLS rung (440/523/587/880/1046/1318): the re-statement never
+    // sounds like a call
+    ok("#3941 slice 201 the voice never confuses the re-statement for a call — the resume chirp is ONE gated B5 (987.77) blip on the human resume path, and 987.77 collides with NO FLOW_CALLS rung (the music module's own table — echodeaf drops the gate, this pin dies)",
+        n201(cabMut201, "if (flowEcho) audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)") === 1
+        && !Object.values(FLOW_CALLS).some(v => v.f1 === 987.77 || v.f2 === 987.77))
+
+    // the state — both exposed state() definitions carry the echo as a
+    // top-level sibling; the flow object's own shape is untouched (the
+    // slice-185/193 laws keep counting exactly two flow objects)
+    ok('#3941 slice 201 the beat is observable — BOTH state() definitions expose flowEcho as a top-level sibling ({ tier, tick0 } or null), so a drive can witness the arm and the decay without touching the flow object the slice-185/193 laws pin',
+        n201(cabMut201, 'flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null') === 2)
+
+    // sim discipline — the echo is presentation: no echo vocabulary reaches
+    // sim.js (the sim keeps owning the world; the beat is the cabinet's alone)
+    ok("#3941 slice 201 the sim never sees the beat — RUN_V stays 12 and no flowEcho or FLOW_ECHO byte reaches sim.js (the sim keeps owning the world; the echo is presentation, the cabinet's alone)",
+        RUN_V === 12
+        && !/flowEcho|FLOW_ECHO/.test(simRaw201))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
