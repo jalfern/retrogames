@@ -3,6 +3,11 @@
 // every check, mutants ON (PR `static` runs the same table scoped and
 // mutant-free). Runs in series, keeps going past failures, exits 1 if any
 // deterministic check died. `--smoke` replays the browser steps instead.
+// #6271: the red-main fast path — `--only "a,b"` replays just those labels
+// (nightly.yml's dispatch input routes a failed night's checks back through
+// the static tier alone), `--plan` prints the resolved plan without running,
+// `--selftest` asserts the table logic with node builtins only (the CI
+// static job runs it pre-install, next to ciscope --selftest).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +15,22 @@ import { dirname, join } from 'node:path';
 import { CORE, SCOPES } from './checks.mjs';
 import { parseQuarantine, invalidQuarantine, isQuarantined } from './lib/quarantine.mjs';
 
-const smokeMode = process.argv.includes('--smoke');
+const argv = process.argv.slice(2);
+const smokeMode = argv.includes('--smoke');
+const planMode = argv.includes('--plan');
+const selftestMode = argv.includes('--selftest');
+function flagValue(name) {
+  const i = argv.indexOf(name);
+  if (i >= 0) {
+    const v = argv[i + 1] ?? '';
+    return { present: true, value: v.startsWith('--') ? '' : v };
+  }
+  const eq = argv.find((a) => a.startsWith(`${name}=`));
+  if (eq) return { present: true, value: eq.slice(name.length + 1) };
+  return { present: false, value: null };
+}
+const onlyFlag = flagValue('--only');
+
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const failed = [];
 const quarantined = [];
@@ -41,6 +61,133 @@ function run(label, args) {
   const code = r.status ?? 1;
   process.stdout.write(`::endgroup::${code === 0 ? '' : ` ${label} exit=${code}`}\n`);
   if (code !== 0) failed.push(label);
+}
+
+// #6271 — the static-tier table in execution order (lints first, then checks
+// deduped by key, the `alias -- --mutate` form for mutant legs). Mirrors the
+// normal-mode loops below exactly; the --selftest block pins its rows.
+function buildTable() {
+  const entries = [];
+  const seen = new Set();
+  for (const l of new Set([...CORE.lint, ...Object.values(SCOPES).flatMap((s) => s.lint)])) {
+    entries.push({ label: l, args: [l] });
+    seen.add(l);
+  }
+  for (const cs of [CORE.checks, ...Object.values(SCOPES).map((s) => s.checks)]) {
+    for (const c of cs) {
+      const [alias, mutate] = Array.isArray(c) ? c : [c, false];
+      const args = mutate ? [alias, '--', '--mutate'] : [alias];
+      const key = args.join(' ');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({ label: key, args });
+    }
+  }
+  return entries;
+}
+
+// The browser tier: rejected by --only (a targeted run is the static tier;
+// a smoke failure needs a full nightly, dispatched without `only`).
+function smokeSet() {
+  const out = new Set(CORE.smoke);
+  for (const sc of Object.values(SCOPES)) for (const s of sc.smoke) out.add(s);
+  return out;
+}
+
+function parseOnly(value) {
+  const out = [];
+  for (const part of value.split(',')) {
+    const l = part.trim();
+    if (l && !out.includes(l)) out.push(l);
+  }
+  return out;
+}
+
+function resolveOnly(labels) {
+  const table = buildTable();
+  const wanted = new Set(labels);
+  const smokes = smokeSet();
+  const picked = table.filter((e) => wanted.has(e.label));
+  const errors = [];
+  for (const l of labels) {
+    if (smokes.has(l)) {
+      errors.push(`"${l}" is a browser smoke check — --only covers the static tier; dispatch a full nightly (no "only" input) to exercise it`);
+    } else if (!picked.some((e) => e.label === l)) {
+      errors.push(`unknown label "${l}" — not in the nightly static tier (the table is scripts/checks.mjs)`);
+    }
+  }
+  return { picked, errors };
+}
+
+function printPlan(entries, title) {
+  console.log(`${title}: ${entries.length} check(s), in nightly order`);
+  for (const e of entries) console.log(`  ${e.label}  ->  npm run ${e.args.join(' ')}`);
+}
+
+// #6271 --selftest: pure table logic, node builtins only, no npm spawn —
+// the CI static job runs it pre-install on every PR, docs-only included.
+if (selftestMode) {
+  let pass = 0;
+  const fails = [];
+  const ok = (c, m) => { if (c) pass++; else fails.push(m); };
+  const table = buildTable();
+  const labels = table.map((e) => e.label);
+  const smokes = smokeSet();
+  ok(labels.includes('lint:ai') && labels.includes('lint:forge') && labels.includes('lint:pw'),
+    'the table carries the CORE lints');
+  ok(table.some((e) => e.label === 'grindcheck -- --mutate'), 'mutant legs carry the "alias -- --mutate" key');
+  ok(table.some((e) => e.label === 'muteguardcheck -- --mutate'), 'the CORE mutant leg is in the table');
+  ok(labels.filter((l) => l === 'recmethods -- --mutate').length === 1,
+    'dedupe: the recmethods mutant leg (lem + bob) is listed once');
+  ok(new Set(labels).size === labels.length, 'no duplicate labels in the table');
+  ok(smokes.has('vpadboot') && smokes.has('heistsmoke') && !smokes.has('lint:ai'),
+    'the smoke set is the browser tier only');
+  const parsed = parseOnly(' lint:ai ,, lint:pw ,lint:ai ');
+  ok(parsed.length === 2 && parsed[0] === 'lint:ai' && parsed[1] === 'lint:pw',
+    'parseOnly splits on commas, trims, drops empties, dedupes');
+  const good = resolveOnly(['lint:pw', 'lint:forge']);
+  ok(good.errors.length === 0 && good.picked.map((e) => e.label).join(',') === 'lint:forge,lint:pw',
+    'resolveOnly picks valid labels in table order, not the caller order');
+  const mutant = resolveOnly(['grindcheck -- --mutate']);
+  ok(mutant.picked.length === 1 && mutant.picked[0].args.join(' ') === 'grindcheck -- --mutate',
+    'resolveOnly accepts the spaced "alias -- --mutate" key and keeps its args');
+  const bad = resolveOnly(['lint:pw', 'nopecheck', 'vpadboot']);
+  ok(bad.picked.length === 1 && bad.picked[0].label === 'lint:pw',
+    'resolveOnly keeps the one valid label of a mixed request');
+  ok(bad.errors.length === 2 && bad.errors.some((e) => e.includes('nopecheck')) && bad.errors.some((e) => e.includes('vpadboot')),
+    'unknown and smoke labels are both rejected, each with its reason');
+  console.log(fails.length
+    ? `run-checks --selftest: ${pass} cases ok, ${fails.length} FAILURES`
+    : `run-checks --selftest: ${pass} cases ok`);
+  for (const f of fails) console.error(`FAIL ${f}`);
+  process.exit(fails.length ? 1 : 0);
+}
+
+if (smokeMode && onlyFlag.present) {
+  console.error('--only belongs to the static tier; --smoke replays the browser tier (a full nightly covers both)');
+  process.exit(2);
+}
+
+if (planMode) {
+  if (onlyFlag.present) {
+    if (!onlyFlag.value.trim()) { console.error('--only needs at least one label, comma-separated'); process.exit(2); }
+    const { picked, errors } = resolveOnly(parseOnly(onlyFlag.value));
+    if (errors.length) { for (const e of errors) console.error(e); process.exit(2); }
+    printPlan(picked, `targeted plan (${picked.length} of ${buildTable().length})`);
+  } else {
+    printPlan(buildTable(), 'full nightly static-tier plan');
+  }
+  process.exit(0);
+}
+
+if (onlyFlag.present) {
+  if (!onlyFlag.value.trim()) { console.error('--only needs at least one label, comma-separated'); process.exit(2); }
+  const { picked, errors } = resolveOnly(parseOnly(onlyFlag.value));
+  if (errors.length) { for (const e of errors) console.error(e); process.exit(2); }
+  for (const e of picked) run(e.label, e.args);
+  const qNote = quarantined.length ? ` [QUARANTINED ${quarantined.length}: ${quarantined.join(', ')} — red-main-2h #2176]` : '';
+  console.log(failed.length ? `TARGETED VERIFICATION RED (${failed.length}): ${failed.join(', ')}` : `TARGETED VERIFICATION GREEN${qNote}`);
+  process.exit(failed.length ? 1 : 0);
 }
 
 if (smokeMode) {

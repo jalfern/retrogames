@@ -19,6 +19,19 @@ on:
         description: 'Run the #4327 pose A/B arm in full-smoke (1 = yes)'
         required: false
         default: '0'
+      only:
+        # #6271 — dispatch `only=lint:pw,grindcheck -- --mutate` to replay
+        # just those static-tier labels (typically the failed checks of a red
+        # night) instead of the full suite: full-static keeps the static tier
+        # and runs `run-checks.mjs --only`, the browser tier (full-smoke) is
+        # skipped — the 2–3 h this path exists to cut. A passing targeted run
+        # is the newest DECIDED verdict on main, so main-ok.sh lifts the
+        # freeze with no change to it. The schedule never sets it; empty =
+        # the full nightly. Labels are validated by run-checks --plan (the
+        # redmain-verify.sh helper) before a dispatch can carry them.
+        description: 'Replay only these check labels, comma-separated (empty = full nightly)'
+        required: false
+        default: ''
 
 concurrency:
   group: nightly
@@ -31,6 +44,8 @@ permissions:
 jobs:
   full-static:
     runs-on: ubuntu-latest
+    env:
+      ONLY: ${{ github.event.inputs.only }}   # '' on schedule/bare dispatch = full suite (#6271)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -40,10 +55,22 @@ jobs:
       - run: npm ci
       - run: node scripts/ciscope.mjs --selftest
       - run: npm run build
-      - run: npm run nightlychecks
+      - name: Nightly checks (full or targeted)
+        run: |
+          if [ -n "$ONLY" ]; then
+            node scripts/run-checks.mjs --only "$ONLY"
+          else
+            npm run nightlychecks
+          fi
 
   full-smoke:
     needs: full-static
+    # #6271 — a targeted dispatch (`only` set) verifies the static tier only;
+    # the browser tier is the 2–3 h cost this path exists to skip. The schedule
+    # and bare dispatches keep it: event_name != 'workflow_dispatch' covers
+    # the schedule (where github.event.inputs is null), inputs.only == ''
+    # covers dispatches without the input (its default is '').
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.only == ''
     runs-on: ubuntu-latest
     env:
       SHOT_CHANNEL: chromium
