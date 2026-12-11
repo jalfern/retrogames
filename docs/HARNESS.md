@@ -137,7 +137,7 @@ The list is derived, so it can never go stale itself.
 | `static` | every PR | required check (branch protection). Scoped lints/checks per the table, **no `--mutate`**; shared code runs the full set; docs/scripts-only PRs run only `ciscope --selftest` (< 1 min) — unless a changed file is **pinned** (below). |
 | `smoke` | every PR | the per-game real-key smokes for the touched games (+ `vpadboot`/`tapstartcheck` on shared changes). Advisory: a flake means `gh run rerun <id> --failed` once, then move on — never fix-in-a-new-PR, never wait on it. |
 | `verify` | **manual** (`workflow_dispatch`) | boots `npm run dev`, runs `npm run verify -- --full` (audcheck + mariocheck + autopilotcheck + plantcheck + levelcheck + aicheck + zorkcheck + fpscheck + evocheck + doscheck), then builds and `npm run prodsmoke` against the production bundle; uploads `scripts/.shots/`, dumps the vite/preview logs on failure. |
-| Nightly `full-static`/`full-smoke` | schedule + manual | every lint, every check with `--mutate`, `build`, then the whole smoke set on main. A red night files/refreshes one issue and **freezes merges** until green. Verdict jobs only (#1358): advisory perf — `shoreperf-nightly.yml`, same cron, own concurrency group — lives outside, because GitHub ends a run `cancelled` when a job cancels at scheduling even with `continue-on-error`. |
+| Nightly `full-static`/`full-smoke` | schedule + manual (`only` input) | every lint, every check with `--mutate`, `build`, then the whole smoke set on main. A red night files/refreshes one issue and **freezes merges** until green. A manual dispatch with `only="a,b"` (#6271) runs just the named static-tier checks — the targeted clear-red path; the browser tier skips and `report` still delivers the verdict. Verdict jobs only (#1358): advisory perf — `shoreperf-nightly.yml`, same cron, own concurrency group — lives outside, because GitHub ends a run `cancelled` when a job cancels at scheduling even with `continue-on-error`. |
 | `plaicraft-grade-nightly.yml` / `plaicraft-witness-nightly.yml` | schedule + manual | advisory (#1358), own concurrency groups, no freeze either way. Grade: replays + claps new store takes nightly (DORMANT without the `JON_KEY` secret). Witness: the strict `plaicraft:clap -- --witness` run — line-3 machine evidence for #1711 on a runner that is quiet by contract, which this box has never been all week; the stamp to quote is `line-3 machine evidence: YES`. |
 
 Pushes to `main` no longer re-run CI — the merge commit is the tree the PR just
@@ -165,6 +165,15 @@ scripts/forge-merge.sh                    # #3013: the whole rule-5 merge — ma
                                           #   log names the source of the verdict.
                                           #   worktreepurge keeps main-squatters ('pushed,
                                           #   unmerged'); this is their only exit besides Jon.
+scripts/redmain-verify.sh                 # #6271: clear a red main in minutes, not 2-3 h.
+                                          #   Same DECIDED verdict main-ok.sh reads, failed
+                                          #   labels out of the red run's log, validated with
+                                          #   `run-checks.mjs --plan --only`, then dispatches
+                                          #   nightly.yml `only="..."` (static tier only).
+                                          #   --status diagnoses, --wait blocks to the verdict,
+                                          #   --labels skips log extraction, --force queues
+                                          #   behind an in-flight nightly. rc 4 refuses a
+                                          #   checkout whose run-checks predates --only.
 node scripts/mergecheck.mjs               # sandbox replay of the trap: fake gh merges
                                           #   server-side then dies on `'main' is already used
                                           #   by worktree'; scenarios A-J × legs (clean reap,
@@ -199,6 +208,23 @@ gh pr checks --watch                      # all checks on your PR
 gh workflow run ci.yml --ref <branch>     # opt into the browser suite
 gh run download <run-id> -n mario-frames  # grab the captured frames
 ```
+
+**Clearing a red main (#6271): verify the failed checks only, not the whole night.**
+Rule 5 freezes merges on a red nightly, but `forge-merge.sh` itself runs `main-ok.sh` —
+so the fix that clears the red cannot merge through the normal path, and proving a fix
+cost a full nightly replay (2–3 h, mutants included). The targeted path breaks that loop
+in three moves: (1) the fix PR lands like any PR — only `static` gates it; while the
+freeze is up, the clear-red fix itself merges with `gh pr merge <n> --squash` once
+`static` is green, the sanctioned exception to forge-merge (the freeze exists to stop
+*stacking* onto a broken main, not to block repairing it; precedents #5874, #5890,
+#6155, #6225). (2) `scripts/redmain-verify.sh` reads the red night's own log for the
+failed labels and dispatches nightly.yml with `only="..."` — `run-checks.mjs --only`
+replays exactly those checks in their nightly form (mutant args included), rejecting
+unknown or browser-tier labels before running anything; `--selftest` runs on every PR's
+`static`, so the tier is proven like everything else. (3) A passing targeted run is the
+newest DECIDED verdict on main, so `main-ok.sh` lifts the freeze with no change to it —
+the scheduled nightly restores the full proof. A targeted run that stays red re-prints
+its own failed labels; loop from (1).
 
 **Event-delivery blackouts (#2666): GitHub goes silent and rule-5 waits spin blind.**
 On 2026-11-18, ~03:29–04:01Z GitHub delivered zero `pull_request` events repo-wide: PRs
