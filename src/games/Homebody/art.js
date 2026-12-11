@@ -1835,14 +1835,17 @@ function bondRow(ctx, x, y, glyph, col, lv, label) {
 export function drawTopBar(ctx, s) {
     ctx.fillStyle = 'rgba(18,24,38,0.88)'
     ctx.fillRect(0, 0, W, LOT_Y - 4)
+    // #6403 art pass: the fixed ARCADE chip owns canvas x≈8-80 of this band —
+    // the title used to sit inside it and never showed. All text now starts
+    // right of the chrome column; the chip rides empty stretch of the bar.
     ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-    ctx.fillText('HOMEBODY', 10, 18)
+    ctx.fillText('HOMEBODY', 160, 18)
     const hh = Math.floor(s.hour) % 24
     const mm = Math.floor((s.hour % 1) * 60)
     ctx.fillStyle = '#dfe8f5'; ctx.font = 'bold 13px monospace'
-    ctx.fillText(`DAY ${s.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, 180, 18)
+    ctx.fillText(`DAY ${s.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, 244, 18)
     ctx.fillStyle = '#7fe08a'
-    ctx.fillText(`§${s.money}`, 340, 18)
+    ctx.fillText(`§${s.money}`, 360, 18)
     ctx.fillStyle = s.build ? '#ffd24a' : '#8fa2c8'
     ctx.font = 'bold 11px monospace'
     ctx.fillText(s.build ? 'BUY MODE — tap floor to place · B to leave' : 'B / ⚒ : BUY MODE', 420, 18)
@@ -2032,7 +2035,11 @@ export function wrapText(c, text, maxW) {
 }
 export function drawThoughts(ctx, s) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'
-    let y = LOT_Y + 8
+    // #6403 art pass: the stack used to start at LOT_Y+8 — straight under the
+    // chrome dock column (ARCADE/FEEDBACK pills + the WATCH pill dock reach
+    // canvas y≈101), so the chrome ate the start of every thought line. The
+    // stack now begins below the dock; plates keep their wrap + fade idiom.
+    let y = 104
     for (const th of s.thoughts) {
         const a = Math.min(1, th.t / 2)
         ctx.font = '10px monospace'
