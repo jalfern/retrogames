@@ -218,6 +218,39 @@ const OutRunGame = () => {
             }
             ctx.restore()
         }
+        // tarmac with the verge's treatment: band fill + per-strip luminance jitter +
+        // seeded asphalt grain (dense near, gone far). A flat poly read as a static
+        // sheet — the alternating rows are the signature rushing cue and the grain
+        // keeps the coat from being one dead fill at speed (#6296 art pass).
+        const roadPoly = (p1, p2, col, idx) => {
+            ctx.fillStyle = col
+            ctx.beginPath(); ctx.moveTo(p1.x - p1.w, p1.y); ctx.lineTo(p1.x + p1.w, p1.y); ctx.lineTo(p2.x + p2.w, p2.y); ctx.lineTo(p2.x - p2.w, p2.y); ctx.closePath(); ctx.fill()
+            const spanY = p1.y - p2.y
+            if (spanY < 1.5) return
+            ctx.save(); ctx.clip()
+            let seed = ((idx >>> 0) * 2246822519 + 1013904223) >>> 0
+            const grand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+            // per-strip luminance jitter so the two-tone banding isn't mechanical
+            const jitter = grand()
+            ctx.fillStyle = jitter < 0.5 ? `rgba(255,255,255,${0.02 + jitter * 0.05})` : `rgba(0,0,0,${0.02 + jitter * 0.05})`
+            ctx.fillRect(-10, p2.y, W + 20, spanY + 1)
+            // seeded grain — same density law as the verge: near strips carry speckles
+            if (spanY > 2) {
+                const count = Math.max(2, Math.min(10, Math.round(spanY / 4)))
+                const xLo = Math.min(p1.x - p1.w, p2.x - p2.w) + 2
+                const xHi = Math.max(p1.x + p1.w, p2.x + p2.w) - 2
+                if (xHi - xLo > 6) {
+                    for (let k = 0; k < count; k++) {
+                        const y = p2.y + grand() * spanY
+                        const x = xLo + grand() * (xHi - xLo)
+                        const w = 1 + Math.floor(grand() * 2)
+                        ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.10)'
+                        ctx.fillRect(Math.round(x), Math.round(y), w, 1)
+                    }
+                }
+            }
+            ctx.restore()
+        }
 
         const drawScene = () => {
             const st = gs.stage
@@ -273,7 +306,7 @@ const OutRunGame = () => {
                 const rc = th.rumble[alt]
                 poly(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, rc)
                 poly(p1.x + p1.w + r1, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x + p2.w + r2, p2.y, rc)
-                poly(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, th.road[alt])
+                roadPoly(p1, p2, th.road[alt], idx)
                 // lane dividers (2 inner lines) as dashes — not inside the fork zone
                 if (alt === 0 && p1.w > 12 && !(gs.depth < 4 && idx >= st.forkFrom)) {
                     const lw1 = Math.max(1, p1.w * 0.03), lw2 = Math.max(1, p2.w * 0.03)

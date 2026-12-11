@@ -226,6 +226,29 @@ section('SCORE SANITY')
     })())
 }
 
+// --------------------------------------- tarmac bands + grain (#6296 art pass) ----
+// The verge always carried two-tone bands + grain; the tarmac was a flat poly whose
+// rows were too close in value to read — the signature rushing cue was missing.
+const bandDelta = (a, b) => {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+    return Math.min(
+        Math.abs(((pa >> 16) & 255) - ((pb >> 16) & 255)),
+        Math.abs(((pa >> 8) & 255) - ((pb >> 8) & 255)),
+        Math.abs((pa & 255) - (pb & 255)))
+}
+{
+    const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+    ok('tarmac bands clear the flat-sheet read (#6296)',
+        SCENES.every((s) => bandDelta(s.road[0], s.road[1]) >= 30),
+        SCENES.map((s) => `${s.name}:${bandDelta(s.road[0], s.road[1])}`).join(','))
+    ok('roadPoly paints seeded asphalt grain, not a flat poly (#6296)',
+        /const roadPoly = /.test(jsx) && /asphalt grain/.test(jsx) && /roadPoly\(p1, p2, th\.road\[alt\], idx\)/.test(jsx))
+    ok('the tarmac grain is paint-only — the sim never sees it (#6296)', (() => {
+        const sec = jsx.slice(jsx.indexOf('const roadPoly'), jsx.indexOf('const drawScene'))
+        return sec.includes('ctx.fillRect') && !sec.includes('sprites') && !/seg[s]?\./.test(sec)
+    })())
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')
@@ -273,6 +296,13 @@ if (process.argv.includes('--mutate')) {
         const diesAt4 = replay(RUN.script, { dStart: 4, dBonus: 4 }).win === false
         CFG.START_TIME -= 12
         return diesAt4                        // normally the −4 route dies; a padded clock lets it live → proof broke
+    })
+    expectRed('flat tarmac bands go red (the #6296 contrast law bites)', () => {
+        const keep = SCENES[1].road
+        SCENES[1].road = ['#83735a', '#9d8c70']   // the pre-pass near-flat pair
+        const holds = SCENES.every((s) => bandDelta(s.road[0], s.road[1]) >= 30)
+        SCENES[1].road = keep
+        return holds                            // normally the law holds; a flat pair breaks it → mutant dies
     })
 }
 
