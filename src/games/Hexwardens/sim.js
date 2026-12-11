@@ -240,6 +240,7 @@ export function makeGame(seed) {
         observed: [new Uint8Array(TILES), new Uint8Array(TILES)],
         vis: [new Set(), new Set()],
         lastSeen: [{}, {}],           // side → { unitId: {c,r,turn} } — memory of the enemy
+        blood: [new Map(), new Map()], // side → Map(tileKey → deaths) — memory of where OURS fell
         sel: null,                    // { id, moved } | null
         cursor: { c: pDep[0].c, r: pDep[0].r },
         prev: { left: false, right: false, up: false, down: false, a: false, b: false },
@@ -371,12 +372,12 @@ export function attack(gs, attId, defId) {
     const dmg = damageOf(gs, att, def)
     def.hp -= dmg
     const killed = def.hp <= 0
-    if (killed) { def.hp = 0; def.alive = false }
+    if (killed) { def.hp = 0; def.alive = false; markBlood(gs, def, def.c, def.r) }
     let counter = 0
     if (!killed && canAttack(gs, def, att)) {
         counter = Math.max(1, Math.floor(damageOf(gs, def, att) / 2))
         att.hp -= counter
-        if (att.hp <= 0) { att.hp = 0; att.alive = false }
+        if (att.hp <= 0) { att.hp = 0; att.alive = false; markBlood(gs, att, att.c, att.r) }
     }
     att.acted = true; att.moved = true
     gs.sel = null
@@ -475,13 +476,16 @@ function objectivesLost(gs) {
 // silences soft targets first, finishes the wounded, refuses trades that kill
 // it for less than they take, screens its general (anything within 2 is
 // intercepted), and the general retreats to safe ground when badly threatened
-// with no kill available. Slice 1's laws survive: strike what it can see,
-// hunt what it has seen, the empty-field ambush perch. Still deterministic:
-// seeded tie-breaks only, zero Math.random.
+// with no kill available. Rung 5 adds blood memory: the step law shuns ground
+// where this side has already fallen. Slice 1's laws survive: strike what it
+// can see, hunt what it has seen, the empty-field ambush perch. Still
+// deterministic: seeded tie-breaks only, zero Math.random.
 const TARGET_VALUE = { skirmisher: 6, vigil: 4, brute: 2, fighter: 0, lancer: 0, warden: 0, general: 0 }
 const COUNTER_W = 5        // score weight of a strike's expected counter damage
 const THREAT_W = 4         // score weight of a move tile's incoming threat
 const SCREEN_W = 6         // score weight of a move tile that screens the freight
+const BLOOD_N = 2          // deaths in a neighborhood that stain it (blood memory)
+const BLOOD_W = 12         // score weight of a step tile inside a blood zone
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -521,6 +525,51 @@ export function screensFreight(gs, u, c, r) {
         if (hexDist(f.c, f.r, c, r) + dc <= df + 1) return true
     }
     return false
+}
+
+// ------------------------------------------------------ blood memory ------
+// Rung 5 (#6167, follow-up #6237-4): the side that bled remembers the ground
+// that ate it. Every death is stamped on the DEAD UNIT'S OWN side's blood map
+// at the hex it fell on; a tile whose neighborhood (itself + 6 neighbors)
+// holds at least BLOOD_N deaths becomes a blood zone, and the brain's step
+// law shuns zones (BLOOD_W, urgency-faded like threat so the endgame still
+// resolves). Strike, retreat and perch are untouched — blood shapes where a
+// unit walks, not what it fights.
+//
+// Fog honesty lives in the stamp: markBlood only writes ground the dying side
+// could see. A side always sees its own units, so a side's own fallen always
+// stain — the enemy's fallen leave this map blank (their threat is read
+// through strikeThreat, not through blood).
+//
+// Design note (#237): the #6237-4 example — "player loses two units… CPU
+// avoids that lane" — has the direction backwards. The side that bled is the
+// side that avoids: the map is keyed by the LOSING side's own units. In a
+// human game the CPU's blood is written by the player's ambushes; in
+// self-play both sides learn from their own losses.
+export function bloodZones(gs, side) {
+    const zones = new Set()
+    const m = gs.blood[side]
+    if (m.size === 0) return zones
+    // only tiles near a death can stain: the death tiles plus their rings
+    const cand = new Set(m.keys())
+    for (const k of m.keys()) {
+        const c = k % COLS, r = (k / COLS) | 0
+        for (const p of neighbors(c, r)) cand.add(key(p.c, p.r))
+    }
+    for (const k of cand) {
+        const c = k % COLS, r = (k / COLS) | 0
+        let sum = m.get(k) ?? 0
+        for (const p of neighbors(c, r)) sum += m.get(key(p.c, p.r)) ?? 0
+        if (sum >= BLOOD_N) zones.add(k)
+    }
+    return zones
+}
+
+function markBlood(gs, dead, c, r) {
+    if (!visibleTo(gs, dead.side, c, r)) return   // fog: only witnessed ground stains
+    const k = key(c, r)
+    const m = gs.blood[dead.side]
+    m.set(k, (m.get(k) ?? 0) + 1)
 }
 
 // The worst damage `u` would take standing on each landable tile, from the
@@ -679,11 +728,14 @@ export function cpuActUnit(gs, u) {
         }
     }
     // step toward the target: best landable tile minimises distance, then
-    // elevation, then cover, then sheds threat weight, plus SCREEN_W for a
-    // tile that screens the freight, seeded tie-break.
+    // elevation, then cover, then sheds threat weight, shuns blood ground,
+    // plus SCREEN_W for a tile that screens the freight, seeded tie-break.
     // Urgency: near the clock the world must resolve, so threat weight fades
     // (×0.25 past turn MAX_TURNS−12) — measured, the turtle hazard is real.
     const urgency = gs.turn > MAX_TURNS - 12 ? 0.25 : 1
+    // blood memory (rung 5): ground this side bled on stains — shunned with
+    // the same urgency fade as threat, so the endgame still resolves.
+    const zones = bloodZones(gs, u.side)
     let stepBest = null
     for (const k of land) {
         const c = k % COLS, r = (k / COLS) | 0
@@ -692,6 +744,7 @@ export function cpuActUnit(gs, u) {
         const s = -d * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k])
             - threatAt(k) * THREAT_W * urgency
             + (screensFreight(gs, u, c, r) ? SCREEN_W : 0)
+            - (zones.has(k) ? BLOOD_W * urgency : 0)
             + gs.rng() * 0.5
         if (!stepBest || s > stepBest.s) stepBest = { k, c, r, s }
     }
@@ -719,12 +772,14 @@ function cpuStrike(gs, u, f) {
     const dmg = damageOf(gs, u, f)
     f.hp -= dmg
     const killed = f.hp <= 0
-    if (killed) { f.hp = 0; f.alive = false }
+    if (killed) { f.hp = 0; f.alive = false; markBlood(gs, f, f.c, f.r) }
     let counter = 0
     if (!killed && canAttack(gs, f, u)) {
         counter = Math.max(1, Math.floor(damageOf(gs, f, u) / 2))
         u.hp -= counter
-        if (u.hp <= 0) { u.hp = 0; u.alive = false }
+        // the hold-fire floor refuses trades that kill u without killing f,
+        // so this stamp is future-proofing: the law holds for any caller
+        if (u.hp <= 0) { u.hp = 0; u.alive = false; markBlood(gs, u, u.c, u.r) }
     }
     if (f.side === 0) gs.score = Math.max(0, gs.score - counter * 5)
     gs.events.push({ type: 'attack', att: u.id, def: f.id, dmg, counter, killed, at: [f.c, f.r], cpu: true })
@@ -889,6 +944,9 @@ export function stateHash(gs) {
     for (const u of gs.units) {
         put(u.id); put(u.side); put(u.c); put(u.r); put(u.hp); put(u.alive ? 1 : 0); put(u.acted ? 1 : 0)
     }
+    // blood memory rides the hash (rung 5): Map iteration is insertion order,
+    // so the same action sequence hashes the same.
+    for (const m of gs.blood) for (const [k, n] of m) { put(k); put(n) }
     for (let s = 0; s < 2; s++) {
         let sum = 0
         for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]

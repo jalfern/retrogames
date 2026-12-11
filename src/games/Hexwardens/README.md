@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — slices 1–4)
+# HEXWARDENS (#6167 — slices 1–5)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -87,17 +87,61 @@ on the exit tile. The doctrine is a strict no-op outside shrine seeds — no
 army or squad fields a cart elsewhere — and the batch confirms it: ambush
 10/20 and ford 2/20 are identical before and after.
 
-Honest gaps: the brain still has no adaptivity to a player's plan and no
-pacing sense (the closed #6237 follow-ups 4–5) — ford stays 2/20 in
+Honest gaps as of rung 4: the brain had no adaptivity to a player's plan
+(fixed by rung 5's blood memory) and no pacing sense (#6237 item 5 —
+measured in rung 5, tuning deferred to rung 6) — ford stays 2/20 in
 self-play because the CPU squad fights to the last man instead of kiting,
-and shrine losses are still frequent (9/20): the screen law deters, it does
-not guarantee. Threat memory is per-side only. A human player still plays
+and shrine losses were still frequent: the screen law deters, it does not
+guarantee. Threat memory is per-side only. A human player still plays
 side 0 by hand; the doctrine only drives the attract loop and the harness.
+
+### Rung 5 — blood memory (#6237 item 4)
+
+The brain now remembers where its own dead fell. `gs.blood[side]` is a
+Map (tileKey → death count), stamped by `markBlood` at all four death
+points (attack kill and counter-kill, in both `attack` and `cpuStrike`) —
+and `markBlood` only writes ground the dying side could see, so blood is
+fog-honest. A tile whose neighborhood (self + its 6 neighbors) holds
+`BLOOD_N` (2) or more deaths becomes a blood zone (`bloodZones`,
+exported), and the step law shuns zones by `-BLOOD_W * urgency`
+(`BLOOD_W` 12; the urgency fade is the same one threat uses, so the
+endgame still resolves). Strike, retreat and perch are untouched — blood
+shapes only where units walk. Blood rides `stateHash` (Map iteration is
+insertion order, deterministic).
+
+Design note (#237): #6237's literal example is backwards — it has the
+winning side shun ground where the *losing* side bled. The coherent law
+is what shipped: the side that bled avoids the ground that ate it. In a
+human game the CPU's blood is written by the player's ambushes; in
+attract and self-play it is written by real combat.
+
+Measured: the shrine pin batch (seeds 2000–2059, `seed % 3 === 2`, 20
+games) goes 11/20 → 9/20 — noise, not regression (0.7σ); the `wins >= 7`
+floor holds. The wide shrine batch (seeds 2000–2199, 67 games) goes
+29/67 → 26/67 with zero stalls. All-mission self-play (seeds 1000–1099):
+21 wins / 79 losses / 0 stalls vs the 22/78/0 baseline. `BLOOD_W = 8`
+measured behaviorally identical (shrine 26/67, same self-play); 12 kept
+for the larger pin margins.
+
+Pacing baseline for rung 6 (#6237 item 5 — measured only, tuning
+deferred): a 480-game sweep (three batches, 60/120/300 seeds) with zero
+stalls anywhere. Missions resolve fast — median 4–6 turns per mission in
+every batch. Combat is a grind to the last man: the losing side ends at
+0.1–1.8 average survivors (mission-dependent) while the winner keeps
+2.0–3.7, and ford is the cruelest (14% wins; squad survivors 0.2 vs
+marauders 2.2 — the squad fights to the death instead of kiting). That
+lopsidedness is the pacing work for rung 6.
+
+Honest gaps: blood is *spatial* memory of one's own dead — the brain
+still cannot read a bait, a feign or a flank being set up, and threat
+memory stays per-side. Pacing (#6237 item 5) is measured above but not
+yet tuned. A human still plays side 0 by hand; blood only drives the
+attract loop and the harness.
 
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 91 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 103 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -109,12 +153,21 @@ side 0 by hand; the doctrine only drives the attract loop and the harness.
   conformance, bodyguard intercept, general retreat, **freight doctrine**
   (goal stamping + haul A/B, freight-intruder strike A/B, screen move
   target, `screensFreight` lane geometry pinned directly, shrine
-  winnability 11/20 floored at 7), self-play termination
+  winnability floored at 7 — 9/20 measured with blood), **blood memory**
+  (record stamped at all four death points — player kill, counter-kill,
+  CPU kill, fresh maps empty; zone geometry — a flanking pair stains
+  exactly the tile between, a lone death stains nothing, a double death
+  stains tile + ring, the two sides' maps never mix; A/B — on stained
+  ground the lancer steps aside where clean ground closes the distance;
+  the aversion fades near the clock so the endgame resolves; blood rides
+  the state hash), self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
   fails 1, goal-stamp disabled fails 2 (stamping + winnability collapses
   to 2/20 — the haul A/B stays green because its scenes carry `goal` by
-  hand, isolating the brain law from the data layer).
+  hand, isolating the brain law from the data layer), `markBlood`→no-op
+  fails the 3 record pins, `BLOOD_N` 2→1 fails 2 (+1 loud skip),
+  `BLOOD_W` 12→0 fails the stained A/B.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
