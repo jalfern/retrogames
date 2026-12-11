@@ -86,6 +86,10 @@ export function drawDungeon(ctx, st, t) {
     // joints land as single 2px lines instead of the multi-column zigzag the
     // wrapped u-coordinate produced (#5513 round 1).
     const prevWB = new Int32Array(64).fill(-1)
+    // #6400: u of the previous column — the corner seam is drawn on the ONE
+    // column where u crosses the block edge, not on every column of the
+    // u<0.08/u>0.92 band (a band is ~20 columns on a square face: the hatch).
+    let prevU = 0
     const capH = 2
     const range = 8
     const rayOX = st.x + 0.5, rayOY = st.y + 0.5
@@ -144,8 +148,15 @@ export function drawDungeon(ctx, st, t) {
         // every screen column is its own cell, so the steps stacked into
         // chevrons. Uniform courses converge smoothly at every angle — the
         // per-brick tint and vertical joints below carry the brick read.
-        const courses = Math.max(3, Math.round((hI - capH - 3) / 26))
-        const courseStep = (hI - capH - 3) / (courses + 1)
+        // #6400: the course FACTOR stays fractional so course rows move smoothly
+        // with distance; the old per-column Math.round stepped the whole row
+        // stack by ~step/(courses+1) whenever hI crossed a 26px threshold, and
+        // on a grazing face (hI varies per column) every step became a dark
+        // vertical smear bar — the stair-step zigzag ribbon. floor() only caps
+        // how many rows we draw; row positions never depend on it.
+        const coursesF = (hI - capH - 3) / 26
+        const courses = Math.max(3, Math.floor(coursesF))
+        const courseStep = (hI - capH - 3) / (Math.max(coursesF, 3) + 1)
         if (courseStep >= 3) {
             // coursed masonry (#4695): the column wears mortar-dark and flat brick
             // flats lie on top. The original drew flat-coloured bricks in courses,
@@ -207,11 +218,13 @@ export function drawDungeon(ctx, st, t) {
         ctx.fillStyle = shade(base, lit * 0.55)
         ctx.fillRect(x, top + hI - 3, w, 3)
         // block-corner seam: only where two different blocks meet AND the face
-        // nearly squares the view (see facing test above)
-        if (brickWear && (u < 0.08 || u > 0.92)) {
+        // nearly squares the view (see facing test above). #6400: drawn on the
+        // crossing column alone — per-band columns read as a hatch strip.
+        if (brickWear && ((u < 0.08 && prevU >= 0.08) || (u > 0.92 && prevU <= 0.92))) {
             ctx.fillStyle = shade(pal.wall, lit * 0.62)
             ctx.fillRect(x, top + 2, 1, lineH - 5)
         }
+        prevU = u
     }
 
     // #5263 pass 2: mortar course joints over every masonry column, drawn last
