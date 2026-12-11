@@ -333,8 +333,9 @@ export function buildSeaMesh(sea) {
             uSky: { value: new THREE.Color(PALETTE.skyHorizon) },
             uMoon: { value: new THREE.Color(PALETTE.moon) },
             uMoonDir: { value: MOON_DIR.clone() },
-            uFoamLo: { value: 1.2 },
-            uFoamHi: { value: 2.4 },
+            uFoamLo: { value: 0.55 },
+            uFoamHi: { value: 0.9 },
+            uAmpMax: { value: 1 },
         },
     ])
 
@@ -351,7 +352,6 @@ export function buildSeaMesh(sea) {
             uniform float uPh[${SEA_COMPS}];
             varying vec3 vWorld;
             varying vec3 vNormal;
-            varying float vCrest;
             #include <fog_pars_vertex>
             ${SEA_GLSL}
             void main() {
@@ -362,7 +362,6 @@ export function buildSeaMesh(sea) {
                 float hz = seaHeight(wp.xz + vec2(0.0, e), uTime, uStorm);
                 wp.y += h;
                 vNormal = normalize(vec3(-(hx - h) / e, 1.0, -(hz - h) / e));
-                vCrest = h;
                 vWorld = wp.xyz;
                 vec4 mvPosition = viewMatrix * wp;
                 gl_Position = projectionMatrix * mvPosition;
@@ -378,27 +377,56 @@ export function buildSeaMesh(sea) {
             uniform vec3 uMoonDir;
             uniform float uFoamLo;
             uniform float uFoamHi;
+            uniform float uAmpMax;
             varying vec3 vWorld;
             varying vec3 vNormal;
-            varying float vCrest;
             #include <fog_pars_fragment>
+            uniform float uTime;
+            uniform float uStorm;
+            uniform vec2 uDir[${SEA_COMPS}];
+            uniform float uAmp[${SEA_COMPS}];
+            uniform float uLen[${SEA_COMPS}];
+            uniform float uSpd[${SEA_COMPS}];
+            uniform float uPh[${SEA_COMPS}];
+            ${SEA_GLSL}
             float hash21(vec2 p) {
                 p = fract(p * vec2(123.34, 456.21));
                 p += dot(p, p + 45.32);
                 return fract(p.x * p.y);
             }
+            // smooth value noise — a per-cell hash turned the foam mask into a
+            // checkerboard quilt (#6166 art pass).
+            float vnoise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float a = hash21(i);
+                float b = hash21(i + vec2(1.0, 0.0));
+                float c = hash21(i + vec2(0.0, 1.0));
+                float d = hash21(i + vec2(1.0, 1.0));
+                return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+            }
             void main() {
                 vec3 n = normalize(vNormal);
                 vec3 v = normalize(cameraPosition - vWorld);
+                // the crest re-evaluated PER FRAGMENT: the vertex-interpolated
+                // one quantised the foam mask onto the 10 m mesh triangles and
+                // the storm sea read as a blocky quilt (#6166 art pass).
+                float fh = seaHeight(vWorld.xz, uTime, uStorm);
+                // normalised by the storm's current amplitude: foam rides the
+                // crest tops at every rung of the ladder instead of clipping
+                // half the sea at the top rung.
+                float cn = fh / max(0.001, uAmpMax);
                 float diff = max(dot(n, uMoonDir), 0.0);
-                vec3 base = mix(uDeep, uShallow, clamp(vCrest * 0.22 + 0.38, 0.0, 1.0));
-                vec3 col = base * (0.32 + 0.68 * diff);
+                vec3 base = mix(uDeep, uShallow, clamp(cn * 0.5 + 0.5, 0.0, 1.0));
+                vec3 col = base * (0.44 + 0.56 * diff);
                 vec3 hf = normalize(uMoonDir + v);
-                col += uMoon * pow(max(dot(n, hf), 0.0), 90.0) * 0.9;
+                col += uMoon * pow(max(dot(n, hf), 0.0), 45.0) * 0.9;
                 float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
                 col = mix(col, uSky, fr * 0.5);
-                float nz = hash21(floor(vWorld.xz * 0.35));
-                float foam = smoothstep(uFoamLo, uFoamHi, vCrest + (nz - 0.5) * 0.55);
+                float nz = vnoise(vWorld.xz * 0.8);
+                float foam = smoothstep(uFoamLo, uFoamHi, cn + (nz - 0.5) * 0.6)
+                           * (0.35 + 0.65 * uStorm);
                 col = mix(col, uFoam, foam * 0.85);
                 gl_FragColor = vec4(col, 1.0);
                 #include <fog_fragment>

@@ -23,7 +23,7 @@ import {
     seedFromQuery, contractHoldsLoop, recordLiveTick, isRecording,
 } from '../../utils/gameContract'
 import { currentPad, press, release, clearHeld } from '../../utils/onePad'
-import { seaHeight } from './sea.js'
+import { seaHeight, stormAmp } from './sea.js'
 import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
@@ -292,6 +292,11 @@ export default function SkyhookSalvageGame() {
             sea.mesh.position.z = Math.round(s.z / 10) * 10
             sea.uniforms.uTime.value = t
             sea.uniforms.uStorm.value = gs.storm
+            // foam normalisation: the crest envelope this storm can raise
+            // (stormAmp × Σ component amps), so cn ∈ [-1, 1] at every rung
+            let ampSum = 0
+            for (const c of gs.sea.comps) ampSum += c.amp
+            sea.uniforms.uAmpMax.value = stormAmp(gs.storm) * ampSum
 
             // sky rides the camera
             sky.mesh.position.copy(camera.position)
