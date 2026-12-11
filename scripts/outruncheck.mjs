@@ -300,9 +300,9 @@ if (process.argv.includes('--mutate')) {
     expectRed('flat tarmac bands go red (the #6296 contrast law bites)', () => {
         const keep = SCENES[1].road
         SCENES[1].road = ['#83735a', '#9d8c70']   // the pre-pass near-flat pair
-        const red = SCENES.some((s) => bandDelta(s.road[0], s.road[1]) < 30)
+        const holds = SCENES.every((s) => bandDelta(s.road[0], s.road[1]) >= 30)
         SCENES[1].road = keep
-        return red                              // normally the law holds; a flat pair must turn it red
+        return holds                            // normally the law holds; a flat pair breaks it → mutant dies
     })
 }
 
