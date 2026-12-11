@@ -171,7 +171,11 @@ console.log('SKYHOOK SALVAGE — skyhookcheck')
     tickSim(cl, {})
     ok('rule: clearing the area advances it', cl.area === area0 + 1)
     ok('rule: clearing pays AREA_PAY × the new area', cl.score >= score1 + AREA_PAY * cl.area, `+${cl.score - score1}`)
-    ok('rule: the weather turns on a clear', cl.storm > storm0, `storm ${storm0.toFixed(3)}→${cl.storm.toFixed(3)}`)
+    // The passive ramp adds only STORM_RAMP/60 ≈ 0.00006 per tick, so a clear
+    // must move the storm by ~AREA_STORM_STEP — the ramp's crumb cannot fake it
+    // (this is exactly what --mutate=storm zeroes: the clear's step alone).
+    ok('rule: the weather turns on a clear', cl.storm - storm0 >= AREA_STORM_STEP * 0.9,
+        `storm ${storm0.toFixed(3)}→${cl.storm.toFixed(3)} (Δ≥${(AREA_STORM_STEP * 0.9).toFixed(3)})`)
     ok('rule: a clear seeds a fresh, larger field', cl.wrecks.length >= n0 && cl.wrecks.every((w) => !w.surveyed))
 }
 
