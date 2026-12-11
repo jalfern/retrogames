@@ -664,7 +664,9 @@ main() {
                 ACTIONS+=("slot-alive:$m5s"); continue
             fi
             m5last=$(cat "$LOG_DIR/m5kick-$m5s.last" 2>/dev/null || echo 0)
-            (( $(date +%s) - ${m5last:-0} < 1800 )) && continue
+            # 5 min: only guards a session still starting. pgrep, lane_driven and
+            # slot_live above already cover a live one (30 min idled the M5 ~40%, 2026-12-11).
+            (( $(date +%s) - ${m5last:-0} < 300 )) && continue
             [[ "$DRY" != 1 ]] && print -r -- "$(date +%s)" > "$LOG_DIR/m5kick-$m5s.last"
             act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
             ACTIONS+=("kicked:$m5s"); log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"
