@@ -12591,3 +12591,60 @@ door), so a fresh stamp shows on the next slate frame, never mid-blit. And
 the retirement leaves slice 172's polish strips as the park's only unlit
 alpha mesh — a future slice may light them the same way the concrete got
 lit; today they ride the old recipe.
+
+## Slice 200 — THE STEEL WEARS THE SKY (#3941)
+
+Slice 172's polish strips were the park's last UNLIT alpha mesh: a flat white
+vertex-alpha sticker over the ridden steel, while the concrete (197), the
+water (198) and the rail steel itself all rode slice 196's sky IBL. Slice 199
+retired the concrete's unlit overlay and named this gap in its own honest
+gaps; slice 200 lights the strips the same way. The strip is now a lit MIRROR
+— `MeshStandardMaterial` at the law module's own finish constants, riding the
+sky the same way the water does — so a ground rail reflects the dusk sky
+instead of carrying a flat white sticker. The rail cylinders stay
+byte-identical; the strip only exists where this run has ground it (alpha 0 =
+invisible steel). Presentation only: zero sim bytes, RUN_V stays 12, sim.js
+never hears the word "radial".
+
+**The law (`polish.js`).** `POLISH_ROUGHNESS = 0.12` / `POLISH_METALNESS =
+0.95` export once each — a mirror over the rail's brushed 0.32 / 0.85, strictly
+smoother and brighter, so the polish reads as polished STEEL and not as a
+lighter paint. `polishRadial(rail, phi)` is the strip's outward unit radial,
+extracted verbatim from slice 172's inline arc frame (world-up projected
+perpendicular to the rail axis, q = a × p, radial = cos·p + sin·q) — the SLOPED
+rails keep their polish on the side the board actually rides, byte-for-byte.
+The alpha laws (stamps, composite, cap, grain) are untouched: this slice lights
+the steel, it does not re-price the shine.
+
+**The art (`art.js`).** `buildPolishLayers` ships the lit recipe: one
+`MeshStandardMaterial` at the imported constants (the transparent, no-depth-
+write, polygon-offset, DoubleSide recipe of the retired slice-170 overlay is
+KEPT — the strip must still hug the steel without z-fighting), and the
+geometry now sets its **normal** attribute. `polishRadial` is read TWICE: the
+position offset rides `rad·rd` and the normal rides `rd` — one helper, two
+readers, so the mirror's shading can never diverge from the geometry it
+floats on. The unlit `MeshBasicMaterial` recipe is gone from art.js for good
+(the slice-170 blit-law pin counts it at ZERO now).
+
+**The proof.** grindcheck's slice-200 block: the normals law — `polishRadial`
+answers a unit vector perpendicular to the rail axis on EVERY `RAILS` entry,
+rotating uniformly around it (`r(φ)·r(0) = cos φ`), so the strip's shaded
+normal IS the direction it floats from the steel; the finish law — the mirror
+constants sit strictly below the rail's 0.32 roughness and above its 0.85
+metalness, with the `railMat` reference string pinned beside them; the
+lit-by-construction pins — one material recipe, one normal attribute, one
+helper read twice. Mutants: `polishunlit` (revert the material), `polishnorm`
+(drop the normals), `polishflat` (flatten the radial to world-up — the
+rotation law dies on every sloped rail). Driven for real: teleport onto the
+plaza rail, ollie, latch, grind — the strip paints — then slice 196's `skyenv`
+A/B over the `bandProbe` box: mean luma 139.6 sky-on vs 110.3 sky-off
+(Δ 29.3). An unlit `MeshBasicMaterial` answers ZERO to that knob; the strip's
+pixels now ride the sky. Zero page errors.
+
+**Honest gaps left.** One grind pass is alpha 0.2 — the mirror read at full
+polish needs the ~5-pass window the alpha law already prices; this slice
+lights the steel, the shine is still earned. The A/B delta is measured on one
+ring's 10×7 px box at one seat: the law proves the material family, the pixels
+prove it responds, but a per-rail pixel sweep is not written. And the strip's
+alpha channel still blits through `refresh` on the slate door — a fresh stamp
+shows on the next slate frame, as before.
