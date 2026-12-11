@@ -21985,12 +21985,17 @@ const WORDS62 = {
     // finish law — the strip is a MIRROR over the rail's brushed steel: the
     // constants ride polish.js (single source, imported by art.js), and they
     // are strictly smoother and brighter than the railMat numbers they sit on.
-    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s 0.32 roughness and above its 0.85 metalness (the railMat reference string is pinned in art.js), and the strip material rides the CONSTANTS, never re-declared literals',
+    // #3941 slice 201 WEATHERED the rail (0x6e767f / 0.5 / 0.6) so the earned
+    // mirror reads against it — a mirror over bright metal read the same under
+    // sky IBL (the strip's whole pixel contribution was 0.44/255). The relation
+    // this pin argues (mirror strictly smoother + brighter than the rail it sits
+    // on) is unchanged and now reads against the weathered numbers.
+    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s roughness and above its metalness (the railMat reference string is pinned in art.js — weathered by slice 201 to 0x6e767f / 0.5 / 0.6 so the earned mirror has contrast; the mirror still strictly outranks it), and the strip material rides the CONSTANTS, never re-declared literals',
         P200R.POLISH_ROUGHNESS === 0.12
         && P200R.POLISH_METALNESS === 0.95
-        && P200R.POLISH_ROUGHNESS < 0.32
-        && P200R.POLISH_METALNESS > 0.85
-        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })') === 1
+        && P200R.POLISH_ROUGHNESS < 0.5
+        && P200R.POLISH_METALNESS > 0.6
+        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })') === 1
         && n200(artRaw200, 'roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS') === 1)
 
     // lit-by-construction — one mesh recipe, one normal attribute, one helper

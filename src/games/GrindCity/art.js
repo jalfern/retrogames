@@ -628,8 +628,13 @@ export function buildPark(scene) {
     }
     scene.add(mesh)
 
-    // rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })
+    // rails — #3941 slice 201 — WEATHERED STEEL, not bright steel: the polish
+    // strip is a mirror (metalness 0.95, roughness 0.12) over the rail, and a
+    // mirror over bright metal reads the SAME under sky IBL — the earned shine
+    // was invisible (measured: the strip's whole pixel contribution was 0.44/255
+    // at the chase seat). A darker, rougher, oxidized rail gives the mirror
+    // something to read against: the ridden line is the bright one.
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })
     const capMat = new THREE.MeshStandardMaterial({ color: 0xf2b13c, roughness: 0.5, metalness: 0.4 })
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)
