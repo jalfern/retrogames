@@ -353,6 +353,10 @@ const TidalRushGame = () => {
             airLand: () => { audioController.playSweep(1500, 320, 0.24, 'sine', 0.09); audioController.playNoise(0.14, 0.06) },
             // #3281: a deep inverted slam gets its own tail — a low, heavy trough
             landInverted: () => { audioController.playSweep(330, 88, 0.32, 'sawtooth', 0.11); audioController.playNoise(0.30, 0.15) },
+            // slice 6 — THE EXIT: the drive-out has a voice. A clean exit
+            // chirps up (pitch + gain ride the quality); a bail lands dull.
+            exitClean: (q) => { const f = 420 + q * 320; audioController.playSweep(f, f * 2.1, 0.18, 'triangle', 0.055 + q * 0.05) },
+            exitScrub: () => audioController.playSweep(170, 58, 0.3, 'sine', 0.11),
             bell: () => { audioController.playTone(1568, 0.5, 'sine', 0.05); audioController.playTone(2349, 0.3, 'sine', 0.016, 0.02) },
             thunder: () => { audioController.playNoise(0.5, 0.12); audioController.playSweep(70, 38, 0.8, 'sawtooth', 0.1) },
             finish: (win) => {
@@ -720,6 +724,23 @@ const TidalRushGame = () => {
                         if (playing && c.id === mySeat()) sfx.landInverted()
                     } else {
                         skiJolt[c.id] = 1
+                        // slice 6 — THE EXIT: a clean drive-out lifts a rooster
+                        // off the bow — wide sheet plus a narrow plume, scaled
+                        // by how straight the hull left the crest. A bail sprays
+                        // only the plain sheet above: the reward half is visible.
+                        const q = c.exitQ
+                        if (q > 0.7 && c.speed > 5) {
+                            const s = Math.min(1, (q - 0.7) / 0.3)
+                            const bowX = c.x + Math.sin(c.heading) * 2.0
+                            const bowZ = c.z + Math.cos(c.heading) * 2.0
+                            spraySpawn(spray, bowX, c.y + 0.3, bowZ, Math.round(8 + 16 * s), 1.5, 6.0 + 3.0 * s, false, 0.6 + 0.3 * s)
+                            spraySpawn(spray, bowX, c.y + 0.22, bowZ, Math.round(4 + 8 * s), 0.5, 7.5 + 2.5 * s, false, 0.9)
+                        }
+                        // the seat hears its own exit; kisses keep their own voice
+                        if (playing && c.id === mySeat()) {
+                            if (q > 0.7 && c.absorb > 0.18) sfx.exitClean(q)
+                            else if (q <= 0.7 && c.absorb > 0.35) sfx.exitScrub()
+                        }
                     }
                 }
                 if (!c.airborne && Math.abs(c.steer) > 0.55 && c.speed > 8 && gs.tick % 2 === 0) {
