@@ -372,7 +372,16 @@ function stepPlant(gs) {
         gs.log.push({ b: p.batch, c: coarse, f: fines, s: spillC + spillF })
         gs.fx.push({ k: 'batchEnd', c: coarse, f: fines, tick: gs.tick })
         radio(gs, 'SCREEN', coarse > fines ? 'COARSE OUT' : fines > coarse ? 'FINES OUT' : 'HALF AND HALF')
-        if (spillC + spillF > 0) { gs.fx.push({ k: 'spill', n: spillC + spillF, tick: gs.tick }); radio(gs, 'SCREEN', 'BAYS OVERFLOWING!') }
+        if (spillC + spillF > 0) {
+            // #6349: the yard charges for waste — the README's "-$ at spill" rule
+            // finally exists. Grade rates (RATE, no new magic number), floored at 0
+            // exactly like the lapse rule; the radio names the charge the way
+            // "... LAPSED -20C" names its own.
+            const cost = spillC * RATE.coarse + spillF * RATE.fines
+            gs.score = Math.max(0, gs.score - cost)
+            gs.fx.push({ k: 'spill', n: spillC + spillF, cost, tick: gs.tick })
+            radio(gs, 'SCREEN', `BAYS OVERFLOWING! -${cost}C`)
+        }
         p.batch = 0
         p.batchWet = 0
     }
@@ -871,6 +880,13 @@ function operatorPlan(gs) {
     else if (nf > nc) want = 'narrow'
     else want = 'medium'
     if (p.gate !== want) return { act: 'r' }
+    // #6349 measured and rejected: HOLDING a spill-bound batch instead of
+    // running it and paying the charge trades one lost seed for a worse one.
+    // A loaded truck waiting at the dock on a missing order freezes the bay
+    // drain; the held plant then starves the yard and seed 10 collapses to
+    // 248C (a reroute variant was worse still — the wrong grade clogs a bay).
+    // Running and paying is the honest rule: the yard charges for waste, and
+    // the CPU crew is not exempt (measured: seed 4 pays below quota).
     return { act: 'a' }
 }
 

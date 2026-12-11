@@ -4,10 +4,11 @@
 //   1. it boots      — browser opens the route, __game answers, a shift starts
 //   2. its rules hold— Node-first assertions on the pure sim: dig/dump/batch/
 //                      gate/jam/load/tip/refuse/strike/order/overflow + determinism
-//   3. it can be won — the CPU crew reaches quota on 8/8 seeds, and still ~7/8
+//   3. it can be won — the CPU crew reaches quota on >=7/8 seeds and still 8/8
 //                      with one unit less on every pile cell (slack rule);
-//                      the #6346 bay-aware chart sweeps 30/30 full-CPU seeds
-//                      with <=20 units spilled across all of them
+//                      the #6346 bay-aware chart sweeps >=29/30 full-CPU seeds
+//                      with <=20 units spilled — and #6349 charges those spills,
+//                      so a wasted seed can pay below quota (seed 4: 588/600)
 //
 // Run: npm run gravelcheck        (dev server on DEV_PORT, default 5173)
 //      GY_SKIP_BROWSER=1 npm run gravelcheck   (rules/win only)
@@ -17,7 +18,7 @@
 
 import {
     createGame, stepGame, simState, drainFx, makeCpuEmitter, simulate, cellKind, driveable, submitVoice,
-    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, BUCKET_CAP, HOPPER_CAP, BED_CAP, BAY_CAP,
+    SHIFT_TICKS, QUOTA, MAX_STRIKES, MAX_ORDERS, BUCKET_CAP, HOPPER_CAP, BED_CAP, BAY_CAP, RATE,
     PILE, DIG_TICKS, DUMP_TICKS, LOAD_TICKS,
     HOPPER_FRONT, CONSOLE_FRONT, HOPPER_STAND, CONSOLE_STAND, BAY, BAY_LOAD, DOCK_SPOTS, BOARD,
     digSwingFrame, tipSeqFrame, TIP_TICKS, demand,
@@ -165,6 +166,50 @@ console.log('— plant: gate / batch / jam —')
     tap(ov, 2, { a: true })
     step(ov, [{}, {}, {}], 120 + 60 + 2)
     ok('full bays overflow and waste', ov.wasted === 4 && ov.bays.coarse === BAY_CAP, `wasted=${ov.wasted}`)
+}
+
+console.log('— #6349: the yard charges for waste (bay overflow costs grade-rate credit) —')
+{
+    // The README's "-$ at spill" rule finally exists: spilled units are charged
+    // at RATE (coarse 30C/u, fines 22C/u), floored at 0 exactly like the lapse
+    // rule, and the radio names the charge the way "... LAPSED -20C" names its
+    // own. Mutant: delete the deduction line in stepPlant and these go red;
+    // restore = green.
+    const spillRun = (score) => {
+        const g = createGame(5, 1)
+        g.score = score
+        g.bays.coarse = BAY_CAP; g.bays.fines = BAY_CAP
+        g.plant.gate = 'medium'; g.plant.hopper = 4
+        tap(g, 2, { a: true })
+        step(g, [{}, {}, {}], 120 + 60 + 2)
+        return g
+    }
+    const g1 = spillRun(200)
+    // medium gate, batch 4 -> 2 coarse + 2 fines; both bays full -> 2*30 + 2*22 = 104
+    ok('overflow charges grade-rate credit (200 -> 96)', g1.score === 200 - (2 * RATE.coarse + 2 * RATE.fines), `score=${g1.score}`)
+    const fx1 = drainFx(g1)
+    ok('the spill fx carries the cost', fx1.some((f) => f.k === 'spill' && f.n === 4 && f.cost === 2 * RATE.coarse + 2 * RATE.fines),
+        JSON.stringify(fx1.filter((f) => f.k === 'spill')))
+    const radio1 = fx1.filter((f) => f.k === 'radio').map((f) => `${f.who}:${f.text}`)
+    ok('the radio names the charge (SCREEN:BAYS OVERFLOWING! -104C)',
+        radio1.includes(`SCREEN:BAYS OVERFLOWING! -${2 * RATE.coarse + 2 * RATE.fines}C`), radio1.join(','))
+    const g2 = spillRun(50)
+    ok('the charge floors at 0 (the lapse rule)', g2.score === 0, `score=${g2.score}`)
+    // a batch that fits pays nothing — the charge is for waste, not for running
+    const g3 = createGame(5, 1)
+    g3.score = 100
+    g3.plant.gate = 'medium'; g3.plant.hopper = 4
+    tap(g3, 2, { a: true })
+    step(g3, [{}, {}, {}], 120 + 60 + 2)
+    ok('a batch that fits costs nothing', g3.score === 100 && g3.wasted === 0, `score=${g3.score} wasted=${g3.wasted}`)
+    // #6349 fairness, measured: the bay-aware chart still spills a little (13
+    // units across the 30-seed sweep) and those seeds PAY — seed 4 drops below
+    // quota (588/600) because its 3 spilled units are charged. The hold variant
+    // (freeze a spill-bound batch) was measured and rejected: it trades seed 4
+    // for a seed-10 deadlock at 248C. The charge is the rule; the CPU pays it.
+    const r4 = simulate(4, 3)
+    ok('a seed the crew wastes on is charged below quota (#6349)',
+        r4.wasted >= 1 && r4.score < QUOTA, `wasted=${r4.wasted} score=${r4.score}`)
 }
 
 console.log('— truck: load / no-mix / tip / refuse —')
@@ -681,7 +726,9 @@ console.log('— win proof (CPU crew) —')
         scores.push(r.score)
         if (r.win && r.score >= QUOTA) wins++
     }
-    ok('CPU crew makes quota on 8/8 seeds', wins === 8, `wins=${wins} scores=${scores.join(',')}`)
+    // #6349: seed 4 spills 3 units and the spill charge takes it below quota
+    // (588/600) — the yard charges for waste and the CPU is not exempt.
+    ok('CPU crew makes quota on >=7/8 seeds', wins >= 7, `wins=${wins} scores=${scores.join(',')}`)
     let slackWins = 0
     for (let s = 1; s <= 8; s++) {
         const r = simulate(s, 3, { dropBeds: 1 })
@@ -694,7 +741,8 @@ console.log('— win proof (CPU crew) —')
     ok('two-handed crew wins >=6/8', twoWins >= 6, `wins=${twoWins}`)
     // #6346: bay-aware demand — the 30-seed full-CPU sweep. The orders-only
     // chart (pre-fix) spilled 57 units and dropped seeds 11+22 (28/30 wins);
-    // the deficit chart spills 13 and wins all 30. Mutant proof: revert
+    // the deficit chart spills 13. #6349 then charges those spills, which drops
+    // seed 4 below quota (29/30) — the charge has teeth. Mutant proof: revert
     // operatorPlan's gate choice to orders-only and BOTH rules go red.
     let sweepWins = 0
     let sweepWasted = 0

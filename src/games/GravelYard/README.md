@@ -41,8 +41,10 @@ cols 0/15
   a cell that would wall one in (#1306: seed-5 entombment froze the CPU digger).
 - **Refusals**: tipping a grade no open order wants is REFUSED — a strike, and
   three strikes ruin the shift. The load stays in the bed. Mixed loads are
-  refused at the bay instead (no mixing). Bay overflow (-$ at spill) and
-  lapsed orders (-20C) cost credit but not strikes.
+  refused at the bay instead (no mixing). Bay overflow charges the spilled
+  units at grade rates — coarse 30C/u, fines 22C/u, floored at 0 like lapse
+  (#6349: the rule below was law before it was code) — and lapsed orders cost
+  20C. Credit only, never strikes.
 - **The yard speaks (#6323)**: every silent deny in the work chain now radios
   its blocker in the yard's own words — the same vocabulary `submitVoice`
   already refuses a shouted command with. The plant seat says JAM FIRST — JOG
@@ -103,17 +105,22 @@ A third LOCAL seat is refused by law: a third keyboard would crowd the pad
 the third seat goes human over the room wire instead (#1705).
 
 Known CPU reference results (engine seeds): the full CPU crew makes quota on
-**8/8 seeds** (678-1018C vs 600); with one unit less on EVERY pile cell
-(slack rule) it still wins **8/8**; a two-handed crew (digger by pad, rest
-CPU) wins 8/8; the #6346 bay-aware chart (gate on per-grade deficit — open
-orders minus bay stock — not raw orders) sweeps **30/30** full-CPU seeds
-with **13** units spilled across all of them; the orders-only chart it
-replaced spilled 57 and lost seeds 11+22. `simulate(seed, players)` in the
-engine is the reference driver.
+Known CPU reference results (engine seeds): the full CPU crew makes quota on
+**7/8 seeds** (764-1018C vs 600) — seed 4 spills 3 units and the #6349 charge
+takes it below quota (588C): the yard charges for waste and the CPU is not
+exempt. With one unit less on EVERY pile cell (slack rule) it still wins
+**8/8**; a two-handed crew (digger by pad, rest CPU) wins 7/8. The #6346
+bay-aware chart (gate on per-grade deficit — open orders minus bay stock — not
+raw orders) sweeps **29/30** full-CPU seeds with **13** units spilled across
+all of them; the orders-only chart it replaced spilled 57 and lost seeds 11+22.
+A hold-instead-of-run variant of the chart was measured and rejected (#6349):
+a loaded truck waiting at the dock on a missing order freezes the bay drain,
+the held plant starves the yard, and seed 10 collapses to 248C. `simulate(seed,
+players)` in the engine is the reference driver.
 
 ## Harness
 
-- `npm run gravelcheck` — 161 engine assertions (layout, determinism, dig/dump/
+- `npm run gravelcheck` — 167 engine assertions (layout, determinism, dig/dump/
   batch/gate/jam/load/tip/refuse/strike/orders/overflow, the #1759 pin law:
   board cycle none->o1->o2->none, face-and-position guards, pinned-first tip
   with the older order kept open, oldest-verbatim with no pin, grade-law
@@ -121,8 +128,11 @@ engine is the reference driver.
   full-CPU never pins, CPU load prefers the pinned grade, and src pins on the
   deciding lines per #1744), the #6323 deny-callout law (every work-chain
   refusal names its blocker, misfires leave the sim untouched, full-CPU stays
-  silent) plus win + slack, the #6346 bay-aware 30-seed sweep (wins >=29/30,
-  spilled <=20) and the #1306 juice contract: drone
+  silent), the #6349 charge-for-waste law (a spill costs exact grade-rate
+  credit, floors at 0, the radio names the charge, a fitting batch costs
+  nothing, a seed the crew wastes on pays below quota), the #6346 bay-aware
+  30-seed sweep (wins >=29/30, spilled <=20), plus win + slack and the #1306
+  juice contract: drone
   cadence, radio voice IDs, orderDone cents) plus
   the #1672 twin-box and #1705 three-box lockstep proofs (seat law, roster
   rows, pad loss, per-peer hash referee, replay determinism, source pins) and
@@ -144,7 +154,10 @@ engine is the reference driver.
   younger order", "pin retires with its filled order", and the tip src pin;
   restore = green 96/96 (Node half). #6323 mutant (2026-12-11): delete the
   NO JAM radio line in `jog()` and "jog with no jam: denied and taught" goes
-  red; restore = green 159/159 (Node half).
+  red; restore = green 159/159 (Node half). #6349 mutant (2026-12-11): delete
+  the deduction line in `stepPlant` and exactly three go red — "overflow charges
+  grade-rate credit", "the charge floors at 0" and "a seed the crew wastes on is
+  charged below quota"; restore = green 167/167 (Node half).
 - `npm run contractcheck` includes `gravel-yard` (`scripts/lib/contractGames.mjs`).
 - DEV hooks: `window.__gyTest` ({state, screen, start, press, release, hash}).
   `window.__game` per the standard contract; `sources()` reports live seat kinds
