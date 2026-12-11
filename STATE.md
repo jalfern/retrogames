@@ -1,4 +1,5 @@
-# STATE — FORGE slot a — 2026-12-11 (GRIND CITY slice 202 THE WATER REMEMBERS THE PASS shipped; #3941 chain continues)
+# STATE — FORGE slot a — 2026-12-11 (GRIND CITY slices 202+203 shipped — the water
+remembers the pass, the sticker wears the sky; #3941 chain continues)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (game merged this session, precedent
@@ -29,7 +30,16 @@ history; slot b's open threads are folded below.
 3. **Prod-verified:** live chunk `GrindCity-BXbcxnOK.js` (238,982 bytes) carries
    `rippleCrest` / `rippleSwellY` / `rippleSwell` (hashes rotate every merge — the
    markers are the claim). Live: https://jalfern.com/retrogames/grind-city.
-   **#3941 stays OPEN** — the chain continues; next is slice 203.
+   **#3941 stays OPEN** — the chain continues.
+4. **Slice 203 — THE STICKER WEARS THE SKY — also shipped this session** (PR #6255 →
+   `e1e707d`, second merge after the STATE close-out): the ring highlight's
+   `MeshBasicMaterial` (unlit self-colored sticker) becomes a `MeshStandardMaterial`
+   with the water's own `roughness: 0.14 / metalness: 0.05` — lit by the global sky
+   IBL, no emissive ("never a glow" enforced by the material). Slice 202's law
+   untouched. grindcheck ALL GREEN + two new pins; mutants `stickunlit`/`stickglow`
+   caught (RULES now 619); prod-verified: `roughness:.14,metalness:.05` ×1 → ×2 in
+   the live chunk (`GrindCity-0SydS9v0.js`; baseline `GrindCity-BLlLBD3V.js` checked
+   pre-merge). Slice 204 candidates are on #3941's ship comment.
 
 ## Folded from slot b's close-out (its STATE was this file)
 
@@ -62,13 +72,14 @@ fixes taken without asking).
 
 ## Next session, in order
 
-1. **#3941 slice 203** (design comment first). Slice 202's honest gaps name the
-   candidates: (a) LIGHT THE RING STICKER — the surface below is lit (normals + sky
-   IBL), the annulus is not; "lighting the sticker is a later slice's work"; (b) a
-   per-vertex normal-sheen A/B proof for the 5 cm swell (the leg's proof is probe
-   numbers, not pixels); (c) the trailing trough is LAW-constrained — a negative swell
-   digs through the 0.02 m PUDDLE_LIFT onto the basin floor, so do not reach for it
-   without a floor-safe clamp. (a) is the smallest faithful step.
+1. **#3941 slice 204** (design comment first — candidates are on the slice-203 ship
+   comment): (a) shade the annulus by the crest's SLOPE (the ring is a raised film,
+   not a lens — curvature shading is the next faithful step); (b) the pixel sheen
+   A/B proof (202's gap (b), still unwritten — the leg's proof is probe numbers,
+   not pixels); (c) the ring's `fog: false` vs the basin's fog — a one-key slice if
+   it ever reads as disagreement. The trailing trough remains LAW-constrained — a
+   negative swell digs through the 0.02 m PUDDLE_LIFT onto the basin floor; do not
+   reach for it without a floor-safe clamp.
 2. Slot b's #6168 slice 3 if you own that chain.
 3. The ladder above if unclaimed.
 
@@ -95,7 +106,9 @@ lane files no more.
 
 ## Housekeeping at exit (this close-out)
 
-- This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
+- This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never
+  blocks). A SECOND state PR folds in slice 203, which shipped after the first
+  close-out merged — the handoff must not say 203 is next when it is live.
 - `node scripts/statepark.mjs park a` → slot-scoped parked handoff.
 - Shift report published with `SHIFTREPORT_PUSH=1`.
 - No dev server was started this session (grindswell is advisory and was proven in the
