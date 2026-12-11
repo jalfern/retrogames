@@ -280,6 +280,9 @@ export const MANUAL_CHECKS = [
   // #6171: SNOW VIADUCT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowviaductcheck.
   "scripts/snowviaductcheck.mjs",
+  // #6175: SNOW VIADUCT (Qwen4 model trial) — browser-driven demo gate (needs
+  // the dev server); advisory from the lane: npm run snowviaductqwen4check.
+  "scripts/snowviaductqwen4check.mjs",
   // #5886: CHRISTMAS PRESENTS — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run xmaspresentscheck.
   "scripts/xmaspresentscheck.mjs",
