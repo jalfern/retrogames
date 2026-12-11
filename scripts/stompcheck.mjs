@@ -442,6 +442,60 @@ const flatten = (gs) => {
         gs2.player.x < t2.x || gs2.player.x > t2.x + t2.w, `x=${Math.round(gs2.player.x)} tower=${Math.round(t2.x)}..${Math.round(t2.x + t2.w)}`)
 }
 
+// ------------------------------------------------- panic runs away (#6336) ----
+{
+    // Civilians within earshot (420 px) flee the giant: their own distance never
+    // drops, and the panic run is a literal 55 px/s. The old law had the crowd
+    // sprinting INTO the monster's mouth — the chase was the whole point.
+    const gs = makeGame({ seed: 5 })
+    disarm(gs)
+    const p = gs.player
+    p.x = gs.cityLen / 2; p.y = GROUND; p.vx = 0; p.vy = 0; p.onGround = true
+    for (let i = 0; i < 3; i++) play(gs)   // settle: any building push-out resolves first
+    const px = p.x
+    const mkCiv = (x, wob) => ({ x, y: GROUND, vx: 0, wob, waving: false, corpse: false, eaten: false, color: '#d98a8a', hat: false })
+    gs.civilians.length = 0
+    const right = mkCiv(px + 200, 0), left = mkCiv(px - 200, 3.1)
+    gs.civilians.push(right, left)
+    let worst = 0
+    for (let i = 0; i < 120; i++) {
+        play(gs)
+        worst = Math.min(worst, Math.abs(right.x - px) - 200, Math.abs(left.x - px) - 200)
+    }
+    r.check('panic runs away: an in-earshot civilian\'s distance never drops', worst >= 0, `worst=${worst.toFixed(2)}px`)
+    r.check('the fleeing crowd runs a literal 55 px/s (200 -> 310 px in 2 s)',
+        Math.abs(right.x - px - 310) < 0.5 && Math.abs(px - left.x - 310) < 0.5,
+        `R=${(right.x - px).toFixed(1)} L=${(px - left.x).toFixed(1)}`)
+    // cornered at the boulevard clamp, the civilian holds the wall — never crawls in
+    const gs2 = makeGame({ seed: 5 })
+    disarm(gs2)
+    const p2 = gs2.player
+    p2.x = 300; p2.y = GROUND; p2.vx = 0; p2.vy = 0; p2.onGround = true
+    for (let i = 0; i < 3; i++) play(gs2)
+    const px2 = p2.x
+    gs2.civilians.length = 0
+    const cornered = mkCiv(50, 0)
+    gs2.civilians.push(cornered)
+    const dStart = Math.abs(50 - px2)
+    let dMin = 1e9
+    for (let i = 0; i < 120; i++) { play(gs2); dMin = Math.min(dMin, Math.abs(cornered.x - px2)) }
+    r.check('a cornered civilian holds the clamp inside the earshot band',
+        dStart < 420 && cornered.x === 50 && dMin >= dStart - 0.001,
+        `d0=${Math.round(dStart)} dMin=${Math.round(dMin)} x=${cornered.x}`)
+    // the pilot hunts: a hungry giant chases fleeing prey instead of standing still
+    const gs3 = makeGame({ seed: 3 })
+    disarm(gs3)
+    gs3.player.hp = 50; gs3.player.x = 2500
+    gs3.civilians.forEach((c, i) => { c.x = i === 0 ? 2800 : 60 })
+    const hunt = plan(gs3)
+    r.check('a hungry pilot (hp<60) hunts prey 300 px away instead of punching towers',
+        hunt.right === true && hunt.left === undefined, JSON.stringify(hunt))
+    gs3.tick = 6
+    gs3.civilians[0].x = 2560
+    const chomp = plan(gs3)
+    r.check('at reach the hunter presses EAT on the cadence', chomp.b === true, JSON.stringify(chomp))
+}
+
 // ------------------------------------------- determinism (#494) + the tour ----
 {
     const run = (seed, maxTicks, opts = {}, stop) => {
@@ -494,6 +548,7 @@ if (process.argv.includes('--mutate')) {
         ['the tower crash pays 250 instead of 300', SIMF, 'addScore(gs, 300, b.x + b.w / 2, GROUND - b.h - 20)', 'addScore(gs, 250, b.x + b.w / 2, GROUND - b.h - 20)'],
         ['the morning papers stop printing giants', SIMF, 'gs.lives = Math.min(gs.lives + 1, LIFE_CAP)', 'gs.lives = gs.lives'],
         ['shells fly through concrete', SIMF, 'if (cover >= 0 && cover !== b.inB) {', 'if (false) {'],
+        ['the crowd runs into the monster\'s mouth', SIMF, 'const dir = Math.sign(c.x - p.x) || 1', 'const dir = Math.sign(p.x - c.x) || 1'],
         ['the blimp drops you at half health', SIMF, 'p.hp = HP_MAX\n            p.invuln = RESPAWN_T', 'p.hp = 50\n            p.invuln = RESPAWN_T'],
         ['attract copy wraps the pane', MF, '    \'FALL AND THE NEWS BLIMP HAULS YOU BACK\',\n', '    \'FALL FLAT ON THE BOULEVARD AND THE NEWS CREW FILMS IT ALL AND HAULS YOUR HUMAN HALF BACK TO THE DAWN\',\n'],
         ['a harness leak lands in a visible line', MF, '    \'EAT THE TRAFFIC TO HEAL\',\n', '    \'stompcheck.mjs audits the loot table rolls\',\n'],
