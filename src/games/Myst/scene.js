@@ -25,7 +25,7 @@ const TX = {
   stoneD: texNoise(256, 4, 17, PAL.stoneD, { freq: 2 }),
   wood: texNoise(128, 4, 23, PAL.wood, { freq: 2, streak: 0.35 }),
   plank: texNoise(128, 4, 31, PAL.plank, { freq: 1, streak: 0.5 }),
-  sea: texNoise(256, 3, 41, PAL.sea, { freq: 2, streak: 0.4 }),
+  sea: texNoise(256, 3, 41, PAL.sea, { freq: 2, streak: 0.55 }),
   moss: texNoise(256, 4, 53, PAL.moss, { freq: 3 }),
   sand: texNoise(128, 3, 61, PAL.sand, { freq: 3 }),
   brass: texNoise(128, 3, 71, PAL.brass, { freq: 4 }),
@@ -127,7 +127,7 @@ function skyDome(group, name) {
 }
 
 function seaPlane(group, y = 0, size = 1600, tint) {
-  const m = new THREE.MeshStandardMaterial({ map: TX.sea.clone(), transparent: true, opacity: tint || 0.95 })
+  const m = new THREE.MeshStandardMaterial({ map: TX.sea.clone(), transparent: true, opacity: tint || 0.95, roughness: 0.35, metalness: 0.06 })
   m.map.repeat.set(8, 8)
   const p = mesh(new THREE.PlaneGeometry(size, size, 24, 24), m, 0, y, 0, group)
   p.rotation.x = -Math.PI / 2
@@ -191,6 +191,7 @@ function dressSea(group, id, anim) {
       // near chop everywhere, long ground-swell where the water runs deep (farSwell is 0 at the shore)
       for (let i = 0; i < pos.count; i++) pos.setZ(i, seaSwell(base[i * 3], -base[i * 3 + 1], t, id) + farSwell(base[i * 3], -base[i * 3 + 1], t, id))
       pos.needsUpdate = true
+      o.geometry.computeVertexNormals() // the swell is geometry — let the sun catch its facets, not a matte sheet
     } })
   })
   for (const [fx, fz, fi] of foamLine(id)) {
@@ -241,6 +242,7 @@ function dressSea(group, id, anim) {
       sheet.material.map.offset.y = (t * prof.drift * 0.9) % 1
       for (let i = 0; i < sp.count; i++) sp.setZ(i, seaSwell(sb[i * 3], -sb[i * 3 + 1], t, id) * 1.5 + farSwell(sb[i * 3], -sb[i * 3 + 1], t, id) * 0.4)
       sp.needsUpdate = true
+      sheet.geometry.computeVertexNormals()
     } })
   }
   // #838 item 12 — the hull floats on the very water under it (sea.js
