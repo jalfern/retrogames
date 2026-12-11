@@ -37,6 +37,28 @@ export const POLISH_A = 0.20       // alpha per pass; a line ground ~5 times rea
 // relation against the rail's own numbers. Pure numbers, no three.
 export const POLISH_ROUGHNESS = 0.12   // a mirror over the rail's brushed 0.32
 export const POLISH_METALNESS = 0.95   // brighter metal over the rail's 0.85
+// #3941 slice 201 — THE SHINE IS EARNED: the tint gradient. Slice 200 lit
+// the strip as a mirror, but its vertex RGB was a CONSTANT mirror tint at
+// every depth — the earned part was only the alpha ramp, so a freshly
+// latched strip already reflected full mirror brightness. The shine was
+// switched on, not earned. These two single-source the gradient: a ring's
+// tint climbs from GROUND STEEL (what unridden steel reads as) toward
+// MIRROR as the ring's own composite alpha climbs 0 → POLISH_SAT. With the
+// finish's metalness 0.95 the vertex RGB tints the sky the mirror reflects
+// (F0), so grading RGB grades the mirror's brightness — physically honest:
+// the shine is earned at EVERY depth, not just the ~5-pass mirror payoff.
+// art.js composites through polishTint(); the alpha laws are untouched —
+// same v, same cap, same dissolve. Pure numbers, no three.
+export const POLISH_TINT_RAW = [0.82, 0.85, 0.90]     // ground steel — a freshly latched strip
+export const POLISH_TINT_MIRROR = [0.92, 0.95, 1.0]   // the earned end — slice 200's mirror albedo, moved here with its gradient
+export function polishTint(v) {
+    const t = Math.min(1, Math.max(0, v / POLISH_SAT))
+    return [
+        POLISH_TINT_RAW[0] + (POLISH_TINT_MIRROR[0] - POLISH_TINT_RAW[0]) * t,
+        POLISH_TINT_RAW[1] + (POLISH_TINT_MIRROR[1] - POLISH_TINT_RAW[1]) * t,
+        POLISH_TINT_RAW[2] + (POLISH_TINT_MIRROR[2] - POLISH_TINT_RAW[2]) * t,
+    ]
+}
 // #3941 slice 174 — THE STROKE IS ONE LINE: the decimeter. 0.25 m cells held
 // their tip still at the park's fastest stride (RUN_V 12 × dt 1/60 = 0.2 m —
 // smaller than a cell, so some ticks advanced no ring) and ramped every wear
