@@ -223,10 +223,28 @@ static job; every pushed commit is commented on #3104.
   1 on the same seed with the table cleared, QUIT returns to the bay);
   ~~no best-time records~~ **CLOSED by slice 3** — a finish beats the
   hull's own carried best (`recordRows` in `series.js`), the sheet carries
-  a BEST column and a RECORD badge; retired/DNF never record. Still
-  missing: nothing on the #6168 chain beyond slices 1–5 (slices 4–5 are the
-  WR64 feel rung — the sea's push on the hull, and the pack's read of it,
-  not a series gap). Series is
+  a BEST column and a RECORD badge; retired/DNF never record;
+  ~~touchdown was a flat 0.985 whisper~~ **CLOSED by slice 6 (THE EXIT)** —
+  the splash now pays for the hull's state at touchdown (`exitMultiplier`
+  in `sim.js`, pure): commit (throttle/brake — post-penalty, so a missed
+  gate also costs the clean exit), level (lean) and softness (the captured
+  impact) blend into a quality that keeps 92–100% of the way. Gas held and
+  the hull straight drives out with ALL of it (WR64: "land parallel to the
+  water, gas on"); a brake bail, a hard lean or a slammed descent hands the
+  water the difference. Zero rng — the lockstep stream never moves. Pinned
+  by 17 §21 pins: bit-exact corners and ladders against hand-copied law
+  constants, plus two forced landings verified against a full float-op
+  mirror of the touchdown tick; five mutants (`exitflat`/`exitnobrake`/
+  `exitflip`/`exitnolevel`/`exitmin`) proven red — two of them also break
+  the autoPad storm win, the law genuinely carries winnability. **Honest
+  gaps:** the autopilots have no landing discipline (autoPad never brakes —
+  a clean exit is a human-only reward and the CPU eats the scrub); the 92%
+  floor is inferred from the manual, not measured off WR64 footage (the
+  original shows no explicit landing-scrub mechanic); a perfect exit has no
+  visual signature of its own — the water doesn't rooster, the splash only
+  reads the impact. Still
+  missing: nothing queued on the #6168 chain beyond slice 6 — the next rung
+  needs a fresh measured target. Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
