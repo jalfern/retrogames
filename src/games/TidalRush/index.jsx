@@ -21,7 +21,7 @@ import { makeGame, step, autoPad, attractPad, stateOf, stateHash, rankAt, LAPS, 
 import { mixWater, mixHeight, frontW } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
-import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, standingsTable, champion, seriesDone, theCut } from './series.js'
+import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
 import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -72,6 +72,12 @@ const TidalRushGame = () => {
     const [seriesView, setSeriesView] = useState(null) // settled sheet + carried table for the over screen
     const seriesRef = useRef(null)
     const heroFinishTRef = useRef(0)                   // world time the hero crossed (settle cap anchor)
+    // #6168 slice 3 — the WR64 championship pause menu: the cursor rides
+    // state (it paints), the pick dispatcher is republished by the effect
+    // (house pattern, like startRaceRef) so the render stays handler-free.
+    const [seasonSel, setSeasonSel] = useState(0)
+    const seasonSelRef = useRef(0)
+    const seasonRef = useRef(null)
     const pickMode = useCallback((m) => {
         const next = m === 'series' ? 'series' : 'race'
         if (modeRef.current === next) return
@@ -84,7 +90,9 @@ const TidalRushGame = () => {
         if (pausedRef.current === on) return
         pausedRef.current = on
         setPaused(on)
-        if (on) audioController.stopLoopVoice()
+        // #6168 slice 3: the championship menu opens with the cursor on
+        // CONTINUE (WR64's pause sheet always lands on the resume row).
+        if (on) { seasonSelRef.current = 0; setSeasonSel(0); audioController.stopLoopVoice() }
         else audioController.startLoopVoice(52)
     }, [])
 
@@ -425,13 +433,22 @@ const TidalRushGame = () => {
         const settleSeriesRace = () => {
             const sr = seriesRef.current
             if (!sr || sr.results[sr.race]) return
-            const order = settleOrder(gs.crafts.map((c) => ({ id: c.id, finished: c.finished, finishT: c.finishT, rank: rankAt(gs, c.id) })))
+            // #6168 slice 3: a RETIRE flags the hero row — WR64's abandon-the-
+            // round law: it settles LAST and the table pays it ZERO.
+            const heroRetired = !!sr.retired
+            const order = settleOrder(gs.crafts.map((c) => ({ id: c.id, finished: c.finished, finishT: c.finishT, rank: rankAt(gs, c.id), retired: heroRetired && c.id === 0 })))
             const rows = order.map((id) => {
                 const c = gs.crafts.find((x) => x.id === id)
-                return { id, name: c.name, finishT: c.finishT, score: c.score, finished: c.finished }
+                return { id, name: c.name, finishT: c.finishT, score: c.score, finished: c.finished, retired: heroRetired && id === 0 }
             })
+            // #6168 slice 3: WR64 — "whenever a record time occurs, it will be
+            // recorded." Records read the table BEFORE awardRace carries the
+            // new bests forward (a retired/DNF row never records).
+            const records = recordRows(rows, sr.standings)
             const points = awardRace(rows, sr.standings)
             rows.forEach((r, i) => { r.points = points[i] })
+            const retired = !!sr.retired
+            sr.retired = false // the flag is transient — one round, one settle
             sr.results.push({ race: sr.race, rows })
             // #6168 slice 2 THE CUT: at the season midpoint the bottom hull on
             // the carried table is struck from the championship. A CPU cut
@@ -451,6 +468,8 @@ const TidalRushGame = () => {
                 cut: cutId !== null ? { id: cutId, name: RIDE_NAMES[cutId] } : null,
                 eliminated,
                 out: sr.out.slice(),
+                // #6168 slice 3: the record law + the retire voice for the sheet
+                records, retired,
             })
             setMode('over')
         }
@@ -463,6 +482,47 @@ const TidalRushGame = () => {
             const allIn = gs.crafts.every((c) => c.finished)
             const timedOut = heroFinishTRef.current > 0 && gs.t - heroFinishTRef.current > SETTLE_CAP_S
             if (allIn || timedOut) settleSeriesRace()
+        }
+
+        // #6168 slice 3 — the WR64 championship pause menu, in the original's
+        // four voices: CONTINUE (the pause toggle itself), RETIRE (abandon
+        // this round — zero points, the field settles now), START FROM
+        // BEGINNING (the whole GP again: same base seed, same schedule, race
+        // 1, table cleared) and QUIT THE GAME (leave the season for the bay).
+        const retireSeason = () => {
+            const sr = seriesRef.current
+            // a hero already over the line has nothing to retire — the round
+            // is theirs either way; the menu just resumes.
+            if (!sr || sr.results[sr.race] || gs.crafts[0].finished) { setPause(false); return }
+            sr.retired = true
+            settleSeriesRace() // WR64 ends the round on a retire — settle now
+            setPause(false)
+        }
+        const restartSeason = () => {
+            const sr = seriesRef.current
+            if (!sr) return
+            // same base → same seeded schedule and field skills, race 1
+            const ns = createSeries(sr.base, sr.schedule[0].bay)
+            seriesRef.current = ns
+            heroFinishTRef.current = 0
+            setSeriesView(null)
+            const r0 = ns.schedule[0]
+            startRaceWith(r0.seed, r0.bay, false)
+            setPause(false)
+        }
+        const quitSeason = () => {
+            // the bay's exit law already clears any season in progress
+            endToMenu()
+            setPause(false)
+        }
+        // the render side picks by index — 0 CONTINUE … 3 QUIT (WR64 order)
+        seasonRef.current = {
+            pick: (i) => {
+                if (i === 0) setPause(false)
+                else if (i === 1) retireSeason()
+                else if (i === 2) restartSeason()
+                else quitSeason()
+            },
         }
 
         let prevGo = false
@@ -1306,7 +1366,23 @@ const TidalRushGame = () => {
                 if (screenRef.current === 'play' && !net.racing) setPause(!pausedRef.current)
                 return
             }
-            if (pausedRef.current) return
+            if (pausedRef.current) {
+                // #6168 slice 3: with the championship menu open the WR64 pause
+                // cursor rides — ▲▼ walk it, A/ENTER picks (Slash/Escape above
+                // already toggled resume, which IS the menu's CONTINUE).
+                if (seriesRef.current && !net.active &&
+                    (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyA')) {
+                    e.preventDefault()
+                    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+                        const n = (seasonSelRef.current + (e.code === 'ArrowDown' ? 1 : 3)) % 4
+                        seasonSelRef.current = n
+                        setSeasonSel(n)
+                    } else {
+                        seasonRef.current?.pick(seasonSelRef.current)
+                    }
+                }
+                return
+            }
             keys.add(e.code)
             if (screenRef.current === 'attract' || screenRef.current === 'over') {
                 // #6168: on a series sheet every key belongs to the season —
@@ -1449,6 +1525,7 @@ const TidalRushGame = () => {
             window.removeEventListener('keyup', onKeyUp)
             previewRef.current = null
             startRaceRef.current = null
+            seasonRef.current = null
             if (import.meta.env.DEV) {
                 delete window.__tidalTest
                 unmountDbg()
@@ -1594,11 +1671,19 @@ const TidalRushGame = () => {
                             <div key={r.id} className={`flex items-center gap-2 rounded border px-3 py-1 text-sm font-bold ${i === 0 ? 'border-yellow-300/60 bg-yellow-300/10 text-yellow-200' : 'border-cyan-300/25 bg-cyan-300/5 text-cyan-100'}`}>
                                 <span className="w-6 shrink-0">{`P${i + 1}`}</span>
                                 <span className="flex-1 text-left">{r.name}</span>
-                                <span className="tabular-nums">{r.finished ? fmt(r.finishT) : '—'}</span>
+                                <span className="tabular-nums">{r.finished ? fmt(r.finishT) : r.retired ? 'RETIRED' : '—'}</span>
+                                {/* #6168 slice 3: WR64 — "whenever a record time
+                                    occurs, it will be recorded." */}
+                                {r.finished && seriesView.records && seriesView.records.includes(r.id) && (
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-400/25 text-emerald-200">RECORD</span>
+                                )}
                                 <span className="tabular-nums opacity-80">{`+${r.points}`}</span>
                                 {r.id === 0 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-300/25 text-yellow-100">YOU</span>}
                             </div>
                         ))}
+                        {seriesView.retired && (
+                            <p className="text-[10px] tracking-[0.25em] text-red-300 mt-1 text-center">RETIRED — ZERO POINTS THIS ROUND</p>
+                        )}
                     </div>
                     {seriesView.cut && !seriesView.eliminated && (
                         <p className="text-sm font-black text-red-300 mb-3 tracking-[0.15em] text-center" style={{ textShadow: '1px 1px 0 #000' }}>
@@ -1606,14 +1691,21 @@ const TidalRushGame = () => {
                         </p>
                     )}
                     <div className="flex flex-col gap-0.5 w-80 max-w-full mb-4">
-                        <div className="text-[9px] tracking-[0.3em] text-cyan-200/50 mb-1">STANDINGS</div>
+                        <div className="flex items-center gap-2 px-3 mb-1 text-[9px] tracking-[0.3em] text-cyan-200/50">
+                            <span className="flex-1">STANDINGS</span>
+                            {/* #6168 slice 3: the carried best times — WR64
+                                records them, the sheet shows them. */}
+                            <span className="w-14 text-right">BEST</span>
+                        </div>
                         {seriesView.table.map((r, i) => (
                             <div key={r.id} className={`flex items-center gap-2 px-3 py-0.5 text-xs ${seriesView.out.includes(r.id) ? 'cut-struck' : r.id === 0 ? 'text-yellow-200' : 'text-cyan-100/80'}`}>
                                 <span className="w-5">{i + 1}</span>
                                 <span className={`flex-1 text-left font-bold ${seriesView.out.includes(r.id) ? 'line-through opacity-60' : ''}`}>{r.name}</span>
                                 {seriesView.out.includes(r.id) && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">OUT</span>}
+                                {seriesView.retired && r.id === 0 && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-400/25 text-red-200">RET</span>}
                                 <span className="tabular-nums">{`${r.pts} PTS`}</span>
                                 <span className="tabular-nums opacity-70">{`${r.wins} W`}</span>
+                                <span className="tabular-nums opacity-70 w-14 text-right">{Number.isFinite(r.best) ? fmt(r.best) : '—'}</span>
                             </div>
                         ))}
                     </div>
@@ -1737,7 +1829,22 @@ const TidalRushGame = () => {
                 </div>
             )}
 
-            {paused && <PauseOverlay game={entry} onResume={() => setPause(false)} />}
+            {paused && (
+                <PauseOverlay game={entry} onResume={() => setPause(false)}
+                    // #6168 slice 3: the WR64 championship pause menu — a live
+                    // season rides the pause sheet; a plain RACE keeps the
+                    // byte-identical shared overlay. WR64's own order. (A live
+                    // series implies solo: the picker and the start are both
+                    // !net-gated, and pause is offline-only.)
+                    actions={seriesRef.current ? [
+                        { label: 'CONTINUE', hint: 'back to the water', tone: 'sky', onPick: () => seasonRef.current?.pick(0) },
+                        { label: 'RETIRE', hint: 'quit this round — zero points', tone: 'ember', onPick: () => seasonRef.current?.pick(1) },
+                        { label: 'START FROM BEGINNING', hint: 'restart the GP — same seed, same field', tone: 'gold', onPick: () => seasonRef.current?.pick(2) },
+                        { label: 'QUIT THE GAME', hint: 'leave the season — back to the bay', tone: 'mist', onPick: () => seasonRef.current?.pick(3) },
+                    ] : null}
+                    actionsTitle="CHAMPIONSHIP"
+                    actionSel={seasonSel} />
+            )}
             <VirtualControls secondAction={{ label: 'BOOST', code: 'ShiftLeft' }} visible={play && !paused} />
         </div>
     )

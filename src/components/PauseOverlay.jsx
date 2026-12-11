@@ -10,7 +10,13 @@ import { typesFor, currentPadType, setPadType, PAD_TYPE_LABELS } from './padType
 // packed into pages with packPages — desktop keeps the old single column;
 // short screens flip pages with thumb-sized ‹ › buttons, swipe, or the
 // arrow keys. The RESUME button stays pinned on every page.
-const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
+
+// #6168 slice 3: the optional pinned action menu (WR64's championship pause
+// sheet: CONTINUE / RETIRE / START FROM BEGINNING / QUIT THE GAME). Tones are
+// the menu's ink; games that pass no `actions` render byte-identical help.
+const SEASON_TONES = { sky: '#7de8ff', ember: '#f87171', gold: '#ffd840', mist: '#9ca3af' }
+
+const PauseOverlay = ({ game, badge, ledger, mute, onResume, actions = null, actionsTitle = '', actionSel = -1 }) => {
     const bodyRef = useRef(null)
     const mirrorRef = useRef(null)
     const touchRef = useRef(null)
@@ -333,6 +339,39 @@ const PauseOverlay = ({ game, badge, ledger, mute, onResume }) => {
                             ›
                         </button>
                     </div>
+                </div>
+            )}
+
+            {/* #6168 slice 3 — an optional pinned action menu, above the mute
+                row and RESUME (outside the paged body, so the help pager never
+                competes with it). The cursor rides `actionSel`; ▲▼/A/ENTER are
+                the game's keys, a tap picks directly. */}
+            {actions?.length > 0 && (
+                <div data-season-menu="" className="mt-2 flex flex-col gap-1 w-full max-w-xs shrink-0">
+                    {actionsTitle && (
+                        <div className="text-center text-[10px] tracking-[0.3em] text-gray-400">{actionsTitle}</div>
+                    )}
+                    {actions.map((a, i) => {
+                        const tone = SEASON_TONES[a.tone] || '#ffffff'
+                        const sel = i === actionSel
+                        return (
+                            <button
+                                key={a.label}
+                                data-season-action={a.label}
+                                aria-pressed={sel}
+                                onClick={a.onPick}
+                                className="min-h-[40px] px-4 py-1 rounded-lg border-2 text-left font-bold tracking-wider transition-colors"
+                                style={{
+                                    borderColor: sel ? tone : '#4b5563',
+                                    background: sel ? `${tone}22` : 'rgba(31, 41, 55, 0.6)',
+                                    color: sel ? tone : '#e5e7eb',
+                                }}
+                            >
+                                <span className="text-sm">{a.label}</span>
+                                {a.hint && <span className="block text-[10px] font-normal opacity-70">{a.hint}</span>}
+                            </button>
+                        )
+                    })}
                 </div>
             )}
 

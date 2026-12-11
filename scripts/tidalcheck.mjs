@@ -173,6 +173,13 @@ if (MUT) {
         cutplain: { file: 'src/games/TidalRush/index.jsx', from: "'line-through opacity-60'", to: "''", note: 'the struck hull row loses its strike-through' },
         // the shell stops watching the field — a settled season never pays.
         settlegate: { file: 'src/games/TidalRush/index.jsx', from: 'if (playing) { drainEvents(); checkSeriesSettle() }', to: 'if (playing) { drainEvents() }', note: 'simTick settle call removed — the season hangs on the hero’s line' },
+        // #6168 slice 3 — the WR64 pause-menu law: retire abandons the round.
+        retirepay: { file: 'src/games/TidalRush/series.js', from: 'if (r.retired) { points[i] = 0; return }', to: 'if (false && r.retired) { points[i] = 0; return }', note: 'RETIRED hull paid the table — WR64 abandon-the-round law dead' },
+        retireorder: { file: 'src/games/TidalRush/series.js', from: 'if (!!a.retired !== !!b.retired) return a.retired ? 1 : -1', to: 'if (!!a.retired !== !!b.retired) return a.retired ? -1 : 1', note: 'the retired hull settles FIRST — the abandoner is paid P1' },
+        recordfake: { file: 'src/games/TidalRush/series.js', from: 'if (r.finishT < (s ? s.best : Infinity)) out.push(r.id)', to: 'if (r.finishT >= (s ? s.best : Infinity)) out.push(r.id)', note: 'record law inverted — the RECORD goes to the slower hull' },
+        retireflag: { file: 'src/games/TidalRush/index.jsx', from: 'retired: heroRetired && id === 0', to: 'retired: false', note: 'the settle never flags the hero row — RETIRE pays like a finish' },
+        restartlaw: { file: 'src/games/TidalRush/index.jsx', from: 'const ns = createSeries(sr.base, sr.schedule[0].bay)', to: 'const ns = createSeries((sr.base + 1) >>> 0, sr.schedule[0].bay)', note: 'START FROM BEGINNING rerolls the seed — not the same GP' },
+        menuattr: { file: 'src/components/PauseOverlay.jsx', from: 'data-season-action={a.label}', to: 'data-season-action="x"', note: 'menu buttons lose their names — the harness cannot pick RETIRE' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -185,7 +192,7 @@ if (MUT) {
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose } = await import('../src/games/TidalRush/sim.js')
-const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
+const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
     const events = []
@@ -2114,6 +2121,77 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             && jsxS2.includes('line-through') && jsxS2.includes('cut-flash')
             && jsxS2.includes('cut-drop 0.5s ease-out 1.15s both'),
         'cut drama missing in index.jsx')
+}
+
+// #6168 slice 3 — the WR64 pause-menu law and the record law. Retire
+// abandons the round: the hull settles after the whole field and is paid
+// ZERO, yet keeps its table entry (THE CUT can still reach it). A record
+// is a finish that beats the hull's OWN carried best — "whenever a record
+// time occurs, it will be recorded." Pure law first, then the shell wiring.
+{
+    ok('#6168 the series carries the transient retire flag',
+        createSeries(4, 'sunny').retired === false,
+        `retired=${createSeries(4, 'sunny').retired}`)
+
+    // the retire law, pure: the abandoned hull settles after everyone still
+    // racing — finished or not — and the field order around it is untouched.
+    const retiredOrder = settleOrder([
+        { id: 0, finished: false, finishT: Infinity, rank: 1, retired: true },
+        { id: 1, finished: true, finishT: 95, rank: 0 },
+        { id: 2, finished: false, finishT: Infinity, rank: 3 },
+    ])
+    ok('#6168 settle order: the retired hull settles after the whole field',
+        retiredOrder.join() === '1,2,0', retiredOrder.join())
+
+    const rs = createSeries(88, 'storm')
+    const rsRows = [
+        { id: 1, finishT: 94, finished: true },
+        { id: 2, finishT: 97, finished: true },
+        { id: 0, finishT: Infinity, finished: false, retired: true },
+    ]
+    const rsPts = awardRace(rsRows, rs.standings)
+    const rsTable = standingsTable(rs.standings, ['KAI', 'MAKO', 'TUNDRA'])
+    const rsHero = rsTable.find((r) => r.id === 0)
+    ok('#6168 RETIRE pays zero — the hull stays on the table, cuttable, at 0 pts',
+        rsPts.join() === '7,4,0' && rsHero.pts === 0 && rsHero.wins === 0 && !Number.isFinite(rsHero.best)
+            && rsTable.reduce((a, r) => a + r.pts, 0) === 11,
+        `pts=${rsPts.join()} hero=${rsHero.pts}/${rsHero.wins}/${rsHero.best} total=${rsTable.reduce((a, r) => a + r.pts, 0)}`)
+
+    // the record law, pure: a first crossing records (best starts at
+    // Infinity); after that only a finish that beats the hull's own best
+    // records; a never-crossed or retired row never records.
+    const recSr = createSeries(31337, 'sunny')
+    const recRows1 = [{ id: 0, finishT: 90, finished: true }, { id: 1, finishT: 95, finished: true }, { id: 2, finishT: 99, finished: true }]
+    const rec1 = recordRows(recRows1, recSr.standings)
+    awardRace(recRows1, recSr.standings)
+    const recRows2 = [{ id: 0, finishT: 91, finished: true }, { id: 1, finishT: 94, finished: true }, { id: 2, finishT: Infinity, finished: false }]
+    const rec2 = recordRows(recRows2, recSr.standings)
+    awardRace(recRows2, recSr.standings)
+    const rec3 = recordRows([{ id: 0, finishT: 50, finished: true, retired: true }], recSr.standings)
+    ok('#6168 record law: first crossings record, then only beats-own-best; retire/DNF never record',
+        rec1.join() === '0,1,2' && rec2.join() === '1' && rec3.join() === '',
+        `r1=${rec1.join()} r2=${rec2.join()} r3=${rec3.join()}`)
+
+    // the shell wiring: the settle flags the hero row and reads records
+    // BEFORE awardRace carries the bests; RESTART is the same GP (same
+    // base seed); the menu rides the shared overlay, WR64's four voices.
+    const jsxS3 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    const poS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'PauseOverlay.jsx'), 'utf8')
+    ok('#6168 the shell wires the retire law: flag the row, records pre-award, same-GP restart',
+        jsxS3.includes('sr.retired = true') && jsxS3.includes('retired: heroRetired && id === 0')
+            && jsxS3.includes('const records = recordRows(rows, sr.standings)')
+            && jsxS3.includes('const ns = createSeries(sr.base, sr.schedule[0].bay)'),
+        'slice-3 settle/restart wiring missing in index.jsx')
+    ok('#6168 the pause menu rides the shared overlay, pinned and named, in WR64 order',
+        poS.includes('data-season-menu=""') && poS.includes('data-season-action={a.label}')
+            && jsxS3.includes("'CONTINUE'") && jsxS3.includes("'RETIRE'")
+            && jsxS3.includes("'START FROM BEGINNING'") && jsxS3.includes("'QUIT THE GAME'"),
+        'menu wiring missing in PauseOverlay/index.jsx')
+    ok('#6168 the menu is keyboard-walkable and the sheet speaks retire + records',
+        jsxS3.includes('seasonRef.current?.pick(seasonSelRef.current)')
+            && jsxS3.includes('RETIRED — ZERO POINTS THIS ROUND')
+            && jsxS3.includes('>RECORD</span>') && jsxS3.includes('>BEST</span>'),
+        'cursor/sheet wiring missing in index.jsx')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
