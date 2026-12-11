@@ -41,8 +41,8 @@ let dye = new Float32Array(N), dye0 = new Float32Array(N);
 let prs = new Float32Array(N), dvg = new Float32Array(N);
 let curl = new Float32Array(N);
 
-const SINK = 8.0;        // ink is heavier than water: it sinks
-const VORT = 0.42;       // vorticity confinement — the curl of the plumes
+const SINK = 6.0;        // ink is heavier than water: it sinks
+const VORT = 0.10;       // vorticity confinement — the curl of the plumes
 const BUOY_DRIFT = 0.012; // faint ambient current so water never dies
 let simT = 0;
 
@@ -137,7 +137,7 @@ function injectDrop(gx, gy, power) {
     if (d2 > R * R * 4) continue;
     const w = Math.exp(-d2 / (R * R));
     const k = IX(i, j);
-    dye[k] += 3.2 * w * power;
+    dye[k] += 4.0 * w * power;
     v[k] += 34 * w * power;          // the fall's momentum, carried down
     u[k] += (Math.random() - 0.5) * 3 * w;
   }
@@ -325,7 +325,7 @@ function renderDye() {
   for (let j = 0; j < NY; j++) {
     for (let i = 0; i < NX; i++) {
       const dv = dye[IX(i + 1, j + 1)];
-      const t = dv <= 0 ? 0 : dv >= 1.1 ? 1 : dv / 1.1;
+      const t = dv <= 0 ? 0 : dv >= 0.9 ? 1 : dv / 0.9;
       const s = t * t * (3 - 2 * t);
       // depth tint: water darkens toward the floor
       const depth = 1.05 - 0.33 * (j / NY);
