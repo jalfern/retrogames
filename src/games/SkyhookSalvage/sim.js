@@ -365,6 +365,17 @@ export function hookPos(g) {
     return { x: s.x + w.ox, y: s.y - drop, z: s.z + w.oz }
 }
 
+// The legal deck of a rig — the deck-catch law's own number, exported so the
+// render mirror (#6407) and the checks cannot drift from the sim: the deck
+// rides the legal water at the rig's own x/z, this very tick. The four sim
+// call sites (deckCatch, jacket collision, deliver release, autopilot hover)
+// all read this; the draw loop mirrors it per frame. Bit-identical to the old
+// inline `seaHeight(...) + RIG_DECK` everywhere — hashes and the §5 deliver
+// pin stay green.
+export function rigDeckY(sea, x, z, t, storm) {
+    return seaHeight(sea, x, z, t, storm) + RIG_DECK
+}
+
 // The set-down law (slice 3): which rig's deck catches a load at the hook's
 // position right now — the hook over the deck (RIG_RANGE), at deck level
 // (the haul crosses it on the way up), and the ship low enough above the deck
@@ -372,7 +383,7 @@ export function hookPos(g) {
 function deckCatch(g, hp) {
     for (const r of g.rigs) {
         if (Math.hypot(r.x - hp.x, r.z - hp.z) >= RIG_RANGE) continue
-        const deckY = seaHeight(g.sea, r.x, r.z, g.t, g.storm) + RIG_DECK
+        const deckY = rigDeckY(g.sea, r.x, r.z, g.t, g.storm)
         if (hp.y >= deckY - 0.6 && hp.y <= deckY + 2.5 && g.ship.y - deckY < CATCH_HEADROOM) return r
     }
     return null
@@ -535,7 +546,7 @@ export function tickSim(g, pad = {}) {
     // while she touches. The sea is no longer the only hazard.
     if (!g.done) {
         for (const r of g.rigs) {
-            const deckY = seaHeight(g.sea, r.x, r.z, g.t, g.storm) + RIG_DECK
+            const deckY = rigDeckY(g.sea, r.x, r.z, g.t, g.storm)
             if (s.y >= deckY + RIG_SOLID_BELOW) continue
             const dx = s.x - r.x, dz = s.z - r.z
             const d = Math.hypot(dx, dz)
@@ -696,7 +707,7 @@ export function tickSim(g, pad = {}) {
                 g.wrecks = g.wrecks.filter((x) => x !== w)
                 g.events.push({
                     type: 'deliver', x: catchRig.x, z: catchRig.z,
-                    y: seaHeight(g.sea, catchRig.x, catchRig.z, g.t, g.storm) + RIG_DECK,
+                    y: rigDeckY(g.sea, catchRig.x, catchRig.z, g.t, g.storm),
                     pay,
                 })
                 if (filled) {
@@ -851,7 +862,7 @@ export function autopilotPad(g) {
         }
         if (!rig || bd > CARRY_RANGE) return { a: true }
         const pad = steerTo(g, rig.x, rig.z, {})
-        const deckY = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK
+        const deckY = rigDeckY(g.sea, rig.x, rig.z, g.t, g.storm)
         const head = s.y - deckY
         if (head > 14) pad.down = true
         else if (head < 5) pad.up = true

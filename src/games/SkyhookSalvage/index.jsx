@@ -40,7 +40,7 @@ import { seaHeight, stormAmp } from './sea.js'
 import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
-    hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
+    hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE, rigDeckY,
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
@@ -873,8 +873,13 @@ export default function SkyhookSalvageGame() {
                 }
             }
 
-            // the rigs stand fixed — the flame flickers, the crown beacon blinks
+            // the rigs ride the swell (#6407): the deck-catch law reads the
+            // legal water at the rig's own x/z every tick, so the group origin
+            // mirrors it per frame — the wreck-bob's own pattern, same clock
+            // (t = gs.t), so drawn deck == legal deck bit for bit. The flame
+            // flickers, the crown beacon blinks.
             for (const v of rigVis) {
+                v.group.position.y = seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)
                 v.flame.scale.set(
                     1 + Math.random() * 0.35,
                     0.85 + Math.random() * 0.5,
@@ -1125,6 +1130,21 @@ export default function SkyhookSalvageGame() {
                         read: contractBoard(v.r),
                         yaw: v.board.group.rotation.y,
                         wantYaw: Math.atan2(gs.ship.x - v.r.x, gs.ship.z - v.r.z),
+                    }
+                },
+                // slice 11 (#6407): the rig's deck — the height the sim's
+                // set-down law reads and the height the renderer draws. They
+                // must agree to the float: drawnDeck is the group origin the
+                // loop set this frame, legalDeck is the law's own number.
+                rigY: (i = 0) => {
+                    const v = rigVis[i]
+                    if (!v) return 'no rigs'
+                    const drawnDeck = v.group.position.y + RIG_DECK
+                    const legalDeck = rigDeckY(gs.sea, v.r.x, v.r.z, gs.t, gs.storm)
+                    return {
+                        drawnDeck, legalDeck,
+                        diverge: drawnDeck - legalDeck,
+                        storm: gs.storm,
                     }
                 },
                 // park the ship at the core of cell i — max push, so the

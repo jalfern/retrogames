@@ -59,6 +59,13 @@
 //      across 50 reads); boardDirty(a, b) is the no-lie mirror rule: it
 //      fires on the first paint and on ANY field moving, silent when nothing
 //      moved — a frozen board is a lying board;
+//   13. the drawn rig rides the swell (slice 11, #6407) — rigDeckY(sea, x, z,
+//      t, storm) is the legal deck the set-down law reads, exported as the one
+//      source of truth: bit-identical to the hand copy, pure, and it MOVES with
+//      the water across the storm ramp. The render loop mirrors it per frame
+//      (source-pinned to the wreck-bob's own call, same clock), so the drawn
+//      deck can never diverge from the legal one — the disease #6407 measured:
+//      up to 7 m of divergence, 28–56% of set-downs silently downgraded;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -92,6 +99,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=board-dirtydead (the board never repaints → red)
 //      node scripts/skyhookcheck.mjs --mutate=board-noretask  (the refilled contract lies → red)
 //      node scripts/skyhookcheck.mjs --mutate=beaconstale  (the crown clamps again → red)
+//      node scripts/skyhookcheck.mjs --mutate=deckfreeze   (the legal deck stops riding the water → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -182,6 +190,10 @@ if (MUT) {
         // the callout never speaks — the out-of-range haul STOWs in silence
         // (the #6398 callout; the callout pins go red).
         calloutoff: { from: '} else if (!wch.warned && hookOutOfRange(g, hp)) {', to: '} else if (false && !wch.warned && hookOutOfRange(g, hp)) {', note: 'the out-of-range callout never fires' },
+        // the legal deck stops riding the water — rigDeckY freezes at the flat
+        // constant (the #6407 disease on the law's side; the equality and
+        // storm-ride pins go red).
+        deckfreeze: { from: 'return seaHeight(sea, x, z, t, storm) + RIG_DECK', to: 'return 0 + RIG_DECK', note: 'the legal deck stops riding the water' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -209,7 +221,7 @@ const {
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
-    contractBoard, boardDirty,
+    contractBoard, boardDirty, rigDeckY,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -1577,6 +1589,64 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
                 r.removed && !r.events.some((e) => e.type === 'outrange'))
         }
     }
+
+// — 13. the drawn rig rides the swell (slice 11, #6407) — rigDeckY is the
+// legal deck: the deck-catch law's own number, exported as the one source of
+// truth. The disease it cures: the render placed each rig's group once at
+// build time while the sim's set-down law read the legal water every tick —
+// up to 7.0 m of divergence (seed 0x515A7E), 28–56% of set-downs missing the
+// asymmetric catch band across 6 seeds / 300 s, each miss a silent downgrade
+// (RIG_PAY + contract → SALVAGE_PAY, no contract tick). Pinned: the export IS
+// the hand copy (float-equal, not epsilon — §5's hand-copied deliver pin must
+// stay green), the deck MOVES with the water across the storm ramp, purity,
+// and the render mirror's line — the wreck-bob's own call on the same clock.
+{
+    // (a) the export IS the law: bit-identical to seaHeight + RIG_DECK, at
+    // every storm level the ramp walks through
+    {
+        const sea = makeSea(mulberry32(0x515A7E))
+        let exact = true, note = ''
+        for (let i = 0; i < 200; i++) {
+            const t = i * 1.37, storm = (i % 11) / 10
+            const x = ((i * 37) % 900) - 450, z = ((i * 53) % 900) - 450
+            const a = rigDeckY(sea, x, z, t, storm)
+            const b = seaHeight(sea, x, z, t, storm) + RIG_DECK
+            if (a !== b) { exact = false; note = `i=${i} storm=${storm}: ${a} !== ${b}`; break }
+        }
+        ok('deckY: rigDeckY is the law — bit-identical to seaHeight + RIG_DECK', exact, note)
+    }
+    // (b) the deck rides the water: over the storm ramp's heaviest seas the
+    // legal deck at a fixed x/z genuinely travels — the number the render
+    // mirror must track every frame
+    {
+        const sea = makeSea(mulberry32(7))
+        let lo = Infinity, hi = -Infinity
+        for (let i = 0; i < 600; i++) {
+            const y = rigDeckY(sea, 120, -80, i * 0.5, 1)
+            if (y < lo) lo = y
+            if (y > hi) hi = y
+        }
+        ok('deckY: the legal deck rides the water — the swell moves it at full storm',
+            hi - lo > 1, `travel ${(hi - lo).toFixed(2)} m`)
+    }
+    // (c) pure — 50 reads never touch a game, never draw from the rng
+    {
+        const g = makeGame(31)
+        const before = g.hash
+        const sea = makeSea(mulberry32(31))
+        for (let i = 0; i < 50; i++) rigDeckY(sea, 10, 10, i * 0.1, 0.5)
+        ok('deckY: pure — 50 reads never touch the sim', g.hash === before)
+    }
+    // (d) the render mirror: the rig draw loop sets the group's y from the
+    // same law on the same clock as the wreck-bob — source-pinned (index.jsx
+    // needs JSX, plain Node cannot import it; the mirror IS one line)
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('deckY: the render mirror is the wreck-bob\'s own call — same law, same clock',
+            src.includes('v.group.position.y = seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)'),
+            'the rig loop must set group.position.y from seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)')
+    }
+}
 
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
