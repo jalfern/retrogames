@@ -299,6 +299,127 @@ void main(){
     const terrain = new THREE.Mesh(terGeo, new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex }))
     scene.add(terrain)
 
+    // ── scatter: palms on the beach, pines on the slopes, boulders on the flanks (#6395) ──
+    // The isle read bald at chase distance: smooth green domes with nothing on
+    // them, biome bands doing all the telling. Three instanced meshes of
+    // code-generated geometry (no assets) give the island a silhouette from any
+    // distance. Placement reads world.terrainHeight — scatter sits on the same
+    // ground the sim believes in — and the school/pad/target flats and the
+    // runway corridor stay clear so no event loses its ground.
+    {
+        const shash = (n) => ((Math.sin(n * 127.1) * 43758.5453) % 1 + 1) % 1
+        const rw = world.runway
+        const SEG2 = (rw.bx - rw.ax) ** 2 + (rw.bz - rw.az) ** 2
+        const segD = (x, z) => {
+            const t = clamp(((x - rw.ax) * (rw.bx - rw.ax) + (z - rw.az) * (rw.bz - rw.az)) / SEG2, 0, 1)
+            return Math.hypot(x - (rw.ax + (rw.bx - rw.ax) * t), z - (rw.az + (rw.bz - rw.az) * t))
+        }
+        const mergeParts = (parts) => { // [{ geo, color, m? }] → one vertex-coloured geometry
+            const list = parts.map(p => {
+                const g = p.geo.toNonIndexed()
+                if (p.m) g.applyMatrix4(p.m)
+                return { g, c: p.color }
+            })
+            let vc = 0
+            for (const { g } of list) vc += g.attributes.position.count
+            const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3)
+            let o = 0
+            for (const { g, c } of list) {
+                const n = g.attributes.position.count
+                pos.set(g.attributes.position.array, o * 3)
+                nor.set(g.attributes.normal.array, o * 3)
+                for (let i = 0; i < n; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b }
+                o += n
+                g.dispose()
+            }
+            const out = new THREE.BufferGeometry()
+            out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+            out.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+            out.setAttribute('color', new THREE.BufferAttribute(col, 3))
+            return out
+        }
+        const TRUNK = new THREE.Color(0x8f6b42), FROND = new THREE.Color(0x4a8a3c)
+        const PINE_T = new THREE.Color(0x6b4a2f), PINE_D = new THREE.Color(0x2f5d33), PINE_L = new THREE.Color(0x3a6b3c)
+        const X = new THREE.Matrix4()
+        const palmParts = [{ geo: new THREE.CylinderGeometry(0.13, 0.24, 2.8, 5).translate(0, 1.4, 0), color: TRUNK }]
+        for (let k = 0; k < 6; k++) {
+            const m = new THREE.Matrix4().makeTranslation(0, 2.75, 0)
+                .multiply(new THREE.Matrix4().makeRotationY((k * Math.PI) / 3 + 0.3))
+                .multiply(new THREE.Matrix4().makeRotationX(1.85))
+                .multiply(new THREE.Matrix4().makeTranslation(0, 1.0, 0))
+            palmParts.push({ geo: new THREE.ConeGeometry(0.3, 2.0, 4).translate(0, 0, 0), color: FROND, m })
+        }
+        const palmGeo = mergeParts(palmParts)
+        const pineGeo = mergeParts([
+            { geo: new THREE.CylinderGeometry(0.1, 0.16, 1.1, 5).translate(0, 0.55, 0), color: PINE_T },
+            { geo: new THREE.ConeGeometry(1.0, 1.7, 6).translate(0, 1.5, 0), color: PINE_D },
+            { geo: new THREE.ConeGeometry(0.75, 1.4, 6).translate(0, 2.3, 0), color: PINE_L },
+            { geo: new THREE.ConeGeometry(0.5, 1.2, 6).translate(0, 3.0, 0), color: PINE_D },
+        ])
+        const rockGeo = new THREE.IcosahedronGeometry(1, 0)
+
+        const palms = [], pines = [], rocks = []
+        for (let i = 0; i < 9000 && (palms.length < 170 || pines.length < 330 || rocks.length < 170); i++) {
+            const x = (shash(i * 3 + 1) - 0.5) * 740
+            const z = (shash(i * 3 + 2) - 0.5) * 740 - 40
+            const h = world.terrainHeight(x, z)
+            if (h < 0.7) continue
+            if (segD(x, z) < rw.half + rw.shoulder + 8) continue
+            if (Math.hypot(x - world.school.x, z - world.school.z) < 95) continue
+            if (Math.hypot(x - world.pad.x, z - world.pad.z) < 75) continue
+            if (world.targets.some(t => Math.hypot(x - t.x, z - t.z) < 42)) continue
+            const e = 2.5
+            const sl = Math.hypot(
+                world.terrainHeight(x + e, z) - world.terrainHeight(x - e, z),
+                world.terrainHeight(x, z + e) - world.terrainHeight(x, z - e)) / (2 * e)
+            const r1 = shash(i * 7 + 3), r2 = shash(i * 11 + 5), r3 = shash(i * 13 + 9)
+            if (h < 3.4 && sl < 0.3 && palms.length < 170 && r1 < 0.55) palms.push([x, h, z, r2, r3])
+            else if (h > 4.5 && h < 40 && sl < 0.6 && pines.length < 330 && r1 < 0.42) pines.push([x, h, z, r2, r3])
+            else if (sl > 0.32 && rocks.length < 170 && r1 < 0.5) rocks.push([x, h, z, r2, r3])
+        }
+
+        const scatterMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+        const inst = (geo, mat, list, fn) => {
+            const m = new THREE.InstancedMesh(geo, mat, Math.max(list.length, 1))
+            const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler()
+            const pv = new THREE.Vector3(), sv = new THREE.Vector3()
+            list.forEach((it, i) => {
+                fn(it, pv, eu, sv)
+                q.setFromEuler(eu)
+                mx.compose(pv, q, sv)
+                m.setMatrixAt(i, mx)
+            })
+            m.count = list.length
+            m.instanceMatrix.needsUpdate = true
+            m.frustumCulled = false // instances span the isle; the geo sphere would cull wrongly
+            scene.add(m)
+            return m
+        }
+        const plant = (list, sMin, sVar, tilt) => inst(palmGeo, scatterMat, list, ([x, h, z, r2, r3], p, eu, sv) => {
+            p.set(x, h - 0.15, z)
+            eu.set((r2 - 0.5) * tilt, r3 * Math.PI * 2, (r3 - 0.5) * tilt)
+            const s = sMin + r2 * sVar
+            sv.set(s, s, s)
+        })
+        plant(palms, 0.8, 0.7, 0.12)
+        inst(pineGeo, scatterMat, pines, ([x, h, z, r2, r3], p, eu, sv) => {
+            p.set(x, h - 0.1, z)
+            eu.set(0, r3 * Math.PI * 2, 0)
+            const s = 0.75 + r2 * 0.85
+            sv.set(s, s * (0.85 + r3 * 0.4), s)
+        })
+        const rockMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
+        const rc = new THREE.Color()
+        const rockMesh = inst(rockGeo, rockMat, rocks, ([x, h, z, r2, r3], p, eu, sv) => {
+            p.set(x, h - 0.25, z)
+            eu.set(r2 * Math.PI, r3 * Math.PI, (r2 - 0.5) * 0.6)
+            const s = 0.6 + r2 * 1.7
+            sv.set(s, s * 0.6, s * (0.7 + r3 * 0.5))
+        })
+        rocks.forEach((_, i) => rockMesh.setColorAt(i, rc.setHex(0x8b8578).offsetHSL(0, 0, (shash(i * 17 + 4) - 0.5) * 0.16)))
+        if (rockMesh.instanceColor) rockMesh.instanceColor.needsUpdate = true
+    }
+
     // ── clouds: cumuli over the thermals + scattered fair-weather puffs ─────
     const puff = softSprite()
     const clouds = []
