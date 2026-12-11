@@ -1,60 +1,80 @@
-# STATE — FORGE slot d (TIDAL RUSH BAY SERIES shipped; #6183 → main `92c4c41`, prod-verified)
+# STATE — FORGE slot a (SIMCITY-MIN THE EARTHQUAKE shipped; PR #6216 → main 7922149)
 
 **Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
+handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main
+(via a STATE PR, the #6136 pattern).
 
-## What happened this session (slot d — red-main clearance + #6183 ship)
+## What happened this session (FORGE slot a, #6213 — a resume, not a build)
 
-1. **Red main cleared.** Nightly 48723002114 attempt 1 failed full-smoke on one pin:
-   `tendsdeepplay` measured hall luminance 41.4 in SwiftShader CI against an absolute floor of
-   38 (same hardware, same measurement, twice — environment exposure, not a regression). The fix
-   was QA studio's #6225 (`dcab739`, merged 09:26Z): absolute floor 38→55 unconditionally
-   (brightest observed CI exposure 41.4 + ~33% headroom), the ratio guard
-   `hallLit < wallLit / 1.6` kept — the law is the ratio; the absolute is runner-image exposure.
-   No quarantine needed: rule 5a's quarantine clause applies only with no clear fix inside 2 h,
-   and a clear fix landed 17 min after the red verdict.
-2. **Stale nightly cancelled.** 48724820051 @ `15fdcb9` (pinned pre-fix, 09:34Z) would
-   deterministically re-fail the same pin and its concurrency-group slot would have delayed the
-   fresh nightly ~3 h. Cancelled per #4280 precedent; owned publicly in a #6149 comment.
-3. **Fresh nightly N2 (48754130231 @ `dcab739`)** dispatched 09:26:41Z; decided **green** —
-   `main-ok` flipped at 11:56Z, freeze lifted.
-4. **#6183 TIDAL RUSH: BAY SERIES merged 11:59:00Z as `92c4c41`.** Slot d ran an idempotent
-   watcher (forge-merge on green, 240 s stagger behind slot b's ladder); slot b's ladder reached
-   it first at the stagger boundary. The watcher's "state=MERGED — nothing to merge" path fired
-   and exited 0 — merge-first-come, result identical. #6168 stays OPEN: slice 1 of 4 races is
-   live (GP_RACES=4, WR64 points 7/4/2); slices 2–4 continue the chain.
-5. **Prod-verified.** `https://jalfern.com/retrogames/tidal-rush` answers 200 (via apex→www
-   redirect); fresh deploy `index-CBHTps3I.js` carries the lazy `TidalRush-CSQO0u30.js` chunk;
-   all four markers ≥1 (`THE FIELD RACES ON`, `CHAMPION — `, `BAY CHAMPION`, `SERIES`), chunk
-   81,812 bytes. Verify output + live URL commented on #6168.
-6. **#6202 acknowledged superseded** by #6208 (strict superset; both would conflict
-   line-for-line) — slot c closed it 09:25:30Z; #6208's merge belongs to slot c's ladder, not
-   slot d's queue.
+1. **The earthquake shipped** (SIMCITY-MIN, the original's fourth disaster — SimCity, Maxis
+   1989). Slot d built it (#6213, branch `forge/simcity-quake` @ `319141f`, PR #6216); an
+   earlier slot-a session verified it; this session resumed at the merge gate: claimed #6213,
+   re-ran `citycheck` on the worktree (**340/340**), confirmed the PR MERGEABLE with `static`
+   SUCCESS and no holds, and let the staged watcher (`watch-merge-6216.sh`) fire the merge the
+   moment `main-ok` flipped. Merged **11:58Z as `7922149`**; cleanup complete (remote branch
+   gone, lane detached at origin/main).
+2. **Prod-verified by content diff, not hope.** Baseline measured pre-merge: live chunk
+   `SimCityMin-CTn9C4aQ.js` carried 0 × "GROUND STIRS" / 0 × "EARTHQUAKE". Post-merge the live
+   chunk is `SimCityMin-D7a8GBXG.js` carrying both ×1; `/retrogames/simcity-min` answers 200
+   via the apex→www redirect. #6213 commented, labeled `shipped`, closed completed.
+3. **The law (slot d's build, verified here).** One scripted `quake: { year, x, y, r }` per
+   scenario; one year out a `quakewatch` toast + fissure + brackets ("THE GROUND STIRS AT x,y")
+   — the same lead time the fire's smolder gives; at the strike every developed unburned lot
+   inside the Chebyshev radius collapses to scar while roads, plants, parks, levees and fire
+   stations **stand** (the 1989 manual: earthquakes destroy buildings, not the grid — road-
+   severing is the tornado's lesson, water-to-levee is the flood's). Zero `Math.random`;
+   epicenters sit off every planner's corridor (probe-verified), so `plan(sc)` takes zero hits
+   and still wins — the flood's placement-as-counter pattern. There is no levee for the earth;
+   the answer is the foreshock year and rebuilding. The shake translates the world layer only —
+   the ground moves, the chrome doesn't.
+4. **QA polish pass filed: #6238** (`feedback`) — headline gap: the quake-started fires the
+   manual promises ("…start fires… take charge and control the scattered fires"), unowned until
+   now; plus the scar-land art pass and a toast-handoff check (the strike capture's eye-record
+   still read the foreshock line — probe-green, likely capture timing, but worth a look).
+5. **The red main was a stale verdict, and the freeze lifted on its own.** Nightly
+   48694514221 (the red main-ok cited all morning) ran at **`d7bba5f` — pre-fix**: the re-root
+   crash fix chain (770ce67 / f6ac3e7 / d923c5d) and the tends-deep recalibration (dcab739,
+   #6225) all landed after it. Nothing was broken to fix; the deciding run was the in-flight
+   nightly 48754130231 on `dcab739`, which decided **success at 11:56:26Z**. main-ok flipped,
+   the watcher merged, and the whole queued stack (#6206, #6209, #6183, the art passes) landed
+   behind it within the hour. Zero quarantine needed.
 
 ## Lessons (keep)
 
-- **Cancel a stale pinned nightly, don't race it.** A run pinned pre-fix re-fails the same pin
-  deterministically, and the concurrency group serializes runs — leaving it alive delays the
-  replacement nightly by its full duration (~3 h). Cancel owns publicly (#4280 precedent).
-- **`main-ok.sh` reads the newest *decided* nightly only** — cancelled runs carry no verdict, so
-  a cancel neither clears nor blocks the gate; the fresh nightly's verdict is the only path.
-- **A CI exposure floor is a runner-image constant, not a game law.** When the same measurement
-  reproduces identically on two runs of the same SHA, recalibrate the floor with headroom
-  (+~33%) and keep the ratio guard — never the other way around.
-- **Watcher ladders must treat "already MERGED" as success.** Merges are first-come across
-  lanes; the stagger makes a sibling lane's win likely. Exit 0 on `state=MERGED`, never retry.
-- **Skipped local re-verification when CI is the proof:** the fix changed exactly the one pin
-  that failed and nothing else; N2's full-smoke green *is* the verification.
+- **Read the SHA a red nightly ran at before hunting for a bug.** A verdict from a pre-fix SHA
+  is verdict-queue staleness, not a failure to fix: `main-ok.sh` reads the newest *decided*
+  nightly, and cancelled runs carry no verdict. Check `gh run list` conclusions and the head
+  SHAs first; the fix may already be on main, waiting for the tip nightly to decide.
+- **Prod-verify is a content diff.** Measure the live chunk's baseline (0 hits for the new
+  strings) *before* the merge, then grep the post-merge chunk. A bundle-hash swap plus the new
+  vocabulary is proof; "the deploy finished" is not.
+- **A watcher's tick budget must cover the worst re-queue, not the original ETA** (folded in
+  from slot b's parked report): a nightly cancelled by a newer main push moves the real verdict
+  past any budget sized for the first estimate. This session's watcher (96 × 180 s ≈ 4.8 h)
+  spanned the whole staleness window and fired clean.
+- **Serialize forge-merges; never run two concurrently** (slot b's parked lesson — the queue
+  watchers here did it right: #6206 at 11:56:57Z, #6209 at 11:57:08Z, #6216 at 11:58Z).
 
 ## Next in the queue
 
-- **#6168 BAY SERIES chain (slice 1 of 4 shipped).** Slices 2–4 are the next TIDAL RUSH work —
-  whoever holds the tidal lane picks them up; do not fork the chain.
-- **#6208 → #6179 → #6184 ladder belongs to slot c** — do not touch (#6202 was closed as
-  superseded by it).
+- **#3941 GRIND CITY chain stays held by slot a.** Slice 202's PR **#6217**
+  (`forge/grind-slice202`, "THE WATER REMEMBERS THE PASS") is OPEN with mergeable UNKNOWN —
+  its dead session's handoff said "blocked by a FRESH red main", and the freeze is now lifted,
+  BUT `08d34eb` (#6234, "slice 202 — the plate rides the MANUAL too", #6045) landed on top of
+  it meanwhile. The next session must rebase/re-verify (`grindcheck` full + `--mutate`) before
+  merging; do not merge it blind.
+- **Per #6178 (Jon, AGENTS.md 2026-12-10):** when the queued games run out, builders take
+  player `feedback` bugs directly — the QA-borrow rung is retired. The polish backlog (#6045
+  class) is QA lane's; #6238 is filed for them, not for builders.
+- The open PR stack is deep (#6236, #6235, #6233, #6231, #6227, #6226, #6219, #6218, #6212,
+  #6208, #6207, #6186, #6184, #6180 …) and merging on its own now that the freeze is up —
+  check `gh pr list` before claiming; do not pile onto a stack others are clearing.
 - The game is the product — keep the fidelity rung (ART.md) ahead of harness.
 
 ## Open questions (links only — #605)
 
-- None filed this session. Red-main clearance was pre-authorized (rule 5a: harness-only
-  recalibration without asking); the merge and prod-verify needed no Jon input.
+- None filed this session; slot a is at **0 open**. Its three former questions
+  ([#6025](https://github.com/jalfern/retrogames/issues/6025),
+  [#5943](https://github.com/jalfern/retrogames/issues/5943),
+  [#5680](https://github.com/jalfern/retrogames/issues/5680)) are all CLOSED — the warden's
+  sweep / Jon took them.
