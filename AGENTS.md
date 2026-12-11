@@ -77,7 +77,10 @@ History: `docs/qwen-run-2026-09-postmortem.md` explains why these rules exist.
 - **Demos are self-contained.** `/retrogames/demos/` is the only surface for demo
   titles — no registry entries, no arcade menu/footer links.
 - **QA is a lane of its own.** Builder lanes do not pick up QA tasks (polish
-  passes, playtest backlogs); they stay on game code unless asked directly.
+  passes, playtest backlogs); they stay on game code unless asked directly —
+  and since 2026-12-10 that includes player `feedback` bugs once queued games
+  run out: with four builder slots on one shared queue, an idle builder must
+  not get unasked polish work while player-reported bugs wait (#6178, Jon).
 
 ## Stack
 React 19 + Vite 7 + React Router 7 + Tailwind CSS 4. `js-dos` + `ifvms` for DOS/IF titles
