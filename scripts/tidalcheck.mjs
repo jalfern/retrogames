@@ -26,6 +26,7 @@
 //      node scripts/tidalcheck.mjs --mutate=readflip   (read amplifies climbs → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=readskill  (skill ceiling gone → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=readblind  (readSea blind → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=exitflat   (THE EXIT dead → red, #6168)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -200,6 +201,14 @@ if (MUT) {
         readflip: { from: 'const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))', to: 'const strain = Math.max(0, Math.max(-1, readSea(gs, c) / READ_REF))', note: 'read amplifies on climbs — the bump-bubble grind returns' },
         readskill: { from: 'steer * (1 + strain * READ_GAIN * c.skill)', to: 'steer * (1 + strain * READ_GAIN)', note: 'skill ceiling removed — every rival reads at full skill' },
         readblind: { from: 'export function readSea(gs, c) {', to: 'export function readSea(gs, c) { return 0', note: 'readSea blind — the lookahead never sees the sea' },
+        // #6168 slice 6 — THE EXIT: the splash pays for the hull's state.
+        // exitflat is the wiring mutant — the law function stays intact, so
+        // only the landing-tick mirror pin can see it.
+        exitflat: { from: 'c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)', to: 'c.speed *= 0.985', note: 'THE EXIT dead — the flat 0.985 whisper returns' },
+        exitnobrake: { from: 'brake ? EXIT_BRAKE :', to: 'brake ? 1 :', note: 'the brake bail rides the gas band — bailing exits clean' },
+        exitflip: { from: 'EXIT_SOFT * (1 - absorb)', to: 'EXIT_SOFT * absorb', note: 'impact inverted — a slammed descent exits CLEANER' },
+        exitnolevel: { from: 'EXIT_LEVEL * level', to: 'EXIT_LEVEL * 0', note: 'the level term dead — a leaned hull exits as straight as a level one' },
+        exitmin: { from: 'export const EXIT_MIN = 0.92', to: 'export const EXIT_MIN = 0.80', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -211,7 +220,7 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad,
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
@@ -2504,6 +2513,130 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('slice 5: step applies rivalPad to the rivals — the law lives on the rival pad path',
         g3.crafts[1].steer === prePad.steer && Math.abs(prePad.steer) < 1,
         `${g3.crafts[1].steer} vs ${prePad.steer}`)
+}
+
+// 21. THE EXIT (slice 6, #6168): the splash pays for the hull's state at
+// touchdown — commit (throttle/brake), level (lean) and softness (absorb)
+// blend into a quality that keeps between EXIT_MIN and EXIT_MAX of the way.
+// Pinned twice, §20 style: the law as a pure exported function, bit-exact
+// against a hand-copied mirror of the constants (re-tuning the law reddens
+// the pins on purpose — the constants ARE the law), and the landing tick as a
+// full float-op mirror through step() (a flat-whisper regression reddens the
+// wiring pins even though the law function itself stays intact). The law is
+// pure — four scalars in, no game state — so it cannot move the rng stream;
+// the twin pin proves the landing stays byte-identical in lockstep.
+{
+    console.log('\n21. the exit (slice 6)')
+
+    // law constants hand-copied from sim.js — re-tuning the law reddens these
+    // pins on purpose; the constants ARE the law
+    const COMMIT = 0.55, LEVEL = 0.35, SOFT = 0.10
+    const BRAKE = 0.2, COAST = 0.5
+    const MIN = 0.92, MAX = 1.00, LM = 0.62 // LEAN_MAX — the level axis saturates here
+    // the mirror, re-derived here op-for-op (same engine → bit-exact)
+    const qOf = (brake, throttle, lean, absorb) => Math.min(1, Math.max(0,
+        COMMIT * (brake ? BRAKE : (throttle > 0.5 ? 1 : COAST))
+            + LEVEL * (1 - Math.min(1, Math.abs(lean) / LM))
+            + SOFT * (1 - absorb)))
+    const mOf = (brake, throttle, lean, absorb) => MIN + qOf(brake, throttle, lean, absorb) * (MAX - MIN)
+
+    // (a) the law as a pure function — corners bit-exact, ladders monotone
+    ok('slice 6: perfect exit keeps ALL of it (bit-exact)',
+        exitMultiplier(false, 1, 0, 0) === 1 && exitMultiplier(false, 1, 0, 0) === mOf(false, 1, 0, 0))
+    ok('slice 6: worst bail scrubs to the floor — gas gone, hull over, slammed down (bit-exact)',
+        exitMultiplier(true, 0, LM, 1) === mOf(true, 0, LM, 1), `${exitMultiplier(true, 0, LM, 1)}`)
+    ok('slice 6: the commit ladder is strictly monotone — brake < coast < gas',
+        exitMultiplier(true, 1, 0, 0) < exitMultiplier(false, 0, 0, 0)
+            && exitMultiplier(false, 0, 0, 0) < exitMultiplier(false, 1, 0, 0),
+        `${exitMultiplier(true, 1, 0, 0)} / ${exitMultiplier(false, 0, 0, 0)} / ${exitMultiplier(false, 1, 0, 0)}`)
+    ok('slice 6: the throttle boundary is exactly >0.5 — half-gas settles, a shade more commits (bit-exact)',
+        exitMultiplier(false, 0.5, 0, 0) === mOf(false, 0, 0, 0) && exitMultiplier(false, 0.51, 0, 0) === mOf(false, 1, 0, 0)
+            && exitMultiplier(false, 0.5, 0, 0) !== exitMultiplier(false, 0.51, 0, 0))
+    ok('slice 6: the level ladder is strictly monotone — straighter hull, faster exit',
+        exitMultiplier(false, 1, 0, 0) > exitMultiplier(false, 1, LM / 2, 0)
+            && exitMultiplier(false, 1, LM / 2, 0) > exitMultiplier(false, 1, LM, 0))
+    ok('slice 6: past full lean the level term clamps — no exit is worse than the floor',
+        exitMultiplier(false, 1, LM * 5, 0) === exitMultiplier(false, 1, LM, 0))
+    ok('slice 6: the impact ladder is strictly monotone — harder slam, deeper scrub',
+        exitMultiplier(false, 1, 0, 0) > exitMultiplier(false, 1, 0, 0.5)
+            && exitMultiplier(false, 1, 0, 0.5) > exitMultiplier(false, 1, 0, 1))
+    ok('slice 6: bailing is always worse at the same impact — the gradient exists',
+        [0, 0.5, 1].every((a) => exitMultiplier(true, 1, 0, a) < exitMultiplier(false, 1, 0, a)))
+    // bounds over a fixed grid (no rng): the multiplier never leaves [MIN, MAX]
+    let lo = Infinity, hi = -Infinity, inBounds = true
+    for (const b of [false, true]) for (const t of [0, 0.5, 1]) for (const l of [0, 0.3, LM, -LM]) for (const a of [0, 0.5, 1]) {
+        const m = exitMultiplier(b, t, l, a)
+        if (m < MIN || m > MAX) inBounds = false
+        lo = Math.min(lo, m); hi = Math.max(hi, m)
+    }
+    ok('slice 6: the multiplier never leaves [EXIT_MIN, EXIT_MAX] — and touches both ends',
+        inBounds && lo === mOf(true, 0, LM, 1) && hi === 1, `lo=${lo} hi=${hi}`)
+    ok('slice 6: the exit law is pure — four scalars in, no game state to draw rng from',
+        exitQuality.length === 4 && exitMultiplier.length === 4
+            && exitMultiplier(false, 1, 0, 0) === exitMultiplier(false, 1, 0, 0))
+
+    // (b) the wiring: a forced air lands through step() and the touchdown speed
+    // is a FULL float-op mirror — drive leg, the law, slope push, turn scrub —
+    // recomputed here op-for-op. exitflat (the law call swapped for a constant)
+    // reddens this pin even though the law function itself stays intact.
+    const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const E = 1.4      // attitude probe distance, metres (sim.js)
+    const VCAP = 17.0  // V_MAX — hand-copied; the cruise ceiling
+    const expectLanding = (g, p, pre, pad) => {
+        // drive leg (thrust/drag/brake, vCap ease, floor) — p.throttle/p.rain
+        // are frozen after the drive leg, so the post-tick reads ARE the values
+        const brakeAmt = pad.brake ? (pad.throttle > 0.5 ? Math.min(10, THRUST * pad.throttle - 0.2) : 10) : 0
+        let v = pre.speed + (THRUST * p.throttle - (DRAG + RAIN_DRAG * p.rain) * pre.speed * pre.speed - brakeAmt) * DT
+        if (v > VCAP) v = Math.max(VCAP, v - 8 * DT)
+        if (v < 0) v = 0
+        v *= exitMultiplier(pad.brake, p.throttle, p.lean, p.absorb) // THE EXIT — the same call
+        // the sea pushes back: attitude samples at the PRE-move position with
+        // the post-tick heading (gs.t advances at the END of step())
+        const tIn = g.t - DT
+        const fx = Math.sin(p.heading), fz = Math.cos(p.heading)
+        const ahead = heightAt(pre.x + fx * E, pre.z + fz * E, tIn, g.seaCur)
+        const astern = heightAt(pre.x - fx * E, pre.z - fz * E, tIn, g.seaCur)
+        const slope = (ahead - astern) / (2 * E)
+        v += -G * slope * SLOPE_COUPLE * DT
+        v -= (Math.abs(p.lean) / LEAN_MAX) * SCRUB * v * DT
+        return v < 0 ? 0 : v
+    }
+    const landRun = (g, pad) => {
+        for (let t = 0; t < 92; t++) step(g, idle) // wait out the start lights
+        const p = g.crafts[0]
+        p.airborne = true; p.vy = 0.5; p.y = heightAt(p.x, p.z, g.t, g.seaCur) + 0.25; p.speed = 12
+        for (let t = 0; t < 120; t++) {
+            const pre = { x: p.x, z: p.z, speed: p.speed }
+            step(g, pad)
+            if (!p.airborne) return { p, pre }
+        }
+        return null
+    }
+    const gasPad = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+    const bailPad = { throttle: 1, steer: 0, brake: true, a: false, b: false }
+    const gA = makeGame(7); const runA = landRun(gA, gasPad)
+    const gB = makeGame(7); const runB = landRun(gB, bailPad)
+    ok('slice 6: the forced air lands (both scenarios)', runA !== null && runB !== null)
+    if (runA && runB) {
+        const { p: pA, pre: preA } = runA, { p: pB, pre: preB } = runB
+        ok('slice 6: clean landing — the touchdown speed is the full mirror, bit-exact',
+            pA.speed === expectLanding(gA, pA, preA, gasPad), `${pA.speed} vs ${expectLanding(gA, pA, preA, gasPad)}`)
+        ok('slice 6: bail landing — the same mirror on the brake band, bit-exact',
+            pB.speed === expectLanding(gB, pB, preB, bailPad), `${pB.speed} vs ${expectLanding(gB, pB, preB, bailPad)}`)
+        ok('slice 6: the bail exits slower than the clean run — same send, worse splash',
+            pB.speed < pA.speed, `${pB.speed} vs ${pA.speed}`)
+        ok('slice 6: sunny bay, no front, no rain, inside the bounds — the mirror premises hold',
+            gA.front === null && pA.rain === 0 && pB.rain === 0
+                && ((pA.x / (RX + 26)) ** 2 + (pA.z / (RZ + 26)) ** 2) <= 1
+                && ((pB.x / (RX + 26)) ** 2 + (pB.z / (RZ + 26)) ** 2) <= 1)
+        ok('slice 6: nothing bumped the hulls on the landing ticks — the mirror saw no contact',
+            !gA.events.some((e) => e.type === 'bump') && !gB.events.some((e) => e.type === 'bump'))
+    }
+    // (c) lockstep: identical twins stay byte-identical across the landing —
+    // the law adds nothing to the stream the referee hashes
+    const gA2 = makeGame(7); const runA2 = landRun(gA2, gasPad)
+    ok('slice 6: identical twins land byte-identical — the law never moves the lockstep stream',
+        runA2 !== null && stateHash(gA2) === stateHash(gA))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

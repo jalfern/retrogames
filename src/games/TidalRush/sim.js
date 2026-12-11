@@ -377,6 +377,23 @@ export function windGust(gs) {
     return 0.78 + 0.22 * Math.sin(gs.t * 1.7 + s * 0.64) * Math.sin(gs.t * 0.53 + 1.7)
 }
 
+// --- slice 6: THE EXIT — the touchdown law, pure --------------------------------
+// No game state, no rng: the landing tick wires this in with one call, and
+// tidalcheck §21 pins the exact multiplier bit-for-bit against a hand-copied
+// mirror of the constants. q blends the three hull-state axes (commit from
+// throttle/brake — post-penalty, so a missed gate also costs the clean exit;
+// level from lean; softness from the captured impact); the multiplier keeps
+// between EXIT_MIN and EXIT_MAX of the way in.
+export function exitQuality(brake, throttle, lean, absorb) {
+    const commit = brake ? EXIT_BRAKE : (throttle > 0.5 ? 1 : EXIT_COAST)
+    const level = 1 - Math.min(1, Math.abs(lean) / LEAN_MAX)
+    return Math.min(1, Math.max(0,
+        EXIT_COMMIT * commit + EXIT_LEVEL * level + EXIT_SOFT * (1 - absorb)))
+}
+export function exitMultiplier(brake, throttle, lean, absorb) {
+    return EXIT_MIN + exitQuality(brake, throttle, lean, absorb) * (EXIT_MAX - EXIT_MIN)
+}
+
 // per-craft physics; pad = {throttle 0..1, steer -1..1, brake, a, b}
 function stepCraft(gs, c, pad) {
     const g = gs.course.gates
@@ -580,11 +597,7 @@ function stepCraft(gs, c, pad) {
             // water the difference. `absorb` is the impact captured above;
             // `c.throttle` is post-penalty-cap, so a missed gate also costs the
             // clean-exit commit. Zero rng — the lockstep stream never moves.
-            const commit = pad.brake ? EXIT_BRAKE : (c.throttle > 0.5 ? 1 : EXIT_COAST)
-            const level = 1 - Math.min(1, Math.abs(c.lean) / LEAN_MAX)
-            const exitQ = Math.min(1, Math.max(0,
-                EXIT_COMMIT * commit + EXIT_LEVEL * level + EXIT_SOFT * (1 - c.absorb)))
-            c.speed *= EXIT_MIN + exitQ * (EXIT_MAX - EXIT_MIN)
+            c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)
         }
     } else {
         c.y = surfY
