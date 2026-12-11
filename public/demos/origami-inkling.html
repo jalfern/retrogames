@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SELF-FOLDING ORIGAMI — a washi sheet folds itself on a warm workbench</title>
+<meta name="description" content="A flat cream sheet of washi paper folds itself, one honest crease at a time, into three origami figures — crane, frog and boat — on a warm blueprint workbench. The creases it leaves behind survive the unfold and accumulate on the desk." />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #060811; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, monospace; touch-action: none; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
+  .hud {
+    position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 6; pointer-events: none; color: #f3e9d2; user-select: none;
+    text-shadow: 0 1px 4px rgba(4,6,12,.75); max-width: 340px;
+  }
+  .hud .name { font-size: 13px; font-weight: 800; letter-spacing: .30em; }
+  .hud .sub { font-size: 9px; letter-spacing: .22em; opacity: .8; margin-top: 5px; }
+  .hud .hint { font-size: 9px; letter-spacing: .16em; opacity: .68; margin-top: 9px; transition: opacity 1.1s ease; line-height: 1.7; }
+  .hud.faded .hint { opacity: 0; }
+  .mutechip {
+    position: fixed; top: max(11px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+    z-index: 7; pointer-events: auto; cursor: pointer; user-select: none;
+    font-size: 9px; letter-spacing: .18em; font-weight: 700; color: #e9ddba;
+    background: rgba(10,14,24,.5); border: 1px solid rgba(243,233,210,.30);
+    border-radius: 20px; padding: 6px 12px; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .mutechip.off { opacity: .5; }
+  .figchip {
+    position: fixed; top: max(11px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left));
+    z-index: 7; pointer-events: none; user-select: none;
+    font-size: 9px; letter-spacing: .24em; font-weight: 700; color: #e9ddba;
+    background: rgba(10,14,24,.42); border: 1px solid rgba(243,233,210,.26);
+    border-radius: 6px; padding: 6px 10px; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  }
+  .figchip .dot { display: inline-block; width: 18px; height: 2px; margin: 0 7px 3px 2px; background: #ffb454; vertical-align: middle; border-radius: 2px; }
+  .figchip .dim { opacity: .5; }
+  @media (max-width: 620px) {
+    .hud { max-width: 250px; }
+    .hud .name { font-size: 11px; letter-spacing: .24em; }
+    .hud .sub { font-size: 8px; letter-spacing: .18em; }
+    .hud .hint { font-size: 8px; letter-spacing: .12em; }
+    .figchip { font-size: 8px; letter-spacing: .18em; padding: 5px 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="figchip" id="figchip"></div>
+<div class="mutechip" id="mutechip">SOUND ON</div>
+<div class="hud" id="hud">
+  <div class="name">SELF-FOLDING ORIGAMI</div>
+  <div class="sub">WASHI SHEET · HONEST CREASES · AUTO-FOLD</div>
+  <div class="hint" id="hint">TAP TO JUMP THE FOLD · DRAG ↕ TO TILT THE BENCH<br/>M TO MUTE</div>
+</div>
+<script>
+(function () {
+  'use strict'
+
+  // ───────────────────────── utilities ─────────────────────────
+  const TAU = Math.PI * 2
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+  const lerp = (a, b, t) => a + (b - a) * t
+  const smooth = t => t * t * (3 - 2 * t)
+  const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+  const easeOut = t => 1 - Math.pow(1 - t, 3)
+  function mulberry(seed) {
+    let a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+
+  const canvas = document.getElementById('scene')
+  const ctx = canvas.getContext('2d')
+  const DPR = Math.min(window.devicePixelRatio || 1, 2)
+
+  let W = 0, H = 0, cx = 0, cy = 0, sc = 0
+  const ELEV_BASE = 0.78
+
+  // ───────────────────────── desk state ─────────────────────────
+  let pointer = { x: 0, y: 0, down: false, dragId: null }
+  let elevation = ELEV_BASE
+  let elevationDrag = 0
+  let elevationTarget = ELEV_BASE
+  let sway = 0
+  let muted = false
+  let started = false
+
+  function layout() {
+    W = window.innerWidth; H = window.innerHeight
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR)
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px'
+    const minSide = Math.min(W, H)
+    sc = minSide * 0.335
+    cx = W / 2
+    cy = H * (H > W ? 0.44 : 0.47)
+  }
+  window.addEventListener('resize', layout)
+  window.addEventListener('orientationchange', layout)
+
+  // ───────────────────────── audio ─────────────────────────
+  let ac = null
+  function ensureAudio() {
+    if (ac) return ac
+    try { ac = new (window.AudioContext || window.webkitAudioContext)() } catch (e) { ac = null }
+    return ac
+  }
+  function env(g, t0, a, peak, dec) {
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.linearRampToValueAtTime(peak, t0 + a)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec)
+  }
+  function playFold() {
+    if (muted) return
+    const a = ensureAudio(); if (!a) return
+    const t0 = a.currentTime
+    const osc = a.createOscillator(); osc.type = 'sawtooth'
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(1400, t0); lp.frequency.exponentialRampToValueAtTime(220, t0 + 0.42)
+    osc.frequency.setValueAtTime(140, t0); osc.frequency.linearRampToValueAtTime(440, t0 + 0.32)
+    const g = a.createGain(); env(g, t0, 0.02, 0.16, 0.4)
+    osc.connect(lp).connect(g).connect(a.destination)
+    osc.start(t0); osc.stop(t0 + 0.5)
+  }
+  function playCommit() {
+    if (muted) return
+    const a = ensureAudio(); if (!a) return
+    const t0 = a.currentTime
+    const o = a.createOscillator(); o.type = 'sine'
+    o.frequency.setValueAtTime(85, t0); o.frequency.exponentialRampToValueAtTime(52, t0 + 0.08)
+    const g = a.createGain(); env(g, t0, 0.005, 0.35, 0.14)
+    o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + 0.22)
+    const len = Math.floor(a.sampleRate * 0.05)
+    const buf = a.createBuffer(1, len, a.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len)
+    const src = a.createBufferSource(); src.buffer = buf
+    const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1600
+    const g2 = a.createGain(); env(g2, t0, 0.003, 0.09, 0.05)
+    src.connect(hp).connect(g2).connect(a.destination); src.start(t0)
+  }
+  function playUnfold() {
+    if (muted) return
+    const a = ensureAudio(); if (!a) return
+    const t0 = a.currentTime
+    const osc = a.createOscillator(); osc.type = 'triangle'
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900
+    osc.frequency.setValueAtTime(360, t0); osc.frequency.linearRampToValueAtTime(95, t0 + 0.38)
+    const g = a.createGain(); env(g, t0, 0.02, 0.11, 0.38)
+    osc.connect(lp).connect(g).connect(a.destination)
+    osc.start(t0); osc.stop(t0 + 0.46)
+  }
+  function playChime() {
+    if (muted) return
+    const a = ensureAudio(); if (!a) return
+    const t0 = a.currentTime
+    const notes = [523.25, 659.26, 783.99]
+    notes.forEach((f, i) => {
+      const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = f
+      const g = a.createGain()
+      const t = t0 + i * 0.09
+      env(g, t, 0.01, 0.14, 0.55)
+      o.connect(g).connect(a.destination)
+      o.start(t); o.stop(t + 0.66)
+    })
+  }
+
+  // ───────────────────────── geometric primitives ─────────────────────────
+  const SHEET = { x0: -1, y0: -1, x1: 1, y1: 1 }
+
+  function clipPolyToHalfplane(poly, p, m) {
+    // keep points with (v - p)·m > 0 (moving side)
+    const out = []
+    const n = poly.length
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n]
+      const da = (a[0] - p[0]) * m[0] + (a[1] - p[1]) * m[1]
+      const db = (b[0] - p[0]) * m[0] + (b[1] - p[1]) * m[1]
+      const aIn = da > 1e-9, bIn = db > 1e-9
+      if (aIn) out.push(a)
+      if (aIn !== bIn) {
+        const t = da / (da - db)
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      }
+    }
+    return out
+  }
+
+  function clipSegToHalfplane(a, b, p, m) {
+    const da = (a[0] - p[0]) * m[0] + (a[1] - p[1]) * m[1]
+    const db = (b[0] - p[0]) * m[0] + (b[1] - p[1]) * m[1]
+    if (da <= 1e-9 && db <= 1e-9) return null
+    if (da > 1e-9 && db > 1e-9) return [a, b]
+    const t = da / (da - db)
+    const cut = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    if (da > 1e-9) return [a, cut]
+    return [cut, b]
+  }
+
+  function clipSegStationary(a, b, p, m) {
+    // keep the part of the segment on the NON-moving side (d < 0)
+    const da = (a[0] - p[0]) * m[0] + (a[1] - p[1]) * m[1]
+    const db = (b[0] - p[0]) * m[0] + (b[1] - p[1]) * m[1]
+    const in0 = da <= 1e-9, in1 = db <= 1e-9
+    if (in0 && in1) return [a, b]
+    if (!in0 && !in1) return null
+    const t = da / (da - db)
+    const cut = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    if (in0) return [a, cut]
+    return [cut, b]
+  }
+
+  // reflect a point across the line p + t·dir
+  function reflectPoint(v, p, dir) {
+    const rx = v[0] - p[0], ry = v[1] - p[1]
+    const a = rx * dir[0] + ry * dir[1]
+    const rfx = rx - a * dir[0], rfy = ry - a * dir[1]
+    // n̂ = (-dir.y, dir.x); the perpendicular-ish component = (rfx, rfy)
+    return [p[0] + a * dir[0] - rfx, p[1] + a * dir[1] - rfy]
+  }
+
+  // ───────────────────────── crease storage ─────────────────────────
+  // Each part carries its own crease segments in 2D flat coords.
+  function makePart(poly, face, creases) {
+    // creases are [x1, y1, x2, y2] flat segments in sheet-space 2D
+    return { poly: poly.slice(), face: face, creases: (creases || []).map(c => [c[0], c[1], c[2], c[3]]) }
+  }
+
+  // ───────────────────────── figure definitions ─────────────────────────
+  // Fold steps: { p:[x,y], dir:[dx,dy] unit, side:+1|-1 }
+  // The moving side is where (v - p)·m̂ > 0, m̂ = side*(-dir.y, dir.x).
+  const SQRT2 = Math.SQRT1_2
+  const FIGURES = [
+    {
+      name: 'CRANE', sub: 'APEX · WING CAP · TAIL',
+      steps: [
+        { p: [0, 0], dir: [SQRT2, SQRT2], side: -1 },
+        { p: [0, 0.42], dir: [1, 0], side: 1 },
+        { p: [-0.52, 0], dir: [0, 1], side: 1 },
+      ],
+    },
+    {
+      name: 'FROG', sub: 'LEGS · KNEE · HEAD PAD',
+      steps: [
+        { p: [0, 0], dir: [1, 0], side: 1 },
+        { p: [0.22, 0], dir: [0, 1], side: -1 },
+        { p: [0.22, 0], dir: [0.669, 0.743], side: 1 },
+      ],
+    },
+    {
+      name: 'BOAT', sub: 'HULL · STERN · RUDDER',
+      steps: [
+        { p: [0, 0], dir: [1, 0], side: 1 },
+        { p: [0.12, 0], dir: [0, 1], side: 1 },
+        { p: [0.12, -1], dir: [0.669, 0.743], side: -1 },
+      ],
+    },
+  ]
+
+  const FOLD_MS = 780
+  const STEP_PAUSE_MS = 200
+  const HOLD_MS = 1900
+  const UNFOLD_MS = 520
+  const INTERFIG_MS = 1100
+  const STEP_LEAD_MS = 0
+
+  // ───────────────────────── sim state ─────────────────────────
+  let flat = null          // { parts: [{poly, face, creases}] } current flat-sheet committed state
+  let curFigure = 0
+  let foldIndex = 0
+  let state = 'IDLE'       // IDLE | FOLDING | HOLDING | UNFOLDING | FLAT
+  let stepProgress = 1     // current fold step's t (1 = done)
+  let interTimer = 0
+  let history = []         // committed fold steps awaiting unfold
+  let creaseCount = 0
+  let frames = 0
+  let simT = 0
+  let lastFoldAt = 0
+  let audioUnlocked = false
+  let holdTimer = 0
+  let unfoldIndex = 0
+  let curStepSplit = null  // { stationary:[...], moving:[...], step } for the active fold
+  let folding = null       // { step, stationary, moving, from, to, t, ... }
+  let unfolding = null     // { historyEntry, t }
+
+  function newPaper() {
+    const poly = [[SHEET.x0, SHEET.y0], [SHEET.x1, SHEET.y0], [SHEET.x1, SHEET.y1], [SHEET.x0, SHEET.y1]]
+    return { parts: [makePart(poly, 'front', [])] }
+  }
+
+  function countCreases() {
+    let n = 0
+    for (const p of flat.parts) n += p.creases.length
+    return n
+  }
+
+  function intersectLineWithPoly(p, dir, poly) {
+    // returns segments [ [a], [b] ] of the fold line that cut the poly
+    const segs = []
+    const n = poly.length
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n]
+      // solve a + t*(b-a) = p + u*dir  for u along the line
+      const d = [b[0] - a[0], b[1] - a[1]]
+      const cross = dir[0] * d[1] - dir[1] * d[0]
+      if (Math.abs(cross) < 1e-9) continue
+      // t solves a + t*d = p + u*dir:  t = ((a-p) x dir) / (dir x d)
+      const t = ((a[0] - p[0]) * dir[1] - (a[1] - p[1]) * dir[0]) / cross
+      const u = ((a[0] + t * d[0] - p[0]) * dir[0] + (a[1] + t * d[1] - p[1]) * dir[1]) / (dir[0] * dir[0] + dir[1] * dir[1])
+      if (t < -1e-9 || t > 1 + 1e-9) continue
+      const pt = [a[0] + t * d[0], a[1] + t * d[1]]
+      segs.push([u, pt])
+    }
+    if (segs.length < 2) return []
+    segs.sort((a, b) => a[0] - b[0])
+    const result = []
+    for (let i = 0; i < segs.length - 1; i += 2) {
+      if (i + 1 < segs.length) result.push([segs[i][1], segs[i + 1][1]])
+    }
+    return result
+  }
+
+  function commitCurrentStep() {
+    // apply the current fold step: reflect moving parts, flip face, accumulate hinge
+    if (!folding) return
+    const step = folding.step
+    const moved = folding.moving
+    const sta = folding.stationary
+    // reflect moving parts across the hinge
+    const reflected = []
+    for (const part of moved) {
+      const newPoly = part.poly.map(v => reflectPoint(v, step.p, step.dir))
+      const newCreases = part.creases.map(c => {
+        const a = reflectPoint([c[0], c[1]], step.p, step.dir)
+        const b = reflectPoint([c[2], c[3]], step.p, step.dir)
+        return [a[0], a[1], b[0], b[1]]
+      })
+      reflected.push(makePart(newPoly, part.face === 'front' ? 'back' : 'front', newCreases))
+    }
+    // hinge crease on the stationary parts
+    const hingeStationary = []
+    for (const part of sta) {
+      const segs = intersectLineWithPoly(step.p, step.dir, part.poly)
+      const creases = part.creases.concat(segs.map(s => [s[0][0], s[0][1], s[1][0], s[1][1]]))
+      hingeStationary.push(makePart(part.poly, part.face, creases))
+    }
+    // hinge crease on the flap (same segment, on the reflected flap)
+    for (let i = 0; i < reflected.length; i++) {
+      const segs = intersectLineWithPoly(step.p, step.dir, moved[i].poly)
+      const reflectedCreases = reflected[i].creases.concat(segs.map(s => {
+        // the hinge is the same geometric segment; reflect it onto the flap's
+        // reflected frame (it is invariant under the reflection itself)
+        const a = reflectPoint(s[0], step.p, step.dir)
+        const b = reflectPoint(s[1], step.p, step.dir)
+        return [a[0], a[1], b[0], b[1]]
+      }))
+      reflected[i].creases = reflectedCreases
+    }
+    flat = { parts: hingeStationary.concat(reflected) }
+    history.push({ p: step.p.slice(), dir: step.dir.slice(), side: step.side, moving: moved.map(part => ({ poly: part.poly.slice(), creases: part.creases.map(c => [c[0], c[1], c[2], c[3]]), face: part.face })) })
+    foldIndex++
+    folding = null
+    creaseCount = countCreases()
+  }
+
+  function makeStepPlan(step) {
+    // split flat.parts into stationary + moving for the given fold step
+    const m = [step.side * (-step.dir[1]), step.side * step.dir[0]]
+    const stationary = []
+    const moving = []
+    for (const part of flat.parts) {
+      // stationary side = -m
+      const staPoly = clipPolyToHalfplane(part.poly, step.p, [-m[0], -m[1]])
+      const movPoly = clipPolyToHalfplane(part.poly, step.p, m)
+      if (staPoly.length >= 3) {
+        const staCreases = []
+        for (const c of part.creases) {
+          const s = clipSegStationary([c[0], c[1]], [c[2], c[3]], step.p, m)
+          // stationary side = -m: seg must lie on the -m side; clipSegStationary keeps the part with (v-p)·m <= 0
+          if (s) staCreases.push([s[0][0], s[0][1], s[1][0], s[1][1]])
+        }
+        stationary.push(makePart(staPoly, part.face, staCreases))
+      }
+      if (movPoly.length >= 3) {
+        const movCreases = []
+        for (const c of part.creases) {
+          const s = clipSegToHalfplane([c[0], c[1]], [c[2], c[3]], step.p, m)
+          if (s) movCreases.push([s[0][0], s[0][1], s[1][0], s[1][1]])
+        }
+        moving.push(makePart(movPoly, part.face, movCreases))
+      }
+    }
+    return { stationary, moving, step, m }
+  }
+
+  // ───────────────────────── simulation flow ─────────────────────────
+  function beginFigure(i) {
+    curFigure = i
+    foldIndex = 0
+    history = []
+    flat = newPaper()
+    state = 'FOLDING'
+    stepProgress = 0
+    startStep(0)
+  }
+
+  function startStep(i) {
+    const step = FIGURES[curFigure].steps[i]
+    const plan = makeStepPlan(step)
+    if (plan.moving.length === 0) {
+      // nothing to move — skip this step (honest no-op: the line misses the paper)
+      foldIndex = i + 1
+      advanceStep()
+      return
+    }
+    folding = {
+      step: step, stationary: plan.stationary, moving: plan.moving, m: plan.m,
+      t: 0, dur: FOLD_MS,
+    }
+    state = 'FOLDING'
+    lastFoldAt = simT
+    playFold()
+  }
+
+  function advanceStep() {
+    if (foldIndex >= FIGURES[curFigure].steps.length) {
+      state = 'HOLDING'
+      holdTimer = 0
+      playChime()
+      return
+    }
+    startStep(foldIndex)
+  }
+
+  function startUnfold() {
+    state = 'UNFOLDING'
+    unfoldIndex = history.length - 1
+    unfolding = { entry: history[unfoldIndex], t: 0, dur: UNFOLD_MS * 0.9 }
+    playUnfold()
+  }
+
+  function skipCurrentFold() {
+    // tap: jump the current fold straight to completion
+    if (state !== 'FOLDING') return
+    folding.t = 1
+  }
+
+  function jumpToEnd() {
+    // tap on the held figure: begin unfold now
+    if (state === 'HOLDING') startUnfold()
+    else skipCurrentFold()
+  }
+
+  // ───────────────────────── update ─────────────────────────
+  function update(dt) {
+    simT += dt
+
+    if (state === 'FOLDING') {
+      if (folding) {
+        folding.t += dt / (folding.dur / 1000)
+        stepProgress = folding.t
+        if (folding.t >= 1) {
+          commitCurrentStep()
+          playCommit()
+          state = 'HOLDING-STEP'
+          holdTimer = 0
+        }
+      }
+    } else if (state === 'HOLDING-STEP') {
+      holdTimer += dt
+      if (holdTimer >= STEP_PAUSE_MS / 1000) {
+        const last = FIGURES[curFigure].steps.length - 1
+        if (foldIndex > last) {
+          state = 'HOLDING'
+          holdTimer = 0
+          playChime()
+        } else {
+          startStep(foldIndex)
+        }
+      }
+    } else if (state === 'HOLDING') {
+      holdTimer += dt
+      if (holdTimer >= HOLD_MS / 1000) {
+        startUnfold()
+      }
+    } else if (state === 'UNFOLDING') {
+      if (unfolding) {
+        unfolding.t += dt / (unfolding.dur / 1000)
+        const e = unfolding
+        if (e.t >= 1) {
+          // restore the pre-fold flat state
+          const entry = history.splice(unfoldIndex, 1)[0]
+          const flaps = entry.moving.map(p => makePart(p.poly, p.face, p.creases.slice()))
+          // Rebuild: stationary parts are the committed parts not in the flap set —
+          // the committed flap parts are the LAST entry.moving.length parts of
+          // flat.parts, in the same order.
+          const nMoving = entry.moving.length
+          const staCommitted = flat.parts.slice(0, flat.parts.length - nMoving)
+          flat = { parts: staCommitted.concat(flaps) }
+          unfoldIndex--
+          unfolding = null
+          creaseCount = countCreases()
+          if (unfoldIndex < 0) {
+            state = 'FLAT'
+            interTimer = 0
+            playCommit()
+          }
+        } else {
+          // nothing else; the render reads unfolding.t
+        }
+      }
+    } else if (state === 'FLAT') {
+      interTimer += dt
+      if (interTimer >= INTERFIG_MS / 1000) {
+        if (curFigure < FIGURES.length - 1) {
+          beginFigure(curFigure + 1)
+        } else {
+          // cycle complete: clear creases (the sheet is reset) and restart
+          flat = newPaper()
+          creaseCount = 0
+          beginFigure(0)
+        }
+      }
+    } else if (state === 'IDLE') {
+      beginFigure(0)
+    }
+
+    if (history.length > 0 || state === 'FOLDING') { /* creaseCount updated on commit */ }
+
+    frames++
+  }
+
+  // ───────────────────────── rendering ─────────────────────────
+  function screenXY(x, y, z) {
+    const el = elevation + Math.sin(simT * 0.6) * 0.02
+    const depth = y * Math.cos(el) - z * Math.sin(el)
+    return [
+      cx + x * sc,
+      cy - (y * Math.sin(el) + z * Math.cos(el)) * sc,
+      depth,
+    ]
+  }
+
+  function faceColor(face, lit) {
+    const base = face === 'front' ? [243, 233, 210] : [185, 100, 63]
+    const sh = 0.66 + 0.42 * lit
+    return `rgb(${Math.min(255, base[0] * sh) | 0},${Math.min(255, base[1] * sh) | 0},${Math.min(255, base[2] * sh) | 0})`
+  }
+
+  function drawScene(now) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    ctx.clearRect(0, 0, W, H)
+
+    // desk gradient
+    const grd = ctx.createLinearGradient(0, 0, 0, H)
+    grd.addColorStop(0, '#0a0e1c'); grd.addColorStop(1, '#05070f')
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H)
+
+    // cyan grid
+    const gridStep = Math.max(22, Math.min(W, H) * 0.072)
+    ctx.strokeStyle = 'rgba(110,180,230,0.05)'
+    ctx.lineWidth = 1
+    for (let x = (cx % gridStep); x < W; x += gridStep) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke()
+    }
+    for (let y = (cy % gridStep); y < H; y += gridStep) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke()
+    }
+
+    // warm pool of light over the desk center
+    const pool = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, H) * 0.55)
+    pool.addColorStop(0, 'rgba(255,214,158,0.12)'); pool.addColorStop(1, 'rgba(255,214,158,0)')
+    ctx.fillStyle = pool; ctx.fillRect(0, 0, W, H)
+
+    // dust motes
+    for (let i = 0; i < 22; i++) {
+      const px = (cx + Math.sin(i * 2.7 + now * 0.00013) * W * 0.36) % W
+      const py = (H * 0.12 + ((i * 1.7 + now * 0.000055) % (H * 0.72)))
+      ctx.fillStyle = `rgba(255,224,168,${0.05 + 0.05 * hash(i)})`
+      ctx.beginPath(); ctx.arc(px, py, 1.6 + hash(i * 3) * 1.6, 0, TAU); ctx.fill()
+    }
+
+    // paper shadow
+    ctx.save()
+    const shadowW = Math.min(W, H) * 0.42
+    const shadow = ctx.createRadialGradient(cx, cy + sc * 0.66, 0, cx, cy + sc * 0.66, shadowW * 1.05)
+    shadow.addColorStop(0, 'rgba(0,0,0,0.55)'); shadow.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = shadow
+    ctx.fillRect(0, 0, W, H)
+    ctx.restore()
+
+    // ── the paper ──
+    let angle = 0
+    let movingParts = []
+    let stationaryParts = []
+    if (folding) {
+      angle = easeInOut(clamp(folding.t, 0, 1)) * Math.PI
+      movingParts = folding.moving
+      stationaryParts = folding.stationary
+    } else if (unfolding) {
+      angle = (1 - easeInOut(clamp(unfolding.t, 0, 1))) * Math.PI
+      // flap geometry is stored in P0 (pre-fold) form — same as the folding branch
+      movingParts = unfolding.entry.moving
+      // stationary = committed parts that are not the flap set (flap is the LAST
+      // entry.moving.length parts of flat.parts, in the same order)
+      const nMoving = unfolding.entry.moving.length
+      stationaryParts = flat.parts.slice(0, flat.parts.length - nMoving)
+    } else {
+      stationaryParts = flat.parts
+    }
+
+    // draw stationary parts
+    const drawn = []
+    const drawStationary = p => {
+      const pts = []
+      for (const v of p.poly) {
+        const [sx, sy, dep] = screenXY(v[0], v[1], 0)
+        pts.push([sx, sy, dep])
+      }
+      const creasePts = p.creases.map(c => {
+        const s1 = screenXY(c[0], c[1], 0)
+        const s2 = screenXY(c[2], c[3], 0)
+        return [s1, s2]
+      })
+      drawn.push({ pts, creasePts, face: p.face, stationary: true, depth: Math.max(...pts.map(p2 => p2[2])) })
+    }
+    for (const p of stationaryParts) drawStationary(p)
+
+    const drawMoving = (p, angleVal) => {
+      const m = folding ? folding.m : (unfolding && unfolding.entry ? [unfolding.entry.side * (-unfolding.entry.dir[1]), unfolding.entry.side * unfolding.entry.dir[0]] : null)
+      const step = folding ? folding.step : (unfolding && unfolding.entry ? { p: unfolding.entry.p, dir: unfolding.entry.dir } : null)
+      const pts = []
+      const cmove = Math.cos(angleVal), smove = Math.sin(angleVal)
+      for (const v of p.poly) {
+        // p.poly is P0 (pre-fold) geometry
+        const r = [v[0] - step.p[0], v[1] - step.p[1]]
+        const a = r[0] * step.dir[0] + r[1] * step.dir[1]
+        const d = r[0] * m[0] + r[1] * m[1]
+        const nx = step.p[0] + a * step.dir[0] + d * m[0] * cmove
+        const ny = step.p[1] + a * step.dir[1] + d * m[1] * cmove
+        const nz = d * smove
+        const [sx, sy, dep] = screenXY(nx, ny, nz)
+        pts.push([sx, sy, dep])
+      }
+      const creasePts = []
+      for (const c of p.creases) {
+        const a = [c[0], c[1]], b = [c[2], c[3]]
+        const r = [a[0] - step.p[0], a[1] - step.p[1]]
+        const aa = r[0] * step.dir[0] + r[1] * step.dir[1]
+        const d = r[0] * m[0] + r[1] * m[1]
+        const nz = d * smove
+        const nx = step.p[0] + aa * step.dir[0] + d * m[0] * cmove
+        const ny = step.p[1] + aa * step.dir[1] + d * m[1] * cmove
+        const s1 = screenXY(nx, ny, nz)
+        const r2 = [b[0] - step.p[0], b[1] - step.p[1]]
+        const a2 = r2[0] * step.dir[0] + r2[1] * step.dir[1]
+        const d2 = r2[0] * m[0] + r2[1] * m[1]
+        const pbz = d2 * smove
+        const pbx = step.p[0] + a2 * step.dir[0] + d2 * m[0] * cmove
+        const pby = step.p[1] + a2 * step.dir[1] + d2 * m[1] * cmove
+        const s2 = screenXY(pbx, pby, pbz)
+        creasePts.push([s1, s2])
+      }
+      // visible normal
+      // the stored face is whatever material faces the camera at θ=0; rotation about
+      // the hinge gives its normal = (-mhat·sinθ, cmove). Visibility = dot with view dir.
+      const mHat = (folding ? folding.m : [unfolding.entry.side * (-unfolding.entry.dir[1]), unfolding.entry.side * unfolding.entry.dir[0]])
+      const face = p.face
+      const normal = [-mHat[0] * smove, -mHat[1] * smove, cmove]
+      const el = elevation + Math.sin(simT * 0.6) * 0.02
+      const viewDir = [0, -Math.sin(el), Math.cos(el)]
+      const vis = normal[0] * viewDir[0] + normal[1] * viewDir[1] + normal[2] * viewDir[2]
+      const frontVisible = vis > 0
+      const nDepth = Math.max(...pts.map(pp => pp[2]))
+      drawn.push({ pts, creasePts, face: face, stationary: false, angle: angleVal, mHat: mHat, frontVisible: frontVisible, depth: nDepth })
+    }
+
+    if (folding) {
+      for (const p of movingParts) drawMoving(p, angle)
+    } else if (unfolding) {
+      for (const p of movingParts) drawMoving(p, angle)
+    }
+
+    // painter sort: far first
+    drawn.sort((a, b) => a.depth - b.depth)
+
+    // draw creases first (below faces would hide them) — draw creases per part in its pass
+    for (const d of drawn) {
+      const pts = d.pts
+      if (pts.length < 3) continue
+      ctx.beginPath()
+      ctx.moveTo(pts[0][0], pts[0][1])
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
+      ctx.closePath()
+      const lit = lightFor(d)
+      // vis > 0 → the stored face's material faces the camera; else the opposite side does
+      ctx.fillStyle = d.stationary ? faceColor(d.face, lit) : faceColor(d.frontVisible ? d.face : (d.face === 'front' ? 'back' : 'front'), lit)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(42,26,14,0.85)'
+      ctx.lineWidth = 1.4
+      ctx.stroke()
+
+      // creases
+      for (const [s1, s2] of d.creasePts) {
+        // dark ochre line + amber glow
+        ctx.save()
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = 'rgba(74,52,28,0.85)'
+        ctx.lineWidth = 1.6
+        ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.stroke()
+        ctx.restore()
+      }
+      // glow creases along the active hinge
+      if (folding || unfolding) {
+        // active hinge: line from intersectLineWithPoly on stationary parts
+        ctx.save()
+        const step = folding ? folding.step : { p: unfolding.entry.p, dir: unfolding.entry.dir }
+        // compute the hinge segment set on the footprint
+        // draw as a glowing amber line through the hinge
+        let minu = Infinity, maxu = -Infinity
+        const dirs2 = step.dir
+        for (const part of (folding ? folding.stationary : stationaryParts)) {
+          const segs = intersectLineWithPoly(step.p, step.dir, part.poly)
+          for (const s of segs) {
+            const u1 = (s[0][0] - step.p[0]) * dirs2[0] + (s[0][1] - step.p[1]) * dirs2[1]
+            const u2 = (s[1][0] - step.p[0]) * dirs2[0] + (s[1][1] - step.p[1]) * dirs2[1]
+            if (u1 < minu) minu = u1
+            if (u2 > maxu) maxu = u2
+          }
+        }
+        if (minu !== Infinity) {
+          const a = [step.p[0] + dirs2[0] * minu, step.p[1] + dirs2[1] * minu]
+          const b = [step.p[0] + dirs2[0] * maxu, step.p[1] + dirs2[1] * maxu]
+          const s1 = screenXY(a[0], a[1], 0), s2 = screenXY(b[0], b[1], 0)
+          const t = folding ? clamp(folding.t, 0, 1) : clamp(1 - unfolding.t, 0, 1)
+          ctx.strokeStyle = `rgba(255,180,84,${0.35 + 0.45 * t})`
+          ctx.lineWidth = 2.4
+          ctx.shadowColor = 'rgba(255,180,84,0.9)'
+          ctx.shadowBlur = 10
+          ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.stroke()
+          ctx.restore()
+        }
+      }
+    }
+
+
+    // vignette
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.28, cx, cy, Math.max(W, H) * 0.72)
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(2,3,8,0.55)')
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H)
+  }
+
+  function lightFor(d) {
+    // lit = clamp(dot(normal, lightDir)); stationary parts always face the camera
+    const L = [0.35, 0.75, 0.55]
+    const ll = Math.hypot(L[0], L[1], L[2])
+    const Lx = L[0] / ll, Ly = L[1] / ll, Lz = L[2] / ll
+    if (d.stationary) {
+      return clamp(0.5 + 0.5 * Lz, 0, 1)
+    }
+    const m = d.mHat || [0, 0, 0]
+    const ang = d.angle || 0
+    const smove = Math.sin(ang), cmove = Math.cos(ang)
+    const n = [-m[0] * smove, -m[1] * smove, cmove]
+    return clamp(0.5 + 0.5 * (n[0] * Lx + n[1] * Ly + n[2] * Lz), 0, 1)
+  }
+
+  // ───────────────────────── DEV hook ─────────────────────────
+  const hook = {
+    ready: false,
+    frames: 0,
+    t: 0,
+    figure: '',
+    figureIndex: 0,
+    nFigures: FIGURES.length,
+    state: 'IDLE',
+    foldIndex: 0,
+    stepCount: 0,
+    foldProgress: 0,
+    creases: 0,
+    muted: false,
+    figures: FIGURES.map(f => f.name),
+    fold() { skipCurrentFold() },
+    unfold() { if (state === 'HOLDING') startUnfold(); else if (state === 'HOLDING-STEP') {} },
+    setFigure(i) {
+      const n = clamp(i | 0, 0, FIGURES.length - 1)
+      flat = newPaper()
+      history = []
+      creaseCount = 0
+      beginFigure(n)
+    },
+    setElevation(v) { elevationTarget = clamp(v, 0.35, 1.25) },
+    reset() {
+      flat = newPaper()
+      history = []
+      creaseCount = 0
+      beginFigure(0)
+    },
+    toggleMute() { muted = !muted; document.getElementById('mutechip').textContent = muted ? 'SOUND OFF' : 'SOUND ON'; document.getElementById('mutechip').classList.toggle('off', muted); return muted },
+  }
+  window.__origamiTest = hook
+
+  // ───────────────────────── main loop ─────────────────────────
+  let lastTs = performance.now()
+  function loop(ts) {
+    requestAnimationFrame(loop)
+    const dt = Math.min(0.05, (ts - lastTs) / 1000)
+    lastTs = ts
+    update(dt)
+    elevation = lerp(elevation, elevationTarget, 0.08)
+    const chip = document.getElementById('figchip')
+    if (chip) {
+      const f = FIGURES[curFigure]
+      const total = f.steps.length
+      const done = state === 'HOLDING' || state === 'UNFOLDING' || state === 'FLAT'
+        ? total : foldIndex
+      const dots = f.steps.map((_, i) => `<span class="${i < done ? 'dot' : 'dot dim'}"></span>`).join('')
+      chip.innerHTML = `FIGURE ${curFigure + 1}/${FIGURES.length} · ${f.name} <span class="dim">·</span> <span class="dot"></span>${done}/${total}`
+    }
+    hook.frames = frames
+    hook.t = simT
+    hook.figure = FIGURES[curFigure].name
+    hook.figureIndex = curFigure
+    hook.state = state
+    hook.foldIndex = foldIndex
+    hook.stepCount = FIGURES[curFigure].steps.length
+    hook.foldProgress = clamp(folding ? folding.t : (unfolding ? 1 - unfolding.t : 0), 0, 1)
+    hook.creases = creaseCount
+    hook.muted = muted
+    hook.ready = true
+    drawScene(ts)
+  }
+
+  function gestureStart(e) {
+    if (!muted) ensureAudio()
+  }
+
+  function onTap(e) {
+    gestureStart()
+    jumpToEnd()
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    pointer.down = true
+    pointer.dragId = e.pointerId
+    pointer.startX = e.clientX; pointer.startY = e.clientY
+    pointer.moved = 0
+    try { canvas.setPointerCapture(e.pointerId) } catch (_) {}
+  }, { passive: true })
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointer.down || pointer.dragId !== e.pointerId) return
+    const dy = e.clientY - pointer.startY
+    pointer.moved = Math.max(pointer.moved, Math.abs(dy))
+    elevationTarget = clamp(elevationTarget - dy * 0.002, 0.35, 1.25)
+    pointer.startY = e.clientY
+  }, { passive: true })
+
+  canvas.addEventListener('pointerup', (e) => {
+    if (pointer.dragId === e.pointerId) {
+      pointer.down = false
+      pointer.dragId = null
+      if (pointer.moved < 8) onTap(e)
+    }
+  }, { passive: true })
+
+  canvas.addEventListener('pointercancel', () => { pointer.down = false; pointer.dragId = null }, { passive: true })
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM') { hook.toggleMute(); return }
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); onTap(e); return }
+  })
+
+  // mute chip toggles the synth (gesture fires audio unlock via ensureAudio)
+  const mutechip = document.getElementById('mutechip')
+  mutechip.addEventListener('click', (e) => { e.stopPropagation(); ensureAudio(); hook.toggleMute() })
+
+  // ───────────────────────── boot ─────────────────────────
+  layout()
+  setTimeout(function () { document.getElementById('hud').classList.add('faded') }, 9500)
+  beginFigure(0)
+  requestAnimationFrame(loop)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'SELF-FOLDING ORIGAMI', accent: '#ffb454',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [6172], span: '~14 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'One-line brief: a sheet of paper that folds itself — creases persist, three figures, auto-loop',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>
