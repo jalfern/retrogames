@@ -1,23 +1,33 @@
 // skyhookcheck.mjs — SKYHOOK SALVAGE, plain Node (zero DOM, zero browser).
 //
 // Proves, per FORGE.md step 5:
-//   1. the game boots — a seeded run builds a sea table and a wreck field;
+//   1. the game boots — a seeded run builds a sea table, a wreck field and a
+//      stowed winch with the hook teasing just under the gondola;
 //   2. the drawn sea IS the ridden sea — buildSeaMesh's uniforms map the live
 //      swell table exactly, and its vertex shader carries sea.js's seaHeight
 //      formula verbatim (the same constants stormAmp/stormRate read);
 //   3. the core rules hold — waves bite the hull below CONTACT_CLEAR and the
 //      crest shoves it up, hull zero is a splashdown; the survey completes
-//      inside the ring under the survey altitude and bleeds outside it; a
-//      clear steps the storm up and seeds a bigger field;
-//   4. it can be won — the autopilot surveys the whole first area across
-//      seeds (the attract loop and the harness win-proof fly the same pad);
-//   5. determinism — seed + pads ⇒ identical hashes, another seed diverges.
+//      inside the ring under the survey altitude and bleeds outside it — but
+//      surveying is no longer the verb: SALVAGE clears the field;
+//   4. the winch works — the hook sets on a SURVEYED wreck only, DP holds
+//      station while the motor turns, the submerged load hauls wet and slow
+//      until it breaches, a missed pay-out comes home empty, a stow pays and
+//      clears her from the field, and the loaded pendulum swings longer than
+//      the empty hook;
+//   5. it can be won — the autopilot flies the whole survey→winch→stow cycle
+//      across seeds (the attract loop and the harness win-proof fly the same pad);
+//   6. determinism — seed + pads ⇒ identical hashes, another seed diverges.
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
 //      node scripts/skyhookcheck.mjs --mutate=bite     (waves stop biting → red)
-//      node scripts/skyhookcheck.mjs --mutate=storm   (clear doesn't turn weather → red)
-//      node scripts/skyhookcheck.mjs --mutate=sea     (shader drifts off the table → red)
+//      node scripts/skyhookcheck.mjs --mutate=storm    (clear doesn't turn weather → red)
+//      node scripts/skyhookcheck.mjs --mutate=sea      (shader drifts off the table → red)
+//      node scripts/skyhookcheck.mjs --mutate=set      (hook never grabs → red)
+//      node scripts/skyhookcheck.mjs --mutate=wet      (wet haul ignored → red)
+//      node scripts/skyhookcheck.mjs --mutate=dp       (motor doesn't hold station → red)
+//      node scripts/skyhookcheck.mjs --mutate=stow     (stowing doesn't pay → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -44,6 +54,14 @@ if (MUT) {
         // the shader drifts off the table — the GLSL twin stops carrying the
         // storm scaling the physics reads (drawn sea ≠ ridden sea).
         sea: { file: 'src/games/SkyhookSalvage/sea.js', from: '(0.6 + 1.4 * storm)', to: '(1.0 + 0.0 * storm)', note: 'GLSL storm amplitude desyncs from stormAmp()' },
+        // the hook never grabs — every wreck stays in the water.
+        set: { from: 'dxz < HOOK_GRAB', to: 'dxz < 0', note: 'the hook never sets on a wreck' },
+        // the wet haul is ignored — a submerged load reels up at dry speed.
+        wet: { from: 'wch.wet ? HAUL_WET : HAUL_SPEED', to: 'HAUL_SPEED', note: 'wet haul reels at dry speed' },
+        // the motor stops holding station — DP drops, the ship drifts off the hook.
+        dp: { from: 'winching ? 0 : fieldHot ? LOITER : CRUISE', to: 'fieldHot ? LOITER : CRUISE', note: 'the winch motor does not hold station' },
+        // stowing stops paying — the salvage is free.
+        stow: { from: 'g.score += SALVAGE_PAY + (g.area - 1) * 100', to: 'g.score += 0', note: 'stowing a wreck pays nothing' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -56,9 +74,11 @@ if (MUT) {
 
 const { makeSea, seaHeight, SEA_GLSL, SEA_COMPS, stormAmp, stormRate } = await import('../src/games/SkyhookSalvage/sea.js')
 const {
-    makeGame, tickSim, autopilotPad, stateOf, hashState, mulberry32,
+    makeGame, tickSim, autopilotPad, stateOf, hashState, hookPos, mulberry32,
     HULL_MAX, CONTACT_CLEAR, HULL_BITE, SURVEY_R, SURVEY_ALT, SURVEY_HOLD, SURVEY_DECAY,
-    SURVEY_PAY, AREA_PAY, WRECKS_BASE, AREA_STORM_STEP, CRUISE,
+    SURVEY_PAY, AREA_PAY, WRECKS_BASE, AREA_STORM_STEP, CRUISE, LOITER, SPEED_ACC,
+    CABLE_MIN, CABLE_MAX, LOWER_SPEED, RETRACT_SPEED, HAUL_SPEED, HAUL_WET,
+    WINCH_RANGE, WINCH_ALT, HOOK_GRAB, WRECK_DECK, WRECK_GRAB_DEPTH, SALVAGE_PAY,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -69,7 +89,33 @@ const runFor = (g, seconds, padFn) => {
     return g
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck')
+// — winch helpers —
+// Park the ship dead over a wreck (surveyed, winch stowed, no drift): the
+// geometry every stow test starts from.
+const parkAbove = (g, w, alt = 20) => {
+    w.surveyed = true
+    w.progress = SURVEY_HOLD
+    const s = g.ship
+    s.x = w.x; s.z = w.z; s.heading = 0
+    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0
+    s.y = seaHeight(g.sea, w.x, w.z, g.t, g.storm) + alt
+    const wch = g.winch
+    wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+    wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+}
+// Fly a whole stow cycle: engage, lower, set, haul, stow. Motor held the
+// entire way (DP holds station). Returns the events the cycle emitted.
+const stowCycle = (g, w, alt = 20) => {
+    parkAbove(g, w, alt)
+    const events = []
+    for (let i = 0; i < 60 * 20 && g.wrecks.includes(w) && !g.done; i++) {
+        tickSim(g, { A: true })
+        for (const e of g.events) events.push(e)
+    }
+    return { events, removed: !g.wrecks.includes(w) }
+}
+
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
 
 // — 1. boot —
 {
@@ -79,6 +125,11 @@ console.log('SKYHOOK SALVAGE — skyhookcheck')
     ok('boots: every wreck carries a silhouette, list and mast',
         g.wrecks.every((w) => w.kind >= 0 && w.kind < 3 && typeof w.tilt === 'number' && w.mast > 0))
     ok('boots: the ship starts aloft over mean water', g.ship.y > 20 && g.hull === HULL_MAX)
+    ok('boots: the winch starts stowed, hook teasing under the gondola',
+        g.winch.state === 'stowed' && g.winch.L === CABLE_MIN && g.winch.wreck === null)
+    const hp0 = hookPos(g)
+    ok('boots: the hook hangs a cable-length below the ship',
+        Math.abs(hp0.y - (g.ship.y - CABLE_MIN)) < 0.5 && Math.hypot(hp0.x - g.ship.x, hp0.z - g.ship.z) < 0.01)
     ok('boots: the hash is born', typeof g.hash === 'number' && g.hash !== 0)
 }
 
@@ -164,40 +215,190 @@ console.log('SKYHOOK SALVAGE — skyhookcheck')
         return !cw.surveyed
     })())
 
-    // a clear steps the storm and seeds a bigger field
-    const cl = makeGame(13)
-    for (const w of cl.wrecks) w.surveyed = true
-    const storm0 = cl.storm, area0 = cl.area, score1 = cl.score, n0 = cl.wrecks.length
-    tickSim(cl, {})
-    ok('rule: clearing the area advances it', cl.area === area0 + 1)
-    ok('rule: clearing pays AREA_PAY × the new area', cl.score >= score1 + AREA_PAY * cl.area, `+${cl.score - score1}`)
-    // The passive ramp adds only STORM_RAMP/60 ≈ 0.00006 per tick, so a clear
-    // must move the storm by ~AREA_STORM_STEP — the ramp's crumb cannot fake it
-    // (this is exactly what --mutate=storm zeroes: the clear's step alone).
-    ok('rule: the weather turns on a clear', cl.storm - storm0 >= AREA_STORM_STEP * 0.9,
-        `storm ${storm0.toFixed(3)}→${cl.storm.toFixed(3)} (Δ≥${(AREA_STORM_STEP * 0.9).toFixed(3)})`)
-    ok('rule: a clear seeds a fresh, larger field', cl.wrecks.length >= n0 && cl.wrecks.every((w) => !w.surveyed))
+    // surveying is no longer the verb: a fully surveyed field still stands
+    const sc = makeGame(17)
+    for (const w of sc.wrecks) { w.surveyed = true; w.progress = SURVEY_HOLD }
+    const area0 = sc.area, n0 = sc.wrecks.length
+    tickSim(sc, {})
+    ok('rule: surveying every wreck does NOT clear the area — salvage is the verb',
+        sc.area === area0 && sc.wrecks.length === n0)
 }
 
-// — 4. it can be won —
+// — 4. the winch —
+{
+    // the hook sets on a SURVEYED wreck
+    {
+        const hs = makeGame(21)
+        const hw = hs.wrecks[0]
+        parkAbove(hs, hw)
+        const evs = []
+        let hooked = false
+        for (let i = 0; i < 600 && !hooked && !hs.done; i++) {
+            tickSim(hs, { A: true })
+            for (const e of hs.events) evs.push(e)
+            if (hs.winch.state === 'hooked') hooked = true
+        }
+        ok('winch: the hook sets on a surveyed wreck', hooked && hs.winch.wreck === hw)
+        ok('winch: setting emits a set event', evs.some((e) => e.type === 'set'))
+        ok('winch: the submerged load starts wet', hs.winch.wet)
+    }
+
+    // an unsurveyed wreck has nothing to grab — the motor does nothing
+    {
+        const un = makeGame(22)
+        const uw = un.wrecks[0]
+        un.ship.x = uw.x; un.ship.z = uw.z; un.ship.heading = 0
+        un.ship.speed = 0; un.ship.pvx = 0; un.ship.pvz = 0; un.ship.vy = 0
+        un.ship.y = seaHeight(un.sea, uw.x, uw.z, un.t, un.storm) + 20
+        runFor(un, 1.5, () => ({ A: true }))
+        ok('winch: an unsurveyed wreck cannot be hooked', un.winch.state === 'stowed' && un.winch.wreck === null)
+    }
+
+    // dynamic positioning: the motor holds station while it turns
+    {
+        const dp = makeGame(23)
+        const dw = dp.wrecks[0]
+        dw.surveyed = true; dw.progress = SURVEY_HOLD
+        dp.ship.x = dw.x; dp.ship.z = dw.z; dp.ship.heading = 0
+        dp.ship.speed = CRUISE; dp.ship.pvx = 0; dp.ship.pvz = CRUISE; dp.ship.vy = 0
+        dp.ship.y = seaHeight(dp.sea, dw.x, dw.z, dp.t, dp.storm) + 20
+        tickSim(dp, { A: true }) // engage from cruise — the field grabs the throttle
+        ok('winch: the motor engages from a surveyed wreck', dp.winch.state === 'lowering')
+        runFor(dp, 2.5, () => ({ A: true }))
+        ok('winch: DP holds station — speed spools to zero while the motor turns',
+            dp.ship.speed < 0.5, `speed ${dp.ship.speed.toFixed(1)}`)
+    }
+
+    // the wet haul: submerged load reels slow, then breaches and speeds up
+    {
+        const wh = makeGame(24)
+        const ww = wh.wrecks[0]
+        parkAbove(wh, ww)
+        const evs = []
+        const tickA = () => { tickSim(wh, { A: true }); for (const e of wh.events) evs.push(e) }
+        let set = false
+        for (let i = 0; i < 600 && !set && !wh.done; i++) { tickA(); if (wh.winch.state === 'hooked') set = true }
+        ok('winch: the load hooks (wet haul test setup)', set)
+        tickA() // hooked → hauling
+        const L0 = wh.winch.L
+        for (let i = 0; i < 30; i++) tickA() // 0.5 s of wet haul (wet phase ≈ 1.4 s)
+        const rate = (L0 - wh.winch.L) / 0.5
+        ok('winch: the submerged haul is slow (HAUL_WET, not HAUL_SPEED)',
+            rate > HAUL_WET * 0.6 && rate < HAUL_WET * 1.4, `${rate.toFixed(2)} m/s vs wet ${HAUL_WET} / dry ${HAUL_SPEED}`)
+        for (let i = 0; i < 600 && !wh.done; i++) { tickA(); if (!wh.wrecks.includes(ww)) break }
+        ok('winch: the load breaches the surface on the way up', evs.some((e) => e.type === 'breach'))
+        ok('winch: the dry haul outruns the wet one (rate doubles after breach)', (() => {
+            // after the breach the same 0.5 s window must reel ≈ HAUL_SPEED
+            const b = makeGame(24)
+            const bw = b.wrecks[0]
+            parkAbove(b, bw)
+            const tickB = () => { tickSim(b, { A: true }) }
+            for (let i = 0; i < 600 && b.winch.state !== 'hauling'; i++) tickB()
+            // run past the breach into the dry phase, then measure
+            for (let i = 0; i < 600 && b.winch.wet; i++) tickB()
+            const L1 = b.winch.L
+            for (let i = 0; i < 30; i++) tickB()
+            const dry = (L1 - b.winch.L) / 0.5
+            return dry > HAUL_SPEED * 0.8 && dry < HAUL_SPEED * 1.2 && dry > rate * 1.5
+        })())
+    }
+
+    // a missed pay-out comes home empty
+    {
+        const miss = makeGame(25)
+        const mw = miss.wrecks[0]
+        mw.surveyed = true; mw.progress = SURVEY_HOLD
+        // parked 12 m off: inside the winch ring (15), outside the hook grab (10)
+        miss.ship.x = mw.x; miss.ship.z = mw.z - 12; miss.ship.heading = 0
+        miss.ship.speed = 0; miss.ship.pvx = 0; miss.ship.pvz = 0; miss.ship.vy = 0
+        miss.ship.y = seaHeight(miss.sea, mw.x, mw.z, miss.t, miss.storm) + 20
+        tickSim(miss, { A: true })
+        ok('winch: engages from inside the ring', miss.winch.state === 'lowering')
+        for (let i = 0; i < 60 * 14; i++) { tickSim(miss, { A: true }); if (miss.winch.state === 'stowed') break }
+        ok('winch: a full pay-out with nothing grabbed retracts empty',
+            miss.winch.state === 'stowed' && miss.winch.wreck === null && miss.winch.L === CABLE_MIN)
+        ok('winch: the missed wreck is still out there', miss.wrecks.includes(mw))
+    }
+
+    // stowing pays and clears her from the field
+    {
+        const sp = makeGame(26)
+        const sw = sp.wrecks[0]
+        const score0 = sp.score
+        const { events, removed } = stowCycle(sp, sw)
+        ok('winch: stowing removes the wreck from the field', removed && !sp.wrecks.includes(sw))
+        ok('winch: stowing pays SALVAGE_PAY + the area bonus',
+            sp.score >= score0 + SALVAGE_PAY, `+${sp.score - score0}`)
+        ok('winch: stowing emits a stow event', events.some((e) => e.type === 'stow'))
+        ok('winch: the hook comes home after a stow',
+            sp.winch.state === 'stowed' && sp.winch.L === CABLE_MIN && sp.winch.wreck === null)
+    }
+
+    // the pendulum: a loaded hook swings longer than the empty one
+    {
+        const swing = (loaded) => {
+            const g = makeGame(31)
+            const s = g.ship
+            // cruise at constant velocity — zero acceleration, the swing decays free
+            s.heading = 0; s.speed = CRUISE; s.pvx = 0; s.pvz = CRUISE; s.vy = 0; s.y = 60
+            const wch = g.winch
+            if (loaded) { wch.state = 'hooked'; wch.wreck = g.wrecks[0]; wch.L = 30 }
+            else { wch.state = 'stowed'; wch.wreck = null; wch.L = CABLE_MIN }
+            wch.ox = 0; wch.oz = 2.5; wch.vx = 0; wch.vz = 0 // one lateral shove
+            let peakLate = 0
+            for (let i = 0; i < 120; i++) { // 2 s
+                tickSim(g, {})
+                const lat = Math.hypot(wch.ox, wch.oz)
+                if (i >= 90) peakLate = Math.max(peakLate, lat) // last 0.5 s
+            }
+            return { latEnd: Math.hypot(wch.ox, wch.oz), peakLate }
+        }
+        const empty = swing(false)
+        const loaded = swing(true)
+        ok('winch: the empty hook settles fast (stiff, damped)', empty.latEnd < 0.7, `|o| ${empty.latEnd.toFixed(2)} after 2 s`)
+        ok('winch: a loaded hook swings longer (slow, light damping)',
+            loaded.peakLate > 1.2 && loaded.peakLate > empty.peakLate,
+            `peak ${loaded.peakLate.toFixed(2)} vs empty ${empty.peakLate.toFixed(2)}`)
+    }
+
+    // a cleared field: SALVAGE is the verb — stow every wreck and the storm
+    // steps up and a bigger one seeds.
+    {
+        const cl = makeGame(13)
+        const storm0 = cl.storm, area0 = cl.area, score1 = cl.score, n0 = cl.wrecks.length
+        for (const w of [...cl.wrecks]) stowCycle(cl, w)
+        ok('rule: stowing every wreck clears the area', cl.area === area0 + 1)
+        ok('rule: clearing pays AREA_PAY × the new area', cl.score >= score1 + AREA_PAY * cl.area, `+${cl.score - score1}`)
+        // The passive ramp adds only STORM_RAMP/60 ≈ 0.00006 per tick, so a clear
+        // must move the storm by ~AREA_STORM_STEP — the ramp's crumb cannot fake it
+        // (this is exactly what --mutate=storm zeroes: the clear's step alone).
+        ok('rule: the weather turns on a clear', cl.storm - storm0 >= AREA_STORM_STEP * 0.9,
+            `storm ${storm0.toFixed(3)}→${cl.storm.toFixed(3)} (Δ≥${(AREA_STORM_STEP * 0.9).toFixed(3)})`)
+        ok('rule: a clear seeds a fresh, larger field', cl.wrecks.length >= n0 && cl.wrecks.every((w) => !w.surveyed))
+    }
+}
+
+// — 5. it can be won —
 {
     let wins = 0
     const seeds = [1, 42, 1234, 0xbeef, 777777]
     for (const seed of seeds) {
         const g = makeGame(seed)
-        // fly the autopilot until the first area clears (or 6 min — generous)
+        // fly the autopilot until the first area clears — survey, winch and
+        // stow every wreck — or 6 min (generous; the cycle is ~150 s of flying)
         let t = 0
-        while (g.area === 1 && !g.done && t < 60 * 360) { tickSim(g, autopilotPad(g)); t++ }
+        while (g.area === 1 && !g.done && t < 360 * 60) { tickSim(g, autopilotPad(g)); t++ }
         if (g.area > 1 && !g.done) wins++
     }
-    ok('win: the autopilot surveys the first area and clears it, 5/5 seeds', wins === seeds.length, `${wins}/${seeds.length}`)
+    ok('win: the autopilot flies the whole salvage cycle and clears the first area, 5/5 seeds',
+        wins === seeds.length, `${wins}/${seeds.length}`)
     // and it does so without dying to the sea
     const ap = makeGame(4242)
     runFor(ap, 120, autopilotPad)
     ok('win: the autopilot keeps the hull off the water', ap.hull > 50 && !ap.done, `hull ${ap.hull.toFixed(1)}`)
 }
 
-// — 5. determinism —
+// — 6. determinism —
 {
     const stream = (seed, padFn, n) => {
         const g = makeGame(seed)
@@ -214,6 +415,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck')
     // stateOf reports the seed (feedbackcheck's pinning law reads it)
     const st = stateOf(makeGame(31337))
     ok('determinism: state reports an integer seed', Number.isInteger(st.seed) && st.seed === 31337)
+    ok('determinism: state carries the winch', st.winch && st.winch.state === 'stowed' && st.winch.load === 0)
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
