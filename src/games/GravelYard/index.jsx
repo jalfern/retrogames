@@ -26,7 +26,7 @@ import { SEATS, PAD_DELAY, HASH_EVERY, wirePad, padsAt, seatOf, seatKinds, hostS
 import { normalizePad } from '../../utils/onePad'
 import {
     createGame, stepGame, simState, drainFx, makeCpuEmitter, simulate, hashState, submitVoice,
-    GRID_W, GRID_H, SHIFT_TICKS, QUOTA, MAX_STRIKES, BAY_CAP, cellKind,
+    GRID_W, GRID_H, SHIFT_TICKS, QUOTA, MAX_STRIKES, BAY_CAP, BED_CAP, cellKind,
     HOPPER_FRONT, CONSOLE_FRONT, HOPPER_STAND, CONSOLE_STAND, BAY, BAY_LOAD,
     DOCK_SPOTS, BOARD, PILE, digSwingFrame, tipSeqFrame, TIP_TICKS,
 } from './engine.js'
@@ -1186,6 +1186,19 @@ export default function GravelYard() {
                         return true
                     }
                     if (what === 'batch') { g.plant.hopper = 4; g.plant.hopperWet = 0; return true }
+                    if (what === 'spill') {
+                        // #6349: stage the overflow charge — bays at cap, medium gate,
+                        // hopper 4: the batch spills 2 coarse + 2 fines = 104C (the
+                        // gravelcheck scenario). The CPU operator HOLDS a batch that
+                        // would spill, so shout RUN IT to run it anyway — the voice
+                        // override is the law, and the yard charges for it.
+                        g.score = 240
+                        g.bays.coarse = BAY_CAP; g.bays.fines = BAY_CAP
+                        g.truck.bed = BED_CAP; g.bedGrade = 'coarse' // a full bed cannot load: the bays stay at cap
+                        if (!g.orders.some((o) => o.grade === 'coarse')) g.orders.push({ id: 998, grade: 'coarse', units: 6, left: 1000, total: 1000 })
+                        g.plant.gate = 'medium'; g.plant.hopper = 4; g.plant.hopperWet = 0
+                        return true
+                    }
                     if (what === 'pin') {
                         // #1759: two same-grade orders, the YOUNGER pinned, loaded bed at
                         // the dock — a B tip must close 902 and leave 901 open.

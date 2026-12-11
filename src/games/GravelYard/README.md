@@ -106,11 +106,11 @@ the third seat goes human over the room wire instead (#1705).
 
 Known CPU reference results (engine seeds): the full CPU crew makes quota on
 **8/8 seeds** (622-999C vs 600) and keeps the bays clear — the operator
-projects the batch split through the gate and reroutes or holds rather than
-spill (#6349), so full-CPU runs waste 0 units on every seed; with one unit
-less on EVERY pile cell (slack rule) it still wins **7/8**; a two-handed crew
-(digger by pad, rest CPU) wins 8/8. `simulate(seed, players)` in the engine is
-the reference driver.
+projects the batch split through the gate and HOLDS a batch that would spill
+until a bay clears (#6349), so full-CPU runs waste 0 units on every seed; with
+one unit less on EVERY pile cell (slack rule) it still wins **7/8**; a
+two-handed crew (digger by pad, rest CPU) wins 8/8. `simulate(seed, players)`
+in the engine is the reference driver.
 
 ## Harness
 
@@ -147,7 +147,10 @@ the reference driver.
   younger order", "pin retires with its filled order", and the tip src pin;
   restore = green 96/96 (Node half). #6323 mutant (2026-12-11): delete the
   NO JAM radio line in `jog()` and "jog with no jam: denied and taught" goes
-  red; restore = green 159/159 (Node half).
+  red; restore = green 159/159 (Node half). #6349 mutant (2026-12-11): delete
+  the deduction line in `stepPlant` and exactly two go red — "overflow charges
+  grade-rate credit" and "the charge floors at 0"; restore = green 165/165
+  (Node half).
 - `npm run contractcheck` includes `gravel-yard` (`scripts/lib/contractGames.mjs`).
 - DEV hooks: `window.__gyTest` ({state, screen, start, press, release, hash}).
   `window.__game` per the standard contract; `sources()` reports live seat kinds

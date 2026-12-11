@@ -869,22 +869,19 @@ function operatorPlan(gs) {
     const want = d.coarse > d.fines ? 'wide' : d.fines > d.coarse ? 'narrow' : 'medium'
     if (p.gate !== want) return { act: 'r' }
     // #6349: bay awareness — the yard now charges grade-rate credit for a spill,
-    // so a batch that would overflow a bay is rerouted through a gate that fits,
-    // or held until a bay clears. The projection is stepPlant's exact math
-    // (batch === hopper at start); the bays render their fill levels in-world,
-    // so the CPU reads the same sprites a human does. A spoken RUN IT / gate
-    // order above still overrides all of this — the foreman's word wins.
+    // so a batch that would overflow a bay is held until a bay clears. The
+    // projection is stepPlant's exact math (batch === hopper at start); the
+    // bays render their fill levels in-world, so the CPU reads the same sprites
+    // a human does. HOLD, not reroute: a gate that fits by making the wrong
+    // grade clogs a bay with gravel no order wants (measured: reroute cost the
+    // slack pin a win). A spoken RUN IT / gate order above still overrides —
+    // the foreman's word wins, and the yard charges for it.
     const fits = (gate) => {
-        const c = Math.max(0, Math.min(p.hopper, Math.round(p.hopper * GATE_RATIO[p.gate])))
+        const c = Math.max(0, Math.min(p.hopper, Math.round(p.hopper * GATE_RATIO[gate])))
         return gs.bays.coarse + c <= BAY_CAP && gs.bays.fines + (p.hopper - c) <= BAY_CAP
     }
     if (fits(p.gate)) return { act: 'a' }
-    const ok = GATES.filter((g) => g !== p.gate && fits(g))
-    if (!ok.length) return {} // nothing fits — hold the batch until a bay clears
-    // among fitting gates, demand still picks (the same coarse/fines rule as `want`)
-    const next = ok.find((g) => (g === 'wide' && d.coarse > d.fines) || (g === 'narrow' && d.fines > d.coarse) ||
-        (g === 'medium' && d.coarse === d.fines)) || ok[0]
-    return { act: gateStep(p.gate, next) }
+    return {}
 }
 
 // pad emitter for a cpu seat. Same rules as makeCpuEmitter in the kitchen: holds
