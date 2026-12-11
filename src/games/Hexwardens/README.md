@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — slices 1–5)
+# HEXWARDENS (#6167 — rungs 1–6)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -134,14 +134,75 @@ lopsidedness is the pacing work for rung 6.
 
 Honest gaps: blood is *spatial* memory of one's own dead — the brain
 still cannot read a bait, a feign or a flank being set up, and threat
-memory stays per-side. Pacing (#6237 item 5) is measured above but not
-yet tuned. A human still plays side 0 by hand; blood only drives the
+memory stays per-side. Pacing (#6237 item 5) is measured above; rung 6
+ships the law. A human still plays side 0 by hand; blood only drives the
 attract loop and the harness.
+
+### Rung 6 — the wounded fall back (#6237 item 5, pacing)
+
+The lopsidedness rung 5 measured is a behaviour problem, not a stat
+problem: the CPU fights to the last man, so the losing side always wipes
+out and ford (survive 12 turns) is the cruelest — the squad cannot win a
+fight to the death against a side that does not need to. #6237 item 5
+asked for pacing *without touching the win rules* (tune deployment count
+/ damage curve). This law touches neither: no deployment change, no
+hp/atk/def change, no win/loss rule edit — it changes only *when the CPU
+refuses a bad trade and when it yields ground*. The knobs stay untouched;
+the pacing lives in behaviour.
+
+**The law (V10 — either-banner general anchor).** A unit is *wounded*
+when `hp * 3 <= maxHp` (⅓ or less). Two yields, both gated:
+
+- **Veto** — refuse a strike that wounds the striker (`f.hp > dmg`) and
+  draws a counter (`counter > 0`) without killing the foe:
+  `!anchored && clock && wounded && f.hp > dmg && counter > 0`.
+- **Fallback** — a wounded unit with no duty (`!u.goal && !fintruder`)
+  yields toward the flee score instead of advancing.
+
+Both yields share two gates. `anchored` — a living general walks the
+field on **either** banner. `clock` — `gs.turn <= MAX_TURNS - 12` (48),
+so the yields fade near the clock and the endgame always resolves.
+
+Why either-banner: the general is the brain's own centre of gravity —
+prize +25, bodyguard, retreat, perch all read it. While a head walks the
+field the battle turns on it and self-preservation yields to the mission.
+When no general walks — the marauders' ford — the fight is to the last
+man, and there the wounded preserve themselves. (An earlier variant gated
+on the *enemy* general instead: V9 measured 24/32/34 — the general-less
+side kept the law ON, survived longer, and wiped the squad more. The
+either-banner anchor fixed exactly that.)
+
+Measured (x10 batch, seeds 3000–3299, squad win rate ford/ambush/shrine):
+baseline 14/40/33 → V10 **24/40/32**. Ford +10, ambush exactly baseline,
+shrine −1 (noise), zero stalls, no turn-49–50 stretch. The ladder that
+got there: V1 ungated 24/29/33 (ambush regresses — the law fires even
+when the battle turns on a general); V3 veto-only 13/30/30 (the veto
+alone is the ambush cost); V5 fallback-only 14/40/32 (contact units keep
+attacking); V9 enemy-general anchor 24/32/34. Wide ford batch (seeds
+1000–1119, `seed % 3 === 1`, 40 games): 6/40 → **9/40**, which is what
+the `wins >= 8` ford-floor pin measures (baseline 6 fails it — the pin
+mutation-proves the law's value, deterministically, seeded).
+
+In the real game the player is the side-0 squad, which never fields a
+general — so `anchored` is false throughout and the law only ever affects
+the CPU marauders: ford becomes more forgiving, ambush and shrine keep
+their shape.
+
+The `!intruder` gate an earlier draft carried on the fallback is gone:
+an intruder requires a living own-general ⇒ `anchored` ⇒ the law is
+already off. The condition was dead code and could not be
+mutation-proven; the condition comment says so.
+
+Honest gaps: the flee tie-breakers (grove/blood/threat weights) enter the
+score through the hold pin's replicated argmax, not a dedicated A/B —
+FLEE_D (6/hex) dominates the terrain terms and the construction is
+fiddly. The law is CPU-only; a human player's self-preservation stays in
+their own hands.
 
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 103 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 118 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -160,14 +221,31 @@ attract loop and the harness.
   stains tile + ring, the two sides' maps never mix; A/B — on stained
   ground the lancer steps aside where clean ground closes the distance;
   the aversion fades near the clock so the endgame resolves; blood rides
-  the state hash), self-play termination
+  the state hash), **self-preservation law** (veto A/B — a wound-
+  without-kill trade is refused while unanchored, taken while anchored;
+  kill-always-taken; counter-0 kite still taken; anchor yields the veto;
+  fallback A/B — a wounded duty-free unit yields while unanchored,
+  advances while anchored; memory flee; hold — replicated flee-score
+  argmax, the grove corner held; anchor yields the fallback; clock veto +
+  clock fallback — both yields fade past turn 48; screen duty — a
+  freight-screen unit does not yield; haul duty — a cart hauler does not
+  yield; ford floor — 40-game wide batch, `wins >= 8`, measured 9/40),
+  self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
   fails 1, goal-stamp disabled fails 2 (stamping + winnability collapses
   to 2/20 — the haul A/B stays green because its scenes carry `goal` by
   hand, isolating the brain law from the data layer), `markBlood`→no-op
   fails the 3 record pins, `BLOOD_N` 2→1 fails 2 (+1 loud skip),
-  `BLOOD_W` 12→0 fails the stained A/B.
+  `BLOOD_W` 12→0 fails the stained A/B. Rung 6: all 12 law mutations fail
+  their named pins — drop `!anchored` from either yield (anchor-veto /
+  anchor-fallback), drop `wounded` from either yield (healthy-control /
+  healthy-advance), drop `f.hp > dmg` (kill), drop `counter > 0` (kite),
+  drop `clock` from either yield (clock-veto / clock-fallback), drop
+  `!u.goal` (haul), drop `!fintruder` (screen), hold→always-move (hold),
+  `const anchored = true` law-off (ford floor) — the law is proven term
+  by term, and four of them also trip legacy pins (brain wounded-
+  preference, freight screen, memory hunt, threat-avoid).
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
