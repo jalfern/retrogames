@@ -1,4 +1,4 @@
-// index.jsx — SKYHOOK SALVAGE, slice 3: "the rigs".
+// index.jsx — SKYHOOK SALVAGE, slice 4: "the weather turns".
 //
 // A cargo airship over a stormy sea. Survey each wreck, winch it aboard — and
 // then the load's destination is a choice: oil rigs stand in the same waters
@@ -8,6 +8,16 @@
 // (wet carry crawls) — breach it first and carry it dry. Clear the area and
 // the storm steps up; fresh wrecks AND fresh rigs light. Skim the water and
 // the swells bite the hull — hull zero is a splashdown.
+//
+// Slice 4: the storm has structure. Cells walk the water — dark cloud decks
+// with their own wind bearing; inside one, the wind pushes the hull (DP holds
+// station while the winch works). Lightning keeps the seeded cadence but lands
+// AT A PLACE — 70% inside a cell, 30% in a fair ring around the ship — warned
+// STRIKE_WARN seconds ahead by an amber ring on the water and a faint beam.
+// Within STRIKE_R of the impact below STRIKE_ALT clearance the surge costs
+// hull. The rig jackets are solid below the deck: clip the legs and the steel
+// pushes her out, kills her momentum and clangs the hull. Three ways to die —
+// the sea, the arc, the steel — and the over-card names the killer.
 //
 // The sim is pure and seeded (sim.js); the sea is one analytic table (sea.js)
 // whose GLSL twin draws the water (art.js). Presentation juice only — spray,
@@ -31,6 +41,7 @@ import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
+    CELLS_MAX, STRIKE_R, STRIKE_WARN,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -39,6 +50,15 @@ import {
 
 const SIM_MS = 1000 / 60
 const ATTRACT_SEED = 0x5EA7E1
+
+// slice 4: three ways to die — the over-card names the killer
+const OVER_TITLE = { crash: 'SPLASHDOWN', struck: 'STRUCK', ground: 'GROUNDED' }
+const OVER_COLOR = { crash: '#ff8d80', struck: '#d8ecff', ground: '#ffd9a0' }
+const OVER_LINE = {
+    crash: 'THE SEA KEPT THE WRECKS IT SURVEYED — AND TOOK YOU.',
+    struck: 'THE ARC FOUND HER — CLIMB ABOVE THE STRIKE RING NEXT TIME.',
+    ground: 'THE JACKET IS SOLID BELOW THE DECK — FLY CLEAR OF THE LEGS.',
+}
 
 const freshSeed = () => (Math.floor(Math.random() * 0x7fffffff) >>> 0) || 1
 
@@ -158,13 +178,29 @@ export default function SkyhookSalvageGame() {
         rain.frustumCulled = false
         scene.add(rain)
         const rainRng = mulberry32(0x7A1A) // juice rng — presentation only
+        let rainCells = []          // the sim's cells, refreshed each draw — rain shears inside them
         const dropReset = (i, sx, sy, sz) => {
-            const x = sx + (rainRng() - 0.5) * 220
-            const z = sz + (rainRng() - 0.5) * 220
+            let x = sx + (rainRng() - 0.5) * 220
+            let z = sz + (rainRng() - 0.5) * 220
             const y = sy + 30 + rainRng() * 90
-            rainVel[i * 3] = (rainRng() - 0.5) * 6
+            let vx = (rainRng() - 0.5) * 6
+            let vz = (rainRng() - 0.5) * 6
+            // inside a system the rain thickens and shears along the wind
+            // bearing — the same direction the sim pushes the hull
+            if (rainCells.length) {
+                const c = rainCells[Math.floor(rainRng() * rainCells.length)]
+                if (Math.abs(c.x - sx) < c.r + 120 && Math.abs(c.z - sz) < c.r + 120 && rainRng() < 0.5) {
+                    const a = rainRng() * Math.PI * 2
+                    const rad = Math.sqrt(rainRng()) * c.r
+                    x = c.x + Math.sin(a) * rad
+                    z = c.z + Math.cos(a) * rad
+                    vx += Math.sin(c.dir) * c.wind * 0.7
+                    vz += Math.cos(c.dir) * c.wind * 0.7
+                }
+            }
+            rainVel[i * 3] = vx
             rainVel[i * 3 + 1] = -(46 + rainRng() * 30)
-            rainVel[i * 3 + 2] = (rainRng() - 0.5) * 6
+            rainVel[i * 3 + 2] = vz
             rainPos[i * 6] = x; rainPos[i * 6 + 1] = y; rainPos[i * 6 + 2] = z
             rainPos[i * 6 + 3] = x - rainVel[i * 3] * 0.045
             rainPos[i * 6 + 4] = y - rainVel[i * 3 + 1] * 0.045
@@ -203,6 +239,86 @@ export default function SkyhookSalvageGame() {
                 sprayVel[i * 3 + 2] = Math.sin(a) * sp * 0.5
                 sprayLife[i] = 0.7 + sprayRng() * 0.5
             }
+        }
+
+        // — slice 4: the weather has structure —
+        // Cloud decks overhead: one pooled disc per cell, walked by the sim,
+        // flickering from inside (visual only — the sim owns the bolts).
+        const CLOUD_Y = 150
+        const cloudGeo = new THREE.CircleGeometry(1, 28)
+        cloudGeo.rotateX(-Math.PI / 2)
+        const clouds = []
+        for (let i = 0; i < CELLS_MAX; i++) {
+            const mat = new THREE.MeshBasicMaterial({
+                color: PALETTE.cell, transparent: true, opacity: 0.5,
+                depthWrite: false, side: THREE.DoubleSide,
+            })
+            const m = new THREE.Mesh(cloudGeo, mat)
+            m.visible = false
+            scene.add(m)
+            clouds.push(m)
+        }
+        let cellFlick = 0            // 0..1 — an interior flash, decays fast
+        let flickCell = -1
+
+        // The warning: an amber ring on the water at STRIKE_R — the surge
+        // radius, honestly drawn — plus a faint beam. It burns down with the
+        // fuse (draw reads gs.strike), pulsing faster as the bolt falls.
+        const warnRingGeo = new THREE.RingGeometry(STRIKE_R - 1.4, STRIKE_R, 44)
+        warnRingGeo.rotateX(-Math.PI / 2)
+        const warnMat = new THREE.MeshBasicMaterial({
+            color: PALETTE.warn, transparent: true, opacity: 0,
+            side: THREE.DoubleSide, depthWrite: false,
+        })
+        const warnRing = new THREE.Mesh(warnRingGeo, warnMat)
+        warnRing.visible = false
+        scene.add(warnRing)
+        const warnBeamGeo = new THREE.CylinderGeometry(STRIKE_R * 0.45, STRIKE_R * 0.9, 110, 14, 1, true)
+        const warnBeamMat = new THREE.MeshBasicMaterial({
+            color: PALETTE.warn, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        })
+        const warnBeam = new THREE.Mesh(warnBeamGeo, warnBeamMat)
+        warnBeam.visible = false
+        scene.add(warnBeam)
+
+        // The arc itself: one pooled jagged line, cloud base to waterline,
+        // thrown on the strike event and faded out in ~a fifth of a second.
+        const BOLT_SEGS = 11
+        const BOLT_FADE = 0.22
+        const boltPos = new Float32Array(BOLT_SEGS * 6)
+        const boltGeo = new THREE.BufferGeometry()
+        boltGeo.setAttribute('position', new THREE.BufferAttribute(boltPos, 3))
+        const boltMat = new THREE.LineBasicMaterial({
+            color: PALETTE.bolt, transparent: true, opacity: 0,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+        })
+        const bolt = new THREE.LineSegments(boltGeo, boltMat)
+        bolt.frustumCulled = false
+        bolt.visible = false
+        scene.add(bolt)
+        let boltLife = 0
+        const boltRng = mulberry32(0x5EED) // juice rng — presentation only
+        const throwBolt = (x, z, yTop, yBot) => {
+            const pts = []
+            for (let i = 0; i <= BOLT_SEGS; i++) {
+                const f = i / BOLT_SEGS
+                const endp = i === 0 || i === BOLT_SEGS ? 0.25 : 1 // pinned at both ends
+                const amp = 13 * (1 - f * 0.5) * endp
+                pts.push([
+                    x + (boltRng() - 0.5) * 2 * amp,
+                    yTop + (yBot - yTop) * f,
+                    z + (boltRng() - 0.5) * 2 * amp,
+                ])
+            }
+            for (let i = 0; i < BOLT_SEGS; i++) {
+                const a = pts[i], b = pts[i + 1], o = i * 6
+                boltPos[o] = a[0]; boltPos[o + 1] = a[1]; boltPos[o + 2] = a[2]
+                boltPos[o + 3] = b[0]; boltPos[o + 4] = b[1]; boltPos[o + 5] = b[2]
+            }
+            boltGeo.attributes.position.needsUpdate = true
+            boltLife = BOLT_FADE
+            bolt.visible = true
         }
 
         // — presentation state —
@@ -255,6 +371,8 @@ export default function SkyhookSalvageGame() {
             rebuildWrecks()
             rebuildRigs()
             flash = 0; shake = 0; camInit = false; msgs = []
+            boltLife = 0; bolt.visible = false
+            cellFlick = 0; flickCell = -1
             setResult(null)
             screenRef.current = 'play'
             setScreen('play')
@@ -316,15 +434,40 @@ export default function SkyhookSalvageGame() {
                     rebuildWrecks()
                     say('SALVAGE STOWED ABOARD', 2.0)
                     audioController.playSweep(420, 840, 0.3, 'triangle', 0.12)
+                } else if (ev.type === 'warn') {
+                    // the amber ring is where the bolt will fall — climb above
+                    // the arc and the surge finds the water instead of her
+                    say('STRIKE INBOUND — CLIMB ABOVE THE ARC', 2.4)
+                    audioController.playTone(1245, 0.09, 'square', 0.1)
+                    audioController.playTone(1245, 0.09, 'square', 0.08, 0.16)
                 } else if (ev.type === 'strike') {
-                    flash = Math.max(flash, ev.power)
+                    // the arc: from the cloud base down to the waterline — or
+                    // to her, if she was still under it
+                    const wy = seaHeight(gs.sea, ev.x, ev.z, gs.t, gs.storm)
+                    throwBolt(ev.x, ev.z, CLOUD_Y - 6, wy)
+                    flash = Math.max(flash, 0.45 + ev.power * 0.55)
                     const pan = Math.random() * 2 - 1 // juice pan — presentation only
-                    audioController.playNoise(0.14, 0.16 * ev.power, pan)          // the crack
+                    audioController.playNoise(0.14, 0.08 + 0.16 * ev.power, pan)       // the crack
                     audioController.playSweep(110, 38, 1.3, 'sine', 0.24 * ev.power, pan, 0.25) // the roll
+                    if (ev.hit) {
+                        burstSpray(gs.ship.x, gs.ship.y - 4, gs.ship.z, 1)
+                        shake = Math.max(shake, 0.55)
+                        say(`STRUCK — HULL −${Math.round(ev.dmg)}`, 2.2)
+                    } else {
+                        burstSpray(ev.x, wy, ev.z, 0.4 + ev.power * 0.5) // the plume where it fell
+                    }
+                } else if (ev.type === 'clang') {
+                    // steel on hull: the jacket's legs are solid below the deck
+                    burstSpray(ev.x, ev.y - 3, ev.z, 0.3)
+                    audioController.playTone(196, 0.18, 'square', 0.14)
+                    audioController.playTone(147, 0.24, 'sawtooth', 0.1, 0.05)
+                    audioController.playNoise(0.12, 0.12)
+                    shake = Math.max(shake, 0.3)
+                    say('STEEL — CLIP THE JACKET LEGS AND SHE BOUNCES OFF', 1.6)
                 } else if (ev.type === 'crash') {
                     screenRef.current = 'over'
                     setScreen('over')
-                    setResult({ score: gs.score, area: gs.area, seed: gs.seed })
+                    setResult({ score: gs.score, area: gs.area, seed: gs.seed, over: gs.over })
                     audioController.stopLoopEngine()
                     audioController.stopLoopNoise()
                     audioController.playSweep(220, 40, 0.9, 'sawtooth', 0.2)
@@ -396,8 +539,55 @@ export default function SkyhookSalvageGame() {
             sky.mesh.position.copy(camera.position)
             flash *= Math.exp(-dt * 5.5)
             if (flash > 0.02 && Math.random() < 0.25) flash = Math.max(flash, 0.25) // flicker
-            sky.uniforms.uFlash.value = flash
+            // the systems crackle from inside between bolts — a distant
+            // brightening, visual only; the sim owns every real strike
+            if (gs.cells.length && Math.random() < dt * 1.1) {
+                cellFlick = 1
+                flickCell = Math.floor(Math.random() * gs.cells.length)
+            }
+            cellFlick *= Math.exp(-dt * 6)
+            sky.uniforms.uFlash.value = Math.max(flash, cellFlick * 0.1)
             moon.intensity = 1.15 + flash * 2.2
+
+            // — the systems overhead: dark decks that walk with the sim's
+            // cells, one flickering at a time —
+            for (let i = 0; i < CELLS_MAX; i++) {
+                const m = clouds[i]
+                const c = gs.cells[i]
+                if (!c) { m.visible = false; continue }
+                m.visible = true
+                m.position.set(c.x, CLOUD_Y, c.z)
+                m.scale.set(c.r, 1, c.r)
+                const base = 0.38 + Math.min(0.34, gs.storm * 0.34)
+                m.material.opacity = i === flickCell ? base + cellFlick * 0.4 : base
+            }
+
+            // — the warning burns down with the fuse: the ring is the surge
+            // radius (honest), the pulse quickens as the bolt falls —
+            const st = gs.strike
+            if (st) {
+                const wy = seaHeight(gs.sea, st.x, st.z, t, gs.storm)
+                const frac = 1 - Math.max(0, st.fuse) / STRIKE_WARN
+                const pulse = 0.5 + 0.5 * Math.sin(t * (5 + frac * 14))
+                warnRing.visible = true
+                warnRing.position.set(st.x, wy + 0.5, st.z)
+                warnMat.opacity = (0.2 + frac * 0.55) * (0.55 + pulse * 0.45)
+                warnBeam.visible = true
+                warnBeam.position.set(st.x, wy + 55, st.z)
+                warnBeamMat.opacity = 0.04 + frac * 0.08 + pulse * 0.03
+            } else {
+                warnRing.visible = false
+                warnBeam.visible = false
+            }
+
+            // — the arc fades —
+            if (boltLife > 0) {
+                boltLife -= dt
+                boltMat.opacity = Math.max(0, boltLife / BOLT_FADE) * 0.9
+                if (boltLife <= 0) bolt.visible = false
+            }
+
+            rainCells = gs.cells // the rain shears inside the sim's systems
 
             // wrecks bob on the same sea; rings float and pulse — except the
             // one on the hook, which rides the cable (grab point is submerged:
@@ -644,6 +834,7 @@ export default function SkyhookSalvageGame() {
                     return [
                         `tick ${st.tick} · score ${st.score} · hull ${st.hull}`,
                         `area ${st.area} · storm ${st.storm} · wrecks ${st.surveyed}/${st.wrecks}`,
+                        `systems ${st.cells} · strike ${st.strikeFuse === null ? '—' : `${st.strikeFuse}s`}`,
                         `ship ${st.ship.x},${st.ship.y},${st.ship.z} hdg ${st.ship.heading} vy ${st.ship.vy}`,
                         `screen ${screenRef.current} · seed ${st.seed}`,
                     ]
@@ -745,7 +936,8 @@ export default function SkyhookSalvageGame() {
                         FLY THE CARGO AIRSHIP OVER THE STORM SEA.<br />
                         SURVEY, WINCH AND HAUL — THEN THE LOAD HAS A DESTINATION.<br />
                         CARRY IT LOW OVER AN OIL RIG DECK AND SHE'LL TAKE IT.<br />
-                        CLEAR THE AREA — BUT THE WEATHER TURNS.
+                        CLEAR THE AREA — BUT THE WEATHER TURNS.<br />
+                        <span style={{ color: '#ffc857' }}>AN AMBER RING IS WHERE THE BOLT FALLS — CLIMB ABOVE IT.</span>
                     </div>
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>
                         TAP OR PRESS ANY KEY TO TAKE THE STICK
@@ -759,11 +951,11 @@ export default function SkyhookSalvageGame() {
                     fontFamily: 'ui-monospace, monospace', textAlign: 'center', padding: 20,
                     background: 'radial-gradient(ellipse at center, rgba(6,12,17,0.25), rgba(6,12,17,0.75))',
                 }}>
-                    <div style={{ color: '#ff8d80', fontSize: narrowUI ? 24 : 34, letterSpacing: 6, fontWeight: 700 }}>
-                        SPLASHDOWN
+                    <div style={{ color: OVER_COLOR[result.over] || '#ff8d80', fontSize: narrowUI ? 24 : 34, letterSpacing: 6, fontWeight: 700 }}>
+                        {OVER_TITLE[result.over] || 'SPLASHDOWN'}
                     </div>
                     <div style={{ color: '#9fb4c2', fontSize: 13, letterSpacing: 1.5, lineHeight: 1.9 }}>
-                        THE SEA KEPT THE WRECKS IT SURVEYED — AND TOOK YOU.<br />
+                        {OVER_LINE[result.over] || OVER_LINE.crash}<br />
                         SCORE {result.score} · AREA {result.area} · SEED {result.seed}
                     </div>
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>

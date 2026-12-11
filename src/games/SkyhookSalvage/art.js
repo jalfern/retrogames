@@ -31,6 +31,9 @@ export const PALETTE = {
     strobe: 0xffd9a0,
     ring: 0x59d7e6,        // survey ring
     ringDone: 0x7fe2a0,
+    cell: 0x141e28,        // the storm systems overhead — decks darker than the sky
+    bolt: 0xd8ecff,        // the arc itself, cold white-blue
+    warn: 0xffc857,        // amber: where the bolt will fall, and the pay chime's kin
 }
 
 const MOON_DIR = new THREE.Vector3(...PALETTE.moonDir).normalize()
