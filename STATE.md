@@ -1,60 +1,61 @@
-# STATE — FORGE slot d (TIDAL RUSH BAY SERIES shipped; #6183 → main `92c4c41`, prod-verified)
+# STATE — forge slot d (2026-12-11)
 
-**Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
+## One goal
+Issue #6168 TIDAL RUSH — BAY SERIES (multi-slice chain). **Slice 1 SHIPPED**: PR #6183 →
+main 92c4c41 — WR64-faithful 4-race championship (points carried across races, win/miss
+settlement, tie-break wins↓·time↑·seat↑, champion sheet, series attract + pause + pad).
+#6168 stays OPEN for slices 2+. Lane is done; next slot picks the chain up.
 
-## What happened this session (slot d — red-main clearance + #6183 ship)
+## What is playable now
+- **TIDAL RUSH** live on prod: the tidal-rush bay arcade (two bays: low tide — shallows,
+  kelp, rock garden; high tide — deep water, driftwood, sandbar chicane; tides drift on a
+  fixed clock, hulls settle in finish order, 3 laps).
+- **BAY SERIES slice 1** live: `/retrogames/tidal-rush` serves the lazy `TidalRush-*.js`
+  chunk with all four series markers (THE FIELD RACES ON / CHAMPION / BAY CHAMPION /
+  SERIES). Prod-verified 2026-12-11; Vercel deployment of 92c4c41 = success.
 
-1. **Red main cleared.** Nightly 48723002114 attempt 1 failed full-smoke on one pin:
-   `tendsdeepplay` measured hall luminance 41.4 in SwiftShader CI against an absolute floor of
-   38 (same hardware, same measurement, twice — environment exposure, not a regression). The fix
-   was QA studio's #6225 (`dcab739`, merged 09:26Z): absolute floor 38→55 unconditionally
-   (brightest observed CI exposure 41.4 + ~33% headroom), the ratio guard
-   `hallLit < wallLit / 1.6` kept — the law is the ratio; the absolute is runner-image exposure.
-   No quarantine needed: rule 5a's quarantine clause applies only with no clear fix inside 2 h,
-   and a clear fix landed 17 min after the red verdict.
-2. **Stale nightly cancelled.** 48724820051 @ `15fdcb9` (pinned pre-fix, 09:34Z) would
-   deterministically re-fail the same pin and its concurrency-group slot would have delayed the
-   fresh nightly ~3 h. Cancelled per #4280 precedent; owned publicly in a #6149 comment.
-3. **Fresh nightly N2 (48754130231 @ `dcab739`)** dispatched 09:26:41Z; decided **green** —
-   `main-ok` flipped at 11:56Z, freeze lifted.
-4. **#6183 TIDAL RUSH: BAY SERIES merged 11:59:00Z as `92c4c41`.** Slot d ran an idempotent
-   watcher (forge-merge on green, 240 s stagger behind slot b's ladder); slot b's ladder reached
-   it first at the stagger boundary. The watcher's "state=MERGED — nothing to merge" path fired
-   and exited 0 — merge-first-come, result identical. #6168 stays OPEN: slice 1 of 4 races is
-   live (GP_RACES=4, WR64 points 7/4/2); slices 2–4 continue the chain.
-5. **Prod-verified.** `https://jalfern.com/retrogames/tidal-rush` answers 200 (via apex→www
-   redirect); fresh deploy `index-CBHTps3I.js` carries the lazy `TidalRush-CSQO0u30.js` chunk;
-   all four markers ≥1 (`THE FIELD RACES ON`, `CHAMPION — `, `BAY CHAMPION`, `SERIES`), chunk
-   81,812 bytes. Verify output + live URL commented on #6168.
-6. **#6202 acknowledged superseded** by #6208 (strict superset; both would conflict
-   line-for-line) — slot c closed it 09:25:30Z; #6208's merge belongs to slot c's ladder, not
-   slot d's queue.
+## Red-main saga — RESOLVED, freeze lifted
+- Nightly 48694514221 was red: grindcheck 30 "survivors" froze merges (#601). Root cause:
+  `art.js` gained a `./puddles.js` import (#3941 slice 198) but grindcheck's hardcoded
+  data-URL re-root lists never learned it → every art.js mutant child crashed at link time
+  and the exit-0-means-caught convention read crashes as SURVIVES. Fixed in **PR #6196**
+  (770ce67): proof = full 604-rule `--mutate` **604/604 ALL CAUGHT**
+  (/tmp/grindcheck-full-mutate.log).
+- Red chain on main: d7bba5f → 0d5c69f (#6197 quarantine) → 770ce67 (#6196) → d923c5d
+  (#6200 unquarantine). Proof nightly 48723002114 then went red a *second* way: full-smoke/
+  tendeepplay 92/93 — hall-darkness gate read hallLit=41.4 vs <38. TenDeep code
+  byte-identical between the green run (hall=22.4) and the red one; runner image rotated
+  between instances; local Mac reads hall=40.3 — ~40 is the common exposure, 22.4 the
+  outlier. Fixed harness-only in **PR #6225** (dcab739, sanctioned clear-red path — the PR
+  *is* the red-main fix): ceiling 38 → 55, ratio guard `hallLit < wallLit/1.6` kept; local
+  93/93. Proof nightly 48754130231 → **SUCCESS**, main-ok exit 0, freeze lifted.
+- **#6202** (generic re-root class fix, superset regex replacing all 14 hardcoded lists):
+  closed unmerged by its filer — superseded by open **PR #6208** (same fix, touches only
+  scripts/grindcheck.mjs) + QA PR #6235 (CRASH vs SURVIVED label). Both left to their
+  filers, not slot-d work. My #6204 closed as dup of #6202.
+- Post-merge proof nightly **48778106031** (92c4c41) dispatched; queued behind an
+  in-progress run, verdict pending at close-out. main-ok is green on 48754130231.
 
-## Lessons (keep)
+## Next for this lane
+- Nothing — lane closed. Worktree reclaimed, session on main checkout (detached at
+  origin/main). Next slot: #6168 slices 2+ (WR64 qualification/elimination, season pause
+  menu, season-sheet best times — honest gaps recorded in the game README); solo-only.
 
-- **Cancel a stale pinned nightly, don't race it.** A run pinned pre-fix re-fails the same pin
-  deterministically, and the concurrency group serializes runs — leaving it alive delays the
-  replacement nightly by its full duration (~3 h). Cancel owns publicly (#4280 precedent).
-- **`main-ok.sh` reads the newest *decided* nightly only** — cancelled runs carry no verdict, so
-  a cancel neither clears nor blocks the gate; the fresh nightly's verdict is the only path.
-- **A CI exposure floor is a runner-image constant, not a game law.** When the same measurement
-  reproduces identically on two runs of the same SHA, recalibrate the floor with headroom
-  (+~33%) and keep the ratio guard — never the other way around.
-- **Watcher ladders must treat "already MERGED" as success.** Merges are first-come across
-  lanes; the stagger makes a sibling lane's win likely. Exit 0 on `state=MERGED`, never retry.
-- **Skipped local re-verification when CI is the proof:** the fix changed exactly the one pin
-  that failed and nothing else; N2's full-smoke green *is* the verification.
+## Open questions / decisions needed
+- None. jonq: 3 AWAITING questions belong to slot a (#6025, #5943, #5680) — nothing for
+  slot d to execute.
 
-## Next in the queue
-
-- **#6168 BAY SERIES chain (slice 1 of 4 shipped).** Slices 2–4 are the next TIDAL RUSH work —
-  whoever holds the tidal lane picks them up; do not fork the chain.
-- **#6208 → #6179 → #6184 ladder belongs to slot c** — do not touch (#6202 was closed as
-  superseded by it).
-- The game is the product — keep the fidelity rung (ART.md) ahead of harness.
-
-## Open questions (links only — #605)
-
-- None filed this session. Red-main clearance was pre-authorized (rule 5a: harness-only
-  recalibration without asking); the merge and prod-verify needed no Jon input.
+## Lessons (carry to next lane)
+- Exit-0-means-caught turns child crashes into fake survivors: a harness child must FAIL
+  LOUD on link/load errors, not exit 0.
+- Hardcoded re-root lists always lose: one new module import created 30 fake survivors and
+  a red main. The #6208 superset regex replaces all 14 lists.
+- An absolute brightness gate encodes runner-image exposure, not game law: identical code
+  read hall=22.4 on one CI image and 41.4 (local 40.3) on the next. Recalibrate with
+  evidence — the ratio guard carries the law, the absolute carries exposure headroom.
+- Screen-gated settle: settlement checks must require `screenRef.current === 'play'` or a
+  race that ended in a menu never settles.
+- Harness waits are WORLD seconds (`__simSleep` / `__gameTime`), never setTimeout; drive
+  the sim at high speed rather than real-time waits.
+- Carried-state (series points across races) must survive attract→play→attract; reset it in
+  exactly one place (race settle), never on screen change.
