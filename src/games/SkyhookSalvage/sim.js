@@ -1,14 +1,14 @@
-// sim.js — SKYHOOK SALVAGE slice 3: the pure, seeded sim.
+// sim.js — SKYHOOK SALVAGE slice 4: the pure, seeded sim.
 //
 // Flight over a stormy sea: one-stick controls with momentum, a hull the
-// swells bite, a survey loop that marks each wreck, the WINCH (slice 2): a
-// cable and hook that lowers onto a surveyed wreck, sets, hauls it up (slow
-// and wet until it breaches) — and — slice 3 — the RIGS: fixed jacket
-// platforms seeded around which half the field spawns, and the SET-DOWN:
-// carry a load over a rig, low enough, and the deck CATCHES it (RIG_PAY,
-// better than the hold); fly high and it stows aboard as before. The field
-// clears by salvage, not by sight; the storm steps up and a bigger field
-// seeds. The run ends when the hull does.
+// swells bite, a survey loop that marks each wreck, the WINCH (slice 2),
+// the RIGS and the SET-DOWN (slice 3) — and — slice 4 — THE WEATHER TURNS:
+// storm cells with real structure (a wind that pushes the hull, systems
+// that live out a life and re-seed mid-area), lightning that is a hazard
+// (warned 2.2 s ahead, lands AT A PLACE, surges the hull at low clearance),
+// and the jacket is SOLID below the deck — the sea is no longer the only
+// hazard. The field clears by salvage, not by sight; the storm steps up
+// and a bigger field seeds. The run ends when the hull does.
 //
 // Determinism law: every random the sim consumes comes from the seed's rng
 // (mulberry32). Presentation juice (particles, shake) may use Math.random —
@@ -107,6 +107,37 @@ export const STORM_RAMP = 1 / 300 // passive rise per second
 export const AREA_STORM_STEP = 0.16
 export const STRIKE_MEAN = 9      // s between lightning at calm; the storm shortens it
 
+// — slice 4: the cells have structure —
+export const CELLS_BASE = 1       // storm systems seeded per area…
+export const CELLS_AREA_STEP = 1 // …+1 per area beyond the first, up to the cap
+export const CELLS_MAX = 3
+export const CELL_R_MIN = 140     // m — a system's radius…
+export const CELL_R_MAX = 220    // …this wide
+export const CELL_DRIFT_MIN = 2  // m/s the system walks with its own wind…
+export const CELL_DRIFT_MAX = 4
+export const CELL_WIND_MIN = 3   // m/s of hull push at the core — scaled by the
+export const CELL_WIND_MAX = 6   // storm, fading linearly to the edge
+export const CELL_LIFE_MIN = 120 // s — a system lives this long, then re-seeds
+export const CELL_LIFE_MAX = 240 // elsewhere: the weather turns MID-AREA
+
+// — slice 4: the bolt is a hazard, not wallpaper —
+export const STRIKE_WARN = 2.2        // s of fuse: the glow on the water, then the arc
+export const STRIKE_CELL_CHANCE = 0.7 // 70% fall inside a cell (the drama concentrates
+                                      // where the storm is)…
+export const STRIKE_FAIR_IN = 45      // m — the rest telegraph in a fair ring…
+export const STRIKE_FAIR_OUT = 110    // …this wide around the ship
+export const STRIKE_R = 16            // m — the surge reaches this far from the impact
+export const STRIKE_ALT = 30          // m — above this clearance the arc finds the water
+export const STRIKE_DMG_MIN = 8       // hull cost of a hit…
+export const STRIKE_DMG_MAX = 24      // …this much
+export const DODGE_R = 70             // m — the autopilot climbs for a lit fuse this near
+
+// — slice 4: the jacket is solid —
+export const RIG_FOOT = 11         // m — the legs' footprint, solid BELOW the deck
+export const RIG_SOLID_BELOW = 1   // m — under deck + this, the steel is there; above
+                                   // it is open sky, so the set-down band is untouched
+export const RIG_CLANG = 26        // hull per second while she grinds the legs
+
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 // The winch states, in order of the cycle:
@@ -133,12 +164,16 @@ export function makeGame(seed) {
         rigs: [],
         winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false },
         nextStrike: STRIKE_MEAN * (0.5 + rng()),
+        cells: [],        // slice 4: storm systems — the weather has structure
+        strike: null,     // slice 4: the pending bolt {x, z, fuse} — sim state, hashed
+        clangCd: 0,       // rate-limits the clang event stream
         events: [],      // drained by the renderer every tick (presentation)
         splashCd: 0,     // rate-limits the splash event stream
         hash: 0,
     }
     spawnRigs(g, RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP)
     spawnWrecks(g, WRECKS_BASE + (g.area - 1) * WRECK_AREA_STEP)
+    spawnCells(g, Math.min(CELLS_MAX, CELLS_BASE + (g.area - 1) * CELLS_AREA_STEP))
     g.hash = hashState(g)
     return g
 }
@@ -195,6 +230,29 @@ function spawnWrecks(g, n) {
             mast: 0.6 + g.rng() * 0.8,           // mast height factor
         })
     }
+}
+
+// The storm systems (slice 4): seeded in the same salvage annulus as the
+// wrecks and rigs, each with its own radius, wind bearing and walk. A system
+// lives out CELL_LIFE seconds and re-seeds elsewhere — the weather turns
+// MID-AREA, not just per area. Pure and seeded like everything else: the
+// sea itself stays ONE analytic table (cells never modulate the waves).
+function seedCell(g) {
+    const ang = g.rng() * Math.PI * 2
+    const rad = 260 + g.rng() * 620 + (g.area - 1) * 70
+    return {
+        x: Math.sin(ang) * rad,
+        z: Math.cos(ang) * rad,
+        r: CELL_R_MIN + g.rng() * (CELL_R_MAX - CELL_R_MIN),
+        dir: g.rng() * Math.PI * 2,   // the wind's bearing — the system walks it
+        drift: CELL_DRIFT_MIN + g.rng() * (CELL_DRIFT_MAX - CELL_DRIFT_MIN),
+        wind: CELL_WIND_MIN + g.rng() * (CELL_WIND_MAX - CELL_WIND_MIN),
+        life: CELL_LIFE_MIN + g.rng() * (CELL_LIFE_MAX - CELL_LIFE_MIN),
+    }
+}
+
+function spawnCells(g, n) {
+    for (let i = 0; i < n; i++) g.cells.push(seedCell(g))
 }
 
 export function surveyedCount(g) {
@@ -303,6 +361,28 @@ export function tickSim(g, pad = {}) {
     g.tick++
     g.storm = Math.min(1, g.storm + STORM_RAMP * dt)
 
+    // — the weather turns: the systems walk, their wind pushes the hull (slice 4) —
+    // Each cell drifts with its own wind and lives out its life, then re-seeds
+    // elsewhere. Inside a cell the wind pushes: core strength scales with the
+    // storm and fades linearly to the edge. DP holds station — while the winch
+    // works, the motor eats the wind and the hook stays on its spot.
+    for (let i = 0; i < g.cells.length; i++) {
+        const c = g.cells[i]
+        c.x += Math.sin(c.dir) * c.drift * dt
+        c.z += Math.cos(c.dir) * c.drift * dt
+        c.life -= dt
+        if (c.life <= 0) g.cells[i] = seedCell(g)
+    }
+    if (!winching) {
+        for (const c of g.cells) {
+            const d = Math.hypot(c.x - s.x, c.z - s.z)
+            if (d >= c.r) continue
+            const push = c.wind * (0.5 + 0.5 * g.storm) * (1 - d / c.r)
+            s.x += Math.sin(c.dir) * push * dt
+            s.z += Math.cos(c.dir) * push * dt
+        }
+    }
+
     // — the sea bites —
     const local = seaHeight(g.sea, s.x, s.z, g.t, g.storm)
     const clear = s.y - local
@@ -322,6 +402,40 @@ export function tickSim(g, pad = {}) {
         }
     }
     g.splashCd = Math.max(0, g.splashCd - dt)
+
+    // — the jacket is solid (slice 4): below the deck, the legs are steel —
+    // Above the deck is open sky — the set-down band (CATCH_HEADROOM) is
+    // untouched, so deliveries still work. Into the legs and the steel pushes
+    // her out to the footprint edge, kills her momentum and clangs the hull
+    // while she touches. The sea is no longer the only hazard.
+    if (!g.done) {
+        for (const r of g.rigs) {
+            const deckY = seaHeight(g.sea, r.x, r.z, g.t, g.storm) + RIG_DECK
+            if (s.y >= deckY + RIG_SOLID_BELOW) continue
+            const dx = s.x - r.x, dz = s.z - r.z
+            const d = Math.hypot(dx, dz)
+            if (d >= RIG_FOOT) continue
+            g.hull -= RIG_CLANG * dt
+            // push out to the edge — along the bearing, or her own heading dead-center
+            let nx, nz
+            if (d < 0.01) { nx = Math.sin(s.heading); nz = Math.cos(s.heading) }
+            else { nx = dx / d; nz = dz / d }
+            s.x = r.x + nx * RIG_FOOT
+            s.z = r.z + nz * RIG_FOOT
+            s.speed = 0                                  // the steel kills the momentum
+            if (g.clangCd <= 0) {
+                g.events.push({ type: 'clang', x: s.x, y: s.y, z: s.z, power: 0.8 })
+                g.clangCd = 0.25
+            }
+            if (g.hull <= 0) {
+                g.hull = 0
+                g.done = true
+                g.over = 'ground'
+                g.events.push({ type: 'crash' })
+            }
+        }
+    }
+    g.clangCd = Math.max(0, g.clangCd - dt)
 
     // — the survey loop: marks each wreck for the winch —
     for (const w of g.wrecks) {
@@ -456,18 +570,65 @@ export function tickSim(g, pad = {}) {
         g.area++
         g.score += AREA_PAY * g.area
         g.storm = Math.min(1, g.storm + AREA_STORM_STEP)
-        // new waters, new rigs — the old field's deliveries go down with them
+        // new waters, new rigs, new weather — the old field's deliveries go
+        // down with them
         g.rigs = []
         spawnRigs(g, RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP)
         spawnWrecks(g, WRECKS_BASE + (g.area - 1) * WRECK_AREA_STEP)
+        g.cells = []
+        spawnCells(g, Math.min(CELLS_MAX, CELLS_BASE + (g.area - 1) * CELLS_AREA_STEP))
         g.events.push({ type: 'clear', area: g.area })
     }
 
-    // — the weather turns: lightning is seeded, so a replay sees the same strikes —
+    // — the weather turns: the bolt is a hazard now (slice 4) —
+    // Strikes keep the seeded global cadence but land AT A PLACE: 70% inside
+    // a cell (the drama concentrates where the storm is), 30% telegraphed in
+    // a fair ring around the ship. WARNED STRIKE_WARN seconds ahead — a
+    // pulsing glow on the water where it will fall — then the arc. Within
+    // STRIKE_R of the impact and below STRIKE_ALT clearance, the surge costs
+    // hull. The pending bolt is sim state (hashed): a replay sees the same
+    // warnings. The cadence can't overlap itself — at storm 1 the shortest
+    // gap is ~2.4 s, over the 2.2 s fuse — so one bolt is ever pending.
     g.nextStrike -= dt
     if (g.nextStrike <= 0) {
-        g.events.push({ type: 'strike', power: 0.6 + g.rng() * 0.4 })
+        let tx, tz
+        if (g.cells.length > 0 && g.rng() < STRIKE_CELL_CHANCE) {
+            const c = g.cells[Math.floor(g.rng() * g.cells.length)]
+            const ang = g.rng() * Math.PI * 2
+            const rad = Math.sqrt(g.rng()) * c.r * 0.9   // uniform over the disk
+            tx = c.x + Math.sin(ang) * rad
+            tz = c.z + Math.cos(ang) * rad
+        } else {
+            const ang = g.rng() * Math.PI * 2
+            const rad = STRIKE_FAIR_IN + g.rng() * (STRIKE_FAIR_OUT - STRIKE_FAIR_IN)
+            tx = s.x + Math.sin(ang) * rad
+            tz = s.z + Math.cos(ang) * rad
+        }
+        g.strike = { x: tx, z: tz, fuse: STRIKE_WARN }
+        g.events.push({ type: 'warn', x: tx, z: tz })
         g.nextStrike = (STRIKE_MEAN * (0.4 + g.rng() * 1.2)) / (0.5 + g.storm)
+    }
+    if (g.strike && !g.done) {
+        g.strike.fuse -= dt
+        if (g.strike.fuse <= 0) {
+            const st = g.strike
+            const power = 0.6 + g.rng() * 0.4
+            const clear = s.y - seaHeight(g.sea, s.x, s.z, g.t, g.storm)
+            const hit = Math.hypot(s.x - st.x, s.z - st.z) < STRIKE_R && clear < STRIKE_ALT
+            let dmg = 0
+            if (hit) {
+                dmg = STRIKE_DMG_MIN + g.rng() * (STRIKE_DMG_MAX - STRIKE_DMG_MIN)
+                g.hull -= dmg
+            }
+            g.events.push({ type: 'strike', x: st.x, z: st.z, power, hit, dmg })
+            g.strike = null
+            if (hit && g.hull <= 0) {
+                g.hull = 0
+                g.done = true
+                g.over = 'struck'
+                g.events.push({ type: 'crash' })
+            }
+        }
     }
 
     g.hash = hashState(g)
@@ -494,6 +655,20 @@ function steerTo(g, tx, tz, pad) {
 export function autopilotPad(g) {
     const s = g.ship
     const wch = g.winch
+    // — the weather lesson (slice 4): a lit fuse within DODGE_R makes her
+    // climb until she is above the arc — at STRIKE_ALT the bolt finds the
+    // water, not her. The motor keeps its state while the winch WORKS
+    // (releasing it mid-lower would drop the hook); a climbed hook clears
+    // the grab window for at most the fuse — one wasted pass at worst. While
+    // CARRYING, the motor stays OFF: the load swings, the carry plan lives.
+    if (g.strike) {
+        const dStrike = Math.hypot(g.strike.x - s.x, g.strike.z - s.z)
+        const clear = s.y - seaHeight(g.sea, s.x, s.z, g.t, g.storm)
+        if (dStrike < DODGE_R && clear < STRIKE_ALT + 2) {
+            const working = wch.state === 'lowering' || wch.state === 'hauling'
+            return working ? { up: true, a: true } : { up: true }
+        }
+    }
     // mid-cycle the motor stays on: lower, set, haul — DP holds station
     if (wch.state === 'lowering' || wch.state === 'hauling') return { a: true }
     if (wch.state === 'hooked') {
@@ -560,6 +735,8 @@ export function stateOf(g) {
         wrecks: g.wrecks.length,
         rigs: g.rigs.length,
         rigDelivered: g.rigs.reduce((n, r) => n + r.delivered, 0),
+        cells: g.cells.length,
+        strikeFuse: g.strike ? Math.round(g.strike.fuse * 10) / 10 : null,
         winch: {
             state: w.state,
             cable: Math.round(w.L * 10) / 10,
@@ -595,5 +772,9 @@ export function hashState(g) {
         mix(r.x); mix(r.z); mix(r.delivered); mix(r.derrick)
         for (const p of r.placed) { mix(p.kind); mix(p.tilt); mix(p.mast) }
     }
+    for (const c of g.cells) {
+        mix(c.x); mix(c.z); mix(c.r); mix(c.dir); mix(c.drift); mix(c.wind); mix(c.life)
+    }
+    if (g.strike) { mix(g.strike.x); mix(g.strike.z); mix(g.strike.fuse) }
     return h >>> 0
 }

@@ -23,7 +23,13 @@
 //      autopilot actually uses the rigs;
 //   6. it can be won — the autopilot flies the whole survey→winch→stow cycle
 //      across seeds (the attract loop and the harness win-proof fly the same pad);
-//   7. determinism — seed + pads ⇒ identical hashes, another seed diverges.
+//   7. determinism — seed + pads ⇒ identical hashes, another seed diverges;
+//   8. the weather turns (slice 4) — storm cells seed with structure and walk
+//      their wind, which pushes the hull (DP eats it); the bolt is a hazard —
+//      warned STRIKE_WARN ahead, landing AT A PLACE (70% in cells, 30% in a
+//      fair ring), surging 8–24 hull within STRIKE_R below STRIKE_ALT; the
+//      jacket is SOLID below the deck (pushed out, momentum killed, clang)
+//      and open above it; the autopilot climbs for a lit fuse;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -38,6 +44,12 @@
 //      node scripts/skyhookcheck.mjs --mutate=rigpay   (set-down pays nothing → red)
 //      node scripts/skyhookcheck.mjs --mutate=drag     (wet carry not dragged → red)
 //      node scripts/skyhookcheck.mjs --mutate=headroom (headroom law dead → red)
+//      node scripts/skyhookcheck.mjs --mutate=wind     (cell wind stops pushing → red)
+//      node scripts/skyhookcheck.mjs --mutate=fuse     (bolt lands with no warning → red)
+//      node scripts/skyhookcheck.mjs --mutate=bolt     (the surge costs no hull → red)
+//      node scripts/skyhookcheck.mjs --mutate=cellmix  (no bolt ever falls in a cell → red)
+//      node scripts/skyhookcheck.mjs --mutate=steel    (the legs don't kill momentum → red)
+//      node scripts/skyhookcheck.mjs --mutate=ghost    (the jacket is fly-through → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -80,6 +92,18 @@ if (MUT) {
         drag: { from: 'if (carryingWet) speedTarget *= CARRY_WET_DRAG', to: 'if (carryingWet) speedTarget *= 1', note: 'a wet load does not drag the ship' },
         // the headroom law dies — the deck catches at ANY altitude.
         headroom: { from: 'g.ship.y - deckY < CATCH_HEADROOM', to: 'g.ship.y - deckY < CATCH_HEADROOM * 1e6', note: 'the headroom law is dead — high passes catch too' },
+        // the cell wind stops pushing — the systems are wallpaper.
+        wind: { from: 'const push = c.wind * (0.5 + 0.5 * g.storm) * (1 - d / c.r)', to: 'const push = 0 * c.wind * (0.5 + 0.5 * g.storm) * (1 - d / c.r)', note: 'the cell wind stops pushing the hull' },
+        // the bolt lands with no warning — the fuse is a formality.
+        fuse: { from: 'g.strike = { x: tx, z: tz, fuse: STRIKE_WARN }', to: 'g.strike = { x: tx, z: tz, fuse: STRIKE_WARN * 0.01 }', note: 'the bolt is not warned — no fuse to dodge' },
+        // the surge costs no hull — the bolt is wallpaper.
+        bolt: { from: 'g.hull -= dmg', to: 'g.hull -= 0 * dmg', note: 'the bolt surge costs no hull' },
+        // no bolt ever falls in a cell — the storm stops concentrating drama.
+        cellmix: { from: 'g.rng() < STRIKE_CELL_CHANCE', to: 'g.rng() < 0', note: 'bolts never fall inside a cell' },
+        // the legs don't kill the momentum — steel is a speed bump, not a wall.
+        steel: { from: 's.speed = 0', to: 's.speed = CRUISE', note: 'the steel does not kill the momentum' },
+        // the jacket is fly-through — the legs are not solid below the deck.
+        ghost: { from: 'if (s.y >= deckY + RIG_SOLID_BELOW) continue', to: 'if (s.y >= deckY - RIG_SOLID_BELOW * 1e6) continue', note: 'the jacket is fly-through — the legs never bite' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -99,6 +123,12 @@ const {
     WINCH_RANGE, WINCH_ALT, HOOK_GRAB, WRECK_DECK, WRECK_GRAB_DEPTH, SALVAGE_PAY,
     RIGS_BASE, RIGS_AREA_STEP, RIG_DECK, RIG_RANGE, CATCH_HEADROOM, RIG_PAY,
     RIG_RING_IN, RIG_RING_OUT, CARRY_WET_DRAG,
+    CELLS_BASE, CELLS_AREA_STEP, CELLS_MAX,
+    CELL_R_MIN, CELL_R_MAX, CELL_DRIFT_MIN, CELL_DRIFT_MAX,
+    CELL_WIND_MIN, CELL_WIND_MAX, CELL_LIFE_MIN, CELL_LIFE_MAX,
+    STRIKE_WARN, STRIKE_CELL_CHANCE, STRIKE_FAIR_IN, STRIKE_FAIR_OUT,
+    STRIKE_R, STRIKE_ALT, STRIKE_DMG_MIN, STRIKE_DMG_MAX, DODGE_R,
+    RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -150,7 +180,7 @@ const setDownCycle = (g, alt = 20) => {
     return { rig, w, events, removed: !g.wrecks.includes(w) }
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 3: the rigs)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 4: the weather turns)')
 
 // — 1. boot —
 {
@@ -564,6 +594,332 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 3: the rigs)')
     ok('determinism: state reports an integer seed', Number.isInteger(st.seed) && st.seed === 31337)
     ok('determinism: state carries the winch', st.winch && st.winch.state === 'stowed' && st.winch.load === 0)
     ok('determinism: state carries the rig field', st.rigs === RIGS_BASE && st.rigDelivered === 0)
+}
+
+// — 8. the weather turns (slice 4) —
+// Cells re-seed off the same mulberry32 as everything else (pin 0's law). The
+// strike cadence keeps the seeded global clock but lands AT A PLACE; the wind
+// pushes a free rig (DP eats it while the winch works); the jacket is steel
+// below the deck and a ghost above it; the autopilot climbs for a lit fuse.
+{
+    // park the ship at a spot, dead calm, at `alt` above the local water
+    const parkAt = (g, x, z, alt) => {
+        const s = g.ship
+        s.x = x; s.z = z; s.heading = 0
+        s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0
+        s.y = seaHeight(g.sea, x, z, g.t, g.storm) + alt
+    }
+    const collect = (g, type) => { for (const e of g.events) if (e.type === type) return e; return null }
+
+    // — boot: the sky seeds with structure —
+    const boot = makeGame(0xc0ffee)
+    ok('weather: area 1 seeds CELLS_BASE storm cells', boot.cells.length === CELLS_BASE, `${boot.cells.length}`)
+    ok('weather: every cell carries a radius, bearing, drift, wind and life in the design ranges',
+        boot.cells.every((c) => c.r >= CELL_R_MIN && c.r <= CELL_R_MAX &&
+            c.drift >= CELL_DRIFT_MIN && c.drift <= CELL_DRIFT_MAX &&
+            c.wind >= CELL_WIND_MIN && c.wind <= CELL_WIND_MAX &&
+            c.life >= CELL_LIFE_MIN && c.life <= CELL_LIFE_MAX &&
+            Number.isFinite(c.dir) && Number.isFinite(c.x) && Number.isFinite(c.z)))
+    ok('weather: cells seed in the salvage annulus — never on the spawn point',
+        boot.cells.every((c) => Math.hypot(c.x, c.z) >= 260))
+
+    // — the sky grows with the area, capped —
+    const grown = makeGame(7)
+    grown.wrecks = []   // clear the area-1 field: the clear steps area → 2
+    tickSim(grown, {})
+    ok('weather: clearing an area re-seeds the sky — area 2 holds two systems',
+        grown.area === 2 && grown.cells.length === Math.min(CELLS_MAX, CELLS_BASE + 1 * CELLS_AREA_STEP),
+        `${grown.cells.length}`)
+    const capped = makeGame(7)
+    capped.area = 9; capped.wrecks = []
+    tickSim(capped, {})
+    ok('weather: the sky never holds more than CELLS_MAX cells', capped.cells.length === CELLS_MAX, `${capped.cells.length}`)
+
+    // — THE SEA LAW: cells never modulate the waves. The sea table is built
+    // once and the weather never writes to it (the design promise, verbatim).
+    const wet = makeGame(0xc0ffee)
+    for (let i = 0; i < 600; i++) tickSim(wet, {})
+    const dry = makeGame(0xc0ffee)
+    ok('weather: 600 s of weather never touches the sea table',
+        JSON.stringify(wet.sea.comps) === JSON.stringify(dry.sea.comps))
+    ok('weather: seaHeight answers the same over a weathered sea as over a calm one',
+        seaHeight(wet.sea, 123, -456, 77.7, 0.5) === seaHeight(dry.sea, 123, -456, 77.7, 0.5))
+
+    // — WIND: a free rig under a cell core gets pushed along the cell's own
+    // bearing. Control: the identical run with the sky cleared — only the
+    // wind is missing, so the displacement delta IS the wind (both ships
+    // spool to cruise identically at alt 60; no bolt can fire in 1 s).
+    const wrun = makeGame(1234)
+    const wcell = wrun.cells[0]
+    parkAt(wrun, wcell.x, wcell.z, 60)
+    wrun.nextStrike = 1e6
+    const wctl = makeGame(1234)
+    wctl.cells = []
+    parkAt(wctl, wcell.x, wcell.z, 60)
+    wctl.nextStrike = 1e6
+    for (let i = 0; i < 60; i++) { tickSim(wrun, {}); tickSim(wctl, {}) }
+    const dWindX = wrun.ship.x - wctl.ship.x
+    const dWindZ = wrun.ship.z - wctl.ship.z
+    const along = dWindX * Math.sin(wcell.dir) + dWindZ * Math.cos(wcell.dir)
+    ok('weather: the cell wind pushes a free rig along its bearing (' +
+        along.toFixed(1) + ' m of delta in 1 s)', along > 1.0, `${along.toFixed(2)}`)
+
+    // — DP EATS THE WIND: lowered + motor on, the hook holds its spot even
+    // under a cell core (the winch branch outranks the gust).
+    const dp = makeGame(1234)
+    const dpc = dp.cells[0]
+    parkAt(dp, dpc.x, dpc.z, 60)
+    dp.wrecks[0].surveyed = true
+    dp.winch.state = 'lowering'; dp.winch.wreck = dp.wrecks[0]
+    const dpX = dp.ship.x, dpZ = dp.ship.z
+    for (let i = 0; i < 60; i++) tickSim(dp, { a: true })
+    ok('weather: DP eats the wind — lowered + motor on, the hook holds its spot',
+        Math.hypot(dp.ship.x - dpX, dp.ship.z - dpZ) < 0.01 && dp.winch.state === 'lowering',
+        `drift ${Math.hypot(dp.ship.x - dpX, dp.ship.z - dpZ).toFixed(3)}`)
+
+    // — WALK + RE-SEED: cells walk at their own drift, and a spent cell
+    // re-seeds elsewhere — the weather turns MID-AREA.
+    const walker = makeGame(1234)
+    const wc = walker.cells[0]
+    const wx = wc.x, wz = wc.z, wdrift = wc.drift
+    for (let i = 0; i < 60; i++) tickSim(walker, {})
+    const walked = Math.hypot(wc.x - wx, wc.z - wz)
+    ok('weather: a cell walks its own wind (' + walked.toFixed(2) + ' m ≈ drift × 1 s)',
+        Math.abs(walked - wdrift) < 0.05, `${walked.toFixed(3)} vs ${wdrift.toFixed(3)}`)
+    const reseeder = makeGame(1234)
+    const rc = reseeder.cells[0]
+    const rx = rc.x, rz = rc.z
+    rc.life = 0.005   // one step from death — the re-seed must fire this tick
+    tickSim(reseeder, {})
+    const moved = Math.hypot(reseeder.cells[0].x - rx, reseeder.cells[0].z - rz)
+    ok('weather: a spent cell re-seeds far away — never on top of the old core',
+        moved > 50 && reseeder.cells[0].life >= CELL_LIFE_MIN &&
+        reseeder.cells[0].r >= CELL_R_MIN && reseeder.cells[0].r <= CELL_R_MAX,
+        `${moved.toFixed(0)} m`)
+
+    // — THE FUSE: a warn leads the bolt by STRIKE_WARN s; the bolt lands
+    // EXACTLY where the warn glowed (x/z equality — deterministic by law).
+    const fuse = makeGame(1234)
+    fuse.cells = []          // sky cleared: the fair ring keeps geometry simple
+    fuse.nextStrike = 0.01
+    tickSim(fuse, {})
+    ok('weather: the fuse lights at STRIKE_WARN minus the tick that spent it',
+        fuse.strike && Math.abs(fuse.strike.fuse - (STRIKE_WARN - DT)) < 1e-9,
+        `${fuse.strike && fuse.strike.fuse}`)
+    const warnEv = collect(fuse, 'warn')
+    ok('weather: the warn telegraphs the landing place',
+        warnEv && warnEv.x === fuse.strike.x && warnEv.z === fuse.strike.z)
+    if (fuse.strike) fuse.strike.fuse = 0.005   // burn it down
+    tickSim(fuse, {})
+    const boltEv = collect(fuse, 'strike')
+    ok('weather: the bolt lands where the warn glowed (x/z equal — a replay sees the same warnings)',
+        boltEv && boltEv.x === warnEv.x && boltEv.z === warnEv.z && fuse.strike === null)
+
+    // — STRIKE DAMAGE: near + low = real hull loss inside the design band,
+    // exact every time; near + high = the rig slips over the top. The ship is
+    // re-parked under the warn every tick (it would otherwise fly the ring).
+    const hitRun = (clearAlt) => {
+        const g = makeGame(1234)
+        g.cells = []
+        g.rigs = []          // isolate: the bolt is the only hazard here
+        g.nextStrike = 0.01
+        tickSim(g, {})       // the warn lights
+        const stX = g.strike.x, stZ = g.strike.z
+        g.strike.fuse = 0.005
+        const hull0 = g.hull
+        for (let i = 0; i < 60; i++) {
+            const s = g.ship
+            s.x = stX + 5; s.z = stZ
+            s.y = seaHeight(g.sea, s.x, s.z, g.t, g.storm) + clearAlt
+            s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+            tickSim(g, {})
+            const e = collect(g, 'strike')
+            if (e) return { e, dmg: hull0 - g.hull }
+        }
+        return null
+    }
+    const lowHit = hitRun(10)
+    ok('weather: near + low — the surge finds the hull', lowHit && lowHit.e.hit && lowHit.e.power > 0)
+    ok('weather: bolt damage lands in the ' + STRIKE_DMG_MIN + '–' + STRIKE_DMG_MAX + ' hull band',
+        lowHit && lowHit.dmg >= STRIKE_DMG_MIN && lowHit.dmg <= STRIKE_DMG_MAX,
+        lowHit && lowHit.dmg.toFixed(1))
+    ok('weather: the hull loss is exactly the rolled damage',
+        lowHit && Math.abs(lowHit.dmg - lowHit.e.dmg) < 1e-6)
+    const highRun = hitRun(STRIKE_ALT + 10)
+    ok('weather: near + high — the bolt spends itself on the sea, the rig is untouched',
+        highRun && !highRun.e.hit && highRun.dmg === 0)
+
+    // — FAIR RING: with the sky cleared every warn lands in the ring around
+    // the ship — measured at spawn, so the ship's own motion cannot skew it.
+    const ring = makeGame(1234)
+    ring.cells = []
+    let fairAll = true
+    for (let i = 0; i < 20; i++) {
+        ring.nextStrike = 0.01
+        tickSim(ring, {})
+        const st = ring.strike
+        if (!st) { fairAll = false; break }
+        const d = Math.hypot(st.x - ring.ship.x, st.z - ring.ship.z)
+        if (d < STRIKE_FAIR_IN - 1e-6 || d > STRIKE_FAIR_OUT + 1e-6) fairAll = false
+        ring.strike.fuse = 0.005
+        tickSim(ring, {})   // resolve, so the next warn is a fresh one
+    }
+    ok('weather: sky-clear — all 20 bolts telegraph in the fair ring (' +
+        STRIKE_FAIR_IN + '–' + STRIKE_FAIR_OUT + ' m)', fairAll)
+
+    // — CELL MIX: the seeded cadence concentrates the drama — ~70% of bolts
+    // fall inside a cell. 200 accelerated strikes on one seed; the ship flies
+    // at alt 42 the whole way (above STRIKE_ALT: no bolt can hurt her, the
+    // run cannot end mid-measure).
+    const mixer = makeGame(0x4242)
+    let inCell = 0
+    for (let i = 0; i < 200; i++) {
+        mixer.nextStrike = 0.01
+        tickSim(mixer, {})
+        const st = mixer.strike
+        if (!st) break
+        if (mixer.cells.some((c) => Math.hypot(st.x - c.x, st.z - c.z) <= c.r)) inCell++
+        mixer.strike.fuse = 0.005
+        tickSim(mixer, {})
+    }
+    const frac = inCell / 200
+    ok('weather: the mix holds — ' + Math.round(frac * 100) + '% of 200 bolts fell inside a cell (design ' +
+        Math.round(STRIKE_CELL_CHANCE * 100) + '%)',
+        frac >= STRIKE_CELL_CHANCE - 0.15 && frac <= STRIKE_CELL_CHANCE + 0.15, `${inCell}/200`)
+
+    // — RIG COLLISION: steel is solid BELOW the deck. The storm keeps her on
+    // the legs (re-parked every tick); the grind bleeds the clang band, the
+    // push-out lands exactly on the footprint edge, all way dies, clang fires.
+    const grind = makeGame(1234)
+    grind.cells = []   // isolate: no wind in the steel test
+    const gr = grind.rigs[0]
+    const gDeckY = seaHeight(grind.sea, gr.x, gr.z, grind.t, grind.storm) + RIG_DECK
+    const gHull0 = grind.hull
+    let clangEv = null
+    for (let i = 0; i < 30; i++) {
+        const s = grind.ship
+        s.x = gr.x + 5; s.z = gr.z
+        s.y = gDeckY - 2
+        s.speed = 0; s.pvx = 0; s.pvz = 0
+        tickSim(grind, {})
+        clangEv = clangEv || collect(grind, 'clang')
+    }
+    const gDist = Math.hypot(grind.ship.x - gr.x, grind.ship.z - gr.z)
+    ok('weather: below the deck the jacket is steel — the grind bleeds ' + RIG_CLANG + ' hull/s',
+        Math.abs(gHull0 - grind.hull - RIG_CLANG * 30 * DT) < 1e-6,
+        `Δ ${(gHull0 - grind.hull).toFixed(3)}`)
+    ok('weather: the push-out lands the rig on the jacket edge',
+        Math.abs(gDist - RIG_FOOT) < 1e-6, `${gDist.toFixed(3)}`)
+    ok('weather: the clang kills all way', grind.ship.speed === 0, `${grind.ship.speed}`)
+    ok('weather: the clang fires', !!clangEv)
+
+    // — ABOVE THE DECK: open sky — the set-down band is untouched.
+    const ghost = makeGame(1234)
+    ghost.cells = []
+    const gh = ghost.rigs[0]
+    const ghDeckY = seaHeight(ghost.sea, gh.x, gh.z, ghost.t, ghost.storm) + RIG_DECK
+    const ghHull = ghost.hull
+    for (let i = 0; i < 30; i++) {
+        const s = ghost.ship
+        s.x = gh.x + 5; s.z = gh.z
+        s.y = ghDeckY + 3
+        s.speed = 0; s.pvx = 0; s.pvz = 0
+        tickSim(ghost, {})
+    }
+    ok('weather: above the deck the jacket is a ghost — free passage', ghost.hull === ghHull,
+        `Δ ${(ghost.hull - ghHull).toFixed(3)}`)
+
+    // — DEAD CENTER: the jacket core itself — the bearing is undefined, so
+    // the push falls back to her own heading (a zero vector cannot normalize).
+    const center = makeGame(1234)
+    center.cells = []
+    const cn = center.rigs[0]
+    const cnDeckY = seaHeight(center.sea, cn.x, cn.z, center.t, center.storm) + RIG_DECK
+    center.ship.x = cn.x; center.ship.z = cn.z
+    center.ship.y = cnDeckY - 2
+    center.ship.heading = 0
+    center.ship.speed = 0; center.ship.pvx = 0; center.ship.pvz = 0
+    tickSim(center, {})
+    ok('weather: dead-center — the rig pops out along its heading, not through the jacket',
+        Math.abs(center.ship.x - cn.x) < 1e-9 && Math.abs(center.ship.z - cn.z - RIG_FOOT) < 1e-6,
+        `(${(center.ship.x - cn.x).toFixed(2)}, ${(center.ship.z - cn.z).toFixed(2)})`)
+
+    // — OVER-CARD CAUSES: the grind names the steel, the bolt names the sky —
+    // the renderer colors each card by gs.over.
+    const steelDeath = makeGame(1234)
+    steelDeath.cells = []
+    steelDeath.hull = 5
+    const sd = steelDeath.rigs[0]
+    const sdDeckY = seaHeight(steelDeath.sea, sd.x, sd.z, steelDeath.t, steelDeath.storm) + RIG_DECK
+    for (let i = 0; i < 30 && !steelDeath.done; i++) {
+        const s = steelDeath.ship
+        s.x = sd.x + 5; s.z = sd.z; s.y = sdDeckY - 2
+        s.speed = 0; s.pvx = 0; s.pvz = 0
+        tickSim(steelDeath, {})
+    }
+    ok('weather: ground to death — over = "ground" (the steel card)',
+        steelDeath.done && steelDeath.over === 'ground', `${steelDeath.over}`)
+
+    const boltDeath = makeGame(1234)
+    boltDeath.cells = []
+    boltDeath.rigs = []   // isolate: the bolt is the only hazard here
+    boltDeath.hull = 5
+    boltDeath.nextStrike = 0.01
+    tickSim(boltDeath, {})
+    const bdX = boltDeath.strike.x, bdZ = boltDeath.strike.z
+    boltDeath.strike.fuse = 0.005
+    for (let i = 0; i < 10 && !boltDeath.done; i++) {
+        const s = boltDeath.ship
+        s.x = bdX + 5; s.z = bdZ
+        s.y = seaHeight(boltDeath.sea, s.x, s.z, boltDeath.t, boltDeath.storm) + 10
+        s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+        tickSim(boltDeath, {})
+    }
+    ok('weather: struck to death — over = "struck" (the sky card)',
+        boltDeath.done && boltDeath.over === 'struck', `${boltDeath.over}`)
+
+    // — AUTOPILOT DODGE: a lit fuse within DODGE_R makes her climb out of the
+    // band. The motor keeps its state while the winch WORKS (releasing it
+    // mid-lower would drop the hook); while CARRYING it stays OFF — the carry
+    // plan lives.
+    const dodge = makeGame(1234)
+    dodge.ship.y = seaHeight(dodge.sea, dodge.ship.x, dodge.ship.z, dodge.t, dodge.storm) + 15
+    dodge.strike = { x: dodge.ship.x + 30, z: dodge.ship.z, fuse: 2.0 }
+    const dLow = autopilotPad(dodge)
+    ok('weather: fuse inside ' + DODGE_R + ' m and low — the autopilot climbs',
+        dLow.up === true && !dLow.a)
+    dodge.ship.y = seaHeight(dodge.sea, dodge.ship.x, dodge.ship.z, dodge.t, dodge.storm) + 40
+    ok('weather: above the arc — no climb for it, the plan continues',
+        autopilotPad(dodge).up !== true)
+    dodge.ship.y = seaHeight(dodge.sea, dodge.ship.x, dodge.ship.z, dodge.t, dodge.storm) + 30
+    dodge.strike = { x: dodge.ship.x + 200, z: dodge.ship.z, fuse: 2.0 }
+    ok('weather: fuse 200 m away — no climb for it', autopilotPad(dodge).up !== true)
+    dodge.winch.state = 'lowering'
+    dodge.strike = { x: dodge.ship.x + 30, z: dodge.ship.z, fuse: 2.0 }
+    const dWork = autopilotPad(dodge)
+    ok('weather: dodging while lowering keeps the motor — { up, a }',
+        dWork.up === true && dWork.a === true)
+    dodge.winch.state = 'hooked'; dodge.winch.wreck = dodge.wrecks[0]
+    const dHook = autopilotPad(dodge)
+    ok('weather: dodging while carrying frees the motor — the carry plan survives',
+        dHook.up === true && !dHook.a)
+
+    // — STATE + HASH: the weather is sim state. stateOf carries the cell count
+    // and the fuse countdown; the hash mixes both (a replay sees the same sky).
+    const stater = makeGame(0xc0ffee)
+    ok('weather: stateOf carries the cell count', stateOf(stater).cells === CELLS_BASE)
+    ok('weather: no fuse yet — strikeFuse is null', stateOf(stater).strikeFuse === null)
+    stater.nextStrike = 0.01
+    tickSim(stater, {})
+    ok('weather: fuse lit — stateOf carries the countdown', stateOf(stater).strikeFuse > 0,
+        `${stateOf(stater).strikeFuse}`)
+    const hasher = makeGame(0xc0ffee)
+    const hPlain = hashState(hasher)
+    hasher.strike = { x: 10, z: 20, fuse: 1.5 }
+    ok('weather: the pending bolt rides the hash', hashState(hasher) !== hPlain)
+    const hasher2 = makeGame(0xc0ffee)
+    hasher2.cells[0].x += 1
+    ok('weather: the cells ride the hash — the sky is sim state', hashState(hasher2) !== hPlain)
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

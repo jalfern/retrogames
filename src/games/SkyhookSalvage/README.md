@@ -3,8 +3,10 @@
 `/skyhook-salvage` — a cargo airship over a storm sea. The verb is **salvage**: survey each
 wreck's ring, winch it aboard — then choose its destination: stow it, or carry it low over an
 oil rig's deck and let the deck catch it (better pay). Clear the field and the weather turns
-(a bigger, rougher sea seeds; fresh rigs with it); fly low enough and the sea takes pieces of
-you. Hull zero is a splashdown.
+(a bigger, rougher sea seeds; fresh rigs with it): storm cells walk the water with their own
+wind, lightning falls **at a place** — warned by an amber ring on the water — and the rig
+jackets are solid steel below the deck. Fly low enough and the sea takes pieces of you. Hull
+zero ends the run, and the over-card names the killer: sea, arc or steel.
 
 three.js, lazy-loaded (`lazy()` in `config/games.js`) so a 3D engine never ships to the titles
 that don't need it. **Every mesh, texture and sound is generated at runtime.** No assets.
@@ -19,7 +21,7 @@ that don't need it. **Every mesh, texture and sound is generated at runtime.** N
 | `index.jsx` | renderer, camera, input, HUD, run flow, event juice | rules |
 
 `sea.js` and `sim.js` import cleanly into **plain Node**. That is not tidiness — it is what
-lets `npm run skyhookcheck` audit the whole salvage cycle (69 assertions, 12 mutants, a
+lets `npm run skyhookcheck` audit the whole salvage cycle (107 assertions, 18 mutants, a
 five-seed win proof) in about a second, with no browser, before a pixel is drawn. The sim is
 pure and seeded: one seed + one pad ⇒ one hash stream, tick for tick.
 
@@ -105,8 +107,52 @@ railings, a tapered derrick (height = `rig.derrick`), a flare stack with a flick
 amber corner lamps, and a blinking red crown beacon. Delivered silhouettes stack on the deck —
 the delivery log, in steel.
 
-**Honest gaps:** no rig quotas or upgrades (the rigs pay, they don't task); no rig collision —
-you fly through the jacket, the sea is the only hazard; the flare is cosmetic.
+**Honest gaps (slice 3, as shipped):** no rig quotas or upgrades (the rigs pay, they don't
+task); the flare is cosmetic. Rig collision landed in slice 4 — below.
+
+## The weather turns (slice 4)
+
+The storm stops being a number and becomes **place**. Cells (`CELLS_BASE + area−1`, capped at
+`CELLS_MAX` 3) seed in the same salvage annulus as the wrecks, each with its own radius
+(`CELL_R_MIN..MAX`), wind bearing, drift and life; a cell that dies re-seeds elsewhere — the
+weather turns **mid-area**, not just per clear.
+
+- **Wind push**: inside a cell the wind shoves the hull — core strength scales with the storm
+  and fades linearly to the edge. **DP eats the wind** while the winch works (`lowering`/
+  `hauling`), so the hook never drifts mid-haul; the push only applies when she is flying.
+- **The sea law is untouched**: cells never modulate `seaHeight` — one analytic table, pinned
+  by the check (`skyhookcheck` section 8). The storm's bite is the same bite.
+- **Lightning lands at a place**: the seeded global cadence is kept, but the strike seeds
+  70% inside a cell (uniform over the disk) and 30% in a fair ring `STRIKE_FAIR_IN..OUT`
+  (45–110 m) around the ship. It is **warned** `STRIKE_WARN` (2.2 s) ahead — the pending bolt
+  is sim state, hashed, so a replay sees the same warnings — and within `STRIKE_R` (16 m) of
+  the impact below `STRIKE_ALT` (30 m) clearance the surge costs 8–24 hull. Climb above the
+  arc and the bolt finds the water instead. The cadence can't overlap itself (shortest gap at
+  storm 1 ≈ 2.4 s > the fuse), so **one bolt is ever pending**.
+- **The jacket is solid**: below `RIG_DECK − RIG_SOLID_BELOW` the legs are steel — inside the
+  `RIG_FOOT` footprint the sim pushes her out along the bearing (dead-center: her own heading),
+  kills her momentum and clangs the hull while she touches. Above the deck it is open sky, so
+  the set-down band is untouched. The sea is no longer the only hazard.
+- **Three ways to die**, and the over-card names the killer: `crash` (SPLASHDOWN), `struck`
+  (the arc found her), `ground` (the steel).
+- **The autopilot climbs for a lit fuse** within `DODGE_R` (70 m) — `{up, a}` while the winch
+  works (the motor still turns), `{up}` when stowed or holding — so the win proof stays green
+  with the weather armed.
+
+The render mirrors it, juice-only: each cell is a **curtain** — a translucent moonlit wall from
+the waterline to the deck (a deck disc on top, for the climb phase — the chase cam pitches ~24°
+down, so a horizontal deck alone is off-frame and the storm read as a black sky) — flickering
+from inside between bolts, rain that thickens and shears along the wind bearing inside a system,
+an amber warn ring drawn at the **true** `STRIKE_R` on the water plus a faint beam that burns
+down with the fuse (pulsing faster as it falls, kept under the deck so it never pierces the
+cloud mass), a jagged bolt thrown on the `strike` event and faded in 0.22 s, and `say`-lines
+that teach the ring (`STRIKE INBOUND — CLIMB ABOVE THE ARC`). None of it touches the sim's
+randomness: the juice rngs (`rainRng`, `sprayRng`, `boltRng`) are presentation-only mulberry
+streams, exactly like the spray.
+
+**Honest gaps (slice 4):** no rig quotas or upgrades still (slice 5 — the rigs pay, they don't
+task); the flare is still cosmetic; wind push has no visual on the ship itself (the rain
+shear and the drift are the tell); distant cells don't dim the moon.
 
 ## Attract mode is the win proof
 
