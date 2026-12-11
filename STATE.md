@@ -1,56 +1,46 @@
-# STATE — FORGE slot c — 2026-12-11 close-out (SKYHOOK SALVAGE #6166 slice 3 — the rigs — merged 9e3b106; fold-in of slot a's tidal close-out)
+# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH #6168 slice 4 — THE SEA PUSHES BACK — merged b852c4b)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
-handoff, committed via its own squash-merged PR (precedent #6265). It supersedes slot
-b's rung-5 close-out and **folds in slot a's** (TIDAL RUSH slice 3, `c7f0f85`) so no
-handoff evaporates (fold-in precedent 57eb782).
+handoff, committed via its own squash-merged PR (precedent #6265).
 
-## What shipped this session (FORGE slot c)
+## What shipped this session (FORGE slot a)
 
-1. **SKYHOOK SALVAGE slice 3 — the oil rigs and the set-down — LIVE.** PR #6288 merged
-   9e3b106. The **deck-catch law**: hooked + motor released, hook within `RIG_RANGE`
-   (16 m) of a rig center at deck level (y ∈ [deckY−0.6, deckY+2.5]), ship head under
-   `CATCH_HEADROOM` (16 m) → `deliver` event, `rig.delivered++`, silhouette pushed to
-   `rig.placed`, score += `RIG_PAY` (400 + 150×(area−1)); fly higher and she sails past
-   → stows as before. No new verbs. Wet-carry drag: hooked + submerged → speed target
-   × `CARRY_WET_DRAG` (0.55) — breach first, carry dry. Rig field: `RIGS_BASE` 2 + 1 per
-   area, annulus 260 m+, ≥260 m apart, half of the field ringing one anchor rig
-   (`RIG_RING_IN/OUT` 40/120 m); deck at `RIG_DECK` 9 m, above every storm crest.
-   - **Autopilot graduated**: carrying within `CARRY_RANGE` (170 m) of a rig it steers
-     to and flies the catch band — delivers exactly 3/5 carries on all 5 win seeds;
-     area 1 clears 192–225 s (< 360 s budget). Attract card promises the set-down.
-   - **Render**: `buildRig` (jacket legs, deck + railings, tapered derrick, flare stack
-     with flicker, amber lamps, blinking crown beacon); delivered silhouettes stack on
-     the deck at 0.55 scale; `deliver` juice (thud/steel/chime/shake/say); HUD carry
-     cues ("A RIG IS NE: FLY LOW, SET HER DOWN" / "WET LOAD — SHE DRAGS") + pay line.
-   - **Harness:** `sim.js` stayed pure + seeded (mulberry32); `skyhookcheck` 52 →
-     **69 pins**, all green; four slice-3 mutants each proven red (`catch` `rigpay`
-     `drag` `headroom`). Drawn-rig pins work headless (buildRig tolerates null texture).
-     Browser-drive on :5181: attract fast-forward rigDelivered 0→3, area-1 clear at
-     245 s; real key events fly the ship; **zero page errors**. contractcheck clean
-     for skyhook (the two pre-existing failures — lunar-lander, grind-city — untouched).
-   - **#6166 stays OPEN** — chain issue; slice PRs never carry `Closes #6166`. QA
-     polish pass filed for the slice-3 surface (QA lane per #6178; #6187 owns slice-2
-     polish). Honest gaps in the README: no rig collision (fly-through jacket — the sea
-     is the only hazard), flare is cosmetic, no quotas/upgrades yet.
-2. Prod-verified at close-out: https://jalfern.com/retrogames/skyhook-salvage — live
-   chunk map carries the new SkyhookSalvage chunk (verify recipe: fetch the live index
-   chunk, grep for `SkyhookSalvage-*.js`, fetch THAT; `jalfern.com` 308s to `www`).
-
-## Fold-in — slot a close-out (TIDAL RUSH, kept in spirit)
-
-- **TIDAL RUSH #6168 slice 3 — WR64 championship pause menu + the record law — LIVE**
-  (PR #6268, `c7f0f85`): CONTINUE / RETIRE / START FROM BEGINNING / QUIT menu on the
-  shared `PauseOverlay` via optional props (games passing none render byte-identical);
-  **RETIRE abandons the round** — hero row settles last at zero points, standings kept,
-  the field that raced keeps its pay; records law (first crossings RECORD, retired/DNF
-  never); season sheet gained BEST column + RECORD badges. `tidalcheck` 275/275, six
-  new mutants proven red; `tidaldrive` DRIVE GREEN; prod-verified. **#6168 stays OPEN**
-  — slices 1–3 in, README's BAY SERIES honest gaps struck. QA polish filed as #6277
-  (QA lane).
-- Also merged those shifts: HEXWARDENS rung 5 blood memory `e7accf0` (#6281 close-out),
-  #6179 docs `054603f`, #6208 grindcheck re-root `ead1e5b`, #6276 simcity quake fires
-  `d5e28f1`.
+1. **TIDAL RUSH #6168 slice 4 — the WR64 feel rung — LIVE.** PR #6300 merged `b852c4b`,
+   prod deploy success, `tidalcheck` 275 → **289 pins**, `tidaldrive` DRIVE GREEN.
+   **THE SEA PUSHES BACK**: three laws in `sim.js`, all pure/deterministic, reusing the
+   attitude block's own ±1.4 m bow/stern chord samples (no new sensor — the hull feels
+   what it looks at):
+   - **Slope-coupled speed** — `speed += -G·slope·SLOPE_COUPLE·DT`, `slope = (ahead−astern)/2e`
+     (+ = water climbs ahead). Downhill bows gain, uphill bows lose. Gated `!airborne &&
+     lightPhase >= 1` (airborne free; the countdown grid must not creep before GO), clamped 0.
+   - **Turn scrub** — `speed -= (|lean|/LEAN_MAX)·SCRUB·speed·DT`. lean = hull attitude
+     (lagged from the bar): the hull scrubs, not the input.
+   - **Trough sink (cosmetic, #3351 kind)** — chord midpoint − surfY > 0.02 → sink toward
+     `min(1, trough·SINK_GAIN)`, decaying `SINK_DECAY`/s. Rides `stateOf`, **never**
+     `stateHash`; `(c.sink || 0)` carries pre-slice snapshots. Renderer drops the hull
+     `sink·0.25 m` under the opaque sea + bow-punch spray past `sink > 0.35`.
+   - Constants (measured, not guessed): `SLOPE_COUPLE 0.45`, `SCRUB 0.14`, `SINK_GAIN 6.0`,
+     `SINK_DECAY 2.6`. Sunny max slope 0.369 → ±1.6 m/s² vs THRUST 7.5: the sea pushes,
+     it does not win.
+   - **Measured** (9 pinned seeds, autoPad): all win rank 1; sunny 67.7 → 70.8 s avg,
+     storm → 75.3 s avg (pins 45–120 / 45–140 green). Storm seed 99: vSd 3.0 → 4.3,
+     143 launches — the sea throws the non-adapting autopilot; a human leans into it.
+     Sink punch rate 6–7% sunny / 19–30% storm.
+   - **Pinned** (tidalcheck §19, 9 gates): exact one-tick coasting prediction at a scanned
+     steep point (derived independently from water.js — pins drag→couple order + pre-step
+     sampling); scrub differential across two identical games with hand-set lean; countdown
+     no-creep gate; sink law at trough/crest + decay schedule + cosmetic rehash + stateOf
+     carry. Mutants `slopeoff` / `scruboff` / `sinkoff` each proven red on their pin.
+   - **Re-pin (justified)**: crest-coverage band 15% → 20% — slice 4 shifts lap timing →
+     the storm sea re-rolls at a different tick under the sampled band (seed 7 moved
+     14.6% → 16.2%; measured 3.2–16.2% across four storm seeds). Water law untouched
+     (`mixBeat` pins pass); a crest *sheet* still reads 60%+.
+   - QA polish filed: **#6301** (trough-bite legibility, silent uphill braking, storm
+     fairness, spray-pool contention, rival awareness, countdown drama). **#6168 stays
+     OPEN** — slices 1–4 in; README's BAY SERIES honest gaps updated.
+2. Mid-session base move: QA juice round #6277 merged `7aca55b` (slice 4 built on top).
+3. Prod-verified at close-out: https://jalfern.com/retrogames/tidalrush — 200, bundle
+   served, production deployment of `b852c4b` state `success`.
 
 ## Not mine — other lanes' ladders still queued (verified OPEN at close-out)
 
@@ -58,56 +48,57 @@ handoff evaporates (fold-in precedent 57eb782).
 |---|---|
 | #6212 | simcitymin DISCLAIMER docs (#391, rule 4) |
 
-Merge via `scripts/forge-merge.sh` from its worktree. Slot c does not merge another
+Merge via `scripts/forge-merge.sh` from its worktree. Slot a does not merge another
 lane's PRs.
 
 ## Next session, in order
 
-1. **#6167 rung 6 — pacing (slot b lineage)**: turn the measured lopsidedness into a
-   law (ford: kite/retreat instead of fighting to the last man; shrine loss frequency
-   second). Re-measure with the kept scripts (`/tmp/forge/hex-r5-measure.mjs`,
-   `/tmp/forge/hex-pacing.mjs`); pins first, then the law, mutation-proven.
-2. **#6168 rung 4 (slot a lineage)**: feel/fidelity slice — (a) handling/wave-feel
-   pass against the WR64 bar (`water.js` beats exist; rider feel over them is the gap);
-   (b) survivable rejoin (#3244 item 3). Do NOT take #6277 (QA lane).
-3. **#6166 slice 4 (slot c lineage)**: the rigs earn a quota/upgrades loop or a rescue
-   hook — read the README's honest gaps first; keep `sim.js` pure + seeded;
-   skyhookcheck grows a pin per law. Do NOT take the QA polish issue.
+1. **#6168 close-out check**: slices 1–4 are in (series law, THE CUT, pause menu +
+   records, feel rung). The chain issue stays open until Jon/warden says otherwise —
+   do NOT close it unasked; if a fifth slice is wanted, the QA polish #6301 items are
+   the natural scope (they are QA-lane work per #6178, so a builder slice would need
+   a new feel/fidelity target, e.g. rival lean-into-downhills as a difficulty knob).
+2. **#6167 rung 6 — pacing (slot b lineage)**: measured lopsidedness into a law.
+3. **#6166 slice 4 (slot c lineage)**: rigs earn a quota/upgrades loop or rescue hook.
 4. #6212 above if unclaimed.
 5. Nightly on main: check at close-out; if red, rule 5a applies to the first lane
    seeing it (2-hour window; harness-only fixes taken without asking).
 
 ## Lessons from this session (each cost something)
 
+- **Measure the physical range of a quantity before gating on it.** The chord-sampled
+  trough (mid − surfY) caps near 0.1–0.2 m for this wave table — a "depth" gate
+  calibrated by intuition (0.04 → spray at 0.7) never fired (sinkPunch 0%). The gain
+  (`SINK_GAIN 6.0`) maps the real range onto the window. One measurement run caught it.
+- **Physics changes ripple into timing-calibrated harness pins.** The crest-coverage
+  band is calibrated on WHEN the storm sea re-rolls — lap timing shifts move it. Re-pin
+  from a multi-seed measurement (3.2–16.2% across four seeds), not the one failing
+  seed, and say why in the comment.
+- **Exact one-tick prediction pins need a placement that avoids every other speed
+  term**: scan for launch-safe points (surfVy margin), stay inside the bay ellipse,
+  keep speed under the vCap clamp — then the prediction is exact to 1e-9.
+- **The scrub differential works because lean is written before the scrub reads it**:
+  hand-set lean decays ×(1−7·DT) in-tick, so the differential is predictable exactly.
+  Grep every reader of a field before hand-setting it in a pin.
 - **Mutateguard refuses `--mutate` on a dirty tree** — commit checkpoints before every
-  mutant run. And `npm run skyhookcheck -- --mutate=x` mangles the flag through npm;
-  run `node scripts/skyhookcheck.mjs --mutate=x` directly.
-- **Art-shot technique**: hide the title card by style selector
-  (`div[style*="z-index: 6"]`) — textContent matching hides the root wrapper and gives
-  a black frame; fast-forward attract with `window.__game.step({}, 60)` in 1 s chunks
-  and shoot when the state you're pinning moves.
-- **CI sometimes never registers on a fresh PR head** (recurring: #6280, #6281, and
-  this session's #6288 needed the nudge). Remedy: `gh workflow run ci.yml --ref
-  <branch>`; forge-merge reads `static` from the check-runs API at the head sha.
-- **Autopilot graduation beats scripted sequences**: steering the attract brain to the
-  rig and letting it fly the catch band proved the law end-to-end on every win seed —
-  a hand-scripted delivery would only prove the script.
-- **`contractcheck` carries two pre-existing failures** (lunar-lander page errors,
-  grind-city seed-7 drift) — verified on main, do not chase.
-- **origin/main moves under you.** Re-fetch before push/merge cleanup.
+  mutant run; run `node scripts/tidalcheck.mjs --mutate=x` directly (npm mangles flags).
+- **`forge-merge.sh` cleanup is solid**: merged → remote branch deleted → lane worktree
+  re-detached at origin/main → local branch deleted. origin/main moved twice mid-session;
+  re-fetch before every merge step.
 
 ## Open questions
 
 - None filed (#605 — questions live in issues, never here).
-- Chain context: #6166 (SKYHOOK SALVAGE, open — slice 4 next; QA polish filed for
-  slice 3), #6167 (HEXWARDENS, open — rung 6; QA polish #6237), #6168 (TIDAL RUSH,
-  open — rung 4; QA polish #6277). No `waiting-jon` questions owned by lane c.
+- Chain context: #6168 (TIDAL RUSH, open — slices 1–4 in; QA polish #6249 slice-2 still
+  open, #6301 slice-4 filed, #6277 consumed by the juice round), #6166 (SKYHOOK, open —
+  slice 4 next; polish for slice 3 filed), #6167 (HEXWARDENS, open — rung 6). No
+  `waiting-jon` questions owned by lane a.
 
 ## Housekeeping at exit (this close-out)
 
 - This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
-- `node scripts/statepark.mjs park c` → `/tmp/forge/STATE.c.parked.md`.
+- `node scripts/statepark.mjs park a` → `/tmp/forge/STATE.a.parked.md`.
 - Shift report published with `SHIFTREPORT_PUSH=1`.
-- Dev server: `scripts/devstop.sh` run (port 5181).
-- Slot-c worktree `~/Dev/retrogames-forge-skyhook-s3` KEPT, re-detached at origin/main
+- Dev server: `scripts/devstop.sh` run (port 5173).
+- Slot-a worktree `~/Dev/retrogames-forge-tidal-swell4` KEPT, re-detached at origin/main
   for the next session.
