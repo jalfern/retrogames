@@ -163,7 +163,9 @@ const CRT_CSS = `
 }
 .rogue-crt .m-floor { text-shadow: 0 0 4px currentColor }
 .rogue-crt .m-floor-b { text-shadow: 0 0 4px currentColor, 0 1px 0 rgba(90,160,90,.18) }
-.rogue-crt .m-corridor { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(150,150,150,.4) }
+/* #6374: the walked tunnel reads as ground mass — a faint green tint, never a
+   neutral gray micro-glow on a one-hue tube. */
+.rogue-crt .m-corridor { text-shadow: 0 0 4px currentColor, 0 0 1px rgba(42,156,85,.5); background: rgba(42,156,85,.045) }
 .rogue-crt .m-door {
   text-shadow: 0 0 6px currentColor, 0 0 2px rgba(125,255,174,.45), 0 1px 0 rgba(0,0,0,.4);
   background: rgba(125,255,174,.07);
@@ -210,14 +212,19 @@ function materialClass(ch, x, y) {
 // {char,color} (roguecheck fingerprints buildGrid); the view chooses the hue.
 const PHOS_HERO = '#e6fff1'     // hero: phosphor overdrive, top of the ramp
 const PHOS_BRIGHT = '#7dffae'   // doors, stairs, items, monsters
-const PHOS_STRUCT = '#3ce273'   // walls and corridors
+const PHOS_STRUCT = '#3ce273'   // walls — the blockers, brightest structure
+const PHOS_CORRIDOR = '#2a9c55' // dug corridor: walkable ground, under the walls
 const PHOS_FLOOR = '#1e6f3c'    // room floor, dim — two grain variants
 const PHOS_FLOOR_B = '#185c31'
 const PHOS_MEMORY = '#12402a'   // explored ground: phosphor afterglow, deepest tier
 function phosphorColor(ch, x, y, dim, blind) {
   if (ch === '@') return blind ? PHOS_FLOOR : PHOS_HERO    // blinded hero: the tube dims
   if (dim) return ch === '.' ? PHOS_MEMORY : PHOS_FLOOR_B // memory: ground sinks deepest
-  if (ch === '-' || ch === '|' || ch === '#') return PHOS_STRUCT
+  if (ch === '-' || ch === '|') return PHOS_STRUCT
+  // #6374: a '#' run is the dug corridor — walkable ground, not rock. At the wall
+  // tier the solid glyph line out-shouted the blockers and buried the hero in it;
+  // the ramp reads structure by brightness, so ground sits under structure.
+  if (ch === '#') return PHOS_CORRIDOR
   if (ch === '.') return (x * 7 + y * 13) % 4 === 0 ? PHOS_FLOOR_B : PHOS_FLOOR
   return PHOS_BRIGHT
 }
