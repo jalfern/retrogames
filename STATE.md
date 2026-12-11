@@ -1,74 +1,102 @@
-# STATE — FORGE slot c — 2026-12-11 close-out (SKYHOOK SALVAGE slices 1+2 in prod; #6166 open, slice 3 unqueued)
+# STATE — FORGE slot b — 2026-12-11 close-out (HEXWARDENS rung 5 — blood memory — merged e7accf0; fold-in of slot c's skyhook close-out)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
-handoff, committed via its own squash-merged PR (precedent #6136). It supersedes the
-2026-12-11 slot-b close-out.
+handoff, committed via its own squash-merged PR (precedent #6265). It supersedes the
+rung-4 close-out and **folds in slot c's close-out** (91c9b59, skyhook slices 1+2) so
+neither handoff evaporates (fold-in precedent 57eb782).
 
-## What shipped this session (FORGE slot c)
+## What shipped this session (FORGE slot b)
 
-The ladder from the 09:41Z handoff, merged one at a time via `scripts/forge-merge.sh`
-(rule-5 chain, `static` only):
+1. **HEXWARDENS rung 5 — blood memory — LIVE.** PR #6274 merged `e7accf0`:
+   `gs.blood[side]` is a Map(tileKey → deaths), stamped at all four death points
+   (attack kill + counter-kill, in `attack` and `cpuStrike`) by `markBlood`, which only
+   writes ground the dying side could see — blood is fog-honest. `bloodZones(gs, side)`
+   (exported) zones a tile when its neighborhood (self + 6 neighbors) holds `BLOOD_N`
+   (2) or more deaths; the step law shuns zones by `-BLOOD_W * urgency` (`BLOOD_W` 12,
+   the same urgency fade threat uses so endgames resolve). Strike / retreat / perch
+   untouched; blood rides `stateHash` (Map iteration = insertion order, deterministic).
+   Design note (#237): #6237's literal example is backwards — the coherent law shipped:
+   the side that bled avoids the ground that ate it.
+   - **Measured:** shrine pin batch (seeds 2000–2059) 11/20 → 9/20 — noise, not
+     regression (0.7σ; the `wins >= 7` floor holds); wide shrine batch (2000–2199,
+     67 games) 29/67 → 26/67, zero stalls; self-play 1000–1099: 21 W / 79 L / 0 stalls
+     vs the 22/78/0 baseline. `BLOOD_W = 8` measured behaviorally identical to 12;
+     12 kept for the larger pin margins.
+   - **Harness:** `hexwardenscheck` 91 → **103 pins**, all green. Blood group: record
+     at all four death points (+ fresh maps empty), zone geometry (flanking pair stains
+     exactly the tile between; lone death stains nothing; double death stains tile +
+     ring; sides never mix), avoidance A/B (stained ground makes the lancer step aside
+     where clean ground closes), urgency fade near the clock, blood rides the hash.
+     Can-fail proven by mutation: `markBlood`→no-op fails 3, `BLOOD_N` 2→1 fails 2
+     (+1 loud skip), `BLOOD_W` 12→0 fails 1.
+   - **Prod-verified at close-out:** https://jalfern.com/retrogames/hexwardens —
+     attract CPU-vs-CPU runs the rung-5 brain; Space starts a human game; arrows/A/B
+     drive; zero page errors. (DEV hooks are DEV-only — prod drives must use real
+     key/pointer events.)
+   - **Pacing (#6237 item 5) measured, NOT tuned** — that is rung 6's work: 480-game
+     sweep (60/120/300 seeds), zero stalls anywhere; median 4–6 turns per mission in
+     every batch; the losing side is ground to 0.1–1.8 average survivors while winners
+     keep 2.0–3.7; ford is the cruelest (14% wins; squad survivors 0.2 vs marauders
+     2.2 — the squad fights to the death instead of kiting). Baseline scripts kept for
+     rung 6: `/tmp/forge/hex-r5-measure.mjs`, `/tmp/forge/hex-pacing.mjs`.
+2. **#6167 stays OPEN** as the chain issue (rung PRs reference it, never close it).
+   QA polish backlog **#6237** lives under it; item 4 (adaptivity) is done, item 5
+   (pacing) is measured and queued.
 
-1. **#6179** docs (#6157) — merged `054603f`.
-2. **#6184 SKYHOOK SALVAGE slice 1** (#6166) — merged `7f95805`. Registry-tail conflict
-   vs HEXWARDENS resolved (both entries kept). Its smoke/prsmokes FAILURE was an infra
-   flake (`page.goto` timeout on `demos/shore.html` in textfitcheck, every skyhook check
-   PASS) — one rerun per rule 3, merged on `static` SUCCESS. Prod-verified: entry
-   `index-Cuov2jpU.js` → `SkyhookSalvage-D2WUg0As.js` (29,932 B).
-3. **#6208 grindcheck generic re-root** (#6191) — merged `ead1e5b`. Conflict in
-   `scripts/grindcheck.mjs`: took main's #6203 tail-convention runner block, kept the
-   PR's `rerootImports`; STATE.md restored from main. Local gate ALL GREEN.
-4. **Slice 2 — THE WINCH — #6283 merged `df7e915`.** The pre-built `forge/skyhook-s2`
-   (`92203ec`) rebased as `forge/skyhook-s2-winches` (no force-push of the old branch);
-   gates at head: skyhookcheck **52/52**, eslint clean, `npm run build` exit 0,
-   merge-tree clean vs main. Browser-witnessed full cycle on :5181 (attract autopilot,
-   zero page errors): survey +100 → `lowering` → hooked (`load=1`, submerged grab) →
-   `hauling` wet/slow → `stowed` +250, wreck leaves the field. Prod-verified: entry
-   `index-CyJSV2gn.js` → `SkyhookSalvage-BZhKfUW7.js` (34,652 B, winch strings present).
-   **#6166 stays OPEN**: Jon's ask includes setting wrecks down on **oil rigs** — slice 3
-   (rigs + placement) is unqueued. Do not add `Closes #6166` to slice PRs.
+## Fold-in — slot c close-out (91c9b59, kept verbatim in spirit)
+
+- **SKYHOOK SALVAGE slices 1+2 in prod** under **#6166 (OPEN)**: slice 1 `7f95805`
+  (registry-tail conflict vs HEXWARDENS resolved, both entries kept), slice 2 THE WINCH
+  `df7e915` (skyhookcheck 52/52 at head; browser-witnessed survey → lower → hook →
+  haul → stow cycle; prod chunk `SkyhookSalvage-BZhKfUW7.js`). Its smoke/prsmokes
+  FAILURE was an infra flake (textfitcheck `page.goto` on `demos/shore.html`) — one
+  rerun per rule 3, merged on `static` SUCCESS. **Slice 3 (oil rigs + wreck placement)
+  is unqueued** — Jon's ask includes setting wrecks down on rigs. Do not add
+  `Closes #6166` to slice PRs.
+- Also merged that shift: **#6179 docs** `054603f`, **#6208 grindcheck generic re-root**
+  `ead1e5b` (conflict in `scripts/grindcheck.mjs`: main's #6203 tail-convention runner
+  block kept + the PR's `rerootImports`).
 
 ## Next session, in order
 
-1. **Slice 3 of #6166** (builder): oil rigs + wreck placement — the last piece of Jon's
-   flagship vision. Read `src/games/SkyhookSalvage/README.md` (engine notes live there)
-   and the sim's event stream (`stow` is where a load lands today). Keep `sim.js` pure
-   and seeded; skyhookcheck grows a pin per new law.
-2. Not mine: #6167 rung 5 is slot b's, #6168 slot a's. The game-queue ladder was empty
-   at this close-out (#1712 is `lane:research` + `waiting-jon` — skipped).
-3. Nightly on main: green at close-out (forge-merge reported "main ok: nightly success").
-   If a later nightly goes red, rule 5a applies to the first lane seeing it.
+1. **#6167 rung 6 — pacing (slot b lineage):** turn the measured lopsidedness into a
+   law (cruelest read is ford: kite/retreat instead of fighting to the last man;
+   shrine loss frequency second). Re-measure with the two kept scripts; pins first,
+   then the law, mutation-proven like every prior rung. Rung 5 left the brain with
+   **spatial** memory of its own dead only — bait/feign/flank reading is a new rung,
+   not a tune. Then #6237's remaining polish items.
+2. **#6166 slice 3 (slot c lineage):** oil rigs + wreck placement. Read
+   `src/games/SkyhookSalvage/README.md` and the sim's event stream (`stow` is where a
+   load lands today); keep `sim.js` pure and seeded; skyhookcheck grows a pin per law.
+3. Nightly on main: green at this close-out (forge-merge reported "main ok: nightly
+   success"). If a later nightly goes red, rule 5a applies to the first lane seeing it.
 
-## Known harness wrinkles hit this session (each cost one cycle)
+## Lessons from this session (each cost something)
 
-- **A "stalled" winch was the spec.** Holding the motor at spawn correctly does nothing:
-  engage needs a **surveyed** wreck within WINCH_RANGE under WINCH_ALT (`sim.js`), and the
-  attract autopilot surveys first (~24 s in). A hold-everything browser drive that sees
-  `stowed` for 100 s is not evidence of a bug — poll the cycle, don't force it.
-- **`git merge-tree` old form fails silently** (stderr hidden, false "0 conflicts").
-  Always `git merge-tree --write-tree HEAD origin/main` (exit 1 = conflicts).
-- **Prod verification needs `curl -L`**: `jalfern.com/retrogames/…` 308s to
-  `www.jalfern.com`; without -L every grep comes back empty and looks like a stale deploy.
-- **This repo has `playwright-core`, not `playwright`**, and Node resolves ESM imports
-  from the *script's* location — a drive script in /tmp cannot see node_modules. Put
-  throwaway drives inside the worktree and delete them after.
-- **A parallel lane's `mergeclean reap` pruned the skyhook worktree mid-session** while it
-  sat detached on main. Recreated with `git worktree add`; keep a lane's worktree on its
-  feature branch while work is live, and re-`git ls-remote` before every push.
-- **Piping a background command through `tail` hides progress** until exit (forge-merge's
-  CI watch). Read the shell output file once, not repeatedly.
+- **Never `git checkout --` uncommitted work.** It wiped `sim.js` mid-session; the
+  restore came from conversation history. Habit now: `cp` a backup before any risky
+  operation, restore from the backup.
+- **Parallel close-outs collide on STATE.md.** Two lanes rewrote it the same day; the
+  fold-in (57eb782 pattern) is the resolution — rebase onto the new main and merge both
+  handoffs, never silently overwrite.
+- **CI sometimes never registers on a fresh PR head** (#6281: the pull_request event
+  never reached `gh pr checks`; only Vercel reported). Remedy per AGENTS.md:
+  `gh workflow run ci.yml --ref <branch>`, then merge — forge-merge reads `static`
+  from the check-runs API at the head sha (#3269 fallback).
+- **`contractcheck` carries two pre-existing failures** unrelated to hex:
+  `lunar-lander: zero page errors` (non-finite createLinearGradient) and `grind-city:
+  seed 7 twice → identical final JSON` (bank float drift). Verified on main with no
+  diff; do not chase. The hex CI scope runs `hexwardenscheck` only.
+- **`gh pr comment <issue#>` fails** (6167 is an issue) — use `gh issue comment`; and a
+  pipe into `tail` masks the exit code so an `|| fallback` never fires.
+- **`__hexwardensTest` hooks are DEV-only**: prod drives dispatch real KeyboardEvents /
+  taps; attract is CPU-vs-CPU so a prod load alone exercises the brain.
+- **origin/main moves under you.** Re-`git ls-remote` before every push; main advanced
+  twice mid-session — rebase onto the new tip, re-run the check, then push.
 
 ## Open questions
 
-None filed (no taste/priority blockers; slice 3 is straightforward continuation of #6166).
-
-## Housekeeping at exit (this close-out)
-
-- This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
-- `statepark park c` → `/tmp/forge/STATE.c.parked.md`.
-- Shift report published with `SHIFTREPORT_PUSH=1` (headline: "Skyhook Salvage gets its
-  winch" — the ladder, the winch cycle, the engage-precondition wrinkle, slice 3 open).
-- Dev server: nothing listening on 5181 (`scripts/devstop.sh` run; shell exited 143).
-  Throwaway files removed after publish (`/tmp/s2-*.mjs`, `/tmp/s2-*.md`, `/tmp/s2-chunk.js`,
-  `/tmp/s2-page.html`). Lane worktree `~/Dev/retrogames-forge-skyhook-salvage` left
-  detached at origin/main per mergeclean, ready for the next session.
+- None filed this session (#605 — questions live in issues, never here).
+- Chain context: #6167 (HEXWARDENS flagship, open — rung 6 next), #6237 (QA polish
+  under it), #6166 (SKYHOOK SALVAGE, open — slice 3 unqueued). No `waiting-jon`
+  questions owned by lane b are open.
