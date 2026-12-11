@@ -1,15 +1,18 @@
-// index.jsx — SKYHOOK SALVAGE, slice 1: "the sea and the ship".
+// index.jsx — SKYHOOK SALVAGE, slice 3: "the rigs".
 //
-// A cargo airship over a stormy sea. One stick: momentum flight, and the
-// survey verb — hold position over each seeded wreck (inside its ring, under
-// the survey altitude) until it completes. Clear the area and the storm steps
-// up; fresh wrecks light. Skim the water and the swells bite the hull — hull
-// zero is a splashdown. The winch is slice 2; the hook under the gondola is
-// its tease.
+// A cargo airship over a stormy sea. Survey each wreck, winch it aboard — and
+// then the load's destination is a choice: oil rigs stand in the same waters
+// (fixed jackets, decks 9 m above the swell). Haul a load up over a rig deck
+// LOW and the deck CATCHES it — RIG_PAY, better than the hold; fly higher and
+// the load sails past and stows aboard. A submerged load drags the ship
+// (wet carry crawls) — breach it first and carry it dry. Clear the area and
+// the storm steps up; fresh wrecks AND fresh rigs light. Skim the water and
+// the swells bite the hull — hull zero is a splashdown.
 //
 // The sim is pure and seeded (sim.js); the sea is one analytic table (sea.js)
 // whose GLSL twin draws the water (art.js). Presentation juice only — spray,
-// shake, thunder timing — may use Math.random; nothing in the sim does.
+// shake, thunder timing, flare flicker — may use Math.random; nothing in the
+// sim does.
 
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -27,11 +30,11 @@ import { seaHeight, stormAmp } from './sea.js'
 import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
-    hookPos, WRECK_DECK, WRECK_GRAB_DEPTH,
+    hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
-    buildWinchRig,
+    buildWinchRig, buildRig,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -118,6 +121,31 @@ export default function SkyhookSalvageGame() {
             })
         }
         rebuildWrecks()
+
+        // rig meshes — rebuilt on boot, on a clear (new field, new jackets)
+        // and on every set-down (the delivered stack grows). Placed silhouettes
+        // stack on the deck: the delivery log, in steel.
+        let rigVis = []
+        const rebuildRigs = () => {
+            for (const v of rigVis) {
+                scene.remove(v.group)
+                v.group.traverse((o) => { if (o.geometry) o.geometry.dispose() })
+            }
+            rigVis = gs.rigs.map((r) => {
+                const built = buildRig(r, rustTex)
+                r.placed.forEach((p, i) => {
+                    const pw = buildWreck(p, rustTex)
+                    pw.group.scale.setScalar(0.55)
+                    pw.group.position.set(((i % 3) - 1) * 5.5, RIG_DECK, i < 3 ? 3 : -1.5)
+                    if (pw.strobe) pw.strobe.visible = false // delivered steel keeps still
+                    built.group.add(pw.group)
+                })
+                built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
+                scene.add(built.group)
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon }
+            })
+        }
+        rebuildRigs()
 
         // — rain: pooled streaks around the ship, count rides the storm —
         const RAIN_MAX = 1600
@@ -225,6 +253,7 @@ export default function SkyhookSalvageGame() {
             humanSeed = (seed === undefined ? (seedFromQuery() ?? freshSeed()) : seed) >>> 0
             gs = makeGame(humanSeed)
             rebuildWrecks()
+            rebuildRigs()
             flash = 0; shake = 0; camInit = false; msgs = []
             setResult(null)
             screenRef.current = 'play'
@@ -233,7 +262,7 @@ export default function SkyhookSalvageGame() {
             setPaused(false)
             audioController.startLoopEngine(46, 0.055)
             audioController.startLoopNoise(0.05)
-            say('SURVEY THE WRECKS — HOLD OVER EACH RING', 3.4)
+            say('SURVEY AND WINCH — THEN CARRY THE LOAD LOW OVER A RIG', 3.6)
         }
 
         // — sim tick + event drain —
@@ -257,6 +286,17 @@ export default function SkyhookSalvageGame() {
                     audioController.playSweep(320, 640, 0.35, 'triangle', 0.14)
                     audioController.playSweep(480, 960, 0.4, 'triangle', 0.1, 0, 0.12)
                     rebuildWrecks()
+                    rebuildRigs() // new waters, new jackets
+                } else if (ev.type === 'deliver') {
+                    // set down on a rig: the wreck leaves the field, the rig's
+                    // stack grows, the pay lands — thud, chime, a small shake
+                    rebuildWrecks()
+                    rebuildRigs()
+                    say(`SET DOWN ON THE RIG  +${RIG_PAY + (gs.area - 1) * 150}  — BETTER THAN THE HOLD`, 3.0)
+                    audioController.playTone(98, 0.3, 'square', 0.15)          // the thud on the deck
+                    audioController.playNoise(0.25, 0.13)                       // steel on steel
+                    audioController.playSweep(520, 780, 0.3, 'triangle', 0.11, 0, 0.12) // the pay chime
+                    shake = Math.max(shake, 0.3)
                 } else if (ev.type === 'lower') {
                     say('WINCH AWAY — LOWERING', 1.6)
                     audioController.playSweep(300, 120, 0.5, 'sawtooth', 0.05)
@@ -396,6 +436,17 @@ export default function SkyhookSalvageGame() {
                 }
             }
 
+            // the rigs stand fixed — the flame flickers, the crown beacon blinks
+            for (const v of rigVis) {
+                v.flame.scale.set(
+                    1 + Math.random() * 0.35,
+                    0.85 + Math.random() * 0.5,
+                    1 + Math.random() * 0.35,
+                )
+                v.flame.material.opacity = 0.65 + Math.random() * 0.35
+                v.beacon.visible = ((t + v.r.x * 0.07) % 2.0) < 0.14
+            }
+
             // rain — world-space streaks pooled around the ship
             const rainN = Math.floor(RAIN_MAX * Math.min(1, gs.storm * 1.25))
             for (let i = 0; i < rainN; i++) {
@@ -467,7 +518,11 @@ export default function SkyhookSalvageGame() {
                 hud.hull.style.width = `${frac * 100}%`
                 hud.hull.style.background = frac > 0.55 ? '#7fe2a0' : frac > 0.28 ? '#ffd9a0' : '#ff8d80'
             }
-            if (hud.wrecks) hud.wrecks.textContent = `WRECKS ${gs.wrecks.filter((w) => w.surveyed).length}/${gs.wrecks.length}`
+            if (hud.wrecks) {
+                const delivered = gs.rigs.reduce((n, r) => n + r.delivered, 0)
+                hud.wrecks.textContent = `WRECKS ${gs.wrecks.filter((w) => w.surveyed).length}/${gs.wrecks.length}` +
+                    (delivered ? ` · RIG +${delivered}` : '')
+            }
             if (hud.storm) hud.storm.style.width = `${Math.min(100, gs.storm * 100)}%`
             if (hud.alt) hud.alt.textContent = `ALT ${Math.max(0, Math.round(s.y - seaHeight(gs.sea, s.x, s.z, t, gs.storm)))}m`
             if (hud.hdg) {
@@ -483,7 +538,15 @@ export default function SkyhookSalvageGame() {
                     hud.winch.style.color = '#5f7683'
                 } else {
                     const verb = { lowering: 'LOWERING', hooked: 'HOOKED — HOLD A TO HAUL', hauling: 'HAULING', retracting: 'RETRACTING' }[w.state] || w.state
-                    hud.winch.textContent = `WINCH ${w.L.toFixed(1)}m — ${verb}`
+                    // carrying: tell the pilot where the better pay is — a rig
+                    // within carrying range, and whether the load still drags
+                    let carry = ''
+                    if (w.state === 'hooked' && w.wreck) {
+                        const near = gs.rigs.some((r) => Math.hypot(r.x - s.x, r.z - s.z) < CARRY_RANGE)
+                        carry = near ? ' — A RIG IS NE: FLY LOW, SET HER DOWN' : ''
+                        if (w.wet) carry += ' · WET LOAD — SHE DRAGS'
+                    }
+                    hud.winch.textContent = `WINCH ${w.L.toFixed(1)}m — ${verb}${carry}`
                     hud.winch.style.color = w.wreck ? '#ffd9a0' : '#8fa8b5'
                 }
             }
@@ -516,7 +579,7 @@ export default function SkyhookSalvageGame() {
                     else {
                         // attract: the ship flies itself — same autopilot the
                         // harness win-proves. A done attract sim re-seeds.
-                        if (gs.done) { gs = makeGame(ATTRACT_SEED); rebuildWrecks(); camInit = false }
+                        if (gs.done) { gs = makeGame(ATTRACT_SEED); rebuildWrecks(); rebuildRigs(); camInit = false }
                         simTick(autopilotPad(gs))
                     }
                 }
@@ -653,7 +716,9 @@ export default function SkyhookSalvageGame() {
                 </div>
                 <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, whiteSpace: 'nowrap' }}>
                     <div ref={(el) => { hudRef.current.wrecks = el }}>WRECKS 0/5</div>
-                    <div style={{ color: '#ffd9a0', fontSize: 11, marginTop: 3 }}>+{SURVEY_PAY} A SURVEY · +{AREA_PAY}×AREA A CLEAR</div>
+                    <div style={{ color: '#ffd9a0', fontSize: narrowUI ? 9 : 10, marginTop: 3 }}>
+                        +{SURVEY_PAY} SURVEY · +{RIG_PAY} SET-DOWN · +{AREA_PAY}×AREA CLEAR
+                    </div>
                     <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 3 }}>WINCH STOWED</div>
                 </div>
                 <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap' }}>
@@ -678,7 +743,8 @@ export default function SkyhookSalvageGame() {
                     </div>
                     <div style={{ color: '#9fb4c2', fontSize: 12, letterSpacing: 1.5, maxWidth: 420, lineHeight: 1.7 }}>
                         FLY THE CARGO AIRSHIP OVER THE STORM SEA.<br />
-                        HOLD OVER EACH WRECK RING UNTIL THE SURVEY TAKES.<br />
+                        SURVEY, WINCH AND HAUL — THEN THE LOAD HAS A DESTINATION.<br />
+                        CARRY IT LOW OVER AN OIL RIG DECK AND SHE'LL TAKE IT.<br />
                         CLEAR THE AREA — BUT THE WEATHER TURNS.
                     </div>
                     <div style={{ color: '#ffd9a0', fontSize: 13, letterSpacing: 2, marginTop: 8 }}>

@@ -11,7 +11,7 @@
 
 import * as THREE from 'three'
 import { SEA_GLSL, SEA_COMPS } from './sea.js'
-import { mulberry32 } from './sim.js'
+import { mulberry32, RIG_DECK } from './sim.js'
 
 export const PALETTE = {
     deep: 0x081c28,        // trough water
@@ -343,6 +343,90 @@ export function buildWreck(w, rustTex) {
     group.add(strobe)
     group.rotation.z = w.tilt * 0.5
     return { group, strobe }
+}
+
+// — the oil rigs (slice 3) —
+// buildRig(rig, rustTex): a fixed jacket platform in the same waters as the
+// wrecks. Four legs through the splash zone, a deck riding RIG_DECK above the
+// local water (above every crest the storm can raise), a lattice derrick whose
+// height varies per rig, a flare stack with a living flame, amber deck lamps —
+// the rigs are the only other hearth-light on the sea — and a red crown beacon
+// that blinks. Draw owns the juice: the flame flickers, the beacon blinks.
+export function buildRig(rig, rustTex) {
+    const group = new THREE.Group()
+    const steelMat = new THREE.MeshStandardMaterial({ color: PALETTE.steel, roughness: 0.6, metalness: 0.4 })
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x4a545c, roughness: 0.6, metalness: 0.5 })
+    const deckMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x8a9299, roughness: 0.85 })
+    const D = RIG_DECK
+
+    // jacket: four legs from below the waterline up to the deck, two brace rings
+    for (const [lx, lz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, D + 4, 8), steelMat)
+        leg.position.set(lx, (D + 4) / 2 - 4, lz)
+        group.add(leg)
+    }
+    for (const by of [1.5, D - 3.5]) {
+        for (const [bx, bz, gw, gd] of [[0, -7, 14.6, 0.5], [0, 7, 14.6, 0.5], [-7, 0, 0.5, 14.6], [7, 0, 0.5, 14.6]]) {
+            const brace = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.5, gd), steelMat)
+            brace.position.set(bx, by, bz)
+            group.add(brace)
+        }
+    }
+
+    // deck slab + railings — the catch surface (the sim owns where)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 18), deckMat)
+    deck.position.y = D - 0.6
+    group.add(deck)
+    for (const [rx, rz, gw, gd] of [[0, -8.7, 18, 0.18], [0, 8.7, 18, 0.18], [-8.7, 0, 0.18, 18], [8.7, 0, 0.18, 18]]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(gw, 1.1, gd), railMat)
+        rail.position.set(rx, D + 0.55, rz)
+        group.add(rail)
+    }
+
+    // derrick: a tapered tower (square-section, lattice-ish), height rides the rig
+    const dH = 15 * rig.derrick
+    const derrick = new THREE.Group()
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.7, dH, 4), steelMat)
+    mast.position.y = dH / 2
+    derrick.add(mast)
+    for (let i = 1; i <= 3; i++) {
+        const w = 3.4 - i * 0.7
+        const ring = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, w), railMat)
+        ring.position.y = (dH / 4) * i
+        derrick.add(ring)
+    }
+    derrick.position.set(-5, D, -5)
+    group.add(derrick)
+
+    // flare stack + the living flame (draw flickers it)
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 11, 8), steelMat)
+    stack.position.set(6.5, D + 5.5, 6.5)
+    group.add(stack)
+    const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.7, 2.2, 8),
+        new THREE.MeshBasicMaterial({
+            color: 0xffa040, transparent: true, opacity: 0.9,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+        }))
+    flame.position.set(6.5, D + 12.2, 6.5)
+    group.add(flame)
+
+    // amber deck lamps at the corners
+    const lampGeo = new THREE.SphereGeometry(0.3, 8, 8)
+    const lampMat = new THREE.MeshBasicMaterial({ color: PALETTE.windows })
+    for (const [lx, lz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
+        const lamp = new THREE.Mesh(lampGeo, lampMat)
+        lamp.position.set(lx, D + 1.2, lz)
+        group.add(lamp)
+    }
+
+    // crown beacon — red, blinking on the derrick top
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff3b30 }))
+    beacon.position.set(-5, D + dH + 0.5, -5)
+    group.add(beacon)
+
+    return { group, flame, beacon }
 }
 
 // — the sea —

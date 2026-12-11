@@ -100,7 +100,7 @@ const {
     RIGS_BASE, RIGS_AREA_STEP, RIG_DECK, RIG_RANGE, CATCH_HEADROOM, RIG_PAY,
     RIG_RING_IN, RIG_RING_OUT, CARRY_WET_DRAG,
 } = await import('../src/games/SkyhookSalvage/sim.js')
-const { buildSeaMesh } = await import('../src/games/SkyhookSalvage/art.js')
+const { buildSeaMesh, buildRig } = await import('../src/games/SkyhookSalvage/art.js')
 
 const DT = 1 / 60
 const runFor = (g, seconds, padFn) => {
@@ -496,6 +496,23 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 3: the rigs)')
             g.rigs.length === RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP &&
             g.rigs.every((r) => r.delivered === 0 && r.placed.length === 0),
             `${g.rigs.length} rigs, area ${g.area}, fresh counters`)
+    }
+
+    // the DRAWN rig: a deck at RIG_DECK above the water, a living flame,
+    // a crown beacon — the look the catch law promises
+    {
+        const built = buildRig({ derrick: 1.05 }, null)
+        let deckTop = -1e9
+        built.group.traverse((o) => {
+            if (o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry') {
+                const p = o.geometry.parameters
+                if (p && p.width === 18 && p.depth === 18) deckTop = o.position.y + p.height / 2
+            }
+        })
+        ok('rig: the drawn deck rides RIG_DECK above the water',
+            Math.abs(deckTop - RIG_DECK) < 1e-9, `deckTop ${deckTop}`)
+        ok('rig: the rig carries a living flame and a crown beacon',
+            !!built.flame && !!built.beacon && built.beacon.position.y > RIG_DECK + 10)
     }
 }
 

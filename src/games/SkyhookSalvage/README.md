@@ -1,9 +1,10 @@
 # SKYHOOK SALVAGE
 
 `/skyhook-salvage` — a cargo airship over a storm sea. The verb is **salvage**: survey each
-wreck's ring, then winch it aboard one hull at a time. Clear the field and the weather turns
-(a bigger, rougher sea seeds); fly low enough and the sea takes pieces of you. Hull zero is a
-splashdown.
+wreck's ring, winch it aboard — then choose its destination: stow it, or carry it low over an
+oil rig's deck and let the deck catch it (better pay). Clear the field and the weather turns
+(a bigger, rougher sea seeds; fresh rigs with it); fly low enough and the sea takes pieces of
+you. Hull zero is a splashdown.
 
 three.js, lazy-loaded (`lazy()` in `config/games.js`) so a 3D engine never ships to the titles
 that don't need it. **Every mesh, texture and sound is generated at runtime.** No assets.
@@ -18,7 +19,7 @@ that don't need it. **Every mesh, texture and sound is generated at runtime.** N
 | `index.jsx` | renderer, camera, input, HUD, run flow, event juice | rules |
 
 `sea.js` and `sim.js` import cleanly into **plain Node**. That is not tidiness — it is what
-lets `npm run skyhookcheck` audit the whole salvage cycle (52 assertions, 8 mutants, a
+lets `npm run skyhookcheck` audit the whole salvage cycle (69 assertions, 12 mutants, a
 five-seed win proof) in about a second, with no browser, before a pixel is drawn. The sim is
 pure and seeded: one seed + one pad ⇒ one hash stream, tick for tick.
 
@@ -73,6 +74,39 @@ The render mirrors the sim: the live cable is a world-space rig anchored at the 
 point the parked tease hangs from, a hooked wreck rides the hook (origin at
 `hook + WRECK_GRAB_DEPTH − WRECK_DECK`), and the work cam eases its look toward the hook while
 the winch works. `stow` rebuilds the wreck field so the stowed wreck's mesh clears.
+
+## The rigs and the set-down (slice 3)
+
+The load's destination is a choice. **Oil rigs** stand in the same waters as the wrecks —
+fixed jacket platforms (`RIGS_BASE` + 1 per area, annulus ≥260 m out, ≥260 m apart, derricks of
+varying height) — and **half of every wreck field seeds in a 40–120 m ring around a rig**, so a
+set-down is always within carrying distance. The deck rides `RIG_DECK` (9 m) above the local
+water: fixed legs, above every crest the storm can raise (max combined ≈ 6.5 m at storm 1).
+
+The **deck-catch law** (no new verbs — the winch is the whole interaction):
+
+- Haul the load up over a rig and the hook crosses the deck level. If the hook is within
+  `RIG_RANGE` (16 m) of the rig center, at deck level (± a metre), and the ship is low enough
+  above it (head < `CATCH_HEADROOM`, 16 m), the deck **catches**: `deliver` event,
+  `rig.delivered++`, the wreck silhouette stacks on the deck (`rig.placed`), the wreck leaves
+  the field, and the pay is `RIG_PAY + (area−1)×150` — **better than the hold**.
+- Fly higher and the load **sails past the deck** and stows aboard as in slice 2. The
+  approach altitude is the skill: low pays more, high is safe.
+- **Wet-carry drag**: a hooked submerged load scales the work speed by `CARRY_WET_DRAG`
+  (0.55) — breach it first and carry it dry, faster. The HUD says so while it's true.
+- A clear re-seeds the rig field: new waters, new jackets, fresh counters.
+
+The **autopilot graduates**: carrying within `CARRY_RANGE` (170 m) of a rig, it steers to the
+rig and flies the catch band — on every win proof seed it sets 3 of 5 loads down before
+clearing. The win proof passes either way (the stow fallback clears the field).
+
+The drawn rig (`buildRig`, art.js): jacket legs through the splash zone, rusted deck +
+railings, a tapered derrick (height = `rig.derrick`), a flare stack with a flickering flame,
+amber corner lamps, and a blinking red crown beacon. Delivered silhouettes stack on the deck —
+the delivery log, in steel.
+
+**Honest gaps:** no rig quotas or upgrades (the rigs pay, they don't task); no rig collision —
+you fly through the jacket, the sea is the only hazard; the flare is cosmetic.
 
 ## Attract mode is the win proof
 
