@@ -153,9 +153,10 @@ export function hookPos(g) {
     return { x: s.x + w.ox, y: s.y - drop, z: s.z + w.oz }
 }
 
-// One fixed step. pad: { up, down, left, right, x, y, A } — the d-pad verbs or
+// One fixed step. pad: { up, down, left, right, x, y, a } — the d-pad verbs or
 // the analog stick (x/y, −1..1); the stick overrides when pushed past a thumb.
-// A is the winch motor: held = lower/haul, released = hold the load.
+// a is the winch motor (the pad's "A" button, lowercase like every other): held
+// = lower/haul, released = hold the load.
 export function tickSim(g, pad = {}) {
     g.events.length = 0
     if (g.done) {
@@ -174,7 +175,7 @@ export function tickSim(g, pad = {}) {
     const up = !!(pad.up || pad.y > 0.25)
     const down = !!(pad.down || pad.y < -0.25)
     const turn = clamp((pad.right ? 1 : 0) - (pad.left ? 1 : 0) + (pad.x || 0), -1, 1)
-    const motor = !!pad.A
+    const motor = !!pad.a
 
     // — flight: momentum in both axes —
     const vyTarget = up ? CLIMB_MAX : down ? -CLIMB_MAX_DOWN : 0
@@ -385,7 +386,7 @@ export function autopilotPad(g) {
     const s = g.ship
     const wch = g.winch
     // mid-cycle the motor stays on: lower, set, haul, stow — DP holds station
-    if (wch.state === 'lowering' || wch.state === 'hooked' || wch.state === 'hauling') return { A: true }
+    if (wch.state === 'lowering' || wch.state === 'hooked' || wch.state === 'hauling') return { a: true }
     let best = null, bd = Infinity
     for (const w of g.wrecks) {
         const d = Math.hypot(w.x - s.x, w.z - s.z)
@@ -408,7 +409,7 @@ export function autopilotPad(g) {
         // range, then engage — the DP hold stops her drift and the hook goes down.
         if (alt > 24) pad.down = true
         else if (alt < 15) pad.up = true
-        if (bd < 6.5 && alt < 26 && alt > 12) pad.A = true
+        if (bd < 6.5 && alt < 26 && alt > 12) pad.a = true
         return pad
     }
     // the survey: hold the band and fly the ring. The band stays UNDER the winch

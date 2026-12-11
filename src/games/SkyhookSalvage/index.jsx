@@ -202,11 +202,18 @@ export default function SkyhookSalvageGame() {
                 }
                 return // Escape on a card does nothing — it must not launch a run
             }
+            // Space is the winch motor (the pad's "A"): VirtualControls' A button
+            // presses 'a' on the holder directly; a real/synthetic Space keydown
+            // lands here. Held = lower/haul, released = hold the load.
+            if (e.code === 'Space') { press('a'); e.preventDefault() }
             const k = KEYMAP[e.code]
             if (k) { press(k); e.preventDefault() }
             if (screenRef.current !== 'play' && !pausedRef.current && !e.repeat) beginRun()
         }
-        const onKeyUp = (e) => { const k = KEYMAP[e.code]; if (k) release(k) }
+        const onKeyUp = (e) => {
+            if (e.code === 'Space') release('a')
+            const k = KEYMAP[e.code]; if (k) release(k)
+        }
         const onPointer = () => { if (screenRef.current !== 'play' && !pausedRef.current) beginRun() }
         window.addEventListener('keydown', onKeyDown)
         window.addEventListener('keyup', onKeyUp)
@@ -250,9 +257,25 @@ export default function SkyhookSalvageGame() {
                     audioController.playSweep(320, 640, 0.35, 'triangle', 0.14)
                     audioController.playSweep(480, 960, 0.4, 'triangle', 0.1, 0, 0.12)
                     rebuildWrecks()
+                } else if (ev.type === 'lower') {
+                    say('WINCH AWAY — LOWERING', 1.6)
+                    audioController.playSweep(300, 120, 0.5, 'sawtooth', 0.05)
+                } else if (ev.type === 'set') {
+                    say('HOOK SET — HAULING', 1.8)
+                    audioController.playNoise(0.16, 0.13)
+                    audioController.playTone(150, 0.2, 'square', 0.09)
+                    shake = Math.max(shake, 0.18)
+                } else if (ev.type === 'breach') {
+                    // the load breaks the surface — spray at the waterline, not the hull
+                    const wy = seaHeight(gs.sea, ev.x, ev.z, gs.t, gs.storm)
+                    burstSpray(ev.x, wy, ev.z, 0.6)
+                    audioController.playNoise(0.3, 0.15)
+                    say('SHE IS ABOARD', 1.6)
                 } else if (ev.type === 'stow') {
                     // stowed aboard: the wreck is off the field — rebuild clears her mesh
                     rebuildWrecks()
+                    say('SALVAGE STOWED ABOARD', 2.0)
+                    audioController.playSweep(420, 840, 0.3, 'triangle', 0.12)
                 } else if (ev.type === 'strike') {
                     flash = Math.max(flash, ev.power)
                     const pan = Math.random() * 2 - 1 // juice pan — presentation only
@@ -453,6 +476,17 @@ export default function SkyhookSalvageGame() {
             }
             // m/s → knots; the field brake reads as a real speed drop (24→6 m/s ≈ 47→12 KN)
             if (hud.spd) hud.spd.textContent = `SPD ${Math.round(gs.ship.speed * 1.94)} KN`
+            if (hud.winch) {
+                const w = gs.winch
+                if (w.state === 'stowed') {
+                    hud.winch.textContent = 'WINCH STOWED — HOLD A AT A SURVEYED WRECK'
+                    hud.winch.style.color = '#5f7683'
+                } else {
+                    const verb = { lowering: 'LOWERING', hooked: 'HOOKED — HOLD A TO HAUL', hauling: 'HAULING', retracting: 'RETRACTING' }[w.state] || w.state
+                    hud.winch.textContent = `WINCH ${w.L.toFixed(1)}m — ${verb}`
+                    hud.winch.style.color = w.wreck ? '#ffd9a0' : '#8fa8b5'
+                }
+            }
             if (hud.msg) {
                 if (msgs.length) {
                     msgs[0].ttl -= dt
@@ -506,7 +540,7 @@ export default function SkyhookSalvageGame() {
             id: 'skyhook-salvage',
             method: 'stick',
             reads: ['up', 'down', 'left', 'right'],
-            buttons: [],
+            buttons: ['a'],
             reset: (seed) => {
                 beginRun(seed >>> 0)
                 return stateOf(gs)
@@ -521,6 +555,7 @@ export default function SkyhookSalvageGame() {
                         down: !!(pad.down || pad.y < -0.25),
                         left: !!(pad.left || pad.x < -0.25),
                         right: !!(pad.right || pad.x > 0.25),
+                        a: !!pad.a, // the winch motor — held lowers/hauls, released holds
                     })
                 }
                 return stateOf(gs)
@@ -619,6 +654,7 @@ export default function SkyhookSalvageGame() {
                 <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, whiteSpace: 'nowrap' }}>
                     <div ref={(el) => { hudRef.current.wrecks = el }}>WRECKS 0/5</div>
                     <div style={{ color: '#ffd9a0', fontSize: 11, marginTop: 3 }}>+{SURVEY_PAY} A SURVEY · +{AREA_PAY}×AREA A CLEAR</div>
+                    <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 3 }}>WINCH STOWED</div>
                 </div>
                 <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap' }}>
                     <div ref={(el) => { hudRef.current.alt = el }}>ALT 42m</div>

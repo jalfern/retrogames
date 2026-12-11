@@ -109,7 +109,7 @@ const stowCycle = (g, w, alt = 20) => {
     parkAbove(g, w, alt)
     const events = []
     for (let i = 0; i < 60 * 20 && g.wrecks.includes(w) && !g.done; i++) {
-        tickSim(g, { A: true })
+        tickSim(g, { a: true })
         for (const e of g.events) events.push(e)
     }
     return { events, removed: !g.wrecks.includes(w) }
@@ -234,7 +234,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
         const evs = []
         let hooked = false
         for (let i = 0; i < 600 && !hooked && !hs.done; i++) {
-            tickSim(hs, { A: true })
+            tickSim(hs, { a: true })
             for (const e of hs.events) evs.push(e)
             if (hs.winch.state === 'hooked') hooked = true
         }
@@ -250,7 +250,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
         un.ship.x = uw.x; un.ship.z = uw.z; un.ship.heading = 0
         un.ship.speed = 0; un.ship.pvx = 0; un.ship.pvz = 0; un.ship.vy = 0
         un.ship.y = seaHeight(un.sea, uw.x, uw.z, un.t, un.storm) + 20
-        runFor(un, 1.5, () => ({ A: true }))
+        runFor(un, 1.5, () => ({ a: true }))
         ok('winch: an unsurveyed wreck cannot be hooked', un.winch.state === 'stowed' && un.winch.wreck === null)
     }
 
@@ -262,9 +262,9 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
         dp.ship.x = dw.x; dp.ship.z = dw.z; dp.ship.heading = 0
         dp.ship.speed = CRUISE; dp.ship.pvx = 0; dp.ship.pvz = CRUISE; dp.ship.vy = 0
         dp.ship.y = seaHeight(dp.sea, dw.x, dw.z, dp.t, dp.storm) + 20
-        tickSim(dp, { A: true }) // engage from cruise — the field grabs the throttle
+        tickSim(dp, { a: true }) // engage from cruise — the field grabs the throttle
         ok('winch: the motor engages from a surveyed wreck', dp.winch.state === 'lowering')
-        runFor(dp, 2.5, () => ({ A: true }))
+        runFor(dp, 2.5, () => ({ a: true }))
         ok('winch: DP holds station — speed spools to zero while the motor turns',
             dp.ship.speed < 0.5, `speed ${dp.ship.speed.toFixed(1)}`)
     }
@@ -275,7 +275,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
         const ww = wh.wrecks[0]
         parkAbove(wh, ww)
         const evs = []
-        const tickA = () => { tickSim(wh, { A: true }); for (const e of wh.events) evs.push(e) }
+        const tickA = () => { tickSim(wh, { a: true }); for (const e of wh.events) evs.push(e) }
         let set = false
         for (let i = 0; i < 600 && !set && !wh.done; i++) { tickA(); if (wh.winch.state === 'hooked') set = true }
         ok('winch: the load hooks (wet haul test setup)', set)
@@ -292,7 +292,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
             const b = makeGame(24)
             const bw = b.wrecks[0]
             parkAbove(b, bw)
-            const tickB = () => { tickSim(b, { A: true }) }
+            const tickB = () => { tickSim(b, { a: true }) }
             for (let i = 0; i < 600 && b.winch.state !== 'hauling'; i++) tickB()
             // run past the breach into the dry phase, then measure
             for (let i = 0; i < 600 && b.winch.wet; i++) tickB()
@@ -312,9 +312,9 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
         miss.ship.x = mw.x; miss.ship.z = mw.z - 12; miss.ship.heading = 0
         miss.ship.speed = 0; miss.ship.pvx = 0; miss.ship.pvz = 0; miss.ship.vy = 0
         miss.ship.y = seaHeight(miss.sea, mw.x, mw.z, miss.t, miss.storm) + 20
-        tickSim(miss, { A: true })
+        tickSim(miss, { a: true })
         ok('winch: engages from inside the ring', miss.winch.state === 'lowering')
-        for (let i = 0; i < 60 * 14; i++) { tickSim(miss, { A: true }); if (miss.winch.state === 'stowed') break }
+        for (let i = 0; i < 60 * 14; i++) { tickSim(miss, { a: true }); if (miss.winch.state === 'stowed') break }
         ok('winch: a full pay-out with nothing grabbed retracts empty',
             miss.winch.state === 'stowed' && miss.winch.wreck === null && miss.winch.L === CABLE_MIN)
         ok('winch: the missed wreck is still out there', miss.wrecks.includes(mw))
