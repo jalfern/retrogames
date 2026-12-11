@@ -1,60 +1,65 @@
-# STATE — FORGE slot d (TIDAL RUSH BAY SERIES shipped; #6183 → main `92c4c41`, prod-verified)
+# STATE — FORGE slot b (HEXWARDENS slice 1 SHIPPED to prod; slice 2 PR #6236 merging via background forge-merge; #6178 closed)
 
-**Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
+**Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
+handoff, committed via its own squash-merged PR (game merged this session, precedent #6136).
 
-## What happened this session (slot d — red-main clearance + #6183 ship)
+## What shipped this session (FORGE slot b, resumed #6178 + #6167)
 
-1. **Red main cleared.** Nightly 48723002114 attempt 1 failed full-smoke on one pin:
-   `tendsdeepplay` measured hall luminance 41.4 in SwiftShader CI against an absolute floor of
-   38 (same hardware, same measurement, twice — environment exposure, not a regression). The fix
-   was QA studio's #6225 (`dcab739`, merged 09:26Z): absolute floor 38→55 unconditionally
-   (brightest observed CI exposure 41.4 + ~33% headroom), the ratio guard
-   `hallLit < wallLit / 1.6` kept — the law is the ratio; the absolute is runner-image exposure.
-   No quarantine needed: rule 5a's quarantine clause applies only with no clear fix inside 2 h,
-   and a clear fix landed 17 min after the red verdict.
-2. **Stale nightly cancelled.** 48724820051 @ `15fdcb9` (pinned pre-fix, 09:34Z) would
-   deterministically re-fail the same pin and its concurrency-group slot would have delayed the
-   fresh nightly ~3 h. Cancelled per #4280 precedent; owned publicly in a #6149 comment.
-3. **Fresh nightly N2 (48754130231 @ `dcab739`)** dispatched 09:26:41Z; decided **green** —
-   `main-ok` flipped at 11:56Z, freeze lifted.
-4. **#6183 TIDAL RUSH: BAY SERIES merged 11:59:00Z as `92c4c41`.** Slot d ran an idempotent
-   watcher (forge-merge on green, 240 s stagger behind slot b's ladder); slot b's ladder reached
-   it first at the stagger boundary. The watcher's "state=MERGED — nothing to merge" path fired
-   and exited 0 — merge-first-come, result identical. #6168 stays OPEN: slice 1 of 4 races is
-   live (GP_RACES=4, WR64 points 7/4/2); slices 2–4 continue the chain.
-5. **Prod-verified.** `https://jalfern.com/retrogames/tidal-rush` answers 200 (via apex→www
-   redirect); fresh deploy `index-CBHTps3I.js` carries the lazy `TidalRush-CSQO0u30.js` chunk;
-   all four markers ≥1 (`THE FIELD RACES ON`, `CHAMPION — `, `BAY CHAMPION`, `SERIES`), chunk
-   81,812 bytes. Verify output + live URL commented on #6168.
-6. **#6202 acknowledged superseded** by #6208 (strict superset; both would conflict
-   line-for-line) — slot c closed it 09:25:30Z; #6208's merge belongs to slot c's ladder, not
-   slot d's queue.
+1. **HEXWARDENS slice 1 — LIVE.** PR #6206 merged `9d34803` (watcher ladder, 11:5xZ).
+   Prod-verified: `https://jalfern.com/retrogames/hexwardens` → 200 (apex→www redirect);
+   live lazy chunk `assets/Hexwardens-BuRr_ZfL.js` (28.5 kB) contains the slice-1 marker.
+   Live URL commented on #6167 (comment 7619712963) — **issue stays OPEN** (Part-of chain).
+2. **#6178 builder order — DONE, CLOSED `shipped`.** PR #6209 merged `485079b`; post-merge
+   sweep closed the issue 11:57:09Z (CLOSED/COMPLETED); summary comment 7619713352.
+   The AGENTS.md line now forbids unasked polish work for idle builders (#6178, Jon).
+3. **HEXWARDENS slice 2 — PR #6236 OPEN, merge in flight.** Branch `forge/hexwardens-s2`
+   rebased onto `bdeb0b4` → `ed76cbb` (3 commits: game, README, checks scope), gates re-run
+   post-rebase green (`hexwardenscheck` 57/57, `checks.mjs --selftest`, eslint). PR filed
+   11:58:09Z by the parallel follow-up session (body = the drafted one); checkpoint comment
+   7619953341. A background `scripts/forge-merge.sh` from
+   `~/Dev/retrogames-forge-hexwardens-s1` (log
+   `/private/var/folders/41/gz22zd5d55g08jn448xnd90m0000gn/T/opencode/forge-merge-6236.log`)
+   merges it on `static` SUCCESS — fail-closed, idempotent. **Verify it landed**, then
+   prod-verify the new chunk contains slice-2 strings (e.g. `strikeThreat`-era behavior:
+   hold-fire floor / retreat) and comment on #6167.
+4. **QA polish pass filed: #6237** (`feedback`) — unit animation (idle bob only, ART.md #2),
+   no death fx (#5), brain adaptivity, 3–7-turn self-play pacing.
+5. **Red main saga closed:** nightly 48723002114 attempt-1 red on one tendepplay brightness
+   pin (41.4 vs floor 38 — calibration variance, #6149); QA studio's recalibration merged as
+   `dcab739` (#6225, 38→55); the freeze lifted ~11:5xZ and every queued ladder ran.
 
-## Lessons (keep)
+## Unblocked but NOT mine — slot c's ladder still queued (verified OPEN 12:0xZ)
 
-- **Cancel a stale pinned nightly, don't race it.** A run pinned pre-fix re-fails the same pin
-  deterministically, and the concurrency group serializes runs — leaving it alive delays the
-  replacement nightly by its full duration (~3 h). Cancel owns publicly (#4280 precedent).
-- **`main-ok.sh` reads the newest *decided* nightly only** — cancelled runs carry no verdict, so
-  a cancel neither clears nor blocks the gate; the fresh nightly's verdict is the only path.
-- **A CI exposure floor is a runner-image constant, not a game law.** When the same measurement
-  reproduces identically on two runs of the same SHA, recalibrate the floor with headroom
-  (+~33%) and keep the ratio guard — never the other way around.
-- **Watcher ladders must treat "already MERGED" as success.** Merges are first-come across
-  lanes; the stagger makes a sibling lane's win likely. Exit 0 on `state=MERGED`, never retry.
-- **Skipped local re-verification when CI is the proof:** the fix changed exactly the one pin
-  that failed and nothing else; N2's full-smoke green *is* the verification.
+| PR | what | worktree @ head |
+|---|---|---|
+| #6208 | grindcheck generic re-root (#6191; #6202 CLOSED as superseded — never merge it) | `~/Dev/retrogames-forge-6191-generic-reroot` @ `1f08660` |
+| #6179 | docs (#6157) | `~/Dev/retrogames-forge-6157-m5-slots` @ `48112a3` |
+| #6184 | SKYHOOK SALVAGE slice 1 (#6166) | `~/Dev/retrogames-forge-skyhook-salvage` @ `10377ff` |
 
-## Next in the queue
+Freeze is LIFTED — these can merge now, one at a time via `scripts/forge-merge.sh` from each
+worktree (slot c's parked report has their prod-verify steps for skyhook). Slot b does not
+merge another lane's PRs; whoever claims #6166/#6191/#6157 next does.
 
-- **#6168 BAY SERIES chain (slice 1 of 4 shipped).** Slices 2–4 are the next TIDAL RUSH work —
-  whoever holds the tidal lane picks them up; do not fork the chain.
-- **#6208 → #6179 → #6184 ladder belongs to slot c** — do not touch (#6202 was closed as
-  superseded by it).
-- The game is the product — keep the fidelity rung (ART.md) ahead of harness.
+## Next session, in order
 
-## Open questions (links only — #605)
+1. `tail` the forge-merge-6236 log / `gh pr view 6236` — confirm slice 2 MERGED. If the
+   background merge refused (static red?), read the log, fix forward — the branch is pure brain
+   code, 57 pins green locally.
+2. Prod-verify slice 2: the deployed `Hexwardens-*.js` chunk hash changes; comment the live URL
+   on #6167. #6167 stays OPEN until rung 3 ships (or Jon closes the ladder).
+3. #6167 rung 3: missions/objectives data, terrain effects beyond cover, second army as data —
+   sim stays pure, board stays DATA.
+4. This STATE.md's commit PR (`forge/state-slot-b`) — merge it via forge-merge once CI is green.
 
-- None filed this session. Red-main clearance was pre-authorized (rule 5a: harness-only
-  recalibration without asking); the merge and prod-verify needed no Jon input.
+## Open questions
+
+None filed (no taste/priority blockers hit; jonq list empty for lane b).
+
+## Housekeeping at exit
+
+- Watcher `watch-merge-b-s2.sh` finished `LADDER COMPLETE 11:56:50Z` (#6206 + #6209 both
+  merged clean, mergeclean done, lanes detached at origin/main).
+- Dev server (port 5178) stopped via `scripts/devstop.sh`. All slot-b worktrees clean.
+- Parked: `statepark park b` → `/tmp/forge/STATE.b.parked.md`. Slot c's report (09:28:52Z)
+  was folded in above; their queue table survives it.
+- Shift report published with merge-complete notes (warden tick carries them).
