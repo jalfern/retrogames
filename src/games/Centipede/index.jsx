@@ -1065,12 +1065,14 @@ const CentipedeGame = () => {
             // inside the 16px cell the collision code tests.
             const legStep = Math.floor(state.frame / 6) % 2
             state.centipedes.forEach((c, ci) => {
-                const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : 'white'
+                // The chain wears the original machine's green; only the venom
+                // wave stays red (#3633), so red keeps meaning "poisoned".
+                const segColor = c.fast ? (segShimmer ? '#ff2d2d' : '#ff6b5e') : '#35d435'
                 // Shading ladder: a darker underside, the cap fill, a stepped
                 // top, a single lit corner — chunky pixel language, same as
                 // the mushroom caps, so the chain reads as one readable mass.
-                const dark = c.fast ? '#c21807' : '#b9b9c7'
-                const lite = c.fast ? '#ffd0c2' : '#ffffff'
+                const dark = c.fast ? '#c21807' : '#0e7d1e'
+                const lite = c.fast ? '#ffd0c2' : '#b6ffb0'
                 const capX = c.x
                 const capY = c.y + 2
                 // Legs: stubs hanging under the body, the pair alternating on
