@@ -643,6 +643,7 @@ main() {
     # finds nothing to claim cannot loop.
     if [[ "$HALTED" != yes ]]; then
         M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
+        M5STAGE=""
         for m5s in c d; do
             m5job=com.jalfern.forge-$m5s
             m5dev=5181; [[ "$m5s" == d ]] && m5dev=5182
@@ -668,6 +669,11 @@ main() {
             # slot_live above already cover a live one (30 min idled the M5 ~40%, 2026-12-11).
             (( $(date +%s) - ${m5last:-0} < 300 )) && continue
             [[ "$DRY" != 1 ]] && print -r -- "$(date +%s)" > "$LOG_DIR/m5kick-$m5s.last"
+            # Never-dry for the M5 slots too (2026-12-11: slot d exited "the shelf is
+            # dry" while a and b got never-dry stages). forge.sh reads neverdry-<slot>
+            # and uses it only if the normal ladder claims nothing.
+            [[ -n "$M5STAGE" ]] || M5STAGE=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG" | tail -1)
+            [[ "$M5STAGE" == KICK* && "$DRY" != 1 ]] && print -r -- "${M5STAGE#KICK }" > "$LOG_DIR/neverdry-$m5s"
             act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
             ACTIONS+=("kicked:$m5s"); log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"
         done
