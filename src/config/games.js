@@ -43,6 +43,7 @@ const MarbleMadnessGame = lazy(() => import('../games/MarbleMadness'))
 // Pinball: its own chunk — the table engine, table data and look ride together.
 const PinballGame = lazy(() => import('../games/Pinball'))
 const TidalRushGame = lazy(() => import('../games/TidalRush'))
+const SkyhookSalvageGame = lazy(() => import('../games/SkyhookSalvage'))
 // Fourth pupil: MARBLE RUSH rides three.js too — its own chunk, Pong stays light.
 const MarbleRushGame = lazy(() => import('../games/MarbleRush'))
 // Grind City: same lesson — its three.js park mesh, rules sim and the
@@ -1688,5 +1689,26 @@ export const GAMES = [
         theme: 'dark',
         description: 'A fancier marble roller, original and 3D, hanging in the sky in the spirit of Super Monkey Ball and Marble Blast (#3107 — MARBLE MADNESS stays the faithful 1984 game; this is its modern sibling). THE MARBLE IS THE PRODUCT: it carries weight and momentum on an analytic manifold — one friction budget is shared between holding a curve and steering, banking tilts the budget in your favour, and everything the surface cannot hold slides you outward until the floor simply ends. Ten sky shelves build from gentle to nasty: FIRST ROLL eases you onto satin plates, SWITCHBACK banks hard, BUMPER ALLEY kicks you across the road, SWING BRIDGE puts you aboard oscillating decks you board at the right phase, SKY SHOT drops you down a ramp onto a kicker lip — then shelves 6–10 raise the bar: UPPER DECK and THE MILL time you against sweeping neon bars that knock you toward the edge, GHOST LINE threads a bumper chicane, LONG DROP asks everything of one kicker over twelve metres of air, and THE SPIRE is the exam. Late shelves arm CHECKPOINT GATES — fall past a gate and you return at the gate, clock still honest. A stage is DATA: a centerline of segments (curvature, grade, width, banking) plus props pinned in course-space, and the renderer extrudes its mesh from the SAME surface function the marble rides — drawn floor equals ridden floor, pinned by rollercheck like tidalcheck pins the sea. Short stages against a clock with GOLD/SILVER/BRONZE medals and persistent bests; the stick (arrows/dpad too, and tomorrow tilt) is the only instrument. MODERN bar: a chrome marble with real environment reflections and a glass swirl you can see roll, gradient skies with a sun disc and drifting cloud banks, neon edge-rails, sparks on every bumper, wind on every fall. Seeded and deterministic; the attract mode rolls the same autopilot the harness graduates on.',
         controls: ['Stick / left-right: lean the marble across the shelf — push past what the road can hold and you slide off', 'UP / W: throttle down the shelf · DOWN / S: brake — momentum is real, weight takes time', 'No gates: the SHELF is the gate — stay on it, and where it narrows, slow down', 'Banked curves (the edge-rail glows) hold MORE speed than flat ones — ride the high side in', 'SWING BRIDGES: the deck slides across the gap — wait for it at the mouth, board near its centre', 'SKY SHOT: hit the kicker lip hot off the drop-in ramp to fly the gap', 'TRICK HOP — SPACE / A: pops the marble off the deck; it costs 12% speed but air skips the sweeping bars', 'Bumpers throw +50 and a sideways kick — that kick can throw you off too', 'Medals: beat GOLD on each shelf; best times persist on this phone; five shelves, then hunt the golds', 'Fall off and the shelf restarts — the clock resets, the lesson stays', 'Attract: pick a shelf, any key or tap rolls off the start pad, ? pauses and reads the rules'],
+    },
+    {
+        path: '/skyhook-salvage',
+        pad: {
+            method: 'stick', analog: true, reads: ['up', 'down', 'left', 'right'], supports: ['stick', 'dpad', 'full'],
+            buttons: [],
+            reason: 'slice 1 has no verbs beyond flight — the stick IS the ship (momentum yaw, climb/dive); the winch adds the A button in slice 2, so face buttons stay hidden until they mean something · full pad offered #4323 sweep (d-pad flies digitally, ✕/○ idle until the winch)',
+        },
+        // the game's own bottom band (hull/storm gauges, wreck counter, ALT/HDG)
+        // sits bottom-centre — the shared footer would paint across it
+        // (TidalRush precedent: the game owns its bottom band).
+        footer: 'none',
+        builtBy: 'forge',
+        added: '2026-12-10',
+        visibility: 'private',
+        tapStart: true,
+        component: SkyhookSalvageGame,
+        label: 'SKYHOOK SALVAGE',
+        theme: 'dark',
+        description: 'A cargo airship over a storm sea — the salvage title the forge has been promising, slice by slice (#6166). Slice 1 is the sea and the ship: one analytic swell table drives everything, the same waves that displace the rendered water in the vertex shader are the surface the hull rides and the swells bite — fly low enough and the sea takes pieces of you (hull 100, waves bite below 2.2 m of clearance). The verb is the SURVEY: hold position inside each wreck\'s ring (24 m) under 55 m for three seconds and the site is surveyed, +100 and the area\'s multiplier; the ring pulses while you are in it and a light column fills as the survey takes. The field is also the brake: inside an unsurveyed ring the ship pulls itself down to a work speed (the SPD readout drops with it), so holding position is something the field does with you, not against you. Clear the field and the weather turns — the storm steps up (swell up, rain, closer lightning, wind on the hull) and a fresh, larger field of wrecks seeds: cargo ships listed on the seabed, broken barges, hulls snapped in two, all bobbing on the same sea, all strobing for you. Momentum flight, not a switch: the stick yaws and the ship banks into it, climb and dive carry speed, and the gondola\'s warm windows are the only hearth-light for miles. Hull zero is a splashdown — the sea keeps the wrecks and takes you. The winch is slice 2; the hook slung under the gondola is its tease. All art and sound synthesized at runtime; the sim is pure and seeded (seed + pads ⇒ identical hashes), and the attract mode flies the same autopilot skyhookcheck graduates on.',
+        controls: ['Stick / arrows / WASD: fly — UP climbs, DOWN dives, LEFT/RIGHT yaw (the ship banks into the turn)', 'Hold over a wreck\'s ring, under 55 m, until the survey completes — the light column fills', 'Skim the water and the swells bite the hull — the spray on the lens is the warning', 'Clear every wreck: +500 × the new area number, and the storm steps up', 'Attract: the ship flies itself — any key or tap takes the stick', '?: pause and read the rules'],
     },
 ]

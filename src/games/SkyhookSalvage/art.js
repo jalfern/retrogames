@@ -1,0 +1,452 @@
+// art.js — SKYHOOK SALVAGE slice 1: the look, generated in code. No assets.
+//
+// The bar (docs/ART.md, MODERN): texture not flat fills, everything that
+// moves animates, a sound on every action. The sea is the showpiece: one
+// analytic swell table (sea.js) mirrored EXACTLY by the water's vertex
+// shader — the surface the screen draws is the surface the hull rides.
+//
+// Palette: a night storm sea — cold blue-greens under a charcoal sky, the
+// moon as a silver edge on every crest, the ship's warm windows the only
+// hearth-light for miles, signal orange on the nose and fin tips.
+
+import * as THREE from 'three'
+import { SEA_GLSL, SEA_COMPS } from './sea.js'
+import { mulberry32 } from './sim.js'
+
+export const PALETTE = {
+    deep: 0x081c28,        // trough water
+    shallow: 0x12384a,     // crest water
+    foam: 0xc9dde6,        // crest foam
+    skyZenith: 0x0b1016,   // storm charcoal overhead
+    skyHorizon: 0x26313b,  // the grey band the sea fades into
+    fog: 0x222c35,
+    moon: 0xbfd2e2,
+    moonDir: [-0.45, 0.62, -0.64],
+    envelope: 0x8a9382,    // weathered sage fabric
+    orange: 0xd96a2b,      // signal orange — nose, fin tips
+    steel: 0x2b3238,
+    windows: 0xffcf8a,     // the gondola's warm strip
+    wreck: 0x2a3138,
+    rust: 0x6e4630,
+    strobe: 0xffd9a0,
+    ring: 0x59d7e6,        // survey ring
+    ringDone: 0x7fe2a0,
+}
+
+const MOON_DIR = new THREE.Vector3(...PALETTE.moonDir).normalize()
+
+// — textures —
+
+function canvasTex(w, h, draw) {
+    const c = document.createElement('canvas')
+    c.width = w; c.height = h
+    draw(c.getContext('2d'), w, h)
+    const t = new THREE.CanvasTexture(c)
+    t.anisotropy = 4
+    return t
+}
+
+// The envelope: weathered fabric panels, weld rings, rivets, rust weeps and
+// one small stencil. Seeded — the same ship every run.
+export function envelopeTexture() {
+    return canvasTex(512, 256, (g, w, h) => {
+        const rng = mulberry32(0x5EA7)
+        const grad = g.createLinearGradient(0, 0, 0, h)
+        grad.addColorStop(0, '#9aa394')
+        grad.addColorStop(0.55, '#828b7c')
+        grad.addColorStop(1, '#68715f')
+        g.fillStyle = grad
+        g.fillRect(0, 0, w, h)
+        // weathering blotches
+        for (let i = 0; i < 26; i++) {
+            const x = rng() * w, y = rng() * h, r = 14 + rng() * 44
+            const rg = g.createRadialGradient(x, y, 2, x, y, r)
+            rg.addColorStop(0, `rgba(70,78,64,${0.10 + rng() * 0.14})`)
+            rg.addColorStop(1, 'rgba(70,78,64,0)')
+            g.fillStyle = rg
+            g.fillRect(x - r, y - r, r * 2, r * 2)
+        }
+        // panel seams (meridians) + weld rings (latitudes)
+        g.strokeStyle = 'rgba(70,78,64,0.85)'
+        g.lineWidth = 2
+        for (let x = 0; x <= w; x += 32) {
+            g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke()
+        }
+        g.lineWidth = 1
+        g.strokeStyle = 'rgba(70,78,64,0.55)'
+        for (let y = 32; y < h; y += 48) {
+            g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke()
+        }
+        // rivets along the seams
+        g.fillStyle = 'rgba(58,64,52,0.9)'
+        for (let x = 0; x <= w; x += 32) {
+            for (let y = 8; y < h; y += 16) {
+                g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill()
+            }
+        }
+        // rust weeps from a few seams
+        for (let i = 0; i < 9; i++) {
+            const x = Math.floor(rng() * 16) * 32 + (rng() < 0.5 ? 0 : 2)
+            const y0 = rng() * h * 0.5
+            const len = 30 + rng() * 90
+            const rg = g.createLinearGradient(0, y0, 0, y0 + len)
+            rg.addColorStop(0, 'rgba(110,70,48,0.4)')
+            rg.addColorStop(1, 'rgba(110,70,48,0)')
+            g.fillStyle = rg
+            g.fillRect(x - 1.5, y0, 3, len)
+        }
+        // the stencil
+        g.fillStyle = 'rgba(40,46,36,0.8)'
+        g.font = 'bold 20px monospace'
+        g.fillText('SKYHOOK · 07', w * 0.30, h * 0.72)
+        g.font = 'bold 12px monospace'
+        g.fillText('SALVAGE COMMAND', w * 0.30, h * 0.72 + 16)
+    })
+}
+
+// The gondola: dark plating, rivet rows, a few lit portholes baked dark —
+// the live warm strip is a separate emissive mesh in buildAirship.
+export function gondolaTexture() {
+    return canvasTex(256, 128, (g, w, h) => {
+        const rng = mulberry32(0x0A7)
+        g.fillStyle = '#343b42'
+        g.fillRect(0, 0, w, h)
+        for (let i = 0; i < 14; i++) {
+            const x = rng() * w, y = rng() * h, r = 8 + rng() * 22
+            const rg = g.createRadialGradient(x, y, 1, x, y, r)
+            rg.addColorStop(0, `rgba(20,24,28,${0.2 + rng() * 0.2})`)
+            rg.addColorStop(1, 'rgba(20,24,28,0)')
+            g.fillStyle = rg
+            g.fillRect(x - r, y - r, r * 2, r * 2)
+        }
+        g.strokeStyle = 'rgba(22,26,30,0.9)'
+        g.lineWidth = 2
+        for (let x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() }
+        g.fillStyle = 'rgba(90,100,110,0.5)'
+        for (let x = 8; x < w; x += 64) {
+            for (let y = 8; y < h; y += 14) { g.beginPath(); g.arc(x, y, 1.2, 0, Math.PI * 2); g.fill() }
+        }
+    })
+}
+
+// Wreck steel: rusted plate, one shared texture for every hull.
+export function rustTexture() {
+    return canvasTex(128, 128, (g, w, h) => {
+        const rng = mulberry32(0x5A57)
+        g.fillStyle = '#2a3138'
+        g.fillRect(0, 0, w, h)
+        for (let i = 0; i < 20; i++) {
+            const x = rng() * w, y = rng() * h, r = 6 + rng() * 20
+            const rg = g.createRadialGradient(x, y, 1, x, y, r)
+            rg.addColorStop(0, `rgba(110,70,48,${0.25 + rng() * 0.3})`)
+            rg.addColorStop(1, 'rgba(110,70,48,0)')
+            g.fillStyle = rg
+            g.fillRect(x - r, y - r, r * 2, r * 2)
+        }
+        g.strokeStyle = 'rgba(18,22,26,0.8)'
+        g.lineWidth = 1.5
+        for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() }
+    })
+}
+
+// — the ship —
+
+export function buildAirship() {
+    const group = new THREE.Group()
+    const props = []
+    const strobes = []
+
+    const envTex = envelopeTexture()
+    const envMat = new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.85, metalness: 0.05 })
+    const envGeo = new THREE.SphereGeometry(1, 40, 20)
+    envGeo.scale(6.2, 6.2, 22)
+    const envelope = new THREE.Mesh(envGeo, envMat)
+    group.add(envelope)
+
+    // signal-orange nose cap
+    const noseGeo = new THREE.ConeGeometry(2.3, 5, 20)
+    noseGeo.rotateX(Math.PI / 2)
+    const orangeMat = new THREE.MeshStandardMaterial({ color: PALETTE.orange, roughness: 0.6 })
+    const nose = new THREE.Mesh(noseGeo, orangeMat)
+    nose.position.z = 22.2
+    group.add(nose)
+
+    // gondola + the warm window strip (the only hearth-light for miles)
+    const gonTex = gondolaTexture()
+    const gonMat = new THREE.MeshStandardMaterial({ map: gonTex, roughness: 0.7, metalness: 0.3 })
+    const gondola = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.4, 9), gonMat)
+    gondola.position.set(0, -6.8, 0.5)
+    group.add(gondola)
+    const winMat = new THREE.MeshBasicMaterial({ color: PALETTE.windows })
+    const windows = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.42, 6.5), winMat)
+    windows.position.set(0, -6.5, 0.5)
+    group.add(windows)
+
+    // struts
+    const strutMat = new THREE.MeshStandardMaterial({ color: PALETTE.steel, roughness: 0.6, metalness: 0.4 })
+    for (const [sx, sz] of [[-1.2, 3], [1.2, 3], [-1.2, -2], [1.2, -2]]) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), strutMat)
+        strut.position.set(sx, -4.6, sz)
+        group.add(strut)
+    }
+
+    // tail: fin + stabilizers with orange tips
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.5, 3.6), strutMat)
+    fin.position.set(0, 2.6, -19.5)
+    group.add(fin)
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 3.2), strutMat)
+    stab.position.set(0, 0.6, -19.5)
+    group.add(stab)
+    for (const sx of [-3.9, 3.9]) {
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 3.2), orangeMat)
+        tip.position.set(sx, 0.6, -19.5)
+        group.add(tip)
+    }
+
+    // nav lights: port red, starboard green, white strobe on top
+    const navGeo = new THREE.SphereGeometry(0.24, 8, 8)
+    const navL = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0xff3b30 }))
+    navL.position.set(-4.15, 0.6, -19.5)
+    const navR = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0x34c759 }))
+    navR.position.set(4.15, 0.6, -19.5)
+    const topStrobe = new THREE.Mesh(navGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }))
+    topStrobe.position.set(0, 6.35, -6)
+    group.add(navL, navR, topStrobe)
+    strobes.push(topStrobe)
+
+    // engine pods + two-blade props
+    const podGeo = new THREE.CylinderGeometry(0.85, 0.95, 3.4, 12)
+    podGeo.rotateX(Math.PI / 2)
+    const bladeGeo = new THREE.BoxGeometry(0.22, 3.6, 0.12)
+    for (const sx of [-5.2, 5.2]) {
+        const pod = new THREE.Mesh(podGeo, strutMat)
+        pod.position.set(sx, -3.4, -4)
+        group.add(pod)
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 0.24), strutMat)
+        arm.position.set(sx * 0.72, -3.0, -4)
+        arm.rotation.z = sx > 0 ? -0.35 : 0.35
+        group.add(arm)
+        const prop = new THREE.Group()
+        const b1 = new THREE.Mesh(bladeGeo, new THREE.MeshStandardMaterial({ color: 0x1c2126, roughness: 0.5 }))
+        const b2 = b1.clone()
+        b2.rotation.z = Math.PI / 2
+        const hub = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), strutMat)
+        prop.add(b1, b2, hub)
+        prop.position.set(sx, -3.4, -2.1)
+        group.add(prop)
+        props.push(prop)
+    }
+
+    // the winch hook — slice 2's tease, slung under the gondola nose
+    const hookGroup = new THREE.Group()
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6),
+        new THREE.MeshStandardMaterial({ color: 0x7d8890, roughness: 0.4, metalness: 0.6 }))
+    cable.position.y = -1.3
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16, Math.PI * 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x8b959d, roughness: 0.35, metalness: 0.7 }))
+    hook.position.y = -2.75
+    hookGroup.add(cable, hook)
+    hookGroup.position.set(0, -8.0, 3.5)
+    group.add(hookGroup)
+
+    return { group, props, strobes, hook: hookGroup }
+}
+
+// — the wrecks —
+
+export function buildWreck(w, rustTex) {
+    const group = new THREE.Group()
+    const hullMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x9aa4ac, roughness: 0.9 })
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x39424a, roughness: 0.7, metalness: 0.3 })
+    const strobeMat = new THREE.MeshBasicMaterial({ color: PALETTE.strobe })
+    const strobeGeo = new THREE.SphereGeometry(0.34, 8, 8)
+    let strobe = null
+
+    const box = (gw, gh, gd, x, y, z, mat = hullMat) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), mat)
+        m.position.set(x, y, z)
+        group.add(m)
+        return m
+    }
+
+    if (w.kind === 0) {
+        // cargo ship — listed, deckhouse aft, mast forward
+        box(15, 6, 36, 0, -1.6, 0)
+        box(6, 3, 8, 0, 2.6, -9, steelMat)
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 17 * w.mast, 8), steelMat)
+        mast.position.set(0, 8 * w.mast, 5)
+        mast.rotation.z = 0.16
+        group.add(mast)
+        box(4, 2.5, 8, -3.5, 2.4, 4, new THREE.MeshStandardMaterial({ color: 0x7a4a3a, roughness: 0.9 }))
+        box(4, 2.5, 8, 3.5, 2.4, 12, new THREE.MeshStandardMaterial({ color: 0x3a5a7a, roughness: 0.9 }))
+        strobe = new THREE.Mesh(strobeGeo, strobeMat)
+        strobe.position.set(-1.3, 16.4 * w.mast, 5)
+    } else if (w.kind === 1) {
+        // barge — wide, low, one crane arm
+        box(20, 4, 30, 0, -1.2, 0)
+        const crane = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12, 0.8), steelMat)
+        crane.position.set(4, 5, -4)
+        crane.rotation.z = -0.5
+        group.add(crane)
+        box(5, 2.6, 6, -5, 1.4, 8, steelMat)
+        strobe = new THREE.Mesh(strobeGeo, strobeMat)
+        strobe.position.set(0.2, 10.8, -4)
+    } else {
+        // broken in two — the sea took the middle
+        box(14, 5, 18, 0, -1.8, -11)
+        const bow = box(13, 5, 16, 1, -3.4, 12)
+        bow.rotation.z = 0.42
+        bow.rotation.x = -0.1
+        const bent = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 10, 8), steelMat)
+        bent.position.set(0, 3.5, 0)
+        bent.rotation.z = 0.9
+        group.add(bent)
+        strobe = new THREE.Mesh(strobeGeo, strobeMat)
+        strobe.position.set(0, 3.4, -11)
+    }
+
+    group.add(strobe)
+    group.rotation.z = w.tilt * 0.5
+    return { group, strobe }
+}
+
+// — the sea —
+
+// buildSeaMesh(sea): the water. The vertex shader carries SEA_GLSL verbatim
+// (sea.js owns the formula; skyhookcheck pins this source against it), and
+// the fragment grades trough-to-crest, adds moon glitter, fresnel sky and
+// broken-edge crest foam.
+export function buildSeaMesh(sea) {
+    const uniforms = THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        {
+            uTime: { value: 0 },
+            uStorm: { value: 0 },
+            uDir: { value: sea.comps.map((c) => new THREE.Vector2(Math.cos(c.dir), Math.sin(c.dir))) },
+            uAmp: { value: sea.comps.map((c) => c.amp) },
+            uLen: { value: sea.comps.map((c) => c.len) },
+            uSpd: { value: sea.comps.map((c) => c.speed) },
+            uPh: { value: sea.comps.map((c) => c.phase) },
+            uDeep: { value: new THREE.Color(PALETTE.deep) },
+            uShallow: { value: new THREE.Color(PALETTE.shallow) },
+            uFoam: { value: new THREE.Color(PALETTE.foam) },
+            uSky: { value: new THREE.Color(PALETTE.skyHorizon) },
+            uMoon: { value: new THREE.Color(PALETTE.moon) },
+            uMoonDir: { value: MOON_DIR.clone() },
+            uFoamLo: { value: 1.2 },
+            uFoamHi: { value: 2.4 },
+        },
+    ])
+
+    const mat = new THREE.ShaderMaterial({
+        uniforms,
+        fog: true,
+        vertexShader: `
+            uniform float uTime;
+            uniform float uStorm;
+            uniform vec2 uDir[${SEA_COMPS}];
+            uniform float uAmp[${SEA_COMPS}];
+            uniform float uLen[${SEA_COMPS}];
+            uniform float uSpd[${SEA_COMPS}];
+            uniform float uPh[${SEA_COMPS}];
+            varying vec3 vWorld;
+            varying vec3 vNormal;
+            varying float vCrest;
+            #include <fog_pars_vertex>
+            ${SEA_GLSL}
+            void main() {
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                float h = seaHeight(wp.xz, uTime, uStorm);
+                float e = 0.75;
+                float hx = seaHeight(wp.xz + vec2(e, 0.0), uTime, uStorm);
+                float hz = seaHeight(wp.xz + vec2(0.0, e), uTime, uStorm);
+                wp.y += h;
+                vNormal = normalize(vec3(-(hx - h) / e, 1.0, -(hz - h) / e));
+                vCrest = h;
+                vWorld = wp.xyz;
+                vec4 mvPosition = viewMatrix * wp;
+                gl_Position = projectionMatrix * mvPosition;
+                #include <fog_vertex>
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 uDeep;
+            uniform vec3 uShallow;
+            uniform vec3 uFoam;
+            uniform vec3 uSky;
+            uniform vec3 uMoon;
+            uniform vec3 uMoonDir;
+            uniform float uFoamLo;
+            uniform float uFoamHi;
+            varying vec3 vWorld;
+            varying vec3 vNormal;
+            varying float vCrest;
+            #include <fog_pars_fragment>
+            float hash21(vec2 p) {
+                p = fract(p * vec2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return fract(p.x * p.y);
+            }
+            void main() {
+                vec3 n = normalize(vNormal);
+                vec3 v = normalize(cameraPosition - vWorld);
+                float diff = max(dot(n, uMoonDir), 0.0);
+                vec3 base = mix(uDeep, uShallow, clamp(vCrest * 0.22 + 0.38, 0.0, 1.0));
+                vec3 col = base * (0.32 + 0.68 * diff);
+                vec3 hf = normalize(uMoonDir + v);
+                col += uMoon * pow(max(dot(n, hf), 0.0), 90.0) * 0.9;
+                float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+                col = mix(col, uSky, fr * 0.5);
+                float nz = hash21(floor(vWorld.xz * 0.35));
+                float foam = smoothstep(uFoamLo, uFoamHi, vCrest + (nz - 0.5) * 0.55);
+                col = mix(col, uFoam, foam * 0.85);
+                gl_FragColor = vec4(col, 1.0);
+                #include <fog_fragment>
+            }
+        `,
+    })
+
+    const geo = new THREE.PlaneGeometry(2000, 2000, 200, 200)
+    geo.rotateX(-Math.PI / 2)
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.frustumCulled = false
+    return { mesh, uniforms }
+}
+
+// — the sky —
+
+export function buildSky() {
+    const uniforms = {
+        uZenith: { value: new THREE.Color(PALETTE.skyZenith) },
+        uHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
+        uFlash: { value: 0 },
+    }
+    const mat = new THREE.ShaderMaterial({
+        uniforms,
+        side: THREE.BackSide,
+        fog: false,
+        depthWrite: false,
+        vertexShader: `
+            varying vec3 vDir;
+            void main() {
+                vDir = position;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform vec3 uZenith;
+            uniform vec3 uHorizon;
+            uniform float uFlash;
+            varying vec3 vDir;
+            void main() {
+                float y = clamp(normalize(vDir).y, 0.0, 1.0);
+                vec3 col = mix(uHorizon, uZenith, pow(y, 0.55));
+                col += uFlash * vec3(0.5, 0.58, 0.68) * (0.35 + 0.65 * (1.0 - y));
+                gl_FragColor = vec4(col, 1.0);
+            }
+        `,
+    })
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(2800, 32, 16), mat)
+    mesh.frustumCulled = false
+    return { mesh, uniforms }
+}
