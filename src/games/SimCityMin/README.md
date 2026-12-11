@@ -150,5 +150,6 @@ FIELD) — the honest decline is wired for every other key.
   one code path. The strike law itself is unchanged — the mark carries the
   honest uncertainty of the year's growth, and a station inside the marked
   cell's douse ring answers it either way.
-- No save/restore in the DEV hooks: the sim state holds functions JSON can't
-  copy (#391), so replays are scripts, not snapshots.
+- **DISCLAIMER** (#391, AGENTS.md rule 4): `snapshot`/`restore` stay omitted —
+  the sim state holds functions JSON can't copy, so replays are scripts, not
+  snapshots. Optional upgrade routed to QA in #6211.
