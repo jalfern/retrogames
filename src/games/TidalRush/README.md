@@ -118,11 +118,20 @@ FROM BEGINNING reruns the whole GP on the same seed — same schedule, same
 field, race 1, table cleared. Best-time records ride the sheet: a finish
 that beats the hull's own carried best is badged RECORD ("whenever a record
 time occurs, it will be recorded"), and STANDINGS carries a BEST column.
+The sea pushes back (slice 4): the hull feels the water it looks at — the
+attitude block's own bow/stern chord samples drive three laws in `sim.js`.
+Downhill bows gain and uphill bows lose (`SLOPE_COUPLE`, gated off airborne
+and before GO); way-on through a turn scrubs speed (`SCRUB`, lean = hull
+attitude, not the raw bar); a hull sitting in a deep trough drops toward the
+water (`SINK_GAIN`/`SINK_DECAY` — cosmetic: it rides `stateOf`, never the
+hash, and the renderer sinks it 0.25 m under the opaque surface with a
+bow-punch spray past 0.35). The autopilots feel the same laws and do not
+compensate — a human leans into the push.
 
 ## Verify
 
 ```
-npm run tidalcheck                     # 275 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 289 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -162,6 +171,9 @@ node scripts/tidalcheck.mjs --mutate=recordfake  # the RECORD goes to the slower
 node scripts/tidalcheck.mjs --mutate=retireflag  # the settle never flags the hero row — must go red (#6168 slice 3)
 node scripts/tidalcheck.mjs --mutate=restartlaw  # START FROM BEGINNING rerolls the seed — must go red (#6168 slice 3)
 node scripts/tidalcheck.mjs --mutate=menuattr    # menu buttons lose their names — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=slopeoff    # the sea stops pushing the hull — must go red (#6168 slice 4)
+node scripts/tidalcheck.mjs --mutate=scruboff    # cornering is free again — must go red (#6168 slice 4)
+node scripts/tidalcheck.mjs --mutate=sinkoff     # the trough bite dies — must go red (#6168 slice 4)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -194,7 +206,8 @@ static job; every pushed commit is commented on #3104.
   ~~no best-time records~~ **CLOSED by slice 3** — a finish beats the
   hull's own carried best (`recordRows` in `series.js`), the sheet carries
   a BEST column and a RECORD badge; retired/DNF never record. Still
-  missing: nothing on the #6168 chain beyond slices 1–3. Series is
+  missing: nothing on the #6168 chain beyond slices 1–4 (slice 4 is the
+  WR64 feel rung — the sea's push on the hull, not a series gap). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)

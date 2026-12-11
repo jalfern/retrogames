@@ -138,6 +138,15 @@ if (MUT) {
         // #3357 item 2: the helmet punches twice again — absorb re-translates
         // the head and the lag inflates past a body-sink. The pin must go red.
         headdip: { file: 'src/games/TidalRush/index.jsx', from: '1.62 - 0.06 * skiJolt[i] - 0.10 * tuck - 0.05 * pop', to: '1.62 - 0.17 * skiJolt[i] - 0.10 * tuck - 0.05 * pop - 0.12 * absorb', note: 'head rides skiJolt+absorb again — the double-dip returns' },
+        // slice 4: the sea stops pushing — slope coupling dead, hulls ride the
+        // gradient like it is not there. The exact one-tick pin must go red.
+        slopeoff: { from: 'c.speed += -G * slope * SLOPE_COUPLE * DT', to: 'c.speed += 0 * G * slope * SLOPE_COUPLE * DT', note: 'slope coupling dead — the sea does not push the hull' },
+        // slice 4: cornering is free again — the turn scrub dies, leaned hulls
+        // keep every km/h. The differential pin must go red.
+        scruboff: { from: 'c.speed -= (Math.abs(c.lean) / LEAN_MAX) * SCRUB * c.speed * DT', to: 'c.speed -= 0 * (Math.abs(c.lean) / LEAN_MAX) * SCRUB * c.speed * DT', note: 'turn scrub dead — cornering costs nothing' },
+        // slice 4: the trough bite dies — hulls never sit lower in deep water.
+        // The sink-law pin must go red.
+        sinkoff: { from: '? Math.min(1, trough * SINK_GAIN) : 0', to: '? 0 : 0', note: 'trough bite dead — the hull never sits lower' },
         // #3357 item 1: the pop collapses back to the chase-cam-invisible
         // extension. The legibility pin must go red.
         popweak: { file: 'src/games/TidalRush/index.jsx', from: 'Math.min(1.3, tuck) + 0.30 * pop - 0.34 * absorb', to: 'Math.min(1.3, tuck) + 0.24 * pop - 0.34 * absorb', note: 'pop knee extension shrinks — invisible at the chase cam' },
@@ -193,7 +202,8 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose } = await import('../src/games/TidalRush/sim.js')
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose,
+    G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -947,7 +957,12 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             }
         }
         ok('the cue lights real crest lines on the live band (max > 0.5 m)', cueSaw && cueMax > 0.5)
-        ok('constructive crest coverage stays line-like (1–15% of the band)', cueSaw && cueLit / cueN > 0.01 && cueLit / cueN < 0.15)
+        // slice 4 re-pin: the sea-pushes-back laws shift lap timing, which
+        // shifts WHEN the storm sea re-rolls under the sampled band — seed 7's
+        // coverage moved 14.6% → 16.2% (measured 3.2–16.2% across four storm
+        // seeds). The water law is untouched (mixBeat pins above); the band
+        // keeps its meaning — a crest LINE, never a sheet (a sheet reads 60%+).
+        ok('constructive crest coverage stays line-like (1–20% of the band)', cueSaw && cueLit / cueN > 0.01 && cueLit / cueN < 0.2)
     }
 }
 
@@ -2221,6 +2236,143 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         jsxS3.includes('const fmtBest =') && /fmtBest\(r\.best\)/.test(jsxS3)
             && jsxS3.includes('prevBest') && jsxS3.includes('▼'),
         'BEST column formatting missing in index.jsx')
+}
+
+// 19. THE SEA PUSHES BACK (slice 4): the hull feels the water it looks at.
+// Two physics laws pinned by exact one-tick predictions derived independently
+// from water.js sampling (sunny is a fixed table — fully reproducible): the
+// slope couple and the turn scrub. One cosmetic law (trough sink): the trough
+// point sits at the law instantly, the crest stays dry, the window decays,
+// and the hash never sees it (#3351 kind).
+{
+    const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const E = 1.4            // the attitude block's bow/stern chord
+    const HEAD = 0.9         // one heading for every placement below
+
+    // the sim's surface sampler, re-derived here from water.js (not sim.js)
+    const surf = (g, px, pz) => (g.front ? mixHeight(px, pz, g.t, g.seaCur, g.seaTarget, frontW(px, pz, g.front)) : heightAt(px, pz, g.t, g.seaCur))
+    const chordSlope = (g, x, z) => (surf(g, x + Math.sin(HEAD) * E, z + Math.cos(HEAD) * E)
+        - surf(g, x - Math.sin(HEAD) * E, z - Math.cos(HEAD) * E)) / (2 * E)
+    const chordTrough = (g, x, z) => (surf(g, x + Math.sin(HEAD) * E, z + Math.cos(HEAD) * E)
+        + surf(g, x - Math.sin(HEAD) * E, z - Math.cos(HEAD) * E)) / 2 - surf(g, x, z)
+    const inBay = (x, z) => (x / (RX + 14)) ** 2 + (z / (RZ + 14)) ** 2 <= 0.8
+    // launch-safe: the falling face must not throw a 12 m/s hull into the air
+    // mid-pin (surfVy < -1.9 && speed > 7.5 launches — keep a full metre of margin)
+    const noLaunch = (g, x, z) => surfaceVy(x, z, g.t, g.seaCur) > -1.5
+
+    // scan the bay for the steepest chord slope (any sign) and the steepest
+    // DOWNHILL (most negative) — the gate pin needs a slope that pays, not one
+    // the 0-clamp would swallow
+    const scan = (g, pick) => {
+        let best = null
+        for (let x = -60; x <= 60; x += 3) for (let z = -36; z <= 36; z += 3) {
+            if (!inBay(x, z) || !noLaunch(g, x, z)) continue
+            const v = pick(chordSlope(g, x, z), chordTrough(g, x, z), x, z)
+            if (v && (!best || v.score > best.score)) best = v
+        }
+        return best
+    }
+    const gS = makeGame(7)
+    for (let t = 0; t < 92; t++) step(gS, idle) // past GO: lightPhase = 1
+    const st = scan(gS, (s, _tr, x, z) => ({ score: Math.abs(s), x, z, s }))
+    const dn = scan(gS, (s, _tr, x, z) => ({ score: -s, x, z, s }))
+    const tp = scan(gS, (_s, tr, x, z) => ({ score: tr, x, z, tr }))
+    const cp = scan(gS, (_s, tr, x, z) => ({ score: -tr, x, z, tr }))
+
+    // place a hull by hand at a scanned point, past GO, then run ONE tick
+    const placed = (pt, speed, lean, sink0) => {
+        const g = makeGame(7)
+        for (let t = 0; t < 92; t++) step(g, idle)
+        const c = g.crafts[0]
+        c.x = pt.x; c.z = pt.z; c.heading = HEAD; c.speed = speed; c.lean = lean
+        c.sink = sink0 || 0; c.airborne = false; c.finished = false
+        return { g, c }
+    }
+
+    ok('slice 4: the scans found real water to bite — steep, down, trough, crest',
+        st && Math.abs(st.s) > 0.15 && dn && dn.s < -0.15
+        && tp && tp.tr > 0.06 && cp && cp.tr < -0.02,
+        `st=${st && st.s} dn=${dn && dn.s} tp=${tp && tp.tr} cp=${cp && cp.tr}`)
+
+    // (a) the exact law: coasting one tick = drag first, then the sea's pull
+    // along the PRE-step chord gradient. Derived independently — if the couple
+    // ran before the drag, or off the post-step position, or after integration,
+    // this number moves.
+    {
+        const { g, c } = placed(st, 12, 0)
+        const rain = rainAt(g, st.x, st.z)
+        const v1 = 12 + (-(DRAG + RAIN_DRAG * rain) * 144 - G * st.s * SLOPE_COUPLE) * DT
+        step(g, idle)
+        ok('slice 4: one tick of coasting matches the slope law exactly (drag→couple order)',
+            Math.abs(c.speed - v1) <= 1e-9, `got ${c.speed} want ${v1}`)
+    }
+
+    // (b) the scrub differential: two identical games, one hull leaned by hand.
+    // lean decays toward the (zero) bar in-tick BEFORE the scrub reads it, so
+    // the difference is exact: -(L·(1−7·DT)/LEAN_MAX)·SCRUB·v·DT off the post-
+    // couple speed. Heading, slope and drag are identical by construction.
+    {
+        const runScrub = (lean) => {
+            const { g, c } = placed(dn, 12, lean)
+            step(g, idle)
+            return c.speed
+        }
+        const a = runScrub(0)
+        const b = runScrub(0.5)
+        const leanAfter = 0.5 * (1 - 7 * DT) // the in-tick decay, before the scrub reads it
+        const want = a - (leanAfter / LEAN_MAX) * SCRUB * a * DT
+        ok('slice 4: turn scrub bleeds exactly the leaned hull — differential pinned',
+            Math.abs(b - want) <= 1e-9, `flat=${a} lean=${b} want=${want}`)
+    }
+
+    // (c) the countdown gate: before GO the grid must not creep — the same
+    // downhill hull at tick 0 stays at 0 while the past-GO hull pays.
+    {
+        const g0 = makeGame(7) // tick 0: lightPhase 0
+        const c0 = g0.crafts[0]
+        c0.x = dn.x; c0.z = dn.z; c0.heading = HEAD; c0.speed = 0; c0.airborne = false
+        step(g0, idle)
+        const { g, c } = placed(dn, 0, 0)
+        step(g, idle)
+        ok('slice 4: the countdown gates the push — no creep before GO, pay after',
+            g0.lightPhase < 1 && c0.speed === 0 && c.speed > 0.001,
+            `tick0=${c0.speed} pastGO=${c.speed} phase=${g0.lightPhase}`)
+    }
+
+    // (d) the sink law: a trough point sits at min(1, trough·GAIN) on the first
+    // tick (the target rises instantly); a crest stays dry; a hand-set window
+    // decays to nothing on schedule.
+    {
+        const { g, c } = placed(tp, 0, 0)
+        const want = Math.min(1, tp.tr * SINK_GAIN)
+        step(g, idle)
+        ok('slice 4: a hull in a trough sits at min(1, trough·GAIN) — exactly',
+            Math.abs(c.sink - want) <= 1e-9 && want > 0.35, `sink=${c.sink} want=${want}`)
+        const crest = placed(cp, 0, 0)
+        step(crest.g, idle)
+        ok('slice 4: a hull on a crest stays dry — sink target zero',
+            crest.c.sink === 0, `sink=${crest.c.sink}`)
+        const dec = placed(cp, 0, 0, 1)
+        for (let t = 0; t < 12; t++) step(dec.g, idle) // 0.2 s: 1 − 2.6·0.2 = 0.48
+        const late = placed(cp, 0, 0, 1)
+        for (let t = 0; t < 30; t++) step(late.g, idle) // 0.5 s: the window is gone
+        ok('slice 4: the sink window decays on schedule (0.48 at 0.2 s, 0 by 0.5 s)',
+            Math.abs(dec.c.sink - (1 - 12 * DT * SINK_DECAY)) <= 1e-9 && late.c.sink === 0,
+            `early=${dec.c.sink} late=${late.c.sink}`)
+    }
+
+    // (e) cosmetic kind (#3351): the sink rides stateOf for the harness, and
+    // the hash — the referee — never sees it.
+    {
+        const gh = makeGame(11)
+        for (let t = 0; t < 120; t++) step(gh, idle)
+        const h0 = stateHash(gh)
+        gh.crafts[0].sink = 1
+        ok('slice 4: sink is cosmetic — hand-set it, the hash does not move',
+            stateHash(gh) === h0)
+        ok('slice 4: stateOf carries the sink window (rounded, harness-readable)',
+            stateOf(gh).sink === 1 && typeof stateOf(makeGame(3)).sink === 'number')
+    }
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

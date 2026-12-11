@@ -40,10 +40,25 @@ const THRUST = 7.5            // throttle authority (m/s^2)
 const DRAG = 0.021            // quadratic drag → v_term = sqrt(T/DRG) ≈ 19
 export { THRUST, DRAG }
 const TURN_K = 1.16           // rad/s at full lock, speed-scaled below
-const LEAN_MAX = 0.62         // body-lean angle at full lock (radians)
+export const LEAN_MAX = 0.62  // body-lean angle at full lock (radians)
 const LAUNCH_VY = -1.90       // sunny: surface falling this fast under a fast hull = kicker
 const LAUNCH_VY_STORM = -2.35 // storm seas are bigger; a hair higher threshold keeps lines rideable
-const G = 9.81
+export const G = 9.81
+// ---- slice 4: "the sea pushes back" (WR64 feel rung, measured by sweep) -----
+// The hull's own attitude pulls speed along the water's gradient: a downhill
+// bow gains, an uphill bow loses. Sampled from the SAME pitch samples the
+// attitude block already takes — the hull feels what it looks at, no new
+// sensor. Sunny max slope 0.369 → ±1.6 m/s² against THRUST 7.5: the sea
+// pushes, it does not win.
+export const SLOPE_COUPLE = 0.45
+// Way-on through a turn scrubs speed off (lean = hull attitude, not the raw
+// bar): a hull leaned over bleeds speed; one held straight keeps it.
+export const SCRUB = 0.14
+export const SINK_DECAY = 2.6  // trough-sink recovery rate (per second)
+// The chord-sampled trough (mid − surfY) is a curvature measure: it physically
+// caps near 0.1–0.2 m for this wave table, so the gain maps that range onto
+// the full sink window (0 → 1) instead of waiting for a depth that never comes.
+export const SINK_GAIN = 6.0
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -166,7 +181,7 @@ function makeCraft(id, name, color, startArc, skill) {
         // the hull leaves the crest and slaps back. Same cosmetic kind as grab/
         // lastLand — set from sim signals at the event, decayed per tick, never
         // on the wire, never in the hash. The rider's jump/land pose rides them.
-        pop: 0, absorb: 0,
+        pop: 0, absorb: 0, sink: 0, // sink: slice-4 trough bite — cosmetic, never hashed
         boost: 0, boosting: false,
         penalty: 0,                   // seconds of choked throttle left
         score: 0,                     // #3220: this hull's own bank — humans ride
@@ -554,6 +569,27 @@ function stepCraft(gs, c, pad) {
     const wantRoll = c.lean + Math.atan2(beam, 2 * e)
     c.roll += (wantRoll - c.roll) * Math.min(1, 6 * DT)
 
+    // ---- the sea pushes back (slice 4) --------------------------------------
+    // The water's own gradient pulls the hull: downhill gains, uphill loses.
+    // Same samples the attitude rides, so the hull feels what it looks at.
+    // Airborne hulls are free; the countdown grid must not creep before GO.
+    if (!c.airborne && gs.lightPhase >= 1) {
+        const slope = (ahead - astern) / (2 * e) // + = water climbs ahead
+        c.speed += -G * slope * SLOPE_COUPLE * DT
+        // way-on through a turn scrubs speed — lean is hull attitude, not the bar
+        c.speed -= (Math.abs(c.lean) / LEAN_MAX) * SCRUB * c.speed * DT
+        if (c.speed < 0) c.speed = 0
+    }
+    // Trough bite: a hull sitting in a deep trough drops toward the water —
+    // the WR64 trough look. A memory, not a pose: it decays every tick, and
+    // it is cosmetic — stateHash mixes only x/z/speed/rain/lap/judged/
+    // airborne/spin/rollSpin, so the referee never sees it. The (c.sink || 0)
+    // guard also carries snapshots made before this field existed.
+    const trough = (ahead + astern) / 2 - surfY
+    const sinkTarget = !c.airborne && gs.lightPhase >= 1 && trough > 0.02
+        ? Math.min(1, trough * SINK_GAIN) : 0
+    c.sink = Math.max(sinkTarget, (c.sink || 0) - DT * SINK_DECAY)
+
     // integrate position on the surface plane — plus the squall's shove: the
     // hull drifts world-space along the wind, so holding the bar lets the
     // gust walk you off the racing line; counter-steering pays (#3191)
@@ -810,6 +846,8 @@ export function stateOf(gs) {
         grab: p.grab, land: p.lastLand,
         // #3351: takeoff-pop / touchdown-absorb window strengths (cosmetic)
         pop: Math.round(p.pop * 100) / 100, absorb: Math.round(p.absorb * 100) / 100,
+        // slice 4: trough-sink window strength (cosmetic, never hashed)
+        sink: Math.round((p.sink || 0) * 100) / 100,
         stage: gs.stage,
         // swell as KAI feels it: front-mixed dominant amplitude at the hull
         swell: Math.round((gs.seaCur[0].amp + (gs.seaTarget[0].amp - gs.seaCur[0].amp) * frontW(gs.crafts[0].x, gs.crafts[0].z, gs.front)) * 100) / 100,
