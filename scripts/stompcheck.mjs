@@ -107,6 +107,25 @@ const sideOf = (gs, b, side) => {
         m ? `dark alphas: ${dark.join(', ')}` : 'masonry() not found in art.js')
 }
 
+// ------------------------------------------ skyline depth, ART.md MODERN ----
+// #6307 ranked item 3: the parallax rows were flat single-value masses — the
+// FAR row even darker than MID, inverting aerial perspective — so adjacent
+// towers merged into one silhouette band. Each row must now wash toward the
+// horizon haze by its depth (FAR deeper than MID), with per-tower jitter.
+{
+    const row = readFileSync(path.join(GAME, 'art.js'), 'utf8').match(/function drawSkylineRow\([\s\S]*?\n\}/)
+    r.check('drawSkylineRow washes toward the horizon haze (aerial perspective)',
+        row !== null && /hexA\(haze,/.test(row[0]),
+        row !== null ? 'haze wash present' : 'drawSkylineRow() not found in art.js')
+    const calls = [...readFileSync(JX, 'utf8').matchAll(/drawSkylineRow\(ctx, (FAR|MID),.*$/gm)]
+        .map((m) => ({ row: m[1], d: parseFloat((m[0].match(/([0-9.]+)\)\s*$/) || [])[1]) }))
+    const far = calls.find((c) => c.row === 'FAR')
+    const mid = calls.find((c) => c.row === 'MID')
+    r.check('FAR skyline row washes deeper than MID (bands stack by value)',
+        far && mid && far.d > mid.d && mid.d > 0,
+        `far=${far && far.d} mid=${mid && mid.d}`)
+}
+
 // ---------------------------------------------------------- attract copy ----
 {
     r.check('attract lines stay short (<= 44 chars)', MESSAGES.every((m) => m.length <= 44), `longest=${Math.max(...MESSAGES.map((m) => m.length))}`)
