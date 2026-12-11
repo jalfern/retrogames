@@ -204,7 +204,8 @@ function radio(gs, who, text) { gs.fx.push({ k: 'radio', who, text, tick: gs.tic
 // refusal. It rides the plain A pad edge, so remote seats carry it unchanged.
 function cyclePin(gs) {
     const open = gs.orders
-    if (!open.length) { gs.fx.push({ k: 'deny', tick: gs.tick }); return }
+    // #6323: the yard speaks — a pin tap on an empty board learns the order rule.
+    if (!open.length) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'BOARD', 'NO OPEN ORDERS'); return }
     const i = open.findIndex((o) => o.id === gs.pin)
     const next = i >= open.length - 1 ? null : open[i + 1] // i === -1 (no pin) -> the first
     gs.pin = next ? next.id : null
@@ -317,7 +318,11 @@ function cycleGate(gs) {
 
 function startBatch(gs) {
     const p = gs.plant
-    if (p.running || p.jammed || p.hopper < 2) { gs.fx.push({ k: 'deny', tick: gs.tick }); return }
+    // #6323: the yard speaks — the three batch refusals each name their blocker
+    // (jam first: the jog remedy is already the yard's own shout).
+    if (p.jammed) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'SCREEN', 'JAM FIRST — JOG IT'); return }
+    if (p.running) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'SCREEN', 'PLANT RUNS ALREADY'); return }
+    if (p.hopper < 2) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'SCREEN', 'HOPPER TOO LOW'); return }
     p.batch = p.hopper
     p.batchWet = p.hopperWet
     p.hopper = 0
@@ -331,7 +336,8 @@ function startBatch(gs) {
 
 function jog(gs) {
     const p = gs.plant
-    if (!p.jammed) { gs.fx.push({ k: 'deny', tick: gs.tick }); return }
+    // #6323: the yard speaks — jog is the jam remedy; say when there is none.
+    if (!p.jammed) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'SCREEN', 'NO JAM'); return }
     p.jamNeed--
     gs.fx.push({ k: 'jog', n: p.jamNeed, tick: gs.tick })
     if (p.jamNeed <= 0) { p.jammed = false; radio(gs, 'SCREEN', 'JAM CLEARED') }
@@ -420,9 +426,22 @@ function actSeatA(gs, seat) {
 
     if (seat === 0) { // digger
         const c = pileAt(gs, fx, fy)
-        if (c && c.units > 0 && gs.digger.bucket < BUCKET_CAP) {
-            m.job = { kind: 'dig', cell: [c.x, c.y], t: DIG_TICKS }
-            gs.fx.push({ k: 'digStart', x: c.x, y: c.y, tick: gs.tick })
+        if (c && c.units > 0) {
+            if (gs.digger.bucket < BUCKET_CAP) {
+                m.job = { kind: 'dig', cell: [c.x, c.y], t: DIG_TICKS }
+                gs.fx.push({ k: 'digStart', x: c.x, y: c.y, tick: gs.tick })
+            } else {
+                // #6323: a full bucket in front of a seam learns the dump rule.
+                gs.fx.push({ k: 'deny', tick: gs.tick })
+                radio(gs, 'DIGGER', 'BUCKET FULL — DUMP AT THE HOPPER')
+            }
+            return
+        }
+        if (c) {
+            // #6323: a dug-out cell is flat ground — say so before the player
+            // hunts for gravel that isn't there (tip-in refills it over time).
+            gs.fx.push({ k: 'deny', tick: gs.tick })
+            radio(gs, 'DIGGER', 'CELL SPENT — DIG ELSEWHERE')
             return
         }
         if (fx === CONSOLE_FRONT[0] && fy === CONSOLE_FRONT[1] && m.face === 'up') { cycleGate(gs); return }
@@ -441,8 +460,11 @@ function actSeatA(gs, seat) {
         for (const g of ['coarse', 'fines']) {
             const [bx, by] = BAY[g]
             if (fx === bx && fy === by) {
-                if (gs.bays[g] <= 0) { gs.fx.push({ k: 'deny', tick: gs.tick }); return }
-                if (gs.truck.bed >= BED_CAP) { gs.fx.push({ k: 'deny', tick: gs.tick }); return }
+                // #6323: the yard speaks — at a full bed the dock is the blocker,
+                // not the bay, so bed-full is checked first; an empty bay names
+                // the batch that would fill it.
+                if (gs.truck.bed >= BED_CAP) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'TRUCK', 'BED FULL — TIP AT THE DOCK'); return }
+                if (gs.bays[g] <= 0) { gs.fx.push({ k: 'deny', tick: gs.tick }); radio(gs, 'TRUCK', `${g === 'coarse' ? 'COARSE' : 'FINES'} BAY EMPTY — RUN A BATCH`); return }
                 if (gs.bedGrade && gs.bedGrade !== g) { gs.fx.push({ k: 'noMix', tick: gs.tick }); radio(gs, 'TRUCK', 'NO MIXING LOADS'); return }
                 m.job = { kind: 'load', cell: [bx, by], g, t: LOAD_TICKS }
                 gs.fx.push({ k: 'loadStart', g, tick: gs.tick })
@@ -460,9 +482,15 @@ function actSeatB(gs, seat) {
     const [fx, fy] = frontOf(m)
 
     if (seat === 0) { // digger
-        if (fx === HOPPER_FRONT[0] && fy === HOPPER_FRONT[1] && m.face === 'up' && gs.digger.bucket > 0) {
-            m.job = { kind: 'dump', t: DUMP_TICKS }
-            gs.fx.push({ k: 'dumpStart', n: gs.digger.bucket, tick: gs.tick })
+        if (fx === HOPPER_FRONT[0] && fy === HOPPER_FRONT[1] && m.face === 'up') {
+            if (gs.digger.bucket > 0) {
+                m.job = { kind: 'dump', t: DUMP_TICKS }
+                gs.fx.push({ k: 'dumpStart', n: gs.digger.bucket, tick: gs.tick })
+            } else {
+                // #6323: an empty bucket at the hopper learns where buckets come from.
+                gs.fx.push({ k: 'deny', tick: gs.tick })
+                radio(gs, 'DIGGER', 'EMPTY BUCKET — DIG FIRST')
+            }
             return
         }
         if (fx === CONSOLE_FRONT[0] && fy === CONSOLE_FRONT[1] && m.face === 'up') {
@@ -472,7 +500,13 @@ function actSeatB(gs, seat) {
         }
     }
     if (seat === 1) { // truck tip at dock
-        if (DOCK_SPOTS.some(([sx, sy]) => sx === m.x && sy === m.y) && gs.truck.bed > 0) { tip(gs); return }
+        if (DOCK_SPOTS.some(([sx, sy]) => sx === m.x && sy === m.y)) {
+            if (gs.truck.bed > 0) { tip(gs); return }
+            // #6323: the yard speaks — an empty bed at the dock learns the bay rule.
+            gs.fx.push({ k: 'deny', tick: gs.tick })
+            radio(gs, 'TRUCK', 'EMPTY BED — LOAD AT A BAY')
+            return
+        }
     }
     gs.fx.push({ k: 'deny', tick: gs.tick })
 }
