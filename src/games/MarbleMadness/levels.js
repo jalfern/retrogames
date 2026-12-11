@@ -32,18 +32,21 @@ export const bedFor = (raceIdx) => (
 )
 export const musicStepFor = (raceIdx) => MUSIC_STEPS[Math.min(Math.max(raceIdx, 0), MUSIC_STEPS.length - 1)]
 
-// pastel cabinet palette: checker pairs per base hue, side faces darker
+// #6137 art pass — the 1984 cabinet's palette identity, not pastels: polished
+// silver checker tops (the signature), electric-blue cliff skirts, near-black
+// blue void. Three hues + inverted twins keep all six races distinct; the
+// arcade reference (Wikipedia screenshot) is a palette study, every hex ours.
 export const PAIRS = [
-    ['#8fd8c8', '#f2b8c6'], // mint / pink
-    ['#f2b8c6', '#8fd8c8'],
-    ['#e8d8a8', '#a8c8e8'], // sand / sky
-    ['#a8c8e8', '#e8d8a8'],
-    ['#c8e8a0', '#e0a8d8'], // lime / orchid
+    ['#d6d6de', '#70707e'], // polished silver / gunmetal — the signature
+    ['#70707e', '#d6d6de'],
+    ['#2ee6c8', '#0d8a80'], // electric teal / deep teal
+    ['#0d8a80', '#2ee6c8'],
+    ['#ffb020', '#c85008'], // amber / rust
 ]
 export const SKY_TOP = '#101a3d'
-export const SKY_BOT = '#2a1a4d'
-export const SIDE1 = '#5a6a96'
-export const SIDE2 = '#3c4668'
+export const SKY_BOT = '#0a0e26' // the cabinet's near-black blue void
+export const SIDE1 = '#0f8ce0' // cliff skirt — arcade electric blue
+export const SIDE2 = '#0a56a8'
 export const STEEL = '#101018'
 
 // #3895 art pass — stone grain: four dither-shade variants of each checker
