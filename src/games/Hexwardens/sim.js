@@ -36,9 +36,49 @@ export const CLASSES = {
     general:    { name: 'GENERAL',    hp: 16, mov: 4, atk: 6, def: 2, rng: [1, 1], sight: 4 },
     brute:      { name: 'BRUTE',      hp: 16, mov: 3, atk: 7, def: 1, rng: [1, 1], sight: 3 },
     fighter:    { name: 'FIGHTER',    hp: 13, mov: 4, atk: 5, def: 1, rng: [1, 1], sight: 3 },
+    cart:       { name: 'CART',       hp: 8,  mov: 2, atk: 0, def: 0, rng: [0, 0], sight: 2 },
 }
 export const SQUAD = ['warden', 'lancer', 'skirmisher', 'vigil']
-export const WARBAND = ['general', 'brute', 'fighter', 'fighter', 'skirmisher']
+
+// Rung 3 (#6167): armies, terrain effects and missions are DATA. The CPU brain
+// never reads these tables — it reads units — so a new army or mission needs
+// no brain change.
+export const ARMIES = {
+    warband:   { name: 'THE WARBAND',   roster: ['general', 'brute', 'fighter', 'fighter', 'skirmisher'] },
+    marauders: { name: 'THE MARAUDERS', roster: ['brute', 'fighter', 'fighter', 'fighter', 'skirmisher'] },
+    ironclad:  { name: 'THE IRONCLAD',  roster: ['general', 'vigil', 'brute', 'fighter', 'skirmisher'] },
+}
+
+// def = cover bonus, cost = movement points to enter, heal = hp restored at
+// the START of the owner's turn (groves mend the wounded; marsh bogs feet).
+export const TERRAIN = {
+    plain: { def: 0, cost: 1, heal: 0 },
+    grove: { def: 1, cost: 1, heal: 1 },
+    ruin:  { def: 1, cost: 1, heal: 0 },
+    marsh: { def: 0, cost: 2, heal: 0 },
+}
+
+// One mission per seed (seed % MISSIONS.length). Each names its own squad,
+// enemy army and objective law; `exit` is the shrine's fixed destination.
+export const MISSIONS = [
+    {
+        id: 'ambush', name: 'AMBUSH AT CRANEFORD', army: 'warband', squad: SQUAD,
+        objective: { kind: 'slay', title: 'Slay the enemy general' },
+        winLine: 'THE GENERAL FALLS', loseLine: 'THE WARDENS BREAK',
+    },
+    {
+        id: 'ford', name: 'HOLD THE FORD', army: 'marauders', squad: SQUAD,
+        objective: { kind: 'survive', turns: 12, title: 'Hold the field for 12 turns' },
+        winLine: 'THE FIELD IS HELD', loseLine: 'THE FORD IS LOST',
+    },
+    {
+        id: 'shrine', name: 'ESCORT TO THE SHRINE', army: 'ironclad',
+        squad: ['warden', 'lancer', 'vigil', 'fighter', 'cart'],
+        exit: { c: 7, r: 6 },
+        objective: { kind: 'escort', cls: 'cart', title: 'Escort the cart to the shrine' },
+        winLine: 'THE SHRINE IS REACHED', loseLine: 'THE CART BREAKS',
+    },
+]
 
 // ---------------------------------------------------------------- hexes ----
 export const key = (c, r) => r * COLS + c
@@ -72,7 +112,7 @@ export const hexX = (c, r) => HEX * Math.sqrt(3) * (c + (r & 1) * 0.5) + HEX * M
 export const hexY = (r) => HEX * 1.5 * r + HEX
 
 // ------------------------------------------------------------ terrain ------
-export const terrDef = (t) => (t.terr === 'grove' || t.terr === 'ruin' ? 1 : 0)
+export const terrDef = (t) => TERRAIN[t.terr].def
 export const heightBonus = (ae, de) => Math.min(4, 2 * Math.max(0, ae - de))
 
 function genElevation(rng) {
@@ -119,9 +159,8 @@ function connected(elev, from, to) {
     return false
 }
 
-function deployTiles(rng, side) {
-    // 4 (player, left edge) or 5 (enemy, right edge) spread-out tiles
-    const want = side === 0 ? SQUAD.length : WARBAND.length
+function deployTiles(rng, side, want) {
+    // want spread-out tiles on the side's edge (cols 0-2 player, right enemy)
     const cols = side === 0 ? [0, 1, 2] : [COLS - 1, COLS - 2, COLS - 3]
     const picks = []
     let guard = 0
@@ -144,6 +183,9 @@ function deployTiles(rng, side) {
 export function makeGame(seed) {
     seed = (seed >>> 0) || 1
     const rng = seedRng(seed)
+    const mission = MISSIONS[seed % MISSIONS.length]
+    const squadRoster = mission.squad
+    const armyRoster = ARMIES[mission.army].roster
     let elev = null, terr = null, pDep = null, eDep = null
     // a board that cannot be crossed is not a board — regenerate deterministically
     for (let attempt = 0; attempt < 48; attempt++) {
@@ -151,10 +193,10 @@ export function makeGame(seed) {
         const t = new Array(TILES)
         for (let i = 0; i < TILES; i++) {
             const roll = rng()
-            t[i] = { elev: e[i], terr: roll < 0.12 ? 'grove' : roll < 0.18 ? 'ruin' : 'plain' }
+            t[i] = { elev: e[i], terr: roll < 0.12 ? 'grove' : roll < 0.18 ? 'ruin' : roll < 0.30 ? 'marsh' : 'plain' }
         }
-        const pd = deployTiles(rng, 0)
-        const ed = deployTiles(rng, 1)
+        const pd = deployTiles(rng, 0, squadRoster.length)
+        const ed = deployTiles(rng, 1, armyRoster.length)
         // deployment tiles must be passable ground and the field must connect
         const okDep = pd.every((p) => Math.abs(e[key(p.c, p.r)] - e[key(pd[0].c, pd[0].r)]) <= 2)
         let ok = okDep
@@ -162,6 +204,8 @@ export function makeGame(seed) {
             for (let i = 1; i < pd.length && ok; i++) ok = connected(e, pd[0], pd[i])
             for (let i = 1; i < ed.length && ok; i++) ok = connected(e, ed[0], ed[i])
             if (ok) ok = connected(e, pd[0], ed[0])
+            // the shrine's exit must sit on the same walkable field
+            if (ok && mission.exit) ok = connected(e, pd[0], mission.exit)
         }
         if (ok) { elev = e; terr = t; pDep = pd; eDep = ed; break }
     }
@@ -169,21 +213,24 @@ export function makeGame(seed) {
         // practically unreachable: flatten the world rather than ship a broken board
         elev = new Uint8Array(TILES)
         terr = new Array(TILES).fill(0).map(() => ({ elev: 0, terr: 'plain' }))
-        pDep = deployTiles(seedRng(seed ^ 0x51), 0)
-        eDep = deployTiles(seedRng(seed ^ 0x9e), 1)
+        pDep = deployTiles(seedRng(seed ^ 0x51), 0, squadRoster.length)
+        eDep = deployTiles(seedRng(seed ^ 0x9e), 1, armyRoster.length)
     }
     const tiles = terr.map((t, i) => ({ elev: elev[i], terr: t.terr }))
-    // force deployment ground plain (the ≤2 elevation band check ran at generation)
+    // force deployment ground (and the shrine exit) plain — the ≤2 elevation
+    // band check ran at generation
     const put = (list) => list.forEach((p) => { tiles[key(p.c, p.r)].terr = 'plain' })
     put(pDep); put(eDep)
+    if (mission.exit) put([mission.exit])
 
     const units = []
     let id = 0
-    pDep.forEach((p, i) => units.push(mkUnit(id++, 0, SQUAD[i], p.c, p.r)))
-    eDep.forEach((p, i) => units.push(mkUnit(id++, 1, WARBAND[i], p.c, p.r)))
+    pDep.forEach((p, i) => units.push(mkUnit(id++, 0, squadRoster[i], p.c, p.r)))
+    eDep.forEach((p, i) => units.push(mkUnit(id++, 1, armyRoster[i], p.c, p.r)))
 
     const gs = {
         seed, tick: 0, turn: 1, phase: 'player', end: null, score: 0,
+        mission, squadMax: squadRoster.length, armyMax: armyRoster.length,
         tiles, units,
         observed: [new Uint8Array(TILES), new Uint8Array(TILES)],
         vis: [new Set(), new Set()],
@@ -260,7 +307,7 @@ export function reachable(gs, u) {
         const c = k % COLS, r = (k / COLS) | 0
         for (const n of neighbors(c, r)) {
             const nk = key(n.c, n.r)
-            const nd = d + 1
+            const nd = d + TERRAIN[gs.tiles[nk].terr].cost   // marsh bogs: 2 pts
             if (nd > mov) continue
             if (Math.abs(gs.tiles[nk].elev - gs.tiles[k].elev) > 1) continue // cliff
             const occ = unitAt(gs, n.c, n.r)
@@ -307,6 +354,7 @@ export function moveUnit(gs, id, c, r) {
     gs.events.push({ type: 'move', id, from: [u.c, u.r], to: [c, r] })
     u.c = c; u.r = r; u.moved = true
     refreshVision(gs)
+    checkEnd(gs)   // the cart reaching the shrine ends it the moment it lands
     return true
 }
 
@@ -348,23 +396,72 @@ export function endPlayerTurn(gs) {
     gs.cpuIdx = 0; gs.cpuBeat = 0
     gs.sel = null
     gs.events.push({ type: 'turn', side: 1 })
+    healAtTurnStart(gs, 1)   // the warband mends at the top of its turn
     return true
 }
+
+// Grove healing: at the START of a side's turn every wounded unit standing on
+// grove ground recovers TERRAIN.heal hp, capped at maxHp. Evented so the shell
+// can chime and pop it; deterministic, no rng.
+export function healAtTurnStart(gs, side) {
+    for (const u of gs.units) {
+        if (u.side !== side || !u.alive) continue
+        const heal = TERRAIN[gs.tiles[key(u.c, u.r)].terr].heal
+        if (heal > 0 && u.hp < u.maxHp) {
+            u.hp = Math.min(u.maxHp, u.hp + heal)
+            gs.events.push({ type: 'heal', id: u.id, amount: heal, at: [u.c, u.r] })
+        }
+    }
+}
+
 function startPlayerTurn(gs) {
     gs.turn++
     gs.phase = 'player'
     for (const u of gs.units) { u.acted = false; u.moved = false }
     refreshVision(gs)
     gs.events.push({ type: 'turn', side: 0 })
+    healAtTurnStart(gs, 0)
     if (gs.turn > MAX_TURNS) { gs.end = 'loss'; gs.phase = 'over'; gs.events.push({ type: 'end', result: 'loss' }) } // a stall is a loss of nerve
+    checkEnd(gs)   // survive: the win lands at the start of turn N+1
 }
 
 function checkEnd(gs) {
-    const gen = gs.units.find((u) => u.side === 1 && u.cls === 'general')
-    const squad = gs.units.filter((u) => u.side === 0 && u.alive)
-    if (gen && !gen.alive) gs.end = 'win'
-    else if (squad.length === 0) gs.end = 'loss'
+    if (gs.end) return   // idempotent: hooks may fire more than once per beat
+    if (objectivesWin(gs)) gs.end = 'win'
+    else if (objectivesLost(gs)) gs.end = 'loss'
     if (gs.end) { gs.phase = 'over'; gs.events.push({ type: 'end', result: gs.end }) }
+}
+
+// The mission's own win law. No mission (hand-built scenes) ⇒ the old law:
+// the enemy general falls.
+function objectivesWin(gs) {
+    const o = gs.mission && gs.mission.objective
+    if (!o || o.kind === 'slay') {
+        const gen = gs.units.find((u) => u.side === 1 && u.cls === 'general')
+        return !!(gen && !gen.alive)   // the `gen &&` guard: an army with no
+                                       // general (marauders) can never insta-win
+    }
+    if (o.kind === 'survive') return gs.turn > o.turns
+    if (o.kind === 'escort') {
+        return gs.units.some((u) => u.side === 0 && u.alive && u.cls === o.cls &&
+            u.c === gs.mission.exit.c && u.r === gs.mission.exit.r)
+    }
+    return false
+}
+
+function objectivesLost(gs) {
+    const squad = gs.units.filter((u) => u.side === 0 && u.alive)
+    if (squad.length === 0) return true
+    const o = gs.mission && gs.mission.objective
+    if (o && o.kind === 'escort') {
+        // the freight IS the mission: a cart that was fielded but broke ends
+        // it. The fielded guard keeps hand-built scenes without a cart from
+        // insta-losing.
+        const fielded = gs.units.some((u) => u.side === 0 && u.cls === o.cls)
+        const alive = gs.units.some((u) => u.side === 0 && u.alive && u.cls === o.cls)
+        return fielded && !alive
+    }
+    return false
 }
 
 // ------------------------------------------------------------ CPU brain ----
@@ -612,6 +709,8 @@ export function autoStep(gs) {
         if (!u || !u.alive || u.acted) continue
         cpuActUnit(gs, u)
         if (gs.end) return true
+        checkEnd(gs)   // escort: cpuActUnit moves units directly — the cart on
+                       // the shrine tile must be noticed here too
         return true
     }
     // side finished — flip; a full round (back to side 0) is one turn
@@ -621,7 +720,11 @@ export function autoStep(gs) {
         gs.turn++
         for (const u of gs.units) { u.acted = false; u.moved = false }
         refreshVision(gs)
+        healAtTurnStart(gs, 0)
         if (gs.turn > MAX_TURNS) { gs.end = 'loss'; gs.events.push({ type: 'end', result: 'loss' }) }
+        checkEnd(gs)
+    } else {
+        healAtTurnStart(gs, 1)
     }
     return false
 }
@@ -721,6 +824,7 @@ export function stateHash(gs) {
     put(gs.tick); put(gs.turn); put(gs.phase === 'player' ? 1 : gs.phase === 'cpu' ? 2 : 3)
     put(gs.end === 'win' ? 1 : gs.end === 'loss' ? 2 : 0)
     put(Math.round(gs.score))
+    if (gs.mission) for (const ch of gs.mission.id) put(ch.charCodeAt(0))
     for (const u of gs.units) {
         put(u.id); put(u.side); put(u.c); put(u.r); put(u.hp); put(u.alive ? 1 : 0); put(u.acted ? 1 : 0)
     }

@@ -25,6 +25,7 @@ const CRIMSON = '#e5484d'
 const ELEV_TOP = ['#39445c', '#485369', '#5a6478', '#6d7688']
 const GROVE_TOP = '#3b5741'
 const RUIN_TOP = '#575060'
+const MARSH_TOP = '#2e4a4e'
 
 // ------------------------------------------------------------ color tools ---
 function shade(hex, d) {
@@ -53,7 +54,8 @@ function hexPath(ctx, cx, cy) {
 // ------------------------------------------------------------- terrain ------
 function topColor(gs, c, r) {
     const t = gs.tiles[key(c, r)]
-    const base = t.terr === 'grove' ? GROVE_TOP : t.terr === 'ruin' ? RUIN_TOP : ELEV_TOP[t.elev]
+    const base = t.terr === 'grove' ? GROVE_TOP : t.terr === 'ruin' ? RUIN_TOP
+        : t.terr === 'marsh' ? MARSH_TOP : ELEV_TOP[t.elev]
     return shade(base, (tileHash(c, r) % 9) - 4 + t.elev * 3)
 }
 
@@ -122,6 +124,18 @@ function paintTerrain(ctx, gs) {
                 ctx.fillRect(cx + 2, cy - 1, 2, 4)
                 ctx.fillStyle = '#4a4552'
                 ctx.fillRect(cx - 1, cy + 2, 3, 1)
+            } else if (t.terr === 'marsh') {
+                // reeds standing in shallow water
+                ctx.strokeStyle = '#3f6a5e'
+                ctx.lineWidth = 1
+                for (let i = 0; i < 3; i++) {
+                    const rx = cx - 4 + ((hsh >> (i * 3)) % 9)
+                    const ry = cy + ((hsh >> (i * 3 + 1)) % 5) - 2
+                    ctx.beginPath(); ctx.moveTo(rx, ry + 3); ctx.lineTo(rx + 1, ry - 2); ctx.stroke()
+                }
+                ctx.fillStyle = 'rgba(96,168,178,0.28)'
+                ctx.fillRect(cx - 3 + (hsh % 5), cy + 2 - ((hsh >> 4) % 4), 4, 1)
+                ctx.fillRect(cx + 1 - ((hsh >> 6) % 4), cy - 3 + ((hsh >> 2) % 5), 3, 1)
             }
 
             // grain: three dark specks + one highlight, hashed per tile
@@ -217,6 +231,13 @@ export function consumeEvents(fx, gs, now) {
             if (u && u.alive && ev.res && (ev.res.moved || ev.res.perch)) {
                 burst(fx, OX + hexX(u.c, u.r), OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT + 4, now, '#6d7688', 3, 200)
             }
+        } else if (ev.type === 'heal') {
+            // grove mending: a soft green burst + a +N popup on the mended unit
+            const [tc, tr] = ev.at
+            const tx = OX + hexX(tc, tr)
+            const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
+            burst(fx, tx, ty, now, '#5ad462', 6, 420)
+            fx.pops.push({ x: tx, y: ty - 12, text: `+${ev.amount}`, color: '#5ad462', t0: now, life: 600 })
         } else if (ev.type === 'end') {
             fx.shake = 6; fx.shakeUntil = now + 420
         }
@@ -260,6 +281,11 @@ function glyph(ctx, cls, x, y) {
             for (let i = -1; i <= 1; i++) {
                 ctx.beginPath(); ctx.moveTo(x + i * 2.6 - 1, y - 3); ctx.lineTo(x + i * 2.6 + 1, y + 3); ctx.stroke()
             }
+            break
+        case 'cart': // box on two wheels
+            ctx.strokeRect(x - 4, y - 3, 8, 5)
+            ctx.beginPath(); ctx.arc(x - 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
+            ctx.beginPath(); ctx.arc(x + 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
             break
         default: // fighter: sword
             ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 3); ctx.stroke()
@@ -382,6 +408,22 @@ export function paint(ctx, gs, fx, now) {
     }
     ctx.translate(sx, sy)
     ctx.drawImage(fx.cache, 0, 0)
+
+    // the shrine's exit beacon: a pulsing gold mark on the mission's target
+    // tile — drawn only once observed, so the fog stays honest
+    if (gs.mission && gs.mission.exit && gs.observed[0][key(gs.mission.exit.c, gs.mission.exit.r)] === 1) {
+        const ec = gs.mission.exit.c, er = gs.mission.exit.r
+        const ex = OX + hexX(ec, er)
+        const ey = OY + hexY(er) - gs.tiles[key(ec, er)].elev * LIFT
+        const pulse = Math.sin(now / 240)
+        hexPath(ctx, ex, ey)
+        ctx.strokeStyle = `rgba(255,210,62,${0.45 + 0.3 * pulse})`
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(ex, ey, 3 + pulse, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255,210,62,${0.3 + 0.18 * pulse})`
+        ctx.fill()
+    }
 
     // tactical overlays: move range + strike targets (player phase only)
     if (gs.phase === 'player' && !gs.end && gs.sel) {
