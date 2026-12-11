@@ -334,10 +334,24 @@ function doPunch(gs) {
     }
 }
 
+// Which standing tower covers a point — the facades eat shells (#6326).
+// Crumbling towers do not: they are already coming down, concrete and all.
+function buildingAt(gs, x, y) {
+    for (let i = 0; i < gs.buildings.length; i++) {
+        const b = gs.buildings[i]
+        if (!b.alive || b.crumbling) continue
+        if (x > b.x && x < b.x + b.w && y > GROUND - b.h && y < GROUND) return i
+    }
+    return -1
+}
+
 function fireBullet(gs, x, y, tx, ty, speed, col) {
     const dx = tx - x, dy = ty - y
     const d = Math.hypot(dx, dy) || 1
-    gs.bullets.push({ x, y, vx: dx / d * speed / 60, vy: dy / d * speed / 60, life: 180, col })
+    // inB: the tower (if any) the muzzle is already inside — a tank that drove
+    // through a footprint fires from behind its own wall, and that shell keeps
+    // flying. Every OTHER facade crossing kills the shell on the concrete.
+    gs.bullets.push({ x, y, vx: dx / d * speed / 60, vy: dy / d * speed / 60, life: 180, col, inB: buildingAt(gs, x, y) })
 }
 
 // ----------------------------------------------- revert + blimp rescue ----
@@ -591,6 +605,14 @@ export function step(gs, pad) {
     for (const b of gs.bullets) {
         b.x += b.vx; b.y += b.vy; b.life--
         if (b.y >= GROUND - 4 || b.life <= 0) { b.dead = true; continue }
+        // facades eat shells (#6326): a standing tower stops enemy fire, so the
+        // boulevard has cover and every hit the giant eats has a visible path.
+        const cover = buildingAt(gs, b.x, b.y)
+        if (cover >= 0 && cover !== b.inB) {
+            b.dead = true
+            gs.events.push({ t: 'clink', x: b.x, y: b.y })
+            continue
+        }
         if (Math.abs(b.x - p.x) < 34 && b.y > p.y - 96 && b.y < p.y - 4) { b.dead = true; damagePlayer(gs, BULLET_DMG) }
     }
     gs.bullets = gs.bullets.filter((b) => !b.dead)

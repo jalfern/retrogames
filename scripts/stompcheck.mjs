@@ -258,6 +258,58 @@ const flatten = (gs) => {
     r.check('the stun wears off and the giant walks again', stun.player.x > x0)
 }
 
+// --------------------------------------------------- facades eat shells ----
+{
+    // #6326: a standing tower is cover. A tank across the street cannot reach
+    // a player hugging the facade — the shell dies on the concrete with a clink.
+    const gs = makeGame({ seed: 6 })
+    disarm(gs)
+    gs.civilians.length = 0
+    const b = gs.buildings[2]
+    sideOf(gs, b, -1)                                  // player on the street, left of the tower
+    // far side, outside the 620px chase ring but inside the 780px gun ring:
+    // the tank fires and holds — every shell must cross the tower to reach us.
+    gs.tanks.push({ x: b.x + b.w + 500, y: GROUND, vx: 0, hp: 4, reload: 30, wob: 0 })
+    const hp0 = gs.player.hp
+    let clinks = 0
+    for (let i = 0; i < 600; i++) {
+        play(gs)
+        for (const e of clearEv(gs)) if (e.t === 'clink') clinks++
+    }
+    r.check('a tower stops shells: the tank across the street cannot reach the player at the facade',
+        gs.player.hp === hp0 && clinks > 0, `hp=${gs.player.hp}/${hp0} clinks=${clinks}`)
+
+    // raze every tower on the firing lane and the same lane is lethal again —
+    // cover is the STANDING tower, nothing else.
+    const lo = Math.min(gs.player.x, gs.tanks[0].x), hi = Math.max(gs.player.x, gs.tanks[0].x)
+    for (const bb of gs.buildings) if (bb.x + bb.w > lo && bb.x < hi) bb.alive = false
+    gs.player.hp = hp0; gs.player.invuln = 0
+    let hit = false
+    for (let i = 0; i < 600 && !hit; i++) {
+        play(gs)
+        if (gs.player.hp < hp0) hit = true
+        clearEv(gs)
+    }
+    r.check('a razed lane stops shielding: the same tank now lands its shells', hit, `hp=${gs.player.hp}`)
+
+    // a tank that drove THROUGH a footprint fires from behind its own wall —
+    // that shell already passed the concrete, so it keeps flying (no muzzle clink).
+    const gs3 = makeGame({ seed: 6 })
+    disarm(gs3)
+    gs3.civilians.length = 0
+    const b3 = gs3.buildings[2]
+    gs3.tanks.push({ x: b3.x + b3.w / 2, y: GROUND, vx: 0, hp: 4, reload: 5, wob: 0 })
+    gs3.player.x = b3.x - 400; gs3.player.y = GROUND; gs3.player.onGround = true
+    clearEv(gs3)
+    let shellLived = false, muzzleClink = false
+    for (let i = 0; i < 30; i++) {
+        play(gs3)
+        if (gs3.bullets.length) shellLived = true
+        for (const e of clearEv(gs3)) if (e.t === 'clink') muzzleClink = true
+    }
+    r.check('a shell fired from inside a tower keeps flying (no muzzle clink)', shellLived && !muzzleClink)
+}
+
 // ------------------------------------------------ combo, meals and loot ----
 {
     const gs = makeGame({ seed: 2 }); disarm(gs)
@@ -441,6 +493,7 @@ if (process.argv.includes('--mutate')) {
         ['the blimp forgets to rewind the day\'s score', SIMF, 'gs.score = gs.dayStartScore', 'gs.score = gs.score || 0'],
         ['the tower crash pays 250 instead of 300', SIMF, 'addScore(gs, 300, b.x + b.w / 2, GROUND - b.h - 20)', 'addScore(gs, 250, b.x + b.w / 2, GROUND - b.h - 20)'],
         ['the morning papers stop printing giants', SIMF, 'gs.lives = Math.min(gs.lives + 1, LIFE_CAP)', 'gs.lives = gs.lives'],
+        ['shells fly through concrete', SIMF, 'if (cover >= 0 && cover !== b.inB) {', 'if (false) {'],
         ['the blimp drops you at half health', SIMF, 'p.hp = HP_MAX\n            p.invuln = RESPAWN_T', 'p.hp = 50\n            p.invuln = RESPAWN_T'],
         ['attract copy wraps the pane', MF, '    \'FALL AND THE NEWS BLIMP HAULS YOU BACK\',\n', '    \'FALL FLAT ON THE BOULEVARD AND THE NEWS CREW FILMS IT ALL AND HAULS YOUR HUMAN HALF BACK TO THE DAWN\',\n'],
         ['a harness leak lands in a visible line', MF, '    \'EAT THE TRAFFIC TO HEAL\',\n', '    \'stompcheck.mjs audits the loot table rolls\',\n'],

@@ -140,6 +140,7 @@ const StomptownGame = () => {
             shoot() { tone(880, 0.06, 'square', 0.04) },
             select() { sweep(660, 880, 0.08, 'square', 0.07) },
             shatter() { nzs(0.14, 0.16, 3200); tone(1500, 0.05, 'triangle', 0.06) },
+            clink() { tone(2400, 0.045, 'square', 0.05); nzs(0.05, 0.07, 2600) },
             pickup() { sweep(880, 1320, 0.07, 'square', 0.07) },
             bomb() { nzs(0.4, 0.28, 220); sweep(60, 24, 0.35, 'sawtooth', 0.2) },
             stun() { sweep(1200, 300, 0.28, 'sine', 0.08) },
@@ -158,6 +159,7 @@ const StomptownGame = () => {
                     case 'crumble': if (audible) sfx.crumble(); shake = Math.max(shake, 22); flash = Math.max(flash, 8); { const nb = nearestCrumbling(g, e); if (nb) { windowDust(nb); debrisChunks(nb) } } break
                     case 'landed': { const rb = rubbleAt(g, e); dust(e.x, GROUND, 14); shake = Math.max(shake, 9); dustColumn(e.x, rb ? rb.w : 120) } break
                     case 'shatter': if (audible) sfx.shatter(); burst(e.x, e.y, 12, '#cfe4ff', 0.8); break
+                    case 'clink': if (audible) sfx.clink(); burst(e.x, e.y, 6, '#fff3c4', 0.45); break
                     case 'pickup': if (audible) sfx.pickup(); break
                     case 'bomb': if (audible) sfx.bomb(); shake = Math.max(shake, 16); flash = Math.max(flash, 7); fire(e.x, GROUND - 140, 1.4); break
                     case 'stun': if (audible) sfx.stun(); flash = Math.max(flash, 4); break
