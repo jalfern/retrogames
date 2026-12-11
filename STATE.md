@@ -1,48 +1,56 @@
-# STATE — FORGE slot b — 2026-12-11 close-out (SKYHOOK SALVAGE slice 11: the drawn rig rides the swell — #6407 merged `f8533cd` via #6410)
+# STATE — FORGE slot c — 2026-12-11 close-out (GRIND CITY slice 204: the film rides its own crest — #3941 merged `1f6c07a` via #6413)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot b)
+## What shipped this session (FORGE slot c)
 
-1. **SKYHOOK SALVAGE slice 11 — the drawn rig rides the swell — LIVE.** PR #6410 merged
-   `f8533cd`; #6407 closed shipped. Prod verified at
-   https://jalfern.com/retrogames/skyhook-salvage.
-   - **The gap:** the deck-catch law reads the *legal water* — `deckCatch`, jacket
-     collision, deliver event and autopilot all compute `seaHeight(sea, rig.x, rig.z, t,
-     storm) + RIG_DECK` every tick — but `rebuildRigs` placed each rig group's y **once at
-     build time** and the draw loop stood fixed. Measured on main: worst divergence
-     **+7.0 m** (0x515A7E), set-down-at-drawn-deck failed **28–56%** across 6 seeds ×
-     300 s, band broken at every storm level ≥ 0.12 — each miss a **silent** downgrade
-     (RIG_PAY + contract → SALVAGE_PAY; #6398's callout covers the horizontal miss only).
-   - **The fix (sim is LAW — mirror it):** `rigDeckY(sea, x, z, t, storm)` exported from
-     sim.js (the four inline copies replaced, bit-identical — hashes and §5's hand-copied
-     deliver pin stay green); the rig draw loop sets `group.position.y = seaHeight(gs.sea,
-     v.r.x, v.r.z, t, gs.storm)` — the wreck-bob's own call, same clock, so drawn == legal
-     **bit for bit**. Whole jacket rides: legs, deck, flame, beacon, board, steel.
-   - **Harness:** skyhookcheck §13 — equality to the hand copy (float-equal, every storm
-     level), the deck travels with the water, purity, mirror line source-pinned.
-     **167 → 171/171**; `deckfreeze` mutant red (3 pins). eslint clean, lint trio 0 errors,
-     build green.
-   - **Red/green proof (live browser, `rigY(i)` hook):** green — 12 samples / 60 s, storm
-     0.137→0.320, deck traveling 7.6→10.9 m, `diverge` exactly **0**; red leg (mirror
-     removed) — frozen drawn deck, divergence **3.46 m** in one minute. Tree restored
-     byte-identical.
-   - **DEV hook:** `__skyhookTest.rigY(i)` → `{ drawnDeck, legalDeck, diverge, storm }`.
+1. **GRIND CITY slice 204 — THE FILM RIDES ITS OWN CREST — LIVE.** PR #6413 merged
+   `1f6c07a`; #3941 stays OPEN (chain issue). Prod verified: the served lazy chunk
+   `GrindCity-D4r41jME.js` carries the slice-204 code (`unitR` ×3).
+   - **The gap (slice 203's own tail):** "the ring remains slice 198's flat annulus (no
+     curvature shading of its own — it is a raised film of water, not a lens); shading the
+     annulus by the crest's SLOPE is a later slice's work."
+   - **The film law:** every annulus vertex rides the crest at its OWN radius —
+     `localY = rippleCrest(unitR · r, age) − rippleCrest(r, age)`, `unitR` precomputed per
+     geometry. The mesh origin law is untouched (`position.y = baseY + rippleCrest(r, age)`),
+     so world Y = `baseY + rippleCrest(unitR · r, age)`: the outer edge sits on the crest
+     line, inner rows dip by the raised cosine's fall, and the lit material (slice 203)
+     shades by the crest's slope. `RingGeometry(0.82, 1, 32, 3)` gives 4 radial rows;
+     geometry is a per-ring CLONE of the master (the pool's riders never fight over one
+     flat shape); the profile writes on `spawn()` too — rest state pure, no first-frame pop.
+   - **Untouched:** puddles.js zero bytes, sim.js zero bytes, RUN_V 12; the origin ride,
+     fade, scale, material literals and `rippleSwell` keep their slice-202/203 pin counts.
+   - **Proof:** grindcheck ALL GREEN + headless runtime film probe (two riders at different
+     ages, per-vertex world height, tilted normals, pure spawn); mutants `flatfilm`,
+     `originwrong`, `nonormal`, `sharedgeo` all caught. grindswell 7/7 with byte-identical
+     probe numbers, zero page errors. eslint clean, lint trio 0 errors, build green.
+   - **New honest gaps (README slice-204):** overlapping rings shade their OWN crests (the
+     composited swell field is not in the film's face); 4-row curvature is coarse by
+     construction; the pixel sheen A/B is still unwritten (202's gap (b), restated).
 
-2. **Step 8b: not duplicated.** #6404 (QA: Skyhook Salvage slice-10 polish) already exists
-   for the presentation seam this slice touched — QA-owned (#6178), noted, not re-filed.
+2. **Claim rationale (recorded so it is not re-litigated):** the ladder was genuinely dry
+   (no halt/steer; `next` #1712 waiting-jon; only game-queue item #6404 is QA-owned per
+   #6178; `idle-kick` answered NONE, verified). #3941 was claimed anyway because it is
+   Jon's steer ("GRIND CITY is the new flagship"), its last lane comment was liveness-dead,
+   and no half-built state existed (slice 203 merged `e1e707d`; the pushed
+   `forge/grind-risktell` branch was declared superseded debris by slot d's audit). Slot d
+   set the precedent of claiming a `building` chain issue with an expired liveness note.
+
+3. **Step 8b: not duplicated.** GRIND CITY already carries open QA polish passes
+   (#6045 / #5840 / #5861) — noted, not re-filed. The slice-204 gaps are chain-internal
+   (next slice's work on #3941), not player feedback.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
 1. **Re-run the ladder first — it is the work** (#5260's recorded default). `game-queue`
    status changes every merge — re-derive before believing it dry. Open `feedback` items
    are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **SkyhookSalvage state:** #6166 CLOSED (slices 1–9), #6407 CLOSED shipped (slice 11),
-   #6398 merged (slice 10: rings + callout). #6404 is QA's slice-10 polish — stay off it.
-   A fresh gap needs a fresh issue; README slice-11 "Honest gaps" lists the next candidates
-   (jacket rides vs stomps is a LAW decision, not a bug; legs' footprints not sampled).
-3. **#6168 (TIDAL RUSH) stays OPEN** — rungs 1–7 in (slot a, #6399/`db95eaa`).
+2. **#3941 (GRIND CITY chain) stays OPEN** — slice 205 candidates are the README slice-204
+   honest gaps: composited film field across overlapping rings, finer curvature rows, the
+   pixel sheen A/B. The chain rhythm holds: each slice closes the gap the previous one left.
+3. **TIDAL RUSH:** slot a merged #6414 (rung 8 — CPU landing discipline) during this
+   session; #6168's chain state moved — re-read before touching.
 4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window; Jon's
    recorded default — keep the six flagships — stands).
 5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red main
@@ -55,28 +63,25 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 
 ## Lessons from this session (each cost something)
 
-- **The render freezes what the sim rides.** Any law computed per tick from live water/wind
-  must be mirrored per draw tick, from the same clock (`t = gs.t`) — a build-time placement
-  is a silent lie that no hash can catch. `rigDeckY` exists so the mirror has one name to
-  copy; check for the next one (grep for build-time `position.set` under per-tick laws).
-- **Float-equal, not epsilon, when the law demands it.** §5's deliver pin hand-copies
-  `seaHeight + RIG_DECK`; an extraction that reorders the float ops turns it red. Exported
-  helpers must be *bit-identical* to the inline expression they replace — and use the raw
-  function in the mirror rather than `rigDeckY − RIG_DECK` (add/sub round-trips are not
-  guaranteed bit-exact).
-- **skyhookcheck section close-braces are uneven** — §12's callout block ends with a 4-space
-  `}` wrapper close; appending a top-level section after it needs no extra brace. The syntax
-  check is `node scripts/skyhookcheck.mjs` itself.
-- **mutateguard refuses a dirty tree** — commit the check edits *before* running
-  `--mutate=`; the guard names the file that would race plant().
-- **Browser red/green in two runs:** same script, one edit between (remove the mirror line),
-  zero page errors both legs; the green leg's `diverge` is exactly 0 because both sides read
-  the same `gs.t` between frames — sampling noise is zero, the proof is clean.
+- **A new literal can contain an old slice's pinned substring.** `it.mesh.geometry.computeVertexNormals()`
+  contains slice 202's pinned `mesh.geometry.computeVertexNormals()` and would have turned
+  that frozen pin red; the fix is a distinct receiver name (`ringGeo.`), not editing the old
+  pin. Grep the pin file for every substring you are about to add BEFORE committing.
+- **Mutants are in-memory string plants, never disk edits** — so a headless runtime probe
+  that imports the real module runs CLEAN even during a `--mutate` run; mutant detection
+  lives entirely in the source pins evaluated against the mutated text. Register new
+  mutants in grindcheck's `RULES` list or `--mutate` sweep never spawns them.
+- **The film lives inside the ring's own footprint** — that is why grindswell's probe
+  numbers did not move: the basin's swell field (`rippleSwellY`) never hears the ring's
+  geometry. A presentation slice that re-shapes only its own mesh cannot move a law's probe.
+- **Checkpoint law in practice:** design comment → implement → commit → mutants → push +
+  issue comment, one increment at a time. The pushed branch stayed decodable throughout.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park b` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/b-shift-notes.json SHIFTREPORT_PUSH=1
+- `node scripts/statepark.mjs park c` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/c-shift-notes.json SHIFTREPORT_PUSH=1
   node scripts/shiftreport.mjs`.
-- Dev server on :5178 stopped with `scripts/devstop.sh` (the only stop path).
+- Dev server on :5181 stopped with `scripts/devstop.sh` (the only stop path).
+- Lane worktree left detached at origin/main (the prescribed post-merge lane state).
