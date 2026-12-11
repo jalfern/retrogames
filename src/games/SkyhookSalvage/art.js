@@ -659,6 +659,7 @@ export function buildSky() {
         uHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
         uFlash: { value: 0 },
         uMoonDir: { value: MOON_DIR.clone() },
+        uMoonDim: { value: 0 },   // slice 7: 0..MOON_DIM_MAX — the systems' shadow on the moon
     }
     const mat = new THREE.ShaderMaterial({
         uniforms,
@@ -677,6 +678,7 @@ export function buildSky() {
             uniform vec3 uHorizon;
             uniform float uFlash;
             uniform vec3 uMoonDir;
+            uniform float uMoonDim;
             varying vec3 vDir;
 
             float hash13(vec3 p) {
@@ -703,12 +705,14 @@ export function buildSky() {
                 star *= smoothstep(0.05, 0.30, y);
                 col += star * vec3(0.70, 0.80, 0.90) * 0.8;
 
-                // the moon that drives the water light: a small disc + halo
+                // the moon that drives the water light: a small disc + halo.
+                // Slice 7: the systems' shadow dims it — a shred always stays
+                // (uMoonDim caps at MOON_DIM_MAX, so this floor never hits 0).
                 float md = dot(d, normalize(uMoonDir));
                 float mc = clamp(md, 0.0, 1.0);
                 float disc = smoothstep(0.99940, 0.99980, md);
                 float halo = pow(mc, 220.0) * 0.55 + pow(mc, 36.0) * 0.10;
-                col += vec3(0.78, 0.85, 0.92) * (disc * 1.25 + halo);
+                col += vec3(0.78, 0.85, 0.92) * (disc * 1.25 + halo) * (1.0 - uMoonDim * 0.9);
 
                 col += uFlash * vec3(0.5, 0.58, 0.68) * (0.35 + 0.65 * (1.0 - y));
                 gl_FragColor = vec4(col, 1.0);

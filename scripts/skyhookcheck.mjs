@@ -40,6 +40,14 @@
 //      storm scaling, multi-cell sum), pure and rng-free. The one-tick
 //      differential pin proves the mirror IS the law: two identical runs,
 //      sky vs cleared sky — the position delta between them is windAt·dt;
+//   11. the moon dims with the approaching systems (slice 7) — moonDim is a
+//      presentation-only law over the cells (the sim never calls it): linear
+//      penumbra falloff out to MOON_REACH× the radius, gripped by remaining
+//      life, summed and capped at MOON_DIM_MAX — the moon never fully leaves.
+//      Pinned: fair-weather zero, the core cap, the linear region below the
+//      cap (wind edge, 1.5× radius), the cap itself, zero beyond the reach,
+//      the clamp under three systems, the life fade, monotone approach,
+//      purity across 50 reads;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -66,6 +74,9 @@
 //      node scripts/skyhookcheck.mjs --mutate=bonusoff  (a filled contract pays no bonus → red)
 //      node scripts/skyhookcheck.mjs --mutate=windat-fade (windAt's fade desyncs from the law → red)
 //      node scripts/skyhookcheck.mjs --mutate=windat-gate (windAt's winch gate dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=moondim-reach (the moon's penumbra dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=moondim-nolife (a dying system's grip never fades → red)
+//      node scripts/skyhookcheck.mjs --mutate=moondim-clamp (the moon can fully vanish → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -133,6 +144,13 @@ if (MUT) {
         'windat-fade': { from: 'const fade = 1 - d / c.r', to: 'const fade = 1 - d / (c.r * 1.5)', note: "windAt's fade desyncs from the sim's law" },
         // windAt's winch gate dies — DP stops eating the wind in the mirror.
         'windat-gate': { from: "if (wch.state === 'lowering' || wch.state === 'hauling') return { x: 0, z: 0, push: 0 }", to: "if (wch.state === 'lowering-haul') return { x: 0, z: 0, push: 0 }", note: "windAt's winch gate dies — DP no longer eats the wind" },
+        // the moon's penumbra dies — the systems only shadow the moon inside
+        // the wind's edge (the falloff pin at d=r goes red).
+        'moondim-reach': { from: 'const reach = c.r * MOON_REACH', to: 'const reach = c.r', note: "the moon's penumbra dies — no shadow beyond the wind's edge" },
+        // a dying system's grip never fades — the re-seed snaps the moon back.
+        'moondim-nolife': { from: 'const fade = Math.min(1, c.life / MOON_LIFE_FADE)', to: 'const fade = 1', note: "a dissipating system's grip never fades" },
+        // the cap dies — three systems can put the moon fully away.
+        'moondim-clamp': { from: 'return Math.min(dim, MOON_DIM_MAX)', to: 'return dim', note: 'the moon can fully vanish — the cap is dead' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -159,6 +177,7 @@ const {
     STRIKE_R, STRIKE_ALT, STRIKE_DMG_MIN, STRIKE_DMG_MAX, DODGE_R,
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
+    moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -210,7 +229,7 @@ const setDownCycle = (g, alt = 20) => {
     return { rig, w, events, removed: !g.wrecks.includes(w) }
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 6: the ship feels the wind)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 7: the moon dims with the systems)')
 
 // — 1. boot —
 {
@@ -1222,6 +1241,82 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 6: the ship feels the wind)
         const manual = 5.5 * (0.5 + 0.5 * 0.8) * (1 - Math.hypot(10, -6) / 120)
         ok('wind: the off-centre push matches the hand-copied law',
             Math.abs(w0.push - manual) < 1e-12, `${w0.push.toFixed(9)} vs ${manual.toFixed(9)}`)
+    }
+}
+
+// — 11. the moon dims with the approaching systems (slice 7) —
+// Presentation-only law: the sim never calls moonDim and the hash never
+// moves — these pins prove the law the renderer reads is the law that was
+// designed: penumbra reach, linear falloff, life grip, sum, cap, purity.
+{
+    const mcell = (x, z, r, life = 1e6) => ({ x, z, r, dir: 0, wind: 4, drift: 0, life })
+
+    // — fair weather: no systems, full moon —
+    ok('moon: fair weather — no systems, no dim', moonDim([], 0, 0) === 0)
+
+    // — at the core the moon sits at its cap, and the cap is not zero —
+    {
+        const dim = moonDim([mcell(0, 0, 100)], 0, 0)
+        ok('moon: at the core the moon is at its cap — a shred always stays',
+            Math.abs(dim - MOON_DIM_MAX) < 1e-12 && dim < 1 && dim > 0, `${dim}`)
+    }
+
+    // — the penumbra: linear below the cap, capped inside, zero beyond reach —
+    // A lone cell's grip crosses MOON_DIM_MAX at d = reach·(1−MAX) ≈ 0.67r:
+    // inside that ring one system already pins the moon at the cap, outside
+    // it the shadow fades linearly to zero at the reach.
+    {
+        const r = 100
+        const capD = r * MOON_REACH * (1 - MOON_DIM_MAX)
+        const atEdge = moonDim([mcell(0, 0, r)], r, 0)              // grip 1 − 1/REACH (linear region)
+        const atThreeQ = moonDim([mcell(0, 0, r)], 1.5 * r, 0)      // grip 1 − 1.5/REACH
+        const atCap = moonDim([mcell(0, 0, r)], capD, 0)            // exactly the cap
+        const inside = moonDim([mcell(0, 0, r)], 0.3 * r, 0)        // capped
+        const beyond = moonDim([mcell(0, 0, r)], r * MOON_REACH + 1, 0)
+        ok('moon: the penumbra fades linearly below the cap, caps inside, zeroes beyond the reach',
+            Math.abs(atEdge - (1 - 1 / MOON_REACH)) < 1e-12 &&
+            Math.abs(atThreeQ - (1 - 1.5 / MOON_REACH)) < 1e-12 &&
+            Math.abs(atCap - MOON_DIM_MAX) < 1e-12 &&
+            Math.abs(inside - MOON_DIM_MAX) < 1e-12 && beyond === 0,
+            `edge ${atEdge.toFixed(6)}, 1.5r ${atThreeQ.toFixed(6)}, cap ${atCap.toFixed(6)}, inside ${inside.toFixed(6)}, beyond ${beyond}`)
+    }
+
+    // — three systems at once sum, and the cap holds —
+    {
+        const dim = moonDim([mcell(0, 0, 100), mcell(30, 0, 100), mcell(-30, 0, 100)], 0, 0)
+        ok('moon: three systems at once still leave a shred — the cap holds',
+            Math.abs(dim - MOON_DIM_MAX) < 1e-12, `${dim}`)
+    }
+
+    // — a dying system lets go: the grip fades with its remaining life —
+    {
+        const fresh = moonDim([mcell(0, 0, 100, 120)], 0, 0)          // fade 1 → cap
+        const half = moonDim([mcell(0, 0, 100, MOON_LIFE_FADE / 2)], 0, 0) // fade 0.5 → grip·0.5
+        const dead = moonDim([mcell(0, 0, 100, 0)], 0, 0)             // fade 0 → nothing
+        ok('moon: a dying system\'s grip fades with its life — half life, half grip; dead, none',
+            Math.abs(fresh - MOON_DIM_MAX) < 1e-12 &&
+            Math.abs(half - 0.5) < 1e-12 && dead === 0,
+            `fresh ${fresh}, half ${half}, dead ${dead}`)
+    }
+
+    // — the closer the system, the darker the moon —
+    {
+        let prev = 0
+        let mono = true
+        for (let d = 100 * MOON_REACH; d >= 0; d -= 7) {
+            const v = moonDim([mcell(0, 0, 100)], d, 0)
+            if (v < prev - 1e-12) mono = false
+            prev = v
+        }
+        ok('moon: the closer the system, the darker the moon (monotone approach)', mono)
+    }
+
+    // — pure: moonDim reads the cells, it never writes them —
+    {
+        const cells = [mcell(0, 0, 100), mcell(60, 40, 90, 30)]
+        const snap = JSON.stringify(cells)
+        for (let i = 0; i < 50; i++) moonDim(cells, i * 11 - 200, i * 7 - 100)
+        ok('moon: pure — 50 reads never touch the cells', JSON.stringify(cells) === snap)
     }
 }
 

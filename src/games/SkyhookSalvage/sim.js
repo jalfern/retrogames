@@ -306,6 +306,35 @@ export function windAt(g, x, z) {
     return { x: px, z: pz, push: Math.hypot(px, pz) }
 }
 
+// — the moon dims with the approaching systems (slice 7) —
+// Presentation-only: the sim never calls this and the hash never moves — the
+// cells keep walking, the wind keeps pushing, and this law only decides how
+// much moonlight the night gets. The moon is the scene's light source and the
+// night's navigation light; before slice 7 it burned at full brightness
+// whether a system was overhead or a kilometre off. The law the renderer
+// reads: per-cell linear falloff out to a penumbra reach (the cloud mass
+// shadows the moon well beyond the wind's edge), gripped by remaining life (a
+// dissipating system lets go instead of snapping on the re-seed), summed
+// across systems and capped — a shred of moon always stays behind the cloud,
+// and the curtains are moonlit. No storm term: the storm's bite already lives
+// in the curtain opacity and the sky glow; this is about WHERE the mass is.
+export const MOON_REACH = 2.4      // × the cell radius — the penumbra's reach
+export const MOON_DIM_MAX = 0.72   // the moon never fully leaves
+export const MOON_LIFE_FADE = 40   // s of remaining life over which the grip fades
+
+export function moonDim(cells, x, z) {
+    let dim = 0
+    for (const c of cells) {
+        const d = Math.hypot(c.x - x, c.z - z)
+        const reach = c.r * MOON_REACH
+        if (d >= reach) continue
+        const grip = 1 - d / reach
+        const fade = Math.min(1, c.life / MOON_LIFE_FADE)
+        dim += grip * fade
+    }
+    return Math.min(dim, MOON_DIM_MAX)
+}
+
 // Where the hook is, right now: a rope of length L from the gondola anchor,
 // so the drop shortens as the hook swings out (the load stays ON the rope).
 export function hookPos(g) {
