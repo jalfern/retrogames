@@ -23,7 +23,8 @@ export const CHIP_ZONE = { x: 0, y: CANVAS_H - CHIP_MIN_H - 2, w: CANVAS_W - 112
 export const rectsOverlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 const PAL = {
-    floorA: '#e8d8a0', floorB: '#c25a48', grout: '#8a6a48',
+    floorA: '#ecdcae', floorB: '#bf4130',
+    fleckA: 'rgba(178,138,66,0.30)', fleckB: 'rgba(96,18,10,0.32)',
     wall: '#3a2626', wallHi: '#543636', wallLo: '#241616',
     steel: '#b8c4cc', steelHi: '#e8f0f4', steelLo: '#6a7c88',
     wood: '#8a5a2a', woodHi: '#b47a3e', woodLo: '#5c3a18',
@@ -68,16 +69,36 @@ export function sprites() {
 function build() {
     const S = {}
 
-    // --- floor: cream/red checker with grain ------------------------------
+    // --- floor: 12px diner checker, bevelled vinyl sheet (#6140) ----------
+    // Halving the check from the old 24px blocks keeps the cook (16x22) the
+    // loudest thing on the floor: the pattern reads as sheet texture instead
+    // of giant blocks that swallow the actors. A 24px tile spans two sub-cells
+    // per axis, so the global 12px checker phase is identical in both variants
+    // — the two sprites differ only in fleck scatter. Flecks are tinted inside
+    // each colour's family (not black stipple, which read as grey noise), and
+    // every check carries a light-top-left / dark-bottom-right bevel so the
+    // sheet reads as vinyl tiles, not flat paint.
     S.floor = []
     for (let i = 0; i < 2; i++) {
         const [c, g] = mk(TILE, TILE)
-        g.fillStyle = i ? PAL.floorB : PAL.floorA
-        g.fillRect(0, 0, TILE, TILE)
-        g.fillStyle = 'rgba(0,0,0,0.10)'
-        for (let k = 0; k < 22; k++) g.fillRect((k * 7 + i * 5) % TILE, (k * 11 + 3) % TILE, 1, 1)
-        g.fillStyle = PAL.grout
-        g.fillRect(0, TILE - 1, TILE, 1); g.fillRect(TILE - 1, 0, 1, TILE)
+        const Q = TILE / 2
+        for (let by = 0; by < 2; by++) {
+            for (let bx = 0; bx < 2; bx++) {
+                const a = !((bx + by) & 1)
+                g.fillStyle = a ? PAL.floorA : PAL.floorB
+                g.fillRect(bx * Q, by * Q, Q, Q)
+                g.fillStyle = 'rgba(255,255,255,0.10)' // bevel: lit from top-left
+                g.fillRect(bx * Q, by * Q, Q, 1)
+                g.fillRect(bx * Q, by * Q, 1, Q)
+                g.fillStyle = 'rgba(0,0,0,0.16)' // shade: bottom-right
+                g.fillRect(bx * Q, by * Q + Q - 1, Q, 1)
+                g.fillRect(bx * Q + Q - 1, by * Q, 1, Q)
+                g.fillStyle = a ? PAL.fleckA : PAL.fleckB
+                for (let k = 0; k < 5; k++) {
+                    g.fillRect(bx * Q + (k * 7 + i * 5 + bx * 3) % Q, by * Q + (k * 11 + 3 + by * 5) % Q, 1, 1)
+                }
+            }
+        }
         S.floor.push(c)
     }
 
