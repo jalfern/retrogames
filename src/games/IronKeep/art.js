@@ -484,6 +484,12 @@ export const SPRITE_META = {
 // (smoothing off) so hands and gun are pixel-identical to the world. Composed
 // bottom-heavy like a Wolf3D gun — the silhouette has to read at 80x56 while
 // half of it runs off the bottom of the viewport.
+// Glove tones for the weapon hands: one shade step up/down from C.skin, so the
+// hands speak the same shade-table grammar as the stock and nut instead of
+// reading as flat mittens at play scale (#6324 critique 1).
+const SKIN_L = shadePixel(C.skin, 1.14)
+const SKIN_D = shadePixel(C.skin, 0.7)
+
 const WEAPON_ART = {
     crossbow: (g) => {
         // bow: an arc whose tips lean toward the camera
@@ -507,11 +513,19 @@ const WEAPON_ART = {
         g.rect(35, 28, 10, 28, C.wood)
         g.rect(36, 30, 2, 24, C.woodL)
         g.rect(33, 40, 14, 3, C.iron); g.px(40, 44, C.gold)
-        // hands: right on the grip, left under the bow
+        // hands: right on the grip, left under the bow — glove grammar: a lit
+        // knuckle row, one shadow row under it, finger gaps starting below the
+        // knuckles, leather cuff with a highlight pixel at the wrist (#6324)
         g.rect(24, 34, 14, 18, C.skin); g.frame(24, 34, 14, 18, C.woodD)
-        g.line(28, 34, 28, 44, C.woodD, 1); g.line(32, 34, 32, 44, C.woodD, 1)
+        g.rect(25, 35, 12, 2, SKIN_L)
+        g.rect(25, 37, 12, 1, SKIN_D)
+        g.line(28, 38, 28, 45, C.woodD, 1); g.line(32, 38, 32, 45, C.woodD, 1)
+        g.rect(25, 46, 12, 4, C.iron); g.px(26, 47, C.ironL)
         g.rect(50, 32, 13, 16, C.skin); g.frame(50, 32, 13, 16, C.woodD)
-        g.line(54, 32, 54, 42, C.woodD, 1); g.line(58, 32, 58, 42, C.woodD, 1)
+        g.rect(51, 33, 11, 2, SKIN_L)
+        g.rect(51, 35, 11, 1, SKIN_D)
+        g.line(54, 36, 54, 42, C.woodD, 1); g.line(58, 36, 58, 42, C.woodD, 1)
+        g.rect(51, 43, 11, 3, C.iron); g.px(52, 44, C.ironL)
     },
     repeater: (g) => {
         // twin rails, drum magazine, shorter stock
