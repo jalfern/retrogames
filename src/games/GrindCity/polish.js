@@ -25,6 +25,18 @@ import { RAILS, railLen, railClosest } from './park.js'
 export const POLISH_LIFT = 0.004   // the strip floats just above the steel (single source: art.js)
 export const POLISH_SAT = 0.9      // alpha saturates below white — polished steel still reads as steel
 export const POLISH_A = 0.20       // alpha per pass; a line ground ~5 times reads as a mirror
+// #3941 slice 200 — THE STEEL WEARS THE SKY: the finish law. Slice 172's strip
+// was the park's last UNLIT alpha mesh — a flat cool-white decal laid over the
+// rail. The rail itself is lit brushed steel (art.js railMat: roughness 0.32,
+// metalness 0.85) riding slice 196's sky IBL, so a decal on top read as paint,
+// not polish. Real ground steel is a MIRROR: smoother and brighter than the
+// brushed base. These two single-source that finish — strictly smoother
+// (roughness < the rail's 0.32) and more metallic (metalness > the rail's
+// 0.85) — so a polished band reflects the dusk sky instead of carrying a
+// sticker. art.js imports them; grindcheck proves the mirror-outranks-brushed
+// relation against the rail's own numbers. Pure numbers, no three.
+export const POLISH_ROUGHNESS = 0.12   // a mirror over the rail's brushed 0.32
+export const POLISH_METALNESS = 0.95   // brighter metal over the rail's 0.85
 // #3941 slice 174 — THE STROKE IS ONE LINE: the decimeter. 0.25 m cells held
 // their tip still at the park's fastest stride (RUN_V 12 × dt 1/60 = 0.2 m —
 // smaller than a cell, so some ticks advanced no ring) and ramped every wear
@@ -104,6 +116,31 @@ export const POLISH_FADE_S = 0.9
 // The ring count is the strip's own resolution — law and art single-source it.
 export function polishRings(rail) {
     return Math.max(2, Math.ceil(railLen(rail) / POLISH_SEG) + 1)
+}
+
+// #3941 slice 200 — THE STEEL WEARS THE SKY: the strip's own arc frame and its
+// OUTWARD unit radial, single-sourced HERE so the mesh's position offset AND
+// its normal ride the SAME vector and can never diverge (slice 199's lesson —
+// one helper, two readers, is the proof). For a rail r and an arc angle phi
+// (radians from the top, the board's own "up" on the side it rides), returns
+// the unit vector pointing from the rail's axis out to the strip surface:
+// world-up projected perpendicular to the axis (p), crossed with the axis (q =
+// a × p), then rotated by phi — radial = cos(phi)·p + sin(phi)·q. It is unit
+// by construction (p, q orthonormal, cos² + sin² = 1) and perpendicular to the
+// axis (both p and q are), so the lit strip's normal is honest: the polished
+// band faces the sky it mirrors. Pure — the rail table only, no three.
+// (The degenerate vertical-axis case rides the same `|| 1` guards the strip's
+// position math always had; no park rail is vertical.)
+export function polishRadial(rail, phi) {
+    const ax = rail.bx - rail.ax, ay = rail.by - rail.ay, az = rail.bz - rail.az
+    const L3 = Math.hypot(ax, ay, az) || 1
+    const ux = ax / L3, uy = ay / L3, uz = az / L3
+    let px = -ux * uy, py = 1 - uy * uy, pz = -uz * uy   // world-up ⊥ axis
+    const pl = Math.hypot(px, py, pz) || 1
+    px /= pl; py /= pl; pz /= pl
+    const qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px   // q = a × p
+    const c = Math.cos(phi), s = Math.sin(phi)
+    return [c * px + s * qx, c * py + s * qy, c * pz + s * qz]
 }
 
 export function makePolish() {

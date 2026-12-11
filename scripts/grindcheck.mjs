@@ -132,7 +132,8 @@ if (MUTI > -1 && !MUT) {
         'envoff', 'envflat', 'envsplit',
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
-        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox']
+        'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
+        'polishunlit', 'polishnorm', 'polishflat']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
         // child convention below: exit 0 = the rule broke and the check saw red
@@ -20151,16 +20152,16 @@ const WORDS62 = {
         && n170(cabRaw170, 'wearBlit(wear)') === 5
         && n170(cabRaw170, 'buildGroundMarks, buildDeckWords') === 1)
 
-    ok('#3941 slice 170 blit law — the run\'s scuffs are the park\'s OWN concrete (#3941 slice 199 retired the unlit overlay): buildWearLayer is GONE from art.js, the mesh\'s color attribute ships the live composite buffer (colLive, a copy of worn until the first stamp), and refreshRun composites it per-vertex through the law module\'s wearComposite — weight cap single-sourced in wear.js, so a wiped slate shows the old marks dissolving through the fresh paint, lit by the sky and AO\'d by the park',
+    ok('#3941 slice 170 blit law — the run\'s scuffs are the park\'s OWN concrete (#3941 slice 200 lit the strips — the unlit overlay recipe is gone for good): buildWearLayer is GONE from art.js, the mesh\'s color attribute ships the live composite buffer (colLive, a copy of worn until the first stamp), and refreshRun composites it per-vertex through the law module\'s wearComposite — weight cap single-sourced in wear.js, so a wiped slate shows the old marks dissolving through the fresh paint, lit by the sky and AO\'d by the park',
         n170(artRaw170, 'buildWearLayer') === 0
         && n170(artRaw170, 'WEAR_LIFT') === 0
         && n170(artRaw170, "import { wearComposite } from './wear.js'") === 1
         && n170(artRaw170, 'wearComposite(colLive, colWorn, colRun, w.alpha, w.ghost)') === 1
         && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(colLive, 3))") === 1
-        // slice 172: the polish strips share the concrete's vertex-alpha
-        // recipe verbatim — the retired overlay used to make this count TWO;
-        // slice 199 leaves the strips as the only unlit alpha mesh left
-        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1
+        // slice 172: the polish strips shared the concrete's vertex-alpha
+        // recipe verbatim; slice 200 lit them (MeshStandardMaterial mirror),
+        // so the unlit recipe is gone from art.js for good — count ZERO
+        && n170(artRaw170, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 0
         && n170(artRaw170, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1)
 
     ok('#3941 slice 170 sim discipline — the park remembers with zero new sim state: RUN_V stays 12, no wear vocabulary reaches sim.js (the sim keeps owning the world; the slate is wear.js\'s and the cabinet\'s alone), and the wear module stays pure — its only import is the park grid\'s own stride, never three',
@@ -20291,16 +20292,16 @@ const WORDS62 = {
         && n172(cabRaw172, "import { makePolish, polishReset, polishFromEvents, polishFade } from './polish.js'") === 1
         && n172(cabRaw172, 'buildCrownMonument, buildPolishLayers, steelSpark') === 1)
 
-    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), unlit vertex-alpha material (transparent, no depth write, polygon-offset, DoubleSide — the recipe of the retired slice-170 overlay; slice 199 left the strips as the only one), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
+    ok('#3941 slice 172 layer law — the polish strips hug the ridden steel: buildPolishLayers plants one mesh per RAILS entry at the law module\'s own ring count (polishRings — POLISH_SEG single-sourced), RAIL_R is the single source for BOTH the cylinder and the strip\'s radius (a re-radius moves steel and polish together), the strip floats at RAIL_R + POLISH_LIFT (the single source — a re-lift moves one line), lit vertex-alpha material (slice 200 — MeshStandardMaterial mirror at polish.js\'s own POLISH_ROUGHNESS / POLISH_METALNESS; the transparent, no-depth-write, polygon-offset, DoubleSide recipe of the retired slice-170 overlay is kept, and the unlit recipe is gone from art.js), and refresh blits the per-rail alphas into each strip\'s alpha channel — slice 179 blits the composite: each rail\'s alphas + its dissolving ghost, capped at POLISH_SAT single-sourced from the law module, so a wiped rail shows the old polish dissolving through the fresh',
         n172(artRaw172, 'export function buildPolishLayers(scene) {') === 1
-        && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1
+        && n172(artRaw172, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js'") === 1
         && n172(artRaw172, 'const RAIL_R = 0.055') === 1
         && n172(artRaw172, 'new THREE.CylinderGeometry(RAIL_R, RAIL_R, len, 10)') === 1
         && n172(artRaw172, 'const rad = RAIL_R + POLISH_LIFT') === 1
         && n172(artRaw172, 'const polishRings(r)') === 0
         && n172(artRaw172, 'polishRings(r)') === 1
         && n172(artRaw172, "geo.setAttribute('color', new THREE.BufferAttribute(col, 4))") === 1
-        && n172(artRaw172, 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1)
+        && n172(artRaw172, 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })') === 1)
 
     ok('#3941 slice 172 sim discipline — the steel remembers with zero new sim state: RUN_V stays 12, no polish vocabulary reaches sim.js (the sim keeps owning the world; the polish is polish.js\'s and the cabinet\'s alone), and the polish module stays pure — its only import is the park\'s own rail table, never three',
         RUN_V === 12
@@ -21141,7 +21142,7 @@ const WORDS62 = {
         && n179(wearRaw179, 'return w > WEAR_SAT ? WEAR_SAT : w') === 1
         && n179(artRaw179, 'Math.min(POLISH_SAT, a[k] + g[k])') === 1
         && n179(artRaw179, "import { wearComposite } from './wear.js'") === 1
-        && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings } from './polish.js'") === 1)
+        && n179(artRaw179, "import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js'") === 1)
 
     ok('#3941 slice 179 sim discipline — the dissolve is presentation\'s alone: RUN_V stays 12, no fade vocabulary and no slate-door call reaches sim.js (the sim owns the world\'s facts — stall, speed, events; the cabinet reads them; the laws live in wear.js / polish.js and the cabinet\'s own slateFrame), and the sim never grows a ghost-shaped field',
         RUN_V === 12
@@ -21917,6 +21918,97 @@ const WORDS62 = {
     ok('#3941 slice 199 presentation by construction — sim.js never mentions the composite or its palettes (pins/schema/RUN_V frozen)',
         RUN_V === 12
         && !/wearComposite|wearWeight|refreshRun|colRun|colLive/.test(simRaw199))
+}
+
+// ── #3941 slice 200 — THE STEEL WEARS THE SKY: the lit mirror ──
+// Slice 172's strips were the park's last UNLIT alpha mesh — flat white
+// stickers riding no light. Slice 200 lights them as mirror steel: the same
+// MeshStandardMaterial family the water rides (slice 196's sky IBL), at
+// polish.js's OWN finish constants — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS
+// 0.95, strictly smoother and brighter than the rail's brushed 0.32 / 0.85.
+// The strip's NORMAL is the law module's own polishRadial — the SINGLE source
+// for both the offset and the normal, so the mirror's shading can never
+// diverge from the geometry it rides. Zero sim bytes: RUN_V stays 12, the
+// alpha laws are untouched, and the positions stay byte-identical
+// (polishRadial replicates slice 172's inline frame math exactly). The
+// normals law is evaluated on the MUTANT module, the rail table coming from
+// the clean top-level park.js import, so a flat-radial mutant cannot
+// validate its own law.
+// MUT=polishunlit reverts the material to the retired unlit recipe (the lit
+// pins die), polishnorm drops the normal attribute (the mirror shades from
+// the default normal — the attribute pin dies), polishflat flattens
+// polishRadial to world-up (the rotation law dies — the mirror would shade
+// off-axis on every sloped rail).
+{
+    const artRaw200 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const polishRaw200 = readFileSync(new URL('../src/games/GrindCity/polish.js', import.meta.url), 'utf8')
+    const simRaw200 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const LIT200 = 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })'
+    const UNLIT200 = 'new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })'
+    const NORM200 = "geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))"
+    const artMut200 = MUT === 'polishunlit'
+        ? artRaw200.replace(LIT200, UNLIT200)
+        : MUT === 'polishnorm'
+            ? artRaw200.replace(NORM200, '')
+            : artRaw200
+    const polishMut200 = MUT === 'polishflat'
+        ? polishRaw200.replace('return [c * px + s * qx, c * py + s * qy, c * pz + s * qz]', 'return [0, 1, 0]')
+        : polishRaw200
+    const import200 = (src) => import(
+        'data:text/javascript;base64,' + Buffer.from(src
+            .replace(/from '\.\/park\.js'/g, `from '${new URL('../src/games/GrindCity/park.js', import.meta.url).href}'`)).toString('base64'))
+    const P200 = await import200(polishMut200)
+    const P200R = await import200(polishRaw200)
+    const n200 = (s, sub) => s.split(sub).length - 1
+
+    // normals law — on EVERY rail and every angle: the radial is a UNIT vector,
+    // perpendicular to the rail axis, and it ROTATES UNIFORMLY around the axis
+    // (r(φ)·r(0) = cos φ — a flat radial answers 1 everywhere, so the sloped
+    // rails' mirrors die here). Antipodal at φ + π falls out of the rotation.
+    let radialOK200 = true
+    for (const rail of RAILS) {
+        const ax = rail.bx - rail.ax, ay = rail.by - rail.ay, az = rail.bz - rail.az
+        const al = Math.hypot(ax, ay, az) || 1
+        const r0 = P200.polishRadial(rail, 0)
+        for (let i = 0; i <= 12; i++) {
+            const phi = (i / 12) * Math.PI * 2
+            const r = P200.polishRadial(rail, phi)
+            const len = Math.hypot(r[0], r[1], r[2])
+            const dot = (r[0] * ax + r[1] * ay + r[2] * az) / al
+            const rot = r[0] * r0[0] + r[1] * r0[1] + r[2] * r0[2]
+            if (Math.abs(len - 1) > 1e-9 || Math.abs(dot) > 1e-9 || Math.abs(rot - Math.cos(phi)) > 1e-9) radialOK200 = false
+        }
+    }
+    ok('#3941 slice 200 the mirror\'s normal is the law\'s own radial — polishRadial answers a UNIT vector perpendicular to the rail axis on every RAILS entry, rotating uniformly around it (r(φ)·r(0) = cos φ), so the strip\'s shaded normal IS the direction it floats from the steel (polishflat flattens the radial to world-up — the rotation law dies on every sloped rail)',
+        radialOK200)
+
+    // finish law — the strip is a MIRROR over the rail's brushed steel: the
+    // constants ride polish.js (single source, imported by art.js), and they
+    // are strictly smoother and brighter than the railMat numbers they sit on.
+    ok('#3941 slice 200 the finish is a mirror over the brushed rail — POLISH_ROUGHNESS 0.12 / POLISH_METALNESS 0.95 export once each from the law module, strictly below the rail\'s 0.32 roughness and above its 0.85 metalness (the railMat reference string is pinned in art.js), and the strip material rides the CONSTANTS, never re-declared literals',
+        P200R.POLISH_ROUGHNESS === 0.12
+        && P200R.POLISH_METALNESS === 0.95
+        && P200R.POLISH_ROUGHNESS < 0.32
+        && P200R.POLISH_METALNESS > 0.85
+        && n200(artRaw200, 'new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })') === 1
+        && n200(artRaw200, 'roughness: POLISH_ROUGHNESS, metalness: POLISH_METALNESS') === 1)
+
+    // lit-by-construction — one mesh recipe, one normal attribute, one helper
+    // read twice: the offset AND the normal both ride polishRadial, so the
+    // two can never diverge. polishunlit reverts the material (lit pins die,
+    // unlit count returns to 1); polishnorm drops the attribute.
+    ok('#3941 slice 200 the strip is lit by construction — art.js ships ONE MeshStandardMaterial vertex-alpha recipe at the law module\'s finish constants (the unlit slice-170 recipe is GONE — count 0), the geometry sets its normal attribute once, and polishRadial is read TWICE: the position offset rides rad·rd and the normal rides rd, one helper, two readers (polishunlit reverts the material, polishnorm drops the normals — these pins die)',
+        n200(artMut200, LIT200) === 1
+        && n200(artMut200, UNLIT200) === 0
+        && n200(artMut200, NORM200) === 1
+        && n200(artMut200, 'const rd = polishRadial(r, phi)') === 1
+        && n200(artMut200, 'pos[p3] = cx + rad * rd[0]') === 1
+        && n200(artMut200, 'nor[p3] = rd[0]; nor[p3 + 1] = rd[1]; nor[p3 + 2] = rd[2]') === 1)
+
+    ok('#3941 slice 200 presentation by construction — the mirror rides zero sim state: RUN_V stays 12, no radial or finish vocabulary reaches sim.js (the sim keeps owning the world; the strip is polish.js\'s and art.js\'s alone), and the law module stays pure — polishRadial imports nothing but the rail table, never three',
+        RUN_V === 12
+        && !/polishRadial|POLISH_ROUGHNESS|POLISH_METALNESS/.test(simRaw200)
+        && !/from 'three'/.test(polishRaw200))
 }
 
 if (MUT) {
