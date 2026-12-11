@@ -9,7 +9,7 @@
 //      SOS_SKIP_BROWSER=1 npm run soscheck   (rule/determinism/win only)
 
 import { createGame, stepGame, simState, makeCpuEmitter, cellKind, SHIFT_TICKS, QUOTA, RUNNER_POST, hashState, COOL_SIP, SEAR_OK, SEAR_TELL, TAP_REFILL, actionable, cpuPlan } from '../src/games/ShortOrderShout/engine.js'
-import { MIC_RECT, VOX_RECT, CHIP_ZONE, PIP_ZONE, CHIP_MIN_H, rectsOverlap } from '../src/games/ShortOrderShout/art.js'
+import { MIC_RECT, VOX_RECT, CHIP_ZONE, PIP_ZONE, CHIP_MIN_H, rectsOverlap, sprites } from '../src/games/ShortOrderShout/art.js'
 import { takeIsSpeech, ACK_MIN_MS, PTT_MIN_B64, createPttSender, ackLine, ACK_LINES, micBars, MIC_BARS, SOFT_AT } from '../src/games/ShortOrderShout/ptt.js'
 import { readFileSync } from 'node:fs'
 import { parseGaps } from './lib/idle.mjs'
@@ -59,6 +59,42 @@ ok('stations in wall row', cellKind(0, 0) === 'cooler' && cellKind(4, 0) === 'bo
     ok('#1468 seat-chip zone clears RTT pips', !rectsOverlap(CHIP_ZONE, PIP_ZONE))
     ok('#1468 voice chips clear RTT pips', !rectsOverlap(PIP_ZONE, MIC_RECT) && !rectsOverlap(PIP_ZONE, VOX_RECT))
     ok('#1468 all zones sit on the canvas', [MIC_RECT, VOX_RECT, CHIP_ZONE, PIP_ZONE].every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= 320 && r.y + r.h <= 224))
+}
+
+// 1b2. art pin (#6140 QA): the floor sprite must be the 12px bevelled
+// cherry/butter checker. Node-only — a recording 2d-context stub runs
+// art.js's build() without a browser, so the pin fails on the old 24px
+// flat-fill art (no 12px fills, 24px flat fill, brick/olive palette).
+{
+    const canvases = []
+    globalThis.document = {
+        createElement: () => {
+            const cv = { width: 0, height: 0, ops: [] }
+            canvases.push(cv)
+            cv.getContext = () => new Proxy(cv, {
+                get(t, p) {
+                    if (p === 'fillRect') return (x, y, w, h) => t.ops.push({ c: t.fillStyle, x, y, w, h })
+                    if (p in t) return t[p]
+                    return () => {}
+                },
+                set(t, p, v) { t[p] = v; return true },
+            })
+            return cv
+        },
+    }
+    let S = null
+    try { S = sprites() } finally { delete globalThis.document }
+    const CREAM = '#ecdcae', CHERRY = '#bf4130'
+    const f = S.floor[0].ops
+    const checks = f.filter((o) => o.w === 12 && o.h === 12 && (o.c === CREAM || o.c === CHERRY))
+    const phase = checks.map((o) => `${(o.x / 12) + (o.y / 12)}`).sort()
+    ok('#6140 floor is a 12px fine checker (2x2 phase per tile)', checks.length === 4 && phase.join() === '0,1,1,2', phase.join())
+    ok('#6140 no 24px flat fill left in the floor sprite', !f.some((o) => o.w === 24 && o.h === 24))
+    ok('#6140 palette is cherry/butter, not the old brick/olive',
+        f.some((o) => o.c === CREAM) && f.some((o) => o.c === CHERRY) && !f.some((o) => o.c === '#c25a48' || o.c === '#e8d8a0'))
+    ok('#6140 checks are bevelled (lit top-left, shaded bottom-right)',
+        f.some((o) => o.c === 'rgba(255,255,255,0.10)' && o.w === 12 && o.h === 1) &&
+        f.some((o) => o.c === 'rgba(0,0,0,0.16)' && o.w === 1 && o.h === 12))
 }
 
 // 1c. the radio ties the cook (#2079) — the pure half: what counts as a
