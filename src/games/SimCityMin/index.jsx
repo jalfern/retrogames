@@ -545,7 +545,9 @@ const SimCityMinGame = () => {
             // the douse law stops being a footnote. Every cell a standing station
             // covers — Chebyshev CFG.fireRadius, the SAME reach the lifecycle's
             // douse check uses, read fresh every frame so the tint can never
-            // disagree with the law — carries a warm ember tint, and the cursor
+            // disagree with the law — a light ember wash ringed by a crisp rim
+            // (#6291: the wash stays at planning height so the terrain under it
+            // reads), and the cursor
             // previews the coverage a NEW station here would ADD (the marginal
             // gain, not the overlap). The preview only lights where the law would
             // accept the build: bare ground, not burning, road-adjacent, affordable.
@@ -563,8 +565,22 @@ const SimCityMinGame = () => {
                         covered.add(cy * W + cx)
                     }
                 }
-                ctx.fillStyle = 'rgba(255,125,61,0.50)'
+                ctx.fillStyle = 'rgba(255,125,61,0.20)'
                 for (const i of covered) ctx.fillRect((i % W) * TILE, Math.floor(i / W) * TILE, TILE, TILE)
+                // #6291 the rim, not the wash: 2px of ember on every edge the
+                // coverage does NOT cover, so the footprint stays crisp at a
+                // glance while the terrain under the tint — grass speckle, road
+                // dashes, rubble — keeps reading. An edge shared by two stations'
+                // reach gets no line: the union is one footprint.
+                ctx.fillStyle = '#ff7d3d'
+                for (const i of covered) {
+                    const sx = i % W, sy = (i - sx) / W
+                    const x0 = sx * TILE, y0 = sy * TILE
+                    if (sy === 0 || !covered.has(i - W)) ctx.fillRect(x0, y0, TILE, 2)
+                    if (sy === H - 1 || !covered.has(i + W)) ctx.fillRect(x0, y0 + TILE - 2, TILE, 2)
+                    if (sx === 0 || !covered.has(i - 1)) ctx.fillRect(x0, y0, 2, TILE)
+                    if (sx === W - 1 || !covered.has(i + 1)) ctx.fillRect(x0 + TILE - 2, y0, 2, TILE)
+                }
                 const { x: cx0, y: cy0 } = gs.cursor
                 const cc = gs.grid[cy0 * W + cx0]
                 const nearRoad = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
