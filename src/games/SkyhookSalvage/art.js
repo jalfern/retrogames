@@ -85,6 +85,52 @@ export function wallTexture() {
     })
 }
 
+// The storm curtain (#6318): a wall is cloud mass, not a glass tube. A unit
+// cylinder (radius 1, height 1, base at y=0) whose radius is pushed in and
+// out by four seeded sine waves around the column. The envelope pins the
+// waterline and the top — the curtain stays planted and the deck still caps
+// it — while the puff band breaks the vertical grain and the top rim wanders
+// so no perfect ellipse survives. UVs stay on the cylinder mapping, so
+// wallTexture still grades dense-at-the-waterline to nothing at the deck.
+// Seeded per pool slot: three silhouettes, stable across cell re-spawns.
+export function stormCurtainGeometry(seed = 1) {
+    const TH = 56   // radial segments — enough for a torn edge, cheap enough
+    const H = 10    // height rings — the puff band needs something to bend
+    const rng = mulberry32(seed)
+    const geo = new THREE.CylinderGeometry(1, 1, 1, TH, H, true)
+    geo.translate(0, 0.5, 0) // bottom at y=0 — scale.y sets the height
+    // integer k keeps the seam (θ=0 ≡ 2π) watertight
+    const waves = [2, 3, 5, 8].map((k, n) => ({
+        k,
+        a: [0.035, 0.05, 0.03, 0.014][n] * (0.7 + rng() * 0.6),
+        tw: (rng() - 0.5) * 2.4,   // twist of the wave up the column
+        ph: rng() * Math.PI * 2,
+    }))
+    const puffPh = rng() * Math.PI * 2
+    const rimPh = rng() * Math.PI * 2
+    const pos = geo.attributes.position
+    const uv = geo.attributes.uv
+    for (let j = 0; j <= H; j++) {
+        for (let i = 0; i <= TH; i++) {
+            const idx = j * (TH + 1) + i
+            const v = uv.getY(idx)   // 0 at the waterline, 1 at the deck
+            const th = (i / TH) * Math.PI * 2
+            // envelope: zero at both ends, billow mid-column
+            const env = Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.06)), 1.1)
+            let f = 1
+            for (const w of waves) f += w.a * Math.sin(w.k * (th + v * w.tw) + w.ph) * env
+            f += 0.07 * Math.sin(v * Math.PI * 3.2 + puffPh) * (0.3 + 0.7 * v)
+            pos.setX(idx, Math.sin(th) * f)
+            pos.setZ(idx, Math.cos(th) * f)
+            // the rim wanders ±2.5 m in world; its alpha is 0 anyway — this
+            // is for the silhouette when the camera climbs past the deck edge
+            pos.setY(idx, pos.getY(idx) + 0.025 * Math.sin(4 * th + rimPh) * v * v)
+        }
+    }
+    pos.needsUpdate = true
+    return geo
+}
+
 // The envelope: weathered fabric panels, weld rings, rivets, rust weeps and
 // one small stencil. Seeded — the same ship every run.
 export function envelopeTexture() {

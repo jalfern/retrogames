@@ -46,7 +46,7 @@ import {
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
-    buildWinchRig, buildRig, cloudTexture, wallTexture,
+    buildWinchRig, buildRig, cloudTexture, wallTexture, stormCurtainGeometry,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -255,8 +255,10 @@ export default function SkyhookSalvageGame() {
         const CLOUD_Y = 96
         const cloudGeo = new THREE.CircleGeometry(1, 28)
         cloudGeo.rotateX(-Math.PI / 2)
-        const wallGeo = new THREE.CylinderGeometry(1, 1, 1, 26, 1, true)
-        wallGeo.translate(0, 0.5, 0) // bottom at y=0 — scale.y sets the height
+        // one seeded curtain per pool slot (#6318): a torn cloud edge instead
+        // of a 26-segment glass cylinder, and a shape that survives re-spawns
+        const wallGeos = []
+        for (let i = 0; i < CELLS_MAX; i++) wallGeos.push(stormCurtainGeometry(0x5EED + i * 101))
         const cloudTex = cloudTexture()
         const cloudWallTex = wallTexture()
         const cloudBase = new THREE.Color(PALETTE.cell)
@@ -279,7 +281,7 @@ export default function SkyhookSalvageGame() {
                 color: PALETTE.cellWall, map: cloudWallTex, transparent: true, opacity: 0.5,
                 depthWrite: false, side: THREE.DoubleSide, fog: false,
             })
-            const wall = new THREE.Mesh(wallGeo, wallMat)
+            const wall = new THREE.Mesh(wallGeos[i], wallMat)
             wall.visible = false
             scene.add(wall)
             walls.push(wall)
@@ -966,6 +968,20 @@ export default function SkyhookSalvageGame() {
                     s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
                     s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
                     return `warped to rig ${i} T${r.tier}`
+                },
+                // park the ship `dist` m out from cell i, facing it — the
+                // curtain-silhouette proof hook (#6318): before/after shots of
+                // the storm wall from the same spot. Cells drift with their
+                // wind, so re-warp right before the capture, not before a drive.
+                warpCell: (i = 0, dist = 150) => {
+                    const c = gs.cells[i]
+                    if (!c) return 'no cells'
+                    const s = gs.ship
+                    s.x = c.x + dist; s.z = c.z
+                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the cell
+                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
+                    return `warped to cell ${i} r${Math.round(c.r)} dist ${dist}`
                 },
             }
             mountDbg({
