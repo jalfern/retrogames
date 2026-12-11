@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>SNOW VIADUCT — steam train across the ice</title>
+<meta name="description" content="A steam train crossing a stone viaduct in falling snow: flat broadside-print look, portrait-first." />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0e1420; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
+  .hud {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top));
+    z-index: 6; pointer-events: none; color: #f2e6d3; text-shadow: 0 1px 4px rgba(10,16,26,.7);
+    user-select: none;
+  }
+  .hud .name { font-size: 11px; font-weight: 800; letter-spacing: .3em; }
+  .hud .sub { font-size: 8px; letter-spacing: .18em; opacity: .72; margin-top: 4px; }
+  .hint {
+    margin-top: 10px; color: #e9e2d0; text-shadow: 0 1px 4px rgba(11,16,24,.78);
+    font-size: 8px; letter-spacing: .14em; opacity: .88; text-align: left; line-height: 2.2;
+    max-width: 60vw; word-spacing: .3em; transition: opacity 1.4s;
+  }
+  .hint.faded { opacity: 0; }
+  .mutechip {
+    position: fixed; top: max(11px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+    z-index: 7; pointer-events: auto; cursor: pointer; user-select: none;
+    font-size: 9px; letter-spacing: .16em; font-weight: 700; color: #f2e6d3;
+    background: rgba(22,28,40,.5); border: 1px solid rgba(242,230,211,.32);
+    border-radius: 20px; padding: 5px 11px; text-shadow: 0 1px 2px rgba(9,12,20,.7);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .mutechip.off { opacity: .55; }
+  @media (max-width: 640px) { .hint { font-size: 7px; letter-spacing: .1em; max-width: 60vw; } }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud" id="hud">
+  <div class="name">SNOW VIADUCT</div>
+  <div class="sub">STEAM TRAIN · STONE ARCHES · FALLING SNOW</div>
+  <div class="hint" id="hint">TAP = WHISTLE &nbsp;·&nbsp; HOLD = BRAKE<br />DRAG = LOOK &nbsp;·&nbsp; M = SOUND</div>
+</div>
+<div class="mutechip" id="mutechip">SOUND ON</div>
+<script>
+(function () {
+  'use strict'
+
+  // ────────────────────────── canvas / letterbox ──────────────────────────
+  var canvas = document.getElementById('scene')
+  var ctx = canvas.getContext('2d')
+  var hintEl = document.getElementById('hint')
+  var DW = 390, DH = 844
+  var W = 0, H = 0, DPR = 1, S = 1, OX = 0, OY = 0
+  var TAU = Math.PI * 2
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight
+    DPR = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.round(W * DPR)
+    canvas.height = Math.round(H * DPR)
+    canvas.style.width = W + 'px'
+    canvas.style.height = H + 'px'
+    S = Math.min(W / DW, H / DH)
+    OX = (W - DW * S) / 2; OY = (H - DH * S) / 2
+  }
+  window.addEventListener('resize', resize)
+
+  // deterministic rng
+  function mulberry(seed) {
+    var a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      var t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  // ────────────────────────── state ──────────────────────────
+  var state = {
+    t: 0, frames: 0, muted: false, held: false,
+    trainX: 20, trainSpeed: 52, whistles: 0, taps: 0,
+    puffs: [], flakes: [], stars: [], sparkles: [],
+    grainTile: null, puffTimer: 0, chugTimer: 0.4,
+    look: 0, lookTarget: 0, dragStart: null,
+  }
+
+  // deterministic snow field
+  var rSnow = mulberry(20261211)
+  for (var i = 0; i < 130; i++) {
+    var near = i < 45
+    state.flakes.push({
+      x: -10 + rSnow() * (DW + 20),
+      y: rSnow() * DH,
+      r: near ? 1.7 + rSnow() * 1.6 : 0.9 + rSnow() * 1.0,
+      v: near ? 24 + rSnow() * 18 : 10 + rSnow() * 12,
+      sway: 3 + rSnow() * 9,
+      freq: 0.5 + rSnow() * 1.1,
+      phase: rSnow() * TAU,
+      near: near,
+      alpha: near ? 0.7 + rSnow() * 0.25 : 0.38 + rSnow() * 0.25,
+    })
+  }
+  var rStar = mulberry(77)
+  for (var j = 0; j < 30; j++) {
+    state.stars.push({ x: -12 + rStar() * (DW + 24), y: rStar() * 190, r: 0.6 + rStar() * 1.1, a: 0.3 + rStar() * 0.42, p: rStar() * TAU })
+  }
+  var rSpark = mulberry(99)
+  for (var k = 0; k < 46; k++) {
+    state.sparkles.push({ x: 3 + rSpark() * (DW - 6), y: 660 + rSpark() * 165, r: 0.7 + rSpark() * 1.4, p: rSpark() * TAU, f: 1.5 + rSpark() * 3 })
+  }
+
+  // ────────────────────────── grain tile ──────────────────────────
+  function makeGrain() {
+    var tile = document.createElement('canvas')
+    tile.width = tile.height = 128
+    var g = tile.getContext('2d')
+    var img = g.createImageData(128, 128)
+    var rg = mulberry(4242)
+    for (var i = 0; i < img.data.length; i += 4) {
+      var v = (rg() * 255) | 0
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v
+      img.data[i + 3] = 16
+    }
+    g.putImageData(img, 0, 0)
+    state.grainTile = tile
+  }
+
+  // ────────────────────────── audio ──────────────────────────
+  var audio = { ctx: null, master: null, noiseBuf: null, ready: false }
+  function initAudio() {
+    if (audio.ready) return
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext
+      if (!AC) return
+      var c = new AC()
+      audio.ctx = c
+      audio.master = c.createGain()
+      audio.master.gain.value = state.muted ? 0 : 0.65
+      audio.master.connect(c.destination)
+      // wind: looping filtered noise with slow LFO on cutoff
+      var len = c.sampleRate * 2
+      var buf = c.createBuffer(1, len, c.sampleRate)
+      var d = buf.getChannelData(0)
+      var last = 0
+      for (var i = 0; i < len; i++) { var w = Math.random() * 2 - 1; last = (last + 0.025 * w) / 1.025; d[i] = last * 8 }
+      audio.noiseBuf = buf
+      var src = c.createBufferSource(); src.buffer = buf; src.loop = true
+      var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 430; bp.Q.value = 0.75
+      var windGain = c.createGain(); windGain.gain.value = 0.05
+      var lfo = c.createOscillator(); lfo.frequency.value = 0.09
+      var lfoGain = c.createGain(); lfoGain.gain.value = 175
+      lfo.connect(lfoGain); lfoGain.connect(bp.frequency); lfo.start()
+      src.connect(bp); bp.connect(windGain); windGain.connect(audio.master)
+      src.start()
+      audio.ready = true
+    } catch (e) { /* stay silent */ }
+  }
+  function playChug(speed) {
+    if (!audio.ready || state.muted || speed < 2) return
+    var c = audio.ctx, t = c.currentTime
+    var src = c.createBufferSource(); src.buffer = audio.noiseBuf
+    var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760 + speed * 6
+    var g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.016)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13)
+    src.connect(lp); lp.connect(g); g.connect(audio.master)
+    src.start(t, Math.random() * 1.4); src.stop(t + 0.16)
+  }
+  function playWhistle() {
+    if (!audio.ready || state.muted) return
+    var c = audio.ctx, t = c.currentTime
+    var dur = 1.15
+    [[587.33, 0.11], [880.00, 0.085]].forEach(function (pair) {
+      var osc = c.createOscillator(); osc.type = 'sine'; osc.frequency.value = pair[0]
+      var vib = c.createOscillator(); vib.frequency.value = 5.5
+      var vibG = c.createGain(); vibG.gain.value = 5
+      vib.connect(vibG); vibG.connect(osc.frequency)
+      var g = c.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(pair[1], t + 0.09)
+      g.gain.setValueAtTime(pair[1], t + 0.38)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      osc.connect(g); g.connect(audio.master)
+      osc.start(t); osc.stop(t + dur + 0.1)
+      vib.start(t); vib.stop(t + dur + 0.1)
+    })
+    // breathiness: soft bandpassed noise
+    var src = c.createBufferSource(); src.buffer = audio.noiseBuf
+    var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1250; bp.Q.value = 1.4
+    var g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t + 0.06)
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.22)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    src.connect(bp); bp.connect(g); g.connect(audio.master)
+    src.start(t + 0.05, Math.random() * 1.2); src.stop(t + dur)
+  }
+  function setMuted(v) {
+    state.muted = !!v
+    if (audio.master) audio.master.gain.setTargetAtTime(state.muted ? 0 : 0.65, audio.ctx.currentTime, 0.08)
+    var chip = document.getElementById('mutechip')
+    chip.textContent = state.muted ? 'SOUND OFF' : 'SOUND ON'
+    chip.classList.toggle('off', state.muted)
+  }
+
+  // ────────────────────────── input ──────────────────────────
+  function whistle() {
+    state.whistles++
+    playWhistle()
+    burst()
+  }
+  function burst() {
+    // a burst of big smoke from the stack
+    var tip = stackTip()
+    for (var i = 0; i < 7; i++) {
+      state.puffs.push({
+        x: tip.x + (Math.random() - 0.5) * 6,
+        y: tip.y - Math.random() * 6,
+        r: 6 + Math.random() * 6,
+        life: 0,
+        ttl: 1.6 + Math.random() * 1.3,
+        drift: -7 - Math.random() * 5,
+        alpha: 0.34,
+        seed: Math.random() * TAU,
+      })
+    }
+  }
+  function holdTrain(on) {
+    state.held = !!on
+    if (state.held) fadeHint()
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    e.preventDefault()
+    initAudio()
+    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+    holdTrain(true)
+    state.dragStart = { x: e.clientX, base: state.lookTarget, look: false }
+    try { canvas.setPointerCapture(e.pointerId) } catch (err) {}
+  })
+  window.addEventListener('pointerup', function () {
+    holdTrain(false)
+    if (state.dragStart) {
+      if (!state.dragStart.look) { state.taps++; whistle() }
+      state.dragStart = null
+    }
+  })
+  window.addEventListener('pointercancel', function () {
+    holdTrain(false)
+    if (state.dragStart) state.dragStart = null
+  })
+  window.addEventListener('pointermove', function (e) {
+    var d = state.dragStart
+    if (!d) return
+    var dx = e.clientX - d.x
+    if (!d.look && Math.abs(dx) > 10) d.look = true
+    if (d.look) state.lookTarget = Math.max(-1, Math.min(1, d.base + dx / 170))
+  })
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'KeyM') { initAudio(); setMuted(!state.muted); return }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault()
+      initAudio()
+      if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+      state.taps++
+      whistle(); holdTrain(true)
+    }
+  })
+  window.addEventListener('keyup', function (e) {
+    if (e.code === 'Space' || e.code === 'Enter') holdTrain(false)
+  })
+  document.getElementById('mutechip').addEventListener('click', function (e) {
+    e.stopPropagation(); initAudio(); setMuted(!state.muted)
+  })
+  function fadeHint() {
+    setTimeout(function () { hintEl.classList.add('faded') }, 400)
+  }
+
+  // ────────────────────────── simulation ──────────────────────────
+  var TRAIN_LEN = 362
+  var SPEED = 52
+  var GAP = 6.5
+  var wrapX = function () { return DW + 26 + TRAIN_LEN } // offscreen right
+  var spawnX = function () { return -TRAIN_LEN - 26 }       // offscreen left
+
+  function stackTip() {
+    // world position of the stack tip
+    return { x: state.trainX + 75, y: 367 }
+  }
+
+  function update(dt) {
+    state.t += dt
+    state.frames++
+
+    // look: eased drag-to-look sway
+    state.look += (state.lookTarget - state.look) * Math.min(1, dt * 6)
+
+    // train
+    if (state.held) {
+      state.trainSpeed += (0 - state.trainSpeed) * Math.min(1, dt * 3.4)
+    } else {
+      state.trainSpeed += (SPEED - state.trainSpeed) * Math.min(1, dt * 1.9)
+    }
+    state.trainX += state.trainSpeed * dt
+
+    // restart cycle
+    var cycleLen = (wrapX() - spawnX()) / SPEED + GAP
+    if (state.trainX >= wrapX() || state.t > 600) {
+      state.trainX = spawnX()
+      state.puffs.length = 0
+      state.t = 0
+      // reseed a fresh splash of flakes to avoid a static restart
+      for (var i = 0; i < state.flakes.length; i++) state.flakes[i].y = Math.random() * DH
+    }
+
+    // smoke spawn
+    state.puffTimer -= dt
+    if (state.puffTimer <= 0) {
+      var tip = stackTip()
+      if (state.trainSpeed > 2) {
+        var big = state.trainSpeed > 44
+        state.puffs.push({
+          x: tip.x + (Math.random() - 0.5) * 5,
+          y: tip.y,
+          r: big ? 5 + Math.random() * 5 : 4 + Math.random() * 3,
+          life: 0,
+          ttl: 1.5 + Math.random() * 1.6,
+          drift: -5.5 - Math.random() * 5,
+          alpha: 0.26 + Math.random() * 0.12,
+          seed: Math.random() * TAU,
+        })
+      }
+      state.puffTimer = 0.085 + Math.random() * 0.05
+      if (state.puffs.length > 95) state.puffs.splice(0, state.puffs.length - 95)
+    }
+    for (var p = state.puffs.length - 1; p >= 0; p--) {
+      var pf = state.puffs[p]
+      pf.life += dt
+      pf.y -= (17 + pf.r * 0.6) * dt
+      pf.x += pf.drift * dt + Math.sin(state.t * 1.6 + pf.seed) * 2.4 * dt
+      pf.r += (9 + pf.life * 4) * dt
+      if (pf.life >= pf.ttl) state.puffs.splice(p, 1)
+    }
+
+    // chug
+    state.chugTimer -= dt
+    if (state.chugTimer <= 0) {
+      if (state.trainSpeed > 3 && !state.held) playChug(state.trainSpeed)
+      state.chugTimer = Math.max(0.24, 0.95 - state.trainSpeed * 0.010) + Math.random() * 0.08
+    }
+
+    // snow
+    for (var f = 0; f < state.flakes.length; f++) {
+      var fl = state.flakes[f]
+      fl.y += fl.v * dt
+      fl.x += Math.sin(state.t * fl.freq + fl.phase) * fl.sway * dt
+      if (fl.y > DH + 4) { fl.y = -4 - Math.random() * 12; fl.x = -10 + Math.random() * (DW + 20) }
+      if (fl.x < -12) fl.x = DW + 8
+      if (fl.x > DW + 12) fl.x = -8
+    }
+  }
+
+  // ────────────────────────── drawing ──────────────────────────
+  function skyGradient(g, x, y, w, h) {
+    var grad = g.createLinearGradient(0, 0, 0, h)
+    grad.addColorStop(0, '#141d33')
+    grad.addColorStop(0.26, '#24304e')
+    grad.addColorStop(0.38, '#3d4a6e')
+    grad.addColorStop(0.46, '#7d6a85')
+    grad.addColorStop(0.50, '#c99a6e')
+    grad.addColorStop(0.54, '#e8b075')
+    grad.addColorStop(0.58, '#8a6f78')
+    grad.addColorStop(1, '#5c5460')
+    g.fillStyle = grad
+    g.fillRect(x, y, w, h)
+  }
+
+  function ridgePath(g, seed, crestY, amp, jag, color, alpha) {
+    var rng = mulberry(seed)
+    g.beginPath()
+    g.moveTo(-20, DH)
+    var n = 46
+    for (var i = 0; i <= n; i++) {
+      var fx = i / n
+      var y = crestY
+        + Math.sin(fx * TAU * jag + seed * 0.013) * amp
+        + Math.sin(fx * TAU * jag * 2.7 + seed * 0.031) * amp * 0.34
+        + rng() * amp * 0.14
+      g.lineTo(-20 + fx * (DW + 40), y)
+    }
+    g.lineTo(DW + 20, DH)
+    g.closePath()
+    g.save()
+    g.globalAlpha = alpha
+    g.fillStyle = color
+    g.fill()
+    g.restore()
+  }
+
+  function drawMoon(g) {
+    var mx = DW * 0.78, my = 148
+    var halo = g.createRadialGradient(mx, my, 6, mx, my, 64)
+    halo.addColorStop(0, 'rgba(240,232,210,0.50)')
+    halo.addColorStop(0.35, 'rgba(240,232,210,0.16)')
+    halo.addColorStop(1, 'rgba(240,232,210,0)')
+    g.fillStyle = halo
+    g.beginPath(); g.arc(mx, my, 64, 0, TAU); g.fill()
+    g.fillStyle = '#f2ecdc'
+    g.beginPath(); g.arc(mx, my, 17, 0, TAU); g.fill()
+    g.fillStyle = '#e3dccb'
+    g.beginPath(); g.arc(mx - 5, my - 3, 3.4, 0, TAU); g.fill()
+    g.beginPath(); g.arc(mx + 4, my + 5, 2.6, 0, TAU); g.fill()
+    g.beginPath(); g.arc(mx + 6, my - 6, 2.0, 0, TAU); g.fill()
+  }
+
+  function drawWarmGlow(g) {
+    var gx = DW * 0.58, gy = 400
+    var glow = g.createRadialGradient(gx, gy, 4, gx, gy, 168)
+    glow.addColorStop(0, 'rgba(244,196,117,0.74)')
+    glow.addColorStop(0.45, 'rgba(240,160,95,0.36)')
+    glow.addColorStop(1, 'rgba(240,160,95,0)')
+    g.fillStyle = glow
+    g.beginPath(); g.arc(gx, gy, 168, 0, TAU); g.fill()
+  }
+
+  function drawRiver(g) {
+    g.save()
+    // river ribbon across the valley floor
+    g.beginPath()
+    g.moveTo(-8, 566)
+    g.quadraticCurveTo(120, 560, 190, 575)
+    g.quadraticCurveTo(300, 585, DW + 8, 574)
+    g.lineTo(DW + 8, 620)
+    g.quadraticCurveTo(300, 628, 190, 614)
+    g.quadraticCurveTo(120, 605, -8, 614)
+    g.closePath()
+    g.fillStyle = '#7e8ba0'
+    g.fill()
+    // sky reflection streaks
+    g.globalAlpha = 0.4
+    var rs = mulberry(31)
+    for (var i = 0; i < 8; i++) {
+      var fx = rs()
+      var w2 = 24 + rs() * 60
+      g.fillStyle = rs() > 0.45 ? '#e2c093' : '#c4cbd8'
+      g.fillRect(fx * (DW - 60), 585 + rs() * 20, w2, 2.2)
+    }
+    g.restore()
+  }
+
+  function drawViaduct(g) {
+    // valley backdrop first (behind arches)
+    g.save()
+    g.beginPath()
+    g.rect(-14, 448, DW + 28, 190)
+    var vgrad = g.createLinearGradient(0, 448, 0, 638)
+    vgrad.addColorStop(0, '#7f8a9e')
+    vgrad.addColorStop(0.55, '#96907f')
+    vgrad.addColorStop(1, '#bd9668')
+    g.fillStyle = vgrad
+    g.fill()
+    g.restore()
+    drawRiver(g)
+
+    // arcade body with arch cutouts (evenodd)
+    g.save()
+    g.beginPath()
+    g.rect(-14, 404, DW + 28, 178) // outer band
+    var archCount = 4
+    for (var i = 0; i < archCount; i++) {
+      var cx = 46 + i * 100
+      var axL = cx - 27, axR = cx + 27
+      g.moveTo(axL, 582)
+      g.lineTo(axL, 506)
+      g.arc(cx, 506, 27, Math.PI, 0, false) // arch apex
+      g.lineTo(axR, 582)
+      g.closePath()
+    }
+    g.fillStyle = '#7c6e5e'
+    g.fill('evenodd')
+    // snow-dusted top ledge
+    g.fillStyle = '#efe9da'
+    g.fillRect(-14, 402, DW + 28, 7)
+    // parapet
+    g.fillStyle = '#655847'
+    g.fillRect(-14, 408, DW + 28, 8)
+    g.fillStyle = '#efe9da'
+    g.fillRect(-14, 406, DW + 28, 3)
+    // balustrade posts
+    for (var px = 12; px < DW; px += 32) {
+      g.fillStyle = '#655847'
+      g.fillRect(px, 398, 5, 12)
+      g.fillStyle = '#efe9da'
+      g.fillRect(px, 396, 5, 3)
+    }
+    // deck shadow under ledge
+    g.fillStyle = 'rgba(38,32,26,0.35)'
+    g.fillRect(-14, 450, DW + 28, 7)
+    g.restore()
+
+    // subtle stone joints
+    g.save()
+    g.globalAlpha = 0.12
+    g.strokeStyle = '#33291f'
+    g.lineWidth = 1
+    for (var i2 = 0; i2 < 5; i2++) {
+      var jy = 472 + i2 * 22
+      g.beginPath(); g.moveTo(-14, jy); g.lineTo(DW + 14, jy); g.stroke()
+    }
+    g.restore()
+  }
+
+  function drawForeground(g) {
+    // foreground snow field
+    var grad = g.createLinearGradient(0, 640, 0, DH)
+    grad.addColorStop(0, '#e7e3d3')
+    grad.addColorStop(1, '#c9cdd4')
+    g.fillStyle = grad
+    g.fillRect(-44, 642, DW + 88, DH - 642 + 16)
+    // drift shadows
+    g.save()
+    g.globalAlpha = 0.5
+    g.fillStyle = '#b9bcc9'
+    g.beginPath()
+    g.moveTo(-44, 686)
+    for (var i = 0; i <= 8; i++) g.lineTo(-44 + i * 56, 686 + Math.sin(i * 1.9) * 9 + 4)
+    g.lineTo(DW + 44, 700)
+    g.lineTo(DW + 44, 730)
+    g.lineTo(-44, 722)
+    g.closePath()
+    g.fill()
+    g.restore()
+
+    // fence (posts + rails), low, warm dark brown
+    g.save()
+    g.strokeStyle = '#4a4139'
+    g.fillStyle = '#4a4139'
+    g.lineWidth = 3.4
+    g.beginPath()
+    g.moveTo(-44, 714); g.lineTo(DW + 44, 706)
+    g.moveTo(-44, 726); g.lineTo(DW + 44, 718)
+    g.stroke()
+    for (var fx = 14; fx < DW; fx += 58) {
+      var fh = 24 + Math.sin(fx * 12.9898) * 3
+      g.fillRect(fx - 2.4, 688 - fh + 24, 4.8, fh)
+      g.fillStyle = '#efe9da'
+      g.fillRect(fx - 2.6, 686 - fh + 24, 5.2, 3)
+      g.fillStyle = '#4a4139'
+    }
+    g.restore()
+
+    // junipers: dark silhouettes
+    drawJuniper(g, 52, 726, 0.62)
+    drawJuniper(g, 318, 744, 0.85)
+    drawJuniper(g, 348, 700, 0.45)
+
+    // lamppost
+    drawLamp(g, 262, 656)
+
+    // sparkles
+    g.save()
+    for (var s = 0; s < state.sparkles.length; s++) {
+      var sp = state.sparkles[s]
+      var tw = 0.35 + 0.65 * Math.abs(Math.sin(state.t * sp.f + sp.p))
+      g.globalAlpha = 0.55 * tw
+      g.fillStyle = '#fdf6da'
+      g.beginPath(); g.arc(sp.x, sp.y, sp.r, 0, TAU); g.fill()
+    }
+    g.restore()
+  }
+
+  function drawJuniper(g, x, y, sc) {
+    g.save()
+    g.translate(x, y)
+    g.scale(sc, sc)
+    g.fillStyle = '#22332b'
+    // trunk
+    g.fillRect(-3, -26, 6, 26)
+    // lobes
+    g.beginPath()
+    g.arc(0, -44, 16, 0, TAU)
+    g.arc(-11, -32, 11, 0, TAU)
+    g.arc(11, -33, 12, 0, TAU)
+    g.arc(0, -58, 10, 0, TAU)
+    g.fill()
+    // snow caps on lobes
+    g.fillStyle = '#efe9da'
+    g.beginPath(); g.arc(-8, -54, 8, Math.PI * 0.95, Math.PI * 1.95); g.fill()
+    g.beginPath(); g.arc(7, -60, 7, Math.PI * 0.9, Math.PI * 2.05); g.fill()
+    g.restore()
+  }
+
+  function drawLamp(g, x, y) {
+    g.save()
+    // warm pool of light
+    var grad = g.createRadialGradient(x, y + 2, 4, x, y + 2, 62)
+    grad.addColorStop(0, 'rgba(255,196,110,0.50)')
+    grad.addColorStop(1, 'rgba(255,196,110,0)')
+    g.fillStyle = grad
+    g.beginPath(); g.arc(x, y + 2, 62, 0, TAU); g.fill()
+    // pole
+    g.strokeStyle = '#2e2a26'
+    g.lineWidth = 5
+    g.beginPath(); g.moveTo(x, y + 2); g.lineTo(x, y + 108); g.stroke()
+    // head
+    g.fillStyle = '#2e2a26'
+    g.fillRect(x - 7, y - 12, 14, 14)
+    g.fillStyle = '#ffd28a'
+    g.fillRect(x - 4, y - 9, 8, 8)
+    g.restore()
+  }
+
+  function drawSmoke(g) {
+    g.save()
+    for (var i = 0; i < state.puffs.length; i++) {
+      var pf = state.puffs[i]
+      var k = pf.life / pf.ttl
+      var alpha = pf.alpha * (1 - k)
+      if (alpha <= 0.01) continue
+      g.globalAlpha = alpha
+      g.fillStyle = '#cfd4dc'
+      g.beginPath(); g.arc(pf.x, pf.y, pf.r, 0, TAU); g.fill()
+      g.globalAlpha = alpha * 0.5
+      g.fillStyle = '#e8e4da'
+      g.beginPath(); g.arc(pf.x - pf.r * 0.35, pf.y - pf.r * 0.25, pf.r * 0.68, 0, TAU); g.fill()
+    }
+    g.restore()
+  }
+
+  function drawTrain(g) {
+    var trainX = state.trainX
+    var deckY = 424
+    g.save()
+    g.translate(Math.round(trainX * 2) / 2, 0)
+
+    // wheels helper
+    var ax = 0
+    function wheel(x, r) {
+      var rot = (state.trainX + x) / r
+      g.save()
+      g.translate(x, deckY - r + 2)
+      g.fillStyle = '#23222a'
+      g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill()
+      g.strokeStyle = '#0f0e14'
+      g.lineWidth = 1.4
+      for (var s = 0; s < 4; s++) {
+        var ang = rot + s * Math.PI / 2
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(ang) * (r - 2.4), Math.sin(ang) * (r - 2.4)); g.stroke()
+      }
+      g.fillStyle = '#3c3844'
+      g.beginPath(); g.arc(0, 0, r * 0.3, 0, TAU); g.fill()
+      g.restore()
+    }
+
+    // ── locomotive (faces right; cab at left) ──
+    // cab
+    g.fillStyle = '#5f2a24'
+    g.fillRect(0, 372, 30, 50) // cab body
+    g.fillStyle = '#efe9da'
+    g.fillRect(0, 368, 30, 5) // snow on cab
+    g.fillStyle = '#ffd28a'
+    g.fillRect(5, 381, 9, 11) // lit cab window
+    g.fillRect(18, 381, 8, 11)
+    // boiler
+    g.fillStyle = '#1e4038'
+    g.fillRect(28, 392, 56, 28)
+    g.fillStyle = '#2b2b30'
+    g.fillRect(78, 392, 8, 28) // smokebox front
+    // brass dome
+    g.fillStyle = '#c9a24b'
+    g.beginPath(); g.arc(52, 391, 6, Math.PI, 0); g.fill()
+    // stack
+    g.fillStyle = '#1c1c22'
+    g.beginPath()
+    g.moveTo(70, 392); g.lineTo(70, 368); g.lineTo(82, 368); g.lineTo(82, 392)
+    g.closePath(); g.fill()
+    g.fillStyle = '#101014'
+    g.fillRect(66, 366, 20, 5)
+    // snow streak on boiler
+    g.fillStyle = '#efe9da'
+    g.fillRect(28, 390, 56, 3.4)
+    // cowcatcher
+    g.fillStyle = '#2b2b30'
+    g.beginPath()
+    g.moveTo(86, 420); g.lineTo(96, 418); g.lineTo(96, 424); g.lineTo(86, 424)
+    g.closePath(); g.fill()
+    // buffer beam
+    g.fillStyle = '#23222a'
+    g.fillRect(86, 402, 5, 22)
+    // driving wheels
+    wheel(20, 13.5)
+    wheel(46, 13.5)
+    wheel(72, 9.5)
+
+    // ── carriages (dark red / dark green) ──
+    var carX = 100
+    var carColors = ['#7c2e24', '#22473b', '#7c2e24']
+    for (var ci = 0; ci < 3; ci++) {
+      var col = carColors[ci]
+      // body
+      g.fillStyle = col
+      g.fillRect(carX, 386, 84, 36)
+      // snow cap
+      g.fillStyle = '#efe9da'
+      g.beginPath()
+      g.moveTo(carX, 386)
+      g.quadraticCurveTo(carX + 42, 378, carX + 84, 386)
+      g.lineTo(carX + 84, 388)
+      g.lineTo(carX, 388)
+      g.closePath(); g.fill()
+      // window line
+      var lit = state.whistles % 3 === 0 ? 0.86 + 0.1 * Math.sin(state.t * 2.2 + ci) : 0.86 + 0.12 * Math.sin(state.t * 1.7 + ci * 2.1)
+      for (var wi = 0; wi < 5; wi++) {
+        var wx = carX + 9 + wi * 15
+        g.fillStyle = '#2c241f'
+        g.fillRect(wx - 1.6, 396, 9.6, 13)
+        g.fillStyle = 'rgba(255,210,138,' + lit.toFixed(3) + ')'
+        g.fillRect(wx, 397, 6.4, 11)
+        // mullions
+        g.fillStyle = '#2c241f'
+        g.fillRect(wx + 2.8, 397, 1.2, 11)
+      }
+      // trim
+      g.fillStyle = 'rgba(233,225,210,0.75)'
+      g.fillRect(carX, 412, 84, 2)
+      // under-shadow
+      g.fillStyle = 'rgba(20,18,14,0.35)'
+      g.fillRect(carX, 420, 84, 5)
+      wheel(carX + 15, 8.5)
+      wheel(carX + 69, 8.5)
+      carX += 90
+    }
+
+    // snow dust over loco
+    g.fillStyle = 'rgba(239,233,218,0.9)'
+    g.fillRect(28, 389, 56, 2.2)
+
+    g.restore()
+  }
+
+  function drawScene() {
+    // full-canvas sky (fills letterbox sides)
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    skyGradient(ctx, 0, 0, W, H)
+
+    ctx.save()
+    ctx.translate(OX, OY)
+    ctx.scale(S, S)
+    // clip to design space (no flakes drifting into the letterbox)
+    ctx.beginPath(); ctx.rect(-2, -2, DW + 4, DH + 4); ctx.clip()
+
+    var L = state.look
+
+    // sky stars (farthest — barely sways)
+    ctx.save()
+    ctx.translate(L * 3, 0)
+    for (var i = 0; i < state.stars.length; i++) {
+      var st = state.stars[i]
+      var tw = 0.5 + 0.5 * Math.sin(state.t * 1.3 + st.p)
+      ctx.globalAlpha = st.a * (0.45 + 0.55 * tw)
+      ctx.fillStyle = '#efe7cf'
+      ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, TAU); ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    ctx.restore()
+
+    // moon, upper right (slightly more than the stars)
+    ctx.save()
+    ctx.translate(L * 4, 0)
+    drawMoon(ctx)
+    ctx.restore()
+
+    // distant ridges
+    ctx.save()
+    ctx.translate(L * 7, 0)
+    ridgePath(ctx, 101, 356, 26, 0.9, '#c9cfdb', 0.8)
+    ridgePath(ctx, 102, 380, 15, 1.6, '#a9b3c5', 0.95)
+    ctx.restore()
+
+    // warm glow where the ridge crest meets the sky
+    ctx.save()
+    ctx.translate(L * 6, 0)
+    drawWarmGlow(ctx)
+    ctx.restore()
+
+    // smoke behind the train? (smoke drawn before train: falls behind cabs)
+    // (draws tunnel smoke layer over sky but under train)
+    ctx.save()
+    ctx.translate(L * 9, 0)
+    drawSmoke(ctx)
+    ctx.restore()
+
+    // viaduct (arched arcade + deck) — valley drawn inside
+    ctx.save()
+    ctx.translate(L * 5, 0)
+    drawViaduct(ctx)
+
+    // train riding the deck
+    drawTrain(ctx)
+    ctx.restore()
+
+    // foreground meadow + fence + lamp + junipers + sparkles
+    ctx.save()
+    ctx.translate(L * 16, 0)
+    drawForeground(ctx)
+    ctx.restore()
+
+    // snowfall on top
+    ctx.save()
+    ctx.translate(L * 8, 0)
+    for (var f = 0; f < state.flakes.length; f++) {
+      var fl = state.flakes[f]
+      ctx.globalAlpha = fl.alpha
+      ctx.fillStyle = '#fbf7ee'
+      ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r, 0, TAU); ctx.fill()
+    }
+    ctx.globalAlpha = 1
+    ctx.restore()
+
+    // film grain + vignette (design space)
+    if (state.grainTile) {
+      ctx.save()
+      ctx.globalAlpha = 0.30
+      var pat = ctx.createPattern(state.grainTile, 'repeat')
+      ctx.fillStyle = pat
+      ctx.fillRect(0, 0, DW, DH)
+      ctx.restore()
+    }
+    var vg = ctx.createRadialGradient(DW / 2, DH * 0.42, DH * 0.30, DW / 2, DH * 0.5, DH * 0.85)
+    vg.addColorStop(0, 'rgba(10,12,20,0)')
+    vg.addColorStop(1, 'rgba(10,12,20,0.42)')
+    ctx.fillStyle = vg
+    ctx.fillRect(0, 0, DW, DH)
+
+    ctx.restore()
+  }
+
+  // ────────────────────────── dev hook ──────────────────────────
+  window.__snowviaductTest = {
+    get ready() { return true },
+    get frames() { return state.frames },
+    get t() { return state.t },
+    get trainX() { return state.trainX },
+    get trainSpeed() { return state.trainSpeed },
+    get moving() { return state.trainSpeed > 3 },
+    get held() { return state.held },
+    get smokeCount() { return state.puffs.length },
+    get flakes() { return state.flakes.length },
+    get whistles() { return state.whistles },
+    get muted() { return state.muted },
+    get look() { return state.look },
+    get lookTarget() { return state.lookTarget },
+    whistle: function () { state.whistles++; playWhistle(); burst() },
+    setHeld: function (v) { state.held = !!v },
+    setLook: function (v) { state.lookTarget = Math.max(-1, Math.min(1, v)); state.look = state.lookTarget },
+    reset: function () {
+      state.trainX = 20; state.trainSpeed = SPEED; state.t = 0; state.whistles = 0; state.taps = 0
+      state.puffs.length = 0
+      state.look = 0; state.lookTarget = 0; state.dragStart = null
+      for (var i = 0; i < state.flakes.length; i++) state.flakes[i].y = Math.random() * DH
+    },
+  }
+
+  // ────────────────────────── main loop ──────────────────────────
+  var last = performance.now()
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05)
+    last = now
+    update(dt)
+    drawScene()
+    requestAnimationFrame(frame)
+  }
+
+  resize()
+  makeGrain()
+  requestAnimationFrame(frame)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'SNOW VIADUCT', accent: '#e8b95d',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [6171], span: '~1 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'One-line brief: a steam train crossing a stone viaduct in falling snow — flat broadside-print look, portrait-first',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

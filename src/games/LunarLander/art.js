@@ -121,17 +121,11 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.scale(cam.s, -cam.s)
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
-    // legs
-    ctx.strokeStyle = '#cfd6e6'
-    ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.moveTo(-5, -2); ctx.lineTo(-9.5, -10); ctx.moveTo(-9.5, -10); ctx.lineTo(-12, -10)
-    ctx.moveTo(5, -2); ctx.lineTo(9.5, -10); ctx.moveTo(9.5, -10); ctx.lineTo(12, -10)
-    ctx.stroke()
-    // soft gold bloom behind the craft so it reads at half-zoom (#QA art pass)
-    ctx.shadowColor = 'rgba(255,215,107,0.75)'
-    ctx.shadowBlur = 5
-    // body: gold trapezoid
+    // body: gold trapezoid with a tight bloom so it reads at half-zoom.
+    // Bloom first, legs last (#6181 art pass): the old order let the halo
+    // wash the pale struts out exactly when the craft was small.
+    ctx.shadowColor = 'rgba(255,215,107,0.5)'
+    ctx.shadowBlur = 4
     const grd = ctx.createLinearGradient(-7, 0, 7, 0)
     grd.addColorStop(0, '#8a6b1e'); grd.addColorStop(0.5, '#e8b64a'); grd.addColorStop(1, '#8a6b1e')
     ctx.fillStyle = grd
@@ -140,14 +134,27 @@ export function drawLander(ctx, g, cam, camX, camY, thrusting, tick) {
     ctx.beginPath()
     ctx.moveTo(-7, -1); ctx.lineTo(-4.5, 5); ctx.lineTo(4.5, 5); ctx.lineTo(7, -1); ctx.lineTo(4, -3); ctx.lineTo(-4, -3); ctx.closePath()
     ctx.fill(); ctx.stroke()
-    // cabin window
-    ctx.fillStyle = '#7de3ff'
-    ctx.beginPath(); ctx.moveTo(-3, 1.5); ctx.lineTo(-1.8, 4); ctx.lineTo(1.8, 4); ctx.lineTo(3, 1.5); ctx.closePath(); ctx.fill()
     ctx.shadowBlur = 0
-    // nozzle
-    ctx.strokeStyle = '#9aa3b5'
-    ctx.lineWidth = 2.0
-    ctx.beginPath(); ctx.moveTo(-2.4, -3); ctx.lineTo(-3.4, -6.5); ctx.moveTo(2.4, -3); ctx.lineTo(3.4, -6.5); ctx.stroke()
+    // cabin window with a dark rim so it reads against the gold at half-zoom
+    ctx.fillStyle = '#7de3ff'
+    ctx.strokeStyle = '#0e2733'
+    ctx.lineWidth = 0.9
+    ctx.beginPath(); ctx.moveTo(-3, 1.5); ctx.lineTo(-1.8, 4); ctx.lineTo(1.8, 4); ctx.lineTo(3, 1.5); ctx.closePath(); ctx.fill(); ctx.stroke()
+    // nozzle: a filled bell, not two hairlines — a shape survives at 4px
+    ctx.fillStyle = '#5d6678'
+    ctx.strokeStyle = '#cdd5e4'
+    ctx.lineWidth = 1.1
+    ctx.beginPath(); ctx.moveTo(-2.2, -3); ctx.lineTo(-3.6, -6.5); ctx.lineTo(3.6, -6.5); ctx.lineTo(2.2, -3); ctx.closePath(); ctx.fill(); ctx.stroke()
+    // legs: dark under-stroke, bright over-stroke — reads over the bloom,
+    // the sky and the terrain glow alike
+    const legs = () => {
+        ctx.beginPath()
+        ctx.moveTo(-5, -2); ctx.lineTo(-9.5, -10); ctx.lineTo(-12, -10)
+        ctx.moveTo(5, -2); ctx.lineTo(9.5, -10); ctx.lineTo(12, -10)
+        ctx.stroke()
+    }
+    ctx.strokeStyle = '#232a3a'; ctx.lineWidth = 4.2; legs()
+    ctx.strokeStyle = '#eef2fb'; ctx.lineWidth = 2.0; legs()
     // main engine flame — a bright teardrop: wide head, tapering to a tip,
     // two-frame flicker. Wide enough to read at half-zoom and above.
     if (thrusting) {

@@ -177,15 +177,50 @@ const AsteroidsGame = () => {
         // #3730 bounty digit popups — the digits the cabinet paid, drifting
         // up like the blooms and fading, sized by the bounty (big = 13, small = 17).
         const bounties = []
+        // e″ (#6189) — ART.md bar 5 impact answer: a screen-shake envelope and
+        // hull debris for the death. Both live draw-side and decay on sim ticks
+        // (the blooms' own contract), so a paused or contract-held board never
+        // melts its own juice, and no sim field, dice or seed moves.
+        let shake = 0
+        const debris = []
+        // e″ (#6189) — the house law (asteroidscheck: "no die leaves the
+        // stream") counts every Math.random in this file, so the debris jitter
+        // rides a draw-side lcg of its own, keyed off the run seed + death tick:
+        // deterministic per death, never touching the sim's stream.
+        const debrisRng = (tickN) => {
+            let s = ((gs.seed ^ (tickN * 2654435761)) >>> 0) || 1
+            return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
+        }
         const applyEvents = (ev) => {
             for (const f of flashes) f.life -= 0.055
             flashes.splice(0, flashes.length, ...flashes.filter(f => f.life > 0))
             for (const b of bounties) { b.life -= 0.05; b.y -= 0.55 }
             bounties.splice(0, bounties.length, ...bounties.filter(b => b.life > 0))
+            for (const d of debris) { d.x += d.vx; d.y += d.vy; d.ang += d.spin; d.vx *= 0.985; d.vy *= 0.985; d.life -= 0.03 }
+            debris.splice(0, debris.length, ...debris.filter(d => d.life > 0))
+            shake *= 0.86
+            if (shake < 0.05) shake = 0
             for (const f of ev.flash) flashes.push({ x: f.x, y: f.y, r: f.r, life: 1 })
             if (ev.shot) audioController.playSweep(900 - ev.pitch * 250, 260, 0.09, 'sawtooth', 0.1)
-            if (ev.smashed) audioController.playNoise(0.1, 0.1)
-            if (ev.died) audioController.playNoise(0.4, 0.4)
+            if (ev.smashed) { audioController.playNoise(0.1, 0.1); shake = Math.max(shake, 2.2) }
+            if (ev.died) {
+                audioController.playNoise(0.4, 0.4)
+                // e″ (#6189) — the hull breaks: line fragments fly off the death
+                // point and the whole field takes the hit, the cabinet's answer
+                // to a ship that used to simply vanish.
+                shake = Math.max(shake, 8.5)
+                const jr = debrisRng(gs.tickN)
+                for (let i = 0; i < 8; i++) {
+                    const ang = (i / 8) * Math.PI * 2 + jr() * 0.5
+                    const sp = 1.2 + jr() * 1.6
+                    debris.push({
+                        x: gs.ship.x, y: gs.ship.y,
+                        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                        ang: jr() * Math.PI, spin: (jr() - 0.5) * 0.3,
+                        len: 5 + jr() * 6, life: 1,
+                    })
+                }
+            }
             if (ev.wave) audioController.playSweep(300, 900, 0.5, 'sine')
             if (ev.saucerSpawn) audioController.playSweep(180, 640, 0.45, 'square', 0.06)
             if (ev.saucerShot) audioController.playTone(SAUCER_TELL_PITCH.base + ev.saucerShot.m * SAUCER_TELL_PITCH.climb, 0.05, 'square', 0.07) // #3568: the higher it zips, the deadlier it has become
@@ -195,6 +230,7 @@ const AsteroidsGame = () => {
             }
             if (ev.saucerKilled) {
                 kiteLog.push(ev.saucerKilled) // #3706 DEV witness: the seat's banked bounties, for asteroidsdrive
+                shake = Math.max(shake, 3.5) // e″ (#6189) — the drum takes the hit too
                 audioController.playNoise(0.3, 0.3)
                 audioController.playSweep(ev.saucerKilled === 'small' ? 700 : 400, 120, 0.25, 'square', 0.12)
                 // #3730 — the bounty pays visibly: the digits at the kill point,
@@ -290,6 +326,11 @@ const AsteroidsGame = () => {
 
             ctx.strokeStyle = INK
             ctx.lineWidth = 1.5
+
+            // e″ (#6189) — the world layer takes the shake; stars, vignette and
+            // HUD are the cabinet behind the glass and stay still.
+            ctx.save()
+            ctx.translate(Math.sin(gs.tickN * 1.9) * shake, Math.cos(gs.tickN * 2.6) * shake * 0.7)
 
             // Draw Ship (hidden while dark; blinks through the respawn grace)
             const invulnBlink = gs.tickN < gs.invulnUntil && Math.floor(gs.tickN / 6) % 2 === 0
@@ -437,6 +478,27 @@ const AsteroidsGame = () => {
                 ctx.fillText(b.text, b.x, b.y)
             }
             ctx.globalAlpha = 1
+
+            // Death debris (e″ #6189) — hull line fragments on the same beam
+            // burn as everything else on the field: wide faint overplot, then
+            // the bright core. They ride the shake wrap with the world.
+            for (const d of debris) {
+                ctx.save()
+                ctx.translate(d.x, d.y)
+                ctx.rotate(d.ang)
+                ctx.beginPath()
+                ctx.moveTo(-d.len / 2, 0)
+                ctx.lineTo(d.len / 2, 0)
+                ctx.strokeStyle = INK_BRIGHT
+                ctx.globalAlpha = Math.max(0, d.life) * 0.26
+                ctx.lineWidth = 4.4
+                ctx.stroke()
+                ctx.globalAlpha = Math.max(0, d.life)
+                ctx.lineWidth = 1.6
+                ctx.stroke()
+                ctx.restore()
+            }
+            ctx.restore() // end the shake wrap
 
             // HUD — score left, wave center, spare ships right (the arcade's
             // row of bow-ships). First the row sits on a subtle panel: the
