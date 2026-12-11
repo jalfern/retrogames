@@ -15,9 +15,15 @@
 //      until it breaches, a missed pay-out comes home empty, a stow pays and
 //      clears her from the field, and the loaded pendulum swings longer than
 //      the empty hook;
-//   5. it can be won — the autopilot flies the whole survey→winch→stow cycle
+//   5. the rigs take the load (slice 3) — rigs seed the annulus and half the
+//      field seeds within carrying distance of one; a LOW pass over the deck
+//      SETS the load down (RIG_PAY, the rig stacks it), a HIGH pass sails past
+//      and stows aboard (the headroom law is the skill), a wet load drags the
+//      ship until it breaches, a clear re-seeds the rigs — and the graduated
+//      autopilot actually uses the rigs;
+//   6. it can be won — the autopilot flies the whole survey→winch→stow cycle
 //      across seeds (the attract loop and the harness win-proof fly the same pad);
-//   6. determinism — seed + pads ⇒ identical hashes, another seed diverges.
+//   7. determinism — seed + pads ⇒ identical hashes, another seed diverges.
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -28,6 +34,10 @@
 //      node scripts/skyhookcheck.mjs --mutate=wet      (wet haul ignored → red)
 //      node scripts/skyhookcheck.mjs --mutate=dp       (motor doesn't hold station → red)
 //      node scripts/skyhookcheck.mjs --mutate=stow     (stowing doesn't pay → red)
+//      node scripts/skyhookcheck.mjs --mutate=catch    (deck never catches → red)
+//      node scripts/skyhookcheck.mjs --mutate=rigpay   (set-down pays nothing → red)
+//      node scripts/skyhookcheck.mjs --mutate=drag     (wet carry not dragged → red)
+//      node scripts/skyhookcheck.mjs --mutate=headroom (headroom law dead → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -62,6 +72,14 @@ if (MUT) {
         dp: { from: 'winching ? 0 : fieldHot ? LOITER : CRUISE', to: 'fieldHot ? LOITER : CRUISE', note: 'the winch motor does not hold station' },
         // stowing stops paying — the salvage is free.
         stow: { from: 'g.score += SALVAGE_PAY + (g.area - 1) * 100', to: 'g.score += 0', note: 'stowing a wreck pays nothing' },
+        // the deck never catches — a low pass stows aboard like any other.
+        catch: { from: 'const catchRig = deckCatch(g, hookPos(g))', to: 'const catchRig = null', note: 'the rig deck never catches the load' },
+        // the set-down pays nothing — delivering is free.
+        rigpay: { from: 'g.score += RIG_PAY + (g.area - 1) * 150', to: 'g.score += 0', note: 'a set-down pays nothing' },
+        // the wet carry drag is ignored — a submerged load flies at cruise.
+        drag: { from: 'if (carryingWet) speedTarget *= CARRY_WET_DRAG', to: 'if (carryingWet) speedTarget *= 1', note: 'a wet load does not drag the ship' },
+        // the headroom law dies — the deck catches at ANY altitude.
+        headroom: { from: 'g.ship.y - deckY < CATCH_HEADROOM', to: 'g.ship.y - deckY < CATCH_HEADROOM * 1e6', note: 'the headroom law is dead — high passes catch too' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -79,6 +97,8 @@ const {
     SURVEY_PAY, AREA_PAY, WRECKS_BASE, AREA_STORM_STEP, CRUISE, LOITER, SPEED_ACC,
     CABLE_MIN, CABLE_MAX, LOWER_SPEED, RETRACT_SPEED, HAUL_SPEED, HAUL_WET,
     WINCH_RANGE, WINCH_ALT, HOOK_GRAB, WRECK_DECK, WRECK_GRAB_DEPTH, SALVAGE_PAY,
+    RIGS_BASE, RIGS_AREA_STEP, RIG_DECK, RIG_RANGE, CATCH_HEADROOM, RIG_PAY,
+    RIG_RING_IN, RIG_RING_OUT, CARRY_WET_DRAG,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -114,8 +134,23 @@ const stowCycle = (g, w, alt = 20) => {
     }
     return { events, removed: !g.wrecks.includes(w) }
 }
+// Stage a set-down (slice 3): move rig[0] 5 m off a wreck (inside RIG_RANGE),
+// park, engage and haul the whole cycle. alt sets the ship's head above the
+// water — the deck catch is a function of that head (CATCH_HEADROOM).
+const setDownCycle = (g, alt = 20) => {
+    const w = g.wrecks[0]
+    const rig = g.rigs[0]
+    rig.x = w.x + 5; rig.z = w.z
+    parkAbove(g, w, alt)
+    const events = []
+    for (let i = 0; i < 60 * 30 && g.wrecks.includes(w) && !g.done; i++) {
+        tickSim(g, { a: true })
+        for (const e of g.events) events.push(e)
+    }
+    return { rig, w, events, removed: !g.wrecks.includes(w) }
+}
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 3: the rigs)')
 
 // — 1. boot —
 {
@@ -378,27 +413,122 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
     }
 }
 
-// — 5. it can be won —
+// — 5. the rigs and the set-down (slice 3) —
+{
+    // the rig field law — on an untouched boot
+    {
+        const rg = makeGame(91)
+        ok('rig: the first field seeds RIGS_BASE rigs', rg.rigs.length === RIGS_BASE, `${rg.rigs.length}`)
+        ok('rig: rigs stand in the annulus, ≥260 m apart',
+            rg.rigs.every((r) => Math.hypot(r.x, r.z) >= 260) &&
+            rg.rigs.every((a, i) => rg.rigs.every((b, j) => i === j || Math.hypot(a.x - b.x, a.z - b.z) > 260)))
+        ok('rig: derricks vary in height (0.8–1.3)',
+            rg.rigs.every((r) => r.derrick >= 0.8 && r.derrick <= 1.3))
+        // half the field seeds within carrying distance of a rig — the
+        // set-down is always reachable
+        const reachable = rg.wrecks.filter((w) => rg.rigs.some((r) => {
+            const d = Math.hypot(r.x - w.x, r.z - w.z)
+            return d >= RIG_RING_IN && d <= RIG_RING_OUT
+        }))
+        ok('rig: half the field seeds within carrying distance of a rig',
+            reachable.length >= Math.ceil(rg.wrecks.length / 2),
+            `${reachable.length}/${rg.wrecks.length} in the ${RIG_RING_IN}–${RIG_RING_OUT} m ring`)
+        ok('rig: no wreck sits on a jacket footprint',
+            rg.wrecks.every((w) => rg.rigs.every((r) => Math.hypot(r.x - w.x, r.z - w.z) > RIG_RANGE)))
+    }
+
+    // the deck catches a LOW pass: haul the load up over the rig and it
+    // sets down — RIG_PAY, the rig logs it and stacks the silhouette
+    {
+        const g = makeGame(51)
+        const score0 = g.score
+        const { rig, w, events, removed } = setDownCycle(g, 20) // head 20−9 = 11 m < CATCH_HEADROOM
+        ok('rig: a low pass over the deck SETS the load down',
+            events.some((e) => e.type === 'deliver') && removed,
+            `deliver=${events.some((e) => e.type === 'deliver')} removed=${removed}`)
+        ok('rig: the set-down pays RIG_PAY (+ the area bonus)',
+            g.score >= score0 + RIG_PAY, `+${g.score - score0}`)
+        ok('rig: the rig logs the delivery and stacks the silhouette',
+            rig.delivered === 1 && rig.placed.length === 1 &&
+            rig.placed[0].kind === w.kind && rig.placed[0].tilt === w.tilt && rig.placed[0].mast === w.mast)
+        ok('rig: the deliver event names the deck height',
+            events.some((e) => e.type === 'deliver' && Math.abs(e.y - (seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK)) < 1e-9))
+        ok('rig: the hook comes home after a set-down',
+            g.winch.state === 'stowed' && g.winch.L === CABLE_MIN && g.winch.wreck === null)
+    }
+
+    // fly HIGHER — the headroom law: the load sails past the deck and stows
+    // aboard like slice 2. The approach altitude is the skill.
+    {
+        const g = makeGame(51)
+        const { rig, events } = setDownCycle(g, 30) // head 30−9 = 21 m > CATCH_HEADROOM
+        ok('rig: a high pass sails past the deck and stows aboard (headroom law)',
+            events.some((e) => e.type === 'stow') && !events.some((e) => e.type === 'deliver') && rig.delivered === 0,
+            `stow=${events.some((e) => e.type === 'stow')} deliver=${events.some((e) => e.type === 'deliver')} delivered=${rig.delivered}`)
+    }
+
+    // a wet load drags the ship — breach it first and carry it dry, faster
+    {
+        const carrySpeed = (wet) => {
+            const g = makeGame(61)
+            const s = g.ship
+            s.y = 80; s.heading = 0; s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+            // shoo the field away — no ring is hot, CRUISE is the raw target
+            for (const w of g.wrecks) { w.x += 4000; w.z += 4000 }
+            const wch = g.winch
+            wch.state = 'hooked'; wch.wreck = g.wrecks[0]; wch.wet = wet; wch.L = 30
+            runFor(g, 4, () => ({}))
+            return s.speed
+        }
+        const wetSpd = carrySpeed(true)
+        const drySpd = carrySpeed(false)
+        ok('rig: a wet load drags the ship — wet carry crawls, dry carry cruises',
+            wetSpd < CRUISE * CARRY_WET_DRAG * 1.3 && drySpd > CRUISE * 0.9,
+            `wet ${wetSpd.toFixed(1)} / dry ${drySpd.toFixed(1)} vs ${CRUISE}×${CARRY_WET_DRAG}=${(CRUISE * CARRY_WET_DRAG).toFixed(1)}`)
+    }
+
+    // a clear re-seeds the rigs: new waters, new jackets, fresh counters
+    {
+        const g = makeGame(71)
+        for (const r of g.rigs) { r.delivered = 2; r.placed.push({ kind: 0, tilt: 0, mast: 1 }) } // old deliveries
+        for (const w of [...g.wrecks]) stowCycle(g, w)
+        ok('rig: a clear re-seeds the rig field for the new area',
+            g.rigs.length === RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP &&
+            g.rigs.every((r) => r.delivered === 0 && r.placed.length === 0),
+            `${g.rigs.length} rigs, area ${g.area}, fresh counters`)
+    }
+}
+
+// — 6. it can be won —
 {
     let wins = 0
+    let deliveryRuns = 0
     const seeds = [1, 42, 1234, 0xbeef, 777777]
     for (const seed of seeds) {
         const g = makeGame(seed)
         // fly the autopilot until the first area clears — survey, winch and
         // stow every wreck — or 6 min (generous; the cycle is ~150 s of flying)
         let t = 0
-        while (g.area === 1 && !g.done && t < 360 * 60) { tickSim(g, autopilotPad(g)); t++ }
+        let dl = 0
+        while (g.area === 1 && !g.done && t < 360 * 60) {
+            tickSim(g, autopilotPad(g)); t++
+            for (const e of g.events) if (e.type === 'deliver') dl++
+        }
         if (g.area > 1 && !g.done) wins++
+        if (dl > 0) deliveryRuns++
     }
     ok('win: the autopilot flies the whole salvage cycle and clears the first area, 5/5 seeds',
         wins === seeds.length, `${wins}/${seeds.length}`)
+    // the graduation is real: the autopilot steers to rigs and SETS loads down
+    ok('rig: the graduated autopilot sets loads down on the rigs, 5/5 seeds',
+        deliveryRuns === seeds.length, `${deliveryRuns}/${seeds.length} seeds deliver`)
     // and it does so without dying to the sea
     const ap = makeGame(4242)
     runFor(ap, 120, autopilotPad)
     ok('win: the autopilot keeps the hull off the water', ap.hull > 50 && !ap.done, `hull ${ap.hull.toFixed(1)}`)
 }
 
-// — 6. determinism —
+// — 7. determinism —
 {
     const stream = (seed, padFn, n) => {
         const g = makeGame(seed)
@@ -416,6 +546,7 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 2: the winch)')
     const st = stateOf(makeGame(31337))
     ok('determinism: state reports an integer seed', Number.isInteger(st.seed) && st.seed === 31337)
     ok('determinism: state carries the winch', st.winch && st.winch.state === 'stowed' && st.winch.load === 0)
+    ok('determinism: state carries the rig field', st.rigs === RIGS_BASE && st.rigDelivered === 0)
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
