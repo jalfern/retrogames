@@ -17,11 +17,21 @@
   }
   #title small { display: block; letter-spacing: 0.18em; text-indent: 0.18em;
     font-size: 10px; color: #8fa0b8; margin-top: 4px; }
+  #hint {
+    position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0;
+    text-align: center; pointer-events: none;
+    font: 500 10px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+    letter-spacing: 0.22em; text-indent: 0.22em; color: #7d8ea6;
+    text-shadow: 0 1px 6px rgba(8, 12, 22, 0.9);
+    opacity: 0.6; transition: opacity 1.4s ease;
+  }
+  #hint.off { opacity: 0; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="title">SNOW VIADUCT<small>a steam train in falling snow</small></div>
+<div id="hint">tap — whistle &nbsp;·&nbsp; drag — look around</div>
 <script>
 'use strict';
 /* SNOW VIADUCT — Qwen4 model trial (#6175).
@@ -126,13 +136,70 @@ let panX = 0, panVX = 0, dragging = false, lastPX = 0;
 /* stage 3: the train's own progress. The camera rides with it, so the
    world slides past: worldScroll grows, cam = panX - worldScroll shrinks. */
 let worldScroll = 0, wheelAng = 0;
-cv.addEventListener('pointerdown', e => { dragging = true; lastPX = e.clientX; panVX = 0; });
+/* ---- stage 4: interaction. A tap (not a drag) sounds the whistle and
+   shakes a burst of steam off the stack; everything is synthesized —
+   a sawtooth chord breathing up into pitch over a bandpassed breath. ---- */
+let AC = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function whistle() {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + 0.01;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.05);
+  g.gain.setValueAtTime(0.14, t0 + 0.55);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.15);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+  g.connect(lp); lp.connect(ac.destination);
+  /* the whistle chord: root + fifth + octave, a breath flat rising into tune */
+  for (const [f, a] of [[392, 1], [588, 0.55], [784, 0.3]]) {
+    const o = ac.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.97, t0);
+    o.frequency.linearRampToValueAtTime(f, t0 + 0.1);
+    const og = ac.createGain(); og.gain.value = a;
+    o.connect(og); og.connect(g);
+    o.start(t0); o.stop(t0 + 1.2);
+  }
+  /* steam breath under the chord */
+  const len = Math.floor(ac.sampleRate * 0.6);
+  const nb = ac.createBuffer(1, len, ac.sampleRate);
+  const d = nb.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const ns = ac.createBufferSource(); ns.buffer = nb;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.7;
+  const ng = ac.createGain(); ng.gain.value = 0.06;
+  ns.connect(bp); bp.connect(ng); ng.connect(g);
+  ns.start(t0);
+}
+/* where the stack is in world space right now, and the demo clock */
+let stackWX = 0, nowT = 0;
+function steamBurst() {
+  for (let i = 0; i < 7; i++) spawnPuff(nowT, stackWX + (Math.random() - 0.5) * 14);
+}
+let downX = 0, downT = 0, moved = 0;
+cv.addEventListener('pointerdown', e => {
+  dragging = true; lastPX = e.clientX; panVX = 0;
+  downX = e.clientX; downT = performance.now(); moved = 0;
+  audio();
+});
 window.addEventListener('pointermove', e => {
   if (!dragging) return;
+  moved += Math.abs(e.clientX - lastPX);
   panVX = (e.clientX - lastPX) * 0.55; lastPX = e.clientX;
   panX += panVX;
 });
-window.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging = false;
+  if (moved < 8 && performance.now() - downT < 400) {
+    whistle(); steamBurst();
+    const h = document.getElementById('hint'); if (h) h.classList.add('off');
+  }
+});
 
 /* ---- drawing helpers ---- */
 /* `f` is the layer's parallax factor against the camera: the drift's
@@ -617,6 +684,7 @@ function frame(now) {
 
   /* train + smoke */
   const st = drawTrain(l, t, cam, wheelAng);
+  stackWX = st.stackX + cam; nowT = t;
   puffAcc += dt;
   if (puffAcc > 0.22) { puffAcc = 0; spawnPuff(t, st.stackX + cam); }
 
@@ -656,6 +724,7 @@ window.__snowviaductTest = {
   ready: () => frames > 4,
   frames: () => frames,
   setPose: (p) => { if (p && typeof p.panX === 'number') panX = p.panX; },
+  whistle: () => { whistle(); steamBurst(); },
   state: () => ({ frames, panX: Math.round(panX * 10) / 10, w: W, h: H }),
 };
 </script>
