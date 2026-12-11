@@ -117,9 +117,9 @@ export default function SkyhookSalvageGame() {
         // wreck meshes + survey rings, rebuilt whenever the sim's field changes
         let wreckVis = []
         const rustTex = rustTexture()
-        const ringGeo = new THREE.RingGeometry(SURVEY_R - 0.7, SURVEY_R, 56)
+        const ringGeo = new THREE.RingGeometry(SURVEY_R - 2.3, SURVEY_R, 56)
         ringGeo.rotateX(-Math.PI / 2)
-        const beamGeo = new THREE.CylinderGeometry(0.55, 0.55, 1, 8, 1, true)
+        const beamGeo = new THREE.CylinderGeometry(1.7, 1.7, 1, 10, 1, true)
         const rebuildWrecks = () => {
             for (const v of wreckVis) {
                 scene.remove(v.group)
@@ -864,12 +864,12 @@ export default function SkyhookSalvageGame() {
                     const inside = dShip < SURVEY_R && s.y - h < 55
                     const pulse = inside ? 1 + Math.sin(t * 6) * 0.04 : 1
                     v.ring.scale.setScalar(pulse)
-                    v.ring.material.opacity = inside ? 0.85 : 0.4 + w.progress / SURVEY_HOLD * 0.3
+                    v.ring.material.opacity = inside ? 0.85 : 0.6 + w.progress / SURVEY_HOLD * 0.3
                     const frac = Math.min(1, w.progress / SURVEY_HOLD)
                     v.beam.visible = frac > 0.01
-                    v.beam.scale.y = Math.max(0.01, frac * 26)
-                    v.beam.position.y = frac * 13
-                    v.beam.material.opacity = 0.16 + frac * 0.2
+                    v.beam.scale.y = Math.max(0.01, frac * 34)
+                    v.beam.position.y = frac * 17
+                    v.beam.material.opacity = 0.24 + frac * 0.34
                 }
             }
 

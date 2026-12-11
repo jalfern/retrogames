@@ -29,7 +29,7 @@ export const PALETTE = {
     wreck: 0x2a3138,
     rust: 0x6e4630,
     strobe: 0xffd9a0,
-    ring: 0x59d7e6,        // survey ring
+    ring: 0xffb35c,        // survey ring — warm, reads at distance
     ringDone: 0x7fe2a0,
     cell: 0x141e28,        // the storm deck overhead — darker than the sky, a
                            // silhouette mass up high (seen on the climb)
@@ -376,10 +376,15 @@ export function buildWinchRig() {
 
 export function buildWreck(w, rustTex) {
     const group = new THREE.Group()
-    const hullMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x9aa4ac, roughness: 0.9 })
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x39424a, roughness: 0.7, metalness: 0.3 })
+    // listed silhouettes lift out of the dark water: a faint warm emissive
+    // floors them so the hull reads at 200–800 m, not just up close
+    const hullMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x9aa4ac, roughness: 0.9, emissive: 0x15181d, emissiveIntensity: 0.55 })
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x4a5560, roughness: 0.7, metalness: 0.3, emissive: 0x14181c, emissiveIntensity: 0.6 })
     const strobeMat = new THREE.MeshBasicMaterial({ color: PALETTE.strobe })
-    const strobeGeo = new THREE.SphereGeometry(0.34, 8, 8)
+    // a bright core with an additive halo: visible far off, still blinks
+    const haloMat = new THREE.MeshBasicMaterial({ color: PALETTE.strobe, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false })
+    const strobeGeo = new THREE.SphereGeometry(1.05, 10, 10)
+    const haloGeo = new THREE.SphereGeometry(3.4, 10, 10)
     let strobe = null
 
     const box = (gw, gh, gd, x, y, z, mat = hullMat) => {
@@ -393,24 +398,26 @@ export function buildWreck(w, rustTex) {
         // cargo ship — listed, deckhouse aft, mast forward
         box(15, 6, 36, 0, -1.6, 0)
         box(6, 3, 8, 0, 2.6, -9, steelMat)
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 17 * w.mast, 8), steelMat)
-        mast.position.set(0, 8 * w.mast, 5)
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 22 * w.mast, 8), steelMat)
+        mast.position.set(0, 10.6 * w.mast, 5)
         mast.rotation.z = 0.16
         group.add(mast)
         box(4, 2.5, 8, -3.5, 2.4, 4, new THREE.MeshStandardMaterial({ color: 0x7a4a3a, roughness: 0.9 }))
         box(4, 2.5, 8, 3.5, 2.4, 12, new THREE.MeshStandardMaterial({ color: 0x3a5a7a, roughness: 0.9 }))
-        strobe = new THREE.Mesh(strobeGeo, strobeMat)
-        strobe.position.set(-1.3, 16.4 * w.mast, 5)
+        strobe = new THREE.Group()
+        strobe.add(new THREE.Mesh(strobeGeo, strobeMat), new THREE.Mesh(haloGeo, haloMat))
+        strobe.position.set(-1.75, 21.2 * w.mast, 5)
     } else if (w.kind === 1) {
         // barge — wide, low, one crane arm
         box(20, 4, 30, 0, -1.2, 0)
-        const crane = new THREE.Mesh(new THREE.BoxGeometry(0.8, 12, 0.8), steelMat)
-        crane.position.set(4, 5, -4)
+        const crane = new THREE.Mesh(new THREE.BoxGeometry(0.9, 15.5, 0.9), steelMat)
+        crane.position.set(4, 6.2, -4)
         crane.rotation.z = -0.5
         group.add(crane)
         box(5, 2.6, 6, -5, 1.4, 8, steelMat)
-        strobe = new THREE.Mesh(strobeGeo, strobeMat)
-        strobe.position.set(0.2, 10.8, -4)
+        strobe = new THREE.Group()
+        strobe.add(new THREE.Mesh(strobeGeo, strobeMat), new THREE.Mesh(haloGeo, haloMat))
+        strobe.position.set(7.7, 13.1, -4)
     } else {
         // broken in two — the sea took the middle
         box(14, 5, 18, 0, -1.8, -11)
@@ -421,7 +428,8 @@ export function buildWreck(w, rustTex) {
         bent.position.set(0, 3.5, 0)
         bent.rotation.z = 0.9
         group.add(bent)
-        strobe = new THREE.Mesh(strobeGeo, strobeMat)
+        strobe = new THREE.Group()
+        strobe.add(new THREE.Mesh(strobeGeo, strobeMat), new THREE.Mesh(haloGeo, haloMat))
         strobe.position.set(0, 3.4, -11)
     }
 
