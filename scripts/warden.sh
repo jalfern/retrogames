@@ -245,6 +245,13 @@ main() {
         pgrep -f "opencode run.*THE FORGE( on slot a)?\\." >/dev/null && nb=$((nb + 1))
         pgrep -f "opencode run.*THE FORGE on slot b\\." >/dev/null && nb=$((nb + 1))
         [[ -n "$ASLEEP" ]] && suf=" $ASLEEP"
+        # #6156: the M5 builder slots c, d count separately (m5=K/2), only while loaded.
+        if launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1; then
+            local nm=0
+            pgrep -f "opencode run.*THE FORGE on slot c\\." >/dev/null && nm=$((nm + 1))
+            pgrep -f "opencode run.*THE FORGE on slot d\\." >/dev/null && nm=$((nm + 1))
+            suf="$suf m5=$nm/2"
+        fi
         [[ -n "$SHOTS" ]] && suf="$suf $SHOTS"
         echo "$(date +%H:%M) alive=$1 queue=$QUEUE building=$BUILDING shipped=$SHIPPED main=$MAIN qa=$QA_OPEN mini=$MINI gate=$GATE halted=$HALTED questions=$QWAIT manual=$MANUAL builders=$nb/2$suf actions=$2"
     }

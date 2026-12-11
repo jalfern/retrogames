@@ -252,11 +252,11 @@ G=$'\e[32m' R=$'\e[1;31m' Y=$'\e[33m' C=$'\e[36m' D=$'\e[2m' B=$'\e[1m' N=$'\e[0
 bars=('.' ':' '-' '=' '+' '*' '%' '#'); hist=(); integer i v max
 key=$(jq -r ".provider.$PROV.options.apiKey // empty" ~/.config/opencode/opencode.json 2>/dev/null)
 while true; do
-    rows=("${(@f)$(curl -s -m 2 -H "Authorization: Bearer $key" "http://127.0.0.1:$PORT/admin/api/activity" \
+    rows=("${(@f)$(curl -s -m 2 -H "Authorization: Bearer $key" "http://${HOST:-127.0.0.1}:$PORT/admin/api/activity" \
         | jq -r '.active_models.models[]? | (.generating[]? | "G \(.tokens_per_second|floor) \(.prompt_tokens // 0)"),
                  (.prefilling[]? | "P \(.processed // 0) \(.total // 0) \(.speed // 0 | floor)")' 2>/dev/null \
         | grep -E '^(G [0-9]+ [0-9]+|P [0-9]+ [0-9]+ [0-9]+)$')}")
-    code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$PORT/v1/models")
+    code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://${HOST:-127.0.0.1}:$PORT/v1/models")
     # #2286: the header must occupy EXACTLY one row at any pane size — one
     # wrapped row is one log line the pane loses, and overflow is what buried
     # the header in Jon's 96x14 repro. Build the state from richest to leanest
@@ -417,6 +417,10 @@ MINI2=0; launchctl print "gui/$(id -u)/com.jalfern.forge-qa-mini2" >/dev/null 2>
 # an idle-time lane that may vanish any time training needs the box.
 GPU3090=0; launchctl print "gui/$(id -u)/com.jalfern.forge-qa-3090" >/dev/null 2>&1 && GPU3090=1
 NLANES=$(( 4 + MINI2 + GPU3090 ))
+# BUILDER·C and BUILDER·D, the M5 Studio's builder slots (#6156), the same way:
+# only while com.jalfern.forge-c is loaded. HOST points their health line at the M5.
+M5=0; launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1 && M5=1
+(( M5 )) && NLANES=$(( NLANES + 2 ))
 
 # First pane: new-session can't use `pane`, so bake it and record it by hand.
 bake builder-a 'BUILDER·A' "$LANE_BODY" L='BUILDER·A' KL='BUILDER-A' PORT=8000 PROV=omlx FIT=$FITPATH \
@@ -432,8 +436,16 @@ set_title "$FIRST" 'BUILDER·A'
 
 ENVK=(L='BUILDER·B' KL='BUILDER-B' PORT=8000 PROV=omlx FIT=$FITPATH P1='opencode run.*THE FORGE on slot b' P2='\.')
 pane builder-b 'BUILDER·B' "$LANE_BODY" -v -l 80% -t "${PANEID[builder-a]}"
+MINI_ABOVE=builder-b
+if (( M5 )); then
+    ENVK=(L='BUILDER·C' KL='BUILDER-C M5' HOST=100.65.45.116 PORT=8000 PROV=omlxm5 FIT=$FITPATH P1='opencode run.*THE FORGE on slot c' P2='\.')
+    pane builder-c 'BUILDER·C' "$LANE_BODY" -v -l 75% -t "${PANEID[builder-b]}"
+    ENVK=(L='BUILDER·D' KL='BUILDER-D M5' HOST=100.65.45.116 PORT=8000 PROV=omlxm5 FIT=$FITPATH P1='opencode run.*THE FORGE on slot d' P2='\.')
+    pane builder-d 'BUILDER·D' "$LANE_BODY" -v -l 66% -t "${PANEID[builder-c]}"
+    MINI_ABOVE=builder-d
+fi
 ENVK=(L='QA·MINI' KL='QA-MINI' PORT=18000 PROV=omlxmini FIT=$FITPATH P1='opencode run.*QA MASTER on node ' P2='mini\.')
-pane qa-mini 'QA·MINI' "$LANE_BODY" -v -l 75% -t "${PANEID[builder-b]}"
+pane qa-mini 'QA·MINI' "$LANE_BODY" -v -l 75% -t "${PANEID[$MINI_ABOVE]}"
 if (( MINI2 )); then
     ENVK=(L='QA·MINI·2' KL='QA-MINI-2' PORT=18000 PROV=omlxmini FIT=$FITPATH P1='opencode run.*QA MASTER on node ' P2='mini2\.')
     pane qa-mini2 'QA·MINI·2' "$LANE_BODY" -v -l 66% -t "${PANEID[qa-mini]}"
@@ -451,6 +463,7 @@ pane qa-studio 'QA·STUDIO' "$LANE_BODY" -v -l 50% -t "${PANEID[$STUDIO_ABOVE]}"
 ENVK=(PWLOG=$WDIR/pane.log FIT=$FITPATH NLANES=$NLANES)
 pane warden 'WARDEN' "$WARDEN_BODY" -v -l 6 -t "${PANEID[qa-studio]}"
 set_title "${PANEID[builder-b]}" 'BUILDER·B'
+(( M5 )) && { set_title "${PANEID[builder-c]}" 'BUILDER·C'; set_title "${PANEID[builder-d]}" 'BUILDER·D'; }
 set_title "${PANEID[qa-mini]}" 'QA·MINI'
 (( MINI2 )) && set_title "${PANEID[qa-mini2]}" 'QA·MINI·2'
 (( GPU3090 )) && set_title "${PANEID[qa-gpu3090]}" 'QA·GPU·3090'
