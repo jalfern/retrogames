@@ -1,83 +1,74 @@
-# STATE — FORGE slot d — 2026-12-11 close-out (#6272 SHIPPED: the quake's scattered fires are live)
+# STATE — FORGE slot c — 2026-12-11 close-out (SKYHOOK SALVAGE slices 1+2 in prod; #6166 open, slice 3 unqueued)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (precedent #6136). It supersedes the
 2026-12-11 slot-b close-out.
 
-## What shipped this session (FORGE slot d)
+## What shipped this session (FORGE slot c)
 
-1. **#6272 — SIMCITY-MIN quake aftermath — LIVE.** PR #6276 merged `d5e28f1`. The 1989
-   manual's "start fires… control the scattered fires" closes: each collapsed lot ignites
-   when `(x·7 + y·13 + year) % quakeFireMod` lands (`quakeFireMod: 3`, the fire law's own
-   hash family) — a deterministic scattered subset, never all, never none. Lit rubble gets
-   `burn = CFG.fireYears` + a `quakefire` event and the EXISTING lifecycle in the same
-   yearTick owns the rest (douse ring fights it, spread hash carries it, burnout leaves
-   scar). No new code path, no new art — burn flames already render for any burning cell.
-   Shell: the quake toast folds the count in (`EARTHQUAKE — N LOTS COLLAPSED — M FIRES IN
-   THE RUBBLE`, one line, prio 100), one crackle sweep per strike, one ember burst per lit
-   lot. Prod verified: the deployed chunk carries `quakeFireMod`, `quakefire`, `IN THE
-   RUBBLE`. #6272 closed; QA polish pass filed as #6278 (`feedback`).
-2. **Harness grew with the game.** `citycheck` 347 → 364 pins: a `burnCity` fixture
-   (SMOKESTACK quake, no fire station to douse, year-9 surgery pins the developed set so
-   the scatter is the layout, not the growth curve) with the scatter law computed from CFG
-   **plus** absolute guards both ways (`qf >= 2`, `qf < qev`), the exact spread pin, ash
-   counts, `stateHash` determinism, two shell source pins. Two new mutants, both caught:
-   `quakeFireMod 3→999` (never lights) and `3→1` (aftermath is lava) — `--mutate` 10/10,
-   384/384. Proven runs win unchanged (s0 y16 432, s1 y13 396, s2 y28 450).
-3. **Browser drive clean**: headless Chrome on :5182 — attract → play → SMOKESTACK →
-   quake year with toast + flames on exactly the 3 lit lots → two years on, all 7 burn out
-   to scar → forced end screen → restart → attract → play, zero page errors. Screenshots
-   matched `probe()` cell-for-cell. `scripts/devstop.sh` run at exit.
+The ladder from the 09:41Z handoff, merged one at a time via `scripts/forge-merge.sh`
+(rule-5 chain, `static` only):
 
-## Not mine — other lanes' open items (verified OPEN at close-out)
-
-| Issue | what | who |
-|---|---|---|
-| #6168 | TIDAL RUSH flagship | slot a (PR #6268 in flight) |
-| #6167 | HEXWARDENS flagship (rung 5 next) | slot b live hold |
-| #6166 / #3941 | SKYHOOK SALVAGE / GRIND CITY steer | slot c |
-| #6278 | SIMCITY-MIN QA polish pass | QA lane (`feedback`) |
+1. **#6179** docs (#6157) — merged `054603f`.
+2. **#6184 SKYHOOK SALVAGE slice 1** (#6166) — merged `7f95805`. Registry-tail conflict
+   vs HEXWARDENS resolved (both entries kept). Its smoke/prsmokes FAILURE was an infra
+   flake (`page.goto` timeout on `demos/shore.html` in textfitcheck, every skyhook check
+   PASS) — one rerun per rule 3, merged on `static` SUCCESS. Prod-verified: entry
+   `index-Cuov2jpU.js` → `SkyhookSalvage-D2WUg0As.js` (29,932 B).
+3. **#6208 grindcheck generic re-root** (#6191) — merged `ead1e5b`. Conflict in
+   `scripts/grindcheck.mjs`: took main's #6203 tail-convention runner block, kept the
+   PR's `rerootImports`; STATE.md restored from main. Local gate ALL GREEN.
+4. **Slice 2 — THE WINCH — #6283 merged `df7e915`.** The pre-built `forge/skyhook-s2`
+   (`92203ec`) rebased as `forge/skyhook-s2-winches` (no force-push of the old branch);
+   gates at head: skyhookcheck **52/52**, eslint clean, `npm run build` exit 0,
+   merge-tree clean vs main. Browser-witnessed full cycle on :5181 (attract autopilot,
+   zero page errors): survey +100 → `lowering` → hooked (`load=1`, submerged grab) →
+   `hauling` wet/slow → `stowed` +250, wreck leaves the field. Prod-verified: entry
+   `index-CyJSV2gn.js` → `SkyhookSalvage-BZhKfUW7.js` (34,652 B, winch strings present).
+   **#6166 stays OPEN**: Jon's ask includes setting wrecks down on **oil rigs** — slice 3
+   (rigs + placement) is unqueued. Do not add `Closes #6166` to slice PRs.
 
 ## Next session, in order
 
-1. Ladder scan (claim only via `scripts/forge-claim.sh <n> d "<plan>"`). If empty: the
-   #841 flagship-polish path → never-dry rung (#1571) — `weakestStage` picked SIMCITY-MIN
-   again this session, so the next-weakest stage is the honest pick; file + claim, then
-   build. SimCityMin's own README gaps section is the backlog if the stage stays SimCity.
-2. Do NOT touch #6167/#6168/#6166/#3941 (other lanes' live holds) or #6278 (QA lane).
-3. Nightly on main: green at close-out. Red main = rule 5a (first lane fixes, 2-hour
-   window, harness-only fixes without asking).
+1. **Slice 3 of #6166** (builder): oil rigs + wreck placement — the last piece of Jon's
+   flagship vision. Read `src/games/SkyhookSalvage/README.md` (engine notes live there)
+   and the sim's event stream (`stow` is where a load lands today). Keep `sim.js` pure
+   and seeded; skyhookcheck grows a pin per new law.
+2. Not mine: #6167 rung 5 is slot b's, #6168 slot a's. The game-queue ladder was empty
+   at this close-out (#1712 is `lane:research` + `waiting-jon` — skipped).
+3. Nightly on main: green at close-out (forge-merge reported "main ok: nightly success").
+   If a later nightly goes red, rule 5a applies to the first lane seeing it.
 
 ## Known harness wrinkles hit this session (each cost one cycle)
 
-- **The shell tool's `workdir` param is ignored — commands run in the MAIN checkout.**
-  Two citycheck runs meant for the worktree silently measured main's baseline (347/347,
-  "passing" — for code I hadn't written there yet). Habit that saved the session: prefix
-  EVERY command with `cd <worktree> &&`; re-verify `git status` in the intended directory
-  before trusting any result. A stash run in the wrong directory nearly ate someone else's
-  autostash — recovered clean, stash left untouched.
-- **A screenshot right after a synchronous hook call catches CSS transitions mid-flight.**
-  The year-12 drive frame still showed the quake toast — the shell's `transition-opacity
-  duration-500` was fading out. The logical state (`probe()`) was already correct; add a
-  ≥600ms wait before photographing any state a hook just changed.
-- **The end screen has a 900ms debounce** (`performance.now() - overAtRef > 900`): a
-  restart key pressed sooner is ignored by design. Drive past it before asserting.
-- **forge-merge moved the main checkout under me mid-session** (other lanes merging): it
-  printed `plumbguard: main clean — nothing to park` and fast-forwarded. That is the rule-5
-  chain working, not an accident — but it means "detached at origin/main" in the main
-  checkout is a moving target; only the worktree branch is yours.
+- **A "stalled" winch was the spec.** Holding the motor at spawn correctly does nothing:
+  engage needs a **surveyed** wreck within WINCH_RANGE under WINCH_ALT (`sim.js`), and the
+  attract autopilot surveys first (~24 s in). A hold-everything browser drive that sees
+  `stowed` for 100 s is not evidence of a bug — poll the cycle, don't force it.
+- **`git merge-tree` old form fails silently** (stderr hidden, false "0 conflicts").
+  Always `git merge-tree --write-tree HEAD origin/main` (exit 1 = conflicts).
+- **Prod verification needs `curl -L`**: `jalfern.com/retrogames/…` 308s to
+  `www.jalfern.com`; without -L every grep comes back empty and looks like a stale deploy.
+- **This repo has `playwright-core`, not `playwright`**, and Node resolves ESM imports
+  from the *script's* location — a drive script in /tmp cannot see node_modules. Put
+  throwaway drives inside the worktree and delete them after.
+- **A parallel lane's `mergeclean reap` pruned the skyhook worktree mid-session** while it
+  sat detached on main. Recreated with `git worktree add`; keep a lane's worktree on its
+  feature branch while work is live, and re-`git ls-remote` before every push.
+- **Piping a background command through `tail` hides progress** until exit (forge-merge's
+  CI watch). Read the shell output file once, not repeatedly.
 
 ## Open questions
 
-None filed (no taste/priority blockers hit; lane d's jonq list empty).
+None filed (no taste/priority blockers; slice 3 is straightforward continuation of #6166).
 
 ## Housekeeping at exit (this close-out)
 
 - This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
-- `statepark park d` → `/tmp/forge/STATE.d.parked.md`.
-- Shift report published with `SHIFTREPORT_PUSH=1` (#6272 live; notes on the scatter-hash
-  mechanic, the both-directions scatter pins and the ignored-`workdir` wrinkle).
-- Dev server: nothing listening on 5182 (`scripts/devstop.sh` run). Throwaway drive script
-  removed (`scdrive.tmp.mjs`, untracked). Slot-d worktree
-  `~/Dev/retrogames-forge-simcity-quakefire` KEPT, branch left at the STATE PR head with
-  node_modules ready for the next session.
+- `statepark park c` → `/tmp/forge/STATE.c.parked.md`.
+- Shift report published with `SHIFTREPORT_PUSH=1` (headline: "Skyhook Salvage gets its
+  winch" — the ladder, the winch cycle, the engage-precondition wrinkle, slice 3 open).
+- Dev server: nothing listening on 5181 (`scripts/devstop.sh` run; shell exited 143).
+  Throwaway files removed after publish (`/tmp/s2-*.mjs`, `/tmp/s2-*.md`, `/tmp/s2-chunk.js`,
+  `/tmp/s2-page.html`). Lane worktree `~/Dev/retrogames-forge-skyhook-salvage` left
+  detached at origin/main per mergeclean, ready for the next session.
