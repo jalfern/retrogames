@@ -150,22 +150,26 @@ const GalagaGame = () => {
             const beat = Math.floor((f % 21) / 7) // 0 wide → 1 half-tuck → 2 tucked
             const reach = beat === 2 ? 3 : 4      // wing span: wide, wide, tucked
             const wy = y - 4 + beat               // beat height: high, mid, low
-            // Wings — tapered plates of deep-gold rim + gold face (probed) + pale
-            // sheen row; the tucked beat pulls the plates short and low instead of
-            // flipping a wide plate, so the swarm actually beats (docs/ART.md bar #1).
+            // Wings — two SEPARATE swept plates, each fully dark-rimmed with a 1px
+            // dark gap to the body, so wing and body never melt into one gold bar
+            // (#6130: the flat-fill version read as bricks at cabinet scale). The
+            // tip column rides 2px low and stays all-rim: a dark wingtip is the
+            // separation. The tuck beat shortens and drops the plates, so the
+            // swarm beats instead of flipping a wide plate (docs/ART.md bars #1-2).
             for (const s of [-1, 1]) {
-                const ox = s < 0 ? x - 3 - reach : x + 2
-                for (let i = 0; i <= reach; i++) {
-                    const taper = i >= reach - 1
-                    const tall = taper ? 3 : 5 - beat
-                    const cy = wy + (taper ? 1 : 0)
-                    const cx = ox + i
-                    ctx.fillStyle = '#8a6a1a'                    // deep-gold rim
+                ctx.fillStyle = '#0d0703'
+                ctx.fillRect(s < 0 ? x - 3 : x + 2, wy - 1, 1, 7) // gap + body-side rim
+                for (let j = 0; j < reach; j++) {
+                    const cx = s < 0 ? x - 4 - j : x + 3 + j
+                    const tip = j === reach - 1
+                    const tall = tip ? 2 : 5 - beat
+                    const cy = wy + (tip ? 2 : 0)
+                    ctx.fillStyle = '#241208'                    // rim all around
                     ctx.fillRect(cx, cy, 1, tall)
-                    ctx.fillStyle = '#ffd23f'                    // gold wing face (galactplay samples this)
-                    ctx.fillRect(cx, cy + 1, 1, tall - 1)
-                    ctx.fillStyle = '#fff3b0'                    // sheen row under the rim
-                    ctx.fillRect(cx, cy + 1, 1, 1)
+                    if (tall > 2) {
+                        ctx.fillStyle = j === 0 ? '#ffe27a' : '#ffd23f' // sheen at the root only
+                        ctx.fillRect(cx, cy + 1, 1, tall - 2)
+                    }
                 }
             }
             // Antennae posts + bright gold tips (2px above the head). The tips are the one
@@ -174,22 +178,32 @@ const GalagaGame = () => {
             ctx.fillRect(x - 2, y - 8, 1, 2); ctx.fillRect(x + 1, y - 8, 1, 2)
             ctx.fillStyle = '#ffd23f'
             ctx.fillRect(x - 2, y - 9, 1, 1); ctx.fillRect(x + 1, y - 9, 1, 1)
-            // Head — dark rim with two glowing eyes
-            ctx.fillStyle = '#1a0e05'
+            // Head — near-black with two glowing gold eyes
+            ctx.fillStyle = '#0d0703'
             ctx.fillRect(x - 2, y - 6, 4, 2)
             ctx.fillStyle = '#ffd23f'
             ctx.fillRect(x - 1, y - 5, 1, 1); ctx.fillRect(x, y - 5, 1, 1)
-            // Thorax — dark rim with a bright orange face inset
-            ctx.fillStyle = '#3a2018'
-            ctx.fillRect(x - 2, y - 4, 4, 2)
+            // Thorax — dark rim one px wider than the neck, orange armor face
+            ctx.fillStyle = '#0d0703'
+            ctx.fillRect(x - 3, y - 4, 6, 2)
             ctx.fillStyle = '#ff8f1f'
-            ctx.fillRect(x - 1, y - 4, 2, 2)
-            // Abdomen — alternating gold bands and dark gaps, then a tail tip
+            ctx.fillRect(x - 2, y - 4, 4, 2)
+            ctx.fillStyle = '#ffd23f'
+            ctx.fillRect(x - 2, y - 4, 2, 1)                     // thorax sheen
+            // Abdomen — alternating orange bands over dark gaps, red danger tail
+            // (same tail language the boss carries), dark tip last.
+            ctx.fillStyle = '#ff8f1f'
+            ctx.fillRect(x - 2, y - 2, 4, 1)
+            ctx.fillStyle = '#0d0703'
+            ctx.fillRect(x - 2, y - 1, 4, 1)
             ctx.fillStyle = '#ffb347'
-            ctx.fillRect(x - 2, y - 2, 4, 1); ctx.fillRect(x - 2, y, 4, 1)
-            ctx.fillStyle = '#241208'
-            ctx.fillRect(x - 2, y - 1, 4, 1); ctx.fillRect(x - 2, y + 1, 4, 1)
+            ctx.fillRect(x - 2, y, 4, 1)
+            ctx.fillStyle = '#0d0703'
+            ctx.fillRect(x - 2, y + 1, 4, 1)
+            ctx.fillStyle = '#ff5d5d'
             ctx.fillRect(x - 1, y + 2, 2, 1)
+            ctx.fillStyle = '#0d0703'
+            ctx.fillRect(x - 1, y + 3, 2, 1)
         }
         // #3384 shared fleet stroke language: the bee's rim→face→sheen plate,
         // reused by boss/flag so one pixel+stroke grammar runs across the swarm
