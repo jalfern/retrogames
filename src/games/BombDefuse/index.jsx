@@ -465,18 +465,43 @@ function drawBombView(g, gs, now, opts = {}) {
         if (flick || gs.armed[0] || gs.armed[1]) { g.shadowColor = WIRE_GLOW[st.color]; g.shadowBlur = 12 }
         g.fillText(E.COLORS[st.color], cx, 188)
         g.shadowBlur = 0
-        // the harness — four curved cables
+        // the harness — four curved cables. ART.md rule 3: cables, not squiggles —
+        // a dark casing gives the body weight, the insulation carries a specular
+        // sheen, crimp terminals wire each end into the plate, and a charge pulse
+        // crawls the insulation so the live wire moves. Pure view; the sim never
+        // hears about it.
         for (let i = 0; i < 4; i++) {
             const wx = 240 + i * 54
             const crossed = gs.armed[0] && gs.armed[1]
-            g.strokeStyle = C.wire[i]
-            g.lineWidth = 5
-            if (WIRE_GLOW[i] && (i === st.color || crossed)) { g.shadowColor = WIRE_GLOW[i]; g.shadowBlur = 10 }
-            g.beginPath()
-            g.moveTo(wx, 212)
-            g.bezierCurveTo(wx - 12, 238, wx + 12, 262, wx, 292)
-            g.stroke()
+            const live = i === st.color || crossed
+            // casing — dark edge under the insulation
+            g.strokeStyle = C.edge; g.lineWidth = 8
+            g.beginPath(); g.moveTo(wx, 212); g.bezierCurveTo(wx - 12, 238, wx + 12, 262, wx, 292); g.stroke()
+            // insulation body, glowing when this is the live wire
+            g.strokeStyle = C.wire[i]; g.lineWidth = 5
+            if (WIRE_GLOW[i] && live) { g.shadowColor = WIRE_GLOW[i]; g.shadowBlur = 10 }
+            g.beginPath(); g.moveTo(wx, 212); g.bezierCurveTo(wx - 12, 238, wx + 12, 262, wx, 292); g.stroke()
             g.shadowBlur = 0
+            // specular sheen riding the insulation, offset up-left
+            g.strokeStyle = 'rgba(255,255,255,0.34)'; g.lineWidth = 1.5
+            g.beginPath(); g.moveTo(wx - 1.6, 215)
+            g.bezierCurveTo(wx - 13.2, 239, wx + 10.6, 262, wx - 1.6, 289)
+            g.stroke()
+            // charge pulse crawling the cable — the hero object is never static
+            const t = (now / 1100 + i * 0.27) % 1
+            const mt = 1 - t
+            const px = mt * mt * mt * wx + 3 * mt * mt * t * (wx - 12) + 3 * mt * t * t * (wx + 12) + t * t * t * wx
+            const py = mt * mt * mt * 212 + 3 * mt * mt * t * 238 + 3 * mt * t * t * 262 + t * t * t * 292
+            g.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.45)'
+            if (live) { g.shadowColor = WIRE_GLOW[i]; g.shadowBlur = 6 }
+            g.beginPath(); g.arc(px, py, live ? 2.2 : 1.4, 0, 7); g.fill()
+            g.shadowBlur = 0
+            // crimp terminals — wired into the plate, not floating on it
+            for (const ty of [212, 292]) {
+                g.fillStyle = C.steelLo; g.fillRect(wx - 5, ty - 3, 10, 6)
+                g.fillStyle = C.steelHi; g.fillRect(wx - 5, ty - 3, 10, 2)
+                g.fillStyle = C.edge; g.fillRect(wx - 3, ty - 1, 6, 1)
+            }
         }
         g.lineWidth = 1
         // #1831: the arm's target wire — a chevron ON the cable (P1 marks the
