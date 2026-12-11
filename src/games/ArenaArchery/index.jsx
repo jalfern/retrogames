@@ -45,6 +45,13 @@ const CW = CFG.cell
 const A0 = buildArena(0)
 const PXW = A0.W * CW
 const PXH = A0.H * CW
+// #6177 the four wall sconces: side-border inner faces, rows 3 and 9. Shared
+// by paintBg (bracket + stone pool) and paint (the flickering flame), so the
+// fire always sits in its own bracket.
+const TORCH_PTS = [
+    [CW - 1, 3 * CW + 12], [CW - 1, 9 * CW + 12],
+    [PXW - CW + 1, 3 * CW + 12], [PXW - CW + 1, 9 * CW + 12],
+]
 
 const P1_KEYS = { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', f: 'Space' }
 const P2_KEYS = { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', f: 'KeyF' }
@@ -264,18 +271,57 @@ const ArenaArcheryGame = () => {
             bgx.fillStyle = '#111731'
             bgx.beginPath(); bgx.arc(mx + 3.4, my - 2, 6.2, 0, Math.PI * 2); bgx.fill()
 
-            // distant battlements along the horizon — faint, crenellated ridge
+            // #6177 art pass — the horizon was a murk: one ridge at
+            // rgba(24,28,50) against a #251e3a sky read as nothing, so the
+            // depth layer the frame was supposed to carry never landed. Now
+            // two legible layers with silhouette logic (light from above, the
+            // same as the stone bevels): a FAR ridge lifted a step above the
+            // sky with a moonlit rim on every crenel, and a NEAR ridge darker,
+            // taller and in front, with a hashed lit window or two for life.
             const horizon = PXH * 0.86
-            bgx.fillStyle = 'rgba(24, 28, 50, 0.94)'
+            bgx.fillStyle = '#2b3152'
             let cx = 4, ti = 0
             while (cx < PXW - 10) {
                 const tw = 12 + hash2(ti, 7) * 18
                 const th = 8 + hash2(ti, 9) * 16
                 bgx.fillRect(cx, horizon - th, tw, th)
+                bgx.fillStyle = '#454f78'
+                for (let tx = cx; tx < cx + tw; tx += 6) bgx.fillRect(tx, horizon - th - 1, 3, 1)
                 for (let tx = cx + 2; tx < cx + tw - 4; tx += 6) bgx.fillRect(tx, horizon - th - 3, 3, 3)
+                bgx.fillStyle = '#2b3152'
                 cx += tw + 8 + hash2(ti, 13) * 16
                 ti++
             }
+            bgx.fillStyle = '#161b32'
+            cx = 0, ti = 100
+            while (cx < PXW) {
+                const tw = 16 + hash2(ti, 7) * 22
+                const th = 14 + hash2(ti, 9) * 18
+                bgx.fillRect(cx, horizon - th + 5, tw, th)
+                for (let tx = cx + 3; tx < cx + tw - 5; tx += 7) bgx.fillRect(tx, horizon - th + 2, 4, 3)
+                if (hash2(ti, 29) > 0.55) {
+                    bgx.fillStyle = 'rgba(255, 190, 110, 0.55)'
+                    bgx.fillRect(cx + 3 + ((hash2(ti, 31) * (tw - 8)) | 0),
+                        horizon - th + 9 + ((hash2(ti, 33) * (th - 12)) | 0), 2, 2)
+                    bgx.fillStyle = '#161b32'
+                }
+                cx += tw + 4 + hash2(ti, 13) * 10
+                ti++
+            }
+
+            // #6177 mist: three soft bands between ridge and floor so the mid
+            // field is air with depth, not one smooth ramp (ART.md bar 3).
+            const mist = (y0, y1, col, a) => {
+                const mg = bgx.createLinearGradient(0, y0, 0, y1)
+                mg.addColorStop(0, 'rgba(' + col + ', 0)')
+                mg.addColorStop(0.5, 'rgba(' + col + ', ' + a + ')')
+                mg.addColorStop(1, 'rgba(' + col + ', 0)')
+                bgx.fillStyle = mg
+                bgx.fillRect(0, y0, PXW, y1 - y0)
+            }
+            mist(PXH * 0.40, PXH * 0.56, '96, 116, 168', 0.07)
+            mist(PXH * 0.58, PXH * 0.74, '120, 104, 158', 0.09)
+            mist(PXH * 0.72, PXH * 0.88, '168, 120, 120', 0.08)
 
             // #4362 stone that reads at a glance: runs of solid cells merge
             // into one masonry mass — bevels and shadows are painted ONLY at
@@ -347,6 +393,43 @@ const ArenaArcheryGame = () => {
                     }
                 }
             }
+
+            // #6177 decor — the arena is a PLACE now, not a void with slabs.
+            // Two house banners hang from the roof course (desaturated to the
+            // night palette; the bg layer sits behind everything that plays),
+            // and four sconces bracket the side walls with a warm pool on the
+            // stone. The flames themselves flicker in paint(), off the SIM tick.
+            const banner = (bx, by, cloth, dark) => {
+                bgx.fillStyle = '#23283c'
+                bgx.fillRect(bx - 2, by, 18, 2)
+                bgx.fillStyle = cloth
+                bgx.beginPath()
+                bgx.moveTo(bx, by + 2)
+                bgx.lineTo(bx + 14, by + 2)
+                bgx.lineTo(bx + 14, by + 28)
+                bgx.lineTo(bx + 7, by + 21)
+                bgx.lineTo(bx, by + 28)
+                bgx.closePath()
+                bgx.fill()
+                bgx.fillStyle = dark
+                bgx.fillRect(bx + 10, by + 2, 4, 24)
+                bgx.fillStyle = 'rgba(255, 236, 200, 0.10)'
+                bgx.fillRect(bx, by + 2, 14, 1)
+            }
+            banner(6 * CW + 5, CW, '#7e3540', '#5a2730')
+            banner(13 * CW + 5, CW, '#2f6b7a', '#22505c')
+            const sconce = (sx, sy) => {
+                const pg = bgx.createRadialGradient(sx, sy, 2, sx, sy, 34)
+                pg.addColorStop(0, 'rgba(255, 170, 80, 0.16)')
+                pg.addColorStop(1, 'rgba(255, 170, 80, 0)')
+                bgx.fillStyle = pg
+                bgx.fillRect(sx - 34, sy - 34, 68, 68)
+                bgx.fillStyle = '#23283c'
+                bgx.fillRect(sx - 2, sy + 2, 5, 6)
+                bgx.fillStyle = '#3a3f58'
+                bgx.fillRect(sx - 3, sy - 1, 7, 3)
+            }
+            for (const [sx, sy] of TORCH_PTS) sconce(sx, sy)
 
             // warm floor glow — light pools on the lowest air row
             const fg = bgx.createLinearGradient(0, PXH - 80, 0, PXH - 24)
@@ -494,6 +577,28 @@ const ArenaArcheryGame = () => {
             const fl = shake > 0 ? SHAKE_PAT[(SHAKE_PAT.length - shake) % SHAKE_PAT.length] : null
             if (fl) ctx.setTransform(1, 0, 0, 1, fl[0], fl[1])
             ctx.drawImage(bg, 0, 0)
+            // #6177 torch flames: the sconce brackets are stone-side, the fire is
+            // alive — a wobble pixel and a breathing glow, both hashed off the SIM
+            // tick (never wall-clock), so pause freezes the flame with the stone,
+            // the same law the burning cover follows.
+            for (let i = 0; i < 4; i++) {
+                const [tx, ty] = TORCH_PTS[i]
+                const fl = hash2(i * 31 + 5, g.tick >> 2)
+                const fl2 = hash2(i * 57 + 11, (g.tick >> 2) + 1)
+                const gg = ctx.createRadialGradient(tx, ty - 2, 2, tx, ty - 2, 30)
+                gg.addColorStop(0, 'rgba(255, 170, 80, ' + (0.10 + fl * 0.05).toFixed(3) + ')')
+                gg.addColorStop(1, 'rgba(255, 170, 80, 0)')
+                ctx.fillStyle = gg
+                ctx.fillRect(tx - 30, ty - 32, 60, 60)
+                const h = 4 + Math.floor(fl * 3)
+                const wx = Math.floor(fl2 * 3) - 1
+                ctx.fillStyle = '#ff5d2e'
+                ctx.fillRect(tx - 1 + wx, ty - h - 2, 2, 3)
+                ctx.fillStyle = '#ff9a4a'
+                ctx.fillRect(tx - 2, ty - h, 4, h)
+                ctx.fillStyle = '#ffd23e'
+                ctx.fillRect(tx - 1, ty - 3, 2, 4)
+            }
             // #2314 landing dust: a ring that widens and thins at the feet.
             // #2385 ash: a smaller, sootier puff for a rotting shaft.
             if (play) {

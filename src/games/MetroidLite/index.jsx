@@ -105,6 +105,32 @@ function depthPatterns(ctx) {
     return depthPat
 }
 
+// Cave depth haze (#6150 art pass): the void read as a flat dark fill — an
+// 8x8 luma-stddev probe found 78-80% statistically flat blocks across its
+// band while the rock mass below carried 0-13%. The #4269 lit mid-band sat
+// at 0.62 of VIEW_H (row 169), BELOW the floor line in every camera view, so
+// the visible air never saw the lift. The haze is ordered-dither depth fog
+// (Bayer 4x4, the same two-colour language as the rock variants and the
+// depth dither) ramping in from row 88: the relic-hall sky band the
+// metroidplay cheat probes pin dark (<25 lum, rows 30-84) stays untouched,
+// and stars draw OVER the haze so their predicted pixels stay crisp.
+let hazePat = null, hazePatCtx = null
+function hazePattern(ctx) {
+    if (hazePat && hazePatCtx === ctx) return hazePat
+    const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    const cv = document.createElement('canvas')
+    cv.width = 8; cv.height = 8
+    const c2 = cv.getContext('2d')
+    // two-tone dither: dark cave air vs a lifted depth tone at ~50% coverage
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        c2.fillStyle = BAYER[x & 3][y & 3] < 8 ? '#13203a' : '#25395c'
+        c2.fillRect(x, y, 1, 1)
+    }
+    hazePat = ctx.createPattern(cv, 'repeat')
+    hazePatCtx = ctx
+    return hazePat
+}
+
 let proven = null
 const provenScript = () => {
     if (!proven) {
@@ -253,11 +279,25 @@ const MetroidGame = () => {
             // and fades dark at ceiling and floor. Ceiling stays dark on purpose:
             // metroidplay probes the hall sky band (screen rows 30-84) and demands
             // any star-less pixel there stay dark (<25 lum) — the lift lives below.
+            // #6150: the lit stop moves 0.62 -> 0.50 (row 136) so the lift
+            // lands INSIDE the air band the camera actually keeps; rows 0-89
+            // keep the old dark ramp verbatim (the probe band, <25 lum).
             const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H)
             sky.addColorStop(0, '#070b13'); sky.addColorStop(0.33, '#0b1322')
-            sky.addColorStop(0.62, '#1b2c47'); sky.addColorStop(1, '#0b1424')
+            sky.addColorStop(0.5, '#1b2c47'); sky.addColorStop(0.78, '#12203a')
+            sky.addColorStop(1, '#0b1424')
             ctx.fillStyle = sky
             ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+            // #6150: depth haze — dithered fog below the probe-pinned band,
+            // ramping in toward the floor line, with a slow cave breath.
+            const haze = hazePattern(ctx)
+            const breathe = 0.92 + 0.08 * Math.sin(gs.tick / 80)
+            for (let y = 88; y < VIEW_H; y += 8) {
+                ctx.globalAlpha = Math.min(0.62, ((y - 88) / 56) * 0.62) * breathe
+                ctx.fillStyle = haze
+                ctx.fillRect(0, y, VIEW_W, 8)
+            }
+            ctx.globalAlpha = 1
             // parallax stars: layer k MUST scroll at exactly LAYERS[k].f —
             // metroidplay samples the predicted pixel and fails the paint if
             // a layer moves at the camera's rate instead.

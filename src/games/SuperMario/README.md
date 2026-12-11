@@ -217,7 +217,7 @@ check below must target the dev server, never a production build:
 ```
 start() getState() openMenu() choose(i) autoplay() evolve() evoTrain(gens)
 evoProbe(weights?) evoBest() evoReset() evoState() teleport(col[, standRow])
-setPower('small'|'big'|'fire') throwFire() powerUp()
+setPower('small'|'big'|'fire') setCoins(n) throwFire() powerUp()
 startFlag() clearLevel() gotoLevel(i) enterBonus() enterUnder() warpUp()
 isDetour() plants() enemies() powerups() musicState() musicPeak()
 ```
@@ -319,6 +319,40 @@ Function names don't survive the prod build. Verify a deploy by grepping the ser
 a unique *string literal* you added (e.g. a color `#e0a000` for the gold warp pipe), not a
 symbol name.
 
+## 1-UP lives system (#6134)
+
+Three paths to a life, all funneling through `extraLife()` — jingle always, `lives++` only
+below 9 (the original's cap):
+
+- **Hidden 1-UP blocks** — tile id 7 (`HIDDEN`), invisible (`drawTile` falls through) and
+  **non-solid** (not in `SOLID_SET`). The one system that sees it is `collideY`'s
+  rising-head scan, via `hiddenAt()`: jumping up from below gives the same push-down and
+  bump as a solid, and `bumpBlock` turns it into `USED` and spawns a green 1-up mushroom.
+  Big Mario cannot break it (it is not a BRICK). Collecting the mushroom calls
+  `extraLife()`; emergence keeps the standard power-up sweep and the jingle plays on
+  collection (SMB1-faithful). No score popup.
+- **100 coins** — the free-coin loop and the ?-block coin bump both call `extraLife()` on
+  `coins % 100 === 0`. Before #6134 the ?-block path had no check at all and the loop's
+  was silent; now both are audible and identical.
+
+The jingle is a rising arpeggio (523/659/784/1047/1319 Hz, 55 ms spacing, last note
+0.14 s, square) — deliberately distinct from the coin chirp (988→1319) so an audible
+1-UP never masquerades as a coin.
+
+**Placement** is this build's composition, not the original's map: 1-1 col 63, 1-3 col
+143, 1-4 col 6, all row 9. Each sits in a corridor where no trigger — goomba hop,
+?-block bump, pipe hop, pit takeoff — makes a player *or the certified autopilot* jump
+within ~8 columns of the nearest enemy ahead of its wake point (enemies walk 36 px/s
+through the ~2 s bump→chase→collect window; enemies behind walk away; frozen
+offscreen-right enemies are safe). The blocks therefore stay secrets in normal play and
+the `autopilotcheck` lines stay byte-identical.
+
+**mariocheck** pins all of it: fall-through (teleport onto row 9 → drops to the ground,
+tile intact — proves non-solid), walk-through (hold Right across the column — proves not
+a wall), bump+collect (jump → `cell` 7→5, `powerups()` shows `oneup`, chase → lives
+3→4) on each of the three levels, plus the 100-coin ?-block pin (`setCoins(99)` + bump
+1-1 col 78 → lives 4).
+
 ## Known gaps / next steps
 
 - **Evolve never finishes 1-1** (champion replay col 88–111 vs flagpole 174, clean numbers
@@ -365,7 +399,8 @@ symbol name.
   route is deterministic at any `?seed=` (measured identical traces across three seeds).
   Remaining: 1-4's col-31 firebar kills the autopilot at col 33 (measured, fresh-entry runs
   too) — a phase/timing gate is the next lever toward whole-game certification.
-- **No 1-up mushroom** (`coins % 100 === 0` silently adds a life; no 1-up block exists).
+- **No Starman** (invincibility). The 1-UP system shipped in #6134 — hidden blocks, green
+  mushroom, jingle, audible 100-coin rule; see *1-UP lives system* above.
 - **No moving or half-solid platforms.**
 - **No Bowser, no axe, no bridge** in 1-4. It ends on a flagpole like every other level;
   the castle finale of the original is the last big piece of 1-4 still missing.

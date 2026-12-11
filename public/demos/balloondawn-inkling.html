@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>BALLOON DAWN — hot-air balloons rising out of a valley</title>
+<meta name="description" content="Hot-air balloons rising slowly out of a valley at sunrise — burners flaring, morning mist, flat broadside-print look." />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #211426; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; }
+  .caption {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 6; pointer-events: none; color: #f8ecd8; text-shadow: 0 1px 3px rgba(20,8,24,.6);
+    user-select: none;
+  }
+  .caption .name { font-size: 10px; font-weight: 800; letter-spacing: .32em; }
+  .caption .sub { font-size: 8px; letter-spacing: .2em; opacity: .78; margin-top: 3px; }
+  .caption .hint { font-size: 8px; letter-spacing: .14em; opacity: .85; margin-top: 7px;
+    transition: opacity 1.2s ease; }
+  .caption.faded .hint { opacity: 0; }
+  .mutechip {
+    position: fixed; top: max(11px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+    z-index: 7; pointer-events: auto; cursor: pointer; user-select: none;
+    font-size: 9px; letter-spacing: .16em; font-weight: 700; color: #f8ecd8;
+    background: rgba(24,14,28,.42); border: 1px solid rgba(248,236,216,.34);
+    border-radius: 20px; padding: 5px 11px; text-shadow: 0 1px 2px rgba(18,10,20,.6);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .mutechip.off { opacity: .55; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="mutechip" id="mutechip">SOUND ON</div>
+<div class="caption" id="hud">
+  <div class="name">BALLOON DAWN</div>
+  <div class="sub">BALLOONS RISING · VALLEY AT SUNRISE</div>
+  <div class="hint" id="hint">TAP = BURNER FLARE · HOLD = SUSTAIN · M TO MUTE</div>
+</div>
+<script>
+(function () {
+  'use strict'
+
+  // ───────────────────────── utilities ─────────────────────────
+  const TAU = Math.PI * 2
+  function mulberry(seed) {
+    let a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+  const lerp = (a, b, t) => a + (b - a) * t
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v
+  const smooth = (t) => t * t * (3 - 2 * t)
+  const wrap01 = (v, period) => ((v % period) + period) % period
+
+  if (!CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2)
+      this.moveTo(x + r, y)
+      this.arcTo(x + w, y, x + w, y + h, r)
+      this.arcTo(x + w, y + h, x, y + h, r)
+      this.arcTo(x, y + h, x, y, r)
+      this.arcTo(x, y, x + w, y, r)
+      this.closePath()
+      return this
+    }
+  }
+
+  // ───────────────────────── palette / config ─────────────────────────
+  const PAL = {
+    skyTop:   [26, 24, 58],
+    skyMid:   [114, 82, 118],
+    skyRose:  [228, 132, 92],
+    skyGold:  [255, 216, 128],
+    sunCore:  [255, 246, 218],
+    ridgeFar: [150, 96, 104],
+    ridgeMid: [104, 64, 76],
+    hillNear: [44, 34, 52],
+    floorDark:[42, 33, 52],
+    mist:     [248, 227, 216],
+  }
+  // Layered silhouette ridges: horizon highlands, then a mid ridge. The
+  // foreground is two hill humps (left + right) at the bottom of the frame,
+  // framing the valley opening with the river and morning mist in the notch.
+  const RIDGES = [
+    { y: 0.615, amp: 0.036, freq: 1.6, phase: 0.4, seed: 3,  color: 'ridgeFar', haze: 0.42, alpha: 0.62 },
+    { y: 0.665, amp: 0.045, freq: 2.7, phase: 2.3, seed: 9,  color: 'ridgeMid', haze: 0.22, alpha: 0.84 },
+  ]
+  const HERO_INDEX = 0
+  const MIST_BANDS = 5
+
+  // ───────────────────────── canvas ─────────────────────────
+  const canvas = document.getElementById('scene')
+  const ctx = canvas.getContext('2d')
+  let W = 0, H = 0, DPR = 1, UNIT = 1
+
+  // ───────────────────────── state ─────────────────────────
+  const rng = mulberry(20261210)
+  const state = {
+    frames: 0, t: 0, running: true,
+    sunRise: 0.0,
+    balloons: [], mist: [], birds: [], clouds: [],
+    grainTile: null,
+    muted: false,
+  }
+
+  function seedScene() {
+    state.balloons = []
+    // hero balloon — central-left, rising out of the valley
+    state.balloons[HERO_INDEX] = {
+      isHero: true,
+      x: 0.335, yFrac: 0.375, vy: 0.36, mass: 1.0, scale: 0.62,
+      palette: ['#d84e38', '#f5e6c6', '#2f7d5a', '#f4b942', '#d84e38'],
+      gradient: null, seed: 41, sway: 0.85, swayAmp: 0.011,
+      flare: 0, burnOn: false, flareTimer: 2.1, swayPhase: 0,
+      kickV: 0,
+    }
+    // distant balloons (higher + smaller = farther away)
+    const bg = [
+      { x: 0.100, yFrac: 0.230, vy: 0.20, scale: 0.38, depth: 0.42,
+        palette: ['#5a8dbf', '#f1ead6', '#c96a4e'], seed: 12, sway: 1.30, swayAmp: 0.009 },
+      { x: 0.840, yFrac: 0.290, vy: 0.24, scale: 0.46, depth: 0.60,
+        palette: ['#e2b23c', '#3f6d78', '#f1ead6'], seed: 23, sway: 0.72, swayAmp: 0.011 },
+      { x: 0.640, yFrac: 0.465, vy: 0.19, scale: 0.30, depth: 0.28,
+        palette: ['#c96a4e', '#ede0c8', '#4e6d5e'], seed: 31, sway: 0.95, swayAmp: 0.008 },
+    ]
+    for (const b of bg) {
+      state.balloons.push({ ...b, isHero: false, flare: 0, burnOn: false, flareTimer: 1.6 + rng() * 3.4, swayPhase: rng() * TAU, kickV: 0 })
+    }
+    // morning mist bands drifting across the valley opening
+    state.mist = []
+    for (let i = 0; i < MIST_BANDS; i++) {
+      state.mist.push({
+        yFrac: 0.700 + i * 0.0135 + rng() * 0.006,
+        seedPos: rng(), w: 0.60 + rng() * 0.45,
+        speed: 0.018 + rng() * 0.026,
+        alpha: 0.30 + rng() * 0.18, drift: rng() * TAU, phase: rng() * TAU,
+      })
+    }
+    // clouds: thin drifting bands high in the sky
+    state.clouds = []
+    for (let i = 0; i < 4; i++) {
+      state.clouds.push({
+        x: -0.45 + rng() * 1.65, yFrac: 0.085 + rng() * 0.230, w: 0.26 + rng() * 0.40,
+        h: 0.013 + rng() * 0.012, speed: 0.0045 + rng() * 0.0065,
+        alpha: 0.20 + rng() * 0.26, warm: rng() < 0.55, seed: rng() * 100,
+      })
+    }
+    // sparse bird flock — mostly off-screen, crossing occasionally
+    state.birds = []
+    for (let i = 0; i < 6; i++) {
+      state.birds.push({
+        x: -0.40 - rng() * 0.55, yFrac: 0.150 + rng() * 0.255,
+        vx: 0.046 + rng() * 0.028, flap: rng() * TAU, waiting: 3 + rng() * 10,
+        span: 0.020 + rng() * 0.009,
+      })
+    }
+  }
+
+  function buildGrainTile() {
+    const s = 128
+    const tile = document.createElement('canvas')
+    tile.width = s; tile.height = s
+    const g = tile.getContext('2d')
+    const img = g.createImageData(s, s)
+    const r = mulberry(99)
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = (r() * 255) | 0
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v
+      img.data[i + 3] = 20
+    }
+    g.putImageData(img, 0, 0)
+    state.grainTile = tile
+  }
+
+  // ───────────────────────── audio ─────────────────────────
+  const audio = { ctx: null, master: null, noiseBuf: null, ready: false }
+  function initAudio() {
+    if (audio.ready) return
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext
+      if (!AC) return
+      const c = new AC()
+      audio.ctx = c
+      audio.master = c.createGain()
+      audio.master.gain.value = state.muted ? 0 : 0.6
+      audio.master.connect(c.destination)
+      // wind: filtered white noise with a slow LFO on the bandpass cutoff
+      const len = c.sampleRate * 2
+      const buf = c.createBuffer(1, len, c.sampleRate)
+      const d = buf.getChannelData(0)
+      let last = 0
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.025 * w) / 1.025; d[i] = last * 8 }
+      audio.noiseBuf = buf
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.9
+      const windGain = c.createGain(); windGain.gain.value = 0.055
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.11
+      const lfoGain = c.createGain(); lfoGain.gain.value = 165
+      lfo.connect(lfoGain); lfoGain.connect(bp.frequency); lfo.start()
+      src.connect(bp); bp.connect(windGain); windGain.connect(audio.master)
+      src.start()
+      // warm drone: two detuned sines, quiet
+      const dg = c.createGain(); dg.gain.value = 0.020
+      const osc = c.createOscillator(); osc.type = 'sine'; osc.frequency.value = 98
+      const osc2 = c.createOscillator(); osc2.type = 'sine'; osc2.frequency.value = 147
+      osc.connect(dg); osc2.connect(dg); dg.connect(audio.master)
+      osc.start(); osc2.start()
+      audio.ready = true
+    } catch (e) { /* no audio — stay silent */ }
+  }
+  function playBurner() {
+    if (!audio.ready || state.muted) return
+    const c = audio.ctx, t = c.currentTime
+    const src = c.createBufferSource(); src.buffer = audio.noiseBuf
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8
+    bp.frequency.setValueAtTime(1350, t)
+    bp.frequency.exponentialRampToValueAtTime(380, t + 0.52)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.26, t + 0.045)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.58)
+    src.connect(bp); bp.connect(g); g.connect(audio.master)
+    src.start(t); src.stop(t + 0.66)
+    // low thump
+    const osc = c.createOscillator(); osc.type = 'sine'
+    osc.frequency.setValueAtTime(72, t)
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.4)
+    const og = c.createGain()
+    og.gain.setValueAtTime(0.0001, t)
+    og.gain.exponentialRampToValueAtTime(0.15, t + 0.05)
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.44)
+    osc.connect(og); og.connect(audio.master)
+    osc.start(t); osc.stop(t + 0.5)
+  }
+  function setMuted(v) {
+    state.muted = !!v
+    if (audio.master) audio.master.gain.setTargetAtTime(state.muted ? 0 : 0.6, audio.ctx.currentTime, 0.08)
+    const chip = document.getElementById('mutechip')
+    chip.textContent = state.muted ? 'SOUND OFF' : 'SOUND ON'
+    chip.classList.toggle('off', state.muted)
+  }
+
+  // ───────────────────────── input ─────────────────────────
+  function heroBalloon() { return state.balloons[HERO_INDEX] }
+  function fireHero() {
+    const b = heroBalloon()
+    b.flare = Math.max(b.flare, 0.85)
+    b.flareTimer = 1.0 + Math.random() * 1.6
+    b.kickV = Math.min(1.8, b.kickV + 1.5)
+    playBurner()
+  }
+  function holdBurner(on) {
+    const b = heroBalloon()
+    b.burnOn = !!on
+    if (on) b.flare = Math.max(b.flare, 0.62)
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault()
+    initAudio()
+    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+    fireHero()
+    holdBurner(true)
+    try { canvas.setPointerCapture(e.pointerId) } catch (err) {}
+  })
+  window.addEventListener('pointerup', () => holdBurner(false))
+  window.addEventListener('pointercancel', () => holdBurner(false))
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM') { initAudio(); setMuted(!state.muted); return }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault()
+      initAudio()
+      if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume()
+      fireHero(); holdBurner(true)
+    }
+  })
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') holdBurner(false)
+  })
+  document.getElementById('mutechip').addEventListener('click', (e) => {
+    e.stopPropagation(); initAudio(); setMuted(!state.muted)
+  })
+
+  // ───────────────────────── layout ─────────────────────────
+  function layout() {
+    DPR = Math.min(2, window.devicePixelRatio || 1)
+    W = Math.round(window.innerWidth)
+    H = Math.round(window.innerHeight)
+    UNIT = Math.min(W, H)
+    canvas.width = Math.round(W * DPR)
+    canvas.height = Math.round(H * DPR)
+    canvas.style.width = W + 'px'
+    canvas.style.height = H + 'px'
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+  }
+  window.addEventListener('resize', layout)
+
+  // ───────────────────────── drawing ─────────────────────────
+  function ridgeCurve(r, t) {
+    const pts = []
+    const n = 72
+    for (let i = 0; i <= n; i++) {
+      const fx = i / n
+      const y = r.y
+        + Math.sin(fx * TAU * r.freq + r.phase) * r.amp
+        + Math.sin(fx * TAU * r.freq * 2.3 + r.phase * 1.7) * r.amp * 0.42
+        + Math.sin(fx * TAU * 0.8 + r.phase * 0.6 + t * 0.085) * r.amp * 0.18
+      pts.push([fx * W, y * H])
+    }
+    return pts
+  }
+  function drawRidge(r, t) {
+    const pts = ridgeCurve(r, t)
+    const c = PAL[r.color]
+    ctx.beginPath()
+    ctx.moveTo(-4, H + 4)
+    ctx.lineTo(-4, pts[0][1])
+    for (const p of pts) ctx.lineTo(p[0], p[1])
+    ctx.lineTo(W + 4, pts[pts.length - 1][1])
+    ctx.lineTo(W + 4, H + 4)
+    ctx.closePath()
+    ctx.globalAlpha = r.alpha
+    ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
+  function drawSky(t) {
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.80)
+    g.addColorStop(0.00, 'rgb(' + PAL.skyTop.join(',') + ')')
+    g.addColorStop(0.36, 'rgb(' + PAL.skyMid.join(',') + ')')
+    g.addColorStop(0.60, 'rgb(' + PAL.skyRose.join(',') + ')')
+    g.addColorStop(0.82, 'rgb(' + PAL.skyGold.join(',') + ')')
+    g.addColorStop(1.00, 'rgb(' + PAL.skyGold.join(',') + ')')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    // faint upper stars fade in early — the sky is dusk-warm at the horizon
+    ctx.save()
+    for (let i = 0; i < 18; i++) {
+      const sx = hash(i * 17.7) * W
+      const sy = hash(i * 23.3) * H * 0.30
+      const tw = 0.30 + 0.70 * Math.abs(Math.sin(t * (0.7 + hash(i * 7.1) * 0.8) + i))
+      const alpha = 0.35 * tw * (1 - state.sunRise * 0.6)
+      ctx.fillStyle = 'rgba(255,244,224,' + alpha + ')'
+      ctx.fillRect(sx, sy, 1.6, 1.6)
+    }
+    ctx.restore()
+    // sun: rises slowly out of the valley over the long scene
+    const rise = 0.058 * smooth(state.sunRise)
+    const sunY = (0.578 - rise) * H
+    const sunX = W * 0.545
+    const sunR = UNIT * 0.105
+    const glow = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 4.4)
+    glow.addColorStop(0, 'rgba(255,238,172,0.88)')
+    glow.addColorStop(0.35, 'rgba(255,216,142,0.42)')
+    glow.addColorStop(1, 'rgba(255,204,128,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, W, H)
+    const sg = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR)
+    sg.addColorStop(0, 'rgb(255,252,235)')
+    sg.addColorStop(0.72, 'rgb(255,238,180)')
+    sg.addColorStop(1, 'rgb(255,206,118)')
+    ctx.fillStyle = sg
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, TAU); ctx.fill()
+    // woodblock half-sun stripes (style, subtle)
+    ctx.save()
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, TAU); ctx.clip()
+    ctx.globalAlpha = 0.14
+    ctx.fillStyle = 'rgb(255,158,78)'
+    for (let i = 0; i < 4; i++) {
+      const yy = sunY - sunR + (i + 1) * (sunR * 2 / 4.8)
+      ctx.fillRect(sunX - sunR, yy, sunR * 2, Math.max(2, sunR * 0.085))
+    }
+    ctx.restore()
+  }
+  function drawClouds(t) {
+    for (const cl of state.clouds) {
+      const cx = (wrap01(cl.x + t * cl.speed, 1.9) - 0.45) * W
+      const cy = cl.yFrac * H
+      const cw = cl.w * W
+      const ch = cl.h * H
+      const warm = cl.warm
+      const lr = warm ? '255,226,188' : '236,214,206'
+      ctx.save()
+      ctx.globalAlpha = cl.alpha
+      ctx.fillStyle = 'rgba(' + lr + ',0.88)'
+      const lobes = 4
+      for (let i = 0; i < lobes; i++) {
+        const fx = (i / (lobes - 1)) - 0.5
+        const bx = cx + fx * cw
+        const by = cy + Math.sin(hash(cl.seed + i * 7.3) * TAU) * ch * 0.36
+        const bw = cw * (0.30 + hash(cl.seed + i * 3.1) * 0.34)
+        const bh = ch * (0.50 + hash(cl.seed + i * 5.7) * 0.55)
+        ctx.beginPath(); ctx.ellipse(bx, by, bw, bh * 0.62, 0, 0, TAU); ctx.fill()
+      }
+      ctx.restore()
+    }
+  }
+  function valleyFloorY() { return 0.742 * H }
+  function drawValleyDepth(t) {
+    // misty valley depth: fade from the mid ridge edge down into the floor
+    const top = 0.668 * H
+    const g = ctx.createLinearGradient(0, top, 0, valleyFloorY() + 4)
+    g.addColorStop(0, 'rgba(38,28,48,0)')
+    g.addColorStop(0.55, 'rgba(34,26,44,0.72)')
+    g.addColorStop(1, 'rgba(34,26,44,0.92)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, top, W, valleyFloorY() - top + 4)
+  }
+  function drawValleyRim(t) {
+    // warm rim light along the base of the mid ridge — the valley opening's lip
+    const c = PAL.skyGold
+    ctx.save()
+    ctx.globalAlpha = 0.34
+    ctx.strokeStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'
+    ctx.lineWidth = Math.max(1.5, UNIT * 0.004)
+    ctx.beginPath()
+    const R = RIDGES[1]
+    for (let i = 0; i <= 48; i++) {
+      const fx = i / 48
+      const y = R.y * H
+        + Math.sin(fx * TAU * R.freq + R.phase) * R.amp * H
+        + Math.sin(fx * TAU * R.freq * 2.3 + R.phase * 1.7) * R.amp * 0.42 * H
+        + Math.sin(fx * TAU * 0.8 + R.phase * 0.6 + t * 0.085) * R.amp * 0.18 * H
+      if (i === 0) ctx.moveTo(-4, y + 1.5)
+      else ctx.lineTo(fx * W, y + 1.5)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+  function drawRiver(t) {
+    const floorY = valleyFloorY()
+    // dark valley floor plane
+    ctx.fillStyle = 'rgb(' + PAL.floorDark.join(',') + ')'
+    ctx.fillRect(0, floorY, W, H - floorY)
+    // a winding river down the middle notch — sun reflection under the sun
+    const sunX = W * 0.545
+    const riverHalf = UNIT * 0.055
+    const n = 24
+    const left = [], right = []
+    for (let i = 0; i <= n; i++) {
+      const fy = floorY + (H - floorY) * (i / n)
+      const meander = Math.sin(i * 0.50 + 1.25) * W * 0.046 + Math.sin(i * 0.21 + 0.4) * W * 0.030
+      const cx = sunX * 0.80 + meander + (i / n) * W * 0.055
+      const half = riverHalf * (0.45 + (i / n) * 1.35)
+      left.push([cx - half, fy]); right.push([cx + half, fy])
+    }
+    ctx.beginPath()
+    ctx.moveTo(left[0][0], floorY)
+    for (const p of left) ctx.lineTo(p[0], p[1])
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1])
+    ctx.closePath()
+    const rg = ctx.createLinearGradient(0, floorY, 0, H)
+    rg.addColorStop(0, 'rgb(60,42,56)')
+    rg.addColorStop(1, 'rgb(106,70,74)')
+    ctx.fillStyle = rg
+    ctx.fill()
+    // sun reflection: bright broken streak under the sun
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 3; i++) {
+      const alpha = 0.15 - i * 0.035
+      ctx.fillStyle = 'rgba(255,212,138,' + alpha + ')'
+      ctx.beginPath()
+      for (let k = 0; k <= n; k++) {
+        const fy = floorY + (H - floorY) * (k / n)
+        const meander = Math.sin(k * 0.50 + 1.25) * W * 0.046 + Math.sin(k * 0.21 + 0.4) * W * 0.030
+        const cx = sunX * 0.80 + meander + (k / n) * W * 0.055
+        const half = riverHalf * (0.45 + (k / n) * 1.35) * (1.18 - i * 0.14)
+        const jitter = (i - 2) * W * 0.009
+        if (k === 0) ctx.moveTo(cx - half + jitter, fy)
+        else ctx.lineTo(cx - half + jitter, fy)
+      }
+      for (let k = n; k >= 0; k--) {
+        const fy = floorY + (H - floorY) * (k / n)
+        const meander = Math.sin(k * 0.50 + 1.25) * W * 0.046 + Math.sin(k * 0.21 + 0.4) * W * 0.030
+        const cx = sunX * 0.80 + meander + (k / n) * W * 0.055
+        const half = riverHalf * (0.45 + (k / n) * 1.35) * (1.18 - i * 0.14)
+        const jitter = (i - 2) * W * 0.009
+        ctx.lineTo(cx + half + jitter, fy)
+      }
+      ctx.closePath(); ctx.fill()
+    }
+    // glint sparkles on the river
+    ctx.fillStyle = 'rgba(255,236,178,0.62)'
+    for (let i = 0; i < 24; i++) {
+      const fy = floorY + 8 + hash(i * 3.7 + Math.floor(t * 2.1) * 0.13) * (H - floorY - 12)
+      const meander = Math.sin((fy - floorY) / (H - floorY) * 6 + 1.25) * W * 0.046
+      const fx = sunX * 0.80 + meander + (hash(i * 9.1) - 0.5) * riverHalf * 1.3
+      const tw = hash(i * 13.3 + Math.floor(t * 1.8) * 0.21)
+      if (tw > 0.42) {
+        const rr = 0.45 + tw * 0.95
+        ctx.beginPath(); ctx.ellipse(fx, fy, rr * 2.1, rr * 0.42, 0, 0, TAU); ctx.fill()
+      }
+    }
+    ctx.restore()
+  }
+  function drawMistBands(t) {
+    for (const m of state.mist) {
+      const cx = (wrap01(m.seedPos + m.speed * t, 1.8) - 0.40) * W
+      const cy = m.yFrac * H + Math.sin(m.drift + t * 0.16) * H * 0.006
+      const cw = m.w * W
+      const ch = H * 0.026
+      const breathe = 0.72 + 0.28 * Math.sin(m.phase + t * 0.21)
+      const c = PAL.mist
+      const g = ctx.createLinearGradient(cx - cw / 2, cy, cx + cw / 2, cy)
+      g.addColorStop(0, 'rgba(' + c.join(',') + ',0)')
+      g.addColorStop(0.30, 'rgba(' + c.join(',') + ',0.70)')
+      g.addColorStop(0.70, 'rgba(' + c.join(',') + ',0.70)')
+      g.addColorStop(1, 'rgba(' + c.join(',') + ',0)')
+      ctx.save()
+      ctx.globalAlpha = m.alpha * breathe
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.ellipse(cx, cy, cw / 2, ch * (1.0 + 0.35 * Math.sin(m.phase * 1.3 + t * 0.13)), 0, 0, TAU)
+      ctx.fill()
+      ctx.globalAlpha = m.alpha * 0.5 * breathe
+      ctx.beginPath()
+      ctx.ellipse(cx + cw * 0.13, cy + ch * 0.9, cw * 0.36, ch * 0.5, 0, 0, TAU)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+  function drawHills(t) {
+    const c = PAL.hillNear
+    ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'
+    // left hump — two overlapping lobes
+    ctx.beginPath()
+    ctx.moveTo(-4, H + 4)
+    ctx.lineTo(-4, 0.810 * H)
+    const steps = 48
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps
+      const x = -0.06 * W + fx * 0.47 * W
+      const y = 0.812 * H
+        - Math.sin(fx * Math.PI * 1.35) * 0.058 * H
+        - Math.sin(fx * TAU * 1.9 + 0.7 + t * 0.05) * 0.007 * H
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(0.41 * W, H + 4)
+    ctx.closePath(); ctx.fill()
+    // right hump
+    ctx.beginPath()
+    ctx.moveTo(W + 4, H + 4)
+    ctx.lineTo(W + 4, 0.808 * H)
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps
+      const x = 0.585 * W + fx * 0.475 * W
+      const y = 0.810 * H
+        - Math.sin(fx * Math.PI * 1.3 + 0.35) * 0.054 * H
+        - Math.sin(fx * TAU * 2.3 + 2.1 + t * 0.04) * 0.008 * H
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(0.585 * W, H + 4)
+    ctx.closePath(); ctx.fill()
+
+    // warm rim light along both hump tops (sun-kissed silhouette)
+    ctx.save()
+    ctx.strokeStyle = 'rgba(238,164,96,0.34)'
+    ctx.lineWidth = Math.max(1.4, UNIT * 0.0038)
+    ctx.lineCap = 'round'
+    // left
+    ctx.beginPath()
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps
+      const x = -0.06 * W + fx * 0.47 * W
+      const y = 0.812 * H
+        - Math.sin(fx * Math.PI * 1.35) * 0.058 * H
+        - Math.sin(fx * TAU * 1.9 + 0.7 + t * 0.05) * 0.007 * H
+      if (i === 0) ctx.moveTo(-4, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+    // right
+    ctx.beginPath()
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps
+      const x = 0.585 * W + fx * 0.475 * W
+      const y = 0.810 * H
+        - Math.sin(fx * Math.PI * 1.3 + 0.35) * 0.054 * H
+        - Math.sin(fx * TAU * 2.3 + 2.1 + t * 0.04) * 0.008 * H
+      if (i === 0) ctx.moveTo(0.585 * W, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+    ctx.restore()
+
+    // tiny warm window lights in the left hump (a shepherd's hut)
+    ctx.save()
+    ctx.fillStyle = 'rgba(255,206,120,0.9)'
+    const hutX = 0.148 * W, hutY = 0.772 * H
+    ctx.fillRect(hutX, hutY, UNIT * 0.012, UNIT * 0.010)
+    ctx.fillStyle = 'rgba(255,190,96,0.24)'
+    ctx.beginPath(); ctx.arc(hutX + UNIT * 0.006, hutY + UNIT * 0.005, UNIT * 0.020, 0, TAU); ctx.fill()
+    ctx.restore()
+  }
+  function drawBirds(t) {
+    ctx.save()
+    ctx.lineCap = 'round'
+    for (const b of state.birds) {
+      if (b.waiting > 0) continue
+      const x = b.x * W
+      if (x < -30 || x > W + 30) continue
+      const y = b.yFrac * H + Math.sin(t * 0.9 + b.flap) * H * 0.012
+      const span = b.span * UNIT
+      const wing = Math.sin(t * 7.4 + b.flap) * span * 0.78
+      ctx.strokeStyle = 'rgba(38,30,50,0.88)'
+      ctx.lineWidth = Math.max(1.3, UNIT * 0.0042)
+      ctx.beginPath()
+      ctx.moveTo(x - span, y + wing * 0.32)
+      ctx.quadraticCurveTo(x - span * 0.38, y - wing, x, y)
+      ctx.quadraticCurveTo(x + span * 0.38, y - wing, x + span, y + wing * 0.32)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  function drawBalloon(b, t) {
+    const unit = UNIT
+    const scale = b.scale
+    const envelopeW = 0.138 * unit * scale
+    const envelopeH = envelopeW * 1.22
+    const sway = Math.sin(b.swayPhase + t * b.sway) * b.swayAmp * W
+    const bx = b.x * W + sway
+    const by = b.yFrac * H
+    const cx = bx
+    // basket is anchored at ~by: envelope hangs above it, flame in the bridle zone
+    const bkW = envelopeW * 0.40
+    const bkH = envelopeH * 0.21
+    const bkY = by - bkH * 0.5
+    const brid = envelopeH * 0.24
+    const cy = bkY - brid - envelopeH
+    const frac = unit / 390
+    const flare = b.flare * (0.82 + 0.28 * Math.sin(t * 29 + b.swayPhase * 3.1))
+    const flareOn = b.burnOn || flare > 0.05
+    ctx.strokeStyle = 'rgba(36,26,32,0.82)'
+    ctx.lineWidth = Math.max(1.1, 1.8 * frac)
+    ctx.beginPath()
+    ctx.moveTo(cx - envelopeW * 0.30, cy + envelopeH * 0.42); ctx.lineTo(cx - bkW * 0.34, bkY)
+    ctx.moveTo(cx + envelopeW * 0.30, cy + envelopeH * 0.42); ctx.lineTo(cx + bkW * 0.34, bkY)
+    ctx.moveTo(cx - envelopeW * 0.11, cy + envelopeH * 0.46); ctx.lineTo(cx - bkW * 0.16, bkY)
+    ctx.moveTo(cx + envelopeW * 0.11, cy + envelopeH * 0.46); ctx.lineTo(cx + bkW * 0.16, bkY)
+    ctx.stroke()
+    // envelope with gore panels
+    const panels = b.palette.length
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, envelopeW, envelopeH, 0, 0, TAU)
+    ctx.clip()
+    for (let i = 0; i < panels; i++) {
+      const a0 = (i / panels) * TAU - Math.PI / 2
+      const a1 = ((i + 1) / panels) * TAU - Math.PI / 2
+      ctx.beginPath()
+      ctx.moveTo(cx, cy)
+      ctx.arc(cx, cy, envelopeW * 1.7, a0, a1)
+      ctx.closePath()
+      ctx.fillStyle = b.palette[i]
+      ctx.fill()
+    }
+    // sheen: dark at edges, bright on the sun side (left-down)
+    const sheen = ctx.createLinearGradient(cx - envelopeW, cy, cx + envelopeW, cy)
+    sheen.addColorStop(0, 'rgba(0,0,0,0.40)')
+    sheen.addColorStop(0.30, 'rgba(255,255,255,0.24)')
+    sheen.addColorStop(0.55, 'rgba(0,0,0,0.02)')
+    sheen.addColorStop(1, 'rgba(0,0,0,0.45)')
+    ctx.fillStyle = sheen
+    ctx.fillRect(cx - envelopeW, cy - envelopeH, envelopeW * 2, envelopeH * 2)
+    // vertical gore separators
+    ctx.strokeStyle = 'rgba(30,22,34,0.30)'
+    ctx.lineWidth = Math.max(0.9, 1.1 * frac)
+    for (let i = 0; i < panels; i++) {
+      const a = (i / panels) * TAU - Math.PI / 2
+      ctx.beginPath()
+      ctx.moveTo(cx, cy)
+      ctx.lineTo(cx + Math.cos(a) * envelopeW * 1.5, cy + Math.sin(a) * envelopeH * 1.5)
+      ctx.stroke()
+    }
+    ctx.restore()
+    // outline
+    ctx.strokeStyle = 'rgba(28,20,30,0.55)'
+    ctx.lineWidth = Math.max(1.2, 1.7 * frac)
+    ctx.beginPath(); ctx.ellipse(cx, cy, envelopeW, envelopeH, 0, 0, TAU); ctx.stroke()
+    // highlight rim (sun from the left-low)
+    ctx.save()
+    ctx.globalAlpha = 0.55
+    ctx.strokeStyle = 'rgba(255,246,220,0.85)'
+    ctx.lineWidth = Math.max(1.1, 1.5 * frac)
+    ctx.beginPath()
+    ctx.ellipse(cx - envelopeW * 0.14, cy - envelopeH * 0.14, envelopeW * 0.58, envelopeH * 0.52, -0.30, Math.PI * 0.92, Math.PI * 1.58)
+    ctx.stroke()
+    ctx.restore()
+    // skirt stripe
+    ctx.strokeStyle = 'rgba(28,20,30,0.55)'
+    ctx.lineWidth = Math.max(1.0, 1.3 * frac)
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + envelopeH * 0.74, envelopeW * 0.60, envelopeH * 0.15, 0, 0, TAU)
+    ctx.stroke()
+    // burner flame in front of the bridle zone (drawn after the envelope)
+    if (flareOn) {
+      const fx = cx
+      const fy = bkY - envelopeH * 0.02
+      const chFl = Math.max(0.06, flare) * envelopeH * 1.05
+      // outer glow plume
+      const plume = ctx.createLinearGradient(fx, fy, fx, fy - chFl * 1.5)
+      plume.addColorStop(0, 'rgba(255,178,80,0.60)')
+      plume.addColorStop(0.55, 'rgba(255,132,58,0.30)')
+      plume.addColorStop(1, 'rgba(255,96,44,0)')
+      ctx.fillStyle = plume
+      ctx.beginPath()
+      ctx.ellipse(fx, fy - chFl * 0.58, envelopeW * 0.34, chFl * 0.98, 0, 0, TAU)
+      ctx.fill()
+      // flame body: wide base tapering to a tip
+      const flame = ctx.createLinearGradient(fx, fy, fx, fy - chFl)
+      flame.addColorStop(0, 'rgba(255,200,92,0.98)')
+      flame.addColorStop(0.45, 'rgba(255,146,62,0.92)')
+      flame.addColorStop(1, 'rgba(255,96,44,0.05)')
+      ctx.fillStyle = flame
+      ctx.beginPath()
+      ctx.moveTo(fx - envelopeW * 0.115, fy)
+      ctx.quadraticCurveTo(fx - envelopeW * 0.055, fy - chFl * 0.60, fx, fy - chFl)
+      ctx.quadraticCurveTo(fx + envelopeW * 0.055, fy - chFl * 0.60, fx + envelopeW * 0.115, fy)
+      ctx.closePath(); ctx.fill()
+      // inner bright core
+      ctx.fillStyle = 'rgba(255,246,214,' + (0.9 * Math.min(1, flare * 1.3)) + ')'
+      ctx.beginPath()
+      ctx.ellipse(fx, fy - chFl * 0.34, envelopeW * 0.065, chFl * 0.42, 0, 0, TAU)
+      ctx.fill()
+      // warm halo on the envelope
+      const halo = ctx.createRadialGradient(cx, cy + envelopeH * 0.02, 0, cx, cy + envelopeH * 0.02, envelopeW * 0.95)
+      halo.addColorStop(0, 'rgba(255,198,96,' + (0.34 * Math.min(1, flare * 1.3)) + ')')
+      halo.addColorStop(1, 'rgba(255,198,96,0)')
+      ctx.fillStyle = halo
+      ctx.beginPath(); ctx.arc(cx, cy + envelopeH * 0.02, envelopeW * 0.95, 0, TAU); ctx.fill()
+    }
+    // small burner mount above the basket
+    ctx.fillStyle = 'rgba(22,16,24,0.9)'
+    ctx.beginPath(); ctx.roundRect(cx - bkW * 0.20, bkY - 4, bkW * 0.40, 4.5, 1.2); ctx.fill()
+    // basket
+    ctx.fillStyle = '#6b4430'
+    ctx.beginPath(); ctx.roundRect(cx - bkW / 2, bkY, bkW, bkH, bkH * 0.22); ctx.fill()
+    ctx.strokeStyle = 'rgba(28,18,22,0.62)'
+    ctx.lineWidth = Math.max(1.1, 1.4 * frac)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'
+    ctx.beginPath(); ctx.roundRect(cx - bkW / 2, bkY + bkH * 0.58, bkW, bkH * 0.42, bkH * 0.18); ctx.fill()
+  }
+  function drawGrain() {
+    if (!state.grainTile) return
+    ctx.save()
+    ctx.globalAlpha = 0.50
+    ctx.globalCompositeOperation = 'overlay'
+    ctx.fillStyle = ctx.createPattern(state.grainTile, 'repeat')
+    ctx.fillRect(0, 0, W, H)
+    ctx.restore()
+  }
+  function draw(t) {
+    drawSky(t)
+    drawClouds(t)
+    for (const r of RIDGES) drawRidge(r, t)
+    drawValleyDepth(t)
+    drawRiver(t)
+    drawValleyRim(t)
+    drawMistBands(t)
+    drawHills(t)
+    for (const b of state.balloons) {
+      if (b.isHero) continue
+      drawBalloon(b, t)
+    }
+    drawBalloon(state.balloons[HERO_INDEX], t)
+    drawBirds(t)
+    drawGrain()
+  }
+
+  // ───────────────────────── update ─────────────────────────
+  function updateBalloon(b, dt, t) {
+    b.swayPhase += dt * b.sway * 0.55
+    if (b.burnOn) {
+      b.flare = Math.min(1, b.flare + dt * 6)
+      b.flareTimer = 0.9 + Math.random() * 1.6
+    } else {
+      b.flare = Math.max(0, b.flare - dt * 1.7)
+      b.flareTimer -= dt
+      if (b.flareTimer <= 0) {
+        b.flare = 0.72 + Math.random() * 0.28
+        b.flareTimer = 2.1 + Math.random() * 3.8
+      }
+    }
+    b.kickV = Math.max(0, b.kickV - dt * 1.15)
+    const rise = b.vy * (0.50 + 0.85 * b.flare + 2.20 * b.kickV)
+    b.yFrac -= rise * dt * 0.010
+    // hero floats back in from the valley when it clears the top
+    if (b.yFrac < 0.085) {
+      b.yFrac = 0.435 + Math.random() * 0.035
+      b.x = b.isHero ? 0.40 : 0.12 + Math.random() * 0.76
+      b.flareTimer = 0.7 + Math.random() * 1.4
+    }
+  }
+  function update(dt, t) {
+    state.sunRise = Math.min(1, state.sunRise + dt * 0.0065)
+    for (const b of state.balloons) updateBalloon(b, dt, t)
+    for (const bd of state.birds) {
+      if (bd.waiting > 0) { bd.waiting -= dt; continue }
+      bd.x += bd.vx * dt
+      bd.yFrac += Math.sin(t * 1.15 + bd.flap) * 0.0006
+      if (bd.x > 1.35) {
+        bd.x = -0.40 - Math.random() * 0.55
+        bd.waiting = 5 + Math.random() * 14
+        bd.yFrac = 0.185 + Math.random() * 0.20
+      }
+    }
+  }
+
+  // ───────────────────────── DEV hook ─────────────────────────
+  window.__ballondawnTest = {
+    ready: () => state.frames > 24 && document.readyState === 'complete',
+    frames: () => state.frames,
+    t: () => state.t,
+    sunRise: () => state.sunRise,
+    hero: () => {
+      const b = heroBalloon()
+      return { x: b.x, yFrac: b.yFrac, burn: b.burnOn, flare: b.flare }
+    },
+    balloons: () => state.balloons.map(b => ({ x: b.x, yFrac: b.yFrac, flare: b.flare, isHero: b.isHero })),
+    mist: () => state.mist.length,
+    birds: () => state.birds.filter(b => b.waiting <= 0).length,
+    clouds: () => state.clouds.length,
+    tap: () => { initAudio(); fireHero() },
+    hold: (on) => holdBurner(!!on),
+    setSun: (v) => { state.sunRise = clamp(Number(v) || 0, 0, 1) },
+    muted: () => state.muted,
+    setMuted: (v) => setMuted(!!v),
+    reset: () => {
+      state.frames = 0; state.t = 0; state.sunRise = 0
+      seedScene(); buildGrainTile(); layout()
+    },
+  }
+
+  // ───────────────────────── main loop ─────────────────────────
+  let lastT = 0
+  function loop(now) {
+    if (!state.running) return
+    const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016)
+    lastT = now
+    state.t += dt
+    state.frames++
+    update(dt, state.t)
+    draw(state.t)
+    requestAnimationFrame(loop)
+  }
+
+  // ───────────────────────── boot ─────────────────────────
+  layout()
+  seedScene()
+  buildGrainTile()
+  setTimeout(function () { document.getElementById('hud').classList.add('faded') }, 9000)
+  requestAnimationFrame(loop)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'BALLOON DAWN', accent: '#f0b04f',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [6169], span: '~1 h', shipped: '2026-12-10',
+  assist: 'solo', note: 'One-line brief: hot-air balloons rising out of a valley at sunrise — burners flaring, morning mist',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

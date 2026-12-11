@@ -12727,3 +12727,257 @@ slice 172's legs own the approach, and a real run reaches the same stamps
 through the same feed, one event law, unchanged. And the A/B delta is the WHOLE
 box's sky response (rail + concrete + strip), not the strip alone — the strip's
 share of it is the climb, not the A/B.
+
+## Slice 201 — THE ECHO RE-STATES THE CONTRACT (#6045 item 3)
+
+#6045 asked the park for one honest thing on resume: when a run comes back
+from the pause screen, the flow chip should re-state the streak you carried
+in — without faking a call to do it. Slice 193 proved the carry rides the
+save/load boundary; slice 201 gives it a beat. The chip glows the carried
+tier for `FLOW_ECHO_T` world seconds, then falls silent. It is a
+RE-STATEMENT, not a call: `flowCallStep` never fires, `flowCallN` never
+moves — the voice law keeps its word (one call per real rise), and the
+slice-185/193 laws stay byte-intact. No banner text changed: #5918's
+short-viewport collision is untouched.
+
+**The law (`flow.js`).** `FLOW_ECHO_T = 2.6` exports once — the echo's whole
+life in world seconds, a whole number of frames (×60 = 156, integer, so the
+world-time decay never drifts a frame). The cabinet imports it on its OWN
+line: the slice-185 laws pin the existing flow.js import's exact braces, so
+the echo's constant rides beside them, never inside them.
+
+**The beat (`index.jsx`).** `flowCarry` arms the echo from the CARRIED
+contract — `{ tier: flowHolds.tier, tick0: sim.tick }` when the held tier is
+above zero, `null` otherwise: a fresh run and a legacy pack (no flow key)
+resume in silence, exactly like the gift. `resumePending` — the single human
+resume path (attract tap via `hud.resumeFn` + KeyR) — adds one soft B5
+(987.77) blip gated on the arm; 987.77 collides with no FLOW_CALLS rung
+(440/523.25/587.33/880/1046.50/1318.51), so the voice grammar never confuses
+the re-statement for a call. The render block decays on WORLD time
+(`(sim.tick - tick0) / 60`), sets `data-echo` with the carried tier and a
+tier-colored glow (redline 255,77,77 / hot 255,138,61 / warm 255,211,94,
+fading with the age) while alive, and removes BOTH the attribute and the
+glow on expiry and on the no-echo path. The hide branch clears the echo
+before the chip goes dark — a hidden board re-states nothing — and
+`startGhost` clears it with the held ticks: the echo dies with the run it
+echoed. Both `state()` definitions expose `flowEcho` as a top-level sibling
+(`{ tier, tick0 }` or null) so a drive can witness arm and decay without
+touching the `flow` object the slice-185/193 laws pin. The sim never sees the
+beat: RUN_V stays 12, no echo byte reaches sim.js — presentation, the
+cabinet's alone.
+
+**The proof.** grindcheck's slice-201 block, seven laws: the constant's
+honest life (one export, 2.6, integer frames); the arm re-states the
+contract not the ride (carried tier, one `let flowEcho`, one dedicated
+import, and `flowCallStep(` / `flowCallN++` each appear exactly once in the
+cabinet — the echo fires NEITHER); the beat dies where the ride ends (hide
+clear before the dark, startGhost clear with the held ticks); the beat is
+world-time bounded (sim.tick decay, expiry at FLOW_ECHO_T, two removeAttribute
+and two standalone boxShadow clears); the voice never confuses the
+re-statement for a call (one gated B5, no rung collision); the beat is
+observable (both state() siblings); the sim never sees the beat (RUN_V 12).
+Five mutants — `echofake` (the arm counts a call), `echozero` (arms on a
+zero tier), `echopersist` (drops the hide clear), `echoendless` (freezes the
+decay), `echodeaf` (drops the chirp's gate) — each runs the check red on its
+own law, caught, green restored. Driven for real, two live checks in
+grindlinedrive: the ARM (resume into a carried tier-3 run → `data-echo="3"`,
+the redline glow on the chip, `carried.flow.calls === 1` — the first-read
+rise fired once; the echo added NO call) and the DECAY (cold teleport freezes
+the ticks, 160 banked ticks + one released frame → `flowEcho` null, attribute
+gone, glow cleared, screen still 'play' — the echo's own decay is the sole
+clearer; the hide branch never fires off-'play'). The gift text still reads
+'FLOW REDLINE +4 ◆' exactly; zero page errors. Drive 25/26: the one failure
+is the pre-existing attract-teach MANUAL:0f (the rAF-starved manual window
+the check's own comment warns about — identical before and after this diff,
+which touches no coach code; advisory, documented, not chased).
+
+**Honest gaps left.** The echo glows the CARRIED held tier — the contract's
+word — not the live read: a resumed run whose ride has already cooled shows
+the tier it carried while the chip itself answers to the ride. The
+first-read rise after resume is UNCHANGED (slice 193's honesty: the tracker
+is not carried, the first rise fires from zero — a call is a moment, not a
+property); the echo is a separate framed beat layered over it, not a
+replacement, so the resume window carries the rise's voice pair plus the
+chirp's blip — two sounds in one window is the price of re-stating without
+faking. The decay needs a rendered frame to be seen (the contract exposes no
+`draw`), so the drive banks ticks and releases the loop rather than trusting
+`step` alone. And the chirp is the echo's only sound on the human path — the
+harness's `restore`/`reset` call `resumeInto` directly, arming the echo
+visually in silence, like the gift.
+
+## Slice 202 — THE PLATE RIDES THE MANUAL TOO (#6045)
+
+#6045 item 1: `grindlinedrive`'s attract-teach leg scored `MANUAL:0f` — the
+coach-demo manual chip never crossed its readable floor inside the 260 s drive
+window, so the sign-off beat `MANUAL` was earned (the bot performs it) but
+never *shown*, and the lesson went unteached.
+
+**Root cause.** Manual had exactly one home inside the window: the v2 MANUAL
+loop, which arrives past 340 s — outside the drive's clock. The plate (v11) was
+the one loop that already rode a manual: the planner hands manual its LOOSE gate
+at v11 (`bot.cool === 0`, the same arm live play uses), the owed-mask re-opens
+manual when its lit clock sits under the floor, and `pickHint` returns it. But
+`pickDemo` promises only `DEMO_BASE.concat(extra)`, and `LOOP_EXTRA[11]` was
+`['rung']` — slice 133 grew the rung's word and never carried manual beside it.
+The filter killed the hint the planner was already giving, so the chip was never
+promised, never lit, never crossed the floor. The probe made it concrete: the
+rotation reaches v11 at ~168 s (47 samples, hints only `null`/`"rung"`),
+`demoLit.manual` stayed 0 for the ENTIRE run, and the 21 s of `seen.manual`
+were earned incidentally during v4's idle gate — earned but never shown.
+
+**The fix is one array.** `LOOP_EXTRA[11] = ['manual', 'rung']` (coach.js):
+the plate's loop now carries manual beside rung, matching the planner's own law.
+The array's order is cosmetic — `extra` is an inclusion filter, never a priority;
+`pickHint`'s return is untouched, and the truth table is untouched (the live133
+fixtures carry `manual: true`, so the manual gate stays silent at the plate; the
+driven leg's equalities hold because the mirror closer already closes rung at the
+cap, the manual gate is silent during the hold, and `lit.rung` counts the same
+ticks on both sides). The mirror chip, the floor lock and the owed mask need no
+edits: they were already built for a second word.
+
+**Honest amendments.** Slice 133's pin said rung was key 11's "only word" — that
+was rung's exclusivity among the LOOPS' words, not a claim that v11 skips
+manual; the planner's loose gate is the spec, and the pin grew manual's word the
+way C132's description already grew slice 133's honestly. Five JSON pins, four
+mutant search strings (the dare-leak mutant's replace side too, so it isolates
+the leak alone), and two join pins amended; no prose law changed meaning.
+
+**Proof.** `grindlinedrive` 24/24 — the teach leg now reads
+`MANUAL:0f~0.50s`: the contract's lit clock carries manual across its 0.5 s
+floor (the DOM frame count is 0 because software-render rAF starves below the
+~0.45 s land-bound window — the drive's own comment names the lit clock the
+honest visibility witness, and it is: 0.50 s ≥ floor). Sign-off keeps all seven
+✓, the chip-DOM agreement leg passes, and the resume/line/redline legs are
+untouched. The pre-fix probe (`demoLit.manual` = 0, 47 v11 samples) is the
+before; the drive's `~0.50s` is the after.
+
+## Slice 202 — THE WATER REMEMBERS THE PASS (#3941)
+
+Slice 198 named the puddles but left its own gap honest: "the ripples are
+flat unlit rings, not surface displacement." The splash threw a fan and a
+pale ring STICKER floated over the water while the surface itself never
+answered — and the ring's own numbers (life, travel, fade) lived in art.js,
+not the law. Slice 202 moves them into puddles.js and gives the water a
+surface: the ring highlight rides the law's crest, and the basin's vertices
+displace under it, normals and all, so the swell catches slice 196's sky IBL
+instead of sliding past it.
+
+**The law (`puddles.js`).** Five numbers single-source the ripple:
+`RIPPLE_LIFE_S = 0.7` s, `RIPPLE_R0 = 0.2` m (crest radius at birth),
+`RIPPLE_SPAN = 1.5` m (how far the crest travels over its life),
+`RIPPLE_BAND = 0.5` m (the swell's width), `RIPPLE_AMP = 0.05` m (the crest
+height at birth). `rippleRadius(age)` is the crest's own radius, clamped at
+both ends; `rippleCrest(d, age)` is a CREST-ONLY raised cosine — 0 outside
+the band, 0 once the ring is dead, peaking at `RIPPLE_AMP · (1 − t)` exactly
+on the crest's radius — so the water rises where the ring passes and never
+digs a trough through the basin floor (PUDDLE_LIFT is only 0.02 m).
+`rippleSwellY(rings, x, z)` sums the field over the live rings: a ring only
+swells the water near its OWN birth point (the band gate reads zero 50 m
+away), junk rings and junk points answer 0, and the rest state is exactly 0.
+Pure numbers, no three; art.js re-declares no local RIPPLE_LIFE_S anymore.
+
+**The art (`art.js`).** `buildRipples`' pool now carries `{x, z, age}`
+counting UP: the ring's scale IS `rippleRadius(age)`, its opacity fades with
+its life, and its y is `baseY + rippleCrest(r, age)` — the highlight rides
+the crest it draws, so sticker and swell read ONE law. `rings()` hands the
+live field to the art half, `crest()` signs the tallest lift for the probe,
+`reset()` drops every ring on a wipe. `rippleSwell(puddleGroup, rings)`
+displaces each basin's vertices by the field and RECOMPUTES THE NORMALS —
+the raised crest catches the sky, the gap slice 198 left honest. While no
+ring is alive one final pass restores the rest state from
+`mesh.userData.baseY` (a build-time copy) — byte-identical to the build —
+and the mesh sleeps: idle costs zero. The cabinet wires it in the SAME tick
+line as the ring step (`ripples.step(worldDt84); rippleSwell(puddleGroup,
+ripples.rings())`), so the swell is never a frame behind the sticker, and
+all three slates drop the rings with the water. Zero sim bytes: RUN_V stays
+12; sim.js never hears the word.
+
+**The proof.** grindcheck's slice-202 block pins the law on the MUTANT
+module (the crest's peak sits on its own radius at AMP·(1−t), the band edge
+and midpoint answer the raised cosine's own numbers, dead and junk ages 0,
+the field superposes exactly, two rings at twice AMP on their shared point),
+the art wire (the ring's y rides the crest, the surface displaces, the
+normals recompute, the rest state restores) and the cabinet wire (the same
+tick line, three slates, the DEV `rippleProbe`); mutants `rippledead`
+(zeroes the crest), `ripplescope` (kills the fade), `rippleflat` (boxes the
+band), `rippletravel` (freezes the crest's radius), `ringfall` (drops the
+highlight off the crest) and `swellflat` (stops the surface answering) all
+die; prove-fail: break the tick line and the suite goes red, restore and
+green. The PAGE half is `scripts/grindswell.mjs` (`DEV_PORT=5173 node
+scripts/grindswell.mjs`, needs `npm run dev`) — 7/7. The drive is
+grindpuddle's own: teleport onto the halfpipe's floor and roll through the
+basin at 10 m/s, the ring thrown by the board's REAL splash facts (no
+injected event). An in-page poll owns the 0.7 s life: born at +252 ms with
+rings 2 over the crossing (the cooldown law), crest max 0.049 m ≈ the law's
+AMP, swell max 0.048 m — the basin's OWN vertices displaced, the surface
+answering under the ring. Escape freezes the swell mid-life (the frozen
+probe still counts rings 1, crest 0.049, swell 0.047 — worldDt84 = 0), and
+once the board leaves the basin and the last ring dies the probe answers
+rings 0 / crest 0 / swell 0: the restore pass is real on the page. Slice
+198's own leg (`grindpuddle.mjs`) still passes 7/7 after the rework.
+
+**Honest gaps left.** The swell is CREST-ONLY: a real ripple carries a
+trailing trough, and this law does not — a negative swell would dig through
+the 0.02 m lift onto the basin floor, so the water rises and the floor is
+never touched. The crest is 5 cm on a multi-meter basin: at 1280×720 the
+swell's pixel signature is SUBTLE by design, and the leg's proof is the
+probe's vertex-displacement numbers, not a luminance A/B — the captures
+(`swell-live.png`, `swell-rest.png`) record the scene (the ring visible over
+the wet stain), not the 5 cm bump; a per-vertex normal-sheen A/B is not
+written. The basin mesh keeps slice 198's 9 rings × 44 segments: the 0.5 m
+band is covered, but a single INSTANT swell read can answer 0 between two
+vertices as the crest sweeps, so the leg takes the ring's LIFETIME max —
+stated honest, the wait is the leg's, not the law's. The ring highlight
+remains slice 198's unlit pale-blue annulus riding the crest; the SURFACE
+below it is lit (normals + sky IBL), the sticker is not — lighting the
+sticker is a later slice's work, not this one's. And the drive is
+harness-seated (teleport onto the basin's floor); the real run reaches the
+same basin through the same gate, and grindcheck's killer law owns the
+airborne trench control this leg cannot fake.
+
+## Slice 203 — THE STICKER WEARS THE SKY (#3941)
+
+Slice 202 shipped the water a surface and left its own gap honest: "the
+SURFACE below it is lit (normals + sky IBL), the sticker is not — lighting
+the sticker is a later slice's work." This is that slice. The ripple
+highlight was a `MeshBasicMaterial` — self-colored, the same pale blue at
+noon and at night: a sticker PASTED over the water while the water beneath
+it answered the sky. The ring is now lit water.
+
+**The change (`art.js`, one material).** The ring's `MeshBasicMaterial`
+becomes a `MeshStandardMaterial` with the water's OWN response —
+`roughness: 0.14, metalness: 0.05`, the same numbers the basin surface
+carries — so sticker and surface never disagree about what water looks
+like. The annulus faces up, so under the global `scene.environment`
+(slice 196's sky IBL at `SKY_ENV_INTENSITY`) it samples the same sky rows
+the water does: its sheen is the sky's and not its own. No per-material
+envMap wiring, no emissive — "never a glow" survives as a law the material
+itself enforces: a dark park darkens the ring instead of pasting a
+self-lit sticker over it. Slice 202's law is untouched: the five numbers,
+the crest-ride (`baseY + rippleCrest`), the life fade, the swell
+displacement, the same-tick wiring, zero sim bytes — a material swap does
+not move a single vertex law, and the grindswell leg's probe numbers must
+not move.
+
+**The proof.** grindcheck's slice-203 block pins the material law on the
+MUTANT source: the ring's material is the exact lit standard literal (no
+emissive, no per-material envMap), the unlit `MeshBasicMaterial({ color:
+0xa8c8d8 …` sticker is gone, and `roughness: 0.14, metalness: 0.05` rides
+BOTH the basin surface and the ring (×2) so the match is pinned, not
+promised; a second pin re-owns slice 202's literals (the fade, the
+crest-ride, `rippleSwell`) so a material swap cannot quietly move the
+water's law. Mutants `stickunlit` (revert to MeshBasicMaterial — the
+sticker is pasted back) and `stickglow` (add emissive — the ring glows on
+its own) both die. The page legs re-run as-is: grindswell 7/7 (the probe
+numbers are vertex laws; the material swap leaves them byte-identical) and
+slice 198's grindpuddle leg.
+
+**Honest gaps left.** The pixel sheen A/B is still unwritten (slice 202's
+gap (b)): at 1280×720 the ring is a few pixels wide and the lit-vs-unlit
+difference rides the sky's brightness at that instant — the proof is the
+material law, not a luminance A/B. The ring remains slice 198's flat
+annulus (no curvature shading of its own — it is a raised film of water,
+not a lens); shading the annulus by the crest's SLOPE is a later slice's
+work. And the fog law is untouched: the ring keeps `fog: false` (a crisp
+highlight near the player), the basin surface keeps the park's fog — if
+that ever reads as disagreement, it is a one-key slice, not this one's.

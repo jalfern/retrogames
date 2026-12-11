@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>INK IN WATER — retrogames demos</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d14; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position:fixed; left:max(14px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom));
+    z-index:4; font:10px/1.7 Georgia, serif; letter-spacing:.22em; text-transform:uppercase;
+    color:#d8ddf0; background:rgba(11,14,26,.6); border:1px solid rgba(120,132,200,.35);
+    border-radius:999px; padding:8px 16px; pointer-events:none; white-space:nowrap;
+    box-sizing:border-box; /* credits.js reserves the tag's column by max-width (#1078) */
+  }
+  @media (max-width: 640px) {
+    /* phone: the keyboard hint is noise and the caption column is narrow —
+       drop it and let the rest wrap instead of clipping mid-word */
+    #hud { font-size: 9px; letter-spacing:.14em; white-space: normal; }
+    #hud .kbd { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">drag to stir · tap the water for ink<span class="kbd"> · M mutes</span></div>
+<script>
+'use strict';
+/* ============================================================
+   INK IN WATER (Qwen4 model-trial build, #6174)
+   Drops of ink fall from a glass dropper into a tank of water
+   and curl into plumes — a real fluid simulation: a Stam-style
+   stable-fluids solver (semi-Lagrangian advection, Jacobi
+   pressure projection, vorticity confinement) with dye sinking
+   under its own weight, rendered as sumi-black ink with an
+   indigo heart on a dark studio set. Raw Canvas 2D, zero
+   libraries, zero assets; everything is drawn and synthesized.
+   ============================================================ */
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const LITE = new URLSearchParams(location.search).has('lite');
+
+/* ---------- fluid grid (canonical 0.62 w/h interior) ---------- */
+const NX = LITE ? 72 : 104;          // interior cells across
+const NY = LITE ? 116 : 168;         // interior cells down
+const N = (NX + 2) * (NY + 2);       // padded grids
+const ITER = LITE ? 12 : 20;         // Jacobi pressure iterations
+const IX = (i, j) => i + (NX + 2) * j;
+
+let u = new Float32Array(N), v = new Float32Array(N);
+let u0 = new Float32Array(N), v0 = new Float32Array(N);
+let dye = new Float32Array(N), dye0 = new Float32Array(N);
+let prs = new Float32Array(N), dvg = new Float32Array(N);
+let curl = new Float32Array(N);
+
+const SINK = 6.0;        // ink is heavier than water: it sinks — fast enough
+                         // that the settled pool is quiet for the harness windows
+const VORT = 0.10;       // vorticity confinement — the curl of the plumes
+const BUOY_DRIFT = 0.012; // faint ambient current so water never dies
+let simT = 0;
+
+function setBnd(b, x) {
+  for (let i = 1; i <= NX; i++) {
+    x[IX(i, 0)] = b === 2 ? -x[IX(i, 1)] : x[IX(i, 1)];       // top: open water
+    x[IX(i, NY + 1)] = b === 2 ? -x[IX(i, NY)] : x[IX(i, NY)]; // floor
+  }
+  for (let j = 1; j <= NY; j++) {
+    x[IX(0, j)] = b === 1 ? -x[IX(1, j)] : x[IX(1, j)];       // left wall
+    x[IX(NX + 1, j)] = b === 1 ? -x[IX(NX, j)] : x[IX(NX, j)]; // right wall
+  }
+}
+
+function advect(b, d, d0, uu, vv, dt) {
+  for (let j = 1; j <= NY; j++) {
+    for (let i = 1; i <= NX; i++) {
+      let x = i - dt * uu[IX(i, j)]; // velocity in cells/s
+      let y = j - dt * vv[IX(i, j)];
+      if (x < 0.5) x = 0.5; if (x > NX + 0.5) x = NX + 0.5;
+      if (y < 0.5) y = 0.5; if (y > NY + 0.5) y = NY + 0.5;
+      const i0 = x | 0, j0 = y | 0;
+      const s1 = x - i0, s0 = 1 - s1, t1 = y - j0, t0 = 1 - t1;
+      d[IX(i, j)] = s0 * (t0 * d0[IX(i0, j0)] + t1 * d0[IX(i0, j0 + 1)]) +
+                    s1 * (t0 * d0[IX(i0 + 1, j0)] + t1 * d0[IX(i0 + 1, j0 + 1)]);
+    }
+  }
+  setBnd(b, d);
+}
+
+/* curl-noise wobble on the dye backtrace (#6246): the same semi-Lagrangian
+   sample, but each ink parcel is additionally displaced along a divergence-
+   free field — the curl of an animated stream function — so thin filaments
+   stretch and curl into tendrils instead of diffusing into a blob. The wobble
+   never touches u/v (vorticity confinement is documented fragile: x60 haze,
+   x10 dead tank), and it is masked by ink presence so clear water never
+   jitters the ambient pixel baseline. */
+const WOB = 6.0; // wobble strength, cells/s at full ink
+let wobT = 0;
+
+function advectDye(dt) {
+  wobT += dt;
+  for (let j = 1; j <= NY; j++) {
+    for (let i = 1; i <= NX; i++) {
+      const k = IX(i, j);
+      let x = i - dt * u[k]; // velocity in cells/s
+      let y = j - dt * v[k];
+      const dv = dye[k];
+      if (dv > 0.003) {
+        // psi = sin(a) + 0.7 sin(b) + 0.5 sin(c); wobble velocity =
+        // (dPsi/dy, -dPsi/dx) — divergence-free by construction.
+        // Wavelength ~4 cells: shear across a filament, not a whole-tank sway.
+        const a = i * 1.44 + j * 0.88 + wobT * 0.9;
+        const b = i * 0.83 - j * 1.68 - wobT * 0.7 + 1.7;
+        const c = (i + j) * 1.2 + wobT * 1.3 + 4.2;
+        const m = Math.min(1, dv * 4) * WOB;
+        x += dt * m * (0.88 * Math.cos(a) - 1.176 * Math.cos(b) + 0.6 * Math.cos(c));
+        y -= dt * m * (1.44 * Math.cos(a) + 0.581 * Math.cos(b) + 0.6 * Math.cos(c));
+      }
+      if (x < 0.5) x = 0.5; if (x > NX + 0.5) x = NX + 0.5;
+      if (y < 0.5) y = 0.5; if (y > NY + 0.5) y = NY + 0.5;
+      const i0 = x | 0, j0 = y | 0;
+      const s1 = x - i0, s0 = 1 - s1, t1 = y - j0, t0 = 1 - t1;
+      dye[k] = s0 * (t0 * dye0[IX(i0, j0)] + t1 * dye0[IX(i0, j0 + 1)]) +
+               s1 * (t0 * dye0[IX(i0 + 1, j0)] + t1 * dye0[IX(i0 + 1, j0 + 1)]);
+    }
+  }
+  setBnd(0, dye);
+}
+
+function project() {
+  const h = 1 / NX;
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    dvg[IX(i, j)] = -0.5 * h * (u[IX(i + 1, j)] - u[IX(i - 1, j)] + v[IX(i, j + 1)] - v[IX(i, j - 1)]);
+    prs[IX(i, j)] = 0;
+  }
+  setBnd(0, dvg); setBnd(0, prs);
+  for (let k = 0; k < ITER; k++) {
+    for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+      prs[IX(i, j)] = (dvg[IX(i, j)] + prs[IX(i - 1, j)] + prs[IX(i + 1, j)] +
+                       prs[IX(i, j - 1)] + prs[IX(i, j + 1)]) * 0.25;
+    }
+    setBnd(0, prs);
+  }
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    u[IX(i, j)] -= 0.5 * (prs[IX(i + 1, j)] - prs[IX(i - 1, j)]) / h;
+    v[IX(i, j)] -= 0.5 * (prs[IX(i, j + 1)] - prs[IX(i, j - 1)]) / h;
+  }
+  setBnd(1, u); setBnd(2, v);
+}
+
+function vorticity(dt) {
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    curl[IX(i, j)] = 0.5 * ((v[IX(i + 1, j)] - v[IX(i - 1, j)]) - (u[IX(i, j + 1)] - u[IX(i, j - 1)]));
+  }
+  for (let j = 2; j < NY; j++) for (let i = 2; i < NX; i++) {
+    const c = curl[IX(i, j)];
+    let gx = 0.5 * (Math.abs(curl[IX(i + 1, j)]) - Math.abs(curl[IX(i - 1, j)]));
+    let gy = 0.5 * (Math.abs(curl[IX(i, j + 1)]) - Math.abs(curl[IX(i, j - 1)]));
+    const len = Math.sqrt(gx * gx + gy * gy) + 1e-5;
+    gx /= len; gy /= len;
+    // confinement at Stam scale: enough to curl the plume and keep its
+    // vortices alive between drops, not enough to shred it into sub-cell
+    // filaments (x60 dissolved every drop into haze, x10 left the tank dead)
+    u[IX(i, j)] += dt * VORT * gy * c * 28;
+    v[IX(i, j)] -= dt * VORT * gx * c * 28;
+  }
+}
+
+function simStep(dt) {
+  simT += dt;
+  // sink under its own weight + a breath of ambient current
+  const ph = simT * 0.35;
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    const k = IX(i, j);
+    v[k] += dt * SINK * dye[k];
+    u[k] += dt * BUOY_DRIFT * Math.sin(j * 0.11 + ph) * (1 - dye[k] * 0.5);
+  }
+  vorticity(dt);
+  u0.set(u); v0.set(v);
+  advect(1, u, u0, u0, v0, dt);
+  advect(2, v, v0, u0, v0, dt);
+  project();
+  dye0.set(dye);
+  advectDye(dt);
+  for (let k = 0; k < N; k++) dye[k] *= 0.9995; // ink never truly leaves
+}
+
+/* inject a drop's worth of dye + momentum below the surface.
+   Thin filament, not a blob: a narrow core with a weak lateral kick
+   stretches into tendrils under the same flow — the old ±3 shear split
+   every drop into a bilobed blob (#6246). Momentum rides a vortex-ring
+   cross-section: two softened counter-rotating cores beside the drop.
+   The flow they induce between them carries the ink straight down and the
+   pair keeps propagating, so the drop draws a tail instead of dying into
+   a smudge — and it is solenoidal, so project() keeps it. (A Gaussian
+   v-blob is divergent; the projection ate the old momentum, which is why
+   drops never stretched.) Peak dye is unchanged. */
+function injectDrop(gx, gy, power) {
+  const R = 2.2;
+  const RING = 3.5, G = 60 * power;
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    const dx = i - gx, dy = j - gy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > R * R * 9) continue;
+    const w = Math.exp(-d2 / (R * R));
+    const k = IX(i, j);
+    dye[k] += 4.0 * w * power;
+    let ax = i - (gx - RING), ay = j - gy;   // left core, ccw
+    let f = G / (ax * ax + ay * ay + 4);
+    u[k] += -f * ay; v[k] += f * ax;
+    ax = i - (gx + RING);                    // right core, cw
+    f = -G / (ax * ax + ay * ay + 4);
+    u[k] += -f * ay; v[k] += f * ax;
+    u[k] += (Math.random() - 0.5) * 1.4 * w;
+  }
+}
+
+/* stir: a finger-drag through the water */
+function stirAt(gx, gy, dx, dy, amount) {
+  const R = 5;
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    const ax = i - gx, ay = j - gy;
+    const d2 = ax * ax + ay * ay;
+    if (d2 > R * R * 3) continue;
+    const w = Math.exp(-d2 / (R * R));
+    const k = IX(i, j);
+    u[k] += dx * w * amount;
+    v[k] += dy * w * amount;
+    dye[k] += 0.10 * w * amount; // a faint wisp of carried ink
+  }
+}
+
+/* ---------- scene layout (pure function of W/H, portrait-first) ---------- */
+let W = 0, H = 0, DPR = 1;
+const L = {}; // layout cache
+
+function layout() {
+  W = innerWidth; H = innerHeight;
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  const AR = 0.62; // interior aspect, matches the grid
+  let th = Math.min(0.62 * H, (0.80 * W) / AR);
+  const tw = AR * th;
+  const tx = (W - tw) / 2;
+  const ty = Math.min(0.22 * H, 0.90 * H - th - 0.02 * H);
+  L.tank = { x: tx, y: ty, w: tw, h: th };
+  L.surf = ty + 0.14 * th;                    // waterline
+  L.tip = { x: W / 2, y: ty - 0.052 * H };    // dropper tip
+  L.bulb = { x: W / 2, y: ty - 0.115 * H, rx: 0.030 * Math.min(W, H) + 9, ry: 0.052 * H };
+  L.table = ty + th;                          // tank base line
+  grainTile();
+}
+
+/* pre-rendered grain + vignette tiles (drawn once per resize) */
+let grainCv = null, vigCv = null;
+function grainTile() {
+  grainCv = document.createElement('canvas');
+  grainCv.width = Math.max(2, Math.round(W / 2)); grainCv.height = Math.max(2, Math.round(H / 2));
+  const g = grainCv.getContext('2d');
+  const id = g.createImageData(grainCv.width, grainCv.height);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const n = 118 + ((Math.random() * 26) | 0);
+    id.data[i] = n; id.data[i + 1] = n; id.data[i + 2] = n + 6; id.data[i + 3] = 26;
+  }
+  g.putImageData(id, 0, 0);
+  vigCv = document.createElement('canvas');
+  vigCv.width = grainCv.width; vigCv.height = grainCv.height;
+  const vg = vigCv.getContext('2d');
+  const rg = vg.createRadialGradient(grainCv.width / 2, grainCv.height * 0.46, Math.min(W, H) * 0.18,
+                                     grainCv.width / 2, grainCv.height * 0.5, Math.max(W, H) * 0.62);
+  rg.addColorStop(0, 'rgba(0,0,0,0)');
+  rg.addColorStop(1, 'rgba(2,3,8,0.55)');
+  vg.fillStyle = rg; vg.fillRect(0, 0, vigCv.width, vigCv.height);
+}
+
+/* ---------- the dropper, the falling drops, the ripples ---------- */
+const drops = [];    // {x, y, vy, r, trail}
+const ripples = [];  // {x, t}  (surface rings, visual)
+let forming = null;  // {r, squeeze}
+let nextAuto = 2.2;  // first drop comes quickly — the demo lives on its own
+let autoOn = true;   // DEV hook gate: the harness silences the auto-dropper so
+                     // a measurement window sees only the plumes it seeded
+let dropCount = 0;
+
+/* ---------- dust drifting in the key-light shaft ---------- */
+const motes = [];
+for (let i = 0; i < 26; i++) motes.push({
+  x: 0.04 + Math.random() * 0.42, y: Math.random() * 0.72,
+  s: 0.6 + Math.random() * 1.2, p: Math.random() * 6.28, v: 0.010 + Math.random() * 0.022,
+});
+
+function releaseDrop(x) {
+  const tk = L.tank;
+  const sx = x === undefined ? tk.x + tk.w * (0.30 + Math.random() * 0.40)
+                             : Math.min(tk.x + tk.w * 0.92, Math.max(tk.x + tk.w * 0.08, x));
+  forming = null;
+  drops.push({ x: sx, y: L.tip.y + 4, vy: 26, r: 4.6 + Math.random() * 1.6, seed: Math.random() });
+  dropCount++;
+}
+
+function startForm() { if (!forming && forming !== 0) forming = { r: 0, squeeze: 0 }; }
+
+/* ---------- audio (synthesized, unlocked on first gesture) ---------- */
+let AC = null, muted = false;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function plop(vel) {
+  const ac = audio(); if (!ac || muted) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(300 + vel * 90, t);
+  o.frequency.exponentialRampToValueAtTime(72, t + 0.16);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.26);
+  const n = ac.createBufferSource();
+  const buf = ac.createBuffer(1, ac.sampleRate * 0.10, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  const ng = ac.createGain(); ng.gain.value = 0.05;
+  n.buffer = buf; n.connect(f).connect(ng).connect(ac.destination); n.start(t);
+}
+let stirGain = null;
+function stirNoise(on) {
+  const ac = audio(); if (!ac) return;
+  if (on && !stirGain && !muted) {
+    const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.8;
+    stirGain = ac.createGain(); stirGain.gain.value = 0;
+    src.connect(f).connect(stirGain).connect(ac.destination); src.start();
+    stirGain._src = src;
+  }
+  if (stirGain) stirGain.gain.setTargetAtTime(on && !muted ? 0.035 : 0, ac.currentTime, 0.08);
+}
+
+/* ---------- input ---------- */
+let ptr = { down: false, x: 0, y: 0, px: 0, py: 0, moved: 0 };
+function toLocal(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left), y: (e.clientY - r.top) };
+}
+canvas.addEventListener('pointerdown', e => {
+  audio();
+  const p = toLocal(e);
+  ptr = { down: true, x: p.x, y: p.y, px: p.x, py: p.y, moved: 0 };
+  const tk = L.tank;
+  if (p.y > L.surf && p.x > tk.x && p.x < tk.x + tk.w) {
+    // touched the water: a wisp of ink answers at the finger
+    const gx = ((p.x - tk.x) / tk.w) * NX, gy = ((p.y - L.surf) / (tk.h * 0.86)) * NY;
+    stirAt(gx, gy, 0, 2, 1.4);
+  } else {
+    startForm(); releaseDrop(p.x); forming = { r: 0, squeeze: 1 };
+  }
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!ptr.down) return;
+  const p = toLocal(e);
+  ptr.moved += Math.abs(p.x - ptr.x) + Math.abs(p.y - ptr.y);
+  const tk = L.tank;
+  if (p.y > L.surf + 2 && p.x > tk.x && p.x < tk.x + tk.w) {
+    const gx = ((p.x - tk.x) / tk.w) * NX, gy = ((p.y - L.surf) / (tk.h * 0.86)) * NY;
+    const dgx = ((p.x - ptr.x) / tk.w) * NX, dgy = ((p.y - ptr.y) / (tk.h * 0.86)) * NY;
+    stirAt(gx, gy, dgx, dgy, 2.2);
+    stirNoise(true);
+  }
+  ptr.x = p.x; ptr.y = p.y;
+});
+addEventListener('pointerup', () => { ptr.down = false; stirNoise(false); });
+addEventListener('keydown', e => { if (e.key === 'm' || e.key === 'M') { muted = !muted; stirNoise(false); } });
+addEventListener('resize', layout);
+
+/* ---------- rendering ---------- */
+const dyeCv = document.createElement('canvas');
+dyeCv.width = NX; dyeCv.height = NY;
+const dyeCtx = dyeCv.getContext('2d');
+const dyeImg = dyeCtx.createImageData(NX, NY);
+
+/* ink colour: water tint -> sumi black, with an indigo heart at thin edges */
+const WATER = [36, 46, 62];
+const INK = [10, 12, 24];
+const INDIGO = [88, 82, 158];
+
+function renderDye() {
+  const d = dyeImg.data;
+  let p = 0;
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      const dv = dye[IX(i + 1, j + 1)];
+      const t = dv <= 0 ? 0 : dv >= 0.8 ? 1 : dv / 0.8;
+      const s = t * t * (3 - 2 * t);
+      // depth tint: water darkens toward the floor
+      const depth = 1.05 - 0.33 * (j / NY);
+      let r = WATER[0] * depth, g = WATER[1] * depth, b = WATER[2] * depth;
+      // wisp floor: the first thin ink cools and darkens the water a shade
+      // before the core arrives — a plume must read from its first second
+      const faint = Math.min(1, dv / 0.2) * 0.5;
+      r += (INK[0] - r) * faint; g += (INK[1] - g) * faint; b += (INK[2] - b) * faint;
+      r += (INK[0] - r) * s; g += (INK[1] - g) * s; b += (INK[2] - b) * s;
+      // indigo heart: thin ink glows violet-blue where it is just taking
+      const heart = Math.sin(Math.min(1, Math.max(0, (dv - 0.06) / 0.7)) * Math.PI);
+      if (heart > 0.02) {
+        const hk = heart * 0.5 * (1 - s * 0.55);
+        r += (INDIGO[0] - r) * hk; g += (INDIGO[1] - g) * hk; b += (INDIGO[2] - b) * hk;
+      }
+      d[p++] = r; d[p++] = g; d[p++] = b; d[p++] = 255;
+    }
+  }
+  dyeCtx.putImageData(dyeImg, 0, 0);
+}
+
+function drawScene(t) {
+  const tk = L.tank;
+  // backdrop: deep studio gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#141826');
+  bg.addColorStop(0.55, '#0e1119');
+  bg.addColorStop(1, '#0a0c12');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // warm key light from the upper left, a soft shaft toward the tank
+  const key = ctx.createRadialGradient(W * 0.18, H * 0.06, 0, W * 0.18, H * 0.06, Math.max(W, H) * 0.75);
+  key.addColorStop(0, 'rgba(255,196,128,0.10)');
+  key.addColorStop(0.4, 'rgba(255,180,110,0.035)');
+  key.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = key; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  ctx.fillStyle = '#ffd9a0';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.10, -20); ctx.lineTo(W * 0.30, -20);
+  ctx.lineTo(tk.x + tk.w * 0.9, L.table); ctx.lineTo(tk.x - tk.w * 0.2, L.table);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  // table: the tank stands on a dark stone slab, contact shadow beneath
+  const tab = ctx.createLinearGradient(0, L.table - 6, 0, H);
+  tab.addColorStop(0, '#171a24');
+  tab.addColorStop(0.12, '#12141d');
+  tab.addColorStop(1, '#080a10');
+  ctx.fillStyle = tab; ctx.fillRect(0, L.table - 6, W, H - L.table + 6);
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  const sh = ctx.createRadialGradient(W / 2, L.table + 8, 2, W / 2, L.table + 8, tk.w * 0.75);
+  sh.addColorStop(0, 'rgba(0,0,0,0.75)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh;
+  ctx.beginPath(); ctx.ellipse(W / 2, L.table + 10, tk.w * 0.72, Math.max(8, H * 0.016), 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // caustic breath under the tank — light through water, landing on stone
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let c = 0; c < 3; c++) {
+    const cx = W / 2 + Math.sin(t * 0.4 + c * 2.1) * tk.w * 0.3;
+    const cy = L.table + H * 0.035 + Math.cos(t * 0.31 + c) * 4;
+    const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, tk.w * 0.22);
+    cg.addColorStop(0, 'rgba(150,190,220,0.05)'); cg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.ellipse(cx, cy, tk.w * 0.22, H * 0.02, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // ---- the water body ----
+  renderDye();
+  const wy = L.surf, wh = tk.y + tk.h - wy;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(tk.x + 2, wy, tk.w - 4, wh - 2); ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(dyeCv, tk.x + 2, wy, tk.w - 4, wh - 2);
+  // surface light band
+  const sb = ctx.createLinearGradient(0, wy, 0, wy + wh * 0.10);
+  sb.addColorStop(0, 'rgba(190,215,235,0.08)'); sb.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sb; ctx.fillRect(tk.x + 2, wy, tk.w - 4, wh * 0.10);
+  ctx.restore();
+
+  // ripples on the surface
+  for (const rp of ripples) {
+    const a = Math.max(0, 1 - rp.t / 1.4);
+    if (a <= 0) continue;
+    const rx = 6 + rp.t * tk.w * 0.30;
+    ctx.save();
+    ctx.globalAlpha = a * 0.5;
+    ctx.strokeStyle = 'rgba(200,222,240,0.8)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(rp.x, wy, rx, rx * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- the glass ----
+  ctx.save();
+  // inner wall sheen
+  ctx.globalAlpha = 0.10;
+  const ls = ctx.createLinearGradient(tk.x, 0, tk.x + tk.w * 0.16, 0);
+  ls.addColorStop(0, 'rgba(220,235,250,0.9)'); ls.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = ls; ctx.fillRect(tk.x + 2, tk.y + 2, tk.w * 0.16, tk.h - 4);
+  ctx.globalAlpha = 0.06;
+  const rs = ctx.createLinearGradient(tk.x + tk.w, 0, tk.x + tk.w * 0.88, 0);
+  rs.addColorStop(0, 'rgba(200,220,245,0.9)'); rs.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rs; ctx.fillRect(tk.x + tk.w * 0.88, tk.y + 2, tk.w * 0.12, tk.h - 4);
+  ctx.restore();
+  // rim + edges
+  ctx.save();
+  ctx.strokeStyle = 'rgba(210,228,245,0.34)';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(tk.x, tk.y, tk.w, tk.h);
+  ctx.strokeStyle = 'rgba(230,242,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(tk.x, wy); ctx.lineTo(tk.x + tk.w, wy); // waterline across the glass
+  ctx.stroke();
+  // meniscus at the walls
+  ctx.strokeStyle = 'rgba(220,238,255,0.4)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(tk.x + 1, wy - 3); ctx.quadraticCurveTo(tk.x + 5, wy, tk.x + 10, wy + 0.5);
+  ctx.moveTo(tk.x + tk.w - 1, wy - 3); ctx.quadraticCurveTo(tk.x + tk.w - 5, wy, tk.x + tk.w - 10, wy + 0.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // tank reflection on the stone (flipped, faded)
+  ctx.save();
+  ctx.globalAlpha = 0.10;
+  ctx.translate(0, (L.table + 4) * 2);
+  ctx.scale(1, -1);
+  ctx.drawImage(canvas, tk.x * DPR, (L.table - tk.h * 0.5) * DPR, tk.w * DPR, tk.h * 0.5 * DPR,
+                tk.x, L.table - tk.h * 0.5, tk.w, tk.h * 0.5);
+  ctx.restore();
+  ctx.save();
+  const fade = ctx.createLinearGradient(0, L.table, 0, L.table + tk.h * 0.5);
+  fade.addColorStop(0, 'rgba(8,10,16,0)'); fade.addColorStop(1, 'rgba(8,10,16,1)');
+  ctx.fillStyle = fade; ctx.fillRect(tk.x - 4, L.table, tk.w + 8, tk.h * 0.5);
+  ctx.restore();
+
+  // ---- the dropper ----
+  const bulb = L.bulb, tip = L.tip;
+  const squeeze = forming ? forming.squeeze : 0;
+  ctx.save();
+  // bulb (amber rubber)
+  const bg2 = ctx.createRadialGradient(bulb.x - bulb.rx * 0.4, bulb.y - bulb.ry * 0.4, 1, bulb.x, bulb.y, bulb.ry * 1.3);
+  bg2.addColorStop(0, '#c98d4e'); bg2.addColorStop(0.6, '#8a5a2e'); bg2.addColorStop(1, '#4c3018');
+  ctx.fillStyle = bg2;
+  ctx.beginPath();
+  ctx.ellipse(bulb.x, bulb.y + squeeze * 3, bulb.rx * (1 - squeeze * 0.12), bulb.ry * (1 + squeeze * 0.10), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,170,0.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(bulb.x - bulb.rx * 0.3, bulb.y - bulb.ry * 0.35, bulb.rx * 0.34, bulb.ry * 0.3, -0.5, 0, Math.PI * 2); ctx.stroke();
+  // glass tube
+  const tubeW = Math.max(5, tk.w * 0.035);
+  ctx.fillStyle = 'rgba(190,210,230,0.16)';
+  ctx.fillRect(bulb.x - tubeW / 2, bulb.y + bulb.ry * 0.8, tubeW, tip.y - bulb.y - bulb.ry * 0.8);
+  // ink column inside the tube
+  ctx.fillStyle = 'rgba(14,16,32,0.9)';
+  ctx.fillRect(bulb.x - tubeW / 2 + 1, bulb.y + bulb.ry * 0.9, tubeW - 2, (tip.y - bulb.y) * 0.55);
+  // tube highlight + tip taper
+  ctx.fillStyle = 'rgba(230,242,255,0.30)';
+  ctx.fillRect(bulb.x - tubeW / 2 + 0.5, bulb.y + bulb.ry * 0.8, 1, tip.y - bulb.y - bulb.ry * 0.8);
+  ctx.beginPath();
+  ctx.moveTo(bulb.x - tubeW / 2, tip.y - 6);
+  ctx.lineTo(bulb.x, tip.y + 3);
+  ctx.lineTo(bulb.x + tubeW / 2, tip.y - 6);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(190,210,230,0.22)'; ctx.fill();
+  ctx.restore();
+
+  // forming drop at the tip (neck stretches, then lets go)
+  if (forming) {
+    const r = forming.r;
+    ctx.save();
+    ctx.fillStyle = 'rgba(12,14,30,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(tip.x, tip.y + 2 + r * 0.7, r * 0.8, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath(); // neck to the tip
+    ctx.moveTo(tip.x - r * 0.4, tip.y - 2);
+    ctx.quadraticCurveTo(tip.x, tip.y + 2, tip.x + r * 0.4, tip.y - 2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(210,225,255,0.5)';
+    ctx.beginPath(); ctx.ellipse(tip.x - r * 0.3, tip.y + r * 0.4, r * 0.18, r * 0.3, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // falling drops: teardrops stretched by speed, with a faint ink thread
+  for (const dp of drops) {
+    const stretch = Math.min(2.6, 1 + dp.vy / 240);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(16,18,38,0.35)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(dp.x, dp.y - dp.r * stretch * 3.2); ctx.lineTo(dp.x, dp.y - dp.r); ctx.stroke();
+    ctx.fillStyle = 'rgba(11,13,28,0.96)';
+    ctx.beginPath();
+    ctx.ellipse(dp.x, dp.y, dp.r * 0.85, dp.r * stretch, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(215,228,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(dp.x - dp.r * 0.3, dp.y - dp.r * stretch * 0.3, dp.r * 0.2, dp.r * stretch * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // dust in the shaft: the air has volume
+  ctx.save();
+  ctx.fillStyle = '#e8d9be';
+  for (const m of motes) {
+    const mx = (m.x + Math.sin(t * m.v * 6 + m.p) * 0.02) * W;
+    const my = ((m.y + t * m.v * 0.28) % 0.74) * H;
+    ctx.globalAlpha = Math.max(0.02, 0.05 + 0.05 * Math.sin(t * 0.7 + m.p));
+    ctx.beginPath(); ctx.arc(mx, my, m.s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // grain + vignette: the set is never blank paper
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(grainCv, 0, 0, W, H);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(vigCv, 0, 0, W, H);
+  ctx.restore();
+}
+
+/* ---------- main loop (fixed timestep, catch-up capped) ---------- */
+let last = performance.now(), acc = 0, frames = 0, ready = false;
+const DT = 1 / 60;
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  let el = (now - last) / 1000; last = now;
+  if (el > 0.25) el = 0.25; // catch-up floor: real-time down to ~4 fps
+  acc += el;
+  let steps = 0;
+  while (acc >= DT && steps < 4) {
+    acc -= DT; steps++;
+    // dropper cycle: form, squeeze, release
+    if (!forming) {
+      nextAuto -= DT;
+      if (nextAuto <= 0) { if (autoOn) startForm(); nextAuto = 3.6 + Math.random() * 2.4; }
+    }
+    if (forming) {
+      forming.squeeze = Math.min(1, forming.squeeze + DT * 2.2);
+      forming.r = Math.min(5.4, forming.r + DT * 7.5);
+      if (forming.r >= 5.4 && forming.squeeze >= 1) {
+        releaseDrop(L.tip.x + (Math.random() - 0.5) * tkJitter());
+      }
+    }
+    // falling drops
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const dp = drops[i];
+      dp.vy += 900 * DT; // px/s^2 — the fall reads, not a drift
+      dp.y += dp.vy * DT;
+      if (dp.y >= L.surf) {
+        const tk = L.tank;
+        const gx = Math.min(NX - 1, Math.max(1, ((dp.x - tk.x) / tk.w) * NX));
+        const gy = Math.min(NY - 2, Math.max(2, 3 + Math.random() * 2));
+        injectDrop(gx, gy, Math.min(1.5, 0.7 + dp.vy / 900));
+        ripples.push({ x: dp.x, t: 0 });
+        plop(Math.min(1.4, dp.vy / 700));
+        drops.splice(i, 1);
+      }
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].t += DT;
+      if (ripples[i].t > 1.4) ripples.splice(i, 1);
+    }
+    simStep(DT);
+  }
+  drawScene(now / 1000);
+  frames++;
+  if (!ready && frames > 4) ready = true;
+}
+function tkJitter() { return L.tank.w * 0.10; }
+
+layout();
+requestAnimationFrame(tick);
+
+/* ---------- DEV hooks (harness) ---------- */
+window.__inkwaterTest = {
+  get ready() { return ready; },
+  get frames() { return frames; },
+  get t() { return simT; },
+  drops() { return dropCount; },
+  drop(x) { releaseDrop(x === undefined ? undefined : L.tank.x + L.tank.w * x); return dropCount; },
+  stir(nx, ny, dx, dy) { stirAt(nx * NX, ny * NY, dx, dy, 2.2); },
+  inkStats() {
+    let sum = 0, cnt = 0, ys = 0;
+    for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+      const d = dye[IX(i, j)];
+      if (d > 0.05) { cnt++; sum += d; ys += d * j; }
+    }
+    return {
+      coverage: cnt / (NX * NY),
+      meanDye: cnt ? sum / cnt : 0,
+      centroidY: cnt ? ys / sum / NY : 0, // 0 = surface, 1 = floor: plumes sink
+    };
+  },
+  get muted() { return muted; },
+  mute() { muted = !muted; return muted; },
+  // DEV hook: silence (or restore) the auto-dropper. The harness uses this so
+  // a measurement window sees only the plumes it seeded — an un-timed auto drop
+  // landing mid-window is the "most active phase" noise the gates can't price.
+  auto(on) { autoOn = !!on; return autoOn; },
+  reset() {
+    u.fill(0); v.fill(0); dye.fill(0); drops.length = 0; ripples.length = 0;
+    forming = null; dropCount = 0; nextAuto = 1.2; simT = 0; autoOn = true;
+  },
+};
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'INK IN WATER', accent: '#5866c8',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+  issues: [6174], span: '~7 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'Jon’s brief: drops of ink falling into a glass tank, curling into plumes, as a real fluid simulation — push it as far as you can',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

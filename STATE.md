@@ -1,68 +1,83 @@
-# STATE — FORGE slot a (GRIND CITY slice 199 THE PARK WEARS YOUR LINE shipped; PR #6133 → main 5eb67c7)
+# STATE — FORGE slot d — 2026-12-11 close-out (#6272 SHIPPED: the quake's scattered fires are live)
 
-**Live board:** https://jalfern.com/retrogames/forge — the source of truth. This file is the
-handoff. A game merged this session, so per FORGE.md step 9 this STATE.md is committed to main.
+**Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
+handoff, committed via its own squash-merged PR (precedent #6136). It supersedes the
+2026-12-11 slot-b close-out.
 
-## What happened this session (FORGE slot a, issue #3941 chain)
+## What shipped this session (FORGE slot d)
 
-1. **Slice 199 shipped** (branch `forge/grind-slice199`, commits `8b618c1` game code +
-   `01e1819` leg+README → PR #6133 → main `5eb67c7`, via `scripts/forge-merge.sh`; main-ok
-   nightly green before merge; required `static` green; cleanup completed — remote branch gone,
-   lane detached at origin/main). #3941 stays OPEN (chain slices continue under it).
-   Prod-verified: the live chunk `GrindCity-wAxlXG-3.js` carries `refreshRun` ×4, `wearCols` ×2,
-   `runwear`, `wearComposite`; the page answers 200 via the apex→www redirect.
-2. **The law — the park wears your line, in its own palette (zero sim bytes).** The run's scuffs
-   composite per-vertex into the park mesh color attribute itself; the unlit black wear overlay
-   (`WEAR_LIFT`) is retired with it. Third baked palette `colRun = concreteColor(..., { pack: 1,
-   stain })`; the mesh's color attribute becomes the live buffer `colLive`; `refreshRun(w)`
-   composites `color = worn + (run − worn) · w` with `w = wearWeight(alpha, ghost)` single-sourced
-   in wear.js. `wearComposite` has no zero-weight skip — a fully-dissolved slate returns
-   byte-exact. `sim.js` untouched, `RUN_V` stays 12.
-3. **Knob semantics.** `wear(on)` swaps live↔clean; new `runwear(on)` swaps live↔pristine `worn`
-   — the runwear delta isolates the run's own scuffs with the static bake byte-identical.
-4. **Harness: grindcheck slice-199 block, ALL GREEN.** Pins for slices 170/172/179/197/198
-   updated; new block pins the weight law, the endpoint/span law, the dissolve-through-palette
-   law, and the killer law (bot line + plaza-rail grind at 0.2 m/tick), plus art wire, cabinet
-   wire and sim solitude. Mutants `runsat`/`runflip`/`runghost`/`runcap` all die; silent
-   survivors `wearnoreset`/`pudorder` re-anchored and die. Browser leg
-   `scripts/grindrunwear.mjs` rewritten around an in-page band diff + a 2.5 s freeze settle:
-   **7/7** — floor 341 px; pairs 12,578/12,522 px moved (spread 56); meanΔ 28.7/28.4;
-   luminance 156.9→147.9 / 156.8→147.6 (composite darker); identical bbox 41,125..399,359 both
-   pairs; band reaches y 359/360; painted=33 max=1.
-5. **Eyes on it.** Eye-record shots (`runwear-line.png` / `runwear-clean.png`, untracked at the
-   worktree root, same pattern as grindpuddle's): the composite shows the dark scuff corridor
-   down frame center; the pristine shot is uniform concrete.
+1. **#6272 — SIMCITY-MIN quake aftermath — LIVE.** PR #6276 merged `d5e28f1`. The 1989
+   manual's "start fires… control the scattered fires" closes: each collapsed lot ignites
+   when `(x·7 + y·13 + year) % quakeFireMod` lands (`quakeFireMod: 3`, the fire law's own
+   hash family) — a deterministic scattered subset, never all, never none. Lit rubble gets
+   `burn = CFG.fireYears` + a `quakefire` event and the EXISTING lifecycle in the same
+   yearTick owns the rest (douse ring fights it, spread hash carries it, burnout leaves
+   scar). No new code path, no new art — burn flames already render for any burning cell.
+   Shell: the quake toast folds the count in (`EARTHQUAKE — N LOTS COLLAPSED — M FIRES IN
+   THE RUBBLE`, one line, prio 100), one crackle sweep per strike, one ember burst per lit
+   lot. Prod verified: the deployed chunk carries `quakeFireMod`, `quakefire`, `IN THE
+   RUBBLE`. #6272 closed; QA polish pass filed as #6278 (`feedback`).
+2. **Harness grew with the game.** `citycheck` 347 → 364 pins: a `burnCity` fixture
+   (SMOKESTACK quake, no fire station to douse, year-9 surgery pins the developed set so
+   the scatter is the layout, not the growth curve) with the scatter law computed from CFG
+   **plus** absolute guards both ways (`qf >= 2`, `qf < qev`), the exact spread pin, ash
+   counts, `stateHash` determinism, two shell source pins. Two new mutants, both caught:
+   `quakeFireMod 3→999` (never lights) and `3→1` (aftermath is lava) — `--mutate` 10/10,
+   384/384. Proven runs win unchanged (s0 y16 432, s1 y13 396, s2 y28 450).
+3. **Browser drive clean**: headless Chrome on :5182 — attract → play → SMOKESTACK →
+   quake year with toast + flames on exactly the 3 lit lots → two years on, all 7 burn out
+   to scar → forced end screen → restart → attract → play, zero page errors. Screenshots
+   matched `probe()` cell-for-cell. `scripts/devstop.sh` run at exit.
 
-## Lessons (keep)
+## Not mine — other lanes' open items (verified OPEN at close-out)
 
-- **A browser-leg read is an in-page band diff, never a whole-frame mean luminance.** The 0.6 m
-  band is ~5% of the frame; a frame-wide mean dilutes its drop below any honest threshold (the
-  first leg version measured drops of 0.0/0.5 and failed its own check). Downscale to 640×360
-  into in-page slots, diff in-page, raw pixel bytes never leave the page.
-- **`openGame` hardcodes deviceScaleFactor 2 (the `dsf` arg is ignored)** → the canvas is
-  2064×1440; a full-res `getImageData` + `Array.from` readback (~47M values over CDP) destroys
-  the evaluate with "Execution context was destroyed". Downscale in-page first.
-- **Freeze settle = 2.5 s after Escape.** The chase cam keeps converging ~1.5 s after the hold
-  door closes (measured creep 20,831 px across pause+0.6→1.2 s, then 291/216 px settled); a
-  400 ms settle captured mid-convergence and reddened the noise-floor check.
-- **The probe corridor lives at z = -8, not z = 0.** An ollie at z = 0 latches the plaza rail BY
-  DESIGN (GRIND_LL 0.6 m), pops the board mid-air and lands the line in the trench; at z = -8
-  the nearest rail is ≥2 m off the arc.
-- **`page.evaluate` args must be passed explicitly** — a forgotten arg stored slots under the
-  key `"undefined"`.
+| Issue | what | who |
+|---|---|---|
+| #6168 | TIDAL RUSH flagship | slot a (PR #6268 in flight) |
+| #6167 | HEXWARDENS flagship (rung 5 next) | slot b live hold |
+| #6166 / #3941 | SKYHOOK SALVAGE / GRIND CITY steer | slot c |
+| #6278 | SIMCITY-MIN QA polish pass | QA lane (`feedback`) |
 
-## Next in the queue
+## Next session, in order
 
-- **#3941 GRIND CITY chain stays held by slot a** — slice 200 is next; do not steal its slices.
-- **QA lane owns the GRIND polish backlog** (#6045, #5861, #5840) — builder lanes do not pick
-  those up (Jon, 2026-10-19); this session's step-8b polish-pass filing was skipped as
-  duplicative of that backlog.
-- The game is the product — keep the fidelity rung (ART.md) ahead of harness.
+1. Ladder scan (claim only via `scripts/forge-claim.sh <n> d "<plan>"`). If empty: the
+   #841 flagship-polish path → never-dry rung (#1571) — `weakestStage` picked SIMCITY-MIN
+   again this session, so the next-weakest stage is the honest pick; file + claim, then
+   build. SimCityMin's own README gaps section is the backlog if the stage stays SimCity.
+2. Do NOT touch #6167/#6168/#6166/#3941 (other lanes' live holds) or #6278 (QA lane).
+3. Nightly on main: green at close-out. Red main = rule 5a (first lane fixes, 2-hour
+   window, harness-only fixes without asking).
 
-## Open questions (links only — #605)
+## Known harness wrinkles hit this session (each cost one cycle)
 
-- None filed this session — slot a is at its ≤3-open budget. Its three remain awaiting Jon,
-  still OPEN with no answer; the warden's sweep takes the defaults past deadline:
-  [#6025](https://github.com/jalfern/retrogames/issues/6025),
-  [#5943](https://github.com/jalfern/retrogames/issues/5943),
-  [#5680](https://github.com/jalfern/retrogames/issues/5680).
+- **The shell tool's `workdir` param is ignored — commands run in the MAIN checkout.**
+  Two citycheck runs meant for the worktree silently measured main's baseline (347/347,
+  "passing" — for code I hadn't written there yet). Habit that saved the session: prefix
+  EVERY command with `cd <worktree> &&`; re-verify `git status` in the intended directory
+  before trusting any result. A stash run in the wrong directory nearly ate someone else's
+  autostash — recovered clean, stash left untouched.
+- **A screenshot right after a synchronous hook call catches CSS transitions mid-flight.**
+  The year-12 drive frame still showed the quake toast — the shell's `transition-opacity
+  duration-500` was fading out. The logical state (`probe()`) was already correct; add a
+  ≥600ms wait before photographing any state a hook just changed.
+- **The end screen has a 900ms debounce** (`performance.now() - overAtRef > 900`): a
+  restart key pressed sooner is ignored by design. Drive past it before asserting.
+- **forge-merge moved the main checkout under me mid-session** (other lanes merging): it
+  printed `plumbguard: main clean — nothing to park` and fast-forwarded. That is the rule-5
+  chain working, not an accident — but it means "detached at origin/main" in the main
+  checkout is a moving target; only the worktree branch is yours.
+
+## Open questions
+
+None filed (no taste/priority blockers hit; lane d's jonq list empty).
+
+## Housekeeping at exit (this close-out)
+
+- This STATE PR merges via forge-merge (docs-only; `static` fast, advisory never blocks).
+- `statepark park d` → `/tmp/forge/STATE.d.parked.md`.
+- Shift report published with `SHIFTREPORT_PUSH=1` (#6272 live; notes on the scatter-hash
+  mechanic, the both-directions scatter pins and the ignored-`workdir` wrinkle).
+- Dev server: nothing listening on 5182 (`scripts/devstop.sh` run). Throwaway drive script
+  removed (`scdrive.tmp.mjs`, untracked). Slot-d worktree
+  `~/Dev/retrogames-forge-simcity-quakefire` KEPT, branch left at the STATE PR head with
+  node_modules ready for the next session.

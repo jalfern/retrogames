@@ -1,0 +1,957 @@
+// HEXWARDENS — the pure sim. No DOM, no React: Node can import this file
+// directly (hexwardenscheck proves the rules with it). Every random the sim
+// consumes comes from the seed (seedRng / mulberry32) — Math.random never
+// touches anything here, so seed + input stream ⇒ identical hashes.
+//
+// The board is a pointy-top hex field stored as odd-r offset tiles and
+// reasoned about in cube coordinates. Elevation is a tactical resource:
+// cliffs (Δelev ≥ 2) are impassable, high ground buys vision (+1 per level
+// above the unit's own tile... no — sight radius gains the unit's elevation)
+// and strikes (+2 damage per level of advantage, capped +4). Groves and
+// ruins are cover (+1 def). Fog of war is per-side: a unit standing outside
+// a side's vision is invisible TO THAT SIDE — the CPU general hunts only
+// what it has seen, and remembers where it last saw things. That is the
+// ambush: hide in the dark and the warband walks past you.
+//
+// Turn loop: player phase (act each unit once: move, then strike or wait)
+// → CPU phase (one enemy unit acts per beat, general last) → next turn.
+// Win by killing the enemy GENERAL; lose when the whole squad is down.
+
+import { seedRng } from '../../utils/gameContract.js'
+
+export const COLS = 15
+export const ROWS = 12
+export const HEX = 15                 // pointy-top hex radius (px)
+export const LIFT = 4                 // px of plate rise per elevation level
+export const TILES = COLS * ROWS
+export const CURSOR_REPEAT = 7        // ticks between cursor steps while held
+export const CPU_BEAT = 14            // ticks between enemy unit actions
+export const MAX_TURNS = 60           // the board never runs forever; a stall is a loss of nerve, not a draw
+
+export const CLASSES = {
+    warden:     { name: 'WARDEN',     hp: 19, mov: 3, atk: 6, def: 2, rng: [1, 1], sight: 3 },
+    lancer:     { name: 'LANCER',     hp: 15, mov: 5, atk: 6, def: 1, rng: [1, 1], sight: 3 },
+    skirmisher: { name: 'SKIRMISHER', hp: 12, mov: 4, atk: 5, def: 0, rng: [2, 3], sight: 4 },
+    vigil:      { name: 'VIGIL',      hp: 13, mov: 4, atk: 4, def: 1, rng: [1, 1], sight: 6 },
+    general:    { name: 'GENERAL',    hp: 16, mov: 4, atk: 6, def: 2, rng: [1, 1], sight: 4 },
+    brute:      { name: 'BRUTE',      hp: 16, mov: 3, atk: 7, def: 1, rng: [1, 1], sight: 3 },
+    fighter:    { name: 'FIGHTER',    hp: 13, mov: 4, atk: 5, def: 1, rng: [1, 1], sight: 3 },
+    cart:       { name: 'CART',       hp: 8,  mov: 2, atk: 0, def: 0, rng: [0, 0], sight: 2 },
+}
+export const SQUAD = ['warden', 'lancer', 'skirmisher', 'vigil']
+
+// Rung 3 (#6167): armies, terrain effects and missions are DATA. The CPU brain
+// never reads these tables — it reads units — so a new army or mission needs
+// no brain change.
+export const ARMIES = {
+    warband:   { name: 'THE WARBAND',   roster: ['general', 'brute', 'fighter', 'fighter', 'skirmisher'] },
+    marauders: { name: 'THE MARAUDERS', roster: ['brute', 'fighter', 'fighter', 'fighter', 'skirmisher'] },
+    ironclad:  { name: 'THE IRONCLAD',  roster: ['general', 'vigil', 'brute', 'fighter', 'skirmisher'] },
+}
+
+// def = cover bonus, cost = movement points to enter, heal = hp restored at
+// the START of the owner's turn (groves mend the wounded; marsh bogs feet).
+export const TERRAIN = {
+    plain: { def: 0, cost: 1, heal: 0 },
+    grove: { def: 1, cost: 1, heal: 1 },
+    ruin:  { def: 1, cost: 1, heal: 0 },
+    marsh: { def: 0, cost: 2, heal: 0 },
+}
+
+// One mission per seed (seed % MISSIONS.length). Each names its own squad,
+// enemy army and objective law; `exit` is the shrine's fixed destination.
+export const MISSIONS = [
+    {
+        id: 'ambush', name: 'AMBUSH AT CRANEFORD', army: 'warband', squad: SQUAD,
+        objective: { kind: 'slay', title: 'Slay the enemy general' },
+        winLine: 'THE GENERAL FALLS', loseLine: 'THE WARDENS BREAK',
+    },
+    {
+        id: 'ford', name: 'HOLD THE FORD', army: 'marauders', squad: SQUAD,
+        objective: { kind: 'survive', turns: 12, title: 'Hold the field for 12 turns' },
+        winLine: 'THE FIELD IS HELD', loseLine: 'THE FORD IS LOST',
+    },
+    {
+        id: 'shrine', name: 'ESCORT TO THE SHRINE', army: 'ironclad',
+        squad: ['warden', 'lancer', 'vigil', 'fighter', 'cart'],
+        exit: { c: 7, r: 6 },
+        objective: { kind: 'escort', cls: 'cart', title: 'Escort the cart to the shrine' },
+        winLine: 'THE SHRINE IS REACHED', loseLine: 'THE CART BREAKS',
+    },
+]
+
+// ---------------------------------------------------------------- hexes ----
+export const key = (c, r) => r * COLS + c
+export const inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS
+
+const CUBE_DIRS = [[1, -1, 0], [1, 0, -1], [0, 1, -1], [-1, 1, 0], [-1, 0, 1], [0, -1, 1]]
+
+export function toCube(c, r) {
+    const x = c - ((r - (r & 1)) >> 1)
+    const z = r
+    return { x, y: -x - z, z }
+}
+function fromCube(x, z) {
+    return { c: x + ((z - (z & 1)) >> 1), r: z }
+}
+export function hexDist(c1, r1, c2, r2) {
+    const a = toCube(c1, r1), b = toCube(c2, r2)
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z))
+}
+export function neighbors(c, r) {
+    const { x, z } = toCube(c, r)
+    const out = []
+    for (const [dx, , dz] of CUBE_DIRS) {
+        const p = fromCube(x + dx, z + dz)
+        if (inBounds(p.c, p.r)) out.push(p)
+    }
+    return out
+}
+// screen position of a tile's CENTER (odd-r offset, pointy-top)
+export const hexX = (c, r) => HEX * Math.sqrt(3) * (c + (r & 1) * 0.5) + HEX * Math.sqrt(3) / 2
+export const hexY = (r) => HEX * 1.5 * r + HEX
+
+// ------------------------------------------------------------ terrain ------
+export const terrDef = (t) => TERRAIN[t.terr].def
+export const heightBonus = (ae, de) => Math.min(4, 2 * Math.max(0, ae - de))
+
+function genElevation(rng) {
+    // smooth value noise: a 4x3 control grid, smoothstep-upsampled to the board
+    const GW = 4, GH = 3
+    const ctrl = []
+    for (let i = 0; i < GW * GH; i++) ctrl.push(rng())
+    const smooth = (t) => t * t * (3 - 2 * t)
+    const elev = new Uint8Array(TILES)
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const gx = (c / (COLS - 1)) * (GW - 1)
+            const gy = (r / (ROWS - 1)) * (GH - 1)
+            const x0 = Math.floor(gx), y0 = Math.floor(gy)
+            const x1 = Math.min(x0 + 1, GW - 1), y1 = Math.min(y0 + 1, GH - 1)
+            const fx = smooth(gx - x0), fy = smooth(gy - y0)
+            const v00 = ctrl[y0 * GW + x0], v10 = ctrl[y0 * GW + x1]
+            const v01 = ctrl[y1 * GW + x0], v11 = ctrl[y1 * GW + x1]
+            const v = (v00 * (1 - fx) + v10 * fx) * (1 - fy) + (v01 * (1 - fx) + v11 * fx) * fy
+            elev[key(c, r)] = Math.max(0, Math.min(3, Math.round(v * 3.4 - 0.2)))
+        }
+    }
+    return elev
+}
+
+function connected(elev, from, to) {
+    // BFS over passable steps (Δelev ≤ 1) from `from`; is `to` reached?
+    const seen = new Uint8Array(TILES)
+    const q = [key(from.c, from.r)]
+    seen[q[0]] = 1
+    const target = key(to.c, to.r)
+    while (q.length) {
+        const k = q.pop()
+        if (k === target) return true
+        const c = k % COLS, r = (k / COLS) | 0
+        for (const n of neighbors(c, r)) {
+            const nk = key(n.c, n.r)
+            if (seen[nk]) continue
+            if (Math.abs(elev[nk] - elev[k]) > 1) continue
+            seen[nk] = 1
+            q.push(nk)
+        }
+    }
+    return false
+}
+
+function deployTiles(rng, side, want) {
+    // want spread-out tiles on the side's edge (cols 0-2 player, right enemy)
+    const cols = side === 0 ? [0, 1, 2] : [COLS - 1, COLS - 2, COLS - 3]
+    const picks = []
+    let guard = 0
+    while (picks.length < want && guard++ < 400) {
+        const c = cols[(rng() * cols.length) | 0]
+        const r = (rng() * ROWS) | 0
+        if (picks.some((p) => hexDist(p.c, p.r, c, r) < 2)) continue
+        picks.push({ c, r })
+    }
+    // top-up deterministically if the random picks clustered
+    for (let r = 1; r < ROWS && picks.length < want; r += 2) {
+        for (const c of cols) {
+            if (picks.length >= want) break
+            if (!picks.some((p) => p.c === c && p.r === r)) picks.push({ c, r })
+        }
+    }
+    return picks.slice(0, want)
+}
+
+export function makeGame(seed) {
+    seed = (seed >>> 0) || 1
+    const rng = seedRng(seed)
+    const mission = MISSIONS[seed % MISSIONS.length]
+    const squadRoster = mission.squad
+    const armyRoster = ARMIES[mission.army].roster
+    let elev = null, terr = null, pDep = null, eDep = null
+    // a board that cannot be crossed is not a board — regenerate deterministically
+    for (let attempt = 0; attempt < 48; attempt++) {
+        const e = genElevation(rng)
+        const t = new Array(TILES)
+        for (let i = 0; i < TILES; i++) {
+            const roll = rng()
+            t[i] = { elev: e[i], terr: roll < 0.12 ? 'grove' : roll < 0.18 ? 'ruin' : roll < 0.30 ? 'marsh' : 'plain' }
+        }
+        const pd = deployTiles(rng, 0, squadRoster.length)
+        const ed = deployTiles(rng, 1, armyRoster.length)
+        // deployment tiles must be passable ground and the field must connect
+        const okDep = pd.every((p) => Math.abs(e[key(p.c, p.r)] - e[key(pd[0].c, pd[0].r)]) <= 2)
+        let ok = okDep
+        if (ok) {
+            for (let i = 1; i < pd.length && ok; i++) ok = connected(e, pd[0], pd[i])
+            for (let i = 1; i < ed.length && ok; i++) ok = connected(e, ed[0], ed[i])
+            if (ok) ok = connected(e, pd[0], ed[0])
+            // the shrine's exit must sit on the same walkable field
+            if (ok && mission.exit) ok = connected(e, pd[0], mission.exit)
+        }
+        if (ok) { elev = e; terr = t; pDep = pd; eDep = ed; break }
+    }
+    if (!elev) {
+        // practically unreachable: flatten the world rather than ship a broken board
+        elev = new Uint8Array(TILES)
+        terr = new Array(TILES).fill(0).map(() => ({ elev: 0, terr: 'plain' }))
+        pDep = deployTiles(seedRng(seed ^ 0x51), 0, squadRoster.length)
+        eDep = deployTiles(seedRng(seed ^ 0x9e), 1, armyRoster.length)
+    }
+    const tiles = terr.map((t, i) => ({ elev: elev[i], terr: t.terr }))
+    // force deployment ground (and the shrine exit) plain — the ≤2 elevation
+    // band check ran at generation
+    const put = (list) => list.forEach((p) => { tiles[key(p.c, p.r)].terr = 'plain' })
+    put(pDep); put(eDep)
+    if (mission.exit) put([mission.exit])
+
+    const units = []
+    let id = 0
+    pDep.forEach((p, i) => units.push(mkUnit(id++, 0, squadRoster[i], p.c, p.r)))
+    eDep.forEach((p, i) => units.push(mkUnit(id++, 1, armyRoster[i], p.c, p.r)))
+    // rung 4 — freight doctrine: the shrine's exit rides the CART as a unit
+    // property. The brain reads UNITS, never mission names: a unit carrying a
+    // goal hauls to it. makeGame is the data layer that wires mission→unit,
+    // exactly as rung 3 wired armies→units.
+    if (mission.exit) for (const u of units) if (u.cls === 'cart') u.goal = { c: mission.exit.c, r: mission.exit.r }
+
+    const gs = {
+        seed, tick: 0, turn: 1, phase: 'player', end: null, score: 0,
+        mission, squadMax: squadRoster.length, armyMax: armyRoster.length,
+        tiles, units,
+        observed: [new Uint8Array(TILES), new Uint8Array(TILES)],
+        vis: [new Set(), new Set()],
+        lastSeen: [{}, {}],           // side → { unitId: {c,r,turn} } — memory of the enemy
+        blood: [new Map(), new Map()], // side → Map(tileKey → deaths) — memory of where OURS fell
+        sel: null,                    // { id, moved } | null
+        cursor: { c: pDep[0].c, r: pDep[0].r },
+        prev: { left: false, right: false, up: false, down: false, a: false, b: false },
+        hold: { left: 0, right: 0, up: 0, down: 0 },
+        cpuOrder: [], cpuIdx: 0, cpuBeat: 0,
+        events: [],
+        rng,
+    }
+    // CPU order: fighters first, the general LAST — it reacts to the board
+    // its pawns have just made.
+    gs.cpuOrder = units.filter((u) => u.side === 1).sort((a, b) => (a.cls === 'general' ? 1 : 0) - (b.cls === 'general' ? 1 : 0)).map((u) => u.id)
+    computeVision(gs, 0)
+    computeVision(gs, 1)
+    return gs
+}
+
+function mkUnit(id, side, cls, c, r) {
+    const k = CLASSES[cls]
+    return { id, side, cls, c, r, hp: k.hp, maxHp: k.hp, acted: false, moved: false, alive: true }
+}
+
+// ---------------------------------------------------------------- fog ------
+export function sightRadius(gs, u) {
+    return CLASSES[u.cls].sight + gs.tiles[key(u.c, u.r)].elev
+}
+
+export function computeVision(gs, side) {
+    const vis = new Set()
+    for (const u of gs.units) {
+        if (!u.alive || u.side !== side) continue
+        const rad = sightRadius(gs, u)
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                if (hexDist(u.c, u.r, c, r) <= rad) {
+                    const k = key(c, r)
+                    vis.add(k)
+                    gs.observed[side][k] = 1
+                }
+            }
+        }
+    }
+    gs.vis[side] = vis
+    // memory: where did the OTHER side's units stand, as seen by this side?
+    for (const e of gs.units) {
+        if (e.side === side || !e.alive) continue
+        if (vis.has(key(e.c, e.r))) gs.lastSeen[side][e.id] = { c: e.c, r: e.r, turn: gs.turn }
+    }
+}
+const refreshVision = (gs) => { computeVision(gs, 0); computeVision(gs, 1) }
+export const visibleTo = (gs, side, c, r) => gs.vis[side].has(key(c, r))
+export const hiddenFrom = (gs, side, u) => !visibleTo(gs, side, u.c, u.r)
+
+// ----------------------------------------------------------- movement -----
+export function unitAt(gs, c, r) {
+    return gs.units.find((u) => u.alive && u.c === c && u.r === r) || null
+}
+
+// Dijkstra over passable steps; enemies block, friends pass but cannot be
+// ended on. Returns Map(key → cost) of LANDABLE tiles (includes own tile).
+export function reachable(gs, u) {
+    const start = key(u.c, u.r)
+    const dist = new Map([[start, 0]])
+    const frontier = [[0, start]]
+    const mov = CLASSES[u.cls].mov
+    while (frontier.length) {
+        frontier.sort((a, b) => a[0] - b[0])
+        const [d, k] = frontier.shift()
+        if (d > (dist.get(k) ?? Infinity)) continue
+        if (d >= mov) continue
+        const c = k % COLS, r = (k / COLS) | 0
+        for (const n of neighbors(c, r)) {
+            const nk = key(n.c, n.r)
+            const nd = d + TERRAIN[gs.tiles[nk].terr].cost   // marsh bogs: 2 pts
+            if (nd > mov) continue
+            if (Math.abs(gs.tiles[nk].elev - gs.tiles[k].elev) > 1) continue // cliff
+            const occ = unitAt(gs, n.c, n.r)
+            if (occ && occ.side !== u.side) continue                          // enemies block
+            if (nd < (dist.get(nk) ?? Infinity)) {
+                dist.set(nk, nd)
+                frontier.push([nd, nk])
+            }
+        }
+    }
+    const land = new Map()
+    for (const [k, d] of dist) {
+        const c = k % COLS, r = (k / COLS) | 0
+        const occ = unitAt(gs, c, r)
+        if (occ && occ.id !== u.id) continue                                  // cannot end on anyone
+        land.set(k, d)
+    }
+    return land
+}
+
+export function canAttack(gs, att, def) {
+    if (!att.alive || !def.alive || att.side === def.side) return false
+    const [lo, hi] = CLASSES[att.cls].rng
+    const d = hexDist(att.c, att.r, def.c, def.r)
+    return d >= lo && d <= hi
+}
+export function damageOf(gs, att, def, fromC, fromR) {
+    const ae = gs.tiles[key(fromC ?? att.c, fromR ?? att.r)].elev
+    const de = gs.tiles[key(def.c, def.r)].elev
+    return Math.max(1, CLASSES[att.cls].atk + heightBonus(ae, de) - CLASSES[def.cls].def - terrDef(gs.tiles[key(def.c, def.r)]))
+}
+export function targetsFrom(gs, u, c, r) {
+    const [lo, hi] = CLASSES[u.cls].rng
+    return gs.units.filter((e) => e.alive && e.side !== u.side && (() => {
+        const d = hexDist(c, r, e.c, e.r)
+        return d >= lo && d <= hi
+    })())
+}
+
+export function moveUnit(gs, id, c, r) {
+    const u = gs.units.find((x) => x.id === id)
+    if (!u || !u.alive || u.moved || gs.phase !== 'player' || u.side !== 0) return false
+    if (!reachable(gs, u).has(key(c, r))) return false
+    gs.events.push({ type: 'move', id, from: [u.c, u.r], to: [c, r] })
+    u.c = c; u.r = r; u.moved = true
+    refreshVision(gs)
+    checkEnd(gs)   // the cart reaching the shrine ends it the moment it lands
+    return true
+}
+
+export function attack(gs, attId, defId) {
+    const att = gs.units.find((x) => x.id === attId)
+    const def = gs.units.find((x) => x.id === defId)
+    if (!att || !def || !att.alive || !def.alive || gs.phase !== 'player') return null
+    if (!canAttack(gs, att, def)) return null
+    const dmg = damageOf(gs, att, def)
+    def.hp -= dmg
+    const killed = def.hp <= 0
+    if (killed) { def.hp = 0; def.alive = false; markBlood(gs, def, def.c, def.r) }
+    let counter = 0
+    if (!killed && canAttack(gs, def, att)) {
+        counter = Math.max(1, Math.floor(damageOf(gs, def, att) / 2))
+        att.hp -= counter
+        if (att.hp <= 0) { att.hp = 0; att.alive = false; markBlood(gs, att, att.c, att.r) }
+    }
+    att.acted = true; att.moved = true
+    gs.sel = null
+    if (att.side === 0) gs.score += dmg * 10 + (killed ? 150 : 0)
+    gs.events.push({ type: 'attack', att: attId, def: defId, dmg, counter, killed, at: [def.c, def.r] })
+    refreshVision(gs)
+    checkEnd(gs)
+    return { dmg, counter, killed }
+}
+
+export function waitUnit(gs, id) {
+    const u = gs.units.find((x) => x.id === id)
+    if (!u || !u.alive || !u.moved || gs.phase !== 'player') return false
+    u.acted = true
+    gs.sel = null
+    return true
+}
+
+export function endPlayerTurn(gs) {
+    if (gs.phase !== 'player' || gs.end) return false
+    gs.phase = 'cpu'
+    gs.cpuIdx = 0; gs.cpuBeat = 0
+    gs.sel = null
+    gs.events.push({ type: 'turn', side: 1 })
+    healAtTurnStart(gs, 1)   // the warband mends at the top of its turn
+    return true
+}
+
+// Grove healing: at the START of a side's turn every wounded unit standing on
+// grove ground recovers TERRAIN.heal hp, capped at maxHp. Evented so the shell
+// can chime and pop it; deterministic, no rng.
+export function healAtTurnStart(gs, side) {
+    for (const u of gs.units) {
+        if (u.side !== side || !u.alive) continue
+        const heal = TERRAIN[gs.tiles[key(u.c, u.r)].terr].heal
+        if (heal > 0 && u.hp < u.maxHp) {
+            u.hp = Math.min(u.maxHp, u.hp + heal)
+            gs.events.push({ type: 'heal', id: u.id, amount: heal, at: [u.c, u.r] })
+        }
+    }
+}
+
+function startPlayerTurn(gs) {
+    gs.turn++
+    gs.phase = 'player'
+    for (const u of gs.units) { u.acted = false; u.moved = false }
+    refreshVision(gs)
+    gs.events.push({ type: 'turn', side: 0 })
+    healAtTurnStart(gs, 0)
+    if (gs.turn > MAX_TURNS) { gs.end = 'loss'; gs.phase = 'over'; gs.events.push({ type: 'end', result: 'loss' }) } // a stall is a loss of nerve
+    checkEnd(gs)   // survive: the win lands at the start of turn N+1
+}
+
+function checkEnd(gs) {
+    if (gs.end) return   // idempotent: hooks may fire more than once per beat
+    if (objectivesWin(gs)) gs.end = 'win'
+    else if (objectivesLost(gs)) gs.end = 'loss'
+    if (gs.end) { gs.phase = 'over'; gs.events.push({ type: 'end', result: gs.end }) }
+}
+
+// The mission's own win law. No mission (hand-built scenes) ⇒ the old law:
+// the enemy general falls.
+function objectivesWin(gs) {
+    const o = gs.mission && gs.mission.objective
+    if (!o || o.kind === 'slay') {
+        const gen = gs.units.find((u) => u.side === 1 && u.cls === 'general')
+        return !!(gen && !gen.alive)   // the `gen &&` guard: an army with no
+                                       // general (marauders) can never insta-win
+    }
+    if (o.kind === 'survive') return gs.turn > o.turns
+    if (o.kind === 'escort') {
+        return gs.units.some((u) => u.side === 0 && u.alive && u.cls === o.cls &&
+            u.c === gs.mission.exit.c && u.r === gs.mission.exit.r)
+    }
+    return false
+}
+
+function objectivesLost(gs) {
+    const squad = gs.units.filter((u) => u.side === 0 && u.alive)
+    if (squad.length === 0) return true
+    const o = gs.mission && gs.mission.objective
+    if (o && o.kind === 'escort') {
+        // the freight IS the mission: a cart that was fielded but broke ends
+        // it. The fielded guard keeps hand-built scenes without a cart from
+        // insta-losing.
+        const fielded = gs.units.some((u) => u.side === 0 && u.cls === o.cls)
+        const alive = gs.units.some((u) => u.side === 0 && u.alive && u.cls === o.cls)
+        return fielded && !alive
+    }
+    return false
+}
+
+// ------------------------------------------------------------ CPU brain ----
+// Slice 2: the ambush brain deepens (#6167 feature 4). The warband reads the
+// threat map — it shuns tiles the squad can hit hard and flanks around them,
+// silences soft targets first, finishes the wounded, refuses trades that kill
+// it for less than they take, screens its general (anything within 2 is
+// intercepted), and the general retreats to safe ground when badly threatened
+// with no kill available. Rung 5 adds blood memory: the step law shuns ground
+// where this side has already fallen. Slice 1's laws survive: strike what it
+// can see, hunt what it has seen, the empty-field ambush perch. Still
+// deterministic: seeded tie-breaks only, zero Math.random.
+const TARGET_VALUE = { skirmisher: 6, vigil: 4, brute: 2, fighter: 0, lancer: 0, warden: 0, general: 0 }
+const COUNTER_W = 5        // score weight of a strike's expected counter damage
+const THREAT_W = 4         // score weight of a move tile's incoming threat
+const SCREEN_W = 6         // score weight of a move tile that screens the freight
+const BLOOD_N = 2          // deaths in a neighborhood that stain it (blood memory)
+const BLOOD_W = 12         // score weight of a step tile inside a blood zone
+
+// ---------------------------------------------------- freight doctrine ------
+// Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
+// hauls AND screens. Two laws, both reading UNITS only — never mission names.
+//
+// HAUL: makeGame stamps the shrine's exit onto the cart as `u.goal` (the data
+// layer wires mission→unit, exactly as rung 3 wired armies→units). A unit
+// carrying a goal hauls to it, ahead of seen foes, memory and probe.
+//
+// SCREEN: symmetry with the general's bodyguard. A foe within 2 of OUR cart
+// is an intruder — fog-honest, because the cart's sight is 2, so anything
+// that close is always seen by the cart's side. It gets the same +20 guard
+// bonus in strikeScore and becomes the intercept move target; and any tile
+// that stands between a SEEN foe and the cart scores SCREEN_W, so the guard
+// forms a lane even before the foe is next to the freight.
+export function ownFreight(gs, u) {
+    if (u.cls === 'cart') return null
+    return gs.units.find((x) => x.side === u.side && x.cls === 'cart' && x.alive) || null
+}
+export function freightIntruder(gs, u) {
+    const cart = ownFreight(gs, u)
+    if (!cart) return null
+    return gs.units.find((f) => f.alive && f.side !== u.side
+        && hexDist(f.c, f.r, cart.c, cart.r) <= 2) || null
+}
+// Does tile (c,r) screen the cart — nearer the cart than a SEEN foe and on
+// the lane between them? Exported: hexwardenscheck pins the geometry.
+export function screensFreight(gs, u, c, r) {
+    const cart = ownFreight(gs, u)
+    if (!cart) return false
+    const dc = hexDist(c, r, cart.c, cart.r)
+    for (const f of gs.units) {
+        if (!f.alive || f.side === u.side) continue
+        if (!visibleTo(gs, u.side, f.c, f.r)) continue
+        const df = hexDist(f.c, f.r, cart.c, cart.r)
+        if (dc >= df) continue
+        if (hexDist(f.c, f.r, c, r) + dc <= df + 1) return true
+    }
+    return false
+}
+
+// ------------------------------------------------------ blood memory ------
+// Rung 5 (#6167, follow-up #6237-4): the side that bled remembers the ground
+// that ate it. Every death is stamped on the DEAD UNIT'S OWN side's blood map
+// at the hex it fell on; a tile whose neighborhood (itself + 6 neighbors)
+// holds at least BLOOD_N deaths becomes a blood zone, and the brain's step
+// law shuns zones (BLOOD_W, urgency-faded like threat so the endgame still
+// resolves). Strike, retreat and perch are untouched — blood shapes where a
+// unit walks, not what it fights.
+//
+// Fog honesty lives in the stamp: markBlood only writes ground the dying side
+// could see. A side always sees its own units, so a side's own fallen always
+// stain — the enemy's fallen leave this map blank (their threat is read
+// through strikeThreat, not through blood).
+//
+// Design note (#237): the #6237-4 example — "player loses two units… CPU
+// avoids that lane" — has the direction backwards. The side that bled is the
+// side that avoids: the map is keyed by the LOSING side's own units. In a
+// human game the CPU's blood is written by the player's ambushes; in
+// self-play both sides learn from their own losses.
+export function bloodZones(gs, side) {
+    const zones = new Set()
+    const m = gs.blood[side]
+    if (m.size === 0) return zones
+    // only tiles near a death can stain: the death tiles plus their rings
+    const cand = new Set(m.keys())
+    for (const k of m.keys()) {
+        const c = k % COLS, r = (k / COLS) | 0
+        for (const p of neighbors(c, r)) cand.add(key(p.c, p.r))
+    }
+    for (const k of cand) {
+        const c = k % COLS, r = (k / COLS) | 0
+        let sum = m.get(k) ?? 0
+        for (const p of neighbors(c, r)) sum += m.get(key(p.c, p.r)) ?? 0
+        if (sum >= BLOOD_N) zones.add(k)
+    }
+    return zones
+}
+
+function markBlood(gs, dead, c, r) {
+    if (!visibleTo(gs, dead.side, c, r)) return   // fog: only witnessed ground stains
+    const k = key(c, r)
+    const m = gs.blood[dead.side]
+    m.set(k, (m.get(k) ?? 0) + 1)
+}
+
+// The worst damage `u` would take standing on each landable tile, from the
+// enemy's NEXT-TURN reach: every enemy unit's Dijkstra landing tiles (plus
+// where it stands), its range band around the candidate tile, and the damage
+// math against u's real def and the tile's terrain. No rng — deterministic.
+// Exported: hexwardenscheck pins it.
+export function strikeThreat(gs, u) {
+    const threat = new Map()
+    for (const e of gs.units) {
+        if (!e.alive || e.side === u.side) continue
+        const [lo, hi] = CLASSES[e.cls].rng
+        for (const k of reachable(gs, e).keys()) {
+            const ec = k % COLS, er = (k / COLS) | 0
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const d = hexDist(ec, er, c, r)
+                    if (d < lo || d > hi) continue
+                    const tk = key(c, r)
+                    const dmg = Math.max(1, CLASSES[e.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[tk].elev)
+                        - CLASSES[u.cls].def - terrDef(gs.tiles[tk]))
+                    if (dmg > (threat.get(tk) ?? 0)) threat.set(tk, dmg)
+                }
+            }
+        }
+    }
+    return threat
+}
+
+// Can `f` hit `u` standing on tile k, and for how much? The brain asks about
+// the tile it is CONSIDERING, not where u stands now — so u.c/u.r are ignored
+// and k's elevation/terrain feed the math.
+function counterAgainst(gs, u, k, f) {
+    const [flo, fhi] = CLASSES[f.cls].rng
+    const d = hexDist(f.c, f.r, k % COLS, (k / COLS) | 0)
+    if (d < flo || d > fhi) return 0
+    const dmg = Math.max(1, CLASSES[f.cls].atk + heightBonus(gs.tiles[key(f.c, f.r)].elev, gs.tiles[k].elev)
+        - CLASSES[u.cls].def - terrDef(gs.tiles[k]))
+    return Math.max(1, Math.floor(dmg / 2))
+}
+
+// ONE scoring law for every strike option the brain weighs: damage ×10, the
+// kill +80, target value, the wounded +3×missing hp, counter risk −5×expected
+// counter, the general prize +25 on both sides, the bodyguard +20 (general's
+// intruder OR the freight's intruder — `guard`). Returns null when the
+// hold-fire floor refuses the trade — the counter would kill u and this
+// strike would not kill f — and the unit repositions instead.
+function strikeScore(gs, u, k, f, guard) {
+    const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
+        - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
+    const counter = counterAgainst(gs, u, k, f)
+    if (counter >= u.hp && f.hp > dmg) return null
+    let s = dmg * 10 + (f.hp <= dmg ? 80 : 0) + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 3
+    if (f.cls === 'general') s += 25
+    s += TARGET_VALUE[f.cls] ?? 0
+    s += (f.maxHp - f.hp) * 3
+    s -= counter * COUNTER_W
+    if (f === guard) s += 20
+    return { s, dmg, counter, killed: f.hp <= dmg }
+}
+
+export function cpuActUnit(gs, u) {
+    if (!u.alive || gs.phase !== 'cpu') return false
+    const foes = gs.units.filter((e) => e.alive && e.side !== u.side)
+    const land = [...reachable(gs, u).keys()]
+    const threat = strikeThreat(gs, u)
+    const threatAt = (k) => threat.get(k) ?? 0
+    // bodyguard: a foe within 2 of OUR general — every non-general pawn
+    // intercepts it (strike bonus + move target). Side 0 has no general, so
+    // the law never fires there; the squad's own shield is its formation.
+    const ownGen = u.side === 1 ? gs.units.find((x) => x.side === 1 && x.cls === 'general' && x.alive) : null
+    const intruder = ownGen && u.cls !== 'general'
+        ? foes.find((f) => hexDist(f.c, f.r, ownGen.c, ownGen.r) <= 2) || null
+        : null
+    // freight doctrine (rung 4): the cart's intruder gets the same guard
+    // bonus. Side 1 fields no cart, so this law lives on the escort side.
+    const fintruder = freightIntruder(gs, u)
+    const guard = intruder || fintruder
+    let best = null
+    for (const k of land) {
+        const c = k % COLS, r = (k / COLS) | 0
+        for (const f of foes) {
+            const [lo, hi] = CLASSES[u.cls].rng
+            const d = hexDist(c, r, f.c, f.r)
+            if (d < lo || d > hi) continue
+            const sc = strikeScore(gs, u, k, f, guard)
+            if (!sc) continue                                  // hold-fire floor: refused
+            const s = sc.s + gs.rng() * 0.5                    // seeded tie-break
+            if (!best || s > best.s) best = { k, c, r, f, s, dmg: sc.dmg, counter: sc.counter }
+        }
+    }
+    if (best) {
+        if (best.c !== u.c || best.r !== u.r) { u.c = best.c; u.r = best.r }
+        const res = cpuStrike(gs, u, best.f)
+        u.acted = true
+        return res
+    }
+    // the general survives: no kill available and badly threatened where it
+    // stands (worst case ≥ hp−4) → retreat to the safest landable tile —
+    // threat first, then cover, then height. Offence is still defence: a kill
+    // above is always taken first.
+    if (u.cls === 'general' && threatAt(key(u.c, u.r)) >= u.hp - 4) {
+        let safe = null
+        for (const k of land) {
+            const c = k % COLS, r = (k / COLS) | 0
+            const s = -threatAt(k) * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 2 + gs.rng() * 0.5
+            if (!safe || s > safe.s) safe = { k, c, r, s }
+        }
+        if (safe && (safe.c !== u.c || safe.r !== u.r)) {
+            u.c = safe.c; u.r = safe.r; u.acted = true
+            return { moved: true, retreat: true }
+        }
+    }
+    // no strike available — move
+    const seen = foes.filter((f) => visibleTo(gs, u.side, f.c, f.r))
+    let target = null
+    if (u.goal) {
+        // HAUL: the freight's destination outranks everything — the cart
+        // cannot fight, so its only job is to move the cargo.
+        target = { c: u.goal.c, r: u.goal.r, kind: 'haul' }
+    } else if (intruder) {
+        // bodyguard first: the intercept IS the objective, seen or not
+        target = { c: intruder.c, r: intruder.r, kind: 'intercept' }
+    } else if (fintruder) {
+        // freight screen: a foe at the cart — close it down, seen or not
+        target = { c: fintruder.c, r: fintruder.r, kind: 'screen' }
+    } else if (seen.length) {
+        seen.sort((a, b) => hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r))
+        target = { c: seen[0].c, r: seen[0].r, kind: 'seen' }
+    } else if (u.cls === 'general') {
+        // AMBUSH PERCH: cover on high ground within 3, nearer the middle than the edge
+        let perch = null
+        for (const k of land) {
+            const c = k % COLS, r = (k / COLS) | 0
+            const t = gs.tiles[k]
+            if (t.terr === 'plain') continue
+            if (t.elev < 1) continue
+            if (hexDist(u.c, u.r, c, r) > 3) continue
+            const mid = 1 - Math.abs(c - (COLS - 1) / 2) / ((COLS - 1) / 2)
+            const s = t.elev * 2 + terrDef(t) * 2 + mid * 3 + gs.rng() * 0.5
+            if (!perch || s > perch.s) perch = { k, c, r, s }
+        }
+        if (perch && (perch.c !== u.c || perch.r !== u.r)) { u.c = perch.c; u.r = perch.r; u.acted = true; return { moved: true, perch: true } }
+        target = null // otherwise hold the line
+    }
+    if (!target) {
+        // hunt by memory: nearest thing this side ever saw, freshest first
+        const mem = Object.entries(gs.lastSeen[u.side]).map(([id, m]) => ({ id: +id, ...m }))
+        mem.sort((a, b) => (b.turn - a.turn) || (hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r)))
+        if (mem.length) target = { c: mem[0].c, r: mem[0].r, kind: 'memory' }
+        else {
+            const dep = gs.units.filter((e) => e.side !== u.side)
+            const cc = dep.reduce((s, e) => s + e.c, 0) / dep.length
+            const cr = dep.reduce((s, e) => s + e.r, 0) / dep.length
+            target = { c: Math.round(cc), r: Math.round(cr), kind: 'probe' }
+        }
+    }
+    // step toward the target: best landable tile minimises distance, then
+    // elevation, then cover, then sheds threat weight, shuns blood ground,
+    // plus SCREEN_W for a tile that screens the freight, seeded tie-break.
+    // Urgency: near the clock the world must resolve, so threat weight fades
+    // (×0.25 past turn MAX_TURNS−12) — measured, the turtle hazard is real.
+    const urgency = gs.turn > MAX_TURNS - 12 ? 0.25 : 1
+    // blood memory (rung 5): ground this side bled on stains — shunned with
+    // the same urgency fade as threat, so the endgame still resolves.
+    const zones = bloodZones(gs, u.side)
+    let stepBest = null
+    for (const k of land) {
+        const c = k % COLS, r = (k / COLS) | 0
+        if (c === u.c && r === u.r) continue
+        const d = hexDist(c, r, target.c, target.r)
+        const s = -d * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k])
+            - threatAt(k) * THREAT_W * urgency
+            + (screensFreight(gs, u, c, r) ? SCREEN_W : 0)
+            - (zones.has(k) ? BLOOD_W * urgency : 0)
+            + gs.rng() * 0.5
+        if (!stepBest || s > stepBest.s) stepBest = { k, c, r, s }
+    }
+    if (stepBest && (stepBest.c !== u.c || stepBest.r !== u.r)) {
+        u.c = stepBest.c; u.r = stepBest.r
+        u.acted = true
+        // after moving, strike if something walked into range — same scoring
+        // law and hold-fire floor as the strike-first path
+        const t2 = targetsFrom(gs, u, u.c, u.r).filter((f) => visibleTo(gs, u.side, f.c, f.r))
+        let best2 = null
+        for (const f of t2) {
+            const sc = strikeScore(gs, u, key(u.c, u.r), f, guard)
+            if (!sc) continue                                  // hold-fire floor: refused
+            const s = sc.s + gs.rng() * 0.5
+            if (!best2 || s > best2.s) best2 = { f, s }
+        }
+        if (best2) cpuStrike(gs, u, best2.f)
+        return { moved: true }
+    }
+    u.acted = true
+    return { held: true }
+}
+
+function cpuStrike(gs, u, f) {
+    const dmg = damageOf(gs, u, f)
+    f.hp -= dmg
+    const killed = f.hp <= 0
+    if (killed) { f.hp = 0; f.alive = false; markBlood(gs, f, f.c, f.r) }
+    let counter = 0
+    if (!killed && canAttack(gs, f, u)) {
+        counter = Math.max(1, Math.floor(damageOf(gs, f, u) / 2))
+        u.hp -= counter
+        // the hold-fire floor refuses trades that kill u without killing f,
+        // so this stamp is future-proofing: the law holds for any caller
+        if (u.hp <= 0) { u.hp = 0; u.alive = false; markBlood(gs, u, u.c, u.r) }
+    }
+    if (f.side === 0) gs.score = Math.max(0, gs.score - counter * 5)
+    gs.events.push({ type: 'attack', att: u.id, def: f.id, dmg, counter, killed, at: [f.c, f.r], cpu: true })
+    refreshVision(gs)
+    checkEnd(gs)
+    return { dmg, counter, killed }
+}
+
+// one enemy unit acts per beat; the whole phase drains into the player's turn
+export function cpuStep(gs) {
+    if (gs.phase !== 'cpu' || gs.end) return false
+    gs.cpuBeat++
+    if (gs.cpuBeat < CPU_BEAT) return false
+    gs.cpuBeat = 0
+    while (gs.cpuIdx < gs.cpuOrder.length) {
+        const u = gs.units.find((x) => x.id === gs.cpuOrder[gs.cpuIdx])
+        gs.cpuIdx++
+        if (!u || !u.alive) continue
+        const res = cpuActUnit(gs, u)
+        gs.events.push({ type: 'cpuact', id: u.id, res: res || {} })
+        if (gs.end) return true
+        return true
+    }
+    startPlayerTurn(gs)
+    return true
+}
+
+// ------------------------------------------------------- self-play driver ---
+// Attract mode and the PROGNOSIS harness run the brain on BOTH sides: one unit
+// acts per call, sides alternate, turns advance when side 0 comes back around.
+// Phase stays 'cpu' so cpuActUnit's guard passes for either side.
+export function autoStep(gs) {
+    if (gs.end) return false
+    if (!gs.auto) gs.auto = { side: 0, idx: 0 }
+    gs.phase = 'cpu'
+    const side = gs.auto.side
+    const order = side === 1
+        ? gs.cpuOrder
+        : gs.units.filter((u) => u.side === 0).map((u) => u.id)
+    while (gs.auto.idx < order.length) {
+        const u = gs.units.find((x) => x.id === order[gs.auto.idx])
+        gs.auto.idx++
+        if (!u || !u.alive || u.acted) continue
+        cpuActUnit(gs, u)
+        if (gs.end) return true
+        checkEnd(gs)   // escort: cpuActUnit moves units directly — the cart on
+                       // the shrine tile must be noticed here too
+        return true
+    }
+    // side finished — flip; a full round (back to side 0) is one turn
+    gs.auto.side = 1 - side
+    gs.auto.idx = 0
+    if (gs.auto.side === 0) {
+        gs.turn++
+        for (const u of gs.units) { u.acted = false; u.moved = false }
+        refreshVision(gs)
+        healAtTurnStart(gs, 0)
+        if (gs.turn > MAX_TURNS) { gs.end = 'loss'; gs.events.push({ type: 'end', result: 'loss' }) }
+        checkEnd(gs)
+    } else {
+        healAtTurnStart(gs, 1)
+    }
+    return false
+}
+
+// ------------------------------------------------------------ the tick -----
+// step() advances ONE 60 Hz tick. Input is the held pad; edges are derived
+// here so the contract, the keyboard and the touch path all drive the same
+// machine. The cursor is row/column based (up/down walk rows) — the shape
+// your eye expects on an odd-r field.
+export function step(gs, pad) {
+    gs.tick++
+    if (gs.end) return
+    const p = {
+        left: !!pad?.left, right: !!pad?.right, up: !!pad?.up, down: !!pad?.down,
+        a: !!pad?.a, b: !!pad?.b,
+    }
+    if (gs.phase === 'player') {
+        // cursor with hold-repeat
+        for (const d of ['left', 'right', 'up', 'down']) {
+            if (p[d] && !gs.prev[d]) {
+                gs.hold[d] = 1
+                moveCursor(gs, d)
+            } else if (p[d]) {
+                gs.hold[d]++
+                if (gs.hold[d] % CURSOR_REPEAT === 0) moveCursor(gs, d)
+            } else gs.hold[d] = 0
+        }
+        const aHit = p.a && !gs.prev.a
+        const bHit = p.b && !gs.prev.b
+        if (aHit) confirmAt(gs, gs.cursor.c, gs.cursor.r)
+        if (bHit) {
+            if (gs.sel) gs.sel = null
+            else endPlayerTurn(gs)
+        }
+    } else if (gs.phase === 'cpu') {
+        cpuStep(gs)
+    }
+    gs.prev = p
+}
+
+function moveCursor(gs, d) {
+    const { c, r } = gs.cursor
+    if (d === 'left' && c > 0) gs.cursor.c--
+    else if (d === 'right' && c < COLS - 1) gs.cursor.c++
+    else if (d === 'up' && r > 0) gs.cursor.r--
+    else if (d === 'down' && r < ROWS - 1) gs.cursor.r++
+}
+
+// the confirm law: select → move → strike → wait, one button deep
+export function confirmAt(gs, c, r) {
+    const u = unitAt(gs, c, r)
+    if (!gs.sel) {
+        if (u && u.side === 0 && !u.acted) { gs.sel = { id: u.id, moved: false }; gs.cursor.c = c; gs.cursor.r = r; gs.events.push({ type: 'select', id: u.id }) }
+        return
+    }
+    const me = gs.units.find((x) => x.id === gs.sel.id)
+    if (!me || !me.alive) { gs.sel = null; return }
+    if (u && u.side === 1) {
+        // strike from here, or from the hex we already moved to
+        const from = me.moved ? [me.c, me.r] : [me.c, me.r]
+        const [lo, hi] = CLASSES[me.cls].rng
+        const d = hexDist(from[0], from[1], u.c, u.r)
+        if (d >= lo && d <= hi) attack(gs, me.id, u.id)
+        return
+    }
+    if (u && u.side === 0 && u.id !== me.id && !u.acted && !me.moved) {
+        gs.sel = { id: u.id, moved: false }
+        gs.events.push({ type: 'select', id: u.id })
+        return
+    }
+    if (!me.moved) {
+        if (moveUnit(gs, me.id, c, r)) { gs.sel = { id: me.id, moved: true }; gs.cursor.c = c; gs.cursor.r = r }
+        else if (c === me.c && r === me.r) { waitUnit(gs, me.id) } // confirm on self = hold
+        return
+    }
+    // moved state: confirm on own hex = wait; anything else deselects
+    if (c === me.c && r === me.r) waitUnit(gs, me.id)
+    else gs.sel = null
+}
+
+// pointer path: a tap is a cursor jump + confirm (touch plays the same game)
+export function tapAt(gs, c, r) {
+    if (gs.phase !== 'player' || gs.end) return
+    if (!inBounds(c, r)) return
+    gs.cursor.c = c; gs.cursor.r = r
+    confirmAt(gs, c, r)
+}
+
+export function endTurnNow(gs) {
+    if (gs.phase === 'player') endPlayerTurn(gs)
+}
+
+// ------------------------------------------------------------- hash -------
+export function stateHash(gs) {
+    let h = 0x811c9dc5
+    const put = (v) => { h ^= v & 0xff; h = Math.imul(h, 0x01000193); h ^= (v >>> 8) & 0xff; h = Math.imul(h, 0x01000193) }
+    put(gs.tick); put(gs.turn); put(gs.phase === 'player' ? 1 : gs.phase === 'cpu' ? 2 : 3)
+    put(gs.end === 'win' ? 1 : gs.end === 'loss' ? 2 : 0)
+    put(Math.round(gs.score))
+    if (gs.mission) for (const ch of gs.mission.id) put(ch.charCodeAt(0))
+    for (const u of gs.units) {
+        put(u.id); put(u.side); put(u.c); put(u.r); put(u.hp); put(u.alive ? 1 : 0); put(u.acted ? 1 : 0)
+    }
+    // blood memory rides the hash (rung 5): Map iteration is insertion order,
+    // so the same action sequence hashes the same.
+    for (const m of gs.blood) for (const [k, n] of m) { put(k); put(n) }
+    for (let s = 0; s < 2; s++) {
+        let sum = 0
+        for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]
+        put(sum)
+    }
+    put(gs.sel ? gs.sel.id + (gs.sel.moved ? 1000 : 0) : -1)
+    return h >>> 0
+}

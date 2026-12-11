@@ -300,10 +300,20 @@ r.check('the party strip prints HP numbers on the cards', hpLit > 40, `lit px in
     hallLitSeen = hallLit
     hallPixSeen = await px(...MONBOX, 'canvas[data-deep-view]', (R, G, B) => R + G + B > 150)
     const blueFar = await px(126, 30, 5, 140, 'canvas[data-deep-view]', (R, G, B) => B > 90 && B > R + 30)
+    // #2176 recalibration: the ABSOLUTE ceiling is runner-image exposure, not
+    // game law. Between the green nightly (48455879876, wall=67.1 hall=22.4)
+    // and the red one (48723002114, wall=84.5 hall=41.4) nothing changed but
+    // the runner image — TenDeep, dungeonRenderer, this script and the measure
+    // path are all byte-identical, and the non-GL gates (king banner 131..140,
+    // field dims 8..20) read the same. The law is the RATIO (a clear hall must
+    // fall far below the torch-lit wall) plus an absolute headroom over the
+    // brightest observed exposure (41.4 → 55 ≈ +33%); a hall that renders at
+    // wall brightness fails both, and a uniform brightening past the ceiling
+    // still fails the absolute — the next image drift recalibrates with proof.
     r.check(useGl
         ? 'a clear hall falls off into darkness — the light is the grid'
         : 'a clear hall leaves the centre dark — the view is the grid',
-        useGl ? hallLit < 38 && hallLit < wallLit / 1.6 : blueFar <= 10,
+        useGl ? hallLit < 55 && hallLit < wallLit / 1.6 : blueFar <= 10,
         useGl ? `centre brightness in hall=${hallLit} (wall pose had ${wallLit})` : `blue px=${blueFar} (wall pose had ${blue})`)
 }
 

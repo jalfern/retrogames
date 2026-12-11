@@ -41,7 +41,6 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
-    let crashed = 0
     const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
@@ -142,18 +141,35 @@ if (MUTI > -1 && !MUT) {
         'wearoff', 'wearbright', 'wearcrown', 'wearflat',
         'runsat', 'runflip', 'runghost', 'runcap',
         'pudorder', 'pudrim', 'pudgate', 'pudcd', 'pudbox',
-        'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert']
+        'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert',
+        'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
+        'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
+        'stickunlit', 'stickglow']
+    const survived = []
+    const crashed = []
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
-        // child convention below: exit 0 = the rule broke and the check saw red.
-        // A crashed child (harness bug — died before its pins ran) is NOT a
-        // survivor: nightly 48694514221 printed 30 false SURVIVORS that way.
-        if (res.status === 0) { died++; console.log(`mutant dies: ${rule}`) }
-        else if ((res.stdout || '').includes('SURVIVED')) console.log(`mutant SURVIVES: ${rule} — check is toothless`)
-        else { crashed++; console.log(`mutant CRASHED: ${rule} — harness bug, child died before pins ran`) }
+        // The child's tail line is the only trustworthy verdict (#6203):
+        // `mutate <rule>: caught` / `mutate <rule>: SURVIVED`. A non-zero exit
+        // without a tail is a harness crash (link/syntax/signal) — never a survivor.
+        const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`
+        if (res.status === 0 && out.includes(`mutate ${rule}: caught`)) { died++; console.log(`mutant dies: ${rule}`) }
+        else if (res.status === 1 && out.includes(`mutate ${rule}: SURVIVED`)) { survived.push(rule); console.log(`mutant SURVIVES: ${rule} — check is toothless`) }
+        else {
+            crashed.push(rule)
+            const why = res.error ? res.error.message : `exit ${res.status}${res.signal ? `, signal ${res.signal}` : ''}`
+            console.error(`mutant CRASHED: ${rule} — harness fault, not a survivor (${why})`)
+            const tail = out.trimEnd().split('\n').slice(-8).map((l) => `  | ${l}`).join('\n')
+            if (tail.trim()) console.error(tail)
+        }
     }
-    console.log(died === RULES.length ? `ALL MUTANTS CAUGHT (${died}/${RULES.length})` : `${died}/${RULES.length} mutants caught${crashed ? ` — ${crashed} CRASHED (harness bug, not survivors)` : ''}`)
-    process.exit(died === RULES.length ? 0 : 1)
+    console.log(`mutants: ${died}/${RULES.length} caught`
+        + (survived.length ? `, ${survived.length} SURVIVED (${survived.join(', ')})` : '')
+        + (crashed.length ? `, ${crashed.length} CRASHED (${crashed.join(', ')})` : ''))
+    if (crashed.length) { console.error(`HARNESS FAULT — ${crashed.length} mutant children crashed; the check never ran them. Fix the harness; do not read this as a toothless check (#6203).`); process.exit(1) }
+    if (survived.length) { console.error('check is toothless: rules above survived'); process.exit(1) }
+    console.log(`ALL MUTANTS CAUGHT (${died}/${RULES.length})`)
+    process.exit(0)
 }
 
 // ── boot ──────────────────────────────────────────────────────────────────
@@ -1642,9 +1658,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && CE.pickHint(roll14({ grinding: true }), F14({ grind: 1 })) === null
         && CE.pickHint(roll14({ slope: 0.3, manualT: 0.2 }), F14()) === 'pump'
         && CE.pickHint(roll14(), F14()) === 'ollie')
-    ok('the demo promises only what the local rides: manual rides the MANUAL loop, grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop, and since slice 133 the rung rides only the RUNG loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times; slice 133 fifth)',
+    ok('the demo promises only what the local rides: manual rides the MANUAL loop — and since #6045 slice 202 the v11 plate too, because the planner hands manual its loose gate there — grind only the RAIL loop, spot only the SPOT loop, the push rides every taught loop, and since slice 133 the rung rides only the RUNG loop (slice 13 honesty; #4080 grown twice; slice 24 thrice; slice 30 four times; slice 133 fifth; slice 202 sixth)',
         CE.LOOP_EXTRA[2].join(',') === 'manual' && CE.LOOP_EXTRA[4].join(',') === 'grind' && CE.LOOP_EXTRA[5].join(',') === 'spot'
-        && CE.LOOP_EXTRA[11].join(',') === 'rung'
+        && CE.LOOP_EXTRA[11].join(',') === 'manual,rung'
         && CE.LOOP_EXTRA[0] === undefined && CE.LOOP_EXTRA[1] === undefined && CE.LOOP_EXTRA[3] === undefined
         && CE.DEMO_BASE.join(',') === 'pump,ollie,grab,push' && CE.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && CE.demoDone({ pump: 1, ollie: 1, grab: 1 }) === false
@@ -1693,7 +1709,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     const coRaw15 = readFileSync(new URL('../src/games/GrindCity/coach.js', import.meta.url), 'utf8')
     const plRaw15 = readFileSync(new URL('../src/games/GrindCity/planner.js', import.meta.url), 'utf8')
     let coMut15 = coRaw15
-    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
+    if (MUT === 'teachrail') coMut15 = coRaw15.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual'], 5: ['spot'] }")
     let plMut15 = plRaw15
     if (MUT === 'railpop') plMut15 = plRaw15.replace('bot.v === 4 && !bot.rFired', 'bot.v === 9 && !bot.rFired')
     if (MUT === 'railhold') plMut15 = plRaw15.replace('bot.gb < 27', 'bot.gb < 8')
@@ -3375,6 +3391,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
 
 // ── flow state (#3941 slice 186): the ride gets a verdict of its own ──────
 import { flowRead, flowCallStep, FLOW_TIERS, FLOW_CHIP_AT, FLOW_T2, FLOW_T3, FLOW_CALL_CD, FLOW_CHAIN_AT, FLOW_SPEED_LO, FLOW_SPEED_HI, FLOW_SPEED_W, FLOW_CHAIN_W } from '../src/games/GrindCity/flow.js'
+import { FLOW_ECHO_T } from '../src/games/GrindCity/flow.js'   // #6045 item 3 (slice 201) — its own line: the slice-185 laws pin that import's exact braces
 import { flowVoice, flowBed, FLOW_CALLS, FLOW_BED } from '../src/games/GrindCity/music.js'
 {
     // The read IS the law: MUT=flowblind silences it (the band laws see red),
@@ -7479,7 +7496,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'teacharm') coMut39 = coRaw39.replace('st.manualArm === true', 'false')
     if (MUT === 'teachhold') coMut39 = coRaw39.replace('st.manualHold === true', 'true')
     if (MUT === 'teachcap') coMut39 = coRaw39.replace('Math.abs(st.manualTarget) < 720', 'Math.abs(st.manualTarget) < 900')
-    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'spintally') coMut39 = coRaw39.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'manspin'], 4: ['grind'], 5: ['spot'] }")
     const C39 = coMut39 === coRaw39 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut39).toString('base64'))
 
     const simRaw39 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
@@ -7620,7 +7637,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         C39.pickDemo(armed, {}, ['manual']) === null
         && C39.pickDemo(live(180), {}, ['manual', 'grind', 'spot', 'pump', 'ollie', 'grab', 'push']) === null
         && JSON.stringify(C39.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C39.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C39.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C39.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -7858,7 +7875,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
     if (MUT === 'revertgain') coMut43 = coRaw43.replace("return 'revert'", 'return null')
     if (MUT === 'revertclimb') coMut43 = coRaw43.replace('const revClimb = f.plant === 1', 'const revClimb = false')
     if (MUT === 'revertarc') coMut43 = coRaw43.replace('const revArc = st.air && st.airPlant === true', 'const revArc = false')
-    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
+    if (MUT === 'revertleak') coMut43 = coRaw43.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'revert'], 4: ['grind'], 5: ['spot'] }")
     if (MUT === 'revertstore') coMut43 = coRaw43.replace("'plant', 'revert', 'manspin'", "'plant', 'manspin'")
     const C43 = coMut43 === coRaw43 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut43).toString('base64'))
 
@@ -7975,7 +7992,7 @@ import { giftLand, GIFT_LANDS } from '../src/games/GrindCity/music.js'
         && C43.pickDemo(arc43, SPENT43, ['manual']) === null
         && C43.pickDemo(arc43, {}, []) === null
         && JSON.stringify(C43.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C43.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C43.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C43.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -16117,7 +16134,7 @@ const WORDS62 = {
 
     ok('#3941 slice 132 the card never speaks it (slice-13 honesty, unchanged by slice 133) — DEMO_BASE, DEMO_BEATS and the seven-word card are byte-frozen; pickDemo refuses the beat in every loop that does not ride it (the MANUAL loop at a live climb still answers nothing). Slice 133 superseded the rest of this law\'s pre-shape honestly: LOOP_EXTRA grew key 11:[rung] and the teach-gate roster carries v11, so RUNG became a teaching loop and the paid wire demoMarks — see the slice-133 legs',
         C132.DEMO_BASE.join(',') === 'pump,ollie,grab,push'
-        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C132.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C132.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C132.pickDemo(live132(540), { manspin: 1 }, ['manual']) === null
         && /attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11/.test(cabRaw132))
@@ -16196,9 +16213,9 @@ const WORDS62 = {
     const live133 = (t) => ({ phase: 'play', manual: true, manualArm: false, manualHold: true, manualTarget: t })
     const ROSTER133 = /\(attractV === 0 \|\| attractV === 2 \|\| attractV === 4 \|\| attractV === 5 \|\| attractV === 11\) && coachFlags\.started !== 1/g
 
-    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join and its only word, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
+    ok('#3941 slice 133 structure — the RUNG loop joins the teaching exactly twice (the chip gate AND the world-clock block, so lit/floor/mercy ride the same WORLD seconds as the taught loops), LOOP_EXTRA grows rung at key 11 as its LAST join — rung\'s word alone until #6045 slice 202 grew manual beside it, because the planner hands v11 manual\'s loose gate so the plate rides the MANUAL too, pickDemo carries the climb law (rung subsumes manspin for the pick), and the plate chip obeys a mirror closer written identical to its live twin — both gates close down to the sim\'s own MANUAL_SPIN_MAX, so chip and law can\'t disagree in either voice',
         (cabMut133.match(ROSTER133) || []).length === 2
-        && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].join(',') === 'rung'
+        && Object.keys(COACH.LOOP_EXTRA).at(-1) === '11' && COACH.LOOP_EXTRA[11].includes('rung')
         && /extra\.includes\('rung'\)\) f\.manspin = 1/.test(coRaw133)
         && /coachId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133)
         && /demoId === 'rung' && !\(st\.manual && st\.manualHold === true\s*&& Math\.abs\(st\.manualTarget\) >= 360 && Math\.abs\(st\.manualTarget\) < MANUAL_SPIN_MAX\)/.test(cabMut133))
@@ -18989,7 +19006,7 @@ const WORDS62 = {
     let coMut153 = coRaw153
     if (MUT === 'daregate') coMut153 = coRaw153.replace('fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare >= 0')
     if (MUT === 'dareremind') coMut153 = coRaw153.replace('!f.dare && fin(st.dare) && st.dare > 0', 'fin(st.dare) && st.dare > 0')
-    if (MUT === 'daredemo') coMut153 = coRaw153.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'dare'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }")
+    if (MUT === 'daredemo') coMut153 = coRaw153.replace("export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }", "export const LOOP_EXTRA = { 2: ['manual', 'dare'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }")
     if (MUT === 'daretext') coMut153 = coRaw153.replace("'HOT STEEL — LAND CLEAN, CASH IT'", "'HOT STEEL — LAND CLEAN AND CASH IT NOW'")
     if (MUT === 'daresteal') coMut153 = coRaw153.replace('if (!f.pump && rolling(st)', "if (!f.dare && fin(st.dare) && st.dare > 0) return 'dare'\n    if (!f.pump && rolling(st)")
     const C153 = coMut153 === coRaw153 ? COACH : await import('data:text/javascript;base64,' + Buffer.from(coMut153).toString('base64'))
@@ -19042,7 +19059,7 @@ const WORDS62 = {
         && Object.values(C153.LOOP_EXTRA).every((ex) => C153.pickDemo(hot153, SPENT153, ex) === null)
         && C153.pickDemo(hot153, {}, []) === null
         && JSON.stringify(C153.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(C153.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(C153.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && C153.DEMO_BEATS.join(',') === 'pump,push,ollie,grab,manual,grind,spot'
         && C153.demoDone({ pump: 1, push: 1, ollie: 1, grab: 1, manual: 1, grind: 1, spot: 1 }) === true)
 
@@ -19159,7 +19176,7 @@ const WORDS62 = {
         CB.pickDemo(quietB, SPENTB, []) === null
         && Object.values(CB.LOOP_EXTRA).every((ex) => CB.pickDemo(quietB, SPENTB, ex) === null)
         && JSON.stringify(CB.DEMO_BASE) === '["pump","ollie","grab","push"]'
-        && JSON.stringify(CB.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["rung"]}'
+        && JSON.stringify(CB.LOOP_EXTRA) === '{"2":["manual"],"4":["grind"],"5":["spot"],"11":["manual","rung"]}'
         && !CB.DEMO_BEATS.includes('bite'))
 
     ok('#5517 the cabinet wires the pair honestly — the paid `dare:` byte retires BOTH lessons at the tail of the retire chain (never on the hot tell), the live bite closer mirrors the gate (coachId === \'bite\' shuts the tick the quiet rise ends — off steel, meter settled, or the purse armed), no demoMark signs it, the gate sits between the flip family and the dare gate in the source, and the coach stays presentation-pure (imports no sim)',
@@ -20060,7 +20077,7 @@ const WORDS62 = {
                 ? wearRaw170.replace('vy >= WEAR_LAND_V0', 'vy >= 0')
                 : wearRaw170
     const cabMut170 = MUT === 'wearnoreset'
-        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete', ';')
+        ? cabRaw170.replace('wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete', ';')
         : cabRaw170
     const W170 = await import(
         'data:text/javascript;base64,' + Buffer.from(wearMut170
@@ -21689,7 +21706,7 @@ const WORDS62 = {
     // law's k, the material is the sky-IBL Standard (wet sheen, not decal),
     // and the splash/ripple writers exist
     ok('#3941 slice 198 the art wire — art.js single-sources the basins, hugs parkHeight + PUDDLE_LIFT, rides puddleAt\'s own k into the vertex alpha, ships a roughness-0.14 MeshStandardMaterial (the sky IBL sheen) at renderOrder 3, and throws through splash() + buildRipples()',
-        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js'") === 1
+        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js'") === 1
         && n198(artMut198, 'export function buildPuddles(scene)') === 1
         && n198(artMut198, 'pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)') === 1
         && n198(artMut198, 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)') === 1
@@ -22102,6 +22119,295 @@ const WORDS62 = {
         && !/from 'three'/.test(polishRaw201))
 }
 
+// ── #3941 slice 201 — THE ECHO RE-STATES THE CONTRACT (#6045 item 3) ────────
+// A resumed run with a held tier glows its chip once — ONE framed beat, not a
+// fake call. The honesty rule (#6045 item 3): the echo must NOT fire
+// flowCallStep and must NOT increment flowCallN — the voice grammar counts
+// CALLS, and a re-statement of a contract already paid for is not a call. The
+// beat is world-time bounded (FLOW_ECHO_T seconds from the resumed tick, so
+// the drive's frozen clock holds it still), cleared on hide and on a new run,
+// voiced by ONE B5 chirp clear of every FLOW_CALLS rung, and the sim never
+// sees it (RUN_V stays 12, no echo byte in sim.js). MUT=echofake lets the arm
+// also count a call (the no-fake-call pins die), echozero arms on a zero tier
+// (the contract-tier pin dies), echopersist drops the hide clear (the decay
+// pins die), echoendless freezes the decay (the bounded pins die), echodeaf
+// drops the chirp gate (the voice pin dies).
+{
+    const cabRaw201 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const flowRaw201 = readFileSync(new URL('../src/games/GrindCity/flow.js', import.meta.url), 'utf8')
+    const simRaw201 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const n201 = (s, sub) => s.split(sub).length - 1
+    // standalone-line count: the echo's two clears are the ONLY lines whose
+    // whole statement is `el.style.boxShadow = ''` (the HUD reset's three are
+    // compound statements on one line and never match)
+    const n201re = (s, re) => (s.match(re) || []).length
+    const cabMut201 = MUT === 'echofake'
+        ? cabRaw201.replace(
+            'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null',
+            'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null; if (flowEcho) flowCallN++')
+        : MUT === 'echozero'
+            ? cabRaw201.replace(
+                'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null',
+                'flowEcho = { tier: flowHolds ? flowHolds.tier : 0, tick0: sim.tick }')
+            : MUT === 'echopersist'
+                ? cabRaw201.replace(
+                    "flowEcho = null; el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0",
+                    "el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0")
+                : MUT === 'echoendless'
+                    ? cabRaw201.replace('if (echoAge >= FLOW_ECHO_T) {', 'if (false) {')
+                    : MUT === 'echodeaf'
+                        ? cabRaw201.replace(
+                            "if (flowEcho) audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)",
+                            "audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)")
+                        : cabRaw201
+
+    // the echo's honest life — one constant, world seconds, a whole number of
+    // frames (the decay counts sim.tick, so a fractional life would drift)
+    ok("#3941 slice 201 the echo's life is one honest constant — flow.js exports FLOW_ECHO_T exactly once at 2.6 world seconds, finite and a whole number of frames (FLOW_ECHO_T·60 integer, so the world-time decay never drifts a frame)",
+        n201(flowRaw201, 'export const FLOW_ECHO_T') === 1
+        && FLOW_ECHO_T === 2.6
+        && Number.isFinite(FLOW_ECHO_T)
+        && Number.isInteger(FLOW_ECHO_T * 60))
+
+    // the arm — the contract's held tier, not the live read; one declaration,
+    // one dedicated import (its own line, so the slice-185 laws keep their
+    // exact braces), and NEVER a call: flowCallStep( and flowCallN++ each keep
+    // their single count in the cabinet — the echo fires NEITHER
+    ok('#3941 slice 201 the arm re-states the contract, not the ride — flowCarry arms the echo on the CARRIED held tier (flowHolds.tier > 0, tick0 = the resumed tick), one `let flowEcho = null`, one dedicated FLOW_ECHO_T import (the slice-185 import laws keep their exact braces), and the voice grammar stays honest: flowCallStep( and flowCallN++ each appear exactly once in the cabinet — the echo fires NEITHER (echofake makes the arm count a call, echozero arms on a zero tier — these pins die)',
+        n201(cabMut201, 'flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null') === 1
+        && n201(cabMut201, 'let flowEcho = null') === 1
+        && n201(cabMut201, "import { FLOW_ECHO_T } from './flow.js'") === 1
+        && n201(cabMut201, 'flowCallStep(') === 1
+        && n201(cabMut201, 'flowCallN++') === 1)
+
+    // the clears — hide and a new run both kill the beat; the hide line keeps
+    // its shape to the voice laws' own `flowCallN = 0` boundary (no trailing
+    // words after it, ever)
+    ok("#3941 slice 201 the beat dies where the ride ends — the hide branch clears flowEcho BEFORE the chip goes dark (one line, ending at `flowCallN = 0` exactly as the voice laws pin it), and a new run clears it with the held ticks (`flowHolds = null; flowEcho = null` — echopersist drops the hide clear, this pin dies)",
+        n201(cabMut201, "flowEcho = null; el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0") === 1
+        && n201(cabMut201, 'flowHolds = null; flowEcho = null') === 1)
+
+    // the decay — world-time bounded: the age rides sim.tick (the drive's
+    // frozen clock holds the beat still), expires at FLOW_ECHO_T, and the chip
+    // answers only while the beat lives: attribute + glow in, BOTH gone on
+    // expiry and on the no-echo path
+    ok("#3941 slice 201 the beat is world-time bounded — the decay rides sim.tick (`(sim.tick - flowEcho.tick0) / 60`), expires at FLOW_ECHO_T, sets data-echo with the CARRIED tier while alive, and removes BOTH the attribute and the glow on expiry and on the no-echo path (two removeAttribute, two standalone boxShadow clears — echoendless freezes the decay, these pins die)",
+        n201(cabMut201, 'const echoAge = (sim.tick - flowEcho.tick0) / 60') === 1
+        && n201(cabMut201, 'if (echoAge >= FLOW_ECHO_T) {') === 1
+        && n201(cabMut201, 'el.dataset.echo = String(flowEcho.tier)') === 1
+        && n201(cabMut201, "el.removeAttribute('data-echo')") === 2
+        && n201re(cabMut201, /^\s*el\.style\.boxShadow = ''\s*$/gm) === 2)
+
+    // the voice — ONE B5 chirp, gated on the carried contract, clear of every
+    // FLOW_CALLS rung (440/523/587/880/1046/1318): the re-statement never
+    // sounds like a call
+    ok("#3941 slice 201 the voice never confuses the re-statement for a call — the resume chirp is ONE gated B5 (987.77) blip on the human resume path, and 987.77 collides with NO FLOW_CALLS rung (the music module's own table — echodeaf drops the gate, this pin dies)",
+        n201(cabMut201, "if (flowEcho) audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)") === 1
+        && !Object.values(FLOW_CALLS).some(v => v.f1 === 987.77 || v.f2 === 987.77))
+
+    // the state — both exposed state() definitions carry the echo as a
+    // top-level sibling; the flow object's own shape is untouched (the
+    // slice-185/193 laws keep counting exactly two flow objects)
+    ok('#3941 slice 201 the beat is observable — BOTH state() definitions expose flowEcho as a top-level sibling ({ tier, tick0 } or null), so a drive can witness the arm and the decay without touching the flow object the slice-185/193 laws pin',
+        n201(cabMut201, 'flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null') === 2)
+
+    // sim discipline — the echo is presentation: no echo vocabulary reaches
+    // sim.js (the sim keeps owning the world; the beat is the cabinet's alone)
+    ok("#3941 slice 201 the sim never sees the beat — RUN_V stays 12 and no flowEcho or FLOW_ECHO byte reaches sim.js (the sim keeps owning the world; the echo is presentation, the cabinet's alone)",
+        RUN_V === 12
+        && !/flowEcho|FLOW_ECHO/.test(simRaw201))
+}
+
+// ── #3941 slice 202 — THE WATER REMEMBERS THE PASS: the crest-only swell ──
+// Slice 198's honest gap, still open: "the ripples are flat unlit rings, not
+// surface displacement." The splash threw a fan and a pale ring STICKER
+// floated over the water while the surface itself never answered — and the
+// ring's own numbers (life, travel, fade) lived in art.js, not the law. Slice
+// 202 moves them into puddles.js (RIPPLE_LIFE_S / RIPPLE_R0 / RIPPLE_SPAN /
+// RIPPLE_BAND / RIPPLE_AMP, rippleRadius, rippleCrest, rippleSwellY) and
+// gives the water a surface: rippleSwell displaces each basin's vertices by
+// the live rings' field and RECOMPUTES THE NORMALS, so a raised crest catches
+// slice 196's sky IBL instead of sliding past it. CREST-ONLY (≥ 0 everywhere):
+// the water rises where the ring passes, never digs a trough through the
+// basin floor (PUDDLE_LIFT is only 0.02 m). The ring highlight rides the
+// crest — its y is baseY + rippleCrest at its own radius — so the sticker and
+// the swell below it read ONE law. Zero sim bytes: RUN_V stays 12, sim.js
+// never hears the word.
+// Mutants: rippledead zeroes the crest, ripplescope kills the life fade,
+// rippleflat boxes the band, rippletravel freezes the crest's radius,
+// ringfall drops the highlight off the crest, swellflat stops the surface
+// answering — each must turn a pin red. The law pins evaluate the MUTANT
+// module (P202); the constant-value checks use the clean module (P202R), so
+// a mutant cannot validate its own constants. puddles.js has no imports, so
+// the data-URL needs no rewriter.
+{
+    const artRaw202 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const cabRaw202 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const simRaw202 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const pudRaw202 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const artMut202 = MUT === 'ringfall'
+        ? artRaw202.replace('it.mesh.position.y = it.baseY + rippleCrest(r, it.age)', 'it.mesh.position.y = it.baseY')
+        : MUT === 'swellflat'
+            ? artRaw202.replace('pos.setY(i, base[i * 3 + 1] + rippleSwellY(rings, pos.getX(i), pos.getZ(i)))', 'pos.setY(i, base[i * 3 + 1])')
+            : artRaw202
+    const pudMut202 = MUT === 'rippledead'
+        ? pudRaw202.replace('return RIPPLE_AMP * fade * 0.5 * (1 + Math.cos(Math.PI * u))', 'return 0')
+        : MUT === 'ripplescope'
+            ? pudRaw202.replace('const fade = 1 - age / RIPPLE_LIFE_S', 'const fade = 1')
+            : MUT === 'rippleflat'
+                ? pudRaw202.replace('0.5 * (1 + Math.cos(Math.PI * u))', '1')
+                : MUT === 'rippletravel'
+                    ? pudRaw202.replace('return RIPPLE_R0 + RIPPLE_SPAN * t', 'return RIPPLE_R0')
+                    : pudRaw202
+    const import202 = (src) => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'))
+    const P202 = await import202(pudMut202)
+    const P202R = await import202(pudRaw202)
+    const n202 = (s, sub) => s.split(sub).length - 1
+    const LIFE = P202R.RIPPLE_LIFE_S, R0 = P202R.RIPPLE_R0, SPAN = P202R.RIPPLE_SPAN, BAND = P202R.RIPPLE_BAND, AMP = P202R.RIPPLE_AMP
+
+    // constants — on the CLEAN module: the ripple's five numbers export once
+    // each from the law module, and art.js re-declares NO local RIPPLE_LIFE_S
+    // (slice 198's sticker had its own copy — one source now).
+    ok('#3941 slice 202 the ripple\'s numbers live in the law — RIPPLE_LIFE_S 0.7 s, RIPPLE_R0 0.2 m, RIPPLE_SPAN 1.5 m, RIPPLE_BAND 0.5 m and RIPPLE_AMP 0.05 m export once each from puddles.js, and art.js re-declares no local RIPPLE_LIFE_S (slice 198\'s sticker carried its own copy; one source now)',
+        LIFE === 0.7 && R0 === 0.2 && SPAN === 1.5 && BAND === 0.5 && AMP === 0.05
+        && n202(artRaw202, 'const RIPPLE_LIFE_S') === 0)
+
+    // travel law — on the MUTANT module: the crest's radius is born at R0 and
+    // crosses SPAN metres over its life, clamped at both ends, junk answers
+    // the birth radius (rippletravel freezes the crest at birth — the pins die).
+    ok('#3941 slice 202 the crest travels — rippleRadius answers R0 at birth, R0 + SPAN/2 at mid-life, R0 + SPAN at death, clamps past both ends, and junk answers the birth radius (rippletravel freezes the crest at birth)',
+        P202.rippleRadius(0) === R0
+        && Math.abs(P202.rippleRadius(LIFE / 2) - (R0 + SPAN / 2)) < 1e-9
+        && Math.abs(P202.rippleRadius(LIFE) - (R0 + SPAN)) < 1e-9
+        && P202.rippleRadius(LIFE * 3) === R0 + SPAN
+        && P202.rippleRadius(-1) === R0
+        && P202.rippleRadius(NaN) === R0)
+
+    // crest law — on the MUTANT module: the peak sits exactly on the crest's
+    // own radius at AMP·(1−t), the band edge answers 0, the band MIDPOINT
+    // answers half the peak (the raised cosine's own 0.5·(1+cos(π/2))), dead
+    // and junk ages answer 0, the crest is never negative, and the crest
+    // LEAVES its birth radius (at mid-life the birth radius is dry).
+    let crestOK202 = true
+    for (const t of [0, 0.25, 0.5, 0.75, 0.999]) {
+        const age = t * LIFE
+        const r = P202R.rippleRadius(age)   // the CLEAN radius — the crest pin's own ruler
+        if (Math.abs(P202.rippleCrest(r, age) - AMP * (1 - t)) > 1e-9) crestOK202 = false
+        if (P202.rippleCrest(r + BAND / 2, age) !== 0) crestOK202 = false
+        if (P202.rippleCrest(r - BAND / 2, age) !== 0) crestOK202 = false
+        if (Math.abs(P202.rippleCrest(r + BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
+        if (Math.abs(P202.rippleCrest(r - BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
+        if (P202.rippleCrest(r, age) < 0) crestOK202 = false
+    }
+    if (P202.rippleCrest(0.5, LIFE) !== 0 || P202.rippleCrest(0.5, LIFE + 1) !== 0 || P202.rippleCrest(0.5, -0.5) !== 0) crestOK202 = false
+    if (P202.rippleCrest(NaN, 0) !== 0 || P202.rippleCrest(0, NaN) !== 0) crestOK202 = false
+    if (P202.rippleCrest(R0, LIFE / 2) !== 0) crestOK202 = false   // travel: the birth radius is dry at mid-life
+    ok('#3941 slice 202 the crest is a raised cosine that fades and travels — peak AMP·(1−t) exactly on the crest\'s own radius, band edge 0, band midpoint half the peak, dead and junk ages 0, never negative, and at mid-life the birth radius is dry (rippledead zeroes it, ripplescope stops the fade, rippleflat boxes the band, rippletravel freezes the crest at birth)',
+        crestOK202)
+
+    // the field — rippleSwellY sums the live rings: empty, null and junk
+    // rings answer 0, a ring 50 m away reads 0 by its own band gate (one
+    // field serves every basin — the swell never leaps a park), and two equal
+    // rings superpose exactly on their shared point.
+    let fieldOK202 = true
+    if (P202.rippleSwellY([], 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY(null, 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY([null, { x: NaN, z: 0, age: 0 }, { x: 0, z: 0, age: NaN }], 0, 0) !== 0) fieldOK202 = false
+    if (P202.rippleSwellY([{ x: 0, z: 0, age: 0 }], 50, 50) !== 0) fieldOK202 = false
+    const one202 = P202.rippleSwellY([{ x: 0, z: 0, age: 0 }], R0, 0)
+    const two202 = P202.rippleSwellY([{ x: 0, z: 0, age: 0 }, { x: 2 * R0, z: 0, age: 0 }], R0, 0)
+    if (Math.abs(one202 - AMP) > 1e-9) fieldOK202 = false
+    if (Math.abs(two202 - 2 * AMP) > 1e-9) fieldOK202 = false
+    ok('#3941 slice 202 the field is the sum over the live rings — empty, null and junk-ring fields answer 0, a ring 50 m away reads 0 by its own band gate, and two rings superpose exactly (one crest at AMP, both at twice AMP on the shared point)',
+        fieldOK202)
+
+    // the art wire — the pool carries {x, z, age} counting UP, the ring's
+    // scale IS rippleRadius(age), its opacity fades with its life, its y RIDES
+    // THE CREST it draws, rippleSwell displaces each basin vertex by the
+    // field and recomputes the normals, the rest state restores from
+    // userData.baseY, and rings() hands the live field out (ringfall drops
+    // the highlight off the crest, swellflat stops the surface answering —
+    // the pins die).
+    ok('#3941 slice 202 the art wire — buildRipples\' pool carries {x, z, age} counting UP, the ring\'s scale IS rippleRadius(age), its opacity fades with its life, its y rides the crest it draws (baseY + rippleCrest at its own radius), rippleSwell displaces each basin vertex by the field and recomputes the normals, the rest state restores from userData.baseY, and rings() hands the live field out (ringfall drops the highlight off the crest, swellflat stops the surface answering — the pins die)',
+        n202(artMut202, 'export function rippleSwell(puddleGroup, rings)') === 1
+        && n202(artMut202, 'mesh.userData.baseY = geo.attributes.position.array.slice()') === 1
+        && n202(artMut202, 'const r = rippleRadius(it.age)') === 1
+        && n202(artMut202, 'it.mesh.scale.set(r, 1, r)') === 1
+        && n202(artMut202, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
+        && n202(artMut202, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n202(artMut202, 'if (it.age < RIPPLE_LIFE_S && it.mesh.visible) live.push(it)') === 1
+        && n202(artMut202, 'pos.setY(i, base[i * 3 + 1] + rippleSwellY(rings, pos.getX(i), pos.getZ(i)))') === 1
+        && n202(artMut202, 'for (let i = 0; i < pos.count; i++) pos.setY(i, base[i * 3 + 1])') === 1
+        && n202(artMut202, 'mesh.geometry.computeVertexNormals()') === 1)
+
+    // the cabinet wire — index.jsx imports rippleSwell, the world tick steps
+    // the rings and hands their field to the basins in the SAME line (the
+    // swell is never a frame behind the sticker), all three slates drop the
+    // rings with the water, and the DEV rippleProbe signs rings / crest /
+    // swell for the browser leg.
+    ok('#3941 slice 202 the cabinet wire — index.jsx imports rippleSwell from art.js, the world tick steps the rings and hands their field to the basins in the same line (the swell is never a frame behind the sticker), all three slates drop the rings with the water (ripples.reset() × 3), and the DEV rippleProbe signs rings / crest / swell',
+        n202(cabRaw202, 'buildPuddles, buildRipples, rippleSwell, splash') === 1
+        && n202(cabRaw202, 'ripples.step(worldDt84); rippleSwell(puddleGroup, ripples.rings())') === 1
+        && n202(cabRaw202, 'wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()') === 3
+        && n202(cabRaw202, 'rippleProbe: () => {') === 1
+        && n202(cabRaw202, 'return { rings: ripples.rings().length, crest: Math.round(ripples.crest() * 1000) / 1000, swell: Math.round(swell * 1000) / 1000 }') === 1)
+
+    ok('#3941 slice 202 presentation by construction — the swell rides zero sim state: RUN_V stays 12, no ripple vocabulary reaches sim.js (the sim keeps owning the world; the water answers on its own), and the law module stays pure — never three',
+        RUN_V === 12
+        && !/ripple|RIPPLE/.test(simRaw202)
+        && !/from 'three'/.test(pudRaw202))
+}
+
+// ── #3941 slice 203 — THE STICKER WEARS THE SKY: the ring is lit water ──
+// Slice 202 left the gap honest: "the SURFACE below it is lit (normals + sky
+// IBL), the sticker is not — lighting the sticker is a later slice's work."
+// The ripple highlight was a MeshBasicMaterial — self-colored, the same pale
+// blue at noon and at night: a sticker PASTED over the water. It is now a
+// MeshStandardMaterial answering the park's own sky the way the basin's
+// surface already does (scene.environment + environmentIntensity are global —
+// no per-material wiring), with the water's OWN roughness/metalness so
+// sticker and surface never disagree about what water looks like. No
+// emissive: "never a glow" survives as a law the material itself enforces —
+// a dark park darkens the ring. Slice 202's law is untouched: the five
+// numbers, the crest-ride, the fade, the swell, the same-tick wiring, zero
+// sim bytes.
+// Mutants: stickunlit reverts the ring to MeshBasicMaterial (the sticker is
+// pasted back over the water), stickglow adds emissive (the ring glows on
+// its own) — each must turn the material-law pin red. The pins evaluate the
+// MUTANT source, so a mutant cannot validate its own text.
+{
+    const artRaw203 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const ringLit203 = 'new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false })'
+    const artMut203 = MUT === 'stickunlit'
+        ? artRaw203.replace(ringLit203, 'new THREE.MeshBasicMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false })')
+        : MUT === 'stickglow'
+            ? artRaw203.replace(ringLit203, ringLit203.replace('fog: false })', 'emissive: 0xa8c8d8, emissiveIntensity: 0.6, fog: false })'))
+            : artRaw203
+    const n203 = (s, sub) => s.split(sub).length - 1
+
+    // the material law — on the MUTANT source: the ring's material is the lit
+    // water-like standard literal (EXACT — no emissive, no per-material
+    // envMap override: the global sky serves it), the unlit sticker is gone,
+    // and the water's own roughness/metalness ride BOTH the basin surface and
+    // the ring so they never disagree about what water looks like.
+    ok('#3941 slice 203 the sticker wears the sky — the ring\'s material is the lit water-like standard literal (exact: no emissive, no per-material envMap — the global sky serves it), the unlit MeshBasicMaterial sticker is gone, and the water\'s own roughness 0.14 / metalness 0.05 ride BOTH the basin surface and the ring so they never disagree about what water looks like (stickunlit pastes the sticker back over the water, stickglow lets the ring glow on its own)',
+        n203(artMut203, ringLit203) === 1
+        && n203(artMut203, 'new THREE.MeshBasicMaterial({ color: 0xa8c8d8,') === 0
+        && n203(artMut203, 'new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })') === 1
+        && n203(artMut203, 'roughness: 0.14, metalness: 0.05') === 2)
+
+    // slice 202's law is untouched — the ring still fades with its life and
+    // rides the crest it draws, and the surface still answers under it: the
+    // same literals the 202 pins own (a material swap must not move a single
+    // vertex law).
+    ok('#3941 slice 203 slice 202\'s law is untouched — the ring still fades with its life and rides the crest it draws, and the surface still answers under it (the same literals the 202 pins own)',
+        n203(artMut203, 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)') === 1
+        && n203(artMut203, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n203(artMut203, 'export function rippleSwell(puddleGroup, rings)') === 1)
+}
+
+// Verdict contract (#6203): these two tail lines are the only signal the
+// `--mutate` parent reads — a crash without them is a harness fault, not a survivor.
 if (MUT) {
     if (fails > 0) { console.log(`mutate ${MUT}: caught (${fails} red)`); process.exit(0) }
     console.log(`mutate ${MUT}: SURVIVED — check is toothless`); process.exit(1)

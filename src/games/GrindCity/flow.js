@@ -62,6 +62,13 @@ export const FLOW_TIERS = ['COLD', 'WARM', 'HOT', 'REDLINE']
  *  fires from wherever the wobble settled (the slice-185 lesson, verbatim). */
 export const FLOW_CALL_CD = 45
 
+/** #6045 item 3 (slice 201) — the resume echo's honest life, in world
+ *  seconds. The resume beat re-states the run you carried: the chip glows
+ *  the carried tier for this long, then falls silent again. It is a
+ *  RE-STATEMENT, not a call: it never fires flowCallStep, never touches
+ *  flowCallN — the voice law keeps its word (one call per real rise). */
+export const FLOW_ECHO_T = 2.6
+
 /** The flow read: the ride's state, NOW. Speed axis × the law's split, the
  *  chain axis lifting it, rounded to the hundredth the chip and the contract
  *  both wear. Returns `{ flow, tier }` — flow 0..1, tier 0..3 (FLOW_TIERS'

@@ -19,8 +19,9 @@ import { makeSearchBot, searchPad } from './search.js'
 import { makeBotLine, paceAxis, paceFlipStep, paceRead, PACE_DEADBAND_L, PACE_WINDOW, raceDelta, raceReadText, raceVerdict } from './ghost.js'
 import { STEP, bedVoices, landThud, landSquash, chainLadder, ATTRACT_SFX, KEEPER_SLOT_KEYS, buyChime, equipChime, bedSwell, bedDrop, rollVoice, rollRuns, ROLL_MAX, rollSlip, ROLL_SLIP_T, flowVoice, flowBed, giftLand } from './music.js'
 import { flowRead, flowCallStep, flowGift, flowKeepStep, flowKeptTier, flowKeepBonus, flowGiftKept, FLOW_TIERS } from './flow.js'
+import { FLOW_ECHO_T } from './flow.js'   // #6045 item 3 (slice 201): the resume echo's honest life — its own line so the slice-185 import law keeps its exact braces
 import { newRecap, foldRecap, recapSummary, recapText } from './recap.js'
-import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
+import { applySkyEnvironment, SKY_ENV_INTENSITY, buildPark, buildSky, buildLetters, buildGems, buildRoofLine, buildSkater, poseSkater, carveLean, carveGate, carveTruckRoll, wreckBoard, WRECK_T, WRECK_LAND, WRECK_T2, nollieNose, setPoseWindScale, setPosePop, posePop, applyDeck, applyWear, buildParticles, buildSecretHint, emit, burst, dust, stepParticles, buildCity, buildLife, stepLife, buildGroundMarks, buildDeckWords, buildPuddles, buildRipples, rippleSwell, splash, wordPaintTexture, arcWordGeometry, resampleDevs, seatWordGeometry, buildCrownMonument, buildPolishLayers, steelSpark, STEEL_DUST, TUCK_V0, TUCK_V1, TUCK_CARVE } from './art.js'
 import { HINTS, HINT_TTL, pickHint, eatBeat, wantsCard, validFlags, pickDemo, demoDone, DEMO_MIN, demoFloor, DEMO_LABELS, DEMO_BEATS, LOOP_EXTRA } from './coach.js'
 import { SLOTS, SHOP_KEY, SHOP_KEY_V1, SOCKS_PRICE, WALLET_CAP, freshShop, loadShop, packShop, bankGems, capLoss, sellSocks, canBuy, buy, equip, styleOf, wornSet, slotOf, fullyDressed, rigOf } from './shop.js'
 import { keeperGreet, keeperBuy, keeperEquip, keeperSell, keeperRefuse, keeperChatter } from './keeper.js'
@@ -1110,6 +1111,14 @@ const GrindCityGame = () => {
         // Re-armed with the run (startGhost, like the peak), NOT cleared at the
         // chip's hide: checkEnd reads it after the over-frame hides the chip.
         let flowHolds = null
+        // #6045 item 3 (slice 201) — THE RESUME ECHO: the one framed beat that
+        // re-states the run you carried. Armed by flowCarry (the resume path)
+        // with the CARRIED held tier — the contract, not a fresh call: it never
+        // fires flowCallStep, never bumps flowCallN (the voice law keeps its
+        // word). Decays on WORLD time (sim.tick), so the drive's frozen clock
+        // holds it still; cleared at the chip's hide and by startGhost, like
+        // the rest of the closure state. null = nothing carried = silence.
+        let flowEcho = null
         // #3941 slice 193 — THE RESUME CARRIES: the contract above is cabinet
         // closure state, so it must ride the save/load boundary or a resumed
         // run loses what it kept before the page went away. flowContract()
@@ -1127,6 +1136,11 @@ const GrindCityGame = () => {
             flowHolds = f && f.holds && Array.isArray(f.holds.ticks)
                 ? { ticks: [...f.holds.ticks], tier: f.holds.tier, tick: f.holds.tick }
                 : null
+            // #6045 item 3 (slice 201): the echo re-states the carried contract —
+            // the held tier the run earned, NOT the live read. A fresh run
+            // (flowCarry(null)) carries nothing, so the beat stays silent; a
+            // resumed run with a held tier glows it for FLOW_ECHO_T world seconds.
+            flowEcho = flowHolds && flowHolds.tier > 0 ? { tier: flowHolds.tier, tick0: sim.tick } : null
         }
         // One reader for the chip and both contract states: { paceAxis, pace,
         // wordPace, moneyPace } — the axis the voice is listening to, the read
@@ -1277,7 +1291,7 @@ const GrindCityGame = () => {
             inputLog = r.log.slice()
             bot = makeBot()
             dropTour()   // #3941 slice 72: resume outranks the preview too
-            wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the resumed line rides clean concrete — the page's slate died with the page; slice 198: the water stands still again; slice 202: the rings die with it
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the resumed line rides clean steel — the polish died with the page's slate
             attractMode = false
             screenRef.current = 'play'
@@ -1307,6 +1321,13 @@ const GrindCityGame = () => {
             clearPending()   // consumed — the live save will re-arm it from here
             audioController.playTone(520, 0.08, 'square', 0.09)
             audioController.playTone(740, 0.1, 'square', 0.09, 0.08)
+            // #6045 item 3 (slice 201): the echo's one soft high blip — B5,
+            // clear of every FLOW_CALLS rung (440/523/587/880/1046/1318), so
+            // the voice grammar never confuses the re-statement for a call.
+            // Gated on the carried contract: a legacy pack resumes in silence,
+            // exactly like the gift. resumeInto ran flowCarry above, so the
+            // arm (or its absence) is already decided here.
+            if (flowEcho) audioController.playTone(987.77, 0.07, 'square', 0.06, 0.2)
         }
         hud.resumeFn.current = resumePending   // tap path from the attract chip JSX
 
@@ -1327,7 +1348,7 @@ const GrindCityGame = () => {
             ghostLog = rv.log; ghostIdx = 0; ghostSrc = rv.src
             ghostAllTick = null; playerAllTick = null
             prevGhostProx = false; ghostPingCd = 0
-            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0; flowHolds = null   // slices 182/183/184/185/186/187/188 — a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone, the flow call, the flow gift's peak and the flow keep's held ticks
+            prevRaceLead = null; raceOvertakeN = 0; paceSamples.length = 0; wordSamples.length = 0; paceFlipTracker = null; paceFlip = null; paceFlipN = 0; flowCallTracker = null; flowLastCall = null; flowCallN = 0; flowPeakTier = 0; flowHolds = null; flowEcho = null   // slices 182/183/184/185/186/187/188 — a new run re-arms the race read, the pace voice, BOTH pace windows, the flip tone, the flow call, the flow gift's peak and the flow keep's held ticks; slice 201 — the resume echo dies with the run it echoed
             for (let i = 0; i < skip && ghostIdx < ghostLog.length && ghostSim.phase === 'play'; i++) {
                 step(ghostSim, unpackIn(ghostLog[ghostIdx++])); ghostSim.events.length = 0
                 if (ghostAllTick === null && Object.keys(ghostSim.letters).length === 5) ghostAllTick = ghostSim.tick
@@ -1355,7 +1376,7 @@ const GrindCityGame = () => {
             setResult(null)
             saveCd = 0
             recap = newRecap()   // #3941 slice 9: every run starts with a fresh tape
-            wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate
+            wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: a new line wipes the concrete — the park remembers the RUN, not the page; slice 198: the cooldowns die with the slate; slice 202: so do the rings
             polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: a new line wipes the slate — the park AND the steel remember the RUN, not the page
             // #3941 slice 75: the ride record dies with the run — no stale
             // flight can leak into a new line's ending.
@@ -3187,7 +3208,10 @@ const GrindCityGame = () => {
             stepParticles(fx.sparks, worldDt84); stepParticles(fx.spray, worldDt84); stepParticles(fx.burst, worldDt84); stepParticles(fx.dust, worldDt84)
             // #3941 slice 198 — the water's own clocks ride the world's tempo:
             // cooldowns and ripples freeze exactly like the particles on pause.
-            puddleTick(puddles, worldDt84); ripples.step(worldDt84)
+            // Slice 202 — the same tick hands the live rings' field to the
+            // basins' vertices: the surface swells under the ring, normals and
+            // all, so the swell catches the sky. Idle (no rings) = zero work.
+            puddleTick(puddles, worldDt84); ripples.step(worldDt84); rippleSwell(puddleGroup, ripples.rings())
             // #3941 slice 11 (#3964 finding 7): the city lives on the world
             // clock — pause freezes it exactly like the park.
             stepLife(life, clock)
@@ -3282,6 +3306,9 @@ const GrindCityGame = () => {
                 // line, so the sentence itself is demonstrated (LOOP_EXTRA 5).
                 // #3941 slice 133 adds the RUNG loop — it climbs the ladder to
                 // its ceiling (LOOP_EXTRA 11), so the climb itself is taught.
+                // #6045 slice 202: the same loop also rides the MANUAL (the
+                // planner hands manual its loose gate at v11), so manual joins
+                // rung in LOOP_EXTRA 11 — the plate chip crosses the floor.
                 const teachOn = attractMode && lastInputByBot && (attractV === 0 || attractV === 2 || attractV === 4 || attractV === 5 || attractV === 11) && coachFlags.started !== 1
                 if (teachOn) {
                     // Re-open gates for beats performed but never shown readable
@@ -4395,8 +4422,9 @@ const GrindCityGame = () => {
             // board goes down.
             if (hud.flow.current) {
                 const el = hud.flow.current
+                // slice 201: the echo dies with the chip — a hidden board re-states nothing
                 if (attractMode || replayMode || screenRef.current !== 'play') {
-                    el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0
+                    flowEcho = null; el.style.opacity = '0'; flowCallTracker = null; flowLastCall = null; flowCallN = 0
                 } else {
                     const fr = flowRead(sim)
                     if (fr.tier > flowPeakTier) flowPeakTier = fr.tier   // #3941 slice 187 — the run's PEAK flow tier, the one byte the gift reads (off the same flowRead the chip speaks; never the sim)
@@ -4417,6 +4445,30 @@ const GrindCityGame = () => {
                     // REDLINE breathes — the summit state is visibly alive; the
                     // other tiers hold steady, the chip never nagging
                     el.style.opacity = fr.tier === 0 ? '0' : fr.tier === 3 ? (0.85 + 0.15 * Math.abs(Math.sin(clock * 6))).toFixed(3) : '0.85'
+                    // #6045 item 3 (slice 201) — THE RESUME ECHO, one framed
+                    // beat: the chip glows the CARRIED tier (the contract's
+                    // held tier — not the live read) for FLOW_ECHO_T world
+                    // seconds, then falls silent. World-time decay (sim.tick),
+                    // so the drive's frozen clock holds the beat still; NEVER a
+                    // call — flowCallStep and flowCallN stay untouched, the
+                    // voice law keeps its word. Expired or hidden = no attribute,
+                    // no glow: the chip answers only to the ride.
+                    if (flowEcho) {
+                        const echoAge = (sim.tick - flowEcho.tick0) / 60
+                        if (echoAge >= FLOW_ECHO_T) {
+                            flowEcho = null
+                            el.removeAttribute('data-echo')
+                            el.style.boxShadow = ''
+                        } else {
+                            const echoK = 1 - echoAge / FLOW_ECHO_T
+                            el.dataset.echo = String(flowEcho.tier)
+                            const ec = flowEcho.tier === 3 ? '255,77,77' : flowEcho.tier === 2 ? '255,138,61' : '255,211,94'
+                            el.style.boxShadow = `0 0 ${(10 * echoK).toFixed(1)}px rgba(${ec},${(0.55 * echoK).toFixed(3)})`
+                        }
+                    } else {
+                        el.removeAttribute('data-echo')
+                        el.style.boxShadow = ''
+                    }
                 }
             }
             if (hud.letters.current) {
@@ -4622,7 +4674,7 @@ const GrindCityGame = () => {
                         buf: BUF, aa: AA, lite: LITE, shadow: SHA,
                         cw: renderer.domElement.width, ch: renderer.domElement.height }
                 },
-                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) } }),
+                state: () => ({ ...stateOf(sim), msg: sim.msgT > 0 ? sim.msg : null, squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, cam: camMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, replay: replayProgress(), screen: screenRef.current, bed: bedT, bedG: Math.round(bedGain * 1000) / 1000, sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, orbitA: Math.round(orbitA * 100) / 100, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 press: (code) => { keysRef.current[code] = true },
                 release: (code) => { keysRef.current[code] = false },
                 start: () => startGame('run'),
@@ -4660,6 +4712,24 @@ const GrindCityGame = () => {
                 // the pipe throws, the gap stays dry over the kicker's air,
                 // and the bowl is never reached by the driven line.
                 puddleProbe: () => ({ ...puddleCounts198, cd: { ...puddles.cd } }),
+                // #3941 slice 202 — RIPPLE probe: the live ring count, the
+                // tallest crest lift (m, 3 dp — the sticker's own float above
+                // its baseY) and the puddle meshes' tallest displacement
+                // (m, 3 dp — the SURFACE's answer), so a browser leg can
+                // prove the water moves under the ring, not just over it.
+                rippleProbe: () => {
+                    let swell = 0
+                    for (const mesh of puddleGroup.children) {
+                        const base = mesh.userData.baseY
+                        if (!base) continue
+                        const pos = mesh.geometry.attributes.position
+                        for (let i = 0; i < pos.count; i++) {
+                            const d = pos.getY(i) - base[i * 3 + 1]
+                            if (d > swell) swell = d
+                        }
+                    }
+                    return { rings: ripples.rings().length, crest: Math.round(ripples.crest() * 1000) / 1000, swell: Math.round(swell * 1000) / 1000 }
+                },
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and
@@ -5268,7 +5338,7 @@ const GrindCityGame = () => {
                     visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
                     sim = makeGame(seed >>> 0, modeRef.current)
-                    wearReset(wear); wearBlit(wear); puddleReset(puddles)   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water
+                    wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
                     sim.phase = 'play'
                     runRig = rigOf(shop)   // #3941 slice 20: a harness reset drops in on today's kit (empty card = barefoot)
@@ -5334,7 +5404,7 @@ const GrindCityGame = () => {
                     }
                     return stateOf(sim)
                 },
-                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) } }),
+                state: () => ({ ...stateOf(sim), squash: Math.round(visSquash * 100) / 100, carve: Math.round(visCarve * 1000) / 1000, tuck: Math.round(visTuck * 1000) / 1000, streak: Math.round(visStreak * 1000) / 1000, truck: Math.round(carveTruckRoll(visCarve) * 1000) / 1000, bank: Math.round(visBank * 1000) / 1000, wreck: Math.round(visWreck * 100) / 100, nose: Math.round(visNose * 1000) / 1000, crouch: Math.round(visCrouch * 1000) / 1000, shop: { wallet: shop.wallet, deck: shop.deck, owned: shop.owned.deck.length + shop.owned.helm.length + shop.owned.pad.length + shop.owned.skate.length, buyback: !!shop.buyback, socks: !!shop.socks, wear: { helm: shop.wear.helm, pad: shop.wear.pad, skate: shop.wear.skate } }, keeper: keeperRef.current ? { id: keeperRef.current.id, mood: keeperRef.current.mood } : null, seed: sim.seed, hash: hashState(sim), attract: attractMode, coach: { hint: coachId, card: wantsCard(coachFlags), flags: { ...coachFlags }, demo: { hint: demoId, seen: { ...demoSeen }, lit: { ...demoLit }, done: demoDoneV } }, cam: camMode, replay: replayProgress(), sfxDuck: attractMode ? ATTRACT_SFX : 1, orbit: !!orbitOn, best: bestLine && { ...bestLine }, bestLog: bestLog.length, attractLine: attractMode && bestLog.length > 0, allTime: allTimeV, stored: storedBank ? storedBank.score : null, shared: sharedMode && sharedLine ? sharedLine.score : null, shareCode: lastShareCode, attractStyle: attractV, thinks: !!bot.thinks, nSearch: bot.nSearch || 0, nCommit: bot.nCommit || 0, ghost: ghostSim && !attractMode && !replayMode && screenRef.current === 'play' ? { src: ghostSrc, score: ghostSim.score, letters: Object.keys(ghostSim.letters).length, done: !!ghostSim.done, dist: Math.round(Math.hypot(ghostSim.x - sim.x, ghostSim.z - sim.z) * 10) / 10, allTick: ghostAllTick, pAllTick: playerAllTick, lead: raceDelta({ score: sim.score, letters: Object.keys(sim.letters).length }, { score: ghostSim.score, letters: Object.keys(ghostSim.letters).length }).lead, overtake: raceOvertakeN, paceFlip, paceFlipN, ...paceReads() } : null, race: lastRace ? { ...lastRace } : null, flow: { ...flowRead(sim), calls: flowCallN, lastCall: flowLastCall, peak: flowPeakTier, gift: flowGiftKept(flowHolds), kept: flowKeptTier(flowHolds), bonus: flowKeepBonus(flowHolds, flowKeptTier(flowHolds)) }, flowEcho: flowEcho ? { tier: flowEcho.tier, tick0: flowEcho.tick0 } : null }),
                 canvas: () => canvas,
             })
         }

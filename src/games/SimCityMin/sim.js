@@ -23,6 +23,8 @@ export const CFG = {
     fireRadius: 5,           // Chebyshev douse radius of a fire station
     fireYears: 2,
     spreadMod: 5,            // a burning cell ignites a neighbour when (7x+13y+year)%3==0
+    quakeFireMod: 3,         // #6272: quake rubble catches fire when (7x+13y+year)%3==0 —
+                             // the fire law's own hash picks which rubble burns
     popPerLevel: 6,
     jobsI: 14, jobsC: 7,
     maxLvl: 4,
@@ -201,6 +203,18 @@ export function fireForecasts(g) {
     return out
 }
 
+// #6213 the earth's tell — derived state, the smolder's own precedent: ONE
+// year before the quake the ground stirs, and the shell cracks the epicenter
+// open as a warning. No grid field, no hash movement; yearTick pushes the
+// matching `quakewatch` event on the same law (q.year - 1 === g.year — and
+// years only ever climb +1, so the watch opens exactly once). Null outside
+// the watch year: the crack is the warning, never the quake itself.
+export function quakeWatch(g) {
+    const q = SCEN[g.sc].quake
+    if (!q || q.year - 1 !== g.year || g.doneQuake) return null
+    return { x: q.x, y: q.y, r: q.r }
+}
+
 // --------------------------------------------------------------- the economy ----
 function yearTick(g) {
     const S = SCEN[g.sc]
@@ -374,6 +388,48 @@ function yearTick(g) {
             }
         }
     }
+    // earthquake (#6213): the original's fourth disaster. The ground opens and
+    // every DEVELOPED lot inside the epicenter's Chebyshev radius falls to
+    // scar — zones only (the flood law, tightened): roads, plants, stations,
+    // parks and levees STAND, the grid is engineered and the lots are not.
+    // Burning lots are skipped — fire already owns that cell's fate. No
+    // counter-answer exists in 1989 and none is invented here: the quake is
+    // placement, not hardware — a city that builds away from its epicenters
+    // never feels it. The year before, the ground stirs: a `quakewatch` event
+    // (the shell's crack marker reads quakeWatch — derived, like the smolder).
+    // One fixed grid scan, no dice; the strike happens once per scenario, in
+    // the yearTick that makes q.year — after the economy, exactly like the
+    // fire and flood scripts above. #6272: the quake also pays for its
+    // collapse — scattered rubble catches fire, and the fire lifecycle below
+    // owns the aftermath in the SAME yearTick.
+    const q = S.quake
+    if (q) {
+        if (q.year - 1 === g.year && !g.doneQuake) {
+            g.events.push({ type: 'quakewatch', x: q.x, y: q.y, r: q.r, year: g.year })
+        } else if (q.year === g.year && !g.doneQuake) {
+            g.doneQuake = true
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    if (Math.max(Math.abs(x - q.x), Math.abs(y - q.y)) > q.r) continue
+                    const c = g.grid[idx(x, y)]
+                    if (!isZone(c.t) || c.lvl <= 0 || c.burn) continue
+                    c.t = T.GRASS; c.lvl = 0; c.burn = 0; c.scar = 3
+                    g.events.push({ type: 'quake', x, y, year: g.year })
+                    // #6272 the aftermath: the fire law's OWN hash picks which
+                    // rubble burns — (7x+13y+year) under quakeFireMod, the
+                    // spread's family, so the scatter is as deterministic as
+                    // the collapse. Lit rubble joins the burn list below in
+                    // this same yearTick and the fire law owns it from there:
+                    // a station douses, the hash spreads to developed
+                    // neighbours, the clock burns out to scar.
+                    if ((x * 7 + y * 13 + g.year) % CFG.quakeFireMod === 0) {
+                        c.burn = CFG.fireYears
+                        g.events.push({ type: 'quakefire', x, y, year: g.year })
+                    }
+                }
+            }
+        }
+    }
     if (S.tornado && g.year >= S.tornado.startYear && g.year - S.tornado.startYear < S.tornado.path.length) {
         const [tx, ty] = S.tornado.path[g.year - S.tornado.startYear]
         for (let dy = -1; dy <= 1; dy++) {
@@ -467,7 +523,7 @@ export function newCity(scenIdx = 0, { fundsCut = 0 } = {}) {
         // compare the world, never the readout.
         demand: { res: { up: 0, down: 0, n: 0 }, com: { up: 0, down: 0, n: 0 }, ind: { up: 0, down: 0, n: 0 } },
         grid, events: [], end: null, endWhy: null,
-        doneFire: [], doneFlood: [], tornadoAt: null, popHistory: [], inbox: [],
+        doneFire: [], doneFlood: [], doneQuake: false, tornadoAt: null, popHistory: [], inbox: [],
         cursor: { x: 11, y: 8 },
     }
 }
@@ -514,5 +570,5 @@ export function stateHash(g) {
         if (c.t !== 0 || c.lvl || c.burn || c.scar || c.flood || c.gc) cells.push(`${i}:${c.t}/${c.lvl}/${c.burn}/${c.scar}/${c.flood}/${c.gc}`)
     }
     return [g.tick, g.year, g.funds, g.tax, g.pop, g.jobs, g.score, g.tool, g.end, g.endWhy,
-        g.cursor.x, g.cursor.y, g.inbox.length, g.doneFire.join('-'), g.doneFlood.join('-'), JSON.stringify(g.tornadoAt), cells.join(',')].join('|')
+        g.cursor.x, g.cursor.y, g.inbox.length, g.doneFire.join('-'), g.doneFlood.join('-'), g.doneQuake ? 1 : 0, JSON.stringify(g.tornadoAt), cells.join(',')].join('|')
 }

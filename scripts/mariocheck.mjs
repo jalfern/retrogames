@@ -524,5 +524,120 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
         big.hand.skin === 2, JSON.stringify(big.hand))
 }
 
+// ---------------------------------------------------------------- 1-UP lives (#6134)
+//
+// The hidden 1-UP block (tile 7) is NON-solid by design: it is invisible to every
+// solidAt-based system, and only collideY's rising-head scan sees it. So the pins
+// prove both halves of that decision — it blocks nothing from the side or below
+// (fall-through, walk-through), and the head scan alone reveals it (bump+collect) —
+// plus the audible 100-coin rule on the ?-block path. Real keyboard events only;
+// fresh() per pin. HIDDEN=7, USED=5.
+{
+    const cellAt = (c, rr) => page.evaluate(([c, rr]) => window.__marioTest.cell(c, rr), [c, rr])
+    const toPlay = async (gotoIdx) => {
+        await fresh()
+        await page.evaluate(() => window.__marioTest.start())
+        await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+        if (gotoIdx !== undefined) {
+            await page.evaluate((i) => window.__marioTest.gotoLevel(i), gotoIdx)
+            await page.waitForTimeout(200)
+        }
+    }
+
+    for (const [name, col, gotoIdx] of [['1-1', 63, undefined], ['1-3', 143, 1], ['1-4', 6, 2]]) {
+        // Pin 1 — fall-through: placed ON the hidden row, Mario drops to the ground;
+        // tile intact, nothing spawned (it is not a floor and not a bumper from above).
+        await toPlay(gotoIdx)
+        await page.evaluate((c) => window.__marioTest.teleport(c, 9), col)
+        await page.waitForTimeout(700)
+        {
+            const s = await state()
+            const t = await cellAt(col, 9)
+            const ups = await page.evaluate(() => window.__marioTest.powerups().length)
+            r.check(`[1-UP ${name}] fall-through: the hidden block is not a floor`,
+                s.state === 'play' && s.y >= 176 && t === 7 && ups === 0,
+                `y=${s.y} cell=${t} powerups=${ups}`)
+        }
+
+        // Pin 2 — walk-through: hold right and cross the column on foot; tile intact,
+        // Mario alive with his lives (it is not a wall). Release at col+1: the friction
+        // slide is ~1 tile (FRICTION 0.86), clearing every pit ahead of these columns.
+        await toPlay(gotoIdx)
+        await page.evaluate((c) => window.__marioTest.teleport(c - 2, 13), col)
+        await page.keyboard.down('ArrowRight')
+        let crossed = true
+        try {
+            await page.waitForFunction((c) => window.__marioTest.getState().col >= c + 1, col, { timeout: 5000 })
+        } catch { crossed = false }
+        await page.keyboard.up('ArrowRight')
+        await page.waitForTimeout(500)
+        {
+            const s = await state()
+            const t = await cellAt(col, 9)
+            r.check(`[1-UP ${name}] walk-through: crossed the hidden column on foot, tile intact`,
+                crossed && s.state === 'play' && s.lives === 3 && t === 7 && s.col >= col + 1,
+                `col=${s.col} lives=${s.lives} cell=${t} crossed=${crossed}`)
+        }
+
+        // Pin 3 — bump+collect: jump from below → USED + a green oneup on the field;
+        // chase right (the shroom walks at 0.8px/f, Mario at up to 3.3) → lives 3→4.
+        await toPlay(gotoIdx)
+        await page.evaluate((c) => window.__marioTest.teleport(c, 13), col)
+        // Settle first: teleport does not set onGround, and the jump latch is eaten
+        // by a frame that is not yet grounded (the intro→play flip can leave Mario
+        // airborne for one frame, and jumpPressed is cleared every frame whether it
+        // fired or not). 200ms = 12 frames; he is down in one.
+        await page.waitForTimeout(200)
+        await page.keyboard.press('Space')
+        let bumped = true
+        try {
+            await page.waitForFunction((c) => window.__marioTest.cell(c, 9) === 5, col, { timeout: 4000 })
+        } catch { bumped = false }
+        const kinds = await page.evaluate(() => window.__marioTest.powerups().map((s) => s.kind))
+        // Wait for the mushroom to land before chasing: it emerges ON TOP of the
+        // bumped block and slides off the edge; a player who sprints from the bump
+        // outruns it past the landing spot (it walks 0.8px/f, Mario 2.2+), and it
+        // lands behind a running Mario where he can never touch it. Waiting for
+        // ground level is what a human does — bump, watch it fall, walk into it.
+        try {
+            await page.waitForFunction(() => {
+                const u = window.__marioTest.powerups()
+                return u.length === 0 || u.every((s) => s.y >= 180)
+            }, null, { timeout: 4000 })
+        } catch { /* late landing: chase anyway, the lives check reports it */ }
+        await page.keyboard.down('ArrowRight')
+        let gotLife = true
+        try {
+            await page.waitForFunction(() => window.__marioTest.getState().lives === 4, null, { timeout: 8000 })
+        } catch { gotLife = false }
+        await page.keyboard.up('ArrowRight')
+        r.check(`[1-UP ${name}] bump reveals a 1-up and collecting it adds a life`,
+            bumped && kinds.includes('oneup') && gotLife,
+            `bumped=${bumped} powerups=[${kinds}] gotLife=${gotLife}`)
+    }
+
+    // Pin 4 — the 100-coin rule on the ?-block path: setCoins(99), bump 1-1's col-78
+    // coin block → life + jingle. Big Mario so the col-80 goomba (awake at this
+    // teleport) can cost a life mid-pin; the assertion is lives/coins/cell only.
+    await toPlay()
+    await page.evaluate(() => { window.__marioTest.setPower('big'); window.__marioTest.setCoins(99) })
+    await page.evaluate(() => window.__marioTest.teleport(78, 13))
+    await page.waitForTimeout(200)   // settle: the jump latch needs a grounded frame (see pin 3)
+    await page.keyboard.press('Space')
+    let coinLife = true
+    try {
+        await page.waitForFunction(
+            () => window.__marioTest.getState().lives === 4 && window.__marioTest.cell(78, 9) === 5,
+            null, { timeout: 4000 })
+    } catch { coinLife = false }
+    {
+        const s = await state()
+        const t78 = await cellAt(78, 9)
+        r.check('[1-UP 1-1] the 100th coin from a ?-block grants a life (#6134)',
+            coinLife && s.coins === 100 && s.lives === 4,
+            `coins=${s.coins} lives=${s.lives} cell=${t78}`)
+    }
+}
+
 await page.screenshot({ path: 'scripts/.shots/mariocheck.png' }).catch(() => {})
 r.exit(browser)

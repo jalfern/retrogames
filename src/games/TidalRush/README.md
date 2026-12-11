@@ -81,16 +81,48 @@ surface of truth:
   start on the root pointer (phones), pause card, VirtualControls (method
   `stick`, analog; B = BOOST), DOM HUD, contract hooks. Buoys bob with the
   full Gerstner motion (height + horizontal flow), staying glued to the drawn
-  surface.
+  surface. Series wiring lives here too (#6168, below).
+- `series.js` — BAY SERIES law (#6168), pure and harness-pinned: a WR64-style
+  championship. `GP_RACES = 4`; `seriesBays(startBay)` alternates the two bays
+  (WR64 had four distinct courses; with two bays the honest mapping is bay =
+  weather theme, seed = course layout, so `[A,B,A,B]` on four distinct seeds =
+  four distinct races — race 1 rides the attract-picked bay); `seriesSeeds`
+  derives each race's seed from the season seed with a splitmix finalizer.
+  Scoring is WR64's championship table — 1st = 7, 2nd = 4, 3rd = 2 (the field
+  is three hulls; WR64's fourth row 1-3-2-1 lives in a comment only).
+  **Settlement law:** a race settles when the FIELD settles (every hull
+  finished), reusing the room podium's finish order (ties by id); a
+  90-world-second cap (`SETTLE_CAP_S`) after the hero's line ranks unfinished
+  hulls by progress. The hero's finish shows "FIELD RACES ON" — the sheet,
+  standings, NEXT RACE and champion prompt all land at settle. Tie-break
+  chain (WR64 never documented it): points ↓ → wins ↓ → best race time ↑ →
+  seat ↑; a hull that never finished (best = ∞) loses the time tie.
+  `checkSeriesSettle` requires the LIVE play screen — the harness `tick()`
+  steps on the over screen too, and without that gate the settled field would
+  pay twice.
 
 Play: up/stick = throttle, steer = lean, SPACE/A in the air = spin, full-lock
 steer in the air = barrel, SHIFT/B = sprint. Any key or tap starts; `?`
-pauses; ◀ ▶ on the menu picks SUNNY or STORM BAY.
+pauses; ◀ ▶ on the menu picks SUNNY or STORM BAY; ▲ ▼ picks RACE or BAY
+SERIES (4 races, bays alternate, WR64 points carry — `series.js` above).
+THE CUT (slice 2): after race 2 the bottom hull on the carried table is
+struck from the championship — a CPU cut shrinks the field for races 3–4,
+a hero cut ends the season (ELIMINATED — any key retries the same seed,
+◀ ▶ quits to the bay).
+The pause menu (slice 3): pausing a live season opens the WR64 championship
+sheet — CONTINUE / RETIRE / START FROM BEGINNING / QUIT THE GAME, walked
+with ▲▼ and picked with SPACE/ENTER (a plain RACE keeps the shared overlay).
+RETIRE abandons the round: it settles at once and the table pays the hero
+ZERO (the hull stays on the table, so THE CUT can still reach it); START
+FROM BEGINNING reruns the whole GP on the same seed — same schedule, same
+field, race 1, table cleared. Best-time records ride the sheet: a finish
+that beats the hull's own carried best is badged RECORD ("whenever a record
+time occurs, it will be recorded"), and STANDINGS carries a BEST column.
 
 ## Verify
 
 ```
-npm run tidalcheck                     # 186 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 275 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -98,7 +130,14 @@ npm run tidalcheck                     # 186 gates: boot, rules, win (both bays)
                                        #   rain field/drift/drag/dim laws (#3191), gulls &
                                        #   beach caustics (#3218), online: wire bits, seat rng
                                        #   law, 2P/3P hash parity, desync referee, dropout
-                                       #   takeover (#3220)
+                                       #   takeover (#3220), BAY SERIES law + wiring (#6168:
+                                       #   points 7/4/2, bay alternation, settle-on-field
+                                       #   gate, tie-break by best time, points conservation),
+                                       #   THE CUT law + grid (#6168 slice 2: midpoint cut,
+                                       #   bottom-hull strike, 2-hull back half, 48-point season),
+                                       #   pause-menu law + records (#6168 slice 3: retired hull
+                                       #   settles last and pays zero, recordRows beats-own-best,
+                                       #   menu wiring + BEST column on the sheet)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -110,10 +149,32 @@ node scripts/tidalcheck.mjs --mutate=rainoff # rain wallpaper again — must go 
 node scripts/tidalcheck.mjs --mutate=push    # crosswind drift zeroed — must go red
 node scripts/tidalcheck.mjs --mutate=wirefeed # hull 0 fed local analog — must go red (#3220)
 node scripts/tidalcheck.mjs --mutate=evidoff # desync keeps no receipts — must go red (#3244)
+node scripts/tidalcheck.mjs --mutate=seriespts  # WR64 table pays 7/4/3 — must go red (#6168)
+node scripts/tidalcheck.mjs --mutate=seriesbay  # bays stop alternating — must go red (#6168)
+node scripts/tidalcheck.mjs --mutate=seriesorder # settle ignores finish order — must go red (#6168)
+node scripts/tidalcheck.mjs --mutate=seriestable # standings drop the tie-break chain — must go red (#6168)
+node scripts/tidalcheck.mjs --mutate=settlegate  # settle pays on the hero line, not the field — must go red (#6168)
+node scripts/tidalcheck.mjs --mutate=cutlaw   # THE CUT strikes the leader — must go red (#6168 slice 2)
+node scripts/tidalcheck.mjs --mutate=cutout   # the cut hull lines up again — must go red (#6168 slice 2)
+node scripts/tidalcheck.mjs --mutate=retirepay   # RETIRE pays the table — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=retireorder # the retired hull settles first — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=recordfake  # the RECORD goes to the slower hull — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=retireflag  # the settle never flags the hero row — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=restartlaw  # START FROM BEGINNING rerolls the seed — must go red (#6168 slice 3)
+node scripts/tidalcheck.mjs --mutate=menuattr    # menu buttons lose their names — must go red (#6168 slice 3)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
-                                         #   pause-restart, front live, HUD≡state, win P1
+                                         #   pause-restart, front live, HUD≡state, win P1,
+                                         #   BAY SERIES season end-to-end (#6168: mode pick,
+                                         #   field settle, THE CUT sheet at the midpoint,
+                                         #   2-hull race-3 grid, sheet/standings/champion DOM,
+                                         #   points conserve 13+13+11+11=48) plus the
+                                         #   pause-menu leg (#6168 slice 3: Slash opens the
+                                         #   WR64 menu, ▲▼ walk + Space pick, first crossings
+                                         #   RECORD + sheet BEST, QUIT leaves the season,
+                                         #   RETIRE pays the hero zero, RESTART replays the
+                                         #   same seed with the table cleared)
 ```
 
 CI: `tidal` scope (scripts/checks.mjs) runs tidalcheck in the browser-free
@@ -121,6 +182,23 @@ static job; every pushed commit is commented on #3104.
 
 ## Honest gaps (rung 3)
 
+- **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
+  qualification/elimination~~ **CLOSED by slice 2 (THE CUT)** — after race 2
+  the bottom hull on the carried table is struck (`theCut` in `series.js`;
+  hero cut = ELIMINATED screen, retry on the same base seed; CPU cut = races
+  3–4 run with 2 hulls); ~~no season pause menu~~ **CLOSED by slice 3**
+  (WR64's Continue/Retire/Restart/Quit ride `PauseOverlay` — `Slash`/`?`
+  opens the championship menu, ▲▼ walk, Space picks; RETIRE settles the
+  round at zero for the hero, START FROM BEGINNING replays the GP from race
+  1 on the same seed with the table cleared, QUIT returns to the bay);
+  ~~no best-time records~~ **CLOSED by slice 3** — a finish beats the
+  hull's own carried best (`recordRows` in `series.js`), the sheet carries
+  a BEST column and a RECORD badge; retired/DNF never record. Still
+  missing: nothing on the #6168 chain beyond slices 1–3. Series is
+  solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
+  GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
+  is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
+  and driven end-to-end in `tidaldrive`.
 - ~~No online rooms~~ **CLOSED by #3220** — `?net=host` / `?net=join&room=CODE`
   on the shared lobby (#1039, deployed relay): seat i rides hull i (KAI/MAKO/
   TUNDRA), open seats fly the autopilot, the host's bay pick rides the start

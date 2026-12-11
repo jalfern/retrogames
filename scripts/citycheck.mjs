@@ -7,7 +7,8 @@
 // (ROAD adjacency, power-along-roads, POP-IS-RES-ONLY, ledger to the dollar)
 // · the tap path (cursor moves don't tick, taps queue, alerts survive)
 // · disaster pins (scripted fire, dousing, spread determinism, tornado cut,
-//   the smolder's year of lead time, the forecast's marked cell)
+//   the smolder's year of lead time, the forecast's marked cell, the quake's
+//   scattered fires — the aftermath the fire law owns)
 // · doing nothing loses · the proven runs (the attract demo replays these)
 // · the SLACK RULE (one fewer plant, one fewer station, one plant less cash)
 // · the STABILITY/FUN stat harness (growth saturates, never explodes or
@@ -16,7 +17,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, fireForecasts, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
+import { newCity, step, T, CFG, inB, stateHash, moveCursor, tapInbox, smolderingSeeds, fireForecasts, quakeWatch, INBOX_CAP } from '../src/games/SimCityMin/sim.js'
 import { plan } from '../src/games/SimCityMin/planner.js'
 import { SCEN, W, H } from '../src/games/SimCityMin/scen.js'
 
@@ -89,6 +90,25 @@ section('TORNADO PRESENTATION (#6118)')
     ok(raw.includes("'#c8b89a'") && raw.includes("'#b3905e'") && raw.includes("'#8f7448'"), 'the funnel lost its dust-band tones')
     ok(/e\.type === 'tornado'[\s\S]{0,220}playFilteredNoise/.test(raw), 'the tornado lost its rumble bed')
     ok(/dustTk/.test(raw), 'the funnel lost its trailing dust')
+}
+
+// ----------------------------------------------------------- quake presentation (#6238)
+// The toast is a pure function of gs.tick: one line per yearTick with a
+// priority slot, so the year's warning can never be swallowed by a routine
+// event in the same tick, and the strike line can never linger into the next
+// year. The scar is the quake's own language — rubble, a broken block, a
+// charred smear, a torn seam — the fire/flood look never leans on it. The
+// per-lot burst is the earth speaking cell by cell.
+section('QUAKE PRESENTATION (#6238)')
+{
+    const raw = readFileSync(join(HERE, '../src/games/SimCityMin/index.jsx'), 'utf8')
+    ok(/const TOAST_TICKS = 150/.test(raw), 'the toast lifetime is gone — the line could outlive its year')
+    ok(raw.includes('const resetToast'), 'resetToast is gone — the line can linger across modes')
+    ok(raw.includes('prio > toastPrio') && raw.includes('toastPrio = 0'), 'the toast is not a priority-slot per yearTick anymore')
+    ok(raw.includes('const say = (m, prio = 10)'), 'say() lost its default priority — every sayer is equal again')
+    ok(/if \(c\.scar > 0\) \{/.test(raw), 'the scar branch is gone — collapsed lots are flat earth again')
+    ok(raw.includes("'#4a4034'") && raw.includes("'#16120d'") && raw.includes("'#0f0d09'"), 'the scar lost its rubble/char/seam tones — the ground is undifferentiated')
+    ok(/for \(const e of quakes\) burst\(/.test(raw), 'the per-lot earth burst is gone — the quake is silent in space')
 }
 
 // ------------------------------------------------------------- construction pins ----
@@ -636,6 +656,204 @@ section('DISASTER PINS')
         for (const inp of r.script) { step(g, inp); for (const e of g.events) if (e.type === 'flood') floods++ }
         ok(r.ok && floods === 0, `s${sc} ${SCEN[sc].name}: the competent city took ${floods} flood(s) — placement stopped being the counter`)
     }
+    // earthquake (#6213): the original's fourth disaster — scripted epicenter,
+    // Chebyshev shake radius, zones-only collapse (roads/plants/stations/parks/
+    // levees stand), burning lots skipped, and the year-before `quakewatch`
+    // foreshock (derived quakeWatch — the shell's crack marker). The quake has
+    // NO counter: placement is the whole answer, so the proven runs must TAKE
+    // the strike (it falls inside all three winning runs) and be touched by
+    // nothing — every epicenter is a field the competent city never builds on.
+    for (const sc of [0, 1, 2]) {
+        const S = SCEN[sc], q = S.quake
+        ok(!!q && q.year >= 2 && q.year < S.deadline && q.r >= 1 && inB(q.x, q.y),
+            `s${sc} ${S.name}: the quake script is not sane (${JSON.stringify(q)})`)
+        ok(S.map[q.y][q.x] !== '~', `s${sc}: the epicenter sits in water — the crack would float`)
+    }
+    {
+        // the fixture city hugs SMOKESTACK's quake field (the north-east
+        // flats, rows 3-7 cols 16-20, are all grass): a road row with a stub,
+        // a plant, two IND (the job base — residents follow), two RES, and
+        // the standing proof — a station, a park, a levee — ALL inside the
+        // shake radius. One more IND is set alight the year before the
+        // strike (AFTER the capture, so the !burn guard excludes it): fire
+        // owns a burning cell's fate, the quake must skip it. The builder
+        // also collects the foreshock count and the pre-strike capture of
+        // what SHOULD fall — developed, unburned zones inside the radius.
+        const q = SCEN[1].quake
+        const quakeCity = () => {
+            const g = newCity(1)
+            for (let x = 16; x <= 20; x++) step(g, { tool: T.ROAD, place: [x, 5] })
+            step(g, { tool: T.ROAD, place: [16, 4] })
+            step(g, { tool: T.PLANT, place: [16, 6] })
+            step(g, { tool: T.IND, place: [17, 4] })
+            step(g, { tool: T.IND, place: [18, 4] })
+            step(g, { tool: T.IND, place: [19, 6] })
+            step(g, { tool: T.RES, place: [19, 4] })
+            step(g, { tool: T.RES, place: [20, 4] })
+            step(g, { tool: T.FIRE, place: [16, 3] })
+            step(g, { tool: T.PARK, place: [20, 6] })
+            step(g, { tool: T.LEVEE, place: [17, 6] })
+            // the stunted lot: surgery, because place() would demand a road.
+            // Unlit and roadless at (20,7) — inside the shake radius, its qv
+            // sits at ~-1.15 every year: it NEVER develops, and an
+            // undeveloped lot has nothing to collapse (the flood law's guard).
+            g.grid[idx(20, 7)].t = T.RES
+            let burnSet = false, watch = 0, expected = null, sawWatch = false
+            for (let t = 0; t < CFG.yearTicks * (q.year + 1) && !g.end; t++) {
+                step(g, {})
+                watch += g.events.filter((e) => e.type === 'quakewatch').length
+                if (g.year === q.year - 1) {
+                    sawWatch = true
+                    if (!burnSet) { g.grid[idx(19, 6)].burn = CFG.fireYears; burnSet = true }
+                    expected = []
+                    for (let yy = q.y - q.r; yy <= q.y + q.r; yy++) {
+                        for (let xx = q.x - q.r; xx <= q.x + q.r; xx++) {
+                            if (!inB(xx, yy)) continue
+                            const c = g.grid[idx(xx, yy)]
+                            if (c.t >= T.RES && c.t <= T.IND && c.lvl > 0 && !c.burn) expected.push(`${xx},${yy}`)
+                        }
+                    }
+                }
+                if (g.year === q.year) break
+            }
+            return { g, watch, expected, sawWatch }
+        }
+        const { g, watch, expected, sawWatch } = quakeCity()
+        ok(g.year === q.year, `the fixture never reached the quake year (ended at ${g.year}, end=${g.end}) — the pin is vacuous`)
+        // the foreshock: exactly one quakewatch, and quakeWatch is silent
+        // outside the watch year (the crack is the warning, never the quake)
+        ok(sawWatch, 'the fixture never reached the watch year — the foreshock pin is vacuous')
+        ok(watch === 1, `the foreshock fired ${watch}× — the ground must stir exactly once`)
+        ok(g.doneQuake === true, 'the strike never fired — doneQuake is false after the quake year')
+        ok(quakeWatch(g) === null, 'quakeWatch still barked after the strike — the crack would outlive the warning')
+        ok(quakeWatch(newCity(1)) === null, 'quakeWatch barked before the watch year opened')
+        // the collapse law: the strike's events ARE the pre-strike capture
+        ok(expected !== null && expected.length >= 4, `only ${expected === null ? 0 : expected.length} developed lots inside the shake radius — the fixture built nothing to collapse`)
+        const quakes = g.events.filter((e) => e.type === 'quake')
+        ok(quakes.length === expected.length && quakes.every((e) => expected.includes(`${e.x},${e.y}`)),
+            `the quake collapsed [${quakes.map((e) => `${e.x},${e.y}`).join(' ')}] but the law said [${expected ? expected.join(' ') : '?'}]`)
+        for (const e of quakes) {
+            const c = g.grid[idx(e.x, e.y)]
+            ok(c.t === T.GRASS && c.lvl === 0 && c.scar === 3, `the collapsed lot at ${e.x},${e.y} is not scarred earth`)
+        }
+        // the standing proof: roads, plant, station, park, levee — all inside
+        // the radius, all engineered, all stand
+        for (const [x, y, t] of [[16, 5, T.ROAD], [17, 5, T.ROAD], [18, 5, T.ROAD], [19, 5, T.ROAD], [20, 5, T.ROAD], [16, 4, T.ROAD], [16, 6, T.PLANT], [16, 3, T.FIRE], [20, 6, T.PARK], [17, 6, T.LEVEE]]) {
+            ok(g.grid[idx(x, y)].t === t, `the cell at ${x},${y} fell — only zones collapse`)
+        }
+        // fire owns a burning cell: the quake skipped the lit lot
+        ok(!quakes.some((e) => e.x === 19 && e.y === 6), 'the quake collapsed a burning lot — fire owns that cell\'s fate')
+        // the stunted lot: undeveloped ground inside the radius stands — the
+        // quake falls on BUILT lots, never on empty zoning (prove-failed:
+        // dropping the `c.lvl <= 0` guard reddens this pin and the match)
+        ok(!quakes.some((e) => e.x === 20 && e.y === 7) && g.grid[idx(20, 7)].t === T.RES,
+            'an undeveloped lot collapsed — nothing to collapse, the quake spares empty ground')
+        // determinism: the same world twice collapses the same lots
+        const { g: g2 } = quakeCity()
+        const scarOf = (c) => c.grid.map((cell, i) => (cell.scar ? i : '')).join(',')
+        ok(scarOf(g) === scarOf(g2), 'the same quake fell different lots twice — the scan rolls dice')
+    }
+    // quake aftermath (#6272): the 1989 manual's promise — the quake "will
+    // start fires" — and the fire law's OWN hash picks which rubble burns
+    // ((7x+13y+year)%quakeFireMod===0, the spread's family). This fixture is
+    // the quakeCity above MINUS the station: nothing to douse, so the full
+    // lifecycle owns the rubble — spread jumps from burning rubble to the
+    // developed lot just outside the shake radius ((17,2): (2·17+3·2+10)%5==0)
+    // and the clock burns out to scar. The surgery sets every zone to level 2
+    // the year before the strike, so the developed set is the layout, not the
+    // growth curve.
+    {
+        const q = SCEN[1].quake
+        const burnCity = () => {
+            const g = newCity(1)
+            for (let x = 16; x <= 20; x++) step(g, { tool: T.ROAD, place: [x, 5] })
+            for (let y = 2; y <= 4; y++) step(g, { tool: T.ROAD, place: [16, y] })
+            step(g, { tool: T.PLANT, place: [16, 6] })
+            step(g, { tool: T.IND, place: [17, 4] })
+            step(g, { tool: T.IND, place: [18, 4] })
+            step(g, { tool: T.IND, place: [19, 6] })
+            step(g, { tool: T.RES, place: [19, 4] })
+            step(g, { tool: T.RES, place: [20, 4] })
+            step(g, { tool: T.RES, place: [17, 6] })
+            step(g, { tool: T.RES, place: [17, 3] })
+            step(g, { tool: T.RES, place: [17, 2] })
+            const evts = []
+            let set = false, expected = null
+            for (let t = 0; t < CFG.yearTicks * (q.year + 3) && !g.end; t++) {
+                step(g, {})
+                evts.push(...g.events)
+                if (g.year === q.year - 1 && !set) {
+                    set = true
+                    for (const [zx, zy] of [[17, 3], [17, 4], [18, 4], [19, 4], [20, 4], [17, 6], [19, 6], [17, 2]]) g.grid[idx(zx, zy)].lvl = 2
+                    expected = []
+                    for (let yy = q.y - q.r; yy <= q.y + q.r; yy++) {
+                        for (let xx = q.x - q.r; xx <= q.x + q.r; xx++) {
+                            if (!inB(xx, yy)) continue
+                            const c = g.grid[idx(xx, yy)]
+                            if (c.t >= T.RES && c.t <= T.IND && c.lvl > 0) expected.push(`${xx},${yy}`)
+                        }
+                    }
+                }
+                if (g.year === q.year + 2) break
+            }
+            return { g, evts, expected }
+        }
+        const { g, evts, expected } = burnCity()
+        ok(g.year === q.year + 2 && !g.end, `the aftermath fixture never reached year ${q.year + 2} (year ${g.year}, end=${g.end}) — the pins are vacuous`)
+        const qev = evts.filter((e) => e.type === 'quake')
+        const qf = evts.filter((e) => e.type === 'quakefire')
+        // the collapse is unchanged: the quake still falls on the same lots
+        ok(expected !== null && expected.length >= 4, `only ${expected === null ? 0 : expected.length} developed lots inside the shake radius — the fixture built nothing to burn`)
+        ok(qev.length === expected.length && qev.every((e) => expected.includes(`${e.x},${e.y}`)),
+            `the quake collapsed [${qev.map((e) => `${e.x},${e.y}`).join(' ')}] but the layout said [${expected ? expected.join(' ') : '?'}]`)
+        // the scatter law: rubble burns exactly when the fire law's hash says so
+        const law = qev.filter((e) => (e.x * 7 + e.y * 13 + e.year) % CFG.quakeFireMod === 0)
+        ok(qf.length === law.length && law.every((l) => qf.some((f) => f.x === l.x && f.y === l.y)),
+            `rubble lit at [${qf.map((e) => `${e.x},${e.y}`).join(' ')}] but the law said [${law.map((e) => `${e.x},${e.y}`).join(' ')}]`)
+        // SCATTERED, not total: some rubble stands unlit, and some burns — the
+        // manual's word, pinned both ways (mod 999 reddens the floor, mod 1
+        // reddens the subset)
+        ok(qf.length >= 2, `the scatter lit only ${qf.length} rubble lot(s) — the aftermath is a rumour`)
+        ok(qf.length < qev.length, `all ${qev.length} collapsed lots caught fire — the scatter is a SUBSET or the aftermath is lava`)
+        // no station on the map → nothing doused: the full lifecycle runs
+        ok(!evts.some((e) => e.type === 'doused'), 'a fire was doused with no station on the map — the douse rule fired from nowhere')
+        // spread: fire jumps from burning rubble to the developed lot just
+        // OUTSIDE the shake radius — rubble is a fire source, the hash still
+        // the law ((17,2) is the only developed neighbour of any lit lot)
+        const spreads = evts.filter((e) => e.type === 'spread')
+        ok(spreads.length === 1 && spreads[0].x === 17 && spreads[0].y === 2 && spreads[0].year === q.year,
+            `spread was [${spreads.map((e) => `${e.x},${e.y}@y${e.year}`).join(' ')}] — the rubble did not become a fire source`)
+        // burnout: every fire ends as the law's own ending — ash on scar, never
+        // silence (rubble ash + the spread lot's ash, inside the window)
+        const ashes = evts.filter((e) => e.type === 'ash')
+        ok(ashes.length === qf.length + spreads.length, `ash events ${ashes.length} ≠ fires ${qf.length} + spreads ${spreads.length} — the lifecycle never finished`)
+        for (const a of ashes) {
+            const c = g.grid[idx(a.x, a.y)]
+            ok(c.t === T.GRASS && c.scar > 0 && !c.burn, `the burnout at ${a.x},${a.y} did not leave scarred earth`)
+        }
+        // determinism: the same world lights the same rubble twice
+        const { g: g2, evts: evts2 } = burnCity()
+        ok(stateHash(g) === stateHash(g2), 'the same quake burned different lots twice — the scatter rolls dice')
+        ok(JSON.stringify(evts2.filter((e) => e.type === 'quakefire')) === JSON.stringify(qf), 'the quakefire sequence differed between two runs of the same world')
+        // the shell must speak of the aftermath — the presentation contract
+        // in #6238's language: the toast names the fires, the events are read
+        const raw = readFileSync(join(HERE, '../src/games/SimCityMin/index.jsx'), 'utf8')
+        ok(raw.includes("'quakefire'"), 'the shell never reads quakefire — the aftermath is silent in the city')
+        ok(raw.includes('IN THE RUBBLE'), 'the quake toast never names the fires it started')
+    }
+    // placement is the counter: the quake strikes DURING every proven run and
+    // touches nothing — and it must actually strike (an empty sky proves less)
+    for (const sc of [0, 1, 2]) {
+        const r = plan(sc)
+        const g = newCity(sc)
+        let hits = 0, struck = false
+        for (const inp of r.script) {
+            step(g, inp)
+            for (const e of g.events) if (e.type === 'quake') hits++
+            if (g.doneQuake) struck = true
+        }
+        ok(r.ok && hits === 0 && struck, `s${sc} ${SCEN[sc].name}: the competent city took ${hits} quake hit(s), struck=${struck} — placement stopped being the counter`)
+    }
 }
 
 // ---------------------------------------------------- the dumb recipe (#270) ----
@@ -922,6 +1140,30 @@ if (MUT) {
         while (g.year < SCEN[0].floods[0].year && !g.end) step(g, {})
         return g.grid[idx(15, 8)].t === T.RES && g.grid[idx(16, 8)].t === T.RES
     })
+
+    // 9. #6272 the scatter law breaks in both directions: the quake never
+    //    lights its rubble (the aftermath — manual and pins — never arrives),
+    //    or it lights ALL of it (the aftermath is lava). One probe, two
+    //    mutations: the strike must fall on the fixture (qev===2) and light a
+    //    STRICT SUBSET of the rubble (1 ≤ qf < qev).
+    const scatterProbe = () => {
+        const q = SCEN[1].quake
+        const g = newCity(1)
+        for (let x = 17; x <= 19; x++) step(g, { tool: T.ROAD, place: [x, 5] })
+        step(g, { tool: T.PLANT, place: [18, 6] })
+        step(g, { tool: T.IND, place: [17, 4] })
+        step(g, { tool: T.IND, place: [19, 4] })
+        let set = false, qev = 0, qf = 0
+        for (let t = 0; t < CFG.yearTicks * (q.year + 1) && !g.end; t++) {
+            step(g, {})
+            if (g.year === q.year - 1 && !set) { set = true; g.grid[idx(17, 4)].lvl = 2; g.grid[idx(19, 4)].lvl = 2 }
+            qev += g.events.filter((e) => e.type === 'quake').length
+            qf += g.events.filter((e) => e.type === 'quakefire').length
+        }
+        return qev === 2 && qf >= 1 && qf < qev
+    }
+    tryMut('quakeFireMod 3 -> 999 (the quake never lights its rubble)', { quakeFireMod: 999 }, scatterProbe)
+    tryMut('quakeFireMod 3 -> 1 (the aftermath is lava)', { quakeFireMod: 1 }, scatterProbe)
 }
 
 console.log(`\ncitycheck: ${pass}/${pass + fails.length} checks passed${fails.length ? `  — ${fails.length} FAILED` : '  — OK'}`)

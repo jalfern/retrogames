@@ -208,7 +208,7 @@ function pointAtArc(course, arc) {
     }
 }
 
-export function makeGame(seed, stage = 'sunny') {
+export function makeGame(seed, stage = 'sunny', out = []) {
     const course = buildCourse(seed)
     const sea0 = stage === 'storm' ? stormSea(seed >>> 0, 1) : sunnySea()
     // Grid forms BEHIND the start/finish line (gate 0) so every gate is met in
@@ -217,6 +217,10 @@ export function makeGame(seed, stage = 'sunny') {
     const spawns = [g0 - 4, g0 - 9, g0 - 14]
     const crafts = [makeCraft(0, 'KAI', 0x2ee6c8, spawns[0], 1)]
     for (let i = 0; i < RIVALS.length; i++) {
+        // #6168 slice 2 THE CUT: a hull struck from the championship never
+        // lines up — but every seat keeps its FIXED spawn slot (spawns[i+1]),
+        // so the back-half field is the full grid minus the cut hull.
+        if (out.includes(i + 1)) continue
         crafts.push(makeCraft(i + 1, RIVALS[i].name, RIVALS[i].color, spawns[i + 1], RIVALS[i].skill))
     }
     // snap spawn positions onto the course line

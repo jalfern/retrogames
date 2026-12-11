@@ -273,6 +273,8 @@ jobs:
         if: contains(fromJSON(env.KEYS), 'rally')
       - run: npm run stompcheck
         if: contains(fromJSON(env.KEYS), 'stomp')
+      - run: npm run skyhookcheck
+        if: contains(fromJSON(env.KEYS), 'skyhook')
       - run: npm run lint:rogue
         if: contains(fromJSON(env.KEYS), 'rogue')
       - run: npm run roguecheck

@@ -196,6 +196,14 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   old town in boiling pen-and-ink line art on paper: hatched sky, lit windows,
   lamp halos, plaza fountains, a church tower ahead the whole walk, scatter-on-tap
   pigeons and synthesized footsteps (Qwen4 model-trial build), below.
+- `balloondawn-qwen4.html` — BALLOON DAWN, sunrise hot-air-balloon flight sim on Canvas 2D:
+  five-layer ridge parallax, pre-rendered fields layer with a noisy warm horizon edge,
+  drifting fog tiles, tap/hold burner burn with buoyancy, drag-pan, synthesized wind and
+  roar (Qwen4 model-trial build), below.
+- `snowviaduct-qwen4.html` — SNOW VIADUCT, steam train crossing a stone viaduct in
+  falling snow on Canvas 2D: camera rides the consist while arches, drifts, snow-capped
+  trees and a lantern slide past at their own parallax, world-anchored smoke trails the
+  stack, tap whistles (synthesized), drag-look (Qwen4 model-trial build), below.
 - `citysketch-qwen4.html` — CITY SKETCH, a slow daytime walk down a boulevard drawn
   as a living ink page: software-3D Canvas 2D (view transform, near-clip, painter
   sort), hatched facades with awnings and smoking chimneys, a cobbled street that
@@ -824,3 +832,97 @@ indigo with star pinpoints, upper wall dark, flame region warm, rug band amber;
 stoke spawns embers and a pulse; setLight moves the target and the light glides
 toward it).
 Credits card `assist: 'solo'`.
+
+## inkwater-qwen4.html engine notes (#6174 — INK IN WATER, Qwen4 model trial)
+
+Drops of ink fall from a glass dropper into a tank of water and curl into
+plumes — a real fluid simulation, the Qwen4 half of the two-build model trial
+Jon ran (#6174 here; the Inkling build is #6170 — the two never see each
+other's code). Engine: a Stam-style stable-fluids solver on a 104×168
+interior grid (72×116 under `?lite=1`) — semi-Lagrangian advection, Jacobi
+pressure projection (20 iterations), vorticity confinement (VORT 0.10; above
+~0.2 it shreds the sumi core into purple filaments), and dye that sinks under
+its own weight (SINK 6.0) with a faint ambient current (BUOY_DRIFT) so the
+water never dies. The dropper cycles on its own: a forming/squeeze/release
+animation, a teardrop that falls, an impact that injects dye at the waterline
+and rings surface ripples. Rendering is raw Canvas 2D: the dye field is
+composite as sumi-black core over an indigo heart on depth-tinted water, on a
+dark studio set — key-light shaft with dust motes, film grain, vignette, table
+caustics, tank reflection. Audio is synthesized (plop on impact, filtered
+noise while stirring; M mutes; unlocked on the first gesture).
+Interaction: tap the water = a wisp of ink answers at the finger, drag = stir
+the plumes, tap elsewhere = release a drop from the dropper, M = mute.
+`window.__inkwaterTest` exposes ready, frames, t, drops, drop(x), stir,
+inkStats (coverage/meanDye/centroidY), muted, mute, reset. Verified by
+`npm run inkwaterqwen4check` (demo law — self-contained, credits.js +
+feedback.js, index card + DEMO_INDEX entry, honest QWEN4 credit, not
+registered in games.js; boot + rAF; the dropper cycles unattended and
+drop(x) raises coverage; plumes sink — centroidY climbs; stir moves the dye
+far beyond ambient drift by differential canvas pixel diff; reset empties the
+tank; phone 390×844 touchscreen tap injects ink; zero page errors on both
+viewports).
+Credits card `assist: 'solo'`, builder tag QWEN4 (model trial — the card names
+the real model, `Qwen4 35B-A3B oQ4e (MTP)` via opencode).
+
+## balloondawn-qwen4.html engine notes (#6173 — BALLOON DAWN)
+
+A sunrise flight scene, not a game loop: five gore-striped envelopes rise on
+buoyancy while the burner roars, over a valley drawn as pre-rendered layers.
+Scene build is deterministic (`mulberry32` seeds) and re-runs on resize: sky
+gradient + star field, a cached sun-glow sprite, five ridge silhouettes (each a
+wide pre-rendered canvas with crest rim-light and base haze so layers melt into
+each other), then one foreground fields canvas — patchwork quads, a winding
+river with sun glitter, tree clusters, a barn with chimney smoke, parked
+launch envelopes, a chalk road — cut at a noisy wavy top edge (`destination-out`
+erase, then a `source-atop` warm haze so the horizon never reads as a straight
+seam) and melted into the ridge haze. Fog is two tiled soft-blob sheets drawn
+between ridge layers and over the fields.
+
+Interaction: tap = burn (ember burst, roar swell), hold = hang the flame on
+(buoyancy lift scales with burn and depth), drag = pan the valley (per-layer
+parallax), M = mute. Audio is fully synthesized (`windGain` + `roarGain`
+through a filter), unlocked on first gesture.
+
+`window.__balloonDawnTest` exposes ready, frames, t, burns, balloons(),
+setHold, setTap, setPan, setMute, forceBurn. Verified by `npm run ballooncheck`
+(17 gates: demo law — self-contained, no network assets, not registered in
+games.js, inventoried in README + index card + DEMO_INDEX; DEV hook ready with
+zero page errors; frames advancing; pixels grade the zenith indigo and the
+horizon warm, cream gore stripes aloft, a pinned burner flare jumps warm flame
+pixels vs idle; tap hits an envelope and hold accumulates burn seconds;
+drag-pan shifts the scene; portrait 390×844 fields band carries content — no
+blank band). Credits card `assist: 'solo'`.
+
+## snowviaduct-qwen4.html engine notes (#6175 — SNOW VIADUCT, Qwen4 model trial)
+
+A steam train crossing a stone viaduct in falling snow — the Qwen4 half of the
+two-build model trial Jon ran (#6175 here; the Inkling build is #6171 — the two
+never see each other's code). Engine: raw Canvas 2D, one fixed-seed `mulberry`
+sky, three parallax snowflake layers (far/mid/near) over a world-scrolling
+scene — the camera rides the consist, so `worldScroll` grows every frame and
+the viaduct, drifts, trees and lantern slide past at their own parallax factors
+while the pinned consist keeps its riding wobble. The viaduct is one even-odd
+stone mass with arch openings cut out, faint course joints inside the clip, a
+cool rim on the opening edges and the valley floor seen through each arch; the
+consist is a code-drawn steam loco (flared stack, domes, banded boiler, three
+spoked drivers with a phase-locked side rod), coal tender and three
+arched-roof coaches with framed lit windows. Smoke is world-anchored: puffs
+store the stack's world x at birth, so the plume trails as the train moves.
+Art pass: trees are recursive limbs drawn as a dark core with a cool rim only
+on thick segments plus a pale snow cap riding the top face of every upward
+branch (the first pass ghosted a light stroke along every segment and read as
+chalk skeletons); clouds are three-lobed feathered masses; the trackside lamp
+is a real lantern head with flickering warm glass. Interaction: a tap (≤8 px,
+≤400 ms) sounds a synthesized steam whistle (sawtooth root+fifth+octave
+breathing up into pitch over a bandpassed steam breath) and shakes a seven-puff
+burst off the stack; drag looks around with inertia. Audio is fully
+synthesized, unlocked on first gesture.
+
+`window.__snowviaductTest` exposes ready, frames, setPose, whistle, state
+(panX, worldScroll, puffTotal). Verified by `npm run snowviaductqwen4check`
+(15 gates: demo law — self-contained, credits.js + feedback.js, honest Qwen4
+credit, not registered in games.js, inventoried in README + index card +
+DEMO_INDEX; boots with zero page errors; rAF advancing; worldScroll grows
+unattended; rendered motion over a 2 s window; whistle() bursts the stack;
+a real drag shifts panX; portrait 390×844 touch boots clean and a real
+touchscreen tap whistles). Credits card `assist: 'solo'`.
