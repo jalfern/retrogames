@@ -69,9 +69,13 @@ export function makeEnv(renderer, pal) {
     g.fillStyle = grd
     g.fillRect(0, 0, 256, 128)
     // sun glint + cloud bands
-    const sg = g.createRadialGradient(170, 34, 2, 170, 34, 26)
-    sg.addColorStop(0, 'rgba(255,255,240,1)')
-    sg.addColorStop(1, 'rgba(255,255,240,0)')
+    // Tight hard core so a near-mirror sphere catches a distinct glint that
+    // travels as it rolls (e″ #6386 fix 1: the old soft blob read as frost).
+    const sg = g.createRadialGradient(170, 30, 1, 170, 30, 34)
+    sg.addColorStop(0, 'rgba(255,255,250,1)')
+    sg.addColorStop(0.18, 'rgba(255,252,235,0.95)')
+    sg.addColorStop(0.5, 'rgba(255,244,210,0.35)')
+    sg.addColorStop(1, 'rgba(255,240,200,0)')
     g.fillStyle = sg
     g.fillRect(120, 0, 100, 80)
     g.fillStyle = 'rgba(255,255,255,0.16)'
@@ -376,31 +380,38 @@ export function makeDeck(course, mi) {
 }
 
 export function makeMarble(env) {
-    // glass-marble swirl so the rolling reads on a near-mirror sphere
+    // Glass-marble swirl so the rolling reads on a near-mirror sphere: thin
+    // streaks at a light base (e″ #6386 fix 1 — the old single wide stroke on
+    // a pale fill read as one dark stripe, i.e. frost, not a turning swirl).
     const c = document.createElement('canvas')
-    c.width = 128
-    c.height = 64
+    c.width = 256
+    c.height = 128
     const g = c.getContext('2d')
-    g.fillStyle = '#c8dcec'
-    g.fillRect(0, 0, 128, 64)
-    g.lineWidth = 7
-    g.strokeStyle = 'rgba(60,110,160,0.55)'
-    for (let i = 0; i < 5; i++) {
+    g.fillStyle = '#e9f1f7'
+    g.fillRect(0, 0, 256, 128)
+    const streak = (x, w, col, lift) => {
+        g.lineWidth = w
+        g.strokeStyle = col
         g.beginPath()
-        g.moveTo(i * 30 - 10, 64)
-        g.bezierCurveTo(i * 30 + 8, 40, i * 30 - 12, 24, i * 30 + 10, 0)
+        g.moveTo(x, 128)
+        g.bezierCurveTo(x + 26 * lift, 84, x - 22 * lift, 48, x + 18, 0)
         g.stroke()
     }
-    g.strokeStyle = 'rgba(255,150,90,0.4)'
-    g.beginPath()
-    g.moveTo(10, 64)
-    g.bezierCurveTo(50, 30, 40, 34, 84, 2)
-    g.stroke()
+    streak(30, 4, 'rgba(46,96,148,0.55)', 1)
+    streak(78, 3, 'rgba(32,132,146,0.5)', -1)
+    streak(126, 4.5, 'rgba(46,96,148,0.45)', 0.8)
+    streak(174, 3, 'rgba(255,148,88,0.4)', -0.9)
+    streak(216, 4, 'rgba(32,132,146,0.45)', 1)
+    streak(54, 1.5, 'rgba(255,255,255,0.6)', -1)
+    streak(150, 1.5, 'rgba(255,255,255,0.55)', 1)
+    streak(240, 2, 'rgba(46,96,148,0.35)', -1)
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
     const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(MARBLE_R, 28, 20),
-        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.92, roughness: 0.09, envMap: env, envMapIntensity: 2.0, emissive: 0x1b2c44, emissiveIntensity: 0.22 }),
+        // Near-mirror chrome: the env glint + streak map are the whole read,
+        // so no emissive wash over the reflection (e″ #6386 fix 1).
+        new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.92, roughness: 0.07, envMap: env, envMapIntensity: 2.4 }),
     )
     // contact shadow blob
     const sc2 = document.createElement('canvas')
