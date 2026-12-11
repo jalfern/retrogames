@@ -406,18 +406,43 @@ export function buildPuddles(scene) {
 // so world Y = baseY + rippleCrest(unitR · r, age): the inner edge dips by
 // exactly the crest's own profile. Geometry is per-ring now (a clone each) so
 // the pool's riders never fight over one flat shape; the material stays shared.
+// #3941 slice 205 — THE FILM READS THE FIELD: the film's face composes the
+// LAW's own field — every vertex adds rippleSwellY at its OWN world position
+// on top of slice 204's own-crest profile, so where two rings cross the film
+// reads ONE composited surface (the basin's field), not two faces. The step is
+// two-pass (advance, then curve against the FINAL field this tick), spawn takes
+// the field too, and cross()/filmProbe sign the tallest crossing lift.
 const RIPPLE_POOL = 10
 
 // The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
 // outer edge (unitR = 1) sits at localY 0 (it IS the crest line the origin
 // rides); inner rows dip by the raised cosine's own fall toward the peak.
 // Written on spawn() too, so the rest state is pure — no first-frame pop.
+// #3941 slice 205 — THE FILM READS THE FIELD: on top of slice 204's own-crest
+// face, every vertex adds the LAW's field at its OWN world position —
+// rippleSwellY(field, wx, wz), the same function the basins read in the same
+// tick (wx/wz = the vertex under the ring's scale: x + localX·r, z + localZ·r).
+// The own-crest term cancels inside the sum, so a vertex's world Y is
+// baseY + rippleSwellY at (wx, wz): the film floats at constant lift over the
+// COMPOSITED water — where two rings cross, ONE surface, not two faces. No
+// crossing (field ≤ 1 ring) skips the term entirely: the film is then
+// byte-identical to slice 204's law. The field rides on the item (it.field —
+// the same-tick reused-array precedent rings() set); the signature is
+// untouched, so the pool's riders and the spawn write share one profile.
 function curveRing(it, r, age) {
     const ringGeo = it.mesh.geometry
     const pos = ringGeo.attributes.position
     const outer = rippleCrest(r, age)
     for (let i = 0; i < pos.count; i++) {
         pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)
+    }
+    const field = it.field
+    if (field && field.length > 1) {
+        for (let i = 0; i < pos.count; i++) {
+            const wx = it.x + pos.getX(i) * r
+            const wz = it.z + pos.getZ(i) * r
+            pos.setY(i, pos.getY(i) + rippleSwellY(field, wx, wz) - rippleCrest(it.unitR[i] * r, age))
+        }
     }
     ringGeo.computeVertexNormals()
     pos.needsUpdate = true
@@ -439,6 +464,15 @@ export function buildRipples(scene) {
         return { mesh, x: 0, z: 0, baseY: 0, age: RIPPLE_LIFE_S, unitR }
     })
     const live = []
+    // #3941 slice 205 — the live field, ONE source: rings() and the step's
+    // curving pass both read it (the same reused array, same-tick consumption).
+    function liveField() {
+        live.length = 0
+        for (const it of pool) {
+            if (it.age < RIPPLE_LIFE_S && it.mesh.visible) live.push(it)
+        }
+        return live
+    }
     return {
         spawn(x, y, z) {
             const it = pool[head]
@@ -451,6 +485,7 @@ export function buildRipples(scene) {
             it.mesh.visible = true
             it.mesh.scale.set(RIPPLE_R0, 1, RIPPLE_R0)
             it.mesh.material.opacity = 0.45
+            it.field = liveField()   // slice 205 — born over any living crossing: already composed, no first-frame pop
             curveRing(it, RIPPLE_R0, it.age)
         },
         step(dt) {
@@ -462,18 +497,24 @@ export function buildRipples(scene) {
                 it.mesh.scale.set(r, 1, r)
                 it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)
                 it.mesh.position.y = it.baseY + rippleCrest(r, it.age)   // the highlight rides the crest it draws
-                curveRing(it, r, it.age)                                 // the film rides the crest at its own radius
+            }
+            // #3941 slice 205 — the film reads the composited field: every ring
+            // is advanced above, THEN every live ring is curved against the
+            // FINAL field this tick — the same field rippleSwell hands the
+            // basins in the same line (index.jsx), so film and surface never
+            // disagree about the water's shape, and the film is never a frame
+            // behind. The curving pass reads r = the scale: slice 202's own
+            // law (the scale IS the crest radius).
+            const field = liveField()
+            for (const it of field) {
+                const r = it.mesh.scale.x
+                it.field = field
+                curveRing(it, r, it.age)
             }
         },
         // The live field for rippleSwell: the pool items themselves (x, z, age
         // are all rippleSwellY reads). One reused array — same-tick consumption.
-        rings() {
-            live.length = 0
-            for (const it of pool) {
-                if (it.age < RIPPLE_LIFE_S && it.mesh.visible) live.push(it)
-            }
-            return live
-        },
+        rings() { return liveField() },
         // The tallest crest lift among the live rings (m) — the DEV probe's
         // proof the sticker floats on the swell, not on the flat water.
         crest() {
@@ -482,6 +523,27 @@ export function buildRipples(scene) {
                 if (it.age < RIPPLE_LIFE_S && it.mesh.visible) {
                     const lift = it.mesh.position.y - it.baseY
                     if (lift > m) m = lift
+                }
+            }
+            return m
+        },
+        // #3941 slice 205 — the tallest crossing lift (m): the tallest vertex
+        // rise above the ring's OWN crest face. 0 while no two rings cross (the
+        // guard skips — slice 204's law); positive where a film reads another
+        // ring's crest. The DEV probe's proof the film reads the composited
+        // water, not just its own wave.
+        cross() {
+            let m = 0
+            for (const it of pool) {
+                if (it.age < RIPPLE_LIFE_S && it.mesh.visible) {
+                    const pos = it.mesh.geometry.attributes.position
+                    const rNow = it.mesh.scale.x
+                    const outer = rippleCrest(rNow, it.age)
+                    for (let i = 0; i < pos.count; i++) {
+                        const own = rippleCrest(it.unitR[i] * rNow, it.age) - outer
+                        const d = pos.getY(i) - own
+                        if (d > m) m = d
+                    }
                 }
             }
             return m
