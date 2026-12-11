@@ -196,7 +196,7 @@ dusk range, peck → fly on tap, bell rings, 390×844 phone boot with the walker
   old town in boiling pen-and-ink line art on paper: hatched sky, lit windows,
   lamp halos, plaza fountains, a church tower ahead the whole walk, scatter-on-tap
   pigeons and synthesized footsteps (Qwen4 model-trial build), below.
-- `balloon-dawn.html` — BALLOON DAWN, sunrise hot-air-balloon flight sim on Canvas 2D:
+- `balloondawn-qwen4.html` — BALLOON DAWN, sunrise hot-air-balloon flight sim on Canvas 2D:
   five-layer ridge parallax, pre-rendered fields layer with a noisy warm horizon edge,
   drifting fog tiles, tap/hold burner burn with buoyancy, drag-pan, synthesized wind and
   roar (Qwen4 model-trial build), below.
@@ -859,7 +859,8 @@ tank; phone 390×844 touchscreen tap injects ink; zero page errors on both
 viewports).
 Credits card `assist: 'solo'`, builder tag QWEN4 (model trial — the card names
 the real model, `Qwen4 35B-A3B oQ4e (MTP)` via opencode).
-## balloon-dawn.html engine notes (#6173 — BALLOON DAWN)
+
+## balloondawn-qwen4.html engine notes (#6173 — BALLOON DAWN)
 
 A sunrise flight scene, not a game loop: five gore-striped envelopes rise on
 buoyancy while the burner roars, over a valley drawn as pre-rendered layers.

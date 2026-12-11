@@ -1,4 +1,4 @@
-// ballooncheck — self-verifying harness for public/demos/balloon-dawn.html (#6173).
+// ballooncheck — self-verifying harness for public/demos/balloondawn-qwen4.html (#6173).
 //
 // Proves the sunrise flight demo:
 //   1. LAW    — self-contained single file; not registered in games.js;
@@ -38,7 +38,7 @@ try { ({ chromium } = require('playwright-core')) } catch {
 const args = process.argv.slice(2)
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d }
 const asJson = args.includes('--json')
-const file = resolve(ROOT, opt('--file', 'public/demos/balloon-dawn.html'))
+const file = resolve(ROOT, opt('--file', 'public/demos/balloondawn-qwen4.html'))
 
 const PORT = opt('--port', '9383')
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -136,12 +136,12 @@ async function main() {
   ok('exposes __balloonDawnTest DEV hook', /__balloonDawnTest/.test(src))
   ok('no network assets', !/fetch\(|XMLHttpRequest|new Image\(|new Audio\(/.test(src))
   const reg = readFileSync(resolve(ROOT, 'src/config/games.js'), 'utf8')
-  ok('not registered in games.js (demos law)', !/balloon-dawn/i.test(reg))
+  ok('not registered in games.js (demos law)', !/balloon-?dawn/i.test(reg))
   const readme = readFileSync(resolve(ROOT, 'public/demos/README.md'), 'utf8')
-  ok('law: public/demos/README.md inventories balloon-dawn.html', /balloon-dawn\.html/.test(readme))
+  ok('law: public/demos/README.md inventories balloondawn-qwen4.html', /balloondawn-qwen4\.html/.test(readme))
   const idx = readFileSync(resolve(ROOT, 'public/demos/index.html'), 'utf8')
-  ok('index.html carries a balloon-dawn card', /id="balloon-dawn"/.test(idx))
-  ok('index DEMO_INDEX carries balloon-dawn', /el: 'balloon-dawn'/.test(idx))
+  ok('index.html carries a balloondawn-qwen4 card', /id="balloondawn-qwen4"/.test(idx))
+  ok('index DEMO_INDEX carries balloondawn-qwen4', /el: 'balloondawn-qwen4'/.test(idx))
 
   const chrome = spawn(CHROME, [
     '--headless=new', `--remote-debugging-port=${PORT}`,
