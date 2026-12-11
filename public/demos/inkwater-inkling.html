@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<!--
+  Ink in Water — a tank of still water (#6170)
+  ===============================================
+  An open-top glass tank in a dark room. A little ink bottle slides along a
+  rail above the tank; a droplet falls from its spout and lands on the
+  surface, rippling the water and injecting ink. A real 2D dye simulation
+  (advected by curl noise, density-weighted sinking, diffusion, slow fade)
+  disperses the drop through the water; the surface is a live 1D wave field
+  jolted by the splash, then decays to stillness. Drag to stir the ink and
+  slide the bottle; tap the tank to drop a droplet; M mutes the synthesized
+  plip + hush. Zero-library Canvas 2D, portrait-first 390x844 design space
+  letterboxed to any viewport. DEV hook: window.__inkwaterTest.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14121f">
+<title>Ink in Water — a tank of still water</title>
+<style>
+  :root { --credits-bottom: 46px; }   /* lift the corner tag above the bottom HUD pill (#1078) */
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #14121f;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 4; pointer-events: none; white-space: nowrap;
+    font: 9px/1.7 Georgia, serif; letter-spacing: .18em; text-transform: uppercase;
+    color: #d9c9a8; background: rgba(18, 15, 26, .55); border: 1px solid rgba(217, 201, 168, .28);
+    padding: 7px 14px; border-radius: 999px; backdrop-filter: blur(2px);
+    transition: opacity 1.4s;
+  }
+  #hud.gone { opacity: 0; }
+  @media (max-width: 640px) {
+    #hud { font-size: 8px; letter-spacing: .14em; padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">tap the tank to drop ink &nbsp;·&nbsp; drag to stir &nbsp;·&nbsp; M to mute</div>
+<script>
+(function () {
+  'use strict'
+
+  // ---------- design space (portrait-first) ----------
+  var DESIGN_W = 390, DESIGN_H = 844
+  var canvas = document.getElementById('scene')
+  var ctx = canvas.getContext('2d')
+  var hudEl = document.getElementById('hud')
+  var dpr = 1, VW = 0, VH = 0, S = 1, OX = 0, OY = 0
+
+  var urlParams = new URLSearchParams(location.search)
+  var lite = urlParams.get('lite') === '1'
+  // ?drop fixed lets QA pin the drop instantly
+  var paramsDrop = urlParams.get('drop') === '1'
+
+  // ---------- layout constants ----------
+  var TANK = { x: 26, y: 198, w: 338, h: 600 }            // glass outer
+  var WATER = { x: 33, y: 274, w: 324, h: 508 }            // interior water region (surface at y=274)
+  var SHELF_Y = 800
+  var LIGHT = { x: 195, y: 470 }                          // lamp glow center (design space)
+
+  // grid (lite mode idles with half the cells)
+  var COLS = lite ? 52 : 88
+  var ROWS = lite ? 62 : 110
+  var CELL_W = WATER.w / COLS, CELL_H = WATER.h / ROWS
+
+  var rng = mulberry(20261211)
+
+  // glass glare + sparkle + pebble seeds
+  var pebbles = []
+  for (var i = 0; i < 7; i++) {
+    pebbles.push({
+      x: WATER.x + 22 + rng() * (WATER.w - 44),
+      y: WATER.y + WATER.h - 10 - rng() * 24,
+      rx: 5 + rng() * 8, ry: 2.6 + rng() * 3.6,
+      tone: 0.35 + rng() * 0.3,
+    })
+  }
+  pebbles.sort(function (a, b) { return a.rx - b.rx })
+
+  // splash sparkles on the surface
+  var sparkles = []
+  for (var j = 0; j < 4; j++) {
+    sparkles.push({ x: WATER.x + 40 + rng() * (WATER.w - 80), phase: rng() * 6.28, speed: 1.3 + rng() * 1.2 })
+  }
+
+  // ---------- fields ----------
+  var ink = new Float32Array(COLS * ROWS)
+  var vx = new Float32Array(COLS * ROWS)
+  var vy = new Float32Array(COLS * ROWS)
+  var surf = new Float32Array(COLS)
+  var prevSurf = new Float32Array(COLS)
+
+  var t = 0, frames = 0, last = 0, ready = false
+  var drops = 0
+  var bottle = { x: 195, targetX: 195 }
+  var droplets = []
+  var particles = []
+  var autoDrop = true
+  var lastDropAt = 0
+  var pending = false
+  var dropAt = 0
+  var dragX = 0, dragY = 0, downX = 0, downY = 0
+  var downMoved = 0
+  var pointerDown = false
+
+  // ---------- offscreen dye canvas ----------
+  var off = document.createElement('canvas')
+  off.width = COLS; off.height = ROWS
+  var offCtx = off.getContext('2d')
+  var offImg = offCtx.createImageData(COLS, ROWS)
+
+  // ---------- helpers ----------
+  function mulberry(seed) {
+    var a = seed >>> 0
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0
+      var x = Math.imul(a ^ (a >>> 15), 1 | a)
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v }
+  function lerp(a, b, k) { return a + (b - a) * k }
+  function cellIndex(c, r) { return r * COLS + c }
+  function cellX(c) { return WATER.x + (c + 0.5) * CELL_W }
+  function cellY(r) { return WATER.y + (r + 0.5) * CELL_H }
+  function rippleAt(i) { return surf[clamp(i, 0, COLS - 1)] }
+  function surfaceY(x) {
+    var i = clamp(Math.round((x - WATER.x) / CELL_W - 0.5), 0, COLS - 1)
+    return WATER.y - rippleAt(i)
+  }
+  function resize() {
+    VW = window.innerWidth; VH = window.innerHeight
+    dpr = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.round(VW * dpr); canvas.height = Math.round(VH * dpr)
+    canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px'
+    S = Math.min(VW / DESIGN_W, VH / DESIGN_H)
+    OX = (VW - DESIGN_W * S) / 2; OY = (VH - DESIGN_H * S) / 2
+  }
+  window.addEventListener('resize', resize)
+  resize()
+
+  function toDesign(px, py) {
+    return { x: (px - OX) / S, y: (py - OY) / S }
+  }
+
+  // ---------- audio (synthesized, gesture-unlocked) ----------
+  var audio = null, master = null, muted = false, hushStarted = false
+  var noiseBuf = null
+  function ensureAudio() {
+    if (audio) return
+    try { audio = new window.AudioContext() } catch (e) { audio = null; return }
+    try {
+      master = audio.createGain(); master.gain.value = 0.5
+      master.connect(audio.destination)
+      var len = Math.floor(audio.sampleRate * 0.3)
+      noiseBuf = audio.createBuffer(1, len, audio.sampleRate)
+      var d = noiseBuf.getChannelData(0)
+      for (var k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / len)
+    } catch (e) { audio = null; master = null }
+  }
+  function unlockAudio() {
+    ensureAudio()
+    if (!audio) return
+    if (audio.state === 'suspended') audio.resume().catch(function () {})
+    startHush()
+  }
+  function startHush() {
+    if (hushStarted || !audio || !master) return
+    try {
+      hushStarted = true
+      var src = audio.createBufferSource()
+      var len = Math.floor(audio.sampleRate * 2)
+      var buf = audio.createBuffer(1, len, audio.sampleRate)
+      var d = buf.getChannelData(0)
+      var v = 0
+      for (var k = 0; k < len; k++) { v = v * 0.97 + (Math.random() * 2 - 1) * 0.03; d[k] = v * 22 }
+      src.buffer = buf; src.loop = true
+      var f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.5
+      var g = audio.createGain(); g.gain.value = 0.05
+      var lfo = audio.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.33
+      var lg = audio.createGain(); lg.gain.value = 0.02
+      lfo.connect(lg); lg.connect(g.gain)
+      src.connect(f); f.connect(g); g.connect(master)
+      src.start(); lfo.start()
+    } catch (e) { /* cosmetic */ }
+  }
+  function plip() {
+    ensureAudio()
+    if (!audio || !master || audio.state !== 'running' || muted) return
+    try {
+      var t0 = audio.currentTime
+      var o = audio.createOscillator(); o.type = 'triangle'
+      o.frequency.setValueAtTime(430 + Math.random() * 200, t0)
+      o.frequency.exponentialRampToValueAtTime(105, t0 + 0.16)
+      var g = audio.createGain()
+      g.gain.setValueAtTime(0.17, t0)
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.19)
+      o.connect(g); g.connect(master)
+      o.start(t0); o.stop(t0 + 0.2)
+      var n = audio.createBufferSource(); n.buffer = noiseBuf
+      var nf = audio.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 640; nf.Q.value = 0.9
+      var ng = audio.createGain()
+      ng.gain.setValueAtTime(0.10, t0)
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22)
+      n.connect(nf); nf.connect(ng); ng.connect(master)
+      n.start(t0); n.stop(t0 + 0.24)
+    } catch (e) { /* cosmetic */ }
+  }
+  function setMuted(on) {
+    muted = !!on
+    if (master) master.gain.setTargetAtTime(muted ? 0 : 0.5, audio.currentTime, 0.05)
+    return muted
+  }
+
+  document.addEventListener('pointerdown', unlockAudio)
+  document.addEventListener('keydown', function (e) {
+    unlockAudio()
+    if (e.key === 'm' || e.key === 'M') setMuted(!muted)
+  })
+
+  // ---------- simulation ----------
+  function injectInk(cx, r0, mag) {
+    // splash point at the surface: cells around (cx, r0=0-ish) get ink
+    for (var r = 0; r < ROWS; r++) {
+      var cy = cellY(r)
+      var dr = Math.abs(cy - WATER.y)
+      if (dr > 64) break
+      for (var c = 0; c < COLS; c++) {
+        var dx = (cellX(c)) - cx
+        var d = Math.sqrt(dx * dx + dr * dr)
+        var falloff = Math.max(0, 1 - d / 44)
+        if (falloff > 0) ink[cellIndex(c, r)] = Math.min(1.6, ink[cellIndex(c, r)] + mag * falloff)
+      }
+    }
+  }
+  function impulseRipple(x, mag) {
+    var i0 = clamp(Math.round((x - WATER.x) / CELL_W - 0.5), 0, COLS - 1)
+    for (var i = 0; i < COLS; i++) {
+      var dx = i - i0
+      surf[i] += mag * Math.exp(-(dx * dx) / 8)
+    }
+  }
+  function spawnDroplet() {
+    droplets.push({ x: bottle.x, y: 123, vy: 0, size: 6 + rng() * 2.5 })
+  }
+  function splashAt(x) {
+    var y = surfaceY(x)
+    impulseRipple(x, 13 + rng() * 5)
+    injectInk(x, 0, 1.6)
+    var n = lite ? 6 : 11
+    for (var i = 0; i < n; i++) {
+      particles.push({
+        x: x + (rng() - 0.5) * 6, y: y - 2,
+        vx: 70 * (rng() - 0.5) * 2.4, vy: -(60 + rng() * 140),
+        life: 0.5 + rng() * 0.4, r: 1.2 + rng() * 1.6,
+      })
+    }
+    plip()
+    drops++
+  }
+  function stirAtPoint(x, y, dx, dy) {
+    // nudge the glass: drag moves the bottle (bottleTargetX set by caller)
+    // and, when the pointer is near/below the surface, drags ink around the finger
+    var surfaceAvg = WATER.y - 4
+    if (y < surfaceAvg - 26) return
+    var radius = lite ? 26 : 36
+    for (var r = 0; r < ROWS; r++) {
+      var cy = cellY(r)
+      if (Math.abs(cy - y) > radius) continue
+      for (var c = 0; c < COLS; c++) {
+        var cx = cellX(c)
+        var d2 = (cx - x) * (cx - x) + (cy - y) * (cy - y)
+        if (d2 > radius * radius) continue
+        var f = 1 - Math.sqrt(d2) / radius
+        vx[cellIndex(c, r)] += dx * 0.10 * f
+        vy[cellIndex(c, r)] += dy * 0.10 * f
+      }
+    }
+    // surface jolt (keeps the water alive under the finger)
+    if (y > surfaceAvg - 18 && Math.abs(dx) + Math.abs(dy) > 0.4) {
+      var i0 = clamp(Math.round((x - WATER.x) / CELL_W - 0.5), 0, COLS - 1)
+      var amp = Math.min(9, (Math.abs(dy) + Math.abs(dx) * 0.35) * 0.14)
+      impulseRippleAt(i0, amp)
+    }
+  }
+  function impulseRippleAt(i0, amp) {
+    for (var i = 0; i < COLS; i++) {
+      var dx = i - i0
+      surf[i] += amp * Math.exp(-(dx * dx) / 4)
+    }
+  }
+  function sampleInk(gx, gy) {
+    // bilinear sample; gx in cell coords
+    var c = clamp(gx, 0, COLS - 1.001), r = clamp(gy, 0, ROWS - 1.001)
+    var c0 = Math.floor(c), r0 = Math.floor(r)
+    var fx = c - c0, fy = r - r0
+    var i00 = r0 * COLS + c0, i01 = i00 + 1, i10 = (r0 + 1) * COLS + c0, i11 = i10 + 1
+    if (c0 >= COLS - 1) { i01 = i00; i11 = i10 }
+    if (r0 >= ROWS - 1) { i10 = i00; i11 = i01 }
+    return lerp(lerp(ink[i00], ink[i01], fx), lerp(ink[i10], ink[i11], fx), fy)
+  }
+  function stepSim(dt) {
+    // 1. target velocities: ambient curl drift + density-weighted sinking
+    var maxSpeed = lite ? 24 : 38
+    for (var r = 0; r < ROWS; r++) {
+      var ny = (r + 0.5) / ROWS
+      for (var c = 0; c < COLS; c++) {
+        var nx = (c + 0.5) / COLS
+        var i = cellIndex(c, r)
+        var noiseX = Math.sin(ny * 6.3 + t * 0.9) + Math.cos(nx * 8.1 - t * 0.66) + Math.sin((nx + ny) * 4.5 + t * 1.7) * 0.6
+        var noiseY = Math.cos((ny + 0.35) * 5.7 - t * 1.15) + Math.sin(nx * 7.4 + t * 0.52) + Math.cos((nx - ny) * 3.3 - t * 1.3) * 0.6
+        var k = 1 - Math.pow(0.4, dt)
+        vx[i] += (noiseX * 28 - vx[i]) * k
+        var sink = ink[i] * 96
+        vy[i] += (noiseY * 16 + sink - vy[i]) * k
+        var sp = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i])
+        if (sp > maxSpeed) { vx[i] *= maxSpeed / sp; vy[i] *= maxSpeed / sp }
+      }
+    }
+    // 2. advect ink (semi-Lagrangian)
+    var newInk = new Float32Array(COLS * ROWS)
+    for (var r2 = 0; r2 < ROWS; r2++) {
+      for (var c2 = 0; c2 < COLS; c2++) {
+        var i2 = cellIndex(c2, r2)
+        var sx = c2 - vx[i2] * dt
+        var sy = r2 - vy[i2] * dt
+        newInk[i2] = sampleInk(sx, sy)
+      }
+    }
+    // 3. diffusion + slow fade
+    var next = new Float32Array(COLS * ROWS)
+    for (var r3 = 0; r3 < ROWS; r3++) {
+      for (var c3 = 0; c3 < COLS; c3++) {
+        var i3 = cellIndex(c3, r3)
+        var diff = 0
+        if (c3 > 0) diff += newInk[cellIndex(c3 - 1, r3)]
+        if (c3 < COLS - 1) diff += newInk[cellIndex(c3 + 1, r3)]
+        if (r3 > 0) diff += newInk[cellIndex(c3, r3 - 1)]
+        if (r3 < ROWS - 1) diff += newInk[cellIndex(c3, r3 + 1)]
+        diff /= 4
+        var v3 = newInk[i3] * 0.998 + (diff - newInk[i3]) * 0.05
+        if (v3 < 0) v3 = 0
+        next[i3] = Math.min(1.6, v3)
+      }
+    }
+    ink = next
+  }
+
+  // ---------- droplets & particles ----------
+  function updateDroplets(dt) {
+    var g = 700
+    for (var i = droplets.length - 1; i >= 0; i--) {
+      var d = droplets[i]
+      d.vy += g * dt
+      d.y += d.vy * dt
+      var surfY = surfaceY(d.x)
+      if (d.y >= surfY - 2) {
+        splashAt(d.x)
+        droplets.splice(i, 1)
+      }
+    }
+  }
+  function updateParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i]
+      p.vy += 300 * dt
+      p.x += p.vx * dt; p.y += p.vy * dt
+      p.life -= dt
+      if (p.life <= 0 || p.y > WATER.y + WATER.h + 8) particles.splice(i, 1)
+    }
+  }
+
+  // ---------- surface wave ----------
+  // Damped wave on the surface: two-buffer finite difference. Stability is a hard
+  // constraint, not a tuning knob — the CFL number c * dt / dx must stay under 1 or the
+  // field oscillates into explosion (which is exactly what the old Euler form did, in a
+  // single frame of a splash). c = 60 px/s with dx = WATER.w / COLS (~3.7 px) keeps CFL
+  // at ~0.86 worst case at the 0.05 s dt cap and decays the splash into stillness.
+  function stepSurface(dt) {
+    var dx = WATER.w / COLS
+    var speed = 60
+    var k = speed * dt / dx
+    if (k > 0.9) k = 0.9
+    var damp = 1 - Math.min(0.5, 0.6 * dt) // gentle amplitude decay (~55 %/s)
+    var c2 = k * k
+    var n = new Float32Array(COLS)
+    for (var i = 0; i < COLS; i++) {
+      var l = i > 0 ? surf[i - 1] : surf[i]
+      var r = i < COLS - 1 ? surf[i + 1] : surf[i]
+      n[i] = 2 * surf[i] - prevSurf[i] + c2 * (l + r - 2 * surf[i])
+      n[i] *= damp
+    }
+    for (var j = 0; j < COLS; j++) { prevSurf[j] = surf[j]; surf[j] = n[j] }
+    // gentle ambient wobble keeps the line alive
+    for (var i2 = 0; i2 < COLS; i2++) {
+      surf[i2] += Math.sin(t * 1.15 + i2 * 0.19) * 0.012
+    }
+  }
+
+  // ---------- main loop ----------
+  function loop(now) {
+    requestAnimationFrame(loop)
+    if (!last) { last = now; return }
+    var dt = Math.min(0.05, (now - last) / 1000)
+    last = now
+    frames++
+    t += dt
+    for (var i = droplets.length - 1; i >= 0; i--) {} // keep reference stable
+    // 1. bottle slide + scheduled drop
+    bottle.x = lerp(bottle.x, bottle.targetX, 0.085)
+    var now2 = performance.now()
+    if (pending && (Math.abs(bottle.x - bottle.targetX) < 7 || now2 > dropAt)) {
+      spawnDroplet()
+      pending = false
+      lastDropAt = now2
+    }
+    if (autoDrop && now2 - lastDropAt > 2400) {
+      bottle.targetX = TANK.x + 44 + rng() * (TANK.w - 88)
+      pending = true
+      dropAt = now2 + 260
+    }
+    // 2. sim
+    stepSim(dt)
+    stepSurface(dt)
+    updateDroplets(dt)
+    updateParticles(dt)
+    // 3. render
+    render()
+  }
+
+  // ---------- rendering ----------
+  function drawRoom() {
+    var g = ctx.createLinearGradient(0, 0, 0, DESIGN_H)
+    g.addColorStop(0, '#1d1a2b'); g.addColorStop(0.55, '#14121f'); g.addColorStop(1, '#0a090f')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, DESIGN_W, DESIGN_H)
+    // warm lamp glow behind the tank
+    var rg = ctx.createRadialGradient(LIGHT.x, LIGHT.y, 20, LIGHT.x, LIGHT.y, 430)
+    rg.addColorStop(0, 'rgba(255,178,107,0.20)')
+    rg.addColorStop(0.55, 'rgba(255,178,107,0.07)')
+    rg.addColorStop(1, 'rgba(255,178,107,0)')
+    ctx.fillStyle = rg
+    ctx.fillRect(0, 0, DESIGN_W, DESIGN_H)
+  }
+  function drawShelf() {
+    var g = ctx.createLinearGradient(0, SHELF_Y, 0, DESIGN_H)
+    g.addColorStop(0, '#33231a'); g.addColorStop(0.35, '#1d130d'); g.addColorStop(1, '#0d0906')
+    ctx.fillStyle = g
+    ctx.fillRect(0, SHELF_Y, DESIGN_W, DESIGN_H - SHELF_Y)
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'
+    ctx.lineWidth = 1
+    for (var i = 0; i < 3; i++) {
+      var y = SHELF_Y + 8 + i * 11
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.bezierCurveTo(DESIGN_W * 0.3, y - 2.5, DESIGN_W * 0.65, y + 2.5, DESIGN_W, y - 1.5)
+      ctx.stroke()
+    }
+    // warm reflection under the tank
+    var rg = ctx.createRadialGradient(DESIGN_W / 2, SHELF_Y + 6, 6, DESIGN_W / 2, SHELF_Y + 6, 150)
+    rg.addColorStop(0, 'rgba(255,178,107,0.12)'); rg.addColorStop(1, 'rgba(255,178,107,0)')
+    ctx.fillStyle = rg
+    ctx.fillRect(0, SHELF_Y, DESIGN_W, DESIGN_H - SHELF_Y)
+  }
+  function drawGlassBack() {
+    var g = ctx.createLinearGradient(0, TANK.y, 0, TANK.y + TANK.h)
+    g.addColorStop(0, '#0e1522')
+    g.addColorStop(0.5, '#101a2b')
+    g.addColorStop(1, '#0a1420')
+    ctx.fillStyle = g
+    ctx.fillRect(TANK.x, TANK.y, TANK.w, TANK.h)
+  }
+  function surfacePath() {
+    ctx.beginPath()
+    ctx.moveTo(WATER.x, surfaceY(WATER.x))
+    for (var i = 1; i < COLS; i++) {
+      ctx.lineTo(waterCellX(i), WATER.y - rippleAt(i))
+    }
+    ctx.lineTo(WATER.x + WATER.w, WATER.y + WATER.h)
+    ctx.lineTo(WATER.x, WATER.y + WATER.h)
+    ctx.closePath()
+  }
+  function waterCellX(i) { return WATER.x + ((i + 0.5) / COLS) * WATER.w }
+  function drawWaterFill() {
+    // water fills the whole interior below the surface line
+    var g = ctx.createLinearGradient(0, WATER.y, 0, WATER.y + WATER.h)
+    g.addColorStop(0, '#182c44')
+    g.addColorStop(0.4, '#132238')
+    g.addColorStop(1, '#0a1424')
+    surfacePath()
+    ctx.fillStyle = g
+    ctx.fill()
+    // air above the surface: slightly lighter backdrop
+    ctx.beginPath()
+    ctx.moveTo(WATER.x, TANK.y + 2)
+    ctx.lineTo(WATER.x + WATER.w, TANK.y + 2)
+    ctx.lineTo(WATER.x + WATER.w, WATER.y - 4)
+    ctx.lineTo(WATER.x, WATER.y - 4)
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(16,22,34,0.85)'
+    ctx.fill()
+  }
+  function drawDye() {
+    // push the dye into the offscreen canvas
+    var data = offImg.data
+    for (var r = 0; r < ROWS; r++) {
+      var depth = (r + 0.5) / ROWS
+      for (var c = 0; c < COLS; c++) {
+        var i = cellIndex(c, r)
+        var a = ink[i]
+        var idx = (r * COLS + c) * 4
+        if (a <= 0.003) { data[idx + 3] = 0; continue }
+        var alpha = Math.min(1, 0.46 + a * 0.54) * (0.82 + 0.18 * depth)
+        // bright accent near the surface, deep stays vivid
+        var rr = lerp(0x6e, 0x4a, depth), gg = lerp(0xb6, 0x8c, depth), bb = lerp(0xff, 0xf0, depth)
+        data[idx] = Math.round(rr); data[idx + 1] = Math.round(gg); data[idx + 2] = Math.round(bb)
+        data[idx + 3] = Math.round(alpha * 255)
+      }
+    }
+    offCtx.putImageData(offImg, 0, 0)
+    // draw it clipped to the wavy water region
+    ctx.save()
+    surfacePath()
+    ctx.clip()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(off, WATER.x, WATER.y - 14, WATER.w, WATER.h + 14)
+    ctx.restore()
+  }
+  function drawCaustics() {
+    if (lite) return
+    ctx.save()
+    surfacePath()
+    ctx.clip()
+    ctx.globalCompositeOperation = 'lighter'
+    for (var i = 0; i < 3; i++) {
+      var yBase = WATER.y + 46 + i * 150 + Math.sin(t * 0.6 + i * 2.1) * 14
+      ctx.beginPath()
+      for (var x = 0; x <= WATER.w; x += 16) {
+        var yy = yBase + Math.sin(x * 0.045 + t * 1.35 + i * 1.9) * 9
+        if (x === 0) ctx.moveTo(WATER.x + x, yy)
+        else ctx.lineTo(WATER.x + x, yy)
+      }
+      ctx.lineTo(WATER.x + WATER.w, yBase + 34)
+      ctx.lineTo(WATER.x, yBase + 34)
+      ctx.closePath()
+      ctx.fillStyle = 'rgba(150,205,255,0.045)'
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+  function drawPebbles() {
+    ctx.save()
+    surfacePath()
+    ctx.clip()
+    for (var i = 0; i < pebbles.length; i++) {
+      var p = pebbles[i]
+      var g = ctx.createRadialGradient(p.x - p.rx * 0.35, p.y - p.ry * 0.4, 1, p.x, p.y, p.rx * 1.5)
+      g.addColorStop(0, 'rgba(' + Math.round(88 * p.tone + 60) + ',' + Math.round(96 * p.tone + 62) + ',' + Math.round(112 * p.tone + 68) + ',1)')
+      g.addColorStop(1, 'rgba(' + Math.round(30 * p.tone + 20) + ',' + Math.round(34 * p.tone + 24) + ',' + Math.round(44 * p.tone + 32) + ',1)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+      ctx.lineWidth = 0.7
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  function drawSurfaceLine() {
+    ctx.save()
+    surfacePath()
+    ctx.clip()
+    // soft glow beneath the line
+    ctx.beginPath()
+    ctx.moveTo(WATER.x, surfaceY(WATER.x) + 1)
+    for (var i = 1; i < COLS; i++) ctx.lineTo(waterCellX(i), WATER.y - rippleAt(i) + 1)
+    ctx.lineTo(WATER.x + WATER.w, WATER.y - 18)
+    ctx.lineTo(WATER.x, WATER.y - 18)
+    ctx.closePath()
+    ctx.fillStyle = 'rgba(190,225,255,0.16)'
+    ctx.fill()
+    ctx.restore()
+    // bright line
+    ctx.beginPath()
+    for (var i2 = 0; i2 < COLS; i2++) {
+      var x = waterCellX(i2)
+      var y = WATER.y - rippleAt(i2)
+      if (i2 === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.strokeStyle = 'rgba(214,235,255,0.85)'
+    ctx.lineWidth = 1.6
+    ctx.stroke()
+    // subtle gold-ish rim kicker
+    ctx.strokeStyle = 'rgba(255,220,160,0.28)'
+    ctx.lineWidth = 0.8
+    ctx.beginPath()
+    for (var i3 = 0; i3 < COLS; i3++) {
+      var x2 = waterCellX(i3)
+      var y2 = WATER.y - rippleAt(i3) - 2
+      if (i3 === 0) ctx.moveTo(x2, y2)
+      else ctx.lineTo(x2, y2)
+    }
+    ctx.stroke()
+    // glints
+    for (var s = 0; s < sparkles.length; s++) {
+      var sp = sparkles[s]
+      var a = Math.max(0, Math.sin(t * sp.speed + sp.phase))
+      a = Math.pow(a, 6) * 0.8
+      if (a < 0.06) continue
+      var sx = sp.x
+      var sy = WATER.y - rippleAt(clamp(Math.round((sx - WATER.x) / CELL_W - 0.5), 0, COLS - 1))
+      ctx.beginPath()
+      ctx.arc(sx, sy - 1.5, 1.6, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255,255,240,' + a.toFixed(3) + ')'
+      ctx.fill()
+    }
+  }
+  function drawGlassFront() {
+    // rim
+    ctx.strokeStyle = 'rgba(226,240,255,0.55)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(TANK.x, TANK.y + 3)
+    ctx.lineTo(TANK.x + TANK.w, TANK.y + 3)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(226,240,255,0.18)'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(TANK.x + 1.25, TANK.y + 1.25, TANK.w - 2.5, TANK.h - 2.5)
+    // left glare band
+    var gl = ctx.createLinearGradient(TANK.x, 0, TANK.x + 34, 0)
+    gl.addColorStop(0, 'rgba(255,255,255,0.16)'); gl.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gl
+    ctx.fillRect(TANK.x + 2, TANK.y + 4, 34, TANK.h - 8)
+    // diagonal glare streaks
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(TANK.x, TANK.y, TANK.w, TANK.h)
+    ctx.clip()
+    ctx.translate(TANK.x + 96, TANK.y + 40)
+    ctx.rotate(-0.42)
+    var sg = ctx.createLinearGradient(0, 0, 0, 400)
+    sg.addColorStop(0, 'rgba(255,255,255,0.09)'); sg.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = sg
+    ctx.fillRect(0, 0, 22, 400)
+    ctx.translate(84, -18)
+    var sg2 = ctx.createLinearGradient(0, 0, 0, 260)
+    sg2.addColorStop(0, 'rgba(255,255,255,0.06)'); sg2.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = sg2
+    ctx.fillRect(0, 0, 12, 260)
+    ctx.restore()
+    // right-bottom inner shadow
+    var sh = ctx.createLinearGradient(TANK.x + TANK.w, 0, TANK.x + TANK.w - 26, 0)
+    sh.addColorStop(0, 'rgba(0,0,0,0.30)'); sh.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = sh
+    ctx.fillRect(TANK.x + TANK.w - 26, TANK.y + 2, 26, TANK.h - 4)
+    // top rim highlight arc
+    ctx.fillStyle = 'rgba(226,240,255,0.35)'
+    ctx.fillRect(TANK.x + 4, TANK.y - 1, TANK.w - 8, 2)
+  }
+  function drawBottleAndDroplet() {
+    var bx = bottle.x
+    // rail
+    ctx.strokeStyle = 'rgba(220,200,160,0.30)'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(TANK.x - 6, 76)
+    ctx.lineTo(TANK.x + TANK.w + 6, 76)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(TANK.x - 6, 75)
+    ctx.lineTo(TANK.x - 6, 81)
+    ctx.moveTo(TANK.x + TANK.w + 6, 75)
+    ctx.lineTo(TANK.x + TANK.w + 6, 81)
+    ctx.stroke()
+    // body
+    var bodyTop = 84, bodyH = 36, bodyW = 34
+    var g = ctx.createLinearGradient(bx - bodyW / 2, 0, bx + bodyW / 2, 0)
+    g.addColorStop(0, '#2a3554'); g.addColorStop(0.45, '#1a2138'); g.addColorStop(1, '#0d1222')
+    ctx.fillStyle = g
+    roundRect(bx - bodyW / 2, bodyTop, bodyW, bodyH, 10)
+    ctx.fill()
+    // shoulders
+    ctx.fillStyle = '#1a2138'
+    roundRect(bx - 9, bodyTop + bodyH - 2, 18, 8, 3)
+    ctx.fill()
+    // neck + spout
+    ctx.fillStyle = '#232c46'
+    roundRect(bx - 5, bodyTop + bodyH + 5, 10, 8, 2)
+    ctx.fill()
+    // cork
+    ctx.fillStyle = '#8a6a44'
+    roundRect(bx - 7, bodyTop - 6, 14, 7, 2)
+    ctx.fill()
+    ctx.fillStyle = '#6b4e32'
+    ctx.fillRect(bx - 7, bodyTop - 2, 14, 2)
+    // sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'
+    roundRect(bx - bodyW / 2 + 4, bodyTop + 6, 5, bodyH - 12, 2.5)
+    ctx.fill()
+    // ink line inside
+    ctx.fillStyle = 'rgba(102,179,255,0.85)'
+    roundRect(bx - 12, bodyTop + bodyH - 12, 24, 8, 3)
+    ctx.fill()
+    // droplet chain hint: bubble forming at spout when idle
+    // (the actual droplet is spawned on drop)
+    for (var i = 0; i < droplets.length; i++) {
+      var d = droplets[i]
+      ctx.beginPath()
+      ctx.ellipse(d.x, d.y, d.size * 0.62, d.size * 0.9, 0, 0, Math.PI * 2)
+      ctx.fillStyle = '#66b3ff'
+      ctx.fill()
+      ctx.beginPath()
+      ctx.ellipse(d.x - d.size * 0.18, d.y - d.size * 0.34, d.size * 0.18, d.size * 0.26, 0, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(235,245,255,0.85)'
+      ctx.fill()
+    }
+  }
+  function drawParticles() {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i]
+      var a = clamp(p.life / 0.6, 0, 1)
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(150,205,255,' + (0.9 * a).toFixed(3) + ')'
+      ctx.fill()
+    }
+  }
+  function drawTitle() {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(236,224,196,0.94)'
+    ctx.font = '600 20px Georgia, serif'
+    try { ctx.letterSpacing = '5px' } catch (e) { /* older canvases */ }
+    ctx.fillText('INK IN WATER', DESIGN_W / 2, 47)
+    try { ctx.letterSpacing = '1px' } catch (e) { /* noop */ }
+    // gold rule under the title
+    var y = 60
+    var g = ctx.createLinearGradient(60, 0, DESIGN_W - 60, 0)
+    g.addColorStop(0, 'rgba(255,214,150,0)')
+    g.addColorStop(0.5, 'rgba(255,214,150,0.75)')
+    g.addColorStop(1, 'rgba(255,214,150,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(60, y, DESIGN_W - 120, 1.4)
+    ctx.beginPath()
+    ctx.arc(66, y + 0.7, 1.6, 0, Math.PI * 2)
+    ctx.arc(DESIGN_W - 66, y + 0.7, 1.6, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255,214,150,0.8)'
+    ctx.fill()
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.arcTo(x + w, y, x + w, y + h, r)
+    ctx.arcTo(x + w, y + h, x, y + h, r)
+    ctx.arcTo(x, y + h, x, y, r)
+    ctx.arcTo(x, y, x + w, y, r)
+    ctx.closePath()
+  }
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.fillStyle = '#14121f'
+    ctx.fillRect(0, 0, VW, VH)
+    ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * OX, dpr * OY)
+    drawRoom()
+    drawShelf()
+    drawGlassBack()
+    drawWaterFill()
+    drawDye()
+    drawCaustics()
+    drawPebbles()
+    drawSurfaceLine()
+    drawGlassFront()
+    drawBottleAndDroplet()
+    drawParticles()
+    drawTitle()
+  }
+
+  // ---------- input ----------
+  var lastPX = 0, lastPY = 0
+  function onDown(e) {
+    unlockAudio()
+    var p = toDesign(e.clientX, e.clientY)
+    pointerDown = true
+    downX = p.x; downY = p.y; lastPX = p.x; lastPY = p.y
+    downMoved = 0
+    bottle.targetX = clamp(p.x, TANK.x + 34, TANK.x + TANK.w - 34)
+    // a short-press arms the drop
+    pending = true
+    dropAt = performance.now() + 120
+  }
+  function onMove(e) {
+    if (!pointerDown) return
+    var p = toDesign(e.clientX, e.clientY)
+    var dx = p.x - lastPX, dy = p.y - lastPY
+    downMoved += Math.abs(dx) + Math.abs(dy)
+    lastPX = p.x; lastPY = p.y
+    bottle.targetX = clamp(p.x, TANK.x + 34, TANK.x + TANK.w - 34)
+    if (downMoved > 8) {
+      // drag: stir the ink (and cancel the tap-drop — we're stirring, not tapping)
+      pending = false
+      stirAtPoint(p.x, p.y, dx, dy)
+    }
+  }
+  function onUp() {
+    if (!pointerDown) return
+    pointerDown = false
+    if (downMoved <= 8) {
+      // tap: arm the drop at the current pointer/bottle position
+      bottle.targetX = clamp(lastPX, TANK.x + 34, TANK.x + TANK.w - 34)
+      pending = true
+      dropAt = performance.now() + 110
+    } else {
+      pending = false
+    }
+  }
+  canvas.addEventListener('pointerdown', onDown)
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { last = 0; pending = false }
+  })
+
+  // hmm: avoid consuming the tap on the HUD pill
+  hudEl.addEventListener('pointerdown', function (e) { e.stopPropagation() })
+
+  // ---------- DEV hook (QA/bots) ----------
+  window.__inkwaterTest = {
+    ready: function () { return ready && frames > 24 },
+    frames: function () { return frames },
+    t: function () { return t },
+    drops: function () { return drops },
+    plumeEnergy: function () {
+      var s = 0
+      for (var i = 0; i < ink.length; i++) s += ink[i]
+      return s / ink.length
+    },
+    ripples: function () {
+      var m = 0
+      for (var i = 0; i < COLS; i++) { var a = Math.abs(surf[i]); if (a > m) m = a }
+      return m
+    },
+    dropNow: function () {
+      bottle.targetX = clamp(bottle.x, TANK.x + 34, TANK.x + TANK.w - 34)
+      pending = true
+      dropAt = performance.now() + 40
+      return 1
+    },
+    stirAt: function (nx, ny, dx, dy) {
+      var x = WATER.x + 12 + nx * (WATER.w - 24)
+      var y = WATER.y + 6 + ny * (WATER.h - 12)
+      stirAtPoint(x, y, dx, dy)
+      return 1
+    },
+    setAutoDrop: function (on) { autoDrop = !!on; return autoDrop },
+    setMuted: function (on) { return setMuted(!!on) },
+    audioState: function () { return { unlocked: !!audio && audio.state === 'running', muted: muted } },
+    view: function () {
+      var d = { x: OX + TANK.x * S, y: OY + TANK.y * S, w: TANK.w * S, h: TANK.h * S }
+      var w = { x: OX + WATER.x * S, y: OY + WATER.y * S, w: WATER.w * S, h: WATER.h * S }
+      return { tank: d, water: w, scale: S }
+    },
+    reset: function () {
+      ink.fill(0); vx.fill(0); vy.fill(0)
+      surf.fill(0); prevSurf.fill(0)
+      particles.length = 0; droplets.length = 0
+      drops = 0; t = 0; frames = 0; ready = false
+      lastDropAt = performance.now()
+      pending = false
+      bottle.x = 195; bottle.targetX = 195
+      return 1
+    },
+  }
+
+  // a fresh QA session starts calm
+  setTimeout(function () { ready = true }, 300)
+
+  requestAnimationFrame(loop)
+})()
+</script>
+<script>
+window.DEMO_CREDITS = {
+  name: 'INK IN WATER', accent: '#66b3ff',
+  builder: { tag: 'INKLING', model: 'Inkling-2-Mini-oQ4e-mtp', where: 'via opencode' },
+  issues: [6170], span: '~2 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'Droplet into a glass tank; real 2D dye advected by curl noise; density-weighted sinking; drag-to-stir; synthesized plip + hush',
+};
+</script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

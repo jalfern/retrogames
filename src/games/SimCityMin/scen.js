@@ -51,6 +51,12 @@ export const SCEN = [
         floods: [
             { year: 16, x: 17, y: 12, r: 4 },
         ],
+        // #6213 the quake — the original's fourth disaster, scripted like the
+        // rest: one epicenter, one Chebyshev shake radius, one year. The zone
+        // is the empty field SOUTH of the city rows, so a competent build
+        // never feels it (citycheck pins that); the year before, the ground
+        // stirs and the shell cracks the epicenter open as a warning.
+        quake: { year: 12, x: 8, y: 7, r: 2 },
         tornado: null,
     },
     {
@@ -93,6 +99,10 @@ export const SCEN = [
         floods: [
             { year: 18, x: 3, y: 1, r: 3 },
         ],
+        // #6213 the quake opens in the north-east flats — rock and grass above
+        // the smoke. The competent city builds south, by the avenue; the crack
+        // warns a year ahead, and a city that listens never feels the shake.
+        quake: { year: 10, x: 18, y: 5, r: 2 },
         tornado: null,
     },
     {
@@ -135,6 +145,10 @@ export const SCEN = [
         floods: [
             { year: 15, x: 11, y: 13, r: 3 },
         ],
+        // #6213 the quake opens under the south-west field — below the avenue,
+        // west of the river. The competent city spans the bridges; the field
+        // is where a bold city reaches for space, and the crack warns first.
+        quake: { year: 20, x: 4, y: 12, r: 2 },
         // years 26..31, one cell per year across the lower bridge — it burns
         // every zone in a 3x3 footprint and cuts the road corridor the power
         // of the east side rides on (plants stand; roads do not).

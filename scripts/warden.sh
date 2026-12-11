@@ -173,6 +173,35 @@ main() {
         [[ "$(node "$SLV" --pat "$1" --log "$2" 2>/dev/null | tail -1)" == LIVE* ]]
     }
 
+    # ---- 1e. ORPHAN WITNESS (#6163) -----------------------------------------
+    # BUSY is not always ALIVE: a session that ended leaves its dev server
+    # listening, and the serve host that spawned it holds it in its ancestor
+    # chain forever — the port witness reads BUSY for the whole 5400 s cap
+    # while the slot sits idle (2026-12-10: both builders blocked ~30 min past
+    # their sessions' deaths, cleared by hand). orphan_driven overrides BUSY
+    # only on PROVABLE death (no pid for the session pattern + its log ends
+    # with `session exit=`) AND a listener that started no later than the
+    # death; a server newer than the corpse might be a live serve-hosted
+    # driver (#2121) — HOLD. The orphan is stopped BY PORT (devstop.sh — never
+    # a pattern kill, the lane prompts carry "npm run dev") and the kick
+    # proceeds either way. Missing lib = HOLD (E7's fail-open, same shape).
+    DEVSTOP="$LOG_DIR/devstop.sh"
+    git -C "$REPO" show origin/main:scripts/devstop.sh > "$DEVSTOP" 2>/dev/null \
+        || cp "$REPO/scripts/devstop.sh" "$DEVSTOP" 2>/dev/null || true
+    orphan_driven() {  # $1 = port, $2 = session pgrep pattern, $3 = session log
+        [[ -s "$LBJ" ]] || return 1
+        [[ "$(node "$LBJ" --port "$1" --cap 5400 --dead-pat "$2" --dead-log "$3" 2>/dev/null | tail -1)" == ZOMBIE* ]]
+    }
+    orphan_stop() {  # $1 = port, $2 = log prefix — best effort; the kick proceeds
+        if [[ -s "$DEVSTOP" ]]; then
+            act zsh "$DEVSTOP" "$1" >> "$LOG" 2>&1 \
+                && log "$2 orphan dev :$1 stopped — session exited (#6163)" \
+                || log "$2 orphan dev :$1 — devstop failed, kicking anyway (#6163)"
+        else
+            log "$2 orphan dev :$1 — no devstop, kicking anyway (#6163)"
+        fi
+    }
+
     # Every open issue (REST lists PRs as issues too; drop them).
     ISSUES=$(gh api "repos/$GH/issues?state=open&per_page=100" \
              --jq '[.[] | select(.pull_request | not)]') || { log "gh failed"; return 1; }
@@ -245,6 +274,13 @@ main() {
         pgrep -f "opencode run.*THE FORGE( on slot a)?\\." >/dev/null && nb=$((nb + 1))
         pgrep -f "opencode run.*THE FORGE on slot b\\." >/dev/null && nb=$((nb + 1))
         [[ -n "$ASLEEP" ]] && suf=" $ASLEEP"
+        # #6156: the M5 builder slots c, d count separately (m5=K/2), only while loaded.
+        if launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1; then
+            local nm=0
+            pgrep -f "opencode run.*THE FORGE on slot c\\." >/dev/null && nm=$((nm + 1))
+            pgrep -f "opencode run.*THE FORGE on slot d\\." >/dev/null && nm=$((nm + 1))
+            suf="$suf m5=$nm/2"
+        fi
         [[ -n "$SHOTS" ]] && suf="$suf $SHOTS"
         echo "$(date +%H:%M) alive=$1 queue=$QUEUE building=$BUILDING shipped=$SHIPPED main=$MAIN qa=$QA_OPEN mini=$MINI gate=$GATE halted=$HALTED questions=$QWAIT manual=$MANUAL builders=$nb/2$suf actions=$2"
     }
@@ -347,7 +383,8 @@ main() {
     # node trick). Slot a's pattern also matches pre-#1258 prompts, so a
     # session in flight across the deploy still owns its slot. Claim order
     # comes from scripts/lanes.mjs (pure core, pinned by lanecheck): games
-    # first, then feedback — the whole queue, every lane. Work that waits for
+    # first, then player feedback bugs (#6178 — the QA lane's own passes stay
+    # with QA) — the whole queue, every lane. Work that waits for
     # a lane that is NOT idle (a half-built game `building`) outranks; a game
     # `stalled` waits for Jon. jalfern's `steer` (#605) ranks after a corpse
     # but before `next`. A question (waiting-jon/question) is never a work item.
@@ -461,19 +498,26 @@ main() {
     kick_slot() {   # $1 = slot a|b, $2 = issue number, $3 = launchd job
         local s=$1 n=$2 job=$3
         [[ -z "$n" ]] && return 0
+        local spat="opencode run.*THE FORGE on slot $s\\." slog="$LOG_DIR/last-forge-b.log"
+        [[ "$s" == a ]] && { spat="opencode run.*THE FORGE( on slot a)?\\."; slog="$LOG_DIR/last.log"; }
         # #2121: a session invisible to pgrep (serve-hosted) but driving this
         # slot's pinned port means the slot is NOT idle — kick another tick.
+        # #6163: unless that session is provably DEAD — no pid + its log ends
+        # with `session exit=` + the server predates the death — then the
+        # listener is an orphan: stop it and kick, don't wait for the cap.
         local dev=5173; [[ "$s" == b ]] && dev=5178
         if lane_driven "$dev"; then
-            log "#$n: slot $s skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
-            ACTIONS+=("lane-busy:$s")
-            return 0
+            if ! orphan_driven "$dev" "$spat" "$slog"; then
+                log "#$n: slot $s skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
+                ACTIONS+=("lane-busy:$s")
+                return 0
+            fi
+            orphan_stop "$dev" "#$n: slot $s"
+            ACTIONS+=("orphan-stopped:$s")
         fi
         # #3419: the port witness has an age cap and pgrep is blind to serve
         # hosts — ask the slot's OWN liveness (pid / fresh mutant stamp on its
         # worktree / recent session-log write) before spawning a second driver.
-        local spat="opencode run.*THE FORGE on slot $s\\." slog="$LOG_DIR/last-forge-b.log"
-        [[ "$s" == a ]] && { spat="opencode run.*THE FORGE( on slot a)?\\."; slog="$LOG_DIR/last.log"; }
         if slot_live "$spat" "$slog"; then
             log "#$n: slot $s skip-kick — session live beyond pgrep/port (#3419)"
             ACTIONS+=("slot-alive:$s")
@@ -585,6 +629,47 @@ main() {
     }
     kick_slot a "${A_TARGET:-}" com.jalfern.forge
     kick_slot b "${B_TARGET:-}" "$SLOTB_JOB"
+
+    # ---- 4a. M5 BUILDER SLOTS c, d (2026-12-10, Jon) ----------------------
+    # Two more builders whose model runs on the M5 Ultra Studio's oMLX
+    # (sfm5studio, 100.65.45.116 over Tailscale; forge.sh routes them through
+    # provider omlxm5). They are deliberately OUTSIDE lanes.mjs's two-slot
+    # plan: a free M5 slot is kicked UNTARGETED and its session runs
+    # FORGE.md's own ladder; forge-claim.sh (one liveness namespace for every
+    # lane id) keeps it off items another lane holds. Merging this IS the
+    # install (the slot-b pattern): the jobs bootstrap from origin/main.
+    # Guards: halt, the M5 answering, the slot's own liveness (pid, pinned dev
+    # port, #3419 witnesses) and a 30-minute per-slot throttle, so a slot that
+    # finds nothing to claim cannot loop.
+    if [[ "$HALTED" != yes ]]; then
+        M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
+        for m5s in c d; do
+            m5job=com.jalfern.forge-$m5s
+            m5dev=5181; [[ "$m5s" == d ]] && m5dev=5182
+            if [[ "$DRY" != 1 ]] && ! launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1; then
+                if git -C "$REPO" show "origin/main:scripts/$m5job.plist" > "$HOME/Library/LaunchAgents/$m5job.plist" 2>/dev/null \
+                   && launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$m5job.plist" >> "$LOG" 2>&1; then
+                    log "installed $m5job (M5 slot $m5s)"; ACTIONS+=("m5-installed:$m5s")
+                else
+                    log "$m5job install failed"; rm -f "$HOME/Library/LaunchAgents/$m5job.plist"
+                fi
+            fi
+            launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1 || continue
+            if [[ -z "$M5_CODE" || "$M5_CODE" == 000 ]]; then
+                log "M5 slot $m5s: model unreachable — not kicked"; ACTIONS+=("m5-down:$m5s"); continue
+            fi
+            m5pat="opencode run.*THE FORGE on slot $m5s\\."
+            pgrep -f "$m5pat" >/dev/null 2>&1 && continue
+            if lane_driven "$m5dev" || slot_live "$m5pat" "$LOG_DIR/last-forge-$m5s.log"; then
+                ACTIONS+=("slot-alive:$m5s"); continue
+            fi
+            m5last=$(cat "$LOG_DIR/m5kick-$m5s.last" 2>/dev/null || echo 0)
+            (( $(date +%s) - ${m5last:-0} < 1800 )) && continue
+            [[ "$DRY" != 1 ]] && print -r -- "$(date +%s)" > "$LOG_DIR/m5kick-$m5s.last"
+            act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
+            ACTIONS+=("kicked:$m5s"); log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"
+        done
+    fi
 
     # ---- 4b. IDLE NEVER-DRY KICK (#869, shelf-wide #1571, per-slot #1615) --
     # #841's "never idle" lives inside the FORGE session, but a session only
@@ -708,17 +793,23 @@ main() {
         pgrep -f "opencode run.*QA MASTER on node $node\\." >/dev/null && continue
         # #2121: the port witness catches what pgrep cannot — a serve-hosted
         # session already driving this node's pinned DEV port.
+        # #6163: unless that session is provably DEAD — orphan stop + kick,
+        # don't wait for the cap. (mini's log carries no node suffix.)
+        qa_log="$LOG_DIR/last-qa${node:+-${node}}.log"
+        [[ "$node" == mini ]] && qa_log="$LOG_DIR/last-qa.log"
         if [[ -n "$dev" ]] && lane_driven "$dev"; then
-            log "QA $node skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
-            ACTIONS+=("lane-busy:qa-$node")
-            continue
+            if ! orphan_driven "$dev" "opencode run.*QA MASTER on node $node\\." "$qa_log"; then
+                log "QA $node skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
+                ACTIONS+=("lane-busy:qa-$node")
+                continue
+            fi
+            orphan_stop "$dev" "QA $node"
+            ACTIONS+=("orphan-stopped:qa-$node")
         fi
         # #3419: a QA session mid-`--mutant` freezes its worktree in silence —
         # pgrep (serve hosts) and the port cap miss it. Ask the node's own
         # witnesses: pid, fresh mutant stamp on the worktree named in its log,
         # recent log write. (mini's log carries no node suffix — empty TAG.)
-        qa_log="$LOG_DIR/last-qa${node:+-${node}}.log"
-        [[ "$node" == mini ]] && qa_log="$LOG_DIR/last-qa.log"
         if slot_live "opencode run.*QA MASTER on node $node\\." "$qa_log"; then
             log "QA $node skip-kick — session live beyond pgrep/port (#3419)"
             ACTIONS+=("slot-alive:qa-$node")

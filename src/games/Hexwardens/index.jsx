@@ -1,0 +1,441 @@
+// HEXWARDENS — turn-based hex tactics. Three seeded missions — slay the
+// general, hold the ford, escort the cart — against three armies on a field
+// of stone, groves, ruins, marsh and fog.
+//
+// Shell: one fixed-timestep rAF loop (FIXED_DT = 1000/60), canvas painted by
+// art.js, all game logic in sim.js (pure, seeded, Node-importable). Attract
+// mode is brain-vs-brain self-play through autoStep — the same driver
+// hexwardenscheck graduates on. Input: pad/keys drive a hex cursor (row/col
+// based), A confirms (select → move → strike → wait), B cancels then ends
+// the turn; touch taps call tapAt() (cursor jump + confirm, no tapStart —
+// the game owns its pointer, ArenaArchery pattern).
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { GAMES } from '../../config/games'
+import PauseOverlay from '../../components/PauseOverlay'
+import VirtualControls from '../../components/VirtualControls'
+import AttractMessage from '../../components/AttractMessage'
+import { audioController } from '../../utils/AudioController'
+import { mountDbg, unmountDbg } from '../../utils/DebugKit'
+import {
+    exposeGame, unexposeGame, contractHoldsLoop, exposeFeedbackState, unexposeFeedbackState, seedFromQuery,
+} from '../../utils/gameContract'
+import { PRESS, MESSAGES } from './attract.js'
+import {
+    makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
+    COLS, ROWS, CLASSES,
+} from './sim.js'
+import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
+
+const SIM_MS = 1000 / 60
+const DEMO_BEAT = 26          // ticks between self-play unit actions in attract
+// The mission HUD line: name + live progress against the objective law.
+const missionProgress = (g) => {
+    const o = g.mission && g.mission.objective
+    if (!o) return ''
+    if (o.kind === 'slay') {
+        const gen = g.units.find((u) => u.side === 1 && u.cls === 'general')
+        return gen && !gen.alive ? 'GENERAL SLAIN' : 'SLAY THE GENERAL'
+    }
+    if (o.kind === 'survive') return `HOLD ${Math.min(g.turn, o.turns)}/${o.turns}`
+    if (o.kind === 'escort') {
+        const cart = g.units.find((u) => u.side === 0 && u.cls === o.cls)
+        if (!cart || !cart.alive) return 'CART LOST'
+        const d = hexDist(cart.c, cart.r, g.mission.exit.c, g.mission.exit.r)
+        return d === 0 ? 'AT THE SHRINE' : `CART ${d} OUT`
+    }
+    return ''
+}
+const KEYMAP = {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+    Space: 'a', KeyZ: 'a', KeyJ: 'a',
+    KeyX: 'b', KeyB: 'b', Enter: 'b',
+}
+const KEY_SET = new Set([...Object.keys(KEYMAP), 'KeyP'])
+
+export default function HexwardensGame() {
+    const [screen, setScreen] = useState('attract')
+    const [paused, setPaused] = useState(false)
+    const [end, setEnd] = useState(null)
+
+    const stageRef = useRef(null)
+    const screenRef = useRef('attract')
+    const pausedRef = useRef(false)
+    const overAtRef = useRef(0)
+    const endBtnRef = useRef(null)
+    const apiRef = useRef({})
+    const hudRef = useRef({})
+    const setHud = (k) => (el) => { hudRef.current[k] = el }
+
+    const handleResume = useCallback(() => { setPaused(false); pausedRef.current = false }, [])
+
+    useEffect(() => {
+        const stage = stageRef.current
+        const canvas = document.createElement('canvas')
+        canvas.width = VIEW_W
+        canvas.height = VIEW_H
+        canvas.style.imageRendering = 'pixelated'
+        const ctx = canvas.getContext('2d')
+        ctx.imageSmoothingEnabled = false
+        stage.appendChild(canvas)
+
+        let gs = null            // the live game
+        let demoG = null         // attract self-play game
+        let fx = makeFx()
+        let demoFx = makeFx()
+        let demoSeed = (Math.random() * 0x7fffffff) | 0
+        let demoBeat = 0, demoWait = 0
+        const held = new Set()   // pad names: left/right/up/down/a/b
+        let raf = 0, last = 0, acc = 0
+
+        const setMode = (s) => { screenRef.current = s; setScreen(s) }
+
+        const newDemo = () => {
+            demoSeed = (Math.imul(demoSeed, 1664525) + 1013904223) >>> 0
+            demoG = makeGame(demoSeed || 1)
+            demoFx = makeFx()
+            demoBeat = 0; demoWait = 0
+        }
+
+        const startPlay = (seed) => {
+            const s = (seed >>> 0) || seedFromQuery() || ((Math.random() * 0x7fffffff) | 0)
+            gs = makeGame(s)
+            fx = makeFx()
+            held.clear()
+            setEnd(null)
+            setMode('play')
+            audioController.playSweep(330, 523, 0.16, 'triangle', 0.07)
+        }
+
+        const endGame = () => {
+            overAtRef.current = performance.now()
+            setEnd({
+                result: gs.end, score: gs.score, turn: gs.turn,
+                mission: gs.mission ? gs.mission.name : '',
+                line: gs.mission ? (gs.end === 'win' ? gs.mission.winLine : gs.mission.loseLine) : '',
+            })
+            setMode('over')
+            if (gs.end === 'win') {
+                [523, 659, 784, 1047].forEach((f, i) => audioController.playTone(f, 0.14, 'square', 0.07, i * 0.13))
+            } else {
+                audioController.playSweep(300, 90, 0.6, 'sawtooth', 0.08)
+            }
+        }
+
+        // Bridge for the END TURN button: the effect owns `gs`, the JSX cannot.
+        apiRef.current.endTurn = () => {
+            if (gs && screenRef.current === 'play' && !gs.end) endTurnNow(gs)
+        }
+
+        // event → sound (events are drained by consumeEvents right after)
+        const eventSounds = (events) => {
+            for (const ev of events) {
+                if (ev.type === 'select') audioController.playTone(660, 0.05, 'square', 0.05)
+                else if (ev.type === 'move') audioController.playNoise(0.05, 0.05)
+                else if (ev.type === 'attack') {
+                    const cpu = !!ev.cpu
+                    audioController.playNoise(0.07, cpu ? 0.09 : 0.12)
+                    audioController.playTone(cpu ? 130 : 175, 0.07, 'sawtooth', 0.09)
+                    if (ev.killed) audioController.playSweep(420, 70, 0.28, 'sawtooth', 0.09)
+                    else if (ev.counter) audioController.playTone(240, 0.05, 'square', 0.05, 0.07)
+                } else if (ev.type === 'turn') {
+                    if (ev.side === 0) audioController.playSweep(330, 494, 0.14, 'triangle', 0.055)
+                    else audioController.playSweep(220, 165, 0.16, 'triangle', 0.055)
+                } else if (ev.type === 'heal') {
+                    audioController.playSweep(520, 784, 0.12, 'sine', 0.04)
+                }
+            }
+        }
+
+        const doFrameSim = () => {
+            const sc = screenRef.current
+            if (sc === 'attract') {
+                if (!demoG) { newDemo(); return }
+                if (demoG.end) { if (++demoWait > 150) newDemo(); return }
+                if (++demoBeat >= DEMO_BEAT) {
+                    demoBeat = 0
+                    autoStep(demoG)
+                    demoG.events.length = 0
+                }
+                return
+            }
+            if (sc !== 'play' || !gs) return
+            if (gs.end) { endGame(); return }   // an external driver (the auto hook) ended it
+            const pad = {
+                left: held.has('left'), right: held.has('right'),
+                up: held.has('up'), down: held.has('down'),
+                a: held.has('a'), b: held.has('b'),
+            }
+            const curBefore = `${gs.cursor.c}:${gs.cursor.r}`
+            step(gs, pad)
+            if (gs.phase === 'player' && curBefore !== `${gs.cursor.c}:${gs.cursor.r}`) {
+                audioController.playTone(880, 0.02, 'square', 0.022)
+            }
+            eventSounds(gs.events)
+            consumeEvents(fx, gs, performance.now())
+            if (gs.end) endGame()
+        }
+
+        const syncHud = () => {
+            const g = screenRef.current === 'attract' ? demoG : gs
+            const h = hudRef.current
+            if (!g) return
+            if (h.turn) h.turn.textContent = `TURN ${g.turn}`
+            if (h.phase) {
+                h.phase.textContent = g.end ? (g.end === 'win' ? 'VICTORY' : 'DEFEAT')
+                    : g.phase === 'player' ? 'YOUR TURN' : g.phase === 'cpu' ? 'ENEMY TURN' : ''
+                h.phase.style.color = g.end ? (g.end === 'win' ? '#ffd23e' : '#e5484d')
+                    : g.phase === 'player' ? '#ffd23e' : '#e5484d'
+            }
+            if (h.score) h.score.textContent = `SCORE ${g.score}`
+            if (h.mission) h.mission.textContent = g.mission ? `${g.mission.name} · ${missionProgress(g)}` : ''
+            if (h.squad) {
+                const alive = (side) => g.units.filter((u) => u.alive && u.side === side).length
+                const squadMax = g.squadMax || 4, armyMax = g.armyMax || 5
+                h.squad.textContent = `${'▮'.repeat(alive(0))}${'▯'.repeat(Math.max(0, squadMax - alive(0)))} vs ${'▮'.repeat(alive(1))}${'▯'.repeat(Math.max(0, armyMax - alive(1)))}`
+            }
+            if (endBtnRef.current) {
+                endBtnRef.current.style.display =
+                    screenRef.current === 'play' && !gs?.end && gs?.phase === 'player' ? '' : 'none'
+            }
+        }
+
+        const frame = (ts) => {
+            raf = requestAnimationFrame(frame)
+            if (!last) last = ts
+            const ft = Math.min(ts - last, 250)
+            last = ts
+            if (!pausedRef.current) {
+                if (contractHoldsLoop()) acc = 0   // contract drives: rAF paints, never steps
+                else { acc += ft; while (acc >= SIM_MS) { doFrameSim(); acc -= SIM_MS } }
+            }
+            const sc = screenRef.current
+            const g = sc === 'attract' ? demoG : gs
+            if (g) paint(ctx, g, sc === 'attract' ? demoFx : fx, ts)
+            syncHud()
+        }
+
+        const onDown = (e) => {
+            const code = e.shiftKey && e.code === 'Slash' ? 'Question' : e.code
+            if (code === 'Question' || code === 'KeyP') {
+                pausedRef.current = !pausedRef.current
+                setPaused(pausedRef.current)
+                return
+            }
+            if (KEY_SET.has(e.code)) e.preventDefault()
+            const sc = screenRef.current
+            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current < 900) return
+                if (e.code === 'KeyR' || e.code === 'Enter') { startPlay(); return }
+                setMode('attract')
+                return
+            }
+            if (pausedRef.current) return
+            const verb = KEYMAP[e.code]
+            if (verb) held.add(verb)
+        }
+        const onUp = (e) => { const verb = KEYMAP[e.code]; if (verb) held.delete(verb) }
+        const onWindowPointer = () => {
+            const sc = screenRef.current
+            if (sc === 'attract') startPlay()
+            else if (sc === 'over' && performance.now() - overAtRef.current > 900) setMode('attract')
+        }
+        const onCanvasPointer = (e) => {
+            if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return
+            const rect = canvas.getBoundingClientRect()
+            const x = ((e.clientX - rect.left) * VIEW_W) / rect.width
+            const y = ((e.clientY - rect.top) * VIEW_H) / rect.height
+            const hex = hitTest(gs, x, y)
+            if (hex) {
+                audioController.playTone(520, 0.03, 'square', 0.035)
+                tapAt(gs, hex.c, hex.r)
+                eventSounds(gs.events)
+                consumeEvents(fx, gs, performance.now())
+                if (gs.end) endGame()
+            }
+        }
+
+        window.addEventListener('keydown', onDown)
+        window.addEventListener('keyup', onUp)
+        window.addEventListener('pointerdown', onWindowPointer)
+        canvas.addEventListener('pointerdown', onCanvasPointer)
+
+        const resize = () => {
+            const r = stage.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            const s = Math.min(r.width / VIEW_W, r.height / VIEW_H)
+            canvas.style.width = `${VIEW_W * s}px`
+            canvas.style.height = `${VIEW_H * s}px`
+        }
+        window.addEventListener('resize', resize)
+        resize()
+        newDemo()
+        raf = requestAnimationFrame(frame)
+
+        // #1200: production-safe feedback state — seed reported AND consumed
+        exposeFeedbackState(() => ({
+            seed: gs ? gs.seed : 0, score: gs ? gs.score : 0, turn: gs ? gs.turn : 0,
+            phase: gs ? gs.phase : '-', end: gs ? gs.end || '' : '', tick: gs ? gs.tick : 0,
+            screen: screenRef.current,
+        }))
+
+        if (import.meta.env.DEV) {
+            window.__hexwardensTest = {
+                ready: true,
+                state: () => (gs ? {
+                    tick: gs.tick, turn: gs.turn, phase: gs.phase, score: gs.score,
+                    end: gs.end || '', seed: gs.seed, st: screenRef.current,
+                    mission: gs.mission ? gs.mission.id : '',
+                    squad: gs.units.filter((u) => u.alive && u.side === 0).length,
+                    warband: gs.units.filter((u) => u.alive && u.side === 1).length,
+                    hash: stateHash(gs),
+                } : { st: screenRef.current }),
+                probe: () => (gs ? { turn: gs.turn, phase: gs.phase, score: gs.score, end: gs.end || '', seed: gs.seed } : {}),
+                start: (seed) => startPlay(seed),
+                hash: () => (gs ? stateHash(gs) : 0),
+                gameTime: () => (gs ? gs.tick / 60 : 0),
+                simSleep: (secs) => new Promise((res) => {
+                    const target = gs ? gs.tick + Math.round(secs * 60) : 0
+                    const iv = setInterval(() => {
+                        if (!gs || gs.tick >= target || screenRef.current !== 'play') { clearInterval(iv); res() }
+                    }, 16)
+                }),
+                tap: (c, r) => { if (gs && screenRef.current === 'play') tapAt(gs, c, r) },
+                endTurn: () => { if (gs && screenRef.current === 'play') endTurnNow(gs) },
+                auto: (maxTurns = 200) => {
+                    if (!gs || gs.end) return 'no live run'
+                    let n = 0
+                    while (!gs.end && gs.turn < maxTurns && n++ < 20000) autoStep(gs)
+                    return `auto: turn ${gs.turn} end=${gs.end || '-'}`
+                },
+            }
+            mountDbg({
+                title: 'HEXWARDENS',
+                getState: () => gs ? [
+                    `turn=${gs.turn} phase=${gs.phase} score=${gs.score} seed=${gs.seed} end=${gs.end || '-'}`,
+                    `mission=${gs.mission ? gs.mission.id : '-'} ${gs.mission ? missionProgress(gs) : ''}`,
+                    `squad=${gs.units.filter((u) => u.alive && u.side === 0).map((u) => `${CLASSES[u.cls].name[0]}${u.hp}`).join(' ')} warband=${gs.units.filter((u) => u.alive && u.side === 1).map((u) => `${CLASSES[u.cls].name[0]}${u.hp}`).join(' ')}`,
+                    `cursor=${gs.cursor.c},${gs.cursor.r} sel=${gs.sel ? gs.sel.id : '-'} hash=${stateHash(gs)}`,
+                ] : ['no game'],
+                actions: [
+                    { label: 'START', run: () => { startPlay(); return 'field deployed' } },
+                    { label: 'END TURN', run: () => { if (!gs || gs.end) return 'no live run'; endTurnNow(gs); return 'turn ended' } },
+                    { label: 'BRAIN PLAYS OUT', run: () => window.__hexwardensTest.auto() },
+                ],
+            })
+        }
+
+        exposeGame({
+            id: 'hexwardens',
+            buttons: ['left', 'right', 'up', 'down', 'a', 'b'],
+            reset: (seed) => startPlay(seed >>> 0 || 1),
+            tick: (pad) => {
+                if (!gs) return
+                if (gs.end) { gs.tick++; return }
+                step(gs, pad || {})
+                consumeEvents(fx, gs, performance.now())   // drains gs.events; sounds belong to the shell loop
+                if (gs.end && screenRef.current === 'play') endGame()
+            },
+            state: () => ({
+                tick: gs ? gs.tick : 0, turn: gs ? gs.turn : 0, score: gs ? gs.score : 0,
+                done: gs ? !!gs.end : false, won: gs ? gs.end === 'win' : false,
+                seed: gs ? gs.seed : 0, phase: gs ? gs.phase : '-',
+                mission: gs && gs.mission ? gs.mission.id : '',
+                squad: gs ? gs.units.filter((u) => u.alive && u.side === 0).length : 0,
+                warband: gs ? gs.units.filter((u) => u.alive && u.side === 1).length : 0,
+                hash: gs ? stateHash(gs) : 0,
+            }),
+            canvas: () => canvas,
+            // snapshot/restore omitted on purpose (#391): gs.rng is a closure JSON cannot copy.
+        })
+
+        return () => {
+            unexposeFeedbackState()
+            if (import.meta.env.DEV) {
+                if (window.__hexwardensTest) delete window.__hexwardensTest
+                unmountDbg()
+                unexposeGame()
+            }
+            window.removeEventListener('keydown', onDown)
+            window.removeEventListener('keyup', onUp)
+            window.removeEventListener('pointerdown', onWindowPointer)
+            canvas.removeEventListener('pointerdown', onCanvasPointer)
+            window.removeEventListener('resize', resize)
+            cancelAnimationFrame(raf)
+            canvas.remove()
+        }
+    }, [])
+
+    const play = screen === 'play'
+
+    return (
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
+            <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
+
+            {/* HUD strip — direct-DOM updates, no re-render per frame. The
+                shared chrome pins pills in the four corners (ARCADE/FEEDBACK
+                left, PAUSE/PADS/mute right, GameChrome), so the strip stays
+                CENTERED and sheds its wide segments on narrow screens; END
+                TURN rides the strip instead of the corner (it used to land
+                on the PADS pill). */}
+            <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
+                <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
+                    <span ref={setHud('turn')} className="text-amber-200 font-bold">TURN 1</span>
+                    <span ref={setHud('phase')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">YOUR TURN</span>
+                    <span ref={setHud('mission')} className="hidden sm:inline text-emerald-200/70"></span>
+                    <span ref={setHud('score')} className="hidden sm:inline text-white/70">SCORE 0</span>
+                    <span ref={setHud('squad')} className="hidden lg:inline text-yellow-300/80">▮▮▮▮ vs ▮▮▮▮▮</span>
+                </div>
+                {/* END TURN rides the right edge one row BELOW the chrome's
+                    PADS pill (it used to land on it); the strip itself stays
+                    centered and sheds wide segments on narrow screens. */}
+                {play && !paused && (
+                    <button
+                        ref={endBtnRef}
+                        onClick={(e) => { if (apiRef.current.endTurn) apiRef.current.endTurn(); e.currentTarget.blur() }}
+                        className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
+                        style={{ top: 'calc(6.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
+                    >
+                        END TURN
+                    </button>
+                )}
+            </div>
+
+            {screen === 'attract' && (
+                /* #1748: the rotate hint's card lands dead-center on phone
+                   portrait — the same spot this marquee lives. Hide the
+                   centered copy while the hint is set (ArenaArchery/Myst). */
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none [html[data-rotate-hint]_&]:invisible">
+                    <h1 className="text-4xl font-black mb-2" style={{ color: '#ffd23e', textShadow: '3px 0 0 #7a4a1f, -3px 0 0 #4a5568, 0 10px 24px #000' }}>HEXWARDENS</h1>
+                    <div className="font-mono mb-6" style={{ fontSize: 10, letterSpacing: '.4em', color: 'rgba(255,255,255,.55)' }}>THREE MISSIONS · THREE ARMIES · FOG AND HIGH GROUND</div>
+                    <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
+                    <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
+                    <span className="block mt-4 text-amber-200/70 font-mono font-bold tracking-wider">◀▶▲▼ CURSOR · SPACE ACT · X / B CANCEL &amp; END TURN</span>
+                    <span className="block mt-1 text-white/40 font-mono tracking-wider" style={{ fontSize: 10 }}>ON A PHONE: TAP A HEX TO MOVE THE CURSOR AND ACT</span>
+                </div>
+            )}
+
+            {screen === 'over' && end && (
+                <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-amber-50 font-mono px-6 text-center">
+                    {end.mission && (
+                        <p className="text-xs tracking-[.35em] text-amber-200/60 mb-2">{end.mission}</p>
+                    )}
+                    <h2 className={`text-4xl font-black mb-2 ${end.result === 'win' ? 'text-yellow-300' : 'text-red-400'}`}>
+                        {end.line || (end.result === 'win' ? 'THE GENERAL FALLS' : 'THE WARDENS BREAK')}
+                    </h2>
+                    <p className="text-lg mb-1">SCORE {end.score} · TURN {end.turn}</p>
+                    <p className="text-sm text-amber-200/80 mb-4">
+                        {end.result === 'win'
+                            ? 'the mission is done — the field remembers it'
+                            : 'the field keeps its dead; regroup and take it again'}
+                    </p>
+                    <p className="text-sm text-amber-100/80 mb-4">R runs it back · any other key returns to the marquee</p>
+                    <p className="animate-pulse font-bold">TAP / PRESS ANY KEY</p>
+                </div>
+            )}
+
+            {paused && <PauseOverlay game={GAMES.find(g => g.label === 'HEXWARDENS')} onResume={handleResume} />}
+            <VirtualControls visible={play && !paused} />
+        </div>
+    )
+}

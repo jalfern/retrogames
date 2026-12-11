@@ -65,6 +65,7 @@ const GAMES = [
     { id: 'marble-rush', path: '/marble-rush' }, // #3107: sky-shelf marble roller, rung 1
     { id: 'skyhook-salvage', path: '/skyhook-salvage' }, // #6166: cargo airship over a storm sea, slice 1
     { id: 'pitfall', path: '/pitfall' }, // #4894: the jungle joins the spine with its escape endings
+    { id: 'hexwardens', path: '/hexwardens' }, // #6167: turn-based hex tactics, slice 1 — the field, the squad, the CPU warband
 ]
 const TICKS = 600
 // #527 item 1 — games whose loop banks live ticks (recordLiveTick). Only
@@ -172,6 +173,11 @@ const PATTERNS = {
     // the smoke pattern just keeps ticks, screens and hashes flowing honestly.
     'pitfall': (i) => ({ right: i % 240 < 40, left: i % 240 >= 48 && i % 240 < 56, up: i % 240 >= 64 && i % 240 < 128, down: i % 240 >= 128 && i % 240 < 136, a: i % 24 < 3 }),
     stomptown: (i) => ({ left: i % 53 < 14, right: i % 53 >= 20 && i % 53 < 38, up: i % 67 < 16, down: i % 67 >= 34 && i % 48 < 20, a: i % 7 < 2, b: i % 13 < 2 }),
+    // #6167: turn-based tactics — the cursor walks the field, A confirms
+    // (select → move → strike → wait), B cancels then ends the turn. Every
+    // verb fires on its own cadence; a dead end is legal (the run keeps
+    // ticking to the win/loss banner) and hashes stay deterministic.
+    hexwardens: (i) => ({ left: i % 11 < 2, right: i % 11 >= 7 && i % 11 < 9, up: i % 13 < 2, down: i % 13 >= 9 && i % 13 < 11, a: i % 17 < 2, b: i % 29 < 2 }),
     // gentle air: mostly banked circles with periodic GO — free flight never
     // needs input; crashes are legal and respawn keeps ticks flowing.
 }

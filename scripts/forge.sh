@@ -1,7 +1,7 @@
 #!/bin/zsh
 # The FORGE driver — one session = one game. Invoked by launchd
-# (com.jalfern.forge / com.jalfern.forge-b) or by hand:
-#   scripts/forge.sh [a|b] [--foreground]
+# (com.jalfern.forge / com.jalfern.forge-b / -c / -d) or by hand:
+#   scripts/forge.sh [a|b|c|d] [--foreground]
 # Logs land in /tmp/forge/<timestamp>.log (slot a, newest symlinked at
 # last.log) and /tmp/forge/forge-b<timestamp>.log (slot b, newest at
 # last-forge-b.log).
@@ -11,6 +11,14 @@
 # locks, watch panes and `forge status` pgrep that, so slots never block each
 # other. Slot a's lock also matches pre-#1258 prompts ("THE FORGE.") so a
 # session in flight across the deploy still owns its slot.
+#
+# M5 slots (2026-12-10, Jon): slots c and d are two more builders whose MODEL
+# runs on the M5 Ultra Studio (sfm5studio, oMLX over Tailscale). Like the mini
+# lanes, the session itself (opencode, dev server, Chrome) runs here on the
+# Studio; only inference is remote. They log to /tmp/forge/forge-<slot><stamp>.log
+# (newest at last-forge-<slot>.log), use dev ports 5181/5182, and reach the
+# model through provider `omlxm5` in ~/.config/opencode/opencode.json, which
+# holds the M5's own oMLX key (the omlxmini pattern; never read or logged here).
 
 set -u
 SLOT=a
@@ -19,10 +27,15 @@ for a in "$@"; do
     case "$a" in
         --foreground) FG=1 ;;
         a|b) SLOT=$a ;;
+        c|d) SLOT=$a ;;   # M5 slots
     esac
 done
 
 REPO="$HOME/Dev/retrogames"
+# The M5 Ultra Studio's oMLX: Tailscale address, so it survives the move to
+# the garage (its LAN address will change).
+M5_URL="http://100.65.45.116:8000/v1"
+M5_PROV=omlxm5
 LOG_DIR="/tmp/forge"
 mkdir -p "$LOG_DIR"
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -30,6 +43,15 @@ if [[ "$SLOT" == a ]]; then
     LOG="$LOG_DIR/$STAMP.log"
     ln -sf "$LOG" "$LOG_DIR/last.log"
     SLOT_PAT="THE FORGE( on slot a)?\\."
+elif [[ "$SLOT" == c || "$SLOT" == d ]]; then
+    LOG="$LOG_DIR/forge-$SLOT$STAMP.log"
+    ln -sf "$LOG" "$LOG_DIR/last-forge-$SLOT.log"
+    SLOT_PAT="THE FORGE on slot $SLOT\\."
+    # M5 slots: no M5 model, no session (any HTTP answer counts, 401 included).
+    if [[ "$(curl -s -o /dev/null -m 4 -w '%{http_code}' "$M5_URL/models" 2>/dev/null)" == 000 ]]; then
+        echo "$(date): M5 model unreachable at $M5_URL, slot $SLOT skipping" >> "$LOG"
+        exit 0
+    fi
 else
     LOG="$LOG_DIR/forge-b$STAMP.log"
     ln -sf "$LOG" "$LOG_DIR/last-forge-b.log"
@@ -49,7 +71,7 @@ fi
 
 # QA spilled into the builder's slot (forge-qa.sh builder): let that one item
 # finish; the warden starts this build on its next tick after it ends.
-if pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then
+if [[ "$SLOT" == a || "$SLOT" == b ]] && pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then
     echo "$(date): the builder slot is finishing a QA item; the warden builds after it" >> "$LOG"
     exit 0
 fi
@@ -60,7 +82,7 @@ cd "$REPO" || exit 1
 # #1266: lane-scoped. Each slot's profiles live under /tmp/forge/p<port>/ (the
 # checks namespace by DEV_PORT), so restarting one slot no longer kills the
 # other slot's LIVE browsers. Never matches a normal Chrome.
-if [[ "$SLOT" == a ]]; then DEV=5173; else DEV=5178; fi
+case "$SLOT" in a) DEV=5173 ;; b) DEV=5178 ;; c) DEV=5181 ;; d) DEV=5182 ;; esac
 pkill -u "$(id -u)" -f "user-data-dir=/tmp/forge/p$DEV/" 2>/dev/null || true
 # Legacy unsuffixed dirs predate #1266's namespacing; a session still running
 # old code may own one, so sweep those only when slot a starts with every
@@ -105,8 +127,10 @@ git -C "$REPO" show origin/main:scripts/lib/keysync.mjs > "$KEYSYNC" 2>/dev/null
 # before. (The model string still contains no lane pattern: see watch.sh.)
 if [[ "$SLOT" == a ]]; then
     TAPPORT=8010; TAPPROV=omlxtap; TAPJOB=com.jalfern.tap-builder
-else
+elif [[ "$SLOT" == b ]]; then
     TAPPORT=8012; TAPPROV=omlxtapb; TAPJOB=com.jalfern.tap-builderb
+else
+    TAPPORT=""; TAPPROV=""; TAPJOB=""   # M5 slots: no tap yet, routed below
 fi
 # merge = install (the tap-studio pattern): slot b's tap plist comes from
 # origin/main, never the lagging working tree.
@@ -138,11 +162,25 @@ OCFG="$HOME/.config/opencode/opencode.json"
 MODEL_ARGS=()
 # (Any HTTP answer counts, even a 401 from oMLX's key check; 000 = tap down,
 # 502 = tap up but oMLX behind it down.)
+if [[ "$SLOT" == c || "$SLOT" == d ]]; then
+    # M5 slots authenticate the way the mini lanes do: the M5's oMLX has its
+    # OWN API key, kept in provider omlxm5 of ~/.config/opencode/opencode.json
+    # (set up once by hand, like omlxmini; keysync.mjs never touches it and
+    # this script never reads it). No provider -> no session: an M5 slot must
+    # never fall back to the Studio's own model.
+    if ! jq -e ".provider.$M5_PROV" "$OCFG" >/dev/null 2>&1; then
+        echo "$(date): no provider $M5_PROV in opencode.json, slot $SLOT skipping" >> "$LOG"
+        exit 0
+    fi
+    M=$(jq -r '.model' "$REPO/opencode.json")
+    MODEL_ARGS=(--model "$M5_PROV/${M#*/}")
+else
 TAP_CODE=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$TAPPORT/v1/models")
 if [[ "$TAP_CODE" != 000 && "$TAP_CODE" != 502 ]] \
    && jq -e ".provider.$TAPPROV" "$OCFG" >/dev/null 2>&1; then
     M=$(jq -r '.model' "$REPO/opencode.json")
     MODEL_ARGS=(--model "$TAPPROV/${M#*/}")
+fi
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]:-direct (no tap)}" >> "$LOG"
 
@@ -229,7 +267,10 @@ echo "$(date): kicked forge session pid=$BG log=$LOG slot=$SLOT" >> "$LOG"
     gh issue list --repo jalfern/retrogames --label game-queue --json number,title --jq '.[] | "queued #\(.number) \(.title)"' 2>/dev/null
 } >> "$LOG"
 
-# prune to the newest 50 runs (both slots)
+# prune to the newest 50 runs (each slot); nonomatch: a slot with no logs yet (c, d) must not abort the script
+setopt nonomatch
 ls -t "$LOG_DIR"/2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 ls -t "$LOG_DIR"/forge-b2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
+ls -t "$LOG_DIR"/forge-c2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
+ls -t "$LOG_DIR"/forge-d2*.log 2>/dev/null | tail -n +51 | xargs rm -f 2>/dev/null
 exit $STATUS

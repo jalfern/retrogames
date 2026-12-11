@@ -7,8 +7,8 @@ import { parkHeight, gradAt, RAILS, LETTERS, GEMS, ROOF_Y, railClosest, SECRET, 
 import { RIG_SAVE_T, FLIP_DEG, lipPay } from './sim.js' // #3941 slice 118 — the save window that decides wreck vs wobble; #5037 — FLIP_DEG, the nollie's measured clock; #3941 slice 149 — lipPay, the same table the park prices the lip with, now leans the rig too
 import { SKYLINE, LAMPS, SIGNS, WALKERS, CARS, RROAD, roadPt, ROAD_IN, ROAD_OUT, walkerPose, carPose, LIFE_HUES, CAR_HUES } from './ambience.js'
 import { wearComposite } from './wear.js' // #3941 slice 199 — the blit composite (color = worn + (run − worn) · w), the weight cap single-sourced from the law module
-import { PUDDLES, puddleAt, PUDDLE_LIFT } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module
-import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source)
+import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js' // #3941 slice 198 — the park holds water: the basins, the falloff and the lift, all single-sourced from the law module; slice 202 — the water remembers the pass: the ripple's own numbers (life, travel, crest) live in the law too
+import { POLISH_LIFT, POLISH_SAT, polishRings, POLISH_ROUGHNESS, POLISH_METALNESS, polishRadial, polishTint } from './polish.js' // #3941 slice 172 — the steel's lift + ring count, single-sourced from the law module; slice 179 — POLISH_SAT, the same cap on the strips; slice 200 — the mirror finish + the strip's own outward radial (offset AND normal, one source); slice 201 — polishTint, the shine the strip earns as its own alpha climbs
 
 // slice 69: the grid and its stride come from park.js (MESH_RANGE/MESH_STEP)
 // — park.meshHeightAt reconstructs THIS triangulation, so a word plate seats
@@ -370,18 +370,33 @@ export function buildPuddles(scene) {
         const mat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide })
         const mesh = new THREE.Mesh(geo, mat)
         mesh.renderOrder = 3   // over the ground marks (1) and polish strips (2) — water sits on the stained concrete
+        // #3941 slice 202 — the rest state, kept: a copy of the build-time
+        // positions. rippleSwell writes y = baseY + swell and restores from
+        // this array, so a quiet puddle is BYTE-IDENTICAL to the build.
+        mesh.userData.baseY = geo.attributes.position.array.slice()
         g.add(mesh)
     }
     scene.add(g)
     return g
 }
 
-// The ripples: the surface answering a splash — a small pool of flat ring
-// meshes, one per live splash. Each ring expands from its splash point over
-// RIPPLE_LIFE_S while its opacity fades to zero; idle rings are hidden (zero
-// draw when nothing splashes). Unlit pale blue — a highlight riding the dark
-// water, never a glow. The rings ride PUDDLE_LIFT above the basin floor too.
-const RIPPLE_LIFE_S = 0.7
+// The ripples: the surface answering a splash — a small pool of ring meshes,
+// one per live splash. #3941 slice 202 — THE WATER REMEMBERS THE PASS: the
+// ring's own numbers (life RIPPLE_LIFE_S, travel RIPPLE_R0 → +RIPPLE_SPAN,
+// the crest's height) are the LAW's (puddles.js), not art's — the sticker's
+// scale, fade and height all read rippleRadius / rippleCrest, so the highlight
+// and the swelling surface below it can never disagree. Each ring expands from
+// its splash point over its life while its opacity fades to zero; idle rings
+// are hidden (zero draw when nothing splashes). #3941 slice 203 — THE STICKER
+// WEARS THE SKY: the highlight is no longer an unlit self-colored sticker
+// pasted over the water; it is a lit water-like surface answering the park's
+// own sky (scene.environment + SKY_ENV_INTENSITY are global), with the
+// water's own roughness/metalness so sticker and surface never disagree about
+// what water looks like. No emissive — "never a glow" survives as a law the
+// material itself enforces: a dark park darkens the ring. The rings ride
+// PUDDLE_LIFT above the basin floor, plus the crest's own lift at their
+// radius (the ring floats ON the swell it draws). rings() hands the live
+// {x, z, age} field to rippleSwell; reset() drops every ring on a wipe.
 const RIPPLE_POOL = 10
 
 export function buildRipples(scene) {
@@ -389,33 +404,96 @@ export function buildRipples(scene) {
     geo.rotateX(-Math.PI / 2)
     let head = 0
     const pool = Array.from({ length: RIPPLE_POOL }, () => {
-        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false }))
         mesh.visible = false
         mesh.renderOrder = 4
         scene.add(mesh)
-        return { mesh, life: 0 }
+        return { mesh, x: 0, z: 0, baseY: 0, age: RIPPLE_LIFE_S }
     })
+    const live = []
     return {
         spawn(x, y, z) {
             const it = pool[head]
             head = (head + 1) % pool.length
-            it.life = RIPPLE_LIFE_S
-            it.mesh.position.set(x, y + PUDDLE_LIFT * 2, z)
+            it.x = x
+            it.z = z
+            it.baseY = y + PUDDLE_LIFT * 2
+            it.age = 0
+            it.mesh.position.set(x, it.baseY, z)
             it.mesh.visible = true
-            it.mesh.scale.set(0.2, 1, 0.2)
+            it.mesh.scale.set(RIPPLE_R0, 1, RIPPLE_R0)
             it.mesh.material.opacity = 0.45
         },
         step(dt) {
             for (const it of pool) {
-                if (it.life <= 0) continue
-                it.life -= dt
-                if (it.life <= 0) { it.life = 0; it.mesh.visible = false; continue }
-                const t = 1 - it.life / RIPPLE_LIFE_S
-                const s = 0.2 + t * 1.5
-                it.mesh.scale.set(s, 1, s)
-                it.mesh.material.opacity = 0.45 * (1 - t)
+                if (it.age >= RIPPLE_LIFE_S) continue
+                it.age += dt
+                if (it.age >= RIPPLE_LIFE_S) { it.age = RIPPLE_LIFE_S; it.mesh.visible = false; continue }
+                const r = rippleRadius(it.age)
+                it.mesh.scale.set(r, 1, r)
+                it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)
+                it.mesh.position.y = it.baseY + rippleCrest(r, it.age)   // the highlight rides the crest it draws
             }
         },
+        // The live field for rippleSwell: the pool items themselves (x, z, age
+        // are all rippleSwellY reads). One reused array — same-tick consumption.
+        rings() {
+            live.length = 0
+            for (const it of pool) {
+                if (it.age < RIPPLE_LIFE_S && it.mesh.visible) live.push(it)
+            }
+            return live
+        },
+        // The tallest crest lift among the live rings (m) — the DEV probe's
+        // proof the sticker floats on the swell, not on the flat water.
+        crest() {
+            let m = 0
+            for (const it of pool) {
+                if (it.age < RIPPLE_LIFE_S && it.mesh.visible) {
+                    const lift = it.mesh.position.y - it.baseY
+                    if (lift > m) m = lift
+                }
+            }
+            return m
+        },
+        reset() {
+            for (const it of pool) {
+                it.age = RIPPLE_LIFE_S
+                it.mesh.visible = false
+            }
+        },
+    }
+}
+
+// #3941 slice 202 — THE WATER REMEMBERS THE PASS, the art half: displace each
+// basin's vertices by the law's swell field (rippleSwellY over the live rings)
+// and RECOMPUTE THE NORMALS, so a raised crest actually catches slice 196's
+// sky IBL instead of sliding past it — the gap slice 198 left honest ("the
+// ripples are flat unlit rings, not surface displacement"). CREST-ONLY: the
+// field is ≥ 0 everywhere, so the water rises where the ring passes and never
+// digs a trough through the basin floor (PUDDLE_LIFT is only 0.02 m). While no
+// ring is alive, one final pass restores the rest state from userData.baseY —
+// byte-identical to the build — and the mesh sleeps (zero work when idle).
+export function rippleSwell(puddleGroup, rings) {
+    if (!puddleGroup) return
+    const active = Array.isArray(rings) && rings.length > 0
+    for (const mesh of puddleGroup.children) {
+        const base = mesh.userData.baseY
+        if (!base) continue
+        const swelled = mesh.userData.swelled === true
+        if (!active && !swelled) continue
+        const pos = mesh.geometry.attributes.position
+        if (active) {
+            for (let i = 0; i < pos.count; i++) {
+                pos.setY(i, base[i * 3 + 1] + rippleSwellY(rings, pos.getX(i), pos.getZ(i)))
+            }
+            mesh.userData.swelled = true
+        } else {
+            for (let i = 0; i < pos.count; i++) pos.setY(i, base[i * 3 + 1])
+            mesh.userData.swelled = false
+        }
+        mesh.geometry.computeVertexNormals()
+        pos.needsUpdate = true
     }
 }
 
@@ -437,7 +515,10 @@ export function buildRipples(scene) {
 // rail cylinders stay byte-identical; the strip only exists where this run has
 // ground it (alpha 0 = invisible steel).
 const POLISH_ARC = [-32, -16, 0, 16, 32].map((d) => (d * Math.PI) / 180)   // cross-section angles from the top
-const POLISH_RGB = [0.92, 0.95, 1.0]   // the metal's albedo: a bright cool white that tints the sky the mirror reflects
+// #3941 slice 201 — THE CONSTANT MIRROR TINT IS GONE: slice 200's POLISH_RGB
+// moved into polish.js and became the gradient's MIRROR endpoint. The strip's
+// vertex RGB is now graded per-ring by polishTint, from each ring's own
+// composite alpha — the shine is earned at every depth, not switched on.
 
 export function buildPolishLayers(scene) {
     const layers = RAILS.map((r, ri) => {
@@ -450,6 +531,10 @@ export function buildPolishLayers(scene) {
         const idx = []
         let p3 = 0
         const rad = RAIL_R + POLISH_LIFT
+        // #3941 slice 201 — build-time color is the ground-steel end of the
+        // gradient (alpha 0): a strip nobody has ground reads as unridden
+        // steel even before the first refresh blits its alphas.
+        const tint0 = polishTint(0)
         for (let k = 0; k < R; k++) {
             const t = k / (R - 1)
             const cx = r.ax + ax * t, cy = r.ay + ay * t, cz = r.az + az * t
@@ -463,7 +548,7 @@ export function buildPolishLayers(scene) {
                 pos[p3 + 1] = cy + rad * rd[1]
                 pos[p3 + 2] = cz + rad * rd[2]
                 nor[p3] = rd[0]; nor[p3 + 1] = rd[1]; nor[p3 + 2] = rd[2]
-                col[p3] = POLISH_RGB[0]; col[p3 + 1] = POLISH_RGB[1]; col[p3 + 2] = POLISH_RGB[2]
+                col[p3] = tint0[0]; col[p3 + 1] = tint0[1]; col[p3 + 2] = tint0[2]
                 p3 += 3
             }
         }
@@ -496,6 +581,9 @@ export function buildPolishLayers(scene) {
         // ghost, capped at POLISH_SAT (single-sourced), so a wiped rail shows
         // the old line fading UNDER the new one — and the steel can never
         // polish THROUGH, even while the ghost is still up.
+        // #3941 slice 201 — and the tint: each ring's RGB is graded by its own
+        // composite v through polishTint, so the mirror's brightness climbs
+        // with the earned depth instead of starting at full shine.
         refresh(p) {
             for (const { geo, ri } of layers) {
                 const c = geo.attributes.color.array
@@ -503,7 +591,12 @@ export function buildPolishLayers(scene) {
                 const g = p.ghost[ri]
                 for (let k = 0; k < a.length; k++) {
                     const v = Math.min(POLISH_SAT, a[k] + g[k])
-                    for (let b = 0; b < POLISH_ARC.length; b++) c[(k * POLISH_ARC.length + b) * 4 + 3] = v
+                    const t = polishTint(v)
+                    for (let b = 0; b < POLISH_ARC.length; b++) {
+                        const p4 = (k * POLISH_ARC.length + b) * 4
+                        c[p4] = t[0]; c[p4 + 1] = t[1]; c[p4 + 2] = t[2]
+                        c[p4 + 3] = v
+                    }
                 }
                 geo.attributes.color.needsUpdate = true
             }
@@ -613,8 +706,13 @@ export function buildPark(scene) {
     }
     scene.add(mesh)
 
-    // rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.32, metalness: 0.85 })
+    // rails — #3941 slice 201 — WEATHERED STEEL, not bright steel: the polish
+    // strip is a mirror (metalness 0.95, roughness 0.12) over the rail, and a
+    // mirror over bright metal reads the SAME under sky IBL — the earned shine
+    // was invisible (measured: the strip's whole pixel contribution was 0.44/255
+    // at the chase seat). A darker, rougher, oxidized rail gives the mirror
+    // something to read against: the ridden line is the bright one.
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x6e767f, roughness: 0.5, metalness: 0.6 })
     const capMat = new THREE.MeshStandardMaterial({ color: 0xf2b13c, roughness: 0.5, metalness: 0.4 })
     for (const r of RAILS) {
         const a = new THREE.Vector3(r.ax, r.ay, r.az), b = new THREE.Vector3(r.bx, r.by, r.bz)

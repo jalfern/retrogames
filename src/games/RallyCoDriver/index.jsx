@@ -893,14 +893,18 @@ export default function RallyCoDriver() {
             // the world and never shimmers. Two worn tyre lanes run darker down
             // the asphalt, a faint white edge line binds asphalt to gravel, and
             // each shoulder carries lighter gravel speckle.
-            for (let i = 0; i < visIdx - 1; i += 2) {
+            // stride 1: every sample gets its own segment, so the tyre lanes and
+            // the edge seam are continuous ribbons — a stride-2 loop stroked
+            // 1-sample segments and left a gap every other sample, which read
+            // as dashes, not as worn lanes (#6228 critique 1)
+            for (let i = 0; i < visIdx - 1; i += 1) {
                 const a = fogAlpha(pts[i].d, vis)
                 if (a <= 0.06) continue
                 const s = car.s + pts[i].d
                 const q = pts[i + 1]
                 // worn tyre lanes: darker strokes at 35% and 65% of the width
                 ctx.lineWidth = 2
-                ctx.strokeStyle = 'rgba(10,12,16,0.35)'
+                ctx.strokeStyle = 'rgba(10,12,16,0.45)'
                 for (const t of [0.35, 0.65]) {
                     const [x1, y1] = worldToScreen(ctx, cam.x, cam.y,
                         pts[i].cxL + (pts[i].cxR - pts[i].cxL) * t, pts[i].cyL + (pts[i].cyR - pts[i].cyL) * t)
@@ -931,7 +935,7 @@ export default function RallyCoDriver() {
                         const dx = pts[i].cxR - pts[i].cxL, dy = pts[i].cyR - pts[i].cyL
                         wx = pts[i].cxL + dx * t + (q.cxL - pts[i].cxL) * h2
                         wy = pts[i].cyL + dy * t + (q.cyL - pts[i].cyL) * h2
-                        col = k === 0 ? 'rgba(210,220,235,0.10)' : 'rgba(0,0,0,0.30)'
+                        col = k === 0 ? 'rgba(210,220,235,0.16)' : 'rgba(0,0,0,0.40)'
                     } else {
                         const side = k === 2 ? 0 : 1
                         const t = 0.15 + 0.7 * h
@@ -941,7 +945,7 @@ export default function RallyCoDriver() {
                         const by = side ? pts[i].ry : pts[i].ly
                         wx = ax + (bx - ax) * t
                         wy = ay + (by - ay) * t
-                        col = 'rgba(126,110,84,0.40)'
+                        col = 'rgba(126,110,84,0.50)'
                     }
                     const [sx, sy] = worldToScreen(ctx, cam.x, cam.y, wx, wy)
                     ctx.globalAlpha = a

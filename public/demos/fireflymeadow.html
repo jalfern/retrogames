@@ -73,6 +73,23 @@
   const lerpColor = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
   const css = (c, a = 1) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 
+  // translucent elliptical brush bank — the watercolour building block
+  const brushWash = (cx, cy, rx, ry, color, alpha) => {
+    const R = Math.max(rx, ry);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+    g.addColorStop(0, css(color, alpha));
+    g.addColorStop(1, css(color, 0));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(rx / R, ry / R);
+    ctx.translate(-cx, -cy);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
   // --- Sky palette across dusk ---
   const SKY = [
     { top: [46, 34, 92],   mid: [120, 62, 108], horizon: [240, 130, 66] },
@@ -152,6 +169,25 @@
     // wildflowers in mid layer
     for (let i = 0; i < 46; i++) {
       flowers.push({ x: rng(), base: 0.46 + rng() * 0.30, h: 0.05 + rng() * 0.07, phase: rng() * Math.PI * 2, size: 4.5 + rng() * 4 });
+    }
+  })();
+
+  // --- Ground washes: painterly banks of warm/cool shade so the meadow
+  // body reads as painted ground, not one smooth gradient ---
+  const groundWashes = [];
+  (function buildGround() {
+    const rng = mulberry(9136);
+    for (let i = 0; i < 18; i++) {
+      const depth = rng();
+      groundWashes.push({
+        x: rng() * 1.2 - 0.1,
+        y: 0.44 + depth * 0.60,
+        rx: 0.10 + rng() * 0.22,
+        ry: 0.045 + rng() * 0.095,
+        warm: rng() < 0.5,
+        alpha: 0.05 + rng() * 0.06,
+        drift: rng() * Math.PI * 2
+      });
     }
   })();
 
@@ -506,6 +542,17 @@
       ctx.fillRect(0, hy, W, H - hy);
     }
 
+    // painterly ground: slow-drifting wash banks break the flat ramp into
+    // warm midground shade and cool foreground shade
+    for (const w of groundWashes) {
+      const cx = (w.x + Math.sin(t * 0.05 + w.drift) * 0.004) * W;
+      const cy = w.y * H;
+      const col = w.warm
+        ? lerpColor([126, 76, 58], [56, 36, 42], dusk)
+        : lerpColor([40, 42, 76], [26, 34, 66], dusk);
+      brushWash(cx, cy, w.rx * W, w.ry * H, col, w.alpha * (1 - dusk * 0.45));
+    }
+
     // grass blades — three depth rows
     for (const b of grass) {
       const sway = Math.sin(t * 1.1 + b.phase + b.x * 3.0) * (0.014 + b.layer * 0.008);
@@ -528,6 +575,14 @@
         ctx.quadraticCurveTo(midX + w * 0.5, midY, x + w, baseY);
         ctx.closePath();
         ctx.fill();
+        // rim-lit spine on the sun-facing edge — the ground shares the
+        // tree line's light direction instead of going flat
+        ctx.strokeStyle = css(lerpColor([216, 150, 108], [132, 146, 192], dusk), 0.16 + 0.12 * (1 - dusk));
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(x - w * 0.55, baseY);
+        ctx.quadraticCurveTo(midX - w * 0.4, midY, tipX - 0.7, tipY);
+        ctx.stroke();
       } else {
         ctx.strokeStyle = ctx.fillStyle;
         ctx.lineWidth = b.layer === 1 ? 1.7 : 1.2;
@@ -535,6 +590,15 @@
         ctx.moveTo(x, baseY);
         ctx.quadraticCurveTo(x + (tipX - x) * 0.3, baseY - h * 0.6, tipX, tipY);
         ctx.stroke();
+        if (b.layer === 1) {
+          // faint warm spine so mid blades catch the horizon light too
+          ctx.strokeStyle = css(lerpColor([180, 128, 96], [110, 122, 164], dusk), 0.10);
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(x - 0.6, baseY);
+          ctx.quadraticCurveTo(x + (tipX - x) * 0.3 - 0.6, baseY - h * 0.6, tipX - 0.5, tipY);
+          ctx.stroke();
+        }
       }
     }
 
@@ -569,6 +633,19 @@
       ctx.arc(tipX - budR * 0.33, tipY - budR * 0.33, budR * 0.32, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // meadow-only grain: a second brush-texture pass clipped to the ground
+    // so the body reads as paper with tooth, not a smooth ramp
+    if (brushTex) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, hy + H * 0.02, W, H);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.20;
+      ctx.drawImage(brushTex, 0, 0, W, H);
+      ctx.restore();
+    }
   }
 
   const taps = []; // tap pulses: {x,y,time}
@@ -588,21 +665,6 @@
 
     // watercolour washes — large translucent brush banks
     const hy0 = horizonY();
-    const brushWash = (cx, cy, rx, ry, color, alpha) => {
-      const R = Math.max(rx, ry);
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-      g.addColorStop(0, css(color, alpha));
-      g.addColorStop(1, css(color, 0));
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(rx / R, ry / R);
-      ctx.translate(-cx, -cy);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    };
     brushWash(W * 0.46, H * 0.15, W * 0.86, H * 0.13, lerpColor([176, 108, 148], [58, 50, 104], dusk), 0.085 + 0.03 * (1 - dusk));
     brushWash(W * 0.52, hy0 - H * 0.02, W * 0.92, H * 0.075, lerpColor([255, 168, 96], [94, 44, 66], dusk), 0.16 * (1 - dusk * 0.72));
     brushWash(W * 0.5, H * 0.74, W * 0.9, H * 0.19, lerpColor([44, 36, 66], [40, 56, 96], dusk), 0.10 + 0.05 * dusk);

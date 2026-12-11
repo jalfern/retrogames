@@ -152,6 +152,27 @@ if (MUT) {
         chipNosat: { file: 'src/games/TidalRush/index.jsx', from: "top: 'calc(4rem + var(--sat, 0px))'", to: "top: '4rem'", note: 'room chip stays put at a notch — lands on the descending bay label' },
         pillOnPause: { file: 'src/components/LinkPads.jsx', from: "top: 'calc(2.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))'", to: "top: 'calc(0.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))'", note: 'PADS pill back on PAUSE anchor — measured 52x25px overlap, both top-right' },
         widePill: { file: 'src/components/LinkPads.jsx', from: 'narrow && !expanded', to: 'narrow && expanded', note: 'phone-width collapse dead — the 418px card covers both HUD columns again' },
+        // #6168 BAY SERIES — the season law must stay the WR64 table.
+        seriespts: { file: 'src/games/TidalRush/series.js', from: 'export const GP_POINTS = [7, 4, 2]', to: 'export const GP_POINTS = [10, 6, 4]', note: 'WR64 7/4/2 table swapped for a fantasy 10-6-4' },
+        // the season stops alternating bays — every race rides the picked one.
+        seriesbay: { file: 'src/games/TidalRush/series.js', from: 'return Array.from({ length: GP_RACES }, (_, i) => (i % 2 === 0 ? startBay : other))', to: 'return Array.from({ length: GP_RACES }, (_, i) => (i % 2 === 0 ? startBay : startBay))', note: 'bay alternation dead — the season never changes weather' },
+        // the finish sheet pays seat-descending on ties — the swift-course law
+        // inverts and the sheet lies about who crossed first.
+        seriesorder: { file: 'src/games/TidalRush/series.js', from: 'if (a.finished) return (a.finishT - b.finishT) || (a.id - b.id)', to: 'if (a.finished) return (a.finishT - b.finishT) || (b.id - a.id)', note: 'settle tie-break inverted — slowest seat first on equal times' },
+        // the carried table sorts points ascending — the champion comes last.
+        seriestable: { file: 'src/games/TidalRush/series.js', from: 'if (b.pts !== a.pts) return b.pts - a.pts', to: 'if (b.pts !== a.pts) return a.pts - b.pts', note: 'standings inverted — the leader sits at the bottom' },
+        // #6168 slice 2: THE CUT strikes the LEADER again — the bottom hull
+        // survives and the championship inverts.
+        cutlaw: { file: 'src/games/TidalRush/series.js', from: 'return table.length > 1 ? table[table.length - 1].id : null', to: 'return table.length > 1 ? table[0].id : null', note: 'THE CUT strikes the leader — qualification inverted' },
+        // #6168 slice 2: the cut hull lines up again — the back half is full
+        // field and THE CUT is a paint-only gesture.
+        cutout: { file: 'src/games/TidalRush/sim.js', from: 'if (out.includes(i + 1)) continue', to: 'if (false && out.includes(i + 1)) continue', note: 'THE CUT ignored at the grid — the struck hull races again' },
+        // #6249: the cut sheet goes text-only again — the stinger never fires.
+        cutmute: { file: 'src/games/TidalRush/index.jsx', from: 'if (eliminated) sfx.cutHero(); else sfx.cut()', to: '', note: 'THE CUT fires in silence — no stinger at the strike' },
+        // #6249: the struck row stops reading as struck — no strike-through.
+        cutplain: { file: 'src/games/TidalRush/index.jsx', from: "'line-through opacity-60'", to: "''", note: 'the struck hull row loses its strike-through' },
+        // the shell stops watching the field — a settled season never pays.
+        settlegate: { file: 'src/games/TidalRush/index.jsx', from: 'if (playing) { drainEvents(); checkSeriesSettle() }', to: 'if (playing) { drainEvents() }', note: 'simTick settle call removed — the season hangs on the hero’s line' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -164,6 +185,7 @@ if (MUT) {
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose } = await import('../src/games/TidalRush/sim.js')
+const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
     const events = []
@@ -1915,6 +1937,183 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             !!lbY && parseFloat(lbY[1]) >= 0.15,
             lbY ? `rise=${lbY[1]}` : 'no pop term on lowerBody.position.y')
     }
+}
+
+// #6168 BAY SERIES — the WR64-faithful championship law. series.js is pure,
+// so the season can be pinned end to end: the real table, the seeded schedule,
+// the settle order, the carry, the tie-break chain — and then the shell's
+// wiring, so the season can't be silently unwound from the race screen.
+{
+    // the law itself: WR64 pays 7/4/2 (4th = 1 lives in the comment; our field
+    // is three hulls), four races, and the safety valve is world seconds.
+    ok('#6168 the WR64 table (7/4/2), 4 races and the 90 s settle cap are the law',
+        GP_RACES === 4 && JSON.stringify(GP_POINTS) === '[7,4,2]' && SETTLE_CAP_S === 90,
+        `points=${JSON.stringify(GP_POINTS)} races=${GP_RACES} cap=${SETTLE_CAP_S}`)
+
+    // the schedule: same base → same season, everywhere; bays alternate from
+    // the picked bay; every race rides a distinct course seed.
+    let schedOk = true
+    let schedNote = ''
+    for (const base of [0, 1, 7, 777, 4294967295]) {
+        const seeds = seriesSeeds(base)
+        if (new Set(seeds).size !== 4 || seeds.some((s) => s === 0 || !Number.isInteger(s))) { schedOk = false; schedNote = `base ${base}: seeds not 4 distinct uint32` ; break }
+        if (JSON.stringify(seeds) !== JSON.stringify(seriesSeeds(base))) { schedOk = false; schedNote = `base ${base}: not deterministic`; break }
+        for (const start of ['sunny', 'storm']) {
+            const sr = createSeries(base, start)
+            const wantBays = [start, start === 'sunny' ? 'storm' : 'sunny', start, start === 'sunny' ? 'storm' : 'sunny']
+            if (sr.schedule.map((r) => r.bay).join() !== wantBays.join()) { schedOk = false; schedNote = `base ${base} start ${start}: bays ${sr.schedule.map((r) => r.bay)}`; break }
+            if (sr.schedule.map((r) => r.seed).join() !== seeds.join()) { schedOk = false; schedNote = `base ${base} start ${start}: schedule seeds drift`; break }
+        }
+    }
+    if (seriesBays('sunny').join() !== 'sunny,storm,sunny,storm' || seriesBays('storm').join() !== 'storm,sunny,storm,sunny') { schedOk = false; schedNote = 'seriesBays does not alternate from the picked bay' }
+    ok('#6168 the season schedule is deterministic, seeded and bay-alternating', schedOk, schedNote)
+
+    // the settle order: finished hulls swift-course-first (ties by seat), the
+    // never-crossed follow by progress rank — the room-podium law extended.
+    const settled = settleOrder([
+        { id: 2, finished: true, finishT: 100, rank: 2 },
+        { id: 0, finished: true, finishT: 100, rank: 1 },
+        { id: 1, finished: true, finishT: 95, rank: 3 },
+        { id: 5, finished: false, finishT: 0, rank: 2 },
+        { id: 3, finished: false, finishT: 0, rank: 1 },
+    ])
+    ok('#6168 settle order: swift first (seat tie-break), unfinished by rank last',
+        settled.join() === '1,0,2,3,5', settled.join())
+
+    // the carry: two races through the law, exact points, wins and best times.
+    const sr2 = createSeries(31337, 'sunny')
+    const mkRows = (order, times) => order.map((id, i) => ({ id, name: ['KAI', 'MAKO', 'TUNDRA'][id], finishT: times[i], score: 5000 - i * 100, finished: true }))
+    awardRace(mkRows([0, 1, 2], [90, 95, 99]), sr2.standings)
+    sr2.results.push({ race: 0 }); sr2.race = 1
+    awardRace(mkRows([1, 0, 2], [91, 94, 98]), sr2.standings)
+    sr2.results.push({ race: 1 })
+    const t2 = standingsTable(sr2.standings, ['KAI', 'MAKO', 'TUNDRA'])
+    ok('#6168 points carry exactly (7/4/2 per race) with wins and best times',
+        t2.map((r) => `${r.name}:${r.pts}/${r.wins}/${r.best}`).join() === 'KAI:11/1/90,MAKO:11/1/91,TUNDRA:4/0/98',
+        t2.map((r) => `${r.name}:${r.pts}/${r.wins}/${r.best}`).join())
+
+    // the tie-break chain, crafted: pts down → wins down → best time up →
+    // seat up; a hull that never finished loses the time tie to any that did.
+    const tie = standingsTable({ 0: { pts: 10, wins: 1, best: 100 }, 1: { pts: 10, wins: 2, best: 90 }, 2: { pts: 10, wins: 0, best: 95 } }, ['A', 'B', 'C'])
+    const tie2 = standingsTable({ 0: { pts: 10, wins: 0, best: Infinity }, 1: { pts: 10, wins: 0, best: 99 } }, ['A', 'B'])
+    const tie3 = standingsTable({ 2: { pts: 9, wins: 0, best: 90 }, 1: { pts: 9, wins: 0, best: 90 } }, ['A', 'B', 'C'])
+    ok('#6168 standings tie-breaks: wins, then best time, then seat; DNF loses time',
+        tie.map((r) => r.id).join() === '1,0,2' && tie2.map((r) => r.id).join() === '1,0' && tie3.map((r) => r.id).join() === '1,2',
+        `${tie.map((r) => r.id)} ${tie2.map((r) => r.id)} ${tie3.map((r) => r.id)}`)
+
+    // a full scripted season: KAI takes races 1-2, MAKO 3-4 — level on points
+    // AND wins, so the best-time tie decides the crown; points sum to 4×13.
+    const sr4 = createSeries(777, 'sunny')
+    const season = [[[0, 1, 2], [90, 95, 99]], [[0, 1, 2], [91, 96, 100]], [[1, 0, 2], [92, 97, 101]], [[1, 0, 2], [93, 98, 102]]]
+    for (const [order, times] of season) {
+        awardRace(mkRows(order, times), sr4.standings)
+        sr4.results.push({ race: sr4.race }); sr4.race += 1
+    }
+    const t4 = standingsTable(sr4.standings, ['KAI', 'MAKO', 'TUNDRA'])
+    ok('#6168 a scripted 4-race season crowns the best-time champion and conserves points',
+        seriesDone(sr4) && champion(t4).name === 'KAI' && champion(t4).pts === 22 && t4.reduce((a, r) => a + r.pts, 0) === 52,
+        `done=${seriesDone(sr4)} champ=${champion(t4) && champion(t4).name}/${champion(t4) && champion(t4).pts} total=${t4.reduce((a, r) => a + r.pts, 0)}`)
+
+    // the shell wiring: the settle check rides all three step sites, the key
+    // paths route through seriesAdvance, and the hero's finish anchors the cap.
+    const jsxS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    const settleCalls = (jsxS.match(/checkSeriesSettle\(\)/g) || []).length
+    ok('#6168 the settle check is wired at all three step sites (simTick, autoDrive, contract tick)',
+        settleCalls >= 3, `checkSeriesSettle() call sites: ${settleCalls}`)
+    ok('#6168 both key paths route the series sheet through seriesAdvance',
+        jsxS.includes('if (seriesAdvance()) return') && jsxS.includes('if (seriesAdvance(e.code)) return'),
+        'startRaceRef / onKeyDown gating missing')
+    ok('#6168 the hero finish anchors the settle cap and keeps the field racing',
+        jsxS.includes('heroFinishTRef.current = gs.t') && jsxS.includes('THE FIELD RACES ON'),
+        'finish handler does not anchor the season wait')
+}
+
+// #6168 slice 2 — THE CUT: the WR64 qualification law. At the season
+// midpoint the bottom hull on the carried table is struck from the
+// championship; a hero cut ends the season, a CPU cut shrinks the field
+// for the back half. Pure law first, then the grid, then the shell wiring.
+{
+    ok('#6168 THE CUT is the midpoint law, carried on the series state',
+        CUT_RACE === 2 && createSeries(9, 'sunny').out.length === 0 && createSeries(9, 'sunny').eliminated === false,
+        `CUT_RACE=${CUT_RACE}`)
+
+    // the cut timing, pure: null before the midpoint, the table's bottom at
+    // it, null after — and never twice. Races 1-2 pay KAI 14, MAKO 6/best 95,
+    // TUNDRA 6/best 96 → the best-time tie puts TUNDRA (seat 2) at the bottom.
+    const cutSr = createSeries(1234, 'sunny')
+    const cutBefore = theCut(cutSr) === null
+    awardRace([{ id: 0, finishT: 90 }, { id: 1, finishT: 95 }, { id: 2, finishT: 99 }], cutSr.standings)
+    cutSr.results.push({ race: 0 })
+    const cutAfterOne = theCut(cutSr) === null
+    awardRace([{ id: 0, finishT: 91 }, { id: 2, finishT: 96 }, { id: 1, finishT: 98 }], cutSr.standings)
+    cutSr.results.push({ race: 1 })
+    const cutId = theCut(cutSr)
+    cutSr.out = [cutId]
+    const cutTwice = theCut(cutSr) === null
+    cutSr.results.push({ race: 2 })
+    ok('#6168 THE CUT fires once, at the midpoint, on the table bottom',
+        cutBefore && cutAfterOne && cutId === 2 && cutTwice && theCut(cutSr) === null,
+        `before=${cutBefore}/${cutAfterOne} cut=${cutId} once=${cutTwice} after3=${theCut(cutSr)}`)
+
+    // a hero at the bottom is the cut — seat 0, the ELIMINATED path, pinned pure.
+    const heroSr = createSeries(555, 'storm')
+    awardRace([{ id: 2, finishT: 90 }, { id: 1, finishT: 95 }, { id: 0, finishT: 99 }], heroSr.standings)
+    heroSr.results.push({ race: 0 })
+    awardRace([{ id: 1, finishT: 91 }, { id: 2, finishT: 96 }, { id: 0, finishT: 98 }], heroSr.standings)
+    heroSr.results.push({ race: 1 })
+    ok('#6168 a hero at the bottom is the cut — the season ends (ELIMINATED law)',
+        theCut(heroSr) === 0, `cut=${theCut(heroSr)}`)
+
+    // the grid: the struck seat never lines up; survivors keep their FIXED
+    // spawn slot; the default roster is the full field, byte-for-byte.
+    const full = makeGame(77, 'sunny')
+    const cutField = makeGame(77, 'sunny', [1])
+    const defaultField = makeGame(77, 'sunny', [])
+    const fullBy = Object.fromEntries(full.crafts.map((c) => [c.id, c]))
+    ok('#6168 THE CUT shrinks the grid but never moves a survivor',
+        cutField.crafts.length === 2 && cutField.crafts.map((c) => c.id).join() === '0,2'
+            && cutField.crafts.every((c) => c.arc === fullBy[c.id].arc && c.x === fullBy[c.id].x && c.z === fullBy[c.id].z)
+            && defaultField.crafts.length === 3 && defaultField.crafts.map((c) => c.id).join() === '0,1,2',
+        `ids=${cutField.crafts.map((c) => c.id)}/${defaultField.crafts.map((c) => c.id)}`)
+
+    // the cut season conserves 13 + 13 + 11 + 11 = 48: the back half pays the
+    // two-hull truncation of the WR64 table, and the struck hull keeps its carry.
+    const cs = createSeries(31337, 'sunny')
+    awardRace([{ id: 0, finishT: 90 }, { id: 1, finishT: 95 }, { id: 2, finishT: 99 }], cs.standings)
+    cs.results.push({ race: 0 })
+    awardRace([{ id: 0, finishT: 91 }, { id: 1, finishT: 96 }, { id: 2, finishT: 98 }], cs.standings)
+    cs.results.push({ race: 1 })
+    const struck = theCut(cs) // KAI 14, MAKO 8, TUNDRA 4 → TUNDRA is out
+    cs.out = [struck]
+    for (const race of [2, 3]) {
+        const rows = [0, 1, 2].filter((id) => id !== struck).map((id, i) => ({ id, finishT: 90 + race + i }))
+        awardRace(rows, cs.standings)
+        cs.results.push({ race })
+    }
+    const csTable = standingsTable(cs.standings, ['KAI', 'MAKO', 'TUNDRA'])
+    ok('#6168 the cut season conserves 13 + 13 + 11 + 11 = 48, the struck hull keeps its carry',
+        struck === 2 && cs.results.length === 4 && csTable.reduce((a, r) => a + r.pts, 0) === 48
+            && csTable.find((r) => r.id === struck).pts === 4,
+        `struck=${struck} total=${csTable.reduce((a, r) => a + r.pts, 0)}`)
+
+    // the shell wiring: the settle applies the cut, the back half rides sr.out
+    // into the grid, and the eliminated hero gets the retry voice.
+    const jsxS2 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
+    ok('#6168 the shell applies THE CUT at the settle and rides it into the grid',
+        jsxS2.includes('theCut(sr)') && jsxS2.includes('startRaceWith(next.seed, next.bay, false, null, sr.out)')
+            && jsxS2.includes('makeGame(seed >>> 0, bayName, outArg)') && jsxS2.includes('sr.eliminated')
+            && jsxS2.includes('ELIMINATED — QUALIFY OR IT'),
+        'cut wiring missing in index.jsx')
+
+    // #6249: the cut drama — the stinger fires at the strike, the struck row
+    // is struck through and flashes, and the hero's ELIMINATED heading lands
+    // on a beat (after the toll), not with the sheet.
+    ok('#6249 THE CUT gets its drama: stinger at the strike, struck row, hero beat',
+        jsxS2.includes('if (eliminated) sfx.cutHero(); else sfx.cut()')
+            && jsxS2.includes('cut: () =>') && jsxS2.includes('cutHero: () =>')
+            && jsxS2.includes('line-through') && jsxS2.includes('cut-flash')
+            && jsxS2.includes('cut-drop 0.5s ease-out 1.15s both'),
+        'cut drama missing in index.jsx')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

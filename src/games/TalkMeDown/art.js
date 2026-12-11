@@ -366,7 +366,14 @@ export function drawSeqDots(g, r, pressed) {
 
 export function moduleFrame(g, r, m, selected, cursorFlash, tick) {
     g.fillStyle = '#26292e'; g.fillRect(r.x, r.y, r.w, r.h)
-    g.fillStyle = '#181a1e'; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
+    // #6260: the bay is a machined recess, not a void — vertical shade ramp in
+    // the steel family (dark under the top lip, lifting toward the floor) so
+    // the module has material before any grain lands.
+    const bay = g.createLinearGradient(0, r.y + 2, 0, r.y + r.h - 2)
+    bay.addColorStop(0, '#101318')
+    bay.addColorStop(0.55, '#171a21')
+    bay.addColorStop(1, '#1d212a')
+    g.fillStyle = bay; g.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4)
     // #5535: recessed bay — shadow inside the top/left lip, light inside the
     // bottom/right, so the module sits INTO the panel instead of pasted on it.
     g.fillStyle = 'rgba(0,0,0,0.45)'
@@ -375,11 +382,15 @@ export function moduleFrame(g, r, m, selected, cursorFlash, tick) {
     g.fillRect(r.x + 2, r.y + r.h - 4, r.w - 4, 2); g.fillRect(r.x + r.w - 4, r.y + 2, 2, r.h - 4)
     // #1373: brushed-aluminium grain — horizontal streaks seeded from the
     // stamp so the texture is welded to the module, not a per-frame shimmer.
-    // #5535: alphas raised to play-scale visibility — 0.030 read as void.
+    // #6260: denser, with seeded per-streak alpha so streaks vary like real
+    // brushing instead of a uniform screen-door of hairlines.
     const seed = m.stamp.charCodeAt(0) * 31 + m.stamp.charCodeAt(1)
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 24; i++) {
         const gy = r.y + 5 + ((seed * (i + 3) * 17) % Math.max(1, r.h - 10))
-        g.fillStyle = i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(255,255,255,0.032)'
+        const a = 0.04 + ((seed * (i + 7) * 13) % 9) * 0.007
+        g.fillStyle = i % 2
+            ? `rgba(255,255,255,${a.toFixed(3)})`
+            : `rgba(158,178,205,${(a * 0.8).toFixed(3)})`
         g.fillRect(r.x + 4, gy, r.w - 8, 1)
     }
     // corner screws, bottom edge (top corners carry the label + lamp)

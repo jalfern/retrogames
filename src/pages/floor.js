@@ -137,19 +137,22 @@ export const runwayBadge = (runway, now = Date.now()) => {
 export const slotsLine = (slots) => {
     if (!slots || typeof slots !== 'object') return null
     const cell = (name, s) => `${name}:${s && s.pid ? `up ${String(s.up || '').trim()}` : 'idle'}`
+    const m5 = 'c' in slots || 'd' in slots
     const parts = [
         cell('builder-a', slots.a),
         cell('builder-b', slots.b),
+        // M5 builder slots (#6156): only when telemetry reports them
+        ...(m5 ? [cell('builder-c·m5', slots.c), cell('builder-d·m5', slots.d)] : []),
         cell('qa·studio', slots.qaStudio),
         cell('qa·mini', slots.qaMini),
         cell('qa·mini·2', slots.qaMini2),
         cell('qa·gpu·3090', slots.qaGpu3090),
     ]
-    const busy = [slots.a, slots.b].filter((s) => s && s.pid).length
+    const busy = [slots.a, slots.b, slots.c, slots.d].filter((s) => s && s.pid).length
     let fleet = null
     if (slots.trial && slots.trial.since && !slots.trial.reported) fleet = 'trial'
     else if (typeof slots.verdict === 'string' && slots.verdict) fleet = slots.verdict.split(' ')[0]
-    return { text: parts.join(' · ') + (fleet ? ` · fleet:${fleet}` : ''), busy, total: 2, fleet }
+    return { text: parts.join(' · ') + (fleet ? ` · fleet:${fleet}` : ''), busy, total: m5 ? 4 : 2, fleet }
 }
 
 // throughputLine (#1377) — the live tokens/hr picture on the SLOTS row:

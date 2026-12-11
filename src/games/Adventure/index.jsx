@@ -488,6 +488,12 @@ const AdventureGame = () => {
             const frame = sim.breathe
             const bx = frame ? player.x - 1 : player.x
             const bw = frame ? player.w + 2 : player.w
+            // The paddle is pure yellow (#ffff00) but the Gold Castle floor is
+            // gold (#c8a000) — same hue family, so the dot vanished there.
+            // A 1px dark edge restores value contrast on every room (drawn
+            // only; the hitbox never moves).
+            ctx.fillStyle = '#6b5200'
+            ctx.fillRect(bx - 1, player.y - 1, bw + 2, player.h + 2)
             ctx.fillStyle = COLORS.yellow
             ctx.fillRect(bx, player.y, bw, player.h)
             if (frame) {

@@ -113,6 +113,11 @@ export const SCOPES = {
   // SKYWARD (#3105): pure-seeded flight school; the rules gate is Node-only (the
   // three.js shell has its own browser lane-run, skywardplay).
   skyward: { dirs: ['src/games/Skyward'], lint: [], checks: ['skywardcheck', ['skywardcheck', true]], smoke: [] },
+  // HEXWARDENS (#6167): pure-seeded turn-based hex tactics; the rules gate is
+  // Node-only (the sim is pure, no DOM). No mutant leg: FORGE.md step 5 — no
+  // mutant suite for a new game; the 57 pins are the gate (can-fail proven by
+  // hand-mutation, README "Checks").
+  hex: { dirs: ['src/games/Hexwardens'], lint: [], checks: ['hexwardenscheck'], smoke: [] },
   // MARBLE RUSH (#3107): pure-seeded sky-shelf marble roller; the rules gate is
   // Node-only (the three.js shell gets its browser drive on the lane:
   // `npm run rollercheck -- --browser`, harness §8).
@@ -150,6 +155,9 @@ export const MANUAL_CHECKS = [
   "scripts/audcheck.mjs",
   "scripts/auroracheck.mjs",
   "scripts/autopilotcheck.mjs",
+  // #6173: BALLOON DAWN — browser-driven demo gate (needs the dev server);
+  // advisory from the lane: npm run ballooncheck.
+  "scripts/ballooncheck.mjs",
   "scripts/blackholecheck.mjs",
   "scripts/blobcheck.mjs",
   // #2770: BRITANNIA readiness gate — browser-driven (route-throttles the map
@@ -233,6 +241,9 @@ export const MANUAL_CHECKS = [
   "scripts/horsecheck.mjs",
   "scripts/horsegeminicheck.mjs",
   "scripts/horsegeminihdcheck.mjs",
+  // INK IN WATER (Qwen4, #6174) — browser-driven demo gate (needs the dev
+  // server); advisory from the lane: npm run inkwaterqwen4check.
+  "scripts/inkwaterqwen4check.mjs",
   "scripts/invaderscheck.mjs",
   "scripts/ironringcheck.mjs",
   "scripts/juicecheck.mjs",
@@ -271,6 +282,12 @@ export const MANUAL_CHECKS = [
   // #3648: SNOW GLOBE — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run snowglobecheck.
   "scripts/snowglobecheck.mjs",
+  // #6171: SNOW VIADUCT — browser-driven demo gate (Chrome via CDP over file://,
+  // no dev server); advisory from the lane: npm run snowviaductcheck.
+  "scripts/snowviaductcheck.mjs",
+  // #6175: SNOW VIADUCT (Qwen4 model trial) — browser-driven demo gate (needs
+  // the dev server); advisory from the lane: npm run snowviaductqwen4check.
+  "scripts/snowviaductqwen4check.mjs",
   // #5886: CHRISTMAS PRESENTS — browser-driven demo gate (Chrome via CDP over
   // file://, no dev server); advisory from the lane: npm run xmaspresentscheck.
   "scripts/xmaspresentscheck.mjs",
@@ -314,6 +331,9 @@ export const MANUAL_CHECKS = [
   // #6081: SIMCITY-MIN flood waters — browser-driven pixel gate (needs the
   // dev server); advisory from the lane: npm run simcityfloodcheck.
   "scripts/simcityfloodcheck.mjs",
+  // #6211: SIMCITY-MIN save/restore — the DEV hook's snapshot round-trips the
+  // pure-data city; advisory from the lane: npm run simcitysnapcheck.
+  "scripts/simcitysnapcheck.mjs",
   "scripts/slotcheck.mjs",
   // #3076: STARRY NIGHT — browser-driven demo gate (Chrome via CDP over file://,
   // no dev server); advisory from the lane: npm run starrynightcheck.

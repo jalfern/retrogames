@@ -283,8 +283,17 @@ export function demoFloor(id) {
 // half-turn. Keys 0/1/3 stay undefined (never taught); join-last precedent —
 // the key arrives at the end of the object, and v0/v2/v4/v5 lessons stay
 // byte-identical.
+// #6045 slice 202 — the RUNG loop rides the MANUAL too: the planner gives the
+// v2/v11 arm manual's LOOSE gate (bot.cool === 0 — every landing; README
+// "v11: manual → ollie → manual", the rung loop banks the MANUAL chip), so
+// `manual` joins v11's extra beside `rung`. Slice 133's comment claimed rung's
+// exclusivity — true of rung ALONE — but v11 never skipped the manual: the
+// owe-mask re-opened it all along and pickDemo's filter (base + extra) was the
+// only thing killing it, so the chip never crossed its readable floor inside
+// the drive window (manual's other home, v2, arrives past 340 s of rotation).
+// Array order is cosmetic — pickDemo filters by inclusion, not position.
 export const DEMO_BASE = ['pump', 'ollie', 'grab', 'push']
-export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['rung'] }
+export const LOOP_EXTRA = { 2: ['manual'], 4: ['grind'], 5: ['spot'], 11: ['manual', 'rung'] }
 
 // Card-tally: every beat the demo set can ever reach, in lesson order — speed
 // verbs first (pump the slope, push the flat), then the air, then the rails.

@@ -134,7 +134,7 @@ ok(claimOrder([ST(49, 'jalfern', ['game-queue', 'stalled'])]) === null, 'stalled
 ok(claimOrder([]) === null, 'empty board: nothing to claim')
 
 // --- idle: the flagship polish stage (#841) -----------------------------
-// claimOrder misses -> QA borrow (prose + pgrep, step B) -> flagship stage ->
+// claimOrder misses -> player feedback bug taken directly (#6178) -> flagship stage ->
 // only then STOP. A flagship stage is: first UNOWNED honest-gap of
 // SSX, Emberwood, COMET DRIFT HD, Myst, DOUBLE DRAGON, R-TYPE (#2795 extended
 // the list with Jon's two commissions) — skipping games QA holds building-qa.
@@ -407,13 +407,13 @@ ok(playbook.includes('Never idle the builder') && playbook.includes('#841'),
 for (const g of FLAGSHIPS) ok(playbook.includes(g), `FORGE.md idle clause does not name flagship ${g}`)
 ok(FLAGSHIPS.join('|') === 'SSX|Emberwood|COMET DRIFT HD|Myst|DOUBLE DRAGON|R-TYPE',
     '#2795: flagship order is Jon\'s — the four originals, then "both flagships starting with double dragon"')
-ok(playbook.indexOf('borrow the QA') < playbook.indexOf('Never idle the builder'),
-    'FORGE.md: the QA-borrow step must stay ahead of the flagship stage')
+ok(playbook.includes('take it directly') && playbook.indexOf('take it directly') < playbook.indexOf('Never idle the builder'),
+    'FORGE.md: the direct player-feedback take (#6178) must stay ahead of the flagship stage')
 ok(playbook.includes('building-qa') && playbook.includes('then claim it the normal way') && playbook.includes('File that stage as its own'),
     'FORGE.md idle clause: must skip QA-held games, file the stage as its own issue, then claim normally')
 const map = read('../docs/HARNESS.md')
-ok(map.includes('idle.mjs') && map.includes('SSX/Emberwood/COMET DRIFT HD/Myst') && map.includes('borrow ONE QA'),
-    'docs/HARNESS.md: the architecture map does not describe the idle order (borrow -> flagship -> STOP)')
+ok(map.includes('idle.mjs') && map.includes('SSX/Emberwood/COMET DRIFT HD/Myst') && map.includes('taken directly'),
+    'docs/HARNESS.md: the architecture map does not describe the idle order (player feedback -> flagship -> STOP)')
 
 console.log(`jonqcheck: ${pass} passed, ${fails.length} failed`)
 for (const f of fails) console.log(`  FAIL  ${f}`)

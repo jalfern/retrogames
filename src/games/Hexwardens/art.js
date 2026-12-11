@@ -1,0 +1,567 @@
+// HEXWARDENS — the painter. GBA-era tactics language: flat-shaded hex plates
+// with elevation walls, hard pixel grain, puck units with class glyphs, and
+// juice (sparks, damage popups, hit flash, shake) drained from gs.events.
+// Everything is code-drawn; the terrain layer is cached and only repainted
+// when the fog signature changes.
+import {
+    COLS, ROWS, HEX, LIFT, TILES, key, hexX, hexY, inBounds,
+    visibleTo, reachable, targetsFrom,
+} from './sim.js'
+
+export const VIEW_W = 480
+export const VIEW_H = 344
+
+// map footprint: hexX spans 0..sqrt(3)*HEX*(COLS+0.5); center it, leave
+// headroom for lifted plates (elev 3 = 12px) and wall skirts below.
+const MAP_W = HEX * Math.sqrt(3) * (COLS + 0.5)
+const OX = (VIEW_W - MAP_W) / 2
+const OY = 38
+
+const VOID = '#0b0e1a'
+const FOG = '#05070f'
+const GOLD = '#ffd23e'
+const CRIMSON = '#e5484d'
+// plate tops by elevation level (lowland slate → highland pale stone)
+const ELEV_TOP = ['#39445c', '#485369', '#5a6478', '#6d7688']
+const GROVE_TOP = '#3b5741'
+const RUIN_TOP = '#575060'
+const MARSH_TOP = '#2e4a4e'
+
+// ------------------------------------------------------------ color tools ---
+function shade(hex, d) {
+    const n = parseInt(hex.slice(1), 16)
+    const r = Math.max(0, Math.min(255, ((n >> 16) & 255) + d))
+    const g = Math.max(0, Math.min(255, ((n >> 8) & 255) + d))
+    const b = Math.max(0, Math.min(255, (n & 255) + d))
+    return `rgb(${r},${g},${b})`
+}
+const tileHash = (c, r) => (((c + 1) * 73856093) ^ ((r + 1) * 19349663)) >>> 0
+
+// vertex of a pointy-top hex at angle deg, lifted h px
+function vAt(cx, cy, deg, h = 0) {
+    const a = (Math.PI / 180) * deg
+    return [cx + HEX * Math.cos(a), cy + HEX * Math.sin(a) + h]
+}
+function hexPath(ctx, cx, cy) {
+    ctx.beginPath()
+    for (let i = 0; i < 6; i++) {
+        const [x, y] = vAt(cx, cy, 60 * i - 30)
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+    }
+    ctx.closePath()
+}
+
+// ------------------------------------------------------------- terrain ------
+function topColor(gs, c, r) {
+    const t = gs.tiles[key(c, r)]
+    const base = t.terr === 'grove' ? GROVE_TOP : t.terr === 'ruin' ? RUIN_TOP
+        : t.terr === 'marsh' ? MARSH_TOP : ELEV_TOP[t.elev]
+    return shade(base, (tileHash(c, r) % 9) - 4 + t.elev * 3)
+}
+
+function paintTerrain(ctx, gs) {
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H)
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const k = key(c, r)
+            const t = gs.tiles[k]
+            const seen = gs.observed[0][k] === 1
+            const live = seen && gs.vis[0].has(k)
+            const cx = OX + hexX(c, r)
+            const cy = OY + hexY(r) - t.elev * LIFT
+            const hsh = tileHash(c, r)
+
+            // elevation walls toward the two lower neighbours (odd-r)
+            const nbs = (r & 1) ? [[c, r + 1, 90, 150], [c + 1, r + 1, 30, 90]]
+                : [[c - 1, r + 1, 90, 150], [c, r + 1, 30, 90]]
+            const top = seen ? topColor(gs, c, r) : FOG
+            for (const [nc, nr, a1, a2] of nbs) {
+                const be = inBounds(nc, nr) ? gs.tiles[key(nc, nr)].elev : 0
+                const h = Math.max(0, t.elev - be) * LIFT
+                if (!h) continue
+                const [x1, y1] = vAt(cx, cy, a1)
+                const [x2, y2] = vAt(cx, cy, a2)
+                ctx.beginPath()
+                ctx.moveTo(x1, y1); ctx.lineTo(x2, y2)
+                ctx.lineTo(x2, y2 + h); ctx.lineTo(x1, y1 + h)
+                ctx.closePath()
+                ctx.fillStyle = seen ? shade(top, a1 === 90 ? -26 : -14) : shade(FOG, -2)
+                ctx.fill()
+            }
+
+            // plate top
+            hexPath(ctx, cx, cy)
+            ctx.fillStyle = top
+            ctx.fill()
+            ctx.strokeStyle = 'rgba(5,7,15,0.5)'
+            ctx.lineWidth = 1
+            ctx.stroke()
+
+            if (!seen) {
+                // unobserved: dead black with a whisper of static
+                ctx.fillStyle = 'rgba(255,255,255,0.03)'
+                ctx.fillRect(cx - 4 + (hsh % 8), cy - 3 + ((hsh >> 3) % 6), 1, 1)
+                ctx.fillRect(cx + 2 - ((hsh >> 5) % 7), cy + 4 - ((hsh >> 7) % 5), 1, 1)
+                continue
+            }
+
+            // terrain detail
+            if (t.terr === 'grove') {
+                for (let i = 0; i < 2; i++) {
+                    const tx = cx - 5 + ((hsh >> (i * 4)) % 10)
+                    const ty = cy - 2 + ((hsh >> (i * 4 + 2)) % 6)
+                    ctx.fillStyle = '#22382a'
+                    ctx.beginPath()
+                    ctx.moveTo(tx, ty - 5); ctx.lineTo(tx + 3, ty + 1); ctx.lineTo(tx - 3, ty + 1)
+                    ctx.closePath(); ctx.fill()
+                    ctx.fillStyle = '#1a2418'
+                    ctx.fillRect(tx - 0.5, ty + 1, 1, 2)
+                }
+            } else if (t.terr === 'ruin') {
+                ctx.fillStyle = '#6e6878'
+                ctx.fillRect(cx - 5, cy - 4, 2, 6)
+                ctx.fillStyle = '#57515f'
+                ctx.fillRect(cx + 2, cy - 1, 2, 4)
+                ctx.fillStyle = '#4a4552'
+                ctx.fillRect(cx - 1, cy + 2, 3, 1)
+            } else if (t.terr === 'marsh') {
+                // reeds standing in shallow water
+                ctx.strokeStyle = '#3f6a5e'
+                ctx.lineWidth = 1
+                for (let i = 0; i < 3; i++) {
+                    const rx = cx - 4 + ((hsh >> (i * 3)) % 9)
+                    const ry = cy + ((hsh >> (i * 3 + 1)) % 5) - 2
+                    ctx.beginPath(); ctx.moveTo(rx, ry + 3); ctx.lineTo(rx + 1, ry - 2); ctx.stroke()
+                }
+                ctx.fillStyle = 'rgba(96,168,178,0.28)'
+                ctx.fillRect(cx - 3 + (hsh % 5), cy + 2 - ((hsh >> 4) % 4), 4, 1)
+                ctx.fillRect(cx + 1 - ((hsh >> 6) % 4), cy - 3 + ((hsh >> 2) % 5), 3, 1)
+            }
+
+            // grain: three dark specks + one highlight, hashed per tile
+            ctx.fillStyle = 'rgba(0,0,0,0.16)'
+            for (let i = 0; i < 3; i++) {
+                ctx.fillRect(cx - 6 + ((hsh >> (i * 5)) % 12), cy - 4 + ((hsh >> (i * 5 + 3)) % 9), 1, 1)
+            }
+            ctx.fillStyle = 'rgba(255,255,255,0.06)'
+            ctx.fillRect(cx - 3 + ((hsh >> 11) % 7), cy - 3 + ((hsh >> 13) % 6), 1, 1)
+
+            // remembered-but-not-seen: dim to memory
+            if (!live) {
+                hexPath(ctx, cx, cy)
+                ctx.fillStyle = 'rgba(5,7,15,0.55)'
+                ctx.fill()
+            }
+        }
+    }
+}
+
+// fog signature: repaint the cache only when observation or vision changes
+function terrainSig(gs) {
+    let v = gs.seed * 31 + gs.turn
+    let acc = 0
+    for (let i = 0; i < TILES; i++) {
+        if (gs.observed[0][i]) acc += i + 1
+        if (gs.vis[0].has(i)) acc += (i + 1) * 97
+    }
+    return (v * 1000003 + acc) >>> 0
+}
+
+// unit anim lifetimes (ms): snappy GBA tactics — a hop, a thrust, a wobble
+const ANIM = { move: 240, lunge: 300, hit: 180, counter: 220, ghost: 800, max: 360 }
+
+// ------------------------------------------------------------------ fx ------
+export function makeFx() {
+    const cache = document.createElement('canvas')
+    cache.width = VIEW_W; cache.height = VIEW_H
+    return {
+        cache, tctx: cache.getContext('2d'), cacheSig: -1,
+        parts: [], pops: [], flash: new Map(),
+        anim: new Map(), ghosts: [],
+        shake: 0, shakeUntil: 0, s: (Date.now() >>> 0) || 7,
+    }
+}
+// visual-only rng (never touches the sim's seed stream)
+const vrnd = (fx) => { fx.s = (Math.imul(fx.s, 1664525) + 1013904223) >>> 0; return fx.s / 4294967296 }
+
+function burst(fx, x, y, now, color, n, life = 420) {
+    for (let i = 0; i < n; i++) {
+        const a = vrnd(fx) * Math.PI * 2
+        const sp = 0.02 + vrnd(fx) * 0.05
+        fx.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.03, t0: now, life: life + vrnd(fx) * 160, color, big: n > 10 })
+    }
+}
+
+export function consumeEvents(fx, gs, now) {
+    for (const ev of gs.events) {
+        if (ev.type === 'attack') {
+            const [tc, tr] = ev.at
+            const tx = OX + hexX(tc, tr)
+            const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
+            burst(fx, tx, ty, now, ev.cpu ? CRIMSON : GOLD, ev.killed ? 14 : 8)
+            fx.pops.push({ x: tx, y: ty - 12, text: `-${ev.dmg}`, color: ev.killed ? '#ff8a5c' : '#ffffff', t0: now, life: 650 })
+            fx.anim.set(ev.att, { kind: 'lunge', tc, tr, t0: now })
+            if (ev.killed) {
+                // a fall reads differently from a graze: dark shards + a sinking shade
+                burst(fx, tx, ty, now + 60, '#2a2f3d', 8, 520)
+                const du = gs.units.find((u) => u.id === ev.def)
+                if (du) fx.ghosts.push({ side: du.side, cls: du.cls, c: du.c, r: du.r, t0: now })
+            } else {
+                fx.anim.set(ev.def, { kind: 'hit', t0: now })
+            }
+            if (ev.counter) {
+                const au = gs.units.find((u) => u.id === ev.att)
+                if (au) {
+                    const ax = OX + hexX(au.c, au.r)
+                    const ay = OY + hexY(au.r) - gs.tiles[key(au.c, au.r)].elev * LIFT
+                    fx.pops.push({ x: ax, y: ay - 12, text: `-${ev.counter}`, color: '#9fb4ff', t0: now + 130, life: 550 })
+                    // the counter-thrust lands with the counter popup, not before
+                    fx.anim.set(ev.def, { kind: 'counter', tc: au.c, tr: au.r, t0: now + 130 })
+                }
+            }
+            fx.flash.set(ev.def, { x: tx, y: ty, t0: now })
+            fx.shake = Math.max(fx.shake, ev.killed ? 6 : 2.5)
+            fx.shakeUntil = now + (ev.killed ? 320 : 180)
+        } else if (ev.type === 'move') {
+            const [tc, tr] = ev.to
+            fx.anim.set(ev.id, { kind: 'move', fc: ev.from[0], fr: ev.from[1], tc, tr, t0: now })
+            burst(fx, OX + hexX(tc, tr), OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT + 4, now, '#8b93a5', 4, 240)
+        } else if (ev.type === 'cpuact') {
+            const u = gs.units.find((x) => x.id === ev.id)
+            if (u && u.alive && ev.res && (ev.res.moved || ev.res.perch)) {
+                burst(fx, OX + hexX(u.c, u.r), OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT + 4, now, '#6d7688', 3, 200)
+            }
+        } else if (ev.type === 'heal') {
+            // grove mending: a soft green burst + a +N popup on the mended unit
+            const [tc, tr] = ev.at
+            const tx = OX + hexX(tc, tr)
+            const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
+            burst(fx, tx, ty, now, '#5ad462', 6, 420)
+            fx.pops.push({ x: tx, y: ty - 12, text: `+${ev.amount}`, color: '#5ad462', t0: now, life: 600 })
+        } else if (ev.type === 'end') {
+            fx.shake = 6; fx.shakeUntil = now + 420
+        }
+    }
+    gs.events.length = 0
+}
+
+// ---------------------------------------------------------------- paint -----
+function glyph(ctx, cls, x, y) {
+    ctx.strokeStyle = VOID
+    ctx.fillStyle = VOID
+    ctx.lineWidth = 1.4
+    ctx.lineCap = 'round'
+    switch (cls) {
+        case 'warden': // shield
+            ctx.beginPath()
+            ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y - 3); ctx.lineTo(x + 3, y + 1)
+            ctx.lineTo(x, y + 4); ctx.lineTo(x - 3, y + 1)
+            ctx.closePath(); ctx.fill()
+            break
+        case 'lancer': // spear
+            ctx.beginPath(); ctx.moveTo(x - 3, y + 3); ctx.lineTo(x + 2, y - 2); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x + 1, y - 3); ctx.lineTo(x + 3, y - 1); ctx.closePath(); ctx.fill()
+            break
+        case 'skirmisher': // bow + arrow
+            ctx.beginPath(); ctx.arc(x - 1, y, 4, -Math.PI / 3, Math.PI / 3); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.stroke()
+            break
+        case 'vigil': // eye
+            ctx.beginPath(); ctx.ellipse(x, y, 4, 2.2, 0, 0, Math.PI * 2); ctx.stroke()
+            ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill()
+            break
+        case 'general': // crown
+            ctx.beginPath()
+            ctx.moveTo(x - 4, y + 2); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x - 2, y + 0.5)
+            ctx.lineTo(x, y - 3); ctx.lineTo(x + 2, y + 0.5); ctx.lineTo(x + 4, y - 1)
+            ctx.lineTo(x + 4, y + 2)
+            ctx.closePath(); ctx.fill()
+            break
+        case 'brute': // claw
+            for (let i = -1; i <= 1; i++) {
+                ctx.beginPath(); ctx.moveTo(x + i * 2.6 - 1, y - 3); ctx.lineTo(x + i * 2.6 + 1, y + 3); ctx.stroke()
+            }
+            break
+        case 'cart': // box on two wheels
+            ctx.strokeRect(x - 4, y - 3, 8, 5)
+            ctx.beginPath(); ctx.arc(x - 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
+            ctx.beginPath(); ctx.arc(x + 2, y + 3.4, 1.6, 0, Math.PI * 2); ctx.stroke()
+            break
+        default: // fighter: sword
+            ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 3); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(x - 2.5, y - 1); ctx.lineTo(x + 2.5, y - 1); ctx.stroke()
+            break
+    }
+}
+
+function drawUnit(ctx, gs, u, now, anim) {
+    let x = OX + hexX(u.c, u.r)
+    let y = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT
+    let squash = 0
+    if (anim) {
+        const e = now - anim.t0
+        if (anim.kind === 'move' && e >= 0 && e < ANIM.move) {
+            // hop from the old plate to the new one, slight arc
+            const t = e / ANIM.move
+            const x0 = OX + hexX(anim.fc, anim.fr)
+            const y0 = OY + hexY(anim.fr) - gs.tiles[key(anim.fc, anim.fr)].elev * LIFT
+            x = x0 + (x - x0) * t
+            y = y0 + (y - y0) * t - Math.sin(Math.PI * t) * 3.5
+        } else if ((anim.kind === 'lunge' || anim.kind === 'counter') && e >= 0 && e < ANIM[anim.kind]) {
+            // thrust toward the target plate, snap back
+            const t = e / ANIM[anim.kind]
+            const dx = OX + hexX(anim.tc, anim.tr) - x
+            const dy = OY + hexY(anim.tr) - gs.tiles[key(anim.tc, anim.tr)].elev * LIFT - y
+            const d = Math.hypot(dx, dy) || 1
+            const k = Math.sin(Math.PI * t) * (anim.kind === 'lunge' ? 4.5 : 3.5)
+            x += (dx / d) * k
+            y += (dy / d) * k
+        } else if (anim.kind === 'hit' && e >= 0 && e < ANIM.hit) {
+            // knocked back: squash-and-stretch plus a wobble that settles
+            const t = e / ANIM.hit
+            squash = Math.sin(Math.PI * t)
+            x += Math.sin(e * 0.9) * 1.4 * (1 - t)
+        }
+    }
+
+    const col = u.side === 0 ? GOLD : CRIMSON
+    const sel = gs.sel && gs.sel.id === u.id
+
+    ctx.save()
+    if (squash > 0) {
+        ctx.translate(x, y)
+        ctx.scale(1 + 0.16 * squash, 1 - 0.13 * squash)
+        ctx.translate(-x, -y)
+    }
+
+    // shadow + puck
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+    ctx.beginPath(); ctx.ellipse(x, y + 5, 7.5, 3, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.globalAlpha = u.side === 0 && u.acted ? 0.5 : 1
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2)
+    ctx.fillStyle = col; ctx.fill()
+    ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2)
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke()
+    glyph(ctx, u.cls, x, y)
+
+    // the general's banner
+    if (u.cls === 'general') {
+        const wave = Math.sin(now / 280) * 1.2
+        ctx.strokeStyle = '#2a2f3d'; ctx.lineWidth = 1.5
+        ctx.beginPath(); ctx.moveTo(x + 5, y - 4); ctx.lineTo(x + 5, y - 16); ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(x + 5, y - 16); ctx.lineTo(x + 12 + wave, y - 13.5); ctx.lineTo(x + 5, y - 11)
+        ctx.closePath()
+        ctx.fillStyle = col; ctx.fill()
+        ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1; ctx.stroke()
+    }
+
+    // hp bar
+    const ratio = u.hp / u.maxHp
+    const bw = 14
+    ctx.fillStyle = 'rgba(5,7,15,0.85)'
+    ctx.fillRect(x - bw / 2 - 1, y - 14, bw + 2, 4)
+    ctx.fillStyle = ratio > 0.6 ? '#5ad462' : ratio > 0.3 ? GOLD : CRIMSON
+    ctx.fillRect(x - bw / 2, y - 13, Math.max(1, Math.round(bw * ratio)), 2)
+
+    // selection ring / ready chevron
+    if (sel) {
+        ctx.beginPath(); ctx.arc(x, y, 10.5 + Math.sin(now / 120) * 0.8, 0, Math.PI * 2)
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke()
+        ctx.beginPath(); ctx.arc(x, y, 12.5, 0, Math.PI * 2)
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.stroke()
+    } else if (u.side === 0 && !u.acted && gs.phase === 'player' && !gs.end) {
+        const bob = Math.sin(now / 250) * 1.5
+        ctx.fillStyle = GOLD
+        ctx.beginPath()
+        ctx.moveTo(x - 3, y - 17 + bob); ctx.lineTo(x + 3, y - 17 + bob); ctx.lineTo(x, y - 13.5 + bob)
+        ctx.closePath(); ctx.fill()
+    }
+    ctx.restore()
+}
+
+// death crumble: the fallen puck lingers as a fading, sinking shade
+function drawGhost(ctx, g, x, y, t) {
+    ctx.globalAlpha = (1 - t) * 0.55
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2)
+    ctx.fillStyle = shade(g.side === 0 ? GOLD : CRIMSON, -70)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(5,7,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke()
+    glyph(ctx, g.cls, x, y)
+    ctx.globalAlpha = 1
+}
+
+export function paint(ctx, gs, fx, now) {
+    const sig = terrainSig(gs)
+    if (fx.cacheSig !== sig) { paintTerrain(fx.tctx, gs); fx.cacheSig = sig }
+
+    ctx.save()
+    ctx.fillStyle = VOID
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H)
+
+    let sx = 0, sy = 0
+    if (now < fx.shakeUntil) {
+        const k = (fx.shakeUntil - now) / 220
+        sx = Math.sin(now * 0.9) * fx.shake * k
+        sy = Math.cos(now * 1.3) * fx.shake * 0.6 * k
+    }
+    ctx.translate(sx, sy)
+    ctx.drawImage(fx.cache, 0, 0)
+
+    // the shrine's exit beacon: a pulsing gold mark on the mission's target
+    // tile — drawn only once observed, so the fog stays honest
+    if (gs.mission && gs.mission.exit && gs.observed[0][key(gs.mission.exit.c, gs.mission.exit.r)] === 1) {
+        const ec = gs.mission.exit.c, er = gs.mission.exit.r
+        const ex = OX + hexX(ec, er)
+        const ey = OY + hexY(er) - gs.tiles[key(ec, er)].elev * LIFT
+        const pulse = Math.sin(now / 240)
+        hexPath(ctx, ex, ey)
+        ctx.strokeStyle = `rgba(255,210,62,${0.45 + 0.3 * pulse})`
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(ex, ey, 3 + pulse, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255,210,62,${0.3 + 0.18 * pulse})`
+        ctx.fill()
+    }
+
+    // tactical overlays: move range + strike targets (player phase only)
+    if (gs.phase === 'player' && !gs.end && gs.sel) {
+        const u = gs.units.find((x) => x.id === gs.sel.id)
+        if (u && u.alive) {
+            if (!gs.sel.moved) {
+                for (const k of reachable(gs, u).keys()) {
+                    const c = k % COLS, r = (k / COLS) | 0
+                    hexPath(ctx, OX + hexX(c, r), OY + hexY(r) - gs.tiles[k].elev * LIFT)
+                    ctx.fillStyle = 'rgba(255,210,62,0.14)'
+                    ctx.fill()
+                    ctx.strokeStyle = 'rgba(255,210,62,0.4)'
+                    ctx.lineWidth = 1
+                    ctx.stroke()
+                }
+            }
+            const threat = new Set()
+            const scan = (cc, rr) => { for (const t of targetsFrom(gs, u, cc, rr)) threat.add(key(t.c, t.r)) }
+            scan(u.c, u.r)
+            if (!gs.sel.moved) for (const k of reachable(gs, u).keys()) scan(k % COLS, (k / COLS) | 0)
+            const pulse = 0.55 + 0.35 * Math.sin(now / 150)
+            for (const k of threat) {
+                const c = k % COLS, r = (k / COLS) | 0
+                const tx = OX + hexX(c, r)
+                const ty = OY + hexY(r) - gs.tiles[k].elev * LIFT
+                ctx.beginPath(); ctx.arc(tx, ty, 11, 0, Math.PI * 2)
+                ctx.strokeStyle = `rgba(229,72,77,${pulse})`
+                ctx.lineWidth = 1.5
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(tx - 13, ty); ctx.lineTo(tx - 9, ty)
+                ctx.moveTo(tx + 9, ty); ctx.lineTo(tx + 13, ty)
+                ctx.moveTo(tx, ty - 13); ctx.lineTo(tx, ty - 9)
+                ctx.moveTo(tx, ty + 9); ctx.lineTo(tx, ty + 13)
+                ctx.stroke()
+            }
+        }
+    }
+
+    // cursor: white hex outline with corner ticks
+    if (gs.phase === 'player' && !gs.end) {
+        const { c, r } = gs.cursor
+        const cx = OX + hexX(c, r)
+        const cy = OY + hexY(r) - gs.tiles[key(c, r)].elev * LIFT
+        hexPath(ctx, cx, cy)
+        ctx.strokeStyle = `rgba(255,255,255,${0.7 + 0.25 * Math.sin(now / 200)})`
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+        for (const deg of [-30, 90, 210]) {
+            const a = (Math.PI / 180) * deg
+            const vx = cx + HEX * Math.cos(a)
+            const vy = cy + HEX * Math.sin(a)
+            ctx.beginPath()
+            ctx.moveTo(vx, vy)
+            ctx.lineTo(vx + Math.cos(a) * 4, vy + Math.sin(a) * 4)
+            ctx.stroke()
+        }
+    }
+
+    // expire unit anims; death shades sink under the living pucks
+    for (const [id, a] of fx.anim) if (now - a.t0 > ANIM.max) fx.anim.delete(id)
+    fx.ghosts = fx.ghosts.filter((g) => {
+        const t = (now - g.t0) / ANIM.ghost
+        if (t < 0) return true
+        if (t >= 1) return false
+        const x = OX + hexX(g.c, g.r)
+        const y = OY + hexY(g.r) - gs.tiles[key(g.c, g.r)].elev * LIFT + t * 5
+        drawGhost(ctx, g, x, y, t)
+        return true
+    })
+
+    // units, painter order (rows top→bottom so lower pucks overlap)
+    for (let r = 0; r < ROWS; r++) {
+        for (const u of gs.units) {
+            if (!u.alive || u.r !== r) continue
+            if (u.side === 1 && !visibleTo(gs, 0, u.c, u.r)) continue
+            drawUnit(ctx, gs, u, now, fx.anim.get(u.id))
+        }
+    }
+
+    // hit flashes
+    for (const [id, f] of fx.flash) {
+        const age = now - f.t0
+        if (age > 130) { fx.flash.delete(id); continue }
+        if (age < 0) continue
+        ctx.beginPath(); ctx.arc(f.x, f.y, 9, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255,255,255,${(1 - age / 130) * 0.85})`
+        ctx.fill()
+    }
+
+    // particles
+    fx.parts = fx.parts.filter((p) => {
+        const e = now - p.t0
+        if (e < 0) return true
+        const age = e / p.life
+        if (age >= 1) return false
+        const x = p.x + p.vx * e
+        const y = p.y + p.vy * e + 0.00045 * e * e
+        ctx.globalAlpha = 1 - age
+        ctx.fillStyle = p.color
+        const s = p.big ? 3 : 2
+        ctx.fillRect(x - s / 2, y - s / 2, s, s)
+        ctx.globalAlpha = 1
+        return true
+    })
+
+    // damage popups
+    ctx.font = 'bold 11px monospace'
+    ctx.textAlign = 'center'
+    fx.pops = fx.pops.filter((p) => {
+        const e = now - p.t0
+        if (e < 0) return true
+        const age = e / p.life
+        if (age >= 1) return false
+        const y = p.y - 16 * age
+        ctx.globalAlpha = age < 0.65 ? 1 : (1 - age) / 0.35
+        ctx.strokeStyle = 'rgba(0,0,0,0.8)'
+        ctx.lineWidth = 3
+        ctx.strokeText(p.text, p.x, y)
+        ctx.fillStyle = p.color
+        ctx.fillText(p.text, p.x, y)
+        ctx.globalAlpha = 1
+        return true
+    })
+
+    ctx.restore()
+}
+
+// pointer → hex (lifted centers, so a tap lands on the plate you SEE)
+export function hitTest(gs, x, y) {
+    let best = null, bd = Infinity
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const cx = OX + hexX(c, r)
+            const cy = OY + hexY(r) - gs.tiles[key(c, r)].elev * LIFT
+            const d = (x - cx) ** 2 + (y - cy) ** 2
+            if (d < bd) { bd = d; best = { c, r } }
+        }
+    }
+    return bd <= (HEX * 0.95) ** 2 ? best : null
+}

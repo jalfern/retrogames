@@ -913,6 +913,47 @@ const PapersPleaseMinGame = () => {
                 ctx.beginPath(); ctx.arc(622, 335, 4, 0, Math.PI * 2); ctx.fill()
                 ctx.beginPath(); ctx.arc(650, 389, 4, 0, Math.PI * 2); ctx.fill()
             }
+            // #6220 e″ COUNTER PASS — the art critique's #1 gap: the passport,
+            // the DETAIN plate and the scale all floated in a dead void; the
+            // booth had no work surface, the original's signature. A steel
+            // counter now crosses the room at the document's foot: lit lip,
+            // seamed front with rivets, a cast shadow into the wainscot, and
+            // the left return that ends it beside the form rack. The lip
+            // highlight breathes on the same clock-keyed breath as the lamp
+            // pool, so the desk feels lit by it. Painted after the wall
+            // furniture and before the portrait/documents: every graded band
+            // (card ink 360,64,292,112 · resting drop 360,182,292,5 · beige
+            // header · witness 430,284 · EVID 268,404) stays clear — the
+            // counter lives at y196-260, between the drop band and the
+            // witness. Geometry is static; only the lip alpha moves.
+            {
+                const lamp = gameClock(gs)
+                const drift = 0.016 + (1 - lamp.frac) * 0.028
+                const breath = 0.5 + 0.5 * Math.sin(gs.clock * drift)
+                ctx.fillStyle = 'rgba(0,0,0,0.25)'
+                ctx.fillRect(352, 252, CW - 352, 8)
+                ctx.fillStyle = '#171b28'
+                ctx.fillRect(352, 206, CW - 352, 46)
+                ctx.fillStyle = '#1e2434'
+                ctx.fillRect(352, 196, CW - 352, 10)
+                ctx.fillStyle = `rgba(90,106,148,${(0.5 + 0.22 * breath).toFixed(3)})`
+                ctx.fillRect(352, 196, CW - 352, 2)
+                ctx.fillStyle = 'rgba(122,136,172,0.16)'
+                ctx.fillRect(352, 198, CW - 352, 1)
+                ctx.strokeStyle = 'rgba(0,0,0,0.30)'
+                ctx.lineWidth = 1
+                for (let x = 386; x < CW; x += 68) { ctx.beginPath(); ctx.moveTo(x + 0.5, 207); ctx.lineTo(x + 0.5, 251); ctx.stroke() }
+                ctx.fillStyle = 'rgba(122,136,172,0.18)'
+                for (let x = 386; x < CW; x += 68) { ctx.fillRect(x - 4, 212, 2, 2); ctx.fillRect(x - 4, 244, 2, 2) }
+                // the return: the counter ends beside the form rack, edge lit
+                ctx.fillStyle = '#10141f'
+                ctx.fillRect(352, 196, 3, 64)
+                ctx.fillStyle = 'rgba(122,136,172,0.20)'
+                ctx.fillRect(355, 196, 1, 64)
+                // front bottom shadow line into the wainscot
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                ctx.fillRect(352, 250, CW - 352, 2)
+            }
             const { day, view } = current(gs)
             // the wall: date, rulebook, entry list, wanted sheet, scale
             // #1891 the header prints the month NAME (the original's wall):

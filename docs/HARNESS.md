@@ -304,8 +304,8 @@ new-issue link — anything Jon files joins the queue. The loop: **launchd**
 09/13/17/21 with one instruction — execute `scripts/FORGE.md` (the playbook: claim oldest
 issue → build per conventions + a harness that can fail → the only allowed merge path →
 verify prod → rewrite STATE.md). One game per session, 3-hour cap, stalled-loop exits.
-**Idle has an order (#841):** claim miss → borrow ONE QA `feedback` fix (only with no live
-QA session) → flagship polish stage (`scripts/lib/idle.mjs`: first unowned "Honest gaps"
+**Idle has an order (#841, #6178):** claim miss → oldest unclaimed player `feedback` bug,
+taken directly (player reports are game code — Jon, 2026-12-10; the QA lane's own `QA —` passes stay with QA) → flagship polish stage (`scripts/lib/idle.mjs`: first unowned "Honest gaps"
 item of SSX/Emberwood/COMET DRIFT HD/Myst/DOUBLE DRAGON/R-TYPE (the last two
 by Jon's answered #2795), skipping games QA holds `building-qa`, filed as
 its own `game-queue` issue then claimed normally) → only then STOP. The pick logic is
@@ -367,6 +367,31 @@ trial verdict + wiring tripwires; flip `queueFree > freeSlots` to `>=` and the Q
 fixtures go red). Honest gaps: orphan-Chrome sweep only runs when slot a restarts idle
 (shared per-script profiles), watch has no live-tap pane for slot b, the shift report counts
 merges per lane (branch `forge/*` = builder regardless of slot) — filed for QA follow-up.
+
+**M5 builder slots c and d (#6156):** two more builders (Jon, 2026-12-10) whose SESSION
+runs on this Studio but whose MODEL runs on the M5 Ultra Studio (sfm5studio): oMLX serves
+`http://100.65.45.116:8000/v1` over Tailscale, so the route survives the move to the
+garage. `forge.sh` takes a|b|c|d and the FORGE.md ladder names all four; a slot's identity
+lives in its prompt ("THE FORGE on slot c|d."), dev ports are 5181/5182, logs land at
+`/tmp/forge/forge-<slot><stamp>.log` (newest symlinked at `last-forge-<slot>.log`).
+Inference goes through provider `omlxm5` in `~/.config/opencode/opencode.json`, which holds
+the M5's OWN oMLX key (the omlxmini pattern — keysync never touches it; no script reads or
+logs the value), with the repo `opencode.json` `.model` re-pointed at it
+(`--model omlxm5/…`). No provider, or M5 unreachable (curl code 000), = the slot skips —
+never a fallback to the studio's model. Warden step 4a kicks a free slot UNTARGETED
+(`launchctl kickstart com.jalfern.forge-<slot>`; install = bootstrap from origin/main's
+plist, RunAtLoad false — so merging #6156 is the install), deliberately outside
+lanes.mjs's two-slot plan: no planner assignment, no never-dry stage (step 4a writes no
+target file; a fresh (<20 min) hand-written `/tmp/forge/target-<slot>` is consumed by
+forge.sh exactly like #1258's). Guards before every kick: halt, M5 answering, the slot's
+own liveness (pgrep on the session pattern, `lane_driven` on 5181/5182, `slot_live` #3419
+witnesses) and a 30-minute throttle (`/tmp/forge/m5kick-<slot>.last`; a future epoch holds
+the slot until 30 min after it). Visibility only while `com.jalfern.forge-c` is loaded:
+pulse gains a separate `m5=K/2` suffix (builders=N/2 still counts a/b), `forge status`
+labels the session "builder-c (M5)", watch.sh gains BUILDER·C/D panes (HOST=100.65.45.116,
+PROV=omlxm5) and the board SLOTS row counts c/d (total 4). Honest gaps: the panes show the
+M5's oMLX health, not a live session stream (no tap provider for omlxm5), and c/d sit
+outside the pulse builders count.
 
 **Aggregate throughput measured (#1299):** the trial report can now answer "tokens/hr with
 N streams" honestly. `tps.mjs` sums `tokens_per_second` over EVERY generating stream (was
