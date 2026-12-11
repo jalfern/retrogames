@@ -7,10 +7,24 @@
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #171a24; }
   canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  /* the caption is a bottom-LEFT pill (#hud, #1078): the credits tag owns the
+     corner, credits.js reserves its column — never stack them */
+  #hud {
+    position:fixed; left:max(14px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom));
+    z-index:4; font:10px/1.7 ui-monospace, Menlo, monospace; letter-spacing:.14em; text-transform:uppercase;
+    color:#f0e6cd; background:rgba(16,13,10,.6); border:1px solid rgba(212,69,46,.35);
+    border-radius:999px; padding:8px 16px; pointer-events:none; white-space:nowrap;
+    box-sizing:border-box;
+  }
+  @media (max-width: 640px) {
+    #hud { font-size: 9px; letter-spacing:.1em; white-space: normal; }
+    #hud .kbd { display: none; }
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="hud">tap fold · drag tilt<span class="kbd"> · M mute</span></div>
 <script>
 'use strict';
 /* =========================================================================
@@ -287,6 +301,14 @@ if (foldJump >= 0) {
 function curFig() { return FIGURES[S.figIdx]; }
 function totalFolds() { return curFig().folds.length; }
 
+// the #hud pill doubles as the mute indicator (#1078: DOM caption, not canvas)
+function setMuted(v) {
+  AudioSys.muted = v;
+  const h = document.getElementById('hud');
+  if (h) h.innerHTML = AudioSys.muted ? 'muted · M'
+    : 'tap fold · drag tilt<span class="kbd"> · M mute</span>';
+}
+
 function resetSheet() {
   S.polys = sheet0();
   S.foldIdx = 0;
@@ -355,23 +377,21 @@ function step(dt) {
       S.theta += dt / FOLD_DUR * Math.PI;
       if (S.theta >= Math.PI) {
         S.theta = Math.PI;
-        const r = applyFold(S.polys, curFig().folds[S.foldIdx]);
+        const fold = curFig().folds[S.foldIdx];
+        const r = applyFold(S.polys, fold);
         if (r.moved) {
           // score the crease onto the moved+static polys (already split at
           // fold start — creases were carried through applyFold)
           S.polys = r.polys;
         }
-        // add the crease line itself to every poly it touches
-        const f = frame(curFig().folds[S.foldIdx].a, curFig().folds[S.foldIdx].b);
+        // add the crease line itself to every poly it touches (bbox test)
+        const fx0 = Math.min(fold.a[0], fold.b[0]) - 0.01, fx1 = Math.max(fold.a[0], fold.b[0]) + 0.01;
+        const fy0 = Math.min(fold.a[1], fold.b[1]) - 0.01, fy1 = Math.max(fold.a[1], fold.b[1]) + 0.01;
         for (const p of S.polys) {
-          const mid = [(curFig().folds[S.foldIdx].a[0] + curFig().folds[S.foldIdx].b[0]) / 2,
-                       (curFig().folds[S.foldIdx].a[1] + curFig().folds[S.foldIdx].b[1]) / 2];
-          // attach crease to polys on both sides near the crease (bbox test)
           let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
           for (const [x,y] of p.pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
-          if (x1 >= Math.min(f.a[0],f.b[0]) - 0.01 && x0 <= Math.max(f.a[0],f.b[0]) + 0.01 &&
-              y1 >= Math.min(f.a[1],f.b[1]) - 0.01 && y0 <= Math.max(f.a[1],f.b[1]) + 0.01) {
-            p.creases.push({ a: [...curFig().folds[S.foldIdx].a], b: [...curFig().folds[S.foldIdx].b] });
+          if (x1 >= fx0 && x0 <= fx1 && y1 >= fy0 && y0 <= fy1) {
+            p.creases.push({ a: [...fold.a], b: [...fold.b] });
           }
         }
         S.foldIdx++;
@@ -712,14 +732,6 @@ function drawHUD() {
     ctx.fill();
   }
 
-  // hint (bottom-right on desktop, bottom-left on phones so it never
-  // collides with the centred selector dots)
-  ctx.textAlign = portrait ? 'left' : 'right';
-  ctx.font = `400 ${portrait ? 10 : 11}px ui-monospace, Menlo, monospace`;
-  ctx.fillStyle = 'rgba(240,230,205,0.38)';
-  ctx.fillText(AudioSys.muted ? 'muted · M' : 'tap fold · drag tilt · M mute',
-    portrait ? pad : W - pad, H - pad - 2);
-
   // attract overlay
   if (!S.started) {
     ctx.fillStyle = 'rgba(10,8,6,0.45)';
@@ -756,7 +768,7 @@ cv.addEventListener('pointerup', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); tapAction(); }
-  else if (e.key === 'm' || e.key === 'M') { AudioSys.muted = !AudioSys.muted; }
+  else if (e.key === 'm' || e.key === 'M') { setMuted(!AudioSys.muted); }
   else if (e.key === 'r' || e.key === 'R') { setFigure(S.figIdx); }
   else if (e.key >= '1' && e.key <= '3') { setFigure(parseInt(e.key, 10) - 1); }
 });
@@ -799,7 +811,7 @@ window.__origamiqwen4Test = {
   tap: () => tapAction(),
   start: () => { S.started = true; },
   reset: () => { S.started = true; setFigure(S.figIdx); },
-  mute: () => { AudioSys.muted = !AudioSys.muted; },
+  mute: () => setMuted(!AudioSys.muted),
   silhouette: () => {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of S.polys) for (const [x, y] of p.pts) {
@@ -810,13 +822,15 @@ window.__origamiqwen4Test = {
   },
 };
 
-// credits config (wired to demos/credits.js at ship time)
+// credits card (#674) — facts honest: the brief was one line, on purpose
 window.DEMO_CREDITS = {
-  title: 'Self-Folding Origami',
-  model: 'Qwen4 35B-A3B oQ4e (MTP)',
-  accent: SEAL,
-  issue: 6176,
+  name: 'SELF-FOLDING ORIGAMI', accent: '#d4452e',
+  builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' },
+  issues: [6176], span: '~13 h', shipped: '2026-12-11',
+  assist: 'solo', note: 'Jon’s brief: one sheet of paper folding itself into a crane, a frog, then a boat, with the crease lines showing — push it as far as you can',
 };
 </script>
+<script src="credits.js"></script>
+<script src="feedback.js"></script>
 </body>
 </html>
