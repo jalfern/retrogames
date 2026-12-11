@@ -23,6 +23,8 @@ export const CFG = {
     fireRadius: 5,           // Chebyshev douse radius of a fire station
     fireYears: 2,
     spreadMod: 5,            // a burning cell ignites a neighbour when (7x+13y+year)%3==0
+    quakeFireMod: 3,         // #6272: quake rubble catches fire when (7x+13y+year)%3==0 —
+                             // the fire law's own hash picks which rubble burns
     popPerLevel: 6,
     jobsI: 14, jobsC: 7,
     maxLvl: 4,
@@ -397,7 +399,9 @@ function yearTick(g) {
     // (the shell's crack marker reads quakeWatch — derived, like the smolder).
     // One fixed grid scan, no dice; the strike happens once per scenario, in
     // the yearTick that makes q.year — after the economy, exactly like the
-    // fire and flood scripts above.
+    // fire and flood scripts above. #6272: the quake also pays for its
+    // collapse — scattered rubble catches fire, and the fire lifecycle below
+    // owns the aftermath in the SAME yearTick.
     const q = S.quake
     if (q) {
         if (q.year - 1 === g.year && !g.doneQuake) {
@@ -411,6 +415,17 @@ function yearTick(g) {
                     if (!isZone(c.t) || c.lvl <= 0 || c.burn) continue
                     c.t = T.GRASS; c.lvl = 0; c.burn = 0; c.scar = 3
                     g.events.push({ type: 'quake', x, y, year: g.year })
+                    // #6272 the aftermath: the fire law's OWN hash picks which
+                    // rubble burns — (7x+13y+year) under quakeFireMod, the
+                    // spread's family, so the scatter is as deterministic as
+                    // the collapse. Lit rubble joins the burn list below in
+                    // this same yearTick and the fire law owns it from there:
+                    // a station douses, the hash spreads to developed
+                    // neighbours, the clock burns out to scar.
+                    if ((x * 7 + y * 13 + g.year) % CFG.quakeFireMod === 0) {
+                        c.burn = CFG.fireYears
+                        g.events.push({ type: 'quakefire', x, y, year: g.year })
+                    }
                 }
             }
         }

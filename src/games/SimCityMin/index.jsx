@@ -138,12 +138,22 @@ const SimCityMinGame = () => {
             // gs.tick: paint() translates the world layer under it for 40
             // ticks, decaying — the ground moves, the HUD does not.
             const quakes = evts.filter((e) => e.type === 'quake')
+            // #6272 the aftermath joins the quake's toast — one yearTick, one
+            // word, like the flood's consolidated line. Each lit rubble lot
+            // gets a fire burst (the fire's own tone) under the quake's dirt,
+            // and one crackle sweep rides under the rumble. From here the fire
+            // law owns these cells: the flames are already drawn (c.burn), and
+            // douse/spread/burnout speak for themselves.
+            const qfires = evts.filter((e) => e.type === 'quakefire')
             if (quakes.length) {
-                say(quakes.length === 1 ? 'EARTHQUAKE — A LOT COLLAPSED' : `EARTHQUAKE — ${quakes.length} LOTS COLLAPSED`, 100)
+                const base = quakes.length === 1 ? 'EARTHQUAKE — A LOT COLLAPSED' : `EARTHQUAKE — ${quakes.length} LOTS COLLAPSED`
+                say(qfires.length ? `${base} — ${qfires.length} FIRE${qfires.length === 1 ? '' : 'S'} IN THE RUBBLE` : base, 100)
                 audioController.playSweep(90, 35, 0.9, 'sawtooth', 0.11)
                 audioController.playFilteredNoise(1.4, 0.07, 90)
+                if (qfires.length) audioController.playSweep(240, 80, 0.5, 'sawtooth', 0.06)
                 shakeUntil = gs.tick + 40
                 for (const e of quakes) burst(e.x * TILE + 14, e.y * TILE + 14, 6, '#c8b89a')
+                for (const e of qfires) burst(e.x * TILE + 14, e.y * TILE + 14, 10, '#ff7d3d')
             }
             for (const e of evts) {
                 if (e.type === 'place') audioController.playTone(e.t === T.ROAD ? 200 : 300 + e.t * 40, 0.04, 'square', 0.04)
