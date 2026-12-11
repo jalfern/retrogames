@@ -368,31 +368,100 @@ function checkEnd(gs) {
 }
 
 // ------------------------------------------------------------ CPU brain ----
-// One honest first-pass general: strike what it can see, hunt what it has
-// seen, and when the field is empty the GENERAL takes an ambush perch —
-// cover on high ground near the middle of the field — instead of blindly
-// charging. Slice 1's brain is deterministic (seeded tie-breaks only).
+// Slice 2: the ambush brain deepens (#6167 feature 4). The warband reads the
+// threat map — it shuns tiles the squad can hit hard and flanks around them,
+// silences soft targets first, finishes the wounded, refuses trades that kill
+// it for less than they take, screens its general (anything within 2 is
+// intercepted), and the general retreats to safe ground when badly threatened
+// with no kill available. Slice 1's laws survive: strike what it can see,
+// hunt what it has seen, the empty-field ambush perch. Still deterministic:
+// seeded tie-breaks only, zero Math.random.
+const TARGET_VALUE = { skirmisher: 6, vigil: 4, brute: 2, fighter: 0, lancer: 0, warden: 0, general: 0 }
+const COUNTER_W = 5        // score weight of a strike's expected counter damage
+const THREAT_W = 4         // score weight of a move tile's incoming threat
+
+// The worst damage `u` would take standing on each landable tile, from the
+// enemy's NEXT-TURN reach: every enemy unit's Dijkstra landing tiles (plus
+// where it stands), its range band around the candidate tile, and the damage
+// math against u's real def and the tile's terrain. No rng — deterministic.
+// Exported: hexwardenscheck pins it.
+export function strikeThreat(gs, u) {
+    const threat = new Map()
+    for (const e of gs.units) {
+        if (!e.alive || e.side === u.side) continue
+        const [lo, hi] = CLASSES[e.cls].rng
+        for (const k of reachable(gs, e).keys()) {
+            const ec = k % COLS, er = (k / COLS) | 0
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const d = hexDist(ec, er, c, r)
+                    if (d < lo || d > hi) continue
+                    const tk = key(c, r)
+                    const dmg = Math.max(1, CLASSES[e.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[tk].elev)
+                        - CLASSES[u.cls].def - terrDef(gs.tiles[tk]))
+                    if (dmg > (threat.get(tk) ?? 0)) threat.set(tk, dmg)
+                }
+            }
+        }
+    }
+    return threat
+}
+
+// Can `f` hit `u` standing on tile k, and for how much? The brain asks about
+// the tile it is CONSIDERING, not where u stands now — so u.c/u.r are ignored
+// and k's elevation/terrain feed the math.
+function counterAgainst(gs, u, k, f) {
+    const [flo, fhi] = CLASSES[f.cls].rng
+    const d = hexDist(f.c, f.r, k % COLS, (k / COLS) | 0)
+    if (d < flo || d > fhi) return 0
+    const dmg = Math.max(1, CLASSES[f.cls].atk + heightBonus(gs.tiles[key(f.c, f.r)].elev, gs.tiles[k].elev)
+        - CLASSES[u.cls].def - terrDef(gs.tiles[k]))
+    return Math.max(1, Math.floor(dmg / 2))
+}
+
+// ONE scoring law for every strike option the brain weighs: damage ×10, the
+// kill +80, target value, the wounded +3×missing hp, counter risk −5×expected
+// counter, the general prize +25 on both sides, the bodyguard +20. Returns
+// null when the hold-fire floor refuses the trade — the counter would kill u
+// and this strike would not kill f — and the unit repositions instead.
+function strikeScore(gs, u, k, f, intruder) {
+    const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
+        - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
+    const counter = counterAgainst(gs, u, k, f)
+    if (counter >= u.hp && f.hp > dmg) return null
+    let s = dmg * 10 + (f.hp <= dmg ? 80 : 0) + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 3
+    if (f.cls === 'general') s += 25
+    s += TARGET_VALUE[f.cls] ?? 0
+    s += (f.maxHp - f.hp) * 3
+    s -= counter * COUNTER_W
+    if (f === intruder) s += 20
+    return { s, dmg, counter, killed: f.hp <= dmg }
+}
+
 export function cpuActUnit(gs, u) {
     if (!u.alive || gs.phase !== 'cpu') return false
     const foes = gs.units.filter((e) => e.alive && e.side !== u.side)
     const land = [...reachable(gs, u).keys()]
+    const threat = strikeThreat(gs, u)
+    const threatAt = (k) => threat.get(k) ?? 0
+    // bodyguard: a foe within 2 of OUR general — every non-general pawn
+    // intercepts it (strike bonus + move target). Side 0 has no general, so
+    // the law never fires there; the squad's own shield is its formation.
+    const ownGen = u.side === 1 ? gs.units.find((x) => x.side === 1 && x.cls === 'general' && x.alive) : null
+    const intruder = ownGen && u.cls !== 'general'
+        ? foes.find((f) => hexDist(f.c, f.r, ownGen.c, ownGen.r) <= 2) || null
+        : null
     let best = null
     for (const k of land) {
         const c = k % COLS, r = (k / COLS) | 0
-        if (u.c === c && u.r === r) {
-            // striking from where it stands is always allowed to win ties
-        }
         for (const f of foes) {
             const [lo, hi] = CLASSES[u.cls].rng
             const d = hexDist(c, r, f.c, f.r)
             if (d < lo || d > hi) continue
-            const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
-                - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
-            let s = dmg * 10 + (f.hp <= dmg ? 80 : 0) + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 3
-            if (f.cls === 'general' && u.side === 1) s += 25   // the warband protects its general by hunting yours
-            if (f.cls === 'general' && u.side === 0) s += 25
-            s += gs.rng() * 0.5                                 // seeded tie-break
-            if (!best || s > best.s) best = { k, c, r, f, s, dmg }
+            const sc = strikeScore(gs, u, k, f, intruder)
+            if (!sc) continue                                  // hold-fire floor: refused
+            const s = sc.s + gs.rng() * 0.5                    // seeded tie-break
+            if (!best || s > best.s) best = { k, c, r, f, s, dmg: sc.dmg, counter: sc.counter }
         }
     }
     if (best) {
@@ -401,10 +470,29 @@ export function cpuActUnit(gs, u) {
         u.acted = true
         return res
     }
+    // the general survives: no kill available and badly threatened where it
+    // stands (worst case ≥ hp−4) → retreat to the safest landable tile —
+    // threat first, then cover, then height. Offence is still defence: a kill
+    // above is always taken first.
+    if (u.cls === 'general' && threatAt(key(u.c, u.r)) >= u.hp - 4) {
+        let safe = null
+        for (const k of land) {
+            const c = k % COLS, r = (k / COLS) | 0
+            const s = -threatAt(k) * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) * 2 + gs.rng() * 0.5
+            if (!safe || s > safe.s) safe = { k, c, r, s }
+        }
+        if (safe && (safe.c !== u.c || safe.r !== u.r)) {
+            u.c = safe.c; u.r = safe.r; u.acted = true
+            return { moved: true, retreat: true }
+        }
+    }
     // no strike available — move
     const seen = foes.filter((f) => visibleTo(gs, u.side, f.c, f.r))
     let target = null
-    if (seen.length) {
+    if (intruder) {
+        // bodyguard first: the intercept IS the objective, seen or not
+        target = { c: intruder.c, r: intruder.r, kind: 'intercept' }
+    } else if (seen.length) {
         seen.sort((a, b) => hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r))
         target = { c: seen[0].c, r: seen[0].r, kind: 'seen' }
     } else if (u.cls === 'general') {
@@ -436,24 +524,33 @@ export function cpuActUnit(gs, u) {
         }
     }
     // step toward the target: best landable tile minimises distance, then
-    // elevation, then cover, seeded tie-break
+    // elevation, then cover, then sheds threat weight, seeded tie-break.
+    // Urgency: near the clock the world must resolve, so threat weight fades
+    // (×0.25 past turn MAX_TURNS−12) — measured, the turtle hazard is real.
+    const urgency = gs.turn > MAX_TURNS - 12 ? 0.25 : 1
     let stepBest = null
     for (const k of land) {
         const c = k % COLS, r = (k / COLS) | 0
         if (c === u.c && r === u.r) continue
         const d = hexDist(c, r, target.c, target.r)
-        const s = -d * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k]) + gs.rng() * 0.5
+        const s = -d * 10 + gs.tiles[k].elev * 2 + terrDef(gs.tiles[k])
+            - threatAt(k) * THREAT_W * urgency + gs.rng() * 0.5
         if (!stepBest || s > stepBest.s) stepBest = { k, c, r, s }
     }
     if (stepBest && (stepBest.c !== u.c || stepBest.r !== u.r)) {
         u.c = stepBest.c; u.r = stepBest.r
         u.acted = true
-        // after moving, strike if something walked into range
+        // after moving, strike if something walked into range — same scoring
+        // law and hold-fire floor as the strike-first path
         const t2 = targetsFrom(gs, u, u.c, u.r).filter((f) => visibleTo(gs, u.side, f.c, f.r))
-        if (t2.length) {
-            t2.sort((a, b) => damageOf(gs, u, b) - damageOf(gs, u, a))
-            cpuStrike(gs, u, t2[0])
+        let best2 = null
+        for (const f of t2) {
+            const sc = strikeScore(gs, u, key(u.c, u.r), f, intruder)
+            if (!sc) continue                                  // hold-fire floor: refused
+            const s = sc.s + gs.rng() * 0.5
+            if (!best2 || s > best2.s) best2 = { f, s }
         }
+        if (best2) cpuStrike(gs, u, best2.f)
         return { moved: true }
     }
     u.acted = true

@@ -89,6 +89,7 @@
     "evocheck": "node scripts/evocheck.mjs",
     "evoprobe": "node scripts/evoprobe.mjs",
     "fpscheck": "node scripts/fpscheck.mjs",
+    "hexwardenscheck": "node scripts/hexwardenscheck.mjs",
     "zorkcheck": "node scripts/zorkcheck.mjs",
     "zorkstatuscheck": "node scripts/zorkstatuscheck.mjs",
     "robokitcheck": "node scripts/robokitcheck.mjs",
