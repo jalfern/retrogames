@@ -342,25 +342,33 @@ export default function HexwardensGame() {
         <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none" style={{ touchAction: 'none', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)' }}>
             <div ref={stageRef} className="absolute inset-0 flex items-center justify-center" />
 
-            {/* HUD strip — direct-DOM updates, no re-render per frame */}
+            {/* HUD strip — direct-DOM updates, no re-render per frame. The
+                shared chrome pins pills in the four corners (ARCADE/FEEDBACK
+                left, PAUSE/PADS/mute right, GameChrome), so the strip stays
+                CENTERED and sheds its wide segments on narrow screens; END
+                TURN rides the strip instead of the corner (it used to land
+                on the PADS pill). */}
             <div className={`absolute inset-0 pointer-events-none transition-opacity duration-300 ${play ? 'opacity-100' : 'opacity-0'}`}>
                 <div className="absolute top-2 left-3 right-3 flex items-center justify-center gap-3 text-white font-mono text-xs">
                     <span ref={setHud('turn')} className="text-amber-200 font-bold">TURN 1</span>
                     <span ref={setHud('phase')} className="border border-amber-300/60 text-amber-200 px-2 py-0.5 rounded bg-black/40">YOUR TURN</span>
-                    <span ref={setHud('score')} className="text-white/70">SCORE 0</span>
-                    <span ref={setHud('squad')} className="text-yellow-300/80">▮▮▮▮ vs ▮▮▮▮▮</span>
+                    <span ref={setHud('score')} className="hidden sm:inline text-white/70">SCORE 0</span>
+                    <span ref={setHud('squad')} className="hidden lg:inline text-yellow-300/80">▮▮▮▮ vs ▮▮▮▮▮</span>
                 </div>
+                {/* END TURN rides the right edge one row BELOW the chrome's
+                    PADS pill (it used to land on it); the strip itself stays
+                    centered and sheds wide segments on narrow screens. */}
+                {play && !paused && (
+                    <button
+                        ref={endBtnRef}
+                        onClick={(e) => { if (apiRef.current.endTurn) apiRef.current.endTurn(); e.currentTarget.blur() }}
+                        className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
+                        style={{ top: 'calc(6.75rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
+                    >
+                        END TURN
+                    </button>
+                )}
             </div>
-            {play && !paused && (
-                <button
-                    ref={endBtnRef}
-                    onClick={(e) => { if (apiRef.current.endTurn) apiRef.current.endTurn(); e.currentTarget.blur() }}
-                    className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
-                    style={{ top: 'calc(3rem + var(--sat, 0px))', right: 'calc(0.75rem + var(--sar, 0px))' }}
-                >
-                    END TURN
-                </button>
-            )}
 
             {screen === 'attract' && (
                 <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
