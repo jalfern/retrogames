@@ -397,18 +397,46 @@ export function buildPuddles(scene) {
 // PUDDLE_LIFT above the basin floor, plus the crest's own lift at their
 // radius (the ring floats ON the swell it draws). rings() hands the live
 // {x, z, age} field to rippleSwell; reset() drops every ring on a wipe.
+// #3941 slice 204 — THE FILM RIDES ITS OWN CREST: the annulus is no longer a
+// flat sticker. Every vertex rides the crest at its OWN radius (unitR · r),
+// relative to the ring's own crest height, so the film traces the wave FACE
+// and the lit material shades by the crest's SLOPE — the gap slice 203 left
+// honest ("shading the annulus by the crest's slope is a later slice's work").
+// The mesh origin law is untouched (position.y = baseY + rippleCrest(r, age)),
+// so world Y = baseY + rippleCrest(unitR · r, age): the inner edge dips by
+// exactly the crest's own profile. Geometry is per-ring now (a clone each) so
+// the pool's riders never fight over one flat shape; the material stays shared.
 const RIPPLE_POOL = 10
 
+// The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
+// outer edge (unitR = 1) sits at localY 0 (it IS the crest line the origin
+// rides); inner rows dip by the raised cosine's own fall toward the peak.
+// Written on spawn() too, so the rest state is pure — no first-frame pop.
+function curveRing(it, r, age) {
+    const ringGeo = it.mesh.geometry
+    const pos = ringGeo.attributes.position
+    const outer = rippleCrest(r, age)
+    for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)
+    }
+    ringGeo.computeVertexNormals()
+    pos.needsUpdate = true
+}
+
 export function buildRipples(scene) {
-    const geo = new THREE.RingGeometry(0.82, 1, 32)
-    geo.rotateX(-Math.PI / 2)
+    const master = new THREE.RingGeometry(0.82, 1, 32, 3)
+    master.rotateX(-Math.PI / 2)
     let head = 0
     const pool = Array.from({ length: RIPPLE_POOL }, () => {
+        const geo = master.clone()
+        const pos = geo.attributes.position
+        const unitR = new Float32Array(pos.count)
+        for (let i = 0; i < pos.count; i++) unitR[i] = Math.hypot(pos.getX(i), pos.getZ(i))
         const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false }))
         mesh.visible = false
         mesh.renderOrder = 4
         scene.add(mesh)
-        return { mesh, x: 0, z: 0, baseY: 0, age: RIPPLE_LIFE_S }
+        return { mesh, x: 0, z: 0, baseY: 0, age: RIPPLE_LIFE_S, unitR }
     })
     const live = []
     return {
@@ -423,6 +451,7 @@ export function buildRipples(scene) {
             it.mesh.visible = true
             it.mesh.scale.set(RIPPLE_R0, 1, RIPPLE_R0)
             it.mesh.material.opacity = 0.45
+            curveRing(it, RIPPLE_R0, it.age)
         },
         step(dt) {
             for (const it of pool) {
@@ -433,6 +462,7 @@ export function buildRipples(scene) {
                 it.mesh.scale.set(r, 1, r)
                 it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)
                 it.mesh.position.y = it.baseY + rippleCrest(r, it.age)   // the highlight rides the crest it draws
+                curveRing(it, r, it.age)                                 // the film rides the crest at its own radius
             }
         },
         // The live field for rippleSwell: the pool items themselves (x, z, age
