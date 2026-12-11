@@ -394,16 +394,24 @@
     return R * lerp(PROF_R[i], PROF_R[i + 1], u);
   }
 
-  function drawBalloon(b, t) {
+  function drawBalloon(b, t, sunX, sunY) {
     const sway = Math.sin(t * b.swayW + b.swayP) * b.swayA;
     const bx = b.x + sway + state.camX * (0.35 + b.z * 0.65);
     const by = b.y + state.camY * (0.35 + b.z * 0.65);
     const R = b.R;
     const EH = R * 2.45;                 // envelope height
     const topY = by - EH * 0.62;         // crown
+    const rot = Math.sin(t * 0.31 + b.swayP * 2) * 0.035 + sway * 0.0006;
     ctx.save();
     ctx.translate(bx, by);
-    ctx.rotate(Math.sin(t * 0.31 + b.swayP * 2) * 0.035 + sway * 0.0006);
+    ctx.rotate(rot);
+    // unit vector balloon -> sun, in the balloon's rotated space: the one
+    // light direction every stripe, shade and rim on this balloon obeys
+    const dx = sunX - bx, dy = sunY - by;
+    const cosR = Math.cos(rot), sinR = Math.sin(rot);
+    const lx = dx * cosR + dy * sinR, ly = -dx * sinR + dy * cosR;
+    const ll = Math.hypot(lx, ly);
+    const ux = ll > 0.001 ? lx / ll : 0.7, uy = ll > 0.001 ? ly / ll : -0.7;
 
     const hazeCol = HAZE;
     const haze = b.haze;
@@ -445,22 +453,24 @@
       ctx.fillStyle = cols[k % cols.length];
       ctx.fill();
     }
-    // limb shading (edges darken) + vertical light (crown lighter, mouth shaded)
-    let lg = ctx.createLinearGradient(-R, 0, R, 0);
-    lg.addColorStop(0, 'rgba(20,10,30,0.42)');
-    lg.addColorStop(0.28, 'rgba(20,10,30,0)');
-    lg.addColorStop(0.72, 'rgba(20,10,30,0)');
-    lg.addColorStop(1, 'rgba(20,10,30,0.5)');
+    // limb shading follows the sun: the limb facing away falls into shadow,
+    // the sun-side limb stays open (asymmetric, per balloon)
+    let lg = ctx.createLinearGradient(-ux * R * 1.15, -uy * R * 1.15, ux * R * 0.55, uy * R * 0.55);
+    lg.addColorStop(0, 'rgba(20,10,30,0.5)');
+    lg.addColorStop(0.42, 'rgba(20,10,30,0.06)');
+    lg.addColorStop(1, 'rgba(20,10,30,0)');
     ctx.fillStyle = lg; ctx.fill(envPath);
     lg = ctx.createLinearGradient(0, topY - by, 0, topY - by + EH);
     lg.addColorStop(0, 'rgba(255,220,170,0.16)');
     lg.addColorStop(0.5, 'rgba(0,0,0,0)');
     lg.addColorStop(1, 'rgba(24,10,26,0.34)');
     ctx.fillStyle = lg; ctx.fill(envPath);
-    // sunrise rim light on the sun side (sun sits right of center)
-    lg = ctx.createLinearGradient(R * 0.2, 0, R * 1.1, 0);
-    lg.addColorStop(0, 'rgba(255,190,120,0)');
-    lg.addColorStop(1, `rgba(255,196,126,${0.4 * (1 - haze)})`);
+    // sunrise rim light: broad warm wash on the sun-side half of the envelope
+    const rimA = 1 - haze;
+    lg = ctx.createLinearGradient(-ux * R * 0.25, -uy * R * 0.25, ux * R * 1.05, uy * R * 1.05);
+    lg.addColorStop(0, 'rgba(255,180,110,0)');
+    lg.addColorStop(0.6, `rgba(255,186,116,${0.10 * rimA})`);
+    lg.addColorStop(1, `rgba(255,196,126,${0.30 * rimA})`);
     ctx.fillStyle = lg; ctx.fill(envPath);
     // burner glow inside the envelope (additive, from the mouth up)
     if (b.burn > 0.02) {
@@ -478,6 +488,29 @@
     ctx.strokeStyle = `rgba(30,16,34,${0.5 * (1 - haze * 0.5)})`;
     ctx.lineWidth = Math.max(1, R * 0.02);
     ctx.stroke(envPath);
+
+    // sunrise rim over the outline: a crisp warm edge hugging the sun-side
+    // silhouette (stroke centred on the path, clipped so only the inner half
+    // shows); the gradient fades it at crown and mouth where the limb turns
+    // away from the sun, so the dark contour survives on the far side
+    ctx.save();
+    ctx.clip(envPath);
+    ctx.lineJoin = 'round';
+    let rg = ctx.createLinearGradient(-ux * R * 0.35, -uy * R * 0.35, ux * R * 1.02, uy * R * 1.02);
+    rg.addColorStop(0, 'rgba(255,206,140,0)');
+    rg.addColorStop(0.5, `rgba(255,206,140,${0.14 * rimA})`);
+    rg.addColorStop(1, `rgba(255,214,152,${0.66 * rimA})`);
+    ctx.strokeStyle = rg;
+    ctx.lineWidth = R * 0.17;
+    ctx.stroke(envPath);
+    rg = ctx.createLinearGradient(-ux * R * 0.35, -uy * R * 0.35, ux * R * 1.02, uy * R * 1.02);
+    rg.addColorStop(0, 'rgba(255,236,196,0)');
+    rg.addColorStop(0.55, `rgba(255,236,196,${0.12 * rimA})`);
+    rg.addColorStop(1, `rgba(255,240,206,${0.8 * rimA})`);
+    ctx.strokeStyle = rg;
+    ctx.lineWidth = R * 0.055;
+    ctx.stroke(envPath);
+    ctx.restore();
 
     // crown ring + vent
     ctx.beginPath();
@@ -903,7 +936,7 @@
       b.y += Math.sin(t * 0.5 + b.swayP) * 1.6 * dt;
       if (b.y < -b.R * 3.4) respawnBalloon(b);
       if (b.burn > 0.25 && Math.random() < b.burn * 0.5) spawnEmbers(b);
-      drawBalloon(b, t);
+      drawBalloon(b, t, sx, sy);
     }
 
     // foreground fog wisps over the fields (balloons sink into them)
