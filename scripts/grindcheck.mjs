@@ -24,6 +24,14 @@ const ok = (name, cond, extra = '') => {
     if (!cond) fails++
 }
 
+// #6191 — generic re-root for data-URL import mutants. Every `from './X.js'`
+// in a source text becomes a file URL under src/games/GrindCity/, so mutant
+// modules resolve without hand-extended family lists (the 30 false SURVIVORS
+// of nightly 48694514221 were an unlisted ./puddles.js import). Sites that
+// need more than this (extra rewrites, per-family maps) keep their own.
+const GC_DIR = new URL('../src/games/GrindCity/', import.meta.url).href
+const rerootImports = (src) => src.replace(/from '\.\/([\w-]+\.js)'/g, (_m, f) => `from '${GC_DIR}${f}'`)
+
 // --mutate [rule] breaks one load-bearing rule; the check MUST go red.
 // Bare --mutate (nightly form, #601) runs every rule in fresh children.
 import { fileURLToPath } from 'node:url'
@@ -33,6 +41,7 @@ const MUTI = process.argv.indexOf('--mutate')
 const MUT = MUTI > -1 ? process.argv[MUTI + 1] : null
 if (MUTI > -1 && !MUT) {
     let died = 0
+    let crashed = 0
     const RULES = ['letters', 'gap', 'replay', 'bed', 'gems', 'shade', 'grab', 'stall', 'tell', 'momentum', 'variety', 'nearmiss', 'bestline', 'bankline', 'codec', 'beats', 'store', 'sharewire', 'sfxduck', 'clone', 'need', 'sched', 'searchwire', 'restore', 'unpackclone', 'valid', 'runwire', 'runage', 'bankcap', 'ampl', 'revert', 'stance', 'special', 'charge', 'megacharge', 'chal', 'ghost', 'verdict', 'racedelta', 'stage', 'tour', 'squash', 'ladder', 'recapfold', 'recaptape', 'recapwire', 'poses', 'twist', 'tuck', 'mirror', 'strollers', 'lanes', 'sunward', 'coach', 'lifewire', 'wind', 'step', 'snapout', 'windx', 'teach', 'teachdone', 'teachloop', 'teachgate', 'teachfloor', 'teachtally', 'teachgrind', 'teachmanual', 'teachdemo', 'teachbeats', 'teachping', 'teachrail', 'railpop', 'railhold', 'railglue', 'readfloor', 'shopbank', 'shopspend', 'shoppaint', 'socksell', 'wearauto', 'socktype', 'keepgreet', 'keepbuy', 'keeprefuse', 'keeppaint', 'shelfcrown', 'shelldens', 'shelfladder', 'keephero', 'keepfitout', 'keepfitgreet', 'keepslotkeys', 'keepbrand', 'buychime', 'shelfcols', 'rigpop', 'rigroll', 'rigsave', 'rigland', 'rigtext', 'rigbrand', 'rigvoice',
         'spotpay', 'spotarm', 'spotfree', 'spotbank', 'spotonce', 'spottext',
         'savebank', 'savecash', 'savecap', 'savedep', 'savewire',
@@ -136,11 +145,14 @@ if (MUTI > -1 && !MUT) {
         'polishunlit', 'polishnorm', 'polishflat', 'polishflat201', 'polishinvert']
     for (const rule of RULES) {
         const res = spawnSync(process.execPath, [SELF, '--mutate', rule], { encoding: 'utf8' })
-        // child convention below: exit 0 = the rule broke and the check saw red
+        // child convention below: exit 0 = the rule broke and the check saw red.
+        // A crashed child (harness bug — died before its pins ran) is NOT a
+        // survivor: nightly 48694514221 printed 30 false SURVIVORS that way.
         if (res.status === 0) { died++; console.log(`mutant dies: ${rule}`) }
-        else console.log(`mutant SURVIVES: ${rule} — check is toothless`)
+        else if ((res.stdout || '').includes('SURVIVED')) console.log(`mutant SURVIVES: ${rule} — check is toothless`)
+        else { crashed++; console.log(`mutant CRASHED: ${rule} — harness bug, child died before pins ran`) }
     }
-    console.log(died === RULES.length ? `ALL MUTANTS CAUGHT (${died}/${RULES.length})` : `${died}/${RULES.length} mutants caught`)
+    console.log(died === RULES.length ? `ALL MUTANTS CAUGHT (${died}/${RULES.length})` : `${died}/${RULES.length} mutants caught${crashed ? ` — ${crashed} CRASHED (harness bug, not survivors)` : ''}`)
     process.exit(died === RULES.length ? 0 : 1)
 }
 
@@ -830,9 +842,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'tuck' ? artRaw.replace('crouch + tuck', 'crouch + 0')
         : MUT === 'mirror' ? artRaw.replace('s.sw ? 1 : 0', '0')
         : artRaw
-    const dataSrc = artMut
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const dataSrc = rerootImports(artMut
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const AM = artMut === artRaw
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
@@ -997,10 +1008,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /models\/characters\/\$\{ghost \? 'skater-girl' : 'skater-boy'\}\.glb/.test(rdRaw))
     // the poseSkater hook: wind-blended D (all ten channels) reaches the rider
     const ARTMOD = MUT === 'riderhook' ? await import('data:text/javascript;base64,' + Buffer.from(
-        art15.replace('rig.hero && rig.heroPoseFn', 'false && rig.hero && rig.heroPoseFn')
-            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
-            .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
+        rerootImports(art15.replace('rig.hero && rig.heroPoseFn', 'false && rig.hero && rig.heroPoseFn')
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     ).toString('base64')) : await import('../src/games/GrindCity/art.js')
     let hookCalls = []
     const hRig = {
@@ -1344,9 +1353,8 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         : MUT === 'windx' ? artRaw.replace('Number.isFinite(v) ? Math.max(1, Math.min(10, v)) : 1', '1')
         : MUT === 'windpopdead' ? artRaw.replace("POP = v === true || v === 'true'", 'POP = false')
         : artRaw
-    const dataSrc = artMut
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const dataSrc = rerootImports(artMut
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const AM = artMut === artRaw
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(dataSrc).toString('base64'))
@@ -12648,7 +12656,6 @@ const WORDS62 = {
     const simRaw91 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const artRaw91 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const cabRaw91 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const BASE91 = new URL('../src/games/GrindCity/', import.meta.url).href
     ok('#3941 slice 91 the source carries exactly two side writes and two leans (one law, two verbs; #4675: grind\'s read also feeds the hand-pick below)',
         (simRaw91.match(/side: lat > 0 \? -1 : 1/g) || []).length === 2
         && (artRaw91.match(/\.side \|\| 0/g) || []).length === 2
@@ -12663,7 +12670,7 @@ const WORDS62 = {
     const SM91 = simSrc91 === simRaw91
         ? { makeGame, step, stateOf }
         : await import('data:text/javascript;base64,' + Buffer.from(
-            simSrc91.replace(/from '\.\/(park|levels)\.js'/g, `from '${BASE91}$1.js'`)
+            rerootImports(simSrc91)
         ).toString('base64'))
 
     // A straight, non-coping rail with room on both sides.
@@ -12724,9 +12731,8 @@ const WORDS62 = {
 
     // ── the pose end: the deck leans onto the side ──
     const artSrc91 = MUT === 'railflat' ? artRaw91.replace('gside * GRIND_LEAN', '0') : artRaw91
-    const artData91 = artSrc91.replace("import * as THREE from 'three'",
-        'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${BASE91}$1.js'`)
+    const artData91 = rerootImports(artSrc91.replace("import * as THREE from 'three'",
+        'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const AM91 = artSrc91 === artRaw91 ? await import('../src/games/GrindCity/art.js') : await import('data:text/javascript;base64,' + Buffer.from(artData91).toString('base64'))
     const fakeRig91 = () => ({
         g: { position: { set() {} }, rotation: { x: 0, y: 0, z: 0 } },
@@ -15130,9 +15136,8 @@ const WORDS62 = {
         : MUT === 'carvesnap' ? artRaw115.replace('dt > 0 ? Math.min(1, dt / CARVE_EASE) : 0.5', '1')
         : MUT === 'carveleak' ? artRaw115.replace("!s.air && !s.grind && !s.stall && !s.manual && s.phase === 'play'", 'true')
         : artRaw115
-    const src115 = artMut115
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const src115 = rerootImports(artMut115
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const AM115 = artMut115 === artRaw115
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(src115).toString('base64'))
@@ -15264,9 +15269,8 @@ const WORDS62 = {
 {
     const artRaw117 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const artMut117 = MUT === 'truckflat' ? artRaw117.replace('export const CARVE_TRUCK_ROLL = 0.055', 'export const CARVE_TRUCK_ROLL = 0') : artRaw117
-    const src117 = artMut117
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
+    const src117 = rerootImports(artMut117
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const AM117 = artMut117 === artRaw117
         ? await import('../src/games/GrindCity/art.js')
         : await import('data:text/javascript;base64,' + Buffer.from(src117).toString('base64'))
@@ -15355,10 +15359,8 @@ const WORDS62 = {
 // settleflat (#5000 item 5 — the envelope never eases: the hover returns).
 {
     const artRaw118 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
-    const rewrites118 = (src) => src
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
-        .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
+    const rewrites118 = (src) => rerootImports(src
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const artMut118 = MUT === 'wreckdead' ? artRaw118.replace('if (s.bailT > RIG_SAVE_T) cv.full = true', 'if (false) cv.full = true')
         : MUT === 'wrecksave' ? artRaw118.replace('if (s.bailT > RIG_SAVE_T) cv.full = true', 'if (s.bailT > 0) cv.full = true')
         : MUT === 'wrecksink' ? artRaw118.replace('export const WRECK_REST_Y = 0.152', 'export const WRECK_REST_Y = 0.01')
@@ -15676,10 +15678,8 @@ const WORDS62 = {
     const artRaw5037 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const simRaw5037 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const cab5037 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
-    const rewrites5037 = (src) => src
-        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-        .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
-        .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)
+    const rewrites5037 = (src) => rerootImports(src
+        .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))
     const artMut5037 = MUT === 'nosedead' ? artRaw5037.replace('if (!(s.air && s.airTrick && s.airTrick.nollie && s.airTrick.flip)) return 0', 'if (true) return 0')
         : MUT === 'nosesign' ? artRaw5037.replace('pitch: -NOLLIE_DIP * k', 'pitch: NOLLIE_DIP * k')
         : MUT === 'nosehold' ? artRaw5037.replace('return p >= 1 ? 0 : p', 'return p')
@@ -17225,9 +17225,8 @@ const WORDS62 = {
     if (MUT === 'sparkhush') cabSrc143 = cabSrc143.replace(/, sparkT\)/g, ')').replace(', STEEL_DUST.deck)', ')')
     const AA143 = artSrc143 === artRaw143
         ? await import('../src/games/GrindCity/art.js')
-        : await import('data:text/javascript;base64,' + Buffer.from(artSrc143
-            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
-            .replace(/from '\.\/(park|sim|ambience|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(artSrc143
+            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`))).toString('base64'))
     const hx = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
     const bshare = (n) => { const [r, g, b] = hx(n); return b / (r + g + b) }
 
@@ -17354,9 +17353,8 @@ const WORDS62 = {
     if (MUT === 'copingamber') artSrc144 = artSrc144.replace('coping: 0xfff2d2,', 'coping: 0xffc850,')
     const AA144 = artSrc144 === artRaw144
         ? await import('../src/games/GrindCity/art.js')
-        : await import('data:text/javascript;base64,' + Buffer.from(artSrc144
-            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`)
-            .replace(/from '\.\/(park|sim|ambience|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(artSrc144
+            .replace("import * as THREE from 'three'", `import * as THREE from '${new URL('../node_modules/three/build/three.module.js', import.meta.url).href}'`))).toString('base64'))
 
     // N1 — source & site: the signature is ONE read of the SAME exported steelOf
     // the physics spends at the bite, beside the pools it labels; the live leg
@@ -17721,10 +17719,8 @@ const WORDS62 = {
         : artRaw147
     const AM147 = artSrc147 === artRaw147
         ? await import('../src/games/GrindCity/art.js')
-        : await import('data:text/javascript;base64,' + Buffer.from(artSrc147
-            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|sim|ambience|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)
-            .replace(/from '\.\/rider\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}rider.js'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(artSrc147
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))).toString('base64'))
     const ri147 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT147 = 1 / 60
 
@@ -18093,9 +18089,8 @@ const WORDS62 = {
     const artSrc149 = MUT === 'leanmute' ? artRaw149.replace(LEAN_G, 'g.rotation.z = 0') : artRaw149
     const A149 = artSrc149 === artRaw149
         ? await import('../src/games/GrindCity/art.js')
-        : await import('data:text/javascript;base64,' + Buffer.from(artSrc149
-            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))')
-            .replace(/from '\.\/(park|ambience|sim|wear|polish|puddles)\.js'/g, `from '${new URL('../src/games/GrindCity/', import.meta.url).href}$1.js'`)).toString('base64'))
+        : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(artSrc149
+            .replace("import * as THREE from 'three'", 'const THREE = globalThis.__ART3 || (globalThis.__ART3 = new Proxy(function () {}, { get: () => globalThis.__ART3, apply: () => globalThis.__ART3 }))'))).toString('base64'))
     const ri149 = (id) => RAILS.findIndex((r) => r.id === id)
     const DT149 = 1 / 60
     const SB149 = 1.15
