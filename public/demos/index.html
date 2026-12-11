@@ -704,6 +704,19 @@
     <div class="meta"><span>CANVAS 2D · SIX BAUBLES · SYNTH CHIMES</span><span>2026-12-10</span></div>
   </a>
 
+  <a class="card" id="inkwater-qwen4" style="margin-top:18px">
+    <div class="row">
+      <span class="name">INK IN WATER <span class="mchip m-qwen4" title="Qwen4 35B-A3B oQ4e (MTP) · via opencode">QWEN4</span></span>
+      <span class="play">OPEN ▸</span>
+    </div>
+    <p class="desc">Drops of ink falling into a glass tank and curling into plumes, as a real
+      fluid simulation: a Stam stable-fluids solver — advection, pressure projection, vorticity
+      confinement — with dye sinking under its own weight, rendered as sumi-black ink with an
+      indigo heart on a dark studio set. The dropper cycles on its own; tap the water and a wisp
+      answers, drag to stir the plumes, M mutes the plop and the stir noise.</p>
+    <div class="meta"><span>CANVAS 2D · STAM FLUIDS · SYNTH AUDIO</span><span>2026-12-11</span></div>
+  </a>
+
   <p class="more">MORE DEMOS COMING SOON</p>
 
   <footer>
@@ -763,6 +776,7 @@
   document.getElementById('xmas-fire').href = base + 'xmas-fire.html'
   document.getElementById('xmas-presents').href = base + 'xmas-presents.html'
   document.getElementById('xmas-treats').href = base + 'xmas-treats.html'
+  document.getElementById('inkwater-qwen4').href = base + 'inkwater-qwen4.html'
 </script>
 <script>
 window.DEMO_INDEX = { demos: [
@@ -819,6 +833,8 @@ window.DEMO_INDEX = { demos: [
   { el: 'xmas-presents', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [5886], span: '~1 h', assist: 'solo' },
   // Christmas group (#5887) — theme group, not a model-test round
   { el: 'xmas-treats', builder: { tag: 'QWEN', model: 'Qwen4-35B-A3B-oQ4e-mtp', where: 'via opencode' }, issues: [5887], span: '~6 h', assist: 'solo' },
+  // model trial round 4 — INK IN WATER (#6174): qwen4, the same brief Inkling built on #6170
+  { el: 'inkwater-qwen4', builder: { tag: 'QWEN4', model: 'Qwen4 35B-A3B oQ4e (MTP)', where: 'via opencode' }, issues: [6174], span: '~7 h', assist: 'solo' },
 ]};
 </script>
 <script src="credits.js"></script>

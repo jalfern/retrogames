@@ -6,11 +6,20 @@
 <title>INK IN WATER — retrogames demos</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0b0d14; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #hud {
+    position:fixed; left:max(14px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom));
+    z-index:4; font:10px/1.7 Georgia, serif; letter-spacing:.22em; text-transform:uppercase;
+    color:#d8ddf0; background:rgba(11,14,26,.6); border:1px solid rgba(120,132,200,.35);
+    border-radius:999px; padding:8px 16px; pointer-events:none; white-space:nowrap;
+    box-sizing:border-box; /* credits.js reserves the tag's column by max-width (#1078) */
+  }
+  @media (max-width: 640px) { #hud { font-size: 9px; letter-spacing:.14em; } }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="hud">drag to stir · tap the water for ink · M mutes</div>
 <script>
 'use strict';
 /* ============================================================
@@ -640,5 +649,6 @@ window.DEMO_CREDITS = {
 };
 </script>
 <script src="credits.js"></script>
+<script src="feedback.js"></script>
 </body>
 </html>
