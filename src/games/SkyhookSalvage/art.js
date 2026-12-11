@@ -438,8 +438,29 @@ export function buildWreck(w, rustTex) {
 // the rigs are the only other hearth-light on the sea — and a red crown beacon
 // that blinks. Draw owns the juice: the flame flickers, the beacon blinks.
 // the crown beacon wears the rig's TIER colour (slice 5): red → amber →
-// green → blue, clamped at the last — the upgrade is visible on the steel
-export const TIER_BEACON = [0xff3b30, 0xffb340, 0x9dffb0, 0x7fd7ff]
+// green → blue. Slice 9 extends the ramp past four — tiers 5–8 wear their own
+// colours (violet → magenta → lime → white-hot) and the ramp CYCLES past
+// eight: no tier ever clamps onto another's colour, the old disease. Tiers
+// 1–4 are shipped law and never move; the T# the board chip prints beside the
+// colour is the authority — the colour is the rank flash.
+export const TIER_BEACON = [
+    0xff3b30, // T1 red — the original crown
+    0xffb340, // T2 amber
+    0x9dffb0, // T3 mint-green
+    0x7fd7ff, // T4 sky
+    0xc79bff, // T5 violet — the ramp turns elite
+    0xff6ad5, // T6 magenta
+    0xd8ff54, // T7 lime
+    0xffffff, // T8 white-hot — the forge's own incandescent
+]
+
+// The crown law (slice 9): one pure function, both wearers. The crown beacon
+// and the board's tier chip / progress bar read THIS, so they can never lie
+// about each other — the old clamp lived twice and could have drifted.
+// `(tier || 1)` guards the empty rig; past the ramp the colours cycle.
+export function tierBeacon(tier) {
+    return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]
+}
 
 export function buildRig(rig, rustTex) {
     const group = new THREE.Group()
@@ -509,11 +530,11 @@ export function buildRig(rig, rustTex) {
         group.add(lamp)
     }
 
-    // crown beacon — blinking on the derrick top. Slice 5: it wears the rig's
-    // TIER colour (red → amber → green → blue) — rebuildRigs on delivery makes
-    // the upgrade visible on the steel.
+    // crown beacon — blinking on the derrick top. It wears the rig's TIER
+    // colour from the crown law (slice 9: the full ramp, no clamp) —
+    // rebuildRigs on delivery makes the upgrade visible on the steel.
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8),
-        new THREE.MeshBasicMaterial({ color: TIER_BEACON[Math.min((rig.tier || 1) - 1, TIER_BEACON.length - 1)] }))
+        new THREE.MeshBasicMaterial({ color: tierBeacon(rig.tier) }))
     beacon.position.set(-5, D + dH + 0.5, -5)
     group.add(beacon)
 
@@ -598,7 +619,8 @@ function paintBoard(g, w, h, read) {
     for (const [rx, ry] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) {
         g.beginPath(); g.arc(rx, ry, 5, 0, Math.PI * 2); g.fill()
     }
-    const tierColor = '#' + TIER_BEACON[Math.min(read.tier - 1, TIER_BEACON.length - 1)].toString(16).padStart(6, '0')
+    // the chip and the bar wear the crown law — the same function as the beacon
+    const tierColor = '#' + tierBeacon(read.tier).toString(16).padStart(6, '0')
     // header — the board's name, stencil-wide
     g.fillStyle = '#aebbc6'
     g.font = 'bold 30px monospace'

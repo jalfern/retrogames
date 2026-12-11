@@ -187,7 +187,7 @@ carries `rigContract`, the task left across the field).
 
 **Honest gaps (slice 5):** the contract read lives on the carry HUD only — there is no
 per-rig board anywhere else (landed in slice 8 — below); the tier beacon colours cap at four
-(tier 5+ keeps the blue);
+(tier 5+ keeps the blue — landed in slice 9, below);
 wind push still has no visual on the ship itself, and distant cells still don't dim the moon
 (slice-4 gaps that remain).
 
@@ -233,7 +233,8 @@ mirror of it.
   a cell's core — max push, everything fires at once), plus a DebugKit wind-push readout.
 
 **Honest gaps (slice 6):** the contract read still lives on the carry HUD only (no per-rig
-board — landed in slice 8, below); the tier beacon colours still cap at four; distant cells
+board — landed in slice 8, below); the tier beacon colours still cap at four (landed in
+slice 9, below); distant cells
 still don't dim the moon (landed in slice 7, above).
 
 ## The moon dims with the approaching systems (slice 7)
@@ -263,7 +264,8 @@ calls `moonDim`, so the hash never moves.
   DebugKit moon-dim readout.
 
 **Honest gaps (slice 7):** the contract read still lives on the carry HUD only (no per-rig
-board — landed in slice 8, below); the tier beacon colours still cap at four.
+board — landed in slice 8, below); the tier beacon colours still cap at four (landed in
+slice 9, below).
 
 ## The rig reads its own task (slice 8)
 
@@ -297,8 +299,40 @@ the hash never moves.
   line. Teach line: "RIGS WEAR THEIR TASK ON THE DECK BOARD — FILL A CONTRACT FOR BONUS PAY".
 
 **Honest gaps (slice 8):** the tier beacon colours still cap at four (tier 5+ keeps the blue,
-on the beacon and the board chip alike); the board shows counts, not the pay table (what a
-delivery is worth lives on the HUD).
+on the beacon and the board chip alike — landed in slice 9, below); the board shows counts,
+not the pay table (what a delivery is worth lives on the HUD).
+
+## The crown keeps ramping (slice 9)
+
+Slice 5 gave the crown beacon four colours and clamped past them — tier 5+ kept the blue on
+both the beacon and the board chip, and the clamp lived **twice** (beacon material, board
+paint) where it could drift. Slice 9 closes the chain's last rung: **the crown law** — one
+pure function, every tier wears its own colour, no clamp anywhere.
+
+- **`tierBeacon(tier)` — the crown law** (`art.js`, beside the palette): `TIER_BEACON` grows
+  to eight. T1–T4 are the shipped ramp and never move (red `ff3b30` → amber `ffb340` →
+  mint `9dffb0` → sky `7fd7ff`); T5–T8 turn elite — violet `c79bff` → magenta `ff6ad5` →
+  lime `d8ff54` → white-hot `ffffff`, the forge's own incandescent. Past eight the ramp
+  **cycles** (`(tier−1) % 8`): a clamped crown is the old disease. The T# the chip prints
+  beside the colour is the authority — the colour is the rank flash.
+- **Both wearers read the one function**: the crown beacon's material and the board's tier
+  chip + progress bar all call `tierBeacon`, so they can never lie about each other — the
+  old clamp was duplicated at both sites and could have drifted.
+- **Presentation-only**: `tickSim` never calls `tierBeacon` — the hash never moves. (`tier`
+  itself has ridden `hashState` as sim state since slice 5.)
+- **The harness**: `skyhookcheck` pins the crown — T1–T4 exact (never re-litigated), T5–T8
+  exact and none the old blue, eight distinct entries, the wrap (T9=T1, T12=T4, T16=T8),
+  `buildRig`'s beacon agreeing with the law across the wrap, purity across 50 reads and the
+  empty-rig guard. **159/159**; the `beaconstale` mutant (the clamp returns) goes red on the
+  wrap pin.
+- **DEV hook**: `__skyhookTest.tier(i, n)` sets a rig's tier, re-tasks the contract like the
+  sim and rebuilds — the browser proof reads the law's colour and the beacon's actual one
+  back and requires them equal.
+
+**Honest gaps (slice 9):** the board shows counts, not the pay table (slice-8 gap, still
+owed); the ramp cycles at eight — a rig ground past T9 repeats colours, and whether a deeper
+elite band (or a pulse keyed to tier) is worth it is a taste call; the beacon is a flat
+self-lit sphere — no halo, no tier-keyed blink rate.
 
 ## Attract mode is the win proof
 
