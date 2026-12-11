@@ -371,7 +371,10 @@ export default function HexwardensGame() {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                /* #1748: the rotate hint's card lands dead-center on phone
+                   portrait — the same spot this marquee lives. Hide the
+                   centered copy while the hint is set (ArenaArchery/Myst). */
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center text-center px-6 pointer-events-none [html[data-rotate-hint]_&]:invisible">
                     <h1 className="text-4xl font-black mb-2" style={{ color: '#ffd23e', textShadow: '3px 0 0 #7a4a1f, -3px 0 0 #4a5568, 0 10px 24px #000' }}>HEXWARDENS</h1>
                     <div className="font-mono mb-6" style={{ fontSize: 10, letterSpacing: '.4em', color: 'rgba(255,255,255,.55)' }}>FOUR WARDENS · ONE WARBAND · FOG AND HIGH GROUND</div>
                     <AttractMessage className="mb-6 text-amber-100/80" messages={MESSAGES} />
