@@ -48,6 +48,12 @@
 //      cap (wind edge, 1.5× radius), the cap itself, zero beyond the reach,
 //      the clamp under three systems, the life fade, monotone approach,
 //      purity across 50 reads;
+//   12. the deck board tells the truth (slice 8) — contractBoard(rig) is the
+//      pure read the rig's deck board paints (tier, done fills, contract
+//      length — exact counts, the tier rollover at a full board, purity
+//      across 50 reads); boardDirty(a, b) is the no-lie mirror rule: it
+//      fires on the first paint and on ANY field moving, silent when nothing
+//      moved — a frozen board is a lying board;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -77,6 +83,9 @@
 //      node scripts/skyhookcheck.mjs --mutate=moondim-reach (the moon's penumbra dies → red)
 //      node scripts/skyhookcheck.mjs --mutate=moondim-nolife (a dying system's grip never fades → red)
 //      node scripts/skyhookcheck.mjs --mutate=moondim-clamp (the moon can fully vanish → red)
+//      node scripts/skyhookcheck.mjs --mutate=board-lie     (the board shows the remainder → red)
+//      node scripts/skyhookcheck.mjs --mutate=board-dirtydead (the board never repaints → red)
+//      node scripts/skyhookcheck.mjs --mutate=board-noretask  (the refilled contract lies → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -151,6 +160,13 @@ if (MUT) {
         'moondim-nolife': { from: 'const fade = Math.min(1, c.life / MOON_LIFE_FADE)', to: 'const fade = 1', note: "a dissipating system's grip never fades" },
         // the cap dies — three systems can put the moon fully away.
         'moondim-clamp': { from: 'return Math.min(dim, MOON_DIM_MAX)', to: 'return dim', note: 'the moon can fully vanish — the cap is dead' },
+        // the board lies about the count — done reads the remainder, not the fills.
+        'board-lie': { from: 'const done = Math.max(0, Math.min(len, len - rig.contract))', to: 'const done = rig.contract', note: 'the contract board shows the remainder, not the fills' },
+        // the mirror never repaints — the board freezes and lies by staleness.
+        'board-dirtydead': { from: 'return !prev || prev.tier !== next.tier || prev.done !== next.done || prev.len !== next.len', to: 'return false', note: 'the board mirror never repaints — a frozen board lies' },
+        // the re-task resets to the first-tier quota — a tier-2 board shows
+        // phantom progress (done 1 of q+1) the moment the contract refills.
+        'board-noretask': { from: 'catchRig.contract = catchRig.contractLen', to: 'catchRig.contract = RIG_QUOTA', note: 'the refilled contract starts at the flat quota — the board lies' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -178,6 +194,7 @@ const {
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
+    contractBoard, boardDirty,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -229,7 +246,7 @@ const setDownCycle = (g, alt = 20) => {
     return { rig, w, events, removed: !g.wrecks.includes(w) }
 }
 
-console.log('SKYHOOK SALVAGE — skyhookcheck (slice 7: the moon dims with the systems)')
+console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own task)')
 
 // — 1. boot —
 {
@@ -1319,6 +1336,54 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 7: the moon dims with the s
         ok('moon: pure — 50 reads never touch the cells', JSON.stringify(cells) === snap)
     }
 }
+
+    // — 12: the deck board tells the contract truth, and only when it moves —
+    // contractBoard(rig) is pure sim law (no presentation): the exact read the
+    // board paints. boardDirty(a, b) is the no-lie mirror rule — a frozen
+    // board is a lying board, so ANY field moving owes a repaint.
+    {
+        const g = makeGame(0x5eed)
+        g.nextStrike = 1e9   // isolate: no bolt over the task
+        const q = RIG_QUOTA
+        // — boot: every board reads an empty tier-1 contract —
+        const reads = g.rigs.map((r) => contractBoard(r))
+        ok('board: every fresh board reads {done:0, len:quota, tier:1}',
+            reads.length === g.rigs.length &&
+                reads.every((b) => b.done === 0 && b.len === q && b.tier === 1),
+            JSON.stringify(reads.slice(0, 2)))
+        // — one scripted delivery moves exactly one board —
+        setDownCycle(g, 20)
+        const after1 = contractBoard(g.rigs[0])
+        ok('board: one delivery = done 1',
+            after1.done === 1 && after1.len === q && after1.tier === 1,
+            JSON.stringify(after1))
+        ok('board: the other boards are untouched',
+            g.rigs.slice(1).every((r) => contractBoard(r).done === 0))
+        // — a full contract rolls the tier: new tier, empty count, len + 1 —
+        for (let i = 1; i < q; i++) setDownCycle(g, 20)
+        const rolled = contractBoard(g.rigs[0])
+        ok('board: a full contract rolls the tier (tier 2, done 0, len quota+1)',
+            rolled.tier === 2 && rolled.done === 0 && rolled.len === q + 1,
+            JSON.stringify(rolled))
+        // — pure: 50 reads never drift the sim (hash, contract, tick stable) —
+        const before = { hash: hashState(g), contract: g.rigs[0].contract, tick: g.tick }
+        let same = true
+        for (let i = 0; i < 50; i++) {
+            if (JSON.stringify(contractBoard(g.rigs[0])) !== JSON.stringify(contractBoard(g.rigs[0]))) same = false
+        }
+        const after = { hash: hashState(g), contract: g.rigs[0].contract, tick: g.tick }
+        ok('board: contractBoard is pure — 50 reads never touch the rig',
+            same && before.hash === after.hash &&
+                before.contract === after.contract && before.tick === after.tick)
+        // — boardDirty: fires on the first paint and on ANY field change —
+        const b0 = contractBoard(g.rigs[0])
+        ok('board: boardDirty fires on the first paint', boardDirty(null, b0) === true)
+        ok('board: boardDirty is silent when nothing moved', boardDirty(b0, contractBoard(g.rigs[0])) === false)
+        ok('board: boardDirty fires on done', boardDirty(b0, { ...b0, done: b0.done + 1 }) === true)
+        ok('board: boardDirty fires on tier', boardDirty(b0, { ...b0, tier: b0.tier + 1 }) === true)
+        ok('board: boardDirty fires on len', boardDirty(b0, { ...b0, len: b0.len + 1 }) === true)
+    }
+
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
 if (MUT) {
