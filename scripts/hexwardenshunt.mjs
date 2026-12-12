@@ -1,4 +1,5 @@
-// HEXWARDENS rung-14 probe — the grudge-pair lifecycle.
+// HEXWARDENS rung-14 probe — the grudge-pair lifecycle, plus the rung-16
+// last-stand lens.
 //
 // The gap rung 13 left open (#6167): "the 2.1% of gated pairs the sim never
 // resolves." This probe measures that residual directly. It runs self-play
@@ -9,6 +10,16 @@
 //   · revenge   — a unit of side S killed K (the memory was settled by the blade)
 //   · faded     — the grudge cooled (grudgeWeight → 0) before the game ended
 //   · hot-end   — the grudge was STILL BURNING when the game ended
+//
+// Rung 16 adds the last-stand lens: at the bell the floor is always off (the
+// wiped side is gone, the winner has no enemy), so every pair is also
+// labelled by its HOLDER'S STATE AT THE LAST CONTEST MOMENT — the last turn
+// boundary with living units on both sides, the last time the floor could
+// bite. Cornered holders are "law-lit" (the floor held their grief burning
+// through the endgame); open holders are the rung-14 clock's domain. The
+// probe reports how often a side is cornered at all, the fates of law-lit vs
+// open pairs (did the cornered side settle its feuds by the blade more?),
+// and the residual split: law-lit grief vs clock victims.
 //
 // The residual that "never resolves" is the hot-end set with no revenge: a
 // side still holding a lit grudge against a killer it never caught, with no
@@ -28,7 +39,7 @@
 // (sim.js lines 386/391), so the event log is a complete kill record.
 //
 // Usage: node scripts/hexwardenshunt.mjs [loSeed] [hiSeed]   (default 1000 1299)
-import { makeGame, autoStep, grudgeWeight, grudgeHunt } from '../src/games/Hexwardens/sim.js'
+import { makeGame, autoStep, grudgeWeight, grudgeHunt, lastStand } from '../src/games/Hexwardens/sim.js'
 
 const LO = Number(process.argv[2] ?? 1000)
 const HI = Number(process.argv[3] ?? 1299)
@@ -49,11 +60,35 @@ let huntAvail = 0, turnScans = 0
 const huntStaleHist = {}, huntDistHist = {}
 // per-mission
 const byMission = {}
+// rung 16: the last stand
+let everCornered0 = 0, everCornered1 = 0   // games where a side was cornered at some point
+let corneredTurns = 0                      // side-turns spent cornered across the batch
+let corneredAtBell = 0                     // games whose last contest moment had a side cornered
+// pair fates split by the holder's state at the last contest moment
+const fateLit = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }   // cornered — law-lit
+const fateOpen = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }  // open — the clock's
 
 for (let seed = LO; seed <= HI; seed++) {
     const gs = makeGame(seed)
     let n = 0
-    while (!gs.end && n < 20000) { autoStep(gs); n++ }
+    // rung 16: sample the last stand at every turn boundary; remember the
+    // LAST CONTEST MOMENT — the last boundary with living units on both
+    // sides, the last time the floor could bite.
+    let ever0 = false, ever1 = false, myCorneredTurns = 0
+    let moment = null
+    while (!gs.end && n < 20000) {
+        autoStep(gs); n++
+        const c0 = lastStand(gs, 0), c1 = lastStand(gs, 1)
+        if (c0) { ever0 = true; myCorneredTurns++ }
+        if (c1) { ever1 = true; myCorneredTurns++ }
+        let a0 = 0, a1 = 0
+        for (const u of gs.units) { if (u.alive) { if (u.side === 0) a0++; else a1++ } }
+        if (a0 > 0 && a1 > 0) moment = { c0, c1 }
+    }
+    if (ever0) everCornered0++
+    if (ever1) everCornered1++
+    corneredTurns += myCorneredTurns
+    if (moment && (moment.c0 || moment.c1)) corneredAtBell++
     totalSteps += n
     turnCounts.push(gs.turn)
     games++
@@ -110,6 +145,15 @@ for (let seed = LO; seed <= HI; seed++) {
                     stampAgeHist[age] = (stampAgeHist[age] || 0) + 1
                 }
             }
+            // rung 16: the same fate, split by the holder's state at the
+            // last contest moment — cornered holders are law-lit (the floor
+            // held their grief burning), open holders are the clock's.
+            const lit = moment ? (S === 0 ? moment.c0 : moment.c1) : false
+            const F = lit ? fateLit : fateOpen
+            F.pairs++
+            if (rev) F.revenge++
+            if (!hot) F.faded++
+            if (hot) { F.hotEnd++; if (!rev) F.residual++ }
         }
     }
 
@@ -134,7 +178,7 @@ const tAt = (p) => sortedTurns[Math.floor(p * (sortedTurns.length - 1))]
 const meanTurns = (turnCounts.reduce((a, b) => a + b, 0) / games).toFixed(1)
 const shortGames = turnCounts.filter((t) => t < GRUDGE_FADE_TURNS).length
 
-console.log('=== rung-14 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
+console.log('=== rung-14/16 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
 console.log('games', games, 'wins', wins, 'losses', losses, 'stalls', stalls, 'avg steps/game', (totalSteps / games).toFixed(1))
 console.log('')
 console.log('--- game length (the clock the feuds have to run on) ---')
@@ -170,3 +214,17 @@ for (const m of Object.keys(byMission)) {
     const b = byMission[m]
     console.log('  ' + m + ': games ' + b.games + ' wins ' + b.wins + ' (' + pct(b.wins, b.games) + ') pairs ' + b.pairs + ' (' + (b.pairs / b.games).toFixed(2) + '/game) revenge ' + b.revenge + ' hotEnd ' + b.hotEnd + ' residual ' + b.residual)
 }
+console.log('')
+console.log('--- rung 16: the last stand (the floor\'s texture) ---')
+console.log('  games where side 0 was cornered at some point: ' + everCornered0 + ' (' + pct(everCornered0, games) + ')   side 1: ' + everCornered1 + ' (' + pct(everCornered1, games) + ')')
+console.log('  side-turns spent cornered: ' + corneredTurns + ' (' + (corneredTurns / games).toFixed(2) + '/game)')
+console.log('  games whose LAST CONTEST MOMENT had a side cornered (the last stand at the bell): ' + corneredAtBell + ' (' + pct(corneredAtBell, games) + ')')
+console.log('')
+console.log('--- pair fates by the holder at the last contest moment ---')
+const fateLine = (name, F) => '  ' + name + ': pairs ' + F.pairs + ' — revenge ' + F.revenge + ' (' + pct(F.revenge, F.pairs) + ') — faded ' + F.faded + ' (' + pct(F.faded, F.pairs) + ') — hot at bell ' + F.hotEnd + ' (' + pct(F.hotEnd, F.pairs) + ')'
+console.log(fateLine('cornered (law-lit)', fateLit))
+console.log(fateLine('open (the clock\'s) ', fateOpen))
+console.log('')
+console.log('--- the residual split (hot at end, never revenged) ---')
+console.log('  law-lit (holder cornered at the last contest moment): ' + fateLit.residual + ' (' + pct(fateLit.residual, hotEndNoRevenge) + ')')
+console.log('  clock victims (open holder — the rung-14 artifact):    ' + fateOpen.residual + ' (' + pct(fateOpen.residual, hotEndNoRevenge) + ')')

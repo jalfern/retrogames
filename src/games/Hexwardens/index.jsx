@@ -22,7 +22,7 @@ import {
 import { PRESS, MESSAGES } from './attract.js'
 import {
     makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
-    ledgerRows, GRUDGE_FADE,
+    ledgerRows, lastStand, GRUDGE_FADE,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
@@ -119,10 +119,19 @@ export default function HexwardensGame() {
             const box = h.ledger
             if (!box || !ledgerOpenRef.current || screenRef.current !== 'play' || !gs) return
             const rows = ledgerRows(gs, 0)
-            const sig = `${gs.turn}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
+            // Rung 16: the last stand — when the squad is down to its last
+            // blade, the ledger says so: this side's grief does not cool.
+            const cornered = lastStand(gs, 0)
+            const sig = `${gs.turn}|${cornered ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
             if (sig === ledgerSig) return
             ledgerSig = sig
             box.textContent = ''
+            if (cornered) {
+                const b = document.createElement('div')
+                b.className = 'mb-2 text-rose-300 font-bold'
+                b.textContent = 'LAST STAND — the grief does not cool'
+                box.appendChild(b)
+            }
             if (!rows.length) {
                 const p = document.createElement('div')
                 p.className = 'text-white/40'

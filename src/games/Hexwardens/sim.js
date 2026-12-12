@@ -521,6 +521,7 @@ const GRUDGE_W = 10              // grudge weight of the FIRST remembered death 
 const GRUDGE_STEP = 4            // extra weight per further remembered death, up to the cap (rung 8)
 const GRUDGE_CAP = 3             // stack ceiling: max 10+4·2 = +18 — under bodyguard 20 / general 25 / kill 80
 export const GRUDGE_FADE = 6     // turns until the memory fully cools; a re-stamp re-ignites it (rung 8 — exported for the ledger's fade readout, rung 15)
+export const LAST_STAND_N = 1    // rung 16 — a side at or below this many living units, with a living enemy, is CORNERED: its grief does not cool (exported for the pins)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -637,33 +638,60 @@ function markGrudge(gs, dead, killer) {
     m.set(killer.id, { n: (e?.n ?? 0) + 1, t: gs.turn })
 }
 
+// THE LAST STAND (rung 16, #6167): the endgame's pressure. A side is CORNERED
+// when it has exactly LAST_STAND_N living units and the enemy side still has a
+// living one — zero living is not cornered, it is gone, and a field with no
+// enemy is not a cornering (the rung-8 weight pin's cart-against-no-one field
+// is not a cornering). While cornered the side's grief does NOT cool:
+// grudgeWeight floors at the full stack weight, grudgeGhost stays vivid, and
+// through the existing read sites — grudgeHunt's weight gate, strikeScore's
+// bonus — the cornered side's hunts never stand down. The duality answers
+// rung 14's clock finding: the WINNER's feuds still cool (the fade runs on for
+// every side that is not cornered), and the CORNERED side burns to the last
+// ember — it hunts the blade that killed its kin to the death. Pure, no rng —
+// exported: hexwardenscheck pins it directly.
+export function lastStand(gs, side) {
+    let own = 0, foe = 0
+    for (const u of gs.units) {
+        if (!u.alive) continue
+        if (u.side === side) own++
+        else foe++
+    }
+    return own > 0 && own <= LAST_STAND_N && foe > 0
+}
+
 // The grudge's current score weight for `side` striking `uid`: rung 7's flat
 // GRUDGE_W for one remembered death, stacked by GRUDGE_STEP per further
 // death up to GRUDGE_CAP, faded linearly to zero over GRUDGE_FADE turns
-// since the last stamp (age 0 → full, age ≥ FADE → nothing). Pure, no rng —
-// exported: hexwardenscheck pins it directly.
+// since the last stamp (age 0 → full, age ≥ FADE → nothing). Rung 16: while
+// `side` is cornered (lastStand) the fade yields — the weight floors at the
+// full stack at any age. Pure, no rng — exported: hexwardenscheck pins it directly.
 export function grudgeWeight(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return 0
+    const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
+    if (lastStand(gs, side)) return w   // rung 16: the cornered side's grief does not cool
     const age = Math.max(0, gs.turn - e.t)
     if (age >= GRUDGE_FADE) return 0
-    const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
     return w * (1 - age / GRUDGE_FADE)
 }
 
 // Where side's watchers last saw unit `uid` (#6504 item 1) — the memory ghost
 // the board paints: fresher memory, stronger ghost. Null once the grudge has
 // cooled (age ≥ GRUDGE_FADE — the same clock that fades the hunt weight), with
-// no stamp, or with no trail to place. Presentation data only; never read by
-// any law path. Pure, no rng — exported: hexwardenscheck pins it directly.
+// no stamp, or with no trail to place. Rung 16: the cornered side's ghost
+// never cools out — the same floor as the hunt weight, fresh held at 1.
+// Presentation data only; never read by any law path. Pure, no rng —
+// exported: hexwardenscheck pins it directly.
 export function grudgeGhost(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return null
+    const cornered = lastStand(gs, side)
     const age = gs.turn - e.t
-    if (age < 0 || age >= GRUDGE_FADE) return null
+    if (!cornered && (age < 0 || age >= GRUDGE_FADE)) return null
     const seen = gs.lastSeen[side][uid]
     if (!seen) return null
-    return { c: seen.c, r: seen.r, fresh: 1 - age / GRUDGE_FADE }
+    return { c: seen.c, r: seen.r, fresh: cornered ? 1 : 1 - age / GRUDGE_FADE }
 }
 
 // THE GRUDGE HUNT (rung 9, restored by rung 13): the hottest living grudged

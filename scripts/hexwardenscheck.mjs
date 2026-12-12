@@ -21,6 +21,9 @@
 // · rung 15 (the war ledger — the human-side grudge memory made readable:
 // the record row off the real stamp, fog honesty carried through the reader,
 // in-sight/slain/cooled tags, the hot-first sort, the sides never mix)
+// · rung 16 (the last stand — the cornered side's grief does not cool: the
+// law, the weight floor, the vivid ghost, the hunt that never stands down,
+// the winner-cools/cornered-burns duality, the trade flip through strikeScore)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -36,6 +39,7 @@ import {
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
+    lastStand, LAST_STAND_N,
     ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
 
@@ -1212,7 +1216,11 @@ const strikeReach = (gs, u, c, rr) => {
         // the squad wins 6/40 without the law, 9/40 with it (x10 batch:
         // 14 → 24). The rung-7 grudge reorders target choice and moved
         // this batch to 8/40 — rung 8's deepening-and-cooling re-measured
-        // the same 8/40. The pin sits exactly on its bound; either
+        // the same 8/40. Rung 16's last stand moved it to 7/40: on the
+        // cruelest mission the cornered wardens hunt instead of kiting —
+        // the last stand makes HOLD THE FORD crueler, not unwinnable (the
+        // same move rung 7 documented when it took 9 → 8). Still winnable,
+        // zero stalls. The pin sits exactly on its bound; either
         // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
         let wins = 0, stalls = 0, games = 0
@@ -1226,7 +1234,7 @@ const strikeReach = (gs, u, c, rr) => {
             else if (gs.end === 'win') wins++
         }
         r.check('rung 6: the ford floor — self-preservation makes HOLD THE FORD winnable',
-            games === 40 && stalls === 0 && wins >= 8, `win ${wins}/${games}, stall ${stalls}`)
+            games === 40 && stalls === 0 && wins >= 7, `win ${wins}/${games}, stall ${stalls}`)
     }
 }
 
@@ -1447,6 +1455,10 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 1, cls: 'brute', c: 6, r: 6 },
         { side: 0, cls: 'vigil', c: 7, r: 6 },
         { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+        // rung 16: a distant second side-1 unit keeps the brute UN-cornered,
+        // so the fade law this pin measures is the one under test — a lone
+        // brute would be cornered (last stand) and its grief would never cool.
+        { side: 1, cls: 'fighter', c: 0, r: 0 },
     ], { turn: 8 })
     gsG.grudge[1].set(2, { n: 1, t: 2 })   // stamped turn 2, now turn 8 — age 6 = FADE
     cpuActUnit(gsG, at(gsG, 0))
@@ -1640,6 +1652,9 @@ const strikeReach = (gs, u, c, rr) => {
     const s5 = scene([
         { side: 0, cls: 'cart', c: 6, r: 6 },
         { side: 1, cls: 'fighter', c: 12, r: 6 },
+        // rung 16: a distant second side-0 unit keeps the cart UN-cornered —
+        // a lone cart is cornered (last stand) and its grief would never cool.
+        { side: 0, cls: 'fighter', c: 0, r: 0 },
     ], { turn: 6 })
     s5.lastSeen[0][1] = { c: 8, r: 6, turn: 0 }
     s5.grudge[0].set(1, { n: 1, t: 0 })
@@ -1906,6 +1921,9 @@ const strikeReach = (gs, u, c, rr) => {
     const fog = scene([
         { side: 0, cls: 'vigil', c: 6, r: 6 },
         { side: 1, cls: 'fighter', c: 13, r: 6 },
+        // rung 16: a distant second side-0 unit keeps the vigil UN-cornered —
+        // a lone vigil is cornered (last stand) and the fade would never cool.
+        { side: 0, cls: 'fighter', c: 0, r: 0 },
     ], { turn: 1 })
     if (hexDist(6, 6, 13, 6) <= CLASSES.vigil.sight) {
         r.skip('ledger: the fog row', 'scene drifted — the killer is in sight')
@@ -1936,6 +1954,9 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 1, cls: 'fighter', c: 13, r: 6 },   // id 1 — hot, w 10
         { side: 1, cls: 'brute', c: 13, r: 1 },     // id 2 — hot, w 18 (n:3)
         { side: 1, cls: 'fighter', c: 0, r: 11 },   // id 3 — cooled (age = FADE)
+        // rung 16: a distant second side-0 unit keeps the vigil UN-cornered —
+        // a lone vigil is cornered (last stand) and the cooled row would stay hot.
+        { side: 0, cls: 'fighter', c: 0, r: 0 },
     ], { turn: 1 + GRUDGE_FADE })
     const far = [[13, 6], [13, 1], [0, 11]].every(([c, rr]) => hexDist(6, 6, c, rr) > CLASSES.vigil.sight)
     if (!far) {
@@ -1956,6 +1977,113 @@ const strikeReach = (gs, u, c, rr) => {
     mix.grudge[1].set(0, { n: 1, t: 1 })
     r.check('ledger: the two sides never mix — side 1\'s memory reads only side 1',
         ledgerRows(mix, 0).length === 0 && ledgerRows(mix, 1).length === 1)
+}
+
+// ------------------------------ rung 16: the last stand (endgame pressure) ----
+{
+    // THE LAW — lastStand(gs, side): own > 0 && own <= LAST_STAND_N living
+    // units, with at least one living enemy. Zero living is GONE, not
+    // cornered; a field with no enemy is not a cornering (the rung-8 weight
+    // pin's cart-against-no-one field stays un-cornered — the floor must not
+    // reach hand-built 1-vs-nobody scenes).
+    const one = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'brute', c: 8, r: 6 },
+    ])
+    const two = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 0, cls: 'fighter', c: 4, r: 6 },
+        { side: 1, cls: 'brute', c: 8, r: 6 },
+    ])
+    const lone = scene([{ side: 0, cls: 'vigil', c: 6, r: 6 }])
+    r.check('rung 16: the law — LAST_STAND_N is 1; one living unit against a living enemy is cornered',
+        LAST_STAND_N === 1 && lastStand(one, 0) && lastStand(one, 1))
+    r.check('rung 16: the law — the count is per side: the pair stands, the lone brute is cornered',
+        !lastStand(two, 0) && lastStand(two, 1))
+    r.check('rung 16: the law — a field with no enemy is not a cornering',
+        !lastStand(lone, 0))
+    at(one, 1).alive = false
+    r.check('rung 16: the law — the wiped side is gone, not cornered; its winner too',
+        !lastStand(one, 0) && !lastStand(one, 1))
+
+    // ONE SCENE, THREE READ SITES — an aged stamp (age 6 = FADE, cold on an
+    // open field) with a trail, on a field whose holder is either CORNERED
+    // (lone cart) or not (cart + a distant second unit). The only difference
+    // between the two fields is that second unit; every read site must
+    // answer cornered-hot-at-full-stack / open-cooled-to-nothing.
+    const standScene = (lone) => {
+        const g = scene([
+            { side: 0, cls: 'cart', c: 6, r: 6 },
+            { side: 1, cls: 'brute', c: 12, r: 6 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },
+        ], { turn: 8 })
+        g.lastSeen[0][1] = { c: 11, r: 6, turn: 2 }
+        g.grudge[0].set(1, { n: 2, t: 2 })   // age 6 ≥ FADE; n:2 → full stack 14
+        if (lone) at(g, 2).alive = false     // the cart alone: cornered
+        return g
+    }
+    const sLone = standScene(true), sOpen = standScene(false)
+    const huntLone = grudgeHunt(sLone, at(sLone, 0))
+    r.check('rung 16: the floor — the cornered side\'s aged grudge holds full stack, ghost vivid, hunt alive',
+        lastStand(sLone, 0) && grudgeWeight(sLone, 0, 1) === 14 &&
+        grudgeGhost(sLone, 0, 1)?.fresh === 1 &&
+        !!huntLone && huntLone.id === 1 && huntLone.w === 14,
+        `w ${grudgeWeight(sLone, 0, 1)}, ghost ${JSON.stringify(grudgeGhost(sLone, 0, 1))}, hunt ${JSON.stringify(huntLone)}`)
+    r.check('rung 16: the open field cools as before — zero weight, no ghost, nothing to hunt',
+        !lastStand(sOpen, 0) && grudgeWeight(sOpen, 0, 1) === 0 &&
+        grudgeGhost(sOpen, 0, 1) === null && grudgeHunt(sOpen, at(sOpen, 0)) === null,
+        `w ${grudgeWeight(sOpen, 0, 1)}`)
+
+    // THE FLOOR LEAVES FRESH ALONE — a fresh stamp reads the same weight
+    // cornered or not (age 0 → full stack either way): the floor only ever
+    // yields the fade, it never adds.
+    const freshA = standScene(true), freshB = standScene(false)
+    freshA.grudge[0].set(1, { n: 2, t: 8 })
+    freshB.grudge[0].set(1, { n: 2, t: 8 })
+    r.check('rung 16: the floor never adds — a fresh stamp reads the same cornered or not',
+        grudgeWeight(freshA, 0, 1) === 14 && grudgeWeight(freshB, 0, 1) === 14)
+
+    // THE DUALITY — one field, both maps: the WINNER's feuds still cool (the
+    // fade runs on for every side that is not cornered) while the CORNERED
+    // side burns. Identical aged stamps on both sides; only the unit counts
+    // differ.
+    const dual = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'brute', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 0, r: 0 },
+    ], { turn: 8 })
+    dual.grudge[0].set(1, { n: 2, t: 2 })   // side 0 — cornered, age 6
+    dual.grudge[1].set(0, { n: 2, t: 2 })   // side 1 — winner, age 6
+    r.check('rung 16: the duality — the winner\'s feuds cool, the cornered side burns to the last ember',
+        lastStand(dual, 0) && !lastStand(dual, 1) &&
+        grudgeWeight(dual, 0, 1) === 14 && grudgeWeight(dual, 1, 0) === 0,
+        `cornered w ${grudgeWeight(dual, 0, 1)}, winner w ${grudgeWeight(dual, 1, 0)}`)
+
+    // THE FLIP THROUGH THE BRAIN — the cornered side's aged DEEP grudge still
+    // reorders the trade: the lone brute (53 fighter + 18 floored > 59
+    // vigil) strikes the grudged fighter; the same brute with a second unit
+    // alive reads the cooled stamp at zero and takes the juicier base
+    // target. The stamps are identical — only the cornering differs.
+    const n0 = neighbors(6, 6).find((p) => !(p.c === 7 && p.r === 6))
+    const flipScene = (lone) => {
+        const g = scene([
+            { side: 1, cls: 'brute', c: 6, r: 6 },
+            { side: 0, cls: 'vigil', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+            ...(lone ? [] : [{ side: 1, cls: 'fighter', c: 0, r: 0 }]),
+        ], { turn: 8 })
+        g.grudge[1].set(2, { n: 3, t: 2 })   // age 6 = FADE; n:3 → full stack 18
+        return g
+    }
+    const gLone = flipScene(true), gOpen = flipScene(false)
+    cpuActUnit(gLone, at(gLone, 0))
+    const defLone = attacksIn(gLone).map((e) => e.def)
+    cpuActUnit(gOpen, at(gOpen, 0))
+    const defOpen = attacksIn(gOpen).map((e) => e.def)
+    r.check('rung 16: the flip — the cornered brute strikes on cooled memory; the open brute reverts to base',
+        defLone.length === 1 && defLone[0] === 2 &&
+        defOpen.length === 1 && defOpen[0] === 1,
+        `cornered struck ${JSON.stringify(defLone)}, open struck ${JSON.stringify(defOpen)}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------
