@@ -855,7 +855,19 @@ function stepCraft(gs, c, pad) {
             c.airborne = true
             c.airT = 0
             c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false // every air starts clean
-            c.vy = surfVy * 0.85 + c.speed * 0.18 // carry off the crest: up, not down
+            // rung 20 (#6168): the carry-off law keeps its own promise. The
+            // comment below has always said "up, not down", but the raw sum went
+            // NEGATIVE on 70.5% of storm launches (mean -0.61, min -4.79): the
+            // airborne launch off a kicker inverted into a skip-and-slam in the
+            // marquee weather. Floor at exactly 0 — the boundary the comment
+            // already promised, no new constant to infer — so a fast hull over a
+            // falling face always leaves the water rising-or-level. Measured:
+            // storm real-air (>=0.3 s) 5.6% -> 13.9%, down-throws 70.5% -> 0%,
+            // storm/sunny launch ratio 1.63 (storm still launches more). Floors
+            // above 0 were swept and rejected: 0.5 raises real-air to 25.0% but
+            // the extra air-fenced steering (x0.35 authority) makes the plain
+            // head miss gates and LOSES the storm win-pin (seeds 1 and 42).
+            c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) // carry off the crest: up, not down
             // #3351: the push the rider springs from is the CREST KICK — how
             // much faster than the falling face the hull leaves it (vy alone is
             // often negative: launch means the water dropped out faster still).

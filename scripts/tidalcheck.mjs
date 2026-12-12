@@ -35,6 +35,7 @@
 //      node scripts/tidalcheck.mjs --mutate=wakerideglow (haze rides above the crests → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
+//      node scripts/tidalcheck.mjs --mutate=carrydown   (carry-off floor dies → red, #6168 rung 20)
 //      node scripts/tidalcheck.mjs --mutate=judgerim    (rim judgement returns → red, #6168 rung 12)
 //      node scripts/tidalcheck.mjs --mutate=phantomgate (the law races past the line again → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=coastdead   (a finished hull keeps full throttle → red, #6168 rung 13)
@@ -306,6 +307,10 @@ if (MUT) {
         driftrange: { from: 'dGate < DRIFT_R', to: 'dGate < 200', note: 'the drift window swallows the whole lap — every wide hull is steered from the last gate on' },
         driftw: { from: 'export const DRIFT_W = 9', to: 'export const DRIFT_W = 5', note: 'the trigger sits inside the designed wide line — the staging rides get dragged off theirs (measured: Σ72)' },
         driftb: { from: 'export const DRIFT_B = 0.4', to: 'export const DRIFT_B = 1.0', note: 'the bias ceiling is gone — the nudge becomes a re-aim (V3\'s disease)' },
+        // #6168 rung 20 — the carry-off floor dies: the raw sum throws the hull
+        // DOWN again (measured: 67.9% of storm launches on the pin protocol,
+        // min -4.79 u/s) — the kicker skip-and-slams in the marquee weather.
+        carrydown: { from: 'c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)', to: 'c.vy = surfVy * 0.85 + c.speed * 0.18', note: 'the carry-off floor dies — kickers throw the hull down again (#6168)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -3854,6 +3859,58 @@ console.log('\n24. the hull reflection (rung 9)')
     seat(10, 50, 0.15, { trickArmed: 2 })
     ok('rung 17: a trick-armed hull stays plain — the commit owns the steer',
         rivalPad(gs, c).steer === law().base)
+}
+
+// #6168 rung 20 — THE CARRY-OFF FLOOR: a fast hull over a falling face leaves
+// the water rising-or-level. The measured disease (probe20, 12 seeds × 2 bays):
+// the raw carry-off sum went NEGATIVE on 70.5% of storm launches (mean -0.61,
+// min -4.79 u/s) — the "airborne launch off a kicker" inverted into a
+// skip-and-slam in the marquee weather. The cure is the boundary the code's own
+// comment already promised ("up, not down"): floor the sum at exactly 0 — no
+// new constant to infer. Floors above 0 were swept and rejected: 0.5 raises
+// storm real-air to 25%, but the extra air-fenced steering (×0.35 authority)
+// makes the plain head miss gates and LOSES the storm win-pin (seeds 1, 42).
+// The pins run the probe's own loop on 6 seeds × 2 bays (win-pin seeds
+// 7/42/99/1234 + disease seeds 6168/424242). Brackets measured on THIS
+// protocol — baseline: down 46.9%/67.9%, storm real-air 19.5%, ratio 2.17;
+// cure: down 0%/0%, storm real-air 27.6%, ratio 1.81, launches 63.2/114.4.
+{
+    const SEEDS = [7, 42, 99, 1234, 6168, 424242]
+    const S = { sunny: { vy: [], air: [], launches: 0, zero: 0 }, storm: { vy: [], air: [], launches: 0, zero: 0 } }
+    for (const seed of SEEDS) for (const bay of ['sunny', 'storm']) {
+        const gs = makeGame(seed, bay)
+        const T = gs.crafts.map(() => ({ launches: 0, air: [], airT: 0 }))
+        const prevAir = gs.crafts.map(() => false)
+        let tick = 0
+        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
+            step(gs, autoPad(gs)); tick++
+            gs.crafts.forEach((c, i) => {
+                const t = T[i]
+                if (c.airborne && !prevAir[i]) { t.launches++; S[bay].vy.push(c.vy); t.airT = 0 }
+                else if (!c.airborne && prevAir[i]) { t.air.push(t.airT) }
+                if (c.airborne) t.airT += 1 / 60
+                prevAir[i] = c.airborne
+            })
+        }
+        for (const t of T) { S[bay].launches += t.launches; S[bay].air.push(...t.air) }
+        if (T.every((t) => t.launches === 0)) S[bay].zero++
+    }
+    const frac = (a, f) => a.filter(f).length / a.length
+    const perCraft = (bay) => S[bay].launches / (SEEDS.length * 3)
+    ok('rung 20: no launch throws the hull DOWN — the carry-off floor is 0 on every seed of both bays',
+        frac(S.sunny.vy, (v) => v < 0) === 0 && frac(S.storm.vy, (v) => v < 0) === 0,
+        `sunny min ${Math.min(...S.sunny.vy).toFixed(2)}  storm min ${Math.min(...S.storm.vy).toFixed(2)}`)
+    ok('rung 20: storm air is REAL — >=20% of launches fly >=0.3 s (baseline 19.5%, cure 27.6%)',
+        frac(S.storm.air, (x) => x >= 0.3) >= 0.20)
+    ok('rung 20: the storm still launches MORE than the sunny — ratio >=1.5 (baseline 2.17, cure 1.81)',
+        perCraft('storm') / perCraft('sunny') >= 1.5,
+        `sunny ${perCraft('sunny').toFixed(1)} vs storm ${perCraft('storm').toFixed(1)}`)
+    ok('rung 20: launches stay alive — >=40 per race per craft and no zero-launch races (a suppression "cure" grounds the hull and grinds slower)',
+        perCraft('sunny') >= 40 && perCraft('storm') >= 40 && S.sunny.zero === 0 && S.storm.zero === 0,
+        `${perCraft('sunny').toFixed(1)}/${perCraft('storm').toFixed(1)}`)
+    const simSrc20 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 20: the carry-off is the measured law (hand-copy match)',
+        simSrc20.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
