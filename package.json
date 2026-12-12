@@ -56,6 +56,7 @@
     "starrynightcheck": "node scripts/starrynightcheck.mjs",
     "koicheck": "node scripts/koicheck.mjs",
     "tidalcheck": "node scripts/tidalcheck.mjs",
+    "launchprobe": "node scripts/probe-tidal-launch-timing.mjs",
     "volcanocheck": "node scripts/volcanocheck.mjs",
     "creditscheck": "node scripts/creditscheck.mjs",
     "deepglasscheck": "node scripts/deepglasscheck.mjs",
