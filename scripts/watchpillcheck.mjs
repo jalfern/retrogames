@@ -145,11 +145,14 @@ let worstPadsGap = Infinity, worstPadsGame = ''
 for (const g of games) {
     const src = read(`../src/games/${g}/index.jsx`)
     if (DOCKED.includes(g)) {
-        // Real containment: the pill must sit INSIDE the strip's `<div className="relative">`
-        // wrapper — walk from the wrapper's open tag to the matching close, counting
+        // Real containment: the pill must sit INSIDE the strip's relative wrapper
+        // — walk from the wrapper's open tag to the matching close, counting
         // nested divs. The old char-distance proxy (#1663, bumped for the strip
-        // rework) broke whenever the wrapper legitimately grew.
-        const open = src.indexOf('<div className="relative">')
+        // rework) broke whenever the wrapper legitimately grew. The anchor takes
+        // attributes on the div: 012d176 added paddingBottom to the strip
+        // wrapper and the exact-string indexOf rotted to -1 — red main with the
+        // #1653 law itself untouched (containment + --sar teeth identical).
+        const open = src.search(/<div className="relative"[ >]/)
         const pill = src.indexOf('WatchButton on=', open)
         let close = -1
         if (open !== -1 && pill !== -1 && pill > open) {
