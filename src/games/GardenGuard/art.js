@@ -91,21 +91,40 @@ export function drawLawn(ctx, _g) {
         for (let c = 0; c < COLS; c++) {
             const x = GLX + c * CW, y = GLY + r * CH
             const base = (r + c) % 2 ? C.grassA : C.grassB
-            ctx.fillStyle = base
+            // per-tile tone jitter (±7 levels, deterministic): sods read as individual
+            // patches instead of one flat checkerboard (#6771, ART.md bar 3)
+            const j = Math.round((rnd(c, r) - 0.5) * 14)
+            ctx.fillStyle = shade(base, j)
             ctx.fillRect(x, y, CW, CH)
-            // mow stripe: a soft lighter band down each tile's centre column, so rows
-            // read as cut grass even where the checker contrast is subtle (deterministic)
-            ctx.fillStyle = 'rgba(255,255,255,0.05)'
+            // mow stripe: lighter cut band down each tile's centre column, alpha raised
+            // so it survives at play scale on ~78px tiles (deterministic)
+            ctx.fillStyle = 'rgba(255,255,255,0.09)'
             ctx.fillRect(x + CW * 0.28, y, CW * 0.44, CH)
-            // grain: dark specks + light blades, two-tone so the ground reads at play
-            // scale (static per tile, deterministic — attract replays stay byte-identical)
+            // cut-sod bevel: light top edge + dark bottom edge give each tile a lifted,
+            // freshly-cut look and break up the flat field between rows
+            ctx.fillStyle = 'rgba(255,255,240,0.14)'
+            ctx.fillRect(x, y, CW, 2)
+            ctx.fillStyle = 'rgba(20,38,10,0.20)'
+            ctx.fillRect(x, y + CH - 2, CW, 2)
+            // grain: dark specks + light blades, alphas raised and sizes varied so the
+            // ground reads at play scale (static per tile, deterministic — attract
+            // replays stay byte-identical)
             for (let k = 0; k < 9; k++) {
                 const fx = x + 1 + rnd(c * 9 + k, r) * (CW - 4)
-                const fy = y + 3 + rnd(c, r * 7 + k) * (CH - 5)
-                ctx.fillStyle = 'rgba(38,58,20,0.30)'   // dark speck
-                ctx.fillRect(fx, fy, 2, 2)
-                ctx.fillStyle = 'rgba(214,238,150,0.35)' // light blade tip
-                ctx.fillRect(fx + 1, fy - 2, 1, 3)
+                const fy = y + 3 + rnd(c, r * 7 + k) * (CH - 6)
+                const big = rnd(c + k, r * 13) > 0.6
+                ctx.fillStyle = 'rgba(38,58,20,0.42)'   // dark speck
+                ctx.fillRect(fx, fy, big ? 3 : 2, 2)
+                ctx.fillStyle = 'rgba(214,238,150,0.5)' // light blade tip
+                ctx.fillRect(fx + 1, fy - 2, 1, big ? 4 : 3)
+            }
+            // tufts: 2-3 bright blade pixels per tile, deterministic placement
+            for (let k = 0; k < 3; k++) {
+                const tx = x + 4 + rnd(c * 5 + k, r * 3) * (CW - 10)
+                const ty = y + 6 + rnd(c, r * 5 + k) * (CH - 12)
+                ctx.fillStyle = 'rgba(228,246,170,0.55)'
+                ctx.fillRect(tx, ty, 1, 3)
+                ctx.fillRect(tx + 2, ty + 1, 1, 2)
             }
             ctx.strokeStyle = 'rgba(40,60,22,0.22)'; ctx.lineWidth = 1
             ctx.strokeRect(x + 0.5, y + 0.5, CW - 1, CH - 1)
