@@ -71,6 +71,60 @@ const C = {
     flag: '#00a800',
 }
 
+// ---- Pixel font (5x7) ------------------------------------------------
+// One glyph language for the whole frame: every canvas string (HUD, attract,
+// popups, overlays, block '?') draws through GLYPHS instead of ctx.fillText,
+// so text lives in the same crisp pixel grid as the tiles (ART.md bar 1:
+// "looks like the original machine"). Original glyph designs in the NES-era
+// caps-only convention; 7 rows of 5-bit masks, MSB = leftmost column,
+// 6px advance (5 glyph + 1 space column). drawText upper-cases input.
+const GLYPHS = {
+    ' ': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    '!': [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04],
+    '&': [0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D],
+    '-': [0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00],
+    '?': [0x0E, 0x11, 0x01, 0x06, 0x04, 0x00, 0x04],
+    '0': [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E],
+    '1': [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E],
+    '2': [0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F],
+    '3': [0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E],
+    '4': [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02],
+    '5': [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+    '6': [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E],
+    '7': [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+    '8': [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
+    '9': [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+    'A': [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+    'B': [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+    'C': [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+    'D': [0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E],
+    'E': [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+    'F': [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10],
+    'G': [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F],
+    'H': [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+    'I': [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x1F],
+    'J': [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C],
+    'K': [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+    'L': [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F],
+    'M': [0x11, 0x1B, 0x15, 0x11, 0x11, 0x11, 0x11],
+    'N': [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+    'O': [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+    'P': [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+    'Q': [0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D],
+    'R': [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11],
+    'S': [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E],
+    'T': [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+    'U': [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+    'V': [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04],
+    'W': [0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x0A],
+    'X': [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+    'Y': [0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04],
+    'Z': [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F],
+}
+
+// Pixel-string width in world px at scale sc (6px advance, last column trimmed).
+const textWidth = (s, sc = 1) => (s.length * 6 - 1) * sc
+
 // ---- Level builder ---------------------------------------------------
 function buildLevel(def) {
     const cols = def.cols
@@ -624,6 +678,28 @@ const SuperMarioGame = () => {
         // =================================================================
         const px = (x) => Math.round(x)
 
+        // Pixel-font string: 5x7 glyphs on the world grid, so text shares the
+        // tile art's pixel language (ART.md bar 1). Caps-only — input is
+        // upper-cased. align: 'left' | 'center' | 'right' at anchor x.
+        const drawText = (s, x, y, color, sc = 1, align = 'left') => {
+            s = String(s).toUpperCase()
+            const w = textWidth(s, sc)
+            let x0 = Math.round(x)
+            if (align === 'center') x0 = Math.round(x - w / 2)
+            else if (align === 'right') x0 = Math.round(x - w)
+            ctx.fillStyle = color
+            for (let i = 0; i < s.length; i++) {
+                const rows = GLYPHS[s[i]] || GLYPHS[' ']
+                for (let r = 0; r < 7; r++) {
+                    const bits = rows[r]
+                    if (!bits) continue
+                    for (let c = 0; c < 5; c++) {
+                        if (bits & (0x10 >> c)) ctx.fillRect(x0 + (i * 6 + c) * sc, y + r * sc, sc, sc)
+                    }
+                }
+            }
+        }
+
         const drawTile = (t, x, y, c, r) => {
             if (t === GROUND) {
                 ctx.fillStyle = C.ground; ctx.fillRect(x, y, TILE, TILE)
@@ -658,9 +734,7 @@ const SuperMarioGame = () => {
                 // rivets
                 ctx.fillRect(x + 2, y + 2, 1, 1); ctx.fillRect(x + 13, y + 2, 1, 1)
                 ctx.fillRect(x + 2, y + 13, 1, 1); ctx.fillRect(x + 13, y + 13, 1, 1)
-                ctx.fillStyle = C.blockLight
-                ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'
-                ctx.fillText('?', x + 8, y + 12 + bob)
+                drawText('?', x + 8, y + 4 + bob, C.blockLight, 1, 'center')
             } else if (t === USED) {
                 ctx.fillStyle = C.used; ctx.fillRect(x, y, TILE, TILE)
                 ctx.fillStyle = C.brickLine
@@ -892,9 +966,8 @@ const SuperMarioGame = () => {
             ctx.fillStyle = '#000'
             ctx.fillRect(0, 0, VIEW_W, 32)
 
-            ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = C.white
-            ctx.fillText('MARIO', 12, 14)
-            ctx.fillText(String(score).padStart(6, '0'), 12, 27)
+            drawText('MARIO', 12, 6, C.white)
+            drawText(String(score).padStart(6, '0'), 12, 19, C.white)
 
             // coin — the HUD icon shares the world coin's 4-frame spin, so the
             // counter reads as the same object the player collects
@@ -903,12 +976,10 @@ const SuperMarioGame = () => {
             const cx = 82 + ((6 - cw) >> 1)
             ctx.fillStyle = C.coin; ctx.fillRect(cx, 19, cw, 8)
             if (cw > 2) { ctx.fillStyle = C.coinDark; ctx.fillRect(cx, 21, cw - 1, 4) }
-            ctx.fillStyle = C.white
-            ctx.fillText('x' + String(coins).padStart(2, '0'), 92, 27)
+            drawText('x' + String(coins).padStart(2, '0'), 92, 19, C.white)
 
-            ctx.textAlign = 'center'
-            ctx.fillText('WORLD', 150, 14)
-            ctx.fillText(level.id, 150, 27)
+            drawText('WORLD', 150, 6, C.white, 1, 'center')
+            drawText(level.id, 150, 19, C.white, 1, 'center')
 
             // lives — a mini Mario head in the same pixel language as drawMario
             // (hat + brim, skin face, eye, sideburn, moustache), so the counter
@@ -924,22 +995,20 @@ const SuperMarioGame = () => {
             ctx.fillRect(hx + 5, hy + 3, 1, 2)      // eye
             ctx.fillStyle = C.marioShoe
             ctx.fillRect(hx + 1, hy + 6, 6, 1)      // moustache
-            ctx.fillStyle = C.white; ctx.textAlign = 'left'
-            ctx.fillText('x' + lives, hx + 10, 27)
+            drawText('x' + lives, hx + 10, 19, C.white)
 
-            ctx.textAlign = 'right'
-            ctx.fillText('TIME', 244, 14)
-            ctx.fillText(String(Math.max(0, timer)).padStart(3, '0'), 244, 27)
+            drawText('TIME', 244, 6, C.white, 1, 'right')
+            drawText(String(Math.max(0, timer)).padStart(3, '0'), 244, 19, C.white, 1, 'right')
         }
 
         const centerText = (lines) => {
-            ctx.textAlign = 'center'
-            let y = VIEW_H / 2 - (lines.length - 1) * 8
+            let h = (lines.length - 1) * 8
+            for (const ln of lines) h += (ln.sc || 1) * 7
+            let y = Math.floor(VIEW_H / 2 - h / 2)
             for (const ln of lines) {
-                ctx.fillStyle = ln.color || C.white
-                ctx.font = ln.font || 'bold 10px monospace'
-                ctx.fillText(ln.t, VIEW_W / 2, y)
-                y += ln.gap || 16
+                const sc = ln.sc || 1
+                drawText(ln.t, VIEW_W / 2, y, ln.color || C.white, sc, 'center')
+                y += sc * 7 + 8
             }
         }
 
@@ -998,8 +1067,7 @@ const SuperMarioGame = () => {
             if (state !== 'gameover') drawMarioAt(mario, cam)
 
             // popups
-            ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'
-            for (const p of popups) { ctx.fillStyle = C.white; ctx.fillText(p.text, px(p.x - cam), px(p.y)) }
+            for (const p of popups) drawText(p.text, px(p.x - cam), px(p.y), C.white, 1, 'center')
 
             // HUD
             if (state === 'play' || state === 'levelclear' || state === 'dying') drawHUD()
@@ -1011,38 +1079,37 @@ const SuperMarioGame = () => {
                 // never three at once over a full-frame veil.
                 const beat = Math.floor(tick / 150) % 3
                 const msg = beat === 0
-                    ? { t: 'SUPER MARIO BROS', color: C.marioRed, font: 'bold 20px monospace' }
+                    ? { t: 'SUPER MARIO BROS', color: C.marioRed, sc: 2 }
                     : beat === 1
-                        ? { t: 'WORLD 1-1 & 1-2', color: C.white, font: 'bold 10px monospace' }
-                        : { t: 'PRESS ANY KEY TO START', color: (tick % 60 < 36) ? C.coin : C.white, font: 'bold 9px monospace' }
-                ctx.font = msg.font
-                const tw = ctx.measureText(msg.t).width
+                        ? { t: 'WORLD 1-1 & 1-2', color: C.white, sc: 1 }
+                        : { t: 'PRESS ANY KEY TO START', color: (tick % 60 < 36) ? C.coin : C.white, sc: 1 }
+                const th = msg.sc * 7
+                const tw = textWidth(msg.t, msg.sc)
+                const plateY = VIEW_H / 2 - 12
                 ctx.fillStyle = 'rgba(0,0,0,0.55)'
-                ctx.fillRect(Math.floor(VIEW_W / 2 - tw / 2) - 6, VIEW_H / 2 - 13, Math.ceil(tw) + 12, 20)
-                ctx.textAlign = 'center'
-                ctx.fillStyle = msg.color
-                ctx.fillText(msg.t, VIEW_W / 2, VIEW_H / 2 + 4)
+                ctx.fillRect(Math.floor(VIEW_W / 2 - tw / 2) - 6, plateY, tw + 12, 24)
+                drawText(msg.t, VIEW_W / 2, plateY + Math.floor((24 - th) / 2), msg.color, msg.sc, 'center')
             } else if (state === 'gameover') {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
                 centerText([
-                    { t: 'GAME OVER', color: C.marioRed, font: 'bold 18px monospace', gap: 24 },
-                    { t: 'SCORE ' + String(score).padStart(6, '0'), color: C.white, font: 'bold 10px monospace', gap: 22 },
-                    { t: 'PRESS ANY KEY', color: (tick % 60 < 36) ? C.coin : C.white, font: 'bold 9px monospace' },
+                    { t: 'GAME OVER', color: C.marioRed, sc: 2 },
+                    { t: 'SCORE ' + String(score).padStart(6, '0'), color: C.white },
+                    { t: 'PRESS ANY KEY', color: (tick % 60 < 36) ? C.coin : C.white },
                 ])
             } else if (state === 'win') {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H)
                 centerText([
-                    { t: 'THANK YOU MARIO!', color: C.coin, font: 'bold 16px monospace', gap: 22 },
-                    { t: 'WORLDS 1-1 & 1-2 CLEARED', color: C.white, font: 'bold 10px monospace', gap: 22 },
-                    { t: 'SCORE ' + String(score).padStart(6, '0'), color: C.white, font: 'bold 10px monospace', gap: 22 },
-                    { t: 'PRESS ANY KEY', color: (tick % 60 < 36) ? C.coin : C.white, font: 'bold 9px monospace' },
+                    { t: 'THANK YOU MARIO!', color: C.coin, sc: 2 },
+                    { t: 'WORLDS 1-1 & 1-2 CLEARED', color: C.white },
+                    { t: 'SCORE ' + String(score).padStart(6, '0'), color: C.white },
+                    { t: 'PRESS ANY KEY', color: (tick % 60 < 36) ? C.coin : C.white },
                 ])
             } else if (state === 'levelclear') {
                 centerText([
-                    { t: 'WORLD ' + level.id + ' CLEAR!', color: C.coin, font: 'bold 14px monospace' },
+                    { t: 'WORLD ' + level.id + ' CLEAR!', color: C.coin, sc: 2 },
                 ])
             } else if (state === 'dying') {
-                centerText([{ t: 'OUCH!', color: C.marioRed, font: 'bold 14px monospace' }])
+                centerText([{ t: 'OUCH!', color: C.marioRed, sc: 2 }])
             }
 
             ctx.restore()
