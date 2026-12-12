@@ -167,9 +167,28 @@ const makeClassic = () => {
             // grout glints
             ctx.fillStyle = 'rgba(255,255,255,0.10)'
             for (const g of bg('grout', 26, (r) => [WALL + Math.floor(r() * 28) * 8, WALL + Math.floor(r() * 26) * 8])) ctx.fillRect(g[0], g[1], 1, 1)
-            // walls
+            // walls — warm wainscot oak: the base fill, then stacked board
+            // seams + grain so the band reads as a material, not a dark margin
+            // (art pass: flat #5a3a22 walls read as dead chrome)
             ctx.fillStyle = '#5a3a22'; ctx.fillRect(0, 0, VIEW_W, WALL); ctx.fillRect(0, VIEW_H - WALL, VIEW_W, WALL)
             ctx.fillRect(0, 0, WALL, VIEW_H); ctx.fillRect(VIEW_W - WALL, 0, WALL, VIEW_H)
+            // horizontal board seams stacked on the side walls
+            ctx.fillStyle = 'rgba(38,22,10,0.55)'
+            for (let y = WALL + 4; y < VIEW_H - WALL; y += 9) {
+                ctx.fillRect(0, y, WALL, 1); ctx.fillRect(VIEW_W - WALL, y, WALL, 1)
+            }
+            // vertical board seams on the top and bottom bands (top is mostly
+            // behind the HUD strip, but the treatment stays uniform)
+            for (let x = WALL + 4; x < VIEW_W - WALL; x += 26) {
+                ctx.fillRect(x, 0, 1, WALL); ctx.fillRect(x, VIEW_H - WALL, 1, WALL)
+            }
+            // per-board grain: a light 1px lit sliver on each seam + a speck
+            ctx.fillStyle = 'rgba(216,164,102,0.22)'
+            for (let y = WALL + 5; y < VIEW_H - WALL; y += 9) {
+                ctx.fillRect(0, y, WALL, 1); ctx.fillRect(VIEW_W - WALL, y, WALL, 1)
+            }
+            for (const g of bg('wallspeckTop', 18, (r) => [WALL + Math.floor(r() * 280), 1 + Math.floor(r() * 6)])) ctx.fillRect(g[0], g[1], 1, 1)
+            for (const g of bg('wallspeckBot', 18, (r) => [WALL + Math.floor(r() * 280), VIEW_H - 1 - Math.floor(r() * 6)])) ctx.fillRect(g[0], g[1], 1, 1)
             ctx.fillStyle = '#71492b'
             ctx.fillRect(0, 0, VIEW_W, 3); ctx.fillRect(0, VIEW_H - WALL, VIEW_W, 3)
             ctx.fillRect(0, 0, 3, VIEW_H); ctx.fillRect(VIEW_W - WALL, 0, 3, VIEW_H)
