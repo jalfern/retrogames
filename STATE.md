@@ -1,7 +1,8 @@
 # STATE — TIDAL RUSH flagship chain (#6168)
 
-> Rewritten 2026-12-12 ~12:25Z by FORGE slot a (3-hour session). Full report:
-> `docs/archive/qwen-run-2026-12/FORGE-SLOT-a-2026-12-12.md`.
+> Rewritten 2026-12-12 ~12:25Z by FORGE slot a (3-hour session). Session
+> record: the ship comment on #6168, the published shift notes, and the
+> lane-a parked report (`statepark`).
 
 ## Now
 
