@@ -771,6 +771,14 @@ export const GAMES = [
         component: PacmanGame,
         label: 'PAC-MAN',
         theme: 'light',
+        // #6594 art pass — the shared shell footer (JALFERN.COM + PAC-MAN,
+        // fixed bottom-centre) paints black text at opacity-40 over the
+        // game's own bottom band — the attract card slab and the in-play
+        // ROUND row both live there, and the footer is invisible on the
+        // black panel either way (black-on-black). The game owns the band
+        // (Asteroids #4203 / Space Invaders #5492 precedent), so the shell
+        // footer opts out.
+        footer: 'none',
         description: 'Navigate the maze, eat all the dots, and avoid the ghosts. Eat Power Pellets to turn the tables!',
         controls: ['Arrow Keys: Move']
     },
