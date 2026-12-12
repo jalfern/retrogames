@@ -40,6 +40,7 @@ import {
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
     lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N,
+    TOLL_N, TOLL_FADE, grudgeFade, tolls,
     ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
 
@@ -1221,8 +1222,9 @@ const strikeReach = (gs, u, c, rr) => {
         // the last stand makes HOLD THE FORD crueler, not unwinnable (the
         // same move rung 7 documented when it took 9 → 8). Rung 17's bleed
         // re-measured the same 7/40 — the floor's second door did not move
-        // the cruelest mission. Still winnable,
-        // zero stalls. The pin sits exactly on its bound; either
+        // the cruelest mission. Rung 18's toll re-measured the same 7/40:
+        // the spent-field release did not move HOLD THE FORD either. Still
+        // winnable, zero stalls. The pin sits exactly on its bound; either
         // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
         let wins = 0, stalls = 0, games = 0
@@ -1405,8 +1407,18 @@ const strikeReach = (gs, u, c, rr) => {
         `grudge1 ${JSON.stringify([...gsa.grudge[1]])}`)
 
     // WEIGHT — the exported law directly: rung 7's flat for the first death,
-    // the stack per further death, the cap, the linear fade, the zero.
-    const gw = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }], { turn: 10 })
+    // the stack per further death, the cap, the linear fade, the zero. The
+    // field carries FIVE living units on purpose: rung 18 compresses an open
+    // side's window to TOLL_FADE at ≤ TOLL_N (= 4) living, and this pin is
+    // about the rung-8 fade curve on the FULL window — the toll gets its own
+    // pins in the rung-18 group below. Four far carts keep living at 5.
+    const gw = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 11 },
+        { side: 0, cls: 'cart', c: 14, r: 0 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+        { side: 0, cls: 'cart', c: 14, r: 11 },
+    ], { turn: 10 })
     gw.grudge[0].set(7, { n: 1, t: 10 })    // fresh, one death  → 10 (rung 7's flat, kept)
     gw.grudge[0].set(8, { n: 2, t: 10 })    // fresh, two deaths → 14
     gw.grudge[0].set(9, { n: 3, t: 10 })    // fresh, three      → 18 (cap weight)
@@ -2239,6 +2251,181 @@ const strikeReach = (gs, u, c, rr) => {
         defBled.length === 1 && defBled[0] === 2 &&
         defEven.length === 1 && defEven[0] === 1,
         `bled struck ${JSON.stringify(defBled)}, even struck ${JSON.stringify(defEven)}`)
+}
+
+// ------------------------------ rung 18: the toll (the window fits the world) ----
+{
+    // THE LAW — grudgeFade(gs, side): an OPEN side's fade window is GRUDGE_FADE
+    // (6) while the field holds its strength, and compresses to TOLL_FADE (2)
+    // when the TOTAL living on the board is ≤ TOLL_N (= 4, under half of the
+    // 9–10 unit start). The floor (lastStand) never reads a compressed window:
+    // cornered-and-bleeding sides keep the full fade — the toll yields the
+    // fade and never adds, the mirror of rung 16/17. Rung 14 measured the
+    // need: 57% of games ended before the 6-turn window elapsed, so "comfort
+    // cools" was dead code (9.3% of games ever saw a faded pair). The toll
+    // reads the FIELD, not the clock, and one reader — grudgeFade — feeds
+    // grudgeWeight, grudgeGhost and the ledger's HOT countdown.
+    //
+    // tollField(n0, n1): n0 living on side 0, n1 on side 1, all open (own >
+    // LAST_STAND_N on both, no graves dug). Positions are spaced; ids follow
+    // spec order.
+    const tollField = (n0, n1, turn = 1) => {
+        const spots = [[6, 6], [4, 6], [8, 6], [6, 5], [6, 7], [4, 5], [8, 7], [5, 6], [7, 6]]
+        const spec = []
+        for (let i = 0; i < n0; i++) spec.push({ side: 0, cls: i === 0 ? 'vigil' : 'fighter', c: spots[i][0], r: spots[i][1] })
+        for (let i = 0; i < n1; i++) spec.push({ side: 1, cls: i === 0 ? 'brute' : 'vigil', c: spots[n0 + i][0], r: spots[n0 + i][1] })
+        return scene(spec, { turn })
+    }
+    r.check('rung 18: the law — TOLL_N is 4, TOLL_FADE is 2; one turn of burn, then release — two is a memory',
+        TOLL_N === 4 && TOLL_FADE === 2)
+    r.check('rung 18: the law — the field reads whole: five living hold the full window on BOTH sides',
+        grudgeFade(tollField(3, 2), 0) === GRUDGE_FADE && grudgeFade(tollField(3, 2), 1) === GRUDGE_FADE &&
+        !tolls(tollField(3, 2)))
+    r.check('rung 18: the law — at the bell the window compresses on BOTH sides at once',
+        grudgeFade(tollField(2, 2), 0) === TOLL_FADE && grudgeFade(tollField(2, 2), 1) === TOLL_FADE &&
+        tolls(tollField(2, 2)))
+    {
+        // the boundary is the whole law: one more living unit and the full
+        // window returns — and the dead do not count toward the field.
+        const spent = tollField(2, 2)
+        const crowded = tollField(3, 2)
+        const down = tollField(3, 2)
+        at(down, 3).alive = false; at(down, 4).alive = false   // 3 living — still under the bell
+        r.check('rung 18: the law — the boundary is the bell: 5 living → 6, 4 → 2, 3 → 2; corpses never lift the toll',
+            grudgeFade(crowded, 0) === GRUDGE_FADE &&
+            grudgeFade(spent, 0) === TOLL_FADE &&
+            grudgeFade(down, 0) === TOLL_FADE &&
+            tolls(down) && !tolls(crowded),
+            `crowded ${grudgeFade(crowded, 0)}, spent ${grudgeFade(spent, 0)}, down ${grudgeFade(down, 0)}`)
+    }
+    r.check('rung 18: the floor never reads the toll — a cornered side on a spent field keeps the full window',
+        (() => {
+            // lone warden vs three: 4 living, toll on the field — but side 0
+            // is cornered (own 1 ≤ LAST_STAND_N, foe alive) so its window is
+            // the full GRUDGE_FADE, never TOLL_FADE. Side 1 is open on the
+            // same spent field and DOES read the compressed window: the toll
+            // yields the fade to the burning side and never to the comfortable.
+            const g = scene([
+                { side: 0, cls: 'vigil', c: 6, r: 6 },
+                { side: 1, cls: 'brute', c: 12, r: 6 },
+                { side: 1, cls: 'fighter', c: 13, r: 6 },
+                { side: 1, cls: 'cart', c: 14, r: 6 },
+            ], { turn: 8 })
+            return tolls(g) && cornered(g, 0) &&
+                grudgeFade(g, 0) === GRUDGE_FADE && grudgeFade(g, 1) === TOLL_FADE
+        })())
+    r.check('rung 18: the floor never reads the toll — a bleeding side on a spent field keeps the full window',
+        (() => {
+            // two-vs-two living, side 0 down two reserves: bleeding, not
+            // cornered — the toll is on the field but side 0's window holds.
+            const g = tollField(2, 2, 8)
+            g.units.push(
+                { id: 20, side: 0, cls: 'cart', c: 0, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false },
+                { id: 21, side: 0, cls: 'cart', c: 1, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false })
+            return tolls(g) && bleeds(g, 0) && !cornered(g, 0) &&
+                grudgeFade(g, 0) === GRUDGE_FADE && grudgeFade(g, 1) === TOLL_FADE
+        })())
+
+    // WEIGHT under the toll — the A/B that is the rung: an identical aged
+    // stamp (n:2 → full stack 14, age 3) reads HALF on the crowded field and
+    // ZERO on the spent one. Same memory, same age — only the field differs.
+    const weightAB = (living) => {
+        const g = living === 5 ? tollField(3, 2, 4) : tollField(2, 2, 4)
+        g.grudge[0].set(5, { n: 2, t: 1 })   // age 3
+        return grudgeWeight(g, 0, 5)
+    }
+    r.check('rung 18: the weight — the same aged stamp halves on the crowded field, releases on the spent one',
+        weightAB(5) === 7 && weightAB(4) === 0,
+        `crowded w ${weightAB(5)}, spent w ${weightAB(4)}`)
+    r.check('rung 18: the weight — one turn of burn under the toll: age 1 halves, age 2 releases',
+        (() => {
+            const g = tollField(2, 2, 3)
+            g.grudge[0].set(5, { n: 2, t: 2 })   // age 1 of 2
+            const w1 = grudgeWeight(g, 0, 5)
+            g.turn = 4                            // age 2
+            const w2 = grudgeWeight(g, 0, 5)
+            return w1 === 7 && w2 === 0
+        })())
+
+    // GHOST follows the window — the toll's release is visible: age 2 on a
+    // spent field paints nothing; age 1 paints a half-fresh ghost. The floor
+    // side's ghost stays vivid under the same field (rung 16 intact).
+    r.check('rung 18: the ghost — the spent field releases the ghost at the window; the floor\'s stays vivid',
+        (() => {
+            const g = tollField(2, 2, 3)
+            g.lastSeen[0][5] = { c: 12, r: 6, turn: 2 }
+            g.grudge[0].set(5, { n: 2, t: 2 })   // age 1 of 2 → fresh 0.5
+            const fresh1 = grudgeGhost(g, 0, 5)
+            g.turn = 4                            // age 2 → null
+            const gone = grudgeGhost(g, 0, 5)
+            const floor = scene([
+                { side: 0, cls: 'vigil', c: 6, r: 6 },
+                { side: 1, cls: 'brute', c: 12, r: 6 },
+                { side: 1, cls: 'fighter', c: 13, r: 6 },
+                { side: 1, cls: 'cart', c: 14, r: 6 },
+            ], { turn: 8 })
+            floor.lastSeen[0][1] = { c: 11, r: 6, turn: 3 }
+            floor.grudge[0].set(1, { n: 2, t: 3 })   // age 5 on a cornered side
+            const vivid = grudgeGhost(floor, 0, 1)
+            return !!fresh1 && fresh1.fresh === 0.5 && gone === null &&
+                !!vivid && vivid.fresh === 1
+        })(),
+        (() => {
+            const g = tollField(2, 2, 3)
+            g.lastSeen[0][5] = { c: 12, r: 6, turn: 2 }
+            g.grudge[0].set(5, { n: 2, t: 2 })
+            return `age1 ${JSON.stringify(grudgeGhost(g, 0, 5))}`
+        })())
+
+    // HUNT follows the window — the gate is weight > 0: under the toll an age-
+    // 2 grudge has nothing to hunt; age 1 still pulls the blade to the trail.
+    r.check('rung 18: the hunt — the spent field ends the hunt at the window; one turn of burn still pulls',
+        (() => {
+            const mk = (age) => {
+                const g = scene([
+                    { side: 0, cls: 'vigil', c: 6, r: 6 },
+                    { side: 1, cls: 'brute', c: 12, r: 6 },
+                    { side: 0, cls: 'fighter', c: 0, r: 0 },
+                    { side: 0, cls: 'cart', c: 1, r: 0 },
+                ], { turn: 2 + age })
+                g.lastSeen[0][1] = { c: 11, r: 6, turn: 2 }
+                g.grudge[0].set(1, { n: 2, t: 2 })
+                return grudgeHunt(g, at(g, 0))
+            }
+            const young = mk(1)   // age 1 of 2 → w 7 → hunts
+            const old = mk(2)     // age 2 → w 0 → nothing to hunt
+            return !!young && young.id === 1 && young.w === 7 && old === null
+        })())
+
+    // THE DUALITY AT THE BELL — rung 14's dead code, revived: on a spent
+    // field the burning side still burns (full stack at any age) while the
+    // OPEN side's feuds release fast (age 3 → 0, where the crowded field
+    // would still hold 7). Pressure and release both read the same field.
+    r.check('rung 18: the duality at the bell — the floor burns, the open side releases where comfort once held',
+        (() => {
+            const g = tollField(2, 2, 8)
+            g.units.push(
+                { id: 20, side: 0, cls: 'cart', c: 0, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false },
+                { id: 21, side: 0, cls: 'cart', c: 1, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false })
+            g.grudge[0].set(5, { n: 2, t: 2 })   // side 0 — bleeding, age 6
+            g.grudge[1].set(0, { n: 2, t: 5 })   // side 1 — open, age 3
+            const burn = grudgeWeight(g, 0, 5)
+            const release = grudgeWeight(g, 1, 0)
+            const crowded = tollField(3, 2, 8)
+            crowded.grudge[1].set(0, { n: 2, t: 5 })
+            const comfort = grudgeWeight(crowded, 1, 0)
+            return lastStand(g, 0) && !lastStand(g, 1) &&
+                burn === 14 && release === 0 && comfort === 7
+        })(),
+        (() => {
+            const g = tollField(2, 2, 8)
+            g.units.push(
+                { id: 20, side: 0, cls: 'cart', c: 0, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false },
+                { id: 21, side: 0, cls: 'cart', c: 1, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false })
+            g.grudge[0].set(5, { n: 2, t: 2 })
+            g.grudge[1].set(0, { n: 2, t: 5 })
+            return `burn ${grudgeWeight(g, 0, 5)}, release ${grudgeWeight(g, 1, 0)}`
+        })())
 }
 
 // --------------------------------- self-play: termination + determinism ------

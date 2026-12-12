@@ -22,7 +22,7 @@ import {
 import { PRESS, MESSAGES } from './attract.js'
 import {
     makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
-    ledgerRows, cornered, bleeds, GRUDGE_FADE,
+    ledgerRows, cornered, bleeds, grudgeFade, tolls,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
@@ -123,9 +123,14 @@ export default function HexwardensGame() {
             // the ledger says so: this side's grief does not cool. The corner
             // is the rung-16 door (one blade left); the bleed is the rung-17
             // door (down two bodies). Cornered takes the banner when both hold.
+            // Rung 18: the toll — when the field is nearly spent and the squad
+            // is NOT on the floor, the ledger says so too: grief releases fast
+            // (the window compresses). The floor banners take precedence —
+            // the toll never reads a burning side.
             const isCornered = cornered(gs, 0)
             const isBleeding = bleeds(gs, 0)
-            const sig = `${gs.turn}|${isCornered ? 1 : 0}|${isBleeding ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
+            const isTolling = !isCornered && !isBleeding && tolls(gs)
+            const sig = `${gs.turn}|${isCornered ? 1 : 0}|${isBleeding ? 1 : 0}|${isTolling ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
             if (sig === ledgerSig) return
             ledgerSig = sig
             box.textContent = ''
@@ -135,6 +140,11 @@ export default function HexwardensGame() {
                 b.textContent = isCornered
                     ? 'LAST STAND — the grief does not cool'
                     : 'THE BLEED — the grief does not cool'
+                box.appendChild(b)
+            } else if (isTolling) {
+                const b = document.createElement('div')
+                b.className = 'mb-2 text-emerald-300 font-bold'
+                b.textContent = 'THE TOLL — the grief releases'
                 box.appendChild(b)
             }
             if (!rows.length) {
@@ -151,7 +161,7 @@ export default function HexwardensGame() {
                 if (!row.alive) tags.push('SLAIN')
                 else {
                     if (row.seen) tags.push('IN SIGHT')
-                    if (row.w > 0) tags.push(`HOT ${GRUDGE_FADE - row.age}t`)
+                    if (row.w > 0) tags.push(`${isTolling ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 0) - row.age}t`)
                     else if (!row.seen) tags.push('COOLED')
                 }
                 const head = document.createElement('div')
