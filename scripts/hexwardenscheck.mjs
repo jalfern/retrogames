@@ -16,6 +16,10 @@
 // · rung 9 (the grudge hunt — a live grudge becomes a move target: the
 // selector, its chain slot below `seen`, duty and self-preservation above
 // it, prey-in-view not diverted, the trail riding the hash)
+// · rung 10 (the hunt leads a moving target — the roll, the one-step lead,
+// the same-turn/stationary/off-map guards, the heading riding the hash)
+// · rung 11 (the lead is fresh and keeps time — the Δturn===1 gate, the
+// age-scaled k, the class-mov cap, the k>1 off-map clamp, the age-1 parity)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -1726,6 +1730,60 @@ const strikeReach = (gs, u, c, rr) => {
     gsh2.lastSeen[0][3] = { c: 1, r: 1, turn: 1, prev: { c: 2, r: 1, turn: 0 } }
     r.check('rung 10: the rolled heading rides the state hash',
         rhB !== rhA && stateHash(gsh2) !== rhB)
+}
+
+// ------------------------- rung 11: the lead is fresh and keeps time ----------
+{
+    // mkHunt: rung 10's mkLead parameterised by the killer's class and the
+    // scene turn — age = turn − trail.turn. The grudge stamp rides the scene
+    // turn so the fade never gates the hunt. The hunter stays the cart.
+    const mkHunt = (trail, cls = 'fighter', turn = 6) => {
+        const s = scene([
+            { side: 0, cls: 'cart', c: 6, r: 6 },
+            { side: 1, cls, c: 12, r: 6 },
+        ], { turn })
+        s.lastSeen[0][1] = trail
+        s.grudge[0].set(1, { n: 1, t: turn })
+        return grudgeHunt(s, at(s, 0))
+    }
+
+    // STALE HEADING, NO LEAD — prev TWO turns back (Δturn 2): the sighting
+    // pair averages velocity across a fog gap, a direction the killer may
+    // never have held. Rung 10 led along it; rung 11 chases the last tile.
+    // A/B against rung 10's two-step pin: SAME tiles, prev one turn vs two.
+    const stale = mkHunt({ c: 9, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 4 } })
+    r.check('rung 11: a stale heading (Δturn>1) leads nowhere — the fog-gap average is not trusted',
+        !!stale && stale.id === 1 && stale.c === 9 && stale.r === 6, JSON.stringify(stale))
+
+    // THE LEAD KEEPS TIME — last seen 3 turns ago on a fresh heading:
+    // k = min(max(1, 3), mov). Lancer (mov 5): k=3 → (11,6).
+    const timed = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'lancer', 9)
+    r.check('rung 11: a fresh heading keeps time — a 3-turn-old trail leads 3 steps (lancer, mov 5)',
+        !!timed && timed.c === 11 && timed.r === 6, JSON.stringify(timed))
+
+    // THE CLASS CAP BINDS — the SAME trail and age, a cart (mov 2): k=2 →
+    // (10,6), not the lancer's (11,6). One scene, two classes, two targets:
+    // the per-class speed model exists or this pin is red.
+    const capped = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'cart', 9)
+    r.check("rung 11: the lead is capped by the killer's class mov — cart (mov 2) leads 2, not 3",
+        !!capped && capped.c === 10 && capped.r === 6, JSON.stringify(capped))
+
+    // THE CAP IS THE CEILING — age 10 on a lancer: k = min(10, 5) = 5 →
+    // (13,2); an uncapped-age mutant aims (18,2), off a COLS=15 board.
+    const ceiling = mkHunt({ c: 8, r: 2, turn: 2, prev: { c: 7, r: 2, turn: 1 } }, 'lancer', 12)
+    r.check('rung 11: age past the class mov caps the lead — 10 turns unseen leads 5 (lancer)',
+        !!ceiling && ceiling.c === 13 && ceiling.r === 2, JSON.stringify(ceiling))
+
+    // OFF-MAP AT k>1 — last (12,6) + heading·3 = (15,6) is off the board:
+    // the hunt keeps (12,6) (rung 10's clamp, now exercised at k>1).
+    const offmap = mkHunt({ c: 12, r: 6, turn: 6, prev: { c: 11, r: 6, turn: 5 } }, 'lancer', 9)
+    r.check('rung 11: a k>1 lead off the map falls back to the last tile',
+        !!offmap && offmap.c === 12 && offmap.r === 6, JSON.stringify(offmap))
+
+    // AGE-1 PARITY — one turn unseen: k = max(1, 1) = 1, rung 10's step.
+    const fresh1 = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'fighter', 7)
+    r.check('rung 11: age 1 holds rung 10 parity — one observed step',
+        !!fresh1 && fresh1.c === 9 && fresh1.r === 6, JSON.stringify(fresh1))
 }
 
 // --------------------------------- self-play: termination + determinism ------
