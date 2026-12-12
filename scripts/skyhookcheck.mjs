@@ -66,6 +66,12 @@
 //      (source-pinned to the wreck-bob's own call, same clock), so the drawn
 //      deck can never diverge from the legal one — the disease #6407 measured:
 //      up to 7 m of divergence, 28–56% of set-downs silently downgraded;
+//   16. the vapor clears the silhouette (#6350) — the slice-6 tell shipped
+//      invisible: equator-level wisps died under the hull along the chase axis
+//      (geometric, not aesthetic). Source-pinned shape fix: the upper-shoulder
+//      spawn floor, the lift floor and the life base in the draw loop, the push
+//      gate, and the consequence — the worst wisp (lowest spawn × lowest lift ×
+//      shortest life) still ends above the hull top (+6.2);
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -101,6 +107,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=beaconstale  (the crown clamps again → red)
 //      node scripts/skyhookcheck.mjs --mutate=deckfreeze   (the legal deck stops riding the water → red)
 //      node scripts/skyhookcheck.mjs --mutate=lastcalloff  (the final-delivery call never fires → red)
+//      node scripts/skyhookcheck.mjs --mutate=vaporlift    (the vapor lift dies, the tell hides again → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -203,6 +210,10 @@ if (MUT) {
         deckfreeze: { from: 'return seaHeight(sea, x, z, t, storm) + RIG_DECK', to: 'return 0 + RIG_DECK', note: 'the legal deck stops riding the water' },
         // the final-delivery call never fires — the last load hauls in silence.
         lastcalloff: { from: '} else if (!wch.alled) {', to: '} else if (false) {', note: 'the final-delivery callout never fires' },
+        // the vapor drops back to the equator with a soft lift — the #6350
+        // disease: the wisps die under the hull and the tell is invisible
+        // again (the §16 floor pins go red).
+        vaporlift: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'vaporVel[i * 3 + 1] = 4.5 + vaporRng() * 2.5', to: 'vaporVel[i * 3 + 1] = 2 + vaporRng() * 3', note: 'the vapor lift dies — the wisps hide under the hull again' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -1847,6 +1858,37 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes("ev.type === 'lastcall'"),
             "index.jsx's drainEvents must branch on ev.type === 'lastcall'")
     }
+}
+
+// — 16. the vapor clears the silhouette (#6350) —
+// The slice-6 tell shipped invisible: wisps spawned at envelope-equator level
+// (±2.5 ship-local; the hull top is +6.2) were swept along the chase axis and
+// died under the hull — geometric, not aesthetic (the #6350 checkpoint: "change
+// the shape, not the knobs"). The fix: spawn on the UPPER shoulder and lift at
+// a floor, so every wisp ends its life above the envelope, against the sky.
+// Pinned from the source (index.jsx needs JSX, plain Node cannot import it —
+// §13(d)'s precedent): the floor lines themselves, and the consequence computed
+// from the pinned constants — the worst wisp (lowest shoulder spawn, lowest
+// lift, shortest life) must still end above the hull top, or the silhouette
+// re-hides it and the tell is invisible again.
+{
+    const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+    const HULL_TOP = 6.2 // art.js: the envelope is SphereGeometry(1).scale(6.2, 6.2, 22)
+    const liftM = src.match(/vaporVel\[i \* 3 \+ 1\] = ([\d.]+) \+ vaporRng\(\) \* [\d.]+/)
+    const spawnM = src.match(/tmpVP\.set\(\s*ux \* \(rSurf \+ [\d.]+\) \+ \(vaporRng\(\) - 0\.5\) \* [\d.]+,\s*\n\s*([\d.]+) \+ vaporRng\(\) \* [\d.]+,/)
+    const lifeM = src.match(/vaporLife\[i\] = ([\d.]+) \+ vaporRng\(\) \* [\d.]+/)
+    ok('vapor: the lift floor is ≥ 4 m/s — the wisp rises off the silhouette',
+        liftM && +liftM[1] >= 4, liftM ? `floor ${liftM[1]}` : 'the lift line is gone')
+    ok('vapor: the spawn rides the upper shoulder — a positive Y floor',
+        spawnM && +spawnM[1] >= 2, spawnM ? `floor ${spawnM[1]}` : 'the spawn-Y line lost its floor')
+    ok('vapor: wisps live ≥ 0.8 s — the lift has time to act',
+        lifeM && +lifeM[1] >= 0.8, lifeM ? `base ${lifeM[1]}` : 'the life line is gone')
+    ok('vapor: the tell stays gated on the push law',
+        src.includes('wNow.push > VAPOR_PUSH_MIN') && src.includes('VAPOR_PUSH_MIN = 2.0'),
+        'the spawn must stay behind the push gate')
+    const worst = (spawnM ? +spawnM[1] : 0) + (liftM ? +liftM[1] : 0) * (lifeM ? +lifeM[1] : 0)
+    ok('vapor: the worst wisp still clears the hull top by end of life',
+        worst >= HULL_TOP, `worst end y ${worst.toFixed(2)} < ${HULL_TOP} — the silhouette re-hides it`)
 }
 
 

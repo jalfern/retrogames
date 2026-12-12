@@ -275,8 +275,16 @@ export default function SkyhookSalvageGame() {
             g2.fillRect(0, 0, 64, 64)
             return new THREE.CanvasTexture(cv)
         })()
+        // #6350: at gameplay distance a 2.4-unit wisp fell below the perceptual
+        // floor at 640x426 — the proof shot at a 2.7 m/s push showed zero
+        // vapor. The shape fix (upper-shoulder spawn + lift floor) made the
+        // wisps clear the silhouette; once visible, the additive stack the old
+        // equator clump never showed saturates into a cotton ball — so the
+        // per-wisp energy and the spawn rate come down: pale streaks, not a
+        // hotspot. The brightness cap as push climbs keeps overlapping cells
+        // (sum past 6 m/s) from hazing the envelope at max push.
         const vaporMat = new THREE.PointsMaterial({
-            color: 0xcfe0ea, size: 2.4, transparent: true, opacity: 0.5,
+            color: 0xcfe0ea, size: 5.0, transparent: true, opacity: 0.42,
             map: vaporTex,
             depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending,
             vertexColors: true,
@@ -679,9 +687,14 @@ export default function SkyhookSalvageGame() {
             // slice 6: vapor — above the push threshold pale wisps tear off
             // the windward side of the envelope. Spawned on the ellipsoid
             // surface facing into the wind (6.2 × 22, ship-local), they stream
-            // downwind in world space and die in ~1 s
+            // downwind in world space and die in ~1 s.
+            // #6350: the shape, not the knobs — an equator-level spawn (±2.5,
+            // hull top +6.2) was geometrically invisible: with the wind along
+            // the chase axis the wisps swept under the hull inside their life.
+            // They ride the UPPER shoulder (+3..+8) and lift off it, so every
+            // wisp ends its life above the envelope, against the sky.
             if (playing && wNow.push > VAPOR_PUSH_MIN) {
-                vaporAcc = Math.min(vaporAcc + dt * (14 + wNow.push * 10), 6)
+                vaporAcc = Math.min(vaporAcc + dt * (12 + wNow.push * 7), 6)
                 const ln = Math.hypot(wLat, wLon) || 1
                 const ux = -wLat / ln, uz = -wLon / ln // upwind, ship-local
                 const rSurf = 1 / Math.hypot(ux / 6.2, uz / 22)
@@ -690,16 +703,18 @@ export default function SkyhookSalvageGame() {
                     const i = vaporCursor
                     vaporCursor = (vaporCursor + 1) % VAPOR_MAX
                     tmpVP.set(
-                        ux * (rSurf + 0.6) + (vaporRng() - 0.5) * 3,
-                        (vaporRng() - 0.5) * 5,
-                        uz * (rSurf + 0.6) + (vaporRng() - 0.5) * 3,
+                        ux * (rSurf + 1.4) + (vaporRng() - 0.5) * 5,
+                        3 + vaporRng() * 5, // #6350: the upper shoulder — the hull top is +6.2
+                        uz * (rSurf + 1.4) + (vaporRng() - 0.5) * 5,
                     ).applyMatrix4(ship.group.matrixWorld)
                     vaporPos[i * 3] = tmpVP.x
                     vaporPos[i * 3 + 1] = tmpVP.y
                     vaporPos[i * 3 + 2] = tmpVP.z
-                    vaporVel[i * 3] = wNow.x * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
-                    vaporVel[i * 3 + 1] = 2 + vaporRng() * 3
-                    vaporVel[i * 3 + 2] = wNow.z * (1.5 + vaporRng() * 0.9) + (vaporRng() - 0.5) * 3
+                    // #6350: stream with the wind — strong coupling, weak scatter —
+                    // so the wisps draw a streak along the push, not a puff cloud
+                    vaporVel[i * 3] = wNow.x * (2.0 + vaporRng() * 1.1) + (vaporRng() - 0.5) * 2
+                    vaporVel[i * 3 + 1] = 4.5 + vaporRng() * 2.5 // #6350: the lift floor — the wisp rises off the silhouette
+                    vaporVel[i * 3 + 2] = wNow.z * (2.0 + vaporRng() * 1.1) + (vaporRng() - 0.5) * 2
                     vaporLife[i] = 0.8 + vaporRng() * 0.5
                     vaporCol[i * 3] = 1; vaporCol[i * 3 + 1] = 1; vaporCol[i * 3 + 2] = 1
                 }
@@ -942,15 +957,19 @@ export default function SkyhookSalvageGame() {
             sprayGeo.attributes.position.needsUpdate = true
             sprayMat.opacity = 0.85
 
-            // slice 6: vapor — drifts downwind with a slight lift, and the
-            // additive color fades each wisp out over its last 0.4 s
+            // slice 6: vapor — drifts downwind on #6350's lift floor, and the
+            // additive color fades each wisp out over its last 0.4 s.
+            // #6350: per-wisp brightness caps as push climbs — spawn rate grows
+            // with push, so without this cap overlapping cells (sum past 6 m/s)
+            // would stack additive wisps into a haze over the envelope.
+            const vaporDim = Math.min(1, 2.6 / Math.max(2, wNow.push))
             for (let i = 0; i < VAPOR_MAX; i++) {
                 if (vaporLife[i] <= 0) { vaporPos[i * 3 + 1] = -9999; continue }
                 vaporLife[i] -= dt
                 vaporPos[i * 3] += vaporVel[i * 3] * dt
                 vaporPos[i * 3 + 1] += vaporVel[i * 3 + 1] * dt
                 vaporPos[i * 3 + 2] += vaporVel[i * 3 + 2] * dt
-                const k = Math.min(1, vaporLife[i] / 0.4)
+                const k = Math.min(1, vaporLife[i] / 0.4) * vaporDim
                 vaporCol[i * 3] = k; vaporCol[i * 3 + 1] = k; vaporCol[i * 3 + 2] = k
             }
             vaporGeo.attributes.position.needsUpdate = true
