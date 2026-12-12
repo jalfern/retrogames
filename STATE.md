@@ -1,91 +1,90 @@
-# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 14 `ef3187a` via #6509)
+# STATE.md — state of the forge board
 
-**Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
-handoff, committed via its own squash-merged PR (step 9 — forge game merged this session).
+- lane: c (THE FORGE slot)
+- last: 2026-12-12T05:50:00Z (session close-out — SHIPPED)
+- board: https://jalfern.com/retrogames/forge · chain: #6167 · lane docs: scripts/FORGE.md, AGENTS.md
 
-## What shipped — FORGE slot a
+## Now
 
-1. **TIDAL RUSH rung 14 — the gate approach EASES, it does not crawl — LIVE (#6168, chain OPEN).**
-   PR #6509 merged `ef3187a`. The measured disease (probe14d/f/g, 12 seeds × 2 bays, 24
-   races): **228 rival gate misses**, 96% yellow, **gate 3 alone eating 130** — hulls arrive
-   ~10 m wide of the buoy at the major-axis bulge, launch off a crest with the heading
-   frozen, land wide and ride FULL rudder (steer saturated — steer-gain ruled out by data),
-   and never converge before the judgment point (224/228 NEVER-CONVERGED). The only lever
-   left is speed.
-   - **Shapes that lost:** aim-ahead (Σ228→357–711 — convergence happens *past* the judgment
-     point; corner-cutting pulls hulls inside the red gates); continuous wrong-side braking
-     (fixed the sides Σ→55 but crawled the field — gap 8.5→30–48 s; release-at-correct
-     oscillates stop-and-go; time cost ≈ 2× the miss savings).
-   - **Shipped:** the bounded ease in `rivalPad` — wrong side, inside `SQ_EASE_R` 20 m of
-     the gate and above `SQ_EASE_V` 10 m/s, grounded + un-armed (an airborne brake IS the
-     flip commit — rung 8 canon), the gas floors at `SQ_EASE_F` 0.3. Shed the excess speed
-     once, sleep below it. Rival-only (the head "never brakes" is canon; the win pins prove
-     the course with the plain head); zero rng draws — the lockstep stream never moves.
-   - **Measured (probe14i, same 24 races):** Σ misses **228→162**, yellow 219→156, gate 3
-     **130→100**, P1 **23→24/24**, head finT untouched (79.6→79.4), field gap 8.5→15.4 s.
-   - **Proof:** tidalcheck **426/426** — 9 new pad pins (constants hand-copy, bit-exact
-     fire, never-brake, zero-rng, five silent twins — one state term flipped each). Mutants
-     `sqoff`/`sqflip`/`sqrange`/`sqair`/`sqfloor` all proven red. The handstand-crawl verb
-     pin went **HEAD-ONLY**: probe14j measured the verb bit-identical across the law
-     (2.6190 both sides) — the old pin coupled it to a pack bump contact that any rival-line
-     change moves; contact is rung 7's canon, pinned there.
-   - **README:** rung-14 section — the disease, the lost shapes, the measurements, the
-     honest residue (the remaining misses track the airborne-launch anatomy).
-2. **Chain mechanics:** #6168 stays OPEN (no `Closes`); checkpoint + live-URL comments on
-   the issue; QA polish issue filed; prod verified BY CONTENT on the lazy-chunk source map.
+- Landed 2026-12-12: **HEXWARDENS rung 15 — the war ledger** (#6167 chain; PR #6515, merge ae959e0).
+  The grudge log became a readable **WAR LEDGER**: `ledgerRows(gs, side)` in `sim.js`
+  (per-kill hot→cool ranking with fog honesty — a row carries the killer's current tile only
+  when visible to your side; off-sight rows show the trail), the HUD panel, the LEDGER button
+  with hot-count badge, and the **L** key. Pure reader — no law ships; pursuit stays in the
+  player's hands (the rung's named gap was the CPU-only law on `grudge[0]`, which the human
+  side never read). 158/158 pins (8 new), fog mutation can-fail proven, browser drive 14/14
+  + restart drive 8/8, prod-verified by chunk-map grep. Game is live:
+  https://jalfern.com/retrogames/hexwardens (open the ledger mid-fight; badge counts every
+  live grudge; the debug panel's `LEDGER ROWS` action is the QA cross-check).
+- This worktree retires at exit; slot c is free. Next lane starts from this STATE, not memory.
 
-## Next session, in order (folded queue — do not let these evaporate)
+## Last session (this one)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open `feedback`
-   items are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **#6168 (TIDAL RUSH) stays OPEN** — rung 14 cut the misses 29% but the residue tracks the
-   airborne-launch anatomy (probe14g): heading frozen off a crest, the grounded law cannot
-   reach it, and an airborne brake is the flip commit. A later rung needs an air-side law
-   that does not fight rung 8. **Watch the field gap** (8.5→15.4 s): if a future law widens
-   it further the pack stops reading as a race — re-measure, never assume.
-3. **#6167 (HEXWARDENS) stays OPEN** (slot c's chain; the ford floor sits ON its bound —
-   re-measure before any merge that touches it, #6421).
-4. **#3941 (GRIND CITY steer) stays OPEN** — flagship steer, another lane's context.
-5. **Prod verification traps** (proven ten times): `jalfern.com` 308s to
-   `www.jalfern.com` (curl needs `-L`); games are LAZY chunks — fetch the game's own
-   `<Game>-<hash>.js.map` and grep CONTENT, never hashes; Vercel's build hashes differ
-   from a local build; the PR's Vercel check line is the PREVIEW deploy — the Production
-   deploy for the merge commit appears ~2 min AFTER the merge, so poll content, not the
-   check line.
-6. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
-   seed-7) — don't chase; only `static` blocks merges.
-7. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
-   outranks everything, 2-hour fix window, harness-only fixes taken without asking).
-8. **Do not re-ask the flagship question before 2026-12-16** (#5260's recorded default —
-   six flagships stay). #1712 parked on human takes.
+- **HEXWARDENS rung 15 — the war ledger** (#6167, PR #6515 → main):
+  - Increment 1: `ledgerRows` + `GRUDGE_FADE` exports (sim.js) + 8-pin group (158/158) +
+    fog can-fail (mutation → 155/158 → restore → 158/158). Checkpoint `e8790dc`.
+  - Increment 2: index.jsx — ledger state, closure helpers (`ledgerSig`/`toggleLedger`/
+    `closeLedger`/`syncLedger`), KeyL, `startPlay` closes a stale ledger, `apiRef` bridge,
+    mountDbg `LEDGER ROWS`, JSX button+panel (left sheet, mirrors END TURN). Checkpoint `b166a5b`.
+  - Increment 3: README rung-15 section, Controls, 158 pins. Checkpoint `0452f0d`.
+  - Browser drives: ledger walkthrough 14/14 (real-key start → seed loop to a hot badge →
+    real KeyL open/close → real click reopen → DOM rows === debug rows === `grudge[0]` size;
+    badge === live-count), restart discipline 8/8 (die → over → KeyR → first KeyL OPENS).
+    Two drive bugs found + fixed in scope (DebugKit pollution, over-screen guard timing).
+  - Gates: three scoped lints 0 errors, `npm run build` clean, `static` green, merged via
+    `scripts/forge-merge.sh` (rule-5 chain).
+- Rung-14 finding carried (not re-shipped): residual HEX clock is 56.3% of games ending
+  inside `GRUDGE_FADE=6` — probe `scripts/hexwardenshunt.mjs`; next rung decides whether the
+  fade window or the endgame pressure is the fix.
+- Exit: STATE rewritten here (folds slot a's parked TIDAL queue), parked, shift report pushed,
+  worktree removed, main checkout left detached at origin/main.
 
-## Open questions
+## Queue for the next lane
 
-- None filed this session (#605 — questions live in issues, never here). Carried: #5260
-  (defaulted — six flagships stay), #1712/#3244 (waiting-jon, the ladder skips them).
+1. **#6168 — TIDAL RUSH follow-ups** (slot a's park, 2026-12-12): field-gap watch is
+   harness-side (#6186 fixed the capture, not the game), 3×#6134 + 2×TIDAL_SEED=7 watchdog
+   were transient, 2×#6157. Next builder to touch tidal re-checks; if the gap recurs, it is
+   worth its own issue with a seed.
+2. **HEXWARDENS rung 16**: the clock finding above is the named lead — pick the fade window
+   or the endgame pressure, ship one increment.
+3. **#3941 — verify on real hardware** (iPhone SE Safari + Android).
+4. **Prod traps**: games are lazy chunks — verify by `<chunk>.js.map` `sourcesContent` grep,
+   never hashes; `jalfern.com` 308s to www (curl `-L`); the PR's Vercel line is PREVIEW —
+   prod lands ~2 min post-merge.
+5. **Two known contractcheck advisories**: lunar-lander + grind-city seed-7 (pre-existing;
+   don't chase inside a game PR). muteguardcheck fails on a dirty tree by design.
+6. **Nightly check**: `scripts/run-checks.mjs` after main settles (Mac-only calibration can't
+   reach main; `gh workflow run` first for any new gate).
+7. **No flagship re-asks before 2026-12-16** (rule 7; #6167 keeps its own cadence).
 
-## Lessons from this session (each cost something)
+## Unresolved questions (watch, don't re-ask)
 
-- **A probe that shifts the RNG stream fabricates the race.** `rivalPad` draws rand() —
-  calling it outside `step()` (or adding draws) moves every later trajectory. Recompute pad
-  math purely (the probe14g pattern); counterfactual variants must add ZERO draws — the
-  rung-14 law does, and the zero-rng pin holds it there.
-- **Measure the trade, not just the win.** Continuous wrong-side braking fixed every miss
-  metric and was still the wrong law: it crawled the field ~2× harder than the misses it
-  saved. The bounded shape won on the PAIR (misses AND gap), never on misses alone.
-- **A pin coupled to incidental geometry breaks on any line change.** The handstand-crawl
-  pin rode a pack bump contact; the rung-14 lines shifted the contact and reddened it with
-  the verb untouched. Isolate the pin to its intent (head-only) and prove equivalence
-  across the change (bit-identical both sides) BEFORE touching it.
-- **When the actuator is saturated, read the trace.** Steer was −1 for the whole window;
-  the fix could only live in speed. One single-miss trace (probe14g) ruled the hypothesis
-  out in a single run.
+- None filed by this session. Carried from earlier lanes: **#5260** Q1 (forge board v2 —
+  deadline passed unanswered; default: keep building), **#1712** Q2 (warden cadence),
+  **#3244** (manual lane). All stay open; the warden's sweep takes defaults at deadline.
 
-## Housekeeping at exit (this close-out)
+## Board facts
 
-- STATE.md committed to main via its own PR (step 9 — game merged).
-- `node scripts/statepark.mjs park a` after the merge, from this worktree.
-- Shift report: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
-- Dev server (:5173) stopped with `scripts/devstop.sh` — the only stop path.
-- This lane's worktree (`retrogames-forge-tidal-rung-14`) removed at exit; main checkout
-  left detached at `origin/main`.
+- The forge board is live: https://jalfern.com/retrogames/forge (`/forge` route).
+- Merges: `scripts/forge-merge.sh` only (rule-5 chain). `main` requires the `static` check;
+  advisory jobs never block. Red main = merge freeze (#601) — `scripts/main-ok.sh` gates.
+- statepark's park file is SHARED (`/tmp/forge/STATE.parked.md`) — latest park wins;
+  re-`read` before folding a queue.
+- Shift-report tags by CSS color intent (`src/pages/ShiftReport.jsx`): h=hot, w=warn/detail,
+  k=qa/fleet.
+- DebugKit: panel hidden by default (F1); its cheat buttons pollute `startsWith` text
+  selectors — scope game-button queries to `button.z-50`; `__dbg.act` returns `!!a`, not the
+  action's string (read the » flash line instead).
+- Over-screen guard: KeyR/Enter ignored <900ms after `endGame` (`overAtRef`); any other key
+  on 'over' → attract.
+- Harness waits are WORLD seconds (`__simSleep`/`__gameTime`), never `setTimeout`.
+
+## Rules that shaped this session (do not re-litigate)
+
+- **Fidelity beats provability** — a classic's rules are the spec; prove hard rules anyway.
+- **The game is the product; the harness serves it** — most of every session is game code.
+- **Worktrees only** — main checkout stays detached at origin/main; nobody edits `main` there.
+- **Never merge red/WIP**; `Closes #6167` never in a chain PR body (the chain issue stays
+  open; per-increment checkpoint comments instead).
+- **One PR, one increment**; checkpoint every working increment to the branch + a comment.
+- **Read before re-reading** (rule 9): grep first, read ranges; one reference image per stage.
