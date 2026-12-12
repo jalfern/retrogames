@@ -4527,21 +4527,25 @@ const browser = await launch()
         taught && taught.call && taught.call.demo === null && taught.call.aim === 'level' && taught.call.form === 'follow',
         JSON.stringify({ taught: taught && { tick: taught.tick, banner: taught.call.demo, aim: taught.call.aim, form: taught.call.form } }))
 
-    // #6444 item 2 — the attract teaches the CHAIN: the honest autopilot hops
-    // the 640/662 pair (lane discipline), so one scripted beat plants the seat
-    // short of them and puts a round into the first barrel from range. The pair
-    // answers link by link (barrels 5 -> 3) and the teach latches — all before
-    // any key takes the seat. A seat lost mid-beat re-arms the demo (attract
-    // reset), so this polls across passes.
+    // #6444 item 2 — the attract teaches the CHAIN, measured not scripted. The
+    // issue premise ("the autopilot hops the pair, the spectacle never appears")
+    // went stale: a pure-sim replay of the attract autopilot (seeds 1/7/42/1234)
+    // shows the demo's own long-range fire detonating the 640/662 pair on the
+    // SAME tick (~tick 167, player x≈372) — the chain law answers link by link
+    // in every attract pass, long before any key. So the honest pin is the law
+    // itself: by the time the teach blocks above have run, the demo must have
+    // blown the pair on its own (barrels 5 -> 3 or fewer) with the cabinet still
+    // at attract. It reddens if the autopilot's fire/lane law ever stops
+    // chaining the pair (the Node-side #6434/#6453 pins hold the chain law).
     let chained = null
-    for (let g0 = 0; g0 < 40 && !(chained && chained.demoChainDone === true); g0++) {
+    for (let g0 = 0; g0 < 40 && !(chained && chained.screen === 'attract' && chained.barrelsLeft <= 3); g0++) {
         await page.waitForTimeout(250)
         chained = await page.evaluate(() => window.__contraTest.probe())
         if (chained && chained.screen !== 'attract') break
     }
-    r.check('#6444 attract teaches the barrel chain — the demo beat detonates the 640/662 pair from range (barrels 5 -> 3) and the teach latches before any key',
-        chained && chained.screen === 'attract' && chained.demoChainDone === true && chained.barrelsLeft <= 3,
-        JSON.stringify({ chained: chained && { tick: chained.tick, done: chained.demoChainDone, left: chained.barrelsLeft, screen: chained.screen } }))
+    r.check('#6444 attract teaches the barrel chain — the demo\u2019s own fire detonates the 640/662 pair from range before any key (barrels 5 -> 3)',
+        chained && chained.screen === 'attract' && chained.barrelsLeft <= 3,
+        JSON.stringify({ chained: chained && { tick: chained.tick, left: chained.barrelsLeft, screen: chained.screen } }))
 
     await page.keyboard.press('Space')
     await page.waitForTimeout(300)

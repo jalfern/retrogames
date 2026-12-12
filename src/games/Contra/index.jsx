@@ -364,11 +364,6 @@ export default function ContraGame () {
         const DEMO_CALL_FX = 300   // ~5 s — the teach arc
         let demoCallFx = null
         let demoShout = false
-        // #6444 item 2: the chain teach — one scripted attract beat where the
-        // seat plants short of the 640/662 pair and puts a round into the first
-        // barrel from range, so the signature spectacle (the chain answering
-        // link by link) is seen before a player ever meets it. Shell-side only.
-        let demoChain = 0, demoChainDone = false
         // #3000 voice radio (#1711 S5): the shout channel. voiceCtl holds the
         // recognition handle + the refcounted LISTEN badge; callFx is the
         // banner echo (presentation only — decays on world ticks, never sim
@@ -781,8 +776,6 @@ export default function ContraGame () {
             wasGround = true; heli = null
             // #3018: a fresh loop-1 demo re-arms the radio teach
             demoShout = false; demoCallFx = null
-            // #6444: and the chain teach re-arms with it
-            demoChain = 0; demoChainDone = false
         }
         const attractLoop = () => {
             gs = arcadeLoop(gs) // #1712: the demo learns the same loop law the takes replay
@@ -794,8 +787,6 @@ export default function ContraGame () {
             // #3018: the taught pass is the LOOP teach — the radio teach must
             // not stack on the banner, so the latch holds and the demo echo dies
             demoShout = true; demoCallFx = null
-            // #6444: the loop pass re-arms the chain teach too (fresh barrels)
-            demoChain = 0; demoChainDone = false
         }
 
         const toBank = (p) => ({
@@ -1182,29 +1173,7 @@ export default function ContraGame () {
                             // attract copy back.
                             if (loopFx) { loopFx.t += 1; if (loopFx.t >= LOOP_FX) loopFx = null }
                             else if (!gs.end) {
-                                // #6444 item 2: the chain teach. The honest
-                                // autopilot hops the 640/662 pair (lane
-                                // discipline — trigger off within 110px), so the
-                                // signature spectacle never appears in the one
-                                // place a first-time player learns it. One
-                                // scripted beat: short of the pair the seat
-                                // plants and fires from range — the first barrel
-                                // takes the round, the chain answers link by
-                                // link (the staggered presentation #6444 item 1
-                                // shipped), then the autopilot takes the seat
-                                // back. Shell-side only: attract demo ticks never
-                                // enter a take, the tuned autopilot stream stands.
-                                let demoPad = autopilot(gs)
-                                if (demoChain > 0) {
-                                    demoPad = { right: false, left: false, up: false, down: false, a: false, b: true }
-                                    demoChain -= 1
-                                    if (gs.barrels[0].gone && gs.barrels[1].gone) { demoChain = 0; demoChainDone = true }
-                                } else if (!demoChainDone && gs.phase === 'jungle' && !gs.p.out && gs.p.dead === 0
-                                    && gs.barrels[0] && !gs.barrels[0].gone && gs.p.x >= 500 && gs.p.x < 606 && gs.tick > 120) {
-                                    demoChain = 70
-                                    demoPad = { right: false, left: false, up: false, down: false, a: false, b: true }
-                                }
-                                stepSim(demoPad)
+                                stepSim(autopilot(gs))
                                 // #3018: one scripted demo shout, ~10 s in —
                                 // the wingman obeys, the banner reads, then
                                 // the teach completes and the demo returns to
@@ -1502,7 +1471,6 @@ export default function ContraGame () {
                     loopFx: loopFx ? { t: loopFx.t, n: loopFx.n, k: +loopFx.k.toFixed(3) } : null,   // #2902 the banner is observable
                     extFx: extFx ? { t: extFx.t } : null,   // #3041 the extend salute is observable
                     demoLoop,   // #2902 attract is teaching the loop right now
-                    demoChain, demoChainDone,   // #6444 the chain teach is observable
                     phase: gs.phase, camY: +gs.camY.toFixed(2),
                     core: gs.boss ? gs.boss.core : null,
                     coreOpen: gs.boss ? (gs.boss.coreT % CFG.coreCycle) < CFG.coreOpen : null,
