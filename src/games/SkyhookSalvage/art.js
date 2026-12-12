@@ -663,11 +663,14 @@ export function buildBoard(rig) {
         return { group, read: read0, redraw(read) { this.read = read } }
     }
     const canvas = document.createElement('canvas')
-    canvas.width = 512; canvas.height = 256
+    canvas.width = 1024; canvas.height = 512
     const ctx = canvas.getContext('2d')
     const tex = new THREE.CanvasTexture(canvas)
     tex.anisotropy = 4
-    paintBoard(ctx, 512, 256, read0)
+    // 2x resolution: the plate is a fixed 6.8m x 3.2m world surface — a 512x256
+    // canvas left the glyphs blurred at 26m+. Sharper, not bigger: the panel
+    // stays 6.8m x 3.2m; the glyphs just stop smearing.
+    paintBoard(ctx, 1024, 512, read0)
     const faceMat = new THREE.MeshBasicMaterial({ map: tex })
     const plateMat = new THREE.MeshStandardMaterial({ color: 0x39414a, roughness: 0.7, metalness: 0.4 })
     // box material order: +x, −x, +y, −y, +z (the painted face), −z (dark back)
@@ -678,7 +681,7 @@ export function buildBoard(rig) {
     return {
         group,
         read: read0,
-        redraw(read) { paintBoard(ctx, 512, 256, read); tex.needsUpdate = true; this.read = read },
+        redraw(read) { paintBoard(ctx, 1024, 512, read); tex.needsUpdate = true; this.read = read },
     }
 }
 
@@ -694,8 +697,8 @@ function paintBoard(g, w, h, read) {
     g.fillRect(0, 0, w, h)
     // rust blotches — few, like the jacket's
     for (let i = 0; i < 9; i++) {
-        const x = rng() * w, y = rng() * h, r = 16 + rng() * 46
-        const rg = g.createRadialGradient(x, y, 2, x, y, r)
+        const x = rng() * w, y = rng() * h, r = 32 + rng() * 92
+        const rg = g.createRadialGradient(x, y, 4, x, y, r)
         rg.addColorStop(0, `rgba(110,70,48,${0.10 + rng() * 0.13})`)
         rg.addColorStop(1, 'rgba(110,70,48,0)')
         g.fillStyle = rg
@@ -703,52 +706,52 @@ function paintBoard(g, w, h, read) {
     }
     // riveted frame
     g.strokeStyle = 'rgba(96,106,116,0.9)'
-    g.lineWidth = 6
-    g.strokeRect(7, 7, w - 14, h - 14)
+    g.lineWidth = 12
+    g.strokeRect(14, 14, w - 28, h - 28)
     g.fillStyle = 'rgba(126,136,146,0.85)'
-    for (const [rx, ry] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) {
-        g.beginPath(); g.arc(rx, ry, 5, 0, Math.PI * 2); g.fill()
+    for (const [rx, ry] of [[44, 44], [w - 44, 44], [44, h - 44], [w - 44, h - 44]]) {
+        g.beginPath(); g.arc(rx, ry, 10, 0, Math.PI * 2); g.fill()
     }
     // the chip and the bar wear the crown law — the same function as the beacon
     const tierColor = '#' + tierBeacon(read.tier).toString(16).padStart(6, '0')
     // header — the board's name, stencil-wide
     g.fillStyle = '#aebbc6'
-    g.font = 'bold 30px monospace'
+    g.font = 'bold 60px monospace'
     g.textBaseline = 'alphabetic'
     g.textAlign = 'left'
-    g.fillText('C O N T R A C T', 36, 62)
+    g.fillText('C O N T R A C T', 72, 124)
     // tier chip — the beacon's colour, right of the header
     g.fillStyle = tierColor
-    g.fillRect(w - 158, 34, 32, 32)
+    g.fillRect(w - 316, 68, 64, 64)
     g.strokeStyle = 'rgba(20,24,28,0.8)'
-    g.lineWidth = 3
-    g.strokeRect(w - 158, 34, 32, 32)
+    g.lineWidth = 6
+    g.strokeRect(w - 316, 68, 64, 64)
     g.fillStyle = '#e8f0f4'
-    g.font = 'bold 30px monospace'
-    g.fillText(`T${read.tier}`, w - 114, 61)
+    g.font = 'bold 60px monospace'
+    g.fillText(`T${read.tier}`, w - 228, 122)
     // the big count — deliveries logged on this contract
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.font = 'bold 86px monospace'
+    g.font = 'bold 172px monospace'
     g.fillStyle = '#e8f0f4'
-    g.fillText(`${read.done}/${read.len}`, w / 2, 132)
+    g.fillText(`${read.done}/${read.len}`, w / 2, 264)
     // the progress bar — filled in the tier colour, one tick per delivery
-    const bx = 40, bw = w - 80, by = 196, bh = 26
+    const bx = 80, bw = w - 160, by = 392, bh = 52
     g.fillStyle = '#141a20'
     g.fillRect(bx, by, bw, bh)
     const frac = read.len > 0 ? read.done / read.len : 0
     if (frac > 0) {
         g.fillStyle = tierColor
-        g.fillRect(bx + 3, by + 3, (bw - 6) * frac, bh - 6)
+        g.fillRect(bx + 6, by + 6, (bw - 12) * frac, bh - 12)
     }
     g.strokeStyle = 'rgba(96,106,116,0.9)'
-    g.lineWidth = 3
+    g.lineWidth = 6
     g.strokeRect(bx, by, bw, bh)
     g.strokeStyle = 'rgba(20,24,28,0.55)'
-    g.lineWidth = 2
+    g.lineWidth = 4
     for (let i = 1; i < read.len; i++) {
         const tx = bx + (bw * i) / read.len
-        g.beginPath(); g.moveTo(tx, by + 3); g.lineTo(tx, by + bh - 3); g.stroke()
+        g.beginPath(); g.moveTo(tx, by + 6); g.lineTo(tx, by + bh - 6); g.stroke()
     }
     g.textAlign = 'left'
     g.textBaseline = 'alphabetic'
