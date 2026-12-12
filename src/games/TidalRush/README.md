@@ -30,7 +30,8 @@ surface of truth:
   holds the nose down inverted — HANDSTAND, +150 per 0.5 s, cap 3/air (#3276)**
   — one trick per air: whichever completes first claims it (a paid handstand
   lands the other verbs inert). Buoy gates alternate RED (pass right) /
-  YELLOW (pass left) judged by heading at the buoy. Miss-policing is
+  YELLOW (pass left) judged by heading AT THE BUOY'S ABEAM — physical
+  passage, never at the judgement circle's rim (rung 12). Miss-policing is
   progress-based (rung 2): past the gate line unjudged — geometrically *or*
   by course arc, at ANY lateral distance — is a miss; the rung-1 18 m corridor
   loophole is closed, and gates only judge in order (no shortcut pre-judging).
@@ -313,6 +314,35 @@ The position clamp is untouched — the bay is still bounded — and zero rng is
 drawn, so the lockstep stream never moves. Pinned by 6 §26 pins; two mutants
 (`wallgrind0`, `wallrate0`) proven red.
 
+## Rung 12 — gates judge at passage, not at the rim (#6168)
+
+A playtest probe (probe12b: 5 bay seeds, bang-bang aim at every gate) measured
+the old rim law: a gate judged the tick the hull FIRST TOUCHED the 9 m
+judgement circle — up to ~0.56 s / ~9 m upstream of the buoy — reading `side`
+at the rim. Two symptoms, one law:
+
+- **A correct passage judged a miss.** Seed 7, gate 3 (YELLOW): contact side
+  −0.05 (wrong for yellow) stamped MISS on the contact tick; the hull then
+  corrected and passed the buoy at d=0.3 with side +0.3 — clean. WR64 judges
+  at physical passage; the rim law was up to half a second early.
+- **Gate 0 pre-judged on the grid.** Kai spawns 4 m behind gate 0 — inside
+  its radius — so the rim law judged it at tick 0, before GO: a free +100 and
+  boost every race (probe: `c0:d4.9/j1` at spawn; rivals sat outside, `j0`).
+
+The law now defers: inside the circle the gate stays armed until `along >= 0`
+— the hull reaches the buoy's abeam line (`along = tangent·(craft−buoy)`, the
+same expression the skip rule uses) — then `judgeGate` reads the side at that
+tick. No new state (armed is derivable from position); the side law, skip
+law, in-order law and `gatesOpen` are untouched, and zero rng is drawn, so the
+lockstep stream never moves. Measured after: `c0:j0` at spawn on every seed
+(gate 0 judges at first physical passage after GO), and zero FLIP cases —
+every remaining probe miss is a genuinely wrong-side ride. That is the mirror
+pin's point: the rim law stamped those CLEAN at contact, a free pass for a
+physically wrong ride. Pinned by 5 §3 pins (FLIP + mirror passage pairs);
+mutant `judgerim` (revert to the rim law) proven red — all 5 pins, nothing
+else. The 6b trick tests now launch from a gate-inert bay spot: a trick air
+crossing a real abeam line rightly pays the gate.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -362,8 +392,9 @@ drawn, so the lockstep stream never moves. Pinned by 6 §26 pins; two mutants
   its clean exits; ~~what stays open is the hull's reflection on the water
   plane~~ **CLOSED by rung 9** (a real planar mirror — engine note above).
   Still missing: nothing queued on the #6168 chain beyond rung 9 — rung 11
-  took the next measured target off a playtest (the headland anchor, above);
-  the next rung again needs a fresh measured target (README + playtest). Series is
+  took the headland anchor and rung 12 the rim judgement, both off playtest
+  measurement (above); the next rung again needs a fresh measured target
+  (README + playtest). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
