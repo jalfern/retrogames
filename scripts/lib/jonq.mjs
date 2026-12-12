@@ -41,7 +41,19 @@ export const MAX_OPEN_PER_LANE = 3
 // (`FORGE (a):`, `FORGE (b),` — the exact #1403 shape). A plain space after
 // the bare name is NOT a bot delimiter, so Jon prose like "FORGE ahead, …"
 // still counts as his answer.
-export const ROBOT_SHAPE = /^(FORGE|QA|WARDEN)( \([a-z0-9-]+\)[ :,]|:)/
+// #6586: the #1418 lesson, widened — a lane's own bookkeeping is never an
+// answer in ANY shape it writes. The old class `[a-z0-9-]+` could not match a
+// space inside the parens, so `FORGE (lane c) update, …` (the lane's own
+// measured-data comment on #6586) false-closed that question ANSWERED at the
+// 09:42Z sweep: the tripwire at the close site re-asserts THIS regex, so a
+// too-narrow shape defeats the safety net it exists for. Delimiter after the
+// parens is no longer required (#1418: "regardless of slot suffix or
+// delimiter") — `FORGE (lane c) update` and `FORGE (c)—note` are both robot.
+// Over-matching fails SAFE (a real reply misread as robot leaves the question
+// AWAITING for the deadline); under-matching fabricates a steer that was
+// never given. Human prose ("A — cross-lane", "FORGE ahead, but take B")
+// stays an answer: it carries neither the paren-label nor the colon shape.
+export const ROBOT_SHAPE = /^(FORGE|QA|WARDEN)( \([a-z0-9 -]+\)|:)/
 
 export const laneLabel = (lane) => `lane:${lane}`
 const has = (issue, label) => (issue.labels || []).includes(label)
