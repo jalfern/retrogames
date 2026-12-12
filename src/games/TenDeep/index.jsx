@@ -151,22 +151,34 @@ const rimStreet = () => {
     c.width = W; c.height = H - 124
     const t = c.getContext('2d')
     const gr = t.createLinearGradient(0, 0, 0, c.height)
-    gr.addColorStop(0, '#241d33'); gr.addColorStop(1, '#120e1c')
+    gr.addColorStop(0, '#2a2240'); gr.addColorStop(1, '#150f22')
     t.fillStyle = gr; t.fillRect(0, 0, W, c.height)
     // worn paths: two lanes of polished soles — soft lighter sweeps with a
     // thinner core where the crowd has walked the most
     for (const p of RIM.wear) {
         const wy = p.lane ? 40 : 16
-        t.fillStyle = 'rgba(74,65,96,0.10)'; t.fillRect(p.x, wy, p.w, 6)
-        t.fillStyle = 'rgba(74,65,96,0.06)'; t.fillRect(p.x + 2, wy - 2, Math.max(2, p.w - 4), 2)
+        t.fillStyle = 'rgba(84,74,108,0.14)'; t.fillRect(p.x, wy, p.w, 6)
+        t.fillStyle = 'rgba(84,74,108,0.08)'; t.fillRect(p.x + 2, wy - 2, Math.max(2, p.w - 4), 2)
     }
-    // cobbles: staggered stones — a dark joint shadow under each and a lit
-    // crown on some, so the band reads as set stone underfoot
+    // cobbles: staggered stones — a dark joint shadow under each and a crown
+    // on EVERY stone (the moon-bright crown only where it catches), so the
+    // band reads as set stone underfoot and not a plum void (#6720: the old
+    // dark-on-dark joint + sparse .28 crown were invisible at play scale)
     for (const s of RIM.cobble) {
-        t.fillStyle = 'rgba(13,10,22,0.55)'; t.fillRect(s.x, s.y + 2, s.w, 1)
+        t.fillStyle = 'rgba(10,8,18,0.65)'; t.fillRect(s.x, s.y + 2, s.w, 1)
+        t.fillStyle = 'rgba(88,78,118,0.22)'; t.fillRect(s.x, s.y, s.w, 1)
         if (s.lit > 0.62) {
-            t.fillStyle = 'rgba(90,80,120,0.28)'; t.fillRect(s.x, s.y, s.w, 1)
+            t.fillStyle = 'rgba(122,110,160,0.34)'; t.fillRect(s.x, s.y, s.w, 1)
         }
+    }
+    // grain: the street's second scale — seeded 1px specks, dark cuts and
+    // moon-flecks, so close ground carries texture and not only the stone
+    // rows (ART.md bar 3: ground has grain). Fixed seed: the bake is stable.
+    const grain = mulberry32(0x5eed57)
+    for (let i = 0; i < 150; i++) {
+        const gx = Math.floor(grain() * W), gy = Math.floor(grain() * c.height)
+        t.fillStyle = grain() > 0.45 ? 'rgba(8,6,14,0.5)' : 'rgba(105,95,140,0.18)'
+        t.fillRect(gx, gy, 1, 1)
     }
     // puddles: standing rain — dark glass with one moon-line on it
     for (const p of RIM.puddles) {
