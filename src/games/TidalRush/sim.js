@@ -127,6 +127,17 @@ export const BUMP_SINK = 0.015  // per tick: share of the impact the absorbed hu
 export const BUMP_TOLL = 0.005  // per tick: share of the impact the initiator pays
 export const BUMP_MAX = 6.0     // m/s impact cap — a head-on saturates, never explodes
 export const BUMP_EPS = 0.05    // m/s closing under which contact is a graze — free
+// Rung 11 (#6168): the headland SKIMS, it does not anchor. Measured on the
+// old law (flat ×0.90/tick, nose kept): a 17 m/s head-on AND a 70° glancing
+// hit both settled at ~1.1 m/s with the heading never moving, and escaping
+// cost 6 s of full-throttle crawl — a race in a 70 s race, gone. The scrub
+// is now proportional to how head-on the hit is (into = nose component along
+// the outward bank normal) and the heading rolls toward the tangent of
+// travel, so a glancing hit skips off and a head-on one is turned along the
+// shore the way water leaves a headland. Zero rng; the position clamp (and
+// with it "the bay is bounded") is untouched.
+export const WALL_GRIND = 0.10  // per tick: share of speed the bank scrubs at full head-on
+export const SKIM_RATE = 3.0    // rad/s the heading rolls toward the shore tangent at full head-on
 const BOOST_DRAIN = 0.30      // meter per second while sprinting
 const GATE_R = 9.0            // judgement radius around a buoy
 const SKIP_MARGIN = 14        // past the gate line by this much unjudged = miss
@@ -801,12 +812,35 @@ function stepCraft(gs, c, pad) {
         c.z += fz * c.speed * DT
     }
 
-    // bay bounds — an honest wall of the headland; scrape and slow
+    // bay bounds — an honest wall of the headland; rung 11: it SKIMS (#6168).
+    // Clamp first (the bay stays bounded), then scrub only what the hit is
+    // worth: `into` is the nose component along the outward bank normal, so a
+    // glancing contact (into ≈ cos 70° ≈ 0.34) pays a third of the head-on
+    // scrub and keeps its way, and the heading rolls toward the tangent of
+    // travel until the nose lies along the shore — then into ≤ 0 and the
+    // scrub stops entirely. The old flat ×0.90/tick anchored every incidence
+    // at ~4 km/h nose-first forever (measured: 12 s+ of crawl, 6 s to escape).
     const rr = (c.x / (RX + 26)) ** 2 + (c.z / (RZ + 26)) ** 2
     if (rr > 1) {
         const s = 1 / Math.sqrt(rr)
         c.x *= s; c.z *= s
-        c.speed *= 0.90
+        const a = RX + 26, b = RZ + 26
+        let nx = c.x / (a * a), nz = c.z / (b * b)
+        const nl = Math.hypot(nx, nz) || 1
+        nx /= nl; nz /= nl
+        const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
+        const into = fx * nx + fz * nz          // >0: the nose still points into the bank
+        if (into > 0) {
+            c.speed *= 1 - WALL_GRIND * into
+            // ellipse tangent at the contact, signed toward the current travel
+            let tx = nz, tz = -nx
+            if (fx * tx + fz * tz < 0) { tx = -tx; tz = -tz }
+            const want = Math.atan2(tx, tz)
+            let d = want - c.heading
+            while (d > Math.PI) d -= Math.PI * 2
+            while (d < -Math.PI) d += Math.PI * 2
+            c.heading += Math.sign(d) * Math.min(Math.abs(d), SKIM_RATE * into * DT)
+        }
     }
 }
 

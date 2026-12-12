@@ -218,7 +218,11 @@ npm run tidalcheck                     # 402 gates: boot, rules, win (both bays)
                                        #   riding wake (#6168 rung 10: ride twin ≡ mixHeight +
                                        #   lift wave-for-wave, exact foam-mod table + clamps,
                                        #   wakeStep wiring read-back, fm alpha ratio, flat
-                                       #   fallback byte-identity, ShaderMaterial + LITE grain)
+                                       #   fallback byte-identity, ShaderMaterial + LITE grain),
+                                       #   headland skim (#6168 rung 11: head-on recovers inside
+                                       #   1 s yet still pays ≥40% of the impact, 70° glancing
+                                       #   skip keeps ≥35%, steer-the-roll escape in ≤3 s, storm
+                                       #   parity, source law pin, bay still bounded)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -267,6 +271,8 @@ node scripts/tidalcheck.mjs --mutate=wakefoam    # crest alpha ignores the swell
 node scripts/tidalcheck.mjs --mutate=wakepool    # troughs stop pooling the foam line — must go red (#6168 rung 10)
 node scripts/tidalcheck.mjs --mutate=wakegrain   # LITE grain gate dead — must go red (#6168 rung 10)
 node scripts/tidalcheck.mjs --mutate=wakerideglow # haze rides above the crests — must go red (#6168 rung 10)
+node scripts/tidalcheck.mjs --mutate=wallgrind0 # headland scrub zeroed — must go red (#6168 rung 11)
+node scripts/tidalcheck.mjs --mutate=wallrate0  # skim roll dead — must go red (#6168 rung 11)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -284,6 +290,28 @@ DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start
 
 CI: `tidal` scope (scripts/checks.mjs) runs tidalcheck in the browser-free
 static job; every pushed commit is commented on #3104.
+
+## Rung 11 — the headland skims, it does not anchor (#6168)
+
+A playtest measured the old boundary law and it was an anchor, not a wall:
+the clamp held the hull on the ellipse and then bled a flat ×0.90 every tick
+while the heading never moved. A 17 m/s head-on hit AND a 70° glancing hit
+both settled at ~1.1 m/s (4 km/h, HUD showing full gas) for 12 s+ with the
+nose still pointed into the bank; steering out cost 6 s of crawl — a race in
+a 70 s race, and the storm bay's crosswind drift drove riders into it.
+
+The law now reads the hit: `into` is the nose component along the outward
+ellipse normal, the scrub is `1 - WALL_GRIND·into` per tick, and the heading
+rolls toward the tangent of travel at `SKIM_RATE·into` rad/s (signed toward
+the direction of travel, so the roll picks the shore you can race). A glancing
+hit (`into ≈ 0.34`) pays a third of the head-on scrub and keeps ~70% of its
+way — a skip; a head-on hit is turned along the shore in ~0.5 s and the
+throttle climbs back while it skims. Measured after: head-on 4.8 m/s at
+contact, 8.5 by +1.5 s, racing speed by +2.5 s; glancing 7.1 at contact and
+14.7 by +3.5 s; steer-the-way-the-bank-rolls escapes in ≤3 s off the shore.
+The position clamp is untouched — the bay is still bounded — and zero rng is
+drawn, so the lockstep stream never moves. Pinned by 6 §26 pins; two mutants
+(`wallgrind0`, `wallrate0`) proven red.
 
 ## Honest gaps (rung 3)
 
@@ -333,8 +361,9 @@ static job; every pushed commit is commented on #3104.
   plus a seat-only drive-out tone), so a disciplined field visibly roosters
   its clean exits; ~~what stays open is the hull's reflection on the water
   plane~~ **CLOSED by rung 9** (a real planar mirror — engine note above).
-  Still missing: nothing queued on the #6168 chain beyond rung 9 — the next
-  rung needs a fresh measured target (README + playtest). Series is
+  Still missing: nothing queued on the #6168 chain beyond rung 9 — rung 11
+  took the next measured target off a playtest (the headland anchor, above);
+  the next rung again needs a fresh measured target (README + playtest). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
