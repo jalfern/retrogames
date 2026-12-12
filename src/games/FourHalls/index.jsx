@@ -49,6 +49,21 @@ const floorTones = (mat) => {
     return t
 }
 
+// ceiling slab tones (#6693 gap 1): the floor's mirror image, but unlit —
+// mixed from the walls' dark shade toward near-black (mixing base→dark can't
+// go darker than dark, and the vault must read as unlit stone, not a
+// reflection of the flagstones). 4th entry: the grout, darkened like the
+// floor's mortar is darker than every floor tone.
+const CEIL_TONES = new Map()
+const ceilingTones = (mat) => {
+    let t = CEIL_TONES.get(mat)
+    if (!t) {
+        t = [mixHex(mat.dark, '#07070d', 0.18), mixHex(mat.dark, '#07070d', 0.42), mixHex(mat.dark, '#07070d', 0.66), mixHex(mat.mortar, '#000000', 0.55)]
+        CEIL_TONES.set(mat, t)
+    }
+    return t
+}
+
 const FourHallsGame = () => {
     const stageRef = useRef(null)
     const [screen, setScreen] = useState('attract')
@@ -259,6 +274,76 @@ const FourHallsGame = () => {
                     ctx.fillStyle = v < 5 ? tones[0] : v < 8 ? tones[1] : tones[2]
                     ctx.fill()
                     ctx.strokeStyle = mat.mortar
+                    ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
+                    ctx.stroke()
+                }
+            }
+            ctx.globalAlpha = 1
+            ctx.lineJoin = 'miter'
+
+            // stone-slab ceiling (#6693 gap 1): the flagstone projection mirrored
+            // upward with the same camera basis, so slabs meet the wall-top line
+            // exactly as the floor meets the wall-base line. '#' cells are skipped
+            // like the floor (their slabs project inside the wall column's span);
+            // a different hash salt + darker tones keep it from reading as the
+            // floor's reflection.
+            ctx.lineJoin = 'round'
+            const ctones = ceilingTones(mat)
+            for (let j = hcy - 10; j <= hcy + 10; j++) {
+                for (let i = hcx - 10; i <= hcx + 10; i++) {
+                    if (cell(i + 0.5, j + 0.5) === '#') continue
+                    let tMin = 1e9
+                    for (let k = 0; k < 4; k++) {
+                        const dx = (k === 1 || k === 2 ? i + 1 : i) - h.x
+                        const dy = (k === 2 || k === 3 ? j + 1 : j) - h.y
+                        cp[k * 2] = finv * (fdy * dx - fdx * dy)
+                        cp[k * 2 + 1] = finv * (-fpy * dx + fpx * dy)
+                        if (cp[k * 2 + 1] < tMin) tMin = cp[k * 2 + 1]
+                    }
+                    if (tMin > 12) continue // past the fog floor; the gradient carries it
+                    // near-plane clip (ty >= 0.25) so the cell over the hero
+                    // doesn't smear across the top of the screen
+                    let n = 0
+                    for (let k = 0; k < 4; k++) {
+                        const cx = cp[k * 2], cy = cp[k * 2 + 1]
+                        const k2 = (k + 1) & 3
+                        const nx = cp[k2 * 2], ny = cp[k2 * 2 + 1]
+                        const cin = cy >= 0.25, nin = ny >= 0.25
+                        if (cin) { sp[n * 2] = cx; sp[n * 2 + 1] = cy; n++ }
+                        if (cin !== nin) {
+                            const t = (0.25 - cy) / (ny - cy)
+                            sp[n * 2] = cx + (nx - cx) * t; sp[n * 2 + 1] = 0.25; n++
+                        }
+                    }
+                    if (n < 3) continue
+                    // project mirrored above the horizon + cull; mean depth for fog
+                    let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9, tSum = 0
+                    for (let k = 0; k < n; k++) {
+                        const tx = sp[k * 2], ty = sp[k * 2 + 1]
+                        tSum += ty
+                        const sx = (VW / 2) * (1 + tx / ty)
+                        const sy = VH / 2 - VH / (2 * ty)
+                        sp[k * 2] = sx; sp[k * 2 + 1] = sy
+                        if (sx < bx0) bx0 = sx
+                        if (sx > bx1) bx1 = sx
+                        if (sy < by0) by0 = sy
+                        if (sy > by1) by1 = sy
+                    }
+                    if (bx1 < 0 || bx0 > VW || by1 < 0) continue
+                    const tAvg = tSum / n
+                    const fog = Math.max(0.12, 1 - tAvg / 11)
+                    let hh = Math.imul(i, 19349663) ^ Math.imul(j, 83492791)
+                    hh = Math.imul(hh ^ (hh >>> 13), 1274126177)
+                    hh ^= hh >>> 16
+                    const v = (hh >>> 0) % 10
+                    ctx.beginPath()
+                    ctx.moveTo(sp[0], sp[1])
+                    for (let k = 1; k < n; k++) ctx.lineTo(sp[k * 2], sp[k * 2 + 1])
+                    ctx.closePath()
+                    ctx.globalAlpha = fog
+                    ctx.fillStyle = v < 5 ? ctones[0] : v < 8 ? ctones[1] : ctones[2]
+                    ctx.fill()
+                    ctx.strokeStyle = ctones[3]
                     ctx.lineWidth = Math.max(1, Math.min(2.5, VH / (30 * tAvg)))
                     ctx.stroke()
                 }
