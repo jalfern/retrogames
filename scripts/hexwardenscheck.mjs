@@ -39,7 +39,7 @@ import {
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
-    lastStand, bleeds, LAST_STAND_N, BLEED_N,
+    lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N,
     ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
 
@@ -2195,6 +2195,21 @@ const strikeReach = (gs, u, c, rr) => {
     at(corneredOnly, 3).alive = false; at(corneredOnly, 4).alive = false
     r.check('rung 17: both doors — cornered-and-bleeding floors once; cornered-only still floors (rung 16 intact)',
         lastStand(bothDoors, 0) && lastStand(corneredOnly, 0) && !bleeds(corneredOnly, 0))
+    {
+        // the doors, pulled apart: cornered() is the rung-16 door alone — a
+        // bleeding PAIR stands (own 2 > LAST_STAND_N), a lone blade is
+        // cornered — and lastStand() is exactly the union of the two doors.
+        const loneBlade = scene([
+            { side: 0, cls: 'vigil', c: 6, r: 6 },
+            { side: 1, cls: 'brute', c: 12, r: 6 },
+        ])
+        const pairField = bleedField(2, 0)
+        r.check('rung 17: the doors — cornered() is the rung-16 door alone; lastStand() is their union',
+            cornered(loneBlade, 0) && cornered(loneBlade, 1) &&
+            !cornered(pairField, 0) && bleeds(pairField, 0) &&
+            lastStand(pairField, 0) && lastStand(loneBlade, 0) &&
+            lastStand(pairField, 0) === (cornered(pairField, 0) || bleeds(pairField, 0)))
+    }
 
     // THE FLIP THROUGH THE BRAIN, VIA THE BLEED — the same aged deep grudge
     // that cooled on an even field now reorders the trade: side 1's brute

@@ -664,28 +664,34 @@ export function bleeds(gs, side) {
     return own > 0 && foe > 0 && dOwn >= dFoe + BLEED_N
 }
 
-// THE LAST STAND (rung 16, #6167 — floor widened by rung 17): the endgame's
-// pressure. A side is CORNERED when it has exactly LAST_STAND_N living units
-// and the enemy side still has a living one — zero living is not cornered, it
-// is gone, and a field with no enemy is not a cornering (the rung-8 weight
-// pin's cart-against-no-one field is not a cornering). Rung 17 adds the
-// second door: a side is on the floor while cornered OR BLEEDING (bleeds).
-// While on the floor the side's grief does NOT cool: grudgeWeight floors at
-// the full stack weight, grudgeGhost stays vivid, and through the existing
-// read sites — grudgeHunt's weight gate, strikeScore's bonus — its hunts
-// never stand down. The duality answers rung 14's clock finding: a side that
-// holds the field and is not bleeding still cools (the fade runs), and a side
-// on the floor burns to the last ember — it hunts the blade that killed its
-// kin to the death. Pure, no rng — exported: hexwardenscheck pins it directly.
-export function lastStand(gs, side) {
+// CORNERED (rung 16, #6167): the floor's first door. A side has exactly
+// LAST_STAND_N living units and the enemy side still has a living one — zero
+// living is not cornered, it is gone, and a field with no enemy is not a
+// cornering (the rung-8 weight pin's cart-against-no-one field is not a
+// cornering). Pure, no rng — exported: hexwardenscheck pins it directly, and
+// the ledger banner reads it to tell the corner from the bleed.
+export function cornered(gs, side) {
     let own = 0, foe = 0
     for (const u of gs.units) {
         if (!u.alive) continue
         if (u.side === side) own++
         else foe++
     }
-    if (!(own > 0 && foe > 0)) return false
-    return own <= LAST_STAND_N || bleeds(gs, side)
+    return own > 0 && own <= LAST_STAND_N && foe > 0
+}
+
+// THE LAST STAND (rung 16, #6167 — floor widened by rung 17): the endgame's
+// pressure. The floor is the UNION of its two doors: cornered (rung 16) or
+// bleeding (rung 17). While on the floor the side's grief does NOT cool:
+// grudgeWeight floors at the full stack weight, grudgeGhost stays vivid, and
+// through the existing read sites — grudgeHunt's weight gate, strikeScore's
+// bonus — its hunts never stand down. The duality answers rung 14's clock
+// finding: a side that holds the field and is not bleeding still cools (the
+// fade runs), and a side on the floor burns to the last ember — it hunts the
+// blade that killed its kin to the death. Pure, no rng — exported:
+// hexwardenscheck pins it directly.
+export function lastStand(gs, side) {
+    return cornered(gs, side) || bleeds(gs, side)
 }
 
 // The grudge's current score weight for `side` striking `uid`: rung 7's flat
