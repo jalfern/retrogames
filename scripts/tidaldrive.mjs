@@ -744,12 +744,13 @@ try {
         await wait(4200) // countdown out
         await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 80 sends, past the 48 cap
         const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
-        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, exitQSeries, exitQSeriesCapped, ...capHop } = capFull
+        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, exitQSeries, exitQSeriesCapped, knotSeries, knotSeriesCapped, ...capHop } = capFull
         ok('census cap fires at the threshold (rung 32)',
             slamSeriesCapped && slamSeries.length === 48 && capHop.slamCount > 48
                 && joltSeriesCapped && joltSeries.length === 48 && capHop.joltCount > 48
-                && exitQSeriesCapped && exitQSeries.length === 48 && capHop.exitQCount > 48,
-            `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped} exitQ=${exitQSeries.length}/${capHop.exitQCount} capped=${exitQSeriesCapped}`)
+                && exitQSeriesCapped && exitQSeries.length === 48 && capHop.exitQCount > 48
+                && knotSeriesCapped && knotSeries.length === 48 && capHop.knotCount > 48,
+            `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped} exitQ=${exitQSeries.length}/${capHop.exitQCount} capped=${exitQSeriesCapped} knot=${knotSeries.length}/${capHop.knotCount} capped=${knotSeriesCapped}`)
         // the truncated series stays a valid receipt: zero inversions over
         // the whole truncated series, the same structural bounds rungs 30/31
         // carry — the cap truncates the receipt, it never bows it.
@@ -785,11 +786,13 @@ try {
             }
             const p = T.probe()
             return { screen: p.screen, capped: p.hopViz.slamSeriesCapped, n: p.hopViz.slamSeries.length,
-                eqCapped: p.hopViz.exitQSeriesCapped, eqN: p.hopViz.exitQSeries.length }
+                eqCapped: p.hopViz.exitQSeriesCapped, eqN: p.hopViz.exitQSeries.length,
+                knotCapped: p.hopViz.knotSeriesCapped, knotN: p.hopViz.knotSeries.length }
         })
         ok('the cap survives the race ending (rung 32)',
             runOut.screen === 'over' && runOut.capped === true && runOut.n === 48
-                && runOut.eqCapped === true && runOut.eqN === 48,
+                && runOut.eqCapped === true && runOut.eqN === 48
+                && runOut.knotCapped === true && runOut.knotN === 48,
             JSON.stringify(runOut))
         // race-start path AFTER the cap: restart from `over`, and the census
         // (series, flags, counts) must come back zero — the capped state of
@@ -799,8 +802,9 @@ try {
         ok('race start clears the cap state (rung 32)',
             restart.slamSeries.length === 0 && restart.slamSeriesCapped === false && restart.slamCount === 0
                 && restart.joltSeries.length === 0 && restart.joltSeriesCapped === false && restart.joltCount === 0
-                && restart.exitQSeries.length === 0 && restart.exitQSeriesCapped === false && restart.exitQCount === 0,
-            `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped} exitQ=${restart.exitQSeries.length}/${restart.exitQCount} capped=${restart.exitQSeriesCapped}`)
+                && restart.exitQSeries.length === 0 && restart.exitQSeriesCapped === false && restart.exitQCount === 0
+                && restart.knotSeries.length === 0 && restart.knotSeriesCapped === false && restart.knotCount === 0,
+            `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped} exitQ=${restart.exitQSeries.length}/${restart.exitQCount} capped=${restart.exitQSeriesCapped} knot=${restart.knotSeries.length}/${restart.knotCount} capped=${restart.knotSeriesCapped}`)
         // harness-reset path AFTER the cap: refill to the cap (the restarted
         // race is running; 100 s ≈ 80 sends > 48), then harness-reset.
         await page.evaluate(() => { window.__tidalTest.step(6000) })
@@ -813,8 +817,9 @@ try {
         ok('harness reset clears the cap state (rung 32)',
             hreset.slamSeries.length === 0 && hreset.slamSeriesCapped === false && hreset.slamCount === 0
                 && hreset.joltSeries.length === 0 && hreset.joltSeriesCapped === false && hreset.joltCount === 0
-                && hreset.exitQSeries.length === 0 && hreset.exitQSeriesCapped === false && hreset.exitQCount === 0,
-            `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped} exitQ=${hreset.exitQSeries.length}/${hreset.exitQCount} capped=${hreset.exitQSeriesCapped}`)
+                && hreset.exitQSeries.length === 0 && hreset.exitQSeriesCapped === false && hreset.exitQCount === 0
+                && hreset.knotSeries.length === 0 && hreset.knotSeriesCapped === false && hreset.knotCount === 0,
+            `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped} exitQ=${hreset.exitQSeries.length}/${hreset.exitQCount} capped=${hreset.exitQSeriesCapped} knot=${hreset.knotSeries.length}/${hreset.knotCount} capped=${hreset.knotSeriesCapped}`)
         await page.evaluate(() => window.__tidalTest.cap()) // restore the default cap for whatever runs after
     }
 
@@ -871,6 +876,54 @@ try {
         ok('exit-Q receipt ties to the settle-knot census (rung 33)',
             eqHop.taxTells > 0 && eqHop.taxTells < eqHop.exitQCount,
             `taxTells=${eqHop.taxTells} consumed=${eqHop.exitQCount} hops=${eqHop.hopLandings}`)
+    }
+
+    // #6168 rung 34 — THE KNOT RECEIPT: the fourth player-visible read. Rung 28
+    // pinned the settle knot's COUNT (taxTells — a knot is written on every
+    // plain chatter landing) but never its VALUE. The knot is the law's
+    // retention renormalized, written from the SAME consumed exitQ as the wake
+    // and the ring and consumed at the stern stitch (ribbon = KNOT_L · knot).
+    // The leg re-checks the FULL renormalization (1−(EMIN+q·(EMAX−EMIN)))/
+    // (1−EMIN) from hand-copied constants — algebraically 1−q at today's
+    // constants, but the formula is pinned so any move of the law constants
+    // moves the tell with it. A drifted floor (the 0.92-era write → 0.4−0.4q)
+    // or an inverted read (knot′ = retention) falls off the law. The probe
+    // (probe-tidal-knot.mjs) measured 1833/1833 law passes across 12 natural
+    // races and 0 passes for all four diseases. The tie leg is the only catcher
+    // of a silently dropped receipt: today, dropping the count/push leaves
+    // every other pin green. Trick landings never knot — the write sits in the
+    // plain branch, and the probe measured 0 trick-chatter landings.
+    {
+        await page.evaluate(() => window.__game.reset(11))
+        await wait(4200) // countdown out
+        const knotFull = await page.evaluate(() => {
+            const T = window.__tidalTest
+            T.press('ArrowUp')
+            for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
+            T.release('ArrowUp')
+            return T.probe().hopViz
+        })
+        const { knotSeries, knotSeriesCapped, ...knotHop } = knotFull
+        // hand-copied from sim.js — the leg's own mirror, the tidalcheck §21
+        // discipline applied to the presentation's knot write. If the law
+        // constants ever move, this hand-copy goes red before the write side
+        // (which imports them) can silently follow.
+        const EXIT_MIN = 0.80; const EXIT_MAX = 1.00
+        const EPS = 1e-12
+        const lawKnot = (q) => (1 - (EXIT_MIN + q * (EXIT_MAX - EXIT_MIN))) / (1 - EXIT_MIN)
+        const lawFails = knotSeries.filter(([q, k]) => Math.abs(k - lawKnot(q)) > EPS).length
+        ok('knot series covers every written knot (rung 34)',
+            knotHop.knotCount > 0 && (knotSeriesCapped ? knotSeries.length === 512 : knotSeries.length === knotHop.knotCount),
+            `series=${knotSeries.length} written=${knotHop.knotCount} capped=${knotSeriesCapped}`)
+        ok('every written knot sits on the retention law (rung 34)',
+            knotSeries.length > 0 && lawFails === 0
+                && knotSeries.every(([, k]) => k >= 0 && k <= 1),
+            `lawFails=${lawFails} n=${knotSeries.length}`)
+        // the receipt rides exactly where the tell fires: every taxTells event
+        // writes one knot. Structural, never seed values.
+        ok('knot receipt ties to the settle-knot tell (rung 34)',
+            knotHop.knotCount === knotHop.taxTells && knotHop.taxTells > 0,
+            `knotCount=${knotHop.knotCount} taxTells=${knotHop.taxTells}`)
     }
 
     if (process.env.SHOTS) {
