@@ -1123,8 +1123,79 @@ same 2-turn window as an old one (rung 8's "beloved" texture is still
 unbuilt). And the toll moment arrives silently — the banner has no sound
 yet (QA's call, filed as a polish pass).
 
+### Rung 19 (2026-12-12): THE BURN — last-stand units fight at BURN_ATK on
+the floor; the last 30% of floor-lit pairs now trade
+
+Rung 18 lit the FLOOR for the cornered stack (bleeding included) and moved
+the field: wins 60→87, the stubborn 30% cut 708→520, corner-lit floor pairs
+408→18. But 390 of those 520 stubborn pairs are floor-lit TOO and still
+refused the trade — and the floor-lit fraction of all floor pairs still
+REVENGED only 30.7% (86/280). The fight rung 18 left is the same fight rung
+17 left one level down: a unit that is bleeding-or-cornered *on the ground*
+has the whole duty behind it, but its blade still weighs at base — so against
+def-2 tiles and def-1 units with good terrain the arithmetic stays "their
+counter ≥ their hp" and the kill window never opens. The floor said "this is
+your last stand"; the blade said "swing at half power anyway."
+
+**THE BURN** (`burnAtk`, one reader, four damage sites): a unit whose side is
+on the floor (`lastStand(gs, u.side)` — cornered OR bleeding, the rung-17
+union) swings at `BURN_ATK = 3` above `damageOf`. The burn rides the ONE
+damage path (`damageOf`), so every real counter inside `attack()` and every
+`counterAgainst` estimate the brain weighs carries it; `strikeThreat` and
+`strikeScore` read the same reader, so the threat map and the kill-window
+arithmetic see the same blade the strike swings. Doctrine untouched: the
+burn reads the FLOOR (union gate — cornered or bleeding, never the grudge),
+never the memory; the hold-fire floor still vetoes any counter the burner
+cannot survive; kills are still always taken. It only widens the kill window
+where `f.hp > dmg` — the wound-that-should-have-been-a-kill band rung 18's
+floor lit but the blade under-armed.
+
+Counterfactual (base = rung-18 tip; r1–r3 = burn at 1/2/3; c2–c4 = the
+corner-only gate variants, tested and REJECTED — see below; all on the same
+150-probe grid, missions seeded by `seed%3`):
+
+| measure | base | r1 | r2 | **r3 SHIP** | c2 | c3 | c4 |
+|---|---|---|---|---|---|---|---|
+| side-0 wins | 97 | 106 | 120 | **127** | 110 | 121 | 126 |
+| stubborn residual | 520 | 519 | 513 | **511** | 504 | 507 | 513 |
+| floor-lit residual | 390 | 389 | 366 | **362** | — | — | — |
+| clock-column residual | 130 | 130 | 147 | **149** | — | — | — |
+| floor-lit revenge % | 30.7 | 31.4 | 41.4 | **45.1** | — | — | — |
+| fords crossed (need 10) | 7 | 9 | 12 | **13** | — | — | — |
+| stalled draws | 1 | 0 | 0 | **0** | — | — | — |
+
+The corner-only gate (c2–c4) measured well on residual (504 at c2) and was
+rejected on STRUCTURE: the bleed door is half the rung-17 floor law, and a
+corner-only burn orphans every bleeding side's stack from its own floor —
+two units of the same law would read different gates. The union gate keeps
+one floor, one burn. BURN_ATK = 3 (r3): the most residual AND the most
+wins; r1/r2 prove the ramp is real, not a lucky constant.
+
+What r3 moved, honestly: the stubborn floor-lit band thinned 390→362 and
+floor-lit revenge 30.7→45.1% — the last 30% of floor-lit pairs now trade
+instead of refusing. Fords 7→13/40, stalls 1→0, wins 97→127 (advisory
+self-play counts swing: mixed per mission — ambush 36→58, ford 24→37,
+shrine 37→32; the shrine dip is the burn's cost of doing business — a
+cornered defender near the relic trades instead of walking, and the clock
+column grew 130→149 because burned fights run longer before they resolve).
+Residual total 520→511 is nearly flat: the burn does not clear the stubborn
+column, it THINS the floor-lit third of it and converts refusals into
+trades — the same shape rung 18 called honest. The law is a floor-law: it
+changes who swings hard when the side is already down, not the window's
+result.
+
+Pins: 199→208. Nine pins in the `rung 19 — THE BURN` group: the reader
+lights on cornered-both-banner and bleeds-never-cornered (the union), stays
+cold open and on grudge-only; damageOf/counterAgainst/strikeThreat A-B pairs
+(5→8 / 2→3 / 5→8 cornered, unchanged open); the kill window cornered (wounded
+foe dies to the burned blade) vs open (refusal stands, fallback traded);
+BURN_ATK pinned as a constant. Can-fail proven: dropping the burn term from
+`damageOf` reddens exactly the damageOf/counter/kill-window pins (the
+attack()-path counter rides damageOf — ONE reader), and the whole group goes
+green again on restore.
+
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 199 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 208 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -1216,6 +1287,12 @@ yet (QA's call, filed as a polish pass).
    the floor's stays vivid; the hunt ends at the window while one turn of
    burn still pulls; the duality at the bell — the floor burns, the open
    side releases where comfort once held),
+   **the burn** (rung 19 — the reader lights on the union, cornered and
+   bleeding both; cold open and on grudge alone; damageOf / counterAgainst /
+   strikeThreat A-B pairs (5→8 / 2→3 / 5→8 cornered, unchanged open); the
+   kill window opens cornered (the wounded foe dies to the burned blade)
+   and stays shut open (refusal stands, fallback traded); BURN_ATK is a
+   pinned constant),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -1265,7 +1342,10 @@ yet (QA's call, filed as a polish pass).
   the toll clause dropped from `grudgeFade` fails 8 toll pins; `TOLL_FADE`
   2→1 fails the constants, burn, ghost and hunt pins; `TOLL_N` 4→5 fails 6
   (the rung-8 weight pin from the other direction included); `TOLL_N` 4→3
-  fails 8; restored, 199/199.
+  fails 8; restored, 199/199. Rung 19's can-fail: the burn term dropped
+  from `damageOf` fails exactly the damageOf / counter / kill-window pins —
+  the attack()-path counter rides damageOf, proving the ONE-reader property
+  from the other side; restored, 208/208.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 

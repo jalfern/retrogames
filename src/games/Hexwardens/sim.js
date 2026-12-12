@@ -354,7 +354,8 @@ export function canAttack(gs, att, def) {
 export function damageOf(gs, att, def, fromC, fromR) {
     const ae = gs.tiles[key(fromC ?? att.c, fromR ?? att.r)].elev
     const de = gs.tiles[key(def.c, def.r)].elev
-    return Math.max(1, CLASSES[att.cls].atk + heightBonus(ae, de) - CLASSES[def.cls].def - terrDef(gs.tiles[key(def.c, def.r)]))
+    // rung 19: the burning side's blade burns (the one reader — burnAtk)
+    return Math.max(1, CLASSES[att.cls].atk + burnAtk(gs, att) + heightBonus(ae, de) - CLASSES[def.cls].def - terrDef(gs.tiles[key(def.c, def.r)]))
 }
 export function targetsFrom(gs, u, c, r) {
     const [lo, hi] = CLASSES[u.cls].rng
@@ -525,6 +526,7 @@ export const LAST_STAND_N = 1    // rung 16 — a side at or below this many liv
 export const BLEED_N = 2         // rung 17 — a side whose fallen outnumber the enemy's fallen by this margin or more, with a living unit and a living enemy, is BLEEDING: its grief does not cool (exported for the pins)
 export const TOLL_N = 4          // rung 18 — total living units on the field at or below this ("the field is nearly spent"): an OPEN side's fade window compresses (exported for the pins)
 export const TOLL_FADE = 2       // rung 18 — the compressed window: one turn of burn, then release — two is a memory (the BLOOD_N/BLEED_N precedent; exported for the pins)
+export const BURN_ATK = 3        // rung 19 — the floor's blade: a burning side's attacks burn for this much extra atk (exported for the pins)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -694,6 +696,26 @@ export function cornered(gs, side) {
 // hexwardenscheck pins it directly.
 export function lastStand(gs, side) {
     return cornered(gs, side) || bleeds(gs, side)
+}
+
+// THE BURN (rung 19, #6167): the floor's blade. Rungs 16–17 lit the floor and
+// rung 18 bent the window around it — but the floor never touched the FIGHT:
+// the burning side's grief stayed hot while its blade obeyed the same math as
+// an open side's. The burn is the floor's third read: while a side is on the
+// floor — cornered OR bleeding, every door that lights it — its attacks burn
+// for BURN_ATK extra atk. The law reads the floor, never the grudge: the blade
+// burns for every target alike, so "grudge never rescues a refused trade"
+// stands — a trade that is still no-kill after the burn stays refused, and the
+// hold-fire floor (counter kills u, strike no-kill → null) is untouched. It
+// widens the kill window the wounded veto and the hold-fire floor already read
+// (`f.hp > dmg`): a burning side's kill is easier to take, and the kill is
+// always taken. ONE reader — every damage site asks `burnAtk`: the real
+// strike (damageOf, player and cpu alike), the brain's strike evaluation
+// (strikeScore), its counter estimate (counterAgainst) and the threat map
+// (strikeThreat), so the brain never weighs a blade the strike will not swing.
+// Pure, no rng — exported: hexwardenscheck pins it directly.
+export function burnAtk(gs, u) {
+    return lastStand(gs, u.side) ? BURN_ATK : 0
 }
 
 // Rung 18 (THE TOLL): the field is under half its starting strength — the
@@ -872,7 +894,7 @@ export function strikeThreat(gs, u) {
                     const d = hexDist(ec, er, c, r)
                     if (d < lo || d > hi) continue
                     const tk = key(c, r)
-                    const dmg = Math.max(1, CLASSES[e.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[tk].elev)
+                    const dmg = Math.max(1, CLASSES[e.cls].atk + burnAtk(gs, e) + heightBonus(gs.tiles[k].elev, gs.tiles[tk].elev)
                         - CLASSES[u.cls].def - terrDef(gs.tiles[tk]))
                     if (dmg > (threat.get(tk) ?? 0)) threat.set(tk, dmg)
                 }
@@ -889,7 +911,7 @@ function counterAgainst(gs, u, k, f) {
     const [flo, fhi] = CLASSES[f.cls].rng
     const d = hexDist(f.c, f.r, k % COLS, (k / COLS) | 0)
     if (d < flo || d > fhi) return 0
-    const dmg = Math.max(1, CLASSES[f.cls].atk + heightBonus(gs.tiles[key(f.c, f.r)].elev, gs.tiles[k].elev)
+    const dmg = Math.max(1, CLASSES[f.cls].atk + burnAtk(gs, f) + heightBonus(gs.tiles[key(f.c, f.r)].elev, gs.tiles[k].elev)
         - CLASSES[u.cls].def - terrDef(gs.tiles[k]))
     return Math.max(1, Math.floor(dmg / 2))
 }
@@ -903,7 +925,7 @@ function counterAgainst(gs, u, k, f) {
 // a general walks the field (either banner) — the rung-6 self-preservation
 // veto yields while it lives (the battle turns on the head).
 function strikeScore(gs, u, k, f, guard, anchored) {
-    const dmg = Math.max(1, CLASSES[u.cls].atk + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
+    const dmg = Math.max(1, CLASSES[u.cls].atk + burnAtk(gs, u) + heightBonus(gs.tiles[k].elev, gs.tiles[key(f.c, f.r)].elev)
         - CLASSES[f.cls].def - terrDef(gs.tiles[key(f.c, f.r)]))
     const counter = counterAgainst(gs, u, k, f)
     if (counter >= u.hp && f.hp > dmg) return null
