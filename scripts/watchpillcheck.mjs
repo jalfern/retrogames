@@ -428,6 +428,19 @@ rep.check("pin: /pick-rush keeps footer:'none' — the marquee owns the bottom b
 rep.check("pin: /arena-archery keeps footer:'none' — the masonry floor owns the bottom band (#5656)",
     /path: '\/arena-archery',[\s\S]{0,400}footer: 'none'/.test(scCfg))
 
+// ---- Polarity #6623 — the flight band owns the bottom ------------------------------
+// QA art pass: the shell footer painted JALFERN.COM + POLARITY grey text straight
+// over the play field's bottom strip — the attract demo ship hid under the print
+// and the player's flight band (the controls say "Fly the bottom band") shared it;
+// same class as #3436 / #3882 / #4506 / #5656. The registry opts the footer out;
+// this pin keeps it out. Sliced to the entry's closing brace so a NEIGHBOUR entry's
+// footer:'none' (missile-battle puts its opt-out above its path line) cannot
+// satisfy the pin.
+const poAt = scCfg.indexOf("path: '/polarity'")
+const poEntry = scCfg.slice(poAt, scCfg.indexOf('\n    },', poAt))
+rep.check("pin: /polarity keeps footer:'none' — the flight band owns the bottom (#6623)",
+    poEntry.includes("footer: 'none'"))
+
 // ---- BeeZee #4408 — HUD row docks below the WATCH pill column ----------------------
 // #3916 dropped the row (SUN bar, nectar pips, pollen, ml-auto score) to 6.5rem —
 // clear of the old pill band, but #4048 lifted the docked pill to 4.75rem (y76-120)
