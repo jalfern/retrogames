@@ -121,36 +121,62 @@ function sandTex() {
 function strataTex() {
     const c = texCanvas(256, 256)
     const x = c.getContext('2d')
-    const bands = ['#8a4c32', '#9a5c3a', '#6e3826', '#a86848', '#5c3020', '#82503a', '#b47a54', '#66381f']
+    // Sandstone family (#6523): warm ochres and salmons with GENTLE luminance
+    // steps between beds. The old near-black seam on every boundary plus the
+    // full-height vertical ribs read as plank gaps at the 7u tile pitch — the
+    // wall looked like a log stack, not a canyon.
+    const bands = ['#c99a6e', '#d8ac80', '#bf8a5e', '#e2bc90', '#b07c50', '#d0a276', '#e8c69c', '#a87248']
     let y0 = 0; let k = 0
     while (y0 < 256) {
-        const hgt = 14 + jit(k * 7.1) * 30
+        const hgt = 16 + jit(k * 7.1) * 34
         x.fillStyle = bands[k % bands.length]
         x.fillRect(0, y0, 256, Math.min(hgt, 256 - y0))
-        x.fillStyle = 'rgba(0,0,0,0.28)'
-        x.fillRect(0, y0, 256, 2)
-        x.fillStyle = 'rgba(255,190,140,0.12)'
-        x.fillRect(0, y0 + 2, 256, 2)
+        // bedding contact: a 1px cool shadow and a 2px wind-polish highlight,
+        // faint enough that the bed line reads as rock, not board seam
+        x.fillStyle = 'rgba(90,50,30,0.14)'
+        x.fillRect(0, y0, 256, 1)
+        x.fillStyle = 'rgba(255,230,190,0.10)'
+        x.fillRect(0, y0 + 1, 256, 2)
         y0 += hgt; k++
     }
-    // vertical erosion ribs (#471): the near wall band needs parallax detail
-    for (let s = 0; s < 16; s++) {
+    // low-frequency wind-polish mottling: soft patches break the tile repeat
+    for (let m = 0; m < 14; m++) {
+        const mx = jit(m * 2.9) * 256, my = jit(m * 5.3) * 256, mr = 24 + jit(m * 1.7) * 40
+        const gr = x.createRadialGradient(mx, my, 0, mx, my, mr)
+        gr.addColorStop(0, m % 2 ? 'rgba(255,220,170,0.10)' : 'rgba(120,70,40,0.08)')
+        gr.addColorStop(1, 'rgba(0,0,0,0)')
+        x.fillStyle = gr
+        x.fillRect(mx - mr, my - mr, mr * 2, mr * 2)
+    }
+    // vertical erosion ribs (#471): faint water channels, not plank seams
+    for (let s = 0; s < 10; s++) {
         const rx0 = jit(s * 8.9) * 256
-        const wdt = 2 + jit(s * 4.1) * 4
-        x.fillStyle = s % 2 ? 'rgba(255,200,150,0.10)' : 'rgba(0,0,0,0.16)'
+        const wdt = 1 + jit(s * 4.1) * 3
+        x.fillStyle = s % 2 ? 'rgba(255,225,180,0.05)' : 'rgba(80,45,25,0.07)'
         x.fillRect(rx0, 0, wdt, 256)
     }
     for (let i = 0; i < 1600; i++) {
-        x.fillStyle = `rgba(0,0,0,${jit(i * 3.3) * 0.16})`
+        x.fillStyle = `rgba(70,40,22,${jit(i * 3.3) * 0.10})`
         x.fillRect(jit(i * 1.9) * 256, jit(i * 5.7) * 256, 2, 1)
     }
-    x.strokeStyle = 'rgba(24,12,8,0.5)'; x.lineWidth = 1.2
-    for (let s = 0; s < 10; s++) {
+    // fracture lines: faint, PARTIAL-height vertical cracks (full-height ones
+    // repeated at the tile pitch read as board edges)
+    x.strokeStyle = 'rgba(60,32,18,0.22)'; x.lineWidth = 1
+    for (let s = 0; s < 8; s++) {
         x.beginPath()
         let px0 = jit(s * 8.3) * 256
-        x.moveTo(px0, 0)
-        for (let yy = 0; yy <= 256; yy += 32) { px0 += (jit(s * 3.1 + yy) - 0.5) * 22; x.lineTo(px0, yy) }
+        const top = jit(s * 6.7) * 96
+        x.moveTo(px0, top)
+        for (let yy = top; yy <= top + 96 + jit(s * 2.2) * 96; yy += 32) { px0 += (jit(s * 3.1 + yy) - 0.5) * 18; x.lineTo(px0, yy) }
         x.stroke()
+    }
+    // talus spall pockets: small shadow ellipses where a bed has flaked off
+    for (let t = 0; t < 22; t++) {
+        const nx = jit(t * 4.7) * 256, ny = jit(t * 9.1) * 256
+        x.fillStyle = 'rgba(70,38,20,0.16)'
+        x.beginPath()
+        x.ellipse(nx, ny, 3 + jit(t * 1.1) * 5, 1.5 + jit(t * 3.7) * 2, 0, 0, Math.PI * 2)
+        x.fill()
     }
     return c
 }
