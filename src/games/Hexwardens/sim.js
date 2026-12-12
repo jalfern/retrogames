@@ -651,6 +651,21 @@ export function grudgeWeight(gs, side, uid) {
     return w * (1 - age / GRUDGE_FADE)
 }
 
+// Where side's watchers last saw unit `uid` (#6504 item 1) — the memory ghost
+// the board paints: fresher memory, stronger ghost. Null once the grudge has
+// cooled (age ≥ GRUDGE_FADE — the same clock that fades the hunt weight), with
+// no stamp, or with no trail to place. Presentation data only; never read by
+// any law path. Pure, no rng — exported: hexwardenscheck pins it directly.
+export function grudgeGhost(gs, side, uid) {
+    const e = gs.grudge[side].get(uid)
+    if (!e) return null
+    const age = gs.turn - e.t
+    if (age < 0 || age >= GRUDGE_FADE) return null
+    const seen = gs.lastSeen[side][uid]
+    if (!seen) return null
+    return { c: seen.c, r: seen.r, fresh: 1 - age / GRUDGE_FADE }
+}
+
 // THE GRUDGE HUNT (rung 9, restored by rung 13): the hottest living grudged
 // killer this side can follow — grudgeWeight > 0 with a trail in lastSeen.
 // Hottest first (weight desc), ties by the nearer trail: under the rung-8
@@ -963,6 +978,14 @@ export function cpuActUnit(gs, u) {
             if (!best2 || s > best2.s) best2 = { f, s }
         }
         if (best2) cpuStrike(gs, u, best2.f)
+        // #6504 item 1 — telegraph the grudge hunt: this step is the pack
+        // turning on a remembered killer, and until now it looked identical
+        // to a routine reposition. The event REPORTS an existing decision
+        // (stateHash covers units+grudge+lastSeen only, so events can never
+        // perturb the law pins); presentation reads it in index/art.
+        if (target.kind === 'hunt') {
+            gs.events.push({ type: 'grudge', id: u.id, side: u.side, prey: hunt.id, at: [hunt.c, hunt.r], turn: gs.turn })
+        }
         return { moved: true }
     }
     u.acted = true
