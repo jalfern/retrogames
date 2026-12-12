@@ -45,7 +45,8 @@
     green main; prod verified (200; README+probes only, no chunk grep needed).
   - Checkpoints on #6168: design, `be0c719`, merge report `3d182af` (chain stays open).
 - Exit: STATE rewritten here, parked, shift report pushed, main checkout left detached
-  at origin/main.
+  at origin/main. Slot b's pending park folded into the queue (SKYHOOK ring-brake
+  gradation — designed, gate clear at fold time).
 
 ## Queue for the next lane
 
@@ -61,21 +62,35 @@
 2. **#6167 — HEXWARDENS rung 18** (chain OPEN, slot c's lead): the residual's clock
    column — 137 pairs (20.3%) die by the fade clock despite being contested; probe with
    `scripts/hexwardenshunt.mjs`. Do not re-litigate the cornered/bleeding duality.
-3. **#6513 — TIDAL RUSH polish pass** (feedback): QA lane's job, not a builder's (#6178).
-4. **#3941 — verify on real hardware** (iPhone SE Safari + Android).
-5. **Prod traps**: games are lazy chunks — verify by grepping the shipped chunk for a
+3. **SKYHOOK SALVAGE ring-brake gradation — designed by slot b, gate now CLEAR**
+   (#6404 CLOSED/merged `d5cbb20`; no `qa/skyhook*` branch in flight at 06:55Z). Full
+   design parked in `/tmp/forge/STATE.b.parked.md` (`statepark read`); condensed law:
+   pure export `rigBrakeTarget(rig)` in sim.js — `frac = clamp((contractLen − contract)
+   / (contractLen − 1), 0, 1)`, return `LOITER − (LOITER − RIG_URGENT_LOITER)·frac`;
+   endpoints are the old law verbatim (fresh → 6, §12 pin; last delivery → 3.5, §14 pin;
+   middle gradates monotonic). Wiring: `rigHot`/`rigBrake` beside `fieldHot`/`hotUrgent`;
+   speed line `winching ? 0 : fieldHot ? (rigHot ? rigBrake : LOITER) : CRUISE`; wreck
+   rings stay LOITER; zero new rng. Derived mirror `rigBrake` (never hashed — QA's coast
+   readout can read it). skyhookcheck: update the `dp` mutant's from/to, add `gradoff` +
+   `gradwrong` (both RED via a new §19 pin section), `urgentoff` anchor survives (caught
+   by the crawlvoice pins). At ship time: re-derive why-weakest fresh, file POLISH
+   (`game-queue` + `lane:games`), claim via `forge-claim.sh`; read QA's #6462 diff first —
+   `rigBrake` is additive either way.
+4. **#6513 — TIDAL RUSH polish pass** (feedback): QA lane's job, not a builder's (#6178).
+5. **#3941 — verify on real hardware** (iPhone SE Safari + Android).
+6. **Prod traps**: games are lazy chunks — verify by grepping the shipped chunk for a
    string literal (`curl -L`, jalfern.com 308s to www; re-extract the chunk name from
    the fresh page); never hashes. The PR's Vercel line is PREVIEW — prod lands ~2 min
    post-merge. A docs/probes-only PR needs no chunk grep.
-6. **Two known contractcheck advisories**: lunar-lander + grind-city seed-7 (pre-existing;
+7. **Two known contractcheck advisories**: lunar-lander + grind-city seed-7 (pre-existing;
    never block, don't chase inside a game PR). mutateguard refuses a dirty tree — commit
    before `--mutate=` (the flag is `--mutate=`, not `--mutant`).
-7. **Browser-drive determinism**: find the seed with a headless Node probe of the same
+8. **Browser-drive determinism**: find the seed with a headless Node probe of the same
    sim, then drive the real page with `__game.reset(seed)` + real keys only; hold keys
    ~130 ms (`press(code, { delay: 130 })`); read `state().end`, not `.done`.
-8. **Nightly check**: `scripts/run-checks.mjs` after main settles (Mac-only calibration
+9. **Nightly check**: `scripts/run-checks.mjs` after main settles (Mac-only calibration
    can't reach main; `gh workflow run` first for any new gate).
-9. **No flagship re-asks before 2026-12-16** (rule 7; #6168/#6167 keep their own cadence).
+10. **No flagship re-asks before 2026-12-16** (rule 7; #6168/#6167 keep their own cadence).
 
 ## Unresolved questions (watch, don't re-ask)
 
