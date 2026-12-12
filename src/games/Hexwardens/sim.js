@@ -287,7 +287,15 @@ export function computeVision(gs, side) {
     // memory: where did the OTHER side's units stand, as seen by this side?
     for (const e of gs.units) {
         if (e.side === side || !e.alive) continue
-        if (vis.has(key(e.c, e.r))) gs.lastSeen[side][e.id] = { c: e.c, r: e.r, turn: gs.turn }
+        if (vis.has(key(e.c, e.r))) {
+            // Rung 10: the trail remembers its predecessor — the old sighting
+            // rolls into `prev`, so the hunt can lead a moving target along
+            // the observed heading instead of chasing where it WAS.
+            const old = gs.lastSeen[side][e.id]
+            gs.lastSeen[side][e.id] = old
+                ? { c: e.c, r: e.r, turn: gs.turn, prev: { c: old.c, r: old.r, turn: old.turn } }
+                : { c: e.c, r: e.r, turn: gs.turn }
+        }
     }
 }
 const refreshVision = (gs) => { computeVision(gs, 0); computeVision(gs, 1) }
@@ -641,16 +649,20 @@ export function grudgeWeight(gs, side, uid) {
     return w * (1 - age / GRUDGE_FADE)
 }
 
-// THE GRUDGE HUNT (rung 9): the hottest living grudged killer this side can
-// follow — grudgeWeight > 0 with a trail in lastSeen. Hottest first (weight
-// desc), ties by the nearer trail: under the rung-8 weight formula equal
-// weight means equal stack tier AND equal age, so freshness needs no
-// tie-break of its own. The target is the TRAIL tile: computeVision rewrites
-// it every turn the killer is seen, so a killer in view is hunted to the
-// tile and a ghost to the last place this side saw them. A dead killer is
-// never prey; a grudge with no trail (the fog never showed the killer move —
-// markGrudge refuses unseen killers, so this is belt-and-braces) is skipped.
-// Pure, no rng — exported: hexwardenscheck pins it directly.
+// THE GRUDGE HUNT (rung 9, leading from rung 10): the hottest living grudged
+// killer this side can follow — grudgeWeight > 0 with a trail in lastSeen.
+// Hottest first (weight desc), ties by the nearer trail: under the rung-8
+// weight formula equal weight means equal stack tier AND equal age, so
+// freshness needs no tie-break of its own. The target is the TRAIL tile —
+// and from rung 10 the trail LEADS: when the sighting spans turns (prev →
+// last) with a non-zero heading, the hunt aims ONE observed step ahead of
+// the last sighting, along prev → last; no prev, a stationary trail, or a
+// lead tile off the map falls back to the last tile (rung 9's law, intact).
+// computeVision rewrites the trail every turn the killer is seen, so a
+// killer in view is hunted to the tile and a ghost to where it is going.
+// A dead killer is never prey; a trail-less grudge is skipped (belt-and-
+// braces — markGrudge already refuses unseen killers). Pure, no rng —
+// exported: hexwardenscheck pins it directly.
 export function grudgeHunt(gs, u) {
     let best = null
     for (const f of gs.units) {
@@ -659,8 +671,18 @@ export function grudgeHunt(gs, u) {
         if (w <= 0) continue
         const m = gs.lastSeen[u.side][f.id]
         if (!m) continue                                  // fog: no trail, no hunt
-        const d = hexDist(u.c, u.r, m.c, m.r)
-        if (!best || w > best.w || (w === best.w && d < best.d)) best = { id: f.id, c: m.c, r: m.r, w, d }
+        // Rung 10 — the lead: one step along the observed heading, only when
+        // the trail spans turns and the prediction stays on the map.
+        let tc = m.c, tr = m.r
+        if (m.prev && m.turn > m.prev.turn) {
+            const dc = m.c - m.prev.c, dr = m.r - m.prev.r
+            if (dc !== 0 || dr !== 0) {
+                const lc = m.c + dc, lr = m.r + dr
+                if (lc >= 0 && lc < COLS && lr >= 0 && lr < ROWS) { tc = lc; tr = lr }
+            }
+        }
+        const d = hexDist(u.c, u.r, tc, tr)
+        if (!best || w > best.w || (w === best.w && d < best.d)) best = { id: f.id, c: tc, r: tr, w, d }
     }
     return best
 }
@@ -1130,8 +1152,12 @@ export function stateHash(gs) {
     // the trail rides too (rung 9): the grudge hunt steps toward lastSeen,
     // so the memory of WHERE the enemy was rides the hash like everything.
     // (lastSeen entries are plain objects — Object.entries; integer-like keys
-    // iterate in ascending order, deterministic across runs.)
-    for (const m of gs.lastSeen) for (const [id, e] of Object.entries(m)) { put(+id); put(e.c); put(e.r); put(e.turn) }
+    // iterate in ascending order, deterministic across runs.) Rung 10: the
+    // heading rides too — a rolled `prev` is sim state like the trail itself.
+    for (const m of gs.lastSeen) for (const [id, e] of Object.entries(m)) {
+        put(+id); put(e.c); put(e.r); put(e.turn)
+        if (e.prev) { put(e.prev.c); put(e.prev.r); put(e.prev.turn) }
+    }
     for (let s = 0; s < 2; s++) {
         let sum = 0
         for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]

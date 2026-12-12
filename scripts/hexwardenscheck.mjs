@@ -1651,6 +1651,83 @@ const strikeReach = (gs, u, c, rr) => {
     r.check('rung 9: the trail\'s turn rides the hash too', stateHash(gsh) !== hB)
 }
 
+// ------------------------- rung 10: the hunt leads a moving target ----------
+{
+    // THE LEAD — prev → last gives the heading; when the sighting spans
+    // turns the hunt aims ONE observed step past the last tile instead of
+    // chasing where the killer WAS. Same scene with the trail's prev present
+    // vs absent: the roll is the only difference, so the pair kills
+    // lead→off from both sides.
+    const mkLead = (trail) => {
+        const s = scene([
+            { side: 0, cls: 'cart', c: 6, r: 6 },
+            { side: 1, cls: 'fighter', c: 12, r: 6 },
+        ], { turn: 6 })
+        s.lastSeen[0][1] = trail
+        s.grudge[0].set(1, { n: 1, t: 6 })
+        return grudgeHunt(s, at(s, 0))
+    }
+    const leadOn = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } })
+    r.check('rung 10: the hunt leads one observed step along the heading',
+        !!leadOn && leadOn.id === 1 && leadOn.c === 9 && leadOn.r === 6, JSON.stringify(leadOn))
+    const leadOff = mkLead({ c: 8, r: 6, turn: 6 })
+    r.check('rung 10: no prev — the hunt keeps rung 9 (chases the last tile)',
+        !!leadOff && leadOff.id === 1 && leadOff.c === 8 && leadOff.r === 6, JSON.stringify(leadOff))
+
+    // ONE STEP, NOT TWO — the lead is one observed displacement, not a
+    // multiple of it: prev (7,6) → last (9,6) is dc=2, so the lead is
+    // (11,6); a k=2 mutant aims (13,6) and dies here.
+    const twoStep = mkLead({ c: 9, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } })
+    r.check('rung 10: the lead is one displacement, not a multiple of it',
+        !!twoStep && twoStep.id === 1 && twoStep.c === 11 && twoStep.r === 6, JSON.stringify(twoStep))
+
+    // SAME TURN, NO LEAD — the lead spans turns only: refreshVision runs
+    // several times per turn, so a trail rolled within one turn has no
+    // observed heading yet and chases the tile.
+    const sameTurn = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 6 } })
+    r.check('rung 10: a same-turn trail has no heading — no lead',
+        !!sameTurn && sameTurn.c === 8 && sameTurn.r === 6, JSON.stringify(sameTurn))
+
+    // STATIONARY, NO LEAD — prev == last: zero displacement, nothing to
+    // extrapolate; the lead tile IS the last tile (documentation pin).
+    const still = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 8, r: 6, turn: 5 } })
+    r.check('rung 10: a stationary trail leads nowhere',
+        !!still && still.c === 8 && still.r === 6, JSON.stringify(still))
+
+    // OFF-MAP FALLBACK — the lead must stay on the map: last (14,6) + dc=1
+    // would be (15,6), off a COLS=15 board, so the hunt keeps (14,6).
+    const edge = mkLead({ c: 14, r: 6, turn: 6, prev: { c: 13, r: 6, turn: 5 } })
+    r.check('rung 10: a lead off the map falls back to the last tile',
+        !!edge && edge.c === 14 && edge.r === 6, JSON.stringify(edge))
+
+    // THE ROLL — computeVision rolls the old sighting into prev: a fresh
+    // trail has no prev; a re-sighting stamps the old tile as the heading's
+    // tail. Kills roll→off (no prev would ever exist — the lead is dead).
+    const rg = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },        // sight 6 — sees the fighter
+        { side: 1, cls: 'fighter', c: 10, r: 6 },
+    ], { turn: 6 })
+    const roll0 = rg.lastSeen[0][1]
+    const rollFresh = !!roll0 && !roll0.prev && roll0.c === 10 && roll0.r === 6 && roll0.turn === 6
+    at(rg, 1).c = 11
+    computeVision(rg, 0)
+    const roll1 = rg.lastSeen[0][1]
+    const rollRolled = !!roll1 && roll1.c === 11 && roll1.r === 6 && roll1.turn === 6 &&
+        !!roll1.prev && roll1.prev.c === 10 && roll1.prev.r === 6 && roll1.prev.turn === 6
+    r.check('rung 10: computeVision rolls the old sighting into prev',
+        rollFresh && rollRolled, JSON.stringify([roll0, roll1]))
+
+    // HASH — the heading rides the state hash like the trail itself: the
+    // same entry with a rolled prev differs from the entry without one.
+    const gsh2 = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
+    const rhA = stateHash(gsh2)
+    gsh2.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
+    const rhB = stateHash(gsh2)
+    gsh2.lastSeen[0][3] = { c: 1, r: 1, turn: 1, prev: { c: 2, r: 1, turn: 0 } }
+    r.check('rung 10: the rolled heading rides the state hash',
+        rhB !== rhA && stateHash(gsh2) !== rhB)
+}
+
 // --------------------------------- self-play: termination + determinism ------
 {
     const outcomes = []
