@@ -115,6 +115,48 @@ if (paint.err) {
         (Math.abs(paint.open[0] - paint.hidden[0]) + Math.abs(paint.open[1] - paint.hidden[1]) + Math.abs(paint.open[2] - paint.hidden[2])) > 8
     r.check('a revealed cell reads non-black on the canvas', notBlack, `open=${paint.open}`)
     r.check('a revealed cell is a different colour from a hidden one', distinct, `open=${paint.open} hidden=${paint.hidden}`)
+    // #6543: the clue digits are the game's whole language, so pin their
+    // 7-segment shapes by ink. Per clue value: the top bar lights for
+    // 0,2,3,5,6,7,8,9; the middle bar for 2,3,4,5,6,8,9; a 1 is a bare
+    // right spine with nothing above it. The stage canvas is 20 px/cell
+    // (t ~2 px), so the bars are sampled as the two centre COLUMNS: the
+    // verticals own columns outside [cx-1, cx+1) and the bars own them
+    // inside, so no edge or AA halo can false-positive a bar that is not
+    // lit. The garbled pin table and the swallowed middle segment each
+    // fail this leg on every digit they touched.
+    const glyphs = await page.evaluate(() => {
+        const cv = document.querySelector('canvas[data-sweep-stage]')
+        const g = cv.getContext('2d')
+        const st = window.__sweepTest.probe()
+        const open = window.__sweepTest.openCells()
+        const cw = cv.width / st.w, ch = cv.height / st.h
+        const TOP = new Set([0, 2, 3, 5, 6, 7, 8, 9])
+        const MID = new Set([2, 3, 4, 5, 6, 8, 9])
+        const inkAt = (x, y, w2, h2) => {
+            const d = g.getImageData(Math.round(x), Math.round(y), Math.max(1, Math.round(w2)), Math.max(1, Math.round(h2))).data
+            for (let k = 0; k < d.length; k += 4) if (Math.max(d[k], d[k + 1], d[k + 2]) >= 120) return true
+            return false
+        }
+        const bad = []
+        let seen = 0
+        for (const i of open) {
+            const clue = window.__sweepTest.clueAt(i)
+            if (!clue) continue
+            seen++
+            const cx = ((i % st.w) + 0.5) * cw, cy = (((i / st.w) | 0) + 0.5) * ch + 1
+            const h = ch * 0.62, w2 = h * 0.58, t = Math.max(1.6, h * 0.16)
+            const bx = Math.round(cx) - 1
+            const topInk = inkAt(bx, cy - h / 2 + t * 0.2, 2, 1)
+            const midInk = inkAt(bx, cy - t * 0.3, 2, 1)
+            const rightInk = inkAt(cx + w2 / 2 - t * 0.9, cy + h * 0.05, Math.max(1, Math.round(t * 0.8)), Math.max(1, Math.round(h * 0.3)))
+            if (topInk !== TOP.has(clue) || midInk !== MID.has(clue) || (clue === 1 && !rightInk)) {
+                bad.push({ i, clue, topInk, midInk, rightInk })
+            }
+        }
+        return { seen, bad }
+    })
+    r.check('every clue digit paints its 7-segment shape (bars per digit value)',
+        glyphs.seen > 0 && glyphs.bad.length === 0, `seen=${glyphs.seen} bad=${JSON.stringify(glyphs.bad.slice(0, 4))}`)
 }
 
 console.log('\nSELF-PLAY — the solver names it, arrows+Space dig it, and it WINS')
