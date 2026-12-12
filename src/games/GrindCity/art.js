@@ -480,7 +480,19 @@ export function buildPuddles(scene) {
 // and the shader's alpha only); slice 202's advance fade line stays
 // byte-untouched. Strict generalization of 208: same-age pairs are
 // byte-identical (peak = base, m = k → the identity), lone rings ratio 1.
-const RIPPLE_POOL = 10
+// #3941 slice 213 — THE POOL'S SIZE, ONE SOURCE. The pool IS the crowd's
+// ceiling: the live field is the pool (liveField walks it, spawn takes the
+// head slot and recycles it when all 10 are live), so a crowd of more than
+// 10 peers is IMPOSSIBLE — the 11th spawn overwrites the oldest film, never
+// grows the field. The size rode as a MATCHED literal in the GLSL readers
+// (the two wire declarations, the walk bound) while the JS feed already
+// read the constant; slice 212 took RIPPLE_INNER out of its three readers,
+// this slice takes the pool's size the same way: `export const RIPPLE_POOL
+// = 10` is ONE home, the readers interpolate it. BEHAVIOR-PRESERVING by
+// construction: the emitted GLSL stays byte-identical (the interpolation
+// lands on 10); the ceiling law and every pixel stay exactly where they
+// were.
+export const RIPPLE_POOL = 10
 
 // #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE. The ring IS the
 // coverage: the annulus [RIPPLE_INNER·r, r] is the band the point test
@@ -679,7 +691,7 @@ export function buildRipples(scene) {
                 .replace('#include <common>', '#include <common>\nvarying vec3 vPixelWorld;')
                 .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPixelWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;')
             shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vPixelWorld;\nuniform vec3 uPeers[10];\nuniform float uPeerBase[10];\nuniform float uPeerCount;\nuniform float uBase;')
+                .replace('#include <common>', `#include <common>\nvarying vec3 vPixelWorld;\nuniform vec3 uPeers[${RIPPLE_POOL}];\nuniform float uPeerBase[${RIPPLE_POOL}];\nuniform float uPeerCount;\nuniform float uBase;`)
                 .replace('#include <color_fragment>', `#include <color_fragment>
 	// slice 209 — the band yields at the pixel over the covering set: aPeak =
 	// the max fadeBase over self + the peers whose band covers THIS pixel's
@@ -689,7 +701,7 @@ export function buildRipples(scene) {
 	// reset: a higher peer restarts the count, an equal extends it).
 	float aPeak = uBase;
 	float aTied = 1.0;
-	for (int i = 0; i < 10; i++) {
+	for (int i = 0; i < ${RIPPLE_POOL}; i++) {
 		vec3 pr = uPeers[i];
 		float d = distance( vPixelWorld.xz, pr.xy );
 		float covered = step( ${RIPPLE_INNER} * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );

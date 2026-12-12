@@ -147,7 +147,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22835,8 +22835,8 @@ const WORDS62 = {
         && n209(artMut209, 'shader.uniforms.uBase = yieldU.uBase') === 1
         && n209(artMut209, 'varying vec3 vPixelWorld;') === 2
         && n209(artMut209, 'vPixelWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;') === 1
-        && n209(artMut209, 'uniform vec3 uPeers[10];') === 1
-        && n209(artMut209, 'uniform float uPeerBase[10];') === 1
+        && n209(artMut209, 'uniform vec3 uPeers[${RIPPLE_POOL}];') === 1
+        && n209(artMut209, 'uniform float uPeerBase[${RIPPLE_POOL}];') === 1
         && n209(artMut209, 'uniform float uPeerCount;') === 1
         && n209(artMut209, 'uniform float uBase;') === 1
         && n209(artMut209, 'float aPeak = uBase;') === 1
@@ -23829,6 +23829,114 @@ const WORDS62 = {
         && glslByte212
         && Math.abs(minR212 - AA212.RIPPLE_INNER) < 1e-6
         && Math.abs(maxR212 - 1) < 1e-6)
+}
+
+// ── #3941 slice 213 — THE POOL'S SIZE, ONE SOURCE: the matched 10 literal
+// leaves the GLSL wire and the walk bound; the crowd-ceiling law is proven ──
+  // Legs 209–212 proved the crossing law and rode the pool — and the pool's
+  // size (10) rode as a MATCHED literal in the GLSL: `uniform vec3
+  // uPeers[10]`, `uniform float uPeerBase[10]` and the walk bound `i < 10`
+  // were readers of ONE number with places to drift apart, while the JS feed
+  // (peerYield's slot fill, the wire arrays, the pool build) already read
+  // RIPPLE_POOL — one number, two alphabets. Slice 212 took RIPPLE_INNER out
+  // of its three readers; this slice takes the pool's size the same way:
+  // `export const RIPPLE_POOL = 10` is ONE home, and the GLSL readers
+  // interpolate it. BEHAVIOR-PRESERVING by construction: the emitted GLSL
+  // stays byte-identical (the interpolation lands on 10), so
+  // 209/210/211/212's runtime legs (which run the REAL module on every
+  // check) are the regression net, and they never see this slice's bytes.
+  //
+  // The leg signs:
+  //
+  //  1. The def appears EXACTLY once — `export const RIPPLE_POOL = 10`
+  //     (the export lock: an un-export reds this def pin; a second
+  //     definition reds 210's `const RIPPLE_POOL = 10` count pin, which
+  //     reads the exported form as a substring).
+  //  2. Every GLSL reader reads the constant — the two wire declarations
+  //     (uPeers, uPeerBase) and the walk bound: one line each, no literal
+  //     left.
+  //  3. The stray-literal pins hold the disease the slice cures: no
+  //     `uPeers[10]`, no `uPeerBase[10]`, no `int i = 0; i < 10` survives
+  //     in art.js. strayslot puts the uPeers wire declaration back — the
+  //     def pin still passes (the constant is defined), but this pin's
+  //     peerdecl reader AND stray-literal clauses fail: a reader leaving the
+  //     source dies in the block's own net (its own chain — the strayinner
+  //     precedent; 209's relocated pin counts the unmutated source and
+  //     stays green under it).
+  //  4. The runtime leg locks the value, the bytes and the CEILING on the
+  //     REAL module: the exported constant IS 10 EXACTLY; the emitted GLSL
+  //     (compiled through the ring's OWN onBeforeCompile with a fake shader)
+  //     still carries `uniform vec3 uPeers[10];`, `uniform float
+  //     uPeerBase[10];` and `for (int i = 0; i < 10; i++) {` EXACTLY — the
+  //     interpolation is byte-exact; and the crowd-ceiling law: the field IS
+  //     the pool — 12 spawns over the pool's 10 slots leave rings() at
+  //     RIPPLE_POOL length, the first two spawns RECYCLED (the field's
+  //     x-set excludes them — the 11th and 12th spawn overwrote them, head
+  //     order), the last-spawned ring answers uPeerCount = RIPPLE_POOL − 1
+  //     (the crowd is the pool minus self) and its wires run RIPPLE_POOL
+  //     long. A crowd of more than 10 is IMPOSSIBLE: the pool never grows,
+  //     spawn only recycles the head slot.
+{
+    const artRaw213 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const defline213 = 'export const RIPPLE_POOL = 10'
+    const peerdecl213 = 'uniform vec3 uPeers[${RIPPLE_POOL}];'
+    const basedecl213 = 'uniform float uPeerBase[${RIPPLE_POOL}];'
+    const walkline213 = 'for (int i = 0; i < ${RIPPLE_POOL}; i++) {'
+    const artMut213 = MUT === 'strayslot'
+        ? artRaw213.replace(peerdecl213, 'uniform vec3 uPeers[10];')
+        : artRaw213
+    const n213 = (s, sub) => s.split(sub).length - 1
+
+    // The source net: ONE def, THREE GLSL readers on the constant, NO stray
+    // literal — the pool's size has one home and its doors in.
+    ok('#3941 slice 213 the pool\'s size is ONE source — `export const RIPPLE_POOL = 10` appears EXACTLY once (the export lock — an un-export reds it; a second definition reds 210\'s `const RIPPLE_POOL = 10` count pin, which reads the exported form as a substring), and every GLSL reader reads the constant: the two wire declarations (`uniform vec3 uPeers[${RIPPLE_POOL}];`, `uniform float uPeerBase[${RIPPLE_POOL}];`) and the walk bound (`for (int i = 0; i < ${RIPPLE_POOL}; i++) {` — inside the template literal, so the EMITTED GLSL interpolates to the byte-identical `uPeers[10]` and `i < 10`, signed by the runtime leg below). The stray-literal pins hold the disease the slice cures — no `uPeers[10]`, no `uPeerBase[10]`, no `int i = 0; i < 10` survives in art.js: strayslot puts the uPeers wire declaration back — the def pin still passes but this pin\'s peerdecl reader AND stray-literal clauses fail (a reader leaving the source dies in the block\'s own net — its own chain, the strayinner precedent; 209\'s relocated pin counts the unmutated source and stays green under it). The refactor changes NO pixel: same value, byte-identical GLSL — 209/210/211/212\'s runtime legs are the regression net and run the REAL module on every check',
+        n213(artMut213, defline213) === 1
+        && n213(artMut213, peerdecl213) === 1
+        && n213(artMut213, basedecl213) === 1
+        && n213(artMut213, walkline213) === 1
+        && n213(artMut213, 'uniform vec3 uPeers[10];') === 0
+        && n213(artMut213, 'uniform float uPeerBase[10];') === 0
+        && n213(artMut213, 'int i = 0; i < 10') === 0)
+
+    // The runtime leg — the REAL module (pin-only capture): the value lock,
+    // the byte-identical GLSL and the crowd-ceiling law on the pool itself.
+    const AA213 = await import('../src/games/GrindCity/art.js')
+    const ripG213 = AA213.buildRipples({ add() {} })
+    ripG213.spawn(0, 0, 0)
+    const ring213 = ripG213.rings()[0]
+    // The emitted GLSL, compiled through the ring's OWN onBeforeCompile:
+    // the fake shader carries the two include anchors the pass replaces,
+    // and the fragment must still hold the pre-213 wire and walk EXACTLY.
+    const fake213 = {
+        uniforms: {},
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader: '#include <common>\n#include <color_fragment>',
+    }
+    ring213.mesh.material.onBeforeCompile(fake213)
+    const wire213 = fake213.fragmentShader.includes('uniform vec3 uPeers[10];')
+        && fake213.fragmentShader.includes('uniform float uPeerBase[10];')
+    const walk213 = fake213.fragmentShader.includes('for (int i = 0; i < 10; i++) {')
+    // The crowd-ceiling law on a SECOND pool (the leg above consumed one
+    // slot): 12 spawns at x = 0, 0.5, …, 5.5 over the pool's 10 slots — the
+    // field IS the pool, so the 11th and 12th spawn RECYCLE the first two
+    // (head order), rings() stays at RIPPLE_POOL, the field's x-set excludes
+    // the recycled 0 and 0.5, and the last-spawned ring (x = 5.5) answers
+    // the full crowd: uPeerCount = RIPPLE_POOL − 1, wires RIPPLE_POOL long.
+    const ripC213 = AA213.buildRipples({ add() {} })
+    for (let i = 0; i < 12; i++) ripC213.spawn(i * 0.5, 0, 0)
+    const field213 = ripC213.rings()
+    const xs213 = field213.map((r) => r.x)
+    const last213 = field213.find((r) => r.x === 5.5)
+    ok('#3941 slice 213 the runtime lock, the value, the bytes and the CEILING — the exported constant IS 10 EXACTLY (the pool\'s size, not a drift), the ring\'s OWN onBeforeCompile emits the byte-identical wire and walk (`uniform vec3 uPeers[10];`, `uniform float uPeerBase[10];`, `for (int i = 0; i < 10; i++) {` — the template interpolation is exact to the last character), and the crowd-ceiling law holds on the pool itself: 12 spawns over 10 slots leave rings() at RIPPLE_POOL length, the field\'s x-set EXCLUDES the recycled first two spawns (0 and 0.5 — the 11th and 12th spawn overwrote them, head order), the last-spawned ring (x = 5.5) answers uPeerCount = RIPPLE_POOL − 1 (the crowd is the pool minus self) with both wires RIPPLE_POOL long — a crowd of more than 10 is IMPOSSIBLE: the pool never grows, spawn only recycles the head slot',
+        AA213.RIPPLE_POOL === 10
+        && wire213
+        && walk213
+        && field213.length === AA213.RIPPLE_POOL
+        && !xs213.includes(0) && !xs213.includes(0.5)
+        && !!last213
+        && last213.uniforms.uPeerCount.value === AA213.RIPPLE_POOL - 1
+        && last213.uniforms.uPeers.value.length === AA213.RIPPLE_POOL
+        && last213.uniforms.uPeerBase.value.length === AA213.RIPPLE_POOL)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
