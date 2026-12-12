@@ -238,9 +238,39 @@ const buildHorizon = () => {
     'M0,' + ys[0].toFixed(2) + ys.map((y, i) => ` L${((i / 48) * 100).toFixed(2)},${y.toFixed(2)}`).join('')
   const far = ridge(17, [2.6, 1.6, 0.8], [rand() * 6.28, rand() * 6.28, rand() * 6.28])
   const near = ridge(27, [3.2, 2.0, 1.0], [rand() * 6.28, rand() * 6.28, rand() * 6.28])
+  // #6653 art pass — the bands wore flat single-tone fills with one hairline
+  // stroke (ART.md §3: texture, not flat fills), so the horizon read as paper
+  // cutouts. The geometry stays byte-identical (same seed, same call order);
+  // this appends what the bands were missing:
+  //  - a shadow path per ridge (the rim line dropped 0.9 units) — clipped to the
+  //    band, it gives the crest thickness an outline never had;
+  //  - seeded grain: dots scattered inside each band between its ridgeline and
+  //    the box floor, by linear interpolation of the ridge at that x. Same
+  //    mulberry32 family, positions seeded AFTER the shapes so the fills/rims
+  //    keep their byte-stable draw order (#5937/#6364 law).
+  const shadowOf = (ys) =>
+    'M0,' + (ys[0] + 0.9).toFixed(2) + ys.map((y, i) => ` L${((i / 48) * 100).toFixed(2)},${(y + 0.9).toFixed(2)}`).join('')
+  const ridgeAt = (ys, x) => {
+    const fi = (x / 100) * 48
+    const i0 = Math.max(0, Math.min(47, Math.floor(fi)))
+    return ys[i0] + (ys[i0 + 1] - ys[i0]) * (fi - i0)
+  }
+  const grain = (ys, n) => {
+    const dots = []
+    for (let i = 0; i < n; i++) {
+      const x = rand() * 100
+      const top = ridgeAt(ys, x) + 0.6
+      const floor = 39.4
+      const y = top + rand() * Math.max(0.4, floor - top)
+      dots.push({ x: +x.toFixed(2), y: +y.toFixed(2), r: +(0.12 + rand() * 0.22).toFixed(2), o: +(0.05 + rand() * 0.09).toFixed(3) })
+    }
+    return dots
+  }
   return {
     farFill: path(far), farRim: rim(far),
     nearFill: path(near), nearRim: rim(near),
+    farShadow: shadowOf(far), nearShadow: shadowOf(near),
+    farGrain: grain(far, 70), nearGrain: grain(near, 90),
   }
 }
 
@@ -630,31 +660,6 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       lip and drop make it sit inside the bezel like the screen's own
                       rim. 1px, no copied art, static (reduced-motion safe). */}
                   <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)` }} />
-                  {/* #6518 art pass — ridge-silhouette horizon in the dead mid band.
-                      The band between the helper line and the verb legend was a flat
-                      tonal void (ART.md §3: texture, not flat fills). Two seeded
-                      near-black ridge bands with hairline rim-light in the title's
-                      accent register and a faint mist above the far ridge give the
-                      band structure behind the content. Original code-drawn art,
-                      static, aria-hidden, pointerEvents none — never gameplay.
-                      #6574 art pass — the two fills sat almost a tone apart from the
-                      card void (#0b0f18/#05070d on #030409) so the landscape read as
-                      a black skirt and the rims as hairline stripes: lift the far
-                      fill one step off the void, raise the near fill a half-tone,
-                      double the rim-light so both ridgelines read as depth against
-                      the sky, and thicken the mist sliver. Static, in-register,
-                      byte-identical layout. */}
-                  <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '46%', overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
-                    {/* Mist band riding just above the far ridge — a sliver of the
-                        accent glow caught between sky and ridgeline. */}
-                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '26%', height: '28%', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.085) 52%, rgba(${accent.glow},0) 100%)` }} />
-                    <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-                      <path d={bootHorizon.farFill} fill="#111827" />
-                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.20)`} strokeWidth="0.40" />
-                      <path d={bootHorizon.nearFill} fill="#0a0f1a" />
-                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.30)`} strokeWidth="0.46" />
-                    </svg>
-                  </div>
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                       the card fills its void instead of reading as a card on black. */}
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
@@ -683,6 +688,71 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                         }}
                       />
                     ))}
+                  </div>
+                  {/* #6518 art pass — ridge-silhouette horizon in the dead mid band.
+                      The band between the helper line and the verb legend was a flat
+                      tonal void (ART.md §3: texture, not flat fills). Two seeded
+                      near-black ridge bands with hairline rim-light in the title's
+                      accent register and a faint mist above the far ridge give the
+                      band structure behind the content. Original code-drawn art,
+                      static, aria-hidden, pointerEvents none — never gameplay.
+                      #6574 art pass — the two fills sat almost a tone apart from the
+                      card void (#0b0f18/#05070d on #030409) so the landscape read as
+                      a black skirt and the rims as hairline stripes: lift the far
+                      fill one step off the void, raise the near fill a half-tone,
+                      double the rim-light so both ridgelines read as depth against
+                      the sky, and thicken the mist sliver. Static, in-register,
+                      byte-identical layout.
+                      #6653 art pass — the bands were still flat single-tone fills
+                      under one uniform stroke: paper cutouts, not land (ART.md §3).
+                      Now each band wears a vertical gradient (crest carries the
+                      sky's light, base sinks toward the void — atmospheric
+                      perspective), seeded grain clipped inside the band, a crest
+                      under-shadow for thickness, and a soft halo under the rim so
+                      the ridgeline reads as light and not an outline. The horizon
+                      layer now stacks AFTER the dust: airborne specks sit behind
+                      the land, so no mote reads as a star on a hillside. Shapes,
+                      mist and layout byte-identical; static, in-register. */}
+                  <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '46%', overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    {/* Mist band riding just above the far ridge — a sliver of the
+                        accent glow caught between sky and ridgeline. */}
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '26%', height: '28%', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.085) 52%, rgba(${accent.glow},0) 100%)` }} />
+                    <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+                      <defs>
+                        <linearGradient id="dos-horizon-far" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="40">
+                          <stop offset="0" stopColor="#1b2434" />
+                          <stop offset="1" stopColor="#0e1520" />
+                        </linearGradient>
+                        <linearGradient id="dos-horizon-near" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="40">
+                          <stop offset="0" stopColor="#0d1322" />
+                          <stop offset="1" stopColor="#05080e" />
+                        </linearGradient>
+                        {/* Grain and under-shadow clip to the band: texture on the
+                            land, never on the sky. */}
+                        <clipPath id="dos-horizon-clip-far"><path d={bootHorizon.farFill} /></clipPath>
+                        <clipPath id="dos-horizon-clip-near"><path d={bootHorizon.nearFill} /></clipPath>
+                      </defs>
+                      <path d={bootHorizon.farFill} fill="url(#dos-horizon-far)" />
+                      <g clipPath="url(#dos-horizon-clip-far)">
+                        {bootHorizon.farGrain.map((g, i) => (
+                          <circle key={`fg${i}`} cx={g.x} cy={g.y} r={g.r} fill={i % 5 === 0 ? `rgba(${accent.glow},1)` : 'rgba(238,220,186,1)'} opacity={g.o} />
+                        ))}
+                        <path d={bootHorizon.farShadow} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth="1.1" />
+                      </g>
+                      {/* The rim is light now: a halo bleeds under the crest (sky
+                          side unclipped), the #6574 hairline stays on top. */}
+                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.10)`} strokeWidth="1.7" />
+                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.20)`} strokeWidth="0.40" />
+                      <path d={bootHorizon.nearFill} fill="url(#dos-horizon-near)" />
+                      <g clipPath="url(#dos-horizon-clip-near)">
+                        {bootHorizon.nearGrain.map((g, i) => (
+                          <circle key={`ng${i}`} cx={g.x} cy={g.y} r={g.r} fill={i % 5 === 0 ? `rgba(${accent.glow},1)` : 'rgba(238,220,186,1)'} opacity={g.o} />
+                        ))}
+                        <path d={bootHorizon.nearShadow} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth="1.1" />
+                      </g>
+                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.10)`} strokeWidth="1.7" />
+                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.30)`} strokeWidth="0.46" />
+                    </svg>
                   </div>
                   {/* Contents ride above the dust — a speck must never glow over
                       the title or the legend (#5500-ish polish). The inner wrapper
