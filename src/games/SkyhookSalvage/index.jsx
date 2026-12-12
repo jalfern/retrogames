@@ -1032,10 +1032,12 @@ export default function SkyhookSalvageGame() {
             // #6432 item 2: DEV-only vantage — the deck-side camera that frames
             // a rig's placed-silhouette row, so the delivery log reads in one
             // shot. Locked to the rig every frame (it rides the swell), so the
-            // row stays framed while the sea moves under it. The envelope gets
-            // out of the way: it parks over the deck mid-delivery and would
-            // block the very row the vantage exists to read.
+            // row stays framed while the sea moves under it. The envelope and
+            // the field get out of the way: the envelope parks over the deck
+            // mid-delivery and would block the very row the vantage exists to
+            // read, and full-scale hulls drift between the camera and deck.
             ship.group.visible = !devCam
+            for (const v of wreckVis) v.group.visible = !devCam
             if (devCam) {
                 const r = gs.rigs[devCam.i]
                 if (r) {
