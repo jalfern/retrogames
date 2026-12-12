@@ -1,55 +1,64 @@
-# STATE — FORGE slot c — 2026-12-11 close-out (HEXWARDENS rung 11 `748a3fa` via #6480)
+# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 12 `3a8b00e` via #6481)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — forge game merged this session).
 
-## What shipped — FORGE slot c
+## What shipped — FORGE slot a
 
-1. **HEXWARDENS rung 11 — the lead is fresh and keeps time — LIVE (#6167, chain stays OPEN).**
-   PR #6480 merged `748a3fa` (rebased onto `7c3690a` first — main had moved). The law in
-   `grudgeHunt` (`src/games/HexWardens/sim.js`), no new state, `stateHash` untouched:
-   - **Fresh-heading gate:** only adjacent-turn sighting pairs (`Δturn === 1`) give a
-     heading. A fog-gap trail (Δturn > 1) averages velocity over watched-out turns — rung
-     10 led along that average; rung 11 refuses and chases the last tile (rung 9, intact).
-   - **Timed class-capped lead:** `k = min(max(1, age), CLASSES[killer.cls].mov)` steps
-     along the heading (age = turns unseen). Mov-5 lancer leads ≤5, mov-2 cart ≤2; age
-     0–1 is exactly rung 10's one-step parity. Off-map leads fall back to the last tile.
-   - **Measured (rung 10 → rung 11, CPU-vs-CPU, baseline probed at HEAD BEFORE the code):**
-     ford 8→8 (bound 8, AT it — re-measured pre-merge), shrine 9→9, all-mission 30→30,
-     wide 96→96, stalls 0 everywhere — identical batches; the parity IS the measurement.
-     Probe: 273 trail decisions, 12 rung-10-style leads, 5 stale dropped to last tile,
-     **0 fresh age≥2 leads** (the timed extension is structurally rare — pinned, latent),
-     7 age-1 parity leads kept.
-   - **Proof:** hexwardenscheck **160/160** (6 new rung-11 pins: stale refusal A/B'd
-     against rung 10's two-step pin, timed lead, class cap, ceiling, k>1 off-map clamp,
-     age-1 parity; all 8 rung-10 pins survived unchanged by construction). GAUNTLET **5/5**
-     (gate-off, k-frozen-at-1, clamp-off, map-clamp-off, age-from-prev — each killed on its
-     named pin). Gates green; browser drive on 5181: attract, real keys, ford seed-1000 win
-     turn 13, restart reset, zero page errors.
-   - **README:** rung-11 section + Checks at 160 + gauntlet record + honest gaps (rung-12
-     candidate: velocity history — several sightings, recency-weighted; two samples cannot
-     see a bend after the final sighting).
-2. **Chain mechanics:** #6167 stays OPEN (no `Closes`); trail = resume → checkpoints →
-   ship comment `748a3fa` + prod-verify (lazy chunk `Hexwardens-BO01m1IH.js` contains the
-   law's minified form — grep content, never hashes). **QA addendum posted on #6421**
-   (first comment there): rung-11 law + pins recorded as the contract the polish backlog
-   re-measures against, incl. the ford-floor bound and the 0-fire timed extension.
+1. **Red main: carry-over, already clear at session start.** The parallel lane landed the
+   identical fix (#6466 `b76b69d`; nightly 48923415247 GREEN) — my duplicate PR #6471
+   closed as such. Its worktree `retrogames-forge-redmain` + local/remote branch are
+   deleted. No merge-freeze wait for any game work this session.
+2. **TIDAL RUSH rung 12 — gates judge at passage, not at the rim — LIVE (#6168, chain OPEN).**
+   PR #6481 merged `3a8b00e` (rebased onto `7c3690a`; main moved twice mid-session).
+   The rim law judged a gate the tick the hull FIRST TOUCHED the 9 m judgement circle — up
+   to ~0.56 s / ~9 m upstream of the buoy — reading `side` at the rim. Two symptoms, one
+   law (probe12b, 5 bay seeds, bang-bang aim): seed 7 gate 3 (YELLOW) contact side −0.05 →
+   MISS, then the hull corrected and passed the buoy at d=0.3 with side +0.3 (clean) —
+   WR64 judges at physical passage; and gate 0 pre-judged at tick 0 on the grid (Kai
+   spawns 4 m behind it, inside the radius): free +100/boost every race (`c0:d4.9/j1`).
+   - **Law:** inside the circle the gate stays armed until `along >= 0` — the buoy's abeam
+     line (`along = tangent·(craft−buoy)`, the skip rule's own expression) — then
+     `judgeGate` reads side at that tick. No new state (armed is derivable from position);
+     side/skip/in-order laws and `gatesOpen` untouched; zero rng — lockstep never moves.
+   - **Measured after:** `c0:j0` at spawn on every seed; zero FLIP cases; every remaining
+     probe miss is a genuinely wrong-side ride. Miss counts ROSE vs the rim law — that is
+     the mirror pin's point (clean-at-contact/wrong-at-passage free passes are gone), not
+     a regression; audited wrong-side-by-wrong-side before merging.
+   - **Proof:** tidalcheck 413/413 (5 new §3 pins: FLIP + mirror passage pairs — armed
+     upstream, correction counts at passage, drift misses at passage); mutant `judgerim`
+     (rim law returns) proven red — exactly the 5 pins, 408/413. contractcheck 15/15,
+     tidaldrive GREEN, lint trio 0 errors, build clean. The 6b trick `fly()` now launches
+     gate-inert — (0,−20) heading −x, 26 m from every buoy, progress at gate 0's arc: a
+     trick air crossing a real abeam line rightly pays the gate.
+   - **README:** rung-12 section + engine note ("judged at the buoy's abeam — physical
+     passage, never at the circle's rim") + the gaps line updated.
+3. **Chain mechanics:** #6168 stays OPEN (no `Closes`); checkpoint `e31060e` → ship
+   comment with the live URL + prod-verify. Prod verified BY CONTENT: the deploy stack had
+   moved past my commit within minutes (6bde4c3 on top) and Vercel's build hashes differ
+   from local — the live chunk's source map (`TidalRush-TbABMmHF.js.map`, 200) carries the
+   new law verbatim: `abeam of the buoy` + `along >= 0) judgeGate`.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
 1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open
    `feedback` items are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **#6167 (HEXWARDENS) stays OPEN** — rung 12's measured target: the README's honest gap
-   (velocity history: a direction change after the final sighting still leads the hunt
-   wrong). Also reconsider whether the timed extension (0 fires in 300 wide games) earns
-   its keep or stays latent-by-design. Playtest/probe first; the ford floor sits ON its
-   bound (8/40) so any sim behaviour change re-measures before merge (#6421's lesson).
-3. **#6168 (TIDAL RUSH) stays OPEN** — rung 12 needs a fresh measured target (the wall
-   probe pattern in `/tmp/forge/tidal-wall.mjs` is reusable: pure Node, no browser).
+2. **#6168 (TIDAL RUSH) stays OPEN** — rung 13 needs a fresh measured target. Candidate
+   from this session's probes: the **lap-rollover artifact** (27/30 gate events per run —
+   gates near the lap line mis-event; pre-existing, measured, not chased). The probe-aim
+   wrong-side misses are PROBE artifacts, not a game gap — do not "fix" those. The wall
+   probe pattern (`/tmp/forge/tidal-wall.mjs`) and probe12b's aim formula are reusable.
+3. **#6167 (HEXWARDENS) stays OPEN** — rung 11 shipped this session by the parallel lane
+   (#6480 `748a3fa`); its STATE entry owns the rung-12 target (velocity history: a
+   direction change after the final sighting still leads the hunt wrong) and the
+   timed-extension reconsideration. Ford floor sits ON its bound (8/40) — re-measure
+   before merge (#6421's lesson).
 4. **#3941 (GRIND CITY steer) stays OPEN** — flagship steer, another lane's context.
-5. **Prod verification traps** (proven six times): `jalfern.com` 308s to `www.jalfern.com`
-   (curl needs `-L`); games are LAZY chunks — fetch the game's own `<Game>-<hash>.js` and
-   grep content (minified property names survive; e.g. `prev.turn===1`), never a hash.
+5. **Prod verification traps** (proven seven times): `jalfern.com` 308s to
+   `www.jalfern.com` (curl needs `-L`); games are LAZY chunks — fetch the game's own
+   `<Game>-<hash>.js(.map)` and grep CONTENT, never hashes: Vercel's build hashes differ
+   from a local build, and the deploy stack moves within minutes of a merge. The `.map`
+   (sourcesContent) is the cleanest grep target — it carries the source verbatim.
 6. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
    seed-7) — don't chase; only `static` blocks merges.
 7. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
@@ -64,32 +73,33 @@ handoff, committed via its own squash-merged PR (step 9 — forge game merged th
 
 ## Lessons from this session (each cost something)
 
-- **A bare `catch {}` reads a killed gauntlet as 0/N.** The first gauntlet run discarded
-  every check output (`out.stdout` on the empty string) and reported 0/5 SURVIVED while
-  the mutants were all dying. A manual single-mutant run proved the check sensitive; the
-  fix was `catch (err)`. **Verify the harness reports real failures before trusting any
-  count it prints** — a green-looking tool that prints zeros is lying.
-- **Anchors written from memory don't match source.** The first gauntlet draft had three
-  wrong anchors (`cl.mov` vs `CLASSES[f.cls].mov`, a `fresh` variable that never existed).
-  Grep the real file for every find-string and every pin name before running; the script
-  now refuses anchors that don't match exactly once.
-- **Rebase before filing, re-verify after rebasing.** Main moved (bubble-bobble #6479)
-  mid-session; the branch rebased clean, but 160/160 + build were re-run on the rebased
-  tree before the PR — a green gate on a stale base is not a green gate.
-- **The timed extension measured 0 fires in the wide batch.** The law is real and pinned,
-  but behaviourally latent: fresh headings older than two turns are structurally rare
-  (age histogram: 243/24/3/3 at age 0/1/2/3). Say so in the README rather than imply a
-  behaviour change the batches can't show.
-- **Baseline-before-code is the only honest delta** (carried, again): identical batches
-  before/after IS the measurement that the law changes aim, not outcomes.
-- **Mutant runs freeze the worktree** (carried): the gauntlet restores `sim.js` after
-  every mutant and `git status --porcelain` proved the tree clean at exit.
+- **Mutateguard guards `--mutate` too.** `tidalcheck.mjs --mutate=<name>` refuses a dirty
+  tree just like `--mutant` (#2047). Commit the fix FIRST, then mutate; the run restores
+  anchors and `git status` proved the tree clean after.
+- **A trick test must fly gate-inert.** The old spawn-side `fly()` air crossed gate 0's
+  abeam mid-flight and the passage law (rightly) paid +100 — two score-freeze pins broke.
+  Teleport away from the course before the air; (0,−20) heading −x is upstream of every
+  gate, outside every circle, inside both skip margins.
+- **`side = h×d` is constant along straight motion at fixed heading** — a pin that wants
+  a different side must REPOSITION the craft between steps (the `place()` pattern), not
+  steer it.
+- **Miss counts rising after a correctness fix is the fix.** Report the delta as the
+  mirror pin's point, with a genuinely-wrong-side audit, so nobody "fixes" it back.
+- **`progressAt`'s ±24-sample window (±12.7 m) self-corrects a teleport** near the course —
+  but set `progIdx`/`progress` explicitly anyway; determinism over cleverness.
+- **Rebase after main moves, re-verify after rebasing** (carried, again): main moved twice
+  (#6466, #6479) mid-session; the rebase was clean, tidalcheck 413/413 re-ran on the
+  rebased tree before the push — a green gate on a stale base is not a green gate.
+- **Prod deploys stack faster than you verify.** The merge SHA was superseded within
+  minutes (6bde4c3); hash-comparing local vs prod chunks 404s/misses. Grep the live
+  source map's sourcesContent for a string only the new code has.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — game merged).
-- `node scripts/statepark.mjs park c` after the merge, from this worktree.
+- `node scripts/statepark.mjs park a` after the merge, from this worktree.
 - Shift report: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
-- Dev server (:5181) stopped with `scripts/devstop.sh` — the only stop path.
-- Lane worktree is detached at origin/main (forge-merge cleanup; branch deleted) — the
-  next slot-c session starts fresh from the ladder.
+- Dev server (:5173) stopped with `scripts/devstop.sh` — the only stop path.
+- `retrogames-forge-redmain` deleted earlier this session; this lane's worktree
+  (`retrogames-forge-tidal-rung-12`, node_modules symlink first) removed at exit;
+  main checkout left detached at `origin/main`.
