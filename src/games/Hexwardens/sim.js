@@ -1297,8 +1297,10 @@ export function confirmAt(gs, c, r) {
     const me = gs.units.find((x) => x.id === gs.sel.id)
     if (!me || !me.alive) { gs.sel = null; return }
     if (u && u.side === 1) {
-        // strike from here, or from the hex we already moved to
-        const from = me.moved ? [me.c, me.r] : [me.c, me.r]
+        // strike from the hex the unit stands on — moveUnit updates u.c/u.r in
+        // place, so the post-move hex IS the current one (the old moved? ternary
+        // had identical branches and proved nothing)
+        const from = [me.c, me.r]
         const [lo, hi] = CLASSES[me.cls].rng
         const d = hexDist(from[0], from[1], u.c, u.r)
         if (d >= lo && d <= hi) attack(gs, me.id, u.id)

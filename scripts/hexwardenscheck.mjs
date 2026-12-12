@@ -24,6 +24,9 @@
 // · rung 16 (the last stand — the cornered side's grief does not cool: the
 // law, the weight floor, the vivid ghost, the hunt that never stands down,
 // the winner-cools/cornered-burns duality, the trade flip through strikeScore)
+// · input law (step's edge-derived pad, the cursor's clamp + hold-repeat, the
+// confirm law one button deep — select/move/strike/wait, B deselect-then-end,
+// the tap path)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -33,10 +36,10 @@
 import { readFileSync } from 'node:fs'
 import { Report } from './lib/harness.mjs'
 import {
-    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
+    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CURSOR_REPEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
-    damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
+    damageOf, attack, moveUnit, step, confirmAt, tapAt, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
     lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N, burnAtk, BURN_ATK,
@@ -2551,6 +2554,236 @@ const strikeReach = (gs, u, c, rr) => {
     r.check('rung 19: the open side refuses the same trade — the veto stands',
         resKO && resKO.fallback === true && attacksIn(gsKO).length === 0 && at(gsKO, 0).hp === 4,
         `res=${JSON.stringify(resKO)}`)
+}
+
+// ------------------------------------------------------------- input law ---
+// step()'s edge-derived pad, the cursor's clamp + hold-repeat, and the confirm
+// law the keyboard, the pad and the touch path all ride (confirmAt / tapAt):
+// select → move → strike → wait, one button deep; B deselects, then ends.
+// These laws had no committed proof — this group is it. Every distance a scene
+// relies on is re-derived with the sim's own hex laws; a scene that stopped
+// being what it claims SKIPs loudly instead of quietly passing.
+{
+    const noPad = { left: false, right: false, up: false, down: false, a: false, b: false }
+    // one fresh-edge tick: prev cleared, so the pad's press reads as an edge
+    const press = (gs, pad) => { gs.prev = { ...noPad }; step(gs, pad) }
+    const field = (spec, opts) => scene(spec, { phase: 'player', ...opts })
+    // a free hex at exactly dist d from (fc, fr), or null
+    const spotAt = (fc, fr, d) => {
+        for (let c = 0; c < COLS; c++) for (let rr = 0; rr < ROWS; rr++)
+            if (hexDist(fc, fr, c, rr) === d) return { c, r: rr }
+        return null
+    }
+
+    // --- the cursor: edges, clamp, hold-repeat -------------------------------
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 5, r: 5 }])
+        gs.cursor = { c: 5, r: 5 }
+        const t0 = gs.tick
+        press(gs, { left: true }); press(gs, { up: true })
+        press(gs, { right: true }); press(gs, { down: true })
+        r.check('input: the cursor walks one hex per fresh press (both axes)',
+            gs.cursor.c === 5 && gs.cursor.r === 5 && gs.tick === t0 + 4, `tick ${t0}→${gs.tick}`)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 5, r: 5 }])
+        gs.cursor = { c: 0, r: 0 }
+        press(gs, { left: true }); press(gs, { up: true })
+        const tl = gs.cursor.c === 0 && gs.cursor.r === 0
+        gs.cursor = { c: COLS - 1, r: ROWS - 1 }
+        press(gs, { right: true }); press(gs, { down: true })
+        r.check('input: the cursor clamps at all four board edges',
+            tl && gs.cursor.c === COLS - 1 && gs.cursor.r === ROWS - 1)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 5, r: 5 }])
+        gs.cursor = { c: 2, r: 2 }
+        press(gs, { right: true })                            // edge: hold=1, move → 3
+        for (let i = 0; i < 6; i++) step(gs, { right: true }) // hold=2..7 → second move at 7
+        const after7 = gs.cursor.c
+        step(gs, { right: true })                             // hold=8: nothing
+        const after8 = gs.cursor.c
+        step(gs, noPad)                                       // release resets the hold
+        press(gs, { right: true })                            // fresh edge again → 5
+        r.check(`input: holding a direction repeats every ${CURSOR_REPEAT} ticks`,
+            after7 === 4 && after8 === 4 && gs.cursor.c === 5, `c=${after7}/${after8}/${gs.cursor.c}`)
+    }
+
+    // --- A: the confirm edge at the cursor ------------------------------------
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        gs.cursor = { c: 2, r: 2 }
+        press(gs, { a: true })
+        r.check('input: A confirms at the cursor — it selects the unit under it',
+            gs.sel && gs.sel.id === 0 && gs.sel.moved === false &&
+            gs.events.filter((e) => e.type === 'select').length === 1)
+        for (let i = 0; i < 4; i++) step(gs, { a: true })
+        r.check('input: A is an edge — holding it confirms once',
+            gs.events.filter((e) => e.type === 'select').length === 1 && gs.sel.id === 0)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        at(gs, 0).acted = true
+        gs.cursor = { c: 2, r: 2 }
+        press(gs, { a: true })
+        r.check('input: an acted unit selects nothing', gs.sel === null && gs.events.length === 0)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        confirmAt(gs, 9, 9)
+        r.check('input: confirm on an empty field with no selection does nothing',
+            gs.sel === null && gs.events.length === 0)
+    }
+
+    // --- move → wait: the one-button chain -------------------------------------
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        confirmAt(gs, 2, 2)
+        const t = spotAt(2, 2, 1)
+        if (!t) r.skip('input: move/wait chain', 'no hex at dist 1')
+        else {
+            confirmAt(gs, t.c, t.r)
+            const u = at(gs, 0)
+            const mv = gs.events.find((e) => e.type === 'move')
+            r.check('input: confirm walks the selected unit to a reachable hex',
+                u.c === t.c && u.r === t.r && u.moved === true && gs.sel.moved === true &&
+                mv && mv.from[0] === 2 && mv.from[1] === 2 && mv.to[0] === t.c && mv.to[1] === t.r &&
+                gs.cursor.c === t.c && gs.cursor.r === t.r)
+            confirmAt(gs, t.c, t.r)
+            r.check('input: confirm on own hex after a move waits (acted, deselected)',
+                u.acted === true && gs.sel === null)
+        }
+    }
+    {
+        // the shipped quirk: before moving, confirm-on-own-hex is a step-in-place
+        // (moveUnit accepts the start hex), and the wait is the SECOND confirm
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        confirmAt(gs, 2, 2)
+        confirmAt(gs, 2, 2)
+        const u = at(gs, 0)
+        const zero = gs.events.find((e) => e.type === 'move')
+        r.check('input: confirm on own hex before moving steps in place (the shipped quirk)',
+            u.moved === true && u.acted === false &&
+            zero && zero.from[0] === 2 && zero.from[1] === 2 && zero.to[0] === 2 && zero.to[1] === 2)
+        confirmAt(gs, 2, 2)
+        r.check('input: …and the second confirm is the wait', u.acted === true && gs.sel === null)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }, { side: 0, cls: 'lancer', c: 6, r: 6 }])
+        confirmAt(gs, 2, 2)
+        confirmAt(gs, 6, 6)
+        r.check('input: confirm on an idle ally switches the selection',
+            gs.sel && gs.sel.id === 1 && gs.events.filter((e) => e.type === 'select').length === 2)
+        const gs2 = field([{ side: 0, cls: 'warden', c: 2, r: 2 }, { side: 0, cls: 'lancer', c: 6, r: 6 }])
+        confirmAt(gs2, 2, 2)
+        const t = spotAt(2, 2, 1)
+        confirmAt(gs2, t.c, t.r)                    // the warden moves
+        confirmAt(gs2, 6, 6)                       // moved state: deselect, no switch
+        r.check('input: a moved unit confirms on an ally as deselect — no switch',
+            gs2.sel === null && gs2.events.filter((e) => e.type === 'select').length === 1)
+    }
+
+    // --- strike: in range, out of range, the kill ------------------------------
+    // The damage FORMULA is pinned in the combat-math group; these pins prove
+    // the BUTTON routes to it — and they re-derive the expected damage with the
+    // sim's OWN damageOf (a 1v1 field corners BOTH sides — LAST_STAND_N=1 — so
+    // BURN_ATK rides, and a hand-computed constant would pin the wrong world).
+    {
+        const foeAt = spotAt(5, 5, 3)              // the skirmisher's rng is [2,3]
+        if (!foeAt) r.skip('input: strike in range', 'no hex at dist 3')
+        else {
+            const gs = field([
+                { side: 0, cls: 'skirmisher', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: foeAt.c, r: foeAt.r },
+            ])
+            confirmAt(gs, 5, 5)
+            const hp0 = at(gs, 1).hp
+            const want = damageOf(gs, at(gs, 0), at(gs, 1))
+            if (want >= hp0) r.skip('input: strike in range', 'the blade would kill — not the scene this pin claims')
+            else {
+                confirmAt(gs, foeAt.c, foeAt.r)
+                const ev = gs.events.find((e) => e.type === 'attack')
+                // the fighter's rng is [1,1] at dist 3 → no counter, burn or no burn
+                r.check('input: confirm on an enemy in range strikes (damageOf rides the button)',
+                    ev && ev.att === 0 && ev.def === 1 && ev.dmg === want && ev.counter === 0 &&
+                    ev.killed === false && at(gs, 1).hp === hp0 - want &&
+                    gs.sel === null && gs.score === want * 10,
+                    `hp ${hp0}→${at(gs, 1).hp} want=${want} ev=${JSON.stringify(ev)}`)
+            }
+        }
+    }
+    {
+        const foeAt = spotAt(5, 5, 5)              // out of the skirmisher's [2,3]
+        if (!foeAt) r.skip('input: strike out of range', 'no hex at dist 5')
+        else {
+            const gs = field([
+                { side: 0, cls: 'skirmisher', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: foeAt.c, r: foeAt.r },
+            ])
+            confirmAt(gs, 5, 5)
+            confirmAt(gs, foeAt.c, foeAt.r)
+            r.check('input: confirm on an enemy out of range refuses — silently',
+                gs.events.filter((e) => e.type === 'attack').length === 0 &&
+                at(gs, 1).hp === CLASSES.fighter.hp && gs.sel && gs.sel.id === 0)
+            const t = spotAt(5, 5, 1)
+            confirmAt(gs, t.c, t.r)
+            r.check('input: …and the refusal is not sticky — the unit still moves after',
+                at(gs, 0).c === t.c && at(gs, 0).r === t.r && at(gs, 0).moved === true)
+        }
+    }
+    {
+        const adj = spotAt(5, 5, 1)                // a foe one hex out, weakened to the blade
+        if (!adj) r.skip('input: the kill', 'no hex at dist 1')
+        else {
+            const gs = field([
+                { side: 0, cls: 'warden', c: 5, r: 5 },
+                { side: 1, cls: 'fighter', c: adj.c, r: adj.r },
+            ])
+            confirmAt(gs, 5, 5)
+            // weaken the foe to exactly one hp below the sim's own blade, so the
+            // kill is the scene's claim whatever the burn law adds
+            const want = damageOf(gs, at(gs, 0), at(gs, 1))
+            at(gs, 1).hp = Math.max(1, want - 1)
+            confirmAt(gs, adj.c, adj.r)
+            const ev = gs.events.find((e) => e.type === 'attack')
+            r.check('input: the confirm law kills (the score rides: dmg*10 + 150)',
+                ev && ev.killed === true && at(gs, 1).alive === false &&
+                gs.sel === null && gs.score === want * 10 + 150,
+                `want=${want} ev=${JSON.stringify(ev)} score=${gs.score}`)
+        }
+    }
+
+    // --- the tap path + the B chain --------------------------------------------
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        gs.cursor = { c: 9, r: 9 }
+        tapAt(gs, 2, 2)
+        r.check('input: tapAt is the cursor jump + confirm (touch plays the same game)',
+            gs.sel && gs.sel.id === 0 && gs.cursor.c === 2 && gs.cursor.r === 2)
+        const t = spotAt(2, 2, 1)
+        tapAt(gs, t.c, t.r)
+        r.check('input: tapAt on a land hex moves the unit',
+            at(gs, 0).c === t.c && at(gs, 0).r === t.r && gs.sel.moved === true)
+        tapAt(gs, -1, 0)
+        r.check('input: tapAt out of bounds is a no-op',
+            gs.cursor.c === t.c && gs.cursor.r === t.r && at(gs, 0).moved === true)
+        const g2 = field([{ side: 0, cls: 'warden', c: 2, r: 2 }], { phase: 'cpu' })
+        g2.cursor = { c: 7, r: 7 }
+        tapAt(g2, 2, 2)
+        r.check('input: tapAt during the CPU phase is a no-op',
+            g2.sel === null && g2.cursor.c === 7 && g2.cursor.r === 7)
+    }
+    {
+        const gs = field([{ side: 0, cls: 'warden', c: 2, r: 2 }])
+        const turn0 = gs.turn
+        confirmAt(gs, 2, 2)
+        press(gs, { b: true })
+        r.check('input: B with a selection deselects — the turn lives',
+            gs.sel === null && gs.phase === 'player' && gs.turn === turn0)
+        press(gs, { b: true })
+        r.check('input: B again ends the turn (the pad one-button-deep chain)',
+            gs.phase === 'cpu' && gs.events.some((e) => e.type === 'turn' && e.side === 1))
+    }
 }
 
 // --------------------------------- self-play: termination + determinism ------

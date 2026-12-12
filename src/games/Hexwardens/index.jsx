@@ -25,7 +25,7 @@ import {
     ledgerRows, cornered, bleeds, grudgeFade, tolls,
     COLS, ROWS, CLASSES,
 } from './sim.js'
-import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
+import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest, hexCenter } from './art.js'
 
 const SIM_MS = 1000 / 60
 const DEMO_BEAT = 26          // ticks between self-play unit actions in attract
@@ -414,6 +414,16 @@ export default function HexwardensGame() {
                 }),
                 tap: (c, r) => { if (gs && screenRef.current === 'play') tapAt(gs, c, r) },
                 endTurn: () => { if (gs && screenRef.current === 'play') endTurnNow(gs) },
+                // read-only position surface (#6167 audit): the input layer had
+                // no way to be driven or audited with real events — a driver
+                // cannot walk a cursor to a unit it cannot see. DEV-only.
+                units: () => (gs ? gs.units.map((u) => ({
+                    id: u.id, side: u.side, cls: u.cls, hp: u.hp, c: u.c, r: u.r,
+                    alive: u.alive, acted: u.acted, moved: u.moved,
+                })) : []),
+                cursor: () => (gs ? { c: gs.cursor.c, r: gs.cursor.r } : null),
+                sel: () => (gs && gs.sel ? { id: gs.sel.id, moved: gs.sel.moved } : null),
+                hexXY: (c, r) => (gs ? hexCenter(gs, c, r) : null),
                 auto: (maxTurns = 200) => {
                     if (!gs || gs.end) return 'no live run'
                     let n = 0
