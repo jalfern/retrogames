@@ -443,6 +443,12 @@ export const GAMES = [
     {
         path: '/polarity',
         pad: { layout: 'stick', buttons: [{ label: 'X', code: 'KeyX' }], analog: false , supports: ['stick', 'full'], reason: '#4323 sweep — full carries the same verbs through the same channels (#3108 law): d-pad steers where the stick does, ✕/○ ride the declared codes'},
+        // #6623 art pass — the shared shell footer (JALFERN.COM + POLARITY) painted
+        // over the play field's bottom strip: the attract demo ship hid under the
+        // print and the player's flight band (the controls say "Fly the bottom
+        // band") shared it. The game owns its bottom band (Frogger #3436 law,
+        // pacman #6594 / raccoon-heist #6613 precedent), so the entry opts out.
+        footer: 'none',
         builtBy: 'forge',
         added: '2026-10-10',
         component: PolarityGame,
