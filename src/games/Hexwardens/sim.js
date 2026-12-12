@@ -520,7 +520,7 @@ const HEAL_W = 8                 // score weight of grove ground — groves heal
 const GRUDGE_W = 10              // grudge weight of the FIRST remembered death (rung 7's flat — kept)
 const GRUDGE_STEP = 4            // extra weight per further remembered death, up to the cap (rung 8)
 const GRUDGE_CAP = 3             // stack ceiling: max 10+4·2 = +18 — under bodyguard 20 / general 25 / kill 80
-const GRUDGE_FADE = 6            // turns until the memory fully cools; a re-stamp re-ignites it (rung 8)
+export const GRUDGE_FADE = 6     // turns until the memory fully cools; a re-stamp re-ignites it (rung 8 — exported for the ledger's fade readout, rung 15)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -704,6 +704,54 @@ export function grudgeHunt(gs, u) {
         if (!best || w > best.w || (w === best.w && d < best.d)) best = { id: f.id, c: tc, r: tr, w, d }
     }
     return best
+}
+
+// ---------------------------------------------------------- war ledger ------
+// Rung 15 (#6167): the grudge memory is stamped for BOTH sides — in a human
+// game the CPU's grudge is written by the player's kills — but only the CPU
+// brain ever READ it: a human player's own pursuit stays in the human's
+// hands (rung 9's CPU-only law, named in every rung since). The ledger is
+// the reader for the human half: every killer `side` remembers, how deep
+// the grief runs (n), how hot it still burns (w, with the fade age), and
+// where this side last saw the killer (the trail). It ships NO law — the
+// memory is the human's to act on, exactly as the gap asks.
+//
+// Fog honesty is the stamp's law carried through (rung 7): a row never
+// carries the killer's CURRENT tile unless `side` can see it right now —
+// off-sight the ledger knows only what it knew, the trail. (A dead killer
+// is safe to name: units only die in combat, and the only blades that reach
+// the other side belong to this side — a SLAIN row is the human's own kill.)
+// Pure, zero rng, deterministic (total sort by id) — exported:
+// hexwardenscheck pins it directly.
+export function ledgerRows(gs, side) {
+    const rows = []
+    for (const [uid, e] of gs.grudge[side]) {
+        const foe = gs.units.find((u) => u.id === uid)
+        const w = grudgeWeight(gs, side, uid)
+        const trail = gs.lastSeen[side][uid] || null
+        const seen = !!foe && foe.alive && visibleTo(gs, side, foe.c, foe.r)
+        rows.push({
+            id: uid,
+            cls: foe ? foe.cls : '',
+            alive: !!foe && foe.alive,
+            seen,
+            c: seen ? foe.c : -1,      // fog: the current tile rides the row ONLY in sight
+            r: seen ? foe.r : -1,
+            n: e.n, t: e.t,
+            age: Math.max(0, gs.turn - e.t),
+            w,
+            trail: trail ? { c: trail.c, r: trail.r, age: Math.max(0, gs.turn - trail.turn) } : null,
+        })
+    }
+    // Hot rows first (hottest first, id breaks ties), cooled rows after
+    // (freshest memory first). Map order is insertion order; the sort is a
+    // total order, so the reader is deterministic.
+    rows.sort((a, b) => {
+        const ha = a.w > 0 ? 1 : 0, hb = b.w > 0 ? 1 : 0
+        if (ha !== hb) return hb - ha
+        return (ha ? b.w - a.w : b.t - a.t) || a.id - b.id
+    })
+    return rows
 }
 
 // The worst damage `u` would take standing on each landable tile, from the

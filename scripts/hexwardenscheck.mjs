@@ -18,6 +18,9 @@
 // it, prey-in-view not diverted, the trail riding the hash)
 // · rung 13 (the lead is refused — the hunt chases the last-seen tile again;
 // the prev/history lead machinery is retired, the sighting is the bare tile)
+// · rung 15 (the war ledger — the human-side grudge memory made readable:
+// the record row off the real stamp, fog honesty carried through the reader,
+// in-sight/slain/cooled tags, the hot-first sort, the sides never mix)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -33,6 +36,7 @@ import {
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
+    ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -1839,6 +1843,119 @@ const strikeReach = (gs, u, c, rr) => {
     r.check('#6504 event: the wounded fall back without a grudge report',
         !!resEW && resEW.fallback === true &&
         gsEW.events.filter((e) => e.type === 'grudge').length === 0)
+}
+
+// ------------------------------------------ rung 15: the war ledger ----
+{
+    // THE READER — the grudge memory the sim already stamps, made readable
+    // by the human half (rung 9's CPU-only law gap). No law ships: the rows
+    // are the memory, in the order a player reads them. Fog honesty is the
+    // stamp's law carried THROUGH the reader: a row never carries the
+    // killer's current tile unless this side can see it right now.
+
+    // FRESH — no memory, no rows, either side.
+    const fresh = scene([
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+    ])
+    r.check('ledger: a fresh memory carries no rows',
+        ledgerRows(fresh, 0).length === 0 && ledgerRows(fresh, 1).length === 0)
+
+    // RECORD — off the REAL stamp: the brute finishes the hp-1 fighter (the
+    // dying unit's own sight witnesses the killer, rung 7's law); the cart
+    // keeps side 0 alive but cannot see the brute after the kill. The row
+    // reads back: class, depth 1, the weight law verbatim, and the TRAIL —
+    // not the brute's post-move tile (fog: the reader knows only the memory).
+    const rec = scene([
+        { side: 1, cls: 'brute', c: 7, r: 6 },
+        { side: 0, cls: 'fighter', c: 6, r: 6, hp: 1 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+    ])
+    cpuActUnit(rec, at(rec, 0))
+    if (!rec.grudge[0].size) {
+        r.skip('ledger: the record row', 'scene drifted — no stamp')
+    } else {
+        const row = ledgerRows(rec, 0)[0]
+        r.check('ledger: a CPU kill writes the record row — class, depth, weight law, trail not position',
+            row && row.id === 0 && row.cls === 'brute' && row.alive && row.n === 1 &&
+            row.age === 0 && row.w === grudgeWeight(rec, 0, 0) && row.w === 10 &&
+            !row.seen && row.c === -1 && row.r === -1 &&
+            row.trail && row.trail.c === 7 && row.trail.r === 6 && row.trail.age === 0,
+            JSON.stringify(row))
+    }
+
+    // IN SIGHT — the vigil sees the grudged fighter itself: the row carries
+    // the CURRENT tile (sight is this side's own knowledge — honest).
+    const vis = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 8, r: 6 },
+    ])
+    if (hexDist(6, 6, 8, 6) > CLASSES.vigil.sight) {
+        r.skip('ledger: the in-sight row', 'scene drifted — the foe is out of sight')
+    } else {
+        vis.grudge[0].set(1, { n: 1, t: 1 })
+        const row = ledgerRows(vis, 0)[0]
+        r.check('ledger: an in-sight killer rides its current tile',
+            row && row.seen && row.alive && row.c === 8 && row.r === 6 && row.w === 10,
+            JSON.stringify(row))
+    }
+
+    // FOG / SLAIN / COOLED — one hand-built stamp on a far killer, walked
+    // through time: off-sight the row shows the trail and NO position; the
+    // fade window cools it; a dead killer is marked SLAIN, never hunted.
+    const fog = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },
+    ], { turn: 1 })
+    if (hexDist(6, 6, 13, 6) <= CLASSES.vigil.sight) {
+        r.skip('ledger: the fog row', 'scene drifted — the killer is in sight')
+    } else {
+        fog.grudge[0].set(1, { n: 2, t: 1 })
+        fog.lastSeen[0][1] = { c: 12, r: 6, turn: 1 }
+        const hot = ledgerRows(fog, 0)[0]
+        r.check('ledger: an off-sight killer carries the trail, never the tile',
+            hot && !hot.seen && hot.c === -1 && hot.w === 14 &&   // n:2 → 10+4, age 0
+            hot.trail && hot.trail.c === 12 && hot.trail.age === 0,
+            JSON.stringify(hot))
+        fog.turn = 1 + GRUDGE_FADE
+        const cooled = ledgerRows(fog, 0)[0]
+        r.check('ledger: the fade cools the row — weight zero at the window',
+            cooled && cooled.w === 0 && cooled.age === GRUDGE_FADE,
+            JSON.stringify(cooled))
+        at(fog, 1).alive = false
+        const slain = ledgerRows(fog, 0)[0]
+        r.check('ledger: a dead killer is marked, not hunted',
+            slain && !slain.alive && !slain.seen && slain.c === -1,
+            JSON.stringify(slain))
+    }
+
+    // SORT — hot rows first, hottest first; cooled rows after, freshest
+    // memory first. Three far killers, one scene, one read.
+    const sort = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },   // id 1 — hot, w 10
+        { side: 1, cls: 'brute', c: 13, r: 1 },     // id 2 — hot, w 18 (n:3)
+        { side: 1, cls: 'fighter', c: 0, r: 11 },   // id 3 — cooled (age = FADE)
+    ], { turn: 1 + GRUDGE_FADE })
+    const far = [[13, 6], [13, 1], [0, 11]].every(([c, rr]) => hexDist(6, 6, c, rr) > CLASSES.vigil.sight)
+    if (!far) {
+        r.skip('ledger: the sort', 'scene drifted — a killer is in sight')
+    } else {
+        sort.grudge[0].set(1, { n: 1, t: 1 + GRUDGE_FADE })   // hot, w 10
+        sort.grudge[0].set(2, { n: 3, t: 1 + GRUDGE_FADE })   // hot, w 18
+        sort.grudge[0].set(3, { n: 2, t: 1 })                 // cooled, age = FADE
+        const order = ledgerRows(sort, 0).map((row) => row.id).join()
+        r.check('ledger: hot before cooled, hottest first', order === '2,1,3', order)
+    }
+
+    // MIX — the two sides' memories never cross the reader.
+    const mix = scene([
+        { side: 0, cls: 'warden', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+    ])
+    mix.grudge[1].set(0, { n: 1, t: 1 })
+    r.check('ledger: the two sides never mix — side 1\'s memory reads only side 1',
+        ledgerRows(mix, 0).length === 0 && ledgerRows(mix, 1).length === 1)
 }
 
 // --------------------------------- self-play: termination + determinism ------
