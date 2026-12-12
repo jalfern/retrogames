@@ -872,8 +872,127 @@ yield dropped from `grudgeWeight`) fails exactly the three weight-path
 pins — 175/178; restored, 178/178. The reader cannot pass with the floor
 removed.
 
+### Rung 17 — the bleed (the floor's second door)
+
+**The gap rung 16 left.** The corner is the floor's only door, and it
+bites late: a side must be down to its last blade before the grief stops
+cooling. Measured on the wide batch, the cornered side was rare (side 1:
+13.0% of games) and the mid-game ran cool — most of the field never felt
+the floor at all, and the ledger stayed forgetful exactly where the game
+was decided. Rung 14's data said what NOT to do again: a law that bites
+everywhere erases the fade texture. The answer widens the floor with a
+door that reads the dead, not the odds.
+
+**The counterfactuals — five laws measured** (patched-copy sim, wide
+batch seeds 1000–1299 + the ford batch; `scripts/hexwardens-cf.mjs`,
+temporary, deleted after the choice):
+
+| law | wins/300 | ford | early bite (runway ≥ 2) | residual lit/clock |
+|---|---|---|---|---|
+| base (rung 16) | 95 | 7/40 | — | 483/191 |
+| ratio 2× (own ≤ ½ foe) | 95 | 7/40 | 23.0% | 496/179 |
+| ratio 1.5 | 96 | 8/40 | 74.0% (84.2%) | 553/118 |
+| **bleed 2 (shipped)** | **96** | **7/40** | **37.7% (68.1%)** | **556/118** |
+| bleed 3 | 95 | 7/40 | 6.0% | 492/183 |
+
+The ratio laws read the living — they bite on unit COUNT, and ratio 1.5
+bit at first blood in 74% of games: every game one long burn, the fade
+texture rung 14 built, gone. The bleed laws read the graves — margin of
+dead, not odds of the field. Margin 3 never bites early enough (6%);
+margin 2 bites in the middle third of games with runway left. The
+parenthetical is the same law under a looser runway cut; the design-time
+probe and the shipped hunt probe count different moments, so their
+percentages sit a point or two apart — both say the same thing: the
+bleed bites early, the corner bites late, and they are different doors.
+
+**The law — `bleeds(gs, side)`** (sim.js, exported, pinned). A side is
+BLEEDING when it holds the field (living > 0), the enemy still stands
+(living > 0), and its own dead outnumber the enemy's dead by `BLEED_N`
+(= 2, the `BLOOD_N` precedent — two graves is a memory the warden keeps)
+or more. The floor is the union of its doors: `lastStand = cornered ||
+bleeds`, and `cornered()` is extracted as its own export so the two doors
+are nameable apart. Every read site follows unchanged — `grudgeWeight`
+floors at the full stack, `grudgeGhost` stays vivid, grudgeHunt's gate
+and strikeScore's bonus keep the hunts alive. The floor yields the fade
+and nothing else: no new weight, no new term, the cap still under every
+duty term. The duality evolves: **pressure burns — cornered (rung 16) and
+bleeding (rung 17); comfort cools** — the fade runs for every side that
+holds the field and is not bleeding. Pure, no rng.
+
+**The measured field** (seeds 1000–1299, the wide batch;
+`hexwardenshunt.mjs` grew the rung-17 lens — both doors are sampled at
+every turn boundary, and pairs are split by the door their holder stood
+at the last contest moment):
+
+- **The bleed bites early, the corner bites late — and the bleed usually
+  first.** 67.0% of games have a side bleeding with runway ≥ 2 left (the
+  ≥ 1 cut gives the same number: the bleed arrives early or not at
+  all). Where both doors opened (84 of 300 games), the bleed opened
+  first in every one — cornered first: 0. Bleed-only games: 37;
+  corner-only: 63; neither: 36.
+- **The floor is the norm now.** Side 0 was on the floor at some point in
+  81.3% of games, side 1 in 17.0% (cornered-only: 70.7% / 13.0% — the
+  corner barely moved; the bleed is the widening). 12.08 floor
+  side-turns per game (was 9.16 cornered); **84.0% of games end their
+  contest with a side on the floor** (was 76.3% cornered). At the last
+  contest moment: cornered-only 124, bleeding-only 25, both 103.
+- **Pair fates by the holder at the last contest moment.** Floor-lit
+  pairs: 792 — revenge 30.7%, hot at bell 91.8%. Open pairs: 448 —
+  revenge 69.4%, hot at bell 95.8%. The floor holds more grief lit
+  through play; the open field still settles more feuds by the blade.
+- **The residual split, by door.** Of the 674 residual pairs (2.25/game):
+  **floor-lit 537 (79.7%)** — held by a cornered side 477, by a bleeding
+  side 60; clock victims 137 (20.3%). Rung 16 read 483/191; the bleed
+  moved 54 pairs from the clock's column to the floor's.
+- **The honest finding: bite timing barely moves outcomes.** Win counts
+  across all five candidate laws: 95, 95, 96, 96, 95. Missions decide
+  the board, not pressure timing. This rung buys texture — earlier,
+  wider floor-lit grief — not balance, and it says so.
+
+**The ship gate held.** The ford floor re-measured **7/40** under the
+widened floor — the pin comment records it. The wide batch: 96/300 wins,
+0 stalls (was 95 — advisory). By mission: ford 23/100, shrine 37/100,
+ambush 36/100.
+
+**The ledger reads it.** The banner now tells the doors apart: cornered
+keeps `LAST STAND — the grief does not cool` (rung 16's text, when both
+doors hold the corner takes the banner); bleeding-only grows
+`THE BLEED — the grief does not cool`. The row signature carries both
+bits, so the banner rebuilds with the board (index.jsx — presentation
+only; the ledger stays the pure reader it is).
+
+**Pins: hexwardenscheck 178 → 188** — the rung-17 group, ten pins: the
+margin law per side (BLEED_N is 2; one extra grave is a scratch, two is
+a memory; the margin is per side — side 0 down two bleeds, the even side
+does not; the margin survives the enemy's dead — 2-vs-1 is a scratch,
+3-vs-1 bleeds); the guards (no enemy is not a bleed; a wiped side is
+gone, not bleeding); the floor on a bleeding-not-cornered side (full
+stack + vivid ghost + hunt alive — the corner's three read sites, reached
+by the second door); the floor never adds (a fresh stamp reads the same
+bleeding or not); the duality widened (the bleeding side burns while the
+comfortable side's feuds cool); both doors agree (cornered-and-bleeding
+floors once; cornered-only still floors — rung 16 intact); the doors
+pulled apart (`cornered()` is the rung-16 door alone, `lastStand()` is
+their union); the flip through the brain via the bleed (the bleeding
+brute strikes on cooled memory; the even-field brute reverts to base —
+identical stamps, only the graves differ).
+
+**Can-fail proven by mutation, both directions.** The bleed clause
+dropped from `lastStand` (floor = cornered only) fails exactly the four
+bleed-door pins — floor, duality, doors, flip — 184/188; restored,
+188/188. `BLEED_N` 2→1 fails exactly the two margin pins — 186/188;
+restored, 188/188. The reader cannot pass with the second door removed,
+and the pins name the margin they protect.
+
+**Honest gaps.** The bleed is the endgame's norm, not its law: 36 of 300
+games never open either door. The bleeding-only residual holders (60
+pairs) are grief the second door holds but cannot settle — the bell still
+cuts them short; rung 14's clock finding is untouched. And the outcome
+finding stands: five laws, one win apart — the missions decide, and no
+pressure law should be sold as a balance fix.
+
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 178 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 188 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -901,8 +1020,8 @@ removed.
   clock fallback — both yields fade past turn 48; screen duty — a
   freight-screen unit does not yield; haul duty — a cart hauler does not
   yield; ford floor — 40-game wide batch, `wins >= 7`, measured 9/40
-  without the grudge, 8/40 under it, 7/40 under rung 16's last stand —
-  the floor holds at its bound),
+  without the grudge, 8/40 under it, 7/40 under rung 16's last stand,
+  7/40 again under rung 17's bleed — the bound holds),
   **grudge memory** (record stamped at all four death points — player
   kill, counter-kill, CPU kill, CPU counter-kill via a direct
   `cpuStrike` call; fresh maps empty; fog gate — an unseen killer leaves
@@ -944,6 +1063,16 @@ removed.
    maps, the winner cools while the cornered burns; the flip through the
    brain — the cornered brute strikes on cooled memory where the open
    brute reverts to base),
+   **the bleed** (rung 17 — the margin law per side: BLEED_N is 2, one
+   extra grave is a scratch and two is a memory, the margin is per side,
+   the margin survives the enemy's dead; the guards — no enemy is not a
+   bleed, a wiped side is gone not bleeding; the floor reaches the
+   bleeding-not-cornered side — full stack, vivid ghost, live hunt; the
+   floor never adds; the duality widened — the bleeding side burns while
+   the comfortable side's feuds cool; both doors agree — cornered-only
+   still floors; the doors pulled apart — cornered() is the rung-16 door
+   alone and lastStand() is their union; the flip through the brain via
+   the bleed),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -986,7 +1115,10 @@ removed.
   `c: foe ? foe.c : -1`) fails exactly the three fog pins — 155/158;
   restored, 158/158. Rung 16's can-fail: the `lastStand` yield dropped
   from `grudgeWeight` fails exactly the three weight-path pins —
-  175/178; restored, 178/178.
+  175/178; restored, 178/178. Rung 17's can-fail, both directions: the
+  bleed clause dropped from `lastStand` fails exactly the four
+  bleed-door pins — 184/188; `BLEED_N` 2→1 fails exactly the two margin
+  pins — 186/188; restored, 188/188.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
