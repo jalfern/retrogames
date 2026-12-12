@@ -677,29 +677,77 @@ export default function CometDrift() {
                     const shade = bk >= 0.6 && s === -(Math.sign(q.k) || 1) ? 0.16 * Math.min(1, bk) : 0
                     const fr = f > 1700 ? Math.min(0.8, (f - 1700) / 1250) : 0
                     out.push({ kind: 'w', f, xb0, yb0, xb1, yb1, yt0, yt1, sA,
-                        breaks: strataBreaks(i, s), pal, shade, fr, crack: wallCrack(i, s) ? 1 : 0, sd: wallSun(i, s), h: wallHash(i * 4 + (s > 0 ? 1 : 2)) })
+                        breaks: strataBreaks(i, s), pal, shade, fr, crack: wallCrack(i, s) ? 1 : 0, sd: wallSun(i, s), h: wallHash(i * 4 + (s > 0 ? 1 : 2)), seed: wallHash(i * 11 + (s > 0 ? 3 : 9)) })
                     i += step
                 }
             }
             return out
         }
+        // #6483 art pass: the face is SNES-era strata, not a smooth wash. Five
+        // hard tonal bands foot-to-rim — the palette's own five rock roles, with
+        // rockShadow finally painting the foot — an erosion shelf (coal line +
+        // sun-kissed lip) at every boundary so the steps read as rock ledges,
+        // and seeded speckle grain on the face. Quads under 5px of screen height
+        // keep the old smooth gradient: the haze owns them anyway. Renderer-only:
+        // no sim number reads any of it, and the break fractions stay the sim's
+        // own strata law (#1498), so the escape law is untouched.
+        const WALL_BANDS = ['rockShadow', 'rockDark', 'rockMid', 'rockLight', 'rimLit']
         const drawWallQuad = (w) => {
             const P = w.pal
-            const g = ctx.createLinearGradient(w.xb0, w.yb0, w.xb0, w.yt0)
             const br = w.breaks
-            g.addColorStop(0, P.rockDark)
-            g.addColorStop(br[0], P.rockMid)
-            g.addColorStop(br[1], P.rockLight)
-            g.addColorStop(br[2], P.rimLit)
-            g.addColorStop(1, P.rimLit)
-            ctx.beginPath()
-            ctx.moveTo(w.xb0, w.yb0)
-            ctx.lineTo(w.xb1, w.yb1)
-            ctx.lineTo(w.xb1, w.yt1)
-            ctx.lineTo(w.xb0, w.yt0)
-            ctx.closePath()
-            ctx.fillStyle = g
-            ctx.fill()
+            const rimSplit = br[2] + (1 - br[2]) * 0.55
+            const bandT = [0, br[0], br[1], br[2], rimSplit, 1]
+            const ly = (t) => w.yb0 + (w.yt0 - w.yb0) * t
+            const ry = (t) => w.yb1 + (w.yt1 - w.yb1) * t
+            const fullQuad = () => {
+                ctx.beginPath()
+                ctx.moveTo(w.xb0, w.yb0)
+                ctx.lineTo(w.xb1, w.yb1)
+                ctx.lineTo(w.xb1, w.yt1)
+                ctx.lineTo(w.xb0, w.yt0)
+                ctx.closePath()
+            }
+            if (Math.max(Math.abs(w.yb0 - w.yt0), Math.abs(w.yb1 - w.yt1)) < 5) {
+                const g = ctx.createLinearGradient(w.xb0, w.yb0, w.xb0, w.yt0)
+                g.addColorStop(0, P.rockDark)
+                g.addColorStop(br[0], P.rockMid)
+                g.addColorStop(br[1], P.rockLight)
+                g.addColorStop(br[2], P.rimLit)
+                g.addColorStop(1, P.rimLit)
+                fullQuad()
+                ctx.fillStyle = g
+                ctx.fill()
+            } else {
+                for (let b = 0; b < WALL_BANDS.length; b++) {
+                    ctx.beginPath()
+                    ctx.moveTo(w.xb0, ly(bandT[b]))
+                    ctx.lineTo(w.xb1, ry(bandT[b]))
+                    ctx.lineTo(w.xb1, ry(bandT[b + 1]))
+                    ctx.lineTo(w.xb0, ly(bandT[b + 1]))
+                    ctx.closePath()
+                    ctx.fillStyle = P[WALL_BANDS[b]]
+                    ctx.fill()
+                }
+                // erosion shelves: coal at the step, sun on the lip above it
+                const lw = Math.max(1, Math.round(w.sA))
+                for (let b = 1; b < bandT.length - 1; b++) {
+                    const t = bandT[b]
+                    ctx.strokeStyle = 'rgba(24, 12, 8, 0.4)'
+                    ctx.lineWidth = lw
+                    ctx.beginPath(); ctx.moveTo(w.xb0, ly(t)); ctx.lineTo(w.xb1, ry(t)); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(255, 236, 200, 0.16)'
+                    ctx.beginPath(); ctx.moveTo(w.xb0, ly(t) - lw); ctx.lineTo(w.xb1, ry(t) - lw); ctx.stroke()
+                }
+                // seeded speckle grain — four dots per quad, deterministic
+                const gs = Math.min(2, lw)
+                for (let k = 0; k < 4; k++) {
+                    const u = wallHash(w.seed * 61 + k * 17)
+                    const v = wallHash(w.seed * 97 + k * 31 + 5)
+                    ctx.fillStyle = k % 2 ? 'rgba(20, 10, 6, 0.14)' : 'rgba(255, 240, 210, 0.1)'
+                    ctx.fillRect(w.xb0 + (w.xb1 - w.xb0) * u, ly(v) + (ry(v) - ly(v)) * u, gs, gs)
+                }
+            }
+            fullQuad()
             if (w.shade > 0) { ctx.fillStyle = `rgba(28, 14, 8, ${w.shade.toFixed(3)})`; ctx.fill() }
             // #2395 item 2: the dusk sun has a side — faces whose road normal
             // points down-sun soak up a warm wash, up-sun faces sit in cool

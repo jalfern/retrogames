@@ -1207,8 +1207,26 @@ const hudUsesOwnFont = () => {
     check('index.jsx: the POS/positional HUD draws via drawText', /drawText\(ctx,\s*'POS'/.test(src) && /drawText\(ctx,\s*`\$\{P\.place\}/.test(src))
 }
 
+// #6483 art pass — the wall face is hard strata, not a smooth wash. The pins
+// below are source-level on purpose: the look lives in the paint, and a mutant
+// that reverts drawWallQuad to the old 4-stop gradient signs for itself nowhere
+// else (the geometry laws in strataAt/wallRise stay green either way).
+const wallStrataBands = () => {
+    const src = readFileSync(IDXJS, 'utf8')
+    check('#6483: wall faces paint five hard strata bands, rockShadow at the foot (source pin)',
+        /WALL_BANDS = \['rockShadow', 'rockDark', 'rockMid', 'rockLight', 'rimLit'\]/.test(src)
+        && /P\[WALL_BANDS\[b\]\]/.test(src))
+    check('#6483: every strata step carries an erosion shelf — coal line + sun lip (source pin)',
+        /rgba\(24, 12, 8, 0\.4\)/.test(src) && /rgba\(255, 236, 200, 0\.16\)/.test(src))
+    check('#6483: face grain is seeded per quad (wallHash), never per-frame random (source pin)',
+        /wallHash\(w\.seed \* 61/.test(src) && /seed: wallHash\(i \* 11/.test(src))
+    check('#6483: sub-5px quads keep the smooth gradient (haze owns the far band)',
+        /Math\.max\(Math\.abs\(w\.yb0 - w\.yt0\), Math\.abs\(w\.yb1 - w\.yt1\)\) < 5/.test(src))
+}
+
 await fontIntegrity()
 hudUsesOwnFont()
+wallStrataBands()
 
 // #530 item 5 — the sprite height-anchor law and its wiring. spriteFootShift
 // (track.js) turns a prop's terrain elevation, relative to the camera's, into a
