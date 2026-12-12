@@ -22843,7 +22843,7 @@ const WORDS62 = {
         && n209(artMut209, 'uPeerCount: { value: 0 }') === 1
         && n209(artMut209, 'uBase: { value: 0 }') === 1
         && n209(artMut209, 'new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false })') === 1
-        && n209(artMut209, "mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield209'") === 1
+        && n209(artMut209, "mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield215'") === 1
         && n209(artMut209, 'mesh.material.onBeforeCompile = (shader) => {') === 1
         && n209(artMut209, 'shader.uniforms.uPeers = yieldU.uPeers') === 1
         && n209(artMut209, 'shader.uniforms.uPeerBase = yieldU.uPeerBase') === 1
