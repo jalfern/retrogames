@@ -286,7 +286,12 @@ the hash never moves.
   world surface, so half-resolution glyphs read as a few blurred pixels at
   range): rust blotches and rivets on a seeded rng (0x8A0D — the
   plate never shimmers between repaints), a stencilled `C O N T R A C T` header, the tier chip
-  in its beacon colour, the big `done/len`, and a progress bar with a tick per delivery.
+  in its beacon colour, the big `done/len`, a progress bar with a tick per delivery, and a
+  pay line — `EACH DROP <n> · FULL +<n>` under the bar (#6393 gap 4) — fed by `rigPay`/
+  `quotaPay`, pure mirrors of the sim's own deliver/quota arithmetic, so the board can never
+  drift from what the sim pays. `area` threads presentation-only through
+  `buildRig`/`buildBoard`/`paintBoard`/`redraw`; `rebuildRigs` runs on boot, clear and every
+  set-down, so the line is never stale.
   Self-lit (`MeshBasicMaterial`) like the deck lamps — it reads at night and in the storm.
 - **The draw loop obeys the mirror**: each frame reads `contractBoard(v.r)` and repaints only
   when `boardDirty` fires; the panel yaws (yaw only) to face the ship, so the board reads as
@@ -302,7 +307,8 @@ the hash never moves.
 
 **Honest gaps (slice 8):** the tier beacon colours still cap at four (tier 5+ keeps the blue,
 on the beacon and the board chip alike — landed in slice 9, below); the board shows counts,
-not the pay table (what a delivery is worth lives on the HUD).
+not the pay table (what a delivery is worth lives on the HUD — closed by #6393 gap 4:
+the board now wears its pay line, see above).
 
 ## The crown keeps ramping (slice 9)
 

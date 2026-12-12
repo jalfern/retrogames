@@ -392,6 +392,19 @@ export function boardDirty(prev, next) {
     return !prev || prev.tier !== next.tier || prev.done !== next.done || prev.len !== next.len
 }
 
+// The board's rate card (#6393 gap 4) — pure mirrors of the sim's own money,
+// so the paint can never quote a number the sim won't pay. rigPay(tier, area)
+// is the deliver line's arithmetic verbatim (RIG_PAY + the tier ramp + the
+// area step); quotaPay(area) is the filled-contract bonus. skyhookcheck §12
+// pins both against scripted deliver/quota events: if the sim's pay moves and
+// the card doesn't, the check goes red.
+export function rigPay(tier, area) {
+    return RIG_PAY + (tier - 1) * TIER_PAY + (area - 1) * 150
+}
+export function quotaPay(area) {
+    return QUOTA_BONUS + (area - 1) * QUOTA_BONUS_AREA_STEP
+}
+
 // Where the hook is, right now: a rope of length L from the gondola anchor,
 // so the drop shortens as the hook swings out (the load stays ON the rope).
 export function hookPos(g) {
