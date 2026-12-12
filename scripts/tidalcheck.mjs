@@ -141,6 +141,9 @@ if (MUT) {
         cpuhs: { from: 'armRoll < 0.45 ? 2 : armRoll < 0.70 ? 3 : 1', to: 'armRoll < 0.45 ? 2 : 1', note: 'armed 3 vanished — CPU handstands gone' },
         // #3281: bullet 4 — the fully-charged handstand banks nothing.
         handstcharge: { from: 'if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.34)', to: 'if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.0)', note: 'fully-charged handstand banks nothing' },
+        // rung 23: the payment window returns BEYOND the air ceiling — the full
+        // charge is unreachable again (probe26: 0 airs in either protocol).
+        handstep50: { from: 'const HAND_STEP = 0.4', to: 'const HAND_STEP = 0.5', note: 'handstand window 1.664 s > the 1.45 s air ceiling — 3/3 unreachable' },
         // #3281: bullet 5 — the attract pad runs the harness autopilot.
         attractflip: { from: 'pad.brake = true', to: 'pad.brake = false', note: 'attract commits no scripted flip' },
         // #3323: the cross-fade flattens back to a linear table blend — the band
@@ -3019,9 +3022,9 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
             && timeToWater(g, c) === expect(1.5, 2.0), `frontW=${fp.w}`)
 
     // (a2) discHoldCommit — the bank-or-reach decision. Rates hand-copied
-    // (FLIP_RATE 11, HAND_RATE 7, HAND_VERT 1.15, HAND_STEP 0.5, HAND_CAP 3):
+    // (FLIP_RATE 11, HAND_RATE 7, HAND_VERT 1.15, HAND_STEP 0.4, HAND_CAP 3):
     // the mirror must catch constant drift, not just logic drift.
-    const FR = 11.0, HR = 7.0, HV = 1.15, HS = 0.5, HC = 3
+    const FR = 11.0, HR = 7.0, HV = 1.15, HS = 0.4, HC = 3
     const hold = (armed, flipAng, tau, hsPaid = 0, hsT = 0) =>
         discHoldCommit({ trickArmed: armed, flipAng, hsPaid, hsT }, tau)
     ok('rung 8: a flip with the wind affordable holds the commit',
@@ -4002,6 +4005,49 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc22 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 22: the crest-kick bonus is the measured law (hand-copy match — rung-20 floor byte-identical)',
         simSrc22.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) + Math.max(0, c.speed - 13) * 0.4'))
+}
+
+// ---- rung 23 (#6168): the handstand's window fits the air — the full charge is reachable ----
+// probe26 (both protocols × both bays) measured the disease: the committed air a
+// FULL charge costs was HAND_VERT/HAND_RATE + HAND_CAP × HAND_STEP = 0.164 +
+// 3 × 0.5 = 1.664 s — 15% BEYOND the game's own air ceiling (storm anatomy max
+// air 1.45 s, rung 22's census). Zero airs in either protocol could ever pay
+// 3/3: the 0.34 sprint charge #3281 promised for the hardest commit only ever
+// fired on the forced test. discHoldCommit released the rival's brake once the
+// chunk was unreachable, so the CPU correctly banked at most 2/3 — the law, not
+// the arming (#6570), was the wall. The cure is one measured constant: the
+// 0.5 s step puts the window 0.21 s past the ceiling; 0.4 puts it (1.364 s)
+// inside with 5 ticks of margin — the largest 0.1 step that fits
+// ((1.45 − 0.164 − 0.05)/3 = 0.412). The sweep kept every pin: storm launches
+// 147.6 → 144.4 (floor 140 — margin thinned to 4.4, flagged), flip-air
+// 15.4 → 15.7% pin / 17.4 → 17.6% anatomy, down-throws 0%, hero 6/6 + 12/12.
+// The pin runs the 12-seed anatomy storm census: >=1 air flies the full-charge
+// window (baseline 0, cure 2). Arming stays #6570's — this rung makes the LAW
+// honest; the census airs are the ceiling the window rides, not landed tricks.
+{
+    const SEEDS = [7, 8, 12, 42, 99, 1234, 2026, 3141, 5150, 6168, 424242, 0x5eed]
+    const WINDOW = 1.15 / 7.0 + 3 * 0.4 // hand-copy: TO_VERT + CAP × STEP = 1.364 s
+    let fullCharge = 0
+    for (const seed of SEEDS) {
+        const gs = makeGame(seed, 'storm')
+        const airT = gs.crafts.map(() => 0)
+        const prevAir = gs.crafts.map(() => false)
+        let tick = 0
+        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
+            step(gs, autoPad(gs)); tick++
+            gs.crafts.forEach((c, i) => {
+                if (c.airborne && !prevAir[i]) airT[i] = 0
+                else if (!c.airborne && prevAir[i] && airT[i] >= WINDOW) fullCharge++
+                if (c.airborne) airT[i] += 1 / 60
+                prevAir[i] = c.airborne
+            })
+        }
+    }
+    ok('rung 23: the full-charge handstand fits the air — >=1 storm anatomy air flies the 1.364 s window (baseline 0, cure 2)',
+        fullCharge >= 1, `${fullCharge}`)
+    const simSrc23 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 23: the handstand step is the measured law (hand-copy match)',
+        simSrc23.includes('const HAND_STEP = 0.4'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
