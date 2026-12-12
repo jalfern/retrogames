@@ -318,11 +318,16 @@ if (MUT) {
 // (pause freezes mid-shimmer, replays match hash for hash), stay clipped inside the
 // slick, and stay all-dark — a glowing slick would read as road, the very misread
 // this pass fixes.
+// #6671 (ART.md bar 1, one pixel language): the slick is INK, not a vector — the
+// silhouette and its clip are integer row spans of the ellipse, so no hazard carries
+// an anti-aliased edge on the 1:1 pixel frame.
 {
     const idx = fs.readFileSync(new URL('../src/games/SpyHunter/index.jsx', import.meta.url), 'utf8')
     ok(/const drift = Math\.floor\(gs\.tick \/ 9\)/.test(idx), 'the oil sheen shimmers off the WORLD tick, not wall time (#4198)')
-    ok(/ellipse\(o\.x, o\.y, o\.w \/ 2 - 1, 6, 0, 0, Math\.PI \* 2\); ctx\.clip\(\)/.test(idx), 'the sheen is clipped inside the slick — no oil outside the puddle (#4198)')
+    ok(!/ctx\.ellipse\(/.test(idx), 'no vector ellipse anywhere in the play draw — the slick is pixel row spans (#6671)')
     const oilBlock = idx.slice(idx.indexOf('for (const o of gs.oils)'), idx.indexOf('// boats'))
+    ok(/ctx\.fillRect\(cx - span \/ 2, cy \+ dy, span, 1\)/.test(oilBlock), 'the slick body is integer row spans of the ellipse (#6671)')
+    ok(/ctx\.rect\(cx - span \/ 2, cy \+ dy, span, 1\)/.test(oilBlock), 'the sheen clip is integer row spans of the inner ellipse (#6671)')
     const order = ['ctx.save()', 'ctx.clip()', 'Math.max(4, o.w >> 2), 1)', 'ctx.restore()'].map((m) => oilBlock.indexOf(m))
     ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], `oil draw order save<clip<glint<restore, got ${order.join('<')} (#4198)`)
     const sheen = idx.match(/const OIL_SHEEN = \[([^\]]+)\]/)

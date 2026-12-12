@@ -374,19 +374,39 @@ const SpyHunterGame = () => {
             // iridescent sheen patches + a rim glint, shimmering on WORLD ticks
             // (same law as the pacman hem #4193 — pause freezes mid-shimmer).
             for (const o of gs.oils) {
+                // pixel-language slick (#6671): the silhouette AND its sheen clip are
+                // integer row spans of the same ellipse — half-widths rounded to whole
+                // pixels, centre snapped — so the one hazard the player must read at a
+                // glance never carries an anti-aliased edge on a 1:1 pixel frame.
+                // sim.js owns the collision law; everything here is ink only.
+                const cx = Math.round(o.x), cy = Math.round(o.y), hw = o.w / 2
                 ctx.fillStyle = '#141410'
-                ctx.beginPath(); ctx.ellipse(o.x, o.y, o.w / 2, 7, 0, 0, Math.PI * 2); ctx.fill()
+                for (let dy = -7; dy < 7; dy++) {
+                    const t = 1 - ((dy + 0.5) / 7) * ((dy + 0.5) / 7)
+                    if (t <= 0) continue
+                    const span = 2 * Math.round(Math.sqrt(t) * hw)
+                    if (span < 2) continue
+                    ctx.fillRect(cx - span / 2, cy + dy, span, 1)
+                }
                 ctx.save()
-                ctx.beginPath(); ctx.ellipse(o.x, o.y, o.w / 2 - 1, 6, 0, 0, Math.PI * 2); ctx.clip()
+                ctx.beginPath()
+                for (let dy = -6; dy < 6; dy++) {
+                    const t = 1 - ((dy + 0.5) / 6) * ((dy + 0.5) / 6)
+                    if (t <= 0) continue
+                    const span = 2 * Math.round(Math.sqrt(t) * (hw - 1))
+                    if (span < 2) continue
+                    ctx.rect(cx - span / 2, cy + dy, span, 1)
+                }
+                ctx.clip()
                 const drift = Math.floor(gs.tick / 9) // slow shimmer, world clock
                 for (let i = 0; i < 7; i++) {
-                    const px = o.x - (o.w >> 1) + 2 + Math.floor(texHash(o.x + i * 31 + drift, o.y + i * 7) * (o.w - 6))
-                    const py = o.y - 5 + Math.floor(texHash(o.x + i * 17, o.y + drift + i * 5) * 11)
+                    const px = cx - (o.w >> 1) + 2 + Math.floor(texHash(o.x + i * 31 + drift, o.y + i * 7) * (o.w - 6))
+                    const py = cy - 5 + Math.floor(texHash(o.x + i * 17, o.y + drift + i * 5) * 11)
                     ctx.fillStyle = OIL_SHEEN[i % OIL_SHEEN.length]
                     ctx.fillRect(px, py, 4 + (i % 3), 2)
                 }
                 ctx.fillStyle = '#4a4a6a' // rim glint along the lit edge, INSIDE the clip
-                ctx.fillRect(o.x - (o.w >> 1) + 3, o.y - 6, Math.max(4, o.w >> 2), 1)
+                ctx.fillRect(cx - (o.w >> 1) + 3, cy - 6, Math.max(4, o.w >> 2), 1)
                 ctx.restore()
             }
             // boats
