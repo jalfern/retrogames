@@ -277,8 +277,27 @@ const SimCityMinGame = () => {
                 return
             }
             if (c.t === T.ROCK) {
+                // ART #3: rock was two flat rects — the one terrain tile with
+                // no grain, so the outcrops read as concrete pads. Same seeded
+                // register as the grass grain (#5585) and scar rubble (#6238):
+                // one base tone, 1-3px granite speckle, a seeded boulder or two
+                // with a lit cap and a shadowed under-edge. No motion.
                 ctx.fillStyle = '#4c4c58'; ctx.fillRect(px, py, TILE, TILE)
-                ctx.fillStyle = '#5f5f6d'; ctx.fillRect(px + 4, py + 4, TILE - 10, TILE - 12)
+                ctx.fillStyle = '#42424c'
+                for (let k = 0; k < 4; k++) ctx.fillRect(px + 1 + (tileRand(x, y, 120 + k) % 24), py + 1 + (tileRand(x, y, 125 + k) % 24), 2, 1 + (tileRand(x, y, 130 + k) % 2))
+                ctx.fillStyle = '#5a5a68'
+                for (let k = 0; k < 3; k++) ctx.fillRect(px + 2 + (tileRand(x, y, 135 + k) % 23), py + 2 + (tileRand(x, y, 140 + k) % 23), 1 + (tileRand(x, y, 145 + k) % 2), 1)
+                const nb = 1 + (tileRand(x, y, 150) % 2)
+                for (let k = 0; k < nb; k++) {
+                    const bx = px + 3 + (tileRand(x, y, 151 + k) % 15)
+                    const by = py + 4 + (tileRand(x, y, 154 + k) % 14)
+                    const bw = 7 + (tileRand(x, y, 157 + k) % 5)
+                    const bh = 5 + (tileRand(x, y, 160 + k) % 4)
+                    ctx.fillStyle = '#666674'; ctx.fillRect(bx, by, bw, 2)
+                    ctx.fillStyle = '#575765'; ctx.fillRect(bx, by + 2, bw, bh - 2)
+                    ctx.fillStyle = '#3a3a44'; ctx.fillRect(bx, by + bh, bw, 2)
+                    ctx.fillStyle = '#6e6e7c'; ctx.fillRect(bx + 1 + (tileRand(x, y, 163 + k) % (bw - 2)), by + 1, 2, 1)
+                }
                 edge(px, py)
                 return
             }
