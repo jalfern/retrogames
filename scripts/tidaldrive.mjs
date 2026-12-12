@@ -132,6 +132,47 @@ try {
             JSON.stringify(rest))
     }
 
+    // #6581 rider-limb slice, second joint: the elbow chain. The arm is a
+    // two-bone chain now (art.js mkArm), collinear at rest, and the elbow
+    // pays the pitch verbs the shoulder can't — TUCK folds deep with the
+    // bike-tuck, FLIP folds off the rail, HANDSTAND keeps a light reach-bend,
+    // ABSORB adds the landing squeeze. POP keeps the arm straight (#6168's
+    // law: extension, not fold). Every read pins ALL windows the formula
+    // reads (tuck/grab/absorb) — a residual from the previous read would
+    // bend the elbow out of range; bounds are ranges over the one-frame
+    // decay (tuck smoother rate 6, grab lerp kG≈0.21).
+    {
+        await page.evaluate(() => window.__game.reset(7))
+        await wait(4200) // countdown out, hulls grounded and still
+        const limb = await page.evaluate(async () => {
+            const T = window.__tidalTest
+            const raf = () => new Promise((r) => requestAnimationFrame(r))
+            const read = async (o) => {
+                for (let i = 0; i < 3; i++) { T.pose(o); await raf() } // re-set each frame: decay stays ~1 tick
+                return T.joints().arms[0].elbow
+            }
+            const tk = await read({ tuck: 1.3, grab: 'none', pop: 0, absorb: 0 })
+            const fl = await read({ grab: 'flip', tuck: 0, pop: 0, absorb: 0 })
+            const hs = await read({ grab: 'handstand', tuck: 0, pop: 0, absorb: 0 })
+            const pp = await read({ pop: 1, tuck: 0, grab: 'none', absorb: 0 })
+            return { tk, fl, hs, pp }
+        })
+        ok('#6581 tuck folds the elbow deep with the bike-tuck',
+            limb.tk <= -0.55 && limb.tk >= -0.9, `elbow ${limb.tk.toFixed(3)}`)
+        ok('#6581 flip folds the elbow off the rail — deeper than handstand',
+            limb.fl <= -0.2 && limb.fl >= -0.5 && limb.fl < limb.hs,
+            `flip ${limb.fl.toFixed(3)} handstand ${limb.hs.toFixed(3)}`)
+        ok('#6581 handstand keeps a light reach-bend',
+            limb.hs <= -0.1 && limb.hs >= -0.32, `elbow ${limb.hs.toFixed(3)}`)
+        ok('#6581 pop keeps the arm STRAIGHT — extension, not fold (#6168 law)',
+            Math.abs(limb.pp) < 0.005, `elbow ${limb.pp.toFixed(4)}`)
+        await wait(700) // the windows die on their schedule (#3351)
+        const rest = await page.evaluate(() => window.__tidalTest.joints())
+        ok('#6581 rest pose settles back to zero — the chain is not wallpaper',
+            Math.abs(rest.arms[0].elbow) < 0.005 && Math.abs(rest.legs[0].knee) < 0.005,
+            JSON.stringify({ elbow: rest.arms[0].elbow, knee: rest.legs[0].knee }))
+    }
+
     // real key: pause freezes sim, resume unfreezes
     await page.keyboard.press('Slash')
     await wait(250)

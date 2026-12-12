@@ -1234,6 +1234,7 @@ const TidalRushGame = () => {
                 }
                 popPrev[i] = pop
                 absorbPrev[i] = absorb
+                const tk = Math.min(1.3, tuck)
                 if (m.lowerBody) {
                     // knees flex on the slap, tuck lifts the feet mid-air,
                     // pop kicks the legs out straight off the deck. #3357 item 1:
@@ -1249,7 +1250,6 @@ const TidalRushGame = () => {
                     // whole leg. The rise line is untouched (#3357's readability
                     // law); the extension redistributes — total leg motion is
                     // LARGER than the old single hinge, never smaller.
-                    const tk = Math.min(1.3, tuck)
                     m.lowerBody.rotation.x = -0.22 * land - 0.14 * tk + 0.16 * pop - 0.10 * absorb
                     m.lowerBody.position.y = 0.85 + 0.15 * tuck - 0.10 * land + 0.15 * pop - 0.18 * absorb
                     for (const leg of m.legs || []) {
@@ -1297,6 +1297,14 @@ const TidalRushGame = () => {
                         _v3a.applyEuler(_euler.set(0, 0, c.lean))
                         _v3b.copy(_v3a).sub(arm.shoulder)
                         arm.pivot.quaternion.setFromUnitVectors(_down, _v3b.normalize())
+                        // #6581 rider-limb slice (the arm chain): the elbow pays the
+                        // pitch verbs the shoulder can't — FLIP folds deep off the
+                        // rail, HANDSTAND keeps a light reach-bend, TUCK squeezes in
+                        // with the bike-tuck, ABSORB adds the landing's squeeze. Rest
+                        // geometry is collinear (art.js mkArm), so idle stays identical;
+                        // POP keeps the arm straight (extension, not fold — the leg
+                        // law of #6168). Negative = fold, hand toward the chest.
+                        arm.elbow.rotation.x = -(0.62 * tk + 0.38 * w.f + 0.22 * w.h + 0.2 * absorb)
                     }
                 }
             })
@@ -1937,6 +1945,15 @@ const TidalRushGame = () => {
                     const c0 = gs.crafts[0]
                     if (o.pop != null) c0.pop = Math.max(0, Math.min(1, o.pop))
                     if (o.absorb != null) c0.absorb = Math.max(0, Math.min(1, o.absorb))
+                    // #6581: the elbow chain reads tuck + grab weights, so the
+                    // proof must set them by hand too. Write the RENDER-SIDE
+                    // arrays, not c.grab — the sim overwrites c.grab every tick
+                    // (sim.js), but airT/grabW are what pose() consumes here.
+                    if (o.tuck != null) airT[0] = Math.max(0, Math.min(1.3, o.tuck))
+                    if (o.grab != null) {
+                        grabW[0].f = o.grab === 'flip' ? 1 : 0
+                        grabW[0].h = o.grab === 'handstand' ? 1 : 0
+                    }
                 },
                 joints: () => {
                     const m = skiMeshes[0]
@@ -1944,6 +1961,7 @@ const TidalRushGame = () => {
                         hip: m.lowerBody ? m.lowerBody.rotation.x : 0,
                         hipY: m.lowerBody ? m.lowerBody.position.y : 0.85,
                         legs: (m.legs || []).map((l) => ({ knee: l.knee.rotation.x, foot: l.foot.rotation.x })),
+                        arms: (m.arms || []).map((a) => ({ elbow: a.elbow ? a.elbow.rotation.x : 0 })),
                     }
                 },
                 evidence: () => ({ rows: evidence.rows.length, text: evidence.text(net.code, mySeat()) }),

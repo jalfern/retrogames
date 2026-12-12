@@ -578,18 +578,33 @@ export function makeSki(colorHex) {
     lean.add(lowerBody)
     // arms: shoulder-pivot groups that reach the bar grip — the shell turns them
     // per frame so the rider's hands keep tracking the bar through lean.
+    // #6581 rider-limb chain — the arm is a real two-bone chain (shoulder →
+    // elbow → hand), the same law the leg chain (#6168) pays through: the rest
+    // geometry is COLLINEAR (the elbow sits on the shoulder→hand line, 52% down
+    // the upper arm, the leg's convention) so the idle rider is byte-for-byte
+    // the old single stick. The chain adds the room the pitch verbs were
+    // missing: FLIP folds the elbow deep, HOLD stays stretched, the GRAB pays
+    // the fold out (flip-grab pulls the hand to the rail, the handstand reach
+    // keeps a light bend instead of reading as one straight stick).
     const mkArm = (sx) => {
         const pivot = new THREE.Group()
         pivot.position.set(sx, 1.25, -0.02)
-        const len = 0.64
-        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, len, 6), suitMat)
-        sleeve.position.set(0, -len / 2, 0)
+        const upLen = 0.33
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, upLen, 6), suitMat)
+        sleeve.position.set(0, -upLen / 2, 0)
         pivot.add(sleeve)
+        const elbow = new THREE.Group()
+        elbow.position.set(0, -upLen, 0)
+        const foreLen = 0.31
+        const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.075, foreLen, 6), suitMat)
+        fore.position.set(0, -foreLen / 2, 0)
+        elbow.add(fore)
         const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), suitMat)
-        hand.position.set(0, -len, 0)
-        pivot.add(hand)
+        hand.position.set(0, -foreLen, 0)
+        elbow.add(hand)
+        pivot.add(elbow)
         lean.add(pivot)
-        return { pivot, shoulder: new THREE.Vector3(sx, 1.25, -0.02) }
+        return { pivot, elbow, shoulder: new THREE.Vector3(sx, 1.25, -0.02) }
     }
     const arms = [mkArm(-0.26), mkArm(0.26)]
 
