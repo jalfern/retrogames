@@ -1,23 +1,27 @@
-// grindalpha — THE CROSSING KEEPS ONE ALPHA, PROVEN ON THE PAGE (#3941 slices 206→207).
+// grindalpha — THE CROSSING KEEPS ONE ALPHA, PROVEN ON THE PAGE (#3941 slices 206→208).
 //
 // Slice 205 composed the FIELD (every ring's vertices read the whole swell,
 // so crossing rings share one surface). Slice 206 composed the INK (a whole
 // ring's opacity yields when its bands share ANY pixel); slice 207 made the
-// yield PER-VERTEX: each vertex counts the peer bands covering ITS OWN world
-// position (bandCovers: 0.82·rj ≤ d ≤ rj) and yields ratio =
-// (1 − (1−base)^(1/k_v)) / base into a per-vertex color attribute's alpha —
-// the k-film src-over composite 1 − (1−a')^k solved back to the single-film
-// fade base, so the shared pixels land on ONE film's density exactly while
-// the far edge keeps the ring's own fade. grindcheck pins the law in Node
-// (the lone/pair/born/far/nested+hole runtime proofs with an independent
-// point-test re-derivation); this leg proves the YIELD on the page: the same
+// yield PER-VERTEX; slice 208 moved the carrier into the FRAGMENT SHADER, so
+// the yield is PER-PIXEL: the shader counts the peer bands covering EACH
+// PIXEL'S OWN world position (the point test 0.82·rj ≤ d ≤ rj, fed by
+// per-ring uniforms) and yields ratio = (1 − (1−base)^(1/k)) / base into
+// diffuseColor.a — the k-film src-over composite 1 − (1−a')^k solved back to
+// the single-film fade base, so the shared pixels land on ONE film's density
+// exactly while the far edge keeps the ring's own fade. The probes sample the
+// SAME law at the SAME lattice points 207's attribute carried, so this page's
+// numbers do not move while the rendered pixels answer the law per-pixel.
+// grindcheck pins the law in Node (the lone/pair/born/far/nested+hole runtime
+// proofs with an independent point-test re-derivation); this leg proves the
+// YIELD on the page: the same
 // slow basin drive as grindfilm throws rings ~0.85 m apart (the 0.35 s
 // cooldown at 2.4 m/s), and an in-page poll catches the FIRST moment the
 // JOINT condition is live — rings >= 2, cross > 0.005 m (slice 205's film
-// leg: the field composes) AND thin < 0.999 (crossAlpha(): the min per-vertex
-// yield ratio over the live field is below 1 — some vertex yields because a
+// leg: the field composes) AND thin < 0.999 (crossAlpha(): the min yield
+// ratio over the sampled lattice is below 1 — some point yields because a
 // peer's band covers it) AND share < 0.999 (thinShare(): the share of yielding
-// vertices stays below 1 — the MIXED ANNULUS: the far edge still answers
+// points stays below 1 — the MIXED ANNULUS: the far edge still answers
 // ratio EXACTLY 1, slice 205's law per-pixel). The legs are read from ONE
 // field in ONE frame, and at the joint moment the geometric crossing (bands
 // sharing pixels) and the visible braid coincide. A poll that watched only
@@ -71,7 +75,7 @@ await page.evaluate(() => window.__grindTest.teleport({ x: -35, z: -14, y: -2.8,
 // the JOINT condition (rings >= 2 && cross > 0.005 && thin < 0.999 &&
 // share < 0.999) — filmProbe and alphaProbe read the same live field in the
 // same frame, so the legs cannot disagree about the water. thin signs that
-// SOME vertex yields (slice 207: the min per-vertex ratio < 1); share signs
+// SOME point yields (slice 208: the min lattice ratio < 1); share signs
 // the MIXED ANNULUS — the yield stays inside the shared band while the far
 // edge keeps the ring's own fade (share < 1). The +0.5 s nudge is the leg's
 // safety, not the law's — the natural second splash lands there on its own.
@@ -98,11 +102,11 @@ r.info('the joint moment, caught in-page', joint.timeout ? `TIMEOUT — no cross
 await page.screenshot({ path: `${process.env.OUT_DIR || '.'}/alpha-braid.png` })
 r.check('the slow crossing throws TWO living rings — the board\'s own splashes (grounded, over the gate\'s floor of 2, standing water), the 0.35 s cooldown spacing them ~0.85 m apart; no injected event',
     !joint.timeout && joint.rings >= 2, joint.timeout ? 'timeout' : `rings ${joint.rings}`)
-r.check('THE CROSSING KEEPS ONE ALPHA — the per-vertex yield is live on the page: crossAlpha() (the min per-vertex yield ratio over the live field — the color attribute\'s alpha, effective vertex alpha = fade × ratio) reads < 0.999 at the joint moment — some vertex\'s world position sits inside a peer\'s band (0.82·rj ≤ d ≤ rj), so it paints thinner and the k-film src-over sum lands on the fade base; slice 205\'s unyielded films would read exactly 1 here',
+r.check('THE CROSSING KEEPS ONE ALPHA — the per-PIXEL yield is live on the page: crossAlpha() (the min yield ratio the law answers on the sampled lattice — the same points 207\'s color attribute carried; the carrier is now per-ring uniforms + the fragment shader, effective pixel alpha = fade × ratio) reads < 0.999 at the joint moment — some pixel\'s world position sits inside a peer\'s band (0.82·rj ≤ d ≤ rj), so it paints thinner and the k-film src-over sum lands on the fade base; slice 205\'s unyielded films would read exactly 1 here',
     !joint.timeout && joint.thin < 0.999, `thin ${joint.thin}`)
-r.check('THE MIXED ANNULUS — the thinning stays inside the band: thinShare() (the share of the live field\'s vertices answering ratio < 0.999) is strictly between 0 and 1 at the joint moment — the shared band yields while the FAR edge still answers ratio EXACTLY 1 (slice 205\'s law per-pixel); a ring every vertex of which a peer covered would double-thin the far edge, and share > 0 follows from thin < 0.999 (the thin vertex is itself counted)',
+r.check('THE MIXED ANNULUS — the thinning stays inside the band: thinShare() (the share of the sampled lattice answering ratio < 0.999) is strictly between 0 and 1 at the joint moment — the shared band yields while the FAR edge still answers ratio EXACTLY 1 (slice 205\'s law per-pixel); a ring every point of which a peer covered would double-thin the far edge, and share > 0 follows from thin < 0.999 (the thin point is itself counted)',
     !joint.timeout && joint.share > 0 && joint.share < 0.999, `share ${joint.share}`)
-r.check('the legs fire at the SAME instant — the field composes (cross > 0.005 m, slice 205) exactly where the ink yields (thin < 0.999, slices 206→207): at ~0.85 m spacing the bands overlap over a wide arc mid-crossing, and the vertices on that arc read the other ring\'s crest in the same frame the yield is live (the probes read one field, one frame)',
+r.check('the legs fire at the SAME instant — the field composes (cross > 0.005 m, slice 205) exactly where the ink yields (thin < 0.999, slices 206→208): at ~0.85 m spacing the bands overlap over a wide arc mid-crossing, and the vertices on that arc read the other ring\'s crest in the same frame the yield is live (the probes read one field, one frame)',
     !joint.timeout && joint.cross > 0.005, `cross ${joint.cross} m`)
 
 // ── 2) THE REST — grindswell's own exit: a FAST pass (speed 10) through the

@@ -13318,3 +13318,119 @@ restated by 203–207): at 1280×720 the ring is a few pixels wide — the
 proof is the law, the runtime geometry and the page's probe, not a
 luminance A/B. The fog law is untouched: the ring keeps `fog: false`,
 the basin surface keeps the park's fog.
+
+## Slice 208 — THE YIELD READS THE PIXEL (#3941)
+
+Slice 207 left its own gap honest: "The yield is per-VERTEX, not
+per-pixel: the annulus lattice is 33 angles × 4 radial rows (132
+vertices), so the band's thinning is resolved at the vertex granularity
+and pixels between vertices interpolate it — a crossing region too
+small to hold a lattice vertex is invisible to the yield (a sharper
+lattice or a shader-side law is a later slice's work…)." This is that
+slice — the shader-side law. Two rings crossing: 207 thinned the
+lattice and let the GPU interpolate; the pixels BETWEEN lattice points
+were nobody's answer. Now every pixel answers the law itself.
+
+**The change (`art.js`, the carrier moves into the fragment shader).**
+The ring's material loses `vertexColors: true` and the color attribute
+— superseded out, the way 207 sent the ring-level `bandCross`/
+`alphaYield` out — and gains `customProgramCacheKey` +
+`onBeforeCompile`. The vertex side injects one varying:
+`vPixelWorld = (modelMatrix · position).xyz` — it rides the curved film
+because `curveRing` rewrites `position` every tick. The fragment side
+answers the law after `#include <color_fragment>` (where `diffuseColor`
+is already `vec4(diffuse, opacity)` — slice 202's fade rides `opacity`,
+byte-untouched): for each of the 10 uniform slots, the point test
+`step(0.82·pr.z, d) · step(d, pr.z) · step(float(i), uPeerCount)`
+counts the peers whose annulus band covers THIS pixel's OWN world
+position (k = 1 + covered; unused slots carry rj = −1 — `step(d, −1)`
+can never cover — and the count gate refuses slots past the live
+peers), and the k-film identity `(1 − (1−uBase)^(1/k)) / uBase` —
+`yieldRatio`'s mirror, pinned on both sides — multiplies
+`diffuseColor.a`. k = 1 answers ratio EXACTLY 1: the lone ring and the
+far edge paint the ring's own fade (slice 205's law per-pixel). ONE
+law, two readers: `bandCovers` stays the point test's statement,
+`yieldRatio` the identity's single JS source, and `peerYield(it,
+field)` fills the per-ring uniforms (uPeers: vec3 x/z/rj minus self,
+uPeerCount, uBase — `fadeBase` stays ONE source, the expression still
+appears exactly 2×) at the SAME lattice points 207's attribute carried
+for the probes (`yieldSample`): the page's numbers do not move while
+the rendered pixels answer the law per-pixel. The feed array is as
+long as the pool (RIPPLE_POOL = 10), so no ring can ever overflow it.
+`spawn()` AND the step's curving pass both fill it (born thin, never a
+frame behind). Zero sim bytes, zero puddles bytes; slice 204's shading
+and 205's swell numbers cannot move (the yield writes uniforms and the
+shader's alpha only).
+
+**The proof.** grindcheck's slice-208 block pins the law on the MUTANT
+source: the GLSL point test (the 0.82 matched literal — the geometry's
+inner ratio, `bandCovers` in JS, the shader's step factors), the
+identity and its k = 1 edge, the varying, the uniform feed (uPeers
+minus self, uPeerCount, uBase; the fade expression exactly 2×, the
+advance line exactly 1×), `customProgramCacheKey`, both fill lines,
+the probes, and 207's carrier's exit (`vertexColors` + the color
+attribute: 0 occurrences), plus an untouched-laws pin re-owning slices
+202–205's literals (the wx/wz pair appears exactly 2× — `curveRing`
+and the lattice sampler read the SAME world position) and zero-byte
+pins on puddles.js and sim.js. Slice 203's material pin re-owns the
+literal (`vertexColors` left it; stickglow retargeted to the `fog:
+false` clause). Five runtime legs run the REAL module and re-derive the
+coverage with the check's OWN point test and live `RIPPLE_LIFE_S`
+(never the module's functions, never a hardcoded frame): a LONE ring
+answers ZERO peers (every slot rj = −1 — can never cover), ratio
+EXACTLY 1 at every lattice point, the probes stay pure — and the
+wiring EMITS the law: `onBeforeCompile` on a stub shader produces the
+point test, the identity and the varying, and CONNECTS the item's feed
+to the shader's uniforms (selfcount dies here); a same-age pair walks
+until their bands cover a lattice point of EACH (the poll never
+hardcodes the frame) — each feed answers the ONE peer (center + radius
+at the fill moment), every covered point answers k = 2 by the check's
+point test, the src-over composite lands on the fade base, the far edge
+stays 1 (the MIXED annulus, `thinShare()` strictly between 0 and 1); a
+ring born with its center ON a wide band feeds its peer AT BIRTH (the
+shared pixels are born thin — no first-frame pop) and one step re-fills
+the whole field against the FINAL radii and the moved fade base; a ring
+8 m away is IN the feed (the count signs peers, not coverage) but
+covers nothing — ratio EXACTLY 1 under the crowd; nested+hole: a ring
+born INSIDE a big ring's hole is born clean (share 0 — the point test
+refuses the hole) yet NESTED — one step on, its far arc rides the big
+ring's annulus and yields while its near arc stays in the hole at ratio
+EXACTLY 1 (the hole law is a corollary of the point test, not a special
+case). Mutants `selfcount` (the fill counts the ring itself — every
+lone ring's shader would thin), `glslhole` (the shader's hole halves
+to 0.5·pr.z — pixels inside a peer's hole thin), `glslratio` (1/k
+instead of the normalized identity — the composite misses base),
+`bornflat` (spawn passes [] — first-frame pop) and `staleradii` (the
+step passes [] — the feed keeps the birth radii while the rings grow)
+all die. The page leg is `grindalpha`, amended for 208 (wording only —
+thresholds, legs and numbers unmoved): the joint poll resolves on rings
+≥ 2 ∧ cross > 0.005 ∧ thin < 0.999 ∧ share < 0.999 — caught at +703 ms
+with thin 0.519 and share 0.038: the per-PIXEL yield is live on the
+page (some pixel's world position sits inside a peer's band) AND the
+thinning stays inside the band (3.8% of the sampled lattice yields; the
+far edge keeps painting the ring's own fade). The rest
+act: rings 0, thin 1, share 0 — no phantom film AND no phantom yield
+on a still pond.
+
+**Honest gaps left.** The framebuffer A/B of the per-pixel alpha is
+still unwritten — slice 202's gap (b), restated by 203–208: at
+1280×720 the ring is a few pixels wide, and now the shader is IN the
+loop, so an A/B would have to prove the GPU's own answer — the proof
+remains the law, the emitted GLSL, the runtime wiring and the page's
+probe, not a luminance A/B. Unequal-age pairs still composite BETWEEN
+the two fades: the identity is per-pixel now, but the base is per-ring
+(207's gap, restated — the exact single-film density lands only where
+the pair shares age). The 0.82 is still a matched literal — now in
+THREE places (the geometry's inner ratio, `bandCovers`, the shader's
+step factors); the pins hold both sides, but if the ring geometry's
+inner ratio ever changes, all three must follow. The carrier is
+`onBeforeCompile` + `customProgramCacheKey`: any future per-material
+shader variant on the ring must extend the cache key, or two materials
+would share one program. The uniform feed is crowd-capped by the pool
+itself (RIPPLE_POOL = 10 slots = the whole pool — a ring can never
+overflow its feed, but the pool's size IS the crowd's ceiling). The
+swell kernel is still WIDER than the ink band (the raised cosine spans
+r ± 0.25 m, the band is [0.82r, r]) — the joint moment is where the
+two coincide, and grindalpha polls for exactly that frame. The fog law
+is untouched: the ring keeps `fog: false`, the basin surface keeps the
+park's fog.
