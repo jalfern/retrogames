@@ -342,6 +342,35 @@ export function moonDim(cells, x, z) {
     return Math.min(dim, MOON_DIM_MAX)
 }
 
+// — the storm teases before it arrives (QA polish, #6424) —
+// Presentation-only law, the windAt/moonDim pattern: tickSim never calls this
+// and the hash never moves. Vapor and rain used to read only INSIDE a system;
+// the approach — the amber ring, the growing wall — carried no weather beyond
+// the curtain silhouette. The law the renderer reads: how hard a system's rim
+// leaks weather at the ship's position. Per-cell, and ONLY while the ship is
+// OUTSIDE the rim — inside, windAt owns the air and the tease is 0. Linear
+// falloff from the rim out to TEASE_REACH, MAX across systems, never a sum:
+// one system's edge is the tell, two overlapping ones must not pile up. The
+// vector is the teasing system's own wind in windAt's convention, so a leaning
+// streak leans with the storm that is coming, not toward it. Pure, rng-free.
+export const TEASE_REACH = 100      // m beyond the rim — the tease's reach
+
+export function cellTease(cells, x, z) {
+    let tease = 0, tx = 0, tz = 0
+    for (const c of cells) {
+        const d = Math.hypot(c.x - x, c.z - z)
+        const e = d - c.r
+        if (e < 0 || e >= TEASE_REACH) continue
+        const k = 1 - e / TEASE_REACH
+        if (k > tease) {
+            tease = k
+            tx = Math.sin(c.dir) * c.wind
+            tz = Math.cos(c.dir) * c.wind
+        }
+    }
+    return { tease, x: tx, z: tz }
+}
+
 // — the rig reads its own task (slice 8) —
 // Presentation-only law, the windAt/moonDim pattern: tickSim never calls this
 // and the hash never moves. The contract used to live on the carry HUD only —

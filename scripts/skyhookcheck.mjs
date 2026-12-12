@@ -70,6 +70,16 @@
 //      foam ring, a dark wet collar and an additive spray puff ride the local
 //      sea at the footprint, so the legs read as STANDING in the water, not
 //      plunged through it. Pure render: nothing enters stateOf or the hash;
+//   18. the approach wears weather (QA polish, #6424) — the crown blinks on
+//      its tier's OWN cadence (tierFlare: T1 keeps the shipped 2.0 s / 0.14 s
+//      beat — law — the ramp climbs to a fast sharp strobe, cycling past T8)
+//      and its flash spills a tier-coloured pool on the deck, so an upgrade
+//      reads as rhythm at distance. And a hundred metres out the storm teases:
+//      cellTease leaks the rim's wind at the ship (linear from the rim to
+//      TEASE_REACH, MAX across systems never a sum, zero inside — windAt owns
+//      the air there), the rain leans with it, and a drizzle fringe hugs the
+//      ship-facing rim. Presentation law + pure render: nothing enters
+//      stateOf or the hash;
 //   16. the vapor clears the silhouette (#6350) — the slice-6 tell shipped
 //      invisible: equator-level wisps died under the hull along the chase axis
 //      (geometric, not aesthetic). Source-pinned shape fix: the upper-shoulder
@@ -114,6 +124,10 @@
 //      node scripts/skyhookcheck.mjs --mutate=vaporlift    (the vapor lift dies, the tell hides again → red)
 //      node scripts/skyhookcheck.mjs --mutate=pacing       (covered-wreck preference dies → red)
 //      node scripts/skyhookcheck.mjs --mutate=waterline    (the foam ring dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=flareclamp   (the flare ramp clamps → red)
+//      node scripts/skyhookcheck.mjs --mutate=t1drift      (the T1 cadence drifts → red)
+//      node scripts/skyhookcheck.mjs --mutate=teasedead    (the tease reach dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=teaseinside  (inside the rim leaks → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -226,6 +240,17 @@ if (MUT) {
         pacing: { from: 'if (covered && d < bd) { bd = d; best = w }', to: 'if (d < bd) { bd = d; best = w }', note: 'the covered-wreck preference dies — nearest-first ferrying returns' },
         // the foam ring sticks to the group origin — it stops riding the local water
         waterline: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'leg.foam.position.y = wy + 0.05', to: 'leg.foam.position.y = 0', note: 'the foam ring sticks to the group origin — stops riding the local water' },
+        // the flare ramp clamps again — past T8 every crown strobes at T8's
+        // tempo (the §18 cycle pin goes red).
+        flareclamp: { file: 'src/games/SkyhookSalvage/art.js', from: 'return TIER_FLARE[((tier || 1) - 1) % TIER_FLARE.length]', to: 'return TIER_FLARE[Math.min((tier || 1) - 1, TIER_FLARE.length - 1)]', note: 'the flare ramp clamps — the cadence stops cycling' },
+        // the T1 cadence drifts — the shipped 2.0 s / 0.14 s beat moves (law).
+        t1drift: { file: 'src/games/SkyhookSalvage/art.js', from: '{ period: 2.00, on: 0.14 }, // T1 red — the shipped cadence, law', to: '{ period: 1.90, on: 0.14 }, // T1 red — the shipped cadence, law', note: 'the T1 cadence drifts — the shipped law moves' },
+        // the tease reach dies — no rim ever leaks weather (the §18 rim pin
+        // goes red: e ≥ 0 always continues, tease stays 0 everywhere).
+        teasedead: { from: 'export const TEASE_REACH = 100      // m beyond the rim — the tease\'s reach', to: 'export const TEASE_REACH = 0      // m beyond the rim — the tease\'s reach', note: 'the tease reach dies — the approach carries no weather' },
+        // the rim stops biting — inside the cell the tease leaks too (the
+        // §18 inside pin goes red: windAt owns the air in there).
+        teaseinside: { from: 'const e = d - c.r', to: 'const e = d', note: 'inside the rim leaks — the tease bites where windAt owns the air' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -254,8 +279,9 @@ const {
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY, RIG_URGENT_LOITER,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
     contractBoard, boardDirty, rigDeckY,
+    cellTease, TEASE_REACH,
 } = await import('../src/games/SkyhookSalvage/sim.js')
-const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon } = await import('../src/games/SkyhookSalvage/art.js')
+const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon, TIER_FLARE, tierFlare } = await import('../src/games/SkyhookSalvage/art.js')
 
 const DT = 1 / 60
 const runFor = (g, seconds, padFn) => {
@@ -2090,6 +2116,126 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('leg.collar.position.y = wy') &&
             src.includes('leg.puff.position.y = wy + 0.42'),
             'the loop must set all three at the footprint')
+    }
+}
+
+// — 18. the approach wears weather (QA polish, #6424) — two presentation
+// passes: the crown reads at distance (a per-tier flare cadence + a deck
+// colour spill; the colour law itself untouched) and a hundred metres out the
+// storm teases (cellTease: linear rim leak, MAX across systems, zero inside).
+// Both pure: nothing enters stateOf or the hash. Pinned: the flare law's
+// shape and T1's shipped beat, the spill geometry, the tease law's bite /
+// falloff / max / purity, and the render mirrors — the draw loop blinks on
+// tierFlare, swells the spill, leans and fringes the rain with cellTease.
+{
+    // (a) the flare law — T1 keeps the shipped beat, the ramp is eight
+    // distinct tempos climbing to a fast sharp strobe, and it cycles past T8
+    {
+        const t1 = tierFlare(1)
+        ok('flare: T1 keeps the shipped cadence — law, never moves',
+            t1.period === 2.00 && t1.on === 0.14,
+            `period ${t1.period} on ${t1.on}`)
+        ok('flare: eight distinct tempos, each a blink not a wash',
+            TIER_FLARE.length === 8 && new Set(TIER_FLARE.map((f) => f.period)).size === 8 &&
+            TIER_FLARE.every((f) => f.on > 0 && f.on < f.period),
+            `${TIER_FLARE.length} entries`)
+        let climb = true
+        for (let i = 1; i < TIER_FLARE.length; i++) {
+            if (TIER_FLARE[i].period >= TIER_FLARE[i - 1].period) climb = false
+        }
+        ok('flare: the ramp climbs — each tier blinks faster than the last', climb)
+        ok('flare: the ramp CYCLES past eight, and the empty rig wears T1',
+            tierFlare(9) === tierFlare(1) && tierFlare(10) === tierFlare(2) &&
+            tierFlare(16) === tierFlare(8) && tierFlare(0) === tierFlare(1) &&
+            tierFlare(undefined) === tierFlare(1),
+            'identity through the wrap')
+    }
+    // (b) the spill + the grown core — a flat additive tier-coloured pool
+    // under the derrick foot, and a core big enough to read past ~100 m
+    {
+        const built = buildRig({ derrick: 1.0, tier: 3 }, null)
+        const s = built.beaconSpill
+        ok('spill: buildRig returns a deck spill — flat, additive, tier-coloured',
+            !!s && s.geometry.type === 'CircleGeometry' &&
+            Math.abs(s.rotation.x + Math.PI / 2) < 1e-9 &&
+            s.material.blending === THREE.AdditiveBlending &&
+            s.material.depthWrite === false && s.material.transparent === true &&
+            s.material.color.getHex() === tierBeacon(3),
+            `type ${s && s.geometry.type} hex ${s && s.material.color.getHex().toString(16)}`)
+        ok('spill: the pool sits under the derrick foot, wider than the beacon',
+            s.position.x === -5 && s.position.z === -5 &&
+            Math.abs(s.position.y - (RIG_DECK + 0.07)) < 1e-9 &&
+            s.geometry.parameters.radius > 5 * built.beacon.geometry.parameters.radius,
+            `r ${s.geometry.parameters.radius} vs core ${built.beacon.geometry.parameters.radius}`)
+        ok('flare: the core is grown — 0.55, past the slice-9 0.35',
+            built.beacon.geometry.parameters.radius === 0.55,
+            `r ${built.beacon.geometry.parameters.radius}`)
+    }
+    // (c) the tease law — zero inside, 1 at the rim, linear to TEASE_REACH,
+    // MAX across systems (never a sum), the teasing cell's own wind, pure
+    {
+        const tcell = (x, z, r, dir, wind) => ({ x, z, r, dir, wind, drift: 0, life: 1e6 })
+        ok('tease: fair weather — no systems, no tease',
+            cellTease([], 0, 0).tease === 0)
+        {
+            const inside = cellTease([tcell(0, 0, 100, 0, 8)], 30, 0)   // well inside
+            ok('tease: inside the rim the tease is zero — windAt owns the air',
+                inside.tease === 0 && inside.x === 0 && inside.z === 0,
+                `tease ${inside.tease}`)
+        }
+        {
+            const r = 100
+            const atRim = cellTease([tcell(0, 0, r, Math.PI / 2, 12)], r, 0)           // e = 0
+            const atHalf = cellTease([tcell(0, 0, r, 0, 6)], r + TEASE_REACH / 2, 0)   // e = 50
+            const beyond = cellTease([tcell(0, 0, r, 0, 6)], r + TEASE_REACH + 1, 0)
+            ok('tease: the rim bites at 1 and fades linearly to nothing at the reach',
+                Math.abs(atRim.tease - 1) < 1e-12 &&
+                Math.abs(atHalf.tease - 0.5) < 1e-12 && beyond.tease === 0,
+                `rim ${atRim.tease} half ${atHalf.tease} beyond ${beyond.tease}`)
+        }
+        {
+            // the vector is the teasing system's own wind, windAt's convention
+            const v = cellTease([tcell(0, 0, 100, Math.PI / 2, 12)], 100, 0)
+            ok('tease: the lean is the cell\'s own wind in windAt\'s convention',
+                Math.abs(v.x - Math.sin(Math.PI / 2) * 12) < 1e-12 &&
+                Math.abs(v.z - Math.cos(Math.PI / 2) * 12) < 1e-12,
+                `x ${v.x} z ${v.z}`)
+        }
+        {
+            // two systems: MAX across them, never a sum — and the vector comes
+            // from the STRONGER (closer-rim) system. Ship at (120, 0): the
+            // first cell bites e=20 → k 0.8, wind 12 along +z; the second
+            // e=80 → k 0.2 — a sum would read 1.0 with a blended vector.
+            const near = tcell(0, 0, 100, 0, 12)
+            const far = tcell(300, 0, 100, Math.PI / 2, 3)
+            const v = cellTease([near, far], 120, 0)
+            ok('tease: two systems MAX, never a sum — the stronger rim\'s own wind',
+                Math.abs(v.tease - 0.8) < 1e-12 &&
+                Math.abs(v.x) < 1e-12 && Math.abs(v.z - 12) < 1e-12,
+                `tease ${v.tease} x ${v.x} z ${v.z}`)
+        }
+        {
+            const cells = [tcell(0, 0, 100, 0.7, 9), tcell(60, 40, 90, 2.2, 4)]
+            const snap = JSON.stringify(cells)
+            for (let i = 0; i < 50; i++) cellTease(cells, i * 11 - 200, i * 7 - 100)
+            ok('tease: pure — reads the cells, never writes them',
+                JSON.stringify(cells) === snap)
+        }
+    }
+    // (d) the render mirrors the law — cadence, spill swell, lean, fringe
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('flare: the draw loop blinks the crown on tierFlare and swells the spill',
+            src.includes('const fl = tierFlare(v.r.tier)') &&
+            src.includes('v.beacon.visible = ((t + v.r.x * 0.07) % fl.period) < fl.on') &&
+            src.includes('v.beaconSpill.material.opacity = v.beacon.visible ? 0.3 : 0.08'),
+            'the loop must read the flare law and swell the spill')
+        ok('tease: the rain leans with cellTease and fringes the ship-facing rim',
+            src.includes('teaseNow = cellTease(gs.cells, gs.ship.x, gs.ship.z)') &&
+            src.includes('vx += teaseNow.x * teaseNow.tease * 0.45') &&
+            src.includes('vz += teaseNow.z * teaseNow.tease * 0.45') &&
+            src.includes('if (e >= 0 && e < TEASE_REACH && rainRng() < 0.3 * (1 - e / TEASE_REACH))'),
+            'the renderer must read the tease law every frame')
     }
 }
 

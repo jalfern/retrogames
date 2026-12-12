@@ -495,6 +495,52 @@ load, but marks nothing on the water (the beacon carries the urgency's colour; i
 legibility at 100 m+ is #6424's own next item), and it fires per *haul*: release and
 re-engage and it speaks again — the same fresh-episode law as `outrange`, by design.
 
+## The crown reads at distance — and the storm teases (QA polish, #6424, items 2+3)
+
+Slice 13's gap: the beacon's colour law (slice 9, `TIER_BEACON`) is pinned and right, but
+past ~100 m the crowns are a few pixels and eight hues blur into "a light". Item 2 asked
+for brighter emissive, a per-tier flare cadence, or colour spill on the deck — all three
+legs shipped, presentation only; the colour law never moves. Item 3 asked for a faint
+wind-lean or drizzle fringe a hundred metres out — both shipped, on one law.
+
+- **The flare cadence** (art.js): `TIER_FLARE` + `tierFlare(tier)` — a pure table beside
+  `tierBeacon`, same cycling law (`(tier || 1) % 8`, the empty rig wears T1). T1 keeps the
+  shipped 2.0 s period / 0.14 s on — law, pinned; the ramp climbs to T8's 0.85 s / 0.10 s
+  sharp strobe, so an upgrade reads as *rhythm* at distance even when the hue cannot. The
+  beacon core grows 0.35 → 0.55 so the flash itself reads past ~100 m. The draw loop
+  blinks on `tierFlare(v.r.tier)` per rig; the halo still waits between blinks (#6432).
+- **The deck spill** (art.js): `beaconSpill` — a flat additive `CircleGeometry(4.5, 28)`
+  of the tier colour under the derrick foot (deck slab + 0.07), drawn from `buildRig`'s
+  return. When the crown fires, the flash lands on the deck around it: the tier's light
+  reads at distance as a *pool*, not just a pixel. The draw loop swells it with the blink
+  (opacity 0.08 → 0.3, scale 1 → 1.12). Same additive language as the halos.
+- **The tease law** (sim.js, the `windAt`/`moonDim` pattern): `TEASE_REACH = 100` and
+  `cellTease(cells, x, z)` — how hard a system's rim leaks weather at the ship. Per cell,
+  and ONLY while the ship is OUTSIDE the rim (inside, `windAt` owns the air and the tease
+  is 0): linear falloff from the rim (`e = d − r`) out to `TEASE_REACH`, **MAX across
+  systems, never a sum** — one system's edge is the tell, two overlapping ones must not
+  pile up. The vector is the teasing system's own wind in `windAt`'s convention, so a
+  leaning streak leans *with* the storm that is coming, not toward it. `tickSim` never
+  calls it; the hash never moves.
+- **The lean + fringe** (index.jsx): every drop reset adds `teaseNow × 0.45` to its
+  velocity — a faint lean with the coming system's own wind, scaled by how close the rim
+  is — and outside the rim but inside the reach, the rim leaks a drizzle fringe: drops
+  born at `c.r + 6…30` on the ship-facing side (`atan2(ship − cell) ± 0.25`), gated by
+  `rainRng() < 0.3 × (1 − e/REACH)`. No new particle pool; the existing rain wears it.
+- **The harness**: skyhookcheck §18 — T1's beat, eight distinct climbing tempos, the
+  cycle past T8, the spill's geometry/placement/colour, the grown core, the tease's
+  zero-inside / rim-1 / linear-falloff / max-not-sum / own-wind / purity, and the render
+  mirrors (cadence + spill swell, lean + fringe) source-pinned. **220/220**; the
+  `flareclamp`, `t1drift`, `teasedead` and `teaseinside` mutants each go red on a §18 pin.
+- **DEV proof**: `tier()` now carries `wantFlare` + `spillOpacity`; `tease()` reads
+  `cellTease` at the ship live.
+
+**Honest gaps (items 2+3):** the flare is a blink table, not a glow pass — no bloom or
+emissive-map upgrade (the additive halos + spill carry the "brighter" leg); the lean is
+a velocity nudge on rain streaks only, not a hull buffet (the tease is a *warning*, the
+hull still feels `windAt` inside); and the fringe hugs the rim rather than the whole
+approach cone — a cell 150 m off still reads fair, by the reach's law.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
