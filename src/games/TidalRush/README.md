@@ -1335,6 +1335,109 @@ not from a law — if the sea's chop scale ever changes, the boundary is one
 constant. The AIR chip still reads my seat only (a CPU send over the bow is
 silent by design). Arming (#6570) untouched.
 
+## Rung 28 — hop visibility: the wake carries the cost (#6168)
+
+Rung 26 measured that chatter pays the send tax in the law; rung 27 silenced
+the noise. But the COST half of rung 26's gap was still invisible on the
+water: the bow rooster (slice 6's reward tell, `q > 0.7 && speed > 5`) fires
+on only 82–85% of chatter landings, and what it shows is the REWARD, not the
+price — a bail and a clean chop-kick looked identical behind the hull. This
+rung gives the tax a surface: a **settle knot** rides the stern ribbon,
+pinching the next stitches narrower and dimming their foam by the law's own
+retention. Presentation-only rung: **`sim.js` untouched** (law), tidalcheck
+stays 475/475.
+
+### Measurement first (`npm run hoptellprobe` — probe-tidal-hoptell.mjs)
+
+Four bay×weather cells (A/B × sunny/storm), real sim segments bucketed by
+rung 27's touchdown census:
+
+- **Chatter is frequent**: 0.34–0.70 chatter landings per hull-second
+  (sunny ~0.34–0.35, storm ~0.59–0.70). Any per-hop text or voice would
+  rebuild the spam rung 27 removed — the tell has to be continuous, not
+  event-driven.
+- **Chatter arrives in dense bursts**: gap median **2 ticks**, **80–85%** of
+  gaps ≤2 ticks, 88–95% ≤6. Sends are isolated (gap median 61–127). So the
+  surface must read two ways: a *band* through a burst, a *notch* for one
+  hop.
+- **The tax is small per hop but real**: normalized loss (the law's own
+  retention between `EXIT_MIN`..`EXIT_MAX`, renormalized to 0–1) median
+  **0.14–0.19**, p90 **~0.33**, max **~0.62**. A clean chop-kick keeps ~96%
+  of its way in; a bail keeps ~80%.
+- **The ribbon is the only always-present surface**: measured **100%** of
+  chatter landings have a live ribbon (`speed > 4` at stitch time), where
+  the rooster covers 82–85% and never shows cost at all.
+
+### The change (index.jsx only)
+
+- `settleKnot[c.id]` — per-hull impulse, set exactly where the census
+  classifies a **plain chatter** landing (rung 27's `!send` gate, in the
+  plain branch). The impulse is the law's own retention renormalized:
+  `retention = EXIT_MIN + q·(EXIT_MAX − EXIT_MIN)`,
+  `knot = (1 − retention) / (1 − EXIT_MIN)` — `q = 1` (perfect exit) → 0,
+  bail → 1. Computed through the law's constants, so if the law ever moves
+  the tell follows. Sends never knot — they announce via slam + slap
+  (rung 27). Trick landings keep their own vocabulary.
+- **Spent at the stern stitch** (`speed > 4`, every 2 ticks): the next
+  stitch gets width `× (1 − min(0.6, 3.0·kn))` and foam
+  `× (1 − min(0.92, 4.5·kn))`; the impulse decays **×0.82 per stitch** and
+  retires below 0.02 (~12 stitches from a typical 0.15 ≈ 0.4 s).
+- **Why those constants**: at the measured median kn ≈ 0.15 that is −45%
+  width / −68% foam. The ribbon's natural foam modulation spans 0.45–1.55
+  (pooled troughs to stretched crests) and varies over the swell's ~2–4 s
+  wavelength, so a localized −68% dip on a few stitches reads as an anomaly,
+  not weather. The first pass (−30% / −45%, ×0.7 decay) was screenshot-
+  tested and was too shy: the ribbon's far end is already perspective-narrow
+  and the neck vanished into it. The caps keep a worst-case bail (kn = 1)
+  at 40% width / 8% foam for ~0.4 s — the sea visibly eats it, then the
+  ribbon heals — never a permanent erase that would read as a rendering bug.
+- **Bursts and notches fall out of the decay**: a burst (80–85% of gaps
+  ≤2 ticks) re-knots before the previous impulse retires, so the whole
+  recent band stays pinched — a dim band trailing the hull reads "the sea
+  eats you here"; an isolated hop reads as one notch healing downstream.
+- **No sound, no text.** Rung 27 silenced chatter deliberately; the pop
+  line is score vocabulary. The knot is geometry + alpha on the hull's OWN
+  trail: it withholds light from stitches the hull is laying now and adds
+  nothing to the sea elsewhere (additive-wake law #3337 — wake adds light,
+  never stains; the knot stains nothing already there).
+- **Census counter** `hopViz.taxTells` increments at the exact place the
+  knot is set — same gate, same impulse — so the proof cannot drift from
+  the presentation it claims to prove. Both reset paths zero `settleKnot`
+  and `taxTells`.
+
+### Proof
+
+- tidalcheck **475/475** (sim untouched); eslint + the three scoped lints +
+  build green.
+- `tidaldrive` census leg extended: `taxTells > 0 && taxTells <= hopLandings`
+  — structural bounds, never seed-derived. A knot fires only where the
+  census says chatter, so it can never exceed `hopLandings`; an inverted or
+  removed gate knots sends too and breaks `≤`. Seed 11, 120 s of world
+  time: `taxTells = 134 = hopLandings` (every chatter landing is plain in a
+  throttle-only run — the bound is tight but true; an inverted gate would
+  read 96, a removed gate 230).
+- **Proven it can fail**: hand-broke the `!send` gate away (knot every plain
+  landing) → `taxTells` swelled to 230 > 134 → the leg went red. Gate
+  restored → green again.
+- **Screenshot-tested** with the contract loop lock (`__game.step({}, 0)`
+  freezes the sim while the loop keeps drawing — zero capture drift): a
+  frame frozen 2 ticks after a hero landing shows the pinched, dimmed neck
+  at the stern healing downstream; the control frame (same seed, frozen 40
+  ticks after the same landing, knot retired) shows the full-width bright
+  band from the stern.
+
+Honest gaps: the knot only reads where the ribbon is alive (`speed > 4`) —
+measured 100% of chatter landings, but a hull crawling under 4 lays no
+ribbon and a hop there is silent (by design: the ribbon IS the surface).
+The pinch/dim pair is tuned from this measurement plus one screenshot round,
+not from a law — one pair of constants if the sea's scale changes. The
+burst-band reading is inferred from the measured burst density (80–85% of
+gaps ≤2 ticks re-knotting every stitch) plus the notch still; the band
+screenshot was confounded by hull wander mid-turn, so the still that proves
+the mechanism is the notch. In the throttle-only census run every chatter
+landing is plain, so `taxTells == hopLandings` there and the `≤` bound is
+not exercised against trick chatter. Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
