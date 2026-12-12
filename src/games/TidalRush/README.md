@@ -1438,6 +1438,78 @@ the mechanism is the notch. In the throttle-only census run every chatter
 landing is plain, so `taxTells == hopLandings` there and the `≤` bound is
 not exercised against trick chatter. Arming (#6570) untouched.
 
+## Rung 29 — the splash pays for the fall (#6168)
+
+Rung 27 made the sea announce sends; rung 28 gave chatter its quiet
+receipt. Neither touched the INSIDE of the send class: every touchdown read
+the SAME — 26 flecks, jolt 1 — whether the hull met the water at a soft arc
+or flat out of the sky. The sim already knew better: `c.absorb =
+clamp(-vy/6)` at touchdown (kept for its own voom and the exit law). The
+read just never looked at it.
+
+### Measurement first (`npm run slamreadprobe` — probe-tidal-slamread.mjs)
+
+Sim-level probe (autoPad races, both bays, census seed 11 + twelve anatomy
+seeds): records `c.absorb` at every landing and classifies at the census
+boundary (SEND_TICKS = 6).
+
+- **span** — send absorb p10 0.21–0.31, med ~0.79–0.81, max 1.0 across
+  every seed/bay pair: the read collapsed that whole span into one sheet.
+- **saturation** — 29–38% of sends pin the 6 m/s clamp (absorb == 1): the
+  disease's hard ceiling lives inside the cure's top end.
+- **chatter** — absorb med 0.000, max 0.136: chatter is never a slam by
+  construction; the quiet sheet stays under every plain-send read.
+- **cured mapping** — slam = 0.35 + 0.65·absorb; sheet = round(14 + 16·slam)
+  → 20..30 (med 28); tail = round(5 + 7·slam) → 7..12; jolt =
+  0.55 + 0.5·slam → 0.725..1.05. Median-preserving: the typical send
+  (absorb ~0.8) reads near the old sheet (26 → med 28 — the read brightens
+  a notch; the spread is the point). Envelope from constants: chatter 9 <
+  plain floor 20 ≤ med 28 ≤ ceiling 30 < trick reads (flip jolt 1.15,
+  handstand 1.35 — trick absorbs run ~1 anyway, and trick identity lives in
+  its own sheets + ring, not in the plain scale).
+
+### The change (index.jsx only)
+
+- `CHATTER_SHEET = 9` hoisted out of the chatter branch (now a census
+  field), plus `SLAM_FLOOR = 0.35` / `SLAM_SPAN = 0.65`. sim.js untouched —
+  the cure READS the sim's own capture, it adds no new one.
+- Send branch: main sheet + tail scale with slam; spread/speed/life
+  constants (3.4/5.0, 0.45/6.4, life 0.85) untouched — count + jolt only.
+- Plain jolt: `send ? 0.55 + 0.5 * slam : 0.45` (was `send ? 1 : 0.45`).
+- Trick reads untouched — a flip's sheet carries the flip; scaling it would
+  re-encode trick identity into the impact axis the plain read now owns.
+- Census fields on `hopViz`: `slamCount`, `slamLo/Hi` (min/max emitted
+  main-sheet counts), `slamLoA/HiA` (absorb at those extremes),
+  `chatterSheet`. Both reset paths zero them.
+- Sound untouched — the slap already announces the send (rung 27); the
+  splash's SIZE is now the impact's receipt.
+
+### Proof
+
+- tidalcheck **475/475** (sim untouched); eslint + the three scoped lints +
+  build green.
+- `tidaldrive` census leg extended: `slamCount > 0 && slamHi > slamLo &&
+  slamHiA >= slamLoA && slamLo > chatterSheet` — structural bounds from the
+  constants, never seed-derived. Seed 11, 120 s of world time: 96 sends,
+  `slamLo = 20` (absorb 0.065) … `slamHi = 30` (absorb 1.0) — the read
+  varies, rises with impact, and never reads below the chatter sheet.
+- **Proven it can fail**: hand-broke the scaling back to a constant sheet
+  (the rung-29 disease) → `slamLo == slamHi == 26` → the leg went red while
+  every other leg stayed green. Restored → green again.
+- The plain < trick envelope is structural via the constants — the
+  throttle-only census has no trick landings (autoPad never brakes), so it
+  is documented here rather than asserted live.
+
+Honest gaps: the median read brightens 26 → 28 — the mapping is
+median-preserving only at quantization level (the old constant sat between
+two integer sheets; 28 is the new "typical"). The floor means even the
+softest send reads 20 flecks, never near chatter's 9 — a send is a send;
+the spread is WITHIN the class. Monotonicity is asserted only at the
+extremes (`slamHiA >= slamLoA`): a non-monotone mapping with correct
+extremes would pass the leg — the full-series proof is the probe, not the
+census. The raw absorb series is not shipped (the probe measures it
+sim-side). Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

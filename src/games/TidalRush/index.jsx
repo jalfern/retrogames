@@ -221,7 +221,25 @@ const TidalRushGame = () => {
         let airTicks = gs.crafts.map(() => 0)
         const SEND_TICKS = Math.round(0.1 / DT) // census boundary: 6 ticks = 0.1 s
         const HUD_TICKS = 3                    // the AIR chip's own gate: 3 ticks of real air
-        const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0 }
+        // #6168 rung 29 — SLAM READ: within the send class every touchdown used
+        // to read the SAME sheet while the sim already captured how hard the
+        // hull met the water (c.absorb = clamp(-vy/6) at touchdown, kept for
+        // its own voom). The read now scales: slam = SLAM_FLOOR + SLAM_SPAN *
+        // absorb — median-preserving (a typical send, absorb ~0.8, reads near
+        // the old sheet), tails spread: soft arcs throw fewer flecks and a
+        // softer jolt, sky-dives more. Count + jolt only; spread/speed and
+        // life constants untouched, trick reads untouched (they carry trick
+        // identity, and their absorbs run ~1 anyway). Envelope from constants:
+        // chatter 9 < plain floor 20 ≤ med 28 ≤ ceiling 30 < trick jolt floor
+        // — a plain send can never out-read a trick (README rung 29).
+        const CHATTER_SHEET = 9
+        const SLAM_FLOOR = 0.35
+        const SLAM_SPAN = 0.65
+        const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0,
+            // rung 29: the slam read's own census — every plain-send sheet it
+            // emitted, and the absorb at the lightest/heaviest read it saw.
+            slamCount: 0, slamLo: Infinity, slamHi: -Infinity, slamLoA: -1, slamHiA: -1,
+            chatterSheet: CHATTER_SHEET }
         // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
         // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
         // a typical loss ~0.15 → −55% width / −68% foam; the caps keep a
@@ -807,6 +825,10 @@ const TidalRushGame = () => {
                     const nAir = airTicks[c.id]
                     airTicks[c.id] = 0
                     const send = nAir >= SEND_TICKS
+                    // #6168 rung 29: the impact read — the sim's own absorb at
+                    // touchdown, scaled into the splash's vocabulary. The floor
+                    // keeps the lightest send's sheet above the chatter sheet.
+                    const slam = SLAM_FLOOR + SLAM_SPAN * Math.min(1, Math.max(0, c.absorb))
                     if (send) hopViz.sendLandings += 1
                     else hopViz.hopLandings += 1
                     // landing spray reads BY TRICK (#3280): flat keeps today's
@@ -818,10 +840,19 @@ const TidalRushGame = () => {
                     // #6168 rung 27: the census scales the plain sheet — a chatter
                     // hop throws one small sheet; a send keeps the full slam.
                     if (send) {
-                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 26, 3.4, 5.0, false)
-                        spraySpawn(spray, c.x, c.y + 0.15, c.z, 10, 0.45, 6.4, false, 0.85)
+                        // #6168 rung 29: the sheet READS the impact — count and
+                        // tail scale with slam; spread/speed/life untouched.
+                        const sheet = Math.round(14 + 16 * slam)
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, sheet, 3.4, 5.0, false)
+                        spraySpawn(spray, c.x, c.y + 0.15, c.z, Math.round(5 + 7 * slam), 0.45, 6.4, false, 0.85)
+                        // census: the read must VARY across sends and rise with
+                        // impact — a constant sheet (the rung-29 disease) or an
+                        // inverted mapping turns the leg red.
+                        hopViz.slamCount += 1
+                        if (sheet < hopViz.slamLo) { hopViz.slamLo = sheet; hopViz.slamLoA = c.absorb }
+                        if (sheet > hopViz.slamHi) { hopViz.slamHi = sheet; hopViz.slamHiA = c.absorb }
                     } else {
-                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 9, 1.7, 3.6, false)
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, CHATTER_SHEET, 1.7, 3.6, false)
                     }
                     if (c.lastLand === 'flip') {
                         const sx = Math.cos(c.heading), sz = -Math.sin(c.heading)
@@ -837,8 +868,10 @@ const TidalRushGame = () => {
                         skiJolt[c.id] = 1.35
                         if (playing && c.id === mySeat()) sfx.landInverted()
                     } else {
-                        // #6168 rung 27: chatter lands light — a 0.45 jolt, no slam
-                        skiJolt[c.id] = send ? 1 : 0.45
+                        // #6168 rung 27: chatter lands light — a 0.45 jolt, no slam.
+                        // #6168 rung 29: a send's jolt reads the impact too —
+                        // 0.725..1.05, under the flip (1.15) and handstand (1.35).
+                        skiJolt[c.id] = send ? 0.55 + 0.5 * slam : 0.45
                         // slice 6 — THE EXIT: a clean drive-out lifts a rooster
                         // off the bow — wide sheet plus a narrow plume, scaled
                         // by how straight the hull left the crest. A bail sprays
@@ -1343,6 +1376,7 @@ const TidalRushGame = () => {
             settleKnot = gs.crafts.map(() => 0)
             seatAirLit = false
             hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
+            hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1835,6 +1869,7 @@ const TidalRushGame = () => {
                     settleKnot = gs.crafts.map(() => 0)
                     seatAirLit = false
                     hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
+            hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must

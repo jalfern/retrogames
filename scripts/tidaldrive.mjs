@@ -660,6 +660,16 @@ try {
         ok('settle-knot census fires on plain chatter landings only',
             hop.taxTells > 0 && hop.taxTells <= hop.hopLandings,
             JSON.stringify(hop))
+        // #6168 rung 29 — the slam read's census: within the send class the
+        // splash must VARY and rise with impact (the disease was one constant
+        // sheet while absorb spanned 0.2→1.0), and never read below the quiet
+        // chatter sheet. Structural bounds from the constants, never seed
+        // values: hand-break by reverting the scaling to a constant sheet
+        // turns the first half red (slamHi == slamLo); restore turns it green.
+        ok('slam read varies with impact and never reads below chatter',
+            hop.slamCount > 0 && hop.slamHi > hop.slamLo && hop.slamHiA >= hop.slamLoA
+                && hop.slamLo > hop.chatterSheet,
+            JSON.stringify(hop))
     }
 
     if (process.env.SHOTS) {
