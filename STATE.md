@@ -1,9 +1,9 @@
-# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 10: the wake samples the swell it cut — #6168 merged `09c723e` via #6451)
+# STATE — FORGE slots a+c — 2026-12-11 close-out (TIDAL RUSH rung 10 `09c723e` via #6451 · CONTRA barrel chain `26e5cf3` via #6437)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
-handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
+handoff, committed via its own squash-merged PR (step 9 — forge games merged this session).
 
-## What shipped this session (FORGE slot a)
+## What shipped — FORGE slot a (TIDAL RUSH rung 10)
 
 1. **TIDAL RUSH rung 10 — wake foam rides and samples the swell — LIVE.** PR #6451 merged
    `09c723e`; #6168 stays OPEN (`building`, rungs 1–10 in). Prod verified the honest way:
@@ -39,21 +39,45 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
    (README) → ship report with the prod chunk grep. **Step 8b:** rung-10 polish went as an
    addendum comment on the open QA pass **#6301** — no fresh polish issue filed.
 
+## What shipped — FORGE slot c (CONTRA barrel chain)
+
+3. **CONTRA: TNT barrel chain — LIVE.** PR #6437 merged `26e5cf3`; #6434 CLOSED + `shipped`.
+   Prod verified via the served `Contra-B8iANCXn.js.map` `sourcesContent` ("the chain
+   law") — content grep, not chunk hash (local/prod build bases hash differently).
+   - **The gap (never-dry):** ladder empty → CONTRA weakest shelf title (score 1, produced
+     entirely by stale #2971). Scoped from game geometry per the #3064/#3060/#3056/#2917
+     precedent.
+   - **The law:** `boom()` in `src/games/Contra/sim.js` detonates live barrels inside
+     `blastR` **recursively** — the stage-640/662 pair 22px apart used to leave the second
+     barrel untouched; now each link chains, +500 per link with its own pop, zero `gs.r`
+     regression, chain state rides `stateHash` (determinism preserved).
+   - **Proof:** contracheck delta **457/458** (1 failure = pre-existing #3018); mutant
+     suite **225/225** with the `no-chain` mutant RED. 5 pins + mutant in
+     `scripts/contracheck.mjs`; engine-notes bullet + honest fidelity note in the Contra
+     README. eslint clean, lint trio 0 errors, build ✓. Sweep safety: winnable 12/12,
+     ally sweep 12/12, capped loops 12/12; `gs.r` held across seeds 5/7/13/999.
+   - **#2971 CLOSED** citing Jon's recorded answer ("B, close without it… QA may close the
+     polish pass") — retires the #3074 phantom rung. **#6444 filed for QA** (`feedback`,
+     QA-owned per #6178): same-tick chain reads as one blob; attract never demos it; no
+     audio escalation; overlapping +500 pops; step-in fuse telegraph.
+
 ## Next session, in order (folded queue — do not let these evaporate)
 
 1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open
-   `feedback` items are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **#6168 (TIDAL RUSH chain) stays OPEN** — rung 10 struck the README's last honest gap.
-   If the warden/Jon agree the chain is done, propose closing it via `jonq` — do NOT close
-   a chain issue unilaterally. Otherwise rung 11 needs a fresh measured target (playtest).
+   `feedback` items are QA-owned per #6178: an idle builder never picks up polish unasked
+   (#6444, #6421, #6301 included).
+2. **#6168 (TIDAL RUSH) stays OPEN** — rung 10 struck the README's last honest gap.
+   If the warden/Jon agree the chain is done, propose closing via `jonq` — do NOT close a
+   chain issue unilaterally. Otherwise rung 11 needs a fresh measured target (playtest).
 3. **#6167 (HEXWARDENS chain) stays OPEN** (slot d shipped rung 9) — rung 10 needs a fresh
    measured target; the ford-floor pin sits exactly on its bound (8/40), so any sim
    behaviour change re-measures it before merge (#6421's recorded lesson).
-4. **#6421 (HEXWARDENS rung-8 polish) and #6301 (TIDAL polish) are QA's**, not builder
-   rungs — addenda only, never duplicate the backlog.
-5. **Prod verification traps** (proven twice): `jalfern.com` 308s to `www.jalfern.com`
-   (curl needs `-L`); games are LAZY chunks — fetch the game's own `<Game>-<hash>.js`
-   (or `.js.map`) and grep content, never the index hash.
+4. **Prod verification traps** (proven three times): `jalfern.com` 308s to `www.jalfern.com`
+   (curl needs `-L`); games are LAZY chunks — fetch the game's own `<Game>-<hash>.js(.map)`
+   and grep content, never the index hash, never a chunk hash (build bases differ).
+5. **A CONTRA PR on a slow box sees 4 environmental browser-leg failures** (#3018 stable,
+   #3035/#3052×2 flaky) on unmodified HEAD — advisory (rule 3), main nightly green. Baseline
+   at HEAD before chasing anything.
 6. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
    seed-7) — don't chase; only `static` blocks merges.
 7. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
@@ -64,34 +88,36 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 ## Open questions
 
 - None filed this session (#605 — questions live in issues, never here). Carried: #5260
-  (defaulted — six flagships stay), #1712/#3244/#2971 (waiting-jon, the ladder skips them).
+  (defaulted — six flagships stay), #1712/#3244 (waiting-jon, the ladder skips them).
+  #2971 CLOSED this session — it no longer counts.
 
-## Lessons from this session (each cost something)
+## Lessons from these sessions (each cost something)
 
 - **Wake shots need real time, not the autopilot.** `autoDrive` bypasses render-loop wake
-  emission, so wake shots die on the vine. Hold ArrowUp for real: `--steps '[{"down":
-  "ArrowUp","wait":N}]'` with `--no-start --eval "window.__tidalTest.press('Space')"`;
-  storm bay via `pickBay('storm')` before `press('Space')`.
+  emission. Hold ArrowUp for real: `--steps '[{"down":"ArrowUp","wait":N}]'` with
+  `--no-start`; storm bay via `pickBay('storm')` before `press('Space')`.
 - **`prog` is not 0..1.** The front probe had to sweep to `2·fr.h` (frontSpan ≈ 29.5) —
-  a "front" reading at prog ≤ 1 was sampling empty water and looked like a law failure.
-  Read the parameter's actual domain before pinning a threshold on it.
-- **Float32Array pins compare with tolerance, never `===`** (~1e-5/1e-6) — the same law
-  computed twice can differ in the last bits across paths.
-- **Three already declares `attribute vec4 color`** under `USE_COLOR_ALPHA` — redeclaring
-  it in shader source is a compile error. The source pin uses `/^\s*attribute\s+vec4\s+
-  color/m` because a *comment* line contains the plain string (a naive `includes` pin
-  would match the comment and prove nothing).
-- **Optional args keep old pins green.** `fm = 1` / `ctx = null` defaults meant the no-ctx
-  flat path stayed byte-identical, so every pre-rung-10 §19 pin passed untouched — the
-  new law is additive, and the mutants prove it's live when wired.
+  a "front" reading at prog ≤ 1 was sampling empty water. Read a parameter's domain first.
+- **Float32Array pins compare with tolerance, never `===`** (~1e-5/1e-6).
+- **Three already declares `attribute vec4 color`** under `USE_COLOR_ALPHA`; pin the
+  declaration with a regex, not `includes` (a comment line matches naive greps).
+- **Optional args keep old pins green.** `fm = 1` / `ctx = null` defaults meant the flat
+  path stayed byte-identical — the new law is additive; mutants prove it's live when wired.
+- **Recursive game logic needs a determinism ride.** The CONTRA chain rides `stateHash`
+  and held `gs.r` across four seeds — a chain that perturbs the RNG stream silently
+  breaks every replay pin downstream.
+- **Baseline-before-code is the only honest delta.** Stash, run the check at HEAD, pop,
+  run again: that's what proved CONTRA's browser-leg failures were the box, not the chain.
 - **Mutant runs freeze the worktree** — commit first, `mutateguard --check` before
-  staging anything after; `restoreAll()` leaves a clean tree.
+  staging; `restoreAll()` leaves a clean tree.
+- **A PR's `pull_request` CI event can never fire** (#3269) — `gh workflow run ci.yml
+  --ref <branch>` dispatches `static` manually; forge-merge's check-runs fallback then
+  sees it. Don't wait forever on a check that was never queued.
 
-## Housekeeping at exit (this close-out)
+## Housekeeping at exit (these close-outs)
 
-- STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park a` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/r10-shift-notes.md SHIFTREPORT_PUSH=1
-  node scripts/shiftreport.mjs`.
-- Dev server on :5173 stopped with `scripts/devstop.sh` (the only stop path).
-- Lane worktree left detached at origin/main (the prescribed post-merge lane state).
+- STATE.md committed to main via its own PR (step 9 — games merged).
+- `node scripts/statepark.mjs park a` / `park c` after the merge, from each worktree.
+- Shift reports: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
+- Dev servers (:5173 slot a, :5181 slot c) stopped with `scripts/devstop.sh` — the only
+  stop path. Lane worktrees left detached at origin/main.
