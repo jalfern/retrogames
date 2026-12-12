@@ -823,10 +823,14 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
 
         {/* Terminal output — #3962: the transcript rides the BOTTOM of the pane
             (#3951 item 4): replies sit directly above the prompt instead of a
-            stranded gap in an early game. Long transcripts still scroll. */}
+            stranded gap in an early game. Long transcripts still scroll.
+            #6521: min-h-0 — the pane's auto min-height made it refuse to shrink
+            below its content, so at phone widths the strip under it overflowed
+            the glass and its last line clipped at the rounded corner. With the
+            floor off, the pane takes the leftover and scrolls as documented. */}
         <div ref={outputRef}
              data-testid="zork-transcript"
-             className="flex-1 overflow-y-auto p-4 pb-0 scrollbar-thin"
+             className="flex-1 min-h-0 overflow-y-auto p-4 pb-0 scrollbar-thin"
              style={{ scrollbarColor: `${ph.core} #111` }}>
           <div className={lines.length ? 'flex flex-col justify-end min-h-full' : undefined}>
           {loading && !error && (
@@ -895,7 +899,12 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
         {/* The AI strip. Rendered only when a brain is actually mounted here,
             which until stage 5a meant "never" on this page. */}
         {game && (
-          <div className="relative">
+          // #6521: lift the strip's bottom 12px off the glass edge — the
+          // rounded-corner mask and the vignette's darkest band darken the
+          // last line ("the proven watch lives on ZORK I") into illegibility at
+          // phone widths. The strip owns the bottom band; it must not hug the
+          // edge the glass clips.
+          <div className="relative" style={{ paddingBottom: '12px' }}>
           {/* #5271 art pass: the docked pill is absolutely positioned off the
               wrapper, so it keeps its place — but the strip is in normal flow
               and would run its text under it. Pad the gutter on the strip's
@@ -930,7 +939,9 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             <div style={{
               flexShrink: 0,
               display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-              padding: '5px 12px',
+              // #6521: 10px bottom so the wrapped second line clears the glass's
+              // rounded-corner mask — the strip must never be clipped by the glass edge.
+              padding: '5px 12px 11px',
               background: `rgba(${ph.rgb},0.04)`,
               borderTop: `1px solid rgba(${ph.rgb},0.25)`,
               fontFamily: 'monospace', fontSize: 13, lineHeight: 1.45,
