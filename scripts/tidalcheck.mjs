@@ -42,6 +42,7 @@
 //      node scripts/tidalcheck.mjs --mutate=coastdead   (a finished hull keeps full throttle → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=resetnever  (the last gate's judgement is erased in-tick again → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=sqoff      (the gate-approach ease never fires → red, #6168 rung 14)
+//      node scripts/tidalcheck.mjs --mutate=watchhold  (the held view steps the local sea again → red, #6168)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -323,6 +324,10 @@ if (MUT) {
         // to flat-water non-flip (measured: storm flip-capable air 17.4% ->
         // 14.9% on the 12-seed anatomy, max air 1.45 -> 1.38 s).
         kickoff: { from: ' + Math.max(0, c.speed - 13) * 0.4', to: '', note: 'the crest-kick bonus dies — the storm sends are non-flip air again (#6168)' },
+        // #6168 watcher rejoin ring — the freeze dies: the held view steps the
+        // local sea again while the ring is in flight, so the dead wire coasts
+        // instead of holding on the last truth. The ring's source pin goes red.
+        watchhold: { file: 'src/games/TidalRush/index.jsx', from: 'if (net.watchHold) return', to: 'if (false) return', note: 'the held view steps the local sea again (#6168)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -1807,6 +1812,95 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         jsxNet.includes("s < SEATS && !net.watchers.has(s)") && jsxNet.includes("net.room.send('spec', {})") && jsxNet.includes("net.room.send('sv0'"))
     ok('the relay forwards the spectate wire (spec/sv0/sh allowlisted)',
         /'spec', 'sv0', 'sh'/.test(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../relay/core.js'), 'utf8')))
+
+    // --- #6168 the watcher rejoin ring (#3257 twin) ---------------------------
+    // The watcher's wire dies mid-spectate. The component's ring holds the
+    // view: the tick loop returns BEFORE the pad gate while watchHold is up,
+    // so the sea freezes on the last truth and never coasts on a dead wire.
+    // The rejoin rebuilds from sv0 + the WHOLE history — the pad hole the drop
+    // leaves is irrelevant, because the history is whole. The harness mirrors
+    // the hold (house style, #3244) and the source pins below tie the mirror
+    // to the real freeze; the relay-level honesty lives in the README.
+    const wr = { gs: makeGame(WSEED, 'storm'), mirrors: [new Map(), new Map(), new Map()], hashes: [] }
+    wr.gs.crafts.forEach((c, i) => { c.human = [0, 1].includes(i) })
+    const wrStep = () => {
+        const k = wr.gs.tick
+        if (![0, 1].every((s) => wr.mirrors[s].has(k))) return false
+        step(wr.gs, fromWire(wr.mirrors[0].get(k) || toWire({})), assembleSeatPads(wr.mirrors, k, [0, 1]))
+        if (k % HASH_EVERY === 0) wr.hashes.push(stateHash(wr.gs))
+        return true
+    }
+    const rb = [makeBox(0, [0, 1], wig(0, 0.9)), makeBox(1, [0, 1], wig(2.1, 0.8))]
+    rb[0].hist = createHist()
+    const rstep0 = rb[0].stepOnce
+    rb[0].stepOnce = () => { const k = rb[0].gs.tick; const r = rstep0.call(rb[0]); if (r) rb[0].hist.record(k, rb[0].mirrors); return r }
+    pairUp(rb)
+    runTo(rb, 320)
+    // baseline: mid-race join (sv0 + whole history), then the live wire.
+    rb[0].hist.chunks().forEach((c) => inflateSh(c, wr.mirrors))
+    for (let k = 0; k < rb[0].gs.tick; k++) wrStep()
+    const rbOnMsg = rb.map((b) => b.onMsg) // raw refs — the wire unwraps cleanly at the drop
+    rb.forEach((b) => { const om = b.onMsg; b.onMsg = (m) => { om(m); if (m.t === 'pad') wr.mirrors[m.s].set(m.k, m.p) } })
+    // the hook races the pump window's edge: a box a tick ahead already sent
+    // the window's last pad pre-hook, and the sampling law never resends it.
+    // The room's answer is the history ring — the host's mirror still holds
+    // those copies (the hist is built from them); replay the edge exactly as
+    // #3244's rejoin replays pads the dead wire lost.
+    for (const s of [0, 1]) for (const [k, p] of rb[0].mirrors[s]) if (k >= wr.gs.tick && k <= wr.gs.tick + PAD_DELAY + 1) wr.mirrors[s].set(k, p)
+    runTo(rb, 480, () => wrStep())
+    const heldAt = wr.gs.tick
+    ok('ring: the watcher rides the live wire before the drop (baseline is on the sea)',
+        heldAt > 440 && wr.hashes.length > 5)
+    // THE DROP: the wire dies (unwrapped — no pad reaches the watcher again) and
+    // the ring goes up. The held sea must not move one tick while the field races on.
+    rb.forEach((b, i) => { b.onMsg = rbOnMsg[i] })
+    let watchHold = true
+    const wrHeld = () => { if (watchHold) return false; return wrStep() }
+    for (let g2 = 0; g2 < 600 && rb[0].gs.tick < 700; g2++) { for (const b of rb) b.stepOnce(); wrHeld() }
+    ok('ring: while the hold is up the sea NEVER moves — frozen at the drop while the field races 200+ ticks on',
+        wr.gs.tick === heldAt && rb[0].gs.tick >= heldAt + 150)
+    ok('ring: the hole is real — the dead wire left the mirrors missing pads far past the freeze',
+        ![0, 1].every((s) => wr.mirrors[s].has(heldAt + 50)))
+    // THE REJOIN: re-welcome → spec → sv0 + the WHOLE history. beginSpectate
+    // builds a FRESH sea on sv0's seed (startRaceWith clears the mirrors), so
+    // the harness mirrors it: new gs from the host's seed, humans re-marked,
+    // the hash ledger cleared with the old sea — then fast-forward to the tick.
+    watchHold = false
+    wr.gs = makeGame(rb[0].gs.seed, rb[0].gs.stage)
+    wr.gs.crafts.forEach((c, i) => { c.human = [0, 1].includes(i) })
+    wr.hashes.length = 0
+    for (const m of wr.mirrors) m.clear()
+    rb[0].hist.chunks().forEach((c) => inflateSh(c, wr.mirrors))
+    const rsyncK = rb[0].gs.tick
+    for (let k = 0; k < rsyncK; k++) wrStep()
+    ok('ring: the rebuilt watcher lands on the host\'s LIVE tick — the pad hole is swallowed by the whole history',
+        wr.gs.tick === rsyncK && rsyncK > heldAt + 100)
+    // and the live wire rides on: past the rebuild the watcher is on the SAME sea.
+    rb.forEach((b) => { const om = b.onMsg; b.onMsg = (m) => { om(m); if (m.t === 'pad') wr.mirrors[m.s].set(m.k, m.p) } })
+    runTo(rb, 950, () => wrStep())
+    ok('ring: past the rebuild the watcher rides the SAME sea — hashes bit-identical to the host from tick 0',
+        (() => {
+            const n = Math.min(wr.hashes.length, rb[0].hashes.length)
+            return n >= 20 && wr.hashes.slice(0, n).join(',') === rb[0].hashes.slice(0, n).join(',')
+        })())
+    // the ring's half in the component: which door climbs, what rebuilds, and
+    // every honest dead end. (The mirror above is only honest if these hold.)
+    ok('ring: the view holds two ways — onDrop climbs game-owned (phase racing), onClose lets the lobby ladder climb (#6168)',
+        jsxNet.includes('watchHold: false')
+        && jsxNet.includes("SIGNAL LOST — REJOINING THE VIEW…")
+        && jsxNet.includes('if (net.watchHold) return')
+        && jsxNet.includes("if (net.role === 'watch') { watchRingClimb(); return }")
+        && jsxNet.includes('onClose: () => { watchRingHold() }'))
+    ok('ring: the rejoin rebuilds on sv0 + the WHOLE history — the rejoin flag picks the RE-SYNCED banner (#6168)',
+        jsxNet.includes('rejoin: net.watchHold')
+        && jsxNet.includes('(net.watch && !net.watchHold)')
+        && jsxNet.includes("b.rejoin ? 'RE-SYNCED — BACK IN THE VIEW'"))
+    ok('ring: the ring dies honestly — ladder out, room offline, grace expired, a fresh go, or the host sailed home (#6168)',
+        jsxNet.includes("watchRingDead('THE RACE IS OVER — THE VIEW IS GONE')")
+        && jsxNet.includes("(s.phase === 'offline' || s.phase === 'refused')) watchRingDead('SIGNAL LOST — THE VIEW IS GONE')")
+        && jsxNet.includes("net.watchHold && s.phase === 'waiting') watchRingGrace()")
+        && /net\.watchHold = false\s+startRaceWith\(m\.seed/.test(jsxNet)
+        && jsxNet.includes("net.watch = false; net.watchHold = false; netSay('THE HOST SAILED HOME')"))
 }
 
 // ── 19. WAKE (#3337) — the foam V is art-side law: additive-only (the wake

@@ -261,7 +261,9 @@ const TidalRushGame = () => {
             // #3244 item 2 spectate: watch = I'm riding the room's truth (no
             // seat, no pads out); watchers = seats OTHER boxes watch (never
             // riders); hist = the host's pad ring for mid-race joiners.
-            watch: false, watchers: new Set(), hist: createHist(), shBuf: null,
+            // #6168 watchHold = the rejoin ring is in flight (my wire died
+            // mid-spectate; the view holds while the ladder carries me home).
+            watch: false, watchers: new Set(), hist: createHist(), shBuf: null, watchHold: false,
         }
         // mySeat doubles as my hull: seat i rides hull i, canonical on every box.
         const mySeat = () => (net.active && net.slot >= 0 ? net.slot : 0)
@@ -341,6 +343,53 @@ const TidalRushGame = () => {
         const replayOwnPads = () => {
             if (!net.room) return
             for (const [k, p] of mirrors[mySeat()]) if (k >= gs.tick - PAD_DELAY - 1 && k <= gs.tick + PAD_DELAY) net.room.send('pad', { k, p })
+        }
+
+        // #6168 watcher rejoin ring (#3257 twin): my wire died mid-spectate.
+        // The view HOLDS on the last truth — the pad gate is closed, so the sea
+        // never coasts, and the stall counters below never lie about a rider
+        // that left when it was MY wire that died. The #546 ladder carries me
+        // back to the same code; the welcome (phase 'waiting') re-announces
+        // 'spec'; the host answers sv0 + the WHOLE history and beginSpectate
+        // rebuilds the sea at the LIVE tick — the hole my dead wire left is
+        // irrelevant, because the history is whole (and sv0's humans heal any
+        // roster drift). The ring closes on sv0 (race live), on 'go' (the race
+        // ended mid-drop and the next one carries me from tick 0), or dies
+        // honestly: the ladder runs out, the room goes offline, or the grace
+        // expires with no answer — the race I was watching is over.
+        let graceTimer = 0
+        const watchRingHold = () => {
+            if (net.role !== 'watch' || !net.watch || net.watchHold) return
+            net.watchHold = true
+            netSay('SIGNAL LOST — REJOINING THE VIEW…')
+            pushNetUi()
+        }
+        const watchRingDead = (msg) => {
+            if (!net.watchHold) return
+            clearTimeout(graceTimer)
+            net.watchHold = false
+            net.watch = false
+            endToMenu()
+            netSay(msg)
+        }
+        const watchRingGrace = () => {
+            clearTimeout(graceTimer)
+            graceTimer = setTimeout(() => {
+                if (net.watchHold) watchRingDead('THE RACE IS OVER — THE VIEW IS GONE')
+            }, 5000)
+        }
+        const watchRingClimb = () => {
+            watchRingHold()
+            if (!net.watchHold || !net.code) return
+            let attempt = 0
+            const climb = () => {
+                if (!net.watchHold) return
+                if (attempt >= 8) { watchRingDead('SIGNAL LOST — THE VIEW IS GONE'); return }
+                attempt++
+                net.room.connect(net.code, WATCH_CAP)
+                setTimeout(climb, retryDelay(attempt))
+            }
+            climb()
         }
 
         const sfx = {
@@ -663,6 +712,10 @@ const TidalRushGame = () => {
                 // it stays bit-identical to the race; pads that never return
                 // (~10 s) mean that seat has left, and its ski coasts on, as
                 // for a rider.
+                // #6168: the ring is in flight — the sea HOLDS on the last
+                // truth. The stall counters below belong to a rider that left;
+                // my own dead wire never earns them.
+                if (net.watchHold) return
                 const k = gs.tick
                 const allIn = net.humans.every((s) => mirrors[s] && mirrors[s].has(k))
                 if (!allIn) {
@@ -1246,6 +1299,10 @@ const TidalRushGame = () => {
             if (net.role === 'watch') {
                 // #3244 item 2: a watcher at kickoff needs no history — it can
                 // spectate from tick 0 on the live wire alone.
+                // #6168: a 'go' after a drop closes the ring — the next race
+                // carries the watcher from tick 0, no hold left to clear.
+                clearTimeout(graceTimer)
+                net.watchHold = false
                 startRaceWith(m.seed >>> 0, m.bay === 'storm' ? 'storm' : 'sunny', false)
                 net.humans = (net.room ? net.room.slots : []).filter((s) => s !== net.slot && s < SEATS && !net.watchers.has(s))
                 gs.crafts.forEach((c, i) => { c.human = net.humans.includes(i) })
@@ -1275,7 +1332,11 @@ const TidalRushGame = () => {
             }
             net.watch = true
             net.shBuf = null
-            netSay('SPECTATING — NO SEAT, ALL SEA')
+            // #6168: the ring closed — no grace left to fire, and a rejoining
+            // watcher gets the #3257 twin's banner instead of the fresh one.
+            clearTimeout(graceTimer)
+            net.watchHold = false
+            netSay(b.rejoin ? 'RE-SYNCED — BACK IN THE VIEW' : 'SPECTATING — NO SEAT, ALL SEA')
             setMode('play')
         }
 
@@ -1370,6 +1431,12 @@ const TidalRushGame = () => {
                     // #3244 item 2: a watcher announces itself the moment it is
                     // in the room — every box then knows that seat never rides.
                     if (net.role === 'watch' && s.phase === 'waiting' && net.room) net.room.send('spec', {})
+                    // #6168 ring: a welcome while HOLDING is the ladder landing —
+                    // start the grace clock (5 s for the host's sv0 answer; the
+                    // race may be over while we were away), and the lobby's death
+                    // (offline/refused after its ladder) is the honest dead end.
+                    if (net.role === 'watch' && net.watchHold && s.phase === 'waiting') watchRingGrace()
+                    if (net.role === 'watch' && net.watchHold && (s.phase === 'offline' || s.phase === 'refused')) watchRingDead('SIGNAL LOST — THE VIEW IS GONE')
                     // #3244 item 3: a welcome that lands mid-race, same code and
                     // same seat, IS the rejoin — my seat was held for me. Ride
                     // straight back in (the waiting-room overlay never swallows a
@@ -1398,6 +1465,10 @@ const TidalRushGame = () => {
                     seatGone(s); pushNetUi()
                 },
                 onDrop: () => {
+                    // #6168: a watcher's drop is its own event — the room phase is
+                    // 'racing' here (this box saw kickoff), so the game owns the
+                    // climb: hold the view, rejoin the SAME code via the #546 ladder.
+                    if (net.role === 'watch') { watchRingClimb(); return }
                     // my own socket died mid-race: the field holds for me while
                     // I climb the backoff ladder (#546 law) and reclaim the same
                     // code — the welcome above rides me back into the race.
@@ -1412,6 +1483,11 @@ const TidalRushGame = () => {
                     }
                     climb()
                 },
+                // #6168: the ring's other half — this box joined mid-race (room
+                // phase 'waiting', no 'go' yet), so the LOBBY ladder is the one
+                // climbing and the game only holds the view until a welcome (or
+                // the ladder's honest death) lands.
+                onClose: () => { watchRingHold() },
                 onStart: (m) => startOnline(m),
                 on: {
                     // #3244 item 2 — spec: "I'm watching, not racing". Every box
@@ -1430,16 +1506,20 @@ const TidalRushGame = () => {
                         pushNetUi()
                     },
                     sv0: (m) => {
-                        if (net.role !== 'watch' || net.watch) return
+                        // #6168: while HOLDING, a fresh sv0 is the ring's answer —
+                        // take it and rebuild. While merely watching, it is a
+                        // stale duplicate — ignore it.
+                        if (net.role !== 'watch' || (net.watch && !net.watchHold)) return
                         net.shBuf = {
                             seed: m.seed >>> 0, bay: m.bay === 'storm' ? 'storm' : 'sunny', k: m.k | 0,
                             humans: (m.humans || []).filter((s) => s !== net.slot && s < SEATS),
+                            rejoin: net.watchHold,
                             n: 0, got: new Map(),
                         }
                         if (!m.k) beginSpectate() // at the line already — no history to wait for
                     },
                     sh: (m) => {
-                        if (net.role !== 'watch' || !net.shBuf || net.watch) return
+                        if (net.role !== 'watch' || !net.shBuf || (net.watch && !net.watchHold)) return
                         net.shBuf.n = m.n | 0
                         net.shBuf.got.set(m.i | 0, m.hex || '')
                         if (net.shBuf.got.size >= net.shBuf.n) beginSpectate()
@@ -1461,7 +1541,7 @@ const TidalRushGame = () => {
                             setNetReport(evidence.text(net.code, mySeat()))
                         }
                     },
-                    gone: () => { if (net.role === 'guest' || net.role === 'watch') { net.racing = false; net.watch = false; netSay('THE HOST SAILED HOME') } },
+                    gone: () => { if (net.role === 'guest' || net.role === 'watch') { net.racing = false; net.watch = false; net.watchHold = false; netSay('THE HOST SAILED HOME') } },
                     // #3244 item 4: the host's finish sheet — the guest's podium
                     // comes from the room, and its phase rides back to waiting so
                     // the lobby knows the bay is open for the rematch.

@@ -1349,7 +1349,56 @@ gates (149/149, incl. replay-hashes-equal and the pump-window hole gate).
 Honest gaps: one watcher per room; the live-follow step in the cabinet gates
 on pads exactly like a rider (10 s coast on a dead seat) but tidalcheck's
 in-memory mock only proves replay + buffer equality, not a full live race
-against the relay; a watcher that drops just watches no more (no rejoin ring).
+against the relay; a watcher that drops climbs the rejoin ring below (#6168).
+
+## Watcher rejoin ring (#6168 — #3257 twin) — the view comes back
+
+A watcher whose wire dies mid-spectate no longer "just watches no more": the
+ring holds the view and climbs back. `net.watchHold` is the ring's state —
+while it is up, the spectate branch of the tick loop returns BEFORE the pad
+gate, so the sea freezes on the last truth: it never coasts on a dead wire,
+and the stall counters never blame a rider that left when it was MY wire that
+died.
+
+Two drop cases, one ring (the room.js contract keeps them exclusive —
+`onDrop` fires only while the phase is `racing`, `onClose` otherwise):
+
+- **saw the kickoff** (room phase `racing`): `onDrop` → `watchRingClimb()` —
+  a game-owned #546 ladder (8 tries, `retryDelay` backoff) reclaims the same
+  code;
+- **joined mid-race, no `go` yet** (phase `waiting`): `onClose` →
+  `watchRingHold()` only holds the view — the **lobby's** ladder (maxRetry 6)
+  does the climbing.
+
+**Rebuild**: every re-welcome re-announces `spec`, and the host — still
+racing — answers with `sv0` + the WHOLE history. `beginSpectate` then rebuilds
+from scratch (`startRaceWith` clears the mirrors, so no stale pad bleeds in),
+fast-forwards to the live tick, and `rejoin: net.watchHold` picks the
+`RE-SYNCED — BACK IN THE VIEW` banner over the fresh one. The pad hole the
+dead wire left is irrelevant: the history is whole (the pump window rides on
+it), and sv0's humans heal any roster drift.
+
+**Honest dead ends** — the ring never lies about being alive: the ladder runs
+out (`SIGNAL LOST — THE VIEW IS GONE`), the room goes `offline`/`refused`
+(same banner), a re-welcome gets no `sv0` within 5 s (grace expires —
+`THE RACE IS OVER — THE VIEW IS GONE`, the race ended while we were away), a
+fresh `go` clears the hold (the next race carries the watcher from tick 0),
+and the host sailing home clears it too (`THE HOST SAILED HOME`).
+
+**Proof**: tidalcheck 471/471 — the ring pins run drop/rejoin on the real
+engine (join → live wire → drop → the held sea never moves while the field
+races 200+ ticks on → the hole is real → the rebuild lands on the host's LIVE
+tick with hashes bit-identical from tick 0 → the live wire rides on), plus
+source pins tying every door, banner and dead end to the component, plus the
+`watchhold` mutant (`if (net.watchHold) return` → `if (false) return`) taking
+the suite red. Honest gaps: the proof is in-memory (two boxes + a watcher over
+the real sim), not a full live relay race; the grace window is 5 s; the ladder
+caps are 8 (game-owned) / 6 (lobby); a drop BEFORE spectating begins (the
+wire dies during sv0/sh assembly) is not ringed — the fresh-join path simply
+never completes.
+
+Verify: `npm run tidalcheck` (all gates) · `node scripts/tidalcheck.mjs
+--mutate=watchhold` (must go red).
 
 ## The sink hook + the hero-cut leg (#6249 item 2)
 
