@@ -484,33 +484,83 @@ const DonkeyKongGame = () => {
         }
 
         const drawOilBarrel = () => {
+            // #6601 art pass — the drum was the last flat-fill sprite left on
+            // the tower: one blue rectangle, two cyan stripes and a 5px
+            // monospace "OIL" (the same font problem #4318 retired on the
+            // block title). Era fix: an outlined steel drum — 1px dark halo,
+            // two-tone blue body with a lit column and deep flank, riveted
+            // hoops, block pixel lettering with a drop shadow, and a layered
+            // amber flame on the old two-frame cadence. The hazard reads as
+            // hardware, not a UI chip. Geometry unchanged: same 16×20 body at
+            // (8, 224), same flame zone above the lid; gs and the dice stream
+            // are untouched.
             const ox = 8, oy = 224
-            // Barrel shape
-            ctx.fillStyle = '#0088ff'
-            ctx.fillRect(ox, oy, 16, 20)
-            ctx.fillStyle = '#00aaff'
-            ctx.fillRect(ox + 2, oy + 2, 12, 4)
-            ctx.fillRect(ox + 2, oy + 14, 12, 4)
-            // OIL text
-            ctx.fillStyle = '#ffffff'
-            ctx.font = '5px monospace'
-            ctx.textAlign = 'center'
-            ctx.fillText('OIL', ox + 8, oy + 13)
-            // Fire flicker
-            if (gs.tickN % 10 < 5) {
-                ctx.fillStyle = '#ff6600'
-                ctx.fillRect(ox + 4, oy - 4, 3, 4)
-                ctx.fillRect(ox + 9, oy - 6, 3, 6)
-                ctx.fillStyle = '#ffff00'
-                ctx.fillRect(ox + 5, oy - 2, 2, 2)
-                ctx.fillRect(ox + 10, oy - 3, 2, 3)
-            } else {
-                ctx.fillStyle = '#ff6600'
-                ctx.fillRect(ox + 5, oy - 5, 3, 5)
-                ctx.fillRect(ox + 8, oy - 3, 3, 3)
-                ctx.fillStyle = '#ffff00'
-                ctx.fillRect(ox + 6, oy - 2, 2, 2)
+            const box = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h) }
+            const OUT = '#002244'    // near-black navy halo
+            const BODY = '#0077e6'   // steel blue (hue family kept)
+            const BODY_L = '#33aaff' // lit column + hoop shine
+            const BODY_D = '#004c99' // deep flank
+            const RIVET = '#bfe8ff'  // rivet glint
+            // Halo first, then the body: deep right flank over the base, lit
+            // column left-of-centre — the cylinder turns away from the light.
+            box(ox - 1, oy - 1, 18, 22, OUT)
+            box(ox, oy, 16, 20, BODY)
+            box(ox + 12, oy, 4, 20, BODY_D)
+            box(ox + 2, oy + 1, 5, 19, BODY_L)
+            // Lid: bright top edge, then the body proper.
+            box(ox, oy, 16, 1, '#66ccff')
+            // Riveted hoops: dark seat line, shine row, two glints each.
+            for (const hy of [oy + 4, oy + 14]) {
+                box(ox, hy, 16, 1, OUT)
+                box(ox, hy + 1, 16, 1, BODY_L)
+                box(ox + 3, hy + 1, 1, 1, RIVET)
+                box(ox + 11, hy + 1, 1, 1, RIVET)
             }
+            // "OIL" in block pixels — 3×5 letters, drop shadow first so the
+            // white reads on any blue behind it.
+            const GLYPHS = {
+                O: ['###', '#.#', '#.#', '#.#', '###'],
+                I: ['###', '.#.', '.#.', '.#.', '###'],
+                L: ['#..', '#..', '#..', '#..', '###'],
+            }
+            const letter = (ch, lx, ly, c) => {
+                const g = GLYPHS[ch]
+                for (let r = 0; r < 5; r++) {
+                    for (let col = 0; col < 3; col++) {
+                        if (g[r][col] === '#') box(lx + col, ly + r, 1, 1, c)
+                    }
+                }
+            }
+            const ly = oy + 7
+            for (const [ch, lx] of [['O', ox + 3], ['I', ox + 7], ['L', ox + 11]]) {
+                letter(ch, lx + 1, ly + 1, '#003a75') // shadow
+                letter(ch, lx, ly, '#f4faff')         // face
+            }
+            // Fire flicker — same two-frame cadence as before, now layered:
+            // outer orange, mid amber, yellow core, a side lick that swaps
+            // sides with the cadence. Pixel runs, not flat blocks.
+            const frameA = gs.tickN % 10 < 5
+            const ORANGE = '#ff6600', AMBER = '#ffaa00', CORE = '#ffff66'
+            const runs = frameA ? [
+                [oy - 6, ox + 7, 2, ORANGE], [oy - 5, ox + 6, 4, ORANGE],
+                [oy - 4, ox + 6, 4, ORANGE], [oy - 3, ox + 5, 6, ORANGE],
+                [oy - 2, ox + 5, 6, ORANGE], [oy - 1, ox + 4, 8, ORANGE],
+                [oy - 4, ox + 11, 2, ORANGE], [oy - 3, ox + 12, 2, ORANGE],
+                [oy - 2, ox + 11, 2, ORANGE],
+                [oy - 4, ox + 7, 2, AMBER], [oy - 3, ox + 6, 4, AMBER],
+                [oy - 2, ox + 6, 4, AMBER], [oy - 1, ox + 5, 6, AMBER],
+                [oy - 3, ox + 7, 2, CORE], [oy - 2, ox + 7, 2, CORE],
+                [oy - 1, ox + 6, 4, CORE],
+            ] : [
+                [oy - 6, ox + 6, 2, ORANGE], [oy - 5, ox + 5, 4, ORANGE],
+                [oy - 4, ox + 5, 4, ORANGE], [oy - 3, ox + 4, 6, ORANGE],
+                [oy - 2, ox + 4, 6, ORANGE], [oy - 1, ox + 4, 7, ORANGE],
+                [oy - 3, ox + 10, 2, ORANGE], [oy - 2, ox + 10, 2, ORANGE],
+                [oy - 3, ox + 5, 4, AMBER], [oy - 2, ox + 5, 4, AMBER],
+                [oy - 1, ox + 4, 5, AMBER],
+                [oy - 2, ox + 6, 2, CORE], [oy - 1, ox + 5, 3, CORE],
+            ]
+            for (const [ry, rx, rw, c] of runs) box(rx, ry, rw, 1, c)
         }
 
         const drawDK = () => {
