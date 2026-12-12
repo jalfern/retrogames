@@ -228,6 +228,41 @@ const MarbleMadnessGame = () => {
         }
 
         // ---- painter ---------------------------------------------------------
+        // #6558 art pass — the skirt speaks the top's language: bed lines at
+        // three depths (the 0.55 stratum stays, 0.3 reads light, 0.8 dark),
+        // hashed vertical grain columns and a lit top lip where the rock
+        // catches the sky. Deterministic per tile (h), painter-only — the sim
+        // never sees it and nothing here draws twice per frame edge.
+        const skirtFace = (c0, r0, c1, r1, z, d, h) => {
+            const x0 = isoX(c0, r0), x1 = isoX(c1, r1)
+            const y0 = isoY(c0, r0, z), y1 = isoY(c1, r1, z)
+            const yd = isoY(c0, r0, z - d) - y0
+            ctx.lineWidth = 1
+            for (const [f, col] of [[0.3, 'rgba(255,255,255,0.09)'], [0.8, 'rgba(6,8,24,0.34)']]) {
+                const zb = z - d * f
+                ctx.strokeStyle = col
+                ctx.beginPath()
+                ctx.moveTo(x0, isoY(c0, r0, zb))
+                ctx.lineTo(x1, isoY(c1, r1, zb))
+                ctx.stroke()
+            }
+            for (let i = 0; i < 3; i++) {
+                const f = 0.22 + 0.28 * i
+                const gx = x0 + (x1 - x0) * f
+                const gy = y0 + (y1 - y0) * f
+                ctx.strokeStyle = (h + i) & 1 ? 'rgba(255,255,255,0.07)' : 'rgba(6,8,24,0.22)'
+                ctx.beginPath()
+                ctx.moveTo(gx, gy + 1)
+                ctx.lineTo(gx, gy + yd - 1)
+                ctx.stroke()
+            }
+            ctx.strokeStyle = 'rgba(190,235,255,0.20)'
+            ctx.beginPath()
+            ctx.moveTo(x0, y0 + 1.5)
+            ctx.lineTo(x1, y1 + 1.5)
+            ctx.stroke()
+        }
+
         const diamond = (c, r, z, fill) => {
             ctx.fillStyle = fill
             ctx.beginPath()
@@ -321,6 +356,8 @@ const MarbleMadnessGame = () => {
                         ctx.moveTo(isoX(c, r + 1), isoY(c, r + 1, zs))
                         ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, zs))
                         ctx.stroke()
+                        skirtFace(c, r + 1, c + 1, r + 1, z, dS,
+                            (((c * 73856093) ^ (r * 19349663) ^ 0x2f6b) >>> 8) & 3)
                     }
                     if (dE > 0) {
                         const yT = Math.min(isoY(c + 1, r, z), isoY(c + 1, r + 1, z))
@@ -343,6 +380,8 @@ const MarbleMadnessGame = () => {
                         ctx.moveTo(isoX(c + 1, r), isoY(c + 1, r, ze))
                         ctx.lineTo(isoX(c + 1, r + 1), isoY(c + 1, r + 1, ze))
                         ctx.stroke()
+                        skirtFace(c + 1, r, c + 1, r + 1, z, dE,
+                            (((c * 83492791) ^ (r * 63856093) ^ 0x51ab) >>> 8) & 3)
                     }
                     const zt = z + (gs.waves.length && c >= gs.waves[0].x0 && c <= gs.waves[0].x1 && r >= gs.waves[0].y0 && r <= gs.waves[0].y1
                         ? Math.max(0, Math.sin((c + 0.5 - gs.tick * gs.waves[0].speed * 2) * 0.55) * gs.waves[0].amp)
