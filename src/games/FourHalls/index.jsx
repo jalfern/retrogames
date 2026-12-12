@@ -564,6 +564,22 @@ const FourHallsGame = () => {
             ctx.fillRect(-8, -6, 16, 5)
             ctx.fillStyle = '#6b4a22'
             ctx.fillRect(-2, -1, 4, 14)
+            // #6695 gap 2: gauntleted fist on the grip + forearm running off the
+            // bottom of the view, so the sword reads as held instead of floating.
+            // Same flat fillRect language and the sword's own palette; drawn in the
+            // weapon's rotated space so the arm swings with the blade.
+            ctx.fillStyle = '#6b4a22'
+            ctx.fillRect(-4, 9, 8, 18)
+            ctx.fillStyle = '#4a3115'
+            ctx.fillRect(-4, 15, 8, 3)
+            ctx.fillStyle = '#8d99b5'
+            ctx.fillRect(-5, 0, 10, 10)
+            ctx.fillStyle = '#e8eef8'
+            ctx.fillRect(-5, 0, 10, 2)
+            ctx.fillStyle = '#5a6480'
+            ctx.fillRect(-5, 8, 10, 2)
+            ctx.fillStyle = '#6e7a96'
+            ctx.fillRect(2, 3, 3, 6)
             ctx.restore()
         }
 
