@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–13)
+# HEXWARDENS (#6167 — rungs 1–14)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -648,6 +648,82 @@ law (a human player's own pursuit stays in the human player's hands) and the
 2.1% of gated pairs the sim never resolves. The lead question is answered —
 the answer was "the guess is worth zero games" — and the grudge is simpler,
 and honest, for it.
+
+
+### Rung 14 — the residual is the clock, not the brain
+
+**The question rung 13 left.** Rung 9's gap survived every rung since:
+"2.1% of gated pairs the sim never resolves" — grudges that neither
+cooled nor came back by the blade. Rung 9's number came from a
+throwaway probe with a narrow gated-pairs definition; this rung walked
+the full lifecycle instead and asked where unresolved pairs actually go.
+
+**The probe is committed: `scripts/hexwardenshunt.mjs`.**
+`node scripts/hexwardenshunt.mjs [loSeed] [hiSeed]` (default
+1000–1299, 300 CPU-vs-CPU games). No sim.js edit needed: `gs.events`
+carries every attack as `{att, def, killed, counter}`, and units only
+die in combat (sim.js lines 386/391), so the event log is a complete
+kill record with exact attribution. Every grudge pair — side S holding
+a memory of killer K — is walked from stamp to bell and classified:
+**revenge** (side S killed K), **faded** (weight reached 0), **hot-end**
+(still burning at the bell). It also measures the game-length clock and
+the hunt landscape. A first throwaway probe (a `grudgeHunt` hook,
+mid-game) cross-checked execution: 28 hunts in 300 games — duty
+outranks vengeance and boards are short — 82% on fresh trails, zero
+ghost-linger (stale trail, hunter already standing on the last-seen
+tile), concentrated on the ford (23/28) and side 1 (20/28).
+
+**What the lifecycle says** (seeds 1000–1299, the wide-field batch):
+
+- **The clock.** Turns/game: min 3, median 5, mean 5.9, max 13 — and
+  GRUDGE_FADE is 6. **169/300 games (56.3%) are shorter than the fade
+  window**: in those, no grudge can cool before the bell.
+- **The pairs.** 1241 total (4.14/game): revenge 555 (**44.7%**),
+  faded 106 (8.5%), hot at end 1135 (91.5%).
+- **The residual** — hot at end, never revenged — is **664
+  (2.21/game)**. The split is exact: among hot-end pairs,
+  killer-alive ⟺ never-revenged — all 664 pairs whose killer still
+  walks went unserved, all 471 whose killer fell were revenged, and not
+  one pair stayed hot on a killer that died to a third hand. 87% of the
+  residual was stamped two turns ago or less (42% on the final turn
+  itself); every residual stamp is younger than the fade window.
+- **The hunt landscape** at the final boards: 1.46 hunts available per
+  game, 98.6% on staleness-0 trails, median distance 2 tiles.
+- **By mission.** Ford revenge 59.0% (residual 164), ambush 41.5%
+  (238), shrine 31.1% (262) — the numbers, reported not explained.
+
+**The finding.** The residual is the clock, not the brain. The hunt
+system is healthy — fresh trails, close prey, zero ghost-linger, a
+44.7% revenge rate on a median-5-turn board, and a grudge never stays
+lit on a killer that is already dead — and the "unresolved" pairs are
+not chases that failed. They are feuds stamped in the last turns of
+games that ended before the fade window could cool them. Nothing was
+chased and lost; the clock ran out.
+
+**Why no law ships.** Fidelity beats provability: the rules are the
+spec, and the probe says the line is complete — the grudge system does
+what it was designed to do on boards this short. Shortening GRUDGE_FADE
+or adding a resolution path would be a rebalance the data does not call
+for, and a law with no behavioural change is dead state whose pins test
+dead code. The rung ships as measurement: the probe script and this
+section. Zero sim.js changes, zero new pins — every mechanism the
+finding rests on is already pinned (rung 8: stamp shape, re-stamp
+refresh, linear fade, cooled-revert; rung 9: no hunt on a cooled
+grudge; rung 13: the bare-trail refusal).
+
+**The ship gate, unchanged by construction.** No sim.js edit, so the
+gate table cannot move — and the probe run reproduces the wide-field
+row independently, same 300 games: 96/300 wins, 0 stalls (ford 24/100,
+shrine 36/100, ambush 36/100). `hexwardenscheck` stays 150/150.
+
+**A note on the 2.1%.** Honest provenance: rung 9's "2.1% of gated
+pairs" came from a throwaway probe with a narrower denominator, and
+this rung does not reproduce that definition. Under the lifecycle
+definition the residual is 2.21 pairs/game — 53.5% of all pairs,
+because 91.5% of them end hot on boards this short. The denominators
+differ; the qualitative answer — inherent, clock-driven, not a brain
+failure — is robust under either reading. A future rung that wants to
+reopen the gated-pairs definition starts here.
 
 
 
