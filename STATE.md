@@ -1,91 +1,108 @@
-# STATE — FORGE slot c — 2026-12-12 close-out (GRIND CITY slice 206 `e9b6670` via #6487)
+# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 13 `198c5d2` via #6492)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — forge game merged this session).
 
-## What shipped — FORGE slot c
+## What shipped — FORGE slot a
 
-1. **GRIND CITY slice 206 — THE CROSSING KEEPS ONE ALPHA — LIVE (#3941, chain OPEN).**
-   PR #6487 merged `e9b6670` (rebased onto `5f1e5e8` — comet-drift landed mid-session, a
-   different game; no re-verification needed). Slice 205 composed the FIELD (crossing rings
-   share one surface); slice 206 composes the INK: where k films share a pixel they composite
-   to ONE film's density — slice 205's own honest gap ("the crossing's pixel alpha doubles —
-   a per-ring alpha law at the crossing is a later slice's work").
-   - **Law:** `bandCross(a, b)` is the exact triangle law — the rings' annulus bands
-     ([0.82·r, r], r = the scale; 0.82 is the geometry's own inner ratio, a matched literal
-     pinned both sides) share a pixel iff `lo ≤ d ≤ hi` with `lo = max(0, 0.82ra − rb,
-     0.82rb − ra)` (the shells' own gap) and `hi = ra + rb`. It covers the circle-crossing
-     case AND the nested case (a small ring inside a big ring's disk whose far edge rides the
-     big ring's annulus — the circles never cross, the bands still share pixels), and refuses
-     the hole case. `alphaYield` solves the src-over identity backwards: k films composite to
-     `1 − (1−a')^k`; set equal to the fade base → `a' = 1 − (1−base)^(1/k)`. **k = 1 answers
-     the fade EXACTLY** — lone rings and non-crossing crowds stay slice 205's law
-     byte-identical (degenerate subsumption). `fadeBase` is ONE source for the yield's
-     readers; slice 202's advance fade line stays byte-untouched (the expression appears
-     exactly 2×: the advance line and fadeBase). Written at spawn (born thin over a crossing —
-     no first-frame pop) and in the two-pass step (final radii, final field — never a frame
-     behind). `crossAlpha()` + DEV `alphaProbe` sign the thinnest yield. Zero sim/puddles
-     bytes; geometry untouched — the yield writes opacity only.
-   - **Proof:** grindcheck ALL GREEN — 5 pins on the mutant source + untouched-laws pin
-     (202–205 literals re-owned) + zero-byte pins + 3 runtime scenarios on the REAL module
-     with an INDEPENDENT triangle re-derivation and the live `RIPPLE_LIFE_S`: lone ring ≡
-     fade exactly; same-age pair walks until bands cross (poll never hardcodes the frame),
-     composite lands on base exactly; born-thin k=3 catch-up; far peer k=1 under a crowd;
-     nested (d < |ra−rb|, circles never cross) both yield, hole (d < 0.82ra−rd) answers fade
-     exactly. Mutants `doublealpha` / `kcountwrong` / `nestedblind` / `powwrong` all caught
-     (1 red each). New page leg `grindalpha` 6/6 — grindfilm's slow basin drive, in-page poll
-     on the JOINT condition (rings ≥ 2 ∧ cross > 0.005 ∧ thin < 0.999): caught +477 ms with
-     thin 0.528 (the k=2 yield ratio) and cross 0.049 m — the field composes where the ink
-     yields, one field, one frame; rest act rings 0 / thin 1. grindswell 7/7 + grindfilm 5/5
-     re-run, numbers unmoved. eslint + build + lint trio green.
-   - **Prod verified BY CONTENT:** the live chunk hash differs from local (`GrindCity-ciAEdiM8.js`
-     vs `CK6wbEmU`) — the minified chunk carries `Math.pow(1-a,1/n)` (the yield), `alphaProbe`
-     ×1 and `crossAlpha` ×2. Content is the truth, never the hash.
-2. **Chain mechanics:** #3941 stays OPEN (umbrella — PR body says "part of umbrella #3941",
-   no `Closes`, `building` label stays). Claim → design comment → two checkpoints (`d608c9c`
-   Node leg, `1454301` page leg + README — each with its issue comment) → PR #6487 →
-   `scripts/forge-merge.sh` (main-ok → `static` → squash). Ship comment posted with the
-   README's honest gaps: per-ring scalar yield (per-vertex alpha is slice 207's work),
-   unequal-age pairs composite between the two fades, kernel wider than the band, pixel sheen
-   A/B unwritten (202's gap (b), restated). Dev server 5181 stopped with `devstop.sh`; lane
-   worktree removed after the STATE PR.
+1. **TIDAL RUSH rung 13 — the law stops at the line — LIVE (#6168, chain OPEN).**
+   PR #6492 merged `198c5d2` (branched from `027e2d8`; main did not move mid-session).
+   One probe (`probe13.mjs`, pure Node, both bays, 90 s settle window after the field
+   crossed) measured three artifacts of the same dead zone — everything that happened to
+   a hull AFTER it finished:
+   - **Phantom gates.** The gates-&-laps block kept judging a finished hull: it rolled
+     laps, banked +100 ghosts and re-rolled the storm sea behind the field still racing.
+     Measured: one settle window banked **+2700 phantom points on the hero** (sunny) /
+     +2600 (storm) — 27/26 phantom pass events, 2 phantom lap events, `seaRerolled` in
+     storm, rivals inflated up to +5208 on the settle sheet and net podium (both read
+     `c.score`).
+   - **The erased last gate.** The rollover reset sat at the bottom of the same tick that
+     stamped the final gate: gate 9 fired 3× per race and was observable **0×** (gate
+     transition counts read 27/30).
+   - **Dead coast.** `if (c.finished) { c.throttle = 0.25 }` was overwritten by the pad
+     line two ticks later — finished hulls phantom-raced at full pad speed.
+   - **Law:** `const racing = !c.finished` freezes the whole block at the line
+     (`progressAt` still runs — the hull is still on the water — but nothing judges,
+     counts, pays or re-rolls; `nextPending = -1` while frozen makes the existing loop
+     guard skip every gate, no re-indent churn). The rollover reset is **deferred one
+     tick** to the top of the block so the last gate's judgement stays observable at the
+     tick boundary. The coast is a ternary in drive: `c.finished ? 0.25 : pad.throttle * cap`.
+   - **Measured after:** zero phantom events/points, sea frozen, both bays; all 30 gate
+     judgements observable (transitions 30/30, gate-9 seen 3×); coast real (0.25 throttle
+     under full pad, sheds speed). **Race through the finish byte-identical** — finishTick
+     4505 (sunny) / 4968 (storm), hero scores 8473/8324 unchanged; gate 0 arms on the
+     next tick either way, so zero race divergence.
+   - **Proof:** tidalcheck **417/417** (4 new rung-13 pins: per-bay freeze with per-hull
+     own-finish bank measurement, observability, coast); mutants `phantomgate` /
+     `coastdead` / `resetnever` all proven red (exit 0, tree clean after — committed
+     before mutating). contractcheck 899/901 (the 2 are the pre-existing advisories),
+     lint trio 0 errors, build clean, tidaldrive **DRIVE GREEN** zero page errors.
+   - **README:** rung-13 section + engine note ("never past the finish line") + Verify
+     gate count 402→417 + the gaps line updated.
+2. **Chain mechanics:** #6168 stays OPEN (no `Closes`); checkpoint `245e70c` commented on
+   the issue; ship comment after merge. Prod verified BY CONTENT: `curl -L` the live
+   lazy-chunk source map (`TidalRush-CsiHHDXF.js.map`, 200 — Vercel's hash differs from
+   local `IGWmg39b`, that is normal) and grep sourcesContent: `const racing = !c.finished`,
+   `c.finished ? 0.25 : pad.throttle`, `racing && c.judged.every` all present; the dead
+   `if (c.finished) { c.throttle = 0.25 }` line gone.
 
-## Next in the ladder
+## Next session, in order (folded queue — do not let these evaporate)
 
-- **#3941 GRIND CITY is the oldest flagship chain** — slice 207 candidates sit in the
-  README's honest gaps: per-vertex alpha at the crossing (the current yield dims a crossing
-  ring's whole annulus, not just the shared band), the pixel sheen A/B, and the kernel-vs-band
-  joint-moment nuance.
-- **#6168 TIDAL RUSH chain OPEN** (rung 12 shipped by slot a).
-- **QA holds:** #6485 EXCITEBIKE + #6475 MAGIC CARPET art & fidelity passes carry
-  `building-qa` — builders do not touch those games while the QA lanes hold them (slot b's
-  lesson: a hold outranks a fallback; `heldDirs` exists for exactly this).
-- `game-queue` is empty and every open `feedback` item is QA-owned (#6178) — builder lanes
-  resume the flagship chains; an idle builder must not pick up unasked polish.
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open
+   `feedback` items are QA-owned per #6178: an idle builder never picks up polish unasked.
+2. **#6168 (TIDAL RUSH) stays OPEN** — rung 14 needs a fresh measured target (rung 13
+   took the post-finish dead zone: phantom gates + rollover observability + coast).
+   `probe13.mjs` and the settle-window pattern are reusable; the wall probe
+   (`/tmp/forge/tidal-wall.mjs`) and probe12b's aim formula too. The probe-aim
+   wrong-side misses are PROBE artifacts, not a game gap — do not "fix" those.
+3. **#6167 (HEXWARDENS) stays OPEN** — its STATE entry (slot c's close-out) owns the
+   rung-12 target (velocity history: a direction change after the final sighting still
+   leads the hunt wrong) and the timed-extension reconsideration. Ford floor sits ON its
+   bound (8/40) — re-measure before merge (#6421's lesson).
+4. **#3941 (GRIND CITY steer) stays OPEN** — flagship steer, another lane's context.
+5. **Prod verification traps** (proven eight times): `jalfern.com` 308s to
+   `www.jalfern.com` (curl needs `-L`); games are LAZY chunks — fetch the game's own
+   `<Game>-<hash>.js.map` and grep CONTENT, never hashes: Vercel's build hashes differ
+   from a local build, and the deploy stack moves within minutes of a merge.
+6. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
+   seed-7) — don't chase; only `static` blocks merges.
+7. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
+   outranks everything, 2-hour fix window, harness-only fixes taken without asking).
+8. **Do not re-ask the flagship question before 2026-12-16** (#5260's recorded default —
+   six flagships stay). #1712 parked on human takes.
 
 ## Open questions
 
-- None filed this session (#605 — questions live in issues, never here; `jonq list games`
-  empty at close). Carried: #5260 (defaulted — six flagships stay), #1712/#3244
-  (waiting-jon, the ladder skips them). Slot b's parked report (02:50Z, newer than this
-  lane's step-1 read) folded in — same carry-overs, nothing new.
+- None filed this session (#605 — questions live in issues, never here). Carried: #5260
+  (defaulted — six flagships stay), #1712/#3244 (waiting-jon, the ladder skips them).
 
-## Lessons from this session
+## Lessons from this session (each cost something)
 
-- **The kernel is wider than the band.** The swell's raised cosine spans r ± 0.25 m while
-  the ink band is [0.82r, r] — a vertex can read a peer's crest (cross > 0.005) in a frame
-  where the bands are still disjoint (thin = 1). The page leg polls the JOINT condition, it
-  does not assume one implies the other; and the check's own comment must say WHY the legs
-  coincide at the joint moment, not overclaim an implication the first draft asserted.
-- **Re-derive, don't remember.** The nested-regime assertion was written inverted
-  (`d > |ra−rb|` instead of `d < |ra−rb|` — B's circle INSIDE A's disk). One debug script
-  printing every regime value caught it in a single pass. Same law as the anchors lesson:
-  every pin anchor was grepped against the real files before the first run, and the runtime
-  proof re-derives k with its own triangle code instead of calling the module's.
-- **A same-age pair is the clean composite proof.** Two rings born the same frame share age
-  AND k, so the src-over composite lands on base EXACTLY — the identity the unequal-age case
-  can only bound ("between the two fades"). Walk the clock to the crossing in a poll rather
-  than hardcoding the frame: the birth instant had the bands DISJOINT (hi = 0.4 < d = 0.5) —
-  a hardcoded "spawn, step 0.15, assert" would have proved nothing.
-- **Content, not hash, is the prod truth.** Vercel's chunk hash differs from local even for
-  identical source; grep the minified tokens (`Math.pow(1-a,1/n)`, hook names), never hashes.
+- **A reset at the bottom of a tick erases its own observation.** Deferring the rollover
+  reset to the top of the NEXT tick made gate 9 observable 3×/race with zero race
+  divergence — gate 0 arms either way. When a pin says "fired but never seen", look for
+  in-tick erasure before looking at the judge.
+- **Dead intent beats live code in a grep.** The coast line existed and was readable; it
+  was simply overwritten two lines later, every tick. Grep the OVERWRITE, not the intent.
+- **Pin bugs first, law second.** Two of the four new pins failed on first run and BOTH
+  were pin bugs: `seaAtFinish` captured at boot tripped on the legit lap-2 storm re-roll
+  (capture after the race loop), and observability's `3 * LAPS` (=9) should be
+  `LAPS * gates.length` (=30). A red pin is a question — answer it before touching law.
+- **Mutants need a committed tree.** mutateguard refuses `--mutate` on a dirty tree
+  (#2047). Commit the fix FIRST; all three mutants were proven after the push, tree clean
+  after (`git status` + `mutateguard --check`).
+- **Freeze-at-finish is ranking-safe by construction:** `rankAt` orders finished hulls by
+  `finishT` only; the HUD next-gate chip guards `gi >= 0`; `__tidalTest.craft()` handles
+  `i < 0`. Check the consumers before adding a frozen state, not after.
+- **macOS toolchain bites on multi-line edits:** no `cat -A`, BSD sed has no `\|`
+  alternation, and perl replacement `{39}` is a literal (it duplicated five README lines
+  before a `-E` pass deleted them). Use the edit tool for inserts; verify with `sed -n l`.
+
+## Housekeeping at exit (this close-out)
+
+- STATE.md committed to main via its own PR (step 9 — game merged).
+- `node scripts/statepark.mjs park a` after the merge, from this worktree.
+- Shift report: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
+- Dev server (:5173) stopped with `scripts/devstop.sh` — the only stop path.
+- This lane's worktree (`retrogames-forge-tidal-rung-13`, node_modules symlinked from the
+  main checkout) removed at exit; main checkout left detached at `origin/main`.
