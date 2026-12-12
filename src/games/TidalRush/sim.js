@@ -548,7 +548,24 @@ function stepCraft(gs, c, pad) {
     // --- gates & laps ------------------------------------------------------
     const pr = progressAt(gs.course, c.progIdx, c.progress, c.x, c.z)
     c.progress = pr.s; c.progIdx = pr.idx
-    const nextPending = c.judged.findIndex((j) => j === 0)
+    // rung 13 (#6168): the law stops at the finish line. A finished hull's
+    // gates never judge again — no phantom laps, no +100 ghosts, no storm
+    // re-roll behind the field (measured before: one 90 s settle window banked
+    // +2700 phantom points on the hero and re-rolled the sea twice while the
+    // field was still racing). progress still runs — the hull is still out
+    // there — but nothing judges, counts or pays after `finished`.
+    const racing = !c.finished
+    // The rollover reset is DEFERRED one tick: the last gate's judgement stays
+    // observable at the tick boundary — hash, transition counts, the HUD —
+    // exactly like every other gate. It used to be erased inside the same tick
+    // that stamped it (measured: gate 9 fired 3× per race, was observable 0×,
+    // transition counts read 27/30). Gate 0 arms on the next tick either way,
+    // so the race itself is untouched — only the rollover tick's snapshot sees
+    // the completed set.
+    if (racing && c.judged.every((j) => j !== 0)) c.judged = new Array(N_GATES).fill(0)
+    // -1 while frozen (or between the set completing and the deferred reset):
+    // the loop's `i !== nextPending` guard then skips every gate.
+    const nextPending = racing ? c.judged.findIndex((j) => j === 0) : -1
     for (let i = 0; i < N_GATES; i++) {
         if (c.judged[i] !== 0) continue
         // Only the NEXT gate in order judges — a shortcut across the middle can
@@ -579,7 +596,7 @@ function stepCraft(gs, c, pad) {
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'miss', i, id: c.id })
         }
     }
-    if (c.judged.every((j) => j !== 0)) {
+    if (racing && c.judged.every((j) => j !== 0)) {
         c.lap += 1
         c.judgedEpoch += 1
         if (c.lap > LAPS && !c.finished) {
@@ -614,15 +631,21 @@ function stepCraft(gs, c, pad) {
                 gs.events.push({ t: gs.tick, type: 'swell', lap: c.lap })
             }
         }
-        c.judged = new Array(N_GATES).fill(0)
+        // (the reset that used to live here is deferred to the top of the next
+        // tick — rung 13 — so the last gate's judgement stays observable)
     }
-    syncTarget(gs, c)
+    if (racing) syncTarget(gs, c)
 
     // --- drive ---------------------------------------------------------------
-    if (c.finished) { c.throttle = 0.25 } // coast across; keep it lively
     let cap = c.penalty > 0 ? PENALTY_CAP : 1
     c.penalty = Math.max(0, c.penalty - DT)
-    c.throttle = pad.throttle * cap
+    // rung 13 (#6168): the coast is REAL — a finished hull runs a quarter
+    // throttle across the show-down. This intent used to sit two lines up and
+    // get overwritten by the pad line below (measured: finished hulls kept the
+    // pad's full throttle and phantom-raced the gates at speed). vCap already
+    // caps a finished hull at 0.7 and boost is off (#3220); steering still
+    // answers the pad — the rider watches the field from a coasting ski.
+    c.throttle = c.finished ? 0.25 : pad.throttle * cap
     c.steer = pad.steer
 
     c.boosting = pad.b && c.boost > 0 && !c.finished

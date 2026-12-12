@@ -31,7 +31,8 @@ surface of truth:
   — one trick per air: whichever completes first claims it (a paid handstand
   lands the other verbs inert). Buoy gates alternate RED (pass right) /
   YELLOW (pass left) judged by heading AT THE BUOY'S ABEAM — physical
-  passage, never at the judgement circle's rim (rung 12). Miss-policing is
+  passage, never at the judgement circle's rim (rung 12), and never past the
+  finish line (rung 13: a finished hull's gates freeze). Miss-policing is
   progress-based (rung 2): past the gate line unjudged — geometrically *or*
   by course arc, at ANY lateral distance — is a miss; the rung-1 18 m corridor
   loophole is closed, and gates only judge in order (no shortcut pre-judging).
@@ -189,7 +190,7 @@ byte-identical.
 ## Verify
 
 ```
-npm run tidalcheck                     # 402 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 417 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -223,7 +224,12 @@ npm run tidalcheck                     # 402 gates: boot, rules, win (both bays)
                                        #   headland skim (#6168 rung 11: head-on recovers inside
                                        #   1 s yet still pays ≥40% of the impact, 70° glancing
                                        #   skip keeps ≥35%, steer-the-roll escape in ≤3 s, storm
-                                       #   parity, source law pin, bay still bounded)
+                                       #   parity, source law pin, bay still bounded),
+                                       #   rim law (#6168 rung 12: gates judge at the abeam
+                                       #   passage, FLIP + mirror passage pairs),
+                                       #   finish freeze (#6168 rung 13: the law freezes at the
+                                       #   line — zero phantom events/points in a 90 s settle
+                                       #   window, all 30 gate judgements observable, coast real)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -274,6 +280,9 @@ node scripts/tidalcheck.mjs --mutate=wakegrain   # LITE grain gate dead — must
 node scripts/tidalcheck.mjs --mutate=wakerideglow # haze rides above the crests — must go red (#6168 rung 10)
 node scripts/tidalcheck.mjs --mutate=wallgrind0 # headland scrub zeroed — must go red (#6168 rung 11)
 node scripts/tidalcheck.mjs --mutate=wallrate0  # skim roll dead — must go red (#6168 rung 11)
+node scripts/tidalcheck.mjs --mutate=phantomgate # the law races past the line again — must go red (#6168 rung 13)
+node scripts/tidalcheck.mjs --mutate=coastdead  # a finished hull keeps full throttle — must go red (#6168 rung 13)
+node scripts/tidalcheck.mjs --mutate=resetnever # the last gate's judgement erased in-tick — must go red (#6168 rung 13)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -343,6 +352,45 @@ mutant `judgerim` (revert to the rim law) proven red — all 5 pins, nothing
 else. The 6b trick tests now launch from a gate-inert bay spot: a trick air
 crossing a real abeam line rightly pays the gate.
 
+## Rung 13 — the law stops at the line (#6168)
+
+Two artifacts measured off the same probe (`probe13.mjs`, pure Node, both
+bays, 90 s settle window after the field crossed):
+
+- **Phantom gates (Artifact B).** The gates-&-laps block kept judging a
+  finished hull: it rolled laps, banked `+100` ghosts and re-rolled the
+  storm sea *behind the field*. Measured before: one settle window banked
+  **+2700 phantom points on the hero** (sunny) / +2600 (storm) — 27/26
+  phantom pass events, 2 phantom lap events, `seaRerolled: true` in storm,
+  rivals inflated up to +5208 on the settle sheet and the net podium (both
+  read `c.score`). The block now freezes at the line via
+  `const racing = !c.finished`: `progressAt` still runs (the hull is still
+  on the water) but nothing judges, counts, pays or re-rolls after
+  `finished`. `nextPending = -1` while frozen makes the existing loop guard
+  skip every gate — no re-indent churn.
+- **The erased last gate (Artifact A).** The rollover reset
+  (`c.judged = new Array(N_GATES).fill(0)`) used to sit at the *bottom* of
+  the same tick that stamped the final gate, so gate 9's judgement was
+  observable **0× per race** despite firing 3× (transition counts read
+  27/30). The reset is now deferred to the *top* of the next tick — gate 0
+  arms on the next tick either way, so the race is byte-identical through
+  the finish (finishTick 4505 sunny / 4968 storm, scores 8473/8324
+  unchanged) and every gate judgement, including the last, is observable at
+  the tick boundary like all the others (transitions 30/30, gate-9 seen 3×).
+- **The dead coast.** `if (c.finished) { c.throttle = 0.25 }` sat two lines
+  above `c.throttle = pad.throttle * cap` and was overwritten every tick —
+  finished hulls phantom-raced the gates at full pad speed. The intent is
+  now a ternary in drive: a finished hull runs quarter throttle under a full
+  pad and sheds speed (vCap ×0.7 and boost-off were already finish-aware;
+  steering still answers the pad — the rider watches the field from a
+  coasting ski).
+
+Measured after: zero phantom events, zero banked points, sea frozen in both
+bays; race through the line byte-identical. Pinned by 4 rung-13 pins (per-bay
+freeze with per-hull own-finish bank measurement, observability, coast);
+mutants `phantomgate` (racing guard off), `coastdead` (throttle ternary
+dead) and `resetnever` (reset back to the bottom) proven red.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -391,10 +439,10 @@ crossing a real abeam line rightly pays the gate.
   plus a seat-only drive-out tone), so a disciplined field visibly roosters
   its clean exits; ~~what stays open is the hull's reflection on the water
   plane~~ **CLOSED by rung 9** (a real planar mirror — engine note above).
-  Still missing: nothing queued on the #6168 chain beyond rung 9 — rung 11
-  took the headland anchor and rung 12 the rim judgement, both off playtest
-  measurement (above); the next rung again needs a fresh measured target
-  (README + playtest). Series is
+  Still missing: nothing queued on the #6168 chain beyond rung 13 — rung 11
+  took the headland anchor, rung 12 the rim judgement and rung 13 the
+  post-finish phantom gates, all off playtest/probe measurement (above); the
+  next rung again needs a fresh measured target (README + playtest). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)

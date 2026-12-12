@@ -36,6 +36,9 @@
 //      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=judgerim    (rim judgement returns → red, #6168 rung 12)
+//      node scripts/tidalcheck.mjs --mutate=phantomgate (the law races past the line again → red, #6168 rung 13)
+//      node scripts/tidalcheck.mjs --mutate=coastdead   (a finished hull keeps full throttle → red, #6168 rung 13)
+//      node scripts/tidalcheck.mjs --mutate=resetnever  (the last gate's judgement is erased in-tick again → red, #6168 rung 13)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -260,6 +263,14 @@ if (MUT) {
         // with the circle instead of at passage: a correct passage corrected
         // late reads MISS, and the grid spawn pre-judges gate 0 before GO.
         judgerim: { file: 'src/games/TidalRush/sim.js', from: 'if (along >= 0) judgeGate(gs, c, gt, i)', to: 'judgeGate(gs, c, gt, i)', note: 'rim judgement returns — the side is read at first contact, not at passage' },
+        // #6168 rung 13: the freeze dies — a finished hull phantom-races the
+        // gates again (+100 ghosts, phantom laps, storm re-roll behind the field).
+        phantomgate: { from: 'const racing = !c.finished', to: 'const racing = true', note: 'the law never stops at the line — the settle window banks phantom points again' },
+        // #6168 rung 13: the coast dies — the dead "coast across" intent stays dead.
+        coastdead: { from: 'c.throttle = c.finished ? 0.25 : pad.throttle * cap', to: 'c.throttle = pad.throttle * cap', note: 'a finished hull keeps the pad\'s full throttle and races the ghosts at speed' },
+        // #6168 rung 13: the deferred reset dies — the rollover never re-arms, so
+        // the last gate's judgement is erased in-tick again AND lap 2 never arms.
+        resetnever: { from: 'if (racing && c.judged.every((j) => j !== 0)) c.judged = new Array(N_GATES).fill(0)', to: 'if (racing && false) c.judged = new Array(N_GATES).fill(0)', note: 'the gateset never re-arms — the race itself dies, the observability fix with it' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -3437,6 +3448,74 @@ console.log('\n24. the hull reflection (rung 9)')
             && simSrc.includes('SKIM_RATE * into * DT')
             && !simSrc.includes('c.speed *= 0.90'),
             'WALL_GRIND/SKIM_RATE are the whole law — nothing scrubs a glancing hit to a stop')
+    }
+}
+
+// --- #6168 rung 13: the law stops at the finish line -------------------------------
+// Measured before the fix, seed 7: one 90 s settle window banked +2700 phantom
+// points on the hero (27 phantom "CLEAN +100" passes + 2 phantom lap events),
+// the STORM sea re-rolled twice behind the field that was still racing, and
+// every early finisher carried phantom bank onto the settle sheet / net podium
+// (rivals up to +5208). And the lap rollover erased the last gate's judgement
+// inside the same tick that stamped it: gate 9 fired 3× per race and was
+// observable 0× at any tick boundary — transition counts read 27/30. The race
+// itself is untouched through the line (finishTick and every score byte-identical
+// before/after; the win pins in section 7 still pass on the same seeds).
+{
+    // A. the freeze: past the hero's line nothing judges, counts or pays — for
+    //    the WHOLE settle window, both bays; each hull's bank is measured from
+    //    its OWN finish so legit race points are not conflated with ghosts.
+    for (const bay of ['sunny', 'storm']) {
+        const gs = makeGame(7, bay)
+        let ticks = 0
+        while (!gs.done && ticks < 60 * 240) { step(gs, autoPad(gs)); ticks++ }
+        const seaAtFinish = JSON.stringify(gs.seaTarget)
+        const heroScore = gs.score
+        const atOwn = {}
+        let phantom = 0
+        for (let t = 0; t < 60 * SETTLE_CAP_S; t++) {
+            step(gs, autoPad(gs))
+            phantom += gs.events.filter((e) => e.type === 'pass' || e.type === 'miss' || e.type === 'lap' || e.type === 'swell').length
+            for (const c of gs.crafts) if (c.finished && !(c.id in atOwn)) atOwn[c.id] = c.score
+        }
+        const banked = gs.crafts.filter((c) => c.id in atOwn).map((c) => c.score - atOwn[c.id])
+        ok(`rung 13 ${bay}: the law freezes at the line — zero phantom events, zero banked points across the settle window`,
+            phantom === 0 && banked.every((b) => b === 0) && gs.score === heroScore
+            && JSON.stringify(gs.seaTarget) === seaAtFinish,
+            `phantom=${phantom} banked=[${banked}]`)
+    }
+
+    // B. observability: every judgement lives at least one tick — gate 9's is
+    //    no longer erased inside its own. 3 laps × 10 gates = 30 observed
+    //    transitions, and each lap's LAST gate shows its 0→judged edge.
+    {
+        const gs = makeGame(7)
+        let prev = gs.crafts[0].judged.slice()
+        let transitions = 0, gate9 = 0
+        let ticks = 0
+        while (!gs.done && ticks < 60 * 240) {
+            step(gs, autoPad(gs)); ticks++
+            const j = gs.crafts[0].judged
+            for (let i = 0; i < j.length; i++) if (prev[i] === 0 && j[i] !== 0) transitions++
+            if (prev[9] === 0 && j[9] !== 0) gate9++
+            prev = j.slice()
+        }
+        ok('rung 13: all 30 gate judgements are observable — the last gate is no longer erased in-tick',
+            transitions === LAPS * gs.course.gates.length && gate9 === 3, `transitions=${transitions} gate9=${gate9}`)
+    }
+
+    // C. the coast is real: a finished hull runs a quarter throttle under a FULL
+    //    pad and sheds speed across the show-down (the old dead line above the
+    //    pad law never reached the wheels).
+    {
+        const gs = makeGame(7)
+        let ticks = 0
+        while (!gs.done && ticks < 60 * 240) { step(gs, autoPad(gs)); ticks++ }
+        const c = gs.crafts[0]
+        const vAt = c.speed
+        for (let t = 0; t < 60 * 3; t++) step(gs, { throttle: 1, steer: 0, brake: false, a: false, b: false })
+        ok('rung 13: the coast is real — a finished hull runs 0.25 throttle under a full pad and sheds speed',
+            c.throttle === 0.25 && c.speed < vAt, `throttle=${c.throttle} v ${vAt.toFixed(1)}→${c.speed.toFixed(1)}`)
     }
 }
 
