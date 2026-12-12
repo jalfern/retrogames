@@ -9,6 +9,10 @@
 // five lost to the Σ70 baseline (129 / 121 / 89 / 109 / 95) — the shapes and
 // the why are in src/games/TidalRush/README.md §rung 16. The protocol itself
 // is the deliverable: the next lever measures the same way.
+// Rung 17 record: the drift-derivative convergence WON through this protocol —
+// W9/R55/K0.35/B0.4 → Σ69 (P1 24/24, head finT 79.5 held, gap 11.2); the
+// sweep and the lost shapes (W5/W7.5/K0.2/R20) are in README.md §rung 17.
+// Σ69 is the baseline the next rung measures against.
 import { makeGame, step, autoPad } from '../src/games/TidalRush/sim.js'
 
 const SEEDS = [7, 8, 12, 42, 99, 1234, 2026, 3141, 5150, 6168, 424242, 0x5eed]

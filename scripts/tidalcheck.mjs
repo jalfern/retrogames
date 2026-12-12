@@ -288,6 +288,16 @@ if (MUT) {
         stageup: { from: 'export const STAGE_UP = 18', to: 'export const STAGE_UP = 0', note: 'the staging point sits ON the buoy — no upstream room to square up' },
         stagerange: { from: 'export const STAGE_R1 = 55', to: 'export const STAGE_R1 = 200', note: 'the staging window swallows the whole lap — every hull rides the slingshot' },
         stagex: { from: 'export const STAGE_X = 2', to: 'export const STAGE_X = 1', note: 'the staging offset is not doubled — the squaring-up geometry collapses (measured: gate 3 back to 43)' },
+        // #6168 rung 17 — THE DRIFT-derivative CONVERGENCE: wide AND widening
+        // gets a steer bias against the drift, proportional to the rate with a
+        // ceiling. Each term of the gate gets a mutant; the pins on the pad
+        // itself go red.
+        driftoff: { from: 'if (!c.airborne && c.trickArmed === 0 && dGate < DRIFT_R', to: 'if (false && !c.airborne && c.trickArmed === 0 && dGate < DRIFT_R', note: 'the drift law never fires — wide drifters skip the gates again (#6168)' },
+        driftinv: { from: 'if (widen > 0) steer', to: 'if (widen < 0) steer', note: 'the law reads the derivative backwards — converging hulls get slung, wideners left alone' },
+        driftside: { from: "const drSign = gt.color === 'red' ? 1 : -1", to: "const drSign = gt.color === 'red' ? -1 : 1", note: 'the bias pushes the wrong way — widening becomes a dive deeper out' },
+        driftrange: { from: 'dGate < DRIFT_R', to: 'dGate < 200', note: 'the drift window swallows the whole lap — every wide hull is steered from the last gate on' },
+        driftw: { from: 'export const DRIFT_W = 9', to: 'export const DRIFT_W = 5', note: 'the trigger sits inside the designed wide line — the staging rides get dragged off theirs (measured: Σ72)' },
+        driftb: { from: 'export const DRIFT_B = 0.4', to: 'export const DRIFT_B = 1.0', note: 'the bias ceiling is gone — the nudge becomes a re-aim (V3\'s disease)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -303,7 +313,8 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
-    STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X } = await import('../src/games/TidalRush/sim.js')
+    STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -3682,6 +3693,125 @@ console.log('\n24. the hull reflection (rung 9)')
     aim(px, pz)
     ok('rung 15: airborne stays plain — the air belongs to the flip commit (rung 8)',
         rivalPad(gs, c).steer === 0)
+}
+
+// #6168 rung 17 — THE DRIFT-derivative CONVERGENCE: wide AND widening gets a
+// steer bias against the drift, proportional to the rate (DRIFT_K × widen)
+// with a ceiling (DRIFT_B) — a nudge, never a re-aim. Grounded + un-armed +
+// inside DRIFT_R, the same fence as the ease (the air canon, rung 8). One-sided
+// ON PURPOSE: a converging hull is already fixing itself and gets no law.
+// The measured disease (probe16, the Σ70 residue): 19 wide-correct skips, all
+// red gates, storm-heavy — hulls drifting WIDE on the CORRECT side (12–18 m,
+// never entering the 9 m circle) while every law sleeps. The winning shape
+// (probe17, 24 races): W9/R55/K0.35/B0.4 → Σ69, head finT 79.5 held. Pinned
+// §20-style on the pad: the hand-copy of the law is bit-exact (skill 0 makes
+// the strain factor exactly 1 — the slice-5 pattern), every gate term gets a
+// silent twin, and the fire gets a ceiling + a proportional-region pin.
+// Rival-only — autoPad (the head) keeps the plain line. Zero rng draws.
+{
+    // constants hand-copied from sim.js — re-tuning the law reddens the pins on
+    // purpose; the constants ARE the law (measured: probe17 sweep, W9 wins).
+    ok('rung 17: the drift constants are the measured law (hand-copy match)',
+        DRIFT_W === 9 && DRIFT_R === 55 && DRIFT_K === 0.35 && DRIFT_B === 0.4,
+        `${DRIFT_W}/${DRIFT_R}/${DRIFT_K}/${DRIFT_B}`)
+
+    const gs = makeGame(7, 'sunny')
+    const c = gs.crafts[1] // MAKO — id 1, off = +2.3 on red gate 0
+    const gt = gs.course.gates[0] // red ⇒ the correct side is +lat
+    const lat = { x: gt.tangent.z, z: -gt.tangent.x } // left of travel
+    const tan = gt.tangent
+    const px = gt.x + lat.x * 2.3, pz = gt.z + lat.z * 2.3 // the plain target
+    // skill 0 ⇒ the strain factor is exactly 1: the base steer is
+    // clamp(d / 0.55) bit-exact, so the hand-copy below can mirror it
+    c.skill = 0
+
+    // seat the hull `oLat` m on the correct side, `up` m upstream of the buoy,
+    // heading tilted psi rad off the tangent toward +lat (psi > 0 ⇒ widening)
+    const seat = (oLat, up, psi, over = {}) => {
+        Object.assign(c, {
+            x: gt.x + lat.x * oLat - tan.x * up,
+            z: gt.z + lat.z * oLat - tan.z * up,
+            speed: 12, vy: 0, airborne: false, trickArmed: 0, boost: 0, ...over,
+        })
+        c.heading = Math.atan2(tan.x * Math.cos(psi) + lat.x * Math.sin(psi),
+            tan.z * Math.cos(psi) + lat.z * Math.sin(psi))
+    }
+    // the hand-copy: base steer, then the drift bias — gate and derivative
+    // verbatim (red gate 0 ⇒ drSign = +1, sqCorrect = the raw lat offset)
+    const law = () => {
+        const want = Math.atan2(px - c.x, pz - c.z)
+        let d = want - c.heading
+        while (d > Math.PI) d -= Math.PI * 2
+        while (d < -Math.PI) d += Math.PI * 2
+        const base = Math.max(-1, Math.min(1, d / 0.55))
+        const sqCorrect = (c.x - gt.x) * lat.x + (c.z - gt.z) * lat.z
+        const gated = !c.airborne && c.trickArmed === 0
+            && Math.hypot(gt.x - c.x, gt.z - c.z) < DRIFT_R && sqCorrect > DRIFT_W
+        const widen = c.speed * (Math.sin(c.heading) * lat.x + Math.cos(c.heading) * lat.z)
+        const bias = gated && widen > 0 ? Math.min(DRIFT_B, DRIFT_K * widen) : 0
+        return { steer: Math.max(-1, Math.min(1, base - bias)), base, widen, bias }
+    }
+
+    // (a) the fire: 10 m wide (past DRIFT_W), 51 m out (inside the window),
+    //     heading past the tangent toward the correct side — widening at 12 m/s
+    //     clears the ceiling, the steer takes DRIFT_B against the drift
+    seat(10, 50, 0.15)
+    const rngS = gs.rngS
+    const fire = rivalPad(gs, c)
+    const L = law()
+    ok('rung 17: wide AND widening — the steer takes the bias (bit-exact)',
+        fire.steer === L.steer, `${fire.steer} vs ${L.steer}`)
+    ok('rung 17: the fire state clears the ceiling — the bias is DRIFT_B exactly',
+        L.widen > 0 && DRIFT_K * L.widen >= DRIFT_B && L.bias === DRIFT_B,
+        `widen=${L.widen.toFixed(4)}`)
+    ok('rung 17: the bias is a nudge inside the clamp — the pin sees it move',
+        L.base !== fire.steer && Math.abs(L.steer) < 1, `${L.base} → ${fire.steer}`)
+    ok('rung 17: the drift law draws zero rng — the lockstep stream stands still',
+        gs.rngS === rngS, `${rngS} → ${gs.rngS}`)
+
+    // (b) the proportional region: same state at 2 m/s — widening below the
+    //     ceiling, the bias is DRIFT_K × widen, not DRIFT_B
+    c.speed = 2
+    const slow = rivalPad(gs, c)
+    const S = law()
+    ok('rung 17: below the ceiling the bias is proportional — DRIFT_K × widen',
+        slow.steer === S.steer && S.bias > 0 && S.bias < DRIFT_B
+        && S.bias === DRIFT_K * S.widen, `${slow.steer} vs ${S.steer} (bias ${S.bias})`)
+    c.speed = 12
+
+    // (c) one-sided: converging (widen < 0) gets no law — the plain corner
+    //     steer, bit-exact (the hull is already fixing itself)
+    seat(10, 50, -0.1)
+    const conv = rivalPad(gs, c)
+    const C = law()
+    ok('rung 17: converging stays plain — one-sided on the derivative',
+        conv.steer === C.steer && C.widen < 0 && C.bias === 0,
+        `${conv.steer} vs ${C.steer} (widen ${C.widen.toFixed(3)})`)
+
+    // (d) below DRIFT_W the designed line owns the hull — 8 m wide and
+    //     widening is still the racing line (W=5 dragged the staging rides: Σ72)
+    seat(8, 50, 0.15)
+    const narrow = rivalPad(gs, c)
+    const N = law()
+    ok('rung 17: inside DRIFT_W the law sleeps — the designed wide line is not drift',
+        narrow.steer === N.steer && N.bias === 0 && N.widen > 0,
+        `${narrow.steer} vs ${N.steer}`)
+
+    // (e) beyond DRIFT_R the lap is not one long correction
+    seat(10, 56, 0.15)
+    const far = rivalPad(gs, c)
+    const F = law()
+    ok('rung 17: beyond the window the law sleeps — 56.9 m out is not an approach',
+        far.steer === F.steer && F.bias === 0 && F.widen > 0,
+        `${far.steer} vs ${F.steer}`)
+
+    // (f/g) the air canon fences it — airborne and trick-armed stay plain
+    seat(10, 50, 0.15, { airborne: true, vy: 0.5, y: 5 })
+    ok('rung 17: airborne stays plain — the air belongs to the flip commit (rung 8)',
+        rivalPad(gs, c).steer === law().base)
+    seat(10, 50, 0.15, { trickArmed: 2 })
+    ok('rung 17: a trick-armed hull stays plain — the commit owns the steer',
+        rivalPad(gs, c).steer === law().base)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

@@ -118,6 +118,23 @@ export const STAGE_R0 = 20   // metres — inside this the plain target + the ea
 export const STAGE_R1 = 55   // metres — beyond this the upstream point is a slingshot
 export const STAGE_UP = 18   // metres upstream of the buoy the staging point sits
 export const STAGE_X = 2     // the correct-side offset multiplier at the staging point
+// rung 17 (#6168): THE DRIFT-derivative CONVERGENCE — the blind spot with a
+// trigger. Measured disease (probe16, the Σ70 residue): 19 wide-correct skips,
+// all red gates, storm-heavy — hulls drifting WIDE on the CORRECT side (d
+// 12–18 m, never entering the 9 m circle) while every law sleeps: staging and
+// the ease fire wrong-side only, and the plain target's inward correction is
+// too weak against the storm crosswind at the bulge. The read is the DRIFT,
+// not the position: the hull's own velocity projected on the gate's lateral
+// axis (pure state — zero rng draws, no history). Wide AND widening → a steer
+// bias fights the widening directly, proportional to the rate; the bias
+// releases the moment the widening stops, so the hull converges back to its
+// plain line instead of being slung to a new approach angle (V3's disease:
+// intercept ≠ chord-ride), and the designed wide line (STABLE — rate ≈ 0)
+// sleeps (V2's disease: it could not tell designed-wide from drift).
+export const DRIFT_W = 9   // metres of correct-side offset — beyond the designed line (2.3/3.6) the law wakes
+export const DRIFT_R = 55    // metres — the same window the staging law owns
+export const DRIFT_K = 0.35  // steer per m/s of widening
+export const DRIFT_B = 0.4   // the bias ceiling — a nudge, never a re-aim
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -1008,6 +1025,19 @@ export function rivalPad(gs, c) {
     if (!c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R
         && sqCorrect < 0 && c.speed > SQ_EASE_V) {
         throttle = Math.min(throttle, SQ_EASE_F)
+    }
+    // rung 17: the drift-derivative convergence — wide AND widening, grounded +
+    // un-armed (the air canon fences it, rung 8; same fence timing as the ease).
+    // widen is the hull's own velocity on the correct-side axis: +steer drives
+    // the velocity toward +lat, so the bias pushes −sideSign against the drift.
+    // One-sided ON PURPOSE — a converging hull (widen ≤ 0) is already fixing
+    // itself and gets no law; the bias releases as the widening stops, so the
+    // hull returns to its plain line instead of a new approach angle (V3).
+    if (!c.airborne && c.trickArmed === 0 && dGate < DRIFT_R
+        && sqCorrect > DRIFT_W) {
+        const drSign = gt.color === 'red' ? 1 : -1
+        const widen = c.speed * drSign * (Math.sin(c.heading) * lat.x + Math.cos(c.heading) * lat.z)
+        if (widen > 0) steer = Math.max(-1, Math.min(1, steer - drSign * Math.min(DRIFT_B, DRIFT_K * widen)))
     }
     const b = c.boost > 0.5 && Math.abs(d) < 0.25 && !c.finished
     // rung 8: the approach law — release/bank the trick commit, gas through the
