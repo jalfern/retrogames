@@ -443,6 +443,67 @@ remainder tracks the airborne-launch anatomy (probe14g): heading frozen off a
 crest, the grounded law cannot reach it, and an airborne brake is the flip
 commit. A later rung would need an air-side law that does not fight rung 8.
 
+## Rung 15 — the staging law squares the line upstream (#6168)
+
+The rung-14 residue claimed the disease was the airborne-launch anatomy. The
+probe said otherwise (probe15, same 24-race protocol, baseline Σ162
+reproduced bit-exact): **the air is not primary** — of 134 launched hulls,
+117 were ALREADY wrong-side at launch; **149/162 misses were WIDE at
+judgment** (outside the gate ellipse, not rim-hugging); gate 3 alone ate 100;
+storm ate 120/162; and the rung-14 ease was live in 159/162 — shedding speed
+cannot fix lateral error, it only arrives slower. The rivals owned it
+(TUNDRA 63, MAKO 55; the head 44): the plain target is a point ON the buoy, so
+a wide hull steers at it and crosses the judgment circle still wide.
+
+The shapes that lost (probe15b/c, all on the 24 races):
+
+- **Staging alone** (W1): Σ162→115 — real, but P1 fell 24→23/24; the wide
+  hulls still arrive too fast for the corner lift to settle.
+- **Ease-35 alone** (W2): Σ171 — WORSE than baseline; a wider window without
+  the aim move just bleeds gas on lines that were never wrong enough to need
+  it, and the corner geometry still aims at the buoy.
+- **Course-line lookahead** (W3, aim at the next gate's line): Σ181 — the
+  hulls skip the current buoy entirely.
+- **Margin −2 m on judgment** (W5): Σ78 but P1 22/24 — buying misses by
+  moving the spec is not a fix (fidelity beats provability).
+- **Single offset** STAGE_X=1 (W6): Σ77 but gate 3 back to 43 — the doubled
+  offset IS the squaring-up geometry.
+- **12 m upstream** (W7): Σ116 — not enough room to square up at 13+ m/s.
+- **26 m upstream** (W8): Σ167, field gap 29.6 s — the slingshot overshoots
+  and the crawl opens the field.
+
+What shipped is the **staging law** (W4): wrong side (`stCorr < 0`), between
+`STAGE_R0` 20 m and `STAGE_R1` 55 m of the gate, grounded — the aim point
+moves `STAGE_UP` 18 m UPSTREAM of the buoy on a doubled correct-side offset
+(`STAGE_X` 2), so the hull arcs around the buoy and crosses the judgment
+circle already squared. Inside 20 m / beyond 55 m / airborne / correct side,
+the plain target owns the aim. Rung 14's ease window widens 20→35 m
+(`SQ_EASE_R`) — the ease now sheds onto the squared line instead of fighting
+lateral error. Rival-only (`rivalPad`): the head keeps the plain line, and the
+win pins prove the course with it. Zero rng draws — the lockstep stream never
+moves. Measured (probe15 live): Σ misses **162→70** (yellow 156→47), gate 3
+**100→28**, wide **151→68**, P1 **24/24 held**, per-rival KAI 44→40 /
+MAKO 55→14 / TUNDRA 63→16, head finT 79.4→79.5 (law untouched — the field
+moved, not the head), field gap 15.4→8.6 s (narrows; STATE only warned about
+widening).
+
+Pinned by 9 rung-15 pins on the pad itself (§20 style): the constants
+hand-copied, the fire bit-exact (heading at the staging point ⇒ steer = 0
+exactly; heading at the plain target ⇒ residual steer — the move is real),
+never-brake, zero-rng, and four silent twins — one state term flipped each
+(correct side, beyond the window, inside STAGE_R0, airborne). Mutants
+`stageoff` (law dead), `stageinv` (side inverted), `stageup` (point on the
+buoy), `stagerange` (window swallows the lap), `stagex` (offset not doubled)
+proven red. Suite 435/435.
+
+Honest residue: **red misses 6→23** — a composition shift, accepted: the
+outward drift was hurting the yellow gates specifically (the doubled offset
+pushes wide hulls around, and red/yellow penalties are symmetric), and Σ is
+down 57%. Gate 3 still eats 28 of the 70, and 68/70 remain wide — the
+staging law squares the approach but the judgment circle is still the place
+the side is read; a later rung that moves the READ (not the rule) is the
+next lever, and it must not fight rung 8's air canon.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
