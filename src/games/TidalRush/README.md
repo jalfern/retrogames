@@ -295,7 +295,13 @@ DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start
                                          #   WR64 menu, ▲▼ walk + Space pick, first crossings
                                          #   RECORD + sheet BEST, QUIT leaves the season,
                                          #   RETIRE pays the hero zero, RESTART replays the
-                                         #   same seed with the table cleared)
+                                         #   same seed with the table cleared) plus the
+                                         #   hero-cut leg (#6249 item 2: the sink hook drives
+                                         #   KAI last through two races, THE CUT strikes the
+                                         #   hero at the midpoint, ELIMINATED sheet + OUT
+                                         #   badge, ◀ gives the season back, a fresh season
+                                         #   draws a NEW base, RETRY THE SEASON reuses the
+                                         #   SAME base full-field)
 ```
 
 CI: `tidal` scope (scripts/checks.mjs) runs tidalcheck in the browser-free
@@ -645,3 +651,33 @@ Honest gaps: one watcher per room; the live-follow step in the cabinet gates
 on pads exactly like a rider (10 s coast on a dead seat) but tidalcheck's
 in-memory mock only proves replay + buffer equality, not a full live race
 against the relay; a watcher that drops just watches no more (no rejoin ring).
+
+## The sink hook + the hero-cut leg (#6249 item 2)
+
+`tidalcheck` pins THE CUT's *law* purely: midpoint, bottom-hull strike, 2-hull
+back half, points conservation. What it cannot pin is the **browser** end-to-end
+chain — a real season actually settling on the field, the cut actually striking
+*the hero*, the ELIMINATED sheet actually rendering, and RETRY THE SEASON
+actually reusing the base. That chain needs a way to make the hero finish last
+on demand; the autoPad drives KAI to P1, so the cut would always take a CPU.
+
+The DEV hook `sink(n = 60*60*5, skill = 0.3)` (next to `autoDrive`) fills that
+gap. It sets `gs.crafts[0].skill` low and drives **seat 0 only** with
+`step(gs, hero.finished ? NO : rivalPad(gs, hero))` — the rivals keep racing
+under `step`'s internal `rivalPad` (which handles countdown + lightPhase, so
+the hook is safe mid-race). Each tick it drains events and checks
+`checkSeriesSettle()`, breaking when `sr.results.length` grows, then restores
+the hero's skill in `finally` and returns `stateOf(gs)` (null if no series).
+Because RIVALS run at 0.985/0.94 and the hero is pinned to 0.3, KAI always
+finishes last → 2 pts → bottom of the table → `theCut` returns id 0.
+
+The **hero-cut leg** in `scripts/tidaldrive.mjs` (between the slice-3 block and
+`zero page errors end-to-end`, so its page errors count) uses the hook to walk
+the whole chain on real keys: a fresh season → sink race 1 (hero last, 2 pts,
+nobody out) → real Space → sink race 2 (cut takes KAI, `out=[0]`,
+`eliminated=true`) → assert the ELIMINATED sheet DOM (season voice, struck KAI,
+OUT badge, RETRY button) → ArrowLeft back to attract → real Space → a fresh
+season on a **NEW** base → sink to the same midpoint cut → real Space RETRY →
+the **SAME** base, race 1, full field, table cleared → sink retry race 1 (no cut
+at race 1). Between every sink race the leg presses real Space (NEXT RACE) so
+the next sink lines up a fresh race rather than re-stepping a settled one.

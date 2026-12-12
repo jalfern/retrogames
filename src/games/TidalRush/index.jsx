@@ -17,7 +17,7 @@ import { padState } from '../../utils/padState'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
@@ -1555,6 +1555,30 @@ const TidalRushGame = () => {
                     for (let i = 0; i < n; i++) {
                         step(gs, autoPad(gs)); drainEvents(); checkSeriesSettle()
                         if (series ? (screenRef.current === 'over' && !!seriesRef.current) : gs.done) break
+                    }
+                    return stateOf(gs)
+                },
+                // #6249 item 2: SINK — settle the CURRENT series race with the
+                // hero deliberately last (weakest skill), rivals on their own
+                // pads, so the field settles and the sheet pays exactly as it
+                // would under real play. Used by tidaldrive to reach THE CUT.
+                sink: (n = 60 * 60 * 5, skill = 0.3) => {
+                    const sr = seriesRef.current
+                    if (!sr) return null
+                    const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+                    const hero = gs.crafts[0]
+                    const oldSkill = hero.skill
+                    const startLen = sr.results.length
+                    hero.skill = skill
+                    try {
+                        for (let i = 0; i < n; i++) {
+                            step(gs, hero.finished ? NO : rivalPad(gs, hero))
+                            drainEvents()
+                            checkSeriesSettle()
+                            if (sr.results.length > startLen) break
+                        }
+                    } finally {
+                        hero.skill = oldSkill
                     }
                     return stateOf(gs)
                 },

@@ -360,6 +360,110 @@ try {
             quitB.screen === 'attract' && quitB.st === null, JSON.stringify(quitB))
     }
 
+    // #6249 item 2 — the hero-cut drive: the one season where KAI is THE CUT
+    // hull. sink() drives the hero deliberately last (weakest skill, rivals on
+    // their own pads), so the field settles exactly as under real play and the
+    // sheet pays exactly as it would under real play. The ELIMINATED sheet is
+    // read off the DOM; ◀ hands the dead season back; a real Space re-draws a
+    // FRESH season (a NEW base); RETRY THE SEASON reuses the SAME base —
+    // seriesSeeds is pure, so race 1 lines up on the same water, full field.
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await wait(400)
+        await page.evaluate(() => window.__tidalTest.setPlayMode('series'))
+        await page.keyboard.press('Space')
+        await wait(600)
+        let hs = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('a fresh season starts full-field: nobody out, no cut yet',
+            !!hs && hs.settled === 0 && hs.out.length === 0 && hs.eliminated === false
+                && hs.standings.length === 0,
+            JSON.stringify(hs && { settled: hs.settled, out: hs.out, standings: hs.standings.length }))
+        const seedA = hs ? hs.schedule[0].seed : -1
+        // race 1: sink — the hero deliberately last, the field settles for real
+        const h1 = await page.evaluate(() => {
+            for (let i = 0; i < 5 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.sink()
+            return window.__tidalTest.seriesState()
+        })
+        const hero1 = h1 ? h1.standings.find((r) => r.id === 0) : null
+        ok('sunk race 1 settles: hero LAST with 2 pts, nobody out yet',
+            !!h1 && h1.settled === 1 && h1.out.length === 0 && h1.eliminated === false
+                && !!hero1 && hero1.pts === 2,
+            JSON.stringify(h1 && { settled: h1.settled, hero: hero1 }))
+        // real key: NEXT RACE — the midpoint ride
+        await page.keyboard.press('Space')
+        await wait(600)
+        const h2 = await page.evaluate(() => {
+            for (let i = 0; i < 5 && window.__tidalTest.seriesState().settled === 1; i++) window.__tidalTest.sink()
+            return window.__tidalTest.seriesState()
+        })
+        ok('THE CUT takes the hero at the midpoint: KAI struck, season over',
+            !!h2 && h2.settled === 2 && h2.out.length === 1 && h2.out[0] === 0 && h2.eliminated === true,
+            JSON.stringify(h2 && { settled: h2.settled, out: h2.out, eliminated: h2.eliminated }))
+        const el = await page.evaluate(() => ({
+            text: document.body.textContent,
+            struck: [...document.querySelectorAll('span')].some((s) => s.className.includes('line-through') && s.textContent === 'KAI'),
+            badge: [...document.querySelectorAll('span')].some((s) => s.textContent === 'OUT' && s.className.includes('bg-red-400')),
+        }))
+        ok('ELIMINATED sheet: season voice + struck KAI + OUT badge + retry',
+            el.text.includes('SEASON OVER')
+                && el.text.includes("ELIMINATED — QUALIFY OR IT'S GAME OVER")
+                && el.text.includes('THE CUT TAKES KAI AT THE MIDPOINT')
+                && el.text.includes('RETRY THE SEASON') && el.struck && el.badge,
+            `struck=${el.struck} badge=${el.badge}`)
+        // real key: ◀ quits the dead season back to the bay
+        await page.keyboard.press('ArrowLeft')
+        await wait(400)
+        const hBack = await page.evaluate(() => ({ screen: window.__tidalTest.probe().screen, st: window.__tidalTest.seriesState() }))
+        ok('ELIMINATED ◀ returns to the attract and gives the season back',
+            hBack.screen === 'attract' && hBack.st === null, JSON.stringify(hBack))
+        // real key: Space starts a FRESH season — a NEW base, full field
+        await page.keyboard.press('Space')
+        await wait(600)
+        const hb = await page.evaluate(() => window.__tidalTest.seriesState())
+        ok('a fresh season after the cut: NEW base, nobody out',
+            !!hb && hb.settled === 0 && hb.out.length === 0 && hb.eliminated === false
+                && hb.schedule[0].seed !== seedA,
+            `seedA=${seedA} seedB=${hb && hb.schedule[0].seed}`)
+        const seedB = hb ? hb.schedule[0].seed : -1
+        // sink season B to the same midpoint — the cut law is base-blind
+        const b1 = await page.evaluate(() => {
+            for (let i = 0; i < 5 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.sink()
+            return window.__tidalTest.seriesState()
+        })
+        await page.keyboard.press('Space')
+        await wait(600)
+        const b2 = await page.evaluate(() => {
+            for (let i = 0; i < 5 && window.__tidalTest.seriesState().settled === 1; i++) window.__tidalTest.sink()
+            return window.__tidalTest.seriesState()
+        })
+        ok('season B sinks to the same midpoint cut (the law is base-blind)',
+            !!b1 && b1.settled === 1 && !!b2 && b2.settled === 2 && b2.out.length === 1 && b2.out[0] === 0
+                && b2.eliminated === true,
+            JSON.stringify(b2 && { settled: b2.settled, out: b2.out }))
+        // real key: RETRY THE SEASON — same base, race 1, full field
+        await page.keyboard.press('Space')
+        await wait(600)
+        const rt = await page.evaluate(() => ({
+            screen: window.__tidalTest.probe().screen,
+            seed: window.__tidalTest.probe().seed,
+            field: window.__tidalTest.probe().field,
+            st: window.__tidalTest.seriesState(),
+        }))
+        ok('RETRY THE SEASON reuses the SAME base: race 1, full field, table cleared',
+            rt.screen === 'play' && !!rt.st && rt.st.settled === 0 && rt.st.out.length === 0
+                && rt.st.eliminated === false && rt.st.schedule[0].seed === seedB
+                && rt.seed === seedB && rt.field === 3,
+            JSON.stringify({ screen: rt.screen, seed: rt.seed, field: rt.field, settled: rt.st && rt.st.settled }))
+        // and the retry season is playable: sink race 1 — it settles, no cut
+        const r1 = await page.evaluate(() => {
+            for (let i = 0; i < 5 && window.__tidalTest.seriesState().settled === 0; i++) window.__tidalTest.sink()
+            return window.__tidalTest.seriesState()
+        })
+        ok('the retry season races: sunk race 1 settles, no cut at race 1',
+            !!r1 && r1.settled === 1 && r1.out.length === 0 && r1.eliminated === false,
+            JSON.stringify(r1 && { settled: r1.settled, out: r1.out }))
+    }
+
     ok('zero page errors end-to-end', errors.length === 0, errors.join(';'))
 
     // #3365 phone chrome clearance — the centre bay/gate banner must stay on
