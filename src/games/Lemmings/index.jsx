@@ -1548,7 +1548,7 @@ const LemGame = () => {
 
             {screen === 'attract' && (
                 <>
-                    <div className="absolute inset-0 bg-black/30 pointer-events-none" />
+                    <div className="absolute inset-0 bg-black/40 pointer-events-none" />
                     {/* #1656 — the forgotten-how-to-play tap: start AND watch, one button. */}
                     <div className="absolute z-[70] left-1/2 -translate-x-1/2 pointer-events-auto" style={{ bottom: '24%' }}>
                         <AttractWatchButton />
