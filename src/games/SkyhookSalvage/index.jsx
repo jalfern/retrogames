@@ -44,7 +44,7 @@ import {
     CATCH_HEADROOM, RIG_SOLID_BELOW,
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
-    windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
+    windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty, rigPay,
     cellTease, TEASE_REACH,
 } from './sim.js'
 import {
@@ -157,7 +157,7 @@ export default function SkyhookSalvageGame() {
                 v.group.traverse((o) => { if (o.geometry) o.geometry.dispose() })
             }
             rigVis = gs.rigs.map((r) => {
-                const built = buildRig(r, rustTex)
+                const built = buildRig(r, rustTex, gs.area)
                 r.placed.forEach((p, i) => {
                     const pw = buildWreck(p, rustTex)
                     pw.group.scale.setScalar(0.55)
@@ -1000,9 +1000,11 @@ export default function SkyhookSalvageGame() {
                 v.flameHalo.material.opacity = 0.12 + v.flame.material.opacity * 0.2
                 // slice 8: the board mirrors the sim's task — repaint exactly
                 // when contractBoard's read moves — and swivels to the pilot
-                // (yaw only: the panel stays vertical, the text never skews)
+                // (yaw only: the panel stays vertical, the text never skews).
+                // The pay line (#6393 gap 4) rides the current area; a clear
+                // rebuilds the boards, so the rate card is never stale.
                 const read = contractBoard(v.r)
-                if (boardDirty(v.board.read, read)) v.board.redraw(read)
+                if (boardDirty(v.board.read, read)) v.board.redraw(read, gs.area)
                 v.board.group.rotation.y = Math.atan2(gs.ship.x - v.r.x, gs.ship.z - v.r.z)
             }
 
@@ -1278,6 +1280,7 @@ export default function SkyhookSalvageGame() {
                     if (!v) return 'no rigs'
                     return {
                         read: contractBoard(v.r),
+                        pay: rigPay(v.r.tier || 1, gs.area),
                         yaw: v.board.group.rotation.y,
                         wantYaw: Math.atan2(gs.ship.x - v.r.x, gs.ship.z - v.r.z),
                     }

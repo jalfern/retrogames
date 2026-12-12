@@ -11,7 +11,7 @@
 
 import * as THREE from 'three'
 import { SEA_GLSL, SEA_COMPS } from './sea.js'
-import { mulberry32, RIG_DECK, contractBoard } from './sim.js'
+import { mulberry32, RIG_DECK, contractBoard, rigPay, quotaPay } from './sim.js'
 
 export const PALETTE = {
     deep: 0x081c28,        // trough water
@@ -503,7 +503,7 @@ export function tierFlare(tier) {
 // treatment below and by anything that must sample the local sea level per leg.
 export const LEG_FOOTPRINTS = [[-7, -7], [7, -7], [-7, 7], [7, 7]]
 
-export function buildRig(rig, rustTex) {
+export function buildRig(rig, rustTex, area = 1) {
     const group = new THREE.Group()
     // night legibility (#6432): in storm dark the bare jacket was a pure
     // silhouette past ~200 m — the wrecks already answer this with a faint
@@ -670,8 +670,9 @@ export function buildRig(rig, rustTex) {
 
     // slice 8: the contract board — the rig's task, painted on steel at the
     // south rail. buildBoard owns the paint; the draw loop yaws it to the
-    // pilot and repaints it when contractBoard's read moves.
-    const board = buildBoard(rig)
+    // pilot and repaints it when contractBoard's read moves. The pay line
+    // (#6393 gap 4) rides the current area — the rebuild passes it in.
+    const board = buildBoard(rig, area)
     board.group.position.set(0, D, 6.5)
     group.add(board.group)
 
@@ -679,15 +680,18 @@ export function buildRig(rig, rustTex) {
 }
 
 // — the contract board (slice 8) —
-// buildBoard(rig): two posts and a slatted panel at the deck's south rail —
-// the crew's task board, diegetic steel, not a HUD. The canvas wears the
-// contract law's read: CONTRACT header, the tier chip in its beacon colour,
-// the big done/len and the progress bar. Self-lit (MeshBasicMaterial) like
-// the deck lamps and the crown beacon — the board reads at night and in the
-// storm. The weathering is seeded: every repaint is the same board.
-// redraw(read) repaints in place; the mirror in index.jsx calls it exactly
-// when contractBoard's read moves (boardDirty).
-export function buildBoard(rig) {
+// buildBoard(rig, area): two posts and a slatted panel at the deck's south
+// rail — the crew's task board, diegetic steel, not a HUD. The canvas wears
+// the contract law's read: CONTRACT header, the tier chip in its beacon
+// colour, the big done/len, the progress bar and the pay line (#6393 gap 4)
+// — what each drop and the filled contract pay, keyed to tier and area off
+// the sim's own rate card. Self-lit (MeshBasicMaterial) like the deck lamps
+// and the crown beacon — the board reads at night and in the storm. The
+// weathering is seeded: every repaint is the same board.
+// redraw(read, area) repaints in place; the mirror in index.jsx calls it
+// exactly when contractBoard's read moves (boardDirty), passing the current
+// area so the rate card never goes stale (a clear rebuilds the board anyway).
+export function buildBoard(rig, area = 1) {
     const group = new THREE.Group()
     const postMat = new THREE.MeshStandardMaterial({ color: 0x4a545c, roughness: 0.6, metalness: 0.5 })
     for (const px of [-3.1, 3.1]) {
@@ -700,7 +704,7 @@ export function buildBoard(rig) {
         // Node (skyhookcheck): no canvas here — the steel still builds, the
         // paint is stubbed. The board's LAWS are pinned in sim.js (§12);
         // the canvas is presentation and browser-only.
-        return { group, read: read0, redraw(read) { this.read = read } }
+        return { group, read: read0, area, redraw(read) { this.read = read } }
     }
     const canvas = document.createElement('canvas')
     canvas.width = 1024; canvas.height = 512
@@ -710,7 +714,7 @@ export function buildBoard(rig) {
     // 2x resolution: the plate is a fixed 6.8m x 3.2m world surface — a 512x256
     // canvas left the glyphs blurred at 26m+. Sharper, not bigger: the panel
     // stays 6.8m x 3.2m; the glyphs just stop smearing.
-    paintBoard(ctx, 1024, 512, read0)
+    paintBoard(ctx, 1024, 512, read0, area)
     const faceMat = new THREE.MeshBasicMaterial({ map: tex })
     const plateMat = new THREE.MeshStandardMaterial({ color: 0x39414a, roughness: 0.7, metalness: 0.4 })
     // box material order: +x, −x, +y, −y, +z (the painted face), −z (dark back)
@@ -721,14 +725,20 @@ export function buildBoard(rig) {
     return {
         group,
         read: read0,
-        redraw(read) { paintBoard(ctx, 1024, 512, read); tex.needsUpdate = true; this.read = read },
+        area,
+        redraw(read, area = this.area) {
+            paintBoard(ctx, 1024, 512, read, area)
+            tex.needsUpdate = true
+            this.read = read
+            this.area = area
+        },
     }
 }
 
 // The board's paint: steel plate, rust blotches, a riveted frame, the header,
-// the tier chip in its beacon colour, the big count and the progress bar.
-// Seeded weathering (0x8A0D) — the plate never shimmers between repaints.
-function paintBoard(g, w, h, read) {
+// the tier chip in its beacon colour, the big count, the progress bar and the
+// pay line. Seeded weathering (0x8A0D) — the plate never shimmers between repaints.
+function paintBoard(g, w, h, read, area = 1) {
     const rng = mulberry32(0x8A0D)
     const grad = g.createLinearGradient(0, 0, 0, h)
     grad.addColorStop(0, '#2b333b')
@@ -793,6 +803,15 @@ function paintBoard(g, w, h, read) {
         const tx = bx + (bw * i) / read.len
         g.beginPath(); g.moveTo(tx, by + 6); g.lineTo(tx, by + bh - 6); g.stroke()
     }
+    // the pay line (#6393 gap 4) — what this rig actually pays: each drop and
+    // the filled contract, keyed to tier and area off the sim's own rate card
+    // (rigPay/quotaPay, pinned against the deliver/quota events in §12). The
+    // economy behind the ramp, legible before the pilot commits a load.
+    g.textAlign = 'center'
+    g.textBaseline = 'alphabetic'
+    g.font = 'bold 42px monospace'
+    g.fillStyle = '#8fa2b0'
+    g.fillText(`EACH DROP ${rigPay(read.tier, area)}  ·  FULL +${quotaPay(area)}`, w / 2, 486)
     g.textAlign = 'left'
     g.textBaseline = 'alphabetic'
 }

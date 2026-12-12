@@ -58,7 +58,9 @@
 //      length — exact counts, the tier rollover at a full board, purity
 //      across 50 reads); boardDirty(a, b) is the no-lie mirror rule: it
 //      fires on the first paint and on ANY field moving, silent when nothing
-//      moved — a frozen board is a lying board;
+//      moved — a frozen board is a lying board; the pay card (#6393 gap 4)
+//      mirrors the sim's money: rigPay/quotaPay against scripted deliver and
+//      quota events — the board may never quote a pay the sim won't hand;
 //   13. the drawn rig rides the swell (slice 11, #6407) — rigDeckY(sea, x, z,
 //      t, storm) is the legal deck the set-down law reads, exported as the one
 //      source of truth: bit-identical to the hand copy, pure, and it MOVES with
@@ -118,6 +120,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=board-lie     (the board shows the remainder → red)
 //      node scripts/skyhookcheck.mjs --mutate=board-dirtydead (the board never repaints → red)
 //      node scripts/skyhookcheck.mjs --mutate=board-noretask  (the refilled contract lies → red)
+//      node scripts/skyhookcheck.mjs --mutate=payflat       (the pay card quotes flat money → red)
 //      node scripts/skyhookcheck.mjs --mutate=beaconstale  (the crown clamps again → red)
 //      node scripts/skyhookcheck.mjs --mutate=deckfreeze   (the legal deck stops riding the water → red)
 //      node scripts/skyhookcheck.mjs --mutate=lastcalloff  (the final-delivery call never fires → red)
@@ -210,6 +213,9 @@ if (MUT) {
         // the re-task resets to the first-tier quota — a tier-2 board shows
         // phantom progress (done 1 of q+1) the moment the contract refills.
         'board-noretask': { from: 'catchRig.contract = catchRig.contractLen', to: 'catchRig.contract = RIG_QUOTA', note: 'the refilled contract starts at the flat quota — the board lies' },
+        // the pay card quotes flat money — the tier ramp and area step die on
+        // the board while the sim keeps paying (the pin against events goes red).
+        'payflat': { from: 'return RIG_PAY + (tier - 1) * TIER_PAY + (area - 1) * 150', to: 'return RIG_PAY', note: 'the pay card quotes flat money — the ramp is dead on the board' },
         // the crown clamps again — past the fourth colour every tier wears
         // the last one forever (the slice-9 disease; the wrap pins go red).
         beaconstale: { file: 'src/games/SkyhookSalvage/art.js', from: 'return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]', to: 'return TIER_BEACON[Math.min((tier || 1) - 1, TIER_BEACON.length - 1)]', note: 'the crown clamps — the ramp stops cycling' },
@@ -278,7 +284,7 @@ const {
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY, RIG_URGENT_LOITER,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
-    contractBoard, boardDirty, rigDeckY,
+    contractBoard, boardDirty, rigDeckY, rigPay, quotaPay,
     cellTease, TEASE_REACH,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon, TIER_FLARE, tierFlare } = await import('../src/games/SkyhookSalvage/art.js')
@@ -1497,6 +1503,30 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('board: boardDirty fires on done', boardDirty(b0, { ...b0, done: b0.done + 1 }) === true)
         ok('board: boardDirty fires on tier', boardDirty(b0, { ...b0, tier: b0.tier + 1 }) === true)
         ok('board: boardDirty fires on len', boardDirty(b0, { ...b0, len: b0.len + 1 }) === true)
+        // — the pay card (#6393 gap 4): the board's rate mirrors the sim's
+        // own money. rigPay/quotaPay are the deliver/quota arithmetic
+        // verbatim; scripted set-downs prove the board can never quote a
+        // pay the sim won't hand over.
+        const pg = makeGame(0xfa11)
+        pg.nextStrike = 1e9   // isolate: no bolt over the task
+        const first = setDownCycle(pg, 20)
+        const pay1 = first.events.find((e) => e.type === 'deliver')
+        ok('pay: the first delivery pays rigPay(tier 1, area 1)',
+            !!pay1 && pay1.pay === rigPay(1, pg.area),
+            `paid ${pay1 && pay1.pay}, card says ${rigPay(1, pg.area)}`)
+        let quotaEv = null
+        for (let i = 1; i < q && !quotaEv; i++) {
+            const cyc = setDownCycle(pg, 20)
+            quotaEv = cyc.events.find((e) => e.type === 'quota') || null
+        }
+        ok('pay: filling pays the delivery + quotaPay on top',
+            !!quotaEv && quotaEv.pay === rigPay(1, pg.area) + quotaPay(pg.area),
+            `quota paid ${quotaEv && quotaEv.pay}`)
+        const second = setDownCycle(pg, 20)
+        const pay2 = second.events.find((e) => e.type === 'deliver')
+        ok('pay: the upgraded rig pays rigPay(tier 2, area 1)',
+            !!pay2 && pay2.pay === rigPay(2, pg.area),
+            `paid ${pay2 && pay2.pay}, card says ${rigPay(2, pg.area)}`)
     }
 
     // — 12. the rig rings and the out-of-range callout (#6398) —
