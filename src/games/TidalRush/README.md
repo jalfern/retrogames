@@ -504,6 +504,87 @@ staging law squares the approach but the judgment circle is still the place
 the side is read; a later rung that moves the READ (not the rule) is the
 next lever, and it must not fight rung 8's air canon.
 
+## Rung 16 — the read-move, measured from both ends; the baseline IS the law (#6168)
+
+The rung-15 residue named the lever: move the READ (not the rule) — the rival
+laws read only the lateral projection while the judgment reads heading ×
+position (sideJ = along·sin(skew) − sqLat·cos(skew), read at the abeam line
+inside the 9 m circle). Rung 16 measured that lever from both ends, and the
+probes falsified the lever's premise (probe16, same 24-race protocol, baseline
+Σ70 / P1 24/24 reproduced bit-exact):
+
+- **Anatomy of the 70:** 28 skips never enter the circle (mean 14.9 m out,
+  every one radially wide, 22 beyond 4 m); 42 are in-circle. Of the in-circle
+  misses, 41 are genuinely laterally WRONG at the abeam line — the "laterally
+  correct but read wrong by skew" class is **1/70 in-circle**. The probe's
+  20/70 skew-read total is 19 skips that were laterally correct and would have
+  read CLEAN if judged — wide-correct hulls, not skew victims.
+- **The field is steer-saturated:** 35 of the 42 in-circle misses spent >0.33 s
+  at full rudder (|steer| > 0.98 inside 25 m) — the hulls already ask for more
+  turn than physics gives.
+- **Yellow eats, and KAI owns it:** 47/70 misses are yellow, gate 3 alone eats
+  28 (the bulge), storm 64/70; KAI — the plain head line, by design — owns 39
+  of the 47 yellow-bulge misses. The rivals own 30 total: 22 red + 8 yellow
+  bulge.
+- **The blind spot is real, but reading it does not pay:** 35/70 misses loiter
+  >0.5 s radially wide yet laterally correct — the state no law reads. Rung 16
+  read it three ways; all three lost (below).
+
+The shapes that lost (probe17 protocol — Σ / P1 / head finT / field gap;
+baseline **70 / 24/24 / 79.5 / 11.4 s**):
+
+- **V1 — staging trigger → the gate's formula, sign-inverted:** Σ129, gap
+  25.2. sideNow is judgeGate's side with the lever reversed (gate − craft,
+  not craft − gate), so the cut staged the CLEAN hulls and left the wrong ones
+  alone. The sign, not the read, was that cut's disease.
+- **V1' — same read, sign corrected:** Σ121, gap 22.2, gate 3 28→87. sideJ is
+  invariant along the hull's own heading (the cross term vanishes), so the read
+  is a valid predictor of the no-correction trajectory — but at 20–55 m the
+  along·sin(skew) term dominates and the read is state-dependent: steer moves
+  heading, heading flips the read, the aim whipsaws between the plain target
+  and the 2× point. It fixed gates 2/6/8 outright (14→0) and spent it all on
+  the bulge, where curvature makes the whipsaw fatal. The in-circle skew class
+  it targeted is 1/70; the whipsaw cost 51.
+- **V2 — ease trigger += radial-wide, uncolored (W=2):** Σ89, gap 19.6. The
+  wide half cannot tell TUNDRA's designed wide line (3.6 m outside the buoy at
+  red gates) from drift: it floors the wide-line rivals to 0.3 gas, the field
+  bunches, contacts make new misses (g8 red 5→18, TUNDRA 16→30).
+- **V2b — ease trigger += radial-wide, yellow-only:** Σ109, gap 16.8 — worse.
+  At yellow gates the bulge is canon-blocked anyway (hulls there are
+  trick-armed/airborne; the ease is grounded + un-armed only), and slowing any
+  hull re-rolls the whole field's rhythm through N-body coupling (red g2 5→22
+  via the pack; TUNDRA 16→40).
+- **V3 — staging trigger += radial-wide, converge at 1× upstream (W=4):**
+  Σ95, gap 12.9. The 19 wide-correct skips are real — but converging them to
+  the upstream point changes the approach angle (intercept ≠ chord-ride) and
+  the hulls arrive skewed (g2 red 5→15, MAKO 14→28).
+
+Why the baseline holds: the field is a chaotic N-body system and every read
+widening pays new misses somewhere else in the pack — throttle-side (crawl →
+bunch → contact) or steer-side (aim move → approach-angle whipsaw). All five
+cuts also opened the field (gap 11.4 → 12.9–25.2 s): the crawl signature. Σ70
+is a sharp local optimum, not a plateau to walk off. The cuts agree on one
+structural fact: at the bulge the hulls arrive faster than the rudder can
+settle them, and rung 8's air canon fences the only settling actuator (the
+ease) off exactly where the disease lives.
+
+Honest residue — the next rung's targets, measured not assumed:
+
+- **KAI 40/70** is the harness metric, not player-facing line quality: the
+  head runs the plain line by design (autoPad — "the win pins prove the
+  course, not the law"). A rival law cannot fix it and must not try.
+- **The 19 wide-correct skips** (would have read CLEAN if judged): V3 measured
+  the upstream-convergence fix as a loss. The open question is an actuator
+  that converges without moving the approach angle — a drift-derivative read
+  (wide AND widening) is untested.
+- **Gate 3's 28** (6 of them skips): staging squares the approach, the ease is
+  canon-blocked at launch, the heading×position read whipsaws at curvature. No
+  measured lever reaches the bulge inside the current canon.
+
+No game code changed: `sim.js` is byte-identical to the rung-15 ship; the
+suite holds 435/435. The deliverable is the probes (probe16 anatomy, probe17
+variant protocol) and this record — the next lever measures the same way.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
