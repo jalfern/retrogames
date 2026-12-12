@@ -1193,8 +1193,13 @@ function coolOf (weapon) {
 
 // kind rides the (unhashed, cosmetic) event so the shell can size the blast:
 // 'tnt' = barrel/turret demolition, 'kill' = a soldier dropped, 'death' = hero.
-function boom (gs, x, y, hurtTurrets, kind) {
-    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt' })
+// #6444 link rides the same cosmetic stream: 0 for the triggering blast, 1+
+// for each chain link — the shell staggers the links' beats a few world ticks
+// apart so the chain READS as a chain. Presentation only: the sim still pays
+// every link on the detonation tick (the #6434 pins count both booms there),
+// and the field never enters stateHash.
+function boom (gs, x, y, hurtTurrets, kind, link = 0) {
+    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt', link })
     for (const s of gs.soldiers) if (!s.dead && Math.hypot(s.x - x, s.y - y - 12) < CFG.blastR) killSoldier(gs, s)
     if (hurtTurrets) for (const t of gs.turrets) if (!t.dead && Math.hypot(t.x - x, t.y - 18 - y) < CFG.blastR) hitTurret(gs, t)
     // #3038 the blast meets the BELLY, which sits lower with the profile — but
@@ -1214,8 +1219,8 @@ function boom (gs, x, y, hurtTurrets, kind) {
         if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {
             br.gone = true
             gs.score += 500
-            boom(gs, br.x, br.y - 10, true)
-            pop(gs, br.x, br.y - 18, 500)
+            boom(gs, br.x, br.y - 10, true, kind, link + 1)
+            pop(gs, br.x, br.y - 18, 500, link + 1)
         }
     }
 }
@@ -1224,8 +1229,10 @@ function boom (gs, x, y, hurtTurrets, kind) {
 // event stream with its value, so the shell can stamp `+n` where it was earned.
 // Presentation outside the referee (#3035 class): events never enter stateHash
 // (Joust law), pop() draws zero gs.r, and physics never reads a pop.
-function pop (gs, x, y, v) {
-    gs.ev.push({ type: 'pop', x, y, v })
+// #6444 link tags a chain link's pop the same way boom's does — the shell
+// lifts and delays it so linked +500s stay readable side by side.
+function pop (gs, x, y, v, link = 0) {
+    gs.ev.push({ type: 'pop', x, y, v, link })
 }
 
 function killSoldier (gs, s) {
