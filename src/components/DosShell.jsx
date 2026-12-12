@@ -617,16 +617,23 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       near-black ridge bands with hairline rim-light in the title's
                       accent register and a faint mist above the far ridge give the
                       band structure behind the content. Original code-drawn art,
-                      static, aria-hidden, pointerEvents none — never gameplay. */}
+                      static, aria-hidden, pointerEvents none — never gameplay.
+                      #6574 art pass — the two fills sat almost a tone apart from the
+                      card void (#0b0f18/#05070d on #030409) so the landscape read as
+                      a black skirt and the rims as hairline stripes: lift the far
+                      fill one step off the void, raise the near fill a half-tone,
+                      double the rim-light so both ridgelines read as depth against
+                      the sky, and thicken the mist sliver. Static, in-register,
+                      byte-identical layout. */}
                   <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '46%', overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
                     {/* Mist band riding just above the far ridge — a sliver of the
                         accent glow caught between sky and ridgeline. */}
-                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '28%', height: '24%', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.055) 55%, rgba(${accent.glow},0) 100%)` }} />
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '26%', height: '28%', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.085) 52%, rgba(${accent.glow},0) 100%)` }} />
                     <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-                      <path d={bootHorizon.farFill} fill="#0b0f18" />
-                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.10)`} strokeWidth="0.28" />
-                      <path d={bootHorizon.nearFill} fill="#05070d" />
-                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.17)`} strokeWidth="0.3" />
+                      <path d={bootHorizon.farFill} fill="#111827" />
+                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.20)`} strokeWidth="0.40" />
+                      <path d={bootHorizon.nearFill} fill="#0a0f1a" />
+                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.30)`} strokeWidth="0.46" />
                     </svg>
                   </div>
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
