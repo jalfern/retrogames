@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–14)
+# HEXWARDENS (#6167 — rungs 1–15)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -725,10 +725,68 @@ differ; the qualitative answer — inherent, clock-driven, not a brain
 failure — is robust under either reading. A future rung that wants to
 reopen the gated-pairs definition starts here.
 
+### Rung 15 — the war ledger
 
+**The gap rung 9 named, answered.** The grudge law has always been
+CPU-only: rung 8 wrote it honestly — "The law is CPU-only; a human
+player's own blood feuds stay in the human player's hands." Every rung
+since read `gs.grudge[0]` (the human side's memory) into the brain's
+strike/step scores, but the human half never saw its own ledger — the
+memory was stamped, deepened, cooled, and hunted on both sides, and
+only one side could read it. Rung 15 makes the human side's memory
+readable. It ships **no law**: the ledger is a pure reader, and the
+pursuit stays in the human's hands — the gap asked for reading, not for
+a new behaviour.
+
+**The reader — `ledgerRows(gs, side)`** (sim.js, exported, pinned).
+One row per remembered killer: `{id, cls, alive, seen, c, r, n, t, age,
+w, trail}` — class, whether the killer still walks, how deep the grief
+runs (`n`), how hot it still burns (`w`, the rung-8 weight law verbatim
+plus the fade age), and where this side last saw the killer (the
+rung-9 trail). Sort is a total order: hot rows first (hottest first,
+id breaks ties), cooled rows after (freshest memory first) — the order
+a player reads the list in. Pure, zero rng, deterministic.
+
+**Fog honesty is the stamp's law carried through.** A row never
+carries the killer's CURRENT tile unless this side can see it right
+now (`visibleTo`): off-sight the ledger knows only what it knew — the
+trail, and its age. A SLAIN row is safe to name because only this
+side's blades reach the other side (units die only in combat, no
+friendly fire) — the dead killer is marked, not hunted. The reader
+leaks nothing the stamp did not earn.
+
+**The panel.** `LEDGER` rides the left edge mirroring `END TURN` on
+the right, badge carries the hot count (`LEDGER ·N`); `L` toggles. The
+panel (left sheet, `top-36 bottom-28 left-2` — never over the
+right-side chrome) renders one row per memory: head `×n CLASS` tagged
+`SLAIN` / `IN SIGHT` / `HOT Nt` / `COOLED`, sub the blade answered /
+at (c,r) / last seen (c,r) · Nt ago / trail lost. Direct-DOM like the
+HUD strip: rows rebuild only when the content signature changes.
+`startPlay` closes the panel; the debug kit gains `LEDGER ROWS`.
+
+**Pins: hexwardenscheck 150 → 158** — the rung-15 group, eight pins:
+fresh memory carries no rows (both sides); the record row off the REAL
+stamp (a CPU kill — class, depth 1, `w === 10` the weight law verbatim,
+the trail and not the killer's post-move tile); an in-sight killer
+rides its current tile; an off-sight killer carries the trail and
+never the tile (`n:2` → `w === 14`, `c === -1`); the fade cools the
+row to zero at the window; a dead killer is marked, not hunted; hot
+before cooled, hottest first (`2,1,3`); the two sides never mix.
+
+**Can-fail proven by mutation.** Fog gate dropped in the reader
+(`c: seen ? foe.c : -1` → `c: foe ? foe.c : -1`) fails exactly the
+three fog pins — 155/158; restored, 158/158. The reader cannot pass
+with the fog law removed.
+
+**The ship gate, unchanged by construction.** The reader adds no law
+and changes no sim behaviour — the gate table cannot move, and the
+ford floor is untouched (no re-measure needed; this rung is
+additive-only). The CPU brain's read of `grudge[0]` is unchanged: the
+ledger reads the same memory the brain already used, on the human's
+screen.
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 150 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 158 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -783,6 +841,12 @@ reopen the gated-pairs definition starts here.
    `computeVision` stamps is the bare `{c, r, turn}`, fresh and
    re-sighted; the bare trail rides the state hash and the dead fields
    ride nothing),
+   **the war ledger** (rung 15 — a fresh memory carries no rows; the
+   record row off the real CPU kill — class, depth, the weight law
+   verbatim, the trail and not the position; an in-sight killer rides its
+   current tile; an off-sight killer carries the trail, never the tile;
+   the fade cools the row to zero at the window; a dead killer is marked,
+   not hunted; hot before cooled, hottest first; the two sides never mix),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -820,11 +884,15 @@ reopen the gated-pairs definition starts here.
   could fail a mutant; the trails now diverge and the redirect pin is
   two-sided. Rungs 10–12's gauntlets and their 26 pins were retired with
   the machinery they pinned (rung 13). Rung 13's can-fail: re-lead from
-  `prev` fails the refusal pin alone — 149/150.
+  `prev` fails the refusal pin alone — 149/150. Rung 15's can-fail: the
+  fog gate dropped in the reader (`c: seen ? foe.c : -1` →
+  `c: foe ? foe.c : -1`) fails exactly the three fog pins — 155/158;
+  restored, 158/158.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
 ## Controls
 
 Arrows/d-pad walk the cursor · A confirms (select → move → strike → wait)
-· B cancels an order, then ends the turn · `?` pauses.
+· B cancels an order, then ends the turn · `L` toggles the war ledger
+(the LEDGER button mirrors it on the left edge) · `?` pauses.
