@@ -52,6 +52,14 @@ const rockGrain = (i) => {
     h ^= h >>> 16
     return h % ROCK_SHADES.length
 }
+// #6582: spatially-coherent grain. A bare per-tile hash made the undug field
+// read as confetti — neighbours jumping shades with no mass. Blend a coarse
+// 4x4-tile lattice hash (the stratum patch) with the fine tile hash (a one-step
+// nudge inside it), so neighbouring tiles share a band and the field reads as
+// rock mass. Still a pure function of (x, y): same cave, same paint; the band
+// structure rockTone applies is untouched, so the #4396 depth law and the
+// cool-rock / warm-zero pins hold.
+const grainAt = (x, y) => rockGrain(((y >> 2) * W + (x >> 2)) * 131 + 7) + (rockGrain(y * W + x) & 1)
 // Chebyshev ring per rock tile, capped at 3: 1 = touches open ground (dig
 // face), 2 = near field, 3 = deep field.
 const rockHalo = (t) => {
@@ -219,14 +227,14 @@ const OutpostGame = () => {
                     const px = x * CW, py = y * CH
                     const t = gs.cave.t[i]
                     if (t === ROCK) {
-                        const tone = rockTone(halo[i], rockGrain(i))
+                        const tone = rockTone(halo[i], grainAt(x, y))
                         bgx.fillStyle = ROCK_BODIES[tone]
                         bgx.fillRect(px, py, CW, CH)
                         bgx.fillStyle = ROCK_SHADES[tone]
                         bgx.fillText('#', px + CW / 2, py + CH - 7)
                         if (gs.cave.ore[i]) { bgx.fillStyle = '#d8b23e'; bgx.fillText('%', px + CW / 2, py + CH - 7) }
                     } else {
-                        bgx.fillStyle = FLOOR_BODIES[rockGrain(i) % FLOOR_BODIES.length]
+                        bgx.fillStyle = FLOOR_BODIES[grainAt(x, y) % FLOOR_BODIES.length]
                         bgx.fillRect(px, py, CW, CH)
                         bgx.fillStyle = t === STAIRS ? '#ffd23e' : '#6b5433'
                         bgx.fillText(t === STAIRS ? '>' : '.', px + CW / 2, py + CH - 7)
