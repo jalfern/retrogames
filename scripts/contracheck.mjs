@@ -159,6 +159,54 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
     r.check('blast events name their source (tnt demolition vs kill snap)', kinds.includes('tnt') && kinds.includes('kill'), `kinds=${kinds.join(',')}`)
 }
 
+// #6434 the chain law: a barrel's blast sets off the NEXT barrel inside its
+// radius — BARREL_AT plants the 640/662 pair 22px apart, well inside blastR 36,
+// and this sim has always called the system "barrel chains". Frozen world (every
+// soldier down, hero invulnerable): on the tick the fuse lights, BOTH barrels
+// answer, each link pays its own +500, and gs.r does not move — the chain is
+// geometry, not fortune. Same links on every seed; the gone flags and the score
+// ride stateHash, so a run that never lit the fuse diverges loudly.
+{
+    const shootPair = (seed) => {
+        const gs = makeGame(seed)
+        for (const s of gs.soldiers) s.dead = true
+        gs.p.x = 560; gs.p.inv = 9999
+        let rBefore = null, rHeld = null, tnt = 0, pays = []
+        let tick = -1
+        for (let i = 0; i < 90 && tick < 0; i++) {
+            rBefore = gs.r
+            step(gs, { right: false, b: true })
+            if (gs.barrels[0].gone) {
+                tick = i; rHeld = gs.r === rBefore
+                tnt = gs.ev.filter((e) => e.type === 'boom' && e.kind === 'tnt').length
+                pays = gs.ev.filter((e) => e.type === 'pop' && e.v === 500).map((e) => Math.round(e.x))
+            }
+            gs.ev.length = 0
+        }
+        return { gs, tick, rHeld, tnt, pays }
+    }
+    const c = shootPair(13)
+    r.check('#6434 TNT barrel chain: one round sets off the pair — the 662 barrel inside blastR goes with the 640 barrel, the 980 barrel 318px away lives',
+        c.gs.barrels[0].gone && c.gs.barrels[1].gone && !c.gs.barrels[2].gone, `tick=${c.tick} b=[${c.gs.barrels.map((b) => (b.gone ? 1 : 0)).join('')}]`)
+    r.check('#6434 the chain pays every link — two +500 pops at the two barrel x positions, two tnt booms in one tick',
+        c.tnt === 2 && c.pays.length === 2 && c.pays.includes(640) && c.pays.includes(662), `tnt=${c.tnt} pays=[${c.pays}]`)
+    r.check('#6434 the chain takes zero gs.r — the detonation tick leaves the seed untouched (geometry, not fortune)',
+        c.rHeld === true, `tick=${c.tick}`)
+    const same = [5, 7, 999].map(shootPair)
+    r.check('#6434 every seed shows the SAME links — the chain is seed-independent (zero gs.r across seeds)',
+        same.every((s) => s.gs.barrels[0].gone && s.gs.barrels[1].gone && !s.gs.barrels[2].gone && s.rHeld === true && s.gs.score === 1000),
+        same.map((s) => `tick=${s.tick}`).join(' '))
+    // hash honesty: the gone flags and the score ride stateHash — a run that
+    // never lit the fuse diverges loudly
+    const lit = makeGame(13), dark = makeGame(13)
+    for (const s of lit.soldiers) s.dead = true
+    for (const s of dark.soldiers) s.dead = true
+    lit.p.inv = 9999; dark.p.inv = 9999
+    for (let i = 0; i < 40; i++) { step(lit, { right: false, b: true }); step(dark, { right: false }) }
+    r.check('#6434 the chain state rides stateHash — a run that never lit the fuse diverges loudly',
+        stateHash(lit) !== stateHash(dark), '')
+}
+
 // the turret answers with its own heavier report (#2782.6): a flagged efire
 {
     const gs = makeGame(5)
@@ -2626,6 +2674,23 @@ if (MUTANT) {
                 }
                 return drops === 0
                     ? 'HARM NAMED: the climb went the whole length of the gorge without one rope dropping - the waterfall lost its reinforcement and the wires were only paint'
+                    : null
+            },
+        },
+        {
+            // #6434: the chain law IS the geometry. Silence it and the 662 barrel
+            // survives the 640 blast 22px away — the "barrel chains" the README
+            // promises become a lie in the sim.
+            name: 'no-chain',
+            anchor: 'for (const br of gs.barrels) {\n        if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {',
+            plant: 'for (const br of []) { /* MUTANT(no-chain): the blast skips the barrel beside it */\n        if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {',
+            harm: (mod) => {
+                const gs = mod.makeGame(13)
+                for (const s of gs.soldiers) s.dead = true
+                gs.p.x = 560; gs.p.inv = 9999
+                for (let i = 0; i < 90 && !gs.barrels[0].gone; i++) { mod.step(gs, { right: false, b: true }); gs.ev.length = 0 }
+                return gs.barrels[0].gone && !gs.barrels[1].gone
+                    ? 'HARM NAMED: the 662 barrel survives the 640 blast 22px away - the barrel chain the README promises never fires'
                     : null
             },
         },
