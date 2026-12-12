@@ -1193,8 +1193,11 @@ function coolOf (weapon) {
 
 // kind rides the (unhashed, cosmetic) event so the shell can size the blast:
 // 'tnt' = barrel/turret demolition, 'kill' = a soldier dropped, 'death' = hero.
-function boom (gs, x, y, hurtTurrets, kind) {
-    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt' })
+// link (#6449) rides the same cosmetic stream: the chain's depth, so the shell
+// can paint the row down link by link. Like kind, it never enters stateHash —
+// the geometry below is the whole law; the hint is voice, not referee.
+function boom (gs, x, y, hurtTurrets, kind, link) {
+    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt', link: link || 0 })
     for (const s of gs.soldiers) if (!s.dead && Math.hypot(s.x - x, s.y - y - 12) < CFG.blastR) killSoldier(gs, s)
     if (hurtTurrets) for (const t of gs.turrets) if (!t.dead && Math.hypot(t.x - x, t.y - 18 - y) < CFG.blastR) hitTurret(gs, t)
     // #3038 the blast meets the BELLY, which sits lower with the profile — but
@@ -1210,12 +1213,14 @@ function boom (gs, x, y, hurtTurrets, kind) {
     // its own +500 with its own pop and recurses through this same boom, so a
     // row of barrels goes down link by link. The triggering barrel is already
     // marked gone by its caller before boom() runs, so no link pays twice.
+    // #6449 the depth rides the events as `link` (cosmetic): the shell staggers
+    // each link's paint link × CHAIN_STAGGER world ticks behind the trigger.
     for (const br of gs.barrels) {
         if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {
             br.gone = true
             gs.score += 500
-            boom(gs, br.x, br.y - 10, true)
-            pop(gs, br.x, br.y - 18, 500)
+            boom(gs, br.x, br.y - 10, true, undefined, (link || 0) + 1)
+            pop(gs, br.x, br.y - 18, 500, (link || 0) + 1)
         }
     }
 }
@@ -1224,8 +1229,8 @@ function boom (gs, x, y, hurtTurrets, kind) {
 // event stream with its value, so the shell can stamp `+n` where it was earned.
 // Presentation outside the referee (#3035 class): events never enter stateHash
 // (Joust law), pop() draws zero gs.r, and physics never reads a pop.
-function pop (gs, x, y, v) {
-    gs.ev.push({ type: 'pop', x, y, v })
+function pop (gs, x, y, v, link) {
+    gs.ev.push({ type: 'pop', x, y, v, link: link || 0 })
 }
 
 function killSoldier (gs, s) {
