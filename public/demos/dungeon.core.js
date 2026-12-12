@@ -87,6 +87,10 @@ globalThis.DungeonRenderer = (function () {
     // 0 BRICK — dungeon masonry: staggered courses, mortar, per-brick tone, chips
     {
       const { ox, oy } = T(MAT.BRICK);
+      // #6721: local PRNG — the new per-brick draws must not shift the shared
+      // atlas RNG stream (downstream tiles/sprites read it next)
+      let ls = 0x85ebca6b;
+      const rnd = () => { ls = (Math.imul(ls, 1664525) + 1013904223) >>> 0; return ls / 4294967296; };
       g.fillStyle = '#191411'; g.fillRect(ox, oy, TILE, TILE);
       const rows = 5, bh = TILE / rows;
       for (let r = 0; r < rows; r++) {
