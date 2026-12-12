@@ -345,6 +345,23 @@ section('ART BUILD — the real world builder, headless')
     ok((card.match(/text-center relative/g) || []).length === 2, 'both text clusters sit above the scrim')
 }
 
+// ------------------------------------------------- shell footer opt-out (#6613) ----
+// The fixed JALFERN.COM + RACCOON HEIST footer (App.jsx Layout) centred at the
+// viewport bottom painted over the street band and the game's own gradient floor
+// during play (1280x720 shot: shots/6613/before-play2.png). The game owns its
+// bottom band — HeistPad, HUD copy, the readable-floor gradient — so the registry
+// entry opts the footer out (Frogger #3436 / pacman #6594 precedent). Pinned at
+// the source like zeldacheck's #4250 block: drop the key and this goes red.
+{
+    section('SHELL FOOTER OPT-OUT — #6613')
+    const reg = readFileSync(new URL('../src/config/games.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')
+    const at = reg.indexOf("path: '/raccoon-heist'")
+    ok(at >= 0, 'raccoon-heist missing from the registry')
+    const nextPath = reg.indexOf("path: '", at + 1)
+    const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+    ok(/footer:\s*'none'/.test(block), "raccoon-heist footer over the playfield bottom band: entry must set footer: 'none' (drops the JALFERN.COM watermark + label off the playfield)")
+}
+
 // ------------------------------------------------------------- mutation mode -----
 if (MUT) {
     section('MUTATION MODE — the audit must have caught the sealed vault')

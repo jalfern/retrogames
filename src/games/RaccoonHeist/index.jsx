@@ -812,7 +812,7 @@ const RaccoonHeistGame = () => {
             {hud?.alarm && playing && (
                 <div className="absolute inset-0 pointer-events-none" style={{ boxShadow: 'inset 0 0 120px 30px rgba(255,40,40,0.22)', animation: 'pulse 1s infinite' }} />
             )}
-            {/* readable floor under the bottom copy (App.jsx pins a footer here too) */}
+            {/* readable floor under the bottom copy (the shell footer opts out on this route — #6613) */}
             <div
                 className="absolute inset-x-0 bottom-0 h-[26vh] pointer-events-none"
                 style={{ background: 'linear-gradient(to top, rgba(2,8,14,0.72), rgba(2,8,14,0))' }}
