@@ -431,10 +431,70 @@ there is no per-class speed model. And the CPU-only law stands (rung 9's
 gap, unchanged): a human player's own pursuit stays in the human
 player's hands.
 
+### Rung 11 — the lead is fresh and keeps time
+
+Rung 10's honest gaps: the heading is a LINEAR extrapolation of two
+observations, and a re-sighting after a long fog gap extrapolates the
+AVERAGE velocity across the gap — "which can point somewhere the killer
+never went" — and k=1 is untuned: a mov-5 lancer and a mov-2 cart get
+the same one-step lead. Rung 11 makes the lead fresh, timed and
+class-scaled.
+
+**The law (sim.js, `grudgeHunt`; pure, zero rng, no new state).**
+
+1. **Fresh heading only.** The lead requires `prev` AND adjacent-turn
+   sightings (`m.turn - m.prev.turn === 1`) AND a non-zero displacement.
+   A trail spanning a fog gap averages velocity over turns nobody
+   watched; rung 10 led along that average. Rung 11 chases the last tile
+   instead — the average can point where the killer never went.
+2. **The lead keeps time with the class.** `k = min(max(1, age),
+   CLASSES[f.cls].mov)`, `age = gs.turn - m.turn` — the turns the killer
+   has been unseen. A mov-5 lancer's trail leads up to 5 observed steps,
+   a mov-2 cart's up to 2; age 0–1 holds rung 10's one-step parity.
+   Target = last + heading·k; an off-map lead falls back to the last
+   tile (rung 10's clamp, now exercised at k>1).
+
+Age and class are both derived from existing state — `stateHash` is
+untouched and hand-built scenes without `prev` still work.
+
+Measured (CPU-vs-CPU, squad perspective — rung 10 → rung 11): ford
+(1000–1119, 40 games) 8 → **8** (bound 8, at it), shrine (2000–2059)
+9 → **9**, all-mission (1000–1099) 30 → **30**, wide (1000–1299)
+96 → **96**, stalls 0 everywhere. Identical — the law changes where a
+hunt aims, not whether the squad wins. The probe
+(`/tmp/forge/hex-r11-probe.mjs`, pure Node, an instrumented copy of
+sim.js) says why: of 273 trail-bearing hunt decisions in the wide
+batch, 12 fired under rung 10 — **5 were stale-heading leads** (Δturn>1;
+rung 11 drops them), 7 were age≤1 parity (kept, k=1), and **0 were
+fresh age≥2 leads** (rung 11's timed extension). The age histogram is
+structural — 243 decisions at age 0, 24 at age 1, 3 each at age 2–3: a
+fresh heading needs adjacent sightings, and a trail older than two
+turns almost always carries a stale pair, so the class cap is pinned
+but behaviourally latent. The 5 dropped leads flipped no game in any
+batch.
+
+Pins: hexwardenscheck **160/160** — six new: the stale-heading refusal
+(A/B against rung 10's two-step pin: SAME tiles, prev one turn vs two
+turns back), the timed lead (3 turns unseen, a lancer leads 3), the
+class cap (SAME trail and age, a cart leads 2 — one scene, two classes,
+two targets), the ceiling (10 turns unseen caps at 5), the k>1 off-map
+clamp, and the age-1 parity. All eight rung-10 pins survived unchanged —
+every one of them is an age-0 or Δturn≤1 scene by construction.
+
+Honest gaps: a direction change after the final sighting still leads
+the hunt wrong — two samples cannot see a bend; rung 12's candidate is
+a velocity history (several sightings, recency-weighted). The timed
+extension measured 0 fires in the wide batch: the class-mov cap is real
+and pinned, but a fresh heading more than two turns old is
+structurally rare — the per-class speed model only binds when fog
+produces stale-adjacent pairs. And rung 9's gap stands, unchanged: the
+CPU-only law — a human player's own pursuit stays in the human player's
+hands.
+
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 154 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 160 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -489,7 +549,12 @@ player's hands.
    trail has no heading; a stationary trail leads nowhere; an off-map
    lead falls back to the last tile; `computeVision`'s roll pinned
    directly — fresh trail no `prev`, re-sighting stamps the old tile;
-   the heading rides the hash),
+   the heading rides the hash), **the lead is fresh and keeps time**
+   (a stale heading — prev two turns back, the SAME tiles as rung
+   10's two-step pin — leads nowhere; a fresh heading keeps time: 3
+   turns unseen leads 3 for a lancer; the class cap binds: the SAME
+   trail and age leads 2 for a cart; 10 turns unseen caps at 5; a k>1
+   lead off the map falls back; age 1 holds rung 10 parity),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -528,7 +593,17 @@ player's hands.
   two-sided. Rung 10: the gauntlet — 6 hand-mutants, all killed on their
   named pins: lead→off, k 1→2, Δturn-drop, roll→off, clamp-drop,
   prev-off-hash; dropping the displacement-zero guard is a documented
-  no-op (zero displacement ⇒ the lead tile IS the last tile).
+  no-op (zero displacement ⇒ the lead tile IS the last tile). Rung 11:
+  the gauntlet — 5 hand-mutants, all killed on their named pins:
+  freshΔturn→any-span (the stale-refusal pin), k→1 (the timed-lead
+  pin), class-cap dropped (the cart-cap pin — age runs uncapped),
+  max(1,·) dropped (rung 10's leadOn parity pin — age 0 leads
+  nowhere), clamp dropped (the k>1 off-map pin). The first gauntlet
+  run's restore guard restored only once and left mutant 5 on disk —
+  the run's own `git status` honesty check said DIRTY and exited 1;
+  the tree was reset from HEAD and the gauntlet rerun clean. The
+  per-mutant verdicts were sound either way: each mutant was written
+  from the in-memory original before its check run.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
