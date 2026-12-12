@@ -744,11 +744,12 @@ try {
         await wait(4200) // countdown out
         await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 80 sends, past the 48 cap
         const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
-        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, ...capHop } = capFull
+        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, exitQSeries, exitQSeriesCapped, ...capHop } = capFull
         ok('census cap fires at the threshold (rung 32)',
             slamSeriesCapped && slamSeries.length === 48 && capHop.slamCount > 48
-                && joltSeriesCapped && joltSeries.length === 48 && capHop.joltCount > 48,
-            `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped}`)
+                && joltSeriesCapped && joltSeries.length === 48 && capHop.joltCount > 48
+                && exitQSeriesCapped && exitQSeries.length === 48 && capHop.exitQCount > 48,
+            `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped} exitQ=${exitQSeries.length}/${capHop.exitQCount} capped=${exitQSeriesCapped}`)
         // the truncated series stays a valid receipt: zero inversions over
         // the whole truncated series, the same structural bounds rungs 30/31
         // carry — the cap truncates the receipt, it never bows it.
@@ -783,10 +784,12 @@ try {
                 if (T.probe().screen === 'over') break
             }
             const p = T.probe()
-            return { screen: p.screen, capped: p.hopViz.slamSeriesCapped, n: p.hopViz.slamSeries.length }
+            return { screen: p.screen, capped: p.hopViz.slamSeriesCapped, n: p.hopViz.slamSeries.length,
+                eqCapped: p.hopViz.exitQSeriesCapped, eqN: p.hopViz.exitQSeries.length }
         })
         ok('the cap survives the race ending (rung 32)',
-            runOut.screen === 'over' && runOut.capped === true && runOut.n === 48,
+            runOut.screen === 'over' && runOut.capped === true && runOut.n === 48
+                && runOut.eqCapped === true && runOut.eqN === 48,
             JSON.stringify(runOut))
         // race-start path AFTER the cap: restart from `over`, and the census
         // (series, flags, counts) must come back zero — the capped state of
@@ -795,8 +798,9 @@ try {
         const restart = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         ok('race start clears the cap state (rung 32)',
             restart.slamSeries.length === 0 && restart.slamSeriesCapped === false && restart.slamCount === 0
-                && restart.joltSeries.length === 0 && restart.joltSeriesCapped === false && restart.joltCount === 0,
-            `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped}`)
+                && restart.joltSeries.length === 0 && restart.joltSeriesCapped === false && restart.joltCount === 0
+                && restart.exitQSeries.length === 0 && restart.exitQSeriesCapped === false && restart.exitQCount === 0,
+            `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped} exitQ=${restart.exitQSeries.length}/${restart.exitQCount} capped=${restart.exitQSeriesCapped}`)
         // harness-reset path AFTER the cap: refill to the cap (the restarted
         // race is running; 100 s ≈ 80 sends > 48), then harness-reset.
         await page.evaluate(() => { window.__tidalTest.step(6000) })
@@ -808,9 +812,65 @@ try {
         const hreset = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         ok('harness reset clears the cap state (rung 32)',
             hreset.slamSeries.length === 0 && hreset.slamSeriesCapped === false && hreset.slamCount === 0
-                && hreset.joltSeries.length === 0 && hreset.joltSeriesCapped === false && hreset.joltCount === 0,
-            `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped}`)
+                && hreset.joltSeries.length === 0 && hreset.joltSeriesCapped === false && hreset.joltCount === 0
+                && hreset.exitQSeries.length === 0 && hreset.exitQSeriesCapped === false && hreset.exitQCount === 0,
+            `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped} exitQ=${hreset.exitQSeries.length}/${hreset.exitQCount} capped=${hreset.exitQSeriesCapped}`)
         await page.evaluate(() => window.__tidalTest.cap()) // restore the default cap for whatever runs after
+    }
+
+    // #6168 rung 33 — THE exitQ RECEIPT: the third player-visible read. Slice 6's
+    // exit quality q (the cosmetic twin of the landing multiplier) feeds the
+    // settle knot, the rooster plume gate (q > 0.7) and the sound split — but
+    // rungs 30/31 receipted only the sheet and the jolt. The law's brake term is
+    // input-side (per hull, per path), so the receipt records the craft-side
+    // triple the law read — post-cap throttle, lean, clamped absorb — plus the
+    // q consumed. The leg re-derives the law's commit grid from hand-copied
+    // constants (never seed values): every consumed read must sit exactly on
+    // 0.55·{EXIT_BRAKE, EXIT_COAST, gas} + 0.35·level + 0.10·(1−absorb),
+    // clamped. A stale (decayed), constant, transposed, or
+    // multiplier-instead-of-quality read falls off the grid — the probe
+    // (probe-tidal-exitq.mjs) measured 3027/3027 grid passes on the healthy
+    // read across 12 natural races and 0/3027 for all three diseases.
+    // Variation needs no separate leg: a constant read fails the grid (the
+    // rung-29 disease, third read, subsumed). Trick landings are excluded by
+    // design: the sim sets their exitQ but the presentation never consumes it.
+    {
+        await page.evaluate(() => window.__game.reset(11))
+        await wait(4200) // countdown out
+        const eqFull = await page.evaluate(() => {
+            const T = window.__tidalTest
+            T.press('ArrowUp')
+            for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
+            T.release('ArrowUp')
+            return T.probe().hopViz
+        })
+        const { exitQSeries, exitQSeriesCapped, ...eqHop } = eqFull
+        // hand-copied from sim.js (slice 6 + rung 8 constants) — the leg's own
+        // mirror, the tidalcheck §21 discipline applied to the presentation read.
+        const EXIT_COMMIT = 0.55; const EXIT_LEVEL = 0.35; const EXIT_SOFT = 0.10
+        const EXIT_BRAKE = 0.2; const EXIT_COAST = 0.5; const LEAN_MAX = 0.62
+        const EPS = 1e-12
+        const onGrid = (th, lean, a, q) => {
+            const level = 1 - Math.min(1, Math.abs(lean) / LEAN_MAX)
+            return [EXIT_BRAKE, EXIT_COAST, 1].some((commit) => {
+                const expect = Math.min(1, Math.max(0, EXIT_COMMIT * commit + EXIT_LEVEL * level + EXIT_SOFT * (1 - a)))
+                return Math.abs(expect - q) < EPS
+            })
+        }
+        const gridFails = exitQSeries.filter(([th, lean, a, q]) => !onGrid(th, lean, a, q)).length
+        ok('exitQ series covers every consumed landing (rung 33)',
+            eqHop.exitQCount > 0 && (exitQSeriesCapped ? exitQSeries.length === 512 : exitQSeries.length === eqHop.exitQCount),
+            `series=${exitQSeries.length} consumed=${eqHop.exitQCount} capped=${exitQSeriesCapped}`)
+        ok('every consumed exit-Q read sits on the law commit grid (rung 33)',
+            exitQSeries.length > 0 && gridFails === 0
+                && exitQSeries.every(([, , , q]) => q >= 0 && q <= 1),
+            `gridFails=${gridFails} n=${exitQSeries.length}`)
+        // the receipt ties to the census it rides with: the settle-knot fires
+        // are chatter landings, a proper subset of consumed reads (sends
+        // consume q too — they just never knot). Structural, never seed values.
+        ok('exit-Q receipt ties to the settle-knot census (rung 33)',
+            eqHop.taxTells > 0 && eqHop.taxTells < eqHop.exitQCount,
+            `taxTells=${eqHop.taxTells} consumed=${eqHop.exitQCount} hops=${eqHop.hopLandings}`)
     }
 
     if (process.env.SHOTS) {
