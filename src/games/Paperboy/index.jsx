@@ -762,12 +762,15 @@ const PaperboyGame = () => {
             canvas.style.width = `${W * sc}px`
             canvas.style.height = `${H * sc}px`
             // #5542 art pass: pin the progress track to the canvas box (centered
-            // column) so it sits under the playfield instead of spanning the sky.
+            // column) so it rides the bottom edge of the playfield instead of
+            // reading as a dark seam across the sky.
             const track = hudRef.current.progTrack
             if (track) {
                 const margin = Math.max(0, (r.width - W * sc) / 2)
+                const cr = canvas.getBoundingClientRect()
                 track.style.left = `${margin + 10}px`
                 track.style.right = `${margin + 10}px`
+                track.style.bottom = `${Math.max(0, r.bottom - cr.bottom + 10)}px`
             }
         }
         window.addEventListener('resize', resize)
@@ -923,9 +926,10 @@ const PaperboyGame = () => {
                 {/* #5542 art pass (QA): the track rides the CANVAS, not the viewport --
                     the canvas is a centered column (~823px in a 1280px viewport), so a
                     full-width track reads as a dark seam across the sky and the fill
-                    lands on the side rails. resize() pins left/right to the canvas box
+                    lands on the side rails. resize() pins it to the canvas box and
+                    seats it on the bottom edge of the playfield (below the sun's halo)
                     and the bar fades in only once the route is actually underway. */}
-                <div ref={setHud('progTrack')} className="absolute h-1 bg-black/40 rounded-full transition-opacity duration-300" style={{ top: 'calc(7.1rem + var(--sat, 0px))', left: '0.75rem', right: '10rem', opacity: 0 }}>
+                <div ref={setHud('progTrack')} className="absolute h-1 bg-black/40 rounded-full transition-opacity duration-300" style={{ bottom: '0.75rem', left: '0.75rem', right: '10rem', opacity: 0 }}>
                     <div ref={setHud('prog')} className="h-1 bg-lime-400/90 rounded-full" style={{ width: '0%' }} />
                 </div>
                 <div ref={setHud('toast')} className="absolute inset-x-0 top-[34%] text-center text-amber-100 font-mono font-bold text-2xl transition-opacity duration-500" style={{ opacity: 0, textShadow: '0 0 12px #f60' }} />
