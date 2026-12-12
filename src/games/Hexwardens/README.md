@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–12)
+# HEXWARDENS (#6167 — rungs 1–13)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -584,9 +584,75 @@ tile keep winning? The rung-9 gap (the 2.1% of unresolved pairs the sim never
 resolves) is untouched.
 
 
+### Rung 13 — the lead is refused (rung 9's chase restored)
+
+**The question rung 12 left.** Rung 12's bake-off ended with the control
+winning — "just chase the tile you last saw" out-aimed every estimator — and
+the section closed by handing rung 13 the question: *why does chasing the last
+tile keep winning?* Rung 13 measured what the lead machinery was worth at all.
+
+**The probes, before the law.** Two probes on the gated resolved set, squad
+perspective, the same resolution gate rungs 10–12 used:
+
+- Probe 1 — baseline + policy A/B. The HEAD baseline reproduces the gate table
+  exactly (ford 8/40, shrine 9/20, all-misery 30/100, wide 96/300, stalls 0).
+  The lead fired on 72 of 273 gated candidates across 53 games. Aim quality at
+  contact: last-tile 5.6%, history 5.3%, shipped lead 4.7%, prev-only 0%. The
+  heading was a coin flip (27 same / 20 opposite / 9 zero), 92% of gated aims
+  had the killer doing *neither* staying nor keeping-on-as-led, and the timed
+  extension k>1 fired 0×. The policy A/B — shipped vs never-lead — diverged in
+  **zero games**: identical wins, identical stalls.
+- Probe 2 — sustained vs mixed. The gated set split by heading consistency:
+  sustained-heading trails (n=21, all single-pair) hit 0.0% under the history
+  lead vs 4.8% chasing last; mixed trails (n=54) 7.4% vs 9.3%. The lead loses
+  on every subset, not just on the average.
+
+**The law that ships is a refusal.** Rung 9's chase-last-tile law is restored
+in full, and the machinery that fed the guess is removed with it: `prev`,
+`hist`, `HIST_LEN`, the k extension, the cube-round lead, and the 26 pins that
+tested them. The grudge remembers WHERE the killer was and stops guessing
+where it is going. Fog stays honest; the trail is the aim, full stop.
+
+**Why a clean revert and not a kept fallback.** The lead is behaviourally
+inert (zero divergent games), so a kept fallback path would be dead state and
+its pins would test dead code — the repo's law is no dead state, no pins on
+dead code. A future rung that wants trajectory reads re-adds them with its own
+probe; the gate table above is the place to look first.
+
+**The ship gate, run under the new law.** The revert is inert by construction,
+but the gate was re-run anyway, all four batches, new law in:
+
+| batch | seeds | wins | stalls |
+|---|---|---|---|
+| river-ford | 120, %3==1 | 8/40 | 0 |
+| shrine gauntlet | 60, %3==2 | 9/20 | 0 |
+| all-misery | 100 | 30/100 | 0 |
+| wide field | 300 | 96/300 | 0 |
+
+Ford sits ON its bound (8 = the `>= 8` floor) — the #6421 lesson holds: the
+floor holds at its bound, so any future law that touches the ford batch must
+re-measure, never assume.
+
+**Four pins replace twenty-six.** `hexwardenscheck.mjs` goes 172 → **150**: the
+rungs 10–12 lead pins retire with the machinery, and four refusal pins take
+their place — a hand-built trail still carrying the retired `prev`/`hist`
+shape is chased as it stands (aim = the last tile, not a step past it); the
+sighting `computeVision` stamps is the bare `{c, r, turn}`, fresh and
+re-sighted; and the bare trail rides the state hash while the dead fields ride
+nothing. Can-fail proven by mutation: re-lead from `prev` fails the refusal pin
+alone (149/150) — the other three pins test the memory's SHAPE, which a
+reader-side mutation does not touch.
+
+**What rung 13 did not fix.** The rung-9 gap stands, unchanged: the CPU-only
+law (a human player's own pursuit stays in the human player's hands) and the
+2.1% of gated pairs the sim never resolves. The lead question is answered —
+the answer was "the guess is worth zero games" — and the grudge is simpler,
+and honest, for it.
+
+
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 172 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 150 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -635,36 +701,12 @@ resolves) is untouched.
    narrowing documented; the selector directly — hottest first, no trail
    no hunt, dead are not prey, equal heat goes to the nearer trail, a
    cooled grudge leaves nothing to hunt; the trail AND its turn ride the
-   hash), **the hunt leads** (the A/B pair — the same scene with the
-   trail's rolled `prev` present aims one observed step ahead and absent
-   chases rung 9's last tile; one displacement, not two; a same-turn
-   trail has no heading; a stationary trail leads nowhere; an off-map
-   lead falls back to the last tile; `computeVision`'s roll pinned
-   directly — fresh trail no `prev`, re-sighting stamps the old tile;
-   the heading rides the hash), **the lead is fresh and keeps time**
-   (a stale heading — prev two turns back, the SAME tiles as rung
-   10's two-step pin — leads nowhere; a fresh heading keeps time: 3
-   turns unseen leads 3 for a lancer; the class cap binds: the SAME
-   trail and age leads 2 for a cart; 10 turns unseen caps at 5; a k>1
-   lead off the map falls back; age 1 holds rung 10 parity),
-   **the sighting history reads velocity** (the roll pinned directly — a
-    fresh sighting seeds one entry, a same-turn re-sighting REPLACES the
-    newest, a new-turn sighting pushes; the cap holds length HIST_LEN and
-    drops the oldest; the history rides the state hash — every shape
-    differs from the next; **the lead law** — the history leads where the
-    heading cannot (no `prev`, two adjacent-turn sightings), the history
-    outranks a conflicting `prev`, a killer seen twice in one turn still
-    leads (the dedup is the law), fog-broken history (no adjacent pair)
-    chases the last tile, a stationary newest pair leads nowhere, an
-    off-map history lead falls back to the last tile, the lead keeps time
-    (a 4-turn-old trail leads 4 for a lancer) and is capped by the
-    killer's class mov (the SAME trail, a cart leads 2), recency weights
-    bend the lead — the newest pair dominates, not the average, and the
-    flat-weight mutant is pinned to its exact wrong output). The lead
-    pin's trail is FP-robust by design: errors 0, ⅓, ⅔ across three
-    orderings, both tie branches of `cubeRound` converge, so the pin
-    survives a `vx / w` → `vx * (1/w)` refactor — the original draft
-    trail did not (a 1-ULP knife-edge),
+   hash), **the lead is refused** (rung 13 — a hand-built trail still
+   carrying the retired `prev`/`hist` shape is chased as it stands, the
+   aim the last tile and not a step past it; the sighting
+   `computeVision` stamps is the bare `{c, r, turn}`, fresh and
+   re-sighted; the bare trail rides the state hash and the dead fields
+   ride nothing),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -700,32 +742,9 @@ resolves) is untouched.
   rung-8 weight law), lastSeen off the hash (both hash pins). The A/B
   scene's first cut had both trails overlapping in range — neither pin
   could fail a mutant; the trails now diverge and the redirect pin is
-  two-sided. Rung 10: the gauntlet — 6 hand-mutants, all killed on their
-  named pins: lead→off, k 1→2, Δturn-drop, roll→off, clamp-drop,
-  prev-off-hash; dropping the displacement-zero guard is a documented
-  no-op (zero displacement ⇒ the lead tile IS the last tile). Rung 11:
-  the gauntlet — 5 hand-mutants, all killed on their named pins:
-  freshΔturn→any-span (the stale-refusal pin), k→1 (the timed-lead
-  pin), class-cap dropped (the cart-cap pin — age runs uncapped),
-  max(1,·) dropped (rung 10's leadOn parity pin — age 0 leads
-  nowhere), clamp dropped (the k>1 off-map pin). The first gauntlet
-  run's restore guard restored only once and left mutant 5 on disk —
-  the run's own `git status` honesty check said DIRTY and exited 1;
-  the tree was reset from HEAD and the gauntlet rerun clean. The
-  per-mutant verdicts were sound either way: each mutant was written
-  from the in-memory original before its check run. Rung 12: the gauntlet
-  — 8 hand-mutants, all killed on their named pins: the freshness gate off
-  (fog-gap pairs lead again — the fog-broken pin), the newest-zero guard off
-  (a stopped killer still leads — the stationary pin), the same-turn dedup
-  off (a twin pushes — the double-sighting pin), flat weights (the average
-  drives the lead — the recency-bend pin), the cap off (the HIST_LEN pin),
-  the history dropped from the hash (the hash pin), the prev fallback
-  removed (rung 10's lead pin catches it), and the history-path k frozen at
-  1 (the keeps-time, class-cap and off-map pins catch it). The lead pin was
-  redesigned mid-session: the draft trail's expected lead sat on a 1-ULP
-  tie, so a `vx / w` → `vx * (1/w)` refactor would flip it — the shipped
-  trail's average converges both `cubeRound` tie branches (errors 0, ⅓,
-  ⅔), no knife-edge.
+  two-sided. Rungs 10–12's gauntlets and their 26 pins were retired with
+  the machinery they pinned (rung 13). Rung 13's can-fail: re-lead from
+  `prev` fails the refusal pin alone — 149/150.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 

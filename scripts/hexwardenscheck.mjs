@@ -16,13 +16,8 @@
 // · rung 9 (the grudge hunt — a live grudge becomes a move target: the
 // selector, its chain slot below `seen`, duty and self-preservation above
 // it, prey-in-view not diverted, the trail riding the hash)
-// · rung 10 (the hunt leads a moving target — the roll, the one-step lead,
-// the same-turn/stationary/off-map guards, the heading riding the hash)
-// · rung 11 (the lead is fresh and keeps time — the Δturn===1 gate, the
-// age-scaled k, the class-mov cap, the k>1 off-map clamp, the age-1 parity)
-// · rung 12 (the lead reads the sighting history — the per-turn-deduped roll,
-// the recency-weighted heading, the same-turn/stationary/off-map guards,
-// the cap, the history riding the hash)
+// · rung 13 (the lead is refused — the hunt chases the last-seen tile again;
+// the prev/history lead machinery is retired, the sighting is the bare tile)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -32,7 +27,7 @@
 import { readFileSync } from 'node:fs'
 import { Report } from './lib/harness.mjs'
 import {
-    COLS, ROWS, TILES, MAX_TURNS, HIST_LEN, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
+    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
@@ -1658,271 +1653,58 @@ const strikeReach = (gs, u, c, rr) => {
     r.check('rung 9: the trail\'s turn rides the hash too', stateHash(gsh) !== hB)
 }
 
-// ------------------------- rung 10: the hunt leads a moving target ----------
+// ------------------- rung 13: the lead is refused, the trail is the aim ----
 {
-    // THE LEAD — prev → last gives the heading; when the sighting spans
-    // turns the hunt aims ONE observed step past the last tile instead of
-    // chasing where the killer WAS. Same scene with the trail's prev present
-    // vs absent: the roll is the only difference, so the pair kills
-    // lead→off from both sides.
-    const mkLead = (trail) => {
-        const s = scene([
-            { side: 0, cls: 'cart', c: 6, r: 6 },
-            { side: 1, cls: 'fighter', c: 12, r: 6 },
-        ], { turn: 6 })
-        s.lastSeen[0][1] = trail
-        s.grudge[0].set(1, { n: 1, t: 6 })
-        return grudgeHunt(s, at(s, 0))
-    }
-    const leadOn = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } })
-    r.check('rung 10: the hunt leads one observed step along the heading',
-        !!leadOn && leadOn.id === 1 && leadOn.c === 9 && leadOn.r === 6, JSON.stringify(leadOn))
-    const leadOff = mkLead({ c: 8, r: 6, turn: 6 })
-    r.check('rung 10: no prev — the hunt keeps rung 9 (chases the last tile)',
-        !!leadOff && leadOff.id === 1 && leadOff.c === 8 && leadOff.r === 6, JSON.stringify(leadOff))
-
-    // ONE STEP, NOT TWO — the lead is one observed displacement, not a
-    // multiple of it: prev (7,6) → last (9,6) is dc=2, so the lead is
-    // (11,6); a k=2 mutant aims (13,6) and dies here.
-    const twoStep = mkLead({ c: 9, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } })
-    r.check('rung 10: the lead is one displacement, not a multiple of it',
-        !!twoStep && twoStep.id === 1 && twoStep.c === 11 && twoStep.r === 6, JSON.stringify(twoStep))
-
-    // SAME TURN, NO LEAD — the lead spans turns only: refreshVision runs
-    // several times per turn, so a trail rolled within one turn has no
-    // observed heading yet and chases the tile.
-    const sameTurn = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 6 } })
-    r.check('rung 10: a same-turn trail has no heading — no lead',
-        !!sameTurn && sameTurn.c === 8 && sameTurn.r === 6, JSON.stringify(sameTurn))
-
-    // STATIONARY, NO LEAD — prev == last: zero displacement, nothing to
-    // extrapolate; the lead tile IS the last tile (documentation pin).
-    const still = mkLead({ c: 8, r: 6, turn: 6, prev: { c: 8, r: 6, turn: 5 } })
-    r.check('rung 10: a stationary trail leads nowhere',
-        !!still && still.c === 8 && still.r === 6, JSON.stringify(still))
-
-    // OFF-MAP FALLBACK — the lead must stay on the map: last (14,6) + dc=1
-    // would be (15,6), off a COLS=15 board, so the hunt keeps (14,6).
-    const edge = mkLead({ c: 14, r: 6, turn: 6, prev: { c: 13, r: 6, turn: 5 } })
-    r.check('rung 10: a lead off the map falls back to the last tile',
-        !!edge && edge.c === 14 && edge.r === 6, JSON.stringify(edge))
-
-    // THE ROLL — computeVision rolls the old sighting into prev: a fresh
-    // trail has no prev; a re-sighting stamps the old tile as the heading's
-    // tail. Kills roll→off (no prev would ever exist — the lead is dead).
-    const rg = scene([
-        { side: 0, cls: 'vigil', c: 6, r: 6 },        // sight 6 — sees the fighter
-        { side: 1, cls: 'fighter', c: 10, r: 6 },
+    // THE REFUSAL — a hand-built trail still carries the retired lead shape
+    // (rung 10's `prev`, rung 12's `hist`) and grudgeHunt ignores it: the
+    // aim is the last-seen tile, full stop, not a step past it. The extra
+    // fields are dead weight, not fuel — a leadable trail is still chased
+    // as it stands.
+    const s = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
     ], { turn: 6 })
-    const roll0 = rg.lastSeen[0][1]
-    const rollFresh = !!roll0 && !roll0.prev && roll0.c === 10 && roll0.r === 6 && roll0.turn === 6
-    at(rg, 1).c = 11
-    computeVision(rg, 0)
-    const roll1 = rg.lastSeen[0][1]
-    const rollRolled = !!roll1 && roll1.c === 11 && roll1.r === 6 && roll1.turn === 6 &&
-        !!roll1.prev && roll1.prev.c === 10 && roll1.prev.r === 6 && roll1.prev.turn === 6
-    r.check('rung 10: computeVision rolls the old sighting into prev',
-        rollFresh && rollRolled, JSON.stringify([roll0, roll1]))
-
-    // HASH — the heading rides the state hash like the trail itself: the
-    // same entry with a rolled prev differs from the entry without one.
-    const gsh2 = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
-    const rhA = stateHash(gsh2)
-    gsh2.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
-    const rhB = stateHash(gsh2)
-    gsh2.lastSeen[0][3] = { c: 1, r: 1, turn: 1, prev: { c: 2, r: 1, turn: 0 } }
-    r.check('rung 10: the rolled heading rides the state hash',
-        rhB !== rhA && stateHash(gsh2) !== rhB)
-}
-
-// ------------------------- rung 11: the lead is fresh and keeps time ----------
-{
-    // mkHunt: rung 10's mkLead parameterised by the killer's class and the
-    // scene turn — age = turn − trail.turn. The grudge stamp rides the scene
-    // turn so the fade never gates the hunt. The hunter stays the cart.
-    const mkHunt = (trail, cls = 'fighter', turn = 6) => {
-        const s = scene([
-            { side: 0, cls: 'cart', c: 6, r: 6 },
-            { side: 1, cls, c: 12, r: 6 },
-        ], { turn })
-        s.lastSeen[0][1] = trail
-        s.grudge[0].set(1, { n: 1, t: turn })
-        return grudgeHunt(s, at(s, 0))
+    s.lastSeen[0][1] = {
+        c: 8, r: 6, turn: 6,
+        prev: { c: 7, r: 6, turn: 5 },
+        hist: [{ c: 7, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }],
     }
+    s.grudge[0].set(1, { n: 1, t: 6 })
+    const aim = grudgeHunt(s, at(s, 0))
+    r.check('rung 13: the lead is refused — a leadable trail still chases the last tile',
+        !!aim && aim.id === 1 && aim.c === 8 && aim.r === 6, JSON.stringify(aim))
 
-    // STALE HEADING, NO LEAD — prev TWO turns back (Δturn 2): the sighting
-    // pair averages velocity across a fog gap, a direction the killer may
-    // never have held. Rung 10 led along it; rung 11 chases the last tile.
-    // A/B against rung 10's two-step pin: SAME tiles, prev one turn vs two.
-    const stale = mkHunt({ c: 9, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 4 } })
-    r.check('rung 11: a stale heading (Δturn>1) leads nowhere — the fog-gap average is not trusted',
-        !!stale && stale.id === 1 && stale.c === 9 && stale.r === 6, JSON.stringify(stale))
-
-    // THE LEAD KEEPS TIME — last seen 3 turns ago on a fresh heading:
-    // k = min(max(1, 3), mov). Lancer (mov 5): k=3 → (11,6).
-    const timed = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'lancer', 9)
-    r.check('rung 11: a fresh heading keeps time — a 3-turn-old trail leads 3 steps (lancer, mov 5)',
-        !!timed && timed.c === 11 && timed.r === 6, JSON.stringify(timed))
-
-    // THE CLASS CAP BINDS — the SAME trail and age, a cart (mov 2): k=2 →
-    // (10,6), not the lancer's (11,6). One scene, two classes, two targets:
-    // the per-class speed model exists or this pin is red.
-    const capped = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'cart', 9)
-    r.check("rung 11: the lead is capped by the killer's class mov — cart (mov 2) leads 2, not 3",
-        !!capped && capped.c === 10 && capped.r === 6, JSON.stringify(capped))
-
-    // THE CAP IS THE CEILING — age 10 on a lancer: k = min(10, 5) = 5 →
-    // (13,2); an uncapped-age mutant aims (18,2), off a COLS=15 board.
-    const ceiling = mkHunt({ c: 8, r: 2, turn: 2, prev: { c: 7, r: 2, turn: 1 } }, 'lancer', 12)
-    r.check('rung 11: age past the class mov caps the lead — 10 turns unseen leads 5 (lancer)',
-        !!ceiling && ceiling.c === 13 && ceiling.r === 2, JSON.stringify(ceiling))
-
-    // OFF-MAP AT k>1 — last (12,6) + heading·3 = (15,6) is off the board:
-    // the hunt keeps (12,6) (rung 10's clamp, now exercised at k>1).
-    const offmap = mkHunt({ c: 12, r: 6, turn: 6, prev: { c: 11, r: 6, turn: 5 } }, 'lancer', 9)
-    r.check('rung 11: a k>1 lead off the map falls back to the last tile',
-        !!offmap && offmap.c === 12 && offmap.r === 6, JSON.stringify(offmap))
-
-    // AGE-1 PARITY — one turn unseen: k = max(1, 1) = 1, rung 10's step.
-    const fresh1 = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'fighter', 7)
-    r.check('rung 11: age 1 holds rung 10 parity — one observed step',
-        !!fresh1 && fresh1.c === 9 && fresh1.r === 6, JSON.stringify(fresh1))
-}
-
-// ------------------------- rung 12: the lead reads the sighting history ----------
-{
-    // mkHist: rung 11's mkHunt — the trail now carries the per-turn-deduped
-    // sighting HISTORY that computeVision rolls. Same scene, same grudge, the
-    // only difference from a rung-11 trail is the hist field, so every pin
-    // below isolates the history's law. The hist leads when it can; rung 11's
-    // prev path is the fallback, intact (the rung-10 pins still pin it).
-    const mkHist = (trail, cls = 'fighter', turn = 6) => {
-        const s = scene([
-            { side: 0, cls: 'cart', c: 6, r: 6 },
-            { side: 1, cls, c: 12, r: 6 },
-        ], { turn })
-        s.lastSeen[0][1] = trail
-        s.grudge[0].set(1, { n: 1, t: turn })
-        return grudgeHunt(s, at(s, 0))
-    }
-
-    // THE HISTORY LEADS WHERE THE HEADING CANNOT — no `prev` at all: rung 9
-    // chased the last tile, rung 10 needed a prev pair. Two adjacent-turn
-    // sightings give the history a heading of its own: (7,6)→(8,6), k=1 → (9,6).
-    const hLead = mkHist({ c: 8, r: 6, turn: 6, hist: [{ c: 7, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }] })
-    r.check('rung 12: the history leads where the heading cannot — no prev, two sightings',
-        !!hLead && hLead.id === 1 && hLead.c === 9 && hLead.r === 6, JSON.stringify(hLead))
-
-    // THE HISTORY OUTRANKS THE HEADING — prev (9,6)→(8,6) points BACKWARDS
-    // (a rung-11 lead would aim (7,6)); the history's (7,6)→(8,6) leads (9,6).
-    // Precedence is the law: history first, prev only as the fallback.
-    const hWins = mkHist({ c: 8, r: 6, turn: 6, prev: { c: 9, r: 6, turn: 5 }, hist: [{ c: 7, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }] })
-    r.check('rung 12: the history outranks a conflicting heading',
-        !!hWins && hWins.c === 9 && hWins.r === 6, JSON.stringify(hWins))
-
-    // SAME-TURN DOUBLE SIGHTING — prev dies here (Δturn 0, rung 10's wall:
-    // refreshVision runs several times per turn); the history dedupes instead.
-    // (8,6)@5 → (10,6)@6 is one pair, cube (2,−2,0), k=1 → (12,6): a killer
-    // glimpsed twice in one turn still leads.
-    const hDouble = mkHist({ c: 10, r: 6, turn: 6, prev: { c: 9, r: 6, turn: 6 }, hist: [{ c: 8, r: 6, turn: 5 }, { c: 10, r: 6, turn: 6 }] })
-    r.check('rung 12: a killer seen twice in one turn still leads — the history dedupes',
-        !!hDouble && hDouble.c === 12 && hDouble.r === 6, JSON.stringify(hDouble))
-
-    // FOG-BROKEN HISTORY — Δturn 4 between the sightings: no adjacent pair,
-    // no heading, no prev → the last tile (rung 9's law, intact). The fog-gap
-    // average is not trusted at any rung, history or not.
-    const hFog = mkHist({ c: 8, r: 6, turn: 6, hist: [{ c: 7, r: 6, turn: 2 }, { c: 8, r: 6, turn: 6 }] })
-    r.check('rung 12: fog-broken history (no adjacent pair) chases the last tile',
-        !!hFog && hFog.c === 8 && hFog.r === 6, JSON.stringify(hFog))
-
-    // STATIONARY NEWEST PAIR — (8,6)@6 → (8,6)@7: the newest pair is zero,
-    // the killer has stopped; the older pairs' velocity is not extrapolated
-    // (a killer that bent and stopped leads nowhere). Guard-off aims (9,6).
-    const hStill = mkHist({ c: 8, r: 6, turn: 7, hist: [{ c: 4, r: 6, turn: 4 }, { c: 6, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }, { c: 8, r: 6, turn: 7 }] })
-    r.check('rung 12: a stationary newest pair leads nowhere',
-        !!hStill && hStill.c === 8 && hStill.r === 6, JSON.stringify(hStill))
-
-    // OFF-MAP AT k>1 — lancer, age 2: the pairs (1,−1,0)·2 from (13,6) aim
-    // (15,6), off a COLS=15 board → the last tile (rung 10's clamp, the
-    // history's too). led stays true: no prev fallback re-aims the tile.
-    const hOff = mkHist({ c: 13, r: 6, turn: 6, hist: [{ c: 11, r: 6, turn: 4 }, { c: 12, r: 6, turn: 5 }, { c: 13, r: 6, turn: 6 }] }, 'lancer', 8)
-    r.check('rung 12: an off-map history lead falls back to the last tile',
-        !!hOff && hOff.c === 13 && hOff.r === 6, JSON.stringify(hOff))
-
-    // KEEPS TIME — lancer, age 4: k = min(4, 5) = 4, pair (1,−1,0) → (12,6).
-    const hTime = mkHist({ c: 8, r: 6, turn: 5, hist: [{ c: 7, r: 6, turn: 4 }, { c: 8, r: 6, turn: 5 }] }, 'lancer', 9)
-    r.check('rung 12: the history lead keeps time — a 4-turn-old trail leads 4 steps (lancer, mov 5)',
-        !!hTime && hTime.c === 12 && hTime.r === 6, JSON.stringify(hTime))
-
-    // THE CLASS CAP BINDS — the SAME trail and age, a cart (mov 2): k=2 →
-    // (10,6), not the lancer's (12,6). One trail, two classes, two targets.
-    const hCap = mkHist({ c: 8, r: 6, turn: 5, hist: [{ c: 7, r: 6, turn: 4 }, { c: 8, r: 6, turn: 5 }] }, 'cart', 9)
-    r.check("rung 12: the history lead is capped by the killer's class mov — cart leads 2",
-        !!hCap && hCap.c === 10 && hCap.r === 6, JSON.stringify(hCap))
-
-    // RECENCY WEIGHTS BEND THE LEAD — (5,6)→(7,6) then (7,6)→(8,5): the pairs
-    // are cube (2,−2,0)@j0 and (2,−1,−1)@j1; the 2^j-weighted average
-    // (2,−4/3,−2/3) rounds to (2,−1,−1) — errors 0,⅓,⅔, both tie branches
-    // converge, no FP knife-edge — lead (8,5). Flat weights average
-    // (2,−3/2,−1/2), exact halves tie y/z → (2,−2,0) → lead (9,6): the newest
-    // sighting dominates, the average does not. One trail, two weightings.
-    const hBend = mkHist({ c: 7, r: 6, turn: 6, hist: [{ c: 5, r: 6, turn: 4 }, { c: 7, r: 6, turn: 5 }, { c: 8, r: 5, turn: 6 }] })
-    r.check('rung 12: recency weights bend the lead — the newest pair dominates, not the average',
-        !!hBend && hBend.c === 8 && hBend.r === 5, JSON.stringify(hBend))
-
-    // THE ROLL — computeVision builds the history per-turn: a fresh sighting
-    // seeds one entry; a SAME-turn re-sighting REPLACES the newest (last seen
-    // in a turn wins, like the entry itself — `prev` rolls to Δturn 0 here);
-    // a NEW-turn sighting pushes. Kills roll→push: the dedup is the law.
+    // THE SIGHTING — computeVision stamps the bare tile: {c, r, turn} and
+    // nothing else. A fresh sighting carries no heading; a re-sighting after
+    // the killer moved still carries none. The lead machinery is gone from
+    // the memory itself, not just from the reader. (The vigil's sight 6
+    // covers odd-r distances 4 at (10,6) and 5 at (11,6) from (6,6), flat.)
     const rg = scene([
-        { side: 0, cls: 'vigil', c: 6, r: 6 },        // sight 6 — sees the fighter
-        { side: 1, cls: 'fighter', c: 10, r: 6 },
-    ], { turn: 6 })
-    const roll0 = rg.lastSeen[0][1]
-    const rollSeeded = !!roll0 && !roll0.prev && roll0.hist.length === 1 &&
-        roll0.hist[0].c === 10 && roll0.hist[0].r === 6 && roll0.hist[0].turn === 6
-    at(rg, 1).c = 11
-    computeVision(rg, 0)
-    const roll1 = rg.lastSeen[0][1]
-    const rollDedup = !!roll1 && roll1.hist.length === 1 &&
-        roll1.hist[0].c === 11 && roll1.hist[0].r === 6 && roll1.hist[0].turn === 6 &&
-        !!roll1.prev && roll1.prev.c === 10 && roll1.prev.turn === 6
-    rg.turn = 7
-    at(rg, 1).c = 12
-    computeVision(rg, 0)
-    const roll2 = rg.lastSeen[0][1]
-    const rollPush = !!roll2 && roll2.hist.length === 2 &&
-        roll2.hist[0].c === 11 && roll2.hist[0].turn === 6 &&
-        roll2.hist[1].c === 12 && roll2.hist[1].r === 6 && roll2.hist[1].turn === 7
-    r.check('rung 12: computeVision dedupes same-turn sightings and pushes new-turn ones',
-        rollSeeded && rollDedup && rollPush, JSON.stringify([roll0, roll1, roll2]))
-
-    // THE CAP — six turns of sightings on a stationary visible fighter: the
-    // oldest entries drop; the history ends as turns 3..6, length HIST_LEN.
-    const cg = scene([
         { side: 0, cls: 'vigil', c: 6, r: 6 },
         { side: 1, cls: 'fighter', c: 10, r: 6 },
     ])
-    for (let t = 1; t <= 6; t++) { cg.turn = t; computeVision(cg, 0) }
-    const capH = cg.lastSeen[0][1].hist
-    r.check('rung 12: the history is capped at HIST_LEN, oldest dropped',
-        capH.length === HIST_LEN && capH.map((s) => s.turn).join(',') === '3,4,5,6',
-        JSON.stringify(capH))
+    const m0 = rg.lastSeen[0][1]
+    r.check('rung 13: the sighting is the bare tile — no prev, no hist',
+        m0 && m0.c === 10 && m0.r === 6 && m0.turn === 1 &&
+            !('prev' in m0) && !('hist' in m0), JSON.stringify(m0))
+    at(rg, 1).c = 11
+    rg.turn = 7
+    computeVision(rg, 0)
+    const m1 = rg.lastSeen[0][1]
+    r.check('rung 13: the re-sighting is bare too — the memory carries no heading',
+        m1 && m1.c === 11 && m1.r === 6 && m1.turn === 7 &&
+            !('prev' in m1) && !('hist' in m1), JSON.stringify(m1))
 
-    // HASH — the history rides the state hash like the trail and the heading:
-    // the same entry with a history differs from the entry without one, and
-    // every history shape differs from the next (mutate, then rehash).
-    const gsh3 = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
-    const rhA = stateHash(gsh3)
-    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
-    const rhB = stateHash(gsh3)
-    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 1, r: 1, turn: 1 }] }
-    const rhC = stateHash(gsh3)
-    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 2, r: 1, turn: 1 }] }
-    const rhD = stateHash(gsh3)
-    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 1, r: 1, turn: 1 }, { c: 2, r: 2, turn: 2 }] }
-    r.check('rung 12: the sighting history rides the state hash',
-        rhB !== rhA && rhC !== rhB && rhD !== rhC && stateHash(gsh3) !== rhD)
+    // HASH — the bare trail still rides the state hash (rung 9's ride
+    // survives the refusal), and the retired fields ride NOTHING: a stale
+    // `prev` slapped on the sighting changes no hash. Dead, not dormant.
+    const gsh = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
+    const hA = stateHash(gsh)
+    gsh.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
+    const hB = stateHash(gsh)
+    gsh.lastSeen[0][3] = { c: 1, r: 1, turn: 1, prev: { c: 2, r: 2, turn: 1 } }
+    r.check('rung 13: the bare trail rides the hash — the dead fields ride nothing',
+        hB !== hA && stateHash(gsh) === hB)
 }
 
 // --------------------------------- self-play: termination + determinism ------
