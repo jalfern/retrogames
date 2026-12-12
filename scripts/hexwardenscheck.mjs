@@ -20,6 +20,9 @@
 // the same-turn/stationary/off-map guards, the heading riding the hash)
 // · rung 11 (the lead is fresh and keeps time — the Δturn===1 gate, the
 // age-scaled k, the class-mov cap, the k>1 off-map clamp, the age-1 parity)
+// · rung 12 (the lead reads the sighting history — the per-turn-deduped roll,
+// the recency-weighted heading, the same-turn/stationary/off-map guards,
+// the cap, the history riding the hash)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -29,7 +32,7 @@
 import { readFileSync } from 'node:fs'
 import { Report } from './lib/harness.mjs'
 import {
-    COLS, ROWS, TILES, MAX_TURNS, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
+    COLS, ROWS, TILES, MAX_TURNS, HIST_LEN, CPU_BEAT, CLASSES, SQUAD, ARMIES, TERRAIN, MISSIONS,
     key, inBounds, hexDist, neighbors, heightBonus, terrDef,
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
@@ -1784,6 +1787,142 @@ const strikeReach = (gs, u, c, rr) => {
     const fresh1 = mkHunt({ c: 8, r: 6, turn: 6, prev: { c: 7, r: 6, turn: 5 } }, 'fighter', 7)
     r.check('rung 11: age 1 holds rung 10 parity — one observed step',
         !!fresh1 && fresh1.c === 9 && fresh1.r === 6, JSON.stringify(fresh1))
+}
+
+// ------------------------- rung 12: the lead reads the sighting history ----------
+{
+    // mkHist: rung 11's mkHunt — the trail now carries the per-turn-deduped
+    // sighting HISTORY that computeVision rolls. Same scene, same grudge, the
+    // only difference from a rung-11 trail is the hist field, so every pin
+    // below isolates the history's law. The hist leads when it can; rung 11's
+    // prev path is the fallback, intact (the rung-10 pins still pin it).
+    const mkHist = (trail, cls = 'fighter', turn = 6) => {
+        const s = scene([
+            { side: 0, cls: 'cart', c: 6, r: 6 },
+            { side: 1, cls, c: 12, r: 6 },
+        ], { turn })
+        s.lastSeen[0][1] = trail
+        s.grudge[0].set(1, { n: 1, t: turn })
+        return grudgeHunt(s, at(s, 0))
+    }
+
+    // THE HISTORY LEADS WHERE THE HEADING CANNOT — no `prev` at all: rung 9
+    // chased the last tile, rung 10 needed a prev pair. Two adjacent-turn
+    // sightings give the history a heading of its own: (7,6)→(8,6), k=1 → (9,6).
+    const hLead = mkHist({ c: 8, r: 6, turn: 6, hist: [{ c: 7, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }] })
+    r.check('rung 12: the history leads where the heading cannot — no prev, two sightings',
+        !!hLead && hLead.id === 1 && hLead.c === 9 && hLead.r === 6, JSON.stringify(hLead))
+
+    // THE HISTORY OUTRANKS THE HEADING — prev (9,6)→(8,6) points BACKWARDS
+    // (a rung-11 lead would aim (7,6)); the history's (7,6)→(8,6) leads (9,6).
+    // Precedence is the law: history first, prev only as the fallback.
+    const hWins = mkHist({ c: 8, r: 6, turn: 6, prev: { c: 9, r: 6, turn: 5 }, hist: [{ c: 7, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }] })
+    r.check('rung 12: the history outranks a conflicting heading',
+        !!hWins && hWins.c === 9 && hWins.r === 6, JSON.stringify(hWins))
+
+    // SAME-TURN DOUBLE SIGHTING — prev dies here (Δturn 0, rung 10's wall:
+    // refreshVision runs several times per turn); the history dedupes instead.
+    // (8,6)@5 → (10,6)@6 is one pair, cube (2,−2,0), k=1 → (12,6): a killer
+    // glimpsed twice in one turn still leads.
+    const hDouble = mkHist({ c: 10, r: 6, turn: 6, prev: { c: 9, r: 6, turn: 6 }, hist: [{ c: 8, r: 6, turn: 5 }, { c: 10, r: 6, turn: 6 }] })
+    r.check('rung 12: a killer seen twice in one turn still leads — the history dedupes',
+        !!hDouble && hDouble.c === 12 && hDouble.r === 6, JSON.stringify(hDouble))
+
+    // FOG-BROKEN HISTORY — Δturn 4 between the sightings: no adjacent pair,
+    // no heading, no prev → the last tile (rung 9's law, intact). The fog-gap
+    // average is not trusted at any rung, history or not.
+    const hFog = mkHist({ c: 8, r: 6, turn: 6, hist: [{ c: 7, r: 6, turn: 2 }, { c: 8, r: 6, turn: 6 }] })
+    r.check('rung 12: fog-broken history (no adjacent pair) chases the last tile',
+        !!hFog && hFog.c === 8 && hFog.r === 6, JSON.stringify(hFog))
+
+    // STATIONARY NEWEST PAIR — (8,6)@6 → (8,6)@7: the newest pair is zero,
+    // the killer has stopped; the older pairs' velocity is not extrapolated
+    // (a killer that bent and stopped leads nowhere). Guard-off aims (9,6).
+    const hStill = mkHist({ c: 8, r: 6, turn: 7, hist: [{ c: 4, r: 6, turn: 4 }, { c: 6, r: 6, turn: 5 }, { c: 8, r: 6, turn: 6 }, { c: 8, r: 6, turn: 7 }] })
+    r.check('rung 12: a stationary newest pair leads nowhere',
+        !!hStill && hStill.c === 8 && hStill.r === 6, JSON.stringify(hStill))
+
+    // OFF-MAP AT k>1 — lancer, age 2: the pairs (1,−1,0)·2 from (13,6) aim
+    // (15,6), off a COLS=15 board → the last tile (rung 10's clamp, the
+    // history's too). led stays true: no prev fallback re-aims the tile.
+    const hOff = mkHist({ c: 13, r: 6, turn: 6, hist: [{ c: 11, r: 6, turn: 4 }, { c: 12, r: 6, turn: 5 }, { c: 13, r: 6, turn: 6 }] }, 'lancer', 8)
+    r.check('rung 12: an off-map history lead falls back to the last tile',
+        !!hOff && hOff.c === 13 && hOff.r === 6, JSON.stringify(hOff))
+
+    // KEEPS TIME — lancer, age 4: k = min(4, 5) = 4, pair (1,−1,0) → (12,6).
+    const hTime = mkHist({ c: 8, r: 6, turn: 5, hist: [{ c: 7, r: 6, turn: 4 }, { c: 8, r: 6, turn: 5 }] }, 'lancer', 9)
+    r.check('rung 12: the history lead keeps time — a 4-turn-old trail leads 4 steps (lancer, mov 5)',
+        !!hTime && hTime.c === 12 && hTime.r === 6, JSON.stringify(hTime))
+
+    // THE CLASS CAP BINDS — the SAME trail and age, a cart (mov 2): k=2 →
+    // (10,6), not the lancer's (12,6). One trail, two classes, two targets.
+    const hCap = mkHist({ c: 8, r: 6, turn: 5, hist: [{ c: 7, r: 6, turn: 4 }, { c: 8, r: 6, turn: 5 }] }, 'cart', 9)
+    r.check("rung 12: the history lead is capped by the killer's class mov — cart leads 2",
+        !!hCap && hCap.c === 10 && hCap.r === 6, JSON.stringify(hCap))
+
+    // RECENCY WEIGHTS BEND THE LEAD — (5,6)→(7,6) then (7,6)→(8,5): the pairs
+    // are cube (2,−2,0)@j0 and (2,−1,−1)@j1; the 2^j-weighted average
+    // (2,−4/3,−2/3) rounds to (2,−1,−1) — errors 0,⅓,⅔, both tie branches
+    // converge, no FP knife-edge — lead (8,5). Flat weights average
+    // (2,−3/2,−1/2), exact halves tie y/z → (2,−2,0) → lead (9,6): the newest
+    // sighting dominates, the average does not. One trail, two weightings.
+    const hBend = mkHist({ c: 7, r: 6, turn: 6, hist: [{ c: 5, r: 6, turn: 4 }, { c: 7, r: 6, turn: 5 }, { c: 8, r: 5, turn: 6 }] })
+    r.check('rung 12: recency weights bend the lead — the newest pair dominates, not the average',
+        !!hBend && hBend.c === 8 && hBend.r === 5, JSON.stringify(hBend))
+
+    // THE ROLL — computeVision builds the history per-turn: a fresh sighting
+    // seeds one entry; a SAME-turn re-sighting REPLACES the newest (last seen
+    // in a turn wins, like the entry itself — `prev` rolls to Δturn 0 here);
+    // a NEW-turn sighting pushes. Kills roll→push: the dedup is the law.
+    const rg = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },        // sight 6 — sees the fighter
+        { side: 1, cls: 'fighter', c: 10, r: 6 },
+    ], { turn: 6 })
+    const roll0 = rg.lastSeen[0][1]
+    const rollSeeded = !!roll0 && !roll0.prev && roll0.hist.length === 1 &&
+        roll0.hist[0].c === 10 && roll0.hist[0].r === 6 && roll0.hist[0].turn === 6
+    at(rg, 1).c = 11
+    computeVision(rg, 0)
+    const roll1 = rg.lastSeen[0][1]
+    const rollDedup = !!roll1 && roll1.hist.length === 1 &&
+        roll1.hist[0].c === 11 && roll1.hist[0].r === 6 && roll1.hist[0].turn === 6 &&
+        !!roll1.prev && roll1.prev.c === 10 && roll1.prev.turn === 6
+    rg.turn = 7
+    at(rg, 1).c = 12
+    computeVision(rg, 0)
+    const roll2 = rg.lastSeen[0][1]
+    const rollPush = !!roll2 && roll2.hist.length === 2 &&
+        roll2.hist[0].c === 11 && roll2.hist[0].turn === 6 &&
+        roll2.hist[1].c === 12 && roll2.hist[1].r === 6 && roll2.hist[1].turn === 7
+    r.check('rung 12: computeVision dedupes same-turn sightings and pushes new-turn ones',
+        rollSeeded && rollDedup && rollPush, JSON.stringify([roll0, roll1, roll2]))
+
+    // THE CAP — six turns of sightings on a stationary visible fighter: the
+    // oldest entries drop; the history ends as turns 3..6, length HIST_LEN.
+    const cg = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 10, r: 6 },
+    ])
+    for (let t = 1; t <= 6; t++) { cg.turn = t; computeVision(cg, 0) }
+    const capH = cg.lastSeen[0][1].hist
+    r.check('rung 12: the history is capped at HIST_LEN, oldest dropped',
+        capH.length === HIST_LEN && capH.map((s) => s.turn).join(',') === '3,4,5,6',
+        JSON.stringify(capH))
+
+    // HASH — the history rides the state hash like the trail and the heading:
+    // the same entry with a history differs from the entry without one, and
+    // every history shape differs from the next (mutate, then rehash).
+    const gsh3 = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
+    const rhA = stateHash(gsh3)
+    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
+    const rhB = stateHash(gsh3)
+    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 1, r: 1, turn: 1 }] }
+    const rhC = stateHash(gsh3)
+    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 2, r: 1, turn: 1 }] }
+    const rhD = stateHash(gsh3)
+    gsh3.lastSeen[0][3] = { c: 1, r: 1, turn: 1, hist: [{ c: 1, r: 1, turn: 1 }, { c: 2, r: 2, turn: 2 }] }
+    r.check('rung 12: the sighting history rides the state hash',
+        rhB !== rhA && rhC !== rhB && rhD !== rhC && stateHash(gsh3) !== rhD)
 }
 
 // --------------------------------- self-play: termination + determinism ------

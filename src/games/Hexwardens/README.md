@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–9)
+# HEXWARDENS (#6167 — rungs 1–12)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -491,10 +491,102 @@ produces stale-adjacent pairs. And rung 9's gap stands, unchanged: the
 CPU-only law — a human player's own pursuit stays in the human player's
 hands.
 
-## Checks
+### Rung 12 — the lead reads the sighting history (velocity, measured)
+
+**The gap rung 11 left (measured).** Rung 11 made the grudge chase *last-observed
+positional* information: the `prev` roll pins one prior sighting per warden. With
+`HISTORY_LEN`-deep history it could have read the *sighting trajectory* instead.
+The named candidate: roll a small per-warden history of last sightings and lead the
+grudge target by the history's recent movement — an extrapolated velocity.
+
+**The probe, before the law.** An estimator bake-off ran on the gated resolved
+set (n = 75, cap-4 history, the same resolution gate that produced rung 11's
++0.061): the shipped rung-11 lead (`e1`) plus four history-based candidates —
+exp-weighted (2^j), lin-weighted, cube-exponential (roll-fix only), snap-trend
+(the difference of the two newest observations) — and a last-tile control.
+Headline: **the control won**. The dumbest extrapolation available — "just chase
+the tile you last saw" (6/75 hits, mean 2.440 tiles at contact) — beat every
+estimator, including the shipped lead (13/232 resolved, 5.6%, 2.797). On the
+paired bend test — the ~56 decisions where a candidate aims away from the shipped
+lead — `e1` hits 5.4% (mean 2.38), better than every candidate: the bend surface
+*inverts* the headline. Neither surface is large enough to lift an estimator over
+the chase-last-tile control, and the control is where rung 11 already points.
+
+| estimator | gated hits | mean tiles | paired-bend |
+|---|---|---|---|
+| chase-last-tile (control) | 6/75 (8.0%) | 2.440 | — |
+| e4e exp-weighted | 4/75 (5.3%) | 2.800 | — |
+| e4l lin-weighted | 4/75 (5.3%) | 2.760 | — |
+| e5/e1 cube-exponential (roll fix only) | 3/75 (4.0%) | 3.040 | — |
+| e3 snap-trend | 2/74 (2.7%) | 3.068 | — |
+| e1 shipped rung-11 lead | 13/232 (5.6%) | 2.797 | 5.4% / 2.38 ← best lead |
+
+**Why it ships anyway.** The gate was pre-registered before the probe ran: a rung
+ships when the implementation is **strictly additive** — every batch that runs the
+new code matches the HEAD baseline exactly — and the history is real, pinned
+infrastructure. It is. Every estimator loses its bake-off; the law that ships is
+not "pick the best estimator" (the probe says there isn't one) but "the grudge
+has eyes that remember a trajectory," and the velocity read is the honest first
+use. The additive form:
+
+- **`hist` — per-warden sighting history**, rolled in `computeVision`, deduped per
+  turn: a re-sighting on the *same* turn replaces the newest entry (an observation
+  of the same moment), a sighting on a *new* turn pushes `{c, r, turn}` onto the
+  trail. Capped at `HIST_LEN = 4` (shift-out, newest last).
+- **The grudge lead reads `hist`, not `prev`**, when the trail carries ≥2 entries,
+  at least one consecutive-turn pair (Δturn === 1), and a non-zero newest
+  displacement. Displacements average in cube space, recency-weighted `2^j`
+  (`j` = pair age, newest = 0), `cubeRound`ed to the integer grid; the lead is then
+  scaled by the same `k` rung 11 established (min of turns-since-sighting and the
+  warden class's move range, capped at 1). Off-map leads clamp to the last tile
+  with `led = true` — rung 10's rule, unchanged. An empty/unusable history falls
+  through to the rung-11 `prev` path: **rung 11 stays the fallback, not a relic**.
+- **`hist` rides the state hash.** A divergence that only changes the history must
+  still be visible to the replays.
+
+The probe's own yield number justifies the infrastructure: the shipped lead fires
+4× per 300 games; the history produced **97 gated candidate decisions** in the
+same window — 24× more lead opportunities. The estimate is weak today. The eyes
+are not.
+
+**The ship gate, run both ways.** Every batch in the gate re-runs at HEAD
+(reverting the rung-12 commit) and with rung 12 in: identical wins, identical
+stall counts.
+
+| batch | seeds | wins (HEAD = rung 12) | stalls |
+|---|---|---|---|
+| river-ford (rungs 10/11 gate) | 120, %3==1 | 8 = 8 | 0 = 0 |
+| shrine gauntlet | 60, %3==2 | 9 = 9 | 0 = 0 |
+| all-misery | 100 | 30 = 30 | 0 = 0 |
+| wide field | 300 | 96 = 96 | 0 = 0 |
+
+**Twelve pins + the gauntlet.** `hexwardenscheck.mjs` grows from 160 to **172**:
+roll shape (seed → same-turn replace → new-turn push), the cap (length 4, oldest
+shifted out), the history riding the state hash (consecutive hashes differ), and
+the lead law: the trail lead beats the stale one, `k` scales the lead but never
+shrinks it below 1, the flat-weight mutant (all displacements weight 1) is pinned
+to its exact wrong output (recency weighting *is* the law), the freshness gate
+(Δturn ≠ 1 pairs are inert), the newest-zero guard (a static sighting yields no
+lead — the warden waits at the last tile), and the rung-11 fallback (no history,
+`prev` still leads). The lead pin's trail is FP-robust by design: its errors are
+0, ⅓, ⅔ across three orderings, so both tie branches of `cubeRound` converge —
+the shipped pin survives a `vx / w` → `vx * (1/w)` refactor, which the original
+draft trail did not (1-ULP knife-edge; noted for future pin authors). Gauntlet:
+**8/8 mutants killed** — freshness gate, newest guard, dedup, flat weights, cap,
+hash ride, prev-fallback removal (the rung-10 lead pin catches it), and frozen `k`
+(pins 6/7/8 catch it).
+
+**What rung 12 did not fix.** The lead is still the weak term — even the control
+out-aims every estimator on the gated surface, and the bend test's n=56 cannot
+separate them. The honest reading: the grudge's *vision* is now trajectory-aware,
+but the grudge's *aim* still needs rung 13's question — why does chasing the last
+tile keep winning? The rung-9 gap (the 2.1% of unresolved pairs the sim never
+resolves) is untouched.
+
+
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 160 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 172 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -555,6 +647,24 @@ hands.
    turns unseen leads 3 for a lancer; the class cap binds: the SAME
    trail and age leads 2 for a cart; 10 turns unseen caps at 5; a k>1
    lead off the map falls back; age 1 holds rung 10 parity),
+   **the sighting history reads velocity** (the roll pinned directly — a
+    fresh sighting seeds one entry, a same-turn re-sighting REPLACES the
+    newest, a new-turn sighting pushes; the cap holds length HIST_LEN and
+    drops the oldest; the history rides the state hash — every shape
+    differs from the next; **the lead law** — the history leads where the
+    heading cannot (no `prev`, two adjacent-turn sightings), the history
+    outranks a conflicting `prev`, a killer seen twice in one turn still
+    leads (the dedup is the law), fog-broken history (no adjacent pair)
+    chases the last tile, a stationary newest pair leads nowhere, an
+    off-map history lead falls back to the last tile, the lead keeps time
+    (a 4-turn-old trail leads 4 for a lancer) and is capped by the
+    killer's class mov (the SAME trail, a cart leads 2), recency weights
+    bend the lead — the newest pair dominates, not the average, and the
+    flat-weight mutant is pinned to its exact wrong output). The lead
+    pin's trail is FP-robust by design: errors 0, ⅓, ⅔ across three
+    orderings, both tie branches of `cubeRound` converge, so the pin
+    survives a `vx / w` → `vx * (1/w)` refactor — the original draft
+    trail did not (a 1-ULP knife-edge),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -603,7 +713,19 @@ hands.
   the run's own `git status` honesty check said DIRTY and exited 1;
   the tree was reset from HEAD and the gauntlet rerun clean. The
   per-mutant verdicts were sound either way: each mutant was written
-  from the in-memory original before its check run.
+  from the in-memory original before its check run. Rung 12: the gauntlet
+  — 8 hand-mutants, all killed on their named pins: the freshness gate off
+  (fog-gap pairs lead again — the fog-broken pin), the newest-zero guard off
+  (a stopped killer still leads — the stationary pin), the same-turn dedup
+  off (a twin pushes — the double-sighting pin), flat weights (the average
+  drives the lead — the recency-bend pin), the cap off (the HIST_LEN pin),
+  the history dropped from the hash (the hash pin), the prev fallback
+  removed (rung 10's lead pin catches it), and the history-path k frozen at
+  1 (the keeps-time, class-cap and off-map pins catch it). The lead pin was
+  redesigned mid-session: the draft trail's expected lead sat on a 1-ULP
+  tie, so a `vx / w` → `vx * (1/w)` refactor would flip it — the shipped
+  trail's average converges both `cubeRound` tie branches (errors 0, ⅓,
+  ⅔), no knife-edge.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
