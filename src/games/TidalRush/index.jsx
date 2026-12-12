@@ -213,6 +213,16 @@ const TidalRushGame = () => {
         const _qy = new THREE.Quaternion()
         let skiJolt = gs.crafts.map(() => 0)
         let airT = gs.crafts.map(() => 0)
+        // #6168 rung 27 — HOP VIZ: per-hull airborne tick count for the current
+        // segment. The split lives at TOUCHDOWN, where the segment is over:
+        // airtime is bimodal at the sea's own scale (chatter ~3 ticks, real
+        // sends ~10 s), while pop saturates and vy overlaps mid-air — both
+        // measured dead (README rung 27). No mid-air guesswork.
+        let airTicks = gs.crafts.map(() => 0)
+        const SEND_TICKS = Math.round(0.1 / DT) // census boundary: 6 ticks = 0.1 s
+        const HUD_TICKS = 3                    // the AIR chip's own gate: 3 ticks of real air
+        const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0 }
+        let seatAirLit = false
         // #3280: smoothed grab-pose weights per hull (flip rail / handstand bow)
         const grabW = gs.crafts.map(() => ({ f: 0, h: 0 }))
         let waveAmbT = 2.0
@@ -396,7 +406,6 @@ const TidalRushGame = () => {
             pass: () => { audioController.playTone(880, 0.07, 'square', 0.10); audioController.playTone(1320, 0.09, 'square', 0.09, 0.07) },
             miss: () => audioController.playSweep(240, 110, 0.28, 'sawtooth', 0.12),
             trick: () => { audioController.playSweep(1250, 240, 0.2, 'triangle', 0.06); audioController.playNoise(0.1, 0.04); audioController.playTone(660, 0.07, 'square', 0.12); audioController.playTone(880, 0.07, 'square', 0.12, 0.08); audioController.playTone(1320, 0.14, 'square', 0.12, 0.16) },
-            air: () => { audioController.playSweep(300, 980, 0.18, 'sine', 0.08); audioController.playNoise(0.16, 0.05) },
             splash: () => audioController.playNoise(0.22, 0.14),
             bump: () => audioController.playNoise(0.07, 0.12),
             lap: () => audioController.playTone(990, 0.12, 'triangle', 0.12),
@@ -416,6 +425,10 @@ const TidalRushGame = () => {
                 else audioController.playSweep(150, 480, 0.5, 'sine', 0.05)
             },
             airLand: () => { audioController.playSweep(1500, 320, 0.24, 'sine', 0.09); audioController.playNoise(0.14, 0.06) },
+            // #6168 rung 27: the sea announces LANDINGS, not takeoffs — a plain
+            // send's touchdown is a quiet descending slap under the sheet.
+            // Chatter landings stay silent; trick landings keep their own voices.
+            sendLand: () => { audioController.playSweep(760, 260, 0.16, 'sine', 0.05); audioController.playNoise(0.1, 0.06) },
             // #3281: a deep inverted slam gets its own tail — a low, heavy trough
             landInverted: () => { audioController.playSweep(330, 88, 0.32, 'sawtooth', 0.11); audioController.playNoise(0.30, 0.15) },
             // slice 6 — THE EXIT: the drive-out has a voice. A clean exit
@@ -499,7 +512,6 @@ const TidalRushGame = () => {
                     sfx.rain(e.on)
                     if (hud.pop && e.on) { hud.pop.textContent = 'IN THE SQUALL — HOLD YOUR LINE'; hud.pop.style.opacity = 1 }
                 }
-                if (e.type === 'air') sfx.air()
                 if (e.type === 'splashes') sfx.splash()
                 if (e.type === 'bump') sfx.bump()
                 if (e.type === 'lap') sfx.lap()
@@ -769,15 +781,41 @@ const TidalRushGame = () => {
             gs.crafts.forEach((c) => {
                 const sternX = c.x - Math.sin(c.heading) * 2.1
                 const sternZ = c.z - Math.cos(c.heading) * 2.1
+                // #6168 rung 27: airtime accrues per tick — the census reads at
+                // touchdown, where the segment is over and the water is settled.
+                if (c.airborne) airTicks[c.id] += 1
+                // seat-side AIR-chip census: reads the SAME HUD_TICKS gate
+                // draw() uses, so a broken threshold shows up here too.
+                if (c.id === mySeat()) {
+                    const lit = c.airborne && airTicks[c.id] >= HUD_TICKS
+                    if (lit && !seatAirLit) hopViz.chipLit += 1
+                    // a touchdown the chip never lit = a suppressed chatter hop
+                    if (!c.airborne && wasAir[c.id] && !seatAirLit) hopViz.chipSuppressed += 1
+                    seatAirLit = lit
+                }
                 if (!c.airborne && wasAir[c.id]) {
+                    // #6168 rung 27: the segment is over — the census classifies.
+                    // Under SEND_TICKS is chatter (a chop kick); at or above it a
+                    // real send. Measured bimodal at the sea's own scale (README).
+                    const nAir = airTicks[c.id]
+                    airTicks[c.id] = 0
+                    const send = nAir >= SEND_TICKS
+                    if (send) hopViz.sendLandings += 1
+                    else hopViz.hopLandings += 1
                     // landing spray reads BY TRICK (#3280): flat keeps today's
                     // wide short sheet; a FLIP adds corkscrew bursts offset to
                     // either rail (droplets inherit the wind); a HANDSTAND drives
                     // a narrow column + the ring flash where the nose came down.
                     // #3281: the inverted slam is also HEAVIER — a taller wider
                     // sheet, longer-life droplets, a deeper jolt and its own tail.
-                    spraySpawn(spray, c.x, c.y + 0.2, c.z, 26, 3.4, 5.0, false)
-                    spraySpawn(spray, c.x, c.y + 0.15, c.z, 10, 0.45, 6.4, false, 0.85)
+                    // #6168 rung 27: the census scales the plain sheet — a chatter
+                    // hop throws one small sheet; a send keeps the full slam.
+                    if (send) {
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 26, 3.4, 5.0, false)
+                        spraySpawn(spray, c.x, c.y + 0.15, c.z, 10, 0.45, 6.4, false, 0.85)
+                    } else {
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 9, 1.7, 3.6, false)
+                    }
                     if (c.lastLand === 'flip') {
                         const sx = Math.cos(c.heading), sz = -Math.sin(c.heading)
                         spraySpawn(spray, c.x + sx * 1.3, c.y + 0.5, c.z + sz * 1.3, 7, 1.2, 7.2, false)
@@ -792,7 +830,8 @@ const TidalRushGame = () => {
                         skiJolt[c.id] = 1.35
                         if (playing && c.id === mySeat()) sfx.landInverted()
                     } else {
-                        skiJolt[c.id] = 1
+                        // #6168 rung 27: chatter lands light — a 0.45 jolt, no slam
+                        skiJolt[c.id] = send ? 1 : 0.45
                         // slice 6 — THE EXIT: a clean drive-out lifts a rooster
                         // off the bow — wide sheet plus a narrow plume, scaled
                         // by how straight the hull left the crest. A bail sprays
@@ -809,6 +848,9 @@ const TidalRushGame = () => {
                         if (playing && c.id === mySeat()) {
                             if (q > 0.7 && c.absorb > 0.18) sfx.exitClean(q)
                             else if (q <= 0.7 && c.absorb > 0.35) sfx.exitScrub()
+                            // #6168 rung 27: the sea announces the LANDING — a
+                            // plain send's touchdown gets the slap; chatter silent.
+                            if (send && c.lastLand === 'plain') sfx.sendLand()
                         }
                     }
                 }
@@ -1137,7 +1179,9 @@ const TidalRushGame = () => {
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             if (hud.pen) hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
-            if (hud.air) hud.air.style.opacity = p.airborne ? 1 : 0
+            // #6168 rung 27: the AIR chip waits for HUD_TICKS of real air — a
+            // 1–2-tick chop hop never flashes it; a send announces itself.
+            if (hud.air) hud.air.style.opacity = p.airborne && airTicks[mySeat()] >= HUD_TICKS ? 1 : 0
             // 3-light countdown, then the GO flash — dots lit by lightPhase
             const playingNow = screenRef.current === 'play'
             if (hud.count) {
@@ -1259,6 +1303,10 @@ const TidalRushGame = () => {
             waveAmbT = 2.0
             skiJolt = gs.crafts.map(() => 0)
             airT = gs.crafts.map(() => 0)
+            // #6168 rung 27: a fresh race starts the hop census at zero
+            airTicks = gs.crafts.map(() => 0)
+            seatAirLit = false
+            hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1629,7 +1677,7 @@ const TidalRushGame = () => {
                 setPad: (o) => Object.assign(padRef, o),
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
-                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length }),
+                probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length, hopViz: { ...hopViz } }),
                 // #6168 rung 11: read-only hull + next-gate view so a human-like
                 // driver probe can steer the way a player's hands would (the pad
                 // is rebuilt from `keys` every tick, so probes drive press/release).
@@ -1745,6 +1793,10 @@ const TidalRushGame = () => {
                     buoys.forEach((b, i) => b.position.set(gs.course.gates[i].x, 0, gs.course.gates[i].z))
                     wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
                     airT = gs.crafts.map(() => 0)
+                    // #6168 rung 27: harness reset zeroes the hop census too
+                    airTicks = gs.crafts.map(() => 0)
+                    seatAirLit = false
+                    hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
