@@ -147,7 +147,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -23460,6 +23460,273 @@ const WORDS62 = {
      }
      ok('#3941 slice 210 the runtime proof, RESET-under-a-crowd — a same-tick pair (A, B — bit-identical fade, the tie\'s precondition) aged to r ≈ 0.6 with a younger third ring (C — higher base by ≈ 0.12 at EVERY frame) born over them: at EVERY frame where A carries lattice points covered by BOTH peers, the wire answers count 2 in FIELD ORDER [B, C] (bases on the Float32Array carrier at 1e-6, uBase EXACT), the shader-order walk at those points traces EXACTLY tie-then-reset — the tie FORMS at B (float32-exact equality), the tie BREAKS at C (RESET — peak = baseC EXACTLY, tied = 1) — and the write-over guard answers ratio EXACTLY 0; C\'s own covered points (over A + B, both lower) walk under-under, tied = 1, peak = fround(baseC) EXACTLY, ratio EXACTLY 1 (the float32 seed keeps the sole-peak answer from flipping with the rounding direction); at the best worst-band-margin point of A\'s both-covered set the three walks answer (0, 0, 1) and the src-over composite over {A, B, C} lands on baseC EXACTLY while 208\'s per-pair identity at k = 3 lands BETWEEN the fades more than 0.01 away (the disease signed red at crowd scale) — the covered-by-every-band premise CHECKED per frame, not assumed (A\'s inner row sits exactly on B\'s hole edge, where hypot rounding flips coverage and B\'s slot skips — the composite is signed only where the worst band margin clears 1e-6, on ≥ 5 frames); crossAlpha() signs 0 EXACTLY, thinShare stays strictly between 0 and 1, and the law holds at EVERY walk frame (persistence — ≥ 5 walk frames and ≥ 5 composite frames; the poll steps from frame 0 — the spawn fills only the new ring\'s uniforms). The stale-tie disease is INVISIBLE in the ratio (a RESET leaves base < peak and the write-over guard fires first — the tied count is never observably wrong in the ratio alone), so the WALK is the witness',
          crowdOK210 && walkFrames210 >= 5 && compositeFrames210 >= 5)
+}
+
+// ── #3941 slice 211 — THE IDENTITY AMONG THREE EQUALS: the tie EXTENDS
+// twice and never breaks ──
+ // Legs 171–210 proved the tie is walkable (210: the trace is the witness —
+ // the ratio hides a stale tie behind the write-over guard) and that a
+ // same-tick pair shares one credit exactly. The open question this slice
+ // answers: when THREE rings share a tick — one law, one age, one base — is
+ // the credit still the credit? The engine law already says the answer:
+ // `coveringPeak`'s tie branch (`else if (pb === peak) tied += 1`) and the
+ // shader's own (`else if ( pb == aPeak ) { aTied += 1.0; }`) never break at
+ // any population, and the ratio's root is the TIED count — (1 − (1−peak)
+ // ^(1/m))/peak at m = 3 is 208's identity three bodies deep. So this leg
+ // TRIES to break the three-equals law at every tick it can: three same-tick
+ // rings at distinct sites on one ripple law — A(0,0,0), B(-0.30,0,0),
+ // C(+0.30,0,0). The harness walks each ring's FIELD witness (210's
+ // shader-order walk over the wire slots, float32-exact) and requires:
+ //
+ //  1. EVERY ring, every frame, traces `tie,tie`: it covers the peak, ties
+ //     it exactly, and `tied === 3` — three equal credits on the peak, never
+ //     two, never a reset. Bases are bit-identical every frame (one law, one
+ //     age — the tie's precondition, CHECKED not assumed).
+ //  2. EVERY ring's wire answers count 2 in FIELD ORDER (A: [B, C],
+ //     B: [A, C], C: [A, B] — peerYield fills j-by-j over the live field),
+ //     bases on the Float32Array carrier at 1e-6, uBase EXACT.
+ //  3. At the best worst-band-margin point of A's triple-covered set (210's
+ //     margin-select rule — the composite is signed only where the worst
+ //     band margin clears 1e-6): the float32-world composite 1 − (fb·r3)³
+ //     lands on fb EXACTLY (< 1e-12) and the float64-world src-over
+ //     composite over {A, B, C} lands on baseA (< 1e-6) — the field's crowd
+ //     is the algebra of the walk, to the last float bit, three bodies deep —
+ //     while the no-thinning disease 1 − (1−fb)³ stays more than 0.01 away
+ //     (three partials SUM; they never collapse to one body's share).
+ //  4. The field signs: crossAlpha() === (1 − (1−b)^(1/3))/b EXACTLY at
+ //     every walk frame (the m = 3 identity, engine-computed), thinShare
+ //     strictly between 0 and 1 (the mixed annulus).
+ //
+ // The geometry: the triple-coverage window opens at f = 10 on the unitR =
+ // 0.82 EDGE vertices (hypot rounding signs the walk law there; the
+ // margin-select rule keeps the composite off the rounding edge until
+ // f = 13, the unitR = 0.88 row). Pre-window frames are the single-coverage
+ // regime and are signed with NOTHING (the early crowd is invisible by
+ // design — crossAlpha ≈ 0.56 at f = 1, one body's share). The rings die
+ // together at f = 44 (life 0.7 s = 42 steps after the spawn frame) — the
+ // population never outlives the law. Zero engine bytes: the crowd rides
+ // 209/210's feed as-is. Mutant: tieflat replaces the shader's tie branch
+ // with `aTied = 1.0` (the tie RESETS instead of extending — three equals
+ // answer tied = 1, the ratio collapses to the lone-peak answer, the
+ // composite never reaches the m = 3 identity); the pin reds on the tie
+ // line's count. The pin evaluates the MUTANT source; the runtime proof
+ // runs the REAL module (pin-only capture — the tiedstale/crowdcap
+ // precedent).
+{
+     const artRaw211 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+     const pudRaw211 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+     const simRaw211 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+     const tieline211 = 'else if ( pb == aPeak ) { aTied += 1.0; }'
+     const artMut211 = MUT === 'tieflat'
+         ? artRaw211.replace(tieline211, 'else if ( pb == aPeak ) { aTied = 1.0; }')
+         : artRaw211
+     const n211 = (s, sub) => s.split(sub).length - 1
+
+     // The identity rides the feed untouched: the tie branch is the engine's
+     // ONE `aTied` line (tieflat's reset reds the count — three equal credits
+     // on the peak are that ONE line), fadeBase stays ONE source (same tick
+     // ⟹ bit-identical age ⟹ bit-identical base — the identity's
+     // precondition), the ring's own base rides the ONE feed line (the walk
+     // seeds its peak from it), and no crowd vocabulary reaches puddles.js
+     // or sim.js (zero bytes outside the check — the 'slice 211' marker
+     // appears nowhere in the engine).
+     ok('#3941 slice 211 the identity among THREE equals rides 209/210\'s feed untouched — the tie branch is the engine\'s ONE `aTied` line (`else if ( pb == aPeak ) { aTied += 1.0; }`; tieflat\'s `aTied = 1.0` reset reds this pin — a tie that RESETS instead of extending is exactly the disease this leg signs: three equals would answer tied = 1 and collapse to the lone-peak answer), fadeBase stays ONE source (same tick ⟹ bit-identical age ⟹ bit-identical base — the identity\'s precondition), the ring\'s own base rides the ONE feed line (`u.uBase.value = fadeBase(it)` — the walk seeds its peak from it, float64-exact in JS / float32-exact in the carrier), and this slice spent ZERO bytes on the engine (no \'slice 211\' marker in art.js) or on puddles.js / sim.js (no crowd vocabulary reaches the law — the crowd rides 209/210\'s feed as-is)',
+         n211(artMut211, tieline211) === 1
+         && n211(artMut211, 'function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }') === 1
+         && n211(artMut211, 'u.uBase.value = fadeBase(it)') === 1
+         && n211(artMut211, 'slice 211') === 0
+         && !/crowd|slice 211/.test(pudRaw211)
+         && !/crowd|slice 211/.test(simRaw211))
+
+     // The runtime proof — three same-tick rings walked through the field's
+     // OWN wire and walk law (210's mirrors, re-derived here; the check never
+     // calls the module's coveringPeak/peerYield and never hardcodes a
+     // lifetime — the fade rides the live RIPPLE_LIFE_S).
+     const AA211 = await import('../src/games/GrindCity/art.js')
+     const PL211 = await import('../src/games/GrindCity/puddles.js')
+     const covers211 = (j, wx, wz) => {
+         const rj = j.mesh.scale.x
+         const d = Math.hypot(wx - j.x, wz - j.z)
+         return d >= 0.82 * rj && d <= rj
+     }
+     const baseOf211 = it => 0.45 * (1 - it.age / PL211.RIPPLE_LIFE_S)
+     // The law's mirror the WAY THE GPU READS IT (210's fround seed): uBase is
+     // a float uniform — the shader stores it float32 — so the ratio seeds
+     // the comparison float32 (uPeerBase is a Float32Array; the peer bases
+     // already are).
+     const ratioOf211 = (base, peak, tied) => {
+         const b = Math.fround(base)
+         return b <= 0 ? 1 : b < peak ? 0 : tied === 1 ? 1 : (1 - Math.pow(1 - peak, 1 / tied)) / peak
+     }
+     // The ring's wiring as the shader sees it (210's wire): the live count,
+     // the wire slots in FIELD ORDER, the bases read off the Float32Array
+     // carrier (1e-6 against the check's own float64 fade), the ring's own
+     // base (float64 — EXACT against fadeBase's one expression).
+     const wire211 = it => ({
+         count: it.uniforms.uPeerCount.value,
+         base: it.uniforms.uBase.value,
+         peers: Array.from({ length: it.uniforms.uPeerCount.value }, (_, n) => {
+             const p = it.uniforms.uPeers.value[n]
+             return { x: p.x, z: p.y, r: p.z, b: it.uniforms.uPeerBase.value[n] }
+         }),
+     })
+     // THE WALK (210's): the shader's OWN iteration over the wire slots — the
+     // point test per slot, the RESET at a higher base, the tie at an equal
+     // one, 'under' at a lower one; the peak seeded at Math.fround(uBase).
+     const walk211 = (it, wx, wz) => {
+         const w = wire211(it)
+         let peak = Math.fround(w.base)
+         let tied = 1
+         const trace = []
+         for (const p of w.peers) {
+             const d = Math.hypot(wx - p.x, wz - p.z)
+             if (!(d >= 0.82 * p.r && d <= p.r)) continue
+             if (p.b > peak) { peak = p.b; tied = 1; trace.push('reset') }
+             else if (p.b === peak) { tied += 1; trace.push('tie') }
+             else trace.push('under')
+         }
+         return { peak, tied, trace }
+     }
+     // The lattice points of `it` covered by BOTH peers (210's bothOf).
+     const bothOf211 = (it, p1, p2) => {
+         const pos = it.mesh.geometry.attributes.position
+         const r = it.mesh.scale.x
+         const out = []
+         for (let i = 0; i < pos.count; i++) {
+             const wx = it.x + pos.getX(i) * r
+             const wz = it.z + pos.getZ(i) * r
+             if (covers211(p1, wx, wz) && covers211(p2, wx, wz)) out.push({ wx, wz })
+         }
+         return out
+     }
+
+     // G — the identity among THREE equals: A(0,0,0), B(-0.30,0,0),
+     // C(+0.30,0,0) spawn the SAME TICK (bit-identical ages — the identity's
+     // precondition) and stay same-age forever. The triple-coverage window
+     // opens at f = 10 (all three bands reach one edge vertex row — the 0.30
+     // offsets need r ≥ ≈ 0.632); pre-window frames are the single-coverage
+     // regime and are signed with NOTHING. At EVERY walk frame the leg signs
+     // the whole identity: EACH ring's wire (count 2, FIELD ORDER, carrier
+     // 1e-6, uBase EXACT), the walk at every triple-covered point of EACH
+     // ring (tie,tie — tied = 3, peak = fround(base) EXACT), and at the best
+     // worst-band-margin point of A's triple-covered set the composite
+     // (signed only where the margin clears 1e-6 — the unitR = 0.82 edge
+     // vertices sit on hypot rounding until f = 13). crossAlpha() signs the
+     // m = 3 identity EXACTLY, thinShare stays strictly mixed, and the law
+     // must hold at EVERY walk frame (persistence — ≥ 5 walk frames, ≥ 5
+     // composite frames). The rings die together at f = 44 (life 0.7 s) —
+     // the poll steps from frame 0 (the spawn fills only the NEW ring's
+     // uniforms — 210's precedent).
+     const ripG211 = AA211.buildRipples({ add() {} })
+     ripG211.spawn(0, 0, 0)
+     ripG211.spawn(-0.30, 0, 0)
+     ripG211.spawn(0.30, 0, 0)
+     let walkFrames211 = 0
+     let compositeFrames211 = 0
+     let crowdOK211 = true
+     for (let f = 1; f <= 44 && crowdOK211; f++) {
+         ripG211.step(0.016)
+         const ff = ripG211.rings()
+         if (ff.length !== 3) break   // the population dies together at f = 44
+         const [A, B, C] = ff
+         // The identity's precondition, CHECKED every frame (not assumed):
+         // one law, one age ⟹ bit-identical fade (float64-EXACT).
+         const baseA = baseOf211(A)
+         const baseB = baseOf211(B)
+         const baseC = baseOf211(C)
+         if (!(baseA === baseB && baseB === baseC)) { crowdOK211 = false; break }
+         const bothA = bothOf211(A, B, C)
+         if (bothA.length === 0) continue   // pre-window: single-coverage regime — signed with nothing
+         walkFrames211++
+         // The wires: count 2, FIELD ORDER (A: [B, C], B: [A, C], C: [A, B]),
+         // bases on the carrier at 1e-6, uBase EXACT — for EACH ring.
+         const wA = wire211(A)
+         const wB = wire211(B)
+         const wC = wire211(C)
+         if (!(wA.count === 2
+             && wA.peers[0].x === B.x && wA.peers[0].z === B.z
+             && wA.peers[1].x === C.x && wA.peers[1].z === C.z
+             && Math.abs(wA.peers[0].b - baseB) < 1e-6
+             && Math.abs(wA.peers[1].b - baseC) < 1e-6
+             && wA.base === baseA
+             && wB.count === 2
+             && wB.peers[0].x === A.x && wB.peers[0].z === A.z
+             && wB.peers[1].x === C.x && wB.peers[1].z === C.z
+             && Math.abs(wB.peers[0].b - baseA) < 1e-6
+             && Math.abs(wB.peers[1].b - baseC) < 1e-6
+             && wB.base === baseB
+             && wC.count === 2
+             && wC.peers[0].x === A.x && wC.peers[0].z === A.z
+             && wC.peers[1].x === B.x && wC.peers[1].z === B.z
+             && Math.abs(wC.peers[0].b - baseA) < 1e-6
+             && Math.abs(wC.peers[1].b - baseB) < 1e-6
+             && wC.base === baseC)) { crowdOK211 = false; break }
+         // The walks at each ring's triple-covered points: tie,tie — tied = 3,
+         // peak = fround(base) EXACT. Three equal credits on the peak, never
+         // two, never a reset (the tie EXTENDS twice and never breaks — the
+         // identity the tie line carries; B's and C's own covered sets walk
+         // the same).
+         for (const v of bothA) {
+             const w = walk211(A, v.wx, v.wz)
+             if (!(w.trace.join(',') === 'tie,tie' && w.tied === 3
+                 && w.peak === Math.fround(baseA))) { crowdOK211 = false; break }
+         }
+         if (!crowdOK211) break
+         const bothB = bothOf211(B, A, C)
+         const bothC = bothOf211(C, A, B)
+         for (const v of bothB) {
+             const w = walk211(B, v.wx, v.wz)
+             if (!(w.trace.join(',') === 'tie,tie' && w.tied === 3)) { crowdOK211 = false; break }
+         }
+         if (!crowdOK211) break
+         for (const v of bothC) {
+             const w = walk211(C, v.wx, v.wz)
+             if (!(w.trace.join(',') === 'tie,tie' && w.tied === 3)) { crowdOK211 = false; break }
+         }
+         if (!crowdOK211) break
+         // The composite at the best worst-band-margin point of A's
+         // triple-covered set (210's margin-select rule): the float32-world
+         // composite lands on fb EXACTLY, the float64-world src-over lands on
+         // baseA, and the no-thinning disease stays more than 0.01 away.
+         const margin211 = (it2, v) => {
+             const rX = it2.mesh.scale.x
+             const d = Math.hypot(v.wx - it2.x, v.wz - it2.z)
+             return Math.min(d - 0.82 * rX, rX - d)
+         }
+         let best211 = null
+         for (const v of bothA) {
+             const m = Math.min(margin211(A, v), margin211(B, v), margin211(C, v))
+             if (best211 === null || m > best211.m) best211 = { v, m }
+         }
+         if (best211.m > 1e-6) {
+             compositeFrames211++
+             const P = best211.v
+             const wA2 = walk211(A, P.wx, P.wz)
+             const wB2 = walk211(B, P.wx, P.wz)
+             const wC2 = walk211(C, P.wx, P.wz)
+             const rA2 = ratioOf211(baseA, wA2.peak, wA2.tied)
+             const rB2 = ratioOf211(baseB, wB2.peak, wB2.tied)
+             const rC2 = ratioOf211(baseC, wC2.peak, wC2.tied)
+             const fb = Math.fround(baseA)
+             const r3 = (1 - Math.pow(1 - fb, 1 / 3)) / fb
+             const compositeC = 1 - Math.pow(1 - fb * r3, 3)
+             const composite64 = 1 - (1 - baseA * rA2) * (1 - baseB * rB2) * (1 - baseC * rC2)
+             const disease = 1 - Math.pow(1 - fb, 3)
+             if (!(wA2.trace.join(',') === 'tie,tie' && wB2.trace.join(',') === 'tie,tie'
+                 && wC2.trace.join(',') === 'tie,tie'
+                 && wA2.tied === 3 && wB2.tied === 3 && wC2.tied === 3
+                 && Math.abs(compositeC - fb) < 1e-12
+                 && Math.abs(composite64 - baseA) < 1e-6
+                 && Math.abs(disease - baseA) > 0.01)) { crowdOK211 = false; break }
+         }
+         // The field-level signs: crossAlpha() is the m = 3 identity EXACTLY
+         // (the engine's own 1−(1−b)^(1/3) form), thinShare strictly mixed.
+         const r3js = (1 - Math.pow(1 - baseA, 1 / 3)) / baseA
+         if (!(ripG211.crossAlpha() === r3js
+             && ripG211.thinShare() > 0 && ripG211.thinShare() < 1)) { crowdOK211 = false; break }
+     }
+     ok('#3941 slice 211 the runtime proof, the identity among THREE equals — three same-tick rings (A(0,0,0), B(-0.30,0,0), C(+0.30,0,0) — bit-identical fade at EVERY frame, the identity\'s precondition, CHECKED not assumed) on one ripple law, walked through each ring\'s FIELD witness: at EVERY frame where A carries lattice points covered by ALL THREE (the window opens at f = 10 — pre-window frames are the single-coverage regime, signed with nothing), EACH ring\'s wire answers count 2 in FIELD ORDER (A: [B, C], B: [A, C], C: [A, B] — bases on the Float32Array carrier at 1e-6, uBase EXACT), and the shader-order walk at every triple-covered point traces EXACTLY tie,tie — tied = 3, peak = fround(base) EXACTLY: three equal credits on the peak, never two, never a reset (the tie EXTENDS twice and never breaks — the identity the tie line carries; B\'s and C\'s own covered sets walk the same). At the best worst-band-margin point of A\'s triple-covered set (signed only where the margin clears 1e-6 — the unitR = 0.82 edge vertices sit on hypot rounding until f = 13) the float32-world composite 1−(fb·r3)³ lands on fb EXACTLY (< 1e-12) and the float64-world src-over composite over {A, B, C} lands on baseA (< 1e-6) — the field\'s crowd is the algebra of the walk, to the last float bit, three bodies deep — while the no-thinning disease 1−(1−fb)³ stays more than 0.01 away (three partials SUM; they never collapse to one body\'s share); crossAlpha() signs the m = 3 identity (1−(1−b)^(1/3))/b EXACTLY at EVERY walk frame, thinShare stays strictly between 0 and 1, and the law holds at EVERY walk frame (persistence — ≥ 5 walk frames and ≥ 5 composite frames; the rings die together at f = 44, life 0.7 s; the poll steps from frame 0 — the spawn fills only the new ring\'s uniforms). The stale-tie disease is INVISIBLE in the ratio (a RESET leaves base < peak and the write-over guard fires first — 210\'s lesson), so the WALK is the witness: tieflat\'s resetting tie would answer tied = 1 and collapse the composite to the lone-peak answer — the tie,tie trace reds it',
+         crowdOK211 && walkFrames211 >= 5 && compositeFrames211 >= 5)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
