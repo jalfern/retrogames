@@ -166,7 +166,7 @@ export default function SkyhookSalvageGame() {
                 })
                 built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
                 scene.add(built.group)
-                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, flameHalo: built.flameHalo, board: built.board }
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, flameHalo: built.flameHalo, board: built.board, water: built.water }
             })
         }
         rebuildRigs()
@@ -924,6 +924,25 @@ export default function SkyhookSalvageGame() {
             // flickers, the crown beacon blinks.
             for (const v of rigVis) {
                 v.group.position.y = seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)
+                // waterline (QA polish, #6430): each leg's foam ring, wet collar
+                // and spray puff ride the LOCAL water at the leg's own footprint —
+                // same clock, same law, one level below the group origin — so the
+                // treatment tracks the swell exactly where the leg meets it.
+                // Deterministic sin-pulses only (no rng streams) — presentation.
+                if (v.water) {
+                    for (const leg of v.water) {
+                        const wy = seaHeight(gs.sea, v.r.x + leg.lx, v.r.z + leg.lz, t, gs.storm) - v.group.position.y
+                        leg.foam.position.y = wy + 0.05
+                        leg.collar.position.y = wy
+                        leg.puff.position.y = wy + 0.42
+                        const fs = 1 + Math.sin(t * 2.2 + leg.phase) * 0.12
+                        leg.foam.scale.setScalar(fs)
+                        leg.foam.material.opacity = 0.38 + Math.sin(t * 2.2 + leg.phase) * 0.1
+                        const ps = 0.85 + Math.sin(t * 2.9 + leg.phase) * 0.2
+                        leg.puff.scale.set(ps, ps * 1.35, ps)
+                        leg.puff.material.opacity = 0.16 + (Math.sin(t * 2.9 + leg.phase) + 1) * 0.07
+                    }
+                }
                 v.flame.scale.set(
                     1 + Math.random() * 0.35,
                     0.85 + Math.random() * 0.5,
@@ -1218,6 +1237,25 @@ export default function SkyhookSalvageGame() {
                         diverge: drawnDeck - legalDeck,
                         storm: gs.storm,
                     }
+                },
+                // #6430: the waterline treatment — the ring/collar the renderer
+                // sets this frame vs the law's own seaHeight at each footprint.
+                // The browser proof reads the divergence directly; with the
+                // mirror wired it is 0 at every storm.
+                waterline: (i = 0) => {
+                    const v = rigVis[i]
+                    if (!v || !v.water) return 'no rigs'
+                    return v.water.map((leg) => {
+                        const localWater = seaHeight(gs.sea, v.r.x + leg.lx, v.r.z + leg.lz, gs.t, gs.storm) - v.group.position.y
+                        return {
+                            lx: leg.lx, lz: leg.lz,
+                            localWater,
+                            foamY: leg.foam.position.y,
+                            collarY: leg.collar.position.y,
+                            puffY: leg.puff.position.y,
+                            diverge: leg.collar.position.y - localWater,
+                        }
+                    })
                 },
                 // park the ship at the core of cell i — max push, so the
                 // attitude, the vapor and the audio bed all fire at once.

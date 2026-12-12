@@ -476,6 +476,10 @@ export function tierBeacon(tier) {
     return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]
 }
 
+// The jacket's four footprints — the legs' own x/z, reused by the waterline
+// treatment below and by anything that must sample the local sea level per leg.
+export const LEG_FOOTPRINTS = [[-7, -7], [7, -7], [-7, 7], [7, 7]]
+
 export function buildRig(rig, rustTex) {
     const group = new THREE.Group()
     // night legibility (#6432): in storm dark the bare jacket was a pure
@@ -491,10 +495,45 @@ export function buildRig(rig, rustTex) {
     const haloGeo = new THREE.SphereGeometry(1, 10, 10)
 
     // jacket: four legs from below the waterline up to the deck, two brace rings
-    for (const [lx, lz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
+    for (const [lx, lz] of LEG_FOOTPRINTS) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, D + 4, 8), steelMat)
         leg.position.set(lx, (D + 4) / 2 - 4, lz)
         group.add(leg)
+    }
+
+    // waterline treatment (QA polish, #6430): no foam ring, no spray, no
+    // darkening where the legs meet the moving water — the legs simply plunged
+    // into the sea. Pure presentation (no sim state): per leg, a flat foam
+    // ring riding the local water, a dark wet collar hugging the leg at the
+    // waterline, and a small additive spray puff above it. The draw loop rides
+    // all three per frame at the leg's OWN footprint (seaHeight at x+lx, z+lz,
+    // minus the group origin), so the treatment tracks the same swell the
+    // group rides, one level down at each foot.
+    const water = []
+    const foamGeo = new THREE.RingGeometry(0.98, 1.6, 22)
+    const collarGeo = new THREE.CylinderGeometry(0.99, 1.16, 1.15, 12)
+    const puffGeo = new THREE.SphereGeometry(0.85, 10, 8)
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x121b19, roughness: 0.28, metalness: 0.55 })
+    for (let i = 0; i < LEG_FOOTPRINTS.length; i++) {
+        const [lx, lz] = LEG_FOOTPRINTS[i]
+        const foam = new THREE.Mesh(foamGeo, new THREE.MeshBasicMaterial({
+            color: PALETTE.foam, transparent: true, opacity: 0.45,
+            side: THREE.DoubleSide, depthWrite: false,
+        }))
+        foam.rotation.x = -Math.PI / 2
+        foam.position.set(lx, 0, lz)
+        group.add(foam)
+        const collar = new THREE.Mesh(collarGeo, collarMat)
+        collar.position.set(lx, 0, lz)
+        group.add(collar)
+        const puff = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({
+            color: PALETTE.foam, transparent: true, opacity: 0.2,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+        }))
+        puff.position.set(lx, 0, lz)
+        puff.scale.set(1, 1.35, 1)
+        group.add(puff)
+        water.push({ lx, lz, phase: i * 1.7, foam, collar, puff })
     }
     for (const by of [1.5, D - 3.5]) {
         for (const [bx, bz, gw, gd] of [[0, -7, 14.6, 0.5], [0, 7, 14.6, 0.5], [-7, 0, 0.5, 14.6], [7, 0, 0.5, 14.6]]) {
@@ -596,7 +635,7 @@ export function buildRig(rig, rustTex) {
     board.group.position.set(0, D, 6.5)
     group.add(board.group)
 
-    return { group, flame, beacon, beaconHalo, flameHalo, board }
+    return { group, flame, beacon, beaconHalo, flameHalo, board, water }
 }
 
 // — the contract board (slice 8) —

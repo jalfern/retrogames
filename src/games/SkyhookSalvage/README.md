@@ -403,6 +403,20 @@ The sim is LAW (fidelity beats provability) — the fix mirrors it in the render
 - **DEV hook**: `__skyhookTest.rigY(i)` → `{ drawnDeck, legalDeck, diverge, storm }` — the
   browser proof reads the divergence directly; with the mirror it is 0 at every storm.
 
+**QA polish (#6430, slice 11 follow-up) — the waterline:** the legs plunged
+into the sea with no treatment where they meet the moving water. The render
+now gives each leg three parts at its own footprint — a flat foam ring riding
+the local sea (the sea's own crest-foam colour), a dark wet collar hugging the
+leg at the waterline (steel darkening where it meets the water), and a small
+additive spray puff above it — all riding the same swell the group rides, one
+level down at each foot, and pulsing deterministically (sin-pulses, no rng
+streams). Presentation only: nothing enters `stateOf` or the hash. The draw
+loop samples `seaHeight` at each footprint's own x/z; the browser proof reads
+it via `__skyhookTest.waterline(i)` → per-leg `{ lx, lz, localWater, foamY,
+collarY, puffY, diverge }`, and skyhookcheck §17 pins the treatment in the
+build (geometry, transparency, additive plume) and the render mirror's
+lines.
+
 **Honest gaps (slice 11):** the jacket *rides* rather than *stomps* — a real jacket platform
 is fixed to the seabed and the deck-catch law says the deck rides the local water, so the
 render follows the law, not the oceanography (the rule is the spec); the mirror updates on
