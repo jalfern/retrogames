@@ -442,15 +442,41 @@ const ExcitebikeGame = () => {
             skyGrad.addColorStop(0.8, '#a8c8f8');
             skyGrad.addColorStop(1, '#d8e8ff');
             ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H)
-            // static pixel clouds, slow-parallax with the far hills
-            ctx.fillStyle = '#ffffff';
-            ctx.globalAlpha = 0.5
+            // warm pixel sun low on the horizon — a chunky stepped disc with a
+            // dithered halo, screen-pinned like the sky gradient (RETRO bar).
+            // Originally drawn, stepped pixels, no photographic glow.
+            const sunX = 190, sunY = 102, sunR = 15
+            const disc = (cx, cy, r) => {
+                for (let dy = -r; dy <= r; dy++) {
+                    const w = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)))
+                    ctx.fillRect(cx - w, cy + dy, w * 2, 1)
+                }
+            }
+            ctx.fillStyle = '#ffedb0'
+            ctx.globalAlpha = 0.7
+            for (let a = 0; a < 34; a++) {
+                const ang = a * 2.39996
+                const rr = 19 + (a % 6) * 2.4
+                ctx.fillRect(Math.round(sunX + Math.cos(ang) * rr), Math.round(sunY + Math.sin(ang) * rr * 0.78), 2, 1)
+            }
+            ctx.globalAlpha = 1
+            ctx.fillStyle = '#ffcf5a'; disc(sunX, sunY, sunR)
+            ctx.fillStyle = '#ffe08a'; disc(sunX, sunY, 11)
+            ctx.fillStyle = '#fff3c0'; disc(sunX, sunY, 6)
+            // static pixel clouds, slow-parallax with the far hills — chunky
+            // enough to read as cloud, with a pale belly shading underneath
             for (let ci = 0; ci < 4; ci++) {
                 const wx0 = ci * 151
                 const sx0 = Math.round(((wx0 - camX * 0.15) % 640 + 640) % 640)
-                if (sx0 < -40 || sx0 > W + 40) continue
-                const cy0 = 26 + (ci % 3) * 17
-                ctx.fillRect(sx0, cy0, 18, 2); ctx.fillRect(sx0 + 4, cy0 - 2, 9, 2)
+                if (sx0 < -48 || sx0 > W + 48) continue
+                const cy0 = 24 + (ci % 3) * 18
+                ctx.globalAlpha = 0.82
+                ctx.fillStyle = '#ffffff'
+                ctx.fillRect(sx0, cy0, 30, 4); ctx.fillRect(sx0 + 5, cy0 - 3, 18, 3)
+                ctx.fillRect(sx0 + 11, cy0 - 6, 9, 3)
+                ctx.globalAlpha = 0.35
+                ctx.fillStyle = '#c8d8f0'
+                ctx.fillRect(sx0 + 2, cy0 + 4, 26, 2)
             }
             ctx.globalAlpha = 1
             // parallax hills (two layers, slower than the ground). Each
