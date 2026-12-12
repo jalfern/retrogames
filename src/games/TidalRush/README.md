@@ -391,6 +391,52 @@ freeze with per-hull own-finish bank measurement, observability, coast);
 mutants `phantomgate` (racing guard off), `coastdead` (throttle ternary
 dead) and `resetnever` (reset back to the bottom) proven red.
 
+## Rung 14 — the gate approach eases, it does not crawl (#6168)
+
+The measured disease (probe14d/f/g, 12 seeds × 2 bays, 24 races): **228 rival
+gate misses**, 96% of them YELLOW, **gate 3 alone eating 130** — the hulls
+arrive ~10 m wide of the buoy at the major-axis bulge, launch off a crest with
+the heading frozen, land wide and ride FULL rudder (steer saturated −1) the
+whole window: the corner lift caps the speed but never sheds it, so the line
+never converges before the judgment point (224/228 NEVER-CONVERGED — wrong
+side ≥1 s before judgment, zero crossings). Steering is ruled out by data
+(already saturated); the only lever is speed.
+
+The shapes that lost:
+
+- **Aim-ahead** (target A m past the buoy): worse — Σ228→357–711. Convergence
+  happens *past* the judgment point, and corner-cutting pulls hulls inside the
+  red gates (probe14e).
+- **Continuous wrong-side braking** (the 10 m/s² anchor, released at correct):
+  fixed the sides (Σ228→55–75) but crawled the field — finT +27–40 s, gap
+  8.5→30–48 s. Release-at-correct oscillates the hull through the whole
+  segment; the time cost was ≈2× the miss savings (probe14h).
+
+What shipped is the **bounded ease** (`SQ_EASE_R` 20 m / `SQ_EASE_V` 10 m/s /
+`SQ_EASE_F` 0.3): wrong side, inside 20 m of the gate and above 10 m/s, the
+rival eases the gas to a 0.3 floor — shed the excess speed once, sleep below
+it (the corner lift's coast then holds). Grounded + un-armed only (an airborne
+brake IS the flip commit — rung 8 canon); rival-only (the head "never brakes"
+is canon and the win pins prove the course with the plain head); zero rng
+draws — the lockstep stream never moves here. Measured (probe14i, same 24
+races): Σ misses **228→162**, yellow 219→156, gate 3 **130→100**, P1
+**23→24/24**, head finT untouched (79.6→79.4), field gap 8.5→15.4 s.
+
+Pinned by 9 rung-14 pins on the pad itself (§20 style): the constants
+hand-copied, the fire bit-exact at the floor, never-brake, zero-rng, and five
+silent twins — one state term flipped each (correct side, beyond the window,
+below the speed gate, airborne, trick-armed). Mutants `sqoff` (law dead),
+`sqflip` (side inverted), `sqrange` (window swallows the lap), `sqair` (ease
+rides airborne), `sqfloor` (floor retuned up) proven red. The handstand-crawl
+verb pin (§ air verbs) is now HEAD-ONLY: the law is bit-identical head-only
+(2.6190 both sides — measured), while a pack bump contact moves the near-
+stopped hull below the band; contact is rung 7's canon, pinned there.
+
+Honest residue: the ease cuts the misses 29% but does not erase them — the
+remainder tracks the airborne-launch anatomy (probe14g): heading frozen off a
+crest, the grounded law cannot reach it, and an airborne brake is the flip
+commit. A later rung would need an air-side law that does not fight rung 8.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

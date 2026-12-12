@@ -39,6 +39,7 @@
 //      node scripts/tidalcheck.mjs --mutate=phantomgate (the law races past the line again → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=coastdead   (a finished hull keeps full throttle → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=resetnever  (the last gate's judgement is erased in-tick again → red, #6168 rung 13)
+//      node scripts/tidalcheck.mjs --mutate=sqoff      (the gate-approach ease never fires → red, #6168 rung 14)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -271,6 +272,14 @@ if (MUT) {
         // #6168 rung 13: the deferred reset dies — the rollover never re-arms, so
         // the last gate's judgement is erased in-tick again AND lap 2 never arms.
         resetnever: { from: 'if (racing && c.judged.every((j) => j !== 0)) c.judged = new Array(N_GATES).fill(0)', to: 'if (racing && false) c.judged = new Array(N_GATES).fill(0)', note: 'the gateset never re-arms — the race itself dies, the observability fix with it' },
+        // #6168 rung 14 — THE GATE APPROACH: the bounded ease sheds the excess
+        // speed once so the wrong-side hull converges before the judgment point.
+        // sqoff/sqair are the law-dead mutants — the pins on the pad itself go red.
+        sqoff: { from: 'if (!c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R', to: 'if (false && !c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R', note: 'the gate-approach ease never fires — the wide hulls ride full gas into the buoy' },
+        sqflip: { from: 'const sqCorrect = (gt.color === \'red\' ? 1 : -1) * sqLat', to: 'const sqCorrect = (gt.color === \'red\' ? -1 : 1) * sqLat', note: 'the ease reads the WRONG side — clean lines shed gas, wide lines sail on' },
+        sqrange: { from: 'dGate < SQ_EASE_R', to: 'dGate < 200', note: 'the ease window swallows the whole lap — rivals decelerate from the last gate on' },
+        sqair: { from: 'if (!c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R', to: 'if (c.trickArmed === 0 && dGate < SQ_EASE_R', note: 'the ease rides airborne — the gas floor fights the flip commit (rung 8 canon)' },
+        sqfloor: { from: 'export const SQ_EASE_F = 0.3', to: 'export const SQ_EASE_F = 0.9', note: 'the gas floor retuned up — the ease stops shedding (a crawl-free ease needs a real floor)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -285,7 +294,7 @@ const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUnifo
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
-    WALL_GRIND, SKIM_RATE } = await import('../src/games/TidalRush/sim.js')
+    WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -648,7 +657,15 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // the handstand verb, so holding it across a landing must not stall the
     // hull at zero. Coasting brake alone keeps its full teeth. Steer with the
     // game's own autopilot head — an unsteered hull just meets the boundary.
+    // HEAD-ONLY on purpose (#6168 rung 14): this pin owns the VERB, and the
+    // pack is incidental — a rival line that shifts by a metre moves a bump
+    // contact and scrubs the near-stopped hull below the band (probe14j: the
+    // pack contact resolved at 3.2 under the old lines and 1.4 under the
+    // rung-14 ones, while head-only the verb is bit-identical across the law,
+    // 2.6190 both sides). Contact is rung 7's canon, pinned there; the verb
+    // is pinned here without it.
     const g6 = makeGame(7)
+    g6.crafts.splice(1)
     for (let t = 0; t < 60 * 30; t++) step(g6, { ...autoPad(g6), throttle: 1, b: false })
     const vCruise = g6.crafts[0].speed
     for (let t = 0; t < 60 * 15; t++) step(g6, { ...autoPad(g6), throttle: 1, brake: true, b: false })
@@ -3517,6 +3534,75 @@ console.log('\n24. the hull reflection (rung 9)')
         ok('rung 13: the coast is real — a finished hull runs 0.25 throttle under a full pad and sheds speed',
             c.throttle === 0.25 && c.speed < vAt, `throttle=${c.throttle} v ${vAt.toFixed(1)}→${c.speed.toFixed(1)}`)
     }
+}
+
+// #6168 rung 14 — THE GATE APPROACH: the bounded ease. Wrong side, close and
+// fast, the rival eases off the gas so the corner lift can settle the line
+// BEFORE the judgment point — shed the excess speed once, never crawl. The
+// measured disease (probe14f/g, 24 races): 228 rival misses, 96% yellow, gate
+// 3 alone eating 130 — hulls arrive wide off a crest, ride FULL rudder, and
+// never converge. Pinned on the pad itself (§20 style): the law is a gate on
+// five state terms, so each term gets a silent twin and the fire gets a
+// bit-exact floor. The law is pure state — zero rng draws — so the lockstep
+// stream stands still (the twin pin proves it).
+{
+    // constants hand-copied from sim.js — re-tuning the law reddens the pins on
+    // purpose; the constants ARE the law
+    const R = 20, V = 10, F = 0.3
+    ok('rung 14: the ease constants are the measured law (hand-copy match)',
+        SQ_EASE_R === R && SQ_EASE_V === V && SQ_EASE_F === F,
+        `${SQ_EASE_R}/${SQ_EASE_V}/${SQ_EASE_F}`)
+
+    const gs = makeGame(7, 'sunny')
+    const c = gs.crafts[1]
+    const gt = gs.course.gates[0] // a fresh craft judges in order — gate 0
+    const lat = { x: gt.tangent.z, z: -gt.tangent.x } // left of travel (the lane law's normal)
+    const off = (gt.color === 'red' ? 1 : -1) * (c.id === 1 ? 2.3 : 3.6)
+    const tx = gt.x + lat.x * off, tz = gt.z + lat.z * off
+    // aim dead at the rival line: d = 0 exactly, so the plain corner law rides
+    // at corner = 1 and the base throttle is the skill, bit-exact
+    const aim = () => { c.heading = Math.atan2(tx - c.x, tz - c.z) }
+    const base = c.skill
+
+    // (a) the fire: wrong side, 8 m out (inside the window), fast, grounded,
+    //     un-armed — the gas drops to the floor, and the pad never brakes
+    const rngS = gs.rngS
+    Object.assign(c, { x: gt.x - lat.x * 8, z: gt.z - lat.z * 8, speed: 13, vy: 0, airborne: false, trickArmed: 0, boost: 0 })
+    aim()
+    const pFire = rivalPad(gs, c)
+    ok('rung 14: wrong side, close and fast — the gas drops to the floor (bit-exact)',
+        pFire.throttle === Math.min(base, F), `${pFire.throttle} vs ${Math.min(base, F)}`)
+    ok('rung 14: the ease never brakes — a gas floor, not an anchor', pFire.brake === false)
+    ok('rung 14: the ease draws zero rng — the lockstep stream stands still',
+        gs.rngS === rngS, `${rngS} → ${gs.rngS}`)
+
+    // (b) the silent twins — one term flipped each, the pad keeps the plain
+    //     corner law (throttle === skill, bit-exact)
+    Object.assign(c, { x: gt.x + lat.x * 8, z: gt.z + lat.z * 8, speed: 13, vy: 0, airborne: false, trickArmed: 0 })
+    aim()
+    const pOk = rivalPad(gs, c)
+    ok('rung 14: the CORRECT side stays silent — clean lines keep their gas',
+        pOk.throttle === base, `${pOk.throttle}`)
+
+    Object.assign(c, { x: gt.x - lat.x * 30, z: gt.z - lat.z * 30, speed: 13, vy: 0, airborne: false, trickArmed: 0 })
+    aim()
+    ok('rung 14: beyond the window the ease sleeps — the lap is not one long decel',
+        rivalPad(gs, c).throttle === base)
+
+    Object.assign(c, { x: gt.x - lat.x * 8, z: gt.z - lat.z * 8, speed: 9, vy: 0, airborne: false, trickArmed: 0 })
+    aim()
+    ok('rung 14: below the speed gate the ease sleeps — the coast is not braked',
+        rivalPad(gs, c).throttle === base)
+
+    Object.assign(c, { x: gt.x - lat.x * 8, z: gt.z - lat.z * 8, speed: 13, vy: 0.5, airborne: true, trickArmed: 0, y: 5 })
+    aim()
+    ok('rung 14: airborne stays silent — the gas floor must never fight the flip commit (rung 8)',
+        rivalPad(gs, c).throttle === base)
+
+    Object.assign(c, { x: gt.x - lat.x * 8, z: gt.z - lat.z * 8, speed: 13, vy: 0, airborne: false, trickArmed: 2 })
+    aim()
+    ok('rung 14: a trick-armed hull stays silent — the commit owns the gas',
+        rivalPad(gs, c).throttle === base)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

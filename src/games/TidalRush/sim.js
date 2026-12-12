@@ -81,6 +81,25 @@ export const READ_BACK = 0.4   // stern anchor, fraction of the look-ahead
 export const READ_REF = 0.50   // slope that saturates the read at −1 (sunny's
                                // 0.393 max chord reads ≤0.79; storm's 0.561 saturates)
 export const READ_GAIN = 0.30  // steer straightening at a full read × full skill
+// --- rung 14 (#6168): the gate-approach easing law -----------------------------
+// The measured disease (probe14f/g, 24 races): 228 rival gate misses, 96% of
+// them YELLOW, gate 3 alone eating 130 — the hulls arrive ~10 m wide of the
+// buoy at the major-axis bulge, launch off a crest with the heading frozen,
+// land wide and ride FULL rudder (steer saturated) the whole window: the
+// corner lift caps the speed but never sheds it, so the line never converges
+// before the judgment point. Steer-gain is ruled out by data (already
+// saturated); the only lever is speed. The shapes: continuous wrong-side
+// braking fixed the sides (Σ228→55) but crawled the field (gap 8.5→30-48 s,
+// probe14h); the BOUNDED floor sheds the excess speed once and sleeps below
+// it (probe14i). Measured, 24 races: Σ misses 228→162, yellow 219→156, gate
+// 3 130→100, P1 23→24/24, head finT untouched (79.6→79.4), field gap
+// 8.5→15.4 s. Rival-only — the head "never brakes" is canon and the win pins
+// prove the course with the plain head. Grounded + un-armed only (an airborne
+// brake IS the flip commit — rung 8 canon). Zero rng draws: the lockstep
+// stream never moves here.
+export const SQ_EASE_R = 20   // metres to the gate — the window the ease reads in
+export const SQ_EASE_V = 10   // m/s — above this the hull carries too much for the turn
+export const SQ_EASE_F = 0.3  // the gas floor while the ease holds — ease, never anchor
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -946,6 +965,19 @@ export function rivalPad(gs, c) {
         c.trickArmed = armRoll < 0.45 ? 2 : armRoll < 0.70 ? 3 : 1
     }
     if (!c.airborne && c.vy > 0) c.trickArmed = 0
+    // rung 14 (#6168): the gate-approach easing law — wrong side, close and
+    // fast, the hull eases off the gas so the corner lift can settle the line
+    // BEFORE the judgment point (the measured disease: hulls arrive wide off a
+    // crest, ride full rudder, never converge). The ease sleeps below
+    // SQ_EASE_V — shed the excess speed once, never crawl. Grounded +
+    // un-armed only; zero rng draws (the lockstep stream never moves here).
+    const dGate = Math.hypot(gt.x - c.x, gt.z - c.z)
+    const sqLat = (c.x - gt.x) * lat.x + (c.z - gt.z) * lat.z
+    const sqCorrect = (gt.color === 'red' ? 1 : -1) * sqLat
+    if (!c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R
+        && sqCorrect < 0 && c.speed > SQ_EASE_V) {
+        throttle = Math.min(throttle, SQ_EASE_F)
+    }
     const b = c.boost > 0.5 && Math.abs(d) < 0.25 && !c.finished
     // rung 8: the approach law — release/bank the trick commit, gas through the
     // descent, lean settled to parallel before the splash (the manual's canon).
