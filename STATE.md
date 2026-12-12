@@ -1,83 +1,59 @@
-# STATE — FORGE slots a+c — 2026-12-11 close-out (TIDAL RUSH rung 10 `09c723e` via #6451 · CONTRA barrel chain `26e5cf3` via #6437)
+# STATE — FORGE slot a — 2026-12-12 close-out (TIDAL RUSH rung 11 `d422a59` via #6461)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — forge games merged this session).
 
-## What shipped — FORGE slot a (TIDAL RUSH rung 10)
+## What shipped — FORGE slot a (TIDAL RUSH rung 11)
 
-1. **TIDAL RUSH rung 10 — wake foam rides and samples the swell — LIVE.** PR #6451 merged
-   `09c723e`; #6168 stays OPEN (`building`, rungs 1–10 in). Prod verified the honest way:
-   the served code-split chunk `TidalRush-BNGJQUF_.js` carries `uGrain` / `wakeRideY` /
-   `WAKE_RIDE_LIFT` (TidalRush is lazy-loaded; the index hash does not move).
-   - **The gap (the README's oldest un-struck honest gap):** "the V is geometry shading,
-     not per-pixel foam texture — crests ride the stern path, they don't sample the swell
-     they cut through."
-   - **The law spine (`water.js`, pure, optional-arg so the no-ctx flat path stays
-     byte-identical — pre-rung-10 §19 pins stayed green):**
-     `wakeRideY = mixHeight + WAKE_RIDE_LIFT (0.06)` — crests ride the stern path, lifted
-     off the surface. `wakeFoamMod = 1 + WAKE_POOL(0.5)·max(0,−h) − WAKE_STRETCH(0.4)·
-     max(0,h)`, clamped `[WAKE_MOD_MIN 0.45, WAKE_MOD_MAX 1.55]` — foam pools in troughs,
-     thins over crests. `wakePush(..., fm = 1)` / `wakeStep(w, dt, storm, budget, ctx = null)`.
-   - **The ribbon (`art.js`):** the crest ribbon became a ShaderMaterial — two-octave
-     world-space value-noise grain advected by world time, `uGrain` gated `LITE ? 0 : 1`
-     (mobile/CI-safe). The glow ribbon stays MeshBasicMaterial, riding 0.02 under crests.
-     Additive-only law (#3337) intact. `index.jsx` wires the ctx through wake emission.
-   - **Measured (the rung's proof, not a vibe):** sunny fm σ 0.273, range [0.558, 1.550],
-     ride-σ 0.658, max ride swing 4.092 m; storm lap-2 fm σ 0.487, range [0.450, 1.550],
-     ride-σ 2.253, swing 5.673 m; mid-front fm mean 1.266. Delta shots: storm wake no
-     longer vanishes; the sunny trail bunches and stretches.
-   - **Proof:** tidalcheck §25 — 19 pins + 5 ANCHORS mutants (`wakeride`, `wakefoam`,
-     `wakepool`, `wakegrain`, `wakerideglow`), **all five caught**. Suite **402/402**
-     (was 383). Gates: lint trio 0 errors, `npm run build` clean,
-     `CONTRACT_ONLY=tidal-rush contractcheck` 15/15, `DEV_PORT=5173 tidaldrive` DRIVE
-     GREEN, eslint clean on touched files.
-   - **README:** rung-10 gap struck + CLOSED text with the measured numbers; engine note
-     in the art.js bullet; Verify block 383→402 + the five mutant lines.
+1. **TIDAL RUSH rung 11 — the headland skims, it does not anchor — LIVE.** PR #6461 merged
+   `d422a59`; #6168 stays OPEN (`building`, rungs 1–11 in). Prod verified the honest way:
+   the served lazy chunk `TidalRush-CxGLvkZ1.js` (traced via entry `index-DT3CK6fc.js`)
+   carries the new law verbatim — `La=.1` / `Da=3`, the scrub + tangent-roll block, and
+   the flat `speed*=.9` anchor is **gone** (minified chunk; grep content, never hashes).
+   - **The gap (measured, not vibes):** the bay-boundary law was an anchor, not a wall.
+     Flat `×0.90`/tick with frozen heading pinned a 17 m/s head-on AND a 70° glancing hit
+     at ~1.1 m/s for 12 s+, 6 s of crawl to escape, and storm crosswind drove riders into
+     it. Fresh probe: `/tmp/forge/tidal-wall.mjs` (pure Node, no browser) measured the
+     before/after; `/tmp/forge/tidal-human.mjs` (12 Hz press/release P-controller) proved
+     the trick verbs stay reachable by humans (sunny seed 7 done P3 t=82.6, misses=0).
+   - **The law (`sim.js`, zero rng):** `into` = nose component along the outward ellipse
+     normal; per-tick scrub `speed *= 1 − WALL_GRIND·into` (WALL_GRIND 0.10) and heading
+     rolls toward the **tangent of travel** at `SKIM_RATE·into` rad/s (SKIM_RATE 3.0),
+     signed toward travel direction. Position clamp untouched — the bay is still bounded.
+     Measured: head-on 4.8 m/s at contact → racing speed by +2.5 s; glancing 7.1 → 14.7 by
+     +3.5 s; steer-the-roll escape ≤3 s; storm parity holds.
+   - **Proof:** tidalcheck §26 — 6 pins + mutants `wallgrind0` / `wallrate0`, both RED
+     (`wallrate0` reproduces the old anchor to the decimal: vAfter=1.15). Suite **408/408**.
+     Gates: lint trio 0 errors, `npm run build` clean, contractcheck 15/15, tidaldrive GREEN.
+   - **New DEV hook:** `window.__tidalTest.craft()` — read-only hull + next-gate view.
+     The pad is rebuilt from `keys` every tick, so probes must drive via press/release;
+     `craft()` is what makes human-like driver probes possible at all.
+   - **README:** rung-11 section + verify bullet + the two mutant lines + honest-gaps update.
 
-2. **Chain mechanics:** #6168 stays OPEN after merge (no `Closes`); issue trail = design
-   comment → checkpoints `2007264` (law) / `567a1f3` (checks + mutants) / `a2e9fcd`
-   (README) → ship report with the prod chunk grep. **Step 8b:** rung-10 polish went as an
-   addendum comment on the open QA pass **#6301** — no fresh polish issue filed.
-
-## What shipped — FORGE slot c (CONTRA barrel chain)
-
-3. **CONTRA: TNT barrel chain — LIVE.** PR #6437 merged `26e5cf3`; #6434 CLOSED + `shipped`.
-   Prod verified via the served `Contra-B8iANCXn.js.map` `sourcesContent` ("the chain
-   law") — content grep, not chunk hash (local/prod build bases hash differently).
-   - **The gap (never-dry):** ladder empty → CONTRA weakest shelf title (score 1, produced
-     entirely by stale #2971). Scoped from game geometry per the #3064/#3060/#3056/#2917
-     precedent.
-   - **The law:** `boom()` in `src/games/Contra/sim.js` detonates live barrels inside
-     `blastR` **recursively** — the stage-640/662 pair 22px apart used to leave the second
-     barrel untouched; now each link chains, +500 per link with its own pop, zero `gs.r`
-     regression, chain state rides `stateHash` (determinism preserved).
-   - **Proof:** contracheck delta **457/458** (1 failure = pre-existing #3018); mutant
-     suite **225/225** with the `no-chain` mutant RED. 5 pins + mutant in
-     `scripts/contracheck.mjs`; engine-notes bullet + honest fidelity note in the Contra
-     README. eslint clean, lint trio 0 errors, build ✓. Sweep safety: winnable 12/12,
-     ally sweep 12/12, capped loops 12/12; `gs.r` held across seeds 5/7/13/999.
-   - **#2971 CLOSED** citing Jon's recorded answer ("B, close without it… QA may close the
-     polish pass") — retires the #3074 phantom rung. **#6444 filed for QA** (`feedback`,
-     QA-owned per #6178): same-tick chain reads as one blob; attract never demos it; no
-     audio escalation; overlapping +500 pops; step-in fuse telegraph.
+2. **Chain mechanics:** #6168 stays OPEN after merge (no `Closes`); issue trail = resume
+   comment → checkpoint `7db2b3f` → ship report with the prod chunk grep. **Step 8b:**
+   rung-11 polish went as an addendum on the open QA pass **#6301** (six standing items;
+   the addendum records the law change + §26 as the contract to re-measure against).
+   SKYHOOK SALVAGE (#6424) was held by QA — skipped under the held-skip law; ladder was
+   otherwise empty at session start, so the resumed rung-11 slot was the work.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
 1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open
    `feedback` items are QA-owned per #6178: an idle builder never picks up polish unasked
-   (#6444, #6421, #6301 included).
-2. **#6168 (TIDAL RUSH) stays OPEN** — rung 10 struck the README's last honest gap.
-   If the warden/Jon agree the chain is done, propose closing via `jonq` — do NOT close a
-   chain issue unilaterally. Otherwise rung 11 needs a fresh measured target (playtest).
-3. **#6167 (HEXWARDENS chain) stays OPEN** (slot d shipped rung 9) — rung 10 needs a fresh
-   measured target; the ford-floor pin sits exactly on its bound (8/40), so any sim
-   behaviour change re-measures it before merge (#6421's recorded lesson).
-4. **Prod verification traps** (proven three times): `jalfern.com` 308s to `www.jalfern.com`
+   (#6301, #6249, #6444 included).
+2. **#6168 (TIDAL RUSH) stays OPEN** — rung 11 struck the boundary-anchor defect. Rung 12
+   needs a **fresh measured target** (playtest first — the wall probe pattern in
+   `/tmp/forge/tidal-wall.mjs` is reusable: pure Node, measures law deltas without a
+   browser). If the warden/Jon agree the chain is done, propose closing via `jonq` — do
+   NOT close a chain issue unilaterally.
+3. **#6167 (HEXWARDENS chain) stays OPEN** — rung 10 needs a fresh measured target; the
+   ford-floor pin sits exactly on its bound (8/40), so any sim behaviour change
+   re-measures it before merge (#6421's recorded lesson).
+4. **#3941 (GRIND CITY steer) stays OPEN** — flagship steer, another lane's context.
+5. **Prod verification traps** (proven four times): `jalfern.com` 308s to `www.jalfern.com`
    (curl needs `-L`); games are LAZY chunks — fetch the game's own `<Game>-<hash>.js(.map)`
    and grep content, never the index hash, never a chunk hash (build bases differ).
-5. **A CONTRA PR on a slow box sees 4 environmental browser-leg failures** (#3018 stable,
-   #3035/#3052×2 flaky) on unmodified HEAD — advisory (rule 3), main nightly green. Baseline
-   at HEAD before chasing anything.
 6. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
    seed-7) — don't chase; only `static` blocks merges.
 7. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
@@ -89,35 +65,36 @@ handoff, committed via its own squash-merged PR (step 9 — forge games merged t
 
 - None filed this session (#605 — questions live in issues, never here). Carried: #5260
   (defaulted — six flagships stay), #1712/#3244 (waiting-jon, the ladder skips them).
-  #2971 CLOSED this session — it no longer counts.
 
-## Lessons from these sessions (each cost something)
+## Lessons from this session (each cost something)
 
-- **Wake shots need real time, not the autopilot.** `autoDrive` bypasses render-loop wake
-  emission. Hold ArrowUp for real: `--steps '[{"down":"ArrowUp","wait":N}]'` with
-  `--no-start`; storm bay via `pickBay('storm')` before `press('Space')`.
-- **`prog` is not 0..1.** The front probe had to sweep to `2·fr.h` (frontSpan ≈ 29.5) —
-  a "front" reading at prog ≤ 1 was sampling empty water. Read a parameter's domain first.
-- **Float32Array pins compare with tolerance, never `===`** (~1e-5/1e-6).
-- **Three already declares `attribute vec4 color`** under `USE_COLOR_ALPHA`; pin the
-  declaration with a regex, not `includes` (a comment line matches naive greps).
-- **Optional args keep old pins green.** `fm = 1` / `ctx = null` defaults meant the flat
-  path stayed byte-identical — the new law is additive; mutants prove it's live when wired.
-- **Recursive game logic needs a determinism ride.** The CONTRA chain rides `stateHash`
-  and held `gs.r` across four seeds — a chain that perturbs the RNG stream silently
-  breaks every replay pin downstream.
-- **Baseline-before-code is the only honest delta.** Stash, run the check at HEAD, pop,
-  run again: that's what proved CONTRA's browser-leg failures were the box, not the chain.
+- **Measure the defect before writing the law.** The wall probe ran in pure Node before
+  any code changed: old-law numbers (1.1 m/s pin, 12 s stick) became the §26 pins' target
+  and the mutant's red reproduction. "Fix" without a measured before is a vibe.
+- **The pad is rebuilt from `keys` every tick.** Any probe that pokes `keys` directly is
+  overwritten within one frame — drive through press/release, or expose a read-only
+  getter (`craft()`) and steer with a controller loop.
+- **Human-like driving is a separate gate from autopilot.** Auto races clean; that proves
+  the sim runs, not that a human can play. A 12 Hz P-controller on real key events is the
+  cheapest honest feel check (and it survived teardown races — don't debug probe deaths
+  that don't block the verdict).
+- **Minified prod chunks: grep the law, not the hash.** `speed*=.9` absent + `La=.1` /
+  `Da=3` present is content proof; chunk hashes differ between local dist and prod builds.
+- **Mutant `wallrate0` is the anchor witness.** SKIM_RATE→0 reproduces the old pinned
+  speed to the decimal (vAfter=1.15) — the strongest possible "this mutant is real"
+  signal. Keep one mutant per law constant that reproduces the old defect exactly.
+- **Baseline-before-code is the only honest delta** (carried): stash, run at HEAD, pop,
+  run again — that's what separates law changes from environmental failures.
 - **Mutant runs freeze the worktree** — commit first, `mutateguard --check` before
   staging; `restoreAll()` leaves a clean tree.
 - **A PR's `pull_request` CI event can never fire** (#3269) — `gh workflow run ci.yml
   --ref <branch>` dispatches `static` manually; forge-merge's check-runs fallback then
   sees it. Don't wait forever on a check that was never queued.
 
-## Housekeeping at exit (these close-outs)
+## Housekeeping at exit (this close-out)
 
-- STATE.md committed to main via its own PR (step 9 — games merged).
-- `node scripts/statepark.mjs park a` / `park c` after the merge, from each worktree.
-- Shift reports: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
-- Dev servers (:5173 slot a, :5181 slot c) stopped with `scripts/devstop.sh` — the only
-  stop path. Lane worktrees left detached at origin/main.
+- STATE.md committed to main via its own PR (step 9 — game merged).
+- `node scripts/statepark.mjs park a` after the merge, from this worktree.
+- Shift report: `SHIFTREPORT_NOTES=<file> SHIFTREPORT_PUSH=1 node scripts/shiftreport.mjs`.
+- Dev server (:5173) stopped with `scripts/devstop.sh` — the only stop path.
+- Lane worktree left detached at origin/main.
