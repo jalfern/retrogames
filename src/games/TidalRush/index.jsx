@@ -213,6 +213,11 @@ const TidalRushGame = () => {
         const _qy = new THREE.Quaternion()
         let skiJolt = gs.crafts.map(() => 0)
         let airT = gs.crafts.map(() => 0)
+        // #6581 item 4: last frame's pop/absorb per craft. The sim emits no
+        // event for these cosmetic windows, so the render loop watches the
+        // hero's own values for a rising edge and gives the moment a voice.
+        let popPrev = gs.crafts.map(() => 0)
+        let absorbPrev = gs.crafts.map(() => 0)
         // #6168 rung 27 — HOP VIZ: per-hull airborne tick count for the current
         // segment. The split lives at TOUCHDOWN, where the segment is over:
         // airtime is bimodal at the sea's own scale (chatter ~3 ticks, real
@@ -502,6 +507,12 @@ const TidalRushGame = () => {
             // send's touchdown is a quiet descending slap under the sheet.
             // Chatter landings stay silent; trick landings keep their own voices.
             sendLand: () => { audioController.playSweep(760, 260, 0.16, 'sine', 0.05); audioController.playNoise(0.1, 0.06) },
+            // #6581 item 4: the rider's two moments were silent. POP is a
+            // crest-spray tick as the toes leave the water; ABSORB is a deep
+            // thud as the hull takes the slap. Gain rides the moment's own
+            // strength — a kiss barely whispers, a slam lands heavy.
+            pop: (s) => { audioController.playNoise(0.05, 0.025 + 0.05 * s); audioController.playSweep(680, 1450, 0.09, 'triangle', 0.025 + 0.04 * s) },
+            absorb: (s) => { audioController.playSweep(118, 44, 0.22, 'sine', 0.07 + 0.08 * s); audioController.playNoise(0.12, 0.035 + 0.05 * s) },
             // #3281: a deep inverted slam gets its own tail — a low, heavy trough
             landInverted: () => { audioController.playSweep(330, 88, 0.32, 'sawtooth', 0.11); audioController.playNoise(0.30, 0.15) },
             // slice 6 — THE EXIT: the drive-out has a voice. A clean exit
@@ -1194,6 +1205,15 @@ const TidalRushGame = () => {
                 // head compress). Both are sim windows (#3280 cosmetic kind) —
                 // hard landing absorbs hard, a kiss barely bends.
                 const pop = c.pop, absorb = c.absorb
+                // #6581 item 4: rising edge = the moment just happened (the
+                // windows decay, so one crossing per pop/absorb). Play only —
+                // the attract demo rider stays silent like every menu sound.
+                if (i === mySeat() && screenRef.current === 'play') {
+                    if (pop >= 0.3 && popPrev[i] < 0.3) sfx.pop(Math.min(1, pop))
+                    if (absorb >= 0.3 && absorbPrev[i] < 0.3) sfx.absorb(Math.min(1, absorb))
+                }
+                popPrev[i] = pop
+                absorbPrev[i] = absorb
                 if (m.lowerBody) {
                     // knees flex on the slap, tuck lifts the feet mid-air,
                     // pop kicks the legs out straight off the deck. #3357 item 1:
@@ -1309,6 +1329,12 @@ const TidalRushGame = () => {
             const tz = cz
             const ty = attractMode
                 ? Math.max(waveY + 3.9, p.y + 4.0)
+                // #6581 item 3: the eye height stays as composed (lifting it
+                // sinks the rider — the axis tilts to the lookAt point); the
+                // framing fix is the lower lookAt below, which lifts the rider
+                // fully into frame. The legs still read as a dark mass against
+                // the dark deck — that part needs a pose-layer fix, parked on
+                // the issue with the diagnostic.
                 : Math.max(waveY + 2.6, p.y + 2.4)
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
             const k = 1 - Math.exp(-4.2 * DT)
@@ -1320,7 +1346,7 @@ const TidalRushGame = () => {
                 camPos.y += (Math.random() - 0.5) * 0.05
             }
             camera.position.copy(camPos)
-            camera.lookAt(p.x + fx * 5.5, p.y + (attractMode ? 1.2 : 1.1), p.z + fz * 5.5)
+            camera.lookAt(p.x + fx * 5.5, p.y + (attractMode ? 1.2 : 0.2), p.z + fz * 5.5)
             const wantFov = 60 + Math.min(14, p.speed * 0.85)
             camera.fov += (wantFov - camera.fov) * 0.06
             camera.updateProjectionMatrix()
@@ -1469,6 +1495,8 @@ const TidalRushGame = () => {
             waveAmbT = 2.0
             skiJolt = gs.crafts.map(() => 0)
             airT = gs.crafts.map(() => 0)
+            popPrev = gs.crafts.map(() => 0)
+            absorbPrev = gs.crafts.map(() => 0)
             // #6168 rung 27: a fresh race starts the hop census at zero
             airTicks = gs.crafts.map(() => 0)
             // #6168 rung 28: and no knot survives the restart
@@ -1977,6 +2005,8 @@ const TidalRushGame = () => {
                     buoys.forEach((b, i) => b.position.set(gs.course.gates[i].x, 0, gs.course.gates[i].z))
                     wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
                     airT = gs.crafts.map(() => 0)
+                    popPrev = gs.crafts.map(() => 0)
+                    absorbPrev = gs.crafts.map(() => 0)
                     // #6168 rung 27: harness reset zeroes the hop census too
                     airTicks = gs.crafts.map(() => 0)
                     // #6168 rung 28: harness reset clears the knots too
