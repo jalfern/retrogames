@@ -66,6 +66,10 @@
 //      (source-pinned to the wreck-bob's own call, same clock), so the drawn
 //      deck can never diverge from the legal one — the disease #6407 measured:
 //      up to 7 m of divergence, 28–56% of set-downs silently downgraded;
+//   17. the waterline treatment (QA polish, #6430) — per rig leg, a flat
+//      foam ring, a dark wet collar and an additive spray puff ride the local
+//      sea at the footprint, so the legs read as STANDING in the water, not
+//      plunged through it. Pure render: nothing enters stateOf or the hash;
 //   16. the vapor clears the silhouette (#6350) — the slice-6 tell shipped
 //      invisible: equator-level wisps died under the hull along the chase axis
 //      (geometric, not aesthetic). Source-pinned shape fix: the upper-shoulder
@@ -109,10 +113,12 @@
 //      node scripts/skyhookcheck.mjs --mutate=lastcalloff  (the final-delivery call never fires → red)
 //      node scripts/skyhookcheck.mjs --mutate=vaporlift    (the vapor lift dies, the tell hides again → red)
 //      node scripts/skyhookcheck.mjs --mutate=pacing       (covered-wreck preference dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=waterline    (the foam ring dies → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import * as THREE from 'three'
 import { plant, restoreAll } from './lib/mutateguard.mjs'
 
 const mutArg = process.argv.find((a) => a.startsWith('--mutate'))
@@ -218,6 +224,8 @@ if (MUT) {
         // #6432: the pacing preference dies — the autopilot ferries the scatter
         // again and the first delivery drifts past the attract pin.
         pacing: { from: 'if (covered && d < bd) { bd = d; best = w }', to: 'if (d < bd) { bd = d; best = w }', note: 'the covered-wreck preference dies — nearest-first ferrying returns' },
+        // the foam ring sticks to the group origin — it stops riding the local water
+        waterline: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'leg.foam.position.y = wy + 0.05', to: 'leg.foam.position.y = 0', note: 'the foam ring sticks to the group origin — stops riding the local water' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -2018,6 +2026,70 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('crawlvoice: the browser proof reads the live flag',
             src.includes('urgent: () => !!gs.hotUrgent'),
             'the DEV hook must expose the same derived bit')
+    }
+}
+
+
+// — 17. the waterline treatment (QA polish, #6430) — no foam ring, no spray,
+// no darkening where the legs meet the moving water; the legs simply plunged
+// into the sea. Pure render: per leg, a flat foam ring at the local water, a
+// dark wet cuff hugging the leg at the waterline, and an additive spray puff
+// above it — all three riding the same swell the group rides, one level
+// down at each footprint. Nothing enters stateOf or the hash. Pinned: the
+// treatment EXISTS in the build (4 legs, each ring/collar/puff), the
+// geometry is right (flat ring outside the leg, a wider cuff, an additive
+// plume), and the render mirrors the law — the draw loop rides all three at
+// the footprint every frame.
+{
+    // (a) the treatment exists — four legs, each with all three parts
+    {
+        const built = buildRig({ derrick: 1.0, tier: 1 }, null)
+        ok('waterline: buildRig returns 4 legs, each with foam/collar/puff',
+            built.water.length === 4 && built.water.every((l) => !!l.foam && !!l.collar && !!l.puff),
+            `legs ${built.water.length}`)
+    }
+    // (b) the ring — flat, wider than the leg, above the waterline
+    {
+        const built = buildRig({ derrick: 1.0, tier: 1 }, null)
+        const ring = built.water[0].foam
+        const p = ring.geometry.parameters
+        ok('waterline: the ring is a flat annulus around the leg',
+            ring.geometry.type === 'RingGeometry' &&
+            p.innerRadius > 0.9 && p.outerRadius > p.innerRadius + 0.2 &&
+            Math.abs(ring.rotation.x + Math.PI / 2) < 1e-9 &&
+            ring.material.transparent === true && ring.material.depthWrite === false,
+            `inner ${p.innerRadius} outer ${p.outerRadius} rot ${ring.rotation.x}`)
+    }
+    // (c) the collar — a dark cuff wider than the leg, not transparent
+    {
+        const built = buildRig({ derrick: 1.0, tier: 1 }, null)
+        const collar = built.water[0].collar
+        const p = collar.geometry.parameters
+        ok('waterline: the collar is a cuff wider than the leg',
+            collar.geometry.type === 'CylinderGeometry' &&
+            p.radiusTop > 0.85 && p.radiusTop < 1.05 && p.radiusBottom > p.radiusTop &&
+            p.height > 0.8,
+            `rTop ${p.radiusTop} rBottom ${p.radiusBottom} h ${p.height}`)
+    }
+    // (d) the puff — an additive spray plume
+    {
+        const built = buildRig({ derrick: 1.0, tier: 1 }, null)
+        const puff = built.water[0].puff
+        ok('waterline: the puff is an additive plume',
+            puff.geometry.type === 'SphereGeometry' &&
+            puff.material.blending === THREE.AdditiveBlending &&
+            puff.material.opacity < 0.3,
+            `blending ${puff.material.blending} opacity ${puff.material.opacity}`)
+    }
+    // (e) the render mirrors the law — the draw loop rides all three at the footprint
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('waterline: the draw loop rides every leg at its own footprint',
+            src.includes('const wy = seaHeight(gs.sea, v.r.x + leg.lx, v.r.z + leg.lz, t, gs.storm) - v.group.position.y') &&
+            src.includes('leg.foam.position.y = wy + 0.05') &&
+            src.includes('leg.collar.position.y = wy') &&
+            src.includes('leg.puff.position.y = wy + 0.42'),
+            'the loop must set all three at the footprint')
     }
 }
 
