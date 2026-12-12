@@ -285,6 +285,12 @@ export const GAMES = [
         component: SuperMarioClassicGame,
         label: 'SUPER MARIO BROS (ORIGINAL)',
         theme: 'light',
+        // #6684 art pass — the shared shell footer (JALFERN.COM + label) painted
+        // over the in-canvas brick ground strip in every frame, above the game's
+        // own in-canvas chip ("ORIGINAL ONE-SHOT BUILD · PRESS ? FOR MENU"), the
+        // same text-over-texture pattern SUPER MARIO solved in #5492: the in-canvas
+        // bottom band owns the bottom, so the entry opts the footer out.
+        footer: 'none',
         hidden: true,
         description: "The original 'one-shot' build — the pristine first-pass engine generated in a single prompt by local Qwen 3.8, before any iteration. Reachable from the Options menu on the main Mario title screen (?).",
         controls: ['Arrow Left/Right: Move', 'Arrow Up / Shift / X: Run', 'Space / Z: Jump', '?: Options menu']
