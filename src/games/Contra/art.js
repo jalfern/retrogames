@@ -866,7 +866,7 @@ export function drawDepot (ctx, d, tick) {
     ctx.restore()
 }
 
-export function drawBarrel (ctx, br) {
+export function drawBarrel (ctx, br, hint, tick) {
     ctx.save(); ctx.translate(Math.round(br.x), Math.round(br.y))
     ctx.fillStyle = C.barrel
     ctx.fillRect(-7, -20, 14, 20)
@@ -876,6 +876,23 @@ export function drawBarrel (ctx, br) {
     ctx.fillRect(-7, -13, 14, 2)
     ctx.fillStyle = '#e23b2e'
     ctx.fillRect(-2, -11, 4, 6)
+    // #6444 item 5 — the step-in fuse telegraph: while a seat is a few steps
+    // from a live barrel the body reads as LOADED — a rim flicker runs the top
+    // edge and a glint pulses over the TNT mark, both on a slow world-tick
+    // blink. Presentation only: the rule (a boot inside 10px lights it) never
+    // moves, and the hint teaches the read before the bite. No rng on the
+    // pixel grid — the tick is the whole clock.
+    if (hint > 0) {
+        const t = tick || 0
+        if (t % 14 < 7) {
+            ctx.fillStyle = '#ffd9a0'
+            ctx.fillRect(-7, -22, 14, 1)
+        }
+        if (t % 28 < 14) {
+            ctx.fillStyle = '#ffe9b0'
+            ctx.fillRect(-1, -17, 2, 2)
+        }
+    }
     ctx.restore()
 }
 
