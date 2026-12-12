@@ -299,7 +299,12 @@ console.log('scared flash: two-stage tell on the world timer')
     ok(!/Date\.now\(\) % 400 < 200\) \? '#2121ff'/.test(src), 'the scared flash left the wall clock')
     // #4193 (ART.md bar #2): the skirt flap must ride the WORLD tick — the same
     // law as the fruit blink (#1517) — so pause freezes mid-step and replays match.
-    ok(/Math\.floor\(tickN \/ 12\) % 2 \? \[6, 5, 6, 5, 6\] : \[5, 6, 5, 6, 5\]/.test(src), 'the ghost skirt flaps 2-frame on the world timer (#4193)')
+    ok(/Math\.floor\(tickN \/ 12\) % 2 \? \[6, 4, 6, 4, 6\] : \[4, 6, 4, 6, 4\]/.test(src),
+        'the ghost skirt flaps 2-frame on the world timer, 2px teeth (#4193, #6716)')
+    ok(/if \(state !== 'scared'\) \{[\s\S]{0,600}ctx\.fillStyle = ghostShade\(color, 0\.62\)/.test(src),
+        'the two-tone lower band sits in the hue dark shade, scared face spared (#6716)')
+    ok(/if \(state !== 'scared'\) \{[\s\S]{0,700}ctx\.strokeStyle = ghostShade\(color, 0\.45\)/.test(src),
+        'the 1px silhouette outline rides the same shade (#6716)')
 }
 
 // ---------------------------------------------------- CRT-lit walls (#5996) ----
