@@ -9,12 +9,24 @@
 // from or where they went. `probe-tidal-launch-timing.mjs` never existed until
 // this rung; this file is it.
 //
+// RUNG 25 (close 2026-12-12): the sampler earned its keep — it showed the
+// count floor pinned a PROXY: 43.6% of storm launches were vy===0 level skips,
+// and real airs per race per craft were CONSTANT (37-41) across the whole
+// launch-law family. The cure (shortfall-capped deficit, sim.js rung-25 law)
+// drove skip share to 0% while the count settled at 114.2 — the count floor
+// read the cure as red. The pins were retargeted (tidalcheck: rung 21 counts
+// REAL airs >=30, rung 24 caps the skip share <=0.10) and this sampler's
+// criteria lines follow. The launch law is SATURATED: gate, coefficient, kick,
+// plain-deficit and cap25 families all measured and rejected — see the rung-25
+// README section before measuring another kicker.
+//
 // WHAT IT MEASURES (observational — the sampler is the measuring stick, never
 // the patch; candidates are evaluated live-sweep style, probe23/24 discipline:
 // edit the sim constant, run this, keep the winner that holds EVERY pin):
 //
-//   - launches per race per craft, per protocol × bay, with the margin against
-//     the rung-21 floor (140) — the number the pin reads;
+//   - launches per race per craft, per protocol × bay, with the REAL-AIR margin
+//     against the rung-21 floor (30 real airs >=0.3 s per race per craft) —
+//     the numbers the retargeted pins read;
 //   - per-seed census (storm): the thinnest seed is where the margin lives;
 //   - launch anatomy: airT distribution (tail vs the flip band 0.517 s and the
 //     rung-23 full-charge window 1.364 s), vy at launch, speed at launch, pop;
@@ -42,7 +54,8 @@ const PIN_SEEDS = [7, 42, 99, 1234, 6168, 424242]
 const ANAT_SEEDS = [7, 8, 12, 42, 99, 1234, 2026, 3141, 5150, 6168, 424242, 0x5eed]
 const BAYS = ['sunny', 'storm']
 const DT = 1 / 60
-const FLOOR = 140                                  // rung 21: storm launches per race per craft
+const REAL_FLOOR = 30                                // rung 21 (retargeted, rung 25): real airs >=0.3 s per race per craft
+const SKIP_CAP = 0.10                                // rung 24 (retargeted, rung 25): level-skip (vy===0) share ceiling
 const FLIP_T = FLIP_BAND / 11.0                    // 0.5166 s — FLIP_RATE mirrors sim.js
 const FULL_T = 1.15 / 7.0 + 3 * 0.4                // 1.364 s — rung 23 full-charge window
 const REAL_T = 0.3                                 // rung 20: real-air threshold
@@ -114,8 +127,12 @@ const report = (tag, seeds) => {
         console.log(`  ${bay}: launches/race/craft ${perRaceCraft.toFixed(1)}  hero ${wins}/${seeds.length}${zeroRaces ? `  ZERO-LAUNCH RACES ${zeroRaces}` : ''}`)
         console.log(`    per craft (hero, r1, r2): ${perCraftTotals.map((n) => (n / seeds.length).toFixed(1)).join(' / ')}`)
         if (bay === 'storm') {
-            const margin = perRaceCraft - FLOOR
-            console.log(`    margin vs floor ${FLOOR}: ${margin >= 0 ? '+' : ''}${margin.toFixed(1)}${margin < 8 ? '  <<< THIN' : ''}`)
+            const realPerCraft = perRaceCraft * c.real
+            const margin = realPerCraft - REAL_FLOOR
+            // THIN is a pin-protocol alarm (the rung-21 pin reads A only); B is
+            // diagnostic and its thinner seeds are the census, not a violation.
+            const thin = tag.startsWith('A') && margin < 8
+            console.log(`    real-air margin vs floor ${REAL_FLOOR}: ${realPerCraft.toFixed(1)} (${margin >= 0 ? '+' : ''}${margin.toFixed(1)})${thin ? '  <<< THIN' : ''}  skip ${(c.skip * 100).toFixed(1)}% (cap ${SKIP_CAP * 100}%)`)
             console.log(`    per seed: ${perSeed.map((s) => `${s.seed}:${s.perCraft.toFixed(0)}`).join(' ')}`)
         }
         console.log(`    anatomy: skip(vy=0) ${(c.skip * 100).toFixed(1)}%  real>=0.3s ${(c.real * 100).toFixed(1)}%  flip>=${FLIP_T.toFixed(2)}s ${(c.flip * 100).toFixed(1)}%  full>=${FULL_T.toFixed(3)}s ${(c.full * 100).toFixed(1)}% (${c.fullN} airs)`)
@@ -144,14 +161,16 @@ const report = (tag, seeds) => {
 const jsonIdx = process.argv.indexOf('--json')
 const jsonPath = jsonIdx >= 0 ? process.argv[jsonIdx + 1] : null
 
-console.log(`probe-tidal-launch-timing — launch margin census (floor ${FLOOR}, flip band ${FLIP_T.toFixed(3)} s, full-charge window ${FULL_T.toFixed(3)} s)\n`)
+console.log(`probe-tidal-launch-timing — launch census (real-air floor ${REAL_FLOOR}, skip cap ${SKIP_CAP * 100}%, flip band ${FLIP_T.toFixed(3)} s, full-charge window ${FULL_T.toFixed(3)} s)\n`)
 const reportA = report('A: pin protocol', PIN_SEEDS)
 const reportB = report('B: anatomy protocol', ANAT_SEEDS)
 
 // the sweep verdict lines — every number a candidate must hold
 const ratio = reportA.storm.perRaceCraft / reportA.sunny.perRaceCraft
-console.log(`SWEEP CRITERIA (storm): pin launches ${reportA.storm.perRaceCraft.toFixed(1)} (floor ${FLOOR}, margin ${(reportA.storm.perRaceCraft - FLOOR).toFixed(1)})  ratio ${ratio.toFixed(2)} (>=1.5)`)
-console.log(`                   anatomy flip ${(reportB.storm.census.flip * 100).toFixed(1)}% (>=16)  full ${reportB.storm.census.fullN} airs (>=1)  hero A ${reportA.storm.wins}/6 B ${reportB.storm.wins}/12  sunny hero A ${reportA.sunny.wins}/6 B ${reportB.sunny.wins}/12`)
+const realA = reportA.storm.perRaceCraft * reportA.storm.census.real
+const realB = reportB.storm.perRaceCraft * reportB.storm.census.real
+console.log(`SWEEP CRITERIA (storm): pin real-air ${realA.toFixed(1)}/race/craft (floor ${REAL_FLOOR}, margin ${(realA - REAL_FLOOR).toFixed(1)})  skip ${(reportA.storm.census.skip * 100).toFixed(1)}% (<=${SKIP_CAP * 100})  ratio ${ratio.toFixed(2)} (>=1.5)`)
+console.log(`                   realAbs ${realB.toFixed(1)}  anatomy flip ${(reportB.storm.census.flip * 100).toFixed(1)}% (>=16)  full ${reportB.storm.census.fullN} airs (>=1)  hero A ${reportA.storm.wins}/6 B ${reportB.storm.wins}/12  sunny hero A ${reportA.sunny.wins}/6 B ${reportB.sunny.wins}/12`)
 
 if (jsonPath) {
     const { writeFileSync } = await import('node:fs')

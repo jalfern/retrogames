@@ -36,6 +36,7 @@
 //      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=carrydown   (carry-off floor dies → red, #6168 rung 20)
+//      node scripts/tidalcheck.mjs --mutate=carrycap    (capped-deficit term dies → red, #6168 rung 25)
 //      node scripts/tidalcheck.mjs --mutate=kickoff     (crest-kick bonus dies → red, #6168 rung 22)
 //      node scripts/tidalcheck.mjs --mutate=judgerim    (rim judgement returns → red, #6168 rung 12)
 //      node scripts/tidalcheck.mjs --mutate=phantomgate (the law races past the line again → red, #6168 rung 13)
@@ -319,7 +320,15 @@ if (MUT) {
         // #6168 rung 24 — the carry-off speed coefficient dies back to 0.18: the
         // launch margin thins to 4.4 (measured: pin-protocol storm launches
         // 153.3 -> 144.4, skip share 43.6% -> 49.2%) — the thinnest pin returns.
+        // Under rung 25's capped-deficit law the deficit term keeps its 0.20,
+        // so the statistical read moves less — the full-line hand-copy pins
+        // (rung 20/22/24/25) are what carry this mutant red.
         carryold: { from: 'c.speed * 0.20) + Math.max', to: 'c.speed * 0.18) + Math.max', note: 'the carry-off rides the old 0.18 — the launch margin thins to 4.4 (#6168)' },
+        // #6168 rung 25 — the capped-deficit term dies: the law reverts to
+        // rung 24, level skips return (0% -> 43.6% of storm launches) and the
+        // real-air census thins. The full-line hand-copy pin and the retargeted
+        // rung-24 skip-share pin go red.
+        carrycap: { from: ' + Math.min(Math.max(0, -(surfVy * 0.85 + c.speed * 0.20)), Math.max(0, LAUNCH_VY - surfVy) * 1.00)', to: '', note: 'the capped-deficit term dies — level skips return, the margin re-thins (#6168 rung 25)' },
         // #6168 rung 21 — the storm hair returns: a -2.35 kicker threshold in the
         // marquee weather re-steals the band the rung-20 floor made rideable
         // (measured: 562 stolen air episodes, 70.3% real-air counterfactual).
@@ -4039,31 +4048,41 @@ console.log('\n24. the hull reflection (rung 9)')
 // carry-off at 0 anyway, so it blocks level skips, never real air (0 of 4379
 // blocked opportunities carried a real-air counterfactual).
 // Pins run the win-pin protocol (6 seeds, storm bay — the hair was a storm-only
-// law). Storm launches per race per craft: hair 114.4 → cure 166.2 (+45%); the
-// floor 140 separates them with margin. The hero's storm loss 424242 is cured
-// (probe22b: 8.45 s win); win-pins stay a sweep-level criterion, not a hard pin
-// here (convention: rung 20).
+// law). The hero's storm loss 424242 is cured (probe22b: 8.45 s win); win-pins
+// stay a sweep-level criterion, not a hard pin here (convention: rung 20).
+// RETARGET (rung 25, #6168): the old >=140 launch-count floor pinned a proxy —
+// the sampler showed 43.6% of the pinned launches were vy===0 LEVEL SKIPS
+// (med airT 0.02 s), and real airs per race per craft are CONSTANT across the
+// whole launch-law family (37-41): the count could move 40% without the air
+// moving at all. The pin now counts the AIR — launches that fly >=0.3 s, the
+// same real-air definition as rung 20. Brackets on THIS protocol: hair-era
+// 6.4, pre-rung-20 ~9.3, capped-deficit cure 38.8 (share 34%). >=30 separates
+// the disease from every cure with margin; the count stays in the readout.
 {
     const SEEDS = [7, 42, 99, 1234, 6168, 424242]
-    let stormLaunches = 0
+    let stormLaunches = 0, stormReal = 0
     for (const seed of SEEDS) {
         const gs = makeGame(seed, 'storm')
+        const airT = gs.crafts.map(() => 0)
         const prevAir = gs.crafts.map(() => false)
         let tick = 0
         while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
             step(gs, autoPad(gs)); tick++
             gs.crafts.forEach((c, i) => {
-                if (c.airborne && !prevAir[i]) stormLaunches++
+                if (c.airborne && !prevAir[i]) { stormLaunches++; airT[i] = 0 }
+                else if (!c.airborne && prevAir[i] && airT[i] >= 0.3) stormReal++
+                if (c.airborne) airT[i] += 1 / 60
                 prevAir[i] = c.airborne
             })
         }
     }
     const perCraft = stormLaunches / (SEEDS.length * 3)
+    const realPerCraft = stormReal / (SEEDS.length * 3)
     const simSrc21 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 21: one launch law for both bays — the storm hair is gone (hand-copy match)',
         simSrc21.includes('surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished') && !simSrc21.includes('LAUNCH_VY_STORM'))
-    ok("rung 21: the hair's air comes home — storm launches >=140 per race per craft (hair 114.4, cure 166.2)",
-        perCraft >= 140, `${perCraft.toFixed(1)}`)
+    ok("rung 21: the hair's air comes home — >=30 real airs (>=0.3 s) per race per craft (hair 6.4, cure 38.8)",
+        realPerCraft >= 30, `${realPerCraft.toFixed(1)} real of ${perCraft.toFixed(1)} launches`)
 }
 
 // ---- rung 22 (#6168): the crest-kick bonus — the storm sends flip ----
@@ -4178,12 +4197,19 @@ console.log('\n24. the hull reflection (rung 9)')
 // margin, junk skips 49.9%). 0.20 is a knife-edge the way K=13 B=0.4 was:
 // the sweep's only all-pins point, recorded here so the next rung measures
 // from a healed margin instead of a flagged one.
-// The pin runs the rung-20/21 protocol (6 seeds, storm): the floor 148
-// separates the old law (144.4, red) from the cure (153.3, green); the
-// hand-copy pins the measured law. Mutant carryold (0.20 -> 0.18) goes red.
+// The pin runs the rung-20/21 protocol (6 seeds, storm). RETARGET (rung 25,
+// #6168): the old >=148 count floor pinned the same junk-skip proxy — with
+// the capped-deficit law (rung 25) real airs hold at 38.8 while the count
+// settles at 114.2, so the count floor reads the cure as red. The pin now
+// measures the DISEASE rung 24 was really about: the level-skip share.
+// Brackets: 0.18 law 49.2%, 0.20 law 43.6% (both red); capped-deficit cure
+// 0.0% (green at every cap 50/75/100 measured). <=0.10 sits far under the
+// disease and above any legitimate flat-water launch; the count stays in the
+// readout. Mutant carrycap (the cap term stripped) goes red here AND on the
+// full-line hand-copy. The hand-copy pins the measured law.
 {
     const SEEDS = [7, 42, 99, 1234, 6168, 424242]
-    let stormLaunches = 0
+    const vys = []
     for (const seed of SEEDS) {
         const gs = makeGame(seed, 'storm')
         const prevAir = gs.crafts.map(() => false)
@@ -4191,17 +4217,46 @@ console.log('\n24. the hull reflection (rung 9)')
         while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
             step(gs, autoPad(gs)); tick++
             gs.crafts.forEach((c, i) => {
-                if (c.airborne && !prevAir[i]) stormLaunches++
+                if (c.airborne && !prevAir[i]) { vys.push(c.vy) }
                 prevAir[i] = c.airborne
             })
         }
     }
-    const perCraft = stormLaunches / (SEEDS.length * 3)
-    ok('rung 24: the launch margin is healed — storm launches >=148 per race per craft (0.18 law 144.4, 0.20 law 153.3)',
-        perCraft >= 148, `${perCraft.toFixed(1)}`)
+    const perCraft = vys.length / (SEEDS.length * 3)
+    const skipShare = vys.filter((v) => v === 0).length / vys.length
+    ok('rung 24: the launch margin is healed — level-skip share <=0.10 per storm launch (0.18 law 49.2%, 0.20 law 43.6%, capped-deficit 0.0%)',
+        skipShare <= 0.10, `${(skipShare * 100).toFixed(1)}% of ${perCraft.toFixed(1)} launches/race/craft`)
     const simSrc24 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 24: the carry-off is the measured 0.20 law (hand-copy match)',
         simSrc24.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4'))
+}
+
+// ---- rung 25 (#6168): the sea law — the carry-off is a shortfall-capped deficit ----
+// The disease the retargeted pins named: the launch count was a junk-skip proxy
+// — 43.6% of storm launches were vy===0 level skips (med airT 0.02 s), and the
+// real-air census was CONSTANT (37-41 per race per craft) across every launch-
+// law family measured, so the count floor could not see the cure or the
+// disease. The sampler sweeps (11 candidates, live-sweep discipline: edit ->
+// win-gate -> sampler -> restore) found the cure in the deficit family: when
+// the raw carry-off sum floors at 0 (the hull would skip), the hull rises by
+// the water's fall — capped so a cliff-drop cannot launch the hull to orbit.
+// Rejected on measured losses: the PLAIN deficit bonus (no cap) is census-
+// fatal at every depth (153.3 -> 97-130 launches; def75 also LOSES the storm
+// win), and cap25 loses hero wins (A 5/6, B 11/12). Cap sweep 50/75/100
+// holds EVERY win (A 6/6, B 12/12 incl. seed 1) with skip share 0% at all
+// three; 100 has the best tail (flip-capable air 23/26% pin/anatomy, full-
+// charge airs 4/6, realAbs 39.3/37.4, launches 114.2, ratio 2.06) and ships.
+// The saturation record — gate family (-1.85/-1.80, 7.0), coefficient family
+// (0.19/0.22), kick family (K 12.6/12.8, B 0.35/0.45), plain deficit, cap25 —
+// all measured and rejected: the launch law is SATURATED; further runs
+// measure the sea, not the kicker. The pin hand-copies the FULL LINE: the
+// old pins were includes() substrings and could not see an appended term
+// (a double-cap corruption shipped past them mid-sweep) — the full line,
+// comment included, is the law.
+{
+    const simSrc25 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 25: the carry-off is the measured capped-deficit law (full-line hand-copy)',
+        simSrc25.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4 + Math.min(Math.max(0, -(surfVy * 0.85 + c.speed * 0.20)), Math.max(0, LAUNCH_VY - surfVy) * 1.00) // carry off the crest: up, not down — shortfall-capped deficit (#6168 rung 25)'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
