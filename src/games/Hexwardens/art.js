@@ -5,7 +5,7 @@
 // when the fog signature changes.
 import {
     COLS, ROWS, HEX, LIFT, TILES, key, hexX, hexY, inBounds,
-    visibleTo, reachable, targetsFrom,
+    visibleTo, reachable, targetsFrom, grudgeWeight, grudgeHunt, grudgeGhost,
 } from './sim.js'
 
 export const VIEW_W = 480
@@ -178,6 +178,7 @@ export function makeFx() {
         cache, tctx: cache.getContext('2d'), cacheSig: -1,
         parts: [], pops: [], flash: new Map(),
         anim: new Map(), ghosts: [],
+        grudge: new Map(),   // uid → { prey, turn, stung } — grudge-episode dedup (#6504 item 1)
         shake: 0, shakeUntil: 0, s: (Date.now() >>> 0) || 7,
     }
 }
@@ -238,6 +239,14 @@ export function consumeEvents(fx, gs, now) {
             const ty = OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT
             burst(fx, tx, ty, now, '#5ad462', 6, 420)
             fx.pops.push({ x: tx, y: ty - 12, text: `+${ev.amount}`, color: '#5ad462', t0: now, life: 600 })
+        } else if (ev.type === 'grudge') {
+            // #6504 item 1 — when the sting sounded, light the remembered tile:
+            // a few spectre embers tie the cry to the trail the pack follows.
+            const st = fx.grudge.get(ev.id)
+            if (st && st.stung) {
+                const [tc, tr] = ev.at
+                burst(fx, OX + hexX(tc, tr), OY + hexY(tr) - gs.tiles[key(tc, tr)].elev * LIFT, now, '#9fb4ff', 6, 380)
+            }
         } else if (ev.type === 'end') {
             fx.shake = 6; fx.shakeUntil = now + 420
         }
@@ -495,6 +504,30 @@ export function paint(ctx, gs, fx, now) {
         return true
     })
 
+    // #6504 item 1 — grudge telegraph, part 1: the memory ghost. Where the
+    // player's watchers last saw a grudged killer, a faint spectre marks the
+    // trail — fresher memory, stronger ghost (the grudge's own fade clock
+    // dims it; grudgeGhost goes null when the memory cools). Skipped while
+    // the killer is in view — the puck IS the marker then. Drawn under the
+    // living pucks so it never fights them; distinct from the death shades
+    // above, which are a moment, this is a memory.
+    for (const f of gs.units) {
+        if (!f.alive || f.side !== 1) continue
+        if (visibleTo(gs, 0, f.c, f.r)) continue
+        const g = grudgeGhost(gs, 0, f.id)
+        if (!g) continue
+        const gx = OX + hexX(g.c, g.r)
+        const gy = OY + hexY(g.r) - gs.tiles[key(g.c, g.r)].elev * LIFT
+        const a = 0.08 + 0.3 * g.fresh
+        hexPath(ctx, gx, gy)
+        ctx.strokeStyle = `rgba(159,180,255,${a})`
+        ctx.lineWidth = 1
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(159,180,255,${a * 0.9})`
+        ctx.fill()
+    }
+
     // units, painter order (rows top→bottom so lower pucks overlap)
     for (let r = 0; r < ROWS; r++) {
         for (const u of gs.units) {
@@ -502,6 +535,25 @@ export function paint(ctx, gs, fx, now) {
             if (u.side === 1 && !visibleTo(gs, 0, u.c, u.r)) continue
             drawUnit(ctx, gs, u, now, fx.anim.get(u.id))
         }
+    }
+
+    // #6504 item 1 — grudge telegraph, part 2: the ember. A visible foe at
+    // feud wears a small pulsing spectre ember over the puck, one style for
+    // both directions: the pack hunting the player's remembered loss
+    // (grudgeHunt has a live trail to follow), or the player hunting that
+    // killer back (the side grudge book still holds its name). Same pale
+    // hue as the memory ghost — one grudge language: ghost is where the
+    // memory stands, ember is the feud lit up now.
+    for (const u of gs.units) {
+        if (!u.alive || u.side !== 1) continue
+        if (!visibleTo(gs, 0, u.c, u.r)) continue
+        if (grudgeWeight(gs, 0, u.id) <= 0 && !grudgeHunt(gs, u)) continue
+        const mx = OX + hexX(u.c, u.r)
+        const my = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT - 11
+        const pulse = 0.5 + 0.5 * Math.sin(now / 180 + u.id * 2.1)
+        ctx.beginPath(); ctx.arc(mx, my, 1.6 + pulse * 0.7, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(159,180,255,${0.35 + 0.35 * pulse})`
+        ctx.fill()
     }
 
     // hit flashes

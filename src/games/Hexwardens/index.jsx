@@ -126,7 +126,10 @@ export default function HexwardensGame() {
             if (gs && screenRef.current === 'play' && !gs.end) endTurnNow(gs)
         }
 
-        // event → sound (events are drained by consumeEvents right after)
+        // event → sound (events are drained by consumeEvents right after).
+        // The grudge-episode dedup lives on `fx` (#6504 item 1): a sting per
+        // (hunter, prey) episode, not per hunt-step — the pack can walk a
+        // trail for several turns and one cry is the telegraph, an alarm is noise.
         const eventSounds = (events) => {
             for (const ev of events) {
                 if (ev.type === 'select') audioController.playTone(660, 0.05, 'square', 0.05)
@@ -142,6 +145,18 @@ export default function HexwardensGame() {
                     else audioController.playSweep(220, 165, 0.16, 'triangle', 0.055)
                 } else if (ev.type === 'heal') {
                     audioController.playSweep(520, 784, 0.12, 'sine', 0.04)
+                } else if (ev.type === 'grudge') {
+                    // one sting per hunt episode: new hunter, new prey, or a
+                    // gap ≥ the grudge's own fade clock (a cooled grudge that
+                    // re-ignites is a new episode). `stung` tells consumeEvents
+                    // to light the trail tile with the matching ember.
+                    const prev = fx.grudge.get(ev.id)
+                    const fresh = !prev || prev.prey !== ev.prey || ev.turn - prev.turn >= 6
+                    fx.grudge.set(ev.id, { prey: ev.prey, turn: ev.turn, stung: fresh })
+                    if (fresh) {
+                        audioController.playTone(98, 0.22, 'sawtooth', 0.055)
+                        audioController.playSweep(196, 62, 0.3, 'sawtooth', 0.045, null, 0.06)
+                    }
                 }
             }
         }

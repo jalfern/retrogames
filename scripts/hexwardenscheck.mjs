@@ -32,7 +32,7 @@ import {
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
-    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt,
+    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -1705,6 +1705,140 @@ const strikeReach = (gs, u, c, rr) => {
     gsh.lastSeen[0][3] = { c: 1, r: 1, turn: 1, prev: { c: 2, r: 2, turn: 1 } }
     r.check('rung 13: the bare trail rides the hash — the dead fields ride nothing',
         hB !== hA && stateHash(gsh) === hB)
+}
+
+// ------------- #6504 item 1: the grudge telegraph — presentation, pinned ----
+{
+    // The telegraph adds no law: the hunt is rung 9's, the ghost is a pure
+    // read of the grudge book + trail, and the `grudge` event REPORTS a
+    // decision cpuActUnit already made (stateHash covers units+grudge+
+    // lastSeen only — events cannot perturb any pin above). What is new needs
+    // holding honest anyway: the ghost must cool on the grudge's own clock,
+    // and the event must fire on exactly the hunt steps and no others.
+
+    // GHOST — a fresh stamp with a trail: the ghost stands on the last-seen
+    // tile at full strength (age 0 of GRUDGE_FADE).
+    const gsG = scene([{ side: 0, cls: 'vigil', c: 2, r: 6 }], { turn: 2 })
+    gsG.grudge[0].set(1, { n: 1, t: 2 })
+    gsG.lastSeen[0][1] = { c: 1, r: 11, turn: 2 }
+    const gG = grudgeGhost(gsG, 0, 1)
+    r.check('#6504 ghost: a fresh grudge stands on its trail, at full strength',
+        !!gG && gG.c === 1 && gG.r === 11 && gG.fresh === 1, JSON.stringify(gG))
+
+    // COOLED — the ghost shares the grudge's fade clock: at age GRUDGE_FADE
+    // the hunt weight is 0 (rung 9) and so is the ghost.
+    gsG.turn = 2 + 6
+    r.check('#6504 ghost: a cooled grudge leaves no ghost', grudgeGhost(gsG, 0, 1) === null)
+
+    // NO STAMP — a plain memory is not a grudge: the ungrudged never ghost.
+    const gsN = scene([{ side: 0, cls: 'vigil', c: 2, r: 6 }], { turn: 6 })
+    gsN.lastSeen[0][1] = { c: 1, r: 11, turn: 5 }
+    r.check('#6504 ghost: an ungrudged killer has no ghost', grudgeGhost(gsN, 0, 1) === null)
+
+    // STAMP WITHOUT TRAIL — markGrudge refuses unseen killers, but a
+    // hand-built stamp with no trail still has nowhere to stand: null, not a
+    // crash (the paint loop must never meet undefined).
+    const gsT = scene([{ side: 0, cls: 'vigil', c: 2, r: 6 }], { turn: 6 })
+    gsT.grudge[0].set(1, { n: 1, t: 5 })
+    r.check('#6504 ghost: a stamp without a trail stands on nothing',
+        grudgeGhost(gsT, 0, 1) === null)
+
+    // MONOTONE COOLING, THEN EXIT — turn by turn on the same clock the paint
+    // loop reads `fresh` from, dimming strictly, until the ghost is gone.
+    const gsM = scene([{ side: 0, cls: 'vigil', c: 2, r: 6 }], { turn: 1 })
+    gsM.grudge[0].set(1, { n: 1, t: 1 })
+    gsM.lastSeen[0][1] = { c: 1, r: 11, turn: 1 }
+    let coolMonotone = true
+    let coolPrev = Infinity
+    for (let t = 1; t <= 6; t++) {
+        gsM.turn = t
+        const g = grudgeGhost(gsM, 0, 1)
+        if (g) {
+            if (g.fresh >= coolPrev) coolMonotone = false
+            coolPrev = g.fresh
+        }
+    }
+    gsM.turn = 7
+    r.check('#6504 ghost: the memory dims strictly, then goes',
+        coolMonotone && grudgeGhost(gsM, 0, 1) === null)
+
+    // RE-STAMP RE-IGNITES — a new kill re-stamps the book on the current
+    // turn; the ghost jumps back to full strength on the NEW trail tile.
+    gsM.grudge[0].set(1, { n: 2, t: 7 })
+    gsM.lastSeen[0][1] = { c: 4, r: 9, turn: 7 }
+    const gR = grudgeGhost(gsM, 0, 1)
+    r.check('#6504 ghost: a re-stamp re-ignites at full strength on the new trail',
+        !!gR && gR.fresh === 1 && gR.c === 4 && gR.r === 9, JSON.stringify(gR))
+
+    // THE EVENT — rung 9's A/B scene, stamped: the vigil's hunt step carries
+    // exactly one grudge report naming the prey and its trail tile. The same
+    // step is pinned by rung 9 A/B; here it must ALSO speak.
+    const evScene = (stamped) => {
+        const g = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6 },
+            { side: 1, cls: 'fighter', c: 12, r: 6 },
+            { side: 1, cls: 'fighter', c: 13, r: 8 },
+        ], { turn: 6 })
+        g.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }
+        g.lastSeen[0][2] = { c: 1, r: 11, turn: 2 }
+        if (stamped) g.grudge[0].set(2, { n: 1, t: 2 })
+        return g
+    }
+    const gsE = evScene(true)
+    if (visibleTo(gsE, 0, 12, 6) || visibleTo(gsE, 0, 13, 8)) {
+        r.skip('#6504 event', 'scene drifted — a foe is in view')
+    } else {
+        cpuActUnit(gsE, at(gsE, 0))
+        const ge = gsE.events.filter((e) => e.type === 'grudge')
+        r.check('#6504 event: the hunt step reports itself once — prey and trail named',
+            ge.length === 1 && ge[0].id === 0 && ge[0].side === 0 &&
+            ge[0].prey === 2 && ge[0].at[0] === 1 && ge[0].at[1] === 11 && ge[0].turn === 6,
+            JSON.stringify(ge))
+    }
+
+    // NO REPORT ON ANY OTHER STEP — the sting belongs to the hunt alone.
+    // Memory walk (rung 9 A/B, unstamped): fresher trail, no grudge, silence.
+    const gsEM = evScene(false)
+    cpuActUnit(gsEM, at(gsEM, 0))
+    r.check('#6504 event: a memory walk says nothing',
+        gsEM.events.filter((e) => e.type === 'grudge').length === 0)
+
+    // Haul duty past a live grudge (rung 9's cart): the goal branch wins,
+    // the grudge book stays silent.
+    const gsED = scene([
+        { side: 0, cls: 'cart', c: 2, r: 6, goal: { c: 12, r: 6 } },
+        { side: 1, cls: 'fighter', c: 12, r: 2 },
+    ], { turn: 6 })
+    gsED.grudge[0].set(1, { n: 1, t: 6 })
+    gsED.lastSeen[0][1] = { c: 0, r: 9, turn: 5 }
+    cpuActUnit(gsED, at(gsED, 0))
+    r.check('#6504 event: the hauling cart hauls in silence',
+        gsED.events.filter((e) => e.type === 'grudge').length === 0)
+
+    // Prey in view (rung 9's narrowing): `seen` skirmishes, the hunt waits in
+    // the fog — a skirmish step is not a grudge step.
+    const gsEV = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'vigil', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 2, r: 0 },
+    ], { turn: 6, tiles: [[6, 6, 1, 'plain']] })
+    gsEV.grudge[0].set(2, { n: 1, t: 6 })
+    cpuActUnit(gsEV, at(gsEV, 0))
+    r.check('#6504 event: prey in view skirmishes without a grudge report',
+        gsEV.events.filter((e) => e.type === 'grudge').length === 0)
+
+    // The wounded fall back (rung 9's fall-back): it returns before the move
+    // chain — no step, no report.
+    const gsEW = scene([
+        { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+    ], { turn: 6 })
+    gsEW.grudge[0].set(1, { n: 1, t: 5 })
+    gsEW.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }
+    const resEW = cpuActUnit(gsEW, at(gsEW, 0))
+    r.check('#6504 event: the wounded fall back without a grudge report',
+        !!resEW && resEW.fallback === true &&
+        gsEW.events.filter((e) => e.type === 'grudge').length === 0)
 }
 
 // --------------------------------- self-play: termination + determinism ------
