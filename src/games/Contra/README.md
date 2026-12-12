@@ -205,6 +205,16 @@ Three laws survive it untouched, all pinned in `contracheck`:
 - **Pierce tracking** rides the bullet: fire/laser bullets carry `hits` (stable
   index keys into soldiers/turrets/barrels), each body takes a piercing round
   once. Plain rounds stay single-target — piercing belongs to the wheel.
+- **Barrel chain law (#6434):** a barrel's blast sets off the NEXT barrel inside
+  its radius — `BARREL_AT` plants the 640/662 pair 22px apart, well inside
+  `blastR` 36, and the sim has always called the system "barrel chains". The
+  chain is pure geometry (zero `gs.r`): the same links fire on every seed, each
+  link pays its own +500 with its own pop, and it recurses through the same
+  `boom()` — a row of barrels goes down link by link. The `gone` flags and the
+  score ride `stateHash`, so a run that never lit the fuse diverges loudly.
+  Honest fidelity note (#237/#3041 precedent): the cabinet's exact chain behavior
+  is not documented in-repo; the rule is scoped from the game's own barrel
+  geometry and this README's own "barrel chains" wording.
 - The MG's stream is a cadence change (`fireCoolMachine: 3`), not a new
   projectile; the firebar's undulation rewrites `vy` from a per-bullet phase
   (`ph += 0.42`, `vy = vy0 + sin(ph) * 1.5`) — deterministic, no rng per tick.

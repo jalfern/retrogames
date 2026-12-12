@@ -1203,6 +1203,21 @@ function boom (gs, x, y, hurtTurrets, kind) {
     if (gs.p.dead === 0 && gs.p.inv <= 0 && !gs.p.out && Math.hypot(gs.p.x - x, gs.p.y - ((CFG.duckCenter[gs.p.posture | 0] || 14) - 2) - y) < CFG.blastPlayerR) killPlayer(gs)
     // co-op: the blast is symmetric — it takes the blue seat too (#2779 S4)
     if (gs.p2.dead === 0 && gs.p2.inv <= 0 && !gs.p2.out && Math.hypot(gs.p2.x - x, gs.p2.y - ((CFG.duckCenter[gs.p2.posture | 0] || 14) - 2) - y) < CFG.blastPlayerR) killAlly(gs)
+    // #6434 the chain law: a barrel's blast sets off the NEXT barrel inside its
+    // radius — BARREL_AT plants the 640/662 pair 22px apart, well inside blastR
+    // 36, and this sim has always called the system "barrel chains". Zero gs.r:
+    // the chain is pure geometry, the same links on every seed. Each link pays
+    // its own +500 with its own pop and recurses through this same boom, so a
+    // row of barrels goes down link by link. The triggering barrel is already
+    // marked gone by its caller before boom() runs, so no link pays twice.
+    for (const br of gs.barrels) {
+        if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {
+            br.gone = true
+            gs.score += 500
+            boom(gs, br.x, br.y - 10, true)
+            pop(gs, br.x, br.y - 18, 500)
+        }
+    }
 }
 
 // #3057 SCORE POPUPS: every point the game pays rides the (unhashed, cosmetic)
