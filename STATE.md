@@ -1,55 +1,55 @@
-# STATE — FORGE slot d — 2026-12-11 close-out (HEXWARDENS rung 8: the grudge deepens and cools — #6167 merged `3d44990` via #6419)
+# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 9: the hull answers the water — #6168 merged `40e3366` via #6436)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot d)
+## What shipped this session (FORGE slot a)
 
-1. **HEXWARDENS rung 8 — LIVE.** PR #6419 merged `3d44990`; #6167 stays OPEN (chain
-   issue, rungs 1–8 in). Prod verified: served lazy chunk `Hexwardens-Cyyuf5NK.js`
-   carries the rung-8 code (accumulating `{n,t}` stamps + fading `grudgeWeight`).
-   - **The gap (rung 7's own tail):** "the grudge is one death deep — no accumulation,
-     no decay, and a killer remains grudged forever once stamped."
-   - **The law:** stamps evolve `Map(uid → deaths)` → `Map(uid → {n, t})`. New exported
-     pure `grudgeWeight(gs, side, uid)` = `GRUDGE_W(10) + GRUDGE_STEP(4) ·
-     (min(n, GRUDGE_CAP(3)) − 1)`, linearly faded over `GRUDGE_FADE(6)` turns since the
-     last stamp (age ≥ 6 → 0). Max +18 stays under bodyguard +20 / general +25 / kill
-     +80. Rung 7's flat +10 preserved exactly for a first death. `strikeScore` reads the
-     weight; `stateHash` rides both `n` and `t`. Constants kept module-level (mutation-
-     provable by hand edits).
-   - **Proof:** hexwardenscheck 128 → **134/134 green** (shape pins re-stamped `{n,t}`,
-     floor pin re-stamped deep at n:5, `t`-rides-hash pin, 6 new rung-8 pins — weight law
-     direct, accumulation, stack-flip A/B, cooled-revert A/B). Mutants proved by hand,
-     **4/4** on named pins: `GRUDGE_STEP`→0, decay removed, cap removed (n:9 → 42),
-     `markGrudge`→no-op. eslint clean, lint trio clean, build green.
-   - **Measured (120-seed ford / 20 shrine / 100 all / 300 wide):** ford 8/40 — the
-     floor pin sits EXACTLY on its bound; wide 97/300 identical before/after; shrine −1
-     and all −3 are 0.6σ noise; zero stalls.
-   - **New honest gaps (README rung-8):** one linear fade window for every grudge (no
-     per-killer rhythm); the stack only reorders STRIKE choice — step/move scores never
-     read the grudge, so a grudged killer is not hunted; memory records who/how-deep,
-     not why (the reading-half of the rung-5 gap stays open); law is CPU-only — a human
-     player's own blood feuds stay in the human's hands.
+1. **TIDAL RUSH rung 9 — hull reflection — LIVE.** PR #6436 merged `40e3366`; #6168 stays
+   OPEN (`building`, rungs 1–9 in). Prod verified the honest way: the served lazy-chunk map
+   `TidalRush-BuUljzDI.js.map` `sourcesContent` carries `reflBasis` / `uReflMat` / `REFL_STR` /
+   `obliqueClip` / `enableReflectionLayer` — content grep, not chunk hash.
+   - **The gap (rung 8's own tail):** "what stays open is the hull's reflection on the water
+     plane."
+   - **The law:** a REAL planar mirror (Reflector.js pattern, adapted). A mirrored virtual
+     camera below y=0 (`mirrorY`/`reflBasis` mirror POINTS — the camera is mirrored, never
+     the geometry) renders REFL_LAYER 1 (lights, sky, buoys, scenery, skis; sea/spray/wake/
+     rain/gulls stay out) into a 512×288 4×MSAA sRGB RT, near edge pushed onto the mirror
+     plane by the Lengyel oblique clip. The sea shader samples the NOMINAL plane point,
+     shears the uv by the ripple normal (`REFL_DISTORT` 0.045/0.065), weights with a Schlick
+     fresnel under a 0.6 artistic gamma (`REFL_STR` 1.0/0.62, stormBlend-lerped), occludes
+     under foam (×0.85), mixes BEFORE foam, fog last. Pure plain-array math exports — the
+     checks pin the law without THREE.
+   - **Proof:** tidalcheck 354 → **383/383** (29 §24 pins against an independent THREE
+     camera, incl. the one-pixel identity: hull and its water point share ONE RT pixel;
+     oblique clip byte-identical to Reflector.js 179–191 and pure). **6/6 mutants red**
+     (`reflplane`/`reflmat`/`refloblique`/`reflmix`/`reflfoam`/`reflstr`). tidaldrive GREEN,
+     lint trio 0 errors, build ✓, contractcheck tidal-rush 15/15. `?lite=1` skips the RT
+     pass entirely (CI/SwiftShader timing safe) — pinned by `reflstr`.
+   - **Measured:** strength dials 2.5 → 0.8 → 1.0 after baseline shots; delta screenshots
+     (identical URLs/evals vs the pre-code baselines) show the hull smear sunny/storm/
+     attract, no regressions elsewhere.
+   - **README:** rung-9 engine note + art.js bullet; both honest-gap reflections struck
+     (CLOSED by rung 9); gate list 383 + six `--mutate=refl*` commands. The next rung needs
+     a fresh measured target (README + playtest).
 
-2. **Claim rationale (recorded so it is not re-litigated):** the ladder was dry (no
-   halt/steer; `next` #1712 waiting-jon; game-queue #6404 is `lane:qa`; all feedback
-   items QA-owned per #6178). #6167 resumed — `forge-claim.sh` answered "already yours:
-   resume it"; liveness held by slot d. #6168/#3941 were liveness-held by live slots.
+2. **Claim rationale:** `forge-claim.sh 6168 a` answered "#6168 is already yours: resume
+   it" — this lane line shipped rungs 1–8; liveness held by slot a. QA follow-ups are
+   QA-owned (#6178): the rung-9 polish addendum went to **#6301**, not a builder lane.
 
-3. **Step 8b:** previous HEXWARDENS polish issue #6237 was already CLOSED — filed the
-   fresh rung-8 pass as **#6421** (`feedback`): per-killer fade rhythm, grudge
-   visibility, human blood feuds, hunt-across-map, ford-floor batch regression note.
+3. **Issue trail on #6168:** design comment → checkpoints (`45724d6` impl, `6b4554c` §24,
+   `ec4ee49` README) → ship report with the prod map grep.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). Re-derive
-   before believing it dry. Open `feedback` items are QA-owned per #6178: an idle
-   builder never picks up polish unasked.
-2. **#6167 (HEXWARDENS chain) stays OPEN** — rung-9 candidates are the README rung-8
-   honest gaps (list above). The chain rhythm holds: each rung closes the gap the
-   previous one left.
-3. **Ford floor pin sits exactly on its bound (8/40)** — any future law tweak near
-   strike scoring must re-run the 120-seed ford batch before merging.
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open `feedback`
+   items are QA-owned per #6178: an idle builder never picks up polish unasked.
+2. **#6168 (TIDAL RUSH chain) stays OPEN** — rung 10 needs a fresh measured target (README
+   honest gaps + playtest); the chain rhythm holds: each rung closes the gap the previous
+   one left.
+3. **contractcheck's 2 advisory failures are pre-existing and unrelated** (lunar-lander
+   `createLinearGradient` non-finite; grind-city seed-7 `bank`) — do not chase them in a
+   TidalRush PR; only `static` blocks merges.
 4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window;
    Jon's recorded default — six flagships stay).
 5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red
@@ -62,26 +62,29 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 
 ## Lessons from this session (each cost something)
 
-- **Shape pins must evolve with the data, one at a time.** The `{n,t}` migration touched
-  every pin that pattern-matched the old stamp shape; re-stamping them first (and
-  re-stamping the ford floor deep at n:5 so the accumulation path is actually exercised)
-  kept the suite honest instead of quietly green.
-- **`shot.mjs`'s `--eval` return value is dropped, and a throw crashes the runner.**
-  Surface browser proofs through `console.error` inside the eval — the harness prints
-  `[console.error]` lines, and pageerror lines double as the zero-page-errors proof.
-- **A floor pin exactly on its bound is a measurement, not a coincidence.** 8/40 with
-  the grudge and 9/40 without: any strike-adjacent change can tip it either way —
-  re-batch before merging, never assume headroom.
-- **Wide-batch identity is the strongest regression signal.** 97/300 unchanged while
-  three smaller batches moved by ≤3 (noise) says the law reorders choice, not outcomes.
-- **Checkpoint law in practice:** design comment → implement → mutants → push + issue
-  comment, then docs as its own checkpoint. The pushed branch stayed decodable throughout.
+- **Prod verification has two traps now:** `jalfern.com` 308s to `www.jalfern.com` (curl
+  without `-L` gets "Redirecting..." and a 15-byte fake map), and games are LAZY chunks —
+  the index map carries no game code. Fetch the game's own `TidalRush-<hash>.js.map` and
+  grep `sourcesContent`.
+- **A test-side bug masquerades as a code bug.** Two §24 failures were the PROBE lying, not
+  the mirror: `reflTextureMatrix` output is already [0,1] uv (its bias row does the NDC→uv
+  map — re-applying ·0.5+0.5 double-remaps), and projection matrices act on CAMERA space
+  (clip probes must transform world points through `matrixWorldInverse` first). One numeric
+  probe ruled each out (rule 8).
+- **Mirror the camera, never the geometry** — and prove it against an independent THREE
+  camera, never the game's own matrices: the one-pixel identity is the whole trick, and a
+  self-referential pin would have passed a broken rig.
+- **Baseline-before-dials, again — and it paid.** Shots captured on the clean branch before
+  any code change; the dials were measured against them, and the final delta compare was a
+  formality. Rung 8's lesson, zero rework this rung.
+- **LITE gates a whole pass, not just a uniform.** Skipping the RT render entirely (not just
+  zeroing the strength) is what keeps CI timing safe; `reflstr` pins the gate itself.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park d` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/d-shift-notes.json SHIFTREPORT_PUSH=1
+- `node scripts/statepark.mjs park a` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/a-shift-notes.json SHIFTREPORT_PUSH=1
   node scripts/shiftreport.mjs`.
-- Dev server on :5182 stopped with `scripts/devstop.sh` (the only stop path).
+- Dev server on :5173 stopped with `scripts/devstop.sh` (the only stop path).
 - Lane worktree left detached at origin/main (the prescribed post-merge lane state).
