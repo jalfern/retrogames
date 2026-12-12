@@ -13684,3 +13684,85 @@ still IS the crowd's ceiling. The swell kernel remains WIDER than the
 ink band (the raised cosine spans r ± 0.25 m, the band is [0.82r, r]).
 The fog law is untouched: the ring keeps `fog: false`, the basin
 surface keeps the park's fog.
+
+## Slice 211 — THE IDENTITY AMONG THREE EQUALS (#3941)
+
+Slice 210 left its own gap honest: "Leg G — three SAME-AGE rings walked
+under a crowd (the m ≥ 2 identity among THREE equals, the tie never
+broken) — is the next slice: this leg signs the tie FORMING and BREAKING,
+not a crowd of peers sharing the peak." This is that slice. The engine
+law already answered it on paper — `coveringPeak`'s tie branch and the
+shader's own (`else if ( pb == aPeak ) { aTied += 1.0; }`) never break at
+any population, and the ratio's root is the TIED count: (1 − (1−peak)
+^(1/m))/peak at m = 3 is 208's identity three bodies deep. The leg's job
+is to TRY to break that law at every tick it can — and it cannot. This
+slice spends ZERO bytes on the engine: the crowd rides 209/210's feed
+as-is (no 'slice 211' marker reaches art.js, no crowd vocabulary reaches
+puddles.js / sim.js — both pinned absent).
+
+**The runtime leg — three equals, one credit each.** A(0,0,0),
+B(-0.30,0,0), C(+0.30,0,0) spawn the SAME TICK on one ripple law and
+stay same-age forever: bit-identical `fadeBase` at EVERY frame (the
+identity's precondition — CHECKED every frame, not assumed;
+float64-exact). The triple-coverage window opens at f = 10 — all three
+bands reach one edge vertex row (the 0.30 offsets need r ≥ ≈ 0.632) —
+and the rings die together at f = 44 (life 0.7 s): the population never
+outlives the law. Pre-window frames are the single-coverage regime and
+are signed with NOTHING (the early crowd is invisible by design — one
+body's share). 34 walk frames (f = 10..43), and at EVERY walk frame the
+leg signs the whole identity: EACH ring's wire answers count 2 in FIELD
+ORDER (A: [B, C], B: [A, C], C: [A, B] — peerYield fills j-by-j over
+the live field; bases on the Float32Array carrier at 1e-6, `uBase`
+EXACT), and the shader-order walk at every triple-covered point of EACH
+ring traces EXACTLY tie,tie — tied = 3, peak = `fround(base)` EXACTLY:
+three equal credits on the peak, never two, never a reset. The tie
+EXTENDS twice and never breaks.
+
+**The composite — the field's crowd is the algebra of the walk.** At the
+best worst-band-margin point of A's triple-covered set (210's
+margin-select rule — `margin_X = min(d − 0.82·rX, rX − d)`, signed only
+where the worst margin clears 1e-6): the float32-world composite
+1 − (fb·r3)³ lands on fb within 1e-12 (measured ≤ 1.1e-16 — exact to
+the last float bit) and the float64-world src-over composite over
+{A, B, C} lands on baseA within 1e-6 (measured ≤ 1.8e-9) — while the
+no-thinning disease 1 − (1−fb)³ stays more than 0.01 away (measured
+≥ 0.0153): three partials SUM, they never collapse to one body's share.
+The margin rule earns its keep: the unitR = 0.82 edge vertices sit
+exactly on the bands' hole edges (hypot rounding — the best margin is
+0 at f = 10..12), so the composite is signed from f = 13, the unitR =
+0.88 row — 31 composite frames (f = 13..43). The field signs hold at
+every walk frame too: `crossAlpha()` is the m = 3 identity
+(1 − (1−b)^(1/3))/b EXACTLY (engine-computed, bit-for-bit), `thinShare`
+strictly between 0 and 1 (0.19–0.54 measured in the window — the MIXED
+annulus). ≥ 5 walk frames AND ≥ 5 composite frames required:
+persistence, not a one-frame fluke.
+
+**The pins.** The tie branch is the engine's ONE `aTied` line (the count
+pin — tieflat reds it), `fadeBase` stays ONE source (the identity's
+precondition), the ring's own base rides the ONE feed line
+(`u.uBase.value = fadeBase(it)` — the walk seeds its peak from it), and
+the zero-byte pins hold: 'slice 211' appears nowhere in art.js, no
+crowd vocabulary in puddles.js / sim.js. Mutant `tieflat` replaces the
+shader's tie branch with `aTied = 1.0` (the tie RESETS instead of
+extending — three equals would answer tied = 1, the ratio collapses to
+the lone-peak answer, the composite never reaches the m = 3 identity);
+it lives in the 211 block's OWN chain, so 209/210's pins stay green
+under it (their chain evaluates the unmutated source) and it dies at
+211's tie-line pin — caught (1 red). The pin-only capture is the
+established contract (tiedstale/crowdcap precedent): the runtime proof
+runs the REAL module.
+
+**Honest gaps left.** The framebuffer A/B of the per-pixel alpha (202's
+gap (b), restated by 203–211) remains unwritten: the GPU's own answer is
+proven by the emitted GLSL and the float32 walk mirror, not by
+luminance. The tie branch still rides EXACT float equality (`pb == aPeak`
+in GLSL, `pb === peak` in JS): a crowd of near-equal ages resolves to
+the youngest film outright rather than a tie count — the identity branch
+requires bit-equal bases, and this leg's three rings ARE bit-equal by
+construction (same tick, one law). The 0.82 matched literal still stands
+in three places (the geometry's inner ratio, `bandCovers` in the pinned
+line, the shader's step factors); the pool's size (10) still IS the
+crowd's ceiling. The swell kernel remains WIDER than the ink band (the
+raised cosine spans r ± 0.25 m, the band is [0.82r, r]). The fog law is
+untouched: the ring keeps `fog: false`, the basin surface keeps the
+park's fog.
