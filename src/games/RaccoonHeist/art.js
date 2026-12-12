@@ -106,7 +106,9 @@ function wrap(canvas, { rx = 1, ry = 1, srgb = true } = {}) {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.repeat.set(rx, ry)
-    t.anisotropy = 4
+    // 8x: the chase camera views the floor at a grazing angle, and at 4x the mip
+    // choice blurs the ground to its mean colour before the player ever sees it (#6611).
+    t.anisotropy = 8
     return t
 }
 
@@ -154,19 +156,26 @@ function buildTex(key, a) {
                 const grit = hash2(x * 3.1, y * 7.7, 9) * 0.25
                 const crack = Math.pow(1 - Math.abs(fbm(x / 22, y / 5.5, 11) - 0.5) * 2.6, 6)
                 // Coarse patch tone so the field breaks into poured patches instead of
-                // one uniform noise — the alley reads at a glance (#5953).
-                const patch = (fbm(x / 46, y / 46, 31, 3) - 0.5) * 0.24
+                // one uniform noise — the alley reads at a glance (#5953). The amplitude
+                // is tuned to survive mipping: at chase-camera distance the fine grit
+                // averages away and only these low frequencies remain on screen (#6611).
+                const patch = (fbm(x / 46, y / 46, 31, 3) - 0.5) * 0.4
                 // Oil stains sit darker and a touch warm where the lamps catch them.
-                const oil = Math.max(0, fbm(x / 34, y / 30, 57, 3) - 0.62) * 2.2
+                // Wider and deeper than the old 0.62/2.2 so the stains still read once
+                // the mip chain has averaged the grit out (#6611).
+                const oil = Math.max(0, fbm(x / 34, y / 30, 57, 3) - 0.58) * 2.8
                 const v = 0.42 + g * 0.42 + grit - crack * 0.3 + patch
                 const t = Math.min(1, Math.max(0, v * 0.8))
                 const col = mixC(PAL.asphalt, PAL.asphaltLit, t)
-                return [col[0] * (1 - oil * 0.35), col[1] * (1 - oil * 0.38), col[2] * (1 - oil * 0.3)]
+                return [col[0] * (1 - oil * 0.45), col[1] * (1 - oil * 0.5), col[2] * (1 - oil * 0.42)]
             })
             paint(rough, (x, y) => {
                 const pool = fbm(x / 30, y / 26, 21, 4)
-                const p = Math.max(0, (pool - 0.5) * 3.4)
-                const v = 205 - p * 170
+                const p = Math.max(0, (pool - 0.44) * 3.0)
+                // Damp base (185 not 205) and wider pools: night asphalt is wet
+                // everywhere, so the mip-averaged floor still takes a specular
+                // streak at play distance instead of averaging to dead matte (#6611).
+                const v = 185 - p * 160
                 return [v, v, v, 255]
             })
             return { map: wrap(c, { rx: a[0] || 1, ry: a[1] || 1 }), rough: wrap(rough, { rx: a[0] || 1, ry: a[1] || 1, srgb: false }) }
