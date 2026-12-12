@@ -13434,3 +13434,157 @@ r ± 0.25 m, the band is [0.82r, r]) — the joint moment is where the
 two coincide, and grindalpha polls for exactly that frame. The fog law
 is untouched: the ring keeps `fog: false`, the basin surface keeps the
 park's fog.
+
+## Slice 209 — THE CROSSING READS THE YOUNGER FILM (#3941)
+
+Slice 208 left its own gap honest: "Unequal-age pairs still composite
+BETWEEN the two fades: the identity is per-pixel now, but the base is
+per-ring (207's gap, restated — the exact single-film density lands
+only where the pair shares age)." This is that slice. 208 solved the
+k-film src-over composite back to a single-film base — but the base
+was per-PAIR, so an unequal-age pair (the common case on a pond: an
+older ring crossing a younger one) still landed BETWEEN the two fades.
+Now the ratio is per-PIXEL over the COVERING SET, and the composite
+lands ON the youngest covering film's fade — exactly — for any age
+combination and any crowd.
+
+**The law (`art.js` — the root becomes the TIED count, not the covering
+count).** At each pixel the covering set is C = self + the peers whose
+band covers THIS pixel's own world position (the same point test
+0.82·rj ≤ d ≤ rj — the matched literal still pinned on both sides).
+`aPeak` = the max fadeBase over C — the YOUNGEST covering film
+(`fadeBase` is strictly decreasing in age, so the peak IS the min age)
+— and `m` (`aTied` in the shader) = the number of films sharing that
+peak. Each film's share: `base < aPeak` → ratio 0 — the old ink is
+WRITTEN OVER, it yields its ENTIRE share, not a thinned one;
+`base = aPeak, m = 1` → ratio EXACTLY 1 — the sole peak film paints
+its own fade (the lone ring, and the younger film of an unequal-age
+pair: slice 205's law per-pixel); `base = aPeak, m ≥ 2` →
+`(1 − (1−aPeak)^(1/m)) / aPeak` — 208's identity among equals. The
+src-over composite over C is then `aPeak` EXACTLY. The guard order
+matters and is pinned on both sides: `base <= 0` answers 1 first (the
+live path never reaches it — age < LIFE is strict), then
+`base < aPeak` answers 0 (write-over), THEN the tied branches — a peer
+that RESET the peak can leave `base < aPeak` with `tied === 1`
+reachable, and it must hit write-over, not the lone-peak branch. `k`
+leaves the law: `coveringK` and the shader's `kYield` are superseded
+out by `coveringPeak`, which returns `{ peak, tied }` with the RESET —
+a higher peer restarts the count (`tied = 1`), an equal extends it
+(`tied += 1`). The older film's covered points answer ratio 0 and the
+younger film's never thin — the crossing lands ON the younger film.
+Strict generalization of 208: same-age pairs are byte-identical
+(peak = base, m = k → the identity), lone rings ratio 1.
+
+**The carrier (ONE new uniform feed).** `uPeerBase[10]` — a Float32
+array of the peers' fade bases, the peak's carrier (unused slots 0;
+`uPeers`' unused slots still carry rj = −1 — the point test can never
+cover them). `peerYield` fills it in place beside `uPeers` (the folded
+clear loop sends both arrays back to rest), `yieldU` holds it,
+`onBeforeCompile` connects it and declares `uniform float uPeerBase[10];`.
+The shader's loop accumulates `aPeak`/`aTied` with the same RESET
+(`if (pb > aPeak) { aPeak = pb; aTied = 1.0; } else if (pb == aPeak)
+{ aTied += 1.0; }`, gated to the covered slots), and the ratio line
+mirrors `yieldRatio`'s guard order — write-over BEFORE the tied
+branches. `customProgramCacheKey` → `grind-ring-pixel-yield209`. The
+point test, the geometry, normals and the swell cannot move (the yield
+writes uniforms and the shader's alpha only); slice 202's advance fade
+line stays byte-untouched (`fadeBase` stays ONE source — the
+expression still appears exactly 2×).
+
+**The proof.** grindcheck's slice-209 block pins the law on the MUTANT
+source: the GLSL point test (the 0.82 matched literal), the peak/tied
+accumulation with its RESET (the GLSL lines AND the JS mirror's
+`if (pb > peak) { peak = pb; tied = 1 }` / `else if (pb === peak) tied
++= 1`), the law's mirror in `yieldRatio`'s guard order, the varying,
+the uniform feed (uPeers minus self, uPeerBase, uPeerCount, uBase; the
+fade expression exactly 2×, the advance line exactly 1×),
+`customProgramCacheKey` 209, both fill lines, the probes, and the
+superseded root's exit (`coveringK`, `kYield`, 207's vertex carrier:
+0 occurrences each), plus an untouched-laws pin re-owning slices
+202–205's literals and zero-byte pins on puddles.js and sim.js. Six
+runtime legs run the REAL module and re-derive the covering set with
+the check's OWN point test, peak accumulator and live `RIPPLE_LIFE_S`
+(never the module's functions, never a hardcoded frame): a LONE ring
+answers ZERO peers (every slot rj = −1, every base 0), every lattice
+point answers peak = base and tied = 1, the probes stay pure — and the
+wiring EMITS the law: `onBeforeCompile` on a stub shader produces the
+point test, the RESET, the mirror and the varying, and CONNECTS the
+item's feed (uPeerBase included) to the shader's uniforms (selfcount
+dies here); a same-age pair walks until their bands cover a lattice
+point of EACH — every covered point answers peak = base and tied = 2
+(208's identity is the m ≥ 2 branch with peak = base —
+byte-identical), the src-over composite lands on the fade base
+EXACTLY, the far edge stays 1 (the MIXED annulus, `thinShare()`
+strictly between 0 and 1); a ring born with its center ON a wide band
+feeds its peer AT BIRTH (count 1, A's birth radius, A's fade base on
+the Float32 carrier — the shared pixels are born already composed) and
+one step re-fills against the FINAL radii and the moved fade base
+(wire-focused: B is the younger film — B never thins; the write-over
+proof rides the D and E legs); a ring 8 m away is IN the feed but
+covers nothing — tied = 1 everywhere, ratio EXACTLY 1 under the crowd;
+nested+hole: a ring born INSIDE a big ring's hole is born clean (tied
+= 1 everywhere) yet NESTED — one step on, B is the YOUNGER film: A's
+covered points answer ratio EXACTLY 0 (WRITTEN OVER — peak = baseB,
+tied = 1), B's covered points answer ratio EXACTLY 1 (the sole peak),
+B's near arc stays in the hole (the hole law a corollary of the point
+test), `crossAlpha()` signs 0 EXACTLY; and the CURE: an unequal-age
+pair (baseB − baseA > 0.01) overlapping on BOTH sides — A's covered
+points ratio 0, B's ratio 1, the composite lands on the YOUNGER fade
+EXACTLY, while 208's per-pair identity lands BETWEEN the two fades
+more than 0.01 away (the disease signed red where it was), the poll
+stepping from frame 0 (the spawn fills only the new ring's uniforms —
+A's feed is stale until the first step). Mutants `selfcount` (the fill
+counts the ring itself), `glslhole` (the shader's hole halves to
+0.5·pr.z), `peakself` (the tied branch regresses to uBase — the older
+film's covered pixels thin instead of writing over), `basefeed` (the
+peer-base carrier zeroes — the peak collapses to uBase, the younger
+film stops winning), `tiedstale` (the shader's RESET drops — a broken
+tie keeps counting), `bornflat` (spawn passes [] — first-frame pop)
+and `staleradii` (the step passes [] — the feed keeps the birth radii
+while the rings grow) all die. The page leg is `grindalpha`, untouched:
+the joint poll resolves on rings ≥ 2 ∧ cross > 0.005 ∧ thin < 0.999 ∧
+share < 0.999 — caught at +728 ms with thin 0 and share 0.004: under
+209 `crossAlpha()` signs the field's THINNEST answer, and at the joint
+moment the older film's covered points write over (ratio 0 EXACTLY —
+thin 0), while the thinning stays inside the band (0.4% of the sampled
+lattice yields; the far edge keeps painting the ring's own fade).
+`grindswell` (7/7) and `grindfilm` (5/5) re-ran clean — the swell and
+the film cannot move (the yield writes uniforms and the shader's alpha
+only).
+
+**Honest gaps left.** The framebuffer A/B of the per-pixel alpha is
+still unwritten — slice 202's gap (b), restated by 203–209: at
+1280×720 the ring is a few pixels wide, and the shader is IN the loop,
+so an A/B would have to prove the GPU's own answer — the proof remains
+the law, the emitted GLSL, the runtime wiring and the page's probe, not
+a luminance A/B. The RESET under a CROWD is proven at the pin and the
+emitted GLSL, not by a runtime leg: every leg's field is two rings or
+fewer, so a lattice point where a tie FORMED and was then BROKEN by a
+higher peer (the `aTied = 1.0` restart after `tied += 1`) is never
+walked — `tiedstale` dies at the pin, and a 3+ ring leg is a later
+slice's work. Write-over is binary per pixel: the older film's covered
+points answer ratio 0 — at shared pixels the older film contributes
+NOTHING (its far edge still paints its own fade); by design ("the old
+ink is WRITTEN OVER"), but the crossing shows the younger film's
+density alone, and a mid-fade older film yields nothing at the shared
+band. The tie branch rides EXACT float equality (`pb == aPeak` in
+GLSL, `pb === peak` in JS): a crowd of near-equal ages resolves to the
+youngest film (the peak wins outright) rather than a tie count — the
+law still composites onto the youngest fade, but the m ≥ 2 identity
+branch requires bit-equal fade bases. The carrier is Float32
+(`uPeerBase`): the peer-base wires read at 1e-6, and the GPU computes
+the ratio in float32 — the composite identity holds exactly in JS
+(float64) and to float32 precision on the GPU. The 0.82 is still a
+matched literal — in THREE places (the geometry's inner ratio,
+`bandCovers`, the shader's step factors); the pins hold both sides,
+but if the ring geometry's inner ratio ever changes, all three must
+follow. The carrier is `onBeforeCompile` + `customProgramCacheKey`:
+any future per-material shader variant on the ring must extend the
+cache key, or two materials would share one program. The uniform feed
+is crowd-capped by the pool itself (RIPPLE_POOL = 10 slots = the whole
+pool — a ring can never overflow its feed, but the pool's size IS the
+crowd's ceiling). The swell kernel is still WIDER than the ink band
+(the raised cosine spans r ± 0.25 m, the band is [0.82r, r]) — the
+joint moment is where the two coincide, and grindalpha polls for
+exactly that frame. The fog law is untouched: the ring keeps
+`fog: false`, the basin surface keeps the park's fog.

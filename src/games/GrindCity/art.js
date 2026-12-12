@@ -459,6 +459,27 @@ export function buildPuddles(scene) {
 // the rendered pixels answer the law per-pixel. Geometry, normals and the
 // swell cannot move (the yield writes uniforms and the shader's alpha only);
 // slice 202's advance fade line stays byte-untouched.
+// #3941 slice 209 — THE CROSSING READS THE YOUNGER FILM: slice 208's identity
+// solved the k-film composite back to a single-film base, but the base was
+// per-PAIR — an unequal-age pair still composited BETWEEN the two fades (the
+// exact single-film density landed only where the pair shared age; 207's gap,
+// restated). The ratio is now per-PIXEL over the covering set C = self + the
+// peers whose band covers the pixel: aPeak = max fadeBase over C — the
+// YOUNGEST covering film (fadeBase is strictly decreasing in age, so the peak
+// IS the min age) — and m = the number of films sharing that peak. Each film's
+// share: base < aPeak → ratio 0 (the old ink is WRITTEN OVER — it yields its
+// ENTIRE share, not a thinned one); base = aPeak, m = 1 → ratio EXACTLY 1
+// (the sole peak film paints its own fade — the lone ring, and the younger
+// film of an unequal-age pair, slice 205's law per-pixel); base = aPeak,
+// m ≥ 2 → (1 − (1−aPeak)^(1/m)) / aPeak (slice 208's identity among equals).
+// The src-over composite over C is then aPeak EXACTLY — the crossing lands ON
+// the younger film, for any age combination and any crowd. k LEAVES the law:
+// the root is the TIED count, not the covering count. ONE new uniform feed
+// (uPeerBase — the peers' fade bases, the peak's carrier); the point test,
+// the geometry, normals and the swell cannot move (the yield writes uniforms
+// and the shader's alpha only); slice 202's advance fade line stays
+// byte-untouched. Strict generalization of 208: same-age pairs are
+// byte-identical (peak = base, m = k → the identity), lone rings ratio 1.
 const RIPPLE_POOL = 10
 
 // The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
@@ -517,30 +538,47 @@ function bandCovers(j, wx, wz) {
     return d >= 0.82 * rj && d <= rj
 }
 
-// #3941 slice 208 — the identity's ONE JS source: the k-film composite
-// 1 − (1−a')^k solved back to the single-film fade base a' =
-// 1 − (1−base)^(1/k), NORMALIZED to the ring's own fade:
-// ratio = (1 − (1−base)^(1/k)) / base. k = 1 (or base ≤ 0 — the ring paints
-// nothing anyway; the live path never reaches it, age < LIFE is strict)
-// answers ratio EXACTLY 1: the lone edge of a crossing ring, and every lone
-// ring, paints the ring's own fade (slice 205's law). The fragment shader
-// mirrors this identity per pixel (pinned on both sides by grindcheck's 208
-// block); the DEV probes below sample it at the lattice.
-function yieldRatio(k, base) {
-    return k === 1 || base <= 0 ? 1 : (1 - Math.pow(1 - base, 1 / k)) / base
+// #3941 slice 209 — the law's ONE JS source, per pixel over the covering set
+// C = self + the peers whose band covers the pixel (aPeak = max fadeBase over
+// C — the YOUNGEST covering film; m = the films sharing that peak):
+//   base < aPeak          → 0     the old ink is WRITTEN OVER (yields ENTIRELY)
+//   base = aPeak, m = 1   → 1     the sole peak film paints its own fade
+//   base = aPeak, m ≥ 2   → (1 − (1−aPeak)^(1/m)) / aPeak   208's identity
+// The src-over composite over C is aPeak EXACTLY — any ages, any crowd. Guard
+// order matters: base <= 0 answers 1 first (the ring paints nothing anyway;
+// the live path never reaches it, age < LIFE is strict), then base < aPeak
+// answers 0 (write-over), THEN the tied branches — a peer that RESET the peak
+// can leave base < aPeak with tied === 1 reachable, and it must hit
+// write-over, not the lone-peak branch. The fragment shader mirrors this per
+// pixel (pinned on both sides by grindcheck's 209 block); the DEV probes below
+// sample it at the lattice.
+function yieldRatio(base, peak, tied) {
+    return base <= 0 ? 1 : base < peak ? 0 : tied === 1 ? 1 : (1 - Math.pow(1 - peak, 1 / tied)) / peak
 }
 
-// The per-pixel yield's feed: k = 1 + the peers whose band covers THIS point
-// (bandCovers — the point answer to slice 206's triangle law).
-function coveringK(it, field, wx, wz) {
-    let k = 1
-    for (const j of field) if (j !== it && bandCovers(j, wx, wz)) k++
-    return k
+// #3941 slice 209 — the covering set's answer at a point: { peak: the max
+// fadeBase over self + the peers whose band covers the pixel (the YOUNGEST
+// covering film — fadeBase strictly decreasing in age), tied: the number of
+// films sharing that peak }. The RESET: a higher peer after a tie restarts
+// the count (peak rises, tied = 1); an equal peer extends it (tied += 1).
+// coveringK (slice 208's plain count) is SUPERSEDED out — the root is the
+// TIED count, not the covering count.
+function coveringPeak(it, field, wx, wz) {
+    let peak = fadeBase(it)
+    let tied = 1
+    for (const j of field) {
+        if (j === it || !bandCovers(j, wx, wz)) continue
+        const pb = fadeBase(j)
+        if (pb > peak) { peak = pb; tied = 1 }
+        else if (pb === peak) tied += 1
+    }
+    return { peak, tied }
 }
 
-// #3941 slice 208 — peerYield: the ring's uniform arrays answer the live
+// #3941 slice 209 — peerYield: the ring's uniform arrays answer the live
 // field (peers minus self: vec3 x/z/rj; unused slots rj = −1 — the shader's
-// point test can never cover them), uPeerCount, uBase (the ring's own fade —
+// point test can never cover them), uPeerBase (the peers' fade bases — the
+// peak's carrier; unused slots 0), uPeerCount, uBase (the ring's own fade —
 // fadeBase stays ONE source). Returns the lattice-sampled thin: the min ratio
 // over the ring's vertices, sampled at the SAME world positions 207's color
 // attribute carried (the probes' source — the page's numbers do not move).
@@ -550,9 +588,10 @@ function peerYield(it, field) {
     for (const j of field) {
         if (j === it) continue
         u.uPeers.value[n].set(j.x, j.z, j.mesh.scale.x)
+        u.uPeerBase.value[n] = fadeBase(j)
         n++
     }
-    for (let i = n; i < RIPPLE_POOL; i++) u.uPeers.value[i].set(0, 0, -1)
+    for (let i = n; i < RIPPLE_POOL; i++) { u.uPeers.value[i].set(0, 0, -1); u.uPeerBase.value[i] = 0 }
     u.uPeerCount.value = n
     u.uBase.value = fadeBase(it)
     return yieldSample(it, field).thin
@@ -560,8 +599,9 @@ function peerYield(it, field) {
 
 // The law at the lattice — the DEV probes' source: sample yieldRatio over the
 // ring's vertices at their OWN world positions (x + local·scale; the mesh
-// carries no rotation). { thin: the min ratio, thinCount/total: the share's
-// tally — ratio < 0.999 counts as yielding }.
+// carries no rotation). Each vertex answers coveringPeak (the covering set's
+// peak + tied count at ITS position), then the law. { thin: the min ratio,
+// thinCount/total: the share's tally — ratio < 0.999 counts as yielding }.
 function yieldSample(it, field) {
     const pos = it.mesh.geometry.attributes.position
     const r = it.mesh.scale.x
@@ -571,7 +611,8 @@ function yieldSample(it, field) {
     for (let i = 0; i < pos.count; i++) {
         const wx = it.x + pos.getX(i) * r
         const wz = it.z + pos.getZ(i) * r
-        const ratio = yieldRatio(coveringK(it, field, wx, wz), base)
+        const { peak, tied } = coveringPeak(it, field, wx, wz)
+        const ratio = yieldRatio(base, peak, tied)
         if (ratio < thin) thin = ratio
         if (ratio < 0.999) thinCount++
     }
@@ -587,53 +628,65 @@ export function buildRipples(scene) {
         const pos = geo.attributes.position
         const unitR = new Float32Array(pos.count)
         for (let i = 0; i < pos.count; i++) unitR[i] = Math.hypot(pos.getX(i), pos.getZ(i))
-        // #3941 slice 208 — the yield's carrier: per-pixel UNIFORMS. uPeers
+        // #3941 slice 209 — the yield's carrier: per-pixel UNIFORMS. uPeers
         // is the live field minus self (vec3 x/z/rj; unused slots rj = −1 —
-        // the shader's point test can never cover them), uPeerCount the live
+        // the shader's point test can never cover them), uPeerBase the peers'
+        // fade bases (the peak's carrier; unused slots 0), uPeerCount the live
         // count, uBase the ring's own fade. peerYield fills them in place
-        // (three re-uploads vec3 arrays every draw — no stale cache); the
-        // shader reads them per pixel. The rest state is pure: count 0, every
-        // slot −1 — a ring with no peers answers k = 1 and paints its own
-        // fade (the attribute's old "alpha 1, never a hidden 0" law, carried
-        // by the wiring).
+        // (three re-uploads every draw — no stale cache); the shader reads them
+        // per pixel. The rest state is pure: count 0, every slot −1 / base 0 —
+        // a ring with no peers answers peak = base, tied = 1 and paints its own
+        // fade (the attribute's old "alpha 1, never a hidden 0" law).
         const yieldU = {
             uPeers: { value: Array.from({ length: RIPPLE_POOL }, () => new THREE.Vector3(0, 0, -1)) },
+            uPeerBase: { value: new Float32Array(RIPPLE_POOL) },
             uPeerCount: { value: 0 },
             uBase: { value: 0 },
         }
         const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false }))
-        // #3941 slice 208 — THE YIELD READS THE PIXEL: the fragment shader
-        // answers the law per pixel — the point test 0.82·rj ≤ d ≤ rj at the
-        // pixel's OWN world position (the varying rides the curved film:
-        // curveRing writes `position` every tick), gated to the live peer
-        // count, k = 1 + coverage, ratio = yieldRatio's mirror. diffuseColor
-        // is already `vec4(diffuse, opacity)` here (slice 202's fade rides
-        // opacity, byte-untouched); the ratio multiplies the ALPHA only.
-        // customProgramCacheKey keeps the variant from colliding with a plain
-        // standard material.
-        mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield'
+        // #3941 slice 209 — THE CROSSING READS THE YOUNGER FILM: the fragment
+        // shader answers the law per pixel over the covering set — the point
+        // test 0.82·rj ≤ d ≤ rj at the pixel's OWN world position (the varying
+        // rides the curved film: curveRing writes `position` every tick),
+        // gated to the live peer count; aPeak = the max fadeBase over self
+        // (uBase) + the covering peers (uPeerBase — the RESET: a higher peer
+        // restarts the tie count, an equal extends it), ratio = the law's
+        // mirror (base < peak → 0 write-over, sole peak → 1, tied → 208's
+        // identity). diffuseColor is already `vec4(diffuse, opacity)` here
+        // (slice 202's fade rides opacity, byte-untouched); the ratio
+        // multiplies the ALPHA only. customProgramCacheKey keeps the variant
+        // from colliding with a plain standard material.
+        mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield209'
         mesh.material.onBeforeCompile = (shader) => {
             shader.uniforms.uPeers = yieldU.uPeers
+            shader.uniforms.uPeerBase = yieldU.uPeerBase
             shader.uniforms.uPeerCount = yieldU.uPeerCount
             shader.uniforms.uBase = yieldU.uBase
             shader.vertexShader = shader.vertexShader
                 .replace('#include <common>', '#include <common>\nvarying vec3 vPixelWorld;')
                 .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPixelWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;')
             shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying vec3 vPixelWorld;\nuniform vec3 uPeers[10];\nuniform float uPeerCount;\nuniform float uBase;')
+                .replace('#include <common>', '#include <common>\nvarying vec3 vPixelWorld;\nuniform vec3 uPeers[10];\nuniform float uPeerBase[10];\nuniform float uPeerCount;\nuniform float uBase;')
                 .replace('#include <color_fragment>', `#include <color_fragment>
-	// slice 208 — the band yields at the pixel: k = 1 + the peers whose band
-	// covers THIS pixel's world position (the point test 0.82*rj <= d <= rj,
-	// yieldRatio's mirror), gated to the live count (unused slots carry
-	// rj = -1 — they can never cover even if the gate slips).
-	float kYield = 1.0;
+	// slice 209 — the band yields at the pixel over the covering set: aPeak =
+	// the max fadeBase over self + the peers whose band covers THIS pixel's
+	// world position (the point test 0.82*rj <= d <= rj, yieldRatio's mirror),
+	// gated to the live count (unused slots carry rj = -1 — they can never
+	// cover even if the gate slips); aTied = the films sharing the peak (the
+	// reset: a higher peer restarts the count, an equal extends it).
+	float aPeak = uBase;
+	float aTied = 1.0;
 	for (int i = 0; i < 10; i++) {
 		vec3 pr = uPeers[i];
 		float d = distance( vPixelWorld.xz, pr.xy );
 		float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );
-		kYield += covered;
+		float pb = uPeerBase[i];
+		if ( covered > 0.5 ) {
+			if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }
+			else if ( pb == aPeak ) { aTied += 1.0; }
+		}
 	}
-	float ratio = ( uBase <= 0.0 || kYield <= 1.0 ) ? 1.0 : ( 1.0 - pow( 1.0 - uBase, 1.0 / kYield ) ) / uBase;
+	float ratio = ( uBase <= 0.0 ) ? 1.0 : ( uBase < aPeak ) ? 0.0 : ( aTied <= 1.0 ) ? 1.0 : ( 1.0 - pow( 1.0 - aPeak, 1.0 / aTied ) ) / aPeak;
 	diffuseColor.a *= ratio;`)
         }
         mesh.visible = false
@@ -664,7 +717,7 @@ export function buildRipples(scene) {
             it.mesh.scale.set(RIPPLE_R0, 1, RIPPLE_R0)
             it.mesh.material.opacity = 0.45
             it.field = liveField()   // slice 205 — born over any living crossing: already composed, no first-frame pop
-            peerYield(it, it.field)   // slice 208 — born over a crossing: the uniforms answer the live field at age 0 (the shared band is born thin — no first-frame pop)
+            peerYield(it, it.field)   // slice 209 — born over a crossing: the uniforms answer the live field at age 0 (the shared band reads the younger film — no first-frame pop)
             curveRing(it, RIPPLE_R0, it.age)
         },
         step(dt) {
@@ -688,7 +741,7 @@ export function buildRipples(scene) {
             for (const it of field) {
                 const r = it.mesh.scale.x
                 it.field = field
-                peerYield(it, field)   // slice 208 — the band yields at the pixel (final radii, final field: the uniforms are never a frame behind)
+                peerYield(it, field)   // slice 209 — the band yields at the pixel over the covering set (final radii, final field: the uniforms are never a frame behind)
                 curveRing(it, r, it.age)
             }
         },
@@ -728,14 +781,16 @@ export function buildRipples(scene) {
             }
             return m
         },
-        // #3941 slice 206 → 208 — the thinnest yield ratio on the live field:
+        // #3941 slice 206 → 209 — the thinnest yield ratio on the live field:
         // the min ratio over the live rings, sampled by yieldSample at the
         // SAME lattice points 207's color attribute carried (the probe's
         // source — the law the fragment shader answers per pixel). The render
         // is per-pixel now; the probe signs the field for the browser leg: 1
         // while no ring yields (lone rings and non-crossing crowds alike),
-        // < 1 exactly where two films share a band. The DEV probe's proof the
-        // crossing keeps one alpha on the PAGE, not only in Node.
+        // < 1 exactly where two films share a band — under 209 the older film's
+        // covered points answer ratio 0 (written over), the younger's never
+        // thin. The DEV probe's proof the crossing keeps one alpha on the PAGE,
+        // not only in Node.
         crossAlpha() {
             let m = 1
             for (const it of pool) {
@@ -746,14 +801,15 @@ export function buildRipples(scene) {
             }
             return m
         },
-        // #3941 slice 208 — the share of the live field's lattice points that
+        // #3941 slice 209 — the share of the live field's lattice points that
         // yield (ratio < 0.999): 0 while nothing yields, strictly between 0
         // and 1 exactly where the thinning stays in the band — the MIXED
         // annulus, the far edge answering the ring's own fade while the shared
-        // band yields. The same numbers slice 207's attribute carried (same
-        // law, same sample points); the rendered pixels answer the law per
-        // pixel. The DEV alphaProbe hands it to a browser: the band-locality
-        // proof on the page, not only in Node.
+        // band yields (an older film's covered points answer ratio 0 — written
+        // over; a younger film's never thin). The same sample points slice 207's
+        // attribute carried (same law, same sample points); the rendered pixels
+        // answer the law per pixel. The DEV alphaProbe hands it to a browser:
+        // the band-locality proof on the page, not only in Node.
         thinShare() {
             let thin = 0
             let total = 0
