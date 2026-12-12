@@ -585,6 +585,78 @@ No game code changed: `sim.js` is byte-identical to the rung-15 ship; the
 suite holds 435/435. The deliverable is the probes (probe16 anatomy, probe17
 variant protocol) and this record — the next lever measures the same way.
 
+## Rung 17 — the drift-derivative convergence: wide AND widening gets a law (#6168)
+
+Rung 16 left one untested lever in its residue: an actuator that converges the
+19 wide-correct skips without moving the approach angle (V3's disease was
+intercept ≠ chord-ride). Rung 17 reads the DERIVATIVE instead of the position:
+the hull's own velocity projected on the gate's lateral axis. Wide AND
+WIDENING is the disease; wide-and-stable is the designed line; wide-and-
+converging is a hull already fixing itself.
+
+The law (`rivalPad`, after the ease block; grounded + un-armed — rung 8's air
+canon fences it, same fence timing as the ease; zero rng draws, the lockstep
+stream never moves here):
+
+- gate: `!airborne && trickArmed === 0 && dGate < DRIFT_R && sqCorrect > DRIFT_W`
+- `widen = speed · drSign · (sin h · lat.x + cos h · lat.z)` — the hull's own
+  velocity on the correct-side axis (drSign = +1 red / −1 yellow)
+- `widen > 0` ⇒ `steer −= drSign · min(DRIFT_B, DRIFT_K · widen)` — one-sided
+  ON PURPOSE: the bias releases the moment the widening stops, so the hull
+  converges back to its plain line instead of being slung to a new approach
+  angle (V3), and the designed wide line (rate ≈ 0) sleeps (V2).
+
+The shapes measured (probe17 protocol — Σ / P1 / head finT / field gap;
+baseline **70 / 24/24 / 79.5 / 11.4 s**):
+
+- **W=5 R=55:** Σ72 — the trigger sits inside the staging ride: TUNDRA's
+  staging point is 7.2 m lateral and the ride crosses 5 m while widening, so
+  the law fights the staging law.
+- **W=7.5:** Σ70 tie — fixes the g2/g4 skips (−3) but pays a MAKO g7 hairline
+  (+3) through N-body phase coupling: at 7.5 m storm drift touches the
+  designed line. Red-only ≡ color-agnostic byte-identical — the bias never
+  fires on yellow in the measured field.
+- **K=0.2 / B=0.25:** Σ71 — the softer bias converges too slowly to pay.
+- **R=20 (late fire):** Σ77 — close-range pushes breed g8 +8; the widening
+  read needs runway.
+- **W=9 R=55 K=0.35 B=0.4: Σ69 — P1 24/24, head finT 79.5 held, gap 11.2 —
+  BETTER than the baseline's 11.4.** The sweep confirms the peak: W=8 Σ71,
+  W=10 Σ70.
+- New anatomy: byGate {2:5, 3:28, 4:7, 5:6, 6:4, 7:12, 8:5, 9:2} (g4 9→7,
+  g7 11→12), byName {KAI:40, MAKO:15, TUNDRA:14} — TUNDRA 16→14, the worst
+  drifters fixed.
+
+Why W=9 wins: it fires only on extreme drift. The skip rows pass at 12+ m
+lateral — and the skip-tick snapshot hides the true passage width, because the
+progress rule (`progress > targetArc + SKIP_MARGIN`) skips hulls that
+converged downstream too late. W=9 sits above the designed line's storm-scale
+excursions and below TUNDRA's staging ride (7.2 m never reaches the trigger:
+structurally collision-free).
+
+The structural insight for the record: wide-skips and hairline wrong-side
+reads are OPPOSING failure classes balanced at Σ70. The designed wide line
+(2.3/3.6 m) is read-safety margin — converging one eats the other. Rung 16's
+five cuts all tried to converge wide lines wholesale and paid new misses
+somewhere else in the pack. W=9 walks the balance instead: it fixes the worst
+drifters and halves the coupling damage (g7 +1 vs W=7.5's +3).
+
+Honest residue — the next rung's targets, measured not assumed:
+
+- **KAI 40/69** stays the harness metric: the head runs the plain line by
+  design (autoPad) and a rival law must not try to fix it. finT 79.5 held —
+  the head is untouched, as the contract requires.
+- **Gate 3's 28** stand, 22 of them KAI's. The bulge lever rung 16 named
+  (heading×position read) still whipsaws at curvature; no measured lever
+  reaches it inside the current canon.
+- **Σ69 is the new baseline.** The next rung measures the same way: probe16
+  anatomy against 69, probe17 variant protocol, the head's finT must hold.
+
+The suite holds 446/446 — 11 new pins: the constants, a bit-exact fire with
+ceiling and proportional-region asserts, five silent twins (converging, inside
+DRIFT_W, beyond DRIFT_R, airborne, trick-armed) and the zero-rng proof. Six
+mutants own every term of the gate (driftoff / driftinv / driftside /
+driftrange / driftw / driftb) — all six caught.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
