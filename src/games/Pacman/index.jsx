@@ -531,6 +531,14 @@ const PacmanGame = () => {
             ctx.fill()
         }
 
+        // #6716 (art pass, gap 1): the ghost's own hue, darkened — the two-tone
+        // shade and outline below stay inside the sprite's palette family, so
+        // the silhouette lifts without importing a colour the cabinet never had.
+        const ghostShade = (hex, f) => {
+            const n = parseInt(hex.slice(1), 16)
+            return `rgb(${Math.round(((n >> 16) & 255) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`
+        }
+
         const drawGhost = (ctx, x, y, color, state, dir, powerTimer) => {
             ctx.save()
             ctx.translate(x + CELL_SIZE / 2, y + CELL_SIZE / 2)
@@ -563,15 +571,38 @@ const PacmanGame = () => {
             // flap keyed off WORLD ticks, so a paused frame freezes mid-step like
             // every other world animation and replays stay deterministic. The
             // dead state above and the scared face below are untouched.
-            const hemY = Math.floor(tickN / 12) % 2 ? [6, 5, 6, 5, 6] : [5, 6, 5, 6, 5]
-            ctx.beginPath()
-            ctx.arc(0, -2, 6, Math.PI, 0)
-            ctx.lineTo(6, 6)
-            let hemX = 4
-            for (const hy of hemY) { ctx.lineTo(hemX, hy); hemX -= 2 }
-            ctx.lineTo(-6, 6)
-            ctx.lineTo(-6, -2)
+            // #6716 (art pass, gap 1): the teeth deepen to 2 px — the 1 px flap
+            // was sub-pixel at play scale and the skirt never read.
+            const hemY = Math.floor(tickN / 12) % 2 ? [6, 4, 6, 4, 6] : [4, 6, 4, 6, 4]
+            const bodyPath = () => {
+                ctx.beginPath()
+                ctx.arc(0, -2, 6, Math.PI, 0)
+                ctx.lineTo(6, 6)
+                let hemX = 4
+                for (const hy of hemY) { ctx.lineTo(hemX, hy); hemX -= 2 }
+                ctx.lineTo(-6, 6)
+                ctx.lineTo(-6, -2)
+                ctx.closePath()
+            }
+            bodyPath()
             ctx.fill()
+            if (state !== 'scared') {
+                // #6716 (art pass, gap 1): the silhouette holds at play scale — a
+                // two-tone lower band in the hue's own dark shade, clipped to the
+                // body, under a 1 px outline in the same shade. Flat fill and the
+                // palette family untouched; the scared face and dead eyes keep
+                // their own language. Draw-side only; the sim never sees it.
+                ctx.save()
+                bodyPath()
+                ctx.clip()
+                ctx.fillStyle = ghostShade(color, 0.62)
+                ctx.fillRect(-6, 1, 12, 6)
+                ctx.restore()
+                bodyPath()
+                ctx.strokeStyle = ghostShade(color, 0.45)
+                ctx.lineWidth = 1
+                ctx.stroke()
+            }
 
             if (state === 'scared') {
                 ctx.fillStyle = skin === 'white' ? 'black' : 'white'
