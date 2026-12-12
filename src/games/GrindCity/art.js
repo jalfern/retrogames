@@ -729,7 +729,11 @@ export function buildRipples(scene) {
         }
         return live
     }
-    return {
+    // #3941 slice 214 — the API object is NAMED (not an anonymous literal) so
+    // framebufferAB, attached below the literal, can ride api.reset()/
+    // api.spawn() — the kill and the throw stay ONE source, and the
+    // controlled triple's clean slate is the game's own reset, gear for gear.
+    const api = {
         spawn(x, y, z) {
             const it = pool[head]
             head = (head + 1) % pool.length
@@ -854,6 +858,207 @@ export function buildRipples(scene) {
             }
         },
     }
+    // #3941 slice 214 — THE FRAMEBUFFER ANSWERS: the DEV probe that reads the
+    // rendered alpha of the ring's OWN framebuffer against the CPU mirror of
+    // the yield law — the first probe in the chain whose witness is the page's
+    // pixels, not the lattice. Per live ring it renders the ring ALONE (the
+    // whole scene hidden, NoBlending, cleared to α 0, a top-down ortho camera
+    // over the field's bbox) TWICE: A on the live wire, then the LEVER —
+    // peerYield(it, []) drops the ring's wire to the REST state (count 0,
+    // every slot rj = −1, peer bases 0) and renders B. The rest state is the
+    // disarm, NOT a bare count-zero: the shader's gate step(float(i),
+    // uPeerCount) answers 1 at i = 0 even with count 0, so a count-zero would
+    // leak slot 0's live band into B — the rest state's rj = −1 kills the
+    // point test itself (step(d, −1) = 0 for every d ≥ 0). B's alpha IS the
+    // ring's opacity (ratio 1 — the lever's proof): the walk takes every
+    // pixel with αB > 1e-6 as the ring's own footprint, unprojects its
+    // center (vertical ray — xz exact at any depth), margin-gates 1e-4 m at
+    // every PEER band edge (|d−rj|, |d−0.82·rj| — the float32 varying vs the
+    // float64 mirror flip there and nowhere else; the ring's OWN edges need
+    // no gate: self sits in the covering set unconditionally), and compares
+    // αA against the mirror's law — coveringPeak + yieldRatio over the
+    // SNAPSHOT of the field (the live field's reused array, copied: the
+    // probe's own renders must not churn it). Mismatch gate |Δ| > 1e-3,
+    // bBad = |αB − opacity| > 1e-4, branches tallied writeover/lone/identity,
+    // the worst witness rounded to 6 dp. EVERY byte of state is restored in
+    // finally — visibility, blending, the wire (re-yield from the snapshot),
+    // background, clear color, autoClear, the render target — and the
+    // controlled triple (opts.triple: A(cx,cz) + B(cx+1.2·rA, cz) SAME age —
+    // the tie's precondition, bit-identical fade — + C(cx−1.5·rA, cz) younger,
+    // at tA = 0.35 / tC = 0.208) is killed by api.reset() in the finally: the
+    // kill and the throw are ONE source. FloatType RT (EXT_color_buffer_float
+    // guarded — the page leg skips without it), no MSAA (edge pixels would
+    // average α). The probe touches NO law line: the shader, the wire and the
+    // lattice stay byte-identical — 209–213's legs are the regression net.
+    api.framebufferAB = (renderer, opts = {}) => {
+        const triple = opts.triple === true
+        const mode = triple ? 'triple' : 'live'
+        if (!renderer.extensions || !renderer.extensions.has('EXT_color_buffer_float')) {
+            return { unsupported: true, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
+        }
+        const cx = opts.cx ?? 0
+        const cz = opts.cz ?? 0
+        let field = null
+        const levered = []
+        let visSaved = []
+        let blendSaved = []
+        let bgSaved
+        let ccSaved = 0
+        let caSaved = 0
+        let autoSaved = true
+        let stateSaved = false
+        let rt = null
+        try {
+            // The controlled triple — AGED THROUGH THE LAW'S OWN step(), not a
+            // manual pose: the rings reach tA / tC by the SAME advance the game
+            // runs every tick, so scale, fade, crest-ride, wire and film are the
+            // law's byte for byte and the probe never writes the motion law a
+            // second time (a second scale-writer is the disease 202/204/205/209
+            // pin against). A and B spawn together and step together — the tie's
+            // bit-identical fade. C is born tA−tC later, so the two steps leave
+            // A,B at tA and C at tC (tC < tA — the write-over's younger peak,
+            // which OWNS the A∩C band). Identified by exact x (spawn writes
+            // it.x bit-exact).
+            let tri = null
+            if (triple) {
+                api.reset()
+                const tA = 0.35
+                const tC = 0.208
+                const rA = rippleRadius(tA)
+                api.spawn(cx, 0.02, cz)
+                api.spawn(cx + 1.2 * rA, 0.02, cz)
+                api.step(tA - tC)                     // A, B -> tA − tC
+                api.spawn(cx - 1.5 * rA, 0.02, cz)    // C born now (age 0)
+                api.step(tC)                          // A, B -> tA; C -> tC
+                const found = liveField()
+                const A = found.find((r) => Math.abs(r.x - cx) < 1e-9)
+                const B = found.find((r) => Math.abs(r.x - (cx + 1.2 * rA)) < 1e-9)
+                const C = found.find((r) => Math.abs(r.x - (cx - 1.5 * rA)) < 1e-9)
+                tri = [A, B, C]
+            }
+            // The field SNAPSHOT — the reused live array copied once: every
+            // mirror read, margin gate and wire restore answers THIS (the
+            // probe's own renders must never churn the array under it).
+            field = liveField().slice()
+            const probeRings = triple ? tri : field
+            if (!probeRings.length) {
+                return { unsupported: false, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
+            }
+            // The frustum: the probed rings' bbox ± radii, 0.25 m of pad per
+            // side; the buffer is square at ≥ 110 px/m on its densest axis.
+            let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+            for (const it of probeRings) {
+                const r = it.mesh.scale.x
+                if (it.x - r < minX) minX = it.x - r
+                if (it.x + r > maxX) maxX = it.x + r
+                if (it.z - r < minZ) minZ = it.z - r
+                if (it.z + r > maxZ) maxZ = it.z + r
+            }
+            const spanX = maxX - minX + 0.5
+            const spanZ = maxZ - minZ + 0.5
+            const cxw = (minX + maxX) / 2
+            const czw = (minZ + maxZ) / 2
+            const side = Math.min(1024, Math.max(128, Math.ceil(Math.max(spanX, spanZ) * 110)))
+            rt = new THREE.WebGLRenderTarget(side, side, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true })
+            // The camera: top-down ortho at y = 50, screen-up = world −z,
+            // looking straight at the field's center — the view ray is
+            // vertical, so a pixel's unprojected xz is exact at ANY depth.
+            const cam = new THREE.OrthographicCamera(-spanX / 2, spanX / 2, spanZ / 2, -spanZ / 2, 0.1, 100)
+            cam.position.set(cxw, 50, czw)
+            cam.up.set(0, 0, -1)
+            cam.lookAt(cxw, 0, czw)
+            cam.updateProjectionMatrix()
+            cam.updateMatrixWorld(true)
+            // The state the probe owns while it runs — every line saved.
+            for (const c of scene.children) {
+                if (c.visible) { visSaved.push(c); c.visible = false }
+            }
+            blendSaved = pool.map((p) => p.mesh.material.blending)
+            for (const p of pool) p.mesh.material.blending = THREE.NoBlending
+            bgSaved = scene.background
+            scene.background = null
+            ccSaved = renderer.getClearColor(new THREE.Color()).getHex()
+            caSaved = renderer.getClearAlpha()
+            renderer.setClearColor(0x000000, 0)
+            autoSaved = renderer.autoClear
+            renderer.autoClear = true
+            stateSaved = true
+            renderer.setRenderTarget(rt)
+            const bufA = new Float32Array(side * side * 4)
+            const bufB = new Float32Array(side * side * 4)
+            const pv = new THREE.Vector3()
+            let sampled = 0, mismatches = 0, bBad = 0, gated = 0, maxDelta = 0
+            let worst = null
+            const branches = { writeover: 0, lone: 0, identity: 0 }
+            const perRing = []
+            for (const it of probeRings) {
+                it.mesh.visible = true   // the ONLY visible object in the scene
+                renderer.render(scene, cam)
+                renderer.readRenderTargetPixels(rt, 0, 0, side, side, bufA)
+                peerYield(it, [])   // THE LEVER — the wire to the REST state (count 0, slots rj = −1, bases 0): B answers the ring ALONE
+                levered.push(it)
+                renderer.render(scene, cam)
+                renderer.readRenderTargetPixels(rt, 0, 0, side, side, bufB)
+                it.mesh.visible = false
+                const op = it.mesh.material.opacity
+                const base = fadeBase(it)
+                const peers = field.filter((j) => j !== it)
+                let rSampled = 0, rMis = 0, rBad = 0, rGated = 0
+                const rBranches = { writeover: 0, lone: 0, identity: 0 }
+                for (let py = 0; py < side; py++) {
+                    const ndcY = ((py + 0.5) / side) * 2 - 1
+                    for (let px = 0; px < side; px++) {
+                        const i4 = (py * side + px) * 4
+                        const aB = bufB[i4 + 3]
+                        if (aB <= 1e-6) continue   // off the ring's own footprint
+                        if (Math.abs(aB - op) > 1e-4) { bBad++; rBad++; continue }   // the lever failed: B is not the ring alone
+                        pv.set(((px + 0.5) / side) * 2 - 1, ndcY, -1).unproject(cam)
+                        const wx = pv.x
+                        const wz = pv.z
+                        let skip = false
+                        for (const j of peers) {
+                            const rj = j.mesh.scale.x
+                            const d = Math.hypot(wx - j.x, wz - j.z)
+                            if (Math.abs(d - rj) < 1e-4 || Math.abs(d - RIPPLE_INNER * rj) < 1e-4) { skip = true; break }
+                        }
+                        if (skip) { gated++; rGated++; continue }   // a peer band edge: float32 varying vs float64 mirror
+                        const { peak, tied } = coveringPeak(it, field, wx, wz)
+                        const ratio = yieldRatio(base, peak, tied)
+                        const delta = Math.abs(bufA[i4 + 3] - op * ratio)
+                        if (delta > maxDelta) {
+                            maxDelta = delta
+                            worst = { ring: probeRings.indexOf(it), px, py, wx: +wx.toFixed(6), wz: +wz.toFixed(6), aA: +bufA[i4 + 3].toFixed(6), aB: +aB.toFixed(6), op: +op.toFixed(6), peak: +peak.toFixed(6), tied, ratio: +ratio.toFixed(6), delta: +delta.toFixed(6) }
+                        }
+                        if (delta > 1e-3) { mismatches++; rMis++ }
+                        if (base < peak) { branches.writeover++; rBranches.writeover++ }
+                        else if (tied === 1) { branches.lone++; rBranches.lone++ }
+                        else { branches.identity++; rBranches.identity++ }
+                        sampled++; rSampled++
+                    }
+                }
+                perRing.push({ x: +it.x.toFixed(6), z: +it.z.toFixed(6), age: +it.age.toFixed(6), sampled: rSampled, mismatches: rMis, bBad: rBad, gated: rGated, branches: rBranches })
+            }
+            return { unsupported: false, mode, rings: probeRings.length, sampled, mismatches, bBad, gated, maxDelta: +maxDelta.toFixed(6), branches, side, worst, perRing }
+        } finally {
+            // EVERY byte back: the levered wires re-yield from the snapshot
+            // (bit-identical — the same field, the same law), the scene's
+            // visibility, the materials' blending, the background, the clear
+            // color and alpha, autoClear, the render target — and the
+            // controlled triple dies by the game's OWN reset, after restore.
+            for (const it of levered) peerYield(it, field)
+            for (const c of visSaved) c.visible = true
+            for (let i = 0; i < pool.length; i++) pool[i].mesh.material.blending = blendSaved[i]
+            if (stateSaved) {
+                scene.background = bgSaved
+                renderer.setClearColor(ccSaved, caSaved)
+                renderer.autoClear = autoSaved
+            }
+            renderer.setRenderTarget(null)
+            if (rt) rt.dispose()
+            if (triple) api.reset()
+        }
+    }
+    return api
 }
 
 // #3941 slice 202 — THE WATER REMEMBERS THE PASS, the art half: displace each

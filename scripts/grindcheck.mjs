@@ -147,7 +147,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22578,7 +22578,15 @@ const WORDS62 = {
     // wx/wz pair and `const r = it.mesh.scale.x` now appear exactly 2× (the
     // crosswrong mutant still replaces curveRing's occurrence — the first —
     // and the count drops 2→1, still caught).
-    ok('#3941 slice 205 the film reads the field — every vertex adds rippleSwellY at its OWN world position under the ring\'s scale (guard field.length > 1: a lone ring skips the term — ownonly never composes), the own-crest term cancels inside the sum, the live field has ONE source (liveField — rings() and the two-pass step\'s curving pass both read it, r = the scale so slice 202\'s law stands and the film is never a frame behind; the wx/wz pair and the scale read appear exactly 2× — slice 207\'s yield reads the SAME world position), spawn takes the field (born over any living crossing, already composed — spawnflat births a flat ring), and cross()/filmProbe sign the tallest crossing lift for the browser leg',
+    // #3941 slice 214 amended the scale-read count one more time: the
+    // framebuffer AB probe's CPU mirror reads `const r = it.mesh.scale.x` a
+    // third time — the mirror answers the yield law at the pixel's OWN world
+    // position and must match the law's exact idiom byte-for-byte (slice 202
+    // froze the scale AS the crest radius; a rewritten binding would let the
+    // probe and the law drift apart silently), so the count is now 3× (the
+    // crosswrong mutant still replaces curveRing's occurrence — the first —
+    // and the count drops 3→2, still caught).
+    ok('#3941 slice 205 the film reads the field — every vertex adds rippleSwellY at its OWN world position under the ring\'s scale (guard field.length > 1: a lone ring skips the term — ownonly never composes), the own-crest term cancels inside the sum, the live field has ONE source (liveField — rings() and the two-pass step\'s curving pass both read it, r = the scale so slice 202\'s law stands and the film is never a frame behind; the wx/wz pair appears exactly 2× (slice 207\'s yield reads the SAME world position) and the scale read exactly 3× (slice 214\'s framebuffer mirror reads it a third time), spawn takes the field (born over any living crossing, already composed — spawnflat births a flat ring), and cross()/filmProbe sign the tallest crossing lift for the browser leg',
         n205(artMut205, guard205) === 1
         && n205(artMut205, wx205) === 2
         && n205(artMut205, wz205) === 2
@@ -22587,7 +22595,7 @@ const WORDS62 = {
         && n205(artMut205, 'function liveField() {') === 1
         && n205(artMut205, 'rings() { return liveField() },') === 1
         && n205(artMut205, 'const field = liveField()') === 1
-        && n205(artMut205, 'const r = it.mesh.scale.x') === 2
+        && n205(artMut205, 'const r = it.mesh.scale.x') === 3
         && n205(artMut205, 'it.field = field') === 1
         && n205(artMut205, spawnField205) === 1
         && n205(artMut205, 'cross() {') === 1
@@ -22798,13 +22806,21 @@ const WORDS62 = {
     // and 208's root (the covering count k — coveringK, kYield) is GONE
     // (superseded — 0 occurrences each), the way 207 sent the ring-level
     // bandCross/alphaYield and 208 sent the vertex color attribute out.
+    // #3941 slice 214 amended four counts: the framebuffer AB probe's CPU
+    // mirror is a THIRD reader of the per-pixel point test (rj, d) and a
+    // second caller of the covering-set law (coveringPeak, yieldRatio) —
+    // the mirror answers the same question the shader asks at the pixel's
+    // OWN world position, and it must match the law's exact idioms
+    // byte-for-byte so probe and law can never drift apart silently. Each
+    // idiom now appears exactly 2×: bandCovers/yieldSample's occurrence
+    // first, the probe's second.
     ok('#3941 slice 209 the crossing reads the younger film — the fragment shader carries the point test (0.82·rj ≤ d ≤ rj at the pixel\'s OWN world position, gated to the live peer count, unused slots rj = −1 can never cover), the peak/tied accumulation over the covering set with its RESET (a higher peer restarts the tie count, an equal extends it) and the law\'s mirror in yieldRatio\'s guard order (base < peak → 0 write-over BEFORE the tied branches; sole peak → 1; tied → 208\'s identity over the peak), the varying rides the curved film (modelMatrix · position — curveRing writes it every tick), the feed is per-ring uniforms (uPeers minus self, uPeerBase — the peers\' fade bases the peak reads, uPeerCount, uBase; fadeBase stays ONE source — slice 202\'s advance fade line byte-identical, the expression appears exactly 2×), customProgramCacheKey guards the variant, spawn AND the step\'s curving pass both fill it, the probes sample the same law at the same lattice points 207\'s attribute carried, and coveringK + kYield + 207\'s vertex carrier left the file (superseded — the root is the TIED count, not the covering count)',
         n209(artMut209, 'function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }') === 1
         && n209(artMut209, fadeExpr209) === 2
         && n209(artMut209, fadeLine209) === 1
         && n209(artMut209, 'function bandCovers(j, wx, wz) {') === 1
-        && n209(artMut209, 'const rj = j.mesh.scale.x') === 1
-        && n209(artMut209, 'const d = Math.hypot(wx - j.x, wz - j.z)') === 1
+        && n209(artMut209, 'const rj = j.mesh.scale.x') === 2
+        && n209(artMut209, 'const d = Math.hypot(wx - j.x, wz - j.z)') === 2
         && n209(artMut209, bandline209) === 1
         && n209(artMut209, 'function yieldRatio(base, peak, tied) {') === 1
         && n209(artMut209, rline209) === 1
@@ -22819,8 +22835,8 @@ const WORDS62 = {
         && n209(artMut209, 'u.uPeerCount.value = n') === 1
         && n209(artMut209, 'u.uBase.value = fadeBase(it)') === 1
         && n209(artMut209, 'function yieldSample(it, field) {') === 1
-        && n209(artMut209, 'const { peak, tied } = coveringPeak(it, field, wx, wz)') === 1
-        && n209(artMut209, 'const ratio = yieldRatio(base, peak, tied)') === 1
+        && n209(artMut209, 'const { peak, tied } = coveringPeak(it, field, wx, wz)') === 2
+        && n209(artMut209, 'const ratio = yieldRatio(base, peak, tied)') === 2
         && n209(artMut209, 'if (ratio < 0.999) thinCount++') === 1
         && n209(artMut209, 'uPeers: { value: Array.from({ length: RIPPLE_POOL }, () => new THREE.Vector3(0, 0, -1)) }') === 1
         && n209(artMut209, 'uPeerBase: { value: new Float32Array(RIPPLE_POOL) }') === 1
@@ -22871,6 +22887,11 @@ const WORDS62 = {
     // too (the yield writes uniforms and the shader's alpha only), and neither
     // the law module nor the sim heard a byte (the yield lives inside art's
     // own footprint — the 209 vocabulary never reaches puddles.js).
+    // #3941 slice 214 amended the scale-read count 2→3: the framebuffer AB
+    // probe's CPU mirror reads `const r = it.mesh.scale.x` a third time —
+    // the mirror must match the law's exact idiom (the scale IS rippleRadius,
+    // slice 202's frozen law), a rewritten binding would let probe and law
+    // drift apart silently.
     ok('#3941 slice 209 the untouched laws — slice 202\'s advance fade and motion literals (the origin rides the crest, the scale IS rippleRadius), slice 204\'s profile line, slice 205\'s two-pass field and wx/wz world positions stand byte-identical (the wx/wz pair appears exactly 2× — curveRing and the lattice sampler read the SAME world position), and this slice spent ZERO bytes on puddles.js (no bandCovers / peerYield / yieldRatio / coveringPeak / crossAlpha / thinShare vocabulary reaches the law) and zero on sim.js (RUN_V stays 12 — presentation by construction)',
         n209(artMut209, 'pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)') === 1
         && n209(artMut209, 'const outer = rippleCrest(r, age)') === 1
@@ -22884,7 +22905,7 @@ const WORDS62 = {
         && n209(artMut209, 'pos.setY(i, pos.getY(i) + rippleSwellY(field, wx, wz) - rippleCrest(it.unitR[i] * r, age))') === 1
         && n209(artMut209, 'it.field = field') === 1
         && n209(artMut209, 'const field = liveField()') === 1
-        && n209(artMut209, 'const r = it.mesh.scale.x') === 2
+        && n209(artMut209, 'const r = it.mesh.scale.x') === 3
         && n209(idxRaw209, 'filmProbe: () => ({ rings: ripples.rings().length, cross: Math.round(ripples.cross() * 1000) / 1000 }),') === 1
         && !/unitR|curveRing|liveField|filmProbe|bandCovers|peerYield|yieldRatio|yieldSample|fadeBase|crossAlpha|thinShare/.test(pudRaw209)
         && !/ripple|RIPPLE/.test(simRaw209))
@@ -23937,6 +23958,247 @@ const WORDS62 = {
         && last213.uniforms.uPeerCount.value === AA213.RIPPLE_POOL - 1
         && last213.uniforms.uPeers.value.length === AA213.RIPPLE_POOL
         && last213.uniforms.uPeerBase.value.length === AA213.RIPPLE_POOL)
+}
+
+// ── #3941 slice 214 — THE FRAMEBUFFER ANSWERS: the DEV probe reads the ring's
+// OWN rendered alpha against the CPU mirror of the yield law ──
+  // Legs 209–213 proved the crossing law at the LATTICE — the wire, the walk,
+  // the vertices. Every witness so far was a CPU sample of the law; none of
+  // them was the page's PIXELS. This slice attaches the chain's first pixel
+  // witness: api.framebufferAB renders each live ring ALONE (the whole scene
+  // hidden, NoBlending, cleared to α 0, a top-down ortho over the field's
+  // bbox) into a FloatType target TWICE — A on the live wire, then the LEVER
+  // (peerYield(it, []) — the wire to the REST state: count 0, every slot
+  // rj = −1, peer bases 0) and B. The rest state is the disarm, NOT a bare
+  // count-zero: the shader's gate step(float(i), uPeerCount) answers 1 at
+  // i = 0 even with count 0, so a count-zero would leak slot 0's live band
+  // into B — the rest state's rj = −1 kills the point test itself. B's alpha
+  // IS the ring's opacity (the lever's proof, bBad), and every pixel with
+  // αB > 1e-6 is the ring's own footprint: unprojected (vertical ray — xz
+  // exact at any depth), margin-gated 1e-4 m at the PEER band edges only,
+  // and compared against the mirror (coveringPeak + yieldRatio over a
+  // SNAPSHOT of the field — the live array is reused, the probe's own renders
+  // must not churn it). The controlled triple (opts.triple: A(cx,cz) +
+  // B(cx+1.2·rA, cz) SAME age — the tie's precondition, bit-identical fade —
+  // + C(cx−1.5·rA, cz) younger) is spawned, aged and wired through the game's
+  // OWN sources and killed by api.reset() in the finally — the kill and the
+  // throw are ONE source. The probe touches NO law line: the shader, the wire
+  // and the lattice stay byte-identical — 209–213's legs are the regression
+  // net, and they run the REAL module on every check.
+  //
+  // The runtime legs run the probe on a FAKE renderer — the probe's whole
+  // surface in Node (the extension gate, the clear/autoClear save-restore
+  // targets, the FloatType target's own buffer, and a render() that answers
+  // the ring's law from the ring's UNIFORMS alone, never it.field — the wire
+  // is the render's only input, the same contract the GPU has). The fake's
+  // law is re-implemented at float32 fidelity where the GPU is (aPeak seeded
+  // fround(uBase) — same-age ties hold), with its OWN 0.82 (an independent
+  // witness of the band's inner ratio, never imported from the module), and
+  // its pixel→world is the per-axis unproject (the probe's frustum is a
+  // symmetric top-down ortho on an axis-aligned basis — world x rides ndcX
+  // alone, world z rides ndcY alone).
+  //
+  //  1. The source net: the probe exists EXACTLY once, the lever is the
+  //     REST-state disarm EXACTLY once (the comment's own mention of
+  //     peerYield(it, []) in the slice header does not count — the pin reads
+  //     the code line with its marker), and the page wires it EXACTLY once.
+  //  2. Leg 1 — the SOUND fake on the controlled triple: every footprint
+  //     pixel answers the mirror (mismatches 0 — the fake and the mirror are
+  //     independent implementations of the SAME law over the SAME field),
+  //     render B is the ring alone (bBad 0 — the lever's proof), the sample
+  //     count is real (> 50), and ALL THREE law branches fire somewhere in
+  //     the triple (write-over on A where C's younger band covers, lone on
+  //     the far arcs, the identity at A∩B — same age, tied 2).
+  //  3. Leg 2 — the BLIND fake (ratio ≡ 1 — the law's yield switched off) on
+  //     a fresh triple: the mismatch detector FIRES (mismatches > 0). The
+  //     probe's verdict is not vacuous — a render that ignores the crossing
+  //     is caught at the pixels.
+  //  4. Leg 3 — the NO-TRACE leg on the live field: two rings, stepped 26
+  //     frames, a background and a clear color of the test's OWN, blending
+  //     swapped to Additive, autoClear off — after the probe, EVERY byte is
+  //     back (background, clear color + alpha, autoClear, visibility, the
+  //     wire re-yielded from the snapshot, the blending), the field still
+  //     holds its 2 rings, and the sound verdict still stands (mismatches 0,
+  //     sampled > 0). The probe leaves nothing behind but answers.
+  //
+  // Mutant: fbblind — the lever stops disarming (peerYield(it, []) →
+  // peerYield(it, it.field): render B stays LIVE, so the probe's bBad would
+  // fire in the real disease). Pin-only capture: the rewrite lands on the
+  // block's in-memory source copy; the runtime legs import the REAL module
+  // from disk and stay green (the tiedstale/strayinner precedent) — the
+  // lever pin's count drops to 0 and the block dies in its own net.
+{
+    const artRaw214 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const idxRaw214 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const sigline214 = 'api.framebufferAB = (renderer, opts = {}) => {'
+    const leverline214 = 'peerYield(it, [])   // THE LEVER'
+    const wiring214 = 'fbProbe: (opts) => ripples.framebufferAB(renderer, opts),'
+    const artMut214 = MUT === 'fbblind'
+        ? artRaw214.replace(leverline214, 'peerYield(it, it.field)   // THE LEVER')
+        : artRaw214
+    const n214 = (s, sub) => s.split(sub).length - 1
+
+    ok('#3941 slice 214 the source net — the FRAMEBUFFER probe exists EXACTLY once (`api.framebufferAB = (renderer, opts = {}) => {` — the probe\'s home), the lever is the REST-state disarm EXACTLY once (`peerYield(it, [])   // THE LEVER` — the code line with its marker: the slice header\'s prose mention of peerYield(it, []) does not count, and a bare count-zero lever would leak slot 0\'s live band into render B because the shader\'s gate step(float(i), uPeerCount) answers 1 at i = 0 even with count 0 — the rest state\'s rj = −1 kills the point test itself), and the page wires it EXACTLY once (`fbProbe: (opts) => ripples.framebufferAB(renderer, opts),` in __grindTest). The probe touches NO law line — the shader, the wire and the lattice stay byte-identical, and 209–213\'s runtime legs (which run the REAL module on every check) are the regression net',
+        n214(artMut214, sigline214) === 1
+        && n214(artMut214, leverline214) === 1
+        && n214(idxRaw214, wiring214) === 1)
+
+    // The runtime legs — the REAL module on a FAKE renderer: the probe's
+    // answer against the mirror it carries, the detector's teeth, and the
+    // no-trace contract.
+    const THREE214 = await import('three')
+    const AA214 = await import('../src/games/GrindCity/art.js')
+    // The fake's OWN witness of the band's inner ratio — the check never
+    // imports the module's constant into the fake (the 212 precedent).
+    const FAKE_INNER214 = 0.82
+
+    // The fake's render law for one ring: the annulus at the fake's OWN 0.82,
+    // then the law over the ring's UNIFORMS (uPeers slots are vec3(x, z, rj) —
+    // pr.x = peer x, pr.y = peer z, pr.z = peer radius; the shader reads
+    // pr.xy / pr.z), never it.field. aPeak is seeded fround(uBase) — the GPU's
+    // float32 fidelity: same-age ties hold (identical float64 → identical
+    // float32), and the gate is the shader's own step(float(i), uPeerCount) =
+    // (uPeerCount >= i). Pixel → world: the per-axis unproject (wxs[px] from
+    // (ndc, 0, −1), wzs[py] from (0, ndc, −1)) — exact because the probe's
+    // frustum is a symmetric top-down ortho on an axis-aligned basis (a
+    // vertical ray: xz is exact at ANY depth, and world x rides ndcX alone,
+    // world z rides ndcY alone).
+    const drawRing214 = (fake, it, buf, side, cam) => {
+        const wxs = []
+        const wzs = []
+        const pv = new THREE214.Vector3()
+        for (let k = 0; k < side; k++) {
+            pv.set(((k + 0.5) / side) * 2 - 1, 0, -1).unproject(cam)
+            wxs.push(pv.x)
+            pv.set(0, ((k + 0.5) / side) * 2 - 1, -1).unproject(cam)
+            wzs.push(pv.z)
+        }
+        const r = it.mesh.scale.x
+        const op = it.mesh.material.opacity
+        const u = it.uniforms
+        const base32 = Math.fround(u.uBase.value)
+        const peers = u.uPeers.value
+        const pbs = u.uPeerBase.value
+        const count = u.uPeerCount.value
+        for (let py = 0; py < side; py++) {
+            const wz = wzs[py]
+            const row = py * side
+            for (let px = 0; px < side; px++) {
+                const wx = wxs[px]
+                const d0 = Math.hypot(wx - it.x, wz - it.z)
+                if (d0 < FAKE_INNER214 * r || d0 > r) continue   // off the ring's own annulus
+                let alpha = op
+                if (!fake.blind) {
+                    let aPeak = base32
+                    let aTied = 1
+                    for (let i = 0; i < peers.length; i++) {
+                        const pr = peers[i]
+                        const d = Math.hypot(wx - pr.x, wz - pr.y)
+                        if (d >= FAKE_INNER214 * pr.z && d <= pr.z && count >= i) {
+                            const pb = pbs[i]
+                            if (pb > aPeak) { aPeak = pb; aTied = 1 }
+                            else if (pb === aPeak) aTied += 1
+                        }
+                    }
+                    const ratio = base32 <= 0 ? 1 : base32 < aPeak ? 0 : aTied <= 1 ? 1 : (1 - Math.pow(1 - aPeak, 1 / aTied)) / aPeak
+                    alpha = op * ratio
+                }
+                buf[(row + px) * 4 + 3] = alpha
+            }
+        }
+    }
+
+    // The fake renderer — the probe's whole surface: the extension gate, the
+    // clear color / alpha the probe saves and restores, autoClear, the render
+    // target (its own Float32 buffer, row 0 = bottom — the same convention
+    // the probe's walk reads), and render() answering the VISIBLE mesh's law
+    // (the probe's isolation guarantees exactly one: the probed ring).
+    const makeFake214 = (rip, blind) => {
+        const fake = {
+            blind,
+            autoClear: true,
+            _cc: 0x000000,
+            _ca: 0,
+            _rt: null,
+            extensions: { has: (n) => n === 'EXT_color_buffer_float' },
+            setClearColor(hex, alpha) { fake._cc = hex; fake._ca = alpha },
+            getClearColor(target) { return target.setHex(fake._cc) },
+            getClearAlpha() { return fake._ca },
+            setRenderTarget(rt) {
+                fake._rt = rt
+                if (rt && !rt._buf) rt._buf = new Float32Array(rt.width * rt.height * 4)
+            },
+            readRenderTargetPixels(rt, _x, _y, w, h, buf) { buf.set(rt._buf.subarray(0, w * h * 4)) },
+            render(scene, cam) {
+                if (!fake._rt) return
+                const buf = fake._rt._buf
+                const cr = ((fake._cc >> 16) & 255) / 255
+                const cg = ((fake._cc >> 8) & 255) / 255
+                const cb = (fake._cc & 255) / 255
+                for (let i = 0; i < buf.length; i += 4) { buf[i] = cr; buf[i + 1] = cg; buf[i + 2] = cb; buf[i + 3] = fake._ca }
+                const rings = rip.rings()
+                for (const c of scene.children) {
+                    if (!c.visible) continue
+                    const it = rings.find((rr) => rr.mesh === c)
+                    if (it) drawRing214(fake, it, buf, fake._rt.width, cam)
+                }
+            },
+        }
+        return fake
+    }
+
+    // Leg 1 — the SOUND fake on the controlled triple: the mirror and the
+    // fake are independent implementations of the SAME law over the SAME
+    // field (mismatches 0); render B is the ring alone (bBad 0 — the lever's
+    // proof); all three law branches fire somewhere in the triple.
+    const scene214a = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG214a = AA214.buildRipples(scene214a)
+    const fakeA214 = makeFake214(ripG214a, false)
+    const resA214 = ripG214a.framebufferAB(fakeA214, { triple: true })
+    ok('#3941 slice 214 leg 1, the SOUND fake on the controlled triple — A(cx,cz) + B(cx+1.2·rA, cz) SAME age (the tie\'s precondition — bit-identical fade) + C(cx−1.5·rA, cz) younger (tC = 0.208 < tA = 0.35), spawned, aged and wired through the game\'s OWN sources: at EVERY footprint pixel of EVERY ring (αB > 1e-6 — the ring\'s OWN annulus in the lever\'s render), the rendered αA answers the mirror\'s law over the field SNAPSHOT (coveringPeak + yieldRatio — mismatches 0: the fake and the mirror are independent implementations of the SAME law over the SAME field, float32-vs-float64 absorbed by the 1e-3 gate), render B is the ring ALONE (bBad 0 — the lever\'s proof: the REST state\'s rj = −1 kills the point test, αB IS the opacity), the sample count is real (> 50), and ALL THREE law branches fire somewhere in the triple — write-over on A where C\'s younger band covers (base < peak), lone on the far arcs (tied 1), the IDENTITY at A∩B (same age — tied 2, 208\'s 1−(1−b)^(1/2) share); the triple is killed by api.reset() in the finally (the kill and the throw are ONE source)',
+        resA214.unsupported === false
+        && resA214.mode === 'triple' && resA214.rings === 3
+        && resA214.mismatches === 0 && resA214.bBad === 0
+        && resA214.sampled > 50
+        && resA214.branches.writeover > 0 && resA214.branches.lone > 0 && resA214.branches.identity > 0)
+
+    // Leg 2 — the BLIND fake (ratio ≡ 1 — the law's yield switched off) on a
+    // fresh triple: the mismatch detector FIRES. The probe's verdict has
+    // teeth — a render that ignores the crossing is caught at the pixels.
+    const scene214b = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG214b = AA214.buildRipples(scene214b)
+    const fakeB214 = makeFake214(ripG214b, true)
+    const resB214 = ripG214b.framebufferAB(fakeB214, { triple: true })
+    ok('#3941 slice 214 leg 2, the BLIND fake — the detector\'s teeth — a fresh controlled triple through a fake whose render law is BLIND (ratio ≡ 1 — the yield switched off, every annulus pixel painted at full opacity): the probe\'s mismatch counter FIRES (mismatches > 0) — at the identity pixels the mirror answers 1−(1−b)^(1/2) ≈ 0.53·op and at the write-over pixels 0, both more than 1e-3 from the blind render\'s op. The verdict is not vacuous: a render that ignores the crossing is caught at the pixels, and the probe\'s own finally kills the triple (the field is never left holding it)',
+        resB214.unsupported === false
+        && resB214.mismatches > 0)
+
+    // Leg 3 — the NO-TRACE leg on the live field: two rings stepped 26 frames,
+    // the test's OWN background and clear color, Additive blending, autoClear
+    // off — after the probe, EVERY byte is back and the sound verdict stands.
+    const scene214c = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG214c = AA214.buildRipples(scene214c)
+    ripG214c.spawn(0, 0.02, 0)
+    ripG214c.spawn(0.5, 0.02, 0)
+    for (let i = 0; i < 26; i++) ripG214c.step(1 / 60)
+    const bg214 = new THREE214.Color(0x123456)
+    scene214c.background = bg214
+    const fakeC214 = makeFake214(ripG214c, false)
+    fakeC214.setClearColor(0xabcdef, 0.5)
+    fakeC214.autoClear = false
+    for (const it of ripG214c.rings()) it.mesh.material.blending = THREE214.AdditiveBlending
+    const resC214 = ripG214c.framebufferAB(fakeC214, {})
+    const after214 = ripG214c.rings()
+    ok('#3941 slice 214 leg 3, the NO-TRACE contract — two live rings (spawned, stepped 26 frames — the wire current from the step\'s OWN peerYield), a background and a clear color (0x123456 / 0xabcdef @ α 0.5) and Additive blending the test planted, autoClear off: after the probe EVERY byte is back — the background (the test\'s Color, identity), the clear color and alpha, autoClear (off stays off), the scene\'s visibility (the hide pass\'s saved set restored), the wire re-yielded from the SNAPSHOT (uPeerCount 1 — bit-identical to the step\'s feed), the blending (Additive stays Additive) — and the field still holds its 2 rings (no reset in live mode) with the sound verdict standing (mismatches 0, sampled > 0). The probe leaves nothing behind but answers',
+        resC214.unsupported === false
+        && resC214.mode === 'live'
+        && resC214.mismatches === 0 && resC214.bBad === 0 && resC214.sampled > 0
+        && after214.length === 2
+        && scene214c.background === bg214
+        && fakeC214._cc === 0xabcdef && fakeC214._ca === 0.5 && fakeC214.autoClear === false
+        && after214.every((it) => it.mesh.visible
+            && it.mesh.material.blending === THREE214.AdditiveBlending
+            && it.uniforms.uPeerCount.value === 1))
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
