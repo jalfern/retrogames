@@ -33,8 +33,17 @@ try {
     const started = await page.evaluate(() => window.__tidalTest.probe())
     ok('tap starts the race', started.screen === 'play', `screen=${started.screen}`)
 
-    // real key: throttle up
+    // real key: throttle up — held from the REDS on purpose. #6788 rung 36
+    // makes that a jump: this leg proves the law end to end (the penalty the
+    // sim pays at GO reads live through probe()), then the speed pin still
+    // builds once the choke pays out.
     await page.keyboard.down('ArrowUp')
+    const jumped = await page.evaluate(() => {
+        const T = window.__tidalTest
+        T.step(60) // deterministic world time past GO (tick 84), choke still burning
+        return T.probe().penalty
+    })
+    ok('holding throttle through the reds pays the false-start choke at GO (#6788)', jumped === true, `penalty=${jumped}`)
     await wait(2500)
     const fast = await page.evaluate(() => window.__tidalTest.probe())
     await page.keyboard.up('ArrowUp')
