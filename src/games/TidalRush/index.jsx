@@ -235,10 +235,18 @@ const TidalRushGame = () => {
         const CHATTER_SHEET = 9
         const SLAM_FLOOR = 0.35
         const SLAM_SPAN = 0.65
+        // #6168 rung 30: the full-series receipt — the census keeps every
+        // emitted (absorb, sheet) pair so the drive leg can prove the mapping
+        // is monotone across the WHOLE series, not just at its extremes (the
+        // rung-29 gap). Capped: a long session's sends must not grow it.
+        const SLAM_SERIES_CAP = 512
         const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0,
             // rung 29: the slam read's own census — every plain-send sheet it
             // emitted, and the absorb at the lightest/heaviest read it saw.
             slamCount: 0, slamLo: Infinity, slamHi: -Infinity, slamLoA: -1, slamHiA: -1,
+            // rung 30: the emitted series itself — [clamped absorb, sheet],
+            // in emission order, up to SLAM_SERIES_CAP pairs.
+            slamSeries: [], slamSeriesCapped: false,
             chatterSheet: CHATTER_SHEET }
         // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
         // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
@@ -851,6 +859,15 @@ const TidalRushGame = () => {
                         hopViz.slamCount += 1
                         if (sheet < hopViz.slamLo) { hopViz.slamLo = sheet; hopViz.slamLoA = c.absorb }
                         if (sheet > hopViz.slamHi) { hopViz.slamHi = sheet; hopViz.slamHiA = c.absorb }
+                        // #6168 rung 30: record the emitted pair — the mapping's
+                        // own input (the clamped absorb) and output (the sheet).
+                        // The drive leg proves monotonicity over the WHOLE
+                        // series; extremes alone would pass a bowed mapping.
+                        if (hopViz.slamSeries.length < SLAM_SERIES_CAP) {
+                            hopViz.slamSeries.push([Math.min(1, Math.max(0, c.absorb)), sheet])
+                        } else {
+                            hopViz.slamSeriesCapped = true
+                        }
                     } else {
                         spraySpawn(spray, c.x, c.y + 0.2, c.z, CHATTER_SHEET, 1.7, 3.6, false)
                     }
@@ -1377,6 +1394,8 @@ const TidalRushGame = () => {
             seatAirLit = false
             hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
             hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
+            // #6168 rung 30: and no emitted series survives the restart
+            hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1870,6 +1889,8 @@ const TidalRushGame = () => {
                     seatAirLit = false
                     hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
             hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
+                    // #6168 rung 30: harness reset clears the series too
+                    hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must

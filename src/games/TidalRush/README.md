@@ -1506,9 +1506,63 @@ two integer sheets; 28 is the new "typical"). The floor means even the
 softest send reads 20 flecks, never near chatter's 9 — a send is a send;
 the spread is WITHIN the class. Monotonicity is asserted only at the
 extremes (`slamHiA >= slamLoA`): a non-monotone mapping with correct
-extremes would pass the leg — the full-series proof is the probe, not the
-census. The raw absorb series is not shipped (the probe measures it
-sim-side). Arming (#6570) untouched.
+extremes would pass the leg — ~~the full-series proof is the probe, not
+the census~~ **CLOSED by rung 30** — the census now records the emitted
+series and the drive leg proves zero inversions over the whole of it.
+The raw absorb series is not shipped (the probe measures it
+sim-side); the EMITTED series is (rung 30). Arming (#6570) untouched.
+
+## Rung 30 — the full-series receipt: monotone over the WHOLE series (#6168)
+
+Rung 29 made the splash read the impact, but its own honest gap named
+what the proof could not catch: the census asserted monotonicity only at
+the EXTREMES (`slamHiA >= slamLoA`). A mapping correct at both ends but
+bowed in the middle — the exact disease the gap described — would pass
+that leg green. The probe measured the sim's absorb series; nobody had
+ever looked at the EMITTED (absorb → sheet) series as a whole.
+
+### The change (index.jsx census only — no presentation, no sim)
+
+- `hopViz.slamSeries` records every plain-send landing's emitted pair —
+  `[clamped absorb, sheet]`, the mapping's own input and output, in
+  emission order — up to `SLAM_SERIES_CAP = 512` pairs; `slamSeriesCapped`
+  flags the cap so a long session's sends never grow it. Both reset
+  paths clear it (race restart + harness reset).
+- Spray, jolt, sound and `sim.js` untouched: the rung adds a RECEIPT,
+  not a read. No new pixels ship.
+
+### The proof (tidaldrive, two new legs)
+
+- `slam series covers every send` — series length equals the census's
+  `slamCount` (or exactly the cap when capped): no send escapes the
+  receipt.
+- `slam read is monotone over the full emitted series` — the pairwise
+  inversion count over the WHOLE series is zero (a pair inverts when
+  absorb order and sheet order disagree), every absorb inside [0,1],
+  every sheet inside the constant-derived band round(14+16·0.35)=20 ..
+  round(14+16·1)=30. Structural bounds, never seed values.
+- Seed 11, 120 s of world time: 96 sends, `inversions=0`, series absorb
+  span [0.000, 1.000] — the whole clamp range exercised — GREEN.
+
+### Proven it can fail (the rung-29 gap, made live)
+
+Hand-break: the mapping bowed with a sine bump that vanishes at BOTH
+ends — `round(14 + 16·slam + 3·sin(2π·(slam−0.35)/0.65))` — so the
+extremes stay exact (20 at absorb 0, 30 at 1) and every sheet stays
+inside [20,30], while the middle bows. The rung-29 extremes leg PASSED
+under it — the gap, demonstrated — while the new leg went RED at
+`inversions=506` over 93 sends. Restored → GREEN; the 134/96 census
+split reproduces (the hand-break run's 138/93 was countdown-timing
+noise — which is exactly why the legs pin structural bounds, never
+those values).
+
+Honest gaps: the receipt proves the EMITTED series over the census run —
+the mapping is a pure function, so zero inversions over a sample that
+spans the clamp range (this one did: [0,1]) is the full-series proof the
+mapping itself admits. The cap means a >512-send session receipts only
+its first 512 pairs — flagged, never silently truncated. The soft-send
+floor band (rung 29's other gap) stands: a send is a send; the spread is
+WITHIN the class. Arming (#6570) untouched.
 
 ## Honest gaps (rung 3)
 

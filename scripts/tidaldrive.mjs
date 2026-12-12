@@ -643,13 +643,17 @@ try {
     {
         await page.evaluate(() => window.__game.reset(11))
         await wait(4200) // countdown out
-        const hop = await page.evaluate(() => {
+        const hopFull = await page.evaluate(() => {
             const T = window.__tidalTest
             T.press('ArrowUp')
             for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
             T.release('ArrowUp')
             return T.probe().hopViz
         })
+        // #6168 rung 30 — the full-series receipt: the emitted (absorb,
+        // sheet) pairs stay OUT of the detail string (every PASS line would
+        // carry the whole series), but the monotonicity legs read them.
+        const { slamSeries, slamSeriesCapped, ...hop } = hopFull
         ok('hop-viz census separates chatter from sends at touchdown',
             hop.hopLandings > 0 && hop.sendLandings > 0 && hop.chipLit > 0 && hop.chipSuppressed > 0,
             JSON.stringify(hop))
@@ -670,6 +674,31 @@ try {
             hop.slamCount > 0 && hop.slamHi > hop.slamLo && hop.slamHiA >= hop.slamLoA
                 && hop.slamLo > hop.chatterSheet,
             JSON.stringify(hop))
+        // #6168 rung 30 — the receipt rung 29 could not give: the extremes
+        // leg passes a mapping that is correct at BOTH ends but bowed in
+        // the middle. Count inversions over the WHOLE emitted series (a pair
+        // inverts when absorb order and sheet order disagree) and check the
+        // series covers every send. Structural bounds from the constants:
+        // absorb is clamped to [0,1] and the sheet spans
+        // round(14+16·0.35)=20 .. round(14+16·1)=30 — never seed values.
+        // The 512 below mirrors the game's SLAM_SERIES_CAP.
+        let inversions = 0
+        let serLoA = Infinity; let serHiA = -Infinity
+        for (const [a] of slamSeries) { if (a < serLoA) serLoA = a; if (a > serHiA) serHiA = a }
+        for (let i = 0; i < slamSeries.length; i++) {
+            const [a1, s1] = slamSeries[i]
+            for (let j = i + 1; j < slamSeries.length; j++) {
+                const [a2, s2] = slamSeries[j]
+                if ((a1 < a2 && s1 > s2) || (a1 > a2 && s1 < s2)) inversions++
+            }
+        }
+        ok('slam series covers every send (rung 30)',
+            slamSeriesCapped ? slamSeries.length === 512 : slamSeries.length === hop.slamCount,
+            `series=${slamSeries.length} sends=${hop.slamCount} capped=${slamSeriesCapped}`)
+        ok('slam read is monotone over the full emitted series',
+            slamSeries.length > 0 && inversions === 0
+                && slamSeries.every(([a, s]) => a >= 0 && a <= 1 && s >= 20 && s <= 30),
+            `inversions=${inversions} absorb=[${serLoA.toFixed(3)},${serHiA.toFixed(3)}] n=${slamSeries.length}`)
     }
 
     if (process.env.SHOTS) {
