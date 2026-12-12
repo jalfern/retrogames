@@ -517,13 +517,15 @@ const BlobBattleGame = () => {
                 text(ctx, 'ROUND ' + s.round, cx - textWidth('ROUND ' + s.round, 2) / 2, WELL_Y + 94, PALETTE.dim, 2)
             }
             // #4979 — in-match rung confirmation: the picked CPU tier rides the centre
-            // column under ROUND so a player can see who they're up against. Dim, scale
-            // 1, cpu mode only (local/online have no CPU rung), play screen only (the
-            // attract demo board stays clean — the #4965 crowding verdict). Never over
-            // the wells: the 128px centre column fits "CPU NORMAL" at scale 1.
+            // column under ROUND so a player can see who they're up against. Dim, cpu
+            // mode only (local/online have no CPU rung), play screen only (the attract
+            // demo board stays clean — the #4965 crowding verdict). Scale 2, not 1:
+            // the #4345 lesson — scale-1 HUD labels are illegible mush once the board
+            // upscales. "CPU NORMAL" is 78px at scale 2, inside the 128px centre
+            // column; rows 142–151 clear ROUND (120–129) above and the wells (218).
             if (mode === 'cpu' && screenRef.current === 'play') {
                 const tag = 'CPU ' + (tierRef.current || 'normal').toUpperCase()
-                text(ctx, tag, cx - textWidth(tag, 1) / 2, WELL_Y + 116, PALETTE.dim, 1)
+                text(ctx, tag, cx - textWidth(tag, 2) / 2, WELL_Y + 116, PALETTE.dim, 2)
             }
             if (mode === 'online') {
                 text(ctx, 'ROOM ' + net.code, cx - textWidth('ROOM ' + net.code, 2) / 2, H - 14, PALETTE.dim, 2)
