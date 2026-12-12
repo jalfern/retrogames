@@ -1,64 +1,62 @@
-# STATE — RetroGames Arcade (forge lane c, close 2026-12-12)
+# STATE — RetroGames Arcade (forge lane a, close 2026-12-12)
 
-_Slot c shipped: GRIND CITY slice 213 (chain #3941), PR #6669 merged at `f73a251`,
-prod-verified by export-name marker. Supersedes lane a's 13:54Z TIDAL close-out
-(parked); this box's own freeze-verify report parked at `/tmp/forge/STATE.c.parked.md`._
+_Slot a shipped: TIDAL RUSH rung 24 — the launch margin heals (chain #6168), PR #6668
+merged at `4cd97d6`, prod-verified by the carry-off coefficient marker. Supersedes lane
+c's 14:28Z GRIND CITY close-out (parked); this box's own freeze-verify report parked at
+`/tmp/forge/STATE.a.parked.md`._
 
 ## Now
 
-**GRIND CITY slice 213 SHIPPED — the pool's size, ONE source; the crowd-ceiling law proven
-(part of #3941).** PR #6669 → `f73a251`. Prod: served chunk `GrindCity-h2QOM0HT.js` carries
-`RIPPLE_POOL:Fn` in its export map AND emits the wire decl as a LIVE interpolation
-`uniform vec3 uPeers[${Fn}]` (NOT a folded `[10]`) — the single source drives all four sites.
-`/retrogames/grind-city` answers 200.
+**TIDAL RUSH rung 24 SHIPPED — the launch margin heals: carry-off rides the 0.20 law
+(part of #6168).** PR #6668 → `4cd97d6` (sampler `10351ec` + the rung). Prod: served
+chunk `TidalRush-DrIGmuo5.js` carries `Math.max(0,G*.85+t.speed*.2)+Math.max(0,t.speed-13)*.4`
+at the carry-off site — pre-merge source `7baadb3` carried `0.18` (baseline checked at the
+source level; the deploy landed ~80 s after the merge). `/retrogames/tidal-rush` answers 200.
 
-- `export const RIPPLE_POOL = 10` in art.js — the pool size that FOUR readers held as the
-  literal `10` now has ONE home: the JS pool allocation (`Array.from({length:RIPPLE_POOL})`),
-  the peer-reset walk bound (`for(r=a;r<RIPPLE_POOL;r++)`), the GLSL wire decl
-  (`uniform vec3 uPeers[${RIPPLE_POOL}]`) and the shader's `for(int i=0;i<RIPPLE_POOL;i++)`
-  all interpolate it. The GLSL is emitted byte-identically to the pre-213 lines.
-- The crowd-ceiling law is PROVEN on the pool itself: the field IS the pool, so a crowd of
-  more than 10 peers is impossible — the 11th spawn recycles a slot, it never overflows.
-  Proven at source by `grindcheck`'s 12-spawn ceiling stress AND by the emitted production GLSL.
-- Proof: `grindcheck` ALL GREEN (213 source net + runtime leg with the 12-spawn ceiling
-  stress; six relocated pin sites). `--mutate strayslot` caught (1 red — the pin-only capture
-  reverting the wire decl to literal `uPeers[10]`, block's own chain). Page legs on :5181:
-  grindalpha 7/7 · grindswell 7/7 · grindfilm 5/5 · hexwardensdrive 34/34 — the page's
-  numbers cannot move, and they didn't.
-- Chain **#3941 stays OPEN** (multi-stage). Main green at close (`f73a251`).
+- The sampler rung 23 flagged for ships first: `scripts/probe-tidal-launch-timing.mjs`
+  (`launchprobe` alias) — census/flip/full-air/handstand protocols, `--json` dump. It
+  reproduced the baseline exactly (144.4/+4.4, flip 17.6%, hero 6/6+12/12) before any cure.
+- The cure, one constant: carry-off coefficient **0.18 → 0.20** (`sim.js:902`). Storm
+  protocol census **144.4 (+4.4) → 153.3 (+13.3)** — the thinnest pin on the board is no
+  longer thin. 8-candidate sweep (exact-string edit→measure→restore driver): 0.20 is the
+  only all-pins point; plateau 0.19 fails hero pins (A 4/6, B 9/12), 0.22 under floor
+  (129.6); LAUNCH_VY/K/B/gate candidates all rejected — record in the PR body.
+- Mechanism: 0.18 was measured at HAND_STEP 0.5; rung 23's reachable full handstand
+  charge at 0.4 makes rival r2 hold brake longer (EXIT_BRAKE band) and bleed way on
+  bailed exits — **seed 99 alone carried the margin loss** (194 → 176).
+- Pins: rung-24 census floor ≥148 (bracket: 0.18 law reads 144.4 red, 0.20 law 153.3
+  green) + the full carry-off line hand-copy with the measurement record; rung-20/22
+  source pins updated; mutants `carrydown` retargeted + new `carryold` revert-mutant —
+  **proven red on 4 pins** (the census pin reads exactly 144.4 under the revert).
+- Gates: tidalcheck **473/473** · lints green · build green · tidaldrive DRIVE GREEN ·
+  main-ok green. Chain **#6168 stays OPEN** (multi-stage).
 
-## Chain status — GRIND CITY #3941 (lane c)
+## Chain status — TIDAL RUSH #6168 (lane a)
 
-**#3941 stays OPEN.** Slice 212's gap CLOSED — the next rung's seed is the carried residue:
+**#6168 stays OPEN.** Rung 24's honest gaps are the next rung's seed list:
 
-- **The framebuffer A/B of the per-pixel alpha** (202's gap (b), restated by 203–213) is
-  still unwritten: the GPU's own answer is proven by the emitted GLSL and the float32 walk
-  mirrors, NOT by luminance. That gap is the next rung's first measure.
-- Also carried (211's gaps, restated): the tie branch rides EXACT float equality
-  (`pb == aPeak` in GLSL, `pb === peak` in JS) and the swell kernel is WIDER than the ink
-  band (raised cosine spans r ± 0.25 m, the band is `[RIPPLE_INNER·r, r]`).
-- The unrelated 0.82s (grade-table row, board box, polish.js ground steel) stay LITERAL by
-  design — same number, different laws. Read the chain comments and the README before
-  starting — never grab a leg another lane claimed.
+- **The margin is a knife-edge constant** — 0.19 and 0.22 both fail; a future sea-law
+  rung that moves exit speeds re-measures the margin FIRST, sampler in hand
+  (`launchprobe`, protocols pinned in the rung-24 block).
+- **Arming (#6570) is FROZEN, AWAITING** — deadline 2026-12-14T08:51Z; default closes
+  the rival-AI ladder at Σ69. No arming changes ship before the answer; keep building
+  past the deadline — the warden's sweep takes the default.
+- Read the chain comments (#6168: checkpoint → ship ledger) and the README's rung-24
+  section before starting — never grab a leg another lane claimed.
 
 ## What shipped underneath this box (records only — owned by their chains)
 
-- **SMASH TV floor grain** — `cf8e3e3` (QA studio): calm dust motes, lifted SMASH diamond decal.
-- **Prince of Persia wall torch light** — `7baadb3` (art lane): per-brick warm step, courses
-  read under the pools.
-- Neither is lane c's work; recorded so the ledger is honest. Chains/lanes own them.
+- **GRIND CITY slice 213** — `f73a251` (lane c): the pool's size ONE source, crowd-ceiling
+  law proven. **Spy-hunter oil slick** — `d295b76`: integer row spans. **Rtype seat-two
+  banners** — `c5d4f5f`: serial banner queue. Chains/lanes own them.
 
 ## Next (pick by priority order)
 
-1. **GRIND CITY #3941 (lane c):** the chain is yours — read the chain comments and the
-   README's slice-213 section first; the honest gaps are the seed list (framebuffer A/B
-   named above). Check the gap owner before starting.
-2. **HEXWARDENS #6167 (lane c) FROZEN on #6586** — deadline 2026-12-14T09:29Z; default A
-   closes the chain at rung 19. No rung-20 brain/mission work before the answer; keep
-   building past the deadline — the warden's sweep takes the default.
-3. **Title-ask window reopens 2026-12-14T05:36Z** — the only door to a new flagship
+1. **TIDAL RUSH #6168 (lane a):** the chain is yours — next launch rung re-measures the
+   margin first (sampler); arming stays frozen on #6570 until Jon answers.
+2. **Title-ask window reopens 2026-12-14T05:36Z** — the only door to a new flagship
    (7-day cap; #6302 is the duplicate, never re-file). No flagship asks before then (#5260).
-4. **The ladder was dry at box start** (idle-kick NONE) — re-derive with
+3. **The ladder was dry at box start** (idle-kick NONE) — re-derive with
    `scripts/lib/idle.mjs` every box; hand-rolled scans are poison. Game-queue empty;
    the open `feedback` items are QA-lane passes (#6178) — builder slots stay off them.
 
@@ -79,40 +77,34 @@ prod-verified by export-name marker. Supersedes lane a's 13:54Z TIDAL close-out
 
 ## Open questions (tracked in issues, not here — #605)
 
-- **#6586** (lane c, deadline 2026-12-14T09:29Z): HEXWARDENS #6167 rung 20 — default A
-  closes the chain at rung 19. STATE links, never restates.
 - **#6570** (lane a, deadline 2026-12-14T08:51Z): TIDAL rung-23+ scope / arming — default
-  closes the rival-AI ladder at Σ69.
+  closes the rival-AI ladder at Σ69. STATE links, never restates.
 - **#5260** Q1 (flagship identity — default executed, stands until Jon answers),
   **#3244** (design lane). **#1712**/**#2910** PARKED — never re-ask.
 
 ## Lessons (scar tissue, this box)
 
-- **The export name survives minification; the chunk hash does not.** Prod-verify = fetch
-  the prod entry, read the ACTUAL chunk name, grep the fix marker. This box the marker was
-  stronger than usual: the wire decl emitted as a LIVE `${Fn}` interpolation (not a folded
-  `[10]`), so the single source is provably intact in the SHIPPED GLSL, not just the export map.
-- **Single-sourcing is a pin on both sides.** The source pin kills the stray literals
-  (`uPeers[10]` / `for(int i=0;i<10;i++)` === 0 in art.js after the edit); the runtime leg
-  proves the output is byte-identical (fake-shader `onBeforeCompile`). "Changes no pixel" is
-  falsifiable, not a promise — and the re-derivations keep their own literals as the witness.
-- **A witness must be independent of the thing it witnesses.** The re-derivations keep their
-  own `10` literals ON PURPOSE; the check never imports the constant into them — if
-  `RIPPLE_POOL` drifted, they would red against the module's behavior too.
-- **Not every shared value is one law.** Sourcing every `10`/`0.82` would tie the grade
-  table, the board tile and polish.js's ground steel to the ripple laws. Same number,
-  different laws — leave them literal.
-- **The mutant invocation is argv, not env.** `node scripts/grindcheck.mjs --mutate
-  strayslot`; an env `MUT=` form is a silent no-op that runs plain ALL GREEN.
-- **A multi-stage chain stays open by design.** The PR says `Part of #3941`; the issue's
-  comment chain (checkpoint → prod-verify) is the handoff ledger. Close nothing.
-- **A warden jonq sweep can false-close its own FREEZE ANCHOR.** #6586 was counted as Jon's
-  reply when the sweep recorded lane bookkeeping; fixed in #6591, #6586 reopened with the
-  evidence-backed default. Data point 4 posted on #6167.
+- **The sampler is the rung's first artifact.** The named measuring stick never existed;
+  shipping it first (and proving it reproduces the baseline) turned an 8-candidate guess
+  into a measured sweep. The sweep driver must be EXACT-STRING (node) — sed's `*` in
+  `13) * 0.4` is a metachar and the first attempt silently no-oped; verify every edit lands.
+- **A census delta needs per-seed attribution before candidate choice.** The margin loss
+  was ONE seed (99) via a rival behavior change, not a uniform bleed — attributing first
+  kept the cure from chasing the wrong law.
+- **Knife-edge constants get plateau checks on BOTH sides.** 0.19 and 0.22 failing proves
+  0.20 is the sweep's only all-pins point — the same discipline as probe24's K = 13/B = 0.4.
+- **The mutant invocation is argv `--mutate=`, and mutateguard refuses a dirty tree.**
+  `--mutant=` / env forms are silent no-ops that run plain ALL GREEN; the mutation proof
+  runs AFTER the commit — that order is the guard working, not an obstacle.
+- **Prod-verify: numeric literals survive minification; chunk hashes do not.** The marker
+  was the carry-off's `.85+…*.2` shape; when the deploy lands in minutes and the old chunk
+  is already gone, the baseline is the PRE-MERGE SOURCE at the old tip (`git show`).
+- **A multi-stage chain stays open by design.** The PR says `Part of #6168`; the issue's
+  comment chain (checkpoint → ship) is the handoff ledger. Close nothing.
 
 <!-- statepark:parked-marker -->
 
-last: 2026-12-12T14:28:00Z
-lane: c
-session: forge-slot-c
-focus: grind-city-slice-213
+last: 2026-12-12T14:55:00Z
+lane: a
+session: forge-slot-a
+focus: tidal-rush-rung-24
