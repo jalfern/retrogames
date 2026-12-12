@@ -60,8 +60,35 @@ function hexPrismGeometry(size) {
     for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; tri(top[i], bot[j], bot[i]); tri(top[i], top[j], bot[j]) } // walls (normals outward)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+    // #6679 art pass: planar (x,z) UVs so the shared grain texture can speak on
+    // every face — the prism had no uv attribute at all, so any map was dead.
+    const uv = []
+    for (let i = 0; i < p.length; i += 3) uv.push(p[i] * 0.9 + 0.5, p[i + 2] * 0.9 + 0.5)
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.computeVertexNormals()
     return g
+}
+
+// #6679 art pass: one seeded grain texture for the whole board — ART.md bar #3,
+// "texture, not flat fills". 64×64 luminance noise (seeded hash, generated in
+// code) stretched once per ~1.5 hexes: sub-tile grain on tops and walls, the
+// same language on every tile. Multiplies the per-instance colour, never
+// replaces it, so palette, fog grades and the unseenMin floor are untouched.
+function grainTexture() {
+    const cv = document.createElement('canvas')
+    cv.width = 64; cv.height = 64
+    const cx = cv.getContext('2d')
+    const img = cx.createImageData(64, 64)
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+        const v = 228 + Math.floor(hash2(x, y, 11) * 27)   // 228..255 — a ±5% luminance weave
+        const o = (y * 64 + x) * 4
+        img.data[o] = v; img.data[o + 1] = v; img.data[o + 2] = v; img.data[o + 3] = 255
+    }
+    cx.putImageData(img, 0, 0)
+    const t = new THREE.CanvasTexture(cv)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
 }
 
 // #1783 item 3: the ghost-star question — who founded this seat, and does another
@@ -460,7 +487,7 @@ export function createView(gs) {
 
     // ---- terrain: instanced hex prism, per-instance colour ----
     const count = W * RH
-    const hexMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, metalness: 0.02 })
+    const hexMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.92, metalness: 0.02, map: grainTexture() })
     const hexes = new THREE.InstancedMesh(hexPrismGeometry(0.985), hexMat, count)
     hexes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
     hexes.frustumCulled = false
@@ -624,6 +651,19 @@ export function updateView(view, gs, extra = {}) {
     const col = new THREE.Color()
     const animate = !extra.lite
     const sunK = (i) => { const r = Math.floor(i / CFG.W); return 0.88 + 0.12 * (1 - r / CFG.H) }   // gentle north light (#5991: floor lifted with the day grade)
+    // #6679 art pass: per-tile seeded grain — ART.md bar #3, "texture, not flat
+    // fills". The hex tops were single-colour cards; a ±8% luminance wobble per
+    // tile (seeded hash, precomputed once, no Math.random, no per-frame alloc)
+    // gives the board a hand-painted surface in one grain language. Floor-safe:
+    // the dimmest ocean shroud reads ≈0.34 against the unseenMin > 0.10 bar.
+    const grain = view._grain || (view._grain = (() => {
+        const g = new Float32Array(gs.tiles.length)
+        for (let i = 0; i < g.length; i++) {
+            const h = (((Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1) + 1) % 1   // seeded hash in [0,1)
+            g[i] = 0.92 + 0.16 * h
+        }
+        return g
+    })())
     let hz = 0   // #2075 probe: how many sea tiles carried the horizon tint last frame
     for (let i = 0; i < gs.tiles.length; i++) {
         const tl = gs.tiles[i]
@@ -639,9 +679,11 @@ export function updateView(view, gs, extra = {}) {
             // unseenMin > 0.10 floor, so relief, coastlines and forest silhouettes
             // survive the fog too.
             const s = SHROUD[tl.terr]
-            col.setRGB(s[0] * k, s[1] * k, s[2] * k)
+            const g0 = grain[i]
+            col.setRGB(s[0] * k * g0, s[1] * k * g0, s[2] * k * g0)
         } else {
-            col.setRGB(base[0] * k, base[1] * k, base[2] * k)
+            const g0 = grain[i]
+            col.setRGB(base[0] * k * g0, base[1] * k * g0, base[2] * k * g0)
             const owner = tl.owner
             if (owner >= 0) col.lerp(CIVCOL[owner], gs.visible[0][i] ? 0.22 : 0.12)
             col.multiplyScalar(fogv >= 1 ? 1 : 0.86)   // #5991: explored-but-dim lifted 0.72 → 0.86; the dim-vs-in-sight step stays
@@ -662,8 +704,9 @@ export function updateView(view, gs, extra = {}) {
     for (let n = 0; n < fr.length; n++) {
         const i = fr[n].i
         const explored = gs.explored[0][i]
-        if (!explored) col.setRGB(0.04, 0.115, 0.07)   // #5549 dim forest green, darker than every land shroud — silhouette survives, never pure black
-        else col.setRGB(0.13, 0.34, 0.16).multiplyScalar(gs.visible[0][i] ? 1 : 0.86)
+        const g0 = grain[i]   // #6679: one grain language — cones carry the same seeded wobble as their tile
+        if (!explored) col.setRGB(0.04 * g0, 0.115 * g0, 0.07 * g0)   // #5549 dim forest green, darker than every land shroud — silhouette survives, never pure black
+        else col.setRGB(0.13 * g0, 0.34 * g0, 0.16 * g0).multiplyScalar(gs.visible[0][i] ? 1 : 0.86)
         cones.setColorAt(n, col)
     }
     if (cones.instanceColor) cones.instanceColor.needsUpdate = true
