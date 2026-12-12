@@ -415,6 +415,14 @@ export function tunnelArch(w, h) {
     return out
 }
 
+// #6599: the shaft's depth ramp. #5638's two steps sat within a few values of
+// black, so at play scale the mouth was one flat black arch — the frame's only
+// flat fill. Four readable steps now (throat darkest, floor lighter where the
+// cabinet's horizon glow reaches), each boundary biting the next band with a
+// dither row like the cube band seams. Paint-only data: qbertcheck pins the
+// step count and the luminance delta so a flat-black ramp goes red.
+export const TUNNEL_RAMP = ['#06060f', '#101026', '#1a1a36', '#242446']
+
 // #5638: the slab was the flattest thing in frame — one grey fill, one black
 // fill. Now it speaks the cube's vocabulary (ART.md bar 3): a checker dither
 // on the frame body, a bevel lit from above, and an opening with a dithered
@@ -438,19 +446,26 @@ export function tunnelSprite(side) {
         // depth ramp (throat darkest, floor a step lighter where the cabinet's
         // horizon glow reaches) with the seam dithered, per the cube bands
         const arch = tunnelArch(w, h)
-        const seam = Math.ceil(0.62 * (h - 1))
+        const step = Math.max(1, Math.floor((h - 1) / TUNNEL_RAMP.length))
         for (let y = 1; y < h; y++) {
             const [a, b] = arch[y]
-            px(g, a, y, b - a, 1, y >= seam ? '#0c0c22' : '#050510')
-            // the seam bites one row: dark checker pixels of the throat step
-            // into the floor band's top edge, like the cube band seams
-            if (y === seam) for (let x = a; x < b; x += 2) px(g, x, y, 1, 1, '#050510')
-            px(g, a - 1, y, 1, 1, '#2e2e44')
-            px(g, b, y, 1, 1, '#2e2e44')
+            const band = Math.min(TUNNEL_RAMP.length - 1, Math.floor((y - 1) / step))
+            px(g, a, y, b - a, 1, TUNNEL_RAMP[band])
+            // each step boundary bites one row of the band below with the
+            // darker step's checker pixels, like the cube band seams
+            if (band > 0 && (y - 1) % step === 0) {
+                for (let x = a; x < b; x += 2) px(g, x, y, 1, 1, TUNNEL_RAMP[band - 1])
+            }
+            // jambs: recess shadow with a rim catch so the arch edge reads
+            px(g, a - 1, y, 1, 1, '#343452')
+            px(g, b, y, 1, 1, '#343452')
         }
+        // the mouth's keystone catches the cabinet light
+        const [ka, kb] = arch[1]
+        px(g, ka, 1, kb - ka, 1, '#2e2e50')
         // the far end of the shaft: a small lit back wall with a crown rim
-        px(g, (w - 10) / 2, h - 6, 10, 4, '#161632')
-        px(g, (w - 10) / 2, h - 6, 10, 1, '#26264c')
+        px(g, (w - 10) / 2, h - 6, 10, 4, '#2c2c56')
+        px(g, (w - 10) / 2, h - 6, 10, 1, '#44447c')
     })
 }
 

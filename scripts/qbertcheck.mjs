@@ -17,7 +17,7 @@ import {
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, DISC_FRAMES, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, DISC_FRAMES, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP } from '../src/games/QBert/art.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -670,6 +670,17 @@ const HW_ = 12
     const frames = (a, y0, ys) => ys.every((y) => y - y0 >= 0 && y - y0 < a.length && ow(a[y - y0]) >= 8)
     r.check('the right opening frames the runner bands (y 112..139)', frames(aR, TUNNEL.right.y0, band))
     r.check('the left opening frames the runner bands AND Slick bottom exit (y 161)', frames(aL, TUNNEL.left.y0, [...band, 161]))
+    // #6599: the shaft's depth ramp must stay readable at play scale — four
+    // steps, strictly climbing, each step at least 8 luminance points clear of
+    // the one before (a ramp collapsed back toward flat black goes red)
+    const lum = (hex) => {
+        const n = parseInt(hex.slice(1), 16)
+        return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)
+    }
+    const rl = TUNNEL_RAMP.map(lum)
+    r.check('the tunnel ramp is four strictly-climbing steps >= 8 lum apart (a flat-black shaft goes red)',
+        TUNNEL_RAMP.length >= 4 && rl.every((v, i) => i === 0 || v - rl[i - 1] >= 8),
+        rl.map((v) => v.toFixed(1)).join(','))
 }
 
 // ------------------------------------------------ round modes + the round ----
