@@ -1,5 +1,13 @@
 // grindfb — THE FRAMEBUFFER ANSWERS: the page's OWN pixels vs the law (#3941 slice 214).
 //
+// Slice 215 grows the witness a COLOR axis: the film's shader signs the
+// band's share (1 − ratio) with RIPPLE_INK's emissive light — the one
+// wire-dependent channel the probe's unlit render carries (lights hidden,
+// the FloatType target skips tone mapping and answers linear, the IBL is
+// wire-independent) — so (rgbA − rgbB) IS INK3 × share, signed per pixel at
+// the same 1e-3 gate as the alpha. The legs below now answer colorBad /
+// colorMaxDelta / shareMax beside mismatches / bBad / maxDelta.
+//
 // The chain so far proved the yield law everywhere EXCEPT the pixels: slice
 // 205 composed the FIELD, 206 the INK, 207 made the yield PER-VERTEX, 208
 // moved the carrier into the FRAGMENT SHADER (PER-PIXEL), 209 fed it per-ring
@@ -97,11 +105,13 @@ if (joint.timeout || !joint.fb) {
     r.skip('the framebuffer leg', 'GPU lacks EXT_color_buffer_float — the probe answers { unsupported }')
 } else {
     const fb = joint.fb
-    r.info('the framebuffer, read at the joint moment', `mode=${fb.mode} rings=${fb.rings} side=${fb.side} sampled=${fb.sampled} mismatches=${fb.mismatches} bBad=${fb.bBad} gated=${fb.gated} maxDelta=${fb.maxDelta}`)
+    r.info('the framebuffer, read at the joint moment', `mode=${fb.mode} rings=${fb.rings} side=${fb.side} sampled=${fb.sampled} mismatches=${fb.mismatches} bBad=${fb.bBad} gated=${fb.gated} maxDelta=${fb.maxDelta} colorBad=${fb.colorBad} colorMaxDelta=${fb.colorMaxDelta} shareMax=${fb.shareMax}`)
     r.check('THE FRAMEBUFFER ANSWERS — the chain\'s first witness that is the page\'s pixels, not the lattice: each live ring rendered alone TWICE into a FloatType target (A on the live wire — the peers feed the shader\'s point test; B on the lever\'s REST state — count 0, slots rj = −1, the point test can never cover, αB IS the opacity), read back per-pixel and answered by the CPU mirror (coveringPeak + yieldRatio over the field SNAPSHOT) at each pixel\'s OWN unprojected world position: every footprint pixel answers αA = op × ratio within 1e-3 (mismatches 0), the sample count is real (> 0) — the framebuffer sees the crossing the lattice signed',
         fb.mismatches === 0 && fb.bBad === 0 && fb.sampled > 0, `sampled ${fb.sampled} mismatches ${fb.mismatches} maxDelta ${fb.maxDelta}`)
     r.check('THE LEVER HOLDS on the live water — B is the ring ALONE at every footprint pixel (αB = the material\'s opacity within 1e-4, bBad 0): the REST state\'s rj = −1 kills the point test itself, so no peer band leaks into B — a bare count-zero lever would NOT (the shader\'s gate step(float(i), uPeerCount) answers 1 at i = 0 even with count 0)',
         fb.bBad === 0, `bBad ${fb.bBad}`)
+    r.check('THE INK ANSWERS THE YIELD — slice 215\'s color axis on the page\'s pixels: the film\'s emissive signs the band\'s share (1 − ratio) with RIPPLE_INK, and emissive is the ONE wire-dependent channel the probe\'s unlit render carries (the hide pass kills the lights, the FloatType target skips tone mapping and answers LinearSRGB, the IBL is wire-independent — the base shading cancels EXACTLY in the difference): every footprint pixel answers (rgbA − rgbB) = RIPPLE_INK_linear × share within 1e-3 (colorBad 0), and the yield\'s complement is signed somewhere on the live water (shareMax > 0.4 — the identity ties at ratio ≈ 0.5–0.6, write-over at 0)',
+        fb.colorBad === 0 && fb.shareMax > 0.4, `colorBad ${fb.colorBad} colorMaxDelta ${fb.colorMaxDelta} shareMax ${fb.shareMax}`)
 }
 
 // ── 3) THE CONTROLLED TRIPLE — the same framebuffer leg on a ring set the
@@ -118,13 +128,15 @@ await page.screenshot({ path: `${process.env.OUT_DIR || '.'}/fb-triple.png` })
 if (tri.unsupported) {
     r.skip('the controlled-triple leg', 'GPU lacks EXT_color_buffer_float — the probe answers { unsupported }')
 } else {
-    r.info('the controlled triple, read through the framebuffer', `rings=${tri.rings} side=${tri.side} sampled=${tri.sampled} mismatches=${tri.mismatches} bBad=${tri.bBad} branches=${JSON.stringify(tri.branches)}`)
+    r.info('the controlled triple, read through the framebuffer', `rings=${tri.rings} side=${tri.side} sampled=${tri.sampled} mismatches=${tri.mismatches} bBad=${tri.bBad} colorBad=${tri.colorBad} colorMaxDelta=${tri.colorMaxDelta} shareMax=${tri.shareMax} branches=${JSON.stringify(tri.branches)}`)
     r.check('the controlled triple builds through the law\'s OWN sources — three living rings (A + B same age, C younger) aged by api.step(), the probe\'s own spawn/step path, identified by exact x',
         tri.rings === 3, `rings ${tri.rings}`)
     r.check('ALL THREE branches of the law fire on the page — write-over where C\'s younger band covers A (base < peak), the lone far arcs (tied = 1), and the IDENTITY at A∩B (same age — tied = 2, 208\'s 1−(1−b)^(1/2) share): the framebuffer sees the whole law, not one branch of it',
         tri.branches.writeover > 0 && tri.branches.lone > 0 && tri.branches.identity > 0, `writeover ${tri.branches.writeover} lone ${tri.branches.lone} identity ${tri.branches.identity}`)
     r.check('the triple\'s framebuffer answers the mirror — every footprint pixel of every ring answers αA = op × ratio within 1e-3 (mismatches 0) and the lever never fails (bBad 0)',
         tri.mismatches === 0 && tri.bBad === 0, `mismatches ${tri.mismatches} bBad ${tri.bBad} maxDelta ${tri.maxDelta}`)
+    r.check('the triple\'s INK answers the mirror — the color axis signs every footprint pixel (rgbA − rgbB = RIPPLE_INK_linear × (1 − ratio) within 1e-3, colorBad 0), and the write-over band answers the FULL ink (shareMax > 0.9 — ratio 0 there, share 1): the crossing band reads as COLOR on the page, not only thinner alpha',
+        tri.colorBad === 0 && tri.colorMaxDelta <= 1e-3 && tri.shareMax > 0.9, `colorBad ${tri.colorBad} colorMaxDelta ${tri.colorMaxDelta} shareMax ${tri.shareMax}`)
 }
 
 // ── 4) THE REST — grindalpha's own exit: a FAST pass (speed 10) through the
