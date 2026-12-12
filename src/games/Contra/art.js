@@ -537,6 +537,12 @@ export function drawPlayer (ctx, p, tick, blue = false, solid = false, rappel = 
     const band = blue ? '#2b6fd4' : C.band
     const tank = blue ? '#a8cfe0' : C.tank
     const pants = blue ? '#16265c' : C.pants
+    // #6681 sprite-fidelity kit: the cabinet's heroes are not flat fills — a
+    // hard dark outline lifts the sprite off the night jungle, a moonlit top
+    // edge and a shaded belly/limb tone give the body its two-tone read
+    // (ART bar: texture, not flat fills). Same palette family, one step down.
+    const tankLo = blue ? '#7fa4b8' : '#c2bca8'
+    const bandLo = blue ? '#1d4f9e' : '#a8271d'
     ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y))
     const f = p.onGround ? Math.floor(p.walk / 4) % 4 : 9
     // #3035 THE SOMERSAULT (ART bar 2 — falls animate): the cabinet turns the
@@ -570,6 +576,8 @@ export function drawPlayer (ctx, p, tick, blue = false, solid = false, rappel = 
             ctx.fillRect(-11, -3, 3, 3); ctx.fillRect(1, -2, 5, 2)
             ctx.fillStyle = tank
             ctx.fillRect(-4, -10, 8, 7)
+            ctx.fillStyle = tankLo
+            ctx.fillRect(-4, -6, 8, 3)   // shaded belly, body sunk low
             ctx.fillStyle = C.skin
             ctx.fillRect(-4, -12, 8, 2)   // shoulders, lowered with the body
             ctx.fillRect(-2, -16, 6, 5)   // head
@@ -592,6 +600,8 @@ export function drawPlayer (ctx, p, tick, blue = false, solid = false, rappel = 
             ctx.fillRect(-16, -4, 4, 4)
             ctx.fillStyle = tank
             ctx.fillRect(-6, -6, 10, 6)
+            ctx.fillStyle = tankLo
+            ctx.fillRect(-6, -3, 10, 3)  // shaded flank, flat on the road
             ctx.fillStyle = C.skin
             ctx.fillRect(2, -7, 3, 3)    // shoulder
             ctx.fillRect(5, -7, 6, 4)    // head, cheek on the deck
@@ -631,18 +641,35 @@ export function drawPlayer (ctx, p, tick, blue = false, solid = false, rappel = 
         ctx.fillRect(-4 - spread / 2, -3, 4, 3)
         ctx.fillRect(0 + spread / 2, -3, 4, 3)
     }
-    // torso
+    // torso — #6681 outlined, two-tone: hard dark edge against the night,
+    // moonlit shoulder line, shaded belly; the tank stops being a flat slab
+    ctx.fillStyle = '#10140c'
+    ctx.fillRect(-5, -23, 10, 12)
     ctx.fillStyle = tank
     ctx.fillRect(-4, -22, 8, 10)
+    ctx.fillStyle = tankLo
+    ctx.fillRect(-4, -16, 8, 4)
     ctx.fillStyle = C.skin
     ctx.fillRect(-4, -24, 8, 3) // shoulders / arms base skin
+    ctx.fillStyle = C.skinDark
+    ctx.fillRect(-4, -22, 8, 1) // shadow line under the shoulders
+    ctx.fillStyle = '#14181f'
+    ctx.fillRect(-4, -13, 8, 1) // belt at the waist
     // head + bandana, facing
+    ctx.fillStyle = '#10140c'
+    ctx.fillRect(-4 + p.face, -32, 8, 8) // head outline
     ctx.fillStyle = C.skin
     ctx.fillRect(-3 + p.face, -31, 6, 7)
+    ctx.fillStyle = C.skinDark
+    ctx.fillRect(-3 + p.face, -25, 6, 1) // jaw shadow
+    ctx.fillStyle = '#20242c'
+    ctx.fillRect(-3 + p.face + (p.face > 0 ? 4 : 1), -29, 1, 2) // eye, facing side
     ctx.fillStyle = C.hair
     ctx.fillRect(-3 + p.face * 2, -32, 4, 2)
     ctx.fillStyle = band
     ctx.fillRect(-4, -32, 8, 3)
+    ctx.fillStyle = bandLo
+    ctx.fillRect(-4, -30, 8, 1) // shaded underside of the band
     // bandana tails stream behind, snapping in the wind
     ctx.fillRect(-p.face * 4 - (p.face > 0 ? 3 : -1), -31 + Math.floor(Math.sin(tick / 5) * 1.5), 4, 2)
     ctx.restore()   // #3035 end of the somersault frame — everything from here
@@ -772,8 +799,18 @@ export function drawSoldier (ctx, s, _tick, loop = 1) {
     else if (moving) { ctx.fillRect(-5, -12, 3, 8); ctx.fillRect(2, -10, 3, 8) }             // push-off
     ctx.fillStyle = '#303020'
     ctx.fillRect(-5, -2, 3, 2); ctx.fillRect(2, -2, 3, 2)
+    ctx.fillStyle = '#4a4a2e'
+    ctx.fillRect(-5, -2, 3, 1); ctx.fillRect(2, -2, 3, 1) // boot top edges
+    // #6681 sprite fidelity: hard outline + two-tone uniform — the soldier
+    // reads as a body at night, not a color chip (ART bar: texture, not fills)
+    ctx.fillStyle = '#10140c'
+    ctx.fillRect(-6, -21, 12, 11)
     ctx.fillStyle = C.uni
     ctx.fillRect(-5, -20, 10, 9)
+    ctx.fillStyle = '#8a9a52'
+    ctx.fillRect(-5, -20, 10, 2)  // moonlit shoulders
+    ctx.fillStyle = C.uniDark
+    ctx.fillRect(-5, -14, 10, 3)  // shaded belly
     // S3 grenadier: dark vest + shell bandolier, and the lob wind-up arm
     if (s.nade) {
         ctx.fillStyle = C.vest
@@ -787,10 +824,20 @@ export function drawSoldier (ctx, s, _tick, loop = 1) {
             ctx.fillRect(dir > 0 ? 4 : -6, -27, 3, 3) // bomb in hand
         }
     }
+    ctx.fillStyle = '#10140c'
+    ctx.fillRect(-4, -27, 8, 7)  // head outline
     ctx.fillStyle = C.skin
     ctx.fillRect(-3, -26, 6, 6)
+    ctx.fillStyle = C.skinDark
+    ctx.fillRect(-3, -21, 6, 1)  // jaw shadow
+    ctx.fillStyle = '#20242c'
+    ctx.fillRect(dir > 0 ? 1 : -2, -24, 1, 2) // eye, facing side
     ctx.fillStyle = C.beret
     ctx.fillRect(-4 + dir, -28, 8, 3)
+    ctx.fillStyle = '#6e1c2a'
+    ctx.fillRect(-4 + dir, -26, 8, 1) // beret shaded underside
+    ctx.fillStyle = '#c4485c'
+    ctx.fillRect(-3 + dir, -28, 2, 1) // top highlight
     // #3067 frogman identity kit: harness X across the chest (the drop rig),
     // the bough he waits on, and a white coil-glint that blinks the launch
     // warning — every threat on this shelf announces itself first.
@@ -806,6 +853,8 @@ export function drawSoldier (ctx, s, _tick, loop = 1) {
     const recoil = s.flash > 0 ? -dir : 0
     ctx.fillStyle = C.gunMetal
     ctx.fillRect((dir > 0 ? 2 : -10) + recoil, -16, 8, 2)
+    ctx.fillStyle = '#2a323c'
+    ctx.fillRect((dir > 0 ? 2 : -10) + recoil, -15, 8, 1) // rifle shadowed underside
     if (s.flash > 0) { // muzzle flash: two-frame star at the barrel tip
         const mx = (dir > 0 ? 11 : -11) + recoil
         ctx.fillStyle = s.flash > 2 ? mz[0] : mz[1]
