@@ -1193,8 +1193,12 @@ function coolOf (weapon) {
 
 // kind rides the (unhashed, cosmetic) event so the shell can size the blast:
 // 'tnt' = barrel/turret demolition, 'kill' = a soldier dropped, 'death' = hero.
-function boom (gs, x, y, hurtTurrets, kind) {
-    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt' })
+// #6444.1 `link` rides the same cosmetic channel: the chain's DEPTH (the
+// trigger is 0, its neighbour 1, …), so the shell's presentation can walk the
+// chain instead of painting it as one blob. Events never ride stateHash (the
+// #3057 law) and every non-chain boom keeps link 0 — byte-identical to before.
+function boom (gs, x, y, hurtTurrets, kind, link = 0) {
+    gs.ev.push({ type: 'boom', x, y, kind: kind || 'tnt', link })
     for (const s of gs.soldiers) if (!s.dead && Math.hypot(s.x - x, s.y - y - 12) < CFG.blastR) killSoldier(gs, s)
     if (hurtTurrets) for (const t of gs.turrets) if (!t.dead && Math.hypot(t.x - x, t.y - 18 - y) < CFG.blastR) hitTurret(gs, t)
     // #3038 the blast meets the BELLY, which sits lower with the profile — but
@@ -1214,8 +1218,8 @@ function boom (gs, x, y, hurtTurrets, kind) {
         if (!br.gone && Math.hypot(br.x - x, br.y - 10 - y) < CFG.blastR) {
             br.gone = true
             gs.score += 500
-            boom(gs, br.x, br.y - 10, true)
-            pop(gs, br.x, br.y - 18, 500)
+            boom(gs, br.x, br.y - 10, true, kind, link + 1)
+            pop(gs, br.x, br.y - 18, 500, link + 1)
         }
     }
 }
@@ -1224,8 +1228,8 @@ function boom (gs, x, y, hurtTurrets, kind) {
 // event stream with its value, so the shell can stamp `+n` where it was earned.
 // Presentation outside the referee (#3035 class): events never enter stateHash
 // (Joust law), pop() draws zero gs.r, and physics never reads a pop.
-function pop (gs, x, y, v) {
-    gs.ev.push({ type: 'pop', x, y, v })
+function pop (gs, x, y, v, link = 0) {
+    gs.ev.push({ type: 'pop', x, y, v, link })
 }
 
 function killSoldier (gs, s) {
