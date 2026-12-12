@@ -94,14 +94,21 @@ for (const b of [
     'QA (studio): checkpoint 2026-11-02T01:00Z',
     'FORGE (b): yielding to QA (studio)',
     'FORGE: no answer by 2026-11-03, took keep the duplicate',
+    // #6586: the lane's own measured-data update false-closed that question
+    // ANSWERED — a space inside the parens + prose after them, no delimiter.
+    'FORGE (lane c) update, 2026-12-12 ~09:50Z — measured data for this question after the box closed',
+    'FORGE (lane games)—note: the ladder stays open',
+    'QA (gpu3090) checkpoint 2026-12-12 — 11 waiting',
 ]) {
-    ok(!isAnswer({ body: b }), `#1418: bot shape not an answer: "${b.slice(0, 40)}…"`)
+    ok(!isAnswer({ body: b }), `#1418/#6586: bot shape not an answer: "${b.slice(0, 40)}…"`)
 }
 for (const b of ['A — cross-lane', 'B', 'yes — ship it', 'FORGE ahead, but take option B']) {
     ok(isAnswer({ body: b }), `#1418: Jon's prose still answers: "${b}"`)
 }
 ok(decide({ ...Q(60), comments: [{ author: 'jalfern', body: 'FORGE (b), rule-4 count line — game code merged' }] }, LATE).state === 'OVERDUE',
     '#1418: the exact #1403 victim event — a slot-prefixed comma comment does not steal Jon\'s decision; the overdue question defaults instead of false-closing ANSWERED')
+ok(decide({ ...Q(61), comments: [{ author: 'jalfern', body: 'FORGE (lane c) update, 2026-12-12 ~09:50Z — measured data for this question after the box closed' }] }, NOW).state === 'AWAITING',
+    '#6586: the exact #6586 victim event — the lane\'s own update comment is not an answer; the question stays AWAITING instead of false-closing ANSWERED')
 ok(decide({ ...Q(7), comments: [{ author: 'jalfern', body: defaultComment('keep the duplicate', LATE) }] }, LATE).state === 'DEFAULTED', 'a taken default reads DEFAULTED, not ANSWERED')
 ok(decide({ ...Q(8), body: '**Lane:** games\nno markers here' }, LATE).state === 'MALFORMED', 'no Default line: MALFORMED (nothing can time out)')
 ok(defaultComment('keep the duplicate', LATE) === 'FORGE: no answer by 2026-10-22, took keep the duplicate', 'default note matches the spec wording exactly')
