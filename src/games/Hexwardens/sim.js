@@ -614,6 +614,11 @@ function markBlood(gs, dead, c, r) {
 // it never reaches a duty term) and fades linearly over GRUDGE_FADE turns
 // since the last stamp: grief cools in about one battle's time, and a
 // killer who keeps killing stays hot (every stamp refreshes t).
+//
+// Rung 9: the memory gets TEETH — grudgeHunt turns a live grudge into a
+// move target (the killer's trail) when nothing is in view, ahead of generic
+// memory and below every duty, the wounded fall-back and the nearest-visible
+// skirmish. See grudgeHunt.
 function markGrudge(gs, dead, killer) {
     if (!killer || !killer.alive) return
     if (!visibleTo(gs, dead.side, killer.c, killer.r)) return   // fog: only seen killers are grudged
@@ -634,6 +639,30 @@ export function grudgeWeight(gs, side, uid) {
     if (age >= GRUDGE_FADE) return 0
     const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
     return w * (1 - age / GRUDGE_FADE)
+}
+
+// THE GRUDGE HUNT (rung 9): the hottest living grudged killer this side can
+// follow — grudgeWeight > 0 with a trail in lastSeen. Hottest first (weight
+// desc), ties by the nearer trail: under the rung-8 weight formula equal
+// weight means equal stack tier AND equal age, so freshness needs no
+// tie-break of its own. The target is the TRAIL tile: computeVision rewrites
+// it every turn the killer is seen, so a killer in view is hunted to the
+// tile and a ghost to the last place this side saw them. A dead killer is
+// never prey; a grudge with no trail (the fog never showed the killer move —
+// markGrudge refuses unseen killers, so this is belt-and-braces) is skipped.
+// Pure, no rng — exported: hexwardenscheck pins it directly.
+export function grudgeHunt(gs, u) {
+    let best = null
+    for (const f of gs.units) {
+        if (!f.alive || f.side === u.side) continue
+        const w = grudgeWeight(gs, u.side, f.id)
+        if (w <= 0) continue
+        const m = gs.lastSeen[u.side][f.id]
+        if (!m) continue                                  // fog: no trail, no hunt
+        const d = hexDist(u.c, u.r, m.c, m.r)
+        if (!best || w > best.w || (w === best.w && d < best.d)) best = { id: f.id, c: m.c, r: m.r, w, d }
+    }
+    return best
 }
 
 // The worst damage `u` would take standing on each landable tile, from the
@@ -819,6 +848,12 @@ export function cpuActUnit(gs, u) {
     }
     // no strike available — move
     const seen = foes.filter((f) => visibleTo(gs, u.side, f.c, f.r))
+    // THE GRUDGE HUNT (rung 9): duty outranks vengeance — a unit with a job
+    // (haul/intercept/screen) never computes a hunt; the wounded fall back
+    // above this chain and never reach it. What remains hunts the remembered
+    // killer's trail ahead of generic memory — but only with nothing in view
+    // (measured: the hunt ABOVE `seen` cost the ford floor a win, #6167).
+    const hunt = u.goal || intruder || fintruder ? null : grudgeHunt(gs, u)
     let target = null
     if (u.goal) {
         // HAUL: the freight's destination outranks everything — the cart
@@ -833,6 +868,12 @@ export function cpuActUnit(gs, u) {
     } else if (seen.length) {
         seen.sort((a, b) => hexDist(u.c, u.r, a.c, a.r) - hexDist(u.c, u.r, b.c, b.r))
         target = { c: seen[0].c, r: seen[0].r, kind: 'seen' }
+    } else if (hunt) {
+        // the grudge hunts: with nothing in view the pack turns on the
+        // remembered killer's trail ahead of generic memory. (Rung 9 measured
+        // this ABOVE `seen` first — it cost the ford floor a win; the narrow
+        // law skirmishes first, hunts the ghost second. See #6167.)
+        target = { c: hunt.c, r: hunt.r, kind: 'hunt' }
     } else if (u.cls === 'general') {
         // AMBUSH PERCH: cover on high ground within 3, nearer the middle than the edge
         let perch = null
@@ -1086,6 +1127,11 @@ export function stateHash(gs) {
     // too — and rung 8's stack count and last-stamp turn both ride it.
     for (const m of gs.blood) for (const [k, n] of m) { put(k); put(n) }
     for (const m of gs.grudge) for (const [id, e] of m) { put(id); put(e.n); put(e.t) }
+    // the trail rides too (rung 9): the grudge hunt steps toward lastSeen,
+    // so the memory of WHERE the enemy was rides the hash like everything.
+    // (lastSeen entries are plain objects — Object.entries; integer-like keys
+    // iterate in ascending order, deterministic across runs.)
+    for (const m of gs.lastSeen) for (const [id, e] of Object.entries(m)) { put(+id); put(e.c); put(e.r); put(e.turn) }
     for (let s = 0; s < 2; s++) {
         let sum = 0
         for (let i = 0; i < TILES; i += 7) sum += gs.observed[s][i]
