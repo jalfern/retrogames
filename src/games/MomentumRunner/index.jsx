@@ -386,15 +386,23 @@ const paintBack = (ctx, c, P, tick, zone) => {
                 }
             })
         }
+        // sky traffic: bare streak lines read as render glitches floating in
+        // the sky, so each gets a dark hull + a blinking nav light — the trail
+        // is now the craft's exhaust, not a stray bar
         for (let i = 0; i < 5; i++) {
             const vx = ((tick * (0.9 + i * 0.23) + i * 340) % (VIEW_W + 160)) - 80
             const vy = 26 + ((i * 53) % 90) - c.y * 0.5
-            ctx.strokeStyle = i % 2 ? 'rgba(141,255,214,0.85)' : 'rgba(255,170,110,0.75)'
+            const col = i % 2 ? 'rgba(141,255,214,0.85)' : 'rgba(255,170,110,0.75)'
+            ctx.strokeStyle = col
             ctx.lineWidth = 2
-            ctx.beginPath(); ctx.moveTo(vx - 14, vy); ctx.lineTo(vx + 6, vy); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(vx - 14, vy); ctx.lineTo(vx - 6, vy); ctx.stroke()
             ctx.strokeStyle = i % 2 ? 'rgba(141,255,214,0.30)' : 'rgba(255,170,110,0.25)'
             ctx.lineWidth = 1
             ctx.beginPath(); ctx.moveTo(vx - 22, vy); ctx.lineTo(vx - 14, vy); ctx.stroke()
+            ctx.fillStyle = 'rgba(5,13,23,0.92)'
+            ctx.fillRect(vx - 6, vy - 2, 12, 5)
+            ctx.fillStyle = (tick + i * 37) % 70 < 35 ? col : 'rgba(120,140,160,0.35)'
+            ctx.fillRect(vx + 4, vy - 1, 2, 2)
         }
     } else if (zone === 1) {
         // far: molten horizon band + smoke pillars
@@ -748,8 +756,20 @@ const MomentumGame = () => {
             hg.addColorStop(0, 'rgba(102,246,255,0.30)')
             hg.addColorStop(1, 'rgba(102,246,255,0)')
             ctx.fillStyle = hg; circle(ctx, 0, 0, 10); ctx.fill()
+            // readability palette (art pass): the night scene is near-black, so
+            // a dark-teal body vanishes into it. Two-tone armor — mid-cyan plates
+            // over dark joints, every limb ringed by a hard dark outline — keeps
+            // the silhouette legible on ANY surface while HERO stays the paint
+            // check's unique core colour.
+            const OUT = 'rgba(2,9,16,0.92)', PLATE = '#2fb9d8', JOINT = '#0d3a4e'
+            const cap = (x1, y1, x2, y2, w, col) => {
+                capsule(ctx, x1, y1, x2, y2, w + 2.4, OUT)
+                capsule(ctx, x1, y1, x2, y2, w, col)
+            }
             if (p.mode === 'air' || p.rolling) {
-                // curled into a glowing ball
+                // curled into a glowing ball — dark ring first so the spin
+                // reads against the deck glow, then rotating spokes + glint
+                circle(ctx, 0, 0, BODY_R + 1.6); ctx.fillStyle = OUT; ctx.fill()
                 ctx.fillStyle = HERO_DARK; circle(ctx, 0, 0, BODY_R); ctx.fill()
                 ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 2; circle(ctx, 0, 0, BODY_R + 0.6); ctx.stroke()
                 ctx.strokeStyle = HERO; ctx.lineWidth = 2
@@ -757,6 +777,8 @@ const MomentumGame = () => {
                     const a = ph * 1.6 + i * (Math.PI * 2 / 3)
                     ctx.beginPath(); ctx.arc(0, 0, 6.5, a, a + 1.2); ctx.stroke()
                 }
+                ctx.fillStyle = '#eaffff'
+                circle(ctx, Math.cos(ph * 1.6) * 6.5, Math.sin(ph * 1.6) * 6.5, 1.3); ctx.fill()
                 ctx.fillStyle = HERO
                 ctx.beginPath(); ctx.ellipse(2.6, -1.6, 3.2, 2, 0, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#eaffff'; circle(ctx, 0, 0, 2.4); ctx.fill()
@@ -767,26 +789,28 @@ const MomentumGame = () => {
                 const swA = Math.sin(ph), swB = Math.sin(ph + Math.PI)
                 const liftA = Math.max(0, Math.cos(ph)) * 3, liftB = Math.max(0, Math.cos(ph + Math.PI)) * 3
                 const hipX = -0.5, hipY = 4
-                const leg = (fx, fy, col, shoe, rim) => {
+                // contact shadow: anchors the figure to the deck so it stops
+                // reading as a floating smudge at speed
+                ctx.fillStyle = 'rgba(1,6,12,0.45)'
+                ctx.beginPath(); ctx.ellipse(0.5, 10.6, 7.5, 2.1, 0, 0, Math.PI * 2); ctx.fill()
+                const leg = (fx, fy, col, shoe) => {
                     const kx = (hipX + fx) / 2 + 1.6, ky = (hipY + fy) / 2 - 0.5
-                    if (rim) { capsule(ctx, hipX, hipY, kx, ky, 4.0, rim); capsule(ctx, kx, ky, fx, fy, 3.6, rim) }
-                    capsule(ctx, hipX, hipY, kx, ky, 2.6, col)
-                    capsule(ctx, kx, ky, fx, fy, 2.2, col)
-                    capsule(ctx, fx, fy, fx + 2.2, fy, 1.8, shoe)
+                    cap(hipX, hipY, kx, ky, 2.6, col)
+                    cap(kx, ky, fx, fy, 2.2, col)
+                    cap(fx, fy, fx + 2.2, fy, 1.8, shoe)
                 }
-                leg(hipX + swB * 5.2, 9 - liftB, '#081c26', 'rgba(102,246,255,0.55)', null)   // back leg
-                capsule(ctx, hipX, hipY, 1.5, -5, 6.0, HERO_EDGE)                      // torso rim
-                capsule(ctx, hipX, hipY, 1.5, -5, 4.6, HERO_DARK)                        // torso
-                capsule(ctx, hipX - 1, hipY - 0.5, 0.5, -4.5, 1.2, HERO_EDGE)
-                leg(hipX + swA * 5.2, 9 - liftA, HERO_DARK, HERO, HERO_EDGE)             // front leg
-                capsule(ctx, 1, -4.5, 1 + swB * 3.6, -2.2, 2, '#081c26')                 // arms
-                capsule(ctx, 1, -4.5, 1 + swA * 3.6, -2.2, 2, HERO_DARK)
-                ctx.fillStyle = HERO_DARK; circle(ctx, 3.4, -7.6, 2.8); ctx.fill()       // head
-                ctx.strokeStyle = HERO_EDGE; ctx.lineWidth = 1.5; circle(ctx, 3.4, -7.6, 2.8); ctx.stroke()
-                ctx.fillStyle = HERO                                                        // visor
-                ctx.beginPath(); ctx.ellipse(4.3, -7.6, 1.9, 1.3, 0, 0, Math.PI * 2); ctx.fill()
-                ctx.fillStyle = '#eaffff'; circle(ctx, 4.8, -7.9, 0.5); ctx.fill()
-                ctx.fillStyle = HERO; circle(ctx, 0.8, -0.5, 3.2); ctx.fill()             // chest core
+                leg(hipX + swB * 5.2, 9 - liftB, JOINT, 'rgba(102,246,255,0.55)')      // back leg
+                cap(hipX, hipY, 1.5, -5, 4.6, PLATE)                                   // torso plate
+                capsule(ctx, hipX - 1, hipY - 0.5, 0.5, -4.5, 1.2, HERO_EDGE)          // chest seam light
+                leg(hipX + swA * 5.2, 9 - liftA, JOINT, HERO)                          // front leg
+                cap(1, -4.5, 1 + swB * 3.6, -2.2, 2, JOINT)                            // back arm
+                cap(1, -4.5, 1 + swA * 3.6, -2.2, 2, PLATE)                            // front arm
+                circle(ctx, 3.4, -7.6, 3.6); ctx.fillStyle = OUT; ctx.fill()           // head
+                ctx.fillStyle = JOINT; circle(ctx, 3.4, -7.6, 2.8); ctx.fill()
+                ctx.fillStyle = PLATE                                                  // visor, wider
+                ctx.beginPath(); ctx.ellipse(4.4, -7.6, 2.4, 1.5, 0, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = '#eaffff'; circle(ctx, 5.0, -7.9, 0.6); ctx.fill()
+                ctx.fillStyle = HERO; circle(ctx, 0.8, -0.5, 3.2); ctx.fill()          // chest core
                 ctx.fillStyle = '#eaffff'; circle(ctx, 0.8, -0.5, 1.2); ctx.fill()
                 if (spd > RUN_TOP) {                                                       // sprint thruster
                     const fl = 5 + Math.sin(gs.tick * 0.6) * 2 + Math.min(4, (spd - RUN_TOP) * 0.01)
