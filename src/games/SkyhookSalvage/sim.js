@@ -179,7 +179,7 @@ export function makeGame(seed) {
         over: null,
         wrecks: [],
         rigs: [],
-        winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false, warned: false },
+        winch: { state: 'stowed', L: CABLE_MIN, ox: 0, oz: 0, vx: 0, vz: 0, wreck: null, wet: false, warned: false, alled: false },
         nextStrike: STRIKE_MEAN * (0.5 + rng()),
         cells: [],        // slice 4: storm systems — the weather has structure
         strike: null,     // slice 4: the pending bolt {x, z, fuse} — sim state, hashed
@@ -628,7 +628,7 @@ export function tickSim(g, pad = {}) {
     const homeHook = () => {
         wch.state = 'stowed'; wch.wreck = null; wch.wet = false
         wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
-        wch.warned = false
+        wch.warned = false; wch.alled = false
     }
     if (wch.state === 'stowed') {
         if (motor) {
@@ -669,7 +669,7 @@ export function tickSim(g, pad = {}) {
     } else if (wch.state === 'hooked') {
         if (motor) wch.state = 'hauling'
     } else if (wch.state === 'hauling') {
-        if (!motor) { wch.state = 'hooked'; wch.warned = false }   // release: the load hangs and swings — the callout gets a fresh episode
+        if (!motor) { wch.state = 'hooked'; wch.warned = false; wch.alled = false }   // release: the load hangs and swings — the callouts get a fresh episode
         else {
             const hp = hookPos(g)
             const surf = seaHeight(g.sea, hp.x, hp.z, g.t, g.storm)
@@ -753,6 +753,23 @@ export function tickSim(g, pad = {}) {
                 g.wrecks = g.wrecks.filter((x) => x !== w)
                 g.events.push({ type: 'stow', x: w.x, z: w.z })
                 homeHook()
+            } else if (!wch.alled) {
+                // — the final-delivery call (#6424) — the ring brake already
+                // tells the approach (contract === 1 crawls her down); this is
+                // the haul's own voice: the carried load's target rig is asking
+                // for its LAST delivery — set this one down and fill the board.
+                // Once per haul (the latch mirrors wch.warned: reset on release
+                // and on the home-hook), and only when nothing else spoke this
+                // tick — no deck catch, no out-of-range, no stow.
+                let nr = null, nd = CARRY_RANGE
+                for (const r of g.rigs) {
+                    const d = Math.hypot(r.x - s.x, r.z - s.z)
+                    if (r.contract === 1 && d < nd) { nd = d; nr = r }
+                }
+                if (nr) {
+                    wch.alled = true
+                    g.events.push({ type: 'lastcall', x: nr.x, z: nr.z })
+                }
             }
         }
     } else if (wch.state === 'retracting') {

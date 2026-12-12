@@ -579,6 +579,12 @@ export default function SkyhookSalvageGame() {
                     say('OUT OF RANGE — RELEASE, CREEP IN, HAUL AGAIN', 3.0)
                     audioController.playTone(392, 0.12, 'square', 0.1)
                     audioController.playTone(311, 0.18, 'square', 0.1, 0.13)
+                } else if (ev.type === 'lastcall') {
+                    // the final delivery for this rig (#6424) — one rising
+                    // call, sine not square: set this load down, fill the contract
+                    say('LAST LOAD FOR THIS RIG — SET HER DOWN, FILL THE CONTRACT', 3.0)
+                    audioController.playTone(587, 0.1, 'sine', 0.11)
+                    audioController.playTone(880, 0.2, 'sine', 0.09, 0.13)
                 } else if (ev.type === 'warn') {
                     // the amber ring is where the bolt will fall — climb above
                     // the arc and the surge finds the water instead of her
