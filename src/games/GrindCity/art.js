@@ -412,6 +412,18 @@ export function buildPuddles(scene) {
 // reads ONE composited surface (the basin's field), not two faces. The step is
 // two-pass (advance, then curve against the FINAL field this tick), spawn takes
 // the field too, and cross()/filmProbe sign the tallest crossing lift.
+// #3941 slice 206 — THE CROSSING KEEPS ONE ALPHA: the composition slice 205
+// made of the SHAPE now reaches the PIXELS. Where k films share a pixel, the
+// pair composites to ONE film's density — not k films' worth. Each ring counts
+// the live peers whose annulus band-crosses its OWN (the exact triangle law:
+// lo ≤ d ≤ hi over the shells [0.82·r, r]), and yields its fade:
+// opacity = 1 − (1 − base)^(1/k). k = 1 answers the fade EXACTLY — a lone
+// ring is slice 205's law byte-identical (degenerate subsumption) — and the
+// yield rides the second pass, so the film is never a frame behind. slice
+// 202's fade literal stays byte-untouched in the advance pass; fadeBase is
+// its one NEW source for the yield's readers. Zero sim bytes, zero puddles
+// bytes: the yield touches material.opacity only, never geometry — the
+// grindswell/grindfilm probe numbers cannot move.
 const RIPPLE_POOL = 10
 
 // The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
@@ -446,6 +458,45 @@ function curveRing(it, r, age) {
     }
     ringGeo.computeVertexNormals()
     pos.needsUpdate = true
+}
+
+// #3941 slice 206 — THE CROSSING KEEPS ONE ALPHA. The ring's fade (slice
+// 202's literal, byte-untouched in the advance pass) with ONE new source for
+// the yield's readers — the number lives once here, the advance line stays
+// as slice 202's pins own it.
+function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }
+
+// Do the two rings' annulus bands share a pixel? Exact and closed form: a
+// point at distance ρ_i ∈ [0.82·ra, ra] from a and ρ_j ∈ [0.82·rb, rb] from
+// b exists at center distance d iff a triangle with sides ρ_i, ρ_j, d exists
+// (law of cosines, cos ∈ [−1,1]) — i.e. lo ≤ d ≤ hi, lo = the shells' own
+// gap max(0, 0.82ra − rb, 0.82rb − ra), hi = ra + rb. This covers the
+// crossing case (the circles intersect) AND the nested case (a small ring's
+// far edge inside a big ring's inner-edge band without the circles crossing),
+// and refuses the hole case (a fresh ring inside an old ring's hole shares
+// no pixel — lo refuses it). r IS the scale: slice 202's own law. The 0.82
+// is the geometry's own inner ratio (RingGeometry(0.82, 1, …)) — a matched
+// literal, pinned on both sides by grindcheck.
+function bandCross(a, b) {
+    const d = Math.hypot(a.x - b.x, a.z - b.z)
+    const ra = a.mesh.scale.x
+    const rb = b.mesh.scale.x
+    const lo = Math.max(0, 0.82 * ra - rb, 0.82 * rb - ra)
+    return d >= lo && d <= ra + rb
+}
+
+// The yield: k = 1 + the number of live peers that band-cross this ring.
+// k films sharing a pixel composite (src-over) to 1 − (1−a')^k; solving
+// THAT equal to the single-film fade base gives a' = 1 − (1−base)^(1/k).
+// k = 1 answers base EXACTLY — a lone ring (and every ring whose peers do
+// not cross it) is slice 205's law byte-identical. Different ages at one
+// crossing each yield for their own share: the pair composites between the
+// two fades, exact single-film density when the pair shares k and age.
+function alphaYield(it, field) {
+    let k = 1
+    for (const j of field) if (j !== it && bandCross(it, j)) k++
+    const base = fadeBase(it)
+    return k === 1 ? base : 1 - Math.pow(1 - base, 1 / k)
 }
 
 export function buildRipples(scene) {
@@ -486,6 +537,7 @@ export function buildRipples(scene) {
             it.mesh.scale.set(RIPPLE_R0, 1, RIPPLE_R0)
             it.mesh.material.opacity = 0.45
             it.field = liveField()   // slice 205 — born over any living crossing: already composed, no first-frame pop
+            it.mesh.material.opacity = alphaYield(it, it.field)   // slice 206 — born over a crossing: born thin (no first-frame pop)
             curveRing(it, RIPPLE_R0, it.age)
         },
         step(dt) {
@@ -509,6 +561,7 @@ export function buildRipples(scene) {
             for (const it of field) {
                 const r = it.mesh.scale.x
                 it.field = field
+                it.mesh.material.opacity = alphaYield(it, field)   // slice 206 — the crossing keeps one alpha (final radii, final field: never a frame behind)
                 curveRing(it, r, it.age)
             }
         },
@@ -544,6 +597,22 @@ export function buildRipples(scene) {
                         const d = pos.getY(i) - own
                         if (d > m) m = d
                     }
+                }
+            }
+            return m
+        },
+        // #3941 slice 206 — the thinnest yield ratio on the live field:
+        // min(opacity / fade) over the live rings (1 while no ring yields —
+        // lone rings and non-crossing crowds alike; < 1 exactly where two
+        // films share pixels). The DEV probe's proof the crossing keeps one
+        // alpha on the PAGE, not only in Node.
+        crossAlpha() {
+            let m = 1
+            for (const it of pool) {
+                if (it.age < RIPPLE_LIFE_S && it.mesh.visible) {
+                    const base = fadeBase(it)
+                    const ratio = base > 0 ? it.mesh.material.opacity / base : 1
+                    if (ratio < m) m = ratio
                 }
             }
             return m
