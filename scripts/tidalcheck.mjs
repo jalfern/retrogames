@@ -35,6 +35,7 @@
 //      node scripts/tidalcheck.mjs --mutate=wakerideglow (haze rides above the crests → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
+//      node scripts/tidalcheck.mjs --mutate=judgerim    (rim judgement returns → red, #6168 rung 12)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -255,6 +256,10 @@ if (MUT) {
         wallgrind0: { file: 'src/games/TidalRush/sim.js', from: 'export const WALL_GRIND = 0.10', to: 'export const WALL_GRIND = 0', note: 'headland scrub zeroed — the bank is glass' },
         // rung 11 (#6168): the nose never rolls along the shore — the anchor law returns.
         wallrate0: { file: 'src/games/TidalRush/sim.js', from: 'export const SKIM_RATE = 3.0', to: 'export const SKIM_RATE = 0', note: 'skim roll dead — head-on grind anchors again' },
+        // rung 12 (#6168): the rim returns — the side is read at first contact
+        // with the circle instead of at passage: a correct passage corrected
+        // late reads MISS, and the grid spawn pre-judges gate 0 before GO.
+        judgerim: { file: 'src/games/TidalRush/sim.js', from: 'if (along >= 0) judgeGate(gs, c, gt, i)', to: 'judgeGate(gs, c, gt, i)', note: 'rim judgement returns — the side is read at first contact, not at passage' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -338,6 +343,63 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     y1.crafts[0].progress = gy.arc - 2; y1.crafts[0].progIdx = Math.round(((gy.arc - 2) / y1.course.len) * 720) % 720
     for (let i = 0; i < 40 && y1.crafts[0].judged[1] === 0; i++) step(y1, { throttle: 1, steer: 0, brake: false, a: false, b: false })
     ok('YELLOW judged clean on ITS correct side (mirror of red)', y1.crafts[0].judged[1] === 1)
+
+    // rung 12 (#6168): the side is read at PASSAGE, not at the rim. A gate
+    // inside the circle but UPSTREAM of the buoy stays armed — a craft that
+    // corrects to the clean side before the buoy counts, and one that drifts
+    // to the wrong side before the buoy misses there. The rim law judged the
+    // contact tick: a correct passage corrected late read MISS up to 0.56 s
+    // before the hull reached the buoy, and a grid spawn inside the radius
+    // pre-judged gate 0 before GO.
+    {
+        const g = makeGame(7); const g0 = g.course.gates[0] // RED: clean = left of it
+        const tan = g0.tangent, lat = { x: tan.z, z: -tan.x }
+        const p = g.crafts[0]
+        const NO = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+        const place = (aLat, aAlong) => {
+            p.x = g0.x + lat.x * aLat + tan.x * aAlong
+            p.z = g0.z + lat.z * aLat + tan.z * aAlong
+            p.heading = Math.atan2(tan.x, tan.z); p.speed = 12
+            p.progress = g0.arc + aAlong
+            p.progIdx = Math.round(((g0.arc + aAlong) / g.course.len) * 720) % 720
+        }
+        // wrong side (right of a RED buoy), 6 m upstream, inside the circle:
+        // armed — the rim law judged THIS tick (a miss); the passage law waits.
+        place(-3, -6)
+        step(g, NO)
+        ok('a gate upstream of its buoy stays armed — no rim judgement', p.judged[0] === 0)
+        // the rider corrects to the clean side before the buoy: still armed
+        // (upstream is upstream), and the passage reads it clean — the rim law
+        // had already stamped MISS at contact.
+        place(2.5, -3)
+        step(g, NO)
+        ok('the correction upstream does not judge early — armed stays armed', p.judged[0] === 0)
+        place(2.5, 0.5)
+        step(g, NO)
+        ok('a late correction to the clean side counts at passage', p.judged[0] === 1)
+    }
+    {
+        // the mirror: clean at the rim, wrong side AT the buoy ⇒ miss at
+        // passage. The rim law stamped this CLEAN at contact — a free pass
+        // for a physically wrong ride.
+        const g = makeGame(7); const g0 = g.course.gates[0]
+        const tan = g0.tangent, lat = { x: tan.z, z: -tan.x }
+        const p = g.crafts[0]
+        const NO = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+        const place = (aLat, aAlong) => {
+            p.x = g0.x + lat.x * aLat + tan.x * aAlong
+            p.z = g0.z + lat.z * aLat + tan.z * aAlong
+            p.heading = Math.atan2(tan.x, tan.z); p.speed = 12
+            p.progress = g0.arc + aAlong
+            p.progIdx = Math.round(((g0.arc + aAlong) / g.course.len) * 720) % 720
+        }
+        place(3, -6)
+        step(g, NO)
+        ok('a clean-side approach upstream stays armed too', p.judged[0] === 0)
+        place(-2.5, 0.5)
+        step(g, NO)
+        ok('drifting to the wrong side before the buoy misses AT passage', p.judged[0] === -1)
+    }
 }
 
 // 4. skip policing rides PROGRESS (rung-2 rewrite of the corridor rule):
@@ -441,7 +503,18 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const fly = (g, vy = 4.5, lift = 4.5) => {
         for (let t = 0; t < 92; t++) step(g, idle) // wait out the start lights
         const p = g.crafts[0]
-        p.airborne = true; p.vy = vy; p.y = heightAt(p.x, p.z, g.t, g.seaCur) + lift; p.speed = 12
+        // rung 12 (#6168): launch from a gate-INERT spot. The old spawn-side
+        // air crossed gate 0's abeam line mid-flight and the passage law
+        // (rightly) paid +100 — tricks must be tested away from the course.
+        // (0,-20) is 26 m from every buoy over the whole air; heading -x runs
+        // upstream of gate 0 (along stays < 0 — no judgement, no skip);
+        // progress sits at gate 0's arc, inside both skip margins.
+        p.x = 0; p.z = -20
+        p.heading = Math.atan2(-1, 0) // -x: away from the slalom
+        p.speed = 12
+        p.progress = g.course.gates[0].arc
+        p.progIdx = Math.round((g.course.gates[0].arc / g.course.len) * 720) % 720
+        p.airborne = true; p.vy = vy; p.y = heightAt(p.x, p.z, g.t, g.seaCur) + lift
     }
 
     // FLIP: brake alone through a full air.

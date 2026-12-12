@@ -4,7 +4,8 @@
 //
 // Rules (Wave Race 64, N64 1996 — its five signatures, own IP):
 //  • buoy slalom — gates alternate RED (pass on the right) and YELLOW (pass on
-//    the left); judged by the craft's heading at the moment it takes the gate;
+//    the left); judged by the craft's heading at the moment of physical passage
+//    — abeam of the buoy, never at the circle's rim (#6168 rung 12);
 //  • clean pass charges the sprint boost + scores; a miss (wrong side, or
 //    skipping past the gate line) chokes the throttle for a beat;
 //  • the hull rides the analytic swell field (water.js): matched surface vy on
@@ -556,11 +557,22 @@ function stepCraft(gs, c, pad) {
         const gt = g[i]
         const dx = c.x - gt.x, dz = c.z - gt.z
         const d2 = dx * dx + dz * dz
-        if (d2 < GATE_R * GATE_R) { judgeGate(gs, c, gt, i); continue }
         // Past the gate line, unjudged ⇒ skipped — by geometry OR by course
         // progress. No lateral corridor: rung 1 let a craft skirt 40 m outside
         // the line unjudged; progress keeps boundary-crawlers honest too.
         const along = gt.tangent.x * dx + gt.tangent.z * dz
+        if (d2 < GATE_R * GATE_R) {
+            // The side is read at PASSAGE, not at the rim (#6168 rung 12): the
+            // hull must reach the buoy's abeam line (along >= 0) before the
+            // gate judges — WR64 takes the gate AT the gate. Inside the circle
+            // but upstream of the buoy the gate stays armed: a late correction
+            // to the clean side still counts (measured: a hull riding 5 cm
+            // wrong at the rim read MISS, then passed the buoy 30 cm clean),
+            // and a grid spawn inside the radius no longer pre-judges gate 0
+            // before GO.
+            if (along >= 0) judgeGate(gs, c, gt, i)
+            continue
+        }
         if (along > SKIP_MARGIN || c.progress > c.targetArc + SKIP_MARGIN) {
             c.judged[i] = -1
             c.penalty = PENALTY_T
