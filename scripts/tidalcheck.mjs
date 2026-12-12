@@ -165,9 +165,16 @@ if (MUT) {
         // slice 4: the trough bite dies — hulls never sit lower in deep water.
         // The sink-law pin must go red.
         sinkoff: { from: '? Math.min(1, trough * SINK_GAIN) : 0', to: '? 0 : 0', note: 'trough bite dead — the hull never sits lower' },
-        // #3357 item 1: the pop collapses back to the chase-cam-invisible
-        // extension. The legibility pin must go red.
-        popweak: { file: 'src/games/TidalRush/index.jsx', from: 'Math.min(1.3, tuck) + 0.30 * pop - 0.34 * absorb', to: 'Math.min(1.3, tuck) + 0.24 * pop - 0.34 * absorb', note: 'pop knee extension shrinks — invisible at the chase cam' },
+        // #3357 item 1 (retargeted by the #6168 rider-limb chain): the pop hip
+        // push shrinks back to a chase-cam-invisible flicker. The legibility
+        // pin must go red.
+        popweak: { file: 'src/games/TidalRush/index.jsx', from: '+ 0.16 * pop - 0.10 * absorb', to: '+ 0.04 * pop - 0.10 * absorb', note: 'pop hip push shrinks — invisible at the chase cam' },
+        // #6168 rider-limb chain: the toe point goes flat — a pop and a fast
+        // pop share the same silent feet. The legibility pin must go red.
+        toeflat: { file: 'src/games/TidalRush/index.jsx', from: 'leg.foot.rotation.x = 0.42 * pop - 0.16 * absorb', to: 'leg.foot.rotation.x = 0 * pop - 0.16 * absorb', note: 'toe point flat — the pop loses its feet' },
+        // #6168 rider-limb chain: the knee stops folding on absorb — every
+        // landing lands on the same straight legs, the fold gone.
+        kneefold: { file: 'src/games/TidalRush/index.jsx', from: 'leg.knee.rotation.x = -(0.55 * tk + 0.34 * absorb)', to: 'leg.knee.rotation.x = -(0.55 * tk)', note: 'knee stops folding — absorb lands on straight legs' },
         // #3389 — HUD chrome clearance: each column loses its safe-area composition.
         // Anchored with the side property so each swap hits exactly one column.
         hudlowsat: { file: 'src/games/TidalRush/index.jsx', from: "top: 'calc(5.25rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))'", to: "top: '4.75rem', left: 'calc(0.75rem + var(--sal, 0px))'", note: 'score column ignores safe-area top — ARCADE/FEEDBACK sit on it on notched phones' },
@@ -2151,19 +2158,40 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     }
 
     // #3357 item 1 — the takeoff pop must survive the chase cam (~9 m, phone
-    // widths). The knee-extension kick and the rise are pinned above the
-    // levels that read as nothing at distance; the sim's decay window is NOT
-    // touched here (that would be gameplay), only the extension is larger.
+    // widths). The #6168 rider-limb chain redistributes it: the HIP pushes, the
+    // RISE lifts, the TOE points — each term pinned above the level that reads
+    // as nothing at distance. The sim's decay window is NOT touched here (that
+    // would be gameplay), only the distribution is. The knee is pinned straight
+    // on pop by construction (no knee term rides pop) and folds ONLY on absorb
+    // and tuck — the two moments pay through different joints.
     {
         const jsxPose2 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'TidalRush', 'index.jsx'), 'utf8')
         const lbR = jsxPose2.match(/lowerBody\.rotation\.x\s*=\s*[^;\n]*\+\s*([\d.]+)\s*\*\s*pop/)
-        ok('#3357 the pop knee extension reads at the chase cam (≥ 0.30)',
-            !!lbR && parseFloat(lbR[1]) >= 0.30,
-            lbR ? `knee kick=${lbR[1]}` : 'no pop term on lowerBody.rotation.x')
+        ok('#3357 the pop hip push reads at the chase cam (≥ 0.14)',
+            !!lbR && parseFloat(lbR[1]) >= 0.14,
+            lbR ? `hip kick=${lbR[1]}` : 'no pop term on lowerBody.rotation.x')
         const lbY = jsxPose2.match(/lowerBody\.position\.y\s*=\s*[^;\n]*\+\s*([\d.]+)\s*\*\s*pop/)
         ok('#3357 the pop rise reads at the chase cam (≥ 0.15)',
             !!lbY && parseFloat(lbY[1]) >= 0.15,
             lbY ? `rise=${lbY[1]}` : 'no pop term on lowerBody.position.y')
+        const ftR = jsxPose2.match(/foot\.rotation\.x\s*=\s*([\d.]+)\s*\*\s*pop/)
+        ok('#6168 the pop toe point reads at the chase cam (≥ 0.35)',
+            !!ftR && parseFloat(ftR[1]) >= 0.35,
+            ftR ? `toe=${ftR[1]}` : 'no pop term on foot.rotation.x')
+        const knA = jsxPose2.match(/knee\.rotation\.x\s*=\s*-\([^;\n]*\+\s*([\d.]+)\s*\*\s*absorb/)
+        ok('#6168 the absorb knee fold reads at the chase cam (≥ 0.25)',
+            !!knA && parseFloat(knA[1]) >= 0.25,
+            knA ? `fold=${knA[1]}` : 'no absorb term on knee.rotation.x')
+        const knT = jsxPose2.match(/knee\.rotation\.x\s*=\s*-\(\s*([\d.]+)\s*\*\s*tk/)
+        ok('#6168 the tuck folds the knee into the bike tuck (≥ 0.4)',
+            !!knT && parseFloat(knT[1]) >= 0.4,
+            knT ? `tuck=${knT[1]}` : 'no tk term on knee.rotation.x')
+        // the knee owns NO pop term — a pop and a fast pop keep the same
+        // straight knee; only the hip, rise and toe carry the moment.
+        const knP = jsxPose2.match(/knee\.rotation\.x\s*=\s*[^;\n]+/)
+        ok('#6168 the knee carries no pop term — pop stays a straight-leg extension',
+            !!knP && !/\bpop\b/.test(knP[0]),
+            knP ? knP[0].trim() : 'no knee.rotation.x line')
     }
 }
 

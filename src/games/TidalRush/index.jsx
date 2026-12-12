@@ -939,8 +939,28 @@ const TidalRushGame = () => {
                     // the pop vanished at the chase cam (~9 m) on phone widths, so
                     // the knee extension and rise are pushed up (larger, not faster
                     // — the sim's decay window is untouched, gameplay unchanged).
-                    m.lowerBody.rotation.x = -0.22 * land - 0.32 * Math.min(1.3, tuck) + 0.30 * pop - 0.34 * absorb
+                    // #6168 rider-limb slice: the hip alone no longer owns every
+                    // moment — the two-bone chain lets each moment pay through a
+                    // DIFFERENT joint. POP = hip push + toe-off point (the knee
+                    // stays straight: extension, not fold). ABSORB = the knee fold
+                    // + heel kick (compression; the hip only supplements). TUCK
+                    // folds the knee into the bike-tuck instead of swinging the
+                    // whole leg. The rise line is untouched (#3357's readability
+                    // law); the extension redistributes — total leg motion is
+                    // LARGER than the old single hinge, never smaller.
+                    const tk = Math.min(1.3, tuck)
+                    m.lowerBody.rotation.x = -0.22 * land - 0.14 * tk + 0.16 * pop - 0.10 * absorb
                     m.lowerBody.position.y = 0.85 + 0.15 * tuck - 0.10 * land + 0.15 * pop - 0.18 * absorb
+                    for (const leg of m.legs || []) {
+                        // heel-kick-UP fold (negative = the ankle swings up-back
+                        // off the deck): the tuck's bike-tuck and the landing's
+                        // compression are the knee's; pop's knee stays straight.
+                        leg.knee.rotation.x = -(0.55 * tk + 0.34 * absorb)
+                        // toe-off point: the foot swings toe-down as the hull
+                        // leaves the crest — pop's ankle signature; a hard slap
+                        // dorsiflexes it (toes lift) instead.
+                        leg.foot.rotation.x = 0.42 * pop - 0.16 * absorb
+                    }
                 }
                 // the torso absorbs the slap; the head rides the same jolt.
                 // The wind-over squashes the torso; the hold stretches it.
@@ -1545,6 +1565,23 @@ const TidalRushGame = () => {
                         side: gt ? gt.side : 0, judged: c.judged.join(''),
                     }
                 },
+                // #6168 rider-limb slice: the cosmetic windows by hand + the
+                // MESH joints read back — a browser leg can prove the drawn pose
+                // matches the logical state (drawn == logical, FORGE step 6).
+                // Cosmetic kind: never hashed, never on the wire (same as grab).
+                pose: (o = {}) => {
+                    const c0 = gs.crafts[0]
+                    if (o.pop != null) c0.pop = Math.max(0, Math.min(1, o.pop))
+                    if (o.absorb != null) c0.absorb = Math.max(0, Math.min(1, o.absorb))
+                },
+                joints: () => {
+                    const m = skiMeshes[0]
+                    return {
+                        hip: m.lowerBody ? m.lowerBody.rotation.x : 0,
+                        hipY: m.lowerBody ? m.lowerBody.position.y : 0.85,
+                        legs: (m.legs || []).map((l) => ({ knee: l.knee.rotation.x, foot: l.foot.rotation.x })),
+                    }
+                },
                 evidence: () => ({ rows: evidence.rows.length, text: evidence.text(net.code, mySeat()) }),
                 autoDrive: (n = 60) => {
                     // DEV-only: drive Kai with the game's OWN autopilot through the
@@ -1612,6 +1649,10 @@ const TidalRushGame = () => {
                 actions: [
                     { label: 'FULL BOOST', run: () => { gs.crafts[0].boost = 1 } },
                     { label: 'CLEAR GATES', run: () => { gs.crafts[0].judged = gs.crafts[0].judged.map(() => 1) } },
+                    // #6168 rider-limb slice: pose the two moments by hand so the
+                    // joint distributions can be eyeballed (cosmetic only).
+                    { label: 'POSE: POP', run: () => window.__tidalTest.pose({ pop: 1, absorb: 0 }) },
+                    { label: 'POSE: ABSORB', run: () => window.__tidalTest.pose({ pop: 0, absorb: 1 }) },
                     { label: 'PROGNOSIS', run: () => window.__tidalTest.prognose() },
                 ],
             })
