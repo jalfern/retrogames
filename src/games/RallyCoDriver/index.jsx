@@ -57,6 +57,8 @@ const LIT_ROCK = '#202938'
 const SPEC_CHEVRON = 'rgba(255,244,214,0.85)' // reflective tip on the corner boards
 const POST_CORE = 'rgba(255,255,255,0.85)' // hot core in a lit reflector post
 const HEADLIGHT_RANGE = 110 // world units the cones genuinely reach
+const TAIL_FADE_NEAR = 14   // the ribbon stays solid this far behind the car…
+const TAIL_FADE_FAR = 80    // …and dissolves into the ground by its tail (#6713)
 const headLit = (d) => (d <= 0 ? 1 : Math.max(0, 1 - d / HEADLIGHT_RANGE))
 
 const G = GAMES.find((g) => g.label === 'RALLY CO-DRIVER')
@@ -714,6 +716,7 @@ export default function RallyCoDriver() {
                 const nx = -Math.sin(p.heading), ny = Math.cos(p.heading) // right vector
                 out.push({
                     d,
+                    ux: nx, uy: ny, // outward unit normal — rough grain hangs off it
                     lx: p.x + nx * (ROAD_HALF + SHOULDER), ly: p.y + ny * (ROAD_HALF + SHOULDER),
                     rx: p.x - nx * (ROAD_HALF + SHOULDER), ry: p.y - ny * (ROAD_HALF + SHOULDER),
                     cx: p.x, cy: p.y,
@@ -726,8 +729,10 @@ export default function RallyCoDriver() {
 
         const fogAlpha = (d, vis) => {
             // solid near the car, gone at the fog cut — the road literally
-            // stops existing where the hill or the fog eats it
-            if (d < 0) return 1
+            // stops existing where the hill or the fog eats it. Behind the car
+            // the ribbon dissolves into the ground over the tail stretch
+            // instead of ending on a hard cut edge (#6713 critique 1)
+            if (d < 0) return d > -TAIL_FADE_NEAR ? 1 : Math.max(0, (d + TAIL_FADE_FAR) / (TAIL_FADE_FAR - TAIL_FADE_NEAR))
             if (d >= vis) return 0
             if (d < vis * 0.65) return 1
             return (vis - d) / (vis * 0.35)
@@ -873,15 +878,57 @@ export default function RallyCoDriver() {
             ctx.stroke()
             ctx.globalAlpha = 1
 
+            // ground plane (#6713 critique 1): below the ridge the night needs
+            // earth, not more sky — a graded dirt/rough tone in its own hue, so
+            // ground/road/sky layer the way the classics stack them, plus a cool
+            // haze at the seam so the horizon is a place, not a cut.
+            const HOR = H * 0.44
+            const gnd = ctx.createLinearGradient(0, HOR, 0, H)
+            gnd.addColorStop(0, '#151b12')
+            gnd.addColorStop(0.45, '#0e120c')
+            gnd.addColorStop(1, '#080a07')
+            ctx.fillStyle = gnd
+            ctx.fillRect(0, HOR, W, H - HOR)
+            const haze = ctx.createLinearGradient(0, HOR, 0, HOR + 20)
+            haze.addColorStop(0, 'rgba(96,118,158,0.12)')
+            haze.addColorStop(1, 'rgba(96,118,158,0)')
+            ctx.globalAlpha = skyL
+            ctx.fillStyle = haze
+            ctx.fillRect(0, HOR, W, 20)
+            ctx.globalAlpha = 1
+
             const pts = roadPts(g)
             // fog cut: everything past it simply does not exist
             const vis = g.vis
             const visCut = LITE ? Math.ceil(vis / 8) * 8 : vis
             const visIdx = Math.max(1, Math.floor((visCut + 80) / (LITE ? 8 : 6)))
 
+            // rough grain beside the ribbon (#6713 critique 1): one seeded tuft
+            // or dirt patch per side per sample, pinned to road distance so it
+            // scrolls with the world and never shimmers (ART.md bar 3). Fades on
+            // the same fog/tail curve as the road, so the rough dissolves with it.
+            for (let i = 0; i < visIdx; i += 2) {
+                const a = fogAlpha(pts[i].d, vis)
+                if (a <= 0.05) continue
+                const s = car.s + pts[i].d
+                for (const side of [-1, 1]) {
+                    const h = grainHash(s, side > 0 ? 7 : 3)
+                    const h2 = grainHash(s + 5, side > 0 ? 11 : 13)
+                    const off = ROAD_HALF + SHOULDER + 3 + h * 26
+                    const [sx, sy] = worldToScreen(ctx, cam.x, cam.y,
+                        pts[i].cx + pts[i].ux * side * off, pts[i].cy + pts[i].uy * side * off)
+                    ctx.globalAlpha = a * (0.10 + h2 * 0.12)
+                    ctx.fillStyle = h2 > 0.62 ? 'rgba(74,62,44,1)' : 'rgba(88,102,64,1)'
+                    ctx.fillRect(sx, sy, h2 > 0.62 ? 2 : 1, 1)
+                }
+            }
+            ctx.globalAlpha = 1
+
             // shoulders (gravel) and asphalt, chunked for the fog fade
             const chunk = LITE ? 3 : 2
-            for (let i = 0; i < visIdx - 1; i += chunk) {
+            // stride 1 behind the car: the tail fade is per-sample there so the
+            // dissolve is smooth; ahead of it the coarser chunk stands
+            for (let i = 0; i < visIdx - 1; i += pts[i].d < 0 ? 1 : chunk) {
                 const j = Math.min(i + chunk, visIdx - 1)
                 const seg = pts.slice(i, j + 1)
                 band(seg, 'lx', 'ly', 'cxL', 'cyL', '#1c1811', vis)
