@@ -6,6 +6,7 @@ import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { attractFrame, DIM, INFO_MSGS, estWidth } from './attract.js'
+import { drawPixelText, pixelTextWidth, GLYPH_H } from './font.js'
 import { GW, GH, PLAYER_W, PLAYER_H, PLAYER_Y, INVADER_W, INVADER_H, BULLET_W, BULLET_H, UFO_Y, BUNKER_Y, BUNKER_ROWS, BUNKER_BRICKS, ROW_SCORE, COLS, waveRows, bunkerBricks, makeWorld, step, hash, done, activeCount, watchRoute, ufoBounty } from './sim.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -452,11 +453,10 @@ const SpaceInvadersGame = () => {
             // the dim (text under text, ART.md rule 6) — so attract keeps the
             // band clean: its own GAME OVER beat reports SCORE & WAVE anyway.
             if (!isAttractMode) {
-                ctx.fillStyle = '#ff3b30'
-                ctx.font = '8px monospace'
-                ctx.textAlign = 'left'
-                ctx.fillText(`SCORE ${String(world.score).padStart(4, '0')}`, 40, 10)
-                ctx.fillText(`HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10)
+                // #6549 — the header stamps from the 5x7 glyph ROM: the HUD and
+                // the fleet speak one pixel language (old: 8px monospace).
+                drawPixelText(ctx, `SCORE ${String(world.score).padStart(4, '0')}`, 40, 10, '#ff3b30')
+                drawPixelText(ctx, `HI ${String(Math.max(world.score, 0)).padStart(4, '0')}`, 160, 10, '#ff3b30')
             }
 
             // invaders, marching 2-frame animation; overlay zone colors.
@@ -536,13 +536,11 @@ const SpaceInvadersGame = () => {
                 }
 
                 // #1906 — value flash where an invader (or the saucer) fell: the
-                // original blinks 10/20/30 at the kill spot for a beat.
-                ctx.font = '8px monospace'
-                ctx.textAlign = 'center'
+                // original blinks 10/20/30 at the kill spot for a beat, stamped
+                // in the glyph ROM (#6549).
                 for (const p of popups) {
                     if (Math.floor(p.life / 5) % 2 === 0) {
-                        ctx.fillStyle = '#ffffff'
-                        ctx.fillText(String(p.val), Math.round(p.x), Math.round(p.y))
+                        drawPixelText(ctx, String(p.val), Math.round(p.x), Math.round(p.y), '#ffffff')
                     }
                 }
             }
@@ -559,10 +557,7 @@ const SpaceInvadersGame = () => {
             for (let l = 0; l < world.lives - 1 && world.phase !== 'over'; l++) {
                 drawSprite(ctx, SPR.player, 4 + l * 16, GH - 8, '#00e5ff')
             }
-            ctx.fillStyle = '#ffffff'
-            ctx.font = '8px monospace'
-            ctx.textAlign = 'right'
-            ctx.fillText(`WAVE ${world.wave}`, GW - 4, GH - 1)
+            drawPixelText(ctx, `WAVE ${world.wave}`, GW - 4, GH - 1, '#ffffff', 1, 'right')
 
             // #1906 — WATCH pause tell: when the seat holds position between kills
             // it is re-aiming through the shot pattern, not stalling — a blinking
@@ -588,24 +583,23 @@ const SpaceInvadersGame = () => {
             if (isAttractMode) {
                 ctx.fillStyle = DIM
                 ctx.fillRect(viewOX, viewOY, GW * viewScale, GH * viewScale)
-                ctx.textAlign = 'center'
                 if (done(world)) {
                     // #1906 — the attract losing moment (ART.md attract law): the
                     // demo's own GAME OVER beat, held ~2.5 s by attractOver.
                     // Both lines of the beat live in their own well (#4139).
-                    const size = Math.max(12, Math.floor(viewW / 18))
+                    // #6549 — sizes are whole glyph-row multiples, so the wells
+                    // fit the stamped 5x7 type exactly instead of smooth metrics.
+                    const scale = Math.max(2, Math.round(Math.max(12, viewW / 18) / GLYPH_H))
+                    const size = scale * GLYPH_H
                     const labelY = viewH / 2 - 6
-                    proseWell(ctx, viewW / 2, labelY - size * 0.3, estWidth({ text: 'GAME OVER', size }) / 2 + 44, size * 1.25, 0.88)
-                    ctx.fillStyle = '#ff3b30'
-                    ctx.font = `bold ${size}px monospace`
-                    ctx.fillText('GAME OVER', viewW / 2, labelY)
-                    const lineSize = Math.max(9, Math.floor(viewW / 32))
+                    proseWell(ctx, viewW / 2, labelY - size * 0.3, pixelTextWidth('GAME OVER', scale) / 2 + 44, size * 1.25, 0.88)
+                    drawPixelText(ctx, 'GAME OVER', viewW / 2, labelY, '#ff3b30', scale, 'center')
+                    const lineScale = Math.max(1, Math.round(Math.max(9, viewW / 32) / GLYPH_H))
+                    const lineSize = lineScale * GLYPH_H
                     const scoreText = `SCORE ${world.score}  WAVE ${world.wave}`
                     const scoreY = viewH / 2 + 12
-                    proseWell(ctx, viewW / 2, scoreY - lineSize * 0.3, estWidth({ text: scoreText, size: lineSize }) / 2 + 44, Math.max(lineSize * 1.3, 26), 0.88)
-                    ctx.fillStyle = '#ffffff'
-                    ctx.font = `${lineSize}px monospace`
-                    ctx.fillText(scoreText, viewW / 2, scoreY)
+                    proseWell(ctx, viewW / 2, scoreY - lineSize * 0.3, pixelTextWidth(scoreText, lineScale) / 2 + 44, Math.max(lineSize * 1.3, 26), 0.88)
+                    drawPixelText(ctx, scoreText, viewW / 2, scoreY, '#ffffff', lineScale, 'center')
                 } else {
                     // #4139 — the wave-advance stamp takes the info line's own
                     // slot for its beat (one message on the info line at a time),
@@ -615,30 +609,31 @@ const SpaceInvadersGame = () => {
                         .filter((l) => !banner || !INFO_MSGS.includes(l.text))
                     for (const l of lines) proseWell(ctx, l.x, l.y - l.size * 0.3, estWidth(l) / 2 + 44, Math.max(l.size * 1.35, 30))
                     if (banner) {
-                        const bsize = Math.max(16, Math.floor(viewW / 14))
+                        const bScale = Math.max(2, Math.round(Math.max(16, viewW / 14) / GLYPH_H))
+                        const bsize = bScale * GLYPH_H
                         const bText = `WAVE ${world.wave}`
                         const bY = viewH * 0.42
-                        proseWell(ctx, viewW / 2, bY - bsize * 0.3, estWidth({ text: bText, size: bsize }) / 2 + 44, Math.max(bsize * 1.35, 34), 0.88)
-                        ctx.font = `bold ${bsize}px monospace`
-                        ctx.fillStyle = '#00e5ff'
-                        ctx.fillText(bText, viewW / 2, bY)
+                        proseWell(ctx, viewW / 2, bY - bsize * 0.3, pixelTextWidth(bText, bScale) / 2 + 44, Math.max(bsize * 1.35, 34), 0.88)
+                        drawPixelText(ctx, bText, viewW / 2, bY, '#00e5ff', bScale, 'center')
                     }
                     for (const l of lines) {
-                        ctx.font = `${l.size}px monospace`
-                        ctx.fillStyle = l.col
-                        ctx.fillText(l.text, l.x, l.y)
+                        drawPixelText(ctx, l.text, l.x, l.y, l.col, Math.max(1, Math.round(l.size / GLYPH_H)), 'center')
                     }
                 }
             } else if (done(world)) {
                 ctx.fillStyle = 'rgba(0,0,0,0.72)'
                 ctx.fillRect(viewOX, viewOY, GW * viewScale, GH * viewScale)
-                ctx.textAlign = 'center'
-                ctx.fillStyle = '#ffffff'
-                ctx.font = `bold ${Math.max(16, Math.floor(viewW / 14))}px monospace`
-                ctx.fillText('GAME OVER', viewW / 2, viewH / 2 - 10)
-                ctx.font = `${Math.max(10, Math.floor(viewW / 28))}px monospace`
-                ctx.fillText(`SCORE ${world.score}  WAVE ${world.wave}`, viewW / 2, viewH / 2 + 14)
-                ctx.fillText('PRESS ANY KEY', viewW / 2, viewH / 2 + 30)
+                // #6549 — the overlay is one stacked pixel block: three glyph
+                // rows with 8px gaps, centred on the frame (the old smooth-font
+                // baselines would collide at glyph-row heights).
+                const goScale = Math.max(2, Math.round(Math.max(16, viewW / 14) / GLYPH_H))
+                const subScale = Math.max(1, Math.round(Math.max(10, viewW / 28) / GLYPH_H))
+                const goH = goScale * GLYPH_H
+                const subH = subScale * GLYPH_H
+                const top = viewH / 2 - (goH + subH * 2 + 16) / 2
+                drawPixelText(ctx, 'GAME OVER', viewW / 2, top + goH, '#ffffff', goScale, 'center')
+                drawPixelText(ctx, `SCORE ${world.score}  WAVE ${world.wave}`, viewW / 2, top + goH + 8 + subH, '#ffffff', subScale, 'center')
+                drawPixelText(ctx, 'PRESS ANY KEY', viewW / 2, top + goH + 16 + subH * 2, '#ffffff', subScale, 'center')
             }
         }
 
