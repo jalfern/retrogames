@@ -173,6 +173,40 @@ const DigDugGame = () => {
             const b = Math.min(255, Math.round((n & 255) * mult))
             return `rgb(${r},${g},${b})`
         }
+        // One dirt cell's paint, shared by drawDirt and drawRock (#6629): the
+        // sim empties a held rock's cell so it can fall, and the rock re-paints
+        // it as earth while it sits there — same hash, so the speckle grain and
+        // strata seam continue across the cell boundary instead of notching.
+        const paintDirtCell = (r, c) => {
+            const x = c * CELL, y = FIELD_Y0 + r * CELL
+            const base = LAYERS[layerOf(r)]
+            ctx.fillStyle = base
+            ctx.fillRect(x, y, CELL, CELL)
+            // speckle grain: two shades of the stratum hue, deterministic
+            for (let i = 0; i < 5; i++) {
+                const hh = hash2(c * 8 + i, r)
+                ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
+                // >>> not >>: hash2 returns a uint32, and the signed
+                // shift went negative for hh >= 2^31 — the speckle then
+                // landed up to 14px above its cell, floating in the air
+                // band (#5852).
+                ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >>> 4) % (CELL - 1)), 1, 1)
+            }
+            // grass surface cap on the farm's topsoil row (#5848):
+            // the dirt must read as dug earth under a grass horizon,
+            // and a dug hole takes its grass with it
+            if (r === DIRT_TOP) {
+                ctx.fillStyle = '#3f9c3a'
+                ctx.fillRect(x, y, CELL, 3)
+                ctx.fillStyle = '#6cc457'
+                ctx.fillRect(x, y, CELL, 1)
+            }
+            // strata seam: one crisp dark line at each layer change
+            if (r > DIRT_TOP && layerOf(r) !== layerOf(r - 1)) {
+                ctx.fillStyle = 'rgba(0,0,0,0.40)'
+                ctx.fillRect(x, y, CELL, 1)
+            }
+        }
         const drawDirt = () => {
             // Flat sediment bands (#5510): the mass must read as one dug-able
             // earth, not as beveled tile. Per-cell gradients, mortar seams and
@@ -182,49 +216,44 @@ const DigDugGame = () => {
             for (let r = DIRT_TOP; r <= DIRT_BOT; r++) {
                 for (let c = 0; c < COLS; c++) {
                     if (!gs.dirt[r][c]) continue
-                    const x = c * CELL, y = FIELD_Y0 + r * CELL
-                    const base = LAYERS[layerOf(r)]
-                    ctx.fillStyle = base
-                    ctx.fillRect(x, y, CELL, CELL)
-                    // speckle grain: two shades of the stratum hue, deterministic
-                    for (let i = 0; i < 5; i++) {
-                        const hh = hash2(c * 8 + i, r)
-                        ctx.fillStyle = hh & 1 ? shade(base, 0.66) : shade(base, 1.26)
-                        // >>> not >>: hash2 returns a uint32, and the signed
-                        // shift went negative for hh >= 2^31 — the speckle then
-                        // landed up to 14px above its cell, floating in the air
-                        // band (#5852).
-                        ctx.fillRect(x + (hh % (CELL - 1)), y + ((hh >>> 4) % (CELL - 1)), 1, 1)
-                    }
-                    // grass surface cap on the farm's topsoil row (#5848):
-                    // the dirt must read as dug earth under a grass horizon,
-                    // and a dug hole takes its grass with it
-                    if (r === DIRT_TOP) {
-                        ctx.fillStyle = '#3f9c3a'
-                        ctx.fillRect(x, y, CELL, 3)
-                        ctx.fillStyle = '#6cc457'
-                        ctx.fillRect(x, y, CELL, 1)
-                    }
-                    // strata seam: one crisp dark line at each layer change
-                    if (r > DIRT_TOP && layerOf(r) !== layerOf(r - 1)) {
-                        ctx.fillStyle = 'rgba(0,0,0,0.40)'
-                        ctx.fillRect(x, y, CELL, 1)
-                    }
+                    paintDirtCell(r, c)
                 }
             }
             ctx.fillStyle = '#0b0b1c'
             ctx.fillRect(0, FIELD_Y0 + (FLOOR_ROW) * CELL - 4, W, 4)
         }
         const drawRock = (k) => {
-            const x = k.col * CELL, yBase = k.state === 'held' || k.state === 'warn' ? cy(k.row) : k.y
+            const held = k.state === 'held' || k.state === 'warn'
+            const x = k.col * CELL, yBase = held ? cy(k.row) : k.y
             const squash = k.state === 'land' ? (12 - k.squash) * 0.4 : 0
+            const y0 = yBase + squash
+            // #6629: the boulder fills its cell and sits *in* the dirt. The sim
+            // empties a rock's cell so it can fall; a crown arc + skirt left
+            // that cleared half as a black hole under every rock, and a bare
+            // stepped dome over the void still notched black at its corners.
+            // While held, the cell renders as earth again (paintDirtCell, same
+            // speckle hash), so the dome's corners meet dirt like the original's
+            // embedded boulder; once released, the cell belongs to the tunnel
+            // the rock is cutting.
+            if (held) paintDirtCell(k.row, k.col)
+            // stepped pixel dome: stacked rows widening to the cell, four
+            // chamfered corners. At 1px scale the steps read as rounding.
             ctx.fillStyle = '#8d99b5'
-            ctx.beginPath(); ctx.arc(x + CELL / 2, yBase + squash, CELL / 2 + 1, Math.PI, 0); ctx.fill()
-            ctx.fillRect(x, yBase + squash - 1, CELL, 4)
+            ctx.fillRect(x + 5, y0 - 8, 6, 1)
+            ctx.fillRect(x + 3, y0 - 7, 10, 1)
+            ctx.fillRect(x + 2, y0 - 6, 12, 1)
+            ctx.fillRect(x + 1, y0 - 5, 14, 1)
+            ctx.fillRect(x, y0 - 4, CELL, 11)
+            ctx.fillRect(x + 1, y0 + CELL / 2 - 1, CELL - 2, 1)
+            // weight and light: dark underside, lit crown slope — a boulder
+            // with mass, not a crate with stripe decals
             ctx.fillStyle = '#5b6884'
-            ctx.fillRect(x + 2, yBase + squash + 1, CELL - 4, 3)
+            ctx.fillRect(x, y0 + 4, CELL, 3)
+            ctx.fillRect(x + 1, y0 + CELL / 2 - 1, CELL - 2, 1)
             ctx.fillStyle = '#c9d4ea'
-            ctx.fillRect(x + 3, yBase + squash - 3, 4, 2)
+            ctx.fillRect(x + 5, y0 - 8, 3, 1)
+            ctx.fillRect(x + 4, y0 - 7, 3, 1)
+            ctx.fillRect(x + 3, y0 - 6, 2, 1)
             if ((k.state === 'warn' || k.state === 'fall') && (gs.tick >> 2) % 2 === 0) {
                 ctx.fillStyle = '#ffd23f'
                 ctx.fillRect(x + CELL / 2 - 1, yBase - CELL - 4, 2, 3)
