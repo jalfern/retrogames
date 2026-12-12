@@ -168,7 +168,14 @@ export default function HexwardensGame() {
             const box = h.ledger
             if (!box || !ledgerOpenRef.current || screenRef.current !== 'play' || !gs) return
             const rows = ledgerRows(gs, 0)
-            const sig = `${gs.turn}|${isCornered ? 1 : 0}|${isBleeding ? 1 : 0}|${isTolling ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
+            // #6421 — the other half of the ledger: what the CPU remembers of
+            // the player. ledgerRows(gs, 1) is the same reader at the other
+            // side, but the fog differs — a row's sight is the CPU's own view,
+            // which the human cannot see, so side-1 rows render no position,
+            // no trail, no sight tag: only WHICH of the player's units the
+            // enemy keeps, how deep (n) and how hot (same fade window).
+            const cpuRows = ledgerRows(gs, 1)
+            const sig = `${gs.turn}|${isCornered ? 1 : 0}|${isBleeding ? 1 : 0}|${isTolling ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}|${cpuRows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.alive ? 1 : 0}`).join(';')}`
             if (sig === ledgerSig) return
             ledgerSig = sig
             box.textContent = ''
@@ -188,14 +195,14 @@ export default function HexwardensGame() {
                 box.appendChild(b)
             }
             flashBanner = false
-            if (!rows.length) {
+            if (!rows.length && !cpuRows.length) {
                 const p = document.createElement('div')
                 p.className = 'text-white/40'
                 p.textContent = 'the field has not bled — no remembered killers'
                 box.appendChild(p)
                 return
             }
-            for (const row of rows) {
+            if (rows.length) for (const row of rows) {
                 const div = document.createElement('div')
                 div.className = `mb-1.5${row.w > 0 ? '' : ' opacity-50'}`
                 // #6553 item 3 — every tag is its own nowrap span: the line
@@ -232,6 +239,51 @@ export default function HexwardensGame() {
                 else sub.textContent = 'trail lost'
                 div.appendChild(sub)
                 box.appendChild(div)
+            }
+            // the enemy's half — which of the player's units the CPU keeps
+            if (cpuRows.length) {
+                // The toll is field-wide, but the floor (cornered/bleeding)
+                // is per-side: the enemy's window only compresses while the
+                // enemy is NOT on the floor — the same duality the side-0
+                // banner reads, for the enemy's half (rung 18's own law).
+                const isCornered1 = cornered(gs, 1)
+                const isBleeding1 = bleeds(gs, 1)
+                const isTolling1 = !isCornered1 && !isBleeding1 && tolls(gs)
+                const divider = document.createElement('div')
+                divider.className = 'mt-2 pt-2 border-t border-white/20 text-white/60 font-bold text-[9px] tracking-wider'
+                divider.textContent = 'THE ENEMY REMEMBERS YOU'
+                box.appendChild(divider)
+                for (const row of cpuRows) {
+                    const div = document.createElement('div')
+                    div.className = `mb-1.5${row.w > 0 ? '' : ' opacity-50'}`
+                    const head = document.createElement('div')
+                    head.className = row.alive ? 'text-amber-100 font-bold' : 'text-emerald-300 font-bold'
+                    const tags = []
+                    if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
+                    else if (row.w > 0) tags.push({ t: `${isTolling1 ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 1) - row.age}t`, cls: isTolling1 ? 'text-emerald-300' : 'text-rose-300' })
+                    else tags.push({ t: 'COOLED', cls: 'text-white/40' })
+                    head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}`
+                    for (const tag of tags) {
+                        const sep = document.createElement('span')
+                        sep.className = 'text-white/30'
+                        sep.textContent = ' ·'
+                        const sp = document.createElement('span')
+                        sp.className = `whitespace-nowrap pl-1 ${tag.cls}`
+                        sp.textContent = tag.t
+                        head.appendChild(sep)
+                        head.appendChild(sp)
+                    }
+                    div.appendChild(head)
+                    const sub = document.createElement('div')
+                    sub.className = 'text-white/50'
+                    sub.textContent = !row.alive
+                        ? 'a fallen blade, kept in memory'
+                        : row.w > 0
+                            ? 'the enemy remembers this blade'
+                            : 'held, then forgotten'
+                    div.appendChild(sub)
+                    box.appendChild(div)
+                }
             }
         }
 
@@ -637,7 +689,7 @@ export default function HexwardensGame() {
                 {play && !paused && ledgerOpen && (
                     <div className="absolute z-40 top-36 bottom-28 left-2 w-48 sm:w-56 rounded border border-amber-300/40 bg-black/80 p-2 font-mono text-[10px] leading-snug pointer-events-auto overflow-y-auto">
                         <div className="text-amber-200 font-bold tracking-wider">WAR LEDGER</div>
-                        <div className="text-white/40 mb-2">your squad remembers</div>
+                        <div className="text-white/40 mb-2">what the field keeps — both ways</div>
                         <div ref={setHud('ledger')} />
                         <button
                             onClick={(e) => { if (apiRef.current.closeLedger) apiRef.current.closeLedger(); e.currentTarget.blur() }}

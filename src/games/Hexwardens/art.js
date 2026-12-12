@@ -591,6 +591,28 @@ export function paint(ctx, gs, fx, now) {
         ctx.fill()
     }
 
+    // #6421 — the scar: a living player unit the CPU still remembers wears a
+    // scratch across the puck, in the same pale spectre tint as the ghost and
+    // the ember. The CPU's grudge on a player unit is its memory of one of
+    // YOUR blades — never read by any law (the scar never hunts, never costs,
+    // never changes a trade) but rendered so the human half can read the same
+    // memory the CPU brain hunts by. The weight is the law's own — the scar
+    // fades with the grudge, and never shows once the memory cools.
+    for (const u of gs.units) {
+        if (!u.alive || u.side !== 0) continue
+        const w = grudgeWeight(gs, 1, u.id)
+        if (w <= 0) continue
+        const mx = OX + hexX(u.c, u.r)
+        const my = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT
+        const a = Math.min(0.85, 0.3 + 0.4 * Math.min(1, w / 18))
+        ctx.strokeStyle = `rgba(159,180,255,${a})`
+        ctx.lineWidth = 1.6
+        ctx.beginPath(); ctx.moveTo(mx - 4.5, my - 2.5); ctx.lineTo(mx + 4.5, my + 2.5); ctx.stroke()
+        ctx.strokeStyle = `rgba(5,7,15,${a * 0.9})`
+        ctx.lineWidth = 0.8
+        ctx.beginPath(); ctx.moveTo(mx - 4.5, my - 2.5); ctx.lineTo(mx + 4.5, my + 2.5); ctx.stroke()
+    }
+
     // hit flashes
     for (const [id, f] of fx.flash) {
         const age = now - f.t0
