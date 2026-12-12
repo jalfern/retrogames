@@ -407,10 +407,23 @@ const MissileBattleGame = () => {
             }
             ctx.drawImage(skyLayer, 0, 0)
             const tk = gs.tick
-            for (const [x, y0, sp] of STARS) {
-                ctx.fillStyle = sp > 0.8 ? '#7d8bbf' : '#333c63'
-                ctx.fillRect(x, (y0 + (tk * sp * 0.08) % 150) % 154, 1.3, 1.3)
+            // #6493 — the field is a night sky, not debris: one pixel per star
+            // on integer coords (a 1.3px rect at a fractional origin smears over
+            // two pixels, and the 256x224 store scales ~3x, so the smear read as
+            // dead pixels), and static — falling stars read as noise. The few
+            // bright ones twinkle on their own phase; the dim field holds.
+            for (let i = 0; i < STARS.length; i++) {
+                const [x, y, sp] = STARS[i]
+                if (sp > 0.8) {
+                    ctx.globalAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tk * 0.05 + i * 2.7))
+                    ctx.fillStyle = '#8b9bd4'
+                } else {
+                    ctx.globalAlpha = 1
+                    ctx.fillStyle = '#333c63'
+                }
+                ctx.fillRect(x | 0, y | 0, 1, 1)
             }
+            ctx.globalAlpha = 1
             ctx.save(); ctx.translate(sx, sy)
 
             // ground skyline + cities + batteries. The ridge is sampled from
