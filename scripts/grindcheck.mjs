@@ -1533,17 +1533,22 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
     // #4080 item 2 — readable floor per lesson text length: the two long cards
     // stretch to the classics' ~1 s benchmark, the air-bound ones stay honest
     // to the base floor (their moment is shorter than a long prompt).
-    ok('readable floors (#4080 item 2): pump + grind stretch with their text (~1 s), air-bound lessons keep the base, junk reads the base',
+    // #6045 slice 216 — manual graduates from AIR_BOUND: its card is 26 chars
+    // (~0.87 s), and the capped 0.5 s floor made its earned debt smaller than
+    // its own words (MANUAL:0f~0.52 s — the one beat the sampler never caught).
+    ok('readable floors (#4080 item 2; #6045 slice 216): pump + grind + MANUAL stretch with their text, air-bound ollie/grab keep the base, junk reads the base',
         CD.demoFloor('pump') >= 0.9 && CD.demoFloor('pump') <= 1.2
         && Math.abs(CD.demoFloor('pump') - CD.HINTS[0].text.length / CD.READ_CPS) < 1e-9
         && CD.demoFloor('grind') >= 0.9 && CD.demoFloor('grind') > CD.DEMO_MIN
-        && CD.demoFloor('ollie') === CD.DEMO_MIN && CD.demoFloor('grab') === CD.DEMO_MIN && CD.demoFloor('manual') === CD.DEMO_MIN
+        && CD.demoFloor('manual') > CD.DEMO_MIN
+        && Math.abs(CD.demoFloor('manual') - CD.HINTS.find((h) => h.id === 'manual').text.length / CD.READ_CPS) < 1e-9
+        && CD.demoFloor('ollie') === CD.DEMO_MIN && CD.demoFloor('grab') === CD.DEMO_MIN
         && CD.demoFloor('nope') === CD.DEMO_MIN && CD.demoFloor(undefined) === CD.DEMO_MIN
         && CD.demoFloor('pump') > CD.demoFloor('grab')          // longer card, longer floor
         && CD.READ_CPS >= 20 && CD.READ_CPS <= 40
-        && CD.AIR_BOUND.join(',') === 'ollie,grab,manual'
+        && CD.AIR_BOUND.join(',') === 'ollie,grab'
         && CD.demoFloor('pump') > CD.DEMO_MIN,
-        `pump ${CD.demoFloor('pump').toFixed(2)}s grind ${CD.demoFloor('grind').toFixed(2)}s`)
+        `pump ${CD.demoFloor('pump').toFixed(2)}s grind ${CD.demoFloor('grind').toFixed(2)}s manual ${CD.demoFloor('manual').toFixed(2)}s`)
     // The core law drives the real bots with cabinet-mirror observation: pump
     // lives in the bot input at the live slope mark, ollie + grab are the
     // sim's own events, the chip latches at the gate, stays its floor seconds
@@ -1591,7 +1596,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
             for (const k of pend) seen = CD.eatBeat(seen, k)
             if (id && (seen[id] === 1 ? lit[id] >= flr13(id) : t > CD.HINT_TTL * 60)) id = null
             if (id === 'grab' && !st.air && (seen.grab !== 1 || (lit.grab || 0) >= MIN)) id = null
-            if (id === 'manual' && !st.air && st.manualT <= 0 && (seen.manual !== 1 || (lit.manual || 0) >= MIN)) id = null   // #4080 land-bound
+            if (id === 'manual' && !st.air && st.manualT <= 0 && (seen.manual !== 1 || (lit.manual || 0) >= flr13('manual'))) id = null   // #4080 land-bound; #6045 slice 216: the closer reads the lesson's floor
             if (id === 'grind' && !st.grinding && (seen.grind !== 1 || (lit.grind || 0) >= MIN)) id = null   // #4080 slice 15 rail-bound
         }
         return { seen, lit, ticks, groundGrab, groundGrind, done: !!s.done, score: s.score }
@@ -1609,9 +1614,9 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         JSON.stringify(cls.map((r) => r.groundGrab)))
     ok('the flip loop rides pump + fly + grab too — a visitor mid-rotation could still learn (slice 13)',
         seeds13.map((sd) => teachDrive(sd, 1)).every((r) => ['pump', 'ollie', 'grab'].every((id) => r.seen[id] === 1) && r.seen.manual === undefined && r.seen.grind === undefined))
-    ok('the MANUAL loop rides its four: pump + fly + grab + manual, its local really arms one, and the chip holds it for the floor — the GRIND word still owed (slice 13; #4080 grew, slice 15 hands sign-off to the RAIL loop)',
+    ok('the MANUAL loop rides its four: pump + fly + grab + manual, its local really arms one, and the chip holds it for its READING floor (#6045 slice 216 — the earned tail pays the text own debt, not the base) — the GRIND word still owed (slice 13; #4080 grew, slice 15 hands sign-off to the RAIL loop)',
         seeds13.map((sd) => teachDrive(sd, 2)).every((r) => ['pump', 'ollie', 'grab', 'manual'].every((id) => r.seen[id] === 1) && r.seen.grind === undefined && !CD.demoDone(r.seen)
-            && r.lit.manual >= Math.round(CD.DEMO_MIN * 60)),
+            && r.lit.manual >= Math.round(CD.demoFloor('manual') * 60)),
         JSON.stringify(seeds13.map((sd) => teachDrive(sd, 2)).map((r) => `${r.seen.manual ? 'M' : '-'}:${r.lit.manual}t`).join(' ')))
     ok('#3941 slice 46 amendment to the slice-13 honesty law — the thinking loop NOW rides its grabs: pump + fly + hand. The popSched grab edge lands past the sim\'s at.t > 0.05 gate, so proof prices the catch the rollout actually makes and the line delivers it (Indy over the trench, Nosegrab off the coping). Riding what you price is the same honesty, one tier higher; teaching stays CLASSIC-gated by pickDemo\'s own law — the searcher\'s hands are style, not lesson (pin 28186; slice 135 re-ground 33594 -> 32560: the rung-kick moved the Manual out of the opening chain into its own rung bank — Indy and Nosegrab still ride)',
         seeds13.map((sd) => teachDrive(sd, 3)).every((r) => r.seen.pump === 1 && r.seen.ollie === 1 && r.seen.grab === 1 && r.score === 32560))
@@ -1705,7 +1710,7 @@ import { landOwe, SOFT_SWING, LETTER_FUTURE, searchValue } from '../src/games/Gr
         && /if \(st\.grinding\) loopSeen\.grind = 1/.test(cab14))
     ok('demo wiring: the loop\'s honest set rides the pick, and the demo lesson closes with the sim\'s grace too',
         /LOOP_EXTRA\[attractV\] \|\| \[\]/.test(cab14)
-        && /demoId === 'manual' && !sim\.air && sim\.manualT <= 0 && \(demoSeen\.manual !== 1 \|\| \(demoLit\.manual \|\| 0\) >= DEMO_MIN\)/.test(cab14))
+        && /demoId === 'manual' && !sim\.air && sim\.manualT <= 0 && \(demoSeen\.manual !== 1 \|\| \(demoLit\.manual \|\| 0\) >= demoFloor\('manual'\)\)/.test(cab14))
     ok('tally wiring: the sig walks the demonstrable beats, every arriving ✓ gets its pitch-walking ping, and the word pops (item 5)',
         /const sig = DEMO_BEATS\.map/.test(cab14) && /litN > demoPingN/.test(cab14)
         && /Math\.min\(litN - 1, 5\)/.test(cab14) && /animate-\[gc-pop/.test(cab14)

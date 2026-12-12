@@ -14116,3 +14116,26 @@ raised cosine spans r ± 0.25 m, the band is `[RIPPLE_INNER·r, r]` —
 to the band = the default, the band law stays byte-identical). The
 alpha-only-probe gap CLOSES here: RGB now carries the law, and the
 framebuffer signs it.
+
+## Slice 216 — THE MANUAL LESSON PAYS ITS READING DEBT (#6045)
+
+QA #6045 item 1's last claimable gap, builder's hand. The attract-teaches
+leg reproduced it: `MANUAL:0f~0.52s` — the only beat in the run with zero
+readable DOM frames AND a dwell (0.52 s) under its own text's reading time
+(26 chars / READ_CPS 30 = 0.867 s), with zero margin over the 0.5 s base.
+
+- **The law change.** `AIR_BOUND` shrinks to `['ollie', 'grab']` — the two
+  beats whose honest moment is a ~0.7 s AIR. `manual` is land-bound: its
+  chip may hold to `demoFloor('manual')` = 0.867 s without starving the
+  next beat (the landing is the payoff, not the flight). Slice 16's honest
+  cap said manual keeps the base because "stretching past the lip or the
+  landing grace would starve the next lesson" — but the land-bound closer
+  now releases at `demoFloor('manual')`, still well inside DEMO_MIN's slack
+  for the five-word sign-off, and sign-off reads `seen`, not floor.
+- **The pin.** `grindcheck.mjs`'s v2 teachDrive mirror arms manual to
+  `demoFloor('manual')` ticks (52 @ 60 Hz) and the regex pin matches
+  `demoFloor('manual')`; the `readfloor` mutant (base→floor flattener) dies
+  under the new pin (built-in hand-break, same as slices 13/16).
+- **The leg.** `grindlinedrive` expects `MANUAL` lit ≥ 0.867 s via the
+  lit-clock fallback (DOM frames stay 0f in CI — rAF starvation is the
+  documented artifact, grindlinedrive.mjs lines 63–68). 26/26 PASS.
