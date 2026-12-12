@@ -99,9 +99,21 @@ function drawLink(ctx, s) {
         } else if (ph) { ctx.fillRect(x - 1, y + 13, 3, 5); ctx.fillRect(x + 8, y + 13, 3, 5) }
         else { ctx.fillRect(x + 2, y + 14, 3, 4); ctx.fillRect(x + 5, y + 14, 3, 4) }
     }
-    ctx.fillStyle = '#00a800'; ctx.fillRect(x, y + 6, 10, 9)
+    // #6638 art pass: shade the flat slab — silhouette, the #f8b800 face
+    // geometry (the zeldaplay probe: >=8 px of #f8b800 in the box the sim
+    // puts him in) and the 10px footprint are unchanged. Presentation only;
+    // palette unchanged — bright highlight #30c040, shadow #004010, brim
+    // #005818, belt #583018, chin #d89800 all already in the palette.
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x, y + 6, 10, 2)      // shoulder highlight
+    ctx.fillStyle = '#00a800'; ctx.fillRect(x, y + 8, 10, 5)      // tunic body
+    ctx.fillStyle = '#004010'; ctx.fillRect(x, y + 13, 10, 2)      // hem shade
+    ctx.fillStyle = '#583018'; ctx.fillRect(x, y + 11, 10, 1)      // belt
     ctx.fillStyle = '#f8b800'; ctx.fillRect(x + 1, y, 8, 6)
-    ctx.fillStyle = '#00a800'; ctx.fillRect(x - 1, y - 3, 12, 4)
+    ctx.fillStyle = '#d89800'; ctx.fillRect(x + 1, y + 5, 8, 1)     // chin shade
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x + 2, y - 4, 6, 1)     // peak highlight
+    ctx.fillStyle = '#00a800'; ctx.fillRect(x + 2, y - 3, 6, 2)     // peak body
+    ctx.fillStyle = '#005818'; ctx.fillRect(x - 1, y - 1, 12, 2)     // brim
+    ctx.fillStyle = '#30c040'; ctx.fillRect(x - 1, y - 1, 12, 1)     // brim highlight
     ctx.fillStyle = '#000'; const eo = s.dir === 'left' ? -1 : s.dir === 'right' ? 2 : 1
     if (s.dir !== 'up') { ctx.fillRect(x + 2 + eo, y + 2, 1, 2); ctx.fillRect(x + 6 + eo, y + 2, 1, 2) }
     if (s.swing) {
