@@ -229,7 +229,14 @@ const RaccoonHeistGame = () => {
         // becomes a dark lump against a dark wall, and no amount of careful moonlight
         // fixes it, because the moon is behind the wall. Every third-person night game
         // solves it the same dishonest way, and so does this one.
-        const playerLight = new THREE.PointLight(0xffd9a8, 2.2, 4.6, 2)
+        // The fill rides at lamp height with lamp falloff (#6610): at fur height a
+        // decay-2 point light put ~20x moonlight on the ears, and the steered raccoon
+        // clipped to a white lump — the brightest object in frame was the one you
+        // steer. Overhead and gentle, the fur reads the way crew under a street lamp
+        // read: markings visible, warm side on the ground pool it drags along. It
+        // starts dark because attract mode never runs the follow, and a live light
+        // idling at the origin would blob the map centre on the title screen.
+        const playerLight = new THREE.PointLight(0xffd9a8, 0, 6, 1.9)
         playerLight.castShadow = false
         scene.add(playerLight)
 
@@ -375,8 +382,8 @@ const RaccoonHeistGame = () => {
             // The shadow frustum follows the raccoon, not the map: a 40 m sheet of
             // 1024 shadow map is mush, an 18 m one centred on you is crisp.
             const a = engine.activeCrew
-            playerLight.position.set(a.x, 0.85 + (a.hidden ? -0.3 : 0), a.z)
-            playerLight.intensity = 2.2 * (a.crouched ? 0.7 : 1)
+            playerLight.position.set(a.x, 3.0 + (a.hidden ? -0.3 : 0), a.z)
+            playerLight.intensity = 18 * (a.crouched ? 0.7 : 1)
             moonLight.target.position.set(a.x, 0, a.z)
             moonLight.position.set(a.x + MOON.x, MOON.y, a.z + MOON.z)
         }
