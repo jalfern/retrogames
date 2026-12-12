@@ -325,7 +325,7 @@ void main(){
 
     // Place one shelf prop on the stage (origin on the ground, Y-up model into
     // Z-up stage via rotation.x = 90°; fronted ids billboard to the camera).
-    function putShelfProp(id, x, y, targetH, yaw) {
+    function putShelfProp(id, x, y, targetH, yaw, tint = 1) {
         const t = shelf && shelf[id]
         if (!t) return null
         const src = t.src.clone(true)
@@ -335,6 +335,20 @@ void main(){
             o.material = o.material.clone()
             mats.push(o.material)
             if (!lite) o.castShadow = true
+        })
+        // #6733 art pass — the vale's canopy should not read as a hedge row of
+        // identical bleached conifers. tint in [0,1]: 0 = cool deep pine,
+        // 1 = warm sunlit. Every tree picks its own per-tile value, so nearby
+        // trees never share one silhouette or colour (and re-entering the
+        // screen keeps the same identity — deterministic per-tile).
+        if (tint !== 1) src.traverse((o) => {
+            if (!o.isMesh) return
+            const m = o.material, c0 = m.color
+            const cool = [0.25, 0.48, 0.95], warm = [1.40, 1.45, 0.50]
+            const r = cool[0] + (warm[0] - cool[0]) * tint
+            const g = cool[1] + (warm[1] - cool[1]) * tint
+            const b = cool[2] + (warm[2] - cool[2]) * tint
+            m.color.setRGB(Math.min(1.4, c0.r * r), Math.min(1.4, c0.g * g), Math.min(1.4, c0.b * b))
         })
         src.scale.setScalar(targetH / t.h)
         if (t.facing === '+z') src.quaternion.copy(camera.quaternion)
@@ -427,7 +441,9 @@ void main(){
                 }
                 if (ch === 'T') {
                     const px = x * TS + 8, py = y * TS + 8
-                    const sp = putShelfProp(SHELF_DECOR.trees[(x * 7 + y * 13) % SHELF_DECOR.trees.length], px, py + 4, 30, ((x * 5 + y * 7) % 12) * Math.PI / 6)
+                    const hv = (((x * 7 + y * 13) % 12) + 12) % 12 / 12
+                    const treeH = 20 + hv * 20 // 20..40u, no two twins
+                    const sp = putShelfProp(SHELF_DECOR.trees[(x * 7 + y * 13) % SHELF_DECOR.trees.length], px, py + 4, treeH, ((x * 5 + y * 7) % 12) * Math.PI / 6, hv)
                     if (sp) {
                         canopies.push({ mesh: sp.group, mats: sp.mats, facing: sp.facing, x: px, y: py, o: 1 })
                     } else {
