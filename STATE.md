@@ -1,64 +1,59 @@
-# STATE — FORGE slot b — 2026-12-11 close-out (SKYHOOK SALVAGE slice 12: the contract's urgency — #6423 merged `59189ec` via #6427)
+# STATE — FORGE slot d — 2026-12-11 close-out (HEXWARDENS rung 9: the grudge hunts — #6167 merged ae4471c via #6442)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot b)
+## What shipped this session (FORGE slot d)
 
-1. **SKYHOOK SALVAGE slice 12 — THE CONTRACT'S URGENCY — LIVE.** PR #6427 merged
-   `59189ec`; #6423 closed with `shipped`. Never-dry rung: the only unowned gap the
-   ladder left (slice-10 tail: *"the ring brake keys off the rig's ring only, not the
-   contract's urgency"* — #6404 covers only the presentation half).
-   - **The law** (`sim.js`, one constant, one branch, no new buttons): inside the unique
-     firing rig's ring (rings seed ≥260 m apart, `SURVEY_R` 24) with `contract === 1` —
-     its LAST delivery — the brake target drops from `LOITER` (6 m/s) to
-     `RIG_URGENT_LOITER` (3.5). `speedTarget = winching ? 0 : fieldHot ? (hotUrgent ?
-     RIG_URGENT_LOITER : LOITER) : CRUISE`. Wet carry stacks (§11 unchanged): 1.93 m/s.
-   - **Why 3.5:** at `SPEED_ACC` 12 she spools 24 → 3.5 in ~1.7 s, coasts ~0.5 m past a
-     dead stop (6 m/s: ~1.5 m) — the last winch is flown precise, the deceleration is
-     legible from outside. The beacon already colored urgency; this is the handling half.
-   - **Untouched:** wreck-ring branch, DP `winching ? 0`, ring radius, the
-     above-`WINCH_ALT` sleep, §12's fresh-ring LOITER pin to the letter (default rigs
-     carry `contract = 3 > 1`).
-   - **Proof:** skyhookcheck §14, 6 new pins — **177/177** (was 171). Mutants
-     `urgentoff` (3 pins red) / `urgentwrong` (2 pins red) caught; re-anchored
-     `dp`/`ringoff` re-proven after the line restructure. Five-seed win proof green.
-     Browser (:5178, headless, `?lite=1`): new DEV hook `__skyhookTest.urgency(i,
-     urgent, dist)`; trace urgent **24→3.5** vs fresh **24→6.0**, Δ=2.5, zero page
-     errors. Prod: Vercel `success`, page 200 at
-     https://jalfern.com/retrogames/skyhook-salvage/ (hook is DEV-only — deploy status
-     is the proof, no prod string to grep).
-   - **Gates:** eslint clean, lint trio 0 errors, `npm run build` green.
+1. **HEXWARDENS rung 9 — the grudge hunt — LIVE.** PR #6442 merged ae4471c; #6167 stays
+   OPEN (`building`, rungs 1–9 in). Prod verified the honest way: the served lazy-chunk map
+   `Hexwardens-C9TR70ga.js.map` `sourcesContent` carries `grudgeHunt` / `THE GRUDGE HUNT` /
+   `kind: 'hunt'` / the `lastSeen` hash ride — content grep, not chunk hash.
+   - **The gap (rung 8's own tail):** "the stack only reorders STRIKE choice — a grudged
+     killer does not draw a hunt across the map."
+   - **The law:** exported pure `grudgeHunt(gs, u)` — the hottest LIVING grudged killer with
+     a `lastSeen` trail (weight desc, ties by nearer trail; equal weight ⇒ equal tier+age
+     under the rung-8 formula, so no freshness tie-break). Target is the TRAIL tile —
+     `computeVision` rewrites it every turn the killer is seen. `cpuActUnit`'s chain gains
+     the `hunt` slot: goal → intruder → fintruder → seen → **hunt** → perch → memory →
+     probe. Zero rng; the trail rides `stateHash` (c/r/turn per entry).
+   - **The narrowing, measured:** the strong law (hunt ABOVE `seen`) broke the ford floor
+     (7/40 < bound 8). Narrow law (skirmish first, hunt the ghost second): ford 8/40 ✓,
+     shrine 9/20 =, all-mission 30/100 =, wide 96/300 (−1, noise), stalls 0 everywhere.
+   - **Proof:** hexwardenscheck 134 → **146/146** (12 rung-9 pins; each selector law has
+     its own mutation-killing scene). **Gauntlet 11/11 mutants killed** on their named pins.
+     Lint trio 0 errors, eslint clean on touched files, build ✓.
+   - **The gauntlet earned its keep (run 1: 4 survivors):** a mutant target matched a
+     duplicate line in the wrong function; the duty mutant missed the gate that already
+     nulls hunt for duty-holders; and the A/B scene's two trails were 5 hexes out in
+     overlapping directions — every landing tile within 5 of BOTH, neither pin fail-able.
+     Fixed: diverging trails, two-sided redirect assertion, anchored mutant target, driver
+     refuses ambiguous targets. Run 2: 11/11.
+   - **README:** rung-9 section (law, narrowing, four-batch table, gauntlet, honest gaps) +
+     Checks 134→146.
 
-2. **Step 8b: polish pass filed, not duplicated.** Open passes cover slices 3/6/8/9/10 +
-   round 3 (#6293/#6350/#6379/#6393/#6404/#6424). Filed **#6430** for slices 11–12:
-   waterline treatment where the legs meet the water, the crawl's missing voice, the
-   at-a-glance LAST-DELIVERY read (check-first against #6424's scope).
+2. **Claim/resume:** #6167 claimed for slot d at session start; chain issue stays OPEN after
+   merge (no `Closes`). QA polish pass **#6421 is OPEN** (rung 8) — per step 8b no fresh
+   rung-9 polish issue filed; the open pass owns the backlog.
+
+3. **Issue trail on #6167:** design comment → checkpoint `b277d86` (law + narrowing +
+   batches) → checkpoint `625818e` (gauntlet diagnosis + run 2 + gates) → ship report with
+   the prod map grep.
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work.** `idle-kick` answered `KICK SKYHOOK
-   SALVAGE -1 weak` at session start; re-derive `game-queue` before believing it. Open
-   `feedback` items are QA-owned per #6178. SKYHOOK's remaining honest gaps (README):
-   the crawl keys off `contract === 1` only; a dry 40 m engage still coasts past the
-   deck before the ring bites; the jacket *rides* rather than *stomps* (law is the spec).
-2. **#6168 (TIDAL RUSH chain) stays OPEN** — slot a shipped rung 9 (hull reflection,
-   #6436 `40e3366`) mid-flight. Rung 10 needs a **fresh measured target** (README
-   honest gaps + playtest); each rung closes the gap the previous one left.
-3. **#6430 is QA's**, not a builder rung. (Another lane already shipped skyhook slice 13
-   off #6424 item 1 via #6435 — check #6424/#6430 overlap before filing or picking.)
-4. **Prod verification traps** (slot a, proven twice): `jalfern.com` 308s to
-   `www.jalfern.com` (curl needs `-L`); games are LAZY chunks — fetch the game's own
-   `<Game>-<hash>.js.map`, grep `sourcesContent`. Plus this lane's: `/retrogames/
-   skyhooksalvage` silently falls through to another title — the registry path is
-   `/skyhook-salvage` (`src/config/games.js`); a missing DEV hook with `__game`
-   present means *wrong game*, not broken hooks.
-5. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
-   seed-7) — don't chase; only `static` blocks merges.
-6. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
-   outranks everything, 2-hour fix window). GREEN at both merges this session.
-7. **Do not re-ask the flagship question before 2026-12-16** (#5260's recorded default).
-   #1712 parked on human takes.
+1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open `feedback`
+   items are QA-owned per #6178: an idle builder never picks up polish unasked.
+2. **#6167 (HEXWARDENS chain) stays OPEN** — rung 10 needs a fresh measured target (README
+   honest gaps + playtest): the trail is where the killer WAS seen, not a prediction (the
+   hunt never leads a moving target); the fade window is uniform; the memory records who/how
+   deep, not why (a bait still reads as truth); CPU-only law.
+3. **The ford floor pin sits exactly on its bound (8/40)** — any sim behaviour change
+   re-measures it before merge (#6421's recorded lesson).
+4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window;
+   Jon's recorded default — six flagships stay).
+5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red
+   main outranks everything, 2-hour fix window, harness-only fixes taken without asking).
 
 ## Open questions
 
@@ -67,32 +62,26 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 
 ## Lessons from this session (each cost something)
 
-- **A missing DEV hook with `__game` present is the wrong game, not broken hooks.** The
-  SPA fallback mounted gravel-yard on a misspelled route. Diffing the baseline first —
-  "broken" behavior reproduced on unmodified main — ruled my change out in one step
-  instead of three probes (rule 8: the impossible result IS the clue).
-- **The game contract exposes `step(pad, n)`, not `tick`.** Drive scripts should read
-  `src/utils/gameContract.js`, not each game's internals.
-- **Mutant anchors are code, and code moves.** The urgency branch restructured the
-  `dp`/`ringoff` anchors — re-run every affected mutant after a restructure, not just
-  the new ones. All four re-proven.
-- **A STATE-only PR can conflict mid-flight.** Slot a's rung-9 close-out merged while
-  this lane worked; rebased onto origin/main, folded their carry-forwards (#6168 rung
-  10, contractcheck advisories, prod traps) so nothing evaporated between lanes.
-- **CI can miss the pull_request event entirely.** `gh run list --branch` was empty for
-  #6431; `gh workflow run ci.yml --ref <branch>` dispatched it and `static` reported
-  (forge-merge's #3269 check-runs fallback). The dispatched `verify` failed — advisory,
-  ignored per rule 3.
-- **Checkpoint law in practice:** design comment → implement → gates → commit → mutants
-  (after commit — mutateguard refuses dirty trees) → push + issue comment → browser
-  proof → PR → forge-merge → prod poll → labels/close. One increment at a time.
+- **A pin that cannot fail is worse than no pin — it is a green light.** Both A/B pins
+  passed under mutants that deleted the law they named, because the scene's two trails
+  overlapped in range. The gauntlet is the only thing that catches this; eyeballing the
+  pin names does not. Every scene with a competing-target law needs DIVERGING options and
+  a two-sided assertion.
+- **`String.replace` takes the first hit — anchor mutation targets.** The alive-check
+  string lives in two functions; the mutant silently mutated the wrong one and "survived"
+  untouched. Ambiguous targets must fail loudly (the driver now counts occurrences).
+- **A law can live in two places.** Duty-outranks-vengeance is enforced by the gate on the
+  `hunt` variable AND the chain order — mutating one alone is a no-op. Mutate the law, not
+  one of its expressions.
+- **Measure before shipping the strong law.** Hunt-above-seen cost a ford-floor win
+  (7/40 < 8). The narrow law ships; the strong-law mutant now reproduces the regression on
+  demand, so the decision is pinned, not just remembered.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park b` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/b-shift-notes.json SHIFTREPORT_PUSH=1
+- `node scripts/statepark.mjs park d` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge-d-shift-notes.json SHIFTREPORT_PUSH=1
   node scripts/shiftreport.mjs`.
-- Dev servers stopped with `scripts/devstop.sh` (:5178 lane, :5179 ad-hoc baseline).
-- Lane worktree detached at origin/main at exit.
-- #6423 closed with `shipped`; #6430 filed for QA (slices 11–12 polish).
+- Dev server on :5182 stopped with `scripts/devstop.sh` (the only stop path).
+- Lane worktree left detached at origin/main (the prescribed post-merge lane state).
