@@ -793,20 +793,56 @@ const MissileCommandGame = () => {
             // honest; the soft rim and the white-hot core ride around it.
             gs.blasts.forEach((e) => {
                 const r = e.radius
+                // #6590 art pass — fire structure, not a bubble: the three
+                // layers stay (the middle is the sim's kill envelope, radius
+                // untouched), but the paint becomes a fireball — warm ember
+                // rim, yellow fire body inside the hue, white-hot core — plus
+                // radial fragment spikes riding the growth beat. The arcade's
+                // detonation was a spectacle of fragments, not a flat disc.
+                const red = e.color === '#ff0000'
+                const rim = red ? '#8a1408' : '#ff8a3d'
+                const body = red ? '#ff9d00' : '#ffd23d'
                 ctx.globalAlpha = 0.45
-                ctx.fillStyle = e.color
+                ctx.fillStyle = rim
                 ctx.beginPath()
                 ctx.arc(e.x, e.y, r + 6, 0, Math.PI * 2)
                 ctx.fill()
                 ctx.globalAlpha = 0.85
+                ctx.fillStyle = e.color
                 ctx.beginPath()
                 ctx.arc(e.x, e.y, r, 0, Math.PI * 2)
+                ctx.fill()
+                // fire body — a yellow ring inside the hue, so the disc carries
+                // a temperature gradient instead of one flat fill.
+                ctx.globalAlpha = 0.9
+                ctx.fillStyle = body
+                ctx.beginPath()
+                ctx.arc(e.x, e.y, r * 0.72, 0, Math.PI * 2)
                 ctx.fill()
                 ctx.globalAlpha = 1
                 ctx.fillStyle = '#ffffff'
                 ctx.beginPath()
                 ctx.arc(e.x, e.y, Math.max(1.5, r * 0.5), 0, Math.PI * 2)
                 ctx.fill()
+                // fragment spikes — eight rays just outside the rim, fading in
+                // as the fireball grows and out as it collapses; 2px so they
+                // survive the phone letterbox (#3638's lesson).
+                const spike = Math.min(1, r / 18) * (e.growing ? 1 : r / 40)
+                if (spike > 0.05) {
+                    ctx.globalAlpha = 0.55 * spike
+                    ctx.strokeStyle = '#ffd23d'
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    for (let k = 0; k < 8; k++) {
+                        const a = (k / 8) * Math.PI * 2 + 0.39
+                        const cx = Math.cos(a)
+                        const cy = Math.sin(a)
+                        ctx.moveTo(e.x + cx * (r + 2), e.y + cy * (r + 2))
+                        ctx.lineTo(e.x + cx * (r + 2 + r * 0.3), e.y + cy * (r + 2 + r * 0.3))
+                    }
+                    ctx.stroke()
+                    ctx.globalAlpha = 1
+                }
             })
 
             // #3638 kill juice — the flash is the exclamation mark on the 125,
