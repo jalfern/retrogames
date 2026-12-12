@@ -135,16 +135,34 @@ export function wellLattice(ctx, x, y, cell, cols = 10, rows = 20) {
     for (let r = 1; r < rows; r++) ctx.fillRect(x, y + r * cell, cols * cell, 1)
 }
 
-// The marquee column of coloured blocks, like the NES side art.
+// #6628: the marquee column is the cart's piece illustration. Each 4-block
+// segment is a SINGLE piece — the 7 NES shapes in a fixed cycle, drawn from
+// the same 8px beveled block tile and era palette — marching up the column
+// at the same 1px/tick scroll as the old stripe. The column is still
+// 2-blocks wide and drawn the same way; no call site changes, the playing
+// well is untouched — the pieces are art in the side margins.
+const MARQUEE_PIECES = [
+    { id: 1, cells: [[0, 0], [1, 0], [2, 0], [2, 1]] },   // L — 3 rows
+    { id: 5, cells: [[0, 1], [1, 0], [1, 1], [2, 0]] },   // Z — 3 rows
+    { id: 6, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },   // I — 4 rows
+    { id: 3, cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },   // O — 2 rows
+    { id: 7, cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },   // T — 3 rows (bar + short arm)
+    { id: 2, cells: [[0, 1], [1, 1], [2, 0], [2, 1]] },   // J — 3 rows
+    { id: 4, cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },   // S — 3 rows
+]
+
 export function artColumn(ctx, x, y, h, t, s = 8) {
-    const seq = [1, 5, 6, 3, 7, 2, 4]
-    let yy = y - (t % s)
-    let i = Math.floor(t / s)
+    const n = MARQUEE_PIECES.length
+    const segPx = 4 * s
+    const off = t % segPx
+    let yy = y - off
+    let i = Math.floor(t / segPx)
     while (yy < y + h) {
-        const id = (((seq[((i % seq.length) + seq.length) % seq.length]) - 1) % 7) + 1
-        ctx.drawImage(blockTile(id), x, yy, s, s)
-        ctx.drawImage(blockTile(id), x + s, yy, s, s)
-        yy += s
+        const piece = MARQUEE_PIECES[((i % n) + n) % n]
+        for (const [dr, dc] of piece.cells) {
+            ctx.drawImage(blockTile(piece.id), x + dc * s, yy + dr * s, s, s)
+        }
+        yy += segPx
         i++
     }
 }
