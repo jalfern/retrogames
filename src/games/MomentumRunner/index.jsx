@@ -228,6 +228,82 @@ const deckTex = (zone, P) => {
     return (texCache[key] = cv)
 }
 
+// Baked void texture (ART bar 3 on the space UNDER the deck): the region below
+// the deck was a flat panel gradient with the intended falloff anchored far
+// below the view (#6576), so the bottom third of the frame read as a teal
+// slab. Bake a mid-distance industrial backdrop instead: strata seams with
+// bevels, recessed panels with lit slits, sparse speckle grain and a few
+// distant bay lights. Drawn inside the existing per-segment clip and the pit
+// shafts, world-locked vertically with a slight horizontal parallax and never
+// rotated, so the strata stay horizontal on slopes and the void reads as depth
+// BEHIND the track, never as track detail. Deterministic — same seed every
+// frame, no draw-time RNG, no flicker.
+const voidTex = (zone, P) => {
+    const key = `void:${zone}`
+    if (texCache[key]) return texCache[key]
+    const W = 256, H = 192
+    const cv = document.createElement('canvas')
+    cv.width = W; cv.height = H
+    const g = cv.getContext('2d')
+    const rnd = srand(zone * 4243 + 613)
+    const grad = g.createLinearGradient(0, 0, 0, H)
+    grad.addColorStop(0, P.panel1)
+    grad.addColorStop(0.55, '#05080f')
+    grad.addColorStop(1, '#020409')
+    g.fillStyle = grad; g.fillRect(0, 0, W, H)
+    // strata seams: a dark line with a faint bevel under it, plus occasional
+    // vertical joints so the seams don't read as one continuous band
+    let y = 12 + Math.floor(rnd() * 10)
+    while (y < H - 10) {
+        g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(0, y, W, 2)
+        g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(0, y + 2, W, 1)
+        if (rnd() < 0.55) {
+            const jx = Math.floor(rnd() * W)
+            g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(jx, y, 2, 8 + Math.floor(rnd() * 14))
+        }
+        y += 20 + Math.floor(rnd() * 24)
+    }
+    // recessed panels: darker wells with a lit slit along the top edge
+    for (let k = 0; k < 9; k++) {
+        const pw = 28 + Math.floor(rnd() * 3) * 16
+        const ph = 12 + Math.floor(rnd() * 2) * 12
+        const px = Math.floor(rnd() * (W - pw))
+        const py = 8 + Math.floor(rnd() * (H - ph - 16))
+        g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(px, py, pw, ph)
+        g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px, py + ph - 1, pw, 1)
+        g.fillStyle = P.seam; g.fillRect(px + 2, py + 1, pw - 4, 1)
+        if (rnd() < 0.45) {
+            g.fillStyle = P.glow + '0.22)'; g.fillRect(px + 3, py + 2, Math.max(4, pw - 6), 1)
+        }
+    }
+    // speckle grain: a few pixels, not per-pixel noise
+    for (let k = 0; k < 300; k++) {
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.10)'
+        g.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * H), 1, 1)
+    }
+    // distant bay lights: tiny warm points give the void a far plane
+    for (let k = 0; k < 7; k++) {
+        const lx = 8 + Math.floor(rnd() * (W - 16))
+        const ly = Math.floor(H * 0.35 + rnd() * H * 0.5)
+        g.fillStyle = P.glow + '0.05)'; g.fillRect(lx - 3, ly - 1, 8, 4)
+        g.fillStyle = P.glow + '0.30)'; g.fillRect(lx, ly, 2, 2)
+    }
+    return (texCache[key] = cv)
+}
+
+// Pattern fill for one void region, in screen space: world-locked vertically,
+// parallaxed horizontally (0.85 — slightly slower than the track, so the void
+// reads as the far plane behind it), never rotated. Pure decor: the sim's
+// spatial contract sees none of it.
+const fillVoid = (ctx, zone, P, dx0, dy0, x, y, w, h) => {
+    if (w <= 0 || h <= 0) return
+    const vt = voidTex(zone, P)
+    const pat = ctx.createPattern(vt, 'repeat')
+    pat.setTransform(new DOMMatrix().translate(-((dx0 * 0.85) % vt.width), -(dy0 % vt.height)))
+    ctx.fillStyle = pat
+    ctx.fillRect(x, y, w, h)
+}
+
 // zone-specific deep parallax: far -> mid -> near, each anchored to a horizon
 // that drifts with the camera; animated bits (traffic, sparks, pulses) run off
 // the sim tick so the attract demo stays deterministic
@@ -762,6 +838,10 @@ const MomentumGame = () => {
                 ctx.beginPath()
                 ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.lineTo(px2, botCl); ctx.lineTo(px1, botCl)
                 ctx.closePath(); ctx.clip()
+                // #6576: the void under the deck gets the baked mid-distance
+                // backdrop instead of the flat panel gradient; the deck strip
+                // draws over the top of it, the haze/rails/truss over that
+                fillVoid(ctx, gs.zone, P, dx0, dy0, px1, Math.min(py1, py2), px2 - px1, botCl - Math.min(py1, py2))
                 ctx.translate(px1, py1)
                 ctx.rotate(Math.atan2(y2 - y1, x2 - x1))
                 const lenD = Math.hypot(x2 - x1, y2 - y1)
@@ -869,6 +949,9 @@ const MomentumGame = () => {
                 const botCl = Math.min(VIEW_H + 40, bot)
                 if (botCl <= top) continue
                 const depth = botCl - top
+                // #6576: same baked backdrop as the deck undersides — the shaft
+                // gets a far wall instead of a slab of sky
+                fillVoid(ctx, gs.zone, P, dx0, dy0, gl, top, gr - gl, depth)
                 const haze = ctx.createLinearGradient(0, top, 0, botCl)
                 haze.addColorStop(0, 'rgba(0,0,0,0)')
                 haze.addColorStop(1, P.glow + '0.18)')
@@ -895,6 +978,15 @@ const MomentumGame = () => {
                 ctx.beginPath(); ctx.moveTo(gl, lipL); ctx.lineTo(gl, lipL - 14); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(gr, lipR); ctx.lineTo(gr, lipR - 14); ctx.stroke()
             }
+
+            // #6576: screen-anchored floor fog. The old falloff was anchored to
+            // deathY, far below the view, so the frame's bottom never darkened
+            // and the void read as a flat slab. This always shows: the void gains
+            // a floor, and the deck's neon edge owns the frame by contrast.
+            const fog = ctx.createLinearGradient(0, VIEW_H - 110, 0, VIEW_H)
+            fog.addColorStop(0, 'rgba(2,5,10,0)')
+            fog.addColorStop(1, 'rgba(2,5,10,0.40)')
+            ctx.fillStyle = fog; ctx.fillRect(0, VIEW_H - 110, VIEW_W, 110)
 
             // ---- the high deck (two-route fork): a suspended plate over the
             // low line — the fast lane you only reach with speed ----

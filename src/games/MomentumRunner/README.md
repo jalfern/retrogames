@@ -141,3 +141,15 @@ the current airtime started over a hole, so jumps off solid ground still land
 everywhere, and `flyLand` applies the same rule so the autopilot never promises
 a climb-out. `runnercheck` HAZARD runs a body at a pit too slow to clear it and
 mutates `pitWalls` to prove the check touches the line.
+
+## Art & fidelity pass — the void under the deck (#6576)
+Painters only; `sim.js` untouched (`runnercheck` green).
+- **Baked void texture** (`voidTex(zone)`): a 256×192 per-zone tile of strata
+  seams with bevels, recess panels with lit slits, speck grain and distant bay
+  lights, cached in `texCache` like `deckTex`. Painted with `createPattern` +
+  `setTransform` — world-locked vertically, 0.85× horizontal parallax, never
+  rotated — inside the existing per-segment clip, so the deck's underside now
+  reads as layered machine depth instead of a flat teal slab.
+- **Pit voids** get the same fill in the pit loop; a screen-anchored bottom fog
+  (`rgba(2,5,10,0→0.40)` over the bottom 110px) sinks the lowest layer into
+  haze. No new per-frame draws beyond the pattern fills already budgeted.
