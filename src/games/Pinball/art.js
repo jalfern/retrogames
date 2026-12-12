@@ -343,6 +343,25 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     sheen.addColorStop(0.3, `rgba(${pal.spark},0.045)`);
     sheen.addColorStop(0.52, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
+    // #6694: glass reflects cabinet light from TWO sides — one band read as a
+    // smear, so a narrower specular crosses the other diagonal.
+    const sheen2 = ctx.createLinearGradient(W, 0, W * 0.2, H * 0.8);
+    sheen2.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen2.addColorStop(0.42, `rgba(${pal.spark},0.06)`);
+    sheen2.addColorStop(0.6, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen2; ctx.fillRect(0, 0, W, H);
+    // dome glass: cabinet light pooling on the curved top of the playfield
+    const glass = ctx.createLinearGradient(0, 0, 0, H * 0.24);
+    glass.addColorStop(0, `rgba(${pal.spark},0.07)`);
+    glass.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glass; ctx.fillRect(0, 0, W, H * 0.24);
+    // vignette: deck edges fall into shadow so the lit centre lifts — cabinet
+    // depth instead of a flat rectangle. Baked before the pools so the lamps
+    // punch through it.
+    const vig = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.24, W / 2, H * 0.42, H * 0.78);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
     // light pool — a radial falloff of one palette glow laid onto the field
     const pool = (x, y, r, rgb, a) => {
         const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -351,7 +370,7 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
         ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
     // the display leaks its light onto the glass around it
-    pool(DMD.x + (DMD.cols * DMD.dot) / 2, DMD.y + (DMD.rows * DMD.dot) / 2, 74, pal.laneRgb, 0.08);
+    pool(DMD.x + (DMD.cols * DMD.dot) / 2, DMD.y + (DMD.rows * DMD.dot) / 2, 74, pal.laneRgb, 0.1);
     // big stylised chevrons — original art: power lanes, centred on the bank
     const bcx = tb ? tb.view.bankCx : 187;
     ctx.save();
@@ -375,10 +394,10 @@ export function paintField(ctx, W, H, pal = PAL, tb = null) {
     if (!tb) return;
     const v = tb.view;
     // lamps under glass: every lit element throws its glow onto the field
-    for (const b of tb.bumpers || []) pool(b.x, b.y, b.r * 3.4, pal.hotRgb, 0.13);
-    if (tb.magnet) pool(tb.magnet.x, tb.magnet.y, 52, pal.magRgb, 0.13);
-    if (tb.kb) pool((tb.kb.x1 + tb.kb.x2) / 2, tb.kb.yFrom, 26, pal.laneRgb, 0.1);
-    if (tb.kbL) pool((tb.kbL.x1 + tb.kbL.x2) / 2, tb.kbL.yFrom, 26, pal.laneRgb, 0.1);
+    for (const b of tb.bumpers || []) pool(b.x, b.y, b.r * 3.4, pal.hotRgb, 0.17);
+    if (tb.magnet) pool(tb.magnet.x, tb.magnet.y, 52, pal.magRgb, 0.16);
+    if (tb.kb) pool((tb.kb.x1 + tb.kb.x2) / 2, tb.kb.yFrom, 26, pal.laneRgb, 0.13);
+    if (tb.kbL) pool((tb.kbL.x1 + tb.kbL.x2) / 2, tb.kbL.yFrom, 26, pal.laneRgb, 0.13);
     // firelane bed — a dim strip down the dome's flank holding the lane,
     // descending chevrons that read "this lane runs DOWN into the tower".
     ctx.save();
