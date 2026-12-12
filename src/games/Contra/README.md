@@ -215,6 +215,19 @@ Three laws survive it untouched, all pinned in `contracheck`:
   Honest fidelity note (#237/#3041 precedent): the cabinet's exact chain behavior
   is not documented in-repo; the rule is scoped from the game's own barrel
   geometry and this README's own "barrel chains" wording.
+- **The chain beat (#6449):** the law above is the whole law; the presentation
+  now reads as a chain too. `boom()`/`pop()` carry a cosmetic `link` hint (the
+  `kind` precedent — same unhashed event stream, zero `gs.r`), and the shell's
+  `chainFx` queue paints each link's blast `link × CHAIN_STAGGER` (6) world
+  ticks after the trigger, lifts each link's report in pitch, and stamps the
+  chain's `+500` `link × 10px` higher so the row's payouts don't overprint.
+  The countdown rides `drain()` — the world clock, so the beat is tick-exact
+  at any frame rate and never `setTimeout`. Pinned: Node pins the link depth
+  (seed-independent), `link-flat`/`poplink-flat` mutants demand the harm is
+  named, and the live leg drives `__game.step` single-tick (loopLock — the
+  beat is measurable under CI software rendering): the fuse tick paints
+  fire=1/chain=2/pops=1, nothing delayed paints through +4, and at +6 the
+  second blast lands (fire=2, chain=0, pops=2, pair gone, +1000).
 - The MG's stream is a cadence change (`fireCoolMachine: 3`), not a new
   projectile; the firebar's undulation rewrites `vy` from a per-bullet phase
   (`ph += 0.42`, `vy = vy0 + sin(ph) * 1.5`) — deterministic, no rng per tick.

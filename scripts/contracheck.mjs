@@ -172,6 +172,7 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
         for (const s of gs.soldiers) s.dead = true
         gs.p.x = 560; gs.p.inv = 9999
         let rBefore = null, rHeld = null, tnt = 0, pays = []
+        let booms = [], cpops = []   // #6449 the cosmetic depth hint, per event
         let tick = -1
         for (let i = 0; i < 90 && tick < 0; i++) {
             rBefore = gs.r
@@ -180,10 +181,12 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
                 tick = i; rHeld = gs.r === rBefore
                 tnt = gs.ev.filter((e) => e.type === 'boom' && e.kind === 'tnt').length
                 pays = gs.ev.filter((e) => e.type === 'pop' && e.v === 500).map((e) => Math.round(e.x))
+                booms = gs.ev.filter((e) => e.type === 'boom' && e.kind === 'tnt').map((e) => ({ x: Math.round(e.x), link: e.link || 0 }))
+                cpops = gs.ev.filter((e) => e.type === 'pop' && e.v === 500).map((e) => ({ x: Math.round(e.x), link: e.link || 0 }))
             }
             gs.ev.length = 0
         }
-        return { gs, tick, rHeld, tnt, pays }
+        return { gs, tick, rHeld, tnt, pays, booms, cpops }
     }
     const c = shootPair(13)
     r.check('#6434 TNT barrel chain: one round sets off the pair — the 662 barrel inside blastR goes with the 640 barrel, the 980 barrel 318px away lives',
@@ -192,10 +195,22 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
         c.tnt === 2 && c.pays.length === 2 && c.pays.includes(640) && c.pays.includes(662), `tnt=${c.tnt} pays=[${c.pays}]`)
     r.check('#6434 the chain takes zero gs.r — the detonation tick leaves the seed untouched (geometry, not fortune)',
         c.rHeld === true, `tick=${c.tick}`)
+    // #6449 the chain's VOICE: the cosmetic link hint rides the same events
+    // (the kind precedent — never stateHash), so the shell can paint the row
+    // down link by link instead of as one blast.
+    r.check('#6449 the chain carries its depth — the trigger boom rides link 0, the chained boom rides link 1',
+        c.booms.length === 2 && c.booms[0].x === 640 && c.booms[0].link === 0 && c.booms[1].x === 662 && c.booms[1].link === 1,
+        `booms=${JSON.stringify(c.booms)}`)
+    r.check('#6449 the link\'s +500 rides link 1 and the trigger\'s rides link 0 — the row\'s payouts can be staggered',
+        c.cpops.length === 2 && c.cpops[0].x === 662 && c.cpops[0].link === 1 && c.cpops[1].x === 640 && c.cpops[1].link === 0,
+        `pops=${JSON.stringify(c.cpops)}`)
     const same = [5, 7, 999].map(shootPair)
     r.check('#6434 every seed shows the SAME links — the chain is seed-independent (zero gs.r across seeds)',
         same.every((s) => s.gs.barrels[0].gone && s.gs.barrels[1].gone && !s.gs.barrels[2].gone && s.rHeld === true && s.gs.score === 1000),
         same.map((s) => `tick=${s.tick}`).join(' '))
+    r.check('#6449 the depth is seed-independent too — every seed\'s row carries the same links',
+        same.every((s) => s.booms.length === 2 && s.booms[0].link === 0 && s.booms[1].link === 1 && s.cpops[0].link === 1 && s.cpops[1].link === 0),
+        same.map((s) => s.booms.map((b) => b.link).join('')).join(' '))
     // hash honesty: the gone flags and the score ride stateHash — a run that
     // never lit the fuse diverges loudly
     const lit = makeGame(13), dark = makeGame(13)
@@ -2694,6 +2709,50 @@ if (MUTANT) {
                     : null
             },
         },
+        {
+            // #6449: the link hint is the chain's VOICE. Flatten it and the
+            // shell cannot stagger — the row collapses back into one blast,
+            // the exact read this stage exists to fix.
+            name: 'link-flat',
+            anchor: 'boom(gs, br.x, br.y - 10, true, undefined, (link || 0) + 1)',
+            plant: 'boom(gs, br.x, br.y - 10, true, undefined, 0) /* MUTANT(link-flat): the chain lost its depth */',
+            harm: (mod) => {
+                const gs = mod.makeGame(13)
+                for (const s of gs.soldiers) s.dead = true
+                gs.p.x = 560; gs.p.inv = 9999
+                let booms = []
+                for (let i = 0; i < 90 && !booms.length; i++) {
+                    mod.step(gs, { right: false, b: true })
+                    if (gs.barrels[0].gone) booms = gs.ev.filter((e) => e.type === 'boom' && e.kind === 'tnt')
+                    gs.ev.length = 0
+                }
+                return booms.length === 2 && booms[1].link === 0
+                    ? 'HARM NAMED: the chained boom rides link 0 - the shell paints the whole row on one tick and the barrel chain reads as a single blast again'
+                    : null
+            },
+        },
+        {
+            // #6449: the pop's link is what lets the shell lift a chain's +500
+            // off the trigger's beat. Flatten it and the row's payouts
+            // overprint into one number at one height.
+            name: 'poplink-flat',
+            anchor: 'pop(gs, br.x, br.y - 18, 500, (link || 0) + 1)',
+            plant: 'pop(gs, br.x, br.y - 18, 500, 0) /* MUTANT(poplink-flat): the payout lost its depth */',
+            harm: (mod) => {
+                const gs = mod.makeGame(13)
+                for (const s of gs.soldiers) s.dead = true
+                gs.p.x = 560; gs.p.inv = 9999
+                let pops = []
+                for (let i = 0; i < 90 && !pops.length; i++) {
+                    mod.step(gs, { right: false, b: true })
+                    if (gs.barrels[0].gone) pops = gs.ev.filter((e) => e.type === 'pop' && e.v === 500)
+                    gs.ev.length = 0
+                }
+                return pops.length === 2 && Math.round(pops[0].x) === 662 && (pops[0].link || 0) === 0
+                    ? 'HARM NAMED: the chained +500 rides link 0 - the shell stamps both payouts on one tick at one height and the row overprints into a single number'
+                    : null
+            },
+        },
     ]
     for (const p of plants) {
         const f = p.file || SIM
@@ -3607,7 +3666,10 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     // no rng inside it, and every score site has its matching digit site.
     {
         const src = readFileSync(SIM, 'utf8')
-        const helper = src.match(/function pop \(gs, x, y, v\) \{[^}]*\}/)
+        // #6449: the signature regex reads the chokepoint's SHAPE, not its
+        // incidental parameter list — pop() grew a cosmetic `link` hint and
+        // the law (one helper, no rng, 1:1 pairing) is what this pin stands for.
+        const helper = src.match(/function pop \(gs, x, y, v[^)]*\) \{[^}]*\}/)
         const scoreSites = (src.match(/gs\.score \+= /g) || []).length
         const popSites = (src.match(/pop\(gs, /g) || []).length
         r.check('#3057 referee-clean by construction — one chokepoint whose body draws no gs.r, and score sites and digit sites pair 1:1',
@@ -4477,7 +4539,13 @@ const browser = await launch()
         await page.waitForTimeout(300)
         shouted = await page.evaluate(() => window.__contraTest.probe())
     }
-    const demoBannerPx = await page.evaluate(() => {
+    // poll, don't single-shot (the jump leg's law, same trap): under a loaded
+    // box the renderer can stall a frame behind the shout — the shout state is
+    // alive while the canvas still shows the pre-shout jungle. The banner holds
+    // the full ~5 s teach window, so a 2.25 s poll inside it measures "the
+    // banner paints", not "the canvas happened to be fresh at sample time"
+    // (#6449 baseline: origin/main single-shots 0 gold under load too).
+    const bannerPx = () => page.evaluate(() => {
         const c = document.querySelector('canvas')
         const k = c.width / 384
         const d = c.getContext('2d').getImageData(Math.round(130 * k), Math.round(146 * k), Math.round(124 * k), Math.round(14 * k)).data
@@ -4485,6 +4553,12 @@ const browser = await launch()
         for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 120) n++   // banner gold
         return n
     })
+    let demoBannerPx = await bannerPx()
+    for (let g0 = 0; g0 < 15 && demoBannerPx < 20; g0++) {
+        await page.waitForTimeout(150)
+        const n = await bannerPx()
+        if (n > demoBannerPx) demoBannerPx = n
+    }
     // the gold notch blinks above the ally while AIM UP holds his diagonal —
     // poll for the blink window (tick % 30 < 20)
     let notchGold = 0
@@ -6305,6 +6379,41 @@ const browser = await launch()
         n0 >= 1, `jlN=${n0}`)
     r.check('#3067 frogman live legs: zero page errors', fErrs.length === 0, fErrs.join(' | '))
     await rp.close()
+}
+
+// ------------------------------ #6449 barrel chain — live stagger leg ----------
+// The beat is WORLD time, so the leg drives it off the contract clock: step()
+// locks the loop and ticks the sim exactly, which makes the stagger measurable
+// at any frame rate (CI Chrome software-renders; a rAF-sampled leg could never
+// resolve a 6-tick beat).
+{
+    const cp = await openGame(browser, { url: `${BASE}/contra`, hook: '__contraTest', wait: 600, decline: true })
+    const cErrs = []
+    cp.on('pageerror', (e) => cErrs.push(e.stack || e.message))
+    await cp.keyboard.press('Space')
+    await cp.waitForTimeout(300)
+    // frozen world, hero at the pair's shoulder: no kill-booms to muddy the count
+    const pre = await cp.evaluate(() => {
+        window.__contraTest.setup({ x: 560, inv: 99999, lives: 99, allyOut: true, clearEnemies: true, rapOff: true, frogOff: true, barrOff: true })
+        return window.__contraTest.probe().fx
+    })
+    r.check('#6449 live: the quiet world owes no paint before the fuse', pre.fire === 0 && pre.chain === 0 && pre.pops === 0, JSON.stringify(pre))
+    // one round, one tick at a time — the fuse tick is the first with a queued link
+    let fuse = null
+    for (let k = 0; k < 60 && !fuse; k++) {
+        const fx = await cp.evaluate(() => { window.__game.step({ right: false, b: true }, 1); return window.__contraTest.probe().fx })
+        if (fx.chain > 0) fuse = fx
+    }
+    r.check('#6449 live: the trigger paints at once while the chain waits — fire=1, chain=2, pops=1 on the fuse tick',
+        fuse !== null && fuse.fire === 1 && fuse.chain === 2 && fuse.pops === 1, JSON.stringify(fuse))
+    const mid = await cp.evaluate(() => { window.__game.step({}, 4); return window.__contraTest.probe().fx })
+    r.check('#6449 live: four ticks on, the row has NOT gone down — the beat is owed in full',
+        mid.fire === 1 && mid.chain === 2 && mid.pops === 1, JSON.stringify(mid))
+    const beat = await cp.evaluate(() => { window.__game.step({}, 2); const p = window.__contraTest.probe(); return { fx: p.fx, left: p.barrelsLeft, score: p.score } })
+    r.check('#6449 live: at +6 the second blast lands — fire=2, chain=0, pops=2, the pair gone, +1000 paid',
+        beat.fx.fire === 2 && beat.fx.chain === 0 && beat.fx.pops === 2 && beat.left === 3 && beat.score === 1000, JSON.stringify(beat))
+    r.check('#6449 barrel-chain stagger legs: zero page errors', cErrs.length === 0, cErrs.join(' | '))
+    await cp.close()
 }
 
 r.exit(browser)
