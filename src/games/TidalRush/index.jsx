@@ -18,7 +18,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
 import { makeGame, step, autoPad, attractPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose } from './sim.js'
-import { mixWater, mixHeight, frontW } from './water.js'
+import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
@@ -189,6 +189,9 @@ const TidalRushGame = () => {
         scene.add(spray.pts)
         const wakes = gs.crafts.map(() => {
             const w = makeWake(LITE ? 30 : 44)
+            // #6168 rung 10: LITE drops the per-pixel grain fragment term (the
+            // surface ride + swell modulation stay — vertex-level, phone-cheap).
+            w.mat.uniforms.uGrain.value = LITE ? 0 : 1
             scene.add(w.glowMesh)
             scene.add(w.mesh)
             return w
@@ -774,7 +777,11 @@ const TidalRushGame = () => {
                 // ribbon wake: the solid WR64 streak — stitched stern points,
                 // wider when fast, hottest when boosting
                 if (c.speed > 4 && gs.tick % 2 === 0) {
-                    wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading, wakeW)
+                    // #6168 rung 10 — sample the swell AT THE STERN, at emit time:
+                    // troughs pool the foam line, crests stretch it thin. Same
+                    // front-mixed table the hull rides (gs.seaCur/seaTarget/front).
+                    wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading, wakeW,
+                        wakeFoamMod(sternX, sternZ, gs.t, gs.seaCur, gs.seaTarget, frontW(sternX, sternZ, gs.front)))
                 }
             })
         }
@@ -993,11 +1000,14 @@ const TidalRushGame = () => {
                 }
                 return nearest >= 7 ? 1 : (0.35 + 0.65 * (nearest / 7))
             })
+            // #6168 rung 10 — one sea context per frame for every ribbon: the
+            // live tables + front the hull rides, so the foam rides that same sea.
+            const wakeCtx = { t: gs.t, a: gs.seaCur, b: gs.seaTarget, fr: gs.front }
             wakes.forEach((w, i) => {
                 const vis = attractSolo ? i === mySeat() : true
                 w.mesh.visible = vis
                 w.glowMesh.visible = vis
-                wakeStep(w, DT, stormBlend, wakeBudgets[i])
+                wakeStep(w, DT, stormBlend, wakeBudgets[i], wakeCtx)
             })
 
             // chase-cam: sit behind and low over the water, FOV rides speed.

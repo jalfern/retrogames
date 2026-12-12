@@ -256,6 +256,34 @@ export function mixBeat(x, z, t, a, b, w) {
     return Math.max(0, h - Math.max(hA, hB))
 }
 
+// --- rung 10: THE WAKE RIDES THE SWELL IT CUT (#6168) ----------------------------
+// The README's oldest open honest gap: the foam V was geometry shading at the
+// emit-time height — a flat sheet over a 1.35 m swell whose foam knew only its
+// age and the hull's speed. These two pure functions are the fix's law spine.
+// `wakeRideY` is the SAME front-mixed surface the CPU hull samples and the
+// vertex shader draws (mixHeight, wave for wave): the ribbon's vertices sit on
+// it every frame, at each point's own x/z, so the foam breathes with the sea
+// instead of floating above it. `wakeFoamMod` is sampled ONCE at emit time —
+// the swell the foam was cut through: troughs POOL the bubbles (a deeper,
+// brighter line), crests STRETCH the sheet thin exactly where the sea's own
+// crest foam takes over. Monotone decreasing in h by construction, exact 1 at
+// h = 0; the clamps keep a freak stack from blowing the additive budget.
+export const WAKE_RIDE_LIFT = 0.06
+export const WAKE_POOL = 0.5
+export const WAKE_STRETCH = 0.4
+export const WAKE_MOD_MIN = 0.45
+export const WAKE_MOD_MAX = 1.55
+
+export function wakeRideY(x, z, t, a, b, w) {
+    return mixHeight(x, z, t, a, b, w) + WAKE_RIDE_LIFT
+}
+
+export function wakeFoamMod(x, z, t, a, b, w) {
+    const h = mixHeight(x, z, t, a, b, w)
+    const m = 1 + WAKE_POOL * Math.max(0, -h) - WAKE_STRETCH * Math.max(0, h)
+    return m < WAKE_MOD_MIN ? WAKE_MOD_MIN : m > WAKE_MOD_MAX ? WAKE_MOD_MAX : m
+}
+
 export function mixVy(x, z, t, a, b, w) {
     if (w <= 0) return surfaceVy(x, z, t, a)
     if (w >= 1) return surfaceVy(x, z, t, b)

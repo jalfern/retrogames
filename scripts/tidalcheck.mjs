@@ -28,6 +28,11 @@
 //      node scripts/tidalcheck.mjs --mutate=readblind  (readSea blind → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=exitflat   (THE EXIT dead → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=discflip   (the commit never holds → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wakeride   (ribbon hangs at emit height again → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wakefoam   (crest alpha ignores the swell → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wakepool   (trough pooling dead → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wakegrain  (LITE grain gate dead → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wakerideglow (haze rides above the crests → red, #6168)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -238,6 +243,12 @@ if (MUT) {
         reflmix: { file: 'src/games/TidalRush/art.js', from: '+ n.xz * uReflDistort', to: '+ vec2(0.0)', note: 'uv shear dead — the mirror rides un-chopped under the ripple normal' },
         reflfoam: { file: 'src/games/TidalRush/art.js', from: '(1.0 - clamp(foam + beatFoam, 0.0, 1.0) * 0.85)', to: '1.0', note: 'foam stops occluding — white water turns to mirror' },
         reflstr: { file: 'src/games/TidalRush/index.jsx', from: 'LITE ? 0 : REFL_STR.sunny', to: 'REFL_STR.sunny', note: 'LITE gate dead — CI rides the reflection pass again' },
+        // #6168 rung 10 — the wake rides and samples the swell it cut.
+        wakeride: { file: 'src/games/TidalRush/art.js', from: 'const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y', to: 'const ride = p.y', note: 'the ribbon hangs at its emit-time height again — the foam no longer rides the swell it cut (#6168)' },
+        wakefoam: { file: 'src/games/TidalRush/art.js', from: '0.70 * (1 - storm * 0.38) * budget * p.fm', to: '0.70 * (1 - storm * 0.38) * budget * 1', note: 'the crest alpha ignores the emit-time swell modulation — foam no longer samples the sea it was cut through (#6168)' },
+        wakepool: { file: 'src/games/TidalRush/water.js', from: 'export const WAKE_POOL = 0.5', to: 'export const WAKE_POOL = 0', note: 'troughs stop pooling the foam line — the swell modulates from one side only (#6168)' },
+        wakegrain: { file: 'src/games/TidalRush/index.jsx', from: 'w.mat.uniforms.uGrain.value = LITE ? 0 : 1', to: 'w.mat.uniforms.uGrain.value = 1', note: 'LITE gate dead — CI rides the fragment grain pass again (#6168)' },
+        wakerideglow: { file: 'src/games/TidalRush/art.js', from: 'const dy = ride - 0.02', to: 'const dy = ride + 0.02', note: 'the haze ribbon rides above the crests instead of under them (#6168)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -3095,6 +3106,174 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('rung 9: stormBlend drives strength and shear', /REFL_STR\.sunny \+ \(REFL_STR\.storm - REFL_STR\.sunny\) \* stormBlend/.test(jsx)
         && /REFL_DISTORT\.sunny \+ \(REFL_DISTORT\.storm - REFL_DISTORT\.sunny\) \* stormBlend/.test(jsx),
     'the mirror re-rolls with the weather, like every other sea table')
+}
+
+// 25. #6168 rung 10 — the wake foam RIDES and SAMPLES the swell it cut.
+// The README's oldest honest gap: the V was geometry shading at emit height,
+// foam knowing only its age and the hull's speed. Now the ribbon's vertices
+// sit on the same front-mixed surface the hull samples (wakeRideY ≡
+// mixHeight + lift, wave for wave), and the crest/haze alpha carries the
+// emit-time swell modulation (p.fm = wakeFoamMod: troughs pool, crests
+// stretch, clamped). The fragment grain is gated by uGrain (LITE = 0). The
+// no-ctx fallback keeps the pre-rung-10 flat law byte-identical.
+{
+    const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const art25 = readFileSync(join(srcRoot, 'src/games/TidalRush/art.js'), 'utf8')
+    const jsx25 = readFileSync(join(srcRoot, 'src/games/TidalRush/index.jsx'), 'utf8')
+    const { wakeRideY, wakeFoamMod, deriveSea, frontW, makeFront, frontGains, heightAt,
+        WAKE_RIDE_LIFT, WAKE_POOL, WAKE_STRETCH, WAKE_MOD_MIN, WAKE_MOD_MAX } =
+        await import('../src/games/TidalRush/water.js')
+    const { makeWake, wakePush, wakeStep } = await import('../src/games/TidalRush/art.js')
+
+    // the law spine: pure constants — troughs pool (fm > 1), crests stretch
+    // (fm < 1), the clamp band straddles 1, the ribbon floats ABOVE water
+    ok('rung 10: the ride law is pure constants, lift above the surface',
+        WAKE_RIDE_LIFT > 0 && WAKE_POOL > 0 && WAKE_STRETCH > 0 && WAKE_MOD_MIN < 1 && WAKE_MOD_MAX > 1,
+        'foam pools in troughs, stretches thin on crests, never submerges')
+
+    // an INDEPENDENT mirror of the front-mixed surface, written from the
+    // docstring (w <= 0 → old sea, w >= 1 → new sea, else gains-mixed sum) —
+    // the ride twin the ribbon vertices are pinned against
+    const rideTwin = (x, z, t, a, b, w) => {
+        if (w <= 0) return heightAt(x, z, t, a)
+        if (w >= 1) return heightAt(x, z, t, b)
+        const { ga, gb } = frontGains(w)
+        let y = 0
+        for (let i = 0; i < a.length; i++) {
+            const u = a[i], v = b[i]
+            y += u.amp * Math.sin(u.k * (u.dx * x + u.dz * z) - u.om * t + u.phase) * ga
+            y += v.amp * Math.sin(v.k * (v.dx * x + v.dz * z) - v.om * t + v.phase) * gb
+        }
+        return y
+    }
+    const seaA25 = deriveSea([
+        { dx: -0.87, dz: 0.50, amp: 1.35, len: 38, steep: 0.42, phase: 0.0 },
+        { dx: 0.35, dz: 0.94, amp: 0.30, len: 15, steep: 0.22, phase: 4.10 },
+    ])
+    const seaB25 = deriveSea([
+        { dx: 0.98, dz: -0.20, amp: 1.75, len: 44, steep: 0.44, phase: 1.30 },
+        { dx: -0.55, dz: -0.84, amp: 1.05, len: 27, steep: 0.30, phase: 0.40 },
+    ])
+    let rideTwinOk = true
+    for (const w of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const [x, z, t] of [[0, 0, 0], [7.3, -2.1, 3.7], [-14, 9.5, 11.25], [40, -31, 0.5]]) {
+            if (Math.abs(wakeRideY(x, z, t, seaA25, seaB25, w) - (rideTwin(x, z, t, seaA25, seaB25, w) + WAKE_RIDE_LIFT)) > 1e-12) rideTwinOk = false
+        }
+    }
+    ok('rung 10: wakeRideY IS the ridden surface, wave for wave (+ lift)', rideTwinOk,
+        'the ribbon sits on the same front-mixed sea the hull samples — sunny, storm and mid-front')
+
+    // one-wave synthetic table: h(x, t) = sin(k·x − ω·t) with exact hooks
+    const sea1 = deriveSea([{ dx: 1, dz: 0, amp: 1, len: 10, steep: 0, phase: 0 }])
+    const seaBig = deriveSea([{ dx: 1, dz: 0, amp: 4, len: 10, steep: 0, phase: 0 }])
+    const crestX = (Math.PI / 2) / sea1[0].k     // k·x = π/2 at t = 0 → h = +amp
+    const troughX = (3 * Math.PI / 2) / sea1[0].k // k·x = 3π/2 at t = 0 → h = −amp
+    const mCrest = wakeFoamMod(crestX, 0, 0, sea1, sea1, 1)
+    const mTrough = wakeFoamMod(troughX, 0, 0, sea1, sea1, 1)
+    const mFlat = wakeFoamMod(0, 0, 0, sea1, sea1, 1)
+    ok('rung 10: foam modulates exactly — 1 on the zero crossing, pool in troughs, stretch on crests',
+        Math.abs(mCrest - (1 - WAKE_STRETCH)) <= 1e-9 && Math.abs(mTrough - (1 + WAKE_POOL)) <= 1e-9 && mFlat === 1,
+        `crest ${mCrest.toFixed(3)} trough ${mTrough.toFixed(3)} flat ${mFlat}`)
+    ok('rung 10: a freak stack clamps — the additive budget holds',
+        wakeFoamMod(crestX, 0, 0, seaBig, seaBig, 1) === WAKE_MOD_MIN
+        && wakeFoamMod(troughX, 0, 0, seaBig, seaBig, 1) === WAKE_MOD_MAX,
+        'a 4 m stack cannot blow the clamp band')
+    let sweep25 = true
+    for (let i = 0; i <= 64; i++) {
+        const t = (i / 64) * (2 * Math.PI / omega(10))
+        const m = wakeFoamMod((i / 64) * 40 - 20, 0, t, sea1, sea1, 1)
+        if (!(m >= WAKE_MOD_MIN && m <= WAKE_MOD_MAX)) sweep25 = false
+    }
+    ok('rung 10: the mod never leaves its clamp band across a full wave period', sweep25,
+        'one wavelength of travel × one full period, every sample inside [MIN, MAX]')
+    // the ribbon genuinely MOVES: ride spread over a wavelength is real metres
+    let ys25 = []
+    for (let i = 0; i < 32; i++) ys25.push(wakeRideY(i * 0.9, 0, 2.0, sea1, sea1, 0))
+    const mean25 = ys25.reduce((s, y) => s + y, 0) / ys25.length
+    const sd25 = Math.sqrt(ys25.reduce((s, y) => s + (y - mean25) ** 2, 0) / ys25.length)
+    ok('rung 10: the foam line breathes with the sea (ride std > 0.2 m)', sd25 > 0.2,
+        `std ${sd25.toFixed(2)} m over one wavelength — not a flat sheet`)
+
+    // wakeStep wiring: a mid-front point emitted HIGH above the water must
+    // leave the emit height and land on the live surface (+ haze under it).
+    // Tolerances are float32: the ribbon lives in a Float32Array attribute.
+    const fr25 = makeFront(seaB25, 30, -12)
+    let prog25 = 0, wv25 = 0
+    for (let pg = 0; pg <= 2 * fr25.h; pg += 0.25) { fr25.prog = pg; wv25 = frontW(3, -2, fr25); if (wv25 > 0.25 && wv25 < 0.75) { prog25 = pg; break } }
+    ok('rung 10: the test front lands mid-band at the probe point', wv25 > 0.25 && wv25 < 0.75,
+        `frontW(3, −2) = ${wv25.toFixed(2)} at prog ${prog25.toFixed(2)} of span ${fr25.h.toFixed(1)}`)
+    const ctx25 = { t: 4.2, a: seaA25, b: seaB25, fr: fr25 }
+    const wk25 = makeWake(6)
+    wakePush(wk25, 3, 5.0, -2, 0.7, 0.9, 0.8) // emitted at y = 5.05, far above any wave
+    wakeStep(wk25, 0.1, 0, 1, ctx25)
+    const expectRide25 = wakeRideY(3, -2, 4.2, seaA25, seaB25, wv25)
+    const pos25 = wk25.geo.attributes.position.array
+    const dPos25 = wk25.glowGeo.attributes.position.array
+    ok('rung 10: crest lanes ride the surface, not the emit height',
+        Math.abs(pos25[1] - expectRide25) <= 1e-5 && Math.abs(pos25[1] - 5.05) > 0.05,
+        `y ${pos25[1].toFixed(3)} vs surface ${(expectRide25).toFixed(3)}, emit was 5.05`)
+    ok('rung 10: the haze ribbon sits just under the crests',
+        Math.abs(dPos25[1] - (expectRide25 - 0.02)) <= 1e-5,
+        'the pile-up haze trails 2 cm below the foam line')
+    ok('rung 10: the grain clock follows world time', wk25.mat.uniforms.uT.value === 4.2,
+        'the foam grain advects with the sea, not with the ribbon age')
+
+    // fm ratio: identical trails, one at fm = 1 and one at fm = 0.5 — crest
+    // AND haze alpha must halve exactly (the emit-time swell reaches both)
+    const mk25 = (fm) => {
+        const q = makeWake(6)
+        for (let i = 0; i < 4; i++) wakePush(q, 1 + i * 0.5, 0.4, -2 + i * 0.3, 0.7, 0.9, fm)
+        return q
+    }
+    const wFull25 = mk25(1), wHalf25 = mk25(0.5)
+    wakeStep(wFull25, 0.1, 0.3, 0.8, ctx25)
+    wakeStep(wHalf25, 0.1, 0.3, 0.8, ctx25)
+    const colFull25 = wFull25.geo.attributes.color.array
+    const colHalf25 = wHalf25.geo.attributes.color.array
+    let ratio25 = true
+    for (let i = 0; i < 4; i++) {
+        const iCrest = (i * 5) * 4 + 3, iGlow = (i * 2) * 4 + 3
+        if (Math.abs(colFull25[iCrest] - colHalf25[iCrest] * 2) > 1e-12 || Math.abs(colFull25[iGlow] - colHalf25[iGlow] * 2) > 1e-12) ratio25 = false
+    }
+    ok('rung 10: crest AND haze alpha carry the emit-time swell modulation', ratio25,
+        'fm = 0.5 halves both ribbons exactly — the foam samples the sea it cut')
+
+    // the flat fallback: no ctx → pre-rung-10 law, byte-identical (§19's world)
+    const wFlat25 = mk25(0.7)
+    wakeStep(wFlat25, 0.1)
+    ok('rung 10: no ctx — the pre-rung-10 flat law holds byte-identical',
+        Math.abs(wFlat25.geo.attributes.position.array[1] - 0.45) <= 1e-6 && wFlat25.mat.uniforms.uT.value === 0,
+        'vertices hang at the emit height, the grain clock never starts')
+
+    // the material law: additive ShaderMaterial crest, basic additive haze
+    const wMat25 = makeWake(4)
+    ok('rung 10: the crest ribbon is an additive ShaderMaterial, depthWrite off',
+        wMat25.mat.isShaderMaterial === true && wMat25.mat.blending === 2 && wMat25.mat.depthWrite === false && wMat25.mat.transparent === true,
+        'grain only takes ADDED light away — the #3337 law is untouched')
+    ok('rung 10: grain defaults on; the haze stays the basic additive glow',
+        wMat25.mat.uniforms.uGrain.value === 1 && wMat25.glowMat.isMeshBasicMaterial === true && wMat25.glowMat.blending === 2,
+        'uGrain = 1 until the cabinet gates it by LITE')
+
+    // source pins: emit-site sampling, per-frame ctx, the LITE grain gate
+    ok('rung 10: the cabinet samples the swell AT THE STERN at emit time',
+        jsx25.includes('wakeFoamMod(sternX, sternZ, gs.t, gs.seaCur, gs.seaTarget, frontW(sternX, sternZ, gs.front))'),
+        'the same front-mixed table the hull rides feeds p.fm')
+    ok('rung 10: every frame hands wakeStep the live sea',
+        jsx25.includes('const wakeCtx = { t: gs.t, a: gs.seaCur, b: gs.seaTarget, fr: gs.front }')
+        && jsx25.includes('wakeStep(w, DT, stormBlend, wakeBudgets[i], wakeCtx)'),
+        'the ribbon re-rides the surface every frame, storms included')
+    ok('rung 10: LITE drops the fragment grain, keeps the ride',
+        jsx25.includes('w.mat.uniforms.uGrain.value = LITE ? 0 : 1'),
+        "CI's SwiftShader timing is untouched — ?lite=1 zeroes uGrain only")
+    ok('rung 10: ride + modulation wired in art.js, on BOTH ribbons',
+        art25.includes('const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y')
+        && (art25.match(/\* budget \* p\.fm/g) || []).length === 2
+        && art25.includes('if (ctx) w.mat.uniforms.uT.value = ctx.t'),
+        'crest and haze both carry p.fm; the grain clock rides ctx.t')
+    ok('rung 10: the shader never re-declares the color attribute; grain multiplies alpha',
+        art25.includes('vColor = color;') && !/^\s*attribute\s+vec4\s+color/m.test(art25)
+        && art25.includes('mix(1.0, 0.58 + 0.42 * g, uGrain)') && art25.includes('vColor.a * grain'),
+        'USE_COLOR_ALPHA declares `attribute vec4 color` — the grain only dims added light')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

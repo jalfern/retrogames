@@ -11,7 +11,7 @@
 // wake (plus a second small one for rain), pixel-ratio capped by the shell.
 
 import * as THREE from 'three'
-import { seaGLSLFront, seaUniforms, frontUniforms, sunnySea } from './water.js'
+import { seaGLSLFront, seaUniforms, frontUniforms, sunnySea, wakeRideY, frontW } from './water.js'
 import { RX, RZ } from './sim.js' // the moorings anchor to the same ellipse the gates ride
 
 export const SEA_COLOR_DEEP = new THREE.Color(0x0a3648)
@@ -730,6 +730,37 @@ export function ringStep(pool, dt) {
     }
 }
 
+// #6168 rung 10 — the wake foam shader. Vertex passes the vertex color and the
+// world point; fragment carries the per-pixel grain: two octaves of
+// world-space value noise advected by uT (the foam drifts aft like real
+// bubbles), multiplied into alpha by uGrain — 1 at full quality, 0 under
+// ?lite=1 (LITE keeps the surface ride + swell modulation, drops the fragment
+// term, so CI's SwiftShader timing is untouched). Deterministic: a hash of the
+// world point, no state, no Math.random anywhere downstream.
+const WAKE_VERT = `
+varying vec4 vColor; varying vec3 vW;
+void main() {
+    vColor = color;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vW = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+}`
+const WAKE_FRAG = `
+uniform float uGrain; uniform float uT;
+varying vec4 vColor; varying vec3 vW;
+float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float wNoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+               mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+    vec2 flow = vec2(uT * 0.55, -uT * 0.85);
+    float g = wNoise(vW.xz * 2.6 + flow) * 0.62 + wNoise(vW.xz * 6.3 - flow * 1.6) * 0.38;
+    float grain = mix(1.0, 0.58 + 0.42 * g, uGrain);
+    gl_FragColor = vec4(vColor.rgb, vColor.a * grain);
+}`
+
 export function makeWake(n = 44) {
     // #3337 — the FOAM V. Five lanes per section: bright crest LINES at the
     // arms, a shoulder falling off inward, and a calm channel down the middle
@@ -749,9 +780,17 @@ export function makeWake(n = 44) {
     }
     geo.setIndex(idx)
     geo.setDrawRange(0, 0)
-    const mat = new THREE.MeshBasicMaterial({
+    // #6168 rung 10 — the crest ribbon is a ShaderMaterial: per-pixel foam
+    // grain (two advected noise octaves) keyed to the world point, instead of
+    // flat vertex shading. vertexColors + a vec4 color attribute makes three
+    // declare `attribute vec4 color` under USE_COLOR_ALPHA — never re-declare
+    // it in the shader. Additive blending + depthWrite:false UNTOUCHED: the
+    // grain only takes added light away, never stains (#3337 law intact).
+    const mat = new THREE.ShaderMaterial({
+        uniforms: { uGrain: { value: 1 }, uT: { value: 0 } },
         vertexColors: true, transparent: true, depthWrite: false,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        vertexShader: WAKE_VERT, fragmentShader: WAKE_FRAG,
     })
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
@@ -783,8 +822,11 @@ export function makeWake(n = 44) {
     return { mesh, geo, mat, glowMesh: dMesh, glowGeo: dGeo, glowMat: dMat, pts: [], n, life: 2.4, seq: 0 }
 }
 
-export function wakePush(w, x, y, z, heading, width) {
-    w.pts.push({ x, y: y + 0.05, z, heading, width, age: 0, ph: (w.seq++ * 1.31) % 6.283185 })
+// #6168 rung 10 — `fm` is the swell-sampled foam modulation captured at EMIT
+// time (wakeFoamMod in water.js): the swell this foam was cut through. Optional,
+// default 1 — every pre-rung-10 caller stays byte-identical.
+export function wakePush(w, x, y, z, heading, width, fm = 1) {
+    w.pts.push({ x, y: y + 0.05, z, heading, width, fm, age: 0, ph: (w.seq++ * 1.31) % 6.283185 })
     if (w.pts.length > w.n) w.pts.shift()
 }
 
@@ -917,7 +959,13 @@ export function gullFrame(g, flock, b, t) {
     wr.rotation.z = dihedral - beat * 0.55
 }
 
-export function wakeStep(w, dt, storm = 0, budget = 1) {
+// #6168 rung 10 — `ctx` is the live sea {t, a, b, fr}: with it, every ribbon
+// point RIDES the front-mixed surface at its own x/z (wakeRideY) instead of
+// hanging at its emit-time height, and the crest/haze alpha carries the
+// emit-time swell modulation (p.fm). Without ctx the pre-rung-10 flat law
+// holds byte-identical — that fallback is what the §19 pins and the `wakeride`
+// mutant test against.
+export function wakeStep(w, dt, storm = 0, budget = 1, ctx = null) {
     // #3349 item 1 — storm headroom. On whitecap water the additive wake
     // clipped to a posterized white slab: white-on-white can only win by
     // HUE, never by brightness. Under storm the crest lines cool toward
@@ -954,7 +1002,11 @@ export function wakeStep(w, dt, storm = 0, budget = 1) {
         // the V arms spread with age; the fresh end stays narrow and hot
         const hw = p.width * (0.22 + 0.78 * t)
         const px = Math.cos(p.heading), pz = -Math.sin(p.heading)
-        const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget // crest-line alpha (the bright V arms); storm keeps headroom (#3349), convergence steps back (#3368)
+        // #6168 rung 10 — ride the swell: the surface height at THIS point now,
+        // not the height it was emitted at. Troughs pool the line (fm > 1),
+        // crests stretch it thin (fm < 1) — the foam samples the sea it cut.
+        const ride = ctx ? wakeRideY(p.x, p.z, ctx.t, ctx.a, ctx.b, frontW(p.x, p.z, ctx.fr)) : p.y
+        const ea = foam * tw * 0.70 * (1 - storm * 0.38) * budget * p.fm // crest-line alpha (the bright V arms); storm keeps headroom (#3349), convergence steps back (#3368), the swell it was cut through modulates (#6168 rung 10)
         const j = i * 5
         // #3342 crest emphasis: the shoulder falls off HARDER (0.34→0.22) and
         // the channel goes quieter (0.10→0.07) — at the shallow chase angle the
@@ -963,7 +1015,7 @@ export function wakeStep(w, dt, storm = 0, budget = 1) {
         const lanes = [[-hw, ea], [-hw * 0.68, ea * 0.22], [0, ea * 0.07], [hw * 0.68, ea * 0.22], [hw, ea]]
         for (let l = 0; l < 5; l++) {
             const o = lanes[l][0]
-            pos[(j + l) * 3] = p.x + px * o; pos[(j + l) * 3 + 1] = p.y; pos[(j + l) * 3 + 2] = p.z + pz * o
+            pos[(j + l) * 3] = p.x + px * o; pos[(j + l) * 3 + 1] = ride; pos[(j + l) * 3 + 2] = p.z + pz * o
             col[(j + l) * 4] = l === 2 ? r * 0.94 : r
             col[(j + l) * 4 + 1] = l === 2 ? g * 0.98 : g
             col[(j + l) * 4 + 2] = bb
@@ -973,14 +1025,15 @@ export function wakeStep(w, dt, storm = 0, budget = 1) {
         // the arms — restrained so the V lines stay the read. Strictly
         // light-adding: the darkening-strip artifact is gone (#3337).
         const dw = hw * 1.18
-        const ga = foam * tw * 0.05 * (1 - storm * 0.7) * budget // the haze rides out at full storm — on whitecaps it is only pile-up (#3349), and it steps back too under convergence (#3368)
-        const dy = p.y - 0.02
+        const ga = foam * tw * 0.05 * (1 - storm * 0.7) * budget * p.fm // the haze rides out at full storm — on whitecaps it is only pile-up (#3349), and it steps back too under convergence (#3368); the swell modulates the pile-up too (#6168)
+        const dy = ride - 0.02
         const q = i * 2
         dPos[q * 3] = p.x + px * dw; dPos[q * 3 + 1] = dy; dPos[q * 3 + 2] = p.z + pz * dw
         dPos[(q + 1) * 3] = p.x - px * dw; dPos[(q + 1) * 3 + 1] = dy; dPos[(q + 1) * 3 + 2] = p.z - pz * dw
         dCol[q * 4] = 0.40; dCol[q * 4 + 1] = 0.66; dCol[q * 4 + 2] = 0.85; dCol[q * 4 + 3] = ga
         dCol[(q + 1) * 4] = 0.40; dCol[(q + 1) * 4 + 1] = 0.66; dCol[(q + 1) * 4 + 2] = 0.85; dCol[(q + 1) * 4 + 3] = ga
     }
+    if (ctx) w.mat.uniforms.uT.value = ctx.t // the grain drifts with world time
     w.geo.setDrawRange(0, m >= 2 ? (m - 1) * 24 : 0)
     w.geo.attributes.position.needsUpdate = true
     w.geo.attributes.color.needsUpdate = true
