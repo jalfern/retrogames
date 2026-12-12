@@ -307,7 +307,9 @@ function DosGame({ bundleUrl, label }) {
                 the poll above) and eases out over the drawing tube (#5662).
                 pointer-events:none keeps every click and focus reaching the
                 emulator underneath — doscheck clicks the canvas center while
-                the tube is still dark. */}
+                the tube is still dark. Card type stays in the warm phosphor
+                family and legible (#6708): cool grays broke the card's palette
+                coherence and the footnote sank to ~3:1 against the void. */}
             {(loading || exiting) && !error && (
               <div data-kq-boot="card" className={exiting ? 'kq-card kq-card-exiting' : 'kq-card'} style={{ position: 'absolute', inset: 0, zIndex: 10, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: `${CRT_VEIL}, radial-gradient(58% 30% at 50% 33%, rgba(245,179,1,0.075) 0%, transparent 70%), radial-gradient(46% 26% at 50% 105%, rgba(255,196,88,0.20) 0%, transparent 66%), radial-gradient(125% 70% at 50% 106%, rgba(245,179,1,0.22) 0%, rgba(176,120,44,0.09) 46%, transparent 72%), radial-gradient(130% 100% at 50% 38%, #100d08 0%, #060504 74%)` }}>
                 {/* The room the title sits in (#5568): seeded dust drifting in
@@ -324,16 +326,16 @@ function DosGame({ bundleUrl, label }) {
                   ))}
                 </div>
                 <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#8a8f7a', textTransform: 'uppercase', marginBottom: 16 }}>AGI INTERACTIVE · 1984</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.35em', color: '#a99a72', textTransform: 'uppercase', marginBottom: 16 }}>AGI INTERACTIVE · 1984</div>
                 <h1 style={{ margin: 0, fontFamily: 'monospace', fontWeight: 700, fontSize: 'clamp(26px, 6vw, 54px)', letterSpacing: '0.14em', lineHeight: 1.18, textAlign: 'center', color: '#f5b301', animation: 'kq-title-glow 2.6s ease-in-out infinite' }}>KING'S<br />QUEST</h1>
                 <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#9ca3af', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
+                  <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#e8d9ae', letterSpacing: '0.18em' }}>LOADING DOSBOX</span>
                   <span aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 12, color: '#f5b301', animation: 'kq-caret 1s steps(1,end) infinite' }}>▮</span>
                 </div>
                 <div aria-hidden="true" style={{ marginTop: 12, position: 'relative', height: 4, width: 'min(300px, 74%)', borderRadius: 2, background: '#161616', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', top: 0, bottom: 0, width: '38%', borderRadius: 2, background: 'linear-gradient(90deg, transparent, #f5b301, transparent)', animation: 'kq-shimmer 1.5s linear infinite' }} />
                 </div>
-                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 10, letterSpacing: '0.12em', color: '#5b5f52', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                <div style={{ marginTop: 16, fontFamily: 'monospace', fontSize: 11, letterSpacing: '0.12em', color: '#948a6b', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                 </div>
               </div>
             )}
