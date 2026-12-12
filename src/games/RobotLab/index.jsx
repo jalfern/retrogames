@@ -47,7 +47,9 @@ const LITE = typeof window !== 'undefined' && new URLSearchParams(window.locatio
 // so the palette is unchanged; only the fills gain grain, seams and stencils.
 function surfaceTexture(kind, size = 256) {
     const c = document.createElement('canvas')
-    c.width = c.height = size
+    const w = kind === 'wall' ? size * 2 : size // the backdrop wall is 7:3 m — a 2:1 canvas keeps pixels square
+    c.width = w
+    c.height = size
     const g = c.getContext('2d')
     let s = 20261208
     const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
@@ -111,6 +113,51 @@ function surfaceTexture(kind, size = 256) {
             const x = rnd() * size, y = rnd() * size
             g.fillStyle = rnd() > 0.85 ? `rgba(15,18,26,${0.12 + rnd() * 0.16})` : `rgba(150,158,172,${0.05 + rnd() * 0.09})`
             g.beginPath(); g.arc(x, y, 0.6 + rnd() * 1.8, 0, Math.PI * 2); g.fill()
+        }
+    } else if (kind === 'wall') {
+        // #6641 art pass: the lab backdrop wall. Paneled grid with seam shadow
+        // + chamfer light, corner bolts, pipe runs right, a stencilled bay mark,
+        // grime streaks low. White-based luminance so the wall tint keeps hue.
+        const grad = g.createLinearGradient(0, 0, 0, size)
+        grad.addColorStop(0, '#c9c9c9'); grad.addColorStop(0.55, '#e8e8e8'); grad.addColorStop(1, '#f4f4f4')
+        g.fillStyle = grad; g.fillRect(0, 0, size, size)
+        const cols = 4, rows = 3
+        const pw = w / cols, ph = size / rows
+        for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cols; tx++) {
+            const x0 = tx * pw, y0 = ty * ph
+            g.fillStyle = 'rgba(40,48,66,0.5)'; g.fillRect(x0, y0, pw, 2)
+            g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x0, y0 + 2, pw, 1)
+            g.fillStyle = 'rgba(40,48,66,0.4)'; g.fillRect(x0, y0, 2, ph)
+            for (const [bx, by] of [[x0 + 10, y0 + 10], [x0 + pw - 10, y0 + 10], [x0 + 10, y0 + ph - 10], [x0 + pw - 10, y0 + ph - 10]]) {
+                g.fillStyle = 'rgba(52,60,78,0.55)'; g.beginPath(); g.arc(bx, by, 3.4, 0, Math.PI * 2); g.fill()
+                g.fillStyle = 'rgba(240,244,250,0.5)'; g.beginPath(); g.arc(bx - 1, by - 1, 1.2, 0, Math.PI * 2); g.fill()
+            }
+        }
+        for (const px of [w * 0.80, w * 0.86]) { // pipe runs, right
+            g.fillStyle = 'rgba(70,78,96,0.5)'; g.fillRect(px, 0, 7, size)
+            g.fillStyle = 'rgba(235,240,248,0.35)'; g.fillRect(px + 1, 0, 2, size)
+            for (let y = size * 0.12; y < size; y += size * 0.24) {
+                g.fillStyle = 'rgba(46,54,72,0.6)'; g.fillRect(px - 3, y, 13, 6)
+            }
+        }
+        g.save() // stencilled bay mark, left
+        g.translate(w * 0.16, size * 0.42)
+        g.fillStyle = 'rgba(58,66,86,0.5)'
+        g.font = `bold ${Math.floor(size * 0.09)}px monospace`
+        g.textAlign = 'center'
+        g.fillText('BAY 07', 0, 0)
+        g.font = `${Math.floor(size * 0.05)}px monospace`
+        g.fillText('PLAICRAFT LAB', 0, size * 0.07)
+        g.restore()
+        for (let i = 0; i < 90; i++) { // grime streaks low on the wall
+            const x = rnd() * w, y = size * (0.62 + rnd() * 0.38)
+            g.strokeStyle = `rgba(30,36,50,${0.05 + rnd() * 0.1})`
+            g.lineWidth = 1 + rnd() * 2
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y + 10 + rnd() * 30); g.stroke()
+        }
+        for (let i = 0; i < 260; i++) {
+            g.fillStyle = `rgba(20,24,34,${0.04 + rnd() * 0.08})`
+            g.fillRect(rnd() * w, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2)
         }
     } else if (kind === 'steel') {
         g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, size, size)
@@ -253,7 +300,9 @@ export default function RobotLab() {
         const scene = new THREE.Scene()
         scene.environment = envMap
         scene.environmentIntensity = 0.4
-        scene.fog = new THREE.Fog(0x10151f, 2.2, 4.0)
+        // #6641: fog pushed out so the backdrop wall (~3 m) reads hazy-but-present
+        // while the bench (1.3–2 m) stays crisp; the far floor still fades.
+        scene.fog = new THREE.Fog(0x10151f, 2.6, 6.0)
         const cam = new THREE.PerspectiveCamera(46, W() / H(), 0.05, 12)
         const CAM_BASE = [0.12, 1.52, 1.18]
         cam.position.set(...CAM_BASE)
@@ -302,6 +351,21 @@ export default function RobotLab() {
         ground.rotation.x = -Math.PI / 2
         ground.receiveShadow = !LITE
         scene.add(ground)
+        // #6641 art pass: the lab backdrop. Before this the bench floated in a
+        // void — the top half of every frame was empty clear-color. One paneled
+        // wall plus a light strip give the scene a room; pure art, no sim body.
+        const wall = new THREE.Mesh(new THREE.PlaneGeometry(7, 3), new THREE.MeshStandardMaterial({ color: 0x46536e, map: surfaceTexture('wall', 512), roughness: 0.92, metalness: 0.08 }))
+        wall.position.set(0, 1.0, -1.8)
+        scene.add(wall)
+        const housing = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.12, 0.03), new THREE.MeshStandardMaterial({ color: 0x11161f, roughness: 0.7 }))
+        housing.position.set(0, 1.32, -1.79)
+        scene.add(housing)
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.02), new THREE.MeshStandardMaterial({ color: 0x0a0f18, emissive: 0x2fd8c0, emissiveIntensity: 1.5, roughness: 0.4 }))
+        strip.position.set(0, 1.32, -1.775)
+        scene.add(strip)
+        const stripGlow = new THREE.PointLight(0x2fd8c0, 1.1, 2.6) // the strip casts on the bench back edge
+        stripGlow.position.set(0, 1.3, -1.55)
+        scene.add(stripGlow)
         const benchTop = box(1.8, 0.05, 1.1, mat.wood, 0, 0.875, -0.15)
         benchTop.userData.kit = 'bench'
         const legs = [[-0.82, -0.55], [0.82, -0.55], [-0.82, 0.28], [0.82, 0.28]].map(([x, z]) => box(0.06, 0.86, 0.06, mat.dark, x, 0.43, z))
