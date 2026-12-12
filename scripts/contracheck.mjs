@@ -2407,9 +2407,13 @@ if (MUTANT) {
             // #3057: the payout must reach the screen. Blind the single choke-
             // point and the score keeps paying while the digits go dark — the
             // sum invariant is the witness the player can't be.
+            // The anchor is the chokepoint's push line, not the whole function:
+            // #6453's `link = 0` widening proved exact-signature anchors rot on
+            // every legitimate change — and a dead anchor exits the runner 2,
+            // masking every mutant behind it (same law as the #3057 regex fix).
             name: 'popup-loot',
-            anchor: `function pop (gs, x, y, v) {\n    gs.ev.push({ type: 'pop', x, y, v })\n}`,
-            plant: `function pop (gs, x, y, v) {\n    void 0 /* MUTANT(popup-loot): the payout vanishes from the event stream */\n}`,
+            anchor: `gs.ev.push({ type: 'pop', x, y, v, link })`,
+            plant: `void 0 /* MUTANT(popup-loot): the payout vanishes from the event stream */`,
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
                 let popSum = 0
@@ -3615,7 +3619,12 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     // no rng inside it, and every score site has its matching digit site.
     {
         const src = readFileSync(SIM, 'utf8')
-        const helper = src.match(/function pop \(gs, x, y, v, link = 0\) \{[^}]*\}/)
+        // The signature regex reads the chokepoint's SHAPE, not its incidental
+        // parameter list — pop() has grown a cosmetic param twice now (#6453's
+        // `link = 0`) and the law (one helper, no rng, 1:1 pairing) is what this
+        // pin stands for. An exact-signature regex rots on every legitimate
+        // widening; the same law re-anchored the popup-loot mutant above.
+        const helper = src.match(/function pop \(gs, x, y, v[^)]*\) \{[^}]*\}/)
         const scoreSites = (src.match(/gs\.score \+= /g) || []).length
         const popSites = (src.match(/pop\(gs, /g) || []).length
         r.check('#3057 referee-clean by construction — one chokepoint whose body draws no gs.r, and score sites and digit sites pair 1:1',
@@ -4485,7 +4494,15 @@ const browser = await launch()
         await page.waitForTimeout(300)
         shouted = await page.evaluate(() => window.__contraTest.probe())
     }
-    const demoBannerPx = await page.evaluate(() => {
+    // poll, don't single-shot (the jump leg's law, same trap): under a loaded
+    // box the renderer can stall a frame behind the shout — the shout state is
+    // alive while the canvas still shows the pre-shout jungle. The banner holds
+    // the full ~5 s teach window, so a 2.25 s poll inside it measures "the
+    // banner paints", not "the canvas happened to be fresh at sample time".
+    // Baseline proof it is pre-existing: at 135f4de (before #6453) single-shot
+    // reads 0 gold under CPU load with identical sim state on both sides of the
+    // chain diff; #6453's ship notes confirm the flake persists on main.
+    const bannerPx = () => page.evaluate(() => {
         const c = document.querySelector('canvas')
         const k = c.width / 384
         const d = c.getContext('2d').getImageData(Math.round(130 * k), Math.round(146 * k), Math.round(124 * k), Math.round(14 * k)).data
@@ -4493,6 +4510,12 @@ const browser = await launch()
         for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 120) n++   // banner gold
         return n
     })
+    let demoBannerPx = await bannerPx()
+    for (let g0 = 0; g0 < 15 && demoBannerPx < 20; g0++) {
+        await page.waitForTimeout(150)
+        const n = await bannerPx()
+        if (n > demoBannerPx) demoBannerPx = n
+    }
     // the gold notch blinks above the ally while AIM UP holds his diagonal —
     // poll for the blink window (tick % 30 < 20)
     let notchGold = 0
