@@ -4741,6 +4741,14 @@ const GrindCityGame = () => {
                 // films share pixels, < 1 exactly at a crossing), so a browser
                 // leg can prove the crossing keeps ONE alpha on the page.
                 alphaProbe: () => ({ rings: ripples.rings().length, thin: Math.round(ripples.crossAlpha() * 1000) / 1000, share: Math.round(ripples.thinShare() * 1000) / 1000 }),
+                // #3941 slice 214 — FRAMEBUFFER probe: the ring's OWN rendered
+                // alpha (A/B renders through the probe's FloatType target — A on
+                // the live wire, B on the lever's REST state) against the CPU
+                // mirror of the yield law over a SNAPSHOT of the field. The
+                // chain's first witness that is the page's pixels, not the
+                // lattice. opts.triple builds (and the probe's finally kills) a
+                // controlled triple; unsupported GPUs answer { unsupported }.
+                fbProbe: (opts) => ripples.framebufferAB(renderer, opts),
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and

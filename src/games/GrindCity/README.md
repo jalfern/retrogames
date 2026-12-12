@@ -13907,3 +13907,104 @@ gap, restated). And the unrelated literals stay literals by design: the
 grade table's third row and the board tile's box share 0.82 by
 coincidence, not by law — sourcing them would tie unrelated laws to one
 name.
+
+## Slice 214 — THE FRAMEBUFFER ANSWERS (#3941)
+
+Slice 213's honest gap named the disease this slice cures: "The framebuffer
+A/B of the per-pixel alpha (202's gap (b), restated by 203–213) remains
+unwritten: the GPU's own answer is proven by the emitted GLSL and the
+float32 walk mirrors, not by luminance." The chain proved the yield law in
+Node (grindcheck runs the REAL module — the walk, the composite, the feed)
+and on the page's LATTICE (alphaProbe samples the law at the points 207's
+attribute carried), but never on the page's PIXELS. Slice 214 writes the
+chain's first framebuffer witness: `api.framebufferAB(renderer, opts)`
+renders each ring alone TWICE into a FloatType render target, reads the
+per-pixel alpha back, and answers the SAME law on a CPU mirror at each
+pixel's OWN world position. The GPU's own answer is now the evidence.
+
+**The probe — two renders, one lever.** Render A runs on the ring's LIVE
+wire (the peers feed the shader's point test); render B runs on the lever's
+REST state — `peerYield(it, [])`: count 0, every uPeers slot rj = −1, every
+peer base 0 — so the point test `d ≤ rj` can NEVER cover and B is the ring
+ALONE: αB IS the opacity. The lever must be the REST state, not a bare
+count-zero: the shader's gate `step(float(i), uPeerCount)` answers 1 at
+i = 0 even with count 0, so a bare `uPeerCount = 0` would leak slot 0's
+live band into B — the rj = −1 slots kill the point test itself. The probe
+then takes a field SNAPSHOT (`liveField` returns a REUSED array — every
+mirror read, the margin gate and the wire restore answer the snapshot),
+renders through a top-down ortho camera (the view ray is vertical, so a
+pixel's unprojected xz is exact at ANY depth), and at every footprint pixel
+(αB > 1e-6 — the ring's OWN annulus in the lever's render) unprojects the
+pixel, gates the peer band edges (`|d − rj|` or `|d − 0.82·rj| < 1e-4` —
+float32 varying vs float64 mirror), answers `coveringPeak` + `yieldRatio`
+over the snapshot and signs `|αA − op · ratio|`. The mirror reads the law's
+EXACT idioms — the scale IS rippleRadius (202's frozen law), a rewritten
+binding would let probe and law drift apart silently — which is why this
+slice's pin amends ride 205/209's counts the way 207 amended them: the
+scale read now appears 3×, rj/d/coveringPeak/yieldRatio 2×, each a
+legitimate reader of the law's own source.
+
+**The controlled triple.** `opts.triple` builds a ring set AGED THROUGH THE
+LAW'S OWN SOURCES: `api.reset()`, spawn A(cx,cz) + B(cx+1.2·rA, cz) SAME
+tick (the tie's bit-identical fade), `api.step(tA − tC)`, spawn
+C(cx−1.5·rA, cz) younger, `api.step(tC)` — A,B reach tA = 0.35, C reaches
+tC = 0.208. No manual pose: the rings reach their ages by the SAME advance
+the game runs every tick, so scale, fade, crest-ride, wire and film are the
+law's byte for byte, and the probe never writes the motion law a second
+time (a second scale-writer is the disease 202/204/205/209 pin against —
+the slice's first draft aged the triple with a manual scale-set and the
+pins caught it; the fix ages the triple through `api.step()` itself). The
+probe's `finally` kills the triple with `api.reset()` — the kill and the
+throw are ONE source. All THREE branches of the law fire on the triple:
+write-over where C's younger band covers A (base < peak), the lone far arcs
+(tied = 1), and the IDENTITY at A∩B (same age — tied = 2, 208's
+1−(1−b)^(1/2) share).
+
+**The no-trace contract.** Every byte the probe owns while it runs is
+saved and restored: the scene's visibility (the hide pass leaves only the
+probed ring), the pool's blending (NoBlending while rendering, restored
+after), the background, the clear color AND alpha, autoClear, the render
+target disposed, and the levered wires re-yielded from the snapshot
+(bit-identical — the same field, the same law). In live mode the field
+keeps its rings; in triple mode the reset kills them.
+
+**The pins and the mutant.** The source net signs the probe's home
+(`api.framebufferAB = (renderer, opts = {}) => {` EXACTLY once), the lever
+(`peerYield(it, [])   // THE LEVER` EXACTLY once — the code line with its
+marker; the slice header's prose mention does not count) and the page's
+wiring (`fbProbe` in `__grindTest` EXACTLY once). The probe touches NO law
+line — the shader, the wire and the lattice stay byte-identical, and
+209–213's runtime legs (which run the REAL module on every check) are the
+regression net. Mutant `fbblind` rewrites the lever to
+`peerYield(it, it.field)`: the pin-only capture is the established contract
+(tiedstale/crowdcap/strayslot precedent) — the rewrite lands on the
+block's in-memory source copy, the runtime legs import the REAL module from
+disk and stay green; the catch is the lever pin's count dropping to 0
+(caught, 1 red). The grindcheck legs sign the detector's teeth on a fake:
+the BLIND render law (ratio ≡ 1 — the yield switched off) FIRES the
+probe's mismatch counter at the identity pixels (the mirror answers
+1−(1−b)^(1/2) ≈ 0.53·op against the blind render's op) and at the
+write-over pixels (0 against op) — the verdict is not vacuous, a render
+that ignores the crossing is caught at the pixels.
+
+**The page leg.** `grindfb.mjs` (advisory, registered nowhere in CI) runs
+grindalpha's own geography gear for gear: seed 7, the basin roll at
+2.4 m/s, the joint poll (rings ≥ 2 AND thin < 0.999) with `fbProbe()` IN
+THE SAME evaluate — the framebuffer reads the water the lattice just
+signed (15,292 pixels sampled, mismatches 0, maxDelta 0: float32-exact
+agreement between the GPU and the mirror). Then the controlled triple on
+the basin (rings 3, all three branches fire — writeover 1,551 / lone
+49,131 / identity 2,764 pixels), and the rest leg (speed 10 out, rings 0,
+thin 1, share 0 — no phantom film AND no phantom yield on a still pond).
+Unsupported GPUs answer `{ unsupported }` and the legs skip.
+
+**Honest gaps left.** Slice 213's gap closes: the framebuffer A/B of the
+per-pixel alpha is written, and the GPU's own answer is now proven by the
+page's pixels — the chain's first witness that is not the lattice. The tie
+branch still rides EXACT float equality (`pb == aPeak` in GLSL,
+`pb === peak` in JS — 211's gap, restated; the probe's margin gate absorbs
+the float32/float64 EDGE, but the tie itself is still an exact-equality
+law). The swell kernel remains WIDER than the ink band (the raised cosine
+spans r ± 0.25 m, the band is [RIPPLE_INNER·r, r] — 211's gap, restated).
+And the probe signs the ALPHA channel only: the material is opacity-only
+and the annulus's color is uniform, so RGB carries no law to witness.
