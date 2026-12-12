@@ -1176,6 +1176,95 @@ want the hop share pinned too. The cap depth (1.00) is the sweep's best-tail
 point, not a swept optimum — 0.75/0.50 hold every win and are recorded above
 if a future sea rung needs the margin back. Arming (#6570) untouched.
 
+## Rung 26 — the sea anatomy: chatter pays, and the tax is load-bearing
+
+**The disease (the rung-25 handoff, realized).** The sea probe
+(`scripts/probe-tidal-sea-anatomy.mjs`, `npm run seaprobe`) measured the
+three readings the handoff named — hop share, chain anatomy, exit tax — plus
+the band geometry, on both protocols × both bays. The storm census
+(6-seed pin protocol) is **bimodal by mass, not by halves**: 60.8% of
+launches are chatter (<0.1 s), and the mass is ONE point — **1-tick hops are
+58.5% of ALL launches** (2–12 ticks sparse, ~4% combined; >15 ticks 35.7%;
+sunny 58.9%). Chains convert the sea well — 28.4 chains/race/craft, 95.3%
+holding ≥1 real send, only 24/512 chatter-only — but every hop in a chain
+pays the exit law: **mean tax 0.9679 on chatter vs 0.9695 on sends, chains
+compounding to 0.8975**. The human-visible harm is real: an uncommitted hull
+pays toward the 0.80 floor on a 17 ms hop it cannot see — "the exit law
+judges sends, not chatter." Band geometry for the record: the face offers
+surfVy down to −6.35 m/s; chains realize at most 3.88 m/s of launch vy.
+
+**The cure, swept and REJECTED (4 candidates, live-sweep discipline).**
+`EXIT_HOP` — a touchdown whose whole air is under the threshold pays NO exit
+tax (`exitQ = 1`, speed untouched): chatter is terrain, not a mistake. The
+thresholds bracket the tick histogram (airT accumulates by `+= DT`; 0.04 =
+≤2 ticks, 0.06 = ≤3, 0.1 = ≤5, 0.21 = ≤12):
+
+| EXIT_HOP | exempts | launches (storm A) | hero A | hero B | real-air margin | verdict |
+|---|---|---|---|---|---|---|
+| — baseline | none | 114.2 | **6/6** | **12/12** | +9.3 | ships |
+| 0.04 | ≤2 ticks (59.3%) | 100.7 | 5/6 | 11/12 | +6.6 THIN | dead |
+| 0.06 | ≤3 ticks (59.7%) | 101.8 | 5/6 | 11/12 | +6.8 THIN | dead |
+| 0.10 | ≤5 ticks (60.4%) | 102.4 | 5/6 | 11/12 | +7.3 THIN | dead |
+| 0.21 | ≤12 ticks (62.7%) | 106.9 | 5/6 | 11/12 | +6.9 THIN | dead |
+
+**All four die the same way**: seed 42 flips on BOTH protocols (the systematic
+loss, not a flake) and the real-air margin thins under the alarm at every
+depth. The near-identical deaths are the histogram's shape telling on the
+family: the mass is one point (1-tick hops), so EVERY threshold that touches
+it exempts ~59–63% of launches — there is no "small" exemption.
+
+**The mechanism is field-level, not per-craft.** The hero pays the MOST
+chatter tax (472 chatter landings × 0.399 m/s lost each over the 6 pin
+races — mean 0.9642, the deepest per-landing loss of the three hulls), yet
+removing the tax makes the hero LOSE time: seed 42 storm at depth 0.21, hero
+89.33 → 90.22 s while the rivals run 92.98 → 87.40 and 103.50 → 96.53 s.
+The launch census drops 6–12% and the whole sea economy re-shuffles around
+the faster hulls (contact lines, gate approach, air-fenced steering). The
+chatter tax is **load-bearing balance** — it is not waste sitting in the law,
+it is one wall of the economy the win-pins ride. A cure that removes one wall
+moves every wall.
+
+**The saturation record.** The exemption family is **saturated**: any
+threshold that touches the 1-tick mass loses the pinned race at the win
+criterion. Do not re-sweep EXIT_HOP depths (or absorb gates on the same
+mass) without a NEW measured disease. The remaining cure space for the
+human-visible harm is NOT the tax: it is presentation (make the hop visible /
+commit it — the air-event spam below is the same surface) or arming (#6570's
+scope, AWAITING — do not ship before Jon answers).
+
+**The pins.** The rung-26 pin hand-copies BOTH exit lines as a block — the
+rung-25 full-line lesson applied to the pair: an exemption wrapper between
+them, an exempted `exitQ`, or an appended term all break the match. No census
+pin: the sim is deterministic per seed, so freezing the law freezes the hop
+share — a share pin would be redundant with the hand-copy. The hop share and
+the tax readout live in the probe (`npm run seaprobe`) as the regression
+record any future sea rung re-measures against.
+
+**Mutants.** `hopexempt` (new — the plausible cure shape: soft landings,
+`absorb < 0.02`, exit clean): the mutation run reddens THREE pins — the
+rung-26 block pin plus two pre-existing ones: `gas+brake settles at a crawl`
+(the exempted soft handstand landings never crawl down under brake) and
+`autoPad WINS storm (P1) too` (seed 42 flips — the same systematic loss the
+live sweep found; the win pin has always lived in tidalcheck/CI, seeds
+[1,7,42,99], not only in the advisory sampler). The record, corrected: an
+earlier draft of this section claimed the old check was blind to the
+exemption — the mutation proof overturned it. The exemption was never
+mergeable; the CI win pin guarded it all along. The block pin's job is the
+source-level guard that NAMES the law (an exemption wrapper between the two
+exit lines, an exempted `exitQ`, or an appended term all break the match),
+not the first witness. Clean run: tidalcheck **475/475**; the mutant run
+reports `mutant caught`, exits 0, and mutateguard restores the tree.
+
+Honest gaps: the human-visible harm (0.80 floor on an invisible hop) is
+measured and real, but the tax is load-bearing — the cure space is
+presentation or arming, not the law. The presentation side spams: ~70
+launches/race each fire an `air` event (`sfx.air()` per launch, index.jsx),
+and the AIR HUD reads `p.airborne` directly — a hop-aware presentation pass
+is a future rung's seed (it is the same surface as "make the hop visible").
+The band-geometry read (face offers −6.35 m/s, chains realize 3.88 m/s of
+vy) is a SEA-side observation, not a kicker constant — the kicker family
+stays saturated (rung 25). Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

@@ -237,6 +237,13 @@ if (MUT) {
         exitnolevel: { from: 'EXIT_LEVEL * level', to: 'EXIT_LEVEL * 0', note: 'the level term dead — a leaned hull exits as straight as a level one' },
         exitmin: { from: 'export const EXIT_MIN = 0.80', to: 'export const EXIT_MIN = 0.68', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
         exitwhisper: { from: 'export const EXIT_MIN = 0.80', to: 'export const EXIT_MIN = 0.92', note: 'the inferred whisper returns — the floor stops biting' },
+        // #6168 rung 26 — the chatter exemption returns: soft landings (the
+        // 1-tick hops, absorb ~0) exit clean. The plausible cure shape —
+        // caught by THREE pins: the rung-26 hand-copy block, the settle pin
+        // (a held handstand landing never crawls down), and the storm win
+        // pin (seed 42 flips — the same systematic loss the live sweep
+        // found). The exemption was never mergeable; the CI win pin guarded it.
+        hopexempt: { from: 'c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)', to: 'c.speed *= c.absorb < 0.02 ? 1 : exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)', note: 'chatter exemption returns — soft landings exit clean; the tax is load-bearing (rung 26)' },
         // #6168 slice 7 — THE BUMP: the contact law replaces the sticky grind.
         // bumpgrind: the old sticky grind returns — the law is replaced, not augmented.
         bumpgrind: { from: 'const loss = roles.initiator ? bumpLoss(roles.closing) : null', to: 'const loss = null; a.speed *= 0.985; b.speed *= 0.985', note: 'the sticky grind returns — THE BUMP law dead' },
@@ -4257,6 +4264,39 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc25 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 25: the carry-off is the measured capped-deficit law (full-line hand-copy)',
         simSrc25.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4 + Math.min(Math.max(0, -(surfVy * 0.85 + c.speed * 0.20)), Math.max(0, LAUNCH_VY - surfVy) * 1.00) // carry off the crest: up, not down — shortfall-capped deficit (#6168 rung 25)'))
+}
+
+// ---- rung 26 (#6168): the sea anatomy — chatter pays, and the tax is load-bearing ----
+// The rung-25 handoff realized: the sea probe (probe-tidal-sea-anatomy) measured
+// the storm census — 60.8% of launches are CHATTER, and the mass is one point:
+// 1-tick hops are 58.5% of ALL launches (2–12 ticks sparse ~4%, >15 ticks
+// 35.7%). Every hop paid the exit law: mean tax 0.9679 vs 0.9695 for sends,
+// chains compounding to 0.8975, and the human-visible harm is real — an
+// uncommitted hull pays toward the 0.80 floor on a 17 ms hop it cannot see.
+// So the cure family was swept: EXIT_HOP exempts landings whose whole air is
+// under the threshold — 0.04 (<=2 ticks), 0.06 (<=3), 0.1 (<=5), 0.21 (<=12),
+// exempting 59.3–62.7% of launches at every depth. ALL FOUR DIED THE SAME
+// WAY: the storm win-pin flips on seed 42 (A 5/6, B 11/12) and the real-air
+// margin thins under the alarm (+6.6..+7.3 vs the baseline +9.3). The
+// mechanism is field-level, not per-craft: the hero pays the MOST chatter tax
+// (472 landings × 0.399 m/s over the 6 pin races) yet LOSES time when it is
+// removed (seed 42 storm, depth 0.21: hero 89.33 -> 90.22 s, rivals
+// 92.98 -> 87.40 and 103.50 -> 96.53) — the launch census drops 6–12% and
+// the whole sea economy re-shuffles around the faster hulls. The chatter tax
+// is LOAD-BEARING balance: the exemption family is SATURATED — do not re-sweep
+// thresholds without a NEW measured disease. The remaining cure space is
+// presentation (make the hop visible / commit it) or arming — #6570's scope.
+// The pin hand-copies BOTH exit lines as a block (the rung-25 full-line
+// lesson): an exemption wrapper between them, an exempted exitQ, or an
+// appended term all break the match. Mutant hopexempt (the soft-landing
+// exemption — the plausible cure shape) reddens this pin AND two
+// pre-existing ones — the settle pin (gas+brake never crawls) and the storm
+// win pin (seed 42 flips) — so the exemption was never mergeable; the
+// block's job is the source-level guard that NAMES the law, not first witness.
+{
+    const simSrc26 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 26: the exit law is unconditional — chatter pays the send tax (hand-copy block match)',
+        simSrc26.includes('c.exitQ = exitQuality(pad.brake, c.throttle, c.lean, c.absorb)\n            c.speed *= exitMultiplier(pad.brake, c.throttle, c.lean, c.absorb)\n'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
