@@ -185,6 +185,49 @@ const buildMidDust = (accent) => {
   return specks
 }
 
+// #6518 art pass — the mid-band void gets structure, not just specks. The dust
+// layers (#5937/#6012/#6126) texture the dead band but the void's centre of
+// gravity still reads as flat fill (ART.md §3). This layer gives the band a
+// horizon: two seeded ridge silhouettes in near-black tonal bands — a far ridge
+// a touch lighter than the void so it reads against the sky, a near ridge darker
+// as foreground — each wearing a hairline rim-light in the title's own register,
+// with a faint mist bank above the far ridge. Original shapes only (seeded
+// sines, no borrowed artwork — the #4130 law: the series' mood, never its art);
+// static, so reduced-motion safe; behind every content layer (zIndex 0), and the
+// ridgelines sit in the void band while the bases fall behind the teaching block,
+// whose ivory glyphs stay the brightest thing in the frame.
+const buildHorizon = () => {
+  let s = 0x6518aa
+  const rand = () => { // mulberry32 — same generator family as buildBootDust
+    s |= 0; s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  // One ridge: three seeded sines summed into a skyline over a 0..100 × 0..40 box.
+  const ridge = (base, amps, phases) => {
+    const ys = []
+    for (let i = 0; i <= 48; i++) {
+      const x = (i / 48) * 100
+      const y = base - (amps[0] * Math.sin(x * 0.11 + phases[0])
+        + amps[1] * Math.sin(x * 0.23 + phases[1])
+        + amps[2] * Math.sin(x * 0.53 + phases[2]))
+      ys.push(y)
+    }
+    return ys
+  }
+  const path = (ys) =>
+    'M0,40 L0,' + ys[0].toFixed(2) + ys.map((y, i) => ` L${((i / 48) * 100).toFixed(2)},${y.toFixed(2)}`).join('') + ' L100,40 Z'
+  const rim = (ys) =>
+    'M0,' + ys[0].toFixed(2) + ys.map((y, i) => ` L${((i / 48) * 100).toFixed(2)},${y.toFixed(2)}`).join('')
+  const far = ridge(17, [2.6, 1.6, 0.8], [rand() * 6.28, rand() * 6.28, rand() * 6.28])
+  const near = ridge(27, [3.2, 2.0, 1.0], [rand() * 6.28, rand() * 6.28, rand() * 6.28])
+  return {
+    farFill: path(far), farRim: rim(far),
+    nearFill: path(near), nearRim: rim(near),
+  }
+}
+
 function DosShell({ bundleUrl, label, keys = [] }) {
   const rootRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -471,6 +514,10 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   const bootTopDust = useMemo(() => buildTopDust(accent), [accent.glow, accent.hot])
   // #6126 art pass — the mid-band void layer (see buildMidDust).
   const bootMidDust = useMemo(() => buildMidDust(accent), [accent.glow, accent.hot])
+  // #6518 art pass — the ridge-silhouette horizon in the mid band (see
+  // buildHorizon): static, mood-only, behind content. Shapes are accent-
+  // independent; the JSX paints the rims in the title's register.
+  const bootHorizon = useMemo(() => buildHorizon(), [])
 
   // Verb legend (#4140). The bar shows bare letters; the boot card owns the
   // slow cold boot — use it to say what the amber keys DO. Words come from
@@ -564,6 +611,24 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       lip and drop make it sit inside the bezel like the screen's own
                       rim. 1px, no copied art, static (reduced-motion safe). */}
                   <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)' }} />
+                  {/* #6518 art pass — ridge-silhouette horizon in the dead mid band.
+                      The band between the helper line and the verb legend was a flat
+                      tonal void (ART.md §3: texture, not flat fills). Two seeded
+                      near-black ridge bands with hairline rim-light in the title's
+                      accent register and a faint mist above the far ridge give the
+                      band structure behind the content. Original code-drawn art,
+                      static, aria-hidden, pointerEvents none — never gameplay. */}
+                  <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '46%', overflow: 'hidden', pointerEvents: 'none', zIndex: 0 }}>
+                    {/* Mist band riding just above the far ridge — a sliver of the
+                        accent glow caught between sky and ridgeline. */}
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '28%', height: '24%', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.055) 55%, rgba(${accent.glow},0) 100%)` }} />
+                    <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+                      <path d={bootHorizon.farFill} fill="#0b0f18" />
+                      <path d={bootHorizon.farRim} fill="none" stroke={`rgba(${accent.glow},0.10)`} strokeWidth="0.28" />
+                      <path d={bootHorizon.nearFill} fill="#05070d" />
+                      <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.17)`} strokeWidth="0.3" />
+                    </svg>
+                  </div>
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                       the card fills its void instead of reading as a card on black. */}
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
