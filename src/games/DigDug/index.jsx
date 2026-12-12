@@ -366,19 +366,42 @@ const DigDugGame = () => {
         }
 
         const draw = () => {
-            ctx.fillStyle = '#050510'
-            ctx.fillRect(0, 0, W, H)
-            const sky = ctx.createLinearGradient(0, 0, 0, H)
-            sky.addColorStop(0, '#070722'); sky.addColorStop(1, '#050510')
-            ctx.fillStyle = sky
+            ctx.fillStyle = '#05050f'
             ctx.fillRect(0, 0, W, H)
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.5 }
 
+            // The air band is the first thing the frame shows, and a flat void
+            // made the whole scene feel unfinished (ART.md rule 3 — skies have
+            // gradients): a navy-to-violet gradient with sparse deterministic
+            // stars and a small moon, then the HUD band flat above it.
+            const SKY_TOP = FIELD_Y0 + AIR_TOP * CELL
+            const SKY_BOT = FIELD_Y0 + DIRT_TOP * CELL
+            const sky = ctx.createLinearGradient(0, SKY_TOP, 0, SKY_BOT)
+            sky.addColorStop(0, '#06061a')
+            sky.addColorStop(0.6, '#100e30')
+            sky.addColorStop(1, '#241e4c')
+            ctx.fillStyle = sky
+            ctx.fillRect(0, SKY_TOP, W, SKY_BOT - SKY_TOP)
+            for (let i = 0; i < 16; i++) {
+                const sx = hash2(i, 91) % (W - 6) + 3
+                const sy = SKY_TOP + 3 + (hash2(i, 17) % (SKY_BOT - SKY_TOP - 6))
+                const blink = (gs.tick >> 5) % 5 === i % 5
+                ctx.fillStyle = blink ? '#e8ecff' : '#8f99cc'
+                ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1)
+            }
+            // a small pixel moon, upper right — the era's simple disc
+            ctx.fillStyle = '#e8e4d0'
+            ctx.beginPath(); ctx.arc(W - 24, SKY_TOP + 10, 5, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = '#b8b39c'
+            ctx.fillRect(W - 27, SKY_TOP + 8, 2, 2)
+            ctx.fillRect(W - 23, SKY_TOP + 12, 2, 2)
+            // horizon glow strip right over the grass
+            ctx.fillStyle = '#3a3162'
+            ctx.fillRect(0, SKY_BOT - 2, W, 2)
+
             ctx.fillStyle = '#0b0b1c'
-            ctx.fillRect(0, 0, W, FIELD_Y0 + AIR_TOP * CELL)
-            ctx.fillStyle = '#1a2c52'
-            ctx.fillRect(0, FIELD_Y0 + (AIR_TOP - 1) * CELL + CELL - 2, W, 2)
+            ctx.fillRect(0, 0, W, SKY_TOP)
 
             drawDirt()
             for (const v of gs.veggies) drawVeggie(v)
