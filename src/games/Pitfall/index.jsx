@@ -2676,25 +2676,72 @@ const PitfallGame = () => {
                 case 3: trunkPairs = [[200, 600]]; break
                 default: trunkPairs = [[140, 660]]
             }
-            trunkPairs.forEach(([lx, rx]) => {
-                // Main trunks ($12 brown)
-                ctx.fillStyle = '#646410'
-                ctx.fillRect(lx, 100, 14, 260)
-                ctx.fillRect(rx, 100, 14, 260)
-                // Darker trunk edges for depth
-                ctx.fillStyle = '#444400'
-                ctx.fillRect(lx, 100, 3, 260)
-                ctx.fillRect(rx + 11, 100, 3, 260)
-                // Branch stubs from trunks
-                for (let by = 160; by < 310; by += 45) {
-                    ctx.fillStyle = '#646410'
-                    // Left trunk branches extend left and right
-                    ctx.fillRect(lx - 14, by, 42, 4)
-                    ctx.fillRect(lx - 8, by - 2, 6, 3)
-                    // Right trunk branches
-                    ctx.fillRect(rx - 14, by + 15, 42, 4)
-                    ctx.fillRect(rx + 14, by + 13, 6, 3)
+            trunkPairs.forEach(([lx, rx], ti) => {
+                // Per-trunk seeded bark rng — stable per room, no entropy (#6502):
+                // the same striations every frame, different grain per trunk.
+                let barkSeed = ((roomTreeBits + 1) * 2246822519 + (ti + 1) * 3266489917) >>> 0
+                const bark = () => {
+                    barkSeed = (barkSeed * 1664525 + 1013904223) >>> 0
+                    return barkSeed / 4294967296
                 }
+                const drawTrunk = (tx) => {
+                    const cx = tx + 7
+                    // Main trunks ($12 brown) with a stepped taper — 10px at the
+                    // canopy, 14px at the soil: a trunk widens toward its roots,
+                    // a pole does not. Era language: discrete steps, no curves.
+                    const segW = [10, 11, 12, 13, 14]
+                    for (let s = 0; s < 5; s++) {
+                        const w = segW[s]
+                        const x = cx - (w >> 1)
+                        ctx.fillStyle = '#646410'
+                        ctx.fillRect(x, 100 + s * 52, w, 52)
+                        // Darker left edge for depth, light right edge as bark catch
+                        ctx.fillStyle = '#444400'
+                        ctx.fillRect(x, 100 + s * 52, 3, 52)
+                        ctx.fillStyle = '#848424'
+                        ctx.fillRect(x + w - 2, 100 + s * 52, 2, 52)
+                    }
+                    // Bark striations — vertical grooves ($10) and raised ridges
+                    // ($14) on the trunk face: texture, not flat fill.
+                    for (let i = 0; i < 9; i++) {
+                        const bx = tx + 3 + Math.floor(bark() * 8)
+                        const by = 108 + Math.floor(bark() * 220)
+                        const bl = 10 + Math.floor(bark() * 16)
+                        ctx.fillStyle = bark() < 0.62 ? '#444400' : '#848424'
+                        ctx.fillRect(bx, by, bark() < 0.5 ? 1 : 2, bl)
+                    }
+                    // Knots — a dark 3px eye with a ridge lip, seeded off the grain
+                    for (let i = 0; i < 2; i++) {
+                        const kx = tx + 3 + Math.floor(bark() * 7)
+                        const ky = 140 + Math.floor(bark() * 170)
+                        ctx.fillStyle = '#444400'
+                        ctx.fillRect(kx, ky, 3, 3)
+                        ctx.fillStyle = '#848424'
+                        ctx.fillRect(kx, ky - 1, 3, 1)
+                    }
+                    // Root flare — two stepped shoulders where the trunk meets the
+                    // soil, dark underside so the flare sits on the ground line.
+                    ctx.fillStyle = '#646410'
+                    ctx.fillRect(tx - 2, 336, 18, 6)
+                    ctx.fillRect(tx - 4, 342, 22, 6)
+                    ctx.fillStyle = '#444400'
+                    ctx.fillRect(tx - 4, 346, 22, 2)
+                    // Branches — irregular asymmetric stubs, not a rung grid: one
+                    // long arm stepping up on one side, a short stub on the other.
+                    const byA = 150 + Math.floor(bark() * 70)
+                    const byB = 250 + Math.floor(bark() * 60)
+                    ctx.fillStyle = '#646410'
+                    ctx.fillRect(tx - 14, byA, 14, 4)
+                    ctx.fillRect(tx - 22, byA - 4, 10, 4)
+                    ctx.fillRect(tx - 27, byA - 7, 6, 3)
+                    ctx.fillRect(tx + 14, byA + 26, 10, 4)
+                    ctx.fillRect(tx - 12, byB, 12, 4)
+                    ctx.fillRect(tx - 18, byB + 3, 7, 3)
+                    ctx.fillRect(tx + 14, byB - 30, 14, 4)
+                    ctx.fillRect(tx + 24, byB - 34, 8, 4)
+                }
+                drawTrunk(lx)
+                drawTrunk(rx)
             })
 
             // Ground surface — thin green strip ($D6) with grass detail
@@ -2743,6 +2790,17 @@ const PitfallGame = () => {
                 ctx.fillStyle = grain() < 0.68 ? '#646410' : '#444400'
                 ctx.fillRect(gx, gy, grain() < 0.82 ? 2 : 3, 2)
             }
+            // Contact shadows — where the trunks meet the soil: a dark pool with
+            // stepped ends (#6502), so the trunks stand ON the ground line the
+            // root flare lands on, not in front of it. Draw-time only.
+            trunkPairs.forEach(([lx, rx]) => {
+                ctx.fillStyle = '#646410'
+                ctx.fillRect(lx - 8, 354, 30, 3)
+                ctx.fillRect(rx - 8, 354, 30, 3)
+                ctx.fillStyle = '#444400'
+                ctx.fillRect(lx - 3, 354, 20, 2)
+                ctx.fillRect(rx - 3, 354, 20, 2)
+            })
 
             // Underground — black background ($00)
             ctx.fillStyle = '#000000'
