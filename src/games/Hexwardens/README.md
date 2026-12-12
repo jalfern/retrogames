@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–16)
+# HEXWARDENS (#6167 — rungs 1–18)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -991,8 +991,140 @@ cuts them short; rung 14's clock finding is untouched. And the outcome
 finding stands: five laws, one win apart — the missions decide, and no
 pressure law should be sold as a balance fix.
 
+### Rung 18 — the toll (the window fits the world that is left)
+
+**The gap rung 17 left.** The residual's clock column: 137 pairs (20.3%)
+still cut short by the bell despite being contested. But the fresh wide-batch
+probe named the deeper disease: **93.2% of pairs end hot; only 6.8% ever
+fade** — the "comfort cools" half of the duality was dead code.
+`GRUDGE_FADE = 6` outlives the world: rung 14 measured the median game at 5
+turns (57% of games shorter than the window), so a grudge stamped early
+barely cools before the bell. Rung 8 chose 6 before the game-length data
+existed; rung 14 measured it.
+
+**The counterfactuals — nine laws measured** (patched-copy sim, wide batch
+seeds 1000–1299 + the 40-game ford ship-gate batch; `/tmp` probe, deleted
+after the choice):
+
+| law | wins/300 | faded% | residual | clock | cooling alive | ford |
+|---|---|---|---|---|---|---|
+| base (rung 17) | 96 | 6.8 | 674 | 137 | 9.3% | 7/40 |
+| fade 5 | 95 | 9.9 | 666 | 136 | 16.3% | 7/40 |
+| fade 4 | 96 | 16.7 | 644 | 141 | 31.0% | 7/40 |
+| fade 3 | 97 | 27.8 | 598 | 140 | 52.3% | 7/40 |
+| toll ≤6, f3 | 95 | 27.7 | 599 | 136 | 52.3% | 7/40 |
+| toll ≤5, f2 | 95 | 45.7 | 491 | **115** | 71.7% | 7/40 |
+| toll ≤4, f3 | 97 | 26.9 | 606 | 136 | 50.0% | 7/40 |
+| toll ≤4, f1 | 97 | 52.4 | 464 | 126 | 66.7% | 7/40 |
+| **toll ≤4, f2 (shipped)** | **97** | **42.5** | **520** | **130** | **64.7%** | **7/40** |
+
+Cooling alive = the share of games that ever see a faded pair — rung 14's
+dead-code metric. Global fades bite everywhere and the clock column barely
+moves (136–141): rung 14's texture argument holds. The toll is surgical —
+it reads the FIELD, not the clock. Among the tolls, ≤4/f2 wins the table:
+≤5 bites while half the field still stands (not "nearly spent" — the start
+is 9–10) and gives up two wins; f1 releases at once, with no turn of burn
+at all; f2 keeps one turn of burn (age 1 halves, age 2 releases) — the
+`BLOOD_N`/`BLEED_N` precedent: two is a memory.
+
+**The law — `grudgeFade(gs, side)`** (sim.js, exported, pinned). When the
+total living on the board is ≤ `TOLL_N` (= 4, under half of the 9–10 unit
+start — the field is nearly spent), an OPEN side's fade window compresses
+from `GRUDGE_FADE` (6) to `TOLL_FADE` (= 2): grief that can no longer be
+served by the blade is released, not held. The floor yields the fade and
+nothing else — `lastStand` returns the full stack before any window is
+read, so the toll never touches a burning side: cornered and bleeding sides
+still burn to the last ember under the toll. The window has ONE reader —
+`grudgeWeight`, `grudgeGhost` and the ledger's HOT countdown all ask
+`grudgeFade`, so no read site lies about the window. `tolls(gs)` is the one
+reader of "is the toll on the field": the ledger banner, the hunt lens and
+the pins all ask the same question. Pure, no rng.
+
+The duality completes: **pressure burns (cornered, bleeding); comfort cools
+(rung 8's fade); and when the world is nearly spent, comfort's cooling
+hurries — the toll.**
+
+**The measured field** (seeds 1000–1299, the wide batch;
+`hexwardenshunt.mjs` grew the rung-18 lens — the field is sampled at every
+turn boundary, and the open holders' pairs split by the FIELD at the last
+contest moment):
+
+- **The toll bites.** 68.7% of games see the field go under the bell at
+  some point (7.11 toll side-turns per game); 51.7% of games end their
+  contest with the toll on.
+- **Rung 14's dead code is alive — and it is the spent field's, not the
+  clock's.** Open pairs standing in a nearly-spent field at the last
+  contest moment: 246 — faded 60.2%, hot at bell 39.8%. Open pairs in a
+  still-crowded field: 202 — faded 13.9%, hot at bell 86.1%. Comfort cools
+  4.3× more where the world is nearly spent: the toll is where the cool
+  half of the duality finally operates inside a game's lifetime.
+- **Release settles; it does not erase.** The spent-field open pairs are
+  also the ones most settled by the blade — revenge 88.6% vs 46.0% crowded.
+  A hunt whose weight has released stands down, and the feuds that are
+  still live get served; the ones that cooled cool honestly instead of
+  lingering hot to the bell.
+- **The kill record does not move.** Across the batch: 1240 pairs and 554
+  revenges under both rungs — the toll changed no stamps and no kills
+  (wins 96 → 97 is the one game the compressed window flipped, advisory).
+  What moved is the readout of grief at the bell: faded pairs 6.8% → 42.5%
+  of the batch. The toll re-times the readout, not the fighting.
+- **The residual: 674 → 520 (−23%).** Floor-lit 390 (75.0%) — held by a
+  cornered side 330, by a bleeding side 60; clock victims 130 (25.0%, was
+  137). The clock column barely moved: feuds born in the last one or two
+  turns cannot cool in the turns they have. That column IS rung 14's
+  game-length artifact, now measured from the fade side — nine laws span
+  115–141 of the original 137. (The floor-lit column's faded readings are
+  the bell, not the law: a holder wiped in the last turns is off the floor
+  at game end — zero living is not cornered, it is gone — and its grief
+  reads the field's window. The floor never yields mid-play; the bell is
+  not mid-play.)
+- **The ship gate held.** The ford floor pin (40-game batch, wins ≥ 7)
+  lives inside the 199. The wide batch: 97/300 wins, 0 stalls — by mission
+  ford 24/100, shrine 37/100, ambush 36/100.
+
+**The ledger reads it.** The banner grows a third door — `THE TOLL — the
+grief releases` (emerald) — and the floor banners take precedence: the toll
+never reads a burning side. The row tag flips `HOT` → `TOLL` and the
+countdown reads the EFFECTIVE window (`grudgeFade(gs, 0) - row.age`), so no
+row lies about how long the grief has left. The row signature carries the
+toll bit (index.jsx — presentation only; the ledger stays the pure reader
+it is).
+
+**Pins: hexwardenscheck 188 → 199** — the rung-18 group, eleven pins: the
+constants (TOLL_N is 4, TOLL_FADE is 2 — one turn of burn, then release);
+the field reads whole (five living hold the full window on BOTH sides); at
+the bell both sides compress at once; the boundary is the bell (5 living →
+6, 4 → 2, 3 → 2; corpses never lift the toll); the floor never reads the
+toll, twice (a cornered side and a bleeding side on a spent field each keep
+the full window while the open side compresses); the weight A/B (the same
+aged stamp halves on the crowded field, releases on the spent one); one
+turn of burn (age 1 halves, age 2 releases); the ghost (the spent field
+releases the ghost at the window; the floor's stays vivid); the hunt (the
+spent field ends the hunt at the window; one turn of burn still pulls); the
+duality at the bell (the floor burns, the open side releases where comfort
+once held). The rung-8 weight pin's scene now carries five living units so
+the toll cannot compress the window under test.
+
+**Can-fail proven by mutation, four ways.** The toll clause dropped from
+`grudgeFade` fails 8 toll pins; `TOLL_FADE` 2→1 fails the constants, burn,
+ghost and hunt pins; `TOLL_N` 4→5 fails 6 (the rung-8 weight pin from the
+other direction included); `TOLL_N` 4→3 fails 8; restored, 199/199. The
+reader cannot pass with the toll removed, and the pins name the bell they
+protect.
+
+**Honest gaps.** The clock column is nearly irreducible from the fade side —
+130 of the 520 residual pairs are still bell victims, and nine laws span
+115–141 of the original 137; blade-side levers stay closed by measurement
+(rung 9's hunt-above-seen cost the ford floor, and duty-outranks-vengeance
+is doctrine). The toll never touches a burning side — by design — so the
+390 floor-lit residual pairs are untouched by this rung. The compression is
+one law per side, not per grudge: a fresh stamp under the toll gets the
+same 2-turn window as an old one (rung 8's "beloved" texture is still
+unbuilt). And the toll moment arrives silently — the banner has no sound
+yet (QA's call, filed as a polish pass).
+
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 188 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 199 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -1073,6 +1205,17 @@ pressure law should be sold as a balance fix.
    still floors; the doors pulled apart — cornered() is the rung-16 door
    alone and lastStand() is their union; the flip through the brain via
    the bleed),
+   **the toll** (rung 18 — the constants; the field reads whole on both
+   sides; at the bell both sides compress at once; the boundary is the
+   bell — 5 living hold 6, 4 and 3 read 2, corpses never lift the toll;
+   the floor never reads the toll, twice — a cornered side and a bleeding
+   side on a spent field each keep the full window while the open side
+   compresses; the weight A/B — the same aged stamp halves on the crowded
+   field, releases on the spent one; one turn of burn — age 1 halves, age
+   2 releases; the ghost releases at the window on the spent field while
+   the floor's stays vivid; the hunt ends at the window while one turn of
+   burn still pulls; the duality at the bell — the floor burns, the open
+   side releases where comfort once held),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -1118,7 +1261,11 @@ pressure law should be sold as a balance fix.
   175/178; restored, 178/178. Rung 17's can-fail, both directions: the
   bleed clause dropped from `lastStand` fails exactly the four
   bleed-door pins — 184/188; `BLEED_N` 2→1 fails exactly the two margin
-  pins — 186/188; restored, 188/188.
+  pins — 186/188; restored, 188/188. Rung 18's can-fail, four mutations:
+  the toll clause dropped from `grudgeFade` fails 8 toll pins; `TOLL_FADE`
+  2→1 fails the constants, burn, ghost and hunt pins; `TOLL_N` 4→5 fails 6
+  (the rung-8 weight pin from the other direction included); `TOLL_N` 4→3
+  fails 8; restored, 199/199.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
