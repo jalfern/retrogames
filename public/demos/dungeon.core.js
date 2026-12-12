@@ -87,7 +87,11 @@ globalThis.DungeonRenderer = (function () {
     // 0 BRICK — dungeon masonry: staggered courses, mortar, per-brick tone, chips
     {
       const { ox, oy } = T(MAT.BRICK);
-      g.fillStyle = '#241d18'; g.fillRect(ox, oy, TILE, TILE);
+      // #6721: local PRNG — the new per-brick draws must not shift the shared
+      // atlas RNG stream (downstream tiles/sprites read it next)
+      let ls = 0x85ebca6b;
+      const rnd = () => { ls = (Math.imul(ls, 1664525) + 1013904223) >>> 0; return ls / 4294967296; };
+      g.fillStyle = '#191411'; g.fillRect(ox, oy, TILE, TILE);
       const rows = 5, bh = TILE / rows;
       for (let r = 0; r < rows; r++) {
         const off = (r % 2) ? TILE / 4 : 0;
@@ -96,17 +100,29 @@ globalThis.DungeonRenderer = (function () {
           const bx1 = Math.min(ox + TILE, ox + off + c * (TILE / 2) + TILE / 2 - 2);
           if (bx1 <= bx0) continue;
           const by = oy + r * bh + 2, bbh = bh - 4;
-          const v = (rnd() - 0.5) * 58;
-          g.fillStyle = `rgb(${clamp(96 + v, 0, 255) | 0},${clamp(76 + v, 0, 255) | 0},${clamp(60 + v * 0.8, 0, 255) | 0})`;
+          // #6721: wider tone spread + a hue drift per brick (cool grey ↔ warm
+          // rust) so neighbouring courses differ in kind, not just level — at
+          // one pace the masonry must read as stones, not one smooth slab
+          const v = (rnd() - 0.5) * 92;
+          const hd = (rnd() - 0.5) * 26;
+          g.fillStyle = `rgb(${clamp(94 + v + hd, 0, 255) | 0},${clamp(74 + v - hd * 0.35, 0, 255) | 0},${clamp(58 + v - hd, 0, 255) | 0})`;
           g.fillRect(bx0, by, bx1 - bx0, bbh);
+          // pitting: a second scale inside every brick — dark pits and bright
+          // grit — so a magnified face is never a flat fill
+          const bw = bx1 - bx0;
+          for (let k = 0; k < 7; k++) {
+            const pit = rnd() > 0.35;
+            g.fillStyle = pit ? 'rgba(0,0,0,0.28)' : 'rgba(255,232,200,0.14)';
+            g.fillRect(bx0 + 1 + rnd() * (bw - 3), by + 1 + rnd() * (bbh - 3), 1 + rnd() * 2.5, 1 + rnd() * 2);
+          }
           // bevel: lit top lip, sunk bottom edge, shaded left cheek — the
           // mortar reads as depth at play distance, not a hairline seam
-          g.fillStyle = 'rgba(255,225,190,0.20)'; g.fillRect(bx0, by, bx1 - bx0, 2);
-          g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(bx0, by + bbh - 3, bx1 - bx0, 3);
-          g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(bx0, by, 2, bbh);
+          g.fillStyle = 'rgba(255,225,190,0.30)'; g.fillRect(bx0, by, bx1 - bx0, 2);
+          g.fillStyle = 'rgba(0,0,0,0.52)'; g.fillRect(bx0, by + bbh - 3, bx1 - bx0, 3);
+          g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(bx0, by, 2, bbh);
         }
       }
-      for (let k = 0; k < 44; k++) {
+      for (let k = 0; k < 70; k++) {
         g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.30)' : 'rgba(255,230,200,0.16)';
         g.fillRect(ox + rnd() * TILE, oy + rnd() * TILE, 1 + rnd() * 3, 1 + rnd() * 2);
       }
@@ -548,7 +564,7 @@ vec3 lightAt(vec3 p, vec3 n, vec3 camPos, vec3 LCol0,
   }
   float fog = clamp((fogd - 3.0) / 12.0, 0.0, 1.0);
   fog *= fog;
-  return mix(LCol0 * clamp(lam, 0.0, 1.7) + L, vec3(0.006, 0.008, 0.013), fog * 0.92);
+  return mix(LCol0 * clamp(lam, 0.0, 1.7) + L, vec3(0.006, 0.008, 0.013), fog * 0.95);
 }`;
 
   const VS_MAZE = `#version 300 es
@@ -568,6 +584,8 @@ uniform float uLI[2];
 out vec2 vUv;
 out vec3 vLight;
 out float vMat;
+out vec3 vW;
+out vec3 vN;
 ` + LIGHT_GLSL + `
 void main(){
   int m = int(aMat + 0.5);
@@ -583,6 +601,8 @@ void main(){
   vLight = lightAt(p, n, uCamPos, uLCol[0], uLC, uLCol, uLPR, uLPC, uLI);
   vUv = uv;
   vMat = float(m);
+  vW = p;
+  vN = n;
 }`;
 
   const FS_MAZE = `#version 300 es
@@ -590,7 +610,10 @@ precision highp float;
 in vec2 vUv;
 in vec3 vLight;
 in float vMat;
+in vec3 vW;
+in vec3 vN;
 uniform sampler2D uAtlas;
+uniform vec3 uCamPos;
 out vec4 o;
 void main(){
   vec2 base = vec2(mod(vMat, 4.0), floor(vMat / 4.0));
@@ -599,9 +622,29 @@ void main(){
   vec3 c = alb * vLight;
   // cool shadow fill: unlit stone reads blue-grey instead of crushing to
   // black-brown, so wall, floor and ceiling separate at a glance; the fill
-  // fades out as the torch light rises. Then a midtone lift opens the mud.
-  c += alb * vec3(0.085, 0.10, 0.145) * (1.0 - clamp(dot(vLight, vec3(0.3333)), 0.0, 1.0));
+  // fades out as the torch light rises. #6721: it also steps aside where the
+  // torch's WARM channel reaches, so the lit pool keeps its fire colour
+  // instead of being desaturated back into mud. Then a midtone lift opens
+  // the mud.
+  float warm = clamp(vLight.r * 1.6 - 0.25, 0.0, 1.0);
+  c += alb * vec3(0.085, 0.10, 0.145) * (1.0 - clamp(dot(vLight, vec3(0.3333)), 0.0, 1.0)) * (1.0 - 0.8 * warm);
   c = pow(c, vec3(0.90));
+  // #6721 the far end: fog-darkness with a silhouette, not a cutout slab.
+  // Grazing surfaces catch a faint cool rim while the fog is mid-thick (it
+  // fades again at full black so the vanishing point stays dark), and a
+  // whisper of grain keeps the dark zone from reading as flat cut paper.
+  float fogd = length(uCamPos - vW);
+  float fog = clamp((fogd - 3.0) / 12.0, 0.0, 1.0);
+  fog *= fog;
+  vec3 vd = normalize(uCamPos - vW);
+  // the rim lives where the fog is mid-thick — near stone keeps its torch
+  // colour, the vanishing point keeps its black; only the middle band where
+  // a hall dissolves gets the silhouette
+  float rim = pow(1.0 - abs(dot(normalize(vN), vd)), 3.0);
+  rim *= smoothstep(0.04, 0.28, fog) * (1.0 - smoothstep(0.60, 0.95, fog));
+  c += vec3(0.085, 0.11, 0.16) * rim * fog;
+  float gn = fract(sin(dot(vW.xy + vec2(vW.z), vec2(12.9898, 78.233))) * 43758.5453);
+  c += vec3(0.006, 0.007, 0.011) * gn * fog;
   if (vMat > 2.5 && vMat < 3.5) c += vec3(0.015, 0.09, 0.15) * (0.55 + 0.45 * sin(vUv.y * 42.0 + vUv.x * 7.0));
   o = vec4(c, 1.0);
 }`;
@@ -989,7 +1032,10 @@ void main(){
       const sm = f * f * (3 - 2 * f);
       let v = lerp(FLICK[i % 8], FLICK[(i + 1) % 8], sm) * 0.22;
       v += 0.12 * Math.sin(api.time / 53.3) * Math.sin(api.time / 31.7 + 1.3);
-      api.flick = clamp(1 + v, 0.55, 1.25);
+      // #6721: a fast harmonic so nearby walls visibly breathe — the torch
+      // reads as fire, not a steady bulb
+      v += 0.09 * Math.sin(api.time / 17.3);
+      api.flick = clamp(1 + v, 0.62, 1.30);
     }
 
     api.frame = function (dt) {
@@ -1031,7 +1077,7 @@ void main(){
       }
 
       const slots = [];
-      if (api.torch) slots.push({ x: eye[0], y: eye[1], z: eye[2] + 0.06, col: [1.0, 0.71, 0.42], radius: 11.5 * api.flick, cone: F, I: api.flick });
+      if (api.torch) slots.push({ x: eye[0], y: eye[1], z: eye[2] + 0.06, col: [1.0, 0.68, 0.36], radius: 11.5 * api.flick, cone: F, I: api.flick });
       for (const L of lights) {
         const k = 1 - L.t / L.life;
         const pulse = k > 0.8 ? (1 - k) / 0.2 : k;
