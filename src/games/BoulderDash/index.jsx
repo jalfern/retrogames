@@ -378,25 +378,33 @@ const DashGame = () => {
         const paintEarth = (px, py, x, y) => {
             ctx.fillStyle = '#8d5024'
             ctx.fillRect(px, py, TS, TS)
+            // #6529 art pass: grain that sits OFF the parity grid. The #5159
+            // lattice fixed every speck to two parity positions, so at scale-1
+            // the soil read as polka-dot wallpaper over the whole field. The
+            // settled rules hold — one earth tone, dirt-family shades only, no
+            // strata, no two-tone camo — but each cell's grains land at
+            // hash-derived offsets, so the field reads as soil grain instead of
+            // a repeating tile. Renderer only: the sim, the rules and the
+            // levels are untouched.
+            const h1 = speck(x + 101, y + 7), h2 = speck(x + 13, y + 211)
+            const h3 = speck(x + 307, y + 61), h4 = speck(x + 47, y + 17)
+            ctx.fillStyle = h1 < 0.34 ? '#6e3d1c' : h1 < 0.67 ? '#8a4f22' : '#7c4620'
+            ctx.fillRect(px + 2 + ((h2 * (TS - 6)) | 0), py + 2 + ((h3 * (TS - 6)) | 0), 3, 3)
             ctx.fillStyle = '#7c4620'
-            const m = (x + y) & 1
-            ctx.fillRect(px + (m ? 8 : 2), py + (m ? 2 : 8), 3, 3)   // #6111: bigger lattice specks
-            ctx.fillRect(px + (m ? 2 : 10), py + (m ? 10 : 2), 3, 3)
-            // #5631: one lattice dot per cell takes a grain tone — the dot
-            // POSITIONS are the #5159 parity grid, only the shade varies, so
-            // the soil gains depth without the two-tone camo the old random
-            // grain read as.
-            const grain = speck(x, y)
-            ctx.fillStyle = grain < 0.34 ? '#6e3d1c' : grain < 0.67 ? '#8a4f22' : '#7c4620'
-            ctx.fillRect(px + (m ? 10 : 4), py + (m ? 4 : 10), 2, 3)
-            ctx.fillStyle = '#7c4620'
-            ctx.fillRect(px + (m ? 4 : 12), py + (m ? 12 : 4), 2, 2)
-            // #6111: a warm lit chip marks a sixth of the cells — a lit grain
-            // chip inside the same parity grid (fixed positions, shade varies),
-            // so the soil read at scale-1 instead of as a flat slab.
-            if (speck(x + 47, y + 17) < 0.33) {
+            ctx.fillRect(px + 2 + ((h3 * (TS - 5)) | 0), py + 2 + ((h1 * (TS - 4)) | 0), 2, 2)
+            // #6529: a sparse pebble — dark bed with a lit crown, one cell in
+            // eight — grain you can pick out of the soil, not a tone flip; the
+            // rest of the lit chips (#6111) keep their sixth-of-cells role but
+            // now land off the lattice too.
+            if (h4 < 0.125) {
+                const gx = px + 3 + ((h1 * (TS - 8)) | 0), gy = py + 3 + ((h2 * (TS - 8)) | 0)
+                ctx.fillStyle = '#5f3517'
+                ctx.fillRect(gx, gy, 4, 3)
                 ctx.fillStyle = '#a4682e'
-                ctx.fillRect(px + (m ? 6 : 11), py + (m ? 11 : 6), 2, 2)
+                ctx.fillRect(gx, gy, 3, 1)
+            } else if (h4 < 0.45) {
+                ctx.fillStyle = '#a4682e'
+                ctx.fillRect(px + 3 + ((h4 * (TS - 6)) | 0), py + 3 + ((h2 * (TS - 6)) | 0), 2, 2)
             }
             const shaftShade = 0.05 + (y / H) * 0.26   // #6111: deeper falloff, reads as shaft depth
             ctx.fillStyle = `rgba(14,6,2,${shaftShade.toFixed(3)})`
