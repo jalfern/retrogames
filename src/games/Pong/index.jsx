@@ -395,11 +395,14 @@ const PongGame = () => {
                 ctx.fillRect(s.x - 1, s.y - 1, 2, 2)
             }
 
-            // #4744-art — the live ball stays hidden in attract mode: its
-            // random serve position lands it ON the title chrome (word-mark,
-            // dial bank, PRESS line), a stray block on the text. The paddles
-            // and net stay — the cabinet reads lit, never a dead void.
-            if (!isAttractMode) {
+            // #4744-art → rule 6 — the ball draws in attract too, under the
+            // glass: it rides the layer BEFORE the DIM veil (the same layer
+            // the paddles and sparks ride), so the veil dims it and the
+            // attract chrome drawn after the veil occludes it — #4744's
+            // stray-block-on-text stays covered, while the demo rally the
+            // paddles already track finally reads as a game (ART.md rule 6).
+            // Pure draw order: no sim, geometry, control or seed change.
+            {
                 const bx = state.ball.x + 4
                 const by = state.ball.y + 4
                 // A teleport (fresh serve, reset, match restart) must never
