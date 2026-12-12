@@ -484,7 +484,8 @@ set_title "$QWEN_PANE" 'QWEN'
 # LIVE: right half of a lane's row. Each pane shares its lane's row, so the
 # warden's resizing of that lane moves it too (the warden only lays out the
 # x=0 column). One tap per stream: builder-a :8010, studio :8011 (#1268),
-# builder-b :8012 and mini :8013 (#1356). Every target is the PANEID captured
+# builder-b :8012 and mini :8013 (#1356), builder-c :8016 and builder-d :8017
+# (#6440). Every target is the PANEID captured
 # at creation — an index would name the wrong row once any earlier pane has
 # been split (the #1356 bug: live-studio at 0.4 fell onto QA·MBP's row).
 if (( LIVE )); then
@@ -492,6 +493,12 @@ if (( LIVE )); then
     pane live-builder 'BUILDER·A · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-a]}"
     ENVK=(L='BUILDER·B' KL='BUILDER-B' LANE=builderb TAPPORT=8012 FIT=$FITPATH)
     pane live-builderb 'BUILDER·B · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-b]}"
+    if (( M5 )); then   # taps :8016/:8017 proxy to the M5 Studio's oMLX (#6440)
+        ENVK=(L='BUILDER·C' KL='BUILDER-C' LANE=builderc TAPPORT=8016 FIT=$FITPATH)
+        pane live-builderc 'BUILDER·C · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-c]}"
+        ENVK=(L='BUILDER·D' KL='BUILDER-D' LANE=builderd TAPPORT=8017 FIT=$FITPATH)
+        pane live-builderd 'BUILDER·D · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[builder-d]}"
+    fi
     ENVK=(L='QA·MINI' KL='QA-MINI' LANE=mini TAPPORT=8013 FIT=$FITPATH)
     pane live-mini 'QA·MINI · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-mini]}"
     if (( MINI2 )); then
@@ -506,6 +513,7 @@ if (( LIVE )); then
     pane live-studio 'QA·STUDIO · output' "$LIVE_BODY" -h -l 50% -t "${PANEID[qa-studio]}"
     set_title "${PANEID[live-builder]}" 'BUILDER·A · output'
     set_title "${PANEID[live-builderb]}" 'BUILDER·B · output'
+    (( M5 )) && { set_title "${PANEID[live-builderc]}" 'BUILDER·C · output'; set_title "${PANEID[live-builderd]}" 'BUILDER·D · output'; }
     set_title "${PANEID[live-mini]}" 'QA·MINI · output'
     (( MINI2 )) && set_title "${PANEID[live-mini2]}" 'QA·MINI·2 · output'
     (( GPU3090 )) && set_title "${PANEID[live-gpu3090]}" 'QA·GPU·3090 · output'
