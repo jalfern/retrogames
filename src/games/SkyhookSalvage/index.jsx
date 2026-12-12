@@ -166,7 +166,7 @@ export default function SkyhookSalvageGame() {
                 })
                 built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
                 scene.add(built.group)
-                return { r, group: built.group, flame: built.flame, beacon: built.beacon, board: built.board }
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, flameHalo: built.flameHalo, board: built.board }
             })
         }
         rebuildRigs()
@@ -895,6 +895,14 @@ export default function SkyhookSalvageGame() {
                 )
                 v.flame.material.opacity = 0.65 + Math.random() * 0.35
                 v.beacon.visible = ((t + v.r.x * 0.07) % 2.0) < 0.14
+                // night legibility (#6432): the halos keep the rig reading at
+                // range — the beacon's tier-coloured halo waits faint between
+                // blinks and swells when the core fires; the flame's glow
+                // flickers with the flame. Same additive language as the wreck
+                // strobes, so both hearths read as one family.
+                v.beaconHalo.material.opacity = v.beacon.visible ? 0.5 : 0.16
+                v.beaconHalo.scale.setScalar(v.beacon.visible ? 3.4 : 2.8)
+                v.flameHalo.material.opacity = 0.12 + v.flame.material.opacity * 0.2
                 // slice 8: the board mirrors the sim's task — repaint exactly
                 // when contractBoard's read moves — and swivels to the pilot
                 // (yaw only: the panel stays vertical, the text never skews)

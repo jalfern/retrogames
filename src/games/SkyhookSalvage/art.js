@@ -449,7 +449,8 @@ export function buildWreck(w, rustTex) {
 // local water (above every crest the storm can raise), a lattice derrick whose
 // height varies per rig, a flare stack with a living flame, amber deck lamps —
 // the rigs are the only other hearth-light on the sea — and a red crown beacon
-// that blinks. Draw owns the juice: the flame flickers, the beacon blinks.
+// that blinks. Draw owns the juice: the flame flickers, the beacon blinks, and
+// the halos (#6432) keep the rig legible at 200+ m in storm dark.
 // the crown beacon wears the rig's TIER colour (slice 5): red → amber →
 // green → blue. Slice 9 extends the ramp past four — tiers 5–8 wear their own
 // colours (violet → magenta → lime → white-hot) and the ramp CYCLES past
@@ -477,10 +478,17 @@ export function tierBeacon(tier) {
 
 export function buildRig(rig, rustTex) {
     const group = new THREE.Group()
-    const steelMat = new THREE.MeshStandardMaterial({ color: PALETTE.steel, roughness: 0.6, metalness: 0.4 })
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x4a545c, roughness: 0.6, metalness: 0.5 })
-    const deckMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x8a9299, roughness: 0.85 })
+    // night legibility (#6432): in storm dark the bare jacket was a pure
+    // silhouette past ~200 m — the wrecks already answer this with a faint
+    // emissive floor + an additive halo, same answer here. The steel carries
+    // a faint emissive floor so the jacket reads against the sky, and the
+    // hearth lights wear halos (below) so the rig reads as a ring of light.
+    const steelMat = new THREE.MeshStandardMaterial({ color: PALETTE.steel, roughness: 0.6, metalness: 0.4, emissive: 0x14181c, emissiveIntensity: 0.6 })
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x4a545c, roughness: 0.6, metalness: 0.5, emissive: 0x14181c, emissiveIntensity: 0.55 })
+    const deckMat = new THREE.MeshStandardMaterial({ map: rustTex, color: 0x8a9299, roughness: 0.85, emissive: 0x15181d, emissiveIntensity: 0.55 })
     const D = RIG_DECK
+    // one shared halo sphere, scaled per light — the wreck strobe's language
+    const haloGeo = new THREE.SphereGeometry(1, 10, 10)
 
     // jacket: four legs from below the waterline up to the deck, two brace rings
     for (const [lx, lz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
@@ -533,14 +541,32 @@ export function buildRig(rig, rustTex) {
         }))
     flame.position.set(6.5, D + 12.2, 6.5)
     group.add(flame)
+    // the flame's glow — draw flickers its opacity with the flame itself, so
+    // the hearth reads at range instead of vanishing to a sub-pixel cone
+    const flameHalo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({
+        color: 0xffa040, transparent: true, opacity: 0.3,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    }))
+    flameHalo.scale.setScalar(2.2)
+    flameHalo.position.copy(flame.position)
+    group.add(flameHalo)
 
-    // amber deck lamps at the corners
+    // amber deck lamps at the corners — each wears a small additive bloom so
+    // the four hearths read at range (steady: the lamps don't flicker)
     const lampGeo = new THREE.SphereGeometry(0.3, 8, 8)
     const lampMat = new THREE.MeshBasicMaterial({ color: PALETTE.windows })
+    const lampHaloMat = new THREE.MeshBasicMaterial({
+        color: PALETTE.windows, transparent: true, opacity: 0.2,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    })
     for (const [lx, lz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
         const lamp = new THREE.Mesh(lampGeo, lampMat)
         lamp.position.set(lx, D + 1.2, lz)
         group.add(lamp)
+        const halo = new THREE.Mesh(haloGeo, lampHaloMat)
+        halo.scale.setScalar(1.1)
+        halo.position.copy(lamp.position)
+        group.add(halo)
     }
 
     // crown beacon — blinking on the derrick top. It wears the rig's TIER
@@ -550,6 +576,18 @@ export function buildRig(rig, rustTex) {
         new THREE.MeshBasicMaterial({ color: tierBeacon(rig.tier) }))
     beacon.position.set(-5, D + dH + 0.5, -5)
     group.add(beacon)
+    // the beacon's halo (#6432) waits between blinks: the core still blinks
+    // on its 7% duty, but the halo keeps the tier colour alive in the dark so
+    // the rig's position reads at range between flashes. A SIBLING, not a
+    // child — the core's visible-toggle must not take the halo down with it.
+    // Draw swells it when the core fires.
+    const beaconHalo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({
+        color: tierBeacon(rig.tier), transparent: true, opacity: 0.16,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+    }))
+    beaconHalo.scale.setScalar(2.8)
+    beaconHalo.position.copy(beacon.position)
+    group.add(beaconHalo)
 
     // slice 8: the contract board — the rig's task, painted on steel at the
     // south rail. buildBoard owns the paint; the draw loop yaws it to the
@@ -558,7 +596,7 @@ export function buildRig(rig, rustTex) {
     board.group.position.set(0, D, 6.5)
     group.add(board.group)
 
-    return { group, flame, beacon, board }
+    return { group, flame, beacon, beaconHalo, flameHalo, board }
 }
 
 // — the contract board (slice 8) —
