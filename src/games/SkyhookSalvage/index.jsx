@@ -41,6 +41,7 @@ import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE, rigDeckY,
+    CATCH_HEADROOM, RIG_SOLID_BELOW,
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
@@ -999,26 +1000,42 @@ export default function SkyhookSalvageGame() {
                 if (w.state === 'stowed') {
                     hud.winch.textContent = 'WINCH STOWED — HOLD A AT A SURVEYED WRECK'
                     hud.winch.style.color = '#5f7683'
+                    hud.carry.style.opacity = '0'
                 } else {
                     const verb = { lowering: 'LOWERING', hooked: 'HOOKED — HOLD A TO HAUL', hauling: 'HAULING', retracting: 'RETRACTING' }[w.state] || w.state
-                    // carrying: tell the pilot where the better pay is — a rig
-                    // within carrying range, its TIER and how much of the
-                    // CONTRACT is left to fill (slice 5), and whether the load
-                    // still drags
-                    let carry = ''
-                    if (w.state === 'hooked' && w.wreck) {
+                    let line = `WINCH ${w.L.toFixed(1)}m — ${verb}`
+                    // wet loads drag the ship (CARRY_WET_DRAG) — say so right
+                    // next to the state, not on the carry line
+                    if (w.wet) line += ' · WET LOAD — SHE DRAGS'
+                    hud.winch.textContent = line
+                    hud.winch.style.color = w.wreck ? '#ffd9a0' : '#8fa8b5'
+                    // the set-down band (CATCH_HEADROOM) — the one thing the
+                    // player has to get right before the deck will take the
+                    // load — stated as numbers, not implied. The band is the
+                    // ship's altitude above the deck: the legs are solid below
+                    // RIG_SOLID_BELOW of it, and above CATCH_HEADROOM the load
+                    // sails past and stows aboard
+                    if (w.wreck && w.state !== 'lowering') {
                         let near = null, nd = Infinity
                         for (const r of gs.rigs) {
                             const d = Math.hypot(r.x - s.x, r.z - s.z)
                             if (d < nd) { nd = d; near = r }
                         }
-                        carry = near && nd < CARRY_RANGE
-                            ? ` — RIG T${near.tier} · CONTRACT ${near.contractLen - near.contract}/${near.contractLen} — FLY LOW, SET HER DOWN`
-                            : ''
-                        if (w.wet) carry += ' · WET LOAD — SHE DRAGS'
+                        if (near && nd < CARRY_RANGE) {
+                            const deckY = rigDeckY(gs.sea, near.x, near.z, t, gs.storm)
+                            const clearance = s.y - deckY
+                            const tooHigh = clearance >= CATCH_HEADROOM
+                            const tooLow = clearance < RIG_SOLID_BELOW
+                            hud.carry.textContent =
+                                `RIG T${near.tier} · CONTRACT ${near.contractLen - near.contract}/${near.contractLen} · BAND ${RIG_SOLID_BELOW}–${CATCH_HEADROOM} m · NOW ${Math.round(clearance)} m — ${tooHigh ? 'TOO HIGH — LOWER HER' : tooLow ? 'TOO LOW — STEEL BELOW' : 'LOW ENOUGH — SET HER DOWN'}`
+                            hud.carry.style.color = tooHigh ? '#ff9d6b' : tooLow ? '#ff8d80' : '#7fe2a0'
+                            hud.carry.style.opacity = '1'
+                        } else {
+                            hud.carry.style.opacity = '0'
+                        }
+                    } else {
+                        hud.carry.style.opacity = '0'
                     }
-                    hud.winch.textContent = `WINCH ${w.L.toFixed(1)}m — ${verb}${carry}`
-                    hud.winch.style.color = w.wreck ? '#ffd9a0' : '#8fa8b5'
                 }
             }
             if (hud.msg) {
@@ -1350,14 +1367,14 @@ export default function SkyhookSalvageGame() {
             </div>
 
             <div style={{
-                position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5,
+                position: 'absolute', left: 'var(--rail-w, 0px)', right: 'var(--rail-w, 0px)', bottom: 0, zIndex: 5,
                 display: 'flex', alignItems: 'center', gap: 14,
                 padding: narrowUI ? '6px 10px calc(6px + env(safe-area-inset-bottom))' : '8px 16px calc(8px + env(safe-area-inset-bottom))',
                 background: 'linear-gradient(to top, rgba(6,12,17,0.88), rgba(6,12,17,0))',
                 pointerEvents: 'none',
                 fontFamily: 'ui-monospace, monospace',
             }}>
-                <div style={{ flex: '1 1 auto', minWidth: 90 }}>
+                <div style={{ flex: '0 1 auto', minWidth: narrowUI ? 110 : 200, maxWidth: 320 }}>
                     <div style={{ color: '#8fa8b5', fontSize: 10, letterSpacing: 1.5 }}>HULL</div>
                     <div style={{ height: 7, background: 'rgba(255,255,255,0.12)', borderRadius: 3, marginTop: 3 }}>
                         <div ref={(el) => { hudRef.current.hull = el }} style={{ height: '100%', width: '100%', borderRadius: 3, background: '#7fe2a0' }} />
@@ -1368,14 +1385,15 @@ export default function SkyhookSalvageGame() {
                         <div ref={(el) => { hudRef.current.storm = el }} style={{ height: '100%', width: '12%', borderRadius: 3, background: '#59d7e6' }} />
                     </div>
                 </div>
-                <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, whiteSpace: 'nowrap' }}>
+                <div style={{ textAlign: 'center', color: '#e8f2f7', fontSize: 13, letterSpacing: 1.5, flex: 1, minWidth: 0 }}>
                     <div ref={(el) => { hudRef.current.wrecks = el }}>WRECKS 0/5</div>
                     <div style={{ color: '#ffd9a0', fontSize: narrowUI ? 9 : 10, marginTop: 3 }}>
                         +{SURVEY_PAY} SURVEY · +{RIG_PAY} SET-DOWN · +{AREA_PAY}×AREA CLEAR
                     </div>
-                    <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 3 }}>WINCH STOWED</div>
+                    <div ref={(el) => { hudRef.current.winch = el }} style={{ color: '#5f7683', fontSize: 11, marginTop: 3, whiteSpace: 'normal', lineHeight: 1.35 }}>WINCH STOWED</div>
+                    <div ref={(el) => { hudRef.current.carry = el }} style={{ color: '#8fa8b5', fontSize: narrowUI ? 8 : 10, marginTop: 2, whiteSpace: 'normal', lineHeight: 1.3, letterSpacing: 0.8, opacity: 0, transition: 'opacity 120ms' }}></div>
                 </div>
-                <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap' }}>
+                <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120 }}>
                     <div ref={(el) => { hudRef.current.alt = el }}>ALT 42m</div>
                     <div ref={(el) => { hudRef.current.hdg = el }}>HDG 000</div>
                     <div ref={(el) => { hudRef.current.spd = el }} style={{ color: '#5f7683' }}>SPD {Math.round(CRUISE * 1.94)} KN</div>
