@@ -171,7 +171,7 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
         const gs = makeGame(seed)
         for (const s of gs.soldiers) s.dead = true
         gs.p.x = 560; gs.p.inv = 9999
-        let rBefore = null, rHeld = null, tnt = 0, pays = []
+        let rBefore = null, rHeld = null, tnt = 0, pays = [], evs = []
         let tick = -1
         for (let i = 0; i < 90 && tick < 0; i++) {
             rBefore = gs.r
@@ -180,16 +180,24 @@ r.check('boots: makeGame/step/stateHash are wired', typeof makeGame === 'functio
                 tick = i; rHeld = gs.r === rBefore
                 tnt = gs.ev.filter((e) => e.type === 'boom' && e.kind === 'tnt').length
                 pays = gs.ev.filter((e) => e.type === 'pop' && e.v === 500).map((e) => Math.round(e.x))
+                evs = gs.ev.filter((e) => e.type === 'boom' || (e.type === 'pop' && e.v === 500))
             }
             gs.ev.length = 0
         }
-        return { gs, tick, rHeld, tnt, pays }
+        return { gs, tick, rHeld, tnt, pays, evs }
     }
     const c = shootPair(13)
     r.check('#6434 TNT barrel chain: one round sets off the pair — the 662 barrel inside blastR goes with the 640 barrel, the 980 barrel 318px away lives',
         c.gs.barrels[0].gone && c.gs.barrels[1].gone && !c.gs.barrels[2].gone, `tick=${c.tick} b=[${c.gs.barrels.map((b) => (b.gone ? 1 : 0)).join('')}]`)
     r.check('#6434 the chain pays every link — two +500 pops at the two barrel x positions, two tnt booms in one tick',
         c.tnt === 2 && c.pays.length === 2 && c.pays.includes(640) && c.pays.includes(662), `tnt=${c.tnt} pays=[${c.pays}]`)
+    // #6444 the links ride the cosmetic event stream tagged: the trigger's boom
+    // and pop are link 0, the answered barrel's are link 1 — the shell staggers
+    // the beats on that tag (presentation only; the sim still pays both here)
+    r.check('#6444 the chain tags its links for the shell stagger — trigger boom/pop ride link 0, the answered barrel link 1',
+        c.evs.some((e) => e.type === 'boom' && e.link === 0) && c.evs.some((e) => e.type === 'boom' && e.link === 1)
+            && c.evs.some((e) => e.type === 'pop' && e.link === 0) && c.evs.some((e) => e.type === 'pop' && e.link === 1),
+        `booms=[${c.evs.filter((e) => e.type === 'boom').map((e) => e.link)}] pops=[${c.evs.filter((e) => e.type === 'pop').map((e) => e.link)}]`)
     r.check('#6434 the chain takes zero gs.r — the detonation tick leaves the seed untouched (geometry, not fortune)',
         c.rHeld === true, `tick=${c.tick}`)
     const same = [5, 7, 999].map(shootPair)
@@ -3607,7 +3615,7 @@ r.check('#2894 the heat holds — capped loops 4 and 9 still clear 12/12 — the
     // no rng inside it, and every score site has its matching digit site.
     {
         const src = readFileSync(SIM, 'utf8')
-        const helper = src.match(/function pop \(gs, x, y, v\) \{[^}]*\}/)
+        const helper = src.match(/function pop \(gs, x, y, v, link = 0\) \{[^}]*\}/)
         const scoreSites = (src.match(/gs\.score \+= /g) || []).length
         const popSites = (src.match(/pop\(gs, /g) || []).length
         r.check('#3057 referee-clean by construction — one chokepoint whose body draws no gs.r, and score sites and digit sites pair 1:1',
