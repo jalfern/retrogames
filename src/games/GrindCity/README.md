@@ -13835,3 +13835,75 @@ WIDER than the ink band (the raised cosine spans r ± 0.25 m, the band
 is [RIPPLE_INNER·r, r] — 211's gap, restated). And the unrelated 0.82s
 stay literals by design: sourcing them would tie three unrelated laws to
 one name.
+
+## Slice 213 — THE POOL'S SIZE, ONE SOURCE (#3941)
+
+Slice 212's honest gap named the disease this slice cures: "the pool's
+size (10) still IS the crowd's ceiling — `RIPPLE_POOL` rides as a
+literal, and a crowd of more than 10 peers would thin against a pool that
+cannot hold them". The pool's size had ONE home in the JS (peerYield's
+slot fill, the wire arrays and the pool build all read `RIPPLE_POOL`) but
+three readers in the GLSL spelled the same number as a MATCHED literal:
+`uniform vec3 uPeers[10]`, `uniform float uPeerBase[10]` and the walk
+bound `i < 10`. One number, two alphabets — three places to drift apart.
+Slice 212 took RIPPLE_INNER out of its three readers; slice 213 takes the
+pool's size the same way: `export const RIPPLE_POOL = 10` is the law's ONE
+home, and the GLSL readers interpolate it. The refactor is
+BEHAVIOR-PRESERVING by construction: the emitted GLSL stays byte-identical
+to the literals it replaces (the interpolation lands on 10), so
+209/210/211/212's runtime legs (which run the REAL module on every check)
+are the regression net, and they never see this slice's bytes.
+
+**The refactor.** One constant, three doors in. The fragment shader's
+`#include <common>` replacement now declares the wires and the walk bound
+inside a template literal — `uniform vec3 uPeers[${RIPPLE_POOL}];`,
+`uniform float uPeerBase[${RIPPLE_POOL}];`, `for (int i = 0; i <
+${RIPPLE_POOL}; i++)` — the interpolation lands on `10` and the emitted
+fragment carries `uniform vec3 uPeers[10];`, `uniform float uPeerBase[10];`
+and `for (int i = 0; i < 10; i++) {` EXACTLY, byte for byte the pre-213
+lines. The JS feed already read the constant; slice 213 gives the GLSL
+side the same source.
+
+**The ceiling law.** The pool IS the crowd's ceiling: the live field is
+the pool (`liveField` walks it), `spawn` takes the head slot and recycles
+it when all 10 are live — so a crowd of more than 10 peers is IMPOSSIBLE,
+not merely clipped. The 11th spawn overwrites the oldest film, never
+grows the field; `uPeerCount` can never exceed RIPPLE_POOL − 1 (the crowd
+is the pool minus self) and the walk's bound can never under-read a wire.
+The runtime leg proves it on the pool itself: 12 spawns at x = 0, 0.5, …,
+5.5 over the pool's 10 slots leave `rings()` at RIPPLE_POOL length, the
+field's x-set EXCLUDES the recycled first two spawns (0 and 0.5 — head
+order), and the last-spawned ring (x = 5.5) answers `uPeerCount =
+RIPPLE_POOL − 1` with both wires RIPPLE_POOL long.
+
+**The pins.** The source net signs the cure and holds the disease: the def
+`export const RIPPLE_POOL = 10` appears EXACTLY once (the export lock — an
+un-export reds it; a second definition reds 210's `const RIPPLE_POOL = 10`
+count pin, which reads the exported form as a substring), each of the
+three GLSL reader forms appears exactly once, and no stray survives — no
+`uPeers[10]`, no `uPeerBase[10]`, no `int i = 0; i < 10` anywhere in
+art.js. The runtime leg locks the value and the bytes twice more on the
+REAL module: the exported constant IS 10 EXACTLY, and the ring's OWN
+`onBeforeCompile` — compiled through a fake shader carrying the include
+anchors the pass replaces — emits the byte-identical wire and walk lines.
+Slice 209's two wire-declaration pins RELOCATED to the interpolated form
+(their chain counts the unmutated source, so it stays green under this
+slice's mutant — the strayinner precedent). Mutant `strayslot` puts the
+uPeers wire declaration back: the def pin still passes (the constant is
+defined) but the block's own source pin reds on the peerdecl reader AND
+the stray-literal clauses — caught (1 red), in the block's OWN chain. The
+runtime legs run the REAL module — the pin-only capture is the established
+contract (tiedstale/crowdcap).
+
+**Honest gaps left.** Slice 212's gap closes: the pool's size is now ONE
+source, and the crowd-ceiling law is proven on the pool itself. The
+framebuffer A/B of the per-pixel alpha (202's gap (b), restated by
+203–213) remains unwritten: the GPU's own answer is proven by the emitted
+GLSL and the float32 walk mirrors, not by luminance. The tie branch still
+rides EXACT float equality (`pb == aPeak` in GLSL, `pb === peak` in JS —
+211's gap, restated). The swell kernel remains WIDER than the ink band (the
+raised cosine spans r ± 0.25 m, the band is [RIPPLE_INNER·r, r] — 211's
+gap, restated). And the unrelated literals stay literals by design: the
+grade table's third row and the board tile's box share 0.82 by
+coincidence, not by law — sourcing them would tie unrelated laws to one
+name.
