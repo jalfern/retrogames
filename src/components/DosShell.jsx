@@ -660,6 +660,20 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       lip and drop make it sit inside the bezel like the screen's own
                       rim. 1px, no copied art, static (reduced-motion safe). */}
                   <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)` }} />
+                  {/* #6759 art pass — the sky itself was still a flat fill. The card's
+                      background stack carries a title radial that fades by ~36% of card
+                      height and a bottom register-lift that only starts at ~62%, so the
+                      whole mid band — the card's largest region — sat one tone of
+                      #030409 under the dust (ART.md §3: skies have gradients). Five dust
+                      and land passes textured the void with objects, but the air above
+                      them never changed: content pinned on black, not night over land.
+                      One continuous register-tinted ramp now carries the eye from the
+                      title block down to the horizon — thinnest at the top, brightest
+                      just above the far ridgeline, handing off to the mist band and the
+                      card's own bottom lift. Static, aria-hidden, pointerEvents none;
+                      painted behind the dust and the land so motes stay near-field and
+                      ridgelines stay in front of the air. */}
+                  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: `linear-gradient(180deg, rgba(${accent.glow},0) 0%, rgba(${accent.glow},0.03) 34%, rgba(${accent.glow},0.065) 52%, rgba(${accent.glow},0.10) 64%, rgba(${accent.glow},0.04) 72%, rgba(${accent.glow},0) 80%)` }} />
                   {/* Cold-boot dust (#5334, palette follow-through #5496): ambient specks behind the content —
                       the card fills its void instead of reading as a card on black. */}
                   <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
