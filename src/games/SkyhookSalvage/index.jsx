@@ -439,6 +439,7 @@ export default function SkyhookSalvageGame() {
         // — presentation state —
         let flash = 0
         let shake = 0
+        let urgentPrev = false // the crawl's rising edge — the voice fires once per entry
         let camInit = false
         let msgs = []           // { text, ttl } — one shown at a time, top-centre
         let attrT = 0
@@ -485,7 +486,7 @@ export default function SkyhookSalvageGame() {
             gs = makeGame(humanSeed)
             rebuildWrecks()
             rebuildRigs()
-            flash = 0; shake = 0; camInit = false; msgs = []
+            flash = 0; shake = 0; urgentPrev = false; camInit = false; msgs = []
             boltLife = 0; bolt.visible = false
             for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
             cellFlick = 0; flickCell = -1
@@ -709,6 +710,26 @@ export default function SkyhookSalvageGame() {
             // with the push; #6367 keeps a breath of ambient sea-wind under
             // the bed so entering a gale isn't silence→pop. Peak unchanged.
             audioController.setLoopWind(0.006 + Math.min(0.044, wNow.push * 0.01), 300 + wNow.push * 260)
+
+            // slice 12b: the crawl has a voice — under the urgent ring the
+            // field brakes her 24→3.5 m/s and the SPD readout just number-
+            // drops. The brake is a force, not a readout: entering the ring
+            // one floor-drop sweep says so, and while it lasts the engine bed
+            // ducks low and tight with a stick-vibration shimmy (the detune
+            // wobble), back to the idle voice the moment the crawl ends.
+            // Presentation only — the sim's hotUrgent is the law.
+            const urgent = !!gs.hotUrgent
+            if (urgent && !urgentPrev && playing) {
+                audioController.playSweep(150, 48, 0.55, 'sawtooth', 0.13) // the floor drops out
+                audioController.playTone(58, 0.5, 'square', 0.1, 0.02)       // the low thud the floor answers with
+            }
+            urgentPrev = urgent
+            audioController.setLoopEngine(
+                urgent ? 27 : 46,
+                urgent ? 0.03 : 0.055,
+                urgent ? 240 : 900,
+                urgent ? Math.sin(t * 90) * 28 : 0,
+            )
 
             const blink = (t % 1.25) < 0.09
             for (const st of ship.strobes) st.visible = blink
@@ -1296,6 +1317,9 @@ export default function SkyhookSalvageGame() {
                     rebuildWrecks()
                     return `rig ${i} contract ${r.contract}${urgent ? ' (urgent)' : ' (fresh)'} — ship ${dist} m out at cruise`
                 },
+                // slice 12b: the live crawl flag — the same derived bit the
+                // bed reads, so the browser proof can see the urgent ring on.
+                urgent: () => !!gs.hotUrgent,
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',

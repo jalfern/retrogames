@@ -1850,6 +1850,118 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
 }
 
 
+
+// — 16. the crawl has a voice (slice 12b, #6430) — the urgent ring's derived
+// flag. hotUrgent mirrors the ring's own geometry+task into the game state
+// every tick (set in the brake block, live in makeGame): the renderer reads
+// it per frame to voice the brake — one floor-drop sweep on the rising edge,
+// the bed ducking low and tight with a stick-vibration shimmy while it lasts,
+// back to the idle voice at the exit. It is derived presentation law, never
+// sim law: it rides the ring, never the hash, and nothing else reads it.
+// Pinned: boot off, ring on, fresh rig off, above the ceiling off, off once
+// she leaves, the hash blind to it, and the render mirror's own lines —
+// index.jsx needs JSX, plain Node cannot import it; the bed IS one call.
+{
+    // the §14 park-far, one rig — only the rig's own ring bites and no wind
+    // drift walks her out of it mid-tick
+    const stageOut = (g, rig, dist = 16) => {
+        for (const w of g.wrecks) { w.x = rig.x + 3000; w.z = rig.z - 3000 }
+        for (const c of g.cells) { c.x = rig.x - 3000; c.z = rig.z + 3000 }
+        const s = g.ship
+        s.x = rig.x + dist; s.z = rig.z
+        s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the rig
+        s.speed = CRUISE
+        s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0; s.roll = 0
+        s.y = seaHeight(g.sea, s.x, s.z, g.t, g.storm) + 30
+        const wch = g.winch
+        wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+        wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+    }
+
+    // (a) a fresh run boots with the crawl off
+    {
+        const g = makeGame(4242)
+        ok('crawlvoice: a fresh run boots with the crawl off', g.hotUrgent === false)
+    }
+
+    // (b) the urgent ring mirrors on — the last delivery, tick for tick
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageOut(g, rig, 16)
+        rig.contract = 1
+        tickSim(g, {})
+        ok('crawlvoice: the urgent ring mirrors hotUrgent', g.hotUrgent === true)
+    }
+
+    // (c) a fresh rig leaves the crawl off — the §12 pin holds at the flag
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageOut(g, rig, 16)
+        rig.contract = RIG_QUOTA
+        tickSim(g, {})
+        ok('crawlvoice: a fresh rig leaves the crawl off', g.hotUrgent === false)
+    }
+
+    // (d) above WINCH_ALT the ring sleeps — no crawl from the ceiling
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageOut(g, rig, 16)
+        rig.contract = 1
+        g.ship.y = seaHeight(g.sea, g.ship.x, g.ship.z, g.t, g.storm) + WINCH_ALT + 5
+        tickSim(g, {})
+        ok('crawlvoice: above WINCH_ALT the crawl sleeps', g.hotUrgent === false)
+    }
+
+    // (e) out of the ring the flag turns off — never a stale crawl
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageOut(g, rig, SURVEY_R + 10)   // well outside the ring
+        rig.contract = 1
+        tickSim(g, {})
+        ok('crawlvoice: out of the ring the crawl is off', g.hotUrgent === false)
+    }
+
+    // (f) the hash never sees the flag — flipping it changes nothing
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageOut(g, rig, 16)
+        rig.contract = 1
+        tickSim(g, {})
+        const before = hashState(g)
+        g.hotUrgent = !g.hotUrgent
+        const mid = hashState(g)
+        g.hotUrgent = !g.hotUrgent
+        ok('crawlvoice: the hash is blind to the crawl — presentation-only',
+            before === mid && g.hotUrgent === true,
+            `before=${before} mid=${mid}`)
+    }
+
+    // (g) the render mirrors the law — source pinned like §13(d)/§15(e)
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('crawlvoice: the bed reads the flag the sim mirrors',
+            src.includes('const urgent = !!gs.hotUrgent'),
+            'draw() must read the sim flag, not re-derive the ring')
+        ok('crawlvoice: the rising edge is guarded to play — no cue in attract',
+            src.includes('if (urgent && !urgentPrev && playing)'),
+            'the floor-drop sweep must fire once per entry, only on screen')
+        ok('crawlvoice: the bed ducks low and tight under the crawl',
+            src.includes('urgent ? 27 : 46'),
+            'the engine bed must drop to 27 Hz under the urgent ring')
+        ok('crawlvoice: the edge re-arms per run — a fresh crawl fires once',
+            src.includes('urgentPrev = false; camInit'),
+            'beginRun must re-arm the rising edge')
+        ok('crawlvoice: the browser proof reads the live flag',
+            src.includes('urgent: () => !!gs.hotUrgent'),
+            'the DEV hook must expose the same derived bit')
+    }
+}
+
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
 if (MUT) {
     console.log(fail ? 'mutant caught — the check CAN fail' : `MUTANT SURVIVED (${MUT}) — check is blind`)

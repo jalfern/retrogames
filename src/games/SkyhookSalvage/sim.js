@@ -186,6 +186,7 @@ export function makeGame(seed) {
         clangCd: 0,       // rate-limits the clang event stream
         events: [],      // drained by the renderer every tick (presentation)
         splashCd: 0,     // rate-limits the splash event stream
+        hotUrgent: false, // slice 12b: the ring was in the urgent crawl this tick — derived, never hashed
         hash: 0,
     }
     spawnRigs(g, RIGS_BASE + (g.area - 1) * RIGS_AREA_STEP)
@@ -485,6 +486,10 @@ export function tickSim(g, pad = {}) {
             }
         }
     }
+    // — the ring's urgency, mirrored: the renderer reads the crawl as the
+    // bed's voice (slice 12b). Derived, never mixed into hashState — the
+    // replay's disagreement pointer must not see a presentation bit.
+    g.hotUrgent = hotUrgent
     // — dynamic positioning: the winch motor holds station —
     // lowering or hauling, she stops dead so the hook works over one spot;
     // a hooked load released, she flies again and the load swings under her.
