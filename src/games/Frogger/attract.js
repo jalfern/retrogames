@@ -27,22 +27,32 @@ export const PRESS = 'TAP OR PRESS ANY KEY'
 export const FOOTER = '2 = DUEL' // #3703 — the duel's entry key, static
 export const DIM = 'rgba(0,0,0,0.55)'
 
-const CHAR_EM = 0.6
+// #6564 art pass: the canvas speaks one pixel language, so the attract lines
+// carry an integer glyph scale (7px rows, 6px advance) instead of a monospace
+// px size. `size` stays 7*scale — the plate height and the rule-6 clip audit
+// (l.y + l.size > h) read the true glyph extent; estWidth is the true width.
+const GLYPH_ROWS = 7
+const CHAR_W = 6
 
-const fitSize = (text, w, max) => Math.max(9, Math.min(max, Math.floor((w * 0.92) / (CHAR_EM * text.length))))
+const fitScale = (text, w, maxScale) =>
+    Math.max(1, Math.min(maxScale, Math.floor((w * 0.92) / (CHAR_W * text.length))))
 
 export function attractFrame(tick, w, h, hud = HUD) {
     const msg = cycleAttract(tick, INFO_MSGS, HOLD)
     const region = h - hud
+    const line = (text, yFrac, maxScale, col, blink) => {
+        const scale = fitScale(text, w, maxScale)
+        return { text, x: w / 2, y: hud + region * yFrac, scale, size: GLYPH_ROWS * scale, col, glow: 0, blink }
+    }
     const lines = [
-        { text: 'FROGGER', x: w / 2, y: hud + region * 0.16, size: fitSize('FROGGER', w, 26), col: '#5adb5a', glow: 0 },
+        line('FROGGER', 0.16, 4, '#5adb5a'),
         // #3703: the static footer sits directly under the title — clear of the
         // cycling message and of the lower WATCH hint band. Never blinks.
-        { text: FOOTER, x: w / 2, y: hud + region * 0.26, size: fitSize(FOOTER, w, 9), col: '#9ee0a3', glow: 0 },
-        { text: msg, x: w / 2, y: hud + region * 0.40, size: fitSize(msg, w, 11), col: '#ffffff', glow: 0 },
-        { text: PRESS, x: w / 2, y: hud + region * 0.52, size: fitSize(PRESS, w, 11), col: '#ffe14d', glow: 0, blink: true },
+        line(FOOTER, 0.26, 2, '#9ee0a3'),
+        line(msg, 0.4, 2, '#ffffff'),
+        line(PRESS, 0.52, 2, '#ffe14d', true),
     ]
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)
 }
 
-export const estWidth = (l) => CHAR_EM * l.size * l.text.length
+export const estWidth = (l) => (l.text.length * CHAR_W - 1) * l.scale

@@ -13,6 +13,9 @@ import {
     makeRun, tickFrogger, hop as simHop, supportAt as simSupportAt, spansOf, surfaced, houseAt, deathStyle, bankEdgeX, stateHash,
 } from './sim.js'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
+// #6564 art pass — one pixel language on the frame: every canvas string draws
+// through the game's own 5x7 glyph font, never browser monospace fillText.
+import { drawPixelText } from './font.js'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 
 const FroggerGame = () => {
@@ -728,8 +731,6 @@ const FroggerGame = () => {
             // ---- HUD ----
             ctx.fillStyle = '#000000'
             ctx.fillRect(0, 0, W, HUD_H)
-            ctx.font = 'bold 8px monospace'
-            ctx.textAlign = 'left'
             if (gs.players === 2) {
                 // #3703 — duel seat identity: seat colors (P1 amber / P2 cyan)
                 // carry the whole seat, a mini-frog on the row's seat color,
@@ -743,7 +744,6 @@ const FroggerGame = () => {
                 const SEAT_COL = ['#ffe14d', '#4fc3f7']     // P1 amber / P2 cyan
                 const SEAT_SHADE = ['#a67c1a', '#2b7ca6']
                 const blinkOn = gs.banner > 0 && Math.floor(gs.banner / 20) % 2 === 0
-                ctx.font = 'bold 10px monospace'
                 for (let seat = 1; seat <= 2; seat++) {
                     const i = seat - 1
                     const active = gs.player === seat
@@ -752,34 +752,23 @@ const FroggerGame = () => {
                     const icY = seat === 1 ? 7 : 19
                     ctx.globalAlpha = active ? (gs.banner === 0 || blinkOn ? 1 : 0.35) : 0.45
                     drawFrog(11, icY, 0.55, SEAT_COL[i], SEAT_SHADE[i])
-                    ctx.fillStyle = SEAT_COL[i]
-                    ctx.fillText(`P${seat}`, 20, y)
-                    ctx.fillStyle = bright ? '#ffffff' : '#8a8a8a'
-                    ctx.fillText(pad5(gs.scores[i]), 38, y)
+                    drawPixelText(ctx, `P${seat}`, 20, y, 1, SEAT_COL[i])
+                    drawPixelText(ctx, pad5(gs.scores[i]), 38, y, 1, bright ? '#ffffff' : '#8a8a8a')
                     ctx.globalAlpha = 1
                 }
-                ctx.fillStyle = '#a9a9a9'
-                ctx.fillText('HI', 80, 10)
-                ctx.fillStyle = '#ffffff'
-                ctx.fillText(pad5(Math.max(gs.scores[0], gs.scores[1], hiScore)), 94, 10)
-                ctx.fillStyle = '#a9a9a9'
-                ctx.fillText('LV', 80, 22)
-                ctx.fillStyle = '#ffffff'
-                ctx.fillText(String(gs.level), 94, 22)
+                drawPixelText(ctx, 'HI', 80, 10, 1, '#a9a9a9')
+                drawPixelText(ctx, pad5(Math.max(gs.scores[0], gs.scores[1], hiScore)), 94, 10, 1, '#ffffff')
+                drawPixelText(ctx, 'LV', 80, 22, 1, '#a9a9a9')
+                drawPixelText(ctx, String(gs.level), 94, 22, 1, '#ffffff')
             } else {
-                ctx.fillStyle = '#a9a9a9'
-                ctx.fillText('SCORE', 6, 9)
-                ctx.fillText('HI-SCORE', 6, 21)
-                ctx.fillStyle = '#ffffff'
-                ctx.fillText(String(gs.score % SCORE_WRAP).padStart(5, '0'), 40, 9)
-                ctx.fillText(String(Math.max(gs.score, hiScore) % SCORE_WRAP).padStart(5, '0'), 60, 21)
-                ctx.fillStyle = '#a9a9a9'
-                ctx.fillText('LEVEL', 110, 9)
-                ctx.fillStyle = '#ffffff'
-                ctx.fillText(String(gs.level), 142, 9)
+                drawPixelText(ctx, 'SCORE', 6, 9, 1, '#a9a9a9')
+                drawPixelText(ctx, 'HI-SCORE', 6, 21, 1, '#a9a9a9')
+                drawPixelText(ctx, String(gs.score % SCORE_WRAP).padStart(5, '0'), 40, 9, 1, '#ffffff')
+                drawPixelText(ctx, String(Math.max(gs.score, hiScore) % SCORE_WRAP).padStart(5, '0'), 60, 21, 1, '#ffffff')
+                drawPixelText(ctx, 'LEVEL', 110, 9, 1, '#a9a9a9')
+                drawPixelText(ctx, String(gs.level), 142, 9, 1, '#ffffff')
             }
-            ctx.fillStyle = '#a9a9a9'
-            ctx.fillText('TIME', 110, 21)
+            drawPixelText(ctx, 'TIME', 110, 21, 1, '#a9a9a9')
             const tw = 104
             ctx.fillStyle = '#333333'
             ctx.fillRect(138, 15, tw, 5)
@@ -792,10 +781,7 @@ const FroggerGame = () => {
             for (let i = 0; i < gs.lives; i++) drawFrog(livesX0 + i * 17, 7, 0.4)
 
             if (gs.levelFlash > 0 && Math.floor(gs.levelFlash / 15) % 2 === 0) {
-                ctx.fillStyle = '#ffe14d'
-                ctx.font = 'bold 10px monospace'
-                ctx.textAlign = 'center'
-                ctx.fillText(`LEVEL ${gs.level - 1} COMPLETE  +1000`, W / 2, rowMid(MEDIAN_ROW) + 3)
+                drawPixelText(ctx, `LEVEL ${gs.level - 1} COMPLETE  +1000`, W / 2, rowMid(MEDIAN_ROW) + 3, 1, '#ffe14d', 'center')
             }
             // #3676 — seat banner at a 2P handoff (and at duel start). #3703 —
             // both totals under the banner: an alternating arcade must show
@@ -808,58 +794,42 @@ const FroggerGame = () => {
                 ctx.fillStyle = '#ffe14d'
                 ctx.fillRect(0, bannerY - 21, W, 2)
                 ctx.fillRect(0, bannerY + 25, W, 2)
-                ctx.fillStyle = '#ffe14d'
-                ctx.font = 'bold 15px monospace'
-                ctx.textAlign = 'center'
-                ctx.fillText(`PLAYER ${gs.player}`, W / 2, bannerY - 3)
                 const pad5 = n => String(Math.max(0, n) % SCORE_WRAP).padStart(5, '0')
-                ctx.font = 'bold 10px monospace'
-                ctx.fillStyle = '#9ee0a3'
-                ctx.fillText(`P1 ${pad5(gs.scores[0])}   P2 ${pad5(gs.scores[1])}`, W / 2, bannerY + 13)
+                drawPixelText(ctx, `PLAYER ${gs.player}`, W / 2, bannerY - 3, 2, '#ffe14d', 'center')
+                drawPixelText(ctx, `P1 ${pad5(gs.scores[0])}   P2 ${pad5(gs.scores[1])}`, W / 2, bannerY + 13, 1, '#9ee0a3', 'center')
             }
 
             if (gs.attract) {
                 attractTick++
                 ctx.fillStyle = DIM
                 ctx.fillRect(0, HUD_H, W, H - HUD_H)
-                ctx.textAlign = 'center'
                 for (const l of attractFrame(attractTick, W, H, HUD_H)) {
-                    ctx.font = `bold ${l.size}px monospace`
                     // #4276 art pass: dark notice plate under every attract line —
                     // on the flat 0.55 dim alone the glyphs shimmer against moving
                     // logs (papers-please #4033 idiom). Sits inside the same bands
                     // the rule-6 audit pins (estWidth is that audit's own metric).
+                    // #6564: the plate boxes the true pixel extent, and the line
+                    // itself draws in the game's glyph font — one language.
                     const pw = Math.min(W - 8, estWidth(l) + 10)
                     ctx.fillStyle = 'rgba(0,0,0,0.72)'
                     ctx.fillRect(l.x - pw / 2, l.y - l.size, pw, l.size * 1.45)
-                    ctx.fillStyle = l.col
-                    ctx.fillText(l.text, l.x, l.y)
+                    drawPixelText(ctx, l.text, l.x, l.y, l.scale, l.col, 'center')
                 }
             } else if (gs.over) {
                 ctx.fillStyle = 'rgba(0,0,0,0.6)'
                 ctx.fillRect(0, HUD_H, W, H - HUD_H)
-                ctx.textAlign = 'center'
-                ctx.fillStyle = '#e0483f'
-                ctx.font = 'bold 20px monospace'
-                ctx.fillText('GAME OVER', W / 2, H / 2 - 14)
-                ctx.fillStyle = '#ffffff'
-                ctx.font = 'bold 9px monospace'
+                drawPixelText(ctx, 'GAME OVER', W / 2, H / 2 - 14, 3, '#e0483f', 'center')
                 if (gs.players === 2) {
                     // #3676 — the duel's verdict: both scores, highest wins (0 = draw).
                     const pad5 = n => String(Math.max(0, n) % SCORE_WRAP).padStart(5, '0')
-                    ctx.fillText(`P1 ${pad5(gs.scores[0])}   P2 ${pad5(gs.scores[1])}   LEVEL ${gs.level}`, W / 2, H / 2 + 6)
-                    ctx.fillStyle = '#ffe14d'
-                    ctx.fillText(gs.winner === 0 ? "IT'S A DRAW" : `PLAYER ${gs.winner} WINS`, W / 2, H / 2 + 22)
-                    if (Math.floor(Date.now() / 500) % 2 === 0) {
-                        ctx.fillStyle = '#ffe14d'
-                        ctx.fillText('TAP OR PRESS ANY KEY', W / 2, H / 2 + 40)
-                    }
+                    drawPixelText(ctx, `P1 ${pad5(gs.scores[0])}   P2 ${pad5(gs.scores[1])}   LEVEL ${gs.level}`, W / 2, H / 2 + 6, 1, '#ffffff', 'center')
+                    drawPixelText(ctx, gs.winner === 0 ? "IT'S A DRAW" : `PLAYER ${gs.winner} WINS`, W / 2, H / 2 + 22, 1, '#ffe14d', 'center')
+                    if (Math.floor(Date.now() / 500) % 2 === 0)
+                        drawPixelText(ctx, 'TAP OR PRESS ANY KEY', W / 2, H / 2 + 40, 1, '#ffe14d', 'center')
                 } else {
-                    ctx.fillText(`SCORE ${gs.score}   LEVEL ${gs.level}`, W / 2, H / 2 + 6)
-                    if (Math.floor(Date.now() / 500) % 2 === 0) {
-                        ctx.fillStyle = '#ffe14d'
-                        ctx.fillText('TAP OR PRESS ANY KEY', W / 2, H / 2 + 28)
-                    }
+                    drawPixelText(ctx, `SCORE ${gs.score}   LEVEL ${gs.level}`, W / 2, H / 2 + 6, 1, '#ffffff', 'center')
+                    if (Math.floor(Date.now() / 500) % 2 === 0)
+                        drawPixelText(ctx, 'TAP OR PRESS ANY KEY', W / 2, H / 2 + 28, 1, '#ffe14d', 'center')
                 }
             }
         }
