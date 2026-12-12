@@ -1,5 +1,5 @@
 // HEXWARDENS rung-14 probe — the grudge-pair lifecycle, plus the rung-16
-// last-stand lens.
+// last-stand lens and the rung-17 bleed lens.
 //
 // The gap rung 13 left open (#6167): "the 2.1% of gated pairs the sim never
 // resolves." This probe measures that residual directly. It runs self-play
@@ -21,6 +21,14 @@
 // open pairs (did the cornered side settle its feuds by the blade more?),
 // and the residual split: law-lit grief vs clock victims.
 //
+// Rung 17 widens the floor (lastStand = cornered OR bleeding), so the
+// probe's "lit" label now means FLOOR-LIT, and the lens splits further:
+// which door bit first (the corner's or the bleed), how early the bleed
+// bites (runway left at the first bleed), the door that holds each pair at
+// the bell, and the residual split by door. The rung-16 "cornered" lines
+// are relabelled "floor" where they read lastStand(), with cornered-only
+// counts alongside.
+//
 // The residual that "never resolves" is the hot-end set with no revenge: a
 // side still holding a lit grudge against a killer it never caught, with no
 // turns left to cool it. The probe reports the game-length clock (turns/game
@@ -39,7 +47,7 @@
 // (sim.js lines 386/391), so the event log is a complete kill record.
 //
 // Usage: node scripts/hexwardenshunt.mjs [loSeed] [hiSeed]   (default 1000 1299)
-import { makeGame, autoStep, grudgeWeight, grudgeHunt, lastStand } from '../src/games/Hexwardens/sim.js'
+import { makeGame, autoStep, grudgeWeight, grudgeHunt, lastStand, cornered, bleeds, BLEED_N, MAX_TURNS } from '../src/games/Hexwardens/sim.js'
 
 const LO = Number(process.argv[2] ?? 1000)
 const HI = Number(process.argv[3] ?? 1299)
@@ -60,35 +68,81 @@ let huntAvail = 0, turnScans = 0
 const huntStaleHist = {}, huntDistHist = {}
 // per-mission
 const byMission = {}
-// rung 16: the last stand
-let everCornered0 = 0, everCornered1 = 0   // games where a side was cornered at some point
-let corneredTurns = 0                      // side-turns spent cornered across the batch
-let corneredAtBell = 0                     // games whose last contest moment had a side cornered
+// rung 16: the last stand (now reads the rung-17 floor: cornered OR bleeding)
+let everCornered0 = 0, everCornered1 = 0   // games where a side was on the floor at some point
+let corneredTurns = 0                      // side-turns spent on the floor across the batch
+let corneredAtBell = 0                     // games whose last contest moment had a side on the floor
 // pair fates split by the holder's state at the last contest moment
-const fateLit = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }   // cornered — law-lit
+const fateLit = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }   // floor-lit
 const fateOpen = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }  // open — the clock's
+// rung 17: the bleed
+let everBled0 = 0, everBled1 = 0           // games where a side bled at some point
+let corneredOnlyEver0 = 0, corneredOnlyEver1 = 0  // games where a side was CORNERED (rung-16 door) at some point
+let earlyBleed2 = 0, earlyBleed1 = 0       // games with a bleed at runway >= 2 / >= 1
+const firstBleedRunway = []                // runway left at each game's first bleed
+let bleedFirst = 0, corneredFirst = 0      // which door opened first (per game, when both opened)
+let onlyBleedDoor = 0, onlyCornerDoor = 0, noDoor = 0
+let corneredAtBellOnly = 0, bledAtBellOnly = 0, bothAtBell = 0  // doors at the last contest moment
+let resCornered = 0, resBledOnly = 0       // residual pairs by the door the holder stood at
 
 for (let seed = LO; seed <= HI; seed++) {
     const gs = makeGame(seed)
     let n = 0
-    // rung 16: sample the last stand at every turn boundary; remember the
+    // rung 16: sample the floor at every turn boundary; remember the
     // LAST CONTEST MOMENT — the last boundary with living units on both
-    // sides, the last time the floor could bite.
+    // sides, the last time the floor could bite. Rung 17: sample both doors
+    // (cornered-only via corneredOf, bleeding via bleeds) and the runway at
+    // the first bleed.
     let ever0 = false, ever1 = false, myCorneredTurns = 0
+    let everB0 = false, everB1 = false, everK0 = false, everK1 = false
+    let firstBleed = null, firstCornered = null, myEarly2 = false, myEarly1 = false
     let moment = null
     while (!gs.end && n < 20000) {
         autoStep(gs); n++
         const c0 = lastStand(gs, 0), c1 = lastStand(gs, 1)
+        const k0 = cornered(gs, 0), k1 = cornered(gs, 1)
+        const b0 = bleeds(gs, 0), b1 = bleeds(gs, 1)
         if (c0) { ever0 = true; myCorneredTurns++ }
         if (c1) { ever1 = true; myCorneredTurns++ }
+        if (b0) { everB0 = true; if (firstBleed === null) firstBleed = gs.turn }
+        if (b1) { everB1 = true; if (firstBleed === null) firstBleed = gs.turn }
+        if (k0) everK0 = true
+        if (k1) everK1 = true
+        if (k0 || k1) { if (firstCornered === null) firstCornered = gs.turn }
+        if (b0 || b1) {
+            const runway = MAX_TURNS - gs.turn
+            if (runway >= 2) myEarly2 = true
+            if (runway >= 1) myEarly1 = true
+        }
         let a0 = 0, a1 = 0
         for (const u of gs.units) { if (u.alive) { if (u.side === 0) a0++; else a1++ } }
-        if (a0 > 0 && a1 > 0) moment = { c0, c1 }
+        if (a0 > 0 && a1 > 0) moment = { c0, c1, k0, k1, b0, b1 }
     }
     if (ever0) everCornered0++
     if (ever1) everCornered1++
+    if (everK0) corneredOnlyEver0++
+    if (everK1) corneredOnlyEver1++
+    if (everB0) everBled0++
+    if (everB1) everBled1++
+    if (myEarly2) earlyBleed2++
+    if (myEarly1) earlyBleed1++
+    if (firstBleed !== null) firstBleedRunway.push(MAX_TURNS - firstBleed)
+    if (firstBleed !== null && firstCornered !== null) {
+        if (firstBleed < firstCornered) bleedFirst++
+        else if (firstCornered < firstBleed) corneredFirst++
+        // same turn: both doors opened together — neither first
+    }
+    if (firstBleed !== null && firstCornered === null) onlyBleedDoor++
+    if (firstCornered !== null && firstBleed === null) onlyCornerDoor++
+    if (firstBleed === null && firstCornered === null) noDoor++
     corneredTurns += myCorneredTurns
     if (moment && (moment.c0 || moment.c1)) corneredAtBell++
+    if (moment) {
+        const kAny = moment.k0 || moment.k1, bAny = moment.b0 || moment.b1
+        if (kAny && bAny) bothAtBell++
+        else if (kAny) corneredAtBellOnly++
+        else if (bAny) bledAtBellOnly++
+    }
     totalSteps += n
     turnCounts.push(gs.turn)
     games++
@@ -145,15 +199,27 @@ for (let seed = LO; seed <= HI; seed++) {
                     stampAgeHist[age] = (stampAgeHist[age] || 0) + 1
                 }
             }
-            // rung 16: the same fate, split by the holder's state at the
-            // last contest moment — cornered holders are law-lit (the floor
-            // held their grief burning), open holders are the clock's.
+            // rung 16/17: the same fate, split by the holder's state at the
+            // last contest moment — floor-lit holders (cornered or bleeding)
+            // had the floor holding their grief burning; open holders are the
+            // rung-14 clock's domain.
             const lit = moment ? (S === 0 ? moment.c0 : moment.c1) : false
             const F = lit ? fateLit : fateOpen
             F.pairs++
             if (rev) F.revenge++
             if (!hot) F.faded++
-            if (hot) { F.hotEnd++; if (!rev) F.residual++ }
+            if (hot) {
+                F.hotEnd++
+                if (!rev) {
+                    F.residual++
+                    // rung 17: which door the floor-lit holder stood at
+                    if (lit && moment) {
+                        const k = S === 0 ? moment.k0 : moment.k1
+                        if (k) resCornered++
+                        else resBledOnly++
+                    }
+                }
+            }
         }
     }
 
@@ -178,7 +244,7 @@ const tAt = (p) => sortedTurns[Math.floor(p * (sortedTurns.length - 1))]
 const meanTurns = (turnCounts.reduce((a, b) => a + b, 0) / games).toFixed(1)
 const shortGames = turnCounts.filter((t) => t < GRUDGE_FADE_TURNS).length
 
-console.log('=== rung-14/16 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
+console.log('=== rung-14/16/17 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
 console.log('games', games, 'wins', wins, 'losses', losses, 'stalls', stalls, 'avg steps/game', (totalSteps / games).toFixed(1))
 console.log('')
 console.log('--- game length (the clock the feuds have to run on) ---')
@@ -215,16 +281,28 @@ for (const m of Object.keys(byMission)) {
     console.log('  ' + m + ': games ' + b.games + ' wins ' + b.wins + ' (' + pct(b.wins, b.games) + ') pairs ' + b.pairs + ' (' + (b.pairs / b.games).toFixed(2) + '/game) revenge ' + b.revenge + ' hotEnd ' + b.hotEnd + ' residual ' + b.residual)
 }
 console.log('')
-console.log('--- rung 16: the last stand (the floor\'s texture) ---')
-console.log('  games where side 0 was cornered at some point: ' + everCornered0 + ' (' + pct(everCornered0, games) + ')   side 1: ' + everCornered1 + ' (' + pct(everCornered1, games) + ')')
-console.log('  side-turns spent cornered: ' + corneredTurns + ' (' + (corneredTurns / games).toFixed(2) + '/game)')
-console.log('  games whose LAST CONTEST MOMENT had a side cornered (the last stand at the bell): ' + corneredAtBell + ' (' + pct(corneredAtBell, games) + ')')
+console.log('--- rung 16/17: the floor (cornered OR bleeding) ---')
+console.log('  games where side 0 was on the floor at some point: ' + everCornered0 + ' (' + pct(everCornered0, games) + ')   side 1: ' + everCornered1 + ' (' + pct(everCornered1, games) + ')')
+console.log('    of which CORNERED (rung-16 door): side 0 ' + corneredOnlyEver0 + ' (' + pct(corneredOnlyEver0, games) + '), side 1 ' + corneredOnlyEver1 + ' (' + pct(corneredOnlyEver1, games) + ')')
+console.log('    of which BLEEDING (rung-17 door): side 0 ' + everBled0 + ' (' + pct(everBled0, games) + '), side 1 ' + everBled1 + ' (' + pct(everBled1, games) + ')')
+console.log('  side-turns spent on the floor: ' + corneredTurns + ' (' + (corneredTurns / games).toFixed(2) + '/game)')
+console.log('  games whose LAST CONTEST MOMENT had a side on the floor: ' + corneredAtBell + ' (' + pct(corneredAtBell, games) + ')')
+console.log('')
+console.log('--- rung 17: the bleed (when the second door bites) ---')
+const brSorted = [...firstBleedRunway].sort((a, b) => a - b)
+const brAt = (p) => brSorted.length ? brSorted[Math.floor(p * (brSorted.length - 1))] : 'n/a'
+console.log('  games with a bleed at runway >= 2: ' + earlyBleed2 + ' (' + pct(earlyBleed2, games) + ')   runway >= 1: ' + earlyBleed1 + ' (' + pct(earlyBleed1, games) + ')')
+console.log('  runway left at first bleed (BLEED_N = ' + BLEED_N + '):  median ' + brAt(0.5) + '  p25 ' + brAt(0.25) + '  p75 ' + brAt(0.75) + '  of ' + firstBleedRunway.length + ' games that ever bled')
+console.log('  door timing: bleed opened first in ' + bleedFirst + ', cornered first in ' + corneredFirst + ' (of ' + games + ' games)')
+console.log('  only the bleed door ever opened: ' + onlyBleedDoor + '   only the corner: ' + onlyCornerDoor + '   neither: ' + noDoor)
+console.log('  doors at the last contest moment: cornered-only ' + corneredAtBellOnly + ', bleeding-only ' + bledAtBellOnly + ', both ' + bothAtBell)
 console.log('')
 console.log('--- pair fates by the holder at the last contest moment ---')
 const fateLine = (name, F) => '  ' + name + ': pairs ' + F.pairs + ' — revenge ' + F.revenge + ' (' + pct(F.revenge, F.pairs) + ') — faded ' + F.faded + ' (' + pct(F.faded, F.pairs) + ') — hot at bell ' + F.hotEnd + ' (' + pct(F.hotEnd, F.pairs) + ')'
-console.log(fateLine('cornered (law-lit)', fateLit))
-console.log(fateLine('open (the clock\'s) ', fateOpen))
+console.log(fateLine('floor-lit (cornered or bleeding)', fateLit))
+console.log(fateLine('open (the clock\'s)            ', fateOpen))
 console.log('')
 console.log('--- the residual split (hot at end, never revenged) ---')
-console.log('  law-lit (holder cornered at the last contest moment): ' + fateLit.residual + ' (' + pct(fateLit.residual, hotEndNoRevenge) + ')')
+console.log('  floor-lit (holder on the floor at the last contest moment): ' + fateLit.residual + ' (' + pct(fateLit.residual, hotEndNoRevenge) + ')')
+console.log('    of which held by a CORNERED side: ' + resCornered + ', by a BLEEDING side: ' + resBledOnly)
 console.log('  clock victims (open holder — the rung-14 artifact):    ' + fateOpen.residual + ' (' + pct(fateOpen.residual, hotEndNoRevenge) + ')')
