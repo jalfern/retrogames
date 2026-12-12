@@ -75,6 +75,10 @@ const TOOTH_COL = '#e6ebf2'
 const SHADES_COL = '#1b2b3e'
 // #2087 collar/placket shade for the body — off every other ink in the file.
 const SHIRT_DARK = '#28304a'
+// #6782 shirt lit edge — one step lighter per shirt, derived at module level
+// like HAIR_SHADOW: light falls from above (the booth halo), so the shoulder
+// tiers' top rows catch it the way the head's lit volume does.
+const SHIRT_LIGHT = SHIRTS.map((h) => '#' + [1, 3, 5].map((i) => Math.min(255, parseInt(h.slice(i, i + 2), 16) + 22).toString(16).padStart(2, '0')).join(''))
 
 const PapersPleaseMinGame = () => {
     const stageRef = useRef(null)
@@ -459,24 +463,51 @@ const PapersPleaseMinGame = () => {
             // where counter and photo both draw the body — doctrine intact.
             const showBody = s >= 0.6
             const so = Math.max(P(1), 1)
-            const body = f.body | 0
-            const shL = [86, 83, 80][body], shR = shL + (f.post | 0) * 3
+            // #6782 e″ TORSO UPLIFT — the body was two invisible shoulder strips
+            // over a hard-stroked rectangle: a crate under a lit face, two
+            // shading languages on one sprite. The torso now carries the head's
+            // own language: stepped shoulder tiers sloping out from the neck (the
+            // #2087 silhouette steps, in the shirt's own hex so the rows 80-91
+            // shoulder gate stays live), a 1px lit top edge per tier because
+            // light falls from above as it does on the head, an unlit right arm
+            // with inner seams and a SHIRT_DARK shade column, and stepped lapel
+            // edges + placket over the band. `body` still widens the tiers, `post`
+            // still leans the right shoulder two rows per step. Pure paint inside
+            // the old x..x+110 column and rows <=122: the photo inherits this
+            // same function, so byte-identity holds and no probe rect moves.
+            const dw = (f.body | 0) * 2
+            const po = (f.post | 0) * 2
             if (showBody) {
-                c.fillStyle = SHIRTS[f.shirtC]
-                c.fillRect(x, y + P(shL), P(14), P(92 - shL))
-                c.fillRect(x + P(14), y + P(shL + 5), P(12), P(87 - shL))
-                c.fillRect(x + P(96), y + P(shR), P(14), P(92 - shR))
-                c.fillRect(x + P(84), y + P(shR + 5), P(12), P(87 - shR))
-                c.fillStyle = SHIRT_DARK
-                c.fillRect(x, y + P(shL), P(14), so); c.fillRect(x + P(14), y + P(shL + 5), P(12), so)
-                c.fillRect(x + P(96), y + P(shR), P(14), so); c.fillRect(x + P(84), y + P(shR + 5), P(12), so)
+                const tiers = [[80, 30 - dw, 80 + dw], [84, 18 - dw, 92 + dw], [88, 8 - dw, 102 + dw]]
+                for (const [ty, x0, x1] of tiers) {
+                    c.fillStyle = SHIRTS[f.shirtC]
+                    c.fillRect(x + P(x0), y + P(ty), P(55 - x0), P(4))
+                    c.fillRect(x + P(55), y + P(ty + po), P(x1 - 55), P(4))
+                    c.fillStyle = SHIRT_LIGHT[f.shirtC]
+                    c.fillRect(x + P(x0), y + P(ty), P(55 - x0), so)
+                    c.fillRect(x + P(55), y + P(ty + po), P(x1 - 55), so)
+                }
             }
             c.fillStyle = SHIRTS[f.shirtC]; c.fillRect(x, y + P(92), P(110), P(30))
             c.strokeStyle = '#141824'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + P(92) + 0.5, P(110) - 1, P(30) - 1)
-            // collar + placket — a shirt, not a stripe
+            // Lapel edges, placket, buttons, arm seams — a coat, not a stripe.
+            // The lapels are thin stepped EDGES converging on the button line
+            // (the collar bar at row 92 already closes the neck), not painted
+            // patches: patches merge into a navy blob at counter scale. The
+            // placket is 1px and the buttons 2px dots, so the chest reads as
+            // garment lines in the head's own ink language. SHIRT_DARK is the
+            // tone the collar bar and the head's shade table use, so body and
+            // face share one light language.
             if (showBody) {
                 c.fillStyle = SHIRT_DARK
-                c.fillRect(x + P(47), y + P(92), P(16), P(3)); c.fillRect(x + P(52), y + P(95), P(6), P(10))
+                c.fillRect(x + P(46), y + P(92), P(2), P(4)); c.fillRect(x + P(48), y + P(96), P(2), P(4))
+                c.fillRect(x + P(50), y + P(100), P(2), P(4)); c.fillRect(x + P(52), y + P(104), P(2), P(4))
+                c.fillRect(x + P(62), y + P(92), P(2), P(4)); c.fillRect(x + P(60), y + P(96), P(2), P(4))
+                c.fillRect(x + P(58), y + P(100), P(2), P(4)); c.fillRect(x + P(56), y + P(104), P(2), P(4))
+                c.fillRect(x + P(55), y + P(108), so, P(14))
+                c.fillRect(x + P(54), y + P(112), P(3), P(2)); c.fillRect(x + P(54), y + P(118), P(3), P(2))
+                c.fillRect(x + P(18), y + P(96), so, P(26)); c.fillRect(x + P(91), y + P(96), so, P(26))
+                c.fillRect(x + P(104), y + P(92), P(6), P(30))
             }
             c.fillStyle = SKINS[f.skin]
             c.beginPath(); c.ellipse(x + P(55), y + P(52), P(f.narrow ? 27 : 34), P(40), 0, 0, Math.PI * 2); c.fill()
