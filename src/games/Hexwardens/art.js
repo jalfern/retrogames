@@ -168,7 +168,7 @@ function terrainSig(gs) {
 }
 
 // unit anim lifetimes (ms): snappy GBA tactics — a hop, a thrust, a wobble
-const ANIM = { move: 240, lunge: 300, hit: 180, counter: 220, ghost: 800, max: 360 }
+const ANIM = { move: 240, lunge: 300, hit: 180, counter: 220, ghost: 800, release: 700, max: 360 }
 
 // ------------------------------------------------------------------ fx ------
 export function makeFx() {
@@ -179,6 +179,12 @@ export function makeFx() {
         parts: [], pops: [], flash: new Map(),
         anim: new Map(), ghosts: [],
         grudge: new Map(),   // uid → { prey, turn, stung } — grudge-episode dedup (#6504 item 1)
+        // #6553 item 4 — the memory ghost's release: ghostSeen holds where the
+        // last drawn telegraph ghost stood (uid → {c, r, a}); when a ghost
+        // stops drawing (the grudge cools — fast under the toll — or the killer
+        // walks into view) it moves to ghostOut and fades over ANIM.release
+        // instead of popping off the board.
+        ghostSeen: new Map(), ghostOut: [],
         shake: 0, shakeUntil: 0, s: (Date.now() >>> 0) || 7,
     }
 }
@@ -511,6 +517,7 @@ export function paint(ctx, gs, fx, now) {
     // the killer is in view — the puck IS the marker then. Drawn under the
     // living pucks so it never fights them; distinct from the death shades
     // above, which are a moment, this is a memory.
+    const drawn = new Set()
     for (const f of gs.units) {
         if (!f.alive || f.side !== 1) continue
         if (visibleTo(gs, 0, f.c, f.r)) continue
@@ -519,6 +526,8 @@ export function paint(ctx, gs, fx, now) {
         const gx = OX + hexX(g.c, g.r)
         const gy = OY + hexY(g.r) - gs.tiles[key(g.c, g.r)].elev * LIFT
         const a = 0.08 + 0.3 * g.fresh
+        fx.ghostSeen.set(f.id, { c: g.c, r: g.r, a })
+        drawn.add(f.id)
         hexPath(ctx, gx, gy)
         ctx.strokeStyle = `rgba(159,180,255,${a})`
         ctx.lineWidth = 1
@@ -527,6 +536,32 @@ export function paint(ctx, gs, fx, now) {
         ctx.fillStyle = `rgba(159,180,255,${a * 0.9})`
         ctx.fill()
     }
+    // #6553 item 4 — the release: a memory ghost that stops drawing (the
+    // grudge cools — fast under the toll, where the window compresses to 2 —
+    // or the killer walks into view and the puck becomes the marker) fades
+    // out over ANIM.release instead of popping off the board. The release IS
+    // the toll's whole point, so it must be seen happening: same pale hue,
+    // same layer (under the living pucks), thinning as it rises — death
+    // shades sink, a released memory lifts away.
+    for (const [id, pos] of fx.ghostSeen) {
+        if (!drawn.has(id)) { fx.ghostOut.push({ c: pos.c, r: pos.r, a: pos.a, t0: now }); fx.ghostSeen.delete(id) }
+    }
+    fx.ghostOut = fx.ghostOut.filter((o) => {
+        const t = (now - o.t0) / ANIM.release
+        if (t < 0) return true
+        if (t >= 1) return false
+        const gx = OX + hexX(o.c, o.r)
+        const gy = OY + hexY(o.r) - gs.tiles[key(o.c, o.r)].elev * LIFT - t * 4
+        const a = o.a * (1 - t)
+        hexPath(ctx, gx, gy)
+        ctx.strokeStyle = `rgba(159,180,255,${a})`
+        ctx.lineWidth = 1
+        ctx.stroke()
+        ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(159,180,255,${a * 0.9})`
+        ctx.fill()
+        return true
+    })
 
     // units, painter order (rows top→bottom so lower pucks overlap)
     for (let r = 0; r < ROWS; r++) {
