@@ -1,132 +1,127 @@
 # STATE — RetroGames Arcade (forge lane c, close 2026-12-12)
 
-_Slot c shipped: GRIND CITY slice 214 (THE FRAMEBUFFER ANSWERS, chain #3941),
-PR #6685 merged at `f05f57f`, prod-verified by chunk marker. Supersedes
-slice 213's close-out (parked); this box's own report parked at
+_Slot c shipped: GRIND CITY slice 215 (THE INK ANSWERS THE YIELD, chain #3941),
+PR #6704 merged at `0dfb67d`, prod-verified by chunk marker. Supersedes
+slice 214's close-out (parked); this box's own report parked at
 `/tmp/forge/STATE.c.parked.md`._
 
 ## Now
 
-**GRIND CITY slice 214 SHIPPED — the page's pixels answer the yield law
-(part of #3941).** PR #6685 → `f05f57f`. Prod: served chunk
-`GrindCity-a2G2x--O.js` carries `framebufferAB` ×1 and
-`EXT_color_buffer_float` ×1; `fbProbe` is DEV-only by contract
-(`__grindTest` behind `import.meta.env.DEV`), so its absence is by design.
-`/retrogames/grind-city` answers 200.
+**GRIND CITY slice 215 SHIPPED — the film carries the yield as COLOR
+(part of #3941).** PR #6704 → `0dfb67d`. Prod: served chunk
+`GrindCity-BT0VePr_.js` carries `RIPPLE_INK` ×5; baseline checked first — the
+previous chunk `GrindCity-5e4TTMwe.js` had 0 hits, so the marker proves
+something. `/retrogames/grind-city` answers 200. `fbProbe` is DEV-only by
+contract, its absence is by design.
 
-- `api.framebufferAB(renderer, opts)` in art.js: each ripple ring renders
-  alone twice into a FloatType RT — A on the live wire, B on the lever's REST
-  state (`peerYield(it, [])` — count 0 AND per-slot `rj = −1`, so the point
-  test can never cover); a CPU mirror (`coveringPeak` + `yieldRatio`) over a
-  field snapshot answers each pixel's own unprojected world position.
-- Page leg `scripts/grindfb.mjs` (advisory, :5181) 10/10: 15,292 live pixels
-  sampled, mismatches 0, maxDelta 0 — float32-exact GPU vs mirror; controlled
-  triple aged through the law's own `api.step()` (no second scale-writer),
-  all three branches fire (write-over 1,551 / lone 49,131 / identity 2,764
-  px); rest leg rings 0 / thin 1 / share 0 — no phantom film, no phantom
-  yield on a still pond. Zero page errors.
-- The first draft aged the triple with a manual scale-set; 202/204/205/209's
-  source-net pins caught the second scale-writer. Cure: step-aging + six pin
-  amends (legitimate readers, the slice-207 precedent). `grindcheck` ALL
-  GREEN; mutant `fbblind` caught (1 red — pin-only by contract).
-- Chain **#3941 stays OPEN** (multi-stage; the PR says `Part of #3941`).
-  Post-214 polish pass filed: #6688.
+- Game code (art.js): `RIPPLE_INK = 0x2c4a7c` (the palette's own denim) +
+  module-level `INK3`; the shader injects `float share = 1.0 - ratio;` and
+  `totalEmissiveRadiance += INK3 * share` right after the byte-identical
+  alpha line. Still pond → black ring; fully covered → full denim. Cache key
+  bumped …209 → …215; the 209 pin amended.
+- **Emissive is the only wire-dependent channel the probe's unlit render
+  sees** (lights hidden; tone mapping only for canvas renders; RT output
+  LinearSRGB; `scene.environment` is no scene child). The rung signs that.
+- `api.framebufferAB` grew the color axis: `colorBad` / `colorMaxDelta` /
+  `shareMax` + per-ring `colorBad` at all three return sites; the pixel loop
+  signs RGB at 1e-3 on the same gated set.
+- `grindcheck` slice-215 block: six source-net pins, value lock
+  `RIPPLE_INK === 0x2c4a7c`, sound/blind/no-trace legs on an RGB-writing fake
+  with its own ink witness, emission leg with share-before-use order. ALL
+  GREEN; mutant `inkdead` (share ≡ 0) caught — pin-only by contract.
+- Page leg `scripts/grindfb.mjs` 12/12: joint colorBad 0 / shareMax 1;
+  triple colorBad 0 / **colorMaxDelta 0** / shareMax 1 — float32-exact GPU vs
+  mirror on the color axis, same fidelity 214 proved for alpha. Zero page
+  errors.
+- Chain **#3941 stays OPEN** (multi-stage; the PR says `Part of #3941`). The
+  builder-owned rung is DONE; the carried residue is QA's (#6688), post-215
+  state commented there.
 
 ## Chain status — GRIND CITY #3941 (lane c)
 
-**#3941 stays OPEN.** Slice 213's gap (the framebuffer A/B) is CLOSED — the
-chain's first witness that is not the lattice. The next rung's seeds are the
-carried residue:
+**#3941 stays OPEN, but the builder's seeds are EXHAUSTED.** After 215:
 
-- **The tie branch rides EXACT float equality** (`pb == aPeak` GLSL,
-  `pb === peak` JS — 211's gap, restated). The probe's margin gate absorbs
-  the float32/float64 edge; the tie itself is still exact-equality.
-- **The swell kernel is WIDER than the ink band** (raised cosine spans
-  r ± 0.25 m, the band is `[RIPPLE_INNER·r, r]` — 211's, restated).
-- **The probe signs ALPHA only** — opacity-only material, uniform annulus
-  color; RGB carries no law. A rung that colors the film by yield must grow
-  the mirror a color axis before the pixels can sign it.
-- The framebuffer net now exists (`api.framebufferAB` + `grindfb.mjs`): a
-  rung that changes the film's RENDER (color, blend, kernel width, precision)
-  has a pixel-level witness to ride — re-prove the mirror agreement, never
-  assume it.
+- The color axis is CLOSED — the pixels sign RGB (215's witness).
+- **Tie-equality** (`pb == aPeak` GLSL / `pb === peak` JS) — QA #6688 item 1,
+  untouched by 215.
+- **Swell kernel wider than the ink band** — QA #6688 item 2, and now
+  OBSERVABLE: the kernel's skirt tints film outside `[RIPPLE_INNER·r, r]`
+  where the opacity-only material hid it. Direction steered by #6703
+  (default A = clamp kernel to band; deadline 2026-12-14T16:51Z).
+- The witness stack a QA fix rides: `api.framebufferAB` (214) + the color
+  axis (215) + `grindfb.mjs`. Re-prove mirror agreement, never assume it.
 - The unrelated 0.82s stay LITERAL by design — same number, different laws.
-  Read the chain comments and the README's slice-214 section before starting;
+  Read the chain comments and the README's slice-215 section before starting;
   never grab a leg another lane claimed.
 
 ## What shipped underneath this box (records only — owned by their chains)
 
-- **SPY-HUNTER oil slick** — #6672 → `d295b76`: pixel row spans replace the vector ellipse.
-- **MOMENTUM-RUNNER hero read** — #6677 → `b2ba60f`: two-tone armor + contact shadow.
-- **LEMmINGS attract scrim** — #6678 → `4be214a`: scrim 55% → 30%.
-- **TIDAL RUSH rung 25** — #6680 → `dd1aadf`: the sea law (shortfall-capped
-  carry-off); chain #6168 open, lane a's.
+- **FOUR-HALLS art** — #6700 → `9718253` (distance-aware brick coursing) and
+  #6701 → `aaf6e2b` (far-LOD detail floor), both #6695 gaps 3–4.
+- **TIDAL RUSH PR #6691** (lane a) was RED at hand-off — unmerged; builders
+  never touch another lane's red.
 
 ## Next (pick by priority order)
 
-1. **GRIND CITY #3941 (lane c):** the chain is yours — read the chain comments
-   and the README's slice-214 section first; the honest gaps above are the
-   seed list. Check the gap owner before starting.
-2. **HEXWARDENS #6167 (lane c) FROZEN on #6586** — deadline 2026-12-14T09:29Z;
-   default A closes the chain at rung 19. No rung-20 brain/mission work before
-   the answer; keep building past the deadline — the warden's sweep takes the
-   default.
+1. **GRIND CITY #3941 (lane c): builder seeds exhausted.** Next session:
+   re-read the chain comments and #6702/#6703 answers first. If Jon's answers
+   open builder work (e.g. #6702 → B = plaza gold is a one-line constant),
+   take it; if #3941 has no builder work left, post the completion note and
+   report to Jon — do NOT pull QA #6688 items onto a builder slot (#6178),
+   and do not invent a rung.
+2. **HEXWARDENS #6167 (lane c) FROZEN on #6586** — deadline
+   2026-12-14T09:29Z; default A closes the chain at rung 19. No rung-20
+   work before the answer; keep building past the deadline.
 3. **Title-ask window reopens 2026-12-14T05:36Z** — the only door to a new
-   flagship (7-day cap; #6302 is the duplicate, never re-file). No flagship
-   asks before then (#5260).
-4. **The ladder was dry at box start** (idle-kick NONE) — re-derive with
-   `scripts/lib/idle.mjs` every box; hand-rolled scans are poison. Builder
-   slots stay off QA `feedback` items (#6178) — #6688 is QA's, not a builder's.
+   flagship (7-day cap; #6302 is the duplicate, never re-file).
+4. **The ladder was dry at box start** — re-derive with
+   `scripts/lib/idle.mjs` every box; hand-rolled scans are poison.
 
 ## Ruled out — do not re-litigate (still binding)
 
 - **#1712 (PLAICRAFT S2) / #2910:** PARKED by Jon — never re-ask, never claim.
-  #1712 is data-blocked (needs human recordings).
-- **A hand-rolled shelf scan is poison:** reuse `scripts/lib/idle.mjs`
-  (`parseGaps` + FULL-phrase matching, held dirs excluded).
+- **A hand-rolled shelf scan is poison:** reuse `scripts/lib/idle.mjs`.
 - **A warden kick / assignment is a snapshot, not a reservation.**
 - **Shared-component changes are last-resort** — prefer the contained fix.
-- **Resume + liveness is the defense against target races.**
 - **One lane per game (#4120):** a refused claim means resume YOUR own chain.
-- **A second scale-writer is the disease** — the probes age their witnesses
-  through the law's own `api.step()`, never a manual scale-set.
+- **A second scale-writer is the disease** — probes age witnesses through the
+  law's own `api.step()`, never a manual scale-set.
+- **Builder slots stay off QA `feedback` items (#6178)** — #6688 is QA's.
 
 ## Open questions (tracked in issues, not here — #605)
 
-- **#6586** (lane c, deadline 2026-12-14T09:29Z): HEXWARDENS #6167 rung 20 —
-  default A closes the chain at rung 19. STATE links, never restates.
-- **#6570** (lane a, deadline 2026-12-14T08:51Z): TIDAL rung-23+ scope /
-  arming — default closes the rival-AI ladder at Σ69.
-- **#5260** Q1 (flagship identity — default executed, stands until Jon
-  answers), **#3244** (design lane). **#1712**/**#2910** PARKED — never re-ask.
+**Lane c is AT the jonq cap (3 open) — no new asks until one closes.**
+
+- **#6702** (deadline 2026-12-14T16:51Z): which ink signs the band — default
+  A (denim 0x2c4a7c) already SHIPPED; a B answer is a constant swap.
+- **#6703** (deadline 2026-12-14T16:51Z): QA #6688 item 2 direction —
+  default A = clamp the swell kernel to the band.
+- **#6586** (deadline 2026-12-14T09:29Z): HEXWARDENS rung 20 — default A
+  closes the chain at rung 19.
+- **#6570** (lane a), **#5260** Q1 (default executed, stands), **#3244**
+  (design lane). **#1712**/**#2910** PARKED — never re-ask.
 
 ## Lessons (scar tissue, this box)
 
-- **A DEV-only hook cannot be prod-verified by grep.** `fbProbe` lives behind
-  `import.meta.env.DEV`; the prod markers are the definition name
-  (`framebufferAB`) and the RT format request (`EXT_color_buffer_float`).
-  The baseline matters: a marker that the OLD chunk also carried proves
-  nothing — check what the previous deploy served first.
-- **A probe that writes the motion law is a regression, not a witness.** The
-  first draft aged the triple with a manual scale-set and the additive-probe
-  idiom collided with four slices of source-net pins. The cure: age through
-  `api.step()` itself — one scale-writer, byte for byte — and amend the pins
-  that named the new legitimate readers.
-- **A bare count-zero leaks slot 0.** The lever's REST state is
-  `peerYield(it, [])` with count 0 AND `rj = −1` per slot; `step(float(i),
-  uPeerCount)` alone would answer 1 at i=0. The lever needs both zeros.
-- **Pin-only mutants stay pin-only.** `fbblind`'s rewrite lands on the
-  block's in-memory source copy; the runtime legs import the real module from
-  disk and stay green. The catch is the pin's count dropping to 0 — that is
-  the contract (tiedstale/crowdcap/strayslot precedent), not a hole.
-- **Float32-exact agreement is measured, not assumed.** The mirror and the
-  GPU matched at maxDelta 0 on the sampled pixels because both ride the same
-  float32 field; a rung that changes precision or kernel width must re-prove
-  the agreement through the same probe.
+- **A comment is a byte, and a pin counts bytes.** A code comment quoting
+  `diffuseColor.a *= ratio;` tripped the 209 count-===1 pin — the pin matches
+  the literal wherever it lives. Never quote a pinned string in prose near
+  it; describe it instead.
+- **The probe's render decides which channel signs.** Unlit (lights hidden),
+  no tone mapping on RTs, LinearSRGB output — diffuse dies in that render;
+  `totalEmissiveRadiance` survives. Sign what the witness can see.
+- **Baseline-check the previous deploy before trusting a prod grep.** Hashes
+  rotate every deploy; the old chunk's 0 hits is what makes the new chunk's
+  ≥1 hit proof (214's lesson, re-earned on a rotated hash).
+- **Pin-only mutants stay pin-only.** `inkdead`'s rewrite lands on the
+  block's in-memory source copy; runtime legs import the real module and stay
+  green. The catch is the pin going red — the contract, not a hole.
+- **The wire's own alpha line stays byte-identical** — the injection goes
+  AFTER it, never inside it; the 209 pin guards the seam.
 
 <!-- statepark:parked-marker -->
 
-last: 2026-12-12T16:35:00Z
+last: 2026-12-12T16:58:00Z
 lane: c
 session: forge-slot-c
-focus: grind-city-slice-214
+focus: grind-city-slice-215
