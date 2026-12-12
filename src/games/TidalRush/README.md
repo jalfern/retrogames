@@ -1025,9 +1025,22 @@ Honest residue after rung 19 — measured, not assumed:
   and scale compress, the head dips and recovers; hard 6 m/s drops absorb
   fully, a kiss barely bends, and trick poses/grabs/jolt/spray all still read
   on top. Both windows are cosmetic sim state (#3280 kind): pads, wire, hash,
-  tables, rng untouched — pinned by hand-set-and-rehash. **Honest gap:** the
+  tables, rng untouched — pinned by hand-set-and-rehash. ~~Honest gap: the
   limbs are two-bone hinges with fixed angles — a fast pop and a big drop
-  share the same knee geometry, only its depth varies.
+  share the same knee geometry, only its depth varies.~~ **CLOSED by #6168
+  (rider-limb chain):** the leg is a real hip → knee → ankle chain now and
+  each moment pays through a DIFFERENT joint: POP = hip push + toe-off point
+  with the knee STRAIGHT (extension, not fold); ABSORB = knee fold + heel
+  kick (compression), the hip only supplementing; TUCK folds the knee into
+  the bike-tuck instead of swinging the whole leg. The rest silhouette is
+  identical to the old single hinge (knee collinear on the hip→ankle line,
+  all angles 0) and the total leg motion is LARGER than the hinge's, never
+  smaller. #3357's chase-cam readability floors are re-owned to the
+  distributed law (hip ≥ 0.14, rise ≥ 0.15, toe ≥ 0.35, fold ≥ 0.25, tuck
+  ≥ 0.4, and the knee carries NO pop term), proven in-browser by a
+  pose/joints read-back leg in tidaldrive (drawn mesh == logical state; the
+  two moments differ at the KNEE, rest settles to zero). Mutants:
+  `popweak` (retargeted to the hip push), `toeflat`, `kneefold`.
 - In-bounds scenery shipped with #3159: seeded moored sloops and a bell buoy
   ride the drawn sea (no colliders — decorations never touch the rules).
   **CLOSED by #3218** — a seeded flock of three gulls now wheels over the
