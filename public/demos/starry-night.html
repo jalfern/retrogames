@@ -11,7 +11,6 @@
   body { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
   canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas#stage:active { cursor: grabbing; }
-  :root { --credits-bottom: 46px; }
   #hud {
     position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
     z-index: 5; color: rgba(255,255,255,.72); font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
@@ -19,8 +18,10 @@
   }
   #hud b { color: #fff; font-weight: 700; letter-spacing: .3em; }
   #hud .hint { color: rgba(255,255,255,.42); }
+  /* Corner stack: switcher sits top-right over the sky (out of the bottom-right
+     credit/feedback column and the HUD caption on phones). */
   #style-switcher {
-    position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+    position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top));
     z-index: 5; background: rgba(5,7,15,.55); border: 1px solid rgba(255,255,255,.22); border-radius: 6px;
     color: rgba(255,255,255,.78); font: inherit; font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
     padding: 6px 10px; cursor: pointer; text-shadow: 0 1px 6px rgba(0,0,0,.7);
