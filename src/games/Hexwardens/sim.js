@@ -649,15 +649,17 @@ export function grudgeWeight(gs, side, uid) {
     return w * (1 - age / GRUDGE_FADE)
 }
 
-// THE GRUDGE HUNT (rung 9, leading from rung 10): the hottest living grudged
+// THE GRUDGE HUNT (rung 9, leading from rung 10, fresh-and-timed from
+// rung 11): the hottest living grudged
 // killer this side can follow — grudgeWeight > 0 with a trail in lastSeen.
 // Hottest first (weight desc), ties by the nearer trail: under the rung-8
 // weight formula equal weight means equal stack tier AND equal age, so
 // freshness needs no tie-break of its own. The target is the TRAIL tile —
-// and from rung 10 the trail LEADS: when the sighting spans turns (prev →
-// last) with a non-zero heading, the hunt aims ONE observed step ahead of
-// the last sighting, along prev → last; no prev, a stationary trail, or a
-// lead tile off the map falls back to the last tile (rung 9's law, intact).
+// the trail LEADS only on a FRESH heading (prev → last one turn apart,
+// non-zero): the hunt aims k observed steps ahead, k = min(max(1, age),
+// the killer's class mov); no prev, a stale or same-turn heading, a
+// stationary trail, or an off-map lead tile falls back to the last tile
+// (rung 9's law, intact).
 // computeVision rewrites the trail every turn the killer is seen, so a
 // killer in view is hunted to the tile and a ghost to where it is going.
 // A dead killer is never prey; a trail-less grudge is skipped (belt-and-
@@ -671,13 +673,23 @@ export function grudgeHunt(gs, u) {
         if (w <= 0) continue
         const m = gs.lastSeen[u.side][f.id]
         if (!m) continue                                  // fog: no trail, no hunt
-        // Rung 10 — the lead: one step along the observed heading, only when
-        // the trail spans turns and the prediction stays on the map.
+        // Rung 11 — the lead is FRESH and keeps time. Only ADJACENT-turn
+        // sightings give a heading (Δturn === 1): a trail rolled across a fog
+        // gap averages velocity over turns nobody watched, and rung 10 led
+        // along that average — the average can point where the killer never
+        // went, so such a trail chases the last tile (rung 9's law). The lead
+        // then keeps time with the class: k = min(max(1, age), mov), age =
+        // turns the killer has been unseen — a mov-5 lancer's trail leads up
+        // to 5 observed steps, a mov-2 cart's up to 2; age 0–1 holds rung
+        // 10's one-step parity. Off-map leads fall back to the last tile
+        // (rung 10's clamp, intact). No new state: age and class are derived,
+        // so stateHash is untouched.
         let tc = m.c, tr = m.r
-        if (m.prev && m.turn > m.prev.turn) {
+        if (m.prev && m.turn - m.prev.turn === 1) {
             const dc = m.c - m.prev.c, dr = m.r - m.prev.r
             if (dc !== 0 || dr !== 0) {
-                const lc = m.c + dc, lr = m.r + dr
+                const k = Math.min(Math.max(1, gs.turn - m.turn), CLASSES[f.cls].mov)
+                const lc = m.c + dc * k, lr = m.r + dr * k
                 if (lc >= 0 && lc < COLS && lr >= 0 && lr < ROWS) { tc = lc; tr = lr }
             }
         }
