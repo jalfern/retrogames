@@ -1691,6 +1691,81 @@ still never silently truncated: the flag is the receipt's contract.
 Trick-jolt constants remain carried by the band law, not the series.
 Arming (#6570) closed at Σ69 — untouched.
 
+## Rung 33 — the exitQ receipt: the third player-visible read (#6168)
+
+Rungs 30/31 receipted the two impact reads — the sheet and the jolt.
+Slice 6's exit quality `q` is the third: the settle knot's retention,
+the rooster plume gate (`q > 0.7`) and the sound split (`q > 0.7` /
+`q <= 0.7`, absorb thresholds 0.18/0.35) all consume it at touchdown,
+but nothing proved the consumed number was the law's. The law's brake
+term is input-side — per hull, per path (`EXIT_BRAKE` 0.2 under brake,
+`EXIT_COAST` 0.5 under coast, gas 1) — so it is excluded from the
+receipt: what the receipt records is the craft-side triple the law read
+(throttle post-penalty-cap, lean, clamped absorb — none of the three
+moves between the landing tick and the read) plus the consumed `q`.
+
+### Measurement first (`node scripts/probe-tidal-exitq.mjs`)
+
+12 natural races (seeds 7, 11, 42, 99, 1234, 6168 × sunny/storm), the
+contract's own `step`: 3031 landings, 3027 plain (4 trick). Healthy
+read: 3027/3027 sit exactly on the law's commit grid —
+`q === clamp01(0.55·commit + 0.35·level + 0.10·(1−absorb))` for some
+commit ∈ {0.2, 0.5, 1}, `level = 1 − min(1, |lean|/0.62)`, EPS 1e-12 —
+over q ∈ [0.3763, 0.9999]. Discrimination on the same 3027: stale read
+(one-tick decay, −2.2·DT) 0/3027, constant 0.85 0/3027, multiplier
+instead of quality (0.80 + 0.20·q) 0/3027. Variation needs no separate
+leg: a constant read fails the grid — the rung-29 disease, third read,
+subsumed.
+
+### The change (index.jsx census only — no presentation, no sim)
+
+- `hopViz` gains `exitQCount` / `exitQSeries` / `exitQSeriesCapped`.
+  The recording sits right after `const q = c.exitQ` in the non-trick
+  landing branch: every landing that CONSUMES the read is receipted —
+  chatter and send alike — under the same mutable `seriesCap` guard as
+  rungs 30–32.
+- Trick landings are excluded by design: the sim sets their `exitQ` but
+  the presentation never consumes it (their landing reads through the
+  jolt band, rung 31). Both reset paths (`startRaceWith` and the harness
+  reset) clear the three fields; the cap itself is never cleared
+  (rung 32's contract).
+- `sim.js` untouched; no new pixels ship.
+
+### The proof (tidaldrive, three new legs + four rung-32 legs extended)
+
+Seed 11, 120 s of world time (309 consumed reads):
+
+- `exitQ series covers every consumed landing` — uncapped,
+  `series.length === exitQCount` (309/309); capped, the flag and 512.
+- `every consumed exit-Q read sits on the law commit grid` — the leg
+  re-derives the grid from hand-copied constants (the tidalcheck §21
+  discipline applied to the presentation read): gridFails=0, every q
+  in [0,1].
+- `exit-Q receipt ties to the settle-knot census` — taxTells (207) is
+  a proper subset of consumed reads (309): sends consume q too, they
+  just never knot. Structural, never seed values.
+- The four rung-32 cap legs (cap fires, survives race ending, race-start
+  clear, harness-reset clear) now assert the exitQ fields too — the cap
+  path is proven for the third series at the same scaled threshold.
+
+### Proven it can fail (two hand-breaks, one line each)
+
+- Stale read (`const q = c.exitQ` → `Math.max(0, c.exitQ - 0.04)`):
+  the grid leg RED, gridFails=309/309 — every receipted read off the
+  grid. The coverage and tie legs stayed GREEN (the count is still the
+  truth): the disease is the VALUE, and only the grid sees it. Restored
+  → GREEN.
+- Constant read (`const q = 0.85`): grid leg RED, gridFails=309/309.
+  Restored → GREEN; the 309-read census reproduces.
+
+Honest gaps: the grid leg proves the consumed read is the law's output
+for the craft-side triple it was read with — it does not re-derive the
+sim's internal brake decision (sim-side, pinned by tidalcheck §21). The
+receipt rides the same 512-pair cap: a pathological >512-landing
+session receipts the first 512 and flags it (proven at cap(48) by the
+extended rung-32 legs). Trick landings remain carried by the jolt band
+(rung 31), not this series. Arming (#6570) closed at Σ69 — untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

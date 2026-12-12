@@ -260,6 +260,20 @@ const TidalRushGame = () => {
             // same reset paths. The jolt was rung 29's blind spot: no leg
             // read it, so a bowed mapping with correct extremes passed.
             joltCount: 0, joltSeries: [], joltSeriesCapped: false,
+            // #6168 rung 33: the THIRD player-visible read gets its receipt —
+            // the exit quality `q` (slice 6's law, the cosmetic twin of the
+            // landing multiplier) the presentation consumes at every plain
+            // landing (settle knot, rooster plume, sound split). The law's
+            // brake term is the only input-side one (per hull, per path), so
+            // the receipt records the craft-side state the law read — the
+            // post-cap throttle, the lean, the clamped absorb — plus the q
+            // consumed. The drive leg re-derives the law's commit grid
+            // (0.55 · {EXIT_BRAKE, EXIT_COAST, gas}): a stale, constant,
+            // transposed, or multiplier-instead-of-quality read falls OFF the
+            // grid and the leg goes red. Trick landings are excluded on
+            // purpose: the sim sets their exitQ but the presentation never
+            // consumes it (their spray/jolt are constants, not the mapping).
+            exitQCount: 0, exitQSeries: [], exitQSeriesCapped: false,
             chatterSheet: CHATTER_SHEET }
         // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
         // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
@@ -924,6 +938,19 @@ const TidalRushGame = () => {
                         // by how straight the hull left the crest. A bail sprays
                         // only the plain sheet above: the reward half is visible.
                         const q = c.exitQ
+                        // #6168 rung 33: the receipt records the consumed read
+                        // with the craft-side hull state the law read it from
+                        // (throttle is post-penalty-cap, lean, clamped absorb —
+                        // none of the three moves between the landing tick and
+                        // this read). The drive leg proves the pair sits exactly
+                        // on the law's commit grid; extremes alone would pass a
+                        // bowed or stale read (the rung 29/30 disease, third read).
+                        hopViz.exitQCount += 1
+                        if (hopViz.exitQSeries.length < seriesCap) {
+                            hopViz.exitQSeries.push([c.throttle, c.lean, Math.min(1, Math.max(0, c.absorb)), q])
+                        } else {
+                            hopViz.exitQSeriesCapped = true
+                        }
                         // #6168 rung 28 — SETTLE KNOT: a chatter landing paid
                         // the send tax — the exit kept less than all of its way
                         // in. The knot rides the stern stitches: the next ones
@@ -1428,6 +1455,8 @@ const TidalRushGame = () => {
             hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
             // #6168 rung 31: and no jolt receipt survives the restart either
             hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
+            // #6168 rung 33: and no exit-Q receipt survives the restart either
+            hopViz.exitQCount = 0; hopViz.exitQSeries.length = 0; hopViz.exitQSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1932,6 +1961,8 @@ const TidalRushGame = () => {
                     hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
                     // #6168 rung 31: harness reset clears the jolt receipt too
                     hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
+                    // #6168 rung 33: harness reset clears the exit-Q receipt too
+                    hopViz.exitQCount = 0; hopViz.exitQSeries.length = 0; hopViz.exitQSeriesCapped = false
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
