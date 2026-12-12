@@ -196,6 +196,20 @@ const RaccoonHeistGame = () => {
         const hemi = new THREE.HemisphereLight(0x4d7dab, 0x16283a, 1.5)
         scene.add(hemi)
 
+        // Street bounce: a dim cool fill from opposite the moon, and NOT a second
+        // shadow caster. The hemisphere alone gives a vertical face in moon shadow a
+        // 50/50 sky/ground mix, which the brick map's albedo then crushes into
+        // tone-mapping black — at chase distance a shadowed wall fills a third of the
+        // frame with no brick grain, no window frames, no rim, and the alley loses its
+        // space. A grazing fill from the anti-moon keeps those faces in the
+        // brick/window language; it stays horizontal enough that undersides remain
+        // nearly black, so the lit-window contrast the rig exists for survives.
+        const bounce = new THREE.DirectionalLight(0x6c8cab, 0.55)
+        bounce.position.set(-MOON.x, 4, -MOON.z)
+        bounce.castShadow = false
+        scene.add(bounce)
+        scene.add(bounce.target)
+
         // ---------------------------------------------------- 2. world per job --
         // The alley is the attract diorama; a level is the job. Both live in one scene
         // and swap, so the title screen and the game are lit by a single rig and cannot
