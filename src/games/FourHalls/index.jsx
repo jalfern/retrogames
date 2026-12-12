@@ -350,6 +350,88 @@ const FourHallsGame = () => {
             }
         }
 
+        // #6690: torch sconces — the Fire World burns with fire. Wall-mounted
+        // brackets seeded per (cell, face) with integer hashes (stable, so they
+        // never shimmer between frames), a three-pixel code-drawn flame, and a
+        // warm light pool cast on the wall/floor around each: a radial gradient
+        // under 'lighter', clipped per column to the ones the zbuf says the
+        // sconce can actually see, so light never leaks through corners.
+        // Flicker is two slow sines per sconce phase — motion, not noise.
+        // View-local: the shared Gauntlet engine is untouched.
+        const TORCH_Z = 0.62
+        const drawTorches = () => {
+            const h = gs.hero
+            const fdx = Math.cos(h.a), fdy = Math.sin(h.a)
+            const fpx = -fdy * FOV, fpy = fdx * FOV
+            const finv = 1 / (fpx * fdy - fdx * fpy)
+            const hcx = Math.floor(h.x), hcy = Math.floor(h.y)
+            let lit = 0
+            for (let j = hcy - 9; j <= hcy + 9 && lit < 26; j++) {
+                for (let i = hcx - 9; i <= hcx + 9 && lit < 26; i++) {
+                    if (cell(i + 0.5, j + 0.5) === '#') continue
+                    for (let d = 0; d < 4 && lit < 26; d++) {
+                        const dx = d === 0 ? 1 : d === 1 ? -1 : 0
+                        const dy = d === 2 ? 1 : d === 3 ? -1 : 0
+                        if (cell(i + 0.5 + dx, j + 0.5 + dy) !== '#') continue
+                        let hh = Math.imul(i * 7349 + j * 911 + d * 131, 2246822519)
+                        hh = Math.imul(hh ^ (hh >>> 13), 1274126177)
+                        hh = (hh ^ (hh >>> 16)) >>> 0
+                        if (hh % 6 !== 0) continue
+                        // the sconce sits on the wall face, a hair into the floor cell
+                        const cx = i + 0.5 + dx * 0.44 - h.x
+                        const cy = j + 0.5 + dy * 0.44 - h.y
+                        const tx = finv * (fdy * cx - fdx * cy)
+                        const ty = finv * (-fpy * cx + fpx * cy)
+                        if (ty < 0.3 || ty > 10) continue
+                        const sx = (VW / 2) * (1 + tx / ty)
+                        const sy = VH / 2 + VH * (0.5 - TORCH_Z) / ty
+                        if (sx < -40 || sx > VW + 40) continue
+                        const fog = Math.max(0.12, 1 - ty / 11)
+                        const ph = (hh % 97) / 97 * 6.283
+                        const flick = 0.78 + 0.14 * Math.sin(gs.tick * 0.31 + ph) + 0.08 * Math.sin(gs.tick * 0.117 + ph * 2.7)
+                        lit++
+                        // light pool: radial, 'lighter', clipped to the columns
+                        // whose wall is not nearer than the sconce
+                        const r = Math.max(6, (1.6 * VH) / ty)
+                        ctx.save()
+                        ctx.beginPath()
+                        let any = false
+                        const x0 = Math.max(0, Math.floor(sx - r))
+                        const x1 = Math.min(VW - 1, Math.ceil(sx + r))
+                        const ry0 = Math.max(0, sy - r)
+                        const rh = Math.min(VH, r * 2)
+                        for (let x = x0; x <= x1; x++) {
+                            if (zbuf[x] < ty - 0.2) continue
+                            ctx.rect(x, ry0, 1, rh)
+                            any = true
+                        }
+                        if (any) {
+                            ctx.clip()
+                            ctx.globalCompositeOperation = 'lighter'
+                            const a = 0.42 * fog * flick
+                            const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, r)
+                            g.addColorStop(0, `rgba(255,158,64,${a.toFixed(3)})`)
+                            g.addColorStop(0.45, `rgba(255,110,40,${(a * 0.45).toFixed(3)})`)
+                            g.addColorStop(1, 'rgba(255,90,30,0)')
+                            ctx.fillStyle = g
+                            ctx.fillRect(sx - r, ry0, r * 2, rh)
+                        }
+                        ctx.restore()
+                        // the flame itself: three code pixels, flicker-scaled
+                        const fw = Math.max(1, Math.min(5, (VH / ty) * 0.14))
+                        ctx.globalAlpha = Math.min(1, fog * 1.4)
+                        ctx.fillStyle = '#e2542a'
+                        ctx.fillRect(sx - fw / 2, sy - fw, fw, fw * 2)
+                        ctx.fillStyle = '#ff9a3c'
+                        ctx.fillRect(sx - fw / 2, sy - fw * (0.6 + 0.2 * flick), fw, fw * 1.4)
+                        ctx.fillStyle = '#ffd9a0'
+                        ctx.fillRect(sx - fw / 4, sy - fw * 0.3, fw / 2, fw)
+                        ctx.globalAlpha = 1
+                    }
+                }
+            }
+        }
+
         const drawSprite = (name, wx, wy, scale, yOff, glowCol) => {
             const frames = SP[name]
             if (!frames || !frames.length) return
@@ -462,6 +544,7 @@ const FourHallsGame = () => {
             ctx.save()
             if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake -= 0.5 }
             castView()
+            drawTorches()
             const drawables = []
             for (const m of gs.monsters) drawables.push({ n: m.kind, x: m.x, y: m.y, s: m.kind === 'death' ? 1.15 : m.kind === 'demon' ? 0.95 : 0.7, g: m.kind === 'death' ? '#8fff9f' : null })
             for (const g of gs.gens) if (g.alive) drawables.push({ n: 'gen', x: g.x, y: g.y, s: 0.8, g: '#ff4f4f' })
