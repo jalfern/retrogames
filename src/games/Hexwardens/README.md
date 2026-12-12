@@ -374,10 +374,67 @@ view is NOT diverted — the skirmish fires first (the measured cost of
 keeping the ford floor). And the law is CPU-only; a human player's own
 blood feuds stay in the human player's hands.
 
+### Rung 10 — the hunt leads a moving target
+
+Rung 9's honest gap: the trail is where the killer WAS seen, not a
+prediction — the hunt never leads a moving target. Rung 10 gives the
+trail a heading.
+
+**The law.** `computeVision` now rolls: a re-sighting that replaces a
+trail turns the old sighting into the new entry's `prev` —
+`{c, r, turn, prev: {c, r, turn}}`. `grudgeHunt` aims ONE observed step
+ahead: when `prev` exists, the sighting spans turns
+(`turn > prev.turn`), and the displacement is non-zero, the target is
+`last + (last − prev)` — one step along the observed heading, not two.
+Every other case keeps rung 9's law intact and chases the last tile: no
+`prev` (first sighting), a same-turn roll, a stationary trail, or a lead
+tile off the COLS×ROWS map. The roll is pure state — `prev` rides
+`stateHash` like the trail itself. Zero rng, backward-compatible (the
+hand-built scenes lack `prev`).
+
+Why *spans turns*: `refreshVision` runs several times per turn, so a
+trail rolled within one turn is two sightings of the same moment — no
+heading exists yet. The lead is conservative by construction.
+
+Measured (CPU-vs-CPU, squad perspective — rung 9 → rung 10): ford
+(1000–1119, 40 games) 8 → **8** (bound 8, at it), shrine (2000–2059)
+9 → **9** (bound 7), all-mission (1000–1099) 30 → **30**, wide
+(1000–1299) 96 → **96**, stalls 0 everywhere. Identical to rung 9 —
+the lead is behavioural texture, not a rebalance, and a probe over the
+wide batch says why: it fires in only 29/300 games (50 of 7047 hunt
+decisions, 0.7%), because it needs the fog to have actually shown the
+killer MOVE across turns. The lead only changes where a hunt aims — the
+step score still walks the hex path toward the tile, and no chain slot
+moved.
+
+Pins: hexwardenscheck **154/154** — eight new: the lead A/B pair (the
+SAME scene with the trail's `prev` present vs absent — with it the hunt
+aims one step ahead, without it rung 9 chases the last tile), one
+displacement not two (a prev→last spanning 2 tiles leads 1 step; a k=2
+mutant aims 2 and dies), a same-turn trail has no heading, a stationary
+trail leads nowhere (documentation pin), an off-map lead falls back to
+the last tile, the roll itself (a fresh trail has no `prev`; a
+re-sighting stamps the old tile as the heading's tail), and the heading
+rides the hash. GAUNTLET: 6 hand-mutants, all killed on their named
+pins — lead→off, k 1→2, Δturn-drop, roll→off, clamp-drop,
+prev-off-hash. A seventh candidate — dropping the displacement-zero
+guard — is a documented no-op: zero displacement yields lead == last,
+so no scene can tell it from the law.
+
+Honest gaps: the heading is a LINEAR extrapolation of two observations —
+the lead assumes the killer kept the last heading at the last speed, and
+a direction change after the final sighting still leads the hunt wrong.
+A re-sighting after a long fog gap extrapolates the AVERAGE velocity
+across the gap, which can point somewhere the killer never went. k=1 is
+untuned — a mov-5 lancer and a mov-2 cart get the same one-step lead;
+there is no per-class speed model. And the CPU-only law stands (rung 9's
+gap, unchanged): a human player's own pursuit stays in the human
+player's hands.
+
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 146 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 154 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -426,7 +483,13 @@ blood feuds stay in the human player's hands.
    narrowing documented; the selector directly — hottest first, no trail
    no hunt, dead are not prey, equal heat goes to the nearer trail, a
    cooled grudge leaves nothing to hunt; the trail AND its turn ride the
-   hash),
+   hash), **the hunt leads** (the A/B pair — the same scene with the
+   trail's rolled `prev` present aims one observed step ahead and absent
+   chases rung 9's last tile; one displacement, not two; a same-turn
+   trail has no heading; a stationary trail leads nowhere; an off-map
+   lead falls back to the last tile; `computeVision`'s roll pinned
+   directly — fresh trail no `prev`, re-sighting stamps the old tile;
+   the heading rides the hash),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -462,7 +525,10 @@ blood feuds stay in the human player's hands.
   rung-8 weight law), lastSeen off the hash (both hash pins). The A/B
   scene's first cut had both trails overlapping in range — neither pin
   could fail a mutant; the trails now diverge and the redirect pin is
-  two-sided.
+  two-sided. Rung 10: the gauntlet — 6 hand-mutants, all killed on their
+  named pins: lead→off, k 1→2, Δturn-drop, roll→off, clamp-drop,
+  prev-off-hash; dropping the displacement-zero guard is a documented
+  no-op (zero displacement ⇒ the lead tile IS the last tile).
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
