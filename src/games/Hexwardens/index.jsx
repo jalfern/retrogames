@@ -21,7 +21,7 @@ import {
 } from '../../utils/gameContract'
 import { PRESS, MESSAGES } from './attract.js'
 import {
-    makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
+    makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist, key,
     ledgerRows, cornered, bleeds, grudgeFade, tolls,
     COLS, ROWS, CLASSES,
 } from './sim.js'
@@ -100,6 +100,12 @@ export default function HexwardensGame() {
         // rebuilt only when the content signature changes — the same
         // direct-DOM discipline as the HUD strip.
         let ledgerSig = ''
+        // #6553 items 1–2 — banner state machine. lastBanner: null = this
+        // game's banner state not observed yet (the first read never stings);
+        // flashBanner: set on a transition with the ledger open, consumed by
+        // the banner DOM it pulses. Both reset on every new game.
+        let lastBanner = null
+        let flashBanner = false
         const toggleLedger = () => {
             ledgerOpenRef.current = !ledgerOpenRef.current
             setLedgerOpen(ledgerOpenRef.current)
@@ -110,15 +116,20 @@ export default function HexwardensGame() {
             setLedgerOpen(false)
             ledgerSig = ''
         }
+        // #6553 item 2 — one beat of flash on a banner state change: the
+        // sting's visual twin, a WAAPI opacity pulse (no CSS, one iteration,
+        // consumed by the banner it lands on). A 480 ms fade-in reads at
+        // 1280x720 and at phone size — a beat, not a shimmer.
+        const pulseBanner = (b) => {
+            if (!flashBanner || typeof b.animate !== 'function') return
+            b.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' })
+        }
         const syncLedger = () => {
             const h = hudRef.current
             if (screenRef.current === 'play' && gs && h.ledgerBtn) {
                 const hot = ledgerRows(gs, 0).filter((x) => x.w > 0).length
                 h.ledgerBtn.textContent = hot ? `LEDGER ·${hot}` : 'LEDGER'
             }
-            const box = h.ledger
-            if (!box || !ledgerOpenRef.current || screenRef.current !== 'play' || !gs) return
-            const rows = ledgerRows(gs, 0)
             // Rung 16/17: the floor — when the squad is cornered or bleeding,
             // the ledger says so: this side's grief does not cool. The corner
             // is the rung-16 door (one blade left); the bleed is the rung-17
@@ -127,9 +138,36 @@ export default function HexwardensGame() {
             // is NOT on the floor, the ledger says so too: grief releases fast
             // (the window compresses). The floor banners take precedence —
             // the toll never reads a burning side.
-            const isCornered = cornered(gs, 0)
-            const isBleeding = bleeds(gs, 0)
-            const isTolling = !isCornered && !isBleeding && tolls(gs)
+            // Computed ABOVE the panel guard on purpose — #6553 item 1: the
+            // sting hears a banner state TRANSITION even with the ledger shut
+            // ("legible without eyes on the panel"), and only on the change:
+            // the sig below re-renders on any row move and must stay silent.
+            const live = screenRef.current === 'play' && !!gs && !gs.end
+            const isCornered = live && cornered(gs, 0)
+            const isBleeding = live && bleeds(gs, 0)
+            const isTolling = live && !isCornered && !isBleeding && tolls(gs)
+            if (live) {
+                const bkey = isCornered || isBleeding ? 'floor' : isTolling ? 'toll' : ''
+                if (lastBanner !== null && bkey && bkey !== lastBanner) {
+                    if (bkey === 'toll') {
+                        // the bell: struck sines, fundamental + octave shimmer.
+                        // Grief RELEASES, so the toll rises clean and stays off
+                        // the grudge sting's 98 Hz sawtooth growl.
+                        audioController.playTone(196, 0.6, 'sine', 0.05)
+                        audioController.playTone(392, 0.35, 'sine', 0.018, 0.02)
+                    } else {
+                        // the floor door: a falling triangle call over a low
+                        // mark — grief does not cool, so the motif descends.
+                        audioController.playSweep(196, 131, 0.28, 'triangle', 0.05)
+                        audioController.playTone(104, 0.2, 'sawtooth', 0.035, 0.09)
+                    }
+                    if (ledgerOpenRef.current) flashBanner = true
+                }
+                lastBanner = bkey
+            }
+            const box = h.ledger
+            if (!box || !ledgerOpenRef.current || screenRef.current !== 'play' || !gs) return
+            const rows = ledgerRows(gs, 0)
             const sig = `${gs.turn}|${isCornered ? 1 : 0}|${isBleeding ? 1 : 0}|${isTolling ? 1 : 0}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
             if (sig === ledgerSig) return
             ledgerSig = sig
@@ -140,13 +178,16 @@ export default function HexwardensGame() {
                 b.textContent = isCornered
                     ? 'LAST STAND — the grief does not cool'
                     : 'THE BLEED — the grief does not cool'
+                pulseBanner(b)
                 box.appendChild(b)
             } else if (isTolling) {
                 const b = document.createElement('div')
                 b.className = 'mb-2 text-emerald-300 font-bold'
                 b.textContent = 'THE TOLL — the grief releases'
+                pulseBanner(b)
                 box.appendChild(b)
             }
+            flashBanner = false
             if (!rows.length) {
                 const p = document.createElement('div')
                 p.className = 'text-white/40'
@@ -157,16 +198,31 @@ export default function HexwardensGame() {
             for (const row of rows) {
                 const div = document.createElement('div')
                 div.className = `mb-1.5${row.w > 0 ? '' : ' opacity-50'}`
+                // #6553 item 3 — every tag is its own nowrap span: the line
+                // wraps BETWEEN tags, never mid-tag, at the w-48 panel width;
+                // the countdown (the one number the player acts on) carries
+                // the banner's own colour — emerald under the toll, rose when
+                // hot — so it pops out of the row instead of blending in.
                 const tags = []
-                if (!row.alive) tags.push('SLAIN')
+                if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
                 else {
-                    if (row.seen) tags.push('IN SIGHT')
-                    if (row.w > 0) tags.push(`${isTolling ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 0) - row.age}t`)
-                    else if (!row.seen) tags.push('COOLED')
+                    if (row.seen) tags.push({ t: 'IN SIGHT', cls: 'text-sky-200/70' })
+                    if (row.w > 0) tags.push({ t: `${isTolling ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 0) - row.age}t`, cls: isTolling ? 'text-emerald-300' : 'text-rose-300' })
+                    else if (!row.seen) tags.push({ t: 'COOLED', cls: 'text-white/40' })
                 }
                 const head = document.createElement('div')
                 head.className = row.alive ? 'text-amber-100 font-bold' : 'text-emerald-300 font-bold'
-                head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}${tags.length ? ' · ' + tags.join(' · ') : ''}`
+                head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}`
+                for (const tag of tags) {
+                    const sep = document.createElement('span')
+                    sep.className = 'text-white/30'
+                    sep.textContent = ' ·'
+                    const sp = document.createElement('span')
+                    sp.className = `whitespace-nowrap pl-1 ${tag.cls}`
+                    sp.textContent = tag.t
+                    head.appendChild(sep)
+                    head.appendChild(sp)
+                }
                 div.appendChild(head)
                 const sub = document.createElement('div')
                 sub.className = 'text-white/50'
@@ -193,6 +249,7 @@ export default function HexwardensGame() {
             held.clear()
             setEnd(null)
             closeLedger()
+            lastBanner = null; flashBanner = false   // #6553: a new game never stings on first read
             setMode('play')
             audioController.playSweep(330, 523, 0.16, 'triangle', 0.07)
         }
@@ -227,12 +284,29 @@ export default function HexwardensGame() {
         const eventSounds = (events) => {
             for (const ev of events) {
                 if (ev.type === 'select') audioController.playTone(660, 0.05, 'square', 0.05)
-                else if (ev.type === 'move') audioController.playNoise(0.05, 0.05)
+                else if (ev.type === 'move') {
+                    // #6553 fold-in (#6504 item 3): marsh entry bogs the feet
+                    // (the 2-cost law) — the step lands with a wet lowpassed
+                    // murmur instead of the dry scuff, so the terrain reads by
+                    // ear as well as on the board.
+                    const tk = gs && gs.tiles[key(ev.to[0], ev.to[1])]
+                    if (tk && tk.terr === 'marsh') audioController.playFilteredNoise(0.09, 0.06, 420)
+                    else audioController.playNoise(0.05, 0.05)
+                }
                 else if (ev.type === 'attack') {
                     const cpu = !!ev.cpu
                     audioController.playNoise(0.07, cpu ? 0.09 : 0.12)
                     audioController.playTone(cpu ? 130 : 175, 0.07, 'sawtooth', 0.09)
-                    if (ev.killed) audioController.playSweep(420, 70, 0.28, 'sawtooth', 0.09)
+                    if (ev.killed) {
+                        audioController.playSweep(420, 70, 0.28, 'sawtooth', 0.09)
+                        // #6553 fold-in (#6504 item 3): the rung-7 stamp — a
+                        // dead enemy opens a grudge page, and by construction
+                        // nothing sounded it. The player's kills are the ones
+                        // that stamp this side's book, so the mark rides the
+                        // kill: one dry tick after the sweep's tail, quiet
+                        // enough to sit under it.
+                        if (!ev.cpu) audioController.playTone(660, 0.04, 'sine', 0.022, 0.3)
+                    }
                     else if (ev.counter) audioController.playTone(240, 0.05, 'square', 0.05, 0.07)
                 } else if (ev.type === 'turn') {
                     if (ev.side === 0) audioController.playSweep(330, 494, 0.14, 'triangle', 0.055)

@@ -313,6 +313,73 @@ try {
     } else ok('tap in the pad-bar gap moves the cursor to the hex under it', false, 'no gap hex')
     ok('touch page boots clean', terr.length === 0, terr.join(';'))
 
+    // #6553 item 3 — the WAR LEDGER (rung 15): a real KeyL opens it, the
+    // banners are law strings only, countdown tags carry the TOLL/HOT shape,
+    // and nothing escapes the panel horizontally — tags wrap BETWEEN spans
+    // (whitespace-nowrap), never mid-tag, at the narrowest width. The auto
+    // hook's arg is MAX TURNS, so step three turns past the live turn (the
+    // field has bled by then; the probe found rows by turn 3-4 on every
+    // seed); if the field ended first, restart with a real KeyR (the over
+    // screen eats input for its first 900 ms) and step one turn at a time
+    // to the first live field past turn 2 — a field that dies on every
+    // restart fails the open-check loudly instead of passing vacuously.
+    // Banner text
+    // is hardcoded here on purpose: a drift between the panel's strings and
+    // this list is exactly the regression to catch.
+    await page.evaluate(() => {
+        const t = window.__hexwardensTest.state().turn
+        window.__hexwardensTest.auto(t + 3)
+    })
+    await wait(300)
+    let ledSt = await st(page)
+    if (ledSt.st === 'over') {
+        await wait(1000)   // the over screen ignores input for its first 900 ms
+        await press(page, 'KeyR')
+        await wait(400)
+        // step one turn at a time to the first live field past turn 2; a
+        // fast-wipe seed ends mid-step and gets a fresh restart
+        for (let i = 0; i < 8; i++) {
+            ledSt = await st(page)
+            if (ledSt.st === 'play' && ledSt.turn >= 3) break
+            if (ledSt.st === 'over') {
+                await wait(1000)
+                await press(page, 'KeyR')
+                await wait(400)
+                continue
+            }
+            await page.evaluate(() => { const t = window.__hexwardensTest.state().turn; window.__hexwardensTest.auto(t + 1) })
+            await wait(250)
+        }
+        ledSt = await st(page)
+    }
+    if (ledSt.st !== 'over') {
+        await press(page, 'KeyL')
+        await wait(250)
+        const led = await page.evaluate(() => {
+            const panel = [...document.querySelectorAll('div')].find((d) => typeof d.className === 'string' && d.className.includes('w-48') && (d.textContent || '').includes('WAR LEDGER'))
+            if (!panel) return { open: false }
+            const pr = panel.getBoundingClientRect()
+            const banners = [...panel.querySelectorAll('div')].map((d) => d.textContent || '').filter((t) => /LAST STAND|THE BLEED|THE TOLL/.test(t))
+            const spans = [...panel.querySelectorAll('span')]
+            const tags = spans.map((s) => (s.textContent || '').trim())
+            const stray = spans.filter((s) => { const r = s.getBoundingClientRect(); return r.width > 0 && (r.right > pr.right + 1 || r.width > pr.width + 1) }).length
+            return { open: true, banners, tags, stray, overflow: panel.scrollWidth > panel.clientWidth + 1 }
+        })
+        ok('real KeyL opens the WAR LEDGER', led.open === true)
+        if (led.open) {
+            const LAW = ['LAST STAND — the grief does not cool', 'THE BLEED — the grief does not cool', 'THE TOLL — the grief releases']
+            ok('ledger banners are law strings only', led.banners.every((b) => LAW.some((l) => b.includes(l))), led.banners.join('|') || 'none')
+            const badTags = led.tags.filter((t) => /\d+t$/.test(t) && !/^(TOLL|HOT) \d+t$/.test(t))
+            ok('countdown tags carry the TOLL/HOT shape', badTags.length === 0, badTags.join('|') || `${led.tags.filter((t) => /^(TOLL|HOT) \d+t$/.test(t)).length} countdown tags`)
+            ok('ledger panel does not overflow horizontally', !led.overflow)
+            ok('no tag span escapes the panel width', led.stray === 0, `stray=${led.stray}`)
+        }
+        await press(page, 'KeyL')
+        await wait(150)
+    } else {
+        ok('real KeyL opens the WAR LEDGER', false, 'field ended before the ledger check')
+    }
+
     // over → restart with a real key (the auto hook fast-forwards the field)
     await page.evaluate(() => window.__hexwardensTest.auto(400))
     const tOver = Date.now()
