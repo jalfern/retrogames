@@ -540,16 +540,38 @@ export function makeSki(colorHex) {
         m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
         return m
     }
-    // legs on a hip hinge: a landing flexes them back, an airborne tuck lifts
-    // them — the torso never rides the deck. Original pedestrian pose, flat
-    // primitive language only.
+    // #6168 rider-limb slice — the leg is a real two-bone chain (hip → knee →
+    // ankle), not one rigid hinge: the README's honest gap was that a fast pop
+    // and a big drop shared the SAME knee geometry, only its depth varied.
+    // The rest silhouette is the old straight diagonal EXACTLY — the knee sits
+    // on the hip→ankle line and every angle is 0 — so the idle rider is
+    // byte-for-byte the old rider; the chain only adds the room the two moments
+    // were missing: POP pays through hip push + toe-off point (knee straight —
+    // extension, not fold), ABSORB through the knee fold + heel kick
+    // (compression), TUCK folds the knee into the bike-tuck.
     const lowerBody = new THREE.Group()
     lowerBody.position.set(0, 0.85, -0.1)
+    const legs = []
     const mkLeg = (sx, ex) => {
-        lowerBody.add(mkLimb(sx, 0, 0, ex, -0.4, 0.8, 0.1, suitMat))
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.34), darkMat)
-        foot.position.set(ex, -0.42, 0.78)
-        lowerBody.add(foot)
+        const hip = new THREE.Group()
+        hip.position.set(sx, 0, 0)
+        // rest geometry in hip space: ankle at the old foot-box centre,
+        // knee ON the hip→ankle line (52% down the thigh) — collinear at rest.
+        const d = new THREE.Vector3(ex - sx, -0.42, 0.78)
+        const kneePos = d.clone().multiplyScalar(0.52)
+        hip.add(mkLimb(0, 0, 0, kneePos.x, kneePos.y, kneePos.z, 0.1, suitMat))
+        const knee = new THREE.Group()
+        knee.position.copy(kneePos)
+        const shin = d.clone().sub(kneePos)
+        knee.add(mkLimb(0, 0, 0, shin.x, shin.y, shin.z, 0.085, suitMat))
+        const foot = new THREE.Group()
+        foot.position.copy(shin)
+        const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.34), darkMat)
+        foot.add(footMesh)
+        knee.add(foot)
+        hip.add(knee)
+        lowerBody.add(hip)
+        legs.push({ hip, knee, foot })
     }
     mkLeg(-0.2, -0.3)
     mkLeg(0.2, 0.3)
@@ -578,7 +600,7 @@ export function makeSki(colorHex) {
     flame.visible = false
     tilt.add(flame)
 
-    return { root, tilt, lean, flame, headPivot, arms, lowerBody }
+    return { root, tilt, lean, flame, headPivot, arms, lowerBody, legs }
 }
 
 // ---- spray + wake: one pooled additive Points buffer ---------------------------

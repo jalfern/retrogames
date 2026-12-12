@@ -94,6 +94,44 @@ try {
         ok('BACK FLIP completes on real keys (brake alone, +300 banked)', flipOk.done, flipOk.det)
     }
 
+    // #6168 rider-limb slice — drawn == logical on the limb chain. The pose
+    // hook sets the cosmetic windows by hand; the MESH joints read back. POP
+    // pays through the hip + toe point with a STRAIGHT knee (a grounded hull
+    // has no tuck and no jolt, so that knee is exactly zero — decay-proof);
+    // ABSORB pays through the knee fold + heel kick. The windows decay while
+    // we read, so the pose is re-set every frame and every bound is a range
+    // over the decay, never a single value.
+    {
+        await page.evaluate(() => window.__game.reset(7))
+        await wait(4200) // countdown out, hulls grounded and still
+        const limb = await page.evaluate(async () => {
+            const T = window.__tidalTest
+            const raf = () => new Promise((r) => requestAnimationFrame(r))
+            const read = async (o) => {
+                for (let i = 0; i < 3; i++) { T.pose(o); await raf() } // re-set each frame: decay stays ~1 tick
+                const j = T.joints()
+                return { knee: j.legs[0].knee, foot: j.legs[0].foot, hip: j.hip }
+            }
+            const p = await read({ pop: 1, absorb: 0 })
+            const a = await read({ pop: 0, absorb: 1 })
+            return { p, a }
+        })
+        ok('#6168 pop pays through hip + toe with a STRAIGHT knee',
+            Math.abs(limb.p.knee) < 0.005 && limb.p.foot >= 0.27 && limb.p.hip >= 0.09,
+            JSON.stringify(limb.p))
+        ok('#6168 absorb pays through the knee fold + heel kick',
+            limb.a.knee <= -0.24 && limb.a.foot <= -0.1 && limb.a.hip <= -0.065,
+            JSON.stringify(limb.a))
+        ok('#6168 the two moments differ at the KNEE — different joints, not one depth',
+            limb.p.knee - limb.a.knee >= 0.23 && limb.p.foot - limb.a.foot >= 0.38,
+            `knee ${limb.p.knee.toFixed(3)}→${limb.a.knee.toFixed(3)} foot ${limb.p.foot.toFixed(3)}→${limb.a.foot.toFixed(3)}`)
+        await wait(700) // the windows die on their schedule (#3351)
+        const rest = await page.evaluate(() => window.__tidalTest.joints())
+        ok('#6168 rest pose settles back to zero — the chain is not wallpaper',
+            Math.abs(rest.legs[0].knee) < 0.005 && Math.abs(rest.legs[0].foot) < 0.005 && Math.abs(rest.hip) < 0.005,
+            JSON.stringify(rest))
+    }
+
     // real key: pause freezes sim, resume unfreezes
     await page.keyboard.press('Slash')
     await wait(250)
