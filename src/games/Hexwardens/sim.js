@@ -27,6 +27,7 @@ export const TILES = COLS * ROWS
 export const CURSOR_REPEAT = 7        // ticks between cursor steps while held
 export const CPU_BEAT = 14            // ticks between enemy unit actions
 export const MAX_TURNS = 60           // the board never runs forever; a stall is a loss of nerve, not a draw
+export const HIST_LEN = 4             // rung 12: the trail's sighting history cap (computeVision) — 2^j weights make older entries negligible, so the cap stays small
 
 export const CLASSES = {
     warden:     { name: 'WARDEN',     hp: 19, mov: 3, atk: 6, def: 2, rng: [1, 1], sight: 3 },
@@ -239,7 +240,7 @@ export function makeGame(seed) {
         tiles, units,
         observed: [new Uint8Array(TILES), new Uint8Array(TILES)],
         vis: [new Set(), new Set()],
-        lastSeen: [{}, {}],           // side → { unitId: {c,r,turn} } — memory of the enemy
+        lastSeen: [{}, {}],           // side → { unitId: {c,r,turn,prev?,hist?} } — memory of the enemy (rung 10 heading, rung 12 history)
         blood: [new Map(), new Map()], // side → Map(tileKey → deaths) — memory of where OURS fell
         grudge: [new Map(), new Map()], // side → Map(killerUid → {n, t}) — memory of WHO killed OURS, how deep, how fresh (rung 8)
         sel: null,                    // { id, moved } | null
@@ -292,9 +293,29 @@ export function computeVision(gs, side) {
             // rolls into `prev`, so the hunt can lead a moving target along
             // the observed heading instead of chasing where it WAS.
             const old = gs.lastSeen[side][e.id]
+            // Rung 12: the trail ALSO rolls a per-turn-deduped sighting
+            // HISTORY. `prev` is overwritten by a same-turn second sighting
+            // (Δturn 0 → a dead heading); the history dedupes instead — a
+            // same-turn sighting replaces the newest entry (last seen in a
+            // turn wins, like the entry itself), a new-turn sighting pushes —
+            // so its newest pair is always cross-turn and the hunt can lead a
+            // killer seen twice in one turn. Capped at HIST_LEN; additive —
+            // `prev` rolls exactly as rung 10 left it.
+            let hist
+            if (old && old.hist) {
+                hist = old.hist.slice()
+                const last = hist[hist.length - 1]
+                if (last.turn === gs.turn) { last.c = e.c; last.r = e.r }
+                else {
+                    hist.push({ c: e.c, r: e.r, turn: gs.turn })
+                    if (hist.length > HIST_LEN) hist.shift()
+                }
+            } else {
+                hist = [{ c: e.c, r: e.r, turn: gs.turn }]
+            }
             gs.lastSeen[side][e.id] = old
-                ? { c: e.c, r: e.r, turn: gs.turn, prev: { c: old.c, r: old.r, turn: old.turn } }
-                : { c: e.c, r: e.r, turn: gs.turn }
+                ? { c: e.c, r: e.r, turn: gs.turn, prev: { c: old.c, r: old.r, turn: old.turn }, hist }
+                : { c: e.c, r: e.r, turn: gs.turn, hist }
         }
     }
 }
@@ -650,14 +671,16 @@ export function grudgeWeight(gs, side, uid) {
 }
 
 // THE GRUDGE HUNT (rung 9, leading from rung 10, fresh-and-timed from
-// rung 11): the hottest living grudged
+// rung 11, history-weighted from rung 12): the hottest living grudged
 // killer this side can follow — grudgeWeight > 0 with a trail in lastSeen.
 // Hottest first (weight desc), ties by the nearer trail: under the rung-8
 // weight formula equal weight means equal stack tier AND equal age, so
 // freshness needs no tie-break of its own. The target is the TRAIL tile —
-// the trail LEADS only on a FRESH heading (prev → last one turn apart,
-// non-zero): the hunt aims k observed steps ahead, k = min(max(1, age),
-// the killer's class mov); no prev, a stale or same-turn heading, a
+// the trail LEADS when it can: rung 12 leads from the sighting HISTORY
+// (recency-weighted over adjacent-turn pairs) when the trail has one;
+// otherwise rung 11's FRESH prev heading (prev → last one turn apart,
+// non-zero). Either way the hunt aims k observed steps ahead, k =
+// min(max(1, age), the killer's class mov); no leadable heading, a
 // stationary trail, or an off-map lead tile falls back to the last tile
 // (rung 9's law, intact).
 // computeVision rewrites the trail every turn the killer is seen, so a
@@ -682,10 +705,53 @@ export function grudgeHunt(gs, u) {
         // turns the killer has been unseen — a mov-5 lancer's trail leads up
         // to 5 observed steps, a mov-2 cart's up to 2; age 0–1 holds rung
         // 10's one-step parity. Off-map leads fall back to the last tile
-        // (rung 10's clamp, intact). No new state: age and class are derived,
-        // so stateHash is untouched.
+        // (rung 10's clamp, intact).
+        // Rung 12 — the lead reads the sighting HISTORY when the trail has
+        // one. Its adjacent-turn pairs (same Δturn === 1 gate) feed a
+        // recency-weighted heading: each pair's cube-space displacement,
+        // weighted 2^j newest-heaviest, averaged, canonically cube-rounded,
+        // scaled by the same k. A bend after the final sighting no longer
+        // dominates the lead, and a killer seen twice in one turn still
+        // leads — the history dedupes same-turn sightings, where `prev` dies.
+        // No history (hand-built scenes), no adjacent pair (fog), or a
+        // stationary newest pair falls back to rung 11's prev-path lead —
+        // the shipped law, intact. The history rides stateHash (below).
         let tc = m.c, tr = m.r
-        if (m.prev && m.turn - m.prev.turn === 1) {
+        let led = false
+        const hist = m.hist
+        if (hist && hist.length >= 2) {
+            const pairs = []
+            for (let i = 1; i < hist.length; i++) {
+                if (hist[i].turn - hist[i - 1].turn === 1) {
+                    const a = toCube(hist[i - 1].c, hist[i - 1].r)
+                    const b = toCube(hist[i].c, hist[i].r)
+                    pairs.push([b.x - a.x, b.y - a.y, b.z - a.z])
+                }
+            }
+            const newest = pairs[pairs.length - 1]
+            if (newest && (newest[0] !== 0 || newest[1] !== 0 || newest[2] !== 0)) {
+                let vx = 0, vy = 0, vz = 0, w = 0
+                for (let j = 0; j < pairs.length; j++) {
+                    const wj = 2 ** j, d = pairs[j]
+                    vx += d[0] * wj; vy += d[1] * wj; vz += d[2] * wj; w += wj
+                }
+                // canonical cube rounding: round all three components, then
+                // recompute the largest-error one as minus the sum of the
+                // other two — the lead stays on the hex lattice
+                const x = vx / w, y = vy / w, z = vz / w
+                let rx = Math.round(x), ry = Math.round(y), rz = Math.round(z)
+                const ex = Math.abs(rx - x), ey = Math.abs(ry - y), ez = Math.abs(rz - z)
+                if (ex >= ey && ex >= ez) rx = -ry - rz
+                else if (ey >= ez) ry = -rx - rz
+                else rz = -rx - ry
+                const k = Math.min(Math.max(1, gs.turn - m.turn), CLASSES[f.cls].mov)
+                const last = toCube(m.c, m.r)
+                const p = fromCube(last.x + rx * k, last.z + rz * k)
+                if (p.c >= 0 && p.c < COLS && p.r >= 0 && p.r < ROWS) { tc = p.c; tr = p.r }
+                led = true // the history owns this trail; off-map clamps to the last tile (rung 10's law)
+            }
+        }
+        if (!led && m.prev && m.turn - m.prev.turn === 1) {
             const dc = m.c - m.prev.c, dr = m.r - m.prev.r
             if (dc !== 0 || dr !== 0) {
                 const k = Math.min(Math.max(1, gs.turn - m.turn), CLASSES[f.cls].mov)
@@ -1166,9 +1232,12 @@ export function stateHash(gs) {
     // (lastSeen entries are plain objects — Object.entries; integer-like keys
     // iterate in ascending order, deterministic across runs.) Rung 10: the
     // heading rides too — a rolled `prev` is sim state like the trail itself.
+    // Rung 12: the sighting history rides too — array order is deterministic,
+    // so the same action sequence hashes the same.
     for (const m of gs.lastSeen) for (const [id, e] of Object.entries(m)) {
         put(+id); put(e.c); put(e.r); put(e.turn)
         if (e.prev) { put(e.prev.c); put(e.prev.r); put(e.prev.turn) }
+        if (e.hist) for (const s of e.hist) { put(s.c); put(s.r); put(s.turn) }
     }
     for (let s = 0; s < 2; s++) {
         let sum = 0
