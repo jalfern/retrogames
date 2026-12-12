@@ -662,13 +662,14 @@ const Bob = () => {
 
             const sc = screenRef.current
             if (sc === 'attract') {
-                // deep enough that the live scene stays visible but never
-                // competes with the message (#5804): sprites used to sit on
-                // top of the tagline and eat it
-                ctx.fillStyle = 'rgba(3,3,12,0.85)'
+                // light enough that the live proven-run scene reads at
+                // a glance (ART.md bar 6) while the scrim keeps the title
+                // and the cycling message separable (#5804): text sits on
+                // its own band, never on the scene
+                ctx.fillStyle = 'rgba(3,3,12,0.55)'
                 ctx.fillRect(0, 0, W, H)
-                text('BUBBLE', W / 2, 70, 24, '#7fe8ff', 12)
-                text('BOBBLE', W / 2, 92, 24, '#ff9fd8', 12)
+                text('BUBBLE', W / 2, 70, 28, '#7fe8ff', 12)
+                text('BOBBLE', W / 2, 96, 28, '#ff9fd8', 12)
                 // one message at a time, cycling (ART.md rule 6); the glow
                 // separates the line from whatever drifts behind it
                 const msg = Math.floor(gs.tick / 120) % 3
