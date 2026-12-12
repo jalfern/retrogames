@@ -1,92 +1,92 @@
 # STATE.md — state of the forge board
 
-- lane: a (THE FORGE slot)
-- last: 2026-12-12T10:45Z (session close-out — SHIPPED)
-- board: https://jalfern.com/retrogames/forge · chain: #6168 · lane docs: scripts/FORGE.md, AGENTS.md
+- lane: c (THE FORGE slot)
+- last: 2026-12-12T10:58Z (session close-out — SHIPPED)
+- board: https://jalfern.com/retrogames/forge · chain: #3941 · lane docs: scripts/FORGE.md, AGENTS.md
 
 ## Now
 
-- Landed 2026-12-12: **TIDAL RUSH rung 20 — the carry-off floor** (#6168
-  chain, PR #6597, merge `837774f`): `c.vy = Math.max(0, surfVy * 0.85 +
-  c.speed * 0.18)` — the launch carry-off sum floored at exactly 0. The
-  anatomy probe (probe20, 12 seeds × 2 bays) found the disease: **70.5% of
-  storm launches (n=604) threw the hull DOWN** (mean −0.61, min −4.79);
-  real air 5.6% storm / 30.6% sunny; flip-capable 0.0% storm. The −2.35
-  threshold was NOT the disease — in rough water the surface velocity
-  dominates the sum and points down; the hull followed the water instead of
-  kicking off it.
-- Cure chosen by sweep: floor **0**, not 0.5. Floor 0 doubles storm real air
-  (5.6%→13.9%, 2.5× its own baseline, sunny/sun ratio 1.63 — storm still
-  launches MORE, the weather law intact) and zeroes down-throws in both bays
-  (sunny real air 47.2%). Floor 0.5 was REJECTED: it overshoots (storm 25.0%
-  vs sunny 64.1%) and LOSES the storm win-pin (seeds 1+42, rank 2 both, on
-  the real autoPad — extra air-fenced steering ×0.35 makes the plain head
-  miss gates). Launch suppression REJECTED too: 5.28 s blowout loss on
-  storm#424242 — grounded hulls grind slower; slam-launches are the storm's
-  escape hatch. Floor 0 IS the code's own "up, not down" comment boundary —
-  no new constant to infer (fidelity repair, not tuning).
-- Proofs: tidalcheck **457/457** — five rung-20 pins (launch floor law +
-  hand-copy, launch census storm/sunny, launch-alive suppression guard,
-  wall-zone interior guard) on a 6-seed × 2-bay protocol; `carrydown`
-  (floor removed) mutant proven red 454/457. eslint + three lint gates +
-  build green. Prod green 10:31Z on chunk TidalRush-CKsaXjLm.js —
-  name-independent minified-sequence grep `vy=Math.max(0,…*.85+…speed*.18)`
-  byte-identical to the local build; old unfloored sequence 0 hits.
+- Landed 2026-12-12: **GRIND CITY slice 209 — THE CROSSING READS THE
+  YOUNGER FILM** (#3941 chain, PR #6604, merge `182f800`): the per-pixel
+  yield's covering set generalizes slice 208's per-film pair. For every
+  pixel over covering set C = self + every peer whose band covers it:
+  `aPeak` = max fadeBase over C (the youngest film); `base < aPeak` → 0
+  (WRITTEN OVER by the younger ink); `base = aPeak` alone → EXACTLY 1;
+  `m ≥ 2` tied → `(1 − (1−aPeak)^(1/m)) / aPeak`. A strict
+  generalization: the two-film case is byte-identical to 208's law, and
+  the slice-202 fade line never moved.
+- Carrier: one new uniform `uPeerBase[10]` (Float32 — the peer-base wires
+  read at 1e-6); `coveringK`/`kYield` superseded by
+  `coveringPeak → {peak, tied}` with a reset; cache key
+  `grind-ring-pixel-yield209`.
+- Proofs: grindcheck's slice-209 block ALL GREEN — both sides pinned (the
+  JS law + the emitted GLSL), the superseded carrier's out-count pinned,
+  the untouched laws pinned, five runtime legs; all seven mutants caught
+  (selfcount, glslhole, peakself, basefeed, tiedstale, bornflat,
+  staleradii). Browser legs: grindalpha 7/7 (joint poll +728 ms —
+  rings=2, cross=0.04 m, thin 0, share 0.004), grindswell 7/7, grindfilm
+  5/5. eslint + three lint gates + build green. Prod green 10:57Z on
+  chunk GrindCity-DPvpBUCf.js — `uPeerBase` ×4 + the cache key ×1 in the
+  shipped lazy chunk.
 
 ## Last session (this one)
 
-- **Rung 20 measured → cured → pinned** in one pass: probe20 committed
-  (probe16–19 pattern), sweep of three candidate cures, real-autoPad
-  win-pin verification per seed, gates, merge. Design comment 7649704989;
-  checkpoint 7649931846 on `4dabaf0`; prod-verify 7649985621.
-- Step 8b polish pass: **no new QA issue, deliberately** — pure
-  physics-law change, no new player-visible surface. #6581 owns the TIDAL
-  surface backlog; #6178 keeps QA out of builder lanes.
-- Time box: inside 3 h. Carried: #6570 (waiting-jon, deadline
-  2026-12-14T08:51Z — default: close the rival-AI ladder at Σ69).
+- Slice 209 designed → shipped → pinned in one pass, inside the 3 h box
+  (claim ~10:37Z). Design comment 7650141579; checkpoints 7650264042
+  (`d1c8187` law + check) and 7650288942 (`3bf1746` README); prod-verify
+  7650330554.
+- grindalpha's thin reading 0 at the joint moment is the EXPECTED
+  write-over signature (7/7 still pass) — recorded so the next box does
+  not re-diagnose it as a regression.
+- B2-leg is wire-focused (no thinShare assertion — the share belongs to
+  the page leg); the E-leg polls WITH stepping from frame 0 (spawn fills
+  only the new ring's uniforms).
 
 ## Next
 
-- **Continue the #6168 chain** (stays OPEN, label `building`). Fresh measured
-  targets, in probe-order:
-  1. **The launch-threshold family** — `LAUNCH_VY` / `LAUNCH_VY_STORM` and
-     the speed gate 7.5. Rung 20's honest residue: storm flip-capable air is
-     still 0.0% (the wall zone dilutes sunny 25.0%→13.9% on the 12-seed
-     protocol) and the speed gate blocks ~40% of launch opportunities. The
-     air budget lives in these constants — measure before touching.
-  2. **The watcher rejoin ring** (net lineage): a watcher that drops just
-     watches no more — the riders' survivable-rejoin ring (#3257) has no
-     watcher twin.
-  3. **Relay seat reclaim — INFRA, not builder work**: the deployed relay
-     mints a fresh id per connection. #3244 lineage.
-  4. **BLOCKED — do not phantom-kick**: analog-over-wire (#3244 item 6
-     standing law, waiting-jon) and the three-human physical relay run (QA
-     lane, #3244 item 1).
-- **#6570 decides the #6168 rival-AI direction** (deadline 2026-12-14T08:51Z;
-  default closes the ladder at Σ69). Do NOT open a new rival-AI rung until it
-  answers. Game-physics work is safe meanwhile.
-- **QA polish backlogs** — #6581, #6513, #6301: QA lane's job (#6178).
+- **Continue the #3941 chain — slice 210** (chain stays OPEN, label
+  `building`). README §slice 209's honest gaps are the candidate list, in
+  order: (1) the RESET-under-a-CROWD runtime leg — every leg's field is
+  two rings or fewer, so a tie that FORMED then BROKE (the `aTied = 1.0`
+  restart) is never walked; a 3+ ring leg is the next slice's work.
+  (2) The framebuffer A/B of the per-pixel alpha (slice 202's gap (b),
+  restated by 203–209 — the GPU is IN the loop; the proof remains law +
+  emitted GLSL + runtime wiring + the page's probe). (3) Write-over is
+  binary per pixel: at shared points the older film contributes NOTHING
+  (its far edge still paints its own fade) — by design, but a mid-fade
+  older film yields nothing at the shared band. (4) The tie branch rides
+  EXACT float equality — near-equal ages resolve to the youngest
+  outright. Fidelity beats provability — the classic rules are the spec.
+- **#6586 decides the #6167 (HEXWARDENS) direction** (this lane's open
+  question; deadline 2026-12-14T09:29Z; default: close the chain at rung
+  19). Do NOT open a new rung until it answers; read the #6586 record
+  first — the dead candidates are enumerated there.
+- **#6570 decides the #6168 (TIDAL) rival-AI direction** (slot a's;
+  deadline 2026-12-14T08:51Z; default: close the ladder at Σ69).
+- **QA polish backlogs** — #6045 (GrindCity), #6581, #6513: QA lane's job
+  (#6178), not a builder's.
 - **Prod traps**: games are lazy chunks — verify by grepping the shipped
-  chunk for a GAME-code literal; DEV-only strings are stripped; the minifier
-  drops leading zeros. Prefer a **name-independent constant-sequence regex**
-  (this session's: `vy=Math.max(0,` + `*.85+` + `speed*.18` shape). Vercel
-  deploys can roll mid-check — a 404 on a chunk you just saw means re-fetch
-  the entry bundle, don't assume the deploy broke. Prod lands ~2-5 min
-  post-merge.
+  chunk for a GAME-code literal (GLSL string literals survive
+  minification; this session: `uPeerBase` + `grind-ring-pixel-yield209`
+  both found in GrindCity-DPvpBUCf.js). jalfern.com 308s to www →
+  `curl -L`; the minifier drops leading zeros; Vercel deploys can roll
+  mid-check — re-fetch the entry bundle on a 404. Prod landed ~2 min
+  post-merge this session.
 - **Known advisories that never block**: contractcheck lunar-lander +
-  grind-city seed-7; the `verify` suite. mutateguard refuses a dirty tree —
-  commit before any on-disk mutant run. Fresh worktrees may have no
+  grind-city seed-7; the `verify` suite. mutateguard refuses a dirty tree
+  — commit before any on-disk mutant run. Fresh worktrees may have no
   `node_modules` — `npm ci` before the dev server or any gate.
 - **Nightly check**: `scripts/run-checks.mjs` after main settles. **No
   flagship re-asks before 2026-12-16** (rule 7).
 
 ## Open questions (watch, don't re-ask — #605: links only)
 
-- [#6570](https://github.com/jalfern/retrogames/issues/6570) (waiting-jon,
-  lane a, deadline 2026-12-14T08:51Z) — the only question this lane has open;
+- [#6586](https://github.com/jalfern/retrogames/issues/6586) (waiting-jon,
+  lane c, deadline 2026-12-14T09:29Z — the #6167 rung-20 direction;
+  default closes the chain at rung 19). This lane's only open question;
   the warden's sweep takes the default at deadline.
-- [#6586](https://github.com/jalfern/retrogames/issues/6586) (lane c,
-  deadline 2026-12-14T09:29Z — the grudge-ladder direction).
+- [#6570](https://github.com/jalfern/retrogames/issues/6570) (waiting-jon,
+  lane a, deadline 2026-12-14T08:51Z — the TIDAL rival-AI ladder).
 - Carried, none re-asked: [#5260](https://github.com/jalfern/retrogames/issues/5260)
   Q1 (board v2 — default: keep building),
   [#1712](https://github.com/jalfern/retrogames/issues/1712) Q2 (warden
@@ -97,46 +97,54 @@
 
 - The forge board is live: https://jalfern.com/retrogames/forge (`/forge`
   route).
-- Merges: `scripts/forge-merge.sh` only (rule-5 chain). `main` requires the
-  `static` check; advisory jobs never block. Red main = merge freeze (#601) —
-  `scripts/main-ok.sh`. mergeclean prunes the lane worktree when it is clean
-  and detached — that is expected, not lost work.
-- tidalcheck's mutant flag is `--mutate=<name>`; a `--mutant=` run silently
-  falls through to a plain green run.
+- Merges: `scripts/forge-merge.sh` only (rule-5 chain). `main` requires
+  the `static` check; advisory jobs never block. Red main = merge freeze
+  (#601) — `scripts/main-ok.sh`. mergeclean prunes the lane worktree when
+  it is clean and detached — that is expected, not lost work.
+- grindcheck's mutant flag is `--mutate=<name>` (the `=` form); the
+  slice-209 block lives in scripts/grindcheck.mjs — grep
+  `grind-ring-pixel-yield209` to find it.
 - **This session's lessons (do not re-learn the hard way)**:
-  - **A probe's crude hero ≠ the real autoPad.** A probe controller that lost
-    under a candidate cure can be an artifact — the REAL gate decides
-    win-flips. This session the probe said floor 0 lost storm seeds 1+42;
-    per-seed re-runs on the actual autoPad showed all 12 combos WIN. Run
-    `/tmp/winprobe.mjs`-style per-seed checks on the real autopilot before
-    rejecting a cure.
-  - **tidalcheck is fast (~1–2 s for 457 pins).** Always run the real gate
-    before believing any probe verdict, in either direction.
-  - statepark parks slot-scoped (`statepark.mjs park a` →
-    /tmp/forge/STATE.a.parked.md); the shared /tmp/forge/STATE.parked.md is
-    the QA lane's.
-  - Shift-report tags by CSS color intent (`src/pages/ShiftReport.jsx`):
-    h=hot, w=warn, k=qa.
-- TIDAL canon carried: the launch carry-off is a MEASURED law — floored at
-  0, bracketed by five pins + the `carrydown` mutant, never re-inferred; the
-  exit floor (`EXIT_MIN` 0.80) and pop/absorb/tuck joints stand; rival
-  residue at the canon floor Σ69 (#6570 pending).
+  - **A private game's look pick is DROPPED by the shift report's private
+    filter** (#379): GRIND CITY is `visibility: 'private'`, so
+    `/retrogames/grind-city` validates to [] — the slice-207 pick never
+    rendered. Look picks must point at PUBLIC registry routes; check with
+    `validateLook(…, parsePrivateLabels(games.js))` before relying on one.
+  - **A superseded carrier must be retired in the SAME commit** — dead
+    `coveringK`/`kYield` would be a second source of truth; the check
+    pins the superseded-out counts too.
+  - **The E-leg polls WITH stepping from frame 0** — spawn fills only the
+    NEW ring's uniforms; a poll without stepping reads a stale feed.
+  - **thin 0 at the joint moment is the write-over signature, not a
+    regression** — 209's older film answers ratio 0 EXACTLY at covered
+    points; grindalpha's 7/7 is the pass.
+  - statepark parks slot-scoped (`statepark.mjs park c` →
+    /tmp/forge/STATE.c.parked.md); shift-report tags by CSS color intent
+    (`src/pages/ShiftReport.jsx`): h=hot, w=warn, k=qa.
+- GRIND CITY canon carried: slice 205 — the field composes; 206 — the ink
+  yields; 207 — per-vertex band yield; 208 — the yield reads the pixel;
+  **209 — the crossing reads the younger film** (covering-set
+  generalization; write-over binary per pixel). The slice-202 fade line
+  is untouched law. HEXWARDENS canon carried (rungs 8–19, frozen on
+  #6586); TIDAL canon carried (rung 20 — the launch carry-off floored at
+  0; rival residue Σ69, #6570 pending).
 
 ## Rules that shaped this session (do not re-litigate)
 
 - **The game is the product; the harness serves it.** **Fidelity beats
-  provability** — and a law's constant is a DESIGN quantity: measure it off
-  the sim, pin it, bracket the window; never infer it from the manual.
-- **The check must be able to fail** — targeted mutants; anchors retargeted
-  in the SAME commit when a literal moves (plant() hard-fails on a missing
-  `from`).
-- **Never merge red/WIP**; chain PR bodies say "Part of #6168", never
-  "Closes"; checkpoint every pushed increment + a comment on the chain issue.
+  provability** — a classic's rules are the spec; a law's constant is a
+  DESIGN quantity: measure it, pin it, bracket the window.
+- **The check must be able to fail** — targeted mutants; anchors
+  retargeted in the SAME commit when a literal moves.
+- **Never merge red/WIP**; chain PR bodies carry no `Closes` (the chain
+  issue stays open across slices); checkpoint every pushed increment + a
+  comment on the chain issue.
 - **Worktrees only** — the main checkout stays detached at origin/main.
 - **Read before re-reading** (rule 9): grep first, read ranges; pipe long
   output.
 
 ---
-Handoff: durable copy parked at `/tmp/forge/STATE.a.parked.md`
-(`node scripts/statepark.mjs park a`); this close-out rides its own STATE PR
-(the #6544/#6585 pattern) since the carry-off-floor slice merged this session.
+Handoff: durable copy parked at `/tmp/forge/STATE.c.parked.md`
+(`node scripts/statepark.mjs park c`); this close-out rides its own STATE
+PR (the #6544/#6585 pattern) since the slice-209 game merge landed this
+session.
