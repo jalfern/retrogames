@@ -4730,6 +4730,12 @@ const GrindCityGame = () => {
                     }
                     return { rings: ripples.rings().length, crest: Math.round(ripples.crest() * 1000) / 1000, swell: Math.round(swell * 1000) / 1000 }
                 },
+                // #3941 slice 205 — FILM probe: the live ring count and the
+                // tallest crossing lift (m, 3 dp) — how far the tallest live
+                // film's face rises above its OWN crest profile (0 while no two
+                // rings cross), so a browser leg can prove the film reads the
+                // COMPOSITED water, not just its own wave.
+                filmProbe: () => ({ rings: ripples.rings().length, cross: Math.round(ripples.cross() * 1000) / 1000 }),
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and

@@ -145,7 +145,8 @@ if (MUTI > -1 && !MUT) {
         'echofake', 'echozero', 'echopersist', 'echoendless', 'echodeaf',
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
         'stickunlit', 'stickglow',
-        'flatfilm', 'originwrong', 'nonormal', 'sharedgeo']
+        'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
+        'ownonly', 'crosswrong', 'spawnflat']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22515,6 +22516,190 @@ const WORDS62 = {
     if (!(restMin204 < -0.001)) filmOK204 = false     // spawn() already curves — no first-frame pop
     ok('#3941 slice 204 the runtime proof — two riders at different ages own different geometries, every vertex sits exactly on the law\'s world height (baseY + crest at its own radius) with the outer edge on the crest line and the inner rows dipping by the raised cosine\'s own fall (spread > 5 mm mid-life), the normals tilt with the slope, and a fresh spawn is already curved (the rest state is pure)',
         filmOK204)
+}
+
+// ── #3941 slice 205 — THE FILM READS THE FIELD: overlapping rings compose ──
+// Slice 204 left the gap honest: "Composing the field across rings is a later
+// slice's work." The film now reads the LAW's own field: every vertex of every
+// live ring adds rippleSwellY at its OWN world position (wx/wz under the
+// ring's scale) on top of slice 204's own-crest profile, so the vertex's
+// world Y is baseY + rippleSwellY(field, wx, wz) — the same composited field
+// rippleSwell hands the basins in the same line. Where two rings cross, the
+// film reads ONE surface, not two faces. The own-crest term cancels inside
+// the sum (the own-ring distance under the scale IS unitR · r), so cross()
+// measures the OTHER rings' contributions only. step() is two-pass (advance
+// all, then curve against the FINAL field this tick — the film is never a
+// frame behind), spawn takes the field too (born over any living crossing,
+// already composed), and the guard field.length > 1 makes a lone ring
+// byte-identical to slice 204's law (degenerate subsumption — slice 204's own
+// runtime probe still passes untouched). Zero sim bytes, zero puddles bytes.
+// Mutants: ownonly drops the field term (the film reads only its own wave),
+// crosswrong reads the field at unit scale (forgets the * r — the wrong world
+// position), spawnflat births a ring over a flat field (first-frame pop) —
+// each must turn a pin red. The pins evaluate the MUTANT source, so a mutant
+// cannot validate its own text; the runtime probe runs the REAL module
+// (mutants are string plants in this script, never disk edits).
+{
+    const artRaw205 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const idxRaw205 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const pudRaw205 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const simRaw205 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const setY204 = 'pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)'
+    const guard205 = 'if (field && field.length > 1) {'
+    const wx205 = 'const wx = it.x + pos.getX(i) * r'
+    const wz205 = 'const wz = it.z + pos.getZ(i) * r'
+    const crossY205 = 'pos.setY(i, pos.getY(i) + rippleSwellY(field, wx, wz) - rippleCrest(it.unitR[i] * r, age))'
+    const spawnField205 = 'it.field = liveField()'
+    const artMut205 = MUT === 'ownonly'
+        ? artRaw205.replace(guard205, 'if (field && field.length > 99) {')
+        : MUT === 'crosswrong'
+            ? artRaw205.replace(wx205, 'const wx = it.x + pos.getX(i)')
+            : MUT === 'spawnflat'
+                ? artRaw205.replace(spawnField205 + '   // slice 205', 'it.field = []   // slice 205')
+                : artRaw205
+    const n205 = (s, sub) => s.split(sub).length - 1
+
+    // the film reads the field — on the MUTANT source: the cross term exists
+    // (guard, the world position under the scale, the additive write that
+    // cancels the own-crest profile), the live field has ONE source (both
+    // rings() and the step's curving pass read liveField), the step is
+    // two-pass (the curving pass reads r = the scale — slice 202's own law,
+    // the scale IS the crest radius — and re-rides every live ring against
+    // the final field), spawn takes the field (born composed), cross() signs
+    // the tallest crossing lift, and the DEV filmProbe hands it to a browser.
+    ok('#3941 slice 205 the film reads the field — every vertex adds rippleSwellY at its OWN world position under the ring\'s scale (guard field.length > 1: a lone ring skips the term — ownonly never composes), the own-crest term cancels inside the sum, the live field has ONE source (liveField — rings() and the two-pass step\'s curving pass both read it, r = the scale so slice 202\'s law stands and the film is never a frame behind), spawn takes the field (born over any living crossing, already composed — spawnflat births a flat ring), and cross()/filmProbe sign the tallest crossing lift for the browser leg',
+        n205(artMut205, guard205) === 1
+        && n205(artMut205, wx205) === 1
+        && n205(artMut205, wz205) === 1
+        && n205(artMut205, crossY205) === 1
+        && n205(artMut205, 'const field = it.field') === 1
+        && n205(artMut205, 'function liveField() {') === 1
+        && n205(artMut205, 'rings() { return liveField() },') === 1
+        && n205(artMut205, 'const field = liveField()') === 1
+        && n205(artMut205, 'const r = it.mesh.scale.x') === 1
+        && n205(artMut205, 'it.field = field') === 1
+        && n205(artMut205, spawnField205) === 1
+        && n205(artMut205, 'cross() {') === 1
+        && n205(artMut205, 'const rNow = it.mesh.scale.x') === 1
+        && n205(idxRaw205, 'filmProbe: () => ({ rings: ripples.rings().length, cross: Math.round(ripples.cross() * 1000) / 1000 }),') === 1)
+
+    // the untouched laws — slice 204's profile line and slice 202's motion
+    // literals are frozen by this slice too (the cross term is ADDITIVE), and
+    // neither the law module nor the sim heard a byte (the film reads the
+    // field inside its own footprint and nothing else).
+    ok('#3941 slice 205 the untouched laws — slice 204\'s profile line (crest(unitR · r, age) − crest(r, age)) and slice 202\'s motion literals (the origin rides the crest, the scale IS rippleRadius, the fade) stand byte-identical, and this slice spent ZERO bytes on puddles.js (no curveRing / unitR / liveField vocabulary reaches the law) and zero on sim.js (RUN_V stays 12 — presentation by construction)',
+        n205(artMut205, setY204) === 1
+        && n205(artMut205, 'const outer = rippleCrest(r, age)') === 1
+        && n205(artMut205, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n205(artMut205, 'it.mesh.scale.set(r, 1, r)') === 1
+        && n205(artMut205, 'const r = rippleRadius(it.age)') === 1
+        && n205(artMut205, 'ringGeo.computeVertexNormals()') === 1
+        && !/unitR|curveRing|liveField|filmProbe/.test(pudRaw205)
+        && !/ripple|RIPPLE/.test(simRaw205))
+
+    // the runtime proof, first half — the degenerate subsumption: a LONE ring
+    // skips the cross term entirely (the guard), so its film is slice 204's
+    // law EXACTLY — every vertex at baseY + crest at its own radius, cross()
+    // answers zero (float32 storage dust only).
+    const AA205 = await import('../src/games/GrindCity/art.js')
+    const PL205 = await import('../src/games/GrindCity/puddles.js')
+    const ripL205 = AA205.buildRipples({ add() {} })
+    ripL205.spawn(0, 0, 0)
+    ripL205.step(0.2)
+    let loneOK205 = ripL205.rings().length === 1 && ripL205.cross() < 1e-6
+    const lone205 = ripL205.rings()[0]
+    {
+        const rL205 = PL205.rippleRadius(lone205.age)
+        const posL205 = lone205.mesh.geometry.attributes.position
+        for (let i = 0; i < posL205.count; i++) {
+            const wantL205 = lone205.baseY + PL205.rippleCrest(lone205.unitR[i] * rL205, lone205.age)
+            if (Math.abs(lone205.mesh.position.y + posL205.getY(i) - wantL205) > 1e-6) loneOK205 = false
+        }
+    }
+    ok('#3941 slice 205 the lone ring IS slice 204\'s law — the guard skips the cross term at field ≤ 1 (degenerate subsumption): every vertex sits at baseY + crest at its own radius and cross() answers zero',
+        loneOK205)
+
+    // the runtime proof, second half — the crossing. A at the origin (aged
+    // 0.35 — crest r 0.95, band [0.70, 1.20]) and B at (0.5, 0, 0) (aged
+    // 0.15 — crest r 0.521, band [0.271, 0.771]): the bands cross. Every
+    // vertex of every live ring then sits at baseY + rippleSwellY of the
+    // FINAL field this tick (the same function the basins read — the film is
+    // never a frame behind), the tallest crossing lift is positive, cross()
+    // equals the INDEPENDENT sum of the other rings' crests, and the normals
+    // tilt with the composited slope. Then the birth: C joins at (0.25, 0, 0)
+    // while A and B live — its FACE is already composed (localY carries the
+    // crossing's lift; no first-frame pop — the spawn-instant origin sits at
+    // baseY by slice 202's design, and the world tick's step lifts it in the
+    // same frame: spawn runs before step). And one step re-curves EVERY live
+    // ring against the final field — the catch-up completes the world law.
+    const rip205 = AA205.buildRipples({ add() {} })
+    rip205.spawn(0, 0, 0)
+    rip205.step(0.2)
+    rip205.spawn(0.5, 0, 0)
+    rip205.step(0.15)
+    const field205 = rip205.rings()
+    let crossOK205 = field205.length === 2 && rip205.cross() > 0.005
+    let maxOther205 = 0
+    let minNY205 = 1
+    for (const it of field205) {
+        const r205 = it.mesh.scale.x
+        const pos205 = it.mesh.geometry.attributes.position
+        const nrm205 = it.mesh.geometry.attributes.normal
+        const outer205 = PL205.rippleCrest(r205, it.age)
+        for (let i = 0; i < pos205.count; i++) {
+            const wx205 = it.x + pos205.getX(i) * r205
+            const wz205 = it.z + pos205.getZ(i) * r205
+            const want205 = it.baseY + PL205.rippleSwellY(field205, wx205, wz205)
+            if (Math.abs(it.mesh.position.y + pos205.getY(i) - want205) > 1e-6) crossOK205 = false
+            let other205 = 0
+            for (const j of field205) {
+                if (j === it) continue
+                other205 += PL205.rippleCrest(Math.hypot(wx205 - j.x, wz205 - j.z), j.age)
+            }
+            if (other205 > maxOther205) maxOther205 = other205
+            const own205 = PL205.rippleCrest(it.unitR[i] * r205, it.age) - outer205
+            if (Math.abs(pos205.getY(i) - own205 - other205) > 1e-6) crossOK205 = false
+        }
+        for (let i = 0; i < nrm205.count; i++) minNY205 = Math.min(minNY205, nrm205.getY(i))
+    }
+    if (!(minNY205 < 0.999)) crossOK205 = false        // the normals follow the composited slope
+    if (Math.abs(rip205.cross() - maxOther205) > 1e-6) crossOK205 = false   // cross() signs the other rings' lift
+    rip205.spawn(0.25, 0, 0)
+    const born205 = rip205.rings()
+    let bornOK205 = born205.length === 3
+    const c205 = born205.find(it => it.age === 0)
+    if (!c205) bornOK205 = false
+    else {
+        // the born FACE is already composed: localY = rippleSwellY − crest(r)
+        // (the spawn-instant origin sits at baseY; the step lifts it onto the
+        // crest line in the same frame, and then the world lands on the law —
+        // the catch-up below proves exactly that). A flat birth (spawnflat)
+        // would leave localY = the own profile only — red here.
+        const rC205 = c205.mesh.scale.x
+        const posC205 = c205.mesh.geometry.attributes.position
+        const outerC205 = PL205.rippleCrest(rC205, c205.age)
+        for (let i = 0; i < posC205.count; i++) {
+            const wxC205 = c205.x + posC205.getX(i) * rC205
+            const wzC205 = c205.z + posC205.getZ(i) * rC205
+            const wantC205 = PL205.rippleSwellY(born205, wxC205, wzC205) - outerC205
+            if (Math.abs(posC205.getY(i) - wantC205) > 1e-6) bornOK205 = false
+        }
+    }
+    rip205.step(0.016)
+    const field3205 = rip205.rings()
+    let catchOK205 = field3205.length === 3
+    for (const it of field3205) {
+        const r205 = it.mesh.scale.x
+        const pos205 = it.mesh.geometry.attributes.position
+        for (let i = 0; i < pos205.count; i++) {
+            const wx205 = it.x + pos205.getX(i) * r205
+            const wz205 = it.z + pos205.getZ(i) * r205
+            const want205 = it.baseY + PL205.rippleSwellY(field3205, wx205, wz205)
+            if (Math.abs(it.mesh.position.y + pos205.getY(i) - want205) > 1e-6) catchOK205 = false
+        }
+    }
+    ok('#3941 slice 205 the runtime proof — two crossing rings compose into ONE surface: every vertex of every live ring sits at baseY + rippleSwellY of the final field this tick (the same function the basins read), the tallest crossing lift is positive (> 5 mm) and cross() equals the independent sum of the other rings\' crests, the normals tilt with the composited slope, a ring born over a living crossing has its FACE already composed (localY carries the crossing\'s lift — no first-frame pop), and one step re-curves every live ring against the final field so the world height completes in the frame the ring is born (the catch-up — spawn runs before step in the world tick)',
+        crossOK205 && bornOK205 && catchOK205)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
