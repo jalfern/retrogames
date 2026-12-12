@@ -604,13 +604,19 @@ export function paint(ctx, gs, fx, now) {
     ctx.restore()
 }
 
+// view-space center of a hex plate, lifted by its elevation. The ONE place
+// the painter and the pointer path agree on where a hex sits (#6167 audit:
+// hitTest and the DEV hexXY hook both read this, so a tap cannot drift).
+export function hexCenter(gs, c, r) {
+    return { x: OX + hexX(c, r), y: OY + hexY(r) - gs.tiles[key(c, r)].elev * LIFT }
+}
+
 // pointer → hex (lifted centers, so a tap lands on the plate you SEE)
 export function hitTest(gs, x, y) {
     let best = null, bd = Infinity
     for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-            const cx = OX + hexX(c, r)
-            const cy = OY + hexY(r) - gs.tiles[key(c, r)].elev * LIFT
+            const { x: cx, y: cy } = hexCenter(gs, c, r)
             const d = (x - cx) ** 2 + (y - cy) ** 2
             if (d < bd) { bd = d; best = { c, r } }
         }

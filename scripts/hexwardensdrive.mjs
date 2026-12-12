@@ -1,0 +1,306 @@
+// drive hexwardens end to end in headless Chrome with REAL key/tap events:
+// boot, attract→play (real key), cursor walk (real arrows), the one-button
+// confirm chain select→move→hold (real Space), cancel + end turn (real X),
+// the pointer tap path (real clicks + a touch page), HUD ≡ state, pixels ≡
+// state, over → restart (real key). Advisory lane tool (#6167: the input
+// layer — step/confirmAt/tapAt — had no driver and no committed one ever).
+//
+// Usage: npm run hexwardensdrive   (needs `npm run dev` on DEV_PORT)
+import { openGame, launch } from './lib/harness.mjs'
+import { makeGame, reachable, hexDist, CLASSES, COLS } from '../src/games/Hexwardens/sim.js'
+
+const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
+const browser = await launch()
+const out = []
+const ok = (n, c, x = '') => { out.push(`${c ? 'PASS' : 'FAIL'} ${n} ${x}`) }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const st = (page) => page.evaluate(() => window.__hexwardensTest.state())
+const units = (page) => page.evaluate(() => window.__hexwardensTest.units())
+const cursor = (page) => page.evaluate(() => window.__hexwardensTest.cursor())
+const sel = (page) => page.evaluate(() => window.__hexwardensTest.sel())
+const tapHex = (page, hex) => page.evaluate((h) => window.__hexwardensTest.hexXY(h.c, h.r), hex)
+
+// one real key press: hold long enough for the 60 Hz step to see the edge
+// (a bare press can land between two rAF ticks and vanish)
+const press = async (page, key, ms = 70) => {
+    await page.keyboard.down(key)
+    await wait(ms)
+    await page.keyboard.up(key)
+    await wait(40)
+}
+const pressA = (page) => press(page, 'Space')
+const pressB = (page) => press(page, 'KeyX')
+
+// walk the cursor to a hex with real arrow presses (row/col law: ←→ walk c, ↑↓ walk r)
+const walk = async (page, from, to) => {
+    for (let i = 0; i < Math.abs(to.c - from.c); i++) await press(page, to.c > from.c ? 'ArrowRight' : 'ArrowLeft')
+    for (let i = 0; i < Math.abs(to.r - from.r); i++) await press(page, to.r > from.r ? 'ArrowDown' : 'ArrowUp')
+}
+
+// view-space hex → client coords through the canvas rect (the pointer path's
+// own mapping: x = (client - rect.left) * VIEW_W / rect.width)
+const clientOf = async (page, hex) => {
+    const view = await tapHex(page, hex)
+    const rect = await page.evaluate(() => {
+        const r = document.querySelector('canvas').getBoundingClientRect()
+        return { left: r.left, top: r.top, width: r.width, height: r.height }
+    })
+    return { x: rect.left + (view.x * rect.width) / 480, y: rect.top + (view.y * rect.height) / 344 }
+}
+
+// a gs-shaped reader over the LIVE page state: terrain is static per seed, so
+// the ref board's tiles plus the page's live units is exact for reachable()
+const reachOf = (ref, pageUnits, u) => reachable({ tiles: ref.tiles, units: pageUnits }, u)
+const decode = (keys) => [...keys].map((k) => ({ c: k % COLS, r: (k / COLS) | 0 }))
+
+// end the turn with real X presses: the FIRST B deselects if a unit is
+// selected, the second ends the turn — the pad law, pressed as a player would
+const endTurn = async (page) => {
+    for (let i = 0; i < 2; i++) {
+        await pressB(page)
+        if ((await st(page)).phase === 'cpu') return true
+    }
+    return (await st(page)).phase === 'cpu'
+}
+
+try {
+    const page = await openGame(browser, { url: `${BASE}/hexwardens?lite=1`, hook: '__hexwardensTest' })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.waitForFunction('window.__hexwardensTest && window.__hexwardensTest.ready', { timeout: 20000 })
+    await wait(400)
+    ok('boots clean', errors.length === 0, errors.join(';'))
+
+    const a0 = await st(page)
+    ok('opens on attract', a0.st === 'attract', `st=${a0.st}`)
+
+    // real key out of attract
+    await press(page, 'ArrowRight')
+    await wait(300)
+    const s1 = await st(page)
+    ok('real key takes the field', s1.st === 'play' && s1.turn === 1 && s1.phase === 'player', `st=${s1.st} turn=${s1.turn}`)
+    ok('mission deployed', !!s1.mission && s1.squad === 4, `mission=${s1.mission} squad=${s1.squad}`)
+
+    // HUD ≡ state (drawn text reads the sim)
+    const hud = await page.evaluate(() => {
+        const txt = [...document.querySelectorAll('div,span')].map((e) => e.textContent || '')
+        return {
+            turn: txt.find((t) => /^TURN \d+$/.test(t.trim())) || '',
+            phase: txt.find((t) => t.trim() === 'YOUR TURN' || t.trim() === 'ENEMY TURN') || '',
+            score: txt.find((t) => /^SCORE \d+$/.test(t.trim())) || '',
+        }
+    })
+    ok('HUD turn ≡ state', hud.turn.trim() === `TURN ${s1.turn}`, `hud="${hud.turn}" state=${s1.turn}`)
+    ok('HUD phase ≡ state', hud.phase.trim() === 'YOUR TURN', `hud="${hud.phase}"`)
+    ok('HUD score ≡ state', hud.score.trim() === `SCORE ${s1.score}`, `hud="${hud.score}" state=${s1.score}`)
+
+    const ref = makeGame(s1.seed)
+    let pu = await units(page)
+
+    // real-arrow cursor walk lands on the unit (cursor ≡ logical after input)
+    const u0 = pu.find((u) => u.side === 0 && u.alive)
+    await walk(page, await cursor(page), { c: u0.c, r: u0.r })
+    const cur0 = await cursor(page)
+    ok('real arrows walk the cursor onto a unit', cur0.c === u0.c && cur0.r === u0.r, `cur=${cur0.c},${cur0.r} unit=${u0.c},${u0.r}`)
+
+    // the one-button chain: select → move → hold
+    await pressA(page)
+    let sl = await sel(page)
+    ok('A selects the unit under the cursor', sl && sl.id === u0.id && !sl.moved, `sel=${JSON.stringify(sl)}`)
+
+    const land = decode(reachOf(ref, pu, u0).keys())
+    const foe = pu.find((u) => u.side === 1 && u.alive)
+    const target = land
+        .filter((h) => !(h.c === u0.c && h.r === u0.r) && !pu.some((x) => x.alive && x.c === h.c && x.r === h.r))
+        .sort((a, b) => hexDist(a.c, a.r, foe.c, foe.r) - hexDist(b.c, b.r, foe.c, foe.r))[0]
+    ok('a reachable hex exists to walk to', !!target, target ? `${target.c},${target.r}` : 'none')
+    await walk(page, cur0, target)
+    await pressA(page)
+    pu = await units(page)
+    const moved = pu.find((u) => u.id === u0.id)
+    ok('A moves the selected unit to the walked hex', moved.c === target.c && moved.r === target.r && moved.moved, `now=${moved.c},${moved.r} want=${target.c},${target.r}`)
+    sl = await sel(page)
+    ok('selection persists into the moved state', sl && sl.id === u0.id && sl.moved, `sel=${JSON.stringify(sl)}`)
+
+    // pixels ≡ state: after the flight animation settles the puck is drawn
+    // where the unit now stands, and the hex it stood on is empty
+    await wait(600)
+    const pix = await page.evaluate((h) => {
+        const cv = document.querySelector('canvas')
+        const ctx = cv.getContext('2d')
+        const sc = cv.width / 480
+        const goldAt = (hex) => {
+            const view = window.__hexwardensTest.hexXY(hex.c, hex.r)
+            const d = ctx.getImageData(Math.round(view.x * sc) - 2, Math.round(view.y * sc) - 2, 5, 5).data
+            let gold = 0
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 170 && d[i + 2] < 130) gold++
+            return gold
+        }
+        return { now: goldAt(h.now), was: goldAt(h.was) }
+    }, { now: target, was: { c: u0.c, r: u0.r } })
+    ok('the drawn puck sits on the unit\'s new hex', pix.now > 0, `gold px=${pix.now}`)
+    ok('the hex it left is empty on screen', pix.was === 0, `gold px=${pix.was}`)
+
+    // hold: confirm on own hex = wait
+    await pressA(page)
+    pu = await units(page)
+    const held = pu.find((u) => u.id === u0.id)
+    ok('confirm on own hex waits (acted)', held.acted && held.alive, `acted=${held.acted}`)
+    ok('hold clears the selection', (await sel(page)) === null)
+
+    // cancel, then end turn: X deselects, second X ends the turn
+    const u1 = pu.find((u) => u.side === 0 && u.alive && !u.acted)
+    await walk(page, await cursor(page), { c: u1.c, r: u1.r })
+    await pressA(page)
+    ok('second unit selects', (await sel(page))?.id === u1.id)
+    await pressB(page)
+    ok('X cancels the selection', (await sel(page)) === null)
+    await pressB(page)
+    await wait(200)
+    ok('second X ends the turn', (await st(page)).phase === 'cpu', `phase=${(await st(page)).phase}`)
+    // CPU plays out; wait for the player turn to return
+    const t0 = Date.now()
+    let back = null
+    while (Date.now() - t0 < 20000) {
+        const s = await st(page)
+        if (s.phase === 'player' && s.turn > s1.turn) { back = s; break }
+        await wait(250)
+    }
+    ok('CPU turn returns to the player', !!back, back ? `turn=${back.turn}` : 'timeout')
+
+    // fight: play real turns until contact, then strike with real keys
+    let struck = null
+    for (let turn = 0; turn < 8 && !struck; turn++) {
+        pu = await units(page)
+        const mine = pu.filter((u) => u.side === 0 && u.alive && !u.acted)
+        const foes = pu.filter((u) => u.side === 1 && u.alive)
+        if (!mine.length || !foes.length) break
+        // nearest foe to my nearest unit
+        const near = (u) => foes.reduce((b, f) => (hexDist(u.c, u.r, f.c, f.r) < hexDist(u.c, u.r, b.c, b.r) ? f : b), foes[0])
+        const fighter = mine.map((u) => ({ u, f: near(u), d: hexDist(u.c, u.r, near(u).c, near(u).r) })).sort((a, b) => a.d - b.d)[0]
+        const [lo, hi] = CLASSES[fighter.u.cls].rng
+        if (fighter.d >= lo && fighter.d <= hi) {
+            const before = (await units(page)).find((u) => u.id === fighter.f.id)
+            await walk(page, await cursor(page), { c: fighter.u.c, r: fighter.u.r })
+            await pressA(page)
+            await walk(page, await cursor(page), { c: fighter.f.c, r: fighter.f.r })
+            await pressA(page)
+            const after = (await units(page)).find((u) => u.id === fighter.f.id)
+            struck = { dmg: before.hp - after.hp, killed: !after.alive, before: before.hp, after: after.hp }
+            ok('A strikes the foe in range (hp falls or it dies)', struck.dmg > 0 || struck.killed, `hp ${before.hp}→${after.hp} dmg=${struck.dmg}`)
+            break
+        }
+        // else: walk the nearest fighter one hex toward the foe, then end turn
+        const land = decode(reachOf(ref, pu, fighter.u).keys())
+            .filter((h) => !pu.some((x) => x.alive && x.c === h.c && x.r === h.r))
+        const step = land.sort((a, b) => hexDist(a.c, a.r, fighter.f.c, fighter.f.r) - hexDist(b.c, b.r, fighter.f.c, fighter.f.r))[0]
+        if (step) {
+            await walk(page, await cursor(page), { c: fighter.u.c, r: fighter.u.r })
+            await pressA(page)
+            await walk(page, await cursor(page), step)
+            await pressA(page)
+        }
+        await endTurn(page)
+        const tt = Date.now()
+        while (Date.now() - tt < 20000) {
+            const s = await st(page)
+            if (s.phase === 'player' && !s.end) break
+            if (s.end) break
+            await wait(250)
+        }
+    }
+    ok('contact fight happened within 8 turns', !!struck, struck ? `dmg=${struck.dmg}` : 'no contact')
+
+    // pointer tap path: a real click selects, a real click on a land hex moves
+    pu = await units(page)
+    const t0u = pu.find((u) => u.side === 0 && u.alive && !u.acted)
+    if (t0u) {
+        await page.mouse.click(...Object.values(await clientOf(page, { c: t0u.c, r: t0u.r })))
+        await wait(200)
+        ok('real click on a own unit selects it', (await sel(page))?.id === t0u.id, `sel=${JSON.stringify(await sel(page))}`)
+        const land2 = decode(reachOf(ref, pu, t0u).keys())
+            .filter((h) => !(h.c === t0u.c && h.r === t0u.r) && !pu.some((x) => x.alive && x.c === h.c && x.r === h.r))
+        const dst = land2[0]
+        if (dst) {
+            await page.mouse.click(...Object.values(await clientOf(page, dst)))
+            await wait(200)
+            const after = (await units(page)).find((u) => u.id === t0u.id)
+            ok('real click on a land hex moves the unit', after.c === dst.c && after.r === dst.r, `now=${after.c},${after.r} want=${dst.c},${dst.r}`)
+        } else ok('real click on a land hex moves the unit', false, 'no land hex found')
+    } else ok('real click on a own unit selects it', false, 'no unacted unit')
+
+    // the phone path: a touch page boots, tap-starts, tap-selects.
+    // KNOWN LIMITATION (#6608): the pad bar (fixed, bottom 205px of the harness
+    // touch viewport) covers board row 11 — a tap there lands on the pad, not
+    // the canvas, so bottom-row units are unreachable BY TAP (the d-pad cursor
+    // still reaches them; the game is fully playable on a phone). The tap test
+    // therefore picks a unit whose tap point is actually on the canvas.
+    const tpage = await openGame(browser, { url: `${BASE}/hexwardens?lite=1`, hook: '__hexwardensTest', touch: true })
+    const terr = []
+    tpage.on('pageerror', (e) => terr.push(e.message))
+    await tpage.waitForFunction('window.__hexwardensTest && window.__hexwardensTest.ready', { timeout: 20000 })
+    await wait(400)
+    const tbox = await tpage.evaluate(() => {
+        const r = document.querySelector('canvas').getBoundingClientRect()
+        return { left: r.left, top: r.top, width: r.width, height: r.height }
+    })
+    await tpage.touchscreen.tap(tbox.left + tbox.width / 2, tbox.top + tbox.height / 2)
+    await wait(300)
+    const ts1 = await st(tpage)
+    ok('touch tap takes the field', ts1.st === 'play', `st=${ts1.st}`)
+    // first own unit whose tap point lands on the canvas (not the pad bar)
+    const tu = await tpage.evaluate(() => {
+        const rect = document.querySelector('canvas').getBoundingClientRect()
+        for (const u of window.__hexwardensTest.units()) {
+            if (u.side !== 0 || !u.alive) continue
+            const v = window.__hexwardensTest.hexXY(u.c, u.r)
+            const x = rect.left + (v.x * rect.width) / 480
+            const y = rect.top + (v.y * rect.height) / 344
+            const el = document.elementFromPoint(x, y)
+            if (el && el.tagName === 'CANVAS') return { id: u.id, c: u.c, r: u.r, x, y }
+        }
+        return null
+    })
+    ok('a tappable own unit exists on the touch page', !!tu, tu ? `unit#${tu.id}@${tu.c},${tu.r}` : 'all under the pad')
+    if (tu) {
+        await tpage.touchscreen.tap(tu.x, tu.y)
+        await wait(250)
+        ok('touch tap on a unit selects it', (await sel(tpage))?.id === tu.id, `sel=${JSON.stringify(await sel(tpage))}`)
+    } else ok('touch tap on a unit selects it', false, 'no tappable unit')
+    ok('touch page boots clean', terr.length === 0, terr.join(';'))
+
+    // over → restart with a real key (the auto hook fast-forwards the field)
+    await page.evaluate(() => window.__hexwardensTest.auto(400))
+    const tOver = Date.now()
+    let over = null
+    while (Date.now() - tOver < 30000) {
+        const s = await st(page)
+        if (s.st === 'over') { over = s; break }
+        await wait(250)
+    }
+    ok('the field ends (auto hook fast-forwards)', !!over && !!over.end, over ? `end=${over.end}` : 'timeout')
+    if (over) {
+        const hudEnd = await page.evaluate(() => {
+            const txt = [...document.querySelectorAll('div,span')].map((e) => (e.textContent || '').trim())
+            return txt.includes('VICTORY') ? 'VICTORY' : txt.includes('DEFEAT') ? 'DEFEAT' : ''
+        })
+        ok('HUD shows the outcome', hudEnd === (over.end === 'win' ? 'VICTORY' : 'DEFEAT'), `hud=${hudEnd} end=${over.end}`)
+        await wait(1000)   // the over screen ignores input for its first 900 ms
+        await press(page, 'KeyR')
+        await wait(400)
+        const rs = await st(page)
+        ok('real R restarts from the over screen', rs.st === 'play' && rs.turn === 1, `st=${rs.st} turn=${rs.turn}`)
+    }
+
+    ok('zero page errors across the whole drive', errors.length === 0, errors.join(';'))
+} catch (e) {
+    out.push(`FAIL driver threw: ${e.message}`)
+} finally {
+    await browser.close().catch(() => {})
+}
+
+let bad = 0
+for (const l of out) { if (l.startsWith('FAIL')) bad++; console.log(l) }
+console.log(`\nhexwardensdrive: ${out.length - bad}/${out.length} checks passed${bad ? ' — FAILED' : ' — OK'}`)
+process.exit(bad ? 1 : 0)
