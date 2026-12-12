@@ -839,15 +839,17 @@ Honest residue after rung 19 — measured, not assumed:
   the splash now pays for the hull's state at touchdown (`exitMultiplier`
   in `sim.js`, pure): commit (throttle/brake — post-penalty, so a missed
   gate also costs the clean exit), level (lean) and softness (the captured
-  impact) blend into a quality that keeps 92–100% of the way. Gas held and
+  impact) blend into a quality that keeps ~~92–100%~~ 80–100% of the way
+  (#6168 floor rung — the measured bite, below). Gas held and
   the hull straight drives out with ALL of it (WR64: "land parallel to the
   water, gas on"); a brake bail, a hard lean or a slammed descent hands the
   water the difference. Zero rng — the lockstep stream never moves. Pinned
-  by 17 §21 pins: bit-exact corners and ladders against hand-copied law
+  by 19 §21 pins: bit-exact corners and ladders against hand-copied law
   constants, plus two forced landings verified against a full float-op
-  mirror of the touchdown tick; five mutants (`exitflat`/`exitnobrake`/
-  `exitflip`/`exitnolevel`/`exitmin`) proven red — two of them also break
-  the autoPad storm win, the law genuinely carries winnability.
+  mirror of the touchdown tick; six mutants (`exitflat`/`exitnobrake`/
+  `exitflip`/`exitnolevel`/`exitmin`/`exitwhisper`) proven red — two of
+  them also break the autoPad storm win, the law genuinely carries
+  winnability.
   ~~the autopilots have no landing discipline~~ **CLOSED by rung 8** —
   `landingDiscipline` in `sim.js` (pure, zero rng) shapes BOTH heads through
   every descent: the ballistic clock (`timeToWater`, the same front-mixed
@@ -862,9 +864,22 @@ Honest residue after rung 19 — measured, not assumed:
   pins plus the forced long-air grab contract (race air on the pinned seeds
   is too short for a CPU pitch verb by design); six mutants
   (`discflat`/`discauto`/`discflip`/`discgas`/`discsettle`/`discblind`)
-  proven red. **Honest gap:** the 92%
-  floor is inferred from the manual, not measured off WR64 footage (the
-  original shows no explicit landing-scrub mechanic). The exit's visual
+  proven red. ~~Honest gap: the 92%
+  floor is inferred from the manual, not measured off WR64 footage~~
+  **CLOSED by the floor rung (#6168)** — footage cannot measure it (the
+  original shows no explicit landing-scrub mechanic), so the floor is OURS,
+  measured off the sim and pinned: at 0.92 the bite never fired (nine
+  pinned seeds: mean exit loss 0.152 m/s ≈ 1.3%, worst real landing
+  q=0.404 lost 4.8%, the theoretical worst corner — brake + full lean +
+  slam, q=0.11 — only 7.1%; landings were free). The measured
+  counterfactual sets the law at **0.80**: the worst corner now scrubs
+  17.8% (~2 s of race), a sloppy tail ~12%, mean loss doubles to 0.302 m/s
+  (max 1.63) — and 9/9 hero wins both bays hold, the disciplined middle
+  (q≥0.85) stays within 3%, a clean exit still keeps ALL (EXIT_MAX
+  untouched — the manual's rule). Owned, pinned, never inferred again: two
+  rung pins bracket the window (too deep reddens the balance pin, too
+  shallow the bite pin) and `exitwhisper` proves the old whisper returns
+  red. The exit's visual
   signature already shipped (#6396: a bow rooster scaled by (q−0.7)/0.3,
   plus a seat-only drive-out tone), so a disciplined field visibly roosters
   its clean exits; ~~what stays open is the hull's reflection on the water

@@ -163,7 +163,15 @@ export const EXIT_LEVEL = 0.35   // weight: hull straight (lean → 0) at the sp
 export const EXIT_SOFT = 0.10    // weight: soft touchdown (absorb → 0)
 export const EXIT_BRAKE = 0.2    // commit band: brake held (or gas+brake) = bailed
 export const EXIT_COAST = 0.5    // commit band: coasting = the hull settles
-export const EXIT_MIN = 0.92     // the worst exit keeps 92% of its way
+// The floor is a MEASURED design quantity, not an inferred copy (#6168 rung,
+// carried by #6581): the old 0.92 never bound — mean exit loss 0.152 m/s over
+// the nine pinned seeds, worst real landing (q=0.404) 4.8%, and the theoretical
+// worst corner (brake + full lean + slam, q=0.11) only 7.1%: the water's toll
+// was invisible, so "land parallel, gas on" had no other side a player could
+// feel. At 0.80 the corner loses 17.8% (~2 s of race), the real sloppy tail
+// ~12%, the mean doubles — and the field still races 9/9 wins on both bays,
+// the disciplined middle (q>=0.85) within 3%, a clean exit keeping ALL of it.
+export const EXIT_MIN = 0.80     // the worst exit keeps 80% of its way
 export const EXIT_MAX = 1.00     // a perfect exit keeps ALL of it
 // --- rung 7 — THE BUMP (#6168): contact pays for IMPACT, never for mere touch --
 // The old law ground both hulls ×0.985 EVERY tick inside the 2.4 m bubble —

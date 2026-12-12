@@ -228,7 +228,8 @@ if (MUT) {
         exitnobrake: { from: 'brake ? EXIT_BRAKE :', to: 'brake ? 1 :', note: 'the brake bail rides the gas band — bailing exits clean' },
         exitflip: { from: 'EXIT_SOFT * (1 - absorb)', to: 'EXIT_SOFT * absorb', note: 'impact inverted — a slammed descent exits CLEANER' },
         exitnolevel: { from: 'EXIT_LEVEL * level', to: 'EXIT_LEVEL * 0', note: 'the level term dead — a leaned hull exits as straight as a level one' },
-        exitmin: { from: 'export const EXIT_MIN = 0.92', to: 'export const EXIT_MIN = 0.80', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
+        exitmin: { from: 'export const EXIT_MIN = 0.80', to: 'export const EXIT_MIN = 0.68', note: 'EXIT_MIN retuned — the worst exit scrubs deeper than the law pays' },
+        exitwhisper: { from: 'export const EXIT_MIN = 0.80', to: 'export const EXIT_MIN = 0.92', note: 'the inferred whisper returns — the floor stops biting' },
         // #6168 slice 7 — THE BUMP: the contact law replaces the sticky grind.
         // bumpgrind: the old sticky grind returns — the law is replaced, not augmented.
         bumpgrind: { from: 'const loss = roles.initiator ? bumpLoss(roles.closing) : null', to: 'const loss = null; a.speed *= 0.985; b.speed *= 0.985', note: 'the sticky grind returns — THE BUMP law dead' },
@@ -1258,12 +1259,19 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('state reports the hull rain (finite, above zero)', Number.isFinite(stateOf(st).rain) && stateOf(st).rain > 0)
 
     const st2 = makeGame(7, 'storm')
-    for (let t = 0; t < 60 * 30; t++) step(st2, autoPad(st2))
-    ok('mid-race rain is the weather of the SEA — storm→storm stays wet BOTH sides of the front (#3348)', (() => {
+    // The front spawns on the hero's lap-1 re-roll (WR64's signature), so WHEN
+    // it crosses is law-dependent — wait for the crossing event itself, not a
+    // wall-clock window calibrated to one law's lap timing (#6168 floor rung).
+    let bothWet = null
+    for (let t = 0; t < 60 * 60 && bothWet === null; t++) {
+        step(st2, autoPad(st2))
         const fr = st2.front
-        if (!fr || fr.prog < fr.band) return false
-        return rainAt(st2, -fr.dx * fr.h, -fr.dz * fr.h) === 1 && rainAt(st2, fr.dx * fr.h, fr.dz * fr.h) === 1
-    })())
+        if (fr && fr.prog >= fr.band) {
+            bothWet = rainAt(st2, -fr.dx * fr.h, -fr.dz * fr.h) === 1
+                && rainAt(st2, fr.dx * fr.h, fr.dz * fr.h) === 1
+        }
+    }
+    ok('mid-race rain is the weather of the SEA — storm→storm stays wet BOTH sides of the front (#3348)', bothWet === true)
     ok('the GO snap is dead: hull rain never leaves the storm across a re-roll (#3348)', (() => {
         const g = makeGame(7, 'storm')
         let wet = true, sawFront = false, minRain = 1
@@ -2746,7 +2754,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // pins on purpose; the constants ARE the law
     const COMMIT = 0.55, LEVEL = 0.35, SOFT = 0.10
     const BRAKE = 0.2, COAST = 0.5
-    const MIN = 0.92, MAX = 1.00, LM = 0.62 // LEAN_MAX — the level axis saturates here
+    const MIN = 0.80, MAX = 1.00, LM = 0.62 // LEAN_MAX — the level axis saturates here
     // the mirror, re-derived here op-for-op (same engine → bit-exact)
     const qOf = (brake, throttle, lean, absorb) => Math.min(1, Math.max(0,
         COMMIT * (brake ? BRAKE : (throttle > 0.5 ? 1 : COAST))
@@ -2759,6 +2767,12 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         exitMultiplier(false, 1, 0, 0) === 1 && exitMultiplier(false, 1, 0, 0) === mOf(false, 1, 0, 0))
     ok('slice 6: worst bail scrubs to the floor — gas gone, hull over, slammed down (bit-exact)',
         exitMultiplier(true, 0, LM, 1) === mOf(true, 0, LM, 1), `${exitMultiplier(true, 0, LM, 1)}`)
+    // the #6168 floor rung (carried by #6581): the floor is a MEASURED bite,
+    // not an inferred whisper — two pins own the window it buys.
+    ok('#6168 rung: the worst corner scrubs ≥15% of its way — the bite the floor exists for',
+        1 - exitMultiplier(true, 0, LM, 1) >= 0.15, `${(1 - exitMultiplier(true, 0, LM, 1)).toFixed(4)}`)
+    ok('#6168 rung: gas + parallel keeps ≥98% even slammed — the manual\'s rule never bites the disciplined',
+        1 - exitMultiplier(false, 1, 0, 1) <= 0.02 + 1e-9, `${(1 - exitMultiplier(false, 1, 0, 1)).toFixed(4)}`)
     ok('slice 6: the commit ladder is strictly monotone — brake < coast < gas',
         exitMultiplier(true, 1, 0, 0) < exitMultiplier(false, 0, 0, 0)
             && exitMultiplier(false, 0, 0, 0) < exitMultiplier(false, 1, 0, 0),
