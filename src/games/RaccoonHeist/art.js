@@ -1390,12 +1390,33 @@ export function makeLoot(kind) {
 /** The getaway: a hardware cart with a blanket in it. Delivered loot piles up inside. */
 export function makeCart() {
     const g = new THREE.Group()
+    // Solid shell, not an alpha-tested chainlink box: at chase-camera range a transparent
+    // hatched panel reads as a wireframe grid, and the cart stops looking like the cart.
+    // The basket is a low solid shell with an open top — the blanket and the delivered
+    // pile stay visible inside it, but the sides read as one opaque cart body.
     const wire = mat('cartWire', { color: 0x8f9aa4, roughness: 0.4, metalness: 0.8, envMapIntensity: 1.1 })
-    const basket = new THREE.Mesh(box(1.15, 0.6, 0.8), new THREE.MeshStandardMaterial({ map: makeTex('chainlink', 4, 2), transparent: true, alphaTest: 0.3, color: 0xa7b4bf, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide }))
-    basket.position.y = 0.62; basket.castShadow = true
-    g.add(basket)
-    const blanket = new THREE.Mesh(box(1.05, 0.1, 0.7), mat('blanket', { color: 0x8c3f38, roughness: 1 }))
-    blanket.position.y = 0.42
+    const bodyMat = mat('cartBody', { color: 0x5d6b76, roughness: 0.55, metalness: 0.65, envMapIntensity: 0.9 })
+    const rimMat = mat('cartRim', { color: 0x9fb0ba, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.5 })
+    // All pieces overlap so no two faces are coplanar — a hairline sliver of z-fighting
+    // between base, walls and rim would make the cart shimmer at range.
+    const base = new THREE.Mesh(box(1.15, 0.12, 0.78), bodyMat)
+    base.position.y = 0.24; base.castShadow = true
+    g.add(base)
+    for (const [x, z, w, d] of [[0, 0.33, 1.00, 0.05], [0, -0.33, 1.00, 0.05], [0.525, 0, 0.05, 0.66], [-0.525, 0, 0.05, 0.66]]) {
+        const wall = new THREE.Mesh(box(w, 0.21, d), bodyMat)
+        wall.position.set(x, 0.395, z); wall.castShadow = true
+        g.add(wall)
+    }
+    // Rim bar on the top edge of the shell, so the open top reads as one thing.
+    for (const [x, z, w, d] of [[0, 0.36, 1.19, 0.07], [0, -0.36, 1.19, 0.07], [0.565, 0, 0.07, 0.78], [-0.565, 0, 0.07, 0.78]]) {
+        const rim = new THREE.Mesh(box(w, 0.05, d), rimMat)
+        rim.position.set(x, 0.50, z); rim.castShadow = true
+        g.add(rim)
+    }
+    // The blanket lies on the floor of the shell as the cart's market surface — the
+    // delivered pile lands on top of it, poking out of the open top above the rim.
+    const blanket = new THREE.Mesh(box(0.96, 0.07, 0.60), mat('blanket', { color: 0x8c3f38, roughness: 1 }))
+    blanket.position.y = 0.33
     g.add(blanket)
     for (const [x, z] of [[-0.44, 0.3], [0.44, 0.3], [-0.44, -0.3], [0.44, -0.3]]) {
         const w = new THREE.Mesh(cyl(0.13, 0.13, 0.08, 8), mat('caster', { color: 0x171a1e, roughness: 0.9 }))
@@ -1403,14 +1424,14 @@ export function makeCart() {
         g.add(w)
     }
     const bar = new THREE.Mesh(cyl(0.03, 0.03, 1.1, 6), wire)
-    bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.0, -0.44)
+    bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.90, -0.44)
     g.add(bar)
     for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(cyl(0.03, 0.03, 0.4, 6), wire)
-        post.position.set(s * 0.5, 0.86, -0.42); post.rotation.x = 0.3
+        const post = new THREE.Mesh(cyl(0.03, 0.03, 0.36, 6), wire)
+        post.position.set(s * 0.5, 0.72, -0.40); post.rotation.x = 0.3
         g.add(post)
     }
-    // Basket, blanket, casters and handle become one mesh. The pile that grows inside
+    // Shell, blanket, casters and handle become one mesh. The pile that grows inside
     // them is kept out of the bake, because delivered loot keeps landing in it.
     bakeMeshes(g)
     g.userData.pile = new THREE.Group()
