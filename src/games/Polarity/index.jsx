@@ -162,37 +162,67 @@ const PolarityGame = () => {
         // pulsing canopy and an engine glow trailing the travel axis, and the
         // wings spread on a two-frame clock (rule 2). Renderer-only — the sim
         // never sees the painter, so every hitbox stays exactly where it was.
+        // #6631 art pass: each hull also carries a deep tone of its own hue (the
+        // shadow end of a body shading gradient) and a rim tone for the specular
+        // on its leading edges — same families as base/lit/shade, nothing new
+        // enters the palette.
         const FACET = {
-            L: { base: '#cfeaff', lit: '#e6f7ff', shade: '#7fb0d6', glow: '#9fe8ff', canopy: '#ffffff' },
-            D: { base: '#d878ff', lit: '#eeaeff', shade: '#a04fc9', glow: '#e879ff', canopy: '#ffd9ff' },
+            L: { base: '#cfeaff', lit: '#e6f7ff', shade: '#7fb0d6', glow: '#9fe8ff', canopy: '#ffffff', deep: '#5d8ab0', rim: '#ffffff' },
+            D: { base: '#d878ff', lit: '#eeaeff', shade: '#a04fc9', glow: '#e879ff', canopy: '#ffd9ff', deep: '#7c3a9e', rim: '#ffd9ff' },
         }
         const drawDart = (x, y, c, f) => {
             const P = FACET[c]
             const w = 6 + (f % 16 < 8 ? 0 : 1) // two-frame wing spread
+            // #6631: body shading gradient — each facet runs from its lit tone at
+            // the notch to the deep tone at the wingtip instead of one flat fill
+            // (ART.md bar 3), so the hull reads as a shaded body, not paper cut.
+            const gShade = ctx.createLinearGradient(x, y - 2, x + w, y - 6)
+            gShade.addColorStop(0, P.shade); gShade.addColorStop(1, P.deep)
+            const gLit = ctx.createLinearGradient(x, y - 2, x - w, y - 6)
+            gLit.addColorStop(0, P.lit); gLit.addColorStop(1, P.shade)
             ctx.fillStyle = P.base
             ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = P.shade // shadow half: nose-to-notch on the right wing
+            ctx.fillStyle = gShade // shadow half: nose-to-notch on the right wing
             ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.lineTo(x, y - 2); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = P.lit // lit half: the left wing catches the light
+            ctx.fillStyle = gLit // lit half: the left wing catches the light
             ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y - 2); ctx.lineTo(x - w, y - 6); ctx.closePath(); ctx.fill()
+            // rim light: the two leading edges (wingtip-to-nose) catch a 1px specular
+            ctx.strokeStyle = P.rim; ctx.lineWidth = 1; ctx.globalAlpha = 0.85
+            ctx.beginPath(); ctx.moveTo(x - w, y - 6); ctx.lineTo(x, y + 8); ctx.lineTo(x + w, y - 6); ctx.stroke()
+            ctx.globalAlpha = 1
             ctx.fillStyle = f % 14 < 7 ? P.canopy : P.shade // canopy pulse, two frames
             ctx.fillRect(x - 1, y - 4, 2, 3)
+            ctx.fillStyle = '#ffffff' // cockpit glint: specular pixel on the canopy corner
+            ctx.fillRect(x - 1, y - 4, 1, 1)
             ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow trails above the notch
             ctx.fillRect(x - 1, y - 8, 2, 2)
         }
         const drawWeaver = (x, y, c, f) => {
             const P = FACET[c]
             const w = 8 + (f % 20 < 10 ? 0 : 1) // two-frame wing pulse on the long axis
+            // #6631: the two facets gradient-shade along the vertical axis — the
+            // upper one brightening toward the nose, the lower one sinking into
+            // the deep tone at the tail — instead of flat lit/shade fills.
+            const gUp = ctx.createLinearGradient(x, y - 8, x, y)
+            gUp.addColorStop(0, P.lit); gUp.addColorStop(1, P.base)
+            const gDown = ctx.createLinearGradient(x, y, x, y + 8)
+            gDown.addColorStop(0, P.shade); gDown.addColorStop(1, P.deep)
             ctx.fillStyle = P.base
             ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + w, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - w, y); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = P.lit // upper facet lit, lower facet in shadow
+            ctx.fillStyle = gUp // upper facet lit, lower facet in shadow
             ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + w, y); ctx.lineTo(x - w, y); ctx.closePath(); ctx.fill()
-            ctx.fillStyle = P.shade
+            ctx.fillStyle = gDown
             ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y + 8); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill()
+            // rim light along the two upper (leading) edges
+            ctx.strokeStyle = P.rim; ctx.lineWidth = 1; ctx.globalAlpha = 0.85
+            ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x, y - 8); ctx.lineTo(x + w, y); ctx.stroke()
+            ctx.globalAlpha = 1
             ctx.fillStyle = c === 'L' ? '#173a5e' : '#31104f'
             ctx.fillRect(x - 3, y - 3, 6, 6)
             ctx.fillStyle = P.lit // cockpit rim catches the light on its top edge
             ctx.fillRect(x - 3, y - 3, 6, 1)
+            ctx.fillStyle = '#ffffff' // cockpit glint on the glass
+            ctx.fillRect(x - 2, y - 2, 1, 1)
             ctx.fillStyle = f % 20 < 10 ? '#ffdf6e' : '#ff8a5c'
             ctx.fillRect(x - 1, y + 7, 2, 3)
             ctx.fillStyle = f % 12 < 6 ? P.glow : P.base // engine glow under the tail flame
@@ -222,15 +252,28 @@ const PolarityGame = () => {
             // polarity (enemy-chevrons have the same scale), and a flickering engine
             // flame animates the one ship that never stopped moving (ART.md rule 2).
             // Same hull geometry as before: the sim hitbox is untouched.
+            // #6631: the hull was one flat fill under its outline — now a nose-to-
+            // tail shading gradient inside the polarity family, a rim light on the
+            // two leading edges and a glint on the spine canopy. Same silhouette,
+            // same hitbox: the sim never sees the painter.
             const edge = pol === 'L' ? '#54c8ff' : '#e466ff'
+            const rim = pol === 'L' ? '#ffffff' : '#ff9df0'
+            const gHull = ctx.createLinearGradient(x, y - 9, x, y + 6)
+            if (pol === 'L') { gHull.addColorStop(0, '#ffffff'); gHull.addColorStop(1, '#bfe0f2') }
+            else { gHull.addColorStop(0, '#4a2472'); gHull.addColorStop(1, '#1c0b2c') }
             ctx.fillStyle = edge
             ctx.fillRect(x - 1, y + 6, 2, 3 + (f % 6 < 3 ? 2 : 0)) // engine flame, flickers with the frame clock
             ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x, y + 3); ctx.lineTo(x - 7, y + 6); ctx.closePath()
-            ctx.fillStyle = pol === 'L' ? '#f2faff' : '#2a123f'
+            ctx.fillStyle = gHull
             ctx.fill()
             ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke()
+            ctx.strokeStyle = rim; ctx.globalAlpha = 0.9 // rim light on the leading edges
+            ctx.beginPath(); ctx.moveTo(x - 7, y + 6); ctx.lineTo(x, y - 9); ctx.lineTo(x + 7, y + 6); ctx.stroke()
+            ctx.globalAlpha = 1
             ctx.fillStyle = edge
             ctx.fillRect(x - 1, y - 6, 2, 8)
+            ctx.fillStyle = '#ffffff' // cockpit glint on the spine canopy
+            ctx.fillRect(x - 1, y - 6, 1, 2)
             ctx.fillStyle = pol === 'L' ? '#cfeaff' : '#8d3fd4'
             ctx.fillRect(x - 8, y + 1, 3, 5); ctx.fillRect(x + 5, y + 1, 3, 5)
             if (gs.charge >= CFG.chargeMax && f % 20 < 10) {
