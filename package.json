@@ -60,6 +60,7 @@
     "seaprobe": "node scripts/probe-tidal-sea-anatomy.mjs",
     "hopvizprobe": "node scripts/probe-tidal-hopviz.mjs",
     "hoptellprobe": "node scripts/probe-tidal-hoptell.mjs",
+    "slamreadprobe": "node scripts/probe-tidal-slamread.mjs",
     "volcanocheck": "node scripts/volcanocheck.mjs",
     "creditscheck": "node scripts/creditscheck.mjs",
     "deepglasscheck": "node scripts/deepglasscheck.mjs",
