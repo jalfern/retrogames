@@ -21,7 +21,12 @@ export const PALETTE = {
     skyHorizon: 0x26313b,  // the grey band the sea fades into
     fog: 0x222c35,
     moon: 0xbfd2e2,
-    moonDir: [-0.45, 0.62, -0.64],
+    // Moon sits low (~5° elevation, #6367): the chase cam's frame tops out
+    // ~10° above the horizon and the attract orbit lower still, so a disc
+    // parked at 38° elevation could never enter the shot. Same azimuth,
+    // dropped elevation — the disc rides inside both frames, and the attract
+    // orbit passes it.
+    moonDir: [-0.57, 0.09, -0.81],
     envelope: 0x8a9382,    // weathered sage fabric
     orange: 0xd96a2b,      // signal orange — nose, fin tips
     steel: 0x2b3238,
