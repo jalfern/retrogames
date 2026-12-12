@@ -22,6 +22,7 @@ import {
 import { PRESS, MESSAGES } from './attract.js'
 import {
     makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist,
+    ledgerRows, GRUDGE_FADE,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest } from './art.js'
@@ -56,10 +57,12 @@ export default function HexwardensGame() {
     const [screen, setScreen] = useState('attract')
     const [paused, setPaused] = useState(false)
     const [end, setEnd] = useState(null)
+    const [ledgerOpen, setLedgerOpen] = useState(false)
 
     const stageRef = useRef(null)
     const screenRef = useRef('attract')
     const pausedRef = useRef(false)
+    const ledgerOpenRef = useRef(false)
     const overAtRef = useRef(0)
     const endBtnRef = useRef(null)
     const apiRef = useRef({})
@@ -89,6 +92,69 @@ export default function HexwardensGame() {
 
         const setMode = (s) => { screenRef.current = s; setScreen(s) }
 
+        // Rung 15: the WAR LEDGER — the human-side grudge memory, readable.
+        // gs.grudge[0] is stamped in human games (the rung-7 law) but only
+        // the CPU brain ever read it; the ledger is the reader for the human
+        // half (the rung-9 CPU-only-law gap answered: the memory becomes
+        // readable, the pursuit stays in the human's hands). DOM panel, rows
+        // rebuilt only when the content signature changes — the same
+        // direct-DOM discipline as the HUD strip.
+        let ledgerSig = ''
+        const toggleLedger = () => {
+            ledgerOpenRef.current = !ledgerOpenRef.current
+            setLedgerOpen(ledgerOpenRef.current)
+            ledgerSig = ''
+        }
+        const closeLedger = () => {
+            ledgerOpenRef.current = false
+            setLedgerOpen(false)
+            ledgerSig = ''
+        }
+        const syncLedger = () => {
+            const h = hudRef.current
+            if (screenRef.current === 'play' && gs && h.ledgerBtn) {
+                const hot = ledgerRows(gs, 0).filter((x) => x.w > 0).length
+                h.ledgerBtn.textContent = hot ? `LEDGER ·${hot}` : 'LEDGER'
+            }
+            const box = h.ledger
+            if (!box || !ledgerOpenRef.current || screenRef.current !== 'play' || !gs) return
+            const rows = ledgerRows(gs, 0)
+            const sig = `${gs.turn}|${rows.map((x) => `${x.id}:${x.n}:${x.w.toFixed(1)}:${x.age}:${x.seen ? 1 : 0}:${x.alive ? 1 : 0}:${x.trail ? x.trail.age : 'x'}`).join(';')}`
+            if (sig === ledgerSig) return
+            ledgerSig = sig
+            box.textContent = ''
+            if (!rows.length) {
+                const p = document.createElement('div')
+                p.className = 'text-white/40'
+                p.textContent = 'the field has not bled — no remembered killers'
+                box.appendChild(p)
+                return
+            }
+            for (const row of rows) {
+                const div = document.createElement('div')
+                div.className = `mb-1.5${row.w > 0 ? '' : ' opacity-50'}`
+                const tags = []
+                if (!row.alive) tags.push('SLAIN')
+                else {
+                    if (row.seen) tags.push('IN SIGHT')
+                    if (row.w > 0) tags.push(`HOT ${GRUDGE_FADE - row.age}t`)
+                    else if (!row.seen) tags.push('COOLED')
+                }
+                const head = document.createElement('div')
+                head.className = row.alive ? 'text-amber-100 font-bold' : 'text-emerald-300 font-bold'
+                head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}${tags.length ? ' · ' + tags.join(' · ') : ''}`
+                div.appendChild(head)
+                const sub = document.createElement('div')
+                sub.className = 'text-white/50'
+                if (!row.alive) sub.textContent = 'the blade answered'
+                else if (row.seen) sub.textContent = `at (${row.c},${row.r})`
+                else if (row.trail) sub.textContent = `last seen (${row.trail.c},${row.trail.r}) · ${row.trail.age}t ago`
+                else sub.textContent = 'trail lost'
+                div.appendChild(sub)
+                box.appendChild(div)
+            }
+        }
+
         const newDemo = () => {
             demoSeed = (Math.imul(demoSeed, 1664525) + 1013904223) >>> 0
             demoG = makeGame(demoSeed || 1)
@@ -102,6 +168,7 @@ export default function HexwardensGame() {
             fx = makeFx()
             held.clear()
             setEnd(null)
+            closeLedger()
             setMode('play')
             audioController.playSweep(330, 523, 0.16, 'triangle', 0.07)
         }
@@ -125,6 +192,9 @@ export default function HexwardensGame() {
         apiRef.current.endTurn = () => {
             if (gs && screenRef.current === 'play' && !gs.end) endTurnNow(gs)
         }
+        // Same bridge for the ledger's buttons (the panel JSX lives outside the effect).
+        apiRef.current.toggleLedger = () => toggleLedger()
+        apiRef.current.closeLedger = () => closeLedger()
 
         // event → sound (events are drained by consumeEvents right after).
         // The grudge-episode dedup lives on `fx` (#6504 item 1): a sting per
@@ -227,6 +297,7 @@ export default function HexwardensGame() {
             const g = sc === 'attract' ? demoG : gs
             if (g) paint(ctx, g, sc === 'attract' ? demoFx : fx, ts)
             syncHud()
+            syncLedger()
         }
 
         const onDown = (e) => {
@@ -246,6 +317,7 @@ export default function HexwardensGame() {
                 return
             }
             if (pausedRef.current) return
+            if (e.code === 'KeyL') { toggleLedger(); return }   // rung 15: the war ledger (not a pad verb)
             const verb = KEYMAP[e.code]
             if (verb) held.add(verb)
         }
@@ -337,6 +409,12 @@ export default function HexwardensGame() {
                     { label: 'START', run: () => { startPlay(); return 'field deployed' } },
                     { label: 'END TURN', run: () => { if (!gs || gs.end) return 'no live run'; endTurnNow(gs); return 'turn ended' } },
                     { label: 'BRAIN PLAYS OUT', run: () => window.__hexwardensTest.auto() },
+                    { label: 'LEDGER ROWS', run: () => {
+                        if (!gs) return 'no live run'
+                        const rows = ledgerRows(gs, 0)
+                        if (!rows.length) return 'empty ledger'
+                        return rows.map((x) => `#${x.id} ${x.cls} ×${x.n} w${x.w.toFixed(1)} ${!x.alive ? 'slain' : x.seen ? 'in sight' : x.trail ? `trail (${x.trail.c},${x.trail.r})` : 'no trail'}`).join(' | ')
+                    } },
                 ],
             })
         }
@@ -414,6 +492,33 @@ export default function HexwardensGame() {
                     >
                         END TURN
                     </button>
+                )}
+                {/* Rung 15: the WAR LEDGER — mirrors END TURN on the LEFT edge
+                    (the right sheet stays END TURN's), badge carries the hot
+                    count. KeyL toggles it; the panel rides the left sheet and
+                    never covers the right-side chrome. */}
+                {play && !paused && (
+                    <button
+                        ref={setHud('ledgerBtn')}
+                        onClick={(e) => { if (apiRef.current.toggleLedger) apiRef.current.toggleLedger(); e.currentTarget.blur() }}
+                        className="absolute z-50 font-mono text-xs font-bold px-3 py-1.5 rounded border border-amber-300/70 text-amber-200 bg-black/60 pointer-events-auto"
+                        style={{ top: 'calc(6.75rem + var(--sat, 0px))', left: 'calc(0.75rem + var(--sal, 0px))' }}
+                    >
+                        LEDGER
+                    </button>
+                )}
+                {play && !paused && ledgerOpen && (
+                    <div className="absolute z-40 top-36 bottom-28 left-2 w-48 sm:w-56 rounded border border-amber-300/40 bg-black/80 p-2 font-mono text-[10px] leading-snug pointer-events-auto overflow-y-auto">
+                        <div className="text-amber-200 font-bold tracking-wider">WAR LEDGER</div>
+                        <div className="text-white/40 mb-2">your squad remembers</div>
+                        <div ref={setHud('ledger')} />
+                        <button
+                            onClick={(e) => { if (apiRef.current.closeLedger) apiRef.current.closeLedger(); e.currentTarget.blur() }}
+                            className="mt-2 text-white/60 hover:text-white border border-white/20 rounded px-2 py-0.5"
+                        >
+                            CLOSE · L
+                        </button>
+                    </div>
                 )}
             </div>
 
