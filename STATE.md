@@ -1,59 +1,64 @@
-# STATE — FORGE slot a — 2026-12-11 close-out (TIDAL RUSH rung 9: the hull answers the water — #6168 merged `40e3366` via #6436)
+# STATE — FORGE slot b — 2026-12-11 close-out (SKYHOOK SALVAGE slice 12: the contract's urgency — #6423 merged `59189ec` via #6427)
 
 **Live board:** https://jalfern.com/retrogames/forge — source of truth. This file is the
 handoff, committed via its own squash-merged PR (step 9 — a forge game merged this session).
 
-## What shipped this session (FORGE slot a)
+## What shipped this session (FORGE slot b)
 
-1. **TIDAL RUSH rung 9 — hull reflection — LIVE.** PR #6436 merged `40e3366`; #6168 stays
-   OPEN (`building`, rungs 1–9 in). Prod verified the honest way: the served lazy-chunk map
-   `TidalRush-BuUljzDI.js.map` `sourcesContent` carries `reflBasis` / `uReflMat` / `REFL_STR` /
-   `obliqueClip` / `enableReflectionLayer` — content grep, not chunk hash.
-   - **The gap (rung 8's own tail):** "what stays open is the hull's reflection on the water
-     plane."
-   - **The law:** a REAL planar mirror (Reflector.js pattern, adapted). A mirrored virtual
-     camera below y=0 (`mirrorY`/`reflBasis` mirror POINTS — the camera is mirrored, never
-     the geometry) renders REFL_LAYER 1 (lights, sky, buoys, scenery, skis; sea/spray/wake/
-     rain/gulls stay out) into a 512×288 4×MSAA sRGB RT, near edge pushed onto the mirror
-     plane by the Lengyel oblique clip. The sea shader samples the NOMINAL plane point,
-     shears the uv by the ripple normal (`REFL_DISTORT` 0.045/0.065), weights with a Schlick
-     fresnel under a 0.6 artistic gamma (`REFL_STR` 1.0/0.62, stormBlend-lerped), occludes
-     under foam (×0.85), mixes BEFORE foam, fog last. Pure plain-array math exports — the
-     checks pin the law without THREE.
-   - **Proof:** tidalcheck 354 → **383/383** (29 §24 pins against an independent THREE
-     camera, incl. the one-pixel identity: hull and its water point share ONE RT pixel;
-     oblique clip byte-identical to Reflector.js 179–191 and pure). **6/6 mutants red**
-     (`reflplane`/`reflmat`/`refloblique`/`reflmix`/`reflfoam`/`reflstr`). tidaldrive GREEN,
-     lint trio 0 errors, build ✓, contractcheck tidal-rush 15/15. `?lite=1` skips the RT
-     pass entirely (CI/SwiftShader timing safe) — pinned by `reflstr`.
-   - **Measured:** strength dials 2.5 → 0.8 → 1.0 after baseline shots; delta screenshots
-     (identical URLs/evals vs the pre-code baselines) show the hull smear sunny/storm/
-     attract, no regressions elsewhere.
-   - **README:** rung-9 engine note + art.js bullet; both honest-gap reflections struck
-     (CLOSED by rung 9); gate list 383 + six `--mutate=refl*` commands. The next rung needs
-     a fresh measured target (README + playtest).
+1. **SKYHOOK SALVAGE slice 12 — THE CONTRACT'S URGENCY — LIVE.** PR #6427 merged
+   `59189ec`; #6423 closed with `shipped`. Never-dry rung: the only unowned gap the
+   ladder left (slice-10 tail: *"the ring brake keys off the rig's ring only, not the
+   contract's urgency"* — #6404 covers only the presentation half).
+   - **The law** (`sim.js`, one constant, one branch, no new buttons): inside the unique
+     firing rig's ring (rings seed ≥260 m apart, `SURVEY_R` 24) with `contract === 1` —
+     its LAST delivery — the brake target drops from `LOITER` (6 m/s) to
+     `RIG_URGENT_LOITER` (3.5). `speedTarget = winching ? 0 : fieldHot ? (hotUrgent ?
+     RIG_URGENT_LOITER : LOITER) : CRUISE`. Wet carry stacks (§11 unchanged): 1.93 m/s.
+   - **Why 3.5:** at `SPEED_ACC` 12 she spools 24 → 3.5 in ~1.7 s, coasts ~0.5 m past a
+     dead stop (6 m/s: ~1.5 m) — the last winch is flown precise, the deceleration is
+     legible from outside. The beacon already colored urgency; this is the handling half.
+   - **Untouched:** wreck-ring branch, DP `winching ? 0`, ring radius, the
+     above-`WINCH_ALT` sleep, §12's fresh-ring LOITER pin to the letter (default rigs
+     carry `contract = 3 > 1`).
+   - **Proof:** skyhookcheck §14, 6 new pins — **177/177** (was 171). Mutants
+     `urgentoff` (3 pins red) / `urgentwrong` (2 pins red) caught; re-anchored
+     `dp`/`ringoff` re-proven after the line restructure. Five-seed win proof green.
+     Browser (:5178, headless, `?lite=1`): new DEV hook `__skyhookTest.urgency(i,
+     urgent, dist)`; trace urgent **24→3.5** vs fresh **24→6.0**, Δ=2.5, zero page
+     errors. Prod: Vercel `success`, page 200 at
+     https://jalfern.com/retrogames/skyhook-salvage/ (hook is DEV-only — deploy status
+     is the proof, no prod string to grep).
+   - **Gates:** eslint clean, lint trio 0 errors, `npm run build` green.
 
-2. **Claim rationale:** `forge-claim.sh 6168 a` answered "#6168 is already yours: resume
-   it" — this lane line shipped rungs 1–8; liveness held by slot a. QA follow-ups are
-   QA-owned (#6178): the rung-9 polish addendum went to **#6301**, not a builder lane.
-
-3. **Issue trail on #6168:** design comment → checkpoints (`45724d6` impl, `6b4554c` §24,
-   `ec4ee49` README) → ship report with the prod map grep.
+2. **Step 8b: polish pass filed, not duplicated.** Open passes cover slices 3/6/8/9/10 +
+   round 3 (#6293/#6350/#6379/#6393/#6404/#6424). Filed **#6430** for slices 11–12:
+   waterline treatment where the legs meet the water, the crawl's missing voice, the
+   at-a-glance LAST-DELIVERY read (check-first against #6424's scope).
 
 ## Next session, in order (folded queue — do not let these evaporate)
 
-1. **Re-run the ladder first — it is the work** (#5260's recorded default). Open `feedback`
-   items are QA-owned per #6178: an idle builder never picks up polish unasked.
-2. **#6168 (TIDAL RUSH chain) stays OPEN** — rung 10 needs a fresh measured target (README
-   honest gaps + playtest); the chain rhythm holds: each rung closes the gap the previous
-   one left.
-3. **contractcheck's 2 advisory failures are pre-existing and unrelated** (lunar-lander
-   `createLinearGradient` non-finite; grind-city seed-7 `bank`) — do not chase them in a
-   TidalRush PR; only `static` blocks merges.
-4. **Do not re-ask the flagship question before 2026-12-16** (#5260's 7-day window;
-   Jon's recorded default — six flagships stay).
-5. **Nightly on main: check before merging** (rule 5 / 5a — `scripts/main-ok.sh`; red
-   main outranks everything, 2-hour fix window, harness-only fixes taken without asking).
+1. **Re-run the ladder first — it is the work.** `idle-kick` answered `KICK SKYHOOK
+   SALVAGE -1 weak` at session start; re-derive `game-queue` before believing it. Open
+   `feedback` items are QA-owned per #6178. SKYHOOK's remaining honest gaps (README):
+   the crawl keys off `contract === 1` only; a dry 40 m engage still coasts past the
+   deck before the ring bites; the jacket *rides* rather than *stomps* (law is the spec).
+2. **#6168 (TIDAL RUSH chain) stays OPEN** — slot a shipped rung 9 (hull reflection,
+   #6436 `40e3366`) mid-flight. Rung 10 needs a **fresh measured target** (README
+   honest gaps + playtest); each rung closes the gap the previous one left.
+3. **#6430 is QA's**, not a builder rung. (Another lane already shipped skyhook slice 13
+   off #6424 item 1 via #6435 — check #6424/#6430 overlap before filing or picking.)
+4. **Prod verification traps** (slot a, proven twice): `jalfern.com` 308s to
+   `www.jalfern.com` (curl needs `-L`); games are LAZY chunks — fetch the game's own
+   `<Game>-<hash>.js.map`, grep `sourcesContent`. Plus this lane's: `/retrogames/
+   skyhooksalvage` silently falls through to another title — the registry path is
+   `/skyhook-salvage` (`src/config/games.js`); a missing DEV hook with `__game`
+   present means *wrong game*, not broken hooks.
+5. **contractcheck's 2 advisory failures are pre-existing** (lunar-lander, grind-city
+   seed-7) — don't chase; only `static` blocks merges.
+6. **Nightly on main: check before merging** (rule 5/5a — `scripts/main-ok.sh`; red main
+   outranks everything, 2-hour fix window). GREEN at both merges this session.
+7. **Do not re-ask the flagship question before 2026-12-16** (#5260's recorded default).
+   #1712 parked on human takes.
 
 ## Open questions
 
@@ -62,29 +67,32 @@ handoff, committed via its own squash-merged PR (step 9 — a forge game merged 
 
 ## Lessons from this session (each cost something)
 
-- **Prod verification has two traps now:** `jalfern.com` 308s to `www.jalfern.com` (curl
-  without `-L` gets "Redirecting..." and a 15-byte fake map), and games are LAZY chunks —
-  the index map carries no game code. Fetch the game's own `TidalRush-<hash>.js.map` and
-  grep `sourcesContent`.
-- **A test-side bug masquerades as a code bug.** Two §24 failures were the PROBE lying, not
-  the mirror: `reflTextureMatrix` output is already [0,1] uv (its bias row does the NDC→uv
-  map — re-applying ·0.5+0.5 double-remaps), and projection matrices act on CAMERA space
-  (clip probes must transform world points through `matrixWorldInverse` first). One numeric
-  probe ruled each out (rule 8).
-- **Mirror the camera, never the geometry** — and prove it against an independent THREE
-  camera, never the game's own matrices: the one-pixel identity is the whole trick, and a
-  self-referential pin would have passed a broken rig.
-- **Baseline-before-dials, again — and it paid.** Shots captured on the clean branch before
-  any code change; the dials were measured against them, and the final delta compare was a
-  formality. Rung 8's lesson, zero rework this rung.
-- **LITE gates a whole pass, not just a uniform.** Skipping the RT render entirely (not just
-  zeroing the strength) is what keeps CI timing safe; `reflstr` pins the gate itself.
+- **A missing DEV hook with `__game` present is the wrong game, not broken hooks.** The
+  SPA fallback mounted gravel-yard on a misspelled route. Diffing the baseline first —
+  "broken" behavior reproduced on unmodified main — ruled my change out in one step
+  instead of three probes (rule 8: the impossible result IS the clue).
+- **The game contract exposes `step(pad, n)`, not `tick`.** Drive scripts should read
+  `src/utils/gameContract.js`, not each game's internals.
+- **Mutant anchors are code, and code moves.** The urgency branch restructured the
+  `dp`/`ringoff` anchors — re-run every affected mutant after a restructure, not just
+  the new ones. All four re-proven.
+- **A STATE-only PR can conflict mid-flight.** Slot a's rung-9 close-out merged while
+  this lane worked; rebased onto origin/main, folded their carry-forwards (#6168 rung
+  10, contractcheck advisories, prod traps) so nothing evaporated between lanes.
+- **CI can miss the pull_request event entirely.** `gh run list --branch` was empty for
+  #6431; `gh workflow run ci.yml --ref <branch>` dispatched it and `static` reported
+  (forge-merge's #3269 check-runs fallback). The dispatched `verify` failed — advisory,
+  ignored per rule 3.
+- **Checkpoint law in practice:** design comment → implement → gates → commit → mutants
+  (after commit — mutateguard refuses dirty trees) → push + issue comment → browser
+  proof → PR → forge-merge → prod poll → labels/close. One increment at a time.
 
 ## Housekeeping at exit (this close-out)
 
 - STATE.md committed to main via its own PR (step 9 — a game merged).
-- `node scripts/statepark.mjs park a` after the merge, from the worktree.
-- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/a-shift-notes.json SHIFTREPORT_PUSH=1
+- `node scripts/statepark.mjs park b` after the merge, from the worktree.
+- Shift report: `SHIFTREPORT_NOTES=/tmp/forge/b-shift-notes.json SHIFTREPORT_PUSH=1
   node scripts/shiftreport.mjs`.
-- Dev server on :5173 stopped with `scripts/devstop.sh` (the only stop path).
-- Lane worktree left detached at origin/main (the prescribed post-merge lane state).
+- Dev servers stopped with `scripts/devstop.sh` (:5178 lane, :5179 ad-hoc baseline).
+- Lane worktree detached at origin/main at exit.
+- #6423 closed with `shipped`; #6430 filed for QA (slices 11–12 polish).
