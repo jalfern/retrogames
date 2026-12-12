@@ -2147,6 +2147,14 @@ riders' pads were always committed bytes.
   pose/joints read-back leg in tidaldrive (drawn mesh == logical state; the
   two moments differ at the KNEE, rest settles to zero). Mutants:
   `popweak` (retargeted to the hip push), `toeflat`, `kneefold`.
+   **Extended by #6581 (the arm chain):** the arms are a real shoulder →
+   elbow chain now (`mkArm` in art.js returns the `elbow` group; collinear
+   at rest, so the idle rider is byte-identical) and the elbow pays the
+   pitch verbs the shoulder can't — TUCK folds deep with the bike-tuck,
+   FLIP folds off the rail, HANDSTAND keeps a light reach-bend, ABSORB adds
+   the landing's squeeze; POP keeps the arm straight (#6168's law: extension,
+   not fold). Proven in-browser by the same pose/joints read-back (tidaldrive
+   #6581 leg: fold ranges per verb, pop straight, rest settles to zero).
 - In-bounds scenery shipped with #3159: seeded moored sloops and a bell buoy
   ride the drawn sea (no colliders — decorations never touch the rules).
   **CLOSED by #3218** — a seeded flock of three gulls now wheels over the
