@@ -739,6 +739,88 @@ Honest residue — the next rung's targets, measured not assumed:
   probe17 variant protocol, the head's finT must hold and P1 must stay 24/24.
   The slide is not the next target; the next rung needs a fresh measured one.
 
+## Rung 19 — the overshoot's anatomy: late crossings, wide turns (#6168)
+
+The fresh measured target rung 18 asked for: the A-class 16 (turn-limited
+overshoot) and the C-class 4 (crossings that never finish) — 20 rows of the
+69-miss baseline. `scripts/probe19.mjs` runs them: 12 seeds × 2 bays, a
+300-tick window per rival, judgment state read from the window's LAST entry
+(the trap: a probe reading state after `step()` sees `targetArc` already
+advanced by `syncTarget`, so `po` reads ≈ −spacing ≈ −38 and every row looks
+like a fresh approach — rung 18's probe18 hit the same wall and the fix is
+the same).
+
+**One disease, measured from the far side: the crossing is late, so the
+recovery turn is turn-limited.** Every one of the 20 rows fires the PROGRESS
+skip rule (`along > 14 || progress > targetArc + 14`): at judgment `po` sits
+at +13.5..+14.0 — 0.2 m of margin against the 14 m cap — and `along` spans
+10.7..14.1, with only 3 rows firing the `along` arm. All 20 complete their
+crossings UPSTREAM (`along` −14..−23 at the moment of judgment): the runway
+existed; the hull simply crossed too late to be judged. Then the physics
+takes over: the hull overshoots wide to +8.5..+13.6 m correct-side, and the
+full-lock turn radius `(v+3.2)/TURN_K` ≈ 12–15 m at the 11–14 m/s crossing
+speeds exceeds the remaining runway — the hull cannot bring the nose around
+before the gate circle closes behind it. 7 of 20 rows pass within minD
+9.0–9.9 m with sqCor 8.5–9.6: stalled just BELOW `DRIFT_W` = 9, in the dead
+zone where no law fires (rung 17 spent the drift-derivative class; this gap
+is below its floor by design). Airborne-heavy: airFrac 0.18–0.7, many
+crossings mid-air — every steer law is air-fenced (rung 8 canon), and slide
+keeps walking. The drift law fired on all 20 rows (active 14+4, meanWiden
+0.8–5.0); staging + ease read every row. Split: A-class 16 (MAKO 8 / TUNDRA
+8; storm 13; laps L1:4 L2:5 L3:7), C-class 4 (MAKO 2 / TUNDRA 2; storm 3;
+laps L2:2 L3:2).
+
+**The chosen cure: turn-radius ease.** The disease is a geometry problem —
+the turn radius is too big for the runway — so the cure shrinks the radius,
+not the aim: extend the rung-14 ease law's throttle read to wide-correct
+hulls. Gate shape: `sqCorrect > ~4`, `dGate < SQ_EASE_R` = 35, `speed >
+SQ_EASE_V` = 10, grounded, un-armed → throttle floor. At 13 m/s the radius
+is ≈ 14 m; floored to 10 m/s it is ≈ 11 m, and the post-crossing overshoot
+converges inside the runway instead of stalling at minD 9–10. The
+`sqCorrect > 4` fence keeps the design-line hulls (MAKO 2.3 m, TUNDRA 3.6 m
+off the buoys) untouched — their whole margin is 0.4–1.7 m, and the sweep
+decides whether 4 is the right floor. This is not a spent family: gust
+compensation (rung 18) and drift-derivative shapes (rung 17, W=5/7.5/8/9/10
+all swept) are different mechanisms; the read-move (rung 16) is law, and
+this bends speed, not reading.
+
+**The verdict: the ease family is SPENT — two shapes measured, both losses.**
+Through the probe17 protocol (24 races; baseline Σ69 / P1 24/24 / finT 79.5 /
+gap 11.2):
+
+| shape | Σ | P1 | finT | gap | byGate | byName |
+|---|---|---|---|---|---|---|
+| `SQ_TURN_W = 4`, floor 0.3, window 35 | **75** | 24/24 | 79.5 | 21.3 | {2:5, 3:30, 4:14, 5:7, 6:3, 7:11, 8:3, 9:2} | {TUNDRA:20, KAI:42, MAKO:13} |
+| `SQ_TURN_W = 8`, same floor/window | **93** | 24/24 | 79.5 | 13.6 | sunny 7→26; {2:14, 3:28, 4:13, 5:6, 6:4, 7:11, 8:15, 9:2} | {MAKO:35, KAI:42, TUNDRA:16} |
+
+W=4: the read wakes on EVERY wide-correct hull inside 35 m — including the
+4–8 m band of hulls that are converging fine mid-leg. Decelerating them
+re-rolls the approach geometry (gate 4 doubles, 7→14) and the N-body cascade
+pays KAI +2 through bump coupling — the head bleeds even though autoPad never
+reads the law. W=8 was meant to narrow the read to true overshoot; instead it
+re-rolled the CALM-water cascade (sunny misses 7→26, MAKO 15→35), where the
+overshoot rows barely live. The mechanism is rung 18's disease wearing a new
+coat: a throttle floor changes the approach geometry of every hull it reads,
+and the reroll dominates the cure — the 7 stall rows below DRIFT_W are real,
+but the only canon-reachable cure (speed) costs more field than it saves.
+
+Honest residue after rung 19 — measured, not assumed:
+
+- **Σ69 stands.** The A-class 16 and C-class 4 are still the residue; their
+  anatomy is now known (late crossing → turn-limited recovery → stall below
+  DRIFT_W), and the speed cure is spent. What is left is either a law that
+  reaches the AIRBORNE crossings (the air canon forbids it — rung 8) or a
+  physics change to the crossing itself, which is the game's, not the AI's.
+- The dead zone below DRIFT_W (sqCor 4–9, converging-or-stalling) is a
+  measured gap, not a blind spot with a trigger: W=4 proves a read there
+  re-rolls the field. Do not re-open it without a mechanism that reads
+  post-crossing state only (the overshoot happens AFTER judgment — every law
+  in rivalPad reads the NEXT gate, and the recovery turn is aimed at it).
+- KAI's 40 remain untouchable by design; gate 3's 28 are 22 KAI's.
+- The protocol is the deliverable again: probe19 anatomy + probe17 variant
+  protocol, sim.js byte-identical to the rung-17/18 ship, Σ69 reproduced
+  bit-exact after revert.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
