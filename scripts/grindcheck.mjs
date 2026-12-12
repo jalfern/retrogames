@@ -24,6 +24,13 @@ const ok = (name, cond, extra = '') => {
     if (!cond) fails++
 }
 
+// #6688: the yield law's ULP tie band — mirrors src/games/GrindCity/art.js.
+// A peer's ink counts toward the merged ring when its base is within this of
+// the peak, not only on exact float equality: adjacent-tick bases differ by
+// ≈ 0.0107 (0.45 / RIPPLE_LIFE_S / 60), four orders above, so adjacent-tick
+// rings never merge — only a ULP-off twin does.
+const YIELD_TIE_EPS = 1e-6
+
 // #6191 — generic re-root for data-URL import mutants. Every `from './X.js'`
 // in a source text becomes a file URL under src/games/GrindCity/, so mutant
 // modules resolve without hand-extended family lists (the 30 false SURVIVORS
@@ -22796,7 +22803,7 @@ const WORDS62 = {
     // COVERING SET: the shader carries the point test (0.82·rj ≤ d ≤ rj — the
     // matched literal, pinned on both sides: bandCovers in JS, the step's
     // factors in GLSL), the peak/tied accumulation with its RESET (a higher
-    // peer restarts the tie count, an equal extends it), and the law's mirror
+    // peer restarts the tie count, an equal within YIELD_TIE_EPS extends it — #6688's ULP band), and the law's mirror
     // (yieldRatio's guard order — write-over BEFORE the tied branches), the
     // varying rides the curved film (modelMatrix · position), the feed is
     // per-ring uniforms (uPeers minus self, uPeerBase — the peers' fade bases,
@@ -22814,7 +22821,7 @@ const WORDS62 = {
     // byte-for-byte so probe and law can never drift apart silently. Each
     // idiom now appears exactly 2×: bandCovers/yieldSample's occurrence
     // first, the probe's second.
-    ok('#3941 slice 209 the crossing reads the younger film — the fragment shader carries the point test (0.82·rj ≤ d ≤ rj at the pixel\'s OWN world position, gated to the live peer count, unused slots rj = −1 can never cover), the peak/tied accumulation over the covering set with its RESET (a higher peer restarts the tie count, an equal extends it) and the law\'s mirror in yieldRatio\'s guard order (base < peak → 0 write-over BEFORE the tied branches; sole peak → 1; tied → 208\'s identity over the peak), the varying rides the curved film (modelMatrix · position — curveRing writes it every tick), the feed is per-ring uniforms (uPeers minus self, uPeerBase — the peers\' fade bases the peak reads, uPeerCount, uBase; fadeBase stays ONE source — slice 202\'s advance fade line byte-identical, the expression appears exactly 2×), customProgramCacheKey guards the variant, spawn AND the step\'s curving pass both fill it, the probes sample the same law at the same lattice points 207\'s attribute carried, and coveringK + kYield + 207\'s vertex carrier left the file (superseded — the root is the TIED count, not the covering count)',
+    ok('#3941 slice 209 the crossing reads the younger film — the fragment shader carries the point test (0.82·rj ≤ d ≤ rj at the pixel\'s OWN world position, gated to the live peer count, unused slots rj = −1 can never cover), the peak/tied accumulation over the covering set with its RESET (a higher peer restarts the tie count, an equal within YIELD_TIE_EPS extends it) and the law\'s mirror in yieldRatio\'s guard order (base < peak → 0 write-over BEFORE the tied branches; sole peak → 1; tied → 208\'s identity over the peak), the varying rides the curved film (modelMatrix · position — curveRing writes it every tick), the feed is per-ring uniforms (uPeers minus self, uPeerBase — the peers\' fade bases the peak reads, uPeerCount, uBase; fadeBase stays ONE source — slice 202\'s advance fade line byte-identical, the expression appears exactly 2×), customProgramCacheKey guards the variant, spawn AND the step\'s curving pass both fill it, the probes sample the same law at the same lattice points 207\'s attribute carried, and coveringK + kYield + 207\'s vertex carrier left the file (superseded — the root is the TIED count, not the covering count)',
         n209(artMut209, 'function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }') === 1
         && n209(artMut209, fadeExpr209) === 2
         && n209(artMut209, fadeLine209) === 1
@@ -22826,7 +22833,8 @@ const WORDS62 = {
         && n209(artMut209, rline209) === 1
         && n209(artMut209, 'function coveringPeak(it, field, wx, wz) {') === 1
         && n209(artMut209, 'if (pb > peak) { peak = pb; tied = 1 }') === 1
-        && n209(artMut209, 'else if (pb === peak) tied += 1') === 1
+        && n209(artMut209, 'export const YIELD_TIE_EPS = 1e-6') === 1
+        && n209(artMut209, 'else if (Math.abs(pb - peak) < YIELD_TIE_EPS) tied += 1') === 1
         && n209(artMut209, 'function peerYield(it, field) {') === 1
         && n209(artMut209, selfline209) === 1
         && n209(artMut209, 'u.uPeers.value[n].set(j.x, j.z, j.mesh.scale.x)') === 1
@@ -22860,7 +22868,7 @@ const WORDS62 = {
         && n209(artMut209, 'float pb = uPeerBase[i];') === 1
         && n209(artMut209, coverline209) === 1
         && n209(artMut209, resetline209) === 1
-        && n209(artMut209, 'else if ( pb == aPeak ) { aTied += 1.0; }') === 1
+        && n209(artMut209, 'else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }') === 1
         && n209(artMut209, ratioline209) === 1
         && n209(artMut209, 'diffuseColor.a *= ratio;') === 1
         && n209(artMut209, 'new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)') === 1
@@ -22933,7 +22941,8 @@ const WORDS62 = {
     const ratio208Of = (base, k) => (k === 1 || base <= 0 ? 1 : (1 - Math.pow(1 - base, 1 / k)) / base)
     // The covering set's answer at a point — the check's OWN peak/tied over
     // the live field (self counted: its own ink is over the film underneath
-    // it; the RESET — a higher peer restarts the count, an equal extends).
+    // it; the RESET — a higher peer restarts the count, an equal within
+    // YIELD_TIE_EPS extends — #6688's ULP band).
     const peakOf209 = (it, field, wx, wz) => {
         let peak = baseOf209(it)
         let tied = 1
@@ -22941,7 +22950,7 @@ const WORDS62 = {
             if (j === it || !covers209(j, wx, wz)) continue
             const pb = baseOf209(j)
             if (pb > peak) { peak = pb; tied = 1 }
-            else if (pb === peak) tied += 1
+            else if (Math.abs(pb - peak) < YIELD_TIE_EPS) tied += 1
         }
         return { peak, tied }
     }
@@ -23005,7 +23014,7 @@ const WORDS62 = {
     const emitOK209 = stub209.vertexShader.includes('vPixelWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;')
         && stub209.fragmentShader.includes(emitline209)
         && stub209.fragmentShader.includes(resetline209)
-        && stub209.fragmentShader.includes('else if ( pb == aPeak ) { aTied += 1.0; }')
+        && stub209.fragmentShader.includes('else if ( abs( pb - aPeak ) < 0.000001 ) { aTied += 1.0; }')
         && stub209.fragmentShader.includes(ratioline209)
         && stub209.fragmentShader.includes('diffuseColor.a *= ratio;')
         && stub209.uniforms.uPeers === loneA209.uniforms.uPeers
@@ -23230,7 +23239,7 @@ const WORDS62 = {
  // ARE float32) while uBase reads float64 in JS, but the GPU stores the
  // uniform float32, so the walk seeds the peak with Math.fround — the tie
  // semantics are float32-exact. A same-tick pair walks bit-identical ages
- // ⟹ bit-identical fadeBase ⟹ the tie FORMS (pb == aPeak); a younger third
+ // ⟹ bit-identical fadeBase ⟹ the tie FORMS (abs(pb - aPeak) < YIELD_TIE_EPS — #6688's band); a younger third
  // ring over the pair walks a HIGHER base ⟹ the tie BREAKS (RESET — peak =
  // the young base, tied = 1). This slice spends ZERO bytes on the engine —
  // the crowd rides 209's feed as-is. Mutant: crowdcap clips the crowd count
@@ -23247,7 +23256,7 @@ const WORDS62 = {
      const countline210 = 'u.uPeerCount.value = n'
      const gate210 = 'float covered = step( ${RIPPLE_INNER} * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
      const reset210 = 'if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }'
-     const tieline210 = 'else if ( pb == aPeak ) { aTied += 1.0; }'
+     const tieline210 = 'else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }'
      const artMut210 = MUT === 'crowdcap'
          ? artRaw210.replace(countline210, 'u.uPeerCount.value = Math.min(n, 1)')
          : artRaw210
@@ -23262,7 +23271,7 @@ const WORDS62 = {
      // base), and no crowd vocabulary reaches puddles.js or sim.js (zero
      // bytes outside the check — the 'slice 210' marker appears nowhere in
      // the engine: the walk rides 209's feed as-is).
-     ok('#3941 slice 210 the crowd rides the feed untouched — the count answers the TRUE fill count (crowdcap\'s Math.min(n, 1) clips the crowd — the third ring\'s slot never answers — and reds this pin), the pool admits the crowd (RIPPLE_POOL = 10), every peer slot carries its center + radius + fade base in FIELD ORDER (the walk\'s iteration order), the shader seeds the peak at uBase and walks the RESET (a higher peer restarts the tie count) and the tie (an equal extends it) gated to the live count, fadeBase stays ONE source (the tie\'s precondition — same tick ⟹ bit-identical age ⟹ bit-identical base — float64-exact in JS, float32-exact in the carrier), and this slice spent ZERO bytes on the engine (no \'slice 210\' marker in art.js) or on puddles.js / sim.js (no crowd vocabulary reaches the law)',
+     ok('#3941 slice 210 the crowd rides the feed untouched — the count answers the TRUE fill count (crowdcap\'s Math.min(n, 1) clips the crowd — the third ring\'s slot never answers — and reds this pin), the pool admits the crowd (RIPPLE_POOL = 10), every peer slot carries its center + radius + fade base in FIELD ORDER (the walk\'s iteration order), the shader seeds the peak at uBase and walks the RESET (a higher peer restarts the tie count) and the tie (an equal within YIELD_TIE_EPS extends it) gated to the live count, fadeBase stays ONE source (the tie\'s precondition — same tick ⟹ bit-identical age ⟹ bit-identical base — float64-exact in JS, float32-exact in the carrier), and this slice spent ZERO bytes on the engine (no \'slice 210\' marker in art.js) or on puddles.js / sim.js (no crowd vocabulary reaches the law)',
          n210(artMut210, countline210) === 1
          && n210(artMut210, 'const RIPPLE_POOL = 10') === 1
          && n210(artMut210, 'u.uPeers.value[n].set(j.x, j.z, j.mesh.scale.x)') === 1
@@ -23311,7 +23320,7 @@ const WORDS62 = {
          }),
      })
      // THE WALK — the shader's OWN iteration over the wire slots: the point
-     // test per slot, the RESET at a higher base, the tie at an equal one,
+     // test per slot, the RESET at a higher base, the tie at an equal one within YIELD_TIE_EPS (#6688),
      // 'under' at a lower one; the peak seeded at Math.fround(uBase) — the
      // GPU's float32 store of the ring's own fade. The trace is the witness:
      // the final ratio cannot show a stale tie (a RESET leaves base < peak
@@ -23326,7 +23335,7 @@ const WORDS62 = {
              const d = Math.hypot(wx - p.x, wz - p.z)
              if (!(d >= 0.82 * p.r && d <= p.r)) continue
              if (p.b > peak) { peak = p.b; tied = 1; trace.push('reset') }
-             else if (p.b === peak) { tied += 1; trace.push('tie') }
+             else if (Math.abs(p.b - peak) < YIELD_TIE_EPS) { tied += 1; trace.push('tie') }
              else trace.push('under')
          }
          return { peak, tied, trace }
@@ -23494,8 +23503,8 @@ const WORDS62 = {
  // same-tick pair shares one credit exactly. The open question this slice
  // answers: when THREE rings share a tick — one law, one age, one base — is
  // the credit still the credit? The engine law already says the answer:
- // `coveringPeak`'s tie branch (`else if (pb === peak) tied += 1`) and the
- // shader's own (`else if ( pb == aPeak ) { aTied += 1.0; }`) never break at
+ // `coveringPeak`'s tie branch (Math.abs(pb - peak) < YIELD_TIE_EPS — the
+ // ULP band, #6688) and the shader's own (abs( pb - aPeak ) < eps) never break at
  // any population, and the ratio's root is the TIED count — (1 − (1−peak)
  // ^(1/m))/peak at m = 3 is 208's identity three bodies deep. So this leg
  // TRIES to break the three-equals law at every tick it can: three same-tick
@@ -23541,9 +23550,9 @@ const WORDS62 = {
      const artRaw211 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
      const pudRaw211 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
      const simRaw211 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
-     const tieline211 = 'else if ( pb == aPeak ) { aTied += 1.0; }'
+     const tieline211 = 'else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }'
      const artMut211 = MUT === 'tieflat'
-         ? artRaw211.replace(tieline211, 'else if ( pb == aPeak ) { aTied = 1.0; }')
+         ? artRaw211.replace(tieline211, 'else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied = 1.0; }')
          : artRaw211
      const n211 = (s, sub) => s.split(sub).length - 1
 
@@ -23555,7 +23564,7 @@ const WORDS62 = {
      // seeds its peak from it), and no crowd vocabulary reaches puddles.js
      // or sim.js (zero bytes outside the check — the 'slice 211' marker
      // appears nowhere in the engine).
-     ok('#3941 slice 211 the identity among THREE equals rides 209/210\'s feed untouched — the tie branch is the engine\'s ONE `aTied` line (`else if ( pb == aPeak ) { aTied += 1.0; }`; tieflat\'s `aTied = 1.0` reset reds this pin — a tie that RESETS instead of extending is exactly the disease this leg signs: three equals would answer tied = 1 and collapse to the lone-peak answer), fadeBase stays ONE source (same tick ⟹ bit-identical age ⟹ bit-identical base — the identity\'s precondition), the ring\'s own base rides the ONE feed line (`u.uBase.value = fadeBase(it)` — the walk seeds its peak from it, float64-exact in JS / float32-exact in the carrier), and this slice spent ZERO bytes on the engine (no \'slice 211\' marker in art.js) or on puddles.js / sim.js (no crowd vocabulary reaches the law — the crowd rides 209/210\'s feed as-is)',
+     ok('#3941 slice 211 the identity among THREE equals rides 209/210\'s feed untouched — the tie branch is the engine\'s ONE `aTied` line (`else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }`; tieflat\'s `aTied = 1.0` reset reds this pin — a tie that RESETS instead of extending is exactly the disease this leg signs: three equals would answer tied = 1 and collapse to the lone-peak answer), fadeBase stays ONE source (same tick ⟹ bit-identical age ⟹ bit-identical base — the identity\'s precondition), the ring\'s own base rides the ONE feed line (`u.uBase.value = fadeBase(it)` — the walk seeds its peak from it, float64-exact in JS / float32-exact in the carrier), and this slice spent ZERO bytes on the engine (no \'slice 211\' marker in art.js) or on puddles.js / sim.js (no crowd vocabulary reaches the law — the crowd rides 209/210\'s feed as-is)',
          n211(artMut211, tieline211) === 1
          && n211(artMut211, 'function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }') === 1
          && n211(artMut211, 'u.uBase.value = fadeBase(it)') === 1
@@ -23597,7 +23606,8 @@ const WORDS62 = {
      })
      // THE WALK (210's): the shader's OWN iteration over the wire slots — the
      // point test per slot, the RESET at a higher base, the tie at an equal
-     // one, 'under' at a lower one; the peak seeded at Math.fround(uBase).
+     // one within YIELD_TIE_EPS (#6688's band), 'under' at a lower one; the
+     // peak seeded at Math.fround(uBase).
      const walk211 = (it, wx, wz) => {
          const w = wire211(it)
          let peak = Math.fround(w.base)
@@ -23607,7 +23617,7 @@ const WORDS62 = {
              const d = Math.hypot(wx - p.x, wz - p.z)
              if (!(d >= 0.82 * p.r && d <= p.r)) continue
              if (p.b > peak) { peak = p.b; tied = 1; trace.push('reset') }
-             else if (p.b === peak) { tied += 1; trace.push('tie') }
+             else if (Math.abs(p.b - peak) < YIELD_TIE_EPS) { tied += 1; trace.push('tie') }
              else trace.push('under')
          }
          return { peak, tied, trace }
@@ -23752,6 +23762,61 @@ const WORDS62 = {
      }
      ok('#3941 slice 211 the runtime proof, the identity among THREE equals — three same-tick rings (A(0,0,0), B(-0.30,0,0), C(+0.30,0,0) — bit-identical fade at EVERY frame, the identity\'s precondition, CHECKED not assumed) on one ripple law, walked through each ring\'s FIELD witness: at EVERY frame where A carries lattice points covered by ALL THREE (the window opens at f = 10 — pre-window frames are the single-coverage regime, signed with nothing), EACH ring\'s wire answers count 2 in FIELD ORDER (A: [B, C], B: [A, C], C: [A, B] — bases on the Float32Array carrier at 1e-6, uBase EXACT), and the shader-order walk at every triple-covered point traces EXACTLY tie,tie — tied = 3, peak = fround(base) EXACTLY: three equal credits on the peak, never two, never a reset (the tie EXTENDS twice and never breaks — the identity the tie line carries; B\'s and C\'s own covered sets walk the same). At the best worst-band-margin point of A\'s triple-covered set (signed only where the margin clears 1e-6 — the unitR = 0.82 edge vertices sit on hypot rounding until f = 13) the float32-world composite 1−(fb·r3)³ lands on fb EXACTLY (< 1e-12) and the float64-world src-over composite over {A, B, C} lands on baseA (< 1e-6) — the field\'s crowd is the algebra of the walk, to the last float bit, three bodies deep — while the no-thinning disease 1−(1−fb)³ stays more than 0.01 away (three partials SUM; they never collapse to one body\'s share); crossAlpha() signs the m = 3 identity (1−(1−b)^(1/3))/b EXACTLY at EVERY walk frame, thinShare stays strictly between 0 and 1, and the law holds at EVERY walk frame (persistence — ≥ 5 walk frames and ≥ 5 composite frames; the rings die together at f = 44, life 0.7 s; the poll steps from frame 0 — the spawn fills only the new ring\'s uniforms). The stale-tie disease is INVISIBLE in the ratio (a RESET leaves base < peak and the write-over guard fires first — 210\'s lesson), so the WALK is the witness: tieflat\'s resetting tie would answer tied = 1 and collapse the composite to the lone-peak answer — the tie,tie trace reds it',
          crowdOK211 && walkFrames211 >= 5 && compositeFrames211 >= 5)
+}
+
+// ── #6688 — THE ULP BAND: a tie is an equal within YIELD_TIE_EPS, not an
+// exact float equality ──
+ // The law's tie test rode exact equality on both sides (GLSL `pb == aPeak`,
+ // JS `pb === peak`). A peer ring one float-ulp off the peak — a float32
+ // carrier read, a fround'd age — fell through both the tie and the RESET,
+ // and the crowd's credit collapsed toward the lone peak. #6688 widens both
+ // tests to |pb − peak| < YIELD_TIE_EPS; art.js exports the constant and the
+ // emitted GLSL interpolates it (0.000001).
+ //
+ // The runtime legs below call the module's EXPORTED coveringPeak/yieldRatio
+ // directly — the deliberate exception to the 209/210/211 style that never
+ // calls the law's functions: only a direct call reds when art.js reverts to
+ // `===` (a ULP-off peer would then answer tied = 1, not 2). The source pins
+ // in 209's block carry the text mirrors; this block signs the behavior.
+{
+     const artRaw6688 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+     const n6688 = (s, sub) => s.split(sub).length - 1
+     const epsline6688 = 'export const YIELD_TIE_EPS = 1e-6'
+     const jstie6688 = 'else if (Math.abs(pb - peak) < YIELD_TIE_EPS) tied += 1'
+     const glstie6688 = 'else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }'
+     ok('#6688 the tie band rides ONE source on both sides — the ULP constant is exported once, the JS tie reads it, the GLSL tie interpolates it, and both old exact-equality forms are gone (a revert to `pb === peak` or `pb == aPeak` reds this pin)',
+         n6688(artRaw6688, epsline6688) === 1
+         && n6688(artRaw6688, jstie6688) === 1
+         && n6688(artRaw6688, glstie6688) === 1
+         && n6688(artRaw6688, 'else if (pb === peak) tied += 1') === 0
+         && n6688(artRaw6688, 'else if ( pb == aPeak ) { aTied += 1.0; }') === 0)
+     // The ULP-off pair: self.age = 0.3, peer.age = Math.fround(0.3) — the
+     // peer's fade base lands ≈ 7.7e-9 below self's, one float32 ulp inside
+     // the band: under `===` the peer is neither tie nor reset and the credit
+     // collapses; under the band it counts IN.
+     const AA6688 = await import('../src/games/GrindCity/art.js')
+     const PL6688 = await import('../src/games/GrindCity/puddles.js')
+     const baseOf6688 = it => 0.45 * (1 - it.age / PL6688.RIPPLE_LIFE_S)
+     const ring6688 = age => ({ x: 0, z: 0, age, mesh: { scale: { x: 2 } } })
+     const self6688 = ring6688(0.3)
+     const peer6688 = ring6688(Math.fround(0.3))
+     const baseSelf6688 = baseOf6688(self6688)
+     const cpUlp6688 = AA6688.coveringPeak(self6688, [self6688, peer6688], 1.8, 0)
+     const m2_6688 = (1 - Math.pow(1 - baseSelf6688, 1 / 2)) / baseSelf6688
+     const ratioUlp6688 = AA6688.yieldRatio(baseSelf6688, cpUlp6688.peak, cpUlp6688.tied)
+     // The guard: a real adjacent-tick peer (age + 1/60) is ≈ 0.0107 away —
+     // four orders above the band — so it never merges.
+     const peerTick6688 = ring6688(0.3 + 1 / 60)
+     const cpTick6688 = AA6688.coveringPeak(self6688, [self6688, peerTick6688], 1.8, 0)
+     const ratioTick6688 = AA6688.yieldRatio(baseSelf6688, cpTick6688.peak, cpTick6688.tied)
+     ok('#6688 the ULP band signs at runtime — a float32-ulp-off peer (age fround\'d, base ≈ 7.7e-9 below self\'s) counts INTO the tie: coveringPeak answers peak = self\'s base bit-exact (the peer is lower — no reset) with tied = 2, and yieldRatio answers the m = 2 identity (1 − (1 − b)^(1/2))/b EXACTLY (=== against the locally-computed float64 expression — bit-exact, no tolerance); an adjacent-tick peer (age + 1/60, base ≈ 0.0107 away — four orders above the band) never merges: tied = 1 and the ratio is EXACTLY 1 (the lone-peak identity, === again — the band is wide enough for a ULP twin, narrow enough that no real neighbor rides it)',
+         AA6688.YIELD_TIE_EPS === YIELD_TIE_EPS
+         && cpUlp6688.peak === baseSelf6688
+         && cpUlp6688.tied === 2
+         && ratioUlp6688 === m2_6688 && m2_6688 !== 1
+         && cpTick6688.peak === baseSelf6688
+         && cpTick6688.tied === 1
+         && ratioTick6688 === 1)
 }
 
 // ── #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE: the matched
@@ -24097,7 +24162,7 @@ const WORDS62 = {
                         if (d >= FAKE_INNER214 * pr.z && d <= pr.z && count >= i) {
                             const pb = pbs[i]
                             if (pb > aPeak) { aPeak = pb; aTied = 1 }
-                            else if (pb === aPeak) aTied += 1
+                            else if (Math.abs(pb - aPeak) < YIELD_TIE_EPS) aTied += 1
                         }
                     }
                     const ratio = base32 <= 0 ? 1 : base32 < aPeak ? 0 : aTied <= 1 ? 1 : (1 - Math.pow(1 - aPeak, 1 / aTied)) / aPeak
@@ -24342,7 +24407,7 @@ const WORDS62 = {
                         if (d >= FAKE_INNER215 * pr.z && d <= pr.z && count >= i) {
                             const pb = pbs[i]
                             if (pb > aPeak) { aPeak = pb; aTied = 1 }
-                            else if (pb === aPeak) aTied += 1
+                            else if (Math.abs(pb - aPeak) < YIELD_TIE_EPS) aTied += 1
                         }
                     }
                     const ratio = base32 <= 0 ? 1 : base32 < aPeak ? 0 : aTied <= 1 ? 1 : (1 - Math.pow(1 - aPeak, 1 / aTied)) / aPeak

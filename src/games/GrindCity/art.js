@@ -592,9 +592,15 @@ function bandCovers(j, wx, wz) {
 // write-over, not the lone-peak branch. The fragment shader mirrors this per
 // pixel (pinned on both sides by grindcheck's 209 block); the DEV probes below
 // sample it at the lattice.
-function yieldRatio(base, peak, tied) {
+export function yieldRatio(base, peak, tied) {
     return base <= 0 ? 1 : base < peak ? 0 : tied === 1 ? 1 : (1 - Math.pow(1 - peak, 1 / tied)) / peak
 }
+
+// #6688 — the tie is ULP-tolerant: exact float equality is fragile across the
+// two mirrors, so the peer bases are compared within this epsilon. The
+// per-tick base gap is ≈ 0.0107 (0.45 / 0.7 / 60) — FOUR orders above eps —
+// so adjacent-tick rings never merge by accident.
+export const YIELD_TIE_EPS = 1e-6
 
 // #3941 slice 209 — the covering set's answer at a point: { peak: the max
 // fadeBase over self + the peers whose band covers the pixel (the YOUNGEST
@@ -603,14 +609,14 @@ function yieldRatio(base, peak, tied) {
 // the count (peak rises, tied = 1); an equal peer extends it (tied += 1).
 // coveringK (slice 208's plain count) is SUPERSEDED out — the root is the
 // TIED count, not the covering count.
-function coveringPeak(it, field, wx, wz) {
+export function coveringPeak(it, field, wx, wz) {
     let peak = fadeBase(it)
     let tied = 1
     for (const j of field) {
         if (j === it || !bandCovers(j, wx, wz)) continue
         const pb = fadeBase(j)
         if (pb > peak) { peak = pb; tied = 1 }
-        else if (pb === peak) tied += 1
+        else if (Math.abs(pb - peak) < YIELD_TIE_EPS) tied += 1
     }
     return { peak, tied }
 }
@@ -726,7 +732,7 @@ export function buildRipples(scene) {
 		float pb = uPeerBase[i];
 		if ( covered > 0.5 ) {
 			if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }
-			else if ( pb == aPeak ) { aTied += 1.0; }
+			else if ( abs( pb - aPeak ) < ${YIELD_TIE_EPS} ) { aTied += 1.0; }
 		}
 	}
 	float ratio = ( uBase <= 0.0 ) ? 1.0 : ( uBase < aPeak ) ? 0.0 : ( aTied <= 1.0 ) ? 1.0 : ( 1.0 - pow( 1.0 - aPeak, 1.0 / aTied ) ) / aPeak;
