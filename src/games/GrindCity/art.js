@@ -505,6 +505,21 @@ export const RIPPLE_POOL = 10
 // grade table's third row, the board tile's box) and stay literals.
 export const RIPPLE_INNER = 0.82
 
+// #3941 slice 215 — THE INK ANSWERS THE YIELD: the band's share of the film
+// signs itself with COLOR. The crossing band (the identity — two same-age
+// films tie at ratio ≈ 0.5–0.6) reads as a deeper blue, not only thinner
+// alpha: the fragment shader adds
+// RIPPLE_INK × (1 − ratio) to totalEmissiveRadiance — the one wire-dependent
+// channel the framebuffer probe's unlit render still carries (its hide pass
+// kills the lights, the FloatType target skips tone mapping and answers
+// linear, and scene.environment is wire-independent — so with NoBlending the
+// A/B pixel difference IS the ink times the share, exactly). The value is the
+// palette's own denim (WATER_RGB's family — reuse, not invention); INK3 is
+// the module-level linear conversion the shader interpolates (WATER_RGB is
+// the same pattern). Lone film: share 0, the look is byte-identical to 214.
+export const RIPPLE_INK = 0x2c4a7c
+const INK3 = new THREE.Color(RIPPLE_INK)
+
 // The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
 // outer edge (unitR = 1) sits at localY 0 (it IS the crest line the origin
 // rides); inner rows dip by the raised cosine's own fall toward the peak.
@@ -679,9 +694,12 @@ export function buildRipples(scene) {
         // mirror (base < peak → 0 write-over, sole peak → 1, tied → 208's
         // identity). diffuseColor is already `vec4(diffuse, opacity)` here
         // (slice 202's fade rides opacity, byte-untouched); the ratio
-        // multiplies the ALPHA only. customProgramCacheKey keeps the variant
-        // from colliding with a plain standard material.
-        mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield209'
+        // multiplies the ALPHA — and slice 215's share (1 − ratio) signs the
+        // band with RIPPLE_INK's emissive light (the ink answers the yield;
+        // the alpha line itself stays byte-identical).
+        // customProgramCacheKey keeps the variant from colliding with a plain
+        // standard material.
+        mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield215'
         mesh.material.onBeforeCompile = (shader) => {
             shader.uniforms.uPeers = yieldU.uPeers
             shader.uniforms.uPeerBase = yieldU.uPeerBase
@@ -712,7 +730,15 @@ export function buildRipples(scene) {
 		}
 	}
 	float ratio = ( uBase <= 0.0 ) ? 1.0 : ( uBase < aPeak ) ? 0.0 : ( aTied <= 1.0 ) ? 1.0 : ( 1.0 - pow( 1.0 - aPeak, 1.0 / aTied ) ) / aPeak;
-	diffuseColor.a *= ratio;`)
+	diffuseColor.a *= ratio;
+	// slice 215 — the ink answers the yield: the band's share is the mirror's
+	// OWN complement (share = 1 - ratio), and the film signs it with emissive
+	// light — the one wire-dependent channel the framebuffer probe's unlit
+	// render still carries. Lone: share 0, the look is byte-identical to 214.
+	// Write-over: share 1 (alpha 0 — invisible in the game, visible to the
+	// probe). Identity: the crossing band deepens toward RIPPLE_INK.
+	float share = 1.0 - ratio;
+	totalEmissiveRadiance += vec3(${INK3.r}, ${INK3.g}, ${INK3.b}) * share;`)
         }
         mesh.visible = false
         mesh.renderOrder = 4
@@ -880,7 +906,14 @@ export function buildRipples(scene) {
     // SNAPSHOT of the field (the live field's reused array, copied: the
     // probe's own renders must not churn it). Mismatch gate |Δ| > 1e-3,
     // bBad = |αB − opacity| > 1e-4, branches tallied writeover/lone/identity,
-    // the worst witness rounded to 6 dp. EVERY byte of state is restored in
+    // the worst witness rounded to 6 dp. #3941 slice 215 — the probe signs
+    // the COLOR axis on the same gated pixels: emissive is the one
+    // wire-dependent channel the unlit render carries (the hide pass kills
+    // the lights, the FloatType target skips tone mapping and answers linear,
+    // scene.environment is wire-independent), so with NoBlending
+    // (rgbA − rgbB) IS INK3 × share — signed against the SAME mirror ratio at
+    // the SAME 1e-3 gate (colorBad / colorMaxDelta / shareMax / colorWorst;
+    // per-ring colorBad). EVERY byte of state is restored in
     // finally — visibility, blending, the wire (re-yield from the snapshot),
     // background, clear color, autoClear, the render target — and the
     // controlled triple (opts.triple: A(cx,cz) + B(cx+1.2·rA, cz) SAME age —
@@ -894,7 +927,7 @@ export function buildRipples(scene) {
         const triple = opts.triple === true
         const mode = triple ? 'triple' : 'live'
         if (!renderer.extensions || !renderer.extensions.has('EXT_color_buffer_float')) {
-            return { unsupported: true, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
+            return { unsupported: true, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, colorBad: 0, colorMaxDelta: 0, shareMax: 0, colorWorst: null, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
         }
         const cx = opts.cx ?? 0
         const cz = opts.cz ?? 0
@@ -942,7 +975,7 @@ export function buildRipples(scene) {
             field = liveField().slice()
             const probeRings = triple ? tri : field
             if (!probeRings.length) {
-                return { unsupported: false, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
+                return { unsupported: false, mode, rings: 0, sampled: 0, mismatches: 0, bBad: 0, gated: 0, maxDelta: 0, colorBad: 0, colorMaxDelta: 0, shareMax: 0, colorWorst: null, branches: { writeover: 0, lone: 0, identity: 0 }, side: 0, worst: null, perRing: [] }
             }
             // The frustum: the probed rings' bbox ± radii, 0.25 m of pad per
             // side; the buffer is square at ≥ 110 px/m on its densest axis.
@@ -988,7 +1021,9 @@ export function buildRipples(scene) {
             const bufB = new Float32Array(side * side * 4)
             const pv = new THREE.Vector3()
             let sampled = 0, mismatches = 0, bBad = 0, gated = 0, maxDelta = 0
+            let colorBad = 0, colorMaxDelta = 0, shareMax = 0
             let worst = null
+            let colorWorst = null
             const branches = { writeover: 0, lone: 0, identity: 0 }
             const perRing = []
             for (const it of probeRings) {
@@ -1003,7 +1038,7 @@ export function buildRipples(scene) {
                 const op = it.mesh.material.opacity
                 const base = fadeBase(it)
                 const peers = field.filter((j) => j !== it)
-                let rSampled = 0, rMis = 0, rBad = 0, rGated = 0
+                let rSampled = 0, rMis = 0, rBad = 0, rGated = 0, rColorBad = 0
                 const rBranches = { writeover: 0, lone: 0, identity: 0 }
                 for (let py = 0; py < side; py++) {
                     const ndcY = ((py + 0.5) / side) * 2 - 1
@@ -1030,15 +1065,30 @@ export function buildRipples(scene) {
                             worst = { ring: probeRings.indexOf(it), px, py, wx: +wx.toFixed(6), wz: +wz.toFixed(6), aA: +bufA[i4 + 3].toFixed(6), aB: +aB.toFixed(6), op: +op.toFixed(6), peak: +peak.toFixed(6), tied, ratio: +ratio.toFixed(6), delta: +delta.toFixed(6) }
                         }
                         if (delta > 1e-3) { mismatches++; rMis++ }
+                        // slice 215 — the color axis rides the SAME gated
+                        // pixel and the SAME mirror ratio: the unlit render
+                        // carries emissive and nothing else wire-dependent,
+                        // so (rgbA − rgbB) IS INK3 × share, signed at 1e-3.
+                        const share = 1 - ratio
+                        const cR = bufA[i4] - bufB[i4] - INK3.r * share
+                        const cG = bufA[i4 + 1] - bufB[i4 + 1] - INK3.g * share
+                        const cB = bufA[i4 + 2] - bufB[i4 + 2] - INK3.b * share
+                        const cDelta = Math.max(Math.abs(cR), Math.abs(cG), Math.abs(cB))
+                        if (cDelta > colorMaxDelta) {
+                            colorMaxDelta = cDelta
+                            colorWorst = { ring: probeRings.indexOf(it), px, py, share: +share.toFixed(6), dR: +cR.toFixed(6), dG: +cG.toFixed(6), dB: +cB.toFixed(6), delta: +cDelta.toFixed(6) }
+                        }
+                        if (cDelta > 1e-3) { colorBad++; rColorBad++ }
+                        if (share > shareMax) shareMax = share
                         if (base < peak) { branches.writeover++; rBranches.writeover++ }
                         else if (tied === 1) { branches.lone++; rBranches.lone++ }
                         else { branches.identity++; rBranches.identity++ }
                         sampled++; rSampled++
                     }
                 }
-                perRing.push({ x: +it.x.toFixed(6), z: +it.z.toFixed(6), age: +it.age.toFixed(6), sampled: rSampled, mismatches: rMis, bBad: rBad, gated: rGated, branches: rBranches })
+                perRing.push({ x: +it.x.toFixed(6), z: +it.z.toFixed(6), age: +it.age.toFixed(6), sampled: rSampled, mismatches: rMis, bBad: rBad, gated: rGated, colorBad: rColorBad, branches: rBranches })
             }
-            return { unsupported: false, mode, rings: probeRings.length, sampled, mismatches, bBad, gated, maxDelta: +maxDelta.toFixed(6), branches, side, worst, perRing }
+            return { unsupported: false, mode, rings: probeRings.length, sampled, mismatches, bBad, gated, maxDelta: +maxDelta.toFixed(6), colorBad, colorMaxDelta: +colorMaxDelta.toFixed(6), shareMax: +shareMax.toFixed(6), colorWorst, branches, side, worst, perRing }
         } finally {
             // EVERY byte back: the levered wires re-yield from the snapshot
             // (bit-identical — the same field, the same law), the scene's

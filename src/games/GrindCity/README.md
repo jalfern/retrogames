@@ -14008,3 +14008,111 @@ law). The swell kernel remains WIDER than the ink band (the raised cosine
 spans r ± 0.25 m, the band is [RIPPLE_INNER·r, r] — 211's gap, restated).
 And the probe signs the ALPHA channel only: the material is opacity-only
 and the annulus's color is uniform, so RGB carries no law to witness.
+
+## Slice 215 — THE INK ANSWERS THE YIELD (#3941)
+
+Slice 214's honest gaps named the disease this slice cures: "the probe
+signs the ALPHA channel only: the material is opacity-only and the
+annulus's color is uniform, so RGB carries no law to witness." The chain's
+own rung list said the same thing one layer up: "a rung that colors the
+film by yield must grow the mirror a color axis before the pixels can
+sign it." Slice 215 grows the axis — the film's yield now signs itself
+with COLOR, and the framebuffer signs it back.
+
+**The law gains one complement.** Inside the existing `color_fragment`
+replacement, after the byte-identical `diffuseColor.a *= ratio;` line, the
+shader now reads:
+
+```glsl
+float share = 1.0 - ratio;
+totalEmissiveRadiance += vec3(INK3.r, INK3.g, INK3.b) * share;
+```
+
+`share` is the mirror's OWN complement — the law's ratio is the band's
+yield, and the ink signs what the yield does NOT give away. The semantics
+fall out of the three branches: a LONE film (ratio 1) answers share 0 and
+its look is byte-identical to slice 214; a WRITE-OVER film (ratio 0)
+answers share 1 — invisible in the game (its alpha is 0) but fully signed
+to the probe; the IDENTITY (two same-age films tying at ratio ≈ 0.5–0.6)
+answers share ≈ 0.4–0.6 and the crossing band DEEPENS toward the ink —
+the tie reads as color, not only thinner alpha. The ink is
+`export const RIPPLE_INK = 0x2c4a7c`, the palette's own denim (the water
+family's cooler sibling — reuse, not invention; `WATER_RGB` is the
+module-level `new THREE.Color` precedent, and `INK3` is the same pattern's
+linear conversion the shader interpolates). `customProgramCacheKey` bumps
+to `grind-ring-pixel-yield215` — the variant guard moves with the shader
+(207/214's amend pattern).
+
+**Why emissive is the witness.** The probe's render is unlit: its hide
+pass kills every scene child (the lights die), the FloatType target skips
+tone mapping (three applies it only when `currentRenderTarget === null`)
+and answers LinearSRGB, and `scene.environment` is not a scene child — so
+the ONLY wire-dependent channel left in the framebuffer is the shader's
+own emissive term. Both renders share one mesh, one material and one
+camera; the base shading (IBL-lit diffuse + specular) is
+wire-independent and cancels in the difference EXACTLY. With NoBlending:
+
+```
+rgbA − rgbB = INK3 × (shareA − shareB) = INK3 × (1 − ratio)
+```
+
+No env surgery, no tone surgery, no second material — the differential
+witness rides the law's own complement.
+
+**The probe signs the color axis.** `framebufferAB` now computes, per
+gated pixel (the SAME peer-band margin gate, the SAME mirror ratio), the
+per-channel difference between the rendered RGB pair and `INK3 × share`,
+gated at 1e-3: `colorBad` (mismatches), `colorMaxDelta` (the worst
+witness, `colorWorst`), `shareMax` (the deepest share sampled — 1 at any
+write-over pixel), and a per-ring `colorBad` — all three return sites
+carry the fields. The alpha net is untouched (214's legs are the
+regression net and run on every check).
+
+**The check.** grindcheck gains the slice-215 block: the source net (the
+ink's export, the module-level conversion, the share line, the
+byte-form emissive line, the 215 cache key, the probe's signing line —
+each EXACTLY once), the value lock (`RIPPLE_INK === 0x2c4a7c` exactly —
+a re-tint reds it; the sanctioned moves are jonq #6702's options), and
+four legs on a FAKE renderer whose drawRing writes
+`RGB = FAKE_SHEEN + FAKE_INK3 × share` — the fake's OWN ink witness
+(0x2c4a7c through the check's OWN sRGB→linear conversion, never imported
+from the module — 212's precedent) and its OWN sheen triple:
+
+1. The SOUND fake on the controlled triple — the alpha net still stands
+   (mismatches 0, bBad 0), every footprint pixel's RGB difference answers
+   `INK3 × share` within 1e-3 (colorBad 0), the write-over pixels answer
+   the FULL ink (shareMax > 0.9), all three branches fire, the per-ring
+   wiring holds, and the triple dies by `api.reset()` in the finally.
+2. The BLIND fake (ratio ≡ 1 — share ≡ 0 — no ink anywhere) — BOTH
+   detectors fire: the alpha mismatch counter (214's teeth) and the color
+   counter (the color verdict is not vacuous — a render that ignores the
+   crossing is caught at the pixels twice).
+3. The NO-TRACE leg on the live field — the color axis leaves nothing
+   behind (214's contract, gear for gear), sound verdict standing.
+4. The emission leg — `onBeforeCompile` on a stub shader produces the
+   share line and the byte-exact emitted `vec3(...)` line (recomputed
+   from the check's OWN `THREE.Color` — same conversion, same digits), IN
+   THAT ORDER (share declared before it is read), with the alpha line
+   byte-identical beneath them and the feed still connected.
+
+The mutant `inkdead` (the shader's share dies — `float share = 0.0;`) is
+caught by the source net's share-line pin (pin-only capture — the runtime
+legs import the REAL module and stay green; the fbblind/tiedstale/
+strayslot contract).
+
+**The page leg.** `grindfb.mjs` now answers the color axis on the page's
+pixels: the joint leg signs `colorBad 0` with `shareMax > 0.4` (the
+identity ties at ratio ≈ 0.5–0.6, write-over at 0), and the controlled
+triple signs `colorBad 0`, `colorMaxDelta ≤ 1e-3` and `shareMax > 0.9`
+(the write-over band answers the full ink). Unsupported GPUs still answer
+`{ unsupported }` and the legs skip.
+
+**Honest gaps left.** The two gaps 214 carried are QA #6688's backlog
+(#6178 — builder lanes don't pick them up): the tie branch's EXACT float
+equality (`pb == aPeak` in GLSL, `pb === peak` in JS — 211's gap,
+restated) and the swell kernel remaining WIDER than the ink band (the
+raised cosine spans r ± 0.25 m, the band is `[RIPPLE_INNER·r, r]` —
+211's gap, restated; jonq #6703 steers QA's direction — clamp the kernel
+to the band = the default, the band law stays byte-identical). The
+alpha-only-probe gap CLOSES here: RGB now carries the law, and the
+framebuffer signs it.

@@ -147,7 +147,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22843,7 +22843,7 @@ const WORDS62 = {
         && n209(artMut209, 'uPeerCount: { value: 0 }') === 1
         && n209(artMut209, 'uBase: { value: 0 }') === 1
         && n209(artMut209, 'new THREE.MeshStandardMaterial({ color: 0xa8c8d8, transparent: true, opacity: 0, roughness: 0.14, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide, fog: false })') === 1
-        && n209(artMut209, "mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield209'") === 1
+        && n209(artMut209, "mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield215'") === 1
         && n209(artMut209, 'mesh.material.onBeforeCompile = (shader) => {') === 1
         && n209(artMut209, 'shader.uniforms.uPeers = yieldU.uPeers') === 1
         && n209(artMut209, 'shader.uniforms.uPeerBase = yieldU.uPeerBase') === 1
@@ -24199,6 +24199,281 @@ const WORDS62 = {
         && after214.every((it) => it.mesh.visible
             && it.mesh.material.blending === THREE214.AdditiveBlending
             && it.uniforms.uPeerCount.value === 1))
+}
+
+// ── #3941 slice 215 — THE INK ANSWERS THE YIELD: the framebuffer signs the
+// COLOR axis, and the differential witness is the probe's unlit render ──
+  // Slice 214 proved the page's pixels answer the law's ALPHA. This slice
+  // grows the mirror a COLOR axis: the film's fragment shader now signs the
+  // band's share (1 − ratio) with RIPPLE_INK's emissive light, and the
+  // probe signs (rgbA − rgbB) against INK3 × share on the SAME gated pixels
+  // at the SAME 1e-3 gate. WHY emissive is the witness: the probe's render
+  // hides every scene child (the lights die), the FloatType target skips
+  // tone mapping (WebGLPrograms applies it only when currentRenderTarget is
+  // null) and answers LinearSRGB, and scene.environment is not a scene
+  // child — so the ONLY wire-dependent channel left in the framebuffer is
+  // the shader's own emissive term. Both renders share one mesh, one
+  // material and one camera; the base shading is wire-independent and
+  // cancels in the difference EXACTLY: rgbA − rgbB = INK3 × (shareA −
+  // shareB) = INK3 × (1 − ratio). No env surgery, no tone surgery, no
+  // second material — the law's own complement, signed by the pixels.
+  //
+  // The legs run the REAL module on a FAKE renderer whose drawRing writes
+  // RGB = FAKE_SHEEN + FAKE_INK3 × share — the fake's OWN ink witness
+  // (0x2c4a7c through the check's OWN sRGB→linear conversion, never
+  // imported from the module — the 212 precedent) and its OWN sheen triple
+  // (wire-independent by construction). The 214 block's alpha-only fake
+  // stays untouched: its legs assert no color field, and the added probe
+  // fields are additive.
+  //
+  //  1. The source net: the ink's export EXACTLY once, the module-level
+  //     linear conversion EXACTLY once, the shader's share line EXACTLY
+  //     once, the byte-form emissive line EXACTLY once (the template's own
+  //     `${INK3.r}` text — the EMITTED form is signed by the leg below),
+  //     the cache key 215 EXACTLY once, and the probe's color-signing line
+  //     EXACTLY once.
+  //  2. The value lock: RIPPLE_INK IS 0x2c4a7c — the palette's own denim,
+  //     exactly (a re-tint reds the lock; the jonq #6702 options are the
+  //     only sanctioned moves).
+  //  3. Leg 1 — the SOUND fake on the controlled triple: the alpha net
+  //     still stands (mismatches 0, bBad 0), and EVERY footprint pixel's
+  //     RGB difference answers INK3 × share within 1e-3 (colorBad 0,
+  //     colorMaxDelta ≤ 1e-3), the write-over pixels answer the FULL ink
+  //     (shareMax > 0.9), the sample count is real (> 50), all three
+  //     branches fire, and the per-ring colorBad wiring holds (every ring
+  //     0 — the total is 0 because every ring is 0).
+  //  4. Leg 2 — the BLIND fake (ratio ≡ 1 — share ≡ 0, no ink anywhere) on
+  //     a fresh triple: the color detector FIRES (colorBad > 0) beside the
+  //     alpha detector's (mismatches > 0). The color verdict has teeth — a
+  //     render that ignores the crossing is caught at the pixels twice.
+  //  5. Leg 3 — the NO-TRACE leg on the live field: the probe's color axis
+  //     leaves nothing behind (every byte restored — the 214 contract —
+  //     with the sound color verdict standing, colorBad 0).
+  //  6. The emission leg — onBeforeCompile on a stub shader must produce
+  //     the share line and the byte-exact emitted vec3(...) line (recomputed
+  //     from the check's OWN THREE.Color of 0x2c4a7c — same conversion,
+  //     same digits), IN THAT ORDER (share declared before it is read), and
+  //     the alpha line stays byte-identical beneath them.
+  //
+  // Mutant: inkdead — the shader's share dies (float share = 1.0 - ratio →
+  // float share = 0.0): the emissive term answers zero everywhere, so the
+  // ink never signs the band. Pin-only capture: the rewrite lands on the
+  // block's in-memory source copy; the runtime legs import the REAL module
+  // from disk and stay green (the fbblind/tiedstale/strayslot contract) —
+  // the share line's count drops to 0 and the block dies in its own net.
+{
+    const artRaw215 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const inkdef215 = 'export const RIPPLE_INK = 0x2c4a7c'
+    const ink3line215 = 'const INK3 = new THREE.Color(RIPPLE_INK)'
+    const shareline215 = 'float share = 1.0 - ratio;'
+    const inktemplate215 = 'totalEmissiveRadiance += vec3(${INK3.r}, ${INK3.g}, ${INK3.b}) * share;'
+    const keyline215 = "mesh.material.customProgramCacheKey = () => 'grind-ring-pixel-yield215'"
+    const probeink215 = 'if (cDelta > 1e-3) { colorBad++; rColorBad++ }'
+    const artMut215 = MUT === 'inkdead'
+        ? artRaw215.replace(shareline215, 'float share = 0.0;')
+        : artRaw215
+    const n215 = (s, sub) => s.split(sub).length - 1
+
+    ok('#3941 slice 215 the source net — the ink answers the yield: `export const RIPPLE_INK = 0x2c4a7c` EXACTLY once (the palette\'s own denim — the value lock below signs it), the module-level linear conversion `const INK3 = new THREE.Color(RIPPLE_INK)` EXACTLY once (WATER_RGB\'s pattern — the shader interpolates its linear channels), the shader\'s `float share = 1.0 - ratio;` EXACTLY once (the law\'s OWN complement — the mirror\'s share is the mirror\'s ratio\'s complement, one source), the byte-form emissive line `totalEmissiveRadiance += vec3(${INK3.r}, ${INK3.g}, ${INK3.b}) * share;` EXACTLY once (inside the template literal — the EMITTED form is signed by the emission leg below), the cache key \'grind-ring-pixel-yield215\' EXACTLY once (the variant guard bumps with the shader — 207/214\'s amend pattern), and the probe\'s color-signing line `if (cDelta > 1e-3) { colorBad++; rColorBad++ }` EXACTLY once (the differential witness: emissive is the one wire-dependent channel the unlit render carries, so rgbA − rgbB IS INK3 × share). The alpha line stays byte-identical beneath the share line, and 209–214\'s runtime legs (the REAL module on every check) are the regression net',
+        n215(artMut215, inkdef215) === 1
+        && n215(artMut215, ink3line215) === 1
+        && n215(artMut215, shareline215) === 1
+        && n215(artMut215, inktemplate215) === 1
+        && n215(artMut215, keyline215) === 1
+        && n215(artMut215, probeink215) === 1)
+
+    // The runtime legs — the REAL module on a FAKE renderer that writes RGB:
+    // the fake's OWN ink witness (its own sRGB→linear of 0x2c4a7c) and its
+    // OWN sheen triple (wire-independent by construction).
+    const THREE215 = await import('three')
+    const AA215 = await import('../src/games/GrindCity/art.js')
+
+    ok('#3941 slice 215 the value lock — RIPPLE_INK IS 0x2c4a7c EXACTLY: the palette\'s own denim (the water family\'s cooler sibling — reuse, not invention). A re-tint reds the lock; the sanctioned moves are jonq #6702\'s options (B: plaza gold 0xffd700 — the crossing reads as event/heat; C: hold the rung)',
+        AA215.RIPPLE_INK === 0x2c4a7c, `RIPPLE_INK ${AA215.RIPPLE_INK}`)
+
+    const FAKE_INNER215 = 0.82
+    const FAKE_SHEEN215 = { r: 0.35, g: 0.47, b: 0.58 }   // the fake's own dusk sheen — never the module's
+    const s215 = (c) => (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    const FAKE_INK215 = 0x2c4a7c
+    const FAKE_INK3 = {
+        r: s215(((FAKE_INK215 >> 16) & 255) / 255),
+        g: s215(((FAKE_INK215 >> 8) & 255) / 255),
+        b: s215((FAKE_INK215 & 255) / 255),
+    }
+
+    // The fake's render law for one ring: 214's law over the ring's
+    // UNIFORMS (never it.field — the wire is the render's only input), plus
+    // the COLOR answer: RGB = FAKE_SHEEN + FAKE_INK3 × share, share = 1 −
+    // ratio (blind: ratio ≡ 1, share ≡ 0 — no ink anywhere). The rest-state
+    // lever render answers ratio 1 / share 0 — the sheen alone — exactly the
+    // GPU's B render (emissive 0 at ratio 1).
+    const drawRing215 = (fake, it, buf, side, cam) => {
+        const wxs = []
+        const wzs = []
+        const pv = new THREE215.Vector3()
+        for (let k = 0; k < side; k++) {
+            pv.set(((k + 0.5) / side) * 2 - 1, 0, -1).unproject(cam)
+            wxs.push(pv.x)
+            pv.set(0, ((k + 0.5) / side) * 2 - 1, -1).unproject(cam)
+            wzs.push(pv.z)
+        }
+        const r = it.mesh.scale.x
+        const op = it.mesh.material.opacity
+        const u = it.uniforms
+        const base32 = Math.fround(u.uBase.value)
+        const peers = u.uPeers.value
+        const pbs = u.uPeerBase.value
+        const count = u.uPeerCount.value
+        for (let py = 0; py < side; py++) {
+            const wz = wzs[py]
+            const row = py * side
+            for (let px = 0; px < side; px++) {
+                const wx = wxs[px]
+                const d0 = Math.hypot(wx - it.x, wz - it.z)
+                if (d0 < FAKE_INNER215 * r || d0 > r) continue   // off the ring's own annulus
+                let alpha = op
+                let share = 0
+                if (!fake.blind) {
+                    let aPeak = base32
+                    let aTied = 1
+                    for (let i = 0; i < peers.length; i++) {
+                        const pr = peers[i]
+                        const d = Math.hypot(wx - pr.x, wz - pr.y)
+                        if (d >= FAKE_INNER215 * pr.z && d <= pr.z && count >= i) {
+                            const pb = pbs[i]
+                            if (pb > aPeak) { aPeak = pb; aTied = 1 }
+                            else if (pb === aPeak) aTied += 1
+                        }
+                    }
+                    const ratio = base32 <= 0 ? 1 : base32 < aPeak ? 0 : aTied <= 1 ? 1 : (1 - Math.pow(1 - aPeak, 1 / aTied)) / aPeak
+                    alpha = op * ratio
+                    share = 1 - ratio
+                }
+                const o = (row + px) * 4
+                buf[o] = FAKE_SHEEN215.r + FAKE_INK3.r * share
+                buf[o + 1] = FAKE_SHEEN215.g + FAKE_INK3.g * share
+                buf[o + 2] = FAKE_SHEEN215.b + FAKE_INK3.b * share
+                buf[o + 3] = alpha
+            }
+        }
+    }
+
+    // The fake renderer — 214's surface, gear for gear (the extension gate,
+    // the clear save/restore, autoClear, the FloatType target's own buffer,
+    // render() answering the VISIBLE mesh's law) — with drawRing215 signing
+    // the color axis.
+    const makeFake215 = (rip, blind) => {
+        const fake = {
+            blind,
+            autoClear: true,
+            _cc: 0x000000,
+            _ca: 0,
+            _rt: null,
+            extensions: { has: (n) => n === 'EXT_color_buffer_float' },
+            setClearColor(hex, alpha) { fake._cc = hex; fake._ca = alpha },
+            getClearColor(target) { return target.setHex(fake._cc) },
+            getClearAlpha() { return fake._ca },
+            setRenderTarget(rt) {
+                fake._rt = rt
+                if (rt && !rt._buf) rt._buf = new Float32Array(rt.width * rt.height * 4)
+            },
+            readRenderTargetPixels(rt, _x, _y, w, h, buf) { buf.set(rt._buf.subarray(0, w * h * 4)) },
+            render(scene, cam) {
+                if (!fake._rt) return
+                const buf = fake._rt._buf
+                const cr = ((fake._cc >> 16) & 255) / 255
+                const cg = ((fake._cc >> 8) & 255) / 255
+                const cb = (fake._cc & 255) / 255
+                for (let i = 0; i < buf.length; i += 4) { buf[i] = cr; buf[i + 1] = cg; buf[i + 2] = cb; buf[i + 3] = fake._ca }
+                const rings = rip.rings()
+                for (const c of scene.children) {
+                    if (!c.visible) continue
+                    const it = rings.find((rr) => rr.mesh === c)
+                    if (it) drawRing215(fake, it, buf, fake._rt.width, cam)
+                }
+            },
+        }
+        return fake
+    }
+
+    // Leg 1 — the SOUND fake on the controlled triple: the alpha net still
+    // stands, and the COLOR net signs too — every footprint pixel's RGB
+    // difference answers INK3 × share within 1e-3, the write-over pixels
+    // answer the FULL ink (shareMax > 0.9), and the per-ring wiring holds.
+    const scene215a = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG215a = AA215.buildRipples(scene215a)
+    const fakeA215 = makeFake215(ripG215a, false)
+    const resA215 = ripG215a.framebufferAB(fakeA215, { triple: true })
+    ok('#3941 slice 215 leg 1, the SOUND fake on the controlled triple — the same triple 214 builds (A+B same age, C younger, through the game\'s OWN sources), now through a fake that ALSO signs the color axis (RGB = FAKE_SHEEN + FAKE_INK3 × share, the fake\'s OWN sRGB→linear of 0x2c4a7c): the alpha net still stands (mismatches 0, bBad 0 — 214\'s regression under the new field), and at EVERY footprint pixel of EVERY ring the rendered (rgbA − rgbB) answers INK3 × (1 − ratio) within 1e-3 (colorBad 0, colorMaxDelta ≤ 1e-3) — the differential witness: emissive is the one wire-dependent channel the unlit render carries, the base shading cancels EXACTLY, and the write-over pixels answer the FULL ink (shareMax > 0.9 — ratio 0 there, share 1). The sample count is real (> 50), all three branches fire, the per-ring colorBad wiring holds (every ring 0 — the total is 0 because every ring is 0), and the triple dies by api.reset() in the finally (the kill and the throw are ONE source)',
+        resA215.unsupported === false
+        && resA215.mode === 'triple' && resA215.rings === 3
+        && resA215.mismatches === 0 && resA215.bBad === 0
+        && resA215.colorBad === 0 && resA215.colorMaxDelta <= 1e-3
+        && resA215.shareMax > 0.9
+        && resA215.sampled > 50
+        && resA215.branches.writeover > 0 && resA215.branches.lone > 0 && resA215.branches.identity > 0
+        && resA215.perRing.every((p) => p.colorBad === 0)
+        && resA215.colorWorst !== null)
+
+    // Leg 2 — the BLIND fake (ratio ≡ 1 — share ≡ 0 — no ink anywhere) on a
+    // fresh triple: the color detector FIRES beside the alpha detector's.
+    const scene215b = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG215b = AA215.buildRipples(scene215b)
+    const fakeB215 = makeFake215(ripG215b, true)
+    const resB215 = ripG215b.framebufferAB(fakeB215, { triple: true })
+    ok('#3941 slice 215 leg 2, the BLIND fake — the color detector\'s teeth — a fresh controlled triple through a fake whose render law is BLIND (ratio ≡ 1, share ≡ 0 — the ink never signs, every annulus pixel painted at the bare sheen): BOTH detectors FIRES — the alpha mismatch counter (mismatches > 0 — 214\'s teeth) and the color counter (colorBad > 0 — at the identity and write-over pixels the mirror answers INK3 × share, more than 1e-3 from the blind render\'s zero difference). The color verdict is not vacuous: a render that ignores the crossing is caught at the pixels twice',
+        resB215.unsupported === false
+        && resB215.mismatches > 0
+        && resB215.colorBad > 0)
+
+    // Leg 3 — the NO-TRACE leg on the live field: the color axis leaves
+    // nothing behind (214's contract, gear for gear).
+    const scene215c = { children: [], background: null, add(o) { this.children.push(o) } }
+    const ripG215c = AA215.buildRipples(scene215c)
+    ripG215c.spawn(0, 0.02, 0)
+    ripG215c.spawn(0.5, 0.02, 0)
+    for (let i = 0; i < 26; i++) ripG215c.step(1 / 60)
+    const bg215 = new THREE215.Color(0x123456)
+    scene215c.background = bg215
+    const fakeC215 = makeFake215(ripG215c, false)
+    fakeC215.setClearColor(0xabcdef, 0.5)
+    fakeC215.autoClear = false
+    for (const it of ripG215c.rings()) it.mesh.material.blending = THREE215.AdditiveBlending
+    const resC215 = ripG215c.framebufferAB(fakeC215, {})
+    const after215 = ripG215c.rings()
+    ok('#3941 slice 215 leg 3, the NO-TRACE contract under the color axis — two live rings (spawned, stepped 26 frames — the wire current from the step\'s OWN peerYield), a background and a clear color (0x123456 / 0xabcdef @ α 0.5) and Additive blending the test planted, autoClear off: after the probe EVERY byte is back — the background, the clear color and alpha, autoClear, the visibility, the wire re-yielded from the SNAPSHOT, the blending — the field still holds its 2 rings, and the sound verdict stands with the color axis signed (mismatches 0, bBad 0, colorBad 0, sampled > 0). The color axis leaves nothing behind but answers',
+        resC215.unsupported === false
+        && resC215.mode === 'live'
+        && resC215.mismatches === 0 && resC215.bBad === 0 && resC215.colorBad === 0 && resC215.sampled > 0
+        && after215.length === 2
+        && scene215c.background === bg215
+        && fakeC215._cc === 0xabcdef && fakeC215._ca === 0.5 && fakeC215.autoClear === false
+        && after215.every((it) => it.mesh.visible
+            && it.mesh.material.blending === THREE215.AdditiveBlending
+            && it.uniforms.uPeerCount.value === 1))
+
+    // The emission leg — onBeforeCompile on a stub shader must produce the
+    // share line and the byte-exact emitted vec3(...) line (the check's OWN
+    // THREE.Color of 0x2c4a7c — same conversion, same digits), IN THAT
+    // ORDER, with the alpha line byte-identical beneath them.
+    const ripE215 = AA215.buildRipples({ add() {} })
+    ripE215.spawn(0, 0, 0)
+    const ringE215 = ripE215.rings()[0]
+    const stub215 = { uniforms: {}, vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}', fragmentShader: '#include <common>\nvoid main() {\n#include <color_fragment>\n}' }
+    ringE215.mesh.material.onBeforeCompile(stub215)
+    const inkE215 = new THREE215.Color(0x2c4a7c)
+    const inkLine215 = `totalEmissiveRadiance += vec3(${inkE215.r}, ${inkE215.g}, ${inkE215.b}) * share;`
+    const iShare215 = stub215.fragmentShader.indexOf('float share = 1.0 - ratio;')
+    const iInk215 = stub215.fragmentShader.indexOf(inkLine215)
+    const iAlpha215 = stub215.fragmentShader.indexOf('diffuseColor.a *= ratio;')
+    ok('#3941 slice 215 the wiring EMITS the ink — onBeforeCompile on a stub shader produces `float share = 1.0 - ratio;` (the law\'s OWN complement, one source) and the byte-exact emitted `totalEmissiveRadiance += vec3(...) * share;` line (recomputed from the check\'s OWN THREE.Color of 0x2c4a7c — the same sRGB→linear conversion, the same digits), IN THAT ORDER (the share declared before it is read — GLSL order is law), with the alpha line `diffuseColor.a *= ratio;` byte-identical beneath them (209\'s line, untouched) and the ring\'s feed still connected to the shader\'s uniforms (uPeerBase included)',
+        iShare215 > -1
+        && iInk215 > iShare215
+        && iAlpha215 > -1 && iAlpha215 < iShare215
+        && stub215.uniforms.uPeers === ringE215.uniforms.uPeers
+        && stub215.uniforms.uPeerBase === ringE215.uniforms.uPeerBase
+        && stub215.uniforms.uPeerCount === ringE215.uniforms.uPeerCount
+        && stub215.uniforms.uBase === ringE215.uniforms.uBase)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
