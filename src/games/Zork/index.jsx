@@ -822,9 +822,18 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             spaces, same single line. */}
         <div data-testid="zork-status" data-flash={bandFlash ? 'on' : 'off'}
              className={`shrink-0 px-4 py-0.5 select-none whitespace-pre ${statusSplitAt >= 0 ? 'flex' : 'overflow-hidden'}`}
+             /* #6755 art pass: the lit band is the brightest phosphor on the
+                face (full-width reverse video), so it blooms like every other
+                lit surface here — an outer halo riding ph.rgb spills onto the
+                glass below the hard cut (the amber P3 rides the same law).
+                The glyphs stay hard: unlit holes in a lit mask read crisp.
+                Flash state keeps its own glyph glow; the dark band emits none. */
              style={bandFlash
                ? { background: '#050505', color: ph.core, textShadow: `0 0 5px rgba(${ph.rgb}, 0.5)` }
-               : { background: ph.core, color: '#000', textShadow: 'none' }}>
+               : {
+                   background: ph.core, color: '#000', textShadow: 'none',
+                   boxShadow: `0 0 16px rgba(${ph.rgb}, 0.5), 0 0 42px rgba(${ph.rgb}, 0.22)`,
+                 }}>
           {statusSplitAt >= 0 ? (
             <>
               <span className="min-w-0 overflow-hidden">{statusText.slice(0, statusSplitAt)}</span>
