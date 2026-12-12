@@ -1851,6 +1851,67 @@ does not re-prove the knot COUNT (rung 28) or the exit-Q consumption
 (rung 33) — it rides beside them. Arming (#6570) closed at Σ69 —
 untouched.
 
+## Rung 35 — the pad's wire: the default touch pad reaches the sim (#6777)
+
+### Measurement first (`/tmp/forge/probe-tidal-touch.mjs`, CDP touch)
+
+Phone viewport 420×800, real `Input.dispatchTouchEvent`, DEFAULT pad
+(no `?padtype` override): stick-up 2.5 s moved the hull **0.81 m** of
+swell drift (speed 0.68→1.15) while keyboard ArrowUp covered **9.82 m**
+at 6.7 m/s. `?padtype=full` worked (11.4 m) — its stick writes
+`padState`. Root cause: the registry declares `method: 'stick'` (#420),
+so VirtualControls takes the HOLDER path (`setStickVec` → the onePad
+`held`, `setDirCodes`/`setActCode` → press codes) — but `readPad` read
+only `keys` + `padState` and never the holder. The whole default touch
+pad was a knob with no wire: no steer, no throttle, no brake, no SPIN,
+no BOOST, and the handstand commit (frozen law: `pad.brake ∧
+pad.throttle > 0.5` airborne, #3276/#3281) unreachable, because the
+stick's sectors are exclusive — gas and brake cannot coexist on one
+pointer.
+
+### The change (index.jsx only — sim frozen, pad shape frozen)
+
+`readPad` merges THE one pad (`held` from `onePad`): the analog branch
+overrides steer/throttle from `held.x/y` when the stick is live; the
+digital branch adds `held.right/left` and `held.up` as full throttle;
+`brake/a/b` OR with `held.down/held.a/held.b`. Pad shape stays
+`{steer, throttle, brake, a, b}` — #3244 item 6 law — and the six-bit
+wire already carries these bits, so the lockstep hash referee covers the
+touch path for free. The handstand commit gets its second held code from
+the `thirdAction` BRAKE rail (#2324 contract: own pointer, fires
+unconditionally): code `ArrowDown`, no collision — the stick's down
+sector writes `held.down`, a different channel. DEV hook `pad()` exposes
+the committed pad for harnesses.
+
+### The proof (`scripts/tidalpadcheck.mjs`, `npm run tidalpadcheck`)
+
+Post-fix probe: stick-up 2.5 s = **11.41 m at 6.94 m/s** — identical to
+the full pad; touch throttle reads ~0.71 (40 px of the 56 px travel)
+against the keyboard's digital 1.0, the designed soft-rail/hard-throw
+feel. The check drives the default pad with real CDP touch, five legs:
+stick-up throttle (speed > 4 ∧ `pad.throttle` > 0.5, measured 6.69 m/s,
+dx 10.6 m), the two-pointer handstand commit bytes (brake ∧ throttle >
+0.5 in one sample — tidaldrive proves the law on keys, this proves the
+touch path into it), stick-left steer (|Δheading| > 0.15 rad, measured
+0.94), SPIN/BOOST landing on `pad.a`/`pad.b`, and the BRAKE rail alone.
+Advisory lane tool — not wired into `run-checks.mjs` (rule 6: the suite
+stays short; `tidalcheck`/`tidaldrive` already gate the sim and the keys
+path).
+
+### Proven it can fail
+
+Revert the readPad merge (`git checkout HEAD~1 -- index.jsx`): the check
+goes clean RED — seven FAIL lines (pad draw + all six legs), no crash,
+exit 1; the defensive hooks and element lookups report missing wires as
+FAIL lines rather than stack traces. Restore → GREEN.
+
+Honest gaps: the steer threshold (0.15 rad) is calibrated against one
+measured throw (0.94) — a gentler dead zone would need its own
+measurement; the analog-vs-digital throttle difference is feel, not a
+bug, and is not asserted; CPUs and the autopilot never read the holder,
+so this rung changes nothing for them; the wire is untouched — remote
+riders' pads were always committed bytes.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
