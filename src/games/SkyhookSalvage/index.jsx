@@ -651,6 +651,7 @@ export default function SkyhookSalvageGame() {
         const camTarget = new THREE.Vector3()
         const workAim = new THREE.Vector3()
         let workBlend = 0 // eases the work cam toward the hook while the winch works
+        let devCam = null // #6432 item 2: DEV-only camera override ({ i, lift }) — see deckView below
         const draw = (dt) => {
             const t = gs.t
             const s = gs.ship
@@ -1028,6 +1029,23 @@ export default function SkyhookSalvageGame() {
                 else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 2.2))
                 camera.lookAt(s.x, s.y - 2, s.z)
             }
+            // #6432 item 2: DEV-only vantage — the deck-side camera that frames
+            // a rig's placed-silhouette row, so the delivery log reads in one
+            // shot. Locked to the rig every frame (it rides the swell), so the
+            // row stays framed while the sea moves under it. The envelope gets
+            // out of the way: it parks over the deck mid-delivery and would
+            // block the very row the vantage exists to read.
+            ship.group.visible = !devCam
+            if (devCam) {
+                const r = gs.rigs[devCam.i]
+                if (r) {
+                    const dy = rigDeckY(gs.sea, r.x, r.z, gs.t, gs.storm)
+                    // elevated frontal: a grazing angle stacks the silhouettes
+                    // into one mass — the row only reads looking down on it
+                    camera.position.set(r.x, dy + 15 + devCam.lift, r.z + 30)
+                    camera.lookAt(r.x, dy + 0.5, r.z + 0.75)
+                }
+            }
 
             // HUD (DOM refs — no React re-render per frame)
             const hud = hudRef.current
@@ -1339,6 +1357,15 @@ export default function SkyhookSalvageGame() {
                 // slice 12b: the live crawl flag — the same derived bit the
                 // bed reads, so the browser proof can see the urgent ring on.
                 urgent: () => !!gs.hotUrgent,
+                // #6432 item 2: the deck-side vantage — frames rig i's placed
+                // -silhouette row from the front so the full delivery log reads
+                // in one shot (scripts/shot.mjs drives it; DEV-only).
+                deckView: (i = 0, lift = 0) => {
+                    if (!gs.rigs[i]) return 'no rigs'
+                    devCam = { i, lift }
+                    return `deck cam on rig ${i} (${gs.rigs[i].placed.length} placed)`
+                },
+                deckViewOff: () => { devCam = null; return 'deck cam off' },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
