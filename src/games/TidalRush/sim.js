@@ -96,10 +96,28 @@ export const READ_GAIN = 0.30  // steer straightening at a full read × full ski
 // 8.5→15.4 s. Rival-only — the head "never brakes" is canon and the win pins
 // prove the course with the plain head. Grounded + un-armed only (an airborne
 // brake IS the flip commit — rung 8 canon). Zero rng draws: the lockstep
-// stream never moves here.
-export const SQ_EASE_R = 20   // metres to the gate — the window the ease reads in
+// stream never moves here. Rung 15 widened the window 20→35: measured WITH the
+// staging law the pair is Σ70/24 races (probe15c) — ease-only at 35 is Σ171,
+// staging-only is Σ115 and loses a P1; the combo is the law.
+export const SQ_EASE_R = 35   // metres to the gate — the window the ease reads in
 export const SQ_EASE_V = 10   // m/s — above this the hull carries too much for the turn
 export const SQ_EASE_F = 0.3  // the gas floor while the ease holds — ease, never anchor
+// rung 15 (#6168): THE STAGING LAW — square up EARLY through the bulge. The
+// measured disease (probe15, 24 races): 149/162 misses sit WIDE outside the
+// ellipse at judgment, 97/100 of gate 3, and 117/134 of the launched hulls were
+// already wrong-side AT launch — the drift builds upstream through the
+// major-axis bulge and the 20 m ease window cannot flip a saturated heading
+// before the gate judges at passage. So a wrong-side rival 20–55 m out aims at
+// a point STAGE_UP metres UPSTREAM of the buoy on a doubled correct-side
+// offset: the heading is already across the buoy line when the gate reads it.
+// The numbers are the measured shape (probe15c): 12 m upstream Σ116, 18 m Σ70,
+// 26 m Σ167 with the field gap at 29.6 s; a single offset Σ77 with gate 3 back
+// at 43. Grounded only — the air belongs to the trick commit (rung 8 canon).
+// Zero rng draws: the lockstep stream never moves here.
+export const STAGE_R0 = 20   // metres — inside this the plain target + the ease own the approach
+export const STAGE_R1 = 55   // metres — beyond this the upstream point is a slingshot
+export const STAGE_UP = 18   // metres upstream of the buoy the staging point sits
+export const STAGE_X = 2     // the correct-side offset multiplier at the staging point
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -926,7 +944,20 @@ export function rivalPad(gs, c) {
     // TUNDRA wider) — the pack reads as racing lines, not a conga.
     const lat = { x: gt.tangent.z, z: -gt.tangent.x } // left of travel
     const off = (gt.color === 'red' ? 1 : -1) * (c.id === 1 ? 2.3 : 3.6)
-    const tx = gt.x + lat.x * off, tz = gt.z + lat.z * off
+    // rung 15: the staging law — wrong side, 20–55 m out, grounded, the aim
+    // point moves upstream of the buoy on a doubled offset so the hull squares
+    // up before the judgment point (the constants carry the measurement; the
+    // plain target owns the aim inside STAGE_R0 / beyond STAGE_R1 / airborne /
+    // on the correct side). Rival-only — the head keeps the plain line.
+    let tx = gt.x + lat.x * off, tz = gt.z + lat.z * off
+    {
+        const stD = Math.hypot(gt.x - c.x, gt.z - c.z)
+        const stCorr = (gt.color === 'red' ? 1 : -1) * ((c.x - gt.x) * lat.x + (c.z - gt.z) * lat.z)
+        if (stCorr < 0 && stD > STAGE_R0 && stD < STAGE_R1 && !c.airborne) {
+            tx = gt.x - gt.tangent.x * STAGE_UP + lat.x * off * STAGE_X
+            tz = gt.z - gt.tangent.z * STAGE_UP + lat.z * off * STAGE_X
+        }
+    }
     const want = Math.atan2(tx - c.x, tz - c.z)
     let d = want - c.heading
     while (d > Math.PI) d -= Math.PI * 2

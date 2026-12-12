@@ -280,6 +280,14 @@ if (MUT) {
         sqrange: { from: 'dGate < SQ_EASE_R', to: 'dGate < 200', note: 'the ease window swallows the whole lap — rivals decelerate from the last gate on' },
         sqair: { from: 'if (!c.airborne && c.trickArmed === 0 && dGate < SQ_EASE_R', to: 'if (c.trickArmed === 0 && dGate < SQ_EASE_R', note: 'the ease rides airborne — the gas floor fights the flip commit (rung 8 canon)' },
         sqfloor: { from: 'export const SQ_EASE_F = 0.3', to: 'export const SQ_EASE_F = 0.9', note: 'the gas floor retuned up — the ease stops shedding (a crawl-free ease needs a real floor)' },
+        // #6168 rung 15 — THE STAGING LAW: the aim point moves upstream of the
+        // buoy for a wrong-side hull in the 20–55 m window. Each term of the
+        // gate gets a mutant; the pins on the pad itself go red.
+        stageoff: { from: 'if (stCorr < 0 && stD > STAGE_R0 && stD < STAGE_R1 && !c.airborne) {', to: 'if (false && stCorr < 0 && stD > STAGE_R0 && stD < STAGE_R1 && !c.airborne) {', note: 'the staging law never fires — wrong-side hulls keep aiming at the buoy and converge at the rim (#6168)' },
+        stageinv: { from: 'if (stCorr < 0 && stD > STAGE_R0', to: 'if (stCorr > 0 && stD > STAGE_R0', note: 'the staging law reads the WRONG side — clean lines get slingshotted, wrong-side hulls stay aimless' },
+        stageup: { from: 'export const STAGE_UP = 18', to: 'export const STAGE_UP = 0', note: 'the staging point sits ON the buoy — no upstream room to square up' },
+        stagerange: { from: 'export const STAGE_R1 = 55', to: 'export const STAGE_R1 = 200', note: 'the staging window swallows the whole lap — every hull rides the slingshot' },
+        stagex: { from: 'export const STAGE_X = 2', to: 'export const STAGE_X = 1', note: 'the staging offset is not doubled — the squaring-up geometry collapses (measured: gate 3 back to 43)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -294,7 +302,8 @@ const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUnifo
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
-    WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F } = await import('../src/games/TidalRush/sim.js')
+    WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
+    STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -3547,8 +3556,9 @@ console.log('\n24. the hull reflection (rung 9)')
 // stream stands still (the twin pin proves it).
 {
     // constants hand-copied from sim.js — re-tuning the law reddens the pins on
-    // purpose; the constants ARE the law
-    const R = 20, V = 10, F = 0.3
+    // purpose; the constants ARE the law. Rung 15 widened the ease window
+    // 20→35 (measured with the staging law: Σ70/24 races, probe15c).
+    const R = 35, V = 10, F = 0.3
     ok('rung 14: the ease constants are the measured law (hand-copy match)',
         SQ_EASE_R === R && SQ_EASE_V === V && SQ_EASE_F === F,
         `${SQ_EASE_R}/${SQ_EASE_V}/${SQ_EASE_F}`)
@@ -3584,7 +3594,7 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('rung 14: the CORRECT side stays silent — clean lines keep their gas',
         pOk.throttle === base, `${pOk.throttle}`)
 
-    Object.assign(c, { x: gt.x - lat.x * 30, z: gt.z - lat.z * 30, speed: 13, vy: 0, airborne: false, trickArmed: 0 })
+    Object.assign(c, { x: gt.x - lat.x * 40, z: gt.z - lat.z * 40, speed: 13, vy: 0, airborne: false, trickArmed: 0 })
     aim()
     ok('rung 14: beyond the window the ease sleeps — the lap is not one long decel',
         rivalPad(gs, c).throttle === base)
@@ -3603,6 +3613,75 @@ console.log('\n24. the hull reflection (rung 9)')
     aim()
     ok('rung 14: a trick-armed hull stays silent — the commit owns the gas',
         rivalPad(gs, c).throttle === base)
+}
+
+// #6168 rung 15 — THE STAGING LAW: the aim point, not the gas. A wrong-side
+// hull 20–55 m out gets its aim moved STAGE_UP metres UPSTREAM of the buoy on
+// a doubled correct-side offset, so it squares up BEFORE the judgment point
+// instead of converging at the rim. The measured disease (probe15, 24 races):
+// Σ162 misses with the rung-14 ease live, 151/162 WIDE at judgment, gate 3
+// alone eating 100 — shedding speed cannot fix lateral error. Pinned §20-style
+// on the pad: the law is a gate on four state terms, so each term gets a
+// silent twin and the fire gets a bit-exact steer. Rival-only — autoPad (the
+// head) keeps the plain line. Zero rng draws — the lockstep stream stands
+// still (fresh game: gs.t ≤ 3 keeps the jitter draw quiet, vy ≥ −1.2 the arm roll).
+{
+    // constants hand-copied from sim.js — re-tuning the law reddens the pins on
+    // purpose; the constants ARE the law (measured: probe15b/c, the W4 shape).
+    ok('rung 15: the staging constants are the measured law (hand-copy match)',
+        STAGE_R0 === 20 && STAGE_R1 === 55 && STAGE_UP === 18 && STAGE_X === 2,
+        `${STAGE_R0}/${STAGE_R1}/${STAGE_UP}/${STAGE_X}`)
+
+    const gs = makeGame(7, 'sunny')
+    const c = gs.crafts[1] // MAKO — id 1, off = +2.3 on red gate 0
+    const gt = gs.course.gates[0] // a fresh craft judges in order — gate 0 (red)
+    const lat = { x: gt.tangent.z, z: -gt.tangent.x } // left of travel
+    const off = 2.3 // red ⇒ the correct side is +lat
+    // the plain target and the staging point — bit-exact copies of the law
+    const px = gt.x + lat.x * off, pz = gt.z + lat.z * off
+    const sx = gt.x - gt.tangent.x * STAGE_UP + lat.x * off * STAGE_X
+    const sz = gt.z - gt.tangent.z * STAGE_UP + lat.z * off * STAGE_X
+    const aim = (x, z) => { c.heading = Math.atan2(x - c.x, z - c.z) }
+
+    // (a) the fire: wrong side, 30 m out (inside the window), grounded,
+    //     un-armed — the aim rides the staging point, steer = 0 exactly
+    const rngS = gs.rngS
+    Object.assign(c, { x: gt.x - lat.x * 30, z: gt.z - lat.z * 30, speed: 13, vy: 0, airborne: false, trickArmed: 0, boost: 0 })
+    aim(sx, sz)
+    const pFire = rivalPad(gs, c)
+    ok('rung 15: wrong side in the window — the aim is the staging point (steer = 0, bit-exact)',
+        pFire.steer === 0, `${pFire.steer}`)
+    ok('rung 15: staging never brakes — aim only, the gas is rung 14\'s',
+        pFire.brake === false)
+    ok('rung 15: staging draws zero rng — the lockstep stream stands still',
+        gs.rngS === rngS, `${rngS} → ${gs.rngS}`)
+    // and out there the pad no longer wants the plain aim: heading at the
+    // buoy line leaves residual steer — the staging point is a real move
+    aim(px, pz)
+    ok('rung 15: at the plain target the pad still wants the staging point',
+        rivalPad(gs, c).steer !== 0)
+
+    // (b) the silent twins — one term flipped each, the pad keeps the plain
+    //     corner law (steer = 0 exactly when heading at the plain target)
+    Object.assign(c, { x: gt.x + lat.x * 30, z: gt.z + lat.z * 30, vy: 0, airborne: false, trickArmed: 0 })
+    aim(px, pz)
+    ok('rung 15: the CORRECT side stays plain — clean lines keep their aim',
+        rivalPad(gs, c).steer === 0)
+
+    Object.assign(c, { x: gt.x - lat.x * 60, z: gt.z - lat.z * 60, vy: 0, airborne: false, trickArmed: 0 })
+    aim(px, pz)
+    ok('rung 15: beyond the window the aim stays plain — the lap is not one long slingshot',
+        rivalPad(gs, c).steer === 0)
+
+    Object.assign(c, { x: gt.x - lat.x * 15, z: gt.z - lat.z * 15, vy: 0, airborne: false, trickArmed: 0 })
+    aim(px, pz)
+    ok('rung 15: inside STAGE_R0 the plain target owns the aim — the rim is not re-staged',
+        rivalPad(gs, c).steer === 0)
+
+    Object.assign(c, { x: gt.x - lat.x * 30, z: gt.z - lat.z * 30, vy: 0.5, airborne: true, trickArmed: 0, y: 5 })
+    aim(px, pz)
+    ok('rung 15: airborne stays plain — the air belongs to the flip commit (rung 8)',
+        rivalPad(gs, c).steer === 0)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
