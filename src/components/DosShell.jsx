@@ -762,9 +762,17 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       the foot in card-ground so the teaching text reads on the land, not
                       through it. zIndex 0 (same as the ridge, painted after it) and never
                       above the contents wrapper (zIndex 1); the status cluster up top keeps
-                      its void. */}
-                  {fillCard && (
-                    <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '42%', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(to top, rgba(3,4,9,0.94) 0%, rgba(3,4,9,0.78) 34%, rgba(3,4,9,0.42) 62%, transparent 100%)' }} />
+                      its void.
+                      #6756 art pass (ULTIMA III) — the desktop surface carried the same
+                      defect un-scrimed: the seeded ridgeline dips through the verb legend
+                      and its rim-light slices the tan letters (1280x720 @1x shot), the
+                      lifted far fill putting the legend on a light band. The scrim now
+                      also covers the large surface, with a steep falloff: near-opaque over
+                      the legend + near-crest band, fading to clear just below the far
+                      crest so the landscape still reads above the wash. Compact keeps its
+                      byte-identical 42% gradient; tiny stays un-scrimed. */}
+                  {(fillCard || (!compact && !tiny)) && (
+                    <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: compact ? '42%' : '30%', pointerEvents: 'none', zIndex: 0, background: compact ? 'linear-gradient(to top, rgba(3,4,9,0.94) 0%, rgba(3,4,9,0.78) 34%, rgba(3,4,9,0.42) 62%, transparent 100%)' : 'linear-gradient(to top, rgba(3,4,9,0.94) 0%, rgba(3,4,9,0.86) 50%, rgba(3,4,9,0.55) 62%, rgba(3,4,9,0.12) 78%, transparent 88%)' }} />
                   )}
                   {/* Contents ride above the dust — a speck must never glow over
                       the title or the legend (#5500-ish polish). The inner wrapper
