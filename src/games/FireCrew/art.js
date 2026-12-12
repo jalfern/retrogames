@@ -36,20 +36,25 @@ export function makeBackdrop() {
             g.fillStyle = '#171a24'
             if (y === 16) g.fillRect(px, py, T, 2) // curb
         } else if (tile === EMPTY) {
-            g.fillStyle = n < 0.5 ? '#3d2b1c' : '#42301f' // warehouse planks
+            // Plank contrast sized to survive the darkness cap (#6646): an
+            // unlit tile keeps ~43% of its art under the 0.62 cap, so seam
+            // deltas under ~20 levels erase and the floor reads as a flat
+            // void. Seam delta ~34 levels keeps the plank line visible dark.
+            g.fillStyle = n < 0.5 ? '#463222' : '#4e3927' // warehouse planks
             g.fillRect(px, py, T, T)
-            g.fillStyle = '#332417'
+            g.fillStyle = '#241809'
             g.fillRect(px, py + 7, T, 1)
             g.fillRect(px + ((x + y) % 2 ? 5 : 11), py, 1, 7)
+            if (hash(x, y, 9) < 0.18) { g.fillStyle = '#5d452c'; g.fillRect(px + ((n * 10) | 0), py + 2 + ((hash(x, y, 10) * 4) | 0), 3, 1) } // grain
         } else if (tile === WALL || tile === OUT) {
             g.fillStyle = y <= LOFT_Y1 && x > 0 && x < W - 1 ? '#4a3320' : '#543a24' // loft decking / timber
             g.fillRect(px, py, T, T)
-            g.fillStyle = '#3a2716'
+            g.fillStyle = '#2b1c0e'
             g.fillRect(px, py + T - 2, T, 2)
             g.fillRect(px + T - 1, py, 1, T)
             if (hash(x, y, 3) < 0.3) { g.fillStyle = '#66492c'; g.fillRect(px + 2, py + 3, T - 4, 3) } // knot board
         } else if (tile === FUEL) {
-            g.fillStyle = n < 0.5 ? '#3d2b1c' : '#42301f'
+            g.fillStyle = n < 0.5 ? '#463222' : '#4e3927'
             g.fillRect(px, py, T, T)
             g.fillStyle = '#6b4a26' // crate
             g.fillRect(px + 2, py + 2, T - 4, T - 4)
