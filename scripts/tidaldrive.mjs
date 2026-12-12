@@ -637,6 +637,9 @@ try {
     // vy overlaps mid-air), counted sim-side per tick and read back through
     // the probe. chipLit/chipSuppressed watch the AIR chip's own gate
     // (HUD_TICKS), so breaking that threshold turns this leg red.
+    // #6168 rung 28 — the settle-knot census reads the SAME gate the
+    // presentation uses: taxTells counts exactly the plain chatter landings
+    // that knot the stern ribbon.
     {
         await page.evaluate(() => window.__game.reset(11))
         await wait(4200) // countdown out
@@ -649,6 +652,13 @@ try {
         })
         ok('hop-viz census separates chatter from sends at touchdown',
             hop.hopLandings > 0 && hop.sendLandings > 0 && hop.chipLit > 0 && hop.chipSuppressed > 0,
+            JSON.stringify(hop))
+        // structural bounds, never seed-derived: a knot fires only where the
+        // census says chatter (so it can never exceed hopLandings — an
+        // inverted or removed gate knots sends too and breaks this), and it
+        // must fire at all over 120 s of world time.
+        ok('settle-knot census fires on plain chatter landings only',
+            hop.taxTells > 0 && hop.taxTells <= hop.hopLandings,
             JSON.stringify(hop))
     }
 

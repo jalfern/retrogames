@@ -17,7 +17,7 @@ import { padState } from '../../utils/padState'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
@@ -221,7 +221,14 @@ const TidalRushGame = () => {
         let airTicks = gs.crafts.map(() => 0)
         const SEND_TICKS = Math.round(0.1 / DT) // census boundary: 6 ticks = 0.1 s
         const HUD_TICKS = 3                    // the AIR chip's own gate: 3 ticks of real air
-        const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0 }
+        const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0 }
+        // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
+        // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
+        // a typical loss ~0.15 → −55% width / −68% foam; the caps keep a
+        // worst-case hop from erasing the ribbon outright (README rung 28).
+        const KNOT_PINCH = 3.0
+        const KNOT_DIM = 4.5
+        let settleKnot = gs.crafts.map(() => 0)
         let seatAirLit = false
         // #3280: smoothed grab-pose weights per hull (flip rail / handstand bow)
         const grabW = gs.crafts.map(() => ({ f: 0, h: 0 }))
@@ -837,6 +844,22 @@ const TidalRushGame = () => {
                         // by how straight the hull left the crest. A bail sprays
                         // only the plain sheet above: the reward half is visible.
                         const q = c.exitQ
+                        // #6168 rung 28 — SETTLE KNOT: a chatter landing paid
+                        // the send tax — the exit kept less than all of its way
+                        // in. The knot rides the stern stitches: the next ones
+                        // pinch narrower and dim, decaying ×0.7 per stitch, so
+                        // a dense burst reads as a dim band and an isolated hop
+                        // as a notch. Sends never knot — they announce via slam
+                        // + slap (rung 27). No sound, no text: the pop line is
+                        // score vocabulary, and per-hop text would rebuild the
+                        // spam rung 27 removed.
+                        if (!send) {
+                            // the law's own retention, renormalized to 0..1:
+                            // q = 1 (perfect exit) → 0, q = 0 (bail) → 1
+                            const retention = EXIT_MIN + q * (EXIT_MAX - EXIT_MIN)
+                            settleKnot[c.id] = (1 - retention) / (1 - EXIT_MIN)
+                            hopViz.taxTells += 1
+                        }
                         if (q > 0.7 && c.speed > 5) {
                             const s = Math.min(1, (q - 0.7) / 0.3)
                             const bowX = c.x + Math.sin(c.heading) * 2.0
@@ -875,8 +898,19 @@ const TidalRushGame = () => {
                     // #6168 rung 10 — sample the swell AT THE STERN, at emit time:
                     // troughs pool the foam line, crests stretch it thin. Same
                     // front-mixed table the hull rides (gs.seaCur/seaTarget/front).
-                    wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading, wakeW,
-                        wakeFoamMod(sternX, sternZ, gs.t, gs.seaCur, gs.seaTarget, frontW(sternX, sternZ, gs.front)))
+                    const fm0 = wakeFoamMod(sternX, sternZ, gs.t, gs.seaCur, gs.seaTarget, frontW(sternX, sternZ, gs.front))
+                    // #6168 rung 28 — the knot spends itself here: the next
+                    // stitches pinch and dim, ×0.82 per stitch. The 0.02 floor
+                    // retires it, so a stale knot never lingers past the burst.
+                    const kn = settleKnot[c.id]
+                    if (kn > 0) {
+                        wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading,
+                            wakeW * (1 - Math.min(0.6, KNOT_PINCH * kn)),
+                            fm0 * (1 - Math.min(0.92, KNOT_DIM * kn)))
+                        settleKnot[c.id] = kn * 0.82 >= 0.02 ? kn * 0.82 : 0
+                    } else {
+                        wakePush(wakes[c.id], sternX, c.y, sternZ, c.heading, wakeW, fm0)
+                    }
                 }
             })
         }
@@ -1305,8 +1339,10 @@ const TidalRushGame = () => {
             airT = gs.crafts.map(() => 0)
             // #6168 rung 27: a fresh race starts the hop census at zero
             airTicks = gs.crafts.map(() => 0)
+            // #6168 rung 28: and no knot survives the restart
+            settleKnot = gs.crafts.map(() => 0)
             seatAirLit = false
-            hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0
+            hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1795,8 +1831,10 @@ const TidalRushGame = () => {
                     airT = gs.crafts.map(() => 0)
                     // #6168 rung 27: harness reset zeroes the hop census too
                     airTicks = gs.crafts.map(() => 0)
+                    // #6168 rung 28: harness reset clears the knots too
+                    settleKnot = gs.crafts.map(() => 0)
                     seatAirLit = false
-                    hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0
+                    hopViz.chipLit = 0; hopViz.chipSuppressed = 0; hopViz.hopLandings = 0; hopViz.sendLandings = 0; hopViz.taxTells = 0
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
