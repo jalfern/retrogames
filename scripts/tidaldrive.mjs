@@ -631,6 +631,27 @@ try {
         await p5.close()
     }
 
+    // #6168 rung 27 — THE SEA ANNOUNCES LANDINGS: hop-viz census. Storm bay,
+    // gas held: chatter hops (chop kicks) and real sends both happen. The
+    // split lives at TOUCHDOWN (airtime is bimodal there; pop saturates and
+    // vy overlaps mid-air), counted sim-side per tick and read back through
+    // the probe. chipLit/chipSuppressed watch the AIR chip's own gate
+    // (HUD_TICKS), so breaking that threshold turns this leg red.
+    {
+        await page.evaluate(() => window.__game.reset(11))
+        await wait(4200) // countdown out
+        const hop = await page.evaluate(() => {
+            const T = window.__tidalTest
+            T.press('ArrowUp')
+            for (let i = 0; i < 120; i++) T.step(60) // 120 s of world time, synchronous
+            T.release('ArrowUp')
+            return T.probe().hopViz
+        })
+        ok('hop-viz census separates chatter from sends at touchdown',
+            hop.hopLandings > 0 && hop.sendLandings > 0 && hop.chipLit > 0 && hop.chipSuppressed > 0,
+            JSON.stringify(hop))
+    }
+
     if (process.env.SHOTS) {
         await page.evaluate(() => window.__tidalTest.setMode('attract'))
         await wait(700)

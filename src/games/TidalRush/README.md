@@ -1263,7 +1263,77 @@ and the AIR HUD reads `p.airborne` directly — a hop-aware presentation pass
 is a future rung's seed (it is the same surface as "make the hop visible").
 The band-geometry read (face offers −6.35 m/s, chains realize 3.88 m/s of
 vy) is a SEA-side observation, not a kicker constant — the kicker family
-stays saturated (rung 25). Arming (#6570) untouched.
+stays saturated (rung 25). Arming (#6570) untouched. The hop-aware
+presentation pass named above **CLOSED by rung 27** (below).
+
+## Rung 27 — the sea announces landings, not takeoffs (#6168)
+
+Rung 26 measured the chatter tax in the law; this rung fixes the PRESENTATION
+the tax exposed: the sea talked nonstop. Every airborne segment — including
+the ~70 launches/race that are 1–5-tick chop kicks — fired the same launch
+whoosh (`sfx.air` on the `air` event), landed with the same full slam
+(26+10 droplets, `skiJolt = 1`), and lit the AIR chip from the first tick of
+air. A real send was indistinguishable from noise. Presentation-only rung:
+**`sim.js` untouched** (law), tidalcheck stays 475/475 (the pins count `air`
+EVENTS from the sim, which still fire — only the reaction changed).
+
+### Measurement first (`npm run hopvizprobe` — probe-tidal-hopviz.mjs)
+
+Storm bay, gas held, real sim segments bucketed by airtime:
+
+- **`pop` is dead for this split.** The shortfall cap saturates the pop
+  window: every airtime bucket's median pop was **1.000**. It cannot separate
+  chatter from sends. (Rung 25's saturation record, re-confirmed.)
+- **`vy` overlaps badly.** Chatter launches reach up to **3.28 m/s**; real
+  sends launch as low as **0.003 m/s**. A `vy < 0.6` gate catches 83% of
+  chatter but silences **12–26% of real sends** — worse than the status quo.
+- **Airtime is cleanly bimodal at the sea's own scale.** Chatter segments
+  median ~**3 ticks** (0.05 s); real sends median ~**11 s**. And airtime is
+  only KNOWN at touchdown — where the segment is over and the water under it
+  is settled. So hop-awareness lives at TOUCHDOWN, counted in ticks. No
+  mid-air guesswork, no signal that has to be guessed while it is still true.
+
+### The change (index.jsx only)
+
+- `airTicks[c.id]` — per-hull airborne tick count, incremented in `simTick`'s
+  spray forEach, read and zeroed in the landing block.
+- `SEND_TICKS = round(0.1 / DT) = 6` — the census boundary. Chosen at 0.1 s:
+  chatter medians ~3 ticks, and the shortest real sends clear 6 with room.
+- **Launch whoosh retired**: `sfx.air` removed (definition + the `air`
+  consumer in `drainEvents`). The sea no longer announces takeoffs.
+- **Touchdown slaps**: a plain SEND landing gets `sfx.sendLand()` — a quiet
+  descending slap (760→260 Hz + short noise), seat-only. Chatter landings are
+  silent; trick landings keep their own voices (`lastLand` flip/handstand
+  branches untouched).
+- **Spray + jolt scale by the census**: chatter throws one small 9-particle
+  sheet at `skiJolt 0.45`; a send keeps the full 26+10 slam at `skiJolt 1`.
+- **AIR chip gate**: `HUD_TICKS = 3` — `draw()` gates the chip on
+  `p.airborne && airTicks[mySeat()] >= HUD_TICKS`, so a 1–2-tick chop hop
+  never flashes it.
+- **Census counters** (DEV probe only, zeroed by both reset paths):
+  `hopViz.{hopLandings, sendLandings}` per landing (all hulls) and
+  `hopViz.{chipLit, chipSuppressed}` per HUD-gate transition (seat only) —
+  the chip counters read the SAME `HUD_TICKS` constant the HUD gates on, so
+  the proof can't drift from the presentation it claims to prove.
+
+### Proof
+
+- tidalcheck **475/475** (sim untouched); eslint + the three scoped lints +
+  build green.
+- `tidaldrive` new leg: storm bay, gas held, 120 s of world time
+  fast-forwarded through `__tidalTest.step(60)` ×120, then
+  `hopLandings > 0 && sendLandings > 0 && chipLit > 0 && chipSuppressed > 0`
+  — > 0 gates over 120 s, never values pinned at seed-derived counts. The
+  census is stable across seeds (11/3/7 all land 150+ of each class, chip
+  counters fire both ways).
+- **Proven it can fail**: `HUD_TICKS` hand-broken to 9999 → `chipLit` drops
+  to 0 and `chipSuppressed` swells (155 at seed 11) → the leg goes red. Gate
+  restored, green again.
+
+Honest gaps: the census boundary (6 ticks) is chosen from this measurement,
+not from a law — if the sea's chop scale ever changes, the boundary is one
+constant. The AIR chip still reads my seat only (a CPU send over the bow is
+silent by design). Arming (#6570) untouched.
 
 ## Honest gaps (rung 3)
 
