@@ -447,6 +447,40 @@ brake is the airframe's, flown by anyone aboard: manual and autopilot alike feel
 drag, but neither can outring it — the field IS the brake, one law (§10) worn harder.
 The route to the ring remains the player's; urgency only sets the speed inside it.
 
+## The last load speaks (slice 13, #6424)
+
+Slice 12 gave the final delivery a *handling* voice — the urgent ring crawls the approach
+down to 3.5 m/s. The haul itself was still silent: a load winched for a rig one delivery
+from closing its board said nothing that this was the last set-down it would ever take.
+The winch now speaks once, in the same per-haul voice as the out-of-range callout.
+
+- **The `lastcall` event** (sim.js): in the hauling chain — after deck catch, the
+  out-of-range warning and the stow have all declined to speak this tick — with
+  `!wch.alled` and a rig at `contract === 1` within `CARRY_RANGE` (170 m, the autopilot's
+  own carry reach) of the **ship**, the nearest such rig latches `wch.alled` and the sim
+  emits `{ type: 'lastcall', x, z }`. Once per haul; the latch mirrors `wch.warned`
+  (reset on the hauling→hooked release and on `homeHook`), never mixed into `hashState`.
+- **The voice** (index.jsx): `LAST LOAD FOR THIS RIG — SET HER DOWN, FILL THE CONTRACT`
+  for 3.0 s over a rising two-tone sine (587 → 880 Hz) — distinct from the out-of-range
+  square cue and the quota chime, and drained through the same event line.
+- **Why ship distance**: the call is about the carried load's *target*, and the ship is
+  the player's frame of reference; `CARRY_RANGE` is already the law for "a rig the
+  autopilot will carry to", so the callout names a delivery the field would actually
+  make.
+- **Untouched**: deck catch, the out-of-range callout, the stow pay, §12's ring brake and
+  §14's urgent crawl — `lastcall` is the final `else` of the hauling chain and speaks
+  only when nothing else spoke this tick.
+- **The harness**: skyhookcheck §15 — the call fires exactly once hauling toward a
+  last-delivery rig, a fresh rig hauls in silence, no rig inside `CARRY_RANGE` stays
+  quiet, a mid-haul release gives the next haul a fresh call (the latch reset pinned
+  between the two hauls), and the render drain's line is source-pinned. **182/182**; the
+  `lastcalloff` mutant goes red on the fire + re-arm pins.
+
+**Honest gaps (slice 13):** the call is a voice, not a hand — it says the board wants this
+load, but marks nothing on the water (the beacon carries the urgency's colour; its
+legibility at 100 m+ is #6424's own next item), and it fires per *haul*: release and
+re-engage and it speaks again — the same fresh-episode law as `outrange`, by design.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done

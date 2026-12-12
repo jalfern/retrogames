@@ -100,6 +100,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=board-noretask  (the refilled contract lies → red)
 //      node scripts/skyhookcheck.mjs --mutate=beaconstale  (the crown clamps again → red)
 //      node scripts/skyhookcheck.mjs --mutate=deckfreeze   (the legal deck stops riding the water → red)
+//      node scripts/skyhookcheck.mjs --mutate=lastcalloff  (the final-delivery call never fires → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -200,6 +201,8 @@ if (MUT) {
         // constant (the #6407 disease on the law's side; the equality and
         // storm-ride pins go red).
         deckfreeze: { from: 'return seaHeight(sea, x, z, t, storm) + RIG_DECK', to: 'return 0 + RIG_DECK', note: 'the legal deck stops riding the water' },
+        // the final-delivery call never fires — the last load hauls in silence.
+        lastcalloff: { from: '} else if (!wch.alled) {', to: '} else if (false) {', note: 'the final-delivery callout never fires' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -216,7 +219,7 @@ const {
     HULL_MAX, CONTACT_CLEAR, HULL_BITE, SURVEY_R, SURVEY_ALT, SURVEY_HOLD, SURVEY_DECAY,
     SURVEY_PAY, AREA_PAY, WRECKS_BASE, AREA_STORM_STEP, CRUISE, LOITER, SPEED_ACC,
     CABLE_MIN, CABLE_MAX, LOWER_SPEED, RETRACT_SPEED, HAUL_SPEED, HAUL_WET,
-    WINCH_RANGE, WINCH_ALT, HOOK_GRAB, WRECK_DECK, WRECK_GRAB_DEPTH, SALVAGE_PAY,
+    WINCH_RANGE, WINCH_ALT, HOOK_GRAB, WRECK_DECK, WRECK_GRAB_DEPTH, SALVAGE_PAY, CARRY_RANGE,
     RIGS_BASE, RIGS_AREA_STEP, RIG_DECK, RIG_RANGE, CATCH_HEADROOM, RIG_PAY,
     RIG_RING_IN, RIG_RING_OUT, CARRY_WET_DRAG,
     CELLS_BASE, CELLS_AREA_STEP, CELLS_MAX,
@@ -1749,6 +1752,100 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('urgent: above WINCH_ALT the urgent ring sleeps — cruise holds',
             g.ship.speed > CRUISE - 0.5,
             `v=${g.ship.speed.toFixed(2)}`)
+    }
+}
+
+// — 15. the final-delivery call (#6424) — when the carried load's target rig is
+// asking for its LAST delivery (contract === 1), the sim says so ONCE per haul:
+// the renderer's rising sine callout, distinct from the out-of-range square
+// warning and the quota flare chime. The latch mirrors wch.warned: set on fire,
+// reset on release and on the home-hook — the next haul of the same load gets
+// its own call. Pinned: it fires hauling inside CARRY_RANGE of a contract-1 rig,
+// stays silent near a fresh rig, stays silent with no rig in reach, and a
+// mid-haul release gives the next haul a fresh call — plus the render drain's
+// own line (source pin, the §13(d) pattern: index.jsx needs JSX, plain Node
+// cannot import it).
+{
+    // the ship 60 m off the rig — outside SURVEY_R (no ring brake; the ship is
+    // not in any field, so hookOutOfRange's in-field leg stays false), inside
+    // CARRY_RANGE (the call's reach) — head 26 above the deck (over
+    // CATCH_HEADROOM: no deck catch; under WINCH_ALT), hook at surf+3 (dry —
+    // the hysteresis keeps it dry, so the haul runs at HAUL_SPEED: the 32 m of
+    // cable need ~4.7 s, every run below is safe of the stow). The carried
+    // wreck and a keep-alive dummy park far (the corridorLoad pattern) so only
+    // the rig is near, and the cells walk away so no wind drifts her mid-run.
+    const stageCarry = (g, rig, contract) => {
+        for (const w of g.wrecks) { w.x = rig.x + 3000; w.z = rig.z - 3000 }
+        for (const c of g.cells) { c.x = rig.x - 3000; c.z = rig.z + 3000 }
+        for (const r of g.rigs) if (r !== rig) r.contract = RIG_QUOTA
+        rig.contract = contract
+        const s = g.ship
+        s.x = rig.x + 60; s.z = rig.z; s.heading = 0
+        s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0; s.roll = 0
+        s.y = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK + 26
+        const w = g.wrecks[0]
+        const wch = g.winch
+        wch.state = 'hooked'; wch.wreck = w; wch.wet = false; wch.alled = false
+        const surf = seaHeight(g.sea, s.x, s.z, g.t, g.storm)
+        wch.L = Math.max(CABLE_MIN, s.y - (surf + 3.0))
+        wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+        w.x = rig.x + 3000; w.z = rig.z + 3000
+        g.wrecks.push({ x: rig.x - 3000, z: rig.z - 3000, surveyed: false, progress: 0, kind: 0, tilt: 0, mast: 1 })
+    }
+    // motor held on: count the lastcall events the haul speaks
+    const haulCalls = (g, seconds) => {
+        const n = Math.round(seconds * 60)
+        let calls = 0
+        for (let i = 0; i < n && !g.done; i++) {
+            tickSim(g, { a: true })
+            for (const e of g.events) if (e.type === 'lastcall') calls++
+        }
+        return calls
+    }
+
+    // (a) the call fires — once, on the first hauling tick near the rig
+    {
+        const g = makeGame(99)
+        const rig = g.rigs[0]
+        stageCarry(g, rig, 1)
+        ok('lastcall: hauling toward a last-delivery rig calls it out once',
+            haulCalls(g, 2) === 1)
+    }
+    // (b) a fresh rig gets no call — the contract's not near its end
+    {
+        const g = makeGame(99)
+        const rig = g.rigs[0]
+        stageCarry(g, rig, RIG_QUOTA)
+        ok('lastcall: a fresh rig hauls in silence', haulCalls(g, 2) === 0)
+    }
+    // (c) no rig inside CARRY_RANGE stays quiet — the call is about a target
+    {
+        const g = makeGame(99)
+        const rig = g.rigs[0]
+        stageCarry(g, rig, 1)
+        for (const r of g.rigs) { r.x += 3000; r.z += 3000 }
+        ok('lastcall: no rig in CARRY_RANGE — the haul stays quiet',
+            haulCalls(g, 2) === 0)
+    }
+    // (d) the latch mirrors warned: release mid-haul, the next haul calls again
+    {
+        const g = makeGame(99)
+        const rig = g.rigs[0]
+        stageCarry(g, rig, 1)
+        const c1 = haulCalls(g, 0.5)
+        runFor(g, 0.3, () => ({}))   // release: the load hangs, the latch resets
+        const reset = g.winch.alled === false
+        const c2 = haulCalls(g, 0.5)
+        ok('lastcall: a mid-haul release gives the next haul a fresh call',
+            c1 === 1 && reset && c2 === 1,
+            `c1=${c1} reset=${reset} c2=${c2}`)
+    }
+    // (e) the render drain speaks the event — source-pinned like §13(d)
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('lastcall: the render drain carries the event line',
+            src.includes("ev.type === 'lastcall'"),
+            "index.jsx's drainEvents must branch on ev.type === 'lastcall'")
     }
 }
 
