@@ -1,5 +1,5 @@
 // HEXWARDENS rung-14 probe — the grudge-pair lifecycle, plus the rung-16
-// last-stand lens and the rung-17 bleed lens.
+// last-stand lens, the rung-17 bleed lens and the rung-18 toll lens.
 //
 // The gap rung 13 left open (#6167): "the 2.1% of gated pairs the sim never
 // resolves." This probe measures that residual directly. It runs self-play
@@ -47,7 +47,7 @@
 // (sim.js lines 386/391), so the event log is a complete kill record.
 //
 // Usage: node scripts/hexwardenshunt.mjs [loSeed] [hiSeed]   (default 1000 1299)
-import { makeGame, autoStep, grudgeWeight, grudgeHunt, lastStand, cornered, bleeds, BLEED_N, MAX_TURNS } from '../src/games/Hexwardens/sim.js'
+import { makeGame, autoStep, grudgeWeight, grudgeHunt, lastStand, cornered, bleeds, BLEED_N, TOLL_N, TOLL_FADE, tolls, MAX_TURNS } from '../src/games/Hexwardens/sim.js'
 
 const LO = Number(process.argv[2] ?? 1000)
 const HI = Number(process.argv[3] ?? 1299)
@@ -84,6 +84,11 @@ let bleedFirst = 0, corneredFirst = 0      // which door opened first (per game,
 let onlyBleedDoor = 0, onlyCornerDoor = 0, noDoor = 0
 let corneredAtBellOnly = 0, bledAtBellOnly = 0, bothAtBell = 0  // doors at the last contest moment
 let resCornered = 0, resBledOnly = 0       // residual pairs by the door the holder stood at
+// rung 18: the toll
+let everToll = 0, tollTurns = 0            // games whose field went under the bell at some point / turn boundaries spent under it
+let tollAtBell = 0                         // games whose last contest moment had the toll on
+const fateTollOpen = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }   // open holders, toll on at the bell
+const fateCrowdOpen = { pairs: 0, revenge: 0, faded: 0, hotEnd: 0, residual: 0 }  // open holders, crowded field
 
 for (let seed = LO; seed <= HI; seed++) {
     const gs = makeGame(seed)
@@ -96,12 +101,15 @@ for (let seed = LO; seed <= HI; seed++) {
     let ever0 = false, ever1 = false, myCorneredTurns = 0
     let everB0 = false, everB1 = false, everK0 = false, everK1 = false
     let firstBleed = null, firstCornered = null, myEarly2 = false, myEarly1 = false
+    let myToll = false, myTollTurns = 0   // rung 18: the field under the bell
     let moment = null
     while (!gs.end && n < 20000) {
         autoStep(gs); n++
         const c0 = lastStand(gs, 0), c1 = lastStand(gs, 1)
         const k0 = cornered(gs, 0), k1 = cornered(gs, 1)
         const b0 = bleeds(gs, 0), b1 = bleeds(gs, 1)
+        const tl = tolls(gs)              // rung 18: total living ≤ TOLL_N
+        if (tl) { myToll = true; myTollTurns++ }
         if (c0) { ever0 = true; myCorneredTurns++ }
         if (c1) { ever1 = true; myCorneredTurns++ }
         if (b0) { everB0 = true; if (firstBleed === null) firstBleed = gs.turn }
@@ -116,7 +124,7 @@ for (let seed = LO; seed <= HI; seed++) {
         }
         let a0 = 0, a1 = 0
         for (const u of gs.units) { if (u.alive) { if (u.side === 0) a0++; else a1++ } }
-        if (a0 > 0 && a1 > 0) moment = { c0, c1, k0, k1, b0, b1 }
+        if (a0 > 0 && a1 > 0) moment = { c0, c1, k0, k1, b0, b1, toll: tl }
     }
     if (ever0) everCornered0++
     if (ever1) everCornered1++
@@ -136,6 +144,9 @@ for (let seed = LO; seed <= HI; seed++) {
     if (firstCornered !== null && firstBleed === null) onlyCornerDoor++
     if (firstBleed === null && firstCornered === null) noDoor++
     corneredTurns += myCorneredTurns
+    if (myToll) everToll++
+    tollTurns += myTollTurns
+    if (moment && moment.toll) tollAtBell++
     if (moment && (moment.c0 || moment.c1)) corneredAtBell++
     if (moment) {
         const kAny = moment.k0 || moment.k1, bAny = moment.b0 || moment.b1
@@ -220,6 +231,20 @@ for (let seed = LO; seed <= HI; seed++) {
                     }
                 }
             }
+            // rung 18: the open holders' fates split by the FIELD at the last
+            // contest moment — toll on (window 2) vs crowded (window 6). This
+            // is the rung-14 dead code, measured: "comfort cools" only ever
+            // bites when the field is nearly spent.
+            if (!lit && moment) {
+                const O = moment.toll ? fateTollOpen : fateCrowdOpen
+                O.pairs++
+                if (rev) O.revenge++
+                if (!hot) O.faded++
+                if (hot) {
+                    O.hotEnd++
+                    if (!rev) O.residual++
+                }
+            }
         }
     }
 
@@ -244,7 +269,7 @@ const tAt = (p) => sortedTurns[Math.floor(p * (sortedTurns.length - 1))]
 const meanTurns = (turnCounts.reduce((a, b) => a + b, 0) / games).toFixed(1)
 const shortGames = turnCounts.filter((t) => t < GRUDGE_FADE_TURNS).length
 
-console.log('=== rung-14/16/17 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
+console.log('=== rung-14/16/17/18 grudge-pair lifecycle probe — seeds ' + LO + '..' + HI + ' ===')
 console.log('games', games, 'wins', wins, 'losses', losses, 'stalls', stalls, 'avg steps/game', (totalSteps / games).toFixed(1))
 console.log('')
 console.log('--- game length (the clock the feuds have to run on) ---')
@@ -297,10 +322,17 @@ console.log('  door timing: bleed opened first in ' + bleedFirst + ', cornered f
 console.log('  only the bleed door ever opened: ' + onlyBleedDoor + '   only the corner: ' + onlyCornerDoor + '   neither: ' + noDoor)
 console.log('  doors at the last contest moment: cornered-only ' + corneredAtBellOnly + ', bleeding-only ' + bledAtBellOnly + ', both ' + bothAtBell)
 console.log('')
+console.log('--- rung 18: the toll (the field under half strength, TOLL_N = ' + TOLL_N + ', window ' + TOLL_FADE + ') ---')
+console.log('  games whose field went under the bell at some point: ' + everToll + ' (' + pct(everToll, games) + ')')
+console.log('  turn boundaries spent under the toll: ' + tollTurns + ' (' + (tollTurns / games).toFixed(2) + '/game)')
+console.log('  games whose LAST CONTEST MOMENT had the toll on: ' + tollAtBell + ' (' + pct(tollAtBell, games) + ')')
+console.log('')
 console.log('--- pair fates by the holder at the last contest moment ---')
 const fateLine = (name, F) => '  ' + name + ': pairs ' + F.pairs + ' — revenge ' + F.revenge + ' (' + pct(F.revenge, F.pairs) + ') — faded ' + F.faded + ' (' + pct(F.faded, F.pairs) + ') — hot at bell ' + F.hotEnd + ' (' + pct(F.hotEnd, F.pairs) + ')'
 console.log(fateLine('floor-lit (cornered or bleeding)', fateLit))
 console.log(fateLine('open (the clock\'s)            ', fateOpen))
+console.log(fateLine('  … open with the TOLL on     ', fateTollOpen))
+console.log(fateLine('  … open, field still crowded ', fateCrowdOpen))
 console.log('')
 console.log('--- the residual split (hot at end, never revenged) ---')
 console.log('  floor-lit (holder on the floor at the last contest moment): ' + fateLit.residual + ' (' + pct(fateLit.residual, hotEndNoRevenge) + ')')
