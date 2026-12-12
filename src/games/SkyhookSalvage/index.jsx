@@ -41,7 +41,7 @@ import {
     makeGame, tickSim, autopilotPad, stateOf, mulberry32,
     HULL_MAX, SURVEY_R, SURVEY_HOLD, SURVEY_PAY, AREA_PAY, CRUISE,
     hookPos, WRECK_DECK, WRECK_GRAB_DEPTH, RIG_DECK, RIG_PAY, CARRY_RANGE, rigDeckY,
-    CATCH_HEADROOM, RIG_SOLID_BELOW,
+    CATCH_HEADROOM, RIG_SOLID_BELOW, WINCH_ALT,
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty, rigPay,
@@ -150,14 +150,26 @@ export default function SkyhookSalvageGame() {
         // rig meshes — rebuilt on boot, on a clear (new field, new jackets)
         // and on every set-down (the delivered stack grows). Placed silhouettes
         // stack on the deck: the delivery log, in steel.
+        // QA polish (#6404): one shared ring geometry — the wreck ring's own
+        // language, so the rig approach reads the same way. Faint over open
+        // water, bright and pulsing inside the ring: the ring IS the brake.
+        const rigRingGeo = new THREE.RingGeometry(SURVEY_R - 2.3, SURVEY_R, 56)
+        rigRingGeo.rotateX(-Math.PI / 2)
         let rigVis = []
         const rebuildRigs = () => {
             for (const v of rigVis) {
                 scene.remove(v.group)
-                v.group.traverse((o) => { if (o.geometry) o.geometry.dispose() })
+                v.group.traverse((o) => { if (o.geometry && o.geometry !== rigRingGeo) o.geometry.dispose() })
             }
             rigVis = gs.rigs.map((r) => {
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: PALETTE.ring, transparent: true, opacity: 0.32,
+                    side: THREE.DoubleSide, depthWrite: false,
+                })
+                const ring = new THREE.Mesh(rigRingGeo, ringMat)
+                ring.position.y = 0.06 // floats just over the local water — never z-fights the swell
                 const built = buildRig(r, rustTex, gs.area)
+                built.group.add(ring)
                 r.placed.forEach((p, i) => {
                     const pw = buildWreck(p, rustTex)
                     pw.group.scale.setScalar(0.55)
@@ -167,7 +179,7 @@ export default function SkyhookSalvageGame() {
                 })
                 built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
                 scene.add(built.group)
-                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, beaconSpill: built.beaconSpill, flameHalo: built.flameHalo, board: built.board, water: built.water }
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, beaconSpill: built.beaconSpill, flameHalo: built.flameHalo, board: built.board, water: built.water, ring: ring }
             })
         }
         rebuildRigs()
@@ -954,6 +966,14 @@ export default function SkyhookSalvageGame() {
             // flickers, the crown beacon blinks.
             for (const v of rigVis) {
                 v.group.position.y = seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)
+                // QA polish (#6404): the ring mirrors the sim's ring brake —
+                // the same geometry law, the same altitude, one field (sim.js:
+                // the rig rings). Faint over open water, bright and pulsing
+                // inside: the brake reads before the stick does.
+                const ringD = Math.hypot(v.r.x - s.x, v.r.z - s.z)
+                const ringInside = ringD < SURVEY_R && s.y - seaHeight(gs.sea, s.x, s.z, t, gs.storm) < WINCH_ALT
+                v.ring.scale.setScalar(ringInside ? 1 + Math.sin(t * 6) * 0.04 : 1)
+                v.ring.material.opacity = ringInside ? 0.85 : 0.32
                 // waterline (QA polish, #6430): each leg's foam ring, wet collar
                 // and spray puff ride the LOCAL water at the leg's own footprint —
                 // same clock, same law, one level below the group origin — so the

@@ -374,10 +374,22 @@ rigs — `fieldHot` only counted wrecks, so a recovery creep flew at cruise into
 - **DEV hook**: `__skyhookTest.stageLoad(i, dist, wet)` stages a hooked load `dist` m from
   rig i at head 11 — the browser proof of the callout line.
 
+**QA polish (#6404, slice 10 follow-up) — the rings glow:** the wreck rings pulse, the rig
+rings were invisible — the approach could brake itself with no read of why. Each rig now wears
+the same ring language as the wrecks: one shared `RingGeometry(SURVEY_R - 2.3, SURVEY_R, 56)`
+per scene, `PALETTE.ring`, horizontal at the local water, floated just over the swell. The fill
+mirrors the sim's own brake condition — inside `SURVEY_R`, under `WINCH_ALT`, the same geometry
+and the same altitude gate as the sim's rig rings — faint over open water (opacity 0.32, visible
+through fog) and bright and pulsing inside (0.85, `1 + sin(t·6)·0.04`, the wreck ring's own
+beat). Presentation only: nothing enters `stateOf` or the hash. The browser proof: warp the
+ship 16 m out (inside the ring) and 40 m out (open water), then deckView — the ring reads
+bright inside and faint outside, same as the wrecks.
+
 **Honest gaps (slice 10):** the callout is a voice, not a hand — the player still releases
-and creeps themselves (by design: the winch laws are the spec); the ring brake keys off the
-rig's ring only, not the contract's urgency; a dry 40 m engage still coasts past the deck
-before the ring can bite at 24 m — the callout is what catches that one.
+and creeps themselves (by design: the winch laws are the spec); a dry 40 m engage still
+coasts past the deck before the ring can bite at 24 m — the callout is what catches that one.
+(The "no visual for the ring" gap shipped in #6404, above — the contract's urgency is slice 12's
+own ring, not this gap.)
 
 ## The drawn rig rides the swell (slice 11, #6407)
 
