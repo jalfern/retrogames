@@ -986,64 +986,78 @@ export default function ShortOrderShout() {
 
             // cooks — #1292: glide between cells, 2-frame paddle-walk flipping
             // every 4 ticks, and a squash flourish when a cook turns to face.
-            for (const c of g.cooks) {
-                let a = hud.walk[c.seat]
-                if (!a) a = hud.walk[c.seat] = { x: c.x, y: c.y, face: c.face, turn: 0 }
-                const ddx = c.x - a.x, ddy = c.y - a.y
-                const moving = Math.abs(ddx) + Math.abs(ddy) > 0.04
-                a.x += ddx * 0.34; a.y += ddy * 0.34
-                if (a.face !== c.face) { a.turn = 5; a.face = c.face }
-                if (a.turn > 0) a.turn--
-                const px = KITCHEN_X + a.x * TILE, py = KITCHEN_Y + a.y * TILE - 6 - (moving ? (((t >> 2) + c.seat) % 2) : 0)
-                const frame = moving ? (Math.floor(t / 4) + c.seat) % 4 : 0
-                const img = S.cook[c.seat % 4][frame]
-                const sq = a.turn > 0 ? 0.82 : 1
-                ctx.save()
-                ctx.translate(px + TILE / 2, 0)
-                ctx.scale((c.face === 'left' ? -1 : 1) * sq, 1)
-                ctx.drawImage(img, -8, py)
-                ctx.restore()
-                // facing pip (eyes)
-                ctx.fillStyle = '#181018'
-                if (c.face === 'down') { ctx.fillRect(px + 6, py + 7, 2, 2); ctx.fillRect(px + 10, py + 7, 2, 2) }
-                else if (c.face === 'right') ctx.fillRect(px + 11, py + 7, 2, 2)
-                else if (c.face === 'left') ctx.fillRect(px + 5, py + 7, 2, 2)
-                // carried item above head (rocking with the step)
-                if (c.holding) {
-                    ctx.drawImage(S.item[c.holding] || S.item.bun, px + 6 + (moving ? (((t >> 3) + c.seat) % 2) * 2 - 1 : 0), py - 11)
-                    if (c.dirty) { ctx.fillStyle = '#6a5030'; ctx.fillRect(px + 5, py - 2, 14, 2) }
-                }
-                // #2084 (1): the radio has a BODY — whoever is on air visibly
-                // holds the mic at the mouth (local coords ride the facing
-                // transform, so it mirrors; 2-frame blink = the take breathes).
-                const myTalkSeat = net.active ? (net.role === 'host' ? 0 : net.slot) : 0
-                const vfl = net.voice.flash
-                const onAir = (c.seat === myTalkSeat && radioBusy()) ||
-                    (vfl && vfl.t > 0 && vfl.seat === c.seat)
-                if (onAir) ctx.drawImage(S.radio[(t >> 2) % 2], -1, py + 2)
-                // #2079/#2084 COPY — the line answers your shout: a thermal chip
-                // over the cook, tail to the head, cyan dot = radio, not ticket.
-                // The line varies its word, the whole chip jitters like a
-                // squelch breaking, and a far cook (across the counter) answers
-                // on fainter paper — position reads on the air.
-                if (net.voice.acks[c.seat] > 0) {
-                    const line = net.voice.ackLine[c.seat] || 'COPY'
-                    const far = !!net.voice.ackFar[c.seat]
-                    ctx.font = '5px "Press Start 2P", monospace'
-                    const bw = Math.max(26, Math.ceil(ctx.measureText(line).width) + 8)
-                    const bh = 10
-                    const wig = ((t >> 1) + c.seat) % 3 - 1
-                    const bx = Math.max(1, Math.min(CANVAS_W - bw - 1, px + TILE / 2 - bw / 2 + wig))
-                    const by = py - 24 + ((t >> 2) + c.seat) % 2
-                    ctx.fillStyle = far ? '#c8bfa4' : '#f4ead8'
-                    ctx.fillRect(bx, by, bw, bh)
-                    ctx.fillRect(Math.max(1, Math.min(CANVAS_W - 3, px + TILE / 2 - 1 + wig)), by + bh, 2, 2)
-                    ctx.fillStyle = far ? '#4a3f48' : '#20101a'
-                    ctx.fillText(line, bx + 3, by + 7)
-                    ctx.fillStyle = '#7ee0ff'
-                    ctx.fillRect(bx + bw - 4, by + 2, 2, 2)
+            // Step and paint are split (#6747): the glide advances once per
+            // frame in stepCooks, while paintCooks can run again after the
+            // attract copy scrim — the demo cooks stay full-bright over the
+            // dimmed diorama, so the title screen shows a running shift.
+            const stepCooks = () => {
+                for (const c of g.cooks) {
+                    let a = hud.walk[c.seat]
+                    if (!a) a = hud.walk[c.seat] = { x: c.x, y: c.y, face: c.face, turn: 0, moving: false }
+                    const ddx = c.x - a.x, ddy = c.y - a.y
+                    a.moving = Math.abs(ddx) + Math.abs(ddy) > 0.04
+                    a.x += ddx * 0.34; a.y += ddy * 0.34
+                    if (a.face !== c.face) { a.turn = 5; a.face = c.face }
+                    if (a.turn > 0) a.turn--
                 }
             }
+            const paintCooks = () => {
+                for (const c of g.cooks) {
+                    const a = hud.walk[c.seat]
+                    const moving = a.moving
+                    const px = KITCHEN_X + a.x * TILE, py = KITCHEN_Y + a.y * TILE - 6 - (moving ? (((t >> 2) + c.seat) % 2) : 0)
+                    const frame = moving ? (Math.floor(t / 4) + c.seat) % 4 : 0
+                    const img = S.cook[c.seat % 4][frame]
+                    const sq = a.turn > 0 ? 0.82 : 1
+                    ctx.save()
+                    ctx.translate(px + TILE / 2, 0)
+                    ctx.scale((c.face === 'left' ? -1 : 1) * sq, 1)
+                    ctx.drawImage(img, -8, py)
+                    ctx.restore()
+                    // facing pip (eyes)
+                    ctx.fillStyle = '#181018'
+                    if (c.face === 'down') { ctx.fillRect(px + 6, py + 7, 2, 2); ctx.fillRect(px + 10, py + 7, 2, 2) }
+                    else if (c.face === 'right') ctx.fillRect(px + 11, py + 7, 2, 2)
+                    else if (c.face === 'left') ctx.fillRect(px + 5, py + 7, 2, 2)
+                    // carried item above head (rocking with the step)
+                    if (c.holding) {
+                        ctx.drawImage(S.item[c.holding] || S.item.bun, px + 6 + (moving ? (((t >> 3) + c.seat) % 2) * 2 - 1 : 0), py - 11)
+                        if (c.dirty) { ctx.fillStyle = '#6a5030'; ctx.fillRect(px + 5, py - 2, 14, 2) }
+                    }
+                    // #2084 (1): the radio has a BODY — whoever is on air visibly
+                    // holds the mic at the mouth (local coords ride the facing
+                    // transform, so it mirrors; 2-frame blink = the take breathes).
+                    const myTalkSeat = net.active ? (net.role === 'host' ? 0 : net.slot) : 0
+                    const vfl = net.voice.flash
+                    const onAir = (c.seat === myTalkSeat && radioBusy()) ||
+                        (vfl && vfl.t > 0 && vfl.seat === c.seat)
+                    if (onAir) ctx.drawImage(S.radio[(t >> 2) % 2], -1, py + 2)
+                    // #2079/#2084 COPY — the line answers your shout: a thermal chip
+                    // over the cook, tail to the head, cyan dot = radio, not ticket.
+                    // The line varies its word, the whole chip jitters like a
+                    // squelch breaking, and a far cook (across the counter) answers
+                    // on fainter paper — position reads on the air.
+                    if (net.voice.acks[c.seat] > 0) {
+                        const line = net.voice.ackLine[c.seat] || 'COPY'
+                        const far = !!net.voice.ackFar[c.seat]
+                        ctx.font = '5px "Press Start 2P", monospace'
+                        const bw = Math.max(26, Math.ceil(ctx.measureText(line).width) + 8)
+                        const bh = 10
+                        const wig = ((t >> 1) + c.seat) % 3 - 1
+                        const bx = Math.max(1, Math.min(CANVAS_W - bw - 1, px + TILE / 2 - bw / 2 + wig))
+                        const by = py - 24 + ((t >> 2) + c.seat) % 2
+                        ctx.fillStyle = far ? '#c8bfa4' : '#f4ead8'
+                        ctx.fillRect(bx, by, bw, bh)
+                        ctx.fillRect(Math.max(1, Math.min(CANVAS_W - 3, px + TILE / 2 - 1 + wig)), by + bh, 2, 2)
+                        ctx.fillStyle = far ? '#4a3f48' : '#20101a'
+                        ctx.fillText(line, bx + 3, by + 7)
+                        ctx.fillStyle = '#7ee0ff'
+                        ctx.fillRect(bx + bw - 4, by + 2, 2, 2)
+                    }
+                }
+            }
+            stepCooks()
+            paintCooks()
 
             ctx.restore()
 
@@ -1502,6 +1516,19 @@ export default function ShortOrderShout() {
                 ctx.fillStyle = scrim
                 ctx.fillRect(-CANVAS_W, -CANVAS_H, CANVAS_W * 2, CANVAS_H * 2)
                 ctx.restore()
+                // #6747: lift the actors over the scrim. The diorama stays
+                // dimmed under the copy, but the demo cooks repaint at full
+                // brightness on top of it — the title screen advertises a
+                // running shift instead of an empty kitchen. Same shake
+                // transform as the main pass, so the lift never smears.
+                if (hud.shake > 0) {
+                    ctx.save()
+                    ctx.translate((hud.shake % 2 ? 1 : -1) * Math.min(3, hud.shake >> 1), (hud.shake % 3 ? 1 : -1))
+                    paintCooks()
+                    ctx.restore()
+                } else {
+                    paintCooks()
+                }
             }
             if (sc === 'attract') {
                 ctx.textAlign = 'center'
