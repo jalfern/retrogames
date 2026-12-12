@@ -1245,6 +1245,26 @@ export default function SkyhookSalvageGame() {
                     rebuildWrecks()
                     return `staged ${wet ? 'wet' : 'dry'} load ${dist} m from rig ${i}, head 11`
                 },
+                // #6423: stage rig i on its LAST delivery (contract 1) or a
+                // fresh quota, ship at cruise `dist` m out heading in, winch
+                // stowed, head 30 — the ring brake's speed trace is the proof
+                // (the stageLoad precedent). Wrecks park far so the rig's own
+                // ring is the only field.
+                urgency: (i = 0, urgent = true, dist = 20) => {
+                    const r = gs.rigs[i]
+                    if (!r) return 'no rigs'
+                    r.contract = urgent ? 1 : r.contractLen
+                    const s = gs.ship, wch = gs.winch
+                    s.x = r.x + dist; s.z = r.z
+                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the rig
+                    s.speed = CRUISE
+                    s.pvx = 0; s.pvz = 0; s.vy = 0; s.yaw = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
+                    wch.state = 'stowed'; wch.wreck = null; wch.wet = false; wch.warned = false
+                    for (const w of gs.wrecks) { w.x = r.x + 3000; w.z = r.z - 3000 }
+                    rebuildWrecks()
+                    return `rig ${i} contract ${r.contract}${urgent ? ' (urgent)' : ' (fresh)'} — ship ${dist} m out at cruise`
+                },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',

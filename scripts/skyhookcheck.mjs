@@ -131,7 +131,7 @@ if (MUT) {
         // the wet haul is ignored — a submerged load reels up at dry speed.
         wet: { from: 'wch.wet ? HAUL_WET : HAUL_SPEED', to: 'HAUL_SPEED', note: 'wet haul reels at dry speed' },
         // the motor stops holding station — DP drops, the ship drifts off the hook.
-        dp: { from: 'winching ? 0 : fieldHot ? LOITER : CRUISE', to: 'fieldHot ? LOITER : CRUISE', note: 'the winch motor does not hold station' },
+        dp: { from: 'winching ? 0 : fieldHot ? (hotUrgent ? RIG_URGENT_LOITER : LOITER) : CRUISE', to: 'fieldHot ? (hotUrgent ? RIG_URGENT_LOITER : LOITER) : CRUISE', note: 'the winch motor does not hold station' },
         // stowing stops paying — the salvage is free.
         stow: { from: 'g.score += SALVAGE_PAY + (g.area - 1) * 100', to: 'g.score += 0', note: 'stowing a wreck pays nothing' },
         // the deck never catches — a low pass stows aboard like any other.
@@ -186,10 +186,16 @@ if (MUT) {
         beaconstale: { file: 'src/games/SkyhookSalvage/art.js', from: 'return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]', to: 'return TIER_BEACON[Math.min((tier || 1) - 1, TIER_BEACON.length - 1)]', note: 'the crown clamps — the ramp stops cycling' },
         // the rig ring is dead — inside SURVEY_R of a rig she keeps cruising
         // (the #6398 brake; the ring pins go red).
-        ringoff: { from: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }', to: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R * 0 && s.y - localPre < WINCH_ALT) { fieldHot = true; break }', note: 'the rig ring stops braking the approach' },
+        ringoff: { from: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) {', to: 'if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R * 0 && s.y - localPre < WINCH_ALT) {', note: 'the rig ring stops braking the approach' },
         // the callout never speaks — the out-of-range haul STOWs in silence
         // (the #6398 callout; the callout pins go red).
         calloutoff: { from: '} else if (!wch.warned && hookOutOfRange(g, hp)) {', to: '} else if (false && !wch.warned && hookOutOfRange(g, hp)) {', note: 'the out-of-range callout never fires' },
+        // the contract's urgency never fires — a last-delivery rig rings her to
+        // the ordinary work speed, not the crawl (the slice-12 pins go red).
+        urgentoff: { from: 'hotUrgent = r.contract === 1', to: 'hotUrgent = false', note: 'the contract urgency never fires — the last delivery gets no extra brake' },
+        // the urgent crawl is the wrong constant — the field's harder pull is the
+        // ordinary loiter, so the last delivery gets no bite (pins go red).
+        urgentwrong: { from: 'export const RIG_URGENT_LOITER = 3.5', to: 'export const RIG_URGENT_LOITER = 6', note: 'the urgent crawl is the wrong constant — no bite under LOITER' },
         // the legal deck stops riding the water — rigDeckY freezes at the flat
         // constant (the #6407 disease on the law's side; the equality and
         // storm-ride pins go red).
@@ -219,7 +225,7 @@ const {
     STRIKE_WARN, STRIKE_CELL_CHANCE, STRIKE_FAIR_IN, STRIKE_FAIR_OUT,
     STRIKE_R, STRIKE_ALT, STRIKE_DMG_MIN, STRIKE_DMG_MAX, DODGE_R,
     RIG_FOOT, RIG_SOLID_BELOW, RIG_CLANG,
-    RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY,
+    RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY, RIG_URGENT_LOITER,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
     contractBoard, boardDirty, rigDeckY,
 } = await import('../src/games/SkyhookSalvage/sim.js')
@@ -1645,6 +1651,104 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('deckY: the render mirror is the wreck-bob\'s own call — same law, same clock',
             src.includes('v.group.position.y = seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)'),
             'the rig loop must set group.position.y from seaHeight(gs.sea, v.r.x, v.r.z, t, gs.storm)')
+    }
+}
+
+// — 14. the contract's urgency (slice 12) — the ring brake keys off the ring's
+// geometry AND its task. A rig asking for its LAST delivery (contract === 1 —
+// the drop that pays the quota bonus, upgrades the tier, earns the crew's patch)
+// rings the ship down to a work crawl (RIG_URGENT_LOITER) under the ordinary
+// LOITER; a fresh rig (contract > 1) brakes to LOITER exactly as §12 pinned. The
+// wreck-ring branch, its priority, DP, the radius, the altitude gate and the §12
+// pins are untouched. Pinned: the crawl is a genuine slowdown under LOITER, the
+// urgent ring converges to it, the fresh ring holds LOITER, wet carry stacks on
+// it, and above WINCH_ALT the ring sleeps as usual.
+{
+    // every wreck and cell parked far, so only the rig's own ring bites and no
+    // wind drift can walk her out of it mid-run
+    const fieldFar = (g, rig) => {
+        for (const w of g.wrecks) { w.x = rig.x + 3000; w.z = rig.z - 3000 }
+        for (const c of g.cells) { c.x = rig.x - 3000; c.z = rig.z + 3000 }
+    }
+    // the ship in the rig's ring at `dist` m, head `head` above the deck, flying
+    // at `speed` toward the rig, winch stowed — the approach corridor
+    const stageRing = (g, rig, dist, contract, speed = CRUISE, head = 11) => {
+        fieldFar(g, rig)
+        rig.contract = contract
+        const s = g.ship
+        const ang = Math.PI * 0.25
+        s.x = rig.x + Math.sin(ang) * dist
+        s.z = rig.z + Math.cos(ang) * dist
+        s.heading = Math.atan2(rig.x - s.x, rig.z - s.z)
+        s.speed = speed
+        s.pvx = Math.sin(s.heading) * speed; s.pvz = Math.cos(s.heading) * speed
+        s.vy = 0; s.yaw = 0; s.roll = 0
+        s.y = seaHeight(g.sea, rig.x, rig.z, g.t, g.storm) + RIG_DECK + head
+        const wch = g.winch
+        wch.state = 'stowed'; wch.wreck = null; wch.wet = false
+        wch.L = CABLE_MIN; wch.ox = 0; wch.oz = 0; wch.vx = 0; wch.vz = 0
+    }
+
+    // (a) the crawl is a genuine slowdown — a number under LOITER, not over it
+    ok('urgent: the work crawl is a real slowdown under LOITER',
+        RIG_URGENT_LOITER > 0 && RIG_URGENT_LOITER < LOITER,
+        `${RIG_URGENT_LOITER} vs LOITER ${LOITER}`)
+
+    // (b) the urgent ring converges to the crawl; the fresh ring holds LOITER.
+    // Both fly toward the rig from inside the ring and spool past both targets
+    // over ~2.5 s (she passes near the deck but stays inside the 24 m ring — the
+    // `held` guard below proves the corridor held before the number counts).
+    const settle = (contract) => {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageRing(g, rig, 20, contract)
+        runFor(g, 2.5, () => ({}))
+        const held = Math.hypot(rig.x - g.ship.x, rig.z - g.ship.z) < SURVEY_R &&
+            g.ship.y - seaHeight(g.sea, g.ship.x, g.ship.z, g.t, g.storm) < WINCH_ALT
+        return { v: g.ship.speed, held }
+    }
+    const urgent = settle(1)
+    const fresh = settle(RIG_QUOTA)
+    ok('urgent: a last-delivery rig rings her down to the crawl',
+        urgent.held && Math.abs(urgent.v - RIG_URGENT_LOITER) < 0.5,
+        `v=${urgent.v.toFixed(2)} held=${urgent.held}`)
+    ok('urgent: the crawl is under the ordinary work speed',
+        urgent.held && urgent.v < LOITER - 1,
+        `v=${urgent.v.toFixed(2)} LOITER=${LOITER}`)
+    ok('urgent: a fresh rig still brakes to LOITER — the §12 pin holds',
+        fresh.held && Math.abs(fresh.v - LOITER) < 0.5,
+        `v=${fresh.v.toFixed(2)} held=${fresh.held}`)
+
+    // (c) wet carry stacks on the crawl — the submerged drag scales it down
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageRing(g, rig, 20, 1)
+        const wch = g.winch
+        wch.state = 'hooked'; wch.wreck = g.wrecks[0]; wch.wet = true
+        g.ship.speed = RIG_URGENT_LOITER
+        g.ship.pvx = Math.sin(g.ship.heading) * RIG_URGENT_LOITER
+        g.ship.pvz = Math.cos(g.ship.heading) * RIG_URGENT_LOITER
+        runFor(g, 0.6, () => ({}))
+        const want = RIG_URGENT_LOITER * CARRY_WET_DRAG
+        ok('urgent: wet carry stacks on the crawl — the drag scales it down',
+            Math.abs(g.ship.speed - want) < 0.4,
+            `v=${g.ship.speed.toFixed(2)} want=${want.toFixed(2)}`)
+    }
+
+    // (d) above WINCH_ALT the urgent ring sleeps — no crawl from the ceiling
+    {
+        const g = makeGame(4242)
+        const rig = g.rigs[0]
+        stageRing(g, rig, 20, 1)
+        g.ship.y = seaHeight(g.sea, g.ship.x, g.ship.z, g.t, g.storm) + WINCH_ALT + 5
+        g.ship.speed = CRUISE
+        g.ship.pvx = Math.sin(g.ship.heading) * CRUISE
+        g.ship.pvz = Math.cos(g.ship.heading) * CRUISE
+        runFor(g, 0.35, () => ({}))
+        ok('urgent: above WINCH_ALT the urgent ring sleeps — cruise holds',
+            g.ship.speed > CRUISE - 0.5,
+            `v=${g.ship.speed.toFixed(2)}`)
     }
 }
 

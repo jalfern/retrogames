@@ -148,6 +148,12 @@ export const QUOTA_BONUS_AREA_STEP = 300 // …+300 per area beyond the first
 export const QUOTA_REPAIR = 30     // hull points the rig's crew patches on completion
 export const TIER_PAY = 150        // extra pay per delivery for each tier above 1 —
                                    // an upgraded rig pays better, and tasks bigger
+export const RIG_URGENT_LOITER = 3.5 // m/s — the field pulls HARDER on a last
+                                     // delivery: a rig asking for its FINAL drop
+                                     // (contract === 1, the one that pays the quota
+                                     // bonus, upgrades the tier, earns the crew's
+                                     // patch) rings her down to a work crawl under
+                                     // LOITER, so the money approach is flown precise
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -449,6 +455,7 @@ export function tickSim(g, pad = {}) {
     // ring at the survey flip used to spool a ship between the rings straight to
     // cruise, and she would overshoot and orbit the wreck forever.
     let fieldHot = false
+    let hotUrgent = false
     for (const w of g.wrecks) {
         const d = Math.hypot(w.x - s.x, w.z - s.z)
         if (!w.surveyed) {
@@ -466,7 +473,16 @@ export function tickSim(g, pad = {}) {
     // out-of-range haul, fly braked instead of at cruise.
     if (!fieldHot) {
         for (const r of g.rigs) {
-            if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) { fieldHot = true; break }
+            if (Math.hypot(r.x - s.x, r.z - s.z) < SURVEY_R && s.y - localPre < WINCH_ALT) {
+                fieldHot = true
+                // — the contract's urgency (slice 12) — the brake keys off the
+                // ring's geometry AND its task: a rig asking for its LAST delivery
+                // (contract === 1) rings her down to the work crawl, not LOITER.
+                // Rings seed ≥260 m apart and SURVEY_R is 24, so the firing rig is
+                // unique — this break is the one that fires.
+                hotUrgent = r.contract === 1
+                break
+            }
         }
     }
     // — dynamic positioning: the winch motor holds station —
@@ -477,7 +493,7 @@ export function tickSim(g, pad = {}) {
     // a submerged load drags (slice 3): carrying wet, the field's work-speed
     // targets scale down — breach it first and carry it dry, faster.
     const carryingWet = wch.state === 'hooked' && wch.wet
-    let speedTarget = winching ? 0 : fieldHot ? LOITER : CRUISE
+    let speedTarget = winching ? 0 : fieldHot ? (hotUrgent ? RIG_URGENT_LOITER : LOITER) : CRUISE
     if (carryingWet) speedTarget *= CARRY_WET_DRAG
     s.speed += clamp(speedTarget - s.speed, -SPEED_ACC * dt, SPEED_ACC * dt)
 
