@@ -72,12 +72,18 @@ const GalagaGame = () => {
         const evLog = []
         const parts = []
         // Sky: two parallax star layers (distant 1px slow-drift, near 2px fast) — original,
-        // era palette: dim indigo far, bright ice near, each with its own twinkle phase.
+        // era palette. The arcade sky is COLORED star dots (white/blue/gold/red), not one
+        // blue-white family: far stars roll a hue tier (#6652), near stars stay ice-white
+        // so their peak cross-flare reads as bright starlight. Render-only; sim untouched.
         const stars = []
+        // Hue tiers for the far layer: ice-blue majority, pure ice-white, gold, rose.
+        // None is hull-white (#f4f4ff stays reserved for the life ships, #5912).
+        const STAR_TIERS = ['170,180,245', '235,238,255', '255,204,120', '255,132,120']
+        const tierOf = (r) => (r < 0.45 ? 0 : r < 0.70 ? 1 : r < 0.88 ? 2 : 3)
         // Integer-snapped origins (#5515): fractional fillRect coords antialias in the
         // 224x288 backing store, and the upscale smeared every star into a notched block.
-        for (let i = 0; i < 34; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false })
-        for (let i = 0; i < 22; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.22 + Math.random() * 0.30, size: 2, phase: Math.random() * Math.PI * 2, near: true })
+        for (let i = 0; i < 34; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.05 + Math.random() * 0.09, size: 1, phase: Math.random() * Math.PI * 2, near: false, tier: tierOf(Math.random()) })
+        for (let i = 0; i < 22; i++) stars.push({ x: Math.round(Math.random() * (W - 1)), y: Math.round(Math.random() * (H - 1)), sp: 0.22 + Math.random() * 0.30, size: 2, phase: Math.random() * Math.PI * 2, near: true, tier: 1 })
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -364,7 +370,10 @@ const GalagaGame = () => {
                         ctx.fillRect(x, y - 1, s.size, 1); ctx.fillRect(x, y + s.size, s.size, 1)
                     }
                 } else {
-                    ctx.fillStyle = `rgba(148,156,236,${(tw * 0.85).toFixed(3)})`
+                    // Colored tiers (gold/rose) draw a touch stronger so the hue reads
+                    // through the twinkle; ice tiers keep the dim 0.85 factor (#6652).
+                    const a = s.tier < 2 ? tw * 0.85 : tw
+                    ctx.fillStyle = `rgba(${STAR_TIERS[s.tier]},${a.toFixed(3)})`
                     ctx.fillRect(x, y, 1, 1)
                 }
             }
