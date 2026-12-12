@@ -39,7 +39,7 @@ import {
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
-    lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N,
+    lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N, burnAtk, BURN_ATK,
     TOLL_N, TOLL_FADE, grudgeFade, tolls,
     ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
@@ -170,9 +170,13 @@ const strikeReach = (gs, u, c, rr) => {
 // --------------------------------------------------------- combat math ------
 {
     // flat plain: warden(atk6) vs lancer(def1) → 5; counter = floor((6−2)/2) = 2
+    // r19 fillers: a lone unit is cornered and the burn lights its blade —
+    // these pins measure the base math, so both sides keep a second body.
     const gs = scene([
         { side: 0, cls: 'warden', c: 7, r: 6 },
         { side: 1, cls: 'lancer', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: side 0 off the floor
+        { side: 1, cls: 'fighter', c: 14, r: 11 }, // r19 filler: side 1 off the floor
     ], { phase: 'player' })
     const res = attack(gs, 0, 1)
     r.check('combat: flat-plain damage 6−1 = 5, counter 2', res && res.dmg === 5 && res.counter === 2 && !res.killed)
@@ -183,17 +187,20 @@ const strikeReach = (gs, u, c, rr) => {
     const gsE = scene([
         { side: 0, cls: 'warden', c: 7, r: 6 },
         { side: 1, cls: 'lancer', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: attacker off the floor
     ], { phase: 'player', tiles: [[7, 6, 2]] })
     r.check('combat: +2 elevation buys +4 damage (6+4−1 = 9)', damageOf(gsE, at(gsE, 0), at(gsE, 1)) === 9)
     const gsE3 = scene([
         { side: 0, cls: 'warden', c: 7, r: 6 },
         { side: 1, cls: 'lancer', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: attacker off the floor
     ], { phase: 'player', tiles: [[7, 6, 3]] })
     r.check('combat: elevation 3 still caps at +4 (not +6)', damageOf(gsE3, at(gsE3, 0), at(gsE3, 1)) === 9)
     // grove/ruin cover: −1 def
     const gsG = scene([
         { side: 0, cls: 'lancer', c: 7, r: 6 },
         { side: 1, cls: 'warden', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: attacker off the floor
     ], { phase: 'player', tiles: [[8, 6, 0, 'grove']] })
     r.check('combat: grove cover shaves 1 (6−2−1 = 3)', damageOf(gsG, at(gsG, 0), at(gsG, 1)) === 3 && terrDef({ terr: 'ruin' }) === 1)
     // range band: skirmisher [2,3] cannot stab adjacent, cannot snipe at 4
@@ -330,6 +337,7 @@ const strikeReach = (gs, u, c, rr) => {
     const gsD = scene([
         { side: 0, cls: 'lancer', c: 7, r: 6 },
         { side: 1, cls: 'warden', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: attacker off the floor
     ], { phase: 'player', tiles: [[8, 6, 0, 'marsh']] })
     r.check('marsh: damage 6−2−0 = 4 (no cover shave)', damageOf(gsD, at(gsD, 0), at(gsD, 1)) === 4)
 }
@@ -433,6 +441,7 @@ const strikeReach = (gs, u, c, rr) => {
     const gs = scene([
         { side: 1, cls: 'fighter', c: 7, r: 6 },
         { side: 0, cls: 'warden', c: 7, r: 3 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: threat source off the floor
     ])
     const th = strikeThreat(gs, at(gs, 0))
     r.check('threat: flat-plain value is atk−def (5 at a ranged-off tile)', th.get(key(7, 4)) === 5 && th.get(key(7, 6)) > 0)
@@ -454,6 +463,7 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 1, cls: 'brute', c: 7, r: 6 },
         { side: 0, cls: 'warden', c: 8, r: 6 },          // healthy, hp 19
         { side: 0, cls: 'lancer', c: 6, r: 6, hp: 8 },   // wounded
+        { side: 1, cls: 'fighter', c: 0, r: 0 },        // r19 filler: actor off the floor
     ])
     const b = at(gs, 0)
     cpuActUnit(gs, b)
@@ -472,6 +482,8 @@ const strikeReach = (gs, u, c, rr) => {
     const gsH2 = scene([
         { side: 1, cls: 'fighter', c: 7, r: 6 },
         { side: 0, cls: 'brute', c: 8, r: 6 },
+        { side: 1, cls: 'fighter', c: 0, r: 0 },   // r19 filler: striker off the floor
+        { side: 0, cls: 'fighter', c: 14, r: 11 }, // r19 filler: defender off the floor
     ])
     cpuActUnit(gsH2, at(gsH2, 0))
     const atk2 = attacksIn(gsH2).pop()
@@ -667,6 +679,7 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 0, cls: 'warden', c: 5, r: 6 },
         { side: 1, cls: 'fighter', c: 6, r: 6, hp: 7 },
         { side: 1, cls: 'skirmisher', c: 5, r: 9 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: warden off the floor
     ])
     const wA = at(gsA, 1), fi = freightIntruder(gsA, wA)
     if (!fi || fi.cls !== 'fighter') {
@@ -780,6 +793,7 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 0, cls: 'lancer', c: 6, r: 6, hp: 2 },
         { side: 1, cls: 'warden', c: 7, r: 6 },
         { side: 0, cls: 'cart', c: 0, r: 0 },
+        { side: 1, cls: 'fighter', c: 14, r: 11 }, // r19 filler: counterer off the floor
     ], { phase: 'player' })
     const res2 = attack(gs2, 0, 1)
     r.check('blood: a counter-kill stains the striking side',
@@ -839,6 +853,11 @@ const strikeReach = (gs, u, c, rr) => {
     const mkAB = (opts) => scene([
         { side: 1, cls: 'lancer', c: L.c, r: L.r },
         { side: 0, cls: 'cart', c: T.c, r: T.r },
+        // r19 filler: a second cart keeps side 0 off the floor (the burn
+        // would light the probe cart's blade and flip the corridor score).
+        // It sits at (12,5) — the centroid stays (12,6), and a cart's reach
+        // (mov 2, atk 0 → threat 1) never brushes the corridor tiles.
+        { side: 0, cls: 'cart', c: 12, r: 5 },
     ], { tiles: [[9, 6, 1]], ...opts })
     if (dLT !== 7) {
         r.skip('blood A/B', `geometry drifted: dLT ${dLT}`)
@@ -960,6 +979,8 @@ const strikeReach = (gs, u, c, rr) => {
         const gs = scene([
             { side: 0, cls: 'lancer', c: 8, r: 6 },
             { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: striker off the floor
+            { side: 1, cls: 'fighter', c: 14, r: 11 }, // r19 filler: counterer off the floor
         ])
         if (hexDist(8, 6, 7, 6) !== 1 || wounded('lancer', CLASSES.lancer.hp)) {
             r.skip('rung 6: veto control', 'scene drifted')
@@ -993,6 +1014,7 @@ const strikeReach = (gs, u, c, rr) => {
         const gs = scene([
             { side: 0, cls: 'skirmisher', c: 5, r: 6, hp: 4 },
             { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: shooter off the floor
         ])
         if (hexDist(5, 6, 7, 6) !== 2 || !wounded('skirmisher', 4)) {
             r.skip('rung 6: kite', 'scene drifted')
@@ -1012,6 +1034,7 @@ const strikeReach = (gs, u, c, rr) => {
             { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
             { side: 1, cls: 'fighter', c: 7, r: 6 },
             { side: 1, cls: 'general', c: 12, r: 11 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: lancer off the floor
         ])
         if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4)
             || strikeReach(gs, at(gs, 0), 12, 11) <= 1) {
@@ -1143,6 +1166,7 @@ const strikeReach = (gs, u, c, rr) => {
         const gs = scene([
             { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
             { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },   // r19 filler: lancer off the floor
         ], { turn: MAX_TURNS - 11 })
         if (hexDist(8, 6, 7, 6) !== 1 || !wounded('lancer', 4) || gs.turn <= MAX_TURNS - 12) {
             r.skip('rung 6: clock veto', 'scene drifted')
@@ -2426,6 +2450,107 @@ const strikeReach = (gs, u, c, rr) => {
             g.grudge[1].set(0, { n: 2, t: 5 })
             return `burn ${grudgeWeight(g, 0, 5)}, release ${grudgeWeight(g, 1, 0)}`
         })())
+}
+
+// ------------------------------------- rung 19: the floor's blade (THE BURN) ----
+{
+    // THE BURN (#6167, rung 19): rungs 16–17 lit the floor and rung 18 bent
+    // the window around it — but the floor never touched the FIGHT: the
+    // burning side's grief stayed hot while its blade obeyed the same math as
+    // an open side's. The burn is the floor's third read: while a side is on
+    // the floor — cornered OR bleeding, every door that lights it — its
+    // attacks burn for BURN_ATK extra atk. It reads the floor, never the
+    // grudge, and it only widens the kill window the wounded veto and the
+    // hold-fire floor already read (`f.hp > dmg`): a burning side's kill is
+    // easier to take, and the kill is always taken. ONE reader — damageOf
+    // (the real strike), strikeScore, counterAgainst and strikeThreat all ask
+    // `burnAtk`, so the brain never weighs a blade the strike will not swing.
+    r.check('rung 19: the law — BURN_ATK is 3', BURN_ATK === 3)
+
+    // THE READER: both doors' units burn while the side is on the floor
+    const mkPair = (filler) => scene(filler ? [
+        { side: 0, cls: 'warden', c: 7, r: 6 },
+        { side: 1, cls: 'lancer', c: 8, r: 6 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },
+        { side: 1, cls: 'fighter', c: 14, r: 11 },
+    ] : [
+        { side: 0, cls: 'warden', c: 7, r: 6 },
+        { side: 1, cls: 'lancer', c: 8, r: 6 },
+    ], { phase: 'player' })
+    const gsC = mkPair(false)
+    const gsO = mkPair(true)
+    r.check('rung 19: the reader — a cornered side burns on BOTH banners',
+        burnAtk(gsC, at(gsC, 0)) === BURN_ATK && burnAtk(gsC, at(gsC, 1)) === BURN_ATK)
+    r.check('rung 19: the reader — an open side is cold, and a full grudge stack cannot light it',
+        (() => {
+            gsO.grudge[0].set(3, { n: 3, t: 1 })
+            return burnAtk(gsO, at(gsO, 0)) === 0 && !lastStand(gsO, 0)
+        })())
+
+    // BOTH DOORS: the bleeding side burns too — not cornered, three living
+    const gsB = scene([
+        { side: 0, cls: 'fighter', c: 1, r: 1 },
+        { side: 0, cls: 'fighter', c: 2, r: 1 },
+        { side: 0, cls: 'fighter', c: 3, r: 1 },
+        { side: 1, cls: 'fighter', c: 12, r: 9 },
+        { side: 0, cls: 'fighter', c: 4, r: 1 },
+        { side: 0, cls: 'fighter', c: 5, r: 1 },
+    ])
+    gsB.units[4].alive = false
+    gsB.units[5].alive = false
+    r.check('rung 19: both doors light the blade — cornered or bleeding',
+        !cornered(gsB, 0) && bleeds(gsB, 0) && burnAtk(gsB, at(gsB, 0)) === BURN_ATK)
+
+    // THE SITES AGREE: the real strike, the counter, the threat map
+    r.check('rung 19: damageOf burns on the floor (open 5 → cornered 8)',
+        damageOf(gsO, at(gsO, 0), at(gsO, 1)) === 5 && damageOf(gsC, at(gsC, 0), at(gsC, 1)) === 8)
+    {
+        const gsOA = mkPair(true), gsCA = mkPair(false)
+        const resOA = attack(gsOA, 0, 1)
+        const resCA = attack(gsCA, 0, 1)
+        r.check('rung 19: the counter burns on the floor (open 2 → cornered 3)',
+            resOA && resCA && resOA.counter === 2 && resCA.counter === 3,
+            `open ${resOA && resOA.counter}, cornered ${resCA && resCA.counter}`)
+    }
+    {
+        const gsTC = scene([
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 0, cls: 'warden', c: 7, r: 3 },
+        ])
+        const gsTO = scene([
+            { side: 1, cls: 'fighter', c: 7, r: 6 },
+            { side: 0, cls: 'warden', c: 7, r: 3 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },
+        ])
+        r.check('rung 19: the threat map burns with the blade (open 5 → cornered 8)',
+            strikeThreat(gsTO, at(gsTO, 0)).get(key(7, 4)) === 5 &&
+            strikeThreat(gsTC, at(gsTC, 0)).get(key(7, 4)) === 8)
+    }
+
+    // THE FIGHT MOVES: the burn widens the kill window the veto already reads.
+    // A wounded lancer (4/15) beside a fighter at 7: the open side refuses
+    // (not the kill, a counter answers) and falls back; on the floor the burn
+    // makes dmg 8 ≥ 7 the kill — and the kill is always taken. (The mirror —
+    // a refused trade stays refused because the burn is no rescue — is the
+    // rung-6 veto pin above: fighter at full 13, dmg widens 5 → 8, still
+    // short of the kill, the trade is still refused.)
+    const gsK = scene([
+        { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+        { side: 1, cls: 'fighter', c: 7, r: 6, hp: 7 },
+    ])
+    const resK = cpuActUnit(gsK, at(gsK, 0))
+    r.check('rung 19: the floor widens the kill window — the refused trade becomes the kill',
+        resK && resK.killed === true && !at(gsK, 1).alive && at(gsK, 0).hp === 4,
+        `res=${JSON.stringify(resK)}`)
+    const gsKO = scene([
+        { side: 0, cls: 'lancer', c: 8, r: 6, hp: 4 },
+        { side: 1, cls: 'fighter', c: 7, r: 6, hp: 7 },
+        { side: 0, cls: 'fighter', c: 0, r: 0 },
+    ])
+    const resKO = cpuActUnit(gsKO, at(gsKO, 0))
+    r.check('rung 19: the open side refuses the same trade — the veto stands',
+        resKO && resKO.fallback === true && attacksIn(gsKO).length === 0 && at(gsKO, 0).hp === 4,
+        `res=${JSON.stringify(resKO)}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------
