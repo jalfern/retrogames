@@ -13766,3 +13766,72 @@ crowd's ceiling. The swell kernel remains WIDER than the ink band (the
 raised cosine spans r ± 0.25 m, the band is [0.82r, r]). The fog law is
 untouched: the ring keeps `fog: false`, the basin surface keeps the
 park's fog.
+
+## Slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE (#3941)
+
+Slice 211's honest gap named the disease this slice cures: "The 0.82
+matched literal still stands in three places (the geometry's inner ratio,
+`bandCovers` in the pinned line, the shader's step factors)". Three
+readers of ONE law with three places to drift apart — the band's inner
+radius is [0.82·r, r] everywhere in the chain, and every leg from 202
+through 211 rode the MATCHED literal: pinned on both sides (slice 206),
+never sourced. Slice 201 set the precedent — the tint's ends
+(`POLISH_TINT_RAW` / `POLISH_TINT_MIRROR` in polish.js) are named
+constants the gradient reads, not bare literals inside it — and slice
+212 takes the band's inner radius the same way: `export const
+RIPPLE_INNER = 0.82` is the law's ONE home, and the three readers
+interpolate it. The refactor is BEHAVIOR-PRESERVING by construction: the
+emitted GLSL and the geometry stay byte-identical to the literals they
+replace, so 209/210/211's runtime legs (which run the REAL module on
+every check) are the regression net, and they never see this slice's
+bytes.
+
+**The refactor.** One constant, three doors in. `bandCovers` returns
+`d >= RIPPLE_INNER * rj && d <= rj` (the point test), `buildRipples`
+builds its master ring with `new THREE.RingGeometry(RIPPLE_INNER, 1, 32,
+3)` (the geometry), and the shader's step edge reads
+`step( ${RIPPLE_INNER} * pr.z, d )` INSIDE the template literal — the
+interpolation lands on `0.82` and the emitted fragment carries
+`step( 0.82 * pr.z, d )` EXACTLY, byte for byte the pre-212 line. The
+other 0.82s stay literals ON PURPOSE: art.js's grade-table third row and
+the board tile's box are unrelated laws that happen to share a value,
+and polish.js's `POLISH_TINT_RAW[0]` (ground steel) is a third — slice
+212 sources the band's inner radius, not every 0.82 in the codebase.
+
+**The pins.** The source net signs the cure and holds the disease: the
+def `export const RIPPLE_INNER = 0.82` appears EXACTLY once (the value
+lock — a second definition, a rename or a moved value reds it), each of
+the three reader forms appears exactly once, and no stray survives — no
+`RingGeometry(0.82,`, no `0.82 * rj`, no `0.82 * pr.z` anywhere in
+art.js (the prose comments keep the middle-dot and no-space forms; the
+pin holds the code's spaced form). The runtime leg locks the value twice
+more on the REAL module: the exported constant IS 0.82 EXACTLY, the
+ring's OWN `onBeforeCompile` — compiled through a fake shader carrying
+the include anchors the pass replaces — emits the byte-identical step
+line, and the unit geometry's annulus runs [RIPPLE_INNER, 1] at 1e-6
+(min vertex radius = the constant, max = 1 — float32 carriers). The
+re-derivations (covers209/210/211, the walks, the margins) KEEP their
+own 0.82 literals ON PURPOSE: they are the INDEPENDENT witness of the
+law's value, and the check never imports the constant into them — if
+RIPPLE_INNER ever drifted, the re-derivations would red against the
+module's behavior too. Mutant `strayinner` puts bandCovers's literal
+back: the def pin still passes (the constant is defined) but the
+block's own source pin reds on the bandline reader AND the stray-literal
+clauses — caught (1 red), in the block's OWN chain (the tieflat
+precedent: 209/210/211's pins stay green under it, their chain
+evaluates the unmutated source). The runtime legs run the REAL module —
+the pin-only capture is the established contract (tiedstale/crowdcap).
+
+**Honest gaps left.** Slice 211's gap closes in HALF: the three matched
+0.82 literals are now ONE source, but the pool's size (10) still IS the
+crowd's ceiling — `RIPPLE_POOL` rides as a literal, and a crowd of more
+than 10 peers would thin against a pool that cannot hold them. The
+framebuffer A/B of the per-pixel alpha (202's gap (b), restated by
+203–212) remains unwritten: the GPU's own answer is proven by the
+emitted GLSL and the float32 walk mirrors, not by luminance. The tie
+branch still rides EXACT float equality (`pb == aPeak` in GLSL,
+`pb === peak` in JS — 211's gap, restated). The swell kernel remains
+WIDER than the ink band (the raised cosine spans r ± 0.25 m, the band
+is [RIPPLE_INNER·r, r] — 211's gap, restated). And the unrelated 0.82s
+stay literals by design: sourcing them would tie three unrelated laws to
+one name.

@@ -147,7 +147,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22457,7 +22457,7 @@ const WORDS62 = {
     // recomputed, and the profile writes on spawn() too (the rest state is
     // pure — no first-frame pop).
     ok('#3941 slice 204 the film rides its own crest — the annulus has curvature to ride (RingGeometry 0.82–1 with 3 phi segments: 4 radial rows), every mesh owns a geometry CLONE of the master (sharedgeo shares one flat shape again), each vertex\'s unit radius is precomputed with Math.hypot, the profile writes localY = crest(unitR · r, age) − crest(r, age) (flatfilm flattens the annulus, originwrong drops the −crest(r) term and floats the film above the crest line) with computeVertexNormals so the lit material shades by the crest\'s SLOPE (nonormal keeps stale flat shading), and the profile writes on spawn() too — the rest state is pure, no first-frame pop',
-        n204(artMut204, 'const master = new THREE.RingGeometry(0.82, 1, 32, 3)') === 1
+        n204(artMut204, 'const master = new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)') === 1
         && n204(artMut204, 'const geo = master.clone()') === 1
         && n204(artMut204, 'unitR[i] = Math.hypot(pos.getX(i), pos.getZ(i))') === 1
         && n204(artMut204, 'const outer = rippleCrest(r, age)') === 1
@@ -22754,10 +22754,14 @@ const WORDS62 = {
     const simRaw209 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
     const fadeExpr209 = '0.45 * (1 - it.age / RIPPLE_LIFE_S)'
     const fadeLine209 = 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)'
-    const bandline209 = 'return d >= 0.82 * rj && d <= rj'
+    const bandline209 = 'return d >= RIPPLE_INNER * rj && d <= rj'
     const rline209 = 'return base <= 0 ? 1 : base < peak ? 0 : tied === 1 ? 1 : (1 - Math.pow(1 - peak, 1 / tied)) / peak'
     const selfline209 = 'if (j === it) continue'
-    const coverline209 = 'float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
+    const coverline209 = 'float covered = step( ${RIPPLE_INNER} * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
+    // The SAME line as the shader EMITS it (slice 212: the source reads
+    // RIPPLE_INNER inside the template literal; the interpolation lands on
+    // 0.82 — the emitted bytes are the pre-212 line EXACTLY).
+    const emitline209 = 'float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
     const resetline209 = 'if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }'
     const ratioline209 = 'float ratio = ( uBase <= 0.0 ) ? 1.0 : ( uBase < aPeak ) ? 0.0 : ( aTied <= 1.0 ) ? 1.0 : ( 1.0 - pow( 1.0 - aPeak, 1.0 / aTied ) ) / aPeak;'
     const basefeedline209 = 'u.uPeerBase.value[n] = fadeBase(j)'
@@ -22766,7 +22770,7 @@ const WORDS62 = {
     const artMut209 = MUT === 'selfcount'
         ? artRaw209.replace(selfline209, 'if (j === null) continue')
         : MUT === 'glslhole'
-            ? artRaw209.replace('step( 0.82 * pr.z, d )', 'step( 0.5 * pr.z, d )')
+            ? artRaw209.replace('step( ${RIPPLE_INNER} * pr.z, d )', 'step( 0.5 * pr.z, d )')
             : MUT === 'peakself'
                 ? artRaw209.replace('( 1.0 - pow( 1.0 - aPeak, 1.0 / aTied ) ) / aPeak', '( 1.0 - pow( 1.0 - uBase, 1.0 / aTied ) ) / uBase')
                 : MUT === 'basefeed'
@@ -22843,7 +22847,7 @@ const WORDS62 = {
         && n209(artMut209, 'else if ( pb == aPeak ) { aTied += 1.0; }') === 1
         && n209(artMut209, ratioline209) === 1
         && n209(artMut209, 'diffuseColor.a *= ratio;') === 1
-        && n209(artMut209, 'new THREE.RingGeometry(0.82, 1, 32, 3)') === 1
+        && n209(artMut209, 'new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)') === 1
         && n209(artMut209, spawnW209) === 1
         && n209(artMut209, stepW209) === 1
         && n209(artMut209, 'crossAlpha() {') === 1
@@ -22978,7 +22982,7 @@ const WORDS62 = {
     const stub209 = { uniforms: {}, vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}', fragmentShader: '#include <common>\nvoid main() {\n#include <color_fragment>\n}' }
     loneA209.mesh.material.onBeforeCompile(stub209)
     const emitOK209 = stub209.vertexShader.includes('vPixelWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;')
-        && stub209.fragmentShader.includes(coverline209)
+        && stub209.fragmentShader.includes(emitline209)
         && stub209.fragmentShader.includes(resetline209)
         && stub209.fragmentShader.includes('else if ( pb == aPeak ) { aTied += 1.0; }')
         && stub209.fragmentShader.includes(ratioline209)
@@ -23220,7 +23224,7 @@ const WORDS62 = {
      const pudRaw210 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
      const simRaw210 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
      const countline210 = 'u.uPeerCount.value = n'
-     const gate210 = 'float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
+     const gate210 = 'float covered = step( ${RIPPLE_INNER} * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );'
      const reset210 = 'if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }'
      const tieline210 = 'else if ( pb == aPeak ) { aTied += 1.0; }'
      const artMut210 = MUT === 'crowdcap'
@@ -23727,6 +23731,104 @@ const WORDS62 = {
      }
      ok('#3941 slice 211 the runtime proof, the identity among THREE equals — three same-tick rings (A(0,0,0), B(-0.30,0,0), C(+0.30,0,0) — bit-identical fade at EVERY frame, the identity\'s precondition, CHECKED not assumed) on one ripple law, walked through each ring\'s FIELD witness: at EVERY frame where A carries lattice points covered by ALL THREE (the window opens at f = 10 — pre-window frames are the single-coverage regime, signed with nothing), EACH ring\'s wire answers count 2 in FIELD ORDER (A: [B, C], B: [A, C], C: [A, B] — bases on the Float32Array carrier at 1e-6, uBase EXACT), and the shader-order walk at every triple-covered point traces EXACTLY tie,tie — tied = 3, peak = fround(base) EXACTLY: three equal credits on the peak, never two, never a reset (the tie EXTENDS twice and never breaks — the identity the tie line carries; B\'s and C\'s own covered sets walk the same). At the best worst-band-margin point of A\'s triple-covered set (signed only where the margin clears 1e-6 — the unitR = 0.82 edge vertices sit on hypot rounding until f = 13) the float32-world composite 1−(fb·r3)³ lands on fb EXACTLY (< 1e-12) and the float64-world src-over composite over {A, B, C} lands on baseA (< 1e-6) — the field\'s crowd is the algebra of the walk, to the last float bit, three bodies deep — while the no-thinning disease 1−(1−fb)³ stays more than 0.01 away (three partials SUM; they never collapse to one body\'s share); crossAlpha() signs the m = 3 identity (1−(1−b)^(1/3))/b EXACTLY at EVERY walk frame, thinShare stays strictly between 0 and 1, and the law holds at EVERY walk frame (persistence — ≥ 5 walk frames and ≥ 5 composite frames; the rings die together at f = 44, life 0.7 s; the poll steps from frame 0 — the spawn fills only the new ring\'s uniforms). The stale-tie disease is INVISIBLE in the ratio (a RESET leaves base < peak and the write-over guard fires first — 210\'s lesson), so the WALK is the witness: tieflat\'s resetting tie would answer tied = 1 and collapse the composite to the lone-peak answer — the tie,tie trace reds it',
          crowdOK211 && walkFrames211 >= 5 && compositeFrames211 >= 5)
+}
+
+// ── #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE: the matched
+// 0.82 literal leaves the three readers, the law keeps its value ──
+ // Legs 171–211 proved the band law and rode it — and every one of those
+ // legs rode a MATCHED LITERAL: 0.82 in bandCovers's point test, in the
+ // ring's RingGeometry and in the shader's step edge — three readers of ONE
+ // number with three places to drift apart. Slice 201 set the precedent
+ // (POLISH_TINT single-sourced out of the gradient code); this slice takes
+ // the band's inner radius the same way. The refactor is BEHAVIOR-PRESERVING
+ // by construction: the readers interpolate the constant, so the emitted
+ // GLSL and the geometry stay byte-identical to the literals they replace —
+ // 209/210/211's runtime legs (which run the REAL module on every check)
+ // are the regression net, and they never see this slice's bytes.
+ //
+ // The leg signs:
+ //
+ //  1. The def appears EXACTLY once — `export const RIPPLE_INNER = 0.82`
+ //     (the value lock: a second definition, a renamed constant or a moved
+ //     value all red the pin; the re-derivations below would red against
+ //     the module's behavior too — the law IS 0.82).
+ //  2. Every reader reads the constant — bandCovers's point test, the ring
+ //     geometry, the shader's step edge: one line each, no literal left.
+ //  3. The stray-literal pins hold the disease the slice cures: no
+ //     `RingGeometry(0.82,`, no `0.82 * rj`, no `0.82 * pr.z` survives in
+ //     art.js. strayinner puts bandCovers's literal back — the def pin
+ //     still passes (the constant is defined), but this pin's bandline
+ //     reader AND stray-literal clauses fail: a reader leaving the source
+ //     dies in the block's own net (its own chain — 209/210/211's pins
+ //     stay green under it, the tieflat precedent).
+ //  4. The runtime leg locks the value twice more, on the REAL module: the
+ //     exported constant IS 0.82 EXACTLY; the emitted fragment shader
+ //     (compiled through the ring's OWN onBeforeCompile with a fake shader
+ //     object) still carries `step( 0.82 * pr.z, d )` EXACTLY — the
+ //     interpolation is byte-exact; and the geometry's inner edge (the min
+ //     vertex radius, float32 carriers at 1e-6) IS the constant — the
+ //     annulus [0.82·r, r] the whole chain proofs ride.
+ //
+ // The re-derivations (covers209/210/211, the walks, the margins) KEEP
+ // their own 0.82 literals on purpose: they are the INDEPENDENT witness of
+ // the law's value — the check never imports the constant into them. The
+ // other 0.82s in art.js stay literals (the grade table's third row, the
+ // board tile's box — unrelated laws). Mutant: strayinner (bandCovers
+ // reverts to its literal; pin-only capture — the runtime proof runs the
+ // REAL module, the tiedstale/crowdcap precedent).
+{
+    const artRaw212 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const defline212 = 'export const RIPPLE_INNER = 0.82'
+    const bandline212 = 'return d >= RIPPLE_INNER * rj && d <= rj'
+    const geoline212 = 'new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)'
+    const stepline212 = 'step( ${RIPPLE_INNER} * pr.z, d )'
+    const artMut212 = MUT === 'strayinner'
+        ? artRaw212.replace(bandline212, 'return d >= 0.82 * rj && d <= rj')
+        : artRaw212
+    const n212 = (s, sub) => s.split(sub).length - 1
+
+    // The source net: ONE def, THREE readers on the constant, NO stray
+    // literal — the band's inner radius has one home and three doors in.
+    ok('#3941 slice 212 the band\'s inner radius is ONE source — `export const RIPPLE_INNER = 0.82` appears EXACTLY once (the value lock — a second definition, a rename or a moved value reds it, and the re-derivations\' 0.82 literals would red against the module\'s behavior too: the law IS 0.82), and every reader reads the constant: bandCovers\'s point test (`d >= RIPPLE_INNER * rj && d <= rj`), the ring geometry (`RingGeometry(RIPPLE_INNER, 1, 32, 3)`), the shader\'s step edge (`step( ${RIPPLE_INNER} * pr.z, d )` — inside the template literal, so the EMITTED GLSL interpolates to the byte-identical `step( 0.82 * pr.z, d )`, signed by the runtime leg below). The stray-literal pins hold the disease the slice cures — no `RingGeometry(0.82,`, no `0.82 * rj`, no `0.82 * pr.z` survives in art.js: strayinner puts bandCovers\'s literal back — the def pin still passes but this pin\'s bandline reader AND stray-literal clauses fail (a reader leaving the source dies in the block\'s own net — its own chain, the tieflat precedent). The refactor changes NO pixel: same value, byte-identical GLSL and geometry — 209/210/211\'s runtime legs are the regression net and run the REAL module on every check. The other 0.82s stay literals on purpose (the grade table\'s third row, the board tile\'s box — unrelated laws)',
+        n212(artMut212, defline212) === 1
+        && n212(artMut212, bandline212) === 1
+        && n212(artMut212, geoline212) === 1
+        && n212(artMut212, stepline212) === 1
+        && n212(artMut212, 'RingGeometry(0.82,') === 0
+        && n212(artMut212, '0.82 * rj') === 0
+        && n212(artMut212, '0.82 * pr.z') === 0)
+
+    // The runtime leg — the REAL module (pin-only capture): the value lock,
+    // the byte-identical GLSL and the geometry's own annulus.
+    const AA212 = await import('../src/games/GrindCity/art.js')
+    const ripG212 = AA212.buildRipples({ add() {} })
+    ripG212.spawn(0, 0, 0)
+    const ring212 = ripG212.rings()[0]
+    // The emitted GLSL, compiled through the ring's OWN onBeforeCompile:
+    // the fake shader carries the two include anchors the pass replaces,
+    // and the fragment must still hold the pre-212 step line EXACTLY.
+    const fake212 = {
+        uniforms: {},
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader: '#include <common>\n#include <color_fragment>',
+    }
+    ring212.mesh.material.onBeforeCompile(fake212)
+    const glslByte212 = fake212.fragmentShader.includes('float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );')
+    // The annulus on the unit geometry (float32 carriers — 1e-6): the inner
+    // edge IS the constant, the outer edge IS 1.
+    const pos212 = ring212.mesh.geometry.attributes.position
+    let minR212 = Infinity
+    let maxR212 = 0
+    for (let i = 0; i < pos212.count; i++) {
+        const rr = Math.hypot(pos212.getX(i), pos212.getZ(i))
+        if (rr < minR212) minR212 = rr
+        if (rr > maxR212) maxR212 = rr
+    }
+    ok('#3941 slice 212 the runtime lock, the value and the bytes — the exported constant IS 0.82 EXACTLY (the law\'s value, not a drift), the ring\'s OWN onBeforeCompile emits the byte-identical step line (`float covered = step( 0.82 * pr.z, d ) * ...` — the template interpolation is exact to the last character), and the unit geometry\'s annulus runs [RIPPLE_INNER, 1] at 1e-6 (min vertex radius = the constant, max = 1 — the band the point test, the walk mirrors and the whole chain proofs ride; float32 carriers)',
+        AA212.RIPPLE_INNER === 0.82
+        && glslByte212
+        && Math.abs(minR212 - AA212.RIPPLE_INNER) < 1e-6
+        && Math.abs(maxR212 - 1) < 1e-6)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the
