@@ -282,7 +282,9 @@ the hash never moves.
   (`!prev`) and on ANY field moving (`tier`, `done`, `len`); silent when nothing moved. A
   frozen board is a lying board, so the check is deliberately dumb — three `!==` comparisons.
 - **The board**: `buildBoard(rig)` (`art.js`) — two posts and a slatted panel at the south
-  rail, painted on a 512×256 canvas: rust blotches and rivets on a seeded rng (0x8A0D — the
+  rail, painted on a 1024×512 canvas (2× — the plate is a fixed 6.8m×3.2m
+  world surface, so half-resolution glyphs read as a few blurred pixels at
+  range): rust blotches and rivets on a seeded rng (0x8A0D — the
   plate never shimmers between repaints), a stencilled `C O N T R A C T` header, the tier chip
   in its beacon colour, the big `done/len`, and a progress bar with a tick per delivery.
   Self-lit (`MeshBasicMaterial`) like the deck lamps — it reads at night and in the storm.
