@@ -482,6 +482,17 @@ export function buildPuddles(scene) {
 // byte-identical (peak = base, m = k → the identity), lone rings ratio 1.
 const RIPPLE_POOL = 10
 
+// #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE. The ring IS the
+// coverage: the annulus [RIPPLE_INNER·r, r] is the band the point test
+// (bandCovers), the ring geometry (buildRipples) and the shader's step edge
+// all read — three readers of ONE law. Slice 212 single-sources the matched
+// literal (slice 201 took POLISH_TINT out of the gradient code the same
+// way): the value is the law's, 0.82, and the emitted GLSL and geometry stay
+// byte-identical — the readers interpolate the constant; nothing here
+// changes a pixel. The other 0.82s in this file are unrelated laws (the
+// grade table's third row, the board tile's box) and stay literals.
+export const RIPPLE_INNER = 0.82
+
 // The film's profile: localY_i = crest(unitR_i · r, age) − crest(r, age). The
 // outer edge (unitR = 1) sits at localY 0 (it IS the crest line the origin
 // rides); inner rows dip by the raised cosine's own fall toward the peak.
@@ -526,16 +537,18 @@ function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }
 // the RING-level question ("do the bands share ANY pixel?") with the triangle
 // law and dimmed a crossing ring's WHOLE annulus. This slice answers the
 // PIXEL-level one: does the peer's annulus band cover THIS vertex's world
-// position? The band is [0.82·rj, rj] — rj = the peer's scale (slice 202's
-// own law: the scale IS the crest radius), 0.82 = the geometry's own inner
-// ratio (RingGeometry(0.82, 1, …)), the matched literal slice 206 pinned on
-// both sides. A point inside the hole (d < 0.82·rj) is outside the band: the
-// hole law is now a COROLLARY of the point test, not a special case — and a
-// far peer (d > rj) covers nothing, so a crowd cannot thin a stranger.
+// position? The band is [RIPPLE_INNER·rj, rj] — rj = the peer's scale (slice
+// 202's own law: the scale IS the crest radius), RIPPLE_INNER = the
+// geometry's own inner ratio (slice 212 single-sourced it — the ring, this
+// point test and the shader's step read ONE constant; before that, the
+// matched literal slice 206 pinned on both sides). A point inside the hole
+// (d < RIPPLE_INNER·rj) is outside the band: the hole law is now a COROLLARY
+// of the point test, not a special case — and a far peer (d > rj) covers
+// nothing, so a crowd cannot thin a stranger.
 function bandCovers(j, wx, wz) {
     const rj = j.mesh.scale.x
     const d = Math.hypot(wx - j.x, wz - j.z)
-    return d >= 0.82 * rj && d <= rj
+    return d >= RIPPLE_INNER * rj && d <= rj
 }
 
 // #3941 slice 209 — the law's ONE JS source, per pixel over the covering set
@@ -620,7 +633,7 @@ function yieldSample(it, field) {
 }
 
 export function buildRipples(scene) {
-    const master = new THREE.RingGeometry(0.82, 1, 32, 3)
+    const master = new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)
     master.rotateX(-Math.PI / 2)
     let head = 0
     const pool = Array.from({ length: RIPPLE_POOL }, () => {
@@ -679,7 +692,7 @@ export function buildRipples(scene) {
 	for (int i = 0; i < 10; i++) {
 		vec3 pr = uPeers[i];
 		float d = distance( vPixelWorld.xz, pr.xy );
-		float covered = step( 0.82 * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );
+		float covered = step( ${RIPPLE_INNER} * pr.z, d ) * step( d, pr.z ) * step( float( i ), uPeerCount );
 		float pb = uPeerBase[i];
 		if ( covered > 0.5 ) {
 			if ( pb > aPeak ) { aPeak = pb; aTied = 1.0; }
