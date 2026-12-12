@@ -274,6 +274,19 @@ const TidalRushGame = () => {
             // purpose: the sim sets their exitQ but the presentation never
             // consumes it (their spray/jolt are constants, not the mapping).
             exitQCount: 0, exitQSeries: [], exitQSeriesCapped: false,
+            // #6168 rung 34: the FOURTH player-visible read gets its receipt —
+            // the settle knot's VALUE. Rung 28 pinned the knot's COUNT (taxTells:
+            // a knot is written on every plain chatter landing) but never what
+            // it wrote. The knot is the law's retention renormalized — written
+            // from the SAME consumed exitQ as the wake and the ring, consumed
+            // at the stern stitch (ribbon = KNOT_L · knot). The receipt records
+            // [q, knot] at the write site; the drive leg re-checks the FULL
+            // renormalization (1−(EMIN+q·(EMAX−EMIN)))/(1−EMIN) from hand-copied
+            // constants, so a drifted floor (0.92-era write → 0.4−0.4q) or an
+            // inverted read (knot′ = retention) falls off the law. Trick
+            // landings never knot — the write sits in the plain branch, and the
+            // probe measured 0 trick-chatter landings across 12 natural races.
+            knotCount: 0, knotSeries: [], knotSeriesCapped: false,
             chatterSheet: CHATTER_SHEET }
         // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
         // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
@@ -966,6 +979,18 @@ const TidalRushGame = () => {
                             const retention = EXIT_MIN + q * (EXIT_MAX - EXIT_MIN)
                             settleKnot[c.id] = (1 - retention) / (1 - EXIT_MIN)
                             hopViz.taxTells += 1
+                            // #6168 rung 34: the receipt records the pair at the
+                            // write site — the consumed q and the knot exactly as
+                            // written. Same cap, same reset paths as the other
+                            // three receipts; a truncated series stays a valid
+                            // receipt (rung 32's contract: the cap truncates the
+                            // receipt, it never bows it).
+                            hopViz.knotCount += 1
+                            if (hopViz.knotSeries.length < seriesCap) {
+                                hopViz.knotSeries.push([q, settleKnot[c.id]])
+                            } else {
+                                hopViz.knotSeriesCapped = true
+                            }
                         }
                         if (q > 0.7 && c.speed > 5) {
                             const s = Math.min(1, (q - 0.7) / 0.3)
@@ -1457,6 +1482,8 @@ const TidalRushGame = () => {
             hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
             // #6168 rung 33: and no exit-Q receipt survives the restart either
             hopViz.exitQCount = 0; hopViz.exitQSeries.length = 0; hopViz.exitQSeriesCapped = false
+            // #6168 rung 34: and no knot receipt survives the restart either
+            hopViz.knotCount = 0; hopViz.knotSeries.length = 0; hopViz.knotSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1963,6 +1990,8 @@ const TidalRushGame = () => {
                     hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
                     // #6168 rung 33: harness reset clears the exit-Q receipt too
                     hopViz.exitQCount = 0; hopViz.exitQSeries.length = 0; hopViz.exitQSeriesCapped = false
+                    // #6168 rung 34: harness reset clears the knot receipt too
+                    hopViz.knotCount = 0; hopViz.knotSeries.length = 0; hopViz.knotSeriesCapped = false
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
