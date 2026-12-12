@@ -410,6 +410,43 @@ draw ticks, so a paused sim freezes both alike (the law's clock is the sim's, an
 is paused); `rigDeckY` reads water at the rig's own x/z — the legs' footprints are not
 individually sampled (they never were; `RIG_FOOT` is collision-only).
 
+## The contract's urgency (slice 12, #6423)
+
+Slice 10's ring brake keyed off the rig's ring alone — the last delivery of a contract
+braked at the same 6 m/s loiter as every other, so the money approach felt identical to
+the routine one. The field now reads the ring's **task** as well as its geometry: one
+constant, one branch, no new buttons.
+
+- **`RIG_URGENT_LOITER = 3.5` m/s** (sim.js): inside the unique firing rig's ring
+  (rings seed ≥260 m apart, `SURVEY_R` is 24 — the rig that fires is *the* rig) with
+  `contract === 1` — its last delivery — the brake target drops from `LOITER` (6) to the
+  work crawl. `speedTarget = winching ? 0 : fieldHot ? (hotUrgent ? RIG_URGENT_LOITER :
+  LOITER) : CRUISE`; wet carry stacks on top (§11's law, unchanged): urgent + wet is
+  3.5 × 0.55 = **1.93 m/s**, fresh + wet stays 3.3.
+- **Why 3.5**: at `SPEED_ACC` 12 she spools 24 → 3.5 in ~1.7 s and, once at target,
+  coasts **~0.5 m** past a dead stop (6 m/s coasts ~1.5 m) — the last winch is flown
+  precise, and the deceleration is legible from outside: an urgent rig visibly drags her
+  down harder than a fresh one. The beacon already colors the urgency; this is the
+  handling half of the same sentence.
+- **Untouched**: the wreck-ring branch, DP's `winching ? 0`, ring radius, the
+  above-`WINCH_ALT` sleep, §12's fresh-ring LOITER pin to the letter (default rigs carry
+  `contract = 3 > 1`, so the old pins read the same law). Urgency only scales the rig
+  ring's brake target.
+- **The harness**: skyhookcheck §14 — the urgent crawl is below `LOITER`, converges to
+  the crawl inside budget, sits under the work speed (the drag is visible on a winch
+  pass), the fresh ring holds `LOITER` verbatim, wet-urgent stacks to 1.93, and the ring
+  sleeps above `WINCH_ALT`. **177/177**; the `urgentoff` (urgency branch off) and
+  `urgentwrong` (constant == LOITER) mutants both go red on the crawl + convergence pins.
+- **DEV hook**: `__skyhookTest.urgency(i, urgent, dist)` — sets rig i's contract to 1 or
+  fresh, parks the ship at cruise `dist` m out heading in, winch stowed. The browser
+  proof stages urgent vs fresh and reads the speed trace: ~3.5 vs ~6.
+
+**Honest gaps (slice 12):** the crawl is a field, not a hand — it keys off `contract ===
+1` only (a mid-contract rig shows no gradation; the quota steps down whole), and the
+brake is the airframe's, flown by anyone aboard: manual and autopilot alike feel the
+drag, but neither can outring it — the field IS the brake, one law (§10) worn harder.
+The route to the ring remains the player's; urgency only sets the speed inside it.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
