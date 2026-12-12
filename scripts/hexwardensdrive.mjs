@@ -7,7 +7,7 @@
 //
 // Usage: npm run hexwardensdrive   (needs `npm run dev` on DEV_PORT)
 import { openGame, launch } from './lib/harness.mjs'
-import { makeGame, reachable, hexDist, CLASSES, COLS } from '../src/games/Hexwardens/sim.js'
+import { makeGame, reachable, hexDist, CLASSES, COLS, MISSIONS } from '../src/games/Hexwardens/sim.js'
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const browser = await launch()
@@ -53,6 +53,11 @@ const clientOf = async (page, hex) => {
 // the ref board's tiles plus the page's live units is exact for reachable()
 const reachOf = (ref, pageUnits, u) => reachable({ tiles: ref.tiles, units: pageUnits }, u)
 const decode = (keys) => [...keys].map((k) => ({ c: k % COLS, r: (k / COLS) | 0 }))
+// the deployed mission's own roster length: one mission per seed (seed %
+// MISSIONS.length), so the squad size is a seed lottery — shrine fields 5
+// (its own roster), ambush/ford 4. A pinned 4 was a 1/3 chance of a false
+// FAIL; the expectation must derive from the mission that deployed.
+const rosterLen = (id) => (MISSIONS.find((m) => m.id === id) || { squad: [] }).squad.length
 
 // end the turn with real X presses: the FIRST B deselects if a unit is
 // selected, the second ends the turn — the pad law, pressed as a player would
@@ -80,7 +85,7 @@ try {
     await wait(300)
     const s1 = await st(page)
     ok('real key takes the field', s1.st === 'play' && s1.turn === 1 && s1.phase === 'player', `st=${s1.st} turn=${s1.turn}`)
-    ok('mission deployed', !!s1.mission && s1.squad === 4, `mission=${s1.mission} squad=${s1.squad}`)
+    ok('mission deployed', !!s1.mission && s1.squad === rosterLen(s1.mission), `mission=${s1.mission} squad=${s1.squad}`)
 
     // HUD ≡ state (drawn text reads the sim)
     const hud = await page.evaluate(() => {
