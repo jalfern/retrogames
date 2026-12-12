@@ -2414,9 +2414,12 @@ if (MUTANT) {
             // #3057: the payout must reach the screen. Blind the single choke-
             // point and the score keeps paying while the digits go dark — the
             // sum invariant is the witness the player can't be.
+            // The anchor is the chokepoint's push line, not the whole function:
+            // the #6449 link-hint extension proved exact-signature anchors rot
+            // on every legitimate widening (same law as the #3057 regex fix).
             name: 'popup-loot',
-            anchor: `function pop (gs, x, y, v) {\n    gs.ev.push({ type: 'pop', x, y, v })\n}`,
-            plant: `function pop (gs, x, y, v) {\n    void 0 /* MUTANT(popup-loot): the payout vanishes from the event stream */\n}`,
+            anchor: `gs.ev.push({ type: 'pop', x, y, v, link: link || 0 })`,
+            plant: `void 0 /* MUTANT(popup-loot): the payout vanishes from the event stream */`,
             harm: async (mod) => {
                 const gs = mod.makeGame(1)
                 let popSum = 0
