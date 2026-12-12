@@ -470,6 +470,12 @@ const SonarGame = () => {
             // grain/ghost/bright floors still read the same behind the sprite.
             ctx.fillStyle = 'rgba(120,220,255,0.16)'
             ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, TS, 0, Math.PI * 2); ctx.fill()
+            // #6473: avatar legibility. An inner core pool sized to stay inside
+            // the diver's own cell (so the 0.16 halo band and the neighbour-cell
+            // grain/known floors sonarplay samples are untouched) gives the eye
+            // a lock-on point on the busiest board.
+            ctx.fillStyle = 'rgba(120,220,255,0.10)'
+            ctx.beginPath(); ctx.arc(pxp + 8, pyp + 8, 6.5, 0, Math.PI * 2); ctx.fill()
             // #6148: facing + kick are RENDER-ONLY (face/moveT written in
             // movePlayer, reset in loadDepth). A landing stroke kicks the fins
             // for a few ticks, then the diver glides; idle adds a slow 1px
@@ -481,6 +487,21 @@ const SonarGame = () => {
             ctx.save()
             ctx.translate(0, bob)
             if (face < 0) { ctx.translate(pxp + 8, 0); ctx.scale(-1, 1); ctx.translate(-(pxp + 8), 0) }
+            // #6473: 1px-down drop silhouette in the game's hard pixel language
+            // (no soft blur): lifts the suit off fresh lit water, and on dark
+            // water dark-on-dark stays invisible. Every shape stays inside the
+            // diver's own cell.
+            ctx.fillStyle = 'rgba(3,14,24,0.75)'
+            ctx.fillRect(pxp + 1, pyp + 5, 4, 7)
+            ctx.fillRect(pxp + 4, pyp + 8, 9, 6)
+            ctx.beginPath(); ctx.arc(pxp + 10, pyp + 7, 3.5, 0, Math.PI * 2); ctx.fill()
+            if (kicking && stroke === 0) {          // mirrors the fin phases below
+                ctx.fillRect(pxp + 1, pyp + 11, 4, 3); ctx.fillRect(pxp + 2, pyp + 13, 3, 2)
+            } else if (kicking) {
+                ctx.fillRect(pxp + 1, pyp + 9, 4, 2); ctx.fillRect(pxp + 1, pyp + 14, 4, 1)
+            } else {
+                ctx.fillRect(pxp + 1, pyp + 12, 4, 2); ctx.fillRect(pxp + 2, pyp + 14, 3, 1)
+            }
             // air tank on the back (upper-left when facing right) + cap + strap
             ctx.fillStyle = '#0e4a66'; ctx.fillRect(pxp + 2, pyp + 4, 3, 6)
             ctx.fillStyle = '#0a3a50'; ctx.fillRect(pxp + 2, pyp + 3, 3, 1)
@@ -494,6 +515,16 @@ const SonarGame = () => {
             ctx.fillStyle = '#0b2e44'; ctx.fillRect(pxp + 10, pyp + 5, 3, 3)
             ctx.fillStyle = '#bff4ff'; ctx.fillRect(pxp + 11, pyp + 5, 1, 1)
             ctx.fillStyle = '#ffdd55'; ctx.fillRect(pxp + 10, pyp + 2, 2, 2)
+            // #6473: lamp throw — a 4px warm cone from the forehead lamp so the
+            // facing reads at a glance; mirrored with the sprite when swimming
+            // left, and kept inside the cell so neighbour pixels stay untouched.
+            ctx.fillStyle = 'rgba(255,221,85,0.18)'
+            ctx.beginPath()
+            ctx.moveTo(pxp + 12, pyp + 2)
+            ctx.lineTo(pxp + 16, pyp + 0)
+            ctx.lineTo(pxp + 16, pyp + 6)
+            ctx.lineTo(pxp + 12, pyp + 4)
+            ctx.closePath(); ctx.fill()
             // fins trail behind (lower-left), sweeping together on the stroke
             ctx.fillStyle = '#155f80'
             if (kicking && stroke === 0) {          // power stroke: fins swept down/back
