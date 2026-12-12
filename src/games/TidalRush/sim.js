@@ -878,7 +878,24 @@ function stepCraft(gs, c, pad) {
             // above 0 were swept and rejected: 0.5 raises real-air to 25.0% but
             // the extra air-fenced steering (x0.35 authority) makes the plain
             // head miss gates and LOSES the storm win-pin (seeds 1 and 42).
-            c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) // carry off the crest: up, not down
+            // rung 22 (#6168): the crest-kick bonus — the storm sends become
+            // flip-capable. Rung 21 measured the gap as STRUCTURAL: max storm
+            // launch vy 1.40 vs the 2.53 m/s flat-water flip floor (VY_FLIP =
+            // FLIP_T*G/2, FLIP_T = FLIP_BAND/FLIP_RATE = 0.517 s of brake-alone
+            // air) — the strong tail (speed above the storm knee) was
+            // flat-water non-flip. The cure keeps the rung-20 floor BYTE-
+            // IDENTICAL and rides an additive kick on the fast tail only:
+            // speed above K=13 pops harder (B=0.4 per m/s over the knee; the
+            // speed governor caps the bonus near 2.4 u/s — no cap constant to
+            // infer). probe23 found the window; probe24's live sweep picked
+            // the point: K=12 B=0.4 (207 flip-potential launches) LOSES the
+            // storm win-pin #6168 and the >=140 launch floor (137.5); K=13
+            // B=0.5 drops launches to 135.3 — under the floor. K=13 B=0.4
+            // holds EVERY pin (win 6/6+6/6, launches 147.6, ratio 2.33,
+            // down-throws 0%) and lifts storm flip-capable air 14.9% -> 17.4%
+            // (12 seeds), max air 1.38 -> 1.45 s — and repairs the anatomy
+            // loss (#2026: 11/12 -> 12/12).
+            c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) + Math.max(0, c.speed - 13) * 0.4 // carry off the crest: up, not down
             // #3351: the push the rider springs from is the CREST KICK — how
             // much faster than the falling face the hull leaves it (vy alone is
             // often negative: launch means the water dropped out faster still).
