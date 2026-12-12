@@ -36,6 +36,7 @@
 //      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
 //      node scripts/tidalcheck.mjs --mutate=carrydown   (carry-off floor dies → red, #6168 rung 20)
+//      node scripts/tidalcheck.mjs --mutate=kickoff     (crest-kick bonus dies → red, #6168 rung 22)
 //      node scripts/tidalcheck.mjs --mutate=judgerim    (rim judgement returns → red, #6168 rung 12)
 //      node scripts/tidalcheck.mjs --mutate=phantomgate (the law races past the line again → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=coastdead   (a finished hull keeps full throttle → red, #6168 rung 13)
@@ -315,6 +316,10 @@ if (MUT) {
         // marquee weather re-steals the band the rung-20 floor made rideable
         // (measured: 562 stolen air episodes, 70.3% real-air counterfactual).
         hairback: { from: "if (surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished) {", to: "if (surfVy < (gs.stage === 'storm' ? -2.35 : LAUNCH_VY) && c.speed > 7.5 && !c.finished) {", note: 'the storm hair returns — the kicker steals the rideable band again (#6168)' },
+        // #6168 rung 22 — the crest-kick bonus dies: the strong tail goes back
+        // to flat-water non-flip (measured: storm flip-capable air 17.4% ->
+        // 14.9% on the 12-seed anatomy, max air 1.45 -> 1.38 s).
+        kickoff: { from: ' + Math.max(0, c.speed - 13) * 0.4', to: '', note: 'the crest-kick bonus dies — the storm sends are non-flip air again (#6168)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -3955,6 +3960,48 @@ console.log('\n24. the hull reflection (rung 9)')
         simSrc21.includes('surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished') && !simSrc21.includes('LAUNCH_VY_STORM'))
     ok("rung 21: the hair's air comes home — storm launches >=140 per race per craft (hair 114.4, cure 166.2)",
         perCraft >= 140, `${perCraft.toFixed(1)}`)
+}
+
+// ---- rung 22 (#6168): the crest-kick bonus — the storm sends flip ----
+// The gap rung 21 recorded as STRUCTURAL: max storm launch vy 1.40 vs the
+// 2.53 m/s flat-water flip floor (VY_FLIP = FLIP_T*G/2) — the strong tail
+// (speed above the storm knee) was flat-water non-flip air. probe23's window
+// (C-shape: an additive bonus over a speed knee, the rung-20 floor kept
+// BYTE-IDENTICAL) + probe24's live sweep picked the point: K=13 B=0.4 — the
+// only candidate that keeps EVERY pin while lifting the flip reads. Rejected
+// on measured losses: K=12 B=0.4 (207 flip-potential launches) LOSES the
+// storm win-pin #6168 and drops launches to 137.5 (< the >=140 floor);
+// K=13 B=0.5 drops launches to 135.3 (< floor). The cure lifts storm
+// flip-capable air 14.9% -> 17.4% (12-seed anatomy), max air 1.38 -> 1.45 s,
+// and repairs the anatomy loss (#2026: 11/12 -> 12/12). The pin runs the
+// 12-seed anatomy protocol, storm bay: the flip-band share floor 16%
+// separates baseline (14.9%) from cure (17.4%); mutant `kickoff` (bonus
+// stripped — the law reverts to rung 21) goes red on both pins.
+{
+    const SEEDS = [7, 8, 12, 42, 99, 1234, 2026, 3141, 5150, 6168, 424242, 0x5eed]
+    const FLIP_T = FLIP_BAND / 11.0 // 0.5166 s — FLIP_RATE mirrors sim.js
+    let launches = 0, flipAir = 0
+    for (const seed of SEEDS) {
+        const gs = makeGame(seed, 'storm')
+        const airT = gs.crafts.map(() => 0)
+        const prevAir = gs.crafts.map(() => false)
+        let tick = 0
+        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
+            step(gs, autoPad(gs)); tick++
+            gs.crafts.forEach((c, i) => {
+                if (c.airborne && !prevAir[i]) { launches++; airT[i] = 0 }
+                else if (!c.airborne && prevAir[i] && airT[i] >= FLIP_T) flipAir++
+                if (c.airborne) airT[i] += 1 / 60
+                prevAir[i] = c.airborne
+            })
+        }
+    }
+    const share = flipAir / launches
+    ok('rung 22: storm sends flip — >=16% of storm launches fly the flip band (baseline 14.9%, cure 17.4%)',
+        share >= 0.16, `${(share * 100).toFixed(1)}% (${flipAir}/${launches})`)
+    const simSrc22 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 22: the crest-kick bonus is the measured law (hand-copy match — rung-20 floor byte-identical)',
+        simSrc22.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) + Math.max(0, c.speed - 13) * 0.4'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
