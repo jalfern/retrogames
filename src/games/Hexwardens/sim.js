@@ -523,6 +523,8 @@ const GRUDGE_CAP = 3             // stack ceiling: max 10+4·2 = +18 — under b
 export const GRUDGE_FADE = 6     // turns until the memory fully cools; a re-stamp re-ignites it (rung 8 — exported for the ledger's fade readout, rung 15)
 export const LAST_STAND_N = 1    // rung 16 — a side at or below this many living units, with a living enemy, is CORNERED: its grief does not cool (exported for the pins)
 export const BLEED_N = 2         // rung 17 — a side whose fallen outnumber the enemy's fallen by this margin or more, with a living unit and a living enemy, is BLEEDING: its grief does not cool (exported for the pins)
+export const TOLL_N = 4          // rung 18 — total living units on the field at or below this ("the field is nearly spent"): an OPEN side's fade window compresses (exported for the pins)
+export const TOLL_FADE = 2       // rung 18 — the compressed window: one turn of burn, then release — two is a memory (the BLOOD_N/BLEED_N precedent; exported for the pins)
 
 // ---------------------------------------------------- freight doctrine ------
 // Rung 4 (#6167): the escort is winnable CPU-vs-CPU because the brain now
@@ -694,38 +696,75 @@ export function lastStand(gs, side) {
     return cornered(gs, side) || bleeds(gs, side)
 }
 
+// Rung 18 (THE TOLL): the field is under half its starting strength — the
+// total living on the board is ≤ TOLL_N. One reader for "is the toll on the
+// field", so the ledger banner, the hunt lens and the pins all ask the same
+// question. Pure, no rng — exported: hexwardenscheck pins it directly.
+export function tolls(gs) {
+    let living = 0
+    for (const u of gs.units) if (u.alive) living++
+    return living <= TOLL_N
+}
+
+// THE TOLL (rung 18, #6167): the fade window must fit the world that is left.
+// Rung 8 chose GRUDGE_FADE = 6 before anyone measured the games' length;
+// rung 14 measured it: median game 5 turns, 57% of games shorter than the
+// window — "comfort cools" was dead code (9.3% of games ever saw a faded
+// pair). The toll reads the FIELD, not the clock: when the total living on
+// the board is ≤ TOLL_N (= 4, under half of the 9–10 unit start — the field
+// is nearly spent), an OPEN side's window compresses from GRUDGE_FADE to
+// TOLL_FADE (= 2): grief that can no longer be served by the blade is
+// released, not held. The floor skips the fade entirely — lastStand returns
+// the full stack before any window is read — so the toll never touches a
+// burning side; it yields the fade and never adds. The window's ONE reader:
+// grudgeWeight, grudgeGhost and the ledger's HOT countdown all ask this, so
+// no read site lies about the window. Pure, no rng — exported:
+// hexwardenscheck pins it directly.
+export function grudgeFade(gs, side) {
+    if (lastStand(gs, side)) return GRUDGE_FADE   // the floor never reads a compressed window
+    let living = 0
+    for (const u of gs.units) if (u.alive) living++
+    return living <= TOLL_N ? TOLL_FADE : GRUDGE_FADE
+}
+
 // The grudge's current score weight for `side` striking `uid`: rung 7's flat
 // GRUDGE_W for one remembered death, stacked by GRUDGE_STEP per further
-// death up to GRUDGE_CAP, faded linearly to zero over GRUDGE_FADE turns
-// since the last stamp (age 0 → full, age ≥ FADE → nothing). Rung 16: while
-// `side` is cornered (lastStand) the fade yields — the weight floors at the
-// full stack at any age. Pure, no rng — exported: hexwardenscheck pins it directly.
+// death up to GRUDGE_CAP, faded linearly to zero over the side's window
+// (grudgeFade) since the last stamp (age 0 → full, age ≥ window → nothing).
+// Rung 16: while `side` is on the floor (lastStand) the fade yields — the
+// weight floors at the full stack at any age. Rung 18: the open side's
+// window is the toll's when the field is nearly spent. Pure, no rng —
+// exported: hexwardenscheck pins it directly.
 export function grudgeWeight(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return 0
     const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
     if (lastStand(gs, side)) return w   // rung 16: the cornered side's grief does not cool
+    const fade = grudgeFade(gs, side)   // rung 18: the window fits the world that is left
     const age = Math.max(0, gs.turn - e.t)
-    if (age >= GRUDGE_FADE) return 0
-    return w * (1 - age / GRUDGE_FADE)
+    if (age >= fade) return 0
+    return w * (1 - age / fade)
 }
 
 // Where side's watchers last saw unit `uid` (#6504 item 1) — the memory ghost
 // the board paints: fresher memory, stronger ghost. Null once the grudge has
-// cooled (age ≥ GRUDGE_FADE — the same clock that fades the hunt weight), with
-// no stamp, or with no trail to place. Rung 16: the cornered side's ghost
-// never cools out — the same floor as the hunt weight, fresh held at 1.
-// Presentation data only; never read by any law path. Pure, no rng —
-// exported: hexwardenscheck pins it directly.
+// cooled (age ≥ the side's window — the same clock that fades the hunt
+// weight), with no stamp, or with no trail to place. Rung 16: the cornered
+// side's ghost never cools out — the same floor as the hunt weight, fresh
+// held at 1. Rung 18: the window is `grudgeFade`, so an open side under the
+// toll paints a ghost that releases in two turns. Presentation data only;
+// never read by any law path. Pure, no rng — exported: hexwardenscheck
+// pins it directly.
 export function grudgeGhost(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return null
-    const cornered = lastStand(gs, side)
+    const floor = lastStand(gs, side)
+    const fade = grudgeFade(gs, side)   // rung 18: the ghost cools on the same window
     const age = gs.turn - e.t
-    if (!cornered && (age < 0 || age >= GRUDGE_FADE)) return null
+    if (!floor && (age < 0 || age >= fade)) return null
     const seen = gs.lastSeen[side][uid]
     if (!seen) return null
-    return { c: seen.c, r: seen.r, fresh: cornered ? 1 : 1 - age / GRUDGE_FADE }
+    return { c: seen.c, r: seen.r, fresh: floor ? 1 : 1 - age / fade }
 }
 
 // THE GRUDGE HUNT (rung 9, restored by rung 13): the hottest living grudged
