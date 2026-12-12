@@ -1564,6 +1564,65 @@ its first 512 pairs — flagged, never silently truncated. The soft-send
 floor band (rung 29's other gap) stands: a send is a send; the spread is
 WITHIN the class. Arming (#6570) untouched.
 
+## Rung 31 — the jolt receipt: the second impact read (#6168)
+
+Rung 29 made the landing read its impact TWICE: the sheet counts
+(`round(14+16·slam)`) and the camera jolt (`0.55+0.5·slam` →
+0.725..1.05, "under the flip (1.15) and handstand (1.35)"). Rung 30
+receipted the sheet over the whole emitted series. The jolt was still
+a blind spot: no leg read it, so a mapping bowed in the middle with
+exact extremes — the exact disease rung 30 cured — would pass every
+leg green.
+
+### The change (index.jsx census only — no presentation, no sim)
+
+- `hopViz.joltSeries` records every plain-send landing's emitted pair —
+  `[clamped absorb, jolt]`, the value `skiJolt` actually receives, the
+  mapping's own input and output in emission order — up to
+  `SLAM_SERIES_CAP = 512` pairs; `joltSeriesCapped` flags the cap.
+  Both reset paths (race restart + harness reset) clear it, with
+  `joltCount`.
+- Trick landings are excluded on purpose: their jolt is a constant
+  (1.15 / 1.35), not the mapping — the band leg carries their side of
+  the hierarchy law.
+- Spray, jolt curve, sound and `sim.js` untouched: the rung adds a
+  RECEIPT, not a read. No new pixels ship.
+
+### The proof (tidaldrive, two new legs)
+
+- `jolt series covers every plain send` — series length equals
+  `joltCount` (or exactly the cap when capped): no plain send escapes
+  the receipt.
+- `jolt read is monotone over the full emitted series, under the trick
+  jolts` — pairwise inversions over the WHOLE series are zero; every
+  absorb inside [0,1]; every jolt inside the constant-derived band
+  0.55+0.5·0.35=0.725 .. 0.55+0.5·1=1.05, and strictly under the
+  flip's 1.15 — the hierarchy law rung 29 stated but never proved.
+  Structural bounds, never seed values.
+- Seed 11, 120 s of world time: 96 plain sends, `inversions=0`, jolt
+  span [0.725, 1.050] — the whole band exercised (every send in this
+  census run was plain; `joltCount == sendLandings == 96`).
+
+### Proven it can fail (the blind spot, made live)
+
+Hand-break: the jolt bowed with a 30%-of-band sine bump vanishing at
+BOTH ends — `0.55 + 0.5·slam + 0.1·sin(2π·(slam−0.35)/0.65)` — so the
+extremes stay exact (0.725 / 1.05), every value stays inside the band
+and under the trick jolts. Every pre-rung-31 leg PASSED under it —
+the coverage leg, the band, the hierarchy, rungs 29/30's own legs —
+the blind spot, demonstrated, while the new leg went RED at
+`inversions=830` over 96 sends (the span still read [0.725, 1.050]:
+only inversions can catch a bow with exact ends). Restored → GREEN;
+the 134/96 census split reproduces.
+
+Honest gaps: the receipt proves the EMITTED series over the census run
+— the mapping is a pure function, so zero inversions over a sample
+that spans the band (this one did: [0.725, 1.050]) is the full-series
+proof the mapping itself admits (rung 30's argument, second read). The
+cap behaves identically to rung 30's — flagged, never silently
+truncated. Trick-jolt constants (1.15 / 1.35) are carried by the band
+law, not the series. Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

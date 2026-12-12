@@ -247,6 +247,11 @@ const TidalRushGame = () => {
             // rung 30: the emitted series itself — [clamped absorb, sheet],
             // in emission order, up to SLAM_SERIES_CAP pairs.
             slamSeries: [], slamSeriesCapped: false,
+            // rung 31: the SECOND impact read gets its receipt too — every
+            // plain send's emitted [clamped absorb, jolt] pair, same cap,
+            // same reset paths. The jolt was rung 29's blind spot: no leg
+            // read it, so a bowed mapping with correct extremes passed.
+            joltCount: 0, joltSeries: [], joltSeriesCapped: false,
             chatterSheet: CHATTER_SHEET }
         // #6168 rung 28 — SETTLE KNOT: a chatter landing's send tax, spent on
         // the next stern stitches (pinch + dim, ×0.82 decay each). Measured at
@@ -888,7 +893,24 @@ const TidalRushGame = () => {
                         // #6168 rung 27: chatter lands light — a 0.45 jolt, no slam.
                         // #6168 rung 29: a send's jolt reads the impact too —
                         // 0.725..1.05, under the flip (1.15) and handstand (1.35).
-                        skiJolt[c.id] = send ? 0.55 + 0.5 * slam : 0.45
+                        const jolt = send ? 0.55 + 0.5 * slam : 0.45
+                        skiJolt[c.id] = jolt
+                        // #6168 rung 31: the jolt read gets its receipt — record
+                        // the emitted pair (the same clamped absorb the sheet
+                        // read uses, and the jolt exactly as emitted). The drive
+                        // leg proves monotonicity over the WHOLE series and the
+                        // constant-derived band under the trick jolts; extremes
+                        // alone would pass a bowed mapping (the rung 29/30
+                        // disease, second read). Trick landings are excluded on
+                        // purpose: their jolt is a constant, not the mapping.
+                        if (send) {
+                            hopViz.joltCount += 1
+                            if (hopViz.joltSeries.length < SLAM_SERIES_CAP) {
+                                hopViz.joltSeries.push([Math.min(1, Math.max(0, c.absorb)), jolt])
+                            } else {
+                                hopViz.joltSeriesCapped = true
+                            }
+                        }
                         // slice 6 — THE EXIT: a clean drive-out lifts a rooster
                         // off the bow — wide sheet plus a narrow plume, scaled
                         // by how straight the hull left the crest. A bail sprays
@@ -1396,6 +1418,8 @@ const TidalRushGame = () => {
             hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
             // #6168 rung 30: and no emitted series survives the restart
             hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
+            // #6168 rung 31: and no jolt receipt survives the restart either
+            hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
             coachFlash = 0
@@ -1891,6 +1915,8 @@ const TidalRushGame = () => {
             hopViz.slamCount = 0; hopViz.slamLo = Infinity; hopViz.slamHi = -Infinity; hopViz.slamLoA = -1; hopViz.slamHiA = -1
                     // #6168 rung 30: harness reset clears the series too
                     hopViz.slamSeries.length = 0; hopViz.slamSeriesCapped = false
+                    // #6168 rung 31: harness reset clears the jolt receipt too
+                    hopViz.joltCount = 0; hopViz.joltSeries.length = 0; hopViz.joltSeriesCapped = false
                     camInit = false
                     prevGo = false
                     // #6168: reset is a RACE-mode restart — a stale season must
