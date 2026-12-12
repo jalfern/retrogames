@@ -5,6 +5,7 @@
 // harness-y "ATTRACT MODE" label leaked onto the title screen.
 
 import { cycleAttract } from '../../utils/attractLines.js'
+import { GLYPH_H, GLYPH_ADV } from './font.js'
 
 export const HOLD = 144
 
@@ -18,9 +19,15 @@ export const INFO_MSGS = [
 export const PRESS = 'PRESS ANY KEY TO START'
 export const DIM = 'rgba(0,0,0,0.55)'
 
-const CHAR_EM = 0.6
+// #6549 — the canvas speaks one pixel language: lines carry a 5x7 font size
+// (a whole multiple of GLYPH_H) and estWidth reports the stamped width, so
+// the prose wells fit the glyphs exactly instead of a smooth font's metrics.
+const pxScale = (size) => Math.max(1, Math.round(size / GLYPH_H))
 
-const fitSize = (text, w, max) => Math.max(9, Math.min(max, Math.floor((w * 0.92) / (CHAR_EM * text.length))))
+const fitSize = (text, w, max) => {
+    const s = Math.max(1, Math.min(Math.floor(max / GLYPH_H), Math.floor((w * 0.92) / (GLYPH_ADV * text.length))))
+    return s * GLYPH_H
+}
 
 export function attractFrame(tick, w, h) {
     const msg = cycleAttract(tick, INFO_MSGS, HOLD)
@@ -32,4 +39,4 @@ export function attractFrame(tick, w, h) {
     return lines.filter((l) => !l.blink || Math.floor(tick / 24) % 2 === 0)
 }
 
-export const estWidth = (l) => CHAR_EM * l.size * l.text.length
+export const estWidth = (l) => (l.text.length * GLYPH_ADV - 1) * pxScale(l.size)

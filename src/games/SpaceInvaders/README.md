@@ -19,6 +19,17 @@ clean line, so a bomb can't be mistaken for a second shot.
 | `sim.js` | one `step(state, input, rand)` — **zero `Math.random`**, every dice roll (invader fire, shooter choice, UFO arrival) drawn from the injected `rand` stream; the saucer's bounty is the shot-count table, not a roll | `npm run invaderscheck` (94 checks incl. 22 mutants proven RED→GREEN) |
 | `index.jsx` | render (pixel sprites from bit-rows, 2-frame march), input, seed lifecycle, attract autopilot, harness contract | eslint + `feedbackcheck` laws |
 | `attract.js` | attract screen frames | intact from the original port |
+| `font.js` | 5×7 bitmap glyph font (A–Z, 0–9, `:`) — the only text path on the canvas (#6549) | `attractcheck` clipping audit at 320/600 × 426/800 |
+
+## Pixel text (#6549)
+
+Every string the canvas draws (SCORE/HI, WAVE, score pops, attract title and
+lines, wave banner, game-over overlay) goes through `drawPixelText` in
+`font.js`, so type shares the sprites' pixel language instead of the browser's
+monospace. Glyph metrics are whole multiples of 7px; `fitSize`/`estWidth` in
+`attract.js` measure with `pixelTextWidth`, and the game-over lines stack as
+one centered block (8px gaps) because smooth baselines no longer apply.
+Render-only: no gameplay, control or difficulty change.
 
 ## Terminal model (restored in #1473 batch 13)
 
