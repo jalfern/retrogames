@@ -39,7 +39,7 @@ import {
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
     ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
-    lastStand, LAST_STAND_N,
+    lastStand, bleeds, LAST_STAND_N, BLEED_N,
     ledgerRows, GRUDGE_FADE,
 } from '../src/games/Hexwardens/sim.js'
 
@@ -1219,7 +1219,9 @@ const strikeReach = (gs, u, c, rr) => {
         // the same 8/40. Rung 16's last stand moved it to 7/40: on the
         // cruelest mission the cornered wardens hunt instead of kiting —
         // the last stand makes HOLD THE FORD crueler, not unwinnable (the
-        // same move rung 7 documented when it took 9 → 8). Still winnable,
+        // same move rung 7 documented when it took 9 → 8). Rung 17's bleed
+        // re-measured the same 7/40 — the floor's second door did not move
+        // the cruelest mission. Still winnable,
         // zero stalls. The pin sits exactly on its bound; either
         // law removed turns it red. Zero stalls: the clock yield guarantees the world
         // resolves; the law never turtles.
@@ -2084,6 +2086,144 @@ const strikeReach = (gs, u, c, rr) => {
         defLone.length === 1 && defLone[0] === 2 &&
         defOpen.length === 1 && defOpen[0] === 1,
         `cornered struck ${JSON.stringify(defLone)}, open struck ${JSON.stringify(defOpen)}`)
+}
+
+// ------------------------------ rung 17: the bleed (the floor's second door) ----
+{
+    // THE LAW — bleeds(gs, side): own > 0 && foe > 0 && dOwn >= dFoe + BLEED_N.
+    // A side that holds the field but is down two or more bodies than the
+    // enemy has lost is on the floor even with plenty of units alive. The
+    // margin boundary is the whole law: ONE extra grave is a scratch, TWO is
+    // a memory (BLEED_N = 2, the BLOOD_N precedent).
+    //
+    // bleedField(d0, d1): two living on each side, `d0`/`d1` dead reserves
+    // buried per side. Ids: 0-1 side 0 living, 2-3 side 1 living, 4-6 side 0
+    // reserves, 7-9 side 1 reserves.
+    const bleedField = (d0, d1, turn = 1) => {
+        const g = scene([
+            { side: 0, cls: 'vigil', c: 6, r: 6 },
+            { side: 0, cls: 'fighter', c: 4, r: 6 },
+            { side: 1, cls: 'brute', c: 12, r: 6 },
+            { side: 1, cls: 'vigil', c: 13, r: 6 },
+            { side: 0, cls: 'cart', c: 0, r: 0 },
+            { side: 0, cls: 'brute', c: 1, r: 0 },
+            { side: 0, cls: 'fighter', c: 2, r: 0 },
+            { side: 1, cls: 'cart', c: 14, r: 6 },
+            { side: 1, cls: 'brute', c: 13, r: 7 },
+            { side: 1, cls: 'vigil', c: 12, r: 7 },
+        ], { turn })
+        for (let i = 0; i < d0; i++) at(g, 4 + i).alive = false
+        for (let i = 0; i < d1; i++) at(g, 7 + i).alive = false
+        return g
+    }
+    r.check('rung 17: the law — BLEED_N is 2; one extra grave is a scratch, two is a memory',
+        BLEED_N === 2 &&
+        !bleeds(bleedField(1, 0), 0) && bleeds(bleedField(2, 0), 0))
+    r.check('rung 17: the law — the margin is per side: side 0 down two bleeds, side 1 (even) does not',
+        bleeds(bleedField(2, 0), 0) && !bleeds(bleedField(2, 0), 1) &&
+        !bleeds(bleedField(0, 0), 0) && !bleeds(bleedField(0, 0), 1))
+    r.check('rung 17: the law — the margin survives the enemy\'s dead: 2-vs-1 is still a scratch, 3-vs-1 bleeds',
+        !bleeds(bleedField(2, 1), 0) && bleeds(bleedField(3, 1), 0))
+    {
+        // guards: the same shapes that keep the cornered law honest — a field
+        // with no enemy is not a bleed, and a wiped side is gone, not bleeding
+        const noFoe = scene([
+            { side: 0, cls: 'vigil', c: 6, r: 6 },
+            { side: 0, cls: 'cart', c: 0, r: 0 },
+            { side: 0, cls: 'brute', c: 1, r: 0 },
+        ])
+        at(noFoe, 1).alive = false; at(noFoe, 2).alive = false
+        const wiped = bleedField(2, 0)
+        for (const u of wiped.units) if (u.side === 0) u.alive = false
+        r.check('rung 17: the law — no enemy is not a bleed; a wiped side is gone, not bleeding',
+            !bleeds(noFoe, 0) && !bleeds(noFoe, 1) && !bleeds(wiped, 0) && !bleeds(wiped, 1))
+    }
+
+    // THE FLOOR REACHES THE BLEEDING-NOT-CORNERED SIDE — a pair of living
+    // units (own 2 > LAST_STAND_N) down two reserves: cornered says no, the
+    // bleed says floor. Aged stamp (age 6 = FADE) on the bleeding side must
+    // read full stack, vivid ghost, live hunt — every read site the cornered
+    // floor reads, through the same lastStand() door.
+    const bleedFloor = bleedField(2, 0, 8)
+    bleedFloor.lastSeen[0][2] = { c: 11, r: 6, turn: 2 }
+    bleedFloor.grudge[0].set(2, { n: 2, t: 2 })   // age 6 ≥ FADE; n:2 → full stack 14
+    const bleedHunt = grudgeHunt(bleedFloor, at(bleedFloor, 0))
+    r.check('rung 17: the floor — a bleeding-not-cornered side\'s aged grudge holds full stack, ghost vivid, hunt alive',
+        lastStand(bleedFloor, 0) &&
+        grudgeWeight(bleedFloor, 0, 2) === 14 &&
+        grudgeGhost(bleedFloor, 0, 2)?.fresh === 1 &&
+        !!bleedHunt && bleedHunt.id === 2 && bleedHunt.w === 14,
+        `w ${grudgeWeight(bleedFloor, 0, 2)}, ghost ${JSON.stringify(grudgeGhost(bleedFloor, 0, 2))}, hunt ${JSON.stringify(bleedHunt)}`)
+
+    // THE FLOOR NEVER ADDS — a fresh stamp (age 0) reads the same bleeding or
+    // not: the bleed only ever yields the fade, it never stacks.
+    const freshBleed = bleedField(2, 0, 8), freshEven = bleedField(0, 0, 8)
+    freshBleed.grudge[0].set(2, { n: 2, t: 8 })
+    freshEven.grudge[0].set(2, { n: 2, t: 8 })
+    r.check('rung 17: the floor never adds — a fresh stamp reads the same bleeding or not',
+        grudgeWeight(freshBleed, 0, 2) === 14 && grudgeWeight(freshEven, 0, 2) === 14)
+
+    // THE DUALITY, WIDENED — pressure burns on BOTH doors, comfort still
+    // cools: side 0 bleeds (down two) and burns at full stack; side 1 holds
+    // the field with even graves and its identical aged stamp cools to zero.
+    const dualBleed = bleedField(2, 0, 8)
+    dualBleed.grudge[0].set(2, { n: 2, t: 2 })   // side 0 — bleeding, age 6
+    dualBleed.grudge[1].set(0, { n: 2, t: 2 })   // side 1 — comfortable, age 6
+    r.check('rung 17: the duality — the bleeding side burns, the comfortable side\'s feuds still cool',
+        lastStand(dualBleed, 0) && !lastStand(dualBleed, 1) &&
+        grudgeWeight(dualBleed, 0, 2) === 14 && grudgeWeight(dualBleed, 1, 0) === 0,
+        `bleeding w ${grudgeWeight(dualBleed, 0, 2)}, comfort w ${grudgeWeight(dualBleed, 1, 0)}`)
+
+    // BOTH DOORS AGREE — a side that is cornered AND bleeding reads the floor
+    // once; and the cornered-only side (down no reserves) still floors, so
+    // rung 16's door is untouched by the widening.
+    const bothDoors = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+        { side: 0, cls: 'brute', c: 1, r: 0 },
+        { side: 1, cls: 'brute', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },
+    ], { turn: 8 })
+    at(bothDoors, 1).alive = false; at(bothDoors, 2).alive = false
+    const corneredOnly = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'brute', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },
+        { side: 1, cls: 'cart', c: 0, r: 0 },
+        { side: 1, cls: 'brute', c: 1, r: 0 },
+    ], { turn: 8 })
+    at(corneredOnly, 3).alive = false; at(corneredOnly, 4).alive = false
+    r.check('rung 17: both doors — cornered-and-bleeding floors once; cornered-only still floors (rung 16 intact)',
+        lastStand(bothDoors, 0) && lastStand(corneredOnly, 0) && !bleeds(corneredOnly, 0))
+
+    // THE FLIP THROUGH THE BRAIN, VIA THE BLEED — the same aged deep grudge
+    // that cooled on an even field now reorders the trade: side 1's brute
+    // (down two reserves, bleeding) strikes the grudged fighter; the same
+    // brute with its reserves alive reads the cooled stamp at zero and takes
+    // the juicier base target. Identical stamps — only the graves differ.
+    const n0 = neighbors(6, 6).find((p) => !(p.c === 7 && p.r === 6))
+    const bleedFlip = (bleed) => {
+        const g = scene([
+            { side: 1, cls: 'brute', c: 6, r: 6 },
+            { side: 0, cls: 'vigil', c: 7, r: 6 },
+            { side: 0, cls: 'fighter', c: n0.c, r: n0.r, hp: 12 },
+            { side: 1, cls: 'fighter', c: 0, r: 0 },
+            { side: 1, cls: 'cart', c: 14, r: 6 },
+            { side: 1, cls: 'vigil', c: 13, r: 7 },
+        ], { turn: 8 })
+        g.grudge[1].set(2, { n: 3, t: 2 })   // age 6 = FADE; n:3 → full stack 18
+        if (bleed) { at(g, 4).alive = false; at(g, 5).alive = false }
+        return g
+    }
+    const gBled = bleedFlip(true), gEven = bleedFlip(false)
+    cpuActUnit(gBled, at(gBled, 0))
+    const defBled = attacksIn(gBled).map((e) => e.def)
+    cpuActUnit(gEven, at(gEven, 0))
+    const defEven = attacksIn(gEven).map((e) => e.def)
+    r.check('rung 17: the flip — the bleeding brute strikes on cooled memory; the even-field brute reverts to base',
+        defBled.length === 1 && defBled[0] === 2 &&
+        defEven.length === 1 && defEven[0] === 1,
+        `bled struck ${JSON.stringify(defBled)}, even struck ${JSON.stringify(defEven)}`)
 }
 
 // --------------------------------- self-play: termination + determinism ------
