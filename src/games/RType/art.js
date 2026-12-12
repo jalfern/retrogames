@@ -1255,10 +1255,26 @@ export function drawBanner(ctx, gs) {
     } else if (gs.tick < 140 && gs.mode === 'play') {
         center('STAGE 1  OUTER SPACE', 100, '#9ac93c')
     }
-    // seat two banners (S4) keep their own line at y=118 — never over another
+    // seat two banners (S4) take one message at a time, the cadence the attract
+    // card already holds (docs/ART.md): they yield to whichever main banner owns
+    // the screen and take the slot after it, never stacked over it (y=118 keeps
+    // them off the main line when they do share the screen with hulls).
     if (gs.wing && gs.mode !== 'clear') {
-        if (gs.tick - gs.wingAt < 130 && gs.tick >= 40) center('PILOT TWO JOINS THE FIGHT', 118, '#6fa8e8')
-        else if (gs.wing.out && gs.tick - (gs.wingLostAt || 0) < 110) center('PILOT TWO DOWN', 118, '#8a98b8')
+        // the slot opens once and stays open: the seat-two message is pushed past
+        // the absolute window of any main banner it would collide with, so it
+        // never stacks (the old overlap) and never vanishes when the main banner
+        // ends (start must not fall back under the slot it already earned)
+        const len = gs.wing.out ? 110 : 130
+        let start = Math.max(gs.wing.out ? (gs.wingLostAt || 0) : gs.wingAt, 40)
+        const push = (s, e) => { if (start < e && s < start + len) start = e }
+        if (gs.dobk) push(gs.dobk.at, gs.dobk.at + 170)
+        else if (gs.leg === 3) push(gs.legAt, gs.legAt + 130)
+        else if (gs.p2) push(gs.p2.at, gs.p2.at + 150)
+        else if (gs.leg === 2) push(gs.legAt, gs.legAt + 130)
+        else push(0, 140)
+        if (gs.wing.out) {
+            if (gs.tick >= start && gs.tick - start < len) center('PILOT TWO DOWN', 118, '#8a98b8')
+        } else if (gs.tick >= start && gs.tick - start < len) center('PILOT TWO JOINS THE FIGHT', 118, '#6fa8e8')
     }
 }
 
