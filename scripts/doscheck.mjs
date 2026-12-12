@@ -130,6 +130,24 @@ for (const n of [1, 2, 3, 4, 5]) {
   r.check('dosshell: sheet marker is text-safe, no tofu-box glyph (#4383)',
     markerRender.test(shellSrc) && !/\\u2328/.test(shellSrc),
     `marker=${markerRender.test(shellSrc) ? '[KEYS]' : 'MISSING'} glyph=${/\\u2328/.test(shellSrc) ? 'tofu-present' : 'none'}`)
+  // #6577 — the helper line is the card's one "what am I looking at" sentence;
+  // it shipped as the face's dimmest text (#c4b18c, under the LOADING DOSBOX
+  // label #cfc0a4) at 10px on the phone, reading as void. Pin: the helper's ink
+  // must not be dimmer than the LOADING label's register (relative luminance)
+  // and the face must keep >=11px compact / >=12px desktop. Mutants: dim the
+  // colour back to #c4b18c → red; shrink the face to 10px → red; drop the line
+  // → red.
+  const lum = (hex) => {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const helper = shellSrc.match(/fontSize: compact \? (\d+) : (\d+), letterSpacing: compact \? '0\.09em' : '0\.14em', color: '#([0-9a-f]{6})'/)
+  r.check('dosshell: boot helper line is not dimmer than the LOADING label register (#6577)',
+    !!helper && lum(helper[3]) >= lum('cfc0a4') && +helper[1] >= 11 && +helper[2] >= 12,
+    helper
+      ? `ink=#${helper[3]} lum=${lum(helper[3]).toFixed(3)} vs #cfc0a4=${lum('cfc0a4').toFixed(3)} face=${helper[1]}/${helper[2]}`
+      : 'helper line MISSING')
   // #4383 — the separator hangs with the pair it leads: each item is nowrap and
   // carries its own separator, so the wrap can only land BETWEEN items. Mutant:
   // join the whole line into one string (or drop the nowrap span) → red.

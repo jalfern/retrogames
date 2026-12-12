@@ -682,8 +682,18 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                   <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)', overflow: 'hidden' }}>
                     <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
                   </div>
+                  {/* #6577 art pass — the helper line was the card's dimmest text:
+                      #c4b18c at 10-12px, below every other register on the face
+                      (LOADING DOSBOX #cfc0a4, sheet #d3c092/#e6d6ae, marquee
+                      #e0d3b1), so the one line that tells the player "what am I
+                      looking at" read as void on the phone (#6577, ART.md HUD/
+                      text clarity). Lifted into the register at #d8c8a0 — above
+                      the LOADING label, below the marquee — plus one px of face
+                      on both surfaces and a static hairline glow in the bar's own
+                      light register so it sits on the void like the LOADING label
+                      does. Same copy, same slot, same layout; no gameplay change. */}
                   {!tiny && (
-                    <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 10 : 12, letterSpacing: compact ? '0.09em' : '0.14em', color: '#c4b18c', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 11 : 13, letterSpacing: compact ? '0.09em' : '0.14em', color: '#d8c8a0', textShadow: '0 0 10px rgba(214,171,113,0.22)', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                   )}
                   {/* #6030 art pass — the machine's work (year/title/LOADING/bar/
                       helper) sits up top as a tight cluster; the teaching block
