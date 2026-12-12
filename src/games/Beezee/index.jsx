@@ -144,6 +144,27 @@ const grassTex = () => texFrom(256, 256, (x, w) => {
     }
 })
 
+// #6545 gap #1: a lone grain disc still reads as an empty plane from the bee's
+// own height — the meadow needs things standing IN it. Tuft clumps (crossed
+// quads, instanced) give the frame a mid-layer: parallax against the flat
+// ground, silhouettes on the horizon. Palette stays green/dry only — flower
+// colours on the ground would read as fake targets (#5988 target readability).
+const tuftTex = () => texFrom(128, 128, (x, w) => {
+    const tones = ['#3f7a2e', '#4c8a36', '#5d9b3f', '#6fae49', '#86b95a', '#a89a48', '#b3a44e']
+    x.lineCap = 'round'
+    for (let i = 0; i < 17; i++) {
+        const bx = w * 0.5 + (Math.random() - 0.5) * w * 0.56
+        const h = w * (0.42 + Math.random() * 0.52)
+        const lean = (Math.random() - 0.5) * w * 0.36
+        x.strokeStyle = tones[(Math.random() * tones.length) | 0]
+        x.lineWidth = 1.5 + Math.random() * 2.4
+        x.beginPath()
+        x.moveTo(bx, w)
+        x.quadraticCurveTo(bx + lean * 0.3, w - h * 0.6, bx + lean, w - h)
+        x.stroke()
+    }
+})
+
 const PAL = {
     daisy: { base: '#ffffff', edge: '#eef0f8', uvEdge: '#31226e', uvBase: '#241a54' },
     tulip: { base: '#e4572e', edge: '#8e2f3a', uvEdge: '#4a2f8e', uvBase: '#221544' },
@@ -211,6 +232,39 @@ const BeeGame = () => {
         const ground = new THREE.Mesh(new THREE.CircleGeometry(CFG.radius + 26, 44), new THREE.MeshLambertMaterial({ map: gTex }))
         ground.rotation.x = -Math.PI / 2
         scene.add(ground)
+
+        // #6545 gap #1: the mid-layer. Seeded (not Math.random) so screenshots
+        // and QA probes see the same meadow every load. Density skews toward the
+        // hive — bees loiter near home, and that is where the frame is busiest.
+        const tuftRng = (() => { let s = 0x8BE7EE; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
+        const TUFTS = 560
+        const tuftGeo = keep(new THREE.PlaneGeometry(0.52, 0.44).translate(0, 0.22, 0))
+        const tuftMat = keep(new THREE.MeshLambertMaterial({ map: keep(tuftTex()), alphaTest: 0.35, side: THREE.DoubleSide }))
+        const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, TUFTS * 2)
+        {
+            const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
+            const pos = new THREE.Vector3(), scl = new THREE.Vector3(), col = new THREE.Color()
+            for (let i = 0; i < TUFTS; i++) {
+                const r = tuftRng() < 0.42 ? tuftRng() * 22 : 8 + tuftRng() * (CFG.radius + 10)
+                const a = tuftRng() * Math.PI * 2
+                pos.set(Math.cos(a) * r, 0, Math.sin(a) * r)
+                const s = 0.7 + tuftRng() * 0.95
+                const yaw = tuftRng() * Math.PI
+                const v = 0.8 + tuftRng() * 0.4
+                for (let k = 0; k < 2; k++) {
+                    e.set((tuftRng() - 0.5) * 0.24, yaw + k * Math.PI / 2, (tuftRng() - 0.5) * 0.24)
+                    q.setFromEuler(e)
+                    scl.set(s, s * (0.8 + tuftRng() * 0.5), s)
+                    m.compose(pos, q, scl)
+                    tufts.setMatrixAt(i * 2 + k, m)
+                    tufts.setColorAt(i * 2 + k, col.setRGB(v, v, v * 0.92))
+                }
+            }
+            tufts.instanceMatrix.needsUpdate = true
+            tufts.instanceColor.needsUpdate = true
+        }
+        tufts.frustumCulled = false // instance bounds span the meadow; one mesh, no culling win
+        scene.add(tufts)
 
         // #3909: the sun is a glow disc, not a 6 m Lambert ball — at r≈150 the
         // FogExp2 used to wash a plain sphere to ~90 % sky, so the sky carried no
@@ -355,7 +409,49 @@ const BeeGame = () => {
         hive.add(mouth, hiveGlow)
         scene.add(hive)
 
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7), new THREE.MeshLambertMaterial({ color: 0x8d8577 }))
+        // #6545 gap #2: the rock was one flat Lambert colour — a dark polygon
+        // with no material. Speckle + crack grain, and the dodecahedron gets a
+        // small vertex jitter so the silhouette is not a perfect solid. Jitter is
+        // hashed from the quantised position: shared corners land on the same
+        // offset, so the mesh stays watertight (PolyhedronGeometry is non-indexed).
+        const rockTex = keep(texFrom(128, 128, (x, w) => {
+            x.fillStyle = '#8d8577'; x.fillRect(0, 0, w, w)
+            for (let i = 0; i < 1400; i++) {
+                const v = Math.random()
+                x.fillStyle = v < 0.5 ? 'rgba(58,54,46,0.25)' : v < 0.85 ? 'rgba(168,160,144,0.22)' : 'rgba(122,110,88,0.3)'
+                x.fillRect(Math.random() * w | 0, Math.random() * w | 0, 1 + (Math.random() * 2 | 0), 1 + (Math.random() * 2 | 0))
+            }
+            x.strokeStyle = 'rgba(40,37,32,0.5)'; x.lineWidth = 1
+            for (let i = 0; i < 9; i++) {
+                let px = Math.random() * w, py = Math.random() * w
+                x.beginPath(); x.moveTo(px, py)
+                for (let k = 0; k < 5; k++) { px += Math.random() * 22 - 11; py += Math.random() * 22 - 11; x.lineTo(px, py) }
+                x.stroke()
+            }
+        }))
+        rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping
+        const rockGeo = keep(new THREE.DodecahedronGeometry(0.7))
+        {
+            const pa = rockGeo.attributes.position
+            const jit = new Map()
+            const h = (a, b, c) => {
+                const key = a + ',' + b + ',' + c
+                let v = jit.get(key)
+                if (v === undefined) {
+                    let s = (a * 73856093 ^ b * 19349663 ^ c * 83492791) >>> 0
+                    s = (s * 1664525 + 1013904223) >>> 0
+                    v = [(s & 255) / 255 - 0.5, ((s >>> 8) & 255) / 255 - 0.5, ((s >>> 16) & 255) / 255 - 0.5]
+                    jit.set(key, v)
+                }
+                return v
+            }
+            for (let i = 0; i < pa.count; i++) {
+                const j = h(Math.round(pa.getX(i) * 500), Math.round(pa.getY(i) * 500), Math.round(pa.getZ(i) * 500))
+                pa.setXYZ(i, pa.getX(i) + j[0] * 0.16, pa.getY(i) + j[1] * 0.16, pa.getZ(i) + j[2] * 0.16)
+            }
+            rockGeo.computeVertexNormals()
+        }
+        const rock = new THREE.Mesh(rockGeo, new THREE.MeshLambertMaterial({ map: rockTex }))
         rock.position.set(4.6, 0.34, 0.5); rock.scale.set(1.3, 0.7, 1.1)
         scene.add(rock)
         const gecko = new THREE.Group()
