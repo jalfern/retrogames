@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { makeGame, step, CFG, cloneGame, stateHash, chompDown, GUARD_STYLE, gateOpenHere, platePressed } from '../src/games/PrinceOfPersia/sim.js'
 import { decide, P } from '../src/games/PrinceOfPersia/planner.js'
 import { LEVEL_COUNT, makeLevel, RW, FH, GROUND, roomOf, SOLID, SPIKE, LOOSE, GATE, EXITPLATE } from '../src/games/PrinceOfPersia/levels.js'
-import { POSES, poseOf, RUN_FRAMES, DEATH_ANIMS, PALETTES, guardLook, gateBottom, gateDrawOpen, GATE_CLEAR, lightAt, torchGlow, facet, darkAlpha, LIGHT_AMBIENT, TORCH_RADIUS, LIGHT_DIR, escortSilhouettes, DOOR_ZONE, LIGHT_AMBIENT_LITE, HUD_LINE, torchSum, tempAt, bounceAt, poolVisibleAt, ambientFor, coolGlow, coolAt, moonSources, rimColor, bandAt, propShade, MOON_RADIUS, MOON_STRENGTH, VW, MOON_DILUTE, moonTint, coolBandAt, rimAlpha, paneKeyY, paneShift, WINDOW_ROW_PX, cloudCross, SKY_DRIFT, starField, skyTwinkle, shaftMotes, SHAFT_MOTES, archPath, fitAttractFont, moonSpot, skyline, HORIZON_F, cloudPhase, cloudBank, SKY_CLOUDS, CLOUD_DIM, moonDrift, MOON_DRIFT, moonPane, moonShade } from '../src/games/PrinceOfPersia/art.js'
+import { POSES, poseOf, RUN_FRAMES, DEATH_ANIMS, PALETTES, guardLook, gateBottom, gateDrawOpen, GATE_CLEAR, lightAt, torchGlow, facet, darkAlpha, LIGHT_AMBIENT, TORCH_RADIUS, LIGHT_DIR, escortSilhouettes, DOOR_ZONE, LIGHT_AMBIENT_LITE, HUD_LINE, torchSum, wallLightStep, tempAt, bounceAt, poolVisibleAt, ambientFor, coolGlow, coolAt, moonSources, rimColor, bandAt, propShade, MOON_RADIUS, MOON_STRENGTH, VW, MOON_DILUTE, moonTint, coolBandAt, rimAlpha, paneKeyY, paneShift, WINDOW_ROW_PX, cloudCross, SKY_DRIFT, starField, skyTwinkle, shaftMotes, SHAFT_MOTES, archPath, fitAttractFont, moonSpot, skyline, HORIZON_F, cloudPhase, cloudBank, SKY_CLOUDS, CLOUD_DIM, moonDrift, MOON_DRIFT, moonPane, moonShade } from '../src/games/PrinceOfPersia/art.js'
 import { SFX, trackFor, TRACKS, duckFor, DUCK_LEVEL, DUEL_DUCK, ROOM_DUCK, BED_VOICE, CHASE_CUES, stepFor, PRESSURE_MIN, FINAL_MIN, duelHold, DUEL_HELD, DUEL_CUES } from '../src/games/PrinceOfPersia/music.js'
 import { MUSIC, MUSIC_BUS } from '../src/utils/AudioController.js'
 
@@ -1734,12 +1734,12 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
     // stays a backdrop (painted under the solids), stays dark (translucent,
     // never an opaque hex), and stays deterministic (no random, no clock).
     const artSrc34 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'PrinceOfPersia', 'art.js'), 'utf8')
-    const dw34 = artSrc34.match(/function dungeonWall\(ctx, c0\) \{[\s\S]*?\n\}/)
+    const dw34 = artSrc34.match(/function dungeonWall\(ctx, c0[^)]*\) \{[\s\S]*?\n\}/)
     ok('#3934 the back wall exists and paints in every non-palace room',
-        !!dw34 && /else dungeonWall\(ctx, g\.room \* RW\)/.test(artSrc34))
+        !!dw34 && /else dungeonWall\(ctx, g\.room \* RW, torchPx\)/.test(artSrc34))
     ok('#3934 it is a backdrop: called after the palace fork, before the solid-cell loop',
-        artSrc34.indexOf('else dungeonWall(ctx, g.room * RW)') > artSrc34.indexOf('palaceWall(ctx, g.room * RW')
-        && artSrc34.indexOf('else dungeonWall(ctx, g.room * RW)') < artSrc34.indexOf('for (let r = 0; r < H; r++) for (let c = c0; c < c1; c++)'))
+        artSrc34.indexOf('else dungeonWall(ctx, g.room * RW, torchPx)') > artSrc34.indexOf('palaceWall(ctx, g.room * RW')
+        && artSrc34.indexOf('else dungeonWall(ctx, g.room * RW, torchPx)') < artSrc34.indexOf('for (let r = 0; r < H; r++) for (let c = c0; c < c1; c++)'))
     if (dw34) {
         const body = dw34[0]
         ok('#3934 deterministic stone: hash-pinned jitter, no Math.random, no tick',
@@ -1754,6 +1754,29 @@ const FLASK_KINDS = () => ({ r: 1, '+': 1, b: 1, f: 1, u: 1 })
         ok('#3934 shadow band', false)
         ok('#3934 coursing', false)
     }
+}
+
+// ---- #6664 the wall takes the torch light ------------------------------------
+// The pools used to glow OVER a flat field; now every brick carries a quantized
+// warm step from the flame it sits under. Pure + deterministic, so the whole
+// response is pinnable here without a canvas.
+{
+    const tp = [[200, 120]]
+    ok('#6664 wallLightStep is quantized 0..3 and reads the pools',
+        wallLightStep(200, 120, tp) === 3 && wallLightStep(200, 120, []) === 0
+        && wallLightStep(1e4, 1e4, tp) === 0
+        && [0, 1, 2, 3].includes(wallLightStep(240, 120, tp)))
+    ok('#6664 monotone inward: farther from the flame, cooler or equal',
+        wallLightStep(210, 120, tp) >= wallLightStep(260, 120, tp)
+        && wallLightStep(260, 120, tp) >= wallLightStep(400, 120, tp))
+    ok('#6664 deterministic: static centres, no flicker',
+        wallLightStep(240, 120, tp) === wallLightStep(240, 120, tp))
+    const artSrc66 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'games', 'PrinceOfPersia', 'art.js'), 'utf8')
+    ok('#6664 the wall paints with it: torchPx reaches dungeonWall, brick step inside',
+        /function dungeonWall\(ctx, c0, torchPx = \[\]\)/.test(artSrc66)
+        && /wallLightStep\(x \+ T \/ 2, y \+ BH \/ 2, torchPx\)/.test(artSrc66)
+        && /else dungeonWall\(ctx, g\.room \* RW, torchPx\)/.test(artSrc66)
+        && /const wstep = wallLightStep/.test(artSrc66))
 }
 
 console.log(`\n${pass}/${pass + fail} ${fail ? 'FAILURES: ' + fail : 'PASS'}`)

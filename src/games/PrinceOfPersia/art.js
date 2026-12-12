@@ -182,6 +182,19 @@ export function torchSum(x, y, keyPx) {
     }
     return s
 }
+// the wall's light response (#6664): a QUANTIZED warm step 0..3 from the torch
+// pools at a wall point. Quantized so the masonry keeps one pixel language —
+// four discrete faces per course, never a smooth gradient bleeding into the
+// brick — and pure so popcheck can pin it. 0 = unlit stone stays cool; 3 = the
+// brick sits in a flame pool and carries the warm key. Deterministic: static
+// torch centres, no tick, no flicker.
+export function wallLightStep(x, y, torchPx) {
+    const lit = torchSum(x, y, torchPx)
+    if (lit <= 0.02) return 0
+    if (lit < 0.30) return 1
+    if (lit < 0.62) return 2
+    return 3
+}
 // colour temperature 0 (cold ambient) → 1 (deep in a flame pool): the flame's
 // share of the light, so two distant sconces read cooler than one you stand in.
 export function tempAt(x, y, keyPx, amb = LIGHT_AMBIENT, moonPx = []) {
@@ -904,7 +917,7 @@ function palaceWall(ctx, c0, decos, tick) {
 // Running bond like the solid blocks (half-height bricks, alternating
 // perpends), each face chromatically jittered and grained. Deterministic —
 // hash-pinned, no flicker. Render only; the sim never sees it.
-function dungeonWall(ctx, c0) {
+function dungeonWall(ctx, c0, torchPx = []) {
     const BH = T / 2
     const baseY = GROUND * T - 2
     // A directional key wash across the whole wall — a lit top-left corner
@@ -933,19 +946,26 @@ function dungeonWall(ctx, c0) {
             // the bricks only whisper (e″ #5629).
             const tone = hash(seed * 1.31)
             const dr = tone < 0.2 ? -6 : tone < 0.45 ? -3 : tone < 0.72 ? 2 : 5
-            ctx.fillStyle = `rgba(${(46 + j * 5 + dr) | 0},${(45 + j2 * 4 + dr * 0.8 | 0)},${(82 + j * 7 + dr * 1.2 | 0)},0.58)`
+            // light lands ON the stone (#6664): the quantized warm step from the
+            // torch pools shifts this brick toward amber and raises its cut-block
+            // contrast, so courses near a sconce read lit masonry and the pools
+            // modulate the wall instead of glowing over a flat field. The #5629
+            // whisper stays untouched — this rides on top of it, four faces only.
+            const wstep = wallLightStep(x + T / 2, y + BH / 2, torchPx)
+            const warm = wstep * 6
+            ctx.fillStyle = `rgba(${(46 + j * 5 + dr + warm) | 0},${(45 + j2 * 4 + dr * 0.8 + warm * 0.6) | 0},${(82 + j * 7 + dr * 1.2 - warm) | 0},0.58)`
             ctx.fillRect(x, y, T - 1, BH - 1)
             // cut-stone internal shade: a lit bed lip under the top joint falling
             // into a shadow band above the bottom joint — two steps, not a
             // gradient, so each course reads as a cut block catching the key
             // light even where the brick's own tone whisper is sub-visible (#6037)
-            ctx.fillStyle = 'rgba(236,232,244,0.10)'
+            ctx.fillStyle = `rgba(236,232,244,${(0.10 + wstep * 0.05).toFixed(2)})`
             ctx.fillRect(x + 1, y + 1, T - 2, 1)
-            ctx.fillStyle = 'rgba(6,6,18,0.16)'
+            ctx.fillStyle = `rgba(6,6,18,${(0.16 + wstep * 0.05).toFixed(2)})`
             ctx.fillRect(x + 1, y + BH - 4, T - 2, 3)
             // a hair of key along each bed joint so the coursing reads even unlit;
             // the joints themselves stay the darkest thing on the wall
-            ctx.fillStyle = 'rgba(190,190,220,0.10)'
+            ctx.fillStyle = `rgba(190,190,220,${(0.10 + wstep * 0.04).toFixed(2)})`
             ctx.fillRect(x, y, T - 1, 1)
             ctx.fillStyle = 'rgba(5,5,12,0.60)'
             ctx.fillRect(x, y + BH - 1, T, 1)
@@ -1673,8 +1693,15 @@ export function drawScene(ctx, g, opts = {}) {
         ctx.translate(-(camX + VW / 2), -VH / 2)
     }
 
+    // torches standing in this room, as pixel centres — computed before the wall
+    // so the masonry can take its light response (#6664); the pools and the
+    // figures below are lit by the same centres. Pure per-torch: no flat wash.
+    const torchPx = []
+    for (let r = 0; r < H; r++) for (let c = g.room * RW; c < g.room * RW + RW; c++) {
+        if (lvl.grid[r * lvl.W + c] === TORCH) torchPx.push([c * T + T / 2, r * T + 12])
+    }
     if (lvl.theme === 'palace') palaceWall(ctx, g.room * RW, lvl.deco.slice(g.room, g.room + 1), tick)
-    else dungeonWall(ctx, g.room * RW)
+    else dungeonWall(ctx, g.room * RW, torchPx)
     if (lvl.theme !== 'palace') wallSoot(ctx, lvl, g.room * RW, g.room * RW + RW)
 
     const c0 = g.room * RW, c1 = c0 + RW
@@ -1717,12 +1744,8 @@ export function drawScene(ctx, g, opts = {}) {
         ctx.fillStyle = '#34344a'
         ctx.fillRect(x + 8, y - 3, 10, 3)
     }
-    // torches standing in this room, as pixel centres — the light sources the
-    // pools and the figures below are lit by. Pure per-torch: no flat room wash.
-    const torchPx = []
-    for (let r = 0; r < H; r++) for (let c = c0; c < c1; c++) {
-        if (lvl.grid[r * lvl.W + c] === TORCH) torchPx.push([c * T + T / 2, r * T + 12])
-    }
+    // torchPx was computed above the wall paint (#6664) — same centres light the
+    // pools, the figures and now the masonry; one source, no second scan.
     // arched windows in the rooms this band crosses — the cool moon keys. A palace
     // reads moonlit (cool keys + cold pools); the dungeon never has them, so it
     // stays firelit. Empty off-palace, so every other room is unchanged.
