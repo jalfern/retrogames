@@ -899,7 +899,7 @@ function stepCraft(gs, c, pad) {
             // down-throws 0%) and lifts storm flip-capable air 14.9% -> 17.4%
             // (12 seeds), max air 1.38 -> 1.45 s — and repairs the anatomy
             // loss (#2026: 11/12 -> 12/12).
-            c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4 // carry off the crest: up, not down
+            c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4 + Math.min(Math.max(0, -(surfVy * 0.85 + c.speed * 0.20)), Math.max(0, LAUNCH_VY - surfVy) * 1.00) // carry off the crest: up, not down — shortfall-capped deficit (#6168 rung 25)
             // #3351: the push the rider springs from is the CREST KICK — how
             // much faster than the falling face the hull leaves it (vy alone is
             // often negative: launch means the water dropped out faster still).

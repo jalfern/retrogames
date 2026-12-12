@@ -1106,6 +1106,76 @@ Honest gaps: the margin is still carried by one law constant at a knife-edge
 point (0.19 and 0.22 both fail) — a future sea-law rung that moves exit
 speeds re-measures this first, sampler in hand. Arming (#6570) untouched.
 
+## Rung 25 — the sea law: the carry-off is a shortfall-capped deficit
+
+**The disease (the sampler earned its keep).** Rung 24's healed margin was
+still pinned by a count floor — and the launch-timing sampler
+(`scripts/probe-tidal-launch-timing.mjs`, `npm run launchprobe`) showed the
+count was a PROXY. 43.6% of storm launches were `vy === 0` level skips
+(med airT 0.02 s — a skip that registers as a "launch"), and real airs per
+race per craft were **constant across the entire launch-law family**
+(37–41 for every candidate measured): the count could move 40% — hair-era
+114.4 up to rung 24's 153.3 — without the air moving at all. The floors were
+pinning junk, and the junk was the disease.
+
+**The cure — one term.** When the raw carry-off sum floors at 0 (the hull
+would skip), the hull now rises by the water's fall — **capped** so a
+cliff-drop cannot launch the hull to orbit:
+
+```js
+c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4
+     + Math.min(Math.max(0, -(surfVy * 0.85 + c.speed * 0.20)), Math.max(0, LAUNCH_VY - surfVy) * 1.00)
+```
+
+The cap is the rung-20 gate itself (`LAUNCH_VY − surfVy` — how far the water
+is actually falling below the launch line): the deficit can never pay more
+than the sea offered. No new constant to infer. Structurally, `vy === 0`
+launches become impossible under any cap > 0 — the skip share is 0% by law,
+which is exactly what the retargeted pins measure.
+
+**The sweep (11 candidates, live-sweep discipline: edit → win-gate → sampler
+→ restore, json in the rung record).** The PLAIN deficit bonus (no cap) is
+census-fatal at every depth (153.3 → 97–130 launches; def75 also **loses the
+storm win**). Shortfall-capped: cap25 loses hero wins (A 5/6, B 11/12);
+cap50/75/100 hold **every** win (A 6/6, B 12/12 incl. seed 1) with skip 0% at
+all three. **cap100 ships** — the best tail: flip-capable air 23/26%
+pin/anatomy, full-charge airs 4/6, realAbs 39.3/37.4, launches 114.2, ratio
+2.06 (cap50: flip 21/23%, full 3/4, 117.1 launches; cap75 between).
+
+**The saturation record.** Measured and REJECTED across this chain: gate
+family (LAUNCH_VY −1.85/−1.80, speed gate 7.0), coefficient family (0.19/
+0.22), kick family (K 12.6/12.8, B 0.35/0.45), plain deficit (any depth),
+cap25. The launch law is **saturated** — every family that touches the
+kicker is measured; the next rungs measure the SEA, not the kicker.
+
+**The pins, retargeted to the real disease.** The count floors are gone
+because the count cannot see the cure:
+
+- **rung 21** (was `storm launches ≥140`): now **≥30 real airs (≥0.3 s) per
+  race per craft** on the 6-seed protocol — the air the rung was always for.
+  Brackets: hair-era 6.4, pre-rung-20 ~9.3, cure 38.8 (margin +8.8).
+- **rung 24** (was `storm launches ≥148`): now **level-skip share ≤0.10** —
+  the disease rung 24 was really about. Brackets: 0.18 law 49.2%, 0.20 law
+  43.6% (red); capped-deficit 0.0% (green).
+- **rung 25**: the **full-line hand-copy** — the old pins were `includes()`
+  substrings and could not see an appended term (a double-cap corruption
+  shipped past them mid-sweep); the full line, comment included, is the law.
+- The old substring pins stay (they pin their own terms); the sampler's
+  FLOOR=140 constant became `REAL_FLOOR = 30` + `SKIP_CAP = 0.10` and its
+  SWEEP CRITERIA lines now lead with real-air margin + skip share + realAbs.
+
+**Mutants.** `carrycap` (new — the cap term stripped, the law reverts to
+rung 24): red on the rung-25 full-line pin AND the rung-24 skip-share pin.
+`carryold` (0.20 → 0.18): the deficit term keeps its 0.20, so the
+statistical read moves less — the hand-copy pins carry it red (proven).
+`carrydown`, `hairback`, `kickoff` unchanged. tidalcheck **474/474**.
+
+Honest gaps: `medAir` is still 0.02 s — the census is bimodal (real airs +
+short hops that now carry `vy > 0` but land in 1–2 ticks); a future rung may
+want the hop share pinned too. The cap depth (1.00) is the sweep's best-tail
+point, not a swept optimum — 0.75/0.50 hold every win and are recorded above
+if a future sea rung needs the margin back. Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
