@@ -65,7 +65,13 @@ surface of truth:
   fades over ~2.4 s — WR64's solid white trail, additive, no depth write.
   Rung 9: `makeReflection` is the planar mirror rig — mirrored camera +
   oblique-clipped 512×288 RT + the `reflTextureMatrix` uv law, pure-array
-  math the checks pin without THREE.
+  math the checks pin without THREE. Rung 10: the wake **rides the sea** —
+  `wakeStep` re-sits every ribbon vertex on `wakeRideY` (the front-mixed
+  surface + 6 cm lift) each frame, and the crest ribbon is a ShaderMaterial
+  whose per-pixel foam grain (two advected noise octaves, `uGrain` × `uT`)
+  is its only fragment term; the emit-time `wakeFoamMod` pools the alpha in
+  troughs and stretches it thin on crests. No ctx → the flat pre-rung-10
+  law, byte-identical.
 - `net.js` — online rooms (#3220) on the shared plumbing: `src/utils/lobby.js`
   (#1039 waiting room + 4-letter code, deployed relay) and `src/utils/
   lockstep.js` (#531 sample-once-D-ahead law, #1705 N-peer referee). Wire pad
@@ -182,7 +188,7 @@ byte-identical.
 ## Verify
 
 ```
-npm run tidalcheck                     # 383 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 402 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -208,7 +214,11 @@ npm run tidalcheck                     # 383 gates: boot, rules, win (both bays)
                                        #   hull reflection (#6168 rung 9: mirror rig below the
                                        #   plane, one-pixel hull identity, texture-matrix bias
                                        #   honesty, oblique clip purity, shader terms + mix
-                                       #   order, layer scheme, LITE skip)
+                                       #   order, layer scheme, LITE skip),
+                                       #   riding wake (#6168 rung 10: ride twin ≡ mixHeight +
+                                       #   lift wave-for-wave, exact foam-mod table + clamps,
+                                       #   wakeStep wiring read-back, fm alpha ratio, flat
+                                       #   fallback byte-identity, ShaderMaterial + LITE grain)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -252,6 +262,11 @@ node scripts/tidalcheck.mjs --mutate=refloblique # the clip loses its +1 — the
 node scripts/tidalcheck.mjs --mutate=reflmix     # uv shear dead — a still-water mirror lie — must go red (#6168 rung 9)
 node scripts/tidalcheck.mjs --mutate=reflfoam    # foam stops occluding — white water turns to mirror — must go red (#6168 rung 9)
 node scripts/tidalcheck.mjs --mutate=reflstr     # LITE gate dead — CI rides the reflection pass — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=wakeride    # ribbon hangs at emit height again — must go red (#6168 rung 10)
+node scripts/tidalcheck.mjs --mutate=wakefoam    # crest alpha ignores the swell it cut — must go red (#6168 rung 10)
+node scripts/tidalcheck.mjs --mutate=wakepool    # troughs stop pooling the foam line — must go red (#6168 rung 10)
+node scripts/tidalcheck.mjs --mutate=wakegrain   # LITE grain gate dead — must go red (#6168 rung 10)
+node scripts/tidalcheck.mjs --mutate=wakerideglow # haze rides above the crests — must go red (#6168 rung 10)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -438,10 +453,26 @@ static job; every pushed commit is commented on #3104.
   now rides the V arms instead of stitching the centreline (`wakeSpray`, ±arm
   toggle on the spray pool, heading math — placement deterministic, only the
   churn jitter random). Two foam lines resolve from the drive seat and at
-  `?lite=1` (mutants `shoulderwash`/`centrestitch`). Honest gap: the V is geometry
+  `?lite=1` (mutants `shoulderwash`/`centrestitch`). ~~Honest gap: the V is geometry
   shading, not per-pixel
   foam texture — crests ride the stern path, they don't sample the swell they
-  cut through.
+  cut through.~~ **CLOSED by rung 10 (#6168):** the foam now RIDES and SAMPLES
+  the swell it cut. `wakeRideY` is the SAME front-mixed surface the hull
+  samples (`mixHeight` wave-for-wave, + 6 cm lift), so every ribbon vertex
+  re-sits on the live sea each frame — the V breathes with the bay instead of
+  floating above it (measured: a point's ride swings up to 4.1 m sunny, 5.7 m
+  in a storm over its 2.4 s life; ribbon ride-σ 0.66 m sunny / 2.25 m storm).
+  `wakeFoamMod`, sampled once at the stern at emit time, pools the bubbles in
+  troughs (fm → 1.55) and stretches the sheet thin on crests (fm → 0.45),
+  clamped so a freak stack can't blow the additive budget (fm σ 0.27 sunny,
+  0.49 storm, and the mid-front mix reads 1.27 mean — troughs pool harder
+  where the squall beats the old swell). The crest ribbon is now a
+  ShaderMaterial: two octaves of world-space value noise advected by world
+  time give per-pixel foam grain — the additive law untouched, grain only
+  takes ADDED light away; `?lite=1` zeroes `uGrain`, CI timing untouched.
+  Pinned by 19 §25 pins (independent ride twin, exact foam-mod table,
+  wiring read-back, flat-fallback byte-identity) + mutants
+  `wakeride`/`wakefoam`/`wakepool`/`wakegrain`/`wakerideglow`.
 - ~~Rider has no separate jump/land poses beyond crouch + lean/jolt with
   head-lag (open — #3218 tail). The flat 360 landing does carry a whoosh-in
   now (#3218).~~ **CLOSED by #3351:** the two MOMENTS have poses. At launch
