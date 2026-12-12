@@ -909,10 +909,25 @@ export function autopilotPad(g) {
         if (bd < 9 && head > 3 && head < 14) return { a: true }
         return pad
     }
+    // #6432: attract pacing — the delivery verb is the show. Prefer a wreck a
+    // rig already covers (set-down within CARRY_RANGE the moment she's hooked),
+    // so the first delivery lands after one flight, not after a ferry run out
+    // to the scatter and back. Nothing covered: fall back to plain nearest —
+    // the cycle still closes, it just takes the long road.
     let best = null, bd = Infinity
     for (const w of g.wrecks) {
         const d = Math.hypot(w.x - s.x, w.z - s.z)
-        if (d < bd) { bd = d; best = w }
+        let covered = false
+        for (const r of g.rigs) {
+            if (Math.hypot(w.x - r.x, w.z - r.z) <= CARRY_RANGE) { covered = true; break }
+        }
+        if (covered && d < bd) { bd = d; best = w }
+    }
+    if (!best) {
+        for (const w of g.wrecks) {
+            const d = Math.hypot(w.x - s.x, w.z - s.z)
+            if (d < bd) { bd = d; best = w }
+        }
     }
     if (!best) return {}
     const pad = steerTo(g, best.x, best.z, {})
