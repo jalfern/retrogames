@@ -92,7 +92,10 @@ const sfx = {
     // the turret's crew-served gun gets its own heavier report (#2782.6)
     efireBig: (v = 1) => { audioController.playSweep(360 * v, 150 * v, 0.09, 'sawtooth', 0.045); audioController.playNoise(0.05, 0.03) },
     jump: () => audioController.playSweep(260, 520, 0.09, 'square', 0.05),
-    boom: () => { audioController.playNoise(0.28, 0.12); audioController.playSweep(160, 40, 0.25, 'triangle', 0.09) },
+    // #6450 the chain's report walks: each link answers a touch higher (the
+    // pitch lift caps at link 4) — the barrel row reads as a chain, one
+    // report per link, never one blob. Link 0 IS the cabinet's boom.
+    boom: (link = 0) => { const p = 1 + 0.2 * Math.min(link, 4); audioController.playNoise(0.28, 0.12); audioController.playSweep(160 * p, 40 * p, 0.25, 'triangle', 0.09) },
     spark: () => audioController.playNoise(0.05, 0.03),
     // capsule: the rise plus a bass answer (the original's jingles answer low)
     pickup: () => { audioController.playSweep(320, 980, 0.18, 'triangle', 0.08); setTimeout(() => audioController.playTone(196, 0.16, 'triangle', 0.05), 90) },
@@ -319,6 +322,14 @@ export default function ContraGame () {
         const part = [] // cosmetic particles — Math.random is law here, never in sim
         const fire = [] // expanding fireballs — sized by the boom's kind (#2782)
         const pops = [] // #3057 score popups — {x, y, v, t}, world coords, rides the sim clock
+        // #6450 the barrel chain walk: a boom/pop event with link > 0 does not
+        // paint now — it waits here, and link n fires exactly n*CHAIN_STEP world
+        // ticks after the trigger tick, each with its own report (fireball +
+        // particles + shake + the escalated sfx.boom). Purely cosmetic: the sim
+        // paid its score at the trigger; this schedules only the presentation.
+        // Cleared at every reset site, like fire and pops.
+        const CHAIN_STEP = 5
+        const chainQ = [] // {pop, x, y, v, kind, link, due, t} — t on WORLD ticks
         const keys = { l: false, r: false, u: false, d: false, j: false, f: false }
         let jumpQ = false, fireQ = false
         // S4 seat 2 (desktop keyboard, drop-in): WASD move, F jump, G fire.
@@ -413,12 +424,47 @@ export default function ContraGame () {
             return true
         }
 
+        // #6450 one report, one mouth: sound + fireball + particles + shake.
+        // The chain's links answer through the same mouth (the pitch lifts with
+        // the link, #6444.3); the trigger's link 0 is byte-identical to the
+        // inline report this replaces.
+        const blastFx = (x, y, kind, link) => {
+            sfx.boom(link)
+            shake = Math.min(6, shake + 5)
+            fire.push({ x, y, t: 0, kind })
+            const n = kind === 'kill' ? 8 : kind === 'death' ? 12 : 16
+            for (let i = 0; i < n; i++) {
+                const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 2.4
+                part.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, t: 22 + Math.random() * 10, c: i % 3 })
+            }
+        }
+
         const drain = () => {
             // #2902 sound escalation: enemy reports ride loopVoice(gs.loop) —
             // pitch keyed to the pass number, never rng, so loop 1 is byte-silent
             // against the pre-loop set (v=1) and every later pass answers higher.
             const v = loopVoice(gs.loop)
+            // #6450 the chain walk: the inbox fires on schedule — link n answers
+            // exactly n*CHAIN_STEP world ticks after the trigger tick. The walk
+            // runs BEFORE the event loop so the spacing is exact: an entry is
+            // queued with t=0 after this tick's walk, its first ++ lands on the
+            // next tick, and `due` is reached on tick trigger+n*CHAIN_STEP.
+            for (let i = chainQ.length - 1; i >= 0; i--) {
+                const q = chainQ[i]
+                if (++q.t >= q.due) {
+                    chainQ.splice(i, 1)
+                    if (q.pop) pops.push({ x: q.x, y: q.y, v: q.v, t: 0 })
+                    else blastFx(q.x, q.y, q.kind, q.link)
+                }
+            }
             for (const e of gs.ev) {
+                // #6450 the chain's inbox: a link > 0 boom/pop is presentation
+                // the shell owes LATER — queue it, never paint it now. The sim
+                // already paid the score at the trigger; this is cosmetic timing.
+                if ((e.type === 'boom' || e.type === 'pop') && e.link > 0) {
+                    chainQ.push({ pop: e.type === 'pop', x: e.x, y: e.y, v: e.v, kind: e.kind || 'tnt', link: e.link, due: e.link * CHAIN_STEP, t: 0 })
+                    continue
+                }
                 if (e.type === 'efire' && e.big) sfx.efireBig(v)
                 else if (e.type === 'shot' && e.k === 'machine') sfx.mshot()
                 else if (e.type === 'efire') sfx.efire(v)
@@ -426,6 +472,7 @@ export default function ContraGame () {
                 else if (e.type === 'sniper') sfx.sniper(v)
                 else if (e.type === 'dfire') sfx.dfire(v)
                 else if (e.type === 'duck') sfx.duck(e.post)   // #3038 the profile the body took
+                else if (e.type === 'boom') { /* #6450 the report walks through blastFx below — the generic dispatch must not double it */ }
                 else if (sfx[e.type]) sfx[e.type]()
                 if (e.type === 'p2join') heli = { x: gs.p2.x, t: 0 } // #2842 the bird comes with the drop
                 if (e.type === 'extra') extFx = { t: 0 }   // #3041 the bank owed a life — gold it
@@ -435,15 +482,8 @@ export default function ContraGame () {
                     barrFx.absorbs += 1
                     for (let i = 0; i < 4; i++) part.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 1.8, vy: -Math.random() * 1.2, t: 8 + Math.random() * 6, c: 6 })
                 }
-                if (e.type === 'boom') {
-                    shake = Math.min(6, shake + 5)
-                    fire.push({ x: e.x, y: e.y, t: 0, kind: e.kind || 'tnt' })
-                    const n = e.kind === 'kill' ? 8 : e.kind === 'death' ? 12 : 16
-                    for (let i = 0; i < n; i++) {
-                        const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 2.4
-                        part.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, t: 22 + Math.random() * 10, c: i % 3 })
-                    }
-                } else if (e.type === 'spark') {
+                if (e.type === 'boom') blastFx(e.x, e.y, e.kind || 'tnt', 0)   // #6450 the trigger's report, now
+                else if (e.type === 'spark') {
                     for (let i = 0; i < 5; i++) part.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.6, t: 10 + Math.random() * 8, c: 2 })
                 }
             }
@@ -510,6 +550,7 @@ export default function ContraGame () {
             part.length = 0
             fire.length = 0
             pops.length = 0
+            chainQ.length = 0            // #6450 a fresh run owes no queued chain links
             wasGround = true
             heli = null; warnArmed = false; lastEnterT = 0
             demoHold = 0
@@ -708,6 +749,7 @@ export default function ContraGame () {
             part.length = 0
             fire.length = 0
             pops.length = 0
+            chainQ.length = 0            // #6450 the hot stage owes no queued chain links
             wasGround = true
             heli = null; warnArmed = false; lastEnterT = 0
             // #1712: the hotter stage opens with a CPU wingman; a friend who held
@@ -731,14 +773,14 @@ export default function ContraGame () {
         const attractReset = () => {
             demoLoop = 0; demoHold = 0
             gs = makeGame((gs.seed + 7) >>> 0)
-            part.length = 0; fire.length = 0; pops.length = 0
+            part.length = 0; fire.length = 0; pops.length = 0; chainQ.length = 0   // #6450
             wasGround = true; heli = null
             // #3018: a fresh loop-1 demo re-arms the radio teach
             demoShout = false; demoCallFx = null
         }
         const attractLoop = () => {
             gs = arcadeLoop(gs) // #1712: the demo learns the same loop law the takes replay
-            part.length = 0; fire.length = 0; pops.length = 0
+            part.length = 0; fire.length = 0; pops.length = 0; chainQ.length = 0   // #6450
             wasGround = true; heli = null; demoHold = 0
             demoLoop = 1; demoUntil = 900            // ~15 s of the hot stage, then attract again
             loopFx = { t: 0, n: gs.loop, k: gs.lk }
@@ -1337,6 +1379,7 @@ export default function ContraGame () {
                 part.length = 0
                 fire.length = 0
                 pops.length = 0
+                chainQ.length = 0        // #6450 a harness reset owes no queued chain links
                 loopFx = null; demoLoop = 0   // #2902: no banner owed on a harness reset
                 extFx = null                  // #3041: nor an extend salute
                 keys.l = keys.r = keys.u = keys.d = keys.j = keys.f = false
@@ -1461,6 +1504,7 @@ export default function ContraGame () {
                     hall: { len: hall.length, top: hall.length ? hall[0].score : 0, record: hallFx, rows: hall.map((e) => ({ s: e.score, l: e.loop, w: e.who || null })), unsigned: signT.size },   // #3061 the board is observable · #3066 rows show their signatures
                     name: naming ? { slots: [...naming.slots], cur: naming.cur, t: naming.t } : null,   // #3066 the ask is observable
                     tumble: gs.p.dead > 0 ? Math.floor((CFG.respawnFreeze - gs.p.dead) / 12) % 4 : -1,
+                    fx: { fire: fire.length, q: chainQ.length, pops: pops.length, chainStep: CHAIN_STEP },   // #6450 the chain walk is observable — the browser leg proves each link fires on its tick
                 }),
                 start: startPlay,
                 // #3000 the shout path, driveable with no mic: `say` lands a
