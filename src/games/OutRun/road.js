@@ -37,6 +37,16 @@ export function rng(seed) {
     return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
 }
 
+// Area-proportional asphalt grain (#6644 art pass): the speckle count follows the
+// strip's on-screen AREA (spanY * widthPx), not just its height — the renderer's
+// old height-only law capped at 10 left a wide near strip a dead grey sheet at
+// speed. Hairline strips get none; the cap bounds the worst-case fill cost.
+// Paint-only: the sim never sees a pixel of it.
+export const asphaltGrain = (spanY, widthPx) => {
+    if (spanY < 2 || widthPx < 6) return 0
+    return Math.max(2, Math.min(160, Math.round(spanY * widthPx / 260)))
+}
+
 // ---- scenes ----------------------------------------------------------------
 // One palette + prop set per depth; depth 4 is the coast-and-skyline goal run.
 export const SCENES = [

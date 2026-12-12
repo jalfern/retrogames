@@ -17,7 +17,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
-import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES } from './road.js'
+import { SEG_LEN, ROAD_W, CAM_H, CAM_DEPTH, DRAW, SCENES, asphaltGrain } from './road.js'
 import { makeGame, step, stateHash, KMH, HIGH_TOP, LOW_TOP, W, H } from './sim.js'
 import { attractFrame, DIM } from './attract.js'
 import { plan, decideTick } from './planner.js'
@@ -234,20 +234,19 @@ const OutRunGame = () => {
             const jitter = grand()
             ctx.fillStyle = jitter < 0.5 ? `rgba(255,255,255,${0.02 + jitter * 0.05})` : `rgba(0,0,0,${0.02 + jitter * 0.05})`
             ctx.fillRect(-10, p2.y, W + 20, spanY + 1)
-            // seeded grain — same density law as the verge: near strips carry speckles
-            if (spanY > 2) {
-                const count = Math.max(2, Math.min(10, Math.round(spanY / 4)))
-                const xLo = Math.min(p1.x - p1.w, p2.x - p2.w) + 2
-                const xHi = Math.max(p1.x + p1.w, p2.x + p2.w) - 2
-                if (xHi - xLo > 6) {
-                    for (let k = 0; k < count; k++) {
-                        const y = p2.y + grand() * spanY
-                        const x = xLo + grand() * (xHi - xLo)
-                        const w = 1 + Math.floor(grand() * 2)
-                        ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.10)'
-                        ctx.fillRect(Math.round(x), Math.round(y), w, 1)
-                    }
-                }
+            // seeded grain, area-proportional (#6644): the count follows the strip's
+            // on-screen area via asphaltGrain, so near strips carry dense speckle and
+            // far strips fade to nothing — the old height-only law capped at 10 read
+            // as one dead grey sheet at speed.
+            const xLo = Math.min(p1.x - p1.w, p2.x - p2.w) + 2
+            const xHi = Math.max(p1.x + p1.w, p2.x + p2.w) - 2
+            const count = asphaltGrain(spanY, xHi - xLo)
+            for (let k = 0; k < count; k++) {
+                const y = p2.y + grand() * spanY
+                const x = xLo + grand() * (xHi - xLo)
+                const w = 1 + Math.floor(grand() * 2)
+                ctx.fillStyle = (k & 1) ? 'rgba(0,0,0,0.20)' : 'rgba(255,255,255,0.14)'
+                ctx.fillRect(Math.round(x), Math.round(y), w, 1)
             }
             ctx.restore()
         }

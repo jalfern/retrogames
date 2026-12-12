@@ -20,7 +20,7 @@
 //                yet DIES at 4 — so the winning is load-bearing, not padding.
 
 import { readFileSync } from 'node:fs'
-import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS } from '../src/games/OutRun/road.js'
+import { buildStage, stageById, SCENES, SEG_LEN, ROAD_W, CAM_DEPTH, CAM_H, LANES, laneX, projectPoint, TOTAL_STAGES, GOALS, asphaltGrain } from '../src/games/OutRun/road.js'
 import { makeGame, step, stateHash, CFG, HIGH_TOP, LOW_TOP, KMH } from '../src/games/OutRun/sim.js'
 import { plan } from '../src/games/OutRun/planner.js'
 
@@ -246,6 +246,34 @@ const bandDelta = (a, b) => {
     ok('the tarmac grain is paint-only — the sim never sees it (#6296)', (() => {
         const sec = jsx.slice(jsx.indexOf('const roadPoly'), jsx.indexOf('const drawScene'))
         return sec.includes('ctx.fillRect') && !sec.includes('sprites') && !/seg[s]?\./.test(sec)
+    })())
+}
+
+// ------------------------------------ asphalt grain law (#6644 art pass) --------
+// #6296 gave the tarmac grain, but the count was height-only and capped at 10 —
+// a wide near strip still read as a dead grey sheet at speed. The law is now
+// area-proportional (road.js asphaltGrain): count follows spanY * widthPx.
+{
+    ok('grain density scales with strip area (#6644)',
+        asphaltGrain(40, 900) >= 100 && asphaltGrain(40, 900) <= 160,
+        `40x900 -> ${asphaltGrain(40, 900)} speckles`)
+    ok('hairline strips get no grain (#6644)',
+        asphaltGrain(1.4, 900) === 0 && asphaltGrain(60, 5) === 0)
+    ok('the grain law is capped and monotone (#6644)', (() => {
+        for (let w = 6; w <= 1200; w += 37) {
+            let prev = -1
+            for (let s = 2; s <= 160; s += 3) {
+                const n = asphaltGrain(s, w)
+                if (n < prev || n > 160) return false
+                prev = n
+            }
+        }
+        return true
+    })())
+    ok('roadPoly paints its grain through asphaltGrain (#6644)', (() => {
+        const jsx = readFileSync(new URL('../src/games/OutRun/index.jsx', import.meta.url), 'utf8')
+        const sec = jsx.slice(jsx.indexOf('const roadPoly'), jsx.indexOf('const drawScene'))
+        return /asphaltGrain\(spanY, xHi - xLo\)/.test(sec) && !/Math\.min\(10,/.test(sec)
     })())
 }
 
