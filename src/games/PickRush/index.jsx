@@ -1125,10 +1125,17 @@ const PickRushGame = () => {
 
         const paintHud = (tick) => {
             ctx.fillStyle = 'rgba(8,12,18,0.72)'; ctx.fillRect(0, 0, VIEW_W, RAIL_Y - 12)
-            ctx.font = 'bold 10px monospace'
-            ctx.fillStyle = '#8fa8c0'; ctx.fillText('SCORE', 8, 10)
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px monospace'
-            ctx.fillText(String(gs.score).padStart(6, '0'), 8, 22)
+            // #6707 art pass — the score readout used to own the top-left
+            // corner at (8,10)/(8,22), exactly where the shell chrome pins its
+            // ARCADE/FEEDBACK pills: two text systems interleaved in one column
+            // at every viewport scale (the #4042/#4268 lesson, at the canvas's
+            // own scale — the pills are rem-fixed, the canvas is not). The
+            // chrome-free, claw-free corner is the bottom centre, under the
+            // bins and over the hazard stripe, so the score docks there as
+            // mounted hardware: same dark-chip language as the fuse box and
+            // the wave pip row, completing the HUD's vertical spine — shift /
+            // quota / fuses above, score at its foot. Painter-only: sim,
+            // cadence and semantics unchanged.
             // shift + clock
             ctx.textAlign = 'center'
             ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'
@@ -1190,11 +1197,34 @@ const PickRushGame = () => {
                     ctx.fillText('REC', cx - 2, 47)
                 }
             }
-            // combo
-            if (gs.combo >= 2) {
-                ctx.textAlign = 'left'
-                ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'
-                ctx.fillText(`×${gs.combo}`, 92, 22)
+            // #6707 — score + combo docked bottom-centre (see the note up top):
+            // one line on a mounted plate, label grey / digits white / combo
+            // amber, bolt heads and a drop shadow in the #6049 hardware idiom
+            // so the plate reads bolted to the stripe, not pasted on it.
+            {
+                const digits = String(gs.score).padStart(6, '0')
+                const combo = gs.combo >= 2 ? `×${gs.combo}` : null
+                ctx.font = 'bold 7px monospace'
+                const lw = ctx.measureText('SCORE').width
+                ctx.font = 'bold 11px monospace'
+                const dw = ctx.measureText(digits).width
+                ctx.font = 'bold 10px monospace'
+                const cw = combo ? ctx.measureText(combo).width : 0
+                const half = Math.ceil((lw + 6 + dw + (combo ? 6 + cw : 0)) / 2) + 6
+                const cy = 214
+                const cx = VIEW_W / 2
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(cx - half, cy + 17, half * 2, 1)
+                ctx.fillStyle = 'rgba(8,12,18,0.85)'; ctx.fillRect(cx - half, cy, half * 2, 16)
+                ctx.strokeStyle = 'rgba(96,120,145,0.35)'; ctx.lineWidth = 1
+                ctx.strokeRect(cx - half + 0.5, cy + 0.5, half * 2 - 1, 15)
+                ctx.fillStyle = 'rgba(160,180,205,0.8)'
+                ctx.fillRect(cx - half + 2, cy + 7, 2, 2); ctx.fillRect(cx + half - 4, cy + 7, 2, 2)
+                let x = cx - half + 7
+                ctx.textAlign = 'left'; ctx.fillStyle = '#8fa8c0'; ctx.font = 'bold 7px monospace'
+                ctx.fillText('SCORE', x, cy + 11); x += lw + 6
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px monospace'
+                ctx.fillText(digits, x, cy + 11.5); x += dw + 6
+                if (combo) { ctx.fillStyle = '#ffd23f'; ctx.font = 'bold 10px monospace'; ctx.fillText(combo, x, cy + 11) }
             }
             // #2734 REC beacon — moved Centre with the fuse box in #4042 (above);
             // its blink still rides the house fuse-pulse cadence, dark phase
