@@ -18,8 +18,10 @@ export const TORCH_REACH = CFG.torchReach
 // the maze never goes fully black: the ambient the stone keeps out of reach.
 // High enough that the whole dungeon's brickwork reads at a glance, the way
 // the cabinet's uniformly-lit halls do — the torch pool is the warm accent on
-// top of a visible maze, not the only thing keeping it from a void.
-export const AMBIENT = 0.5
+// top of a visible maze, not the only thing keeping it from a void. Raised
+// 0.5 -> 0.62 (QA art pass #6508): at 0.5 the far stone sank to a smudge and
+// the maze only read inside the torch pool.
+export const AMBIENT = 0.62
 
 // torch brightness at a point, in [0,1]: 1 at the hero, falling to 0 at
 // TORCH_REACH cells away. Monotonic in distance (never brighter the farther
@@ -77,7 +79,11 @@ export const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
 // and ten worlds stop sharing one black floor. The floor keeps a lower ambient
 // than the walls AND a darkened stone, so at every torch level it stays below
 // the wall bodies — raised brick remains the brightest thing in the frame.
-export const FLOOR_AMBIENT = 0.2
+// 0.2 -> 0.55 (QA art pass #6508): at 0.2 the far floor multiplied to near
+// black and every corridor outside the pool was a void; 0.55 keeps the slab
+// tones, seams and grain visible screen-wide while staying under every wall
+// tone (0.66-scaled dark stone x 0.55 < 0.62 ambient dark stone).
+export const FLOOR_AMBIENT = 0.55
 
 // a stone colour scaled toward black, as #rrggbb
 const scaleHex = (stone, k) => '#' + hex(stone)
