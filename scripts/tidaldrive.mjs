@@ -653,7 +653,8 @@ try {
         // #6168 rung 30 — the full-series receipt: the emitted (absorb,
         // sheet) pairs stay OUT of the detail string (every PASS line would
         // carry the whole series), but the monotonicity legs read them.
-        const { slamSeries, slamSeriesCapped, ...hop } = hopFull
+        // #6168 rung 31 — same for the jolt pairs (the second impact read).
+        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, ...hop } = hopFull
         ok('hop-viz census separates chatter from sends at touchdown',
             hop.hopLandings > 0 && hop.sendLandings > 0 && hop.chipLit > 0 && hop.chipSuppressed > 0,
             JSON.stringify(hop))
@@ -699,6 +700,33 @@ try {
             slamSeries.length > 0 && inversions === 0
                 && slamSeries.every(([a, s]) => a >= 0 && a <= 1 && s >= 20 && s <= 30),
             `inversions=${inversions} absorb=[${serLoA.toFixed(3)},${serHiA.toFixed(3)}] n=${slamSeries.length}`)
+        // #6168 rung 31 — the jolt read's receipt: rung 29 emitted a SECOND
+        // impact read (jolt 0.55+0.5·slam ∈ 0.725..1.05, "under the flip
+        // (1.15) and handstand (1.35)"), but only the sheet got the
+        // whole-series receipt. A bowed jolt with exact extremes was a
+        // blind spot — no leg read it. Same disease, same proof: coverage +
+        // whole-series inversions + the constant-derived band
+        // (0.55+0.5·0.35=0.725 .. 0.55+0.5·1=1.05), plus the hierarchy law
+        // a send's jolt never reaches the flip's 1.15. Trick landings are
+        // excluded by design: their jolt is a constant, not the mapping.
+        // Structural bounds, never seed values.
+        let jInv = 0
+        let jLo = Infinity; let jHi = -Infinity
+        for (const [, j] of joltSeries) { if (j < jLo) jLo = j; if (j > jHi) jHi = j }
+        for (let i = 0; i < joltSeries.length; i++) {
+            const [a1, j1] = joltSeries[i]
+            for (let k = i + 1; k < joltSeries.length; k++) {
+                const [a2, j2] = joltSeries[k]
+                if ((a1 < a2 && j1 > j2) || (a1 > a2 && j1 < j2)) jInv++
+            }
+        }
+        ok('jolt series covers every plain send (rung 31)',
+            hop.joltCount > 0 && (joltSeriesCapped ? joltSeries.length === 512 : joltSeries.length === hop.joltCount),
+            `series=${joltSeries.length} plainSends=${hop.joltCount} capped=${joltSeriesCapped}`)
+        ok('jolt read is monotone over the full emitted series, under the trick jolts',
+            joltSeries.length > 0 && jInv === 0
+                && joltSeries.every(([a, j]) => a >= 0 && a <= 1 && j >= 0.725 && j <= 1.05 && j < 1.15),
+            `inversions=${jInv} jolt=[${jLo.toFixed(3)},${jHi.toFixed(3)}] n=${joltSeries.length}`)
     }
 
     if (process.env.SHOTS) {
