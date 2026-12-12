@@ -117,12 +117,22 @@ const makeClassic = () => {
                 for (let tx = WALL; tx < VIEW_W - WALL; tx += 16) {
                     if (((tx + ty) / 16) % 2 === 0) continue
                     const g = grainT[gi++]
-                    const d = Math.round((g - 0.5) * 26)
+                    // wide tint swing: the old ±13 averaged out at play scale
+                    // and the field still read flat (art pass #6735, ART.md
+                    // bar 3 — texture, not flat fills)
+                    const d = Math.round((g - 0.5) * 44)
                     ctx.fillStyle = `rgb(${167 + d}, ${177 + d}, ${145 + d})`
                     ctx.fillRect(tx, ty, 16, 16)
                     // one speck per alternate tile — cheap grout life, no noise field
                     if (gi % 5 === 0) { ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(tx + 3 + Math.floor(g * 8), ty + 4, 1, 1) }
                 }
+            }
+            // worn patches: soft 2x2-tile tint clusters — traffic wear reads as
+            // a lived-in kitchen and breaks the perfect checker into a
+            // patchwork; laid before the grout so the joints stay crisp over it
+            for (const p of bg('tilepatch', 9, (r) => [WALL + Math.floor(r() * 17) * 16, WALL + Math.floor(r() * 12) * 16, r()])) {
+                ctx.fillStyle = p[2] > 0.5 ? 'rgba(128,112,66,0.10)' : 'rgba(96,116,124,0.09)'
+                ctx.fillRect(p[0], p[1], 32, 32)
             }
             // grout joints: lit bevel first, then the dark recessed line on top
             // so the joints stay continuous where they cross — the same recipe
@@ -133,6 +143,14 @@ const makeClassic = () => {
             ctx.fillStyle = 'rgba(92,98,74,0.55)'
             for (let x = WALL; x <= VIEW_W - WALL; x += 16) ctx.fillRect(x, WALL, 1, VIEW_H - WALL * 2)
             for (let y = WALL; y <= VIEW_H - WALL; y += 16) ctx.fillRect(WALL, y, VIEW_W - WALL * 2, 1)
+            // corner chips on top of the joints: darkened 2px notches where a
+            // few tiles have chipped — aged linoleum, sparse on purpose so the
+            // floor stays a kitchen, not a ruin (art pass #6735)
+            for (const c of bg('tilechip', 12, (r) => [WALL + Math.floor(r() * 19) * 16, WALL + Math.floor(r() * 14) * 16, r()])) {
+                ctx.fillStyle = 'rgba(70,74,54,0.35)'
+                if (c[2] < 0.5) ctx.fillRect(c[0], c[1], 2, 2)
+                else ctx.fillRect(c[0] + 14, c[1] + 14, 2, 2)
+            }
             // dining: oak planks (right half, below kitchen line)
             ctx.fillStyle = '#9a6a38'; ctx.fillRect(TABLE.x - 20, 100, VIEW_W - WALL - TABLE.x + 20, VIEW_H - WALL - 100)
             // plank seams every 8px — dark line with a 1px highlight just under it
