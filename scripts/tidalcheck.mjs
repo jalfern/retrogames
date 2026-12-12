@@ -230,6 +230,14 @@ if (MUT) {
         discgas: { from: 'if (falling && !flipWind) throttle = Math.max(throttle, DISC_GAS)', to: 'if (false && falling && !flipWind) throttle = Math.max(throttle, DISC_GAS)', note: 'gas floor dead — the descent rides the coast band' },
         discsettle: { from: 'if (falling && tau < DISC_SETTLE_T) steer *= Math.max(0, tau / DISC_SETTLE_T)', to: 'if (false && falling && tau < DISC_SETTLE_T) steer *= Math.max(0, tau / DISC_SETTLE_T)', note: 'lean settle dead — the hull splashes at full lean' },
         discblind: { from: 'export function timeToWater(gs, c) {', to: 'export function timeToWater(gs, c) { return 0', note: 'the ballistic clock blind — tau always 0, every commit releases' },
+        // #6168 rung 9 — HULL REFLECTION: the mirror, its matrix bridge and the
+        // sea shader's sampling must all stay honest.
+        reflplane: { file: 'src/games/TidalRush/art.js', from: 'export function mirrorY(v) { return [v[0], -v[1], v[2]] }', to: 'export function mirrorY(v) { return [v[0], v[1], v[2]] }', note: 'mirror stops mirroring — the virtual camera never goes under the water' },
+        reflmat: { file: 'src/games/TidalRush/art.js', from: 'const bias = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1]', to: 'const bias = [0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1]', note: 'bias row off — the sea samples the wrong pixel of the RT' },
+        refloblique: { file: 'src/games/TidalRush/art.js', from: 'e[10] = plane[2] * s + 1.0 - clipBias', to: 'e[10] = plane[2] * s - clipBias', note: 'oblique clip loses its +1 — the near plane stops being the mirror plane' },
+        reflmix: { file: 'src/games/TidalRush/art.js', from: '+ n.xz * uReflDistort', to: '+ vec2(0.0)', note: 'uv shear dead — the mirror rides un-chopped under the ripple normal' },
+        reflfoam: { file: 'src/games/TidalRush/art.js', from: '(1.0 - clamp(foam + beatFoam, 0.0, 1.0) * 0.85)', to: '1.0', note: 'foam stops occluding — white water turns to mirror' },
+        reflstr: { file: 'src/games/TidalRush/index.jsx', from: 'LITE ? 0 : REFL_STR.sunny', to: 'REFL_STR.sunny', note: 'LITE gate dead — CI rides the reflection pass again' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -2916,6 +2924,177 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     }
     ok('rung 8: identical twins land the disciplined air byte-identical — the law never moves the lockstep stream',
         stateHash(twin()) === stateHash(twin()))
+}
+
+// 24. the hull reflection (rung 9, #6168) — a real planar mirror: the mirrored
+// virtual camera renders REFL_LAYER objects into an RT and the sea shader
+// samples it. The load-bearing identity — a hull point and the water point its
+// mirror lands on share ONE pixel — is proved against an independent THREE
+// camera, never the game's own matrices; the oblique clip only ever pushes the
+// water side out, the hull side survives, and the input matrix is never touched.
+console.log('\n24. the hull reflection (rung 9)')
+{
+    const THREE = await import('three')
+    const artJs = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/art.js'), 'utf8')
+    const jsx = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    const {
+        mirrorY, reflBasis, mat4Apply, reflTextureMatrix, obliqueClip,
+        REFL_LAYER, REFL_RT, REFL_STR, REFL_DISTORT,
+    } = await import('../src/games/TidalRush/art.js')
+
+    // A chase-cam-style fixture: above the water, looking slightly down at the
+    // chase point — the view that must show the hull's mirror in the sea.
+    const eye = [0, 14, -30]
+    const tgt = [0, 5, 0]
+    const up = [0, 1, 0]
+
+    // A — the mirror itself: y flips, x/z ride through.
+    ok('rung 9: mirrorY flips y only', JSON.stringify(mirrorY([1, 2, 3])) === JSON.stringify([1, -2, 3]),
+        JSON.stringify(mirrorY([1, 2, 3])))
+    const b = reflBasis(eye, tgt, up)
+    ok('rung 9: the virtual rig mirrors eye, target and up', b.pos[0] === eye[0] && b.pos[1] === -eye[1] && b.pos[2] === eye[2]
+        && b.target[1] === -tgt[1] && b.up[1] === -1,
+    JSON.stringify(b))
+
+    // A2 — built the honest THREE way, the virtual camera sits BELOW the plane
+    // and looks UP at the mirrored target: the geometry that puts the hull in
+    // the water.
+    const refl = new THREE.PerspectiveCamera(50, 1280 / 720, 0.5, 2000)
+    refl.position.set(...b.pos)
+    refl.up.set(...b.up)
+    refl.lookAt(...b.target)
+    refl.updateMatrixWorld()
+    refl.matrixWorldInverse.copy(refl.matrixWorld).invert()
+    const fwd = new THREE.Vector3(0, 0, -1).transformDirection(refl.matrixWorld)
+    ok('rung 9: virtual camera below the plane, looking up', refl.position.y < 0 && fwd.y > 0,
+        `pos.y=${refl.position.y.toFixed(1)} fwd.y=${fwd.y.toFixed(3)}`)
+
+    // B — the pixel identity. The game builds textureMatrix = bias·P·V from the
+    // MIRROR camera's unclipped projection; the sea shader maps a plane point
+    // q through it. Proved here against the mirror camera's OWN P·V (an
+    // independent THREE path): (1) textureMatrix(q) is the pixel the RT holds
+    // at q, and (2) the ray from the VIRTUAL camera through q, extended beyond
+    // the plane, hits the REAL hull — so hull and q share one pixel. That is
+    // the whole trick: the camera is mirrored, never the geometry.
+    const tm = reflTextureMatrix(refl.projectionMatrix.elements, refl.matrixWorldInverse.elements)
+    const rPV = new THREE.Matrix4().multiplyMatrices(refl.projectionMatrix, refl.matrixWorldInverse)
+    // tm's output is already [0,1] uv (its bias row does the NDC→uv map);
+    // rPV is raw clip space — remap by hand.
+    const uvTm = (v) => { const c = mat4Apply(tm, v); return [c[0] / c[3], c[1] / c[3]] }
+    const uvPv = (v) => { const c = mat4Apply(rPV.elements, v); return [(c[0] / c[3]) * 0.5 + 0.5, (c[1] / c[3]) * 0.5 + 0.5] }
+    const hull = [3, 4, 25]          // a hull point above the water
+    const mh = mirrorY(hull)         // its mirror — the eye-side construction ray
+    const dir = [mh[0] - eye[0], mh[1] - eye[1], mh[2] - eye[2]]
+    const tRay = -eye[1] / dir[1]    // eye above, mirror below ⇒ crossing in (0,1)
+    const q = [eye[0] + dir[0] * tRay, 0, eye[2] + dir[2] * tRay]
+    ok('rung 9: the eye→mirror-hull ray crosses the plane ahead', tRay > 0 && tRay < 1,
+        `t=${tRay.toFixed(3)} q=(${q[0].toFixed(1)}, 0, ${q[2].toFixed(1)})`)
+    const ve = b.pos
+    const rdir = [q[0] - ve[0], q[1] - ve[1], q[2] - ve[2]]
+    const sHit = (hull[1] - ve[1]) / rdir[1]
+    const hit = [ve[0] + rdir[0] * sHit, ve[1] + rdir[1] * sHit, ve[2] + rdir[2] * sHit]
+    ok('rung 9: the virtual camera\'s ray through q hits the REAL hull beyond the plane',
+        sHit > 1 && hit.every((v, i) => Math.abs(v - hull[i]) < 1e-9),
+        `hit=(${hit.map((v) => v.toFixed(2)).join(', ')}) hull=(${hull.join(', ')})`)
+    const uQtm = uvTm([q[0], q[1], q[2], 1])
+    const uQpv = uvPv([q[0], q[1], q[2], 1])
+    ok('rung 9: textureMatrix == the mirror camera\'s own projection of the plane point',
+        Math.abs(uQtm[0] - uQpv[0]) < 1e-6 && Math.abs(uQtm[1] - uQpv[1]) < 1e-6,
+        `(${uQtm[0].toFixed(4)}, ${uQtm[1].toFixed(4)}) vs (${uQpv[0].toFixed(4)}, ${uQpv[1].toFixed(4)})`)
+    const uHtm = uvTm([hull[0], hull[1], hull[2], 1])
+    const uHpv = uvPv([hull[0], hull[1], hull[2], 1])
+    ok('rung 9: hull and water point share ONE pixel — the hull paints the sea where it is sampled',
+        Math.abs(uHpv[0] - uQpv[0]) < 1e-6 && Math.abs(uHpv[1] - uQpv[1]) < 1e-6,
+        `hull (${uHpv[0].toFixed(4)}, ${uHpv[1].toFixed(4)}) vs q (${uQpv[0].toFixed(4)}, ${uQpv[1].toFixed(4)})`)
+    ok('rung 9: textureMatrix carries the hull pixel too (the bias row is honest at y≠0)',
+        Math.abs(uHtm[0] - uHpv[0]) < 1e-6 && Math.abs(uHtm[1] - uHpv[1]) < 1e-6,
+        `tm (${uHtm[0].toFixed(4)}, ${uHtm[1].toFixed(4)}) vs pv (${uHpv[0].toFixed(4)}, ${uHpv[1].toFixed(4)})`)
+
+    // C — the Lengyel oblique clip: the mirror plane becomes the near edge
+    // (z_ndc = -1 exactly), the hull side survives, the water side is clipped
+    // out — and the caller's matrix is never mutated. The projection acts on
+    // CAMERA space, so every probe point goes through matrixWorldInverse first.
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    plane.applyMatrix4(refl.matrixWorldInverse)
+    const projBefore = refl.projectionMatrix.elements.slice()
+    const clipped = obliqueClip(refl.projectionMatrix.elements,
+        [plane.normal.x, plane.normal.y, plane.normal.z, plane.constant])
+    ok('rung 9: the clip is pure — the input projection is untouched',
+        projBefore.every((v, i) => v === refl.projectionMatrix.elements[i]),
+        'obliqueClip returns a new matrix')
+    const toCam = (v) => mat4Apply(refl.matrixWorldInverse.elements, v)
+    const zOf = (v) => { const c = mat4Apply(clipped, toCam(v)); return c[2] / c[3] }
+    ok('rung 9: the clip pins the mirror plane to z_ndc = -1', Math.abs(zOf([q[0], 0, q[2], 1]) + 1) < 1e-9,
+        `z=${zOf([q[0], 0, q[2], 1]).toFixed(9)}`)
+    ok('rung 9: the hull side survives the clip', zOf([q[0], 6, q[2], 1]) > -1,
+        `z=${zOf([q[0], 6, q[2], 1]).toFixed(4)}`)
+    ok('rung 9: the water side is clipped away', zOf([q[0], -6, q[2], 1]) < -1,
+        `z=${zOf([q[0], -6, q[2], 1]).toFixed(4)}`)
+
+    // D — the wiring and the shader text: what actually reaches the GPU.
+    ok('rung 9: the sea shader declares and samples the RT', /uniform sampler2D uRefl;/.test(artJs)
+        && /uniform mat4 uReflMat;/.test(artJs)
+        && /texture2D\(uRefl, clamp\(ruv, vec2\(0\.002\), vec2\(0\.998\)\)\)/.test(artJs),
+    'sampler + mat4 uniforms, uv clamped inside the RT')
+    ok('rung 9: sampled at the NOMINAL plane point', /uReflMat \* vec4\(vWorld\.x, 0\.0, vWorld\.z, 1\.0\)/.test(artJs),
+    'the displaced y would double the ray-direction error at crests')
+    ok('rung 9: the ripple normal shears the uv', /\+ n\.xz \* uReflDistort/.test(artJs),
+    'no still-water mirror lie')
+    ok('rung 9: Schlick fresnel with the artistic gamma', /float reflF = 0\.02 \+ 0\.98 \* pow\(1\.0 - max\(dot\(n, v\), 0\.0\), 5\.0\);/.test(artJs)
+        && /pow\(reflF, 0\.6\)/.test(artJs),
+    'pure Schlick hides the mirror at chase-cam angles — 0.6 lifts mid angles')
+    ok('rung 9: white water occludes the mirror', /\(1\.0 - clamp\(foam \+ beatFoam, 0\.0, 1\.0\) \* 0\.85\)/.test(artJs),
+    'spray and wake stay white over the reflection')
+    {
+        const iRefl = artJs.indexOf('col = mix(col, refl, reflW);')
+        const iFoam = artJs.indexOf('col = mix(col, uFoam,')
+        const iFog = artJs.indexOf('col = mix(col, uFogCol, clamp(fog, 0.0, 1.0));')
+        ok('rung 9: reflection lands before foam, foam and fog last', iRefl > -1 && iRefl < iFoam && iFoam < iFog,
+            `order ${iRefl} < ${iFoam} < ${iFog}`)
+    }
+    ok('rung 9: the RT is small and display-space', REFL_RT.w === 512 && REFL_RT.h === 288
+        && /new THREE\.WebGLRenderTarget\(REFL_RT\.w, REFL_RT\.h, \{ samples: 4 \}\)/.test(artJs)
+        && /rt\.texture\.colorSpace = THREE\.SRGBColorSpace/.test(artJs),
+    '512×288, 4×MSAA, sRGB — SwiftShader can pay the second pass')
+    ok('rung 9: the mirror camera sees ONLY the reflection layer', /cam\.layers\.set\(REFL_LAYER\)/.test(artJs)
+        && REFL_LAYER === 1,
+    'layer-restricted: the sea, spray, wake, rain and gulls never render into it')
+    {
+        const iTm = artJs.indexOf('textureMatrix.fromArray(reflTextureMatrix(')
+        const iClip = artJs.indexOf('obliqueClip(cam.projectionMatrix.elements')
+        ok('rung 9: textureMatrix is built BEFORE the oblique rows replace the projection', iTm > -1 && iTm < iClip,
+            'Reflector\'s order: bias·P·V unclipped, then the clip')
+    }
+    ok('rung 9: storm dims and chop-distorts the mirror', REFL_STR.sunny === 1.0 && REFL_STR.storm === 0.62
+        && REFL_DISTORT.sunny === 0.045 && REFL_DISTORT.storm === 0.065,
+    'rain-white water is a duller, sheared mirror')
+    ok('rung 9: the RT is disposed with the game', /dispose: \(\) => rt\.dispose\(\)/.test(artJs) && /refl\.dispose\(\)/.test(jsx),
+    'no WebGLRenderTarget leak across restarts')
+    ok('rung 9: the RT texture is bound to the sea uniform', /sea\.mat\.uniforms\.uRefl\.value = refl\.rt\.texture/.test(jsx),
+    'the shader sees the live target')
+    ok('rung 9: hull, sky, lights and buoys join the layer — the sea does not',
+        /for \(const l of lights\) enableReflectionLayer\(l\)/.test(jsx)
+        && /enableReflectionLayer\(sky\)/.test(jsx)
+        && /for \(const b of buoys\) enableReflectionLayer\(b\)/.test(jsx)
+        && /for \(const s of scenery\) enableReflectionLayer\(s\.g\)/.test(jsx)
+        && /for \(const s of skiMeshes\) enableReflectionLayer\(s\.root\)/.test(jsx)
+        && !jsx.includes('enableReflectionLayer(sea'),
+    'lights are layer-tested too; the mirror never renders the water itself')
+    {
+        const iReflRender = jsx.indexOf('refl.render(scene, camera)')
+        const iMain = jsx.indexOf('renderer.render(scene, camera)')
+        ok('rung 9: the mirror pass runs before the main render, on this frame\'s camera',
+            iReflRender > -1 && iReflRender < iMain,
+            'the sea shader samples a target that matches the exact frame')
+        ok('rung 9: the uv matrix is copied every frame', /uReflMat\.value\.copy\(refl\.textureMatrix\)/.test(jsx),
+        'the shader tracks the mirrored camera')
+    }
+    ok('rung 9: LITE skips the pass and zeroes the strength', /if \(!LITE\) \{\s*refl\.render\(scene, camera\)/.test(jsx)
+        && /LITE \? 0 : REFL_STR\.sunny/.test(jsx),
+    'CI/SwiftShader timing: no second render, water untouched')
+    ok('rung 9: stormBlend drives strength and shear', /REFL_STR\.sunny \+ \(REFL_STR\.storm - REFL_STR\.sunny\) \* stormBlend/.test(jsx)
+        && /REFL_DISTORT\.sunny \+ \(REFL_DISTORT\.storm - REFL_DISTORT\.sunny\) \* stormBlend/.test(jsx),
+    'the mirror re-rolls with the weather, like every other sea table')
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

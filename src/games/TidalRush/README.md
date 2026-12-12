@@ -63,6 +63,9 @@ surface of truth:
   incoming, `uF*` = live front; and each hull drags a **ribbon wake**
   (`makeWake`): a stitched triangle-strip of stern points that widens and
   fades over ~2.4 s — WR64's solid white trail, additive, no depth write.
+  Rung 9: `makeReflection` is the planar mirror rig — mirrored camera +
+  oblique-clipped 512×288 RT + the `reflTextureMatrix` uv law, pure-array
+  math the checks pin without THREE.
 - `net.js` — online rooms (#3220) on the shared plumbing: `src/utils/lobby.js`
   (#1039 waiting room + 4-letter code, deployed relay) and `src/utils/
   lockstep.js` (#531 sample-once-D-ahead law, #1705 N-peer referee). Wire pad
@@ -155,11 +158,31 @@ attract preview keeps its held-brake scripted flip by design (the wrapper
 overrides the pad after the law); race air on the pinned seeds is too short
 for a CPU pitch verb (armed τ_max ≤ 0.52 s vs the 0.52 s flip wind), so the
 grab contract is pinned on forced long air instead.
+Hull reflection (rung 9): the sea finally answers the hull. A REAL planar
+mirror (the Reflector.js pattern, adapted — not a fake gradient): a mirrored
+virtual camera below the plane y=0 renders the reflection layer (lights, sky,
+buoys, scenery, every ski; the sea, spray, wake, rain and gulls stay out)
+into a 512×288 RT (4×MSAA, sRGB), its near edge pushed onto the mirror plane
+by the Lengyel oblique clip so nothing under the water bleeds through. The
+sea shader samples it at the NOMINAL plane point, shears the uv by the
+ripple normal (`REFL_DISTORT` 0.045 sunny / 0.065 storm), weights it with a
+Schlick fresnel under a 0.6 artistic gamma (pure Schlick hides the mirror at
+chase-cam angles; `REFL_STR` 1.0 sunny / 0.62 storm, lerped with stormBlend),
+and mixes BEFORE foam so white water occludes — fog still lands last. The
+mirror math is pure plain-array exports in `art.js` (`mirrorY`, `reflBasis`,
+`mat4Mul`, `mat4Apply`, `reflTextureMatrix`, `obliqueClip` — output uv
+already [0,1], the bias row does the NDC→uv map; the camera is mirrored,
+never the geometry), pinned by 29 §24 gates against an independent THREE
+camera — including the load-bearing identity that hull and its water point
+share ONE RT pixel — and six mutants (`reflplane`/`reflmat`/`refloblique`/
+`reflmix`/`reflfoam`/`reflstr`) proven red. `?lite=1` skips the RT pass
+entirely and zeroes `uReflStr`: CI/SwiftShader timing untouched, water
+byte-identical.
 
 ## Verify
 
 ```
-npm run tidalcheck                     # 354 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 383 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -181,7 +204,11 @@ npm run tidalcheck                     # 354 gates: boot, rules, win (both bays)
                                        #   landing-discipline law (#6168 rung 8: ballistic clock
                                        #   bit-exact on the mixed surface, bank-or-release
                                        #   corners, gas floor + lean settle through rivalPad and
-                                       #   autoPad, forced long-air grab contract, lockstep twin)
+                                       #   autoPad, forced long-air grab contract, lockstep twin),
+                                       #   hull reflection (#6168 rung 9: mirror rig below the
+                                       #   plane, one-pixel hull identity, texture-matrix bias
+                                       #   honesty, oblique clip purity, shader terms + mix
+                                       #   order, layer scheme, LITE skip)
 node scripts/tidalcheck.mjs --mutate=judge   # red-side judgement muted — must go red
 node scripts/tidalcheck.mjs --mutate=swell   # per-lap re-roll pinned — must go red
 node scripts/tidalcheck.mjs --mutate=front   # squall front frozen — must go red
@@ -219,6 +246,12 @@ node scripts/tidalcheck.mjs --mutate=discflip    # the hold logic dead — no fl
 node scripts/tidalcheck.mjs --mutate=discgas     # gas floor dead — the descent rides the coast band — must go red (#6168 rung 8)
 node scripts/tidalcheck.mjs --mutate=discsettle  # lean settle dead — the hull splashes at full lean — must go red (#6168 rung 8)
 node scripts/tidalcheck.mjs --mutate=discblind   # ballistic clock blind — every commit releases — must go red (#6168 rung 8)
+node scripts/tidalcheck.mjs --mutate=reflplane   # the mirror stops mirroring — the virtual camera never goes under — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=reflmat     # bias row off — the sea samples the wrong RT pixel — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=refloblique # the clip loses its +1 — the near plane stops being the mirror — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=reflmix     # uv shear dead — a still-water mirror lie — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=reflfoam    # foam stops occluding — white water turns to mirror — must go red (#6168 rung 9)
+node scripts/tidalcheck.mjs --mutate=reflstr     # LITE gate dead — CI rides the reflection pass — must go red (#6168 rung 9)
 npm run dev -- --port 5178 --strictPort   # then:
 CONTRACT_ONLY=tidal-rush npm run contractcheck
 DEV_PORT=5178 npm run tidaldrive         # headless Chrome: real keys/taps start-steer-
@@ -283,10 +316,10 @@ static job; every pushed commit is commented on #3104.
   original shows no explicit landing-scrub mechanic). The exit's visual
   signature already shipped (#6396: a bow rooster scaled by (q−0.7)/0.3,
   plus a seat-only drive-out tone), so a disciplined field visibly roosters
-  its clean exits; what stays open is the hull's reflection on the water
-  plane. Still
-  missing: nothing queued on the #6168 chain beyond rung 8 — the next rung
-  needs a fresh measured target (README + playtest). Series is
+  its clean exits; ~~what stays open is the hull's reflection on the water
+  plane~~ **CLOSED by rung 9** (a real planar mirror — engine note above).
+  Still missing: nothing queued on the #6168 chain beyond rung 9 — the next
+  rung needs a fresh measured target (README + playtest). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
@@ -430,8 +463,10 @@ static job; every pushed commit is commented on #3104.
   ride the drawn sea (no colliders — decorations never touch the rules).
   **CLOSED by #3218** — a seeded flock of three gulls now wheels over the
   anchorage (flap, glide, bank, dim in the squall), and the outer bay carries
-  beach caustics + a warm sand push toward the headlands. Hulls still have no
-  reflection on the water plane (open).
+  beach caustics + a warm sand push toward the headlands. ~~Hulls still have
+  no reflection on the water plane~~ **CLOSED by rung 9 (#6168)** — a real
+  planar mirror pass (mirrored camera into a 512×288 oblique-clipped RT,
+  fresnel-weighted, foam-occluded; `?lite=1` skips it).
 - ~~Score HUD sits under the shared chrome pill at ?lite=1 widths (chrome overlap,
   not game layout) — flagged for the QA polish pass.~~ **CLOSED by #3389:** the bug was
   the safe-area case, not the CI width — every shared pill positions with
