@@ -101,7 +101,6 @@ const C = {
     black: '#000000',
     cloud: '#ffffff',
     bush: '#00a800',
-    castle: '#c84c0c',
     flag: '#00a800',
 }
 
@@ -130,6 +129,21 @@ const BRICK_GRAIN = [
     [[2, 3, 1], [5, 5, 0], [10, 2, 1], [13, 4, 0], [1, 11, 0], [6, 12, 1], [9, 9, 0], [13, 12, 1]],
     [[3, 4, 0], [6, 2, 1], [10, 5, 0], [12, 2, 1], [1, 10, 1], [5, 12, 0], [9, 12, 1], [13, 9, 0]],
     [[2, 2, 0], [5, 4, 1], [9, 3, 0], [12, 5, 1], [1, 12, 1], [6, 10, 0], [9, 11, 0], [13, 12, 1]],
+]
+
+// ---- Castle grain (#6754 art pass) --------------------------------------
+// The castle was the one flat surface in the world — a flat orange slab with black
+// window squares and no lip, foot, seam or speckle, while every other surface
+// (ground, brick, hills, bushes, flag, coins) wears the shared language. Same
+// packed-speckle idea, kept in the body band (below the windows, above the door
+// lintel — y+40 .. y+52) so no specks float over the windows, the door, or the
+// seams. Keyed off the castle's column so each level's castle wears its own grain
+// instead of one motif tiling the world.
+const CASTLE_GRAIN = [
+    [[4, 44, 1], [9, 41, 0], [30, 43, 1], [38, 47, 0], [56, 41, 1], [60, 49, 0], [20, 40, 1], [26, 50, 0]],
+    [[5, 42, 0], [10, 47, 1], [28, 40, 0], [34, 45, 1], [54, 42, 0], [59, 48, 1], [22, 48, 0], [16, 50, 1]],
+    [[6, 44, 1], [9, 47, 0], [32, 42, 1], [36, 48, 0], [55, 46, 1], [60, 41, 0], [24, 41, 0], [46, 48, 1]],
+    [[4, 40, 0], [8, 45, 1], [30, 46, 0], [35, 42, 1], [52, 44, 0], [58, 48, 1], [20, 40, 0], [44, 50, 1]],
 ]
 
 // ---- Hill grain (#6109 art pass) ----------------------------------------
@@ -2042,20 +2056,54 @@ const SuperMarioGame = () => {
             ctx.closePath(); ctx.fill()
         }
         const drawCastle = () => {
+            // #6754 art pass: the castle was the one flat surface in the world -
+            // a flat slab with black window squares and no lip, foot, seam or
+            // speckle, while every other surface (ground, brick, hills, bushes,
+            // flag, coins) wears the shared language. Same surface, same silhouette
+            // and colours, just finished: biome-aware fill (P.ground, the dungeon
+            // palette in 1-4), a light lip on the spire crown, mid-tower crown,
+            // body shoulders and crenellation lips, 2 px dark foot, right-edge
+            // seams, packed speckle in the body interior, 1 px light caps over
+            // every window and a 2 px light lintel over the door. Purely cosmetic.
+            const P = pal()
             const bx = level.castleCol * TILE, by = 8 * TILE
-            ctx.fillStyle = C.castle
-            ctx.fillRect(bx, by + 16, 64, 64)
-            ctx.fillRect(bx + 8, by, 48, 24)
-            ctx.fillRect(bx + 20, by - 16, 24, 20)
-            // crenellations
-            ctx.fillStyle = C.castle
+            // crenellations (behind the body and towers, same as the slab)
+            ctx.fillStyle = P.ground
             for (let i = 0; i < 4; i++) ctx.fillRect(bx + i * 16, by + 10, 8, 8)
-            // door
+            ctx.fillStyle = P.groundLight
+            for (let i = 0; i < 4; i++) ctx.fillRect(bx + i * 16, by + 10, 8, 1)
+            // body: 64x64 (by+16 .. by+80)
+            ctx.fillStyle = P.ground; ctx.fillRect(bx, by + 16, 64, 64)
+            ctx.fillStyle = P.groundLight
+            ctx.fillRect(bx, by + 16, 8, 2); ctx.fillRect(bx + 56, by + 16, 8, 2)  // body shoulders
+            // dark foot + right-edge seam (body)
+            ctx.fillStyle = P.groundDark
+            ctx.fillRect(bx, by + 76, 64, 2)
+            ctx.fillRect(bx + 63, by + 16, 1, 60)
+            // packed speckle in the body interior (below the windows, above the door)
+            const grain = CASTLE_GRAIN[level.castleCol % 4]
+            for (const [dx, dy, light] of grain) {
+                ctx.fillStyle = light ? P.groundLight : P.groundDark
+                ctx.fillRect(bx + dx, by + dy, 1, 1)
+            }
+            // mid tower: 48x24 (by .. by+24), inset 8px from the body edge
+            ctx.fillStyle = P.ground; ctx.fillRect(bx + 8, by, 48, 24)
+            ctx.fillStyle = P.groundLight; ctx.fillRect(bx + 8, by, 48, 2)
+            ctx.fillStyle = P.groundDark; ctx.fillRect(bx + 55, by, 1, 24)
+            // spire: 24x20 (by-16 .. by+4), inset 20px
+            ctx.fillStyle = P.ground; ctx.fillRect(bx + 20, by - 16, 24, 20)
+            ctx.fillStyle = P.groundLight; ctx.fillRect(bx + 20, by - 16, 24, 2)
+            ctx.fillStyle = P.groundDark; ctx.fillRect(bx + 42, by - 16, 1, 20)
+            // door: black 16x24 at (bx+24, by+56), 2 px light lintel above it
             ctx.fillStyle = C.black; ctx.fillRect(bx + 24, by + 56, 16, 24)
-            // windows
+            ctx.fillStyle = P.groundLight; ctx.fillRect(bx + 22, by + 54, 20, 2)
+            // windows: black 8x10 with 1 px light caps
             ctx.fillStyle = C.black
             ctx.fillRect(bx + 12, by + 28, 8, 10); ctx.fillRect(bx + 44, by + 28, 8, 10)
             ctx.fillRect(bx + 28, by - 12, 8, 10)
+            ctx.fillStyle = P.groundLight
+            ctx.fillRect(bx + 12, by + 26, 8, 1); ctx.fillRect(bx + 44, by + 26, 8, 1)
+            ctx.fillRect(bx + 28, by - 14, 8, 1)
         }
 
         const drawMario = () => {
