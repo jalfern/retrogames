@@ -43,34 +43,46 @@ const NUM_COLORS = ['', '#4aa3ff', '#3fbf5f', '#ff5d6c', '#c07fff', '#ffb04a', '
 // counters share one glyph, the arcade family look docs/ART.md asks for.
 // Segments: 0 top, 1 top-right, 2 bottom-right, 3 bottom, 4 bottom-left,
 // 5 top-left, 6 middle, 7 dot (HUD zero-placeholder ghosts, dim).
-const SEG_PINS = [0b00001111, 0b00000110, 0b01011011, 0b00111111, 0b00110110, 0b00110011]
+// #6543: the pin table was garbled for 0/3/4/5 (old d0 lit top+rights+
+// bottom only, old d3 was zero's shape — a clue 3 read as a 0 on the board).
+// Bits per the segment order above: 0 top, 1 TR, 2 BR, 3 bottom, 4 BL,
+// 5 TL, 6 middle.
+const SEG_PINS = [0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110, 0b01011101, 0b01111101, 0b00000111, 0b01111111]
 const drawDigit7 = (g, chPx, cyPx, h, color, ghost) => {
     const w = h * 0.58
     const t = Math.max(1.6, h * 0.16)
     const x0 = chPx - w / 2, y0 = cyPx - h / 2, x1 = chPx + w / 2, y1 = cyPx + h / 2
     const ym = cyPx
-    const seg = (kind, k) => {
-        let d = 0
-        if (kind === 'h') d = k === 0 ? 0b10000001 : k === 3 ? 0b00001000 : 0b01000010
-        else if (kind === 'v') d = k === 1 ? 0b00100100 : k === 4 ? 0b00000001 : 0b00010000
-        else d = 0b00000100
-        g.fillStyle = d & 0b00000100 ? color : ghost
-        g.globalAlpha = d & 0b00000100 ? 1 : 0.14
+    // #6543: lit is the caller's word, not a bit inside the segment code.
+    // The old `d & 0b100` test read the per-kind codes wrong, so top, middle
+    // and left segments ghosted on every digit and the verticals sat in the
+    // wrong corners — half-lit glyphs that read as confetti at cell size.
+    // The dispatch gate also swallowed segment 6 (middle) into the dot:
+    // `k < 6` made every middle a bottom-right pip, so 2/3/5/6/8 lost their
+    // waist and 4 grew a stray dot. Gate is `k < 7` now.
+    // Verticals now span the full half-height and overlap the horizontals
+    // they join, so a clue reads as one connected LED digit.
+    const seg = (kind, k, lit) => {
+        g.fillStyle = lit ? color : ghost
+        g.globalAlpha = lit ? 1 : 0.14
+        const ov = t * 0.5
         if (kind === 'h') {
             const y = k === 0 ? y0 : k === 3 ? y1 - t : ym - t / 2
             g.fillRect(x0 + t / 2, y, w - t, k === 6 ? t * 0.85 : t)
         } else if (kind === 'v') {
-            const x = k === 1 ? x1 - t : x0
-            const yTop = k === 1 || k === 2 ? ym + t * 0.2 : y0
-            const yBot = k === 1 || k === 2 ? y1 : ym - t * 0.2
-            g.fillRect(x, yTop + t / 2, t, yBot - yTop - t)
+            const right = k === 1 || k === 2
+            const top = k === 1 || k === 5
+            const x = right ? x1 - t : x0
+            const yA = top ? y0 + ov : ym - t / 2
+            const yB = top ? ym + t / 2 : y1 - ov
+            g.fillRect(x, yA, t, yB - yA)
         } else {
             g.fillRect(x1 - t, y1 - t, t, t)
         }
         g.globalAlpha = 1
     }
     return {
-        on: (k) => seg(k < 6 ? (k === 0 || k === 3 || k === 6 ? 'h' : 'v') : 'd', k),
+        on: (k, lit = true) => seg(k < 7 ? (k === 0 || k === 3 || k === 6 ? 'h' : 'v') : 'd', k, lit),
     }
 }
 // Paint an integer right-aligned in n digits; `ghost` draws the dim
@@ -100,7 +112,8 @@ const drawNum7 = (g, val, n, cxPx, cyPx, digitH, color, ghost) => {
         }
         const d = drawDigit7(g, x0 + k * stepX, cyPx, digitH, color, ghost)
         if (chr === ' ') {
-            if (ghost) for (let s = 0; s < 8; s++) d.on(s)
+            // #6543: the placeholder slot is all-ghost — every segment dim.
+            if (ghost) for (let s = 0; s < 8; s++) d.on(s, false)
             continue
         }
         const pins = SEG_PINS[+chr]
