@@ -141,8 +141,8 @@ the child and refuses to reopen it. Recovery: `git rebase --onto origin/main <ol
 push prompts for credentials, run `gh auth setup-git` once.
 
 ## Deployment
-Vercel Git integration: merge to `main` deploys production automatically; branches/PRs get
-previews. Build `npm run build` → `dist/`; `vercel.json` carries the SPA rewrites + wasm header.
+Vercel Git integration: merge to `main` deploys production automatically. No previews, and a
+commit that changes only STATE/docs/scripts/CI skips its build (`scripts/vercel-ignore.sh`, cost). Build `npm run build` → `dist/`; `vercel.json` carries the SPA rewrites + wasm header.
 After merging, `gh pr checks --watch` for Vercel, then open `https://jalfern.com/retrogames/<game>`.
 
 ## Gotchas that still bite (each once)
