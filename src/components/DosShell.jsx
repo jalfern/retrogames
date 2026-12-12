@@ -519,6 +519,9 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // the register now follows the title — Ultima II (Revenge of the Enchantress)
   // burns amethyst, the box-art dark-fantasy mood shifted one hue. The default
   // is the old copper byte-for-byte, so the other four shells never drift.
+  // #6595 — the card chrome (wash, frame, progress rim, helper glow, divider)
+  // reads this same triplet instead of a hardcoded copper, so U2's card burns
+  // amethyst end-to-end; the default triplet IS the copper, so nothing drifts.
   const accent = { II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' } }[numeral]
     || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
 
@@ -620,13 +623,13 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // and tiny surfaces keep the bezel-relative card byte-for-byte.
   const fillCard = compact && !tiny
   const bootCard = (
-                <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: fillCard ? '10px 10px 0 10px' : 0, zIndex: 10, background: fillCard ? 'radial-gradient(88% 46% at 50% 2%, rgba(214,171,113,0.13) 0%, rgba(214,171,113,0.045) 48%, transparent 72%), radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%, #030409 100%)' : 'radial-gradient(58% 46% at 50% 36%, rgba(214,171,113,0.10) 0%, rgba(214,171,113,0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(214,171,113,0.30) 0%, rgba(214,171,113,0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)', boxShadow: 'inset 0 1px 0 rgba(214,171,113,0.10), inset 0 0 110px rgba(0,0,0,0.78)' }}>
+                <div className={exiting ? 'dos-card dos-exiting' : 'dos-card'} style={{ position: 'absolute', inset: fillCard ? '10px 10px 0 10px' : 0, zIndex: 10, background: fillCard ? `radial-gradient(88% 46% at 50% 2%, rgba(${accent.glow},0.13) 0%, rgba(${accent.glow},0.045) 48%, transparent 72%), radial-gradient(58% 46% at 50% 36%, rgba(${accent.glow},0.10) 0%, rgba(${accent.glow},0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(${accent.glow},0.30) 0%, rgba(${accent.glow},0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%, #030409 100%)` : `radial-gradient(58% 46% at 50% 36%, rgba(${accent.glow},0.10) 0%, rgba(${accent.glow},0.038) 42%, transparent 68%), repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(to top, rgba(${accent.glow},0.30) 0%, rgba(${accent.glow},0.10) 18%, transparent 38%), radial-gradient(130% 100% at 50% 38%, #0a0d16 0%, #030409 72%)`, boxShadow: `inset 0 1px 0 rgba(${accent.glow},0.10), inset 0 0 110px rgba(0,0,0,0.78)` }}>
                   {/* #5959 art pass — framed-screen presence: the card was a flat
                       void with no screen edge, reading as a plain card over the bezel
                       instead of the guest's own glass. A hairline round line with a 1px
                       lip and drop make it sit inside the bezel like the screen's own
                       rim. 1px, no copied art, static (reduced-motion safe). */}
-                  <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)' }} />
+                  <div aria-hidden="true" style={{ position: 'absolute', top: 9, right: 9, bottom: 9, left: 9, zIndex: 0, pointerEvents: 'none', borderRadius: 9, boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.30), inset 0 -1px 0 rgba(0,0,0,0.42), 0 2px 6px rgba(0,0,0,0.55)` }} />
                   {/* #6518 art pass — ridge-silhouette horizon in the dead mid band.
                       The band between the helper line and the verb legend was a flat
                       tonal void (ART.md §3: texture, not flat fills). Two seeded
@@ -702,7 +705,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       working" read as ink, failing ART.md §1 (recognizable at a glance).
                       Taller track (6-7px), 52% sweep, brighter glow, warmer keyline —
                       same animation, same themed gradient, same semantics. */}
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: 'inset 0 0 0 1px rgba(214,171,113,0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)', overflow: 'hidden' }}>
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)`, overflow: 'hidden' }}>
                     <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
                   </div>
                   {/* #6577 art pass — the helper line was the card's dimmest text:
@@ -716,7 +719,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       light register so it sits on the void like the LOADING label
                       does. Same copy, same slot, same layout; no gameplay change. */}
                   {!tiny && (
-                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 11 : 13, letterSpacing: compact ? '0.09em' : '0.14em', color: '#d8c8a0', textShadow: '0 0 10px rgba(214,171,113,0.22)', textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
+                  <div style={{ marginTop: compact ? 10 : 16, fontFamily: 'monospace', fontSize: compact ? 11 : 13, letterSpacing: compact ? '0.09em' : '0.14em', color: '#d8c8a0', textShadow: `0 0 10px rgba(${accent.glow},0.22)`, textAlign: 'center', padding: '0 16px' }}>THE EMULATOR TAKES A MINUTE OR TWO TO BOOT</div>
                   )}
                   {/* #6030 art pass — the machine's work (year/title/LOADING/bar/
                       helper) sits up top as a tight cluster; the teaching block
@@ -725,7 +728,7 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       under the legend, and the two jobs stay two things. */}
                   <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 'auto' }}>
                   {!tiny && legendItems.length > 0 && (
-                    <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: 'linear-gradient(90deg, transparent 0%, rgba(214,171,113,0.58) 50%, transparent 100%)' }} />
+                    <div aria-hidden="true" style={{ marginTop: compact ? 12 : 20, height: 1, width: 'min(380px, 74%)', background: `linear-gradient(90deg, transparent 0%, rgba(${accent.glow},0.58) 50%, transparent 100%)` }} />
                   )}
                   {/* #4152 — the boxes must hold the longest wall whole: ULTIMA V
                       ships eight bar verbs (~585px at these metrics), and a 560px
