@@ -13,6 +13,9 @@
 // gate, the target-choice flip, the floor respected, hash ride)
 // · rung 8 (grudge deepens and cools — the {n, t} stamp, accumulation, the
 // cap, the linear fade, the stack-flip and fade-revert decision A/Bs)
+// · rung 9 (the grudge hunt — a live grudge becomes a move target: the
+// selector, its chain slot below `seen`, duty and self-preservation above
+// it, prey-in-view not diverted, the trail riding the hash)
 // · self-play termination + determinism.
 //
 // Scenes overwrite makeGame's board with flat ground and place units by hand;
@@ -27,7 +30,7 @@ import {
     makeGame, computeVision, visibleTo, hiddenFrom, reachable, canAttack,
     damageOf, attack, moveUnit, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
-    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight,
+    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -1444,6 +1447,208 @@ const strikeReach = (gs, u, c, rr) => {
     const defG = attacksIn(gsG).map((e) => e.def)
     r.check('rung 8 A/B: the cooled grudge reverts to the base choice',
         defG.length === 1 && defG[0] === 1, `struck ${JSON.stringify(defG)}`)
+}
+
+// ------------------------------------------- rung 9: the grudge hunt ----
+{
+    // THE HUNT LAW: with nothing in view and no duty, a side holding a live
+    // grudge steps toward the killer's last-known tile AHEAD OF GENERIC
+    // MEMORY — the grudge redirects the pack even when the competing memory
+    // is fresher. Measured narrowing (#6167): the hunt ABOVE `seen` cost the
+    // ford floor a win (7/40 < 8), so the law skirmishes first and hunts the
+    // ghost second — the "prey in view" pin below documents that narrowing.
+    //
+    // A/B — the stamp redirects. The vigil (id 0) sees nothing: both foes
+    // stand ≥ 10 hexes out, beyond its 6 sight. Two hand-set trails in
+    // DIVERGING directions, both at distance 5: the ungrudged fighter's is
+    // FRESH (turn 5, east, (7,6)); the grudged killer's is OLDER (turn 2,
+    // age 4 of 6 → weight 10·⅓ > 0, south-west, (1,11)). Without the stamp
+    // the memory branch takes the fresher trail — the step lands on (3,6),
+    // distance 5 from the killer's trail; with it the hunt takes the
+    // killer's — the step lands on (1,7)/(2,7), distance 5–6 from the fresh
+    // trail. The redirect pin is two-sided on purpose: a hunt-for-memory
+    // swap lands at distance 5 from the killer's trail and fails its first
+    // clause; a memory-order flip lands 5–6 from the fresh trail and fails
+    // pin 1. (The first cut of this scene put the trails at (7,6)/(5,3):
+    // both 5 out, every landing tile within 5 of BOTH — neither pin could
+    // fail a mutant. The gauntlet caught it; the trails now diverge.) The
+    // killer stands at (13,8), far from both — approaching the trail proves
+    // the trail, not the ghost's current tile, was the target.
+    const huntScene = (stamped) => {
+        const g = scene([
+            { side: 0, cls: 'vigil', c: 2, r: 6 },
+            { side: 1, cls: 'fighter', c: 12, r: 6 },
+            { side: 1, cls: 'fighter', c: 13, r: 8 },
+        ], { turn: 6 })
+        g.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }     // fresh, ungrudged — east
+        g.lastSeen[0][2] = { c: 1, r: 11, turn: 2 }    // older — the killer's — south-west
+        if (stamped) g.grudge[0].set(2, { n: 1, t: 2 })
+        return g
+    }
+    const gsH = huntScene(false)
+    if (visibleTo(gsH, 0, 12, 6) || visibleTo(gsH, 0, 13, 8)) {
+        r.skip('rung 9 A/B', 'scene drifted — a foe is in view')
+    } else {
+        const u0 = at(gsH, 0)
+        cpuActUnit(gsH, u0)
+        r.check('rung 9 A/B: without the stamp the fresher memory wins the step',
+            hexDist(u0.c, u0.r, 7, 6) < 5, `landed (${u0.c},${u0.r})`)
+        const gsH2 = huntScene(true)
+        const u1 = at(gsH2, 0)
+        cpuActUnit(gsH2, u1)
+        r.check('rung 9 A/B: the grudge redirects the hunt to the killer\'s older trail',
+            hexDist(u1.c, u1.r, 1, 11) < 5 && hexDist(u1.c, u1.r, 7, 6) >= 5,
+            `landed (${u1.c},${u1.r})`)
+    }
+
+    // DUTY OUTRANKS VENGEANCE — the hauling cart never even computes a hunt:
+    // the goal branch wins the chain, and the live grudge + trail point the
+    // other way (south-west) from the haul (east).
+    const gsD = scene([
+        { side: 0, cls: 'cart', c: 2, r: 6, goal: { c: 12, r: 6 } },
+        { side: 1, cls: 'fighter', c: 12, r: 2 },
+    ], { turn: 6 })
+    gsD.grudge[0].set(1, { n: 1, t: 6 })
+    gsD.lastSeen[0][1] = { c: 0, r: 9, turn: 5 }
+    if (visibleTo(gsD, 0, 12, 2)) {
+        r.skip('rung 9: duty outranks vengeance', 'scene drifted — the foe is in view')
+    } else {
+        const uD = at(gsD, 0)
+        cpuActUnit(gsD, uD)
+        r.check('rung 9: duty outranks vengeance — the hauling cart hauls past a live grudge',
+            hexDist(uD.c, uD.r, 12, 6) < 10 && hexDist(uD.c, uD.r, 0, 9) > 3,
+            `landed (${uD.c},${uD.r})`)
+    }
+
+    // THE WOUNDED DON'T HUNT — self-preservation outranks vengeance: the
+    // rung-6 fall-back branch returns before the move chain, so a wounded
+    // unit with a live grudge flees the freshest memory instead of chasing
+    // the killer. The fall-back maximises distance from its source — the
+    // vigil ends up FARTHER from the (7,6) trail than it started.
+    const gsW = scene([
+        { side: 0, cls: 'vigil', c: 2, r: 6, hp: 4 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+    ], { turn: 6 })
+    gsW.grudge[0].set(1, { n: 1, t: 5 })
+    gsW.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }
+    const uW = at(gsW, 0)
+    const resW = cpuActUnit(gsW, uW)
+    r.check('rung 9: the wounded don\'t hunt — the fall-back fires with a grudge live',
+        !!resW && resW.fallback === true && hexDist(uW.c, uW.r, 7, 6) > 5,
+        `res=${JSON.stringify(resW)}, landed (${uW.c},${uW.r})`)
+
+    // PREY IN VIEW IS NOT DIVERTED — the narrowing's documentation. The
+    // vigil stands on elevation 1: sight 6+1=7, so the decoy (d6) and the
+    // grudged killer (d7) are both in view and both out of strike reach
+    // (mov 4 + rng 1 = 5). (Elevation 2 would do the sight too — but a
+    // Δelev-2 cliff walls the hill in and the step law holds; 1 is the
+    // walkable rung.) `seen` takes the nearer decoy; the hunt — which the
+    // ABOVE-`seen` measurement would have played for the killer — waits in
+    // the fog. The killer's trail is its own tile (computeVision rewrites
+    // it every turn it is seen).
+    const gsV = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 1, cls: 'vigil', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 2, r: 0 },
+    ], { turn: 6, tiles: [[6, 6, 1, 'plain']] })
+    gsV.grudge[0].set(2, { n: 1, t: 6 })
+    if (!visibleTo(gsV, 0, 12, 6) || !visibleTo(gsV, 0, 2, 0) ||
+        hexDist(6, 6, 12, 6) !== 6 || hexDist(6, 6, 2, 0) !== 7) {
+        r.skip('rung 9: prey in view', 'scene drifted')
+    } else {
+        const uV = at(gsV, 0)
+        cpuActUnit(gsV, uV)
+        r.check('rung 9: prey in view is not diverted — seen outranks the hunt',
+            attacksIn(gsV).length === 0 && hexDist(uV.c, uV.r, 12, 6) < 6,
+            `landed (${uV.c},${uV.r})`)
+    }
+
+    // THE SELECTOR DIRECTLY — each law in its own scene, so each has a
+    // hand-mutation that turns it red alone. (grudgeHunt is pure and
+    // exported; no cpuActUnit here.)
+    // HOTTEST FIRST — two living grudged killers with trails: the deeper
+    // grudge (n:3 → w18) wins over the shallower (n:1 → w10).
+    const s1 = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },        // id 0 — the hunter
+        { side: 1, cls: 'fighter', c: 12, r: 6 },    // id 1 — trail (8,6) d2, w10
+        { side: 1, cls: 'fighter', c: 13, r: 8 },    // id 2 — trail (3,6) d3, w18
+    ], { turn: 6 })
+    s1.lastSeen[0][1] = { c: 8, r: 6, turn: 6 }
+    s1.lastSeen[0][2] = { c: 3, r: 6, turn: 6 }
+    s1.grudge[0].set(1, { n: 1, t: 6 })
+    s1.grudge[0].set(2, { n: 3, t: 6 })
+    const h1 = grudgeHunt(s1, at(s1, 0))
+    r.check('rung 9: hottest first — the deeper grudge wins the hunt',
+        !!h1 && h1.id === 2 && h1.c === 3 && h1.r === 6 && h1.w === 18 && h1.d === 3,
+        JSON.stringify(h1))
+
+    // NO TRAIL, NO HUNT — the HOTTEST grudge belongs to a killer this side
+    // never saw move (no lastSeen entry — markGrudge refuses unseen killers,
+    // so this is belt-and-braces): it is skipped, the hunt falls to the one
+    // candidate with a trail.
+    const s2 = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },    // id 1 — trail (8,6), w10
+        { side: 1, cls: 'fighter', c: 14, r: 2 },    // id 2 — NO trail, w18
+    ], { turn: 6 })
+    s2.lastSeen[0][1] = { c: 8, r: 6, turn: 6 }
+    s2.grudge[0].set(1, { n: 1, t: 6 })
+    s2.grudge[0].set(2, { n: 3, t: 6 })
+    const h2 = grudgeHunt(s2, at(s2, 0))
+    r.check('rung 9: no trail, no hunt — the fog skips the untraceable killer',
+        !!h2 && h2.id === 1 && h2.w === 10, JSON.stringify(h2))
+
+    // THE DEAD ARE NOT PREY — the hottest killer died; the hunt falls to
+    // the next hottest living one.
+    const s3 = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 8 },
+    ], { turn: 6 })
+    s3.lastSeen[0][1] = { c: 8, r: 6, turn: 6 }
+    s3.lastSeen[0][2] = { c: 3, r: 6, turn: 6 }
+    s3.grudge[0].set(1, { n: 1, t: 6 })
+    s3.grudge[0].set(2, { n: 3, t: 6 })
+    at(s3, 2).alive = false
+    const h3 = grudgeHunt(s3, at(s3, 0))
+    r.check('rung 9: the dead are not prey — the hunt falls to the next hottest',
+        !!h3 && h3.id === 1 && h3.w === 10, JSON.stringify(h3))
+
+    // EQUAL HEAT, NEATER TRAIL — under the rung-8 weight formula equal
+    // weight means equal tier AND equal age, so the only tie the selector
+    // ever sees is distance: the nearer trail wins.
+    const s4 = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },    // id 1 — trail (8,6) d2
+        { side: 1, cls: 'fighter', c: 13, r: 8 },    // id 2 — trail (3,6) d3
+    ], { turn: 6 })
+    s4.lastSeen[0][1] = { c: 8, r: 6, turn: 6 }
+    s4.lastSeen[0][2] = { c: 3, r: 6, turn: 6 }
+    s4.grudge[0].set(1, { n: 1, t: 6 })
+    s4.grudge[0].set(2, { n: 1, t: 6 })
+    const h4 = grudgeHunt(s4, at(s4, 0))
+    r.check('rung 9: equal heat goes to the nearer trail',
+        !!h4 && h4.id === 1 && h4.d === 2, JSON.stringify(h4))
+
+    // COOLED — age 6 = FADE → weight 0 → nothing to hunt.
+    const s5 = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'fighter', c: 12, r: 6 },
+    ], { turn: 6 })
+    s5.lastSeen[0][1] = { c: 8, r: 6, turn: 0 }
+    s5.grudge[0].set(1, { n: 1, t: 0 })
+    r.check('rung 9: a cooled grudge leaves nothing to hunt',
+        grudgeHunt(s5, at(s5, 0)) === null)
+
+    // HASH — the trail rides the state hash like the blood and the grudge:
+    // the hunt steps toward lastSeen, so lastSeen is determinism-visible.
+    const gsh = scene([{ side: 0, cls: 'cart', c: 6, r: 6 }])
+    const hA = stateHash(gsh)
+    gsh.lastSeen[0][3] = { c: 1, r: 1, turn: 1 }
+    r.check('rung 9: the trail rides the state hash', stateHash(gsh) !== hA)
+    const hB = stateHash(gsh)
+    gsh.lastSeen[0][3] = { c: 1, r: 1, turn: 2 }
+    r.check('rung 9: the trail\'s turn rides the hash too', stateHash(gsh) !== hB)
 }
 
 // --------------------------------- self-play: termination + determinism ------
