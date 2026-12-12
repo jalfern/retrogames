@@ -735,6 +735,39 @@ const PinballGame = () => {
             }
             ctx.drawImage(fieldFor(tb, cabRef.current), 0, 0)
 
+            // #6694 deck-light pass: every lit lamp throws a pool onto the
+            // lacquer (MODERN bar: real lighting). The #6032 bake carried only
+            // static pools, so live state — rolls, sets, orbit pads, the magnet
+            // — spilled nothing onto the deck. Pools sit under the elements
+            // drawn on top, the way light falls under glass.
+            {
+                const flD = L.getFl()
+                const pool = (x, y, r, rgb, a) => {
+                    if (a <= 0) return
+                    const rg = ctx.createRadialGradient(x, y, 0, x, y, r)
+                    rg.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`)
+                    rg.addColorStop(1, `rgba(${rgb},0)`)
+                    ctx.fillStyle = rg
+                    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+                }
+                // firelane rope — an always-live rubber, a slow breath of spill
+                pool(v.laneCx, 315, 66, pal.laneRgb, 0.07)
+                tb.laneRollovers.forEach((lr, i) => { if (flD.lane[i] > 0) pool(v.laneCx, lr.y, 26, pal.laneRgb, 0.2) })
+                tb.rampRollovers.forEach((rr) => { if (flD.ramp > 0) pool(v.rampCx, rr.y, 24, pal.laneRgb, 0.18) })
+                if (gs.rampLit) pool(v.rampCx, 236, 30, pal.hotRgb, 0.16)
+                if (tb.rampL && (gs.rampLHits > 0 || flD.rampL > 0)) pool((tb.rampL.x1 + tb.rampL.x2) / 2, 320, 44, pal.laneRgb, 0.12)
+                const OB = tb.orbit
+                if (OB) {
+                    if (flD.orbitArm > 0 || gs.pucks.some((p) => p.orbitArmed)) pool(OB.armPad.x, OB.armPad.y, 26, pal.laneRgb, 0.16)
+                    if (gs.orbitLit || flD.orbit > 0) pool(OB.donePad.x, OB.donePad.y, 26, pal.hotRgb, 0.16)
+                    for (let i = 0; i < OB.need; i++) if (gs.orbitLit || i < gs.orbitBank) pool(v.orbitLampX0 + i * 12, 276, 12, pal.hotRgb, 0.1)
+                }
+                if (tb.magnet) {
+                    if (gs.magHold > 0) pool(tb.magnet.x, tb.magnet.y, 46, pal.magRgb, 0.2)
+                    else if (gs.magCharge > 0) pool(tb.magnet.x, tb.magnet.y, 40, pal.magRgb, 0.1)
+                }
+            }
+
             // cabinet rail + arc wall
             ctx.strokeStyle = pal.wood; ctx.lineWidth = 10; ctx.lineCap = 'round'
             ctx.beginPath()
