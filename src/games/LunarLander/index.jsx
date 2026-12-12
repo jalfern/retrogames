@@ -111,16 +111,21 @@ const LunarLanderGame = () => {
         skyGrad.addColorStop(0.55, '#0a0e20')
         skyGrad.addColorStop(0.82, '#0c1124')
         skyGrad.addColorStop(1, '#05070d')
-        // the moon — a soft pale disc in the mid-sky, kept out of the vignette
-        // sample band (corners) and the centre sample column, behind every stroke
-        const moonX = W * 0.72, moonY = H * 0.30
-        const moonGlow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, 19)
-        moonGlow.addColorStop(0, 'rgba(220,232,255,0.36)')
-        moonGlow.addColorStop(0.55, 'rgba(190,205,240,0.12)')
-        moonGlow.addColorStop(1, 'rgba(150,170,220,0)')
-        const moonDisc = ctx.createRadialGradient(moonX - 3, moonY - 3, 0, moonX, moonY, 10)
-        moonDisc.addColorStop(0, 'rgba(242,247,255,0.95)')
-        moonDisc.addColorStop(1, 'rgba(188,199,230,0.55)')
+        // Earthrise: the game stands ON the moon, so the sky gets our home planet —
+        // a small blue marble, not a second moon (art pass #6766). Lit from the
+        // upper left, two cloud swirls, a thin air rim on the limb. Peak brightness
+        // stays below the old moon disc's (242,247,255) so the CRT vignette gate
+        // (corner and centre luminance) is untouched.
+        const earthX = W * 0.72, earthY = H * 0.30
+        const earthGlow = ctx.createRadialGradient(earthX, earthY, 0, earthX, earthY, 19)
+        earthGlow.addColorStop(0, 'rgba(110,160,235,0.30)')
+        earthGlow.addColorStop(0.55, 'rgba(90,140,215,0.10)')
+        earthGlow.addColorStop(1, 'rgba(70,120,200,0)')
+        const earthDisc = ctx.createRadialGradient(earthX - 3, earthY - 3, 0, earthX, earthY, 10)
+        earthDisc.addColorStop(0, '#cfe6ff')
+        earthDisc.addColorStop(0.45, '#5f9be0')
+        earthDisc.addColorStop(0.78, '#2c5da8')
+        earthDisc.addColorStop(1, '#122f5c')
 
         const gsScale = gravityScale()
         const scaledLab = (labRequested() || replayRequested()) && gsScale !== 1
@@ -421,9 +426,20 @@ const LunarLanderGame = () => {
 
         const draw = () => {
             ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H)
-            ctx.fillStyle = moonGlow; ctx.fillRect(moonX - 19, moonY - 19, 38, 38)
-            ctx.fillStyle = moonDisc
-            ctx.beginPath(); ctx.arc(moonX, moonY, 10, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = earthGlow; ctx.fillRect(earthX - 19, earthY - 19, 38, 38)
+            ctx.fillStyle = earthDisc
+            ctx.beginPath(); ctx.arc(earthX, earthY, 10, 0, Math.PI * 2); ctx.fill()
+            // cloud swirls clipped to the disc, then a thin air rim on the limb
+            ctx.save()
+            ctx.beginPath(); ctx.arc(earthX, earthY, 10, 0, Math.PI * 2); ctx.clip()
+            ctx.strokeStyle = 'rgba(235,244,255,0.5)'
+            ctx.lineWidth = 1.6
+            ctx.beginPath(); ctx.arc(earthX - 2.5, earthY - 3, 6.5, Math.PI * 0.65, Math.PI * 1.55); ctx.stroke()
+            ctx.beginPath(); ctx.arc(earthX + 3, earthY + 3.5, 5.5, Math.PI * 1.75, Math.PI * 0.75); ctx.stroke()
+            ctx.restore()
+            ctx.strokeStyle = 'rgba(150,195,255,0.28)'
+            ctx.lineWidth = 1
+            ctx.beginPath(); ctx.arc(earthX, earthY, 10, 0, Math.PI * 2); ctx.stroke()
             drawWorld()
             drawHud()
             if (replayOn && replay && !replayFailed) {
