@@ -91,37 +91,103 @@ export const SKIES = {
   silo: [[14, 10, 22], [48, 30, 54], [22, 15, 28]],
 }
 
+// QA art pass (#6780) — the sky was a 3-stop gradient with radial smudges:
+// one flat field and two faint blobs on every exterior frame. The dome now
+// wears the weather: shaped cumulus clusters (lit crown, shaded belly, bright
+// rim), cirrus streaks, a glow band hugging the horizon and an under-horizon
+// haze band tinted to each Age's own fog colour, so the sea melts into the
+// sky instead of cutting against it. Same palettes, same star counts.
+const SKY_HAZE = {
+  dusk: [56, 38, 62], day: [168, 190, 216], interior: [20, 16, 11],
+  selenitic: [18, 58, 42], stoneship: [108, 116, 130], mechanical: [89, 48, 26],
+  channelwood: [38, 82, 86], silo: [36, 26, 40],
+}
+
+// [crown, belly, rim] per sky that carries clouds
+const CLOUD_TINT = {
+  day: [[255, 255, 255], [146, 166, 194], [255, 255, 255]],
+  dusk: [[255, 206, 162], [110, 62, 76], [255, 234, 206]],
+  stoneship: [[236, 240, 246], [114, 122, 136], [246, 250, 254]],
+}
+
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
+
+function puff(ctx, x, y, r, col, a, squash) {
+  const g = ctx.createRadialGradient(x, y, r * 0.12, x, y, r)
+  g.addColorStop(0, rgba(col, a))
+  g.addColorStop(0.72, rgba(col, a * 0.55))
+  g.addColorStop(1, rgba(col, 0))
+  ctx.fillStyle = g
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, squash); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.restore()
+}
+
 export function texSky(name) {
   const [top, hor, low] = SKIES[name] || SKIES.day
+  const S = 512
   const c = document.createElement('canvas')
-  c.width = 256; c.height = 256
+  c.width = c.height = S
   const ctx = c.getContext('2d')
-  const g = ctx.createLinearGradient(0, 0, 0, 256)
+  const g = ctx.createLinearGradient(0, 0, 0, S)
   g.addColorStop(0, `rgb(${top.join(',')})`)
-  g.addColorStop(0.55, `rgb(${hor.join(',')})`)
+  g.addColorStop(0.3, `rgb(${mix(top, hor, 0.4).map(Math.round).join(',')})`)
+  g.addColorStop(0.5, `rgb(${hor.join(',')})`)
+  g.addColorStop(0.55, `rgb(${mix(hor, low, 0.45).map(Math.round).join(',')})`)
   g.addColorStop(1, `rgb(${low.join(',')})`)
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256)
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S)
   const stars = { dusk: 150, selenitic: 220, mechanical: 70, stoneship: 50, day: 0, channelwood: 0, interior: 0 }[name] || 0
   if (stars) {
     const r = rng(name.length * 7919 + name.charCodeAt(0) * 131)
     for (let i = 0; i < stars; i++) {
-      const x = r() * 256, y = r() * 130, a = 0.25 + r() * 0.75, s = r() < 0.12 ? 1.6 : 0.8
+      const x = r() * S, y = r() * S * 0.5, a = 0.25 + r() * 0.75, s = r() < 0.12 ? 3 : 1.6
+      if (s > 2) puff(ctx, x, y, 5, [255, 250, 240], a * 0.5, 1)
       ctx.fillStyle = `rgba(255,250,240,${a.toFixed(2)})`
       ctx.fillRect(x, y, s, s)
     }
   }
-  const clouds = { day: 14, stoneship: 16, dusk: 8 }[name] || 0
-  if (clouds) {
+  const clouds = { day: 14, stoneship: 16, dusk: 10 }[name] || 0
+  const tint = CLOUD_TINT[name]
+  if (clouds && tint) {
     const r = rng(name.charCodeAt(1) * 31337)
     for (let i = 0; i < clouds; i++) {
-      const x = r() * 256, y = 30 + r() * 90, w = 14 + r() * 34
-      const cg = ctx.createRadialGradient(x, y, 1, x, y, w)
-      cg.addColorStop(0, 'rgba(255,255,255,0.16)')
-      cg.addColorStop(1, 'rgba(255,255,255,0)')
-      ctx.fillStyle = cg
-      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.35); ctx.beginPath(); ctx.arc(0, 0, w, 0, Math.PI * 2); ctx.fill(); ctx.restore()
+      // visible band: a horizon-level view sees canvas y ≈ 0.33–0.50, so the
+      // clusters live there — anything higher rides above the frame
+      const cx = r() * S, cy = S * (0.34 + r() * 0.12), w = S * (0.05 + r() * 0.08)
+      const k = 5 + ((r() * 5) | 0)
+      for (let j = 0; j < k; j++) {
+        const fall = 1 - (Math.abs(j - (k - 1) / 2) / k) * 0.75
+        const px = cx + (j - (k - 1) / 2) * w * 0.52 + (r() - 0.5) * w * 0.3
+        const py = cy + (r() - 0.5) * w * 0.34
+        const pr = w * (0.6 + r() * 0.5) * fall
+        for (const dx of [0, -S, S]) { // wrap: the dome seam must not clip a cloud
+          if (dx && (px + dx + pr < 0 || px + dx - pr > S)) continue
+          puff(ctx, px + dx, py + pr * 0.3, pr, tint[1], 0.38, 0.5) // belly
+          puff(ctx, px + dx, py, pr * 0.92, tint[0], 0.45, 0.46) // crown
+          puff(ctx, px + dx - pr * 0.14, py - pr * 0.3, pr * 0.55, tint[2], 0.36, 0.4) // rim
+        }
+      }
+    }
+    // cirrus: thin stretched streaks high in the dome
+    for (let i = 0; i < 5; i++) {
+      const x = r() * S, y = S * (0.32 + r() * 0.13), w = S * (0.12 + r() * 0.16)
+      for (const dx of [0, -S, S]) {
+        if (dx && (x + dx + w < 0 || x + dx - w > S)) continue
+        puff(ctx, x + dx, y, w, tint[0], 0.1, 0.07)
+      }
     }
   }
+  // glow band hugging the horizon, then the haze band that wears the fog colour:
+  // together they dissolve the sea/sky cut on every exterior view.
+  const glow = mix(hor, [255, 240, 214], name === 'dusk' ? 0.3 : 0.18)
+  let hg = ctx.createLinearGradient(0, S * 0.36, 0, S * 0.5)
+  hg.addColorStop(0, rgba(glow, 0)); hg.addColorStop(1, rgba(glow, 0.34))
+  ctx.fillStyle = hg; ctx.fillRect(0, S * 0.36, S, S * 0.14)
+  hg = ctx.createLinearGradient(0, S * 0.5, 0, S * 0.58)
+  hg.addColorStop(0, rgba(glow, 0.34)); hg.addColorStop(1, rgba(glow, 0))
+  ctx.fillStyle = hg; ctx.fillRect(0, S * 0.5, S, S * 0.08)
+  const haze = SKY_HAZE[name] || SKY_HAZE.day
+  hg = ctx.createLinearGradient(0, S * 0.42, 0, S * 0.62)
+  hg.addColorStop(0, rgba(haze, 0)); hg.addColorStop(0.4, rgba(haze, 0.42)); hg.addColorStop(1, rgba(haze, 0))
+  ctx.fillStyle = hg; ctx.fillRect(0, S * 0.42, S, S * 0.2)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   return t

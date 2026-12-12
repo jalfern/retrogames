@@ -121,7 +121,9 @@ function wheelAssembly(parent, x, y, z, s) {
 
 function skyDome(group, name) {
   const d = mesh(new THREE.SphereGeometry(900, 24, 16),
-    new THREE.MeshBasicMaterial({ map: texSky(name), side: THREE.BackSide, fog: false }), 0, 0, 0, group)
+    // toneMapped:false — the sky paints its own light; ACES would flatten the
+    // gradient and desaturate the clouds into the fog colour (#6780).
+    new THREE.MeshBasicMaterial({ map: texSky(name), side: THREE.BackSide, fog: false, toneMapped: false }), 0, 0, 0, group)
   d.userData.noPick = true
   d.userData.sky = true
 }
@@ -309,7 +311,8 @@ function dressSea(group, id, anim) {
 
 // #838 item 8 — SELENITIC storms live (storm.js): the flash strikes the whole
 // view at once. The sky dome is driven past white on the pure `skyGain`
-// envelope (tone-mapped, so it reads as light), and every sea plane in the
+// envelope — the dome skips tone mapping (#6780), so the flash clips hard to
+// white, which is the lightning look — and every sea plane in the
 // view catches the same pale jade in its emissive. Views outside the storm
 // get nothing — the island's dusk never flickers. The clock is the loop's own
 // `wt`, the same instant the Spectator lens paints (visions.js).
