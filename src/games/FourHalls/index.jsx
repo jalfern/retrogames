@@ -384,7 +384,12 @@ const FourHallsGame = () => {
                 // head joint at every brick edge and a seeded chip speckle.
                 // Integer hashes only: stable per (cell, course, brick), so
                 // the wall never shimmers between frames.
-                const bands = Math.max(4, Math.min(12, Math.round(lh / 16)))
+                // #6695 gap 3: distance-aware course density. The old cap of
+                // 12 courses froze band height at lh/12 up close — 30-40px
+                // stubs while mid-distance stayed fine. Course height now
+                // tracks the projection (lh/16, cap 25 = the lh<=VH*2 ceiling)
+                // so near walls tile as fine as mid-distance ones.
+                const bands = Math.max(4, Math.min(25, Math.round(lh / 16)))
                 const bandH = lh / bands
                 for (let b = 0; b < bands; b++) {
                     const by = y0 + lh * b / bands
