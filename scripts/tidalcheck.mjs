@@ -311,6 +311,10 @@ if (MUT) {
         // DOWN again (measured: 67.9% of storm launches on the pin protocol,
         // min -4.79 u/s) — the kicker skip-and-slams in the marquee weather.
         carrydown: { from: 'c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)', to: 'c.vy = surfVy * 0.85 + c.speed * 0.18', note: 'the carry-off floor dies — kickers throw the hull down again (#6168)' },
+        // #6168 rung 21 — the storm hair returns: a -2.35 kicker threshold in the
+        // marquee weather re-steals the band the rung-20 floor made rideable
+        // (measured: 562 stolen air episodes, 70.3% real-air counterfactual).
+        hairback: { from: "if (surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished) {", to: "if (surfVy < (gs.stage === 'storm' ? -2.35 : LAUNCH_VY) && c.speed > 7.5 && !c.finished) {", note: 'the storm hair returns — the kicker steals the rideable band again (#6168)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -3911,6 +3915,46 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc20 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 20: the carry-off is the measured law (hand-copy match)',
         simSrc20.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)'))
+}
+
+// ---- rung 21 (#6168): the launch-threshold family — one kicker law, the storm hair retired ----
+// LAUNCH_VY_STORM (-2.35) was the last launch constant with INFERRED provenance
+// ("keeps lines rideable" — never measured off the sim). It predated the rung-20
+// carry-off floor: when the raw sum could throw the hull DOWN, the bigger storm
+// sea meant more down-throws, so the hair suppressed them to keep lines rideable.
+// With the floor in place the hair only stole air — probe21 (12 seeds × 2 bays):
+// the band [-2.35, -1.90) held 1758 episodes, 562 stolen, 70.3% of the stolen
+// carrying a real-air counterfactual (mean vy 0.58). The cure deletes the hair:
+// one LAUNCH_VY = -1.90 for both bays, no new constant to infer. The 7.5 speed
+// gate stays — structurally benign: surfVy < -1.90 && speed <= 7.5 floors the
+// carry-off at 0 anyway, so it blocks level skips, never real air (0 of 4379
+// blocked opportunities carried a real-air counterfactual).
+// Pins run the win-pin protocol (6 seeds, storm bay — the hair was a storm-only
+// law). Storm launches per race per craft: hair 114.4 → cure 166.2 (+45%); the
+// floor 140 separates them with margin. The hero's storm loss 424242 is cured
+// (probe22b: 8.45 s win); win-pins stay a sweep-level criterion, not a hard pin
+// here (convention: rung 20).
+{
+    const SEEDS = [7, 42, 99, 1234, 6168, 424242]
+    let stormLaunches = 0
+    for (const seed of SEEDS) {
+        const gs = makeGame(seed, 'storm')
+        const prevAir = gs.crafts.map(() => false)
+        let tick = 0
+        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
+            step(gs, autoPad(gs)); tick++
+            gs.crafts.forEach((c, i) => {
+                if (c.airborne && !prevAir[i]) stormLaunches++
+                prevAir[i] = c.airborne
+            })
+        }
+    }
+    const perCraft = stormLaunches / (SEEDS.length * 3)
+    const simSrc21 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 21: one launch law for both bays — the storm hair is gone (hand-copy match)',
+        simSrc21.includes('surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished') && !simSrc21.includes('LAUNCH_VY_STORM'))
+    ok("rung 21: the hair's air comes home — storm launches >=140 per race per craft (hair 114.4, cure 166.2)",
+        perCraft >= 140, `${perCraft.toFixed(1)}`)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

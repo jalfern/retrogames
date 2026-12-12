@@ -42,8 +42,8 @@ const DRAG = 0.021            // quadratic drag → v_term = sqrt(T/DRG) ≈ 19
 export { THRUST, DRAG }
 const TURN_K = 1.16           // rad/s at full lock, speed-scaled below
 export const LEAN_MAX = 0.62  // body-lean angle at full lock (radians)
-const LAUNCH_VY = -1.90       // sunny: surface falling this fast under a fast hull = kicker
-const LAUNCH_VY_STORM = -2.35 // storm seas are bigger; a hair higher threshold keeps lines rideable
+const LAUNCH_VY = -1.90       // one kicker law for both bays: surface falling this fast
+                              // under a fast hull = kicker (rung 21 — the storm hair is gone)
 export const G = 9.81
 // ---- slice 4: "the sea pushes back" (WR64 feel rung, measured by sweep) -----
 // The hull's own attitude pulls speed along the water's gradient: a downhill
@@ -850,8 +850,19 @@ function stepCraft(gs, c, pad) {
     } else {
         c.y = surfY
         c.vy = surfVy
-        // a fast hull over a falling face leaves the bay behind it
-        if (surfVy < (gs.stage === 'storm' ? LAUNCH_VY_STORM : LAUNCH_VY) && c.speed > 7.5 && !c.finished) {
+        // a fast hull over a falling face leaves the bay behind it.
+        // rung 21 (#6168): ONE threshold law for both bays. The storm carried a
+        // hair higher (-2.35, inferred provenance — "keeps lines rideable",
+        // never measured off the sim) that predated the carry-off floor below:
+        // when the raw sum could throw the hull DOWN, the bigger storm sea meant
+        // more down-throws, so the hair suppressed them to keep lines rideable.
+        // With the floor in place the hair only stole air — probe21 (12 seeds ×
+        // 2 bays): the band [-2.35, -1.90) held 1758 episodes, 562 stolen (face
+        // reversed inside, no launch), 70.3% of the stolen carrying a real-air
+        // counterfactual (mean vy 0.58). The 7.5 gate stays: it is structurally
+        // benign — speed <= 7.5 over surfVy < -1.90 floors the carry-off at 0
+        // anyway, so it blocks level skips, never real air (0 of 4379 blocked).
+        if (surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished) {
             c.airborne = true
             c.airT = 0
             c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false // every air starts clean
