@@ -13211,3 +13211,110 @@ restated by 203–205): at 1280×720 the ring is a few pixels wide — the
 proof is the law, the runtime geometry and the page's probe, not a
 luminance A/B. The fog law is untouched: the ring keeps `fog: false`,
 the basin surface keeps the park's fog.
+
+## Slice 207 — THE BAND YIELDS WHERE THE BANDS MEET (#3941)
+
+Slice 206 left its own gap honest: "The yield is a PER-RING scalar: a
+crossing ring dims its whole annulus, not just the shared band — the
+pixels at its far edge paint thinner than the pixels it shares (a
+per-vertex alpha law is a later slice's work…)." This is that slice.
+Two rings crossing at the fade: the shared band should dim — but the
+far edge, which no peer's band touches, was dimmed anyway. The ring
+painted one scalar for two different answers.
+
+**The change (`art.js`, the yield goes per-VERTEX).** `bandCovers(j,
+wx, wz)` is the POINT answer to 206's triangle law: the peer's annulus
+band ([0.82·rj, rj], rj = the peer's scale — slice 202's own law, the
+scale IS the crest radius; 0.82 = the geometry's own inner ratio, the
+matched literal pinned on both sides) covers the vertex's OWN world
+position iff `0.82·rj ≤ d ≤ rj`. A point inside the peer's hole sits
+outside the band — the hole law is now a COROLLARY of the point test,
+not a special case — and a far peer (d > rj) covers nothing, so a
+crowd cannot thin a stranger. `vertexYield(it, field)` counts, per
+vertex, k_v = 1 + the peers whose band covers IT, and solves 206's
+identity per-pixel: the k-film src-over composite `1 − (1−a')^k`
+solved back to the single-film fade base, NORMALIZED to the ring's own
+fade — `ratio = (1 − (1−base)^(1/k_v)) / base`. k_v = 1 answers ratio
+EXACTLY 1: the lone edge of a crossing ring, and every lone ring,
+paints the ring's own fade (slice 205's law per-pixel); same-age pairs
+still composite to base EXACTLY at every shared pixel. The carrier is
+a per-vertex color attribute (itemSize 4, RGB pinned WHITE — the
+ring's own ink stays the material's — alpha carries the ratio,
+`vertexColors: true` rides the same lit-water material);
+`material.opacity` keeps slice 202's byte-untouched advance fade
+(the expression still appears exactly 2× — the advance line and
+`fadeBase`), so the effective vertex alpha = fade × ratio. `spawn()`
+AND the step's curving pass both write it (born thin, never a frame
+behind). `crossAlpha()`/`thinShare()` replace 206's ring-level
+`bandCross`/`alphaYield` — the min vertex ratio and the share of
+yielding vertices sign the field for the DEV `alphaProbe`. Zero sim
+bytes, zero puddles bytes; slice 204's shading and 205's swell numbers
+cannot move (the yield writes the color attribute only).
+
+**The proof.** grindcheck's slice-207 block pins the law on the MUTANT
+source: bandCovers' point test (the band line, the hypot, the self-
+exclusion), the ratio identity and its k_v = 1 edge, the carrier
+(itemSize-4 attribute, RGB pinned white, `vertexColors: true`), both
+write lines, `crossAlpha()`/`thinShare()`, the ring-level vocabulary's
+exit, plus an untouched-laws pin re-owning slices 202–205's literals
+(the wx/wz pair appears exactly 2× — curveRing and the yield read the
+SAME world position) and zero-byte pins on puddles.js and sim.js.
+Slices 203 and 205 re-own their shared literals: 203's material pin
+now carries `vertexColors: true` (stickglow retargeted to the same
+clause), 205's world-position pins moved 1× → 2× (crosswrong still
+replaces curveRing's occurrence — the count drops 2→1, still caught).
+Five runtime legs run the REAL module and re-derive the coverage with
+the check's OWN point test and live `RIPPLE_LIFE_S` (never the
+module's functions, never a hardcoded frame): a LONE ring answers
+ratio EXACTLY 1 at every vertex (the scale still rides `rippleRadius`)
+and the probes stay pure; a same-age pair walks until their bands
+cover a vertex of EACH (the poll never hardcodes the frame) — every
+covered vertex answers k = 2 by the point test, the law holds at every
+vertex, the src-over composite lands on the fade base, the far edge
+stays 1 (the MIXED annulus, `thinShare()` strictly between 0 and 1);
+a ring born with its center ON a wide band is BORN thin (the shared
+pixels answer the law at age 0) and one step re-yields the whole
+field (the thin alphas move and still answer the law); a ring 8 m away
+covers nothing — k = 1 under the crowd, ratio EXACTLY 1; nested+hole:
+a ring born INSIDE a big ring's hole is born clean (share 0) yet
+NESTED — one step on, its far arc rides the big ring's annulus and
+yields (k = 2) while its near arc stays in the hole and answers ratio
+EXACTLY 1. Mutants `selfcount` (counts itself — a lone ring dims),
+`diskblind` (the hole dies — `d ≥ 0` covers the disk), `crowdblind`
+(counts every peer — a far crowd thins its members), `ratiowrong`
+(`1/k` instead of the normalized identity — the composite misses
+base) and `bornonly` (the step never re-yields — the alphas go stale)
+all die. The page leg is `grindalpha`, amended for 207: the joint poll
+resolves on rings ≥ 2 ∧ cross > 0.005 ∧ thin < 0.999 ∧ share < 0.999
+— caught at +630 ms with thin 0.52 and share 0.087: the per-vertex
+yield is live on the page (some vertex's world position sits inside a
+peer's band) AND the thinning stays inside the band (8.7% of the live
+vertices yield; the far edge keeps painting the ring's own fade). The
+rest act: rings 0, thin 1, share 0 — no phantom film AND no phantom
+yield on a still pond. grindswell (7/7) and grindfilm (5/5) re-run
+as-is, numbers unmoved.
+
+**Honest gaps left.** The yield is per-VERTEX, not per-pixel: the
+annulus lattice is 33 angles × 4 radial rows (132 vertices), so the
+band's thinning is resolved at the vertex granularity and pixels
+between vertices interpolate it — a crossing region too small to hold
+a lattice vertex is invisible to the yield (a sharper lattice or a
+shader-side law is a later slice's work, and #5829's sharper-texture
+backlog owns the grain side). Unequal-age pairs still composite
+BETWEEN the two fades: each vertex solves the identity against its OWN
+ring's base, so the exact single-film density lands only where the pair
+shares age (the identity is per-vertex, but the base is per-ring). The
+carrier assumes RGB stays white — `vertexColors` multiplies the
+material's ink by the vertex color, so painting RGB would move the
+ring's own hue; the pins hold it at 1. The 0.82 is still a matched
+literal — now in `bandCovers` as well as the geometry; if the ring
+geometry's inner ratio ever changes, the point test must follow. The
+swell kernel is still WIDER than the ink band (the raised cosine spans
+r ± 0.25 m, the band is [0.82r, r]), so a vertex can read a peer's
+crest in a frame where the bands are still disjoint — the joint moment
+is where the two coincide, and grindalpha polls for exactly that frame.
+And the pixel sheen A/B is still unwritten (slice 202's gap (b),
+restated by 203–207): at 1280×720 the ring is a few pixels wide — the
+proof is the law, the runtime geometry and the page's probe, not a
+luminance A/B. The fog law is untouched: the ring keeps `fog: false`,
+the basin surface keeps the park's fog.
