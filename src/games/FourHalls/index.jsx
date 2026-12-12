@@ -24,6 +24,9 @@ import { attractFrame, DIM } from './attract.js'
 
 const VW = 224, VH = 200, PW = 96, HT = 40
 const CW = VW + PW, CH = VH + HT
+// #6695 gap 4: projected height (px) under which a sprite draws from its
+// pre-averaged far LOD instead of nearest-neighbour column slices.
+const FAR_FLOOR = 14
 const FOV = 0.58
 const SIM_MS = 1000 / 60
 let proven = null
@@ -522,6 +525,28 @@ const FourHallsGame = () => {
             }
         }
 
+        // #6695 gap 4: the far LOD shelf. Below FAR_FLOOR the per-column
+        // nearest-neighbour slices in drawSprite decimate the frame — whole
+        // source rows and columns get dropped — and the silhouette collapses
+        // into a featureless lump. Each frame gets one cached half-res,
+        // area-averaged canvas (smoothing ON at build time): same silhouette,
+        // same colour masses, but the pixels are averaged instead of thrown
+        // away, so a far sprite still reads as itself. Built locally, lazily,
+        // per frame canvas; the shared Gauntlet SPRITE_DATA is untouched.
+        const farCache = new Map()
+        const farFrame = (img) => {
+            let c = farCache.get(img)
+            if (c) return c
+            c = document.createElement('canvas')
+            c.width = Math.max(2, Math.round(img.width / 2))
+            c.height = Math.max(2, Math.round(img.height / 2))
+            const g = c.getContext('2d')
+            g.imageSmoothingEnabled = true
+            g.drawImage(img, 0, 0, c.width, c.height)
+            farCache.set(img, c)
+            return c
+        }
+
         const drawSprite = (name, wx, wy, scale, yOff, glowCol) => {
             const frames = SP[name]
             if (!frames || !frames.length) return
@@ -536,18 +561,23 @@ const FourHallsGame = () => {
             if (ty <= 0.15) return
             const sx = (VW / 2) * (1 + tx / ty)
             const hh = (VH / ty) * scale
-            const ww = hh * (img.width / img.height)
+            // #6695 gap 4: detail floor — far sprites draw the averaged LOD.
+            const far = hh < FAR_FLOOR
+            const src = far ? farFrame(img) : img
+            const ww = hh * (src.width / src.height)
             const sy0 = VH / 2 + (VH / 2) * (yOff / ty)
             const x0 = sx - ww / 2, y0 = sy0 - hh
             if (x0 > VW || x0 + ww < 0) return
-            const fog = Math.max(0.2, 1 - ty / 11)
+            const fog = Math.max(0.34, 1 - ty / 11)
             if (glowCol) { ctx.shadowColor = glowCol; ctx.shadowBlur = 8 }
+            ctx.imageSmoothingEnabled = far
             for (let x = Math.max(0, Math.floor(x0)); x < Math.min(VW, Math.ceil(x0 + ww)); x++) {
                 if (ty >= zbuf[x] + 0.25) continue
-                const srcX = Math.floor(((x - x0) / ww) * img.width)
+                const srcX = Math.floor(((x - x0) / ww) * src.width)
                 ctx.globalAlpha = fog
-                ctx.drawImage(img, srcX, 0, 1, img.height, x, y0, 1, hh)
+                ctx.drawImage(src, srcX, 0, 1, src.height, x, y0, 1, hh)
             }
+            ctx.imageSmoothingEnabled = false
             ctx.globalAlpha = 1
             ctx.shadowBlur = 0
         }
