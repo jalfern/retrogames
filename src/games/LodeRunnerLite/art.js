@@ -380,13 +380,26 @@ function solidTile() {
     return c
 }
 
+// #6746 — texture, not flat fills (ART.md bar 3): the rope is laid fibre and
+// the ladder is wood, not wire. Both stay inside the ORIGINAL's one neutral
+// light-grey family — lodeplay's bright-filtered window average pins r > 100
+// with the channels within 30 of each other — so the twist/grain reads as
+// shade, never as a new hue.
 function ropeTile() {
     const c = document.createElement('canvas')
     c.width = CW; c.height = CH
     const x = c.getContext('2d')
-    rect(x, 0, 8, CW, 3, '#c9c9d4')
-    rect(x, 0, 11, CW, 1, '#707088')
-    for (let px = 1; px < CW; px += 3) rect(x, px, 9, 1, 1, '#9090a8')
+    rect(x, 0, 8, CW, 1, '#e2e2ec')        // lit crown
+    rect(x, 0, 9, CW, 1, '#c9c9d4')        // body
+    rect(x, 0, 10, CW, 1, '#8f8fa6')       // belly shadow
+    rect(x, 0, 11, CW, 1, '#66667c')       // under-shadow, the rope's own edge
+    for (let px = 1; px < CW - 2; px += 3) {
+        // twist chevrons: dark notch on the crown, light strand between, dark
+        // valley on the belly — the laid-rope read at phone scale
+        rect(x, px, 8, 1, 1, '#70708a')
+        rect(x, px + 1, 9, 1, 1, '#a8a8be')
+        rect(x, px + 2, 10, 1, 1, '#66667c')
+    }
     return c
 }
 
@@ -394,9 +407,16 @@ function ladderTile() {
     const c = document.createElement('canvas')
     c.width = CW; c.height = CH
     const x = c.getContext('2d')
-    rect(x, 5, 0, 2, CH, '#c9cdd9')
-    rect(x, 13, 0, 2, CH, '#c9cdd9')
-    for (const y of [4, 11, 18]) rect(x, 5, y, 10, 2, '#c9cdd9')
+    // rails: lit outer edge, mid inner edge — round wood, not flat stock
+    rect(x, 5, 0, 1, CH, '#dfe3ee')
+    rect(x, 6, 0, 1, CH, '#a8aec2')
+    rect(x, 13, 0, 1, CH, '#a8aec2')
+    rect(x, 14, 0, 1, CH, '#dfe3ee')
+    for (const y of [4, 11, 18]) {
+        rect(x, 5, y, 10, 1, '#dfe3ee')    // rung lit top
+        rect(x, 5, y + 1, 10, 1, '#9aa2b8') // rung shadowed underside
+        rect(x, 8, y + 1, 3, 1, '#7c849c')  // grain nick across the underside
+    }
     rect(x, 5, 0, 10, 1, '#8890a4')
     return c
 }
