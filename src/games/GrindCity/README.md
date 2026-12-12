@@ -13041,3 +13041,79 @@ A/B is still unwritten (slice 202's gap (b), restated by 203): at
 rides the sky's brightness at that instant — the proof is the law and
 the runtime geometry, not a luminance A/B. The fog law is untouched: the
 ring keeps `fog: false`, the basin surface keeps the park's fog.
+
+## Slice 205 — THE FILM READS THE FIELD (#3941)
+
+Slice 204 left its own gap honest: "where TWO rings overlap, each film
+shades its OWN crest — the superposed swell the basin reads is not
+composited into the film's face, so a crossing reads as two faces, not
+one. Composing the field across rings is a later slice's work." This is
+that slice. Two rings crossing over a puddle were two raised films each
+riding its own wave, over water that was already ONE composited surface.
+
+**The change (`art.js`, one additive term).** The film now reads the LAW's
+own field: on top of slice 204's own-crest profile, every vertex adds
+`rippleSwellY(field, wx, wz)` at its OWN world position (`wx = x + localX ·
+r`, `wz = z + localZ · r` — the vertex under the ring's scale), the same
+function the basins read in the same tick. A vertex's world Y is therefore
+`baseY + rippleSwellY(field, wx, wz)`: the film floats at constant lift
+over the COMPOSITED water, and where two rings cross the surface reads as
+ONE, not two faces. The own-crest term cancels inside the sum (the
+own-ring distance under the scale IS `unitR · r`), so what remains is
+exactly the OTHER rings' crests — and `cross()` signs the tallest of those
+lifts. The guard `field.length > 1` makes a lone ring byte-identical to
+slice 204's law (degenerate subsumption — the slice's own runtime probe
+still passes untouched). `step()` is two-pass: advance every ring (slice
+202's literals intact), then curve every live ring against the FINAL field
+this tick — the same field `rippleSwell` hands the basins in the same
+line, so film and surface never disagree and the film is never a frame
+behind (the curving pass reads `r = the scale`: slice 202's own law, the
+scale IS the crest radius). `spawn()` takes the field too — a ring born
+over a living crossing is born composed, its face already carrying the
+lift (no first-frame pop; the world tick's step lifts the origin onto the
+crest line in the same frame, spawn running first). The field rides on the
+item (`it.field`, the same-tick reused-array precedent `rings()` set);
+`curveRing`'s signature is untouched. Slice 202/203/204 laws untouched:
+the profile line, the origin ride, the fade, the scale, the material,
+`rippleSwell`, zero puddles bytes, zero sim bytes — the film reads the
+field inside its own footprint and nothing else, so the grindswell leg's
+probe numbers do not move.
+
+**The proof.** grindcheck's slice-205 block pins the film-reads-field law
+on the MUTANT source: the guard, the world position under the scale, the
+additive write, the ONE-source live field (`liveField` — `rings()` and the
+two-pass step both read it), the spawn-time field, `cross()` and the
+`filmProbe` DEV hook — plus an untouched-laws pin re-owning slice
+202/203/204's literals and zero-byte pins on puddles.js and sim.js. A
+headless runtime proof runs the REAL module: a LONE ring is slice 204's
+law exactly (every vertex at `baseY + crest` at its own radius, `cross()`
+zero); two crossing rings (A aged 0.35, B aged 0.15 — the bands cross)
+compose into ONE surface, every vertex of every live ring sitting at
+`baseY + rippleSwellY` of the final field this tick (1e-6, float32 dust),
+the tallest crossing lift positive (> 5 mm — the geometry lands ~3.9 cm)
+and `cross()` equal to the INDEPENDENT sum of the other rings' crests,
+the normals tilting with the composited slope; a ring born over a living
+crossing has its FACE already composed; and one step re-curves every live
+ring against the final field (the catch-up — the world height completes
+in the frame the ring is born). Mutants `ownonly` (drop the field term —
+the film reads only its own wave), `crosswrong` (read the field at unit
+scale — the wrong world position) and `spawnflat` (birth over a flat
+field — first-frame pop) all die. The page legs re-run as-is: grindswell
+with the probe numbers byte-identical, and the new `filmProbe` signs a
+positive cross over two overlapping splashes with zero page errors.
+
+**Honest gaps left.** The composition is of the SHAPE, not the pixels:
+where two films cross, the geometry composites into one surface but the
+two transparent meshes still blend per-mesh (the crossing's pixel alpha
+doubles — a per-ring alpha law at the crossing is a later slice's work,
+and #5829's sharper-texture backlog owns the grain side). The composition
+is crest-only by inheritance: slice 202's law never digs a trough, so a
+crossing lifts and never dips (the basin floor stays untouched — that is
+the law, not a gap to close). The cross term inherits the profile's
+resolution: 4 radial rows, so the composited lift is as coarse as the
+face it rides (a finer band is a segment-count knob, not a law). And the
+pixel sheen A/B is still unwritten (slice 202's gap (b), restated by 203
+and 204): at 1280×720 the ring is a few pixels wide — the proof is the
+law and the runtime geometry, not a luminance A/B. The fog law is
+untouched: the ring keeps `fog: false`, the basin surface keeps the
+park's fog.
