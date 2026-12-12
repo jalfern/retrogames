@@ -1623,6 +1623,74 @@ cap behaves identically to rung 30's — flagged, never silently
 truncated. Trick-jolt constants (1.15 / 1.35) are carried by the band
 law, not the series. Arming (#6570) untouched.
 
+## Rung 32 — the cap receipt: the memory guard, proven at a scaled threshold (#6168)
+
+Rungs 30/31 capped the emitted series at `SLAM_SERIES_CAP = 512` pairs
+and flagged the cap — a memory guard for "a long session's sends".
+Measured before this rung existed (probe, seed 11, storm bay, the
+contract's own `step`): the guard can never fire in play. A 3-lap race
+tops out ≈104 sends and ends ≈184 s of world time in; attract
+accumulates but plateaus ≈67–69 once the demo hulls finish their 3-lap
+demo (`lap:3, done:true` — launch is gated by `!finished`); and the
+census is per-race (`startRaceWith` and the harness reset both clear
+it, so a season cannot accumulate either). The ">512-send session" the
+rung-30/31 gap prose imagined cannot occur — what the guard exists for
+is the pathological grow-uncapped session, and that path had never been
+exercised: no leg could reach it, so neither reset-after-cap nor the
+truncated series' own validity had ever been proven.
+
+### The change (index.jsx census only — no presentation, no sim)
+
+- The two guards read a mutable `seriesCap` (default
+  `SLAM_SERIES_CAP`); a DEV-only `__tidalTest.cap(n)` hook scales it
+  (clamped ≥1, non-finite → default). The hook is a session-level
+  override — resets clear the SERIES, never the cap. The mechanism is
+  threshold-independent: the cap path is the cap path at any n.
+- Spray, jolt curve, sound and `sim.js` untouched: the rung adds the
+  cap path's proof, not a read. No new pixels ship.
+
+### The proof (tidaldrive, seven new legs at cap(48))
+
+A 100 s census (≈83 sends) at `cap(48)`:
+
+- `census cap fires at the threshold` — both series stop at exactly 48
+  with their capped flags set, while `slamCount`/`joltCount` continue
+  to 83: the count is the truth, the series is the receipt.
+- `the truncated series stays monotone in band` (×2, slam + jolt) —
+  zero inversions over the whole truncated series, the rung-30/31
+  structural bounds: the cap truncates the receipt, it never bows it.
+- `the cap survives the race ending` — on the `over` screen the capped
+  state is still the record of the session that produced it.
+- `race start clears the cap state` / `harness reset clears the cap
+  state` — both reset paths proven AFTER the cap (a refill-to-cap leg
+  between them): a reset that forgets the capped flag would poison the
+  next session's coverage read (`capped ? length===512 : length===count`
+  would take the wrong branch).
+- Seed 11: 83 sends past the 48 cap; `inversions=0` on both truncated
+  series; the refill leg re-caps at 48 before the harness reset.
+
+### Proven it can fail (two hand-breaks, one line each)
+
+- The flag dropped (`slamSeriesCapped = true` removed): silent
+  truncation — three legs RED (the cap leg reads `capped=false` with
+  48/83, the survival and refill legs with it), while the series itself
+  stayed perfectly monotone: the disease is the missing FLAG, not the
+  data. Restored → GREEN.
+- The length guard removed (`< seriesCap` → `< 1e9`): the series grew
+  past the cap — 85 pairs at the read, 107 on the `over` screen (the
+  memory disease the guard exists for), while rung 30's coverage leg
+  stayed GREEN (96/96 — a bigger series still "covers every send").
+  Only the cap leg sees it. Restored → GREEN; the 83-send census
+  reproduces.
+
+Honest gaps: the proof is at a scaled threshold — the 512 constant
+itself is proven only by the measurement above (no natural session
+reaches it; the guard's job is to stop a pathological one, and that
+path is now proven at 48 where the mechanism is identical). The cap is
+still never silently truncated: the flag is the receipt's contract.
+Trick-jolt constants remain carried by the band law, not the series.
+Arming (#6570) closed at Σ69 — untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

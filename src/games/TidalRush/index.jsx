@@ -240,6 +240,14 @@ const TidalRushGame = () => {
         // is monotone across the WHOLE series, not just at its extremes (the
         // rung-29 gap). Capped: a long session's sends must not grow it.
         const SLAM_SERIES_CAP = 512
+        // #6168 rung 32: the cap is the receipt's memory guard, and the guard
+        // can never fire in play — measured ceilings: a 3-lap race tops out
+        // ≈104 sends and ends ≈184 s in; attract plateaus ≈67–69 once the
+        // demo hulls finish (launch is gated by !finished). So the guards read
+        // a mutable cap and the DEV-only __tidalTest.cap(n) hook scales it:
+        // the mechanism is threshold-independent, and the hook is the only way
+        // to exercise the cap path — reset-after-cap included — in a test.
+        let seriesCap = SLAM_SERIES_CAP
         const hopViz = { chipLit: 0, chipSuppressed: 0, hopLandings: 0, sendLandings: 0, taxTells: 0,
             // rung 29: the slam read's own census — every plain-send sheet it
             // emitted, and the absorb at the lightest/heaviest read it saw.
@@ -868,7 +876,7 @@ const TidalRushGame = () => {
                         // own input (the clamped absorb) and output (the sheet).
                         // The drive leg proves monotonicity over the WHOLE
                         // series; extremes alone would pass a bowed mapping.
-                        if (hopViz.slamSeries.length < SLAM_SERIES_CAP) {
+                        if (hopViz.slamSeries.length < seriesCap) {
                             hopViz.slamSeries.push([Math.min(1, Math.max(0, c.absorb)), sheet])
                         } else {
                             hopViz.slamSeriesCapped = true
@@ -905,7 +913,7 @@ const TidalRushGame = () => {
                         // purpose: their jolt is a constant, not the mapping.
                         if (send) {
                             hopViz.joltCount += 1
-                            if (hopViz.joltSeries.length < SLAM_SERIES_CAP) {
+                            if (hopViz.joltSeries.length < seriesCap) {
                                 hopViz.joltSeries.push([Math.min(1, Math.max(0, c.absorb)), jolt])
                             } else {
                                 hopViz.joltSeriesCapped = true
@@ -1788,6 +1796,13 @@ const TidalRushGame = () => {
                 press: (code) => { keys.add(code); if (screenRef.current !== 'play') startRace() },
                 release: (code) => keys.delete(code),
                 setPad: (o) => Object.assign(padRef, o),
+                // #6168 rung 32: scale the series cap (DEV-only). No natural
+                // session reaches 512 (measured: race ≈104 sends and ends;
+                // attract plateaus ≈67–69), so the cap-path legs prove the
+                // mechanism at a scaled threshold. Non-finite/nested-zero →
+                // the default; the hook is a session-level override — resets
+                // clear the SERIES, never the cap.
+                cap: (n) => { const m = Math.floor(Number(n)); seriesCap = Number.isFinite(m) && m > 0 ? m : SLAM_SERIES_CAP },
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
                 probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length, hopViz: { ...hopViz } }),
