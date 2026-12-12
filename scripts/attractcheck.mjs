@@ -161,13 +161,6 @@ const REACT_TITLES = [
         import: '../src/games/Lemmings/attract.js',
         slot: '<AttractMessage className="text-amber-100/90 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
-        // #6678: veil lightened 55 → 30 so the RETRO scene shows — the copy
-        // block is top-anchored with hard text shadows / bold weights, so the
-        // veil is a vignette, not a readability scrim (same rationale as
-        // #5589/Excitebike). Pin the new value; the floor still applies to
-        // every unpinned title.
-        dimFrom: 'bg-black/30',
-        dimMin: 30,
         wrap: `    'TAP A SKILL BUTTON TO PICK IT',\n`,
         leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-6 PICK SKILL',\n`,
     },
