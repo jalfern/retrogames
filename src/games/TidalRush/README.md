@@ -657,6 +657,88 @@ DRIFT_W, beyond DRIFT_R, airborne, trick-armed) and the zero-rng proof. Six
 mutants own every term of the gate (driftoff / driftinv / driftside /
 driftrange / driftw / driftb) — all six caught.
 
+## Rung 18 — gust compensation: the slide is real, and unreachable in the canon (#6168)
+
+probe18 (the anatomy probe, shipped with this record) decomposed the rung-17
+residue: the 29 rival misses are ONE disease — lateral displacement at
+judgment — with three faces: A-wide-correct 16 (entry −10..−15 wrong-side,
+overshoot to +0.7..+12.5, never close the 9 m circle), B-hairline-wrong 9
+(entry +7..+12 correct-wide, pushed across to −0.1..−4.1), C-wide-wrong 4
+(crossing never finishes). Storm carries 23/29. The root cause measured out:
+the squall's POSITIONAL slide (RAIN_PUSH · rain · windGust, ≤ 1.55 m/s,
+integrated straight onto x/z) walks hulls off the line, and `widen` reads
+HEADING velocity only — every law is blind to it. #3191's "counter-steering
+pays" was never learned by the AI. Rung 18 set out to teach it. Six shapes
+were measured through the probe17 protocol (baseline **69 / 24/24 / 79.5 /
+11.2**); all six lost:
+
+| shape | Σ | P1 | finT | gap | KAI | rivals |
+|---|---|---|---|---|---|---|
+| steer bias K=0.25, ungated | 103 | 24/24 | 79.5 | 12.6 | 45 | 58 |
+| steer bias K=0.25, dGate<55 window | 103 | — | — | — | — | — (bit-identical) |
+| steer bias K=0.12 (cancellation pt) | 95 | 24/24 | 79.6 | 12.4 | 45 | 50 |
+| current triangle X=1 T=3, grounded | 79 | 24/24 | 79.7 | 11.5 | 44 | 35 |
+| current triangle X=1 T=1.5, grounded | 77 | 24/24 | 79.7 | 12.5 | 45 | 32 |
+| current triangle, air-inclusive | 77 | **23/24** | 79.9 | 12.0 | 48 | 29 |
+
+The shapes, and what each one measured out:
+
+- **The steer bias** (two-sided `steer −= K·slideLat`, the slide's lateral
+  component read pure) fights the P-controller's equilibrium: a persistent
+  bias β settles the hull at a heading offset 0.55·β from the aim bearing,
+  over-crabbing the slide by speed·0.55·K — at K=0.25 and 15 m/s the hull
+  drifts at the slide rate the WRONG way. Exact cancellation wants
+  K = 1/(0.55·speed) ≈ 0.12; measured Σ95 anyway — the equilibrium algebra
+  misses the transients, and probe18 on the K=0.12 variant shows A-class
+  DOUBLING (16→33): the bias does not fix wide-correct skips, it breeds
+  more of them.
+- **The DRIFT_R window is not a window.** The course is a 74×46 ellipse with
+  10 gates — gate spacing ≈ 38 m — so `dGate < 55` covers nearly the whole
+  leg. The windowed and ungated bias runs are bit-identical; there is no
+  "near the gate" to fence to at that radius.
+- **The current triangle** (aim shifted up-current by slideLat·tApp — the
+  navigation law: transient, self-limiting, the plain bearing control does
+  the rest) is the best shape of the family (Σ77–79) and still loses. With
+  T=3 the horizon clamps for most of the leg (38 m at 13 m/s ≈ 3 s), making
+  the shift quasi-persistent — the same disease as the bias; T=1.5 restores
+  the transient and buys nothing (Σ77).
+- **The disease rows are airborne-heavy.** probe18's B rows carry airFrac
+  0.3–0.66: a third to two-thirds of the approach is airborne, where the air
+  canon fences every steer law but the slide keeps walking (authority ×0.35,
+  position integration unfenced). The grounded fence cannot reach the
+  disease's own majority — and the air-inclusive fence breaks the head
+  contract: P1 23/24, KAI +8 through in-flight bump coupling. Disqualified
+  on its face.
+- **The N-body re-roll dominates every grounded cut.** All of them pay KAI
+  +4..+5 (the head is untouched by law; rivals steering differently move the
+  bump contacts under it) and make the RIVALS worse (29 → 32–35): the
+  compensation does not fix the slide disease, it re-rolls the pack's
+  balance. Gate 3 resists every variant (+5..+8) — consistent with rung 17's
+  "no measured lever": any smoothing pass trades KAI's anchoring slides for
+  the safe missed hits.
+
+The verdict for the record: **the slide disease is real — B-class hulls are
+walked across the line with widen ≤ 0, exactly as probe18 read — and it is
+unreachable inside the canon.** The grounded fence excludes the airborne
+majority of the disease; the air-inclusive fence costs the head's win pins;
+and the pack is coupled enough that no universal rival-path correction pays.
+The gust-compensation family is SPENT — do not re-litigate it without a new
+mechanism (an airborne-capable law the canon does not have, or a physics
+change to the slide itself, which is #3191's gameplay and not the AI's to
+reclaim).
+
+Honest residue — the next rung's targets, measured not assumed:
+
+- **Σ69 stands as the baseline.** byGate {2:5, 3:28, 4:7, 5:6, 6:4, 7:12,
+  8:5, 9:2}; byName {KAI:40, MAKO:15, TUNDRA:14}.
+- The lateral-displacement family is spent. What is left of the rival
+  residue: A-class 16 (turn-limited overshoot — the same class as the 6
+  sunny rival misses, which the slide law never claimed) and C-class 4
+  (crossings that never finish). Gate 3's 28 are 22 KAI's — head, untouchable.
+- The protocol is the deliverable, as in rung 16: probe16 anatomy against 69,
+  probe17 variant protocol, the head's finT must hold and P1 must stay 24/24.
+  The slide is not the next target; the next rung needs a fresh measured one.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
