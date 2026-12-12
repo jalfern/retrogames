@@ -45,11 +45,12 @@ import {
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty,
+    cellTease, TEASE_REACH,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
     buildWinchRig, buildRig, cloudTexture, wallTexture, stormCurtainGeometry,
-    tierBeacon,
+    tierBeacon, tierFlare,
 } from './art.js'
 
 const SIM_MS = 1000 / 60
@@ -166,7 +167,7 @@ export default function SkyhookSalvageGame() {
                 })
                 built.group.position.set(r.x, seaHeight(gs.sea, r.x, r.z, gs.t, gs.storm), r.z)
                 scene.add(built.group)
-                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, flameHalo: built.flameHalo, board: built.board, water: built.water }
+                return { r, group: built.group, flame: built.flame, beacon: built.beacon, beaconHalo: built.beaconHalo, beaconSpill: built.beaconSpill, flameHalo: built.flameHalo, board: built.board, water: built.water }
             })
         }
         rebuildRigs()
@@ -183,6 +184,13 @@ export default function SkyhookSalvageGame() {
         scene.add(rain)
         const rainRng = mulberry32(0x7A1A) // juice rng — presentation only
         let rainCells = []          // the sim's cells, refreshed each draw — rain thickens inside them
+        // QA polish (#6424): the approach wears weather. cellTease (sim.js, the
+        // moonDim pattern — presentation law, the hash never sees it) reads how
+        // hard the nearest rim leaks wind at the SHIP; refreshed each draw, it
+        // gives every streak a faint lean toward the storm that is coming, and
+        // feeds the drizzle fringe below. Zero inside a system and far from any
+        // rim — windAt owns the air in between.
+        let teaseNow = { tease: 0, x: 0, z: 0 }
         const dropReset = (i, sx, sy, sz) => {
             let x = sx + (rainRng() - 0.5) * 220
             let z = sz + (rainRng() - 0.5) * 220
@@ -197,6 +205,18 @@ export default function SkyhookSalvageGame() {
                     const rad = Math.sqrt(rainRng()) * c.r
                     x = c.x + Math.sin(a) * rad
                     z = c.z + Math.cos(a) * rad
+                } else {
+                    // drizzle fringe (#6424): outside the rim but inside the
+                    // tease reach, the edge leaks a band of drops hugging the
+                    // side that faces the ship — the law's warning carries
+                    // weather a hundred metres before the wall arrives.
+                    const e = Math.hypot(c.x - sx, c.z - sz) - c.r
+                    if (e >= 0 && e < TEASE_REACH && rainRng() < 0.3 * (1 - e / TEASE_REACH)) {
+                        const a = Math.atan2(sx - c.x, sz - c.z) + (rainRng() - 0.5) * 0.5
+                        const rad = c.r + 6 + rainRng() * 24
+                        x = c.x + Math.sin(a) * rad
+                        z = c.z + Math.cos(a) * rad
+                    }
                 }
             }
             // slice 6: the shear obeys the law — windAt at the streak's OWN
@@ -206,6 +226,11 @@ export default function SkyhookSalvageGame() {
             const w = windAt(gs, x, z)
             vx += w.x * 0.8
             vz += w.z * 0.8
+            // and the approach's tease (cellTease at the ship): a faint lean
+            // with the coming system's own wind, scaled by how close the rim
+            // is — zero far from any cell, strongest at the rim's edge
+            vx += teaseNow.x * teaseNow.tease * 0.45
+            vz += teaseNow.z * teaseNow.tease * 0.45
             rainVel[i * 3] = vx
             rainVel[i * 3 + 1] = -(46 + rainRng() * 30)
             rainVel[i * 3 + 2] = vz
@@ -880,6 +905,10 @@ export default function SkyhookSalvageGame() {
             }
 
             rainCells = gs.cells // the rain shears inside the sim's systems
+            // #6424: the approach's weather tease rides the same refresh — the
+            // rim's leak at the ship's position, read by dropReset's lean and
+            // fringe (presentation law; the hash never sees it)
+            teaseNow = cellTease(gs.cells, gs.ship.x, gs.ship.z)
 
             // wrecks bob on the same sea; rings float and pulse — except the
             // one on the hook, which rides the cable (grab point is submerged:
@@ -950,7 +979,12 @@ export default function SkyhookSalvageGame() {
                     1 + Math.random() * 0.35,
                 )
                 v.flame.material.opacity = 0.65 + Math.random() * 0.35
-                v.beacon.visible = ((t + v.r.x * 0.07) % 2.0) < 0.14
+                // QA polish (#6424): the crown blinks on the rig's OWN tier
+                // cadence (art.js tierFlare — the flare law), so an upgrade
+                // reads as rhythm at distance even when the hue cannot; T1
+                // keeps the shipped 2.0 s / 0.14 s beat, law.
+                const fl = tierFlare(v.r.tier)
+                v.beacon.visible = ((t + v.r.x * 0.07) % fl.period) < fl.on
                 // night legibility (#6432): the halos keep the rig reading at
                 // range — the beacon's tier-coloured halo waits faint between
                 // blinks and swells when the core fires; the flame's glow
@@ -958,6 +992,11 @@ export default function SkyhookSalvageGame() {
                 // strobes, so both hearths read as one family.
                 v.beaconHalo.material.opacity = v.beacon.visible ? 0.5 : 0.16
                 v.beaconHalo.scale.setScalar(v.beacon.visible ? 3.4 : 2.8)
+                // and the deck spill (#6424): the flash lands on the deck
+                // around the derrick foot — a tier-coloured pool that swells
+                // with the blink, the upgrade's colour read at range.
+                v.beaconSpill.material.opacity = v.beacon.visible ? 0.3 : 0.08
+                v.beaconSpill.scale.setScalar(v.beacon.visible ? 1.12 : 1)
                 v.flameHalo.material.opacity = 0.12 + v.flame.material.opacity * 0.2
                 // slice 8: the board mirrors the sim's task — repaint exactly
                 // when contractBoard's read moves — and swivels to the pilot
@@ -1342,8 +1381,17 @@ export default function SkyhookSalvageGame() {
                         x: r.x,
                         wantHex: '#' + tierBeacon(r.tier).toString(16).padStart(6, '0'),
                         gotHex: v ? '#' + v.beacon.material.color.getHex().toString(16).padStart(6, '0') : 'no rig vis',
+                        // #6424: the flare law's cadence and the deck spill the
+                        // draw loop wears — the browser proof reads both beside
+                        // the colour (law and steel must agree, as with hex)
+                        wantFlare: tierFlare(r.tier),
+                        spillOpacity: v ? v.beaconSpill.material.opacity : -1,
                     }
                 },
+                // #6424: the approach's weather tease — cellTease at the ship,
+                // the same read dropReset's lean and fringe use. Far from any
+                // rim it is { tease: 0 }; at a rim's edge it bites.
+                tease: () => cellTease(gs.cells, gs.ship.x, gs.ship.z),
                 // #6398: stage a hooked load `dist` m from rig i in the given
                 // carry mode, head 11 above the deck — the out-of-range
                 // callout's browser proof (the warp/tier precedent). The field

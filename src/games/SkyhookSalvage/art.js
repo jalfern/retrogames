@@ -476,6 +476,29 @@ export function tierBeacon(tier) {
     return TIER_BEACON[((tier || 1) - 1) % TIER_BEACON.length]
 }
 
+// The flare law (QA polish, #6424): colour alone stops reading past ~100 m —
+// the crowns are a few pixels and eight hues blur into "a light". Each tier
+// now also wears its own blink CADENCE: the ramp climbs from a slow patient
+// pulse (T1 keeps the shipped 2.0 s period / 0.14 s on — law, never moves) to
+// a fast sharp strobe (T8), so an upgrade reads as rhythm at distance even
+// when the hue cannot. Same cycling law as the colour: `(tier || 1)` guards
+// the empty rig, past the ramp the cadences cycle. Pure — the draw loop reads
+// it per frame; nothing here touches state.
+export const TIER_FLARE = [
+    { period: 2.00, on: 0.14 }, // T1 red — the shipped cadence, law
+    { period: 1.80, on: 0.13 }, // T2 amber
+    { period: 1.60, on: 0.13 }, // T3 mint-green
+    { period: 1.45, on: 0.12 }, // T4 sky
+    { period: 1.30, on: 0.12 }, // T5 violet — the ramp turns elite
+    { period: 1.15, on: 0.11 }, // T6 magenta
+    { period: 1.00, on: 0.11 }, // T7 lime
+    { period: 0.85, on: 0.10 }, // T8 white-hot — the forge's own incandescent
+]
+
+export function tierFlare(tier) {
+    return TIER_FLARE[((tier || 1) - 1) % TIER_FLARE.length]
+}
+
 // The jacket's four footprints — the legs' own x/z, reused by the waterline
 // treatment below and by anything that must sample the local sea level per leg.
 export const LEG_FOOTPRINTS = [[-7, -7], [7, -7], [-7, 7], [7, 7]]
@@ -609,14 +632,17 @@ export function buildRig(rig, rustTex) {
     }
 
     // crown beacon — blinking on the derrick top. It wears the rig's TIER
-    // colour from the crown law (slice 9: the full ramp, no clamp) —
-    // rebuildRigs on delivery makes the upgrade visible on the steel.
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8),
+    // colour from the crown law (slice 9: the full ramp, no clamp) AND the
+    // tier's own flare cadence (QA polish, #6424 — the draw loop reads
+    // tierFlare) — rebuildRigs on delivery makes the upgrade visible on the
+    // steel: new colour, new rhythm. The core is grown from the slice-9 0.35
+    // so the flash reads past ~100 m, not just up close.
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10),
         new THREE.MeshBasicMaterial({ color: tierBeacon(rig.tier) }))
     beacon.position.set(-5, D + dH + 0.5, -5)
     group.add(beacon)
     // the beacon's halo (#6432) waits between blinks: the core still blinks
-    // on its 7% duty, but the halo keeps the tier colour alive in the dark so
+    // on its duty, but the halo keeps the tier colour alive in the dark so
     // the rig's position reads at range between flashes. A SIBLING, not a
     // child — the core's visible-toggle must not take the halo down with it.
     // Draw swells it when the core fires.
@@ -627,6 +653,20 @@ export function buildRig(rig, rustTex) {
     beaconHalo.scale.setScalar(2.8)
     beaconHalo.position.copy(beacon.position)
     group.add(beaconHalo)
+    // deck spill (QA polish, #6424): the issue's third leg — "colour spill on
+    // the deck". A flat additive disc of the tier colour under the derrick
+    // foot: when the crown fires, the flash lands on the deck around it, so
+    // the tier's light reads at distance as a pool, not just a pixel. Same
+    // additive language as the halos; draw swells it with the blink.
+    const beaconSpill = new THREE.Mesh(
+        new THREE.CircleGeometry(4.5, 28),
+        new THREE.MeshBasicMaterial({
+            color: tierBeacon(rig.tier), transparent: true, opacity: 0.08,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+        }))
+    beaconSpill.rotation.x = -Math.PI / 2
+    beaconSpill.position.set(-5, D + 0.07, -5)
+    group.add(beaconSpill)
 
     // slice 8: the contract board — the rig's task, painted on steel at the
     // south rail. buildBoard owns the paint; the draw loop yaws it to the
@@ -635,7 +675,7 @@ export function buildRig(rig, rustTex) {
     board.group.position.set(0, D, 6.5)
     group.add(board.group)
 
-    return { group, flame, beacon, beaconHalo, flameHalo, board, water }
+    return { group, flame, beacon, beaconHalo, beaconSpill, flameHalo, board, water }
 }
 
 // — the contract board (slice 8) —
