@@ -188,6 +188,12 @@ const MetroidGame = () => {
         let jumpEdge = false, jumpCut = false, fireEdge = false, bombEdge = false
         const evLog = []
         const hist = []
+        // Impact juice (#6622 art pass): renderer-local state ONLY — sim.js
+        // stays pure and byte-deterministic (metroidcheck replays it). shake
+        // translates the world plane, flash washes the air below the
+        // probe-pinned sky band, deathFx drives the three-phase disintegration
+        // that replaces the one-frame death vanish. Everything decays per frame.
+        let shake = 0, flash = 0, deathFx = null
 
         const cam = () => ({
             x: Math.max(0, Math.min(RIGHT_WALL, Math.round(gs.p.x + gs.p.w / 2 - VIEW_W / 2))),
@@ -202,14 +208,33 @@ const MetroidGame = () => {
             for (const e of evts) {
                 if (e.type === 'fire') audioController.playSweep(1200, 500, 0.09, 'square', 0.05)
                 else if (e.type === 'bomb') audioController.playTone(180, 0.08, 'triangle', 0.05)
-                else if (e.type === 'boom') { audioController.playNoise(0.3, 0.12); audioController.playSweep(160, 40, 0.35, 'sawtooth', 0.09) }
-                else if (e.type === 'crack') audioController.playNoise(0.12, 0.07)
-                else if (e.type === 'bulk') { audioController.playNoise(0.25, 0.11); audioController.playSweep(300, 60, 0.3, 'square', 0.07) }
+                else if (e.type === 'boom') { audioController.playNoise(0.3, 0.12); audioController.playSweep(160, 40, 0.35, 'sawtooth', 0.09); shake = Math.max(shake, 4) }
+                else if (e.type === 'crack') { audioController.playNoise(0.12, 0.07); shake = Math.max(shake, 2) }
+                else if (e.type === 'bulk') { audioController.playNoise(0.25, 0.11); audioController.playSweep(300, 60, 0.3, 'square', 0.07); shake = Math.max(shake, 3) }
                 else if (e.type === 'item') { audioController.playSweep(660, 1760, 0.25, 'square', 0.08); say(e.label + ' ACQUIRED') }
                 else if (e.type === 'save') { audioController.playTone(880, 0.12, 'sine', 0.06); audioController.playTone(1320, 0.18, 'sine', 0.05); say('BEACON SYNCED') }
-                else if (e.type === 'hit') { audioController.playNoise(0.15, 0.09); audioController.playSweep(240, 70, 0.25, 'sawtooth', 0.07) }
-                else if (e.type === 'die') audioController.playDeath()
-                else if (e.type === 'respawn') { audioController.playSweep(220, 880, 0.4, 'triangle', 0.07); say('RECOVERED AT LAST BEACON') }
+                else if (e.type === 'hit') { audioController.playNoise(0.15, 0.09); audioController.playSweep(240, 70, 0.25, 'sawtooth', 0.07); shake = Math.max(shake, 3); flash = Math.max(flash, 0.5) }
+                else if (e.type === 'die') {
+                    audioController.playDeath()
+                    shake = 6; flash = 0.9
+                    // death disintegration state (#6622): the sim freezes the
+                    // body for PLAYER.respawn ticks, so shards fly from here.
+                    // Deterministic shard table — no Math.random, so the burst
+                    // is identical every death and stays pixel-honest.
+                    deathFx = {
+                        x: gs.p.x, y: gs.p.y, t: gs.tick,
+                        shards: Array.from({ length: 16 }, (_, i) => {
+                            const a = (i / 16) * Math.PI * 2 + speck(i, 3) * 0.6
+                            const sp = 1.5 + speck(i, 7) * 2.3
+                            return {
+                                vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5,
+                                s: speck(i, 11) > 0.55 ? 3 : 2,
+                                c: ['#f7a24b', '#dfe6ee', '#e67e22', '#ffd257'][i % 4],
+                            }
+                        }),
+                    }
+                }
+                else if (e.type === 'respawn') { audioController.playSweep(220, 880, 0.4, 'triangle', 0.07); say('RECOVERED AT LAST BEACON'); deathFx = null }
                 else if (e.type === 'kill') audioController.playNoise(0.1, 0.06)
                 else if (e.type === 'relic') { audioController.playSweep(440, 1760, 0.7, 'square', 0.09); say('THE RELIC IS YOURS') }
             }
@@ -229,7 +254,7 @@ const MetroidGame = () => {
             if (sc === 'attract') {
                 const script = provenScript()
                 if (demoAt >= script.length) {
-                    if (demoAt >= script.length + 150) { gs = makeGame(); demoAt = 0; evLog.length = 0 }
+                    if (demoAt >= script.length + 150) { gs = makeGame(); demoAt = 0; evLog.length = 0; shake = 0; flash = 0; deathFx = null }
                     demoAt++
                     if (!gs.end) step(gs, {})
                     return
@@ -329,6 +354,14 @@ const MetroidGame = () => {
                 ctx.lineTo(px + 90, VIEW_H)
                 ctx.fill()
             }
+            // Impact shake (#6622): translate the WORLD plane only — sky, haze,
+            // stars and ridges stay pinned, because metroidplay predicts their
+            // pixels against the camera (the parallax law). Integer offsets keep
+            // the pixel grid honest; the shake decays in paint()'s tail.
+            const shx = shake > 0 ? Math.round((speck(gs.tick * 3 + 1, 17) * 2 - 1) * shake) : 0
+            const shy = shake > 0 ? Math.round((speck(gs.tick * 3 + 5, 29) * 2 - 1) * shake * 0.6) : 0
+            ctx.save()
+            if (shx || shy) ctx.translate(shx, shy)
             // tiles
             const x0 = Math.floor(c.x / TS), x1 = Math.ceil((c.x + VIEW_W) / TS)
             const y0 = Math.floor(c.y / TS), y1 = Math.ceil((c.y + VIEW_H) / TS)
@@ -579,7 +612,51 @@ const MetroidGame = () => {
                 const p = gs.p
                 const px = Math.round(p.x - c.x), py = Math.round(p.y - c.y)
                 const blink = gs.invuln > 0 && gs.tick % 6 < 3
-                if (!blink && !(gs.dead > 0)) {
+                if (deathFx) {
+                    // Death disintegration (#6622 art pass): the sim freezes the
+                    // body and hides it for PLAYER.respawn ticks — the one-frame
+                    // vanish was the critique's #1 gap. Three phases on the tick
+                    // clock (no timers, no state in gs): crumple -> armor-shard
+                    // burst -> ember fade. Pure drawing; the sim never sees it.
+                    const el = gs.tick - deathFx.t
+                    const dx = Math.round(deathFx.x - c.x), dy = Math.round(deathFx.y - c.y)
+                    if (el < 15) {
+                        // phase 1 — crumple: torso crushes toward the floor,
+                        // helmet pitches forward, figure strobes white-hot then dark
+                        const k = el / 14
+                        const f = p.face
+                        ctx.globalAlpha = el % 4 < 2 ? 1 : 0.55
+                        const hot = el < 5
+                        const ty = dy + 7 + Math.round(k * 6)
+                        const th = Math.max(3, 8 - Math.round(k * 5))
+                        ctx.fillStyle = '#0b1220'; ctx.fillRect(dx, ty - 1, 10, th + 2)
+                        ctx.fillStyle = hot ? '#ffffff' : '#e67e22'; ctx.fillRect(dx + 1, ty, 8, th)
+                        ctx.fillStyle = hot ? '#ffd9a0' : '#c0392b'; ctx.fillRect(dx + 1, ty + th - 2, 8, 2)
+                        const hx = dx + 1 + Math.round(k * 2) * (f > 0 ? 1 : -1)
+                        const hy = dy + Math.round(k * 11)
+                        const hh = Math.max(3, 7 - Math.round(k * 4))
+                        ctx.fillStyle = '#0b1220'; ctx.fillRect(hx - 1, hy - 1, 10, hh + 2)
+                        ctx.fillStyle = hot ? '#ffffff' : '#dfe6ee'; ctx.fillRect(hx, hy, 8, hh)
+                        ctx.fillStyle = hot ? '#ffe9c9' : '#173a52'; ctx.fillRect(hx + (f > 0 ? 3 : 1), hy + 1, 6, Math.max(2, hh - 2))
+                        ctx.globalAlpha = 1
+                    } else {
+                        // phase 2/3 — shards: ballistic burst, then embers fading
+                        // out. Same trajectory both phases; color and alpha differ.
+                        const e2 = el - 15
+                        for (let i = 0; i < deathFx.shards.length; i++) {
+                            const s = deathFx.shards[i]
+                            const sx = Math.round(deathFx.x + s.vx * e2 * 1.15 - c.x)
+                            const sy = Math.round(deathFx.y + s.vy * e2 + 0.11 * e2 * e2 - c.y)
+                            let col = s.c, a
+                            if (el < 36) a = 1 - ((el - 15) / 21) * 0.45
+                            else { col = i % 2 ? '#a34e0e' : '#c0392b'; a = Math.max(0, 0.55 - ((el - 36) / 19) * 0.55) }
+                            ctx.globalAlpha = a
+                            ctx.fillStyle = col
+                            ctx.fillRect(sx, sy, s.s, s.s)
+                        }
+                        ctx.globalAlpha = 1
+                    }
+                } else if (!blink && !(gs.dead > 0)) {
                     const f = p.face
                     const OUT = '#0b1220'                           // 1px silhouette rim
                     const ol = (x, y, w, h) => { ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, w + 2, h + 2) }
@@ -633,6 +710,17 @@ const MetroidGame = () => {
                     ctx.fillRect(f > 0 ? cx + 4 : cx, py + 8, 1, 2)
                 }
             }
+            ctx.restore()
+            // Damage flash (#6622): a warm wash over the air ONLY — rows 0-89
+            // keep the dark ramp verbatim (the metroidplay probe band stays
+            // <25 lum), so the flash starts below it at row 90.
+            if (flash > 0) {
+                ctx.fillStyle = `rgba(255,236,210,${Math.min(0.45, flash * 0.5).toFixed(3)})`
+                ctx.fillRect(0, 90, VIEW_W, VIEW_H - 90)
+            }
+            // per-frame decay — renderer-local, never touches gs
+            shake = shake > 0.08 ? shake * 0.86 : 0
+            flash = Math.max(0, flash - 0.05)
         }
 
         const hud = hudRef.current
@@ -670,6 +758,7 @@ const MetroidGame = () => {
         const startPlay = () => {
             gs = makeGame()
             evLog.length = 0
+            shake = 0; flash = 0; deathFx = null
             watchingRef.current = false; setWatching(false) // #1637 a new road starts under your own feet
             droveRef.current = false; canSeatRef.current = true; setCanSeat(true) // fresh road, script matches from tick 0
             setMode('play')
