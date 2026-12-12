@@ -852,7 +852,19 @@ export default function ContraGame () {
                     drawVine(ctx, v, vineTheta(gs, v.i), rv)
                 }
             }
-            for (const br of gs.barrels) if (!br.gone) drawBarrel(ctx, br)
+            for (const br of gs.barrels) if (!br.gone) {
+                // #6444 item 5: the fuse telegraph — a seat within a few steps
+                // of a live jungle barrel lights its loaded-shimmer (the step-in
+                // rule read before it bites). Horizontal reach only; the rule's
+                // own 10px box is the sim's, untouched.
+                let hint = 0
+                if (gs.phase === 'jungle') {
+                    const d1 = Math.abs(gs.p.x - br.x)
+                    const d2 = gs.p2 && !gs.p2.out && gs.p2.dead === 0 ? Math.abs(gs.p2.x - br.x) : 1e9
+                    if (Math.min(d1, d2) < 34) hint = 1
+                }
+                drawBarrel(ctx, br, hint, gs.tick)
+            }
             for (const t of gs.turrets) if (!t.dead) drawTurret(ctx, t)
             for (const sn of gs.snipers) if (!sn.dead && sn.awake) drawSniper(ctx, sn, gs.tick, gs.loop)
         for (const s of gs.soldiers) if (!s.dead && s.awake) {
