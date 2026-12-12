@@ -30,7 +30,11 @@ export const STAGES = [
         id: 'foundry', name: 'THE FOUNDRY',
         bed: 'viperFoundry',
         ground: '#33261e', groundLine: '#241a14', fog: 0x160b06, fogD: 0.045,
-        key: 0xffb070, keyI: 1.35, rim: 0xd8582a,
+        // #6489 art pass: the warm key stays the foundry's identity, but at
+        // keyI 1.35 with a warm rim it washed the whole pit sepia — fighters
+        // and props shared one hue with the walls. Calmer key + cool steel rim
+        // let the molten pool and lamps read as warm keys inside cool dark.
+        key: 0xffb070, keyI: 1.0, rim: 0x4a86a8,
         props: 'girders',
         trash: ['#4c3426', '#5c3c28', '#3a2a1e'],
         neonSigns: [
