@@ -182,6 +182,22 @@ const buildMidDust = (accent) => {
       color: warm[(i + 1) % 3],              // next hue, stays in-register
     })
   }
+  // #6578 — a third, denser cluster in the dead band's lower half: the mid void
+  // still reads sparse below the status line. Appended last so the two seeded
+  // sets above keep their byte-stable draw order (#5937/#6364 pattern); this is
+  // more of the same dust, not a new art system.
+  for (let i = 0; i < 14; i++) {
+    specks.push({
+      left: 3 + rand() * 94,                 // % — across the card
+      top: 40 + rand() * 36,                 // % — the dead band (#6143 cap kept)
+      size: 3.0 + rand() * 2.8,              // px — near-field, varied
+      o: 0.26 + rand() * 0.26,               // peak opacity — brighter
+      drift: 5 + rand() * 8,                 // px of upward drift per cycle
+      dur: 11 + rand() * 11,                 // s — slow
+      delay: -rand() * 20,                   // s, staggered start
+      color: warm[i % 3],                    // in-register
+    })
+  }
   return specks
 }
 
