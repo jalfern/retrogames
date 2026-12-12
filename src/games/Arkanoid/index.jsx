@@ -108,6 +108,20 @@ const ArkanoidGame = () => {
             f.fillStyle = 'rgba(0,0,0,0.16)'
             for (let y = 0; y < H; y += 3) f.fillRect(0, y, W, 1)
         }
+        // baked ball glow — a radial white falloff sprite, drawn under the core disc so
+        // the Vaus reads as an energy orb, not a flat pebble (ART.md bars 1+5)
+        const GLOW_R = 12
+        const glowLayer = document.createElement('canvas')
+        glowLayer.width = glowLayer.height = GLOW_R * 2
+        {
+            const g = glowLayer.getContext('2d')
+            const rg = g.createRadialGradient(GLOW_R, GLOW_R, 0, GLOW_R, GLOW_R, GLOW_R)
+            rg.addColorStop(0, 'rgba(233,247,255,0.42)')
+            rg.addColorStop(0.4, 'rgba(150,215,255,0.16)')
+            rg.addColorStop(1, 'rgba(150,215,255,0)')
+            g.fillStyle = rg
+            g.fillRect(0, 0, GLOW_R * 2, GLOW_R * 2)
+        }
 
         // Live twinkle: a few stars pulse on a slow sine keyed to sim tick, so they
         // pause with the game. Deterministic seed, draw-only — the sim is untouched.
@@ -135,6 +149,7 @@ const ArkanoidGame = () => {
         const evLog = []
         const parts = []
         const trail = []
+        const rings = []
 
         const say = (m) => { toastMsg = m; toast = 110 }
         const burst = (cx, cy, n, col) => {
@@ -161,6 +176,13 @@ const ArkanoidGame = () => {
                 else if (e.type === 'bossThud') audioController.playTone(160, 0.06, 'square', 0.05)
                 else if (e.type === 'bossDead') { say('DOH IS NO MORE!'); audioController.playSweep(200, 1400, 0.8, 'square', 0.1); shake = 10 }
                 else if (e.type === 'go') audioController.playTone(520, 0.12, 'square', 0.05)
+                else if (e.type === 'paddle' || e.type === 'ceiling') {
+                    // impact ring + low blip at the contact point — the sim events carry
+                    // no coords, and the ball is within a tick of the bounce, close enough
+                    audioController.playTone(e.type === 'paddle' ? 220 : 330, 0.04, 'square', 0.04)
+                    const b = gs.balls[0]
+                    if (b) rings.push({ x: b.x, y: b.y, t: 0 })
+                }
             }
         }
 
@@ -498,11 +520,19 @@ const ArkanoidGame = () => {
             if (trail.length > 6) trail.shift()
             trail.forEach((fr, i) => {
                 const a = (i + 1) / trail.length
-                for (const [bx, by] of fr) { ctx.fillStyle = `rgba(233,247,255,${0.12 * a})`; ctx.beginPath(); ctx.arc(bx, by, CFG.ballR * a, 0, Math.PI * 2); ctx.fill() }
+                for (const [bx, by] of fr) { ctx.fillStyle = `rgba(233,247,255,${(0.3 * a).toFixed(2)})`; ctx.beginPath(); ctx.arc(bx, by, CFG.ballR * (0.35 + 0.65 * a), 0, Math.PI * 2); ctx.fill() }
             })
+            for (const r of rings) {
+                r.t++
+                const a = 1 - r.t / 9
+                if (a <= 0) continue
+                ctx.strokeStyle = `rgba(233,247,255,${(0.55 * a).toFixed(2)})`
+                ctx.lineWidth = 1
+                ctx.beginPath(); ctx.arc(r.x, r.y, 2 + r.t, 0, Math.PI * 2); ctx.stroke()
+            }
+            while (rings.length && rings[0].t >= 9) rings.shift()
             for (const b of gs.balls) {
-                ctx.fillStyle = 'rgba(0,0,0,0.35)'
-                ctx.fillRect(b.x - 2, b.y + CFG.ballR + 1, 4, 1)
+                ctx.drawImage(glowLayer, b.x - GLOW_R, b.y - GLOW_R)
                 ctx.fillStyle = '#e9f7ff'
                 ctx.beginPath(); ctx.arc(b.x, b.y, CFG.ballR, 0, Math.PI * 2); ctx.fill()
                 ctx.fillStyle = '#fff'
