@@ -108,6 +108,7 @@
 //      node scripts/skyhookcheck.mjs --mutate=deckfreeze   (the legal deck stops riding the water → red)
 //      node scripts/skyhookcheck.mjs --mutate=lastcalloff  (the final-delivery call never fires → red)
 //      node scripts/skyhookcheck.mjs --mutate=vaporlift    (the vapor lift dies, the tell hides again → red)
+//      node scripts/skyhookcheck.mjs --mutate=pacing       (covered-wreck preference dies → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -214,6 +215,9 @@ if (MUT) {
         // disease: the wisps die under the hull and the tell is invisible
         // again (the §16 floor pins go red).
         vaporlift: { file: 'src/games/SkyhookSalvage/index.jsx', from: 'vaporVel[i * 3 + 1] = 4.5 + vaporRng() * 2.5', to: 'vaporVel[i * 3 + 1] = 2 + vaporRng() * 3', note: 'the vapor lift dies — the wisps hide under the hull again' },
+        // #6432: the pacing preference dies — the autopilot ferries the scatter
+        // again and the first delivery drifts past the attract pin.
+        pacing: { from: 'if (covered && d < bd) { bd = d; best = w }', to: 'if (d < bd) { bd = d; best = w }', note: 'the covered-wreck preference dies — nearest-first ferrying returns' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -663,6 +667,8 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
 {
     let wins = 0
     let deliveryRuns = 0
+    let fastFirst = 0
+    let threePlus = 0
     const seeds = [1, 42, 1234, 0xbeef, 777777]
     for (const seed of seeds) {
         const g = makeGame(seed)
@@ -670,18 +676,29 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         // stow every wreck — or 6 min (generous; the cycle is ~150 s of flying)
         let t = 0
         let dl = 0
+        let first = -1
         while (g.area === 1 && !g.done && t < 360 * 60) {
             tickSim(g, autopilotPad(g)); t++
-            for (const e of g.events) if (e.type === 'deliver') dl++
+            for (const e of g.events) if (e.type === 'deliver') { dl++; if (first < 0) first = t / 60 }
         }
         if (g.area > 1 && !g.done) wins++
         if (dl > 0) deliveryRuns++
+        if (first >= 0 && first <= 90) fastFirst++
+        if (dl >= 3) threePlus++
     }
     ok('win: the autopilot flies the whole salvage cycle and clears the first area, 5/5 seeds',
         wins === seeds.length, `${wins}/${seeds.length}`)
     // the graduation is real: the autopilot steers to rigs and SETS loads down
     ok('rig: the graduated autopilot sets loads down on the rigs, 5/5 seeds',
         deliveryRuns === seeds.length, `${deliveryRuns}/${seeds.length} seeds deliver`)
+    // #6432: the attract show — the delivery verb must appear early and often.
+    // Measured (5 seeds, covered-wreck preference): first set-down 39–57 s,
+    // ≥3 deliveries per clear. The 90 s pin leaves room for a re-seed; the
+    // pacing mutant ferries the scatter and drifts past it (seed 1: 133 s).
+    ok('win: the first delivery lands inside 90 s, 5/5 seeds',
+        fastFirst === seeds.length, `${fastFirst}/${seeds.length}`)
+    ok('win: every area-1 clear pays at least 3 deliveries, 5/5 seeds',
+        threePlus === seeds.length, `${threePlus}/${seeds.length}`)
     // and it does so without dying to the sea
     const ap = makeGame(4242)
     runFor(ap, 120, autopilotPad)
