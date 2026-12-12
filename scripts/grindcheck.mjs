@@ -146,7 +146,8 @@ if (MUTI > -1 && !MUT) {
         'rippledead', 'ripplescope', 'rippleflat', 'rippletravel', 'ringfall', 'swellflat',
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
-        'ownonly', 'crosswrong', 'spawnflat']
+        'ownonly', 'crosswrong', 'spawnflat',
+        'doublealpha', 'kcountwrong', 'nestedblind', 'powwrong']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -22700,6 +22701,226 @@ const WORDS62 = {
     }
     ok('#3941 slice 205 the runtime proof — two crossing rings compose into ONE surface: every vertex of every live ring sits at baseY + rippleSwellY of the final field this tick (the same function the basins read), the tallest crossing lift is positive (> 5 mm) and cross() equals the independent sum of the other rings\' crests, the normals tilt with the composited slope, a ring born over a living crossing has its FACE already composed (localY carries the crossing\'s lift — no first-frame pop), and one step re-curves every live ring against the final field so the world height completes in the frame the ring is born (the catch-up — spawn runs before step in the world tick)',
         crossOK205 && bornOK205 && catchOK205)
+}
+
+// ── #3941 slice 206 — THE CROSSING KEEPS ONE ALPHA: where k films share a
+// pixel, they composite to ONE film's density ──
+// Slice 205 composed the FIELD (the film reads one surface where rings
+// cross). Slice 206 composes the INK: two crossing rings each paint at the
+// fade, so the shared pixels composite (src-over) to 1 − (1−fade)² — nearly
+// double a single film's density. The yield solves the identity backwards:
+// a' = 1 − (1−base)^(1/k) makes the k-film composite land on base EXACTLY.
+// k comes from bandCross — the exact triangle law (lo ≤ d ≤ hi, lo = the
+// shells' own gap): it covers the circle-crossing case AND the nested case
+// (a small ring inside a big ring's disk whose far edge rides the big
+// ring's annulus — the circles never cross, the bands still share pixels),
+// and refuses the hole case (a fresh ring inside an old ring's hole).
+// k = 1 answers the fade EXACTLY — a lone ring and every non-crossing
+// crowd member stay slice 205's law byte-identical (degenerate
+// subsumption). fadeBase is ONE source for the yield's readers; slice
+// 202's advance-pass fade line stays byte-untouched (its pin counts the
+// expression 2× — the advance line and fadeBase). Geometry untouched: the
+// yield writes opacity only, so rippleSwell/curveRing numbers cannot move.
+// Mutants: doublealpha answers the fade for every ring (the crossing never
+// thins — two films still double-draw), kcountwrong counts every peer
+// regardless of the bands (a far crowd thins its members), nestedblind
+// replaces the shells' gap with |ra − rb| (the hole law dies — nested
+// pairs stop crossing), powwrong divides the fade instead of solving the
+// src-over identity (the composite misses base) — each must turn a pin red.
+// The pins evaluate the MUTANT source; the runtime probe runs the REAL
+// module and re-derives k with its OWN triangle code (mutants are string
+// plants in this script, never disk edits).
+{
+    const artRaw206 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const idxRaw206 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
+    const pudRaw206 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const simRaw206 = readFileSync(new URL('../src/games/GrindCity/sim.js', import.meta.url), 'utf8')
+    const fadeExpr206 = '0.45 * (1 - it.age / RIPPLE_LIFE_S)'
+    const fadeLine206 = 'it.mesh.material.opacity = 0.45 * (1 - it.age / RIPPLE_LIFE_S)'
+    const yld206 = 'return k === 1 ? base : 1 - Math.pow(1 - base, 1 / k)'
+    const kline206 = 'for (const j of field) if (j !== it && bandCross(it, j)) k++'
+    const loline206 = 'const lo = Math.max(0, 0.82 * ra - rb, 0.82 * rb - ra)'
+    const spawnW206 = 'it.mesh.material.opacity = alphaYield(it, it.field)   // slice 206'
+    const stepW206 = 'it.mesh.material.opacity = alphaYield(it, field)   // slice 206'
+    const artMut206 = MUT === 'doublealpha'
+        ? artRaw206.replace(yld206, 'return base')
+        : MUT === 'kcountwrong'
+            ? artRaw206.replace(kline206, 'for (const j of field) if (j !== it) k++')
+            : MUT === 'nestedblind'
+                ? artRaw206.replace(loline206, 'const lo = Math.abs(ra - rb)')
+                : MUT === 'powwrong'
+                    ? artRaw206.replace(yld206, 'return k === 1 ? base : base / k')
+                    : artRaw206
+    const n206 = (s, sub) => s.split(sub).length - 1
+
+    // the yield exists on the MUTANT source: fadeBase is ONE source for the
+    // yield's readers (slice 202's advance line stays byte-identical — the
+    // fade expression appears exactly 2×), bandCross is the exact triangle
+    // law, the yield solves the src-over identity, spawn AND the two-pass
+    // step both write it, crossAlpha() signs the thinnest yield, and the
+    // DEV alphaProbe hands it to a browser. The 0.82 is the geometry's own
+    // inner ratio — a matched literal pinned on both sides.
+    ok('#3941 slice 206 the crossing keeps one alpha — fadeBase is ONE source for the yield\'s readers (slice 202\'s advance fade line stays byte-identical: the expression appears exactly 2× — the advance line and fadeBase), bandCross is the exact triangle law (lo = the shells\' own gap max(0, 0.82ra − rb, 0.82rb − ra), hi = ra + rb — covers crossing AND nested, refuses the hole), the yield solves the src-over identity 1 − (1−a\')^k = base (k = 1 answers base EXACTLY — slice 205 byte-identical), spawn AND the two-pass step\'s curving pass both write it (born thin, never a frame behind), crossAlpha() signs the thinnest yield ratio, and the DEV alphaProbe hands it to a browser',
+        n206(artMut206, 'function fadeBase(it) { return 0.45 * (1 - it.age / RIPPLE_LIFE_S) }') === 1
+        && n206(artMut206, fadeExpr206) === 2
+        && n206(artMut206, fadeLine206) === 1
+        && n206(artMut206, 'function bandCross(a, b) {') === 1
+        && n206(artMut206, loline206) === 1
+        && n206(artMut206, 'return d >= lo && d <= ra + rb') === 1
+        && n206(artMut206, 'function alphaYield(it, field) {') === 1
+        && n206(artMut206, kline206) === 1
+        && n206(artMut206, yld206) === 1
+        && n206(artMut206, spawnW206) === 1
+        && n206(artMut206, stepW206) === 1
+        && n206(artMut206, 'crossAlpha() {') === 1
+        && n206(artMut206, 'new THREE.RingGeometry(0.82, 1, 32, 3)') === 1
+        && n206(idxRaw206, 'alphaProbe: () => ({ rings: ripples.rings().length, thin: Math.round(ripples.crossAlpha() * 1000) / 1000 }),') === 1)
+
+    // the untouched laws — slices 202–205's literals are frozen by this
+    // slice too (the yield writes opacity only), and neither the law module
+    // nor the sim heard a byte (the yield lives inside art's own footprint).
+    ok('#3941 slice 206 the untouched laws — slice 202\'s advance fade and motion literals (the origin rides the crest, the scale IS rippleRadius), slice 204\'s profile line, slice 205\'s two-pass field and wx/wz world positions stand byte-identical, and this slice spent ZERO bytes on puddles.js (no bandCross / alphaYield / fadeBase / crossAlpha vocabulary reaches the law) and zero on sim.js (RUN_V stays 12 — presentation by construction)',
+        n206(artMut206, 'pos.setY(i, rippleCrest(it.unitR[i] * r, age) - outer)') === 1
+        && n206(artMut206, 'const outer = rippleCrest(r, age)') === 1
+        && n206(artMut206, 'it.mesh.position.y = it.baseY + rippleCrest(r, it.age)') === 1
+        && n206(artMut206, 'it.mesh.scale.set(r, 1, r)') === 1
+        && n206(artMut206, 'const r = rippleRadius(it.age)') === 1
+        && n206(artMut206, 'ringGeo.computeVertexNormals()') === 1
+        && n206(artMut206, 'if (field && field.length > 1) {') === 1
+        && n206(artMut206, 'const wx = it.x + pos.getX(i) * r') === 1
+        && n206(artMut206, 'const wz = it.z + pos.getZ(i) * r') === 1
+        && n206(artMut206, 'pos.setY(i, pos.getY(i) + rippleSwellY(field, wx, wz) - rippleCrest(it.unitR[i] * r, age))') === 1
+        && n206(artMut206, 'it.field = field') === 1
+        && n206(artMut206, 'const field = liveField()') === 1
+        && n206(artMut206, 'const r = it.mesh.scale.x') === 1
+        && n206(idxRaw206, 'filmProbe: () => ({ rings: ripples.rings().length, cross: Math.round(ripples.cross() * 1000) / 1000 }),') === 1
+        && !/unitR|curveRing|liveField|filmProbe|bandCross|alphaYield|fadeBase|crossAlpha/.test(pudRaw206)
+        && !/ripple|RIPPLE/.test(simRaw206))
+
+    // the runtime proof — the check re-derives the law with its OWN triangle
+    // code and the live RIPPLE_LIFE_S from the law module; it never calls
+    // the module's bandCross/alphaYield and never hardcodes a lifetime.
+    const AA206 = await import('../src/games/GrindCity/art.js')
+    const PL206 = await import('../src/games/GrindCity/puddles.js')
+    const tri206 = (a, b) => {
+        const d = Math.hypot(a.x - b.x, a.z - b.z)
+        const ra = a.mesh.scale.x
+        const rb = b.mesh.scale.x
+        const lo = Math.max(0, 0.82 * ra - rb, 0.82 * rb - ra)
+        return d >= lo && d <= ra + rb
+    }
+    const kOf206 = (it, field) => 1 + field.filter(j => j !== it && tri206(it, j)).length
+    const baseOf206 = it => 0.45 * (1 - it.age / PL206.RIPPLE_LIFE_S)
+    const yieldOf206 = (base, k) => (k === 1 ? base : 1 - Math.pow(1 - base, 1 / k))
+
+    // A, first half — the lone ring: the yield answers the fade EXACTLY
+    // (degenerate subsumption) and crossAlpha() stays 1.
+    const ripL206 = AA206.buildRipples({ add() {} })
+    ripL206.spawn(0, 0, 0)
+    ripL206.step(0.35)
+    const loneA206 = ripL206.rings()[0]
+    const loneOK206 = ripL206.rings().length === 1
+        && loneA206.mesh.material.opacity === baseOf206(loneA206)
+        && Math.abs(loneA206.mesh.scale.x - PL206.rippleRadius(loneA206.age)) < 1e-12
+        && ripL206.crossAlpha() === 1
+    ok('#3941 slice 206 the lone ring IS slice 205\'s law — k = 1 answers the fade EXACTLY (the scale still rides rippleRadius — the yield writes opacity only) and crossAlpha() stays 1',
+        loneOK206)
+
+    // A, second half — the pair: two same-age rings 0.5 m apart. At birth
+    // their bands are disjoint (hi = 0.4 < d); the step clock walks them
+    // until the bands cross (the poll never hardcodes the frame). At the
+    // crossing each yields for its share (k = 2 by the check's OWN triangle
+    // code), and the src-over composite of the pair lands on the fade base
+    // — the crossing keeps ONE film's density. Then the birth over the
+    // living crossing: a third ring born thin (k = 3 at age 0, no
+    // first-frame pop), and one step re-yields the whole field.
+    const ripA206 = AA206.buildRipples({ add() {} })
+    ripA206.spawn(0, 0, 0)
+    ripA206.spawn(0.5, 0, 0)
+    let pairOK206 = false
+    let frames206 = 0
+    while (frames206 < 40 && !pairOK206) {
+        ripA206.step(0.016)
+        frames206++
+        const fa206 = ripA206.rings()
+        if (fa206.length !== 2 || !tri206(fa206[0], fa206[1])) continue
+        const aA206 = fa206[0].mesh.material.opacity
+        const aB206 = fa206[1].mesh.material.opacity
+        const baseA206 = baseOf206(fa206[0])
+        pairOK206 = kOf206(fa206[0], fa206) === 2 && kOf206(fa206[1], fa206) === 2
+            && Math.abs(aA206 - yieldOf206(baseA206, 2)) < 1e-12
+            && Math.abs(aB206 - yieldOf206(baseOf206(fa206[1]), 2)) < 1e-12
+            && Math.abs(1 - (1 - aA206) * (1 - aB206) - baseA206) < 1e-9
+            && Math.abs(fa206[0].mesh.scale.x - PL206.rippleRadius(fa206[0].age)) < 1e-12
+            && ripA206.crossAlpha() < 0.999
+    }
+    ripA206.spawn(0.25, 0, 0)
+    const fc206 = ripA206.rings()
+    const cNew206 = fc206.find(it => it.age === 0)
+    const bornOK206 = fc206.length === 3 && cNew206
+        && kOf206(cNew206, fc206) === 3
+        && Math.abs(cNew206.mesh.material.opacity - yieldOf206(baseOf206(cNew206), 3)) < 1e-12
+        && cNew206.mesh.material.opacity < baseOf206(cNew206) - 1e-6
+    ripA206.step(0.016)
+    const f3206 = ripA206.rings()
+    let catchOK206 = f3206.length === 3
+    for (const it of f3206) {
+        catchOK206 = catchOK206 && kOf206(it, f3206) === 3
+            && Math.abs(it.mesh.material.opacity - yieldOf206(baseOf206(it), 3)) < 1e-12
+    }
+    ok('#3941 slice 206 the runtime proof, the pair — two same-age rings walk until their bands cross (the poll never hardcodes the frame), each yields for its share (k = 2 by the check\'s own triangle code), the src-over composite of the pair lands on the fade base EXACTLY (the crossing keeps ONE film\'s density — doublealpha still doubles it), a ring born over the living crossing is born thin (k = 3 at age 0 — no first-frame pop), and one step re-yields the whole field against the final radii',
+        pairOK206 && bornOK206 && catchOK206)
+
+    // B — the far peer: a ring 8 m away never thins. The bands refuse it
+    // (hi = 0.72 << 8), so k = 1 under a crowd and the fade answers
+    // EXACTLY — kcountwrong (which counts every peer) dies here too.
+    const ripB206 = AA206.buildRipples({ add() {} })
+    ripB206.spawn(0, 0, 0)
+    ripB206.step(0.15)
+    ripB206.spawn(8, 0, 0)
+    ripB206.step(0.016)
+    const fb206 = ripB206.rings()
+    const farOK206 = fb206.length === 2
+        && !tri206(fb206[0], fb206[1])
+        && fb206.every(it => kOf206(it, fb206) === 1)
+        && fb206.every(it => it.mesh.material.opacity === baseOf206(it))
+        && ripB206.crossAlpha() === 1
+    ok('#3941 slice 206 the far peer — a ring 8 m away never band-crosses: k = 1 under a crowd, every member answers the fade EXACTLY and crossAlpha() stays 1 (kcountwrong thins the crowd)',
+        farOK206)
+
+    // C — nested AND hole. A at the origin aged to r ≈ 1.5 (band [1.23,
+    // 1.5]); B born at 1.15 — INSIDE A's disk (the circles never cross:
+    // |ra − rb| > d) yet its far edge rides A's annulus: the bands share
+    // pixels and BOTH yield (nestedblind refuses this regime). D born at
+    // 0.5 — inside A's HOLE (d < 0.82ra − rb) and disjoint from B: it
+    // shares no pixel and answers the fade EXACTLY (the hole law).
+    const ripC206 = AA206.buildRipples({ add() {} })
+    ripC206.spawn(0, 0, 0)
+    ripC206.step(0.6066)
+    ripC206.spawn(1.15, 0, 0)
+    const ripC206r = ripC206.rings()
+    const nestedBirthOK206 = ripC206r.length === 2
+        && kOf206(ripC206r[1], ripC206r) === 2
+        && Math.abs(ripC206r[1].mesh.material.opacity - yieldOf206(baseOf206(ripC206r[1]), 2)) < 1e-12
+    ripC206.step(0.001)
+    ripC206.spawn(0.5, 0, 0)
+    const ripC206f = ripC206.rings()
+    const dAB206 = Math.hypot(ripC206f[0].x - ripC206f[1].x, ripC206f[0].z - ripC206f[1].z)
+    const raAB206 = ripC206f[0].mesh.scale.x
+    const rbAB206 = ripC206f[1].mesh.scale.x
+    const regimeOK206 = dAB206 < Math.abs(raAB206 - rbAB206)   // B's circle sits inside A's disk — the circles never cross
+        && tri206(ripC206f[0], ripC206f[1])                     // the bands still share pixels
+        && dAB206 >= 0.82 * raAB206 - rbAB206                   // by the shells' own gap
+        && Math.hypot(ripC206f[2].x - ripC206f[0].x, ripC206f[2].z - ripC206f[0].z) < 0.82 * raAB206 - ripC206f[2].mesh.scale.x   // D is inside A's hole
+    const nestedOK206 = ripC206f.length === 3
+        && regimeOK206
+        && kOf206(ripC206f[0], ripC206f) === 2 && kOf206(ripC206f[1], ripC206f) === 2 && kOf206(ripC206f[2], ripC206f) === 1
+        && Math.abs(ripC206f[0].mesh.material.opacity - yieldOf206(baseOf206(ripC206f[0]), 2)) < 1e-12
+        && Math.abs(ripC206f[1].mesh.material.opacity - yieldOf206(baseOf206(ripC206f[1]), 2)) < 1e-12
+        && ripC206f[2].mesh.material.opacity === baseOf206(ripC206f[2])   // the hole answers the fade EXACTLY
+        && ripC206.crossAlpha() < 0.999
+    ok('#3941 slice 206 the runtime proof, nested and hole — a small ring born INSIDE a big ring\'s disk (the circles never cross) still band-crosses by the shells\' own gap and both yield (nestedblind refuses the regime); a ring born inside the big ring\'s HOLE shares no pixel and answers the fade EXACTLY — the hole law (the 0.82 is the geometry\'s own inner ratio, pinned on both sides)',
+        nestedBirthOK206 && nestedOK206)
 }
 
 // Verdict contract (#6203): these two tail lines are the only signal the

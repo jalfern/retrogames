@@ -13117,3 +13117,97 @@ and 204): at 1280×720 the ring is a few pixels wide — the proof is the
 law and the runtime geometry, not a luminance A/B. The fog law is
 untouched: the ring keeps `fog: false`, the basin surface keeps the
 park's fog.
+
+## Slice 206 — THE CROSSING KEEPS ONE ALPHA (#3941)
+
+Slice 205 left its own gap honest: "The composition is of the SHAPE, not
+the pixels: where two films cross, the geometry composites into one
+surface but the two transparent meshes still blend per-mesh (the
+crossing's pixel alpha doubles — a per-ring alpha law at the crossing is
+a later slice's work)." This is that slice. Two crossing rings each
+painted at the fade, so the shared pixels composited (src-over) to
+1 − (1−fade)² — nearly double a single film's density. The crossing read
+as two inks stacked, not one film's worth.
+
+**The change (`art.js`, one yield law, opacity only).** `fadeBase(it)` is
+ONE source for the yield's readers: slice 202's fade literal
+`0.45 · (1 − age/LIFE)` now appears exactly twice in the file — the
+advance-pass line (byte-untouched, its pin counts the expression 2×) and
+`fadeBase`. `bandCross(a, b)` is the exact triangle law: the rings'
+annulus bands ([0.82·r, r], r = the scale — slice 202's own law, the
+scale IS the crest radius; 0.82 is the geometry's own inner ratio, a
+matched literal pinned on both sides) share a pixel iff `lo ≤ d ≤ hi`
+with `lo = max(0, 0.82·ra − rb, 0.82·rb − ra)` (the shells' own gap) and
+`hi = ra + rb` — the law of cosines' own existence condition. It covers
+the circle-crossing case AND the nested case (a small ring inside a big
+ring's disk whose far edge rides the big ring's annulus — the circles
+never cross, the bands still share pixels), and refuses the hole case (a
+fresh ring inside an old ring's hole shares no pixel — `lo` refuses it).
+`alphaYield(it, field)` solves the identity backwards: k films sharing a
+pixel composite to `1 − (1−a')^k`; setting THAT equal to the single-film
+fade base gives `a' = 1 − (1−base)^(1/k)`, so the k-film crossing lands
+on base EXACTLY — the crossing keeps ONE film's density. k = 1 answers
+base EXACTLY: a lone ring and every non-crossing crowd member stay
+slice 205's law byte-identical (degenerate subsumption). The yield is
+written in `spawn()` (a ring born over a living crossing is born thin —
+no first-frame pop) and in `step()`'s second pass (final radii, final
+field — never a frame behind). `crossAlpha()` signs the thinnest yield
+ratio on the live field (min opacity/fade; 1 while nothing yields) and
+the DEV `alphaProbe` hands it to a browser. Zero sim bytes, zero
+puddles bytes, geometry untouched — the yield writes opacity only, so
+the grindswell/grindfilm probe numbers cannot move.
+
+**The proof.** grindcheck's slice-206 block pins the yield law on the
+MUTANT source: fadeBase's ONE-source status (the fade expression exactly
+2×, the advance line byte-identical), bandCross's triangle law (the lo
+and hi lines), the yield identity, the k-count line, both write lines,
+`crossAlpha()`, the geometry's 0.82 literal and the `alphaProbe` hook —
+plus an untouched-laws pin re-owning slice 202–205's literals and
+zero-byte pins on puddles.js and sim.js. A headless runtime proof runs
+the REAL module and re-derives k with its OWN triangle code and the live
+`RIPPLE_LIFE_S` (never the module's functions, never a hardcoded
+lifetime): a LONE ring answers the fade EXACTLY (the scale still rides
+`rippleRadius` — the yield writes opacity only) and `crossAlpha()` stays
+1; a same-age pair walks until their bands cross (the poll never
+hardcodes the frame), each yields for its share (k = 2), and the
+src-over composite of the pair lands on the fade base exactly; a ring
+born over the living crossing is born thin (k = 3 at age 0) and one step
+re-yields the whole field; a ring 8 m away never band-crosses — k = 1
+under a crowd, the fade exactly, `crossAlpha()` stays 1; nested: a small
+ring born INSIDE a big ring's disk (the circles never cross —
+`d < |ra − rb|`) still band-crosses by the shells' own gap and both
+yield; hole: a ring born inside the big ring's HOLE (`d < 0.82·ra − rd`)
+shares no pixel and answers the fade EXACTLY. Mutants `doublealpha`
+(answer the fade for every ring — the crossing never thins, two films
+still double-draw), `kcountwrong` (count every peer regardless of the
+bands — a far crowd thins its members), `nestedblind` (replace the
+shells' gap with `|ra − rb|` — the hole law dies and nested pairs stop
+crossing) and `powwrong` (divide the fade instead of solving the
+identity — the composite misses base) all die. The page leg is the new
+`grindalpha`: grindfilm's own slow basin drive, an in-page poll
+resolving on the JOINT condition (rings ≥ 2 ∧ cross > 0.005 ∧
+thin < 0.999) — caught at +477 ms with thin 0.528 (the k=2 yield ratio)
+and cross 0.049 m: the field composes (slice 205) exactly where the ink
+yields (slice 206), one field, one frame. The rest act: rings 0, thin 1
+— no phantom film AND no phantom yield on a still pond. grindswell (7/7)
+and grindfilm (5/5) re-run as-is, numbers unmoved.
+
+**Honest gaps left.** The yield is a PER-RING scalar: a crossing ring
+dims its whole annulus, not just the shared band — the pixels at its far
+edge paint thinner than the pixels it shares (a per-vertex alpha law is
+a later slice's work, and #5829's sharper-texture backlog owns the grain
+side). Unequal-age pairs composite BETWEEN the two fades: each ring
+yields for its own share, so the exact single-film density lands only
+where the pair shares k and age (the identity is per-ring, not
+per-pixel). The 0.82 is a matched literal — the geometry's own inner
+ratio, pinned on both sides by grindcheck; if the ring geometry's inner
+ratio ever changes, bandCross must follow. The swell kernel is WIDER
+than the ink band (the raised cosine spans r ± 0.25 m, the band is
+[0.82r, r]), so a vertex can read a peer's crest in a frame where the
+bands are still disjoint — the joint moment is where the two coincide,
+and grindalpha polls for exactly that frame rather than assuming it.
+And the pixel sheen A/B is still unwritten (slice 202's gap (b),
+restated by 203–205): at 1280×720 the ring is a few pixels wide — the
+proof is the law, the runtime geometry and the page's probe, not a
+luminance A/B. The fog law is untouched: the ring keeps `fog: false`,
+the basin surface keeps the park's fog.
