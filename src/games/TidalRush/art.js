@@ -27,6 +27,146 @@ export const SUN_DIR = new THREE.Vector3(-0.55, 0.42, 0.72).normalize()
 export const SKY_TOP_STORM = new THREE.Color(0x182238)
 export const SKY_HORIZON_STORM = new THREE.Color(0x5d6f86)
 
+// ---- rung 9: the hull reflection (#6168) ------------------------------------
+// A real planar reflection: a mirrored virtual camera renders layer-1 objects
+// (sky, headlands, buoys, scenery, hulls — never the sea, spray or gulls) into
+// a low-res target, and the sea fragment shader samples it. The math below is
+// three's Reflector.js adapted to the horizontal plane y=0; the PURE pieces
+// (mirror, basis, mat4 helpers, bias·P·V, Lengyel oblique clip) live as plain
+// arrays so tidalcheck can pin them without THREE.
+export const REFL_LAYER = 1
+export const REFL_RT = { w: 512, h: 288 }
+// Strength + uv shear, sunny values; index.jsx blends toward the storm pair
+// with stormBlend (storm water is choppier and a duller mirror).
+export const REFL_STR = { sunny: 1.0, storm: 0.62 }
+export const REFL_DISTORT = { sunny: 0.045, storm: 0.065 }
+
+// Mirror across y=0: (x, y, z) -> (x, -y, z).
+export function mirrorY(v) { return [v[0], -v[1], v[2]] }
+
+// The virtual camera rig for a horizontal mirror: mirror the eye, the look-at
+// point and the up vector. Mirroring is linear, so mirroring the target is
+// the same as mirroring eye + forward·L — one reflection of one point each.
+export function reflBasis(camPos, camTarget, camUp) {
+    return { pos: mirrorY(camPos), target: mirrorY(camTarget), up: mirrorY(camUp) }
+}
+
+// Column-major mat4 helpers (three's .elements order).
+export function mat4Mul(a, b) {
+    const out = new Array(16)
+    for (let c = 0; c < 4; c++) {
+        for (let r = 0; r < 4; r++) {
+            let s = 0
+            for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]
+            out[c * 4 + r] = s
+        }
+    }
+    return out
+}
+export function mat4Apply(m, v) {
+    const out = [0, 0, 0, 0]
+    for (let r = 0; r < 4; r++) out[r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]
+    return out
+}
+
+// bias·P·V — the textureMatrix that turns a world-space point on the plane
+// into the RT's [0,1] uv. The sea mesh sits at the origin, so (unlike
+// Reflector's scope.matrixWorld) no plane-model multiply belongs here.
+export function reflTextureMatrix(projElems, viewInvElems) {
+    const bias = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1]
+    return mat4Mul(mat4Mul(bias, projElems), viewInvElems)
+}
+
+// Lengyel oblique near-plane clip (terathon.com/lengyel/Lengyel-Oblique.pdf):
+// replace the projection matrix's third row so the near plane IS the mirror
+// plane, and nothing below the water ever leaks into the RT. `plane` is the
+// mirror plane in camera space [nx, ny, nz, d]. Returns a NEW 16-array.
+export function obliqueClip(projElems, plane, clipBias = 0) {
+    const e = projElems.slice()
+    const qx = (Math.sign(plane[0]) + e[8]) / e[0]
+    const qy = (Math.sign(plane[1]) + e[9]) / e[5]
+    const qz = -1.0
+    const qw = (1.0 + e[10]) / e[14]
+    const s = 2.0 / (plane[0] * qx + plane[1] * qy + plane[2] * qz + plane[3] * qw)
+    e[2] = plane[0] * s
+    e[6] = plane[1] * s
+    e[10] = plane[2] * s + 1.0 - clipBias
+    e[14] = plane[3] * s
+    return e
+}
+
+// The mirror rig: render target, virtual camera, per-frame update + render.
+// The virtual camera sees ONLY REFL_LAYER — enable it on everything that
+// should reflect (lights are layer-tested too); the sea, spray, wake, rain,
+// rings and gulls stay layer-0-only so the mirror never renders them.
+export function enableReflectionLayer(root) {
+    root.traverse((o) => o.layers.enable(REFL_LAYER))
+}
+
+export function makeReflection(renderer) {
+    const rt = new THREE.WebGLRenderTarget(REFL_RT.w, REFL_RT.h, { samples: 4 })
+    // sRGB so the built-in hull materials encode into the RT exactly as they
+    // encode on the canvas — the sea shader mixes reflection and water color
+    // in display space, so the two must arrive in the same space.
+    rt.texture.colorSpace = THREE.SRGBColorSpace
+    rt.texture.generateMipmaps = false
+    rt.texture.minFilter = THREE.LinearFilter
+    rt.texture.magFilter = THREE.LinearFilter
+    const cam = new THREE.PerspectiveCamera()
+    cam.layers.set(REFL_LAYER)
+    const textureMatrix = new THREE.Matrix4()
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const clip = new THREE.Vector4()
+    const _pos = new THREE.Vector3()
+    const _fwd = new THREE.Vector3()
+    const _up = new THREE.Vector3()
+    const _look = new THREE.Vector3()
+    const _nrm = new THREE.Vector3(0, 1, 0)
+
+    function update(scene, camera) {
+        camera.updateMatrixWorld()
+        _pos.setFromMatrixPosition(camera.matrixWorld)
+        _fwd.set(0, 0, -1).transformDirection(camera.matrixWorld)
+        _up.set(0, 1, 0).transformDirection(camera.matrixWorld)
+        _look.copy(_pos).addScaledVector(_fwd, 20)
+        const b = reflBasis(
+            [_pos.x, _pos.y, _pos.z],
+            [_look.x, _look.y, _look.z],
+            [_up.x, _up.y, _up.z],
+        )
+        cam.position.fromArray(b.pos)
+        cam.up.fromArray(b.up)
+        cam.lookAt(b.target[0], b.target[1], b.target[2])
+        cam.near = camera.near
+        cam.far = camera.far
+        cam.updateMatrixWorld()
+        cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
+        cam.projectionMatrix.copy(camera.projectionMatrix)
+        // textureMatrix from the UNCLIPPED projection (Reflector's order:
+        // bias·P·V before the oblique rows replace the third row).
+        textureMatrix.fromArray(reflTextureMatrix(cam.projectionMatrix.elements, cam.matrixWorldInverse.elements))
+        // the mirror plane is y=0 in world — transform it into camera space
+        // and clip everything below the water out of the RT
+        plane.set(_nrm, 0).applyMatrix4(cam.matrixWorldInverse)
+        clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
+        cam.projectionMatrix.fromArray(obliqueClip(cam.projectionMatrix.elements, [clip.x, clip.y, clip.z, clip.w]))
+        cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+    }
+
+    function render(scene, camera) {
+        update(scene, camera)
+        const prevTarget = renderer.getRenderTarget()
+        const prevXR = renderer.xr.enabled
+        renderer.xr.enabled = false
+        renderer.setRenderTarget(rt)
+        renderer.render(scene, cam)
+        renderer.setRenderTarget(prevTarget)
+        renderer.xr.enabled = prevXR
+    }
+
+    return { rt, cam, textureMatrix, update, render, dispose: () => rt.dispose() }
+}
+
 // ---- the sea ---------------------------------------------------------------
 export function makeSea() {
     const SIZE = 360, SEG = 96
@@ -43,6 +183,12 @@ export function makeSea() {
         uFogCol: { value: SKY_HORIZON.clone() },
         uStorm: { value: 0 },
         uFlash: { value: 0 },
+        // #6168 rung 9: the planar-reflection target (uReflStr 0 — LITE, and
+        // any frame before the first RT pass — leaves the water untouched)
+        uRefl: { value: null },
+        uReflMat: { value: new THREE.Matrix4() },
+        uReflStr: { value: 0 },
+        uReflDistort: { value: REFL_DISTORT.sunny },
     }
     const su = seaUniforms(sunnySea())
     for (const k in su) {
@@ -93,6 +239,9 @@ void main() {
 precision highp float;
 uniform vec3 uDeep, uShallow, uFoam, uSun, uSunCol, uCam, uFogCol;
 uniform float uT, uStorm, uFlash;
+uniform sampler2D uRefl;
+uniform mat4 uReflMat;
+uniform float uReflStr, uReflDistort;
 varying vec3 vWorld;
 varying float vH;
 varying float vBeat;
@@ -162,6 +311,22 @@ void main() {
   // hard so the beat reads as moving foam lines at phone resolution. vBeat is
   // 0 outside the band and always 0 on sunny water — nothing else changes.
   float beatFoam = smoothstep(0.10, 0.70, vBeat) * (0.55 + uStorm * 0.25);
+  // #6168 rung 9 — the hull reflection. The mirrored camera's RT holds sky,
+  // headlands, buoys and the other hulls; sample it at the NOMINAL plane
+  // point (the displaced y would double the ray-direction error at crests).
+  // The ripple normal shears the uv, a Schlick fresnel weights it, and white
+  // water occludes the mirror. uReflStr = 0 (LITE / pre-first-pass) is a
+  // no-op: mix() with t=0 returns the water color exactly.
+  vec4 reflUv = uReflMat * vec4(vWorld.x, 0.0, vWorld.z, 1.0);
+  vec2 ruv = reflUv.xy / max(reflUv.w, 1e-4) + n.xz * uReflDistort;
+  vec3 refl = texture2D(uRefl, clamp(ruv, vec2(0.002), vec2(0.998))).rgb;
+  float reflF = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+  // artistic gamma on the fresnel: pure Schlick hides the hull mirror at
+  // chase-cam angles (F≈0.05 looking down at the water), but capillary chop
+  // tilts facets toward the viewer everywhere — the 0.6 power lifts mid
+  // angles while grazing angles still go to the full mirror.
+  float reflW = clamp(pow(reflF, 0.6) * uReflStr * (1.0 - clamp(foam + beatFoam, 0.0, 1.0) * 0.85), 0.0, 1.0);
+  col = mix(col, refl, reflW);
   col = mix(col, uFoam, clamp(foam + beatFoam, 0.0, 1.0) * tw);
   // beach caustics (#3218): water toward the headlands reads shallow — a slow
   // twinned shimmer over a warm sand push. The literal 180.0 is half the mesh

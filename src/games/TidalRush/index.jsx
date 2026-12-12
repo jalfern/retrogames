@@ -22,7 +22,7 @@ import { mixWater, mixHeight, frontW } from './water.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
-import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep } from './art.js'
+import { makeSea, makeSky, makeBuoy, buoyDim, makeSki, makeSpray, spraySpawn, sprayStep, sprayTint, wakeSpray, makeWake, wakePush, wakeStep, makeRain, rainSpawn, rainStep, makeLights, pushSea, boatSpots, makeBoat, makeBellBuoy, gullSpots, makeGull, gullFrame, makeSplashRings, ringStep, makeReflection, enableReflectionLayer, REFL_STR, REFL_DISTORT } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 const MESSAGES = [
@@ -171,6 +171,19 @@ const TidalRushGame = () => {
             scene.add(s.root)
             return s
         })
+
+        // #6168 rung 9: the hull reflection — a mirrored camera renders
+        // everything on REFL_LAYER into a low-res target the sea shader
+        // samples. LITE (CI/SwiftShader) skips the RT pass entirely:
+        // uReflStr stays 0 and the water is untouched.
+        const refl = makeReflection(renderer)
+        sea.mat.uniforms.uRefl.value = refl.rt.texture
+        // lights are layer-tested too — the mirror pass needs its own sun/sky
+        for (const l of lights) enableReflectionLayer(l)
+        enableReflectionLayer(sky)
+        for (const b of buoys) enableReflectionLayer(b)
+        for (const s of scenery) enableReflectionLayer(s.g)
+        for (const s of skiMeshes) enableReflectionLayer(s.root)
 
         const spray = makeSpray(LITE ? 380 : 700)
         scene.add(spray.pts)
@@ -786,6 +799,10 @@ const TidalRushGame = () => {
             stormBlend += (wantStorm - stormBlend) * (1 - Math.exp(-25 * DT))
             sea.mat.uniforms.uStorm.value = stormBlend
             sea.mat.uniforms.uFlash.value = gs.flash
+            // #6168 rung 9: the mirror follows the weather — storm water is
+            // choppier (more uv shear) and a duller mirror. LITE keeps 0.
+            sea.mat.uniforms.uReflStr.value = LITE ? 0 : REFL_STR.sunny + (REFL_STR.storm - REFL_STR.sunny) * stormBlend
+            sea.mat.uniforms.uReflDistort.value = REFL_DISTORT.sunny + (REFL_DISTORT.storm - REFL_DISTORT.sunny) * stormBlend
             sea.mat.uniforms.uFogCol.value.setRGB(
                 0.81 + (0.27 - 0.81) * stormBlend, 0.90 + (0.32 - 0.90) * stormBlend, 0.94 + (0.37 - 0.94) * stormBlend,
             )
@@ -1099,6 +1116,13 @@ const TidalRushGame = () => {
                 acc -= SIM_MS
             }
             draw()
+            // #6168 rung 9: the mirror pass runs on the frame's FINAL camera
+            // (draw() moved it) and before the main render, so the sea shader
+            // samples a target that matches this exact frame.
+            if (!LITE) {
+                refl.render(scene, camera)
+                sea.mat.uniforms.uReflMat.value.copy(refl.textureMatrix)
+            }
             renderer.render(scene, camera)
         }
 
@@ -1603,6 +1627,7 @@ const TidalRushGame = () => {
             audioController.stopLoopVoice()
             unexposeFeedbackState()
             renderer.dispose()
+            refl.dispose()
             sea.mesh.geometry.dispose()
             sea.mat.dispose()
             spray.geo.dispose()
