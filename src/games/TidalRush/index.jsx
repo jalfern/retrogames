@@ -14,6 +14,7 @@ import { GAMES } from '../../config/games'
 import { audioController } from '../../utils/AudioController'
 import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { padState } from '../../utils/padState'
+import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
@@ -318,12 +319,31 @@ const TidalRushGame = () => {
                 steer = padState.x
                 if (padState.y < -0.12) throttle = Math.max(throttle, -padState.y)
             }
+            // #6777 — THE one pad. The registry declares method 'stick' (#420),
+            // so the default touch pad writes the holder: the fixed stick lands
+            // x/y + the quantized bits, the actzone lands a/b, the dpad cross
+            // lands the digital directions — and a method game reads the holder
+            // (the onePad contract). This game never did: measured on a phone
+            // viewport, stick-up 2.5 s moved the hull 0.8 m of swell drift while
+            // ArrowUp covered 9.8 m at 6.7 m/s — the whole default touch pad was
+            // a knob with no wire. The merge keeps the keys + padState legs
+            // (keyboard, physical gamepad) and adds the holder's analog first
+            // (soft push rails a gate), its digital bits for the dpad type.
+            // Pad shape is untouched — the six-bit wire carries these bits
+            // already (#3244 item 6 law), so the lockstep referee covers them.
+            if (held.x || held.y) {
+                steer = held.x
+                if (held.y < -0.12) throttle = Math.max(throttle, -held.y)
+            } else {
+                steer += (held.right ? 1 : 0) - (held.left ? 1 : 0)
+                if (held.up) throttle = Math.max(throttle, 1)
+            }
             // physical gamepad axis rides the same analog line
             padRef.steer = Math.max(-1, Math.min(1, steer))
             padRef.throttle = throttle
-            padRef.brake = keys.has('ArrowDown') || keys.has('KeyS')
-            padRef.a = keys.has('Space')
-            padRef.b = keys.has('ShiftLeft') || keys.has('ShiftRight')
+            padRef.brake = keys.has('ArrowDown') || keys.has('KeyS') || held.down
+            padRef.a = keys.has('Space') || held.a
+            padRef.b = keys.has('ShiftLeft') || keys.has('ShiftRight') || held.b
             return padRef
         }
 
@@ -1862,6 +1882,10 @@ const TidalRushGame = () => {
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
                 probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length, hopViz: { ...hopViz } }),
+                // #6777: the pad bytes the sim consumes this tick — the proving
+                // measurement for the touch fix (tidalpadcheck reads the
+                // handstand commit off it: brake AND throttle > 0.5, same sample).
+                pad: () => ({ ...padRef }),
                 // #6168 rung 11: read-only hull + next-gate view so a human-like
                 // driver probe can steer the way a player's hands would (the pad
                 // is rebuilt from `keys` every tick, so probes drive press/release).
@@ -2371,7 +2395,14 @@ const TidalRushGame = () => {
                     actionsTitle="CHAMPIONSHIP"
                     actionSel={seasonSel} />
             )}
-            <VirtualControls secondAction={{ label: 'BOOST', code: 'ShiftLeft' }} visible={play && !paused} />
+            {/* #6777 — BRAKE rides the #2324 thirdAction rail: the stick's
+                sectors are exclusive (up OR down, never both), so the handstand
+                commit — brake AND gas in the same air — needs a second held
+                code. The rail fires its synthesized keydown/keyup on its own
+                pointer (isTrusted:false — holding it never hides the pad), and
+                brake is a keys-leg read, so it composes with the stick's gas
+                leg through readPad. Six bits, zero pad-shape change. */}
+            <VirtualControls secondAction={{ label: 'BOOST', code: 'ShiftLeft' }} thirdAction={{ label: 'BRAKE', code: 'ArrowDown' }} visible={play && !paused} />
         </div>
     )
 }
