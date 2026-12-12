@@ -306,23 +306,36 @@ const AsteroidsGame = () => {
             const INK = '#cfe3ff'
             const INK_BRIGHT = '#eaf6ff'
 
-            // Subtle starfield — deterministic per run seed (never sim state),
-            // so the field reads as space, not flat black.
-            const starRng = (() => { let s = (gs.seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
-            for (let i = 0; i < 26; i++) {
-                const sx = starRng() * gs.width
-                const sy = starRng() * gs.height
-                const tw = 0.7 + 0.3 * Math.sin(gs.tickN / 16 + i * 1.7)
-                ctx.fillStyle = `rgba(214,232,255,${0.22 + 0.18 * tw})`
-                ctx.fillRect(sx, sy, 1.6, 1.6)
-            }
-
-            // Edge vignette — a hint of depth at the frame border.
-            const vg = ctx.createRadialGradient(gs.width / 2, gs.height / 2, Math.min(gs.width, gs.height) * 0.45, gs.width / 2, gs.height / 2, Math.max(gs.width, gs.height) * 0.72)
-            vg.addColorStop(0, 'rgba(0,0,0,0)')
-            vg.addColorStop(1, 'rgba(0,0,0,0.42)')
+            // Depth bloom — e″ (#6775): the old "edge vignette" painted
+            // rgba(0,0,0,0.42) over the #000000 clear, black on black: zero
+            // pixels of difference, the stated depth cue was dead code. On a
+            // vector cabinet depth reads the other way — the CRT's own
+            // phosphor bloom: a faint cool centre lifting off true black at
+            // the frame edge. Same ink family (#4785), draw-time only.
+            const vg = ctx.createRadialGradient(gs.width / 2, gs.height / 2, 0, gs.width / 2, gs.height / 2, Math.max(gs.width, gs.height) * 0.7)
+            vg.addColorStop(0, 'rgba(96,130,180,0.10)')
+            vg.addColorStop(0.55, 'rgba(40,58,92,0.05)')
+            vg.addColorStop(1, 'rgba(0,0,0,0)')
             ctx.fillStyle = vg
             ctx.fillRect(0, 0, gs.width, gs.height)
+
+            // Starfield — deterministic per run seed (never sim state), so the
+            // field reads as space, not flat black. e″ (#6775): the old 26-star
+            // field sat at 1.6 px and alpha 0.22–0.40 — under the visible
+            // threshold at play scale, so the sky read as flat black anyway.
+            // Three size/brightness tiers inside the cool ink family, same LCG
+            // discipline: stars stay draw-time only, no dice-stream change.
+            const starRng = (() => { let s = (gs.seed >>> 0) || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
+            for (let i = 0; i < 80; i++) {
+                const sx = starRng() * gs.width
+                const sy = starRng() * gs.height
+                const tier = starRng() // bright stars are the rare tier
+                const tw = 0.7 + 0.3 * Math.sin(gs.tickN / 16 + i * 1.7)
+                const size = tier < 0.12 ? 2.4 : tier < 0.4 ? 1.8 : 1.2
+                const a = (tier < 0.12 ? 0.85 : tier < 0.4 ? 0.5 : 0.3) * (0.75 + 0.25 * tw)
+                ctx.fillStyle = `rgba(214,232,255,${a.toFixed(3)})`
+                ctx.fillRect(sx, sy, size, size)
+            }
 
             ctx.strokeStyle = INK
             ctx.lineWidth = 1.5
