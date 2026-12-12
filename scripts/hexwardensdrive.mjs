@@ -231,11 +231,10 @@ try {
     } else ok('real click on a own unit selects it', false, 'no unacted unit')
 
     // the phone path: a touch page boots, tap-starts, tap-selects.
-    // KNOWN LIMITATION (#6608): the pad bar (fixed, bottom 205px of the harness
-    // touch viewport) covers board row 11 — a tap there lands on the pad, not
-    // the canvas, so bottom-row units are unreachable BY TAP (the d-pad cursor
-    // still reaches them; the game is fully playable on a phone). The tap test
-    // therefore picks a unit whose tap point is actually on the canvas.
+    // Two tap paths are covered: the canvas handler (a unit whose tap point is
+    // on the canvas) and — since #6608 — the pad bar's transparent gap, which
+    // used to swallow taps over the bottom board row and now routes to the
+    // board (the gap-route regression below).
     const tpage = await openGame(browser, { url: `${BASE}/hexwardens?lite=1`, hook: '__hexwardensTest', touch: true })
     const terr = []
     tpage.on('pageerror', (e) => terr.push(e.message))
@@ -268,6 +267,45 @@ try {
         await wait(250)
         ok('touch tap on a unit selects it', (await sel(tpage))?.id === tu.id, `sel=${JSON.stringify(await sel(tpage))}`)
     } else ok('touch tap on a unit selects it', false, 'no tappable unit')
+
+    // #6608 regression: the pad bar's transparent gap (the bar container itself,
+    // data-vc="1") used to swallow taps over the bottom board row — the tap never
+    // reached the canvas, so row 11 was untappable. The fix routes a tap whose
+    // nearest [data-vc] is the bar container to the board. Seed-independent: we
+    // scan the grid bottom-row-first for a hex whose centre lands inside the bar
+    // rect AND routes via the gap (elementFromPoint's nearest [data-vc] === "1",
+    // never a button), tap it, and assert the cursor jumps to that hex.
+    const gap = await tpage.evaluate(() => {
+        const bar = document.querySelector('[data-vc="1"]')
+        if (!bar) return null
+        const br = bar.getBoundingClientRect()
+        const rect = document.querySelector('canvas').getBoundingClientRect()
+        const H = window.__hexwardensTest
+        for (let r = 11; r >= 0; r--) {           // bottom rows first — that's the bug
+            for (let c = 0; c < 15; c++) {
+                const v = H.hexXY(c, r)
+                if (!v) continue
+                const x = rect.left + (v.x * rect.width) / 480
+                const y = rect.top + (v.y * rect.height) / 344
+                if (x < br.left || x > br.right || y < br.top || y > br.bottom) continue
+                const el = document.elementFromPoint(x, y)
+                const vc = el && el.closest ? el.closest('[data-vc]')?.dataset.vc : null
+                if (vc === '1') return { c, r, x, y, onCanvas: el.tagName === 'CANVAS' }
+            }
+        }
+        return null
+    })
+    ok('a bottom-row hex sits in the pad-bar gap (dead band exists)', !!gap && !gap.onCanvas,
+        gap ? `hex ${gap.c},${gap.r} onCanvas=${gap.onCanvas}` : 'no hex routes through the gap')
+    if (gap) {
+        const cur0 = await tpage.evaluate(() => window.__hexwardensTest.cursor())
+        await tpage.touchscreen.tap(gap.x, gap.y)
+        await wait(250)
+        const cur1 = await tpage.evaluate(() => window.__hexwardensTest.cursor())
+        ok('tap in the pad-bar gap moves the cursor to the hex under it',
+            !!cur1 && cur1.c === gap.c && cur1.r === gap.r,
+            `cursor ${cur0 ? cur0.c + ',' + cur0.r : '-'} -> ${cur1 ? cur1.c + ',' + cur1.r : '-'} want ${gap.c},${gap.r}`)
+    } else ok('tap in the pad-bar gap moves the cursor to the hex under it', false, 'no gap hex')
     ok('touch page boots clean', terr.length === 0, terr.join(';'))
 
     // over → restart with a real key (the auto hook fast-forwards the field)

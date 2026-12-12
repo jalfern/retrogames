@@ -52,6 +52,20 @@ or the cart, on escort — or stall past 60 turns to lose.
   `mission`).
 - **No `tapStart`** — the game owns pointer input (ArenaArchery pattern);
   the pad is dpad + CANCEL (`KeyB`).
+- **Touch gap-route (#6608)** — on a touch viewport the pad bar (`data-vc="1"`,
+  fixed, bottom) covers the bottom board row, and a tap in its transparent gap
+  (between the d-pad and the action buttons) lands on the bar container, never
+  the canvas — so row 11 was untappable by touch. `index.jsx` funnels every
+  board tap through one `tapBoardAt(clientX, clientY)`: the canvas handler owns
+  canvas taps, and a window-level `pointerdown` route catches taps whose nearest
+  `[data-vc]` is the bar container itself (`=== '1'`) and forwards them to the
+  board. Real pad buttons carry their own `data-vc` (`a`/`b`/`dpad`/…) and stay
+  pad verbs; the canvas has no `[data-vc]` ancestor, so canvas taps never
+  double-fire. The route is gated to `play` + not-paused + live `gs` + `!gs.end`
+  (mirrors the canvas handler). No shared-`VirtualControls` change, no board
+  shrink. `hexwardensdrive.mjs` scans the grid bottom-row-first for a hex whose
+  centre routes through the gap and asserts the cursor jumps to it (seed-
+  independent).
 
 ### Slice 2 — the CPU hunts
 

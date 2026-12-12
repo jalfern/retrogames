@@ -346,16 +346,14 @@ export default function HexwardensGame() {
             if (verb) held.add(verb)
         }
         const onUp = (e) => { const verb = KEYMAP[e.code]; if (verb) held.delete(verb) }
-        const onWindowPointer = () => {
-            const sc = screenRef.current
-            if (sc === 'attract') startPlay()
-            else if (sc === 'over' && performance.now() - overAtRef.current > 900) setMode('attract')
-        }
-        const onCanvasPointer = (e) => {
+        // #6608: the one board-tap pipeline. The canvas handler and the window
+        // gap-route below both funnel through here, so a tap behaves the same
+        // wherever it lands (same hit-test, sound, events, end-check).
+        const tapBoardAt = (clientX, clientY) => {
             if (screenRef.current !== 'play' || pausedRef.current || !gs || gs.end) return
             const rect = canvas.getBoundingClientRect()
-            const x = ((e.clientX - rect.left) * VIEW_W) / rect.width
-            const y = ((e.clientY - rect.top) * VIEW_H) / rect.height
+            const x = ((clientX - rect.left) * VIEW_W) / rect.width
+            const y = ((clientY - rect.top) * VIEW_H) / rect.height
             const hex = hitTest(gs, x, y)
             if (hex) {
                 audioController.playTone(520, 0.03, 'square', 0.035)
@@ -365,6 +363,27 @@ export default function HexwardensGame() {
                 if (gs.end) endGame()
             }
         }
+        const onWindowPointer = (e) => {
+            const sc = screenRef.current
+            if (sc === 'attract') { startPlay(); return }
+            if (sc === 'over') {
+                if (performance.now() - overAtRef.current > 900) setMode('attract')
+                return
+            }
+            // #6608: on touch viewports the pad bar covers the bottom board row,
+            // and a tap in its transparent gap lands on the bar container itself
+            // (data-vc="1"), never the canvas — so the bottom row was untappable.
+            // Route those taps to the board. Real pad buttons carry their own
+            // data-vc and stay pad verbs; canvas taps are not inside [data-vc],
+            // so the canvas handler owns them and this never double-fires.
+            if (sc === 'play') {
+                const t = e.target
+                if (t && t.closest && t.closest('[data-vc]')?.dataset.vc === '1') {
+                    tapBoardAt(e.clientX, e.clientY)
+                }
+            }
+        }
+        const onCanvasPointer = (e) => { tapBoardAt(e.clientX, e.clientY) }
 
         window.addEventListener('keydown', onDown)
         window.addEventListener('keyup', onUp)
