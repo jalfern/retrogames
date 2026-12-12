@@ -24,7 +24,7 @@ import { AMB, AMB_NAME, AMB_CELL, ambientAt, flockOf, flightOf, progressOf } fro
 import { faceFor, walkFrame, drawAvatar, drawCompanion } from './avatar.js'
 import { PARTY, pushWake, resetWake, memberState } from './company.js'
 import { WARP_LEN, warpFlash, warpRing, warpMotes, warpSwapAt } from './warp.js'
-import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle } from './tiles.js'
+import { TERR, hash2, TILE, SUB, blockShades, builtPalette, cobbleBlock, stoneGrain, stoneMottle, groundGrain } from './tiles.js'
 import { townScore, stepVoice } from './towns.js'
 import { plotVillage, villageBlockMap, villageTriples, doorFace, townToast, nearestGateIndex, lampLit, roofShade } from './village.js'
 import { plotWalls, wallBlockMap, wallTriples, openTriples } from './walls.js'
@@ -562,6 +562,35 @@ const BritanniaGame = () => {
                 if (ts > 0 && cobbleBlock(tx, ty, bx, by)) s = Math.max(0, s - 1)
                 ctx.fillStyle = s === 2 ? hi : s === 0 ? lo : mid
                 ctx.fillRect(sx + bx * bs, sy + by * bs, bs, bs)
+            }
+            // #6658 ground grain: grass/marsh/heath/plains/coast get their own
+            // material language in the palette this tile actually fills (built
+            // towns pass the mortar wash) — tufts, reeds, sprigs, dash, ripples
+            if (v === 1 || v === 2 || v === 6 || v === 7 || v === 8) {
+                const g = groundGrain(tx, ty, v, [lo, mid, hi])
+                ctx.lineWidth = 1
+                ctx.strokeStyle = g.dark
+                for (const tf of g.tufts || []) {
+                    for (const [dx, dy] of tf.blades) {
+                        ctx.beginPath(); ctx.moveTo(sx + tf.x, sy + tf.y); ctx.lineTo(sx + tf.x + dx, sy + tf.y + dy); ctx.stroke()
+                    }
+                }
+                for (const [x, y, h] of g.reeds || []) {
+                    ctx.beginPath(); ctx.moveTo(sx + x, sy + y); ctx.lineTo(sx + x, sy + y - h); ctx.stroke()
+                }
+                ctx.fillStyle = g.poolC
+                for (const [x, y, w, h] of g.pools || []) ctx.fillRect(sx + x, sy + y, w, h)
+                ctx.fillStyle = g.dark
+                for (const [x, y] of g.sprigs || []) ctx.fillRect(sx + x, sy + y, 1, 1)
+                for (const [x, y, w] of g.dashes || []) ctx.fillRect(sx + x, sy + y, w, 1)
+                for (const line of g.ripples || []) {
+                    ctx.beginPath(); ctx.moveTo(sx + line[0][0], sy + line[0][1])
+                    for (let k = 1; k < line.length; k++) ctx.lineTo(sx + line[k][0], sy + line[k][1])
+                    ctx.stroke()
+                }
+                ctx.fillStyle = g.lite
+                for (const [x, y] of g.lit || []) ctx.fillRect(sx + x, sy + y, 1, 1)
+                for (const [x, y] of g.shells || []) ctx.fillRect(sx + x, sy + y, 1, 1)
             }
             // #5242 stone grain: rock and hill carry seeded cracks + chips in
             // their own palette tones and a relief wedge on the downhill half

@@ -176,6 +176,79 @@ export function stoneMottle(tx, ty) {
     return a
 }
 
+// ground grain (#6658): grass, marsh, heath, plains and coast were the last
+// surfaces that were pure shade blocks — flat paper next to the boulder masses
+// (#6008 gave rock/hill their material). The ground grain gives each its own
+// material language in the tile's OWN palette tones: grass tufts (blade
+// strokes leaning off a seeded base), marsh reeds + standing pools, heath
+// sprigs, plains dash, coast ripple lines + shell flecks. Seeded per tile from
+// hash2 like the stone grain, and clustered rather than scattered — a uniform
+// scatter reads as sensor noise at cabinet scale (#6008 lesson). Pure math (no
+// canvas) so britanniacheck gates the very strokes the renderer paints.
+// Tile-local px. pal = the [lo, mid, hi] the renderer fills this tile with
+// (built-up towns pass the mortar-washed palette so paving stays coherent).
+export function groundGrain(tx, ty, v, pal) {
+    const [lo, hi] = [pal[0], pal[2]]
+    const dark = mixHex(lo, [0, 0, 0], 0.32)
+    const lite = mixHex(hi, [255, 255, 255], 0.2)
+    const g = { dark, lite }
+    const pt = (s, m = 3) => [
+        m + Math.floor(hash2(tx, ty, s) * (TILE - m * 2)),
+        m + Math.floor(hash2(tx, ty, s + 1) * (TILE - m * 2)),
+    ]
+    if (v === 1) {
+        // grass: three tuft clusters, each 2-3 blades leaning up off the base
+        g.tufts = []
+        for (let i = 0; i < 3; i++) {
+            const [x, y] = pt(101 + i * 4)
+            const blades = []
+            const n = 2 + (hash2(tx, ty, 103 + i * 4) > 0.5 ? 1 : 0)
+            for (let k = 0; k < n; k++) blades.push([k - 1, -2 - Math.floor(hash2(tx, ty, 107 + i * 4 + k) * 2)])
+            g.tufts.push({ x, y, blades })
+        }
+        if (hash2(tx, ty, 113) > 0.6) g.tufts.push({ ...pt(117), blades: [[0, -3]] })
+    } else if (v === 2) {
+        // marsh: reed strokes standing out of the mud, plus two standing pools
+        g.reeds = []
+        for (let i = 0; i < 4; i++) {
+            const [x, y] = pt(131 + i * 4)
+            g.reeds.push([x, y, 3 + Math.floor(hash2(tx, ty, 133 + i * 4) * 2)])
+        }
+        g.poolC = mixHex(lo, [8, 18, 26], 0.5)
+        g.pools = []
+        for (let i = 0; i < 2; i++) {
+            const [x, y] = pt(151 + i * 6)
+            g.pools.push([x, y, 3, 2])
+        }
+    } else if (v === 6) {
+        // heath: low sprig dots, dark body with a few lit tips
+        g.sprigs = []
+        for (let i = 0; i < 6; i++) g.sprigs.push(pt(171 + i * 4))
+        g.lit = []
+        for (let i = 0; i < 2; i++) g.lit.push(pt(191 + i * 4))
+    } else if (v === 7) {
+        // plains: wind-combed dash, sparse — trodden ground, not meadow
+        g.dashes = []
+        for (let i = 0; i < 3; i++) {
+            const [x, y] = pt(211 + i * 4)
+            g.dashes.push([x, y, hash2(tx, ty, 213 + i * 4) > 0.5 ? 2 : 1])
+        }
+    } else if (v === 8) {
+        // coast: wind ripple lines combed across the sand, shell flecks between
+        g.ripples = []
+        for (let i = 0; i < 2; i++) {
+            const y0 = 8 + Math.floor(hash2(tx, ty, 231 + i * 8) * (TILE - 16))
+            const x0 = 4 + Math.floor(hash2(tx, ty, 233 + i * 8) * 8)
+            const line = [[x0, y0]]
+            for (let k = 1; k < 4; k++) line.push([x0 + k * 6, y0 + (k % 2 ? 1 : -1)])
+            g.ripples.push(line)
+        }
+        g.shells = []
+        for (let i = 0; i < 2; i++) g.shells.push(pt(251 + i * 4))
+    }
+    return g
+}
+
 // the exact shades the renderer paints for the tile at world (tx,ty): the
 // SUB x SUB block centers, so the grain gate measures the real output
 export function blockShades(tx, ty) {
