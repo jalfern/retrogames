@@ -130,6 +130,25 @@ section('A. pure planner')
         `A5 busy a, b inherits ladder head: got ${JSON.stringify(plan.targets)}`)
 }
 
+// A5b — the M5 Studio slots c, d ride the same ladder (#6156): four free slots,
+// four distinct targets in slot order; a busy slot passes its position down;
+// and the QA queue shares count c and d as builder slots.
+{
+    const q = (n) => iss(n, ['game-queue'], { created_at: `2026-10-${10 + n}T00:00:00Z` })
+    const four = lanePlan({ issues: [q(4), q(5), q(6), q(7)], freeA: true, freeB: true, freeC: true, freeD: true })
+    ok(JSON.stringify(four.targets) === JSON.stringify({ a: 4, b: 5, c: 6, d: 7 }) && four.kick.c && four.kick.d,
+        `A5b four free slots, four distinct targets: got ${JSON.stringify(four.targets)}`)
+    const cd = lanePlan({ issues: [q(4), q(5)], freeA: false, freeB: false, freeC: true, freeD: true })
+    ok(cd.targets.c === 4 && cd.targets.d === 5 && !cd.targets.a && !cd.targets.b,
+        `A5b busy a/b, c/d inherit the ladder head: got ${JSON.stringify(cd.targets)}`)
+    const none = lanePlan({ issues: [q(4)], freeA: true, freeB: true })
+    ok(none.targets.c === null && none.targets.d === null && !none.kick.c && !none.kick.d,
+        'A5b c/d default to not free: no M5 Studio, no target')
+    ok(lanePlan({ issues: [q(4), q(5)], freeA: false, freeB: false, freeC: true, freeD: true }).qaStudioQueue === false
+        && lanePlan({ issues: [q(4), q(5), q(6)], freeA: false, freeB: false, freeC: true, freeD: true }).qaStudioQueue === true,
+        'A5b QA studio takes the queue only past the free M5 slots too')
+}
+
 // A6 — slot b not loaded (job missing / trial reverted): never a target
 {
     const plan = lanePlan({ issues: [iss(4, ['game-queue']), iss(5, ['game-queue'])],
@@ -606,6 +625,15 @@ ok(watch.includes('LANE=builderb') && watch.includes('TAPPORT=8012')
     && watch.includes('LANE=mini') && watch.includes('TAPPORT=8013'),
     'watch.sh --live gives BUILDER·B and QA·MINI their own live panes (#1356)')
 
+// #6156 follow-up — the M5 Studio slots c, d are planned, not just kicked.
+ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE"') && warden.includes('m5_free c && C_IDLE=1')
+    && warden.includes('print -r -- "$m5t" > "$LOG_DIR/target-$m5s"'),
+    'warden passes c/d freeness to the planner and hands each its target file before the kick (#6156)')
+ok(watch.includes('LANE=builderc') && watch.includes('TAPPORT=8016')
+    && watch.includes('LANE=builderd') && watch.includes('TAPPORT=8017')
+    && watch.includes('-t "${PANEID[builder-c]}"'),
+    'watch.sh --live gives BUILDER·C and BUILDER·D their own live panes over taps :8016/:8017 (#6440)')
+
 // #2280 — the mini's second QA slot: node, ports, tap, pane, board, trial.
 {
     const tapMini2 = read('com.jalfern.tap-mini2.plist')
@@ -631,7 +659,7 @@ ok(watch.includes('LANE=builderb') && watch.includes('TAPPORT=8012')
     }
     ok(warden.includes('mini2 18000 QA_WAITING 1 com.jalfern.forge-qa-mini2 5179'),
         'warden step 5 LANES carries the mini2 lane (#2280)')
-    ok(warden.includes('--mini-up "$MINI_UP"') && warden.includes('MINI_UP=1') && warden.includes('tail -11'),
+    ok(warden.includes('--mini-up "$MINI_UP"') && warden.includes('MINI_UP=1') && warden.includes('tail -13'),
         'warden computes MINI_UP (idle+up+job), passes it to the planner, and evals the two new vars')
     ok(warden.includes('"$node" == mini2 && "$QA_MINI2_QUEUE" == 1'),
         'mini2 earns the queue fallthrough from the planner flag (#2280)')

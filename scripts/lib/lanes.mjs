@@ -44,9 +44,10 @@
 //     safety is unchanged: qa-claim.sh's unified namespace (#878) makes the
 //     two mini lanes pick different items or yield.
 //
-// Targets are assigned to FREE slots in slot order (a before b): a busy slot
-// takes nothing, so the next free slot inherits its ladder position — the two
-// builders always aim at two different issues. Actual collision safety lives
+// Targets are assigned to FREE slots in slot order (a, b, then the M5 Studio's
+// c, d — #6156): a busy slot takes nothing, so the next free slot inherits its
+// ladder position — every free builder aims at a different issue, and the QA
+// lanes' queue shares count all four slots. Actual collision safety lives
 // at claim time (scripts/forge-claim.sh + qa-claim.sh, cross-namespace); this
 // plan only avoids the wasted race.
 
@@ -87,19 +88,23 @@ export function builderLadder(issues, { owner = OWNER } = {}) {
 // studioUp (#1290) = the studio QA lane is idle, its model answers and its job
 // exists — i.e. it will consume one queue item this tick, so mini reserves it.
 // miniUp (#2280) = the same fact for the mini lane, so mini2 reserves mini's share.
-export function lanePlan({ issues = [], owner = OWNER, freeA = false, freeB = false, bLoaded = true, studioUp = true, miniUp = true } = {}) {
+// freeC/freeD (#6156) = that M5 Studio slot can take a session now: job loaded,
+// the M5 Studio's model answers, no live session. Default false: no M5, no change.
+export function lanePlan({ issues = [], owner = OWNER, freeA = false, freeB = false, bLoaded = true, freeC = false, freeD = false, studioUp = true, miniUp = true } = {}) {
     const ladder = builderLadder(issues, { owner })
     const rest = ladder.slice()
-    const targets = { a: null, b: null }
+    const targets = { a: null, b: null, c: null, d: null }
     if (freeA && rest.length) targets.a = rest.shift().number
     if (freeB && bLoaded && rest.length) targets.b = rest.shift().number
-    const kick = { a: targets.a != null, b: targets.b != null }
+    if (freeC && rest.length) targets.c = rest.shift().number
+    if (freeD && rest.length) targets.d = rest.shift().number
+    const kick = { a: targets.a != null, b: targets.b != null, c: targets.c != null, d: targets.d != null }
 
     const ok = issues.filter((i) => isOpenIssue(i) && !parked(i) && !manualHeld(i))
     const feedbackFree = ok.filter((i) => has(i, 'feedback') && !qaHeld(i) && !has(i, 'building')).length
     const queueFree = ok.filter((i) => (has(i, 'game-queue') || has(i, 'next') || has(i, 'steer'))
         && !has(i, 'building') && !qaHeld(i)).length
-    const freeSlots = (freeA ? 1 : 0) + (freeB && bLoaded ? 1 : 0)
+    const freeSlots = (freeA ? 1 : 0) + (freeB && bLoaded ? 1 : 0) + (freeC ? 1 : 0) + (freeD ? 1 : 0)
     const qaStudioQueue = feedbackFree === 0 && queueFree > freeSlots
     // #1290: mini is the LAST lane — it takes the queue only when items remain
     // after builders and (if it can run) studio have each taken theirs.

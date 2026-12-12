@@ -447,13 +447,34 @@ main() {
        && launchctl print "gui/$(id -u)/com.jalfern.forge-qa" >/dev/null 2>&1; then
         MINI_UP=1
     fi
+    # #6156 follow-up: the M5 Studio slots c, d ride the same plan as a, b —
+    # each free one gets its own ladder target, and the QA lanes' queue shares
+    # count them. Free = job loaded, the M5 Studio answers, no live session
+    # (pid, pinned dev port, #3419 witnesses). A slot whose job is not
+    # installed yet is not free this tick; step 4a installs it.
+    C_IDLE=0; D_IDLE=0; C_TARGET=""; D_TARGET=""
+    M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
+    m5_free() {   # $1 = slot c|d
+        local s=$1 dev=5181; [[ "$s" == d ]] && dev=5182
+        local pat="opencode run.*THE FORGE on slot $s\\."
+        launchctl print "gui/$(id -u)/com.jalfern.forge-$s" >/dev/null 2>&1 || return 1
+        [[ -n "$M5_CODE" && "$M5_CODE" != 000 ]] || return 1
+        pgrep -f "$pat" >/dev/null 2>&1 && return 1
+        lane_driven "$dev" && return 1
+        slot_live "$pat" "$LOG_DIR/last-forge-$s.log" && return 1
+        return 0
+    }
+    m5_free c && C_IDLE=1
+    m5_free d && D_IDLE=1
     if [[ "$HALTED" != yes ]]; then
         PLAN=$(print -r -- "$ISSUES" | node "$REPO/scripts/lanes.mjs" \
-              --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -11)
+              --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --free-c "$C_IDLE" --free-d "$D_IDLE" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -13)
         if [[ -n "$PLAN" ]]; then
             eval "$PLAN"   # int/- values only; lanes.mjs guarantees
             [[ "${A_TARGET:-}" == "-" ]] && A_TARGET=""
             [[ "${B_TARGET:-}" == "-" ]] && B_TARGET=""
+            [[ "${C_TARGET:-}" == "-" ]] && C_TARGET=""
+            [[ "${D_TARGET:-}" == "-" ]] && D_TARGET=""
         else
             # planner missing/broken: keep the factory moving on the pre-#1258
             # inline ladder, slot a only (the fallback cannot name two targets).
@@ -471,7 +492,7 @@ main() {
             log "lanes.mjs failed — legacy single-slot ladder: ${A_TARGET:-none}"
         fi
         TARGET=${A_TARGET:-}
-        log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
+        log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} c=${C_TARGET:-none} d=${D_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
     fi
 
     key_dead() {   # $1 = slot a|b — does that lane's newest session log carry a
@@ -633,16 +654,17 @@ main() {
     # ---- 4a. M5 BUILDER SLOTS c, d (2026-12-10, Jon) ----------------------
     # Two more builders whose model runs on the M5 Ultra Studio's oMLX
     # (sfm5studio, 100.65.45.116 over Tailscale; forge.sh routes them through
-    # provider omlxm5). They are deliberately OUTSIDE lanes.mjs's two-slot
-    # plan: a free M5 slot is kicked UNTARGETED and its session runs
-    # FORGE.md's own ladder; forge-claim.sh (one liveness namespace for every
-    # lane id) keeps it off items another lane holds. Merging this IS the
+    # provider omlxm5). lanes.mjs plans them with a and b (C_TARGET/D_TARGET,
+    # above): a free M5 slot with a target gets it in target-<slot>, the way
+    # kick_slot hands a and b theirs. With no target left it is still kicked,
+    # untargeted, and its session runs FORGE.md's own ladder then the never-dry
+    # stage; forge-claim.sh (one liveness namespace for every lane id) keeps
+    # it off items another lane holds either way. Merging this IS the
     # install (the slot-b pattern): the jobs bootstrap from origin/main.
     # Guards: halt, the M5 answering, the slot's own liveness (pid, pinned dev
     # port, #3419 witnesses) and a 30-minute per-slot throttle, so a slot that
     # finds nothing to claim cannot loop.
     if [[ "$HALTED" != yes ]]; then
-        M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
         M5STAGE=""
         for m5s in c d; do
             m5job=com.jalfern.forge-$m5s
@@ -674,8 +696,12 @@ main() {
             # and uses it only if the normal ladder claims nothing.
             [[ -n "$M5STAGE" ]] || M5STAGE=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG" | tail -1)
             [[ "$M5STAGE" == KICK* && "$DRY" != 1 ]] && print -r -- "${M5STAGE#KICK }" > "$LOG_DIR/neverdry-$m5s"
+            m5t=$C_TARGET; [[ "$m5s" == d ]] && m5t=$D_TARGET
+            [[ -n "$m5t" && "$DRY" != 1 ]] && print -r -- "$m5t" > "$LOG_DIR/target-$m5s"
             act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
-            ACTIONS+=("kicked:$m5s"); log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"
+            ACTIONS+=("kicked:$m5s")
+            if [[ -n "$m5t" ]]; then log "kicked M5 builder $m5s for #$m5t"
+            else log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"; fi
         done
     fi
 
