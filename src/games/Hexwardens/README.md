@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–8)
+# HEXWARDENS (#6167 — rungs 1–9)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -303,10 +303,81 @@ feign: the memory records who died and how deep, not why — the reading-half
 of the rung-5 gap stays open. The law is CPU-only; a human player's own
 blood feuds stay in the human player's hands.
 
+### Rung 9 — the grudge hunts
+
+Rung 8's honest gap: the stack only reorders STRIKE choice — step and move
+scores never read the grudge, so a grudged killer never drew a hunt across
+the map. Rung 9 gives the memory teeth: a live grudge becomes a MOVE
+target — the killer's trail.
+
+**The law.** The new exported `grudgeHunt(gs, u)` — pure, zero rng — picks
+the hottest LIVING grudged killer `u`'s side can follow: `grudgeWeight > 0`
+with a `lastSeen` trail. Hottest first (weight desc), ties by the nearer
+trail: under the rung-8 weight formula equal weight means equal stack tier
+AND equal age, so freshness needs no tie-break of its own. The target is
+the TRAIL tile: `computeVision` rewrites it every turn the killer is seen,
+so a killer in view is hunted to the tile and a ghost to the last place
+this side saw them. A dead killer is never prey; a trail-less grudge is
+skipped (belt-and-braces — `markGrudge` already refuses unseen killers).
+
+`cpuActUnit`'s move chain gains the `hunt` slot: goal → intruder →
+fintruder → **seen** → **hunt** → perch → memory → probe. Duty outranks
+vengeance — a unit with a job (haul/intercept/screen) never even computes
+a hunt, the gate sits on the variable itself. The rung-6 wounded fall-back
+fires above the chain and never reaches it; the nearest-visible skirmish
+outranks the hunt.
+
+The narrowing is measured, not guessed: the strong law — hunt ABOVE
+`seen` — broke the ford floor (7/40 < bound 8, stalls 0). The narrow law
+skirmishes first, hunts the ghost second; the ford floor is back on its
+bound (8/40). The `prey in view` pin documents the narrowing.
+
+The trail rides `stateHash` (per-entry c/r/turn) — the hunt steps toward
+`lastSeen`, so the trail is determinism-visible.
+
+Measured (the rung-5/6/7/8 batches, CPU-vs-CPU, squad perspective —
+baseline → rung 8 → rung 9): ford (1000–1119, 40 games) 8 → 8 → **8**
+wins, stalls 0; shrine (2000–2059) 10 → 9 → **9**; all-mission
+(1000–1099, 100 games) 33 → 30 → **30**, stalls 0; wide (1000–1299, 300
+games) 97 → 97 → **96**, stalls 0. Wide is −1 within noise; nothing
+stalls — the hunt is behavioural texture, not a rebalance.
+
+Pins: hexwardenscheck **146/146** — twelve new: the A/B pair (without the
+stamp the fresher memory wins the step; the stamp redirects to the
+killer's older trail — two-sided assertion on diverging trails), duty
+outranks (the hauling cart hauls past a live grudge), the wounded don't
+hunt (the fall-back fires with a grudge live), prey in view is not
+diverted, hottest first, no trail no hunt, dead are not prey, nearer
+trail wins the tie, cooled grudge reverts, and the two hash-ride pins.
+The selector scenes are built so each law has its OWN mutation-killing
+scene — a combined scene could not fail under any single mutant. The
+first cut of the A/B scene put both trails 5 hexes out in overlapping
+directions; every landing tile sat within 5 of BOTH, and neither pin
+could fail a mutant — the gauntlet caught it. GAUNTLET: 11 hand-mutants,
+all killed on their named pins — hunt→null (the redirect A/B); memory
+sort flipped (the fresher-memory pin); duty gate + chain head dropped
+(the cart pin — also reddens the shrine-escort and ford floors); hunt
+above seen, the strong law (the prey-in-view pin — and the ford floor
+back to 7/40, the measured narrowing); wounded yield to a grudge (the
+wounded pin); the alive check dropped (dead-are-not-prey); trail-less
+fallback (the fog pin); first-found order (the hottest-first pin); the
+tie takes the farther trail (the nearer-trail pin); GRUDGE_FADE 6→7 (the
+cooled pin — also the rung-8 weight law); lastSeen off the hash (both
+hash pins).
+
+Honest gaps: the trail is where the killer WAS seen, not a prediction —
+the hunt never leads a moving target. The fade window is still uniform
+(rung 8's gap, unchanged): a beloved enemy's killer and a forgotten one
+cool at the same rate. The memory records who died and how deep, not why
+— a bait or a feign still reads as truth. Under the narrow law a prey in
+view is NOT diverted — the skirmish fires first (the measured cost of
+keeping the ford floor). And the law is CPU-only; a human player's own
+blood feuds stay in the human player's hands.
+
 ## Checks
 
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 134 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 146 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -346,7 +417,16 @@ blood feuds stay in the human player's hands.
    each further death +4 up to a cap of 3 (+18 max), the stack A/B flips
    the target choice where equal grudges would not, the cooled grudge
    reverts the flip, the floor re-stamped deep at n:5; count AND
-   timestamp ride the hash),
+   timestamp ride the hash), **the grudge hunts** (the A/B pair — without
+   the stamp the fresher memory wins the step, with it the grudge
+   redirects to the killer's older trail, two-sided on diverging trails;
+   duty outranks vengeance — the hauling cart hauls past a live grudge;
+   the wounded don't hunt — the fall-back fires with a grudge live; prey
+   in view is not diverted — seen outranks the hunt, the measured
+   narrowing documented; the selector directly — hottest first, no trail
+   no hunt, dead are not prey, equal heat goes to the nearer trail, a
+   cooled grudge leaves nothing to hunt; the trail AND its turn ride the
+   hash),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -370,6 +450,19 @@ blood feuds stay in the human player's hands.
   their named pins — `GRUDGE_STEP`→0 (weight law + stack-flip red), decay
   removed (weight law + cooled-revert red), cap removed (weight law: n:9
   scores 42), `markGrudge`→no-op (the 4 record pins + accumulation red).
+  Rung 9: the gauntlet — 11 hand-mutants, all killed on their named pins:
+  hunt→null (the redirect A/B), memory sort flipped (the fresher-memory
+  pin), duty gate + chain head dropped (the cart pin — also the shrine
+  and ford floors), hunt above seen — the strong law (the prey-in-view
+  pin — and the ford floor back to 7/40, the measured narrowing),
+  wounded yield to a grudge (the wounded pin), the alive check dropped
+  (dead-are-not-prey), trail-less fallback (the fog pin), first-found
+  order (the hottest-first pin), the tie takes the farther trail (the
+  nearer-trail pin), `GRUDGE_FADE` 6→7 (the cooled pin — also the
+  rung-8 weight law), lastSeen off the hash (both hash pins). The A/B
+  scene's first cut had both trails overlapping in range — neither pin
+  could fail a mutant; the trails now diverge and the redirect pin is
+  two-sided.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 

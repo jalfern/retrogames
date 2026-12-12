@@ -1459,20 +1459,29 @@ const strikeReach = (gs, u, c, rr) => {
     // ghost second — the "prey in view" pin below documents that narrowing.
     //
     // A/B — the stamp redirects. The vigil (id 0) sees nothing: both foes
-    // stand ≥ 10 hexes out, beyond its 6 sight. Two hand-set trails: the
-    // ungrudged fighter's is FRESH (turn 5), the grudged killer's is OLDER
-    // (turn 2, age 4 of 6 → weight 10·⅓ > 0). Without the stamp the memory
-    // branch takes the fresher trail; with it the hunt takes the killer's —
-    // and the killer stands at (13,8), so approaching the (5,3) trail proves
-    // the trail (not the ghost's current tile) was the target.
+    // stand ≥ 10 hexes out, beyond its 6 sight. Two hand-set trails in
+    // DIVERGING directions, both at distance 5: the ungrudged fighter's is
+    // FRESH (turn 5, east, (7,6)); the grudged killer's is OLDER (turn 2,
+    // age 4 of 6 → weight 10·⅓ > 0, south-west, (1,11)). Without the stamp
+    // the memory branch takes the fresher trail — the step lands on (3,6),
+    // distance 5 from the killer's trail; with it the hunt takes the
+    // killer's — the step lands on (1,7)/(2,7), distance 5–6 from the fresh
+    // trail. The redirect pin is two-sided on purpose: a hunt-for-memory
+    // swap lands at distance 5 from the killer's trail and fails its first
+    // clause; a memory-order flip lands 5–6 from the fresh trail and fails
+    // pin 1. (The first cut of this scene put the trails at (7,6)/(5,3):
+    // both 5 out, every landing tile within 5 of BOTH — neither pin could
+    // fail a mutant. The gauntlet caught it; the trails now diverge.) The
+    // killer stands at (13,8), far from both — approaching the trail proves
+    // the trail, not the ghost's current tile, was the target.
     const huntScene = (stamped) => {
         const g = scene([
             { side: 0, cls: 'vigil', c: 2, r: 6 },
             { side: 1, cls: 'fighter', c: 12, r: 6 },
             { side: 1, cls: 'fighter', c: 13, r: 8 },
         ], { turn: 6 })
-        g.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }     // fresh, ungrudged
-        g.lastSeen[0][2] = { c: 5, r: 3, turn: 2 }     // older — the killer's
+        g.lastSeen[0][1] = { c: 7, r: 6, turn: 5 }     // fresh, ungrudged — east
+        g.lastSeen[0][2] = { c: 1, r: 11, turn: 2 }    // older — the killer's — south-west
         if (stamped) g.grudge[0].set(2, { n: 1, t: 2 })
         return g
     }
@@ -1488,7 +1497,8 @@ const strikeReach = (gs, u, c, rr) => {
         const u1 = at(gsH2, 0)
         cpuActUnit(gsH2, u1)
         r.check('rung 9 A/B: the grudge redirects the hunt to the killer\'s older trail',
-            hexDist(u1.c, u1.r, 5, 3) < 5, `landed (${u1.c},${u1.r})`)
+            hexDist(u1.c, u1.r, 1, 11) < 5 && hexDist(u1.c, u1.r, 7, 6) >= 5,
+            `landed (${u1.c},${u1.r})`)
     }
 
     // DUTY OUTRANKS VENGEANCE — the hauling cart never even computes a hunt:
