@@ -754,6 +754,18 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       <path d={bootHorizon.nearRim} fill="none" stroke={`rgba(${accent.glow},0.30)`} strokeWidth="0.46" />
                     </svg>
                   </div>
+                  {/* #6723 art pass — compact fill-cards only (desktop byte-identical):
+                      the teaching block (hairline + verb bar + sheet, pinned to the foot)
+                      sat ON the near ridge's crest rim-light, so the warm-tan legend lines
+                      were sliced by the crest glow and the hairline read as a squiggle on
+                      the hillside — ART.md §3 (readability). A compact-only foot scrim washes
+                      the foot in card-ground so the teaching text reads on the land, not
+                      through it. zIndex 0 (same as the ridge, painted after it) and never
+                      above the contents wrapper (zIndex 1); the status cluster up top keeps
+                      its void. */}
+                  {fillCard && (
+                    <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '42%', pointerEvents: 'none', zIndex: 0, background: 'linear-gradient(to top, rgba(3,4,9,0.94) 0%, rgba(3,4,9,0.78) 34%, rgba(3,4,9,0.42) 62%, transparent 100%)' }} />
+                  )}
                   {/* Contents ride above the dust — a speck must never glow over
                       the title or the legend (#5500-ish polish). The inner wrapper
                       keeps the same centered column; the two blocks are split into
