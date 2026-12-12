@@ -886,10 +886,18 @@ Honest residue after rung 20 — measured, not assumed:
 - **Storm flip-capable air is still 0.0%** on the 12-seed probe (max air
   0.44 s < 0.517 s needed): the storm's air budget is real-air hops, not
   flip air. A storm flip law would need the air budget itself (a different
-  rung's target — the launch threshold family), not the carry-off.
+  rung's target — the launch threshold family), not the carry-off. **Rung 21
+  took the family and the gap is structural**: max launch vy 1.40 vs the
+  2.53 m/s flat-water flip floor (VY_FLIP = FLIP_T·G/2) — even the shallowest
+  launchable face at max grounded speed (~18) only carries vy ≈ 1.62. Only
+  the carry-off coefficients (rung 20's pinned law) could close it — a
+  different rung.
 - The 7.5 speed gate still blocks ~40% of kicker opportunities in both bays
   (measured census): a slow hull over a falling face gets no launch. That is
-  a designed gate, untouched here.
+  a designed gate, untouched here — **proven benign by rung 21**: speed ≤
+  7.5 over surfVy < −1.90 floors the carry-off at 0 anyway, so the gate
+  blocks level skips, never real air (0 of 4379 blocked opportunities
+  carried a real-air counterfactual; 0 of 5246 re-measured post-cure).
 - **Pins**: five rung-20 pins in `tidalcheck` run the probe's own loop on 6
   seeds × 2 bays (win-pin seeds 7/42/99/1234 + disease seeds 6168/424242),
   brackets measured on that protocol (baseline down 46.9%/67.9%, storm
@@ -899,6 +907,74 @@ Honest residue after rung 20 — measured, not assumed:
   the hand-copy law. Mutant `--mutate=carrydown` (floor removed → the raw
   sum returns) proves the pins red. 457/457 green with the cure; the
   win-pins are the bracket that rejects floor 0.5.
+
+## Rung 21 — the launch-threshold family: one kicker law, the storm hair retired (#6168)
+
+The fresh measured target after rung 20: `LAUNCH_VY_STORM` (−2.35) was the
+last launch constant with **inferred** provenance — "a hair higher threshold
+keeps lines rideable", never measured off the sim. And it predated the floor:
+when the raw carry-off sum could throw the hull DOWN, the bigger storm sea
+meant more down-throws, so the hair suppressed them to keep lines rideable.
+With the floor in place, `scripts/probe21.mjs` asks whether the hair still
+earns its keep — and what the 7.5 speed gate actually blocks.
+
+**The disease, measured (probe21, 12 seeds × 2 bays, baseline): the hair only
+steals air now.** The band between the two thresholds, `surfVy ∈ [−2.35,
+−1.90)`, held 1758 grounded-fast-hull episodes; the storm hair stole 562 of
+them (the face reversed inside the band, no launch). 70.3% of the stolen
+carried a real-air counterfactual (mean vy 0.58, max 1.45) — launches the
+sunny law would have flown and the storm hair grounded. Post-cure the band
+still sees episodes (the sea makes them) but only 223 of 1504 reverse
+naturally — the hair was the suppressor.
+
+**The 7.5 gate stays — proven, not just measured.** Structurally benign:
+`surfVy < −1.90 && speed ≤ 7.5` ⇒ `max(0, surfVy*0.85 + speed*0.18) ≤ 0`, so
+the gate can only block launches that would floor at zero anyway. Census: 0
+of 4379 blocked opportunities carried a real-air counterfactual (0 of 5246
+re-measured post-cure). It blocks level skips, never real air — the "~40%
+blocked" residue retires with the proof.
+
+**The cure: delete the hair — one `LAUNCH_VY = −1.90` for both bays.** No new
+constant to infer; the provenance is faithfulness repair (the rung-20
+principle): the law the comment always promised, for both weathers.
+
+**The sweep (probe22, win-pin protocol — 6 seeds × 2 bays):**
+
+| | sunny wins | storm wins | storm launches/race/craft | storm real-air | ratio |
+|---|---|---|---|---|---|
+| baseline (hair) | 6/6 | 5/6 — loss 424242 | 114.4 | 27.6% (568) | 1.81 |
+| **cure (one law)** | **6/6** | **6/6** | **166.2 (+45%)** | **24.7% (740)** | **2.63** |
+
+The cure is a net win: the hero's storm loss 424242 is cured (probe22b — an
+8.45 s win; the stolen launches buy the crest), and the storm still launches
+more than sunny, now by 2.63×. On the 12-seed anatomy protocol the cure holds:
+hero 11/12, ratio 2.41, launches 153.6, real-air 25.5%.
+
+**Honest costs, measured:** the real-air FRACTION dilutes 27.6% → 24.7% — the
+cure returns the hair's 562 stolen episodes as launches, some of them marginal
+hops — but ABSOLUTE real-air launches rise 568 → 740 (+172), and the ≥20% pin
+holds with margin. The 12-seed loss moves 424242 → 2026: a close rank-2,
+1.45 s margin, on a non-pin seed. Win-pins stay the sweep-level criterion
+(rung-20 convention), not a hard tidalcheck pin — the cure must not lose more
+seeds than the baseline: pin protocol 5/6 → 6/6, 12-seed lateral (the loss
+just moves).
+
+- **Pins**: two rung-21 pins in `tidalcheck` — the launch law is the hand-copy
+  one-liner (`surfVy < LAUNCH_VY && c.speed > 7.5 && !c.finished` present,
+  `LAUNCH_VY_STORM` absent), and the hair's air comes home (storm launches
+  ≥ 140 per race per craft on the win-pin protocol; hair 114.4, cure 166.2 —
+  the floor separates them with margin). Mutant `--mutate=hairback` (storm
+  ternary restored, literal −2.35) proves both red. 459/459 green with the
+  cure; the five rung-20 pins hold untouched.
+- **The storm flip gap is structural — honest residue.** The flip gap rung 20
+  flagged (max air 0.44 s < 0.517 s) is not the threshold's fault: the storm
+  air budget tops out at max launch vy 1.40 vs the 2.53 m/s flat-water flip
+  floor (VY_FLIP = FLIP_T·G/2, FLIP_T = FLIP_BAND/FLIP_RATE) — gap 1.13 m/s.
+  Even the shallowest launchable face (surfVy just under −1.90) at max
+  grounded speed (~18) only carries vy ≈ 1.62, still under the floor. Only
+  the carry-off coefficients (rung 20's pinned law) could close it — a
+  different rung's target. The threshold family is done: one law, both bays,
+  measured provenance.
 
 ## Honest gaps (rung 3)
 
