@@ -4740,7 +4740,7 @@ const GrindCityGame = () => {
                 // thinnest yield ratio (opacity / fade, 3 dp — 1 while no two
                 // films share pixels, < 1 exactly at a crossing), so a browser
                 // leg can prove the crossing keeps ONE alpha on the page.
-                alphaProbe: () => ({ rings: ripples.rings().length, thin: Math.round(ripples.crossAlpha() * 1000) / 1000 }),
+                alphaProbe: () => ({ rings: ripples.rings().length, thin: Math.round(ripples.crossAlpha() * 1000) / 1000, share: Math.round(ripples.thinShare() * 1000) / 1000 }),
                 // #3941 slice 172 — POLISH probe: the session's steel at a
                 // glance (painted ring count across all rails + max alpha), so
                 // a browser leg can prove the rails remember the run — and
