@@ -271,11 +271,12 @@ export function buildFloor(roomIdx, seed, w = 256) {
     pool.addColorStop(1, 'rgba(255,236,190,0)')
     g.fillStyle = pool
     g.fillRect(0, 0, w, 224)
-    // seeded grain (same count/layout as before)
-    for (let i = 0; i < Math.round(900 * w / 256); i++) {
+    // seeded grain: fewer, lighter motes that read as dust in the spotlight
+    // (the old near-black speckle field read as grime, not studio concrete)
+    for (let i = 0; i < Math.round(460 * w / 256); i++) {
         const x = Math.floor(rnd() * w), y = Math.floor(rnd() * 224)
         const b = rnd()
-        px(g, x, y, 1, 1, b < 0.5 ? '#1d1d29' : b < 0.8 ? '#101018' : '#22222f')
+        px(g, x, y, 1, 1, b < 0.4 ? 'rgba(255,236,190,0.10)' : b < 0.75 ? '#1b1b26' : 'rgba(150,216,255,0.09)')
     }
     // grid: faint minor cells, stronger major lines every 64px
     g.lineWidth = 1
@@ -293,15 +294,15 @@ export function buildFloor(roomIdx, seed, w = 256) {
     // action, not a hazard zone (the old 6px glow edge played right over the actors)
     const mx = Math.round(w / 2)
     const dTop = 86, dMid = 113, dBot = 144, dHalf = 28
-    g.fillStyle = 'rgba(255,93,93,0.045)'
-    g.strokeStyle = 'rgba(255,93,93,0.07)'
+    g.fillStyle = 'rgba(255,93,93,0.075)'
+    g.strokeStyle = 'rgba(255,93,93,0.12)'
     g.lineWidth = 4
     g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.fill(); g.stroke()
-    g.strokeStyle = 'rgba(255,120,110,0.20)'
+    g.strokeStyle = 'rgba(255,120,110,0.28)'
     g.lineWidth = 1
     g.beginPath(); g.moveTo(mx, dTop); g.lineTo(mx + dHalf, dMid); g.lineTo(mx, dBot); g.lineTo(mx - dHalf, dMid); g.closePath(); g.stroke()
     // cracks: seeded hairlines crawling in from two vertices toward the heart
-    g.strokeStyle = 'rgba(255,150,140,0.18)'
+    g.strokeStyle = 'rgba(255,150,140,0.26)'
     const crack = (x0, y0, x1, y1) => {
         let x = x0, y = y0
         g.beginPath(); g.moveTo(x, y)
