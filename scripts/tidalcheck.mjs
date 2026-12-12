@@ -315,7 +315,11 @@ if (MUT) {
         // #6168 rung 20 — the carry-off floor dies: the raw sum throws the hull
         // DOWN again (measured: 67.9% of storm launches on the pin protocol,
         // min -4.79 u/s) — the kicker skip-and-slams in the marquee weather.
-        carrydown: { from: 'c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)', to: 'c.vy = surfVy * 0.85 + c.speed * 0.18', note: 'the carry-off floor dies — kickers throw the hull down again (#6168)' },
+        carrydown: { from: 'c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20)', to: 'c.vy = surfVy * 0.85 + c.speed * 0.20', note: 'the carry-off floor dies — kickers throw the hull down again (#6168)' },
+        // #6168 rung 24 — the carry-off speed coefficient dies back to 0.18: the
+        // launch margin thins to 4.4 (measured: pin-protocol storm launches
+        // 153.3 -> 144.4, skip share 43.6% -> 49.2%) — the thinnest pin returns.
+        carryold: { from: 'c.speed * 0.20) + Math.max', to: 'c.speed * 0.18) + Math.max', note: 'the carry-off rides the old 0.18 — the launch margin thins to 4.4 (#6168)' },
         // #6168 rung 21 — the storm hair returns: a -2.35 kicker threshold in the
         // marquee weather re-steals the band the rung-20 floor made rideable
         // (measured: 562 stolen air episodes, 70.3% real-air counterfactual).
@@ -4015,8 +4019,11 @@ console.log('\n24. the hull reflection (rung 9)')
         perCraft('sunny') >= 40 && perCraft('storm') >= 40 && S.sunny.zero === 0 && S.storm.zero === 0,
         `${perCraft('sunny').toFixed(1)}/${perCraft('storm').toFixed(1)}`)
     const simSrc20 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    // rung 24 (#6168) moved the speed coefficient 0.18 -> 0.20 (the measured
+    // carry-off law); the floor the pin exists for — Math.max(0, ...) — is
+    // untouched, byte-identical.
     ok('rung 20: the carry-off is the measured law (hand-copy match)',
-        simSrc20.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18)'))
+        simSrc20.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20)'))
 }
 
 // ---- rung 21 (#6168): the launch-threshold family — one kicker law, the storm hair retired ----
@@ -4097,8 +4104,11 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('rung 22: storm sends flip — >=16% of storm launches fly the flip band (baseline 14.9%, cure 17.4%)',
         share >= 0.16, `${(share * 100).toFixed(1)}% (${flipAir}/${launches})`)
     const simSrc22 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    // rung 24 (#6168) moved the speed coefficient 0.18 -> 0.20 inside the
+    // carry-off sum; the rung-20 floor and the rung-22 kick term are
+    // byte-identical (the kick rides the same line the pin hand-copies).
     ok('rung 22: the crest-kick bonus is the measured law (hand-copy match — rung-20 floor byte-identical)',
-        simSrc22.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.18) + Math.max(0, c.speed - 13) * 0.4'))
+        simSrc22.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4'))
 }
 
 // ---- rung 23 (#6168): the handstand's window fits the air — the full charge is reachable ----
@@ -4142,6 +4152,56 @@ console.log('\n24. the hull reflection (rung 9)')
     const simSrc23 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
     ok('rung 23: the handstand step is the measured law (hand-copy match)',
         simSrc23.includes('const HAND_STEP = 0.4'))
+}
+
+// ---- rung 24 (#6168): the launch margin — the carry-off rides the 0.20 law ----
+// The disease the sampler named (probe-tidal-launch-timing, this rung): the
+// storm launch floor was the thinnest pin on the board — rung 23's handstand
+// window legitimately thinned the census 147.6 -> 144.4 against the >=140
+// floor (margin 4.4), and the anatomy said WHY the margin was fragile: 49.2%
+// of storm launches were vy === 0 LEVEL SKIPS (med airT 0.02 s), and one
+// rival's sunny line launched 19.9/race against its sibling's 138.7. The
+// attribution was exact: rung 23's whole loss rode seed 99's r2 (194 -> 176;
+// every other seed identical) — the reachable full charge made the rival hold
+// the handstand brake longer and bleed way on bailed exits.
+// The sweep (8 candidates, live-sweep discipline, the sampler as the measuring
+// stick) found ONE point that heals the margin without losing a pin: the
+// carry-off speed coefficient 0.18 -> 0.20. Launches carry real vertical now
+// (storm med launch vy 0.02 -> 0.15), the skip share falls (49.2% -> 43.6%
+// storm, 39.8% -> 22.6% sunny), the r1 desert heals (19.9 -> 40.8), and the
+// census jumps 144.4 -> 153.3 — margin 13.3, three times the old headroom.
+// Rejected on measured losses: 0.19 (launches 159.8 but hero A 4/6 B 9/12 —
+// the win criterion breaks), 0.22 (launches 129.6, under the floor), the
+// LAUNCH_VY band (-1.85: hero 5/6 + 10/12; -1.80: under the floor), the
+// crest-kick family (K 12.6/12.8: 12.6 loses an anatomy hero win; B 0.35/0.45:
+// under the floor — probe24's K=13 B=0.4 optimum holds), the 7.0 gate (+3.3
+// margin, junk skips 49.9%). 0.20 is a knife-edge the way K=13 B=0.4 was:
+// the sweep's only all-pins point, recorded here so the next rung measures
+// from a healed margin instead of a flagged one.
+// The pin runs the rung-20/21 protocol (6 seeds, storm): the floor 148
+// separates the old law (144.4, red) from the cure (153.3, green); the
+// hand-copy pins the measured law. Mutant carryold (0.20 -> 0.18) goes red.
+{
+    const SEEDS = [7, 42, 99, 1234, 6168, 424242]
+    let stormLaunches = 0
+    for (const seed of SEEDS) {
+        const gs = makeGame(seed, 'storm')
+        const prevAir = gs.crafts.map(() => false)
+        let tick = 0
+        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
+            step(gs, autoPad(gs)); tick++
+            gs.crafts.forEach((c, i) => {
+                if (c.airborne && !prevAir[i]) stormLaunches++
+                prevAir[i] = c.airborne
+            })
+        }
+    }
+    const perCraft = stormLaunches / (SEEDS.length * 3)
+    ok('rung 24: the launch margin is healed — storm launches >=148 per race per craft (0.18 law 144.4, 0.20 law 153.3)',
+        perCraft >= 148, `${perCraft.toFixed(1)}`)
+    const simSrc24 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 24: the carry-off is the measured 0.20 law (hand-copy match)',
+        simSrc24.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4'))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

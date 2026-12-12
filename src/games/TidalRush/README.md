@@ -1068,6 +1068,44 @@ margin (4.4) is the thinnest pin on the board — the next launch rung
 re-measures it first (probe26's sampler is the tool; the launch-timing
 hypothesis itself is dead — probe25).
 
+## Rung 24 — the launch margin heals: carry-off rides the 0.20 law (#6168)
+
+The sampler rung-23 flagged for ships: `probe-tidal-launch-timing.mjs`
+(the measurement record is its own docstring). One candidate measured live:
+the carry-off coefficient at the launch law — `surfVy * 0.85 + speed * 0.18`
+→ `speed * 0.20`. The 6-seed storm protocol census went **144.4 (+4.4 over
+the 140 floor) → 153.3 (+13.3)**; every per-seed launch went up except 1234
+(157→133 — rivals gained more there than the hero).
+
+The sweep record (8 candidates, node exact-string edit→verify→measure→
+restore driver over the sampler): rejected LAUNCH_VY −1.85/−1.80 (hero loses
+win pins), K = 12.6 (anatomy hero win), B = 0.35/0.45 (storm under floor),
+gate 7.0 (junk skips); the plateau runs 0.19 (hero A 4/6, B 9/12) and 0.22
+(129.6 under floor) bracket 0.20 — the sweep's only all-pins point, same
+knife-edge discipline as probe24's K = 13 / B = 0.4. The mechanism: 0.18 was
+measured at HAND_STEP 0.5; the reachable full handstand charge at 0.4 makes
+rival r2 hold brake longer (EXIT_BRAKE band) and bleed way on bailed exits —
+seed 99 alone carried the margin loss (194 → 176).
+
+The 0.20 win pins: all §7 win pins hold (sunny [1,7,42,99,1234] + storm
+[1,7,42,99]); hero anatomy 12/12 + pin protocol 6/6 both bays; flip 17.6% →
+18.3%; full-charge airs 2 → 3 (max air 1.38 s, still inside rung-23's 1.364 s
+window); storm/sunny ratio 2.14 → 2.67; storm median launch vy 0.02 → 0.15.
+
+**Pins and mutant.** Rung-24 pins: the census floor ≥148 on the 6-seed
+protocol (bracket: the 0.18 law reads 144.4 red, the 0.20 law 153.3 green —
+the floor sits under the measured cure because seed 99's share is the whole
+risk) + the full carry-off line hand-copy pinned with the measurement record
+as its comment. The rung-20/22 source-pin hand-copies carry 0.20 now; the
+mutant table moved `carrydown`'s target to 0.20 and gained `carryold` — the
+revert-mutant belt-and-suspenders this repo asked for (a reverted coefficient
+fails the line hand-copy, not just the census). Mutant `carryold` proven red
+on both rung-24 pins. tidalcheck **473/473**.
+
+Honest gaps: the margin is still carried by one law constant at a knife-edge
+point (0.19 and 0.22 both fail) — a future sea-law rung that moves exit
+speeds re-measures this first, sampler in hand. Arming (#6570) untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
