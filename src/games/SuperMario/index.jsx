@@ -117,6 +117,21 @@ const GRAIN = [
     [[7, 6, 1], [3, 12, 1], [13, 12, 1], [9, 8, 0], [5, 9, 0], [11, 5, 0]],
 ]
 
+// ---- Brick grain (#6495 art pass) ------------------------------------------
+// The floating brick rows are the frame's one surface with no texture: the
+// ground got grain (#6102), the hills got grain (#6109), the sky got bands
+// (#5587), but bricks were a flat fill with mortar lines only. Same packed-
+// speckle idea, but every speck is placed in the interior of a brick cell,
+// kept off the mortar lines (y=7 and y=15, x=7 in the top band; x=3 and x=11
+// in the bottom band) so the mortar stays crisp and the light lip stays put.
+// Three patterns keyed off the tile's draw position (x >> 4), so adjacent
+// tiles (and courses) differ instead of tiling one motif.
+const BRICK_GRAIN = [
+    [[2, 3, 1], [5, 5, 0], [10, 2, 1], [13, 4, 0], [1, 11, 0], [6, 12, 1], [9, 9, 0], [13, 12, 1]],
+    [[3, 4, 0], [6, 2, 1], [10, 5, 0], [12, 2, 1], [1, 10, 1], [5, 12, 0], [9, 12, 1], [13, 9, 0]],
+    [[2, 2, 0], [5, 4, 1], [9, 3, 0], [12, 5, 1], [1, 12, 1], [6, 10, 0], [9, 11, 0], [13, 12, 1]],
+]
+
 // ---- Hill grain (#6109 art pass) ----------------------------------------
 // The same packed-grain idea as GRAIN, but for the foliage mounds: speckles in
 // the mound's OWN frame ([dx, up-from-base, light?]) so parallax never shimmers
@@ -1872,6 +1887,14 @@ const SuperMarioGame = () => {
                 ctx.fillRect(x, y + 7, TILE, 1); ctx.fillRect(x, y + 15, TILE, 1)
                 ctx.fillRect(x + 7, y, 1, 7); ctx.fillRect(x + 3, y + 8, 1, 7); ctx.fillRect(x + 11, y + 8, 1, 7)
                 ctx.fillStyle = P.groundLight; ctx.fillRect(x, y, TILE, 1)
+                // #6495: packed-grain specks in the cell interiors — same idea
+                // as GRAIN (#6102) / HILL_GRAIN (#6109) so the brick course
+                // reads as a textured surface, not a flat ribbon.
+                const grain = BRICK_GRAIN[((x >> 4) * 7 + (y >> 4) * 13) % 3]
+                ctx.fillStyle = P.groundLight
+                for (const [dx, dy, light] of grain) if (light) ctx.fillRect(x + dx, y + dy, 1, 1)
+                ctx.fillStyle = P.brickLine
+                for (const [dx, dy, light] of grain) if (!light) ctx.fillRect(x + dx, y + dy, 1, 1)
             } else if (t === QUESTION) {
                 const bob = Math.sin(tick * 0.15) > 0 ? 0 : 1
                 ctx.fillStyle = P.block; ctx.fillRect(x, y, TILE, TILE)

@@ -279,6 +279,49 @@ r.check('gamepad hidden on attract', onAttract === 0, `found=${onAttract}`)
 }
 
 {
+    // #6495 art pass — the floating brick rows were the frame's one surface with no
+    // texture: flat fill + mortar lines only (ground got grain #6102, hills #6109).
+    // Now packed speckle in the tile interiors — light+dark, same stroke language.
+    // Teleport to the two-tier cluster (cols 20-24, row 5); Mario stands on col 21
+    // (view x 107.5+, y 64..80) and the ? at col 22 is past view x 123.5 — both sit
+    // outside the sampled band. Sample the col-20 brick tile interior (view x 92..108,
+    // y 82..86: lip at y=80, mortar line y=87 and the vertical x+7 strip at view 98.5
+    // excluded for the dark check via a narrower left box). The flat fill carried
+    // zero light px there.
+    await fresh()
+    await page.evaluate(() => window.__marioTest.start())
+    await page.waitForFunction(() => window.__marioTest.getState().state === 'play', null, { timeout: 8000 })
+    await page.evaluate(() => window.__marioTest.teleport(21, 5))
+    await page.waitForTimeout(120)
+    const brick = await page.evaluate(() => {
+        const cv = document.querySelector('canvas')
+        const g = cv.getContext('2d')
+        const W = cv.width, H = cv.height
+        const cy = (ly) => Math.round(H * ((ly + 0.5) / 240))
+        const cx = (lx) => Math.round(W * ((lx + 0.5) / 256))
+        const box = (ly0, ly1, lx0, lx1) => {
+            const y = cy(ly0), x = cx(lx0)
+            const h = Math.max(1, cy(ly1) - y), w = Math.max(1, cx(lx1) - x)
+            const d = g.getImageData(x, y, w, h).data
+            const counts = new Map()
+            for (let i = 0; i < d.length; i += 4) {
+                const k = `${d[i]},${d[i + 1]},${d[i + 2]}`
+                counts.set(k, (counts.get(k) || 0) + 1)
+            }
+            return counts
+        }
+        const LIGHT = '232,144,88', LINE = '106,40,0'
+        const lightBox = box(82, 86, 92, 108)
+        const darkBox = box(82, 86, 92, 97)
+        return { light: lightBox.get(LIGHT) || 0, dark: darkBox.get(LINE) || 0 }
+    })
+    r.check('#6495 brick grain: interior carries light speckle (flat fill: zero)',
+        brick.light >= 6, `light=${brick.light}`)
+    r.check('#6495 brick grain: interior carries dark speckle (flat fill: mortar only)',
+        brick.dark >= 6, `dark=${brick.dark}`)
+}
+
+{
     // #6109 art pass — the foliage mounds were flat monochrome steps: the one
     // large surface in the frame with no tile grammar (the ground got it in
     // #6102). Now they speak the same stroke language: a light top lip on the
