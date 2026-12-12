@@ -1766,6 +1766,91 @@ session receipts the first 512 and flags it (proven at cap(48) by the
 extended rung-32 legs). Trick landings remain carried by the jolt band
 (rung 31), not this series. Arming (#6570) closed at Σ69 — untouched.
 
+## Rung 34 — the knot receipt: the fourth player-visible read (#6168)
+
+Rung 28 pinned the settle knot's COUNT — `taxTells`, one per plain
+chatter landing — but never its VALUE. The knot is the fourth
+player-visible read: the law writes it from the consumed `q` through
+the retention renormalization (`EXIT_MIN` 0.80 / `EXIT_MAX` 1.00), and
+the stern stitch consumes it at touchdown (ribbon = KNOT_L · knot).
+The receipt records the pair `[q, knot]` exactly as written, so the
+tell can no longer drift from the law that produced it.
+
+### Measurement first (`node scripts/probe-tidal-knot.mjs`)
+
+12 natural races (seeds 7, 11, 42, 99, 1234, 6168 × sunny/storm), the
+contract's own `step`, the probe mirroring the presentation's
+classification exactly (plain = `!send`, trick via `lastLand`): 3031
+landings, 1833 plain-chatter receipts, 0 law failures — every written
+knot sits on `(1 − (EMIN + q·(EMAX − EMIN)))/(1 − EMIN)` for the q it
+was written from, hand-copied constants, EPS 1e-12, over q ∈ [0.3763,
+0.9999]. Knot median 0.1545, p90 0.3315, max 0.6237 — the read varies.
+Discriminators on the same 1833: stale write (one-tick decay) 1821/1833
+fail, constant 0.15 fails, drift disease (`0.4 − 0.4q`) 1833/1833 fail,
+inverted q 1833/1833 fail. Trick landings never knot: 0 trick-chatter
+across all 12 races while 4 trick-sends occurred — structural (the
+trick branch has no knot path), measured anyway. The probe refuses to
+run if the sim's law constants move off 0.80/1.00 (exit 2), so the
+hand-copied formula can't silently go stale.
+
+### The change (index.jsx census only — no presentation, no sim)
+
+- `hopViz` gains `knotCount` / `knotSeries` / `knotSeriesCapped`. The
+  receipt sits at the write site — right after the `settleKnot[c.id]`
+  assignment and `taxTells += 1`, inside the plain branch — under the
+  same mutable `seriesCap` guard as rungs 30–33.
+- The cap threshold is session-level and never reset (rung 33's
+  precedent); both reset paths (`startRaceWith` and the harness reset)
+  clear all three knot fields INCLUDING the capped flag.
+- `sim.js` untouched; no new pixels ship.
+
+### The proof (tidaldrive, three new legs + four rung-32 legs extended)
+
+Seed 11, 120 s of world time (138 written knots):
+
+- `knot series covers every written knot` — uncapped,
+  `series.length === knotCount` (138/138); capped, the flag and 512.
+- `every written knot sits on the retention law` — the leg re-derives
+  the FULL renormalization from hand-copied `EXIT_MIN`/`EXIT_MAX`
+  (tidalcheck §21 discipline applied to the written value): today the
+  formula is algebraically 1−q, but the formula is what's pinned — the
+  tell follows any law move. lawFails=0, n=138. The `length > 0`
+  guard means an empty series fails the leg instead of passing vacuously.
+- `knot receipt ties to the settle-knot tell` —
+  `knotCount === taxTells && taxTells > 0`: the receipt rides exactly
+  where the tell fires; the only catcher of a silently dropped receipt.
+- The four rung-32 cap legs assert the knot fields too: cap fires at
+  the scaled threshold (`knot=48/130 capped=true`), the cap survives
+  the race ending (`knotN=48` on `over`), and both reset clears zero
+  the knot fields including the flag.
+
+### Proven it can fail (two hand-breaks, one line each)
+
+- The value disease (drifted floor: `retention = 0.92 + q·0.08`,
+  denominator still 0.20): the law leg RED, lawFails=102/134 — not
+  134/134, because q=1 pairs write knot 0 under BOTH formulas (the 32
+  perfect-exit pairs agree); the leg still catches the disease on every
+  other pair. Coverage and tie stayed GREEN (the count is still the
+  truth): the disease is the VALUE, and only the law sees it. Restored
+  → GREEN.
+- The absence disease (whole receipt gated off): all three rung-34
+  legs RED — coverage on `series=0 written=0`, the law leg caught by
+  the length guard at `n=0` (vacuity is a failure, not a pass), tie on
+  `knotCount=0 taxTells=138` — while the rung-28/33 taxTells legs
+  stayed GREEN: the count survives, the value is gone. Restored →
+  GREEN; the 138-knot census reproduces.
+
+Honest gaps: the law leg proves the WRITTEN pair is the law's output
+for the consumed q — it does not re-derive the sim's internal brake
+decision (sim-side, pinned by tidalcheck §21). The 512-pair cap
+truncation is proven at cap(48) where the mechanism is identical; no
+natural session reaches 512. Trick exclusion is structural (the trick
+branch has no knot path) and was measured (0 trick-chatter, 4
+trick-sends), not derived from sim internals. The knot VALUE receipt
+does not re-prove the knot COUNT (rung 28) or the exit-Q consumption
+(rung 33) — it rides beside them. Arming (#6570) closed at Σ69 —
+untouched.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
