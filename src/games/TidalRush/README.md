@@ -976,6 +976,56 @@ just moves).
   different rung's target. The threshold family is done: one law, both bays,
   measured provenance.
 
+## Rung 22 — the crest-kick bonus: the storm sends flip (#6168)
+
+Rung 21's honest residue, cured. The storm air budget topped out at max
+launch vy 1.40 against the 2.53 m/s flat-water flip floor (VY_FLIP =
+FLIP_T·G/2, FLIP_T = 0.517 s) — gap 1.13 m/s — so a landed storm flip was
+structurally unreachable: max air 0.44 s < the flip band. Rung 21 named the
+only lever (the carry-off coefficients, rung 20's pinned law); this rung
+measures it and pulls it.
+
+**The window, measured (probe23, storm strong tail): empty at baseline, and
+the wrong cure fills it.** The strong tail (speed above the storm knee) was
+flat-water non-flip air — baseline flip potential 0. The A-family (a uniform
+bump on the carry-off sum) is rejected in the window: it inflates storm
+strong-tail real-air to 100% — air everywhere, no law. The C-family keeps the
+rung-20 floor BYTE-IDENTICAL (its hand-copy pin survives untouched) and rides
+an additive bonus above a speed knee: `+ max(0, speed − K) · B`. The knee
+sits inside the storm speed census (p75 14.65); K=14 and above inflate
+nothing — the bonus never reaches the band.
+
+**The sweep is the verdict (probe24, live sims): one point holds every pin.**
+K=12 B=0.4: 207 flip-potential launches — and LOSES the storm win-pin #6168
+(hero 5/6) with launches at 137.5, under the ≥140 floor; it repeats the
+rung-20 floor-0.5 disease. K=13 B=0.5: wins hold, launches 135.3 < floor —
+rejected. **K=13 B=0.4, no cap: shipped.** No cap constant to infer — the
+speed governor caps the bonus near 2.4 u/s. The law:
+`c.vy = max(0, surfVy·0.85 + speed·0.18) + max(0, speed − 13) · 0.4`.
+
+**What it buys (probe24, both protocols).** Storm flip-band share 13.4% →
+15.4% on the 6-seed pin protocol, 14.9% → 17.4% on the 12-seed anatomy; max
+launch vy 1.40 → 2.96 (over the 2.53 floor — the gap is closed, not
+narrowed); max air 1.38 → 1.45 s; real-air 25.5% → 28.5%; down-throws still
+0% (the floor is untouched); storm/sunny launch ratio 2.63 → 2.33 (pin
+protocol, floor 1.5) — the storm still launches more. The anatomy loss #2026
+is REPAIRED (11/12 → 12/12). Sunny keeps its wins where they matter:
+flip-air 18.2% → 20.7%, launches flat 63.8 → 63.0, hero 12/12.
+
+**Pins and mutant.** Rung 22: the flip-band share floor ≥16% on the 12-seed
+anatomy protocol (baseline 14.9%, cure 17.4% — the floor separates them) +
+the hand-copy of the full law. Mutant `kickoff` (the bonus stripped — the law
+reverts to rung 21) goes red on both: flip-air falls to exactly the baseline
+14.9%. `carrydown` still caught (sunny min −1.56, storm min −3.47),
+`hairback` unchanged. 461/461 green.
+
+**Honest residue.** Landed storm flips are still rare (0.08 → 0.17 per race,
+anatomy protocol) — the band is open, but the rival trick-arming (0.4%/tick)
+is the bottleneck now: #6570 territory, untouched. Storm launches 166.2 →
+147.6 on the pin protocol — the ≥140 margin is 7.6, thinner than rung 21's
+26; a future launch-timing rung should re-check it. The knee K=13 is a census
+anchor (storm grounded-speed p75 14.65): if the speed census moves, re-anchor.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
