@@ -459,6 +459,58 @@ export function paintLava(ctx, x0, x1, top, H, t) {
     px(ctx, x0, top, x1 - x0, 1, '#f8f800')
 }
 
+// Bedrock under the ground row (#6516): the arena is cut into stone, not
+// floated over a void. Paint-only stratum from the lava crust line to the
+// canvas floor; paintLava punches the wells through it afterwards, so only
+// the pit-facing walls need the ember light.
+export function paintBedrock(ctx, W, top, H, pits, t) {
+    const h = H - top
+    // cool stone, always lit from above by the slab line
+    const grd = ctx.createLinearGradient(0, top, 0, H)
+    grd.addColorStop(0, '#333a4c')
+    grd.addColorStop(0.45, '#262b39')
+    grd.addColorStop(1, '#161922')
+    ctx.fillStyle = grd
+    ctx.fillRect(0, top, W, h)
+    // strata seams in stoneTile's carve language: dashed, never solid
+    for (const [ry, col] of [[2, '#3c4356'], [6, '#1d212c']]) {
+        for (let x = 0; x < W; x += 3) {
+            if (((x * 7 + ry * 13) >> 3) % 4 === 0) continue
+            px(ctx, x, top + ry, 2, 1, col)
+        }
+    }
+    // grain specks — deterministic seed, breathe by brightness only
+    let sd = 4194301
+    for (let i = 0; i < 90; i++) {
+        sd = (Math.imul(sd, 1103515245) + 12345) >>> 0
+        const gx = sd % W
+        sd = (Math.imul(sd, 1103515245) + 12345) >>> 0
+        const gy = sd % h
+        const tw = ((t >> 5) + gx + gy) % 7
+        if (tw === 0) continue
+        px(ctx, gx, top + gy, 1, 1, tw === 1 ? '#454d62' : '#20242f')
+    }
+    // ember-lit pit walls: the bedrock columns facing each well catch the
+    // lava light, falling off with distance
+    for (const [x0, x1] of pits) {
+        for (let d = 0; d < 6; d++) {
+            const a = 0.4 - d * 0.06
+            if (a <= 0) break
+            const lx = x0 - 1 - d
+            if (lx >= 0) px(ctx, lx, top, 1, h, `rgba(248,110,0,${a})`)
+            const rx = x1 + d
+            if (rx < W) px(ctx, rx, top, 1, h, `rgba(248,110,0,${a * 0.85})`)
+        }
+        // sparks licking up the walls, seeded per well
+        for (const wx of [x0 - 1, x1]) {
+            if (wx < 0 || wx >= W) continue
+            const ph = ((wx * 1103515245 + 977) >>> 9) % 14
+            px(ctx, wx, top + (((t >> 2) + ph) % 8), 1, 1, '#f8a030')
+            px(ctx, wx, top, 1, 1, '#f87818')
+        }
+    }
+}
+
 // tiny knight glyph for the lives row
 export function lifeGlyph(ctx, x, y, col) {
     px(ctx, x, y + 2, 7, 3, col)

@@ -21,7 +21,7 @@ import { fitFill } from '../../utils/fitCanvas'
 import { makeGame, step, stateHash, WAVES, LAVA_TOP, GROUND_Y, FIXED_DT } from './sim.js'
 import { plan } from './planner.js'
 import { SFX } from './sounds.js'
-import { riderSprite, eggSprite, handSprite, stoneTile, text5, textWidth, paintSky, paintLava, lifeGlyph } from './art.js'
+import { riderSprite, eggSprite, handSprite, stoneTile, text5, textWidth, paintSky, paintLava, paintBedrock, lifeGlyph } from './art.js'
 import { exposeFeedbackState, unexposeFeedbackState } from '../../utils/gameContract'
 
 const SIM_MS = FIXED_DT
@@ -175,6 +175,9 @@ const JoustGame = () => {
                 cursor = Math.max(cursor, g.x1)
             }
             if (cursor < W) pits.push([cursor, W])
+            // bedrock stratum under the whole arena first, then the wells punch
+            // through it (#6516) — no dead black band below the ground row
+            paintBedrock(ctx, W, LAVA_TOP, H, pits, t)
             for (const [x0, x1] of pits) paintLava(ctx, x0, x1, LAVA_TOP, H, t)
             // hands rising from the wells
             const hand = handSprite()
