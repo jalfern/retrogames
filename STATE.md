@@ -1,89 +1,96 @@
 # STATE — RetroGames Arcade (forge lane c, close 2026-12-12)
 
-_Slot c ran a full builder box: one game slice shipped and merged (PR #6642 → main `7ce3a8d`).
-This file supersedes slot b's dry-shelf report (parked at `/tmp/forge/STATE.parked.md`); it
-folds in that box's open questions and rulings so nothing evaporates between lanes._
+_Slot c shipped one game-code fix this box: the HEXWARDENS touch dead-band (#6608),
+merged and prod-verified. This file supersedes the previous slot-c report
+(grind-city-slice-211, PR #6642/#6643); that box's #3941 handoff rides in its own park
+copy and the chain's issue, not here._
 
 ## Now
 
-**GRIND CITY slice 211 shipped — the identity among THREE equals (part of #3941, leg G).**
-PR #6642 → `7ce3a8d`, prod-verified (Vercel `success` on the merge commit; the served bundle
-`index-DIpB9YE6.js` is byte-identical to the slice-210 deploy because slice 211 adds **zero
-engine bytes** — the proof lives in `scripts/grindcheck.mjs`, not in the page).
+**HEXWARDENS #6608 SHIPPED — the bottom board row is tappable on touch.**
+PR #6650 → `9997d11`, prod-verified (Vercel `success` on the merge commit; the served
+chunk `Hexwardens-DF7CQQQq.js` carries the gap-route — `closest("[data-vc]")` routing
+pad-bar gap taps to the board). #6608 CLOSED (shipped).
 
-Three same-tick rings A(0,0,0), B(−0.30,0,0), C(+0.30,0,0) feed one shared-fade ripple.
-The tie EXTENDS twice and never breaks: bases bit-identical every frame, all three wires
-count 2 in FIELD ORDER ([B,C]/[A,C]/[A,B]), carrier 1e-6 and uBase EXACT. Composite identity
-checked in two worlds (float32 |C−fb| < 1e-12; float64 |C−base| < 1e-6); the no-thinning
-disease stays away by ≥0.0153; `crossAlpha()` EXACT on every frame. 34 walk frames (f=10..43),
-31 composite frames (f=13..43), rings die together f=44. Chain **#3941 stays OPEN** —
-multi-stage; legs F/G ride 209/210's feed as-is.
+On a touch viewport the pad bar (`data-vc="1"`, fixed, bottom) covers board row 11, and a
+tap in its transparent gap landed on the bar container, never the canvas — so the bottom
+row was untappable by touch (the d-pad cursor still reached it; playable, but a real
+defect). Fix: `src/games/Hexwardens/index.jsx` funnels every board tap through one
+`tapBoardAt(clientX, clientY)`; the canvas handler owns canvas taps, and a window-level
+`pointerdown` route catches taps whose nearest `[data-vc]` is the bar container itself
+(`=== '1'`) and forwards them to the board. Real pad buttons (own `data-vc` a/b/dpad/…)
+stay pad verbs; the canvas has no `[data-vc]` ancestor (VirtualControls is a sibling of
+the canvas stage), so canvas taps never double-fire. Gated to play + not-paused + live
+`gs` + `!gs.end`. **Game-side only** — no shared-`VirtualControls` change, no board
+shrink. `hexwardensdrive` 34/34 (new seed-independent gap-route regression, proven to
+fail by mutation → 32/34); `hexwardenscheck` 231/231 (no sim/art change); lint + build
+green.
 
-## What shipped underneath this box (records only — owned by their chains)
+## Chain status — HEXWARDENS #6167 (lane c)
 
-- **GRIND CITY slice 210** — PR #6635 → `920b089` (lane c's own previous leg): 3+ ring
-  RESET-under-a-crowd tie leg F green in `grindcheck`. #3941 stays OPEN.
-- **TIDAL RUSH rung 23** — PR #6639 → `a332829` (lane a): `HAND_STEP` 0.5 → 0.4; launch pin
-  margin thinned to **4.4** vs the ≥140 floor — thinnest pin on the board, next launch rung
-  measures it first. Chain **#6168 stays OPEN**; lane a owns it.
-- **POLARITY gap #1** — PR #6637 → `ff0969b` (QA studio): hull body shading, rim light,
-  cockpit glint. #6631 CLOSED; POLARITY has 0 unowned gaps.
+**#6167 stays OPEN** (multi-stage flagship chain). #6608 was a touch-input defect on the
+chain's game, not brain work — fixed under the freeze. The **rung-20 brain/mission-data
+work remains FROZEN on #6586** (lane c; default A = close #6167 at rung 19; deadline
+2026-12-14T09:29:07Z). Past the deadline the warden's sweep takes the default. Do NOT
+start rung-20 / brain work before Jon answers #6586.
+
+## Other merges on main near this box (records only — owned by their chains)
+
+ZELDA art `2aafc3b` (#6649), OUT-RUN art `e3d1e46` (#6648), FIRE-CREW art `70d133b`
+(#6647). Lane c did not touch them; listed so the next box can read main's log cleanly.
 
 ## Next (pick by priority order)
 
-1. **GRIND slice 212 (#3941, lane c):** read the chain comments and the README's slice-211
-   section first — the honest gaps listed there are the seed list. Check the gap owner before
-   starting (#3941 is a live chain; never grab a leg another lane claimed).
-2. **Title-ask window reopens 2026-12-14T05:36Z** — the only door to a new flagship (7-day
-   cap; #6302 is the duplicate, never re-file). Until then the ladder stays as-is.
-3. **Chain handoffs:** TIDAL next rung (#6168, lane a — watcher rejoin ring, launch-margin
-   first). Do not touch.
-4. **SSX (slot e) / HEXWARDENS (slot d):** frozen on **#6586** (lane c — default A closes the
-   rival-AI ladder at rung 19); deadline 2026-12-14T09:29Z. Keep building past the deadline;
-   the warden's sweep takes the default.
-5. **SKYHOOK:** no claim exists; warden won't kick it while idle-kick says NONE.
+1. **HEXWARDENS #6167 (lane c):** frozen on #6586 until Jon answers (deadline
+   2026-12-14T09:29Z). Read the chain comments + #6586 before any rung-20 work. If the
+   default sweeps, #6167 closes at rung 19 — confirm before re-opening anything.
+2. **Title-ask window reopens 2026-12-14T05:36Z** — the only door to a new flagship
+   (7-day cap; #6302 is the duplicate, never re-file). No new flagship asks before
+   2026-12-16 (#5260/#6302).
+3. **The ladder** (steer → next → game-queue → feedback → flagship polish → never-dry):
+   re-derive at step 1 — this box did not re-scan it. #1712 (PLAICRAFT S2) is PARKED by
+   Jon + data-blocked. QA `feedback` items are the QA lane's (#6178 — an idle builder
+   must not pick them up).
 
-## Ruled out — do not re-litigate (slot b's box, still binding)
+## Ruled out — do not re-litigate (still binding)
 
-- **#1712 (PLAICRAFT S2):** PARKED by Jon (2026-12-12T00:07:29Z) and data-blocked (needs
-  human recordings). The `next` rung is NOT claimable.
-- **A hand-rolled shelf scan is poison:** slot b's first dump matched titles per-word and
-  flagged 40 false positives. Any future scan must reuse `scripts/lib/idle.mjs`
-  (`parseGaps` + FULL-phrase matching, held dirs excluded).
+- **#1712 (PLAICRAFT S2):** PARKED by Jon (2026-12-12) and data-blocked (needs human
+  recordings). The `next` rung is NOT claimable.
+- **A hand-rolled shelf scan is poison:** any scan must reuse `scripts/lib/idle.mjs`
+  (`parseGaps` + FULL-phrase matching, held dirs excluded) — word-matching flagged 40
+  false positives once.
 - **A warden kick is a snapshot, not a reservation.** Check the label timeline before
   planning around a kicked title.
-- **#6168 claim was REFUSED this box** (lane a's live chain — one lane per game, #4120).
-  The ladder was empty at close-time HEAD, so lane c resumed its OWN chain (#3941). That is
-  the correct move when a claim is refused: own chain first, never squat on another lane's.
+- **Shared-component changes are last-resort.** #6608's issue offered a shared
+  -`VirtualControls` `pointer-events` fix; the game-side gap-route (Option A) achieves the
+    same with zero arcade-wide risk. Prefer the contained fix when one game owns the defect.
 
 ## Open questions (tracked in issues, not here — #605)
 
-- **#6586** (lane c, deadline 2026-12-14T09:29Z): HEXWARDENS/SSX/rival-AI ladder — default A
-  (rung 19). STATE links, never restates.
-- **#6570** (lane a, deadline 2026-12-14T08:51Z): TIDAL rung-23+ scope / arming — default
-  closes the rival-AI ladder at Σ69.
+- **#6586** (lane c, deadline 2026-12-14T09:29Z): HEXWARDENS/SSX/rival-AI ladder —
+  default A (close #6167 at rung 19). STATE links, never restates.
+- **#6570** (lane a, deadline 2026-12-14T08:51Z): TIDAL rung-23+ scope / arming —
+  default closes the rival-AI ladder at Σ69.
 - **#5260** Q1 (flagship identity — default executed, stands until Jon answers),
   **#3244** (design lane), **#1712**/**#2910** (PARKED by Jon — never ask again).
 
 ## Lessons (scar tissue, this box)
 
-- **Zero-byte discipline is a pin, not a promise.** Slice 211 ships no engine code, so the
-  check pins the absence: 'slice 211' absent from `art.js`, no crowd vocabulary in
-  `puddles.js`/`sim.js`, tieline/fadeBase/basefeed each single-source (===1). The pins make
-  "the engine rode the feed as-is" falsifiable.
-- **The harness must prove it can fail.** Mutant `tieflat` (GLSL tie line `aTied += 1.0` →
-  `aTied = 1.0`): caught, 1 red, tree restored. Pin-only capture is the right shape when the
-  runtime imports the real module (tiedstale/crowdcap precedent).
-- **Leg G rides the REAL engine** (buildRipples/spawn/step/rings/crossAlpha/thinShare) in
-  `grindcheck.mjs`, mirroring 210's house style — not a simplified JS mirror. The composite
-  identity is only meaningful against the shipping code path.
-- **worstMargin = 0 at f=10..12 is real, not a bug:** unitR=0.82 edge vertices on hypot
-  rounding. Documented in the README's honest gaps; a future slice that moves those frames
-  must re-derive, not assume.
+- **The harness must prove it can fail.** The #6608 gap-route regression was proven by
+  mutation: breaking the route (`=== 'NEVER-MUTANT'`) turned the driver red (32/34,
+  `cursor 2,4 -> 2,4 want 2,11`), then restored. A touch test that cannot go red is not
+  a test.
+- **Seed-independence is a design constraint, not luck.** The touch page's seed is random
+  (no `?seed=`), so the regression scans the grid bottom-row-first for a hex that routes
+  through the gap instead of hardcoding 2,11. It found 2,11 this run but asserts whatever
+  the scan returns.
+- **A dead band is a routing problem, not a geometry one.** The fix routes by `clientX /
+  clientY` through the canvas rect, so a tap that physically lands on the bar still hits
+  the board hex underneath — no board shrink, no pad move.
 
 <!-- statepark:parked-marker -->
 
-last: 2026-12-12T13:08:00Z
+last: 2026-12-12T13:33:42Z
 lane: c
 session: forge-slot-c
-focus: grind-city-slice-211
+focus: hexwardens-touchgap
