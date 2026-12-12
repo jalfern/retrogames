@@ -499,21 +499,28 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
             ctx.fillRect(gx, ry + wob, 2, 1)
         }
     }
-    // #5342: patch blotches — resheeted dark asphalt and lighter wear, seeded
-    // per world anchor; mid-scale structure the grain alone cannot give
+    // #5342: patch wear — resheeted asphalt drawn as thin faded strips with a
+    // speckled top edge, seeded per world anchor; mid-scale structure reads
+    // as worn patches, never as soft dark ellipses (a puddle at cabinet scale)
     for (let i = 0; i < 8; i++) {
         const wx = 120 * i + 30
         const sx = wx - camX
         if (sx < -48 || sx > W + 48) continue
-        const py = DEEP_TOP + 10 + Math.round(R(i * 7 + 3) * (H - DEEP_TOP - 30))
+        const py = DEEP_TOP + 10 + Math.round(R(i * 7 + 3) * (H - DEEP_TOP - 28))
         const pw = 26 + Math.round(R(i * 13) * 22)
-        ctx.fillStyle = 'rgba(14,16,26,0.30)'
-        ctx.beginPath(); ctx.ellipse(sx, py, pw, 4 + (i % 3), 0, 0, Math.PI * 2); ctx.fill()
+        const x0 = Math.round(sx - pw / 2)
+        // primary wear band — faded, low-alpha, thin
         ctx.fillStyle = 'rgba(14,16,26,0.22)'
-        ctx.beginPath(); ctx.ellipse(sx + pw * 0.5, py + 2, pw * 0.55, 3, 0, 0, Math.PI * 2); ctx.fill()
-        if (R(i * 29) > 0.5) {
-            ctx.fillStyle = 'rgba(78,84,106,0.16)'
-            ctx.beginPath(); ctx.ellipse(sx - pw * 0.4, py - 2, pw * 0.4, 3, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.fillRect(x0, py, pw, 3)
+        // worn top edge — a hair of lighter asphalt, unevenly dashed
+        ctx.fillStyle = 'rgba(96,102,126,0.20)'
+        for (let d = 0; d < pw; d += 4) {
+            if (R(i * 31 + d) > 0.35) ctx.fillRect(x0 + d, py - 1, 3, 1)
+        }
+        // seeded speckle pressing into the band so the edges don't read as a bar
+        ctx.fillStyle = 'rgba(14,16,26,0.30)'
+        for (let d = 0; d < pw; d += 5) {
+            if (R(i * 29 + d) > 0.5) ctx.fillRect(x0 + d, py + 1, 2, 1)
         }
     }
     // #5342: storm grates at the curb — dark slot with slits, one per block
@@ -535,13 +542,17 @@ export function drawBackground(ctx, camX, _tick, stage = 1) {
     ctx.fillRect(0, H - 8, W, 8)
     ctx.fillStyle = 'rgba(86,92,116,0.5)'
     ctx.fillRect(0, H - 9, W, 1)
-    // oil stain patches
+    // oil stains — two or three short dark dashes with a lighter rim,
+    // not one soft ellipse (a stain, not a puddle)
     for (let i = 0; i < 3; i++) {
         const wx = 180 * i + 90
         const sx = wx - camX
         if (sx > -40 && sx < W + 40) {
-            ctx.fillStyle = 'rgba(10,12,20,0.5)'
-            ctx.beginPath(); ctx.ellipse(sx, DEEP_BOT - 4, 22, 5, 0, 0, Math.PI * 2); ctx.fill()
+            ctx.fillStyle = 'rgba(10,12,20,0.42)'
+            ctx.fillRect(sx - 12, DEEP_BOT - 6, 24, 2)
+            ctx.fillRect(sx - 6, DEEP_BOT - 4, 18, 2)
+            ctx.fillStyle = 'rgba(78,84,106,0.14)'
+            ctx.fillRect(sx - 12, DEEP_BOT - 7, 24, 1)
         }
     }
     // sodium lamp glow pools (world-anchored)
