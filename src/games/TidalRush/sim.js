@@ -146,7 +146,11 @@ const FLIP_RATE = 11.0        // rad/s back-flip pitch while brake held alone
 export const FLIP_BAND = Math.PI * 2 - 0.6 // rotation that banks the flip (stepCraft's pay check rides this)
 const HAND_RATE = 7.0         // rad/s nose-down pitch while brake + throttle held
 const HAND_VERT = 1.15        // rad nose-down past which the rider reads inverted
-const HAND_STEP = 0.5         // seconds inverted per payment
+const HAND_STEP = 0.4         // seconds inverted per payment — rung 23: the
+// window must fit the air the game generates. 3 × 0.5 + the 0.164 s nose-down
+// = 1.664 s of committed air vs the 1.45 s census ceiling (probe26): the
+// full charge was unreachable by 15%. 0.4 puts the window (1.364 s) inside
+// the ceiling with 5 ticks of margin — the largest 0.1 step that fits.
 const HAND_PAY = 150          // points per inverted half-second
 const HAND_CAP = 3            // pays per air — the hold must end sometime
 const AIR_BONUS_RATE = 50     // score per second of hang-time under a landed trick

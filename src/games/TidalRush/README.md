@@ -1026,6 +1026,48 @@ is the bottleneck now: #6570 territory, untouched. Storm launches 166.2 →
 26; a future launch-timing rung should re-check it. The knee K=13 is a census
 anchor (storm grounded-speed p75 14.65): if the speed census moves, re-anchor.
 
+## Rung 23 — the handstand's window fits the air (#6168)
+
+The hardest commit could not be paid. The handstand banks `HAND_PAY` per
+`HAND_STEP` of inverted hold to `HAND_CAP`, and a fully-charged handstand
+(3/3) banks the same 0.34 sprint charge the flip pays (#3281 bullet 4) —
+but the commitment cost was `HAND_VERT/HAND_RATE + HAND_CAP × HAND_STEP` =
+0.164 + 3 × 0.5 = **1.664 s of committed air**, and the game's own air
+ceiling is **1.45 s** (storm anatomy max, rung 22's census). probe26
+(6-seed pin + 12-seed anatomy × both bays): **zero airs in either protocol
+could ever fly the window** — the census's single inverted air was 0.73 s
+(one pay). `discHoldCommit` released the rival's brake once the chunk was
+unreachable, so the CPU correctly banked at most 2/3 and never the charge:
+the 0.34 only ever fired on the forced test (§6e). The **law** was the
+wall — not the arming (#6570 stays untouched; arming starves landed tricks
+for everyone, which is that issue's ladder).
+
+**The cure is one measured constant:** `HAND_STEP` 0.5 → **0.4** — the
+largest 0.1-granularity step whose window (0.164 + 1.2 = **1.364 s**) fits
+inside the census ceiling with ≥3 ticks of margin: (1.45 − 0.164 − 0.05)
+/ 3 = 0.412. The storm anatomy census flies the window **2×** (pin protocol
+1×) — 0.04% of storm airs: the hardest commit stays the hardest, and is
+now *reachable* on the biggest sends. Sunny (ceiling 1.17 s) stays
+full-charge-less by design — the hardest commit rides the storm sea. The
+sweep (probe24 protocol) kept every pin: storm launches 147.6 → **144.4**
+(floor 140 — the margin thinned to **4.4**, flagged for the next launch
+rung), flip-air 15.4 → **15.7%** pin / 17.4 → **17.6%** anatomy, real-air
+26.6/28.7%, down-throws **0%**, hero **6/6 + 12/12** both protocols, ratio
+2.14/2.05.
+
+Pinned: the rung-23 census bracket (≥1 storm anatomy air ≥ the 1.364 s
+window — baseline 0) + the hand-copy match; the rung-8 `discHoldCommit`
+mirror rides the measured constant (`HS` 0.4). Mutant `handstep50` (the
+window returns beyond the ceiling) proven red on both the mirror and the
+hand-copy pins. tidalcheck **463/463**.
+
+Honest residue: landed CPU handstands stay rare — arming (#6570) puts the
+commit on skims, so the cured window is the *player's* prize for now (the
+census airs prove the law honest, not the CPU's tricks). The launch-count
+margin (4.4) is the thinnest pin on the board — the next launch rung
+re-measures it first (probe26's sampler is the tool; the launch-timing
+hypothesis itself is dead — probe25).
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -1141,7 +1183,7 @@ anchor (storm grounded-speed p75 14.65): if the speed census moves, re-anchor.
   physical devices (QA lane territory, #3244 item 1).
 - FIVE airborne verbs since #3276 (flat 360 +250, barrel +200, BACK FLIP +300 —
   brake ALONE airborne winds the nose over the tail and banks the biggest charge,
-  HANDSTAND — gas+brake holds the nose past vertical for +150 per 0.5 s inverted,
+  HANDSTAND — gas+brake holds the nose past vertical for +150 per 0.4 s inverted (rung 23 — was 0.5, a window the air could not fly),
   cap 3/air). A fully-charged handstand (3/3 pays) banks the same 0.34 sprint
   charge the flip pays — the hardest commit pays the meter, not just points. The pitch verbs ride the SAME six bits the wire already carries
   (flip = d, handstand = u+d) — zero pad-shape change (#3244 item 6 law), so the
