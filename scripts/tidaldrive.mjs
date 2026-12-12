@@ -729,6 +729,90 @@ try {
             `inversions=${jInv} jolt=[${jLo.toFixed(3)},${jHi.toFixed(3)}] n=${joltSeries.length}`)
     }
 
+    // #6168 rung 32 — THE CAP RECEIPT: the census cap is the receipt's memory
+    // guard, but no natural session reaches it (measured, seed 11: a 3-lap
+    // race tops out ≈104 sends and ends ≈184 s in; attract plateaus ≈67–69
+    // once the demo hulls finish — launch is gated by !finished, and the
+    // census is per-race: startRaceWith and the harness reset both clear it).
+    // So the cap PATH is proven at a scaled threshold: the mechanism is
+    // threshold-independent, and the DEV-only cap hook is the only way to
+    // exercise reset-after-cap — a reset that forgets the capped flag would
+    // poison the next session's coverage read. Structural bounds, never
+    // seed values; the 48 below mirrors the leg's own cap(48) call.
+    {
+        await page.evaluate(() => { window.__tidalTest.cap(48); window.__game.reset(11) })
+        await wait(4200) // countdown out
+        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 80 sends, past the 48 cap
+        const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
+        const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, ...capHop } = capFull
+        ok('census cap fires at the threshold (rung 32)',
+            slamSeriesCapped && slamSeries.length === 48 && capHop.slamCount > 48
+                && joltSeriesCapped && joltSeries.length === 48 && capHop.joltCount > 48,
+            `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped}`)
+        // the truncated series stays a valid receipt: zero inversions over
+        // the whole truncated series, the same structural bounds rungs 30/31
+        // carry — the cap truncates the receipt, it never bows it.
+        let capInv = 0
+        for (let i = 0; i < slamSeries.length; i++) {
+            for (let j = i + 1; j < slamSeries.length; j++) {
+                const [a1, s1] = slamSeries[i]
+                const [a2, s2] = slamSeries[j]
+                if ((a1 < a2 && s1 > s2) || (a1 > a2 && s1 < s2)) capInv++
+            }
+        }
+        ok('the truncated slam series stays monotone in band (rung 32)',
+            capInv === 0 && slamSeries.every(([a, s]) => a >= 0 && a <= 1 && s >= 20 && s <= 30),
+            `inversions=${capInv} n=${slamSeries.length}`)
+        let capJInv = 0
+        for (let i = 0; i < joltSeries.length; i++) {
+            for (let j = i + 1; j < joltSeries.length; j++) {
+                const [a1, j1] = joltSeries[i]
+                const [a2, j2] = joltSeries[j]
+                if ((a1 < a2 && j1 > j2) || (a1 > a2 && j1 < j2)) capJInv++
+            }
+        }
+        ok('the truncated jolt series stays monotone under the trick jolts (rung 32)',
+            capJInv === 0 && joltSeries.every(([a, j]) => a >= 0 && a <= 1 && j >= 0.725 && j <= 1.05 && j < 1.15),
+            `inversions=${capJInv} n=${joltSeries.length}`)
+        // the cap state SURVIVES the race ending — it is the record of the
+        // session that produced it. Run the 3 laps out, read it on `over`.
+        const runOut = await page.evaluate(() => {
+            const T = window.__tidalTest
+            for (let i = 0; i < 8; i++) {
+                T.step(3600)
+                if (T.probe().screen === 'over') break
+            }
+            const p = T.probe()
+            return { screen: p.screen, capped: p.hopViz.slamSeriesCapped, n: p.hopViz.slamSeries.length }
+        })
+        ok('the cap survives the race ending (rung 32)',
+            runOut.screen === 'over' && runOut.capped === true && runOut.n === 48,
+            JSON.stringify(runOut))
+        // race-start path AFTER the cap: restart from `over`, and the census
+        // (series, flags, counts) must come back zero — the capped state of
+        // the finished race never meets the next one.
+        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(2) })
+        const restart = await page.evaluate(() => window.__tidalTest.probe().hopViz)
+        ok('race start clears the cap state (rung 32)',
+            restart.slamSeries.length === 0 && restart.slamSeriesCapped === false && restart.slamCount === 0
+                && restart.joltSeries.length === 0 && restart.joltSeriesCapped === false && restart.joltCount === 0,
+            `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped}`)
+        // harness-reset path AFTER the cap: refill to the cap (the restarted
+        // race is running; 100 s ≈ 80 sends > 48), then harness-reset.
+        await page.evaluate(() => { window.__tidalTest.step(6000) })
+        const refill = await page.evaluate(() => window.__tidalTest.probe().hopViz)
+        ok('the refilled race reaches the cap again (rung 32)',
+            refill.slamSeriesCapped === true && refill.slamSeries.length === 48,
+            `n=${refill.slamSeries.length} capped=${refill.slamSeriesCapped}`)
+        await page.evaluate(() => window.__game.reset(13))
+        const hreset = await page.evaluate(() => window.__tidalTest.probe().hopViz)
+        ok('harness reset clears the cap state (rung 32)',
+            hreset.slamSeries.length === 0 && hreset.slamSeriesCapped === false && hreset.slamCount === 0
+                && hreset.joltSeries.length === 0 && hreset.joltSeriesCapped === false && hreset.joltCount === 0,
+            `slam=${hreset.slamSeries.length}/${hreset.slamCount} capped=${hreset.slamSeriesCapped} jolt=${hreset.joltSeries.length}/${hreset.joltCount} capped=${hreset.joltSeriesCapped}`)
+        await page.evaluate(() => window.__tidalTest.cap()) // restore the default cap for whatever runs after
+    }
+
     if (process.env.SHOTS) {
         await page.evaluate(() => window.__tidalTest.setMode('attract'))
         await wait(700)
