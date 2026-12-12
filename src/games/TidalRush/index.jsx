@@ -1530,6 +1530,21 @@ const TidalRushGame = () => {
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
                 probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length }),
+                // #6168 rung 11: read-only hull + next-gate view so a human-like
+                // driver probe can steer the way a player's hands would (the pad
+                // is rebuilt from `keys` every tick, so probes drive press/release).
+                craft: () => {
+                    const c = gs.crafts[0]
+                    const i = c.judged.findIndex((j) => j === 0)
+                    const gt = i < 0 ? null : gs.course.gates[i]
+                    return {
+                        x: c.x, z: c.z, heading: c.heading, speed: c.speed,
+                        airborne: c.airborne, flip: c.flipAng, gate: i,
+                        gx: gt ? gt.x : 0, gz: gt ? gt.z : 0,
+                        tx: gt ? gt.tangent.x : 0, tz: gt ? gt.tangent.z : 0,
+                        side: gt ? gt.side : 0, judged: c.judged.join(''),
+                    }
+                },
                 evidence: () => ({ rows: evidence.rows.length, text: evidence.text(net.code, mySeat()) }),
                 autoDrive: (n = 60) => {
                     // DEV-only: drive Kai with the game's OWN autopilot through the

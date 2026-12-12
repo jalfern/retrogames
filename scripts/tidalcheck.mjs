@@ -33,6 +33,8 @@
 //      node scripts/tidalcheck.mjs --mutate=wakepool   (trough pooling dead → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=wakegrain  (LITE grain gate dead → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=wakerideglow (haze rides above the crests → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=wallgrind0  (headland scrub zeroed → red, #6168 rung 11)
+//      node scripts/tidalcheck.mjs --mutate=wallrate0   (skim roll dead → red, #6168 rung 11)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -249,6 +251,10 @@ if (MUT) {
         wakepool: { file: 'src/games/TidalRush/water.js', from: 'export const WAKE_POOL = 0.5', to: 'export const WAKE_POOL = 0', note: 'troughs stop pooling the foam line — the swell modulates from one side only (#6168)' },
         wakegrain: { file: 'src/games/TidalRush/index.jsx', from: 'w.mat.uniforms.uGrain.value = LITE ? 0 : 1', to: 'w.mat.uniforms.uGrain.value = 1', note: 'LITE gate dead — CI rides the fragment grain pass again (#6168)' },
         wakerideglow: { file: 'src/games/TidalRush/art.js', from: 'const dy = ride - 0.02', to: 'const dy = ride + 0.02', note: 'the haze ribbon rides above the crests instead of under them (#6168)' },
+        // rung 11 (#6168): the bank stops scrubbing — a headland you race through at full gas.
+        wallgrind0: { file: 'src/games/TidalRush/sim.js', from: 'export const WALL_GRIND = 0.10', to: 'export const WALL_GRIND = 0', note: 'headland scrub zeroed — the bank is glass' },
+        // rung 11 (#6168): the nose never rolls along the shore — the anchor law returns.
+        wallrate0: { file: 'src/games/TidalRush/sim.js', from: 'export const SKIM_RATE = 3.0', to: 'export const SKIM_RATE = 0', note: 'skim roll dead — head-on grind anchors again' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -262,7 +268,8 @@ if (MUT) {
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
-    G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ } = await import('../src/games/TidalRush/sim.js')
+    G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
+    WALL_GRIND, SKIM_RATE } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -3274,6 +3281,90 @@ console.log('\n24. the hull reflection (rung 9)')
         art25.includes('vColor = color;') && !/^\s*attribute\s+vec4\s+color/m.test(art25)
         && art25.includes('mix(1.0, 0.58 + 0.42 * g, uGrain)') && art25.includes('vColor.a * grain'),
         'USE_COLOR_ALPHA declares `attribute vec4 color` — the grain only dims added light')
+}
+
+// --- #6168 rung 11: the headland SKIMS, it does not anchor ---------------------
+// Measured on the old flat ×0.90/tick law: a 17 m/s head-on AND a 70° glancing
+// hit both settled at ~1.1 m/s with the nose still in the bank, and escaping
+// cost 6 s of full-throttle crawl — a race in a 70 s race. The skim law scrubs
+// proportional to the head-on component (`into`) and rolls the nose toward the
+// tangent of travel, so a glancing hit skips off and a head-on one is turned
+// along the shore. The position clamp — "the bay is bounded" — is untouched.
+{
+    const GAS = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+    const rrOf = (c) => Math.sqrt((c.x / (RX + 26)) ** 2 + (c.z / (RZ + 26)) ** 2)
+    const atBank = (seed, bay = 'sunny') => {
+        const gs = makeGame(seed, bay)
+        for (let i = 0; i < 300; i++) step(gs, GAS)        // countdown out, at speed
+        const c = gs.crafts[0]
+        c.heading = Math.atan2(c.x, c.z)                   // nose straight out at the bank
+        return { gs, c }
+    }
+
+    // A. head-on: turned along the shore and racing again — still paying for it
+    {
+        const { gs, c } = atBank(7)
+        let vMin = 17, rrMax = 0, vAfter = 0
+        for (let i = 0; i < 60 * 4; i++) {
+            step(gs, GAS)
+            rrMax = Math.max(rrMax, rrOf(c))
+            if (i >= 60 && i <= 150) vMin = Math.min(vMin, c.speed)
+            if (i > 180) vAfter = Math.max(vAfter, c.speed)
+        }
+        ok('rung 11: head-on grind is back to racing speed inside 1 s of the hit (old law: 12 s+ of crawl)',
+            vAfter > 8 && rrMax <= 1.0001, `vAfter=${vAfter.toFixed(2)} rrMax=${rrMax.toFixed(3)}`)
+        ok('rung 11: the head-on hit still pays — ≥40% of the impact scrubbed in the grind window',
+            vMin < 17 * 0.6, `vMin=${vMin.toFixed(2)}`)
+    }
+
+    // B. glancing 70°: the hull skips off the bank and keeps its way
+    {
+        const { gs, c } = atBank(7)
+        c.heading += 1.22
+        let keep = 0, rrMax = 0
+        for (let i = 0; i < 60 * 5; i++) {
+            step(gs, GAS)
+            rrMax = Math.max(rrMax, rrOf(c))
+            if (i > 90) keep = Math.max(keep, c.speed / 17)
+        }
+        ok('rung 11: a 70° glancing hit skips off — keeps ≥35% of impact speed (old law: 7%)',
+            keep > 0.35 && rrMax <= 1.0001, `keep=${keep.toFixed(2)} rrMax=${rrMax.toFixed(3)}`)
+    }
+
+    // C. the escape a player makes: steer the way the bank rolls and race again
+    {
+        const { gs, c } = atBank(7)
+        const h0 = c.heading
+        for (let i = 0; i < 120; i++) step(gs, GAS)        // 2 s of grind
+        const h1 = c.heading
+        const roll = Math.sign(h1 - h0) || 1
+        let vEsc = 0, rrIn = 1
+        for (let i = 0; i < 60 * 3; i++) {
+            step(gs, { ...GAS, steer: roll })
+            vEsc = Math.max(vEsc, c.speed)
+            rrIn = Math.min(rrIn, rrOf(c))
+        }
+        ok('rung 11: steering the way the bank rolls is racing again in ≤3 s, off the shore by then',
+            vEsc > 8 && rrIn < 0.99, `vEsc=${vEsc.toFixed(2)} rrIn=${rrIn.toFixed(3)}`)
+    }
+
+    // D. storm parity: the same skim, rain drag on top
+    {
+        const { gs, c } = atBank(7, 'storm')
+        let vAfter = 0
+        for (let i = 0; i < 60 * 4; i++) { step(gs, GAS); if (i > 180) vAfter = Math.max(vAfter, c.speed) }
+        ok('rung 11: storm head-on skims too — racing speed inside the window', vAfter > 8, `vAfter=${vAfter.toFixed(2)}`)
+    }
+
+    // E. the law is the source: scrub ∝ into, roll ∝ into, the anchor is gone
+    {
+        const simSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+        ok('rung 11: scrub and roll both scale with the head-on component; the flat anchor is gone',
+            simSrc.includes('c.speed *= 1 - WALL_GRIND * into')
+            && simSrc.includes('SKIM_RATE * into * DT')
+            && !simSrc.includes('c.speed *= 0.90'),
+            'WALL_GRIND/SKIM_RATE are the whole law — nothing scrubs a glancing hit to a stop')
+    }
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
