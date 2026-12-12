@@ -845,6 +845,13 @@ this record, the same move rung 7 documented when it took 9 → 8. The wide
 batch: 95/300 wins, 0 stalls (was 96/300 — advisory; the ford floor pin is
 the binding gate). By mission: ford 23/100, shrine 36/100, ambush 36/100.
 
+**The ledger reads it.** The panel grows a `LAST STAND — the grief does not
+cool` banner while the squad is cornered (index.jsx — presentation only,
+the ledger stays the pure reader it is; the row signature carries the
+cornered bit so the banner rebuilds with the board). The player sees the
+endgame pressure the CPU feels: down to the last blade, the memory stops
+cooling.
+
 **Pins: hexwardenscheck 169 → 178** — the rung-16 group, nine pins: the
 law per side (LAST_STAND_N is 1; one living unit against a living enemy is
 cornered; the count is per side — the pair stands, the lone brute is
