@@ -13588,3 +13588,99 @@ crowd's ceiling). The swell kernel is still WIDER than the ink band
 joint moment is where the two coincide, and grindalpha polls for
 exactly that frame. The fog law is untouched: the ring keeps
 `fog: false`, the basin surface keeps the park's fog.
+
+## Slice 210 — THE TIE IS WALKED, NOT JUST ANSWERED (#3941)
+
+Slice 209 left its own gap honest: "The RESET under a CROWD is proven
+at the pin and the emitted GLSL, not by a runtime leg: every leg's
+field is two rings or fewer, so a lattice point where a tie FORMED and
+was then BROKEN by a higher peer … is never walked — a 3+ ring leg is
+a later slice's work." This is that slice. And the reason the ratio
+alone cannot prove it: the guard order (write-over BEFORE the tied
+branches) HIDES the tie from the final answer — any RESET leaves
+`base < peak` at the shaded pixel, so the ratio answers 0 whether the
+tie was counted or stale. `tiedstale` is runtime-INVISIBLE in the
+ratio (it dies at the pin, never at a ratio). The witness is the WALK
+itself: the shader's OWN iteration over the wire slots, in float32
+space — `uPeerBase` is a Float32Array (the peer bases ARE float32)
+while `uBase` reads float64 in JS, but the GPU stores the uniform
+float32, so the walk seeds the peak with `Math.fround` — without the
+seed the sole-peak answer flips with the rounding direction of the
+ring's OWN base. This slice spends ZERO bytes on the engine: the crowd
+rides 209's feed as-is (no 'slice 210' marker reaches art.js, no crowd
+vocabulary reaches puddles.js / sim.js — both pinned absent).
+
+**The runtime leg — RESET-under-a-crowd.** A same-tick pair A(0,0,0) +
+B(1.85,0,0) — bit-identical ages ⟹ bit-identical `fadeBase` (the tie's
+precondition: float64-exact in JS, float32-exact in the carrier) —
+aged to r ≈ 0.6, then C(0.376,0,0) born over the pair: younger by T at
+EVERY frame, higher base by 0.45·T/RIPPLE_LIFE_S ≈ 0.12 at EVERY frame
+(the decay rates are equal; the gap is constant). The poll steps from
+frame 0 (the spawn fills only the NEW ring's uniforms — A/B's feeds
+are stale until the first step, the E-leg precedent). 22 walk frames
+(the field holds 3 rings through frame 32; the elders die at age 0.7),
+and at EVERY walk frame where A carries lattice points covered by BOTH
+peers the leg signs the whole crowd law: the wire answers count 2 in
+FIELD ORDER [B, C] (bases on the Float32Array carrier at 1e-6, `uBase`
+EXACT), the walk at those points traces EXACTLY tie-then-reset — the
+tie FORMS at B (float32-exact equality), the tie BREAKS at C (RESET —
+peak = baseC EXACTLY, tied = 1) — and the write-over guard answers
+ratio EXACTLY 0. C's own covered points (over A + B — both LOWER) walk
+under-under, tied = 1, peak = `fround(baseC)` EXACTLY, ratio EXACTLY 1
+(the sole peak — the young film paints its own fade; the float32 seed
+keeps the answer stable). At a shared point the three walks answer
+(0, 0, 1) and the src-over composite over {A, B, C} lands on baseC
+EXACTLY — the elders yield their ENTIRE share — while 208's per-pair
+identity at k = 3 (every covering film thinned by its OWN covering
+count: 1 − ∛((1−baseA)(1−baseB)(1−baseC))) lands BETWEEN the fades
+more than 0.01 away — the disease signed red at crowd scale.
+
+**The premise is CHECKED, not assumed.** The composite point P must be
+covered by EVERY band — and A's inner-row vertices (unitR = 0.82) sit
+exactly on B's hole edge (same age ⟹ the identical 0.82·r boundary),
+so A's self-coverage `d ≥ 0.82·rA` flips with hypot rounding at those
+points — and at such a P B's walk answers 'reset' (A's slot skipped),
+not 'tie,reset'. The leg therefore picks the vertex maximizing the
+worst margin over the three bands (`margin_X = min(d − 0.82·rX, rX −
+d)`, X ∈ {A, B, C}) and signs the composite only where that margin
+clears 1e-6 — 17 of the 22 walk frames carry a robust P; the frames
+whose lens holds none (C's outer edge sweeps the middle rows out of
+it) skip the composite — the walk law still signs EVERY walk frame.
+≥ 5 walk frames AND ≥ 5 composite frames required: persistence, not a
+one-frame fluke. The field signs hold at every walk frame too:
+`crossAlpha()` 0 EXACTLY (the elders' covered points are the field's
+thinnest answer), `thinShare` strictly between 0 and 1 (the MIXED
+annulus — 0.06–0.11 measured in the window).
+
+**The pins.** The crowd-critical lines of 209's feed stand
+byte-identical (the count line, `RIPPLE_POOL = 10`, the slot fill
+lines, `float aPeak = uBase;`, the RESET and tie lines, the shader's
+gate line, `fadeBase` ONE source — the tie's precondition), and the
+zero-byte pins hold: 'slice 210' appears nowhere in art.js, no crowd
+vocabulary in puddles.js / sim.js. Mutant `crowdcap` clips the crowd
+count (`Math.min(n, 1)` — the third ring's slot never answers); it
+lives in the 210 block's OWN chain, so 209's pins stay green under it
+and it dies at 210's count-line pin — caught (1 red). A hand-break of
+the count line on disk reds the pin AND the runtime leg: the wire
+assertion `count === 2` is the leg's tooth. The page legs re-ran
+clean — `grindalpha` (7/7), `grindswell` (7/7), `grindfilm` (5/5):
+zero art.js bytes, the page's numbers cannot move.
+
+**Honest gaps left.** Leg G — three SAME-AGE rings walked under a
+crowd (the m ≥ 2 identity among THREE equals, the tie never broken) —
+is the next slice: this leg signs the tie FORMING and BREAKING, not a
+crowd of peers sharing the peak. The tie branch still rides EXACT
+float equality (`pb == aPeak` in GLSL, `pb === peak` in JS): a crowd
+of near-equal ages resolves to the youngest film outright rather than
+a tie count — the law still composites onto the youngest fade, but the
+identity branch requires bit-equal bases. The composite is signed in
+JS float64 and the walk mirrors the GPU's float32 arithmetic — the
+framebuffer A/B of the per-pixel alpha (202's gap (b), restated by
+203–210) remains unwritten: the GPU's own answer is proven by the
+emitted GLSL and the walk, not by luminance. The 0.82 matched literal
+still stands in three places (the geometry's inner ratio, `bandCovers`
+in the pinned line, the shader's step factors); the pool's size (10)
+still IS the crowd's ceiling. The swell kernel remains WIDER than the
+ink band (the raised cosine spans r ± 0.25 m, the band is [0.82r, r]).
+The fog law is untouched: the ring keeps `fog: false`, the basin
+surface keeps the park's fog.
