@@ -264,7 +264,7 @@ export const envWashFor = (id) => ENV_WASHES[id] || ENV_WASHES.dusk
 
 // generic ribbon: sample(i) returns the two edge points in px (with height);
 // closed ring, seam duplicated once for continuous UVs.
-function buildRibbon(sample, vScale, colorAt) {
+function buildRibbon(sample, vScale, colorAt, swapUV = false) {
     const pos = []
     const uv = []
     const col = []
@@ -276,7 +276,15 @@ function buildRibbon(sample, vScale, colorAt) {
         const v = T.pts[j].s * S * vScale
         pos.push(s0.ax * S, s0.ay, s0.az * S)
         pos.push(s0.bx * S, s0.by, s0.bz * S)
-        uv.push(0, v, 1, v)
+        // #6523: the wall ribbon is stood UP, so its default UV put the map's
+        // x across the wall HEIGHT and y along the track — the strata bands
+        // fell as vertical planks and the erosion ribs as horizontal seams.
+        // swapUV turns the ribbon's own frame: x tiles along the track, and y
+        // keys off WORLD height (not a 0..1 stretch, which let the bands bend
+        // with the wall crest like wood grain) — beds read horizontal like the
+        // real ones.
+        if (swapUV) uv.push(v, s0.ay * vScale, v, s0.by * vScale)
+        else uv.push(0, v, 1, v)
         if (colorAt) {
             const c = colorAt(j)
             col.push(c[0], c[1], c[2], c[0], c[1], c[2])
@@ -372,7 +380,7 @@ function wallGeo(side) {
         const s = aoShade(j)
         const t = wallTint(j, side)
         return [t[0] * s, t[1] * s, t[2] * s]
-    })
+    }, true)
 }
 
 function plateauGeo(side) {
