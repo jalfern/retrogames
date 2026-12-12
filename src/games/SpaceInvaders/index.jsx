@@ -612,7 +612,7 @@ const SpaceInvadersGame = () => {
                         const bScale = Math.max(2, Math.round(Math.max(16, viewW / 14) / GLYPH_H))
                         const bsize = bScale * GLYPH_H
                         const bText = `WAVE ${world.wave}`
-                        const bY = viewH * 0.42
+                        const bY = viewH * 0.50
                         proseWell(ctx, viewW / 2, bY - bsize * 0.3, pixelTextWidth(bText, bScale) / 2 + 44, Math.max(bsize * 1.35, 34), 0.88)
                         drawPixelText(ctx, bText, viewW / 2, bY, '#00e5ff', bScale, 'center')
                     }
