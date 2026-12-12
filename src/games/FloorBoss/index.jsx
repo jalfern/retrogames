@@ -705,11 +705,29 @@ const FloorBossGame = () => {
             ctx.fillStyle = '#3a556c'
             ctx.beginPath(); ctx.arc(PX(CONV_X1N + 1) - 3, y + TILE / 2, 2.6, 0, Math.PI * 2); ctx.fill()
             ctx.beginPath(); ctx.arc(PX(1) + TILE - 3, y + TILE / 2, 2.6, 0, Math.PI * 2); ctx.fill()
+            // #6728: the belt is a drum line, not a painted strip — 1px roller
+            // ticks scroll on the chevron clock under the chevrons, and the lit
+            // top rail carries rivets so the deck reads as assembled steel
+            ctx.strokeStyle = 'rgba(6,12,17,0.5)'; ctx.lineWidth = 1
+            const roff = (tick * 0.8) % 6
+            for (let rx = PX(0) + 3 + roff; rx < PX(CONV_X1N + 1) - 2; rx += 6) {
+                ctx.beginPath(); ctx.moveTo(rx, y + 3); ctx.lineTo(rx, y + TILE - 3); ctx.stroke()
+            }
+            ctx.fillStyle = 'rgba(126,200,255,0.28)'
+            for (let rx = PX(0) + 6; rx < PX(CONV_X1N + 1); rx += 13) ctx.fillRect(rx, y - 2, 1, 1)
             ctx.strokeStyle = 'rgba(126,200,255,0.35)'; ctx.lineWidth = 1.6
             const off = (tick * 0.8) % 13
             for (let cx = PX(0) + off; cx < PX(CONV_X1N + 1); cx += 13) {
                 ctx.beginPath(); ctx.moveTo(cx, y + 7); ctx.lineTo(cx + 5, y + TILE / 2); ctx.lineTo(cx, y + TILE - 7); ctx.stroke()
             }
+            // #6728: drive house at the mouth — the belt needs a machine that
+            // pulls it: a steel housing under the deck at the intake end, a
+            // pulley and one belt tick up to the drum it drives
+            ctx.fillStyle = '#3a5064'; ctx.fillRect(PX(0) + 1, y + TILE + 1, 14, 7)
+            ctx.fillStyle = '#4a6478'; ctx.fillRect(PX(0) + 1, y + TILE + 1, 14, 2)
+            ctx.fillStyle = '#7e93a3'; ctx.beginPath(); ctx.arc(PX(0) + 8, y + TILE + 4.5, 2.2, 0, Math.PI * 2); ctx.fill()
+            ctx.strokeStyle = '#0c151d'; ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(PX(0) + 8, y + TILE + 2); ctx.lineTo(PX(0) + 8, y + TILE - 1); ctx.stroke()
             // intake door
             const glow = tick % 50 < 28
             ctx.fillStyle = glow ? '#ff6a3c' : '#7c2f18'
@@ -740,6 +758,23 @@ const FloorBossGame = () => {
                 ctx.setLineDash([])
                 ctx.restore()
             }
+            // #6728: gantry frame over the arm cell — the boom had no machine to
+            // belong to at play scale: two steel posts on footings and a
+            // crossbeam, the static half of the crane. The carriage (below, in
+            // both swing branches) rides the beam as the boom leans, so the row
+            // reads as a gantry crane feeding the belt, not a floating boom.
+            const gx0 = bx - TILE / 2 + 3, gx1 = bx + TILE / 2 - 3
+            // beam rides at the pedestal head, not above the cell: the teach
+            // banner owns the row above (#6728 critique item 2), so a beam up
+            // there would be hidden exactly while the shift teaches
+            const beamY = by - 6
+            ctx.fillStyle = '#3a5064'
+            ctx.fillRect(gx0 - 1, beamY, 3, by + TILE / 2 - beamY + 2)
+            ctx.fillRect(gx1 - 2, beamY, 3, by + TILE / 2 - beamY + 2)
+            ctx.fillStyle = '#4a6478'
+            ctx.fillRect(gx0 - 3, by + TILE / 2, 5, 2); ctx.fillRect(gx1 - 4, by + TILE / 2, 5, 2)
+            ctx.fillStyle = '#46596b'; ctx.fillRect(gx0 - 1, beamY, gx1 - gx0 + 2, 3)
+            ctx.fillStyle = '#6b8296'; ctx.fillRect(gx0 - 1, beamY, gx1 - gx0 + 2, 1)
             ctx.fillStyle = '#3a4a58'; ctx.beginPath(); ctx.arc(bx, by + 2, 9, 0, Math.PI * 2); ctx.fill()
             ctx.fillStyle = '#5f7280'; ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill()
             if (gs.arm.swing > 0 && gs.arm.target) {
@@ -759,6 +794,11 @@ const FloorBossGame = () => {
                 ctx.strokeStyle = '#aabecb'; ctx.lineWidth = 3
                 ctx.beginPath(); ctx.moveTo(exx, eyy); ctx.lineTo(hx, hy); ctx.stroke()
                 ctx.fillStyle = '#c9d4dc'; ctx.beginPath(); ctx.arc(exx, eyy, 3, 0, Math.PI * 2); ctx.fill()
+                // #6728: the carriage rides the beam toward the target while
+                // the boom swings out — the crane's trolley follows the load
+                const ccx = bx + ux * 10
+                ctx.fillStyle = '#9db4c4'; ctx.fillRect(ccx - 3, beamY - 1, 6, 5)
+                ctx.fillStyle = '#c9d4dc'; ctx.fillRect(ccx - 1, beamY + 3, 2, 2)
                 // guide + target bracket
                 ctx.strokeStyle = 'rgba(126,200,255,0.35)'; ctx.lineWidth = 1
                 ctx.setLineDash([2, 4])
@@ -797,6 +837,11 @@ const FloorBossGame = () => {
                 ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke()
                 ctx.fillStyle = '#c9d4dc'; ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill()
+                // #6728: at rest the trolley sits where the boom leans — the
+                // wrist sway carries it a pixel either way, live hydraulics
+                const ccx = bx + Math.cos(ang) * 8
+                ctx.fillStyle = '#9db4c4'; ctx.fillRect(ccx - 3, beamY - 1, 6, 5)
+                ctx.fillStyle = '#c9d4dc'; ctx.fillRect(ccx - 1, beamY + 3, 2, 2)
                 // gripper — closes when loaded, opens when the transfer lands
                 grip += ((gs.arm.held ? 0 : 1) - grip) * 0.25
                 const sp = 2 + grip * 3
