@@ -3346,7 +3346,11 @@ const GrindCityGame = () => {
                     if (demoId === 'grab' && !sim.air && (demoSeen.grab !== 1 || (demoLit.grab || 0) >= DEMO_MIN)) demoId = null
                     // #4080 item 4 — land-bound the same way, reading the sim's
                     // own grace counter: the manual lesson closes with its window.
-                    if (demoId === 'manual' && !sim.air && sim.manualT <= 0 && (demoSeen.manual !== 1 || (demoLit.manual || 0) >= DEMO_MIN)) demoId = null
+                    // #6045 slice 216 — the closer reads the LESSON's floor, not
+                    // the base: an earned manual chip whose window shut young holds
+                    // its readable tail (the floor lock still releases it at
+                    // DEMO_MIN for the next lesson — the tail starves nothing).
+                    if (demoId === 'manual' && !sim.air && sim.manualT <= 0 && (demoSeen.manual !== 1 || (demoLit.manual || 0) >= demoFloor('manual'))) demoId = null
                     // #4080 slice 15 — rail-bound: a promised grind closes with
                     // its latch (no "HOLD B ON A RAIL" on flat concrete). The
                     // owed-mask re-opens the lesson at the next honest latch.

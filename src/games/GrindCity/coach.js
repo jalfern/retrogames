@@ -248,12 +248,23 @@ export const DEMO_MIN = 0.5          // seconds a demonstrated beat stays readab
 // sit ~1 s; one flat 0.5 s made the longest cards (PUMP = SPEED, FEEBLE GRIND
 // — the genre-defining verbs, and the longest texts) the hardest to finish
 // reading. Glanceable rate on a moving screen ≈ 30 chars/s, clamped so no card
-// ever parks itself on screen. HONEST CAP: the air-bound lessons (ollie, grab,
-// manual) keep the base floor — their honest moment is an air of ~0.7 s world;
-// stretching their chip past the lip or the grace window would starve the next
-// lesson every loop and break the five-word sign-off.
+// ever parks itself on screen. HONEST CAP: the air-bound lessons (ollie, grab)
+// keep the base floor — their honest moment is an air of ~0.7 s world;
+// stretching their chip past the lip would starve the next lesson every loop.
+// #6045 slice 216 — MANUAL GRADUATES FROM THE CAP. Slice 16 capped manual with
+// the air-bound lessons, but the cap set its floor BELOW its own text's reading
+// time (26 chars ≈ 0.87 s at READ_CPS): the earned chip's whole life was the
+// ~0.45 s grace window plus a sliver — the drive leg logged MANUAL:0f~0.52 s,
+// the only beat the frame sampler never caught, a debt smaller than the words
+// it owed. The cap's fear never applied to the tail: the floor LOCK still
+// releases the chip at DEMO_MIN for the next lesson, and the sign-off reads
+// `seen`, not the floor — a longer tail starves nothing, it only finishes the
+// reading. The land-bound closer (cabinet + teachDrive mirror) now holds the
+// EARNED chip to demoFloor('manual'), so the lesson lands in one readable sit.
+// ollie/grab stay capped: their air is the honest moment and their cards ride
+// the air, not a tail.
 export const READ_CPS = 30
-export const AIR_BOUND = ['ollie', 'grab', 'manual']
+export const AIR_BOUND = ['ollie', 'grab']
 export function demoFloor(id) {
     const h = HINTS.find((x) => x.id === id)
     if (!h || AIR_BOUND.includes(id)) return DEMO_MIN
