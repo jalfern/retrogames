@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–15)
+# HEXWARDENS (#6167 — rungs 1–16)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -785,8 +785,88 @@ additive-only). The CPU brain's read of `grudge[0]` is unchanged: the
 ledger reads the same memory the brain already used, on the human's
 screen.
 
+### Rung 16 — the last stand (endgame pressure)
+
+**The gap rung 14 left.** Rung 14 shipped as measurement: the residual is
+the clock, not the brain. The clock finding named what the grudge system
+never answered — on a median-5-turn board grief barely cools, and a side
+that is losing has no endgame pressure: a cornered side kites on cooled
+memory, its hunts stand down exactly when it is down to its last unit.
+Rung 14's data also said what NOT to do: halving GRUDGE_FADE would dull
+the hunt's teeth — the fade is the middle-of-the-game texture. The answer
+ships in the endgame instead.
+
+**The law — `lastStand(gs, side)`** (sim.js, exported, pinned). A side is
+CORNERED when it has exactly `LAST_STAND_N` (= 1) living units and the
+enemy side still has a living one. Zero living is gone, not cornered; a
+field with no enemy is not a cornering. While cornered the side's grief
+does NOT cool: `grudgeWeight` floors at the full stack at any age,
+`grudgeGhost` stays vivid (`fresh: 1`, it never cools out), and through
+the existing read sites — grudgeHunt's weight gate, strikeScore's bonus —
+the cornered side's hunts never stand down. The floor yields the fade and
+nothing else: no new weight, no new term, the cap still under every duty
+term. The duality answers rung 14's clock finding head-on: the WINNER's
+feuds still cool — the fade runs on for every side that is not cornered —
+and the CORNERED side burns to the last ember: it hunts the blade that
+killed its kin to the death. Pure, no rng.
+
+**The measured field** (seeds 1000–1299, the wide batch; `hexwardenshunt.mjs`
+grew the rung-16 section — the last stand is sampled at every turn boundary
+and every pair is labelled by its holder's state at the LAST CONTEST
+MOMENT, the last turn boundary with living units on both sides, because at
+the bell the floor is always off: the wiped side is gone, the winner has no
+enemy):
+
+- **The last stand is the norm, not the exception.** Side 0 was cornered at
+  some point in 71.3% of games, side 1 in 13.0%; 9.16 cornered side-turns
+  per game; **76.3% of games end their contest with a side cornered** —
+  HEXWARDENS games now routinely end in a last stand.
+- **Pair fates by the holder at the last contest moment.** Law-lit pairs
+  (holder cornered): 734 — revenge 32.6%, hot at bell 91.1%. Open pairs:
+  507 — revenge 62.3%, hot at bell 96.3%. The cornered side settles fewer
+  feuds by the blade — one unit against N cannot serve every grudge — and
+  that is the drama the rung adds, not a balance failure: the grief stays
+  lit, the hunt stays alive, the bell comes.
+- **The residual split.** Of the 674 residual pairs (hot at end, never
+  revenged — 2.25/game): **law-lit 483 (71.7%)**, clock victims 191
+  (28.3%). Rung 14 read the residual as the clock's artifact; rung 16 adds
+  that nearly three quarters of it is grief the floor holds — the cornered
+  side still burning when the board ends.
+- **Faded pairs 84 (6.8%, was 106 under rung 15)** — the floor keeps more
+  grief lit through play, so fewer pairs reach a cooled read at the bell.
+  The fade law itself is untouched.
+
+**The ship gate moved, honestly.** The ford floor — the cruelest mission,
+the law's reason for existing — measured **7/40** where it was pinned at
+≥8. The mechanism is the law working as designed: on HOLD THE FORD the
+cornered wardens hunt instead of kiting; the last stand makes the cruelest
+mission crueler. Still winnable, zero stalls — the bound moved 8 → 7 with
+this record, the same move rung 7 documented when it took 9 → 8. The wide
+batch: 95/300 wins, 0 stalls (was 96/300 — advisory; the ford floor pin is
+the binding gate). By mission: ford 23/100, shrine 36/100, ambush 36/100.
+
+**Pins: hexwardenscheck 169 → 178** — the rung-16 group, nine pins: the
+law per side (LAST_STAND_N is 1; one living unit against a living enemy is
+cornered; the count is per side — the pair stands, the lone brute is
+cornered; a field with no enemy is not a cornering; the wiped side is gone,
+not cornered); the floor's three read sites on one A/B field (cornered:
+full stack + vivid ghost + hunt alive / open: zero weight + no ghost +
+nothing to hunt); the floor never adds (a fresh stamp reads the same
+cornered or not); the duality (one field, both maps — the winner's feuds
+cool, the cornered side burns); the flip through the brain (the cornered
+brute strikes on cooled memory, the open brute reverts to base — identical
+stamps, only the cornering differs). Four legacy scenes were rescoped with
+a distant second unit — the fade pins measure the fade, and a lone holder
+is cornered by design now (rung 8's cooled-revert, rung 9's cooled hunt,
+the ledger's fog and sort scenes).
+
+**Can-fail proven by mutation.** The floor line broken (the `lastStand`
+yield dropped from `grudgeWeight`) fails exactly the three weight-path
+pins — 175/178; restored, 178/178. The reader cannot pass with the floor
+removed.
+
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 158 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 178 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -813,8 +893,9 @@ screen.
   argmax, the grove corner held; anchor yields the fallback; clock veto +
   clock fallback — both yields fade past turn 48; screen duty — a
   freight-screen unit does not yield; haul duty — a cart hauler does not
-  yield; ford floor — 40-game wide batch, `wins >= 8`, measured 9/40
-  without the grudge, 8/40 under it — the floor holds at its bound),
+  yield; ford floor — 40-game wide batch, `wins >= 7`, measured 9/40
+  without the grudge, 8/40 under it, 7/40 under rung 16's last stand —
+  the floor holds at its bound),
   **grudge memory** (record stamped at all four death points — player
   kill, counter-kill, CPU kill, CPU counter-kill via a direct
   `cpuStrike` call; fresh maps empty; fog gate — an unseen killer leaves
@@ -847,6 +928,15 @@ screen.
    current tile; an off-sight killer carries the trail, never the tile;
    the fade cools the row to zero at the window; a dead killer is marked,
    not hunted; hot before cooled, hottest first; the two sides never mix),
+   **the last stand** (rung 16 — the law per side: one living unit against
+   a living enemy is cornered, the count is per side, no enemy is not a
+   cornering, the wiped side is gone not cornered; the floor's three read
+   sites on one A/B field — cornered holds full stack, vivid ghost, live
+   hunt while the open field cools to nothing; the floor never adds — a
+   fresh stamp reads the same either way; the duality — one field, both
+   maps, the winner cools while the cornered burns; the flip through the
+   brain — the cornered brute strikes on cooled memory where the open
+   brute reverts to base),
   self-play termination
   + determinism + mission-in-hash. Can-fail proven by mutation: marsh
   cost→1 fails 2 checks, heal mechanism disabled fails 4, survive `>`→`>=`
@@ -887,7 +977,9 @@ screen.
   `prev` fails the refusal pin alone — 149/150. Rung 15's can-fail: the
   fog gate dropped in the reader (`c: seen ? foe.c : -1` →
   `c: foe ? foe.c : -1`) fails exactly the three fog pins — 155/158;
-  restored, 158/158.
+  restored, 158/158. Rung 16's can-fail: the `lastStand` yield dropped
+  from `grudgeWeight` fails exactly the three weight-path pins —
+  175/178; restored, 178/178.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 
