@@ -696,9 +696,18 @@ void main(){
     // band. Tracking sun direction keeps it honest as the camera turns.
     col += uSunCol * pow(max(sd, 0.0), 3.0) * (0.06 + 0.10 * (1.0 - el));
     vec2 cp = d.xz / max(abs(d.y) + 0.18, 0.18);
-    float c = fbm3(cp * 1.15 + vec2(uWorldTime * 0.0002, uWorldTime * 0.0001));
-    float c2 = fbm3(cp * 2.4 + vec2(-uWorldTime * 0.00035, uWorldTime * 0.00023) + 9.1);
-    float fine = fbm2(cp * 5.5 + vec2(uWorldTime * 0.0005, -uWorldTime * 0.0003));
+    // ART pass (#6475 gap #1): the plane projection compresses the whole upper
+    // sky into well under one noise cell (cp spans ~0.6-1.2 across the top of
+    // frame), so at fbm3's 1.15 the veils rendered as one giant airbrushed
+    // smear per screen — 60% of a cruise frame with no cloud structure.
+    // Domain-warp cp with two offset fbm2 fields and lift the octave
+    // frequencies so the veils billow at every elevation. Shape only: the
+    // coverage thresholds, palette and drift clocks below are untouched, and
+    // the sim never sees the dome.
+    vec2 cpw = cp + vec2(fbm2(cp * 1.9 + 4.7), fbm2(cp * 1.9 + 8.3)) * 0.5;
+    float c = fbm3(cpw * 2.1 + vec2(uWorldTime * 0.0002, uWorldTime * 0.0001));
+    float c2 = fbm3(cpw * 3.4 + vec2(-uWorldTime * 0.00035, uWorldTime * 0.00023) + 9.1);
+    float fine = fbm2(cpw * 6.5 + vec2(uWorldTime * 0.0005, -uWorldTime * 0.0003));
     // #4088 art pass: the veils used to start ~12° up, leaving the sky's bottom
     // third — what every cruise frame shows — empty. They now lift off the
     // horizon line (thin at the skyline, full body a little higher).
