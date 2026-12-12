@@ -1096,7 +1096,7 @@ if (!NODE_ONLY) {
         // ±1 on curved strokes with surface history (observed as page-age
         // flakiness), so signatures are downsampled+quantized and frozen only
         // at fresh-load contexts; the drive itself proves spatial truth.
-        const GOLDEN_CLASSIC = 'a2fc0e86' // pinned-frame perceptual signature, classic look (#6006 art pass: dining tablecloth repainted as a 1:1 gingham weave — dark warp/weft bands + dash hem + seat edge replacing the flat #c4453a slab — was aeb87b48 at the #5775 kitchen-grout re-freeze)
+        const GOLDEN_CLASSIC = '9a0d9b3c' // pinned-frame perceptual signature, classic look (#6560 art pass: wainscot walls — stacked board seams + grain + lit edge on the four wall bands replacing the flat #5a3a22 fill — was a2fc0e86 at the #6006 gingham-weave re-freeze)
         const GOLDEN_PAPER = '2eb97ac2' // pinned-frame perceptual signature, papercraft skin (#4651 chrome-clear re-freeze: same gutters — SCORE tag at HUD_LEFT, TIDY tag ends at HUD_RIGHT, attract card + washi CTA dropped below the machine labels — was 17152d53 at the #3086 polish)
         // Perceptual signature, not raw bytes: Chromium's GPU canvas drifts by
         // ±1 on curved strokes depending on surface history, so raw hashing is
