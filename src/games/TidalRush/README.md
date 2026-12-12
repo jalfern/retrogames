@@ -821,6 +821,85 @@ Honest residue after rung 19 — measured, not assumed:
   protocol, sim.js byte-identical to the rung-17/18 ship, Σ69 reproduced
   bit-exact after revert.
 
+## Rung 20 — the carry-off keeps its own promise: up, not down (#6168)
+
+The fresh measured target: `LAUNCH_VY` (−1.90) / `LAUNCH_VY_STORM` (−2.35)
+are the only launch constants with **inferred** provenance — the storm comment
+("a hair higher threshold keeps lines rideable") was never measured off the
+sim. `scripts/probe20.mjs` answers the two questions a player would ask: do
+the bigger storm seas actually launch the hull MORE than sunny (yes — 2.26×
+launches per race per craft on the baseline), and what does the launch LOOK
+like when it fires?
+
+**The disease, measured (probe20, 12 seeds × 2 bays): the carry-off formula
+breaks its own comment.** The law fires on a grounded fast hull over a
+falling face (`surfVy < thr && speed > 7.5`) and sets
+`c.vy = surfVy*0.85 + speed*0.18` — annotated "carry off the crest: up, not
+down". On storm, 70.5% of those launches throw the hull **DOWN** (carry-off
+vy mean −0.61, min −4.79 u/s): real air (≥0.3 s) is 5.6% of launches,
+flip-capable air (≥0.517 s) is 0.0%. The marquee weather's "airborne launch
+off a kicker" is a skip-and-slam — the hull is driven INTO the water it just
+left. Sunny is milder (42.8% down, real air 30.6%) but the same law. The
+threshold (−2.35) is not the disease — the bigger sea dominates it; the
+CARRY-OFF sum is: on a steep falling face (storm surfVy to −6.7) the
+`0.85×surfVy` term swamps the `0.18×speed` crest-kick at every rideable
+speed, so the deepest kickers produce the worst launches.
+
+**The sweep: three shapes, two rejected on measured losses.**
+
+| shape | storm down% | storm real-air | ratio | verdict |
+|---|---|---|---|---|
+| baseline (raw sum) | 70.5% | 5.6% | 2.26 | the disease |
+| **floor 0** — `max(0, sum)` | **0%** | **13.9%** | **1.63** | **SHIPPED** |
+| floor 0.5 — `max(0.5, sum)` | 0% | 25.0% | ~1.9 | LOSES the storm win-pin |
+| suppress (launch only if carry > 0) | 0% | 47.2% | 1.23 | 5.28 s blowout loss, storm#424242 |
+
+Floor 0.5 doubles real-air again — and the win-pins say no: the extra
+air-fenced steering (×0.35 authority while airborne, rung-8 canon) makes the
+plain head miss gates and **loses storm seeds 1 and 42** (rank 2 on both;
+diag: hero air 14.0→24.3 s, misses 3→4 on #42) while the sea-reading rivals
+are untouched. The storm is rideable AT the floor-0 air budget, not above
+it. Suppression is worse: slam-launches are the storm's escape hatch from
+rough-water grind — grounded hulls scrub slower — so banning downward
+launches grounds the field and it grinds (5.28 s blowout on the probe hero,
+ratio down to 1.23). The floor keeps every launch alive and turns each one
+upward-or-level.
+
+**The chosen cure: floor at exactly 0** — the boundary the code's own
+comment already promised, so there is no new constant to infer (provenance:
+faithfulness repair, not tuning). Measured (probe20, 12 seeds × 2 bays):
+down-throws 70.5%→0% storm, 42.8%→0% sunny; real-air 5.6%→13.9% storm,
+30.6%→47.2% sunny; the launch census re-rolls with landing timing (sunny
+59.0→63.8, storm 133.6→103.9 per race per craft) but the ratio holds at
+1.63 — storm still launches more — and no race goes launch-zero. Max
+airtime is unchanged or better (sunny 0.58 s, storm 0.42→0.44 s).
+
+Honest residue after rung 20 — measured, not assumed:
+
+- **Flip-capable air DILUTES in sunny** on the 12-seed probe (25.0%→13.9%):
+  the floor replaces deep slams with level hops, and the ≥0.517 s band sits
+  just under the 0.58 s max airtime, so the fraction is seed-sensitive. On
+  the 6-seed pin protocol it is flat (19.1%→18.1% sunny) and storm IMPROVES
+  (11.0%→14.8%). Flips stay reachable; the share thins as the census moves.
+  Do not "fix" the dilution by re-opening downward carry — that is the
+  disease.
+- **Storm flip-capable air is still 0.0%** on the 12-seed probe (max air
+  0.44 s < 0.517 s needed): the storm's air budget is real-air hops, not
+  flip air. A storm flip law would need the air budget itself (a different
+  rung's target — the launch threshold family), not the carry-off.
+- The 7.5 speed gate still blocks ~40% of kicker opportunities in both bays
+  (measured census): a slow hull over a falling face gets no launch. That is
+  a designed gate, untouched here.
+- **Pins**: five rung-20 pins in `tidalcheck` run the probe's own loop on 6
+  seeds × 2 bays (win-pin seeds 7/42/99/1234 + disease seeds 6168/424242),
+  brackets measured on that protocol (baseline down 46.9%/67.9%, storm
+  real-air 19.5%, ratio 2.17; cure 0%/0%, 27.6%, 1.81): no launch throws
+  down (exact, both bays), storm real-air ≥ 20%, storm/sunny ratio ≥ 1.5,
+  launches ≥ 40/race/craft with no zero-launch races, and the carry-off is
+  the hand-copy law. Mutant `--mutate=carrydown` (floor removed → the raw
+  sum returns) proves the pins red. 457/457 green with the cure; the
+  win-pins are the bracket that rejects floor 0.5.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
