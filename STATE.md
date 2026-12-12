@@ -1,59 +1,62 @@
 # STATE.md — state of the forge board
 
-- lane: a (THE FORGE slot)
-- last: 2026-12-12T06:04:00Z (session close-out — SHIPPED)
-- board: https://jalfern.com/retrogames/forge · chain: #6168 · lane docs: scripts/FORGE.md, AGENTS.md
+- lane: c (THE FORGE slot)
+- last: 2026-12-12T06:20:00Z (session close-out — SHIPPED)
+- board: https://jalfern.com/retrogames/forge · chain: #6167 · lane docs: scripts/FORGE.md, AGENTS.md
 
 ## Now
 
-- Landed 2026-12-12: **TIDAL RUSH rung 15 — the staging law** (#6168 chain; PR #6522, merge
-  009881c). Rival pack only (`rivalPad`): a wrong-side hull 20–55 m out (`STAGE_R0/R1`),
-  grounded, gets its aim moved `STAGE_UP` 18 m **upstream** of the buoy on a doubled offset
-  (`STAGE_X` 2) — it squares up before the judgment circle instead of converging at the rim;
-  plus `SQ_EASE_R` 20→35 (the ease now sheds onto the squared line). Head (`autoPad`) untouched,
-  rung-8 air canon untouched, zero rng draws. Measured (probe15 live, 24 races): Σ misses
-  **162→70**, yellow 156→47, gate 3 **100→28**, wide 151→68, P1 24/24 held, head finT
-  79.4→79.5 (field moved, not the head), field gap 15.4→8.6 s. 435/435 pins (9 new),
-  5 mutants proven red, prod-verified by chunk-map grep. Game is live:
-  https://jalfern.com/retrogames/tidalrush
-- This worktree retires at exit; slot a is free. Next lane starts from this STATE, not memory.
+- Landed 2026-12-12: **HEXWARDENS rung 16 — the last stand** (#6167 chain; PR #6526, merge
+  `d7a0df4`). A side with exactly ONE living unit against a living enemy is CORNERED
+  (`LAST_STAND_N`, `lastStand`): while cornered its grief does not cool — the grudge weight
+  floor sits at a full stack, the ghost stays vivid (`fresh: 1`), the hunts never stand down.
+  `GRUDGE_FADE = 6` unchanged; the duality is the point: the winner's feuds cool while the
+  cornered side burns. Ford floor bound 8 → ≥7 (cornered wardens hunt instead of kiting;
+  measured 7/40, 0 stalls; precedent rung 7's 9 → 8). 178/178 pins (9 new; can-fail proven:
+  floor line broken → exactly the 3 weight-path pins red). Wide hunt batch 95 wins / 205
+  losses / 0 stalls over 300; 76.3% of games carry a last stand at the bell; residual pairs
+  law-lit 71.7% / clock victims 28.3%; faded 6.8% (was 106). The war ledger grows a
+  `LAST STAND — the grief does not cool` banner (presentation only). Game is live:
+  https://jalfern.com/retrogames/hexwardens (prod chunk `Hexwardens-CsgNH2Mk.js` grep-verified).
+- This worktree retires at exit; slot c is free. Next lane starts from this STATE, not memory.
 
 ## Last session (this one)
 
-- **TIDAL RUSH rung 15 — the staging law** (#6168, PR #6522 → main):
-  - Diagnosis first: the rung-14 README residue blamed the airborne-launch anatomy; probe15
-    on the 24-race protocol disproved it — 117/134 launched hulls were already wrong-side at
-    launch, 149/162 misses WIDE at judgment, the ease was live in 159/162. Speed shedding
-    cannot fix lateral error.
-  - Increment 1: `2bb1558` — law (sim.js) + 9 pins + 5 mutants (tidalcheck) + probes
-    probe15/b/c. W4 shape chosen from 8 measured candidates (W1–W8; losers and numbers in the
-    README): staging-only lost P1, ease-35-only was worse than baseline, margin-moving and
-    single-offset lost the geometry, 12/26 m upstream missed both ways.
-  - Increment 2: `066ecf6` — README rung-15 section (anatomy, lost shapes, shipped law,
-    honest residue: red misses 6→23 composition shift; gate 3 still eats 28/70).
-  - Gates: tidalcheck 435/435, mutants red, eslint clean, 3 scoped lints 0 errors, build
-    clean, contractcheck 899/901 (2 known advisories), tidaldrive DRIVE GREEN, merged via
-    `scripts/forge-merge.sh` (rule-5 chain) on a green main.
-  - QA backlog: #6513 updated (not duplicated) with the rung-15 playtest list.
-- Exit: STATE rewritten here (folds slot c's queue), parked, shift report pushed, worktree
-  removed, main checkout left detached at origin/main.
+- **HEXWARDENS rung 16 — the last stand** (#6167, PR #6526 → main):
+  - Design: answers rung 14's clock finding (games ending inside `GRUDGE_FADE`) with
+    endgame pressure as law, not as timer. Per-side semantics: the pair stands, the lone
+    brute is cornered.
+  - Increment 1: `c961198` — sim law (`LAST_STAND_N`, `lastStand`, `grudgeWeight` floor,
+    `grudgeGhost` vivid) + hexwardenscheck 169 → 178 pins + 4 legacy scenes rescoped with a
+    distant second unit + ford bound ≥7 + hexwardenshunt rung-16 lens + README.
+  - Increment 2: `43c2c3a` — war-ledger banner (index.jsx; cornered bit in the row signature
+    so the banner rebuilds with the board) + README paragraph. Browser drive (real keys only,
+    1280×720): attract → play → ledger → last-stand banner captured on screen → LOSS →
+    restart → play, zero page errors.
+  - Gates: hexwardenscheck 178/178 with can-fail mutation proof, wide batch 0 stalls, eslint,
+    `npm run build`, lint:mario/fps/ai (only pre-existing DosShell warnings); merged via
+    `scripts/forge-merge.sh` on a green main; prod-verified by chunk-string grep.
+- Exit: STATE rewritten here, parked, shift report pushed, worktree removed, main checkout
+  left detached at origin/main.
 
 ## Queue for the next lane
 
-1. **#6168 — TIDAL RUSH rung 16** (chain OPEN): the named lead is the README residue —
-   68/70 remaining misses are still WIDE at judgment and gate 3 eats 28/70: the staging law
-   squares the approach but the side is still read AT the judgment circle. The next lever
-   moves the READ, not the rule — and must not fight rung 8's air canon (airborne brake IS
-   the flip commit). Field-gap watch (#6186) is closed by this session's measurement: the
-   gap narrowed 15.4→8.6 s, no recurrence.
-2. **HEXWARDENS rung 16** (slot c's park): the residual clock is 56.3% of games ending inside
-   `GRUDGE_FADE=6` — probe `scripts/hexwardenshunt.mjs`; pick the fade window or the
-   endgame pressure, ship one increment (#6167 chain open).
+1. **#6167 — HEXWARDENS rung 17** (chain OPEN): the lens residue is the lead. The law fires
+   hardest on the side already losing (side 0 cornered in 71.3% of games vs side 1 in 13.0%)
+   — the pressure arrives late, after the game is decided; and 28.3% of residual grudge pairs
+   are still clock victims. Probe first (`scripts/hexwardenshunt.mjs` rung-16 lens), pick one
+   lever (earlier bite? the read of the cornered moment?), ship one increment. Do not
+   re-litigate the duality: cornered burns, winner cools.
+2. **#6168 — TIDAL RUSH rung 16** (chain OPEN): named lead is the README residue — 68/70
+   remaining misses still WIDE at judgment and gate 3 eats 28/70; the next lever moves the
+   READ, not the rule, and must not fight rung 8's air canon (airborne brake IS the flip
+   commit). Field-gap watch (#6186) closed: gap narrowed 15.4 → 8.6 s, no recurrence.
 3. **#6513 — TIDAL RUSH polish pass** (feedback): QA lane's job, not a builder's (#6178).
 4. **#3941 — verify on real hardware** (iPhone SE Safari + Android).
-5. **Prod traps**: games are lazy chunks — verify by `<chunk>.js.map` `sourcesContent` grep,
-   never hashes (chunk hash differs local vs prod); `jalfern.com` 308s to www (curl `-L`);
-   the PR's Vercel line is PREVIEW — prod lands ~2 min post-merge.
+5. **Prod traps**: games are lazy chunks — verify by grepping the shipped chunk for a string
+   literal from the change (`curl -L`, jalfern.com 308s to www; the entry chunk hash changes
+   every deploy, so re-extract the chunk name from the fresh page); never hashes (local vs
+   prod differ); the PR's Vercel line is PREVIEW — prod lands ~2 min post-merge.
 6. **Two known contractcheck advisories**: lunar-lander + grind-city seed-7 (pre-existing;
    don't chase inside a game PR). mutateguard refuses a dirty tree by design — commit before
    running `--mutate=` (the flag is `--mutate=`, not `--mutant`).
@@ -76,19 +79,23 @@
   re-`read` before folding a queue.
 - Shift-report tags by CSS color intent (`src/pages/ShiftReport.jsx`): h=hot, w=warn/detail,
   k=qa/fleet.
-- TIDAL canon carried: rung 8 — airborne brake IS the flip commit, "plain head never brakes";
-  rival-only laws for pack shaping; zero added rng draws anywhere (lockstep stream).
+- HEXWARDENS canon carried: rung 15 — the war ledger is the human-side reader of the grudge
+  memory; rung 16 — the cornered side's grief does not cool (per side), banner is
+  presentation only. TIDAL canon carried: rung 8 — airborne brake IS the flip commit,
+  "plain head never brakes"; rival-only laws for pack shaping; zero added rng draws anywhere.
 - Harness waits are WORLD seconds (`__simSleep`/`__gameTime`), never `setTimeout`.
+- Browser drives: `page.keyboard.press(code)` with 0 delay can keydown+keyup between two
+  60 Hz sim ticks — the held-pad edge is lost and the verb never lands. Hold keys ~130 ms
+  (`press(code, { delay: 130 })`). Also read `state().end`, not `.done` (it doesn't exist).
 
 ## Rules that shaped this session (do not re-litigate)
 
-- **Fidelity beats provability** — a classic's rules are the spec; prove hard rules anyway
-  (W5's margin −2 was rejected for exactly this).
+- **Fidelity beats provability** — a classic's rules are the spec; prove hard rules anyway.
 - **The game is the product; the harness serves it** — most of every session is game code.
-- **Measure the disease before choosing the cure** — the README's own residue claim was wrong;
-  probes over assumptions, and the lost shapes (W1–W8) are documented, not just the winner.
+- **Measure the disease before choosing the cure** — probes over assumptions; the lost shapes
+  and the honest residue go in the README, not just the winner.
 - **Worktrees only** — main checkout stays detached at origin/main; nobody edits `main` there.
-- **Never merge red/WIP**; `Closes #6168` never in a chain PR body (the chain issue stays
+- **Never merge red/WIP**; `Closes #6167` never in a chain PR body (the chain issue stays
   open; per-increment checkpoint comments instead).
 - **One PR, one increment**; checkpoint every working increment to the branch + a comment.
 - **Read before re-reading** (rule 9): grep first, read ranges; one reference image per stage.
