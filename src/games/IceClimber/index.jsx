@@ -266,7 +266,7 @@ const IceGame = () => {
                         // banding — the band multiplier printed as hard vertical
                         // seams and the body read as panes of glass. Every block
                         // now carries its own step of the same palette family.
-                        const fm = 0.94 + seed * 0.1
+                        const fm = 0.9 + seed * 0.18
                         const _r = Math.min(255, Math.round((_a[1][0] + (_b[1][0] - _a[1][0]) * _t) * fm))
                         const _g = Math.min(255, Math.round((_a[1][1] + (_b[1][1] - _a[1][1]) * _t) * fm))
                         const _bl = Math.min(255, Math.round((_a[1][2] + (_b[1][2] - _a[1][2]) * _t) * fm))
@@ -278,7 +278,7 @@ const IceGame = () => {
                         // instead of reading as one flat sheet.
                         if (x > 0 && gs.grid[y * W + x - 1] === ICE && x + 1 < W && gs.grid[y * W + x + 1] === ICE &&
                             y > 0 && gs.grid[(y - 1) * W + x] === ICE && y + 1 < H && gs.grid[(y + 1) * W + x] === ICE) {
-                            ctx.fillStyle = 'rgba(14,24,60,0.16)'
+                            ctx.fillStyle = 'rgba(14,24,60,0.3)'
                             ctx.fillRect(px, py, CELL, CELL)
                         }
                         // #5574 fracture planes: every block is one frozen slab
@@ -287,12 +287,13 @@ const IceGame = () => {
                         // side keeps a thin plane edge. Neighbouring slabs read as
                         // broken ice, not one sheet. Deterministic, era palette.
                         const s2 = ((x * 31 + y * 57) % 89) / 89
-                        if (s2 < 0.55) {
-                            // only some blocks carry a fracture — a full grid of
-                            // wedges reads as quilt, sparse ones as broken slabs
+                        if (s2 < 0.72) {
+                            // the wedge carries the slab language now, so most
+                            // blocks fracture; the missing 28% keeps the field
+                            // from reading as a quilt of equal wedges
                             const fw = 5 + Math.floor(s2 * 18)
                             const fq = Math.floor(s2 * 8) % 4
-                            ctx.fillStyle = 'rgba(28,48,104,0.14)'
+                            ctx.fillStyle = 'rgba(28,48,104,0.3)'
                             ctx.beginPath()
                             if (fq === 0) { ctx.moveTo(px, py); ctx.lineTo(px + fw, py); ctx.lineTo(px, py + fw) }
                             else if (fq === 1) { ctx.moveTo(px + CELL, py); ctx.lineTo(px + CELL - fw, py); ctx.lineTo(px + CELL, py + fw) }
@@ -300,7 +301,7 @@ const IceGame = () => {
                             else { ctx.moveTo(px, py + CELL); ctx.lineTo(px + fw, py + CELL); ctx.lineTo(px, py + CELL - fw) }
                             ctx.closePath(); ctx.fill()
                             // the split's lit lip — one pixel of moonlight on the plane
-                            ctx.strokeStyle = 'rgba(234,246,255,0.22)'
+                            ctx.strokeStyle = 'rgba(234,246,255,0.55)'
                             ctx.lineWidth = 1
                             ctx.beginPath()
                             if (fq === 0) { ctx.moveTo(px + fw, py); ctx.lineTo(px, py + fw) }
@@ -313,15 +314,15 @@ const IceGame = () => {
                             // #5218 checker mottle — the NES ice read: a 2x2
                             // checker of a deeper tone over part of the cell,
                             // texture instead of flat fill. Deterministic.
-                            ctx.fillStyle = 'rgba(52,84,150,0.16)'
+                            ctx.fillStyle = 'rgba(52,84,150,0.09)'
                             const ox = (Math.floor(seed * 4) % 2) * 2
                             for (let dy = 0; dy < CELL; dy += 4)
                                 for (let dx = ox + (dy % 8 ? 2 : 0); dx < CELL; dx += 4) ctx.fillRect(px + dx, py + dy, 2, 2)
                         }
-                        if (seed < 0.45) {
+                        if (seed < 0.3) {
                             // crystal flecks — offsets vary by cell so it's not wallpaper
                             const sx = Math.floor(seed * 8) + 2, sy = Math.floor(seed * 9) + 3
-                            ctx.fillStyle = 'rgba(255,255,255,0.35)'
+                            ctx.fillStyle = 'rgba(255,255,255,0.28)'
                             ctx.fillRect(px + sx, py + sy, 2, 2); ctx.fillRect(px + CELL - sx - 2, py + CELL - sy - 2, 2, 2)
                         }
                         if (seed > 0.85) {
