@@ -30,6 +30,11 @@ const PHOSPHORS = {
   green: {
     core: '#33ff33',
     rgb: '51, 255, 51',
+    // #6539: the unlit-glass grain + centre-haze alphas, per phosphor. The P1
+    // keeps #4889's measured pair; the amber P3 carries its own below, because
+    // the same alphas composite to a brown floor on a warm phosphor.
+    grain: [0.1, 0.065, 0.028],
+    haze: [0.085, 0.02],
     // #6085: the P1 glass keeps #4429's own law — ONE ink family, the roles a
     // colour tube splits across hues carried as brightness, weight, slant and
     // reverse video, exactly the encoding the amber palette above already keeps
@@ -55,6 +60,13 @@ const PHOSPHORS = {
   amber: {
     core: '#ffb61a',
     rgb: '255, 182, 26',
+    // #6539: P3 amber at the P1 alphas lifts the dead glass to olive-brown —
+    // warm phosphor at 8-10% over near-black IS brown, and the lattice
+    // screen-doors the prose. A real P3 face stays black with a faint grain,
+    // so the amber tube rides the same law at its own alphas: the beam glow
+    // still registers, the floor stays black.
+    grain: [0.05, 0.032, 0.014],
+    haze: [0.045, 0.012],
     commandClass: 'font-bold',
     commandStyle: { color: '#ffe9a8', textShadow: '0 0 6px rgba(255, 233, 168, 0.55)' },
     systemClass: 'italic',
@@ -1010,7 +1022,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
              style={{ background: `rgba(${ph.rgb},0.035)` }} />
         <div className="absolute inset-0 pointer-events-none"
              style={{
-               background: `radial-gradient(ellipse at 50% 42%, rgba(${ph.rgb},0.085) 0%, rgba(${ph.rgb},0.02) 34%, transparent 55%, rgba(0,0,0,0.42) 100%)`
+               background: `radial-gradient(ellipse at 50% 42%, rgba(${ph.rgb},${ph.haze[0]}) 0%, rgba(${ph.rgb},${ph.haze[1]}) 34%, transparent 55%, rgba(0,0,0,0.42) 100%)`
              }} />
         {/* #4889 item 2: the phosphor mask/grain — 1-per-3 stripe families
             crossed at the phosphor's own colour plus a finer diagonal spot
@@ -1019,7 +1031,7 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             0.10/0.065/0.028 at d1: the dead upper glass was invisible. */}
         <div data-crt="mask" className="absolute inset-0 pointer-events-none"
              style={{
-               background: `repeating-linear-gradient(90deg, rgba(${ph.rgb},0.10) 0px, rgba(${ph.rgb},0.10) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(0deg, rgba(${ph.rgb},0.065) 0px, rgba(${ph.rgb},0.065) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(45deg, rgba(${ph.rgb},0.028) 0px, rgba(${ph.rgb},0.028) 1px, transparent 1px, transparent 2px)`
+               background: `repeating-linear-gradient(90deg, rgba(${ph.rgb},${ph.grain[0]}) 0px, rgba(${ph.rgb},${ph.grain[0]}) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(0deg, rgba(${ph.rgb},${ph.grain[1]}) 0px, rgba(${ph.rgb},${ph.grain[1]}) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(45deg, rgba(${ph.rgb},${ph.grain[2]}) 0px, rgba(${ph.rgb},${ph.grain[2]}) 1px, transparent 1px, transparent 2px)`
              }} />
         <div data-crt="sheen" className="absolute inset-0 pointer-events-none"
              style={{
