@@ -2736,6 +2736,29 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
         !/Math\.random\(\)/.test(srcV))
 }
 
+// --------------------------------------------------- #7065 sky language ----
+// The sky family must keep the frame's stepped pixel register: dithered
+// color-RAM seams between the bands, stepped wisp silhouettes, stair-step
+// canopy holes. A hard band edge or a punched rect is a UI line, not jungle
+// (ART.md: one consistent pixel/stroke language). Pinned at the source — the
+// lie can only hide by editing this file, and then this section reddens.
+{
+    const srcSky = readFileSync(GAME_FILE, 'utf8')
+    r.check('#7065 the band seams dither — 2px checker teeth on both sides of each seam (source)',
+        srcSky.includes('for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 214, 2, 4)') &&
+        srcSky.includes('for (let x = 2; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 218, 2, 4)') &&
+        srcSky.includes('for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 280, 2, 4)') &&
+        srcSky.includes('for (let x = 2; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 284, 2, 4)'))
+    r.check('#7065 the cloud wisps are stepped silhouettes, not UI rects (source)',
+        srcSky.includes('const wisp = (x, y, w) =>') &&
+        srcSky.includes('ctx.fillRect(x + 10, y - 8, w - 26, 4)') &&
+        srcSky.includes('ctx.fillRect(x + 8, y + 6, w - 20, 4)') &&
+        !srcSky.includes('ctx.fillRect(120, 240, 70, 8)'))
+    r.check('#7065 the canopy sky holes wear stair-step tabs, not punched chips (source)',
+        srcSky.includes('ctx.fillRect(hx + 6, hy - 4, 12, 4)') &&
+        srcSky.includes('ctx.fillRect(hx + hw - 26, hy + hh, 12, 4)'))
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     await browser.close() // the child launches its own browser
@@ -2972,6 +2995,15 @@ if (process.argv.includes('--mutate')) {
         ['#5819 the log\'s rumble is deafened: the roll is silent again', GAME_FILE,
             "audioController.playTone(58, 0.06, 'sine', 0.035)",
             '/* the log keeps its old silence */'],
+        ['#7065 the zenith/body seam is a hard color-RAM line again', GAME_FILE,
+            'for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 214, 2, 4)',
+            'for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 214, 2, 0)'],
+        ['#7065 the cloud wisps are punched UI rects again', GAME_FILE,
+            'ctx.fillRect(x + 10, y - 8, w - 26, 4)',
+            'ctx.fillRect(x + 10, y - 8, w - 26, 0)'],
+        ['#7065 the canopy holes are punched chips again', GAME_FILE,
+            'ctx.fillRect(hx + 6, hy - 4, 12, 4)',
+            'ctx.fillRect(hx + 6, hy - 4, 12, 0)'],
     ]
     let caught = 0
     for (const [name, file, from, to] of mutants) {
