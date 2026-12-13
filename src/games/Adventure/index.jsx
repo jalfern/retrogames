@@ -377,14 +377,26 @@ const AdventureGame = () => {
             // Draw gate (portcullis)
             if (room.gate) {
                 if (!sim.gateOpen[room.gateKey]) {
-                    ctx.fillStyle = room.gateColor
-                    // Portcullis bars
-                    for (let gx = 60; gx < 100; gx += 6) {
-                        ctx.fillRect(gx, 0, 2, 28)
+                    // The portcullis reads as a heavy screen of cast iron,
+                    // not a thin yellow grid: bars are derived the same way
+                    // the walls are (wallTones — desaturated toward luminance,
+                    // then sunk), so the castle's own gate color hints through
+                    // as a muted hue while contrasting every gated floor's
+                    // bg. A dark foot shadow grounds the bars, a single foot
+                    // rung gives them material, and a lit strip at the top
+                    // keeps them readable as a screen. The castle identity
+                    // lives in the threshold mat below, and in the glint.
+                    const tones = wallTones(room.gateColor)
+                    ctx.fillStyle = 'rgba(0,0,0,0.35)'
+                    ctx.fillRect(55, 28, 48, 2)
+                    ctx.fillStyle = tones.base
+                    for (let gx = 59; gx < 98; gx += 7) {
+                        ctx.fillRect(gx, 2, 3, 26)
                     }
-                    for (let gy = 4; gy < 28; gy += 6) {
-                        ctx.fillRect(58, gy, 44, 2)
-                    }
+                    ctx.fillStyle = tones.mortar
+                    ctx.fillRect(56, 23, 44, 2)
+                    ctx.fillStyle = tones.light
+                    ctx.fillRect(56, 3, 44, 2)
                     // #1572 gate-rite affordance: a threshold mat below the
                     // portcullis marks where dropping the key opens the gate.
                     // Quiet at rest; while the player stands there carrying the
