@@ -573,7 +573,17 @@ const MinesweeperGame = () => {
                 }
                 const sunk = !!(pressing && i === idx(s, press.x, press.y))
                 const lift = s.planted ? 0 : 1
-                ctx.fillStyle = sunk ? '#2a3554' : lift ? '#3a4668' : '#333f5f'
+                // #6862 texture: the slate itself is per-tile — every cell
+                // draws its own slight tint off the same seed family, so the
+                // board reads as a grid of physical tiles instead of one
+                // flat sheet (docs/ART.md #3). The sunk press-hold tile is
+                // deliberately exempt: it must stay a flat #2a3554 — the
+                // sweepplay leg grades it flat against exactly that fill,
+                // and a ±9 tint beside the planted-lift #333f5f would miss.
+                const seed2 = (i * 2654435761 + 0x9e3779b9) >>> 0
+                const tint = sunk ? 0 : (((seed2 >>> 16) & 0xff) / 255 - 0.5) * 18 // ±9 per channel
+                const base = sunk ? [42, 53, 84] : lift ? [58, 70, 104] : [51, 63, 95]
+                ctx.fillStyle = sunk ? '#2a3554' : `rgb(${base[0] + tint | 0},${base[1] + tint | 0},${base[2] + tint | 0})`
                 ctx.fillRect(px, py, c, c)
                 ctx.fillStyle = sunk ? '#232c47' : lift ? '#5e719e' : '#56679a'
                 ctx.fillRect(px, py, c, 2); ctx.fillRect(px, py, 2, c)
@@ -584,6 +594,14 @@ const MinesweeperGame = () => {
                 // purely cosmetic. The sunk press-hold tile stays clean flat.
                 if (!sunk) {
                     let h = (i * 2654435761 + 0x9e3779b9) >>> 0
+                    // mortar seam: a 1px inner line just inside the bevel rim,
+                    // so each tile reads as its own physical tile — bricks
+                    // have mortar. Sits just inside the 2px highlight and
+                    // shadow, so the raised look is lighting + seam + grain
+                    // rather than one flat fill.
+                    ctx.strokeStyle = 'rgba(10,16,34,0.55)'
+                    ctx.lineWidth = 1
+                    ctx.strokeRect(px + 2.5, py + 2.5, c - 5, c - 5)
                     const n = c >= 16 ? 3 : 2
                     for (let k = 0; k < n; k++) {
                         h = (Math.imul(h, 1664525) + 1013904223) >>> 0
