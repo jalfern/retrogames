@@ -154,7 +154,7 @@ if (MUTI > -1 && !MUT) {
         'stickunlit', 'stickglow',
         'flatfilm', 'originwrong', 'nonormal', 'sharedgeo',
         'ownonly', 'crosswrong', 'spawnflat',
-        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead']
+        'selfcount', 'glslhole', 'peakself', 'basefeed', 'tiedstale', 'bornflat', 'staleradii', 'tieflat', 'strayinner', 'strayslot', 'fbblind', 'inkdead', 'swellwide']
     const survived = []
     const crashed = []
     for (const rule of RULES) {
@@ -21758,7 +21758,7 @@ const WORDS62 = {
     // law's k, the material is the sky-IBL Standard (wet sheen, not decal),
     // and the splash/ripple writers exist
     ok('#3941 slice 198 the art wire — art.js single-sources the basins, hugs parkHeight + PUDDLE_LIFT, rides puddleAt\'s own k into the vertex alpha, ships a roughness-0.14 MeshStandardMaterial (the sky IBL sheen) at renderOrder 3, and throws through splash() + buildRipples()',
-        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js'") === 1
+        n198(artMut198, "import { PUDDLES, puddleAt, PUDDLE_LIFT, RIPPLE_INNER, RIPPLE_LIFE_S, RIPPLE_R0, rippleRadius, rippleCrest, rippleSwellY } from './puddles.js'") === 1
         && n198(artMut198, 'export function buildPuddles(scene)') === 1
         && n198(artMut198, 'pos.push(x, parkHeight(x, z) + PUDDLE_LIFT, z)') === 1
         && n198(artMut198, 'col.push(WATER_RGB.r, WATER_RGB.g, WATER_RGB.b, hit ? hit.k : 0)') === 1
@@ -22287,11 +22287,12 @@ const WORDS62 = {
 // never hears the word.
 // Mutants: rippledead zeroes the crest, ripplescope kills the life fade,
 // rippleflat boxes the band, rippletravel freezes the crest's radius,
-// ringfall drops the highlight off the crest, swellflat stops the surface
-// answering — each must turn a pin red. The law pins evaluate the MUTANT
-// module (P202); the constant-value checks use the clean module (P202R), so
-// a mutant cannot validate its own constants. puddles.js has no imports, so
-// the data-URL needs no rewriter.
+// swellwide removes #6731's kernel clamp (the crest leg's bleed/hole
+// witnesses red), ringfall drops the highlight off the crest, swellflat
+// stops the surface answering — each must turn a pin red. The law pins
+// evaluate the MUTANT module (P202); the constant-value checks use the clean
+// module (P202R), so a mutant cannot validate its own constants. puddles.js
+// has no imports, so the data-URL needs no rewriter.
 {
     const artRaw202 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
     const cabRaw202 = readFileSync(new URL('../src/games/GrindCity/index.jsx', import.meta.url), 'utf8')
@@ -22310,12 +22311,14 @@ const WORDS62 = {
                 ? pudRaw202.replace('0.5 * (1 + Math.cos(Math.PI * u))', '1')
                 : MUT === 'rippletravel'
                     ? pudRaw202.replace('return RIPPLE_R0 + RIPPLE_SPAN * t', 'return RIPPLE_R0')
-                    : pudRaw202
+                    : MUT === 'swellwide'
+                        ? pudRaw202.replace('if (d < RIPPLE_INNER * r - RIPPLE_EPS || d > r + RIPPLE_EPS) return 0', '')   // #6731: the clamp gate leaves — the symmetric kernel bleeds again
+                        : pudRaw202
     const import202 = (src) => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'))
     const P202 = await import202(pudMut202)
     const P202R = await import202(pudRaw202)
     const n202 = (s, sub) => s.split(sub).length - 1
-    const LIFE = P202R.RIPPLE_LIFE_S, R0 = P202R.RIPPLE_R0, SPAN = P202R.RIPPLE_SPAN, BAND = P202R.RIPPLE_BAND, AMP = P202R.RIPPLE_AMP
+    const LIFE = P202R.RIPPLE_LIFE_S, R0 = P202R.RIPPLE_R0, SPAN = P202R.RIPPLE_SPAN, BAND = P202R.RIPPLE_BAND, AMP = P202R.RIPPLE_AMP, INNER = P202R.RIPPLE_INNER
 
     // constants — on the CLEAN module: the ripple's five numbers export once
     // each from the law module, and art.js re-declares NO local RIPPLE_LIFE_S
@@ -22336,10 +22339,15 @@ const WORDS62 = {
         && P202.rippleRadius(NaN) === R0)
 
     // crest law — on the MUTANT module: the peak sits exactly on the crest's
-    // own radius at AMP·(1−t), the band edge answers 0, the band MIDPOINT
-    // answers half the peak (the raised cosine's own 0.5·(1+cos(π/2))), dead
-    // and junk ages answer 0, the crest is never negative, and the crest
-    // LEAVES its birth radius (at mid-life the birth radius is dry).
+    // own radius at AMP·(1−t), the band edge answers 0, and #6731's clamp
+    // signs: nothing past the outer ink edge (r + BAND/4 answers 0 — the
+    // symmetric kernel answered half the peak there), nothing inside the hole
+    // (the inner midpoint answers half the peak only where the annulus
+    // reaches it — a young ring's midpoint sits in the hole and answers 0),
+    // and the inner ink edge still RIDES at young ages (the clamp narrows the
+    // kernel, it does not flatten it). Dead and junk ages answer 0, the crest
+    // is never negative, and the crest LEAVES its birth radius (at mid-life
+    // the birth radius is dry).
     let crestOK202 = true
     for (const t of [0, 0.25, 0.5, 0.75, 0.999]) {
         const age = t * LIFE
@@ -22347,14 +22355,17 @@ const WORDS62 = {
         if (Math.abs(P202.rippleCrest(r, age) - AMP * (1 - t)) > 1e-9) crestOK202 = false
         if (P202.rippleCrest(r + BAND / 2, age) !== 0) crestOK202 = false
         if (P202.rippleCrest(r - BAND / 2, age) !== 0) crestOK202 = false
-        if (Math.abs(P202.rippleCrest(r + BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
-        if (Math.abs(P202.rippleCrest(r - BAND / 4, age) - AMP * (1 - t) * 0.5) > 1e-9) crestOK202 = false
+        if (P202.rippleCrest(r + BAND / 4, age) !== 0) crestOK202 = false   // #6731: past the outer ink edge — dry (the symmetric kernel bled half the peak here)
+        const dIn202 = r - BAND / 4
+        const wantIn202 = dIn202 >= INNER * r ? AMP * (1 - t) * 0.5 : 0     // #6731: the inner midpoint rides only where the annulus reaches it
+        if (Math.abs(P202.rippleCrest(dIn202, age) - wantIn202) > 1e-9) crestOK202 = false
+        if (t <= 0.5 && P202.rippleCrest(INNER * r, age) <= 0) crestOK202 = false   // #6731: the inner ink edge still rides (young rings — the clamp narrows, never flattens)
         if (P202.rippleCrest(r, age) < 0) crestOK202 = false
     }
     if (P202.rippleCrest(0.5, LIFE) !== 0 || P202.rippleCrest(0.5, LIFE + 1) !== 0 || P202.rippleCrest(0.5, -0.5) !== 0) crestOK202 = false
     if (P202.rippleCrest(NaN, 0) !== 0 || P202.rippleCrest(0, NaN) !== 0) crestOK202 = false
     if (P202.rippleCrest(R0, LIFE / 2) !== 0) crestOK202 = false   // travel: the birth radius is dry at mid-life
-    ok('#3941 slice 202 the crest is a raised cosine that fades and travels — peak AMP·(1−t) exactly on the crest\'s own radius, band edge 0, band midpoint half the peak, dead and junk ages 0, never negative, and at mid-life the birth radius is dry (rippledead zeroes it, ripplescope stops the fade, rippleflat boxes the band, rippletravel freezes the crest at birth)',
+    ok('#3941 slice 202 the crest is a raised cosine that fades, travels and — #6731 — RIDES THE INK BAND — peak AMP·(1−t) exactly on the crest\'s own radius, band edge 0, the outer bleed cured (r + BAND/4 answers 0 where the symmetric kernel answered half the peak), the inner midpoint half the peak only where the annulus reaches it (a young ring\'s midpoint sits in the hole — 0), the inner ink edge still riding at young ages (the clamp narrows, never flattens), dead and junk ages 0, never negative, and at mid-life the birth radius is dry (rippledead zeroes it, ripplescope stops the fade, rippleflat boxes the band, rippletravel freezes the crest at birth, swellwide removes the clamp — the bleed/hole witnesses red)',
         crestOK202)
 
     // the field — rippleSwellY sums the live rings: empty, null and junk
@@ -23861,6 +23872,60 @@ const WORDS62 = {
          && ratioTick6688 === 1)
 }
 
+// ── #6731 — THE SWELL KERNEL RIDES THE INK: the raised cosine is clamped to
+// the annulus [RIPPLE_INNER·r, r] ──
+// #6688's gap #1: the crest's symmetric support (r ± RIPPLE_BAND/2) was
+// WIDER than the film's own ink band — the surface swell bled 0.25 m past
+// the outer ink edge and, at young ages (r < 0.35 m), into the hole the
+// film never inks (d < RIPPLE_INNER·r): a player saw the water rise where
+// no highlight drew. #6731 clamps rippleCrest to the annulus — the kernel
+// is nonzero where bandCovers/geometry/shader ink (to RIPPLE_EPS — the
+// carriers' float32 noise: the annulus's own inner row sits ON the boundary,
+// and a strict gate would coin-flip every boundary vertex per carrier
+// noise, a serrated seam at the very edge the film inks, and the own-crest
+// term would stop cancelling inside the field sum) — and moves RIPPLE_INNER's
+// home into puddles.js so the clamp and the film read ONE constant
+// (puddles.js is import-free by design — a data-URL check can evaluate it —
+// so it cannot import art.js; slice 212's def pin follows the constant home,
+// and art.js's three readers are byte-untouched).
+//
+// The runtime legs call the REAL module's EXPORTED rippleCrest/rippleSwellY
+// directly — the #6688 precedent: only a direct call reds on a revert to the
+// symmetric kernel. Mutant: swellwide removes the clamp gate (the 202 block's
+// evaluated module reds its bleed/hole witnesses too — the crest leg signs
+// the behavior; this block's source pin signs the text).
+{
+    const pudRaw6731 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
+    const gate6731 = 'if (d < RIPPLE_INNER * r - RIPPLE_EPS || d > r + RIPPLE_EPS) return 0'
+    const defline6731 = 'export const RIPPLE_INNER = 0.82'
+    const pudMut6731 = MUT === 'swellwide'
+        ? pudRaw6731.replace(gate6731, '// kernel unclamped')
+        : pudRaw6731
+    const n6731 = (s, sub) => s.split(sub).length - 1
+    ok('#6731 the kernel\'s clamp is ONE law in the law module — the clamp gate (`d < RIPPLE_INNER * r - RIPPLE_EPS || d > r + RIPPLE_EPS`) appears EXACTLY once inside rippleCrest (RIPPLE_EPS — the carriers\' float32 noise, so every reader of the band\'s edge answers the SAME side: the annulus\'s inner row sits ON the boundary and a strict gate would coin-flip it per vertex — a serrated seam at the ink edge, and the own-crest term would stop cancelling inside the field sum, cross() reading own + other instead of the crossing\'s lift), and RIPPLE_INNER\'s home is puddles.js (the def appears EXACTLY once there — art.js imports it back and defines nothing, slice 212\'s readers byte-untouched): swellwide removes the gate — the pins die here AND the 202 block\'s evaluated module reds its bleed/hole witnesses',
+        n6731(pudMut6731, gate6731) === 1
+        && n6731(pudMut6731, defline6731) === 1)
+    // The runtime leg — the REAL module (pin-only capture, the #6688 pattern):
+    // the hole is dry at birth, the outer bleed is cured, the peak still
+    // rides the outer ink edge, the inner edge still rides, the tolerance
+    // signs BOTH ways (as wide as the noise, not as wide as the band), and
+    // the field is the clamped law's own sum. Every expected value is
+    // bit-exact float64 (fade 0.5 at mid-life is exact; doubling is exact).
+    const PL6731 = await import('../src/games/GrindCity/puddles.js')
+    const r0_6731 = PL6731.rippleRadius(0)                            // 0.2 — birth
+    const mid_6731 = PL6731.rippleRadius(PL6731.RIPPLE_LIFE_S / 2)    // 0.95 — mid-life
+    ok('#6731 the clamped kernel signs at runtime — at birth the HOLE is dry (rippleCrest(0.1, 0) === 0 — the symmetric kernel answered ≈ 0.033 there) and the OUTER BLEED is cured (rippleCrest(r + BAND/4, 0) === 0 — it answered half the peak, 0.025); mid-life the peak still sits on the crest\'s own radius (AMP·(1−t) bit-for-bit) and the inner ink edge still rides (rippleCrest(RIPPLE_INNER·r, age) > 0 — the clamp narrows, never flattens); the tolerance signs BOTH ways — a point 5e-7 inside the inner edge still RIDES (inside the carriers\' noise, the same side every float32 reader lands on) while 1e-4 inside is dry (the tolerance is the noise\'s width, not the band\'s); the field over the birth hole is exactly 0 and over the outer ink edge exactly AMP (the sum is the clamped law\'s own)',
+        PL6731.RIPPLE_INNER === 0.82
+        && PL6731.rippleCrest(0.1, 0) === 0
+        && PL6731.rippleCrest(r0_6731 + PL6731.RIPPLE_BAND / 4, 0) === 0
+        && PL6731.rippleCrest(mid_6731, PL6731.RIPPLE_LIFE_S / 2) === PL6731.RIPPLE_AMP * 0.5
+        && PL6731.rippleCrest(PL6731.RIPPLE_INNER * mid_6731, PL6731.RIPPLE_LIFE_S / 2) > 0
+        && PL6731.rippleCrest(PL6731.RIPPLE_INNER * mid_6731 - 5e-7, PL6731.RIPPLE_LIFE_S / 2) > 0
+        && PL6731.rippleCrest(PL6731.RIPPLE_INNER * mid_6731 - 1e-4, PL6731.RIPPLE_LIFE_S / 2) === 0
+        && PL6731.rippleSwellY([{ x: 0, z: 0, age: 0 }], 0, 0) === 0
+        && PL6731.rippleSwellY([{ x: 0, z: 0, age: 0 }], r0_6731, 0) === PL6731.RIPPLE_AMP)
+}
+
 // ── #3941 slice 212 — THE BAND'S INNER RADIUS, ONE SOURCE: the matched
 // 0.82 literal leaves the three readers, the law keeps its value ──
  // Legs 171–211 proved the band law and rode it — and every one of those
@@ -23876,10 +23941,13 @@ const WORDS62 = {
  //
  // The leg signs:
  //
- //  1. The def appears EXACTLY once — `export const RIPPLE_INNER = 0.82`
- //     (the value lock: a second definition, a renamed constant or a moved
- //     value all red the pin; the re-derivations below would red against
- //     the module's behavior too — the law IS 0.82).
+  //  1. The def appears EXACTLY once — `export const RIPPLE_INNER = 0.82`,
+  //     in the LAW module (puddles.js — #6731 moved the home there so the
+  //     swell kernel's clamp reads the SAME constant, and puddles.js cannot
+  //     import art.js); art.js imports it back and defines NOTHING. The value
+  //     lock: a second definition, a renamed constant or a moved value reds
+  //     the pin; the re-derivations below would red against the module's
+  //     behavior too — the law IS 0.82.
  //  2. Every reader reads the constant — bandCovers's point test, the ring
  //     geometry, the shader's step edge: one line each, no literal left.
  //  3. The stray-literal pins hold the disease the slice cures: no
@@ -23906,6 +23974,7 @@ const WORDS62 = {
  // REAL module, the tiedstale/crowdcap precedent).
 {
     const artRaw212 = readFileSync(new URL('../src/games/GrindCity/art.js', import.meta.url), 'utf8')
+    const pudRaw212 = readFileSync(new URL('../src/games/GrindCity/puddles.js', import.meta.url), 'utf8')
     const defline212 = 'export const RIPPLE_INNER = 0.82'
     const bandline212 = 'return d >= RIPPLE_INNER * rj && d <= rj'
     const geoline212 = 'new THREE.RingGeometry(RIPPLE_INNER, 1, 32, 3)'
@@ -23915,10 +23984,12 @@ const WORDS62 = {
         : artRaw212
     const n212 = (s, sub) => s.split(sub).length - 1
 
-    // The source net: ONE def, THREE readers on the constant, NO stray
-    // literal — the band's inner radius has one home and three doors in.
-    ok('#3941 slice 212 the band\'s inner radius is ONE source — `export const RIPPLE_INNER = 0.82` appears EXACTLY once (the value lock — a second definition, a rename or a moved value reds it, and the re-derivations\' 0.82 literals would red against the module\'s behavior too: the law IS 0.82), and every reader reads the constant: bandCovers\'s point test (`d >= RIPPLE_INNER * rj && d <= rj`), the ring geometry (`RingGeometry(RIPPLE_INNER, 1, 32, 3)`), the shader\'s step edge (`step( ${RIPPLE_INNER} * pr.z, d )` — inside the template literal, so the EMITTED GLSL interpolates to the byte-identical `step( 0.82 * pr.z, d )`, signed by the runtime leg below). The stray-literal pins hold the disease the slice cures — no `RingGeometry(0.82,`, no `0.82 * rj`, no `0.82 * pr.z` survives in art.js: strayinner puts bandCovers\'s literal back — the def pin still passes but this pin\'s bandline reader AND stray-literal clauses fail (a reader leaving the source dies in the block\'s own net — its own chain, the tieflat precedent). The refactor changes NO pixel: same value, byte-identical GLSL and geometry — 209/210/211\'s runtime legs are the regression net and run the REAL module on every check. The other 0.82s stay literals on purpose (the grade table\'s third row, the board tile\'s box — unrelated laws)',
-        n212(artMut212, defline212) === 1
+    // The source net: ONE def (in the law module — #6731), THREE readers on
+    // the constant in art.js, NO stray literal — the band's inner radius has
+    // one home and three doors in.
+    ok('#3941 slice 212 the band\'s inner radius is ONE source — `export const RIPPLE_INNER = 0.82` appears EXACTLY once, in the LAW module puddles.js (#6731 moved the home there so the swell kernel\'s clamp reads the SAME constant; art.js imports it back and defines nothing — a second definition, a rename or a moved value reds it, and the re-derivations\' 0.82 literals would red against the module\'s behavior too: the law IS 0.82), and every reader in art.js still reads the constant: bandCovers\'s point test (`d >= RIPPLE_INNER * rj && d <= rj`), the ring geometry (`RingGeometry(RIPPLE_INNER, 1, 32, 3)`), the shader\'s step edge (`step( ${RIPPLE_INNER} * pr.z, d )` — inside the template literal, so the EMITTED GLSL interpolates to the byte-identical `step( 0.82 * pr.z, d )`, signed by the runtime leg below). The stray-literal pins hold the disease the slice cures — no `RingGeometry(0.82,`, no `0.82 * rj`, no `0.82 * pr.z` survives in art.js: strayinner puts bandCovers\'s literal back — the def pin still passes but this pin\'s bandline reader AND stray-literal clauses fail (a reader leaving the source dies in the block\'s own net — its own chain, the tieflat precedent). The refactor changes NO pixel: same value, byte-identical GLSL and geometry — 209/210/211\'s runtime legs are the regression net and run the REAL module on every check. The other 0.82s stay literals on purpose (the grade table\'s third row, the board tile\'s box — unrelated laws)',
+        n212(pudRaw212, defline212) === 1
+        && n212(artMut212, defline212) === 0
         && n212(artMut212, bandline212) === 1
         && n212(artMut212, geoline212) === 1
         && n212(artMut212, stepline212) === 1
@@ -23926,9 +23997,11 @@ const WORDS62 = {
         && n212(artMut212, '0.82 * rj') === 0
         && n212(artMut212, '0.82 * pr.z') === 0)
 
-    // The runtime leg — the REAL module (pin-only capture): the value lock,
-    // the byte-identical GLSL and the geometry's own annulus.
+    // The runtime leg — the REAL modules (pin-only capture): the value lock
+    // (the law module's constant), the byte-identical GLSL and the geometry's
+    // own annulus.
     const AA212 = await import('../src/games/GrindCity/art.js')
+    const PU212 = await import('../src/games/GrindCity/puddles.js')
     const ripG212 = AA212.buildRipples({ add() {} })
     ripG212.spawn(0, 0, 0)
     const ring212 = ripG212.rings()[0]
@@ -23952,10 +24025,10 @@ const WORDS62 = {
         if (rr < minR212) minR212 = rr
         if (rr > maxR212) maxR212 = rr
     }
-    ok('#3941 slice 212 the runtime lock, the value and the bytes — the exported constant IS 0.82 EXACTLY (the law\'s value, not a drift), the ring\'s OWN onBeforeCompile emits the byte-identical step line (`float covered = step( 0.82 * pr.z, d ) * ...` — the template interpolation is exact to the last character), and the unit geometry\'s annulus runs [RIPPLE_INNER, 1] at 1e-6 (min vertex radius = the constant, max = 1 — the band the point test, the walk mirrors and the whole chain proofs ride; float32 carriers)',
-        AA212.RIPPLE_INNER === 0.82
+    ok('#3941 slice 212 the runtime lock, the value and the bytes — the law module\'s exported constant IS 0.82 EXACTLY (#6731\'s home — the film\'s readers and the swell kernel\'s clamp read the SAME number), the ring\'s OWN onBeforeCompile emits the byte-identical step line (`float covered = step( 0.82 * pr.z, d ) * ...` — the template interpolation is exact to the last character), and the unit geometry\'s annulus runs [RIPPLE_INNER, 1] at 1e-6 (min vertex radius = the constant, max = 1 — the band the point test, the walk mirrors and the whole chain proofs ride; float32 carriers)',
+        PU212.RIPPLE_INNER === 0.82
         && glslByte212
-        && Math.abs(minR212 - AA212.RIPPLE_INNER) < 1e-6
+        && Math.abs(minR212 - PU212.RIPPLE_INNER) < 1e-6
         && Math.abs(maxR212 - 1) < 1e-6)
 }
 
