@@ -14,8 +14,9 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { padState } from '../../utils/padState'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
-import { moverDeck, sweeperBar, STAGES } from './course.js'
+import { moverDeck, sweeperBar, STAGES, MARBLE_R } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
+import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, loadGhosts, saveGhost } from './ghost.js'
 import { makeSky, makeEnv, makeClouds, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -99,6 +100,18 @@ const MarbleRushGame = () => {
 
         const marble = makeMarble(null)
         scene.add(marble.mesh, marble.shadow)
+        // the ghost (#7136): your best run as a translucent memory — same
+        // swirl sphere, tinted and see-through, no shadow (it rides nothing)
+        const ghostMarble = makeMarble(null)
+        ghostMarble.mesh.material.transparent = true
+        ghostMarble.mesh.material.opacity = 0.34
+        ghostMarble.mesh.material.depthWrite = false
+        ghostMarble.mesh.material.envMapIntensity = 0.9
+        ghostMarble.mesh.material.color.set(0xbfe0ff)
+        ghostMarble.mesh.material.emissive.set(0x2a4a66)
+        ghostMarble.mesh.material.emissiveIntensity = 0.55
+        ghostMarble.mesh.visible = false
+        scene.add(ghostMarble.mesh)
         const sparks = makeSparks(LITE ? 260 : 480)
         scene.add(sparks.pts)
         const lights = [
@@ -109,6 +122,21 @@ const MarbleRushGame = () => {
         scene.add(...lights)
 
         let gs = makeGame(freshSeed(), 0)
+
+        // ghost state (#7136) — all shell-side; the sim never sees any of it
+        let runRec = []                // live run's pose samples (flat [s,u,y] cm triples)
+        let ghost = null               // this stage's { t, d, x }: best time, recording, crossing staircase
+        let ghostRoll = 0              // the ghost's own wheel angle, integrated from its ground distance
+        let ghostLastS = 0
+        let ghostTumble = 0
+
+        // the stage's ghost, if a best run was ever recorded for it
+        const ghostFor = (idx) => {
+            const g = loadGhosts(localStorage)[idx]
+            const ok = g && Array.isArray(g.d) && g.d.length >= 6 && g.d.length % 3 === 0
+                && g.d.every(Number.isFinite) && Number.isFinite(g.t)
+            return ok ? { t: g.t, d: g.d, x: crossingTimes(g.d) } : null
+        }
 
         function buildStageArt(stageIdx) {
             if (stageIdxBuilt === stageIdx) return
@@ -138,6 +166,8 @@ const MarbleRushGame = () => {
                 env = makeEnv(renderer, pal)
                 marble.mesh.material.envMap = env
                 marble.mesh.material.needsUpdate = true
+                ghostMarble.mesh.material.envMap = env
+                ghostMarble.mesh.material.needsUpdate = true
                 scene.environment = env
                 envStage = course.sky
             }
@@ -296,7 +326,7 @@ const MarbleRushGame = () => {
                     sfx.finish(e.medal)
                     const idx = gs.stageIdx
                     const b = bestRef.current
-                    if (b[idx] == null || gs.t < b[idx]) { b[idx] = Math.round(gs.t * 100) / 100; bestRef.current = b; setBest([...b]); saveBest(b) }
+                    if (b[idx] == null || gs.t < b[idx]) { b[idx] = Math.round(gs.t * 100) / 100; bestRef.current = b; setBest([...b]); saveBest(b); saveGhost(localStorage, idx, b[idx], runRec) }
                     const unlocked = Math.min(STAGE_COUNT - 1, idx + 1)
                     if (selRef.current < unlocked) { selRef.current = unlocked; setStageSel(unlocked) }
                     if (idx + 1 >= STAGE_COUNT) {
@@ -313,6 +343,12 @@ const MarbleRushGame = () => {
         function startStage(idx) {
             gs = makeGame(seedFromQuery() ?? freshSeed(), idx)
             buildStageArt(idx)
+            runRec = []
+            ghost = ghostFor(idx)
+            ghostRoll = 0
+            ghostLastS = 0
+            ghostTumble = 0
+            ghostMarble.mesh.visible = false
             camInit = false
             goFlash = 0
             flashPop = 0
@@ -338,6 +374,9 @@ const MarbleRushGame = () => {
             if (screenRef.current === 'over') return
             const pad = playing ? readPad() : autoPad(gs)
             step(gs, pad)
+            // record the play tick BEFORE drainEvents: the finish event saves
+            // the best run, and the recording must already hold its last pose
+            if (playing) pushPose(runRec, gs)
             if (!playing && gs.done) { attractLoop(); return }
             if (playing) {
                 drainEvents()
@@ -426,6 +465,36 @@ const MarbleRushGame = () => {
             marble.shadow.material.opacity = 0.85 * fallFade
             marble.mesh.visible = fallFade > 0.02
 
+            // the ghost (#7136): your best run replayed beside you — same
+            // pointOf lift as the player marble, translucent, shadowless.
+            // It collides with nothing; a memory of a pace, not an obstacle.
+            if (ghost && screenRef.current !== 'attract') {
+                const gp = poseAt(ghost.d, gs.tick)
+                if (gp) {
+                    const gh = course.headingOf(gp.s)
+                    const gb = course.bankOf(gp.s)
+                    const gq = course.pointOf(gp.s, gp.u, gp.y)
+                    const gnx = -Math.cos(gh) * Math.sin(gb)
+                    const gny = Math.cos(gb)
+                    const gnz = Math.sin(gh) * Math.sin(gb)
+                    ghostMarble.mesh.position.set(gq.x + gnx * mr, gq.y + gny * mr, gq.z + gnz * mr)
+                    const ds = gp.s - ghostLastS
+                    ghostLastS = gp.s
+                    if (gp.y < -0.1) {
+                        // the ghost fell too: tumble it down with it
+                        ghostTumble += DT
+                        const gw = ghostTumble * 3.1
+                        ghostMarble.mesh.rotation.set(gh + gw * 1.2, ghostRoll * 0.9 + gw * 1.7, gw * 0.8)
+                    } else {
+                        ghostTumble = 0
+                        ghostRoll += ds / MARBLE_R
+                        ghostMarble.mesh.rotation.y = ghostRoll * 0.9
+                        ghostMarble.mesh.rotation.x = gh
+                    }
+                    ghostMarble.mesh.visible = gp.y > -2.2
+                } else ghostMarble.mesh.visible = false
+            } else ghostMarble.mesh.visible = false
+
             // bumper rings relax after their pop
             for (const bm of bumpers) {
                 const s0 = bm.userData.ring.scale.x
@@ -484,6 +553,20 @@ const MarbleRushGame = () => {
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(gs.v * 3.6))
             if (hud.prog) hud.prog.style.width = `${Math.round((gs.s / course.len) * 100)}%`
             if (hud.best) hud.best.textContent = bestRef.current[gs.stageIdx] != null ? `BEST ${fmt(bestRef.current[gs.stageIdx])}` : `PAR ${fmt(course.par)}`
+            if (hud.delta) {
+                // the race is legible: signed seconds ahead (−, green) or
+                // behind (+, amber) your best run at your current station
+                const racing = ghost && screenRef.current !== 'attract' && !gs.falling && gs.t > 0.6
+                if (racing) {
+                    const d = deltaAt(ghost.x, gs.t, gs.s)
+                    if (d != null) {
+                        const ahead = d <= 0
+                        hud.delta.textContent = `GHOST ${ahead ? '−' : '+'}${Math.abs(d).toFixed(2)}`
+                        hud.delta.style.color = ahead ? '#7df0a8' : '#ffb26e'
+                        hud.delta.style.opacity = 1
+                    }
+                } else hud.delta.style.opacity = 0
+            }
             if (hud.count) {
                 if (gs.phase < 1 && screenRef.current === 'play') {
                     hud.count.textContent = String(3 - Math.floor(gs.phase * 3))
@@ -595,6 +678,19 @@ const MarbleRushGame = () => {
                     while (!snap.done && g < 60 * 120) { step(snap, autoPad(snap)); g++ }
                     return { reachable: !!snap.done && !snap.fail, t: Math.round(snap.t * 10) / 10 }
                 },
+                // the ghost's wiring, for the checks (#7136): is a best-run
+                // ghost loaded, is the recording banking, is the mesh placed,
+                // what does the delta readout say
+                ghostView: () => ({
+                    has: !!ghost,
+                    t: ghost ? ghost.t : null,
+                    recN: runRec.length / 3,
+                    vis: ghostMarble.mesh.visible,
+                    px: ghostMarble.mesh.position.x, py: ghostMarble.mesh.position.y, pz: ghostMarble.mesh.position.z,
+                    delta: hudRef.current.delta ? hudRef.current.delta.textContent : '',
+                    dColor: hudRef.current.delta ? hudRef.current.delta.style.color : '',
+                    dOp: hudRef.current.delta ? hudRef.current.delta.style.opacity : '',
+                }),
             }
             mountDbg({
                 title: 'MARBLE RUSH',
@@ -611,6 +707,12 @@ const MarbleRushGame = () => {
                 reset: (seed) => {
                     gs = makeGame(seed >>> 0, gs.stageIdx)
                     buildStageArt(gs.stageIdx)
+                    runRec = []
+                    ghost = ghostFor(gs.stageIdx)
+                    ghostRoll = 0
+                    ghostLastS = 0
+                    ghostTumble = 0
+                    ghostMarble.mesh.visible = false
                     camInit = false
                     setMode('play')
                     return stateOf(gs)
@@ -625,7 +727,7 @@ const MarbleRushGame = () => {
                     }
                     if (typeof pad.y === 'number' && pad.y < -0.12) sp.throttle = Math.max(sp.throttle, -pad.y)
                     if (screenRef.current !== 'play') step(gs, autoPad(gs))
-                    else step(gs, sp)
+                    else { step(gs, sp); pushPose(runRec, gs) }
                     drainEvents()
                     return stateOf(gs)
                 },
@@ -695,6 +797,7 @@ const MarbleRushGame = () => {
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
                     </div>
                     <div ref={setHud('clock')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm">0:00.00</div>
+                    <div ref={setHud('delta')} className="mt-1 bg-black/45 border border-sky-300/30 rounded px-3 py-1 text-sm transition-opacity duration-200" style={{ opacity: 0 }}>GHOST</div>
                 </div>
                 <div className="absolute bottom-24 left-1/2 -translate-x-1/2 w-64">
                     <div className="h-2.5 rounded bg-black/50 border border-sky-300/30 overflow-hidden">
