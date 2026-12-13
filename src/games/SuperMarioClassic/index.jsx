@@ -67,6 +67,7 @@ const C = {
     black: '#000000',
     cloud: '#ffffff',
     bush: '#00a800',
+    bushLight: '#58d854',
     castle: '#c84c0c',
     flag: '#00a800',
 }
@@ -763,20 +764,72 @@ const SuperMarioGame = () => {
             }
         }
 
-        const drawCloud = (x, y) => {
-            ctx.fillStyle = C.cloud
-            ctx.fillRect(x + 4, y, 24, 8)
-            ctx.fillRect(x, y + 6, 36, 8)
-            ctx.fillRect(x + 8, y - 4, 12, 8)
-            ctx.fillRect(x + 20, y - 2, 10, 8)
+        // NES scenery silhouette: rounded lobes over a flat base on the 1px NES
+        // grid — the era's scenery language (ART.md bar 1), drawn in code.
+        // lobes: [cx, cy, r] in virtual px from the cluster's left edge, cy
+        // measured up from the baseline; overlapping lobes keep the union
+        // gap-free. Each contiguous run fills as ONE stepped polygon (body, then
+        // an optional 2px top band) so adjacent columns never seam; x is rounded
+        // so the silhouette stays crisp while it drifts.
+        const drawLobes = (x, baseY, w, lobes, body, topColor) => {
+            const rx = Math.round(x)
+            const tops = []
+            for (let px = 0; px < w; px++) {
+                let top = 0
+                for (const [cx, cy, r] of lobes) {
+                    const dx = px + 0.5 - cx
+                    if (dx * dx < r * r) {
+                        const t = cy + Math.sqrt(r * r - dx * dx)
+                        if (t > top) top = t
+                    }
+                }
+                tops.push(top > 0 ? Math.max(1, Math.round(top)) : 0)
+            }
+            const run = (a, b) => {
+                ctx.fillStyle = body
+                ctx.beginPath()
+                ctx.moveTo(rx + a, baseY)
+                for (let i = a; i <= b; i++) {
+                    ctx.lineTo(rx + i, baseY - tops[i])
+                    ctx.lineTo(rx + i + 1, baseY - tops[i])
+                }
+                ctx.lineTo(rx + b + 1, baseY)
+                ctx.closePath()
+                ctx.fill()
+                if (!topColor) return
+                ctx.fillStyle = topColor
+                ctx.beginPath()
+                ctx.moveTo(rx + a, baseY - tops[a])
+                for (let i = a; i <= b; i++) {
+                    ctx.lineTo(rx + i, baseY - tops[i])
+                    ctx.lineTo(rx + i + 1, baseY - tops[i])
+                }
+                for (let i = b; i >= a; i--) {
+                    const band = Math.min(2, tops[i])
+                    ctx.lineTo(rx + i + 1, baseY - tops[i] + band)
+                    ctx.lineTo(rx + i, baseY - tops[i] + band)
+                }
+                ctx.closePath()
+                ctx.fill()
+            }
+            let px = 0
+            while (px < w) {
+                if (!tops[px]) { px++; continue }
+                const a = px
+                while (px < w && tops[px]) px++
+                run(a, px - 1)
+            }
         }
-        const drawBush = (x, y) => {
-            ctx.fillStyle = C.bush
-            ctx.fillRect(x + 4, y, 24, 8)
-            ctx.fillRect(x, y + 4, 36, 8)
-            ctx.fillStyle = '#00d000'
-            ctx.fillRect(x + 8, y + 2, 6, 4); ctx.fillRect(x + 20, y + 2, 6, 4)
-        }
+
+        // Sky cloud: four overlapping lobes, tallest right of centre, flat base
+        // — three tiles wide like the original's sky scenery.
+        const CLOUD_LOBES = [[7, 4, 7], [20, 7, 9], [30, 8, 10], [42, 4, 6]]
+        const drawCloud = (x, y) => drawLobes(x, y + 14, 48, CLOUD_LOBES, C.cloud)
+
+        // Bush: three lobes, middle tallest, light-green top contour over the
+        // dark body, seated on the ground line (decor draws behind the tiles).
+        const BUSH_LOBES = [[8, 2, 8], [24, 5, 10], [40, 2, 8]]
+        const drawBush = (x, y) => drawLobes(x, y + 16, 48, BUSH_LOBES, C.bush, C.bushLight)
 
         const drawFlag = () => {
             const fx = level.flagCol * TILE + 8
