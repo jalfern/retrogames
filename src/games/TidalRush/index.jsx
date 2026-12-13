@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -328,6 +328,9 @@ const TidalRushGame = () => {
         let engineTick = 0
         let flashPop = 0
         let goFlash = 0
+        // #6301 item 6: countdown tick tracking — dots lit this frame vs last,
+        // so each red gets its own tick and a new race starts from zero
+        let prevLitDots = 0
         // #3281: first-try coach flash — once per session per trick, the chip
         // teaches the move while the pop line screams the score
         let coachFlash = 0
@@ -905,7 +908,12 @@ const TidalRushGame = () => {
                 // #6168: a finished hull does not hum — while a BAY SERIES race
                 // waits for the field, the engine stays silenced.
                 const hushed = !!seriesRef.current && p.finished
-                if (!hushed) audioController.setLoopVoice(52 + p.speed * 7.5 + (p.boosting ? 40 : 0), 0.035 + Math.min(0.05, p.speed * 0.004))
+                // #6301 item 6: against the gate the engine still speaks — a
+                // held throttle winds the idle up (and a touch louder), so the
+                // reds read as HELD against, not dead air. Loop voice only:
+                // the sim's pad=NO law and the jump mark are untouched.
+                const rev = playing && gs.lightPhase < 1 ? Math.max(0, Math.min(1, padRef.throttle)) : 0
+                if (!hushed) audioController.setLoopVoice(52 + p.speed * 7.5 + rev * 95 + (p.boosting ? 40 : 0), 0.035 + Math.min(0.05, p.speed * 0.004) + rev * 0.025)
                 if (!hushed && engineTick % 9 === 0 && p.speed > 5) audioController.playNoise(0.05, 0.022)
                 // #3280: the catch of the rail as a grab starts (one creak per grab)
                 if (p.grab !== 'none' && prevGrab === 'none') sfx.grab()
@@ -1494,13 +1502,27 @@ const TidalRushGame = () => {
             const playingNow = screenRef.current === 'play'
             if (hud.count) {
                 const inCountdown = playingNow && gs.lightPhase < 1
+                // #6301 item 6: a held throttle past JUMP_TH turns the lit dots
+                // amber — the FEEL gate. The sim already holds the hull (pad=NO
+                // until GO) and bills a jump at the light; this makes the hold
+                // READ: the tap is seen, resisted, and named in color.
+                const heldPast = inCountdown && padRef.throttle > JUMP_TH
+                let litCount = 0
                 for (let i = 0; i < 3; i++) {
                     const dot = hud['countDot' + i]
                     if (!dot) continue
                     const lit = inCountdown && gs.lightPhase * 3 > i + 0.25
-                    dot.style.background = lit ? '#ff5f5f' : 'transparent'
-                    dot.style.boxShadow = lit ? '0 0 14px rgba(255,95,95,0.9), 0 0 3px #fff' : 'none'
+                    if (lit) litCount++
+                    const col = heldPast ? '255,179,95' : '255,95,95'
+                    dot.style.background = lit ? `rgb(${col})` : 'transparent'
+                    dot.style.boxShadow = lit ? `0 0 14px rgba(${col},0.9), 0 0 3px #fff` : 'none'
                 }
+                // #6301 item 6: each red ticked as it lit — the start audio
+                // counts down instead of waiting on the GO chime alone. A race
+                // reset (litCount dropping) re-arms from zero.
+                if (litCount < prevLitDots) prevLitDots = 0
+                if (inCountdown && litCount > prevLitDots) audioController.playTone(660, 0.05, 'square', 0.09)
+                prevLitDots = litCount
                 if (inCountdown) {
                     if (hud.countText) hud.countText.textContent = ''
                     hud.count.style.opacity = 1
