@@ -453,6 +453,16 @@ const IceGame = () => {
             const COL = ['#ff4a4a', '#4ab0ff']
             const ANIM = Math.floor(gs.tick / 6) % 2
             const BOOTS = '#2f2a44'
+            // #6875 parka tones: base / moonlit shoulder+hood crown / shadow
+            // side. The era's sprites carry two tones and an outline; the flat
+            // block read as a colour blob at play scale while every other thing
+            // on the frame (ice, snow, condor) carried shading. Same hue family
+            // as COL, draw-only — poses, footprint and sim untouched.
+            const PARKA = [
+                { base: '#ff4a4a', lit: '#ff9a86', shade: '#a92c3c' },
+                { base: '#4ab0ff', lit: '#9ad6ff', shade: '#2668b4' },
+            ]
+            const INK = '#221c38' // plum-black outline, the boots' own family
             for (const c of gs.climbers) {
                 const px = c.x * CELL, py = c.y * CELL
                 const blink = c.invuln > 0 && gs.tick % 8 < 3
@@ -460,8 +470,12 @@ const IceGame = () => {
                 ctx.save(); ctx.translate(px, py)
                 if (c.down) {
                     ctx.rotate(Math.PI / 2)
-                    ctx.fillStyle = COL[c.id]; ctx.fillRect(-6, -12, 12, 12)
+                    const P = PARKA[c.id]
+                    ctx.fillStyle = INK; ctx.fillRect(-5, -17, 10, 6); ctx.fillRect(-7, -13, 14, 14)
+                    ctx.fillStyle = P.base; ctx.fillRect(-6, -12, 12, 12)
+                    ctx.fillStyle = P.shade; ctx.fillRect(3, -12, 3, 12)
                     ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -16, 8, 5)
+                    ctx.fillStyle = '#cf9a6e'; ctx.fillRect(2, -16, 2, 5)
                     ctx.restore()
                     lastX[c.id] = c.x
                     continue
@@ -472,9 +486,23 @@ const IceGame = () => {
                 const rising = !c.grounded && !hoisting && c.vy < -0.02
                 const flailing = !c.grounded && !hoisting && c.vy >= 0.02
                 const bob = striding && ANIM ? -1 : 0
-                ctx.fillStyle = COL[c.id]; ctx.fillRect(-6, -14 + bob, 12, 14)
-                ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -20 + bob, 8, 7)
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(c.id ? 0 : -4, -18 + bob, 4, 2)
+                const P = PARKA[c.id]
+                // #6875 ink silhouette first (hood block + parka block, 1px
+                // each), then the era stack inside it: hood with a moonlit
+                // crown, shaded face, two-tone parka with a lit shoulder and
+                // a shadow side, hem shade. Poses below are untouched.
+                ctx.fillStyle = INK
+                ctx.fillRect(-6, -22 + bob, 12, 7)
+                ctx.fillRect(-7, -15 + bob, 14, 16)
+                ctx.fillStyle = P.shade; ctx.fillRect(-5, -21 + bob, 10, 3)   // hood
+                ctx.fillStyle = P.lit; ctx.fillRect(-5, -21 + bob, 10, 1)     // crown light
+                ctx.fillStyle = '#f4c79a'; ctx.fillRect(-4, -18 + bob, 8, 5)  // face
+                ctx.fillStyle = '#cf9a6e'; ctx.fillRect(2, -18 + bob, 2, 5)   // face shade
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(c.id ? 0 : -4, -17 + bob, 4, 2)
+                ctx.fillStyle = P.base; ctx.fillRect(-6, -14 + bob, 12, 14)
+                ctx.fillStyle = P.lit; ctx.fillRect(-6, -14 + bob, 12, 2)     // shoulder light
+                ctx.fillStyle = P.shade; ctx.fillRect(3, -14 + bob, 3, 14)    // shadow side
+                ctx.fillStyle = P.shade; ctx.fillRect(-6, -2 + bob, 12, 2)    // hem
                 ctx.fillStyle = COL[c.id === 0 ? 1 : 0]
                 ctx.fillRect(-7, -4 + bob, 3, 4); ctx.fillRect(4, -4 + bob, 3, 4)      // mittens
                 ctx.fillStyle = BOOTS
