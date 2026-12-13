@@ -153,6 +153,16 @@ gate (30–55 s per rival); `READ_REF` 0.50 keeps sunny reads unsaturated (its
 0.393 max chord reads ≤0.79) while storm's 0.561 faces still pay. The read is
 pure — zero rng draws, the lockstep stream never moves — and rivals-only: the
 hero's pad passes through raw, so the win pins prove the course, not the law.
+The pack rides the fall line (#6301 item 5): `readFall` (pure, zero rng)
+differentiates the same front-mixed table on the x/z axes at ±`PUSH_E` 1.4 m
+and returns the downhill heading `atan2(−hx, −hz)`; in `rivalPad` a rider
+leans toward it only while `strain < 0` — downhill. The strain law is
+one-sided, so climbs already zero it and the push stays silent there; the
+lean is gated further by a skill ceiling ramp `(skill − PUSH_SKILL)/
+(1 − PUSH_SKILL)` over `PUSH_SKILL` 0.92 — MAKO (0.985) rides at ceiling
+0.81, TUNDRA (0.94) barely at 0.25 — scaled by `PUSH_GAIN` 0.25 per radian
+of fall-line error. `autoPad` never calls `rivalPad`, so the win pins still
+prove the course, not the law.
 CPU landing discipline (rung 8): the field now lands like it means it.
 `landingDiscipline` in `sim.js` (pure, zero rng) shapes the rival pad — and
 the harness head's — through every descent. `timeToWater` clocks the ballistic
@@ -194,7 +204,7 @@ byte-identical.
 ## Verify
 
 ```
-npm run tidalcheck                     # 417 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 498 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -213,6 +223,9 @@ npm run tidalcheck                     # 417 gates: boot, rules, win (both bays)
                                        #   sea-read law (#6168 slice 5: lookahead re-derivation
                                        #   bit-exact, one-sided straighten-and-harvest, skill
                                        #   ladder monotone, front-mixed read, hero pad raw),
+                                       #   push-ride law (#6301 item 5: fall-line gradient
+                                       #   bit-exact vs independent re-derivation, pure,
+                                       #   one-sided lean, skill-ceiling ramp, autoPad raw),
                                        #   landing-discipline law (#6168 rung 8: ballistic clock
                                        #   bit-exact on the mixed surface, bank-or-release
                                        #   corners, gas floor + lean settle through rivalPad and
@@ -265,6 +278,10 @@ node scripts/tidalcheck.mjs --mutate=readoff     # sea-read law dead — waypoin
 node scripts/tidalcheck.mjs --mutate=readflip    # read amplifies climbs — bump-bubble grind returns — must go red (#6168 slice 5)
 node scripts/tidalcheck.mjs --mutate=readskill   # skill ceiling gone — every rival reads at full skill — must go red (#6168 slice 5)
 node scripts/tidalcheck.mjs --mutate=readblind   # readSea blind — the lookahead never sees the sea — must go red (#6168 slice 5)
+node scripts/tidalcheck.mjs --mutate=pushoff     # the push-ride law never leans — must go red (#6301 item 5)
+node scripts/tidalcheck.mjs --mutate=pushflip    # the lean flips — rivals steer UP the fall line — must go red (#6301 item 5)
+node scripts/tidalcheck.mjs --mutate=pushblind   # readFall blind — the fall line is dead ahead forever — must go red (#6301 item 5)
+node scripts/tidalcheck.mjs --mutate=pushceil    # the skill ceiling gone — every rider leans at full — must go red (#6301 item 5)
 node scripts/tidalcheck.mjs --mutate=discflat    # rival discipline dead — unreachable commits held to the splash — must go red (#6168 rung 8)
 node scripts/tidalcheck.mjs --mutate=discauto    # head discipline dead — no gas floor, no settle — must go red (#6168 rung 8)
 node scripts/tidalcheck.mjs --mutate=discflip    # the hold logic dead — no flip can ever bank — must go red (#6168 rung 8)
