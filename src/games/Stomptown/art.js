@@ -958,9 +958,18 @@ export function drawBullets(ctx, gs) {
 // top-right — meaningful ink stays inside x∈[84, W−140], below row 16 is fine.
 export function drawHud(ctx, gs) {
     const m = MONSTERS[gs.monster]
+    // Plate backing is near-opaque with a hairline edge (#6891 gap 3): the old
+    // 0.55-alpha fill let the revert blimp and clouds bleed through and wash
+    // the readouts. Plate geometry and all text are unchanged.
+    const plate = (x, y, w, h) => {
+        ctx.fillStyle = 'rgba(10,7,20,0.95)'
+        ctx.fillRect(x, y, w, h)
+        ctx.strokeStyle = 'rgba(255,209,102,0.2)'
+        ctx.lineWidth = 1
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1)
+    }
     ctx.textAlign = 'left'
-    ctx.fillStyle = 'rgba(10,7,20,0.55)'
-    ctx.fillRect(84, 14, 210, 46)
+    plate(84, 14, 210, 46)
     ctx.fillStyle = m.ac
     ctx.font = '900 15px ui-monospace, monospace'
     ctx.fillText(m.name, 96, 32)
@@ -975,8 +984,7 @@ export function drawHud(ctx, gs) {
     for (let i = 0; i < gs.lives; i++) { ctx.fillStyle = i === 0 ? m.ac : hexA(m.ac, 0.7); ctx.beginPath(); ctx.arc(99 + i * 14, 56, 4, 0, 6.28); ctx.fill() }
 
     ctx.textAlign = 'center'
-    ctx.fillStyle = 'rgba(10,7,20,0.55)'
-    ctx.fillRect(W / 2 - 130, 14, 260, 46)
+    plate(W / 2 - 130, 14, 260, 46)
     ctx.fillStyle = 'rgba(255,255,255,0.5)'
     ctx.font = '700 9px ui-monospace, monospace'
     ctx.fillText(cityName(gs.cityIndex), W / 2, 28)
@@ -989,8 +997,7 @@ export function drawHud(ctx, gs) {
     ctx.fillText(`${left} BUILDING${left === 1 ? '' : 'S'} LEFT`, W / 2, 60)
 
     ctx.textAlign = 'right'
-    ctx.fillStyle = 'rgba(10,7,20,0.55)'
-    ctx.fillRect(W - 320, 14, 180, 46)
+    plate(W - 320, 14, 180, 46)
     ctx.fillStyle = 'rgba(255,255,255,0.5)'
     ctx.font = '700 9px ui-monospace, monospace'
     ctx.fillText('SCORE', W - 156, 28)
