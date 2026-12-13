@@ -10,6 +10,11 @@
 // the CI scope gate is Node-only (skyward's pattern), so pass --browser:
 // attract, key-start, throttle, drive off the edge, die, retry — zero page errors.
 //
+// [8b] is the best-run ghost (#7136): the pure ghost.js core (recording,
+// playback, crossing staircase, signed delta, corrupt-proof store) gated in
+// Node; the Chrome half seeds a synthetic ghost and proves the cabinet wires
+// it — mesh placed, recording banking, delta reading AHEAD of a slower ghost.
+//
 // Run: npm run rollercheck                           (CI half, Node-only)
 //      npm run rollercheck -- --browser              (+ Chrome drive, lane-run)
 //      node scripts/rollercheck.mjs --mutate            (edge fall muted → red)
@@ -28,8 +33,6 @@ const ok = (name, cond) => { if (cond) { pass++; console.log(`  ok  ${name}`) } 
 
 if (MUT) {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-    const simPath = join(root, 'src/games/MarbleRush/sim.js')
-    const src = readFileSync(simPath, 'utf8')
     const ANCHORS = {
         // the edge stops dropping you — the shelf's whole threat vanishes
         edge: { from: '} else if (!overGap && Math.abs(gs.u - deckE.u) > deckE.w + MARBLE_R * 0.25) {', to: '} else if (false) {', note: 'edge fall muted' },
@@ -43,11 +46,15 @@ if (MUT) {
         hop: { from: 'gs.vy = HOP_V', to: 'gs.vy = 0', note: 'trick hop muted' },
         // the trick spin never accrues — holding A in the air is cosmetic (#7116)
         spin: { from: 'gs.spinAcc += SPIN_RATE * DT', to: 'gs.spinAcc += 0', note: 'trick spin muted' },
+        // the ghost recording cap dies — a stalled run balloons the store (#7136)
+        ghost: { file: 'ghost.js', from: 'if (rec.length >= REC_CAP * 3) return rec', to: 'if (false) return rec', note: 'ghost recording cap muted' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
-    if (!src.includes(a.from)) { console.error(`mutant anchor missing in sim.js (${MUT})`); process.exit(1) }
-    plant(simPath, src.replace(a.from, a.to))
+    const target = join(root, 'src/games/MarbleRush', a.file || 'sim.js')
+    const src = readFileSync(target, 'utf8')
+    if (!src.includes(a.from)) { console.error(`mutant anchor missing in ${a.file || 'sim.js'} (${MUT})`); process.exit(1) }
+    plant(target, src.replace(a.from, a.to))
     console.log(`[mutant] ${a.note} — check must go red`)
 }
 
@@ -423,6 +430,67 @@ console.log('\n[8] surface tone (plated plates + sky ambience)')
     ok('both new gates sit on solid ground', courseFor(3).gapAt(150) === 0 && courseFor(4).gapAt(155) === 0)
 }
 
+console.log('\n[8b] the ghost of your best run (#7136)')
+const G = await import('../src/games/MarbleRush/ghost.js')
+
+// the recording: poses bank in centimetres, the cap holds the line
+{
+    const rec = []
+    G.pushPose(rec, { tick: 1, s: 1.234, u: -0.5, y: 0 })
+    ok('GHOST: pushPose banks the pose in centimetres', rec.length === 3 && rec[0] === 123 && rec[1] === -50 && rec[2] === 0)
+    for (let i = 0; i < G.REC_CAP + 10; i++) G.pushPose(rec, { tick: i, s: i / 100, u: 0, y: 0 })
+    ok('GHOST: the cap holds — a stalled run cannot grow the store forever', rec.length === G.REC_CAP * 3)
+}
+
+// the playback: sample j lives at tick j+1, clamped at both ends
+{
+    const rec = [0, 0, 0, 100, 0, 0, 200, 0, 0]   // three samples: s = 0, 1, 2 m
+    ok('GHOST: poseAt clamps before the first sample and after the last',
+        G.poseAt(rec, 0).s === 0 && G.poseAt(rec, 1).s === 0 && G.poseAt(rec, 3).s === 2 && G.poseAt(rec, 99).s === 2)
+    ok('GHOST: poseAt on an empty recording is null', G.poseAt([], 5) === null)
+}
+
+// the crossing staircase: monotone in station and clock, the fall adds nothing
+{
+    const rec = []
+    for (let i = 0; i < 60; i++) rec.push(0, 0, 0)               // the countdown stand at the line
+    for (let j = 1; j <= 100; j++) rec.push(j, 0, 0)             // the ride forward
+    for (let j = 0; j < 30; j++) rec.push(100, 0, -3 - j * 0.2)  // the fall (below the rim)
+    const x = G.crossingTimes(rec)
+    let mono = true
+    for (let i = 1; i < x.length; i++) if (x[i][0] <= x[i - 1][0] || x[i][1] < x[i - 1][1]) mono = false
+    ok('GHOST: crossings are monotone in station and clock', mono && x.length === 101)
+    ok('GHOST: the fall adds no crossings', x[x.length - 1][0] === 100)
+}
+
+// the delta: signed both ways, lerped inside a bracket, null without a ghost
+{
+    const rec = []
+    for (let i = 0; i < 60; i++) rec.push(0, 0, 0)
+    for (let j = 1; j <= 120; j++) rec.push(j * 0.5, 0, 0)       // 0.5 cm/tick — a crawling ghost
+    const x = G.crossingTimes(rec)
+    ok('GHOST: delta is negative when the player is AHEAD of the ghost', G.deltaAt(x, 1.0, 6.0) < 0)
+    ok('GHOST: delta is positive when the player is BEHIND (lerped on the staircase)', G.deltaAt(x, 5.0, 0.1025) > 0)
+    ok('GHOST: no ghost, no delta', G.deltaAt([], 1, 1) === null && G.deltaAt(null, 1, 1) === null)
+}
+
+// the store: round-trip, corrupt-proof, private-mode-proof
+{
+    const mem = new Map()
+    const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) }
+    G.saveGhost(store, 2, 12.34, [1, 2, 3])
+    const loaded = G.loadGhosts(store)
+    ok('GHOST: save/load round-trips the best run', loaded.length === 3 && loaded[2] && loaded[2].t === 12.34 && loaded[2].d.length === 3)
+    store.setItem(G.GHOST_KEY, '{not json')
+    ok('GHOST: corrupt storage degrades to no ghosts', G.loadGhosts(store).length === 0)
+    store.setItem(G.GHOST_KEY, '{"a":1}')
+    ok('GHOST: non-array storage degrades to no ghosts', G.loadGhosts(store).length === 0)
+    const hostile = { getItem: () => { throw new Error('private mode') }, setItem: () => { throw new Error('private mode') } }
+    let threw = false
+    try { G.saveGhost(hostile, 0, 1, [1, 2, 3]); G.loadGhosts(hostile) } catch { threw = true }
+    ok('GHOST: private-mode storage never throws', !threw)
+}
+
 if (BROWSER) {
     console.log('\n[9] Chrome drive (real keys)')
     const { launch, openGame, requireDevServer } = await import('./lib/harness.mjs')
@@ -505,6 +573,35 @@ if (BROWSER) {
         return s
     })
     ok('contract: 600 contract ticks, JSON state, real progress', cState.tick > 0 && typeof cState.progress === 'number' && !Number.isNaN(cState.progress) && cState.progress > 0)
+
+    // the ghost (#7136): seed a synthetic stage-0 best run — 60 countdown
+    // ticks standing at the line, then 0.5 cm/tick for 300 ticks (0.3 m/s,
+    // slower than any real run). FIRST ROLL opens with 34 m of dead straight,
+    // so a 120-tick full-throttle drive ends ~8 m out, still riding: the delta
+    // must read AHEAD (negative, green), the mesh must be placed, the
+    // recording must have banked one sample per tick. Then clear the store:
+    // no best run, no ghost, readout dark.
+    await page.evaluate(() => {
+        const d = []
+        for (let i = 0; i < 60; i++) d.push(0, 0, 0)
+        for (let j = 1; j <= 300; j++) d.push(j * 0.5, 0, 0)
+        localStorage.setItem('marble-rush-ghost-v1', JSON.stringify([{ t: 5, d }]))
+        window.__marbleRushTest.setStage(0)
+        window.__game.reset(1234)
+        for (let i = 0; i < 120; i++) window.__game.step({ up: true })
+    })
+    const gv = await page.evaluate(async () => { await window.__game.frame(); return window.__marbleRushTest.ghostView() })
+    ok('ghost: the saved best run loads and the recording banks per tick', gv.has === true && gv.recN === 120)
+    ok('ghost: the ghost mesh is placed on the shelf', gv.vis === true && Number.isFinite(gv.px) && Number.isFinite(gv.py) && Number.isFinite(gv.pz))
+    ok('ghost: the delta reads AHEAD of a slower ghost (negative, green)', gv.delta.startsWith('GHOST −') && gv.dColor === 'rgb(125, 240, 168)')
+    await page.evaluate(() => {
+        localStorage.removeItem('marble-rush-ghost-v1')
+        window.__game.reset(1234)
+        for (let i = 0; i < 60; i++) window.__game.step({ up: true })
+    })
+    const gv2 = await page.evaluate(async () => { await window.__game.frame(); window.__game.release(); return window.__marbleRushTest.ghostView() })
+    ok('ghost: no best run, no ghost — mesh hidden, readout dark, recording restarted', gv2.has === false && gv2.vis === false && gv2.dOp === '0' && gv2.recN === 60)
+
     ok('zero page errors across the whole drive', errors === 0)
     await browser.close()
 }
