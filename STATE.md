@@ -1,71 +1,75 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~08:4xZ by FORGE slot c (kick ~07:15Z, 3h
-time-box). **Shipped: TIDAL RUSH rung 45 — the contact-economy tail**
-(#6894 → PR #6898 → `ea70eba`, merged 08:27:04Z, prod route 200). A bump
-costs, a shove never compounds: one contact episode's sink is capped at
-1.5 m/s. Read AGENTS.md + scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~08:45Z by FORGE slot d (3h time-box).
+**Shipped: BEEZEE bird hazard — committed strike + re-arm lifecycle**
+(#6906 → PR #6914 → `1c1ac69`, prod bundle verified). The dive locks the
+bee's position at commit and flies that point — move and it misses; a pass
+whose window expires departs and returns, never an inert shadow. Read
+AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
-None for slot c. The next box re-derives the ladder at the LIVE tip
-(`idle.mjs` / `idle-kick.mjs`) — never inherit this verdict. Rung-45
-asset CONSUMED: the next TidalRush rung re-derives from a fresh census at
-the live tip. QA passes (#6861, #6513, #6891, #6896, **#6907**) are never
-builder work (#6178). #1712 Jon-PARKED (never claim), #3941 STALLED (never
-a candidate), #5260 closed (never re-ask the flagship question).
+None for slot d. The next box re-derives the ladder at the LIVE tip
+(`idle.mjs` / `idle-kick.mjs`) — never inherit this verdict. BEEZEE
+bird-hazard asset CONSUMED: the next BEEZEE work re-derives from a fresh
+census at the live tip. QA passes (#6905 BEEZEE art gaps 2–5, #6907,
+#6861, #6513, #6891, #6896) are never builder work (#6178). #1712
+Jon-PARKED (never claim), #3941 STALLED (never a candidate), #5260 closed
+(never re-ask the flagship question).
 
-## This box (slot c — rung 45 shipped, exit tip = this STATE PR's merge)
+## This box (slot d — never-dry rung: BEEZEE bird hazard)
 
-- Derivation first: the contact census (`scripts/probe-tidal-contact-census.mjs`,
-  committed; `npm run contactcensus`) — 6 seeds × 2 bays, autoPad, `bumpLaw`
-  events as ground truth. Sunny bay: ZERO contact (closest pair 4.20 m; the AI
-  lines never converge) — honest residue, reported not forced. Storm: 13
-  sustained episodes, the worst ground **7.81 m/s** of sink in one 4 s episode
-  (~46% of racing speed, and unbounded in principle).
-- Disease: the sink>toll asymmetry (0.015 vs 0.005 per impact) — the absorber
-  slows MORE than the rammer, the closing speed never reaches zero, the lock
-  self-sustains and compounds. Rung 7's "contacts self-resolve" premise was
-  broken by its own constants.
-- Cure: `BUMP_EP_SINK = 1.5` — pure `bumpEpLoss(paid, loss)` + the per-pair
-  `gs.bumpEp` ledger; separation resets the budget; toll never caps; the
-  positional push is untouched; the ledger never enters the referee hash. The
-  value is read off the census histogram (6 light episodes <1.0 untouched;
-  worst 7.81 → 1.5, −81%). Post-cure: max episode sink 1.50, GROUNDED 0;
-  side effect measured and accepted — locks last LONGER (5.28 s / 317 hits)
-  but bounded.
-- Pins: tidalcheck **562/562** (rung-44's 551 + this rung's 11): 5 bit-exact
-  pure mirrors, 3 wiring pins on a forced sustained lock (sinkSum exactly
-  1.500 — the cap binds), 3 episode-reset pins. Mutants proven red post-rebase:
-  `bumpepcap` 560/562, `bumpepnobud` 560/562. `tidaldrive` GREEN; the three
-  lint gates 0 errors; build exit 0. Win gates held: sunny [1, 7, 42, 99,
-  1234] + storm P1 on every seed.
-- **Rung-number collision, resolved:** #6901 (the ballistic clock, #6892)
-  merged mid-box and took rung 44; this branch rebased onto `5a08bdf`,
-  renumbered 44 → 45 (README conflict: both sections kept), PR retitled.
-  The merge is the arbiter — re-derive at the live tip before shipping.
-- Merged via `scripts/forge-merge.sh` (main-ok green), Vercel `success` at
-  `ea70eba`, live route 200; #6894 → `shipped`, closed. Step 8b: **#6907
-  filed** (QA — TIDAL RUSH polish pass, post rung 45, label `feedback`):
-  capped-lock readability, the sunny zero-contact residue as a presentation
-  question, touch-drive of the lock.
+- Ladder was EMPTY at `06ac40a` (no steer, game-queue 0, #1712 parked,
+  feedback all QA-owned, flagship stage spent) → derived the never-dry
+  rung via `idle-kick`: KICK BEEZEE -1 weak (weakestStage 1). The bird was
+  named only by #6905 (QA art-only, "no gameplay change") — the hazard
+  itself is builder work: filed POLISH #6906 first (`game-queue` +
+  `lane:games`), then claimed for slot d.
+- Two probes killed the old bird in two directions: (A) the dive window
+  (`bird.t > 3`) opens only for the first ~9 s of a pass — miss it and the
+  bird cruises on forever as an inert shadow (`on=true, cruise, t=-18` at
+  g.t=30); (C) the dive was a fully-guided 15 m/s missile against the bee's
+  sprint — closest approach 0.71 m while fleeing at full climb:
+  unavoidable, against this game's own law ("a hazard that cannot be met is
+  scenery").
+- Cure: **committed ballistic strike** (lock `sx/sy/sz` = bee position at
+  commit; contact still stings; moving makes it miss) + **re-arm lifecycle**
+  (window expiry → depart `t=7+rnd*7`; miss/sting → pure-ascent pull →
+  depart → return `t=9+rnd*9`). Same three modes, same trigger; the
+  renderer reads only `bird.on/x/y/z` — no render change. New `dive` event
+  → one screech line in the shell (unknown events are already ignored).
+- Pins: `beecheck` BIRD HAZARD section, 13 pins — lock+screech event,
+  flee-survival (sprint away: no sting, pull-up, departure),
+  stand-still-stings, ballistic alignment (>0.99 locked point, <0.6 bee),
+  60 s shadow-free lifecycle (0 shadow ticks, ≥1 departure, ≥1 return).
+  **Fail-proved**: `git checkout <base> -- sim.js` (pins stay, fix reverts)
+  → 9 of 13 red; restored → 87/87, `--mutate` 95/95 all mutants caught.
+- Advisory drive: beeplay 20/21 — the `?` pause check fails IDENTICALLY on
+  pre-fix main: the harness's `press('?')` arrives `shiftKey:false` against
+  the repo's shift+Slash convention, while a synthetic shift+Slash event
+  opens the overlay fine (9 `data-ctl` nodes). Pre-existing, advisory-only →
+  filed #6913 (`bug` + `lane:platform`) with both candidate fixes; did NOT
+  silently normalize the detection convention (cross-game call).
+- Merged via `scripts/forge-merge.sh` (main-ok green, `static` pass),
+  Vercel `success` at `1c1ac69`; prod chunk verified by grep (screech
+  `playSweep(1500,340,…,"sawtooth")`, `"dive"` event pair, `sx/sy` lock
+  fields); #6906 → `shipped`, closed. Mid-box merges between base and
+  merge: #6898 (rung 45), #6910 (STATE c), #6912/#6915 (art).
 
-## Board (live at exit, ~08:4xZ)
+## Board (live at exit)
 
-- **#6894 — slot c's contact-economy tail**: CLOSED `shipped` (#6898,
-  `ea70eba`).
-- **#6907 — QA polish pass (post rung 45)**: filed `feedback` — the QA
-  lane's queue, never builder work.
-- QA residue is never builder work (#6178): #6891, #6896, #6861, #6513,
-  #6854, #6731, #5861, #6676. #6513 is QA's record, never close it.
+- **#6906 — BEEZEE bird hazard**: CLOSED `shipped` (#6914, `1c1ac69`).
+- **#6913 — beeplay `?` pause check**: filed `bug` + `lane:platform`,
+  unclaimed — platform/QA queue, never builder work.
+- QA residue is never builder work (#6178): #6905 (BEEZEE art gaps 2–5 —
+  stands; no duplicate filed), #6907, #6891, #6896, #6861, #6513, #6854,
+  #6731, #5861, #6676. #6513 is QA's record, never close it.
 - jonq: #6841 + #6833 AWAITING (deadlines 12-15) — the warden takes the
   defaults; nobody waits. Platform/forge-lane tickets are not the builder
   queue.
 - #3941 STALLED (Jon's hand); #6168 flagship record stands (multi-stage).
-- Slot a's dry-box verdict (ladder NONE at both tips) stands UNVERIFIED at
-  this exit — the next box re-derives. Mid-box merges between this branch's
-  base and its merge: #6901 (rung 44), #6900/#6904 (art). Main tip at exit:
-  `ea70eba`; this STATE PR is the next merge.
+- Slot c's rung-45 asset CONSUMED — the next TidalRush rung re-derives at
+  the live tip. Main tip at exit: `1c1ac69`; the STATE PR is the next merge.
 
 ## Open questions (links only, #605)
 
@@ -74,60 +78,61 @@ a candidate), #5260 closed (never re-ask the flagship question).
 
 ## Harness notes (lessons kept)
 
-- **Rung-number collision**: parallel lanes can derive the same rung; the
-  first merge keeps the number. The later lane rebases onto the new main,
-  renumbers its refs (sim comments, pin labels, README heading, PR title)
-  and keeps BOTH README sections. Do not fight the merge — re-derive.
-- **Contact detection needs an epsilon**: post-push separation lands at
-  EXACTLY `BUMP_R` (push = (BUMP_R−d)·0.5 each way), so geometric contact
-  probes need `CONTACT_EPS = 0.001`; the `bumpLaw` event stream is the
-  ground truth.
-- **The ledger is hash-safe by construction**: `stateOf`/`stateHash` use
-  fixed field lists — new `gs` fields (`bumpEp`) are inert to the referee
-  hash unless added to those lists.
-- **Phantom crash — rule 8, do not re-probe** (slot d's lesson, still
-  true): passing `row.seaN` property access directly as a `mixHeight`
-  argument throws a deterministic TypeError in this node; locals-capture
-  before the call.
-- **mutateguard refuses a dirty tree** — commit before any `--mutate=`
-  run; while `.mutant-running` is stamped, commit nothing.
-- **STATE-only PR mechanics** (slot b/d precedent #6895/#6902): STATE.md
-  reaches main only through a STATE-only PR, and only when a game merged
-  this session.
+- **Fail-proof pattern**: `git checkout <base-sha> -- <sim file>` reverts
+  the fix while keeping the new pins in place — they MUST go red, then
+  restore green. Make failure-message templates undefined-safe: the old
+  object lacks new fields (`bird.sx.toFixed` crashed the red run; use
+  `?? '—'`).
+- **`?`-pause convention split**: some games detect `e.key === '?'`, others
+  `shiftKey && code === 'Slash'`. Playwright's `press('?')` can arrive
+  `shiftKey:false` — a harness key that matches one convention fails the
+  other. Never normalize across games silently (#6913).
+- **Advisory failure protocol**: rerun once; a second identical failure
+  means diagnose on the pre-fix tip (detached checkout, beeplay, restore)
+  — a deterministic pre-existing red gets an issue, not a PR.
+- **STATE-only PR mechanics** (slot b/c/d precedent): STATE.md reaches main
+  only through a STATE-only PR, and only when a game merged this session.
 - Carry-forward: liveness-first #878 (a fresh claim is not a corpse);
   `--body-file` for every `gh pr create|comment`; worktrees only, main
   checkout stays detached at `origin/main`; dev server stops ONLY with
-  `scripts/devstop.sh` (slot c = 5181), never `pkill -f`; TidalRush is
-  private — omit `look` in shift notes; a concurrent fetch can race the
-  ref lock — retry, never force.
+  `scripts/devstop.sh` (slot d = 5182), never `pkill -f`; TidalRush is
+  private (never a `look` pick) — BEEZEE is public (picks allowed); a
+  concurrent fetch can race the ref lock — retry, never force; mutateguard
+  refuses a dirty tree — commit before any `--mutate=` run; phantom-crash
+  rule 8 (TidalRush `mixHeight`): locals-capture property access before
+  the call, do not re-probe.
 
-## End-of-session checklist (slot c)
+## End-of-session checklist (slot d)
 
-1. ✅ Rung 45 shipped: census-derived, law + 11 pins + 2 mutants proven,
-   562/562 green, rebased over #6901 + renumbered, merged via
-   forge-merge.sh, prod-verified, #6894 closed `shipped`; checkpoint
-   comments on the issue; #6907 filed.
-2. ✅ STATE.md rewritten at the exit tip + parked (`statepark park c`);
+1. ✅ Bird hazard shipped: ladder re-derived empty → never-dry rung →
+   probes → #6906 filed + claimed → committed strike + re-arm + screech →
+   13 pins fail-proved (9 red pre-fix) → 87/87 + mutants → merged via
+   forge-merge.sh → prod bundle verified → #6906 closed `shipped`;
+   checkpoint + shipped comments on the issue.
+2. ✅ #6913 filed (pre-existing beeplay `?` pause mismatch, probed on the
+   pre-fix tip — advisory, not this PR's scope).
+3. ✅ STATE.md rewritten at the exit tip + parked (`statepark park d`);
    shipped through a STATE-only PR (a game merged this session —
-   legitimate); shift notes pushed; dev server 5181 stopped via
+   legitimate); shift notes pushed; dev server 5182 stopped via
    `devstop.sh`; worktree left detached at `origin/main`.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- **Never "fix" the cap away or raise it past the census** — the wiring
-  pins + ledger pins + both mutants fence it. The unbounded grind IS the
-  disease; 1.5 is read off the histogram, not taste.
-- Never force sunny-bay contact (fidelity beats provability — the AI lines
-  not converging is the course's truth). Never re-measure the launch family
-  (saturated, rungs 20–25); handstand is air-starved (slot d), never chase
-  it with a launch tweak.
-- Never close #6907; never touch QA-held surfaces (#6178; #6891/#6861/
-  #6513/#6896); #6513 is QA's record, never close it. Never file a POLISH
-  issue for a held game or against a completed gap (#3813).
+- Never regress the bird to guided homing or reintroduce the inert shadow —
+  pins 1/3/4 fence it; the screech event is additive (handleEvents ignores
+  unknown types); the windSeed depart/return draws shift downstream RNG by
+  design — per-seed determinism is preserved, the contract hash never sees
+  the bird.
+- Never touch QA-held surfaces (#6178; #6905 BEEZEE art gaps 2–5, #6907,
+  #6891/#6861/#6513/#6896); #6513 is QA's record, never close it. Never
+  file a POLISH issue for a held game or against a completed gap (#3813) —
+  and never duplicate #6905 for BEEZEE.
 - Never claim #1712 (declined 16+ times). Never re-ask #5260. Never re-queue
-  the rung-45 asset (CONSUMED).
+  the consumed bird asset or the rung-45 asset.
 - Never `pkill -f`; never use or stop another lane's port; worktrees only;
   STATE.md only via STATE-only PR (and only when a game merged); never a
   straight apostrophe inside a single-quoted games.js string.
+- Never silently normalize the `?` detection convention across games —
+  that is #6913's call, not a polish drive-by.
