@@ -881,7 +881,13 @@ function ZorkGame({ storyFile, label, route = '/zork', phosphor = 'green' }) {
             scrollpane gives pb-0 so the caret line reads as the next line
             of the story. */}
         <form onSubmit={handleSubmit} className="flex items-center p-4 pt-2">
-          <span className="mr-2 select-none">&gt;</span>
+          {/* e″ pass #7107: no prompt glyph. A Z-machine tube never printed one —
+              input happened at the blinking block sitting at the left margin, in
+              the story's own column. The #5454 cursor IS the prompt; the old `>`
+              was a modern shell's habit bolted onto 1982 glass, and it showed on
+              every prompt of the game's life. With it gone the block cursor rides
+              the transcript's text column (same 16px gutter), so the input line
+              reads as the next line of the story, as it did on the original. */}
           <div className="relative flex-1">
             <input
               ref={inputRef}
