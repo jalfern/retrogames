@@ -63,10 +63,25 @@ const loadTTBest = (bay) => {
 const saveTTBest = (bay, t) => {
     try { localStorage.setItem(ttKey(bay), String(t)) } catch { /* private mode: the record just doesn't persist */ }
 }
+// #6861 item 2: per-gate splits of the best run — WR64 read trial splits
+// against the book mid-run. The book is a JSON array of gate seconds (one per
+// gate, last pass wins across laps); an old book (record only, no splits)
+// degrades to null — no deltas, no crash.
+const ttSplitsKey = (bay) => `tidalrush.tt.splits.${bay}`
+const loadTTSplits = (bay) => {
+    try {
+        const v = JSON.parse(localStorage.getItem(ttSplitsKey(bay)))
+        return Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x > 0) ? v : null
+    } catch { return null }
+}
+const saveTTSplits = (bay, splits) => {
+    try { localStorage.setItem(ttSplitsKey(bay), JSON.stringify(splits)) } catch { /* private mode: the splits just don't persist */ }
+}
 // #6861 item 8: book care — a player stuck with an early bad best needs a
 // way out. Erase is as house-wrapped as the write; the book was never there.
+// Item 2: the splits ride the book — erasing erases both.
 const clearTTBest = (bay) => {
-    try { localStorage.removeItem(ttKey(bay)) } catch { /* private mode: nothing to erase */ }
+    try { localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay)) } catch { /* private mode: nothing to erase */ }
 }
 // #6861 item 6: the record-moment celebration — pure presentation. The
 // droplet fan is deterministic (angle/size indexed, no RNG), so every
@@ -110,6 +125,8 @@ const TidalRushGame = () => {
     const [mode, setModeUI] = useState('race')         // 'race' | 'series' | 'time'
     const modeRef = useRef('race')
     const ttBestRef = useRef(null)                    // #6846: the bay's record as this session knows it
+    const ttBookSplitsRef = useRef(null)             // #6861 item 2: the book's gate splits as this session knows them
+    const runSplitsRef = useRef([])                  // #6861 item 2: this run's gate seconds (last pass per gate)
     const [seriesView, setSeriesView] = useState(null) // settled sheet + carried table for the over screen
     const seriesRef = useRef(null)
     const heroFinishTRef = useRef(0)                   // world time the hero crossed (settle cap anchor)
@@ -387,6 +404,8 @@ const TidalRushGame = () => {
         let engineTick = 0
         let flashPop = 0
         let goFlash = 0
+        // #6861 item 2: per-gate split readout — countdown on the split chip
+        let splitFlash = 0
         // #6301 item 6: countdown tick tracking — dots lit this frame vs last,
         // so each red gets its own tick and a new race starts from zero
         let prevLitDots = 0
@@ -721,6 +740,23 @@ const TidalRushGame = () => {
                 if ('id' in e && e.id !== mine) continue
                 const hud = hudRef.current
                 if (e.type === 'pass') { sfx.pass(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `CLEAN +100`; hud.pop.style.opacity = 1 } }
+                // #6861 item 2: TT split ledger — this run's gate seconds, and
+                // the delta against the book's splits when it has them. Old books
+                // without splits degrade to the raw split number, never a delta.
+                if (e.type === 'pass' && modeRef.current === 'time' && !net.active && hud.split) {
+                    runSplitsRef.current[e.i] = e.t * DT
+                    const bookSplit = ttBookSplitsRef.current ? ttBookSplitsRef.current[e.i] : null
+                    if (Number.isFinite(bookSplit)) {
+                        const d = e.t * DT - bookSplit
+                        hud.split.textContent = `G${e.i + 1} ${d >= 0 ? '+' : '-'}${Math.abs(d).toFixed(2)}`
+                        hud.split.style.color = d > 0 ? '#ff8d80' : '#6ee7a0'
+                    } else {
+                        hud.split.textContent = `G${e.i + 1} ${(e.t * DT).toFixed(2)}`
+                        hud.split.style.color = '#cfe9f2'
+                    }
+                    hud.split.style.opacity = 1
+                    splitFlash = 2.2
+                }
                 if (e.type === 'miss') { sfx.miss(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'MISS — THROTTLE DOWN'; hud.pop.style.opacity = 1 } }
                 // #6788 rung 36: the jump bill — the pop line names it while the
                 // penalty chip (hud.pen, fed by the same penalty the sim pays) lights.
@@ -766,7 +802,7 @@ const TidalRushGame = () => {
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
                         const prev = loadTTBest(gs.stage)
                         const record = prev == null || gs.t < prev
-                        if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }
+                        if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }
                         tt = { record, prev }
                     }
                     setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}) })
@@ -1727,6 +1763,12 @@ const TidalRushGame = () => {
                 flashPop -= DT
                 if (flashPop <= 0) hud.pop.style.opacity = 0
             }
+            // #6861 item 2: the split chip reads one gate, then fades — the
+            // same idiom as the pop, its own countdown so the two never fight.
+            if (hud.split) {
+                splitFlash -= DT
+                if (splitFlash <= 0) hud.split.style.opacity = 0
+            }
             if (hud.coach) {
                 coachFlash -= DT
                 if (coachFlash <= 0) hud.coach.style.opacity = 0
@@ -1839,6 +1881,8 @@ const TidalRushGame = () => {
             hopViz.knotCount = 0; hopViz.knotSeries.length = 0; hopViz.knotSeriesCapped = false
             wakes.forEach((w) => { w.pts.length = 0 }); grabW.forEach((g) => { g.f = 0; g.h = 0 }); prevGrab = 'none'
             trickPop = ''
+            // #6861 item 2: a fresh run owns its split ledger
+            runSplitsRef.current = []
             coachFlash = 0
             coachShown.flip = false
             coachShown.handstand = false
@@ -1863,6 +1907,7 @@ const TidalRushGame = () => {
                 seriesRef.current = null
                 setSeriesView(null)
                 ttBestRef.current = loadTTBest(bayRef.current)
+                ttBookSplitsRef.current = loadTTSplits(bayRef.current)
                 startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])
                 sfx.ttStart()
                 return
@@ -2228,6 +2273,10 @@ const TidalRushGame = () => {
                 cap: (n) => { const m = Math.floor(Number(n)); seriesCap = Number.isFinite(m) && m > 0 ? m : SLAM_SERIES_CAP },
                 step: (n = 1) => { for (let i = 0; i < n; i++) simTick(); return stateOf(gs) },
                 setMode: (m) => { if (m === 'play') startRace(); else setMode(m) },
+                // #6861 item 2: DEV-only split ledger read — the book as this
+                // session loaded it, and this run's gate seconds (holes = gates
+                // missed; the ledger is a sparse array by design).
+                ttSplits: () => ({ book: ttBookSplitsRef.current ? ttBookSplitsRef.current.slice() : null, run: runSplitsRef.current.slice() }),
                 probe: () => ({ ...stateOf(gs), seed: gs.seed, screen: screenRef.current, field: gs.crafts.length, hopViz: { ...hopViz } }),
                 // #6777: the pad bytes the sim consumes this tick — the proving
                 // measurement for the touch fix (tidalpadcheck reads the
@@ -2569,6 +2618,10 @@ const TidalRushGame = () => {
                         <div ref={setHud('speed')} className="text-2xl font-black leading-6">0<span className="text-[10px]"> km/h</span></div>
                     </div>
                     <div ref={setHud('rank')} className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm">P1/3</div>
+                    {/* #6861 item 2: TT split chip — one gate at a time, written
+                        only in time-trial mode (the series-chip idiom: silent
+                        outside TT), delta vs the book, own fade. */}
+                    <div ref={setHud('split')} data-hud="split" className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm font-mono transition-opacity duration-300" style={{ opacity: 0 }} />
                     <div ref={setHud('clock')} className="mt-1 bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm">0:00.0</div>
                 </div>
                 {/* #4129 item 3: bottom band, rebuilt as a stack of clearly-

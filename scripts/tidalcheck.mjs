@@ -413,7 +413,7 @@ if (MUT) {
         recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
         // #6861 item 9 — the DNF guard dies: every finish records, so an
         // abandoned-run law (book untouched, no sting) has nothing to stand on.
-        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
+        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5216,9 +5216,53 @@ console.log('\n24. the hull reflection (rung 9)')
 {
     const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     ok('TT DNF: the book write and the record sting ride one guard',
-        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); ttBestRef.current = gs.t; sfx.record(true) }'))
+        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
         jsxTT.split('sfx.record(').length === 3)
+}
+
+// ---- #6861 item 2: split times ----------------------------------------------
+// WR64's read trials split against the book mid-run. The ledger rides the
+// sim's own gate law: last pass per gate wins (3 laps × 10 gates), gate
+// seconds are the tick clock (e.t * DT), and the line IS a gate — the last
+// pass lands on finishT to float dust. The book is storage law: a JSON array
+// of gate seconds written under the SAME guard as the record (#6861 item 9),
+// erased with the book, and an old book without splits degrades to null —
+// raw split numbers, never deltas. The ttdnf mutant (guard dies) reddens the
+// ledger pin below just as it reddens the DNF pin.
+{
+    const jsxSplit = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT splits: the book loader validates (array of finite positive seconds)',
+        jsxSplit.includes('Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x > 0)'))
+    ok('TT splits: the ledger write rides the record guard',
+        jsxSplit.includes('saveTTSplits(gs.stage, runSplitsRef.current)'))
+    ok('TT splits: erase clears the book AND its splits',
+        jsxSplit.includes('localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay))'))
+    ok('TT splits: the ledger has exactly one writer — the pass branch',
+        jsxSplit.split('runSplitsRef.current[e.i] = e.t * DT').length === 2)
+    ok('TT splits: the book loads once, at the TT start',
+        jsxSplit.split('ttBookSplitsRef.current = loadTTSplits(bayRef.current)').length === 2)
+    ok('TT splits: the chip exists once and is written only in TT mode',
+        jsxSplit.split('data-hud="split"').length === 2
+        && jsxSplit.includes("modeRef.current === 'time' && !net.active && hud.split"))
+    ok('TT splits: the run ledger clears with the restart',
+        jsxSplit.includes('runSplitsRef.current = []'))
+    // sim legs — the ledger's raw material is the gate law itself
+    for (const bay of ['sunny', 'storm']) {
+        const g = makeGame(TT_SEEDS[bay], bay, [1, 2])
+        const evs = run(g, 240).filter((e) => e.type === 'pass' && e.id === 0)
+        const secs = evs.map((e) => e.t * DT)
+        ok(`TT splits (${bay}): passes carry integer ticks, the ledger's clock`,
+            evs.length > 0 && evs.every((e) => Number.isInteger(e.t) && e.t > 0))
+        ok(`TT splits (${bay}): gate seconds strictly increase`,
+            secs.every((s, i) => i === 0 || s > secs[i - 1]), `n=${secs.length}`)
+        ok(`TT splits (${bay}): every gate lands in the ledger across the laps`,
+            new Set(evs.map((e) => e.i)).size === N_GATES)
+        const fin = g.crafts[0].finishT
+        ok(`TT splits (${bay}): the last pass IS the clock — the line is a gate`,
+            Math.abs(secs[secs.length - 1] - fin) < 1e-6,
+            `last=${secs[secs.length - 1].toFixed(4)} fin=${fin.toFixed(4)}`)
+    }
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
