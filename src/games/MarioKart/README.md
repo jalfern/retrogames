@@ -47,12 +47,30 @@ of dropping it the instant the angle eases, and releases where the road
 straightens. The CPUs need no lesson — the sim rule gives them natural
 corner-exit minis — but the player's edge is the commitment.
 
+## The release pop (#7087)
+
+ANY drift release pops the kart — the original's slingshot feel; the charge
+only decides the boost. The sim owns the state: `hopT` counts down from
+`CFG.hopDur` (16 ticks ≈ 0.27 s) and the renderer lifts the sprite along
+the sine arc `hopH · sin(π · (1 − hopT/hopDur))` while the ground shadow
+stays on the road and shrinks with height. `spin()` cancels the hop
+mid-air (same law as the charge: a pop you never finished pays nothing) and
+a finished kart never hovers.
+
+The pop is pure Z: no movement code reads `hopT`, so `stateHash` and every
+pinned stream (demo, proven win, seeds) are byte-identical with the hop on
+or off — `kartcheck` pins that identity hash-for-hash (hop off vs hop on).
+The sfx is a short upward blip at takeoff and a soft thud at landing
+(`land` event), PLAYER-only, like the rest of the mix; the landing dust
+puff is render-only FX, live only.
+
 ## Gates
 
 - `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
   (and a no-item-boxes slack win), pack pace, a crude-driver human thumb,
   the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
-  above), art palette pins, determinism. `--mutate` must go red.
+  above, the hop section), art palette pins, determinism. `--mutate` must
+  go red.
 - The renderer half (spark ramp + chirp recipe) is pinned by regex on
   `index.jsx` — the headless sim cannot hear or see.
 - Browser: `npm run dev`, then drive it — drift into a corner, watch pale →
@@ -60,7 +78,10 @@ corner-exit minis — but the player's edge is the commitment.
 
 ## Honest gaps
 
-- Mini-turbo hop: the original pops the kart on release; this ships the
-  charge/boost only (the hop needs a jump state the sim does not have).
+- ~~Mini-turbo hop: the original pops the kart on release~~ **CLOSED by
+  #7087** — the sim hop state ships: any drift release pops the kart on a
+  deterministic arc (see "The release pop" above).
 - Sparks are render-only FX — they never touch the sim, so attract replays
   and `stateHash` stay byte-identical regardless of charge.
+  **DISCLAIMER** — a decided design, not a gap: render-only FX is the law
+  that keeps the stream honest (the hop follows the same law, #7087).

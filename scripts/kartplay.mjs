@@ -190,12 +190,79 @@ for (let i = 0; i < 12; i++) {
     if (hot > sparkPx) sparkPx = hot
     await page.waitForTimeout(55)
 }
+// (b2) MINI-TURBO HOP (#7087): the drift release above IS the release pop —
+// the kart leaves the ground for CFG.hopDur ticks and lands in a dust puff.
+// The sampler starts BEFORE the key comes up (the hop fires within a tick or
+// two of the release, and the whole arc is ~250 ms), then one real-keys leg
+// proves the chain: the sim's hop/land events, the hopT air window, and the
+// sprite pixels actually riding the arc. The pixel witness samples the
+// topmost MARIO-red row of the player's column (x 110..150) per frame with
+// an EXACT #e02020 match. The frame holds two other reds and a range test
+// catches both: the kerb's #d82800 dashes ride the Mode-7 ground pass, and
+// near the horizon the road narrows to its vanishing point, so a drifted
+// camera pulls kerb pixels into the centre column ABOVE the hat (three suite
+// runs read ground medians of 110-111 — kerb, not kart — vs 124 isolated on
+// a straight). Exact match is colour arithmetic, not scene luck: sprite
+// pixels are #e02020 exactly (drawImage, smoothing off), the ground pass
+// writes #d82800 exactly, and the only other #e02020 — the attract title's
+// shadow — never paints in race. It compares the MEDIAN of the air frames
+// (mid-arc, hopT 5..11, where the lift is >= 8 px) against the median of
+// the grounded frames.
+const hopLogBase = await page.evaluate(() => (window.__kartLog || []).length)
+const hopPromise = page.evaluate(async (base) => {
+    const T = window.__kartTest
+    const ctx = document.querySelector('canvas').getContext('2d')
+    // topmost Mario-red (#e02020) row in the player's column, y 95..215.
+    // EXACT match: the kerb's #d82800 dashes ride the ground pass into this
+    // column near the horizon (see the leg comment) and only the kart's own
+    // red is (224,32,32) to the byte.
+    const topRed = () => {
+        const d = ctx.getImageData(110, 95, 40, 120).data
+        for (let y = 0; y < 120; y++)
+            for (let x = 0; x < 40; x++) {
+                const i = (y * 40 + x) * 4
+                if (d[i] === 224 && d[i + 1] === 32 && d[i + 2] === 32) return y + 95
+            }
+        return -1
+    }
+    let maxHopT = 0
+    const airTops = [], groundTops = []
+    const t0 = performance.now()
+    while (performance.now() - t0 < 600) {
+        await new Promise((res) => requestAnimationFrame(res))
+        const f = T.fx()
+        if (f.hopT > maxHopT) maxHopT = f.hopT
+        const top = topRed()
+        if (top >= 0) {
+            if (f.hopT >= 5 && f.hopT <= 11) airTops.push(top)
+            else if (f.hopT === 0) groundTops.push(top)
+        }
+    }
+    const med = (a) => (a.length ? a.slice().sort((p, q) => p - q)[a.length >> 1] : -1)
+    const evs = window.__kartLog.slice(base)
+    return {
+        maxHopT, airN: airTops.length, groundN: groundTops.length,
+        medAir: med(airTops), medGround: med(groundTops),
+        hops: evs.filter((ev) => ev.e === 'hop' && ev.who === 'PLAYER').length,
+        lands: evs.filter((ev) => ev.e === 'land' && ev.who === 'PLAYER').length,
+        hopT: T.fx().hopT,
+    }
+}, hopLogBase)
 await setKey('l', false); await page.keyboard.up('KeyR'); await setKey('u', false)
 const afterDrift = await fxNow()
 r.check('drift emits sparks (sim drift -> renderer particles)',
     driftSeen && (afterDrift.sparkTotal - baseTotal) > 0,
     `driftSeen ${driftSeen} delta ${afterDrift.sparkTotal - baseTotal}`)
 r.check('drift sparks paint pixels at the rear wheels', sparkPx > 0, `hot px ${sparkPx}`)
+const hopProof = await hopPromise
+r.check('drift release pops the mini-turbo hop (sim hop -> air window)',
+    hopProof.hops >= 1 && hopProof.maxHopT >= 8 && hopProof.hopT === 0,
+    `hops ${hopProof.hops} maxHopT ${hopProof.maxHopT} settled ${hopProof.hopT}`)
+r.check('the hop lifts the sprite off the road (mario-red column rides the arc)',
+    hopProof.airN >= 3 && hopProof.groundN >= 4 && hopProof.medGround - hopProof.medAir >= 8,
+    `top ground ${hopProof.medGround} (${hopProof.groundN}f) air ${hopProof.medAir} (${hopProof.airN}f)`)
+r.check('the hop lands (land event, kart back on the ground)',
+    hopProof.lands >= 1 && hopProof.hopT === 0, `lands ${hopProof.lands}`)
 
 // (c) SPIN-OUT DUST: force a spin through the sim; the renderer must emit
 // dust while spinT is live.

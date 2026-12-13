@@ -213,6 +213,10 @@ export default function MarioKart() {
                     if (ev.lvl === 2) { audioController.playSweep(700, 1700, 0.4, 'square', 0.12); shake = Math.max(shake, 8) }
                     else audioController.playSweep(500, 1200, 0.28, 'square', 0.1)
                 }
+                // #7087 — the release pop: a short upward blip as the kart
+                // leaves the ground, a soft thud as it lands
+                if (ev.e === 'hop' && ev.who === 'PLAYER') audioController.playSweep(300, 900, 0.09, 'square', 0.06)
+                if (ev.e === 'land' && ev.who === 'PLAYER') audioController.playNoise(0.05, 0.07)
                 if (ev.e === 'spin' && ev.who === 'PLAYER') { audioController.playNoise(0.35, 0.18); shake = 26; rumble(300, 1) }
                 if (ev.e === 'bump' && ev.who === 'PLAYER') { audioController.playNoise(0.12, 0.15); shake = 10; rumble(100, 0.4) }
                 if (ev.e === 'lap' && ev.who === 'PLAYER') { audioController.playTone(880, 0.1, 'square', 0.12); audioController.playTone(1320, 0.1, 'square', 0.08) }
@@ -326,14 +330,20 @@ export default function MarioKart() {
                 const k = Math.min(s * 0.9, capW / it.w, capH / it.h)
                 const w = it.w * k; const h = it.h * k
                 const bob = it.bob ? Math.sin(g.tick * 0.1 + it.x) * 3 * s : 0
+                // the release pop (#7087): a hopping kart lifts off its
+                // ground contact point along the sim's sine arc; the shadow
+                // stays on the road and shrinks with height, so the pop
+                // reads as air, not as a slide.
+                const air = it.o && it.o.hopT > 0 ? Math.sin(Math.PI * (1 - it.o.hopT / CFG.hopDur)) : 0
+                const lift = air * CFG.hopH * s
                 if (sx + w < 0 || sx - w > W) continue
                 const ga = it.ghost ? 0.45 : 1
-                ctx.globalAlpha = 0.25 * ga
+                ctx.globalAlpha = 0.25 * ga * (1 - air * 0.5)
                 ctx.fillStyle = '#000'
-                ctx.fillRect(sx - w / 2, sy - 3 * s, w, 6 * s)
+                ctx.fillRect(sx - w * (1 - air * 0.35) / 2, sy - 3 * s, w * (1 - air * 0.35), 6 * s)
                 ctx.globalAlpha = ga
                 ctx.save()
-                ctx.translate(sx, sy - h / 2 + bob)
+                ctx.translate(sx, sy - h / 2 + bob - lift)
                 if (it.o) ctx.rotate(it.o.a - camA)
                 ctx.drawImage(it.img, -w / 2, -h / 2, w, h)
                 ctx.restore()
@@ -342,10 +352,17 @@ export default function MarioKart() {
             const P = g.karts[0]
             const tilt = P.spinT > 0 ? g.tick * 0.32 : P.steerVis * 0.18 + (P.driftT ? P.steerVis * 0.22 : 0)
             const bounce = P.offroad && P.v > 1 ? (g.tick >> 1) % 2 : 0
+            // the release pop (#7087): the same arc as the CPU karts at the
+            // player's 1:1 scale — the sprite lifts, the shadow stays on
+            // the road and shrinks with height.
+            const air = P.hopT > 0 ? Math.sin(Math.PI * (1 - P.hopT / CFG.hopDur)) : 0
+            const lift = air * CFG.hopH * 1.6
             ctx.save()
             ctx.translate(W / 2, PLAY_H - 30 + bounce)
             ctx.rotate(tilt)
-            ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-PW * 0.42, PBOT - 4, PW * 0.84, 7)
+            ctx.fillStyle = `rgba(0,0,0,${(0.3 * (1 - air * 0.55)).toFixed(3)})`
+            ctx.fillRect(-PW * 0.42 * (1 - air * 0.35), PBOT - 4, PW * 0.84 * (1 - air * 0.35), 7)
+            ctx.translate(0, -lift)
             const sf = P.steerVis < 0 ? 0 : P.steerVis > 0 ? 2 : 1
             const rf = P.v > 0.4 ? (P.anim >> 2) & 1 : 0
             ctx.drawImage(S.mario[sf][rf], -PW / 2, PBOT - PH, PW, PH)
@@ -388,6 +405,14 @@ export default function MarioKart() {
                 if (ev.e === 'pickup' && ev.who === 'PLAYER') { fx.itemSpinT = 16 }
                 // #7046 gap 5 — the finish sting: confetti + kick, win only
                 if (ev.e === 'end' && ev.place === 1) { spawnConfetti(); shake = 18 }
+                // #7087 — the landing puff: the pop's punctuation, dust at
+                // the tires the instant the kart touches back down
+                if (ev.e === 'land' && ev.who === 'PLAYER') {
+                    for (let i = 0; i < 6; i++) fx.dust.push({
+                        x: W / 2 + (jit(g.tick * 3.7 + i) - 0.5) * 46,
+                        y: PLAY_H - 8, vx: (jit(g.tick * 1.9 + i) - 0.5) * 1.7,
+                        vy: 0.1 + jit(g.tick * 2.3 + i) * 0.4, life: 14 })
+                }
             }
         }
         const clearFx = () => { fx.flames = []; fx.confetti = []; fx.burstT = 0; fx.flashT = 0; fx.itemSpinT = 0 }
@@ -832,7 +857,7 @@ export default function MarioKart() {
                 const P = g.karts[0]
                 return { sparks: fx.sparks.length, dust: fx.dust.length, sparkTotal: fx.sparkTotal,
                     flames: fx.flames.length, confetti: fx.confetti.length, burstT: fx.burstT, flashT: fx.flashT, itemSpinT: fx.itemSpinT,
-                    frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, spinT: P.spinT, v: P.v }
+                    frame: P.v > 0.4 ? ((P.anim >> 2) & 1) : 0, driftT: P.driftT, spinT: P.spinT, hopT: P.hopT, v: P.v }
             },
             forceSpin: () => { g.karts[0].spinT = 90; return g.karts[0].spinT },
             // #3131 tilt drive — wall-clock-free sim proof (the marble-rush

@@ -23,6 +23,10 @@ export const CFG = {
     // thresholds sit inside that band: lvl1 = most corner exits, lvl2 =
     // the long ones, carried by the planner's hold-drift hysteresis
     mt1: 9, mt2: 16, mt1Boost: 40, mt2Boost: 60,
+    // mini-turbo hop (#7087): the original pops the kart out of ANY drift
+    // release. hopDur ticks of a deterministic sine arc — pure Z: no
+    // movement code reads it, so the certified stream stays byte-identical.
+    hopDur: 16, hopH: 9,
     shellV: 13.5, shellLife: 85, hitR: 30, bananaR: 24,
     respawnBox: 170, kartR: 27,
     count: 190,
@@ -59,7 +63,7 @@ function mkKart(def, row) {
         x: p.x + Math.cos(p.a + Math.PI / 2) * lat,
         y: p.y + Math.sin(p.a + Math.PI / 2) * lat,
         a: p.a, v: 0, idx: i, hint: i,
-        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, steerVis: 0,
+        item: null, boxes: 0, boostT: 0, spinT: 0, driftT: 0, hopT: 0, steerVis: 0,
         cp: 0, lap: 0, lapStart: 0, lapTimes: [], place: row + 1,
         finished: false, finishT: 0, bananas: 0,
         offroad: false, bumpCd: 0, anim: 0,
@@ -123,6 +127,7 @@ function spin(k, g, why, by) {
     k.driftT = 0 // a hit cancels the charge — otherwise driftT freezes and a
                  // later release would hand out a boost for a drift you never
                  // finished (#7045)
+    k.hopT = 0 // a hit cancels the hop mid-air too — same law (#7087)
     g.events.push({ e: 'spin', who: k.name, why, by })
 }
 
@@ -130,6 +135,7 @@ function spin(k, g, why, by) {
 // difference is who computes the input.
 function drive(g, k, inp) {
     if (k.finished) {
+        k.hopT = 0 // a hop never hovers past the finish line (#7087)
         k.v *= 0.97
         k.x += Math.cos(k.a) * k.v; k.y += Math.sin(k.a) * k.v
         return
@@ -177,6 +183,15 @@ function drive(g, k, inp) {
                 k.boostT = Math.max(k.boostT, lvl === 2 ? CFG.mt2Boost : CFG.mt1Boost)
                 g.events.push({ e: 'mini', who: k.name, lvl })
             }
+            // the release pop (#7087): the original hops the kart out of ANY
+            // drift release — the pop is the slingshot feel, the charge only
+            // decides the boost. Pure Z: nothing below reads hopT for motion,
+            // so stateHash and the pinned streams stay byte-identical.
+            if (k.driftT > 0 && k.hopT === 0) {
+                k.hopT = CFG.hopDur
+                g.events.push({ e: 'hop', who: k.name,
+                    lvl: k.driftT >= CFG.mt2 ? 2 : k.driftT >= CFG.mt1 ? 1 : 0 })
+            }
             k.driftT = 0
             k.a += k.steerVis * CFG.steer * grip
         }
@@ -196,6 +211,7 @@ function drive(g, k, inp) {
         }
     }
     if (k.bumpCd > 0) k.bumpCd--
+    if (k.hopT > 0) { k.hopT--; if (k.hopT === 0) g.events.push({ e: 'land', who: k.name }) }
     k.v = Math.max(0, k.v)
     k.x += Math.cos(k.a) * k.v
     k.y += Math.sin(k.a) * k.v
