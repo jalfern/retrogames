@@ -161,6 +161,10 @@ const REACT_TITLES = [
         import: '../src/games/Lemmings/attract.js',
         slot: '<AttractMessage className="text-amber-100/90 mt-2 px-8" messages={MESSAGES} />',
         blinkFrom: `animate-pulse">{PRESS}</p>`,
+        // #6678 lightened the attract veil 55 → 40 so the RETRO scene shows;
+        // pin the pin so the dimming mutant replays against the real veil
+        // instead of a stale bg-black/55 anchor (the #4808 pattern above).
+        dimFrom: 'bg-black/40',
         wrap: `    'TAP A SKILL BUTTON TO PICK IT',\n`,
         leak: `    'ARROWS AIM · SPACE ASSIGNS · 1-6 PICK SKILL',\n`,
     },
