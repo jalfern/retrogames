@@ -139,3 +139,16 @@ plays) so `beecheck` pins them — physics never reads either.
   before the violence could ship (SUNNHY's unflyable calm + the boundary
   trap + the upwind goal chase, all fixed above). `gustGain = 1` is a
   mutation: the audit must notice the violence leaving.
+- ~~The driver could not bank~~ — **CLOSED (#6951, 2026-12-13):** the QA driver
+  steered straight at the goal and had no sprint capability, so a
+  squall over the homing leg made CLOVER unwinnable for it — `banked = 0`
+  on every run. The driver now aims at the AIR velocity the bee needs
+  (`k·error − wind`, the autopilot's own law: `k = 1.5` close, `2.2` far,
+  sprint on `d > 16` and `|dyaw| < 0.6`), real keys only. Same CLOVER seed:
+  `banked = 4` at t≈89s, 23/23. A straight-at-goal player still stalls
+  ~30–46 m out — that is the teaching beat of the entry garden, not a
+  regression. CLOVER's ≈9.6 m/s peak is mechanically fair (wind-aware
+  flight + beecheck prove it); whether a first-time player finds the
+  first garden too punishing is a human-feel call — the per-garden
+  `gustGain` / CLOVER ambient knobs are available and deliberately NOT
+  tuned on this pass.
