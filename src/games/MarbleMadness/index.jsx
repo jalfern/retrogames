@@ -484,27 +484,48 @@ const MarbleMadnessGame = () => {
                 if (z == null || z < 0) continue
                 const bx = isoX(h.c + 0.5, h.r + 0.5), by = isoY(h.c + 0.5, h.r + 0.5, z)
                 contact(bx, by, 4.5, 2)
+                const head = h.low ? '#e84a5a' : '#8a8aa0'
                 if (h.hx != null) {
                     const hx = isoX(h.hx, h.hy), hy = isoY(h.hx, h.hy, z + (h.low ? 1.1 : 1.7))
                     contact(hx, isoY(h.hx, h.hy, z), 5, 2.2)
-                    ctx.strokeStyle = '#b8b8c8'
+                    // the arm is a rod with mass: dark outline pass, metal core,
+                    // lit top edge — a 2px hairline read as a sticker, not a swing
+                    const ax = bx, ay = by - 11, tx = hx, ty = hy - 6
+                    ctx.strokeStyle = 'rgba(12,14,34,0.6)'
+                    ctx.lineWidth = 4
+                    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty); ctx.stroke()
+                    ctx.strokeStyle = '#9a9ab2'
                     ctx.lineWidth = 2
-                    ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(hx, hy - 6); ctx.stroke()
-                    const head = h.low ? '#e84a5a' : '#8a8aa0'
-                    ctx.fillStyle = head
-                    ctx.fillRect(hx - 4, hy - 10, 8, 8)
-                    ctx.fillStyle = shade(head, 1.3)
-                    ctx.fillRect(hx - 4, hy - 10, 8, 2)
-                    ctx.fillStyle = shade(head, 0.55)
-                    ctx.fillRect(hx - 4, hy - 4, 8, 2)
-                    ctx.strokeStyle = 'rgba(12,14,34,0.5)'
+                    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty); ctx.stroke()
+                    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
                     ctx.lineWidth = 1
-                    ctx.strokeRect(hx - 4.5, hy - 10.5, 9, 9)
+                    ctx.beginPath(); ctx.moveTo(ax, ay - 0.5); ctx.lineTo(tx, ty - 0.5); ctx.stroke()
+                    // mallet head in the roster's shaded language: rounded body,
+                    // lit-top/dark-underrim gradient, 1px rim, specular dot
+                    const hw = 5.5
+                    ctx.fillStyle = head
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.fill()
+                    const hg = ctx.createLinearGradient(0, hy - 11.5, 0, hy - 0.5)
+                    hg.addColorStop(0, 'rgba(255,255,255,0.45)')
+                    hg.addColorStop(0.35, 'rgba(255,255,255,0)')
+                    hg.addColorStop(1, 'rgba(0,0,0,0.35)')
+                    ctx.fillStyle = hg
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.fill()
+                    ctx.strokeStyle = 'rgba(12,14,34,0.55)'
+                    ctx.lineWidth = 1
+                    ctx.beginPath(); ctx.roundRect(hx - hw, hy - 11.5, hw * 2, 11, 2.5); ctx.stroke()
+                    ctx.fillStyle = 'rgba(255,255,255,0.8)'
+                    ctx.beginPath(); ctx.arc(hx - 2.2, hy - 9, 1.1, 0, Math.PI * 2); ctx.fill()
                 }
+                // post + pivot hub: the swing's axis reads as a joint, not a post
                 ctx.fillStyle = '#555568'
                 ctx.fillRect(bx - 2, by - 12, 4, 12)
                 ctx.fillStyle = 'rgba(255,255,255,0.22)'
                 ctx.fillRect(bx - 2, by - 12, 1, 12)
+                ctx.fillStyle = '#3a3a4c'
+                ctx.beginPath(); ctx.arc(bx, by - 11, 2.6, 0, Math.PI * 2); ctx.fill()
+                ctx.fillStyle = 'rgba(255,255,255,0.5)'
+                ctx.beginPath(); ctx.arc(bx - 0.8, by - 11.8, 0.9, 0, Math.PI * 2); ctx.fill()
             }
             for (const st of gs.steelies) {
                 const z = gs.heights[Math.floor(st.y)]?.[Math.floor(st.x)]
