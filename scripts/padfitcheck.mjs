@@ -146,9 +146,10 @@ async function sweep(engine, label) {
 // probes the real rendered pad at the two heights the issue names —
 // 734x283 (worst case) and 812x375 — and asserts the honest visuals: the
 // pad is the landscape full pad (not the portrait stack), every leaf sits
-// on the screen, zero page errors, and the leaf span fits the height budget
-// (named tolerance: the face-grid buttons overshoot the layout box by up to
-// ~6px because the kid's transform origin is its own bottom corner).
+// on the screen, zero page errors, and the pad span fits the height budget
+// (chrome excluded — #7019; named tolerance: the face-grid buttons overshoot
+// the layout box by up to ~6px because the kid's transform origin is its own
+// bottom corner).
 const LANDSCAPE_HEIGHTS = [[734, 283], [812, 375]]
 // Ring/origin tolerance on top of the budget. The face-grid buttons' own
 // ring stroke and the kid's transform origin (its bottom corner) push the
@@ -156,6 +157,13 @@ const LANDSCAPE_HEIGHTS = [[734, 283], [812, 375]]
 // in both engines (193.2px against 187.5px at 812x375; 145.8px against 141.5px
 // at 734x283). Tolerance is honest, not a hide: the budget is a heuristic,
 // not a pixel contract.
+//
+// #7019: the span is the PAD's footprint, so chrome is out of it — the
+// type-cycle chip anchors above the bar (and since #7019, docks in the top
+// band on short landscape), and counting it made the span measure "everything
+// from chip to pad bottom" (226.8px at 734x283 on main — already over the
+// budget before #7019 landed). The budget's law is the pad row; chrome has
+// its own arm below (#3960) and stays in the in-viewport check here.
 const VISUAL_TOLERANCE = 8
 
 async function landscapePadFit(engine, label) {
@@ -178,9 +186,10 @@ async function landscapePadFit(engine, label) {
                 .map((el) => ({ id: el.getAttribute('data-vc') + (el.getAttribute('data-key') ? ':' + el.getAttribute('data-key') : ''), r: el.getBoundingClientRect() }))
                 .filter((l) => l.r.width > 0 && l.r.height > 0)
             const bad = leaves.filter(({ r }) => r.left < -0.5 || r.right > vw + 0.5 || r.top < -0.5 || r.bottom > vh + 0.5)
+            const pad = leaves.filter((l) => l.id !== 'typecycle') // #7019: chrome is not pad footprint
             return {
                 full: !!(root && root.dataset.full === '1'), stack: !!(root && root.dataset.portrait === 'stack'),
-                n: leaves.length, bad, span: leaves.length ? Math.max(...leaves.map((l) => l.r.bottom)) - Math.min(...leaves.map((l) => l.r.top)) : 0,
+                n: leaves.length, bad, span: pad.length ? Math.max(...pad.map((l) => l.r.bottom)) - Math.min(...pad.map((l) => l.r.top)) : 0,
                 budget: vh * budget,
             }
         }, { budget: VPAD_FULL_HEIGHT_BUDGET })
