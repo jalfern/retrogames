@@ -356,7 +356,12 @@ export default function MarioKart() {
                     const side = i % 2 ? 1 : -1
                     fx.sparks.push({ x: W / 2 + side * 26, y: PLAY_H - 8,
                         vx: -dir * (0.3 + jit(g.tick + i) * 0.7) + side * 0.7,
-                        vy: 0.5 + jit(g.tick * 1.7 + i) * 1.3, life: 12,
+                        // charged sparks pop UP off the tire instead of
+                        // dropping straight out of the playfield clip — the
+                        // colour ramp is the readability tell, so it has to
+                        // be on screen long enough to read (#7045)
+                        vy: lvl ? -0.4 + jit(g.tick * 1.7 + i) * 0.8 : 0.5 + jit(g.tick * 1.7 + i) * 1.3,
+                        life: lvl ? 16 : 12,
                         c: lvl === 2 ? '#48c8f8' : lvl === 1 ? '#f89020' : null, sz: lvl === 2 ? 3 : 2 })
                 }
                 fx.sparkTotal += n
@@ -379,7 +384,7 @@ export default function MarioKart() {
                 ctx.fillStyle = '#9a8a68'; ctx.fillRect(d.x, d.y, 3, 3)
             }
             for (const s of fx.sparks) {
-                ctx.globalAlpha = Math.max(0, s.life / 12)
+                ctx.globalAlpha = Math.min(1, Math.max(0, s.life / 12))
                 ctx.fillStyle = s.c || (s.life > 7 ? '#fff2a0' : s.life > 3 ? '#f8b020' : '#f85800')
                 ctx.fillRect(s.x, s.y, s.sz || 2, s.sz || 2)
             }
