@@ -150,12 +150,16 @@ const px = await page.evaluate(() => {
 r.check('road pixels painted under the kart (not black)', px.row[0] + px.row[1] + px.row[2] > 90, px.row.join(','))
 r.check('player kart sprite is on screen', px.lit >= 6, `lit ${px.lit}/16`)
 // the gantry's "MARIO CIRCUIT" banner used to run straight across the lap
-// clock on the start line — the clock now sits on a solid bar. Sample the
-// bar's empty corner (the text glyphs themselves are #f8f8f8, like clouds):
-// brightest world colour under the bar reads ≤128, dimmest world without it
-// (gantry red) reads ≥256, so 160 separates the two.
+// clock on the start line — the clock now sits on a solid bar. The bar is
+// fillRect(0, 32, 98, 32) (MarioKart drawHud), so the sample must land
+// INSIDE that rect: #7028 had it at (92, 28), four px above the top edge,
+// reading sky/cloud pixels — the check passed off the bar's absence. (92, 36)
+// is the bar's empty right corner, clear of the LAP/clock glyphs (x ≤ ~56).
+// Brightest world colour under the bar reads ≤128, world without it (gantry
+// red / cloud) reads ≥256, so 160 separates the two — and with the bar
+// removed this point reads bright, i.e. RED.
 const bar = await page.evaluate(() => {
-    const d = document.querySelector('canvas').getContext('2d').getImageData(92, 28, 1, 1).data
+    const d = document.querySelector('canvas').getContext('2d').getImageData(92, 36, 1, 1).data
     return d[0] + d[1] + d[2]
 })
 r.check('lap clock sits on its solid bar (readable over the gantry banner)', bar < 160, `rgb sum ${bar}`)
