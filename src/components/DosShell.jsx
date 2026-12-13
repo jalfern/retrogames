@@ -556,9 +556,16 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // III–V. Its own register: ember, the First-Age-of-Darkness box-art mood —
   // one dark sun over Sosaria — shifted out of the house copper the same way
   // U2 shifted out of it into amethyst. End-to-end via the same triplet.
+  // #7118 — Ultima III had been greeting in the same default copper as IV–V,
+  // and fighting its own card: the night-ridge silhouette below the ink is
+  // midnight blue, so warm copper sat off-key against the landscape it hovered
+  // over. Escape from Mount Pandemonium is the cold-night Ultima — a moonlit
+  // silver-blue register, the box-art mood, in key with the card's own ridges
+  // and clear of U1's ember and U2's amethyst. End-to-end via the same triplet.
   const accent = {
     I: { ink: '#e0764d', hot: '#ffd9c0', glow: '224,118,77', plate: '#ff9d70' },
     II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' },
+    III: { ink: '#9fb8d8', hot: '#e8f1ff', glow: '159,184,216', plate: '#bcd2ea' },
   }[numeral]
     || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
 
