@@ -262,6 +262,16 @@ ok(parseGaps('- No guidance surface — restored in the #1572 feel pass item 2 (
     ok(!gaps.some((g) => /magnet \*\*attracts|dragon \*\*respawns|guidance tab|chew|sparkle|rooms cut/i.test(g)),
         'ADVENTURE: no Restored-subsection bullet counts against the title anymore')
 }
+{
+    // #6989: the phantom that kicked the never-dry stage twice on 2026-12-13
+    // (`KICK TIDAL RUSH 0 weak` at 13:12Z and 14:38Z). The BAY SERIES bullet
+    // is 100% shipped work — every clause struck or `CLOSED by slice/rung N`
+    // — and the hash-demanding decline let it phantom-kick a free lane onto
+    // completed work. The named-unit closure declines it; this pin holds.
+    const gaps = parseGaps(read('src/games/TidalRush/README.md'))
+    ok(gaps.length === 0,
+        '#6989: parseGaps(TidalRush README) === 0 — named-unit closures never phantom-kick the never-dry stage')
+}
 ok(heldDirs(GS, [{ labels: ['building-qa'], title: 'QA — HELD GAME: polish pass',
     body: 'PONG scores 2 but held; Adventure is gap-free — SSX/Emberwood/COMET/Myst gap-free' }]).join() === 'Held',
 '#2571: heldDirs matches TITLES only — a why-weakest body that verbatim-names skipped titles must not phantom-hold them')

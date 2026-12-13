@@ -108,7 +108,19 @@ export function parseGaps(md) {
     // on an otherwise fully-owned shelf — a free lane would file POLISH against
     // completed work. Same class as #961/#3672. The hash stays required: a bare
     // `CLOSED (` names nothing and must not decline.
+    // #6989: a named-unit closure — `CLOSED by slice 2`, `CLOSED by rung 46`
+    // — names the unit that closed it even without a `#hash`. Evidence
+    // (2026-12-13): TIDAL RUSH's BAY SERIES bullet (every clause struck or
+    // `CLOSED by slice/rung N`) phantom-kicked the never-dry stage `0 weak`
+    // twice in one afternoon (#6989 filed 13:12Z; slot a's duplicate #7043
+    // 14:38Z) — a free lane following the kick files POLISH against completed
+    // work, the #3672/#3813 failure mode in its eighth shape. The unit word
+    // stays REQUIRED: `CLOSED by 959` (no unit, no hash — #961's own pin)
+    // still names nothing and must not decline. Whole-bullet like every
+    // other CLOSED-by law here: a bullet carrying a named-unit closure is
+    // shipped history, the prose remains in the README.
     return out.filter((g) => !/CLOSED by #\d+/i.test(g) && !/CLOSED \(#\d+/i.test(g)
+        && !/CLOSED by (slice|rung|step|batch|item|shake|sweep)\b/i.test(g)
         && !/\*\*BLOCKED\*\*/.test(g) && !/\*\*DISCLAIMER\*\*/.test(g)
         && !/Restored (in|by)( the)? #\d+/i.test(g)
         && !/^~~/.test(g.trim()))
