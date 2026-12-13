@@ -46,7 +46,10 @@
 // predates-death guard inverted: an orphan would HOLD while a listener newer
 // than the corpse — possibly #2121's live serve driver — would be killed)
 // and H19 goes red (the CLI's BUSY fixture prints ZOMBIE — the same flip is
-// the ms-vs-s exitSec unit bug seen end to end). Verified by hand.
+// the ms-vs-s exitSec unit bug seen end to end). Verified by hand. For #6192
+// change the dedup read in warden.sh step 4c from `labels=red-main` to
+// `labels=redmain` — I2 goes red (a second red night would file a duplicate
+// issue, and the handoff would never find the first). Verified by hand.
 
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync } from 'node:fs'
@@ -1222,6 +1225,60 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         holder.kill()
         rmSync(cliDir, { recursive: true, force: true })
     }
+}
+
+// I — #6192: red main gets ONE owner (the QA studio lane). The warden files
+// the `RED MAIN: <check>` issue from main-ok's own verdict and hands it off
+// when the studio is down >60 min; every other lane, builders included, keeps
+// building and never re-runs the failing check (#5094: a freeze stops merging,
+// not building). Mutant proof (required one): change the dedup read in
+// warden.sh step 4c from `labels=red-main` to `labels=redmain` — I2 goes red
+// (a second red night would file a duplicate issue, and the handoff would
+// never find the first). Verified by hand.
+{
+    section('I. RED MAIN OWNER (#6192)')
+    const warden = read('warden.sh'), forge = read('forge.sh'), qafa = read('forge-qa.sh')
+    const qaMd = read('FORGE-QA.md'), forgeMd = read('FORGE.md')
+    const agents = readFileSync(join(here, '..', 'AGENTS.md'), 'utf8')
+    // I1 — the warden files from main-ok's verdict, with the owner labels
+    ok(/4c\. RED MAIN OWNER/.test(warden) && /main-ok\.sh/.test(warden)
+        && /labels\[\]=red-main/.test(warden) && /labels\[\]=node:studio/.test(warden)
+        && /title="RED MAIN: /.test(warden),
+        'I1 warden step 4c missing: RED MAIN filed from the main-ok verdict with red-main + node:studio')
+    // I2 — deduped against open red-main issues (the per_page=5 count read is
+    // the dedup witness; the mutant flips it to `labels=redmain` and a second
+    // red night would file a duplicate); only a `MAIN RED:` line files (a
+    // transport failure — "MAIN UNKNOWN" — files nothing: the night is unread)
+    ok(/issues\?state=open&labels=red-main&per_page=5/.test(warden)
+        && /\[\[ "\$MO_LINE" == "MAIN RED:"\* \]\]/.test(warden),
+        'I2 warden files un-deduped or on an unread verdict — one red night must mean ONE issue')
+    // I2b — the step extraction must COLLECT before join: a bare pipeline
+    // feeds jq's join a string ("Cannot iterate over string" — found against
+    // real failed run 49052549847, where the dry run could not: main was green)
+    ok(/steps \/\/ \[\]\) \| map\(select/.test(warden),
+        'I2b warden step extraction lost its array collect — join() would die on the step name')
+    // I3 — handoff: >60 min old, no studio session AND :8000 down, one comment
+    ok(/red-main handoff/.test(warden) && /RED_AGE > 60/.test(warden)
+        && /127\.0\.0\.1:8000/.test(warden) && /QA MASTER on node studio/.test(warden),
+        'I3 warden lost the red-main handoff (>60 min, studio down, once per issue)')
+    // I4 — forge-qa.sh: studio first pick; the stampede text is gone
+    ok(/FIRST pick/.test(qafa) && /a0b/.test(qafa) && !/Fix main first/.test(qafa),
+        'I4 forge-qa.sh WARNING must make red-main the studio FIRST pick and never say "Fix main first"')
+    // I4b — every other node skips and keeps its item (#5094)
+    ok(/do NOT re-run the failing check/.test(qafa) && /#5094/.test(qafa),
+        'I4b forge-qa.sh lost the non-studio skip (no lane re-runs the failing check, #5094)')
+    // I5 — forge.sh: builders keep building; the stampede text is gone
+    ok(!/Fix main first/.test(forge) && /#6192/.test(forge) && /keeps building/.test(forge),
+        'I5 forge.sh builder WARNING must skip red-main diagnosis (#6192) and say keep building')
+    // I6 — FORGE-QA.md pick ladder carries the a0b rung (studio first, handoff exception)
+    ok(/a0b\)/.test(qaMd) && /red-main/.test(qaMd) && /WARDEN: red-main handoff/.test(qaMd),
+        'I6 FORGE-QA.md lost the red-main pick rung (studio first; others skip unless handed off)')
+    // I7 — FORGE.md: the builder playbook says the studio owns it, never "first lane fixes"
+    ok(/ONE owner/.test(forgeMd) && /#6192/.test(forgeMd) && !/first lane to see it fixes/.test(forgeMd),
+        'I7 FORGE.md still tells builders to fix red main themselves')
+    // I8 — AGENTS.md rule 5a: one owner, freeze-stops-merging-not-building
+    ok(/ONE owner/.test(agents) && /#6192/.test(agents) && /#5094/.test(agents) && !/first lane to see it fixes/.test(agents),
+        'I8 AGENTS.md 5a lost the one-owner rule')
 }
 
 console.log(`\x1b[1m\nlanecheck: ${pass} gates, ${fails.length} failures\x1b[0m`)

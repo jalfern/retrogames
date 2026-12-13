@@ -220,10 +220,18 @@ if [[ -n "$TAPPORT" ]]; then
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]}" >> "$LOG"
 
-# #601 red-main freeze: this lane refuses to ship fixes on top of a red trunk.
+# #601 red-main freeze + #6192 one owner: main red means the QA studio lane
+# owns the fix. No lane but the owner re-runs the failing check — a freeze
+# stops merging, not building (#5094). The warden files the `red-main` issue
+# and hands it to the next free QA lane when the studio is down >60 min.
 if [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/main-ok.sh" >/dev/null 2>&1; then
-    echo "$(date): MAIN RED — nightly failed; $NODE QA session starts in fix-main mode" >> "$LOG"
-    PROMPT="$PROMPT WARNING (#601 merge freeze): scripts/main-ok.sh says main is red. Fix main first (read the failing nightly run), do not merge anything until main is green."
+    if [[ "$NODE" == studio ]]; then
+        echo "$(date): MAIN RED — nightly failed; studio session opens as the red-main owner (#6192)" >> "$LOG"
+        PROMPT="$PROMPT WARNING (#601 merge freeze, #6192 one owner): scripts/main-ok.sh says main is red or unreadable. An open \`red-main\` issue is your FIRST pick, ahead of feedback: the QA studio lane owns the diagnosis and the fix (FORGE-QA.md step 2 a0b). Runbook: \`scripts/redmain-verify.sh\` (#6271) + docs/HARNESS.md \"Clearing a red main\". Do not merge anything else until main is green."
+    else
+        echo "$(date): MAIN RED — nightly failed; $NODE keeps its own item (#6192: the studio owns red main)" >> "$LOG"
+        PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. The QA studio lane owns the fix (#6192) — do NOT open the failing nightly run, do NOT re-run the failing check, do not merge anything until main is green. Keep working your own item: a freeze stops merging, not building (#5094). The one exception: a \`WARDEN: red-main handoff\` comment naming your node makes that issue yours (FORGE-QA.md step 2 a0b)."
+    fi
 fi
 
 # launchd KILLS backgrounded children when the job's script exits (macOS

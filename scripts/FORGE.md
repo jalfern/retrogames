@@ -264,13 +264,16 @@ AGENTS.md wins.
 - Never merge a draft PR, or one with a "hold" / "don't merge" comment from
   `jalfern`. Read the PR's comments before `gh pr merge`; a hold is done when
   Jon (or Claude for him) marks the PR ready again.
-- Red main outranks everything (AGENTS.md #5a): the first lane to see it fixes
-  it before any other work. Verify the fix with `scripts/redmain-verify.sh` —
-  it replays only the failed checks through nightly.yml's `only` input
-  (#6271), minutes instead of the 2–3 h whole-night replay. While the freeze
-  is up, the clear-red fix PR merges with `gh pr merge <n> --squash` once
-  `static` is green: forge-merge runs main-ok, and main-ok refuses the very
-  fix it is waiting for. Details in docs/HARNESS.md ("Clearing a red main").
+- Red main has ONE owner (#6192): the QA studio lane. The warden files a
+  `RED MAIN: <check>` issue on the first red nightly; you do NOT take it, do
+  NOT read the failing run, do NOT re-run the failing check — keep building
+  your game (a freeze stops merging, not building, #5094). The owner verifies
+  the fix with `scripts/redmain-verify.sh` — it replays only the failed checks
+  through nightly.yml's `only` input (#6271), minutes instead of the 2–3 h
+  whole-night replay. While the freeze is up, the clear-red fix PR merges with
+  `gh pr merge <n> --squash` once `static` is green: forge-merge runs main-ok,
+  and main-ok refuses the very fix it is waiting for. Details in
+  docs/HARNESS.md ("Clearing a red main").
 - Never `--no-verify`, never force-push main, never stack a PR on an
   unmerged branch (AGENTS.md, "Don't stack").
 - Time-box: 4 hours max, then report (AGENTS.md #6) even mid-game.

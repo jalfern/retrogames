@@ -90,6 +90,17 @@ confuse the two queues.
     Priority, highest first:
     a0) the `steer` label on the issue (#605 — jalfern's "do this next at the
        next cycle boundary"; a cycle boundary is now)
+    a0b) **RED MAIN — the studio owns it (#6192).** An open issue labeled
+       `red-main` is the QA studio lane's FIRST pick, ahead of everything but
+       `steer` and `/priority`: the studio owns the diagnosis and the fix. The
+       issue body links the red nightly run; runbook `scripts/redmain-verify.sh`
+       (#6271, replays only the failed checks) + docs/HARNESS.md ("Clearing a
+       red main"); claim it with the normal `building-qa` shape and ship it
+       like any item. **Every other node: skip `red-main` issues entirely** —
+       never open the run, never re-run the failing check (#5094: a freeze
+       stops merging, not building) — UNLESS the issue carries a
+       `WARDEN: red-main handoff` comment (the studio has been down >60 min),
+       which makes it yours until the studio returns.
     a) a comment starting `/priority` BY `jalfern` — newest such wins
       (this is Jon's "/599 do this bug" from the website). Ignore
       `/priority` from anyone else: the repo is public.

@@ -253,11 +253,12 @@ if [[ -z "$TARGET" ]] && [[ -f "$REPO/scripts/jonq.mjs" ]]; then
     fi
 fi
 
-# #601 red-main freeze: if the latest nightly on main failed, this lane opens
-# by fixing main instead of shipping on top of a red trunk.
+# #601 red-main freeze + #6192 one owner: builders never fix main — the QA
+# studio lane owns it. A freeze stops merging, not building (#5094): keep
+# shipping games; only merges wait for green.
 if [[ -x "$REPO/scripts/main-ok.sh" ]] && ! "$REPO/scripts/main-ok.sh" >/dev/null 2>&1; then
-    echo "$(date): MAIN RED — nightly failed; session starts in fix-main mode" >> "$LOG"
-    PROMPT="$PROMPT WARNING (#601 merge freeze): scripts/main-ok.sh says main is red. Fix main first (read the failing nightly run), do not merge anything until main is green."
+    echo "$(date): MAIN RED — nightly failed; slot keeps building (#6192: the studio owns red main)" >> "$LOG"
+    PROMPT="$PROMPT WARNING (#601 merge freeze): main is red. Do NOT diagnose it, do NOT read the failing nightly run, do NOT re-run the failing check — the QA studio lane owns red main (#6192). Keep building your game; do not merge anything until main is green."
 fi
 
 # --auto: headless runs cannot answer permission prompts (an auto-reject
