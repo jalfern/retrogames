@@ -54,6 +54,10 @@
 //                                                       guard dies → red, #6861 item 9)
 //      node scripts/tidalcheck.mjs --mutate=ghosterase (erase spares the ghost — the dead
 //                                                       run haunts the bay → red, #6861 item 1)
+//      node scripts/tidalcheck.mjs --mutate=hopedge   (held A hops forever — the hop's
+//                                                       edge dies → red, #6969)
+//      node scripts/tidalcheck.mjs --mutate=hopairpay (the hop air pays a spin — the skip
+//                                                       is the send → red, #6969)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -419,6 +423,12 @@ if (MUT) {
         // #6861 item 1 — the ghost outlives the book: erase clears the best
         // and its splits but leaves the dead run's hull replaying forever.
         ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay))', to: 'localStorage.removeItem(ttSplitsKey(bay))', note: 'erase spares the ghost — the dead run haunts the bay (#6861 item 1)' },
+        // #6969 — the hop's edge dies: held A re-hops every cooldown, the
+        // press becomes a lever instead of a verb.
+        hopedge: { from: 'pad.a && !c.aWas && (c.hopCd || 0) <= 0', to: 'pad.a && (c.hopCd || 0) <= 0', note: 'the hop edge dies — held A hops forever (#6969)' },
+        // #6969 — the skip pays: the pay chain stops reading hopAir, so a hop
+        // banks tricks and hang-time like a kicker send.
+        hopairpay: { from: "} else if (!c.hopAir && !c.trickClaimed && spun) {", to: '} else if (!c.trickClaimed && spun) {', note: 'the hop air pays a spin — the skip is the send (#6969)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -437,7 +447,8 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS,
-    V_MAX, V_BOOST, V_THRUST } = await import('../src/games/TidalRush/sim.js')
+    V_MAX, V_BOOST, V_THRUST,
+    HOP_VY, HOP_CD } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -5307,6 +5318,127 @@ console.log('\n24. the hull reflection (rung 9)')
         && jsxGhost.includes("screenRef.current === 'play' && gs.tick >= 1"))
     ok('TT ghost: the hull is a dimmed rig with no flame — presentation, not a racer',
         jsxGhost.includes('ghostSki.flame.visible = false') && jsxGhost.includes('o.material.opacity = 0.35'))
+}
+
+// 30. THE HOP (#6969) — WR64's second water verb. A is dead on flat water
+// before this rung; now one press = one skip, GO-gated, on a cooldown, and
+// the air is a SKIP, not a send: the whole pay chain reads `!c.hopAir`. The
+// hop pins ride the same lockstep as everything else — autoPad never presses
+// A grounded, so the 600+ win pins above prove the streams did not move;
+// these pins prove the new law itself. Pins 1-6 stand the race up by hand
+// (`gs.t = 2` → lightPhase 1, speed 0): the natural kicker launch needs
+// speed > 7.5, so a press at rest can only ever mean the hop — the law is
+// pinned, not the wave luck.
+{
+    const GO = { throttle: 1, brake: 0, steer: 0, a: false }
+    const PRESS = { throttle: 1, brake: 0, steer: 0, a: true }
+    const atGO = (seed) => { const gs = makeGame(seed); gs.t = 2; return gs }
+    const hopsOf = (gs) => gs.events.filter((e) => e.type === 'hop' && e.id === 0).length
+    // 1. the press fires: airborne, exactly HOP_VY (nothing downstream of the
+    //    hop block touches vy in-tick), flagged, event pushed
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        step(gs, PRESS)
+        ok('hop: the press fires — airborne, HOP_VY, flagged, event',
+            c.airborne && c.vy === HOP_VY && c.hopAir === true && hopsOf(gs) === 1)
+    }
+    // 2. edge-triggered: a HELD A is one hop, not a per-tick launch
+    //    (events reset every tick — the count must ride the loop)
+    {
+        const gs = atGO(42)
+        let hops = 0
+        for (let i = 0; i < 120; i++) { step(gs, PRESS); hops += hopsOf(gs) }
+        ok('hop: held A is ONE hop — the edge is consumed', hops === 1)
+    }
+    // 3. release + the HOP_CD breath, then a re-press hops again
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        let hops = 0
+        for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }
+        for (let i = 0; i < 600 && (c.airborne || c.hopCd > 0); i++) { step(gs, GO); hops += hopsOf(gs) }
+        step(gs, PRESS)
+        ok('hop: release + HOP_CD, then re-press hops again', hops + hopsOf(gs) === 2 && c.airborne && c.hopAir)
+    }
+    // 4. the GO gate: no hop before the lights (false-start law untouched)
+    {
+        const gs = makeGame(42)
+        let hops = 0
+        for (let i = 0; i < 60; i++) { step(gs, PRESS); hops += hopsOf(gs) }   // t = 1.0 s — still reds
+        ok('hop: the reds hold — no hop before GO',
+            gs.lightPhase < 1 && hops === 0 && !gs.crafts[0].airborne)
+    }
+    // 5. the cooldown gate: an instant re-press at touchdown is swallowed
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        let hops = 0
+        for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }
+        for (let i = 0; i < 600 && c.airborne; i++) { step(gs, GO); hops += hopsOf(gs) }
+        step(gs, PRESS)
+        hops += hopsOf(gs)
+        ok('hop: the touchdown cooldown swallows the instant re-press',
+            c.hopCd > 0 && hops === 1 && !c.airborne)
+    }
+    // 6. trick-inert air: A held THROUGH the hop banks nothing — no trick, no
+    //    charge, no hang-time, lastLand plain (the skip is not the send).
+    //    Measured on the hop's OWN air only: a natural kicker launch later in
+    //    the run pays its spin like always — that is the send, not the skip.
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        const tricks = new Set(['trick', 'flip', 'barrel', 'handstand', 'airbonus'])
+        let hops = 0, pays = 0, inAir = false, landLand = null
+        for (let i = 0; i < 600; i++) {
+            step(gs, PRESS)
+            const hopNow = gs.events.some((e) => e.type === 'hop' && e.id === 0)
+            if (hopNow) { hops++; inAir = true }
+            else if (inAir) {
+                if (gs.events.some((e) => tricks.has(e.type) && e.id === 0)) pays++
+                if (!c.hopAir) { inAir = false; landLand = c.lastLand }
+            }
+        }
+        ok('hop: A held through the air pays NOTHING — spin banks no trick',
+            hops === 1 && pays === 0 && landLand === 'plain')
+    }
+    // 7. zero rng: two identical hop streams hash identically
+    {
+        const hopRun = () => {
+            const gs = makeGame(99)
+            for (let i = 0; i < 200 && gs.lightPhase < 1; i++) step(gs, GO)
+            for (let i = 0; i < 900; i++) step(gs, i % 60 < 2 ? PRESS : GO)
+            return stateHash(gs)
+        }
+        ok('hop: the hop stream stays deterministic', hopRun() === hopRun())
+    }
+    // 8. the harness invariant: autoPad never presses A on the water — every
+    //    win/lockstep pin above rides streams the hop law cannot touch
+    {
+        let dirty = 0
+        for (const seed of [1, 7, 42, 123]) {
+            const gs = makeGame(seed)
+            for (let i = 0; i < 600; i++) {
+                const p = autoPad(gs)
+                if (p.a && !gs.crafts[0].airborne) dirty++
+                step(gs, p)
+            }
+        }
+        ok('hop: autoPad never presses A grounded — the win pins ride untouched', dirty === 0)
+    }
+    // 9. rivals never hop (CPU discipline: the hop is the player's verb)
+    {
+        let dirty = 0
+        const gs = makeGame(42)
+        for (let i = 0; i < 200 && gs.lightPhase < 1; i++) step(gs, GO)
+        for (let i = 0; i < 600; i++) {
+            step(gs, GO)
+            for (const r of gs.crafts) if (r.id !== 0 && r.hopAir) dirty++
+        }
+        ok('hop: the rivals stay on the water — hop is the player verb only', dirty === 0)
+    }
+    // 10. constants are law: exported, positive, sub-second, water-grade
+    ok('hop: HOP_VY / HOP_CD are exported law', HOP_VY > 0 && HOP_CD > 0 && HOP_CD < 1 && HOP_VY < 4)
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

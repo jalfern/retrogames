@@ -209,6 +209,24 @@ const HAND_PAY = 150          // points per inverted chunk (rung 46: 0.16 s each
 const HAND_CAP = 3            // pays per air — the hold must end sometime
 const AIR_BONUS_RATE = 50     // score per second of hang-time under a landed trick
 const AIR_BONUS_CAP = 100     // a 2 s send gets the whole cap
+// --- #6969 rung 47 — THE HOP: the skip verb answers the dead button ----------
+// Until this rung `pad.a` was read in exactly ONE place — the airborne spin —
+// so on the water the trick button was dead, and in SUNNY the sea owns the air
+// (launch ratio 2.33 storm:sunny): the scoring half of the game read as broken
+// before the first kicker. WR64's second signature verb answers it: A on the
+// water HOPs the ski — a short ballistic skip over the chop, EDGE-TRIGGERED
+// (one hop per press, `aWas`), gated on GO (`lightPhase >= 1`) and `!finished`
+// (step() already feeds NO before GO, so the gate is doubled), on a
+// post-touchdown cooldown. THE SKIP IS NOT THE SEND: hop air pays NOTHING —
+// `c.hopAir` gates the whole pay chain (trick points, the trick sprint charge,
+// the air bonus; `lastLand` reads plain), so the trick economy is byte-
+// identical for real sends and the win pins ride the unchanged stream (autoPad
+// sets `a = c.airborne && ...`, rivalPad keeps `let a = false` grounded — the
+// field never hops). The cost is real: airborne steering authority is 0.35 and
+// the touchdown pays the exit law. Zero rng draws — the lockstep stream never
+// moves, and `a` already rides the six-bit wire (#3244 item 6 law).
+export const HOP_VY = 2.2           // m/s takeoff — apex ~0.25 m, ~0.45 s of air
+export const HOP_CD = 0.55          // s on the water after a touchdown before the next hop
 // --- slice 6 — THE EXIT (#6168 chain): touchdown is no longer a flat whisper --
 // How the hull meets the water decides how much way it keeps — WR64's own canon:
 // land it straight with the gas on and the ski drives out of the splash with
@@ -476,6 +494,12 @@ function makeCraft(id, name, color, startArc, skill) {
         targetIdx: 0,
         finished: false, finishT: 0,
         hits: 0,                      // rival-to-rival bumps (spark, no damage)
+        // #6969 THE HOP: hop-air flag + post-touchdown cooldown + the A edge
+        // memory. hopAir/hopCd are sim law (they gate the pay chain and the
+        // re-hop); aWas is the consumed pad's edge. None are hashed, none ride
+        // the wire; a snapshot made before this rung reads them undefined —
+        // every read carries a `|| 0` / `!` guard (the (c.sink || 0) precedent).
+        hopAir: false, hopCd: 0, aWas: false,
     }
 }
 
@@ -1023,7 +1047,7 @@ function stepCraft(gs, c, pad) {
         if (pad.brake && !up) c.flipAng += FLIP_RATE * DT
         else if (pad.brake && up) {
             c.flipAng -= HAND_RATE * DT
-            if (c.flipAng <= -HAND_VERT) {
+            if (c.flipAng <= -HAND_VERT && !c.hopAir) {
                 c.hsT += DT
                 while (c.hsPaid < HAND_CAP && c.hsT >= (c.hsPaid + 1) * HAND_STEP) {
                     c.hsPaid += 1
@@ -1047,19 +1071,21 @@ function stepCraft(gs, c, pad) {
             const spun = c.spin >= Math.PI * 2 - 0.6
             const rolled = Math.abs(c.rollSpin) >= Math.PI * 2 - 0.8
             const flipped = Math.abs(c.flipAng) >= FLIP_BAND
-            if (!c.trickClaimed && flipped) {
+            // #6969: every pay below rides `!c.hopAir` — a hop is a skip, not a
+            // send, so its air banks no trick, no sprint charge, no hang-time.
+            if (!c.hopAir && !c.trickClaimed && flipped) {
                 // flip: nose over tail and back — harder than the flat 360, worth more
                 c.boost = Math.min(1, c.boost + 0.34)
                 c.score += 300
                 if (c.id === 0) gs.score += 300
                 if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'flip', id: c.id })
-            } else if (!c.trickClaimed && spun) {
+            } else if (!c.hopAir && !c.trickClaimed && spun) {
                 c.trickPts = 1
                 c.boost = Math.min(1, c.boost + 0.30)
                 c.score += 250
                 if (c.id === 0) gs.score += 250
                 if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'trick', id: c.id })
-            } else if (!c.trickClaimed && rolled) {
+            } else if (!c.hopAir && !c.trickClaimed && rolled) {
                 // barrel roll: carved hard off a crest, landed clean
                 c.boost = Math.min(1, c.boost + 0.22)
                 c.score += 200
@@ -1070,7 +1096,7 @@ function stepCraft(gs, c, pad) {
             }
             // the hang-time pays: a landed trick banks its air (rung 3) — an
             // air whose handstand already paid banks its hang-time too (#3276)
-            if ((spun || rolled || flipped || c.trickClaimed) && (c.id === 0 || c.human)) {
+            if (!c.hopAir && (spun || rolled || flipped || c.trickClaimed) && (c.id === 0 || c.human)) {
                 const airR = Math.round(c.airT * 100) / 100 // what the event reports
                 const bonus = Math.min(AIR_BONUS_CAP, Math.round(airR * AIR_BONUS_RATE))
                 if (bonus > 0) {
@@ -1082,13 +1108,17 @@ function stepCraft(gs, c, pad) {
             // #3280: the landing remembers WHICH trick paid — the renderer
             // paints the splash from it (a flip sprays corkscrew, a handstand
             // drives a column); mirror the pay order above exactly.
-            c.lastLand = c.hsPaid > 0 ? 'handstand'
+            c.lastLand = c.hopAir ? 'plain'
+                : c.hsPaid > 0 ? 'handstand'
                 : flipped ? 'flip' : spun ? 'spin' : rolled ? 'barrel' : 'plain'
             c.grab = 'none'
             c.spin = 0
             c.rollSpin = 0
             c.airT = 0
             c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false
+            // #6969: the hop's air is spent — clear the skip flag and start the
+            // re-hop cooldown (HOP_CD, one breath of water before the next).
+            c.hopAir = false; c.hopCd = HOP_CD
             // slice 6 — THE EXIT: the splash pays for the hull's state at
             // touchdown. Gas held and the hull straight drives out with all its
             // way; a brake bail, a hard lean, or a slammed descent hands the
@@ -1103,6 +1133,9 @@ function stepCraft(gs, c, pad) {
     } else {
         c.y = surfY
         c.vy = surfVy
+        // #6969: the hop cooldown burns on the water — 0.55 s of flat hull
+        // before the next hop (set at touchdown, spent here).
+        if (c.hopCd > 0) c.hopCd = Math.max(0, c.hopCd - DT)
         // a fast hull over a falling face leaves the bay behind it.
         // rung 21 (#6168): ONE threshold law for both bays. The storm carried a
         // hair higher (-2.35, inferred provenance — "keeps lines rideable",
@@ -1157,6 +1190,20 @@ function stepCraft(gs, c, pad) {
             // band, and the rising-edge sound (pop >= 0.3) fires only at vy >= 1.68.
             c.pop = Math.max(POP_FLOOR, Math.min(1, Math.max(0, (c.vy - POP_LO) / (POP_HI - POP_LO))))
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'air', id: c.id })
+        } else if (gs.lightPhase >= 1 && !c.finished && pad.a && !c.aWas && (c.hopCd || 0) <= 0) {
+            // #6969: THE HOP — WR64's second water verb. Edge-triggered (one
+            // hop per press: `aWas`), GO-gated (`lightPhase >= 1`), on the
+            // HOP_CD breath. The air is a SKIP, not a send: `hopAir` rides the
+            // whole pay chain at touchdown (no trick, no charge, no hang-time —
+            // they all read `!c.hopAir`). The kicker launch keeps priority: a
+            // fast hull over a falling face sends higher than a hop ever will.
+            c.airborne = true
+            c.airT = 0
+            c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false
+            c.hopAir = true
+            c.vy = HOP_VY
+            c.pop = POP_FLOOR
+            if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'hop', id: c.id })
         }
     }
     // attitude: pitch from the slope along the heading, roll from lean+beam slope
@@ -1240,6 +1287,9 @@ function stepCraft(gs, c, pad) {
             c.heading += Math.sign(d) * Math.min(Math.abs(d), SKIM_RATE * into * DT)
         }
     }
+    // #6969: the pad's A edge is consumed at the end of the tick — every read
+    // above (spin, hop) saw the press; the next tick starts from the release.
+    c.aWas = !!pad.a
 }
 
 // --- slice 5: reading the sea --------------------------------------------------
