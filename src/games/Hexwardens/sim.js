@@ -561,6 +561,7 @@ const GRUDGE_W = 10              // grudge weight of the FIRST remembered death 
 const GRUDGE_STEP = 4            // extra weight per further remembered death, up to the cap (rung 8)
 const GRUDGE_CAP = 3             // stack ceiling: max 10+4·2 = +18 — under bodyguard 20 / general 25 / kill 80
 export const GRUDGE_FADE = 6     // turns until the memory fully cools; a re-stamp re-ignites it (rung 8 — exported for the ledger's fade readout, rung 15)
+export const GRUDGE_RHYTHM = 2   // rung 20 — extra turns of memory per remembered death past the first, up to the cap: the window is the stamp's own clock (exported for the pins)
 export const LAST_STAND_N = 1    // rung 16 — a side at or below this many living units, with a living enemy, is CORNERED: its grief does not cool (exported for the pins)
 export const BLEED_N = 2         // rung 17 — a side whose fallen outnumber the enemy's fallen by this margin or more, with a living unit and a living enemy, is BLEEDING: its grief does not cool (exported for the pins)
 export const TOLL_N = 4          // rung 18 — total living units on the field at or below this ("the field is nearly spent"): an OPEN side's fade window compresses (exported for the pins)
@@ -666,9 +667,14 @@ function markBlood(gs, dead, c, r) {
 // Rung 8: the memory DEEPENS and COOLS. The stamp is {n, t} — n remembered
 // deaths, t the turn of the LAST one. The weight stacks with the deaths
 // (GRUDGE_W + GRUDGE_STEP per death past the first, capped at GRUDGE_CAP so
-// it never reaches a duty term) and fades linearly over GRUDGE_FADE turns
+// it never reaches a duty term) and fades linearly over the stamp's window
 // since the last stamp: grief cools in about one battle's time, and a
 // killer who keeps killing stays hot (every stamp refreshes t).
+//
+// Rung 20 (#7076): the cooldown is the stamp's OWN clock — the window scales
+// with the remembered deaths (grudgeWindow), so a killer that has cost the
+// side more kin is remembered longer and the deep grudge and the forgotten
+// one no longer cool at the same rate. The weight law is untouched.
 //
 // Rung 9: the memory gets TEETH — grudgeHunt turns a live grudge into a
 // move target (the killer's trail) when nothing is in view, ahead of generic
@@ -777,10 +783,11 @@ export function tolls(gs) {
 // TOLL_FADE (= 2): grief that can no longer be served by the blade is
 // released, not held. The floor skips the fade entirely — lastStand returns
 // the full stack before any window is read — so the toll never touches a
-// burning side; it yields the fade and never adds. The window's ONE reader:
-// grudgeWeight, grudgeGhost and the ledger's HOT countdown all ask this, so
-// no read site lies about the window. Pure, no rng — exported:
-// hexwardenscheck pins it directly.
+// burning side; it yields the fade and never adds. The BASE window reader:
+// rung 20's grudgeWindow extends it per stamp, and every read site
+// (grudgeWeight, grudgeGhost, the ledger's HOT countdown) asks the per-stamp
+// reader, so no read site lies about the window.
+// Pure, no rng — exported: hexwardenscheck pins it directly.
 export function grudgeFade(gs, side) {
     if (lastStand(gs, side)) return GRUDGE_FADE   // the floor never reads a compressed window
     let living = 0
@@ -788,39 +795,63 @@ export function grudgeFade(gs, side) {
     return living <= TOLL_N ? TOLL_FADE : GRUDGE_FADE
 }
 
+// THE RHYTHM (rung 20, #7076): the window is the stamp's OWN clock. Rung 8
+// left the gap honest — "the fade is one linear window for every grudge — a
+// beloved enemy's killer and a forgotten one cool at the same rate; there is
+// no per-killer rhythm" — and rung 18 confirmed the beloved texture still
+// unbuilt. A killer that has cost the side more kin is remembered longer: on
+// an OPEN field the window is GRUDGE_FADE + GRUDGE_RHYTHM·(min(n, GRUDGE_CAP)
+// − 1) — {6, 8, 10} for depths 1/2/3+, the cap holding the ceiling where the
+// weight cap holds the stack. The floor still never cools (its weight floors
+// before any window is read; the window here mirrors grudgeFade's floor
+// branch so the ledger's countdown stays honest), and the toll still
+// compresses uniformly: grief that can no longer be served by the blade is
+// released at any depth — the rhythm shapes the open field only. Pure, no
+// rng — exported: hexwardenscheck pins it directly.
+export function grudgeWindow(gs, side, uid) {
+    const e = gs.grudge[side].get(uid)
+    if (!e) return GRUDGE_FADE
+    if (lastStand(gs, side)) return GRUDGE_FADE
+    if (tolls(gs)) return TOLL_FADE
+    return GRUDGE_FADE + GRUDGE_RHYTHM * (Math.min(e.n, GRUDGE_CAP) - 1)
+}
+
 // The grudge's current score weight for `side` striking `uid`: rung 7's flat
 // GRUDGE_W for one remembered death, stacked by GRUDGE_STEP per further
-// death up to GRUDGE_CAP, faded linearly to zero over the side's window
-// (grudgeFade) since the last stamp (age 0 → full, age ≥ window → nothing).
+// death up to GRUDGE_CAP, faded linearly to zero over the stamp's OWN window
+// (grudgeWindow — rung 20's per-killer rhythm) since the last stamp
+// (age 0 → full, age ≥ window → nothing).
 // Rung 16: while `side` is on the floor (lastStand) the fade yields — the
 // weight floors at the full stack at any age. Rung 18: the open side's
-// window is the toll's when the field is nearly spent. Pure, no rng —
-// exported: hexwardenscheck pins it directly.
+// window is the toll's when the field is nearly spent — and the toll
+// compresses at any depth, the rhythm shapes the open field only.
+// Pure, no rng — exported: hexwardenscheck pins it directly.
 export function grudgeWeight(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return 0
     const w = GRUDGE_W + GRUDGE_STEP * (Math.min(e.n, GRUDGE_CAP) - 1)
     if (lastStand(gs, side)) return w   // rung 16: the cornered side's grief does not cool
-    const fade = grudgeFade(gs, side)   // rung 18: the window fits the world that is left
+    const fade = grudgeWindow(gs, side, uid)   // rung 20: the stamp's own clock (toll/floor yield inside)
     const age = Math.max(0, gs.turn - e.t)
     if (age >= fade) return 0
     return w * (1 - age / fade)
 }
 
-// Where side's watchers last saw unit `uid` (#6504 item 1) — the memory ghost
+// side's watchers last saw unit `uid` (#6504 item 1) — the memory ghost
 // the board paints: fresher memory, stronger ghost. Null once the grudge has
-// cooled (age ≥ the side's window — the same clock that fades the hunt
+// cooled (age ≥ the stamp's window — the same clock that fades the hunt
 // weight), with no stamp, or with no trail to place. Rung 16: the cornered
 // side's ghost never cools out — the same floor as the hunt weight, fresh
-// held at 1. Rung 18: the window is `grudgeFade`, so an open side under the
-// toll paints a ghost that releases in two turns. Presentation data only;
-// never read by any law path. Pure, no rng — exported: hexwardenscheck
-// pins it directly.
+// held at 1. Rung 20: the window is the stamp's own `grudgeWindow`, so an
+// open side under the toll paints a ghost that releases in two turns and a
+// deep grudge holds its ghost where a shallow one has let go. Presentation
+// data only; never read by any law path. Pure, no rng — exported:
+// hexwardenscheck pins it directly.
 export function grudgeGhost(gs, side, uid) {
     const e = gs.grudge[side].get(uid)
     if (!e) return null
     const floor = lastStand(gs, side)
-    const fade = grudgeFade(gs, side)   // rung 18: the ghost cools on the same window
+    const fade = grudgeWindow(gs, side, uid)   // rung 20: the ghost cools on the stamp's own window
     const age = gs.turn - e.t
     if (!floor && (age < 0 || age >= fade)) return null
     const seen = gs.lastSeen[side][uid]
@@ -902,6 +933,7 @@ export function ledgerRows(gs, side) {
             n: e.n, t: e.t,
             age: Math.max(0, gs.turn - e.t),
             w,
+            window: grudgeWindow(gs, side, uid),   // rung 20: the row's own clock — the HOT countdown never lies
             trail: trail ? { c: trail.c, r: trail.r, age: Math.max(0, gs.turn - trail.turn) } : null,
         })
     }
