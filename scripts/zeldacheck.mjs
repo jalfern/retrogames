@@ -206,5 +206,65 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     }
 }
 
+// ---- 9. the failed trade is heard + no silent-event accidents (#6981) -------
+{
+    // (a) the sim fires buyfail on an unaffordable buy — the trade contract:
+    //     no rupees leave the pack, no bombs change hands, the shop stays shut.
+    const poor = makeGame()
+    poor.rupees = poor.price - 1
+    poor.talk = { ...INTERIORS.SHOP.talk, i: 0 }
+    let evs = []
+    for (let i = 0; i < INTERIORS.SHOP.talk.lines.length; i++) {
+        evs = evs.concat(step(poor, { a: true }), step(poor, { a: false }))
+    }
+    ok(evs.some((e) => e.e === 'buyfail'), 'an unaffordable buy fires buyfail (the sim says no)')
+    ok(poor.rupees === poor.price - 1 && !poor.flags.bought && !poor.talk, 'the failed trade costs nothing and books nothing')
+
+    // (b) control: the same presses with the rupees in hand are the chime
+    const rich = makeGame()
+    rich.rupees = rich.price
+    const bombsBefore = rich.bombs
+    rich.talk = { ...INTERIORS.SHOP.talk, i: 0 }
+    let evs2 = []
+    for (let i = 0; i < INTERIORS.SHOP.talk.lines.length; i++) {
+        evs2 = evs2.concat(step(rich, { a: true }), step(rich, { a: false }))
+    }
+    ok(evs2.some((e) => e.e === 'buy') && rich.flags.bought && rich.rupees === 0 && rich.bombs === bombsBefore + 4,
+        'the affordable control: chime, rupees spent, bombs handed over')
+
+    // (c) the renderer consumes buyfail — the issue's pin ("assert the renderer
+    //     consumes it"). This check runs headless, so consumption is proven the
+    //     way the footer pin proves the registry entry: from the source.
+    const idxSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'index.jsx'), 'utf8')
+    const sfxBlock = idxSrc.slice(idxSrc.indexOf('const sfx = (evs)'), idxSrc.indexOf('const frame ='))
+    ok(sfxBlock.includes("ev.e === 'buyfail'"), 'the renderer has a buyfail branch in sfx() (the void is gone)')
+
+    // (d) the audit made permanent: EVERY event the sim can emit is either
+    //     wired in sfx() or on the explicit silent list below. A new sim event
+    //     with no branch and no decision turns this pin red — the accident
+    //     that filed #6981 can never reopen by itself.
+    const simSrc = readFileSync(join(HERE, '..', 'src', 'games', 'Zelda', 'sim.js'), 'utf8')
+    const emitted = new Set()
+    for (const m of simSrc.matchAll(/\be:\s*'(\w+)'/g)) emitted.add(m[1])
+    // ternary event names — only where the `?` sits inside the `e:` value
+    // (sim.js:139 `e: kind === 'cave' ? 'caveOut' : 'wipe'`). A `?` anywhere
+    // else on a push line (e.g. `s.slack ? 4 : 5` before `e: 'give'`) is not
+    // an event name and must not be scraped — that false positive filed itself
+    // as a phantom 'bombs' event during the #6981 audit.
+    for (const m of simSrc.matchAll(/\be:\s*[^?]*\?\s*'(\w+)'\s*:\s*'(\w+)'/g)) { emitted.add(m[1]); emitted.add(m[2]) }
+    const handled = new Set()
+    for (const m of sfxBlock.matchAll(/ev\.e === '(\w+)'/g)) handled.add(m[1])
+    // decisions, not accidents: intentionally silent, each with its reason
+    const SILENT = {
+        discover: 'the wipe/caveOut transition sound IS the announcement; the original has no per-screen fanfare',
+        enter: 'same screen as the transition — a second sound would double it',
+        bossroom: 'wipe announces the room and the boss volley is now audible; a room tone is a third signal',
+    }
+    const unaccounted = [...emitted].filter((e) => !handled.has(e) && !(e in SILENT))
+    const stale = Object.keys(SILENT).filter((e) => !emitted.has(e))
+    ok(unaccounted.length === 0 && stale.length === 0,
+        `all ${emitted.size} sim events are a decision: ${handled.size} wired, ${Object.keys(SILENT).length} silent by reason${unaccounted.length ? ` — UNACCOUNTED: ${unaccounted.join(', ')}` : ''}${stale.length ? ` — stale silent entries: ${stale.join(', ')}` : ''}`)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
