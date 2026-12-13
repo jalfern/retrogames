@@ -596,6 +596,10 @@ one pure law and two presentation mirrors shipped. Items 1/3/4 of #6945 stay ope
   `bearing`, `rel` — the nose-relative degrees the HUD wears); DebugKit gains a
   `salv <kind> <dist>m` line.
 
+**QA (#6957):** the item-5 check — a *near* target marked by its ring/crown never shows the
+chevron — is verified, not changed: the §19 law is pinned (chevron off-frame only) and rings and
+crowns mark an on-frame target by design. The §19 mirrors remain the law source.
+
 **Honest gaps (item 2):** the chevron is a rim arrow, not a path — it says "that way",
 not "go there"; terrain-free ocean means a straight line is the path, but a rig's legs
 still ask for the manual clearance the jacket law teaches. The HUD line names ONE target
@@ -655,12 +659,55 @@ The fix is renderer law; the sim is untouched (the pending bolt stays hashed sta
 - **Survival beats wayfinding.** While a bolt is pending the wayfinding chevron yields the
   rim (`!gs.strike` gate): the frame carries one tell at a time, and it is the one that can
   kill you.
+- **The ring brightens when it bites (#6957 urgent boost).** In the warn branch, an
+  `urgent` flag — the same condition the autopilot's climb mirrors
+  (`dShip < DODGE_R && clear < STRIKE_ALT + 2`, inside the dodge arc and under the arc) —
+  boosts the ring and beam opacity and speeds the pulse, so the ring reads through the
+  hull band at minimum. No geometry, no sim state changes.
 
-DEV hooks: `strike(dist, bearingDeg)` arms a bolt at the sim's own forward law
-(`(sin h, cos h)`) and parks the cadence (`nextStrike = 99`); `strikeTell()` reads the live
-state back — pending/fuse, `ringDepthTest`, `ringOrder`, chevron display, fuse text and the
+DEV hooks: `strike(dist, bearingDeg, clear?)` arms a bolt at the sim's own forward law
+(`(sin h, cos h)`), park the cadence (`nextStrike = 99`) and, when `clear` is given
+(default 25 m), park the ship inside the surge band at `clear` metres so the ring
+legibility is photographable from the check; `strikeTell()` reads the live state back —
+pending/fuse, `ringDepthTest`, `ringOrder`, chevron display, fuse text and the
 wayfinding chevron's yield. DebugKit's `STRIKE AHEAD` fires the former.
 
 `skyhookcheck` §21 pins the ring's depth law, the wayfinding yield, the fuse text and the
 hook's honest arming with source mirrors (index.jsx needs JSX, plain Node cannot import it);
 `--mutate=striketell` puts the depth test back and must go red.
+
+## The side-corner vantage (QA, #6957 item 1)
+
+The vantage pull (+20 m back / +20 m up from #6948) still rides on the ship's axis — the
+camera→ring line ran straight through the ~47 m airship envelope, so the ring sat in the
+lower-middle hull band when the ship was almost level with the target. The projection now
+also steps the camera sideways a `vb * 27` m along the perpendicular (`rx = -cos(heading),
+rz = sin(heading)`) — the corner, so the look down on the ring never passes through the
+hull while both the nose and the ring stay in frame. This is a renderer-only offset beside
+the pure §20 ease: the sim, the hash and the §20 mirrors are untouched.
+
+## The survey payout, the live score, and the rim chevron (QA polish, #6957 items 4/4b/8)
+
+Three presentation fixes from the #6945/#6957 wayfinding notes. None touch the sim, the
+hash, or the §19/§20 mirrors:
+
+- **The survey payout callout actually says it (item 4).** `say(...)` gained a `replace`
+  parameter — the ping preempts the queued intro lines (`SURVEYED  +<pay>`, the
+  area-scaled amount, 2.0 s) instead of sitting behind them ~3–6 s. A payout is never worth
+  hiding behind a welcome.
+- **The live `SCORE` line (item 4b).** The right instrument column reads `SCORE` above `ALT`,
+  a DOM ref fed from `g.score`. No re-render; no sim change.
+- **The rim chevron stays readable at 390 px (item 8).** The chevron grew to 26 px with a
+  stronger text shadow and a dark pill background under narrowUI — readable at the left rim
+  on a phone with narrowUI 0.26.
+
+**Deferred (#6957 judgment calls, unchanged):** a single named target (the law names the
+nearest one — two opposite-bearings surveyed wrecks still leave the player to bank for the
+far one; the survey rings still mark both), and attract-vs-arrow — the attract autopilot
+keeps its own covered-wreck preference (slice 12), so the arrow never moves the sim by
+design. Both are noted, not changed.
+
+**Honest gaps:** the urgent boost matches the autopilot climb condition, not a
+player-settable threshold; the callout replacement drops the intro queue when it fires (a
+rare double-ping window, by design — the payout is worth more than a welcome line).
+
