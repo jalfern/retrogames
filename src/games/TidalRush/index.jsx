@@ -33,6 +33,9 @@ const MESSAGES = [
     'HIT A CREST · HOLD SPIN · BANK THE TRICK',
     'FULL-LOCK STEER OFF A CREST = BARREL ROLL',
     'BRAKE IN AIR = BACK FLIP · BRAKE + GAS = HANDSTAND',
+    // #6969: the hop is the verb players never found — A on the water, one
+    // press, one skip. It leads the trick lines: discoverability is the rung.
+    'TAP A ON THE WATER = HOP · SKIP THE TROUGH',
     'STORM BAY: THE SWELL RE-ROLLS EVERY LAP',
     'A SQUALL CARRIES THE NEW SEA ACROSS THE BAY',
     // QA #6907 (item 2): the contact law rides the attract cycle as a short
@@ -688,6 +691,10 @@ const TidalRushGame = () => {
             // strength — a kiss barely whispers, a slam lands heavy.
             pop: (s) => { audioController.playNoise(0.05, 0.025 + 0.05 * s); audioController.playSweep(680, 1450, 0.09, 'triangle', 0.025 + 0.04 * s) },
             absorb: (s) => { audioController.playSweep(118, 44, 0.22, 'sine', 0.07 + 0.08 * s); audioController.playNoise(0.12, 0.035 + 0.05 * s) },
+            // #6969: the hop has its own voice — smaller and drier than a
+            // launch pop: a quick spring blip under a thin spray. The skip
+            // sounds like effort, not a send (the send keeps sfx.pop).
+            hop: () => { audioController.playSweep(420, 900, 0.09, 'sine', 0.05); audioController.playNoise(0.05, 0.045) },
             // #6301 item 2: the sea's grade gets a voice. CLIMB is a low strain
             // groan as the hull grinds up a face; RIDE is an airy rising whoosh
             // as it drops down one — WR64 sells crests and troughs with audio.
@@ -813,6 +820,9 @@ const TidalRushGame = () => {
                     if (hud.pop && e.on) { hud.pop.textContent = 'IN THE SQUALL — HOLD YOUR LINE'; hud.pop.style.opacity = 1 }
                 }
                 if (e.type === 'splashes') sfx.splash()
+                // #6969: the hop speaks for itself — no HUD pop, no points; a
+                // verb, not a score. The splash of the landing rides lastLand.
+                if (e.type === 'hop') sfx.hop()
                 if (e.type === 'bump') {
                     (e.capped ? sfx.bumpCapped() : sfx.bump())
                     // QA #6907 (item 2): the economy READS on the HUD too — the
