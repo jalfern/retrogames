@@ -123,6 +123,42 @@ function chassis() {
         g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.05)'
         g.fillRect(Math.random() * W, Math.random() * H, 1, 1)
     }
+    // #6843 ART pass — the outer band stayed a flat fill after #5084 gave the
+    // bomb body its brushed steel (ART.md rule 3: texture, not flat fills).
+    // Hardware is fixed-coordinate (no RNG), so replay pixels stay stable:
+    // conduit runs with clamp brackets down both side bands, panel seam grooves
+    // above and below the body, and a stencilled data plate bottom centre.
+    for (const tx of [28, 64, W - 36, W - 72]) {
+        g.fillStyle = C.edge; g.fillRect(tx - 1, 92, 10, 216)
+        g.fillStyle = '#20241a'; g.fillRect(tx, 92, 8, 216)
+        g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(tx + 1, 92, 2, 216)
+        g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(tx + 6, 92, 2, 216)
+    }
+    for (const tx of [28, 64, W - 36, W - 72]) {
+        for (const ty of [120, 200, 280]) {
+            g.fillStyle = C.steelLo; g.fillRect(tx - 3, ty - 4, 14, 9)
+            g.fillStyle = C.steelHi; g.fillRect(tx - 3, ty - 4, 14, 2)
+            g.fillStyle = C.edge; g.fillRect(tx - 3, ty + 3, 14, 2)
+            g.fillStyle = '#181b12'
+            g.beginPath(); g.arc(tx + 0.5, ty - 0.5, 1.5, 0, 7); g.fill()
+            g.beginPath(); g.arc(tx + 7.5, ty - 0.5, 1.5, 0, 7); g.fill()
+        }
+    }
+    for (const gy of [70, 326]) {
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(6, gy, W - 12, 2)
+        g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(6, gy + 2, W - 12, 1)
+    }
+    // data plate, bottom centre between the score readout and the P2 tag
+    g.fillStyle = C.steelLo; g.fillRect(284, 334, 72, 14)
+    g.fillStyle = C.steelHi; g.fillRect(284, 334, 72, 1)
+    g.fillStyle = C.edge; g.fillRect(284, 347, 72, 1)
+    g.fillStyle = '#181b12'
+    g.beginPath(); g.arc(288, 341, 1.5, 0, 7); g.fill()
+    g.beginPath(); g.arc(352, 341, 1.5, 0, 7); g.fill()
+    g.font = '7px "Press Start 2P", monospace'
+    g.fillStyle = C.label; g.textAlign = 'center'
+    g.fillText('LOT 7-B', 320, 344)
+    g.textAlign = 'left'
     // rivets
     for (const [rx, ry] of [[16, 16], [W - 16, 16], [16, H - 16], [W - 16, H - 16], [W / 2 - 4, 12], [W / 2 + 4, 12]]) {
         g.fillStyle = '#181b12'; g.beginPath(); g.arc(rx, ry, 4, 0, 7); g.fill()
