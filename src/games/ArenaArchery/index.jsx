@@ -250,26 +250,64 @@ const ArenaArcheryGame = () => {
             bgx.fillStyle = grd
             bgx.fillRect(0, 0, PXW, PXH)
 
-            // faint stars — one dark pixel each, the same sky in every vault
-            for (let i = 0; i < 26; i++) {
+            // #6812 art pass — the sky reads as a PLACE, not an empty void:
+            // ~110 stars across the upper sky, tiered by brightness (faint 1 px
+            // dust, a mid tier, and a handful of bright 2 px stars), so the
+            // mid-field has a textured ceiling instead of a flat fill. All
+            // hashed — never wall-clock, never random.
+            for (let i = 0; i < 110; i++) {
                 const sx = hash2(i, 11) * PXW
-                const sy = hash2(i, 23) * PXH * 0.45
-                const a = 0.22 + hash2(i, 37) * 0.5
-                bgx.fillStyle = 'rgba(226, 232, 248, ' + a.toFixed(2) + ')'
-                bgx.fillRect(sx | 0, sy | 0, 1, 1)
+                const sy = hash2(i, 23) * PXH * 0.72
+                const r = hash2(i, 37)
+                if (r < 0.72) {
+                    // faint 1 px star
+                    const a = 0.16 + r * 0.42
+                    bgx.fillStyle = 'rgba(226, 232, 248, ' + a.toFixed(2) + ')'
+                    bgx.fillRect(sx | 0, sy | 0, 1, 1)
+                } else if (r < 0.92) {
+                    // mid 1 px star, brighter
+                    const a = 0.40 + (r - 0.72) * 1.6
+                    bgx.fillStyle = 'rgba(226, 232, 248, ' + a.toFixed(2) + ')'
+                    bgx.fillRect(sx | 0, sy | 0, 1, 1)
+                } else {
+                    // bright 2 px star with a soft cross-shine
+                    const a = 0.72 + (r - 0.92) * 2.2
+                    bgx.fillStyle = 'rgba(226, 232, 248, ' + a.toFixed(2) + ')'
+                    bgx.fillRect(sx | 0, sy | 0, 2, 2)
+                    bgx.fillStyle = 'rgba(226, 232, 248, ' + (a * 0.35).toFixed(3) + ')'
+                    bgx.fillRect((sx | 0) - 1, (sy | 0) + 1, 1, 1)
+                    bgx.fillRect((sx | 0) + 2, (sy | 0) + 1, 1, 1)
+                    bgx.fillRect((sx | 0) + 1, (sy | 0) - 1, 1, 1)
+                    bgx.fillRect((sx | 0) + 1, (sy | 0) + 2, 1, 1)
+                }
             }
+            // one soft diagonal haze band — the sky carries a wash, not a ramp
+            const wash = bgx.createLinearGradient(0, 0, PXW, PXH)
+            wash.addColorStop(0, 'rgba(120, 140, 200, 0)')
+            wash.addColorStop(0.55, 'rgba(120, 140, 200, 0.05)')
+            wash.addColorStop(1, 'rgba(120, 140, 200, 0)')
+            bgx.fillStyle = wash
+            bgx.fillRect(0, 0, PXW, PXH)
 
-            // moon, upper right: soft halo + crescent cut out of the disc
+            // moon, upper right: soft halo + crescent cut out of the disc.
+            // Bigger and warmer than before — the old 7 px disc read as a
+            // dark eclipse (the cut was the sky's own colour). Now the dark
+            // side is a warm-shadow navy so the lit sliver reads as moonlight.
             const mx = PXW * 0.8, my = PXH * 0.2
-            const halo = bgx.createRadialGradient(mx, my, 2, mx, my, 26)
-            halo.addColorStop(0, 'rgba(255, 236, 200, 0.45)')
+            const halo = bgx.createRadialGradient(mx, my, 2, mx, my, 34)
+            halo.addColorStop(0, 'rgba(255, 236, 200, 0.55)')
             halo.addColorStop(1, 'rgba(255, 236, 200, 0)')
             bgx.fillStyle = halo
-            bgx.fillRect(mx - 26, my - 26, 52, 52)
+            bgx.fillRect(mx - 34, my - 34, 68, 68)
             bgx.fillStyle = '#f5e7c8'
-            bgx.beginPath(); bgx.arc(mx, my, 7, 0, Math.PI * 2); bgx.fill()
-            bgx.fillStyle = '#111731'
-            bgx.beginPath(); bgx.arc(mx + 3.4, my - 2, 6.2, 0, Math.PI * 2); bgx.fill()
+            bgx.beginPath(); bgx.arc(mx, my, 9, 0, Math.PI * 2); bgx.fill()
+            bgx.fillStyle = '#161c33'
+            bgx.beginPath(); bgx.arc(mx + 4.6, my - 2.6, 8.1, 0, Math.PI * 2); bgx.fill()
+            // one crater dot on the lit sliver so the disc has a body
+            bgx.fillStyle = 'rgba(168, 148, 108, 0.55)'
+            bgx.fillRect((mx - 3) | 0, (my + 2) | 0, 2, 2)
+            bgx.fillStyle = 'rgba(168, 148, 108, 0.35)'
+            bgx.fillRect((mx - 5) | 0, (my - 1) | 0, 1, 1)
 
             // #6177 art pass — the horizon was a murk: one ridge at
             // rgba(24,28,50) against a #251e3a sky read as nothing, so the
@@ -288,6 +326,14 @@ const ArenaArcheryGame = () => {
                 bgx.fillStyle = '#454f78'
                 for (let tx = cx; tx < cx + tw; tx += 6) bgx.fillRect(tx, horizon - th - 1, 3, 1)
                 for (let tx = cx + 2; tx < cx + tw - 4; tx += 6) bgx.fillRect(tx, horizon - th - 3, 3, 3)
+                // #6812 art pass — a warm dot inside the FAR ridge towers:
+                // the far layer reads as a lit skyline, not flat silhouettes.
+                if (hash2(ti, 41) > 0.45) {
+                    bgx.fillStyle = 'rgba(255, 190, 110, 0.5)'
+                    bgx.fillRect(cx + 2 + ((hash2(ti, 43) * (tw - 4)) | 0),
+                        horizon - th + 2 + ((hash2(ti, 47) * (th - 4)) | 0), 1, 2)
+                    bgx.fillStyle = '#2b3152'
+                }
                 bgx.fillStyle = '#2b3152'
                 cx += tw + 8 + hash2(ti, 13) * 16
                 ti++
@@ -319,9 +365,13 @@ const ArenaArcheryGame = () => {
                 bgx.fillStyle = mg
                 bgx.fillRect(0, y0, PXW, y1 - y0)
             }
-            mist(PXH * 0.40, PXH * 0.56, '96, 116, 168', 0.07)
-            mist(PXH * 0.58, PXH * 0.74, '120, 104, 158', 0.09)
-            mist(PXH * 0.72, PXH * 0.88, '168, 120, 120', 0.08)
+            // #6812 art pass — the three bands rose ~50% on alpha and gained
+            // air: they were grid lines at 0.07-0.09 alpha that read as nothing.
+            // A faint fourth band softens the ledge shadows below.
+            mist(PXH * 0.34, PXH * 0.52, '96, 116, 168', 0.11)
+            mist(PXH * 0.50, PXH * 0.68, '120, 104, 158', 0.12)
+            mist(PXH * 0.64, PXH * 0.82, '168, 120, 120', 0.10)
+            mist(PXH * 0.76, PXH * 0.92, '150, 110, 120', 0.06)
 
             // #4362 stone that reads at a glance: runs of solid cells merge
             // into one masonry mass — bevels and shadows are painted ONLY at
