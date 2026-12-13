@@ -135,7 +135,7 @@ main() {
     # ---- 1b. KEY-SYNC LIB (#1614) ---------------------------------------
     # Materialise the scanner from origin/main (the sleepwatch pattern): the
     # warden judges key-death with the merged code, not the lagging working
-    # tree. Used by kick_slot's stalled guard below.
+    # tree. Used by kick_lane's stalled guard below.
     KEYSYNC="$LOG_DIR/keysync.mjs"
     git -C "$REPO" show origin/main:scripts/lib/keysync.mjs > "$KEYSYNC" 2>/dev/null \
         || cp "$REPO/scripts/lib/keysync.mjs" "$KEYSYNC" 2>/dev/null || true
@@ -202,6 +202,48 @@ main() {
         fi
     }
 
+    # ---- 1f. BUILDER LANE TABLE (#5094 step 2) -----------------------------
+    # Slots are lanes with capabilities, not four hand-written blocks: ONE
+    # table (scripts/lib/lanes.mjs, BUILDER_LANES) feeds the pulse, the idle
+    # detection, the unified kick path and `forge status`. Materialised from
+    # origin/main (sleepwatch law) — the warden judges with merged code. The
+    # output is eval-ready (quoted literals + ints only, the bin guarantees);
+    # FAIL-OPEN to the pre-step-2 literals when the lib is missing — those are
+    # pinned equal to the table by lanecheck, so a broken lib can never idle
+    # the factory or misname a slot.
+    mkdir -p "$LOG_DIR/lib"
+    git -C "$REPO" show origin/main:scripts/lanes.mjs > "$LOG_DIR/lanes-bin.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lanes.mjs" "$LOG_DIR/lanes-bin.mjs" 2>/dev/null || true
+    git -C "$REPO" show origin/main:scripts/lib/lanes.mjs > "$LOG_DIR/lib/lanes.mjs" 2>/dev/null \
+        || cp "$REPO/scripts/lib/lanes.mjs" "$LOG_DIR/lib/lanes.mjs" 2>/dev/null || true
+    LANE_TABLE=""
+    if [[ -s "$LOG_DIR/lanes-bin.mjs" && -s "$LOG_DIR/lib/lanes.mjs" ]]; then
+        # </dev/null: a pre-step-2 bin ignores --lane-table and reads stdin —
+        # a closed stdin makes it exit 1 fast (fail-open below) instead of
+        # hanging on a TTY when the warden is run by hand.
+        LANE_TABLE=$(node "$LOG_DIR/lanes-bin.mjs" --lane-table </dev/null 2>>"$LOG")
+    fi
+    if [[ -n "$LANE_TABLE" ]]; then
+        eval "$LANE_TABLE"
+        log "lane table: ids=$LANE_IDS (from origin/main)"
+    else
+        log "lane table missing (origin/main + tree both failed) — pre-step-2 literals"
+        LANE_IDS='a b c d'
+        LANE_A_JOB='com.jalfern.forge';   LANE_A_DEV=5173; LANE_A_LOG='last.log';         LANE_A_MODEL='local'; LANE_A_LOADED='always'; LANE_A_WITNESS='kick'; LANE_A_QASPILL=1; LANE_A_PAT='opencode run.*THE FORGE( on slot a)?\.'
+        LANE_B_JOB='com.jalfern.forge-b'; LANE_B_DEV=5178; LANE_B_LOG='last-forge-b.log'; LANE_B_MODEL='local'; LANE_B_LOADED='job';    LANE_B_WITNESS='kick'; LANE_B_PAT='opencode run.*THE FORGE on slot b\.'
+        LANE_C_JOB='com.jalfern.forge-c'; LANE_C_DEV=5181; LANE_C_LOG='last-forge-c.log'; LANE_C_MODEL='m5';    LANE_C_LOADED='job';    LANE_C_WITNESS='idle'; LANE_C_PAT='opencode run.*THE FORGE on slot c\.'
+        LANE_D_JOB='com.jalfern.forge-d'; LANE_D_DEV=5182; LANE_D_LOG='last-forge-d.log'; LANE_D_MODEL='m5';    LANE_D_LOADED='job';    LANE_D_WITNESS='idle'; LANE_D_PAT='opencode run.*THE FORGE on slot d\.'
+        LOCAL_MODEL_URL='http://127.0.0.1:8000/v1'
+        M5_MODEL_URL='http://100.65.45.116:8000/v1'
+    fi
+    # lane_get <lane-id> <field> — one read of the table, no nested-expansion
+    # traps. Fields a lane may not carry (QASPILL on b–d) answer empty, never
+    # a set -u death.
+    lane_get() {  # $1 = lane id, $2 = field (JOB|DEV|LOG|MODEL|LOADED|WITNESS|PAT|QASPILL)
+        local v="LANE_${1:u}_$2"
+        print -r -- "${(P)v:-}"
+    }
+
     # Every open issue (REST lists PRs as issues too; drop them).
     ISSUES=$(gh api "repos/$GH/issues?state=open&per_page=100" \
              --jq '[.[] | select(.pull_request | not)]') || { log "gh failed"; return 1; }
@@ -263,22 +305,24 @@ main() {
 
     pulse_line() {   # $1 = alive word, $2 = actions
         # #1258: `builders=N/2` — how many builder slots are running right now
-        # (a and b are pgrep'd the way the slots themselves are locked).
+        # (#5094 step 2: counted through the lane table, format unchanged —
+        # the board parses `builders=` and `m5=`).
         # #1354: `asleep=HH:MM-HH:MM asleepm=N [naps=N]` rides for 24 h after
         # a Studio-sleep window, so a dead board and a sleeping Mac tell
         # different stories. No window (or none recent) = field omitted.
         # #1392: the same slot carries the LIVE `asleep=true since=HH:MM` while
         # the box never fully woke, and `churn=N` names a dark-wake-churning
         # night where the ticks landed but nothing could ship.
-        local nb=0 suf=""
-        pgrep -f "opencode run.*THE FORGE( on slot a)?\\." >/dev/null && nb=$((nb + 1))
-        pgrep -f "opencode run.*THE FORGE on slot b\\." >/dev/null && nb=$((nb + 1))
+        local nb=0 suf="" lid v nm=0
+        for lid in a b; do
+            pgrep -f "$(lane_get "$lid" PAT)" >/dev/null && nb=$((nb + 1))
+        done
         [[ -n "$ASLEEP" ]] && suf=" $ASLEEP"
         # #6156: the M5 builder slots c, d count separately (m5=K/2), only while loaded.
-        if launchctl print "gui/$(id -u)/com.jalfern.forge-c" >/dev/null 2>&1; then
-            local nm=0
-            pgrep -f "opencode run.*THE FORGE on slot c\\." >/dev/null && nm=$((nm + 1))
-            pgrep -f "opencode run.*THE FORGE on slot d\\." >/dev/null && nm=$((nm + 1))
+        if launchctl print "gui/$(id -u)/$(lane_get c JOB)" >/dev/null 2>&1; then
+            for lid in c d; do
+                pgrep -f "$(lane_get "$lid" PAT)" >/dev/null && nm=$((nm + 1))
+            done
             suf="$suf m5=$nm/2"
         fi
         [[ -n "$SHOTS" ]] && suf="$suf $SHOTS"
@@ -378,53 +422,94 @@ main() {
         [[ -n "$N" ]] && (( N > 0 )) && ACTIONS+=("questions:$N")
     fi
 
-    # ---- 4. BUILDER SLOTS (#1258: two builders on the Studio) ------------
-    # Slot identity = "THE FORGE on slot a|b." in the session prompt (the QA
-    # node trick). Slot a's pattern also matches pre-#1258 prompts, so a
-    # session in flight across the deploy still owns its slot. Claim order
-    # comes from scripts/lanes.mjs (pure core, pinned by lanecheck): games
-    # first, then player feedback bugs (#6178 — the QA lane's own passes stay
-    # with QA) — the whole queue, every lane. Work that waits for
-    # a lane that is NOT idle (a half-built game `building`) outranks; a game
-    # `stalled` waits for Jon. jalfern's `steer` (#605) ranks after a corpse
-    # but before `next`. A question (waiting-jon/question) is never a work item.
-    SLOTB_JOB=com.jalfern.forge-b
-    # Self-bootstrap the slot-b job from main: merging this code IS the install
-    # step (no manual launchctl dance). The #1258 trial's verdict read is gone
-    # (#5440) — nothing writes the verdict file any more.
-    if [[ "$HALTED" != yes && "$DRY" != 1 ]] \
-       && ! launchctl print "gui/$(id -u)/$SLOTB_JOB" >/dev/null 2>&1; then
-        # Read the plist from origin/main, NOT from $REPO/scripts/: this whole
-        # script runs via `git show origin/main:... | zsh -s`, and the main
-        # checkout's working tree lags behind origin/main until someone checks
-        # it out — an on-disk `-f` check would silently never fire, and the
-        # slot would never install (caught at write time by the dry tick).
-        if git -C "$REPO" show "origin/main:scripts/$SLOTB_JOB.plist" \
-               > "$HOME/Library/LaunchAgents/$SLOTB_JOB.plist" 2>/dev/null; then
-            if launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$SLOTB_JOB.plist" >> "$LOG" 2>&1; then
-                log "installed $SLOTB_JOB (#1258 slot b)"
-                ACTIONS+=("slotb-installed")
+    # ---- 4. BUILDER LANES (#1258 two builders; #5094 step 2: lanes with capabilities) ---
+    # Slot identity = "THE FORGE on slot a|b|c|d." in the session prompt (the
+    # QA node trick); the patterns, jobs, ports and logs all come from the
+    # lane table (step 1f), so a new slot is a table row, not a new block.
+    # Claim order comes from scripts/lanes.mjs (pure core, pinned by
+    # lanecheck): games first, then player feedback bugs (#6178 — the QA
+    # lane's own passes stay with QA) — the whole queue, every lane. Work
+    # that waits for a lane that is NOT idle (a half-built game `building`)
+    # outranks; a game `stalled` waits for Jon. jalfern's `steer` (#605)
+    # ranks after a corpse but before `next`. A question
+    # (waiting-jon/question) is never a work item.
+    SLOTB_JOB="$LANE_B_JOB"
+    # Self-bootstrap every lane job that needs loading, from main: merging
+    # this code IS the install step (no manual launchctl dance). The #1258
+    # trial's verdict read is gone (#5440) — nothing writes it any more.
+    # Slot a's job is the factory's own launchd entry — never re-installed.
+    # The plists are read from origin/main, NOT from $REPO/scripts/: this
+    # whole script runs via `git show origin/main:... | zsh -s`, and the main
+    # checkout's working tree lags behind origin/main until someone checks it
+    # out — an on-disk `-f` check would silently never fire, and the lane
+    # would never install (caught at write time by the dry tick).
+    for lid in ${=LANE_IDS}; do
+        [[ "$lid" == a ]] && continue
+        [[ "$HALTED" != yes && "$DRY" != 1 ]] || continue
+        ljob=$(lane_get "$lid" JOB)
+        launchctl print "gui/$(id -u)/$ljob" >/dev/null 2>&1 && continue
+        if git -C "$REPO" show "origin/main:scripts/$ljob.plist" \
+               > "$HOME/Library/LaunchAgents/$ljob.plist" 2>/dev/null; then
+            if launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$ljob.plist" >> "$LOG" 2>&1; then
+                log "installed $ljob (lane $lid)"
+                ACTIONS+=("lane-installed:$lid")
             else
-                log "$SLOTB_JOB bootstrap failed"
-                rm -f "$HOME/Library/LaunchAgents/$SLOTB_JOB.plist"
+                log "$ljob bootstrap failed"
+                rm -f "$HOME/Library/LaunchAgents/$ljob.plist"
             fi
         else
-            log "no $SLOTB_JOB.plist on origin/main (pre-#1258 main?)"
+            log "no $ljob.plist on origin/main (pre-step-2 main?)"
         fi
-    fi
-    B_LOADED=0
-    launchctl print "gui/$(id -u)/$SLOTB_JOB" >/dev/null 2>&1 && B_LOADED=1
+    done
 
     # A QA item running in the builder's slot (node builder) holds slot a; it
     # finishes first, the game builds on the next tick after it ends.
     if pgrep -f "opencode run.*QA MASTER on node builder\\." >/dev/null; then BSLOT_QA=1; else BSLOT_QA=0; fi
-    A_IDLE=1; B_IDLE=0
-    pgrep -f "opencode run.*THE FORGE( on slot a)?\\." >/dev/null && A_IDLE=0
-    (( BSLOT_QA )) && A_IDLE=0
-    if (( B_LOADED )); then
-        B_IDLE=1
-        pgrep -f "opencode run.*THE FORGE on slot b\\." >/dev/null && B_IDLE=0
-    fi
+
+    # #6156: the M5 lanes answer their own endpoint; probe it once per tick
+    # (forge.sh holds the same literal; lanecheck pins the two together).
+    M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "${M5_MODEL_URL}/models" 2>/dev/null)
+
+    # Freeness per lane, through the table's capabilities (#5094 step 2):
+    #   loaded 'job'   — not free until the job is loaded (the bootstrap
+    #                    above just ran, so a fresh install counts this tick);
+    #   model  'm5'    — not free while the lane's endpoint is unreachable;
+    #   witness 'idle' — the liveness witnesses (pgrep, #2121 port, #3419
+    #                    slot-live) fold into freeness NOW (the old M5
+    #                    bespoke shape); 'kick' consults them at kick time
+    #                    (kick_lane) — the a/b shape, unchanged;
+    #   qaSpill        — slot a also hosts the QA spill session; a QA item
+    #                    running there holds the slot like a live session.
+    A_IDLE=1; B_IDLE=0; C_IDLE=0; D_IDLE=0; C_TARGET=""; D_TARGET=""; B_LOADED=0; C_LOADED=0; D_LOADED=0
+    for lid in ${=LANE_IDS}; do
+        idle=1
+        ljob=$(lane_get "$lid" JOB)
+        if [[ "$(lane_get "$lid" LOADED)" == job ]]; then
+            if launchctl print "gui/$(id -u)/$ljob" >/dev/null 2>&1; then
+                case "$lid" in
+                    b) B_LOADED=1 ;; c) C_LOADED=1 ;; d) D_LOADED=1 ;;
+                esac
+            else
+                idle=0
+            fi
+        fi
+        if [[ "$(lane_get "$lid" MODEL)" == m5 && ( -z "$M5_CODE" || "$M5_CODE" == 000 ) ]]; then
+            idle=0
+            ACTIONS+=("m5-down:$lid")
+        fi
+        if [[ "$(lane_get "$lid" WITNESS)" == idle ]]; then
+            lane_driven "$(lane_get "$lid" DEV)" && idle=0
+            slot_live "$(lane_get "$lid" PAT)" "$LOG_DIR/$(lane_get "$lid" LOG)" && idle=0
+        fi
+        # pgrep is universal: every lane's freeness consults its session
+        # pattern here ('kick'-witness lanes stop at this; 'idle'-witness
+        # lanes added the two witnesses above).
+        pgrep -f "$(lane_get "$lid" PAT)" >/dev/null 2>&1 && idle=0
+        [[ "$(lane_get "$lid" QASPILL)" == 1 && "$BSLOT_QA" == 1 ]] && idle=0
+        case "$lid" in
+            a) A_IDLE=$idle ;; b) B_IDLE=$idle ;; c) C_IDLE=$idle ;; d) D_IDLE=$idle ;;
+        esac
+    done
 
     A_TARGET=""; B_TARGET=""; QA_STUDIO_QUEUE=0; QA_MINI_QUEUE=0; QA_MINI_FLAGSHIP=0; TARGET=""
     QA_MINI2_QUEUE=0; QA_MINI2_FLAGSHIP=0
@@ -445,25 +530,11 @@ main() {
        && launchctl print "gui/$(id -u)/com.jalfern.forge-qa" >/dev/null 2>&1; then
         MINI_UP=1
     fi
-    # #6156 follow-up: the M5 Studio slots c, d ride the same plan as a, b —
-    # each free one gets its own ladder target, and the QA lanes' queue shares
-    # count them. Free = job loaded, the M5 Studio answers, no live session
-    # (pid, pinned dev port, #3419 witnesses). A slot whose job is not
-    # installed yet is not free this tick; step 4a installs it.
-    C_IDLE=0; D_IDLE=0; C_TARGET=""; D_TARGET=""
-    M5_CODE=$(curl -s -o /dev/null -m 4 -w '%{http_code}' "http://100.65.45.116:8000/v1/models" 2>/dev/null)
-    m5_free() {   # $1 = slot c|d
-        local s=$1 dev=5181; [[ "$s" == d ]] && dev=5182
-        local pat="opencode run.*THE FORGE on slot $s\\."
-        launchctl print "gui/$(id -u)/com.jalfern.forge-$s" >/dev/null 2>&1 || return 1
-        [[ -n "$M5_CODE" && "$M5_CODE" != 000 ]] || return 1
-        pgrep -f "$pat" >/dev/null 2>&1 && return 1
-        lane_driven "$dev" && return 1
-        slot_live "$pat" "$LOG_DIR/last-forge-$s.log" && return 1
-        return 0
-    }
-    m5_free c && C_IDLE=1
-    m5_free d && D_IDLE=1
+    # #6156 follow-up: the M5 lanes c, d ride the same plan as a, b — each
+    # free one gets its own ladder target, and the QA lanes' queue shares
+    # count them. Their freeness (job loaded, endpoint answering, witnesses)
+    # is computed by the table loop above; 4a kicks them exactly like a and b,
+    # and 4b's never-dry covers them too (#5094 step 2).
     if [[ "$HALTED" != yes ]]; then
         PLAN=$(print -r -- "$ISSUES" | node "$REPO/scripts/lanes.mjs" \
               --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" --free-c "$C_IDLE" --free-d "$D_IDLE" --studio-up "$STUDIO_UP" --mini-up "$MINI_UP" 2>>"$LOG" | tail -13)
@@ -493,18 +564,16 @@ main() {
         log "lane plan: ladder=${LADDER:-?} a=${A_TARGET:-none} b=${B_TARGET:-none} c=${C_TARGET:-none} d=${D_TARGET:-none} qb=$B_LOADED qsq=$QA_STUDIO_QUEUE qmq=$QA_MINI_QUEUE qmf=$QA_MINI_FLAGSHIP qm2q=$QA_MINI2_QUEUE qm2f=$QA_MINI2_FLAGSHIP sup=$STUDIO_UP mup=$MINI_UP"
     fi
 
-    key_dead() {   # $1 = slot a|b — does that lane's newest session log carry a
+    key_dead() {   # $1 = lane id — does that lane's newest session log carry a
                    # key-death signature? (#1614: rotated oMLX key, stale tap copy.
                    # Only the category token is read — never the log line itself.)
-        local f="$LOG_DIR/last-forge-b.log"
-        [[ "$1" == a ]] && f="$LOG_DIR/last.log"
+        local f="$LOG_DIR/$(lane_get "$1" LOG)"
         [[ -s "$f" && -s "$KEYSYNC" ]] || return 1
         [[ "$(node "$KEYSYNC" check-log "$f" 2>/dev/null | tail -1)" == KEYDEAD* ]]
     }
-    key_note() {   # $1 = slot — the waiting-jon note, once per open occurrence.
+    key_note() {   # $1 = lane id — the waiting-jon note, once per open occurrence.
                    # Names the evidence log and the fix path, never a key value.
-        local s=$1 ev="$LOG_DIR/last-forge-b.log"
-        [[ "$s" == a ]] && ev="$LOG_DIR/last.log"
+        local s=$1 ev="$LOG_DIR/$(lane_get "$1" LOG)"
         local t="PLATFORM: oMLX key rotated — forge slot $s dies at launch with Invalid API key"
         print -r -- "$ISSUES" | jq -e --arg t "$t" '.[] | select(.title == $t)' >/dev/null 2>&1 && return 0
         act gh api -X POST "repos/$GH/issues" \
@@ -514,17 +583,27 @@ main() {
             --jq '.number' >> "$LOG" 2>&1 \
             && log "opened waiting-jon key note for slot $s"
     }
-    kick_slot() {   # $1 = slot a|b, $2 = issue number, $3 = launchd job
+    clear_target() {  # a skipped target is not owned work (#2797): clear it so
+                      # the slot stays eligible for a stage it CAN claim (4b/4a').
+        case "$1" in
+            a) A_TARGET="" ;; b) B_TARGET="" ;; c) C_TARGET="" ;; d) D_TARGET="" ;;
+        esac
+    }
+    kick_lane() {   # $1 = lane id (a–d), $2 = issue number, $3 = launchd job
         local s=$1 n=$2 job=$3
         [[ -z "$n" ]] && return 0
-        local spat="opencode run.*THE FORGE on slot $s\\." slog="$LOG_DIR/last-forge-b.log"
-        [[ "$s" == a ]] && { spat="opencode run.*THE FORGE( on slot a)?\\."; slog="$LOG_DIR/last.log"; }
+        # #5094 step 2: ONE kick path for every builder lane — pattern, log
+        # and pinned dev port come from the lane table. The c/d lanes gain
+        # the guards a/b always had (orphan witness #6163, holder-skip
+        # #2797/#3072, 3-strike stall counter, key-death check #1614): the
+        # old M5 loop kicked them past all of those.
+        local spat slog dev
+        spat=$(lane_get "$s" PAT); slog="$LOG_DIR/$(lane_get "$s" LOG)"; dev=$(lane_get "$s" DEV)
         # #2121: a session invisible to pgrep (serve-hosted) but driving this
         # slot's pinned port means the slot is NOT idle — kick another tick.
         # #6163: unless that session is provably DEAD — no pid + its log ends
         # with `session exit=` + the server predates the death — then the
         # listener is an orphan: stop it and kick, don't wait for the cap.
-        local dev=5173; [[ "$s" == b ]] && dev=5178
         if lane_driven "$dev"; then
             if ! orphan_driven "$dev" "$spat" "$slog"; then
                 log "#$n: slot $s skip-kick — dev :$dev driven by a live session (invisible to pgrep?)"
@@ -580,7 +659,7 @@ main() {
         if [[ -z "$HQ" ]]; then
             log "#$n: slot $s skip-kick — holder query failed (gh/jq silent), failing closed (#3836)"
             ACTIONS+=("holder-query-failed:$s")
-            if [[ "$s" == a ]]; then A_TARGET=""; else B_TARGET=""; fi
+            clear_target "$s"
             return 0
         fi
         read -r KICKS HOLDER HAGE <<<"$HQ"
@@ -591,7 +670,7 @@ main() {
             # Clear the slot's target: 4b's never-dry kick exempts slots a
             # step-4 target owns — a skipped target is not owned work, and the
             # slot must stay eligible for a stage it CAN claim.
-            if [[ "$s" == a ]]; then A_TARGET=""; else B_TARGET=""; fi
+            clear_target "$s"
             return 0
         fi
         # #3072: comment age is a proxy, and proxies go stale on live work —
@@ -601,21 +680,26 @@ main() {
         # and by the second kick b's last comment was 104 min old but its
         # session was alive and its PR merged minutes earlier. A holder whose
         # lane is PROVBLY alive (its session process, or its pinned dev port
-        # driven — the same #2121 union kick_slot already uses for the kicked
+        # driven — the same #2121 union kick_lane already uses for the kicked
         # slot) still holds the target even when the comments have gone quiet.
         if [[ "$HOLDER" != "-" && "$HOLDER" != "$s" && "$HAGE" -ge 90 ]]; then
             local HDEV HPAT
             case "$HOLDER" in
-                a)      HDEV=5173; HPAT="opencode run.*THE FORGE on slot a\\." ;;
-                b)      HDEV=5178; HPAT="opencode run.*THE FORGE on slot b\\." ;;
                 studio) HDEV=5176; HPAT="opencode run.*QA MASTER on node studio\\." ;;
                 mini)   HDEV=5174; HPAT="opencode run.*QA MASTER on node mini\\." ;;
-                *)      HDEV="";    HPAT="" ;;
+                # #5094 step 2: a builder-lane holder (a–d) is read from the
+                # lane table — its pinned port and session pattern. An unknown
+                # holder name holds nothing (HDEV/HPAT empty = no witness).
+                *)      if [[ " ${=LANE_IDS} " == *" $HOLDER "* ]]; then
+                            HDEV=$(lane_get "$HOLDER" DEV); HPAT=$(lane_get "$HOLDER" PAT)
+                        else
+                            HDEV=""; HPAT=""
+                        fi ;;
             esac
             if { [[ -n "$HDEV" ]] && lane_driven "$HDEV"; } || { [[ -n "$HPAT" ]] && pgrep -f "$HPAT" >/dev/null 2>&1; }; then
                 log "#$n: slot $s skip-kick — target holder $HOLDER silent ${HAGE}m but its lane is live (#3072)"
                 ACTIONS+=("target-held-live:${s}>${HOLDER}")
-                if [[ "$s" == a ]]; then A_TARGET=""; else B_TARGET=""; fi
+                clear_target "$s"
                 return 0
             fi
         fi
@@ -646,62 +730,22 @@ main() {
             ALIVE=kicked
         fi
     }
-    kick_slot a "${A_TARGET:-}" com.jalfern.forge
-    kick_slot b "${B_TARGET:-}" "$SLOTB_JOB"
-
-    # ---- 4a. M5 BUILDER SLOTS c, d (2026-12-10, Jon) ----------------------
-    # Two more builders whose model runs on the M5 Ultra Studio's oMLX
-    # (sfm5studio, 100.65.45.116 over Tailscale; forge.sh routes them through
-    # provider omlxm5). lanes.mjs plans them with a and b (C_TARGET/D_TARGET,
-    # above): a free M5 slot with a target gets it in target-<slot>, the way
-    # kick_slot hands a and b theirs. With no target left it is still kicked,
-    # untargeted, and its session runs LANES.md's ladder then the never-dry
-    # stage; forge-claim.sh (one liveness namespace for every lane id) keeps
-    # it off items another lane holds either way. Merging this IS the
-    # install (the slot-b pattern): the jobs bootstrap from origin/main.
-    # Guards: halt, the M5 answering, the slot's own liveness (pid, pinned dev
-    # port, #3419 witnesses) and a 30-minute per-slot throttle, so a slot that
-    # finds nothing to claim cannot loop.
-    if [[ "$HALTED" != yes ]]; then
-        M5STAGE=""
-        for m5s in c d; do
-            m5job=com.jalfern.forge-$m5s
-            m5dev=5181; [[ "$m5s" == d ]] && m5dev=5182
-            if [[ "$DRY" != 1 ]] && ! launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1; then
-                if git -C "$REPO" show "origin/main:scripts/$m5job.plist" > "$HOME/Library/LaunchAgents/$m5job.plist" 2>/dev/null \
-                   && launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$m5job.plist" >> "$LOG" 2>&1; then
-                    log "installed $m5job (M5 slot $m5s)"; ACTIONS+=("m5-installed:$m5s")
-                else
-                    log "$m5job install failed"; rm -f "$HOME/Library/LaunchAgents/$m5job.plist"
-                fi
-            fi
-            launchctl print "gui/$(id -u)/$m5job" >/dev/null 2>&1 || continue
-            if [[ -z "$M5_CODE" || "$M5_CODE" == 000 ]]; then
-                log "M5 slot $m5s: model unreachable — not kicked"; ACTIONS+=("m5-down:$m5s"); continue
-            fi
-            m5pat="opencode run.*THE FORGE on slot $m5s\\."
-            pgrep -f "$m5pat" >/dev/null 2>&1 && continue
-            if lane_driven "$m5dev" || slot_live "$m5pat" "$LOG_DIR/last-forge-$m5s.log"; then
-                ACTIONS+=("slot-alive:$m5s"); continue
-            fi
-            m5last=$(cat "$LOG_DIR/m5kick-$m5s.last" 2>/dev/null || echo 0)
-            # 5 min: only guards a session still starting. pgrep, lane_driven and
-            # slot_live above already cover a live one (30 min idled the M5 ~40%, 2026-12-11).
-            (( $(date +%s) - ${m5last:-0} < 300 )) && continue
-            [[ "$DRY" != 1 ]] && print -r -- "$(date +%s)" > "$LOG_DIR/m5kick-$m5s.last"
-            # Never-dry for the M5 slots too (2026-12-11: slot d exited "the shelf is
-            # dry" while a and b got never-dry stages). forge.sh reads neverdry-<slot>
-            # and uses it only if the normal ladder claims nothing.
-            [[ -n "$M5STAGE" ]] || M5STAGE=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG" | tail -1)
-            [[ "$M5STAGE" == KICK* && "$DRY" != 1 ]] && print -r -- "${M5STAGE#KICK }" > "$LOG_DIR/neverdry-$m5s"
-            m5t=$C_TARGET; [[ "$m5s" == d ]] && m5t=$D_TARGET
-            [[ -n "$m5t" && "$DRY" != 1 ]] && print -r -- "$m5t" > "$LOG_DIR/target-$m5s"
-            act launchctl kickstart "gui/$(id -u)/$m5job" >> "$LOG" 2>&1
-            ACTIONS+=("kicked:$m5s")
-            if [[ -n "$m5t" ]]; then log "kicked M5 builder $m5s for #$m5t"
-            else log "kicked M5 builder $m5s (untargeted: the session runs the ladder)"; fi
-        done
-    fi
+    # ---- 4a. TARGETED KICKS — ONE PATH FOR EVERY LANE (#5094 step 2) -------
+    # a, b and the M5 lanes c, d (2026-12-10, Jon) all ride kick_lane: the
+    # pattern, log, pinned dev port and job come from the lane table, and the
+    # c/d lanes gain the guards a/b always had (orphan witness #6163, holder
+    # skip #2797/#3072, the 3-strike stall counter, key-death #1614 — the old
+    # M5 loop kicked past all of them). A lane with no target is NOT kicked
+    # here: 4b owns every lane's untargeted kick now, through the same
+    # never-dry throttle and the same idle-kick stage. The jobs themselves
+    # bootstrap from origin/main above (the slot-b pattern): merging this
+    # code IS the install step. forge-claim.sh (one liveness namespace for
+    # every lane id) keeps a kicked lane off items another lane holds.
+    for lid in ${=LANE_IDS}; do
+        eval "lt=\${${lid:u}_TARGET:-}"
+        [[ -n "$lt" ]] || continue
+        kick_lane "$lid" "$lt" "$(lane_get "$lid" JOB)"
+    done
 
     # ---- 4b. IDLE NEVER-DRY KICK (#869, shelf-wide #1571, per-slot #1615) --
     # #841's "never idle" lives inside the FORGE session, but a session only
@@ -722,6 +766,10 @@ main() {
     # so a slot that keeps finding nothing worth doing cannot loop — kickstart
     # no-ops while a session runs, but a slot that dies fast used not to. The
     # note names the assignment: "never-dry: pick the weakest game".
+    # #5094 step 2: every builder lane, not just a/b — the M5 lanes c, d lost
+    # their bespoke 300 s untargeted kick (which fired even on a dry shelf)
+    # and ride this same path: same eligibility helper, same stage, same
+    # throttle, same witnesses.
     if [[ "$HALTED" != yes ]]; then
         STAGE=""
         # Materialise helper + pure lib from origin/main before calling them
@@ -739,23 +787,24 @@ main() {
         if [[ -s "$NDJS" ]] && [[ -s "$LOG_DIR/lib/idle.mjs" ]]; then
             ND=$(node "$NDJS" --dir "$LOG_DIR" \
                   --free-a "$A_IDLE" --free-b "$B_IDLE" --b-loaded "$B_LOADED" \
-                  --target-a "${A_TARGET:+1}" --target-b "${B_TARGET:+1}" 2>>"$LOG" | tail -1)
+                  --free-c "$C_IDLE" --free-d "$D_IDLE" --c-loaded "$C_LOADED" --d-loaded "$D_LOADED" \
+                  --target-a "${A_TARGET:+1}" --target-b "${B_TARGET:+1}" \
+                  --target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}" 2>>"$LOG" | tail -1)
         else
             log "never-dry: helper missing (origin/main + tree both failed) — no kick"
         fi
         log "never-dry: $ND"
         nd_rest="${ND#KICK }"
         for nd_slot in ${=nd_rest}; do
-            [[ "$nd_slot" == a || "$nd_slot" == b ]] || continue
+            # fail closed on any lane the table does not know (the helper only
+            # answers lanes it was told about — this is the second belt)
+            [[ " ${=LANE_IDS} " == *" $nd_slot "* ]] || continue
             [[ -n "$STAGE" ]] || STAGE=$(node "$REPO/scripts/idle-kick.mjs" 2>>"$LOG" | tail -1)
             [[ "$STAGE" == KICK* ]] || break   # NONE = every gap owned, STOP legal
-            nd_job=com.jalfern.forge
-            [[ "$nd_slot" == b ]] && nd_job="$SLOTB_JOB"
-            # #3419: never-dry respects the same session witnesses as kick_slot
+            nd_job=$(lane_get "$nd_slot" JOB)
+            # #3419: never-dry respects the same session witnesses as kick_lane
             # — a slot quiet only because it is mid-sweep must not be re-kicked.
-            nd_pat="opencode run.*THE FORGE on slot $nd_slot\\."; nd_log="$LOG_DIR/last-forge-b.log"
-            [[ "$nd_slot" == a ]] && { nd_pat="opencode run.*THE FORGE( on slot a)?\\."; nd_log="$LOG_DIR/last.log"; }
-            if slot_live "$nd_pat" "$nd_log"; then
+            if slot_live "$(lane_get "$nd_slot" PAT)" "$LOG_DIR/$(lane_get "$nd_slot" LOG)"; then
                 log "never-dry: slot $nd_slot skip-kick — session live (#3419)"
                 ACTIONS+=("slot-alive:$nd_slot")
                 continue

@@ -23,7 +23,7 @@
 // --mini-up 0|1 (#2280): the same fact for the mini lane — mini2 reserves
 // mini's share before falling through itself.
 
-import { lanePlan } from './lib/lanes.mjs'
+import { BUILDER_LANES, LOCAL_MODEL_URL, M5_MODEL_URL, lanePattern, lanePlan } from './lib/lanes.mjs'
 
 const argv = process.argv.slice(2)
 const flag = (name, dflt) => {
@@ -32,6 +32,30 @@ const flag = (name, dflt) => {
 }
 if (argv.includes('--help')) {
     console.log('usage: <issues.json> lanes.mjs --free-a 0|1 --free-b 0|1 --b-loaded 0|1 --free-c 0|1 --free-d 0|1 --studio-up 0|1 --mini-up 0|1')
+    console.log('       lanes.mjs --lane-table   (no stdin: eval-ready zsh lane table, #5094 step 2)')
+    process.exit(0)
+}
+
+// #5094 step 2: the lane table rendered for the shell. Same discipline as the
+// plan output — the warden `eval`s it, so only single-quoted literals (no
+// quotes inside) and bare integers may cross. Fail-open belongs to the CALLER
+// (warden.sh keeps the pre-step-2 literals when this comes back empty).
+if (argv.includes('--lane-table')) {
+    const q = (s) => `'${String(s).replace(/['"`]/g, '')}'`
+    console.log(`LANE_IDS=${q(BUILDER_LANES.map((l) => l.id).join(' '))}`)
+    for (const l of BUILDER_LANES) {
+        const u = l.id.toUpperCase()
+        console.log(`LANE_${u}_JOB=${q(l.job)}`)
+        console.log(`LANE_${u}_DEV=${l.dev}`)
+        console.log(`LANE_${u}_LOG=${q(l.log)}`)
+        console.log(`LANE_${u}_MODEL=${q(l.model)}`)
+        console.log(`LANE_${u}_LOADED=${q(l.loaded)}`)
+        console.log(`LANE_${u}_WITNESS=${q(l.witness)}`)
+        console.log(`LANE_${u}_PAT=${q(lanePattern(l.id))}`)
+        l.qaSpill && console.log(`LANE_${u}_QASPILL=1`)
+    }
+    console.log(`LOCAL_MODEL_URL=${q(LOCAL_MODEL_URL)}`)
+    console.log(`M5_MODEL_URL=${q(M5_MODEL_URL)}`)
     process.exit(0)
 }
 

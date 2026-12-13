@@ -606,9 +606,10 @@ ok(plist.includes('<string>com.jalfern.forge-b</string>') && /<string>b<\/string
 'com.jalfern.forge-b.plist: right label, slot arg b, foreground, no calendar (the warden owns its clock)')
 
 ok(warden.includes('scripts/lanes.mjs') && warden.includes('A_TARGET'), 'warden takes its plan from lanes.mjs')
-ok(warden.includes('kick_slot a') && warden.includes('kick_slot b'), 'warden kicks both builder slots')
+ok(warden.includes('kick_lane "$lid"') && warden.includes('for lid in ${=LANE_IDS}'),
+    'warden kicks every builder lane through ONE path (#5094 step 2: kick_lane over the lane table)')
 ok(warden.includes('launchctl bootstrap') && warden.includes('forge-b'), 'warden self-bootstraps the slot-b job from main')
-ok(warden.includes('origin/main:scripts/$SLOTB_JOB.plist'), 'slot-b plist is read from origin/main, not the lagging working tree (quiet-never-fire guard)')
+ok(warden.includes('origin/main:scripts/$ljob.plist'), 'lane plists are read from origin/main, not the lagging working tree (quiet-never-fire guard)')
 ok(!warden.includes('studio-lanes.verdict'), 'warden no longer reads the trial verdict — retired (#5440)')
 ok(/builder \'"\$s"\' idle|"WARDEN: builder \$s idle"/.test(warden), 'per-slot kick comments (two stall counters, #1258)')
 ok(warden.includes('QA_STUDIO_QUEUE'), 'warden routes studio QA onto the queue')
@@ -692,9 +693,12 @@ ok(watch.includes('LANE=builderb') && watch.includes('TAPPORT=8012')
     'watch.sh --live gives BUILDER·B and QA·MINI their own live panes (#1356)')
 
 // #6156 follow-up — the M5 Studio slots c, d are planned, not just kicked.
-ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE"') && warden.includes('m5_free c && C_IDLE=1')
-    && warden.includes('print -r -- "$m5t" > "$LOG_DIR/target-$m5s"'),
-    'warden passes c/d freeness to the planner and hands each its target file before the kick (#6156)')
+// #5094 step 2: they ride the SAME kick path as a, b — freeness still goes
+// through the planner, the target file is written by kick_lane, and the
+// bespoke m5_free/m5kick machinery is gone.
+ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE"') && warden.includes('print -r -- "$n" > "$LOG_DIR/target-$s"')
+    && !warden.includes('m5_free'),
+    'warden passes c/d freeness to the planner and kick_lane hands every lane its target file (#6156, unified #5094)')
 ok(watch.includes('LANE=builderc') && watch.includes('TAPPORT=8016')
     && watch.includes('LANE=builderd') && watch.includes('TAPPORT=8017')
     && watch.includes('-t "${PANEID[builder-c]}"'),
@@ -985,7 +989,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && warden.includes('lane_driven "$dev"'),
         'E8 every QA lane spec carries its pinned DEV port (forge-qa.sh map) and the loop consults it')
     ok(warden.includes('lane_driven "$dev"') && (warden.match(/lane_driven/g) || []).length >= 5,
-        'E9 guard sits at kick_slot, the QA loop AND both flagship fallbacks (>=5 sites incl. definition)')
+        'E9 guard sits at kick_lane, the QA loop AND both flagship fallbacks (>=5 sites incl. definition)')
 }
 
 // ---- F. TARGET-HELD SKIP (#2797) -------------------------------------------
@@ -1003,13 +1007,13 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     ok(/target-held skip/.test(warden)
         && warden.includes('^(QA|FORGE) \\\\([a-z0-9-]+\\\\): (?!yielding|claim dead|waiting on Jon)')
         && /"\$HAGE" -lt 90/.test(warden),
-        'F1 kick_slot consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other slot blocks the kick (#2797, widened #3072)')
+        'F1 kick_lane consults forge-claim\'s holder() namespace — any live (QA|FORGE) comment < 90m old on the other lane blocks the kick (#2797, widened #3072)')
     const skipAt = warden.search(/target held by .*#2797/)
     const stallAt = warden.search(/add_label "\$n" stalled/)
     ok(skipAt > -1 && stallAt > -1 && skipAt < stallAt,
         'F2 the holder-skip returns BEFORE the 3-kick stall rule — a live build elsewhere can never be labeled stalled by its own targeting (#2797)')
-    ok(/if \[\[ "\$s" == a \]\]; then A_TARGET=""; else B_TARGET=""; fi/.test(warden),
-        'F3 a skipped target is cleared — 4b exempts target-owning slots from never-dry; skipped != owned, the slot must stay eligible')
+    ok(/clear_target\(\)/.test(warden) && /a\) A_TARGET="" ;; b\) B_TARGET="" ;; c\) C_TARGET="" ;; d\) D_TARGET="" ;;/.test(warden),
+        'F3 a skipped target is cleared — clear_target for ANY lane; 4b exempts target-owning lanes from never-dry; skipped != owned, the lane must stay eligible')
     ok(/catch\s*{[^}]*console\.log\('NONE'\)[^}]*process\.exit\(0\)/.test(kick),
         'F4 idle-kick fails CLOSED: a gh api failure answers NONE, not KICK-from-nothing (the header promise, #2797)')
     ok(/heldGames\(issues\.filter\(\(i\) => i\.labels\.includes\('building-qa'\) \|\| i\.labels\.includes\('building'\)\)/.test(kick),
@@ -1038,7 +1042,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && /if \[\[ -z "\$HQ" \]\]/.test(warden)
         && warden.indexOf('holder-query-failed') > -1
         && warden.indexOf('holder-query-failed') < warden.indexOf('kicked a session'),
-        'F8 kick_slot fails CLOSED: gh-or-jq death yields no verdict and skips the kick, never defaulting to "no holder" (#3836)')
+        'F8 kick_lane fails CLOSED: gh-or-jq death yields no verdict and skips the kick, never defaulting to "no holder" (#3836)')
 }
 
 // ---- G. SLOT LIVENESS BEYOND PGREP/PORT (#3419) --------------------------
@@ -1077,7 +1081,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         && warden.includes('qa_log="$LOG_DIR/last-qa.log"'),
         'G9 the QA loop gates every node on its own witnesses, with mini\'s suffix-free log named')
     ok((warden.match(/slot_live[ (]/g) || []).length >= 4,
-        'G10 the guard sits at kick_slot AND the never-dry loop AND the QA loop (definition plus >=3 call sites)')
+        'G10 the guard sits at kick_lane AND the never-dry loop AND the QA loop (definition plus >=3 call sites)')
     const sl = read('lib/slotlive.mjs')
     ok(/pid !== process\.pid && pid !== process\.ppid/.test(sl),
         'G11 the collector filters pgrep self-matches — the pattern rides in our own argv')
@@ -1172,7 +1176,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 
     // Wiring: both BUSY arms consult the witness; the stop goes through devstop.
     ok(warden.includes('orphan_driven "$dev" "$spat" "$slog"'),
-        'H11 kick_slot consults the orphan witness with the slot\'s own session pattern + log')
+        'H11 kick_lane consults the orphan witness with the lane\'s own session pattern + log')
     ok(warden.includes('orphan_driven "$dev" "opencode run.*QA MASTER on node $node\\\\." "$qa_log"'),
         'H12 the QA loop consults it with the same node-suffixed pattern slot_live uses')
     ok(warden.includes('act zsh "$DEVSTOP" "$1"'),
@@ -1278,6 +1282,88 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // I8 — AGENTS.md rule 5a: one owner, freeze-stops-merging-not-building
     ok(/ONE owner/.test(agents) && /#6192/.test(agents) && /#5094/.test(agents) && !/first lane to see it fixes/.test(agents),
         'I8 AGENTS.md 5a lost the one-owner rule')
+}
+
+// ---- J. LANE TABLE (#5094 step 2) ------------------------------------------
+// Slots are lanes with capabilities: ONE table (scripts/lib/lanes.mjs,
+// BUILDER_LANES) feeds the warden's idle detection, its unified kick path,
+// forge status and the pulse. A new slot is a row, not a case statement.
+// Mutant proof (required one): change lane c's `dev: 5181` to 5199 in
+// lib/lanes.mjs — J2's lane-c row goes red AND J5's kick-path pin survives
+// (the kick reads the table, so the drift is caught at the table, exactly
+// where it belongs); drop `--ids` from neverdry.mjs's default — J6 goes red.
+{
+    const lib = read('lib/lanes.mjs')
+    ok(/export const BUILDER_LANES = \[/.test(lib) && /export const lanePattern/.test(lib)
+        && /LOCAL_MODEL_URL/.test(lib) && /M5_MODEL_URL/.test(lib),
+        'J1 lib/lanes.mjs carries the lane table, the session patterns and the model endpoints')
+    // J2 — the table's literals ARE the factory's literals: ports, jobs and
+    // logs match forge.sh's own case blocks (the launcher is the second copy;
+    // this pin is what keeps the two from drifting apart).
+    {
+        const rows = lib.match(/\{ id: '[a-d]'[^}]*\}/g) || []
+        ok(rows.length === 4, `J2 the table carries exactly four builder lanes: got ${rows.length}`)
+        for (const [id, dev, job, logf] of [
+            ['a', '5173', 'com.jalfern.forge', 'last.log'],
+            ['b', '5178', 'com.jalfern.forge-b', 'last-forge-b.log'],
+            ['c', '5181', 'com.jalfern.forge-c', 'last-forge-c.log'],
+            ['d', '5182', 'com.jalfern.forge-d', 'last-forge-d.log'],
+        ]) {
+            const row = rows.find((r) => r.includes(`id: '${id}'`)) || ''
+            ok(row.includes(`dev: ${dev}`) && row.includes(`job: '${job}'`) && row.includes(`log: '${logf}'`),
+                `J2 lane ${id} row: dev ${dev}, job ${job}, log ${logf}`)
+        }
+    }
+    // J3 — the bin renders the table eval-ready, and the render is valid zsh
+    // with the literals intact (a quote inside would break the warden's eval).
+    {
+        const out = execFileSync(process.execPath, [join(here, 'lanes.mjs'), '--lane-table'], { encoding: 'utf8' })
+        ok(out.includes("LANE_IDS='a b c d'") && out.includes('LANE_A_DEV=5173')
+            && out.includes("LANE_D_MODEL='m5'") && out.includes('LANE_A_QASPILL=1')
+            && !out.includes('LANE_B_QASPILL'),
+            'J3 lanes.mjs --lane-table renders the four lanes (a carries the QA spill; b–d do not)')
+        const z = execFileSync('/bin/zsh', ['-c', `${out}; print -r -- "$LANE_IDS/$LANE_B_DEV/$LANE_C_PAT"`], { encoding: 'utf8' })
+        ok(z.includes('a b c d/5178/'), `J3 the render evals under zsh: ${z.trim()}`)
+    }
+    // J4 — the warden materialises the table from origin/main (sleepwatch law)
+    // and FAILS OPEN to the pre-step-2 literals: a broken lib can never idle
+    // the factory or misname a slot.
+    ok(warden.includes('origin/main:scripts/lib/lanes.mjs') && warden.includes('--lane-table')
+        && warden.includes('pre-step-2 literals') && warden.includes('lane_get()'),
+        'J4 warden materialises the lane table from origin/main, fail-open to pinned literals')
+    // J5 — ONE kick path: kick_lane reads pattern, log and port from the
+    // table; the per-slot literal pattern block is gone.
+    ok(warden.includes('spat=$(lane_get "$s" PAT)') && warden.includes('slog="$LOG_DIR/$(lane_get "$s" LOG)"')
+        && warden.includes('dev=$(lane_get "$s" DEV)')
+        && !warden.includes('local spat="opencode run.*THE FORGE on slot $s'),
+        'J5 kick_lane takes pattern, log and port from the table — one path for every lane')
+    // J6 — never-dry covers all four lanes (the M5 lanes lost their bespoke
+    // 300 s untargeted kick): the helper defaults to the table's set, and the
+    // warden feeds c/d freeness, loaded and target to it.
+    const nd = read('neverdry.mjs')
+    ok(nd.includes("arg('ids', 'a b c d')") && nd.includes('flag(`${id}-loaded`)')
+        && !nd.includes("['a', 'b']"),
+        'J6 neverdry.mjs decides for every lane (--ids defaults to the table set)')
+    ok(warden.includes('--free-c "$C_IDLE" --free-d "$D_IDLE" --c-loaded "$C_LOADED" --d-loaded "$D_LOADED"')
+        && warden.includes('--target-c "${C_TARGET:+1}" --target-d "${D_TARGET:+1}"'),
+        'J6 warden feeds c/d freeness, loaded and target to the never-dry helper')
+    // J7 — forge status lists the lanes from the table, one line each, and
+    // says "unavailable" rather than inventing counts when the table is dead.
+    ok(fcli.includes('--lane-table') && fcli.includes('lane table unavailable')
+        && fcli.includes('lane $lid: $busy') && !fcli.includes('slots busy'),
+        'J7 forge status is table-driven (busy/idle per lane; no hardcoded builders n/2)')
+    // J8 — the fail-open literals ARE the table: every assignment the render
+    // prints appears verbatim in the warden's fallback block, so a table edit
+    // that drifts from the literals turns this gate red instead of bricking
+    // the factory on the next broken-lib tick (the warden comment claims it;
+    // this is the pin that makes the claim true).
+    {
+        const out = execFileSync(process.execPath, [join(here, 'lanes.mjs'), '--lane-table'], { encoding: 'utf8' })
+        const drifted = out.trim().split('\n').filter((assign) => !warden.includes(assign))
+        ok(drifted.length === 0,
+            drifted.length ? `J8 fail-open literals drifted from the table: ${drifted.join(', ')}`
+                : 'J8 the warden\'s pre-step-2 literals are byte-identical to the lane table render')
+    }
 }
 
 console.log(`\x1b[1m\nlanecheck: ${pass} gates, ${fails.length} failures\x1b[0m`)
