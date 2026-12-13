@@ -1719,6 +1719,49 @@ still never silently truncated: the flag is the receipt's contract.
 Trick-jolt constants remain carried by the band law, not the series.
 Arming (#6570) closed at Σ69 — untouched.
 
+### #7083 — the cap goes per-series: the binder stops gating the proof
+
+#7083 filed the rung-32 leg RED on a clean tip: the knot census
+(plain chatter landings) had drifted to 22 inside the forced 100 s
+window against the shared `cap(30)` — the knot series is the binder of
+all five, and every landing-law change moves it (60 → 39 at rung 42 →
+22 at the filing's tip). Re-measured at the live tip across five drive
+runs: the window counts came back **slam=95 jolt=94 exitQ=128 knot=34**
+(two runs, byte-identical, on the old shared cap), **81/80/88/8** under
+heavy CPU load, **95/94/128/34** idle on the first per-series run, and
+**85/84/100/16** on the shipped run. The census moves with the run in
+ways the landing laws do not explain — the adjacent rung-33 window
+measured 63/63/63 across all of them — so the threshold must sit below
+every observed census, not just the filing's. One shared threshold let
+the thinnest series gate the other four's cap proof, and each drift
+re-litigated the whole leg — the calibration treadmill #7083 exists to
+end.
+
+The fix is the filing's option B — the DEV hook is **per-series**:
+
+- `cap(n, key)` scales ONE series (`slam|jolt|exitQ|knot`; unknown keys
+  ignored); `cap(n)` keeps the old shape — scales all five AND clears
+  any override, so the leg's restore call is unchanged. Non-finite /
+  nested-zero → the 512 default, as before.
+- The four guards read `capOf(key)` — the override, else the shared
+  default. Resets still clear the SERIES, never the cap or its
+  overrides (session-level, as rung 32 defined it).
+- The production cap 512 is untouched; the mechanism is
+  threshold-independent, so the scaled values are calibration, not law.
+
+The leg now sets `cap(30)` for the three abundant series (observed floor
+80 across every run, 2.7× margin) and `cap(5, 'knot')` for the binder —
+below every observed census: the filing's trough of 22, the live tip's
+windows of 34 and 16, race-end 34–39, and the floor of 8 the loaded run
+read. A census under 5 — a would-be collapse, never observed — still
+goes red. The assertions are strict equalities, so a dead or misplaced
+cap still goes red at any threshold. The race-end census is the second
+constraint on any knot threshold (the survival leg requires the binder
+capped BY race end); the raw `knotCount` now rides that leg's detail so
+every run re-measures it.
+
+Proven it can fail: {FAILPROOF}
+
 ## Rung 33 — the exitQ receipt: the third player-visible read (#6168)
 
 Rungs 30/31 receipted the two impact reads — the sheet and the jolt.
