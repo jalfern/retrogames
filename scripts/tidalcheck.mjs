@@ -3517,13 +3517,25 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         b.x = 0; b.z = -2.0; b.speed = 10; b.heading = 0 // b closes on a at 2 m/s
         const gas = { throttle: 1, steer: 0, brake: false, a: false, b: false }
         let sinkSum = 0, hits = 0
+        // QA #6907 (item 1): the throttled SFX events + the tick the episode
+        // budget is spent (first law hit that pays zero sink) — the capped
+        // flag's wiring is pinned below.
+        const bumpEvents = []
+        let spentTick = -1
+        const zeroTicks = new Set() // ticks where a law hit paid zero sink
+        let lastLawTick = -1
         for (let t = 0; t < 200; t++) {
             step(g, gas, { 1: gas })
             for (const e of g.events) {
-                if (e.type === 'bumpLaw') { sinkSum += e.sink; hits++ }
+                if (e.type === 'bumpLaw') {
+                    sinkSum += e.sink; hits++; lastLawTick = e.t
+                    if (spentTick < 0 && e.sink === 0) spentTick = e.t
+                    if (e.sink === 0) zeroTicks.add(e.t)
+                }
+                if (e.type === 'bump') bumpEvents.push(e)
             }
         }
-        return { g, a, b, sinkSum, hits }
+        return { g, a, b, sinkSum, hits, bumpEvents, spentTick, zeroTicks, lastLawTick }
     }
     const grind = grindRun()
     ok('rung 45: the forced lock is sustained (>=100 law hits in one episode)',
@@ -3532,6 +3544,29 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         grind.sinkSum <= BUMP_EP_SINK + 1e-9, `sinkSum=${grind.sinkSum.toFixed(3)} cap=${BUMP_EP_SINK}`)
     ok('rung 45: the cap actually binds — the lock grinds to the cap, not to nothing',
         grind.sinkSum > BUMP_EP_SINK - 0.1, `sinkSum=${grind.sinkSum.toFixed(3)}`)
+
+    // (b2) QA #6907 item 1 — THE CAPPED HIT MUST READ. The throttled 'bump'
+    // SFX event carries `capped`: true while the pair's episode budget is
+    // spent (a paying hit clamps to zero sink; a graze on a spent budget
+    // stays flagged so the dull voice tracks the economy's state), false
+    // while it still pays — and the flag dies with the episode: when the
+    // lock equalizes the hulls ride exactly at BUMP_R, contact lapses, the
+    // ledger resets, and a fresh graze-only ride reads INTACT budget, not
+    // capped (measured: seed 7 spends at tick 141, resets at 246). The
+    // shell swaps in the dull capped voice on the flag. Wiring pins — a
+    // bypassed cap (bumpepcap) never spends a budget, so the zero-sink set
+    // empties and they go red.
+    const preBumps = grind.bumpEvents.filter((e) => e.t < grind.spentTick)
+    const coreBumps = grind.bumpEvents.filter((e) => grind.zeroTicks.has(e.t))
+    const tailBumps = grind.bumpEvents.filter((e) => e.t > grind.lastLawTick + 24)
+    ok('QA #6907: the forced lock spends its episode budget mid-run',
+        grind.spentTick >= 0, `spentTick=${grind.spentTick}`)
+    ok('QA #6907: bump events before the budget is spent are NOT flagged capped',
+        preBumps.length > 0 && preBumps.every((e) => e.capped === false), `pre=${preBumps.length}`)
+    ok('QA #6907: every bump on a zero-sink law tick IS flagged capped — the free hit reads',
+        coreBumps.length > 0 && coreBumps.every((e) => e.capped === true), `core=${coreBumps.length}`)
+    ok('QA #6907: the flag dies with the episode — a quiet fresh graze ride is NOT capped',
+        tailBumps.length > 0 && tailBumps.every((e) => e.capped === false), `tail=${tailBumps.length}`)
 
     // (c) the episode resets when the pair separates — a fresh bump pays again
     // (the cap is per-episode, not per-race)
