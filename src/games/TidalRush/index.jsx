@@ -320,6 +320,15 @@ const TidalRushGame = () => {
         let settleKnot = gs.crafts.map(() => 0)
         // #6301 item 1: per-hull trough-bite edge flag (rising edge only)
         let biteHot = gs.crafts.map(() => false)
+        // #6301 item 2: the grade gates — slope thresholds that fire the climb
+        // groan / dive whoosh and the climb spray. Calibrated on 21k grounded
+        // ticks (seeds 7/9/13/21 + storm 99/101): p1 −0.42 / p99 +0.52; ≥0.20
+        // fires on 16.8% of ticks, ≤−0.18 on 14.5% — felt, not machine-gunned.
+        // The shared cooldown keeps a choppy face to one voice.
+        const CLIMB_GRADE = 0.20
+        const RIDE_GRADE = -0.18
+        const GRADE_SND_GAP = 0.5
+        let gradeSndT = 0
         let seatAirLit = false
         // #3280: smoothed grab-pose weights per hull (flip rail / handstand bow)
         const grabW = gs.crafts.map(() => ({ f: 0, h: 0 }))
@@ -566,6 +575,11 @@ const TidalRushGame = () => {
             // strength — a kiss barely whispers, a slam lands heavy.
             pop: (s) => { audioController.playNoise(0.05, 0.025 + 0.05 * s); audioController.playSweep(680, 1450, 0.09, 'triangle', 0.025 + 0.04 * s) },
             absorb: (s) => { audioController.playSweep(118, 44, 0.22, 'sine', 0.07 + 0.08 * s); audioController.playNoise(0.12, 0.035 + 0.05 * s) },
+            // #6301 item 2: the sea's grade gets a voice. CLIMB is a low strain
+            // groan as the hull grinds up a face; RIDE is an airy rising whoosh
+            // as it drops down one — WR64 sells crests and troughs with audio.
+            climb: () => { audioController.playSweep(96, 68, 0.34, 'sawtooth', 0.06); audioController.playNoise(0.2, 0.03) },
+            ride: () => { audioController.playSweep(320, 760, 0.3, 'sine', 0.055); audioController.playNoise(0.24, 0.04) },
             // #3281: a deep inverted slam gets its own tail — a low, heavy trough
             landInverted: () => { audioController.playSweep(330, 88, 0.32, 'sawtooth', 0.11); audioController.playNoise(0.30, 0.15) },
             // slice 6 — THE EXIT: the drive-out has a voice. A clean exit
@@ -918,6 +932,16 @@ const TidalRushGame = () => {
                 // #3280: the catch of the rail as a grab starts (one creak per grab)
                 if (p.grab !== 'none' && prevGrab === 'none') sfx.grab()
                 prevGrab = p.grab
+                // #6301 item 2: the grade speaks. Climbing a face gets a strain
+                // groan, dropping down one a rising whoosh — the slope coupling
+                // already bleeds speed here; now the player hears WHY. One voice
+                // per GRADE_SND_GAP, post-GO only, never hushed or airborne.
+                gradeSndT -= DT
+                if (!hushed && !p.airborne && gs.lightPhase >= 1 && gradeSndT <= 0) {
+                    const g = p.slope || 0
+                    if (g >= CLIMB_GRADE && p.speed > 3) { sfx.climb(); gradeSndT = GRADE_SND_GAP }
+                    else if (g <= RIDE_GRADE && p.speed > 5) { sfx.ride(); gradeSndT = GRADE_SND_GAP }
+                }
                 // a quiet, periodic wave swell — the bay breathing under the ride
                 waveAmbT -= DT
                 if (waveAmbT <= 0) { waveAmbT = 2.2 + Math.random() * 1.1; audioController.ambNoise(0.55, 0.045) }
@@ -1104,6 +1128,14 @@ const TidalRushGame = () => {
                         c.z + Math.cos(c.heading) * 2.0)
                 } else if (!bite) {
                     biteHot[c.id] = false
+                }
+                // #6301 item 2: climbing sprays — the bow throws white water up
+                // the face, lighter than the trough bite's punch, on the same
+                // cadence so it reads as effort, not noise.
+                const climbing = !c.airborne && (c.slope || 0) >= CLIMB_GRADE && c.speed > 3
+                if (climbing && gs.tick % 3 === 0) {
+                    spraySpawn(spray, c.x + Math.sin(c.heading) * 1.8, c.y + 0.14,
+                        c.z + Math.cos(c.heading) * 1.8, 2, 0.75, 2.6, false, 0.45)
                 }
                 // emit-time wake width — the spray arms (#3342) and the ribbon share it
                 const wakeW = 0.55 + c.speed * 0.085 + (c.boosting ? 0.5 : 0)
@@ -1452,7 +1484,9 @@ const TidalRushGame = () => {
                 // fully into frame. The legs still read as a dark mass against
                 // the dark deck — that part needs a pose-layer fix, parked on
                 // the issue with the diagnostic.
-                : Math.max(waveY + 2.6, p.y + 2.4)
+                // #6301 item 2: on a climb the eye dips (bounded, one-sided) so
+                // the nose-up pitch reads as the hull grinding up the face.
+                : Math.max(waveY + 2.6, p.y + 2.4) - Math.min(0.35, Math.max(0, p.slope || 0) * 1.2)
             if (!camInit) { camPos.set(tx, ty, tz); camInit = true }
             const k = 1 - Math.exp(-4.2 * DT)
             camPos.x += (tx - camPos.x) * k
@@ -1464,7 +1498,9 @@ const TidalRushGame = () => {
             }
             camera.position.copy(camPos)
             camera.lookAt(p.x + fx * 5.5, p.y + (attractMode ? 1.2 : 0.2), p.z + fz * 5.5)
-            const wantFov = 60 + Math.min(14, p.speed * 0.85)
+            // #6301 item 2: the downhill cam pull — a one-sided FOV widen (cap
+            // +5) as the hull drops down a face; climbs keep the composed frame.
+            const wantFov = 60 + Math.min(14, p.speed * 0.85) + Math.min(5, Math.max(0, -(p.slope || 0)) * 10)
             camera.fov += (wantFov - camera.fov) * 0.06
             camera.updateProjectionMatrix()
 
