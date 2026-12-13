@@ -856,7 +856,8 @@ export function grudgeGhost(gs, side, uid) {
     if (!floor && (age < 0 || age >= fade)) return null
     const seen = gs.lastSeen[side][uid]
     if (!seen) return null
-    return { c: seen.c, r: seen.r, fresh: floor ? 1 : 1 - age / fade }
+    // 7082 — carry the grudge count so the ghost can carry the depth
+    return { c: seen.c, r: seen.r, fresh: floor ? 1 : 1 - age / fade, n: e.n }
 }
 
 // THE GRUDGE HUNT (rung 9, restored by rung 13): the hottest living grudged

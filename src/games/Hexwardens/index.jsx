@@ -145,7 +145,8 @@ export default function HexwardensGame() {
             const live = screenRef.current === 'play' && !!gs && !gs.end
             const isCornered = live && cornered(gs, 0)
             const isBleeding = live && bleeds(gs, 0)
-            const isTolling = live && !isCornered && !isBleeding && tolls(gs)
+            const onFloor = isCornered || isBleeding // 7082: on the floor the grudge never cools
+            const isTolling = live && !onFloor && tolls(gs)
             if (live) {
                 const bkey = isCornered || isBleeding ? 'floor' : isTolling ? 'toll' : ''
                 if (lastBanner !== null && bkey && bkey !== lastBanner) {
@@ -214,7 +215,7 @@ export default function HexwardensGame() {
                 if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
                 else {
                     if (row.seen) tags.push({ t: 'IN SIGHT', cls: 'text-sky-200/70' })
-                    if (row.w > 0) tags.push({ t: `${isTolling ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling ? 'text-emerald-300' : 'text-rose-300' })
+                    if (row.w > 0) tags.push({ t: onFloor ? 'HOLDING' : `${isTolling ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling ? 'text-emerald-300' : 'text-rose-300' })
                     else if (!row.seen) tags.push({ t: 'COOLED', cls: 'text-white/40' })
                 }
                 const head = document.createElement('div')
@@ -248,7 +249,8 @@ export default function HexwardensGame() {
                 // banner reads, for the enemy's half (rung 18's own law).
                 const isCornered1 = cornered(gs, 1)
                 const isBleeding1 = bleeds(gs, 1)
-                const isTolling1 = !isCornered1 && !isBleeding1 && tolls(gs)
+                const onFloor1 = isCornered1 || isBleeding1 // 7082: on the floor the grudge never cools
+                const isTolling1 = !onFloor1 && tolls(gs)
                 const divider = document.createElement('div')
                 divider.className = 'mt-2 pt-2 border-t border-white/20 text-white/60 font-bold text-[9px] tracking-wider'
                 divider.textContent = 'THE ENEMY REMEMBERS YOU'
@@ -260,7 +262,7 @@ export default function HexwardensGame() {
                     head.className = row.alive ? 'text-amber-100 font-bold' : 'text-emerald-300 font-bold'
                     const tags = []
                     if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
-                    else if (row.w > 0) tags.push({ t: `${isTolling1 ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling1 ? 'text-emerald-300' : 'text-rose-300' })
+                    else if (row.w > 0) tags.push({ t: onFloor1 ? 'HOLDING' : `${isTolling1 ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling1 ? 'text-emerald-300' : 'text-rose-300' })
                     else tags.push({ t: 'COOLED', cls: 'text-white/40' })
                     head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}`
                     for (const tag of tags) {
