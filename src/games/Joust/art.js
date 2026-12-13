@@ -408,7 +408,12 @@ export function paintSky(ctx, W, H, groundY, t) {
     // is an integer fillRect from the ridgeHeight field, and the haze rim is
     // a 1px row on the column tops, so the sky keeps the frame's fillRect
     // discipline (the old sawtooth path/stroke repeated every 37 px, #5952)
-    const ridge = (col, rim, seed, topBase, scale) => {
+    // A ridge is land, not a paper cut-out: base sheet + a 2 px crest band in
+    // the ridge's own hi tone (volume under the lit crest) + seeded strata
+    // speckle in the body (grain at the era's density, same LCG discipline as
+    // the star echo row) + the horizon light on the crest at a readable alpha.
+    // Flat bands only — no gradients, no strokes; the fillRect discipline holds.
+    const ridge = (col, hi, lo, rim, seed, topBase, scale) => {
         const tops = []
         ctx.fillStyle = col
         for (let x = 0; x < W; x++) {
@@ -416,13 +421,26 @@ export function paintSky(ctx, W, H, groundY, t) {
             tops.push(top)
             ctx.fillRect(x, top, 1, groundY - top)
         }
+        ctx.fillStyle = hi
+        for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x] + 1, 1, 2)
+        let s = seed >>> 0
+        ctx.fillStyle = lo
+        for (let x = 0; x < W; x++) {
+            const depth = groundY - tops[x]
+            for (let k = 0; k < 3; k++) {
+                s = (Math.imul(s, 1103515245) + 12345) >>> 0
+                if ((s >> 8) % 3 !== 0) continue
+                const dy = 4 + (s % Math.max(1, depth - 4))
+                ctx.fillRect(x, tops[x] + dy, 1, 1)
+            }
+        }
         // the horizon light catches the peaks, so the ridge reads as a
         // silhouette, not a cut-out
         ctx.fillStyle = rim
         for (let x = 0; x < W; x++) ctx.fillRect(x, tops[x], 1, 1)
     }
-    ridge('#241c50', 'rgba(248,170,90,0.22)', 7919, groundY - 10, 1)
-    ridge('#2e2258', 'rgba(248,170,90,0.14)', 104729, groundY - 6, 0.62)
+    ridge('#241c50', '#2e2560', '#1b1440', 'rgba(252,178,88,0.40)', 7919, groundY - 10, 1)
+    ridge('#2e2258', '#392b6a', '#251b48', 'rgba(252,178,88,0.26)', 104729, groundY - 6, 0.62)
 }
 
 export function paintLava(ctx, x0, x1, top, H, t) {
