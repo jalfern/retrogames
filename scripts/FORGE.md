@@ -50,8 +50,10 @@ AGENTS.md wins.
     outranks `next` but never a half-built `building` corpse, step 1b), then
     any issue labeled `next` (Jon's manual override), then the oldest
     `game-queue`, then the oldest unclaimed player `feedback` bug (the QA
-    lane's own `QA — …` passes never enter the builder ladder — #6178) —
-    builders work the whole queue games-first (#1258, "builders the
+    lane's own `QA — …` passes never enter the builder ladder — #6178),
+    then the oldest unheld `bug` (#7131, the bottom rung: a lane-filed
+    harness/forge note is builder work from birth) — builders work the
+    whole queue games-first (#1258, "builders the
     reverse"); items labeled
     `building-qa` are held by the QA lane and never candidates, and items
     labeled `lane:manual` belong to hand-run lanes (docs/MANUAL-LANE.md) — also never candidates. NEVER adopt an unlabeled issue, and never one labeled
@@ -98,8 +100,12 @@ AGENTS.md wins.
     and harness work are never builder candidates. **One ship per session
     still holds:** the one item you claimed, game or player bug.
     **Never idle the builder (#841).** If the ladder is empty — no corpse,
-    steer, `next`, queued game or open player `feedback` bug — do not STOP
-    and do not idle: run a flagship polish stage instead. Pick one of Jon's
+    steer, `next`, queued game, open player `feedback` bug or open unheld
+    `bug` (#7131) — do not STOP and do not idle: run a flagship polish
+    stage instead. **Filing rule (#7131):** a lane labels every bug note it
+    files `bug` AT FILING TIME — `bug` is the bottom rung's routing label,
+    so notes are routable from birth and an idle slot claims them before
+    never-dry POLISH ever files. Pick one of Jon's
     flagship games in his order —
     **SSX, Emberwood, COMET DRIFT HD, Myst, DOUBLE DRAGON, R-TYPE** — the last
     two join by Jon's answered #2795 ("both flagships starting with double
@@ -117,8 +123,12 @@ AGENTS.md wins.
     (step 2's claim + worktree) and build it as one stage: it is game code,
     so it counts for AGENTS.md rule 4.
 
-    **NEVER RUN DRY (#1571) — the last rung.** When the flagship stage is
-    spent (every flagship gap owned), do NOT stop and do NOT ask "what next?"
+    **NEVER RUN DRY (#1571) — the last rung.** Since #7131 the bottom `bug`
+    rung sits between the normal ladder and this stage: a never-dry-kicked
+    session runs the ladder — bug rung included — before it files anything,
+    and polish is the last resort, not the second-to-last. When the flagship
+    stage is spent (every flagship gap owned), do NOT stop and do NOT ask
+    "what next?"
     — Jon's standing rule: the lanes never run dry. Pick the weakest game on
     the WHOLE shelf: `weakestStage` scores every registry title by open QA
     feedback naming it plus the README honest gaps nobody owns, skips any
