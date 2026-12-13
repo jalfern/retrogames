@@ -430,6 +430,112 @@ console.log('— mini-turbo (#7045) —')
             ramp && chirp ? 'spark ramp + both chirps wired' : 'spark ramp or mini chirp not found in index.jsx')
     }
 }
+console.log('— mini-turbo hop (#7087) —')
+{
+    // the release pop: ANY held drift releases into a hop. Same pinned-to-
+    // the-start-straight pattern as the mini-turbo section — no corner, no
+    // traffic, only the pop rule under test. The pop is FEEL, never
+    // handling: the stream-identity pin below is the law.
+    const fresh = () => {
+        const g2 = makeGame(); g2.phase = 'race'
+        const k = g2.karts[0]
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        return { g2, k }
+    }
+    const charge = (g2, k, ticks) => {
+        const px = k.x, py = k.y, pa = k.a
+        for (let i = 0; i < ticks; i++) {
+            k.x = px; k.y = py; k.a = pa; k.v = CFG.top
+            step(g2, { u: true, drift: true, r: true })
+        }
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt1)
+        g2.events.length = 0
+        step(g2, { u: true })
+        const ev = g2.events.find((e) => e.e === 'hop')
+        check('a charged drift release pops the kart', k.hopT > 0 && !!ev && ev.lvl === 1,
+            `hopT ${k.hopT} ${ev ? `lvl ${ev.lvl}` : 'no hop event'}`)
+    }
+    {
+        // the original pops on ANY release — the charge decides the boost,
+        // not the pop
+        const { g2, k } = fresh()
+        charge(g2, k, 1)
+        g2.events.length = 0
+        step(g2, { u: true })
+        const ev = g2.events.find((e) => e.e === 'hop')
+        check('a one-tick drift still pops (lvl 0)', k.hopT > 0 && !!ev && ev.lvl === 0,
+            `hopT ${k.hopT} ${ev ? `lvl ${ev.lvl}` : 'no hop event'}`)
+    }
+    {
+        const { g2, k } = fresh()
+        for (let i = 0; i < 20; i++) step(g2, { u: true })
+        check('no drift, no pop', k.hopT === 0 && !g2.events.some((e) => e.e === 'hop'), `hopT ${k.hopT}`)
+    }
+    {
+        // the pop is feel, not handling: with the hop disabled the race
+        // stream must be byte-identical — nothing that moves reads hopT
+        const run = () => {
+            const { g2, k } = fresh()
+            const hashes = []
+            charge(g2, k, CFG.mt2)
+            step(g2, { u: true })
+            for (let i = 0; i < 40; i++) { step(g2, { u: true, r: i % 7 < 3 }); hashes.push(stateHash(g2)) }
+            return hashes.join(',')
+        }
+        const withHop = run()
+        const keep = CFG.hopDur
+        CFG.hopDur = 0
+        const withoutHop = run()
+        CFG.hopDur = keep
+        check('the hop never touches the race stream (hash-identical with the hop off)',
+            withHop === withoutHop && withHop.length > 0, `len ${withHop.length}`)
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt2)
+        step(g2, { u: true })
+        check('the kart is airborne after the pop', k.hopT > 0, `hopT ${k.hopT}`)
+        g2.shells.push({ x: k.x, y: k.y, a: k.a, v: 0, life: 5, from: 'DAISY' })
+        step(g2, { u: true })
+        check('a hit cancels the hop mid-air', k.spinT > 0 && k.hopT === 0, `spinT ${k.spinT} hopT ${k.hopT}`)
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt1)
+        step(g2, { u: true })
+        g2.events.length = 0
+        for (let i = 0; i < CFG.hopDur + 2; i++) step(g2, { u: true })
+        check('the hop lands — no hover', k.hopT === 0 && g2.events.some((e) => e.e === 'land' && e.who === 'PLAYER'),
+            `hopT ${k.hopT}`)
+    }
+    {
+        // the certified line must still WIN and pop on its own — the hop is
+        // part of the shipped machine, not a lab fixture. Count only hops
+        // with real air behind them (hopT > 0), so a dead hop state reads
+        // red here too, not just in the lab pins.
+        const g2 = makeGame()
+        let hops = 0; let ticks2 = 0
+        while (!g2.end && ticks2 < 60 * 150) {
+            step(g2, decide(g2)); ticks2++
+            for (const ev of g2.events) if (ev.e === 'hop' && ev.who === 'PLAYER' && g2.karts[0].hopT > 0) hops++
+            g2.events.length = 0
+        }
+        check('the certified autopilot still WINS and pops on its own', g2.end === 'win' && hops >= 2,
+            `${g2.end} in ${fmtTime(g2.karts[0].finishT)}, ${hops} player hops`)
+    }
+    {
+        const jsxHop = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const lift = /P\.hopT > 0 \? Math\.sin\(Math\.PI \* \(1 - P\.hopT \/ CFG\.hopDur\)\)/.test(jsxHop) &&
+            /it\.o\.hopT > 0 \? Math\.sin\(Math\.PI \* \(1 - it\.o\.hopT \/ CFG\.hopDur\)\)/.test(jsxHop)
+        const puff = /ev\.e === 'land' && ev\.who === 'PLAYER'/.test(jsxHop)
+        const pop = /ev\.e === 'hop' && ev\.who === 'PLAYER'/.test(jsxHop)
+        check('the renderer lifts the hopping kart, puffs the landing and pops the sfx (#7087)',
+            lift && puff && pop, `lift ${lift} puff ${puff} pop ${pop}`)
+    }
+}
 {
     const g2 = makeGame()
     g2.phase = 'race'
