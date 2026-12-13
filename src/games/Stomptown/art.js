@@ -93,13 +93,30 @@ export function drawSky(ctx, cityIndex, t, stars, clouds) {
         ctx.fillRect(sx - sr, y, sr * 2, 2 + i * 2.2)
     }
     ctx.restore()
+    // Lit clouds (#6891): every lobe gets a vertical gradient — dark crown on
+    // top, warm underside toward the sun's hue — instead of one flat
+    // silhouette fill. Strength falls off with distance from the sun disc, so
+    // near the sun the banks glow from below and far away they stay shadow.
+    const sn = parseInt(P.sun[1].slice(1), 16)
     for (const c of clouds) {
         const cx = ((c.x * W + t * c.sp) % (W + 500)) - 250
         const cy = c.y * H * 0.7
-        ctx.fillStyle = `rgba(18,10,28,${c.a + 0.25})`
-        ctx.beginPath(); ctx.ellipse(cx, cy, c.s, c.s * 0.26, 0, 0, 6.28); ctx.fill()
-        ctx.beginPath(); ctx.ellipse(cx - c.s * 0.55, cy + c.s * 0.12, c.s * 0.5, c.s * 0.18, 0, 0, 6.28); ctx.fill()
-        ctx.beginPath(); ctx.ellipse(cx + c.s * 0.5, cy + c.s * 0.14, c.s * 0.46, c.s * 0.16, 0, 0, 6.28); ctx.fill()
+        const lit = Math.max(0.15, Math.min(1, 1 - Math.abs(cx - sx) / (W * 0.85)))
+        const wr = Math.round(18 + (((sn >> 16) & 255) - 18) * lit * 0.6)
+        const wg = Math.round(10 + (((sn >> 8) & 255) - 10) * lit * 0.6)
+        const wb = Math.round(28 + ((sn & 255) - 28) * lit * 0.6)
+        const lobes = [
+            [cx, cy, c.s, c.s * 0.26],
+            [cx - c.s * 0.55, cy + c.s * 0.12, c.s * 0.5, c.s * 0.18],
+            [cx + c.s * 0.5, cy + c.s * 0.14, c.s * 0.46, c.s * 0.16],
+        ]
+        for (const [lx, ly, rx, ry] of lobes) {
+            const lg = ctx.createLinearGradient(0, ly - ry, 0, ly + ry * 1.2)
+            lg.addColorStop(0, `rgba(18,10,28,${Math.min(0.92, c.a + 0.28)})`)
+            lg.addColorStop(1, `rgba(${wr},${wg},${wb},${c.a + 0.14})`)
+            ctx.fillStyle = lg
+            ctx.beginPath(); ctx.ellipse(lx, ly, rx, ry, 0, 0, 6.28); ctx.fill()
+        }
     }
     const hz = ctx.createLinearGradient(0, GROUND - 170, 0, GROUND)
     hz.addColorStop(0, hexA(P.haze, 0)); hz.addColorStop(1, hexA(P.haze, 0.55))
