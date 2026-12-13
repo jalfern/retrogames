@@ -198,16 +198,20 @@ if (( ! WAIT )); then
 fi
 
 echo "redmain-verify: waiting for run $new_id (up to 2 h)…"
-status=""
+# `run_status`, NOT `status`: in zsh `status` is a read-only special (alias of
+# $?), so assigning to it kills the script — every --wait used to die here
+# right after dispatch ("read-only variable: status", exit 1), skipping the
+# block-to-verdict and the final main-ok proof.
+run_status=""
 conclusion=""
 for _ in {1..240}; do
     sleep 30
     line=$(gh run view "$new_id" --repo "$REPO" --json status,conclusion --jq '"\(.status) \(.conclusion // "")"' 2>/dev/null)
-    status=${line%% *}
+    run_status=${line%% *}
     conclusion=${line#* }
-    [[ "$status" == completed ]] && break
+    [[ "$run_status" == completed ]] && break
 done
-if [[ "$status" != completed ]]; then
+if [[ "$run_status" != completed ]]; then
     echo "redmain-verify: run $new_id still going after 2 h — inconclusive" >&2
     exit 3
 fi
