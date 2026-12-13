@@ -11204,8 +11204,8 @@ second voice — the RATE. `paceRead(win)` in ghost.js is a pure law over a
 tick-stamped ring of `{tick, delta}` samples (the money-axis delta the
 same `raceDelta` already feeds the chip's first voice): it takes the
 drift between the window's first and last sample, divides by the span in
-seconds, and names the drift. `GAINING` above +8 pts/s, `FALLING BACK`
-below −8, `STEADY` inside the deadband — and `null` while the history is
+seconds, and names the drift. `GAINING` above +4 pts/s, `FALLING BACK`
+below −4, `STEADY` inside the deadband — and `null` while the history is
 thin (fewer than two samples, or a span under `PACE_MIN_SPAN` = 180
 ticks): silence, never a guess. The ring is `PACE_WINDOW` = 360 ticks
 (six seconds of race) wide; the cabinet samples one point per sim tick
@@ -11248,9 +11248,16 @@ the front as the window slides.
 **Honest gaps left.** The voice reads the MONEY axis only — a letters-only
 surge is silence or STEADY, never GAINING (the delta the ring samples is
 `raceDelta.scoreDelta`; the letter tie-break has no rate of its own). The
-window width (360 ticks) and the deadband (8 pts/s) are feel numbers set
-once and never playtested — the gates own the calibration, and a slower
-drift than the deadband is by design a STEADY race, not a quiet one. The
+window width (360 ticks) remains a feel number set once and never
+playtested — measured over the witness line, every window rate is 0 or
+≥165 pts/s, so the band edges a pro race never touches; the gates own the
+calibration, and a slower drift than the deadband is by design a STEADY
+race, not a quiet one. The deadband is no longer one of them (#5840): it
+is DERIVED from the trick economy — below the lone floor quantum's rate
+(Manual 30 → 5.0 pts/s) so every trick speaks, at the lone spark
+ceiling's rate (grind grab spark 24 → 4.0 pts/s) so a skim stays quiet;
+4 is the only integer the economy allows, and grindcheck's #5840 laws
+derive the band (`pacedead` re-imports the old feel number — caught). The
 word describes the RACE's pace, not the player's: both sides paying fast
 with the gap flat reads STEADY, because the gap IS steady — a per-side
 pace curve would need history the ghost's pad log does not carry. And the

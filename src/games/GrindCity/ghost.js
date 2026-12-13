@@ -114,8 +114,16 @@ export const PACE_WINDOW = 360
 export const PACE_MIN_SPAN = 180
 /** The deadband (points per second): |rate| under this reads STEADY. Money
  *  pays in chunks, so a window that caught one side's trick and the other's
- *  quiet genuinely moves; a window where both sides skim reads steady. */
-export const PACE_DEADBAND = 8
+ *  quiet genuinely moves; a window where both sides skim reads steady.
+ *  DERIVED from the trick economy (#5840 — the old 8 was a feel number that
+ *  hid the quanta it was meant to filter): the floor quantum (Manual, 30)
+ *  paid ALONE in one window moves the delta at 30·60/360 = 5.0 pts/s, and
+ *  the spark class tops out at the grind grab spark — 12 × the lipPay
+ *  ceiling = 24 → 4.0 pts/s alone. The deadband sits between them: every
+ *  trick speaks, every lone skim stays quiet — 4 is the only integer the
+ *  economy allows, and grindcheck derives the band (MUT=pacedead proves
+ *  the teeth). */
+export const PACE_DEADBAND = 4
 /** The WORD axis's deadband (letters per second): ZERO, by law — the word
  *  pays in discrete landings, not chunks: a single S-K-A-T-E landing inside
  *  the window moved the race, so any drift at all is motion, and the voice
