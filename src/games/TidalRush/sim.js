@@ -226,7 +226,12 @@ export const SKIM_RATE = 3.0    // rad/s the heading rolls toward the shore tang
 const BOOST_DRAIN = 0.30      // meter per second while sprinting
 const GATE_R = 9.0            // judgement radius around a buoy
 const SKIP_MARGIN = 14        // past the gate line by this much unjudged = miss
-const PENALTY_T = 1.5         // throttle choked this long after a miss
+const PENALTY_T = 1.5         // throttle choked this long after a FULL skip
+const PENALTY_GRAZE = 0.75     // rung 41 (#6865): a wrong-side clip AT the buoy
+                              // chokes shorter — the census (probe-tidal-miss-
+                              // census) measured hero misses 30/36 wrong-side
+                              // grazes vs 6 skips: the flat 1.5 s billed the
+                              // common near-miss the same as the dropped gate.
 const PENALTY_CAP = 0.35
 // Rung 36 (#6788): THE FALSE-START LAW — the lights stop being theater. The
 // reds force every pad to NO, but a seat's raw throttle is still in hand:
@@ -500,7 +505,10 @@ function judgeGate(gs, c, g, i) {
         if (c.id === 0) gs.score += 100
         if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'pass', i, id: c.id })
     } else {
-        c.penalty = PENALTY_T
+        // rung 41 (#6865): the clip AT the buoy pays the shorter GRAZE choke —
+        // the hull reached the gate, it just rode the wrong side. The full skip
+        // (below) keeps PENALTY_T: dropping the whole gate stays the dearer miss.
+        c.penalty = PENALTY_GRAZE
         c.boost = Math.max(0, c.boost - 0.25)
         if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'miss', i, id: c.id })
     }

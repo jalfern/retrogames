@@ -65,6 +65,9 @@ if (MUT) {
     const ANCHORS = {
         // RED passes from ANY side — the slalom's core must notice.
         judge: { from: "const want = g.color === 'red' ? -1 : 1", to: 'const want = 1', note: 'RED-side judgement muted' },
+        // rung 41 (#6865): the graded tier dies — a wrong-side graze bills the
+        // full skip's choke again, overcharging the census-dominant miss mode.
+        grazeflat: { from: 'const PENALTY_GRAZE = 0.75', to: 'const PENALTY_GRAZE = 1.5', note: 'grazes bill flat like full skips — the tier dies' },
         // STORM laps stop re-rolling the swell — "changes lap to lap" dies.
         swell: { from: 'gs.seaTarget = stormSea(gs.seed, c.lap)', to: 'gs.seaTarget = gs.seaTarget', note: 'per-lap swell re-roll pinned' },
         // the squall front freezes — the new sea never arrives.
@@ -491,6 +494,32 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     for (let i = 0; i < 40 && g2.crafts[0].judged[0] === 0; i++) step(g2, { throttle: 1, steer: 0, brake: false, a: false, b: false })
     ok('RED judged a miss from the wrong side', g2.crafts[0].judged[0] === -1)
     ok('a miss chokes the throttle', g2.crafts[0].penalty > 0)
+
+    // rung 41 (#6865): the miss penalty is GRADED, not flat. The census
+    // (probe-tidal-miss-census, 12 runs) measured hero misses 30/36 wrong-side
+    // grazes vs 6 full skips — the flat 1.5 s billed the common near-miss the
+    // same as the dropped gate. A clip AT the buoy now pays the GRAZE tier
+    // (half the skip's choke); a full skip keeps PENALTY_T. Both still choke.
+    {
+        // the judgement runs BEFORE the drive's decay inside the step, so the
+        // first observable penalty is the tier minus one tick (DT = 1/60) —
+        // bit-exact, and it moves the moment a rung retunes either tier.
+        const graze = g2.crafts[0].penalty // wrong-side clip, judged this tick
+        ok('a wrong-side graze chokes at the GRAZE tier (0.75 s, not the flat 1.5)',
+            graze === 0.75 - 1 / 60, String(graze))
+        const g3 = makeGame(7)
+        const p3 = g3.crafts[0]
+        // 20 m PAST the gate line, unjudged: the full skip still bills 1.5 s
+        p3.x = g0.x + g0.tangent.x * 20; p3.z = g0.z + g0.tangent.z * 20
+        p3.heading = Math.atan2(g0.tangent.x, g0.tangent.z); p3.speed = 12
+        p3.progress = g0.arc + 20
+        p3.progIdx = Math.round(((g0.arc + 20) / g.course.len) * 720) % 720
+        for (let i = 0; i < 10 && p3.judged[0] === 0; i++) step(g3, { throttle: 1, steer: 0, brake: false, a: false, b: false })
+        ok('a full skip still chokes at PENALTY_T (1.5 s)',
+            p3.judged[0] === -1 && p3.penalty === 1.5 - 1 / 60, `${p3.judged[0]} ${p3.penalty}`)
+        ok('the tier bites: a graze costs less time than the dropped gate',
+            graze < p3.penalty, `${graze} vs ${p3.penalty}`)
+    }
 
     const y1 = makeGame(7); const gy = y1.course.gates[1]
     const latY = { x: gy.tangent.z, z: -gy.tangent.x }
