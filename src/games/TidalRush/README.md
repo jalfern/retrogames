@@ -2534,7 +2534,7 @@ measured constant.
 wind-up. Launch, sea and exit laws untouched; zero rng (the step is a
 constant, the lockstep stream never moves).
 
-### The proof — 563/563, the mutant and the census
+### The proof — 567/567, the mutant and the census
 
 Post-cure census (`probe-tidal-air-census.mjs`, mirrored `HAND_STEP` 0.16):
 the full charge pays — hand-armed 3/3 banked **3 across 12 races** (RIVAL1 1,
@@ -2543,7 +2543,7 @@ now fly the window. The pins (tidalcheck): the arithmetic window-vs-ceiling
 pin (hand-copied census constants: 0.644 ≤ 0.65), the forced-skim wiring pin
 at the measured ceiling (vy=2.8/lift=0.6 → a 0.767 s air pays 3/3 and banks
 the 0.34 — under the old step this same air paid ONE chunk), the hand-copy
-match, and the rung-8 mirror re-fit at `HS = 0.16`. Win gates held — 563/563,
+match, and the rung-8 mirror re-fit at `HS = 0.16`. Win gates held — 567/567,
 the autoPad P1 gates on both bays included. Proven it can fail —
 `handstep40` (the step back at 0.4: window 1.364 s > the 0.70 s armed
 ceiling; the rung-23 mutant `handstep50` retires into it) reddens 4 pins,
