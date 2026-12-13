@@ -612,16 +612,17 @@ export function paint(ctx, gs, fx, now) {
         if (visibleTo(gs, 0, f.c, f.r)) continue
         const g = grudgeGhost(gs, 0, f.id)
         if (!g) continue
+        const dn = Math.min(g.n || 1, 3) // 7082: depth — the memory ghost carries the grudge's weight
+        const a = Math.min(0.9, (0.08 + 0.3 * g.fresh) * (1 + 0.35 * (dn - 1)))
         const gx = OX + hexX(g.c, g.r)
         const gy = OY + hexY(g.r) - gs.tiles[key(g.c, g.r)].elev * LIFT
-        const a = 0.08 + 0.3 * g.fresh
         fx.ghostSeen.set(f.id, { c: g.c, r: g.r, a })
         drawn.add(f.id)
         hexPath(ctx, gx, gy)
         ctx.strokeStyle = `rgba(159,180,255,${a})`
-        ctx.lineWidth = 1
+        ctx.lineWidth = 1 + 0.4 * (dn - 1)
         ctx.stroke()
-        ctx.beginPath(); ctx.arc(gx, gy, 2.5, 0, Math.PI * 2)
+        ctx.beginPath(); ctx.arc(gx, gy, 2.5 + 1.0 * (dn - 1), 0, Math.PI * 2)
         ctx.fillStyle = `rgba(159,180,255,${a * 0.9})`
         ctx.fill()
     }
@@ -692,9 +693,11 @@ export function paint(ctx, gs, fx, now) {
         if (grudgeWeight(gs, 0, u.id) <= 0 && !grudgeHunt(gs, u)) continue
         const mx = OX + hexX(u.c, u.r)
         const my = OY + hexY(u.r) - gs.tiles[key(u.c, u.r)].elev * LIFT - 11
+        const g = grudgeGhost(gs, 0, u.id)
+        const dn = Math.min((g && g.n) || 1, 3) // 7082: the ember gains weight + opacity with the grudge
         const pulse = 0.5 + 0.5 * Math.sin(now / 180 + u.id * 2.1)
-        ctx.beginPath(); ctx.arc(mx, my, 1.6 + pulse * 0.7, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(159,180,255,${0.35 + 0.35 * pulse})`
+        ctx.beginPath(); ctx.arc(mx, my, 1.6 + pulse * 0.7 + 0.6 * (dn - 1), 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(159,180,255,${Math.min(1, (0.35 + 0.35 * pulse) * (1 + 0.35 * (dn - 1)))})`
         ctx.fill()
     }
 
