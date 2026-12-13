@@ -988,8 +988,8 @@ const TidalRushGame = () => {
                         // #6168 rung 29: the sheet READS the impact — count and
                         // tail scale with slam; spread/speed/life untouched.
                         const sheet = Math.round(14 + 16 * slam)
-                        spraySpawn(spray, c.x, c.y + 0.2, c.z, sheet, 3.4, 5.0, false)
-                        spraySpawn(spray, c.x, c.y + 0.15, c.z, Math.round(5 + 7 * slam), 0.45, 6.4, false, 0.85)
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, sheet, 3.4, 5.0, false, 0, true)
+                        spraySpawn(spray, c.x, c.y + 0.15, c.z, Math.round(5 + 7 * slam), 0.45, 6.4, false, 0.85, true)
                         // census: the read must VARY across sends and rise with
                         // impact — a constant sheet (the rung-29 disease) or an
                         // inverted mapping turns the leg red.
@@ -1010,15 +1010,15 @@ const TidalRushGame = () => {
                     }
                     if (c.lastLand === 'flip') {
                         const sx = Math.cos(c.heading), sz = -Math.sin(c.heading)
-                        spraySpawn(spray, c.x + sx * 1.3, c.y + 0.5, c.z + sz * 1.3, 7, 1.2, 7.2, false)
-                        spraySpawn(spray, c.x - sx * 1.3, c.y + 0.7, c.z - sz * 1.3, 7, 1.2, 6.0, false)
+                        spraySpawn(spray, c.x + sx * 1.3, c.y + 0.5, c.z + sz * 1.3, 7, 1.2, 7.2, false, 0, true)
+                        spraySpawn(spray, c.x - sx * 1.3, c.y + 0.7, c.z - sz * 1.3, 7, 1.2, 6.0, false, 0, true)
                         skiJolt[c.id] = 1.15
                         if (playing && c.id === mySeat()) sfx.landFlip()
                     } else if (c.lastLand === 'handstand') {
-                        spraySpawn(spray, c.x, c.y + 0.3, c.z, 16, 0.7, 9.0, false)
+                        spraySpawn(spray, c.x, c.y + 0.3, c.z, 16, 0.7, 9.0, false, 0, true)
                         rings.flash(c.x, c.y + 0.06, c.z)
-                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 18, 4.6, 7.2, false)
-                        spraySpawn(spray, c.x, c.y + 0.15, c.z, 8, 0.7, 8.0, false, 1.0)
+                        spraySpawn(spray, c.x, c.y + 0.2, c.z, 18, 4.6, 7.2, false, 0, true)
+                        spraySpawn(spray, c.x, c.y + 0.15, c.z, 8, 0.7, 8.0, false, 1.0, true)
                         skiJolt[c.id] = 1.35
                         if (playing && c.id === mySeat()) sfx.landInverted()
                     } else {
@@ -1093,6 +1093,11 @@ const TidalRushGame = () => {
                             const s = Math.min(1, (q - 0.7) / 0.3)
                             const bowX = c.x + Math.sin(c.heading) * 2.0
                             const bowZ = c.z + Math.cos(c.heading) * 2.0
+                            // Ambient on purpose: this is a per-tick stream while
+                            // q stays high, not a sparse one-shot — flagging it as
+                            // an event saturated the reserved ring (census: 2608
+                            // live evictions in 22 s). The money moment is the
+                            // landing slap; the bow stream churns with the rest.
                             spraySpawn(spray, bowX, c.y + 0.3, bowZ, Math.round(8 + 16 * s), 1.5, 6.0 + 3.0 * s, false, 0.6 + 0.3 * s)
                             spraySpawn(spray, bowX, c.y + 0.22, bowZ, Math.round(4 + 8 * s), 0.5, 7.5 + 2.5 * s, false, 0.9)
                         }
@@ -2085,6 +2090,16 @@ const TidalRushGame = () => {
                 // measurement for the touch fix (tidalpadcheck reads the
                 // handstand commit off it: brake AND throttle > 0.5, same sample).
                 pad: () => ({ ...padRef }),
+                // #6301 item 4: spray pool census — alive count per ring plus the
+                // eviction counters. evictMoney is the starvation watch: a live
+                // NON-wake particle (a slap droplet) recycled by any spawn.
+                spray: () => {
+                    let alive = 0, ev = 0
+                    for (let i = 0; i < spray.n; i++) {
+                        if (spray.life[i] > 0) { alive++; if (i >= spray.ev0) ev++ }
+                    }
+                    return { alive, ev, amb: alive - ev, evictWake: spray.evictWake, evictMoney: spray.evictMoney }
+                },
                 // #6168 rung 11: read-only hull + next-gate view so a human-like
                 // driver probe can steer the way a player's hands would (the pad
                 // is rebuilt from `keys` every tick, so probes drive press/release).

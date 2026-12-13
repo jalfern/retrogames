@@ -677,9 +677,21 @@ export function makeSpray(n = 700) {
     const life = new Float32Array(n)
     const vel = new Float32Array(n * 3)
     const wake = new Float32Array(n) // >0 = long-life wake foam (slower fade)
+    // #6301 item 4: the pool was ONE ring, so the ambient churn (wake foam at
+    // 1.6 s life + boost + carve fans, ~all of the spawn volume) recycled the
+    // landing-slap slots mid-flight on a storm trough run — the money moment
+    // truncated into static. Two disjoint rings now: ambient [0, ev0) takes the
+    // churn, event [ev0, n) is reserved for landings + bow punches and can only
+    // be recycled by another event. A pool too small to matter (hand-built
+    // test fixtures) reserves nothing and stays all-ambient. Eviction counters
+    // feed the DEV census.
+    const ev0 = n >= 256 ? n - Math.min(256, Math.max(128, n >> 2)) : n
     // arm: the ±1 toggle wakeSpray flips per emit (#3342) — seeded so every
     // hull starts on the same arm and replays place identically.
-    return { pts, geo, mat, pos, life, vel, wake, n, cursor: 0, arm: 1 }
+    return {
+        pts, geo, mat, pos, life, vel, wake, n, ev0,
+        cursor: 0, cursorE: ev0, arm: 1, evictWake: 0, evictMoney: 0,
+    }
 }
 
 // #3342 — long-life wake foam rides the ARMS of the V, not the centreline.
@@ -694,9 +706,22 @@ export function wakeSpray(sp, x, y, z, heading, width) {
     spraySpawn(sp, x + px * off, y, z + pz * off, 1, 0.34, 0.5, true)
 }
 
-export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0) {
+// #6301 item 4: `event` particles (landing slaps, bow punches — the money
+// moments) draw from the reserved ring [ev0, n); everything else, wake foam
+// included, draws from the ambient ring [0, ev0). The rings are disjoint, so
+// the ambient churn can never recycle a slap mid-flight; only another event
+// can, and events are sparse. Counters: evictWake = ambient churn over any
+// live slot (harmless by design), evictMoney = an event over a live event
+// slot — the true starvation the DEV census watches for (expect ≈ 0).
+export function spraySpawn(sp, x, y, z, count, spread, up, isWake, life = 0, event = false) {
+    // A pool without an explicit reservation (hand-built fixtures) is all-ambient.
+    const ev0 = sp.ev0 ?? sp.n
+    const useE = event && !isWake && ev0 < sp.n
     for (let k = 0; k < count; k++) {
-        const i = sp.cursor; sp.cursor = (sp.cursor + 1) % sp.n
+        let i
+        if (useE) { i = sp.cursorE; sp.cursorE = sp.cursorE + 1 >= sp.n ? ev0 : sp.cursorE + 1 }
+        else { i = sp.cursor; sp.cursor = sp.cursor + 1 >= ev0 ? 0 : sp.cursor + 1 }
+        if (sp.life[i] > 0) { if (i >= ev0) sp.evictMoney++; else sp.evictWake++ }
         sp.pos[i * 3] = x + (Math.random() - 0.5) * spread
         sp.pos[i * 3 + 1] = y + Math.random() * 0.2
         sp.pos[i * 3 + 2] = z + (Math.random() - 0.5) * spread
