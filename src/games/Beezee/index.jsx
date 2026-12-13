@@ -319,6 +319,57 @@ const BeeGame = () => {
         }
         writeSky(SKY.dayZen, SKY.dayHor)
 
+        // #6905 gap 2: the sky never moved — a static gradient reads as wallpaper.
+        // Drifting clouds: soft procedural lobes on a canvas texture, orbiting the
+        // dome at a slow rate, tinted by the same day → dusk → UV ramp as the dome
+        // (fog:false, like the sun and dome — atmosphere, not meadow). World clock
+        // only; read-only; keep() registers every material and texture with cleanup.
+        const cloudTex = keep(texFrom(256, 128, (x, w, h) => {
+            // Lobes sized so the top edge stays inside the canvas — the sun sat
+            // at the top of its disc and the old lobes clipped there, which read
+            // as a grey slab. Radii 38-56 px, centers 51-87 px vertically.
+            const lobes = [
+                [0.16, 0.62, 0.18], [0.30, 0.50, 0.22], [0.44, 0.42, 0.20], [0.58, 0.44, 0.21],
+                [0.72, 0.47, 0.19], [0.84, 0.60, 0.16], [0.36, 0.66, 0.18], [0.52, 0.62, 0.22], [0.68, 0.68, 0.15],
+            ]
+            for (const [cx, cy, r] of lobes) {
+                const g = x.createRadialGradient(w * cx, h * cy, 1, w * cx, h * cy, w * r)
+                g.addColorStop(0, 'rgba(255,255,255,0.98)')
+                g.addColorStop(0.45, 'rgba(255,255,255,0.62)')
+                g.addColorStop(1, 'rgba(255,255,255,0)')
+                x.fillStyle = g
+                x.beginPath(); x.arc(w * cx, h * cy, w * r, 0, 7); x.fill()
+            }
+            // Flatten the base: fade to nothing toward the bottom edge so the
+            // cloud sits grounded instead of glowing like a second sun.
+            x.globalCompositeOperation = 'destination-out'
+            const base = x.createLinearGradient(0, h * 0.62, 0, h)
+            base.addColorStop(0, 'rgba(0,0,0,0)')
+            base.addColorStop(1, 'rgba(0,0,0,1)')
+            x.fillStyle = base
+            x.fillRect(0, h * 0.62, w, h * 0.38)
+            x.globalCompositeOperation = 'source-over'
+        }))
+        // Deliberately small, far and slow: atmosphere, not scenery. Radii sit
+        // well inside the 220-m dome so no cloud ever slips past the horizon.
+        const cloudDefs = [
+            { r: 150, y: 62, base: 0.4, speed: 0.014, sx: 92, sy: 46, a: 0.72 },
+            { r: 132, y: 38, base: 1.8, speed: 0.020, sx: 64, sy: 32, a: 0.80 },
+            { r: 168, y: 80, base: 3.0, speed: 0.010, sx: 116, sy: 58, a: 0.52 },
+            { r: 118, y: 54, base: 4.4, speed: 0.025, sx: 52, sy: 26, a: 0.84 },
+            { r: 150, y: 30, base: 5.6, speed: 0.017, sx: 78, sy: 38, a: 0.72 },
+            { r: 104, y: 70, base: 2.5, speed: 0.028, sx: 44, sy: 22, a: 0.78 },
+            { r: 140, y: 50, base: 5.0, speed: 0.012, sx: 88, sy: 44, a: 0.60 },
+        ]
+        const clouds = []
+        for (const d of cloudDefs) {
+            const mat = keep(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, fog: false, depthWrite: false, opacity: d.a }))
+            const s = new THREE.Sprite(mat)
+            s.scale.set(d.sx, d.sy, 1)
+            scene.add(s)
+            clouds.push({ s, mat, r: d.r, y: d.y, base: d.base, speed: d.speed, a: d.a })
+        }
+
         const stemGeo = keep(new THREE.CylinderGeometry(0.05, 0.075, 1, 6))
         const petalGeo = keep(new THREE.PlaneGeometry(0.5, 0.5))
         const centerGeo = keep(new THREE.CircleGeometry(0.2, 16))
@@ -613,6 +664,8 @@ const BeeGame = () => {
         let contractSeed = 0
         const sunA = new THREE.Color(0xffd873)
         const sunDusk = new THREE.Color(0xff5a2a)
+        const CLOUD = { day: new THREE.Color(0xfdfbf2), dusk: new THREE.Color(0xffd9a8), uv: new THREE.Color(0x4a3570) }
+        const cloudTint = new THREE.Color()
 
         const handleEvents = (evts) => {
             for (const e of evts) {
@@ -738,6 +791,17 @@ const BeeGame = () => {
             writeSky(skyZen, skyHor)
             scene.background.copy(skyHor) // fallback only — the dome covers the frame
             scene.fog.color.copy(skyHor)
+            // #6905 gap 2: clouds drift with the world clock — slow orbit, tint
+            // by the same day → dusk → UV ramp as the dome, opacity dimmed into dusk.
+            cloudTint.lerpColors(CLOUD.day, CLOUD.dusk, Math.max(dusk * 0.9, gs.uv ? 1 : 0))
+            if (gs.uv) cloudTint.copy(CLOUD.uv)
+            const cloudAlpha = gs.uv ? 0.4 : 1 - dusk * 0.25
+            for (const c of clouds) {
+                const ang = c.base + gs.t * c.speed
+                c.s.position.set(Math.cos(ang) * c.r, c.y, Math.sin(ang) * c.r)
+                c.mat.color.copy(cloudTint)
+                c.mat.opacity = c.a * cloudAlpha
+            }
             sun.material.color.lerpColors(sunA, sunDusk, Math.max(dusk, gs.uv ? 1 : 0))
             sunLight.intensity = gs.uv ? 0.12 : 1.5 - dusk * 0.9
             // #3912: the beacon breathes (WORLD clock — never setTimeout), and the
