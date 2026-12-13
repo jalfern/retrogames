@@ -243,6 +243,21 @@ export const BUMP_SINK = 0.015  // per tick: share of the impact the absorbed hu
 export const BUMP_TOLL = 0.005  // per tick: share of the impact the initiator pays
 export const BUMP_MAX = 6.0     // m/s impact cap — a head-on saturates, never explodes
 export const BUMP_EPS = 0.05    // m/s closing under which contact is a graze — free
+// Rung 45 (#6894): THE CONTACT-ECONOMY TAIL — a bump costs a fixed amount, a
+// shove never compounds. The contact census (probe-tidal-contact-census) over
+// 6 seeds × 2 bays measured the rung-7 law's one remaining disease: no per-
+// episode bound. A sustained lock (hull pair in continuous contact, the sink>
+// toll asymmetry keeping the closing speed alive) ground 7.81 m/s out of one
+// hull in a single 4 s episode — ~46% of racing speed, and unbounded. The old
+// FATAL grind (17 m/s → a crawl over 30–55 s) is gone; its shape survived as
+// this tail. The cap bounds one contact episode's sink at BUMP_EP_SINK: every
+// light contact in the census (<1.0 m/s, six episodes) pays in full, the heavy
+// sustained grinds (1.0–7.81, seven episodes) are floored here — worst case
+// 7.81 → 1.5, −81%. The toll is never capped (the rammer always pays), the
+// positional push is untouched, and a new episode (pair separated, then back
+// in contact) starts with a fresh budget. Zero rng; the ledger never enters
+// the referee hash.
+export const BUMP_EP_SINK = 1.5 // m/s — max sink ONE hull pays per contact episode
 // Rung 11 (#6168): the headland SKIMS, it does not anchor. Measured on the
 // old law (flat ×0.90/tick, nose kept): a 17 m/s head-on AND a 70° glancing
 // hit both settled at ~1.1 m/s with the heading never moving, and escaping
@@ -522,6 +537,7 @@ export function makeGame(seed, stage = 'sunny', out = []) {
         startT: 0, lightPhase: 0,           // false-start lights: 3 reds then GO
         jumpArm: false,                     // #6788: the false-start law reads seat pads only while a seat-started race runs
         events: [],
+        bumpEp: {},                            // rung 45 (#6894): per-pair contact-episode sink ledger
         attractFlipLap: 0,                  // #3281 bullet 5: one scripted attract flip per lap
         attractFlipArmed: false,           // same — the armed-commit marker, lives across ticks
     }
@@ -770,6 +786,18 @@ export function bumpLoss(closing) {
     const impact = Math.min(BUMP_MAX, Math.abs(closing))
     if (impact < BUMP_EPS) return null
     return { impact, sink: BUMP_SINK * impact, toll: BUMP_TOLL * impact }
+}
+// Rung 45 (#6894): the episode cap, pure — scalars in, no game state, no rng.
+// `paid` is the sink this hull pair has already paid THIS contact episode; the
+// tick's sink is clamped to the remaining budget (BUMP_EP_SINK - paid). The
+// impact and the toll pass through untouched: the rammer always pays, and the
+// event still reports the true impact. Once the budget is spent the contact is
+// free (still pushed apart) until the pair separates — a bump costs, a shove
+// never compounds. Mirrored bit-exact in tidalcheck §slice 7.
+export function bumpEpLoss(paid, loss) {
+    if (!loss) return null
+    const room = Math.max(0, BUMP_EP_SINK - paid)
+    return { impact: loss.impact, sink: Math.min(loss.sink, room), toll: loss.toll }
 }
 
 // per-craft physics; pad = {throttle 0..1, steer -1..1, brake, a, b}
@@ -1422,17 +1450,25 @@ export function rankAt(gs, id) {
 // pays by the law: the positional push stays, and the impact follows the
 // closing speed along the contact normal (bumpRoles/bumpLoss). Graze or
 // separating contact pays nothing but the push; ramming pays in m/s, once per
-// fire, scaled by the pair's role. The old throttled 'bump' SFX event is
-// unchanged (shell reads only type === 'bump'); the numeric 'bumpLaw' event
-// carries the attribution for measurement.
+// fire, scaled by the pair's role. Rung 45 (#6894): the sink is clamped to the
+// pair's remaining episode budget (bumpEpLoss) — a bump costs, a shove never
+// compounds. The ledger (gs.bumpEp) is per-pair cumulative sink for the open
+// episode; a pair that separates this tick drops its entry (the episode ended),
+// a graze tick keeps it alive (contact continues, budget persists). It never
+// enters the referee hash. The old throttled 'bump' SFX event is unchanged
+// (shell reads only type === 'bump'); the numeric 'bumpLaw' event carries the
+// attribution for measurement.
 function bumpPass(gs) {
     const cs = gs.crafts
+    if (!gs.bumpEp) gs.bumpEp = {}
+    const live = {}
     for (let i = 0; i < cs.length; i++) {
         for (let j = i + 1; j < cs.length; j++) {
             const a = cs[i], b = cs[j]
             const dx = b.x - a.x, dz = b.z - a.z
             const d2 = dx * dx + dz * dz
             if (d2 < BUMP_R * BUMP_R && d2 > 0.0001) {
+                const key = i * 16 + j
                 const d = Math.sqrt(d2), nx = dx / d, nz = dz / d
                 const push = (BUMP_R - d) * BUMP_PUSH
                 a.x -= nx * push; a.z -= nz * push
@@ -1442,9 +1478,16 @@ function bumpPass(gs) {
                 if (loss) {
                     const init = roles.initiator === 'a' ? a : b
                     const abs = roles.absorber === 'a' ? a : b
-                    init.speed = Math.max(0, init.speed - loss.toll)
-                    abs.speed = Math.max(0, abs.speed - loss.sink)
-                    gs.events.push({ t: gs.tick, type: 'bumpLaw', a: a.id, b: b.id, j: loss.impact, sink: loss.sink, toll: loss.toll, sinkId: abs.id, tollId: init.id, d })
+                    const paid = gs.bumpEp[key] || 0
+                    const capped = bumpEpLoss(paid, loss)
+                    live[key] = paid + capped.sink
+                    init.speed = Math.max(0, init.speed - capped.toll)
+                    abs.speed = Math.max(0, abs.speed - capped.sink)
+                    gs.events.push({ t: gs.tick, type: 'bumpLaw', a: a.id, b: b.id, j: capped.impact, sink: capped.sink, toll: capped.toll, sinkId: abs.id, tollId: init.id, d })
+                } else {
+                    // graze / separating: the episode continues but pays nothing —
+                    // keep the budget alive so a free tick can't reset the cap
+                    live[key] = gs.bumpEp[key] || 0
                 }
                 a.hits += 1; b.hits += 1
                 if (gs.tick % 12 === 0) {
@@ -1455,6 +1498,7 @@ function bumpPass(gs) {
             }
         }
     }
+    gs.bumpEp = live // pairs not touching this tick: their episode ended
 }
 
 // --- one world tick -------------------------------------------------------------

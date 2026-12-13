@@ -271,6 +271,14 @@ if (MUT) {
         bumpcap: { from: 'const impact = Math.min(BUMP_MAX, Math.abs(closing))', to: 'const impact = Math.abs(closing)', note: 'impact cap gone — a head-on explodes the hull' },
         // bumpeps: the graze threshold is removed — every contact pays, even a kiss.
         bumpeps: { from: 'if (impact < BUMP_EPS) return null', to: 'if (impact < 0) return null', note: 'graze threshold gone — every contact pays, even a kiss' },
+        // #6894 rung 45 — THE CONTACT-ECONOMY TAIL: the per-episode sink cap.
+        // Both are wiring mutants: bumpEpLoss stays intact, so only the wiring
+        // pins can see them — that is the point (the tail lived in the ledger).
+        // bumpepcap: the cap is bypassed — the sink goes raw, the grind returns.
+        bumpepcap: { from: 'const capped = bumpEpLoss(paid, loss)', to: 'const capped = loss', note: 'episode cap bypassed — a sustained lock grinds raw again (rung 45)' },
+        // bumpepnobud: the budget never accumulates — paid is always 0, so every
+        // tick pays its full sink and the cap never binds.
+        bumpepnobud: { from: 'live[key] = paid + capped.sink', to: 'live[key] = capped.sink', note: 'episode budget never accumulates — the cap never binds (rung 45)' },
         // #6168 rung 8 — LANDING DISCIPLINE: the approach law shapes both heads.
         // discflat/discauto are the wiring mutants — the law functions stay intact,
         // only the head that should learn it forgets.
@@ -407,7 +415,7 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, bumpEpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS, BUMP_EP_SINK,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     buildCourse, coursePreview, GATE_JITTER, N_GATES,
@@ -3456,6 +3464,109 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const ram2 = ramRun()
     ok('slice 7: identical twins bump byte-identical — the law never moves the lockstep stream',
         stateHash(ram2.g) === stateHash(ram.g))
+}
+
+// 22b. rung 45 (#6894) — THE CONTACT-ECONOMY TAIL: the per-episode sink cap.
+// The contact census (probe-tidal-contact-census) measured the rung-7 law's one
+// remaining disease: no per-episode bound — a sustained lock ground 7.81 m/s out
+// of one hull in a single 4 s episode (~46% of racing speed, and unbounded). The
+// old FATAL grind (17 m/s → a crawl over 30–55 s) is gone; its shape survived as
+// this tail. bumpEpLoss clamps one contact episode's sink at BUMP_EP_SINK; the
+// ledger (gs.bumpEp) tracks it per hull pair and resets when the pair separates.
+// Pure in (paid, loss); zero rng; the ledger never enters the referee hash.
+{
+    // (a) the pure cap, mirrored bit-exact against a hand copy
+    const epLossMirror = (paid, loss) => {
+        if (!loss) return null
+        const room = Math.max(0, BUMP_EP_SINK - paid)
+        return { impact: loss.impact, sink: Math.min(loss.sink, room), toll: loss.toll }
+    }
+    const hardTick = { impact: 6, sink: 0.09, toll: 0.03 } // the hardest single tick (BUMP_MAX)
+    ok('rung 45: bumpEpLoss passes the full sink while the budget lasts (bit-exact)',
+        (() => {
+            const a = bumpEpLoss(0, hardTick), m = epLossMirror(0, hardTick)
+            return a.sink === 0.09 && a.toll === 0.03 && a.impact === 6
+                && m.sink === a.sink && m.toll === a.toll && m.impact === a.impact
+        })())
+    ok('rung 45: bumpEpLoss clamps the sink to the remaining budget (bit-exact)',
+        (() => {
+            const a = bumpEpLoss(1.45, hardTick), m = epLossMirror(1.45, hardTick)
+            return Math.abs(a.sink - 0.05) < 1e-12 && a.toll === 0.03 && m.sink === a.sink && m.toll === a.toll
+        })())
+    ok('rung 45: a spent budget makes the contact free — sink 0, toll still paid (bit-exact)',
+        (() => {
+            const a = bumpEpLoss(1.5, hardTick), b = bumpEpLoss(2.0, hardTick)
+            return a.sink === 0 && a.toll === 0.03 && b.sink === 0 && b.toll === 0.03
+        })())
+    ok('rung 45: bumpEpLoss(null) is null — a graze never touches the ledger',
+        bumpEpLoss(0, null) === null && bumpEpLoss(1.5, null) === null)
+    ok('rung 45: the cap law is pure — scalars in, no game state to draw rng from',
+        bumpEpLoss.length === 2)
+
+    // (b) the wiring: a forced SUSTAINED contact grinds to the cap and stops.
+    // Hull 1 rams hull 0 and holds the gas; both human so rivalPad never runs.
+    // The lock self-sustains (the push holds them at BUMP_R), so one episode
+    // racks up ~150 law hits — without the cap that is ~10 m/s of sink.
+    const grindRun = () => {
+        const g = makeGame(7)
+        const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+        for (let t = 0; t < 92; t++) step(g, idle) // wait out the start lights
+        const [a, b] = g.crafts
+        a.human = true; b.human = true
+        a.x = 0; a.z = 0; a.speed = 8; a.heading = 0
+        b.x = 0; b.z = -2.0; b.speed = 10; b.heading = 0 // b closes on a at 2 m/s
+        const gas = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+        let sinkSum = 0, hits = 0
+        for (let t = 0; t < 200; t++) {
+            step(g, gas, { 1: gas })
+            for (const e of g.events) {
+                if (e.type === 'bumpLaw') { sinkSum += e.sink; hits++ }
+            }
+        }
+        return { g, a, b, sinkSum, hits }
+    }
+    const grind = grindRun()
+    ok('rung 45: the forced lock is sustained (>=100 law hits in one episode)',
+        grind.hits >= 100, `hits=${grind.hits}`)
+    ok('rung 45: the episode sink is capped at BUMP_EP_SINK — the grind tail is bounded',
+        grind.sinkSum <= BUMP_EP_SINK + 1e-9, `sinkSum=${grind.sinkSum.toFixed(3)} cap=${BUMP_EP_SINK}`)
+    ok('rung 45: the cap actually binds — the lock grinds to the cap, not to nothing',
+        grind.sinkSum > BUMP_EP_SINK - 0.1, `sinkSum=${grind.sinkSum.toFixed(3)}`)
+
+    // (c) the episode resets when the pair separates — a fresh bump pays again
+    // (the cap is per-episode, not per-race)
+    const sepRun = () => {
+        const g = makeGame(7)
+        const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+        for (let t = 0; t < 92; t++) step(g, idle)
+        const [a, b] = g.crafts
+        a.human = true; b.human = true
+        a.x = 0; a.z = 0; a.speed = 8; a.heading = 0
+        b.x = 0; b.z = -2.0; b.speed = 10; b.heading = 0
+        const gas = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+        // phase 1: ram until the ledger is full
+        for (let t = 0; t < 120; t++) step(g, gas, { 1: gas })
+        const ledgerFull = g.bumpEp[0 * 16 + 1] || 0
+        // phase 2: shove b far away — the pair separates, the episode ends
+        b.x = 0; b.z = -50; b.speed = 8
+        step(g, gas, { 1: gas })
+        const ledgerAfterSep = g.bumpEp[0 * 16 + 1] || 0
+        // phase 3: re-engage — a fresh budget, the next bump pays again.
+        // (a has drifted down-course during phase 1, so place b behind a's
+        // CURRENT position, not the origin's.)
+        b.x = a.x; b.z = a.z - 2.0; b.speed = 12
+        let sink2 = 0
+        step(g, gas, { 1: gas })
+        for (const e of g.events) if (e.type === 'bumpLaw') sink2 += e.sink
+        return { ledgerFull, ledgerAfterSep, sink2 }
+    }
+    const sep = sepRun()
+    ok('rung 45: the ledger fills to the cap during the lock',
+        Math.abs(sep.ledgerFull - BUMP_EP_SINK) < 1e-9, `ledger=${sep.ledgerFull}`)
+    ok('rung 45: separation ends the episode — the ledger resets to zero',
+        sep.ledgerAfterSep === 0, `ledger=${sep.ledgerAfterSep}`)
+    ok('rung 45: a fresh episode pays again — the cap is per-episode, not per-race',
+        sep.sink2 > 0, `sink2=${sep.sink2.toFixed(4)}`)
 }
 
 // 23. the landing discipline (rung 8, #6168) — the approach law: release the
