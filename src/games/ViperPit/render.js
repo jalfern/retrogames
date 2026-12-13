@@ -48,17 +48,26 @@ function asphaltTex(base, line, seed) {
     const g = c.getContext('2d')
     const r = mulberry(seed)
     g.fillStyle = base; g.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 2600; i++) {
-        const v = r()
-        g.fillStyle = `rgba(${v > 0.5 ? '255,255,255' : '0,0,0'},${(r() * 0.07).toFixed(3)})`
-        g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2)
+    // #7032 art pass: read the floor at phone size — bigger, denser grain and a
+    // second low-alpha mottle layer, so the plane stops reading as a flat fill.
+    for (let i = 0; i < 40; i++) {
+        const v = r() > 0.5 ? '255,255,255' : '0,0,0'
+        g.fillStyle = `rgba(${v},${(r() * 0.05).toFixed(3)})`
+        g.beginPath()
+        g.ellipse(r() * 256, r() * 256, 10 + r() * 26, 6 + r() * 16, r() * Math.PI, 0, Math.PI * 2)
+        g.fill()
     }
-    for (let i = 0; i < 7; i++) {
-        g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1 + r() * 2
+    for (let i = 0; i < 3200; i++) {
+        const v = r()
+        g.fillStyle = `rgba(${v > 0.5 ? '255,255,255' : '0,0,0'},${(r() * 0.13).toFixed(3)})`
+        g.fillRect(r() * 256, r() * 256, 1.5 + r() * 2.5, 1.5 + r() * 2.5)
+    }
+    for (let i = 0; i < 9; i++) {
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1 + r() * 2
         g.beginPath()
         let x = r() * 256, y = r() * 256
         g.moveTo(x, y)
-        for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 70; y += (r() - 0.5) * 70; g.lineTo(x, y) }
+        for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 80; y += (r() - 0.5) * 80; g.lineTo(x, y) }
         g.stroke()
     }
     g.fillStyle = line
