@@ -62,6 +62,14 @@ export function decide(g) {
     else if (k.v > vmax) inp.u = false
 
     if (Math.abs(da) > 0.19 && k.v > 5.2) inp.drift = true
+    // mini-turbo hysteresis (#7045): once the charge is building, commit to
+    // the drift — carry it onto the straight and release there, instead of
+    // dropping it the moment the corner eases (driftT only survives while
+    // the button is held AND steerVis is nonzero, so keep a small steer)
+    else if (k.driftT > 0 && Math.abs(da) > 0.05 && k.v > 5.2) {
+        inp.drift = true
+        if (da > 0.05) inp.r = true; else if (da < -0.05) inp.l = true
+    }
 
     if (k.item) {
         if (k.item === 'mushroom') inp.item = true

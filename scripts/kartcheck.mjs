@@ -319,6 +319,117 @@ console.log('— rules (proven by state, not prose) —')
     check('a mushroom cannot ride v past the boost cap (top+boostOver)', vMax <= cap + 0.5,
         `vMax ${vMax.toFixed(2)} vs cap ${cap.toFixed(2)}`)
 }
+console.log('— mini-turbo (#7045) —')
+{
+    // drift charge → spark threshold → release boost, proven rule by rule.
+    // Each probe pins the kart to the start straight (the mushroom-cap
+    // pattern) so ONLY the charge/release rules are under test: no corner,
+    // no traffic, no surface surprise. Thresholds are read from CFG, not
+    // hard-coded, so a re-tune of mt1/mt2 does not break the contract.
+    const fresh = () => {
+        const g2 = makeGame(); g2.phase = 'race'
+        const k = g2.karts[0]
+        for (const o of g2.karts.slice(1)) { o.x = -5000; o.y = -5000 }
+        return { g2, k }
+    }
+    const charge = (g2, k, ticks) => {
+        const px = k.x, py = k.y, pa = k.a
+        for (let i = 0; i < ticks; i++) {
+            k.x = px; k.y = py; k.a = pa; k.v = CFG.top
+            step(g2, { u: true, drift: true, r: true })
+        }
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt1)
+        check('charge accumulates while the drift is held', k.driftT === CFG.mt1, `driftT ${k.driftT}`)
+        g2.events.length = 0
+        step(g2, { u: true })
+        const ev = g2.events.find((e) => e.e === 'mini')
+        check('an orange release pays the lvl-1 boost', !!ev && ev.lvl === 1 && k.boostT === CFG.mt1Boost,
+            ev ? `lvl ${ev.lvl} boostT ${k.boostT}` : 'no mini event')
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt2)
+        g2.events.length = 0
+        step(g2, { u: true })
+        const ev = g2.events.find((e) => e.e === 'mini')
+        check('a blue release pays the lvl-2 boost', !!ev && ev.lvl === 2 && k.boostT === CFG.mt2Boost,
+            ev ? `lvl ${ev.lvl} boostT ${k.boostT}` : 'no mini event')
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt1 - 1)
+        g2.events.length = 0
+        step(g2, { u: true })
+        check('a release below the threshold pays nothing',
+            !g2.events.some((e) => e.e === 'mini') && k.boostT === 0 && k.driftT === 0, `boostT ${k.boostT}`)
+    }
+    {
+        // the v > 4.5 gate: a drift that stalls out (wall crash, spin-out)
+        // releases into nothing — charge you never finished is charge you
+        // never banked
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt1)
+        let guard = 0
+        while (k.driftT > 0 && guard++ < 200) step(g2, { d: true, drift: true, r: true })
+        g2.events.length = 0
+        step(g2, {})
+        check('a stalled-out drift (v <= 4.5 at release) pays nothing',
+            k.driftT === 0 && k.v <= 4.5 && !g2.events.some((e) => e.e === 'mini') && k.boostT === 0,
+            `v ${k.v.toFixed(2)} boostT ${k.boostT}`)
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt2)
+        g2.shells.push({ x: k.x, y: k.y, a: k.a, v: 0, life: 5, from: 'DAISY' })
+        step(g2, { u: true, drift: true, r: true })
+        check('a shell hit cancels the charge', k.spinT > 0 && k.driftT === 0, `spinT ${k.spinT} driftT ${k.driftT}`)
+        g2.events.length = 0
+        for (let i = 0; i < 70; i++) step(g2, {})
+        check('the cancelled charge never resurrects into a boost',
+            !g2.events.some((e) => e.e === 'mini') && k.boostT === 0, `boostT ${k.boostT}`)
+    }
+    {
+        const { g2, k } = fresh()
+        charge(g2, k, CFG.mt2)
+        g2.events.length = 0
+        step(g2, { u: true })
+        const px = k.x, py = k.y, pa = k.a
+        let vMax = k.v
+        for (let i = 0; i < CFG.mt2Boost; i++) {
+            k.x = px; k.y = py; k.a = pa
+            step(g2, { u: true })
+            if (k.v > vMax) vMax = k.v
+        }
+        check('a mini-turbo cannot ride v past the boost cap',
+            vMax <= CFG.top + CFG.boostOver + 0.5, `vMax ${vMax.toFixed(2)}`)
+    }
+    {
+        // the certified stream: the autopilot that has to WIN the GP must
+        // also EARN the mechanic — the proven line charges minis on its own
+        const g2 = makeGame()
+        let minis = 0; let ticks2 = 0
+        while (!g2.end && ticks2 < 60 * 150) {
+            step(g2, decide(g2)); ticks2++
+            for (const ev of g2.events) if (ev.e === 'mini' && ev.who === 'PLAYER') minis++
+            g2.events.length = 0
+        }
+        check('the certified autopilot line earns mini-turbos', g2.end === 'win' && minis >= 2,
+            `${g2.end} in ${fmtTime(g2.karts[0].finishT)}, ${minis} player minis`)
+    }
+    {
+        const jsxMt = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+        const ramp = /P\.driftT >= CFG\.mt2 \? 2 : P\.driftT >= CFG\.mt1 \? 1 : 0/.test(jsxMt)
+        const chirp = /ev\.e === 'mini' && ev\.who === 'PLAYER'/.test(jsxMt) &&
+            /playSweep\(700, 1700, 0\.4, 'square', 0\.12\)/.test(jsxMt) &&
+            /playSweep\(500, 1200, 0\.28, 'square', 0\.1\)/.test(jsxMt)
+        check('the renderer shows the charge ramp and chirps the release (#7045)',
+            ramp && chirp,
+            ramp && chirp ? 'spark ramp + both chirps wired' : 'spark ramp or mini chirp not found in index.jsx')
+    }
+}
 {
     const g2 = makeGame()
     g2.phase = 'race'

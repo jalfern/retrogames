@@ -1,0 +1,66 @@
+# SUPER MARIO KART — engine notes
+
+Route `/mario-kart`. A 5-lap GP against four CPU karts on one SNES-styled
+circuit, drawn at 256×224. The player starts LAST (row 4) — the whole race
+is the overtake. X/↑ gas, S/↓ brake, ←→ steer, R/C drift, Z/Space item;
+hold X through the countdown for the rocket start (#7018).
+
+## The files
+
+| file | contract |
+|------|----------|
+| `sim.js` | the whole machine: pure `step(state, input)` at 60 Hz. Zero `Math.random`, zero clocks. `CFG` is the tuning table; `stateHash` mixes x/y/a/v/lap/place/item only. |
+| `track.js` | the circuit as DATA — centreline points, checkpoints, dash panels, item boxes, `surfaceAt` (road/kerb/grass/wall). `kartcheck` audits it before anyone drives on it. |
+| `planner.js` | the autopilot — the same input contract as the player's keys. It wins the GP in Node, drives the attract demo, and is the certified stream `kartcheck` re-proves. |
+| `art.js` | the SNES named palette (`SNES`), the kart sprite bank (3 steering poses × 2 rev frames), sky/ground. |
+| `index.jsx` | shell only: fixed step, camera, render-only FX (sparks/dust), HUD, sfx, `__kartTest` DEV hook. |
+
+## Mini-turbo (#7045)
+
+Hold the drift (`inp.drift` + steer + v > 4.5) and `driftT` counts. The
+renderer reads the charge off the same counter: pale sparks until
+`CFG.mt1` (9 ticks — the orange line), `CFG.mt2` (16 — the blue line).
+Releasing the drift while still rolling (v > 4.5) pays a short boost —
+`mt1Boost` (40) at orange, `mt2Boost` (60) at blue — and pushes a
+`{ e: 'mini', who, lvl }` event the sfx turns into a rising square chirp.
+
+The numbers are measured, not guessed: this track's corners last 5–16
+drift ticks (a histogram of every drift release across the certified race),
+so the thresholds sit inside that band — orange on most corner exits, blue
+on the long ones. `scripts/mtmeasure.mjs` is the throwaway tuner that
+produced it (delete freely; it is not a gate).
+
+Three laws keep it honest, each pinned in `kartcheck`:
+
+- **A crashed drift pays nothing.** The v > 4.5 gate at release means a
+  wall bump or a spin-out hands out no boost — charge you never finished.
+- **A hit cancels the charge.** `spin()` zeroes `driftT`; otherwise the
+  counter freezes during the spin and a later release would resurrect a
+  boost for a drift you never finished.
+- **The boost cannot ride the cap.** A mini-turbo tops out at the same
+  `top + boostOver` ceiling as the mushroom (the old unbounded boost once
+  banked 3-second fake laps).
+
+The planner learned to **hold-drift on straights** (hysteresis): once the
+charge is building it commits to the drift through the corner exit instead
+of dropping it the instant the angle eases, and releases where the road
+straightens. The CPUs need no lesson — the sim rule gives them natural
+corner-exit minis — but the player's edge is the commitment.
+
+## Gates
+
+- `npm run kartcheck` (~4 s, Node): circuit audit, the proven autopilot win
+  (and a no-item-boxes slack win), pack pace, a crude-driver human thumb,
+  the rules block (#7018 rocket, spin/banana/boost, the mini-turbo section
+  above), art palette pins, determinism. `--mutate` must go red.
+- The renderer half (spark ramp + chirp recipe) is pinned by regex on
+  `index.jsx` — the headless sim cannot hear or see.
+- Browser: `npm run dev`, then drive it — drift into a corner, watch pale →
+  orange → blue, release on the straight for the boost.
+
+## Honest gaps
+
+- Mini-turbo hop: the original pops the kart on release; this ships the
+  charge/boost only (the hop needs a jump state the sim does not have).
+- Sparks are render-only FX — they never touch the sim, so attract replays
+  and `stateHash` stay byte-identical regardless of charge.
