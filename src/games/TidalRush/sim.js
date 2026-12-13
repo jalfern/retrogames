@@ -84,6 +84,15 @@ export const READ_BACK = 0.4   // stern anchor, fraction of the look-ahead
 export const READ_REF = 0.50   // slope that saturates the read at −1 (sunny's
                                // 0.393 max chord reads ≤0.79; storm's 0.561 saturates)
 export const READ_GAIN = 0.30  // steer straightening at a full read × full skill
+// --- slice 6 (#6301.5): awareness of the push ----------------------------------
+// A fall-line sampler riding the same front-mixed chord the attitude rides, and
+// a skill-ceiling lean onto it for grounded rivals: the pack surfed the slope it
+// already reads. Rivals only — the head keeps the plain pad, so the win pins
+// still prove the course, not the law.
+export const PUSH_SKILL = 0.92 // the ceiling: below it the law sleeps (MAKO 0.985
+                               // rides at ceil 0.81, TUNDRA 0.94 at 0.25)
+export const PUSH_GAIN = 0.25  // lean per radian of fall-line error at full ceiling
+export const PUSH_E = 1.4      // gradient chord, metres — the attitude block's e
 // --- rung 14 (#6168): the gate-approach easing law -----------------------------
 // The measured disease (probe14f/g, 24 races): 228 rival gate misses, 96% of
 // them YELLOW, gate 3 alone eating 130 — the hulls arrive ~10 m wide of the
@@ -1023,6 +1032,20 @@ export function readSea(gs, c) {
     return (hS(c.x + fx * look, c.z + fz * look) - hS(c.x - fx * back, c.z - fz * back)) / (look + back)
 }
 
+// --- slice 6: the fall line ------------------------------------------------------
+// Where the water wants to go: the 2-D gradient of the same front-mixed height
+// field the attitude rides, sampled on the x/z axes at ±PUSH_E, negated (water
+// falls DOWN-gradient) and returned as a heading in the fx = sin / fz = cos
+// convention. Pure in (gs, c) — zero rng draws, like readSea.
+export function readFall(gs, c) {
+    const old = gs.seaCur, next = gs.seaTarget, fr = gs.front
+    const hS = (px, pz) => (fr ? mixHeight(px, pz, gs.t, old, next, frontW(px, pz, fr)) : heightAt(px, pz, gs.t, old))
+    const e = PUSH_E
+    const hx = (hS(c.x + e, c.z) - hS(c.x - e, c.z)) / (2 * e)
+    const hz = (hS(c.x, c.z + e) - hS(c.x, c.z - e)) / (2 * e)
+    return Math.atan2(-hx, -hz)
+}
+
 // --- rivals: waypoint autopilot over the SAME rules ---------------------------
 // Exported for the harness: the read law is pinned exactly on the pad itself
 // (slice 5), the way the series law is pinned on series.js.
@@ -1064,6 +1087,20 @@ export function rivalPad(gs, c) {
     // Skill scales the read — the tunable ceiling.
     const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))
     steer = Math.max(-1, Math.min(1, steer * (1 + strain * READ_GAIN * c.skill)))
+    // slice 6: awareness of the push — a grounded rival leans onto the fall line
+    // it already reads and surfs the drop. Skill is the ceiling: only the top of
+    // the pack (skill > PUSH_SKILL) leans, and the lean ramps in with the
+    // ceiling above it, so TUNDRA barely nods where MAKO commits. Grounded only
+    // (no board in the air to ride), and strain < 0 only — on a climb the
+    // one-sided strain is exactly 0 and the law sleeps. The lean is signed by
+    // the wrapped error to the fall line and scaled by how hard the sea pushes.
+    if (!c.airborne && strain < 0 && c.skill > PUSH_SKILL) {
+        let fd = readFall(gs, c) - c.heading
+        while (fd > Math.PI) fd -= Math.PI * 2
+        while (fd < -Math.PI) fd += Math.PI * 2
+        const ceil = Math.min(1, Math.max(0, (c.skill - PUSH_SKILL) / (1 - PUSH_SKILL)))
+        steer = Math.max(-1, Math.min(1, steer + ((fd * PUSH_GAIN) * -strain) * ceil))
+    }
     // skill decides throttle discipline in the turns and when to send it
     const corner = Math.abs(d) > 0.5 && c.speed > 11 ? 0.55 : 1
     let throttle = corner * c.skill + (gs.t > 3 ? 0.02 * (rand(gs) - 0.5) : 0)
