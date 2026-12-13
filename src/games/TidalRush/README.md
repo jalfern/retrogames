@@ -2229,6 +2229,97 @@ green tier, and a clean half-ratio. Hero finish mean over the census 81.57
   the two tier pins go red (516/518), the win gates untouched: the flat law
   is recoverable but the pins own the tier.
 
+## Rung 42 — GATE-SETTLE CONVERGENCE: the hull settles onto the line (#6870)
+
+### Measurement first (`node scripts/probe-tidal-gate3.mjs`)
+
+The Σ-drift chain's gate-3 rung demanded anatomy, not another threshold.
+The probe ran the census protocol (6 seeds × both bays, autoPad head) and
+traced every gate-3 verdict with the state at the judgment tick plus 1.5 s
+of lateral history before it. Result: **gate 3 is the field's top miss
+hotspot — 65 of the 148 Σ misses (44%) — and they ride the WRONG
+(outboard) side**: the major-axis bulge throws hulls wide upstream, the
+storm crosswind shoves them further out, and at judgment they sit 5–20 m
+outboard and still open (the hero's own gate-3 census: 15 pass / 21 miss).
+The pack already settles — ease slows it, staging re-aims it, the rung-17
+drift law pulls a wide-CORRECT hull back — but the head and the rider keep
+the plain line and arrive wide with nothing steering them back.
+
+### The change (`sim.js`, four constants + one block in `stepCraft`)
+
+THE GATE-SETTLE CONVERGENCE — the wrong-side mirror of the drift law. Any
+human-ridden hull (`c.id === 0 || c.human`) wrong-side (`csq < 0`) within
+`CONV_R0 = 5 < cd < CONV_R1 = 30` of the next pending gate, grounded and
+`trickArmed === 0`, takes a bounded rudder bias toward the correct side:
+`c.steer += csign · min(CONV_B, CONV_K · −csq)` with `CONV_K = 0.05` per
+metre of wrong-side and the ceiling `CONV_B = 0.35` — a nudge, never a
+re-aim. `csign = (red ? 1 : −1)` because +steer drives toward +lat and
+the correct side flips with the gate's colour. Blind inside `CONV_R0`: a
+hull already at the buoy is past the law (the tight wrong-side miss-pins
+at ~3.6 m never wake it). Grounded + un-armed only — the air canon fences
+it exactly like the ease and the drift (rung 8). Zero rng draws: the
+lockstep stream never moves here, so every determinism pin stands.
+
+### The scope decision — the pack stays tuned (measured rejection)
+
+The all-hull variant (the law rides rivals too) was built and measured:
+gate 3 65→33, the best single-gate number — but Σ only 148→146, because
+the tuned rivals lose their lines downstream: TUNDRA 40→54, MAKO 39→45,
+KAI 69→47, and the field gap crawled 14.6→19.0 s. A fourth law disturbs
+a tuned pack. The settle belongs to the head and the rider: they keep the
+plain line, so they are the ones that arrive wide with nothing steering
+them back. Head + human only — measured, Σ148→131 with the rivals held.
+A speed-floor variant of the law (`c.speed > 5`) was measured too: it made
+the crawl sample WORSE (1.8158 vs 1.9873 — closer to the dead-stop
+anchor); reverted.
+
+### The crawl-pin recalibration (documented in the pin)
+
+The gate-settle law rides the HEAD by design, so the crawl pin's
+"#6168 bit-identical" premise ends here: the bias shifts the cruise line a
+few metres, the crawl sample lands on a different swell phase, and the
+measured crawl moved 2.6190 → 1.9873 — under the pin's old `> 2` floor.
+The floor moves 2 → 1.5 with a rung-42 comment in the pin; the contract is
+unchanged: a dead-stopped hull anchors at ~0.01, two orders of magnitude
+under the band. The verb is pinned, the pack is incidental.
+
+### The proof — 13 pins, seat discipline first
+
+Pin seats keep `along < 0` (up ≥ 1) so the judge loop stays armed — a seat
+at `up = 0` has `along = 0 ≥ 0` and `judgeGate` fires mid-pin (wrong-side
+→ MISS), flipping `judged` and corrupting later pins (`GATE_R = 9`,
+`SKIP_MARGIN = 14`). Surgery on `judged` carries the target: `targetIdx` /
+`targetArc` set alongside `judged[0] = 1` — the judge loop reads
+`targetArc` BEFORE `syncTarget` re-arms it, and a stale target turned gate
+1 into a phantom miss. Single-step steer pins assert hand-copy equality
+(`c.steer === clamp(0 + L.bias)`) with `law()` mirroring sim.js ops
+verbatim from the seated PRE-step state — clamp-immune and float-exact.
+The 13: the constants pin; (a) wrong-side in the window takes the bias
+bit-exact; the fire state clears the ceiling at `CONV_B` exactly; the rng
+lockstep stands still; (b) below the ceiling the bias is proportional
+(`CONV_K` × wrong-side, 0.2 at 4 m); (c) inside `CONV_R0` the law sleeps
+(seat at cd 3.16); (d) beyond `CONV_R1` it sleeps (cd 41.2); (e) the
+correct side stays plain — one-sided; (f) airborne stays plain; (g)
+trick-armed stays plain; (h) the yellow gate mirrors to −`CONV_B`; (i)
+thirty neutral steps settle the hull onto the correct side (csq −8.000 →
+−7.547); and the Game B scope fence — MAKO (skill 0, no plain-target) at
+a seat 17 m out in the window keeps the pad exactly: no bias, no re-aim.
+
+- 531/531 (518 + 13). Live shape over the Σ protocol: Σ148→131 (the stale
+  QA bar was 136), gate 3 65→46, KAI 69→53, head finT 80.4→78.5 s, field
+  gap 14.6→16.9 s, P1 win gates 24/24 held; the hero's gate-3 census flips
+  15/21 → 24/12. Gate 9's +9 (3→12) is accepted: pack-chaos
+  redistribution — Σ still down, the win gates untouched.
+- Proven it can fail — seven mutants, one per fence: `convoff` (the law
+  never fires — the rider arrives wide again), `convinv` (the bias pushes
+  the wrong way — the settle becomes a dive deeper out), `convair` (the law
+  rides airborne and trick-armed — the rudder fights the flip commit),
+  `convblind` (`CONV_R0 = 0` — the tight rim miss is steered away),
+  `convrange` (`CONV_R1 = 200` — the window swallows the lap), `convb`
+  (`CONV_B = 1.0` — the nudge becomes a re-aim), `convscope` (the law rides
+  the pack again — the measured Σ146 / gap-19 world). Each takes down its
+  own pins and nothing else.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

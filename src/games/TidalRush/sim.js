@@ -153,6 +153,27 @@ export const DRIFT_W = 9   // metres of correct-side offset — beyond the desig
 export const DRIFT_R = 55    // metres — the same window the staging law owns
 export const DRIFT_K = 0.35  // steer per m/s of widening
 export const DRIFT_B = 0.4   // the bias ceiling — a nudge, never a re-aim
+// rung 42 (#6870): THE GATE-SETTLE CONVERGENCE — the wrong-side MIRROR of the
+// drift law, opened to EVERY hull, the rider's included. Measured disease
+// (probe-tidal-gate3, the live census): gate 3 is the field's top miss hotspot
+// — 65 of the 148 Σ misses (44%) — and they ride the WRONG (outboard) side:
+// the major-axis bulge throws hulls wide upstream and the storm crosswind shoves
+// them further out (wind·lat reads wrong-side at the yellow gate), so at judgment
+// they sit 5–20 m outboard and still open, converging only ~4 m/s. The pack
+// already settles (the ease slows it, the staging re-aims it, the drift law pulls
+// a wide-CORRECT hull back); the head and the rider keep the plain line and arrive
+// wide with nothing steering them back. So ANY hull wrong-side inside the settle
+// window takes a bounded rudder bias toward the correct side — the boat settles
+// onto the line the way the pack's does, and the rider FEELS it grab. It is the
+// drift law's wrong-side twin: a nudge, never a re-aim (CONV_B ceiling), and blind
+// inside CONV_R0 so a hull already at the buoy is past the law (the tight
+// wrong-side miss-pins at ~3.6 m never wake it). Grounded + un-armed only — the
+// air canon fences it exactly like the ease and the drift (rung 8). Zero rng
+// draws: the lockstep stream never moves here.
+export const CONV_R0 = 5    // metres — inside this the hull is at the buoy; the law sleeps
+export const CONV_R1 = 30   // metres — the settle window; the bulge throws hulls wide in here
+export const CONV_K = 0.05  // steer per metre of wrong-side offset
+export const CONV_B = 0.35  // the bias ceiling — a nudge, never a re-aim
 const TRICK_RATE = 9.5        // rad/s spin while A held airborne
 const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborne
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
@@ -781,6 +802,37 @@ function stepCraft(gs, c, pad) {
     // answers the pad — the rider watches the field from a coasting ski.
     c.throttle = c.finished ? 0.25 : pad.throttle * cap
     c.steer = pad.steer
+
+    // rung 42 (#6870): THE GATE-SETTLE CONVERGENCE — the wrong-side mirror of the
+    // drift law, for the hulls that ride the PLAIN line. Measured disease
+    // (probe-tidal-gate3, the live census): gate 3 is the field's top miss hotspot
+    // — 65 of the 148 Σ misses (44%) — and they ride the WRONG (outboard) side: the
+    // major-axis bulge throws hulls wide upstream and the storm crosswind shoves
+    // them further out, so at judgment they sit 5–20 m outboard and still open.
+    // The pack already settles (ease slows it, staging re-aims it, the drift law
+    // pulls a wide-CORRECT hull back) — and measured, handing the pack THIS too
+    // only displaced its misses downstream (gate 3 65→33 but Σ flat, the field
+    // crawled to 19 s): the rivals are tuned and a fourth law disturbs them. The
+    // head and the rider keep the plain line and arrive wide with nothing steering
+    // them back, so THE SETTLE BELONGS TO THEM: any human-ridden hull wrong-side
+    // inside the settle window takes a bounded rudder bias toward the correct side
+    // — the boat settles onto the line the way the pack's does and the rider FEELS
+    // it grab. A nudge, never a re-aim (CONV_B), blind inside CONV_R0 (a hull at the
+    // buoy is past the law; the tight wrong-side miss-pins at ~3.6 m never wake it),
+    // grounded + un-armed only (the air canon). Zero rng draws: lockstep never moves.
+    if (racing && !c.airborne && c.trickArmed === 0 && (c.id === 0 || c.human)) {
+        const ci = c.judged.findIndex((j) => j === 0)
+        if (ci >= 0) {
+            const cg = g[ci]
+            const clat = { x: cg.tangent.z, z: -cg.tangent.x } // left of travel
+            const csq = (cg.color === 'red' ? 1 : -1) * ((c.x - cg.x) * clat.x + (c.z - cg.z) * clat.z)
+            const cd = Math.hypot(cg.x - c.x, cg.z - c.z)
+            if (csq < 0 && cd > CONV_R0 && cd < CONV_R1) {
+                const csign = cg.color === 'red' ? 1 : -1 // +steer drives toward the correct side
+                c.steer = Math.max(-1, Math.min(1, c.steer + csign * Math.min(CONV_B, CONV_K * -csq)))
+            }
+        }
+    }
 
     c.boosting = pad.b && c.boost > 0 && !c.finished
     const vCap = V_MAX * (c.boosting ? V_BOOST : 1) * (c.finished ? 0.7 : 1)

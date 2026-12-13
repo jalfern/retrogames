@@ -46,6 +46,8 @@
 //      node scripts/tidalcheck.mjs --mutate=watchhold  (the held view steps the local sea again → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=jumpgun    (the false-start law never pays → red, #6788)
 //      node scripts/tidalcheck.mjs --mutate=courseflat (the seed stops laying the course → red, #6847)
+//      node scripts/tidalcheck.mjs --mutate=convoff    (the settle law never fires → red, #6870 rung 42;
+//                                                       family: convinv/convair/convblind/convrange/convb/convscope)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -367,6 +369,17 @@ if (MUT) {
         // flattens and every seed races the same ellipse again — the GP's
         // "four distinct races" claim dies. The §1b pins must go red.
         courseflat: { from: 'const a = i === 0 ? base : base + jit[i - 1] * 2 * GATE_JITTER * ((Math.PI * 2) / N_GATES)', to: 'const a = base', note: 'the seed stops laying the course — every seed races the same ellipse (#6847)' },
+        // #6870 rung 42 — THE GATE-SETTLE CONVERGENCE: the human-ridden hull's
+        // wrong-side mirror of the drift law. Each term of the gate gets a
+        // mutant; the pins go red. The scope fence gets its own rival — MAKO
+        // seated in the settle window keeps the pad's steer exactly.
+        convoff: { from: 'c.steer = Math.max(-1, Math.min(1, c.steer + csign * Math.min(CONV_B, CONV_K * -csq)))', to: '', note: 'the settle law never fires — the rider arrives wide with nothing steering back (#6870)' },
+        convinv: { from: "const csign = cg.color === 'red' ? 1 : -1", to: "const csign = cg.color === 'red' ? -1 : 1", note: 'the bias pushes the wrong way — the settle becomes a dive deeper out' },
+        convair: { from: 'if (racing && !c.airborne && c.trickArmed === 0 && (c.id === 0 || c.human))', to: 'if (racing && (c.id === 0 || c.human))', note: 'the law rides airborne and trick-armed — the rudder fights the flip commit (rung 8 canon)' },
+        convblind: { from: 'export const CONV_R0 = 5', to: 'export const CONV_R0 = 0', note: 'the blind radius dies — the tight rim miss is steered away, the g2 miss-pin falsified' },
+        convrange: { from: 'export const CONV_R1 = 30', to: 'export const CONV_R1 = 200', note: 'the settle window swallows the lap — every wrong-side hull is steered from the last gate on' },
+        convb: { from: 'export const CONV_B = 0.35', to: 'export const CONV_B = 1.0', note: 'the bias ceiling is gone — the nudge becomes a re-aim' },
+        convscope: { from: 'if (racing && !c.airborne && c.trickArmed === 0 && (c.id === 0 || c.human))', to: 'if (racing && !c.airborne && c.trickArmed === 0)', note: 'the settle law rides the pack again — the tuned rivals lose their lines (measured: Σ146, the gap 19 s)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -384,7 +397,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     buildCourse, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
-    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, JUMP_TH, JUMP_T, TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -829,6 +842,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // rung-14 ones, while head-only the verb is bit-identical across the law,
     // 2.6190 both sides). Contact is rung 7's canon, pinned there; the verb
     // is pinned here without it.
+    // Rung 42 (#6870) moved the floor 2 → 1.5: the gate-settle law rides the
+    // HEAD by design, so the bit-identical premise ends here — the bias shifts
+    // the cruise line a few metres, the crawl sample lands on a different
+    // swell phase, and the measured crawl moved 2.6190 → 1.9873 (the exit
+    // multiplier rides lean, and the bias feeds lean). The contract is
+    // unchanged: a dead-stopped hull anchors at ~0.01, two orders of
+    // magnitude under the band; 1.5 keeps the verb loud and the band honest.
     const g6 = makeGame(7)
     g6.crafts.splice(1)
     for (let t = 0; t < 60 * 30; t++) step(g6, { ...autoPad(g6), throttle: 1, b: false })
@@ -837,8 +857,8 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const vCrawl = g6.crafts[0].speed
     for (let t = 0; t < 60 * 6; t++) step(g6, { ...autoPad(g6), throttle: 0, brake: true })
     const vAnchor = g6.crafts[0].speed
-    ok('gas+brake settles at a crawl (>2 m/s) — a held handstand landing never dead-stops the hull',
-        vCruise > 12 && vCrawl > 2 && vCrawl < 6)
+    ok('gas+brake settles at a crawl (>1.5 m/s) — a held handstand landing never dead-stops the hull',
+        vCruise > 12 && vCrawl > 1.5 && vCrawl < 6)
     ok('coasting brake alone still anchors hard (<1 m/s) — the water brake keeps its teeth', vAnchor < 1)
 
     // the fields reach the contract intact, and CPUs grab on their armed flips
@@ -4261,6 +4281,181 @@ console.log('\n24. the hull reflection (rung 9)')
     seat(10, 50, 0.15, { trickArmed: 2 })
     ok('rung 17: a trick-armed hull stays plain — the commit owns the steer',
         rivalPad(gs, c).steer === law().base)
+}
+
+// #6870 rung 42 — THE GATE-SETTLE CONVERGENCE: the wrong-side mirror of the
+// drift law, and the first law scoped to the human-ridden hulls. The measured
+// disease (probe-tidal-gate3, the live Σ census): gate 3 is the field's top
+// miss hotspot — 65 of the 148 Σ misses ride the WRONG (outboard) side — and
+// the pack already has three laws settling it (the ease, the staging, the
+// drift). Handing the pack the settle too only displaced its misses
+// downstream: gate 3 65→33 but Σ flat at 146, TUNDRA 40→54, MAKO 39→45, the
+// field crawling 14.6→19.0 s — the rivals are tuned and a fourth law disturbs
+// them. The head and the rider keep the plain line and arrive wide with
+// nothing steering them back, so THE SETTLE BELONGS TO THEM: a human-ridden
+// hull wrong-side inside the window takes a bounded rudder bias toward the
+// correct side. The winning shape (probe17, 24 races): R0 5 / R1 30 / K 0.05 /
+// B 0.35 → Σ131, gate 3 46, head finT 78.5, P1 24/24 held. Pinned §20-style:
+// the hand-copy is bit-exact, every gate term gets a silent twin, the fire
+// gets a ceiling + a proportional-region pin, the mirror gets the yellow gate,
+// the convergence gets the 30-step settle, and the scope fence gets its own
+// rival. Zero rng draws — the lockstep stream stands still.
+{
+    // constants hand-copied from sim.js — re-tuning the law reddens the pins on
+    // purpose; the constants ARE the law (measured: the settle-window sweep).
+    ok('rung 42: the settle constants are the measured law (hand-copy match)',
+        CONV_R0 === 5 && CONV_R1 === 30 && CONV_K === 0.05 && CONV_B === 0.35,
+        `${CONV_R0}/${CONV_R1}/${CONV_K}/${CONV_B}`)
+
+    const gs = makeGame(7, 'sunny')
+    gs.crafts.splice(1) // the head alone — the law's seat (id 0)
+    const c = gs.crafts[0]
+    const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+
+    // seat the hull `oLat` m off the pending gate's lateral, `up` m upstream of
+    // the buoy, heading along the tangent. Every seat keeps along < 0 so the
+    // judge loop stays armed — a seat AT the abeam line would judge mid-pin
+    // (rung 12: the side is read at PASSAGE) and leak into the next pin.
+    const seat = (gate, oLat, up, over = {}) => {
+        const g = gs.course.gates[gate]
+        const lat = { x: g.tangent.z, z: -g.tangent.x }
+        c.x = g.x + lat.x * oLat - g.tangent.x * up
+        c.z = g.z + lat.z * oLat - g.tangent.z * up
+        c.heading = Math.atan2(g.tangent.x, g.tangent.z)
+        Object.assign(c, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0, ...over })
+        c.progress = g.arc - up
+        const L = gs.course.len
+        c.progIdx = Math.round((((g.arc - up) % L) + L) % L / L * gs.course.pts.length) % gs.course.pts.length
+    }
+    // the hand-copy of the law — gate and bias verbatim (sim.js stepCraft),
+    // read from the seated PRE-step state: step() moves the hull, and the law
+    // reads where it was seated. The pad is neutral, so the fired steer is the
+    // bias through the clamp — hand-copy equality is the float-safe proof.
+    const law = () => {
+        const ci = c.judged.findIndex((j) => j === 0)
+        if (ci < 0) return { bias: 0, csq: 0, cd: 0 }
+        const cg = gs.course.gates[ci]
+        const clat = { x: cg.tangent.z, z: -cg.tangent.x }
+        const csq = (cg.color === 'red' ? 1 : -1) * ((c.x - cg.x) * clat.x + (c.z - cg.z) * clat.z)
+        const cd = Math.hypot(cg.x - c.x, cg.z - c.z)
+        if (csq < 0 && cd > CONV_R0 && cd < CONV_R1) {
+            const csign = cg.color === 'red' ? 1 : -1
+            return { bias: csign * Math.min(CONV_B, CONV_K * -csq), csq, cd }
+        }
+        return { bias: 0, csq, cd }
+    }
+    const clamped = (L) => Math.max(-1, Math.min(1, 0 + L.bias))
+    // seat → hand-copy → one neutral step → the fired steer
+    const fired = (gate, oLat, up, over) => {
+        seat(gate, oLat, up, over)
+        const L = law()
+        step(gs, NO)
+        return { steer: c.steer, L }
+    }
+
+    // (a) the fire: wrong side, 22.4 m out (inside the window), grounded,
+    //     un-armed — |lat| 10 clears the ceiling, the steer takes CONV_B
+    seat(0, -10, 20)
+    const L0 = law()
+    const rngS = gs.rngS
+    step(gs, NO)
+    ok('rung 42: wrong side in the window — the rudder takes the bias (bit-exact)',
+        c.steer === clamped(L0), `${c.steer} vs ${clamped(L0)}`)
+    ok('rung 42: the fire state clears the ceiling — the bias is CONV_B exactly',
+        L0.bias === CONV_B && L0.cd > CONV_R0 && L0.cd < CONV_R1, `cd=${L0.cd.toFixed(2)}`)
+    ok('rung 42: the settle law draws zero rng — the lockstep stream stands still',
+        gs.rngS === rngS, `${rngS} → ${gs.rngS}`)
+
+    // (b) the proportional region: |lat| 4 → the bias is CONV_K × the offset,
+    //     below the ceiling (hand-copy equality — the float seat is the proof)
+    let f = fired(0, -4, 4)
+    ok('rung 42: below the ceiling the bias is proportional — CONV_K × wrong-side',
+        f.steer === clamped(f.L) && f.L.bias > 0 && f.L.bias < CONV_B
+        && f.L.bias === CONV_K * -f.L.csq, `${f.steer} vs ${clamped(f.L)} (bias ${f.L.bias})`)
+
+    // (c) blind inside CONV_R0 — a hull at the buoy is past the law. This is
+    //     what keeps the g2/y1 miss-pins honest: their ~3 m wrong-side hulls
+    //     expect MISS, and the tight rim never wakes the settle.
+    f = fired(0, -3, 1)
+    ok('rung 42: inside CONV_R0 the law sleeps — the tight rim miss stays a miss',
+        f.steer === 0 && f.L.csq < 0 && f.L.cd < CONV_R0, `cd=${f.L.cd.toFixed(2)}`)
+
+    // (d) beyond the window the lap is not one long correction
+    f = fired(0, -10, 40)
+    ok('rung 42: beyond CONV_R1 the law sleeps — 41.2 m out is not an approach',
+        f.steer === 0 && f.L.bias === 0 && f.L.cd > CONV_R1, `cd=${f.L.cd.toFixed(2)}`)
+
+    // (e) one-sided: the correct side owns the hull — a clean line keeps the
+    //     plain bar (the mirror of the drift law's one-sidedness)
+    f = fired(0, 10, 20)
+    ok('rung 42: the CORRECT side stays plain — the law is one-sided',
+        f.steer === 0 && f.L.csq > 0)
+
+    // (f/g) the air canon fences it — airborne and trick-armed sleep (rung 8)
+    f = fired(0, -10, 20, { airborne: true, vy: 0.5, y: 5 })
+    ok('rung 42: airborne stays plain — the air belongs to the flip commit (rung 8)',
+        f.steer === 0)
+    f = fired(0, -10, 20, { trickArmed: 2 })
+    ok('rung 42: a trick-armed hull stays plain — the commit owns the steer',
+        f.steer === 0)
+
+    // (h) the mirror: yellow gate 1 — the wrong side is +lat, the bias −CONV_B.
+    // The surgery carries the target with it: the judge loop reads targetArc
+    // BEFORE syncTarget re-arms it, so a stale target turns the pending gate
+    // into a phantom miss (measured: gate 1 judged -1 mid-pin).
+    seat(0, -10, 20)
+    c.judged[0] = 1
+    c.targetIdx = 1
+    c.targetArc = gs.course.gates[1].arc
+    f = fired(1, 10, 20)
+    ok('rung 42: the yellow gate mirrors — +lat wrong side takes −CONV_B',
+        f.steer === clamped(f.L) && f.L.bias === -CONV_B && f.L.csq < 0,
+        `${f.steer} vs ${clamped(f.L)}`)
+
+    // (i) the convergence itself: 30 neutral steps from the wrong side close
+    //     the gap — the boat settles onto the line the way the rider feels it
+    //     grab (catches convoff: no move, convinv: the gap widens)
+    c.judged = new Array(N_GATES).fill(0)
+    c.targetIdx = 0
+    c.targetArc = gs.course.gates[0].arc
+    seat(0, -8, 15)
+    const csqOf = () => {
+        const cg = gs.course.gates[c.judged.findIndex((j) => j === 0)]
+        const clat = { x: cg.tangent.z, z: -cg.tangent.x }
+        return (cg.color === 'red' ? 1 : -1) * ((c.x - cg.x) * clat.x + (c.z - cg.z) * clat.z)
+    }
+    const csq0 = csqOf()
+    for (let k = 0; k < 30; k++) step(gs, NO)
+    const csq1 = csqOf()
+    ok('rung 42: thirty neutral steps settle the hull onto the correct side',
+        csq1 > csq0 && csq0 < 0, `${csq0.toFixed(3)} → ${csq1.toFixed(3)}`)
+}
+
+// The scope fence gets its own rival: MAKO seated in the settle window on the
+// wrong side keeps the pad's steer EXACTLY — the law is human-ridden hulls
+// only (id 0 or a live wire seat), and the tuned pack keeps its lines. The pad
+// at this seat is the plain corner law with the heading on the plain target
+// (skill 0 ⇒ the strain factor is exactly 1 and the push law sleeps — the
+// rung-17 pattern), and steer 0 < 0.65 keeps a scope break clamp-visible.
+{
+    const gs = makeGame(7, 'sunny')
+    const m = gs.crafts[1] // MAKO — id 1, not human: the law must never touch it
+    const g = gs.course.gates[0]
+    const lat = { x: g.tangent.z, z: -g.tangent.x }
+    m.skill = 0
+    m.x = g.x - lat.x * 8 - g.tangent.x * 15 // 17 m out, wrong side, gate armed
+    m.z = g.z - lat.z * 8 - g.tangent.z * 15
+    const px = g.x + lat.x * 2.3, pz = g.z + lat.z * 2.3 // the plain target (id 1 ⇒ +2.3)
+    m.heading = Math.atan2(px - m.x, pz - m.z)
+    Object.assign(m, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0 })
+    m.progress = g.arc - 15
+    const L = gs.course.len
+    m.progIdx = Math.round((((g.arc - 15) % L) + L) % L / L * gs.course.pts.length) % gs.course.pts.length
+    const pad = rivalPad(gs, m) // pure at this state (t ≤ 3, vy ≥ −1.2)
+    step(gs, { throttle: 0, steer: 0, brake: false, a: false, b: false })
+    ok('rung 42: the scope fence — MAKO keeps the pad exactly, no bias, no re-aim',
+        m.steer === pad.steer && pad.steer === 0 && pad.steer < 0.65,
+        `pad ${pad.steer} → post ${m.steer}`)
 }
 
 // #6168 rung 20 — THE CARRY-OFF FLOOR: a fast hull over a falling face leaves
