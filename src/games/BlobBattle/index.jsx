@@ -484,7 +484,10 @@ const BlobBattleGame = () => {
                 ctx.drawImage(orbsSmall[w.next[1]], px + 9, WELL_Y + 11, 8, 8)
                 ctx.globalAlpha = 1
             }
-            text(ctx, 'VS', cx - textWidth('VS', 4) / 2, WELL_Y + 40, Math.floor(s.tick / 20) % 2 ? PALETTE.gold : PALETTE.bad, 4)
+            // #7126 — the round banner owns this slot while it plays: its 92 %
+            // panel sat over the live glyphs and VS ghosted through every round
+            // end (ART.md rule 6 — text never drawn over another message).
+            if (!roundFx) text(ctx, 'VS', cx - textWidth('VS', 4) / 2, WELL_Y + 40, Math.floor(s.tick / 20) % 2 ? PALETTE.gold : PALETTE.bad, 4)
             // round pips: best of 3
             for (let i = 0; i < 2; i++) {
                 const px = cx + (i === 0 ? -26 : 12)
@@ -617,7 +620,10 @@ const BlobBattleGame = () => {
             if (toast > 0) {
                 const a = Math.min(1, toast / 40)
                 ctx.globalAlpha = a
-                text(ctx, toastMsg, (W - textWidth(toastMsg, 3)) / 2, WELL_Y + 100, toastCol, 3)
+                // #7126 — rows 160–175, the empty band between the rung tag
+                // (ends 151) and the wells (218): the old WELL_Y+100 line drew
+                // COUNTER! straight through ROUND n (120–129).
+                text(ctx, toastMsg, (W - textWidth(toastMsg, 3)) / 2, WELL_Y + 134, toastCol, 3)
                 ctx.globalAlpha = 1
                 toast--
             }
