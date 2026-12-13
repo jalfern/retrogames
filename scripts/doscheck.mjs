@@ -165,6 +165,17 @@ for (const n of [1, 2, 3, 4, 5]) {
   r.check('dosshell: boot card load slot stays an instrument, not ink (#5832)',
     /animation: 'dos-shimmer/.test(shellSrc) && !!slotHeight && +slotHeight[1] >= 6 && +slotHeight[2] >= 7,
     `animation=${/animation: 'dos-shimmer/.test(shellSrc) ? 'present' : 'MISSING'} heights=${slotHeight ? `${slotHeight[1]}/${slotHeight[2]}` : 'missing'}`)
+  // #7054 — the load slot must keep the card's crisp ink language: a hard-stop
+  // segmented sweep (adjacent gradient stops = crisp cell edges) cut by the
+  // 1px separator ladder, and no wide blur halo (the pre-pass 36px glow was the
+  // one modern-blur element on the face). Mutant: restore the soft ramp
+  // (transparent 0%, ink 34%) or the 36px halo → red.
+  const sweepHard = /transparent 0%, transparent 28%, \$\{accent\.ink\} 32%/.test(shellSrc)
+  const ladder = /repeating-linear-gradient\(90deg, transparent 0 9px/.test(shellSrc)
+  const noHalo = !/0 0 36px rgba/.test(shellSrc)
+  r.check('dosshell: load slot sweep is segmented crisp ink, not a blur blob (#7054)',
+    sweepHard && ladder && noHalo,
+    `hardStops=${sweepHard} ladder=${ladder} halo36=${/0 0 36px rgba/.test(shellSrc)}`)
   // #4384 — the machine frame must read as a machined bezel, not a flat 1px
   // outline on black: outer metal keyline + top-light sheen + dark bottom lip
   // + desk drop (the #4379 keycap language at machine scale) + the screen's

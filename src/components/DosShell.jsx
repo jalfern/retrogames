@@ -847,8 +847,21 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       the longest (the 1-2min wait). Track raised to 8/9px, resting keyline
                       warmed 0.16->0.20, shimmer core 52%->56% sweep with a tighter 0.90/0.55
                       glow stack — same animation, same themed gradient, same semantics. */}
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 8 : 9, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #232a3a 0%, #101520 100%)', boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.20), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.07)`, overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, bottom: 0, width: '56%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 16px rgba(${accent.glow},0.90), 0 0 36px rgba(${accent.glow},0.55)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
+                  {/* #7054 art pass (ULTIMA II QA pass) — the load slot was the one
+                      soft element on a crisp face: a blurred ink→hot gradient ramp
+                      wearing a 16px+36px double halo, a modern-blur language found
+                      nowhere else on the card (ink glyphs, 1px hairlines, pixel
+                      ridge crests), on the element the player watches longest.
+                      Rebuilt in the card's own register: a hard-stop sweep (adjacent
+                      gradient stops = crisp cell edges, no soft ramp), cut into
+                      cells by a 1px dark separator ladder so the sweep reads as a
+                      segmented instrument counting, and one tight glow in the
+                      hairline's own register instead of the double halo. Sharper
+                      track corners (2px) to match the bezel language. Same
+                      animation cadence, same themed stops, same semantics. */}
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 8 : 9, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 2, background: 'linear-gradient(180deg, #232a3a 0%, #101520 100%)', boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.20), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.07)`, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, width: '56%', background: `linear-gradient(90deg, transparent 0%, transparent 28%, ${accent.ink} 32%, ${accent.hot} 46%, ${accent.hot} 54%, ${accent.ink} 68%, transparent 72%, transparent 100%)`, boxShadow: `0 0 6px rgba(${accent.glow},0.50)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, background: 'repeating-linear-gradient(90deg, transparent 0 9px, rgba(3,4,9,0.75) 9px 10px)' }} />
                   </div>
                   {/* #6577 art pass — the helper line was the card's dimmest text:
                       #c4b18c at 10-12px, below every other register on the face
