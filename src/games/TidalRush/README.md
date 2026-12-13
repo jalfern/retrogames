@@ -2662,6 +2662,52 @@ top of a launch the gate never touches; rivals and attract still never hop
 (the #6972 QA backlog owns those); the `craft()` hook now reads
 `spin/rollSpin/grab` so this leg can watch the hull stay quiet.
 
+## Rung 49 — the breath remembers one press: the hop cooldown stops eating inputs (#6985)
+
+Rung 47 shipped the hop with `HOP_CD = 0.55 s` burned **on the water** at any
+touchdown ("the re-hop is a breath, not a stutter"). The hop branch read
+`pad.a && !c.aWas && (c.hopCd || 0) <= 0`, so a press that landed **inside the
+breath was silently dropped**. The rider who tapped A the instant the hull
+touched — the most natural timing there is, they just watched it land — got a
+dead button; the hop only came if they happened to press again after the full
+0.55 s. Rung 47 measured the masher's *rate* cap (60.7 hops/race ≈ the
+cooldown's 2×) but never counted the **eaten presses**: every press inside a
+breath was input the player made and the game threw away.
+
+**The law.** The breath remembers one press — one slot, no timer, no new
+constant:
+
+- **Arm**: a grounded, GO-gated (`lightPhase >= 1`) press edge that arrives
+  while `hopCd > 0` stores itself in `c.hopBuf` (one slot; a later press
+  replaces — the breath remembers ONE press, not a count).
+- **Fire**: the hop branch now reads `((pad.a && !c.aWas) || (c.hopBuf || 0) > 0)
+  && (c.hopCd || 0) <= 0` — a fresh edge OR a stored press fires the hop when
+  the water is ready; firing clears the slot (`c.hopBuf = 0`).
+- **Every rung-47 law survives byte-for-byte**: edge-trigger (one stored press
+  = one hop, never a lever — `aWas` still consumed), GO-gated at arm AND fire
+  (false-start presses stay eaten), grounded-only (the arm branch lives in the
+  grounded `else` — air presses belong to the air, they spin/trick and are
+  never buffered into a hop), skip-not-send (the buffered hop lands like any
+  hop; `hopAir` still rides the whole pay chain). `hopBuf` joins
+  `hopAir/hopCd/aWas`: not hashed, never rides the wire, `|| 0` snapshot-guarded.
+
+**Harness safety, proven not argued**: `autoPad` never presses A grounded and
+`rivalPad` keeps it false grounded (rung 47's own census, pins 8+9) — so
+`c.hopBuf` is 0 in every baseline stream and the fire condition reduces to
+rung 47's original edge test. The baseline win/lockstep pins pass unchanged;
+tidalcheck is 634/634 with pin 5 rewritten (the breath now DEFERS an instant
+re-press and fires it with no new edge) and four new pins (13 slot-clears /
+not-a-lever, 14 one-slot-not-a-count, 15 reds-never-arm, 16 air-belongs-to-
+air). Two mutators prove the check can fail: `hopbuflever` (the stored press
+never clears — one press hops forever → red) and `hopedge` (the edge dies —
+held A hops forever → red, retargeted to the new fire condition).
+
+**Honest gap**: the buffer honors the press; it does not change the hop's
+economics. The breath is still 0.55 s between hops, so hopprobe's numbers (tap
+riders finish slower, air-fenced steering) still hold — the buffer only stops
+eating inputs that were already legal, it never adds a hop the cooldown would
+not have allowed.
+
 ## TT split times (#6861 item 2) — the book learns your gates
 
 WR64's read trials split against the book **during** the run; the cabinet's

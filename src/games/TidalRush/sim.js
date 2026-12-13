@@ -511,10 +511,11 @@ function makeCraft(id, name, color, startArc, skill) {
         hits: 0,                      // rival-to-rival bumps (spark, no damage)
         // #6969 THE HOP: hop-air flag + post-touchdown cooldown + the A edge
         // memory. hopAir/hopCd are sim law (they gate the pay chain and the
-        // re-hop); aWas is the consumed pad's edge. None are hashed, none ride
+        // re-hop); aWas is the consumed pad's edge. hopBuf (#6985 rung 48) is
+        // the breath's ONE remembered press. None are hashed, none ride
         // the wire; a snapshot made before this rung reads them undefined —
         // every read carries a `|| 0` / `!` guard (the (c.sink || 0) precedent).
-        hopAir: false, hopCd: 0, aWas: false,
+        hopAir: false, hopCd: 0, aWas: false, hopBuf: 0,
     }
 }
 
@@ -1216,17 +1217,35 @@ function stepCraft(gs, c, pad) {
             // band, and the rising-edge sound (pop >= 0.3) fires only at vy >= 1.68.
             c.pop = Math.max(POP_FLOOR, Math.min(1, Math.max(0, (c.vy - POP_LO) / (POP_HI - POP_LO))))
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'air', id: c.id })
-        } else if (gs.lightPhase >= 1 && !c.finished && pad.a && !c.aWas && (c.hopCd || 0) <= 0) {
+        } else if (gs.lightPhase >= 1 && !c.finished && pad.a && !c.aWas && (c.hopCd || 0) > 0) {
+            // #6985 rung 48: THE BREATH REMEMBERS ONE PRESS. The breath used
+            // to EAT a press that landed inside it — the rider who tapped A
+            // the instant the hull touched (the most natural timing there is)
+            // got a dead button and the hop only came if they happened to
+            // press again after the full 0.55 s. One slot, no timer, no new
+            // constant: a grounded GO-gated press edge inside the breath
+            // stores itself (a later press replaces — the breath remembers
+            // ONE press, not two) and fires when the water is ready. Air
+            // presses belong to the air: this branch never runs airborne
+            // (spin/trick inputs are not hop inputs), and the reds never arm
+            // (false-start law). hopBuf joins hopAir/hopCd/aWas: not hashed,
+            // never rides the wire — autoPad/rivalPad stay grounded, so no
+            // baseline stream ever sees it.
+            c.hopBuf = 1
+        } else if (gs.lightPhase >= 1 && !c.finished && ((pad.a && !c.aWas) || (c.hopBuf || 0) > 0) && (c.hopCd || 0) <= 0) {
             // #6969: THE HOP — WR64's second water verb. Edge-triggered (one
             // hop per press: `aWas`), GO-gated (`lightPhase >= 1`), on the
             // HOP_CD breath. The air is a SKIP, not a send: `hopAir` rides the
             // whole pay chain at touchdown (no trick, no charge, no hang-time —
             // they all read `!c.hopAir`). The kicker launch keeps priority: a
             // fast hull over a falling face sends higher than a hop ever will.
+            // #6985: a press stored in the breath fires here too — same hop,
+            // same law, just no longer eaten.
             c.airborne = true
             c.airT = 0
             c.flipAng = 0; c.hsT = 0; c.hsPaid = 0; c.trickClaimed = false
             c.hopAir = true
+            c.hopBuf = 0
             c.vy = HOP_VY
             c.pop = POP_FLOOR
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'hop', id: c.id })
