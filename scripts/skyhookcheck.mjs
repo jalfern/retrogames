@@ -2398,9 +2398,11 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('SALV ${String(Math.round(rel) % 360).padStart(3, \'0\')}° ${Math.round(tg.dist)}m'),
             'the loop must read the wayfinding law every frame')
         ok('salv: the chevron is off-frame only — rings and crowns mark the on-frame target',
-            src.includes('const tg = playing && !devCam ? salvageTarget(gs) : null') &&
+            // #6965: the gate grew the strike yield — while a bolt is pending
+            // the wayfinding chevron stands down (§21 pins that law too)
+            src.includes('const tg = playing && !devCam && !gs.strike ? salvageTarget(gs) : null') &&
             src.includes('if (tmpV.z > 1) { nx = -nx; ny = -ny }'),
-            'the chevron must project, flip behind, and hide on-frame')
+            'the chevron must project, flip behind, hide on-frame, and yield to a pending bolt')
     }
 }
 
