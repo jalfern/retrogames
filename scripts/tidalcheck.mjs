@@ -407,6 +407,8 @@ if (MUT) {
         // #6861 item 7 — the clock-attack call goes silent: TT falls back to
         // RACE's shared countdown sting with no mode tell.
         ttmute: { file: 'src/games/TidalRush/index.jsx', from: 'sfx.ttStart()', to: '', note: 'TIME TRIALS starts in silence — the stopwatch wind-up is dead (#6861 item 7)' },
+        // #6861 item 6 — the celebration goes flat: the droplet fan never renders.
+        recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5183,6 +5185,21 @@ console.log('\n24. the hull reflection (rung 9)')
         jsxTT.includes('startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])\n                sfx.ttStart()'))
     ok('TT cue: exactly one call site — no double-sting, no leak into RACE',
         jsxTT.split('sfx.ttStart()').length === 2)
+}
+
+// ---- #6861 item 6: the record-moment celebration ---------------------------
+// The record pill slams in, a splash ring opens and a deterministic droplet
+// fan bursts behind it — presentation only, on top of the finish sheet the
+// record law already earned (the sheet's copy, the book law and the sim law
+// are untouched). The recflat mutant zeros the fan: these pins must go red.
+{
+    const jsxRec = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('TT record: the droplet fan is deterministic law (14 drops, no RNG)',
+        jsxRec.includes('const TT_DROPS = 14') && jsxRec.includes('const ttDrop = (i) =>'))
+    ok('TT record: the sheet slams the pill and fires ring + fan',
+        jsxRec.includes('@keyframes tt-rec-slam') && jsxRec.includes('@keyframes tt-drop') && jsxRec.includes('@keyframes tt-ring') && jsxRec.includes('data-tt-burst'))
+    ok('TT record: exactly one burst site — the record branch only, sheet copy untouched',
+        jsxRec.split('data-tt-burst').length === 2 && jsxRec.includes("'NEW RECORD — FIRST RUN ON THIS MACHINE'"))
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

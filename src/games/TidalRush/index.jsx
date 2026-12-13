@@ -63,6 +63,16 @@ const saveTTBest = (bay, t) => {
 const clearTTBest = (bay) => {
     try { localStorage.removeItem(ttKey(bay)) } catch { /* private mode: nothing to erase */ }
 }
+// #6861 item 6: the record-moment celebration — pure presentation. The
+// droplet fan is deterministic (angle/size indexed, no RNG), so every
+// rendering of a record is the identical burst; CSS-keyframe motion, the
+// same house idiom as the record pill's own pulse.
+const TT_DROPS = 14
+const ttDrop = (i) => {
+    const a = (i / TT_DROPS) * Math.PI * 2 - Math.PI / 2
+    const r = 40 + (i % 3) * 16
+    return { dx: `${(Math.cos(a) * r).toFixed(1)}px`, dy: `${(Math.sin(a) * r * 0.66).toFixed(1)}px`, size: 4 + (i % 3) * 2, delay: (i * 0.02).toFixed(2) }
+}
 
 const TidalRushGame = () => {
     const stageRef = useRef(null)
@@ -2785,14 +2795,32 @@ const TidalRushGame = () => {
                            sheet names the run, the record, and the margin it
                            shaved (the series sheet's ▼delta language). */
                         <>
-                            <style>{`@keyframes tt-rec { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }`}</style>
+                            <style>{`@keyframes tt-rec { 0%, 100% { background: transparent } 50% { background: rgba(52, 211, 153, 0.30) } }
+@keyframes tt-rec-slam { 0% { transform: scale(2.3); opacity: 0 } 60% { transform: scale(0.92); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+@keyframes tt-drop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0 } }
+@keyframes tt-ring { 0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.8 } 100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0 } }`}</style>
                             <h2 className="text-4xl font-black mb-1 text-yellow-300">TIME TRIAL</h2>
                             <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stage === 'storm' ? 'STORM' : 'SUNNY'} BAY · FIXED COURSE · 3 LAPS`}</p>
                             <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{fmt(result.t)}</p>
                             {result.tt.record ? (
-                                <p className="px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200 mb-3" style={{ animation: 'tt-rec 0.8s ease-in-out 2' }}>
-                                    {result.tt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · ▼${(result.tt.prev - result.tt.t).toFixed(2)} UNDER YOUR BEST`}
-                                </p>
+                                /* #6861 item 6: the record moment celebrates — the pill
+                                   slams in, a splash ring opens and a deterministic
+                                   droplet fan bursts behind it. Presentation only: the
+                                   sheet's copy, the book law and the sim law are
+                                   untouched — the run was already a record before a
+                                   frame drew. */
+                                <div className="relative mb-3">
+                                    <div data-tt-burst className="pointer-events-none absolute inset-0" aria-hidden="true">
+                                        <span className="absolute left-1/2 top-1/2 h-10 w-24 rounded-full border border-emerald-300/60" style={{ animation: 'tt-ring 0.7s ease-out 0.15s 1 both' }} />
+                                        {Array.from({ length: TT_DROPS }, (_, i) => {
+                                            const d = ttDrop(i)
+                                            return <span key={i} className="absolute left-1/2 top-1/2 rounded-full bg-emerald-200" style={{ width: d.size, height: d.size, animation: `tt-drop 0.65s ease-out ${d.delay}s 1 both`, '--dx': d.dx, '--dy': d.dy }} />
+                                        })}
+                                    </div>
+                                    <p className="relative px-3 py-1 rounded text-sm font-black tracking-[0.2em] text-emerald-200" style={{ animation: 'tt-rec-slam 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 1 both, tt-rec 0.8s ease-in-out 2 0.5s' }}>
+                                        {result.tt.prev == null ? 'NEW RECORD — FIRST RUN ON THIS MACHINE' : `NEW RECORD · ▼${(result.tt.prev - result.tt.t).toFixed(2)} UNDER YOUR BEST`}
+                                    </p>
+                                </div>
                             ) : (
                                 <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${fmtBest(result.tt.prev)} · YOU +${(result.t - result.tt.prev).toFixed(2)}`}</p>
                             )}
