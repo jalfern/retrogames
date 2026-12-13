@@ -462,12 +462,15 @@ const DefenderGame = () => {
             // Stars: fixed on the planet, multi-tone and multi-size, gently
             // twinkling. Deterministic by index (no RNG) — the scatter repeats
             // every screenful, which the eye reads as depth, not noise.
-            for (let i = 0; i < 420; i++) {
+            // #6810: the scatter carries ~105 stars per screenful (not ~53) and
+            // the dim tiers ride above the visibility floor — the declared
+            // "black starfield with twinkle" was reading as a void at 1x.
+            for (let i = 0; i < 840; i++) {
                 const sx = (i * 137.5) % WORLD_WIDTH
                 const sy = (i * 53.7) % viewHeight
                 const tier = i % 9 === 0 ? 2 : i % 4 === 0 ? 1 : 0
                 const size = tier === 2 ? 3.0 : tier === 1 ? 2.0 : 1.4
-                const base = tier === 2 ? 0.95 : tier === 1 ? 0.72 : 0.5
+                const base = tier === 2 ? 0.95 : tier === 1 ? 0.8 : 0.68
                 const col = tier === 2 ? '#fff3d6' : tier === 1 ? '#ffffff' : '#bcd4ff'
                 const twinkle = 0.55 + 0.45 * Math.sin(tickN * 0.07 + i * 1.71)
                 atSeam((off) => {
