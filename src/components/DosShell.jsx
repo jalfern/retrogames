@@ -548,11 +548,18 @@ function DosShell({ bundleUrl, label, keys = [] }) {
   // Per-title ink (#5301). The card greeted every shell in one house amber;
   // the register now follows the title — Ultima II (Revenge of the Enchantress)
   // burns amethyst, the box-art dark-fantasy mood shifted one hue. The default
-  // is the old copper byte-for-byte, so the other four shells never drift.
+  // is the old copper byte-for-byte, so the shells without an entry never drift.
   // #6595 — the card chrome (wash, frame, progress rim, helper glow, divider)
   // reads this same triplet instead of a hardcoded copper, so U2's card burns
   // amethyst end-to-end; the default triplet IS the copper, so nothing drifts.
-  const accent = { II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' } }[numeral]
+  // #7113 — Ultima I had been greeting in the default copper shared with
+  // III–V. Its own register: ember, the First-Age-of-Darkness box-art mood —
+  // one dark sun over Sosaria — shifted out of the house copper the same way
+  // U2 shifted out of it into amethyst. End-to-end via the same triplet.
+  const accent = {
+    I: { ink: '#e0764d', hot: '#ffd9c0', glow: '224,118,77', plate: '#ff9d70' },
+    II: { ink: '#c9a8ff', hot: '#f0e6ff', glow: '201,168,255', plate: '#d9c2ff' },
+  }[numeral]
     || { ink: '#d6ab71', hot: '#f3dca9', glow: '214,171,113', plate: '#f0c274' }
 
   // #5496 — memoized so the speck pattern is stable across renders for a given
