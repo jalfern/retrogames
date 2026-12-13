@@ -25,8 +25,12 @@ lessons below keep games from shipping broken; they are not the goal.
    and then completes the cleanup gh skips when a stale worktree squats on `main` (#3013):
    exit code from the PR's *state*, remote-branch delete, lane re-detach at `origin/main`,
    safe prune of clean squatters (dirty ones are named, never destroyed).
-5a. **A red main clears within 2 hours (#2176).** Red main outranks everything:
-    the first lane to see it fixes it before any other work. A harness-only fix
+5a. **A red main clears within 2 hours (#2176).** ONE owner (#6192): the
+    warden files a `RED MAIN: <check>` issue on the first red nightly and the
+    QA studio lane owns diagnosis + fix (handed to the next free QA lane if
+    the studio is down >60 min); every other lane, builders included, skips
+    it and keeps building (#5094: a freeze stops merging, not building) — no
+    lane re-runs the failing check but the owner. A harness-only fix
     (thresholds, calibration, timing; no game-behaviour change) is taken without
     asking Jon — jonq refuses such questions. If there is no clear fix inside
     2 hours, quarantine the failing check so main goes green: add one entry to

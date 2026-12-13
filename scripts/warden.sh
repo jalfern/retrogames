@@ -773,6 +773,68 @@ main() {
         done
     fi
 
+    # ---- 4c. RED MAIN OWNER (#6192) --------------------------------------
+    # Red main gets exactly ONE owner: the QA studio lane. The warden is the
+    # only filer, and it consumes main-ok.sh's verdict — the DECIDED-run read
+    # is pinned there (#4977) and is never re-implemented here. On a red
+    # nightly it files ONE `RED MAIN: <check>` issue (run link + failing job/
+    # step, labels `red-main` + `node:studio`), deduped against open
+    # `red-main` issues; a transport failure ("MAIN UNKNOWN") files nothing —
+    # the freeze is real but the night is unread, so no issue yet. When an
+    # open issue is >60 min old and the studio cannot run (no session, :8000
+    # not answering), the warden posts ONE `WARDEN: red-main handoff` comment
+    # handing it to the next free QA lane; a studio session already running is
+    # working it (the QA hard cap saves at 75 min), so it is never handed off.
+    # Every other lane, builders included, skips red-main diagnosis and keeps
+    # building (#5094: a freeze stops merging, not building) — forge.sh and
+    # forge-qa.sh prompts have said so since #6192, and no lane but the owner
+    # re-runs the failing check.
+    if [[ "$HALTED" != yes ]] && [[ -x "$REPO/scripts/main-ok.sh" ]]; then
+        MO_LINE=$("$REPO/scripts/main-ok.sh" 2>/dev/null | head -1)
+        if [[ "$MO_LINE" == "MAIN RED:"* ]]; then
+            RED_URL=${MO_LINE#*" — "}
+            RED_CONCL=${MO_LINE#*"nightly is "}; RED_CONCL=${RED_CONCL%% — *}
+            RED_RID=${RED_URL##*/}
+            RED_OPEN=$(gh api "repos/$GH/issues?state=open&labels=red-main&per_page=5" --jq 'length' 2>/dev/null) || RED_OPEN=1
+            if [[ "$RED_OPEN" == 0 && "$RED_RID" =~ ^[0-9]+$ ]]; then
+                RED_RJ=$(gh api "repos/$GH/actions/runs/$RED_RID/jobs?per_page=100" 2>/dev/null)
+                RED_JOB=$(print -r -- "$RED_RJ" | jq -r '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")][0].name // empty' 2>/dev/null)
+                RED_STEP=$(print -r -- "$RED_RJ" | jq -r '([.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")][0].steps // []) | map(select(.conclusion == "failure") | .name) | join(", ")' 2>/dev/null)
+                [[ -n "$RED_JOB" ]] || RED_JOB="nightly"
+                act gh api -X POST "repos/$GH/issues" \
+                    -f title="RED MAIN: $RED_JOB" \
+                    -f body="The nightly on main is **$RED_CONCL** — the merge freeze is up (AGENTS rule 5). This issue has **ONE owner: the QA studio lane** (#6192); every other lane, builders included, skips it and keeps building (#5094).
+
+- Run: $RED_URL
+- Failing job: $RED_JOB${RED_STEP:+ — failing step(s): $RED_STEP}
+- Runbook: \`scripts/redmain-verify.sh\` replays only the failed checks through nightly.yml's \`only\` input (#6271); then docs/HARNESS.md → \"Clearing a red main\" (the clear-red fix merges with \`gh pr merge <n> --squash\` once \`static\` is green — forge-merge's main-ok gate refuses the very fix it is waiting for).
+- Clear target: 2 hours (AGENTS rule 5a); quarantine per 5a if there is no clear fix." \
+                    -f 'labels[]=red-main' -f 'labels[]=node:studio' \
+                    --jq '.number' >> "$LOG" 2>&1 \
+                    && log "filed RED MAIN: $RED_JOB (run $RED_RID, $RED_CONCL) (#6192)" && ACTIONS+=("redmain-filed")
+            elif [[ "$RED_OPEN" != 0 ]]; then
+                # Handoff (#6192 item 3): the issue is old and the studio
+                # cannot pick it up. One comment per issue, then silence.
+                RED_FIRST=$(gh api "repos/$GH/issues?state=open&labels=red-main&per_page=1" 2>/dev/null)
+                RED_NUM=$(print -r -- "$RED_FIRST" | jq -r '.[0].number // empty' 2>/dev/null)
+                RED_AGE=$(print -r -- "$RED_FIRST" | jq -r '((now - (.[0].created_at | fromdateiso8601)) / 60 | floor)' 2>/dev/null)
+                RMO_SESS=0
+                pgrep -f "opencode run.*QA MASTER on node studio\\." >/dev/null 2>&1 && RMO_SESS=1
+                RMO_PORT=0
+                curl -s -m 3 "http://127.0.0.1:8000/v1/models" >/dev/null 2>&1 && RMO_PORT=1
+                if [[ -n "$RED_NUM" && "$RED_AGE" =~ ^[0-9]+$ ]] && (( RED_AGE > 60 )) && (( RMO_SESS == 0 && RMO_PORT == 0 )); then
+                    RED_HAND=$(gh api "repos/$GH/issues/$RED_NUM/comments?per_page=100" --jq '[.[] | select(.body | startswith("WARDEN: red-main handoff"))] | length' 2>/dev/null) || RED_HAND=1
+                    if [[ "$RED_HAND" == 0 ]]; then
+                        act gh api -X POST "repos/$GH/issues/$RED_NUM/comments" \
+                            -f body="WARDEN: red-main handoff — the QA studio lane has not picked this up (issue ${RED_AGE} min old; studio model on :8000 not answering; no studio session). Next free QA lane (mini): this issue is yours per FORGE-QA.md step 2 a0b — claim it like any item. The studio stays the owner if it returns first; clear it with the normal path (docs/HARNESS.md, \"Clearing a red main\")." \
+                            >> "$LOG" 2>&1 \
+                            && log "handed #$RED_NUM to mini (${RED_AGE}m old, studio down) (#6192)" && ACTIONS+=("redmain-handoff")
+                    fi
+                fi
+            fi
+        fi
+    fi
+
     # ---- 5. QA ----------------------------------------------------------
     # One QA session per node (forge-qa.sh <node>; each picks its own item).
     # A lane is kicked when its model answers, it has no session of its own

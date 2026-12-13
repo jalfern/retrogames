@@ -210,6 +210,9 @@ gh run download <run-id> -n mario-frames  # grab the captured frames
 ```
 
 **Clearing a red main (#6271): verify the failed checks only, not the whole night.**
+One owner (#6192): the warden files a `RED MAIN: <check>` issue on the first red
+nightly and the QA studio lane owns the fix; every other lane keeps building — no
+lane re-runs the failing check but the owner.
 Rule 5 freezes merges on a red nightly, but `forge-merge.sh` itself runs `main-ok.sh` —
 so the fix that clears the red cannot merge through the normal path, and proving a fix
 cost a full nightly replay (2–3 h, mutants included). The targeted path breaks that loop
