@@ -362,6 +362,14 @@ const TidalRushGame = () => {
         // sends ~10 s), while pop saturates and vy overlaps mid-air — both
         // measured dead (README rung 27). No mid-air guesswork.
         let airTicks = gs.crafts.map(() => 0)
+        // #6972 item 1 — THE SKIP'S OWN MEMORY: set by the takeoff event,
+        // spent at the touchdown below. Renderer-side only — the sim never
+        // sees it, the pay chain never reads it, nothing hashes it. A hop's
+        // air (~0.45 s ≈ 27 ticks) sits OVER SEND_TICKS, so without this
+        // flag a skip lands wearing a send's slam and slap; with it, the
+        // skip lands as a skip (flat fast sheet, light jolt, hopLand tick,
+        // its own tucked pose) and stays out of the send census.
+        let hopSeen = gs.crafts.map(() => false)
         const SEND_TICKS = Math.round(0.1 / DT) // census boundary: 6 ticks = 0.1 s
         const HUD_TICKS = 3                    // the AIR chip's own gate: 3 ticks of real air
         // #6168 rung 29 — SLAM READ: within the send class every touchdown used
@@ -714,6 +722,11 @@ const TidalRushGame = () => {
             // launch pop: a quick spring blip under a thin spray. The skip
             // sounds like effort, not a send (the send keeps sfx.pop).
             hop: () => { audioController.playSweep(420, 900, 0.09, 'sine', 0.05); audioController.playNoise(0.05, 0.045) },
+            // #6972 item 5: the hop's LANDING tick — the arc's other end.
+            // Thinner and drier than sendLand (a skip is a verb, not a slam):
+            // a short descending tick under a whisper of noise, so the pair
+            // (blip up, tick down) reads as one gesture.
+            hopLand: () => { audioController.playSweep(560, 300, 0.08, 'sine', 0.032); audioController.playNoise(0.045, 0.03) },
             // #6301 item 2: the sea's grade gets a voice. CLIMB is a low strain
             // groan as the hull grinds up a face; RIDE is an airy rising whoosh
             // as it drops down one — WR64 sells crests and troughs with audio.
@@ -841,7 +854,9 @@ const TidalRushGame = () => {
                 if (e.type === 'splashes') sfx.splash()
                 // #6969: the hop speaks for itself — no HUD pop, no points; a
                 // verb, not a score. The splash of the landing rides lastLand.
-                if (e.type === 'hop') sfx.hop()
+                // #6972 item 1: the event also names the hull — the renderer's
+                // own memory of "this air is a skip", read at touchdown.
+                if (e.type === 'hop') { sfx.hop(); hopSeen[e.id] = true }
                 if (e.type === 'bump') {
                     (e.capped ? sfx.bumpCapped() : sfx.bump())
                     // QA #6907 (item 2): the economy READS on the HUD too — the
@@ -1182,11 +1197,19 @@ const TidalRushGame = () => {
                     const nAir = airTicks[c.id]
                     airTicks[c.id] = 0
                     const send = nAir >= SEND_TICKS
+                    // #6972 item 1: the skip is named at the water — the
+                    // takeoff event's memory, read once and spent here.
+                    const wasHop = !!hopSeen[c.id]
+                    hopSeen[c.id] = false
                     // #6168 rung 29: the impact read — the sim's own absorb at
                     // touchdown, scaled into the splash's vocabulary. The floor
                     // keeps the lightest send's sheet above the chatter sheet.
                     const slam = SLAM_FLOOR + SLAM_SPAN * Math.min(1, Math.max(0, c.absorb))
-                    if (send) hopViz.sendLandings += 1
+                    // #6972 item 1: a skip's air is over SEND_TICKS, so the
+                    // census must subtract it — the slam/jolt receipts prove
+                    // the SEND mapping, and a skip is not a send. It joins
+                    // the hopLandings bucket, which is its name made honest.
+                    if (send && !wasHop) hopViz.sendLandings += 1
                     else hopViz.hopLandings += 1
                     // landing spray reads BY TRICK (#3280): flat keeps today's
                     // wide short sheet; a FLIP adds corkscrew bursts offset to
@@ -1196,7 +1219,7 @@ const TidalRushGame = () => {
                     // sheet, longer-life droplets, a deeper jolt and its own tail.
                     // #6168 rung 27: the census scales the plain sheet — a chatter
                     // hop throws one small sheet; a send keeps the full slam.
-                    if (send) {
+                    if (send && !wasHop) {
                         // #6168 rung 29: the sheet READS the impact — count and
                         // tail scale with slam; spread/speed/life untouched.
                         const sheet = Math.round(14 + 16 * slam)
@@ -1217,6 +1240,13 @@ const TidalRushGame = () => {
                         } else {
                             hopViz.slamSeriesCapped = true
                         }
+                    } else if (wasHop) {
+                        // #6972 item 1: THE SKIP lands as a skip — one flat,
+                        // fast sheet: wider and lower than a send's column, no
+                        // crest droplet, and a short life (0.42 s against the
+                        // default 0.55–0.85 s) so it reads as a quick
+                        // splash-and-gone, not a slam.
+                        spraySpawn(spray, c.x, c.y + 0.18, c.z, 12, 3.1, 4.1, false, 0.42, true)
                     } else {
                         spraySpawn(spray, c.x, c.y + 0.2, c.z, CHATTER_SHEET, 1.7, 3.6, false)
                     }
@@ -1237,7 +1267,9 @@ const TidalRushGame = () => {
                         // #6168 rung 27: chatter lands light — a 0.45 jolt, no slam.
                         // #6168 rung 29: a send's jolt reads the impact too —
                         // 0.725..1.05, under the flip (1.15) and handstand (1.35).
-                        const jolt = send ? 0.55 + 0.5 * slam : 0.45
+                        // #6972 item 1: the skip's jolt is its own light tap —
+                        // above chatter, under every send.
+                        const jolt = wasHop ? 0.5 : send ? 0.55 + 0.5 * slam : 0.45
                         skiJolt[c.id] = jolt
                         // #6168 rung 31: the jolt read gets its receipt — record
                         // the emitted pair (the same clamped absorb the sheet
@@ -1247,7 +1279,7 @@ const TidalRushGame = () => {
                         // alone would pass a bowed mapping (the rung 29/30
                         // disease, second read). Trick landings are excluded on
                         // purpose: their jolt is a constant, not the mapping.
-                        if (send) {
+                        if (send && !wasHop) {
                             hopViz.joltCount += 1
                             if (hopViz.joltSeries.length < seriesCap) {
                                 hopViz.joltSeries.push([Math.min(1, Math.max(0, c.absorb)), jolt])
@@ -1319,7 +1351,10 @@ const TidalRushGame = () => {
                             else if (q <= 0.7 && c.absorb > 0.35) sfx.exitScrub()
                             // #6168 rung 27: the sea announces the LANDING — a
                             // plain send's touchdown gets the slap; chatter silent.
-                            if (send && c.lastLand === 'plain') sfx.sendLand()
+                            // #6972 item 5: the skip gets its own thinner tick —
+                            // the slap belongs to sends.
+                            if (wasHop) sfx.hopLand()
+                            else if (send && c.lastLand === 'plain') sfx.sendLand()
                         }
                     }
                 }
@@ -1574,7 +1609,13 @@ const TidalRushGame = () => {
                 // A flip winds deep (tuck 1.3); a hold is stretched (tuck 0.18)
                 // — the pose says what the verb paid before the score prints.
                 const pose = airPose(c)
-                const tuckTarget = !c.airborne ? 0 : pose === 'hold' ? 0.18 : pose === 'flip' ? 1.3 : 1.0
+                // #6972 item 4: THE SKIP TUCKS — a hop's air is a compact
+                // knees-tucked crouch (1.2: tighter than the generic 'air'
+                // ride, under a flip's 1.3, and with no flipAng on the hull
+                // the tuck is the whole difference). A skip then reads as a
+                // skip in the saddle, not a small send.
+                const hopAir = c.airborne && !!hopSeen[i]
+                const tuckTarget = !c.airborne ? 0 : hopAir ? 1.2 : pose === 'hold' ? 0.18 : pose === 'flip' ? 1.3 : 1.0
                 airT[i] = (airT[i] || 0) + (tuckTarget - (airT[i] || 0)) * (1 - Math.exp(-DT * (tuckTarget > (airT[i] || 0) ? 11 : 6)))
                 const tuck = airT[i]
                 const land = skiJolt[i]
@@ -1957,6 +1998,8 @@ const TidalRushGame = () => {
             absorbPrev = gs.crafts.map(() => 0)
             // #6168 rung 27: a fresh race starts the hop census at zero
             airTicks = gs.crafts.map(() => 0)
+            // #6972 item 1: and no skip memory survives the restart
+            hopSeen = gs.crafts.map(() => false)
             // #6168 rung 28: and no knot survives the restart
             settleKnot = gs.crafts.map(() => 0)
             seatAirLit = false
@@ -2578,6 +2621,8 @@ const TidalRushGame = () => {
                     absorbPrev = gs.crafts.map(() => 0)
                     // #6168 rung 27: harness reset zeroes the hop census too
                     airTicks = gs.crafts.map(() => 0)
+                    // #6972 item 1: harness reset clears the skip memory too
+                    hopSeen = gs.crafts.map(() => false)
                     // #6168 rung 28: harness reset clears the knots too
                     settleKnot = gs.crafts.map(() => 0)
                     seatAirLit = false
