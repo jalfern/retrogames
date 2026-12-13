@@ -62,6 +62,10 @@
 //                                                       law leaks at the input → red, #6980)
 //      node scripts/tidalcheck.mjs --mutate=hopbuflever (the breath's stored press never
 //                                                       clears — one press hops forever → red, #6985)
+//      node scripts/tidalcheck.mjs --mutate=hopshape   (the trough shape dies — every straight
+//                                                       is a skip, the census explodes → red, #7041)
+//      node scripts/tidalcheck.mjs --mutate=hopfence   (the unarmed fence dies — the hop steals
+//                                                       trick discipline → red, #7041)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -440,6 +444,12 @@ if (MUT) {
         // #6985 — the breath never clears its stored press: one press hops
         // forever, the slot becomes a lever instead of a memory.
         hopbuflever: { from: 'c.hopBuf = 0', to: 'c.hopBuf = 1', note: 'the breath never clears — one press hops forever (#6985)' },
+        // #7041 — the trough shape dies: any straight drop fires the skip, the
+        // census explodes (measured 23–45 vs the law's 7–13) and the band reddens.
+        hopshape: { from: 'if (tr.drop > HOP_DIP && tr.rise > HOP_RISE) a = true', to: 'if (tr.drop > -99 && tr.rise > -99) a = true', note: 'the trough shape dies — every straight is a skip (#7041)' },
+        // #7041 — the unarmed fence dies: an armed rival skips mid-commit, the
+        // hop steals trick discipline and the fence pin reddens.
+        hopfence: { from: 'if (!c.airborne && c.trickArmed === 0 && !c.finished && (c.hopCd || 0) <= 0', to: 'if (!c.airborne && !c.finished && (c.hopCd || 0) <= 0', note: 'the unarmed fence dies — the hop steals trick discipline (#7041)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -459,7 +469,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
     V_MAX, V_BOOST, V_THRUST,
-    HOP_VY, HOP_CD } = await import('../src/games/TidalRush/sim.js')
+    HOP_VY, HOP_CD, readTrough, HOP_SEE, HOP_SEE_V, HOP_FAR, HOP_DIP, HOP_RISE } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -2568,7 +2578,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         step(gb, idle)
         gb.crafts.forEach((c, i) => {
             if (c.pop < 0 || c.pop > 1 || c.absorb < 0 || c.absorb > 1) outOfBounds++
-            if (c.airborne && !prevAirB[i]) { launches++; if (c.pop > 0) sawPop++; if (c.pop > maxPop) maxPop = c.pop; launchLog.push({ vy: c.vy, pop: c.pop }) }
+            if (c.airborne && !prevAirB[i]) { launches++; if (c.pop > 0) sawPop++; if (c.pop > maxPop) maxPop = c.pop; launchLog.push({ vy: c.vy, pop: c.pop, hop: c.hopAir }) }
             if (!c.airborne && prevAirB[i] && c.absorb > 0) sawAbsorb++
             prevAirB[i] = c.airborne
         })
@@ -2576,26 +2586,35 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#3351 autopilot bay: every launch pops — no honest air is missed',
         outOfBounds === 0 && launches === sawPop && launches > 4 && maxPop >= 0.5,
         `launches=${launches} pop=${sawPop} max=${maxPop.toFixed(2)} oob=${outOfBounds}`)
-    // rung 38 (#6808): the pop grades on the hull's spring — every launch obeys
-    // the band law exactly, the sound crossing is honest (pop >= 0.3 iff
+    // rung 38 (#6808): the pop grades on the hull's spring — every SEND launch
+    // obeys the band law exactly, the sound crossing is honest (pop >= 0.3 iff
     // vy >= 1.68), chatter sits at the floor, and full pop is a minority again
     // (the old law put every launch at >= 0.76, median 1.00 — wallpaper).
+    // #7041: the pack now skips — a hop rides the same airborne edge as a
+    // send. The band law is the SEND law (the kicker launch grades on the
+    // spring); a hop is the skip's own verb (#6969): floor pop, HOP_VY
+    // takeoff — pinned below, out of the send census.
     const P_LO = 1.2, P_HI = 2.8, P_FLOOR = 0.12
+    const sends = launchLog.filter((L) => !L.hop)
+    const hops = launchLog.filter((L) => L.hop)
     let lawBad = 0, crossingBad = 0, floorHits = 0, fullPop = 0
-    for (const L of launchLog) {
+    for (const L of sends) {
         const want = Math.max(P_FLOOR, Math.min(1, Math.max(0, (L.vy - P_LO) / (P_HI - P_LO))))
         if (Math.abs(L.pop - want) > 1e-9) lawBad++
         if ((L.pop >= 0.3) !== (L.vy >= P_LO + 0.3 * (P_HI - P_LO))) crossingBad++
         if (L.vy < P_LO) floorHits++
         if (L.pop >= 0.99) fullPop++
     }
-    ok('rung 38: every launch obeys the graded pop law exactly (band 1.2..2.8, floor 0.12)',
-        launchLog.length > 4 && lawBad === 0, `launches=${launchLog.length} bad=${lawBad}`)
+    ok('rung 38: every SEND launch obeys the graded pop law exactly (band 1.2..2.8, floor 0.12)',
+        sends.length > 4 && lawBad === 0, `launches=${launchLog.length} sends=${sends.length} bad=${lawBad}`)
     ok('rung 38: the takeoff sound crosses at vy >= 1.68 — chatter stays silent',
-        crossingBad === 0, `launches=${launchLog.length} crossingBad=${crossingBad}`)
+        crossingBad === 0, `sends=${sends.length} crossingBad=${crossingBad}`)
+    ok('hop #7041: every hop launch is the skip\'s own contract — floor pop, HOP_VY takeoff',
+        hops.length > 0 && hops.every((L) => L.pop === P_FLOOR && L.vy === HOP_VY),
+        `hops=${hops.length}`)
     ok('rung 38: saturation cured — chatter pops the floor, full pop is a minority',
-        floorHits > 0 && fullPop * 2 < launchLog.length,
-        `floor=${floorHits} full=${fullPop}/${launchLog.length}`)
+        floorHits > 0 && fullPop * 2 < sends.length,
+        `floor=${floorHits} full=${fullPop}/${sends.length}`)
     ok('#3351 autopilot bay: sink-driven landings absorb for real',
         sawAbsorb > 2, `absorb=${sawAbsorb}`)
 
@@ -5359,6 +5378,9 @@ console.log('\n24. the hull reflection (rung 9)')
 // before this rung; now one press = one skip, GO-gated, on a cooldown, and
 // the air is a SKIP, not a send: the whole pay chain reads `!c.hopAir` —
 // and (rung 48, #6980) so does the wind-up: the skip winds no trick at all.
+// Rung 51 (#7041): the pack learned the verb — a grounded rival on a straight
+// skips the TROUGH ahead through this same unchanged law (pin 9: the read is
+// bit-exact, the fences hold, the census band proves the shape decides).
 // The hop pins ride the same lockstep as everything else — autoPad never presses
 // A grounded, so the 600+ win pins above prove the streams did not move;
 // these pins prove the new law itself. Pins 1-6 stand the race up by hand
@@ -5467,16 +5489,187 @@ console.log('\n24. the hull reflection (rung 9)')
         }
         ok('hop: autoPad never presses A grounded — the win pins ride untouched', dirty === 0)
     }
-    // 9. rivals never hop (CPU discipline: the hop is the player's verb)
+    // 9. #7041 — the pack learned the verb (rung 51): a grounded, unarmed rival
+    //    on a straight skips the TROUGH ahead through the player's own hop law
+    //    (the GO gate, the edge, the breath and the hopAir pay gate above are
+    //    untouched). Three things are new and get pinned: the READ (bit-exact
+    //    against an independent water.js re-derivation, and pure), the FENCES
+    //    (the law only ever fires on its own state — lifted one at a time on a
+    //    deterministic replay of the first hop's pre-press tick), and the
+    //    CENSUS (the shape, not the straight, decides: 7-13 skips per rival per
+    //    race; the shape-blind mutant measures 23-45).
     {
-        let dirty = 0
-        const gs = makeGame(42)
-        for (let i = 0; i < 200 && gs.lightPhase < 1; i++) step(gs, GO)
-        for (let i = 0; i < 600; i++) {
-            step(gs, GO)
-            for (const r of gs.crafts) if (r.id !== 0 && r.hopAir) dirty++
+        // 9a. the read: readTrough ≡ trough2, an independent re-derivation from
+        //     water.js with hand-copied constants — bit-exact on a mid-race
+        //     sunny state and under a live front, and pure (zero rng draws).
+        const TSEE = 3.0, TSEE_V = 0.3, TFAR = 5.0 // hand-copied: the pin re-derives, never imports
+        const trough2 = (g, x, z, heading, speed) => {
+            const look = TSEE + TSEE_V * speed
+            const far = look + TFAR
+            const fx = Math.sin(heading), fz = Math.cos(heading)
+            const old = g.seaCur, next = g.seaTarget, fr = g.front
+            const hS = (px, pz) => (fr ? mixHeight(px, pz, g.t, old, next, frontW(px, pz, fr)) : heightAt(px, pz, g.t, old))
+            const h0 = hS(x, z)
+            const h1 = hS(x + fx * look, z + fz * look)
+            const h2 = hS(x + fx * far, z + fz * far)
+            return { drop: h0 - h1, rise: h2 - h1 }
         }
-        ok('hop: the rivals stay on the water — hop is the player verb only', dirty === 0)
+        {
+            const g = makeGame(42)
+            for (let i = 0; i < 600; i++) step(g, autoPad(g))
+            let same = 0
+            for (const c of g.crafts) {
+                const r = readTrough(g, c), m = trough2(g, c.x, c.z, c.heading, c.speed)
+                if (r.drop === m.drop && r.rise === m.rise) same++
+            }
+            ok('hop #7041: readTrough ≡ the independent re-derivation — bit-exact on every hull',
+                same === g.crafts.length, `${same}/${g.crafts.length}`)
+            const rng0 = g.rngS
+            readTrough(g, g.crafts[1])
+            readTrough(g, g.crafts[1])
+            ok('hop #7041: the read is pure — zero rng draws, the lockstep stream never moves',
+                g.rngS === rng0)
+        }
+        {
+            // under a live front the read MUST come off the mixed table (§20d
+            // pattern) — and the two tables must DIFFER, or "mixed" is
+            // untestable: the sim's own lap cycle (sim.js: seaCur keeps the
+            // outgoing sea, the re-roll lands in seaTarget, the front
+            // crossfades them) is the shape. The hull sits at a mid-band
+            // point (0.2 < w < 0.8) — the blend zone where the read is
+            // neither table, it is the crossfade (gains sqrt(1-w), sqrt(w)).
+            const g2 = makeGame(99, 'storm')
+            const IDLE = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+            for (let t = 0; t < 92; t++) step(g2, IDLE)
+            g2.seaTarget = stormSea(7, 1) // the re-roll: incoming sea ≠ outgoing
+            g2.front = makeFront(g2.seaTarget, RX + 26, RZ + 26)
+            g2.front.prog = g2.front.band * 0.9 // deep inside the band
+            let fp = null
+            for (let x = -90; x <= 90; x += 2) for (let z = -60; z <= 60; z += 2) {
+                const w = frontW(x, z, g2.front)
+                if (w > 0.2 && w < 0.8 && (!fp || Math.abs(w - 0.5) < Math.abs(fp.w - 0.5))) fp = { x, z, w }
+            }
+            const c2 = g2.crafts[1]
+            Object.assign(c2, { x: fp.x, z: fp.z, heading: 0.9, speed: 17 })
+            const rMix = readTrough(g2, c2)
+            const mMix = trough2(g2, c2.x, c2.z, c2.heading, c2.speed)
+            const look = TSEE + TSEE_V * 17, far = look + TFAR
+            const fx = Math.sin(0.9), fz = Math.cos(0.9)
+            const dropOf = (sea) => {
+                const h = (d) => heightAt(c2.x + fx * d, c2.z + fz * d, g2.t, sea)
+                return { drop: h(0) - h(look), rise: h(far) - h(look) }
+            }
+            const rOut = dropOf(g2.seaCur), rIn = dropOf(g2.seaTarget)
+            ok('hop #7041: under a front the hull sits mid-band — the blend zone (0.2 < w < 0.8)',
+                fp.w > 0.2 && fp.w < 0.8, `w=${fp.w.toFixed(3)}`)
+            ok('hop #7041: under a front readTrough ≡ the MIXED table (bit-exact)',
+                rMix.drop === mMix.drop && rMix.rise === mMix.rise)
+            ok('hop #7041: the mixed read is neither table — the crossfade, not outgoing or incoming',
+                Math.abs(rMix.drop - rOut.drop) > 1e-6 && Math.abs(rMix.drop - rIn.drop) > 1e-6,
+                `mix=${rMix.drop.toFixed(6)} out=${rOut.drop.toFixed(6)} in=${rIn.drop.toFixed(6)}`)
+        }
+        // 9b. the fences on a deterministic replay: seed 42 sunny is stepped
+        //     from tick 0 with autoPad — the same stream the win pins ride — to
+        //     the first rival hopAir rising edge; the PRE-PRESS state is the
+        //     replay one tick short (the tick the press fired on already rode
+        //     the hop into the air). Every leg gets a FRESH replay (rivalPad
+        //     draws the throttle jitter and can arm), and the trick fields are
+        //     set to the law's own required state — trickArmed 0, vy 0. vy 0
+        //     short-circuits both the arm draw and the clear, so each leg reads
+        //     the law's guard, not the wave luck.
+        {
+            let press = null
+            {
+                const g = makeGame(42)
+                const prev = {}
+                for (let i = 0; i < 60 * 240 && !press; i++) {
+                    step(g, autoPad(g))
+                    for (const c of g.crafts) {
+                        if (c.id !== 0 && c.hopAir && !prev[c.id]) press = { id: c.id, pre: i }
+                        prev[c.id] = c.hopAir
+                    }
+                }
+            }
+            ok('hop #7041: the pack actually skips — a rival hop is found on seed 42', press !== null)
+            if (press) {
+                const replay = () => {
+                    const g = makeGame(42)
+                    for (let i = 0; i < press.pre; i++) step(g, autoPad(g))
+                    return { g, c: g.crafts.find((x) => x.id === press.id) }
+                }
+                {
+                    const { g, c } = replay()
+                    ok('hop #7041: the replay lands on the law\'s own state — grounded, not finished, breath over',
+                        !c.airborne && !c.finished && (c.hopCd || 0) <= 0)
+                    c.trickArmed = 0; c.vy = 0
+                    ok('hop #7041: the law fires on the pre-press state — the straight\'s trough is a skip',
+                        rivalPad(g, c).a === true)
+                }
+                {
+                    const { g, c } = replay()
+                    c.trickArmed = 1; c.vy = 0 // mid-commit: vy 0 neutralizes arm AND clear
+                    ok('hop #7041: fence — armed, the law stays silent (the hop never steals a commit)',
+                        rivalPad(g, c).a === false)
+                }
+                {
+                    const { g, c } = replay()
+                    c.airborne = true; c.trickArmed = 0 // air presses belong to the trick law
+                    ok('hop #7041: fence — airborne, the law stays silent (the skip is grounded-only)',
+                        rivalPad(g, c).a === false)
+                }
+                {
+                    const { g, c } = replay()
+                    c.finished = true
+                    ok('hop #7041: fence — finished, the law stays silent', rivalPad(g, c).a === false)
+                }
+                {
+                    const { g, c } = replay()
+                    c.hopCd = 0.5 // inside the breath: hopBuf owns any press (rung 48)
+                    ok('hop #7041: fence — inside the breath, the law stays silent', rivalPad(g, c).a === false)
+                }
+                {
+                    const { g, c } = replay()
+                    c.heading += 0.8 // off the straight: |d| > 0.55, the boost condition's own signal fails
+                    ok('hop #7041: fence — off the straight, the law stays silent', rivalPad(g, c).a === false)
+                }
+            }
+        }
+        // 9c. the census: full races, seed 42 sunny + seed 7 storm. The law
+        //     measures 7-13 skips per rival per race (measured 7/8 and 9/12);
+        //     the shape-blind mutant measures 23-45. The band [5, 18] separates
+        //     the two with margin — the trough SHAPE decides, not the straight.
+        //     The hero still ranks 1 on both: the pack's new verb never costs
+        //     the player the win.
+        {
+            const census = (seed, stage) => {
+                const g = makeGame(seed, stage)
+                const prev = {}, n = {}
+                for (let i = 0; i < 60 * 240 && !g.done; i++) {
+                    step(g, autoPad(g))
+                    for (const c of g.crafts) {
+                        if (c.id !== 0) {
+                            if (c.hopAir && !prev[c.id]) n[c.id] = (n[c.id] || 0) + 1
+                            prev[c.id] = c.hopAir
+                        }
+                    }
+                }
+                return { g, n }
+            }
+            const inBand = (x) => x >= 5 && x <= 18
+            const r1 = census(42, 'sunny')
+            const counts1 = r1.g.crafts.filter((c) => c.id !== 0).map((c) => r1.n[c.id] || 0)
+            ok('hop #7041: census seed 42 sunny — hero P1, every rival skip in [5, 18]',
+                r1.g.done && r1.g.rank === 1 && counts1.every(inBand), JSON.stringify(counts1))
+            const r2 = census(7, 'storm')
+            const counts2 = r2.g.crafts.filter((c) => c.id !== 0).map((c) => r2.n[c.id] || 0)
+            ok('hop #7041: census seed 7 storm — hero P1, every rival skip in [5, 18]',
+                r2.g.done && r2.g.rank === 1 && counts2.every(inBand), JSON.stringify(counts2))
+        }
+        // 9d. the constants are law: exported, positive, water-grade (the dip
+        //     and the rise are metres of water — under the wave amplitude)
+        ok('hop #7041: the trough constants are exported law',
+            HOP_SEE > 0 && HOP_SEE_V > 0 && HOP_FAR > 0 && HOP_DIP > 0 && HOP_RISE > 0
+            && HOP_DIP <= 1 && HOP_RISE <= 1)
     }
     // 10. constants are law: exported, positive, sub-second, water-grade
     ok('hop: HOP_VY / HOP_CD are exported law', HOP_VY > 0 && HOP_CD > 0 && HOP_CD < 1 && HOP_VY < 4)

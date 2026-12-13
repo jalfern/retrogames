@@ -164,6 +164,12 @@ lean is gated further by a skill ceiling ramp `(skill − PUSH_SKILL)/
 0.81, TUNDRA (0.94) barely at 0.25 — scaled by `PUSH_GAIN` 0.25 per radian
 of fall-line error. `autoPad` never calls `rivalPad`, so the win pins still
 prove the course, not the law.
+The pack reads the SKIP too (rung 51, #7041): `readTrough` (pure, zero rng)
+samples the same front-mixed sea for the dip `HOP_SEE` 3 m + 0.3·speed ahead
+and the rise `HOP_FAR` 5 m past it — on the straight's own `|d| < 0.25`
+signal a grounded, unarmed, un-finished rival past its breath skips a trough
+that falls `HOP_DIP` 0.4 m and climbs `HOP_RISE` 0.3 m, through rung 47's
+UNCHANGED hop law: the rivals learned WHEN, not better.
 CPU landing discipline (rung 8): the field now lands like it means it.
 `landingDiscipline` in `sim.js` (pure, zero rng) shapes the rival pad — and
 the harness head's — through every descent. `timeToWater` clocks the ballistic
@@ -2610,9 +2616,10 @@ a score); the attract ticker leads with `TAP A ON THE WATER = HOP · SKIP THE
 TROUGH`; the registry controls + description name the verb.
 
 **Honest gaps**: the hop lands on the plain splash — a hop-specific spray is
-polish, not law; rivals and attract never hop (the CPU stays disciplined —
-the hop is the player's verb until a rung earns it a rival); the pop/absorb
-pipeline gives the hop its generic rise, no hop-specific pose nuance yet.
+polish, not law; ~~rivals and attract never hop (the hop is the player's
+verb until a rung earns it a rival)~~ **CLOSED by rung 51 (#7041)** — the
+pack skips the trough through this same law; the pop/absorb pipeline gives
+the hop its generic rise, no hop-specific pose nuance yet.
 
 ## Rung 48 — THE QUIET SKIP: the wind-up learned the pay gate (#6980)
 
@@ -2658,9 +2665,10 @@ fires on the quiet skip — the hull lands plain, and hop landings keep their
 own `sfx.hopLand` voice (#6972 item 5).
 
 **Honest gaps**: hop physics untouched — the wind-up was cosmetic input on
-top of a launch the gate never touches; rivals and attract still never hop
-(the #6972 QA backlog owns those); the `craft()` hook now reads
-`spin/rollSpin/grab` so this leg can watch the hull stay quiet.
+top of a launch the gate never touches; ~~rivals and attract still never hop
+(the #6972 QA backlog owns those)~~ **CLOSED by rung 51 (#7041)**; the
+`craft()` hook now reads `spin/rollSpin/grab` so this leg can watch the hull
+stay quiet.
 
 ## Rung 49 — the breath remembers one press: the hop cooldown stops eating inputs (#6985)
 
@@ -2745,6 +2753,76 @@ two fronts") stays silent — that moment's announcement is the re-roll's own
 `swell` (the new front carries the new sea), so there is no second law to
 hear. The closing pop does not carry a lap number (the event is untaged —
 the bay's voice, like `flash`); the inbound line keeps the lap.
+
+## Rung 51 — the pack learned the skip: rivals hop the TROUGH (#7041)
+
+Rung 47 shipped the hop as the player's verb, and its honest gap named the
+residue: rivals and attract never hop. The never-dry board scored the stage
+on it (#6972 backlog item 2, shipped via #7041): the water had one grammar
+the CPU never learned. WR64's own rider hops troughs on the straights — the
+skip is part of the water, and a pack that reads the sea for attitude and
+line but never for the dip ahead was disciplined and blind at once.
+
+**The law.** `readTrough(gs, c)` — pure, zero rng draws, the lockstep stream
+never moves — samples the SAME front-mixed table the attitude laws ride: the
+dip `HOP_SEE` 3 m + 0.3·speed ahead, the rise `HOP_FAR` 5 m past the dip.
+In `rivalPad`, on the boost condition's own straight signal (`|d| < 0.25`),
+a grounded, unarmed, un-finished rival past its breath (`hopCd <= 0`) skips
+when `drop > HOP_DIP` 0.4 m AND `rise > HOP_RISE` 0.3 m — the SHAPE decides:
+a fall alone is a crest face to steal speed from, the rise is what makes it
+a trough to skip. Everything after the press is rung 47's UNCHANGED hop law
+(`pop = POP_FLOOR` 0.12, `vy = HOP_VY` 2.2; the GO gate, the edge, the
+breath and the hopAir pay gate untouched); the `trickArmed === 0` fence
+keeps rung 48's quiet-skip discipline — the hop never steals a winding
+trick. The rivals learned WHEN, not better.
+
+**Send vs hop (the rung-38 split).** Rung 38's launch log pinned the SEND
+band law on every launch — once rivals hop, the same airborne rising edge
+carries both verbs and the send pins redden. The log now tags
+`hop: c.hopAir`; the law/crossing/saturation loops iterate `sends` only,
+and a new pin holds the split: every hop rides `pop === P_FLOOR &&
+vy === HOP_VY` exactly. The send stays the rival's marquee air.
+
+**Measurements** (census pins, full races on the win-pin stream): 7–13 skips
+per rival per race — seed 42 sunny measures 7/8, seed 7 storm 9/12; the band
+[5, 18] carries both. The shape-blind read explodes to 23–45 and reddens
+the band. Hero P1 on every census run; the win pins' rank + time bounds held
+in the 652 run — the pack's new verb never costs the player the win. (The
+design probe measured hero times byte-identical on 8 of 10 runs; the other
+two moved where a hopping rival shares the hero's water under the contact
+law — rank 1 on all ten.)
+
+**Proof it can fail.** tidalcheck block 9 (section 30), baseline 652/652:
+9a the READ — bit-exact against an independent water.js re-derivation with
+hand-copied constants, pure (zero rng draws), and under a live front the
+read is the MIXED table, not either: the leg re-rolls `seaTarget` (the
+sim's own lap-cycle shape) and parks the hull mid-band (w ≈ 0.5, where
+`mixHeight` is the crossfade, gains √(1−w)/√w) — the mixed drop must differ
+from BOTH outgoing and incoming tables by > 1e-6, or "mixed" is untestable
+(the first front leg died exactly there: `seaCur ≡ seaTarget` bit-identical
+makes the w ≥ 1 path return pure next). 9b the FENCES on a deterministic
+replay of the first hop's PRE-PRESS state (the post-hop state is blind —
+`!airborne` masks every fence): a fresh replay per leg (`rivalPad` draws
+throttle jitter), `trickArmed = 0; vy = 0` so each leg reads the law's
+guard, not wave luck — armed, airborne, finished, in-breath and off-straight
+legs all stay silent, and the unmutated state fires. 9c the CENSUS band on
+both bays with rank === 1; 9d the constants are exported law. Mutants:
+`hopshape` (the shape dies — any drop fires) → the census reddens (23–45)
+plus the expected air-dependent collateral, 644/652; `hopfence` (the
+unarmed fence dies) → exactly one failure, the fence leg, 651/652. Both
+caught, tree restored.
+
+**Attract**: `attractPad` wraps `autoPad` for slot 0 only and the law rides
+`rivalPad` — the attract preview's rivals hop too, through the same fences;
+no attract pin moved.
+
+**Honest gaps**: the census band [5, 18] is measured, not derived — a future
+sea change that legitimately shifts rival counts reddens it, and that is the
+pin's job; the law reads only the dip-and-rise PAIR (a one-sided trough is
+never skipped — WR64 grammar: the rise is the skip's promise); rival hop
+audio is the player's own `sfx.hop` (correct — same verb, same voice); and
+the law rides the straight's boost signal, so a rival mid-corner never
+skips — the counts are straights-only by construction, not by census.
 
 ## TT split times (#6861 item 2) — the book learns your gates
 
