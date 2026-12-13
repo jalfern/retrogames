@@ -486,6 +486,19 @@ for (const shape of [{ w: 760, h: 620, tag: 'desktop' }, { w: 390, h: 844, tag: 
     const expW = [Math.sqrt(3) * (settler0.c + 0.5 * (settler0.r & 1)), 1.5 * settler0.r]
     r.check(`[${shape.tag}] turn 1 opens framed on the settler (screen ${u0.unitScreen})`,
         !!u0.unitScreen && Math.abs(u0.unitScreen[0] - shape.w / 2) < shape.w * 0.18 && Math.abs(u0.unitScreen[1] - shape.h / 2) < shape.h * 0.18)
+    // #5553 — startPlay auto-opens the HOW-YOU-WIN card, and the game suppresses the
+    // first-run hint while the card is up. Dismiss it (GOT IT) so the hint check below
+    // sees what the player sees; the capital's 'found' event would close it anyway.
+    for (let i = 0; i < 30; i++) {
+        const dismissed = await ux.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'GOT IT')
+            if (b) { b.click(); return true }
+            return false
+        })
+        if (dismissed) break
+        await wait(100)
+    }
+    await wait(250)
     const hintOf = () => ux.evaluate(() => {
         const el = [...document.querySelectorAll('span')].find((x) => /^(PRESS E TO FOUND YOUR CAPITAL|PICK A BUILD: 1 WARRIOR . 3 SETTLER|SPACE ENDS THE TURN)$/.test(x.textContent))
         if (!el) return ''
