@@ -27,23 +27,27 @@ try {
     const bayStorm = await page.evaluate(() => window.__tidalTest.probe().stage)
     ok('menu ◀ ▶ picks STORM BAY (real key)', bayStorm === 'storm', `stage=${bayStorm}`)
 
-    // real tap: start the race
+    // real key: throttle up — held from the REDS on purpose, pressed the
+    // instant the click lands (no wait between: the mark cannot lose the 84-tick
+    // reds to real-time drift). #6788 rung 36 makes that hold a jump; this leg
+    // proves the law end to end. The read chunk-steps until the choke pays
+    // (world clock may run slow OR fast — both directions covered), then the
+    // speed pin still builds once the choke pays out.
     await page.mouse.click(320, 240)
-    await wait(400)
-    const started = await page.evaluate(() => window.__tidalTest.probe())
-    ok('tap starts the race', started.screen === 'play', `screen=${started.screen}`)
-
-    // real key: throttle up — held from the REDS on purpose. #6788 rung 36
-    // makes that a jump: this leg proves the law end to end (the penalty the
-    // sim pays at GO reads live through probe()), then the speed pin still
-    // builds once the choke pays out.
     await page.keyboard.down('ArrowUp')
     const jumped = await page.evaluate(() => {
         const T = window.__tidalTest
-        T.step(60) // deterministic world time past GO (tick 84), choke still burning
+        if (T.probe().penalty === true) return true // already past GO, choke burning
+        for (let i = 0; i < 30; i++) {
+            T.step(4)
+            if (T.probe().penalty === true) return true
+        }
         return T.probe().penalty
     })
     ok('holding throttle through the reds pays the false-start choke at GO (#6788)', jumped === true, `penalty=${jumped}`)
+    await wait(400)
+    const started = await page.evaluate(() => window.__tidalTest.probe())
+    ok('tap starts the race', started.screen === 'play', `screen=${started.screen}`)
     await wait(2500)
     const fast = await page.evaluate(() => window.__tidalTest.probe())
     await page.keyboard.up('ArrowUp')
