@@ -750,6 +750,18 @@ export function aerialHaze(dist) {
     return 0.52 * smooth01((dist - 420) / 300)
 }
 
+// #6916 gap 2: aerial perspective reads in LAYERS, not one continuous wash —
+// the continuous haze snaps into three ridge bands so the horizon range
+// separates into distinct silhouette tiers (near ridges rockier, far mass
+// paler). A third of each band's slope survives inside the tier, so peaks
+// sharing a band still differ a hair; the step at each band edge is what
+// makes the ranges read as ranges. Pure data: ssxmountaincheck grades it.
+export function hazeTier(h) {
+    const band = 0.52 / 3
+    const t = Math.min(2, Math.floor(h / band))
+    return t * band + (h - t * band) * 0.35
+}
+
 // #3900: far-peak skin as pure luma (0..1) over (u around, v up): brighter at
 // the summit with a noise-jittered snowline, coarse strata steps across the
 // rock body below it. Rendered into one shared canvas by buildSky.
@@ -964,16 +976,20 @@ export function buildSky(course) {
         return col
     }
     for (const pk of peaksRing()) {
-        const haze = aerialHaze(pk.dist)
+        // #6916 gap 2: tiered haze + flat-shaded facets — smooth normals on a
+        // 3..6-seg cone melt the facets into one soft gradient (paper cut-out),
+        // per-face normals make each flank a plane the sun either catches or
+        // leaves in hemi shadow.
+        const haze = hazeTier(aerialHaze(pk.dist))
         const peak = new THREE.Mesh(
             new THREE.ConeGeometry(pk.rad, pk.h, pk.segs),
-            new THREE.MeshLambertMaterial({ color: mixHex(pk.lit ? T.peakSun : pk.cap ? T.peak : T.peakRock, haze), map: peakTex }),
+            new THREE.MeshLambertMaterial({ color: mixHex(pk.lit ? T.peakSun : pk.cap ? T.peak : T.peakRock, haze), map: peakTex, flatShading: true }),
         )
         peak.position.set(Math.sin(pk.ang) * pk.dist, -pk.h + pk.tip + pk.h / 2, Math.cos(pk.ang) * pk.dist)
         peak.scale.set(pk.sx, 1, pk.sz)
         peak.rotation.y = hash(pk.ang * 5.3) * Math.PI
         if (pk.cap) {
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.rad * 0.32, pk.h * 0.25, pk.segs), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.9) }))
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(pk.rad * 0.32, pk.h * 0.25, pk.segs), new THREE.MeshLambertMaterial({ color: mixHex(capCol, haze * 0.9), flatShading: true }))
             cap.position.y = pk.h * 0.345
             cap.rotation.y = peak.rotation.y
             peak.add(cap)
