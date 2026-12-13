@@ -270,6 +270,11 @@ const REACT_TITLES = [
         mf: 'src/games/Sonar/attract.js',
         import: '../src/games/Sonar/attract.js',
         slot: '<AttractMessage className="relative mb-4 text-cyan-100/85" messages={MESSAGES} />',
+        // #6830 lightened the attract scrim 55 → 40 so the cave reads behind
+        // the title (radial 0.95 → 0.82); pin the pin so the dimming mutant
+        // replays against the real scrim instead of a stale bg-black/55
+        // anchor (the #6678/#4808 pattern).
+        dimFrom: 'bg-black/40',
         wrap: `    'EELS ARE REAL EVEN WHEN UNHEARD',\n`,
         leak: `    'EVERY DEATH CARVES A NEW CAVE',\n`,
     },
