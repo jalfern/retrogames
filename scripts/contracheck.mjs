@@ -30,6 +30,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SIM = join(ROOT, 'src/games/Contra/sim.js')
 const ART = join(ROOT, 'src/games/Contra/art.js')
 const INDEX = join(ROOT, 'src/games/Contra/index.jsx')
+const REGISTRY = join(ROOT, 'src/config/games.js')
 const BASE = process.env.CONTRA_URL || `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const MUTANT = process.argv.includes('--mutant')
 
@@ -1076,6 +1077,31 @@ const mkBoss = (seed = 7) => {
     for (const [sig, n] of seen) if (n > 1) dbl.push(`${sig}x${n}`)
     r.check('#2798 S4 ally climbs the falls and never digs the same grave twice (12-seed sweep)',
         fails.length === 0 && dbl.length === 0, `wins ${12 - fails.length}/12, graves=[${graves.join(' ')}]${dbl.length ? ' REPEAT ' + dbl.join(',') : ''}`)
+}
+// ---- #7000 the registry tells the shared-pool law (text-vs-mechanic) --------
+// The ops card is built from the registry's controls and the description is
+// the first text a player reads — both must say what the sim enforces. #2814
+// made ONE life bank serve BOTH seats (pinned above: a blue death drains the
+// pool; GAME OVER needs both seats down with the pool empty). The card must
+// not promise the cabinet a bank it does not have: source audit, the
+// firecrewcheck:400 shape — read the registry, slice the CONTRA entry, and
+// demand the shared-pool truth with no own-bank whisper in it. The ally's
+// OWN GUN and OWN CAPSULES are true (#2779 S4: his own physics bank, his own
+// weapon) and stay promised; only the lives were ever shared.
+{
+    const cfg = readFileSync(REGISTRY, 'utf8')
+    const i = cfg.indexOf("path: '/contra',")
+    const j = i >= 0 ? cfg.indexOf("path: '", i + 1) : -1
+    const entry = i >= 0 ? cfg.slice(i, j > i ? j : undefined) : ''
+    r.check('#7000 registry text tells the shared-pool law: ONE bank of three, no own-bank promise',
+        entry.length > 0
+        && !/his own lives/i.test(entry)
+        && !/his own bank/i.test(entry)
+        && !/BOTH banks/i.test(entry)
+        && !/Three lives each/i.test(entry)
+        && /ONE bank of three lives/.test(entry)
+        && /lives SHARED/.test(entry),
+        `entry=${entry.length} chars`)
 }
 // ---- #2789 salvage: capsule letters are 5x5 bitmap stamps, not fonts ------
 // docs/ART.md bar: every pixel generated in code, crisp on the pixel grid.
