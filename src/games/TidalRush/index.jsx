@@ -2206,7 +2206,15 @@ const TidalRushGame = () => {
         startRaceRef.current = () => {
             // #6168: a tap on a series sheet is the season's voice first —
             // NEXT RACE / back to the bay — before any room logic.
-            if (seriesAdvance()) return
+            if (seriesAdvance()) {
+                // #6513: the sheet's voice that started the next race (or
+                // retried the eliminated season) is a seat press too —
+                // everything held at this moment is transition until lifted.
+                // The screen check separates "started" from the quits-to-the-
+                // bay paths — same law as the keyboard site below.
+                if (screenRef.current === 'play') for (const c of keys) swallow.add(c)
+                return
+            }
             if (net.active) {
                 // #3244 item 4: from the podium the host calls the rematch — the
                 // room re-races on a fresh seed; seated guests ride the 'go'
@@ -2215,6 +2223,12 @@ const TidalRushGame = () => {
                 if (net.role === 'host' && net.phase === 'waiting') net.lobby.start({ seed: hostSeed(), bay: bayRef.current, humans: net.room.slots.filter((s) => s < SEATS && !net.watchers.has(s)) })
                 return
             }
+            // #6513: the tap is a seat press too — mirror the keyboard law:
+            // everything held at this moment (a menu-steering key included)
+            // is eaten until lifted, so it never lands live in the controls
+            // at tick 0. The net paths above keep the lights' law — the room's
+            // 'go' lands per box, a ceremony this offline sweep cannot serve.
+            for (const c of keys) swallow.add(c)
             startRace()
         }
 
