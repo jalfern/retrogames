@@ -296,7 +296,8 @@ const h01 = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; retu
 // One window, framed and lit — shared by the standing facade and the crush
 // floors so a tower reads the same while it falls. ART.md MODERN (texture, not
 // flat fills): every pane gets a 1px frame and a sill; lit panes get a soft
-// glow halo, mullions and a top highlight; dark panes catch a dusk reflection.
+// glow halo, mullions and a top highlight; dark panes carry a soft cool
+// dusk sheen so unlit glass reads as glass, not a hard shape.
 function windowPane(ctx, win, wx, wy, ww, wh, tick) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'
     ctx.fillRect(wx - 1, wy - 1, ww + 2, wh + 2)
@@ -320,9 +321,22 @@ function windowPane(ctx, win, wx, wy, ww, wh, tick) {
         ctx.fillRect(wx, wy + wh * 0.46, ww, 1)
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(wx, wy, ww, 2)
     } else {
+        // Dark pane: near-black base with a faint cool dusk sheen across the
+        // glass (#6891 gap 4) — a soft linear reflection instead of a hard dark
+        // triangle, so unlit windows read as glass. Sheen side varies per pane
+        // (deterministic); draw-only, no gameplay effect.
         ctx.fillStyle = 'rgba(10,12,22,0.85)'; ctx.fillRect(wx, wy, ww, wh)
-        ctx.fillStyle = 'rgba(150,170,255,0.10)'
-        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ww * 0.55, wy); ctx.lineTo(wx, wy + wh * 0.75); ctx.closePath(); ctx.fill()
+        const fromLeft = h01(win.ph * 5 + 2) < 0.5
+        const g = ctx.createLinearGradient(
+            fromLeft ? wx : wx + ww, wy,
+            fromLeft ? wx + ww * 0.4 : wx + ww * 0.6, wy + wh
+        )
+        g.addColorStop(0, 'rgba(140,165,235,0.13)')
+        g.addColorStop(0.55, 'rgba(120,145,220,0.05)')
+        g.addColorStop(1, 'rgba(120,145,220,0)')
+        ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh)
+        // thin sky glint along the top edge of the glass
+        ctx.fillStyle = 'rgba(150,170,255,0.08)'; ctx.fillRect(wx, wy, ww, 1)
     }
 }
 
