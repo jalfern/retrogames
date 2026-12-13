@@ -20,7 +20,14 @@
 // capture), layer C drives forge-claim.sh — including the #3053 fixture
 // verbatim. Layer B pins the registration and the three-file consistency.
 // Mutant proof: restore the word-only regex in qa-claim.sh -> A1/A3 go red;
-// narrow it in forge-claim.sh -> C1 goes red.
+// narrow it in forge-claim.sh -> C1 goes red; drop the $freed1/$freed2 branch
+// in any reader -> A9/C6 go red and the B tripwires go red.
+//
+// The #7173 bug (2026-12-13, #7140): the #1234 fix kept releases out of the
+// liveness comment but never freed the claim — a released item stayed REFUSED
+// for the rest of the 90-min window. A release now cancels the claim of the
+// lane that posted it (A9-A12, C6-C7 pin the semantics; the B pins require
+// the branch in all three readers).
 
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
@@ -153,6 +160,50 @@ section('A. live behaviour via stubbed gh')
   ok(code === 1 && out.includes('REFUSED') && out.includes('held by b'), `A8 builder claim blocks QA: code=${code}`)
 }
 
+// A9 — THE BUG (#7173, 2026-12-13, #7140): a FRESH claim released by its
+// author must free the item immediately. #1234 only kept releases out of the
+// liveness comment, so mini's "claim dead" on #7140 left the item REFUSED for
+// the rest of the 90-min window — releases freed nothing.
+{
+  const { code, out } = runClaim([
+    cmt('QA (mini): claimed — plan: DFlash test', 25),
+    cmt("QA (mini): claim dead — session ended for the DFlash test (Jon OK'd 2026-12-13); item is free.", 8),
+  ], 'studio')
+  ok(code === 0 && out.includes('CLAIMED #900 for studio'), `A9 fresh claim + release frees: code=${code} out=${out.trim()}`)
+}
+
+// A10 — a race yield cancels only the YIELDING lane's claim; the winner's
+// newer claim still holds.
+{
+  const { code, out } = runClaim([
+    cmt('QA (a): claimed — plan: x', 20),
+    cmt('QA (b): claimed — plan: y', 10),
+    cmt('QA (a): yielding to b', 5),
+  ], 'studio')
+  ok(code === 1 && out.includes('REFUSED') && out.includes('held by b'), `A10 race yield keeps the winner: code=${code}`)
+}
+
+// A11 — a release by a NON-holder frees nothing: the real holder keeps the item.
+{
+  const { code, out } = runClaim([
+    cmt('QA (studio): claimed — plan: old', 30),
+    cmt('QA (mini): claimed — plan: x', 25),
+    cmt('QA (studio): yielding to mini', 8),
+  ], 'gpu3090')
+  ok(code === 1 && out.includes('REFUSED') && out.includes('held by mini'), `A11 foreign release frees nothing: code=${code}`)
+}
+
+// A12 — a checkpoint AFTER a release is liveness again (#3053): resuming a
+// released claim re-holds the item; it is never free under the holder's feet.
+{
+  const { code, out } = runClaim([
+    cmt('QA (mini): claimed — plan: x', 25),
+    cmt('QA (mini): claim dead — item is free', 20),
+    cmt('QA (mini): cafe123 — actually resuming; pushed branch qa/x', 5),
+  ], 'gpu3090')
+  ok(code === 1 && out.includes('held by mini'), `A12 checkpoint after release re-holds: code=${code}`)
+}
+
 section('C. forge-claim.sh — the same rule, builder side (#3072)')
 const fscript = join(here, 'forge-claim.sh')
 const runForge = (comments, slot) => runScript(fscript, comments, slot)
@@ -206,6 +257,26 @@ const runForge = (comments, slot) => runScript(fscript, comments, slot)
   ok(code === 1 && out.includes('REFUSED') && out.includes('held by mini'), `C5 QA checkpoint holds builder: code=${code}`)
 }
 
+// C6 — #7173 builder-side mirror: a fresh builder claim released by its author
+// frees immediately, same rule as the QA side (#1258: one namespace, one answer).
+{
+  const { code, out } = runForge([
+    cmt('FORGE (b): claimed — plan: x', 25),
+    cmt('FORGE (b): claim dead — session ended; item is free.', 8),
+  ], 'a')
+  ok(code === 0 && out.includes('CLAIMED'), `C6 builder fresh claim + release frees: code=${code}`)
+}
+
+// C7 — builder-side race: a yields, b's newer claim still holds.
+{
+  const { code, out } = runForge([
+    cmt('FORGE (a): claimed — plan: x', 20),
+    cmt('FORGE (b): claimed — plan: y', 10),
+    cmt('FORGE (a): yielding to b', 5),
+  ], 'a')
+  ok(code === 1 && out.includes('REFUSED') && out.includes('held by b'), `C7 builder race yield keeps the winner: code=${code}`)
+}
+
 section('B. wiring tripwires')
 const claim = readFileSync(script, 'utf8')
 const LIVE = '): (?!yielding|claim dead|waiting on Jon)'
@@ -224,6 +295,14 @@ ok(!fclaim.includes('(claimed|checkpoint)'), 'no word-only liveness regex in for
 const wardenSrc = readFileSync(join(here, 'warden.sh'), 'utf8')
 ok(wardenSrc.includes(LIVE),
   'warden.sh kick_slot measures the same liveness rule — three readers, one regex (#3072)')
+// #7173: a release FREES the item it names (LANES.md dead-claim law) — in all
+// three readers, or a released item stays un-claimable / un-kickable for 90 min.
+ok(claim.includes('$freed1') && claim.includes('$freed2'),
+  'qa-claim.sh holder() has the #7173 release-frees branch')
+ok(fclaim.includes('$freed1') && fclaim.includes('$freed2'),
+  'forge-claim.sh holder() has the same #7173 branch (#1258: one namespace, one answer)')
+ok(wardenSrc.includes('$freed1') && wardenSrc.includes('$freed2'),
+  'warden.sh kick_slot reads the #7173 branch too — a released item never trips target-held')
 ok(wardenSrc.includes('target-held-live') && wardenSrc.includes('pgrep -f "$HPAT"') && wardenSrc.includes('lane_driven "$HDEV"'),
   'warden skip-kicks when a comment-stale holder is provably alive (session pgrep / pinned port) (#3072)')
 const forgeMd = readFileSync(join(here, 'LANES.md'), 'utf8')

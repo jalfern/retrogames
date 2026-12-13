@@ -26,11 +26,40 @@ repo=jalfern/retrogames
 # the game queue can never step onto a builder's game (#878), and vice versa.
 holder() {
   ${GH:-gh} api --paginate "repos/$repo/issues/$n/comments?per_page=100" | jq -rs '
+    def lane: capture("^(QA|FORGE) \\((?<n>[a-z0-9-]+)\\)").n;
+    def released: test("^(QA|FORGE) \\([a-z0-9-]+\\): (yielding|claim dead|waiting on Jon)");
     (add // []) as $all
-    | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): (?!yielding|claim dead|waiting on Jon)"))] | last) as $q
-    | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): claimed"))] | last) as $c
-    | if $c == null or $q == null then empty else
-        "\($c.body | capture("^(QA|FORGE) \\((?<n>[a-z0-9-]+)\\)").n) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)"
+    | ([$all[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\):"))]) as $ns
+    | ($ns | last) as $nl
+    | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): (?!yielding|claim dead|waiting on Jon)"))] | last) as $q
+    | ([$ns[] | select(.body | test("^(QA|FORGE) \\([a-z0-9-]+\\): claimed"))] | last) as $c
+    # #7173: an explicit release FREES the item it names (LANES.md dead-claim
+    # law). #1234 only kept releases out of the liveness comment $q, so a
+    # released claim still held for the full 90 min — #7140 sat REFUSED 30
+    # min after its release. Free when EITHER holds:
+    #  (1) the newest lane comment is a release by the author of the newest
+    #      claim, after it — in a race a yield cancels only the claim of the
+    #      yielding lane, so the newer claim by the winner survives; or
+    #  (2) the author of the newest claim released it and every lane comment
+    #      since is a release (nothing picked the item back up).
+    # A release by a non-holder frees nothing; a checkpoint after any release
+    # is liveness again (#3053) — both fall through to the rule below.
+    | (if $c == null then false
+       else ($nl != null and ($nl.body | released)
+             and ($nl.body | lane) == ($c.body | lane) and $nl.created_at > $c.created_at)
+       end) as $freed1
+    | (if $c == null then null
+       else ([$ns[] | select(.created_at > $c.created_at and (.body | released)
+                             and (.body | lane) == ($c.body | lane))][0])
+       end) as $R
+    | (if $R == null then false
+       else ([$ns[] | select(.created_at > $R.created_at
+                             and ((.body | released) | not))][0] == null)
+       end) as $freed2
+    | if $freed1 or $freed2 then empty
+      elif $c == null or $q == null then empty
+      else
+        "\($c.body | lane) \(((now - ($q.created_at | fromdateiso8601)) / 60) | floor)"
       end'
 }
 
