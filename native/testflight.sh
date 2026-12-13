@@ -32,7 +32,7 @@ OUT=${TESTFLIGHT_OUT:-$HOME/Dev/forge-worktrees/retrogames-testflight}
 # exclusion that covers all forge churn) to ~/Dev/forge-worktrees/. One-time
 # migration: carry the stamp over so the first --changed run does not re-upload;
 # the --changed branch retires the old checkout (re-created at the new OUT).
-OLD_OUT=$HOME/Library/Developer/retrogames-testflight
+OLD_OUT=${TESTFLIGHT_OLD_OUT:-$HOME/Library/Developer/retrogames-testflight}
 STAMP=$OUT/last-uploaded            # origin/main sha the --changed mode last shipped
 if [[ -f $OLD_OUT/last-uploaded && ! -f $STAMP ]]; then
   mkdir -p $OUT && cp $OLD_OUT/last-uploaded $STAMP
