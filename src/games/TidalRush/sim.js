@@ -236,12 +236,25 @@ const AIR_BONUS_CAP = 100     // a 2 s send gets the whole cap
 // `c.hopAir` gates the whole pay chain (trick points, the trick sprint charge,
 // the air bonus; `lastLand` reads plain), so the trick economy is byte-
 // identical for real sends and the win pins ride the unchanged stream (autoPad
-// sets `a = c.airborne && ...`, rivalPad keeps `let a = false` grounded — the
-// field never hops). The cost is real: airborne steering authority is 0.35 and
+// sets `a = c.airborne && ...`, and at this rung rivalPad kept `let a = false`
+// grounded — the field never hopped; rung 51 (#7041) gave the pack the trough
+// skip on the straights through this same law, the win pins measured
+// unchanged). The cost is real: airborne steering authority is 0.35 and
 // the touchdown pays the exit law. Zero rng draws — the lockstep stream never
 // moves, and `a` already rides the six-bit wire (#3244 item 6 law).
 export const HOP_VY = 2.2           // m/s takeoff — apex ~0.25 m, ~0.45 s of air
 export const HOP_CD = 0.55          // s on the water after a touchdown before the next hop
+// --- rung 51 (#7041): the rival's trough read — the SHAPE of a skip ------------
+// The pack runs the player's verb on the straights: the water must fall into a
+// dip ahead (DIP) and climb again past it (RISE) — a fall alone is a crest
+// face, the rise is what makes it a trough to skip instead of a launch to
+// steal. Measured over the 10 win-pin runs (5 seeds × 2 bays): 7–13
+// hops/rival/race — an event, not a texture; a shape-blind read triples it.
+export const HOP_SEE = 3            // m base look-ahead of the dip sample
+export const HOP_SEE_V = 0.3        // s of travel added to the look-ahead (look = SEE + SEE_V·speed)
+export const HOP_FAR = 5            // m past the dip to the far-side (rise) sample
+export const HOP_DIP = 0.4          // m the water must fall into the dip ahead
+export const HOP_RISE = 0.3         // m the water must climb again past the dip
 // --- slice 6 — THE EXIT (#6168 chain): touchdown is no longer a flat whisper --
 // How the hull meets the water decides how much way it keeps — WR64's own canon:
 // land it straight with the gas on and the ski drives out of the splash with
@@ -1366,6 +1379,24 @@ export function readFall(gs, c) {
     return Math.atan2(-hx, -hz)
 }
 
+// --- rung 51: the rival's trough read ------------------------------------------
+// The shape of a skip, pure: how far the water falls into the dip ahead of the
+// hull (drop) and climbs again past it (rise). Zero rng draws — the same
+// front-mixed sample readSea/readFall ride, so the lockstep stream never
+// moves. Exported and pinned bit-exact against an independent water.js
+// re-derivation, the way the read laws are.
+export function readTrough(gs, c) {
+    const look = HOP_SEE + HOP_SEE_V * c.speed
+    const far = look + HOP_FAR
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
+    const old = gs.seaCur, next = gs.seaTarget, fr = gs.front
+    const hS = (px, pz) => (fr ? mixHeight(px, pz, gs.t, old, next, frontW(px, pz, fr)) : heightAt(px, pz, gs.t, old))
+    const h0 = hS(c.x, c.z)
+    const h1 = hS(c.x + fx * look, c.z + fz * look)
+    const h2 = hS(c.x + fx * far, c.z + fz * far)
+    return { drop: h0 - h1, rise: h2 - h1 }
+}
+
 // --- rivals: waypoint autopilot over the SAME rules ---------------------------
 // Exported for the harness: the read law is pinned exactly on the pad itself
 // (slice 5), the way the series law is pinned on series.js.
@@ -1470,6 +1501,21 @@ export function rivalPad(gs, c) {
         const drSign = gt.color === 'red' ? 1 : -1
         const widen = c.speed * drSign * (Math.sin(c.heading) * lat.x + Math.cos(c.heading) * lat.z)
         if (widen > 0) steer = Math.max(-1, Math.min(1, steer - drSign * Math.min(DRIFT_B, DRIFT_K * widen)))
+    }
+    // rung 51 (#7041): rival hop discipline — the field comes alive. A grounded,
+    // unarmed rival on a straight skips the TROUGH ahead (#6972 backlog item 2):
+    // the player's own verb (#6969) through the SAME sim law — the edge, the GO
+    // gate, the HOP_CD breath and the hopAir pay gate ride unchanged, and the
+    // wind-up gate (#6980) already keeps hop air quiet. The read is pure
+    // (readTrough, zero rng draws); the straight is the boost condition's own
+    // |d| < 0.25 signal; the fences are rungs 14/17's (grounded, unarmed,
+    // un-finished, breath over — a press inside the breath never arms hopBuf).
+    // Measured (10 win-pin runs): 7–13 hops/rival/race, hero P1 on every seed,
+    // progress ratios untouched — the send stays the rival's marquee air.
+    if (!c.airborne && c.trickArmed === 0 && !c.finished && (c.hopCd || 0) <= 0
+        && Math.abs(d) < 0.25) {
+        const tr = readTrough(gs, c)
+        if (tr.drop > HOP_DIP && tr.rise > HOP_RISE) a = true
     }
     const b = c.boost > 0.5 && Math.abs(d) < 0.25 && !c.finished
     // rung 8: the approach law — release/bank the trick commit, gas through the
