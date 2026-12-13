@@ -1,7 +1,7 @@
 // BEEZEE — the garden audit. No browser, no dev server, ~0.1 s.
 //
 //   npm run beecheck              # fly every garden + pin the rules
-//   npm run beecheck -- --mutate  # put seven bugs back and prove this file notices
+//   npm run beecheck -- --mutate  # put eight bugs back and prove this file notices
 //   npm run beecheck -- --map 0   # ASCII map of a garden, as the bee sees it
 //
 // Why this exists: the classic failure of a flier level is not an ugly frame, it
@@ -17,7 +17,7 @@
 // worse than no gate (this repo has shipped two AI agents that way).
 
 import { readFileSync } from 'node:fs'
-import { GARDENS, newGame, step, autopilot, windAt, landRadius, CFG, FIXED_DT } from '../src/games/Beezee/sim.js'
+import { GARDENS, newGame, step, autopilot, windAt, gustAt, landRadius, CFG, FIXED_DT } from '../src/games/Beezee/sim.js'
 
 // Mirror of sim.js's daylight fraction, so the mutation probe can compute the
 // honest gap even while CFG.uvBonus is lying.
@@ -113,10 +113,64 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
     ok(drift > wm * 0.6, `drift ${drift.toFixed(2)} m is far below the wind's ${wm.toFixed(2)} m/s — windGain lost teeth`)
 }
 
+// ------------------------------------------------------------------- squalls ----
+// #6939: #81's "wind can be gentle OR violent" — the violent half. A squall is
+// a magnitude-only envelope over the ambient wind: same direction (the sign pin
+// above stays valid), smoothstep swell so the frame and the ear can read it.
+// Every garden must schedule at least one squall that fits inside the day, the
+// autopilot's winnable day above must actually SUFFER one (else the proof is
+// vacuous), and gustGain must be felt — flattened to 1 the clause dies gentle.
+{
+    section('SQUALLS (#6939 — the violent half of #81\'s gentle-or-violent)')
+    const ambientAt = (w, t) => Math.max(0, w.windBase + (Math.sin(t * 0.35) * 0.5 + Math.sin(t * 0.11 + 2) * 0.5) * w.windGust)
+    for (let gi = 0; gi < GARDENS.length; gi++) {
+        const g = newGame(gi)
+        const sched = g.world.gusts
+        ok(sched.length >= 1, `${GARDENS[gi].name}: no squall scheduled — the wind is gentle only`)
+        for (const q of sched) {
+            ok(q.s + q.ramp * 2 + q.hold <= CFG.day - 1.5,
+                `${GARDENS[gi].name}: a squall straddles sunset (ends ${(q.s + q.ramp * 2 + q.hold).toFixed(1)}s) — no release tell`)
+            const peakT = q.s + q.ramp + q.hold / 2
+            ok(Math.abs(gustAt(g.world, peakT) - 1) < 1e-9,
+                `${GARDENS[gi].name}: the squall at t=${q.s.toFixed(1)}s never reaches full strength`)
+            ok(gustAt(g.world, q.s - 0.01) === 0 && gustAt(g.world, q.s + q.ramp * 2 + q.hold + 0.01) === 0,
+                `${GARDENS[gi].name}: the squall envelope leaks outside its window — a step, not a swell`)
+            // magnitude-only: at the peak the wind is gustGain × ambient, same direction
+            const amb = ambientAt(g.world, peakT)
+            const [px, pz] = windAt(g.world, peakT)
+            const ratio = Math.hypot(px, pz) / amb
+            ok(ratio >= CFG.gustGain * 0.98,
+                `${GARDENS[gi].name}: squall peak is only ${ratio.toFixed(2)}× ambient — gustGain lost teeth`)
+            const dir = (g.world.seed % 7) / 7 * Math.PI * 2
+            const cross = Math.abs(px * Math.sin(dir) - pz * Math.cos(dir))
+            ok(cross < 1e-6 && px * Math.cos(dir) + pz * Math.sin(dir) > 0,
+                `${GARDENS[gi].name}: the squall turned the wind — the sign convention is load-bearing`)
+        }
+        // the winnable proof must be non-vacuous: the autopilot's day suffers squalls
+        let gustMax = 0, onsets = 0, releases = 0
+        const g2 = newGame(gi)
+        for (let i = 0; i < (CFG.day + 2) * 60 && !g2.end; i++) {
+            step(g2, autopilot(g2))
+            gustMax = Math.max(gustMax, g2.gust)
+            for (const e of g2.events) {
+                if (e.type === 'gust') onsets++
+                if (e.type === 'gustEnd') releases++
+            }
+        }
+        ok(gustMax > 0.9, `${GARDENS[gi].name}: the autopilot never felt a squall (gustMax ${gustMax.toFixed(2)}) — winnability above proves nothing about the violence`)
+        ok(onsets === sched.length && releases === sched.length,
+            `${GARDENS[gi].name}: ${onsets} gust / ${releases} gustEnd events for ${sched.length} squalls — the shell's cues would drift`)
+    }
+    // the schedule is world, not weather-of-the-moment: two builds, one meadow
+    const wa = newGame(1).world.gusts, wb = newGame(1).world.gusts
+    ok(wa.length === wb.length && wa.every((q, i) => q.s === wb[i].s && q.hold === wb[i].hold),
+        'the squall schedule is not deterministic across builds — filed-seed replays would desync')
+}
+
 // -------------------------------------------------------------------- sprint ----
 // #6909: the controls advertise "Shift / R: Sprint" and the README calls it
 // "the only thing that outruns a wasp" — but R was never read and touch had no
-// sprint verb at all, so on a phone a headwind (up to ~5.8 m/s in SUNNHY) cut
+// sprint verb at all, so on a phone a headwind (up to ~5.4 m/s in SUNNHY's calm) cut
 // ground speed and the gecko's "fast hive approach" counterplay did not exist.
 // The sim half is old; the PINS are new. Drag caps walk at ~3.5 m/s and sprint
 // at ~6.2 — both under the speed caps — so these measure thrust, not the cap.
@@ -555,6 +609,16 @@ if (MUT) {
         const g = newGame(0)
         stingAt(g, 10, 6, 10, 3)
         return g.bee.nectar === 0 && g.bee.pollen === 0
+    })
+    tryMut('squalls flattened (gentle-only returns)', c => { c.gustGain = 1 }, () => {
+        // #6939: with the gain flattened the wind is gentle only — #81's violent
+        // half dies. The peak-ratio pin must notice the missing violence.
+        const g = newGame(1)
+        const q = g.world.gusts[0]
+        const peakT = q.s + q.ramp + q.hold / 2
+        const amb = Math.max(0, g.world.windBase + (Math.sin(peakT * 0.35) * 0.5 + Math.sin(peakT * 0.11 + 2) * 0.5) * g.world.windGust)
+        const [px, pz] = windAt(g.world, peakT)
+        return Math.hypot(px, pz) / amb >= 2.0 // honest gustGain is 2.4; flattened is 1.0
     })
 }
 

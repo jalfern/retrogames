@@ -42,6 +42,9 @@ export const CFG = {
     bankMax: 0.12,       // rad of visual roll at full yaw — presentation only (#3150)
     drag: 3.2,           // per second, applied to velocity
     windGain: 1,         // metres/second added to *position* per wind m/s — full
+    gustGain: 2.4,       // squall peak = this × ambient wind (#6939 — #81's "gentle OR
+                         // violent"). A magnitude event: direction never changes, so the
+                         // sign convention stays pinned. 1 = no squalls; --mutate must go red.
     carry: 4,            // nectar capacity
     stingGrace: 1.5,     // s of invulnerability after a sting
     health: 4,
@@ -70,7 +73,14 @@ export const mulberry32 = (a) => () => {
 // arc — a hazard that cannot be met is scenery, not a hazard).
 export const GARDENS = [
     { name: 'CLOVER MEADOW', seed: 1337, windBase: 2.4, windGust: 1.6, flowers: 13 },
-    { name: 'SUNNHY MEADOW', seed: 80421, windBase: 3.4, windGust: 2.4, flowers: 15 },
+    // #6939: windBase 3.0, not 3.4. The bee's cruise airspeed is thrust/drag =
+    // 3.75 m/s; a meadow whose CALM wind averages above that cannot be flown
+    // upwind at all — every north patch was unreachable except in sine troughs,
+    // and beecheck proved it (the autopilot banked 1 nectar in a whole day).
+    // The violence now comes from the squalls (peak ≈ 13 m/s), not from a base
+    // that makes the quiet half of the day unwinnable. SUNNHY stays the
+    // windiest garden: biggest base, biggest sine swing, first squalls.
+    { name: 'SUNNHY MEADOW', seed: 80421, windBase: 3.0, windGust: 2.4, flowers: 15 },
 ]
 
 const kindFor = (rnd) => {
@@ -143,9 +153,25 @@ export function buildGarden(gardenIdx) {
 
     const gecko = { x: 4.6, z: 0.5, range: 1.9, cool: 1.5, lash: 0 }
 
+    // #6939: the squall schedule — #81's "wind can be gentle OR violent". Its own
+    // stream (never the world's rnd): flower/web/wasp placement is untouched, so
+    // every filed seed still rebuilds the exact meadow it always did. Calm
+    // stretches punctuated by squalls; each fits fully inside the day (a squall
+    // that straddles sunset has no release tell).
+    const grnd = mulberry32(g.seed ^ 0x5eab5eab)
+    const gusts = []
+    const RAMP = 1.5
+    let s0 = 12 + grnd() * 6
+    while (true) {
+        const hold = 2.0 + grnd() * 1.4
+        if (s0 + RAMP * 2 + hold > CFG.day - 2) break
+        gusts.push({ s: s0, ramp: RAMP, hold })
+        s0 += RAMP * 2 + hold + 11 + grnd() * 9
+    }
+
     return {
         name: g.name, seed: g.seed, windBase: g.windBase, windGust: g.windGust,
-        flowers, webs, wasps, gecko,
+        flowers, webs, wasps, gecko, gusts,
     }
 }
 
@@ -164,6 +190,8 @@ export function newGame(gardenIdx = 0, seedShift = 0) {
         delivered: 0,
         bee: { x: 0, y: 1.3, z: 5.5, yaw: Math.PI, pitch: 0, vx: 0, vy: 0, vz: 0, stuck: 0, grace: 0, nectar: 0, pollen: 0, wiggle: 0, wiggleDir: 0 },
         uv: false,
+        gust: 0,                        // squall envelope this tick (#6939 — shell reads it)
+        gustPrev: 0,                    // previous tick's, for the onset/release edge
         bank: 0,                        // visual bank target the shell rolls into (#3150)
         steerYaw: 0, steerPitch: 0,   // last steer input, for edge-detecting the tick
         health: CFG.health,
@@ -181,8 +209,34 @@ export function windAt(gs, t) {
     const base = gs.windBase
     const dir = (gs.seed % 7) / 7 * Math.PI * 2
     const gust = Math.sin(t * 0.35) * 0.5 + Math.sin(t * 0.11 + 2) * 0.5
-    const m = Math.max(0, base + gust * gs.windGust)
+    let m = Math.max(0, base + gust * gs.windGust)
+    // #6939: squalls — the violent half of #81's clause. A MAGNITUDE event: the
+    // direction never changes, so the sign convention above stays pinned, and the
+    // autopilot's wind compensation (it subtracts windAt every tick) suffers the
+    // squall exactly like the player, by construction.
+    m *= 1 + (CFG.gustGain - 1) * gustAt(gs, t)
     return [Math.cos(dir) * m, Math.sin(dir) * m]
+}
+
+/**
+ * Squall envelope at time t: 0 in calm, up to 1 at a squall's peak (#6939).
+ * Pure in (world, t) — smoothstep ramps in and out around a held peak, so a
+ * squall is a swell the frame and the ears can read, never a step. The shell
+ * and beecheck read this directly; `windAt` is the only place it moves a bee.
+ */
+export function gustAt(gs, t) {
+    let e = 0
+    for (const q of gs.gusts || []) {
+        const end = q.s + q.ramp * 2 + q.hold
+        if (t < q.s || t >= end) continue
+        const u = t - q.s
+        let v = u < q.ramp ? u / q.ramp
+            : u < q.ramp + q.hold ? 1
+                : 1 - (u - q.ramp - q.hold) / q.ramp
+        v = v * v * (3 - 2 * v) // smoothstep: a swell, not a step
+        if (v > e) e = v
+    }
+    return e
 }
 
 /**
@@ -208,6 +262,15 @@ export function step(g, input = {}) {
 
     const uvOn = !!input.uv
     g.uv = uvOn
+
+    // #6939: squall onset/release — the sim decides the edges (the #3150
+    // doctrine): gustAt is pure in (world, t), so the tells are deterministic
+    // per seed and beecheck can pin them. The shell only renders and plays.
+    const gE = gustAt(g.world, g.t)
+    g.gust = gE
+    if (gE > 0.06 && g.gustPrev <= 0.06) g.events.push({ type: 'gust' })
+    else if (gE <= 0.06 && g.gustPrev > 0.06) g.events.push({ type: 'gustEnd' })
+    g.gustPrev = gE
 
     if (b.stuck > 0) {
         b.stuck = Math.max(0, b.stuck - dt)
@@ -283,7 +346,17 @@ export function step(g, input = {}) {
     if (d > CFG.radius) {
         const s = CFG.radius / d
         b.x *= s; b.z *= s
-        b.vx *= -0.3; b.vz *= -0.3
+        // #6939: cancel only the OUTWARD radial component. The old whole-velocity
+        // flip (`*= -0.3`) was a trap the squalls exposed: the wind blows from one
+        // fixed direction, so at the downwind boundary it pushes outward EVERY tick,
+        // and a flip never let the bee build inward speed — pinned to the ring at
+        // 0.1 m/s until sunset (SUNNHY's autopilot crawled 35 s of it; a player
+        // blown there by a squall was pinned the same way). Radial-only cancel keeps
+        // the bounce and the tangential slide, and inward thrust accumulates: the
+        // boundary is a fight now, not a wall.
+        const nx = b.x / CFG.radius, nz = b.z / CFG.radius
+        const out = b.vx * nx + b.vz * nz // > 0 = moving outward
+        if (out > 0) { b.vx -= out * nx * 1.3; b.vz -= out * nz * 1.3 }
         g.events.push({ type: 'edge' })
     }
     b.y = Math.max(CFG.skyMin, Math.min(CFG.skyMax, b.y))
@@ -510,14 +583,41 @@ export function autopilot(g) {
             // fill the carry — it starved with a full meadow around it.
             const safe = (pool) => pool.filter(f => !g.world.wasps.some(w => Math.hypot(w.home.x - f.x, w.home.z - f.z) < 12))
             const held = g.world.flowers.find(f => f.id === g.goalId && f.nectar > 0)
+            // #6939: the sticky goal yields to a headwind. A squall can displace the
+            // bee tens of metres downwind; the wind blows from ONE direction, and the
+            // cruise airspeed (thrust/drag ≈ 3.75 m/s) cannot make headway into
+            // SUNNHY's peaks. Holding a flower 25 m upwind is a starvation stall the
+            // squalls exposed — the bee hovered 12 s at 0 m/s progress with a full
+            // meadow around it. A real bee drops the patch the wind has taken; the
+            // hold only survives while the goal is close or the wind is not against it.
+            let heldOk = held && safe([held]).length
+            if (heldOk) {
+                const [hwx, hwz] = windAt(g.world, g.t)
+                const hx = held.x - b.x, hz = held.z - b.z
+                const hd = Math.hypot(hx, hz) || 1
+                // windAt returns the direction the wind blows TOWARD, so a headwind
+                // is a NEGATIVE dot with the bee→flower vector.
+                const head = -(hwx * hx + hwz * hz) / hd // m/s the wind pushes against us
+                if (hd > 14 && head > 3.2) heldOk = false
+            }
             const pool = safe(g.world.flowers)
-            let best = held && safe([held]).length ? held : null
+            let best = heldOk ? held : null
             if (!best) {
+                // #6939: wind-aware foraging. The wind blows from one fixed
+                // direction, and a flower more than cruise airspeed (3.75 m/s)
+                // upwind is one the bee cannot fly to except in a lull — a
+                // squall once threw the bot 30 m downwind and the nearest-flower
+                // rule sent it after a flower 16 m further upwind: 30 s pinned
+                // against the boundary ring, zero delivered. Real bees work the
+                // patch the wind offers; the same rule here, priced in metres.
+                const [wex, wez] = windAt(g.world, g.t)
                 let bs = Infinity
                 for (const f of (pool.length ? pool : g.world.flowers)) {
                     if (f.nectar <= 0) continue
                     const risk = g.world.webs.some(w => Math.hypot(w.x - f.x, w.z - f.z) < 2.5) ? 4 : 0
-                    const d = Math.hypot(f.x - b.x, f.z - b.z) + risk
+                    const df = Math.hypot(f.x - b.x, f.z - b.z) || 1
+                    const head = -(wex * (f.x - b.x) + wez * (f.z - b.z)) / df // m/s headwind to reach it
+                    const d = df + risk + Math.max(0, head - 2.5) * 2.0
                     if (d < bs) { bs = d; best = f }
                 }
             }

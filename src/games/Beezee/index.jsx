@@ -687,6 +687,12 @@ const BeeGame = () => {
                 }
                 // #6906: the dive lock — a hard falling screech the instant the bird commits.
                 else if (e.type === 'dive') audioController.playSweep(1500, 340, 0.38, 'sawtooth', 0.085)
+                // #6939: the squall tells — a filtered-noise bed swells under a rising
+                // sine as the gust front arrives, and a falling sweep says it is going.
+                // The ear learns the ~20 s cycle before the frame does. Magnitude-only
+                // wind, so there is nothing directional to pan.
+                else if (e.type === 'gust') { audioController.playFilteredNoise(1.8, 0.055, 850); audioController.playSweep(170, 430, 1.3, 'sine', 0.03) }
+                else if (e.type === 'gustEnd') audioController.playSweep(430, 170, 0.9, 'sine', 0.025)
                 // #3150: the steer tick — you hear which way the bee leans. Quiet on
                 // purpose: this fires at every turn, not just at events.
                 else if (e.type === 'steer') {
@@ -784,8 +790,8 @@ const BeeGame = () => {
             // while attract owns the screen; elsewhere the target is 0.
             const estTarget = screenRef.current === 'attract' ? Math.max(0, 1 - gs.t / ESTABLISH.settle) : 0
             estK += (estTarget - estK) * 0.15
-            camera.position.set(b.x, b.y + 0.04 + Math.sin(gs.t * 9) * (input.thrust ? 0.02 : 0.007) + ESTABLISH.lift * estK, b.z)
-            camera.rotation.set(0, 0, b.stuck > 0 ? Math.sin(gs.t * 7) * 0.09 : 0)
+            camera.position.set(b.x, b.y + 0.04 + Math.sin(gs.t * 9) * (input.thrust ? 0.02 : 0.007) + Math.sin(gs.t * 29) * gs.gust * 0.05 + ESTABLISH.lift * estK, b.z)
+            camera.rotation.set(0, 0, (b.stuck > 0 ? Math.sin(gs.t * 7) * 0.09 : 0) + Math.sin(gs.t * 23) * gs.gust * 0.02)
             camera.rotateY(Math.PI + b.yaw + ESTABLISH.yaw * estK)
             camera.rotateX(-b.pitch + Math.sin(gs.t * 13) * 0.005 + ESTABLISH.pitch * estK)
             // #3150: bank into the turn — rolls the whole frame, so steering reads
@@ -858,6 +864,9 @@ const BeeGame = () => {
                 windPos[i * 6 + 3] = d.x - (wx / wm) * L; windPos[i * 6 + 4] = d.y; windPos[i * 6 + 5] = d.z - (wz / wm) * L
             }
             windGeo.attributes.position.needsUpdate = true
+            // #6939: a squall makes the invisible vector visible — the streaks
+            // thicken with the envelope (their length already follows |wind|).
+            windLines.material.opacity = 0.16 + gs.gust * 0.22
 
             wingL.rotation.z = Math.sin(gs.t * 55) * 0.9
             wingR.rotation.z = -Math.sin(gs.t * 55) * 0.9
@@ -887,7 +896,9 @@ const BeeGame = () => {
             if (hud.pollen) hud.pollen.textContent = String(b.pollen)
             if (hud.score) hud.score.textContent = String(gs.score).padStart(5, '0')
             if (hud.hearts) hud.hearts.textContent = '❤'.repeat(Math.max(0, gs.health)) + '·'.repeat(Math.max(0, CFG.health - gs.health))
-            if (hud.wind) hud.wind.style.transform = `rotate(${Math.atan2(wx, wz) * 180 / Math.PI + 180}deg)`
+            // #6939: the arrow swells with the squall envelope — transform-only,
+            // the watch pill's layout never moves.
+            if (hud.wind) hud.wind.style.transform = `rotate(${Math.atan2(wx, wz) * 180 / Math.PI + 180}deg) scale(${(1 + gs.gust * 0.6).toFixed(2)})`
             if (hud.uv) hud.uv.style.opacity = gs.uv ? '1' : '0.45'
             if (hud.scare) hud.scare.style.opacity = gs.scare > 0 ? '1' : '0'
             // #6908: the struggle hint — only while tangled, and the bar shows the
