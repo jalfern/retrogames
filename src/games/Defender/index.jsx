@@ -5,6 +5,7 @@ import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
 import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
+import { placePopup } from './popups.js'
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -738,14 +739,6 @@ const DefenderGame = () => {
                 }
             }
 
-            // #1907: rescue popups drift up where they happened.
-            ctx.textAlign = 'center'
-            ctx.font = 'bold 11px monospace'
-            popups.forEach((pp) => {
-                ctx.fillStyle = pp.life % 10 < 5 ? '#ffd23f' : '#ffffff'
-                ctx.fillText(pp.text, pp.x, pp.y)
-            })
-
             // #1907: the patrol's held trigger — a yellow bracket off the nose
             // says WHY the guns stayed quiet (a friend is in the laser line).
             if (holdTell && (tickN >> 3) % 2 === 0) {
@@ -760,6 +753,26 @@ const DefenderGame = () => {
             }
 
             ctx.restore()
+
+            // #1907 + #7085: score beats drift up where they happened — but
+            // they are PLACED in view space. A bomb volley resolves ±500 world
+            // px while the phone slice is ~283, so the glyph is clamped fully
+            // inside the view (no more "50" where "+250" meant) and an
+            // off-view kill still confirms the payout at the edge, faded:
+            // the score never lands silently on any device.
+            ctx.textAlign = 'center'
+            ctx.font = 'bold 11px monospace'
+            popups.forEach((pp) => {
+                const glyphW = ctx.measureText(pp.text).width
+                const v = placePopup(pp, cameraX, viewWidth, glyphW)
+                pp.viewX = v.cx // #7085: DEV probe reads where the glyph landed
+                pp.viewFaded = v.faded
+                pp.glyphW = glyphW
+                ctx.globalAlpha = v.faded ? 0.55 : 1
+                ctx.fillStyle = pp.life % 10 < 5 ? '#ffd23f' : '#ffffff'
+                ctx.fillText(pp.text, v.cx, pp.y)
+                ctx.globalAlpha = 1
+            })
 
             // #3443: the smart-bomb detonation — the cabinet washed the whole
             // screen white for a beat; the HUD drawn after stays legible.
@@ -1081,7 +1094,12 @@ const DefenderGame = () => {
                     // #7053: drive surface — the floating score beats as drawn and
                     // the storm's rock count, so a browser drive can assert the
                     // +250 popup at a meteor kill instead of guessing from pixels.
-                    popups: popups.map((pp) => ({ x: Math.round(pp.x), y: Math.round(pp.y), text: pp.text })),
+                    // #7085: plus where each glyph was actually PLACED (view space),
+                    // whether it was clamped/faded, the view slice and the rock
+                    // band's x's — the phone-volley repro is now probe-able.
+                    popups: popups.map((pp) => ({ x: Math.round(pp.x), y: Math.round(pp.y), text: pp.text, viewX: pp.viewX == null ? null : Math.round(pp.viewX), faded: !!pp.viewFaded, glyphW: pp.glyphW == null ? null : Math.round(pp.glyphW) })),
+                    viewWidth: Math.round(viewWidth),
+                    meteorXs: sim ? sim.enemies.filter((e) => e.type === 'meteor').map((e) => Math.round(e.x)) : [],
                     meteors: sim ? sim.enemies.filter((e) => e.type === 'meteor').length : 0,
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
