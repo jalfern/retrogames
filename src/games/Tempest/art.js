@@ -260,7 +260,10 @@ export function drawEnemies(ctx, g, tick) {
         ctx.save()
         ctx.translate(p.x, p.y)
         ctx.scale(sc, sc)
-        ctx.lineWidth = 1.6
+        // One stroke language with the tube (#6256 family): the glyphs burn at
+        // rim weight with rim glow, then a white-hot core re-stroke — the 1981
+        // colorizer burned enemy glyphs as bright as the lines they ride.
+        // Hues stay untouched (the readability contract keeps them fixed).
         if (e.type === 'flip') {
             // hinged to the shared radial edge: the hinge axis runs along the
             // edge line; the flap folds across it face-to-face as it crosses.
@@ -270,16 +273,21 @@ export function drawEnemies(ctx, g, tick) {
             const d = raw - Math.round(raw)
             const open = 1 - Math.cos(d * Math.PI) // 0 on the edge, 1 mid-face
             ctx.strokeStyle = '#ff5f5f'
-            ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 6
+            ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 10
+            ctx.lineWidth = 2.2
             const h0 = posAt(g, edge, Math.max(0.02, e.t - 0.05))
             const h1 = posAt(g, edge, Math.min(1, e.t + 0.05))
-            ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
+            let ap = null
             if (band > 0) {
-                const ap = posAt(g, edge + side * 0.55 * open, e.t)
-                ctx.beginPath()
-                ctx.moveTo(h0.x - p.x, h0.y - p.y); ctx.lineTo(ap.x - p.x, ap.y - p.y)
-                ctx.lineTo(h1.x - p.x, h1.y - p.y)
+                ap = posAt(g, edge + side * 0.55 * open, e.t)
+                ctx.lineTo(ap.x - p.x, ap.y - p.y); ctx.lineTo(h1.x - p.x, h1.y - p.y)
+            }
+            ctx.stroke()
+            if (band > 0) {
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#ffe2e2'; ctx.lineWidth = 1
                 ctx.stroke()
+                ctx.strokeStyle = '#ff5f5f'; ctx.shadowColor = '#ff5f5f'; ctx.shadowBlur = 10; ctx.lineWidth = 2.2
                 if (band > 1) {
                     const mx = (h0.x + h1.x) / 2 - p.x
                     const my = (h0.y + h1.y) / 2 - p.y
@@ -290,11 +298,15 @@ export function drawEnemies(ctx, g, tick) {
             const rr = 6 + e.stage * 2.5
             const pulse = 1 + 0.25 * Math.sin(tick * 0.25)
             ctx.strokeStyle = '#c77dff'
-            ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 8
+            ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 11
+            ctx.lineWidth = 2.2
             ctx.beginPath()
             ctx.moveTo(0, -rr * pulse); ctx.lineTo(rr * pulse, 0); ctx.lineTo(0, rr * pulse); ctx.lineTo(-rr * pulse, 0)
             ctx.closePath(); ctx.stroke()
             if (band > 0) {
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#f0dcff'; ctx.lineWidth = 1
+                ctx.stroke()
+                ctx.strokeStyle = '#c77dff'; ctx.shadowColor = '#c77dff'; ctx.shadowBlur = 11; ctx.lineWidth = 2.2
                 ctx.beginPath(); ctx.arc(0, 0, rr * 0.45, 0, Math.PI * 2); ctx.stroke()
                 if (band > 1) {
                     const r2 = rr * 1.35 * pulse
@@ -303,15 +315,22 @@ export function drawEnemies(ctx, g, tick) {
             }
         } else {
             ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
-            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 7
+            ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10
+            ctx.lineWidth = 2.2
             if (band > 0) { ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.stroke() }
             else { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.stroke() }
-            if (band > 0) { ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.stroke() }
-            if (band > 1) {
-                const oa = tick * 0.18
-                for (let k = 0; k < 3; k++) {
-                    const a = oa + (k / 3) * Math.PI * 2
-                    ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 1.4, 0, Math.PI * 2); ctx.stroke()
+            if (band > 0) {
+                ctx.shadowBlur = 0; ctx.strokeStyle = '#e8fff0'; ctx.lineWidth = 1
+                ctx.stroke()
+                ctx.strokeStyle = e.diving ? '#ff6a3d' : '#7dff9a'
+                ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10; ctx.lineWidth = 2.2
+                ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.stroke()
+                if (band > 1) {
+                    const oa = tick * 0.18
+                    for (let k = 0; k < 3; k++) {
+                        const a = oa + (k / 3) * Math.PI * 2
+                        ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 1.4, 0, Math.PI * 2); ctx.stroke()
+                    }
                 }
             }
         }
@@ -325,10 +344,10 @@ export function drawBullets(ctx, g) {
         ctx.save()
         ctx.strokeStyle = b.super ? '#fff2a0' : '#a0eaff'
         ctx.shadowColor = ctx.strokeStyle
-        ctx.shadowBlur = b.super ? 12 : 6
+        ctx.shadowBlur = b.super ? 14 : 9
         const pts = []
         for (let k = 0; k < 4; k++) pts.push(posAt(g, b.A, Math.min(1, b.t + len * (k / 3))))
-        ctx.lineWidth = b.super ? 2.6 : 1.8
+        ctx.lineWidth = b.super ? 3 : 2.2
         ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke()
         ctx.globalAlpha = 0.55
         ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.stroke()
@@ -339,6 +358,11 @@ export function drawBullets(ctx, g) {
             ctx.lineWidth = 5
             ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke()
         }
+        // white-hot head core: the dart burns like the rim it was fired from
+        ctx.globalAlpha = 0.9
+        ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = b.super ? 1.6 : 1.1
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke()
         ctx.globalAlpha = 1
         ctx.restore()
     }
