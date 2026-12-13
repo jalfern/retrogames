@@ -695,8 +695,13 @@ export default function CometDrift() {
         const drawWallQuad = (w) => {
             const P = w.pal
             const br = w.breaks
-            const rimSplit = br[2] + (1 - br[2]) * 0.55
-            const bandT = [0, br[0], br[1], br[2], rimSplit, 1]
+            // #6940: the lit strata own the face. The dark foot bands keep
+            // their order and their shelves but give up height to rockLight /
+            // rimLit, so the wall reads as lit sandstone closing in at speed
+            // instead of a dark slab with a tan top edge. Renderer-only: the
+            // break fractions below stay the sim's own strata law (#1498).
+            const rimSplit = br[2] + (1 - br[2]) * 0.34
+            const bandT = [0, br[0] * 0.6, br[1] * 0.78, br[2] * 0.92, rimSplit, 1]
             const ly = (t) => w.yb0 + (w.yt0 - w.yb0) * t
             const ry = (t) => w.yb1 + (w.yt1 - w.yb1) * t
             const fullQuad = () => {
@@ -732,10 +737,12 @@ export default function CometDrift() {
                 const lw = Math.max(1, Math.round(w.sA))
                 for (let b = 1; b < bandT.length - 1; b++) {
                     const t = bandT[b]
-                    ctx.strokeStyle = 'rgba(24, 12, 8, 0.4)'
+                    // #6940: shelves carry the ledge read at speed — a touch
+                    // deeper coal under, a touch hotter sun lip above.
+                    ctx.strokeStyle = 'rgba(24, 12, 8, 0.5)'
                     ctx.lineWidth = lw
                     ctx.beginPath(); ctx.moveTo(w.xb0, ly(t)); ctx.lineTo(w.xb1, ry(t)); ctx.stroke()
-                    ctx.strokeStyle = 'rgba(255, 236, 200, 0.16)'
+                    ctx.strokeStyle = 'rgba(255, 236, 200, 0.26)'
                     ctx.beginPath(); ctx.moveTo(w.xb0, ly(t) - lw); ctx.lineTo(w.xb1, ry(t) - lw); ctx.stroke()
                 }
                 // seeded speckle grain — four dots per quad, deterministic

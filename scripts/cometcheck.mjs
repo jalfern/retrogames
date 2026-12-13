@@ -1216,8 +1216,10 @@ const wallStrataBands = () => {
     check('#6483: wall faces paint five hard strata bands, rockShadow at the foot (source pin)',
         /WALL_BANDS = \['rockShadow', 'rockDark', 'rockMid', 'rockLight', 'rimLit'\]/.test(src)
         && /P\[WALL_BANDS\[b\]\]/.test(src))
+    // #6940 deepened the shelf alphas (coal 0.4→0.5, sun lip 0.16→0.26) so the
+    // ledge read carries at race speed; the pin follows the new law.
     check('#6483: every strata step carries an erosion shelf — coal line + sun lip (source pin)',
-        /rgba\(24, 12, 8, 0\.4\)/.test(src) && /rgba\(255, 236, 200, 0\.16\)/.test(src))
+        /rgba\(24, 12, 8, 0\.5\)/.test(src) && /rgba\(255, 236, 200, 0\.26\)/.test(src))
     check('#6483: face grain is seeded per quad (wallHash), never per-frame random (source pin)',
         /wallHash\(w\.seed \* 61/.test(src) && /seed: wallHash\(i \* 11/.test(src))
     check('#6483: sub-5px quads keep the smooth gradient (haze owns the far band)',
