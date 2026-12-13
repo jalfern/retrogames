@@ -2474,6 +2474,9 @@ const TidalRushGame = () => {
                     return {
                         x: c.x, z: c.z, heading: c.heading, speed: c.speed,
                         airborne: c.airborne, flip: c.flipAng, gate: i,
+                        // #6980: the wind fields, read-only — the browser leg of
+                        // the skip law watches the hull stay quiet through a hop.
+                        spin: c.spin, rollSpin: c.rollSpin, grab: c.grab,
                         gx: gt ? gt.x : 0, gz: gt ? gt.z : 0,
                         tx: gt ? gt.tangent.x : 0, tz: gt ? gt.tangent.z : 0,
                         side: gt ? gt.side : 0, judged: c.judged.join(''),

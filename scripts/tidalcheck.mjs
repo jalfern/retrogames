@@ -58,6 +58,8 @@
 //                                                       edge dies → red, #6969)
 //      node scripts/tidalcheck.mjs --mutate=hopairpay (the hop air pays a spin — the skip
 //                                                       is the send → red, #6969)
+//      node scripts/tidalcheck.mjs --mutate=hopwind   (the skip winds tricks again — the
+//                                                       law leaks at the input → red, #6980)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -429,6 +431,10 @@ if (MUT) {
         // #6969 — the skip pays: the pay chain stops reading hopAir, so a hop
         // banks tricks and hang-time like a kicker send.
         hopairpay: { from: "} else if (!c.hopAir && !c.trickClaimed && spun) {", to: '} else if (!c.trickClaimed && spun) {', note: 'the hop air pays a spin — the skip is the send (#6969)' },
+        // #6980 — the skip winds again: the wind-up gate dies, so held A through
+        // a hop yaws the hull for a trick that can never pay (the input side of
+        // the same law hopairpay guards on the pay side).
+        hopwind: { from: 'if (!c.hopAir) {', to: 'if (true) {', note: 'the skip winds tricks again — the law leaks at the input (#6980)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5332,8 +5338,9 @@ console.log('\n24. the hull reflection (rung 9)')
 
 // 30. THE HOP (#6969) — WR64's second water verb. A is dead on flat water
 // before this rung; now one press = one skip, GO-gated, on a cooldown, and
-// the air is a SKIP, not a send: the whole pay chain reads `!c.hopAir`. The
-// hop pins ride the same lockstep as everything else — autoPad never presses
+// the air is a SKIP, not a send: the whole pay chain reads `!c.hopAir` —
+// and (rung 48, #6980) so does the wind-up: the skip winds no trick at all.
+// The hop pins ride the same lockstep as everything else — autoPad never presses
 // A grounded, so the 600+ win pins above prove the streams did not move;
 // these pins prove the new law itself. Pins 1-6 stand the race up by hand
 // (`gs.t = 2` → lightPhase 1, speed 0): the natural kicker launch needs
@@ -5471,6 +5478,94 @@ console.log('\n24. the hull reflection (rung 9)')
             jsx.includes('const hopAir = c.airborne && !!hopSeen[i]') && jsx.includes('hopAir ? 1.2 :'))
         ok('skip #6972: the memory is renderer-side — the sim and the wire never see it',
             !/hopSeen/.test(simJs) && !/hopSeen/.test(netJs))
+    }
+    // 12. #6980 — the skip winds no trick: the INPUT side of the skip law.
+    //     Pin 6 proved the pay chain refuses hop air; if the wind-up still
+    //     ran, holding A through a hop would yaw the hull ~225° over its
+    //     0.41 s air while paying nothing — the renderer follows c.spin
+    //     (m.root.rotation.y reads it), so the player would watch a trick
+    //     that can never score. The gate must starve the wind itself: no
+    //     spin, no barrel, no flip/handstand, no grab in hop air. Send air
+    //     is untouched — the SAME inputs on a forced send still wind all of
+    //     it (12d/12e), and every pinned stream rides autoPad (never A
+    //     grounded → hopAir never rises there), so the win pins did not move.
+    {
+        // 12a. held A through the hop: zero spin wind for the whole air
+        {
+            const gs = atGO(42)
+            const c = gs.crafts[0]
+            let maxSpin = 0, inAir = false
+            for (let i = 0; i < 120; i++) {
+                step(gs, PRESS)
+                if (c.airborne) { inAir = true; maxSpin = Math.max(maxSpin, Math.abs(c.spin)) }
+                else if (inAir) break
+            }
+            ok('skip #6980: held A winds NO spin in hop air — the hull stays quiet',
+                inAir && maxSpin === 0)
+        }
+        // 12b. pinned steer through the hop: zero barrel wind
+        {
+            const gs = atGO(42)
+            const c = gs.crafts[0]
+            let maxRoll = 0, inAir = false
+            for (let i = 0; i < 120; i++) {
+                step(gs, { throttle: 1, brake: 0, steer: 1, a: true })
+                if (c.airborne) { inAir = true; maxRoll = Math.max(maxRoll, Math.abs(c.rollSpin)) }
+                else if (inAir) break
+            }
+            ok('skip #6980: pinned steer winds NO barrel in hop air', inAir && maxRoll === 0)
+        }
+        // 12c. brake combos through the hop: no flip/handstand wind, and the
+        //      grab never takes the rail (the pose stays the #6976 tuck)
+        {
+            const gs = atGO(42)
+            const c = gs.crafts[0]
+            let maxFlip = 0, grabbed = false, inAir = false
+            for (let i = 0; i < 120; i++) {
+                step(gs, { throttle: 1, brake: 1, steer: 0, a: true })
+                if (c.airborne) {
+                    inAir = true
+                    maxFlip = Math.max(maxFlip, Math.abs(c.flipAng))
+                    if (c.grab !== 'none') grabbed = true
+                } else if (inAir) break
+            }
+            ok('skip #6980: brake combos wind NO flip/handstand in hop air — grab never takes the rail',
+                inAir && maxFlip === 0 && !grabbed)
+        }
+        // the send side: force a real SEND air (no hopAir flag) at the spawn,
+        // same trick inputs as 12a–12c, and measure the windings. The hop
+        // branch is grounded-only, so forcing airborne can never mean a hop.
+        const sendAir = (pad) => {
+            const gs = atGO(42)
+            const c = gs.crafts[0]
+            c.airborne = true; c.vy = 6; c.speed = 12
+            c.y = heightAt(c.x, c.z, gs.t, gs.seaCur) + 2.0
+            let maxSpin = 0, maxRoll = 0, maxFlip = 0, grab = 'none', ticks = 0
+            for (let i = 0; i < 90 && c.airborne; i++) {
+                step(gs, pad)
+                if (c.airborne) {
+                    ticks++
+                    maxSpin = Math.max(maxSpin, Math.abs(c.spin))
+                    maxRoll = Math.max(maxRoll, Math.abs(c.rollSpin))
+                    maxFlip = Math.max(maxFlip, Math.abs(c.flipAng))
+                    if (c.grab !== 'none') grab = c.grab
+                }
+            }
+            return { maxSpin, maxRoll, maxFlip, grab, ticks }
+        }
+        // 12d. the send air still winds spin + barrel — the gate is hop-only
+        {
+            const s = sendAir({ throttle: 1, brake: 0, steer: 1, a: true })
+            ok('skip #6980: the SAME inputs on a SEND air still wind spin + barrel — the gate is hop-only',
+                s.ticks > 5 && s.maxSpin > 0 && s.maxRoll > 0)
+        }
+        // 12e. the send air still winds pitch + grab — the pose keeps hanging
+        //      off the commit bit (brake+gas = handstand reach to the bow)
+        {
+            const s = sendAir({ throttle: 1, brake: 1, steer: 0, a: false })
+            ok('skip #6980: brake+gas on a SEND air winds the handstand and grabs the bow',
+                s.ticks > 5 && s.maxFlip > 0 && s.grab === 'handstand')
+        }
     }
 }
 
