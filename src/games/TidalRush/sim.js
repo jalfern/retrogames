@@ -1046,34 +1046,45 @@ function stepCraft(gs, c, pad) {
         c.airT += DT
         c.vy -= G * DT
         c.y += c.vy * DT
-        if (pad.a) c.spin += TRICK_RATE * DT
-        if (Math.abs(c.steer) > 0.7) c.rollSpin += Math.sign(c.steer) * BARREL_RATE * DT
-        // #3276 — the pitch verbs. Brake alone tips back (a FLIP winds over);
-        // brake AND throttle commit harder, nose past vertical — hold it and the
-        // handstand pays per inverted chunk (rung 46: 0.16 s each). The air belongs
-        // to whichever trick lands (or pays) first: spin/barrel/flip score only on
-        // an unclaimed air.
-        const up = pad.throttle > 0.5
-        // #3280: GRAB — the style half of a pitch trick. The brake bit IS the
-        // commit, so the pose hangs off it: brake alone = FLIP grab at the rail,
-        // brake+gas = HANDSTAND reach to the bow. Visual state only — scoring,
-        // physics and the six-bit wire are untouched (#3244 item 6 law).
-        c.grab = pad.brake ? (up ? 'handstand' : 'flip') : 'none'
-        if (pad.brake && !up) c.flipAng += FLIP_RATE * DT
-        else if (pad.brake && up) {
-            c.flipAng -= HAND_RATE * DT
-            if (c.flipAng <= -HAND_VERT && !c.hopAir) {
-                c.hsT += DT
-                while (c.hsPaid < HAND_CAP && c.hsT >= (c.hsPaid + 1) * HAND_STEP) {
-                    c.hsPaid += 1
-                    c.trickClaimed = true
-                    c.score += HAND_PAY
-                    if (c.id === 0) gs.score += HAND_PAY
-                    if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'handstand', pts: HAND_PAY, n: c.hsPaid, id: c.id })
-                    // #3281: a fully-charged handstand (3/3 pays) banks the send's
-                    // sprint charge too — like the flip, the hardest commit pays
-                    // the meter, not just points (0.34 identical to the flip).
-                    if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.34)
+        // #6980 — the skip winds no trick: the INPUT side of the skip law.
+        // Rung 47 already refuses to PAY hop air (every pay branch reads
+        // `!c.hopAir`); without this gate the wind-up still ran, so holding A
+        // through a hop yawed the hull ~225° over its 0.41 s air while paying
+        // nothing — the renderer follows c.spin, so the player watched a trick
+        // that could never score. A hop is WR64's own verb: the ski winds no
+        // tricks in hop air. Send air is untouched — a kicker still winds all
+        // of it, and every pinned stream rides autoPad (never A grounded, so
+        // hopAir never rises there): the win pins are byte-identical.
+        if (!c.hopAir) {
+            if (pad.a) c.spin += TRICK_RATE * DT
+            if (Math.abs(c.steer) > 0.7) c.rollSpin += Math.sign(c.steer) * BARREL_RATE * DT
+            // #3276 — the pitch verbs. Brake alone tips back (a FLIP winds over);
+            // brake AND throttle commit harder, nose past vertical — hold it and the
+            // handstand pays per inverted chunk (rung 46: 0.16 s each). The air belongs
+            // to whichever trick lands (or pays) first: spin/barrel/flip score only on
+            // an unclaimed air.
+            const up = pad.throttle > 0.5
+            // #3280: GRAB — the style half of a pitch trick. The brake bit IS the
+            // commit, so the pose hangs off it: brake alone = FLIP grab at the rail,
+            // brake+gas = HANDSTAND reach to the bow. Visual state only — scoring,
+            // physics and the six-bit wire are untouched (#3244 item 6 law).
+            c.grab = pad.brake ? (up ? 'handstand' : 'flip') : 'none'
+            if (pad.brake && !up) c.flipAng += FLIP_RATE * DT
+            else if (pad.brake && up) {
+                c.flipAng -= HAND_RATE * DT
+                if (c.flipAng <= -HAND_VERT && !c.hopAir) {
+                    c.hsT += DT
+                    while (c.hsPaid < HAND_CAP && c.hsT >= (c.hsPaid + 1) * HAND_STEP) {
+                        c.hsPaid += 1
+                        c.trickClaimed = true
+                        c.score += HAND_PAY
+                        if (c.id === 0) gs.score += HAND_PAY
+                        if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'handstand', pts: HAND_PAY, n: c.hsPaid, id: c.id })
+                        // #3281: a fully-charged handstand (3/3 pays) banks the send's
+                        // sprint charge too — like the flip, the hardest commit pays
+                        // the meter, not just points (0.34 identical to the flip).
+                        if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.34)
+                    }
                 }
             }
         }
