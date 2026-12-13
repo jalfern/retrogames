@@ -389,7 +389,10 @@ export default function MarioKart() {
                 ctx.font = 'bold 12px monospace'
                 ctx.fillStyle = '#f8f8f8'
                 ctx.fillText(`LAP ${Math.min(P.lap + 1, 5)}/5`, 6, 46)
-                ctx.fillText(fmtTime(Math.max(0, g.tick - P.lapStart)), 6, 60)
+                // #7004 — the lap clock reads 0:00.00 until GO; it used to count
+                // the whole countdown (lapStart is 0 until the race phase sets it)
+                // and then snap back to zero the instant GO! painted.
+                ctx.fillText(fmtTime(g.phase === 'count' ? 0 : Math.max(0, g.tick - P.lapStart)), 6, 60)
             }
             ctx.fillStyle = '#101018'; ctx.fillRect(0, PLAY_H, W, H - PLAY_H)
             ctx.fillStyle = '#383848'; ctx.fillRect(0, PLAY_H, W, 2)
