@@ -12,7 +12,7 @@
 // attract demo flies with — is the proof. A garden the autopilot cannot bank in
 // is not winnable; it is furniture.
 //
-// THE AUDIT MUST BE ABLE TO FAIL. `--mutate` breaks three load-bearing numbers
+// THE AUDIT MUST BE ABLE TO FAIL. `--mutate` breaks every load-bearing number
 // and demands the audit go red on each. A gate that passes on a broken garden is
 // worse than no gate (this repo has shipped two AI agents that way).
 
@@ -311,6 +311,61 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
     }
 }
 
+// ---------------------------------------------------------------- web struggle ----
+{
+    section('WEB STRUGGLE (#6908 — the web must have counterplay, and mashing must not be it)')
+    const g = newGame(0)
+    const tangle = () => {
+        g.bee.stuck = CFG.webStuck
+        g.bee.wiggle = 0
+        g.bee.wiggleDir = 0
+        g.bee.vx = g.bee.vy = g.bee.vz = 0
+    }
+    // Run until freed (capped just past the tax); report seconds tangled + freed tells.
+    const run = (inp) => {
+        tangle()
+        let ticks = 0
+        const freed = []
+        while (g.bee.stuck > 0 && ticks < (CFG.webStuck + 1) * 60) {
+            step(g, typeof inp === 'function' ? inp(ticks) : inp)
+            for (const e of g.events) if (e.type === 'freed') freed.push(e)
+            ticks++
+        }
+        return { secs: ticks / 60, freed }
+    }
+    const idleRun = run({})
+    ok(idleRun.secs >= CFG.webStuck - 0.05 && idleRun.freed.length === 1 && !idleRun.freed[0].early,
+        `no-input escape took ${idleRun.secs.toFixed(2)}s / early=${idleRun.freed[0] && idleRun.freed[0].early} — the web tax shrank on its own`)
+    // Wiggler: flip yaw every 9 ticks (~6.7 flips/s — a human rhythm, not a mash rate)
+    const flipper = (t) => ({ yaw: Math.floor(t / 9) % 2 === 0 ? 1 : -1 })
+    const wiggleRun = run(flipper)
+    ok(wiggleRun.secs < CFG.webStuck - 0.4,
+        `a 6.7-flips/s rhythm escaped in ${wiggleRun.secs.toFixed(2)}s vs the ${CFG.webStuck}s tax — shake-loose does not pay`)
+    ok(wiggleRun.freed.length === 1 && wiggleRun.freed[0].early === true,
+        'the earned escape did not carry the freed {early:true} tell')
+    // Mash: hold ONE direction forever — must not beat the tax (rhythm, not mashing)
+    const mashRun = run({ yaw: 1 })
+    ok(mashRun.secs >= CFG.webStuck - 0.05 && !mashRun.freed[0]?.early,
+        `mashing one direction escaped in ${mashRun.secs.toFixed(2)}s — mashing replaced rhythm`)
+    // The struggle answers back (#3150 doctrine): a tick per REAL flip, none for holds
+    tangle()
+    let ticks = 0
+    let told = 0
+    while (g.bee.stuck > 0 && ticks < 100) {
+        step(g, flipper(ticks))
+        told += g.events.filter(e => e.type === 'wiggle').length
+        ticks++
+    }
+    ok(told >= 5, `only ${told} wiggle tells across a full escape — the struggle is silent`)
+    tangle()
+    let held = 0
+    for (let t = 0; t < 60; t++) {
+        step(g, { yaw: 1 })
+        held += g.events.filter(e => e.type === 'wiggle').length
+    }
+    ok(held === 0, `holding one direction generated ${held} wiggle tells — a hold is not a rhythm`)
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each one MUST make a real check go red')
@@ -359,6 +414,20 @@ if (MUT) {
             got = Math.max(got, g.bee.nectar)
         }
         return got >= 2
+    })
+    tryMut('wiggleGain flattened (shake-loose dead)', c => { c.wiggleGain = 0 }, () => {
+        // The honest-world wiggler escapes the tax early; with the gain flattened
+        // the SAME rhythm must sit the full webStuck — struggle restored = caught.
+        const g = newGame(0)
+        g.bee.stuck = CFG.webStuck
+        g.bee.wiggle = 0
+        g.bee.wiggleDir = 0
+        let ticks = 0
+        while (g.bee.stuck > 0 && ticks < (CFG.webStuck + 1) * 60) {
+            step(g, { yaw: Math.floor(ticks / 9) % 2 === 0 ? 1 : -1 })
+            ticks++
+        }
+        return ticks / 60 < CFG.webStuck - 0.4
     })
 }
 

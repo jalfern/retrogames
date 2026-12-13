@@ -36,6 +36,14 @@ meets Bug's Life.
   left `bird.on=true, t=-18` cruising forever. `beecheck` pins the lock + the
   `dive` screech event, flee-survival, stand-still-stings, ballistic
   alignment, and a 60 s shadow-free depart/return lifecycle.
+- **The web has counterplay: shake-loose** (#6908). Tangling is still a tax —
+  the clock bleeds for `webStuck` — but alternating yaw flips (a rhythm, not
+  a mash: holds and one-direction spam fill nothing) shake the web, and a
+  full struggle bar snaps you free early with a `freed {early:true}` tell.
+  Measured: idle/mash 1.92 s, a 6.7-flips/s rhythm 1.07 s, a fast rhythm
+  0.72 s. The autopilot never flips, so the winnability proof is untouched
+  by construction; `beecheck` pins idle vs rhythm vs mash and a
+  `wiggleGain = 0` mutation must go red.
 - **The autopilot holds ONE flower until dry.** "Nearest nectar each tick"
   made it mill between two blooms and starve with a full meadow around it.
 - The `else` after `if (!target && mustBank)` bound to the wrong `if` and
@@ -47,7 +55,8 @@ meets Bug's Life.
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
   death, wasps on leash), wind sign, UV gap hover, determinism, the bird's
   committed strike + lifecycle (#6906),
-  `--mutate` = wind sign / carry / UV flattened, each MUST go red.
+  `--mutate` = wind sign / carry / bank / UV / wiggleGain flattened, each
+  MUST go red.
   Two of the three first-run "survivals" were **bugs in the harness itself**
   (the probe chased its own recomputed offset shut; a print re-called the
   probe after restoring CFG) — another surviving-mutant-that-was-a-test-lie.
@@ -64,8 +73,16 @@ meets Bug's Life.
 
 Arrows yaw/pitch, hold Space/Z to thrust (bees do not idle), Shift sprint
 (the only thing that outruns a wasp), hold V for UV. Tap anywhere to start.
+While tangled in a web, shake ←→ (alternate yaw) to snap free early (#6908).
 
 Steering answers back (#3150): each steer edge plays a directional wing tick
 and the view banks into the turn (`g.bank`, smoothed roll). Both are decided
 in `sim.js` (presentation state + `steer` events the shell only renders and
 plays) so `beecheck` pins them — physics never reads either.
+
+## Honest gaps
+
+- A stung bee keeps its pollen: `hurt()` spills nectar only, but pollen is
+  half the load the hive banks (`pollenValue`, cap 9) — the declared rule is
+  that a sting drops THE load. Settle it: spill both, or document pollen as
+  clinging dust that survives a swat.

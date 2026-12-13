@@ -673,6 +673,11 @@ const BeeGame = () => {
                 else if (e.type === 'deliver') { audioController.playSweep(520, 1040, 0.25, 'square', 0.1); audioController.playTone(1568, 0.12, 'square', 0.07) }
                 else if (e.type === 'sting') { audioController.playSweep(300, 80, 0.3, 'sawtooth', 0.13); audioController.playNoise(0.18, 0.1) }
                 else if (e.type === 'web') { audioController.playNoise(0.22, 0.05); audioController.playSweep(240, 150, 0.2, 'triangle', 0.05) }
+                // #6908 shake-loose: the struggle answers back — a soft web snap on
+                // each REAL flip, and the escape snap the sim always pushed but the
+                // shell never played (`freed` used to be silent).
+                else if (e.type === 'wiggle') audioController.playNoise(0.05, 0.035)
+                else if (e.type === 'freed') { audioController.playNoise(0.1, 0.05); audioController.playSweep(200, 520, 0.14, 'triangle', 0.06) }
                 else if (e.type === 'spill') audioController.playSweep(620, 220, 0.15, 'sine', 0.07)
                 // #6906: the dive lock — a hard falling screech the instant the bird commits.
                 else if (e.type === 'dive') audioController.playSweep(1500, 340, 0.38, 'sawtooth', 0.085)
@@ -876,6 +881,12 @@ const BeeGame = () => {
             if (hud.wind) hud.wind.style.transform = `rotate(${Math.atan2(wx, wz) * 180 / Math.PI + 180}deg)`
             if (hud.uv) hud.uv.style.opacity = gs.uv ? '1' : '0.45'
             if (hud.scare) hud.scare.style.opacity = gs.scare > 0 ? '1' : '0'
+            // #6908: the struggle hint — only while tangled, and the bar shows the
+            // rhythm built so far (the sim owns the number; the shell only paints).
+            if (hud.struggle) {
+                hud.struggle.style.opacity = b.stuck > 0 ? '1' : '0'
+                if (hud.struggleFill) hud.struggleFill.style.width = `${Math.min(100, Math.round((b.wiggle || 0) * 100))}%`
+            }
         }
 
         // ---------- input ----------
@@ -1093,6 +1104,15 @@ const BeeGame = () => {
                     </div>
                 </div>
                 <div ref={setHud('scare')} className="absolute inset-0 opacity-0 transition-opacity duration-150" style={{ boxShadow: 'inset 0 0 90px 30px rgba(220,30,30,0.45)' }} />
+                {/* #6908 shake-loose: the web was the only hazard with no counterplay —
+                    a fixed tax with ignored input. Now the counterplay is on screen:
+                    alternate ◄► to fill the bar; holding one direction fills nothing. */}
+                <div ref={setHud('struggle')} className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 opacity-0 transition-opacity duration-150 pointer-events-none" style={{ top: '38%', textShadow: '0 2px 6px #000' }}>
+                    <span className="text-amber-100 font-mono font-bold tracking-widest text-sm">SHAKE ◄ ►</span>
+                    <div className="w-40 h-2 bg-black/45 rounded-full overflow-hidden border border-black/40">
+                        <div ref={setHud('struggleFill')} className="h-full rounded-full" style={{ width: '0%', background: 'linear-gradient(90deg,#ffd873,#ff9d2a)' }} />
+                    </div>
+                </div>
             </div>
 
             {screen === 'attract' && (

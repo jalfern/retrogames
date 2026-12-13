@@ -18,7 +18,8 @@
 //   on center against the wind. In UV the bullseye opens the radius. The radius
 //   rule is asserted both ways by beecheck; it is the load-bearing line.
 // - Hazards are four, cheap, and each is *posed* where autopilot will meet one:
-//   webs (stuck, the clock bleeds), wasps (patrol, aggro, sting), a bird
+//   webs (stuck, the clock bleeds — but rhythm pays it down: shake-loose #6908),
+//   wasps (patrol, aggro, sting), a bird
 //   (commits its strike where a HIGH bee was — break away and it misses, and a
 //   pass that finds no strike departs and returns; #6906), and a pet gecko on
 //   the hive rock (tongue-lash if you linger under it while loading).
@@ -45,6 +46,7 @@ export const CFG = {
     stingGrace: 1.5,     // s of invulnerability after a sting
     health: 4,
     webStuck: 1.9,       // seconds tangled
+    wiggleGain: 0.15,    // struggle per REAL yaw flip while tangled (#6908) — rhythm beats mashing
     uvBonus: 2.2,        // multiplier on a uvOnly flower's landing radius
     deliverRadius: 2.6,  // hive mouth
     nestValue: 25,       // points per delivered nectar
@@ -158,7 +160,7 @@ export function newGame(gardenIdx = 0, seedShift = 0) {
         end: null,                       // 'sun' | 'stung' | 'delivered' | 'over'
         score: 0,
         delivered: 0,
-        bee: { x: 0, y: 1.3, z: 5.5, yaw: Math.PI, pitch: 0, vx: 0, vy: 0, vz: 0, stuck: 0, grace: 0, nectar: 0, pollen: 0 },
+        bee: { x: 0, y: 1.3, z: 5.5, yaw: Math.PI, pitch: 0, vx: 0, vy: 0, vz: 0, stuck: 0, grace: 0, nectar: 0, pollen: 0, wiggle: 0, wiggleDir: 0 },
         uv: false,
         bank: 0,                        // visual bank target the shell rolls into (#3150)
         steerYaw: 0, steerPitch: 0,   // last steer input, for edge-detecting the tick
@@ -211,7 +213,32 @@ export function step(g, input = {}) {
         const [wx, wz] = windAt(g.world, g.t)
         b.x += Math.sin(g.t * 6) * dt * 0.4 + wx * dt * 0.15
         b.z += Math.cos(g.t * 5) * dt * 0.4 + wz * dt * 0.15
-        if (b.stuck === 0) g.events.push({ type: 'freed' })
+        // Shake-loose (#6908): the web was the ONLY hazard with no counterplay —
+        // a fixed webStuck passenger seat where every input was ignored, against
+        // this game's own law that each threat has a skill answer. Now each REAL
+        // yaw flip (a direction change; neutral holds and one-direction mashing
+        // count for nothing) shakes the web: struggle fills, and a full bar snaps
+        // you free early — the clock still taxes you, rhythm only pays it down.
+        // The sim decides the struggle (the #3150 doctrine): a `wiggle` tick on
+        // each flip, and the escape says whether it was earned. The autopilot
+        // never flips, so the winnability proof is untouched by construction.
+        const yIn = Math.max(-1, Math.min(1, input.yaw || 0))
+        const dir = yIn === 0 ? 0 : Math.sign(yIn)
+        if (dir !== 0) {
+            if (b.wiggleDir !== 0 && dir !== b.wiggleDir) {
+                b.wiggle += CFG.wiggleGain
+                g.events.push({ type: 'wiggle' })
+            }
+            b.wiggleDir = dir
+        }
+        if (b.wiggle >= 1 - 1e-9) {
+            b.stuck = 0
+            b.wiggle = 0; b.wiggleDir = 0
+            g.events.push({ type: 'freed', early: true })
+        } else if (b.stuck === 0) {
+            b.wiggle = 0; b.wiggleDir = 0
+            g.events.push({ type: 'freed' })
+        }
     } else {
         // #3150 steer tells: a bank target and a direction-flavored tick event on
         // each steer EDGE (hold = one tick; release = none). Presentation only —
@@ -299,6 +326,7 @@ export function step(g, input = {}) {
         for (const w of g.world.webs) {
             if (Math.hypot(b.x - w.x, b.z - w.z) < w.r && Math.abs(b.y - w.y) < w.r) {
                 b.stuck = CFG.webStuck
+                b.wiggle = 0; b.wiggleDir = 0
                 b.vx = b.vy = b.vz = 0
                 g.events.push({ type: 'web' })
                 break
