@@ -1471,6 +1471,50 @@ console.log('Meteor Storm (#3453):')
         ok(!!branch && /play(Noise|Tone|Sweep|FilteredNoise)\(/.test(branch[0]),
             'a meteor kill cracks — soundEvents() answers killMeteor with sound',
             branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
+        // 11) #7057 renderer side: …and SCORED where it died. The rock was the
+        // only kill class with no score beat on screen (catch pops +250,
+        // deliver +500 RESCUED, storm +5000 ALL CLEAR — the rock only burst),
+        // so the branch must pop +250 AT THE ROCK: ev.x/ev.y, never the ship.
+        ok(!!branch && /popups\.push\(/.test(branch[0]) && /x:\s*ev\.x/.test(branch[0])
+                && /y:\s*ev\.y/.test(branch[0]) && /\+250/.test(branch[0]),
+            'a meteor kill is NAMED where it died — the branch pops +250 at ev.x/ev.y',
+            branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
+    }
+    // 10) #7057 sim side: the event carries the rock's coordinates — within one
+    // tick of travel of the pre-step sample (the streak moves before the laser
+    // check), altitude exact (the meteor branch never touches y), and NOT the
+    // ship's position. Then the replay law: identical seeds, bit-identical
+    // killMeteor stream, coordinates included.
+    {
+        const s = newSim(7)
+        s.bonus = true; s.bonusTimer = METEOR_BONUS_TICKS; s.meteorsDown = 0
+        s.enemies = [rock(2600, 200), far()]; level(s)
+        let pre = null; let ev = null
+        for (let i = 0; i < 20 && !ev; i++) {
+            const r0 = s.enemies.find((e) => e.type === 'meteor')
+            pre = r0 ? { x: r0.x, y: r0.y } : null
+            s.step({ fire: true })
+            ev = s.events.find((e) => e.t === 'killMeteor') || null
+        }
+        ok(!!ev && pre !== null, 'the rock dies under fire (the pin has something to measure)')
+        if (ev && pre) {
+            const dx = Math.abs(wrapDelta(ev.x - pre.x))
+            ok(dx <= METEOR_SPEED && ev.y === pre.y,
+                `the killMeteor event carries the ROCK's position — within one tick of travel, altitude exact (dx ${dx.toFixed(1)} <= ${METEOR_SPEED}, dy ${ev.y - pre.y})`)
+            ok(!(Math.abs(wrapDelta(ev.x - s.player.x)) < 1e-9 && Math.abs(ev.y - s.player.y) < 1e-9),
+                'the coordinates are the rock\'s, not the ship\'s — the popup lands where the kill happened')
+        }
+        const deal = () => {
+            const d = newSim(7)
+            d.bonus = true; d.bonusTimer = METEOR_BONUS_TICKS; d.meteorsDown = 0
+            d.enemies = [rock(2600, 200), far()]; level(d)
+            for (let i = 0; i < 20 && !d.events.some((e) => e.t === 'killMeteor'); i++) d.step({ fire: true })
+            return JSON.stringify(d.events.filter((e) => e.t === 'killMeteor'))
+        }
+        const a = deal(); const b = deal()
+        ok(a !== '[]' && a === b,
+            'the killMeteor stream — coordinates included — is bit-identical across identical seeds (replay law)',
+            a === b ? '' : `${a} vs ${b}`)
     }
 }
 

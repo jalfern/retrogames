@@ -789,7 +789,11 @@ export function createSim({ rand, height, twoPlayer = false }) {
     const meteorKill = (e, fx) => {
         addScore(SCORE_METEOR)
         s.meteorsDown += 1
-        s.events.push({ t: 'killMeteor', pts: SCORE_METEOR })
+        // #7057: the event carries the rock's coordinates so the renderer can
+        // name the beat WHERE the kill happened (the +250 popup). Additive
+        // payload — meteorKill consumes no rand and touches no state beyond
+        // score/meteorsDown, so the sim stream stays bit-exact for replays.
+        s.events.push({ t: 'killMeteor', pts: SCORE_METEOR, x: e.x, y: e.y })
         fx(e.x, e.y, '#9ad8ff') // cold-blue ice-rock burst — distinct from green/red
         if (s.bonus && s.bonusTimer > 0 && s.meteorsDown >= METEOR_COUNT) {
             addScore(METEOR_BONUS)

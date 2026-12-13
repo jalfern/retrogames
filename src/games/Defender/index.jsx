@@ -4,7 +4,7 @@ import PauseOverlay from '../../components/PauseOverlay'
 import VirtualControls from '../../components/VirtualControls'
 import { GAMES } from '../../config/games'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, seedRng } from '../../utils/gameContract'
-import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum, terrainBandBounds } from './sim.js'
+import { createSim, WORLD_WIDTH, START_LIVES, BOMBS_PER_WAVE, watchRoute, thrustHum, terrainBandBounds, spawnBonusWave, METEOR_BONUS_TICKS } from './sim.js' // #7057: spawnBonusWave + METEOR_BONUS_TICKS feed the DEV-only storm probe
 import { attractFrame, DIM } from './attract.js'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
@@ -104,9 +104,13 @@ const DefenderGame = () => {
                 else if (ev.t === 'killMutant') { audioController.playTone(90, 0.14, 'sawtooth', 0.22); audioController.playNoise(0.08, 0.12) }
                 // #7002: the 250-point rock is HEARD, not just seen — a short
                 // ice-crack (noise snap over a high square ping), distinct from
-                // the lander's 150 Hz saw and the mutant's 90 Hz. Render-only;
-                // the sim's killMeteor event is untouched (replays bit-exact).
-                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1) }
+                // the lander's 150 Hz saw and the mutant's 90 Hz. Sound stays
+                // render-only; the sim stream itself is pinned bit-exact.
+                // #7057: …and SCORED where it died — the rock's coordinates ride
+                // the event now, so the +250 popup lands at the kill, not on the
+                // ship. Every kill class names its beat; the bomb's per-rock kills
+                // route through the same event, so a storm bomb pops the volley.
+                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1); popups.push({ x: ev.x, y: ev.y - 10, text: '+250', life: 70 }) }
                 else if (ev.t === 'catch') {
                     audioController.playSweep(300, 700, 0.12, 'triangle', 0.12)
                     popups.push({ x: sim.player.x, y: sim.player.y + 22, text: '+250', life: 70 }) // #1907
@@ -1078,9 +1082,26 @@ const DefenderGame = () => {
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
                     overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
+                    // #7057: the renderer's live popup array — the drawn score
+                    // beats, so a drive can assert the kill was NAMED where it
+                    // happened, not just scored. DEV-only, plain data.
+                    popups: popups.map((pp) => ({ x: Math.round(pp.x), y: Math.round(pp.y), text: pp.text })),
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
                 killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
+                // #7057: DEV-only — deal the Meteor Storm column now (the #4305
+                // killHumans precedent): rocks are storm-only and wave 5 is out
+                // of a drive's budget, so the popup leg deals the wave the same
+                // way the wave-clear law does (#3453), then plays it for real.
+                storm: () => {
+                    if (!sim || sim.over) return false
+                    sim.bonus = true
+                    sim.meteorsDown = 0
+                    sim.bonusTimer = METEOR_BONUS_TICKS
+                    sim.enemies = spawnBonusWave()
+                    sim.events.push({ t: 'bonusWave' })
+                    return true
+                },
             }
         }
 
