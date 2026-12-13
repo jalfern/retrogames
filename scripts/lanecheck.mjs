@@ -74,7 +74,8 @@ const iss = (number, labels, { user = 'jalfern', state = 'open', created_at = '2
 
 section('A. pure planner')
 
-// A1 — ladder order: corpse → steer → next → oldest queue → newest queue → feedback
+// A1 — ladder order: corpse → steer → next → oldest queue → newest queue →
+// feedback → oldest bug (#7131 bottom rung)
 {
     const issues = [
         iss(5, ['game-queue'], { created_at: '2026-10-20T00:00:00Z' }),
@@ -83,9 +84,11 @@ section('A. pure planner')
         iss(7, ['steer']),
         iss(4, ['game-queue'], { created_at: '2026-10-10T00:00:00Z' }),
         iss(1, ['feedback']),
+        iss(2, ['bug'], { created_at: '2026-11-01T00:00:00Z' }),
+        iss(8, ['bug'], { created_at: '2026-10-15T00:00:00Z' }),
     ]
     const ladder = builderLadder(issues).map((i) => i.number)
-    ok(JSON.stringify(ladder) === JSON.stringify([7, 9, 4, 5, 1]), `A1 ladder order: got ${ladder}`)
+    ok(JSON.stringify(ladder) === JSON.stringify([7, 9, 4, 5, 1, 8, 2]), `A1 ladder order: got ${ladder}`)
 }
 
 // A1b — #6178: the builder feedback rung is PLAYER bug reports. The QA
@@ -100,6 +103,40 @@ section('A. pure planner')
     ]
     const ladder = builderLadder(issues).map((i) => i.number)
     ok(JSON.stringify(ladder) === JSON.stringify([3, 1, 4]), `A1b QA pass excluded, player bugs after queue oldest-first: got ${ladder}`)
+}
+
+// A1c — #7131: the bottom `bug` rung. Held forms stay out exactly as the
+// issue lists (a `building` bug rides the corpse tier ONCE; the rest the ok()
+// filter already excludes), a `QA — …` title with `bug` stays QA's (#6178),
+// and a bug carrying an upper rung's label dedupes there — the rung is for
+// notes NO upper tier routes. Oldest first; the warden planner targets it on
+// an otherwise empty board (lanePlan path, done-when #3).
+{
+    const held = [
+        iss(1, ['bug', 'building-qa']),
+        iss(2, ['bug', 'waiting-jon']),
+        iss(3, ['bug', 'parked']),
+        iss(4, ['bug', 'stalled']),
+        iss(5, ['bug', 'lane:manual']),
+        iss(6, ['bug', 'needs-approval']),
+    ]
+    const heldLadder = builderLadder(held).map((i) => i.number)
+    ok(heldLadder.length === 0, `A1c held bugs excluded: got ${heldLadder}`)
+    const corpse = builderLadder([iss(7, ['bug', 'building'])]).map((i) => i.number)
+    ok(JSON.stringify(corpse) === JSON.stringify([7]), `A1c building bug rides the corpse tier once: got ${corpse}`)
+    const qaTitle = builderLadder([{ ...iss(8, ['bug']), title: 'QA — SKYHOOK SALVAGE: polish pass' }]).map((i) => i.number)
+    ok(qaTitle.length === 0, `A1c QA-title bug stays with QA (#6178): got ${qaTitle}`)
+    const dedupe = builderLadder([iss(9, ['bug', 'feedback'])]).map((i) => i.number)
+    ok(JSON.stringify(dedupe) === JSON.stringify([9]), `A1c bug+feedback rides the feedback tier once: got ${dedupe}`)
+    const order = builderLadder([
+        iss(12, ['bug'], { created_at: '2026-10-05T00:00:00Z' }),
+        iss(11, ['bug'], { created_at: '2026-10-01T00:00:00Z' }),
+        iss(10, ['feedback'], { created_at: '2026-11-01T00:00:00Z' }),
+    ]).map((i) => i.number)
+    ok(JSON.stringify(order) === JSON.stringify([10, 11, 12]), `A1c feedback outranks bugs, bugs oldest-first: got ${order}`)
+    const plan = lanePlan({ issues: [iss(1, ['bug'], { created_at: '2026-10-01T00:00:00Z' })], freeA: true, freeB: false })
+    ok(plan.targets.a === 1 && plan.kick.a === true,
+        `A1c lanePlan targets the bug rung on an empty board: ${JSON.stringify(plan.targets)}`)
 }
 
 // A2 — unclaimable labels never enter the ladder

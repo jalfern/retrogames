@@ -8,10 +8,16 @@
 //
 //   Builder ladder — games first ("builders the reverse"):
 //     corpses → jalfern `steer` → `next` → oldest `game-queue` → oldest
-//     unclaimed player `feedback` bug. The feedback rung is the builder's
-//     OWN work, taken with the normal claim — not a QA borrow (#6178, Jon
-//     2026-12-10: player bug reports are game code, and an idle builder must
-//     not fall through to unasked polish work while they wait). Items a QA
+//     unclaimed player `feedback` bug → oldest unheld `bug` (#7131). The
+//     feedback rung is the builder's OWN work, taken with the normal claim —
+//     not a QA borrow (#6178, Jon 2026-12-10: player bug reports are game
+//     code, and an idle builder must not fall through to unasked polish work
+//     while they wait). The bottom `bug` rung (#7131, Jon 2026-12-13) is the
+//     routable form of a lane-filed harness/forge note: every bug note a lane
+//     files carries `bug` at filing time, and an idle slot takes the oldest
+//     unheld one instead of idling into never-dry POLISH — polish becomes the
+//     last resort, not the second-to-last. A `building` bug rides the corpse
+//     tier; a `QA — …` title with `bug` stays QA's (#6178). Items a QA
 //     lane holds (`building-qa`) never enter the ladder — nor the QA lane's
 //     own feedback passes (title `QA — …`, the warden triage's discriminator;
 //     polish and art & fidelity passes stay with QA) — nor hand-run lanes'
@@ -86,7 +92,15 @@ export function builderLadder(issues, { owner = OWNER } = {}) {
         ...ok.filter((i) => !isB(i) && steer(i)),
         ...ok.filter((i) => !isB(i) && !steer(i) && has(i, 'next')),
         ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && has(i, 'game-queue')).sort(byAge),
-        ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && !has(i, 'game-queue') && has(i, 'feedback') && !qaPass(i)).sort(byAge)]
+        ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && !has(i, 'game-queue') && has(i, 'feedback') && !qaPass(i)).sort(byAge),
+        // #7131 bottom rung: the oldest open `bug` no upper tier routes — a
+        // lane-filed harness/forge note is builder work from birth (`bug` is
+        // its routing label; lanes label every bug note at filing time). Held
+        // forms stay out: `building` rode the corpse tier above, the rest the
+        // ok() filter (parked/waiting-jon/question/stalled/needs-approval/
+        // building-qa/lane:manual); a `QA — …` title stays QA's (#6178), and
+        // a bug that also carries an upper rung's label dedupes there.
+        ...ok.filter((i) => !isB(i) && !steer(i) && !has(i, 'next') && !has(i, 'game-queue') && !has(i, 'feedback') && has(i, 'bug') && !qaPass(i)).sort(byAge)]
     const seen = new Set()
     return tier.filter((i) => (seen.has(i.number) ? false : (seen.add(i.number), true)))
 }
