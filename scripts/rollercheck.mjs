@@ -41,6 +41,8 @@ if (MUT) {
         gate: { from: 'gs.cpArmed = true', to: 'gs.cpArmed = false', note: 'checkpoint arming muted' },
         // the trick hop loses its pop — speed paid, no arc bought (#3224)
         hop: { from: 'gs.vy = HOP_V', to: 'gs.vy = 0', note: 'trick hop muted' },
+        // the trick spin never accrues — holding A in the air is cosmetic (#7116)
+        spin: { from: 'gs.spinAcc += SPIN_RATE * DT', to: 'gs.spinAcc += 0', note: 'trick spin muted' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -50,7 +52,7 @@ if (MUT) {
 }
 
 const { STAGES } = await import('../src/games/MarbleRush/course.js')
-const { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, HOP_V, HOP_COST } = await import('../src/games/MarbleRush/sim.js')
+const { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, HOP_V, HOP_COST, TRICK_SCORE } = await import('../src/games/MarbleRush/sim.js')
 
 const drive = (gs, maxS, padFn = null) => {
     let g = 0
@@ -203,6 +205,66 @@ console.log('\n[3c] the trick hop (#3224): speed now, arc later')
     // and autoPad's a:false keeps it untouched: bot lines + hashes unchanged
     const bot = drive(makeGame(7, 5), 60)
     ok('the autopilot never hops — pinned bot lines and baselines survive', bot.done && !bot.fail && bot.hops === 0)
+}
+
+console.log('\n[3d] the trick spin (#7116): hold A in the air, land it to bank it')
+{
+    // NOTE: holding A re-hops on the landing tick (the hop verb is a held
+    // state), so every gate here stops at the FIRST land event, not at !air.
+    const tick = (g, pad) => { step(g, pad); return g.events.slice() }
+    const Z = { throttle: 0, steer: 0, brake: false }
+    const mk = () => { const g = makeGame(7, 5); g.phase = 1; g.t = 1.1; g.s = 113; g.v = 16; return g }
+    const runToLand = (g, padFn, max = 150) => {
+        let evs = []
+        for (let i = 0; i < max; i++) {
+            evs = evs.concat(tick(g, padFn(i)))
+            if (evs.some((e) => e.type === 'land')) break
+        }
+        return evs
+    }
+    // a hop is one rotation of air: hold A through the arc, bank exactly one
+    const g1 = mk()
+    tick(g1, { ...Z, a: true })                    // the hop itself
+    const evs1 = runToLand(g1, () => ({ ...Z, a: true }))
+    const land1 = evs1.find((e) => e.type === 'land')
+    ok('hop + hold A: the arc spins, one trick banks on landing',
+        land1 && land1.tricks === 1 && land1.points === TRICK_SCORE && g1.score === TRICK_SCORE)
+    ok('the spin announces itself and resets after the bank',
+        evs1.some((e) => e.type === 'spin') && evs1.some((e) => e.type === 'trick' && e.n === 1) &&
+        g1.spinTricks === 0 && g1.spinAcc === 0 && !g1.spinning)
+    // a kicker-sized arc on the same proven-safe deck: every rotation counts
+    const g2 = mk()
+    g2.v = 0; g2.air = true; g2.y = 0.01; g2.vy = 6.6
+    const evs2 = runToLand(g2, () => ({ ...Z, a: true }))
+    const land2 = evs2.find((e) => e.type === 'land')
+    ok('big air: three rotations, three tricks, all banked',
+        land2 && land2.tricks === 3 && land2.points === 3 * TRICK_SCORE && g2.score === 3 * TRICK_SCORE)
+    ok('each rotation announces itself (trick events n = 1, 2, 3)',
+        JSON.stringify(evs2.filter((e) => e.type === 'trick').map((e) => e.n)) === '[1,2,3]')
+    // releasing A mid-air freezes the spin — no free rotations — but what you
+    // have already banked still lands
+    const g3 = mk()
+    tick(g3, { ...Z, a: true })
+    let spinFrozen = 0
+    const evs3 = runToLand(g3, (i) => {
+        if (i === 26) spinFrozen = g3.spin
+        return i < 26 ? { ...Z, a: true } : { ...Z, a: false }
+    })
+    ok('releasing A mid-air freezes the spin; earned tricks still bank',
+        Math.abs(g3.spin - spinFrozen) < 1e-9 && evs3.find((e) => e.type === 'land').tricks === 1 && !g3.spinning)
+    // a run lost over the gap loses the unbanked tricks — air is their only home
+    const g4 = makeGame(7, 4)                       // SKY SHOT: kicker lip at 102, gap under it
+    g4.phase = 1; g4.t = 1.1; g4.s = 104; g4.v = 0
+    g4.air = true; g4.y = 0.5; g4.vy = 2           // a short hop over the hole
+    let evs4 = []
+    for (let i = 0; i < 150 && !g4.falling; i++) evs4 = evs4.concat(tick(g4, { ...Z, a: true }))
+    const fall4 = evs4.find((e) => e.type === 'fall')
+    ok('a run lost over the gap loses its unbanked tricks',
+        fall4 && fall4.lost >= 1 && g4.score === 0 && g4.spinTricks === 0 && !g4.spinning)
+    // and the autopilot never presses A: no tricks, no spin, lines untouched
+    const bot2 = drive(makeGame(7, 5), 60)
+    ok('autoPad never spins — pinned bot lines and baselines survive',
+        bot2.done && !bot2.fail && bot2.spinTricks === 0 && !bot2.spinning && bot2.hops === 0)
 }
 
 console.log('\n[4] every shelf is winnable, inside bronze')

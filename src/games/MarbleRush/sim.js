@@ -24,6 +24,14 @@ export const STAGE_COUNT = STAGES.length
 export const HOP_V = 2.3
 export const HOP_COST = 0.88
 
+// The trick spin (#7116): hold A while airborne and the marble spins up;
+// every completed rotation is one trick, banked when you touch down. A run
+// lost over a gap loses the unbanked tricks — air is the only place they
+// exist. The autopilot never presses A, so like the hop, every bot line and
+// hash baseline the checks pin is untouched by this verb.
+export const SPIN_RATE = 15.7   // rad/s while A is held airborne (~2.5 rev/s)
+export const TRICK_SCORE = 150  // banked per completed rotation landed
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 const CACHE = []
@@ -63,6 +71,10 @@ export function makeGame(seed, stageIdx = 0) {
         cpArmed: false,          // gate crossed — a fall respawns at the gate
         respawned: 0,
         hops: 0,                 // trick hops taken this stage (never by autoPad)
+        spin: 0,                 // continuous trick-spin angle (render only, never reset mid-run)
+        spinAcc: 0,              // radians accrued this airborne run — tricks = floor(spinAcc / 2π)
+        spinTricks: 0,           // completed rotations awaiting the landing
+        spinning: false,         // A held while airborne
         events: [],
         len: course.len,
         // bumper hit bookkeeping (sim side)
@@ -148,6 +160,21 @@ export function step(gs, pad) {
 
     // ---- airborne ballistics --------------------------------------------------
     if (gs.air) {
+        // ---- trick spin (#7116): hold A in the air, each full rotation is a
+        // trick. Accrue BEFORE the landing check so the tick you touch down
+        // still counts; a run lost over the gap loses the unbanked tricks.
+        if (pad.a) {
+            if (!gs.spinning) { gs.spinning = true; gs.events.push({ type: 'spin' }) }
+            gs.spinAcc += SPIN_RATE * DT
+            gs.spin += SPIN_RATE * DT
+            const tricks = Math.floor(gs.spinAcc / (Math.PI * 2))
+            if (tricks > gs.spinTricks) {
+                gs.spinTricks = tricks
+                gs.events.push({ type: 'trick', n: tricks })
+            }
+        } else {
+            gs.spinning = false
+        }
         gs.y += gs.vy * DT
         gs.vy -= G * DT
         if (gs.y <= 0) {
@@ -157,13 +184,21 @@ export function step(gs, pad) {
                 gs.falling = true
                 gs.vy = -1
                 gs.v *= 0.4
-                gs.events.push({ type: 'fall' })
+                gs.events.push({ type: 'fall', lost: gs.spinTricks })
+                gs.spinAcc = 0
+                gs.spinTricks = 0
+                gs.spinning = false
             } else {
                 gs.y = 0
                 gs.vy = 0
                 gs.air = false
                 gs.v *= 0.985
-                gs.events.push({ type: 'land' })
+                const points = gs.spinTricks * TRICK_SCORE
+                gs.score += points
+                gs.events.push({ type: 'land', tricks: gs.spinTricks, points })
+                gs.spinAcc = 0
+                gs.spinTricks = 0
+                gs.spinning = false
             }
         }
     }
@@ -349,6 +384,10 @@ export function respawn(gs) {
     gs.vy = 0
     gs.bumpCd = 0
     gs.swCd = 0
+    gs.spin = 0
+    gs.spinAcc = 0
+    gs.spinTricks = 0
+    gs.spinning = false
     gs.respawned += 1
     gs.events.push({ type: 'respawn', s: gs.s })
     return true
@@ -372,6 +411,8 @@ export function stateOf(gs) {
         cpArmed: gs.cpArmed,
         respawns: gs.respawned,
         hops: gs.hops,
+        spinning: gs.spinning,
+        tricks: gs.spinTricks,
     }
 }
 
