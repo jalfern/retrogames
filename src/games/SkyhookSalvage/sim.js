@@ -316,6 +316,34 @@ export function salvageTarget(g) {
     return { ...best, bearing: Math.atan2(best.x - s.x, best.z - s.z) }
 }
 
+// — the survey vantage law (#6948, #6945 item 1) —
+// The hull hid where you were going: on every approach the wreck ring went
+// under the envelope and the column read only at the bottom edge of the
+// frame (#6945). The chase rig needs to know WHEN to sit high and back so
+// ship and target share the frame. This law names the nearest UNSURVEYED
+// wreck and how hard the vantage wants to be in: 1 inside VANTAGE_FULL,
+// a linear ramp to 0 at VANTAGE_IN, 0 beyond — and 0 when every wreck is
+// surveyed (the work cam owns the frame from there). Pure: it reads the
+// field, never touches it — the hash never sees the camera.
+export const VANTAGE_IN = 90     // m — the ease starts here
+export const VANTAGE_FULL = 34   // m — full vantage inside this
+
+export function surveyVantage(g) {
+    let idx = -1
+    let dist = Infinity
+    for (let i = 0; i < g.wrecks.length; i++) {
+        const w = g.wrecks[i]
+        if (w.surveyed) continue
+        const d = Math.hypot(w.x - g.ship.x, w.z - g.ship.z)
+        if (d < dist) { dist = d; idx = i }
+    }
+    if (idx < 0) return { idx: -1, dist: 0, want: 0 }
+    const want = dist <= VANTAGE_FULL
+        ? 1
+        : dist >= VANTAGE_IN ? 0 : 1 - (dist - VANTAGE_FULL) / (VANTAGE_IN - VANTAGE_FULL)
+    return { idx, dist, want }
+}
+
 // — the wind law, as a named function (slice 6) —
 // An exact mirror of the push tickSim applies inside a cell: the winch gate
 // (DP eats the wind while the motor turns), the per-cell linear fade to the

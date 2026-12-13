@@ -45,7 +45,7 @@ import {
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty, rigPay,
-    cellTease, TEASE_REACH, salvageTarget,
+    cellTease, TEASE_REACH, salvageTarget, surveyVantage,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -532,6 +532,7 @@ export default function SkyhookSalvageGame() {
             rebuildWrecks()
             rebuildRigs()
             flash = 0; shake = 0; urgentPrev = false; camInit = false; msgs = []
+            vantageBlend = 0; vantageAimed = false
             boltLife = 0; bolt.visible = false
             for (const f of flarePool) { f.life = 0; f.mesh.visible = false; f.mesh.material.opacity = 0 }
             cellFlick = 0; flickCell = -1
@@ -688,6 +689,13 @@ export default function SkyhookSalvageGame() {
         const camTarget = new THREE.Vector3()
         const workAim = new THREE.Vector3()
         let workBlend = 0 // eases the work cam toward the hook while the winch works
+        // #6948: the survey vantage — eases the chase rig high and back while
+        // an unsurveyed wreck is inside the approach zone, so the ring + beam
+        // stay in frame instead of hiding under the hull (#6945 item 1).
+        let vantageBlend = 0
+        let vantageAimed = false
+        const vantageAim = new THREE.Vector3()
+        const vantageGoal = new THREE.Vector3()
         let devCam = null // #6432 item 2: DEV-only camera override ({ i, lift }) — see deckView below
         const draw = (dt) => {
             const t = gs.t
@@ -1081,16 +1089,41 @@ export default function SkyhookSalvageGame() {
             shake *= Math.exp(-dt * 3.2)
             if (playing) {
                 const fx = Math.sin(s.heading), fz = Math.cos(s.heading)
+                // #6948: the survey vantage — inside an unsurveyed wreck's
+                // approach zone the law (sim.js `surveyVantage`) wants the
+                // rig high and back and the look down on the ring, so ship
+                // and target share the frame instead of the hull covering
+                // the very stretch you steer into (#6945 item 1). The want
+                // is law; only the ease lives here — the hash never sees
+                // the camera.
+                const vant = surveyVantage(gs)
+                vantageBlend += (vant.want - vantageBlend) * Math.min(1, dt * 2.2)
+                const vb = vantageBlend
                 // the envelope is ~47 m long — the chase rig has to sit well
-                // clear of the stern or the ship fills the frame
+                // clear of the stern or the ship fills the frame; the
+                // vantage pulls it further back and up
                 camTarget.set(
-                    s.x - fx * 48 + (Math.random() - 0.5) * shake * 1.6,
-                    s.y + 19 + (Math.random() - 0.5) * shake * 1.2,
-                    s.z - fz * 48 + (Math.random() - 0.5) * shake * 1.6,
+                    s.x - fx * (48 + vb * 20) + (Math.random() - 0.5) * shake * 1.6,
+                    s.y + 19 + vb * 20 + (Math.random() - 0.5) * shake * 1.2,
+                    s.z - fz * (48 + vb * 20) + (Math.random() - 0.5) * shake * 1.6,
                 )
                 if (!camInit) { camera.position.copy(camTarget); camInit = true }
                 else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 3.4))
                 tmpV.set(s.x + fx * 14, s.y - 2, s.z + fz * 14)
+                if (vb > 0.01 && vant.idx >= 0) {
+                    // the aim eases toward the ring (water + 6 m, so the
+                    // beam reads above it); a flip between wrecks glides.
+                    // The snap happens only while the vantage is out, where
+                    // the lerp weight is ~0 — invisible.
+                    const w = gs.wrecks[vant.idx]
+                    const wh = seaHeight(gs.sea, w.x, w.z, gs.t, gs.storm)
+                    vantageGoal.set(w.x, wh + 6, w.z)
+                    vantageAim.lerp(vantageGoal, vantageAimed ? 1 - Math.exp(-dt * 4) : 1)
+                    vantageAimed = true
+                    tmpV.lerp(vantageAim, vb)
+                } else {
+                    vantageAimed = false
+                }
                 // the work cam: while the winch is working the ship DP-holds and
                 // the look eases down to the hook — the breach is the money shot
                 const winchWorking = gs.winch.state === 'lowering' ||
@@ -1434,6 +1467,31 @@ export default function SkyhookSalvageGame() {
                     s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
                     s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 30
                     return `warped to rig ${i} T${r.tier} at ${dist} m`
+                },
+                // #6948: park the ship `dist` m off wreck i, facing it at the
+                // survey altitude — the vantage proof hook (the warp precedent):
+                // the browser proof reads `vantage()` here and the ring must
+                // stay in frame. dist 0 sits the hull on the wreck.
+                warpWreck: (i = 0, dist = 60) => {
+                    const w = gs.wrecks[i]
+                    if (!w) return 'no wrecks'
+                    const s = gs.ship
+                    s.x = w.x + dist; s.z = w.z
+                    s.heading = -Math.PI / 2   // forward is (sin h, cos h) → at the wreck
+                    s.speed = 0; s.pvx = 0; s.pvz = 0; s.vy = 0
+                    s.y = seaHeight(gs.sea, s.x, s.z, gs.t, gs.storm) + 50
+                    return `warped to wreck ${i} at ${dist} m (surveyed=${w.surveyed})`
+                },
+                // #6948: the survey vantage — the law's read (idx/dist/want)
+                // and the ease the renderer actually wears. The browser proof
+                // reads both: inside the approach zone want rides to 1 and the
+                // ease follows it; away from any wreck want falls to 0.
+                vantage: () => {
+                    const v = surveyVantage(gs)
+                    return {
+                        idx: v.idx, dist: Math.round(v.dist), want: Math.round(v.want * 1000) / 1000,
+                        blend: Math.round(vantageBlend * 1000) / 1000,
+                    }
                 },
                 // slice 9: set rig i to tier n — the crown-ramp proof hook.
                 // Re-tasks the contract like the sim and rebuilds, so the
