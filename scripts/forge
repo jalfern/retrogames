@@ -38,7 +38,7 @@ sessions() {
 show() {
     local h=$(halts | paste -sd' ' -)
     if [[ -n "$h" ]]; then echo "forge: HALTED (#${h// / #})"; else echo "forge: running"; fi
-    # #1258: the fleet is 2 builder slots + QA lanes; show the trial state.
+    # #1258: the fleet is 2 builder slots + QA lanes.
     local n=0
     pgrep -f "opencode run.*THE FORGE( on slot a)?\." >/dev/null && n=$((n + 1))
     pgrep -f "opencode run.*THE FORGE on slot b\." >/dev/null && n=$((n + 1))
@@ -49,9 +49,6 @@ show() {
         pgrep -f "opencode run.*THE FORGE on slot c\." >/dev/null && m=$((m + 1))
         pgrep -f "opencode run.*THE FORGE on slot d\." >/dev/null && m=$((m + 1))
         echo "M5 builders: $m/2 slots busy"
-    fi
-    if [[ -f "$HOME/Dev/retrogames/scripts/studiotrial.mjs" ]]; then
-        echo "trial: $(node "$HOME/Dev/retrogames/scripts/studiotrial.mjs" status 2>/dev/null)"
     fi
     local s=$(sessions)
     if [[ -n "$s" ]]; then echo "sessions:"; print -r -- "$s"; else echo "sessions: none"; fi

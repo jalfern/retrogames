@@ -415,7 +415,7 @@ export function heldDirs(games, issues) {
 // cannot loop, and a halt still freezes the whole thing.
 // slots: [{ id, free, loaded, target, lastKick }] —
 //   free    no session of this slot is running (and no QA item in its slot)
-//   loaded  its launchd job is installed (slot b's trial can be reverted)
+//   loaded  its launchd job is installed (the #1258 trial is retired, #5440)
 //   target  step 4 handed this slot real work THIS tick — step 4 owns it
 //   lastKick epoch seconds of this slot's last never-dry kick, null = never
 // Returns the eligible slots in slot order; "queue has a stage" stays
