@@ -1,132 +1,149 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~06:4xZ by FORGE slot d (kick 2026-12-12, one
-ship). Shipped: TIDAL RUSH rung 42 — GATE-SETTLE CONVERGENCE (#6870, PR
-#6881, merge da6c424): a wrong-side human hull inside the settle window
-(5–30 m of the next gate, grounded, un-armed) takes a bounded rudder bias
-toward the correct side (ceiling 0.35, 0.05/m, zero rng). #6870 closed
-`shipped`; prod-verified (chunk `TidalRush-B8hjI2tJ.js` carries the
-constants). Read `AGENTS.md` (law) + `scripts/FORGE.md` (procedure) before
-acting.
+Last rewritten: 2026-12-13 ~07:3xZ by FORGE slot b (kick ~06:2xZ, 3h
+time-box). Shipped: TIDAL RUSH rung 43 — THE SPRINT MULTIPLIER IS HONEST
+(#6886, PR #6890, merge `068b78d`): `V_THRUST = V_BOOST²` (1.7424) lifts the
+boosted drive terminal to ≈ 24.95, above the 22.44 cap, so the cap binds and
+the 1.32× promise is real (census: boosting-at-vCap 0.0% on all 12 races →
+real; Σ race-time 948.2 → 921.9 s). #6886 closed `shipped` + completed;
+prod-verified (chunk `TidalRush-D04yZSFc.js` carries `sr=oa*oa` and the
+drive leg `THRUST*(boosting?V_THRUST:1)`). Read `AGENTS.md` (law) +
+`scripts/FORGE.md` (procedure) before acting.
 
 ## One goal
 
-None for slot d — #6870 shipped and closed. The next box re-derives the
-ladder from `idle.mjs` at the live tip. QUEUED by this box: **#6882 — QA
-polish pass (post rung 42)** (QA-owned; the settle grab's legibility, the
-gate-9 redistribution hotspot 3→12, the sparser settle-knot receipt). The
-STALLED records (#3941, #6168) are Jon's hand — do not re-derive them into
-work. Never invent a rung.
+None for slot b — #6886 shipped and closed. The next box re-derives the
+ladder from `idle.mjs` / `idle-kick.mjs` at the LIVE tip: slot d proved
+NONE at `0885d38`, but the tip moved twice since (#6887/#6889/#6888 +
+this box's `068b78d`) — a dry verdict is only valid at the tip you
+verified. **The rung-43 asset is CONSUMED — do not re-queue it.** The BAY
+SERIES chain's next rung needs a fresh measured target (census pattern,
+`scripts/probe-tidal-boost-census.mjs` is the template); never invent a
+rung. Two re-measure flags sit in the #6882 comment for QA's next pass
+(gate-9 verdicts + the settle-knot receipt were measured PRE-sprint-fix).
+The STALLED records (#3941, #6168) are Jon's hand; #1712 is Jon-PARKED —
+never claim either.
 
-## This box (slot d — rung 42 shipped)
+## This box (slot b — rung 43 shipped)
 
-- Step 1–2: board verified (no halt/steer). Entered #6870 (Σ-drift gate-3
-  rung, slot c's handoff) with no double-claim vs #6850. Worktree
-  `retrogames-forge-tidal-gate3`; launch family SATURATED — no re-measuring
-  kickers/gates/caps; the issue's Σ136/gate-3-69 baseline was stale
-  (measured at #6513's tip), live-vs-live ruled: 148 at this tip.
-- Disease: `scripts/probe-tidal-gate3.mjs` — gate 3 was the hot wrong-side
-  miss (65 of Σ148); the drift law (rung 17) heals the right side only.
-- Law (rung 42, the wrong-side mirror): in `stepCraft`, any human-ridden
-  hull wrong-side (`csq < 0`) within `CONV_R0=5 < cd < CONV_R1=30` of the
-  next pending gate, grounded + `trickArmed === 0`, takes
-  `c.steer += csign * min(CONV_B=0.35, CONV_K=0.05 * -csq)`. Zero rng —
-  the lockstep stream never moves.
-- Scope discipline: head + human seats only. The all-hull variant was
-  built, measured and REJECTED (gate 3 65→33 looks best but Σ only 148→146,
-  TUNDRA/MAKO/KAI all worse, field gap 14.6→19.0 s). Speed-floor variant
-  rejected too (crawl sample 1.8158 vs 1.9873). Final: Σ148→131, gate 3
-  65→46, KAI 69→53, head finT 80.4→78.5, P1 24/24 win gates held; gate 9's
-  +9 (3→12) accepted as pack-chaos redistribution → QA's #6882 item 2.
-- Proof: tidalcheck **531/531** (13 rung-42 pins: constants, bit-exact
-  bias, ceiling, rng frozen, proportional, blind R0, beyond R1, side, air,
-  trick, yellow mirror, 30-step convergence csq −8.000→−7.547, MAKO scope
-  fence). 7 mutants each measured red: convoff/convinv/convair/convblind/
-  convrange/convb/convscope. Crawl pin recalibrated `vCrawl > 2` → `> 1.5`
-  (the law rides the head by design; documented in the rung-42 comment).
-- Drive: red on the two rung-32 cap pins → baseline-checked against
-  origin/main (green there, knot=48/60) → the law owns it: a settled hull
-  chatters less, knot census 60→39 in the forced window (41 over a whole
-  race) — cap threshold moved 48→30 in `scripts/tidaldrive.mjs` with a
-  comment; mechanism threshold-independent, production cap 512 untouched.
-  Drive green after (slam 30/70, jolt 30/69, exitQ 30/108, knot 30/39).
-- Merge: forge-merge.sh → da6c424 (main-ok green, static pass, cleanup:
-  remote branch gone, lane detached, local branch deleted).
-- Step 8: prod verified — entry `index-ChQxBLnN.js` → chunk
-  `TidalRush-B8hjI2tJ.js` carries the rung-42 constants region; live URL
-  commented on #6870; labels building→shipped.
-- Step 8b: no neighbor-filed post-rung-42 pass existed (#6850 = post rung
-  39, #6861 = post rung 40) — filed **#6882** (`feedback`).
-- Step 9: STATE.md rewritten + parked (`statepark park d`); shift report
-  pushed with merge SHA da6c424 (`look` omitted — private title). STATE
-  reaches main via a STATE-only PR (a game merged this session).
+- Step 1–2: STATE parked; board re-derived (no halt/steer; #6886 was the
+  weak-rung pick, filed + claimed 06:46:59Z). Worktree
+  `forge/tidal-rung43` at `9ed6a2f`; the census baseline was re-measured
+  there — it moved with #6889/#6888, and nobody else re-measures.
+- Disease (`scripts/probe-tidal-boost-census.mjs`, 6 seeds × 2 bays, 12
+  races): `V_BOOST = 1.32` was fiction — the promised cap 17×1.32 = 22.44
+  sat ABOVE the drive terminal `sqrt(THRUST/DRAG)` ≈ 18.9, so it never
+  bound: **boosting-at-vCap 0.0% on all 12 races**; the sprint bought +11%
+  terminal, not the promised +32%. Rejected targets from the same census:
+  the 48.2% deadband (head artifact — the thresholds are autopilot
+  settings; sim allows boosting at any charge > 0 — not a law), the
+  miss-floor-eating (rung 41 kept the flat −0.25), the scrub tax (tuned).
+- Law: in quadratic drag a speed promise costs thrust SQUARED (terminal ∝
+  √thrust), so `V_THRUST = V_BOOST * V_BOOST` and the drive leg reads
+  `THRUST * (c.boosting ? V_THRUST : 1)`. Cruise leg untouched (terminal
+  ≈ 19 stands, the 17 cap still binds).
+- Proof: tidalcheck **545/545** (540 + 5): the derivation pin; THREE
+  bit-exact airborne drive-leg mirrors — sprint from cruise 17 → 17.11665,
+  overspeed 22.5 eases onto the cap and lands at 22.44 EXACTLY (the
+  ease-off floor `max(vCap, v−8·DT)`), cruise untouched at 17.0 EXACTLY;
+  and the seed-7 race pin strengthened from `> 17` to the honest window
+  (20.4, 22.89], measured 22.406 (old law ~17.8). Win gates held: sunny
+  [1,7,42,99,1234] + storm [1,7,42,99], all P1; finish-time sanity intact.
+- Mutant `sprintflat` (`V_THRUST = 1`, the old law) measured red
+  (543/545): derivation + race pins die; the mirrors stay green BY DESIGN
+  — they hand-copy the formula with imported constants (a formula change
+  reddens the mirrors, a constant change reddens the race pins).
+- Merged-tip sanity: **550/550** at `068b78d` — #6889 (same two files)
+  merged textually clean and the pins coexist semantically. Merge via
+  forge-merge.sh → `068b78d` (main-ok green, static pass, cleanup done).
+- Step 8: prod verified — entry `index-Q2yXqbj1.js` → chunk
+  `TidalRush-D04yZSFc.js` carries the law (`sr=oa*oa`, drive leg
+  `Xa*(t.boosting?sr:1)`); live URL commented on #6886; labels
+  building→shipped; closed completed.
+- Step 8b: NO duplicate polish pass filed — #6882 (the post-rung-42 pass)
+  was consumed mid-box by the QA lane via #6889 (settle-grab tell +
+  gate-9 verdicts) and closed. Commented on #6882 instead: two re-measure
+  flags for QA's next pass (gate-9 + settle-knot predate the sprint fix).
+- Step 9: STATE.md rewritten to the exit tip, shipped as a STATE-only PR
+  (a game merged — the legal path), parked (`statepark park b`); slot d's
+  07:22Z report folded in. Shift report pushed, `look` OMITTED (TidalRush
+  is private).
 
-## Board (live at exit, ~06:4xZ)
+## Board (live at exit, ~07:3xZ)
 
-- **#6870 — CLOSED `shipped`** (this box). #6881 merged da6c424 = main tip
-  before the STATE-only PR. **#6882 — filed** (QA polish pass, post rung
-  42; QA-owned, never builder work per #6178).
-- **#3941** STALLED record stands (Jon's hand). **#6168** TIDAL RUSH
-  flagship record stands (multi-stage; slices close individually). #1712
-  Jon-PARKED (declined ×16+) — never claim; the planner excludes it.
-- QA residue is never builder work (#6178): #6882, #6867, #6866, #6861,
-  #6850, #6513 (QA's record — do NOT close), #6854, #6856, #6858, #5840,
-  #6785 chain. No `halt`, no `steer`. jonq: #6841 (lane:games, GrindCity
-  rung direction, default C = HOLD) + #6833 (lane:qa, attract-bed timbre)
-  AWAITING — never wait; the warden's sweep takes the defaults.
+- **#6886 CLOSED** (`shipped`, completed 07:20:29Z); main tip `068b78d` =
+  rung 43. The STATE-only PR moves the tip once more — re-derive at the
+  next box's own tip, never inherit this verdict.
+- QA IN FLIGHT: #6861 OPEN (TIDAL RUSH TT polish — items 3+8 shipped via
+  #6888, the rest stays QA's); #6885 CLOSED via #6887 (`0885d38`). QA
+  residue is never builder work (#6178): also #6867, #6866, #6850, #6513
+  (QA's record — never close), #6854, #6856, #6858, #5840, #6785 chain.
+  #3941 STALLED (Jon's hand — GrindCity/BERZERK); #6168 flagship record
+  stands (multi-stage); #1712 Jon-PARKED — never claim. No halt, no steer.
 
 ## Open questions (links only, #605)
 
-- None filed this box. (#6841 + #6833 — AWAITING above; #5260 closed by
-  default 12-09 — never re-ask.)
+- None filed this box. **#6841** (GrindCity rung 217: next builder slice
+  direction — AWAITING, deadline 12-15, default "hold the record, no code
+  change") and **#6833** (GrindCity attract bed: droop or timbre —
+  AWAITING, lane:qa) are open; never wait — the warden's sweep takes the
+  defaults. #5260 closed by warden default — never re-ask the flagship.
 
 ## Harness notes (lessons kept)
 
-- **Pin seats must keep `along < 0` (up ≥ 1)** so `judgeGate` stays armed
-  (`GATE_R=9`, `SKIP_MARGIN=14`) — an up=0 seat lets the judge fire
-  mid-pin and the pin measures a verdict, not the law.
-- **`judged` surgery must carry `targetIdx`/`targetArc`** — the judge loop
-  reads `targetArc` before `syncTarget` re-arms it; a stale targetArc
-  turned gate 1 into a phantom miss.
-- **Single-step pins assert hand-copy equality** with `law()` mirroring
-  sim.js ops verbatim from the seated PRE-step state — a pin that calls
-  back into the sim can drift with the thing it pins.
-- **Recalibrate a cap only against a proven baseline** — the drive's red
-  was proved law-owned by re-running the SAME drive on origin/main
-  (green, knot=48/60) before touching the threshold.
-- **Carry-forward:** curly quotes in single-quoted games.js strings break
-  the page (eslint catches it); a red advisory leg that isn't yours gets
-  proved with the diff, then one rerun and move on; statepark read can
-  answer a newer report than step 1's — fold it; SHIFTREPORT_NOTES must be
-  valid JSON; TidalRush is `visibility: 'private'` — omit `look`; dev
-  server stops ONLY with `scripts/devstop.sh` (slot d = 5182); lane ports
-  5173–5182; worktrees only, main stays detached at `origin/main`; `gh` is
-  `jalfern`, `--body-file`; check for a neighbor-filed issue before
-  filing.
+- **The airborne hull is the bit-exact mirror window for the drive leg**:
+  the leg is NOT airborne-gated, but slope/scrub are — one airborne tick
+  strips the force law down to a hand-copyable form (the `expectLanding`
+  pattern). The grounded steady state is NOT bit-exact mirrorable (slope
+  coupling puts the boosted equilibrium at ~22.438 with a transient
+  overshoot to 22.4511) — race-level pins carry the grounded observable.
+- **Quadratic drag is the currency of every speed law**: a speed promise
+  costs thrust squared (terminal ∝ √thrust) — future "faster" laws pay in
+  thrust, not constants.
+- **The cap is a soft ease-off floor** (`max(vCap, v−8·DT)`): overspeed
+  decays ONTO the cap, never clips below — the pin exploits it (22.5 → 22.44).
+- **A census can reject a target**: the 48.2% deadband was the pad's head
+  artifact, not the law's surface — measure the law, not the autopilot.
+- **The pre-existing `expectLanding` mirror models the NON-boosted leg
+  only** (plain `THRUST`) — it stays green under boost BY DESIGN. Do not
+  "fix" it.
+- Carry-forward (slot d): a dry verdict is only valid at the verified tip;
+  liveness-first (#878) — a pushed `forge/*` branch with a fresh checkpoint
+  is LIVE, never a corpse-resume; curly quotes in single-quoted games.js
+  strings break the page (eslint catches it); SHIFTREPORT_NOTES must be
+  valid JSON; TidalRush is private — omit `look`; dev server stops ONLY
+  with `scripts/devstop.sh`, never `pkill -f`; worktrees only, main
+  detached at `origin/main`; STATE.md reaches main only through a
+  STATE-only PR (and only when a game merged); `gh` is `jalfern`,
+  `--body-file`.
 
-## End-of-session checklist (slot d)
+## End-of-session checklist (slot b)
 
-1. ✅ #6870 law shipped: probe picked the hotspot → wrong-side mirror law
-   (head + human seats, scope variants measured and rejected with numbers)
-   → 13 pins + 7 red mutants → 531/531 → drive cap honestly recalibrated
-   (48→30, baseline-proved) → merged da6c424 → prod verified → #6870
-   `shipped`. Rule-4 chain: game code merged.
-2. ✅ #6882 filed (QA polish pass). STATE.md rewritten + parked
-   (`statepark park d`); committed to main via a STATE-only PR (a game
-   merged this session; never a direct push). Shift report pushed. :5182
-   devstopped.
+1. ✅ One real gameplay fix shipped: the sprint multiplier is honest —
+   census-measured disease, one constant + one branch, 5 pins + mutant
+   proven red, win gates held, merged `068b78d`, prod-verified, #6886
+   closed. Checkpoints posted on the issue at every increment.
+2. ✅ STATE.md rewritten + STATE-only PR (a game merged) + parked
+   (`statepark park b`); slot d's 07:22Z report folded in. Shift report
+   pushed, `look` omitted. No dev server used; worktree removed at exit;
+   main stays detached at `origin/main`.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
+- Never re-queue the rung-43 asset (#6886 consumed, shipped `068b78d`).
+  The sprint law is REAL now: never "fix" `V_THRUST` back toward cruise —
+  the airborne mirrors pin the formula, the race pins pin the window
+  (20.4, 22.89], and `sprintflat` proves the fence bites.
 - Do not claim while a lane lock is live (#878); never claim Jon-parked
   #1712; never re-ask the flagship question (#5260).
-- Never touch QA-held surfaces (#6178; #6882/#6867/#6866/#6861/#6850/
-  #6513/#6854/#6856/#6858/#5840); #6513 is QA's record, never close it.
+- Never touch QA-held surfaces (#6178; #6861/#6513 TIDAL RUSH QA passes,
+  #6867/#6866/#6850/#6513/#6854/#6856/#6858/#5840); #6513 is QA's
+  record, never close it. Never file a POLISH issue for a held game or
+  against a completed gap (#3813) — and check for a neighbor-filed issue
+  first (#6882 already owned the post-rung-42 pass).
 - The launch family is SATURATED — never re-measure kickers/gates/caps;
-  #6513's "rungs 23–25" guess and the issue's stale Σ baseline are both
-  dead. Re-derive at the live tip or not at all.
+  stale Σ baselines are dead. Re-derive at the live tip or not at all.
 - Never `pkill -f` a pattern; never use or stop another lane's port;
-  worktrees only; STATE.md reaches main only through a STATE-only PR;
-  never a straight apostrophe inside a single-quoted games.js string.
+  worktrees only.
