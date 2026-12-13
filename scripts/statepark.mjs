@@ -6,8 +6,9 @@
 //       copies STATE.md to /tmp/forge/STATE.<slot>.parked.md (+ legacy shared
 //       path) so a parallel slot's step-1 checkout cannot eat the report.
 //   node scripts/statepark.mjs read          in the main checkout at step 1:
-//       prints the newest report among STATE.md and every park file whose
-//       content differs from the committed HEAD copy. `NO-REPORT` + exit 0
+//       prints the newest report among STATE.md and every STATE.*.parked.md
+//       park — every slot plus named-stamp copies (#7071) — whose content
+//       differs from the committed HEAD copy. `NO-REPORT` + exit 0
 //       when nothing pending exists (the honest case).
 // STATEPARK_DIR overrides the park dir (tests; default /tmp/forge).
 import { execFileSync } from 'node:child_process'
