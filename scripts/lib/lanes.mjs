@@ -55,7 +55,16 @@ export const OWNER = 'jalfern'
 
 const has = (i, name) => (i.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === name)
 export const isOpenIssue = (i) => i.state === 'open' && !i.pull_request
+// #6745: park evidence has two mechanical carriers the planner must honor —
+// the `parked` label ("Jon: not now, not killed. No lane picks it up.", live
+// on #549) and the `STALLED:` title prefix (the repo's documented breaker —
+// dailylog.mjs reads the same prefix; live on #3941, which rode the corpse
+// tier's `building` label into the warden's kicks). A park Jon records only
+// in a comment (#1712) is invisible to this pure core — the warden's $ISSUES
+// carries no comments — so the park must be applied as the `parked` label to
+// be honored; the label is the sanctioned carrier for comment parks.
 const parked = (i) => has(i, 'needs-approval') || has(i, 'waiting-jon') || has(i, 'question') || has(i, 'stalled')
+    || has(i, 'parked') || String(i.title || '').startsWith('STALLED:')
 const qaHeld = (i) => has(i, 'building-qa')
 // #6178: the QA lane files its own feedback items titled "QA — <GAME>: …"
 // (the warden's triage uses the same QA* title discriminator). Those stay
