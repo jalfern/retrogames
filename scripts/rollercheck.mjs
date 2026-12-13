@@ -460,7 +460,7 @@ const G = await import('../src/games/MarbleRush/ghost.js')
     let mono = true
     for (let i = 1; i < x.length; i++) if (x[i][0] <= x[i - 1][0] || x[i][1] < x[i - 1][1]) mono = false
     ok('GHOST: crossings are monotone in station and clock', mono && x.length === 101)
-    ok('GHOST: the fall adds no crossings', x[x.length - 1][0] === 100)
+    ok('GHOST: the fall adds no crossings', x[x.length - 1][0] === 1)   // 100 cm = 1 m
 }
 
 // the delta: signed both ways, lerped inside a bracket, null without a ghost
