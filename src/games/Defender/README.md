@@ -274,7 +274,16 @@ the witness so copy and measurement cannot drift apart).
   POPS `+250` where it dies — the last silent 250-point payout (catch and
   delivery already popped; the cold-blue burst alone under-reported the kill on
   a bright phone). Render-only: the event carries the rock's death spot, the
-  seed stream cannot shift, replays stay exact. **Still out: hyperspace** — B is
+  seed stream cannot shift, replays stay exact. **#7085 — the popups are
+  PLACED IN VIEW SPACE** (`popups.js`, `placePopup`): a bomb resolves kills
+  ±500 world px while a phone slice is ~283–358 CSS px, so a volley's rocks
+  could die off-screen and the score landed with no visual confirmation — and
+  a glyph at the view edge clipped to "50". Every popup now takes its nearest
+  seam copy, clamps the glyph fully inside the slice, and fades when the kill
+  landed off-view: the payout always confirms at the edge, visibly "out
+  there". Pinned in defendercheck's #7085 section (repro + 2000-draw
+  containment sweep, red-proven) and driven on a phone and a desktop viewport.
+  **Still out: hyperspace** — B is
   the bomb and the pad has no third action; that ergonomics call is Jon's.
 - **DISCLAIMER** — the hauled human is lost at the top — and that IS the arcade law (#3453,
   re-verified): the lander carries its catch to the top "at which point they
