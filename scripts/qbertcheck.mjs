@@ -12,13 +12,14 @@
 
 import {
     makeGame, step, padDiagonals, stateHash, ROWS, CUBES, id, rowOf, colOf, neighbors,
-    valid, cubeXY, neededCubes, edgeDist, W, HOP_TICKS, TUNNEL, tunnelCx,
-    BONUS_EVERY, BONUS_ROWS, BONUS_COLS, BONUS_ENTRY, BONUS_HOP_TICKS,
+    valid, cubeXY, neededCubes, edgeDist, W, H, HOP_TICKS, TUNNEL, tunnelCx, BONUS_FIELD,
+    BONUS_EVERY, BONUS_ROWS, BONUS_COLS, BONUS_TILE, BONUS_ENTRY, BONUS_HOP_TICKS,
 } from '../src/games/QBert/sim.js'
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
 import { MUSIC } from '../src/utils/AudioController.js'
-import { COILS, coilX, coilY, discHalfW, DISC_FRAMES, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP } from '../src/games/QBert/art.js'
+import { COILS, coilX, coilY, discHalfW, DISC_FRAMES, ballScale, BALL_FRAMES, BALL_R, bertFrame, BERT_GEO, BERT_LAND_TICKS, CUBE_SIDE, sideMargin, tunnelArch, TUNNEL_RAMP, BONUS_PLINTH, bonusGroundY } from '../src/games/QBert/art.js'
+import { PAINTERS, VAULT_FLOOR_Y } from '../src/games/QBert/reimagined.js'
 import { Report } from './lib/harness.mjs'
 import { MESSAGES, PRESS } from '../src/games/QBert/attract.js'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -916,6 +917,21 @@ for (const seed of [1, 7, 42, 101, 777, 0xbeef, 2026, 1982]) {
     r.check('the field constants are the shipped table: every 3rd round, 4 rows x 7 cols, entry (0,3), 10-tick hops',
         BONUS_EVERY === 3 && BONUS_ROWS === 4 && BONUS_COLS === 7 && BONUS_ENTRY.r === 0 && BONUS_ENTRY.c === 3 && BONUS_HOP_TICKS === 10,
         `every=${BONUS_EVERY} rows=${BONUS_ROWS} cols=${BONUS_COLS} entry=${BONUS_ENTRY.r},${BONUS_ENTRY.c} hop=${BONUS_HOP_TICKS}`)
+
+    // the ground (#6955): the plate must SIT on something in both skins — a
+    // plinth + earth under the classic slab, a pedestal to the vault floor.
+    // A painter that drops the hook, or a field that moves off its ground,
+    // goes red here.
+    {
+        const sill = BONUS_FIELD.y + BONUS_ROWS * BONUS_TILE
+        r.check('both painters ground the bonus field',
+            typeof PAINTERS.classic.bonusStage === 'function' && typeof PAINTERS.reimagined.bonusStage === 'function')
+        r.check('the classic plinth contacts the slab and stops above the frame floor',
+            bonusGroundY() === sill && BONUS_PLINTH > 0 && bonusGroundY() + BONUS_PLINTH < H,
+            `sill=${sill} plinth=${BONUS_PLINTH} H=${H}`)
+        r.check('the vault pedestal spans the slab sill to the vault floor',
+            VAULT_FLOOR_Y > sill && VAULT_FLOOR_Y < H, `sill=${sill} floor=${VAULT_FLOOR_Y}`)
+    }
 
     // the cadence: rounds 1 and 2 clear into a fresh pyramid; round 3 opens the field
     {

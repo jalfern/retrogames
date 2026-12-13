@@ -16,6 +16,9 @@ export const PAL = {
     // rim, and nine critter colors that all pop against it (no green critter)
     fieldB: '#00ac00', fieldLine: '#006800',
     critters: ['#f83800', '#f88000', '#f8d800', '#58d8f8', '#2858c8', '#a828c8', '#f85898', '#f8f8f8', '#b8f838'],
+    // the bonus stage's earth (#6955): dark turf under the plate, one lit
+    // horizon px where turf meets sky — the slab stops floating in the sky
+    turf: '#082808', turfLit: '#005000',
 }
 
 const SPR = new Map()
@@ -454,6 +457,27 @@ export function critterSprite(tier, frame) {
         px(g, 7, 2 + bob, 2, 2, col)
         px(g, 7, 1 + bob, 2, 1, '#f8f8f8')
     })
+}
+
+// The bonus stage's ground (#6955): the plate used to float — the pyramid's
+// backdrop is sky plus a horizon glow, so under the field the frame's bottom
+// was empty gradient and the slab touched nothing. A plinth (the plate's own
+// thickness, grooved in the cube-side language) lands the slab on an earth
+// band that owns the frame's floor. Paint-only: the sim owns BONUS_FIELD.
+export const BONUS_PLINTH = 5
+export const bonusGroundY = () => BONUS_FIELD.y + BONUS_ROWS * BONUS_TILE
+export function bonusStage(ctx, w, h) {
+    const fw = BONUS_COLS * BONUS_TILE
+    const gy = bonusGroundY()
+    // plinth: plate thickness under the slab, one groove per cell column
+    px(ctx, BONUS_FIELD.x, gy, fw, BONUS_PLINTH, PAL.greenDark)
+    px(ctx, BONUS_FIELD.x, gy, fw, 1, PAL.fieldLine)
+    for (let x = BONUS_FIELD.x + BONUS_TILE; x < BONUS_FIELD.x + fw; x += BONUS_TILE)
+        px(ctx, x, gy + 1, 1, BONUS_PLINTH - 1, PAL.fieldLine)
+    // earth: full-width band from the plinth base to the frame floor, with a
+    // one-px lit horizon so the turf reads as ground, not a black gap
+    px(ctx, 0, gy + BONUS_PLINTH, w, h - gy - BONUS_PLINTH, PAL.turf)
+    px(ctx, 0, gy + BONUS_PLINTH, w, 1, PAL.turfLit)
 }
 
 // The tunnel mouths (#220 item 2): the cabinet's bottom-corner portals — a
