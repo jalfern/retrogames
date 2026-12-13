@@ -1,7 +1,7 @@
 // BEEZEE — the garden audit. No browser, no dev server, ~0.1 s.
 //
 //   npm run beecheck              # fly every garden + pin the rules
-//   npm run beecheck -- --mutate  # put four bugs back and prove this file notices
+//   npm run beecheck -- --mutate  # put seven bugs back and prove this file notices
 //   npm run beecheck -- --map 0   # ASCII map of a garden, as the bee sees it
 //
 // Why this exists: the classic failure of a flier level is not an ugly frame, it
@@ -397,6 +397,89 @@ const sprintReal = () => {
     ok(held === 0, `holding one direction generated ${held} wiggle tells — a hold is not a rhythm`)
 }
 
+// ---------------------------------------------------------------- load drop ----
+// Sting the bee with a bird's locked dive — the deterministic hurt() path
+// (#6932). Shared by the LOAD DROP pins below and the pollenDrop mutation
+// probe, so both measure the RULE, not some incidental hazard geometry: wasps
+// and webs are cleared, the bird is re-pinned to a strike from behind-above,
+// and the bee is re-pinned every tick against the wind. Flowers sit ≥12 m out
+// and the gecko only reaches 1.9 m of its rock, so nothing else can reach.
+const stingAt = (g, bx, by, bz, load) => {
+    g.world.wasps.length = 0; g.world.webs.length = 0
+    const b = g.bee, bird = g.bird
+    b.nectar = load; b.pollen = load
+    b.grace = 0; b.stuck = 0
+    bird.on = true; bird.mode = 'dive'; bird.t = 8
+    bird.x = bx - 8; bird.y = by + 9; bird.z = bz
+    bird.sx = bx; bird.sy = by; bird.sz = bz
+    for (let i = 0; i < 3 * 60; i++) {
+        // re-pin against the wind: one tick of drift cannot move the verdict
+        b.x = bx; b.y = by; b.z = bz; b.vx = b.vy = b.vz = 0
+        step(g, {})
+        if (g.events.some(e => e.type === 'sting')) return g.events.filter(e => e.type === 'spill')
+    }
+    return null
+}
+
+{
+    section('LOAD DROP (#6932 — a sting drops THE load: pollen spills with the nectar)')
+    // The README has said "a stung bee drops its load" since pollen existed,
+    // but hurt() spilled nectar only — the declared rule was decoration, and
+    // the pollen half of every trip was free insurance against wasps. Three
+    // pins: the sting spills both, the trip is symmetric (one flower = one of
+    // each, so "spills both" can never mean "keeps dust you never earned"),
+    // and the hive banks both.
+
+    // (1) a loaded sting drops the WHOLE trip, and says so in one spill tell.
+    {
+        const g = newGame(0)
+        const spills = stingAt(g, 10, 6, 10, 3)
+        ok(spills !== null, 'the forced dive never stung — the sting pin is broken')
+        ok(g.bee.nectar === 0 && g.bee.pollen === 0,
+            `a sting left the load behind (nectar ${g.bee.nectar}, pollen ${g.bee.pollen}) — clinging dust is back`)
+        ok(spills && spills.length === 1 && spills[0].lost === 3 && spills[0].pollen === 3,
+            `the spill tell did not carry the whole load (${JSON.stringify(spills)})`)
+        ok(g.health === CFG.health - 1, 'the sting did not cost a heart')
+    }
+
+    // (2) symmetry: one flower buys one nectar AND one pollen — and a sting on
+    // an EMPTY bee is silent (no load, no spill tell, no audio lie).
+    {
+        const g = newGame(0)
+        g.world.wasps.length = 0; g.world.webs.length = 0
+        g.bird.on = false; g.bird.t = 1e6
+        const f = g.world.flowers.find(fl => fl.nectar >= 1)
+        ok(!!f, 'garden 0 has no flower to drink from — the collect pin is broken')
+        let drank = 0
+        for (let i = 0; i < 3 * 60 && !drank; i++) {
+            const b = g.bee
+            b.x = f.x; b.y = f.stemH + 0.4; b.z = f.z; b.vx = b.vy = b.vz = 0; b.stuck = 0
+            step(g, {})
+            drank = g.events.filter(e => e.type === 'collect').length
+        }
+        ok(drank === 1 && g.bee.nectar === 1 && g.bee.pollen === 1,
+            `a flower gave nectar ${g.bee.nectar} / pollen ${g.bee.pollen} — the trip must be one of each`)
+        const spills = stingAt(g, 10, 6, 10, 0)
+        ok(spills !== null && spills.length === 0,
+            `a sting on an empty bee fired ${spills ? spills.length : '?'} spill tells`)
+    }
+
+    // (3) the hive banks BOTH halves of the trip — pollen is points, not dust.
+    {
+        const g = newGame(0)
+        g.world.wasps.length = 0; g.world.webs.length = 0
+        g.bird.on = false; g.bird.t = 1e6
+        const b = g.bee
+        b.x = 0; b.y = 1; b.z = 0; b.vx = b.vy = b.vz = 0; b.nectar = 2; b.pollen = 2
+        const before = g.score
+        step(g, {})
+        const want = 2 * CFG.nestValue + 2 * CFG.pollenValue
+        ok(g.score - before === want,
+            `delivery banked ${g.score - before} for 2 nectar + 2 pollen — expected ${want}`)
+        ok(b.nectar === 0 && b.pollen === 0, 'delivery left the load behind')
+    }
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each one MUST make a real check go red')
@@ -465,6 +548,13 @@ if (MUT) {
         // that proves sprint is real must go red.
         const { walk, run, gain } = sprintReal()
         return run.v > walk.v + 1 && gain > 5
+    })
+    tryMut('pollenDrop flattened (clinging dust returns)', c => { c.pollenDrop = 0 }, () => {
+        // #6932: with the drop flattened, a sting keeps the pollen half of the
+        // load — the old bug. The sting pin must notice the dust that stayed.
+        const g = newGame(0)
+        stingAt(g, 10, 6, 10, 3)
+        return g.bee.nectar === 0 && g.bee.pollen === 0
     })
 }
 

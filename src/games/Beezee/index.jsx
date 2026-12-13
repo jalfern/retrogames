@@ -678,7 +678,13 @@ const BeeGame = () => {
                 // shell never played (`freed` used to be silent).
                 else if (e.type === 'wiggle') audioController.playNoise(0.05, 0.035)
                 else if (e.type === 'freed') { audioController.playNoise(0.1, 0.05); audioController.playSweep(200, 520, 0.14, 'triangle', 0.06) }
-                else if (e.type === 'spill') audioController.playSweep(620, 220, 0.15, 'sine', 0.07)
+                else if (e.type === 'spill') {
+                    // The load is THE load: nectar AND pollen (#6932). A second,
+                    // lower falling sweep says the dust went with it — the load
+                    // you hear leaving is the whole trip.
+                    audioController.playSweep(620, 220, 0.15, 'sine', 0.07)
+                    if (e.pollen > 0) audioController.playSweep(430, 120, 0.2, 'sine', 0.05)
+                }
                 // #6906: the dive lock — a hard falling screech the instant the bird commits.
                 else if (e.type === 'dive') audioController.playSweep(1500, 340, 0.38, 'sawtooth', 0.085)
                 // #3150: the steer tick — you hear which way the bee leans. Quiet on

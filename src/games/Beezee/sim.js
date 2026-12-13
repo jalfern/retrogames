@@ -51,6 +51,8 @@ export const CFG = {
     deliverRadius: 2.6,  // hive mouth
     nestValue: 25,       // points per delivered nectar
     pollenValue: 12,
+    pollenDrop: 1,       // a sting drops THE load — pollen spills with nectar (#6932).
+                         // 0 = the old clinging-dust bug; beecheck --mutate must catch it.
 }
 
 export const mulberry32 = (a) => () => {
@@ -457,9 +459,13 @@ function hurt(g, by) {
     g.events.push({ type: 'sting', by })
     // A bee swatted mid-load drops its load. The cost of carelessness is the
     // trip you just flew, not a life — that is what makes wasps tense, not unfair.
-    if (g.bee.nectar > 0) {
-        g.events.push({ type: 'spill', lost: g.bee.nectar })
+    // THE load is the whole trip: pollen rides on the nectar (collect adds one
+    // of each per flower), so a sting spills both or it spills nothing of the
+    // trip (#6932 — clinging dust made the pollen clause of the README a lie).
+    if (g.bee.nectar > 0 || g.bee.pollen > 0) {
+        g.events.push({ type: 'spill', lost: g.bee.nectar, pollen: CFG.pollenDrop ? g.bee.pollen : 0 })
         g.bee.nectar = 0
+        if (CFG.pollenDrop) g.bee.pollen = 0
     }
     g.scare = 6
     if (g.health <= 0) {
