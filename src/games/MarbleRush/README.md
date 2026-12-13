@@ -100,7 +100,15 @@ off the bot; humans earn it differently.
    re-hop; a fresh press still pops). `autoPad` never presses A, so every
    pinned bot line and hash baseline survives it, and the one-analog-vector
    steering + tilt contract (#3129) stay untouched.
-2. Ghost of your best run (or a rival marble) racing the shelf.
+2. Ghost of your best run — **CLOSED by #7136**: the ghost ships. Every new
+   best banks the run's poses too (one sample per sim tick, centimetres,
+   capped at 3 minutes); `ghost.js` (pure — no THREE, no localStorage; the
+   cabinet hands it the store) replays it beside you as a translucent,
+   shadowless marble that collides with nothing, and the GHOST Δ readout signs
+   your seconds against its first-pass crossing staircase — green ahead,
+   amber behind. The sim never sees any of it: stateHash, autoPad and every
+   pinned bot line are byte-identical, and corrupt or private-mode storage
+   degrades to no ghost, never to a crash (rollercheck [8b] + `--mutate=ghost`).
 3. Tilt controller — deliberately untouched: the pad `method: 'stick'` shape
    is the contract the platform tilt issue will drive.
 4. Surface tone ships (satin/gravel/ice hum per the tagged surface + quiet
