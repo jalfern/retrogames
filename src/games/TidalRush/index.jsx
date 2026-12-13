@@ -2029,6 +2029,16 @@ const TidalRushGame = () => {
                         side: gt ? gt.side : 0, judged: c.judged.join(''),
                     }
                 },
+                // #6792 item 3: the hero's screen position in canvas px — the
+                // spatial anchor for cue-legibility measurement (tidalcuecheck
+                // counts foam inside a window around it instead of whole-frame,
+                // where scene whitecaps drown the cue). DEV-only, read-only.
+                screen: () => {
+                    const c0 = gs.crafts[0]
+                    _v3j.set(c0.x, c0.y + 1.2, c0.z).project(camera)
+                    const cv = renderer.domElement
+                    return { x: (_v3j.x * 0.5 + 0.5) * cv.width, y: (0.5 - _v3j.y * 0.5) * cv.height }
+                },
                 // #6168 rider-limb slice: the cosmetic windows by hand + the
                 // MESH joints read back — a browser leg can prove the drawn pose
                 // matches the logical state (drawn == logical, FORGE step 6).
