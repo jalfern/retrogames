@@ -5439,6 +5439,29 @@ console.log('\n24. the hull reflection (rung 9)')
     }
     // 10. constants are law: exported, positive, sub-second, water-grade
     ok('hop: HOP_VY / HOP_CD are exported law', HOP_VY > 0 && HOP_CD > 0 && HOP_CD < 1 && HOP_VY < 4)
+    // 11. #6972 — the skip lands as a skip: renderer-side presentation law.
+    //     A hop's air (~27 ticks) is over SEND_TICKS, so ONLY the takeoff
+    //     event's memory can tell a skip from a send at the touchdown. The
+    //     sim, the wire and the hash never see it (autoPad/attractPad/rivalPad
+    //     stay grounded, so headless runs are untouched) — but the frame must
+    //     keep the verb's identity: flat fast sheet, light jolt, own tick,
+    //     tucked knees, and out of the send census.
+    {
+        const root = join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush')
+        const jsx = readFileSync(join(root, 'index.jsx'), 'utf8')
+        const simJs = readFileSync(join(root, 'sim.js'), 'utf8')
+        const netJs = readFileSync(join(root, 'net.js'), 'utf8')
+        ok('skip #6972: the takeoff event names the hull — renderer memory, spent at touchdown',
+            jsx.includes("if (e.type === 'hop') { sfx.hop(); hopSeen[e.id] = true }") && jsx.includes('const wasHop = !!hopSeen[c.id]') && jsx.includes('hopSeen[c.id] = false'))
+        ok('skip #6972: the skip lands as a skip — own sheet, light jolt, out of the send census',
+            jsx.includes('if (send && !wasHop) hopViz.sendLandings += 1') && jsx.includes('const jolt = wasHop ? 0.5') && jsx.includes('} else if (wasHop) {'))
+        ok('skip #6972: the landing tick is thinner than the send slap',
+            jsx.includes('hopLand: () =>') && jsx.includes('if (wasHop) sfx.hopLand()') && jsx.includes('playSweep(560, 300, 0.08'))
+        ok('skip #6972: the skip tucks in the saddle — tighter than the air ride, under a flip',
+            jsx.includes('const hopAir = c.airborne && !!hopSeen[i]') && jsx.includes('hopAir ? 1.2 :'))
+        ok('skip #6972: the memory is renderer-side — the sim and the wire never see it',
+            !/hopSeen/.test(simJs) && !/hopSeen/.test(netJs))
+    }
 }
 
 console.log(`\ntidalcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)
