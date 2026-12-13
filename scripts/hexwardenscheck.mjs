@@ -24,6 +24,9 @@
 // · rung 16 (the last stand — the cornered side's grief does not cool: the
 // law, the weight floor, the vivid ghost, the hunt that never stands down,
 // the winner-cools/cornered-burns duality, the trade flip through strikeScore)
+// · rung 20 (the rhythm — the grudge's window is the stamp's own clock: the
+// ladder 6/8/10 past the cap, the one-age-three-fevers weight A/B, the floor
+// and the toll beating it, the ghost/hunt/ledger riding the stamp)
 // · input law (step's edge-derived pad, the cursor's clamp + hold-repeat, the
 // confirm law one button deep — select/move/strike/wait, B deselect-then-end,
 // the tap path)
@@ -44,10 +47,10 @@ import {
     damageOf, attack, moveUnit, step, confirmAt, tapAt, endPlayerTurn, cpuStep, cpuActUnit, cpuStrike, autoStep,
     previewOf,
     stateHash, strikeThreat, unitAt, healAtTurnStart,
-    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost,
+    ownFreight, freightIntruder, screensFreight, bloodZones, grudgeWeight, grudgeHunt, grudgeGhost, grudgeWindow,
     lastStand, cornered, bleeds, LAST_STAND_N, BLEED_N, burnAtk, BURN_ATK,
     TOLL_N, TOLL_FADE, grudgeFade, tolls,
-    ledgerRows, GRUDGE_FADE,
+    ledgerRows, GRUDGE_FADE, GRUDGE_RHYTHM,
 } from '../src/games/Hexwardens/sim.js'
 
 const r = new Report('hexwardenscheck')
@@ -1437,11 +1440,12 @@ const strikeReach = (gs, u, c, rr) => {
         `grudge1 ${JSON.stringify([...gsa.grudge[1]])}`)
 
     // WEIGHT — the exported law directly: rung 7's flat for the first death,
-    // the stack per further death, the cap, the linear fade, the zero. The
+    // the stack per further death, the cap, the linear fade on each stamp's
+    // OWN window (rung 20's rhythm: depth 1/2/3 → 6/8/10 turns), the zero. The
     // field carries FIVE living units on purpose: rung 18 compresses an open
     // side's window to TOLL_FADE at ≤ TOLL_N (= 4) living, and this pin is
-    // about the rung-8 fade curve on the FULL window — the toll gets its own
-    // pins in the rung-18 group below. Four far carts keep living at 5.
+    // about the rung-8/20 fade curve on the open-field windows — the toll gets
+    // its own pins in the rung-18 group below. Four far carts keep living at 5.
     const gw = scene([
         { side: 0, cls: 'cart', c: 6, r: 6 },
         { side: 0, cls: 'cart', c: 0, r: 11 },
@@ -1454,13 +1458,13 @@ const strikeReach = (gs, u, c, rr) => {
     gw.grudge[0].set(9, { n: 3, t: 10 })    // fresh, three      → 18 (cap weight)
     gw.grudge[0].set(10, { n: 9, t: 10 })   // deep past the cap → 18 (cap holds)
     gw.grudge[0].set(11, { n: 1, t: 7 })    // age 3 of 6        → 5 (half-cooled)
-    gw.grudge[0].set(12, { n: 2, t: 5 })    // age 5 of 6        → 14/6 (near-cooled)
-    gw.grudge[0].set(13, { n: 3, t: 4 })    // age 6 ≥ FADE      → 0 (cold)
+    gw.grudge[0].set(12, { n: 2, t: 5 })    // age 5 of 8        → 21/4 (near-cooled — the rhythm's window)
+    gw.grudge[0].set(13, { n: 3, t: 0 })    // age 10 ≥ rhythm window → 0 (cold)
     r.check('rung 8: the weight stacks and cools — 10 / 14 / 18 / cap / half / near / zero',
         grudgeWeight(gw, 0, 7) === 10 && grudgeWeight(gw, 0, 8) === 14 &&
         grudgeWeight(gw, 0, 9) === 18 && grudgeWeight(gw, 0, 10) === 18 &&
         grudgeWeight(gw, 0, 11) === 5 &&
-        Math.abs(grudgeWeight(gw, 0, 12) - 14 / 6) < 1e-9 &&
+        Math.abs(grudgeWeight(gw, 0, 12) - 21 / 4) < 1e-9 &&
         grudgeWeight(gw, 0, 13) === 0 && grudgeWeight(gw, 0, 99) === 0,
         `w ${grudgeWeight(gw, 0, 7)},${grudgeWeight(gw, 0, 8)},${grudgeWeight(gw, 0, 9)},${grudgeWeight(gw, 0, 10)},${grudgeWeight(gw, 0, 11)},${grudgeWeight(gw, 0, 12)},${grudgeWeight(gw, 0, 13)}`)
 
@@ -1961,13 +1965,18 @@ const strikeReach = (gs, u, c, rr) => {
 
     // FOG / SLAIN / COOLED — one hand-built stamp on a far killer, walked
     // through time: off-sight the row shows the trail and NO position; the
-    // fade window cools it; a dead killer is marked SLAIN, never hunted.
+    // stamp's OWN rhythm window cools it; a dead killer is marked SLAIN,
+    // never hunted. Five living on the field (rung 20): the cooled leg
+    // measures the open-field window, not the toll's.
     const fog = scene([
         { side: 0, cls: 'vigil', c: 6, r: 6 },
         { side: 1, cls: 'fighter', c: 13, r: 6 },
-        // rung 16: a distant second side-0 unit keeps the vigil UN-cornered —
-        // a lone vigil is cornered (last stand) and the fade would never cool.
+        // rung 16: distant side-0 units keep the vigil UN-cornered —
+        // a lone vigil is cornered (last stand) and the fade would never
+        // cool — and hold the field open (5 living, past the toll's bell).
         { side: 0, cls: 'fighter', c: 0, r: 0 },
+        { side: 0, cls: 'cart', c: 1, r: 0 },
+        { side: 0, cls: 'brute', c: 2, r: 0 },
     ], { turn: 1 })
     if (hexDist(6, 6, 13, 6) <= CLASSES.vigil.sight) {
         r.skip('ledger: the fog row', 'scene drifted — the killer is in sight')
@@ -1979,10 +1988,11 @@ const strikeReach = (gs, u, c, rr) => {
             hot && !hot.seen && hot.c === -1 && hot.w === 14 &&   // n:2 → 10+4, age 0
             hot.trail && hot.trail.c === 12 && hot.trail.age === 0,
             JSON.stringify(hot))
-        fog.turn = 1 + GRUDGE_FADE
+        fog.turn = 1 + GRUDGE_FADE + GRUDGE_RHYTHM
         const cooled = ledgerRows(fog, 0)[0]
-        r.check('ledger: the fade cools the row — weight zero at the window',
-            cooled && cooled.w === 0 && cooled.age === GRUDGE_FADE,
+        r.check('ledger: the rhythm cools the row — weight zero at the stamp\'s own window',
+            cooled && cooled.w === 0 && cooled.age === GRUDGE_FADE + GRUDGE_RHYTHM &&
+            cooled.window === GRUDGE_FADE + GRUDGE_RHYTHM,
             JSON.stringify(cooled))
         at(fog, 1).alive = false
         const slain = ledgerRows(fog, 0)[0]
@@ -2008,7 +2018,7 @@ const strikeReach = (gs, u, c, rr) => {
     } else {
         sort.grudge[0].set(1, { n: 1, t: 1 + GRUDGE_FADE })   // hot, w 10
         sort.grudge[0].set(2, { n: 3, t: 1 + GRUDGE_FADE })   // hot, w 18
-        sort.grudge[0].set(3, { n: 2, t: 1 })                 // cooled, age = FADE
+        sort.grudge[0].set(3, { n: 1, t: 1 })                 // cooled — age 6 = its n:1 window (GRUDGE_FADE)
         const order = ledgerRows(sort, 0).map((row) => row.id).join()
         r.check('ledger: hot before cooled, hottest first', order === '2,1,3', order)
     }
@@ -2062,7 +2072,7 @@ const strikeReach = (gs, u, c, rr) => {
             { side: 0, cls: 'fighter', c: 0, r: 0 },
         ], { turn: 8 })
         g.lastSeen[0][1] = { c: 11, r: 6, turn: 2 }
-        g.grudge[0].set(1, { n: 2, t: 2 })   // age 6 ≥ FADE; n:2 → full stack 14
+        g.grudge[0].set(1, { n: 2, t: 0 })   // age 8 ≥ the rhythm window (n:2 → 8); cornered floors at full stack 14, open reads cold
         if (lone) at(g, 2).alive = false     // the cart alone: cornered
         return g
     }
@@ -2096,8 +2106,8 @@ const strikeReach = (gs, u, c, rr) => {
         { side: 1, cls: 'brute', c: 12, r: 6 },
         { side: 1, cls: 'fighter', c: 0, r: 0 },
     ], { turn: 8 })
-    dual.grudge[0].set(1, { n: 2, t: 2 })   // side 0 — cornered, age 6
-    dual.grudge[1].set(0, { n: 2, t: 2 })   // side 1 — winner, age 6
+    dual.grudge[0].set(1, { n: 2, t: 0 })   // side 0 — cornered, age 8 (the floor holds it at any age)
+    dual.grudge[1].set(0, { n: 2, t: 0 })   // side 1 — winner, age 8 = its rhythm window → cold
     r.check('rung 16: the duality — the winner\'s feuds cool, the cornered side burns to the last ember',
         lastStand(dual, 0) && !lastStand(dual, 1) &&
         grudgeWeight(dual, 0, 1) === 14 && grudgeWeight(dual, 1, 0) === 0,
@@ -2183,12 +2193,13 @@ const strikeReach = (gs, u, c, rr) => {
 
     // THE FLOOR REACHES THE BLEEDING-NOT-CORNERED SIDE — a pair of living
     // units (own 2 > LAST_STAND_N) down two reserves: cornered says no, the
-    // bleed says floor. Aged stamp (age 6 = FADE) on the bleeding side must
-    // read full stack, vivid ghost, live hunt — every read site the cornered
-    // floor reads, through the same lastStand() door.
+    // bleed says floor. Aged stamp (age 8 = the n:2 rhythm window — an open
+    // side would read it cold) on the bleeding side must read full stack,
+    // vivid ghost, live hunt — every read site the cornered floor reads,
+    // through the same lastStand() door.
     const bleedFloor = bleedField(2, 0, 8)
     bleedFloor.lastSeen[0][2] = { c: 11, r: 6, turn: 2 }
-    bleedFloor.grudge[0].set(2, { n: 2, t: 2 })   // age 6 ≥ FADE; n:2 → full stack 14
+    bleedFloor.grudge[0].set(2, { n: 2, t: 0 })   // age 8 ≥ the n:2 window; floor holds the full stack 14
     const bleedHunt = grudgeHunt(bleedFloor, at(bleedFloor, 0))
     r.check('rung 17: the floor — a bleeding-not-cornered side\'s aged grudge holds full stack, ghost vivid, hunt alive',
         lastStand(bleedFloor, 0) &&
@@ -2209,8 +2220,8 @@ const strikeReach = (gs, u, c, rr) => {
     // cools: side 0 bleeds (down two) and burns at full stack; side 1 holds
     // the field with even graves and its identical aged stamp cools to zero.
     const dualBleed = bleedField(2, 0, 8)
-    dualBleed.grudge[0].set(2, { n: 2, t: 2 })   // side 0 — bleeding, age 6
-    dualBleed.grudge[1].set(0, { n: 2, t: 2 })   // side 1 — comfortable, age 6
+    dualBleed.grudge[0].set(2, { n: 2, t: 0 })   // side 0 — bleeding, age 8 (the floor holds at any age)
+    dualBleed.grudge[1].set(0, { n: 2, t: 0 })   // side 1 — comfortable, age 8 = its n:2 window → cold
     r.check('rung 17: the duality — the bleeding side burns, the comfortable side\'s feuds still cool',
         lastStand(dualBleed, 0) && !lastStand(dualBleed, 1) &&
         grudgeWeight(dualBleed, 0, 2) === 14 && grudgeWeight(dualBleed, 1, 0) === 0,
@@ -2267,8 +2278,8 @@ const strikeReach = (gs, u, c, rr) => {
             { side: 1, cls: 'fighter', c: 0, r: 0 },
             { side: 1, cls: 'cart', c: 14, r: 6 },
             { side: 1, cls: 'vigil', c: 13, r: 7 },
-        ], { turn: 8 })
-        g.grudge[1].set(2, { n: 3, t: 2 })   // age 6 = FADE; n:3 → full stack 18
+        ], { turn: 12 })
+        g.grudge[1].set(2, { n: 3, t: 2 })   // age 10 = the n:3 rhythm window; the bleeding brute floors at 18, the even field reads cold
         if (bleed) { at(g, 4).alive = false; at(g, 5).alive = false }
         return g
     }
@@ -2357,11 +2368,12 @@ const strikeReach = (gs, u, c, rr) => {
         })())
 
     // WEIGHT under the toll — the A/B that is the rung: an identical aged
-    // stamp (n:2 → full stack 14, age 3) reads HALF on the crowded field and
-    // ZERO on the spent one. Same memory, same age — only the field differs.
+    // stamp (n:2 → full stack 14, age 4 of its open-field window 8) reads
+    // HALF on the crowded field and ZERO on the spent one — the toll
+    // compresses at any depth. Same memory, same age — only the field differs.
     const weightAB = (living) => {
         const g = living === 5 ? tollField(3, 2, 4) : tollField(2, 2, 4)
-        g.grudge[0].set(5, { n: 2, t: 1 })   // age 3
+        g.grudge[0].set(5, { n: 2, t: 0 })   // age 4
         return grudgeWeight(g, 0, 5)
     }
     r.check('rung 18: the weight — the same aged stamp halves on the crowded field, releases on the spent one',
@@ -2429,8 +2441,9 @@ const strikeReach = (gs, u, c, rr) => {
 
     // THE DUALITY AT THE BELL — rung 14's dead code, revived: on a spent
     // field the burning side still burns (full stack at any age) while the
-    // OPEN side's feuds release fast (age 3 → 0, where the crowded field
-    // would still hold 7). Pressure and release both read the same field.
+    // OPEN side's feuds release fast (age 4 → 0 under the toll, where the
+    // crowded field's rhythm window would still hold 7). Pressure and
+    // release both read the same field.
     r.check('rung 18: the duality at the bell — the floor burns, the open side releases where comfort once held',
         (() => {
             const g = tollField(2, 2, 8)
@@ -2438,11 +2451,11 @@ const strikeReach = (gs, u, c, rr) => {
                 { id: 20, side: 0, cls: 'cart', c: 0, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false },
                 { id: 21, side: 0, cls: 'cart', c: 1, r: 0, hp: 1, maxHp: 1, acted: false, moved: false, alive: false })
             g.grudge[0].set(5, { n: 2, t: 2 })   // side 0 — bleeding, age 6
-            g.grudge[1].set(0, { n: 2, t: 5 })   // side 1 — open, age 3
+            g.grudge[1].set(0, { n: 2, t: 4 })   // side 1 — open, age 4
             const burn = grudgeWeight(g, 0, 5)
             const release = grudgeWeight(g, 1, 0)
             const crowded = tollField(3, 2, 8)
-            crowded.grudge[1].set(0, { n: 2, t: 5 })
+            crowded.grudge[1].set(0, { n: 2, t: 4 })
             const comfort = grudgeWeight(crowded, 1, 0)
             return lastStand(g, 0) && !lastStand(g, 1) &&
                 burn === 14 && release === 0 && comfort === 7
@@ -2557,6 +2570,144 @@ const strikeReach = (gs, u, c, rr) => {
     r.check('rung 19: the open side refuses the same trade — the veto stands',
         resKO && resKO.fallback === true && attacksIn(gsKO).length === 0 && at(gsKO, 0).hp === 4,
         `res=${JSON.stringify(resKO)}`)
+}
+
+// ------------------------------ rung 20: the rhythm (the stamp's own clock) ----
+{
+    // THE RHYTHM (#7076): rung 8 left the texture honest — every grudge,
+    // beloved or forgotten, cooled on ONE linear window (GRUDGE_FADE), and
+    // rung 18 confirmed the beloved texture was still unbuilt. The rhythm
+    // gives the memory a per-killer clock: on an OPEN field the window is
+    // the stamp's OWN — GRUDGE_FADE + GRUDGE_RHYTHM·(min(n, GRUDGE_CAP) − 1),
+    // so a killer that has cost the side more kin is remembered longer, and
+    // the deep grudge and the forgotten one no longer cool at the same rate.
+    // The weight law is untouched; the floor (rung 16/17) still floors before
+    // any window is read, and the toll (rung 18) still compresses uniformly
+    // at any depth — the rhythm shapes the open field only. ONE reader —
+    // grudgeWindow — feeds grudgeWeight, grudgeGhost and the ledger's
+    // row/window, so no read site lies about the clock.
+    //
+    // rhythmField: six living, two per side, no graves — the OPEN field the
+    // rhythm shapes (past the toll's bell, nobody cornered, nobody bleeding).
+    // Side 0 holds the grudges; ids 3–5 are side 1's far units.
+    const rhythmField = (turn = 1) => scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 0, cls: 'fighter', c: 4, r: 6 },
+        { side: 0, cls: 'cart', c: 0, r: 0 },
+        { side: 1, cls: 'brute', c: 13, r: 6 },
+        { side: 1, cls: 'fighter', c: 14, r: 7 },
+        { side: 1, cls: 'cart', c: 0, r: 11 },
+    ], { turn })
+
+    r.check('rung 20: the law — GRUDGE_RHYTHM is 2; the window is the stamp\'s own clock',
+        GRUDGE_RHYTHM === 2)
+
+    // THE LADDER, DIRECT: depths 1/2/3 read {6, 8, 10}, past the cap the
+    // ceiling holds where the weight cap holds the stack, and no stamp reads
+    // the base window.
+    const ladder = rhythmField()
+    ladder.grudge[0].set(3, { n: 1, t: 1 })
+    ladder.grudge[0].set(4, { n: 2, t: 1 })
+    ladder.grudge[0].set(5, { n: 3, t: 1 })
+    ladder.grudge[0].set(6, { n: 9, t: 1 })   // past the cap — the ceiling holds
+    r.check('rung 20: the window ladder — 6 / 8 / 10 / 10 (cap) on the open field; no stamp reads the base',
+        grudgeWindow(ladder, 0, 3) === 6 && grudgeWindow(ladder, 0, 4) === 8 &&
+        grudgeWindow(ladder, 0, 5) === 10 && grudgeWindow(ladder, 0, 6) === 10 &&
+        grudgeWindow(ladder, 0, 99) === GRUDGE_FADE,
+        `w ${grudgeWindow(ladder, 0, 3)},${grudgeWindow(ladder, 0, 4)},${grudgeWindow(ladder, 0, 5)},${grudgeWindow(ladder, 0, 6)}`)
+
+    // THE WEIGHT A/B — THE TEETH: the same age, seven turns after the last
+    // stamp, reads three different fevers on the same open field. The
+    // shallow grudge has let go (age 7 ≥ window 6); the deep one still
+    // pulls (14·⅛ = 1.75); the deepest still holds (18·0.3 = 5.4). Same
+    // memory age — only the graves differ.
+    const wa = rhythmField(8)
+    wa.grudge[0].set(3, { n: 1, t: 1 })   // age 7 of 6  → 0
+    wa.grudge[0].set(4, { n: 2, t: 1 })   // age 7 of 8  → 7/4
+    wa.grudge[0].set(5, { n: 3, t: 1 })   // age 7 of 10 → 27/5
+    r.check('rung 20: the weight — one age, three fevers: the deep grudge holds where the shallow one has let go',
+        grudgeWeight(wa, 0, 3) === 0 &&
+        Math.abs(grudgeWeight(wa, 0, 4) - 7 / 4) < 1e-9 &&
+        Math.abs(grudgeWeight(wa, 0, 5) - 27 / 5) < 1e-9,
+        `w ${grudgeWeight(wa, 0, 3)},${grudgeWeight(wa, 0, 4)},${grudgeWeight(wa, 0, 5)}`)
+
+    // THE FLOOR BEATS THE RHYTHM: the cornered side reads the base window at
+    // every depth (its weight floors at any age anyway — rung 16 intact),
+    // never the stretched one. Five living, so the toll is not the confound.
+    const fl = scene([
+        { side: 0, cls: 'cart', c: 6, r: 6 },
+        { side: 1, cls: 'brute', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },
+        { side: 1, cls: 'cart', c: 14, r: 6 },
+        { side: 1, cls: 'vigil', c: 0, r: 0 },
+    ])
+    fl.grudge[0].set(1, { n: 3, t: 1 })
+    r.check('rung 20: the floor beats the rhythm — a cornered side\'s window is the base, not the stretched one',
+        lastStand(fl, 0) && !tolls(fl) && grudgeWindow(fl, 0, 1) === GRUDGE_FADE)
+
+    // THE TOLL BEATS THE RHYTHM: grief that can no longer be served by the
+    // blade is released at ANY depth — the deep stamp compresses to
+    // TOLL_FADE exactly like the shallow one.
+    const tl = scene([
+        { side: 0, cls: 'vigil', c: 6, r: 6 },
+        { side: 0, cls: 'fighter', c: 4, r: 6 },
+        { side: 1, cls: 'brute', c: 12, r: 6 },
+        { side: 1, cls: 'fighter', c: 13, r: 6 },
+    ])
+    tl.grudge[0].set(2, { n: 3, t: 1 })
+    tl.turn = 3   // age 2 = the toll's window at any depth
+    r.check('rung 20: the toll beats the rhythm — the spent field releases the deep grudge in two turns',
+        tolls(tl) && !lastStand(tl, 0) && grudgeWindow(tl, 0, 2) === TOLL_FADE &&
+        grudgeWeight(tl, 0, 2) === 0)
+
+    // THE GHOST RIDES THE STAMP'S CLOCK: same age, same trail — the shallow
+    // memory has left no ghost, the deep one still stands, fresher the
+    // deeper it is (1 − 7/8).
+    const gh = rhythmField(8)
+    gh.lastSeen[0][3] = { c: 11, r: 6, turn: 1 }
+    gh.lastSeen[0][4] = { c: 12, r: 6, turn: 1 }
+    gh.grudge[0].set(3, { n: 1, t: 1 })   // age 7 of 6 → gone
+    gh.grudge[0].set(4, { n: 2, t: 1 })   // age 7 of 8 → fresh ⅛
+    r.check('rung 20: the ghost — the shallow memory has let go, the deep one still stands at fresh ⅛',
+        grudgeGhost(gh, 0, 3) === null && grudgeGhost(gh, 0, 4)?.fresh === 0.125,
+        `shallow ${JSON.stringify(grudgeGhost(gh, 0, 3))}, deep ${JSON.stringify(grudgeGhost(gh, 0, 4))}`)
+
+    // THE HUNT RIDES THE STAMP'S CLOCK: the gate is weight > 0 — at the same
+    // age the shallow grudge has nothing to hunt, the deep one still pulls
+    // the blade to the trail.
+    const mkHunt = (n) => {
+        const g = scene([
+            { side: 0, cls: 'vigil', c: 6, r: 6 },
+            { side: 1, cls: 'brute', c: 12, r: 6 },
+            { side: 0, cls: 'fighter', c: 0, r: 0 },
+            { side: 0, cls: 'cart', c: 1, r: 0 },
+            { side: 1, cls: 'fighter', c: 0, r: 11 },
+        ], { turn: 8 })   // five living — the open field
+        g.lastSeen[0][1] = { c: 11, r: 6, turn: 1 }
+        g.grudge[0].set(1, { n, t: 1 })   // age 7
+        return grudgeHunt(g, at(g, 0))
+    }
+    const hShallow = mkHunt(1), hDeep = mkHunt(2)
+    r.check('rung 20: the hunt — one age: the shallow grudge ends the hunt, the deep one still pulls',
+        hShallow === null && !!hDeep && hDeep.id === 1 && Math.abs(hDeep.w - 7 / 4) < 1e-9,
+        `shallow ${JSON.stringify(hShallow)}, deep ${JSON.stringify(hDeep)}`)
+
+    // THE LEDGER ROW CARRIES THE STAMP'S CLOCK: the HOT countdown reads
+    // row.window − row.age, so the readout never lies about the rhythm.
+    const lg = rhythmField(8)
+    lg.lastSeen[0][3] = { c: 11, r: 6, turn: 1 }
+    lg.lastSeen[0][4] = { c: 12, r: 7, turn: 1 }
+    lg.grudge[0].set(3, { n: 1, t: 1 })
+    lg.grudge[0].set(4, { n: 2, t: 1 })
+    const rows = ledgerRows(lg, 0)
+    const shallow = rows.find((row) => row.id === 3)
+    const deep = rows.find((row) => row.id === 4)
+    r.check('rung 20: the ledger — the row carries its own window; the countdown is the stamp\'s clock',
+        !!shallow && !!deep &&
+        shallow.window === 6 && shallow.age === 7 && shallow.w === 0 &&
+        deep.window === 8 && deep.age === 7 && Math.abs(deep.w - 7 / 4) < 1e-9 &&
+        deep.window - deep.age === 1,
+        JSON.stringify(rows.map((row) => [row.id, row.window, row.age, row.w])))
 }
 
 // ------------------------------------------------------------- input law ---

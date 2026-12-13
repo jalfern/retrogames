@@ -1,4 +1,4 @@
-# HEXWARDENS (#6167 — rungs 1–18)
+# HEXWARDENS (#6167 — rungs 1–20)
 
 Turn-based hex tactics. A seeded 15×12 hex field (plains / grove / ruin /
 marsh, elevation bands ≤ 2), fog of war with fading enemy memory. Three
@@ -1208,8 +1208,85 @@ BURN_ATK pinned as a constant. Can-fail proven: dropping the burn term from
 attack()-path counter rides damageOf — ONE reader), and the whole group goes
 green again on restore.
 
+### Rung 20 (2026-12-13): THE RHYTHM — the grudge's window is the stamp's own clock; the beloved killer is remembered longer
+
+Rung 8 left the texture honest: "the fade is one linear window for every
+grudge — a beloved enemy's killer and a forgotten one cool at the same rate;
+there is no per-killer rhythm." Rung 18 confirmed the beloved texture was
+still unbuilt. Rung 20 builds it: a killer that has cost the side more kin is
+remembered longer, and the deep grudge and the forgotten one no longer cool at
+the same rate.
+
+**The law.** On an OPEN field the stamp's window is its own:
+`GRUDGE_FADE + GRUDGE_RHYTHM·(min(n, GRUDGE_CAP) − 1)` — {6, 8, 10} at depths
+1/2/3+, the cap holding the ceiling where the weight cap holds the stack.
+Precedence is untouched: the floor (rung 16/17) is checked first — a cornered
+side reads the base window, its weight flooring before any window is read
+anyway — and the toll (rung 18) still compresses uniformly at any depth:
+grief the blade can no longer serve releases in two turns whatever the
+graves. The rhythm shapes the open field only. ONE reader: the new exported
+`grudgeWindow(gs, side, uid)` feeds `grudgeWeight` (the fade leg cools over
+the stamp's OWN window now), `grudgeGhost` (the trail's freshness rides the
+same clock) and the ledger's `row.window` — the war ledger's HOT countdown
+reads `row.window − row.age`, so no read site lies about the clock.
+`grudgeFade` stays the base reader; no new state — the stamp already carries
+`n` and `t`.
+
+**The counterfactual.** 300-game batch (seeds 1000–1299), baseline vs
+RHYTHM 1/2/3:
+
+| batch | wins | stalls | pairs | revenge | faded | killer-alive | residual |
+|---|---|---|---|---|---|---|---|
+| baseline (no rhythm) | 127 | 0 | 1277 | 653 | 510 | 511 | 511 |
+| RHYTHM 1 | 128 | 0 | 1276 | 652 | 510 | 511 | 511 |
+| RHYTHM 2 | 128 | 0 | 1276 | 652 | 510 | 511 | 511 |
+| RHYTHM 3 | 128 | 0 | 1276 | 652 | 510 | 511 | 511 |
+
+The honest finding: the three rhythm columns are byte-identical. The hunt
+probe classifies each pair ONCE — at the game's end, `hot = grudgeWeight > 0`
+— so identical output means no pair's (end-age, depth) straddled a window
+disagreement and no strike decision flipped across 300 games. The rhythm does
+move the field against baseline — any rhythm ≥ baseline shifts wins 127→128 —
+but the magnitude is not resolvable at this batch size: a 20-seed A/B (RHYTHM
+1 vs 2) is byte-identical too, and the end-age histogram piles at ages 6–11,
+all already faded. So the constant 2 rests on structure and taste — the
+memory stretches one beat per grave and the ceiling holds where the weight cap
+holds the stack — and the pins prove the law, not the batch.
+
+**Pins: 238→246.** Eight in the `rung 20` group: the constant; the ladder read
+direct (6/8/10, cap holds at n:9, unstamped reads base); the weight A/B — one
+age (7), three fevers (0 / 7/4 / 27/5); the floor beats the rhythm; the toll
+beats the rhythm (the deep stamp compresses to TOLL_FADE, weight 0); the
+ghost rides the stamp's clock (shallow gone, deep stands at fresh ⅛); the hunt
+rides the same clock (one age: the shallow grudge ends the hunt, the deep one
+still pulls at w 7/4); the ledger row carries its own window (countdown =
+window − age). The two precedence pins are rhythm-independent by design —
+under `GRUDGE_RHYTHM`→0 they stay green while nine others redden. Existing
+pins evolved onto the new clock: the rung-8 weight pin (age 5 of 8 → 21/4,
+id13 cold), the rung-16 standScene and rung-17 bleedFloor/duality stamps
+(depth-2 stamps, age 8 inside the window), the rung-17 flip scene (turn 8→12;
+the n:3 stamp at age 10 = the window), the rung-18 weightAB (age 4 of 8 → 7)
+and duality-at-bell stamps, the ledger fog scene (opened to five living so the
+toll is no confound; the cooled leg checks `age/window === FADE + RHYTHM`),
+and the ledger-sort pin (id3 `{n:1, t:1}` — truly cooled).
+
+Mutation-proved by hand, 4/4, green on restore: `GRUDGE_RHYTHM`→0 reddens 9 —
+the six group pins that read the stretched window (law, ladder, weight, ghost,
+hunt, ledger) plus the three evolved window pins (rung 8's stack-and-cool,
+rung 18's weight A/B and duality-at-bell); the cap's `min()` dropped reddens
+the ladder alone (n:9 reads 22, not 10); `grudgeWeight` reading `grudgeFade`
+reddens 6; `grudgeGhost` reading `grudgeFade` reddens the ghost pin alone —
+the ONE-reader property, from both sides.
+
+**Honest gaps.** The reading half is untouched: the memory still records who
+died and how deep, not why — a bait or a feign reads no rhythm (rung 5's gap
+stays open). The law is CPU-only; a human player's own blood feuds stay in the
+human player's hands. And the batch cannot yet measure the texture: the
+rhythm is proven by pins, surfaced by the ledger's countdown, and the
+counterfactual can only say it moved one win.
+
 - `npm run contractcheck` — the spine contract (GAMES + PATTERNS wired).
-- `npm run hexwardenscheck` — 208 rules pins: hex laws, movement, combat
+- `npm run hexwardenscheck` — 246 rules pins: hex laws, movement, combat
   math, fog, turn flow, win/loss, **mission data integrity** (one mission
   per law, well-formed rosters, distinct armies, full terrain table),
   **marsh** (cost 2, chained pair out of mov-3 reach, no cover shave),
@@ -1359,7 +1436,13 @@ green again on restore.
   fails 8; restored, 199/199. Rung 19's can-fail: the burn term dropped
   from `damageOf` fails exactly the damageOf / counter / kill-window pins —
   the attack()-path counter rides damageOf, proving the ONE-reader property
-  from the other side; restored, 208/208.
+  from the other side; restored, 208/208. Rung 20's can-fail, four
+  mutations: `GRUDGE_RHYTHM`→0 fails 9 — the six group pins that read the
+  stretched window plus the three evolved window pins (the floor/toll
+  precedence pins stay green, rhythm-independent by design); the cap's
+  `min()` dropped fails the ladder alone (n:9 → 22); `grudgeWeight` reading
+  `grudgeFade` fails 6; `grudgeGhost` reading `grudgeFade` fails the ghost
+  pin alone — the ONE-reader property from both sides; restored, 246/246.
 - Balance during slice 1: squad hp +3, warband hp +2; ~58% naive-bot win
   rate before slice 2.
 

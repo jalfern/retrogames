@@ -22,7 +22,7 @@ import {
 import { PRESS, MESSAGES } from './attract.js'
 import {
     makeGame, step, autoStep, endTurnNow, tapAt, stateHash, hexDist, key,
-    ledgerRows, cornered, bleeds, grudgeFade, tolls,
+    ledgerRows, cornered, bleeds, tolls,
     COLS, ROWS, CLASSES,
 } from './sim.js'
 import { VIEW_W, VIEW_H, makeFx, consumeEvents, paint, hitTest, hexCenter } from './art.js'
@@ -214,7 +214,7 @@ export default function HexwardensGame() {
                 if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
                 else {
                     if (row.seen) tags.push({ t: 'IN SIGHT', cls: 'text-sky-200/70' })
-                    if (row.w > 0) tags.push({ t: `${isTolling ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 0) - row.age}t`, cls: isTolling ? 'text-emerald-300' : 'text-rose-300' })
+                    if (row.w > 0) tags.push({ t: `${isTolling ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling ? 'text-emerald-300' : 'text-rose-300' })
                     else if (!row.seen) tags.push({ t: 'COOLED', cls: 'text-white/40' })
                 }
                 const head = document.createElement('div')
@@ -260,7 +260,7 @@ export default function HexwardensGame() {
                     head.className = row.alive ? 'text-amber-100 font-bold' : 'text-emerald-300 font-bold'
                     const tags = []
                     if (!row.alive) tags.push({ t: 'SLAIN', cls: 'text-white/40' })
-                    else if (row.w > 0) tags.push({ t: `${isTolling1 ? 'TOLL' : 'HOT'} ${grudgeFade(gs, 1) - row.age}t`, cls: isTolling1 ? 'text-emerald-300' : 'text-rose-300' })
+                    else if (row.w > 0) tags.push({ t: `${isTolling1 ? 'TOLL' : 'HOT'} ${row.window - row.age}t`, cls: isTolling1 ? 'text-emerald-300' : 'text-rose-300' })
                     else tags.push({ t: 'COOLED', cls: 'text-white/40' })
                     head.textContent = `×${row.n} ${(CLASSES[row.cls] || {}).name || '?'}`
                     for (const tag of tags) {
