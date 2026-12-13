@@ -79,7 +79,10 @@ export const TRACK_DARKEN = 0.12
 // #3900: sastrugi cords bite harder the flatter the face (grad below `loose`
 // is fully open snow, `tight` metres steeper and they fade to the base
 // amplitude that rock and shoulders already carry). Pinned by ssxterraincheck.
-export const SASTRUGI = { base: 0.022, open: 0.058, loose: 0.12, tight: 0.22 }
+// #6911: cords re-tuned from thin scribble to broad drift — longer wavelength
+// and a touch more amplitude; per-step luma delta stays inside the #638
+// continuity budget (ssxmountaincheck's ≤42-per-scan fence).
+export const SASTRUGI = { base: 0.03, open: 0.075, loose: 0.12, tight: 0.22 }
 
 // #911: crevasse interiors read as ice, not one flat dark ramp — the vertical
 // faces carry an ice-blue tint (per theme, so night ice stays moonlit), the
@@ -236,9 +239,9 @@ export function surfaceInfo(c, s, x) {
     // constant blue shadow was a floor under every pixel — an icy cyan wash on
     // open faces near the camera. The cast now rides the hollow term so flat,
     // open snow stays near-white and the blue lives where it belongs.
-    const sh = 0.04 + 0.62 * hollow
+    const sh = 0.05 + 0.7 * hollow
     rgb = rgb.map((v, k) => v * (1 - sh) + T.shadow[k] * sh * (k === 2 ? 1 + 0.12 * hollow : 1))
-    rgb = rgb.map((v) => v * (1 - 0.20 * hollow) * (1 + 0.10 * crest))
+    rgb = rgb.map((v) => v * (1 - 0.20 * hollow) * (1 + 0.18 * crest))
     // wind ripples (sastrugi): low-frequency cords across the face. #3900:
     // at one flat ~2 % the cords washed to near-uniform pale grey on the open
     // racing face, so amplitude now scales with flatness — open snow shows the
@@ -246,7 +249,7 @@ export function surfaceInfo(c, s, x) {
     // the #638 continuity budget (≈4 luma per 0.2 m scan across the piste).
     const grad = slopeAt(c, s, x)
     const flatK = 1 - smooth01((grad - SASTRUGI.loose) / SASTRUGI.tight)
-    const rip = Math.sin(s * 0.52 + x * 0.8 + c.rollPhase) + 0.5 * Math.sin(s * 1.07 - x * 0.35 + 1.3)
+    const rip = Math.sin(s * 0.3 + x * 0.5 + c.rollPhase) + 0.5 * Math.sin(s * 0.62 - x * 0.22 + 1.3)
     rgb = rgb.map((v) => v * (1 + (SASTRUGI.base + (SASTRUGI.open - SASTRUGI.base) * flatK) * rip))
     // small lumps: soft bump field, lit on one flank and shaded on the other
     const bx = Math.sin(x * 2.7 + s * 0.11) * Math.cos(s * 0.61 + x * 0.6 + c.rollPhase * 1.7)
@@ -554,7 +557,9 @@ export function sparkleMask(c, s, x, layer = 0) {
     const patch = smooth01((cell - 0.55) / 0.3)
     const theme = c.theme === 'night' ? 0.5 : c.theme === 'dusk' ? 0.8 : 1
     const damp = layer ? 0.7 : 1
-    return (1 - rockT) * rockKill * flat * iceKill * (0.35 + 0.65 * crest) * patch * theme * damp
+    // #6911: the glitter gate — flat sunlit snow keeps a real glitter floor
+    // (the old 0.35 gate left open faces matte; SSX's snow sparkles in the sun)
+    return (1 - rockT) * rockKill * flat * iceKill * (0.55 + 0.45 * crest) * patch * theme * damp
 }
 
 export function buildSparkles(course, geo, layer = 0) {
@@ -570,7 +575,14 @@ export function buildSparkles(course, geo, layer = 0) {
     })
     const sg = new THREE.BufferGeometry()
     sg.setAttribute('position', geo.getAttribute('position'))
-    sg.setAttribute('uv', geo.getAttribute('uv'))
+    // #6911: the dot field tiles every 4 m at ~1 px dots — subpixel at chase
+    // distance, so the glitter never read. Rescale the sparkle uv to a ~16 m
+    // tile (dots ~0.1–0.4 m) so sunlit snow actually sparkles; the terrain's
+    // own uv (detail map) is untouched.
+    const uv0 = geo.getAttribute('uv')
+    const uvS = new Float32Array(uv0.array.length)
+    for (let i = 0; i < uv0.array.length; i++) uvS[i] = uv0.array[i] * 0.25
+    sg.setAttribute('uv', new THREE.BufferAttribute(uvS, 2))
     sg.setAttribute('color', new THREE.BufferAttribute(col, 3))
     sg.setIndex(geo.getIndex())
     const P = SPARKLE_PULSE[layer] || SPARKLE_PULSE[0]
