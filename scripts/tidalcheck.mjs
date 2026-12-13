@@ -60,6 +60,8 @@
 //                                                       is the send → red, #6969)
 //      node scripts/tidalcheck.mjs --mutate=hopwind   (the skip winds tricks again — the
 //                                                       law leaks at the input → red, #6980)
+//      node scripts/tidalcheck.mjs --mutate=hopbuflever (the breath's stored press never
+//                                                       clears — one press hops forever → red, #6985)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -427,7 +429,7 @@ if (MUT) {
         ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course))', to: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course))', note: 'erase spares the ghost — the dead run haunts the course (#6861 item 1)' },
         // #6969 — the hop's edge dies: held A re-hops every cooldown, the
         // press becomes a lever instead of a verb.
-        hopedge: { from: 'pad.a && !c.aWas && (c.hopCd || 0) <= 0', to: 'pad.a && (c.hopCd || 0) <= 0', note: 'the hop edge dies — held A hops forever (#6969)' },
+        hopedge: { from: '((pad.a && !c.aWas) || (c.hopBuf || 0) > 0) && (c.hopCd || 0) <= 0', to: '(pad.a || (c.hopBuf || 0) > 0) && (c.hopCd || 0) <= 0', note: 'the hop edge dies — held A hops forever (#6969)' },
         // #6969 — the skip pays: the pay chain stops reading hopAir, so a hop
         // banks tricks and hang-time like a kicker send.
         hopairpay: { from: "} else if (!c.hopAir && !c.trickClaimed && spun) {", to: '} else if (!c.trickClaimed && spun) {', note: 'the hop air pays a spin — the skip is the send (#6969)' },
@@ -435,6 +437,9 @@ if (MUT) {
         // a hop yaws the hull for a trick that can never pay (the input side of
         // the same law hopairpay guards on the pay side).
         hopwind: { from: 'if (!c.hopAir) {', to: 'if (true) {', note: 'the skip winds tricks again — the law leaks at the input (#6980)' },
+        // #6985 — the breath never clears its stored press: one press hops
+        // forever, the slot becomes a lever instead of a memory.
+        hopbuflever: { from: 'c.hopBuf = 0', to: 'c.hopBuf = 1', note: 'the breath never clears — one press hops forever (#6985)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -5386,17 +5391,22 @@ console.log('\n24. the hull reflection (rung 9)')
         ok('hop: the reds hold — no hop before GO',
             gs.lightPhase < 1 && hops === 0 && !gs.crafts[0].airborne)
     }
-    // 5. the cooldown gate: an instant re-press at touchdown is swallowed
+    // 5. the cooldown gate DEFERS the instant re-press — it no longer EATS it
+    //    (#6985): a press inside the breath stores in the slot (no hop this
+    //    tick) and fires when the water is ready, with NO new press edge —
+    //    the GO pad (a:false) alone brings the hop back.
     {
         const gs = atGO(42)
         const c = gs.crafts[0]
         let hops = 0
         for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }
         for (let i = 0; i < 600 && c.airborne; i++) { step(gs, GO); hops += hopsOf(gs) }
-        step(gs, PRESS)
+        step(gs, PRESS)                     // instant re-press — inside the breath
         hops += hopsOf(gs)
-        ok('hop: the touchdown cooldown swallows the instant re-press',
-            c.hopCd > 0 && hops === 1 && !c.airborne)
+        const deferred = c.hopCd > 0 && hops === 1 && !c.airborne && (c.hopBuf || 0) > 0
+        for (let i = 0; i < 600 && hops < 2; i++) { step(gs, GO); hops += hopsOf(gs) }
+        ok('hop: the breath DEFERS the instant re-press — and fires it, no new edge (#6985)',
+            deferred && hops === 2 && c.airborne && c.hopAir)
     }
     // 6. trick-inert air: A held THROUGH the hop banks nothing — no trick, no
     //    charge, no hang-time, lastLand plain (the skip is not the send).
@@ -5566,6 +5576,65 @@ console.log('\n24. the hull reflection (rung 9)')
             ok('skip #6980: brake+gas on a SEND air winds the handstand and grabs the bow',
                 s.ticks > 5 && s.maxFlip > 0 && s.grab === 'handstand')
         }
+    }
+    // 13. the breath remembers ONE press — a press stored inside the breath
+    //     fires exactly once, then the slot clears; a second hop needs a
+    //     second press (hopbuflever: the slot never clears → one press hops
+    //     forever → red)
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        let hops = 0
+        for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }        // hop 1
+        for (let i = 0; i < 600 && c.airborne; i++) { step(gs, GO); hops += hopsOf(gs) }  // land, release
+        step(gs, PRESS)                                                            // breath press — stores
+        hops += hopsOf(gs)
+        const armed = (c.hopBuf || 0) > 0 && hops === 1
+        for (let i = 0; i < 400; i++) { step(gs, GO); hops += hopsOf(gs) }         // wait it out, NO presses
+        ok('hop: one stored press fires ONE hop — the slot clears, not a lever (#6985)',
+            armed && hops === 2)
+    }
+    // 14. two presses inside ONE breath store as one slot — the breath
+    //     remembers a press, not a count (#6985)
+    {
+        const gs = atGO(42)
+        let hops = 0
+        for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }        // hop 1
+        for (let i = 0; i < 600 && gs.crafts[0].airborne; i++) { step(gs, GO); hops += hopsOf(gs) }
+        step(gs, PRESS); step(gs, GO); step(gs, PRESS)   // press, release, press → one slot
+        hops += hopsOf(gs)
+        const armed = (gs.crafts[0].hopBuf || 0) > 0 && hops === 1
+        for (let i = 0; i < 400; i++) { step(gs, GO); hops += hopsOf(gs) }   // long window, NO presses
+        ok('hop: the breath remembers ONE press — two inside store as one (#6985)',
+            armed && hops === 2)
+    }
+    // 15. the reds never arm the breath — a press before GO is not stored;
+    //     the false-start law holds with the buffer in place (#6985)
+    {
+        const gs = makeGame(42)
+        const c = gs.crafts[0]
+        let hops = 0
+        for (let i = 0; i < 30; i++) { step(gs, PRESS); hops += hopsOf(gs) }   // reds — no arm, no hop
+        const redClean = gs.lightPhase < 1 && (c.hopBuf || 0) === 0 && hops === 0
+        for (let i = 0; i < 300 && gs.lightPhase < 1; i++) step(gs, GO)        // wait for GO
+        for (let i = 0; i < 120; i++) { step(gs, GO); hops += hopsOf(gs) }     // GO, no presses
+        ok('hop: the reds never arm the breath — false-start law holds (#6985)',
+            redClean && hops === 0)
+    }
+    // 16. air presses belong to the air — a press made mid-hop winds spin, it
+    //     is never buffered into a hop on landing (#6985)
+    {
+        const gs = atGO(42)
+        const c = gs.crafts[0]
+        let hops = 0
+        for (let i = 0; i < 3; i++) { step(gs, PRESS); hops += hopsOf(gs) }   // hop 1
+        for (let i = 0; i < 6; i++) step(gs, GO)                              // release, still airborne
+        const midAir = c.airborne
+        for (let i = 0; i < 6; i++) { step(gs, PRESS); hops += hopsOf(gs) }   // press while airborne
+        const airClean = midAir && (c.hopBuf || 0) === 0 && hops === 1
+        for (let i = 0; i < 600 && (c.airborne || c.hopCd > 0); i++) { step(gs, GO); hops += hopsOf(gs) }
+        ok('hop: air presses belong to the air — never buffered into a hop (#6985)',
+            airClean && hops === 1 && !c.airborne)
     }
 }
 
