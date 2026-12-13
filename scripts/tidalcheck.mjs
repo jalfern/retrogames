@@ -4367,7 +4367,7 @@ console.log('\n24. the hull reflection (rung 9)')
         c.x = g.x + lat.x * oLat - g.tangent.x * up
         c.z = g.z + lat.z * oLat - g.tangent.z * up
         c.heading = Math.atan2(g.tangent.x, g.tangent.z)
-        Object.assign(c, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0, ...over })
+        Object.assign(c, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0, convTell: 0, ...over })
         c.progress = g.arc - up
         const L = gs.course.len
         c.progIdx = Math.round((((g.arc - up) % L) + L) % L / L * gs.course.pts.length) % gs.course.pts.length
@@ -4395,7 +4395,7 @@ console.log('\n24. the hull reflection (rung 9)')
         seat(gate, oLat, up, over)
         const L = law()
         step(gs, NO)
-        return { steer: c.steer, L }
+        return { steer: c.steer, tell: c.convTell, L }
     }
 
     // (a) the fire: wrong side, 22.4 m out (inside the window), grounded,
@@ -4408,6 +4408,8 @@ console.log('\n24. the hull reflection (rung 9)')
         c.steer === clamped(L0), `${c.steer} vs ${clamped(L0)}`)
     ok('rung 42: the fire state clears the ceiling — the bias is CONV_B exactly',
         L0.bias === CONV_B && L0.cd > CONV_R0 && L0.cd < CONV_R1, `cd=${L0.cd.toFixed(2)}`)
+    ok('rung 42: the fire writes the receipt — convTell equals the bias (bit-exact)',
+        c.convTell === L0.bias && c.convTell === CONV_B, `${c.convTell}`)
     ok('rung 42: the settle law draws zero rng — the lockstep stream stands still',
         gs.rngS === rngS, `${rngS} → ${gs.rngS}`)
 
@@ -4416,33 +4418,34 @@ console.log('\n24. the hull reflection (rung 9)')
     let f = fired(0, -4, 4)
     ok('rung 42: below the ceiling the bias is proportional — CONV_K × wrong-side',
         f.steer === clamped(f.L) && f.L.bias > 0 && f.L.bias < CONV_B
-        && f.L.bias === CONV_K * -f.L.csq, `${f.steer} vs ${clamped(f.L)} (bias ${f.L.bias})`)
+        && f.L.bias === CONV_K * -f.L.csq && f.tell === f.L.bias,
+        `${f.steer} vs ${clamped(f.L)} (bias ${f.L.bias})`)
 
     // (c) blind inside CONV_R0 — a hull at the buoy is past the law. This is
     //     what keeps the g2/y1 miss-pins honest: their ~3 m wrong-side hulls
     //     expect MISS, and the tight rim never wakes the settle.
     f = fired(0, -3, 1)
     ok('rung 42: inside CONV_R0 the law sleeps — the tight rim miss stays a miss',
-        f.steer === 0 && f.L.csq < 0 && f.L.cd < CONV_R0, `cd=${f.L.cd.toFixed(2)}`)
+        f.steer === 0 && f.tell === 0 && f.L.csq < 0 && f.L.cd < CONV_R0, `cd=${f.L.cd.toFixed(2)}`)
 
     // (d) beyond the window the lap is not one long correction
     f = fired(0, -10, 40)
     ok('rung 42: beyond CONV_R1 the law sleeps — 41.2 m out is not an approach',
-        f.steer === 0 && f.L.bias === 0 && f.L.cd > CONV_R1, `cd=${f.L.cd.toFixed(2)}`)
+        f.steer === 0 && f.tell === 0 && f.L.bias === 0 && f.L.cd > CONV_R1, `cd=${f.L.cd.toFixed(2)}`)
 
     // (e) one-sided: the correct side owns the hull — a clean line keeps the
     //     plain bar (the mirror of the drift law's one-sidedness)
     f = fired(0, 10, 20)
     ok('rung 42: the CORRECT side stays plain — the law is one-sided',
-        f.steer === 0 && f.L.csq > 0)
+        f.steer === 0 && f.tell === 0 && f.L.csq > 0)
 
     // (f/g) the air canon fences it — airborne and trick-armed sleep (rung 8)
     f = fired(0, -10, 20, { airborne: true, vy: 0.5, y: 5 })
     ok('rung 42: airborne stays plain — the air belongs to the flip commit (rung 8)',
-        f.steer === 0)
+        f.steer === 0 && f.tell === 0)
     f = fired(0, -10, 20, { trickArmed: 2 })
     ok('rung 42: a trick-armed hull stays plain — the commit owns the steer',
-        f.steer === 0)
+        f.steer === 0 && f.tell === 0)
 
     // (h) the mirror: yellow gate 1 — the wrong side is +lat, the bias −CONV_B.
     // The surgery carries the target with it: the judge loop reads targetArc
@@ -4454,8 +4457,22 @@ console.log('\n24. the hull reflection (rung 9)')
     c.targetArc = gs.course.gates[1].arc
     f = fired(1, 10, 20)
     ok('rung 42: the yellow gate mirrors — +lat wrong side takes −CONV_B',
-        f.steer === clamped(f.L) && f.L.bias === -CONV_B && f.L.csq < 0,
+        f.steer === clamped(f.L) && f.L.bias === -CONV_B && f.L.csq < 0 && f.tell === -CONV_B,
         `${f.steer} vs ${clamped(f.L)}`)
+
+    // the fade: a fired tell decays ×0.8/tick once the window is past — the
+    // receipt fades instead of freezing. Bit-exact from CONV_B, retired under
+    // 0.02 (13 ticks), and the decay owns the field even when the law sleeps
+    // (correct side here; a finished/judged-everything hull decays too).
+    c.judged = new Array(N_GATES).fill(0)
+    seat(0, 10, 20)
+    c.convTell = CONV_B
+    step(gs, NO)
+    ok('rung 42: the tell decays ×0.8 a tick — bit-exact from CONV_B',
+        c.convTell === CONV_B * 0.8, `${c.convTell}`)
+    for (let k = 0; k < 30; k++) step(gs, NO)
+    ok('rung 42: the fade retires — well past 13 ticks the tell is 0',
+        c.convTell === 0, `${c.convTell}`)
 
     // (i) the convergence itself: 30 neutral steps from the wrong side close
     //     the gap — the boat settles onto the line the way the rider feels it
@@ -4474,6 +4491,18 @@ console.log('\n24. the hull reflection (rung 9)')
     const csq1 = csqOf()
     ok('rung 42: thirty neutral steps settle the hull onto the correct side',
         csq1 > csq0 && csq0 < 0, `${csq0.toFixed(3)} → ${csq1.toFixed(3)}`)
+    ok('rung 42: the receipt stays live through the settle — it only goes quiet once the hull owns the line',
+        c.convTell !== 0 || csq1 > 0, `tell ${c.convTell}, csq1 ${csq1.toFixed(3)}`)
+
+    // (j) the receipt never touches the wire: convTell is cosmetic — the
+    //     state hash stands still across a fired tell (serializeState's
+    //     field list is explicit; this pins the exclusion)
+    seat(0, -10, 20)
+    const h0 = stateHash(gs)
+    c.convTell = CONV_B
+    const h1 = stateHash(gs)
+    ok('rung 42: the tell is cosmetic — the state hash stands still',
+        h0 === h1, `${h0} vs ${h1}`)
 }
 
 // The scope fence gets its own rival: MAKO seated in the settle window on the
@@ -4492,14 +4521,14 @@ console.log('\n24. the hull reflection (rung 9)')
     m.z = g.z - lat.z * 8 - g.tangent.z * 15
     const px = g.x + lat.x * 2.3, pz = g.z + lat.z * 2.3 // the plain target (id 1 ⇒ +2.3)
     m.heading = Math.atan2(px - m.x, pz - m.z)
-    Object.assign(m, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0 })
+    Object.assign(m, { speed: 12, vy: 0, y: 0, airborne: false, trickArmed: 0, boost: 0, convTell: 0 })
     m.progress = g.arc - 15
     const L = gs.course.len
     m.progIdx = Math.round((((g.arc - 15) % L) + L) % L / L * gs.course.pts.length) % gs.course.pts.length
     const pad = rivalPad(gs, m) // pure at this state (t ≤ 3, vy ≥ −1.2)
     step(gs, { throttle: 0, steer: 0, brake: false, a: false, b: false })
     ok('rung 42: the scope fence — MAKO keeps the pad exactly, no bias, no re-aim',
-        m.steer === pad.steer && pad.steer === 0 && pad.steer < 0.65,
+        m.steer === pad.steer && pad.steer === 0 && pad.steer < 0.65 && m.convTell === 0,
         `pad ${pad.steer} → post ${m.steer}`)
 }
 
