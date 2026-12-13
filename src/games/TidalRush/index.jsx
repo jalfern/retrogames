@@ -480,11 +480,23 @@ const TidalRushGame = () => {
         const coachShown = { flip: false, handstand: false }
 
         const keys = new Set()
+        // #7070: the press that took the seat is a start, not an input. Every
+        // menu says TAP / PRESS ANY KEY and the gas key is one of them, so a
+        // player who starts with W (or ▲ on the over screen) holds it through
+        // the reds and pays the rung-36 choke for the game's own invitation.
+        // Everything held at the seat press joins `swallow` until the physical
+        // lift — the pad reads it as nothing. A fresh press after the seat is
+        // input again: deliberate throttle through the reds still marks and
+        // still pays (sim law untouched, #6788). Key-repeat cannot resurrect a
+        // swallowed press: repeats re-add to `keys`, but `down()` keeps
+        // filtering until the keyup.
+        const swallow = new Set()
+        const down = (code) => keys.has(code) && !swallow.has(code)
         const padRef = { throttle: 0, steer: 0, brake: false, a: false, b: false }
 
         function readPad() {
-            let steer = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0)
-            let throttle = keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0
+            let steer = (down('ArrowRight') || down('KeyD') ? 1 : 0) - (down('ArrowLeft') || down('KeyA') ? 1 : 0)
+            let throttle = down('ArrowUp') || down('KeyW') ? 1 : 0
             if (padState.engaged) {
                 steer = padState.x
                 if (padState.y < -0.12) throttle = Math.max(throttle, -padState.y)
@@ -519,9 +531,9 @@ const TidalRushGame = () => {
             // physical gamepad axis rides the same analog line
             padRef.steer = Math.max(-1, Math.min(1, steer))
             padRef.throttle = throttle
-            padRef.brake = keys.has('ArrowDown') || keys.has('KeyS') || held.down
-            padRef.a = keys.has('Space') || held.a
-            padRef.b = keys.has('ShiftLeft') || keys.has('ShiftRight') || held.b
+            padRef.brake = down('ArrowDown') || down('KeyS') || held.down
+            padRef.a = down('Space') || held.a
+            padRef.b = down('ShiftLeft') || down('ShiftRight') || held.b
             return padRef
         }
 
@@ -2377,7 +2389,15 @@ const TidalRushGame = () => {
                 // #6168: on a series sheet every key belongs to the season —
                 // NEXT RACE, or back to the bay once the champion is crowned;
                 // ◀ ▶ die there (the GP fixes the bays), checked before them.
-                if (seriesAdvance(e.code)) return
+                if (seriesAdvance(e.code)) {
+                    // #7070: the sheet's voice that started the next race (or
+                    // retried the eliminated season) is a seat press too —
+                    // everything held at this moment is transition until
+                    // lifted. The screen check separates "started" from the
+                    // ◀ ▶/Tab consumes and the quits-to-the-bay paths.
+                    if (screenRef.current === 'play') for (const c of keys) swallow.add(c)
+                    return
+                }
                 // ◀ ▶ on the menu picks the bay instead of starting the race —
                 // except in TIME TRIALS (#6861 item 5), where ◀ ▶ cycles the
                 // three fixed courses; a net room keeps the bay law (the room's
@@ -2410,10 +2430,18 @@ const TidalRushGame = () => {
                     if (net.role === 'host' && net.phase === 'waiting') net.lobby.start({ seed: hostSeed(), bay: bayRef.current, humans: net.room.slots.filter((s) => s < SEATS && !net.watchers.has(s)) })
                     return
                 }
-                if (e.code !== 'Tab') startRace()
+                if (e.code !== 'Tab') {
+                    // #7070: the seat press is transition, not input —
+                    // everything held at this moment (the press itself
+                    // included: keys.add ran above) is eaten until lifted, so
+                    // the game's own PRESS ANY KEY never buys the rung-36
+                    // choke. A fresh press after the seat still pays.
+                    for (const c of keys) swallow.add(c)
+                    startRace()
+                }
             }
         }
-        const onKeyUp = (e) => keys.delete(e.code)
+        const onKeyUp = (e) => { keys.delete(e.code); swallow.delete(e.code) }
         window.addEventListener('keydown', onKeyDown)
         window.addEventListener('keyup', onKeyUp)
 
@@ -2422,8 +2450,8 @@ const TidalRushGame = () => {
             window.__tidalTest = {
                 get state() { return stateOf(gs) },
                 hash: () => stateHash(gs),
-                press: (code) => { keys.add(code); if (screenRef.current !== 'play') startRace() },
-                release: (code) => keys.delete(code),
+                press: (code) => { keys.add(code); if (screenRef.current !== 'play') { for (const c of keys) swallow.add(c); startRace() } },
+                release: (code) => { keys.delete(code); swallow.delete(code) },
                 setPad: (o) => Object.assign(padRef, o),
                 // #6168 rung 32: scale the series cap (DEV-only). No natural
                 // session reaches 512 (measured: race ≈104 sends and ends;

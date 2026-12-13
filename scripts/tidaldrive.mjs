@@ -62,6 +62,51 @@ try {
     })
     ok('HUD speed matches sim state', Math.abs(parseInt(hud, 10) - Math.round(fast.speed * 3.6)) <= 2, `hud="${hud.trim()}" state=${Math.round(fast.speed * 3.6)}`)
 
+    // #7070 the seat press is transition, not input: the menus say PRESS ANY
+    // KEY and the gas key is one of them. Start WITH KeyW held and the rung-36
+    // choke stays unpaid — the shell eats the seat press; the same key lifted
+    // and re-pressed is gas again, and a fresh press before GO still marks and
+    // pays (the law is untouched). simTick reads the pad itself, so the
+    // chunk-step below proves it in world time — leg 1's shape, no rAF race.
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await page.keyboard.down('KeyW') // the demanded press takes the seat
+        const seat = await page.evaluate(() => {
+            const T = window.__tidalTest
+            for (let i = 0; i < 30; i++) {
+                T.step(4)
+                if (T.probe().tick >= 100) break // past GO (tick 84), inside any choke
+            }
+            return { pad: T.pad().throttle, ...T.probe() }
+        })
+        ok('the seat press reads as no gas — pad throttle 0 while the start key is held (#7070)', seat.pad === 0, `throttle=${seat.pad}`)
+        ok('holding the START key through the reds pays nothing (#7070)', seat.screen === 'play' && seat.penalty !== true, `screen=${seat.screen} penalty=${seat.penalty} tick=${seat.tick}`)
+        await page.keyboard.up('KeyW')
+        await page.keyboard.down('KeyW') // fresh press — input again
+        const gas = await page.evaluate(() => {
+            const T = window.__tidalTest
+            T.step(2)
+            const th = T.pad().throttle
+            for (let i = 0; i < 40; i++) { T.step(4); if (T.probe().speed > 2) break }
+            return { th, speed: T.probe().speed }
+        })
+        ok('the same key re-pressed after the seat is gas again', gas.th === 1 && gas.speed > 2, `throttle=${gas.th} speed=${gas.speed}m/s`)
+        await page.keyboard.up('KeyW')
+        // and the law itself: a fresh press before GO still marks and pays
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        await page.keyboard.down('KeyW') // seat press — eaten again
+        await page.evaluate(() => window.__tidalTest.step(20)) // into the reds
+        await page.keyboard.up('KeyW')
+        await page.keyboard.down('KeyW') // fresh press, still before GO (tick 84)
+        const paid = await page.evaluate(() => {
+            const T = window.__tidalTest
+            for (let i = 0; i < 30; i++) { T.step(4); if (T.probe().penalty === true) return true }
+            return T.probe().penalty
+        })
+        ok('a fresh press before GO still marks — the swallow does not blunt the law (#6788)', paid === true, `penalty=${paid}`)
+        await page.keyboard.up('KeyW')
+    }
+
     // #3276 real keys: the two pitch verbs, driven by evidence the sim itself
     // reports — HANDSTAND first (gas stays on the whole time: press brake
     // airborne, watch hsPaid tick to ≥1 mid-air), FLIP second (brake ALONE

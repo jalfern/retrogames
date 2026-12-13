@@ -1911,6 +1911,23 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         ok('rung 36: the autopilot hooks disarm the law for their steps',
             (jsx36.match(/gs\.jumpArm = false/g) || []).length === 2 && jsx36.includes('snap.jumpArm = false'))
     }
+    {
+        // #7070 the seat press is a start, not an input: the shell swallows
+        // everything held at the moment a key takes the seat, so the game's
+        // own PRESS ANY KEY never buys the rung-36 choke. The shape pins:
+        // every seat-press site sweeps the held keys (the series sheet, the
+        // attract/over start, the DEV press hook), the lift clears it, and
+        // the pad reads keys through the ONE swallow-filtered gate. The sim
+        // law is untouched — the arm site above is still the only jumpArm.
+        const jsx70 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+        ok('#7070: every seat-press site sweeps the held keys into the swallow',
+            (jsx70.match(/for \(const c of keys\) swallow\.add\(c\)/g) || []).length === 3)
+        ok('#7070: the lift clears the swallow (keyup + the DEV release mirror it)',
+            jsx70.includes('swallow.delete(e.code)') && jsx70.includes('swallow.delete(code)'))
+        ok('#7070: the pad reads keys through the one swallow-filtered gate',
+            jsx70.includes('const down = (code) => keys.has(code) && !swallow.has(code)')
+            && (jsx70.match(/keys\.has\(/g) || []).length === 1)
+    }
 
     // --- two boxes, one sea ------------------------------------------------------
     const makeBox = (seat, humans, padOf) => {
@@ -2768,7 +2785,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#6168 the settle check is wired at all three step sites (simTick, autoDrive, contract tick)',
         settleCalls >= 3, `checkSeriesSettle() call sites: ${settleCalls}`)
     ok('#6168 both key paths route the series sheet through seriesAdvance',
-        jsxS.includes('if (seriesAdvance()) return') && jsxS.includes('if (seriesAdvance(e.code)) return'),
+        jsxS.includes('if (seriesAdvance()) return') && jsxS.includes('if (seriesAdvance(e.code)) {'),
         'startRaceRef / onKeyDown gating missing')
     ok('#6168 the hero finish anchors the settle cap and keeps the field racing',
         jsxS.includes('heroFinishTRef.current = gs.t') && jsxS.includes('THE FIELD RACES ON'),

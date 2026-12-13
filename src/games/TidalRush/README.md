@@ -1999,8 +1999,8 @@ analogue of WR64's haul-back, sized against the existing choke shape) —
 not measured against player thumb-weight, and a soft-touch player just
 below 0.5 escapes free; the pop cue shows only on the jumper's own
 cabinet, so a rival's jump is invisible until the standings say so; the
-transition-trap (holding ArrowUp from attract into the race) still
-buys the choke — narrow, thematically correct, the lights teach it.
+transition-trap (holding the start key into the race) buys the choke —
+CLOSED by rung 52 (#7070): the seat press is a start, not an input.
 
 ## Rung 37 — the jam cull: rival hulls dissolve inside the chase cam (#6790)
 
@@ -2823,6 +2823,55 @@ never skipped — WR64 grammar: the rise is the skip's promise); rival hop
 audio is the player's own `sfx.hop` (correct — same verb, same voice); and
 the law rides the straight's boost signal, so a rival mid-corner never
 skips — the counts are straights-only by construction, not by census.
+
+## Rung 52 — the seat press is a start, not an input (#7070)
+
+Rung 36's honest gap named the residue: the transition-trap — a player who
+starts the race with the gas key holds it through the reds and pays the
+choke for an input the game itself solicited. Every menu says `TAP / PRESS
+ANY KEY`, and on the attract screen `KeyW` (plus `KeyS`, `KeyA`/`KeyD`,
+`Space`, `Shift*`) falls through to `startRace()`; on the over screen the
+#6168 menu intercepts are attract-only, so `ArrowUp` starts the retry AND
+lands in `keys` as throttle; on the series sheet any key but ◀ ▶/Tab starts
+the next race (or retries the eliminated season). WR64's haul-back punished
+holding the GAS at the line — it never punished the button that entered the
+race. The lights were right; the shell was handing them the wrong press.
+
+**The law.** `swallow` — a Set beside `keys`, shell-side, zero sim surface.
+At a seat press — the attract/over `startRace()` call, the `seriesAdvance`
+path when the sheet's voice actually started a race (`screenRef === 'play'`
+separates it from the ◀ ▶/Tab consumes and the quits-to-the-bay paths), and
+the DEV `press` hook — every key held at that moment joins `swallow`.
+`readPad`'s keys legs read through `down(code) = keys.has(code) &&
+!swallow.has(code)` — the one gate; the touch-holder legs never needed it
+(VirtualControls is `visible={play && !paused}` — the pad is not a start
+vector). `onKeyUp` (and the DEV `release`) clear the code. Key-repeat cannot
+resurrect a swallowed press: repeats re-add to `keys`, but the screen is
+already `play` and `down()` keeps filtering until the physical lift. A fresh
+press after the seat is input again — deliberate throttle through the reds
+still marks and still pays. `JUMP_TH`/`JUMP_T`, `jumpArm`, `startRaceWith`:
+untouched (#6792 precedent — game-side only).
+
+**The proof.** `tidaldrive`'s #7070 leg (world-time chunk-step, leg 1's
+shape, after the HUD check): start with `keyboard.down('KeyW')` on attract
+and hold through the reds + GO — `pad().throttle === 0` while held and
+`penalty !== true` past GO; lift + re-press — `pad().throttle === 1` and
+speed builds (the eaten key returns as gas); start again, lift mid-reds,
+fresh re-press before GO — `penalty === true` (the law is untouched by the
+swallow). Leg 1 (#6788) is unchanged and stays green: its click-start
+swallows nothing, and ArrowUp is not the start code there. `tidalcheck`
+gains three shape pins: the three seat-press sites sweep the held keys, the
+lift clears the swallow (keyup + DEV release), and `keys.has(` survives
+exactly once — the swallow gate itself.
+
+**Honest gaps**: tap-to-start with a key already held, and the net-room
+lobby paths, keep the lights' law — the named trap is the keyboard
+transition and the net ceremony has its own timing; a swallowed press held
+through the whole reds reads as no gas even if the player meant it as gas
+(the lift is the re-declaration — the lights teach it); and the sweep eats
+EVERY key held at the seat moment, not just menu keys — a player resting
+`KeyS` while pressing Enter to start gets a brake-free first tick, the
+intended trade of "the seat press is transition".
 
 ## TT split times (#6861 item 2) — the book learns your gates
 
