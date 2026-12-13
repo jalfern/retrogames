@@ -286,6 +286,22 @@ check('the grandstand skyline is a sparse background band (present, not a wall)'
     sky.stand.length === 512 && standMax > 8 && standMin === 0,
     `max ${standMax.toFixed(0)}px, min ${standMin}`)
 
+{
+    // #6856 QA art pass — the shared shell footer (JALFERN.COM + label, fixed
+    // bottom-centre in App.jsx) painted grey text-over-text on the game's own
+    // in-canvas bottom HUD band (speed/boost strip + place chip) in BOTH
+    // attract and play. ART.md bar 6: text is never drawn over the HUD. The
+    // in-canvas HUD owns its band (SuperMario #5492 / magic-carpet #5443 /
+    // Frogger #3436 precedent), so the /mario-kart entry opts the footer out.
+    const reg = readFileSync('src/config/games.js', 'utf8')
+    const at = reg.indexOf("path: '/mario-kart'")
+    const nextPath = reg.indexOf("path: '", at + 1)
+    const block = reg.slice(at, nextPath < 0 ? undefined : nextPath)
+    check('#6856 the footer never paints over the HUD band — the /mario-kart entry owns its bottom strip (footer: none drops the JALFERN.COM watermark + label off the playfield)',
+        at >= 0 && /footer:\s*'none'/.test(block),
+        'registry pin')
+}
+
 console.log('— determinism —')
 const a = race(); const b = race()
 check('same race twice, hash for hash', stateHash(a.g) === stateHash(b.g) && a.g.karts[0].finishT === b.g.karts[0].finishT,
