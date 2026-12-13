@@ -559,9 +559,17 @@ export function createScene(canvas) {
             // keep fighters z-separated visually? No: same plane (2D plane law).
             const mx = (a.x + b.x) / 2
             const dist = Math.abs(a.x - b.x)
-            const cz = Math.min(12.5, 6.4 + dist * 1.15) * (16 / 9) / Math.max(1.2, cam.aspect)
-            cam.position.set(mx + (shake ? (Math.random() - 0.5) * shake : 0), 1.5 + dist * 0.05 + (shake ? (Math.random() - 0.5) * shake : 0), Math.max(6, cz))
-            cam.lookAt(mx, 1.0, 0)
+            // #6874 medium-shot camera: the old wide fit left the fighters at a
+            // third of the frame height over 40% dead floor. Zoom tighter and
+            // let lookAt ride up only as much as the highest head needs for
+            // margin (topY), so a jump stays in frame without being paid for in
+            // dead floor while both fighters are grounded.
+            const topY = Math.max(a.y, b.y) + 2.55
+            const cz = Math.max(5.4, Math.min(10.5, 4.4 + dist * 0.7)) * (16 / 9) / Math.max(1.2, cam.aspect)
+            const halfH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cz
+            const lookY = Math.max(1.0, topY - halfH * 0.78)
+            cam.position.set(mx + (shake ? (Math.random() - 0.5) * shake : 0), lookY + 0.3 + (shake ? (Math.random() - 0.5) * shake : 0), cz)
+            cam.lookAt(mx, lookY, 0)
             // crowd life — absolute bob (frame-rate independent, no += drift)
             // plus the raised arms swinging on their pivots
             for (const c of stageFx.crowd) {
