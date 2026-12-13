@@ -613,10 +613,21 @@ const ExcitebikeGame = () => {
             ctx.fillRect(5, -13, 2, 5)
             ctx.restore()
             if (riderName) {
-                let labelY = cy - dy - 26 * s
-                for (const l of labelStack) { if (Math.abs(l.cx - cx) < 34) labelY = Math.min(labelY, l.y - 9) }
-                labelStack.push({ cx, y: labelY })
-                ctx.fillStyle = '#f8f8f8'; ctx.font = '7px monospace'; ctx.textAlign = 'center'; ctx.fillText(riderName, cx, labelY); ctx.textAlign = 'left'
+                // #6793 nameplate, not a sky-column: #3883's stagger had no cap,
+                // so a dense pack stacked tags into a garbled column climbing
+                // into the HUD pods. A 34px cluster now carries ONE dark plate —
+                // readable on sky and dirt alike — and the crowd reads as a
+                // crowd; the HUD's position chip still ranks the whole field.
+                let crowded = false
+                for (const l of labelStack) { if (Math.abs(l.cx - cx) < 34) { crowded = true; break } }
+                if (!crowded) {
+                    const labelY = cy - dy - 26 * s
+                    labelStack.push({ cx, y: labelY })
+                    ctx.font = '7px monospace'; ctx.textAlign = 'center'
+                    const w = ctx.measureText(riderName).width
+                    ctx.fillStyle = 'rgba(16,16,16,0.7)'; ctx.fillRect(cx - w / 2 - 3, labelY - 8, w + 6, 10)
+                    ctx.fillStyle = '#f8f8f8'; ctx.fillText(riderName, cx, labelY); ctx.textAlign = 'left'
+                }
             }
         }
         const drawRider = (cx, cy, rot, p, lane) => {
