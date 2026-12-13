@@ -17,6 +17,12 @@
 //      the law on keys, this proves the touch path into it)
 //   4. SPIN / BOOST buttons land on the pad the sim reads (held.a / held.b)
 //   5. the BRAKE button alone lands brake (its own rail — #2324)
+//   6. airborne, a deliberate mid-size diagonal throw (raw |steer| 0.639 —
+//      BELOW the sim's 0.7 air-lock) still LOCKS the barrel roll: game-side
+//      capture shaping floors it at 0.75 (#6792 item 2; keys always delivered
+//      ±1, the analog touch throw could not). Pre-fix this leg FAILS — it is
+//      the regression signal.
+//   7. the SAME throw on water stays RAW (< 0.7) — capture is airborne-only
 // Advisory lane tool (#6777). Needs `npm run dev`; DEV_PORT selects the port.
 import { openGame, launch } from './lib/harness.mjs'
 
@@ -69,7 +75,9 @@ try {
         'stick-up + BRAKE = the handstand commit bytes (brake ∧ throttle > 0.5)',
         'stick-left steers (heading turns)',
         'SPIN button lands on pad.a', 'BOOST button lands on pad.b',
-        'BRAKE rail lands brake']
+        'BRAKE rail lands brake',
+        'airborne diagonal throw locks the roll (capture shaping)',
+        'water steer stays raw (capture is airborne-only)']
     if (!stick || !brakeBtn || !aBtn || !bBtn) {
         for (const n of legs) ok(n, false, 'pad element missing — the wire is not there')
     } else {
@@ -127,6 +135,69 @@ try {
         const pC = await pad()
         await touch('touchEnd', [])
         ok('BRAKE rail lands brake', !!pC && pC.brake === true, pC ? `brake=${pC.brake}` : 'hook missing')
+
+        // --- 6. airborne capture: a deliberate diagonal throw locks the roll -------
+        // #6792 item 2. Keys deliver ±1 (full capture, every tick); an analog
+        // throw only crosses the sim's 0.7 air-lock past 41.2 px of the 56 px
+        // travel — a mid-size 36 px diagonal (raw |steer| 0.639) never locked,
+        // and game-side shapeAirSteer now floors a deliberate airborne push at
+        // 0.75. Pre-fix this leg FAILS. Full-throttle warm-up straight up, then
+        // poll airborne + steer ATOMICALLY in one evaluate; the instant the hull
+        // flies, roll the SAME finger to the diagonal and hold it there.
+        let airLocked = false
+        let airSamples = 0
+        let flightSeen = false
+        let lastSteer = null
+        await touch('touchStart', [{ x: stick.x, y: stick.y - 56, id: 1 }])
+        const t6 = Date.now()
+        while (Date.now() - t6 < 30000) {
+            const s = await page.evaluate(() => {
+                const t = window.__tidalTest
+                return { air: !!t.craft().airborne, steer: t.pad().steer }
+            })
+            lastSteer = s.steer
+            if (s.air) {
+                if (!flightSeen) {
+                    flightSeen = true
+                    await touch('touchMove', [{ x: stick.x + 36, y: stick.y - 40, id: 1 }])
+                }
+                airSamples++
+                if (Math.abs(s.steer) > 0.7) { airLocked = true; break }
+            }
+            await wait(35)
+        }
+        await touch('touchEnd', [])
+        ok('airborne diagonal throw locks the roll (capture shaping)',
+            airLocked,
+            flightSeen
+                ? `locked=${airLocked}, ${airSamples} air samples, last |steer| ${lastSteer == null ? 'n/a' : Math.abs(lastSteer).toFixed(3)} (raw ≈ 0.639 at this throw, floor 0.75)`
+                : 'no flight in 30 s — the warm-up never found a kicker')
+
+        // --- 7. water stays raw -----------------------------------------------------
+        // The SAME diagonal throw, but only samples while the hull is ON the
+        // water count: capture shaping is airborne-gated, so water steer must
+        // stay the raw 0.639-class value (< 0.7). A shaped water steer is a bug.
+        let waterSeen = 0
+        let waterMax = 0
+        await touch('touchStart', [{ x: stick.x, y: stick.y - 56, id: 1 }])
+        await wait(150)
+        await touch('touchMove', [{ x: stick.x + 36, y: stick.y - 40, id: 1 }])
+        const t7 = Date.now()
+        while (Date.now() - t7 < 8000 && waterSeen < 8) {
+            const s = await page.evaluate(() => {
+                const t = window.__tidalTest
+                return { air: !!t.craft().airborne, steer: t.pad().steer }
+            })
+            if (!s.air) {
+                waterSeen++
+                waterMax = Math.max(waterMax, Math.abs(s.steer))
+            }
+            await wait(35)
+        }
+        await touch('touchEnd', [])
+        ok('water steer stays raw (capture is airborne-only)',
+            waterSeen > 0 && waterMax < 0.7,
+            waterSeen ? `max |steer| on water ${waterMax.toFixed(3)} over ${waterSeen} samples` : 'no water sample in 8 s')
     }
 
     ok('no page errors through the run', errors.length === 0, errors.join(';'))
