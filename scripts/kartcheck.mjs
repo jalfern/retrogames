@@ -210,6 +210,21 @@ console.log('— rules (proven by state, not prose) —')
         !!face && /Math\.min\(\s*3\s*,/.test(face[1]), face ? face[1].trim() : 'countdown fillText not found')
 }
 {
+    // #7027 gap 2 — the engine voice, the one continuous sound the cabinet
+    // always carries. The headless sim cannot hear, so this pins the
+    // renderer recipe: a sawtooth retriggered every 5 ticks while live,
+    // pitch 46 + v*7.5 Hz (spools from the GO launch, rides boost
+    // overspeed, bogs on grass), 0.03 quiet enough to sit under every
+    // event tone (0.08-0.14). Red-proven: breaking the pitch expression
+    // or the live gate drops this pin.
+    const jsxEng = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const engFound = /if \(live && g\.tick % 5 === 0 && g\.karts\[0\]\.v > 0\.6\)/.test(jsxEng) &&
+        /audioController\.playTone\(46 \+ g\.karts\[0\]\.v \* 7\.5, 0\.09, 'sawtooth', 0\.03\)/.test(jsxEng)
+    check('the engine voice is a live-gated v-pitched sawtooth retrigger (#7027)',
+        engFound,
+        engFound ? 'recipe: 5-tick sawtooth, 46 + v*7.5 Hz, 0.03 under event tones' : 'engine voice wiring not found in index.jsx')
+}
+{
     const g2 = makeGame()
     g2.phase = 'race'
     const k = g2.karts[1]
