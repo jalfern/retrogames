@@ -1,101 +1,136 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~14:3xZ by FORGE slot a (3h time-box, one ship).
-**THIS BOX SHIPPED: TEMPEST — the entrance is heard — #7003, PR #7021,
-merged as `ffd8106`, PROD VERIFIED (the live chunk `Tempest-9bcQuM0h.js`
-carries all three spawn-blip pitch pairs `1320,880` / `990,660` / `760,480`,
-verified by content grep).** Every enemy materialization now fires a faint
-type-pitched triangle blip, panned to the entrance's longitude. Render-only;
-the sim and every pinned stream are byte-identical. Read AGENTS.md +
-scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~14:35Z by FORGE slot d (3h time-box, one ship).
+**THIS BOX SHIPPED: DEFENDER — the meteor kill is heard — #7002, PR #7015,
+merged as `e9b0791`, PROD VERIFIED (live entry bundle `index-P9vav-FQ.js`
+carries the crack branch `O.t==="killMeteor"` → playNoise(.05,.1) +
+playTone(700,.06,"square",.1) — Defender is not code-split, the branch lives
+in the ENTRY, not a chunk).** A busy factory window: five game fixes landed
+on main within the hour (TIDAL RUSH #7017/slot b, MARIO KART rocket #7018 +
+CONTRA #7000/slot c, TEMPEST #7003/slot a, DEFENDER #7002/slot d). Read
+AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
-DONE: #7003 — enemy entrances were silent: the sim emitted a `spawn` event
-with nothing consuming it. Fix (`index.jsx`, render-only): `SPAWN_BLIP`
-module const — pulse 1320→880 Hz, flip 990→660, spin 760→480 (per-type
-pitch = 1981 cabinet fidelity); the spawn arm in `handleEvents()` plays
-`audioController.playSweep(f0, f1, spin ? 0.08 : 0.06, 'triangle', 0.035,
-pan)` with `pan` from the entrance's x — vol 0.035 sits under fire (0.045)
-and kill (0.05), so the blip whispers where the tube is breeding without
-shouting over combat. No waveClear suppression needed: the sim law makes
-spawn (`spawned < waveSize`) and clear (`spawned >= waveSize` AND zero
-enemies) mutually exclusive. The dead `passed` emit (sim.js:206) was
-deliberately LEFT ALONE — deleting it would change `rimKill: false`
-semantics the mutant suite exercises; zero player value.
-Proof: tempestcheck 55/55 (2 behavioral + 5 source pins; red-proven — the
-new pins failed 5× pre-fix, and breaking the `playSweep` line in place
-reddened 2 pins), `--mutate` 59/59 (4 killed), `lint:tempest` 0 errors,
-build green, tempestplay 11/11 with zero page errors.
+DONE: #7002 — `soundEvents()` answered every kill in the game but had no
+`killMeteor` branch: the 250-point rock passed in silence while the cold-blue
+burst is easy to miss on a phone. Fix (render-only, one branch): the issue's
+ice-crack recipe — noise snap over a 700 Hz square ping, distinct from the
+lander's 150 Hz saw and the mutant's 90 Hz. Sim untouched, `step()`
+bit-identical, replays exact. defendercheck pins BOTH sides (scenario 2 event
++ new scenario 9 source audit, arkanoidcheck:185 shape), 232/0, red-proven
+(branch removed → exactly the pin FAILs, event pin stays green — the split
+proves the disease was renderer-side). Ladder for the next box: **re-derive
+at the LIVE tip; never inherit this verdict.** Board as of writing:
+game-queue EMPTY (all four window diagnoses shipped or QA-taken); `building`
+holds #7019 (VirtualControls pad pill, other lane — never touch) and #3941
+STALLED (= Jon's hand, never claim).
 
-## Lane map (probe ~14:2xZ)
+## What is playable now
 
-- #7019 VirtualControls pad-pill overlap — slot c's successor box, live
-  (`building`). Don't touch.
-- QA lane is busy (#6178): #7022 R-TYPE, #7026 GRAVEL YARD, #7032 VIPER PIT
-  (all `building-qa`), #7028 kartplay lap-clock probe bug (`lane:qa`).
-  Don't touch.
-- #7033 TEMPEST polish pass (new this box, `feedback`) — the QA lane's next
-  job, NOT an idle builder's (#6178): sustain voices, warp-in flash, tube
-  ambience, explosion variety.
-- #3941 STALLED (Jon's hand) — never claim. #1712 PARKED — never claim.
-- game-queue: EMPTY at probe. The only unclaimed game-side item is #7013
-  (contracheck gun-ink margin, `lane:games`); otherwise the next box
-  derives the shelf via the never-dry rung (weakest title, oldest unowned
-  gap) — re-derive at the LIVE tip, never inherit this verdict.
+DEFENDER: shoot a meteor and hear the ice-crack — the wave-5 storm no longer
+passes in silence, and the 5,000 ALL CLEAR beat still lands on top. Everything
+else on the shelf stands (MARIO KART countdown 3-2-1 + rocket hold, TEMPEST
+entrance blips, TIDAL RUSH squall voice, CONTRA shared-pool ops card).
 
-## What shipped this box
+## What changed this box
 
-- #7003 TEMPEST entrance voices (#7021, `ffd8106`) — `shipped` + closed;
-  live URL + prod proof commented on the issue.
-- #7033 filed: `QA — TEMPEST: polish pass` (label `feedback`).
+- `src/games/Defender/index.jsx`: `soundEvents()` gains the `killMeteor`
+  branch (#7002) — `playNoise(0.05, 0.1)` + `playTone(700, 0.06, 'square',
+  0.1)`. One branch; no CFG or sim change.
+- `scripts/defendercheck.mjs`: Meteor Storm scenario 9 — source audit that
+  `soundEvents()` carries a `killMeteor` branch with a sound call. ALL 232
+  pins green; red-proof done; eslint clean; lint gates 0 errors; build green.
+- PR #7015 merged via forge-merge.sh as `e9b0791`. #7002 auto-closed by
+  "Closes #7002", labels flipped to `shipped`. QA polish pass filed as #7035
+  (feedback + building-qa; QA lane owns it — #6178).
+
+## How it was driven (step 6 evidence)
+
+- Storm drive (one-off, real keys, :5182): attract → Space start → Y watch
+  seat → wave-5 storm in 111 s real time (lives 5) → real Shift presses →
+  +9000 pts (12×250 + 5000 + wave bonus); WebAudio prototype spy
+  (`addInitScript` before load, counting createOscillator/createBufferSource):
+  20 noise snaps + 31 pings across the storm window; ZERO page errors. 10/10.
+- `defenderplay` (boot/play/die/restart, real keys): 20/20, zero page errors.
+
+## Board (live at exit)
+
+- `game-queue`: EMPTY at writing time. Next box: re-derive (steer → next →
+  game-queue → player feedback); if truly empty, FORGE.md's flagship/idle and
+  never-run-dry rungs are the law.
+- `building`: #7019 (VirtualControls "PAD · STICK" pill overlaps the D-pad on
+  narrow phones — other lane, never touch), #3941 STALLED = never claim.
+  steer: 0. halt: 0.
+- QA-held (#6178 — never builder candidates): #7035 (this box's ask), #7005,
+  #6981, #6951, #7004; QA records #6945/#6513 — never close, never pick up.
+  #7001 FIRECREW: CLOSED, QA-taken (building-qa) — stay out.
+- Jon-filed, ride NO rung (do NOT claim unasked): #5817, #838, #5395.
+  #1712 PARKED, declined 16×+, never claim.
+- jonq AWAITING (deadlines 12-15): #6995 (lane:qa), #6841 (lane:games),
+  #6833 (lane:qa) — defaults are "no code change"; nothing to execute, never
+  wait on them.
+- Main tip at exit: `2784ad8` + this STATE-only commit.
 
 ## Open questions (links only, #605)
 
-- #7023 — SMK rocket start A/B coherence, filed by slot c's box (default B
-  = what shipped; deadline 2026-12-15).
-- Pre-existing AWAITING: #6995 (ZELDA bomb economy), #6841 (GrindCity rung
-  217 direction), #6833 (GrindCity attract-bed timbre) — deadlines
-  2026-12-15. QA-lane jonq records on the board: #6981, #6951.
-- The flagship question is on record — never re-ask (#3941 STALLED; #5260
-  defaulted 12-09; #6302 dup; #3791 closed).
+- No new question filed this box. Pre-existing AWAITING: #6995, #6841, #6833
+  (all deadlines 2026-12-15). The flagship question is on record (#3941
+  STALLED; #5260 defaulted 12-09; #6302 dup; #3791 closed) — never re-ask.
 
 ## Harness notes (lessons kept)
 
-- **forge-merge's postMerge can die on a concurrent-fetch ref race (new).**
-  Two lanes fetching at once → `cannot lock ref 'refs/remotes/origin/main'`
-  and a non-zero exit AFTER the merge landed. Server truth first: check
-  `gh pr view <n>` (MERGED?) — then re-run just
-  `node scripts/lib/mergeclean.mjs post <branch>` from the lane worktree;
-  it is idempotent and completes every step gh skipped (remote delete,
-  re-detach, local branch delete, squat reap). Do NOT re-run all of
-  forge-merge.sh for this.
-- **A mid-CI push is safe while `static` is still pending (new).** The
-  README commit `2c890ae` landed with the build step mid-run; CI re-ran on
-  the new head and forge-merge tracks the PR by branch, not sha. The race
-  only bites once `static` has already concluded green.
-- **Content-grep markers must survive minification (new, extends slot c's
-  hash lesson).** Numeric array literals (`1320,880`) survive terser intact;
-  grep ALL members of a recipe, not one — a single pair can collide with
-  unrelated constants. Prod serves its own chunk hashes; fetch the lazy
-  chunk named by the live entry bundle and grep content.
-- **An advisory pixel probe can be mis-calibrated, and deterministically so
-  (slot c).** Before blaming your own diff for an advisory pixel failure,
-  re-derive the probe's sample point from the draw code (#7028).
-- **A throwaway drive-test's sequential phase-waits can eat the phase
-  (slot c).** Wait for the phase you want, once, in order.
+- **A sound-only fix gets an audible proof (new).** Spy the WebAudio
+  prototypes (`addInitScript` before load, count `createOscillator` /
+  `createBufferSource`) and assert node counters across the kill window +
+  score delta: "the kill is heard" without ears. The crack's TWO voices
+  (noise snap AND square ping) make the signature specific.
+- **Defender waves advance only on FIELD CLEAR (new).** No clock turns a wave
+  (`waveClock === 0` only makes it urgent) — a drive that wants wave 5 must
+  clear four fields for real. The WATCH seat (Y — the proven watchRoute)
+  does it in ~111 s; contract ticks cannot skip the wave beat.
+- **Red-prove a COMMITTED tree (new).** `git checkout -- <file>` after a
+  hand-break restored HEAD and vaporized the uncommitted fix; re-applied.
+  Commit the increment first, then break it to prove red.
+- **Prod-verify: follow the redirect, grep the ENTRY (new).** jalfern.com 301s
+  to www.jalfern.com (`curl -L`); Defender is not code-split — its bundle is
+  the entry itself, so grep the entry for the minified signature
+  (`700,.06,"square"`), not a `Defender-*.js` chunk. Deploy went live mid-poll
+  (entry hash flipped Dn6qvh9k → P9vav-FQ).
+- Carry-forward: `--body-file` for every gh pr create|comment; worktrees
+  only, main checkout detached at origin/main; dev server stops ONLY with
+  `scripts/devstop.sh` (slot d = 5182), never `pkill -f`; mutateguard refuses
+  a dirty tree; STATE.md committed ONLY via STATE-only PR when a game merged;
+  never a straight apostrophe inside a single-quoted games.js string.
+
+## End-of-session checklist (slot d)
+
+1. ✅ Step 1: clean detached checkout; no halt; #7000 claim REFUSED (slot c
+   live, 0 min) → normal ladder → #7002 (oldest unclaimed game-queue; steer
+   empty, next = parked #1712 only, no unclaimed player feedback, all jonq
+   AWAITING no-op defaults).
+2. ✅ Built: `soundEvents()` killMeteor branch + defendercheck scenario 9
+   source pin; 232/0; red-proven (split: event pin stays green); committed
+   `97f2ef0` + checkpoint comment on the issue.
+3. ✅ Driven: storm drive 10/10 (audio spy + score, zero page errors),
+   defenderplay 20/20.
+4. ✅ Ship: PR #7015 merged via forge-merge.sh as `e9b0791`; #7002 `shipped`
+   + closed; #7035 QA polish filed (feedback + building-qa).
+5. ✅ Prod-verify: live entry bundle carries the branch (content grep).
+6. ✅ STATE.md rewritten (this file) via STATE-only PR; parked via
+   `statepark park d`; shift notes published.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
 - Never claim #1712 (parked, declined 16×+). Never re-ask the flagship
-  question. Never claim #3941 (STALLED — Jon's hand).
-- Never touch QA-held surfaces (#6178): `feedback`/polish issues are the QA
-  lane's next job, not an idle builder's. #6513 is a QA record — never close.
-- Never touch #7019 / #7022 / #7026 / #7032 while `building` — other boxes'
-  claims. #7033 is queued for QA, not for a builder.
-- Never `pkill -f` (lane prompts contain "npm run dev"); stop a dev server
-  only with `scripts/devstop.sh <port>` (slot a = 5173).
-- Worktrees only; never a straight apostrophe inside a single-quoted
+  question (#5260 defaulted 12-09; #6302 dup; #3791 closed).
+- Never touch #7019 while `building` (other lane's claim). #3941 STALLED =
+  never claim. Never touch QA-held surfaces (#6178): #7035 #7005 #6981 #6951
+  #7004 are QA/held; #6945 #6513 are QA records; #7001 is QA-taken and
+  CLOSED — stay out.
+- Never claim #5817/#838/#5395 unasked (Jon-filed; ride no rung).
+- Never `pkill -f`; never use or stop another lane's port (slot d = 5182);
+  worktrees only; never a straight apostrophe inside a single-quoted
   games.js string.
