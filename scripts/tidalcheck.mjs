@@ -155,7 +155,9 @@ if (MUT) {
         // #3329: the crest-emphasis cue goes blind — stacked crests stop marking foam.
         beatfoam: { file: 'src/games/TidalRush/water.js', from: 'return Math.max(0, h - Math.max(hA, hB))', to: 'return 0', note: 'beat cue blind — stacked crests no longer whiten' },
         // #3351: the rider springs from nothing — a launch carries no pop.
-        popdead: { from: 'c.pop = Math.min(1, Math.max(0, (c.vy - surfVy) / 2.5))', to: 'c.pop = 0', note: 'launches stop popping — takeoff pose dead' },
+        popdead: { from: 'c.pop = Math.max(POP_FLOOR, Math.min(1, Math.max(0, (c.vy - POP_LO) / (POP_HI - POP_LO))))', to: 'c.pop = 0', note: 'launches stop popping — takeoff pose dead' },
+        // rung 38 (#6808): the pop stops grading — a constant is the wallpaper it cured.
+        popflat: { from: 'c.pop = Math.max(POP_FLOOR, Math.min(1, Math.max(0, (c.vy - POP_LO) / (POP_HI - POP_LO))))', to: 'c.pop = 0.5', note: 'pop constant — the graded law is dead' },
         // #3351: every touchdown wears the same fake kneel, or none: the sink
         // is ignored, so a 6 m/s slap and a kiss read alike.
         absorbblind: { from: 'c.absorb = Math.min(1, Math.max(0, -c.vy / 6))', to: 'c.absorb = 0.3', note: 'absorb ignores the sink — landings all kneel the same' },
@@ -2324,12 +2326,13 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     // both moments actually happen in one lap of the bay.
     const gb = makeGame(5)
     let launches = 0, sawPop = 0, sawAbsorb = 0, outOfBounds = 0, maxPop = 0
+    const launchLog = []
     const prevAirB = gb.crafts.map(() => false)
     for (let t = 0; t < 4200; t++) {
         step(gb, idle)
         gb.crafts.forEach((c, i) => {
             if (c.pop < 0 || c.pop > 1 || c.absorb < 0 || c.absorb > 1) outOfBounds++
-            if (c.airborne && !prevAirB[i]) { launches++; if (c.pop > 0) sawPop++; if (c.pop > maxPop) maxPop = c.pop }
+            if (c.airborne && !prevAirB[i]) { launches++; if (c.pop > 0) sawPop++; if (c.pop > maxPop) maxPop = c.pop; launchLog.push({ vy: c.vy, pop: c.pop }) }
             if (!c.airborne && prevAirB[i] && c.absorb > 0) sawAbsorb++
             prevAirB[i] = c.airborne
         })
@@ -2337,6 +2340,26 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#3351 autopilot bay: every launch pops — no honest air is missed',
         outOfBounds === 0 && launches === sawPop && launches > 4 && maxPop >= 0.5,
         `launches=${launches} pop=${sawPop} max=${maxPop.toFixed(2)} oob=${outOfBounds}`)
+    // rung 38 (#6808): the pop grades on the hull's spring — every launch obeys
+    // the band law exactly, the sound crossing is honest (pop >= 0.3 iff
+    // vy >= 1.68), chatter sits at the floor, and full pop is a minority again
+    // (the old law put every launch at >= 0.76, median 1.00 — wallpaper).
+    const P_LO = 1.2, P_HI = 2.8, P_FLOOR = 0.12
+    let lawBad = 0, crossingBad = 0, floorHits = 0, fullPop = 0
+    for (const L of launchLog) {
+        const want = Math.max(P_FLOOR, Math.min(1, Math.max(0, (L.vy - P_LO) / (P_HI - P_LO))))
+        if (Math.abs(L.pop - want) > 1e-9) lawBad++
+        if ((L.pop >= 0.3) !== (L.vy >= P_LO + 0.3 * (P_HI - P_LO))) crossingBad++
+        if (L.vy < P_LO) floorHits++
+        if (L.pop >= 0.99) fullPop++
+    }
+    ok('rung 38: every launch obeys the graded pop law exactly (band 1.2..2.8, floor 0.12)',
+        launchLog.length > 4 && lawBad === 0, `launches=${launchLog.length} bad=${lawBad}`)
+    ok('rung 38: the takeoff sound crosses at vy >= 1.68 — chatter stays silent',
+        crossingBad === 0, `launches=${launchLog.length} crossingBad=${crossingBad}`)
+    ok('rung 38: saturation cured — chatter pops the floor, full pop is a minority',
+        floorHits > 0 && fullPop * 2 < launchLog.length,
+        `floor=${floorHits} full=${fullPop}/${launchLog.length}`)
     ok('#3351 autopilot bay: sink-driven landings absorb for real',
         sawAbsorb > 2, `absorb=${sawAbsorb}`)
 

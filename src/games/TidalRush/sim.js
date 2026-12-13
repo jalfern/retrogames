@@ -44,6 +44,9 @@ const TURN_K = 1.16           // rad/s at full lock, speed-scaled below
 export const LEAN_MAX = 0.62  // body-lean angle at full lock (radians)
 const LAUNCH_VY = -1.90       // one kicker law for both bays: surface falling this fast
                               // under a fast hull = kicker (rung 21 — the storm hair is gone)
+const POP_LO = 1.2            // rung 38 (#6808): the crest-kick band the takeoff pop grades
+const POP_HI = 2.8            // on — below LO the hull chatters (pop sits at the floor),
+const POP_FLOOR = 0.12        // above HI it is full air. The band values are the prod-chunk fingerprint (esbuild mangles the names).
 export const G = 9.81
 // ---- slice 4: "the sea pushes back" (WR64 feel rung, measured by sweep) -----
 // The hull's own attitude pulls speed along the water's gradient: a downhill
@@ -915,7 +918,10 @@ function stepCraft(gs, c, pad) {
             // #3351: the push the rider springs from is the CREST KICK — how
             // much faster than the falling face the hull leaves it (vy alone is
             // often negative: launch means the water dropped out faster still).
-            c.pop = Math.min(1, Math.max(0, (c.vy - surfVy) / 2.5))
+            // rung 38 (#6808): the pop grades on that spring instead of saturating
+            // on every launch — chatter sits at the floor, honest air climbs the
+            // band, and the rising-edge sound (pop >= 0.3) fires only at vy >= 1.68.
+            c.pop = Math.max(POP_FLOOR, Math.min(1, Math.max(0, (c.vy - POP_LO) / (POP_HI - POP_LO))))
             if (c.id === 0 || c.human) gs.events.push({ t: gs.tick, type: 'air', id: c.id })
         }
     }
