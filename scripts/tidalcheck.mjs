@@ -231,6 +231,11 @@ if (MUT) {
         readflip: { from: 'const strain = Math.min(0, Math.max(-1, readSea(gs, c) / READ_REF))', to: 'const strain = Math.max(0, Math.max(-1, readSea(gs, c) / READ_REF))', note: 'read amplifies on climbs — the bump-bubble grind returns' },
         readskill: { from: 'steer * (1 + strain * READ_GAIN * c.skill)', to: 'steer * (1 + strain * READ_GAIN)', note: 'skill ceiling removed — every rival reads at full skill' },
         readblind: { from: 'export function readSea(gs, c) {', to: 'export function readSea(gs, c) { return 0', note: 'readSea blind — the lookahead never sees the sea' },
+        // #6301.5 slice 6 — awareness of the push: the pack leans onto the fall line.
+        pushoff: { from: 'if (!c.airborne && strain < 0 && c.skill > PUSH_SKILL) {', to: 'if (false) {', note: 'push law dead — rivals never lean onto the fall line' },
+        pushflip: { from: 'steer + ((fd * PUSH_GAIN) * -strain) * ceil', to: 'steer - ((fd * PUSH_GAIN) * -strain) * ceil', note: 'lean inverted — rivals steer AWAY from the fall line' },
+        pushblind: { from: 'export function readFall(gs, c) {', to: 'export function readFall(gs, c) { return 0', note: 'readFall blind — the fall line is dead ahead forever' },
+        pushceil: { from: '(c.skill - PUSH_SKILL) / (1 - PUSH_SKILL)', to: '1', note: 'ceiling ramp dead — every rival above the gate leans at full' },
         // #6168 slice 6 — THE EXIT: the splash pays for the hull's state.
         // exitflat is the wiring mutant — the law function stays intact, so
         // only the landing-tick mirror pin can see it.
@@ -365,7 +370,7 @@ if (MUT) {
 }
 
 const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUniforms, SEA_UNIFORMS, SEA_UNIFORMS_B, FRONT_UNIFORMS, frontUniforms, frontW, frontGains, mixHeight, mixBeat, mixVy, mixWater, sunnySea, stormSea, makeFront, omega, FRONT_SPEED } = await import('../src/games/TidalRush/water.js')
-const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
+const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
@@ -2893,25 +2898,33 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
 
 // 20. READING THE SEA (slice 5, #6168): the rivals answer the gradient they
 // LOOK AT — a speed-scaled look-ahead, one-sided straighten-and-harvest, skill
-// as the ceiling. Pinned on the pad itself (readSea/rivalPad exported), with
-// every expectation re-derived here from water.js and HAND-COPIED law
-// constants: a dead law, an inverted law, a de-scheduled law or a blind read
-// all turn this section red — and the lockstep stream never moves (zero rng
-// in the read; the quiescent pad path draws nothing).
+// as the ceiling. Slice 6 (#6301.5) adds awareness of the PUSH: a fall-line
+// sampler and a skill-ceiling lean onto it for grounded rivals. Pinned on the
+// pad itself (readSea/readFall/rivalPad exported), with every expectation
+// re-derived here from water.js and HAND-COPIED law constants: a dead law, an
+// inverted law, a de-scheduled law, a blind read or a dead ceiling ramp all
+// turn this section red — and the lockstep stream never moves (zero rng in the
+// read; the quiescent pad path draws nothing).
 {
-    console.log('\n20. reading the sea (slice 5)')
+    console.log('\n20. reading the sea (slice 5+6)')
 
     const HEAD = 0.9           // one heading for every placement (as in §19)
     const V = 17               // V_MAX — the read is scanned at racing speed
     // law constants hand-copied from sim.js — re-tuning the law reddens these
-    // pins on purpose; the constants ARE the law
-    const REF = 0.50, GAIN = 0.30
+    // pins on purpose; the constants ARE the law (REF/GAIN: the read; PSKILL/
+    // PGAIN/PE: the slice-6 push — ceiling, lean gain, gradient chord)
+    const REF = 0.50, GAIN = 0.30, PSKILL = 0.92, PGAIN = 0.25, PE = 1.4
     // the sim's front-mixed sampler, re-derived here from water.js (not sim.js)
     const surf = (g, px, pz) => (g.front ? mixHeight(px, pz, g.t, g.seaCur, g.seaTarget, frontW(px, pz, g.front)) : heightAt(px, pz, g.t, g.seaCur))
     const read2 = (g, x, z, heading) => {
         const look = 3.0 + 0.35 * V, back = look * 0.4
         const fx = Math.sin(heading), fz = Math.cos(heading)
         return (surf(g, x + fx * look, z + fz * look) - surf(g, x - fx * back, z - fz * back)) / (look + back)
+    }
+    const fall2 = (g, x, z) => {
+        const hx = (surf(g, x + PE, z) - surf(g, x - PE, z)) / (2 * PE)
+        const hz = (surf(g, x, z + PE) - surf(g, x, z - PE)) / (2 * PE)
+        return Math.atan2(-hx, -hz)
     }
     const inBay = (x, z) => (x / (RX + 14)) ** 2 + (z / (RZ + 14)) ** 2 <= 0.8
     const idle = { throttle: 0, steer: 0, brake: false, a: false, b: false }
@@ -2942,27 +2955,61 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('slice 5: readSea is pure — same state twice, and the rng never moves',
         readSea(g, c) === rDn && g.rngS === rngS)
 
+    // (a2) slice 6: the fall line at the same spot — pinned against the same
+    // independent water.js re-derivation, pure like the read (a blind readFall
+    // reddens the first pin)
+    const fallDn = readFall(g, c)
+    let fdD = fallDn - HEAD
+    while (fdD > Math.PI) fdD -= Math.PI * 2
+    while (fdD < -Math.PI) fdD += Math.PI * 2
+    ok('slice 6: readFall ≡ independent water.js re-derivation (bit-exact)',
+        readFall(g, c) === fall2(g, dn.x, dn.z), `${readFall(g, c)} vs ${fall2(g, dn.x, dn.z)}`)
+    ok('slice 6: readFall is pure — same state twice, and the rng never moves',
+        readFall(g, c) === fallDn && g.rngS === rngS)
+
     // (b) the law on the pad: one-sided straighten-and-harvest, skill-scaled.
     // skill 0 is the pre-law steer (factor exactly 1); the ladder expectations
-    // mirror sim.js's float ops so equality is bit-exact, same-engine.
+    // mirror sim.js's float ops so equality is bit-exact, same-engine. The
+    // ladder rungs stay BELOW the push ceiling (0.92) — above it, slice 6's
+    // lean joins the law and expect() carries both terms.
     c.skill = 0; const pad0 = rivalPad(g, c)
     c.skill = 0.5; const pad05 = rivalPad(g, c)
+    c.skill = 0.9; const pad09 = rivalPad(g, c)
     c.skill = 1; const pad1 = rivalPad(g, c)
     c.skill = makoSkill
     const strainD = Math.min(0, Math.max(-1, rDn / REF))
-    const expect = (sk) => Math.max(-1, Math.min(1, pad0.steer * (1 + (strainD * GAIN) * sk)))
+    // expect() mirrors sim.js's float-op order: strain law, then the gated
+    // push lean, then the outer clamp — bit-exact, same-engine.
+    const ceilOf = (sk) => Math.min(1, Math.max(0, (sk - PSKILL) / (1 - PSKILL)))
+    const expect = (sk) => {
+        let s = pad0.steer * (1 + (strainD * GAIN) * sk)
+        if (strainD < 0 && sk > PSKILL) s = s + ((fdD * PGAIN) * -strainD) * ceilOf(sk)
+        return Math.max(-1, Math.min(1, s))
+    }
     ok('slice 5: downhill — the read pays (strain < 0 at the scanned spot)', strainD < 0, `strain=${strainD.toFixed(4)}`)
-    ok('slice 5: downhill — skill 1 straightens by exactly the law (bit-exact)',
+    ok('slice 5+6: downhill — skill 1 rides strain + push by exactly the law (bit-exact)',
         pad1.steer === expect(1), `${pad1.steer} vs ${expect(1)}`)
     ok('slice 5: downhill — skill 0.5 sits exactly between (bit-exact)',
         pad05.steer === expect(0.5), `${pad05.steer} vs ${expect(0.5)}`)
-    ok('slice 5: the skill ladder is strictly monotone — more skill, straighter',
-        Math.abs(pad0.steer) > 0.5 && Math.abs(pad1.steer) < Math.abs(pad05.steer) && Math.abs(pad05.steer) < Math.abs(pad0.steer),
-        `${Math.abs(pad0.steer).toFixed(4)} / ${Math.abs(pad05.steer).toFixed(4)} / ${Math.abs(pad1.steer).toFixed(4)}`)
-    ok('slice 5: the law never flips the steer — one-sided, magnitude-shrinking only',
-        pad0.steer * pad1.steer > 0 && Math.abs(pad1.steer) <= Math.abs(pad0.steer))
+    ok('slice 5: the skill ladder is strictly monotone — more skill, straighter (below the ceiling)',
+        Math.abs(pad0.steer) > 0.5 && Math.abs(pad09.steer) < Math.abs(pad05.steer) && Math.abs(pad05.steer) < Math.abs(pad0.steer),
+        `${Math.abs(pad0.steer).toFixed(4)} / ${Math.abs(pad05.steer).toFixed(4)} / ${Math.abs(pad09.steer).toFixed(4)}`)
+    ok('slice 5: the law never flips the steer — one-sided, magnitude-shrinking only (below the ceiling)',
+        pad0.steer * pad09.steer > 0 && Math.abs(pad09.steer) <= Math.abs(pad0.steer))
     ok('slice 5: the quiescent pad path draws zero rng — the law adds nothing to the lockstep stream',
         g.rngS === rngS)
+
+    // (b2) slice 6 — awareness of the push: the ceiling KNOB and the lean's sign.
+    // 0.95 sits 0.03 above the gate: ceil(0.95) = 0.375, so a dead ramp (ceil 1)
+    // leans ~2.7× too hard and reddens the probe; the direction pin reddens a
+    // dead or flipped law.
+    c.skill = 0.95; const pad95 = rivalPad(g, c); c.skill = makoSkill
+    ok('slice 6: skill 0.95 rides the RAMPED ceiling — the knob is pinned (bit-exact)',
+        pad95.steer === expect(0.95), `${pad95.steer} vs ${expect(0.95)}`)
+    const strainOnly1 = Math.max(-1, Math.min(1, pad0.steer * (1 + (strainD * GAIN) * 1)))
+    ok('slice 6: the lean points ONTO the fall line — skill 1 departs strain-only toward fd',
+        Math.abs(fdD) < 1e-9 || (pad1.steer - strainOnly1) * fdD > 0,
+        `fd=${fdD.toFixed(4)} diff=${(pad1.steer - strainOnly1).toFixed(4)}`)
 
     // (c) one-sided on purpose: on a CLIMB the law is silent (the amplify half
     // once cut a rival into the hero's bump bubble — seed 7 sunny, #6168)
