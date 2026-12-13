@@ -590,6 +590,12 @@ async function run() {
         // the first line, which kills the cycle for the same reason.
         const ANCHOR_OF = {
             'src/games/Gauntlet/attract.js': { 'cycleAttract(tick, INFO_MSGS, HOLD)': 'cycleAttract(tick, msgs, HOLD)' },
+
+            // #6774 moved the marquee into the void band (0.42 → 0.50) after the
+            // slice's shared anchor was cut — the disease (a stacked second
+            // message) is the same, the literal moved. Re-pinned like Gauntlet's
+            // ticker in #601; `to` still plants the extra line for the same reason.
+            'src/games/SpaceInvaders/attract.js': { '        { text: msg, x: w / 2, y: h * 0.42,': '        { text: msg, x: w / 2, y: h * 0.50,' },
         }
         for (const file of MUTATE_FILES) {
             const label = file.split('/').slice(-2, -1)[0]
