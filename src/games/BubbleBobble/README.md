@@ -19,8 +19,8 @@ font and note is drawn/synthesized at runtime (`index.jsx` painters +
 
 The sim importing nothing browser-side is the contract: it is why `npm run
 bobcheck` can fail a level design before a render exists, and why the attract
-demo (`planner.plan(0)` replayed tick-for-tick) is a *proven* run rather than
-a scripted animation.
+demo (`planner.plan(0, { stopAtLevel: 2 })` replayed tick-for-tick) is a
+*proven* run, not a scripted animation.
 
 ## The rules that are load-bearing
 
@@ -98,7 +98,7 @@ a scripted animation.
    fall, so the drop-guard projects each free walker onto the landing row and
    holds instead of steering into it. When Blubba is on screen and the door is
    open, the pilot runs for the door with a dodge-scored rollout (the arcade's
-   own answer). Attract = the proven run replayed.
+   own answer). Attract = the proven run cut at the third cave's clean clear (`stopAtLevel: 2`), replayed tick-for-tick.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
