@@ -2549,6 +2549,37 @@ the autoPad P1 gates on both bays included. Proven it can fail —
 ceiling; the rung-23 mutant `handstep50` retires into it) reddens 4 pins,
 the wiring pin reading pays=1 boost=0.00 — the disease, exactly.
 
+## TT split times (#6861 item 2) — the book learns your gates
+
+WR64's read trials split against the book **during** the run; the cabinet's
+book only knew a final time. Item 2 teaches it the gates. No sim law touched —
+the ledger rides events the sim already emits:
+
+- **The ledger**: every clean pass in TT mode writes `runSplitsRef[i] =
+  e.t * DT` (the event's integer tick × the sim clock), so the last pass per
+  gate wins across the 3 laps. Missed gates stay holes; a hole survives into
+  JSON as `null` and the loader's `every(finite && > 0)` rejects the array —
+  a record run with skips banks its time but not its splits, never a poisoned
+  book.
+- **The book**: `tidalrush.tt.splits.<bay>` holds the record run's ledger,
+  written under the SAME `if (record)` guard as the best time (#6861 item 9's
+  DNF law), and `clearTTBest` erases both keys together. An old book (record,
+  no splits) loads as `null` — the chip then shows raw gate numbers, never
+  deltas.
+- **The chip**: a new `hud.split` chip under the rank/BEST chip — TT-only by
+  construction (the write is inside the TT guard; outside TT it stays at
+  opacity 0, the series-chip idiom). Green `#6ee7a0` at or under the book,
+  red `#ff8d80` over, its own 2.2 s fade so it never fights the pop.
+
+Proof: tidalcheck's "#6861 item 2: split times" section (15 pins) — the
+loader validation, the same-guard write, erase-clears-both, one ledger
+writer, one book load at the TT start, the chip's TT-only write and restart
+clear; plus per-bay sim legs on the fixed courses: passes carry integer
+ticks, gate seconds strictly increase, all 10 gates land in the ledger, and
+**the last pass IS the clock** (|last − finishT| < 1e-6 — the line is a
+gate, measured 3e-12 on both bays). The `ttdnf` mutant (the record guard
+dies) reddens the ledger pin alongside the DNF pin. 590/590.
+
 ## QA #6907 item 2 — the contact economy READS: no line is forced
 
 The rung-45 census left sunny bay at **zero contact** — the AI lines never
