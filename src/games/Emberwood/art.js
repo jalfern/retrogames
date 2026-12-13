@@ -143,12 +143,29 @@ export function makeTextures() {
         return c
     })()
     T.water = (() => {
+        // #7108 art pass: the pond used to read as slatted boards — a flat
+        // base + straight 5px-pitch slats + a few static sparkles. This pass
+        // repaints it as water: depth gradient (sun-lit top edge, deep trough),
+        // short irregular crests with a dark trough beneath, and scattered
+        // glints. Same 16x16 source canvas, same 12 rnd() calls, same pipeline.
         const [c, g] = mk(16, 16)
         g.fillStyle = '#2c5e86'; g.fillRect(0, 0, 16, 16)
-        g.fillStyle = '#3b76a3'
-        for (let y = 2; y < 16; y += 5) g.fillRect(0, y, 16, 1)
-        g.fillStyle = '#5d9cc4'
-        for (let i = 0; i < 6; i++) g.fillRect(Math.floor(rnd() * 12), 2 + Math.floor(rnd() * 3) * 5, 3, 1)
+        g.fillStyle = '#3a6f99'; g.fillRect(0, 0, 16, 3)   // lit crest band near the top
+        g.fillStyle = '#234a6e'; g.fillRect(0, 12, 16, 4)  // deep trough
+        const rows = [3, 6, 9, 12]
+        for (const y of rows) {
+            const x0 = 1 + Math.floor(rnd() * 11)
+            const len = 3 + Math.floor(rnd() * 4)
+            g.fillStyle = '#5d9cc4'
+            g.fillRect(x0, y, len, 1)
+            g.fillStyle = '#1d425e'
+            g.fillRect(x0, y + 1, len, 1)
+        }
+        const glints = [1, 5, 10, 14]
+        for (const y of glints) {
+            g.fillStyle = '#b8e0f0'
+            g.fillRect(1 + Math.floor(rnd() * 14), y, 2, 1)
+        }
         return c
     })()
     T.stone = tile('#6b6b78')
