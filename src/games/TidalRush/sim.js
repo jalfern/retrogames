@@ -308,6 +308,36 @@ export function courseSamples() {
     return pts
 }
 
+// The seed's per-gate jitter draws, local to the course: gs.rngS never sees
+// them (zero new draws in the lockstep stream; stateHash never mixes geometry).
+// Shared by buildCourse and coursePreview so the sheet mini-map (#6850) can
+// never disagree with the race it previews.
+function gateJitters(seed) {
+    let cs = ((seed >>> 0) ^ 0x9e3779b9) >>> 0
+    const jit = []
+    for (let i = 0; i < N_GATES - 1; i++) {
+        const [v, ns] = rnd(cs)
+        cs = ns
+        jit.push(v - 0.5)
+    }
+    return jit
+}
+
+// Unit-circle gate positions + colours for the NEXT RACE sheet (#6850 item 2):
+// the same angle law buildCourse uses, so the preview IS the course's rhythm.
+// Gate 0 stays pinned at the top of the map ("off the beach"); colours match
+// the in-game gates (even = red, odd = yellow).
+export function coursePreview(seed) {
+    const jit = gateJitters(seed)
+    const gates = []
+    for (let i = 0; i < N_GATES; i++) {
+        const base = (i / N_GATES) * Math.PI * 2 - Math.PI / 2
+        const a = i === 0 ? base : base + jit[i - 1] * 2 * GATE_JITTER * ((Math.PI * 2) / N_GATES)
+        gates.push({ u: Math.cos(a), v: Math.sin(a), color: i % 2 === 0 ? 'red' : 'yellow', gate: i })
+    }
+    return gates
+}
+
 export function buildCourse(seed) {
     const pts = courseSamples()
     const arcs = [0]
@@ -321,16 +351,9 @@ export function buildCourse(seed) {
     // "off the beach" — stays pinned, so the grid and every lap-1 line never
     // move; gates 1..N−1 slide along the SAME ellipse inside their slot, so
     // the shore, the props and the bay bounds are untouched and only the
-    // corner rhythm changes: tight chicane seeds vs long-flat seeds.
-    // The chain is LOCAL to the course — gs.rngS never sees it (zero new
-    // draws in the lockstep stream; stateHash never mixes geometry).
-    let cs = ((seed >>> 0) ^ 0x9e3779b9) >>> 0
-    const jit = []
-    for (let i = 0; i < N_GATES - 1; i++) {
-        const [v, ns] = rnd(cs)
-        cs = ns
-        jit.push(v - 0.5)
-    }
+    // corner rhythm changes: tight chicane seeds vs long-flat seeds. The
+    // jitter chain lives in gateJitters() — shared with coursePreview.
+    const jit = gateJitters(seed)
     const gates = []
     for (let i = 0; i < N_GATES; i++) {
         const base = (i / N_GATES) * Math.PI * 2 - Math.PI / 2 // first gate off the beach

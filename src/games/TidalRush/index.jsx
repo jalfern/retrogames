@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS, coursePreview } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -761,6 +761,10 @@ const TidalRushGame = () => {
                 race: sr.results.length, rows, table, done: last,
                 champion: last && !eliminated ? champion(table) : null,
                 nextBay: last ? null : sr.schedule[sr.race].bay,
+                // #6850 item 2: the upcoming course's gate rhythm, off the SAME
+                // seed the next race will run — the sheet can't preview a
+                // course the race won't have.
+                nextCourse: last ? null : coursePreview(sr.schedule[sr.race].seed),
                 cut: cutId !== null ? { id: cutId, name: RIDE_NAMES[cutId] } : null,
                 eliminated,
                 out: sr.out.slice(),
@@ -2588,7 +2592,44 @@ const TidalRushGame = () => {
                             <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — BACK TO THE BAY</p>
                         </>
                     ) : (
-                        <p className="animate-pulse font-bold text-yellow-300">{`TAP / PRESS ANY KEY — RACE ${seriesView.race + 1}/${GP_RACES}: ${seriesView.nextBay === 'storm' ? 'STORM' : 'SUNNY'} BAY`}</p>
+                        <>
+                            {/* #6850 item 2: the NEXT RACE sheet previews the
+                                upcoming course — the gate rhythm from the race's
+                                own seed, so "four distinct races" is legible
+                                before race 2. Gate 0 (start/finish, off the
+                                beach) sits pinned at the top; red/yellow dots
+                                match the in-game gates. */}
+                            {seriesView.nextCourse && (
+                                <div className="flex flex-col items-center mb-2">
+                                    <svg viewBox="0 0 120 84" className="w-36 h-auto" aria-label="next course preview">
+                                        <ellipse
+                                            cx="60" cy="42" rx="48" ry="30"
+                                            fill="none"
+                                            stroke={seriesView.nextBay === 'storm' ? '#7dd3fc' : '#fcd34d'}
+                                            strokeOpacity="0.45"
+                                            strokeWidth="1"
+                                            strokeDasharray="3 3"
+                                        />
+                                        {seriesView.nextCourse.map((g) => (
+                                            <g key={g.gate}>
+                                                {g.gate === 0 && (
+                                                    <circle cx={60 + g.u * 48} cy={42 + g.v * 30} r="5.5" fill="none" stroke="#e0f2fe" strokeWidth="1" />
+                                                )}
+                                                <circle
+                                                    cx={60 + g.u * 48} cy={42 + g.v * 30} r="3"
+                                                    fill={g.color === 'red' ? '#ef4444' : '#facc15'}
+                                                    stroke="#000" strokeWidth="0.75"
+                                                />
+                                            </g>
+                                        ))}
+                                    </svg>
+                                    <p className="text-[9px] tracking-[0.3em] text-cyan-200/60 mt-1">
+                                        {`NEXT RACE GATE RHYTHM · ${seriesView.nextBay === 'storm' ? 'STORM' : 'SUNNY'} BAY`}
+                                    </p>
+                                </div>
+                            )}
+                            <p className="animate-pulse font-bold text-yellow-300">{`TAP / PRESS ANY KEY — RACE ${seriesView.race + 1}/${GP_RACES}: ${seriesView.nextBay === 'storm' ? 'STORM' : 'SUNNY'} BAY`}</p>
+                        </>
                     )}
                 </div>
             )}
