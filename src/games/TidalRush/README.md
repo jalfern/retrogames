@@ -2549,6 +2549,71 @@ the autoPad P1 gates on both bays included. Proven it can fail —
 ceiling; the rung-23 mutant `handstep50` retires into it) reddens 4 pins,
 the wiring pin reading pays=1 boost=0.00 — the disease, exactly.
 
+## Rung 47 — THE HOP: A was dead on the water (#6969)
+
+Wave Race 64's jetski has two verbs on the water and this bay shipped one.
+`pad.a` was read in exactly one place — inside `if (c.airborne)` (the spin) —
+so on flat water the A button did nothing at all. The controls line promised
+"SPACE / A in the air", the sunny bay rarely launches (crest-kick airs need
+speed > 7.5 over a falling face), and the scoring half of the game read as
+broken to anyone who never caught a crest. A previous session's idle-kick
+declined this as a phantom; the field says otherwise — the verb is simply
+absent, and WR64's trough-skip is the second half of the water law.
+
+**The law.** One press = one hop, and nothing else:
+
+- **Edge-triggered**: `c.aWas` remembers the pad's A at tick end, so a held
+  button is one hop, not a lever (`hopedge` mutant: the edge dies, held A
+  hops forever — red).
+- **GO-gated and finish-gated**: `gs.lightPhase >= 1 && !c.finished` — the
+  false-start lights hold, the coasting hull stays down.
+- **`HOP_VY = 2.2` m/s** — apex ~0.25 m, ~0.45 s of air on flat water. The
+  kicker launch keeps priority: the hop is an `else if` after the launch
+  branch, so a fast hull over a falling face still sends higher.
+- **`HOP_CD = 0.55` s**, set at ANY touchdown (hop or send) and burned on
+  the water — the re-hop is a breath, not a stutter.
+- **The skip is not the send**: `c.hopAir` rides the whole pay chain — the
+  handstand chunks, the flip/spin/barrel pays, the sprint-charge banks and
+  the hang-time bonus all read `!c.hopAir`, and `lastLand` stays `'plain'`.
+  A flag, not a tuning: real-water air varies (a falling face lengthened the
+  probe's max hop air to **1.317 s**, past every trick window 0.324–0.598 s),
+  so the pay gate cannot live in the windows. `hopairpay` mutant: the spin
+  gate forgets the flag — the hop banks a trick, the skip becomes the send —
+  red.
+- **Chatter-grade pop** (`POP_FLOOR`), a `{t, type:'hop', id}` event for the
+  hull-0 voice, zero rng, `stateHash` untouched — `hopAir/hopCd/aWas` never
+  ride the stream.
+
+**Harness safety, proven not argued**: `autoPad` sets `a` only mid-air,
+`rivalPad` keeps it false grounded, `landingDiscipline` returns the pad
+untouched grounded — so every win/lockstep pin rides byte-identical streams.
+The 602 baseline pins passed unchanged before the 10 new hop pins were added
+(612/612), including the autoPad-never-presses-A-grounded invariant and the
+rivals-never-hop census.
+
+**The field** (`npm run hopprobe`, 12 seeds × 2 bays, 24 races a mode):
+
+- a calm rider tapping A every 1.5 s fires **30.0 hops/race**; air mean
+  0.414 s, median 0.383 s, max 1.317 s (the troughs float);
+- the exit law bills hop landings like any touchdown — mean loss **3.3%**,
+  median 2.4%, max 12.5%, CHEAPER than the same races' natural landings
+  (3.9% / 3.2%): the skip is a cheap verb, not a punishment;
+- the race cost: tap riders finished **mean +2.54 s slower** (median +1.31 s,
+  slower on 21/24 pairs) — air-fenced steering (×0.35 authority) means a hop
+  is a LINE tool, not a speed tool; hop the trough, not the chicane;
+- the masher (A every 5 ticks) tops out at 60.7 hops/race — exactly the
+  cooldown's 2× over the calm rider — and 24/24 spam runs re-hash identically.
+
+**Presentation**: `sfx.hop` — a dry spring blip under a thin spray, smaller
+than the launch pop (the send keeps its voice); no HUD pop line (a verb, not
+a score); the attract ticker leads with `TAP A ON THE WATER = HOP · SKIP THE
+TROUGH`; the registry controls + description name the verb.
+
+**Honest gaps**: the hop lands on the plain splash — a hop-specific spray is
+polish, not law; rivals and attract never hop (the CPU stays disciplined —
+the hop is the player's verb until a rung earns it a rival); the pop/absorb
+pipeline gives the hop its generic rise, no hop-specific pose nuance yet.
+
 ## TT split times (#6861 item 2) — the book learns your gates
 
 WR64's read trials split against the book **during** the run; the cabinet's
