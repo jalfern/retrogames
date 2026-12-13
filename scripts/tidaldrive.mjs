@@ -1022,6 +1022,38 @@ try {
         await page.keyboard.press('ArrowDown')
         await wait(200)
         ok('menu ▼ returns to TIME TRIAL', await ttChip())
+        // #6861 item 4: the picker previews the FIXED course — the mode's
+        // identity is learning a course that never changes, so the picker
+        // shows its gate rhythm before the line. N_GATES dots + the gate-0
+        // ring = 11 circles; the preview rides the bay chip.
+        const preview = () => page.evaluate(() => {
+            const svg = document.querySelector('svg[data-tt-preview]')
+            if (!svg) return null
+            const lab = document.querySelector('[data-tt-preview-label]')
+            return {
+                bay: svg.getAttribute('data-tt-preview'),
+                circles: svg.querySelectorAll('circle').length,
+                label: lab ? lab.textContent.trim() : '',
+            }
+        })
+        let pv = await preview()
+        ok('picker: TIME TRIAL previews the fixed course (gate rhythm)',
+            !!pv && pv.circles === 11 && /SUNNY|STORM BAY · SAME EVERY ATTEMPT/.test(pv.label),
+            JSON.stringify(pv))
+        await page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'STORM BAY')
+            if (b) b.click()
+        })
+        await wait(250)
+        pv = await preview()
+        ok('picker: the course preview follows the bay chip',
+            !!pv && pv.bay === 'storm' && /STORM BAY · SAME EVERY ATTEMPT/.test(pv.label),
+            JSON.stringify(pv))
+        await page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'SUNNY BAY')
+            if (b) b.click()
+        })
+        await wait(250)
         const bay = await page.evaluate(() => window.__tidalTest.probe().stage)
         await page.evaluate((b) => localStorage.removeItem(`tidalrush.tt.${b}`), bay)
         // real key: start — solo field on the bay's FIXED seed

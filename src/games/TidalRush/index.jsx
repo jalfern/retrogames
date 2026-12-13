@@ -2545,8 +2545,40 @@ const TidalRushGame = () => {
                         best be erased. Two taps: arm in red, then confirm. */}
                     {mode === 'time' && (() => {
                         const book = { sunny: loadTTBest('sunny'), storm: loadTTBest('storm') }
+                        /* #6861 item 4: the picker previews the FIXED course —
+                           the course never changes between attempts, so learning
+                           it IS the mode's identity. Same gate-rhythm law as the
+                           race (coursePreview shares the jitter chain with
+                           buildCourse), same dot language as the NEXT RACE sheet:
+                           gate 0 ringed at the top, red/yellow as in the water. */
+                        const course = coursePreview(TT_SEEDS[bay])
                         return (
                             <div className="pointer-events-auto flex flex-col items-center gap-1.5 mb-2">
+                                <svg viewBox="0 0 120 84" className="w-28 h-auto" data-tt-preview={bay} aria-label="fixed course preview">
+                                    <ellipse
+                                        cx="60" cy="42" rx="48" ry="30"
+                                        fill="none"
+                                        stroke={bay === 'storm' ? '#7dd3fc' : '#fcd34d'}
+                                        strokeOpacity="0.45"
+                                        strokeWidth="1"
+                                        strokeDasharray="3 3"
+                                    />
+                                    {course.map((g) => (
+                                        <g key={g.gate}>
+                                            {g.gate === 0 && (
+                                                <circle cx={60 + g.u * 48} cy={42 + g.v * 30} r="5.5" fill="none" stroke="#e0f2fe" strokeWidth="1" />
+                                            )}
+                                            <circle
+                                                cx={60 + g.u * 48} cy={42 + g.v * 30} r="3"
+                                                fill={g.color === 'red' ? '#ef4444' : '#facc15'}
+                                                stroke="#000" strokeWidth="0.75"
+                                            />
+                                        </g>
+                                    ))}
+                                </svg>
+                                <p className="text-[9px] tracking-[0.3em] text-cyan-200/60" data-tt-preview-label>
+                                    {`FIXED COURSE · ${bay === 'storm' ? 'STORM' : 'SUNNY'} BAY · SAME EVERY ATTEMPT`}
+                                </p>
                                 <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
                                     <span className="text-cyan-200/55">RECORD BOOK</span>
                                     <span className="text-yellow-200 tabular-nums">{`SUNNY ${book.sunny == null ? '—' : fmtBest(book.sunny)}`}</span>
