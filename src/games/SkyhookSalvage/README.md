@@ -643,10 +643,15 @@ The fix is renderer law; the sim is untouched (the pending bolt stays hashed sta
   the same honest water position, with the occlusion dead. A close-and-low strike reads as
   the amber ring over the envelope. The beam stays depth-tested: it is the ambient column,
   the ring is the tell.
-- **Off-frame, the rim takes it.** When the impact projects off-frame (or behind the camera
-  plane), an amber chevron on the rim points at it — the wayfinding chevron's own projection
-  law (flip through the centre, clamp to 0.88 of NDC) — with the live fuse (`2.2s → 0.0s`,
-  clamped at zero) riding beside the glyph.
+- **Off-frame, the rim takes it.** When the impact projects off the VISIBLE frame (or behind
+  the camera plane), an amber chevron on the rim points at it, with the live fuse (`2.2s →
+  0.0s`, clamped at zero) riding beside the glyph. The rim is the water's rim, not the
+  wrapper's: the canvas is full-bleed and the chrome rails cover its outer bands, so the
+  clamp lives in pixels inside `--rail-w` and above the HUD band (`rimTell`) — the
+  old NDC 0.88 clamp landed the tell under the wood, invisible on desktop. One law,
+  both chevrons: the wayfinding one rides the same `rimTell` (flip through the
+  centre behind the camera plane; the glyph rotates from screen centre toward
+  the true bearing).
 - **Survival beats wayfinding.** While a bolt is pending the wayfinding chevron yields the
   rim (`!gs.strike` gate): the frame carries one tell at a time, and it is the one that can
   kill you.

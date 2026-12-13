@@ -2401,7 +2401,8 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             // #6965: the gate grew the strike yield — while a bolt is pending
             // the wayfinding chevron stands down (§21 pins that law too)
             src.includes('const tg = playing && !devCam && !gs.strike ? salvageTarget(gs) : null') &&
-            src.includes('if (tmpV.z > 1) { nx = -nx; ny = -ny }'),
+            src.includes('const behind = tmpV.z > 1') &&
+            src.includes('if (behind) { nx = -nx; ny = -ny }'),
             'the chevron must project, flip behind, hide on-frame, and yield to a pending bolt')
     }
 }
@@ -2540,6 +2541,18 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         src.includes('gs.strike = { x: s.x + Math.sin(b) * dist, z: s.z + Math.cos(b) * dist, fuse: STRIKE_WARN }') &&
         src.includes('gs.nextStrike = 99'),
         'the strike hook must set the strike at (sin b, cos b)·dist and park the cadence')
+    // the proof measured the old NDC clamp landing the tell under the chrome
+    // rails (x 54 on a 1280 frame): the rim is the VISIBLE rim, one pixel law
+    ok('striketell: the rim is the VISIBLE rim — pixel clamp inside the rails, one law both chevrons',
+        src.includes('const rimTell =') &&
+        src.split('rimTell(nx, ny, behind, wrap.clientWidth, wrap.clientHeight, railW)').length - 1 === 2 &&
+        src.includes("getPropertyValue('--rail-w')"),
+        'rimTell must be the one law, called by both chevrons, reading --rail-w')
+    ok('striketell: the ring carries the tell over visible water — rim and centre, not centre alone',
+        src.includes('const ringOnFrame =') &&
+        src.includes('const ringOn = ringOnFrame(stNow, gs.sea, t, gs.storm, camera, tmpV,') &&
+        src.includes('const rim = ringOn ? null : rimTell('),
+        'the strike chevron must defer to the ring\'s visible extent')
 }
 
 console.log(`\nskyhookcheck: ${pass}/${pass + fail} ${fail ? 'FAILURES' : 'ok'}${MUT ? ` (mutant: ${MUT})` : ''}`)

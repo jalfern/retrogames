@@ -67,6 +67,50 @@ const OVER_LINE = {
 
 const freshSeed = () => (Math.floor(Math.random() * 0x7fffffff) >>> 0) || 1
 
+// #6965: the rim tell law — the canvas is full-bleed and the chrome rails
+// (--rail-w) cover its outer bands on wide layouts, so an NDC clamp of 0.88
+// landed the tell under the wood (the #6945 wayfinding chevron died there on
+// desktop; the #6965 proof measured it at x 54 on a 1280 frame). One law for
+// both chevrons: project to pixels, test against the VISIBLE rectangle (rails
+// plus a margin inset, and above the HUD band at the bottom), and when the
+// point is off it, clamp the glyph centre into the rectangle and rotate from
+// screen centre toward the true bearing. `behind` (projected behind the
+// camera plane, already flipped by the caller) is never on-frame — the glyph
+// points the way to turn. Returns null when the point is on-frame: the ring
+// and crowns carry it there.
+const RIM_M = 30
+const RIM_B = 100   // the bottom band is the HUD row — the tell rides above it
+const rimTell = (nx, ny, behind, W, H, railW) => {
+    const px = (nx + 1) / 2 * W
+    const py = (1 - ny) / 2 * H
+    const x0 = railW + RIM_M, x1 = W - railW - RIM_M
+    const y0 = RIM_M, y1 = H - RIM_B
+    if (!behind && px >= x0 && px <= x1 && py >= y0 && py <= y1) return null
+    const cx = Math.min(x1, Math.max(x0, px))
+    const cy = Math.min(y1, Math.max(y0, py))
+    return { cx, cy, rot: Math.atan2(px - W / 2, H / 2 - py) * 180 / Math.PI }
+}
+
+// #6965: is the warn ring over the visible water? The centre alone misjudges:
+// on the dramatic close-and-low strike the ring SURROUNDS the ship while its
+// centre falls below the HUD band — the #6965 proof measured the chevron
+// firing right there. The ring carries the tell whenever any of its rim (eight
+// points at the true STRIKE_R on the local water, its own drawn plane) or its
+// centre lands in the visible rectangle.
+const ringOnFrame = (st, sea, t, storm, camera, tmpV, W, H, railW) => {
+    for (let i = 0; i <= 8; i++) {
+        const a = (i % 8) * Math.PI / 4
+        const x = i === 8 ? st.x : st.x + Math.cos(a) * STRIKE_R
+        const z = i === 8 ? st.z : st.z + Math.sin(a) * STRIKE_R
+        tmpV.set(x, seaHeight(sea, x, z, t, storm) + 0.5, z)
+        tmpV.project(camera)
+        const px = (tmpV.x + 1) / 2 * W, py = (1 - tmpV.y) / 2 * H
+        if (tmpV.z <= 1 && px >= railW + RIM_M && px <= W - railW - RIM_M &&
+            py >= RIM_M && py <= H - RIM_B) return true
+    }
+    return false
+}
+
 export default function SkyhookSalvageGame() {
     const wrapRef = useRef(null)
     const hudRef = useRef({})
@@ -1276,18 +1320,18 @@ export default function SkyhookSalvageGame() {
                     tmpV.set(tg.x, seaHeight(gs.sea, tg.x, tg.z, t, gs.storm) + 6, tg.z)
                     tmpV.project(camera)
                     let nx = tmpV.x, ny = tmpV.y
-                    if (tmpV.z > 1) { nx = -nx; ny = -ny }   // behind the camera plane: flip
-                    const onFrame = tmpV.z <= 1 && Math.abs(nx) <= 0.9 && Math.abs(ny) <= 0.9
-                    if (onFrame) {
+                    const behind = tmpV.z > 1
+                    if (behind) { nx = -nx; ny = -ny }   // behind the camera plane: flip
+                    // #6965: the rim is the VISIBLE rim — pixel clamp inside the
+                    // rails, the one law shared with the strike chevron below
+                    const rim = rimTell(nx, ny, behind, wrap.clientWidth, wrap.clientHeight, railW)
+                    if (!rim) {
                         chev.style.display = 'none'
                     } else {
-                        const m = 0.88
-                        const k = m / Math.max(Math.abs(nx), Math.abs(ny), 1e-6)
-                        const cx = nx * k, cy = ny * k
                         chev.style.display = 'block'
-                        chev.style.left = `${(cx + 1) / 2 * wrap.clientWidth}px`
-                        chev.style.top = `${(1 - cy) / 2 * wrap.clientHeight}px`
-                        chev.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(nx, ny) * 180 / Math.PI}deg)`
+                        chev.style.left = `${rim.cx}px`
+                        chev.style.top = `${rim.cy}px`
+                        chev.style.transform = `translate(-50%, -50%) rotate(${rim.rot}deg)`
                         chev.style.color = tg.kind === 'rig' ? '#ffc857' : '#ffb35c'
                     }
                 }
@@ -1307,22 +1351,27 @@ export default function SkyhookSalvageGame() {
                     sc.style.display = 'none'
                 } else {
                     camera.updateMatrixWorld()
+                    // #6965: the ring carries the tell whenever any of it is
+                    // over the visible water — rim and centre, not centre alone
+                    const ringOn = ringOnFrame(stNow, gs.sea, t, gs.storm, camera, tmpV,
+                        wrap.clientWidth, wrap.clientHeight, railW)
                     tmpV.set(stNow.x, seaHeight(gs.sea, stNow.x, stNow.z, t, gs.storm) + 6, stNow.z)
                     tmpV.project(camera)
                     let nx = tmpV.x, ny = tmpV.y
-                    if (tmpV.z > 1) { nx = -nx; ny = -ny }   // behind the camera plane: flip
-                    const onFrame = tmpV.z <= 1 && Math.abs(nx) <= 0.9 && Math.abs(ny) <= 0.9
-                    if (onFrame) {
+                    const behind = tmpV.z > 1
+                    if (behind) { nx = -nx; ny = -ny }   // behind the camera plane: flip
+                    // the visible-rim law — the same one the wayfinding chevron
+                    // rides above; the tell lands on the water's rim, not the wood
+                    const rim = ringOn ? null : rimTell(nx, ny, behind, wrap.clientWidth, wrap.clientHeight, railW)
+                    if (!rim) {
                         // the ring carries it — and it can no longer hide
                         sc.style.display = 'none'
                     } else {
-                        const m = 0.88
-                        const k = m / Math.max(Math.abs(nx), Math.abs(ny), 1e-6)
                         sc.style.display = 'block'
-                        sc.style.left = `${(nx * k + 1) / 2 * wrap.clientWidth}px`
-                        sc.style.top = `${(1 - ny * k) / 2 * wrap.clientHeight}px`
+                        sc.style.left = `${rim.cx}px`
+                        sc.style.top = `${rim.cy}px`
                         sc.style.transform = 'translate(-50%, -50%)'
-                        hud.strikeGlyph.style.transform = `rotate(${Math.atan2(nx, ny) * 180 / Math.PI}deg)`
+                        hud.strikeGlyph.style.transform = `rotate(${rim.rot}deg)`
                         hud.strikeFuse.textContent = `${Math.max(0, stNow.fuse).toFixed(1)}s`
                     }
                 }
@@ -1356,12 +1405,18 @@ export default function SkyhookSalvageGame() {
             draw(frameDt)
         }
 
+        // #6965: the chrome rail width over the full-bleed canvas (resize
+        // reads it; the rim tells clamp inside it)
+        let railW = 0
         const resize = () => {
             const w = wrap.clientWidth, h = wrap.clientHeight
             setNarrowUI(w < 480)
             renderer.setSize(w, h, false)
             camera.aspect = w / Math.max(1, h)
             camera.updateProjectionMatrix()
+            // #6965: the rails are chrome over the full-bleed canvas — the rim
+            // tells clamp inside them (rimTell), so the loop needs their width
+            railW = parseFloat(getComputedStyle(wrap).getPropertyValue('--rail-w')) || 0
         }
         resize()
         window.addEventListener('resize', resize)
