@@ -2444,6 +2444,74 @@ air, the post-law max armed air is 0.70–0.72 s — air-starved, not
 tau-starved, and the launch law is off limits (rung 20–25 saturated). Chunks
 1+ pay now (handPartial 2/rival) where 3/3 never will.
 
+## Rung 45 — the contact-economy tail: one episode, one budget (#6894)
+
+### Measurement first (`npm run contactcensus` — probe-tidal-contact-census.mjs)
+
+The contact census (6 seeds × 2 bays, autoPad) read the rung-7 bump law the way
+rung 41 read the choke: law events as ground truth (the `bumpLaw` stream),
+episode geometry with a 1 mm epsilon (post-push separation lands at EXACTLY
+`BUMP_R`, so geometric contact needs `CONTACT_EPS`), and a sink histogram per
+episode. Two findings:
+
+- **Sunny bay: ZERO contact.** The closest pair across all 12 races was 4.20 m
+  — the hulls never enter the 2.4 m bubble; the AI lines never converge. That
+  is course/line behaviour, not a law disease: the honest residue is to report
+  it and NOT force contact (fidelity beats provability — do not invent a rule
+  the original does not have).
+- **Storm bay: the grind pathology's SHAPE survived rung 7.** 756 law events
+  in 13 sustained episodes (all > 5 ticks); the longest ran 4.03 s / 239 hits.
+  The worst single episode ground **7.81 m/s of sink out of one hull** — ~46%
+  of racing speed, and unbounded in principle. Not fatal (0 grounded) but a
+  tail: the per-hull ledger read MAKO absorbing 16.45 m/s across the census
+  (1.37 m/s per race).
+
+The disease mechanism is the sink>toll asymmetry: `BUMP_SINK` 0.015 vs
+`BUMP_TOLL` 0.005 per impact. The absorber slows MORE than the rammer, so the
+closing speed never reaches zero — the lock self-sustains and compounds. The
+rung-7 premise ("contacts self-resolve") is broken by its own constants.
+
+### The change (`sim.js`, one constant + one pure function + a ledger)
+
+`BUMP_EP_SINK = 1.5` m/s — the max sink ONE hull pays per contact episode.
+`bumpEpLoss(paid, loss)` is pure (scalars in, no rng): it clamps the tick's
+sink to the episode's remaining budget and returns the toll untouched.
+`bumpPass` keeps a per-pair ledger (`gs.bumpEp`, keyed `i*16+j`): contact
+ticks accumulate, graze ticks keep the budget alive, and a pair that separates
+drops its entry — the next bump pays a fresh budget. The value is read off the
+census histogram: the 6 light episodes (< 1.0 m/s) are untouched, the heavy
+grinds floor at 1.5 (worst 7.81 → 1.5, −81%). Toll never caps (the rammer
+keeps paying for every hit), the positional push is untouched, and the ledger
+never enters the referee hash (`stateOf`/`stateHash` use fixed field lists).
+
+Post-cure census: max episode sink **1.50** (histogram <0.5: 3 | 0.5–1: 3 |
+1–2: 12 | 2+: 0), GROUNDED 0, sunny unchanged at zero. Side effect, measured
+and accepted: locks last LONGER (max 5.28 s / 317 hits, storm events 756 →
+1304) — harmless, because the sink is bounded: the victim keeps its speed, so
+the pair stays locked but the economy is capped.
+
+### The proof — 11 pins, three arms
+
+- **5 pure mirror pins** — `bumpEpLoss` hand-copied bit-exact: full sink while
+  the budget lasts, clamp to the remaining budget, spent budget → sink 0 with
+  the toll still paid, `null` loss stays `null` (a graze never touches the
+  ledger), and the arity pin (2 scalars in — no game state to draw rng from).
+- **3 wiring pins** — a forced SUSTAINED contact (`grindRun`: hull 1 rams hull
+  0 and holds the gas; both human so `rivalPad` never runs): ≥ 100 law hits in
+  one episode, `sinkSum <= BUMP_EP_SINK + 1e-9`, and `sinkSum > BUMP_EP_SINK
+  − 0.1` — the cap actually BINDS (measured sinkSum: exactly 1.500).
+- **3 episode-reset pins** — the ledger fills to the cap during the lock;
+  separation ends the episode (ledger → 0); a fresh episode pays again (the
+  cap is per-episode, not per-race).
+
+- 562/562 (551 + 11). Win gates held with the cap in place: sunny
+  [1, 7, 42, 99, 1234] + storm P1 on every seed; storm seeds 42/99/1234 carry
+  contact where the cap binds, yet P1 holds.
+- Proven it can fail — `bumpepcap` (`const capped = loss`, the cap bypassed)
+  and `bumpepnobud` (the ledger never accumulates). Both are WIRING mutants:
+  `bumpEpLoss` stays intact, so only the wiring pins can see them — that is
+  the point; the tail lived in the ledger, not in the law.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
