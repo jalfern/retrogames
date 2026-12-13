@@ -92,10 +92,12 @@ off the bot; humans earn it differently.
    while airborne and the marble winds up at `SPIN_RATE`; every completed
    rotation is a trick, banked at `TRICK_SCORE` on landing, lost whole if the
    gap catches you mid-run (sim.js pins + `--mutate=spin`; pops and the
-   swirl wind-up live in index.jsx). The hop (#3224) stays the launch verb —
-   note it is a *held* state, so holding A re-hops on the landing tick and
-   the spin farms fastest on the flat; curves (0.35× steer authority while
-   airborne) and gaps keep it honest. `autoPad` never presses A, so every
+   swirl wind-up live in index.jsx). The hop (#3224) stays the launch verb,
+   but it is a fresh **press**, not a hold (#7121): a held A no longer re-hops
+   on the landing tick, so the faucet that farmed ~150 pts per 0.47 s arc on
+   the flat is closed — hop = press A for the pop, hold A in the air to spin.
+   The check pins both halves (a held A through the landing tick does not
+   re-hop; a fresh press still pops). `autoPad` never presses A, so every
    pinned bot line and hash baseline survives it, and the one-analog-vector
    steering + tilt contract (#3129) stay untouched.
 2. Ghost of your best run (or a rival marble) racing the shelf.
