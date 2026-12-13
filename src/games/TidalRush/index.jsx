@@ -63,6 +63,7 @@ const TidalRushGame = () => {
     const pausedRef = useRef(false)
     const hudRef = useRef({})
     const setHud = (k) => (el) => { hudRef.current[k] = el }
+    const seaCue = useRef(0)                        // #6301 item 3: smoothed sea-state meter 0..1
     const setMode = useCallback((m) => { screenRef.current = m; setScreen(m) }, [])
     const pickBay = useCallback((b) => {
         if (bayRef.current === b) return
@@ -1524,6 +1525,18 @@ const TidalRushGame = () => {
             if (hud.clock) hud.clock.textContent = fmt(gs.t)
             if (hud.boost) hud.boost.style.width = `${Math.round(p.boost * 100)}%`
             if (hud.pen) hud.pen.style.opacity = p.penalty > 0 ? 1 : 0
+            // #6301 item 3: the sea-state meter rides the felt swell — the
+            // front-mixed dominant amp at the hull (the same law stateOf
+            // publishes), normalized sunny 1.35 → lap-3 storm ceiling ~2.5.
+            // JS-smoothed like the cam FOV; presentation only — the sim, the
+            // laws and the hash never see it.
+            if (hud.sea) {
+                const felt = gs.seaCur[0].amp + (gs.seaTarget[0].amp - gs.seaCur[0].amp) * frontW(p.x, p.z, gs.front)
+                const want = Math.max(0, Math.min(1, (felt - 1.2) / 1.4))
+                seaCue.current += (want - seaCue.current) * 0.06
+                hud.sea.style.width = `${Math.round(8 + seaCue.current * 92)}%`
+                hud.sea.style.opacity = String(0.35 + seaCue.current * 0.6)
+            }
             // #6168 rung 27: the AIR chip waits for HUD_TICKS of real air — a
             // 1–2-tick chop hop never flashes it; a send announces itself.
             // #6785: the hint band rides the same gate — while the chip reads
@@ -2340,6 +2353,17 @@ const TidalRushGame = () => {
                     bay/gate sitting in the notch hardware zone itself. */}
                 <div className="absolute flex flex-col items-center text-center" style={{ top: 'calc(0.5rem + var(--sat, 0px))', left: 'var(--sal, 0px)', right: 'var(--sar, 0px)' }}>
                     <div ref={setHud('bay')} className="text-[10px] tracking-[0.35em] mb-1" style={{ color: '#bfe9ff' }}>SUNNY BAY</div>
+                    {/* #6301 item 3: the sea-state meter — the swell the hull
+                        actually feels (front-mixed dominant amp, the same law
+                        stateOf publishes), sunny as the baseline. Calm reads a
+                        faint stub; a squall fills and brightens it, so the
+                        first storm lap reads as a rising sea, not an ambush. */}
+                    <div className="flex items-center gap-1.5 mb-1">
+                        <span className="text-[8px] tracking-[0.3em] text-cyan-200/55">SEA</span>
+                        <div className="w-24 h-[3px] rounded-full bg-black/45 border border-cyan-300/25 overflow-hidden">
+                            <div ref={setHud('sea')} className="h-full rounded-full" style={{ width: '10%', opacity: 0.4, background: 'linear-gradient(90deg,#2fb6d9,#bfeeff)' }} />
+                        </div>
+                    </div>
                     <div ref={setHud('gate')} className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm font-bold tracking-widest">
                         <span ref={setHud('gateNext')} /><span ref={setHud('gateThen')} style={{ opacity: 0.6, fontWeight: 600 }} />
                     </div>
