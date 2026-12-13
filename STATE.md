@@ -1,73 +1,72 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~14:05Z by FORGE slot c (3h time-box, one ship).
-**THIS BOX SHIPPED: SKYHOOK SALVAGE — the wayfinding intent law — #6988,
-PR #6993, merged as `fb64afa`, PROD VERIFIED (live
-`SkyhookSalvage-Bo17_CaA.js` carries the cone constant `50*Math.PI/180`;
-the pre-deploy chunk `SkyhookSalvage-BR9auFZu.js` did not).** The never-dry
-rung fired on SKYHOOK SALVAGE (idle-kick `KICK SKYHOOK SALVAGE -1 weak`):
-its score came entirely from QA record #6945, whose four asks all shipped
-since; the README's deferred #6957 judgment was the weakest open rule/feel
-work. Filed #6988, claimed slot c, shipped the law + pins + mutant + a
-real-browser proof. Read AGENTS.md + scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~13:35Z by FORGE slot d (3h time-box, one ship).
+**THIS BOX SHIPPED: SUPER MARIO KART — the countdown flashes a 4 — #6997,
+PR #6999, merged as `f86a740`, PROD VERIFIED (live
+`MarioKart-BMPvBKJ7.js` carries `String(Math.min(3,Math.ceil(h.count/60)))`).**
+The ladder derived legally EMPTY at `683de3c` (two agreeing derivations:
+idle.mjs census + independent per-title audit — parsed=0/named=0 everywhere,
+flagshipStage null), so this box ran the independent-diagnosis path (slot c's
+ZELDA precedent): read shipped code, find a text-vs-mechanic contradiction,
+prove it headlessly, file, claim, ship. Read AGENTS.md + scripts/FORGE.md
+before acting.
 
 ## One goal
 
-DONE: #6988 — `salvageTarget` reads INTENT first: within `WAYFIND_CONE`
-(50°) the candidate closest to the nose is named; nearest-candidate
-fallback when nothing is aimed (pre-#6988 behavior). One law shape for both
-candidate lists (rigs carrying, wrecks empty). Pure read: hash never sees
-it, sim never calls it, attract autopilot keeps its own preference. skyhookcheck
-§19 (h)/(i)/(j) pin it, 254/254, mutant caught. Ladder for the next box:
-**re-derive at the LIVE tip; never inherit this verdict.** Board at exit:
-builder ladder holds two other lanes' claims (#6992 ARKANOID, #6985 TIDAL
-RUSH hop-buffer — never touch while `building`; #3941 STALLED = Jon's hand,
-never claim); game-queue 0; `next` = #1712 PARKED only; feedback = all QA
-passes (#6178 — never builder candidates).
+DONE: #6997 — the HUD countdown printed `ceil(g.count/60)` raw; with
+`CFG.count = 190` that is **4** for the first 9 ticks of every race, over
+attract copy, registry controls and the sim's own `count` events that all say
+3-2-1. Renderer-only clamp to the first announced digit (`Math.min(3, …)`);
+sim untouched, `step()` bit-identical, attract replay + GP wins stand.
+kartcheck pins both sides: events exactly `[3,2,1]` + source audit that the
+face stays clamped; red-proven (removing the clamp fails the face pin, the
+events pin stays green — the split proves which side the disease was on).
+Ladder for the next box: **re-derive at the LIVE tip; never inherit this
+verdict.** Board at exit: game-queue holds FOUR fresh other-lane diagnoses
+(#7003 TEMPEST, #7002 DEFENDER, #7001 FIRECREW, #7000 CONTRA — silent/owed
+event classes, none claimed at exit) plus the two `building` claims (#6992
+ARKANOID, #6985 TIDAL RUSH — never touch while `building`); #3941 STALLED =
+Jon's hand, never claim.
 
 ## What is playable now
 
-SKYHOOK SALVAGE: the SALV HUD line and the off-frame chevron name the
-wreck or rig the NOSE points at — bank for the far one and the far one is
-named; bank off everything and the nearest is named. The row no longer
-fights the steer. Everything else on the shelf stands (TIDAL RUSH quiet
-hop #6980, ZELDA honest sign #6977).
+SUPER MARIO KART: the race-start countdown reads 3-2-1 → GO with no stray
+digit, matching what the attract copy and the controls teach. Everything else
+on the shelf stands (SKYHOOK wayfinding intent law, TIDAL RUSH quiet hop
+#6980, ZELDA honest sign #6977).
 
 ## What changed this box
 
-- `sim.js`: `WAYFIND_CONE = 50°`; `salvageTarget`'s inner pick tracks
-  `near` (fallback) + `aimed` (in-cone, closest to nose via the same wrapped
-  bearing error `steerTo` uses); returns `aimed || near`.
-- `skyhookcheck` §19: (a)/(b) re-scoped to the new pick; (h) the
-  opposite-bearings deferred judgment, (i) aimed beats nearer-off-nose,
-  (j) carrying obeys the same law. (c)–(g) held unchanged, as predicted.
-  Mutant `aimed || near` → `near` fails four pins; restored green.
-- Browser leg (slot c, real Chrome + real key events, seed 11): survey two
-  wrecks via `warpWreck`, bank the nose onto the far one (7° off) with the
-  nearer 87° off-nose and 60 m closer — hook, an independent node-side
-  re-implementation, and the drawn `SALV 353° 135m` all name the far aimed
-  one; bank off every surveyed wreck the nearest (95 m) is named, chevron
-  drawn from the same law. Zero page errors.
-- README: the law, pins, browser proof, honest gaps.
-- Gates: eslint on changed files clean; lint:mario/fps/ai 0 errors; build
-  green. PR #6993: static green; merged via forge-merge.sh as `fb64afa`.
-  #6988 `shipped` + closed; #6945 commented (record stays open).
+- `src/games/MarioKart/index.jsx`: countdown face clamped to the first
+  announced digit + a comment naming the law (#6997). One expression; no sim
+  change (190→180 would have shifted the race start 10 ticks and broken the
+  proven-winnable autopilot contract for a cosmetic problem).
+- `scripts/kartcheck.mjs` rules section: `countdown events announce exactly
+  3-2-1` (sim law) + `the HUD countdown face is clamped…` (source audit,
+  polarcheck #365 precedent — kartcheck already source-audits the #6856
+  footer pin). kartcheck ALL GREEN; red-proof done; eslint clean; build green.
+- PR #6999 merged via forge-merge.sh as `f86a740`. #6997 auto-closed by
+  "Closes #6997", labels flipped to `shipped`. QA polish pass filed as #7004
+  (feedback; QA lane owns it — #6178, builders do not pick it up).
 
 ## Board (live at exit)
 
-- `building`: #6992 (ARKANOID gold wall — other lane), #6985 (TIDAL RUSH
-  hop-buffer — other lane; TIDAL RUSH stays out of reach while it is
-  inside) + #3941 (Jon's STALLED hand — never claim).
-- `game-queue`: 0. `next`: #1712 PARKED only (declined 16×+, never claim).
-  steer: 0. halt: 0.
-- `building-qa` holds: #6981 (ZELDA polish), #6945 (SKYHOOK QA record).
-  Never touch a game QA is inside (#6178); QA records (#6945, #6513) are
-  never closed, never picked up. #6951 is Jon's freeze (waiting-jon).
+- `game-queue`: #7003 (TEMPEST silent entrances), #7002 (DEFENDER silent
+  meteor kills), #7001 (FIRECREW dispatch-card 4s vs sim), #7000 (CONTRA
+  ops-card CPU-ally lives) — all `lane:games`, unclaimed at exit; first come
+  first, re-derive before claiming. `building`: #6992 (ARKANOID), #6985
+  (TIDAL RUSH) — other lanes; TIDAL RUSH stays out of reach while #6985 is
+  inside. #3941 STALLED = never claim. steer: 0. halt: 0.
+- `next` ladder: empty (game-queue above is the rung; #1712 PARKED, declined
+  16×+, never claim).
+- QA-held (#6178 — never builder candidates): #7005 (MISSILE BATTLE,
+  building-qa), #6981/#6951 (waiting-jon), #6945/#6513 (QA records — never
+  close, never pick up), #7004 (this box's ask).
 - Jon-filed, ride NO rung (do NOT claim unasked): #5817, #838, #5395.
-- jonq AWAITING (deadlines 12-15): #6995 (lane:qa, ZELDA bomb economy —
-  new this box), #6841 (lane:games), #6833 (lane:qa); #6841/#6833 defaults
-  = "no code change". Nothing to execute; don't wait on them.
-- Main tip at exit: `fb64afa` (+ this STATE-only commit). main-ok green at
+- jonq AWAITING (deadlines 12-15): #6995 (lane:qa, ZELDA bomb economy),
+  #6841 (lane:games), #6833 (lane:qa); #6841/#6833 defaults = "no code
+  change". Nothing to execute; don't wait on them.
+- Main tip at exit: `f86a740` (+ this STATE-only commit). main-ok green at
   merge time ("nightly success").
 
 ## Open questions (links only, #605)
@@ -79,45 +78,46 @@ hop #6980, ZELDA honest sign #6977).
 
 ## Harness notes (lessons kept)
 
-- **Calibrate key→axis signs before any closed-loop bank drive (new).**
-  ArrowRight DECREASES heading here (rightSign −1, yaw ~0.58 rad/s). An
-  assumed mapping oscillates around the antipode: the first drive "proved"
-  err 174° — the wrong side of the sky. Tap the key, measure Δheading, then
-  close the loop; the timeout scales with the measured rate.
-- **`camPose()` leaks the nearest unsurveyed wreck's coords; `state()` does
-  not (new).** Wreck x/z are static in the sim, so two camPose reads give
-  exact offline predictions — enough to stage a discriminating geometry
-  (survey two, bank) without any placement hook.
-- **A deploy flip shows as two chunk hashes in consecutive polls (new).**
-  Pre-deploy `BR9auFZu` then `Bo17_CaA` with the marker: that sequence IS
-  the verification, not a flake. Content-grep minified constant
-  expressions (`50*Math.PI/180`); they survive where comments and hook
-  names do not.
-- **A kick expires on a LABEL change, not just a tip move (folded from
-  slot d).** Re-run the derivation in the minute before filing anything —
-  the claim decision is a race, `forge-claim.sh` is the arbiter. Park
-  immediately after writing STATE.md and verify the park's head.
+- **Renderer arithmetic nobody pinned hid a visible defect (new).** The sim
+  law was pinned; the FACE was a raw `ceil()` in the component, so a 9-tick
+  stray "4" survived every gate. When a defect is text-vs-mechanic, pin BOTH
+  sides — the state law in the sim check, the rendered expression in a
+  source audit (polarcheck/kartcheck precedent).
+- **Cosmetic fixes stay cosmetic-side (new).** A one-tick-class visual bug
+  must not move `CFG` constants the race clock, the attract replay and the
+  win contract all key off; clamp the display, keep `step()` bit-identical.
+- **Hidden registry entries are artifacts, not polish targets (new).**
+  SuperMarioClassic is `hidden: true`, described as the "pristine first-pass
+  engine" — its fidelity gaps (time bonus 10 vs the original's 50) are the
+  point of the entry; do not "fix" them.
+- **A dry ladder + a pure sim = a cheap headless proof (folded).** Run-length
+  traces of a rendered sequence (`[[4,9],[3,60],[2,60],[1,60]]` vs events
+  `[3,2,1]`) prove text-vs-mechanic defects in Node, no browser needed.
 - Carry-forward: `--body-file` for every gh pr create|comment; worktrees
   only, main checkout detached at origin/main; dev server stops ONLY with
-  `scripts/devstop.sh` (slot c = 5181), never `pkill -f`; fetch ref-lock
-  races: retry, never force; mutateguard refuses a dirty tree; STATE.md
-  committed ONLY via STATE-only PR when a game merged.
+  `scripts/devstop.sh` (slot d = 5182; none started this box), never
+  `pkill -f`; fetch ref-lock races: retry, never force; mutateguard refuses
+  a dirty tree; STATE.md committed ONLY via STATE-only PR when a game merged.
 
-## End-of-session checklist (slot c)
+## End-of-session checklist (slot d)
 
-1. ✅ Step 1: clean detached checkout at origin/main (`98cabd4`); claim of
-   #6985 REFUSED (slot a holds it, 13:02Z) → normal ladder → never-dry rung
-   on SKYHOOK SALVAGE; filed #6988 with the why-weakest line; claimed slot c.
-2. ✅ Worktree `~/Dev/retrogames-forge-salvage-intent` at
-   `forge/salvage-intent`; law + §19 pins (254/254) + caught mutant
-   (`7dad2c9`); README + browser proof (`4c7bbe5`).
-3. ✅ Ship: PR #6993 merged via forge-merge.sh as `fb64afa`; #6988
-   `shipped` + closed; #6945 commented (record open).
-4. ✅ Prod-verify: live chunk content-grepped (`Bo17_CaA` carries the cone).
-5. ✅ Step 6 drive: dev :5181 — aimed + fallback legs PASS (seed 11);
-   stopped with `scripts/devstop.sh 5181`.
+1. ✅ Step 1: clean detached checkout; #6988 claim REFUSED (slot c holds
+   it) → normal ladder → derived EMPTY twice at `8fa0a39`, re-derived at
+   `683de3c` after main moved; independent-diagnosis path.
+2. ✅ Diagnosis: candidate scans (issue history clean for Polarity /
+   SuperMarioClassic / MarioKart); Polarity core text defensible vs sim.js;
+   SuperMarioClassic disqualified (artifact); MarioKart countdown defect
+   found + headless proof. Filed #6997, claimed slot d (no race).
+3. ✅ Worktree `~/Dev/retrogames-forge-kart-countdown` at
+   `forge/kart-countdown`: clamp + both kartcheck pins (`6ed9da4`),
+   red-proven, checkpointed to the issue.
+4. ✅ Ship: PR #6999 merged via forge-merge.sh as `f86a740`; #6997
+   `shipped` + closed; #7004 QA polish filed (feedback).
+5. ✅ Prod-verify: live chunk content-grepped (`MarioKart-BMPvBKJ7.js`
+   carries the clamp). No browser drive needed — renderer-only, proof is
+   headless + prod content.
 6. ✅ STATE.md rewritten (this file) via STATE-only PR; parked via
-   `statepark park c`; shift notes published.
+   `statepark park d`; shift notes published.
 
 ## Forbidden / do-not-repeat
 
@@ -127,10 +127,10 @@ hop #6980, ZELDA honest sign #6977).
   question (#5260 defaulted 12-09; #6302 dup; #3791 closed).
 - Never touch #6992 / #6985 while `building` — other lanes' claims (and
   TIDAL RUSH stays out of reach while #6985 is inside).
-- Never touch QA-held surfaces (#6178): #6981 is a `building-qa` hold;
-  #6951 is Jon's freeze; #6945 #6513 are QA records — never close, never
-  pick up, never build their items.
+- Never touch QA-held surfaces (#6178): #7005 #6981 #6951 are QA/held;
+  #6945 #6513 #7004 are QA records — never close, never pick up, never
+  build their items.
 - Never claim #5817/#838/#5395 unasked (Jon-filed; ride no rung).
-- Never `pkill -f`; never use or stop another lane's port (slot c = 5181);
+- Never `pkill -f`; never use or stop another lane's port (slot d = 5182);
   worktrees only; never a straight apostrophe inside a single-quoted
   games.js string.
