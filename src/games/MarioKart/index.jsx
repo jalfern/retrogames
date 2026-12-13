@@ -9,7 +9,7 @@ import { decide } from './planner'
 import { isWatchKey, isTakeoverKey, playWatchStart, playWatchStop, watchSfxLog, WATCH_ATTRACT_HINT } from '../../utils/watch'
 import WatchButton, { WatchToast, AttractWatchButton } from '../../components/WatchButton'
 import { TRACK, SCENERY, TX, TY } from './track.js'
-import { buildGround, buildSky, buildSprites, KART } from './art.js'
+import { buildGround, buildSky, buildSprites, KART, pack } from './art.js'
 import { steerPedals, smoothSteer, STEER_PIPELINE } from '../../utils/padState'
 import { rumble } from '../../components/gamepadMap'
 import { currentPad } from '../../utils/onePad'
@@ -136,15 +136,15 @@ export default function MarioKart() {
         // with seat dots at a fixed grid (never noise). Addressed by world
         // heading + depth so it scrolls with the stand (no Math.random).
         const standPixel = (wx, dy) => {
-            if (dy === 0) return 0xffe8e8f0        // the roof top
-            if (dy === 1) return 0xffd82800        // the red roof trim
+            if (dy === 0) return 0xffe8e8f0        // the roof top (palindrome, #7097)
+            if (dy === 1) return pack('#d82800')  // the red roof trim
             if (dy === 2) return 0xff2a2a3a        // the dark beam under the roof
             if ((wx % 14) === 13) return 0xff2a2a3a // a vertical support
             // the crowd: alternating seat rows on the dark base, dots at a
             // fixed 6px grid — a plain crowd, not TV static
-            if ((dy % 3) === 1 && (wx % 6) === 1) return 0xfff8d800 // a gold seat
-            if ((dy % 3) === 2 && (wx % 6) === 4) return 0xff88c8f8 // a light-blue seat
-            if ((dy % 2) === 0 && (wx % 12) === 8) return 0xffffc8a0 // a skin-tone seat
+            if ((dy % 3) === 1 && (wx % 6) === 1) return pack('#f8d800') // a gold seat
+            if ((dy % 3) === 2 && (wx % 6) === 4) return pack('#88c8f8') // a light-blue seat
+            if ((dy % 2) === 0 && (wx % 12) === 8) return pack('#ffc8a0') // a skin-tone seat
             return 0xff3a3a46 // the base crowd shade
         }
         const g = makeGame()
@@ -260,7 +260,7 @@ export default function MarioKart() {
                     if (sh > 0.5 && y >= HORIZON - sh) { px[o++] = standPixel(wx, y - (HORIZON - sh)); continue }
                     const mh = sky.mtn[wx]
                     if (y > HORIZON - mh) {
-                        px[o++] = y > HORIZON - mh + 5 ? 0xffa87868 : 0xff906050
+                        px[o++] = y > HORIZON - mh + 5 ? pack('#a87868') : pack('#906050')
                         continue
                     }
                     if (y < 60 && sky.cloud[((y * 256) + ((x + cA) & 255)) | 0]) { px[o++] = 0xfff8f8f8; continue }

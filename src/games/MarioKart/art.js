@@ -13,6 +13,17 @@
 
 import { TRACK, BOOSTS, TX, TY, ROAD_R, KERB_R, WALL_R } from './track.js'
 
+// Pack a CSS hex color (#rrggbb) into the little-endian uint32 layout of
+// ImageData.data: R | G<<8 | B<<16 | A<<24. The sky-band literals used to
+// be written as CSS hex straight into the px buffer (#7097), which swapped
+// R and B — the "red" roof trim painted blue. Colors for the raw pixel
+// buffer go through here, so the CSS hex you write is what gets painted.
+export const pack = (hex, alpha = 255) => {
+    const n = parseInt(hex.slice(1), 16)
+    const r = (n >> 16) & 0xff, g = (n >> 8) & 0xff, b = n & 0xff
+    return ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0
+}
+
 // A named SNES-style palette (~16 scene colours + the kart's structural
 // greys). Every color the renderer uses is a role, never a literal, so a
 // "make the road grey" change is one line and the harness can pin it.
