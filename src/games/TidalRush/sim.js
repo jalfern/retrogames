@@ -254,6 +254,18 @@ export const RX = 74
 export const RZ = 46
 export const N_GATES = 10
 const N_SAMPLE = 720
+// rung 39 (#6847): how far a gate may slide off its base angle, as a fraction
+// of one gate slot. < 0.5 keeps the cyclic order for every seed (a gate can
+// never reach its neighbour's base angle), and the wrap gap onto the PINNED
+// gate 0 keeps ≥ (1 − GATE_JITTER) slots. Exported so the checks can bound it.
+// 0.08 is the MEASURED envelope, not the math max: win/loss is chaotically
+// sensitive to gate geometry, and a broad 25-seed × 2-bay sweep (autoPad as the
+// drivability proxy) wins 50/50 with no orbit-style slow races at 0.08, while
+// 0.10–0.24 each grow a stuck-in-the-chicane race (e.g. seed 11 storm lap 3
+// orbits a jittered gate for ~25 s). 0.08 still lays four genuinely distinct
+// GP courses — gap spread 14–24 m per course vs the old uniform 38 m — so the
+// season's "four distinct races" claim is true AND every course stays winnable.
+export const GATE_JITTER = 0.08
 
 export function courseSamples() {
     const pts = []
@@ -273,18 +285,36 @@ export function buildCourse(seed) {
         len += Math.hypot(b.x - a.x, b.z - a.z)
         arcs.push(len)
     }
+    // rung 39 (#6847): the seed lays the course. Gate 0 — the start/finish
+    // "off the beach" — stays pinned, so the grid and every lap-1 line never
+    // move; gates 1..N−1 slide along the SAME ellipse inside their slot, so
+    // the shore, the props and the bay bounds are untouched and only the
+    // corner rhythm changes: tight chicane seeds vs long-flat seeds.
+    // The chain is LOCAL to the course — gs.rngS never sees it (zero new
+    // draws in the lockstep stream; stateHash never mixes geometry).
+    let cs = ((seed >>> 0) ^ 0x9e3779b9) >>> 0
+    const jit = []
+    for (let i = 0; i < N_GATES - 1; i++) {
+        const [v, ns] = rnd(cs)
+        cs = ns
+        jit.push(v - 0.5)
+    }
     const gates = []
     for (let i = 0; i < N_GATES; i++) {
-        const a = (i / N_GATES) * Math.PI * 2 - Math.PI / 2 // first gate off the beach
+        const base = (i / N_GATES) * Math.PI * 2 - Math.PI / 2 // first gate off the beach
+        const a = i === 0 ? base : base + jit[i - 1] * 2 * GATE_JITTER * ((Math.PI * 2) / N_GATES)
         const x = RX * Math.cos(a), z = RZ * Math.sin(a)
         // tangent of travel (counter-clockwise on x-z as drawn)
         const tx = -RX * Math.sin(a), tz = RZ * Math.cos(a)
         const tl = Math.hypot(tx, tz)
         const tangent = { x: tx / tl, z: tz / tl }
+        // angle → polyline-sample index (the arc table is a function of angle;
+        // the mod folds the negative wrap near the beach onto the far side)
+        const j = Math.min(N_SAMPLE, Math.round((((a / (Math.PI * 2)) % 1 + 1) % 1) * N_SAMPLE))
         gates.push({
             x, z,
             color: i % 2 === 0 ? 'red' : 'yellow',
-            arc: arcs[Math.round(((i / N_GATES) * N_SAMPLE + N_SAMPLE * 0.75) % N_SAMPLE)],
+            arc: arcs[j],
             tangent,
             // which lateral side the CORRECT pass keeps the buoy on, world-frame:
             // red ⇒ buoy right of heading ⇒ craft passes left of buoy.

@@ -45,6 +45,7 @@
 //      node scripts/tidalcheck.mjs --mutate=sqoff      (the gate-approach ease never fires → red, #6168 rung 14)
 //      node scripts/tidalcheck.mjs --mutate=watchhold  (the held view steps the local sea again → red, #6168)
 //      node scripts/tidalcheck.mjs --mutate=jumpgun    (the false-start law never pays → red, #6788)
+//      node scripts/tidalcheck.mjs --mutate=courseflat (the seed stops laying the course → red, #6847)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -359,6 +360,10 @@ if (MUT) {
         // #6788 rung 36 — the false-start law never pays: the reds
         // go back to theater and a held throttle at GO is free again.
         jumpgun: { from: 'if (c.jumped && gatesOpen) {', to: 'if (false && c.jumped && gatesOpen) {', note: 'the false-start law never pays (#6788)' },
+        // #6847 rung 39 — the seed stops laying the course: the jitter
+        // flattens and every seed races the same ellipse again — the GP's
+        // "four distinct races" claim dies. The §1b pins must go red.
+        courseflat: { from: 'const a = i === 0 ? base : base + jit[i - 1] * 2 * GATE_JITTER * ((Math.PI * 2) / N_GATES)', to: 'const a = base', note: 'the seed stops laying the course — every seed races the same ellipse (#6847)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -373,6 +378,7 @@ const { WAVES, heightAt, surfaceVy, waterHeight, seaGLSL, seaGLSLFront, seaUnifo
 const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, windAt, windGust, RAIN_VIS, RAIN_DRAG, RAIN_PUSH, THRUST, DRAG, airPose, readSea, readFall, rivalPad, exitQuality, exitMultiplier, bumpRoles, bumpLoss, BUMP_SINK, BUMP_TOLL, BUMP_MAX, BUMP_EPS,
     FLIP_BAND, timeToWater, discHoldCommit, landingDiscipline, DISC_GAS, DISC_SETTLE_T,
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
+    buildCourse, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
     DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, JUMP_TH, JUMP_T } = await import('../src/games/TidalRush/sim.js')
@@ -395,6 +401,55 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('state is JSON-safe', JSON.stringify(s) === JSON.stringify(JSON.parse(JSON.stringify(s))))
     ok('gates alternate red/yellow', gs.course.gates.every((g, i) => g.color === (i % 2 === 0 ? 'red' : 'yellow')))
     ok('state carries the rung-2 fields (stage/swell/flash)', 'stage' in s && 'swell' in s && 'flash' in s)
+}
+
+// 1b. rung 39 — the seed lays the course (#6847): gate 0 (the start/finish
+// "off the beach") stays PINNED so the grid never moves; gates 1..9 slide
+// along the SAME ellipse inside their slot — the shore, the props and the bay
+// bounds are untouched, only the corner rhythm changes. The GP's "four
+// distinct races" claim is only true if distinct seeds lay distinct courses.
+{
+    const slot = (Math.PI * 2) / N_GATES
+    const seeds = [0, 1, 7, 11, 42, 99, 256, 1024, 65535, (0x9e3779b9) >>> 0, 2 ** 31, (2 ** 32) - 1]
+    const layout = (seed) => buildCourse(seed).gates.map((g) => `${g.x.toFixed(6)},${g.z.toFixed(6)}`).join('|')
+    const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+    const baseAt = (i) => (i / N_GATES) * Math.PI * 2 - Math.PI / 2
+
+    ok('course: the jitter constant stays under the order limit (< 0.5 slot)', GATE_JITTER > 0 && GATE_JITTER < 0.5)
+    ok('course: the same seed lays the same course twice',
+        JSON.stringify(buildCourse(7).gates) === JSON.stringify(buildCourse(7).gates))
+    ok('course: gate 0 stays pinned off the beach for every seed',
+        seeds.every((s) => { const g = buildCourse(s).gates[0]; return Math.abs(g.x) < 1e-9 && Math.abs(g.z + RZ) < 1e-9 }))
+    ok('course: the grid never moves — every spawn hangs off pinned gate 0',
+        seeds.every((s) => { const m = makeGame(s)
+            return m.crafts.every((c, i) => Math.abs(c.arc - (buildCourse(s).gates[0].arc - 4 - 5 * i)) < 1e-9) }))
+    ok('course: every gate rides the fixed ellipse — the radial line is untouched',
+        seeds.every((s) => buildCourse(s).gates.every((g) => Math.abs((g.x / RX) ** 2 + (g.z / RZ) ** 2 - 1) < 1e-9)))
+    // envelope: gate i sits within GATE_JITTER of its base angle (angle-only
+    // jitter). This also proves the cyclic order: bases are one slot apart and
+    // no gate can reach its neighbour's slot, so interior gaps stay
+    // ≥ (1 − 2·GATE_JITTER)·slot and the wrap onto pinned gate 0
+    // ≥ (1 − GATE_JITTER)·slot.
+    ok('course: gates 1..9 slide inside their slot envelope',
+        seeds.every((s) => buildCourse(s).gates.every((g, i) =>
+            i === 0 || Math.abs(angDiff(Math.atan2(g.z / RZ, g.x / RX), baseAt(i))) <= GATE_JITTER * slot + 1e-9)))
+    ok('course: the cyclic gate order holds with bounded gaps',
+        seeds.every((s) => {
+            const u = buildCourse(s).gates.map((g, i) => baseAt(i) + angDiff(Math.atan2(g.z / RZ, g.x / RX), baseAt(i)))
+            for (let i = 0; i < N_GATES - 1; i++) {
+                const gap = u[i + 1] - u[i]
+                if (gap <= 0 || gap < (1 - 2 * GATE_JITTER) * slot - 1e-9 || gap > (1 + 2 * GATE_JITTER) * slot + 1e-9) return false
+            }
+            const wgap = u[0] + Math.PI * 2 - u[N_GATES - 1]
+            return wgap >= (1 - GATE_JITTER) * slot - 1e-9 && wgap <= (1 + GATE_JITTER) * slot + 1e-9
+        }))
+    // the claim #6847 restores: distinct seeds ⇒ distinct courses
+    ok('course: distinct seeds lay distinct courses', new Set(seeds.map(layout)).size === seeds.length)
+    // and the GP inherits it: four season seeds ⇒ four distinct races, on
+    // every base checked (0..63 all lay four; the pin holds the probed set)
+    ok('course: every GP season lays four distinct races',
+        Array.from({ length: 64 }, (_, base) => base).every((base) =>
+            new Set(seriesSeeds(base).map(layout)).size === GP_RACES))
 }
 
 // 2. determinism: seed + identical pads ⇒ identical hashes; other seeds differ;
