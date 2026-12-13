@@ -88,12 +88,14 @@
 //      spawn floor, the lift floor and the life base in the draw loop, the push
 //      gate, and the consequence — the worst wisp (lowest spawn × lowest lift ×
 //      shortest life) still ends above the hull top (+6.2);
-//   19. wayfinding (QA #6945 item 2) — salvageTarget(g) is the pure read of
-//      "where next": carrying → the nearest rig; empty → the nearest SURVEYED
-//      wreck, else the nearest wreck (the survey target — a first-timer gets a
-//      heading from the first second); done or empty field → null. The HUD
-//      line and the off-frame chevron are presentation mirrors; nothing
-//      enters stateOf or the hash;
+//   19. wayfinding (QA #6945 item 2, intent leg #6988) — salvageTarget(g) is
+//      the pure read of "where next": carrying → a rig; empty → a SURVEYED
+//      wreck, else a wreck (the survey target — a first-timer gets a heading
+//      from the first second); done or empty field → null. The pick inside
+//      the candidate list is the intent law (#6988): within WAYFIND_CONE of
+//      the nose, the aimed candidate closest to it wins; the nearest is the
+//      fallback when nothing is aimed. The HUD line and the off-frame
+//      chevron are presentation mirrors; nothing enters stateOf or the hash;
 //   20. the survey vantage (#6948, #6945 item 1) — surveyVantage(g) is the
 //      derived chase-rig law: the nearest UNSURVEYED wreck and how hard the
 //      rig wants to sit high and back (1 inside VANTAGE_FULL, a linear ramp
@@ -2310,10 +2312,13 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
     }
 }
 
-// — 19. wayfinding (QA #6945 item 2) — the one target worth heading for —
-// salvageTarget(g): carrying → nearest rig; empty → nearest SURVEYED wreck,
-// else nearest wreck (the survey target); done/empty field → null. Pure read:
-// the hash never sees it. The HUD line and the off-frame chevron mirror it.
+// — 19. wayfinding (QA #6945 item 2, intent leg #6988) — the one target
+// worth heading for —
+// salvageTarget(g): carrying → a rig; empty → a SURVEYED wreck, else a
+// wreck (the survey target); done/empty field → null. The pick is the
+// intent law (#6988): within WAYFIND_CONE of the nose the aimed candidate
+// closest to it wins, the nearest is the fallback. Pure read: the hash
+// never sees it. The HUD line and the off-frame chevron mirror it.
 {
     const field = () => {
         const g = makeGame(4242)
@@ -2330,22 +2335,36 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         return g
     }
     // (a) empty → surveyed-first, not nearest: the unsurveyed at 60 m loses
-    // to the surveyed at 100 m — the winchable one is the job.
+    // to the surveyed at 100 m — the winchable one is the job. The nose at
+    // +x aims the (100,0) wreck (err 0, in-cone), so the intent leg names
+    // it too — surveyed-first holds under both readings (#6988).
     {
-        const tg = salvageTarget(field())
+        const g = field()
+        g.ship.heading = Math.PI / 2
+        const tg = salvageTarget(g)
         ok('salv: empty — surveyed first, not nearest',
             tg && tg.kind === 'wreck' && tg.x === 100 && Math.abs(tg.dist - 100) < 1e-9,
             tg ? `${tg.kind} @ ${tg.x},${tg.z} d ${tg.dist}` : 'null')
     }
-    // (b) zero surveyed → the nearest wreck IS the survey target — a
-    // first-time player gets a heading from the first second (#6945's ask).
+    // (b) zero surveyed → the wrecks are the survey targets and the nose
+    // picks among them: heading 0 aims the (0,200) wreck, so it is named
+    // (#6988's leg); nose away from all three the NEAREST is the fallback —
+    // a first-time player gets a heading from the first second (#6945's
+    // ask) either way.
     {
         const g = field()
         g.wrecks.forEach((w) => { w.surveyed = false })
         const tg = salvageTarget(g)
-        ok('salv: nothing surveyed — the nearest wreck is the survey target',
-            tg && tg.kind === 'wreck' && tg.x === -60 && Math.abs(tg.dist - 60) < 1e-9,
+        ok('salv: nothing surveyed — the aimed wreck is the survey target',
+            tg && tg.kind === 'wreck' && tg.x === 0 && tg.z === 200 && Math.abs(tg.dist - 200) < 1e-9,
             tg ? `${tg.kind} @ ${tg.x} d ${tg.dist}` : 'null')
+        const g2 = field()
+        g2.wrecks.forEach((w) => { w.surveyed = false })
+        g2.ship.heading = Math.PI // nose along -z → nothing aimed
+        const tg2 = salvageTarget(g2)
+        ok('salv: nothing surveyed, nothing aimed — the nearest wreck is the survey target',
+            tg2 && tg2.kind === 'wreck' && tg2.x === -60 && Math.abs(tg2.dist - 60) < 1e-9,
+            tg2 ? `${tg2.kind} @ ${tg2.x} d ${tg2.dist}` : 'null')
     }
     // (c) carrying → the nearest rig, whatever the field holds.
     {
@@ -2389,6 +2408,62 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
         ok('salv: pure — 50 reads move nothing, and the hash is untouched',
             JSON.stringify({ wrecks: g.wrecks, rigs: g.rigs, ship: g.ship, winch: g.winch }) === snap &&
             hashState(g) === h0)
+    }
+    // (h) the deferred judgment itself (#6988): two opposite-bearings
+    // surveyed wrecks, the near one 100 m BEHIND and the far one 200 m
+    // ahead. The old law named the nearer whatever the nose did — banking
+    // for the far one rowed against the HUD. The intent law follows the
+    // steer: nose at the far one names the far one (not the nearest), and
+    // banking back names the near one past an even-nearer off-nose rival.
+    // The survey rings still mark both — only the named target moves.
+    {
+        const two = () => {
+            const g = field()
+            g.wrecks = [
+                { x: 0, z: -100, surveyed: true, progress: SURVEY_HOLD, kind: 0, tilt: 0, mast: 1 },
+                { x: 0, z: 200, surveyed: true, progress: SURVEY_HOLD, kind: 2, tilt: 0, mast: 1 },
+            ]
+            return g
+        }
+        const tg = salvageTarget(two()) // heading 0 → nose along +z
+        ok('salv: intent — the nose names the far wreck over the near one behind',
+            tg && tg.kind === 'wreck' && tg.z === 200 && Math.abs(tg.dist - 200) < 1e-9,
+            tg ? `${tg.kind} @ z ${tg.z} d ${tg.dist}` : 'null')
+        const g2 = two()
+        g2.ship.heading = Math.PI // banked: nose along -z, at the near wreck…
+        g2.wrecks.push({ x: 45, z: -80, surveyed: true, progress: SURVEY_HOLD, kind: 1, tilt: 0, mast: 1 }) // …but (45,-80) is nearer (92 m) and ~29° off the nose
+        const tg2 = salvageTarget(g2)
+        ok('salv: intent — banking back names what the nose is on, not the nearer off-nose rival',
+            tg2 && tg2.kind === 'wreck' && tg2.z === -100 && Math.abs(tg2.dist - 100) < 1e-9,
+            tg2 ? `${tg2.kind} @ z ${tg2.z} d ${tg2.dist}` : 'null')
+    }
+    // (i) in-cone, closest-to-the-nose beats nearer-off-nose: (40,60) is
+    // 33.7° off the nose at 72 m; (0,300) is dead ahead at 300 m. The old
+    // law named the 72 m one; the player is steering at the 300 m one, so
+    // the law names it — the read says where the nose points.
+    {
+        const g = field()
+        g.wrecks = [
+            { x: 40, z: 60, surveyed: true, progress: SURVEY_HOLD, kind: 0, tilt: 0, mast: 1 },
+            { x: 0, z: 300, surveyed: true, progress: SURVEY_HOLD, kind: 2, tilt: 0, mast: 1 },
+        ]
+        const tg = salvageTarget(g) // heading 0 → nose along +z
+        ok('salv: intent — the aimed wreck beats the nearer one off-nose',
+            tg && tg.kind === 'wreck' && tg.z === 300 && Math.abs(tg.dist - 300) < 1e-9,
+            tg ? `${tg.kind} @ z ${tg.z} d ${tg.dist}` : 'null')
+    }
+    // (j) carrying obeys the same law — one law shape for both lists: nose
+    // at +x aims the (400,0) rig (err 0) over the nearer (0,-300) one
+    // behind; nose at +z aims nothing and the nearest rig is the fallback
+    // (pin (c) above).
+    {
+        const g = field()
+        g.winch.state = 'hooked'
+        g.ship.heading = Math.PI / 2
+        const tg = salvageTarget(g)
+        ok('salv: intent — carrying, the aimed rig beats the nearer one behind',
+            tg && tg.kind === 'rig' && tg.x === 400 && Math.abs(tg.dist - 400) < 1e-9,
+            tg ? `${tg.kind} @ x ${tg.x} d ${tg.dist}` : 'null')
     }
     // (g) the render mirrors the law — the HUD line and the chevron read it.
     {

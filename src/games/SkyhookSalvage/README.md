@@ -711,3 +711,46 @@ design. Both are noted, not changed.
 player-settable threshold; the callout replacement drops the intro queue when it fires (a
 rare double-ping window, by design — the payout is worth more than a welcome line).
 
+
+## The nose names what it points at (wayfinding intent leg, #6988)
+
+The #6957 deferred judgment is built out: `salvageTarget` named the *nearest*
+candidate whatever the nose did, so two opposite-bearings surveyed wrecks made
+the HUD row against the steer — bank for the far one and the read still named
+the one behind. The law now reads intent first:
+
+- **the nose cone** (`WAYFIND_CONE`, 50°): among the candidates inside it, the
+  one **closest to the nose** is named — the target the player is actually
+  steering at;
+- **the nearest fallback**: when the nose points at nothing (a fresh run's
+  first-second heading, every candidate off-nose) the nearest candidate is
+  named — the pre-#6988 behavior, unchanged;
+- **one law shape, both lists**: rigs while carrying, surveyed wrecks (else
+  wrecks) empty — the pick is a single rule, so carrying gets the same feel as
+  walking.
+
+It is still a pure read: heading is read, never written; the hash never sees
+the law; the sim never calls `salvageTarget` — the SALV HUD line, the off-frame
+chevron and the browser proofs mirror it, and the attract autopilot keeps its
+own covered-wreck preference (slice 12), so no pinned stream can move.
+
+**Pins:** skyhookcheck §19 — (a)/(b) re-scoped to the new pick; (h) the
+deferred judgment itself (the opposite-bearings pair: the nose names the far
+one over the near one behind, and banking back names what the nose is on past
+an even-nearer off-nose rival); (i) aimed beats nearer-off-nose; (j) carrying
+obeys the same law. Mutant proven: `aimed || near` → `near` fails four pins;
+restored, 254/254 green.
+
+**Browser proof (seed 11, real Chrome, real key events):** survey two wrecks,
+then bank the nose onto the far one (7° off) while the near one sits 87° off-nose
+and 60 m closer — the hook, an independent node-side re-implementation of the
+law, and the drawn `SALV 353° 135m` all name the far aimed one. Bank off every
+surveyed wreck and the law falls back to the nearest (95 m) with the HUD line
+and the off-frame chevron mirroring it. Zero page errors; the sim ran through
+both surveys untouched by the law (pure read, as pinned).
+
+**Honest gaps:** the urgent boost still matches the autopilot climb condition,
+not a player-settable threshold; the callout replacement still drops the intro
+queue when it fires (by design); the read still names ONE target at a time —
+the rings mark both wrecks, but the line names the one the nose is on (by
+design since #6988: cycling or a dual read is a taste call, not a gap).

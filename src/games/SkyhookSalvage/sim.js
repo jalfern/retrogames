@@ -286,28 +286,55 @@ export function surveyedCount(g) {
     return g.wrecks.reduce((n, w) => n + (w.surveyed ? 1 : 0), 0)
 }
 
-// — the wayfinding law (QA #6945 item 2) —
+// — the wayfinding law (QA #6945 item 2, intent leg #6988) —
 // The one target the player should head for next, as a pure read of the
-// field. Carrying a load (hooked or hauling) → the nearest rig — the
-// delivery is the job. Empty → the nearest SURVEYED wreck (the winchable
-// one); with nothing surveyed yet, the nearest wreck — the survey target,
-// so a first-time player has a heading from the first second. Stowed
-// wrecks leave g.wrecks (the sim filters them out), so the field needs no
-// done/stowed filter here. Pure: reads state, never moves it, no rng —
-// same contract as windAt/moonDim/cellTease; the hash never sees this law.
-// bearing follows the heading convention (fx = sin h, fz = cos h), the
-// same as steerTo's — atan2(dx, dz), world frame, radians.
+// field. Carrying a load (hooked or hauling) → a rig — the delivery is the
+// job. Empty → a SURVEYED wreck (the winchable one); with nothing surveyed
+// yet, a wreck — the survey target, so a first-time player has a heading
+// from the first second. Stowed wrecks leave g.wrecks (the sim filters
+// them out), so the field needs no done/stowed filter here. Pure: reads
+// state, never moves it, no rng — same contract as windAt/moonDim/cellTease;
+// the hash never sees this law. bearing follows the heading convention
+// (fx = sin h, fz = cos h), the same as steerTo's — atan2(dx, dz), world
+// frame, radians.
+//
+// The intent leg (#6988 — the deferred #6957 single-target judgment): the
+// law names the candidate closest to the NOSE, not the closest thing in the
+// world. Within the forward cone (|bearing error| <= WAYFIND_CONE) the
+// aimed candidate wins; outside it, or with nothing aimed, the nearest is
+// the fallback — the first-second heading and every off-nose case keep
+// today's behavior. Two opposite-bearings surveyed wrecks no longer make
+// the HUD row against the steer: bank for the far one and the far one is
+// named. One law shape for both candidate lists (rigs while carrying,
+// wrecks empty), so the pick is a single rule. Heading is read, never
+// written; the sim never calls this — the HUD line, the chevron and the
+// browser proofs mirror it, and the attract autopilot keeps its own
+// covered-wreck preference (slice 12), so no pinned stream can move.
+export const WAYFIND_CONE = (50 * Math.PI) / 180 // rad — the nose's forward cone
+
 export function salvageTarget(g) {
     if (!g || g.done) return null
     const carrying = g.winch.state === 'hooked' || g.winch.state === 'hauling'
     const s = g.ship
     const at = (list, kind) => {
-        let best = null
+        let near = null // the fallback — the nearest candidate
+        let aimed = null // the intent — the aimed candidate closest to the nose
+        let aimedErr = Infinity
         for (const c of list) {
-            const d = Math.hypot(c.x - s.x, c.z - s.z)
-            if (!best || d < best.dist) best = { kind, x: c.x, z: c.z, dist: d }
+            const dx = c.x - s.x
+            const dz = c.z - s.z
+            const d = Math.hypot(dx, dz)
+            if (!near || d < near.dist) near = { kind, x: c.x, z: c.z, dist: d }
+            // the heading's own error frame — the same wrap steerTo uses
+            let err = Math.atan2(dx, dz) - s.heading
+            while (err > Math.PI) err -= Math.PI * 2
+            while (err < -Math.PI) err += Math.PI * 2
+            if (Math.abs(err) <= WAYFIND_CONE && Math.abs(err) < aimedErr) {
+                aimedErr = Math.abs(err)
+                aimed = { kind, x: c.x, z: c.z, dist: d }
+            }
         }
-        return best
+        return aimed || near
     }
     const best = carrying
         ? at(g.rigs, 'rig')
