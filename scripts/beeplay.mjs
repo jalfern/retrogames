@@ -122,8 +122,11 @@ await wait(400)
     r.check('R (held) + thrust outruns the walk cap — the advertised sprint key is alive', v > 4.5, `|v|=${v.toFixed(2)} m/s`)
     await page.keyboard.up('Space')
     await page.keyboard.up('KeyR')
-    await wait(200)
-    r.check('releasing R drops back under the sprint threshold', Math.hypot(...(() => { const q = sp; return [q.vx, q.vy, q.vz] })()) >= 0)
+    await wait(500)
+    const sp2 = await probe()
+    const v2 = Math.hypot(sp2.vx, sp2.vy, sp2.vz)
+    // drag 3.2/s → e^-1.6 ≈ 0.2 of the sprint speed remains after 500 ms
+    r.check('releasing R + thrust lets drag bleed the speed back down', v2 < v * 0.5, `|v|=${v.toFixed(2)}→${v2.toFixed(2)} m/s`)
 }
 
 // ---------------- the flight: flowers + hive, arrows + space only ----------------
