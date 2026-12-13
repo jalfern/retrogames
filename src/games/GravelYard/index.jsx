@@ -847,11 +847,28 @@ export default function GravelYard() {
                         Math.round(sy2 + (ty2 + 14 - sy2) * q - Math.sin(q * Math.PI) * 10), 2, 2)
                 }
             }
+            // #7026 art pass: gauge bezel. The plant gauges were flat #120c08
+            // slabs — with an empty hopper the meter read as a missing-sprite
+            // hole in the dirt. Inset well + sunlit top-left rim + shaded
+            // bottom-right rim + scale ticks: a gauge at rest reads as a dial.
+            const gauge = (x, y, w, h, ticks = 0) => {
+                ctx.fillStyle = '#3a2c20'
+                ctx.fillRect(x - 2, y - 2, w + 4, h + 4)
+                ctx.fillStyle = '#120c08'
+                ctx.fillRect(x, y, w, h)
+                ctx.fillStyle = 'rgba(255,214,140,0.30)'
+                ctx.fillRect(x - 2, y - 2, w + 4, 1)
+                ctx.fillRect(x - 2, y - 2, 1, h + 4)
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'
+                ctx.fillRect(x - 2, y + h + 1, w + 4, 1)
+                ctx.fillRect(x + w + 1, y - 2, 1, h + 4)
+                ctx.fillStyle = 'rgba(240,232,208,0.35)'
+                for (let i = 1; i <= ticks; i++) ctx.fillRect(x + Math.round((w * i) / (ticks + 1)), y + 1, 1, 1)
+            }
             // gate dial on the console face
             {
                 const [cx, cy] = cellPx(CONSOLE_FRONT[0], CONSOLE_FRONT[1])
-                ctx.fillStyle = '#120c08'
-                ctx.fillRect(cx + 4, cy + 2, 24, 10)
+                gauge(cx + 4, cy + 2, 24, 10)
                 ctx.fillStyle = g.plant.gate === 'wide' ? '#58d048' : g.plant.gate === 'medium' ? '#f8d038' : '#f09030'
                 ctx.font = '6px "Press Start 2P", monospace'
                 ctx.fillText(g.plant.gate === 'wide' ? 'WIDE' : g.plant.gate === 'medium' ? 'MED' : 'NARO', cx + 5, cy + 9)
@@ -859,13 +876,12 @@ export default function GravelYard() {
             // hopper fill meter on the funnel face
             {
                 const [hx, hy] = cellPx(HOPPER_FRONT[0], HOPPER_FRONT[1])
-                ctx.fillStyle = '#120c08'
-                ctx.fillRect(hx + 4, hy + 20, 24, 8)
+                gauge(hx + 4, hy + 20, 24, 8, 3)
                 ctx.fillStyle = g.plant.hopperWet > 0 ? '#58a8d8' : '#c8b890'
                 ctx.fillRect(hx + 5, hy + 21 + (6 - Math.min(6, g.plant.hopper)), 22, Math.min(6, g.plant.hopper))
                 if (g.plant.running) {
                     const frac = Math.min(1, g.plant.t / (120 + 15 * g.plant.batch))
-                    ctx.fillStyle = '#120c08'; ctx.fillRect(hx + 4, hy + 12, 24, 4)
+                    gauge(hx + 4, hy + 12, 24, 4)
                     ctx.fillStyle = '#58d048'; ctx.fillRect(hx + 5, hy + 13, Math.round(22 * frac), 2)
                 }
                 if (g.plant.jammed) {
