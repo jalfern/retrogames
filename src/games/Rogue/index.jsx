@@ -116,11 +116,11 @@ const CRT_CSS = `
 .rogue-crt-overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 40;
   background:
-    // #5925 — ambient phosphor haze: black-over-black scanlines can't read on a
-    // dark tube, so the glass itself carries a faint green wash (lit, not flat).
-    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.055) 0%, rgba(70,255,140,0.02) 45%, rgba(0,0,0,0) 75%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 1px, transparent 1px, transparent 3px),
-    radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,0.55) 100%);
+    // #5925 — ambient phosphor haze, dosed up again in the #6844 art pass:
+    // the tube interior reads as a tube, not a void.
+    radial-gradient(ellipse at 50% 42%, rgba(70,255,140,0.10) 0%, rgba(70,255,140,0.045) 45%, rgba(0,0,0,0) 78%),
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.34) 0px, rgba(0,0,0,0.34) 1px, transparent 1px, transparent 3px),
+    radial-gradient(ellipse at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.66) 100%);
   animation: rogueCrtFlicker 3.6s ease-in-out infinite;
 }
 @keyframes rogueCrtFlicker {
@@ -608,7 +608,9 @@ export default function RogueGame() {
   const paused = phase !== 'playing'
 
   const base = {
-    background: '#000',
+    // #6844: the tube's interior — a deep green-black radial, not a dead
+    // void (one hue, the phosphor family the #5925 pass first dosed).
+    background: 'radial-gradient(ellipse at 50% 42%, #07190d 0%, #030e07 58%, #010603 100%)',
     color: '#aaa',
     fontFamily: '"Courier New", Courier, monospace',
     fontSize: '15px',
