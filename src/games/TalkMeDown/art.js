@@ -175,28 +175,54 @@ function stampPlate(g, r, stamp) {
 // #1373: `sag` bows the wire sideways at mid-span — loose wire hangs, it does
 // not run in ruler-straight parallel lines. Deterministic per wire index, so
 // every frame draws the same snake.
-function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0) {
+// #6826: conductor language — a wire is a cylinder seated in a channel, not a
+// flat stroke. Contact shadow sinks it into the bed; a dark right edge + pale
+// left sheen give the round shading; a lit wire wears two soft rings that
+// breathe on the render clock, so "lit" reads at play scale (the 1px filament
+// core alone never did). Look-only: the sim and hash never hear the tick.
+function drawWireShape(g, x0, y0, x1, y1, color, lit, pulse, sag = 0, tick = 0) {
     const midY = (y0 + y1) / 2
+    const path = (ox, oy) => {
+        g.beginPath(); g.moveTo(x0 + ox, y0 + oy)
+        g.bezierCurveTo(x0 + sag + ox, midY + oy, x1 + sag + ox, midY + oy, x1 + ox, y1 + oy)
+    }
+    // contact shadow first: everything else sits ON it, so the wire reads as
+    // standing proud of the bed instead of pasted on it
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 4
+    path(2, 1)
+    g.stroke()
     // #3950: casing sheath for dark wires — draw the fat pale path first, the
     // dark core on top, so BLACK keeps a visible silhouette on the dark plate.
     const cs = lit ? P.wireCaseHi[color] : P.wireCase[color]
     if (cs && !pulse) {
         g.strokeStyle = cs; g.lineWidth = 5
-        g.beginPath(); g.moveTo(x0, y0)
-        g.bezierCurveTo(x0 + sag, midY, x1 + sag, midY, x1, y1)
+        path(0, 0)
         g.stroke()
+    }
+    // lit halo: two rings in the wire's own hue, breathing slow (look-only)
+    if (lit && !pulse) {
+        const b = 0.5 + 0.5 * Math.sin(tick / 9)
+        g.strokeStyle = P.wire[color] + '22'; g.lineWidth = 8
+        path(0, 0); g.stroke()
+        g.strokeStyle = P.wire[color] + (b > 0.5 ? '40' : '2e'); g.lineWidth = 5
+        path(0, 0); g.stroke()
     }
     g.strokeStyle = lit ? P.wireHi[color] : P.wire[color]
     g.lineWidth = 3
     if (pulse) { g.strokeStyle = '#ffffff'; g.lineWidth = 4 }
-    g.beginPath(); g.moveTo(x0, y0)
-    g.bezierCurveTo(x0 + sag, midY, x1 + sag, midY, x1, y1)
+    path(0, 0)
     g.stroke()
+    if (!pulse) {
+        // cylinder shading: dark right edge, pale left sheen
+        g.lineWidth = 1
+        g.strokeStyle = 'rgba(0,0,0,0.4)'; path(1, 0); g.stroke()
+        g.strokeStyle = lit ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.22)'
+        path(-1, 0); g.stroke()
+    }
     g.lineWidth = 1
     if (lit) { // filament glow core
         g.strokeStyle = 'rgba(255,255,220,0.75)'
-        g.beginPath(); g.moveTo(x0, y0)
-        g.bezierCurveTo(x0 + sag, midY, x1 + sag, midY, x1, y1)
+        path(0, 0)
         g.stroke()
     }
 }
@@ -253,7 +279,7 @@ export function drawNeon(g, r, m, cursorSub, pulseWire, tick) {
             g.beginPath(); g.moveTo(x + 1, bot - 2); g.quadraticCurveTo(x + 6 + sag, midY + 4, x + 5, midY + 10); g.stroke()
             g.lineWidth = 1
         } else {
-            drawWireShape(g, x, top + 2, x + 2, bot - 2, w.color, lit, pulseWire === i && tick % 12 < 6, sag)
+            drawWireShape(g, x, top + 2, x + 2, bot - 2, w.color, lit, pulseWire === i && tick % 12 < 6, sag, tick)
         }
         if (cursorSub === i && !m.solved) {
             // #3950: the 9x3 px dash alone was unreadable — players took strikes
