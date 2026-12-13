@@ -27,6 +27,7 @@ const MESSAGES = [
     'HIT THE LIP HOT TO FLY THE GAP',
     'TIME THE SWEEPING BARS · THE OPEN SIDE WAITS',
     'SPACE / A: TRICK HOP — SKIPS BARS, COSTS SPEED',
+    'HOLD A AIRBORNE: EVERY SPIN LANDED = +150',
     'GATES ARM FOR SHELVES 6 TO 10 · FALL LATE, RETURN AT THE GATE',
     'GOLD SILVER BRONZE · TEN SKY SHELVES',
 ]
@@ -221,6 +222,9 @@ const MarbleRushGame = () => {
             bumper: () => { audioController.playTone(720, 0.06, 'square', 0.12); audioController.playTone(1080, 0.09, 'square', 0.1, 0.06) },
             jump: () => audioController.playSweep(240, 620, 0.22, 'sine', 0.09),
             hop: () => audioController.playSweep(300, 700, 0.16, 'triangle', 0.08),
+            spin: () => audioController.playSweep(420, 840, 0.14, 'sine', 0.045),
+            trick: (n) => audioController.playTone(620 + Math.min(n, 8) * 90, 0.06, 'square', 0.055),
+            bank: () => { audioController.playTone(784, 0.09, 'triangle', 0.1); audioController.playTone(1175, 0.15, 'triangle', 0.09, 0.08) },
             land: () => { audioController.playNoise(0.09, 0.09); audioController.playTone(90, 0.09, 'sine', 0.12) },
             fall: () => audioController.playSweep(320, 60, 0.9, 'sawtooth', 0.12),
             gate: () => { audioController.playTone(660, 0.1, 'triangle', 0.11); audioController.playTone(990, 0.16, 'triangle', 0.1, 0.09) },
@@ -250,7 +254,18 @@ const MarbleRushGame = () => {
                 }
                 if (e.type === 'jump') { sfx.jump(); if (hud.pop) { hud.pop.textContent = 'SKY SHOT!'; hud.pop.style.opacity = 1 }; flashPop = 1 }
                 if (e.type === 'hop') { sfx.hop(); flashPop = Math.max(flashPop, 0.55) }
-                if (e.type === 'land') { sfx.land(); shake = Math.min(0.4, shake + 0.14) }
+                if (e.type === 'spin') { sfx.spin() }
+                if (e.type === 'trick') {
+                    sfx.trick(e.n); flashPop = Math.max(flashPop, 0.5)
+                    if (hud.pop) { hud.pop.textContent = `SPIN ×${e.n}`; hud.pop.style.opacity = 1 }
+                }
+                if (e.type === 'land') {
+                    sfx.land(); shake = Math.min(0.4, shake + 0.14)
+                    if (e.tricks > 0) {
+                        sfx.bank(); flashPop = 1
+                        if (hud.pop) { hud.pop.textContent = `TRICK ×${e.tricks} +${e.points}`; hud.pop.style.opacity = 1 }
+                    }
+                }
                 if (e.type === 'sweep') {
                     sfx.sweep(); shake = Math.min(0.55, shake + 0.3); flashPop = 1
                     if (hud.pop) { hud.pop.textContent = 'SWIPED!'; hud.pop.style.opacity = 1 }
@@ -269,7 +284,10 @@ const MarbleRushGame = () => {
                     sfx.respawn(); goFlash = 0.9
                     if (hud.pop) { hud.pop.textContent = 'AT THE GATE'; hud.pop.style.opacity = 1 }
                 }
-                if (e.type === 'fall') { sfx.fall(); shake = Math.min(0.5, shake + 0.32) }
+                if (e.type === 'fall') {
+                    sfx.fall(); shake = Math.min(0.5, shake + 0.32)
+                    if (e.lost > 0 && hud.pop) { hud.pop.textContent = `LOST ×${e.lost}`; hud.pop.style.opacity = 1 }
+                }
                 if (e.type === 'die') {
                     showResult({ kind: gs.cpArmed ? 'cp-fall' : 'fall', t: gs.t, stage: gs.stageIdx + 1, name: courseFor(gs.stageIdx).name, score: gs.score })
                     setMode('over')
@@ -392,7 +410,9 @@ const MarbleRushGame = () => {
                 marble.mesh.rotation.set(h + tw * 1.35, gs.rolling * 0.9 + tw * 2.1, tw * 0.95)
             } else {
                 tumble = 0
-                marble.mesh.rotation.y = gs.rolling * 0.9
+                // the trick spin rides the roll channel: holding A airborne
+                // visibly winds the swirl up past the wheel's own rotation
+                marble.mesh.rotation.y = (gs.rolling + gs.spin) * 0.9
                 marble.mesh.rotation.x = h
             }
             const wantEnv = gs.falling ? Math.max(0.2, 1.3 + gs.y * 0.16) : 1.3
