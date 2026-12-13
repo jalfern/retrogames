@@ -253,6 +253,32 @@ console.log('\n[6] the parity bridge (drawn ≡ ridden)')
     const near = (posAttr.getX(0) - p0.x) ** 2 + (posAttr.getY(0) - p0.y) ** 2 + (posAttr.getZ(0) - p0.z) ** 2 < 1e-4
     ok('stage 1 mesh vertex 0 sits exactly on the manifold', near)
     ok('stage 1 mesh has real extent', posAttr.count > 400)
+    // Floor plates must carry the COURSE hue: buildStage once normalised the hue
+    // before handing it to plateColor (which expects degrees — it nudges ±8° for
+    // banking, then divides by 360 inside hsl()), so every shelf's road rendered
+    // rose-red against its own rails (#6979). Median plate hue must sit within
+    // the banking nudge of course.hue.
+    const colAttr = built.mesh.geometry.getAttribute('color')
+    const uvAttr = built.mesh.geometry.getAttribute('uv')
+    const c0 = courseFor(0)
+    const hslTmp = { h: 0, s: 0, l: 0 }
+    const cTmp = new THREE.Color()
+    const plateHues = []
+    for (let i = 0; i < colAttr.count; i++) {
+        const sM = uvAttr.getY(i) * 9 // v is in 9 m plate cells
+        if (sM < 3.4 || sM > c0.len - 2.4) continue // start/goal checkers, not plate tone
+        cTmp.setRGB(colAttr.getX(i), colAttr.getY(i), colAttr.getZ(i))
+        cTmp.getHSL(hslTmp, THREE.SRGBColorSpace)
+        if (hslTmp.s < 0.2) continue
+        let hDeg = hslTmp.h * 360
+        while (hDeg - c0.hue > 180) hDeg -= 360
+        while (c0.hue - hDeg > 180) hDeg += 360
+        plateHues.push(hDeg)
+    }
+    plateHues.sort((a, b) => a - b)
+    const medHue = plateHues[Math.floor(plateHues.length / 2)]
+    ok(`stage 1 floor plates carry the course hue (median ${Math.round(medHue)}° vs ${c0.hue}°)`,
+        plateHues.length > 100 && Math.abs(medHue - c0.hue) <= 12)
 }
 
 console.log('\n[7] stateHash survives JSON snapshot/restore')

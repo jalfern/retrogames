@@ -175,7 +175,10 @@ function makePlateTexture() {
 // Build solid ribbon runs between gaps. Vertex colors: plate shading along s
 // (segment stripes + seam darkening), edge falloff, start/goal checkers.
 export function buildStage(course) {
-    const hue = course.hue / 360
+    // plateColor takes the hue in DEGREES — it nudges ±8° for banking and
+    // divides by 360 inside hsl(). Normalising here once made every shelf's
+    // road render rose-red against its own rails (#6979).
+    const hue = course.hue
     const group = new THREE.Group()
     const step = 1.5
     const runs = []
