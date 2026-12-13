@@ -57,17 +57,17 @@ const SEEDS = [7, 42, 99, 1234, 6168, 424242];
 const DT = 1 / 60;
 const FINISH_CAP = 240;
 
-// sim.js constants (not exported; mirrored, checked 2026-12-12 at 068b78d)
+// sim.js constants (not exported; mirrored, checked 2026-12-13 at rung 46)
 const TRICK_RATE = 9.5;    // sim.js:187 — flat spin rad/s
 const FLIP_RATE = 11.0;    // sim.js:194 — back-flip pitch rad/s (brake alone)
 const HAND_RATE = 7.0;     // sim.js:196 — handstand nose-down rad/s
 const HAND_VERT = 1.15;    // sim.js:197 — inverted read threshold (rad)
-const HAND_STEP = 0.4;     // sim.js:198 — s inverted per handstand pay
-const HAND_CAP = 3;        // sim.js:204 — pays per air
+const HAND_STEP = 0.16;    // sim.js:198 — s inverted per handstand pay (rung 46)
+const HAND_CAP = 3;        // sim.js:209 — pays per air
 // the wind-up windows the census tests airs against:
 const T_FLIP = FLIP_BAND / FLIP_RATE;                        // 0.517 s brake-alone
 const T_SPIN = (Math.PI * 2 - 0.6) / TRICK_RATE;             // 0.598 s A held
-const T_HAND = HAND_VERT / HAND_RATE + HAND_CAP * HAND_STEP; // 1.364 s committed
+const T_HAND = HAND_VERT / HAND_RATE + HAND_CAP * HAND_STEP; // 0.644 s committed (rung 46)
 
 function newAir(arm) {
   return {

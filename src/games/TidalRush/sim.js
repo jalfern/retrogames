@@ -189,18 +189,23 @@ const BARREL_RATE = 10.0      // rad/s barrel roll while steer is pinned airborn
 // #3276 flips + handstands — pitch verbs on the SAME six bits the wire already
 // carries: brake-alone airborne tips the nose over the tail (FLIP, harder than
 // a flat spin, worth more); brake WITH throttle commits nose-down past vertical
-// and HOLD it (HANDSTAND, paid by the half-second inverted). Autopilots never
+// and HOLD it (HANDSTAND, paid per inverted chunk — rung 46). Autopilots never
 // brake, so a flip/handstand is always a committed input — never an accident.
 const FLIP_RATE = 11.0        // rad/s back-flip pitch while brake held alone
 export const FLIP_BAND = Math.PI * 2 - 0.6 // rotation that banks the flip (stepCraft's pay check rides this)
 const HAND_RATE = 7.0         // rad/s nose-down pitch while brake + throttle held
 const HAND_VERT = 1.15        // rad nose-down past which the rider reads inverted
-const HAND_STEP = 0.4         // seconds inverted per payment — rung 23: the
-// window must fit the air the game generates. 3 × 0.5 + the 0.164 s nose-down
-// = 1.664 s of committed air vs the 1.45 s census ceiling (probe26): the
-// full charge was unreachable by 15%. 0.4 puts the window (1.364 s) inside
-// the ceiling with 5 ticks of margin — the largest 0.1 step that fits.
-const HAND_PAY = 150          // points per inverted half-second
+const HAND_STEP = 0.16        // seconds inverted per payment — rung 23 set
+// this law, rung 46 (#6921) re-fit it: the window must fit the air the game
+// generates. Rung 23 fit the 1.45 s census ceiling of its day (3 × 0.5 +
+// 0.164 = 1.664 s → 0.4 → 1.364 s window). Rung 44's launch law cut hand-armed
+// airs to a 0.70–0.72 s ceiling (probe-tidal-air-census), so 1.364 s never
+// fit and the advertised full 3/3 charge could never pay — only partial
+// chunks did. 0.16 is the largest 0.01 step whose window (0.164 + 3 × 0.16 =
+// 0.644 s) fits the 0.70 s ceiling with ≥3 ticks (0.05 s) of margin:
+// (0.70 − 0.164 − 0.05)/3 = 0.162. Trick economy holds: 0.644 > spin 0.598
+// > flip 0.517.
+const HAND_PAY = 150          // points per inverted chunk (rung 46: 0.16 s each)
 const HAND_CAP = 3            // pays per air — the hold must end sometime
 const AIR_BONUS_RATE = 50     // score per second of hang-time under a landed trick
 const AIR_BONUS_CAP = 100     // a 2 s send gets the whole cap
@@ -1006,8 +1011,9 @@ function stepCraft(gs, c, pad) {
         if (Math.abs(c.steer) > 0.7) c.rollSpin += Math.sign(c.steer) * BARREL_RATE * DT
         // #3276 — the pitch verbs. Brake alone tips back (a FLIP winds over);
         // brake AND throttle commit harder, nose past vertical — hold it and the
-        // handstand pays by the half-second. The air belongs to whichever trick
-        // lands (or pays) first: spin/barrel/flip score only on an unclaimed air.
+        // handstand pays per inverted chunk (rung 46: 0.16 s each). The air belongs
+        // to whichever trick lands (or pays) first: spin/barrel/flip score only on
+        // an unclaimed air.
         const up = pad.throttle > 0.5
         // #3280: GRAB — the style half of a pitch trick. The brake bit IS the
         // commit, so the pose hangs off it: brake alone = FLIP grab at the rail,
