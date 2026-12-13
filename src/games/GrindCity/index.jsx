@@ -5360,6 +5360,14 @@ const GrindCityGame = () => {
                     lastRace = null
                     visSquash = 0; attractV = style0; attractLoop = 1
                     visWreck = 0; wreckBuf.full = false; wreckBuf.spinSign = 0; wreckBuf.ret = 0; visNose = 0   // slice 118 — the lobby never rides a wreck; #5037 — nor a nose load
+                    // #6854 — total forgetting reaches the camera siblings too.
+                    // visCarve/visBank/visTuck/visStreak/visCrouch only advance
+                    // in the rAF draw pass, so a reset that leaves them standing
+                    // lets the frames between two drives bleed view residue into
+                    // state() — the determinism contract then sees release()-era
+                    // camera timing, not the sim. Zero them all here (the draw
+                    // pass re-smooths from zero on the first frame).
+                    delete carveBuf.carv; visCarve = 0; visBank = 0; visTuck = 0; visStreak = 0; visCrouch = 0
                     sim = makeGame(seed >>> 0, modeRef.current)
                     wearReset(wear); wearBlit(wear); puddleReset(puddles); ripples.reset()   // #3941 slice 170: the harness reset drops in on clean concrete; slice 198: on standing water; slice 202: and on still rings
                     polishReset(polish); polishLayer.refresh(polish)   // #3941 slice 172: the harness reset drops in on clean steel
