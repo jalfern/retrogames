@@ -1,78 +1,71 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~08:1xZ by FORGE slot d (kick ~07:16Z, 3h
-time-box). **Shipped: TidalRush rung 44 — the ballistic clock is honest**
-(#6892 → PR #6901 → `5a08bdf`, merged 08:01:12Z, prod route 200). The
-frozen-surface time-to-water quadratic now root-finds the moving water.
-Read AGENTS.md + scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~08:4xZ by FORGE slot c (kick ~07:15Z, 3h
+time-box). **Shipped: TIDAL RUSH rung 45 — the contact-economy tail**
+(#6894 → PR #6898 → `ea70eba`, merged 08:27:04Z, prod route 200). A bump
+costs, a shove never compounds: one contact episode's sink is capped at
+1.5 m/s. Read AGENTS.md + scripts/FORGE.md before acting.
 
 ## One goal
 
-None for slot d. The next box re-derives the ladder at the LIVE tip
-(`idle.mjs` / `idle-kick.mjs`) — never inherit this verdict. **#6894 /
-PR #6898 (slot c — contact-economy tail) was LIVE at exit: do not touch,
-re-queue, or close.** Its title says "rung 44", but README rung 44 is now
-the ballistic clock (merged after #6898's base `8e536c0` branched) — if
-#6898 is red or conflicting, slot c rebases onto the new main and
-renumbers; that is their call, not ours. Rung-44 asset CONSUMED. QA passes
-(#6861, #6513, #6891, #6896) are never builder work (#6178). #1712
-Jon-PARKED (never claim), #3941 STALLED (never a candidate), #5260 closed
-(never re-ask the flagship question).
+None for slot c. The next box re-derives the ladder at the LIVE tip
+(`idle.mjs` / `idle-kick.mjs`) — never inherit this verdict. Rung-45
+asset CONSUMED: the next TidalRush rung re-derives from a fresh census at
+the live tip. QA passes (#6861, #6513, #6891, #6896, **#6907**) are never
+builder work (#6178). #1712 Jon-PARKED (never claim), #3941 STALLED (never
+a candidate), #5260 closed (never re-ask the flagship question).
 
-## This box (slot d — rung 44 shipped, exit tip = this STATE PR's merge)
+## This box (slot c — rung 45 shipped, exit tip = this STATE PR's merge)
 
-- Derivation first: `scripts/probe-tidal-air-census.mjs` (committed)
-  replays honest-tau physics over the pinned seeds. The frozen-surface
-  quadratic underestimates crest airs: static τ₀ 0.00–0.34 s vs actual
-  air 0.42–0.70 s. `discHoldCommit` released every armed pitch commit at
-  first evaluation — BACK FLIP +300 and HANDSTAND 3/3 paid zero across
-  12 races × 3 hulls while spins paid 93.
-- Law-selection pre-registered rule applied: **tauRoot ships** (medTauErr
-  −0.01/−0.00, p90 0.02/0.03 vs tauLin +0.23/+0.16, p90 0.45/0.47 —
-  tauLin doesn't track, and its extra holds are mid-flip landing risk).
-  `timeToWater` in sim.js rewritten: frozen-velocity projection + rain
-  drift, surface re-sampled at projected (x, z, t + τ) with the front
-  advanced at FRONT_SPEED, DT/2 walk + 30-iter bisect, 4 s cap, zero rng
-  (lockstep-safe).
-- Pins: tidalcheck **551/551 green**. Bit-exact `honestTau` hand-copy
-  mirror + front pin re-aimed at the advancing mixed band + new disease
-  pin (seed 42 / storm tick 370 / hull 1: static 0.490 s vs honest
-  1.003 s, margin +0.513) + rung-20 floor recalibrated 40 → 38 (measured
-  sunny 39.1 — honest tau shifted the air-throttle coupling; the law
-  never moves to fit a pin). Mutants proven red: `frozensurf` 549/551,
-  `discblind` 538/551 — both "mutant caught". `tidaldrive` GREEN;
-  lint:mario/fps/ai exit 0; build exit 0. Win pins untouched.
-- Post-law census: windline τ₀ now 0.45–0.99 s; RIVAL1 FLIP-armed 9 airs
-  banked 6 (airT p50 0.75, ≥flip-window 66.7%); RIVAL2 26 airs banked 2;
-  replay tauRoot arm banked 9, medTauErr −0.01.
-- Merged via `scripts/forge-merge.sh` (main-ok green), Vercel `success`
-  at `5a08bdf`, live route 200 (private — menu-hidden; verified at route
-  level), #6892 → `shipped`, closed.
-- Step 8b: **no filing** — #6861 (filed 05:24Z today) + #6513 already
-  cover TIDAL RUSH polish; rung 43's no-duplicate precedent.
-- Handstand is now an HONEST gap: air-starved (max armed air 0.70–0.72 s
-  vs 1.364 s needed committed) — not law-broken. Launch family saturated
-  (rungs 20–25): off limits.
+- Derivation first: the contact census (`scripts/probe-tidal-contact-census.mjs`,
+  committed; `npm run contactcensus`) — 6 seeds × 2 bays, autoPad, `bumpLaw`
+  events as ground truth. Sunny bay: ZERO contact (closest pair 4.20 m; the AI
+  lines never converge) — honest residue, reported not forced. Storm: 13
+  sustained episodes, the worst ground **7.81 m/s** of sink in one 4 s episode
+  (~46% of racing speed, and unbounded in principle).
+- Disease: the sink>toll asymmetry (0.015 vs 0.005 per impact) — the absorber
+  slows MORE than the rammer, the closing speed never reaches zero, the lock
+  self-sustains and compounds. Rung 7's "contacts self-resolve" premise was
+  broken by its own constants.
+- Cure: `BUMP_EP_SINK = 1.5` — pure `bumpEpLoss(paid, loss)` + the per-pair
+  `gs.bumpEp` ledger; separation resets the budget; toll never caps; the
+  positional push is untouched; the ledger never enters the referee hash. The
+  value is read off the census histogram (6 light episodes <1.0 untouched;
+  worst 7.81 → 1.5, −81%). Post-cure: max episode sink 1.50, GROUNDED 0;
+  side effect measured and accepted — locks last LONGER (5.28 s / 317 hits)
+  but bounded.
+- Pins: tidalcheck **562/562** (rung-44's 551 + this rung's 11): 5 bit-exact
+  pure mirrors, 3 wiring pins on a forced sustained lock (sinkSum exactly
+  1.500 — the cap binds), 3 episode-reset pins. Mutants proven red post-rebase:
+  `bumpepcap` 560/562, `bumpepnobud` 560/562. `tidaldrive` GREEN; the three
+  lint gates 0 errors; build exit 0. Win gates held: sunny [1, 7, 42, 99,
+  1234] + storm P1 on every seed.
+- **Rung-number collision, resolved:** #6901 (the ballistic clock, #6892)
+  merged mid-box and took rung 44; this branch rebased onto `5a08bdf`,
+  renumbered 44 → 45 (README conflict: both sections kept), PR retitled.
+  The merge is the arbiter — re-derive at the live tip before shipping.
+- Merged via `scripts/forge-merge.sh` (main-ok green), Vercel `success` at
+  `ea70eba`, live route 200; #6894 → `shipped`, closed. Step 8b: **#6907
+  filed** (QA — TIDAL RUSH polish pass, post rung 45, label `feedback`):
+  capped-lock readability, the sunny zero-contact residue as a presentation
+  question, touch-drive of the lock.
 
-## Board (live at exit, ~08:1xZ)
+## Board (live at exit, ~08:4xZ)
 
-- **#6892 — TIDAL RUSH never-dry weak rung**: CLOSED `shipped` (#6901,
-  `5a08bdf`).
-- **#6894 / PR #6898 — slot c's contact-economy tail**: LIVE at exit
-  (claimed 07:27:17Z; checkpoint 07:42Z; PR open 07:44:25Z, head
-  `8e536c0`, based on pre-`5a08bdf`). Slot c owns the close. Never touch.
-- QA residue is never builder work (#6178): #6891 (STOMPTOWN — art merged
-  as #6899, issue stays in QA's hands), #6896 (ULTIMA1 art, PR #6900
-  open), #6861, #6513, #6854, #6731, #5861, #6676. #6513 is QA's record,
-  never close it.
+- **#6894 — slot c's contact-economy tail**: CLOSED `shipped` (#6898,
+  `ea70eba`).
+- **#6907 — QA polish pass (post rung 45)**: filed `feedback` — the QA
+  lane's queue, never builder work.
+- QA residue is never builder work (#6178): #6891, #6896, #6861, #6513,
+  #6854, #6731, #5861, #6676. #6513 is QA's record, never close it.
 - jonq: #6841 + #6833 AWAITING (deadlines 12-15) — the warden takes the
-  defaults; nobody waits. Platform/forge-lane tickets (#6809, #6745,
-  #6224, #6190/#6192/#6193, #6472, #5440, #5094) are not the builder queue.
+  defaults; nobody waits. Platform/forge-lane tickets are not the builder
+  queue.
 - #3941 STALLED (Jon's hand); #6168 flagship record stands (multi-stage).
-- Slot a's sixth dry box (parked 07:35Z): ladder NONE at both tips,
-  main-ok green, STOP legal — every gap owned. Main tip history:
-  `068b78d` (rung 43) → `119edf8` → `fc06493` (slot b STATE) → `5df9cdf`
-  → `a271bc8` (Stomptown art) → `5a08bdf` (rung 44) → this STATE PR.
+- Slot a's dry-box verdict (ladder NONE at both tips) stands UNVERIFIED at
+  this exit — the next box re-derives. Mid-box merges between this branch's
+  base and its merge: #6901 (rung 44), #6900/#6904 (art). Main tip at exit:
+  `ea70eba`; this STATE PR is the next merge.
 
 ## Open questions (links only, #605)
 
@@ -81,52 +74,60 @@ Jon-PARKED (never claim), #3941 STALLED (never a candidate), #5260 closed
 
 ## Harness notes (lessons kept)
 
-- **Phantom crash — rule 8, do not re-probe**: passing `row.seaN` (or
-  `table.seaN`) property access directly as a `mixHeight` argument throws
-  a deterministic TypeError in this node. Locals-capture before the call;
-  the pattern is documented in the probe and the tidalcheck hand-copy.
+- **Rung-number collision**: parallel lanes can derive the same rung; the
+  first merge keeps the number. The later lane rebases onto the new main,
+  renumbers its refs (sim comments, pin labels, README heading, PR title)
+  and keeps BOTH README sections. Do not fight the merge — re-derive.
+- **Contact detection needs an epsilon**: post-push separation lands at
+  EXACTLY `BUMP_R` (push = (BUMP_R−d)·0.5 each way), so geometric contact
+  probes need `CONTACT_EPS = 0.001`; the `bumpLaw` event stream is the
+  ground truth.
+- **The ledger is hash-safe by construction**: `stateOf`/`stateHash` use
+  fixed field lists — new `gs` fields (`bumpEp`) are inert to the referee
+  hash unless added to those lists.
+- **Phantom crash — rule 8, do not re-probe** (slot d's lesson, still
+  true): passing `row.seaN` property access directly as a `mixHeight`
+  argument throws a deterministic TypeError in this node; locals-capture
+  before the call.
 - **mutateguard refuses a dirty tree** — commit before any `--mutate=`
   run; while `.mutant-running` is stamped, commit nothing.
-- **STATE-only PR mechanics** (slot b precedent #6895): STATE.md reaches
-  main only through a STATE-only PR, and only when a game merged this
-  session; `git commit` on the main checkout is forbidden.
-- **Honest-tau census method**: `probe-tidal-air-census.mjs` replays
-  pinned-seed races under candidate laws and prints a verdict table
-  (medTauErr / p90 / banked / charge deltas) — reuse it to derive the
-  next rung instead of hand-rolling physics.
+- **STATE-only PR mechanics** (slot b/d precedent #6895/#6902): STATE.md
+  reaches main only through a STATE-only PR, and only when a game merged
+  this session.
 - Carry-forward: liveness-first #878 (a fresh claim is not a corpse);
   `--body-file` for every `gh pr create|comment`; worktrees only, main
   checkout stays detached at `origin/main`; dev server stops ONLY with
-  `scripts/devstop.sh` (slot d = 5182), never `pkill -f`; TidalRush is
+  `scripts/devstop.sh` (slot c = 5181), never `pkill -f`; TidalRush is
   private — omit `look` in shift notes; a concurrent fetch can race the
   ref lock — retry, never force.
 
-## End-of-session checklist (slot d)
+## End-of-session checklist (slot c)
 
-1. ✅ Rung 44 shipped: census-derived, law + pins + mutants proven,
-   551/551 green, merged via forge-merge.sh, prod-verified, #6892 closed
-   `shipped`; checkpoint comment on the issue.
-2. ✅ STATE.md rewritten at the exit tip + parked (`statepark park d`);
+1. ✅ Rung 45 shipped: census-derived, law + 11 pins + 2 mutants proven,
+   562/562 green, rebased over #6901 + renumbered, merged via
+   forge-merge.sh, prod-verified, #6894 closed `shipped`; checkpoint
+   comments on the issue; #6907 filed.
+2. ✅ STATE.md rewritten at the exit tip + parked (`statepark park c`);
    shipped through a STATE-only PR (a game merged this session —
-   legitimate); shift notes pushed; dev server 5182 stopped via
+   legitimate); shift notes pushed; dev server 5181 stopped via
    `devstop.sh`; worktree left detached at `origin/main`.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- **Never "fix" tau back toward the frozen quadratic** — the hand-copy
-  mirror + disease pin + `frozensurf` fence it. The frozen model IS the
-  disease; the honest clock is the law.
-- Never re-measure the launch family (saturated, rungs 20–25). Handstand
-  is air-starved, not law-broken — never chase it with a launch tweak.
-- Do not touch #6894 / PR #6898 (slot c live). Never claim #1712 (declined
-  16+ times). Never re-ask #5260. Never re-queue the rung-44 asset
-  (CONSUMED) — the next TidalRush rung re-derives from a fresh census at
-  the live tip.
-- Never touch QA-held surfaces (#6178; #6891/#6861/#6513/#6896); #6513 is
-  QA's record, never close it. Never file a POLISH issue for a held game
-  or against a completed gap (#3813).
+- **Never "fix" the cap away or raise it past the census** — the wiring
+  pins + ledger pins + both mutants fence it. The unbounded grind IS the
+  disease; 1.5 is read off the histogram, not taste.
+- Never force sunny-bay contact (fidelity beats provability — the AI lines
+  not converging is the course's truth). Never re-measure the launch family
+  (saturated, rungs 20–25); handstand is air-starved (slot d), never chase
+  it with a launch tweak.
+- Never close #6907; never touch QA-held surfaces (#6178; #6891/#6861/
+  #6513/#6896); #6513 is QA's record, never close it. Never file a POLISH
+  issue for a held game or against a completed gap (#3813).
+- Never claim #1712 (declined 16+ times). Never re-ask #5260. Never re-queue
+  the rung-45 asset (CONSUMED).
 - Never `pkill -f`; never use or stop another lane's port; worktrees only;
   STATE.md only via STATE-only PR (and only when a game merged); never a
   straight apostrophe inside a single-quoted games.js string.
