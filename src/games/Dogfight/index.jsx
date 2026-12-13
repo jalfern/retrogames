@@ -167,12 +167,17 @@ const paintAlt = (c, m) => {
     })
 }
 
+// Raised once from renderer.capabilities.getMaxAnisotropy() before the scene's
+// textures are built (#6867): without anisotropic filtering the mip chain eats
+// the airframe's rib lines and roundel rings at chase-cam grazing angles.
+let MAX_ANISO = 4
+
 const texFrom = (w, h, paint) => {
     const c = document.createElement('canvas')
     c.width = w; c.height = h
     paint(c.getContext('2d'), w, h)
     const t = THREE.CanvasTexture ? new THREE.CanvasTexture(c) : null
-    if (t) t.colorSpace = THREE.SRGBColorSpace
+    if (t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAX_ANISO }
     return t
 }
 
@@ -460,53 +465,62 @@ const shadeHex = (hex, d) => {
 // airframe). Canvas top = trailing edge, bottom = leading edge (the +y face
 // of a BoxGeometry maps v=1 to -z). Chordwise light (LE catches the sun),
 // spanwise tip shading, one sheen band, rib lines running spanwise with a
-// lit ridge under each, an aileron hinge seam near the TE, wrinkle stipple.
+// lit ridge under each, an aileron hinge seam near the TE, LE/TE edge
+// pinstripes, wrinkle stipple.
 // marks: 'roundel' = the scout's original insignia per wing half; 'bands' =
 // charcoal tip bands + LE pinstripe on the bandits; 'none' = tail fabric.
 const fabricTex = (faction, keep, { w = 512, h = 128, ribs = 5, marks = 'roundel' } = {}) => {
-    const base = faction === 0 ? '#9c8a54' : '#6e7161'
+    const base = faction === 0 ? '#9c8a54' : '#5c6250'
     return keep(texFrom(w, h, (x) => {
         const g = x.createLinearGradient(0, 0, 0, h)
-        g.addColorStop(0, shadeHex(base, -20))
+        g.addColorStop(0, shadeHex(base, -34))
         g.addColorStop(0.55, base)
-        g.addColorStop(1, shadeHex(base, 16))
+        g.addColorStop(1, shadeHex(base, 26))
         x.fillStyle = g; x.fillRect(0, 0, w, h)
         const sg = x.createLinearGradient(0, 0, w, 0)
-        sg.addColorStop(0, 'rgba(18,14,8,0.22)')
+        sg.addColorStop(0, 'rgba(18,14,8,0.34)')
         sg.addColorStop(0.16, 'rgba(18,14,8,0)')
         sg.addColorStop(0.84, 'rgba(18,14,8,0)')
-        sg.addColorStop(1, 'rgba(18,14,8,0.22)')
+        sg.addColorStop(1, 'rgba(18,14,8,0.34)')
         x.fillStyle = sg; x.fillRect(0, 0, w, h)
         const sh = x.createLinearGradient(0, h * 0.30, 0, h * 0.66)
         sh.addColorStop(0, 'rgba(255,250,225,0)')
-        sh.addColorStop(0.5, 'rgba(255,250,225,0.13)')
+        sh.addColorStop(0.5, 'rgba(255,250,225,0.16)')
         sh.addColorStop(1, 'rgba(255,250,225,0)')
         x.fillStyle = sh; x.fillRect(0, 0, w, h)
-        x.lineWidth = 1.4
+        // Ribs thick enough to survive the mip chain at chase distance (#6867):
+        // dark station line with a lit ridge under each.
+        x.lineWidth = 2.6
         for (let i = 1; i <= ribs; i++) {
             const y = (h * i) / (ribs + 1)
-            x.strokeStyle = 'rgba(28,22,12,0.38)'
+            x.strokeStyle = 'rgba(28,22,12,0.6)'
             x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke()
-            x.strokeStyle = 'rgba(255,246,214,0.14)'
-            x.beginPath(); x.moveTo(0, y + 1.6); x.lineTo(w, y + 1.6); x.stroke()
+            x.strokeStyle = 'rgba(255,246,214,0.26)'
+            x.beginPath(); x.moveTo(0, y + 2.6); x.lineTo(w, y + 2.6); x.stroke()
         }
-        x.strokeStyle = 'rgba(28,22,12,0.34)'; x.lineWidth = 2
+        // Aileron hinge seam near the TE, then LE/TE edge pinstripes so the
+        // planform keeps a hard outline when the wing is a few px on screen.
+        x.strokeStyle = 'rgba(28,22,12,0.55)'; x.lineWidth = 3
         x.beginPath(); x.moveTo(0, h * 0.2); x.lineTo(w, h * 0.2); x.stroke()
+        x.fillStyle = 'rgba(24,18,10,0.5)'
+        x.fillRect(0, h - 4, w, 4)
+        x.fillStyle = 'rgba(24,18,10,0.4)'
+        x.fillRect(0, 0, w, 3)
         if (marks === 'roundel') {
             // Big enough to survive mip minification at chase-cam distance:
             // dark outline, saturated red ring, thin ivory, red boss.
-            const R = h * 0.42
+            const R = h * 0.46
             for (const cx of [w * 0.25, w * 0.75]) {
-                x.beginPath(); x.arc(cx, h * 0.5, R, 0, 7); x.fillStyle = 'rgba(22,16,9,0.6)'; x.fill()
-                x.beginPath(); x.arc(cx, h * 0.5, R * 0.94, 0, 7); x.fillStyle = '#a03126'; x.fill()
-                x.beginPath(); x.arc(cx, h * 0.5, R * 0.58, 0, 7); x.fillStyle = '#e9e2ca'; x.fill()
-                x.beginPath(); x.arc(cx, h * 0.5, R * 0.32, 0, 7); x.fillStyle = '#a03126'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R, 0, 7); x.fillStyle = 'rgba(22,16,9,0.85)'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.94, 0, 7); x.fillStyle = '#b23b28'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.58, 0, 7); x.fillStyle = '#f4eeda'; x.fill()
+                x.beginPath(); x.arc(cx, h * 0.5, R * 0.32, 0, 7); x.fillStyle = '#b23b28'; x.fill()
             }
         } else if (marks === 'bands') {
-            x.fillStyle = 'rgba(26,26,24,0.82)'
-            x.fillRect(0, 0, w * 0.085, h)
-            x.fillRect(w * 0.915, 0, w * 0.085, h)
-            x.fillStyle = 'rgba(20,20,18,0.5)'
+            x.fillStyle = 'rgba(24,24,22,0.95)'
+            x.fillRect(0, 0, w * 0.13, h)
+            x.fillRect(w * 0.87, 0, w * 0.13, h)
+            x.fillStyle = 'rgba(20,20,18,0.7)'
             x.fillRect(0, h - 5, w, 3)
         }
         for (let i = 0; i < 320; i++) {
@@ -522,7 +536,7 @@ const fabricTex = (faction, keep, { w = 512, h = 128, ribs = 5, marks = 'roundel
 // lines with rivet dots. Canvas left = nose on the +x face (mirrored on -x;
 // the frames read symmetric either way).
 const fuselageTex = (faction, keep) => {
-    const base = faction === 0 ? '#b8a06a' : '#7a7d6b'
+    const base = faction === 0 ? '#b8a06a' : '#686e5a'
     return keep(texFrom(256, 96, (x, w, h) => {
         const g = x.createLinearGradient(0, 0, 0, h)
         g.addColorStop(0, shadeHex(base, 18))
@@ -536,10 +550,10 @@ const fuselageTex = (faction, keep) => {
         x.fillStyle = sh; x.fillRect(0, 0, w, h)
         for (const u of [0.22, 0.42, 0.62, 0.82]) {
             const px = w * u
-            x.strokeStyle = 'rgba(28,22,12,0.32)'; x.lineWidth = 1.3
+            x.strokeStyle = 'rgba(28,22,12,0.5)'; x.lineWidth = 2
             x.beginPath(); x.moveTo(px, 0); x.lineTo(px, h); x.stroke()
-            x.fillStyle = 'rgba(28,22,12,0.35)'
-            for (let i = 1; i < 6; i++) x.fillRect(px - 1, (h * i) / 6, 2, 2)
+            x.fillStyle = 'rgba(28,22,12,0.5)'
+            for (let i = 1; i < 6; i++) x.fillRect(px - 1.5, (h * i) / 6 - 1, 3, 3)
         }
         for (let i = 0; i < 140; i++) {
             const px = groundRand(i, 181 + faction) * w, py = groundRand(i, 197 + faction) * h
@@ -551,10 +565,10 @@ const fuselageTex = (faction, keep) => {
 
 function buildBiplane(faction, keep) {
     const g = new THREE.Group()
-    const body = faction === 0 ? 0xb8a06a : 0x7a7d6b
+    const body = faction === 0 ? 0xb8a06a : 0x686e5a
     const trim = faction === 0 ? 0xa03126 : 0x2b2b2b
     const wood = 0x6b4a26
-    const wingCol = faction === 0 ? 0x9c8a54 : 0x6e7161
+    const wingCol = faction === 0 ? 0x9c8a54 : 0x5c6250
     // Phong, not Lambert: the airframe must take the key light's specular the
     // way sky and ground do (docs/ART.md MODERN).
     const mat = (c, o = {}) => new THREE.MeshPhongMaterial({
@@ -648,14 +662,16 @@ function buildBiplane(faction, keep) {
     blur.position.set(0, 0.05, 2.38)
     g.add(fus, nose, coaming, glass, screen, helmet, wing(1.15, 1), wing(-0.5, 0.92), tail, rudder, firewall, prop, spinner, blur)
     for (const sx of [2.6, 1.3, -1.3, -2.6]) {
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.08), mat(wood, { shin: 14 }))
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), mat(wood, { shin: 14 }))
         strut.position.set(sx, 0.35, 0.2)
         g.add(strut)
     }
     // Crossed bracing wires in the four bays between struts; the centre bay is
-    // left open because a wire there would cross the cockpit.
-    const wireGeo = new THREE.CylinderGeometry(0.013, 0.013, 2.17, 5)
-    const wireMat = mat(0x3a3428, { shin: 40, spec: 0x4a4438 })
+    // left open because a wire there would cross the cockpit. Radius 0.02 and
+    // a dull finish: at 0.013 + high spec the wires aliased to dotted noise
+    // at chase distance (#6867).
+    const wireGeo = new THREE.CylinderGeometry(0.02, 0.02, 2.17, 4)
+    const wireMat = mat(0x2e2920, { shin: 18, spec: 0x2a261e })
     for (const bx of [1.95, 0.85, -0.85, -1.95]) {
         for (const dir of [1, -1]) {
             const w = new THREE.Mesh(wireGeo, wireMat)
@@ -701,6 +717,7 @@ const DogfightGame = () => {
         })
         renderer.outputColorSpace = THREE.SRGBColorSpace
         renderer.setPixelRatio(LITE ? 1 : Math.min(window.devicePixelRatio || 1, 2))
+        MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
         const scene = new THREE.Scene()
         scene.background = new THREE.Color(0xaec6e0)
