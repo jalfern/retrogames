@@ -2614,6 +2614,54 @@ polish, not law; rivals and attract never hop (the CPU stays disciplined —
 the hop is the player's verb until a rung earns it a rival); the pop/absorb
 pipeline gives the hop its generic rise, no hop-specific pose nuance yet.
 
+## Rung 48 — THE QUIET SKIP: the wind-up learned the pay gate (#6980)
+
+Rung 47 gated every PAY branch on `!c.hopAir` — but the WIND-UP still ran.
+Inside `if (c.airborne)`, held A kept adding `TRICK_RATE * DT` to `c.spin`,
+pinned steer kept adding barrel, brake kept committing flip/handstand, and
+the renderer follows those fields: a player holding A through a hop watched
+the hull yaw ~**225°** across its 0.414 s mean air (**717°** on the probe's
+1.317 s max) and banked nothing — a trick that could never score, drawn in
+real time. The never-dry rung filed this as the weakest stage on the board
+(score 2): the skip was dry on the books and wet on the screen.
+
+**The law.** WR64's own verb — the ski winds no tricks in hop air. One gate:
+the whole airborne trick block (spin, barrel, flip, handstand, grab) now
+sits inside `if (!c.hopAir)`. Send air is untouched — a kicker launch still
+winds all of it — and the redundant inner `!c.hopAir` on the handstand pay
+check stays (belt over the gate's braces).
+
+**Proof it can fail.** tidalcheck pin block 12, five pins: held-A hop winds
+zero spin (12a); pinned steer through the hop winds zero barrel (12b); the
+brake+gas combo winds zero flip/handstand and leaves `grab` 'none' (12c);
+and the SAME inputs on a forced SEND air still wind spin + barrel +
+handstand + grab (12d/12e) — the gate is hop-only, not air-only. Baseline
+630/630 (625 + the 5 new pins). `spin/rollSpin` DO ride `stateHash`, so the
+byte-identity of the old pins is a construction, not a hope: every stream
+rides autoPad, which never presses A grounded, so `hopAir` never rises there
+and the gate is inert on all 625. Mutant `hopwind` (`if (!c.hopAir)` →
+`if (true)`) reddens the block — caught, tree restored.
+
+**Browser leg (advisory).** The DEV hook drives it: one synchronous evaluate
+owns the clock (`T.press`/`T.step` — a real keydown is async, and the rAF
+loop races between our own samples). The wrinkle the seed retry answers: a
+hop on a steeply RISING face is swallowed — the surface climbs past the
+2.2 m/s pop within a tick — so each seed is a fresh wave field and the proof
+retries until a seed yields real air. Seed 7 gave 10 air ticks: maxSpin /
+maxRoll / maxFlip all **0** with A held and brake+steer pressed through the
+air, `grab` stayed 'none', landing `lastLand` 'plain', hop census 1, score
+0, zero page errors. (`sendLandings` is GLOBAL across crafts — reported,
+never asserted; a rival's send would contaminate it.)
+
+**Side effect, intended**: the spin-driven splash gate (> 0.3 rad) no longer
+fires on the quiet skip — the hull lands plain, and hop landings keep their
+own `sfx.hopLand` voice (#6972 item 5).
+
+**Honest gaps**: hop physics untouched — the wind-up was cosmetic input on
+top of a launch the gate never touches; rivals and attract still never hop
+(the #6972 QA backlog owns those); the `craft()` hook now reads
+`spin/rollSpin/grab` so this leg can watch the hull stay quiet.
+
 ## TT split times (#6861 item 2) — the book learns your gates
 
 WR64's read trials split against the book **during** the run; the cabinet's
