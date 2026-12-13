@@ -261,6 +261,9 @@ const QBertGame = () => {
         // the bonus green-field (#6941): flat checker plate, creatures bobbing on
         // their cells, Q*BERT hopping cell to cell over the top.
         const paintBonus = (s) => {
+            // the ground first (#6955): plinth + earth/pedestal so the plate
+            // sits on something instead of floating in the pyramid's sky
+            PA.bonusStage(ctx, W, H)
             ctx.drawImage(PA.bonusFieldSprite(), BONUS_FIELD.x, BONUS_FIELD.y)
             for (const c of s.bonus.creatures) {
                 if (c.got) continue

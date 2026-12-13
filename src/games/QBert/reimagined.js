@@ -16,7 +16,7 @@ import {
     bonusFieldSprite as classicBonusField, critterSprite as classicCritter,
     CRITTER_W, CRITTER_H,
 } from './art.js'
-import { TUNNEL, BONUS_ROWS, BONUS_COLS, BONUS_TILE } from './sim.js'
+import { TUNNEL, BONUS_ROWS, BONUS_COLS, BONUS_TILE, BONUS_FIELD } from './sim.js'
 
 // ------------------------------------------------------------------ palette
 export const SKIN_IDS = ['classic', 'reimagined']
@@ -83,6 +83,7 @@ export const CLASSIC_PAINTER = {
     tunnelSprite: (side) => CLASSIC_TUNNEL(side),
     bonusFieldSprite: () => classicBonusField(),
     critterSprite: (tier, frame) => classicCritter(tier, frame),
+    bonusStage: (ctx, w, h) => CLASSIC_STAGE(ctx, w, h),
     text5: (ctx, str, x, y, color, scale = 1) => classicText5(ctx, str, x, y, color, scale),
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph: (ctx, x, y) => CLASSIC_GLYPH(ctx, x, y),
@@ -96,7 +97,7 @@ import {
     cubeSprite as CLASSIC_CUBE, bertSprite as CLASSIC_BERT, ballSprite as CLASSIC_BALL,
     discSprite as CLASSIC_DISC, coilySprite as CLASSIC_COILY, runnerSprite as CLASSIC_RUNNER,
     slickSprite as CLASSIC_SLICK, tunnelSprite as CLASSIC_TUNNEL, paintBg as CLASSIC_BG,
-    lifeGlyph as CLASSIC_GLYPH,
+    lifeGlyph as CLASSIC_GLYPH, bonusStage as CLASSIC_STAGE,
 } from './art.js'
 
 // ----------------------------------------------------------- reimagined art
@@ -113,6 +114,11 @@ export const REIMAGINED_PAL = {
     fog: '#6040a0', floor: '#0d0718', vignette: '#05020c',
     plate: 'rgba(9,5,18,0.5)', plateEdge: 'rgba(216,167,255,0.3)',
 }
+
+// The vault's floor line (paintBg's plinth top). The bonus stage's pedestal
+// (#6955) lands the field slab on it — one named constant, pinned in
+// qbertcheck, so the slab can never float above the vault floor again.
+export const VAULT_FLOOR_Y = 186
 
 // Fixed mote seeds (the vault's air): x/y/speed/amp, derived from a stable LCG.
 const MOTES = []
@@ -162,9 +168,9 @@ export function paintBg(ctx, w, h, tick = 0) {
 
     // obsidian plinth + glowing floor edge
     ctx.fillStyle = REIMAGINED_PAL.floor
-    ctx.fillRect(0, 186, w, h - 186)
+    ctx.fillRect(0, VAULT_FLOOR_Y, w, h - VAULT_FLOOR_Y)
     ctx.fillStyle = 'rgba(242,196,107,0.85)'
-    ctx.fillRect(0, 185, w, 1)
+    ctx.fillRect(0, VAULT_FLOOR_Y - 1, w, 1)
 
     // vignette
     const vg = ctx.createRadialGradient(w / 2, h / 2, 42, w / 2, h / 2, 158)
@@ -409,6 +415,26 @@ export function critterSprite(tier, frame) {
     })
 }
 
+// The bonus stage's ground (#6955), vault-dressed: an obsidian pedestal from
+// the slab's sill down to the vault floor, with an orchid glint on its face
+// and an amber pool reflected on the floor under it. Paint-only: the sim owns
+// BONUS_FIELD; qbertcheck pins the pedestal's span to VAULT_FLOOR_Y.
+export function bonusStage(ctx, _w, _h) {
+    const fw = BONUS_COLS * BONUS_TILE
+    const gy = BONUS_FIELD.y + BONUS_ROWS * BONUS_TILE
+    const ph = VAULT_FLOOR_Y - gy
+    // pedestal: obsidian column, lit top edge, glass-dark jambs
+    px(ctx, BONUS_FIELD.x, gy, fw, ph, REIMAGINED_PAL.obsidian)
+    px(ctx, BONUS_FIELD.x, gy, fw, 1, REIMAGINED_PAL.obsidianHi)
+    px(ctx, BONUS_FIELD.x, gy, 2, ph, REIMAGINED_PAL.glassSideL)
+    px(ctx, BONUS_FIELD.x + fw - 2, gy, 2, ph, REIMAGINED_PAL.glassSideR)
+    // orchid glint across the pedestal face
+    px(ctx, BONUS_FIELD.x + 6, gy + 3, fw - 12, 1, 'rgba(216,167,255,0.25)')
+    // amber pool reflected on the vault floor under the slab
+    ctx.fillStyle = 'rgba(242,196,107,0.10)'
+    ctx.fillRect(BONUS_FIELD.x - 8, VAULT_FLOOR_Y + 1, fw + 16, 10)
+}
+
 // obsidian shard + mint glint (ugg) / orchid glint (wrongway).
 export function runnerSprite(kind, frame) {
     const glint = kind === 'ugg' ? REIMAGINED_PAL.mint : '#e88aff'
@@ -498,6 +524,7 @@ export const REIMAGINED = {
     tunnelSprite,
     bonusFieldSprite,
     critterSprite,
+    bonusStage,
     text5,
     textWidth: (str, scale = 1) => textWidth(str, scale),
     lifeGlyph,
