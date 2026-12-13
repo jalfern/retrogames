@@ -382,6 +382,43 @@ section('ART — depth variants, hinged flipper, trails, glow (#298)')
     }
 }
 
+// #7003 — the entrance is heard. The sim has always announced every
+// materialization (`emit(g, { kind: 'spawn', type, A })`); the renderer never
+// consumed it, so enemies popped into the tube in silence. These pins hold BOTH
+// sides of that contract: the sim emits one spawn per enemy (below), and the
+// cabinet source answers the event with a faint, type-pitched, longitude-panned
+// blip (source arm, below). Render-only by law — no pin here may require a sim
+// change, and the seeded streams stay bit-exact.
+section('THE ENTRANCE IS HEARD (#7003)')
+{
+    const g = makeGame(11)
+    step(g, { left: false, right: false, fire: false })
+    const first = g.events.find((e) => e.kind === 'spawn')
+    ok('the first materialization announces itself', !!first && LEVELS[0].mix.includes(first.type) && first.A >= 0 && first.A < g.faces, JSON.stringify(first))
+    {
+        const g2 = makeGame(11)
+        let announced = 0
+        for (let i = 0; i < 60 * 15; i++) {
+            step(g2, { left: false, right: false, fire: false })
+            for (const e of g2.enemies) if (e.t > 0.85) e.t = 0.5 // harness mercy: the wave never ends, the rim never fires
+            announced += g2.events.splice(0).filter((e) => e.kind === 'spawn').length
+        }
+        const want = waveSize(1, g2.faces)
+        ok('every enemy entrance emits exactly one spawn', announced === want && g2.spawned === want, `announced ${announced} want ${want}`)
+    }
+    {
+        const src = readFileSync(new URL('../src/games/Tempest/index.jsx', import.meta.url), 'utf8')
+        const at = src.indexOf("e.kind === 'spawn'")
+        const end = at >= 0 ? src.indexOf('} else if', at) : -1
+        const arm = at >= 0 ? src.slice(at, end > at ? end : at + 420) : ''
+        ok('the renderer answers entrances — handleEvents has a spawn arm', at >= 0, 'no spawn branch in index.jsx')
+        ok('the spawn arm speaks — a swept blip, not silence', /playSweep\(/.test(arm), arm.slice(0, 100))
+        ok('the blip is soft and faint (triangle, under the kill\'s 0.05)', /'triangle'/.test(arm) && /0\.03\d/.test(arm), arm.slice(0, 100))
+        ok('each enemy type has its own voice', /SPAWN_BLIP\[e\.type\]/.test(src) && /pulse:/.test(src) && /flip:/.test(src) && /spin:/.test(src))
+        ok('the blip is placed at the entrance longitude (pan)', /posAt\(/.test(arm) && /pan/.test(arm), arm.slice(0, 100))
+    }
+}
+
 // --------------------------------------------------------------- mutants ----
 if (process.argv.includes('--mutate')) {
     section('MUTANTS (each must be CAUGHT — the check must go red)')

@@ -22,6 +22,14 @@ import { attractFrame, DIM } from './attract.js'
 const SIM_MS = 1000 / 60
 const TUBE_HUES = ['#3ae0ff', '#59ffb6', '#ffd053', '#ff7ce6']
 const hueOf = (lvl) => TUBE_HUES[Math.max(0, lvl - 1) % 4]
+// #7003 — every entrance is heard: a faint descending blip pitched by enemy
+// type (the cabinet gave each type its own voice), panned to the longitude the
+// enemy materializes at. Render-only: the sim's spawn event already exists and
+// nothing here touches the seeded stream. No waveClear suppression is needed —
+// the sim's law makes the two mutually exclusive (a spawn needs spawned <
+// waveSize; a clear needs spawned >= waveSize AND zero enemies alive, and the
+// enemy that just spawned is alive).
+const SPAWN_BLIP = { pulse: [1320, 880], flip: [990, 660], spin: [760, 480] }
 let cachedRun = null
 const provenRun = () => { if (!cachedRun) cachedRun = plan(0); return cachedRun }
 
@@ -107,6 +115,12 @@ const TempestGame = () => {
                     audioController.playTone(660, 0.1, 'square', 0.07)
                     audioController.playTone(880, 0.14, 'square', 0.07)
                     say('EXTRA SHIP')
+                } else if (e.kind === 'spawn') {
+                    // #7003 — the entrance is heard: a faint swept blip from the
+                    // far end, pitched by type, placed at the entrance longitude.
+                    const [f0, f1] = SPAWN_BLIP[e.type] || SPAWN_BLIP.flip
+                    const pan = Math.max(-1, Math.min(1, (posAt(gs, e.A, 0.12).x / W) * 2 - 1))
+                    audioController.playSweep(f0, f1, e.type === 'spin' ? 0.08 : 0.06, 'triangle', 0.035, pan)
                 } else if (e.kind === 'win') { audioController.playFanfare(); flash = 18 } else if (e.kind === 'over') { audioController.playDeath() }
             }
         }
