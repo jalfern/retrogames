@@ -389,12 +389,10 @@ main() {
     # `stalled` waits for Jon. jalfern's `steer` (#605) ranks after a corpse
     # but before `next`. A question (waiting-jon/question) is never a work item.
     SLOTB_JOB=com.jalfern.forge-b
-    VERDICT=""
-    [[ -f "$LOG_DIR/studio-lanes.verdict" ]] && VERDICT=$(head -1 "$LOG_DIR/studio-lanes.verdict" 2>/dev/null)
     # Self-bootstrap the slot-b job from main: merging this code IS the install
-    # step (no manual launchctl dance for the trial). A `revert` verdict from
-    # the 48 h trial ends the slot until Jon removes the verdict file.
-    if [[ "$HALTED" != yes && "$DRY" != 1 && "$VERDICT" != revert* ]] \
+    # step (no manual launchctl dance). The #1258 trial's verdict read is gone
+    # (#5440) — nothing writes the verdict file any more.
+    if [[ "$HALTED" != yes && "$DRY" != 1 ]] \
        && ! launchctl print "gui/$(id -u)/$SLOTB_JOB" >/dev/null 2>&1; then
         # Read the plist from origin/main, NOT from $REPO/scripts/: this whole
         # script runs via `git show origin/main:... | zsh -s`, and the main
@@ -415,7 +413,7 @@ main() {
         fi
     fi
     B_LOADED=0
-    [[ "$VERDICT" != revert* ]] && launchctl print "gui/$(id -u)/$SLOTB_JOB" >/dev/null 2>&1 && B_LOADED=1
+    launchctl print "gui/$(id -u)/$SLOTB_JOB" >/dev/null 2>&1 && B_LOADED=1
 
     # A QA item running in the builder's slot (node builder) holds slot a; it
     # finishes first, the game builds on the next tick after it ends.
@@ -862,8 +860,7 @@ main() {
     #             busy-GPU kicks are free no-ops). It is deliberately NOT in the
     #             planner (lib/lanes.mjs): no queue reserve, no flagship fallback
     #             flag — the ladder never counts or waits on a lane that training
-    #             can evict mid-session. Its claims also stay out of the studio
-    #             trial metrics (laneOfClaims answers null for unknown nodes).
+    #             can evict mid-session.
     QA_WAITING=$(print -r -- "$ISSUES" | jq '[.[] | select(any(.labels[]; .name == "feedback"))
                                           | select(any(.labels[]; .name == "needs-approval") | not)] | length')
     UNCLAIMED=$(print -r -- "$ISSUES" | jq '[.[] | select(any(.labels[]; .name == "feedback"))
@@ -874,8 +871,8 @@ main() {
            "gpu3090 18091 QA_WAITING 1 com.jalfern.forge-qa-3090 5180")
     # #1258: the builder-slot QA spill is superseded while slot b is loaded —
     # a free second builder is worth more than a QA item, and the whole-queue
-    # rule reaches feedback through slot b anyway. Reverting the trial restores
-    # the spill (B_LOADED stays 0, nothing else to do).
+    # rule reaches feedback through slot b anyway. An unloaded slot-b job
+    # restores the spill (B_LOADED stays 0, nothing else to do).
     [[ "$ALIVE" == no && -z "$TARGET" && "$B_LOADED" == 0 ]] && LANES+=("builder 8000 UNCLAIMED 2 com.jalfern.forge-qa-builder 5177")
     [[ "$HALTED" == yes ]] && LANES=()   # #605: halt freezes every lane, not just the builder
     # #1372: STUDIO_FLAGSHIPPED marks studio taking the flagship gap THIS tick —
@@ -991,17 +988,6 @@ main() {
                      comment "$PULSE" "WARDEN: feedback and queue dry for mini2, ${STAGE#KICK } unowned — kicked mini2 QA to the flagship gap (#2280)"
                      ACTIONS+=("qa-flagship:mini2"); log "kicked mini2 QA to flagship ${STAGE#KICK }"
                  fi; }
-    fi
-
-    # ---- 5b. STUDIO LANES TRIAL (#1258) ---------------------------------
-    # Clock + 48 h verdict. `tick` records the trial start the first time the
-    # new fleet code runs on main, and at 48 h posts items/day before-vs-after
-    # on #1258, writing keep/revert to /tmp/forge/studio-lanes.verdict — step 4
-    # reads that verdict and stops kicking slot b on `revert`.
-    if [[ "$HALTED" != yes && "$DRY" != 1 ]]; then
-        TRI=$(node "$REPO/scripts/studiotrial.mjs" tick 2>>"$LOG" | tail -1)
-        log "studiotrial: $TRI"
-        [[ "$TRI" == reported* ]] && ACTIONS+=("trial:$(print -r -- "$TRI" | awk '{print $2}')")
     fi
 
     # ---- 5c. WORKTREE SWEEP (#2279) --------------------------------------

@@ -296,17 +296,8 @@ slots = {
     'qaMini2': live('opencode run.*QA MASTER on node mini2\\.'),
     'qaGpu3090': live('opencode run.*QA MASTER on node gpu3090\\.'),
 }
-try:
-    v = open('/tmp/forge/studio-lanes.verdict').read().strip()
-    if v:
-        slots['verdict'] = v
-except Exception:
-    pass
-try:
-    st = json.load(open('/tmp/forge/studio-lanes.json'))
-    slots['trial'] = {'since': st.get('since'), 'reported': st.get('reported', False)}
-except Exception:
-    pass
+# #5440: the trial's verdict/trial reads are gone — nothing writes those files
+# any more, and a frozen studio-lanes.json would pin fleet:trial on /forge.
 board['slots'] = slots
 
 # #1536 — the same gate as telemetry.json: the board carries the samples

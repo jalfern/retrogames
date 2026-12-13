@@ -1,5 +1,10 @@
 // studiotrial.mjs — the #1258 48-hour fleet trial: clock, verdict, memory.
 //
+// #5440 (2026-12-13): RETIRED — Qwen4 decided the fleet on a direct readout
+// (#5094). No caller runs `tick` or `status` any more (warden step 5b and the
+// `forge status` trial line are gone); the exported helpers stay because
+// lanecheck still imports and pins them.
+//
 // Jon's condition: "Trial for 48 h, then report total Studio tokens/s and
 // items shipped per day against the 48 h before. If throughput didn't go up,
 // drop back to 1 builder + 1 QA and say so." So this script:

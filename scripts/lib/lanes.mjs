@@ -107,7 +107,7 @@ export function builderLadder(issues, { owner = OWNER } = {}) {
 
 // lanePlan — targets + kick flags for the two builder slots and the QA lanes'
 // queue-fallthrough flags. freeA/freeB = that slot has no live session;
-// bLoaded = the slot-b launchd job exists (trial not reverted);
+// bLoaded = the slot-b launchd job exists (the trial is retired, #5440);
 // studioUp (#1290) = the studio QA lane is idle, its model answers and its job
 // exists — i.e. it will consume one queue item this tick, so mini reserves it.
 // miniUp (#2280) = the same fact for the mini lane, so mini2 reserves mini's share.

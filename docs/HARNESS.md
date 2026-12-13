@@ -383,12 +383,13 @@ One lane per issue is enforced at claim time by a UNIFIED liveness namespace —
 `forge-claim.sh` (new) and `qa-claim.sh` both honour `FORGE (<slot>):` and `QA (<node>):`
 claimed/checkpoint, 90 min, newest wins, loser yields — so QA building a queued title can
 never collide with a builder (#878). The builder-slot QA spill (`forge-qa.sh builder`) is
-parked while slot b is loaded (superseded; reverting the trial restores it). The 48 h trial
-is self-enforcing: `scripts/studiotrial.mjs tick` (warden step 5b) starts the clock on first
-run, at 48 h posts items/day before-vs-after on #1258 and writes keep|revert to
-`/tmp/forge/studio-lanes.verdict`; `revert` makes step 4 stop kicking slot b. Tokens/s
-streams live in watch.sh but nothing persisted it pre-trial, so the report ships items/day
-and says so. Visibility: `forge status` names builder-a/b + trial state, watch.sh has a
+parked while slot b is loaded (superseded; an unloaded slot-b job restores it). The 48 h
+trial (#1258) ran from 2026-12-10 and was decided 2026-12-13 — Qwen4 kept the two-builder
+fleet on a direct readout (#5094) — and #5440 retired its machinery: warden step 5b's
+`studiotrial.mjs tick`, the `forge status` trial line, the step-4 verdict read and the
+telemetry verdict/trial reads are gone. `studiotrial.mjs` itself stays only because
+lanecheck still imports and pins its pure helpers. Visibility: `forge status` names
+builder-a/b, watch.sh has a
 BUILDER·B pane, the pulse line carries `builders=N/2`, board.json gains `slots` and
 `/forge` renders the ⚙ SLOTS row (`floor.js slotsLine`, pinned pure). Gate:
 `npm run lanecheck` (45 gates: planner order, slot assignment, QA-queue matrix, slotsLine,
@@ -422,7 +423,7 @@ PROV=omlxm5) and the board SLOTS row counts c/d (total 4). Honest gaps: the pane
 M5's oMLX health, not a live session stream (no tap provider for omlxm5), and c/d sit
 outside the pulse builders count.
 
-**Aggregate throughput measured (#1299):** the trial report can now answer "tokens/hr with
+**Aggregate throughput measured (#1299):** the #1258 trial report could answer "tokens/hr with
 N streams" honestly. `tps.mjs` sums `tokens_per_second` over EVERY generating stream (was
 `generating[0]`), reports `gen`/`p` (tokens in flight across streams), `n` (active streams)
 and `tot` = the server's cumulative `total_tokens_served`; `telemetry.sh` appends

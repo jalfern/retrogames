@@ -402,7 +402,7 @@ section('B. board slots + trial verdict')
         verdict: trialVerdict({ closedBefore: new Array(8).fill('x'), closedAfter: new Array(4).fill('x') }) })
     ok(/VERDICT: REVERT/.test(t) && /tokens\/s/.test(t) && /items\/day/.test(t),
         'B2c report names the verdict out loud and states the metric honestly')
-    ok(VERDICT_FILE === '/tmp/forge/studio-lanes.verdict', 'B2d verdict file is the path warden step 4 reads')
+    ok(VERDICT_FILE === '/tmp/forge/studio-lanes.verdict', 'B2d verdict file path constant (writer retired with #5440)')
 }
 
 // B3 — lane split (#1290): ships classified by LAST claim lineage; mini visible
@@ -610,7 +610,7 @@ ok(warden.includes('scripts/lanes.mjs') && warden.includes('A_TARGET'), 'warden 
 ok(warden.includes('kick_slot a') && warden.includes('kick_slot b'), 'warden kicks both builder slots')
 ok(warden.includes('launchctl bootstrap') && warden.includes('forge-b'), 'warden self-bootstraps the slot-b job from main')
 ok(warden.includes('origin/main:scripts/$SLOTB_JOB.plist'), 'slot-b plist is read from origin/main, not the lagging working tree (quiet-never-fire guard)')
-ok(warden.includes('studio-lanes.verdict') && warden.includes('revert'), 'warden enforces the trial verdict')
+ok(!warden.includes('studio-lanes.verdict'), 'warden no longer reads the trial verdict — retired (#5440)')
 ok(/builder \'"\$s"\' idle|"WARDEN: builder \$s idle"/.test(warden), 'per-slot kick comments (two stall counters, #1258)')
 ok(warden.includes('QA_STUDIO_QUEUE'), 'warden routes studio QA onto the queue')
 ok(warden.includes('QA_MINI_QUEUE') && /node" == mini && "\$QA_MINI_QUEUE"/.test(warden),
@@ -623,7 +623,7 @@ ok(/STUDIO_FLAGSHIPPED=1/.test(warden),
     'a studio flagship kick consumes the gap so mini cannot double up on it (#1372)')
 ok(qaMd.includes('mini included #1290'), 'FORGE-QA.md e-prime names mini as a queue-build node (#1290)')
 ok(warden.includes('"$B_LOADED" == 0'), 'builder-slot QA spill parked while slot b is loaded')
-ok(warden.includes('studiotrial.mjs'), 'warden ticks the trial clock')
+ok(!warden.includes('studiotrial.mjs'), 'warden no longer ticks the retired trial clock (#5440)')
 ok(warden.includes('builders=$nb/2'), 'pulse line carries slot liveness')
 
 ok(read('forge-claim.sh').includes('yielding to') && qac.includes('(QA|FORGE)'),
@@ -805,7 +805,7 @@ ok(floor.includes('export const throughputLine'), 'floor.js owns the pure throug
 ok(board.includes('throughputLine') && board.includes('data-throughput'),
     'ForgeBoard renders the throughput line (#1377)')
 ok(telem.includes("'samples': samples"), 'telemetry.sh feeds board.json samples — the #1377 source')
-ok(fcli.includes('builder-b') && fcli.includes('studiotrial.mjs'), 'forge status names slots and shows the trial')
+ok(fcli.includes('builder-b') && !fcli.includes('studiotrial.mjs'), 'forge status names slots, trial line retired (#5440)')
 
 ok(forgeMd.includes('scripts/forge-claim.sh') && !forgeMd.includes('gh issue edit <n> --add-label building'),
     'FORGE.md claims via the atomic script, never by hand')
