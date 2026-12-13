@@ -474,6 +474,33 @@ const G = await import('../src/games/MarbleRush/ghost.js')
     ok('GHOST: no ghost, no delta', G.deltaAt([], 1, 1) === null && G.deltaAt(null, 1, 1) === null)
 }
 
+// the pace mark: stationAt inverts the staircase (#7149) — clamped at both
+// ends, lerped inside a bracket, null without a ghost
+{
+    const rec = []
+    for (let i = 0; i < 60; i++) rec.push(0, 0, 0)               // countdown at the line
+    for (let j = 1; j <= 100; j++) rec.push(j, 0, 0)             // 1 cm/tick forward
+    const x = G.crossingTimes(rec)
+    ok('GHOST: stationAt parks on the first station before the clock starts', G.stationAt(x, -1) === 0)
+    ok('GHOST: stationAt parks on the last station after the run ends', G.stationAt(x, 99) === 1)
+    ok('GHOST: stationAt lerps inside a bracket', Math.abs(G.stationAt(x, 25.5 / 60) - 0.255) < 1e-9)
+    ok('GHOST: stationAt without a ghost is null', G.stationAt([], 1) === null && G.stationAt(null, 1) === null)
+}
+
+// the overtake pop trigger (#7149): first reading silent, decisive flips pop,
+// noise around even keeps the side — two near-identical runs must not spam
+{
+    const first = G.overtakeFlip(0, -4)
+    ok('GHOST: the first delta reading commits the side silently', first.sign === -1 && first.pop === false)
+    const pass = G.overtakeFlip(1, -4)
+    ok('GHOST: a decisive flip to AHEAD pops', pass.sign === -1 && pass.pop === true)
+    const noise = G.overtakeFlip(1, -0.05)
+    ok('GHOST: noise around even keeps the side — no pop spam', noise.sign === 1 && noise.pop === false)
+    const caught = G.overtakeFlip(-1, 0.3)
+    ok('GHOST: a decisive flip to BEHIND pops', caught.sign === 1 && caught.pop === true)
+    ok('GHOST: the deadband edge pops (|d| >= POP_MIN)', G.overtakeFlip(1, -G.POP_MIN).pop === true)
+}
+
 // the store: round-trip, corrupt-proof, private-mode-proof
 {
     const mem = new Map()
@@ -594,6 +621,11 @@ if (BROWSER) {
     ok('ghost: the saved best run loads and the recording banks per tick', gv.has === true && gv.recN === 120)
     ok('ghost: the ghost mesh is placed on the shelf', gv.vis === true && Number.isFinite(gv.px) && Number.isFinite(gv.py) && Number.isFinite(gv.pz))
     ok('ghost: the delta reads AHEAD of a slower ghost (negative, green)', gv.delta.startsWith('GHOST −') && gv.dColor === 'rgb(125, 240, 168)')
+    // ghost juice (#7149): the pace mark ticks along the progress bar at the
+    // ghost's station, the trail banks the ghost's pose, the sign memory is
+    // committed — and the first reading is silent, so no pop yet
+    ok('ghost: the pace mark is live and placed down-course', gv.mark && gv.mark.op === '0.9' && parseFloat(gv.mark.left) > 0)
+    ok('ghost: the trail banks, the sign memory commits, the first reading stays quiet', gv.trail >= 1 && gv.gSign === -1 && gv.pop === false)
     await page.evaluate(() => {
         localStorage.removeItem('marble-rush-ghost-v1')
         window.__game.reset(1234)
@@ -601,6 +633,7 @@ if (BROWSER) {
     })
     const gv2 = await page.evaluate(async () => { await window.__game.frame(); window.__game.release(); return window.__marbleRushTest.ghostView() })
     ok('ghost: no best run, no ghost — mesh hidden, readout dark, recording restarted', gv2.has === false && gv2.vis === false && gv2.dOp === '0' && gv2.recN === 60)
+    ok('ghost: no ghost, no juice — mark dark, trail drained, sign reset', gv2.mark.op === '0' && gv2.trail === 0 && gv2.gSign === 0)
 
     ok('zero page errors across the whole drive', errors === 0)
     await browser.close()

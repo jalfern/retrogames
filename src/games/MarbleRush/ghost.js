@@ -49,11 +49,12 @@ export function poseAt(rec, tick) {
 export function crossingTimes(rec) {
     const out = []
     let maxS = -Infinity
-    for (let j = 0; j < rec.length; j += 3) {
+    for (let i = 0; i * 3 < rec.length; i++) {   // sample i lives at tick i+1 — the FLAT index is 3i, not the tick (#7149: passing j through was a ~3× clock inflation)
+        const j = i * 3
         const s = rec[j] / Q
         const y = rec[j + 2] / Q
         if (y < -0.5) continue          // below the rim: falling, not riding
-        if (s > maxS) { maxS = s; out.push([s, tickTime(j + 1)]) }
+        if (s > maxS) { maxS = s; out.push([s, tickTime(i + 1)]) }
     }
     return out
 }
@@ -73,6 +74,41 @@ export function deltaAt(crossings, playerT, playerS) {
         }
     }
     return playerT - crossings[crossings.length - 1][1]
+}
+
+// the ghost's station at a clock moment — deltaAt's inverse. The staircase is
+// monotone in BOTH axes (first-pass crossings only), so bracket + lerp; before
+// the first crossing and after the last the ghost parks on the nearest
+// station. null without a ghost. This is the pace mark on the progress bar:
+// where your best run WAS when your clock read playerT.
+export function stationAt(crossings, playerT) {
+    if (!crossings || !crossings.length) return null
+    if (playerT <= crossings[0][1]) return crossings[0][0]
+    for (let i = 1; i < crossings.length; i++) {
+        if (playerT <= crossings[i][1]) {
+            const [s0, t0] = crossings[i - 1]
+            const [s1, t1] = crossings[i]
+            const f = t1 > t0 ? (playerT - t0) / (t1 - t0) : 0
+            return s0 + (s1 - s0) * f
+        }
+    }
+    return crossings[crossings.length - 1][0]
+}
+
+// the delta's side: -1 AHEAD (green), +1 BEHIND (amber).
+export const deltaSign = (d) => (d <= 0 ? -1 : 1)
+
+// the overtake pop's trigger (#7149). A real ghost paces within hair of the
+// run that set it, so the delta hovers around zero and a raw sign flip would
+// spam the pop — the flip must be DECISIVE (|d| >= POP_MIN) to fire, and the
+// first reading of a run commits the side silently. Returns the side to
+// remember and whether to pop; pure, so the Node gate can bite it.
+export const POP_MIN = 0.12
+export function overtakeFlip(prev, d) {
+    const sign = deltaSign(d)
+    if (prev === 0) return { sign, pop: false }
+    if (sign !== prev && Math.abs(d) >= POP_MIN) return { sign, pop: true }
+    return { sign: prev, pop: false }
 }
 
 // the store: a JSON array indexed by stage, each entry { t, d } — the best
