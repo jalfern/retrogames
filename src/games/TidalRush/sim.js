@@ -930,6 +930,11 @@ function stepCraft(gs, c, pad) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading)
     const ahead = hS(c.x + fx * e, c.z + fz * e)
     const astern = hS(c.x - fx * e, c.z - fz * e)
+    // #6301 item 2: the grade the hull rides, kept as a field so the voice and
+    // the cam can read it — the SAME chord the slope couple below pulls on
+    // (+ = water climbs ahead). Cosmetic: stateHash never sees it, and the
+    // (c.slope || 0) guards carry snapshots made before this field existed.
+    c.slope = (ahead - astern) / (2 * e)
     const wantPitch = -Math.atan2(ahead - astern, 2 * e)
     c.pitch += (wantPitch - c.pitch) * Math.min(1, 6 * DT)
     const bx = Math.cos(c.heading), bz = -Math.sin(c.heading)
@@ -1344,6 +1349,8 @@ export function stateOf(gs) {
         pop: Math.round(p.pop * 100) / 100, absorb: Math.round(p.absorb * 100) / 100,
         // slice 4: trough-sink window strength (cosmetic, never hashed)
         sink: Math.round((p.sink || 0) * 100) / 100,
+        // #6301 item 2: the chord grade the hull rides (cosmetic, never hashed)
+        slope: Math.round((p.slope || 0) * 100) / 100,
         // slice 6: last-exit quality (cosmetic, never hashed)
         exitQ: Math.round((p.exitQ || 0) * 100) / 100,
         stage: gs.stage,

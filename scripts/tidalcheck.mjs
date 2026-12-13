@@ -2841,6 +2841,54 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         ok('slice 4: stateOf carries the sink window (rounded, harness-readable)',
             stateOf(gh).sink === 1 && typeof stateOf(makeGame(3)).sink === 'number')
     }
+
+    // (f) #6301 item 2: the grade the voice and cam read. c.slope IS the
+    // attitude chord, sampled pre-step at the hull's position — placed at the
+    // scanned steep/down points, one tick must land on the independently
+    // re-derived chord (the (a) derivation, read off the field itself).
+    {
+        const checkSlope = (pt) => {
+            const { g, c } = placed(pt, 12, 0)
+            const want = chordSlope(g, pt.x, pt.z) // pre-step: the couple's own chord
+            step(g, idle)
+            return { got: c.slope, want }
+        }
+        const su = checkSlope(st)
+        const sd = checkSlope(dn)
+        ok('#6301 item 2: c.slope lands on the attitude chord exactly (steep + down)',
+            Math.abs(su.got - su.want) <= 1e-9 && Math.abs(sd.got - sd.want) <= 1e-9,
+            `steep=${su.got}/${su.want} down=${sd.got}/${sd.want}`)
+        ok('#6301 item 2: the gates see real water — steep keeps its sign, dive pays negative',
+            Math.abs(su.want) > 0.15 && sd.want < -0.15,
+            `steep=${su.want} down=${sd.want}`)
+    }
+
+    // (g) #6301 item 2: cosmetic kind again — the grade rides stateOf for the
+    // harness, the hash never sees it, and the gates/cooldown/cam pulls are
+    // source-pinned so a silent retune reddens this pin.
+    {
+        const simSrc6301 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+        ok('#6301 item 2: the grade is the attitude chord, kept as a field',
+            simSrc6301.includes('c.slope = (ahead - astern) / (2 * e)'))
+        const gh2 = makeGame(11)
+        for (let t = 0; t < 120; t++) step(gh2, idle)
+        const h0 = stateHash(gh2)
+        gh2.crafts[0].slope = 9
+        ok('#6301 item 2: slope is cosmetic — hand-set it, the hash does not move',
+            stateHash(gh2) === h0 && typeof stateOf(gh2).slope === 'number')
+        const jsx6301 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+        ok('#6301 item 2: the gates, cooldown, voices and cam pulls are pinned in source',
+            jsx6301.includes('const CLIMB_GRADE = 0.20') && jsx6301.includes('const RIDE_GRADE = -0.18')
+            && jsx6301.includes('const GRADE_SND_GAP = 0.5')
+            && jsx6301.includes('g >= CLIMB_GRADE && p.speed > 3')
+            && jsx6301.includes('g <= RIDE_GRADE && p.speed > 5')
+            && jsx6301.includes('gradeSndT = GRADE_SND_GAP')
+            && jsx6301.includes('climb: () =>') && jsx6301.includes('ride: () =>')
+            && jsx6301.includes('(c.slope || 0) >= CLIMB_GRADE && c.speed > 3')
+            && jsx6301.includes('Math.min(0.35, Math.max(0, p.slope || 0) * 1.2)')
+            && jsx6301.includes('Math.min(5, Math.max(0, -(p.slope || 0)) * 10)'),
+            'a #6301 item 2 piece is missing from index.jsx')
+    }
 }
 
 // 20. READING THE SEA (slice 5, #6168): the rivals answer the gradient they

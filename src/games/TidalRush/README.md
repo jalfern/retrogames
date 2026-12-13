@@ -137,7 +137,11 @@ attitude, not the raw bar); a hull sitting in a deep trough drops toward the
 water (`SINK_GAIN`/`SINK_DECAY` — cosmetic: it rides `stateOf`, never the
 hash, and the renderer sinks it 0.25 m under the opaque surface with a
 bow-punch spray past 0.35). The autopilots feel the same laws and do not
-compensate — a human leans into the push.
+compensate — a human leans into the push. The grade also speaks (#6301 item
+2): `c.slope` (the same chord, cosmetic, never hashed) gates a climb strain
+groan / downhill whoosh (`CLIMB_GRADE` 0.20, `RIDE_GRADE` −0.18, one voice
+per 0.5 s, post-GO only), climb spray on the bite cadence, a bounded one-sided
+camera dip up a face and a one-sided FOV widen (cap +5) coming down one.
 The pack reads the sea (slice 5): rivals answer the water they are ABOUT to
 ride. `readSea` samples the same front-mixed table the attitude rides — a
 speed-scaled look-ahead (3.0 m + 0.35 m per m/s, stern anchor 0.4·look) — and
