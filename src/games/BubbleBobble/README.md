@@ -86,12 +86,19 @@ a scripted animation.
 1. **The chain pay table and Blubba timing are invented**, not transcribed
    from the arcade ROM (the real table is per-enemy and undocumented here).
    Polish issue asks Jon to confirm or replace.
-2. **Pilot ceiling:** the autopilot reliably clears cave 1 on seed 0 (audited,
-   hash-for-hash) but not deeper caves — level 2+ needs faster multi-tier
-   clears before von Blubba's timer. When Blubba is on screen and the door is
+2. **Pilot ceiling (raised, not gone):** the autopilot now clears caves 1–3 on
+   seed 0 inside its 3 lives (audited, hash-for-hash); the old ceiling was a
+   von Blubba timer death on level 2+, which is gone — deeper runs end at
+   zen-chan patrols on level 4+, a family still open (#7117 follow-up). Two sim
+   facts shaped the planner. (a) A bubble fired mid-jump that traps nothing is
+   a *stray*: it walk-blocks the pilot for its whole 260-tick life (sim.js
+   walk-block) and the one-owned-bubble gate locks every re-fire — so
+   dodge-fire is rollout-priced: a fire that traps inside the 30-tick horizon
+   wins, a never-trapping one is penalized. (b) A falling pilot cannot stop a
+   fall, so the drop-guard projects each free walker onto the landing row and
+   holds instead of steering into it. When Blubba is on screen and the door is
    open, the pilot runs for the door with a dodge-scored rollout (the arcade's
-   own answer). Attract = the proven cave-1 run replayed, which is honest but
-   short.
+   own answer). Attract = the proven run replayed.
 3. Cave 1 is the arcade's round-1 cave, re-laid by hand; the other 99 are
    single-screen generated layouts, not the original's hand-authored rooms;
    enemy *kinds* are homages (Zen-Chan/Pulpul/Gouyu analogues:
