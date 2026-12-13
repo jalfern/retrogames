@@ -536,6 +536,17 @@ export default function MarioKart() {
                 if (log.length > 2000) log.splice(0, log.length - 2000)
             }
             sfx(evs, live)
+            // Engine voice (#7027 gap 2): the one sound the cabinet always
+            // carries — a short sawtooth retriggered every 5 ticks, pitch off
+            // v (Defender's thrust-hum pattern #1531: no persistent node, and
+            // the pause gate silences it for free). `live` keeps the attract
+            // replay as quiet as every other voice; v > 0.6 lets the engine
+            // spool up from the GO launch, and the pitch rides boost
+            // overspeed (v to ~13.4) so a mushroom screams where grass bogs
+            // it down (grassTop 3.6). 0.03 sits under every event tone.
+            if (live && g.tick % 5 === 0 && g.karts[0].v > 0.6) {
+                audioController.playTone(46 + g.karts[0].v * 7.5, 0.09, 'sawtooth', 0.03)
+            }
             if (live) {
                 for (const ev of evs) {
                     if (ev.e === 'lap' && ev.who === 'PLAYER' && ev.t > 60) {
