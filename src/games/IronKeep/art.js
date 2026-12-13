@@ -604,17 +604,21 @@ function noise(g, seed, n, colors, w = TEX, h = TEX) {
 
 function buildTextures() {
     T.brick = texCanvas((g) => {
-        g.fillStyle = '#241f1c'; g.fillRect(0, 0, TEX, TEX)
+        // #6831: the wall is the threat plane — it must read as lit masonry, not
+        // a dark stripe. Base lifted out of the murk band, per-brick tone range
+        // widened, mortar bed darkened and the bed-joint highlight strengthened
+        // so each course carries its own relief at render scale.
+        g.fillStyle = '#191411'; g.fillRect(0, 0, TEX, TEX)
         const r = rng(7)
         for (let row = 0; row < 8; row++) {
             const off = (row % 2) * 8
             for (let col = -1; col < 5; col++) {
                 const x = col * 16 + off, y = row * 8
-                const t = 0.72 + r() * 0.4
-                g.fillStyle = `rgb(${Math.round(120 * t)},${Math.round(66 * t)},${Math.round(48 * t)})`
+                const t = 0.62 + r() * 0.55
+                g.fillStyle = `rgb(${Math.round(152 * t)},${Math.round(84 * t)},${Math.round(60 * t)})`
                 g.fillRect(x + 1, y + 1, 14, 6)
-                g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 1, y + 5, 14, 2)
-                g.fillStyle = 'rgba(255,220,190,0.10)'; g.fillRect(x + 1, y + 1, 14, 1)
+                g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x + 1, y + 5, 14, 2)
+                g.fillStyle = 'rgba(255,220,190,0.16)'; g.fillRect(x + 1, y + 1, 14, 1)
             }
         }
         noise(g, 3, 500, ['rgba(0,0,0,0.35)', 'rgba(255,200,160,0.10)', 'rgba(30,20,16,0.5)'])
