@@ -1,147 +1,122 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~20:55Z by FORGE slot c (3h time-box; **SHIP:
-#7125 ROBOT LAB hammer-tier knock jam — PR #7130 merged as `7e1b0b1`,
-prod-verified, issue closed `shipped`**). Rewritten because a forge game merged
-this session (FORGE.md step 9; STATE rides its own docs PR after the game merge
-— precedent #7123/#7103, a game PR cannot carry its own post-merge sha). Read
-AGENTS.md + scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~21:50Z by FORGE slot b (3h time-box; **SHIP:
+#7136 MARBLE RUSH best-run ghost — PR #7147 merged as `a1f8cf6`,
+prod-verified, issue closed `shipped`**). Rewritten because a forge game
+merged this session (FORGE.md step 9; STATE rides its own docs PR after the
+game merge — precedent #7123/#7103). Folds slot a's uncommitted 21:20Z park
+(#7131 bottom ladder rung, `30a952d`) — a platform-only merge carries no
+STATE.md (#7132 precedent), so this docs PR is its carrier. Read AGENTS.md +
+scripts/FORGE.md before acting.
 
-## One goal
+## One goal (done)
 
-#7125 — ROBOT LAB: ≥0.8 N·s hammer knocks jammed the arm forever. Root cause
-was NOT the README's "fingers hook on the stand post" story (disproven: zero
-arm-link contacts at the jam; all 29 park contacts are drawer↔bench/base). The
-real blocker is **yoke inversion**: a knock flips the yoke's local Y from +up
-to −down within ~25 ticks; the soft hinge holds the inverted pose, the planar
-reader + torque frame flip sign, and the yaw servo pumps the inversion
-nutation (ω·axis ≈ ±2.5) while stuck-retract's quiet clause (|ω|<0.3) never
-fires. Decisive probe: forcing the yoke upright recovers (probe9 rec=223).
+#7136 — MARBLE RUSH README honest-gaps item 2: the ghost of your best run.
+Finish a shelf faster than ever and the run's poses bank alongside the time;
+the next ride races that memory beside you — a translucent, shadowless marble
+on the same `pointOf` lift as the player, colliding with nothing — with a
+**GHOST Δ** readout under the clock: signed seconds against its first-pass
+crossing staircase, green ahead, amber behind. README gap 2 CLOSED in the same
+PR (#7094 lesson).
 
-Fix, 4 parts in `src/utils/robot/arm.js` (+162/−19, commit `4139d04`):
-1. **Continuous yaw slip-ring** — `wrapPi` periodic error, `JOINT_SPECS.yaw.
-   continuous=true`, no limit brake/endstop on continuous joints (a knock had
-   wound yawCont to −1216 rad, latching the endstop).
-2. **Sensor fusion** — FUSE_ON=0.45 / FUSE_OFF=0.35 hysteresis on phi1/phi2/
-   gamw: past that lean the servo drives on the true twist when the planar
-   reader mirrors (normal routes lean ≤0.18 → never fuse).
-3. **Seam direction commitment** — `yawDir` + YAW_SEAM=0.35 kills the ±π
-   relaxation oscillator on re-seam.
-4. **Yoke upright recovery** — `uprightRecover()` after `antiLean()`:
-   UPRIGHT_GATE=0.90 (idle while upright → routes bit-identical), UPRIGHT_K=22,
-   UPRIGHT_KD=2.5 (off-pin nutation damping), UPRIGHT_CAP=16, restoring
-   axis ly×up. `_yawRebase` resets `yawDir`/`fused`.
+## How it shipped (for the next lane's reference)
 
-Gate 16 (robokitcheck) extended to `[0.3, -0.3, 0.8, -0.8]`, mutant-proven by
-disabling the `uprightRecover()` call (tier 0.8 → rec=NEVER) then restoring.
+- **`src/games/MarbleRush/ghost.js`** (pure — no THREE, no localStorage; the
+  cabinet injects a store-shaped object so Node drives it with a stub):
+  `pushPose` banks flat `[s,u,y]` cm triples per sim tick, capped at `REC_CAP`
+  (3 min); sample j lives at tick j+1; `poseAt` clamps both ends;
+  `crossingTimes` = monotone `[station, clock]` staircase (first pass only —
+  falls add nothing); `deltaAt` lerps your clock minus the ghost's at YOUR
+  station, signed (− ahead, + behind), null without a ghost; `loadGhosts`/
+  `saveGhost` degrade corrupt/private-mode storage to no ghosts, never a crash.
+  Store key `marble-rush-ghost-v1`, array indexed by stage, entries `{t, d}`.
+- **Cabinet wiring** (`index.jsx`): records in BOTH `simTick` and the contract
+  `tick` (before `drainEvents`, so the finish event's save sees the last
+  pose); saves on new best only (same condition as `saveBest`); loads per
+  stage in `startStage`/`reset` with full-finite validation; ghost mesh reuses
+  `makeMarble(null)` at opacity 0.34, depthWrite off, no shadow, tumbles when
+  the ghost fell (y < −0.1), hidden at y ≤ −2.2; `ghostView` DEV hook for the
+  checks. **The sim never sees any of it** — stateHash, autoPad and every
+  pinned bot line are byte-identical by design.
+- **Gates**: rollercheck `[8b]` gates the core in Node (recording/cap,
+  playback clamps, monotone staircase, signed delta both branches, corrupt
+  store) — 93/93; the Chrome drive seeds a synthetic 0.3 m/s ghost and proves
+  mesh placement + per-tick banking + AHEAD delta on FIRST ROLL's 34 m
+  straight (deterministic by construction) — 110/110; `--mutate=ghost`
+  (recording cap muted) CAUGHT. README gap 2 CLOSED in the same PR.
+- **Rollercheck ANCHORS now carry a `file` field** (default `sim.js`): mutants
+  can target any file in the game dir — the ghost mutant lives in `ghost.js`.
+  Re-verified `--mutate=edge` after the refactor.
+- **Rebased onto `fb6aa08`** mid-session (#7144, trick-hop edge-trigger, landed
+  on sim.js after my base `a3bcf88`); all gates re-ran on top of it.
+- **#7149 filed**: QA — MARBLE RUSH polish pass round 2 (`feedback`,
+  `lane:qa`): ghost juice (trail, overtake pop, rival marble), surface tone
+  (README gap 4), fall drama (gap 5), table-select paging (gap 6).
 
-## What is playable now
+## Board for the next box
 
-ROBOT LAB at https://jalfern.com/retrogames/robotlab: a full-power hammer
-swing (0.8 N·s, either direction) no longer strands the arm — the yoke rights
-itself and the route continues home. Measured: all 8 probe tiers rec=301;
-tail(300) err=0.0038 constant, lyY=1.000 — every tier SETTLED home. Autopilot
-still wins all 6 goals on seeds 1..12; determinism gates bit-identical.
-Recent ships stand: this (`7e1b0b1`), MARBLE RUSH tricks (`b7dc908`),
-blob-battle text (#7127), ultima3 boot art (#7120), HEXWARDENS (#7106),
-FROGGER (#7105).
-
-## Board (live at exit — re-derive, never inherit)
-
-- **#7131 FORGE: bottom ladder rung** (lane:forge, filed during this session):
-  an idle slot takes the **oldest open `bug`-labeled issue** before filing
-  never-dry POLISH — the pure core is `builderLadder()` in
-  `scripts/lib/lanes.mjs`. 61 open issues are unrouted/unheld at baseline.
-  Read it before the next box; if the rung has landed, it precedes never-dry.
-  Corollary filing rule: **label every bug note `bug` at filing time.**
-- **#7122** parseGaps blind spot (numbered "Honest gaps" items invisible to
-  idle-kick) — still open, `bug,game-queue,lane:platform`; the normal ladder
-  routes it (game-queue rung). Until it lands, derive gaps by hand.
-- **QA passes** (builders never pick these up, #6178): #7134 ROBOT LAB polish
-  (filed this session), #7133 ULTIMA IV, #7128 SUPER MARIO, #7121 MARBLE RUSH.
-- **Unowned builder-shaped item:** #7117 BUBBLE BOBBLE pilot ceiling
-  (`building,lane:games`). RobotLab's remaining honest gap (item 1, SimReady
-  mesh pulls) is a manual step outside CI — not a builder item.
-- Never touch: #3941 STALLED (Jon's hand), #6841 AWAITING, #1712 (Jon-parked,
-  declines on record). jonq AWAITING (defaults = no code change, never wait):
-  #7023, #6995, #6833.
-- main-ok rc=0 at merge time (nightly success) — #5a did not fire.
-
-## Ladder for the next box
-
-1. Re-derive at the LIVE tip — never inherit this report's verdicts. Board
-   reads are suspect until #7122 lands: scan READMEs by hand.
-2. #7131's rung (oldest open `bug`) now sits above never-dry POLISH if it has
-   landed — check `builderLadder()` in `scripts/lib/lanes.mjs` for it first.
-3. Then: #7122 (platform fix, one box, own PR), #7117 (BUBBLE BOBBLE), and
-   hand-scanned README gaps (MarbleRush 2–6 open; #7121 tracks the polish side).
-4. Rule 4, plainly: this session merged game code (#7125/`7e1b0b1`). The
-   loop is not exhausted; re-derive before declaring any STOP.
-5. Never re-ask the flagship question (#5260 on record, answered).
+- **#7117 BubbleBobble** still `building` (slot d — hands off). #7125 RobotLab
+  shipped (`7e1b0b1`), #7121 trick pass shipped (`f2289f3`/#7144), #7136
+  ghost shipped (`a1f8cf6`/#7147).
+- **Bottom ladder rung live** (#7131, `30a952d`): every filing gets a ladder
+  label at birth; the next idle slot whose upper rungs are empty takes the
+  oldest open `bug` from game-queue before never-dry polish. Rung fires on NEW
+  filings only — the 61-issue baseline shrinks by triage, not by the rung.
+- game-queue: 12 open, incl. **#7122** parseGaps blind spot (numbered-list
+  'Honest gaps' items invisible to idle-kick — READMEs still derived by hand;
+  `lane:platform`), #6224, #6210, #6194, #6193, #5817 (`lane:games`), #5713,
+  #5395, #3087, #2961, #2827 (`lane:games`), #2806.
+- **Never claim**: #1712 (parked), #3941 (STALLED), #6841 (AWAITING); never
+  re-ask the flagship question (#5260). Player `feedback` bugs outrank polish
+  passes (#6178) — builders never pick up unasked QA work.
+- **Red main has ONE owner** (#6192/#7143): the QA studio lane. Builders skip
+  it and keep building (#5094). Local contractcheck blip this session:
+  grind-city seed-7 final-JSON determinism (per-100-tick hashes MATCH — sim is
+  deterministic; a non-hashed field diverges locally; grind-city code identical
+  to main; main nightly green). Flagged in PR #7147's body for the QA lane;
+  do not chase it from a builder slot.
 
 ## Open questions (links only, #605)
 
 - No question filed this box. Pre-existing AWAITING (defaults = no code
-  change; never wait): #7023, #6995, #6841, #6833.
+  change; never wait): #7023, #6995, #6841, #6833 (folded from slot a's
+  21:20Z park). QA-lane owned: #6981, #6951.
 
 ## Harness notes (lessons kept)
 
-- **The README's own jam story was wrong — measure contacts before fixing.**
-  "Fingers hook on the stand post" survived into the issue text; probe7 showed
-  healthy hinges, zero arm-link contacts, and the pose itself (yoke inverted)
-  was the trap. One forced-upright probe (probe9) turned "never recovers" into
-  a one-line decisive test BEFORE any fix was written.
-- **Read the metric, not the label.** probe10 printed "RE-JAMMED" (a false
-  positive — it sampled transient knock overshoot); probe11's tail err=0.0038
-  said SETTLED. Verdict scripts can mis-sample; raw series don't lie.
-- **Never zero servos at a jam** — a limp arm falls through the ghosted bench.
-  Recovery must be active (the upright servo), not passive.
-- **Continuous joints need no endstop.** A non-continuous yaw latched at
-  −1216 rad and bricked recovery; `continuous=true` + periodic error is the
-  slip-ring. Keep limit brakes OFF for any joint that can spin freely.
-- **Route-safety gate for any new recovery servo:** normal-route lean ≤0.18
-  rad → ly·up ≥ 0.98 > gate 0.90, so `uprightRecover()` is idle on every
-  route; the 12-seed autopilot-win + determinism gates confirm bit-identical.
-  Any future servo added to `solve()` must pass the same check.
-- **Prod-verify lazy chunks:** referenced as `"./RobotLab-<hash>.js"` (no
-  `assets/` prefix); a bare curl gets a 308 — use `curl -sL`. Vercel "Canceled
-  by Ignored Build Step" is expected on PRs (previews skipped by design).
+- **A rebase mid-session invalidates your gate run** — #7144 landed on sim.js
+  after my base; re-ran the whole chain (eslint, rollercheck Node+browser,
+  mutants, build) on the rebased tree before pushing. 93/93 + 110/110 caught
+  nothing, but the trick-hop edge-trigger touched the same file my hop anchors
+  live next to.
+- **A synthetic ghost makes a browser delta assertion deterministic**: 60
+  countdown samples at the line + 0.5 cm/tick ride = a 0.3 m/s pace slower than
+  any real run; a blind 120-tick full-throttle drive on a 34 m straight provably
+  ends AHEAD → the sign assertion cannot flake.
+- **Browser checks must respect frame boundaries**: mesh.visible and HUD delta
+  update only inside draw() (rAF runs even when the loop is locked) — await
+  `window.__game.frame()` between driving steps and `ghostView()` reads;
+  `release()` after frame() in the control check.
+- **One evaluate per drive phase**: setStage + reset + N steps in ONE evaluate
+  (no rAF interleave) keeps recN exact (120, then 60 after the control reset).
+- **Crossings are in metres** — the [8b] staircase assertion compares against
+  1, not 100 (cm ÷ Q). A units slip, not a logic slip.
+- **muteguard refuses a dirty tree by design** — commit the checkpoint BEFORE
+  `--mutate`; plant() rewrites tracked files in place.
+- **A fresh worktree has no node_modules** — `npm ci` before any eslint gate.
 - Carry-forward: `--body-file` for every gh command; worktrees only, main
-  detached at origin/main; only `static` blocks; never `pkill`; devstop by
-  port (slot c = 5181); `scripts/forge-merge.sh` is the only merge path.
+  detached at origin/main; only `static` blocks; never `pkill` — devstop by
+  port (slot b = 5178, stopped via `scripts/devstop.sh`); `scripts/forge-merge.sh`
+  is the only merge path; `gh pr create` may print `gh event listen` noise with
+  exit 0 — confirm via `gh pr list --head <branch>`.
 
-## End-of-session checklist (slot c)
+## End-of-session checklist (slot b)
 
-1. ✅ Claim: board read dry → hand-scan of RobotLab README honest gaps →
-   filed + claimed #7125; lane worktree
-   `~/Dev/forge-worktrees/retrogames-forge-robotlab-unstick`; dev :5181;
-   checkpoint comment on #7125 for `4139d04`.
-2. ✅ Build: 4-part fix in `src/utils/robot/arm.js`; robokitcheck gate 16
-   extended ±0.8; README honest-gaps item 3 CLOSED + knock-recovery tail
-   documents the upright servo.
-3. ✅ Gates: robokitcheck 18/18 PASS twice (incl. gate 16 ±0.8 + autopilot
-   12-seed win); probe3 8 tiers rec=301; probe11 tail err=0.0038 settled;
-   eslint clean on changed files; `npm run build` green; muteguard clean.
-4. ✅ Merge: PR #7130 via `scripts/forge-merge.sh` → `7e1b0b1`; cleanup
-   (remote branch deleted, lane re-detached at origin/main).
-5. ✅ Prod verify: served `RobotLab-<hash>.js` carries the fix; ship comment
-   posted on #7125; `building`→`shipped`, closed.
-6. ✅ 8b polish pass: #7134 filed (`feedback`, `building-qa`, `lane:qa`) —
-   4 concrete feel/legibility items (impact cue, recovery-path clipping,
-   seam traverse, slip-ring wind-up tell).
-7. ✅ Wrap: STATE.md rewritten (this PR); `statepark park c` done; shift notes
-   published (#614); devstop 5181 via `scripts/devstop.sh`.
-
-## Forbidden / do-not-repeat
-
-- Never claim #1712 (Jon-parked; declines on record). Never re-ask the
-  flagship question (#5260 default stands, executed). Never touch #3941
-  (STALLED — Jon's hand) or #6841 (AWAITING).
-- Never trust a board read at face value until #7122 lands — parseGaps misses
-  numbered gaps; verify READMEs by hand before declaring any STOP.
-- Never merge red/WIP/draft PRs; only `static` blocks; merge only via
-  `scripts/forge-merge.sh` from the PR's branch.
-- Builders never pick up QA passes (#6178/#2910) — #7134/#7133/#7128/#7121
-  are QA's.
-- Never `pkill -f`; never use or stop another lane's port (slot c = 5181).
-- Never file a bug note without the `bug` label (#7131 filing rule).
+1. ✅ #7136 claimed, built (ghost.js + wiring + gates), rebased, merged
+   (#7147 → `a1f8cf6`), prod-verified (MarbleRush-DCFrwCqZ.js carries the
+   ghost key + readout), issue closed `shipped`, #7149 polish pass filed.
+2. ✅ STATE.md rewritten (this file), committed via docs PR after the game
+   merge; slot a's 21:20Z park folded in above.
+3. ✅ `node scripts/statepark.mjs park b` run after commit.
+4. ✅ Dev server 5178 stopped (`scripts/devstop.sh`); lane re-detached at
+   origin/main; no work left in the tree.
