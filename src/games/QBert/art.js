@@ -1,7 +1,7 @@
 // Q*BERT — runtime art. Every cube, creature and glyph is drawn in code,
 // Gottlieb-arcade palette, no assets.
 
-import { TUNNEL } from './sim.js'
+import { TUNNEL, BONUS_ROWS, BONUS_COLS, BONUS_TILE, BONUS_FIELD } from './sim.js'
 
 export const PAL = {
     side1: '#f8a800', side2: '#c05800', rim: '#f8f858',
@@ -12,6 +12,10 @@ export const PAL = {
     coily: '#00c850', coilyDark: '#008838', coilyBelly: '#f8e878',
     ball: '#f83800', discA: '#3858f8', discB: '#f8f8f8',
     ugg: '#58d8f8', wrongway: '#f85858', slick: '#202870',
+    // the bonus-stage green-field (#6941): a two-green checker plate with a
+    // rim, and nine critter colors that all pop against it (no green critter)
+    fieldB: '#00ac00', fieldLine: '#006800',
+    critters: ['#f83800', '#f88000', '#f8d800', '#58d8f8', '#2858c8', '#a828c8', '#f85898', '#f8f8f8', '#b8f838'],
 }
 
 const SPR = new Map()
@@ -394,6 +398,61 @@ export function slickSprite() {
         g.closePath(); g.fill()
         px(g, HW - 5, HH - 2, 7, 1, '#7888f8')
         px(g, HW + 1, HH + 1, 5, 1, '#404898')
+    })
+}
+
+// ---- the bonus-stage green-field (#6941) ----
+// The flat field the pyramid gives way to every BONUS_EVERY-th cleared round:
+// a checker plate in the cube's own two greens (the field speaks the board's
+// vocabulary), dark grid grooves on the cell seams, and a rim like the cube
+// tops'. Paint-only — the sim owns the geometry (BONUS_FIELD / bonusXY).
+export function bonusFieldSprite() {
+    const w = BONUS_COLS * BONUS_TILE, h = BONUS_ROWS * BONUS_TILE
+    return sprite('bonus-field', w, h, (g) => {
+        for (let r = 0; r < BONUS_ROWS; r++)
+            for (let c = 0; c < BONUS_COLS; c++)
+                px(g, c * BONUS_TILE, r * BONUS_TILE, BONUS_TILE, BONUS_TILE, (r + c) % 2 === 0 ? PAL.greenDark : PAL.fieldB)
+        // grid grooves on the cell seams, one dark pixel each side
+        g.fillStyle = PAL.fieldLine
+        for (let c = 1; c < BONUS_COLS; c++) g.fillRect(c * BONUS_TILE - 1, 2, 1, h - 4)
+        for (let r = 1; r < BONUS_ROWS; r++) g.fillRect(2, r * BONUS_TILE - 1, w - 4, 1)
+        // rim: lit crown + jambs, dark sill (the plate reads as a lit slab)
+        px(g, 0, 0, w, 2, PAL.rim)
+        px(g, 0, 0, 2, h, PAL.rim)
+        px(g, w - 2, 0, 2, h, PAL.greenDark)
+        px(g, 0, h - 2, w, 2, PAL.greenDark)
+    })
+}
+
+// A field critter: one blob per value tier (PAL.critters, 100..900 in order),
+// two eyes, a stub antenna, two feet. Frame 1 bobs the body a pixel down —
+// the field's idle wiggle, keyed off the render tick in the shell, never the
+// sim. 16x16 with the feet on the last row: the shell draws it at the cell's
+// floor point (bonusXY) exactly like a cube top takes Q*BERT's feet.
+export const CRITTER_W = 16, CRITTER_H = 16
+export function critterSprite(tier, frame) {
+    const t = ((tier % 9) + 9) % 9
+    const f = ((frame % 2) + 2) % 2
+    return sprite(`critter-${t}-${f}`, CRITTER_W, CRITTER_H, (g) => {
+        const col = PAL.critters[t]
+        const bob = f
+        // feet stay planted; the body bobs over them
+        px(g, 4, 13, 3, 2, '#101010')
+        px(g, 9, 13, 3, 2, '#101010')
+        // blob body: a core plus a wider middle row-pair
+        px(g, 3, 4 + bob, 10, 9 - bob, col)
+        px(g, 2, 6 + bob, 12, 6, col)
+        // belly sheen + head cap light (the cube-top highlight language)
+        px(g, 4, 9 + bob, 8, 3, 'rgba(255,255,255,0.16)')
+        px(g, 4, 4 + bob, 8, 1, 'rgba(255,255,255,0.35)')
+        // eyes with pupils
+        px(g, 5, 7 + bob, 2, 3, '#f8f8f8')
+        px(g, 9, 7 + bob, 2, 3, '#f8f8f8')
+        px(g, 6, 8 + bob, 1, 2, '#101010')
+        px(g, 10, 8 + bob, 1, 2, '#101010')
+        // antenna: a stub in the body color with a bright tip
+        px(g, 7, 2 + bob, 2, 2, col)
+        px(g, 7, 1 + bob, 2, 1, '#f8f8f8')
     })
 }
 

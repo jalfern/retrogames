@@ -13,6 +13,7 @@
 import {
     makeGame, step, padDiagonals, stateHash, ROWS, CUBES, id, rowOf, colOf, neighbors,
     valid, cubeXY, neededCubes, edgeDist, W, HOP_TICKS, TUNNEL, tunnelCx,
+    BONUS_EVERY, BONUS_ROWS, BONUS_COLS, BONUS_ENTRY, BONUS_HOP_TICKS,
 } from '../src/games/QBert/sim.js'
 import { plan } from '../src/games/QBert/planner.js'
 import { sfxFor, VOICED, SILENT } from '../src/games/QBert/sound.js'
@@ -30,6 +31,12 @@ r.info('boot', 'sim.js + planner.js imported in Node, zero DOM, zero Math.random
 const play = (gs, input = {}) => step(gs, input)
 const clearEv = (gs) => { const out = [...gs.events]; gs.events.length = 0; return out }
 const until = (gs, cond, max = 600) => { let n = 0; while (!cond() && n < max) { play(gs); n++ } return n }
+// the first in-bounds diagonal stand-off of a bonus-field cell: park Q*BERT one
+// hop away so a single press lands it on the cell (the sound tour and the
+// hot-seat check both need it)
+const standNear = (r, c) => [[-1, -1, 'ul'], [-1, 1, 'ur'], [1, -1, 'dl'], [1, 1, 'dr']]
+    .map(([dr, dc, k]) => ({ k, r: r - dr, c: c - dc }))
+    .find((s) => s.r >= 0 && s.r < BONUS_ROWS && s.c >= 0 && s.c < BONUS_COLS)
 
 // ------------------------------------------------------------- geometry ----
 r.check('the pyramid is 8 rows of 1,2,3,4,5,6,4,3 cubes', JSON.stringify(ROWS) === JSON.stringify([1, 2, 3, 4, 5, 6, 4, 3]), JSON.stringify(ROWS))
@@ -843,6 +850,29 @@ for (const seed of [1, 7, 42, 101, 777, 0xbeef, 2026, 1982]) {
     until(g, () => !g.player.hop); watch(g)
     r.check('the tour cleared the round before the game could end (clear was seen live)', seen.has('clear') && g.pending !== null, `pending=${g.pending && g.pending.t}`)
     until(g, () => !g.pending, 120); watch(g)
+    // bonus leg (#6941): the tour is now on round 2 — force the round-3 clear
+    // so the cadence rolls into the green-field. Mode 2 board: every cube 0,
+    // the victim at 4; one dl hop cycles it onto 0 and the board matches.
+    g.level = 3
+    for (const i of CUBES) g.colors[i] = 0
+    g.colors[id(1, 0)] = 4
+    Object.assign(g.player, { r: 0, c: 0, hop: null, ride: null, invuln: 0 })
+    clearEv(g)
+    play(g, { dl: true }); watch(g)
+    until(g, () => g.phase === 'bonus', 200); watch(g) // bonusstart
+    // collect: mark every creature but the last got, park one diagonal away,
+    // land on it -> bonuspick + bonusclear, then the pending rolls round 4 on
+    for (let i = 0; i < g.bonus.creatures.length - 1; i++) {
+        const k = g.bonus.creatures[i]
+        if (!k.got) { k.got = true; g.bonus.taken++ }
+    }
+    const last = g.bonus.creatures.find((k) => !k.got)
+    const stand = standNear(last.r, last.c)
+    Object.assign(g.player, { r: stand.r, c: stand.c, hop: null, ride: null, invuln: 0 })
+    clearEv(g)
+    play(g, { [stand.k]: true }); watch(g)
+    until(g, () => !g.player.hop, 40); watch(g) // bonuspick + bonusclear
+    until(g, () => !g.pending, 150); watch(g)
     // over: BOTH players out — P1 falls (the turn passes to P2), then P2 falls
     g.players[0].lives = 1; g.players[1].lives = 1
     Object.assign(g.player, { r: 5, c: 5, invuln: 0, hop: null })
@@ -857,6 +887,140 @@ for (const seed of [1, 7, 42, 101, 777, 0xbeef, 2026, 1982]) {
     const unlisted = [...seen].filter((t) => !VOICED.includes(t) && !SILENT.includes(t))
     r.check('every event the sim emits is voiced or explicitly silent (a new event without a voice fails the gate)', unlisted.length === 0, `unlisted: ${unlisted.join(',')}`)
     r.check('silent events make no sound', sfxFor({ t: 'land' }).length === 0 && sfxFor({ t: 'fall' }).length === 0)
+}
+
+// ------------------------------------------------ the bonus green-field ----
+// (#6941) Every BONUS_EVERY-th cleared round rolls into the flat field: nine
+// creatures (100..900), diagonal-only hops, collect-on-land, no hazards. The
+// cadence is the homage — the arcade's exact table is not in the repo
+// materials — but the field's rules are pinned here against literals.
+{
+    // force a round clear from the apex: mode 1's victim sits at 0 (the
+    // landing flip sets it to 1); mode 2 CYCLES +1, so the victim sits at 4
+    // (rolls onto 0) — either way the board matches the instant the hop lands.
+    const forceClear = (gs) => {
+        const target = gs.mode === 1 ? 1 : 0
+        for (const i of CUBES) gs.colors[i] = target
+        gs.colors[id(1, 0)] = gs.mode === 1 ? 0 : 4
+        Object.assign(gs.player, { r: 0, c: 0, hop: null, ride: null, invuln: 40 })
+        play(gs, { dl: true })
+        until(gs, () => !gs.player.hop)
+        until(gs, () => !gs.pending, 130)
+    }
+    const toBonus = (seed) => {
+        const g = makeGame({ seed, lives: 9 })
+        forceClear(g); forceClear(g); forceClear(g)
+        return g
+    }
+
+    r.check('the field constants are the shipped table: every 3rd round, 4 rows x 7 cols, entry (0,3), 10-tick hops',
+        BONUS_EVERY === 3 && BONUS_ROWS === 4 && BONUS_COLS === 7 && BONUS_ENTRY.r === 0 && BONUS_ENTRY.c === 3 && BONUS_HOP_TICKS === 10,
+        `every=${BONUS_EVERY} rows=${BONUS_ROWS} cols=${BONUS_COLS} entry=${BONUS_ENTRY.r},${BONUS_ENTRY.c} hop=${BONUS_HOP_TICKS}`)
+
+    // the cadence: rounds 1 and 2 clear into a fresh pyramid; round 3 opens the field
+    {
+        const g = makeGame({ seed: 11, lives: 9 })
+        forceClear(g)
+        r.check('clearing round 1 rolls a fresh pyramid (level 2, no field)', g.level === 2 && g.phase === 'play' && g.bonus === null, `level=${g.level} phase=${g.phase}`)
+        forceClear(g)
+        r.check('clearing round 2 rolls a fresh pyramid (level 3, no field)', g.level === 3 && g.phase === 'play' && g.bonus === null, `level=${g.level} phase=${g.phase}`)
+        forceClear(g)
+        r.check('clearing round 3 opens the bonus field instead of a pyramid', g.phase === 'bonus' && g.bonus !== null && g.level === 3, `phase=${g.phase} level=${g.level}`)
+    }
+
+    // the field itself
+    {
+        const g = toBonus(11)
+        const b = g.bonus
+        const vals = b.creatures.map((c) => c.value).sort((x, y) => x - y)
+        r.check('the field holds nine creatures worth 100..900, summing to 4500',
+            b.creatures.length === 9 && vals.join(',') === '100,200,300,400,500,600,700,800,900' && b.total === 4500,
+            `n=${b.creatures.length} sum=${b.total}`)
+        r.check('every creature sits on an odd-parity cell (reachable from the entry), none on the entry',
+            b.creatures.every((c) => (c.r + c.c) % 2 === 1 && !(c.r === 0 && c.c === 3)),
+            b.creatures.map((c) => `${c.r},${c.c}`).join(' '))
+        r.check('every creature is on the 4x7 plate', b.creatures.every((c) => c.r >= 0 && c.r <= 3 && c.c >= 0 && c.c <= 6))
+        r.check('the field opens with no hazards and the bird parked at the entry',
+            g.snakes.length === 0 && g.balls.length === 0 && g.runners.length === 0 && g.slicks.length === 0 && g.player.r === 0 && g.player.c === 3)
+        // idle: the field is quiet — nothing spawns, no life is lost, no score moves
+        const lives0 = g.players[0].lives, score0 = g.players[0].score
+        for (let i = 0; i < 100; i++) play(g)
+        r.check('100 idle ticks on the field spawn nothing and cost nothing',
+            g.snakes.length + g.balls.length + g.runners.length + g.slicks.length === 0
+            && g.players[0].lives === lives0 && g.players[0].score === score0 && g.phase === 'bonus')
+        // hop timing: exactly 10 ticks, one diagonal over
+        {
+            const p = g.player
+            play(g, { dr: true })
+            const started = p.hop !== null
+            let ticks = 0
+            while (p.hop && ticks < 30) { play(g); ticks++ }
+            r.check('a field hop is exactly 10 ticks and lands one diagonal over',
+                started && ticks === 10 && p.r === 1 && p.c === 4, `ticks=${ticks} @${p.r},${p.c}`)
+        }
+        // off-field: the press edge honks once, a held direction stays quiet, never a fall
+        {
+            const p = g.player
+            Object.assign(p, { r: 0, c: 3, hop: null, invuln: 0, lastDir: null })
+            g.events.length = 0
+            const lives0 = g.players[0].lives
+            play(g, { ul: true }) // (0,3) + (-1,-1) is off the plate
+            const honks = g.events.filter((e) => e.t === 'nope').length
+            play(g, { ul: true }) // still held: the same press, no second honk
+            const held = g.events.filter((e) => e.t === 'nope').length
+            r.check('pressing off the field edge honks once on the press and never falls',
+                honks === 1 && held === 1 && p.hop === null && g.players[0].lives === lives0 && g.phase === 'bonus',
+                `honks=${honks} held=${held} lives=${g.players[0].lives}`)
+        }
+    }
+
+    // the collect ledger, walked by the SHIPPED planner: nine picks, the score
+    // moves by exactly 4500, and the clear rolls the pyramid on to round 4
+    {
+        const g = toBonus(19)
+        const score0 = g.players[0].score
+        let guard = 0
+        while (g.phase === 'bonus' && !g.pending && guard++ < 400) {
+            const d = plan(g)
+            if (!Object.keys(d).length) break
+            play(g, d)
+            until(g, () => !g.player.hop, 40)
+        }
+        r.check('the planner walks the whole field: nine picks, ledger exactly 4500',
+            g.bonus.taken === 9 && g.players[0].score - score0 === 4500,
+            `taken=${g.bonus.taken} delta=${g.players[0].score - score0} guard=${guard}`)
+        until(g, () => !g.pending, 150)
+        r.check('clearing the field rolls the pyramid on (level 4, fresh board, no field)',
+            g.level === 4 && g.phase === 'play' && g.bonus === null && g.mode === 2,
+            `level=${g.level} phase=${g.phase} mode=${g.mode}`)
+    }
+
+    // hot-seat: the field pays the ACTIVE player, never the bench
+    {
+        const g = toBonus(23)
+        g.active = 1
+        const b = g.bonus
+        for (let i = 0; i < 8; i++) { b.creatures[i].got = true; b.taken++ }
+        const last = b.creatures[8]
+        const stand = standNear(last.r, last.c)
+        Object.assign(g.player, { r: stand.r, c: stand.c, hop: null, ride: null, invuln: 0, lastDir: null })
+        const p1 = g.players[0].score, p2 = g.players[1].score
+        play(g, { [stand.k]: true })
+        until(g, () => !g.player.hop, 40)
+        r.check('the field pays the active player (P2 hot-seat)',
+            g.players[1].score - p2 === last.value && g.players[0].score === p1,
+            `p2+${g.players[1].score - p2} want ${last.value}`)
+    }
+
+    // determinism: the field is seeded — a filed seed replays the exact field (#737)
+    {
+        const a = toBonus(42), c = toBonus(42)
+        r.check('the same seed replays the exact field, hash for hash',
+            JSON.stringify(a.bonus.creatures) === JSON.stringify(c.bonus.creatures) && stateHash(a) === stateHash(c))
+        const h0 = stateHash(a)
+        a.bonus.creatures[0].got = true; a.bonus.taken = 1
+        r.check('the hash mixes the field state (a pick changes it)', stateHash(a) !== h0)
+    }
 }
 {
     // the shapes that define the pass — fail-proven: the pre-fix code played ONE
