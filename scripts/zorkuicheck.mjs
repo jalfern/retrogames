@@ -209,6 +209,36 @@ try {
     !!cursor && cursor.idle && cursor.pe === 'none' && /z-caret/.test(cursor.anim) && cursor.w > 0,
     cursor ? `idle=${cursor.idle} pe=${cursor.pe} anim=${cursor.anim} w=${cursor.w}` : 'cursor span missing on an armed prompt')
 
+  // ── e″ #7107: the tube never printed a prompt glyph ───────────────────────────
+  // A Z-machine interpreter handed input to the blinking block at the left
+  // margin, in the story's own column; the `>` glyph was this shell's modern
+  // habit. Two laws: the input line renders no stray glyph text, and the idle
+  // block rides the transcript's text column (same gutter as the story lines),
+  // so the prompt reads as the story's next line. Named mutants: re-add the `>`
+  // span -> both fall; pad the form differently from the transcript -> the
+  // column law falls alone.
+  const promptGlyph = await page.evaluate(() => {
+    const input = document.querySelector('input[type=text]')
+    if (!input) return null
+    const form = input.closest('form')
+    const cursor = document.querySelector('[data-testid=zork-cursor]')
+    const log = document.querySelector('[data-testid=zork-transcript]')
+    const line = log && log.firstElementChild && log.firstElementChild.firstElementChild
+    if (!form || !cursor || !line) return null
+    return {
+      glyph: (form.textContent || '').trim(),
+      cursorLeft: Math.round(cursor.getBoundingClientRect().left),
+      lineLeft: Math.round(line.getBoundingClientRect().left),
+    }
+  })
+  r.check('the input line prints no prompt glyph (#7107)',
+    !!promptGlyph && promptGlyph.glyph === '',
+    promptGlyph ? `form text=${JSON.stringify(promptGlyph.glyph)}` : 'input, cursor or story line not found')
+  r.check('the idle cursor rides the transcript column (#7107)',
+    !!promptGlyph && Math.abs(promptGlyph.cursorLeft - promptGlyph.lineLeft) <= 1,
+    promptGlyph ? `cursor left ${promptGlyph.cursorLeft} vs story line left ${promptGlyph.lineLeft}`
+      : 'cursor or story line not found')
+
   // ── #2876 first-time player pass ─────────────────────────────────────────────
   // A newcomer reads only the screen. Each check below matches a reported
   // failure: a doubled prompt per turn (story ">" plus echo), the live caret
