@@ -628,3 +628,34 @@ It is presentation-only: the law never mutates, the hash is blind to the camera,
 cam still owns the frame while the winch is working (workBlend applies after the vantage lerp).
 `skyhookcheck` §20 pins the target pick, the ramp midpoint and endpoints, the surveyed skip,
 all-surveyed zero, hash purity, and three render mirrors.
+
+## The strike tell owns the frame (QA polish, #6965 = #6945 item 3 = #6957 item 3)
+
+The bolt is the only hazard that can end a run, and its tell died exactly when it mattered
+(#6945 item 3): the warn ring drew depth-tested at its honest water position, so on a
+close-and-low strike — the moment evasion is hardest — the ring hid beneath the hull
+envelope, and an impact off camera had no tell at all.
+
+The fix is renderer law; the sim is untouched (the pending bolt stays hashed state):
+
+- **The ring cannot die under the hull.** `warnMat` draws with `depthTest: false` (and
+  `fog: false`) and the ring's `renderOrder` is 30 — the same true `STRIKE_R` geometry at
+  the same honest water position, with the occlusion dead. A close-and-low strike reads as
+  the amber ring over the envelope. The beam stays depth-tested: it is the ambient column,
+  the ring is the tell.
+- **Off-frame, the rim takes it.** When the impact projects off-frame (or behind the camera
+  plane), an amber chevron on the rim points at it — the wayfinding chevron's own projection
+  law (flip through the centre, clamp to 0.88 of NDC) — with the live fuse (`2.2s → 0.0s`,
+  clamped at zero) riding beside the glyph.
+- **Survival beats wayfinding.** While a bolt is pending the wayfinding chevron yields the
+  rim (`!gs.strike` gate): the frame carries one tell at a time, and it is the one that can
+  kill you.
+
+DEV hooks: `strike(dist, bearingDeg)` arms a bolt at the sim's own forward law
+(`(sin h, cos h)`) and parks the cadence (`nextStrike = 99`); `strikeTell()` reads the live
+state back — pending/fuse, `ringDepthTest`, `ringOrder`, chevron display, fuse text and the
+wayfinding chevron's yield. DebugKit's `STRIKE AHEAD` fires the former.
+
+`skyhookcheck` §21 pins the ring's depth law, the wayfinding yield, the fuse text and the
+hook's honest arming with source mirrors (index.jsx needs JSX, plain Node cannot import it);
+`--mutate=striketell` puts the depth test back and must go red.

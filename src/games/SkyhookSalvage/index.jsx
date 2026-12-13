@@ -389,13 +389,20 @@ export default function SkyhookSalvageGame() {
         // The warning: an amber ring on the water at STRIKE_R — the surge
         // radius, honestly drawn — plus a faint beam. It burns down with the
         // fuse (draw reads gs.strike), pulsing faster as the bolt falls.
+        // #6965: the tell cannot die under the hull — the ring draws with its
+        // depth test OFF at its honest water position (same true STRIKE_R),
+        // so a close-and-low strike reads over the envelope instead of hiding
+        // beneath it (#6945 item 3: "the dodge tell dies exactly when it
+        // matters"). The beam stays depth-tested: it is the ambient column,
+        // the ring is the tell.
         const warnRingGeo = new THREE.RingGeometry(STRIKE_R - 1.4, STRIKE_R, 44)
         warnRingGeo.rotateX(-Math.PI / 2)
         const warnMat = new THREE.MeshBasicMaterial({
             color: PALETTE.warn, transparent: true, opacity: 0,
-            side: THREE.DoubleSide, depthWrite: false, fog: false,
+            side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false,
         })
         const warnRing = new THREE.Mesh(warnRingGeo, warnMat)
+        warnRing.renderOrder = 30
         warnRing.visible = false
         scene.add(warnRing)
         // height 70 at wy+35 — the beam stays under the deck (CLOUD_Y 96) so
@@ -1258,7 +1265,10 @@ export default function SkyhookSalvageGame() {
             // at it. DOM, pointerEvents none — the canvas never sees it.
             const chev = hud.chev
             if (chev) {
-                const tg = playing && !devCam ? salvageTarget(gs) : null
+                // #6965: the rim carries one tell at a time — while a bolt is
+                // pending the strike owns it (survival beats wayfinding); the
+                // strike chevron below fires in its place.
+                const tg = playing && !devCam && !gs.strike ? salvageTarget(gs) : null
                 if (!tg) {
                     chev.style.display = 'none'
                 } else {
@@ -1279,6 +1289,41 @@ export default function SkyhookSalvageGame() {
                         chev.style.top = `${(1 - cy) / 2 * wrap.clientHeight}px`
                         chev.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(nx, ny) * 180 / Math.PI}deg)`
                         chev.style.color = tg.kind === 'rig' ? '#ffc857' : '#ffb35c'
+                    }
+                }
+            }
+
+            // #6965: the strike tell owns the frame — the off-frame impact
+            // takes the rim (the wayfinding chevron yielded above), the glyph
+            // points at it, and the live fuse rides beside it. The on-frame
+            // case is already told: the ring draws over the hull now. Same
+            // projection law as the wayfinding chevron — flip through the
+            // centre behind the camera plane, clamp to 0.88 of NDC. DOM,
+            // pointerEvents none — the canvas never sees it.
+            const sc = hud.strikeChev
+            if (sc) {
+                const stNow = playing && !devCam ? gs.strike : null
+                if (!stNow) {
+                    sc.style.display = 'none'
+                } else {
+                    camera.updateMatrixWorld()
+                    tmpV.set(stNow.x, seaHeight(gs.sea, stNow.x, stNow.z, t, gs.storm) + 6, stNow.z)
+                    tmpV.project(camera)
+                    let nx = tmpV.x, ny = tmpV.y
+                    if (tmpV.z > 1) { nx = -nx; ny = -ny }   // behind the camera plane: flip
+                    const onFrame = tmpV.z <= 1 && Math.abs(nx) <= 0.9 && Math.abs(ny) <= 0.9
+                    if (onFrame) {
+                        // the ring carries it — and it can no longer hide
+                        sc.style.display = 'none'
+                    } else {
+                        const m = 0.88
+                        const k = m / Math.max(Math.abs(nx), Math.abs(ny), 1e-6)
+                        sc.style.display = 'block'
+                        sc.style.left = `${(nx * k + 1) / 2 * wrap.clientWidth}px`
+                        sc.style.top = `${(1 - ny * k) / 2 * wrap.clientHeight}px`
+                        sc.style.transform = 'translate(-50%, -50%)'
+                        hud.strikeGlyph.style.transform = `rotate(${Math.atan2(nx, ny) * 180 / Math.PI}deg)`
+                        hud.strikeFuse.textContent = `${Math.max(0, stNow.fuse).toFixed(1)}s`
                     }
                 }
             }
@@ -1595,6 +1640,35 @@ export default function SkyhookSalvageGame() {
                         rel: (((tg.bearing - gs.ship.heading) * 180 / Math.PI) % 360 + 360) % 360,
                     }
                 },
+                // #6965: arm a bolt by hand — the tell proof needs a pending
+                // strike on demand, at a bearing the driver chooses (rel 0 =
+                // straight ahead of the nose; forward is (sin h, cos h), the
+                // sim's own law). nextStrike is parked so the cadence does not
+                // stack a second bolt on the fuse being proven.
+                strike: (dist = 60, bearingDeg = 0) => {
+                    const s = gs.ship
+                    const b = s.heading + bearingDeg * Math.PI / 180
+                    gs.strike = { x: s.x + Math.sin(b) * dist, z: s.z + Math.cos(b) * dist, fuse: STRIKE_WARN }
+                    gs.nextStrike = 99
+                    return `strike armed ${dist} m at rel ${Math.round(bearingDeg)}° — fuse ${STRIKE_WARN}s`
+                },
+                // #6965: the strike tell's live read — the browser proof checks
+                // the ring's depth law, the rim chevron and the fuse text
+                // against this. ringDepthTest must be false (the ring draws
+                // over the hull), ringOrder 30, and while the bolt is pending
+                // the wayfinding chevron yields the rim (salvageChev none).
+                strikeTell: () => {
+                    const hud = hudRef.current
+                    return {
+                        pending: !!gs.strike,
+                        fuse: gs.strike ? Math.round(gs.strike.fuse * 10) / 10 : null,
+                        ringDepthTest: warnMat.depthTest,
+                        ringOrder: warnRing.renderOrder,
+                        chev: hud.strikeChev ? hud.strikeChev.style.display : 'n/a',
+                        fuseText: hud.strikeFuse ? hud.strikeFuse.textContent : 'n/a',
+                        salvageChev: hud.chev ? hud.chev.style.display : 'n/a',
+                    }
+                },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
@@ -1637,6 +1711,10 @@ export default function SkyhookSalvageGame() {
                         fireQuota({ x: r.x, z: r.z, tier: r.tier, pay: QUOTA_BONUS })
                         return `flare fired — rig tier ${r.tier}, contract ${r.contract}`
                     } },
+                    // #6965: arm a bolt 60 m dead ahead — the shot rig fires
+                    // this to prove the strike tell owns the frame without
+                    // waiting on the storm's own cadence
+                    { label: 'STRIKE AHEAD', run: () => window.__skyhookTest.strike(60, 0) },
                 ],
             })
         }
@@ -1725,6 +1803,20 @@ export default function SkyhookSalvageGame() {
                 display: 'none', color: '#ffb35c', fontSize: 16, lineHeight: 1,
                 fontFamily: 'ui-monospace, monospace', textShadow: '0 1px 5px #000',
             }}>▲</div>
+
+            {/* #6965: the strike tell owns the rim — shown only when the
+                pending bolt's impact is off camera (the ring, drawn over the
+                hull, carries the on-frame ones). The glyph rotates at the
+                impact; the fuse counts down beside it. */}
+            <div ref={(el) => { hudRef.current.strikeChev = el }} style={{
+                position: 'absolute', left: 0, top: 0, zIndex: 5, pointerEvents: 'none',
+                display: 'none', color: '#ffc857', lineHeight: 1,
+                fontFamily: 'ui-monospace, monospace', textShadow: '0 1px 5px #000',
+                whiteSpace: 'nowrap',
+            }}>
+                <span ref={(el) => { hudRef.current.strikeGlyph = el }} style={{ display: 'inline-block', fontSize: 16 }}>▲</span>
+                <span ref={(el) => { hudRef.current.strikeFuse = el }} style={{ fontSize: 11, marginLeft: 5, letterSpacing: 1, fontWeight: 700 }}></span>
+            </div>
 
             {/* title / game-over cards */}
             {screen === 'attract' && (
