@@ -740,7 +740,10 @@ const BeeGame = () => {
             } else if (screenRef.current === 'play') {
                 input.uv = keys.has('KeyV')
                 input.thrust = keys.has('Space') || keys.has('KeyZ')
-                input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
+                // #6909: R is the advertised sprint key (registry controls +
+                // pause overlay say "Shift / R") — it was dead. The touch pad
+                // carries the same verb on the C-zone hold button below.
+                input.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyR')
                 input.yaw = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0)
                 input.pitch = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)
                 // #1637 WATCH: seat beecheck's autopilot — the same brain the attract
@@ -1158,7 +1161,12 @@ const BeeGame = () => {
                 </div>
             )}
             {paused && <PauseOverlay game={GAMES.find(g => g.label === 'BEEZEE')} onResume={handleResume} />}
-            <VirtualControls visible={play && !paused} />
+            {/* #6909: sprint was keyboard-only while the wind is the game — on a
+                phone a headwind cut ground speed 13→9 m/s and the gecko's
+                "fast hive approach" counterplay did not exist. The C-zone
+                hold button (#2324 pattern: POP's ✋, TidalRush's BRAKE) gives
+                touch the verb beside UV; ShiftRight rides the same keys set. */}
+            <VirtualControls visible={play && !paused} thirdAction={{ label: 'SPRINT', code: 'ShiftRight' }} />
         </div>
     )
 }
