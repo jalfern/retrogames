@@ -164,6 +164,25 @@ console.log('— rules (proven by state, not prose) —')
     check('rocket: no gas held = no boost', g3.events.every((e) => e.e !== 'rocket') && g3.karts[0].boostT === 0)
 }
 {
+    // #6997 — the countdown face is 3-2-1 on BOTH sides: the sim's count
+    // events announce exactly 3-2-1, and the HUD must never print a digit
+    // the events did not announce. CFG.count 190 made raw ceil(count/60)
+    // flash a 4 for the first 9 ticks over a "3-2-1" world; the renderer
+    // now clamps, and this pins both halves of that contract.
+    const g4 = makeGame()
+    const digits = []
+    for (let i = 0; i < CFG.count + 2; i++) {
+        step(g4, {})
+        for (const ev of g4.events) if (ev.e === 'count') digits.push(ev.n)
+        g4.events.length = 0
+    }
+    check('countdown events announce exactly 3-2-1', digits.join(',') === '3,2,1', digits.join(','))
+    const jsx = readFileSync(new URL('../src/games/MarioKart/index.jsx', import.meta.url), 'utf8')
+    const face = jsx.match(/fillText\(g\.phase === 'race' \? 'GO!' : (.+)\), W \/ 2, 120\)/)
+    check('the HUD countdown face is clamped to the first announced digit',
+        !!face && /Math\.min\(\s*3\s*,/.test(face[1]), face ? face[1].trim() : 'countdown fillText not found')
+}
+{
     const g2 = makeGame()
     g2.phase = 'race'
     const k = g2.karts[1]
