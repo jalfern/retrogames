@@ -1534,7 +1534,7 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                 for (let n = 0; n <= 15; n++) {
                     window.__pitfallTest.warpScreen(n)
                     const s = g.state()
-                    out.push({ n, room: s.room, ledges: s.ledges, again: JSON.stringify(s.ledges) })
+                    out.push({ n, room: s.room, pitHoles: s.pitHoles, ledges: s.ledges, again: JSON.stringify(s.ledges) })
                 }
                 return out
             }
@@ -1559,15 +1559,53 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
             allLedges.every(l => l.y === 490 || l.y === 510),
             JSON.stringify([...new Set(allLedges.map(l => l.y))]))
         const pitRisers = screens.filter(e => e.room === 'pit' && e.n !== 0)
-            .flatMap(e => e.ledges).map(l => (l.riser === 'w' ? l.x : l.x + l.w))
-        // #5817 — the walls stand at the screen edges (bands 65–105 / 660–700),
-        // so a riser must keep clear of those too, beside the hole-edge bands
-        // (300±20, 500±20) and the ladder (400±20).
-        r.check('#4995 pit-room risers stay clear of the wall band and the ladder',
-            pitRisers.length > 0 && pitRisers.every(rx =>
-                !(rx > 65 && rx < 105) && !(rx > 660 && rx < 700) &&
-                !(rx > 280 && rx < 320) && !(rx > 480 && rx < 520) && !(rx > 380 && rx < 420)),
+            .flatMap(e => e.ledges.map(l => ({ rx: l.riser === 'w' ? l.x : l.x + l.w, holes: e.pitHoles })))
+        // #5817 — the walls stand at the screen edges (bands 65–105 / 660–700)
+        // and the ROM's narrow hole bands (HoleBoundsTab ×5) differ per room,
+        // so each riser is checked against ITS room's bands ±20, the wall bands
+        // and the ladder (400±20). A riser foot standing over a hole would
+        // re-trigger the pit toll every tick (#4995's own geometry keeps it clear).
+        r.check('#4995 pit-room risers stay clear of the wall band, the ladder and the room hole bands',
+            pitRisers.length > 0 && pitRisers.every(({ rx, holes }) => {
+                const bands = holes === 'triple' ? [[220, 275], [360, 395], [480, 535]] : [[360, 395]]
+                return !(rx > 65 && rx < 105) && !(rx > 660 && rx < 700) && !(rx > 380 && rx < 420) &&
+                    !bands.some(([a, b]) => rx > a - 20 && rx < b + 20)
+            }),
             JSON.stringify(pitRisers))
+        // #5817 — the bands are literally the ROM's HoleBoundsTab ×5.
+        const srcBands = readFileSync(GAME_FILE, 'utf8')
+        r.check('#5817 HOLE_BANDS are the ROM HoleBoundsTab x5 (single 360-395, triple 220/360/480)',
+            /single:\s*\[\[360,\s*395\]\]/.test(srcBands) &&
+            /triple:\s*\[\[220,\s*275\],\s*\[360,\s*395\],\s*\[480,\s*535\]\]/.test(srcBands), 'source')
+        // #5817 — the narrow bands actually catch Harry at the ROM's x: warp to
+        // pit screens, walk him east from the west edge (x=50), and capture where
+        // the pit toll first fires. Each toll must land inside the FIRST band of
+        // its room's HoleBoundsTab x5 — the crack, not the old wide band. A fresh
+        // reset per screen keeps score/lives/isFalling clean (the proven pattern).
+        const bandDrive = await page.evaluate(() => {
+            const g = window.__game
+            const results = []
+            for (let n = 1; n <= 15 && results.length < 3; n++) {
+                g.reset(0)
+                window.__pitfallTest.warpScreen(n)
+                const s0 = g.state()
+                if (s0.room !== 'pit' || !s0.pitHoles) continue
+                const score0 = s0.score
+                for (let i = 0; i < 260; i++) {
+                    g.step({ right: true })
+                    const s = g.state()
+                    if (s.score < score0) { results.push({ n, pattern: s0.pitHoles, x: s.x, lives: s.lives }); break }
+                }
+            }
+            g.reset(0)
+            return results
+        })
+        r.check('#5817 the narrow bands catch Harry at the ROM HoleBoundsTab x5 x',
+            bandDrive.length > 0 && bandDrive.every(t => {
+                const first = t.pattern === 'triple' ? [220, 275] : [360, 395]
+                return t.x > first[0] && t.x <= first[1] && t.lives === 3
+            }),
+            JSON.stringify(bandDrive))
         // the riser's foot stands on solid cave floor: pit rooms are the only
         // screens with holes, and no foot may sit in one (the toll would fire
         // every tick — #4995's own geometry keeps it clear).
@@ -2087,7 +2125,8 @@ r.check('screen 0 is plain ground (the way home is not a trap)', (await S()).roo
                     const wallL = s.wallSide === 'left'
                     if (wallL && (x < 40 || x > 56)) legalBad.push(`#${n} x=${x} outside the west pocket`)
                     if (!wallL && (x < 713 || x > 760)) legalBad.push(`#${n} x=${x} outside the east pocket`)
-                    const holes = s.pitHoles === 'triple' ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
+                    // #5817 — the ROM's narrow hole bands (HoleBoundsTab ×5), ±20.
+                    const holes = s.pitHoles === 'triple' ? [[220, 275], [360, 395], [480, 535]] : [[360, 395]]
                     for (const [a, b] of holes) if (x >= a - 20 && x <= b + 20) legalBad.push(`#${n} x=${x} over hole ${a}-${b}`)
                 } else {
                     if (x < 140 || x > 660) legalBad.push(`#${n} x=${x} past the edge band`)

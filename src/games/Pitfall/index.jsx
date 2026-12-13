@@ -50,6 +50,19 @@ const PitfallGame = () => {
         const PLAYER_SPEED = 4
         const JUMP_FORCE = -10
         const GRAVITY = 0.65
+        // #5817 — ROM-scale hole fall-bounds. The ROM's HoleBoundsTab (Jentzsch
+        // v0.9) lists each hole scene's fall zones in 160px-screen units; ×5 to
+        // our 800px width. loopBounds drops Harry when low < x <= high (anchor
+        // 0): single 72/79 → (360,395]; triple 44/55, 72/79, 96/107 →
+        // (220,275], (360,395], (480,535]. These narrow cracks are the ONLY
+        // zones a pit-room floor is missing — the old wide bands (300–500 /
+        // 180–300 / 340–460 / 500–620) were an invention, now retired.
+        const HOLE_BANDS = {
+            single: [[360, 395]],
+            triple: [[220, 275], [360, 395], [480, 535]],
+        }
+        const holeBandAt = (x, pattern) =>
+            (HOLE_BANDS[pattern] || []).some(([a, b]) => x > a && x <= b)
         // #5052 — the honest vine grab. The box is a hand's reach at the tip
         // (was 40×60 of thin air), so a crossing must MEET the vine: run to
         // the bank, watch the swing, jump as it comes to you. VINE_REACH_* is
@@ -948,11 +961,13 @@ const PitfallGame = () => {
                 // included — and ≥12px from a band, so a falling player
                 // always reaches the cave floor and a shelf-standing player
                 // is never over a hole (which would re-trigger the fall and
-                // its toll). The single hole (300–500) leaves the mid-screen
-                // free; the triple holes (180–300 / 340–460 / 500–620) push
-                // the shelves to the edges — and against the right wall the
-                // window between hole 3's fall zone (632) and the band's 12px
-                // margin (648) leaves exactly [633, 648].
+                // its toll). #5817 — the holes are now the ROM's narrow bands
+                // (HOLE_BANDS): single (360,395], triple (220,275] / (360,395]
+                // / (480,535]. These spans were derived against the old wider
+                // bands and stay clear of the narrower ones — the single hole
+                // leaves the mid-screen free; the triple holes still push the
+                // shelves to the edges, and past hole 3's band (535) the
+                // right-wall window keeps [633,648] / [644,760] legal.
                 const wallLeft = !(roomByte & 0x80)
                 const west = sceneBits === 0 ? [117, 276] : [117, 156]
                 const east = sceneBits === 0 ? [524, 648] : wallLeft ? [644, 760] : [633, 648]
@@ -1007,7 +1022,8 @@ const PitfallGame = () => {
                 const lo = wallLeft ? 40 : 713
                 const hi = wallLeft ? 56 : 760
                 const pBans = []
-                const holes = sceneBits === 1 ? [[180, 300], [340, 460], [500, 620]] : [[300, 500]]
+                // #5817 — the ROM's narrow hole bands (HoleBoundsTab ×5), ±20.
+                const holes = sceneBits === 1 ? HOLE_BANDS.triple : HOLE_BANDS.single
                 holes.forEach(([a, b]) => pBans.push([a - 20, b + 20]))
                 // #5193 — one ground object per screen at xPosObject (620),
                 // whatever its type: rolling/stationary log, fire or cobra.
@@ -1884,13 +1900,12 @@ const PitfallGame = () => {
             let inHoleZone = false
             if (holePattern === 'single') {
                 // #4921 — a croc screen's hole is its own pool; the banks move with it.
+                // #5817 — the pit room's hole is the ROM's narrow band, not a wide one.
                 inHoleZone = roomType === 'croc_pit'
                     ? (player.x > river.left && player.x < river.right)
-                    : (player.x > 300 && player.x < 500)
+                    : holeBandAt(player.x, 'single')
             } else if (holePattern === 'triple') {
-                inHoleZone = (player.x > 180 && player.x < 300) ||
-                             (player.x > 340 && player.x < 460) ||
-                             (player.x > 500 && player.x < 620)
+                inHoleZone = holeBandAt(player.x, 'triple')
             }
             const groundMissing = isHole && inHoleZone
 
@@ -3056,7 +3071,9 @@ const PitfallGame = () => {
 
                 if (holePattern === 'single') {
                     // #4921 — croc screens draw their own river, bank to bank.
-                    drawPit(400, isCrocWater ? river.width : 200)
+                    // #5817 — the pit room's hole is the ROM's narrow single band
+                    // (360,395]: a 35px crack centred on the band, not a 200px bath.
+                    drawPit(isCrocWater ? 400 : 377.5, isCrocWater ? river.width : 35)
                     if (isCrocWater) {
                         // #4927 — water wave shimmer: streams shimmer fast and
                         // fine; wide rivers roll slow and broad over a deep band.
@@ -3092,9 +3109,11 @@ const PitfallGame = () => {
                         }
                     }
                 } else if (holePattern === 'triple') {
-                    drawPit(240, 120)
-                    drawPit(400, 120)
-                    drawPit(560, 120)
+                    // #5817 — the ROM's triple bands (HoleBoundsTab ×5):
+                    // (220,275] / (360,395] / (480,535], each drawn as the crack it is.
+                    drawPit(247.5, 55)
+                    drawPit(377.5, 35)
+                    drawPit(507.5, 55)
                 }
             }
 

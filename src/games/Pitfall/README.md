@@ -204,8 +204,11 @@ end.
   the wall side (#5817 — the walls stand at the screen edges, 85/680): west
   [117,276] (sceneBits 0) / [117,156] (sceneBits 1); east [524,648]
   (sceneBits 0, either wall) or, on sceneBits 1, [644,760] against the left
-  wall / [633,648] against the right — the unique legal window between hole 3's
-  fall zone (ends at 632) and the band's 12px margin (648). The law: every
+  wall / [633,648] against the right — the unique legal window east of hole 3's
+  band and west of the wall band's 12px margin (648). #5817 narrowed the holes
+  to the ROM's HoleBoundsTab ×5 — single (360,395], triple (220,275] /
+  (360,395] / (480,535] — and these spans were derived against the old wider
+  bands, so they stay clear of the narrower ones unchanged. The law: every
   shelf edge stays outside every fall zone — the ±12 landing reach included —
   and ≥12px from a wall band (wallX±20), and clear of the pit ladder
   (x=400±15) — a shelf stander is never over a hole (which would re-trigger
@@ -429,11 +432,13 @@ hole-mouth hop retired, and the reel wired to the arc.
   (17/136 ×5, bit 7 of the room byte) — collision, draw, the shaft pockets
   and the wall-room shelf spans all re-derived around the new bands, and a
   wall contact thuds once per approach (onset-gated, never machine-gunned).
-  What waits is the **ROM-scale hole fall-bounds** (single hole ~35px, triple
-  ~55px gaps): woven through the connected cave network — the #4930 landing
-  chain and ~40 gameplay pins that drive real falls/jumps/vine-crossings at
-  today's widths. Moving them is a cave-network rework, not a surface-law
-  fix; the wall's presence + side was already ROM-correct, now its x is too.
+  The **ROM-scale hole fall-bounds** (width + position) CLOSED by #5817: the
+  ROM's HoleBoundsTab (Jentzsch v0.9) ×5 — single (360,395] 35px, triple
+  (220,275] / (360,395] / (480,535] 55/35/55px. The narrow cracks replace the
+  invented 200px/120px baths, and `drawPit` draws each band as the shaft it is;
+  the wall-room shelf spans, riser bans and pocket-legality holes were re-pinned
+  per room (derived against the old wider bands, they stay clear of the
+  narrower). The fall-to-cave-floor toll (WITHLADDER) is unchanged.
   And the **scorpion move law** that waited here is resolved and shipped
   (#5818): the ROM's `moveScorpion` tracks Harry at 5px per 8 ticks, faces
   him, and stops on arrival — the disassembly's carry-reuse idiom is
