@@ -488,11 +488,11 @@ const BardsTaleGame = () => {
             </div>
 
             {screen === 'attract' && (
-                <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-start pt-[26%] text-center px-6 pointer-events-none">
                     <h1 className="text-4xl font-black tracking-widest mb-6" style={{ color: '#ffd54f', textShadow: '3px 3px 0 #6b21a8, 0 10px 28px #000' }}>THE BARD&apos;S TALE</h1>
                     <AttractMessage className="mb-6 text-violet-100/80" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-white">{PRESS}</p>
-                    <span className="block mt-2 text-xs text-white/50 tracking-widest">{WATCH_ATTRACT_HINT}</span>
+                    <span className="block mt-3 text-emerald-200/70 font-mono text-[11px] tracking-widest">{WATCH_ATTRACT_HINT}</span>
                 </div>
             )}
 
