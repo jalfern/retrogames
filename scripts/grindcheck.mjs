@@ -141,7 +141,7 @@ if (MUTI > -1 && !MUT) {
         'spreadouterflat', 'spreadoutergate', 'spreadouterwrap',
         'grainflat', 'grainorigin',
         'rollflat', 'rollair', 'slipflat', 'slipair', 'tumbleflat', 'crashflat',
-        'paceflatter', 'paceblind', 'paceaxis', 'wordband',
+        'paceflatter', 'paceblind', 'paceaxis', 'wordband', 'pacedead',
         'flipblind', 'flipgun', 'flipsteady',
         'flowpack', 'flowvalid', 'flowtick', 'flowcarry', 'flowsave', 'flowfresh', 'flowreset',
         'envoff', 'envflat', 'envsplit',
@@ -3143,13 +3143,13 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
             PW(W(0, 0, 360, 200)) === 'GAINING' && PW(W(0, -500, 360, -300)) === 'GAINING' && PR(W(0, 0, 360, 200)) === 33.3)
         ok('#3941 paceRead: falling delta reads FALLING BACK — losing ground while ahead is a warning, never a flatter',
             PW(W(0, 200, 360, 0)) === 'FALLING BACK' && PW(W(0, 500, 360, 100)) === 'FALLING BACK' && PR(W(0, 200, 360, 0)) === -33.3)
-        ok('#3941 paceRead: the deadband reads STEADY — |rate| under 8 pts/s is a window where both sides skim',
-            PW(W(0, 0, 360, 20)) === 'STEADY' && PW(W(0, 0, 360, 48)) === 'STEADY' &&
-            PW(W(0, 0, 360, -48)) === 'STEADY' && PW(W(0, 48, 360, 0)) === 'STEADY')
-        ok('#3941 paceRead: the boundary is strict — 8.0 is steady, 8.2 moves',
-            PR(W(0, 0, 360, 48)) === 8 && PW(W(0, 0, 360, 48)) === 'STEADY' &&
-            PR(W(0, 0, 360, 49)) === 8.2 && PW(W(0, 0, 360, 49)) === 'GAINING' &&
-            PW(W(0, 0, 360, -49)) === 'FALLING BACK')
+        ok('#3941 paceRead: the deadband reads STEADY — |rate| under the derived band is a window where both sides skim',
+            PW(W(0, 0, 360, 20)) === 'STEADY' && PW(W(0, 0, 360, 24)) === 'STEADY' &&
+            PW(W(0, 0, 360, -24)) === 'STEADY' && PW(W(0, 24, 360, 0)) === 'STEADY')
+        ok('#3941 paceRead: the boundary is strict — 4.0 is steady, 4.2 moves',
+            PR(W(0, 0, 360, 24)) === 4 && PW(W(0, 0, 360, 24)) === 'STEADY' &&
+            PR(W(0, 0, 360, 25)) === 4.2 && PW(W(0, 0, 360, 25)) === 'GAINING' &&
+            PW(W(0, 0, 360, -25)) === 'FALLING BACK')
         ok('#3941 paceRead: the rate is per second — a 3s span and a 6s span with the same drift-per-second read the same',
             (() => { const a = P(W(0, 0, PACE_MIN_SPAN, 96)), b = P(W(0, 0, PACE_WINDOW, 192))
                 return !!a && !!b && a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && a.rate === 32 })())
@@ -3168,6 +3168,43 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
             (() => { const win = Object.freeze([Object.freeze({ tick: 0, delta: 0 }), Object.freeze({ tick: 360, delta: 200 })])
                 const a = paceRead(win), b = paceRead(win)
                 return a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && win.length === 2 })())
+    }
+
+    // ── #5840 THE DEADBAND HEARS THE ECONOMY ──────────────────────────────────
+    // Slice 183's deadband was a feel number (8 pts/s) that contradicted its
+    // own comment: the trick economy's floor quantum — Manual's 30 points —
+    // paid ALONE inside one window moves the money delta at 30·60/360 = 5.0
+    // pts/s, under 8, so a rider who landed one trick while the rival skated
+    // quiet heard STEADY. Measured (#5840, Dec 2026): the witness line's
+    // window rates are bimodal {0, ≥165 pts/s} — the (0,8] band is never
+    // exercised by a pro line; the deadband only ever hid HUMAN quanta. The
+    // band is derived from the economy instead: the spark class tops out at
+    // the grind grab spark — 12 × the lipPay ceiling (1 + LIP_PAY_MAX) = 24
+    // points → 4.0 pts/s alone — and the trick floor pays 30 → 5.0 pts/s
+    // alone. The deadband sits between: a lone trick speaks, a lone skim stays
+    // quiet, and 4 is the only integer the economy allows. MUT=pacedead
+    // re-imports ghost.js with the old feel number (8) — the economy laws die.
+    {
+        const ghostRaw = readFileSync(new URL('../src/games/GrindCity/ghost.js', import.meta.url), 'utf8')
+        const ghostMut = MUT === 'pacedead' ? ghostRaw.replace('export const PACE_DEADBAND = 4', 'export const PACE_DEADBAND = 8') : ghostRaw
+        const GH = ghostMut === ghostRaw
+            ? { paceRead, PACE_DEADBAND, PACE_WINDOW }
+            : await import('data:text/javascript;base64,' + Buffer.from(rerootImports(ghostMut)).toString('base64'))
+        const W = (a, b, c, d) => [{ tick: a, delta: b }, { tick: c, delta: d }]
+        const SPARK_CEIL = 12 * (1 + LIP_PAY_MAX)                    // the grind grab spark at the lip premium ceiling — sim.js's spark pay site
+        const TRICK_FLOOR = Math.min(...Object.values(TRICK_PTS))    // Manual — the trick economy's floor quantum
+        ok('#5840 deadband × economy: the band is DERIVED — a lone spark stays quiet, a lone floor trick speaks',
+            GH.PACE_DEADBAND * PACE_WINDOW >= 60 * SPARK_CEIL && GH.PACE_DEADBAND * PACE_WINDOW < 60 * TRICK_FLOOR,
+            `DEADBAND=${GH.PACE_DEADBAND} band=[${60 * SPARK_CEIL / PACE_WINDOW}, ${60 * TRICK_FLOOR / PACE_WINDOW}) pts/s`)
+        ok('#5840 deadband × economy: the lone floor quantum speaks — one Manual (30) is GAINING, one Stall/Spin (40) is motion too',
+            GH.paceRead(W(0, 0, PACE_WINDOW, TRICK_FLOOR)).word === 'GAINING' &&
+            GH.paceRead(W(0, TRICK_FLOOR, PACE_WINDOW, 0)).word === 'FALLING BACK' &&
+            GH.paceRead(W(0, 0, PACE_WINDOW, 40)).word === 'GAINING' &&
+            GH.paceRead(W(0, 40, PACE_WINDOW, 0)).word === 'FALLING BACK')
+        ok('#5840 deadband × economy: the lone spark stays quiet — the skim filter survives, and a near-cancellation under the floor reads STEADY',
+            GH.paceRead(W(0, 0, PACE_WINDOW, SPARK_CEIL)).word === 'STEADY' &&
+            GH.paceRead(W(0, SPARK_CEIL, PACE_WINDOW, 0)).word === 'STEADY' &&
+            GH.paceRead(W(0, TRICK_FLOOR, PACE_WINDOW, TRICK_FLOOR - SPARK_CEIL)).word === 'STEADY')
     }
 
     // ── slice 184 THE PACE HEARS THE WORD: the voice listens to the axis
@@ -3226,7 +3263,7 @@ import { makeBotLine, paceAxis, paceFlipStep, paceFlipTurn, paceRead, PACE_DEADB
                 const a = PL(win), b = PL(win)
                 return a.word === 'GAINING' && b.word === 'GAINING' && a.rate === b.rate && win.length === 2 })())
         ok('#3941 the money voice is untouched — the default deadband still reads slice 183 byte-for-byte',
-            paceRead(W(0, 0, 360, 48)).word === 'STEADY' && paceRead(W(0, 0, 360, 49)).word === 'GAINING' &&
+            paceRead(W(0, 0, 360, 24)).word === 'STEADY' && paceRead(W(0, 0, 360, 25)).word === 'GAINING' &&
             paceRead(W(0, 200, 360, 0)).word === 'FALLING BACK')
     }
 
