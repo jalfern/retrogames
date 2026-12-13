@@ -52,7 +52,7 @@
 // issue, and the handoff would never find the first). Verified by hand.
 
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, utimesSync, mkdirSync, appendFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1322,8 +1322,18 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
             && out.includes("LANE_D_MODEL='m5'") && out.includes('LANE_A_QASPILL=1')
             && !out.includes('LANE_B_QASPILL'),
             'J3 lanes.mjs --lane-table renders the four lanes (a carries the QA spill; b–d do not)')
-        const z = execFileSync('/bin/zsh', ['-c', `${out}; print -r -- "$LANE_IDS/$LANE_B_DEV/$LANE_C_PAT"`], { encoding: 'utf8' })
-        ok(z.includes('a b c d/5178/'), `J3 the render evals under zsh: ${z.trim()}`)
+        // zsh lives at different paths by platform (/bin/zsh on macOS,
+        // /usr/bin/zsh on the ubuntu runners); probe the candidates and SKIP
+        // the eval only where zsh is nowhere (plumbingcheck's #2278 pattern —
+        // the render is still proven by the pins above and by the Studio
+        // lanes, where zsh lives).
+        const zsh = ['/bin/zsh', '/usr/bin/zsh'].find((p) => existsSync(p))
+        if (zsh) {
+            const z = execFileSync(zsh, ['-c', `${out}; print -r -- "$LANE_IDS/$LANE_B_DEV/$LANE_C_PAT"`], { encoding: 'utf8' })
+            ok(z.includes('a b c d/5178/'), `J3 the render evals under zsh: ${z.trim()}`)
+        } else {
+            console.log('  SKIP — no zsh on this host: J3 eval rides the Studio lanes where zsh lives')
+        }
     }
     // J4 — the warden materialises the table from origin/main (sleepwatch law)
     // and FAILS OPEN to the pre-step-2 literals: a broken lib can never idle
