@@ -448,18 +448,27 @@ function armDrop(sim) {
     // registry populated) and report finite tilt-immune angles during motion.
     if (!arm._twist) problems.push('_twist missing — hinge registry not populated (endstop blind)')
     else if (!Object.values(arm._twist).every((v) => Number.isFinite(v))) problems.push(`_twist non-finite: ${JSON.stringify(arm._twist)}`)
-    // Knock recovery (stage 4a tail, #1570): the finding deferred at 4a —
-    // joints re-diverged 2.68 rad after a 0.3 N·s knock, the pose solver
-    // crawling home from a mirror basin — is asserted now. Documented tier:
-    // the 0.3 N·s tap, both directions. Hammer tier: 1.0 N·s in +x (the
-    // gate's own push direction) unwinds via the continuous-yaw law and the
-    // twist-decided endstop. The ceiling is one-way and honest: −x at ≥0.8
-    // hooks the fingers on the stand post and jams — documented in the kit
-    // README's honest gaps, not hidden inside a weakened assertion.
+    // Knock recovery (stage 4a tail, #1570; hammer tier #7125): the finding
+    // deferred at 4a — joints re-diverged 2.68 rad after a 0.3 N·s knock, the
+    // pose solver crawling home from a mirror basin — is asserted now, and the
+    // hammer tier joins it. Documented tiers: the 0.3 N·s tap and the 0.8 N·s
+    // hammer, both directions. The old "−x ≥0.8 hooks the fingers on the stand
+    // post" ceiling was disproven (#7125): at the jam there are zero arm-link
+    // contacts (every park contact is drawer↔bench). The measured mechanism was
+    // a yoke-base attitude failure — a hard knock inverts the yoke (local Y
+    // swings +up→−down within 25 ticks), the soft hinge rotational equations
+    // hold the inverted pose, and once inverted the planar joint reader and the
+    // torque frame flip sign, so the yaw servo pumps the inversion nutation
+    // (ω·axis ≈ ±2.5, never quiet) and the stuck-retract escape never fires.
+    // The fix is a yoke upright-recovery servo (arm.js): idle while the yoke is
+    // upright (routes lean ≤0.18 rad, gate never opens — trajectories stay
+    // bit-identical), it drives local Y back toward world up on a knock. With
+    // it every hammer tier recovers and settles home (measured err 0.004, yoke
+    // upright), so the assertion is now two-way and the README gap is closed.
     {
         // Fresh sim per tier — exactly the isolated calibration that measured
         // these tiers green; shared-state across tiers is gate-order noise.
-        for (const mag of [0.3, -0.3]) {
+        for (const mag of [0.3, -0.3, 0.8, -0.8]) {
             const rs = createRobotSim(4)
             const rArm = rs.arm
             for (let i = 0; i < 300; i++) rs.step({ pad: { x: 0, y: 0, a: false, b: false } })
