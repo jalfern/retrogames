@@ -36,12 +36,16 @@ confuse the two queues.
    the newest open `building`/`building-qa` issue what you found — do not
    guess. Then run every step below inside a worktree of your own, opened as
    soon as step 2 has named the item and named after it:
-   `git -C "$HOME/Dev/retrogames" worktree add "$HOME/Dev/retrogames-qa-<n>" -b qa/<slug> origin/main`
-   then `cd "$HOME/Dev/retrogames-qa-<n>"`. To resume a checkpointed item
+   `git -C "$HOME/Dev/retrogames" worktree add "$HOME/Dev/forge-worktrees/retrogames-qa-<n>" -b qa/<slug> origin/main`
+   then `cd "$HOME/Dev/forge-worktrees/retrogames-qa-<n>"` (new worktrees live
+   under the ONE parent `~/Dev/forge-worktrees/` — #7088; `mkdir -p` it first
+   if missing; leaf names are unchanged so the liveness/purge detectors keep
+   working). To resume a checkpointed item
    (step 2), build the worktree from `origin/qa/<slug>` instead of
    `origin/main`, using `-B` so the local ref catches up. When an item ships,
    clean up after the merge:
-   `git -C "$HOME/Dev/retrogames" worktree remove "$HOME/Dev/retrogames-qa-<n>"`.
+   `git -C "$HOME/Dev/retrogames" worktree remove "$HOME/Dev/forge-worktrees/retrogames-qa-<n>"`
+   (for a tree from the old location, use its `~/Dev/retrogames-qa-<n>` path).
  1b. **Land green PRs first.** A session that hit its time box while CI ran
     leaves a green PR nobody merges (#510, 2026-10-19). Before picking, list
     open non-draft PRs on `qa/*` branches whose issue your node claimed. For each
@@ -60,7 +64,8 @@ confuse the two queues.
     no node named = `mini`). Several QA sessions run at once, one per node, each
     with its own dev-server port (your prompt names it; 5173 is the forge's): an item
     another node claimed is not yours — skip it, and never open, inspect,
-    commit in or clean another node's worktree (`~/Dev/retrogames-qa-*`): it
+    commit in or clean another node's worktree (`~/Dev/forge-worktrees/retrogames-qa-*`,
+    or an older `~/Dev/retrogames-qa-*` still draining): it
     is live work in progress. Node `gpu3090` (#4821) runs on the 3090 box at
     idle time: if its model server answers 503 "3090 busy", training has claimed
     the GPU — rewrite STATE.md honestly and exit cleanly, do not retry or churn
