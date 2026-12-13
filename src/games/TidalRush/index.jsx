@@ -58,6 +58,11 @@ const loadTTBest = (bay) => {
 const saveTTBest = (bay, t) => {
     try { localStorage.setItem(ttKey(bay), String(t)) } catch { /* private mode: the record just doesn't persist */ }
 }
+// #6861 item 8: book care — a player stuck with an early bad best needs a
+// way out. Erase is as house-wrapped as the write; the book was never there.
+const clearTTBest = (bay) => {
+    try { localStorage.removeItem(ttKey(bay)) } catch { /* private mode: nothing to erase */ }
+}
 
 const TidalRushGame = () => {
     const stageRef = useRef(null)
@@ -104,6 +109,16 @@ const TidalRushGame = () => {
         if (modeRef.current === next) return
         modeRef.current = next; setModeUI(next)
     }, [])
+    // #6861 items 3+8: the RECORD BOOK surface rides the picker. RESET is
+    // two taps — first arms (red ink), second erases both bays; the arm
+    // times out so a stray tap can never wipe the book unasked.
+    const [ttResetArm, setTtResetArm] = useState(false)
+    useEffect(() => {
+        if (!ttResetArm) return
+        const t = setTimeout(() => setTtResetArm(false), 3200)
+        return () => clearTimeout(t)
+    }, [ttResetArm])
+    useEffect(() => { if (screen !== 'attract') setTtResetArm(false) }, [screen])
 
     // Pause must silence the loop voice; resume restarts it (the next simTick
     // re-winds it to the hull's speed) — otherwise the engine hums under the sheet.
@@ -2499,6 +2514,36 @@ const TidalRushGame = () => {
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
                         <button type="button" onClick={() => pickMode('time')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'time' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>TIME TRIAL</button>
                     </div>
+                    {/* #6861 items 3+8: the RECORD BOOK surface — WR64 kept the
+                        trials' times in the cart's data; this cabinet shows the
+                        book on the picker itself (both bays side by side, read
+                        fresh off the machine every render) and lets a stuck
+                        best be erased. Two taps: arm in red, then confirm. */}
+                    {mode === 'time' && (() => {
+                        const book = { sunny: loadTTBest('sunny'), storm: loadTTBest('storm') }
+                        return (
+                            <div className="pointer-events-auto flex flex-col items-center gap-1.5 mb-2">
+                                <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
+                                    <span className="text-cyan-200/55">RECORD BOOK</span>
+                                    <span className="text-yellow-200 tabular-nums">{`SUNNY ${book.sunny == null ? '—' : fmtBest(book.sunny)}`}</span>
+                                    <span className="text-yellow-200 tabular-nums">{`STORM ${book.storm == null ? '—' : fmtBest(book.storm)}`}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.stopPropagation()
+                                        if (!ttResetArm) { setTtResetArm(true); return }
+                                        clearTTBest('sunny'); clearTTBest('storm')
+                                        setTtResetArm(false) // the re-render reads the empty book back
+                                    }}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    className={`px-3 py-1 border rounded text-[10px] tracking-[0.25em] font-bold ${ttResetArm ? 'border-red-400/70 text-red-300 bg-red-400/10' : 'border-cyan-300/25 text-cyan-200/45'}`}
+                                >
+                                    {ttResetArm ? 'TAP AGAIN — ERASE BOTH BAYS' : 'RESET BOOK'}
+                                </button>
+                            </div>
+                        )
+                    })()}
                     <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ TO PICK` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
