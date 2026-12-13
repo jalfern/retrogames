@@ -47,7 +47,14 @@ export const ENDSTOP = { k: 60, d: 4, dead: 0.13 }
 // exact reflected inertia, which swings with pose and payload; the velocity
 // form bounds joint speed regardless, so saturation and reaction stay honest.
 export const JOINT_SPECS = {
-    yaw: { tauMax: 8.0, inertia: 0.055, omegaMax: 2.6, kp: 12, kd: 1.7, servoK: 3.2, ki: 3, intCap: 1.5 },
+    // continuous: the yaw hinge is a slip ring, not a hard-stop joint — the
+    // yoke may wind any number of turns (legal in routes and after knocks).
+    // Its servo error is periodic (wrapPi) and it gets NO limit brake and NO
+    // endstop: feeding an unbounded winding accumulator into the bounded
+    // LIMITS.yaw band latches the stop saturated forever (measured: a hammer
+    // knock wound yawCont to −1216 rad, the endstop parked +τmax against the
+    // wind, and the chain spun at −110 rad/s indefinitely — #7125).
+    yaw: { tauMax: 8.0, inertia: 0.055, omegaMax: 2.6, kp: 12, kd: 1.7, servoK: 3.2, ki: 3, intCap: 1.5, continuous: true },
     phi1: { tauMax: 12.0, inertia: 0.045, omegaMax: 2.4, kp: 16, kd: 1.9, servoK: 4.0, ki: 3, intCap: 3.0 },
     phi2: { tauMax: 8.0, inertia: 0.022, omegaMax: 2.8, kp: 8, kd: 1.0, servoK: 4.2, ki: 3, intCap: 2.0 },
     gamw: { tauMax: 2.5, inertia: 0.006, omegaMax: 3.0, kp: 2, kd: 0.25, servoK: 5.0, ki: 3, intCap: 0.8 },
@@ -149,6 +156,16 @@ export function planarIK(_target, seed, u, v) {
 }
 
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)) }
+
+// Wrap an angle to the shortest signed distance, (-π, π]. The continuous yaw
+// joint's error must be periodic: the hand's world pose is 2π-periodic in yaw
+// (the hinge turns the whole chain about the vertical shoulder axis), so a
+// wound accumulator is only ever "off" by its wrapped remainder.
+function wrapPi(a) {
+    a = (a + Math.PI) % (2 * Math.PI)
+    if (a < 0) a += 2 * Math.PI
+    return a - Math.PI
+}
 
 function inv3(m) {
     const [[a, b, c], [d, e, f], [g, h, i]] = m
@@ -331,6 +348,17 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
     // state is restored mid-run.
     let yawCont = null
     let yawPrev = 0
+    // Seam direction commitment (#7125): at |e| ≈ π the shortest path from
+    // the accumulator to the target is ambiguous (a half-turn either way),
+    // and wrapPi flips its sign every time the yoke straddles the seam. The
+    // alternating ±τmax drive is a relaxation oscillator: measured parked at
+    // yawCont≈-3.15 with the target at 0, the yaw tau flipped +7/-7 in
+    // antiphase with a sustained |ω|≈0.8 chain vibration — the pump that kept
+    // the hand hanging off-target and the stuck-retract quiet clause (which
+    // needs |ω|<0.3) from ever firing. Inside the band the servo commits to
+    // the last commanded direction; outside it the plain wrap takes over.
+    let yawDir = 0
+    const YAW_SEAM = 0.35
 
     // Stage 4a (rigid chain): joints are read from the body poses; the stage-3
     // torque law becomes an equal-and-opposite actuator pair across each
@@ -376,6 +404,22 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
         return { yaw: twistOf(hingeRec.yaw), phi1: twistOf(hingeRec.phi1), phi2: twistOf(hingeRec.phi2), gamw: twistOf(hingeRec.gamw) }
     }
 
+    // Sensor fusion (#7125): a hard knock tilts the chain out of its yaw
+    // plane and the planar reader MIRRORS phi1/phi2/gamw (measured after a
+    // -0.8 hammer: planar 0.79 vs true twist 2.38). The PD servo tracked the
+    // mirror while the endstop tracked the truth — a sensor tug-of-war that
+    // fed solver churn and kept the yoke spinning (ω≈-6 rad/s) with the hand
+    // hanging off-target forever. When the two readers disagree beyond the
+    // legit-tilt band (worst measured lean ≤0.18 rad across the 12 winning
+    // seeds — 0.45 is a 2.5x margin, so routes never fuse), the servo is
+    // driven on the tilt-immune TRUE twist until the readers reconverge
+    // (hysteresis FUSE_OFF kills chatter). Yaw is excluded: continuous, and
+    // the unwound accumulator already owns its error.
+    const FUSE_ON = 0.45
+    const FUSE_OFF = 0.35
+    const FUSE_NAMES = ['phi1', 'phi2', 'gamw']
+    const fused = { phi1: false, phi2: false, gamw: false }
+
     const jointOmega = (prox, dist, axisLocal) => {
         const aw = dist.quaternion.vmult(axisLocal)
         return (dist.angularVelocity.x - prox.angularVelocity.x) * aw.x
@@ -388,7 +432,26 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
     const actuateRigid = (name, desired, tauComp, prox, dist, axisLocal, ja, w, tw) => {
         const sp = JOINT_SPECS[name]
         const lim = LIMITS[name]
-        const e = clamp(desired, lim[0], lim[1]) - ja[name]
+        // Continuous joints take the SHORTEST angular path: a wound accumulator
+        // (knock tumble) settles to the nearest 2π-equivalent pose instead of
+        // demanding the yoke physically unwind thousands of radians at ω_max —
+        // which is what kept the servo saturated and the chain churning (#7125).
+        let e = sp.continuous
+            ? wrapPi(clamp(desired, lim[0], lim[1]) - ja[name])
+            : clamp(desired, lim[0], lim[1]) - ja[name]
+        // Seam commitment (#7125): inside |e| > π−YAW_SEAM the half-turn is
+        // ambiguous and wrapPi flips sign as the yoke straddles the seam —
+        // the flip reverses τ and pumps the chain's ringing instead of
+        // unwinding it. Commit to the last commanded direction there.
+        if (sp.continuous) {
+            const s = Math.sign(e)
+            if (Math.abs(e) > Math.PI - YAW_SEAM) {
+                if (yawDir === 0) yawDir = s || 1
+                else if (s !== 0 && s !== yawDir) e += yawDir * 2 * Math.PI
+            } else {
+                yawDir = s
+            }
+        }
         // Velocity servo: command a joint rate from the position error (rate-
         // and direction-limited), then torque to hold that rate. A velocity
         // loop alone leaves a small steady-state offset against any residual
@@ -409,7 +472,9 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
         const wDes = clamp(e * sp.servoK, -sp.omegaMax, sp.omegaMax)
         let tauPD = sp.kd * (wDes - w)
         if (Math.abs(w) > sp.omegaMax) tauPD = sp.kd * (clamp(w, -sp.omegaMax, sp.omegaMax) - w) // speed governor
-        if ((ja[name] <= lim[0] && wDes < 0) || (ja[name] >= lim[1] && wDes > 0)) tauPD = -sp.kd * w // limit brake
+        // Limit brake guards hard stops; a continuous joint has none (the
+        // periodic error already self-limits to the clamped work-band target).
+        if (!sp.continuous && ((ja[name] <= lim[0] && wDes < 0) || (ja[name] >= lim[1] && wDes > 0))) tauPD = -sp.kd * w // limit brake
         const effort = tauPD + tauComp + iTerm
         saturated[name] = Math.abs(effort) > sp.tauMax
         if (saturated[name] && Math.sign(effort) === Math.sign(iTerm)) iTerm = integral[name] // anti-windup: don't grow into a wall
@@ -428,7 +493,11 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
         // feel it; past the deadband the stop is hard, saturating with the
         // joint's own τmax.
         let tau = clamp(effort, -sp.tauMax, sp.tauMax)
-        if (tw) {
+        // No endstop on continuous joints: the stop guards a physical
+        // over-range that a slip-ring hinge does not have, and its sensor here
+        // is the unwound accumulator (twC.yaw = yawCont), which grows without
+        // bound under a knock tumble — a latch that can never release (#7125).
+        if (tw && !sp.continuous) {
             const tr = tw[name]
             const over = tr < lim[0] ? tr - lim[0] : tr > lim[1] ? tr - lim[1] : 0
             const m = Math.abs(over) - ENDSTOP.dead
@@ -486,6 +555,41 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
             ch.applyTorque(new CANNON.Vec3(tx * k, ty * k, tz * k))
             if (par !== bodies.base) par.applyTorque(new CANNON.Vec3(-tx * k, -ty * k, -tz * k))
         }
+    }
+
+    // Yoke upright recovery (#7125). A hammer knock can invert the yoke
+    // (measured: its local Y swings from +up to −down within 25 ticks of a
+    // 0.8 N·s impulse, then nutates at ω·axis ≈ ±2.5 forever). The base→yoke
+    // hinge's rotational equations are soft, so the inverted pose persists;
+    // once inverted the planar joint reader and every torque frame flip sign,
+    // the yaw servo pumps the inversion nutation instead of unwinding it, and
+    // the stuck-retract escape (which needs |ω| < 0.3) never fires — the arm
+    // parks off-target with no way out. Forcing the yoke upright recovers it
+    // (measured: rec 223 vs NEVER), so the kit was missing what a real housing
+    // carries as bearing stiffness: a restoring torque that drives the yoke's
+    // local Y back toward world up. It is fully idle while the yoke is upright
+    // — winning routes lean ≤0.18 rad, so ly·up ≥ 0.98 and the 0.90 gate never
+    // opens — route trajectories stay bit-identical; it only engages on a knock
+    // that has tilted the yoke past ~25°. The restoring axis (ly × up) peaks at
+    // 90° of tilt and the off-pin damping kills the nutation, so the servo
+    // resists hardest well before the inversion singularity (ly × up → 0 at
+    // 180°); a knock that cannot overcome it never reaches the inverted pose.
+    const UPRIGHT_GATE = 0.90 // ly·up below this = tilted past ~25°
+    const UPRIGHT_K = 22 // N·m per unit sin(tilt)
+    const UPRIGHT_KD = 2.5 // off-pin (nutation) damping
+    const UPRIGHT_CAP = 16 // N·m ceiling
+    const uprightRecover = () => {
+        const ly = bodies.yoke.quaternion.vmult(YAW_AXIS)
+        if (ly.y > UPRIGHT_GATE) return
+        const ax = ly.cross(new CANNON.Vec3(0, 1, 0)) // shortest arc ly → up
+        const w = bodies.yoke.angularVelocity
+        const wPar = w.x * ly.x + w.y * ly.y + w.z * ly.z // yaw spin: leave to the yaw servo
+        const tx = UPRIGHT_K * ax.x - UPRIGHT_KD * (w.x - wPar * ly.x)
+        const ty = UPRIGHT_K * ax.y - UPRIGHT_KD * (w.y - wPar * ly.y)
+        const tz = UPRIGHT_K * ax.z - UPRIGHT_KD * (w.z - wPar * ly.z)
+        const m = Math.hypot(tx, ty, tz)
+        const k = m > UPRIGHT_CAP ? UPRIGHT_CAP / m : 1
+        bodies.yoke.applyTorque(new CANNON.Vec3(tx * k, ty * k, tz * k))
     }
 
     // The carried payload's net load on the hand: weight + inertial demand of
@@ -578,6 +682,16 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
         if (rigid) {
             const ja = readJoints()
             const tw = trueTwist()
+            // Sensor fusion (#7125): on a mirrored read, drive the servo on
+            // the true twist so PD and endstop agree on one truth.
+            if (tw) {
+                for (const name of FUSE_NAMES) {
+                    const d = Math.abs(wrapPi(tw[name] - ja[name]))
+                    if (!fused[name] && d > FUSE_ON) fused[name] = true
+                    else if (fused[name] && d < FUSE_OFF) fused[name] = false
+                    if (fused[name]) ja[name] = tw[name]
+                }
+            }
             Object.assign(arm.joints, ja)
             if (yawCont === null) { yawCont = ja.yaw }
             else {
@@ -601,6 +715,7 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
             actuateRigid('gamw', gamd, tc.gamw, bodies.fore, bodies.hand, SEG_AXIS, ja, jointOmega(bodies.fore, bodies.hand, SEG_AXIS), tw)
             applyPayloadLoad()
             antiLean()
+            uprightRecover()
             // Stuck-retract (#1570 tail): wedged poses (fingers hooked on a
             // fixture) sit far from the target, quiet, with the target held
             // still — torque alone can't lift them clear. What an operator
@@ -664,7 +779,7 @@ export function createArm(world, mats, { base, rigid = true, mobileBase = false 
 
     // Re-sync the continuous-yaw accumulator to the pose about to be loaded
     // (snapshot/restore and harness injection move the rig discontinuously).
-    arm._yawRebase = () => { yawCont = null; lift = 0; stuckN = 0; for (const k of Object.keys(leanHold)) leanHold[k] = 0 }
+    arm._yawRebase = () => { yawCont = null; lift = 0; stuckN = 0; yawDir = 0; for (const k of Object.keys(leanHold)) leanHold[k] = 0; for (const k of FUSE_NAMES) fused[k] = false }
 
     // Stick drive: x lateral, y depth (forward +); holding b flips y to lift.
     arm.drive = (pad) => {

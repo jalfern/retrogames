@@ -200,14 +200,27 @@ The drawer **refuses to close** when the crate sits on the rail track
    side landed in stage 4a: sparks/dust/whine/click/shake).~~ **CLOSED by #5142**:
    the drawer rumbles under servo drive (pitch/volume track slide speed) and
    each prop latches with its own clunk — see "Prop-side juice" below.
-3. Hammer-tier wedges (post-#1570-tail residual): the classic basin-flip is
+3. ~~Hammer-tier wedges (post-#1570-tail residual): the classic basin-flip is
    closed — the kit keeps TRUE hinge twist inside the joint box, and the
    documented 0.3 N·s knock (both directions) returns home every seed
    (robokitcheck gate 16). But ≥0.8 N·s lateral knocks can hook the fingers
    on the stand post and jam the chain in-box (no over-range, so no stop
    fires); a game-side "unstick" (retarget around the post) is the fix.
    Note the tier response is non-monotonic (0.6 recovers everywhere, 0.8
-   worst) — real compliant-structure behaviour, not a solver bug.
+   worst) — real compliant-structure behaviour, not a solver bug.~~
+   **CLOSED by #7125**: the "hook the fingers on the stand post" hypothesis
+   was disproven — at the jam there are zero arm-link contacts (every park
+   contact is drawer↔bench). The measured mechanism was a yoke-base attitude
+   failure: a hard knock inverts the yoke (its local Y swings +up→−down within
+   25 ticks), the soft hinge rotational equations hold the inverted pose, and
+   once inverted the planar joint reader and the torque frame flip sign — the
+   yaw servo pumps the inversion nutation (ω·axis ≈ ±2.5, never quiet) and the
+   stuck-retract escape (needs |ω|<0.3) never fires, so the arm parks off-target
+   with no way out. The fix is a yoke upright-recovery servo (arm.js): idle
+   while the yoke is upright (winning routes lean ≤0.18 rad, the gate never
+   opens — trajectories stay bit-identical), it drives local Y back toward
+   world up on a knock. Every hammer tier (±0.8 N·s) now recovers and settles
+   home (measured err 0.004, yoke upright); gate 16 asserts both directions.
 
 ## Stage 4a knock-recovery tail (#1570, slot a)
 Root cause of the basin-flip finding: cannon-es hinges carry no joint limits,
@@ -229,7 +242,13 @@ Three laws close it, each invisible to the tuned routes:
 - Anti-lean + stuck-retract: a persistent (>90-tick, hysteresis 0.2/0.1)
   common lean gets a plane-restoring torque pair; a far+quiet+still-target
   hold (the wedge signature) ramps a 120 mm retract to unhook the fingers.
-Harness: gate 16 asserts the knock-recovery tiers (0.3 N·s both directions,
-fresh sim each) and the `_twist` wiring (mutant-proven: dropping the hinge
-registry turns the gate red).
+- Yoke upright recovery (#7125): a hard knock can invert the yoke outright,
+  which flips the planar reader and torque frame sign and strands the arm in
+  an inversion nutation the stuck-retract quiet clause can never catch. A
+  restoring torque drives the yoke's local Y back toward world up; it is fully
+  idle while upright (routes never open its gate), so only knocks feel it.
+Harness: gate 16 asserts the knock-recovery tiers (0.3 and 0.8 N·s, both
+directions, fresh sim each) and the `_twist` wiring (mutant-proven: dropping
+the hinge registry turns the gate red; dropping `uprightRecover()` turns the
+hammer tiers red).
 
