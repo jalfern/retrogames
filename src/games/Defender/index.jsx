@@ -106,7 +106,7 @@ const DefenderGame = () => {
                 // ice-crack (noise snap over a high square ping), distinct from
                 // the lander's 150 Hz saw and the mutant's 90 Hz. Render-only;
                 // the sim's killMeteor event is untouched (replays bit-exact).
-                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1) }
+                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1); popups.push({ x: ev.x, y: ev.y - 10, text: '+250', life: 70 }) } // #7053: the last silent 250 — the rock's death spot now pops, like every other payout
                 else if (ev.t === 'catch') {
                     audioController.playSweep(300, 700, 0.12, 'triangle', 0.12)
                     popups.push({ x: sim.player.x, y: sim.player.y + 22, text: '+250', life: 70 }) // #1907

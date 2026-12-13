@@ -1472,6 +1472,34 @@ console.log('Meteor Storm (#3453):')
             'a meteor kill cracks — soundEvents() answers killMeteor with sound',
             branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
     }
+    // 10) #7053: the kill is SEEN too — the 250-point rock was the LAST silent
+    // payout: catch pops +250, delivery pops +500 RESCUED, the storm pays
+    // +5000 ALL CLEAR, but a vaporized meteor only flashed cold blue (QA #7035
+    // item 2: "on a bright phone screen the cold-blue burst alone may still
+    // under-report the kill"). The event now carries the rock's death spot and
+    // the renderer pops +250 where it happened. A parked rock (vx 0) makes the
+    // death position exact: the laser kills it at its spawn column.
+    {
+        const s = newSim(7)
+        s.enemies = [{ ...rock(2600, 200), vx: 0 }, far()] // parked rock: exact death spot
+        level(s)
+        for (let i = 0; i < 40 && !s.events.some((ev) => ev.t === 'killMeteor'); i++) s.step({ fire: true })
+        const ev = s.events.find((e) => e.t === 'killMeteor')
+        ok(!!ev && ev.x === 2600 && ev.y === 200,
+            `the killMeteor event carries the rock's death spot so +250 pops there — got ${ev ? `${ev.x},${ev.y}` : 'no event'}`)
+    }
+    // 11) renderer audit (#7002 shape): the killMeteor branch must pop +250 at
+    // the event position — not just crack. Sound alone left the kill unreadable.
+    {
+        const start = jsx.indexOf('const soundEvents =')
+        const end = jsx.indexOf('const handleKeyDown =')
+        ok(start !== -1 && end > start, 'soundEvents is present in the renderer')
+        const body = jsx.slice(start, end)
+        const branch = body.match(/ev\.t === 'killMeteor'[^\n]*/)
+        ok(!!branch && /popups\.push\([^\n]*'\+250'/.test(branch[0]),
+            'a meteor kill pops +250 where the rock dies — the last silent 250 is named',
+            branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
+    }
 }
 
 // ------------------------------------------------- desperation law (#4305) ----
