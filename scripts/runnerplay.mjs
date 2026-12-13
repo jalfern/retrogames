@@ -47,15 +47,21 @@ await wait(1000)
 {
     const a = await probe()
     r.check('opens in attract mode', a.screen === 'attract', `screen=${a.screen}`)
+    // The proven route is ~11.6k ticks (~194 world-seconds at 60fps) and the
+    // attract demo plays it tick-for-tick on the rAF clock — no fixed window
+    // short of three minutes can see all three sectors. Poll until the run has
+    // actually crossed zones 0-2 AND earned the loop, with a wall-clock cap;
+    // every assertion below accumulates across the whole window.
     let zonesSeen = new Set(), maxRings = 0, maxScore = 0, camMax = 0, deaths = 0, loopDone = false, tickGrew = false
     const t0 = a.tick
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 800; i++) {
         const s = await probe()
         tickGrew = tickGrew || s.tick > t0 + 40
         zonesSeen.add(s.zone); maxRings = Math.max(maxRings, s.rings); maxScore = Math.max(maxScore, s.score)
         camMax = Math.max(camMax, s.cam.x); deaths = Math.max(deaths, s.deaths)
         if (s.loopTaken) loopDone = true
         if (s.evLog.some(e => e.type === 'loop')) loopDone = true
+        if (zonesSeen.has(0) && zonesSeen.has(1) && zonesSeen.has(2) && loopDone) break
         await wait(400)
     }
     r.check('attract sim is live and zero-hit through a full route', tickGrew && deaths === 0, `tick ${t0}->${(await probe()).tick} deaths=${deaths}`)
@@ -231,9 +237,14 @@ await wait(400)
 }
 
 // ---- per-zone beds: replay the PROVEN route in play mode on the contract
-// clock and watch the bed switch track as the sectors change. The pad emulates
-// the plan's jumpEdge/jumpCut as A-button transitions; the game's own contract
-// tick derives the edges exactly as a real key would.
+// clock and watch the bed switch track as the sectors change. The pad can't
+// carry the plan's raw jumpEdge field, so it emulates it as an A-button
+// transition: press A on each planned jumpEdge tick and HOLD it until the
+// runner lands (mode back to 'track'). The contract derives jumpCut on ANY
+// falling edge while airborne, so releasing mid-climb would cut the jump
+// short of the plan's full-height arc; releasing while grounded is inert
+// (the cut needs mode === 'air'). Plan jumps are hundreds of ticks apart,
+// so the release always lands before the next planned rising edge.
 {
     const res = await page.evaluate(async () => {
         const sim = await import('/retrogames/src/games/MomentumRunner/sim.js')
@@ -241,18 +252,16 @@ await wait(400)
         window.__game.reset(0)
         await new Promise(r => requestAnimationFrame(r))
         const seen = {}
-        let prevA = false
+        let a = false, holding = false
         for (let i = 0; i < script.length; i += 5) {
             for (let k = 0; k < 5 && i + k < script.length; k++) {
                 const inp = script[i + k]
-                let a = prevA
-                if (inp.jumpEdge) a = true
-                if (inp.jumpCut) a = false
-                prevA = a
+                if (inp.jumpEdge && !holding) { a = true; holding = true }
                 window.__game.step({ left: !!inp.left, right: !!inp.right, up: a, a }, 1)
             }
             await new Promise(r => requestAnimationFrame(r))
             const p = window.__runnerTest.probe()
+            if (holding && p.mode === 'track') { a = false; holding = false }
             if (seen[p.zone] === undefined && p.music) seen[p.zone] = p.music.track
             if (p.end) break
         }
