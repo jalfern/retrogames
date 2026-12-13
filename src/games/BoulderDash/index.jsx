@@ -439,11 +439,35 @@ const DashGame = () => {
                         // Renderer only — the sim, the rules and the levels are
                         // untouched.
                         paintEarth(px, py, x, y)
-                        if (y + 1 < H && gs.grid[(y + 1) * W + x] === EMPTY) {
+                        // #6866 art pass: exposed dirt faces get ONE in-language
+                        // treatment. The old neon-green grass rim (#3f7d3a) was
+                        // the only hue off the dirt family on the field, and
+                        // green already means "living slime" here (amoeba wave,
+                        // lid telegraph, door flash); the dark cliff rim alone
+                        // vanished against a cave, so tunnels read as punched
+                        // holes. Now every cave-facing face carries the earth
+                        // family: a crumbled dark bed with lit chips on the top
+                        // face, a lit lip under the cliff rim, 1px lit edges on
+                        // the sides — corridors and pockets read as carved
+                        // passages. Renderer only: sim, rules and levels are
+                        // untouched.
+                        const faceOpen = (xx, yy) =>
+                            xx >= 0 && xx < W && yy >= 0 && yy < H && gs.grid[yy * W + xx] === EMPTY
+                        if (faceOpen(x, y - 1)) {
+                            ctx.fillStyle = '#5f3517'   // crumbled bed on the fresh face
+                            ctx.fillRect(px, py, TS, 2)
+                            ctx.fillStyle = '#a4682e'   // lit chips, hash-placed off the parity grid
+                            ctx.fillRect(px + 1 + ((speck(x + 5, y + 9) * (TS - 4)) | 0), py, 3, 1)
+                            ctx.fillRect(px + 1 + ((speck(x + 61, y + 3) * (TS - 5)) | 0), py + 1, 2, 1)
+                        }
+                        if (faceOpen(x, y + 1)) {
                             ctx.fillStyle = 'rgba(20,9,3,0.50)'   // cliff rim: the floor starts here
                             ctx.fillRect(px, py + TS - 2, TS, 2)
+                            ctx.fillStyle = 'rgba(164,104,46,0.55)' // lit lip so the cave sees the ceiling
+                            ctx.fillRect(px, py + TS - 1, TS, 1)
                         }
-                        if (gs.grid[(y - 1) * W + x] === 0) { ctx.fillStyle = '#3f7d3a'; ctx.fillRect(px, py, TS, 2) }
+                        if (faceOpen(x - 1, y)) { ctx.fillStyle = 'rgba(164,104,46,0.40)'; ctx.fillRect(px, py, 1, TS) }
+                        if (faceOpen(x + 1, y)) { ctx.fillStyle = 'rgba(164,104,46,0.40)'; ctx.fillRect(px + TS - 1, py, 1, TS) }
                         // #2374 readability: the dust-seam cells carry a dry gold
                         // sparkle so the bored-open door reads before it ignites.
                         if (dustSet.has(y * W + x)) {
