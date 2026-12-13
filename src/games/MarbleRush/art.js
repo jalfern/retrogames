@@ -91,7 +91,9 @@ export function makeEnv(renderer, pal) {
 }
 
 // ---------- clouds ----------
-export function makeClouds(seed, n) {
+// One soft puff sprite: four overlapping lobes, drawn once and shared by the
+// high sky banks and the fall's mist deck (#7149 item 3).
+function makePuffTexture() {
     const c = document.createElement('canvas')
     c.width = 128
     c.height = 128
@@ -108,7 +110,11 @@ export function makeClouds(seed, n) {
     lobe(46, 62, 26, 0.72)
     lobe(84, 60, 24, 0.66)
     lobe(64, 44, 22, 0.62)
-    const tex = new THREE.CanvasTexture(c)
+    return new THREE.CanvasTexture(c)
+}
+
+export function makeClouds(seed, n) {
+    const tex = makePuffTexture()
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.8 })
     const group = new THREE.Group()
     const puffs = cloudDrift(seed, n).map((p) => {
@@ -119,6 +125,170 @@ export function makeClouds(seed, n) {
         return { sprite: s, v: p.v, x0: p.x }
     })
     return { group, puffs, mat, tex }
+}
+
+// ---------- fall drama (#7149 item 3) ----------
+// The shelves hang above the weather. When the marble leaves the road a deck
+// of mist fades in DECK_DROP metres under the fall's start, wind streaks
+// stream past as the drop builds speed, and crossing the deck blooms a burst
+// of puffs — the miss reads as a plunge into overcast instead of a pop out of
+// existence at FALL_Y. Anchored to the fall, not to world y: shelves sink to
+// -6 m and still get their cloud floor. Purely visual — the sim never sees
+// any of it, so hashes, pinned bot lines and autoPad are untouched.
+export const DECK_DROP = 3.2
+
+// A wind sliver: bright core, feathered sides, so it reads as air rushing up
+// past the marble rather than a bar crossing the frame.
+function makeStreakTexture() {
+    const c = document.createElement('canvas')
+    c.width = 32
+    c.height = 128
+    const g = c.getContext('2d')
+    const lg = g.createLinearGradient(0, 0, 0, 128)
+    lg.addColorStop(0, 'rgba(255,255,255,0)')
+    lg.addColorStop(0.4, 'rgba(255,255,255,0.9)')
+    lg.addColorStop(0.6, 'rgba(255,255,255,0.9)')
+    lg.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = lg
+    g.fillRect(0, 0, 32, 128)
+    g.globalCompositeOperation = 'destination-in'
+    const hg = g.createLinearGradient(0, 0, 32, 0)
+    hg.addColorStop(0, 'rgba(0,0,0,0)')
+    hg.addColorStop(0.5, 'rgba(0,0,0,1)')
+    hg.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = hg
+    g.fillRect(0, 0, 32, 128)
+    return new THREE.CanvasTexture(c)
+}
+
+export function makeFallFX(lite) {
+    const group = new THREE.Group()   // the deck: follows camera x/z, owns its world y
+    const world = new THREE.Group()   // bursts + streaks: true world space
+    const puffTex = makePuffTexture()
+    const streakTex = makeStreakTexture()
+
+    // deck: wide flat puffs, one shared material so the whole floor fades in
+    // and out together; it drifts slowly like the high banks
+    const deckMat = new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 })
+    const deck = []
+    for (let i = 0, n = lite ? 9 : 16; i < n; i++) {
+        const s = new THREE.Sprite(deckMat)
+        s.position.set((Math.random() - 0.5) * 76, (Math.random() - 0.5) * 3.4, (Math.random() - 0.5) * 76)
+        s.scale.set(13 + Math.random() * 10, 3 + Math.random() * 2.6, 1)
+        group.add(s)
+        deck.push({ sprite: s, v: 0.25 + Math.random() * 0.5 })
+    }
+
+    // burst: the punch — puffs bloom outward and sag as the marble parts them
+    const burstN = lite ? 6 : 10
+    const bursts = []
+    for (let i = 0; i < burstN; i++) {
+        const mat = new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 })
+        const s = new THREE.Sprite(mat)
+        s.visible = false
+        world.add(s)
+        bursts.push({ sprite: s, mat, life: 0, max: 1, vx: 0, vy: 0, vz: 0, sc: 1 })
+    }
+    let burstHead = 0
+
+    // streaks: slivers pinned in world space — the falling marble streams past
+    // them, so they read as wind rushing up out of the overcast
+    const streakN = lite ? 12 : 24
+    const streaks = []
+    for (let i = 0; i < streakN; i++) {
+        const mat = new THREE.SpriteMaterial({ map: streakTex, transparent: true, depthWrite: false, opacity: 0 })
+        const s = new THREE.Sprite(mat)
+        s.visible = false
+        world.add(s)
+        streaks.push({ sprite: s, mat, life: 0, max: 1 })
+    }
+    let streakHead = 0
+
+    let deckOn = false
+    let deckA = 0
+
+    function setDeck(on, y) {
+        deckOn = on
+        if (on && y != null) group.position.y = y
+    }
+
+    function punch(x, y, z) {
+        const n = lite ? 4 : 7
+        for (let i = 0; i < n; i++) {
+            const b = bursts[burstHead]
+            burstHead = (burstHead + 1) % burstN
+            const a = Math.random() * Math.PI * 2
+            const r = 0.25 + Math.random() * 0.7
+            b.sprite.position.set(x + Math.cos(a) * r, y + (Math.random() - 0.5) * 0.6, z + Math.sin(a) * r)
+            b.vx = Math.cos(a) * (1.4 + Math.random() * 2.0)
+            b.vz = Math.sin(a) * (1.4 + Math.random() * 2.0)
+            b.vy = -0.4 - Math.random() * 1.2
+            b.sc = 0.8 + Math.random() * 0.7
+            b.max = b.life = 0.55 + Math.random() * 0.3
+            b.sprite.scale.set(b.sc, b.sc * 0.6, 1)
+            b.sprite.visible = true
+            b.mat.opacity = 0.8
+        }
+    }
+
+    function wind(x, y, z, speed) {
+        const n = speed > 11 ? 3 : speed > 8 ? 2 : 1
+        for (let i = 0; i < n; i++) {
+            const st = streaks[streakHead]
+            streakHead = (streakHead + 1) % streakN
+            const a = Math.random() * Math.PI * 2
+            const r = 0.7 + Math.random() * 1.7
+            st.sprite.position.set(x + Math.cos(a) * r, y + (Math.random() - 0.35) * 3.4, z + Math.sin(a) * r)
+            st.sprite.scale.set(0.07 + Math.random() * 0.05, 1.1 + Math.random() * 1.4, 1)
+            st.max = st.life = 0.3 + Math.random() * 0.25
+            st.sprite.visible = true
+        }
+    }
+
+    function step(dt) {
+        deckA += ((deckOn ? 0.42 : 0) - deckA) * Math.min(1, 3.4 * dt)
+        deckMat.opacity = deckA
+        group.visible = deckA > 0.004
+        if (group.visible) {
+            for (const d of deck) {
+                d.sprite.position.x += d.v * dt
+                if (d.sprite.position.x > 40) d.sprite.position.x -= 80
+            }
+        }
+        for (const b of bursts) {
+            if (b.life <= 0) continue
+            b.life -= dt
+            b.sprite.position.x += b.vx * dt
+            b.sprite.position.y += b.vy * dt
+            b.sprite.position.z += b.vz * dt
+            const k = 1 - Math.max(0, b.life) / b.max
+            const grow = b.sc * (1 + k * 3.2)
+            b.sprite.scale.set(grow, grow * 0.6, 1)
+            b.mat.opacity = 0.8 * (1 - k) * (1 - k)
+            if (b.life <= 0) b.sprite.visible = false
+        }
+        for (const st of streaks) {
+            if (st.life <= 0) continue
+            st.life -= dt
+            st.mat.opacity = 0.45 * Math.max(0, st.life / st.max)
+            if (st.life <= 0) st.sprite.visible = false
+        }
+    }
+
+    function reset() {
+        for (const b of bursts) { b.life = 0; b.sprite.visible = false; b.mat.opacity = 0 }
+        for (const st of streaks) { st.life = 0; st.sprite.visible = false; st.mat.opacity = 0 }
+    }
+
+    function dispose() {
+        puffTex.dispose()
+        streakTex.dispose()
+        deckMat.dispose()
+        for (const b of bursts) b.mat.dispose()
+        for (const st of streaks) st.mat.dispose()
+    }
+
+    return { group, world, setDeck, punch, wind, step, reset, dispose }
 }
 
 // ---------- satin plate surface ----------

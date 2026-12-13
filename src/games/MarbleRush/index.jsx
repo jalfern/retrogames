@@ -14,10 +14,10 @@ import { mountDbg, unmountDbg } from '../../utils/DebugKit'
 import { padState } from '../../utils/padState'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery, contractHoldsLoop } from '../../utils/gameContract'
 import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
-import { moverDeck, sweeperBar, STAGES, MARBLE_R } from './course.js'
+import { moverDeck, sweeperBar, STAGES, MARBLE_R, FALL_Y } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
 import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost, loadGhostOn, saveGhostOn } from './ghost.js'
-import { makeSky, makeEnv, makeClouds, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
+import { makeSky, makeEnv, makeClouds, makeFallFX, DECK_DROP, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
 const MESSAGES = [
@@ -89,6 +89,12 @@ const MarbleRushGame = () => {
 
         let sky = null
         let clouds = null
+        // fall drama (#7149 item 3): mist deck + punch burst + wind streaks
+        let fallFX = null
+        let deckIn = false
+        let deckY = 0
+        let fallPrevY = 0
+        let windAcc = 0
         let stageArt = null
         let decks = []
         let bumpers = []
@@ -98,6 +104,12 @@ const MarbleRushGame = () => {
         let env = null
         let stageIdxBuilt = -1
         let envStage = ''
+
+        // the fall FX build once and serve every shelf: the deck is anchored
+        // per fall (see the draw loop), not per stage
+        fallFX = makeFallFX(LITE)
+        scene.add(fallFX.group)
+        scene.add(fallFX.world)
 
         const marble = makeMarble(null)
         scene.add(marble.mesh, marble.shadow)
@@ -309,6 +321,7 @@ const MarbleRushGame = () => {
             bank: () => { audioController.playTone(784, 0.09, 'triangle', 0.1); audioController.playTone(1175, 0.15, 'triangle', 0.09, 0.08) },
             land: () => { audioController.playNoise(0.09, 0.09); audioController.playTone(90, 0.09, 'sine', 0.12) },
             fall: () => audioController.playSweep(320, 60, 0.9, 'sawtooth', 0.12),
+            punch: () => audioController.playFilteredNoise(0.32, 0.08, 850),
             gate: () => { audioController.playTone(660, 0.1, 'triangle', 0.11); audioController.playTone(990, 0.16, 'triangle', 0.1, 0.09) },
             sweep: () => { audioController.playNoise(0.12, 0.14); audioController.playTone(140, 0.14, 'square', 0.12) },
             respawn: () => audioController.playSweep(180, 520, 0.28, 'sine', 0.1),
@@ -541,6 +554,42 @@ const MarbleRushGame = () => {
             marble.shadow.scale.set(sc, sc, sc)
             marble.shadow.material.opacity = 0.85 * fallFade
             marble.mesh.visible = fallFade > 0.02
+
+            // fall drama (#7149 item 3): leaving the road is a plunge into the
+            // weather, not a pop out of existence at FALL_Y. A mist deck fades
+            // in DECK_DROP metres under the fall's start — anchored to the fall,
+            // not to world y, so even the sunken shelves get their cloud floor —
+            // wind streaks stream past as the drop builds speed, and crossing
+            // the deck blooms a burst of puffs. Pure render: the sim never sees
+            // any of it, so hashes, pinned bot lines and autoPad are untouched.
+            if (gs.falling && !gs.done) {
+                if (!deckIn) {
+                    deckIn = true
+                    deckY = p.y - DECK_DROP
+                    fallPrevY = marble.mesh.position.y
+                    windAcc = 0
+                    fallFX.setDeck(true, deckY)
+                }
+                const mx = marble.mesh.position.x
+                const my = marble.mesh.position.y
+                const mz = marble.mesh.position.z
+                if (fallPrevY > deckY && my <= deckY) {
+                    fallFX.punch(mx, deckY, mz)
+                    sfx.punch()
+                }
+                fallPrevY = my
+                windAcc += DT
+                if (windAcc >= 0.05) {
+                    windAcc = 0
+                    fallFX.wind(mx, my + 0.8, mz, -gs.vy)
+                }
+                fallFX.group.position.set(camera.position.x, deckY, camera.position.z)
+            } else if (deckIn && !gs.falling) {
+                deckIn = false
+                fallFX.setDeck(false)
+                fallFX.reset()
+            }
+            fallFX.step(DT)
 
             // the ghost (#7136): your best run replayed beside you — same
             // pointOf lift as the player marble, translucent, shadowless.
@@ -895,6 +944,7 @@ const MarbleRushGame = () => {
             trailMesh.geometry.dispose()
             trailMesh.material.dispose()
             if (env) env.dispose()
+            if (fallFX) { scene.remove(fallFX.group); scene.remove(fallFX.world); fallFX.dispose() }
             canvas.remove()
         }
     }, [setMode])

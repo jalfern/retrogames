@@ -119,7 +119,14 @@ off the bot; humans earn it differently.
    per-sky ambience) — the tone is a muted-with-the-plated-surface hum, not an
    art layer; nothing is textured or lit beyond the tags themselves.
 5. Falling marble tumbles and the chase-cam sinks with it, its sky-reflection
-   dimming to near-black (#3165); it still pops out of existence at FALL_Y
-   rather than passing through any cloud layer on the way.
+   dimming to near-black (#3165). The pop out of existence at FALL_Y is
+   **CLOSED by #7149 item 3**: the fall now plunges into weather — a mist deck
+   fades in `DECK_DROP` (3.2 m) under the fall's start (anchored to the fall,
+   not to world y, so the sunken shelves get their cloud floor too), wind
+   streaks stream past as the drop builds speed, and crossing the deck blooms
+   a puff burst with a filtered-noise whoosh (`sfx.punch`). Pure render — the
+   sim never sees any of it, so hashes and pinned bot lines are untouched.
+   What remains honest: the deck is mist, not a solid floor; the marble still
+   ends at FALL_Y, exactly as before.
 6. Table select shows ten shelves at once; at twelve-plus a paging shelf UI
    would beat the ◀ ▶ cycle.
