@@ -682,9 +682,21 @@ const TidalRushGame = () => {
             hud.coach.style.opacity = 1
             coachFlash = 2.6
         }
+        // #6907 item 3: DEV-only contact-economy log — the throttled bump SFX
+        // voices (carrying `capped`) and the attributed bumpLaw hits, recorded
+        // as they drain (gs.events is cleared every tick, so the storm-lock leg
+        // in tidalpadcheck reads deltas off this rolling buffer + the running
+        // total `n`). Vite strips the DEV branch from prod builds.
+        const contactLog = []
+        let contactCount = 0
         function drainEvents() {
             const mine = mySeat()
             for (const e of gs.events) {
+                if (import.meta.env.DEV && (e.type === 'bump' || e.type === 'bumpLaw')) {
+                    contactCount++
+                    contactLog.push({ ...e })
+                    if (contactLog.length > 512) contactLog.shift()
+                }
                 // #3220: hull-tagged events belong to that rider's cabinet;
                 // untaged ones (swell, flash, frontDone) are the bay's own voice.
                 if ('id' in e && e.id !== mine) continue
@@ -2191,6 +2203,27 @@ const TidalRushGame = () => {
                 // measurement for the touch fix (tidalpadcheck reads the
                 // handstand commit off it: brake AND throttle > 0.5, same sample).
                 pad: () => ({ ...padRef }),
+                // #6907 item 3: DEV-only contact-economy read — the per-pair
+                // episode ledger (gs.bumpEp, key i*16+j; hero-rival pair = 1)
+                // and the recorded bump/bumpLaw voices (rolling buffer + total).
+                // The storm-lock leg reads the capped economy off this while the
+                // real touch pad drives.
+                contact: () => ({ ledger: { ...(gs.bumpEp || {}) }, log: contactLog.slice(), n: contactCount }),
+                // #6907 item 3: DEV-only hull placement — the same fields the
+                // sim-level grindRun forcing writes (tidalcheck). The leg sets
+                // the contact geometry (rival astern, faster — the rammer) and
+                // drives the lock from there with the real pad; the render side
+                // catches up on the next frame.
+                place: (seats) => {
+                    for (const s of seats || []) {
+                        const c = gs.crafts.find((x) => x.id === s.id)
+                        if (!c) continue
+                        if (s.x != null) c.x = s.x
+                        if (s.z != null) c.z = s.z
+                        if (s.heading != null) c.heading = s.heading
+                        if (s.speed != null) c.speed = s.speed
+                    }
+                },
                 // #6301 item 4: spray pool census — alive count per ring plus the
                 // eviction counters. evictMoney is the starvation watch: a live
                 // NON-wake particle (a slap droplet) recycled by any spawn.
