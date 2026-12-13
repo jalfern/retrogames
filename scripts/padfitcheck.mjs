@@ -204,6 +204,61 @@ async function landscapePadFit(engine, label) {
     await browser.close()
 }
 
+// ---- 2b. #7040 footer-yield arm ---------------------------------------
+// At 480x320-class landscape (width 480 matches padBand's max-width, coarse
+// pointer) the #7019 dock law parks the type chip in the TOP chrome band —
+// the band the JALFERN.COM footer owns on padBand phones (#885). The footer
+// yields (footerYields, padFit): opacity 0 while the chip rides the band,
+// and the chip stays clickable. The desktop control proves the yield is
+// gated on padBand, not on docking: at 812x375 the chip docks in the top
+// band too, but the footer owns the BOTTOM band there and keeps its mark.
+async function footerYield(engine, label) {
+    const browser = await engine.launch()
+    const probe = async ([w, h], expectsYield) => {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true })
+        const page = await ctx.newPage()
+        const errs = []
+        page.on('pageerror', (e) => errs.push(String(e)))
+        await page.goto(`${BASE}/ssx`, { waitUntil: 'load' })
+        await page.waitForTimeout(1100)
+        await page.touchscreen.tap(Math.round(w / 2), Math.round(h / 2)) // any-tap starts
+        await page.waitForTimeout(900) // the footer's 500ms opacity transition settles
+        const tag = `${label} ssx ${w}x${h} (#7040)`
+        const rep = await page.evaluate(() => {
+            const chip = document.querySelector('[data-vc="typecycle"]')
+            const foot = document.querySelector('[data-footer]')
+            const cr = chip && chip.getBoundingClientRect()
+            const fr = foot && foot.getBoundingClientRect()
+            let chipHit = false
+            if (cr && cr.width > 0) {
+                const el = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2)
+                chipHit = !!(el && (el === chip || chip.contains(el)))
+            }
+            return {
+                chip: !!chip, chipTop: cr ? cr.top : -1, chipHit,
+                foot: !!foot, footTop: fr ? fr.top : -1,
+                footOpacity: foot ? parseFloat(getComputedStyle(foot).opacity) : -1,
+                vh: window.innerHeight,
+            }
+        })
+        ok(rep.chip && rep.chipTop < 60, `${tag}: the chip is docked in the top band (top ${rep.chipTop.toFixed(0)}px)`)
+        ok(rep.foot, `${tag}: the footer renders`)
+        if (expectsYield) {
+            ok(rep.footTop < 60, `${tag}: the footer owns the top band on this padBand phone (top ${rep.footTop.toFixed(0)}px)`)
+            ok(rep.footOpacity === 0, `${tag}: the footer YIELDS the band to the docked chip (opacity ${rep.footOpacity})`)
+        } else {
+            ok(rep.footOpacity === 0.4, `${tag}: desktop footer keeps its mark while the chip docks up top (opacity ${rep.footOpacity})`)
+            ok(rep.footTop > rep.vh / 2, `${tag}: the desktop footer owns the BOTTOM band (top ${rep.footTop.toFixed(0)}px of ${rep.vh})`)
+        }
+        ok(rep.chipHit, `${tag}: the docked chip is still clickable`)
+        ok(errs.length === 0, `${tag}: zero page errors${errs.length ? ' — ' + errs[0].slice(0, 120) : ''}`)
+        await ctx.close()
+    }
+    await probe([480, 320], true)  // the collision viewport: padBand + docked chip
+    await probe([812, 375], false) // the control: docked chip, desktop footer
+    await browser.close()
+}
+
 let haveChromium = true, haveWebkit = true
 try { await chromium.launch().then((b) => b.close()) } catch { haveChromium = false }
 try { await webkit.launch({ timeout: 30000 }).then((b) => b.close()) } catch { haveWebkit = false }
@@ -215,6 +270,10 @@ if (haveChromium) await landscapePadFit(chromium, 'chrome')
 else skip('chromium will not launch on this box')
 if (haveWebkit) await landscapePadFit(webkit, 'webkit')
 else skip('webkit is not installed here — the #3986 height budget needs it')
+if (haveChromium) await footerYield(chromium, 'chrome')
+else skip('chromium will not launch on this box')
+if (haveWebkit) await footerYield(webkit, 'webkit')
+else skip('webkit is not installed here — the #7040 footer yield needs it')
 
 // ---- 3. #3960 chrome vs HUD ---------------------------------------
 // Nothing the shell chrome draws may cover HUD text or another control at

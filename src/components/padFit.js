@@ -57,3 +57,14 @@ export const padRowScale = (usable, widths, gap = VPAD_CLUSTER_GAP) =>
 export const CHIP_DOCK_BAND = 0.45
 export const CHIP_DOCK_TOP_PX = 32
 export const chipDocked = (barH, viewH) => barH + CHIP_DOCK_TOP_PX > viewH * CHIP_DOCK_BAND
+
+// #7040 — the footer-yield law. The JALFERN.COM footer (#885) rides the TOP
+// band on padBand phones (≤480px, coarse pointer — App.jsx Layout) and the
+// BOTTOM band everywhere else. The #7019 dock law can park the type chip in
+// that same top band on a short landscape viewport (480×320-class: the bar is
+// budget-capped near half the screen, so barH + 32 clears the 45% line). The
+// two FIXED chips stack. Decoration yields to function: while the chip is
+// docked AND the footer owns the top band, the footer fades out; on desktop
+// (footer owns the bottom band) or with the chip above the bar, it keeps the
+// band untouched. Pure, so padtypecheck pins the law.
+export const footerYields = (padBand, chipDocked) => padBand === true && chipDocked === true
