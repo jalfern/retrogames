@@ -127,6 +127,20 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(r.ticks > 100, `slack autopilot walks too (${r.ticks} ticks, ${r.result})`)
 }
 
+// ---- 6b. the shop tells the truth about its price (#6977) ------------------
+// The shopkeeper's spoken price IS the trade contract: a player budgets by the
+// sign, the sim charges CFG.shopPrice. It said "15 RUPEES" while the trade ran
+// at 8 from the game's first commit — the pin below is the only thing that
+// keeps text and mechanic married. (The original NES asked 20 for four bombs;
+// this game's economy — planner route income, slack proof, cave gift — is
+// authored around 8, and the sign must say so.)
+{
+    const line = INTERIORS.SHOP.talk.lines.find((l) => /RUPEES/.test(l))
+    const stated = line != null ? Number((line.match(/(\d+)/) || [])[1]) : NaN
+    const g = makeGame()
+    ok(line != null && stated === g.price, `the shopkeeper's sign (${line}) is the price the sim charges (${g.price})`)
+}
+
 // ---- 0. readability overlay (#4250 art pass) ──────────────────────────────
 {
     // The fixed JALFERN.COM footer watermark + ZELDA label (App.jsx Layout)
