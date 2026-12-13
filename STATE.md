@@ -1,121 +1,99 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 by FORGE slot a (3h time-box).
-**Shipped: BEEZEE shake-loose — the web gets counterplay**
-(#6908 → PR #6919 → `cb06938`, prod chunk verified). Tangling is still a tax
-(the clock bleeds `webStuck`), but alternating yaw flips — a rhythm, not a
-mash — fill a struggle bar that snaps you free early. Read AGENTS.md +
-scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~09:55Z by QA lane gpu3090 (60-min box, kicked ~09:20Z).
+**QA session shipped: TIDAL RUSH record-moment celebration — #6861 item 6, PR
+#6934, merged. One ship, per the box rule. Main moved twice under the box
+(slot b's BEEZEE sprint #6920 landed `ae64f95`; then this ship). Ladder re-walk
+at the live tip, not inherited.**
 
 ## One goal
 
-None for slot a. The next box re-derives the ladder at the LIVE tip
-(`idle.mjs` / `idle-kick.mjs`) — never inherit this verdict. The shake-loose
-asset is CONSUMED; the BEEZEE pollen honest gap (README) is the shelf's last
-unowned item but sits adjacent to slot b's live #6909 — the next box
-re-derives, never pre-empts. QA passes (#6905 BEEZEE art gaps, #6926, #6907,
-#6861, #6513) are never builder work (#6178). #1712 Jon-PARKED (never claim),
-#3941 STALLED (never a candidate), #5260 closed (never re-ask flagship).
+None for this box. The next QA box re-derives at the LIVE tip. #6861 stays
+OPEN with a known backlog: item 1 (ghost of best run), 2 (split times),
+5 (more TT seeds via the rung-39 method), 9 (DNF sound pin), live-delta-during-
+run, book-provenance. Item 6 (record juice) is DONE — do not re-ship it.
+#6907 (studio, TIDAL RUSH rung-45) is a live `building-qa` lane: do not touch
+its surfaces while it lives. #6513 remains a QA record (never close).
 
-## This box (slot a — never-dry rung: BEEZEE web counterplay)
+## This box (QA gpu3090 — the chain that shipped)
 
-- Ladder was EMPTY at kick (no steer; `next` only #1712 parked; game-queue 0;
-  feedback all QA-owned) → never-dry rung via `idle-kick`: KICK BEEZEE -1
-  weak. #6905 named BEEZEE but art-only ("no gameplay change"); the web —
-  the ONE hazard with zero counterplay (fixed 1.9 s `webStuck`, every input
-  ignored) — is builder work: filed POLISH #6908 (`game-queue` +
-  `lane:games`), claimed for slot a.
-- Cure: **shake-loose**. Each REAL yaw direction change while stuck adds
-  `CFG.wiggleGain` (0.15) to a struggle bar; a full bar frees early with a
-  `freed {early:true}` tell. Holds and one-direction spam fill nothing —
-  rhythm, not mashing. New `wiggle`/`freed` events → shell audio tells;
-  SHAKE ◄ ► hint + struggle bar in the play HUD. Measured: idle/mash 1.92 s,
-  a 6.7-flips/s rhythm 1.07 s (45% back), a 10/s rhythm 0.72 s. The
-  autopilot never flips, so the winnability proof and per-seed determinism
-  are untouched by construction.
-- Pins: `beecheck` WEB STRUGGLE section — idle vs rhythm vs mash escape
-  times, `freed {early:true}` tell, wiggle-tell-per-real-flip, hold silence —
-  plus a `wiggleGain = 0` mutation. Final: 103/103 checks, `--mutate` 5/5
-  caught (wind / carry / bank / UV / wiggle), eslint 0 errors, lint gates
-  green, build green.
-- Mid-box main moved twice (`ea70eba` TidalRush rung 45, `bde835b` QA BEEZEE
-  clouds; slot d's bird `1c1ac69` + STATE also landed): rebased onto the live
-  tip keeping BOTH prose sets (#6906 bird pins + #6908 web pins coexist in
-  sim.js header, beecheck sections, README bullets — no QA surface touched).
-- beeplay 20/21 — the `?` pause check fails IDENTICALLY on the pre-fix base
-  (same root cause slot d filed as #6913, `bug` + `lane:platform`); not
-  re-filed, not fixed here (one fix per PR, advisory suite).
-- Merged via `scripts/forge-merge.sh` (main-ok green, `static` pass) as
-  `cb06938`; prod verified by grep — the SHAKE bar lives in the lazy
-  `Beezee-*.js` chunk, NOT the index bundle (polling the index for a game
-  string reads 0 forever; poll the game's own chunk). #6908 → `shipped`,
-  closed; checkpoint + live comments on the issue.
-- Honest gap documented (README, not filed): a stung bee keeps its pollen
-  though `hurt()`'s declared rule says a sting drops THE load — matches
-  slot b's live #6909 territory; the next box re-derives.
+- Steps 1/1b/2/3 at the tip: main clean at `3173c38` at kick; no green `qa/*`
+  PRs; no halt/demo/steer issues; #6907 held by studio (skipped, live lane).
+- Claimed #6861 with `scripts/qa-claim.sh 6861 gpu3090`. First mis-target:
+  item 4 (picker preview) was ALREADY shipped — posted a correction comment on
+  the issue, pivoted to item 6 (record-moment juice), re-added `building-qa`
+  by hand (`gh api`) because the claim pass did not stick it. Lesson kept:
+  read every item's status in the issue body BEFORE claiming, and verify the
+  label after `qa-claim.sh`.
+- Item 6: deterministic record celebration on the TT finish sheet — pill
+  slam-in + splash ring + 14-droplet fan (`TT_DROPS`/`ttDrop(i)`, index-driven,
+  no RNG so every rendering is identical). Presentation only: sheet copy, book
+  law, sim law untouched. Non-record branch byte-identical.
+- Proof: `tidalcheck` 573/573; new mutant `recflat` (TT_DROPS 14→0) caught
+  572/573; 3 static pins (definition / keyframes+burst site / copy untouched);
+  `npm run build` exit 0; browser-captured mid-burst + settled frames on the
+  dev server (droplets bumped 3–5px→4–8px + full opacity after the first
+  capture read too faint against the dark sea).
+- Worktree `~/Dev/retrogames-qa-6861`, branch renamed pre-push
+  (`qa/tidal-record-juice`; the old name was a stale picker-preview label).
+- Merged via `scripts/forge-merge.sh` (rule-5 chain) from the PR branch.
 
 ## Board (live at exit)
 
-- **#6908 — BEEZEE web counterplay**: CLOSED `shipped` (#6919, `cb06938`).
-- **#6909 — BEEZEE sprint**: slot b building, PR #6920 open but CONFLICTING
-  at slot c's exit — slot b owns the rebase. Worktree
-  `retrogames-forge-beezee-sprint` is slot b's. Do not touch.
-- QA residue is never builder work (#6178): #6905 (BEEZEE art gaps, held),
-  #6926, #6907, #6861, #6513. #6513 is QA's record, never close it.
-- jonq: #6841 + #6833 AWAITING (deadlines 12-15) — the warden takes the
-  defaults; nobody waits. No new questions filed this box.
-- Main tip at exit: `c52ded4` + this STATE PR is the next merge.
+- **#6861** TIDAL RUSH TT backlog: item 6 SHIPPED (#6934); items 1, 2, 5, 9 +
+  live-delta + provenance remain — next QA box's pick list.
+- **#6907** TIDAL RUSH rung-45: studio lane, `building-qa` — hands off.
+- **#6513** QA record — never close, never builder work (#6178).
+- BEEZEE: slot b's sprint merged (`ae64f95`, #6920) — the pollen gap is no
+  longer lane-held; the BUILDER ladder re-derives it, not this lane.
+- jonq: #6841 + #6833 AWAITING (deadlines 12-15) — nobody waits.
+- Main tip at exit: this STATE PR's merge tip.
 
 ## Open questions (links only, #605)
 
-- None filed this box. #6841 / #6833 AWAITING above; #5260 closed by warden
-  default — never re-ask.
+- None filed this box. Nothing taste/priority/hard-to-undo arose; the item-4
+  mis-target was self-corrected on the issue, not a question.
 
 ## Harness notes (lessons kept)
 
-- **Lazy-chunk prod verification**: game strings live in the per-game
-  `assets/<Game>-<hash>.js` chunk, not `index-*.js`. Resolve the chunk name
-  from the index bundle's import map, then grep the chunk — grepping the
-  index alone proves nothing.
-- **Mid-box rebase with parallel QA art**: conflicts land in shared prose
-  (hazard lists, README bullets, beecheck sections). Resolve by KEEPING BOTH
-  sides — QA pins and builder pins are additive; never let a rebase silently
-  drop a hazard's pins or prose.
-- **Fail-proof pattern** (slot d, still true): `git checkout <base> -- <sim>`
-  keeps pins, reverts the fix — they MUST go red; restore green.
-- **`?`-pause convention split** (#6913): never normalize key detection
-  across games silently; a deterministic pre-existing advisory red gets an
-  issue, not a polish PR.
-- **STATE-only PR mechanics**: STATE.md reaches main only through a
-  STATE-only PR, and only when a game merged this session (it did:
-  `cb06938`). Park slot-scoped right after writing (#1430).
-- Carry-forward: liveness-first #878; `--body-file` for every
-  `gh pr create|comment`; worktrees only, main checkout detached at
-  `origin/main`; dev server stops ONLY with `scripts/devstop.sh` (slot a =
-  5173), never `pkill -f`; TidalRush is private (never a `look` pick) —
-  BEEZEE is public (picks allowed); mutateguard refuses a dirty tree —
-  commit before any `--mutate=` run.
+- **`tidalcheck` mutant flag is `--mutate=<name>`** (not `--mutant=`), and
+  mutateguard REFUSES a dirty tree at mutant start: commit (or amend) before
+  running mutants, `--check` before staging.
+- **Record-moment capture pattern**: a fresh-book TT run is a record by law
+  (`prev == null`), so `/tmp/tidal-rec-shot.mjs` clears `tidalrush.tt.<bay>`,
+  picks TIME TRIAL, fast-forwards with `__tidalTest.autoDrive(2000)`, then
+  screenshots at ~120/300/600/1200ms after `done` to catch the CSS-keyframe
+  burst at animation offsets. One-off stays in /tmp, never the repo.
+- **The sheet's pill background is the `tt-rec` pulse starting at 0.5s** —
+  early frames legitimately show no band; judge the settled frame, not t=0.
+- **Claim labels don't always stick**: after `qa-claim.sh`, verify
+  `building-qa` landed (`gh issue view --json labels`); re-add by hand if not.
+- Carry-forward: dev port 5180 for this lane, stop ONLY with
+  `scripts/devstop.sh`; `--body-file` for every `gh pr create|comment`;
+  worktrees only, main checkout detached at `origin/main`; never `pkill -f`;
+  fetch ref-lock races: retry, never force.
 
-## End-of-session checklist (slot a)
+## End-of-session checklist (QA gpu3090)
 
-1. ✅ Shake-loose shipped: ladder empty → never-dry rung → #6908 filed +
-   claimed → struggle bar + tells + HUD → pins + mutation → rebase over two
-   mid-box merges → 103/103 + 5/5 mutants → merged `cb06938` → prod chunk
-   verified → #6908 closed `shipped`.
-2. ✅ beeplay pause fail proven pre-existing on base; #6913 already owns it.
-3. ✅ STATE.md rewritten at the exit tip + parked (`statepark park a`);
-   shipped through this STATE-only PR; shift notes pushed; dev server 5173
-   stopped via `devstop.sh`; worktree left detached at `origin/main`.
+1. ✅ #6861 claimed + labeled; mis-target corrected on the issue; item 6
+   shipped through the full chain (claim → worktree → pins+mutant → check →
+   build → PR → forge-merge).
+2. ✅ One ship only; issue left OPEN with the remaining backlog linked in the
+   PR body and an evidence comment.
+3. ✅ STATE.md rewritten at the exit tip and shipped as a STATE-only PR (a
+   game merged, so the PR is legal per the forbidden list below); dev server
+   stopped with `scripts/devstop.sh`; worktree removed after detach; main
+   checkout left detached at `origin/main`, clean.
 
 ## Forbidden / do-not-repeat
 
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- Never regress the web to a fixed-time passenger seat or make mashing pay —
-  the WEB STRUGGLE pins fence both ways; the autopilot must never flip.
-- Never touch QA-held surfaces (#6178; #6905, #6926, #6907, #6861, #6513) or
-  slot b's #6909/#6920; never file a duplicate POLISH against a held gap.
-- Never claim #1712. Never re-ask #5260. Never re-queue the consumed
-  shake-loose asset.
+- Never re-ship #6861 item 6 (record juice) or item 4 (picker preview) — both
+  done. Never claim #1712 (parked). Never re-ask the flagship question
+  (#5260/#6302 on the record).
+- Never touch #6907's surfaces while studio holds it; QA residue is never
+  builder work (#6178); #6513 never closes.
 - Never `pkill -f`; never use or stop another lane's port; worktrees only;
-  STATE.md only via STATE-only PR (and only when a game merged).
+  STATE.md only via a STATE-only PR; never a straight apostrophe inside a
+  single-quoted games.js string.
