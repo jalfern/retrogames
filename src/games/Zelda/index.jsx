@@ -68,6 +68,23 @@ function drawTile(ctx, ch, x, y, kind, t, c, r) {
     }
     const wc = tileColor(ch, kind, t, c, r)
     if (wc) { ctx.fillStyle = wc; ctx.fillRect(x, y, TILE, TILE) }
+    // #6946: the old man's tile — 'K' had no entry anywhere, so the cave
+    // spoken to a vacancy. He stands here (robe, hood, beard) between two
+    // flickering flames; the sword itself is drawn in drawScene (it leaves
+    // when taken, and drawTile has no state).
+    if (ch === 'K') {
+        const fl = (t >> 3) % 2
+        for (const fx of [x + 1, x + 12]) { // flames flanking him
+            ctx.fillStyle = '#f85800'; ctx.fillRect(fx, y + 7 - fl, 3, 6 + fl)
+            ctx.fillStyle = '#f8d800'; ctx.fillRect(fx + 1, y + 9 - fl, 1, 3)
+        }
+        ctx.fillStyle = '#502008'; ctx.fillRect(x + 4, y + 1, 8, 3)      // hood
+        ctx.fillStyle = '#f8d878'; ctx.fillRect(x + 5, y + 4, 6, 4)      // face
+        ctx.fillStyle = '#e8e8e8'; ctx.fillRect(x + 5, y + 7, 6, 3)      // beard
+        ctx.fillStyle = '#a04040'; ctx.fillRect(x + 4, y + 10, 8, 6)     // robe
+        ctx.fillStyle = '#783818'; ctx.fillRect(x + 4, y + 14, 8, 2)     // robe shade
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 7, y + 11, 2, 2)     // belt clasp
+    }
     if (ch === 'f') {
         ctx.fillStyle = '#00a800'; ctx.fillRect(x + 7, y + 7, 2, 7)
         ctx.fillStyle = (t >> 4) % 2 ? '#f8d800' : '#f85800'; ctx.fillRect(x + 5, y + 3, 6, 5)
@@ -124,6 +141,25 @@ function drawLink(ctx, s) {
         const bx = x + 5 + dx * 8; const by = y + 8 + dy * 8
         if (dx) ctx.fillRect(Math.min(bx, bx + dx * len), by - 1, Math.abs(len), 3)
         else ctx.fillRect(bx - 1, Math.min(by, by + dy * len), 3, Math.abs(len))
+    }
+    // #6946 sword-get: the moment the old man's gift lands, Link raises the
+    // blade overhead for ~1.5s so the acquisition has a visible beat.
+    if (s.gotT > 0 && s.flags.sword) {
+        ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 4, y - 16, 3, 12)   // blade up
+        ctx.fillStyle = '#f8d800'; ctx.fillRect(x + 2, y - 5, 7, 2)     // crossguard
+        ctx.fillStyle = '#583018'; ctx.fillRect(x + 4, y - 4, 3, 3)     // grip
+        if ((s.tick >> 2) % 2) { ctx.fillStyle = '#f8f8f8'; ctx.fillRect(x + 1, y - 18, 2, 2); ctx.fillRect(x + 8, y - 14, 2, 2) }
+    } else if (s.emptyT > 0) {
+        // #6946: empty-hand jab — a fist thrust in the facing direction, no
+        // blade. Visible feedback that A registered before the sword exists.
+        const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[s.dir]
+        const reach = 4 + Math.round(4 * Math.sin((s.emptyT / 16) * Math.PI))
+        ctx.fillStyle = '#00a800'
+        if (dx) ctx.fillRect(dx > 0 ? x + 9 : x + 1 - reach + 4, y + 8 + dy * 2, reach, 3)
+        else ctx.fillRect(x + 3 + dx * 3, dy > 0 ? y + 12 : y + 1 - reach + 4, 3, reach)
+        ctx.fillStyle = '#f8b800' // fist
+        if (dx) ctx.fillRect(dx > 0 ? x + 8 + reach : x - reach + 2, y + 8 + dy * 2, 3, 3)
+        else ctx.fillRect(x + 3 + dx * 3, dy > 0 ? y + 11 + reach : y - reach + 2, 3, 3)
     }
     ctx.globalAlpha = 1
 }
@@ -202,6 +238,14 @@ function drawHeart(ctx, x, y, v) {
     if (v >= 1) { ctx.fillStyle = '#f8b8b8'; ctx.fillRect(x + 1, y + 1, 2, 1) }
 }
 
+// #6946: a tiny sword glyph for the HUD's weapon slot — lit when earned,
+// grey when not. Original pixel shape (blade / crossguard / grip), no assets.
+function drawSwordIcon(ctx, x, y, dim) {
+    ctx.fillStyle = dim ? '#585858' : '#f8f8f8'; ctx.fillRect(x + 2, y, 2, 7)
+    ctx.fillStyle = dim ? '#585858' : '#f8d800'; ctx.fillRect(x, y + 6, 6, 2)
+    ctx.fillStyle = dim ? '#585858' : '#583018'; ctx.fillRect(x + 2, y + 8, 2, 3)
+}
+
 // #4524: the shell chrome pills (ARCADE/FEEDBACK left, PAUSE/PADS/WATCH right)
 // park ON this band, so the band's left/right edges are inert black — the
 // painted content lives in the pill-clear center column at the top and in the
@@ -210,7 +254,7 @@ function drawHeart(ctx, x, y, v) {
 function drawHud(ctx, s) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, HUD)
     ctx.font = '8px monospace'
-    // Row A (y 4..26): LIFE hearts + RUPEE + BOMB + RING — the center column.
+    // Row A (y 4..26): LIFE hearts + RUPEE + BOMB — the center column.
     ctx.fillStyle = '#f8f8f8'
     ctx.fillText('LIFE', 52, 13)
     for (let i = 0; i < Math.ceil(s.maxHearts / 2); i++) {
@@ -223,10 +267,7 @@ function drawHud(ctx, s) {
     ctx.fillText('BOMB', 160, 13)
     ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(164, 21, 4, 0, 7); ctx.fill()
     ctx.fillStyle = '#f8f8f8'; ctx.fillText(String(s.bombs), 171, 25)
-    ctx.fillText('RING', 196, 13)
-    ctx.fillStyle = '#f858f8'; ctx.beginPath(); ctx.arc(202, 22, 4, 0, 7); ctx.fill()
-    ctx.fillStyle = '#585858'; ctx.fillRect(198, 24, 31, 3)
-    ctx.fillStyle = '#f858f8'; ctx.fillRect(198, 24, 28, 3)
+    // #6946: the pink RING bar is gone — no game rule ever fed it.
     // Row B (y 34..60): MAP + minimap (left), screen name (center-left), flags
     // (right) — full width, clear of every pill on every viewport.
     ctx.fillStyle = '#f8f8f8'; ctx.font = '8px monospace'
@@ -237,15 +278,24 @@ function drawHud(ctx, s) {
         ctx.fillRect(34 + c * 8, 36 + r * 6, 6, 4)
     }
     const it = s.scr
-    if (it.startsWith('D') || it.startsWith('CAVE') || it === 'SHOP') { ctx.fillStyle = '#f85800'; ctx.fillText('·INT·', 34, 58) }
+    if (it.startsWith('D') || it.startsWith('CAVE') || it === 'SHOP') { ctx.fillStyle = '#f85800'; ctx.fillText('INDOORS', 34, 58) }
     const scr = screenOf(s.scr)
     ctx.fillStyle = '#f8f8f8'
     ctx.font = '7px monospace'
     // #4524: right cluster stays inside the pill-clear center zone.
+    // #6946: icons + plain words replace the 'BR:'/'IT:' readouts and the
+    // '- - - - - -' placeholder dashes a first-time player can't parse.
     const name = ((scr.name || '').slice(0, 12))
-    const br = s.flags.sword ? 'BR: MASTER SWORD' : 'BR : - - - - - -'
-    ctx.fillText(name + (name ? '  ' : '') + br, 76, 44)
-    ctx.fillText(s.flags.bombsTaken || s.flags.bought ? 'IT: BOMB' : 'IT : - - - -', 76, 55)
+    ctx.fillText(name, 76, 44)
+    drawSwordIcon(ctx, 134, 36, !s.flags.sword)
+    ctx.fillStyle = s.flags.sword ? '#f8f8f8' : '#585858'
+    ctx.fillText(s.flags.sword ? 'MASTER SWORD' : 'NO SWORD', 144, 44)
+    if (s.flags.bombsTaken || s.flags.bought) {
+        ctx.fillStyle = '#a0a0a0'; ctx.beginPath(); ctx.arc(138, 52, 4, 0, 7); ctx.fill()
+        ctx.fillStyle = '#f8f8f8'; ctx.fillText('BOMB', 144, 55)
+    } else {
+        ctx.fillStyle = '#585858'; ctx.fillText('NO ITEMS', 134, 55)
+    }
 }
 
 export default function Zelda() {
@@ -278,6 +328,7 @@ export default function Zelda() {
         const sfx = (evs) => {
             for (const ev of evs) {
                 if (ev.e === 'swing') audioController.playSweep(880, 1600, 0.06, 'square', 0.05)
+                if (ev.e === 'empty') audioController.playTone(150, 0.05, 'square', 0.05) // #6946: dull thud — A is heard even before the sword
                 if (ev.e === 'hurt') audioController.playSweep(300, 90, 0.25, 'sawtooth', 0.1)
                 if (ev.e === 'kill') audioController.playNoise(0.1, 0.12)
                 if (ev.e === 'rupee') audioController.playTone(1320, 0.06, 'square', 0.08)
@@ -343,11 +394,32 @@ export default function Zelda() {
             for (const e of g.enemies) drawEnemy(c, e, t)
             for (const q of g.shots) drawShot(c, q)
             if (g.bomb) { c.fillStyle = t % 12 < 6 ? '#e8e8e8' : '#a0a0a0'; c.beginPath(); c.arc(g.bomb.x, g.bomb.y, 5, 0, 7); c.fill(); c.fillStyle = '#f85800'; c.fillRect(g.bomb.x - 1, g.bomb.y - 8, 2, 3) }
+            // #6946: the sword waits in the ground below the old man until it
+            // is taken — the cave stops showing it the moment the gift lands.
+            if (scr.talk && scr.talk.gives === 'sword' && !g.flags.swordTaken) {
+                const sx = scr.talk.at[0] * TILE + 8; const sy = (scr.talk.at[1] + 1) * TILE + 1
+                c.fillStyle = '#f8f8f8'; c.fillRect(sx - 1, sy, 3, 9)        // blade, point down
+                c.fillStyle = '#f8d800'; c.fillRect(sx - 4, sy + 8, 9, 2)    // crossguard
+                c.fillStyle = '#583018'; c.fillRect(sx - 1, sy + 10, 3, 4)   // grip
+            }
             drawLink(c, g)
             if (g.talk) {
                 c.fillStyle = '#f8d800'; c.font = 'bold 9px monospace'
                 c.fillText(g.talk.lines[Math.min(g.talk.i, g.talk.lines.length - 1)] || '', 24, PLAY_H - 20)
                 c.fillStyle = '#f8f8f8'; c.fillText((g.talk.who === 'old' ? 'OLD MAN' : 'MERCHANT') + ':', 24, PLAY_H - 32)
+                // #6946: blinking A prompt — the talk only advances on A, and
+                // the first-time pass sat on line one with no hint.
+                if ((t >> 4) % 2 === 0) {
+                    c.font = 'bold 8px monospace'; c.fillStyle = '#f8d800'
+                    c.fillText('PRESS Z / A', 24, PLAY_H - 8)
+                }
+            }
+            // #6946: the sword-get moment — a banner while the raise plays.
+            if (g.gotT > 0 && g.flags.sword) {
+                c.font = 'bold 9px monospace'; c.textAlign = 'center'
+                c.fillStyle = '#000'; c.fillText('YOU GOT THE SWORD!', W / 2 + 1, 41)
+                c.fillStyle = (t >> 3) % 2 ? '#f8d800' : '#f8f8f8'; c.fillText('YOU GOT THE SWORD!', W / 2, 40)
+                c.textAlign = 'left'
             }
             if (wipe > 0) {
                 wipe--

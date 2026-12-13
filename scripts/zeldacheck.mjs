@@ -152,5 +152,45 @@ ok(GRAPH.length >= 12, `GRAPH has ${GRAPH.length} edges`)
     ok(s.hearts <= 0 && s.dieT >= 0 && !s.scr.startsWith('D2'), 'death runs its animation, screen survives')
 }
 
+// ---- 8. first-time player pass (#6946) --------------------------------------
+{
+    // (a) spawn safety: nothing starts within 4 tiles of Link's spawn (7,5) or
+    // the cave mouth (12,4) — the playtest was hit in the first second and saw
+    // GAME OVER before reading a word of the intro.
+    const far = (x, y) => Math.abs(x - 7) + Math.abs(y - 5) >= 4 && Math.abs(x - 12) + Math.abs(y - 4) >= 4
+    const close = SCREENS['1,1'].enemies.filter((e) => !e.worth && !far(e.x, e.y))
+    ok(close.length === 0, `start-screen cast kept off spawn + cave mouth (${close.map((e) => `${e.type}@${e.x},${e.y}`).join(' ') || 'all clear'})`)
+
+    // (b) pre-sword A is an empty-hand jab with feedback, not an invisible swing
+    {
+        const s = makeGame()
+        const ev = step(s, { a: true })
+        ok(s.emptyT > 0 && s.swing === 0 && s.ledger.swings === 0, 'A before the sword jabs empty-handed (no phantom swing)')
+        ok(ev.some((e) => e.e === 'empty'), 'the empty jab announces itself (event + thud for the renderer)')
+    }
+
+    // (c) post-sword A is the arc again
+    {
+        const s = makeGame()
+        s.flags.sword = true
+        const ev = step(s, { a: true })
+        ok(s.swing > 0 && s.ledger.swings === 1 && !ev.some((e) => e.e === 'empty'), 'A after the sword swings for real')
+    }
+
+    // (d) the cave gift is a moment: two presses advance the lines, the last
+    // gives the sword AND fires the celebration timer the renderer draws.
+    {
+        const s = makeGame()
+        s.talk = { ...screenOf('CAVE_SWORD').talk, i: 0 }
+        step(s, { a: false })
+        step(s, { a: true }); step(s, { a: false })   // press 1: line 2
+        ok(!s.flags.sword && s.talk, 'one press is not the gift yet')
+        step(s, { a: true }); step(s, { a: false })   // press 2: gift lands
+        ok(s.flags.sword && s.flags.swordTaken, 'the old man\'s last line hands over the sword')
+        ok(s.gotT > 0, 'the sword-get celebration timer starts (YOU GOT THE SWORD! banner)')
+        ok(!s.talk, 'the cave closes after the gift')
+    }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

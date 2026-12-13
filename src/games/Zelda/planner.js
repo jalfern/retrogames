@@ -72,6 +72,7 @@ export function makePlanner(_opts = {}) {
         return null
     }
     let lastPx = 0; let lastPy = 0; let lastInp = null
+    let winPx = 0; let winPy = 0; let winT = 0
     let lastScr = '1,1'
     let noExit = null
     let noExitT = 0
@@ -162,6 +163,16 @@ export function makePlanner(_opts = {}) {
             if ((wantX && Math.abs(ddx) < 0.4) || (wantY && Math.abs(ddy) < 0.4)) stuck++
             else stuck = 0
             lastPx = s.px; lastPy = s.py
+            // NET-displacement window: the per-axis detector above resets every
+            // time a canceling shimmy swaps axes (d/u at a corner nets zero but
+            // reads as "moved" per tick), so a stale-path pocket can hold the bot
+            // frozen forever. Over any 24 ticks, a bot that has gained < 2px in
+            // total is not going anywhere — force the stuck>12 escape below.
+            if (winT === 0) { winT = s.tick; winPx = s.px; winPy = s.py }
+            else if (s.tick - winT >= 24) {
+                if (Math.abs(s.px - winPx) + Math.abs(s.py - winPy) < 2) stuck = 13
+                winT = s.tick; winPx = s.px; winPy = s.py
+            }
             if (stuck > 12) { stuck = 0; wig = 34; brain.drop(s); path = null }
 
             // dodge: a projectile on a rail is a solved problem — step off the
@@ -331,7 +342,12 @@ function makeBrain() {
             if (cool > 0) { cool--; if (target && (dist(s, target) > 34 || (banned.get(target) || 0) > s.tick)) target = null; return null }
             for (const [e, until] of banned) if (until < s.tick && !s.enemies.includes(e)) banned.delete(e)
             if (target && ((banned.get(target) || 0) > s.tick || !s.enemies.includes(target))) target = null
-            if (target) { hunt++; if ((edge && hunt > 150 && dist(s, target) > 30) || hunt > 300) this.drop(s); return target }
+            // #6946: the across-edge refusal must hold for a COMMITTED target,
+            // not just at selection: a duel chase that walks the bot onto an
+            // edge and presses through it ends the phase (the screen changes
+            // under the planner). The moment the target is across the edge we
+            // stand at, drop the fight and walk the route instead.
+            if (target) { hunt++; if ((edge && hunt > 150 && dist(s, target) > 30) || hunt > 300 || (edge && acrossEdge(target, edge))) this.drop(s); return target }
             // TRANSIT policy: fight what can touch you or bar the route.
             // 110px was a bar-fight, 44px a sniping gallery you can never
             // dodge in a corridor. 78 with swarm-retreat + heart drops is

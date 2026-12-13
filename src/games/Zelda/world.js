@@ -55,10 +55,15 @@ export const SCREENS = {
         left: { to: '0,1', rows: [3, 7] },
         right: { to: '2,1', rows: [5, 7] },
         cave: { to: 'CAVE_SWORD', at: [12, 4] },
+        // #6946 first-time pass: the start screen spawned Link at (7,5) with an
+        // octorok two tiles below and a blue octorok two tiles right — a player
+        // could be hit (and the cave mouth at (12,4) was in the octoroks'
+        // roaming lane) within a second of the first frame. Park the cast in
+        // the far corners, >=4 tiles from both the spawn and the cave mouth.
         enemies: [
-            { type: 'octorok', x: 3, y: 5, i: 0 },
-            { type: 'octorok', x: 7, y: 7, i: 1 },
-            { type: 'blueoc', x: 9, y: 5, i: 2 },
+            { type: 'octorok', x: 2, y: 9, i: 0 },
+            { type: 'octorok', x: 14, y: 9, i: 1 },
+            { type: 'blueoc', x: 2, y: 1, i: 2 },
             { type: 'rupee', x: 5, y: 8, worth: 1 },
             { type: 'rupee', x: 14, y: 1, worth: 1 },
         ],

@@ -78,6 +78,7 @@ export function makeGame(opts = {}) {
         hearts: 6, maxHearts: 6, rupees: 0, bombs: 0,
         inv: 0, swing: 0, swingDir: 'up', prevA: false, prevB: false, hit: [], pushDir: null, pushN: 0, kx: 0,
         trans: null, talk: null, bomb: null, dieT: 0, end: null, noCross: 0,
+        emptyT: 0, gotT: 0, // #6946: empty-hand jab + sword-get celebration timers
         enemies: [], items: [], shots: [], parts: [],
         blocks: [], pots: [],
         flags: { sword: false, crack: false, switch: false, swordTaken: false, bombsTaken: false, bought: false, bossDead: false, triforce: false, container: {} },
@@ -205,6 +206,8 @@ export function step(s, inp) {
     if (s.noCross > 0) s.noCross--
     s.tick++
     if (s.inv > 0) s.inv--
+    if (s.emptyT > 0) s.emptyT--
+    if (s.gotT > 0) s.gotT--
 
     if (s.trans) {
         s.trans.t++
@@ -232,7 +235,7 @@ export function step(s, inp) {
             s.events.push({ e: 'talk' })
             if (s.talk.i >= s.talk.lines.length) {
                 const g = s.talk.gives
-                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.events.push({ e: 'give', what: 'sword' }) }
+                if (g === 'sword' && !s.flags.swordTaken) { s.flags.sword = s.flags.swordTaken = true; s.gotT = 90; s.events.push({ e: 'give', what: 'sword' }) }
                 if (g === 'bombs5' && !s.flags.bombsTaken) {
                     s.flags.bombsTaken = true; s.bombs += s.slack ? 4 : 5; s.events.push({ e: 'give', what: 'bombs' })
                 }
@@ -304,7 +307,11 @@ export function step(s, inp) {
     // ---- sword ----------------------------------------------------------
     const aPress = inp.a && !s.prevA
     if (aPress && !s.swing) {
-        if (scr.kind !== 'shop') { s.swing = CFG.swingDur; s.swingDir = s.dir; s.hit = []; s.ledger.swings++ ; s.events.push({ e: 'swing' }) }
+        // #6946: before the old man's gift, A is an empty-hand jab with real
+        // feedback (the old code swung an invisible sword — the playtest read
+        // it as "Z does nothing"). After the gift, the arc as always.
+        if (!s.flags.sword) { s.emptyT = 16; s.events.push({ e: 'empty' }) }
+        else if (scr.kind !== 'shop') { s.swing = CFG.swingDur; s.swingDir = s.dir; s.hit = []; s.ledger.swings++ ; s.events.push({ e: 'swing' }) }
     }
     if (s.swing) {
         s.swing--
