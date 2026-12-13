@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS, coursePreview } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS, coursePreview, CONV_B } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -333,6 +333,10 @@ const TidalRushGame = () => {
         // worst-case hop from erasing the ribbon outright (README rung 28).
         const KNOT_PINCH = 3.0
         const KNOT_DIM = 4.5
+        // #6882: the settle-grab tell's visibility floor — the fade echo below
+        // 20% of CONV_B (|tell| < 0.07) is too faint to read and would only
+        // machine-gun the decay's last ticks; the spray speaks above it.
+        const TELL_FLOOR = 0.2
         let settleKnot = gs.crafts.map(() => 0)
         // #6301 item 1: per-hull trough-bite edge flag (rising edge only)
         let biteHot = gs.crafts.map(() => false)
@@ -1145,6 +1149,26 @@ const TidalRushGame = () => {
                     const sideX = c.x + Math.cos(c.heading) * (c.steer > 0 ? -0.8 : 0.8)
                     const sideZ = c.z - Math.sin(c.heading) * (c.steer > 0 ? -0.8 : 0.8)
                     spraySpawn(spray, sideX, c.y + 0.25, sideZ, 3, 0.9, 3.6, false)
+                }
+                // #6882: the settle-grab receipt — when the rung-42 law nudged
+                // this hull back onto the line, the lean side leaks a spray
+                // flick plus a short wake-foam arc on the same rail the steer
+                // spray uses. Renderer-side only: c.convTell is cosmetic (never
+                // hashed or wired) and the churn inside spraySpawn stays out of
+                // the lockstep stream. TELL_FLOOR keeps the fading echo from
+                // machine-gunning the decay's last ticks.
+                if (!c.airborne && c.trickArmed === 0 && c.convTell !== 0 && c.speed > 3 && gs.tick % 2 === 0) {
+                    const ts = Math.min(1, Math.abs(c.convTell) / CONV_B)
+                    if (ts >= TELL_FLOOR) {
+                        const lx = Math.cos(c.heading) * (c.convTell > 0 ? -0.9 : 0.9)
+                        const lz = -Math.sin(c.heading) * (c.convTell > 0 ? -0.9 : 0.9)
+                        spraySpawn(spray, c.x + lx * 0.85, c.y + 0.22, c.z + lz * 0.85,
+                            2 + Math.round(3 * ts), 0.7, 3.2 + 1.6 * ts, false, 0.5 + 0.2 * ts)
+                        // wake-foam arc on the same rail: bow quarter → midship → stern
+                        spraySpawn(spray, c.x + Math.sin(c.heading) * 1.1 + lx, c.y + 0.06, c.z + Math.cos(c.heading) * 1.1 + lz, 1, 0.5, 0.5, true, 0.9)
+                        spraySpawn(spray, c.x + lx * 1.1, c.y + 0.06, c.z + lz * 1.1, 1, 0.5, 0.5, true, 1.0)
+                        spraySpawn(spray, sternX + lx, c.y + 0.06, sternZ + lz, 1, 0.5, 0.5, true, 1.1)
+                    }
                 }
                 // bow punch (slice 4): a hull slamming through a trough throws
                 // a short forward burst off the nose — the WR64 trough bite

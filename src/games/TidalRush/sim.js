@@ -425,6 +425,12 @@ function makeCraft(id, name, color, startArc, skill) {
         // the hash, never on the wire. The renderer's bow rooster and the
         // seat's drive-out tone ride it; the physics rides the multiplier.
         exitQ: 0,
+        // #6882: the settle tell — the signed bias strength of the gate-settle
+        // law's CURRENT pull on this hull (0 = asleep). Same cosmetic kind as
+        // pop/exitQ: an echo of the law's own fire, decayed per tick once the
+        // hull settles, never in the hash, never on the wire. The renderer's
+        // wake tell rides it; the physics rides the steer bias it echoes.
+        convTell: 0,
         boost: 0, boosting: false,
         penalty: 0,                   // seconds of choked throttle left
         jumped: false,                // #6788: marked for throttle held through the reds
@@ -843,6 +849,12 @@ function stepCraft(gs, c, pad) {
     // it grab. A nudge, never a re-aim (CONV_B), blind inside CONV_R0 (a hull at the
     // buoy is past the law; the tight wrong-side miss-pins at ~3.6 m never wake it),
     // grounded + un-armed only (the air canon). Zero rng draws: lockstep never moves.
+    // #6882: the grab is the one assist the rider cannot see — nothing on the
+    // water says it happened. convTell is the receipt: the signed nudge the
+    // law just applied (or, when it has not fired, the fading echo of the
+    // last one), which the renderer draws as water-side spray on the lean
+    // side. Cosmetic ONLY — not in the wire/hash field list, zero rng draws.
+    let convFired = false
     if (racing && !c.airborne && c.trickArmed === 0 && (c.id === 0 || c.human)) {
         const ci = c.judged.findIndex((j) => j === 0)
         if (ci >= 0) {
@@ -853,8 +865,17 @@ function stepCraft(gs, c, pad) {
             if (csq < 0 && cd > CONV_R0 && cd < CONV_R1) {
                 const csign = cg.color === 'red' ? 1 : -1 // +steer drives toward the correct side
                 c.steer = Math.max(-1, Math.min(1, c.steer + csign * Math.min(CONV_B, CONV_K * -csq)))
+                c.convTell = csign * Math.min(CONV_B, CONV_K * -csq)
+                convFired = true
             }
         }
+    }
+    // the tell fades once the window is past or the gate judged, so a receipt
+    // decays instead of freezing; ×0.8/tick retires under 0.02 — 13 ticks
+    // from CONV_B. Outside every gate above: a hull that finished, went
+    // airborne or judged everything must still let the echo die.
+    if (!convFired && c.convTell !== 0) {
+        c.convTell = c.convTell * 0.8 >= 0.02 ? c.convTell * 0.8 : 0
     }
 
     c.boosting = pad.b && c.boost > 0 && !c.finished
