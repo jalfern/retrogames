@@ -2324,6 +2324,11 @@ a seat 17 m out in the window keeps the pad exactly: no bias, no re-aim.
   again — the scope fence dies and the pack's launches ground, rung 20,
   529/531: the measured Σ146 / gap-19 world). The fence pins own the law;
   the ripples are the downstream anatomy it disturbs.
+- The browser drive's rung-32 cap threshold moved 48 → 30 (documented in
+  the drive): a settled hull chatters less — the knot census dropped
+  60 → 39 inside the forced window and tops out at 41 over the whole race.
+  The cap mechanism is threshold-independent (production cap 512,
+  untouched); all five receipt series stay past the cap on every leg.
 
 ## Honest gaps (rung 3)
 

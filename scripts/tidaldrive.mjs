@@ -794,18 +794,25 @@ try {
     // threshold-independent, and the DEV-only cap hook is the only way to
     // exercise reset-after-cap — a reset that forgets the capped flag would
     // poison the next session's coverage read. Structural bounds, never
-    // seed values; the 48 below mirrors the leg's own cap(48) call.
+    // seed values; the 30 below mirrors the leg's own cap(30) call.
+    // Rung 42 (#6870) moved the scaled threshold 48 → 30: the gate-settle
+    // law rides the HEAD, and a settled hull chatters less — the knot census
+    // (plain chatter landings) dropped 60 → 39 inside the forced 100 s
+    // window and tops out at 41 over the whole race, so no window reaches
+    // 48 again. The cap mechanism is threshold-independent (the production
+    // cap is 512, untouched); 30 keeps all five series past the cap on every
+    // leg (the knot series is the binder: 39 in window, 41 at race end).
     {
-        await page.evaluate(() => { window.__tidalTest.cap(48); window.__game.reset(11) })
+        await page.evaluate(() => { window.__tidalTest.cap(30); window.__game.reset(11) })
         await wait(4200) // countdown out
-        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 80 sends, past the 48 cap
+        await page.evaluate(() => { window.__tidalTest.press('ArrowUp'); window.__tidalTest.step(6000) }) // 100 s ≈ 65 sends, past the 30 cap
         const capFull = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         const { slamSeries, slamSeriesCapped, joltSeries, joltSeriesCapped, exitQSeries, exitQSeriesCapped, knotSeries, knotSeriesCapped, ...capHop } = capFull
         ok('census cap fires at the threshold (rung 32)',
-            slamSeriesCapped && slamSeries.length === 48 && capHop.slamCount > 48
-                && joltSeriesCapped && joltSeries.length === 48 && capHop.joltCount > 48
-                && exitQSeriesCapped && exitQSeries.length === 48 && capHop.exitQCount > 48
-                && knotSeriesCapped && knotSeries.length === 48 && capHop.knotCount > 48,
+            slamSeriesCapped && slamSeries.length === 30 && capHop.slamCount > 30
+                && joltSeriesCapped && joltSeries.length === 30 && capHop.joltCount > 30
+                && exitQSeriesCapped && exitQSeries.length === 30 && capHop.exitQCount > 30
+                && knotSeriesCapped && knotSeries.length === 30 && capHop.knotCount > 30,
             `slam=${slamSeries.length}/${capHop.slamCount} capped=${slamSeriesCapped} jolt=${joltSeries.length}/${capHop.joltCount} capped=${joltSeriesCapped} exitQ=${exitQSeries.length}/${capHop.exitQCount} capped=${exitQSeriesCapped} knot=${knotSeries.length}/${capHop.knotCount} capped=${knotSeriesCapped}`)
         // the truncated series stays a valid receipt: zero inversions over
         // the whole truncated series, the same structural bounds rungs 30/31
@@ -846,9 +853,9 @@ try {
                 knotCapped: p.hopViz.knotSeriesCapped, knotN: p.hopViz.knotSeries.length }
         })
         ok('the cap survives the race ending (rung 32)',
-            runOut.screen === 'over' && runOut.capped === true && runOut.n === 48
-                && runOut.eqCapped === true && runOut.eqN === 48
-                && runOut.knotCapped === true && runOut.knotN === 48,
+            runOut.screen === 'over' && runOut.capped === true && runOut.n === 30
+                && runOut.eqCapped === true && runOut.eqN === 30
+                && runOut.knotCapped === true && runOut.knotN === 30,
             JSON.stringify(runOut))
         // race-start path AFTER the cap: restart from `over`, and the census
         // (series, flags, counts) must come back zero — the capped state of
@@ -862,11 +869,11 @@ try {
                 && restart.knotSeries.length === 0 && restart.knotSeriesCapped === false && restart.knotCount === 0,
             `slam=${restart.slamSeries.length}/${restart.slamCount} capped=${restart.slamSeriesCapped} jolt=${restart.joltSeries.length}/${restart.joltCount} capped=${restart.joltSeriesCapped} exitQ=${restart.exitQSeries.length}/${restart.exitQCount} capped=${restart.exitQSeriesCapped} knot=${restart.knotSeries.length}/${restart.knotCount} capped=${restart.knotSeriesCapped}`)
         // harness-reset path AFTER the cap: refill to the cap (the restarted
-        // race is running; 100 s ≈ 80 sends > 48), then harness-reset.
+        // race is running; 100 s ≈ 65 sends > 30), then harness-reset.
         await page.evaluate(() => { window.__tidalTest.step(6000) })
         const refill = await page.evaluate(() => window.__tidalTest.probe().hopViz)
         ok('the refilled race reaches the cap again (rung 32)',
-            refill.slamSeriesCapped === true && refill.slamSeries.length === 48,
+            refill.slamSeriesCapped === true && refill.slamSeries.length === 30,
             `n=${refill.slamSeries.length} capped=${refill.slamSeriesCapped}`)
         await page.evaluate(() => window.__game.reset(13))
         const hreset = await page.evaluate(() => window.__tidalTest.probe().hopViz)
