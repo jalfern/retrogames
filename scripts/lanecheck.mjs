@@ -20,7 +20,11 @@
 // across a server reboot is nonsense, never a rate). For #1430 drop the
 // `content !== headContent` guard in lib/statepark.mjs newestReport — D2a goes
 // red (a checkout-reverted STATE.md is the newest file on disk and would
-// masquerade as the fresh report). For #2121 flip `age > capSec` to `false`
+// masquerade as the fresh report). For #7071 narrow the parkFiles glob in
+// lib/statepark.mjs to /^STATE\.[ab]\.parked\.md$/ — D5a goes red (a slot-d
+// fresh park is write-only again, the stale a/b report gets served); drop the
+// `.parked.md` suffix from the same regex — D6b goes red (near-miss scratch
+// files ride into the candidate set). Both verified by hand. For #2121 flip `age > capSec` to `false`
 // in scripts/lib/lanebusy.mjs — E3 goes red (a server that outlived every cap
 // would wedge the lane's kicks forever). For #2797 three flips: delete the
 // holder-skip block in kick_slot (warden.sh) — F2 goes red (a live build on
@@ -845,6 +849,75 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
         { cwd: cliDir, encoding: 'utf8', env: { ...process.env, STATEPARK_DIR: cliDir } })
     ok(out.trim() === 'NO-REPORT', `D4d empty checkout reads honest NO-REPORT: got ${out.trim()}`)
     rmSync(cliDir, { recursive: true, force: true })
+}
+
+// D5 — the #7071 failure mode, direction (a): slot d (and slot c) park a fresh
+// report while stale a/b parks sit on disk; read must answer the slot park,
+// not a stale a/b one. Mutant: narrow the parkFiles glob in lib/statepark.mjs
+// to /^STATE\.[ab]\.parked\.md$/ — D5a goes red, the slot-d park write-only
+// again (the exact #7071 shape). Verified by hand.
+{
+    const dir = mkdtempSync(join(tmpdir(), 'statepark-7071-'))
+    try {
+        const head = 'HEAD copy\n'
+        const stale = 'stale a/b report\n'
+        const st = join(dir, 'STATE.md')
+        const put = (p, c, t) => { writeFileSync(p, c); utimesSync(p, t / 1000, t / 1000) }
+        put(st, head, 1000)
+        put(join(dir, 'STATE.a.parked.md'), stale, 1100)
+        put(join(dir, 'STATE.b.parked.md'), stale, 1200)
+        put(join(dir, 'STATE.parked.md'), stale, 1300)          // legacy also stale
+        const freshD = 'fresh slot-d report — the live handoff\n'
+        parkReport({ content: freshD, slot: 'd', parkDir: dir, legacy: false,
+            fs: { mkdirSync: () => {}, writeFileSync: (p, c) => put(p, c, 1400) } })
+        let r = readReport({ statePath: st, parkDir: dir, headContent: head }).report
+        ok(r && r.content === freshD && r.path === join(dir, 'STATE.d.parked.md'),
+            `D5a read answers the slot-d park, never a stale a/b park: got ${r && r.path}`)
+        const freshC = 'fresh slot-c report\n'
+        put(join(dir, 'STATE.c.parked.md'), freshC, 1500)
+        r = readReport({ statePath: st, parkDir: dir, headContent: head }).report
+        ok(r && r.content === freshC && r.path === join(dir, 'STATE.c.parked.md'),
+            `D5b the M5 slot c parks the same way: got ${r && r.path}`)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+}
+
+// D6 — #7071 direction (b): a named-stamp recovery copy is visible when it is
+// the newest, and near-miss names in the same dir (the live /tmp/forge shape:
+// STATE-main.md, STATE.c.draft.md) are NOT parks — the .parked.md suffix is
+// load-bearing. Mutant: drop the suffix from the parkFiles regex — D6b goes
+// red (scratch files ride into the candidate set). Verified by hand.
+{
+    const dir = mkdtempSync(join(tmpdir(), 'statepark-stamp-'))
+    try {
+        const head = 'HEAD copy\n'
+        const st = join(dir, 'STATE.md')
+        const put = (p, c, t) => { writeFileSync(p, c); utimesSync(p, t / 1000, t / 1000) }
+        put(st, head, 1000)
+        put(join(dir, 'STATE.d.parked.md'), 'stale d park\n', 1100)
+        put(join(dir, 'STATE.d.cure-20261213T1605Z.parked.md'), 'the cure report\n', 1200)
+        put(join(dir, 'STATE-main.md'), 'not a park\n', 1300)        // newest file, NOT a park
+        put(join(dir, 'STATE.c.draft.md'), 'not a park either\n', 1400)
+        const { report, candidates } = readReport({ statePath: st, parkDir: dir, headContent: head })
+        ok(report && report.content === 'the cure report\n',
+            `D6a named-stamp recovery copies are visible: got ${report && JSON.stringify(report.content)}`)
+        ok(!candidates.some((c) => /STATE-main\.md$|STATE\.c\.draft\.md$/.test(c.path)),
+            'D6b near-miss names never enter the candidate set')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+}
+
+// D7 — the CLI the lanes actually run sees the parks: STATEPARK_DIR holding
+// only a slot-c park answers the report instead of NO-REPORT (#7071 was
+// write-only on the read side; the shell inherits the fix from the lib).
+{
+    const cliDir = mkdtempSync(join(tmpdir(), 'statepark-cli7071-'))
+    try {
+        const rep = 'slot-c report via the CLI\n'
+        writeFileSync(join(cliDir, 'STATE.c.parked.md'), rep)
+        const out = execFileSync('node', [join(here, 'statepark.mjs'), 'read'],
+            { cwd: cliDir, encoding: 'utf8', env: { ...process.env, STATEPARK_DIR: cliDir } })
+        ok(out.startsWith('REPORT ') && out.includes(rep.trim()),
+            `D7a CLI read answers a slot-c park: got ${out.trim().slice(0, 80)}`)
+    } finally { rmSync(cliDir, { recursive: true, force: true }) }
 }
 
 // ---- E. LANE-BUSY WITNESS (#2121) ------------------------------------------
