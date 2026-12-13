@@ -1078,6 +1078,11 @@ const DefenderGame = () => {
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
                     overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
+                    // #7053: drive surface — the floating score beats as drawn and
+                    // the storm's rock count, so a browser drive can assert the
+                    // +250 popup at a meteor kill instead of guessing from pixels.
+                    popups: popups.map((pp) => ({ x: Math.round(pp.x), y: Math.round(pp.y), text: pp.text })),
+                    meteors: sim ? sim.enemies.filter((e) => e.type === 'meteor').length : 0,
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
                 killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },
