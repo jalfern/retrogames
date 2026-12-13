@@ -16,8 +16,9 @@
 //              up through, drop down with down); a HURRY UP! warning leads
 //              von Blubba, who is unkillable — even lightning
 //   win      : testbed clears level 100 -> end 'win'
-//   pilot    : seed 0 clears >= 1 level within its 3 lives; survives the
-//              lives-1 slack; the attract run's score equals its event ledger
+//   pilot    : seed 0 clears >= 1 level within its lives (3 + the 20k 1up);
+//              survives the lives-1 slack; the attract run's score equals its
+//              event ledger and its deaths equal the lives played (#7153)
 //   co-op    : two players drive without error and bank kills
 //   determinism : same seed twice -> identical digest
 // `-- --mutate` re-plants six fixed bugs in fresh child processes; each MUST die.
@@ -409,15 +410,26 @@ function walkIntoAndPop(gs) {
 console.log('pilot')
 {
     const r = S.plan(0)
-    ok(r.levelsCleared >= 1 && r.deaths <= 3, 'seed 0 clears at least one level with its 3 lives', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
-    let ledger = 0
+    // #7153: the pilot really dies 4 times on seed 0 — its 3 lives plus the
+    // 1up earned past 20,000. The old `deaths <= 3` encoded "no more deaths
+    // than starting lives", which was only ever true because the counter
+    // under-counted. The honest ceiling is the lives played, proven exactly
+    // by the conservation gate below; <= 4 keeps this gate's shape as a
+    // slack bound on the proven run.
+    ok(r.levelsCleared >= 1 && r.deaths <= 4, 'seed 0 clears at least one level within its lives (3 + the 20k 1up)', `cleared=${r.levelsCleared} deaths=${r.deaths}`)
+    let ledger = 0, onesUps = 0
     const gs = makeGame(0)
     for (const inp of r.script) {
         step(gs, inp)
-        for (const ev of gs.events) if (ev.type === 'score') ledger += ev.pts
+        for (const ev of gs.events) { if (ev.type === 'score') ledger += ev.pts; else if (ev.type === '1up') onesUps++ }
         gs.events.length = 0
     }
     ok(ledger === r.gs.score, 'the run score equals its event ledger', `${ledger} vs ${r.gs.score}`)
+    // #7153 tripwire: the run ends 'over' only at 0 lives, so deaths must be
+    // exactly the lives played — 3 to start plus every 1up earned (maxLives
+    // is 6 and this run peaks at 4, so the cap never binds). A counter that
+    // under-counts fails here even where a slack pin would pass.
+    ok(r.gs.end === 'over' && r.deaths === 3 + onesUps, 'deaths equal the lives played: 3 + every 1up earned', `deaths=${r.deaths} 1ups=${onesUps} end=${r.gs.end}`)
     const sl = S.plan(0, { livesOverride: 2 })
     ok(sl.levelsCleared >= 1, 'the proven run survives the lives-1 slack', `cleared=${sl.levelsCleared}`)
     const co = S.plan(0, { players: 2 })
