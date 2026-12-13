@@ -46,7 +46,7 @@ const LAUNCH_VY = -1.90       // one kicker law for both bays: surface falling t
                               // under a fast hull = kicker (rung 21 — the storm hair is gone)
 const POP_LO = 1.2            // rung 38 (#6808): the crest-kick band the takeoff pop grades
 const POP_HI = 2.8            // on — below LO the hull chatters (pop sits at the floor),
-const POP_FLOOR = 0.12        // above HI it is full air. Named so the prod chunk can be grepped.
+const POP_FLOOR = 0.12        // above HI it is full air. The band values are the prod-chunk fingerprint (esbuild mangles the names).
 export const G = 9.81
 // ---- slice 4: "the sea pushes back" (WR64 feel rung, measured by sweep) -----
 // The hull's own attitude pulls speed along the water's gradient: a downhill
