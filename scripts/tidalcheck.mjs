@@ -152,9 +152,9 @@ if (MUT) {
         cpuhs: { from: 'armRoll < 0.45 ? 2 : armRoll < 0.70 ? 3 : 1', to: 'armRoll < 0.45 ? 2 : 1', note: 'armed 3 vanished — CPU handstands gone' },
         // #3281: bullet 4 — the fully-charged handstand banks nothing.
         handstcharge: { from: 'if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.34)', to: 'if (c.hsPaid === HAND_CAP) c.boost = Math.min(1, c.boost + 0.0)', note: 'fully-charged handstand banks nothing' },
-        // rung 23: the payment window returns BEYOND the air ceiling — the full
-        // charge is unreachable again (probe26: 0 airs in either protocol).
-        handstep50: { from: 'const HAND_STEP = 0.4', to: 'const HAND_STEP = 0.5', note: 'handstand window 1.664 s > the 1.45 s air ceiling — 3/3 unreachable' },
+        // rung 46 (#6921): the payment window re-expands BEYOND the honest air —
+        // the full charge is unreachable again (post-rung-44 armed ceiling 0.70 s).
+        handstep40: { from: 'const HAND_STEP = 0.16', to: 'const HAND_STEP = 0.4', note: 'handstand window 1.364 s > the 0.70 s armed ceiling — 3/3 unreachable' },
         // #3281: bullet 5 — the attract pad runs the harness autopilot.
         attractflip: { from: 'pad.brake = true', to: 'pad.brake = false', note: 'attract commits no scripted flip' },
         // #3323: the cross-fade flattens back to a linear table blend — the band
@@ -805,12 +805,12 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('a back-flip released early scores NOTHING — clean or nothing',
         !evs.some((e) => ['flip', 'trick', 'barrel', 'handstand'].includes(e.type)) && g2.score === s0)
 
-    // HANDSTAND: brake+gas, long air — pays every half-second inverted, cap 3.
+    // HANDSTAND: brake+gas, long air — pays per inverted chunk (rung 46), cap 3.
     const g3 = makeGame(7); fly(g3, 9)
     s0 = g3.score; evs = []
     for (let t = 0; t < 320 && g3.crafts[0].airborne; t++) { step(g3, { ...idle, brake: true, throttle: 1 }); evs.push(...g3.events.splice(0)) }
     const hs = evs.filter((e) => e.type === 'handstand')
-    ok('HANDSTAND pays +150 per half-second inverted, capped at 3/air',
+    ok('HANDSTAND pays +150 per inverted chunk, capped at 3/air',
         hs.length === 3 && hs.every((e, i) => e.pts === 150 && e.n === i + 1))
 
     // gas alone never inverts — the commit is brake AND gas. (Autopilots hold
@@ -3706,9 +3706,9 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         `h=${hD.toFixed(3)} static=${staticD.toFixed(3)} honest=${tauD.toFixed(3)}`)
 
     // (a2) discHoldCommit — the bank-or-reach decision. Rates hand-copied
-    // (FLIP_RATE 11, HAND_RATE 7, HAND_VERT 1.15, HAND_STEP 0.4, HAND_CAP 3):
+    // (FLIP_RATE 11, HAND_RATE 7, HAND_VERT 1.15, HAND_STEP 0.16, HAND_CAP 3):
     // the mirror must catch constant drift, not just logic drift.
-    const FR = 11.0, HR = 7.0, HV = 1.15, HS = 0.4, HC = 3
+    const FR = 11.0, HR = 7.0, HV = 1.15, HS = 0.16, HC = 3
     const hold = (armed, flipAng, tau, hsPaid = 0, hsT = 0) =>
         discHoldCommit({ trickArmed: armed, flipAng, hsPaid, hsT }, tau)
     ok('rung 8: a flip with the wind affordable holds the commit',
@@ -3720,7 +3720,7 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('rung 8: a fresh handstand needs vert + a full chunk of air',
         hold(3, 0, HV / HR + HS) === true && hold(3, 0, HV / HR + HS - 0.01) === false)
     ok('rung 8: accrued hold time shortens the next chunk need',
-        hold(3, -HV, 0.3, 0, 0.25) === true && hold(3, -HV, 0.3, 0, 0) === false)
+        hold(3, -HV, 0.08, 0, 0.1) === true && hold(3, -HV, 0.08, 0, 0) === false)
     ok('rung 8: a fully-charged handstand releases — nothing left to bank',
         hold(3, -HV, 9, HC, 1.5) === false)
     ok('rung 8: spins and idle air never commit the brake',
@@ -4917,47 +4917,54 @@ console.log('\n24. the hull reflection (rung 9)')
         simSrc22.includes('c.vy = Math.max(0, surfVy * 0.85 + c.speed * 0.20) + Math.max(0, c.speed - 13) * 0.4'))
 }
 
-// ---- rung 23 (#6168): the handstand's window fits the air — the full charge is reachable ----
-// probe26 (both protocols × both bays) measured the disease: the committed air a
-// FULL charge costs was HAND_VERT/HAND_RATE + HAND_CAP × HAND_STEP = 0.164 +
-// 3 × 0.5 = 1.664 s — 15% BEYOND the game's own air ceiling (storm anatomy max
-// air 1.45 s, rung 22's census). Zero airs in either protocol could ever pay
-// 3/3: the 0.34 sprint charge #3281 promised for the hardest commit only ever
-// fired on the forced test. discHoldCommit released the rival's brake once the
-// chunk was unreachable, so the CPU correctly banked at most 2/3 — the law, not
-// the arming (#6570), was the wall. The cure is one measured constant: the
-// 0.5 s step puts the window 0.21 s past the ceiling; 0.4 puts it (1.364 s)
-// inside with 5 ticks of margin — the largest 0.1 step that fits
-// ((1.45 − 0.164 − 0.05)/3 = 0.412). The sweep kept every pin: storm launches
-// 147.6 → 144.4 (floor 140 — margin thinned to 4.4, flagged), flip-air
-// 15.4 → 15.7% pin / 17.4 → 17.6% anatomy, down-throws 0%, hero 6/6 + 12/12.
-// The pin runs the 12-seed anatomy storm census: >=1 air flies the full-charge
-// window (baseline 0, cure 2). Arming stays #6570's — this rung makes the LAW
-// honest; the census airs are the ceiling the window rides, not landed tricks.
+// ---- rung 46 (#6921): the handstand's window fits the honest air — the full charge pays ----
+// History: rung 23 (#6168) measured the same disease once before — the committed
+// air a FULL charge cost was beyond the game's own ceiling, and the cure was one
+// measured constant (0.5 -> 0.4 step, window 1.364 s inside the 1.45 s storm
+// ceiling with 5 ticks of margin). Rung 44's launch law then cut the ceiling
+// itself: probe-tidal-air-census measured hand-armed airs at RIVAL1 max 0.72 s /
+// RIVAL2 max 0.70 s (p50 0.02) — the 1.364 s window never fit again, the
+// advertised 3/3 + 0.34 sprint charge paid ZERO across 12 races (handPartial 2
+// per rival; only chunks 1–2 ever landed). The cure is rung 23's own shape at
+// the new ceiling: 0.16 is the largest 0.01 step whose window (0.164 + 3 × 0.16
+// = 0.644 s) fits the 0.70 s armed ceiling with ≥3 ticks (0.05 s) of margin —
+// (0.70 − 0.164 − 0.05)/3 = 0.162. Trick economy holds: 0.644 > spin 0.598 >
+// flip 0.517. Two pins: the arithmetic (window vs the hand-copied census
+// ceiling) and the wiring (a forced skim AT the measured ceiling pays 3/3 and
+// banks the sprint charge — under the old 0.4 step this same air paid ONE).
 {
-    const SEEDS = [7, 8, 12, 42, 99, 1234, 2026, 3141, 5150, 6168, 424242, 0x5eed]
-    const WINDOW = 1.15 / 7.0 + 3 * 0.4 // hand-copy: TO_VERT + CAP × STEP = 1.364 s
-    let fullCharge = 0
-    for (const seed of SEEDS) {
-        const gs = makeGame(seed, 'storm')
-        const airT = gs.crafts.map(() => 0)
-        const prevAir = gs.crafts.map(() => false)
-        let tick = 0
-        while (tick < 240 * 60 && !gs.crafts.every((c) => c.finished)) {
-            step(gs, autoPad(gs)); tick++
-            gs.crafts.forEach((c, i) => {
-                if (c.airborne && !prevAir[i]) airT[i] = 0
-                else if (!c.airborne && prevAir[i] && airT[i] >= WINDOW) fullCharge++
-                if (c.airborne) airT[i] += 1 / 60
-                prevAir[i] = c.airborne
-            })
-        }
+    // hand-copied census constants (probe-tidal-air-census, post-rung-44):
+    const ARM_CEIL = 0.70  // RIVAL2 max hand-armed air (s) — the honest ceiling
+    const MARGIN = 0.05    // ≥3 ticks of slack, rung 23's own margin law
+    const HV = 1.15, HR = 7.0, HS = 0.16, HC = 3
+    const window = HV / HR + HC * HS // hand-copy: TO_VERT + CAP × STEP = 0.644 s
+    ok('rung 46: the handstand window fits the honest armed air (0.644 <= 0.65)',
+        window <= ARM_CEIL - MARGIN + 1e-9, `window=${window.toFixed(3)} ceiling=${ARM_CEIL}`)
+    const simSrc46 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
+    ok('rung 46: the handstand step is the measured law (hand-copy match)',
+        simSrc46.includes('const HAND_STEP = 0.16'))
+    // the wiring: a forced skim at the measured ceiling, read straight off the
+    // events — brake+gas through a 0.767 s air pays 3/3 and banks the 0.34.
+    const idle46 = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const g46 = makeGame(7)
+    for (let t = 0; t < 92; t++) step(g46, idle46) // wait out the start lights
+    const p46 = g46.crafts[0]
+    p46.x = 0; p46.z = -20 // gate-inert spot, upstream of gate 0 (rung 12's law)
+    p46.heading = Math.atan2(-1, 0)
+    p46.speed = 12
+    p46.progress = g46.course.gates[0].arc
+    p46.progIdx = Math.round((g46.course.gates[0].arc / g46.course.len) * 720) % 720
+    p46.airborne = true; p46.vy = 2.8
+    p46.y = heightAt(p46.x, p46.z, g46.t, g46.seaCur) + 0.6
+    p46.boost = 0 // pin the before-value
+    let evs46 = []
+    for (let t = 0; t < 320 && g46.crafts[0].airborne; t++) {
+        step(g46, { ...idle46, brake: true, throttle: 1 })
+        evs46.push(...g46.events.splice(0))
     }
-    ok('rung 23: the full-charge handstand fits the air — >=1 storm anatomy air flies the 1.364 s window (baseline 0, cure 2)',
-        fullCharge >= 1, `${fullCharge}`)
-    const simSrc23 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/sim.js'), 'utf8')
-    ok('rung 23: the handstand step is the measured law (hand-copy match)',
-        simSrc23.includes('const HAND_STEP = 0.4'))
+    const hs46 = evs46.filter((e) => e.type === 'handstand')
+    ok('rung 46: a skim at the armed ceiling pays the FULL 3/3 and banks the sprint charge',
+        hs46.length === 3 && p46.boost >= 0.33, `pays=${hs46.length} boost=${p46.boost.toFixed(2)}`)
 }
 
 // ---- rung 24 (#6168): the launch margin — the carry-off rides the 0.20 law ----
