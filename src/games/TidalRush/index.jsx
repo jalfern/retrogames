@@ -18,7 +18,7 @@ import { held } from '../../utils/onePad'
 import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, seedFromQuery } from '../../utils/gameContract'
 import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/lobby.js'
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
-import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_SEEDS, coursePreview, CONV_B } from './sim.js'
+import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX, JUMP_TH, TT_COURSES, coursePreview, CONV_B } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
 import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
@@ -54,47 +54,49 @@ const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 const fmtBest = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor((t * 100) % 100)).padStart(2, '0')}`
 
 // #6846 TIME TRIALS: WR64 records course times in the game's data; this
-// cabinet keeps the bay's best on the machine (house try/catch pattern —
-// private mode just doesn't persist the record).
-const ttKey = (bay) => `tidalrush.tt.${bay}`
-const loadTTBest = (bay) => {
+// cabinet keeps each course's best on the machine (house try/catch pattern —
+// private mode just doesn't persist the record). #6861 item 5: the argument
+// is a course key from TT_COURSES, not a bay — 'sunny'/'storm' keep the
+// original storage bytes; the third course owns its own key.
+const ttKey = (course) => `tidalrush.tt.${course}`
+const loadTTBest = (course) => {
     try {
-        const v = Number(localStorage.getItem(ttKey(bay)))
+        const v = Number(localStorage.getItem(ttKey(course)))
         return Number.isFinite(v) && v > 0 ? v : null
     } catch { return null }
 }
-const saveTTBest = (bay, t) => {
-    try { localStorage.setItem(ttKey(bay), String(t)) } catch { /* private mode: the record just doesn't persist */ }
+const saveTTBest = (course, t) => {
+    try { localStorage.setItem(ttKey(course), String(t)) } catch { /* private mode: the record just doesn't persist */ }
 }
 // #6861 item 2: per-gate splits of the best run — WR64 read trial splits
 // against the book mid-run. The book is a JSON array of gate seconds (one per
 // gate, last pass wins across laps); an old book (record only, no splits)
 // degrades to null — no deltas, no crash.
-const ttSplitsKey = (bay) => `tidalrush.tt.splits.${bay}`
-const loadTTSplits = (bay) => {
+const ttSplitsKey = (course) => `tidalrush.tt.splits.${course}`
+const loadTTSplits = (course) => {
     try {
-        const v = JSON.parse(localStorage.getItem(ttSplitsKey(bay)))
+        const v = JSON.parse(localStorage.getItem(ttSplitsKey(course)))
         return Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x > 0) ? v : null
     } catch { return null }
 }
-const saveTTSplits = (bay, splits) => {
-    try { localStorage.setItem(ttSplitsKey(bay), JSON.stringify(splits)) } catch { /* private mode: the splits just don't persist */ }
+const saveTTSplits = (course, splits) => {
+    try { localStorage.setItem(ttSplitsKey(course), JSON.stringify(splits)) } catch { /* private mode: the splits just don't persist */ }
 }
 // #6861 item 1: the ghost of the best run — a per-tick position trace of the
 // hero hull, saved with the record and replayed as a translucent hull on later
-// TT runs in the same bay. Presentation only: the trace never touches the sim,
-// the pad or the law. Flat quantised JSON ({ v, n, d:[x,z,y,heading × n] }) so
-// a parse happens once at run start, never per frame; positions ×100, heading
-// ×1000 — centimetre/course precision at a fraction of raw-float bytes.
+// TT runs in the same course. Presentation only: the trace never touches the
+// sim, the pad or the law. Flat quantised JSON ({ v, n, d:[x,z,y,heading × n] })
+// so a parse happens once at run start, never per frame; positions ×100,
+// heading ×1000 — centimetre/course precision at a fraction of raw-float bytes.
 const TT_GHOST_MAX = 30000                          // ~8.3 min of ticks; a trace never grows past this
-const ttGhostKey = (bay) => `tidalrush.tt.ghost.${bay}`
-const saveTTGhost = (bay, trace) => {
+const ttGhostKey = (course) => `tidalrush.tt.ghost.${course}`
+const saveTTGhost = (course, trace) => {
     if (!trace || trace.length === 0) return
-    try { localStorage.setItem(ttGhostKey(bay), JSON.stringify({ v: 1, n: trace.length / 4, d: trace })) } catch { /* private mode: the ghost just doesn't persist */ }
+    try { localStorage.setItem(ttGhostKey(course), JSON.stringify({ v: 1, n: trace.length / 4, d: trace })) } catch { /* private mode: the ghost just doesn't persist */ }
 }
-const loadTTGhost = (bay) => {
+const loadTTGhost = (course) => {
     try {
-        const g = JSON.parse(localStorage.getItem(ttGhostKey(bay)))
+        const g = JSON.parse(localStorage.getItem(ttGhostKey(course)))
         if (!g || g.v !== 1 || !Number.isInteger(g.n) || g.n <= 0 || !Array.isArray(g.d) || g.d.length !== g.n * 4) return null
         for (let i = 0; i < g.d.length; i++) if (!Number.isFinite(g.d[i])) return null
         return g
@@ -104,8 +106,8 @@ const loadTTGhost = (bay) => {
 // way out. Erase is as house-wrapped as the write; the book was never there.
 // Item 2: the splits ride the book — erasing erases both.
 // Item 1: and the ghost of the best run rides it too.
-const clearTTBest = (bay) => {
-    try { localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay)) } catch { /* private mode: nothing to erase */ }
+const clearTTBest = (course) => {
+    try { localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course)) } catch { /* private mode: nothing to erase */ }
 }
 // #6861 item 6: the record-moment celebration — pure presentation. The
 // droplet fan is deterministic (angle/size indexed, no RNG), so every
@@ -130,6 +132,8 @@ const TidalRushGame = () => {
     const [netReport, setNetReport] = useState('')      // #3244: copyable desync evidence under the banner
     const [podium, setPodium] = useState(null)           // #3244 item 4: the room's finish sheet
     const bayRef = useRef('sunny')
+    const [ttCourse, setTtCourse] = useState(TT_COURSES[0])   // #6861 item 5: the TT course the picker sits on
+    const ttCourseRef = useRef(TT_COURSES[0])                 // handlers + finish sheet read the ref; render reads the state
     const previewRef = useRef(null)                     // effect republishes: reroll attract preview sim
     const startRaceRef = useRef(null)                   // effect republishes: tap-to-start
     const screenRef = useRef('attract')
@@ -141,6 +145,15 @@ const TidalRushGame = () => {
     const pickBay = useCallback((b) => {
         if (bayRef.current === b) return
         bayRef.current = b; setBay(b)
+        if (previewRef.current) previewRef.current()
+    }, [])
+    // #6861 item 5: ◀▶ in TIME TRIALS cycles the three fixed courses; the
+    // attract preview follows the course's bay so what you see is the water
+    // you'll race. Race/series keep the two-bay toggle — pickBay stays theirs.
+    const pickCourse = useCallback((c) => {
+        if (ttCourseRef.current.key === c.key) return
+        ttCourseRef.current = c; setTtCourse(c)
+        if (bayRef.current !== c.bay) { bayRef.current = c.bay; setBay(c.bay) }
         if (previewRef.current) previewRef.current()
     }, [])
     // #6168 BAY SERIES: the attract picker chooses RACE or the 4-race season;
@@ -166,10 +179,16 @@ const TidalRushGame = () => {
         const next = m === 'series' ? 'series' : m === 'time' ? 'time' : 'race'
         if (modeRef.current === next) return
         modeRef.current = next; setModeUI(next)
+        // #6861 item 5: entering TIME TRIALS lands on the first course of
+        // the bay the picker was already showing — no silent course swap.
+        if (next === 'time') {
+            const c = TT_COURSES.find((x) => x.bay === bayRef.current) || TT_COURSES[0]
+            ttCourseRef.current = c; setTtCourse(c)
+        }
     }, [])
-    // #6861 items 3+8: the RECORD BOOK surface rides the picker. RESET is
-    // two taps — first arms (red ink), second erases both bays; the arm
-    // times out so a stray tap can never wipe the book unasked.
+    // #6861 items 3+5+8: the RECORD BOOK surface rides the picker. RESET
+    // is two taps — first arms (red ink), second erases every course; the
+    // arm times out so a stray tap can never wipe the book unasked.
     const [ttResetArm, setTtResetArm] = useState(false)
     useEffect(() => {
         if (!ttResetArm) return
@@ -840,15 +859,19 @@ const TidalRushGame = () => {
                     sfx.finish(gs.rank === 1)
                     audioController.stopLoopVoice()
                     // #6846 TIME TRIALS: the line is the clock — WR64 records
-                    // the run, and this cabinet keeps the bay's best on the
+                    // the run, and this cabinet keeps each course's best on the
                     // machine. The book is read at the line (never cached
-                    // stale), so a record only ever improves.
+                    // stale), so a record only ever improves. #6861 item 5:
+                    // the book keys off the COURSE (ttCourseRef), not gs.stage
+                    // — two courses can share a bay, and STORM II must not
+                    // write into STORM's book.
                     let tt = null
                     if (modeRef.current === 'time' && !net.active && !seriesRef.current) {
-                        const prev = loadTTBest(gs.stage)
+                        const course = ttCourseRef.current
+                        const prev = loadTTBest(course.key)
                         const record = prev == null || gs.t < prev
-                        if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
-                        tt = { record, prev }
+                        if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }
+                        tt = { record, prev, name: course.name }
                     }
                     setResult({ place: gs.rank, t: gs.t, score: gs.score, tricks: gs.score >= 2000, stage: gs.stage, ...(tt ? { tt } : {}) })
                     if (seriesRef.current && !net.active) {
@@ -1971,18 +1994,20 @@ const TidalRushGame = () => {
         const startRace = () => {
             humanSeed = seedFromQuery() ?? freshSeed()
             netSay('')
-            // #6846 TIME TRIALS — solo clock attack: the bay's FIXED course
+            // #6846 TIME TRIALS — solo clock attack: the course's FIXED water
             // (a fixed seed IS the course), THE CUT's out law strikes both
             // rivals, and the record book opens on this machine's best.
+            // #6861 item 5: the course (not the bay) picks seed and book key.
             if (modeRef.current === 'time' && !net.active) {
                 seriesRef.current = null
                 setSeriesView(null)
-                ttBestRef.current = loadTTBest(bayRef.current)
-                ttBookSplitsRef.current = loadTTSplits(bayRef.current)
+                const course = ttCourseRef.current
+                ttBestRef.current = loadTTBest(course.key)
+                ttBookSplitsRef.current = loadTTSplits(course.key)
                 // #6861 item 1: the book's ghost, parsed once per run — the
                 // replay reads the flat arrays, never localStorage.
-                ttGhostRef.current = loadTTGhost(bayRef.current)
-                startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])
+                ttGhostRef.current = loadTTGhost(course.key)
+                startRaceWith(course.seed, course.bay, false, null, [1, 2])
                 sfx.ttStart()
                 return
             }
@@ -2300,10 +2325,19 @@ const TidalRushGame = () => {
                 // NEXT RACE, or back to the bay once the champion is crowned;
                 // ◀ ▶ die there (the GP fixes the bays), checked before them.
                 if (seriesAdvance(e.code)) return
-                // ◀ ▶ on the menu picks the bay instead of starting the race
+                // ◀ ▶ on the menu picks the bay instead of starting the race —
+                // except in TIME TRIALS (#6861 item 5), where ◀ ▶ cycles the
+                // three fixed courses; a net room keeps the bay law (the room's
+                // water is the bay's, not a TT course).
                 if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
-                    const next = bayRef.current === 'sunny' ? 'storm' : 'sunny'
-                    bayRef.current = next; setBay(next); previewRef.current()
+                    if (modeRef.current === 'time' && !net.active) {
+                        const i = TT_COURSES.findIndex((c) => c.key === ttCourseRef.current.key)
+                        const dir = e.code === 'ArrowRight' ? 1 : TT_COURSES.length - 1
+                        pickCourse(TT_COURSES[(i + dir) % TT_COURSES.length])
+                    } else {
+                        const next = bayRef.current === 'sunny' ? 'storm' : 'sunny'
+                        bayRef.current = next; setBay(next); previewRef.current()
+                    }
                     return
                 }
                 // #6168/#6846: ▲ ▼ on the attract walks RACE → BAY SERIES →
@@ -2503,6 +2537,9 @@ const TidalRushGame = () => {
                     }
                 },
                 pickBay: (b) => { bayRef.current = b === 'storm' ? 'storm' : 'sunny'; setBay(bayRef.current); if (screenRef.current !== 'play') previewRef.current() },
+                // #6861 item 5: harness drives course picking by key, same as a player's ◀▶.
+                pickCourse: (key) => { const c = TT_COURSES.find((x) => x.key === key); if (c) pickCourse(c) },
+                ttCourse: () => ttCourseRef.current.key,
                 prognose: () => {
                     // replay the pilot forward from LIVE state to see if Kai can still win
                     const snap = JSON.parse(JSON.stringify(gs))
@@ -2727,12 +2764,21 @@ const TidalRushGame = () => {
                 <div className="absolute inset-0 flex flex-col items-center justify-start text-center px-6 pt-[4vh] pb-4 pointer-events-none bg-gradient-to-b from-black/70 via-black/15 to-transparent">
                     <h1 className="text-6xl font-black italic mb-2 text-white" style={{ textShadow: '4px 0 0 #0a7fb8, -4px 0 0 #ff5a3c, 0 12px 30px #000' }}>TIDAL RUSH</h1>
                     <div className="flex items-center gap-4 mb-2">
-                        <button type="button" onClick={() => pickBay('sunny')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'sunny' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>SUNNY BAY</button>
-                        <button type="button" onClick={() => pickBay('storm')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-cyan-300/25 text-cyan-200/45'}`}>STORM BAY</button>
+                        {mode === 'time'
+                            /* #6861 item 5: in TIME TRIALS the chips pick the
+                               COURSE, not the bay — three fixed waters, each
+                               button wearing its bay's ink. */
+                            ? TT_COURSES.map((c) => (
+                                <button key={c.key} type="button" onClick={() => pickCourse(c)} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${ttCourse.key === c.key ? (c.bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-yellow-300 text-yellow-200 bg-yellow-300/10') : 'border-cyan-300/25 text-cyan-200/45'}`}>{c.name}</button>
+                            ))
+                            : <>
+                                <button type="button" onClick={() => pickBay('sunny')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'sunny' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>SUNNY BAY</button>
+                                <button type="button" onClick={() => pickBay('storm')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${bay === 'storm' ? 'border-slate-100 text-slate-100 bg-slate-400/20' : 'border-cyan-300/25 text-cyan-200/45'}`}>STORM BAY</button>
+                            </>}
                     </div>
                     {/* #6168/#6846: the picker — RACE, the BAY SERIES, or the
-                        TIME TRIAL clock attack. The bay chips above still mean
-                        something: race 1 / the TT course ride them. */}
+                        TIME TRIAL clock attack. #6861 item 5: in TIME TRIALS the
+                        bay chips above become the three COURSE buttons. */}
                     <div className="flex items-center gap-2 mb-2">
                         <button type="button" onClick={() => pickMode('race')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'race' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>RACE</button>
                         <button type="button" onClick={() => pickMode('series')} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto px-3 py-1 border rounded text-[11px] tracking-[0.3em] font-bold ${mode === 'series' ? 'border-yellow-300 text-yellow-200 bg-yellow-300/10' : 'border-cyan-300/25 text-cyan-200/45'}`}>{`BAY SERIES · ${GP_RACES} RACES`}</button>
@@ -2740,30 +2786,33 @@ const TidalRushGame = () => {
                     </div>
                     {/* #6861 items 3+8: the RECORD BOOK surface — WR64 kept the
                         trials' times in the cart's data; this cabinet shows the
-                        book on the picker itself (both bays side by side, read
-                        fresh off the machine every render) and lets a stuck
-                        best be erased. Two taps: arm in red, then confirm. */}
+                        book on the picker itself (every course side by side,
+                        read fresh off the machine every render) and lets a
+                        stuck best be erased. Two taps: arm in red, then confirm. */}
                     {mode === 'time' && (() => {
-                        const book = { sunny: loadTTBest('sunny'), storm: loadTTBest('storm') }
+                        /* #6861 item 5: the book shows all three courses, read
+                           fresh off the machine every render. */
+                        const book = TT_COURSES.map((c) => ({ c, best: loadTTBest(c.key) }))
                         /* #6861 item 4: the picker previews the FIXED course —
                            the course never changes between attempts, so learning
                            it IS the mode's identity. Same gate-rhythm law as the
                            race (coursePreview shares the jitter chain with
                            buildCourse), same dot language as the NEXT RACE sheet:
                            gate 0 ringed at the top, red/yellow as in the water. */
-                        const course = coursePreview(TT_SEEDS[bay])
+                        const gates = coursePreview(ttCourse.seed)
+                        const idx = TT_COURSES.findIndex((c) => c.key === ttCourse.key)
                         return (
                             <div className="pointer-events-auto flex flex-col items-center gap-1.5 mb-2">
-                                <svg viewBox="0 0 120 84" className="w-28 h-auto" data-tt-preview={bay} aria-label="fixed course preview">
+                                <svg viewBox="0 0 120 84" className="w-28 h-auto" data-tt-preview={ttCourse.key} aria-label="fixed course preview">
                                     <ellipse
                                         cx="60" cy="42" rx="48" ry="30"
                                         fill="none"
-                                        stroke={bay === 'storm' ? '#7dd3fc' : '#fcd34d'}
+                                        stroke={ttCourse.bay === 'storm' ? '#7dd3fc' : '#fcd34d'}
                                         strokeOpacity="0.45"
                                         strokeWidth="1"
                                         strokeDasharray="3 3"
                                     />
-                                    {course.map((g) => (
+                                    {gates.map((g) => (
                                         <g key={g.gate}>
                                             {g.gate === 0 && (
                                                 <circle cx={60 + g.u * 48} cy={42 + g.v * 30} r="5.5" fill="none" stroke="#e0f2fe" strokeWidth="1" />
@@ -2777,30 +2826,31 @@ const TidalRushGame = () => {
                                     ))}
                                 </svg>
                                 <p className="text-[9px] tracking-[0.3em] text-cyan-200/60" data-tt-preview-label>
-                                    {`FIXED COURSE · ${bay === 'storm' ? 'STORM' : 'SUNNY'} BAY · SAME EVERY ATTEMPT`}
+                                    {`FIXED COURSE ${idx + 1}/${TT_COURSES.length} · ${ttCourse.name} · SAME EVERY ATTEMPT`}
                                 </p>
                                 <div className="flex items-center gap-3 text-[11px] tracking-[0.2em] font-bold">
                                     <span className="text-cyan-200/55">RECORD BOOK</span>
-                                    <span className="text-yellow-200 tabular-nums">{`SUNNY ${book.sunny == null ? '—' : fmtBest(book.sunny)}`}</span>
-                                    <span className="text-yellow-200 tabular-nums">{`STORM ${book.storm == null ? '—' : fmtBest(book.storm)}`}</span>
+                                    {book.map(({ c, best }) => (
+                                        <span key={c.key} className={`tabular-nums ${ttCourse.key === c.key ? 'text-yellow-200' : 'text-cyan-200/55'}`}>{`${c.name} ${best == null ? '—' : fmtBest(best)}`}</span>
+                                    ))}
                                 </div>
                                 <button
                                     type="button"
                                     onClick={(e) => {
                                         e.stopPropagation()
                                         if (!ttResetArm) { setTtResetArm(true); return }
-                                        clearTTBest('sunny'); clearTTBest('storm')
+                                        TT_COURSES.forEach((c) => clearTTBest(c.key))
                                         setTtResetArm(false) // the re-render reads the empty book back
                                     }}
                                     onPointerDown={(e) => e.stopPropagation()}
                                     className={`px-3 py-1 border rounded text-[10px] tracking-[0.25em] font-bold ${ttResetArm ? 'border-red-400/70 text-red-300 bg-red-400/10' : 'border-cyan-300/25 text-cyan-200/45'}`}
                                 >
-                                    {ttResetArm ? 'TAP AGAIN — ERASE BOTH BAYS' : 'RESET BOOK'}
+                                    {ttResetArm ? `TAP AGAIN — ERASE ALL ${TT_COURSES.length} COURSES` : 'RESET BOOK'}
                                 </button>
                             </div>
                         )
                     })()}
-                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ TO PICK` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
+                    <p className="text-[10px] tracking-[0.35em] text-cyan-200/55 mb-4">{mode === 'series' ? `${GP_RACES} RACES · BAYS ALTERNATE · POINTS CARRY · ▲▼ TO PICK` : mode === 'time' ? `CLOCK ATTACK · FIXED COURSE · BEST TIME ON THIS MACHINE · ▲▼ MODE · ◀▶ COURSE` : `${bay === 'storm' ? 'THE SWELL RE-ROLLS EVERY LAP' : 'SLALOM UNDER SUN'} · 3 LAPS · ◀ ▶ TO PICK`}</p>
                     <AttractMessage className="mb-4 text-cyan-50/85" messages={MESSAGES} />
                     <p className="text-lg font-mono font-bold animate-pulse text-yellow-300">{PRESS}</p>
                 </div>
@@ -2947,7 +2997,7 @@ const TidalRushGame = () => {
 @keyframes tt-drop { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95 } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0 } }
 @keyframes tt-ring { 0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.8 } 100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0 } }`}</style>
                             <h2 className="text-4xl font-black mb-1 text-yellow-300">TIME TRIAL</h2>
-                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.stage === 'storm' ? 'STORM' : 'SUNNY'} BAY · FIXED COURSE · 3 LAPS`}</p>
+                            <p className="text-[10px] tracking-[0.3em] text-cyan-200/60 mb-3">{`${result.tt.name} · FIXED COURSE · 3 LAPS`}</p>
                             <p className="text-3xl font-black tabular-nums mb-3" style={{ textShadow: '2px 2px 0 #000' }}>{fmt(result.t)}</p>
                             {result.tt.record ? (
                                 /* #6861 item 6: the record moment celebrates — the pill
@@ -2972,7 +3022,7 @@ const TidalRushGame = () => {
                                 <p className="text-sm text-cyan-200/80 mb-3">{`BEST ${fmtBest(result.tt.prev)} · YOU +${(result.t - result.tt.prev).toFixed(2)}`}</p>
                             )}
                             <p className="text-sm text-cyan-200/80 mb-4">{`score ${result.score} · the clock is the only judge`}</p>
-                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK BAY</p>
+                            <p className="animate-pulse font-bold">TAP / PRESS ANY KEY — RUN IT AGAIN · ◀ ▶ PICK COURSE</p>
                         </>
                     ) : (
                         <>

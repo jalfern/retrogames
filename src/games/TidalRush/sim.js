@@ -34,11 +34,26 @@ export const DT = 1 / 60
 export const LAPS = 3
 export const SIM_MS = 1000 * DT
 
-// #6846 TIME TRIALS — WR64's clock attack rides a FIXED course per bay. The
+// #6846 TIME TRIALS — WR64's clock attack rides a FIXED course per entry. The
 // course is buildCourse(seed), so a fixed seed IS the fixed course; the
 // cabinet races these solo through THE CUT's out law (both rival seats
 // struck). '7474' is 'tt' in ASCII — the seeds announce themselves.
-export const TT_SEEDS = { sunny: 0x74740001, storm: 0x74740002 }
+// #6861 item 5: a THIRD course joins the book. The bay is visual law — two
+// skies, two seas — so STORM II rides the storm bay with its own seed, and
+// the book keys 'sunny'/'storm' stay byte-identical to the old bay keys (old
+// records survive untouched; STORM II opens `tidalrush.tt.storm2`).
+// The seed is MEASURED, not derived (the issue's rung-39 law): 64 seeds
+// (0x74740003–0x74740042) × both bays swept with autoPad as the drivability
+// proxy — every candidate finished, and 0x74740017 won the field on the
+// cleanest run of the sweep: 74.2 s clock, 4.0 s worst gate silence (both
+// shipped courses sit at 6.4–6.6 s), zero missed gates, layout distinct
+// from both shipped courses. The 5 pathologies the sweep excluded all
+// carried a >9.6 s gate silence — the stuck-in-the-chicane signature.
+export const TT_COURSES = [
+    { key: 'sunny', bay: 'sunny', seed: 0x74740001, name: 'SUNNY' },
+    { key: 'storm', bay: 'storm', seed: 0x74740002, name: 'STORM' },
+    { key: 'storm2', bay: 'storm', seed: 0x74740017, name: 'STORM II' },
+]
 
 // --- tunables ---------------------------------------------------------------
 const V_MAX = 17.0            // m/s cruise (~61 km/h)

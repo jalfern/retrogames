@@ -419,10 +419,10 @@ if (MUT) {
         recflat: { file: 'src/games/TidalRush/index.jsx', from: 'const TT_DROPS = 14', to: 'const TT_DROPS = 0', note: 'the record moment lands without its burst — the spray is dead (#6861 item 6)' },
         // #6861 item 9 — the DNF guard dies: every finish records, so an
         // abandoned-run law (book untouched, no sting) has nothing to stand on.
-        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
+        ttdnf: { file: 'src/games/TidalRush/index.jsx', from: 'if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }', to: 'saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true)', note: 'TT records every finish — the record guard dies (#6861 item 9)' },
         // #6861 item 1 — the ghost outlives the book: erase clears the best
         // and its splits but leaves the dead run's hull replaying forever.
-        ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay))', to: 'localStorage.removeItem(ttSplitsKey(bay))', note: 'erase spares the ghost — the dead run haunts the bay (#6861 item 1)' },
+        ghosterase: { file: 'src/games/TidalRush/index.jsx', from: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course))', to: 'localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course))', note: 'erase spares the ghost — the dead run haunts the course (#6861 item 1)' },
         // #6969 — the hop's edge dies: held A re-hops every cooldown, the
         // press becomes a lever instead of a verb.
         hopedge: { from: 'pad.a && !c.aWas && (c.hopCd || 0) <= 0', to: 'pad.a && (c.hopCd || 0) <= 0', note: 'the hop edge dies — held A hops forever (#6969)' },
@@ -446,7 +446,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     buildCourse, coursePreview, GATE_JITTER, N_GATES,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
-    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_SEEDS,
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, CONV_R0, CONV_R1, CONV_K, CONV_B, JUMP_TH, JUMP_T, TT_COURSES,
     V_MAX, V_BOOST, V_THRUST,
     HOP_VY, HOP_CD } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
@@ -5162,35 +5162,45 @@ console.log('\n24. the hull reflection (rung 9)')
 // ---- #6846 TIME TRIALS: the solo clock attack is sim law ------------------
 // WR64's time trials race a FIXED course and record the best time. The
 // cabinet rides the same law through mechanisms that already exist: the
-// course is buildCourse(seed), so a fixed seed per bay IS the fixed course,
-// and THE CUT's out law strikes both rival seats into a solo field. No sim
-// law changed for TT — these pins prove the ride stays pure and deterministic.
+// course is buildCourse(seed), so a fixed seed per course IS the fixed
+// course, and THE CUT's out law strikes both rival seats into a solo field.
+// No sim law changed for TT — these pins prove the ride stays pure and
+// deterministic. #6861 item 5: three courses ride the same law — STORM II
+// shares the storm bay on its own MEASURED seed, and the book keys
+// 'sunny'/'storm' stay byte-identical to the old bay keys.
 {
-    const solo = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    const solo = makeGame(TT_COURSES[0].seed, TT_COURSES[0].bay, [1, 2])
     ok('TT: the out law strikes both rivals — one hull lines up',
         solo.crafts.length === 1 && solo.crafts[0].id === 0)
-    ok('TT: each bay carries its own fixed seed',
-        solo.seed === TT_SEEDS.sunny && solo.stage === 'sunny'
-        && makeGame(TT_SEEDS.storm, 'storm', [1, 2]).seed === TT_SEEDS.storm,
-        `sunny=${solo.seed.toString(16)}`)
-    const a = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
-    const b = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
+    ok('TT: each course carries its own fixed seed',
+        TT_COURSES.every((c) => {
+            const g = makeGame(c.seed, c.bay, [1, 2])
+            return g.seed === c.seed && g.stage === c.bay
+        }),
+        TT_COURSES.map((c) => `${c.key}=${c.seed.toString(16)}`).join(' '))
+    const a = makeGame(TT_COURSES[0].seed, TT_COURSES[0].bay, [1, 2])
+    const b = makeGame(TT_COURSES[0].seed, TT_COURSES[0].bay, [1, 2])
     ok('TT: the same seed rebuilds the same course (fixed course)', stateHash(a) === stateHash(b))
-    const c = makeGame((TT_SEEDS.sunny ^ 0x55aa) >>> 0, 'sunny', [1, 2])
+    const c = makeGame((TT_COURSES[0].seed ^ 0x55aa) >>> 0, TT_COURSES[0].bay, [1, 2])
     ok('TT: a different seed is a different course', stateHash(a) !== stateHash(c))
-    // solo win: autoPad takes the clock on both bays' fixed courses
-    const gSun = makeGame(TT_SEEDS.sunny, 'sunny', [1, 2])
-    run(gSun, 240)
-    const gSto = makeGame(TT_SEEDS.storm, 'storm', [1, 2])
-    run(gSto, 240)
-    const tSun = gSun.crafts[0].finishT, tSto = gSto.crafts[0].finishT
-    ok('TT: autoPad takes P1 on the sunny fixed course', gSun.done && gSun.rank === 1 && gSun.crafts[0].finished, `t=${tSun.toFixed(2)}`)
-    ok('TT: autoPad takes P1 on the storm fixed course', gSto.done && gSto.rank === 1 && gSto.crafts[0].finished, `t=${tSto.toFixed(2)}`)
-    ok('TT: the solo clock is sane (45–140 s)', tSun > 45 && tSun < 140 && tSto > 45 && tSto < 140,
-        `sunny=${tSun.toFixed(2)} storm=${tSto.toFixed(2)}`)
-    // the TT seeds must differ from each other AND from the fresh-seed race
-    // space's first draws — a fixed course is only fixed if it is chosen.
-    ok('TT: the two bay seeds differ', TT_SEEDS.sunny !== TT_SEEDS.storm)
+    // #6861 item 5: three courses, three distinct waters. Distinctness is
+    // measured on the GATE LAYOUT itself — stateHash rides rngS/sea, not
+    // geometry, so a shared-bay pair (STORM vs STORM II) proves nothing there.
+    ok('TT item 5: the three course seeds are distinct',
+        new Set(TT_COURSES.map((x) => x.seed)).size === 3,
+        TT_COURSES.map((x) => x.seed.toString(16)).join(' '))
+    const layout = (seed) => buildCourse(seed).gates.map((g) => `${g.x.toFixed(2)},${g.z.toFixed(2)}`).join('|')
+    ok('TT item 5: the three gate layouts are distinct (STORM II is its own water)',
+        new Set(TT_COURSES.map((x) => layout(x.seed))).size === 3)
+    // solo win: autoPad takes the clock on every course's fixed water
+    for (const tc of TT_COURSES) {
+        const g = makeGame(tc.seed, tc.bay, [1, 2])
+        run(g, 240)
+        const t = g.crafts[0].finishT
+        ok(`TT: autoPad takes P1 on the ${tc.key} fixed course`,
+            g.done && g.rank === 1 && g.crafts[0].finished, `t=${t.toFixed(2)}`)
+        ok(`TT: the ${tc.key} solo clock is sane (45–140 s)`, t > 45 && t < 140, `t=${t.toFixed(2)}`)
+    }
 }
 
 // ---- #6861 item 7: the clock-attack start cue ------------------------------
@@ -5203,7 +5213,7 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('TT cue: the wind-up is defined on the house audio path',
         jsxTT.includes("ttStart: () => { audioController.playTone(523, 0.05, 'square', 0.1); audioController.playTone(523, 0.05, 'square', 0.1, 0.09); audioController.playSweep(523, 784, 0.24, 'triangle', 0.11, 0, 0.18) }"))
     ok('TT cue: the call sits in the TT branch, right after startRaceWith',
-        jsxTT.includes('startRaceWith(TT_SEEDS[bayRef.current], bayRef.current, false, null, [1, 2])\n                sfx.ttStart()'))
+        jsxTT.includes('startRaceWith(course.seed, course.bay, false, null, [1, 2])\n                sfx.ttStart()'))
     ok('TT cue: exactly one call site — no double-sting, no leak into RACE',
         jsxTT.split('sfx.ttStart()').length === 2)
 }
@@ -5232,7 +5242,7 @@ console.log('\n24. the hull reflection (rung 9)')
 {
     const jsxTT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
     ok('TT DNF: the book write and the record sting ride one guard',
-        jsxTT.includes('if (record) { saveTTBest(gs.stage, gs.t); saveTTSplits(gs.stage, runSplitsRef.current); saveTTGhost(gs.stage, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
+        jsxTT.includes('if (record) { saveTTBest(course.key, gs.t); saveTTSplits(course.key, runSplitsRef.current); saveTTGhost(course.key, ttTraceRef.current); ttBestRef.current = gs.t; sfx.record(true) }'))
     ok('TT DNF: the sting has no second, unguarded call site',
         jsxTT.split('sfx.record(').length === 3)
 }
@@ -5251,31 +5261,31 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('TT splits: the book loader validates (array of finite positive seconds)',
         jsxSplit.includes('Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x > 0)'))
     ok('TT splits: the ledger write rides the record guard',
-        jsxSplit.includes('saveTTSplits(gs.stage, runSplitsRef.current)'))
+        jsxSplit.includes('saveTTSplits(course.key, runSplitsRef.current)'))
     ok('TT splits: erase clears the book AND its splits',
-        jsxSplit.includes('localStorage.removeItem(ttKey(bay)); localStorage.removeItem(ttSplitsKey(bay))'))
+        jsxSplit.includes('localStorage.removeItem(ttKey(course)); localStorage.removeItem(ttSplitsKey(course))'))
     ok('TT splits: the ledger has exactly one writer — the pass branch',
         jsxSplit.split('runSplitsRef.current[e.i] = e.t * DT').length === 2)
     ok('TT splits: the book loads once, at the TT start',
-        jsxSplit.split('ttBookSplitsRef.current = loadTTSplits(bayRef.current)').length === 2)
+        jsxSplit.split('ttBookSplitsRef.current = loadTTSplits(course.key)').length === 2)
     ok('TT splits: the chip exists once and is written only in TT mode',
         jsxSplit.split('data-hud="split"').length === 2
         && jsxSplit.includes("modeRef.current === 'time' && !net.active && hud.split"))
     ok('TT splits: the run ledger clears with the restart',
         jsxSplit.includes('runSplitsRef.current = []'))
     // sim legs — the ledger's raw material is the gate law itself
-    for (const bay of ['sunny', 'storm']) {
-        const g = makeGame(TT_SEEDS[bay], bay, [1, 2])
+    for (const tc of TT_COURSES) {
+        const g = makeGame(tc.seed, tc.bay, [1, 2])
         const evs = run(g, 240).filter((e) => e.type === 'pass' && e.id === 0)
         const secs = evs.map((e) => e.t * DT)
-        ok(`TT splits (${bay}): passes carry integer ticks, the ledger's clock`,
+        ok(`TT splits (${tc.key}): passes carry integer ticks, the ledger's clock`,
             evs.length > 0 && evs.every((e) => Number.isInteger(e.t) && e.t > 0))
-        ok(`TT splits (${bay}): gate seconds strictly increase`,
+        ok(`TT splits (${tc.key}): gate seconds strictly increase`,
             secs.every((s, i) => i === 0 || s > secs[i - 1]), `n=${secs.length}`)
-        ok(`TT splits (${bay}): every gate lands in the ledger across the laps`,
+        ok(`TT splits (${tc.key}): every gate lands in the ledger across the laps`,
             new Set(evs.map((e) => e.i)).size === N_GATES)
         const fin = g.crafts[0].finishT
-        ok(`TT splits (${bay}): the last pass IS the clock — the line is a gate`,
+        ok(`TT splits (${tc.key}): the last pass IS the clock — the line is a gate`,
             Math.abs(secs[secs.length - 1] - fin) < 1e-6,
             `last=${secs[secs.length - 1].toFixed(4)} fin=${fin.toFixed(4)}`)
     }
@@ -5292,8 +5302,8 @@ console.log('\n24. the hull reflection (rung 9)')
 // write pin just as it reddens the DNF pin.
 {
     const jsxGhost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
-    ok('TT ghost: the book key names the bay and the ghost',
-        jsxGhost.includes('tidalrush.tt.ghost.') && jsxGhost.includes('const ttGhostKey = (bay) =>'))
+    ok('TT ghost: the book key names the course and the ghost',
+        jsxGhost.includes('tidalrush.tt.ghost.') && jsxGhost.includes('const ttGhostKey = (course) =>'))
     ok('TT ghost: the trace is flat, quantised and versioned',
         jsxGhost.includes('JSON.stringify({ v: 1, n: trace.length / 4, d: trace })') && jsxGhost.includes('Math.round(c0.x * 100)'))
     ok('TT ghost: the loader validates (version, shape, finite numbers)',
@@ -5301,17 +5311,17 @@ console.log('\n24. the hull reflection (rung 9)')
     ok('TT ghost: the trace is bounded — a runaway run never grows the book',
         jsxGhost.includes('const TT_GHOST_MAX = 30000') && jsxGhost.includes('ttTraceRef.current.length < TT_GHOST_MAX * 4'))
     ok('TT ghost: the book write rides the record guard',
-        jsxGhost.includes('saveTTGhost(gs.stage, ttTraceRef.current)'))
+        jsxGhost.includes('saveTTGhost(course.key, ttTraceRef.current)'))
     ok('TT ghost: exactly one writer — the record branch only',
         jsxGhost.split('saveTTGhost').length === 3)
     ok('TT ghost: erase clears the ghost with the book',
-        jsxGhost.includes('localStorage.removeItem(ttSplitsKey(bay)); localStorage.removeItem(ttGhostKey(bay))'))
+        jsxGhost.includes('localStorage.removeItem(ttSplitsKey(course)); localStorage.removeItem(ttGhostKey(course))'))
     ok('TT ghost: the trace records in TT solo play only, never net or series',
         jsxGhost.includes("playing && modeRef.current === 'time' && !net.active && !seriesRef.current && ttTraceRef.current.length"))
     ok('TT ghost: the trace ledger clears with the restart',
         jsxGhost.split('ttTraceRef.current').length === 5)
     ok('TT ghost: the book loads once, at the TT start',
-        jsxGhost.split('ttGhostRef.current = loadTTGhost(bayRef.current)').length === 2
+        jsxGhost.split('ttGhostRef.current = loadTTGhost(course.key)').length === 2
         && jsxGhost.split('ttGhostRef.current =').length === 2)
     ok('TT ghost: the replay gate is TT solo play, on the water, after tick 1',
         jsxGhost.includes("const showGhost = modeRef.current === 'time' && !net.active && !seriesRef.current")

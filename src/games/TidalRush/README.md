@@ -2626,7 +2626,7 @@ the ledger rides events the sim already emits:
   JSON as `null` and the loader's `every(finite && > 0)` rejects the array —
   a record run with skips banks its time but not its splits, never a poisoned
   book.
-- **The book**: `tidalrush.tt.splits.<bay>` holds the record run's ledger,
+- **The book**: `tidalrush.tt.splits.<course>` holds the record run's ledger,
   written under the SAME `if (record)` guard as the best time (#6861 item 9's
   DNF law), and `clearTTBest` erases both keys together. An old book (record,
   no splits) loads as `null` — the chip then shows raw gate numbers, never
@@ -2656,7 +2656,7 @@ Presentation only: zero sim-law, control or difficulty change.
   capture gate is `playing && !net.active && !series`.
 - **The book key**: on the record branch only (the same `if (record)` guard
   as the time and the splits), the trace is quantised (pos ×100, heading
-  ×1000) and saved to `tidalrush.tt.ghost.<bay>`; `clearTTBest` erases it
+  ×1000) and saved to `tidalrush.tt.ghost.<course>`; `clearTTBest` erases it
   with the other two keys.
 - **The replay**: at the TT start the ghost loads once into `ttGhostRef`
   (parsed flat arrays, never re-parsed per frame) and one translucent hull
@@ -2667,6 +2667,58 @@ Presentation only: zero sim-law, control or difficulty change.
   trio, the parse-once load, the tick-indexed replay. The `ghosterase`
   mutant (erase loses the ghost key) and `ttdnf` (record guard dies) each
   redden the section.
+
+## #6861 item 5 — the third water: STORM II, the measured third TT course
+
+Rung 40's honest gap: TT rides the two bay courses only. Item 5 adds a third
+fixed course — **not** a third weather bay (that would need new sky/sea
+tables re-measured, builder-scale art work): a third measured `(bay, seed)`
+entry in a flat `TT_COURSES` list, worn by the same picker.
+
+### Method first — the rung-39 measured envelope (the issue's binding law)
+
+The issue forbids deriving a seed constant from the math (the GATE_JITTER
+lesson: non-monotonic pin scans). The probe swept **64 seeds
+(0x74740003–0x74740042) × both bays** with autoPad as the drivability proxy:
+128/128 finished, 123 clean; the pathology signature is a >9.6 s worst-gate
+silence. Winner: **seed 0x74740017 on storm** — clock 74.2 s, worst gate
+silence 4.0 s (shipped baselines: sunny 73.9 s / 6.35 s, storm 77.5 s /
+6.57 s), 30 passes, 0 misses, and a gate layout distinct from both shipped
+courses. Distinctness is pinned on the gates' x/z, never on `stateHash` —
+stateHash mixes sea/rng but NOT geometry, so a shared-bay pair proves nothing
+through it.
+
+### The change
+
+- **sim.js**: `TT_SEEDS` → `TT_COURSES` — three `{ key, bay, seed, name }`
+  entries: `sunny`/SUNNY, `storm`/STORM, `storm2`/STORM II. The first two
+  entries are byte-identical to the old bay seeds, so the existing book keys
+  (`tidalrush.tt.sunny`, `tidalrush.tt.storm` and their `.splits.`/`.ghost.`
+  siblings) carry over untouched; STORM II opens `tidalrush.tt.storm2`. No
+  sim law touched — `buildCourse(seed)` already took any seed.
+- **index.jsx**: the book/ghost/splits key functions take the COURSE key and
+  `clearTTBest` erases all three. In TT mode the picker's bay chips become
+  the three course buttons and ◀▶ cycles courses (race/series keep the
+  two-bay law; a net room keeps the bay law too). The preview, the record
+  book (three columns), RESET (erases every course, two taps) and the finish
+  sheet all read the chosen course; the sheet keys off `ttCourseRef`, not
+  `gs.stage` (which stays the bay for rendering). `pickMode('time')` lands
+  on the first course of the bay the picker already shows. New DEV hooks:
+  `pickCourse` + `ttCourse`.
+
+### The proof — 610/610
+
+- tidalcheck's TT section loops over `TT_COURSES`: per-course seed/bay pins,
+  rebuild determinism, per-course autoPad P1 + 45–140 s clock, and the
+  splits/ghost legs labeled per course — plus the two new item-5 pins: the
+  three seeds distinct, the three gate LAYOUTS distinct (x/z). The `ttdnf` /
+  `ghosterase` mutants were rewritten against the course keys and still
+  redden their sections.
+- tidaldrive's TT leg: real keys cycle ◀▶ through all three courses (the
+  preview follows the chip), race SUNNY on its fixed seed (the book writes
+  `tidalrush.tt.sunny`, run 1 + run 2 + the DNF sibling), then the new
+  STORM II leg clicks the third chip, verifies seed 0x74740017 on a solo
+  field, races it under the autopilot, and the book's third column writes.
 
 ## QA #6907 item 2 — the contact economy READS: no line is forced
 

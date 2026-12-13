@@ -4,7 +4,7 @@
 // pixels alive, over → restart. Advisory lane tool (#3104 rung 3).
 import { openGame, launch } from './lib/harness.mjs'
 
-const { TT_SEEDS } = await import('../src/games/TidalRush/sim.js')
+const { TT_COURSES } = await import('../src/games/TidalRush/sim.js')
 
 const BASE = `http://localhost:${process.env.DEV_PORT || 5173}/retrogames`
 const browser = await launch()
@@ -1031,38 +1031,46 @@ try {
             if (!svg) return null
             const lab = document.querySelector('[data-tt-preview-label]')
             return {
-                bay: svg.getAttribute('data-tt-preview'),
+                key: svg.getAttribute('data-tt-preview'),
                 circles: svg.querySelectorAll('circle').length,
                 label: lab ? lab.textContent.trim() : '',
             }
         })
+        // #6861 item 5: in TIME TRIALS the chips pick the COURSE, not the bay —
+        // land on SUNNY deterministically (the mode walk above may have
+        // arrived on either bay's first course).
+        await page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'SUNNY')
+            if (b) b.click()
+        })
+        await wait(250)
         let pv = await preview()
         ok('picker: TIME TRIAL previews the fixed course (gate rhythm)',
-            !!pv && pv.circles === 11 && /SUNNY|STORM BAY · SAME EVERY ATTEMPT/.test(pv.label),
+            !!pv && pv.circles === 11 && /FIXED COURSE 1\/3 · SUNNY · SAME EVERY ATTEMPT/.test(pv.label),
             JSON.stringify(pv))
-        await page.evaluate(() => {
-            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'STORM BAY')
-            if (b) b.click()
-        })
-        await wait(250)
-        pv = await preview()
-        ok('picker: the course preview follows the bay chip',
-            !!pv && pv.bay === 'storm' && /STORM BAY · SAME EVERY ATTEMPT/.test(pv.label),
-            JSON.stringify(pv))
-        await page.evaluate(() => {
-            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'SUNNY BAY')
-            if (b) b.click()
-        })
-        await wait(250)
-        const bay = await page.evaluate(() => window.__tidalTest.probe().stage)
-        await page.evaluate((b) => localStorage.removeItem(`tidalrush.tt.${b}`), bay)
-        // real key: start — solo field on the bay's FIXED seed
+        // real keys: ◀ ▶ cycle the three courses — ▶ walks SUNNY → STORM →
+        // STORM II → SUNNY, and the preview rides the course.
+        for (const [want, label] of [
+            ['storm', 'FIXED COURSE 2/3 · STORM · SAME EVERY ATTEMPT'],
+            ['storm2', 'FIXED COURSE 3/3 · STORM II · SAME EVERY ATTEMPT'],
+            ['sunny', 'FIXED COURSE 1/3 · SUNNY · SAME EVERY ATTEMPT'],
+        ]) {
+            await page.keyboard.press('ArrowRight')
+            await wait(250)
+            pv = await preview()
+            ok(`picker: ▶ cycles the course to ${want}`,
+                !!pv && pv.key === want && pv.label === label, JSON.stringify(pv))
+        }
+        const courseKey = await page.evaluate(() => window.__tidalTest.ttCourse())
+        const courseSeed = TT_COURSES.find((c) => c.key === courseKey).seed
+        await page.evaluate((k) => localStorage.removeItem(`tidalrush.tt.${k}`), courseKey)
+        // real key: start — solo field on the course's FIXED seed
         await page.keyboard.press('Space')
         await wait(600)
         const started = await page.evaluate(() => window.__tidalTest.probe())
-        ok('TIME TRIAL starts solo on the bay\'s fixed seed',
-            started.screen === 'play' && started.field === 1 && started.seed === TT_SEEDS[bay],
-            `field=${started.field} seed=${started.seed} want=${TT_SEEDS[bay]} bay=${bay}`)
+        ok('TIME TRIAL starts solo on the course\'s fixed seed',
+            started.screen === 'play' && started.field === 1 && started.seed === courseSeed,
+            `field=${started.field} seed=${started.seed} want=${courseSeed} course=${courseKey}`)
         const bestChip = () => page.evaluate(() => {
             const el = [...document.querySelectorAll('div')].find((d) => /^BEST /.test(d.textContent.trim()))
             return el ? el.textContent.trim() : ''
@@ -1073,10 +1081,11 @@ try {
             for (let i = 0; i < 80 && !window.__tidalTest.probe().done; i++) window.__tidalTest.autoDrive(2000)
         })
         await wait(400)
-        const rec1 = await page.evaluate((b) => Number(localStorage.getItem(`tidalrush.tt.${b}`)), bay)
+        const rec1 = await page.evaluate((k) => Number(localStorage.getItem(`tidalrush.tt.${k}`)), courseKey)
         const sheet1 = await page.evaluate(() => document.body.textContent)
-        ok('run 1 records: the line writes the bay\'s best', Number.isFinite(rec1) && rec1 > 0, `rec=${rec1}`)
-        ok('run 1 sheet: TIME TRIAL · NEW RECORD', sheet1.includes('TIME TRIAL') && sheet1.includes('NEW RECORD'), '')
+        ok('run 1 records: the line writes the course\'s best', Number.isFinite(rec1) && rec1 > 0, `rec=${rec1}`)
+        ok('run 1 sheet: the course name rides the line',
+            sheet1.includes('SUNNY · FIXED COURSE · 3 LAPS') && sheet1.includes('NEW RECORD'), '')
         // run 2: the book is open — the BEST chip carries the record, and the
         // book never regresses (a slower run leaves the record standing).
         await page.keyboard.press('Space')
@@ -1086,7 +1095,7 @@ try {
             for (let i = 0; i < 80 && !window.__tidalTest.probe().done; i++) window.__tidalTest.autoDrive(2000)
         })
         await wait(400)
-        const rec2 = await page.evaluate((b) => Number(localStorage.getItem(`tidalrush.tt.${b}`)), bay)
+        const rec2 = await page.evaluate((k) => Number(localStorage.getItem(`tidalrush.tt.${k}`)), courseKey)
         const sheet2 = await page.evaluate(() => document.body.textContent)
         ok('run 2: the book only ever improves', Number.isFinite(rec2) && rec2 <= rec1, `rec2=${rec2} rec1=${rec1}`)
         ok('run 2 sheet: the clock answers — NEW RECORD or the BEST delta',
@@ -1095,7 +1104,7 @@ try {
         // book NOTHING and shows no record sheet. The book-only-improves law had
         // the run-2 leg; this is its DNF sibling. The voice side (the sting rides
         // the record guard) is pinned in tidalcheck.
-        const bookBefore = await page.evaluate((b) => localStorage.getItem(`tidalrush.tt.${b}`), bay)
+        const bookBefore = await page.evaluate((k) => localStorage.getItem(`tidalrush.tt.${k}`), courseKey)
         await page.keyboard.press('Space')
         await wait(600)
         // under way, nowhere near the line — a few seconds of autopilot on a
@@ -1107,12 +1116,41 @@ try {
         // abandon: the rider leaves — the run never crosses, the book never hears
         await page.evaluate(() => window.__tidalTest.setMode('attract'))
         await wait(500)
-        const bookAfter = await page.evaluate((b) => localStorage.getItem(`tidalrush.tt.${b}`), bay)
+        const bookAfter = await page.evaluate((k) => localStorage.getItem(`tidalrush.tt.${k}`), courseKey)
         const sheet3 = await page.evaluate(() => document.body.textContent)
         ok('DNF: an abandoned run writes the book nothing', bookAfter === bookBefore,
             `before=${bookBefore} after=${bookAfter}`)
         ok('DNF: no record sheet for a run that never reached the line',
             !sheet3.includes('NEW RECORD'), '')
+        // #6861 item 5: the third course — STORM II, the measured winner of the
+        // rung-39 sweep (seed 0x74740017, storm bay). The mode persists through
+        // the DNF abandon, so the course chips are still up: pick STORM II,
+        // race it, and the book gains its third column.
+        await page.evaluate(() => {
+            const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'STORM II')
+            if (b) b.click()
+        })
+        await wait(250)
+        pv = await preview()
+        ok('picker: the STORM II chip carries its own preview',
+            !!pv && pv.key === 'storm2' && /FIXED COURSE 3\/3 · STORM II · SAME EVERY ATTEMPT/.test(pv.label),
+            JSON.stringify(pv))
+        await page.keyboard.press('Space')
+        await wait(600)
+        const started2 = await page.evaluate(() => window.__tidalTest.probe())
+        const key2 = await page.evaluate(() => window.__tidalTest.ttCourse())
+        ok('STORM II starts solo on its measured seed',
+            started2.screen === 'play' && started2.field === 1 && started2.seed === 0x74740017 && key2 === 'storm2',
+            `field=${started2.field} seed=${started2.seed} course=${key2}`)
+        await page.evaluate(() => {
+            for (let i = 0; i < 80 && !window.__tidalTest.probe().done; i++) window.__tidalTest.autoDrive(2000)
+        })
+        await wait(400)
+        const rec3 = await page.evaluate(() => Number(localStorage.getItem('tidalrush.tt.storm2')))
+        const sheet4 = await page.evaluate(() => document.body.textContent)
+        ok('STORM II records: the third column writes', Number.isFinite(rec3) && rec3 > 0, `rec=${rec3}`)
+        ok('STORM II sheet: the course name rides the line',
+            sheet4.includes('STORM II · FIXED COURSE · 3 LAPS'), '')
     }
 
     if (process.env.SHOTS) {
