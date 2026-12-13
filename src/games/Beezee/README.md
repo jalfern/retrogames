@@ -27,6 +27,15 @@ meets Bug's Life.
 - **A stung bee drops its load** (`hurt`): the cost of carelessness is the
   trip, not a life. Wasps retreat 5 s after a sting; the gecko only snaps at
   bees *loitering slow* by its rock — a fast hive approach is the counterplay.
+- **The bird commits to a POINT, not to the bee** (#6906). The dive locks the
+  bee's position at commit and flies it ballistically — keep moving and it
+  misses, stand in the strike path and it still stings. A pass whose window
+  expires **departs and returns on a timer**; it can never become an inert
+  shadow. Two probes drove this: the old guided dive was a 15 m/s missile
+  against the bee's sprint (closest approach 0.71 m — unavoidable), and a miss
+  left `bird.on=true, t=-18` cruising forever. `beecheck` pins the lock + the
+  `dive` screech event, flee-survival, stand-still-stings, ballistic
+  alignment, and a 60 s shadow-free depart/return lifecycle.
 - **The autopilot holds ONE flower until dry.** "Nearest nectar each tick"
   made it mill between two blooms and starve with a full meadow around it.
 - The `else` after `if (!target && mustBank)` bound to the wrong `if` and
@@ -36,7 +45,8 @@ meets Bug's Life.
 ## Harnesses
 
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
-  death, wasps on leash), wind sign, UV gap hover, determinism,
+  death, wasps on leash), wind sign, UV gap hover, determinism, the bird's
+  committed strike + lifecycle (#6906),
   `--mutate` = wind sign / carry / UV flattened, each MUST go red.
   Two of the three first-run "survivals" were **bugs in the harness itself**
   (the probe chased its own recomputed offset shut; a print re-called the

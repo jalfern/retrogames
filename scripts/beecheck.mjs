@@ -191,6 +191,126 @@ for (let gi = 0; gi < GARDENS.length; gi++) {
     ok(path(0) === path(CFG.bankMax), 'bee trajectory moved with bankMax — bank leaked into physics')
 }
 
+// ---------------------------------------------------------------- bird hazard ----
+{
+    section('BIRD HAZARD (#6906 — a committed strike you can break away from; never an inert shadow)')
+    // Two probe findings this section exists to keep dead: the old dive re-homed
+    // on the bee's LIVE position every tick at 15 m/s (probe: closest approach
+    // 0.71 m against a full-climb sprint — a hit was certain, no counterplay),
+    // and a pass whose dive window expired cruised on forever at 18 m as an
+    // inert shadow (probe: bird.on=true, mode=cruise, t=-18 at g.t=30).
+    const hermit = (g) => { g.world.wasps.length = 0; g.world.webs.length = 0 }
+    // put the bird mid-dive, locked on the bee's CURRENT position, striking
+    // down from behind-above — the exact state the commit produces.
+    const forceDive = (g, bx, by, bz) => {
+        hermit(g)
+        const b = g.bee, bird = g.bird
+        b.x = bx; b.y = by; b.z = bz; b.vx = b.vy = b.vz = 0
+        b.grace = 0; b.stuck = 0; b.nectar = 0
+        bird.on = true; bird.mode = 'dive'; bird.t = 8
+        bird.x = bx - 8; bird.y = by + 9; bird.z = bz
+        bird.sx = bx; bird.sy = by; bird.sz = bz
+    }
+
+    // (0) the commit: cruise inside 14 m of a high bee with the window open
+    // locks the bee's position and screeches (the shell's cue rides this event).
+    {
+        const g = newGame(0)
+        hermit(g)
+        const b = g.bee, bird = g.bird
+        b.x = 10; b.y = 6; b.z = 10; b.vx = b.vy = b.vz = 0; b.grace = 0; b.stuck = 0
+        bird.on = true; bird.mode = 'cruise'; bird.t = 10
+        bird.x = b.x - 8; bird.y = 18; bird.z = b.z
+        step(g, {})
+        ok(bird.mode === 'dive', 'cruise inside 14 m of a high bee with the window open did not commit a strike')
+        ok(bird.sx === b.x && bird.sy === b.y && bird.sz === b.z,
+            `the strike did not lock the bee position at commit (lock ${bird.sx ?? '—'},${bird.sy ?? '—'},${bird.sz ?? '—'} vs bee ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)})`)
+        ok(g.events.some(e => e.type === 'dive'), 'the commit fired no dive event — the screech has nothing to ride')
+    }
+
+    // (1) counterplay: a bee that keeps moving is missed. Sprint straight away
+    // from the strike; the bird flies the LOCKED point, reaches it, pulls up.
+    {
+        const g = newGame(0)
+        forceDive(g, 10, 6, 10)
+        g.bee.yaw = Math.PI / 2 // +x, directly away from the bird's approach
+        let stung = false, sawPull = false
+        for (let i = 0; i < 5 * 60; i++) {
+            step(g, { thrust: true, sprint: true })
+            if (g.events.some(e => e.type === 'sting' && e.by === 'bird')) stung = true
+            if (g.bird.mode === 'pull') sawPull = true
+            if (sawPull && !g.bird.on) break
+        }
+        ok(!stung, 'a bee sprinting straight away from a committed dive was still stung — the strike is not committed')
+        ok(g.health === CFG.health, `the fleeing bee lost health (${g.health}/${CFG.health}) — something else reached it`)
+        ok(sawPull && !g.bird.on, 'the missed strike never pulled up and departed — the bird lingers')
+    }
+
+    // (2) the strike still stings: stand in the locked point and it hits.
+    // (Re-pin the bee each tick — wind would otherwise drift it off the point.)
+    {
+        const g = newGame(0)
+        forceDive(g, 10, 6, 10)
+        const hp0 = g.health
+        let stung = false
+        for (let i = 0; i < 3 * 60 && !stung; i++) {
+            g.bee.x = 10; g.bee.y = 6; g.bee.z = 10
+            g.bee.vx = g.bee.vy = g.bee.vz = 0
+            g.bee.grace = 0; g.bee.stuck = 0
+            step(g, {})
+            stung = g.events.some(e => e.type === 'sting' && e.by === 'bird')
+        }
+        ok(stung, 'a bee that does not break away was never stung — the committed strike lost its teeth')
+        ok(g.health === hp0 - 1, `the bird sting did not cost health (${g.health} vs ${hp0 - 1})`)
+    }
+
+    // (3) ballistic, not guided: dart the bee far away for one tick and the
+    // bird must keep flying the LOCKED point, not the bee's new one.
+    {
+        const g = newGame(0)
+        forceDive(g, 10, 6, 10)
+        g.bee.z += 40 // the bee darts; a guided missile would follow
+        const bird = g.bird
+        const x0 = bird.x, y0 = bird.y, z0 = bird.z
+        step(g, {})
+        const mx = bird.x - x0, my = bird.y - y0, mz = bird.z - z0
+        const n = Math.hypot(mx, my, mz) || 1
+        const tsx = bird.sx - x0, tsy = bird.sy - y0, tsz = bird.sz - z0
+        const nt = Math.hypot(tsx, tsy, tsz) || 1
+        const tbx = g.bee.x - x0, tby = g.bee.y - y0, tbz = g.bee.z - z0
+        const nb = Math.hypot(tbx, tby, tbz) || 1
+        const toStrike = (mx * tsx + my * tsy + mz * tsz) / (n * nt)
+        const toBee = (mx * tbx + my * tby + mz * tbz) / (n * nb)
+        ok(toStrike > 0.99, `the dive veered off its locked point (alignment ${toStrike.toFixed(3)}) — it is homing again`)
+        ok(toBee < 0.6, `the dive followed the bee's dart (alignment ${toBee.toFixed(3)}) — the strike is not committed`)
+    }
+
+    // (4) lifecycle: 60 s of low flight (bee under the 2.2 m strike line, so no
+    // dive may trigger) — every pass whose window expires must DEPART and later
+    // RETURN. Zero ticks may show the old shadow (on, cruising, t < -1).
+    {
+        const g = newGame(0)
+        hermit(g)
+        const b = g.bee
+        let shadow = 0, departures = 0, returns = 0
+        let wasOn = g.bird.on
+        for (let i = 0; i < 60 * 60 && !g.end; i++) {
+            b.x = 14; b.y = 1.3; b.z = 14
+            b.vx = b.vy = b.vz = 0; b.grace = 0; b.stuck = 0
+            g.health = 4
+            step(g, {})
+            const bird = g.bird
+            if (bird.on && bird.mode === 'cruise' && bird.t < -1) shadow++
+            if (wasOn && !bird.on) departures++
+            if (!wasOn && bird.on) returns++
+            wasOn = bird.on
+        }
+        ok(shadow === 0, `${shadow} ticks with the bird on, cruising and t < -1 — the inert shadow is back`)
+        ok(departures >= 1, `no pass departed in 60 s of low flight — the re-arm timer never fires`)
+        ok(returns >= 1, `the bird never came back in 60 s — departures without returns are a removed hazard, not a re-arm`)
+    }
+}
+
 // ------------------------------------------------------------------ mutations ----
 if (MUT) {
     section('MUTATIONS — each one MUST make a real check go red')
