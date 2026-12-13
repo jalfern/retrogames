@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { buildCourse, terrainY, openness, undulate, bankTurn, sceneryPlan, COURSE_COUNT, DS, WALL_X, SHELF_PROPS, slopePos } from '../src/games/SSX/course.js'
-import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, peakSkinLuma, SASTRUGI } from '../src/games/SSX/art.js'
+import { snowColor, buildTerrain, THEMES, GRIDS, SUN, GROOVE, TRACK_DARKEN, surfaceInfo, peaksRing, CLOUD_LAYER, cloudPlan, aerialHaze, hazeTier, peakSkinLuma, SASTRUGI } from '../src/games/SSX/art.js'
 import { makeGame, step } from '../src/games/SSX/sim.js'
 import { decide } from '../src/games/SSX/planner.js'
 
@@ -313,6 +313,25 @@ for (const f of ['course.js', 'sim.js', 'planner.js']) {
             /AdditiveBlending/.test(artSrc) && /sunDisc\.add\(halo\)/.test(artSrc))
         ok('#3900: cord amplitude rides flatness into the colour',
             /flatK\)\s*\*\s*rip/.test(artSrc) && SASTRUGI.open >= 2.4 * SASTRUGI.base)
+    }
+    // #6916 gap 2: faceted shading + tiered haze — the range reads as solid
+    // planes separated into layers, not flat cut-outs in one washed tone.
+    {
+        const artSrc = readFileSync(join(here, '..', 'src', 'games', 'SSX', 'art.js'), 'utf8')
+        ok('#6916: peak cones and caps shade facet-flat, not smooth',
+            (artSrc.match(/flatShading: true/g) || []).length >= 2
+            && /map: peakTex, flatShading: true/.test(artSrc))
+        ok('#6916: haze tiers into bands — zero at the near ridge, stepped above',
+            hazeTier(0) === 0 && hazeTier(0.52) > 0.3 && hazeTier(0.52) <= 0.52)
+        let tmono = true, jump = 0
+        for (let h = 0; h < 0.52; h += 0.005) {
+            const a = hazeTier(h), b = hazeTier(Math.min(0.52, h + 0.005))
+            tmono = tmono && b >= a
+            jump = Math.max(jump, b - a)
+        }
+        ok('#6916: the tier curve never descends and steps at a band edge', tmono && jump > 0.08)
+        ok('#6916: buildSky renders haze through the tier curve',
+            /hazeTier\(aerialHaze\(pk\.dist\)\)/.test(artSrc))
     }
     // #665 item 6: race-day grandstands at the finish, clear of gullies
     for (let c = 0; c < COURSE_COUNT; c++) {
