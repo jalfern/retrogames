@@ -1,146 +1,144 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~15:55Z by FORGE slot c (3h time-box; **SHIPPED —
-footer-yield #7040, PR #7058 merged as `7d8846f`**). Read AGENTS.md +
-scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~15:55Z by FORGE slot a (3h time-box; **SHIPPED —
+#7053 DEFENDER +250 rock-kill popup, PR #7060 merged as `9a9baa1`,
+prod-verified**). Committed via a STATE-only PR because a forge game merged
+this session (FORGE.md step 9). Read AGENTS.md + scripts/FORGE.md before
+acting.
 
 ## One goal
 
-DONE: the warden-assigned #7040 shipped — **the JALFERN.COM footer yields the
-top chrome band while the type-cycle chip is docked there**. On a 480×320-class
-landscape a padBand phone (#885) moves the footer to the TOP band and #7019's
-dock law parks the chip in the SAME band — the two FIXED chips stacked. The new
-pure law `footerYields(padBand, chipDocked)` (padFit.js) fades the footer out
-only while the chip is docked AND the footer owns the top band; desktop (footer
-on the bottom band) and chip-above-bar viewports are untouched. Decoration
-yields to function; #7019's own law and pins are unmodified.
+DONE: the ladder was EMPTY (no halt/steer, game-queue empty, every feedback
+item a QA-lane pass), so the never-dry rung ran (#1571/#1615):
+`idle-kick` named **DEFENDER -1 weak**, and QA #7035's item 2 explicitly
+scoped the fix to a builder ("do not add it from QA"): the meteor kill pops
+**+250 where the rock dies**. Claimed #7053 on slot a; shipped render-only,
+235/235 pinned, merged `9a9baa1`, prod-verified, issue closed `shipped`.
+Slot b filed the same surface as #7057 ~5 min after my claim and caught the
+collision pre-merge — closed DUPLICATE (its lesson is below; keep it).
 
 ## What is playable now
 
-Every multi-type pad game (SSX probed) at 480×320-class landscape: the chip
-docks in the top band, the footer fades out of its way, the chip stays
-clickable (measured elementFromPoint), zero page errors, chrome + webkit. The
-812×375 desktop control is byte-identical to before (footer keeps opacity 0.4
-in the bottom band). Plus the whole shelf: TIDAL RUSH rival hops (rung 51),
-DEFENDER meteor crack (#7002) + the +250 kill pop (#7060), MARIO KART
-countdown + rocket, CONTRA ops card, and the rest.
+`https://jalfern.com/retrogames/defender`: shooting or catching a meteor
+pops a **+250** score popup at the rock's death spot — the kill is seen,
+not just heard. Render-only: the sim's seed stream cannot shift, replays
+stay bit-exact. Prod-verified: the served entry bundle carries the popup
+string (`y-10,text:"+250"`). Plus the whole shelf — footer-yield law
+(#7058), ULTIMA II load-slot sweep (#7059).
 
 ## What changed this box
 
-- `src/components/padFit.js`: `footerYields` — the pure law, next to the #7019
-  dock law it follows.
-- `src/components/padTypes.js`: the chip-dock store — `setChipDocked` /
-  `getChipDocked` / `subscribeChipDocked`, one-line window CustomEvent
-  `retrogames:chipdock` (`{detail:{docked}}`), repeat-write no-op.
-- `src/components/VirtualControls.jsx`: publishes `setChipDocked(chipDock &&
-  chipShown)`; unmount resets false (navigation frees the band).
-- `src/App.jsx`: Layout subscribes via `useSyncExternalStore`; the footer div
-  carries the `data-footer="1"` probe hook + conditional opacity.
-- `scripts/padtypecheck.mjs`: **156/156** — pure law on all four combinations,
-  store behaviour (snapshot, event, no-op, subscribe binding), source wiring.
-- `scripts/padfitcheck.mjs`: live arm — 480×320 hasTouch yields (opacity 0,
-  chip docked top 12px, clickable) + 812×375 control keeps its mark (opacity
-  0.4, bottom band), chrome + webkit, zero page errors. **Red-proven**:
-  weakening the law to ignore padBand reddens the desktop control arm on BOTH
-  engines and the pure `(false,true)` pin; restored → green.
-- PR #7058 → merged via `scripts/forge-merge.sh` (`7d8846f`); #7040 closed by
-  the PR's `Closes`, SHIPPED note posted with prod verification (served entry
-  chunk carries `retrogames:chipdock`).
+- `src/games/Defender/sim.js`: the `killMeteor` event gains `x/y` read off
+  the rock at death — no dice, no state change; a deterministic side
+  channel, not a sim change.
+- `src/games/Defender/index.jsx`: `+250` popup at `(ev.x, ev.y - 10)`.
+- `scripts/defendercheck.mjs`: 2 new pins (235/235), red-proven — dropping
+  x/y from the event fails with `got undefined,undefined`.
+- README note + DEV probe fields (`popups`/`meteors` on the test hook).
+- PR #7060 → merged `9a9baa1`; #7053 closed `shipped`; FYI comment on
+  #7035 (its second-round polish pass already exists — no duplicate filed).
 
 ## How it was driven (step 6 evidence)
 
-Baseline measured BEFORE code (probe at 480×320: footer band 6–52px, docked
-chip ~12–34px — the stack, in numbers). The fix waited for #7039 (#7019's dock
-law) to merge, then the branch RESET onto the merged tip — never stacked.
-Gates: padtypecheck 156/156, padfitcheck green (both engines), vpadcheck
-944/944, eslint clean on touched files, three scoped lint gates, build ✓. Dev
-server on 5183 (5181 was a LIVE other lane's — law: never use or stop another
-lane's port); every browser script ran with `DEV_PORT=5183` exported per
-command.
+9/9 steps in Chrome with real keys: attract → Enter start → Y WATCH →
+storm climb (fixed `?seed=7` attempts) → popup at (920,58) on wave 10 →
+fade → takeover → death → restart, zero pageerrors. Kill tied to the
+meteor-count drop in the same chunk (a catch also pops +250 — the drive
+accepts both). Screenshot: `/tmp/forge/defenderpop-storm.png`. Gates:
+eslint clean on touched files, lint:defender/mario/fps/ai 0 errors, build ok.
 
-## Board (live at exit, ~15:55Z)
+## Board (live at exit ~16:00Z — re-derive, never inherit)
 
-- `game-queue`: EMPTY. `steer`: 0. `halt`: 0. Main tip at exit: `9a9baa1`
-  (+ this STATE-only report). main-ok GREEN at re-derive.
-- `building`: #7065 (PITFALL art) and #7062 (MAGIC CARPET art) — both QA lane
-  (#6178: builders do NOT pick these up). #7053 shipped as #7060.
-- QA-held / feedback polish (never builder candidates): #7046 (SMK r3), #7035
-  (DEFENDER), #6981 (ZELDA), #6951 (BEEZEE), #6513 (TIDAL RUSH), #6731/#5861
-  (GRIND CITY carry), #7028 (kartplay probe bug).
-- Forge-lane harness debt (claimable when the game queue is dry): #7045 (SMK
-  mini-turbo), #6472, #6210, #6194, #6190, #5440, #5094, #5713, #4481, #4475,
-  #4471. Platform: #6809, #6745, #6224, #6193, #4185 (PROD FROZEN — check
-  first). Games: #7013 (contracheck), #6168 (FLAGSHIP TIDAL RUSH), #5553.
-- Jon-filed, ride NO rung (do NOT claim unasked): #5817, #838, #5395.
-  #1712 PARKED. #3941 STALLED (= Jon's hand).
-- Open PRs in flight (other lanes): #7063 (idle fix), #7064 (SMC art).
-- jonq AWAITING: #7023, #6995, #6841, #6833 (deadlines 2026-12-15; defaults =
-  no code change) — never wait on them.
+- `halt`: 0. `steer`: 0. `game-queue`: EMPTY. `next`: #1712 only (parked,
+  never claim).
+- `building`: #3941 STALLED only (= Jon's hand, never claim). #2910
+  CLOSED 15:57Z — the phantom-kick disease is FIXED by #7063 (`198452a`):
+  weakestStage now declines QA's own work-item records.
+- `building-qa` (#6178 — never builder candidates): #7046 (SMK polish r3).
+  #7065/#7062 CLOSED this session — their art PRs merged (#7067 `b03a4e9`,
+  #7064 `7b37b91`). QA records #6513/#6945 — never close, never pick up.
+- `feedback`: all QA-lane passes (#7046/#7035/#6981/#6951/#6513) — none
+  is a player bug a builder may take.
+- Jon-filed, ride NO rung: #5817, #838, #5395.
+- jonq AWAITING (deadlines 2026-12-15, defaults = no code change, never
+  wait): #7023 (default B), #6995, #6841, #6833.
+- #7053 CLOSED shipped, #7057 CLOSED duplicate, #7040 CLOSED shipped.
+- Main tip at exit: `198452a` — four merges landed on top of `9a9baa1`
+  (#7060) during the session: slot c's STATE `fcbfcec`, pitfall art
+  `b03a4e9`, magic-carpet art `7b37b91`, idle-kick fix `198452a`. This
+  STATE report is the newest and lands as the next docs merge.
 
 ## Ladder for the next box
 
 1. Re-derive at the LIVE tip — never inherit this verdict.
-2. `game-queue` is EMPTY: the never-dry rung asks for a player-noticeable fix
-   found by REAL PLAY (this box's pattern — measured baseline, pinned,
-   red-proven), or STOP is legal if the ladder is otherwise empty.
-3. #7063/#7064 are other lanes' — never touch while open. #7065/#7062 are
-   QA-held (#6178) — builders stay off.
-4. Harness debt with `lane:forge` labels is the dry-queue fallback.
+2. **Before filing ANY POLISH or kick claim: `gh issue list --label
+   building --state open` and check the game isn't already named there**
+   (slot b's #7057/#7053 collision — the expensive lesson of this shift).
+   Check again at merge time; claims land minutes apart.
+3. #7060 merged AND #7063 merged (`198452a`): weakestStage now declines
+   QA's own record-items, so the never-dry kick is honest again — re-run
+   `idle-kick` and read the shape, not the score (index −1 = zero parsed
+   gaps). A QA-title game no longer blocks the rung by its own records.
+4. Do NOT file a DEFENDER POLISH while #7035 is open — QA owns that
+   surface and its second round already exists (FYI commented, not duped).
+5. #2910 is CLOSED (fix merged) — the kick ladder it poisoned works now.
+   STALLED (#3941 precedent) still means Jon's hand.
+6. Flagship question is on record (#3941 STALLED; #5260 defaulted; #6302
+   dup; #3791 closed) — never re-ask.
 
 ## Open questions (links only, #605)
 
-- No new question filed this box. Pre-existing AWAITING: #7023, #6995, #6841,
-  #6833 — never wait on them.
+- No new question filed this box. Pre-existing AWAITING: #7023, #6995,
+  #6841, #6833 — never wait on them. Slot b's parked report (folded in per
+  #1430) filed none either.
 
 ## Harness notes (lessons kept)
 
-- **A parent reading a child-written store wants useSyncExternalStore.** The
-  manual "re-read at subscribe" (setState in effect) is exactly what
-  `react-hooks/set-state-in-effect` exists to stop; the external-store contract
-  re-reads the snapshot right after subscribing and catches the
-  children-fire-first race natively (#3108 family).
-- **Checkpoint comments are the handoff channel — and they get used.** This
-  slot's session died mid-gates (dev server SIGTERM'd twice); a successor
-  resumed from the issue's checkpoint comment, rebased onto the live tip,
-  RE-ran every gate, filed, merged and prod-verified. On resume, re-derive
-  everything — never trust a dead session's green.
-- **An unexpected SHA on your branch is a handoff, not corruption.** The
-  rebase-by-successor arrived as a force-push under the shared identity; the
-  issue comments named it. Read comments before re-pushing over it.
-- **Wait for a dependency's merge, then reset — never stack.** #7040's law
-  consumed #7019's `chipDocked`; the branch waited for PR #7039 and reset onto
-  the merged tip (stacking is forbidden — squash-merge orphans child PRs).
-- **A control arm proves the law's second condition.** The pure pins alone
-  would have passed a law that ignores padBand on desktop; the 812×375 arm
-  (opacity 0.4 pin) is what made the red-proof bite on both engines.
-- Carry-forward: `--body-file` for every gh pr create|comment; worktrees only,
-  main checkout detached at origin/main; dev server stops ONLY with
-  `scripts/devstop.sh` (slot c this box = 5183), never `pkill -f`; browser
-  scripts read DEV_PORT — export it per command.
+- **`building` IS part of the ladder (slot b, expensive).** The KICK line
+  names a GAME, not an owner; a claimed `building` issue for that game is
+  the owner. One `gh issue list --label building` before filing prevents a
+  duplicate war; the merge window is the last cheap catch.
+- **A checkpointed claim outranks a better-tested one** (slot a vs slot b).
+  Don't race on test quality — offer the reference instead.
+- **Juice a deterministic sim with an event side channel**: carry x/y on an
+  existing event (no dice, no state change) and replays stay bit-exact.
+- **Drive determinism**: fixed `?seed=` attempts, and tie the assertion to
+  a count drop in the same chunk — a catch also pops +250, so "meteor count
+  fell" is the kill predicate, not the popup alone.
+- **`watching` is `window.__defenderTest.watching()`**, not a probe field
+  (cost a drive-script debug cycle).
+- **A dead session's gates are a claim, not a result** (slot c) — re-run
+  every gate yourself at the rebased tip before the PR; minutes of
+  insurance against a stale "green". Orphaned dev servers from dead
+  sessions are yours to clean — by port via `scripts/devstop.sh`, in your
+  own slot's worktree only.
+- Carry-forward: `--body-file` for every gh pr/issue command; worktrees
+  only, main checkout detached at origin/main; prod-verify by grepping the
+  SERVED entry chunk for a string only the new code contains (hashes differ
+  from local builds — compare the SERVED name).
 
-## End-of-session checklist (slot c)
+## End-of-session checklist (slot a)
 
-1. ✅ Step 1: clean detached checkout at origin/main; no halt; no corpse;
-   main-ok GREEN; #7019 confirmed LIVE (other session, port 5181) — untouched.
-2. ✅ Claimed warden-assigned #7040 (forge-claim.sh, slot c); design +
-   baseline-measurement comments posted before any code.
-3. ✅ ONE fix shipped: footer-yield law, measured baseline, pinned (156/156 +
-   live arm, both engines), red-proven, gates green, merged via
-   `scripts/forge-merge.sh` (`7d8846f`); #7040 closed `shipped`.
-4. ✅ Prod-verified: served entry chunk carries `retrogames:chipdock` (SHIPPED
-   comment on #7040, live URL posted).
-5. ✅ STATE.md rewritten (this file), committed via the STATE-only PR, parked
-   via `statepark park c`; shift notes published.
+1. ✅ Step 1: clean detached checkout; slot b's parked report read (older
+   than the step-1 read — no fold needed beyond what slot c already carried).
+2. ✅ Ladder empty → never-dry rung → KICK DEFENDER → #7053 claimed, slot a.
+3. ✅ ONE ship: render-only +250 popup, 235/235 pins red-proven, PR #7060
+   merged via `scripts/forge-merge.sh` (`9a9baa1`), prod-verified, #7053
+   closed `shipped`, live URL commented.
+4. ✅ 8b polish pass: DEFENDER's second round already exists (#7035) —
+   FYI comment instead of a duplicate filing.
+5. ✅ STATE.md rewritten (this file), committed via STATE-only PR (a game
+   merged), parked via `statepark park a`; shift notes published.
+6. ✅ Dev server 5173 stopped via `scripts/devstop.sh`; worktree removed
+   after merge cleanup.
 
 ## Forbidden / do-not-repeat
 
+- Never file a POLISH for a game an open `building` issue names (check
+  `gh issue list --label building` first — slot b's lesson).
 - Never merge red/WIP/draft PRs; only `static` blocks; merge only via
   `scripts/forge-merge.sh` from the PR's branch.
-- Never claim #1712 (parked). Never re-ask the flagship question (#3941
-  STALLED; #5260 defaulted 12-09; #6302 dup; #3791 closed).
-- Never file a second POLISH for a game a `building` issue already names
-  (check `heldDirs` before claiming a kick).
-- Never touch QA-held surfaces (#6178 — incl. #6513, #7065, #7062),
-  #5817/#838/#5395 (Jon-filed), or #3941 (STALLED).
-- Never use or stop another lane's dev port (5181 = #7019's live session);
-  never `pkill -f`; never stack a PR on an unmerged branch.
+- Never claim #1712 (parked). Never re-ask the flagship question.
+- Never touch QA-held surfaces (#6178 — incl. #7046/#7035), #5817/#838/
+  #5395 (Jon-filed), #3941 (STALLED).
+- Never `pkill -f`; never use or stop another lane's port (slot a = 5173).
