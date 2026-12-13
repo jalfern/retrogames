@@ -16,7 +16,7 @@ import { exposeGame, unexposeGame, exposeFeedbackState, unexposeFeedbackState, s
 import { makeGame, step, autoPad, respawn, stateOf, stateHash, courseFor, STAGE_COUNT, SIM_MS, DT } from './sim.js'
 import { moverDeck, sweeperBar, STAGES, MARBLE_R } from './course.js'
 import { plateTone, skyAmbience } from './plates.js'
-import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost } from './ghost.js'
+import { PHASE_TICKS, pushPose, poseAt, crossingTimes, deltaAt, stationAt, overtakeFlip, loadGhosts, saveGhost, loadGhostOn, saveGhostOn } from './ghost.js'
 import { makeSky, makeEnv, makeClouds, buildStage, makeBumper, makeDeck, makeBar, makeGate, makeMarble, makeGoal, makeSparks, sparkSpawn, sparkStep, SKY_PALETTES } from './art.js'
 
 const PRESS = 'PRESS ANY KEY OR TAP'
@@ -29,6 +29,7 @@ const MESSAGES = [
     'TIME THE SWEEPING BARS · THE OPEN SIDE WAITS',
     'SPACE / A: TRICK HOP — SKIPS BARS, COSTS SPEED',
     'HOLD A AIRBORNE: EVERY SPIN LANDED = +150',
+    'G: HIDE THE GHOST — RACE THE SHELF ALONE',
     'GATES ARM FOR SHELVES 6 TO 10 · FALL LATE, RETURN AT THE GATE',
     'GOLD SILVER BRONZE · TEN SKY SHELVES',
 ]
@@ -179,6 +180,7 @@ const MarbleRushGame = () => {
         let ghostTumble = 0
         let ghostSign = 0              // last delta side (-1 ahead, +1 behind); 0 = no reading yet this run
         let deltaPop = 0               // overtake-pop timer (s): the GHOST box pulses on a sign flip (#7149)
+        let ghostOn = loadGhostOn(localStorage) // visibility toggle (#7149): G hides the best-run memory; shell-side only — the sim never sees it
 
         // the stage's ghost, if a best run was ever recorded for it
         const ghostFor = (idx) => {
@@ -319,6 +321,22 @@ const MarbleRushGame = () => {
             // your best run, falling when it passes you
             overtake: () => { audioController.playTone(880, 0.07, 'square', 0.09); audioController.playTone(1318, 0.1, 'square', 0.075, 0.07) },
             caught: () => audioController.playSweep(520, 260, 0.14, 'square', 0.08),
+            // ghost toggle (#7149): a quiet UI blip — rising when the ghost
+            // comes back, falling when it hides
+            ghost: (on) => audioController.playSweep(on ? 330 : 520, on ? 520 : 330, 0.09, 'triangle', 0.07),
+        }
+
+        // Ghost visibility toggle (#7149): G hides the best-run memory — the
+        // mesh, its trail, the pace mark and the GHOST delta all go dark
+        // together (the draw loop gates on `ghostOn`); the sim never sees any
+        // of it. Hiding resets the sign memory, so the first reading after it
+        // comes back is quiet again — no stale overtake pop. The choice
+        // persists to the store (loadGhostOn/saveGhostOn in ghost.js).
+        function toggleGhost() {
+            ghostOn = !ghostOn
+            saveGhostOn(localStorage, ghostOn)
+            if (!ghostOn) { ghostSign = 0; deltaPop = 0 }
+            sfx.ghost(ghostOn)
         }
 
         function drainEvents() {
@@ -527,7 +545,9 @@ const MarbleRushGame = () => {
             // the ghost (#7136): your best run replayed beside you — same
             // pointOf lift as the player marble, translucent, shadowless.
             // It collides with nothing; a memory of a pace, not an obstacle.
-            if (ghost && screenRef.current !== 'attract') {
+            // G toggles the whole presence off (#7149): the else branch hides
+            // the mesh and drains the trail, same as a fall or a parked ghost.
+            if (ghost && ghostOn && screenRef.current !== 'attract') {
                 const gp = poseAt(ghost.d, gs.tick)
                 if (gp) {
                     const gh = course.headingOf(gp.s)
@@ -614,9 +634,10 @@ const MarbleRushGame = () => {
             if (hud.speed) hud.speed.firstChild.nodeValue = String(Math.round(gs.v * 3.6))
             if (hud.prog) hud.prog.style.width = `${Math.round((gs.s / course.len) * 100)}%`
             // ghost juice (#7149): the pace mark — where your best run was at
-            // this moment of your clock, ticked along the progress bar
+            // this moment of your clock, ticked along the progress bar. The
+            // G toggle (#7149) darkens it with the rest of the ghost.
             if (hud.gmark) {
-                const at = ghost && screenRef.current !== 'attract' && gs.t > 0.6 ? stationAt(ghost.x, gs.t) : null
+                const at = ghost && ghostOn && screenRef.current !== 'attract' && gs.t > 0.6 ? stationAt(ghost.x, gs.t) : null
                 if (at != null) {
                     hud.gmark.style.left = `${Math.max(0, Math.min(100, (at / course.len) * 100))}%`
                     hud.gmark.style.opacity = 0.9
@@ -625,8 +646,10 @@ const MarbleRushGame = () => {
             if (hud.best) hud.best.textContent = bestRef.current[gs.stageIdx] != null ? `BEST ${fmt(bestRef.current[gs.stageIdx])}` : `PAR ${fmt(course.par)}`
             if (hud.delta) {
                 // the race is legible: signed seconds ahead (−, green) or
-                // behind (+, amber) your best run at your current station
-                const racing = ghost && screenRef.current !== 'attract' && !gs.falling && gs.t > 0.6
+                // behind (+, amber) your best run at your current station;
+                // hidden while the ghost toggle (#7149) is off — a dark GHOST
+                // box is the promise that the memory is not racing you
+                const racing = ghost && ghostOn && screenRef.current !== 'attract' && !gs.falling && gs.t > 0.6
                 if (racing) {
                     const d = deltaAt(ghost.x, gs.t, gs.s)
                     if (d != null) {
@@ -726,6 +749,10 @@ const MarbleRushGame = () => {
                 return
             }
             if (pausedRef.current) return
+            // ghost visibility toggle (#7149): play-screen only — in attract
+            // and over, any key still means "roll on" (a G press there starts
+            // or advances, it does not toggle)
+            if (screenRef.current === 'play' && e.code === 'KeyG') { toggleGhost(); return }
             keys.add(e.code)
             if (screenRef.current === 'attract') {
                 if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -786,6 +813,8 @@ const MarbleRushGame = () => {
                     pop: deltaPop > 0,
                     trail: trailN,
                     mark: hudRef.current.gmark ? { op: hudRef.current.gmark.style.opacity, left: hudRef.current.gmark.style.left } : null,
+                    // ghost visibility toggle (#7149): the switch state
+                    on: ghostOn,
                 }),
             }
             mountDbg({
