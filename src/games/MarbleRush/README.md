@@ -1,4 +1,4 @@
-# MARBLE RUSH (#3107, rungs 1–2)
+# MARBLE RUSH (#3107, rungs 1–3)
 
 A fancier marble roller, original 3D, hanging in the sky — the modern sibling
 of MARBLE MADNESS (which stays the faithful 1984 game). In the spirit of Super
@@ -34,7 +34,10 @@ Monkey Ball / Marble Blast, with none of their names, courses or art.
   speed capped by the tightest curve ahead, throttle committed before a kicker.
   The player's trick hop (`pad.a` — Space/A) pops off any grounded deck for
   ~0.47 s at a 12% speed cost; air skips sweeper knocks, and a down over open
-  sky still falls — `autoPad` never hops, so bot hashes are untouched.
+  sky still falls — `autoPad` never hops, so bot hashes are untouched. The
+  trick spin (#7116) rides the same held A: airborne, it winds the marble up
+  at `SPIN_RATE`, every completed rotation is a trick, and the stack banks at
+  `TRICK_SCORE` each on landing — a gap-fall loses it whole.
 - `art.js` — MODERN bar: floor ribbons extruded through `pointOf` with per-
   segment plate shading, seam bands and start/finish checkers; neon edge-rail
   tubes along every solid run; PMREM env cube from a procedural equirect
@@ -49,7 +52,8 @@ Monkey Ball / Marble Blast, with none of their names, courses or art.
   (autopilot preview + ◀ ▶ shelf picker), GO countdown, medal cards,
   persistent per-stage bests (`localStorage` key `marble-rush-best-v1`),
   fall→retry, post-gate fall → "THE GATE REMEMBERS" → Space respawns at the
-  gate, `?` PauseOverlay, stick pad (`VirtualControls`), `tapStart`.
+  gate, `?` PauseOverlay, stick pad (`VirtualControls`), `tapStart`, trick
+  pops (SPIN ×n mid-air, TRICK ×n +pts banking, LOST ×n on a gap-fall).
 
 ## Determinism
 
@@ -63,13 +67,14 @@ on purpose.
 ## Verify
 
 ```bash
-npm run rollercheck                 # 70 checks: rules, verbs, win-by-bot, parity bridge, surface tone, trick hop
+npm run rollercheck                 # 78 checks: rules, verbs, win-by-bot, parity bridge, surface tone, trick hop, trick spin
 npm run rollercheck -- --browser  #  + 13 Chrome-drive checks incl. the gate-flow UX
 node scripts/rollercheck.mjs --mutate            # edge fall muted     → red
 node scripts/rollercheck.mjs --mutate=budget    # grip budget muted   → red
 node scripts/rollercheck.mjs --mutate=sweep     # bar knock muted     → red
 node scripts/rollercheck.mjs --mutate=gate      # gate arming muted   → red
 node scripts/rollercheck.mjs --mutate=hop       # trick hop muted     → red
+node scripts/rollercheck.mjs --mutate=spin      # trick spin muted    → red
 CONTRACT_ONLY=marble-rush npm run contractcheck
 ```
 
@@ -83,12 +88,16 @@ off the bot; humans earn it differently.
 
 ## Honest gaps (rung 3+ backlog)
 
-1. Trick system partial — the TRICK HOP ships (Space/A pops off the deck at a
-   12% speed cost; air skips sweeping bars, sim.js pins + `--mutate=hop`), but
-   spins/tricks-with-points are still absent. The hop rides the pad's existing
-   A button and Space — the one-analog-vector steering and the tilt contract
-   (#3129) are untouched, and autoPad never presses it, so every pinned bot
-   line and hash baseline predates and survives it.
+1. Trick system — **CLOSED by #7116**: the spin ships. Hold A (Space/pad A)
+   while airborne and the marble winds up at `SPIN_RATE`; every completed
+   rotation is a trick, banked at `TRICK_SCORE` on landing, lost whole if the
+   gap catches you mid-run (sim.js pins + `--mutate=spin`; pops and the
+   swirl wind-up live in index.jsx). The hop (#3224) stays the launch verb —
+   note it is a *held* state, so holding A re-hops on the landing tick and
+   the spin farms fastest on the flat; curves (0.35× steer authority while
+   airborne) and gaps keep it honest. `autoPad` never presses A, so every
+   pinned bot line and hash baseline survives it, and the one-analog-vector
+   steering + tilt contract (#3129) stay untouched.
 2. Ghost of your best run (or a rival marble) racing the shelf.
 3. Tilt controller — deliberately untouched: the pad `method: 'stick'` shape
    is the contract the platform tilt issue will drive.
