@@ -88,6 +88,12 @@
 //      spawn floor, the lift floor and the life base in the draw loop, the push
 //      gate, and the consequence — the worst wisp (lowest spawn × lowest lift ×
 //      shortest life) still ends above the hull top (+6.2);
+//   19. wayfinding (QA #6945 item 2) — salvageTarget(g) is the pure read of
+//      "where next": carrying → the nearest rig; empty → the nearest SURVEYED
+//      wreck, else the nearest wreck (the survey target — a first-timer gets a
+//      heading from the first second); done or empty field → null. The HUD
+//      line and the off-frame chevron are presentation mirrors; nothing
+//      enters stateOf or the hash;
 //
 // Run: npm run skyhookcheck                 (green)
 //      node scripts/skyhookcheck.mjs --mutate          (survey hold dead → red)
@@ -131,6 +137,10 @@
 //      node scripts/skyhookcheck.mjs --mutate=t1drift      (the T1 cadence drifts → red)
 //      node scripts/skyhookcheck.mjs --mutate=teasedead    (the tease reach dies → red)
 //      node scripts/skyhookcheck.mjs --mutate=teaseinside  (inside the rim leaks → red)
+//      node scripts/skyhookcheck.mjs --mutate=salvage-surveyedskip (surveyed-first dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=salvage-carrying (the carry gate dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=salvage-bearing (the bearing math dies → red)
+//      node scripts/skyhookcheck.mjs --mutate=salvage-donegate (the done gate dies → red)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -257,6 +267,18 @@ if (MUT) {
         // the rim stops biting — inside the cell the tease leaks too (the
         // §18 inside pin goes red: windAt owns the air in there).
         teaseinside: { from: 'const e = d - c.r', to: 'const e = d', note: 'inside the rim leaks — the tease bites where windAt owns the air' },
+        // #6945 item 2: the surveyed-first preference dies — the law points at
+        // an unsurveyed wreck while a surveyed one waits (the §19 pin goes red).
+        'salvage-surveyedskip': { from: "at(g.wrecks.filter((w) => w.surveyed), 'wreck') || at(g.wrecks, 'wreck')", to: "at(g.wrecks, 'wreck')", note: 'surveyed-first dies — the law ignores which wreck is winchable' },
+        // #6945 item 2: the carry gate dies — while a load hangs the law still
+        // points at wrecks instead of the delivery rig.
+        'salvage-carrying': { from: "const carrying = g.winch.state === 'hooked' || g.winch.state === 'hauling'", to: 'const carrying = false', note: 'the carry gate dies — a load in the hook gets no rig' },
+        // #6945 item 2: the bearing math dies — atan2 args swapped, the HUD
+        // bearing reads the complement of the truth.
+        'salvage-bearing': { from: 'bearing: Math.atan2(best.x - s.x, best.z - s.z)', to: 'bearing: Math.atan2(best.z - s.z, best.x - s.x)', note: 'the bearing math dies — the arrow points at the complement' },
+        // #6945 item 2: the done gate dies — the law still points after the
+        // area is cleared.
+        'salvage-donegate': { from: 'if (!g || g.done) return null', to: 'if (!g) return null', note: 'the done gate dies — the law points after the clear' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -285,7 +307,7 @@ const {
     RIG_QUOTA, RIG_QUOTA_AREA_STEP, QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, TIER_PAY, RIG_URGENT_LOITER,
     moonDim, MOON_REACH, MOON_DIM_MAX, MOON_LIFE_FADE,
     contractBoard, boardDirty, rigDeckY, rigPay, quotaPay,
-    cellTease, TEASE_REACH,
+    cellTease, TEASE_REACH, salvageTarget,
 } = await import('../src/games/SkyhookSalvage/sim.js')
 const { buildSeaMesh, buildRig, TIER_BEACON, tierBeacon, TIER_FLARE, tierFlare } = await import('../src/games/SkyhookSalvage/art.js')
 
@@ -2266,6 +2288,100 @@ console.log('SKYHOOK SALVAGE — skyhookcheck (slice 8: the rig reads its own ta
             src.includes('vz += teaseNow.z * teaseNow.tease * 0.45') &&
             src.includes('if (e >= 0 && e < TEASE_REACH && rainRng() < 0.3 * (1 - e / TEASE_REACH))'),
             'the renderer must read the tease law every frame')
+    }
+}
+
+// — 19. wayfinding (QA #6945 item 2) — the one target worth heading for —
+// salvageTarget(g): carrying → nearest rig; empty → nearest SURVEYED wreck,
+// else nearest wreck (the survey target); done/empty field → null. Pure read:
+// the hash never sees it. The HUD line and the off-frame chevron mirror it.
+{
+    const field = () => {
+        const g = makeGame(4242)
+        g.wrecks = [
+            { x: 100, z: 0, surveyed: true, progress: SURVEY_HOLD, kind: 0, tilt: 0, mast: 1 },
+            { x: -60, z: 0, surveyed: false, progress: 0, kind: 1, tilt: 0, mast: 1 },
+            { x: 0, z: 200, surveyed: true, progress: SURVEY_HOLD, kind: 2, tilt: 0, mast: 1 },
+        ]
+        g.rigs = [
+            { x: 0, z: -300, tier: 1, contract: 2, contractLen: 2, delivered: 0, derrick: 0, placed: [] },
+            { x: 400, z: 0, tier: 1, contract: 2, contractLen: 2, delivered: 0, derrick: 0, placed: [] },
+        ]
+        g.ship.x = 0; g.ship.z = 0
+        return g
+    }
+    // (a) empty → surveyed-first, not nearest: the unsurveyed at 60 m loses
+    // to the surveyed at 100 m — the winchable one is the job.
+    {
+        const tg = salvageTarget(field())
+        ok('salv: empty — surveyed first, not nearest',
+            tg && tg.kind === 'wreck' && tg.x === 100 && Math.abs(tg.dist - 100) < 1e-9,
+            tg ? `${tg.kind} @ ${tg.x},${tg.z} d ${tg.dist}` : 'null')
+    }
+    // (b) zero surveyed → the nearest wreck IS the survey target — a
+    // first-time player gets a heading from the first second (#6945's ask).
+    {
+        const g = field()
+        g.wrecks.forEach((w) => { w.surveyed = false })
+        const tg = salvageTarget(g)
+        ok('salv: nothing surveyed — the nearest wreck is the survey target',
+            tg && tg.kind === 'wreck' && tg.x === -60 && Math.abs(tg.dist - 60) < 1e-9,
+            tg ? `${tg.kind} @ ${tg.x} d ${tg.dist}` : 'null')
+    }
+    // (c) carrying → the nearest rig, whatever the field holds.
+    {
+        const g = field()
+        g.winch.state = 'hooked'
+        const tg = salvageTarget(g)
+        ok('salv: carrying — the nearest rig, not a wreck',
+            tg && tg.kind === 'rig' && tg.z === -300 && Math.abs(tg.dist - 300) < 1e-9,
+            tg ? `${tg.kind} @ ${tg.x},${tg.z} d ${tg.dist}` : 'null')
+    }
+    // (d) the bearing convention — atan2(dx, dz), the heading's own frame
+    // (fx = sin h, fz = cos h), the same as steerTo's.
+    {
+        const g = field()
+        g.ship.z = 150                    // the wreck at (0,200) is dead ahead (+z)
+        const tg = salvageTarget(g)       // heading 0 → nose along +z
+        ok('salv: bearing — dead ahead reads 0 in the heading convention',
+            tg && tg.x === 0 && tg.z === 200 && Math.abs(tg.bearing) < 1e-12 && Math.abs(tg.dist - 50) < 1e-9,
+            tg ? `bearing ${tg.bearing} d ${tg.dist}` : 'null')
+        const g2 = field()
+        g2.ship.heading = Math.PI / 2     // nose along +x → the (100,0) wreck is dead ahead
+        const tg2 = salvageTarget(g2)
+        ok('salv: bearing — a 90° nose reads the +x wreck dead ahead too',
+            tg2 && tg2.x === 100 && Math.abs(tg2.bearing - Math.PI / 2) < 1e-12,
+            tg2 ? `bearing ${tg2.bearing}` : 'null')
+    }
+    // (e) the gates — done, empty field, null input all read null.
+    {
+        const g = field(); g.done = true
+        ok('salv: done — the law points at nothing', salvageTarget(g) === null)
+        const g2 = field(); g2.wrecks = []; g2.rigs = []
+        ok('salv: empty field — null', salvageTarget(g2) === null)
+        ok('salv: null input — null', salvageTarget(null) === null)
+    }
+    // (f) purity — reads the field, never writes it; the hash never sees the law.
+    {
+        const g = field()
+        const snap = JSON.stringify({ wrecks: g.wrecks, rigs: g.rigs, ship: g.ship, winch: g.winch })
+        const h0 = hashState(g)
+        for (let i = 0; i < 50; i++) salvageTarget(g)
+        ok('salv: pure — 50 reads move nothing, and the hash is untouched',
+            JSON.stringify({ wrecks: g.wrecks, rigs: g.rigs, ship: g.ship, winch: g.winch }) === snap &&
+            hashState(g) === h0)
+    }
+    // (g) the render mirrors the law — the HUD line and the chevron read it.
+    {
+        const src = readFileSync(join(root, 'src/games/SkyhookSalvage/index.jsx'), 'utf8')
+        ok('salv: the HUD line reads the law — bearing relative to the nose + distance',
+            src.includes('const tg = salvageTarget(gs)') &&
+            src.includes('SALV ${String(Math.round(rel) % 360).padStart(3, \'0\')}° ${Math.round(tg.dist)}m'),
+            'the loop must read the wayfinding law every frame')
+        ok('salv: the chevron is off-frame only — rings and crowns mark the on-frame target',
+            src.includes('const tg = playing && !devCam ? salvageTarget(gs) : null') &&
+            src.includes('if (tmpV.z > 1) { nx = -nx; ny = -ny }'),
+            'the chevron must project, flip behind, and hide on-frame')
     }
 }
 

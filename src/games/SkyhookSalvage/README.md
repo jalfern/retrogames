@@ -561,6 +561,50 @@ a velocity nudge on rain streaks only, not a hull buffet (the tease is a *warnin
 hull still feels `windAt` inside); and the fringe hugs the rim rather than the whole
 approach cone — a cell 150 m off still reads fair, by the reach's law.
 
+## The way home is named (QA polish, #6945 item 2)
+
+The first-time player's ask that broke the run: *"couldn't find any wreck or rig again."*
+The field has five wrecks and two rigs scattered over a kilometre of night sea, and the
+only marks were rings that dim past a few hundred metres. Item 2 asked for wayfinding;
+one pure law and two presentation mirrors shipped. Items 1/3/4 of #6945 stay open with QA.
+
+- **The law** (sim.js, the `windAt`/`moonDim`/`cellTease` pattern): `salvageTarget(g)` —
+  the one target worth heading for next. Carrying (`hooked` or `hauling`) → the nearest
+  **rig**; empty → the nearest **surveyed** wreck (the winchable one), and with nothing
+  surveyed yet the nearest **wreck** — the survey target, so a first-timer has a heading
+  from the first second. `done` or an empty field → `null`. Stowed wrecks leave `g.wrecks`
+  (the sim filters them), so no done/stowed filter is needed here. Pure: reads state,
+  never moves it, no rng; the hash never sees it. `bearing` follows the heading
+  convention (`atan2(dx, dz)`, the same as `steerTo`).
+- **The HUD line** (index.jsx): `SALV 017° 118m` in the right instrument column between
+  HDG and SPD — the bearing relative to the nose (0 = ahead, 0–360) + distance, wreck in
+  the ring's warm `#ffb35c`, rig in the beacon amber `#ffc857`, dimmed `---` when the law
+  reads null. DOM refs like every other HUD line — no React re-render per frame.
+- **The off-frame chevron** (index.jsx): rings and crowns already mark an on-frame
+  target, so the chevron fires ONLY when the law's target is off camera. The target is
+  projected through the chase camera; behind the camera plane it flips through the
+  centre; otherwise it clamps to the rim (0.88 margin) and the `▲` glyph rotates to point
+  at it (`atan2(nx, ny)` — screen-x right, NDC-y up). Hidden in attract and in the DEV
+  deck cam. DOM element, `pointerEvents: none`, positioned by the draw loop.
+- **The harness**: skyhookcheck §19 — surveyed-first over nearest, the zero-surveyed
+  fallback, rig-while-carrying, the bearing convention at 0° and 90° noses, the
+  done/empty/null gates, purity across 50 reads with the hash untouched, and the render
+  mirrors source-pinned (HUD line, chevron project/flip/hide). **234/234**; the
+  `salvage-surveyedskip`, `salvage-carrying`, `salvage-bearing` and `salvage-donegate`
+  mutants each go red on a §19 pin.
+- **DEV proof**: `__skyhookTest.salvage()` returns the law's live read (`kind`, `dist`,
+  `bearing`, `rel` — the nose-relative degrees the HUD wears); DebugKit gains a
+  `salv <kind> <dist>m` line.
+
+**Honest gaps (item 2):** the chevron is a rim arrow, not a path — it says "that way",
+not "go there"; terrain-free ocean means a straight line is the path, but a rig's legs
+still ask for the manual clearance the jacket law teaches. The HUD line names ONE target
+— while two surveyed wrecks sit on opposite bearings the player reads the nearer and
+must bank for the other (the survey ring still marks both). And the law is the renderer's
+read only: the autopilot keeps its own covered-wreck preference (slice 12's pacing law),
+so attract flight and the player's arrow can momentarily disagree — the arrow never
+moves the sim, by design.
+
 ## Attract mode is the win proof
 
 The title screen flies `autopilotPad` — the same autopilot `skyhookcheck` graduates on. A done
