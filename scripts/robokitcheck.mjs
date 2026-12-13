@@ -542,11 +542,16 @@ console.log(failures === 0 ? 'robokitcheck: OK' : `robokitcheck: ${failures} FAI
 {
     const problems = []
     const game = readFileSync(join(ROOT, 'src', 'games', 'RobotLab', 'index.jsx'), 'utf8')
-    if (!/propFx = \{ rumble: 0, drawerClunk: 0, doorClunk: 0 \}/.test(game)) problems.push('propFx fire counters missing')
+    if (!/propFx = \{ rumble: 0, drawerClunk: 0, doorClunk: 0, slams: 0 \}/.test(game)) problems.push('propFx fire counters missing')
     if (!/propFx: \(\) =>/.test(game)) problems.push('propFx not exposed via __robotTest')
     if (!/propFx\.rumble = 0; propFx\.drawerClunk = 0; propFx\.doorClunk = 0/.test(game)) problems.push('reset does not clear propFx')
     if (!/playNoise\(0\.045, vol\)/.test(game)) problems.push('drawer slide rumble not wired')
-    if (!/playTone\(70, 0\.12, 'sine', 0\.28\)/.test(game)) problems.push('drawer latch clunk thud not wired')
+    // #7134: the thump tiers with real slide speed and a hard close fires the
+    // flash/tilt cue — rip out either and this goes red.
+    if (!/playTone\(70 - tier \* 20, 0\.10 \+ tier \* 0\.10, 'sine', 0\.16 \+ tier \* 0\.29\)/.test(game)) problems.push('drawer latch clunk thud not wired')
+    if (!/const tier = Math\.min\(1, drawerV \/ 0\.5\)/.test(game)) problems.push('#7134 thump tier not wired')
+    if (!/drawerHit\.t = 0\.18; drawerHit\.s = tier/.test(game)) problems.push('#7134 slam flash/tilt cue not wired')
+    if (!/slam: \(\) =>/.test(game)) problems.push('#7134 QA slam hook not exposed')
     if (!/playTone\(940, 0\.06, 'square', 0\.05/.test(game)) problems.push('door latch spring ping not wired')
     let bestHold = 0, drawerEdges = 0, doorEdges = 0
     for (const seed of [1, 5, 9]) {

@@ -456,6 +456,12 @@ export default function RobotLab() {
             }
             for (const k of ['yoke', 'upper', 'fore', 'hand', 'fingerL', 'fingerR']) put(meshes[k], bodies[k])
             put(meshes.drawer, sim.drawer.body)
+            if (drawerHit.t > 0) {
+                // decaying tilt wobble — put() above reset the quaternion this
+                // frame, so the offset is transient and never fights the rail.
+                const k = drawerHit.t / 0.18
+                meshes.drawer.rotateX(0.05 * drawerHit.s * k * Math.sin((0.18 - drawerHit.t) * 80))
+            }
             put(meshes.door, sim.cabinet.body)
             meshes.handle.position.copy(meshes.drawer.position).add(new THREE.Vector3(0, 0.057, 0.168).applyQuaternion(meshes.drawer.quaternion))
             meshes.knob.position.copy(meshes.door.position).add(new THREE.Vector3(-0.098, 0, 0.022).applyQuaternion(meshes.door.quaternion))
@@ -503,7 +509,14 @@ export default function RobotLab() {
         let prevDrawerZ = null
         let prevClosed = { drawer: null, door: null }
         let rumbleT = 0
-        const propFx = { rumble: 0, drawerClunk: 0, doorClunk: 0 }
+        let drawerV = 0 // slide speed of the last tick, read by the clunk tier
+        // #7134 impact legibility: the strain readout saturates on both a lazy
+        // seat and a hammer slam, so the difference lives in the thump volume
+        // and this decaying flash/tilt cue on a hard close.
+        const drawerHit = { t: 0, s: 0 }
+        const impactLight = new THREE.PointLight(0xbfe8ff, 0, 0.7)
+        scene.add(impactLight)
+        const propFx = { rumble: 0, drawerClunk: 0, doorClunk: 0, slams: 0 }
         let runSeed = 1
         const startRun = (seed) => {
             runSeed = seed >>> 0
@@ -515,7 +528,8 @@ export default function RobotLab() {
             prevHeld = null
             fall.crate = null; fall.can = null
             prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
-            propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0
+            propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0; propFx.slams = 0
+            drawerHit.t = 0; drawerHit.s = 0; impactLight.intensity = 0
             watchingRef.current = false; setWatching(false) // #1637 a new bench starts in your hands
             noGuideRef.current = false; setNoGuide(false)
         }
@@ -621,6 +635,7 @@ export default function RobotLab() {
                         // knock+ping so the two never read like the grip click.
                         if (prevDrawerZ !== null) {
                             const v = Math.abs(st.drawerZ - prevDrawerZ) * 60
+                            drawerV = v
                             // 0.08 m/s + 6-tick spin-up: the drawer's spawn drop
                             // onto its rails settles at ≤0.077 and decays, so it
                             // never sounds; every real servo pull holds above the
@@ -638,9 +653,24 @@ export default function RobotLab() {
                         prevDrawerZ = st.drawerZ
                         const closedNow = { drawer: sim.drawer.closed(), door: sim.cabinet.closed() }
                         if (prevClosed.drawer === false && closedNow.drawer) {
-                            audioController.playTone(70, 0.12, 'sine', 0.28)
-                            audioController.playNoise(0.05, 0.14)
-                            audioController.playTone(220, 0.03, 'square', 0.08, 0.01)
+                            // #7134 thump tiers with the real slide speed: a lazy
+                            // seat stays a soft tap, a servo-or-hammer slam lands
+                            // deep and loud and fires the flash/tilt cue below.
+                            // Measured autopilot closes run 0.05–0.26 m/s; 0.5 is
+                            // the slam line.
+                            const tier = Math.min(1, drawerV / 0.5)
+                            audioController.playTone(70 - tier * 20, 0.10 + tier * 0.10, 'sine', 0.16 + tier * 0.29)
+                            audioController.playNoise(0.04 + tier * 0.06, 0.10 + tier * 0.20)
+                            audioController.playTone(220, 0.03, 'square', 0.05 + tier * 0.05, 0.01)
+                            if (tier > 0.6) {
+                                audioController.playTone(46, 0.16, 'sine', 0.22 + tier * 0.1)
+                                drawerHit.t = 0.18; drawerHit.s = tier
+                                impactLight.position.set(meshes.drawer.position.x, meshes.drawer.position.y + 0.06, meshes.drawer.position.z + 0.14)
+                                impactLight.intensity = 2.4 * tier
+                                shake = Math.max(shake, 0.3 + tier * 0.5)
+                                spawn(6 + Math.round(tier * 8), [meshes.drawer.position.x, meshes.drawer.position.y + 0.05, meshes.drawer.position.z + 0.1], 'spark')
+                                propFx.slams++
+                            }
                             propFx.drawerClunk++
                         }
                         if (prevClosed.door === false && closedNow.door) {
@@ -685,6 +715,9 @@ export default function RobotLab() {
             }
             sync()
             stepParts()
+            if (drawerHit.t > 0) drawerHit.t = Math.max(0, drawerHit.t - dt / 1000)
+            if (impactLight.intensity > 0.02) impactLight.intensity *= 0.78
+            else impactLight.intensity = 0
             if (shake > 0.02) {
                 shake *= 0.86
                 cam.position.set(CAM_BASE[0] + (Math.random() - 0.5) * 0.024 * shake, CAM_BASE[1] + (Math.random() - 0.5) * 0.016 * shake, CAM_BASE[2])
@@ -741,7 +774,8 @@ export default function RobotLab() {
                     lastSlips = 0; shake = 0
                     prevHeld = null; fall.crate = null; fall.can = null
                     prevDrawerZ = null; prevClosed = { drawer: null, door: null }; rumbleT = 0
-                    propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0
+                    propFx.rumble = 0; propFx.drawerClunk = 0; propFx.doorClunk = 0; propFx.slams = 0
+                    drawerHit.t = 0; drawerHit.s = 0; impactLight.intensity = 0
                     phaseRef.current = 'play'; setPhase('play')
                     return sim.state()
                 },
@@ -768,6 +802,16 @@ export default function RobotLab() {
                 },
                 watchSfx: watchSfxLog,
                 propFx: () => ({ ...propFx }),
+                // #7134 fire the hard-slam cue on demand (QA photography; the
+                // hammer itself is harness-only, so nothing in-game triggers it).
+                slam: () => {
+                    drawerHit.t = 0.18; drawerHit.s = 1
+                    impactLight.position.set(meshes.drawer.position.x, meshes.drawer.position.y + 0.06, meshes.drawer.position.z + 0.14)
+                    impactLight.intensity = 2.4
+                    shake = Math.max(shake, 0.8)
+                    spawn(14, [meshes.drawer.position.x, meshes.drawer.position.y + 0.05, meshes.drawer.position.z + 0.1], 'spark')
+                    propFx.slams++
+                },
             }
         }
 
