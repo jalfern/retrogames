@@ -35,6 +35,11 @@ const MESSAGES = [
     'BRAKE IN AIR = BACK FLIP · BRAKE + GAS = HANDSTAND',
     'STORM BAY: THE SWELL RE-ROLLS EVERY LAP',
     'A SQUALL CARRIES THE NEW SEA ACROSS THE BAY',
+    // QA #6907 (item 2): the contact law rides the attract cycle as a short
+    // fact — sunny bay never converges on its own (the census's honest
+    // residue; forcing a line is forbidden), so the demo TEACHES the economy
+    // instead of staging it. Storm attract shows real locks; this names them.
+    'RAMMING PAYS · ONE LOCK, ONE BUDGET · THEN FREE',
     'THREE LAPS · BEAT MAKO',
 ]
 
@@ -689,6 +694,10 @@ const TidalRushGame = () => {
         // total `n`). Vite strips the DEV branch from prod builds.
         const contactLog = []
         let contactCount = 0
+        // QA #6907 (item 2): the capped-state the HUD pop last named — the pop
+        // fires on the FLIP (paying → free and back), never on every throttled
+        // tick, so a 5 s grind says it twice, not 25 times.
+        let lastBumpCapped = null
         function drainEvents() {
             const mine = mySeat()
             for (const e of gs.events) {
@@ -723,7 +732,18 @@ const TidalRushGame = () => {
                     if (hud.pop && e.on) { hud.pop.textContent = 'IN THE SQUALL — HOLD YOUR LINE'; hud.pop.style.opacity = 1 }
                 }
                 if (e.type === 'splashes') sfx.splash()
-                if (e.type === 'bump') (e.capped ? sfx.bumpCapped() : sfx.bump())
+                if (e.type === 'bump') {
+                    (e.capped ? sfx.bumpCapped() : sfx.bump())
+                    // QA #6907 (item 2): the economy READS on the HUD too — the
+                    // pop line names the state flip, mirroring item 1's capped
+                    // voice: a paying hit says RAMMED, a spent-budget shove says
+                    // SHOVED — NO DAMAGE, so "free" reads as the rule, not a bug.
+                    if (e.capped !== lastBumpCapped) {
+                        lastBumpCapped = e.capped
+                        flashPop = 1
+                        if (hud.pop) { hud.pop.textContent = e.capped ? 'SHOVED — NO DAMAGE' : 'RAMMED — TOLL PAID'; hud.pop.style.opacity = 1 }
+                    }
+                }
                 if (e.type === 'lap') sfx.lap()
                 if (e.type === 'finish') {
                     sfx.finish(gs.rank === 1)
@@ -2516,7 +2536,7 @@ const TidalRushGame = () => {
                     <div ref={setHud('gate')} className="bg-black/45 border border-cyan-300/30 rounded px-3 py-1 text-sm font-bold tracking-widest">
                         <span ref={setHud('gateNext')} /><span ref={setHud('gateThen')} style={{ opacity: 0.6, fontWeight: 600 }} />
                     </div>
-                    <div ref={setHud('pop')} className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
+                    <div ref={setHud('pop')} data-hud="pop" className="mt-2 text-xl font-black text-cyan-200 transition-opacity duration-300" style={{ opacity: 0, textShadow: '0 0 14px #08f, 2px 2px 0 #000' }} />
                     <div ref={setHud('air')} className="mt-1 text-xs tracking-[0.35em] text-yellow-200 transition-opacity duration-150" style={{ opacity: 0 }}>A I R</div>
                     {/* #6785: the airborne verb cue — lights with the chip, never lies about real air */}
                     <div ref={setHud('airHint')} className="mt-1 font-mono text-[10px] tracking-[0.15em] text-amber-200 border border-amber-300/40 bg-black/70 rounded px-3 py-1 leading-snug max-w-[88vw] transition-opacity duration-150" style={{ opacity: 0 }}>

@@ -2549,6 +2549,33 @@ the autoPad P1 gates on both bays included. Proven it can fail —
 ceiling; the rung-23 mutant `handstep50` retires into it) reddens 4 pins,
 the wiring pin reading pays=1 boost=0.00 — the disease, exactly.
 
+## QA #6907 item 2 — the contact economy READS: no line is forced
+
+The rung-45 census left sunny bay at **zero contact** — the AI lines never
+converge, and the honest residue is to report that, never to force contact
+(fidelity beats provability: a staged lock would be a course/line change). The
+presentation answer has two surfaces, neither touching law, course or lines:
+
+- **The attract cycle teaches the law.** One new line rides `AttractMessage`:
+  `RAMMING PAYS · ONE LOCK, ONE BUDGET · THEN FREE`. Sunny's preview can never
+  stage a lock, so the copy carries the rule; storm's preview shows the real
+  thing (storm carries contact naturally — the census's 13 episodes).
+- **The HUD names the flip.** The throttled `bump` event now also writes the
+  pop line on a **capped-state flip** — never on every tick, so a 5 s grind
+  says it twice, not 25 times: the first hit reads `RAMMED — TOLL PAID`, the
+  spent-budget shove reads `SHOVED — NO DAMAGE`. It mirrors item 1's capped
+  voice; "shoved, no damage" reads as the rule on the eye too. **No
+  episode-budget meter** (item 3's open question, decided here): the voice,
+  the pop and the feel carry the economy — a meter would imply a precision
+  the game shows nowhere else.
+
+**The proof — tidalpadcheck leg 8, extended.** A MutationObserver on the pop
+element (`data-hud="pop"`) records every tell written during the touch-driven
+forced lock — the game overwrites the pop channel with gate/trick lines, so
+polling would race it. The leg now fails unless BOTH states appear; the PASS
+line carries `HUD tells=<n> (paid=… free=…)`. `sim.js` untouched — no law or
+gameplay change; the census and the 11 rung-45 pins are unaffected.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

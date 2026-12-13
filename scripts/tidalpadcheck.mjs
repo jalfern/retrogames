@@ -28,7 +28,11 @@
 //      the stick is held on the gas with real CDP touch, and the contact
 //      economy must READ through the #6777 wire — bumpLaw fires with the hero
 //      attributed, the episode ledger fills to BUMP_EP_SINK, and the capped
-//      voice (item 1's wiring) lands on the pad-driven sim.
+//      voice (item 1's wiring) lands on the pad-driven sim. Item 2's HUD tell
+//      rides the same leg: the pop line must NAME both economy states
+//      (RAMMED — TOLL PAID on the paying flip, SHOVED — NO DAMAGE on the
+//      spent-budget flip), recorded by a MutationObserver so no poll gap can
+//      miss a flip.
 // Advisory lane tool (#6777). Needs `npm run dev`; DEV_PORT selects the port.
 import { openGame, launch } from './lib/harness.mjs'
 
@@ -222,6 +226,18 @@ try {
         let lawHits = 0, cappedHits = 0, ledgerPeak = 0, throttleSamples = 0, rearms = 0
         let lastN = (await page.evaluate(() => window.__tidalTest.contact().n)) || 0
         let lastHit = Date.now()
+        // #6907 item 2: record every bump tell the HUD pop writes (the game
+        // overwrites the pop channel with gate/trick lines, so polling would
+        // race it — the observer sees every mutation, in order).
+        await page.evaluate(() => {
+            const el = document.querySelector('[data-hud="pop"]')
+            window.__bumpPops = []
+            if (!el) return
+            new MutationObserver(() => {
+                const t = el.textContent
+                if (t === 'RAMMED — TOLL PAID' || t === 'SHOVED — NO DAMAGE') window.__bumpPops.push(t)
+            }).observe(el, { childList: true, characterData: true, subtree: true })
+        })
         const arm = () => page.evaluate(() => {
             const T = window.__tidalTest
             const h = T.craft()
@@ -261,9 +277,12 @@ try {
             }
         }
         await touch('touchEnd', [])
+        const bumpPops = await page.evaluate(() => window.__bumpPops || [])
+        const sawPaid = bumpPops.includes('RAMMED — TOLL PAID')
+        const sawFree = bumpPops.includes('SHOVED — NO DAMAGE')
         ok('storm lock driven end-to-end on touch (contact economy reads)',
-            lawHits > 0 && cappedHits > 0 && ledgerPeak >= CAP - 1e-6 && throttleSamples > 0,
-            `lawHits=${lawHits} hero-attributed, capped voices=${cappedHits}, hero-rival ledger peak=${ledgerPeak.toFixed(3)}/${CAP} m/s, touch throttle samples=${throttleSamples}, re-arms=${rearms}`)
+            lawHits > 0 && cappedHits > 0 && ledgerPeak >= CAP - 1e-6 && throttleSamples > 0 && sawPaid && sawFree,
+            `lawHits=${lawHits} hero-attributed, capped voices=${cappedHits}, hero-rival ledger peak=${ledgerPeak.toFixed(3)}/${CAP} m/s, touch throttle samples=${throttleSamples}, re-arms=${rearms}, HUD tells=${bumpPops.length} (paid=${sawPaid} free=${sawFree})`)
     }
 
     ok('no page errors through the run', errors.length === 0, errors.join(';'))
