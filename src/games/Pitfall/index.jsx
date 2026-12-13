@@ -2602,17 +2602,33 @@ const PitfallGame = () => {
             ctx.fillRect(0, 218, SCREEN_WIDTH, 66)
             ctx.fillStyle = '#4A7CA8' // $A6 horizon haze — lightens where sky meets the ground
             ctx.fillRect(0, 284, SCREEN_WIDTH, 66)
-            // Flat cloud wisps — sparse deterministic blocks in the $A6 haze tone,
-            // era flat fills: relief without an airbrush or an entropy source.
+            // Dithered seams (#7065 critique #1) — the 2600 read depth as color-RAM
+            // bands, but a hard band edge is a UI line: a 2px checker tooth of the
+            // neighbour hue on each side melts every seam into the next, the same
+            // stepped register as the canopy teeth. Draw-time literals only.
+            ctx.fillStyle = '#386890' // $A4 teeth reaching up into the $A2 zenith
+            for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 214, 2, 4)
+            ctx.fillStyle = '#20486C' // $A2 teeth reaching down into the $A4 body
+            for (let x = 2; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 218, 2, 4)
+            ctx.fillStyle = '#4A7CA8' // $A6 teeth reaching up into the $A4 body
+            for (let x = 0; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 280, 2, 4)
+            ctx.fillStyle = '#386890' // $A4 teeth reaching down into the $A6 haze
+            for (let x = 2; x < SCREEN_WIDTH; x += 4) ctx.fillRect(x, 284, 2, 4)
+            // Cloud wisps — stepped silhouettes in the $A6 haze tone: four stacked
+            // tiers with stair offsets, the canopy-tooth register, so a wisp reads
+            // as soft cloud and never as a punched UI rect (#7065 critique #1).
+            // Sparse and deterministic — no entropy, era flat fills only.
             ctx.fillStyle = '#4A7CA8'
-            ctx.fillRect(120, 240, 70, 8)
-            ctx.fillRect(130, 232, 30, 8)
-            ctx.fillRect(120, 252, 45, 6)
-            ctx.fillRect(230, 262, 60, 6)
-            ctx.fillRect(455, 234, 55, 7)
-            ctx.fillRect(470, 226, 24, 8)
-            ctx.fillRect(665, 246, 48, 7)
-            ctx.fillRect(690, 238, 20, 8)
+            const wisp = (x, y, w) => {
+                ctx.fillRect(x + 10, y - 8, w - 26, 4) // crown tier, inset both ends
+                ctx.fillRect(x + 4, y - 4, w - 12, 4) // shoulder tier
+                ctx.fillRect(x, y, w, 6) // body tier
+                ctx.fillRect(x + 8, y + 6, w - 20, 4) // underside tier, offset right
+            }
+            wisp(118, 240, 72)
+            wisp(228, 262, 62)
+            wisp(453, 234, 57)
+            wisp(663, 248, 50)
 
             // Canopy — layered green like original playfield graphics
             // Dark green base ($D2)
@@ -2632,6 +2648,16 @@ const PitfallGame = () => {
             const holes = holeSeeds[roomTreeBits] || holeSeeds[0]
             holes.forEach(([hx, hy, hw, hh]) => {
                 ctx.fillRect(hx, hy, hw, hh)
+                // Stair-step edges (#7065 critique #1): 4px tabs in the same $A4
+                // break the rect silhouette so each hole reads as a gap torn in the
+                // foliage, not a punched chip. Deterministic — the tabs ride the
+                // hole's own corners, no rng.
+                ctx.fillRect(hx + 6, hy - 4, 12, 4)
+                ctx.fillRect(hx + hw - 20, hy - 4, 10, 4)
+                ctx.fillRect(hx + 12, hy + hh, 14, 4)
+                ctx.fillRect(hx + hw - 26, hy + hh, 12, 4)
+                ctx.fillRect(hx - 4, hy + 4, 4, 6)
+                ctx.fillRect(hx + hw, hy + hh - 10, 4, 6)
             })
             // Irregular canopy bottom edge — hanging leaves/vines.
             // bgT breathes (gameTime while playing, attractTick in attract): the fringe
