@@ -291,6 +291,11 @@ export const GAMES = [
         // same text-over-texture pattern SUPER MARIO solved in #5492: the in-canvas
         // bottom band owns the bottom, so the entry opts the footer out.
         footer: 'none',
+        // #4715 mechanism (#6264 precedent): this game paints its own black HUD
+        // band inside the canvas top (MARIO/score, WORLD, lives, TIME), exactly
+        // where the fixed shell pills sit — the pills recede to a ghost so the
+        // band's corners read clean. Band layout and chrome untouched.
+        topHud: true,
         hidden: true,
         description: "The original 'one-shot' build — the pristine first-pass engine generated in a single prompt by local Qwen 3.8, before any iteration. Reachable from the Options menu on the main Mario title screen (?).",
         controls: ['Arrow Left/Right: Move', 'Arrow Up / Shift / X: Run', 'Space / Z: Jump', '?: Options menu']
