@@ -31,7 +31,7 @@ import { selfHero, otherHero } from './seat.js'
 import { lowHpPulse, swordTrail, isDraining, deathTint } from './juice.js'
 import { warpGlow, nearArch, trapWarn, stunStars, teleColor, teleSpin, revealFade, debrisVel, DEBRIS_N, FX_TONES } from './fx.js'
 import { walkFrame, hitFlashAlpha, deathProgress } from './hero.js'
-import { torch, litColor, mortarTones, css, floorTones, floorGrain, FLOOR_AMBIENT, bondFor } from './walls.js'
+import { torch, litColor, mortarTones, css, floorTones, floorGrain, FLOOR_AMBIENT, bondFor, TORCH_REACH } from './walls.js'
 import { cardRect, heroAt, CARD_LAYOUT } from './select.js'
 import { attractFrame, DIM, INFO_MSGS, NET_MSGS } from './attract.js'
 import { p2From } from './p2input.js'
@@ -52,6 +52,24 @@ let proven = null
 const provenRun = () => { if (!proven) proven = plan(2, { topDown: true, maxTicks: 60000 }); return proven }
 
 const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+
+// #6984 — the overhead pool leads the eye: the cabinet's reach (11 cells)
+// spread the torch gradient over the whole ~16x12.5-cell view, so the maze
+// read evenly lit with no place for the eye to land. Overhead, the per-cell
+// reach tightens to 6.5 and the pool's peak burns warm toward ember over the
+// cool ambient stone. Renderer-only: walls.js decisions (reach, ambients,
+// monotonicity) are untouched, and a non-topDown view keeps the cabinet light.
+const OVERHEAD_REACH = 6.5
+const EMBER = [255, 186, 110]
+const poolReach = (gs) => (gs.topDown ? OVERHEAD_REACH : TORCH_REACH)
+// the pool's warmth at light level L: 0 at the ambient edge, 0.28 at the hero's cell
+const poolWarm = (L, gs) => (gs.topDown ? Math.max(0, (L - 0.55) / 0.45) * 0.28 : 0)
+// blend a lit colour toward the ember peak by k
+const ember = (c, k) => (k <= 0 ? c : [
+    Math.round(c[0] + (EMBER[0] - c[0]) * k),
+    Math.round(c[1] + (EMBER[1] - c[1]) * k),
+    Math.round(c[2] + (EMBER[2] - c[2]) * k),
+])
 
 const GauntletGame = () => {
     const stageRef = useRef(null)
@@ -592,12 +610,13 @@ const GauntletGame = () => {
                     if (ch === '#') continue
                     const x = Math.round(c * PX - camX), y = Math.round(r * PX - camY)
                     const n = hash2(c, r)
-                    const L = torch(c + 0.5 - gx, r + 0.5 - gy)
-                    ctx.fillStyle = css(litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT))
+                    const L = torch(c + 0.5 - gx, r + 0.5 - gy, poolReach(gs))
+                    const w = poolWarm(L, gs)
+                    ctx.fillStyle = css(ember(litColor((c + r) % 2 === 0 ? ft.a : ft.b, L, FLOOR_AMBIENT), w))
                     ctx.fillRect(x, y, PX, PX)
                     // #4293 — a lit mortar seam along each slab so corridors read
                     // as laid stone; the grain speckle stays above it
-                    ctx.fillStyle = css(litColor(ft.seam, L, FLOOR_AMBIENT))
+                    ctx.fillStyle = css(ember(litColor(ft.seam, L, FLOOR_AMBIENT), w))
                     ctx.fillRect(x, y + PX - 1, PX, 1)
                     ctx.fillStyle = 'rgba(255,255,255,0.035)'
                     ctx.fillRect(x + 2, y + 2, PX - 4, 1)
@@ -642,11 +661,12 @@ const GauntletGame = () => {
                         }
                         const op = revealFade(revealAt.get(rk), gs.tick)
                         if (op > 0) {
-                            const L = torch(c + 0.5 - h.x, r + 0.5 - h.y)
+                            const L = torch(c + 0.5 - h.x, r + 0.5 - h.y, poolReach(gs))
+                            const w = poolWarm(L, gs)
                             ctx.globalAlpha = op
-                            ctx.fillStyle = css(litColor((c + r) % 2 === 0 ? mat.dark : mat.base, L))
+                            ctx.fillStyle = css(ember(litColor((c + r) % 2 === 0 ? mat.dark : mat.base, L), w))
                             ctx.fillRect(x, y, PX, PX)
-                            ctx.fillStyle = css(litColor(mat.mortar, L))
+                            ctx.fillStyle = css(ember(litColor(mat.mortar, L), w))
                             ctx.fillRect(x, y + 8, PX, 1)
                             ctx.globalAlpha = 1
                         }
@@ -745,10 +765,11 @@ const GauntletGame = () => {
                     if (cell(c, r) !== '#') continue
                     const wb = gs.levelData.grid[r][c]
                     const x = Math.round(c * PX - camX), y = Math.round(r * PX - camY)
-                    const L = torch(c + 0.5 - gx, r + 0.5 - gy)
-                    const rec = css(litColor(recess, L)), bev = css(litColor(bevel, L))
-                    const body = css(litColor((c + r) % 2 === 0 ? mat.dark : mat.base, L))
-                    const cap = css(litColor(mat.lite, L))
+                    const L = torch(c + 0.5 - gx, r + 0.5 - gy, poolReach(gs))
+                    const w = poolWarm(L, gs)
+                    const rec = css(ember(litColor(recess, L), w)), bev = css(ember(litColor(bevel, L), w))
+                    const body = css(ember(litColor((c + r) % 2 === 0 ? mat.dark : mat.base, L), w))
+                    const cap = css(ember(litColor(mat.lite, L), w))
                     // drop shadow (unlit stone)
                     ctx.fillStyle = 'rgba(0,0,0,0.55)'
                     ctx.fillRect(x + 2, y + 3, PX, PX)
