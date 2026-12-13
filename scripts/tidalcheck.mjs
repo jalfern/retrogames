@@ -44,6 +44,7 @@
 //      node scripts/tidalcheck.mjs --mutate=resetnever  (the last gate's judgement is erased in-tick again → red, #6168 rung 13)
 //      node scripts/tidalcheck.mjs --mutate=sqoff      (the gate-approach ease never fires → red, #6168 rung 14)
 //      node scripts/tidalcheck.mjs --mutate=watchhold  (the held view steps the local sea again → red, #6168)
+//      node scripts/tidalcheck.mjs --mutate=jumpgun    (the false-start law never pays → red, #6788)
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -348,6 +349,9 @@ if (MUT) {
         // local sea again while the ring is in flight, so the dead wire coasts
         // instead of holding on the last truth. The ring's source pin goes red.
         watchhold: { file: 'src/games/TidalRush/index.jsx', from: 'if (net.watchHold) return', to: 'if (false) return', note: 'the held view steps the local sea again (#6168)' },
+        // #6788 rung 36 — the false-start law never pays: the reds
+        // go back to theater and a held throttle at GO is free again.
+        jumpgun: { from: 'if (c.jumped && gatesOpen) {', to: 'if (false && c.jumped && gatesOpen) {', note: 'the false-start law never pays (#6788)' },
     }
     const a = ANCHORS[MUT]
     if (!a) { console.error(`unknown mutant '${MUT}' (have: ${Object.keys(ANCHORS).join(', ')})`); process.exit(1) }
@@ -364,7 +368,7 @@ const { makeGame, step, autoPad, attractPad, stateOf, stateHash, LAPS, rainAt, w
     G, DT, LEAN_MAX, SLOPE_COUPLE, SCRUB, SINK_GAIN, SINK_DECAY, RX, RZ,
     WALL_GRIND, SKIM_RATE, SQ_EASE_R, SQ_EASE_V, SQ_EASE_F,
     STAGE_R0, STAGE_R1, STAGE_UP, STAGE_X,
-    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B } = await import('../src/games/TidalRush/sim.js')
+    DRIFT_W, DRIFT_R, DRIFT_K, DRIFT_B, JUMP_TH, JUMP_T } = await import('../src/games/TidalRush/sim.js')
 const { GP_RACES, GP_POINTS, SETTLE_CAP_S, CUT_RACE, seriesSeeds, seriesBays, createSeries, settleOrder, awardRace, recordRows, standingsTable, theCut, champion, seriesDone } = await import('../src/games/TidalRush/series.js')
 
 const run = (gs, maxS = 240, padFn = null) => {
@@ -1589,6 +1593,76 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         h1a.crafts[1].progress < cpuAll.crafts[1].progress - 5)
     ok('a human seat skips the autopilot rng draw (streams stay room-wide)',
         h1a.rngS !== cpuAll.rngS && h1a.tick === cpuAll.tick)
+
+    // --- #6788 rung 36: the false-start law ------------------------------------
+    // The lights were theater: the reds forced every pad to NO, so a held
+    // throttle at GO was identical to a released one — zero input weight at
+    // the start of every race in a game whose identity is "the sea pushes
+    // back". Now a seat holding raw throttle past JUMP_TH through the reds
+    // is marked, and the mark pays the choke at GO through the existing
+    // penalty machinery. The law reads synced pad bits only — zero rng draws,
+    // so the lockstep stream never moves here. Sampled at tick 100: past GO
+    // (tick 84), inside the choke, before gate 0 can judge anyone.
+    ok('rung 36: the law constants are the measured shape (JUMP_TH 0.5, JUMP_T 1.1)',
+        JUMP_TH === 0.5 && JUMP_T === 1.1)
+    const FULL = { throttle: 1, steer: 0, brake: false, a: false, b: false }
+    const NONE = { throttle: 0, steer: 0, brake: false, a: false, b: false }
+    const jumpRun = (arm, padAt, ticks = 100) => {
+        const g = makeGame(0x5eed36)
+        g.jumpArm = arm
+        const seen = []
+        for (let k = 0; k < ticks; k++) { step(g, padAt(k), {}); seen.push(...g.events) }
+        return { g, seen }
+    }
+    const jr = jumpRun(true, () => FULL)
+    // 0.7 floor: JUMP_T 1.1 minus the ~16 ticks of DT decay between GO (tick
+    // 84) and the read at tick 100 — the full law, decayed like every choke.
+    ok('rung 36: held throttle through the reds pays the choke at GO',
+        jr.g.crafts[0].penalty > 0.7 && jr.seen.some((e) => e.type === 'jump' && e.id === 0),
+        `penalty=${jr.g.crafts[0].penalty.toFixed(2)}`)
+    const jrClean = jumpRun(true, (k) => (k < 84 ? NONE : FULL))
+    ok('rung 36: a clean seat pays nothing — no penalty, no jump event',
+        jrClean.g.crafts[0].penalty === 0 && !jrClean.seen.some((e) => e.type === 'jump'))
+    ok('rung 36: the choke bites — the jumper is slower off the line than the clean hull',
+        jrClean.g.crafts[0].speed > jr.g.crafts[0].speed + 0.5,
+        `clean=${jrClean.g.crafts[0].speed.toFixed(2)} jump=${jr.g.crafts[0].speed.toFixed(2)}`)
+    const jrGhost = jumpRun(true, (k) => (k < 40 ? FULL : NONE))
+    ok('rung 36: the mark survives a release before GO — the jump is paid for',
+        jrGhost.g.crafts[0].penalty > 0.7 && jrGhost.seen.some((e) => e.type === 'jump' && e.id === 0))
+    const jrDemo = jumpRun(false, () => FULL)
+    ok('rung 36: an unarmed gs never marks — the attract demo is not a seat',
+        jrDemo.g.crafts[0].penalty === 0 && !jrDemo.seen.some((e) => e.type === 'jump'))
+    ok('rung 36: the field is untouched — only seat pads are read, never the autopilots',
+        jr.g.crafts.slice(1).every((c) => c.penalty === 0 && !c.jumped)
+            && !jr.seen.some((e) => e.type === 'jump' && e.id !== 0))
+    {
+        // a wire seat's own stamped bytes read the same law (id ≠ 0, human)
+        const wg = makeGame(0x5eed36)
+        wg.jumpArm = true
+        wg.crafts[1].human = true
+        const wseen = []
+        for (let k = 0; k < 100; k++) { step(wg, NONE, { 1: FULL }); wseen.push(...wg.events) }
+        ok('rung 36: a wire seat holding through the reds pays too',
+            wg.crafts[1].penalty > 0.7 && wseen.some((e) => e.type === 'jump' && e.id === 1),
+            `penalty=${wg.crafts[1].penalty.toFixed(2)}`)
+    }
+    {
+        // determinism: the law adds nothing to the stream the referee hashes
+        const jd1 = jumpRun(true, () => FULL, 240)
+        const jd2 = jumpRun(true, () => FULL, 240)
+        ok('rung 36: identical armed runs stay byte-identical — the law never moves the lockstep stream',
+            stateHash(jd1.g) === stateHash(jd2.g))
+    }
+    {
+        // the shell arms the law only where a seat starts a race — one arm
+        // site — and the autopilot hooks disarm for their steps (the
+        // autopilot is not a seat: it waits for the lights like a polite rider)
+        const jsx36 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+        ok('rung 36: startRaceWith is the only arm site (attract + harness reset stay disarmed)',
+            (jsx36.match(/gs\.jumpArm = true/g) || []).length === 1)
+        ok('rung 36: the autopilot hooks disarm the law for their steps',
+            (jsx36.match(/gs\.jumpArm = false/g) || []).length === 2 && jsx36.includes('snap.jumpArm = false'))
+    }
 
     // --- two boxes, one sea ------------------------------------------------------
     const makeBox = (seat, humans, padOf) => {

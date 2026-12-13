@@ -508,6 +508,9 @@ const TidalRushGame = () => {
             bump: () => audioController.playNoise(0.07, 0.12),
             lap: () => audioController.playTone(990, 0.12, 'triangle', 0.12),
             go: () => audioController.playSweep(440, 880, 0.3, 'square', 0.14),
+            // #6788: the false-start buzzer — two detuned saws, a dead flat
+            // honk under the GO chime for the seat that jumped the gun.
+            jump: () => { audioController.playTone(147, 0.3, 'sawtooth', 0.13); audioController.playTone(139, 0.3, 'sawtooth', 0.1) },
             barrel: () => { audioController.playSweep(330, 990, 0.22, 'triangle', 0.11); audioController.playTone(1100, 0.1, 'square', 0.1, 0.14) },
             // #3276: a flip whooshes over the head; a handstand is a low, held hum
             flip: () => { audioController.playSweep(480, 1480, 0.26, 'sawtooth', 0.07); audioController.playTone(1560, 0.12, 'square', 0.1, 0.2) },
@@ -600,6 +603,9 @@ const TidalRushGame = () => {
                 const hud = hudRef.current
                 if (e.type === 'pass') { sfx.pass(); flashPop = 1; if (hud.pop) { hud.pop.textContent = `CLEAN +100`; hud.pop.style.opacity = 1 } }
                 if (e.type === 'miss') { sfx.miss(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'MISS — THROTTLE DOWN'; hud.pop.style.opacity = 1 } }
+                // #6788 rung 36: the jump bill — the pop line names it while the
+                // penalty chip (hud.pen, fed by the same penalty the sim pays) lights.
+                if (e.type === 'jump') { sfx.jump(); flashPop = 1; trickPop = ''; if (hud.pop) { hud.pop.textContent = 'JUMPED THE GUN — CHOKE AT GO'; hud.pop.style.opacity = 1 } }
                 if (e.type === 'trick') { sfx.trick(); trickPop = 'TRICK! +250'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
                 if (e.type === 'barrel') { sfx.barrel(); flashPop = 1; trickPop = 'BARREL ROLL +200'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } }
                 if (e.type === 'flip') { sfx.flip(); flashPop = 1; trickPop = 'BACK FLIP +300'; if (hud.pop) { hud.pop.textContent = trickPop; hud.pop.style.opacity = 1 } if (!coachShown.flip) { coachShown.flip = true; coachSay('FIRST BACK FLIP — BRAKE ALONE IN AIR') } }
@@ -1495,6 +1501,10 @@ const TidalRushGame = () => {
             // out of the championship never lines up. The series is solo-only,
             // so rooms and the attract preview always ride the default [].
             gs = makeGame(seed >>> 0, bayName, outArg)
+            // #6788 rung 36: a race a seat started arms the false-start law —
+            // the attract preview and the harness reset stay disarmed (the
+            // lights are theater in the demo, sim-injection in the harness).
+            gs.jumpArm = true
             // #3244 item 2: watchers never ride — racing seats are < SEATS and
             // never a slot that announced itself with 'spec'. When the host's
             // 'go' carries the roster it is the authority: every rider freezes
@@ -1970,11 +1980,18 @@ const TidalRushGame = () => {
                     // live screen (used by tidaldrive to win a browser race fast).
                     // #6168: in a BAY SERIES race the hero's line is not the end —
                     // keep driving until the FIELD settles and the sheet is up.
+                    // #6788: the autopilot is not a seat — it waits for the lights
+                    // like a polite rider, so the hook disarms the false-start law
+                    // for its steps and restores it after.
                     const series = !!seriesRef.current
-                    for (let i = 0; i < n; i++) {
-                        step(gs, autoPad(gs)); drainEvents(); checkSeriesSettle()
-                        if (series ? (screenRef.current === 'over' && !!seriesRef.current) : gs.done) break
-                    }
+                    const armed = gs.jumpArm
+                    gs.jumpArm = false
+                    try {
+                        for (let i = 0; i < n; i++) {
+                            step(gs, autoPad(gs)); drainEvents(); checkSeriesSettle()
+                            if (series ? (screenRef.current === 'over' && !!seriesRef.current) : gs.done) break
+                        }
+                    } finally { gs.jumpArm = armed }
                     return stateOf(gs)
                 },
                 // #6249 item 2: SINK — settle the CURRENT series race with the
@@ -1989,6 +2006,10 @@ const TidalRushGame = () => {
                     const oldSkill = hero.skill
                     const startLen = sr.results.length
                     hero.skill = skill
+                    // #6788: rivalPad is the autopilot's hand, not a seat's — the
+                    // settle steps never pay a false-start choke they never earned.
+                    const armed = gs.jumpArm
+                    gs.jumpArm = false
                     try {
                         for (let i = 0; i < n; i++) {
                             step(gs, hero.finished ? NO : rivalPad(gs, hero))
@@ -1998,6 +2019,7 @@ const TidalRushGame = () => {
                         }
                     } finally {
                         hero.skill = oldSkill
+                        gs.jumpArm = armed
                     }
                     return stateOf(gs)
                 },
@@ -2019,6 +2041,9 @@ const TidalRushGame = () => {
                 prognose: () => {
                     // replay the pilot forward from LIVE state to see if Kai can still win
                     const snap = JSON.parse(JSON.stringify(gs))
+                    // #6788: the replay pilot is the autopilot, not a seat — the
+                    // lookahead never pays a false-start choke it never earned.
+                    snap.jumpArm = false
                     let t = 0
                     while (!snap.done && t < 60 * 240) { step(snap, autoPad(snap)); t++ }
                     gs = snap ? JSON.parse(JSON.stringify(gs)) : gs

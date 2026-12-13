@@ -1912,6 +1912,68 @@ bug, and is not asserted; CPUs and the autopilot never read the holder,
 so this rung changes nothing for them; the wire is untouched — remote
 riders' pads were always committed bytes.
 
+## Rung 36 — the lights were theater: a false start now pays the choke (#6788)
+
+### Measurement first (`/tmp/forge/tidal-rung36-probe.mjs`)
+
+During the 1.4 s reds (84 ticks), `step()` forced every pad to `NO` —
+the sim comment admitted it: "WR64 hauled you back; we just hold the
+boats." Measured consequence: a seat holding full throttle through the
+reds arrived at GO byte-identical to one that sat on its hands. The
+countdown is visible UI (three red dots + GO flash), so the game was
+teaching a law it did not have — the lights were theater, and the start
+of every race carried zero input weight in a game whose identity is
+"the sea pushes back".
+
+### The change — the law ("JUMPED THE GUN")
+
+`JUMP_TH = 0.5`, `JUMP_T = 1.1` (sim.js, exported): during the reds a
+seat whose raw pad throttle exceeds `JUMP_TH` is marked `c.jumped`; at
+the first GO tick the mark pays `c.penalty = max(penalty, JUMP_T)`
+through the existing choke machinery (`PENALTY_CAP` 0.35 floor, DT
+decay), emits `{type:'jump', id}`, and clears. The shell arms the law in
+`startRaceWith` only (`gs.jumpArm`) — the attract preview and the
+harness `reset` hook stay disarmed; `autoDrive`/`sink`/`prognose`
+disarm for their steps (the autopilot is not a seat — its rival pads
+hold throttle > 0.5 by skill and would false-positive). The law reads
+synced pad bits only (id 0 → `padIn`; human seat → `seatPads[c.id]`),
+zero rng draws, so the lockstep stream never moves. Payment lands
+before `stepCraft` in the GO-tick forEach: the choke bites on GO itself.
+The mark survives a release before GO — you cannot dodge the bill.
+Shell: detuned 147/139 Hz saw buzzer + "JUMPED THE GUN — CHOKE AT GO"
+pop on the jumper's own cabinet (`drainEvents` id filter).
+
+### The proof (`scripts/tidalcheck.mjs` rung-36 section, 12 pins)
+
+Constants are the measured shape; held-through-reds pays (penalty 0.83
+at tick 100 = `JUMP_T` 1.1 minus 16 ticks of DT decay from GO at tick
+84 — the full law, decayed like every choke); a clean seat (throttle
+from tick 84) pays nothing; **the bite is real** — clean hull 1.95 m/s
+vs jumper 0.65 m/s at tick 100, 1.30 m/s slower off the line, choke
+ends tick 149 (~1.1 s after GO); release-before-GO still pays; an
+unarmed gs never marks; the field is untouched (CPUs/autopilots read
+no law); a wire seat (id ≠ 0, human) pays the same law; 240 armed
+ticks stay byte-identical under `stateHash`; two source pins —
+`startRaceWith` is the only `gs.jumpArm = true` site, and the hooks
+disarm exactly twice. `tidaldrive` first leg holds ArrowUp through the
+reds and asserts `probe().penalty === true` past GO, then the unchanged
+speed pin still builds (~12 m/s at read).
+
+### Proven it can fail
+
+`node scripts/tidalcheck.mjs --mutate=jumpgun` (anchor: the pay gate
+`if (c.jumped && gatesOpen) {` → `if (false && ...)` — the law never
+pays): the rung-36 pins go RED, the other 474 stay green, exit 1;
+mutateguard restores the tree clean. Restore → 486/486 GREEN.
+
+Honest gaps: `JUMP_TH` 0.5 / `JUMP_T` 1.1 are analytic picks (the
+analogue of WR64's haul-back, sized against the existing choke shape) —
+not measured against player thumb-weight, and a soft-touch player just
+below 0.5 escapes free; the pop cue shows only on the jumper's own
+cabinet, so a rival's jump is invisible until the standings say so; the
+transition-trap (holding ArrowUp from attract into the race) still
+buys the choke — narrow, thematically correct, the lights teach it.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style

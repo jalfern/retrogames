@@ -210,6 +210,16 @@ const GATE_R = 9.0            // judgement radius around a buoy
 const SKIP_MARGIN = 14        // past the gate line by this much unjudged = miss
 const PENALTY_T = 1.5         // throttle choked this long after a miss
 const PENALTY_CAP = 0.35
+// Rung 36 (#6788): THE FALSE-START LAW — the lights stop being theater. The
+// reds force every pad to NO, but a seat's raw throttle is still in hand:
+// hold it past JUMP_TH and you jumped the gun. At GO the mark pays JUMP_T
+// seconds of the SAME choke a gate miss pays (WR64 hauled you back to the
+// line; here the bay holds the boat and the bill comes due at the start).
+// Reads the synced pad bits only — zero rng draws, lockstep-safe. Autopilots
+// are never marked: rivalPad only runs once gatesOpen, and the DEV autopilot
+// hooks disarm gs.jumpArm for their steps.
+export const JUMP_TH = 0.5    // raw pad throttle past this during the reds = a jump
+export const JUMP_T = 1.1     // seconds of choked throttle paid at GO
 // Rain is gameplay (#3191): inside the squall band the hull drags and drifts.
 export const RAIN_DRAG = 0.005 // extra quadratic drag × rain — v_term 19 → ~16.9 m/s
 export const RAIN_PUSH = 1.55 // m/s crosswind drift at full rain, along the new swell
@@ -320,6 +330,7 @@ function makeCraft(id, name, color, startArc, skill) {
         exitQ: 0,
         boost: 0, boosting: false,
         penalty: 0,                   // seconds of choked throttle left
+        jumped: false,                // #6788: marked for throttle held through the reds
         score: 0,                     // #3220: this hull's own bank — humans ride
         // MAKO/TUNDRA now, so the scoreboard must follow the seat, not the bay's
         // hero. hull 0 additionally banks into gs.score (the legacy hero bank).
@@ -396,6 +407,7 @@ export function makeGame(seed, stage = 'sunny', out = []) {
         rainOn: false,                      // Kai inside the band? drives the rain event (#3191)
         score: 0, done: false, rank: 1,
         startT: 0, lightPhase: 0,           // false-start lights: 3 reds then GO
+        jumpArm: false,                     // #6788: the false-start law reads seat pads only while a seat-started race runs
         events: [],
         attractFlipLap: 0,                  // #3281 bullet 5: one scripted attract flip per lap
         attractFlipArmed: false,           // same — the armed-commit marker, lives across ticks
@@ -1214,8 +1226,9 @@ function bumpPass(gs) {
 export function step(gs, padIn, seatPads) {
     gs.events = []
     const NO = { throttle: 0, steer: 0, brake: false, a: false, b: false }
-    // false-start lights: 1.4 s of reds, then GO. Throttle early costs nothing
-    // here (WR64 hauled you back; we just hold the boats).
+    // false-start lights: 1.4 s of reds, then GO. The reds hold the boats —
+    // and since rung 36 (#6788) they are a LAW: a seat's throttle held
+    // through them is marked and pays the choke at GO. No more theater.
     gs.lightPhase = gs.t < 1.4 ? gs.t / 1.4 : 1
     const gatesOpen = gs.lightPhase >= 1
 
@@ -1247,6 +1260,21 @@ export function step(gs, padIn, seatPads) {
             : (c.human
                 ? (gatesOpen && seatPads && seatPads[c.id] ? seatPads[c.id] : NO)
                 : (gatesOpen ? rivalPad(gs, c) : NO))
+        // #6788 rung 36: the false-start law. The reds hold the boats, but
+        // the seat's raw throttle is still in hand — past JUMP_TH it is a
+        // jump, and at the first GO tick the mark pays the choke through the
+        // existing penalty machinery (the HUD chip lights for free). Id 0
+        // reads the pad this box was fed; wire seats read their own stamped
+        // bytes. Synced bits only: zero rng draws, lockstep-safe.
+        if (gs.jumpArm && !gatesOpen && !c.jumped) {
+            const raw = c.id === 0 ? padIn : (c.human && seatPads ? seatPads[c.id] : null)
+            if (raw && raw.throttle > JUMP_TH) c.jumped = true
+        }
+        if (c.jumped && gatesOpen) {
+            c.jumped = false
+            c.penalty = Math.max(c.penalty, JUMP_T)
+            gs.events.push({ t: gs.tick, type: 'jump', id: c.id })
+        }
         pad.throttle = Math.max(0, Math.min(1, pad.throttle))
         pad.steer = Math.max(-1, Math.min(1, pad.steer))
         stepCraft(gs, c, pad)
