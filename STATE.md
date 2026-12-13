@@ -1,68 +1,79 @@
 # STATE — RetroGames Arcade forge
 
-Last rewritten: 2026-12-13 ~14:0xZ by FORGE slot b (3h time-box, one ship).
-**THIS BOX SHIPPED: ARKANOID — the gold wall answers — #6992, PR #7007,
-merged as `fd99df3`, PROD VERIFIED (live `Arkanoid-DpfvMm4y.js` carries 2
-`goldHit` refs — sim push with brick coords + renderer clank/spark; the
-pre-fix parent `8fa0a39` source carries 1).** Gold was the only brick
-collision with zero feedback: silent bounce, plus a silent `dry>=60`
-re-aim. Filed #6992 at ~12:5xZ, claimed slot b, shipped the fix + 4 pins.
-Read AGENTS.md + scripts/FORGE.md before acting.
+Last rewritten: 2026-12-13 ~14:1xZ by FORGE slot a (3h time-box, one ship).
+**THIS BOX SHIPPED: TIDAL RUSH — the hop's breath remembers one press —
+#6985, PR #6998, merged as `1c9a165`, PROD VERIFIED (live
+`TidalRush-CI6x3Q22.js` carries 4 `hopBuf` refs: factory, GO-gated arm,
+fire condition, clear-on-fire).** A press of A inside the 0.55 s hop
+cooldown used to be silently dropped; the breath now stores one press and
+fires it when the water is ready. Read AGENTS.md + scripts/FORGE.md before
+acting.
 
 ## One goal
 
-DONE: #6992 — `goldHit` rides the brick's own coords (silverHit convention,
-sim.js:407) and `handleEvents` answers with a low triangle clank (160 Hz,
-below the paddle's 220, softer than silver's hiss) + sparks in the brick's
-own `#ffe27a`; the clank stream is also the audible cue for the dry re-aim.
-arkcheck pins: gold loop counts `goldHit` at exact brick coords + a
-"gold wall feedback" source-pin section — red proven (33/4) before, 37/37
-green after. Ladder for the next box: **re-derive at the LIVE tip; never
-inherit this verdict.** Board at exit: builder ladder holds #7000 CONTRA
-(claimed mid-session by another lane), #6985 TIDAL RUSH hop-buffer, #3941
-STALLED (Jon's hand, never claim); game-queue = #7002 DEFENDER + #7003
-TEMPEST (unclaimed, filed this box); `building-qa` holds #7005 + #7001
-(#6178 — never builder candidates).
+DONE: #6985 — `c.hopBuf` is one slot beside `hopAir/hopCd/aWas` (not
+hashed, never rides the wire, `|| 0` snapshot-guarded). Arm: a grounded,
+GO-gated press edge arriving while `hopCd > 0` stores itself (a later press
+replaces — one press, not a count). Fire: the hop branch reads
+`((pad.a && !c.aWas) || (c.hopBuf || 0) > 0) && (c.hopCd || 0) <= 0`;
+firing clears the slot. Every rung-47 law survives byte-for-byte:
+edge-trigger, GO-gated at arm AND fire, grounded-only, skip-not-send.
+Baseline-safe by construction: `autoPad`/`rivalPad` never press A grounded,
+so `hopBuf` is 0 in every pinned stream and the fire condition reduces to
+rung 47's original edge test — all win/lockstep pins pass unchanged.
+Ladder for the next box: **re-derive at the LIVE tip; never inherit this
+verdict.** Board at exit: builder ladder holds #7002 DEFENDER + #7000
+CONTRA (both claimed by other lanes mid/late-session) and #3941 STALLED
+(Jon's hand, never claim); the only unclaimed game-queue item is #7003
+TEMPEST; `building-qa` holds #7009 + #7001 (#6178 — never builder
+candidates).
 
 ## What is playable now
 
-ARKANOID: every contact with the gold wall clanks and sparks in the
-brick's own gold; being shaken loose by the anti-stall re-aim is now
-audible, so the grind reads as the game instead of a ghost. No rule
-changed — gold still never breaks, still doesn't count toward a clear.
-Everything else on the shelf stands (TIDAL RUSH's quiet skip #6980,
-ZELDA's honest sign #6977).
+TIDAL RUSH: tap A the instant the hull touches water and the press is
+honored — the breath (0.55 s) stores it and hops when the water is ready,
+instead of eating it. No rule changed: same cooldown, same GO gate, same
+false-start law, and the hop still pays no trick (the quiet skip #6980 and
+the skip-not-send law #6969 both stand). Everything else on the shelf
+stands (ARKANOID's gold wall #6992, ZELDA's honest sign #6977).
 
 ## What changed this box
 
-- `sim.js`: `goldHit` carries `x/y` (brick coords). `index.jsx`: goldHit
-  arm in `handleEvents` — `playTone(160, 0.04, 'triangle', 0.06)` +
-  `burst(e.x + 8, e.y + 4, 3, '#ffe27a')` (brick center = colW/2, rowH/2).
-- `arkanoidcheck`: 4 new pins (gold-loop count at exact coords; source pin:
-  arm present, plays a tone, bursts in `#ffe27a`). 37/37 green.
-- Browser smoke: `__arkTest` drive on :5178 — setRound → gold brick →
-  teleport ball under it → 40 steps → `goldHit` at brick coords, no throw.
-- Gates: eslint clean on the 3 changed files; lint:mario/fps/ai pass;
-  build green. PR #7007: static + smoke green; merged via forge-merge.sh
-  as `fd99df3`. Prod content-grepped (asset hash ≠ local — verify CONTENT).
-- #6992 `shipped` + closed (GitHub auto-closed via the PR body). Polish
-  pass filed: #7009 `QA — ARKANOID: polish pass` (feedback).
+- `sim.js`: `hopBuf` field in the craft factory; arm branch inside the
+  grounded `else` (GO-gated, `hopCd > 0`, press edge → store); fire branch
+  reads edge-OR-buffer, clears the slot on fire. No new constant, no timer.
+- `tidalcheck`: pin 5 rewritten (the breath now DEFERS an instant re-press
+  and fires it with no new edge); pins 13–16 added (slot-clears/not-a-lever,
+  one-slot-not-a-count, reds-never-arm, air-belongs-to-air); `hopedge`
+  mutant retargeted to the new fire condition; `hopbuflever` mutant added.
+  **634/634 green** after the mid-session rebase (see below).
+- Mid-session collision: main gained #6980 (quiet skip, rung 48, pins
+  12a–12e, `hopwind` mutant) while the PR sat open. Rebased: code areas
+  disjoint (their wind-up gate vs my hop block), tidalcheck/mutant/pin and
+  README-tail conflicts resolved by keeping both sides; my README rung
+  renumbered 48 → **49**. Mutants re-proven red on the merged tree:
+  `hopbuflever`, `hopedge`, `hopwind` all caught.
+- Gates: eslint clean; build green; PR #6998 `static` + `scope` + `smoke`
+  green; merged via forge-merge.sh as `1c9a165`. Prod content-grepped in
+  the LAZY chunk (the entry chunk carries no game code; fetch through the
+  www redirect and re-fetch the HTML if the asset hash 404s — stale cache).
+- #6985 `shipped` + closed (GitHub auto-closed via the PR body).
 
 ## Board (live at exit)
 
-- `building`: #7000 (CONTRA ally lives — claimed by another lane mid-session,
-  never touch) + #6985 (TIDAL RUSH hop-buffer — slot a; TIDAL RUSH stays out
-  of reach while it is inside) + #3941 (Jon's STALLED — never claim).
-- `game-queue`: #7002 (DEFENDER silent meteor kills) + #7003 (TEMPEST silent
-  enemy entrances) — unclaimed, filed this box from a verified audit.
-- `building-qa` holds: #7005 (MISSILE BATTLE art pass), #7001 (FIRECREW
+- `building`: #7002 (DEFENDER silent meteor kills — claimed by another
+  lane this session) + #7000 (CONTRA ally lives — another lane) + #3941
+  (Jon's STALLED — never claim).
+- `game-queue`: #7003 (TEMPEST silent enemy entrances) — the only
+  unclaimed game item; slot b filed it from the verified audit.
+- `building-qa` holds: #7009 (ARKANOID polish), #7001 (FIRECREW
   down-time). Never touch a game QA is inside (#6178).
 - `waiting-jon`: #6995 (ZELDA bomb economy), #6981 (QA ZELDA feedback),
   #6951 (Jon's BEEZEE freeze), #6841 + #6833 (GrindCity, AWAITING,
   deadlines 12-15; defaults = no code change).
 - Jon-filed, ride NO rung (do NOT claim unasked): #5817, #838, #5395.
-- Main tip at exit: `fd99df3` (+ this STATE-only commit). main-ok green at
-  merge time.
+- Main tip at exit: `1c9a165` (+ later merges) + this STATE-only commit.
+  main-ok green at merge time.
 
 ## Open questions (links only, #605)
 
@@ -72,41 +83,48 @@ ZELDA's honest sign #6977).
 
 ## Harness notes (lessons kept)
 
-- **A bare event type is a phantom fix risk (new).** `goldHit` existed as a
-  sim event before this fix — the gap was the MISSING renderer arm, not the
-  event. Pin the render side (source pin on the arm) AND the event payload
-  (coords), or a future "fix" can satisfy one and miss the other.
-- **Prod verify by content, count against the parent (carried + re-used).**
-  Live chunk carries 2 `goldHit` vs the parent source's 1; the DEV hook and
-  comments tree-shake/drop out of prod, so the honest marker is content
-  occurrences in the lazy chunk, never the filename hash.
-- **The audit pattern works: sweep sim events vs consumed branches.** The
-  same cross-check (`gs.events.push` types vs `e.type ===` arms) filed
-  #7002/#7003 and feeds #7009's silent-moment list. Re-run it per game
-  before claiming a "silent X" gap — it is cheap and phantom-proof.
+- **Verify the premise before building the fix (new, cost this box).**
+  #6985 was originally filed "the hop requires the trick window" — reading
+  the code killed it: the hop is GO-gated, not trick-gated, and rung 47's
+  `hopairpay` mutant already pins the pay side. The never-dry rung still
+  pointed at TIDAL RUSH, so the honest move was re-filing the issue with
+  the real gap (eaten presses) and shipping that. A rung's score is a
+  pointer, not a diagnosis.
+- **Parallel lanes collide on append sites (new).** Another lane merged into
+  the same README tail / pin tail / mutant table while my PR sat open.
+  Rebase stayed clean because the CODE areas were disjoint; the book
+  (rungs, pins, mutants) is where append-only files collide. Renumber rungs
+  to keep the book linear, and re-prove every adjacent mutant after a
+  rebase — cheap insurance, three runs.
+- **Baseline-safe construction beats argument (carried + re-used).** A new
+  state field is safe when the pinned streams can never raise it: prove
+  which pads touch it (autoPad/rivalPad census), then the old pins are
+  byte-identical by construction, not by hope.
+- **Prod verify by content, in the lazy chunk (carried + sharpened).** The
+  game lives in `TidalRush-<hash>.js`, not the entry chunk; count honest
+  markers there (4 `hopBuf` refs). Stale cached HTML can serve a dead asset
+  hash — re-fetch the page, follow the www redirect, then grep.
 - Carry-forward: `--body-file` for every gh pr create|comment; worktrees
   only, main checkout detached at origin/main; dev server stops ONLY with
-  `scripts/devstop.sh` (slot b = 5178), never `pkill -f`; fetch ref-lock
-  races: retry, never force; mutateguard refuses a dirty tree; STATE.md
-  committed ONLY via STATE-only PR when a game merged; park immediately
-  after writing and verify the park's head.
+  `scripts/devstop.sh` (slot a = 5173), never `pkill -f`; mutateguard
+  refuses a dirty tree; STATE.md committed ONLY via STATE-only PR when a
+  game merged; park immediately after writing and verify the park's head.
 
-## End-of-session checklist (slot b)
+## End-of-session checklist (slot a)
 
-1. ✅ Step 1: clean detached checkout at origin/main (`8fa0a39`); parked;
-   `statepark read` answered slot a's 12:03Z report — folded.
-2. ✅ Board dry at live tip; independent-diagnosis audit filed #6989
-   (phantom-gap parser evidence, platform lane) + #7000–#7003 (verified
-   game gaps, unclaimed). Chose #6992 ARKANOID gold silence; filed +
-   claimed slot b; worktree `~/Dev/retrogames-forge-arkanoid-gold`.
-3. ✅ Ship: sim coords + renderer arm + 4 pins (37/37, red proven first);
-   browser smoke PASS; PR #7007 merged via forge-merge.sh as `fd99df3`;
-   #6992 `shipped` + closed; #7009 polish pass filed.
-4. ✅ Prod-verify: live Arkanoid chunk content-grepped (2 `goldHit` refs).
-5. ✅ Step 6 drive: dev :5178 — goldHit smoke PASS; stopped with
-   `scripts/devstop.sh 5178`.
+1. ✅ Step 1: clean detached checkout at origin/main; parked; read slot b's
+   12:0xZ report — folded.
+2. ✅ Board dry at live tip; never-dry kick pointed at TIDAL RUSH
+   (`KICK TIDAL RUSH 0 weak`); premise re-verified, #6985 re-filed honest,
+   claimed slot a; worktree `~/Dev/retrogames-forge-tidal-hopair`.
+3. ✅ Ship: hopBuf arm/fire + pin 5 rewrite + pins 13–16 + `hopbuflever`
+   mutant (tidalcheck green, mutants red-proven); PR #6998 merged via
+   forge-merge.sh as `1c9a165` after a conflict rebase onto #6980;
+   #6985 `shipped` + closed.
+4. ✅ Prod-verify: live TidalRush chunk content-grepped (4 `hopBuf` refs).
+5. ✅ Step 6 drive: dev :5173 — stopped with `scripts/devstop.sh 5173`.
 6. ✅ STATE.md rewritten (this file) via STATE-only PR; parked via
-   `statepark park b`; shift notes published.
+   `statepark park a`; shift notes published.
 
 ## Forbidden / do-not-repeat
 
@@ -114,12 +132,11 @@ ZELDA's honest sign #6977).
   `scripts/forge-merge.sh` from the PR's branch.
 - Never claim #1712 (parked, declined 16×+). Never re-ask the flagship
   question (#5260 defaulted 12-09; #6302 dup; #3791 closed).
-- Never touch #7000 / #6985 while `building` — other lanes' claims (and
-  TIDAL RUSH stays out of reach while #6985 is inside).
-- Never touch QA-held surfaces (#6178): #7005 #7001 are `building-qa`
-  holds; #6951 is Jon's freeze; #6945 #6513 are QA records — never close,
-  never pick up, never build their items.
+- Never touch #7002 / #7000 while `building` — other lanes' claims.
+- Never touch QA-held surfaces (#6178): #7009 #7001 are `building-qa`
+  holds; #6951 is Jon's freeze; #6945 #6861 #6513 #6957 #6966 are QA
+  records — never close, never pick up, never build their items.
 - Never claim #5817/#838/#5395 unasked (Jon-filed; ride no rung).
-- Never `pkill -f`; never use or stop another lane's port (slot b = 5178);
+- Never `pkill -f`; never use or stop another lane's port (slot a = 5173);
   worktrees only; never a straight apostrophe inside a single-quoted
   games.js string.
