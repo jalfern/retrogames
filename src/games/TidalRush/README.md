@@ -27,7 +27,8 @@ surface of truth:
   JSON too). Hull matched to surface vy; falling faces at speed launch
   (kickers); A spins a 360 (+250), **full-lock steer airborne rolls a BARREL
   (+200)**, **brake ALONE airborne winds a BACK FLIP (+300)**, and **gas+brake
-  holds the nose down inverted — HANDSTAND, +150 per 0.5 s, cap 3/air (#3276)**
+  holds the nose down inverted — HANDSTAND, +150 per 0.16 s inverted chunk,
+  cap 3/air (#3276, rung 46)**
   — one trick per air: whichever completes first claims it (a paid handstand
   lands the other verbs inert). Buoy gates alternate RED (pass right) /
   YELLOW (pass left) judged by heading AT THE BUOY'S ABEAM — physical
@@ -2512,6 +2513,42 @@ the pair stays locked but the economy is capped.
   `bumpEpLoss` stays intact, so only the wiring pins can see them — that is
   the point; the tail lived in the ledger, not in the law.
 
+## Rung 46 — the handstand's window fits the honest air (#6921)
+
+Rung 44's honest clock cured the tau lie and left the handstand measured and
+open: the committed air a FULL charge costs was 1.364 s (0.164 s nose-down +
+3 × 0.4 s steps) against a post-law armed ceiling of 0.70–0.72 s
+(probe-tidal-air-census: RIVAL1 max 0.72, RIVAL2 max 0.70, p50 0.02). The
+window never fit again — the advertised 3/3 handstand (+450 and the 0.34
+sprint charge #3281 promised for the hardest commit) paid ZERO across 12
+races; only chunks 1–2 ever landed. The launch law was off limits (rungs
+20–25 saturated), so the cure is rung 23's own shape at the new ceiling: one
+measured constant.
+
+### The change (`sim.js`, one constant)
+
+`HAND_STEP 0.4 → 0.16` — the largest 0.01-granularity step whose window
+(0.164 + 3 × 0.16 = **0.644 s**) fits the 0.70 s armed ceiling with ≥3 ticks
+(0.05 s) of margin: (0.70 − 0.164 − 0.05)/3 = 0.162. Trick economy holds:
+0.644 > spin 0.598 > flip 0.517 — the hardest commit is still the longest
+wind-up. Launch, sea and exit laws untouched; zero rng (the step is a
+constant, the lockstep stream never moves).
+
+### The proof — 563/563, the mutant and the census
+
+Post-cure census (`probe-tidal-air-census.mjs`, mirrored `HAND_STEP` 0.16):
+the full charge pays — hand-armed 3/3 banked **3 across 12 races** (RIVAL1 1,
+RIVAL2 2; the old law paid 0, partials only), and 25.3%/20.8% of rival airs
+now fly the window. The pins (tidalcheck): the arithmetic window-vs-ceiling
+pin (hand-copied census constants: 0.644 ≤ 0.65), the forced-skim wiring pin
+at the measured ceiling (vy=2.8/lift=0.6 → a 0.767 s air pays 3/3 and banks
+the 0.34 — under the old step this same air paid ONE chunk), the hand-copy
+match, and the rung-8 mirror re-fit at `HS = 0.16`. Win gates held — 563/563,
+the autoPad P1 gates on both bays included. Proven it can fail —
+`handstep40` (the step back at 0.4: window 1.364 s > the 0.70 s armed
+ceiling; the rung-23 mutant `handstep50` retires into it) reddens 4 pins,
+the wiring pin reading pays=1 boost=0.00 — the disease, exactly.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -2569,10 +2606,15 @@ the pair stays locked but the economy is capped.
   is recalibrated 40 → 38 (measured 39.1 — the honest tau shifted the
   air-throttle coupling; the pin's intent holds). Pinned by a bit-exact
   hand-copy mirror + the disease pin (static 0.490 s vs honest 1.003 s on a
-  measured crest air); `frozensurf` + `discblind` proven red. Still open:
+  measured crest air); `frozensurf` + `discblind` proven red. ~~Still open:
   the handstand — air-starved, not tau-starved (1.364 s of committed air
   needed, max armed air 0.70–0.72 s post-law), and the launch law is off
-  limits (rung 20–25 saturated).
+  limits (rung 20–25 saturated).~~ **CLOSED by rung 46 (#6921)** — the cure
+  is the trick economy, never the launch: `HAND_STEP 0.4 → 0.16` puts the
+  window (0.164 + 3 × 0.16 = 0.644 s) inside the 0.70 s armed ceiling with
+  3 ticks of margin, and the advertised full charge pays (census: 3 full
+  3/3 handstands across 12 races, was 0; the 0.34 sprint charge banks).
+  Rung 46 section above.
   ~~Honest gap: the 92%
   floor is inferred from the manual, not measured off WR64 footage~~
   **CLOSED by the floor rung (#6168)** — footage cannot measure it (the
