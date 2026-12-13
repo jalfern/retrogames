@@ -45,7 +45,17 @@ const V_MAX = 17.0            // m/s cruise (~61 km/h)
 const V_BOOST = 1.32          // sprint multiplier while BOOST is burning
 const THRUST = 7.5            // throttle authority (m/s^2)
 const DRAG = 0.021            // quadratic drag → v_term = sqrt(T/DRG) ≈ 19
-export { THRUST, DRAG }
+export { THRUST, DRAG, V_MAX, V_BOOST }
+// Rung 43 (#6886): the sprint multiplier is a SPEED promise, and in a
+// quadratic-drag world a speed promise costs thrust SQUARED (v_term = sqrt(T/D)).
+// V_BOOST alone was fiction: the boosted cap 17×1.32 = 22.44 m/s sits ABOVE the
+// drive's terminal sqrt(7.5/0.021) ≈ 18.9, so the cap never bound and sprint was
+// only clamp removal (+11%). V_THRUST = V_BOOST² lifts the boosted terminal to
+// 24.9 calm / 22.4 full storm, so the cap the law claims is the cap the hull
+// rides. The NON-boosted drive is untouched — the tuned v_term ≈ 19 cruise law
+// (the WR64 feel rungs) stays exactly as measured.
+const V_THRUST = V_BOOST * V_BOOST
+export { V_THRUST }
 const TURN_K = 1.16           // rad/s at full lock, speed-scaled below
 export const LEAN_MAX = 0.62  // body-lean angle at full lock (radians)
 const LAUNCH_VY = -1.90       // one kicker law for both bays: surface falling this fast
@@ -872,7 +882,11 @@ function stepCraft(gs, c, pad) {
     // net bite): a dual-commit settles at a ~11 km/h crawl, it never anchors a
     // running engine to nothing. Coasting brake (no gas) keeps the full anchor.
     const brake = pad.brake ? (pad.throttle > 0.5 ? Math.min(10, THRUST * pad.throttle - 0.2) : 10) : 0
-    c.speed += (THRUST * c.throttle - (DRAG + RAIN_DRAG * rain) * c.speed * c.speed - brake) * DT
+    // Rung 43 (#6886): sprint opens the throttle. V_THRUST = V_BOOST² lifts the
+    // boosted terminal above the 22.44 cap the law claims, so the multiplier is
+    // real; the cruise leg (no boost) keeps the measured v_term ≈ 19 exactly.
+    const thrust = THRUST * (c.boosting ? V_THRUST : 1)
+    c.speed += (thrust * c.throttle - (DRAG + RAIN_DRAG * rain) * c.speed * c.speed - brake) * DT
     if (c.speed > vCap) c.speed = Math.max(vCap, c.speed - 8 * DT) // ease off, don't clip
     if (c.speed < 0) c.speed = 0
 
