@@ -834,9 +834,14 @@ function DosShell({ bundleUrl, label, keys = [] }) {
                       5-6px track: at cabinet scale the instrument's own telling of "it's
                       working" read as ink, failing ART.md §1 (recognizable at a glance).
                       Taller track (6-7px), 52% sweep, brighter glow, warmer keyline —
-                      same animation, same themed gradient, same semantics. */}
-                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 6 : 7, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #1d2331 0%, #0e121b 100%)', boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.16), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.05)`, overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, bottom: 0, width: '52%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 14px rgba(${accent.glow},0.85), 0 0 34px rgba(${accent.glow},0.45)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
+                      same animation, same themed gradient, same semantics.
+                      #6885 art pass (ULTIMA I QA pass) — the 7/6px track still read as a
+                      sliver against the rich title block, the one element a player watches
+                      the longest (the 1-2min wait). Track raised to 8/9px, resting keyline
+                      warmed 0.16->0.20, shimmer core 52%->56% sweep with a tighter 0.90/0.55
+                      glow stack — same animation, same themed gradient, same semantics. */}
+                  <div aria-hidden="true" style={{ marginTop: compact ? 10 : 14, position: 'relative', height: compact ? 8 : 9, width: compact ? 'min(280px, 74%)' : 'min(340px, 72%)', borderRadius: 4, background: 'linear-gradient(180deg, #232a3a 0%, #101520 100%)', boxShadow: `inset 0 0 0 1px rgba(${accent.glow},0.20), inset 0 1px 3px rgba(0,0,0,0.70), 0 1px 0 rgba(238,220,186,0.07)`, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, width: '56%', borderRadius: 4, background: `linear-gradient(90deg, transparent 0%, ${accent.ink} 34%, ${accent.hot} 50%, ${accent.ink} 66%, transparent 100%)`, boxShadow: `0 0 16px rgba(${accent.glow},0.90), 0 0 36px rgba(${accent.glow},0.55)`, animation: 'dos-shimmer 1.1s linear infinite' }} />
                   </div>
                   {/* #6577 art pass — the helper line was the card's dimmest text:
                       #c4b18c at 10-12px, below every other register on the face
