@@ -25,8 +25,10 @@ meets Bug's Life.
 - **Wind is added to position, not just velocity** (`CFG.windGain`): a 3 m/s
   meadow drifts the hover, which is the game. The sign is mutation-pinned.
 - **A stung bee drops its load** (`hurt`): the cost of carelessness is the
-  trip, not a life. Wasps retreat 5 s after a sting; the gecko only snaps at
-  bees *loitering slow* by its rock — a fast hive approach is the counterplay.
+  trip, not a life — and THE load is the whole trip: pollen spills with the
+  nectar (#6932), pinned by the `pollenDrop` knob. Wasps retreat 5 s after a
+  sting; the gecko only snaps at bees *loitering slow* by its rock — a fast
+  hive approach is the counterplay.
 - **The bird commits to a POINT, not to the bee** (#6906). The dive locks the
   bee's position at commit and flies it ballistically — keep moving and it
   misses, stand in the strike path and it still stings. A pass whose window
@@ -54,9 +56,10 @@ meets Bug's Life.
 
 - `npm run beecheck` — Node, ~0.1 s: winnability per garden (bank ≥3, no
   death, wasps on leash), wind sign, UV gap hover, sprint-vs-walk ground
-  gain, the bird's committed strike + lifecycle (#6906), determinism,
-  `--mutate` = wind sign / carry / bank / UV / wiggleGain / sprint
-  flattened, each MUST go red.
+  gain, the bird's committed strike + lifecycle (#6906), the sting dropping
+  THE load — pollen with the nectar (#6932), determinism,
+  `--mutate` = wind sign / carry / bank / UV / wiggleGain / sprint /
+  pollenDrop flattened, each MUST go red.
   Two of the three first-run "survivals" were **bugs in the harness itself**
   (the probe chased its own recomputed offset shut; a print re-called the
   probe after restoring CFG) — another surviving-mutant-that-was-a-test-lie.
@@ -88,7 +91,7 @@ plays) so `beecheck` pins them — physics never reads either.
 
 ## Honest gaps
 
-- A stung bee keeps its pollen: `hurt()` spills nectar only, but pollen is
-  half the load the hive banks (`pollenValue`, cap 9) — the declared rule is
-  that a sting drops THE load. Settle it: spill both, or document pollen as
-  clinging dust that survives a swat.
+- ~~A stung bee keeps its pollen~~ — **CLOSED (#6932):** `hurt()` spills
+  both; a sting drops THE load, pollen included. The `pollenDrop` knob is
+  mutation-pinned — flattening it restores the old clinging-dust bug and
+  MUST go red.
