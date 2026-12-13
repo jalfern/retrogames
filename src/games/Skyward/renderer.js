@@ -181,14 +181,27 @@ float vnoise(vec2 p){
 }
 void main(){
     vec3 v = normalize(uCam - vW);
-    float fres = pow(1.0 - max(dot(vN, v), 0.0), 3.0);
+    // #7049 — swell texture: fresnel and specular rode the coarse Gerstner
+    // vertex normals (11.6 m cells), so shading patched at wave scale and the
+    // open sea read as leopard-spot blobs. Two drifting noise octaves perturb
+    // the normal at metre scale: shading and glitter now break into swell
+    // texture instead of blotches. Fragment-only — displacement is untouched.
+    float n1 = vnoise(vW.xz * 0.35 + vec2(uTime * 0.16, uTime * 0.11));
+    float n2 = vnoise(vW.xz * 1.10 - vec2(uTime * 0.22, uTime * 0.17));
+    vec3 nN = normalize(vN + vec3((n1 - 0.5) * 0.34 + (n2 - 0.5) * 0.20, 0.0,
+                                  (n2 - 0.5) * 0.34 + (n1 - 0.5) * 0.20));
+    float fres = pow(1.0 - max(dot(nN, v), 0.0), 4.0);
     vec3 deep = vec3(0.035, 0.22, 0.38);
     vec3 mid = vec3(0.06, 0.45, 0.56);
     vec3 shal = vec3(0.20, 0.72, 0.72);
     vec3 col = mix(mix(deep, mid, smoothstep(0.0,0.5,fres)), shal, vShore);
-    vec3 r = reflect(-uSun, vN);
-    float spec = pow(max(dot(r, v), 0.0), 90.0);
-    float glint = clamp(0.7 + 0.5 * sin(vW.x * 0.7 + uTime * 3.0) + 0.6 * vnoise(vW.xz * 0.22 - vec2(uTime * 0.5)), 0.0, 1.4);
+    // grazing-angle sky reflection: shallow water takes the sky's colour, so
+    // the horizon band melts into the sky instead of ending on a hard teal line
+    col = mix(col, vec3(0.62, 0.78, 0.90), fres * 0.30);
+    // sun glitter rides the perturbed normal and shimmers with the fine octave
+    vec3 r = reflect(-uSun, nN);
+    float spec = pow(max(dot(r, v), 0.0), 120.0);
+    float glint = clamp(0.55 + 0.9 * n2 + 0.5 * sin(vW.x * 0.7 + uTime * 3.0), 0.0, 1.4);
     col += vec3(1.0,0.95,0.8) * spec * glint;
     // whitecaps (#4159): a bare crest threshold painted every row full-width —
     // comb-stripes that read as geometry, not weather. Crests now pass a raised
@@ -197,7 +210,12 @@ void main(){
     // Foam stays blue-white (not flat white) with fine-scale grain.
     float clumps = clamp(vnoise(vW.xz * 0.09 + vec2(uTime * 0.02, uTime * 0.013)) * 2.6 - 1.3, 0.0, 1.0);
     float crest = smoothstep(4.0, 4.9, vH) * (1.0 - vShore) * clumps;
-    float lace = vShore * smoothstep(0.4, 0.16, abs(sin(vW.x * 0.06 + vW.z * 0.05 - uTime * 0.9)));
+    // #7049 — shore lace: was a ~100 m sine comb gated on the whole offshore
+    // shelf, so it streaked white bands into open water. Now gated to the true
+    // coast (smoothstep on vShore), narrower bands, carved by fine noise —
+    // surf hugging the beach, not comb lines over the sea.
+    float laceBand = smoothstep(0.45, 0.20, abs(sin(vW.x * 0.13 + vW.z * 0.11 - uTime * 1.1)));
+    float lace = smoothstep(0.62, 0.95, vShore) * laceBand * (0.35 + 0.65 * vnoise(vW.xz * 0.30 + vec2(uTime * 0.35, 0.0)));
     vec3 foam = vec3(0.90, 0.95, 0.98) * (0.64 + 0.36 * vnoise(vW.xz * 0.55));
     col = mix(col, foam, clamp(crest + lace, 0.0, 1.0));
     gl_FragColor = vec4(col, 1.0);
