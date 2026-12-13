@@ -20,6 +20,7 @@ import { createLobby, lobbyRole, relayFromQuery, seatModel } from '../../utils/l
 import { createLockStep, retryDelay } from '../../utils/lockstep.js'
 import { makeGame, step, autoPad, attractPad, rivalPad, stateOf, stateHash, rankAt, LAPS, SIM_MS, DT, rainAt, RAIN_VIS, airPose, EXIT_MIN, EXIT_MAX } from './sim.js'
 import { mixWater, mixHeight, frontW, wakeFoamMod } from './water.js'
+import { shapeAirSteer } from './capture.js'
 import { contractHoldsLoop } from '../../utils/gameContract'
 import { SEATS, PAD_DELAY, HASH_EVERY, HOLD_MS, WATCH_CAP, RIDE_NAMES, toWire, fromWire, assembleSeatPads, hostSeed, createEvidence, podiumRows, podWire, podRows, createHist, inflateSh } from './net.js'
 import { GP_RACES, SETTLE_CAP_S, createSeries, settleOrder, awardRace, recordRows, standingsTable, champion, seriesDone, theCut } from './series.js'
@@ -359,6 +360,14 @@ const TidalRushGame = () => {
                 steer += (held.right ? 1 : 0) - (held.left ? 1 : 0)
                 if (held.up) throttle = Math.max(throttle, 1)
             }
+            // #6792 item 2 — air-steer capture, game-side only. Keys deliver +-1
+            // (full barrel capture, every tick); an analog touch throw only
+            // crosses the sim's 0.7 lock past 41.2 px of the 56 px travel, and
+            // never beyond 45.6° off-axis, so a deliberate mid-size thumb throw
+            // captures ~3% of what keys capture (measured: scripts/tidalcapture).
+            // shapeAirSteer floors a deliberate airborne push at 0.75 — sim law
+            // untouched, keys untouched, water untouched (airborne gate below).
+            if (gs?.crafts?.[mySeat()]?.airborne) steer = shapeAirSteer(steer, true)
             // physical gamepad axis rides the same analog line
             padRef.steer = Math.max(-1, Math.min(1, steer))
             padRef.throttle = throttle
