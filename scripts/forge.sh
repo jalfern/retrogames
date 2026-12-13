@@ -205,7 +205,7 @@ fi
 fi
 echo "$(date): model route: ${MODEL_ARGS[*]:-direct (no tap)}" >> "$LOG"
 
-PROMPT="You are THE FORGE on slot $SLOT. Open scripts/FORGE.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 3 hours."
+PROMPT="You are THE FORGE on slot $SLOT. Open scripts/LANES.md and execute its session procedure exactly, end to end, without asking questions. AGENTS.md is the law. Time-box yourself to 3 hours."
 # #1258: the slot names its port and its claim script — the playbook's ladder
 # stays the same, only claim mechanics and the dev server differ per slot.
 export DEV_PORT=$DEV
@@ -231,7 +231,7 @@ fi
 # ("Myst 3 weak"). The session still runs the ladder first — the board may
 # have filled between the tick and this start, and since #7131 the ladder
 # itself ends with the oldest unheld `bug` rung — and takes the never-dry
-# rung of FORGE.md step 2 only if that whole ladder claims nothing.
+# rung of LANES.md (rung 6) only if that whole ladder claims nothing.
 if [[ -z "$TARGET" ]]; then
     ndf="$LOG_DIR/neverdry-$SLOT"
     if [[ -n "$(find "$ndf" -maxdepth 0 -mmin -20 2>/dev/null)" ]]; then

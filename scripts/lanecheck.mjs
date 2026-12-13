@@ -361,16 +361,15 @@ section('A. pure planner')
 }
 
 // A12 — #3093 wiring: pulse carries the manual count; the fallback ladder,
-// both playbooks and the protocol doc name lane:manual.
+// the shared playbook and the protocol doc name lane:manual.
 {
     const warden = readFileSync(join(here, 'warden.sh'), 'utf8')
     ok(/MANUAL=\$\(count_label lane:manual\)/.test(warden), 'A12a pulse count for lane:manual missing from warden.sh')
     ok(/manual=\$MANUAL/.test(warden), 'A12b pulse line does not carry manual=$MANUAL')
     ok(/lane:manual/.test(warden), 'A12c the warden fallback ladder still offers manual issues')
-    const forgeMd = readFileSync(join(here, 'FORGE.md'), 'utf8')
-    ok(/lane:manual/.test(forgeMd) && /MANUAL-LANE\.md/.test(forgeMd), 'A12d FORGE.md lost the manual-lane skip/pointer')
-    const qaMd = readFileSync(join(here, 'FORGE-QA.md'), 'utf8')
-    ok(/lane:manual/.test(qaMd), 'A12e FORGE-QA.md lost the manual-lane skip')
+    const lanesMd = readFileSync(join(here, 'LANES.md'), 'utf8')
+    ok(/lane:manual/.test(lanesMd) && /MANUAL-LANE\.md/.test(lanesMd), 'A12d LANES.md lost the manual-lane skip/pointer')
+    ok(/lane:manual/.test(lanesMd), 'A12e LANES.md lost the manual-lane skip')
     const doc = readFileSync(join(here, '..', 'docs', 'MANUAL-LANE.md'), 'utf8')
     ok(/forge-merge\.sh/.test(doc) && /lane:manual/.test(doc) && /STATE\.md/.test(doc),
         'A12f docs/MANUAL-LANE.md missing its merge path, claim label or STATE.md law')
@@ -593,7 +592,7 @@ const read = (f) => readFileSync(join(here, f), 'utf8')
 const warden = read('warden.sh'), forge = read('forge.sh'), qac = read('qa-claim.sh')
 const plist = read('com.jalfern.forge-b.plist'), watch = read('watch.sh')
 const telem = read('telemetry.sh'), fcli = read('forge')
-const forgeMd = read('FORGE.md'), qaMd = read('FORGE-QA.md')
+const forgeMd = read('LANES.md'), qaMd = read('LANES.md')  // #5094: one shared playbook
 const pkg = read('../package.json'), checks = read('checks.mjs'), ci = read('../.github/workflows/ci.yml')
 const board = read('../src/pages/ForgeBoard.jsx'), floor = read('../src/pages/floor.js')
 
@@ -621,7 +620,7 @@ ok(warden.includes('QA_MINI_FLAGSHIP') && warden.includes('qa-flagship:mini')
     'warden routes mini QA onto the flagship gap the #878 block left standing (#1372)')
 ok(/STUDIO_FLAGSHIPPED=1/.test(warden),
     'a studio flagship kick consumes the gap so mini cannot double up on it (#1372)')
-ok(qaMd.includes('mini included #1290'), 'FORGE-QA.md e-prime names mini as a queue-build node (#1290)')
+ok(qaMd.includes('mini included #1290'), 'LANES.md queue rung names mini as a queue-build node (#1290)')
 ok(warden.includes('"$B_LOADED" == 0'), 'builder-slot QA spill parked while slot b is loaded')
 ok(warden.includes('studiotrial.mjs'), 'warden ticks the trial clock')
 ok(warden.includes('builders=$nb/2'), 'pulse line carries slot liveness')
@@ -808,8 +807,8 @@ ok(telem.includes("'samples': samples"), 'telemetry.sh feeds board.json samples 
 ok(fcli.includes('builder-b') && fcli.includes('studiotrial.mjs'), 'forge status names slots and shows the trial')
 
 ok(forgeMd.includes('scripts/forge-claim.sh') && !forgeMd.includes('gh issue edit <n> --add-label building'),
-    'FORGE.md claims via the atomic script, never by hand')
-ok(qaMd.includes('Queue build (#1258'), 'FORGE-QA.md carries the queue fallthrough (whole queue both ways; #1290 extends the heading to mini)')
+    'LANES.md claims via the atomic script, never by hand')
+ok(qaMd.includes('Queue build (#1258'), 'LANES.md carries the queue fallthrough (whole queue both ways; #1290 extends the heading to mini)')
 
 ok(pkg.includes('"lanecheck"'), 'package.json carries the lanecheck alias')
 ok(checks.includes("'lanecheck'"), 'checks.mjs CORE replays lanecheck nightly')
@@ -879,11 +878,11 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     ok(forgeMd.includes('cp STATE.md /tmp/forge/STATE.<slot>.parked.md && cp STATE.md /tmp/forge/STATE.parked.md && git checkout -- STATE.md')
         && !/STATE\.<slot>\.parked\.md \/tmp\/forge\/STATE\.parked\.md/.test(forgeMd)
         && forgeMd.includes('node scripts/statepark.mjs read'),
-        'D4a FORGE.md step 1 parks slot-scoped before reverting, one cp per destination (#2547), and names the reader')
+        'D4a LANES.md step 1 parks slot-scoped before reverting, one cp per destination (#2547), and names the reader')
     ok(forgeMd.includes('node scripts/statepark.mjs park <slot>'),
-        'D4b FORGE.md step 9 parks the report it just wrote')
+        'D4b LANES.md step 7 parks the report it just wrote')
     ok(qaMd.includes('node scripts/statepark.mjs read'),
-        'D4c FORGE-QA.md step 1 takes the handoff from the park reader (QA is a reader)')
+        'D4c LANES.md step 1 takes the handoff from the park reader (QA is a reader)')
     const cliDir = mkdtempSync(join(tmpdir(), 'statepark-cli-'))
     const out = execFileSync('node', [join(here, 'statepark.mjs'), 'read'],
         { cwd: cliDir, encoding: 'utf8', env: { ...process.env, STATEPARK_DIR: cliDir } })
@@ -1238,7 +1237,7 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
 {
     section('I. RED MAIN OWNER (#6192)')
     const warden = read('warden.sh'), forge = read('forge.sh'), qafa = read('forge-qa.sh')
-    const qaMd = read('FORGE-QA.md'), forgeMd = read('FORGE.md')
+    const qaMd = read('LANES.md'), forgeMd = read('LANES.md')  // #5094: one shared playbook
     const agents = readFileSync(join(here, '..', 'AGENTS.md'), 'utf8')
     // I1 — the warden files from main-ok's verdict, with the owner labels
     ok(/4c\. RED MAIN OWNER/.test(warden) && /main-ok\.sh/.test(warden)
@@ -1270,12 +1269,12 @@ section('D. statepark — race-proof STATE.md handoff (#1430)')
     // I5 — forge.sh: builders keep building; the stampede text is gone
     ok(!/Fix main first/.test(forge) && /#6192/.test(forge) && /keeps building/.test(forge),
         'I5 forge.sh builder WARNING must skip red-main diagnosis (#6192) and say keep building')
-    // I6 — FORGE-QA.md pick ladder carries the a0b rung (studio first, handoff exception)
+    // I6 — LANES.md pick ladder carries the a0b rung (studio first, handoff exception)
     ok(/a0b\)/.test(qaMd) && /red-main/.test(qaMd) && /WARDEN: red-main handoff/.test(qaMd),
-        'I6 FORGE-QA.md lost the red-main pick rung (studio first; others skip unless handed off)')
-    // I7 — FORGE.md: the builder playbook says the studio owns it, never "first lane fixes"
+        'I6 LANES.md lost the red-main pick rung (studio first; others skip unless handed off)')
+    // I7 — LANES.md: the playbook says the studio owns it, never "first lane fixes"
     ok(/ONE owner/.test(forgeMd) && /#6192/.test(forgeMd) && !/first lane to see it fixes/.test(forgeMd),
-        'I7 FORGE.md still tells builders to fix red main themselves')
+        'I7 LANES.md still tells lanes to fix red main themselves')
     // I8 — AGENTS.md rule 5a: one owner, freeze-stops-merging-not-building
     ok(/ONE owner/.test(agents) && /#6192/.test(agents) && /#5094/.test(agents) && !/first lane to see it fixes/.test(agents),
         'I8 AGENTS.md 5a lost the one-owner rule')

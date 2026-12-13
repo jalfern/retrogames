@@ -19,7 +19,7 @@
 //      access (the DOM `visibilitychange`/`visibilityState` listeners are not
 //      this field and pass);
 //   C. the docs carry the rules: the registry header documents the contract
-//      and scripts/FORGE.md tells new games to register 'private'.
+//      and scripts/LANES.md tells new games to register 'private'.
 //
 // ~1 s, no browser.
 
@@ -98,7 +98,7 @@ function walk(dir, acc = []) {
   return acc
 }
 const REGISTRY = join(root, 'src', 'config', 'games.js')
-const FORGE_MD = join(root, 'scripts', 'FORGE.md')
+const LANES_MD = join(root, 'scripts', 'LANES.md')
 const KEY = /\bvisibility:\s*['"](public|private)['"]/
 const ACCESS = /\.\s*visibility\b/
 const readers = []
@@ -115,9 +115,9 @@ ok(readers.length === 0, `nothing outside the registry reads the field (${reader
 const regSrc = readFileSync(REGISTRY, 'utf8')
 ok(/visibility:\s*'public'\s*\|\s*'private'/.test(regSrc), 'registry header documents the visibility field contract')
 ok(/missing means\s*'private'/i.test(regSrc), "registry header states missing means 'private'")
-const forgeSrc = readFileSync(FORGE_MD, 'utf8')
-ok(/visibility:\s*'private'/.test(forgeSrc), "FORGE.md tells new games to register visibility: 'private'")
-ok(/only Jon\s*\n?\s*promotes/i.test(forgeSrc) || /only Jon promotes/i.test(forgeSrc), 'FORGE.md reserves public promotion for Jon')
+const forgeSrc = readFileSync(LANES_MD, 'utf8')
+ok(/visibility:\s*'private'/.test(forgeSrc), "LANES.md tells new games to register visibility: 'private'")
+ok(/only Jon\s*\n?\s*promotes/i.test(forgeSrc) || /only Jon promotes/i.test(forgeSrc), 'LANES.md reserves public promotion for Jon')
 ok(/#2846/.test(regSrc), "registry header records Jon's #2846 promotion decision")
 
 console.log(`visibilitycheck: ${pass} passed, ${fails.length} failed`)

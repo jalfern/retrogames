@@ -23,8 +23,8 @@
 //     polish and art & fidelity passes stay with QA) — nor hand-run lanes'
 //     items (`lane:manual`, #3093 — the label is the hand lane's claim on the
 //     work; see docs/MANUAL-LANE.md).
-//   QA studio — feedback first (FORGE-QA.md keeps its own pick order inside
-//     that); when NO free feedback item exists it may take the queue, but only
+//   QA studio — feedback first (the shared LANES.md ladder is that order);
+//     when NO free feedback item exists it may take the queue, but only
 //     when queue items outnumber the free builder slots — a queued game goes to
 //     a builder first, and the #878 flagship-gap fallback stays cheaper still
 //     (the warden only asks it when neither kick happened).

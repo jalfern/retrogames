@@ -84,7 +84,7 @@ Tick procedure (exactly):
      issues, after step 2): `git log --oneline -3 origin/main` to see if
      origin/main advanced recently; then run `scripts/forge.sh` (backgrounds
      itself, has its own lock) and comment on the would-be-claimed issue
-     (per the FORGE.md claim order: `next` first, else oldest): `WARDEN:
+     (per the LANES.md claim order: `next` first, else oldest): `WARDEN:
      builder idle, kicked a session`.
    - NOT running AND queue empty → do nothing (idle is correct).
    4a2. MINI. `curl -s -m 3 http://127.0.0.1:18000/v1/models` — down means the

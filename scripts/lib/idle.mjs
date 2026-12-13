@@ -54,7 +54,7 @@ const fold = (s) => norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').tri
 // The by-less twin `CLOSED (#<n>)` declines the same way — #3813, at the filter.
 // A bullet marked "**BLOCKED**" is the mirror case: fidelity-blocked work —
 // behaviour whose spec is the original, where the original material that would
-// define it is not in the repo and FORGE.md's network boundary ("GitHub, npm,
+// define it is not in the repo and LANES.md's network boundary ("GitHub, npm,
 // and docs you already use") says don't guess. It stays honest prose but must
 // not score for weakestStage: a gap no lane may build is not weakness.
 // Without this, every free session re-runs the same "is this gap actually
@@ -129,7 +129,7 @@ export function parseGaps(md) {
 // A gap is OWNED when an open QA issue already says it: the issue names its
 // game (title or body) AND repeats the gap's opening words. When the match is
 // ambiguous the builder treats the gap as owned — polish is QA's lane and this
-// stage exists only for what QA has not reached (FORGE.md step 2).
+// stage exists only for what QA has not reached (LANES.md rung 6).
 export function ownsGap(qaIssues, game, gap, handleLen = 40) {
     // #4120: fold both sides — a verbatim handle always survives the fold,
     // twin punctuation ("Q*BERT" label vs `Q-BERT` title) now matches too.

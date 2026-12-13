@@ -34,7 +34,7 @@ work is visible without touching anyone else's queue.
      `lane:manual`, and comment `MANUAL (<who>): taking this`. Check nobody else
      holds `building` on it. `lane:manual` is not decoration here: the planner
      ranks open `building` issues at the TOP of the builder ladder (corpse
-     resume, FORGE.md step 1b), so `building` alone hands the issue straight to
+     resume, LANES.md step 1b), so `building` alone hands the issue straight to
      an automatic builder — only `lane:manual` takes it out of their reach.
 2. **A worktree of your own.**
    `git -C ~/Dev/retrogames fetch origin && mkdir -p ~/Dev/forge-worktrees && git -C ~/Dev/retrogames worktree add ~/Dev/forge-worktrees/retrogames-<name> -b manual/<name> origin/main`
