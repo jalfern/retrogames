@@ -325,7 +325,12 @@ export const INTERIORS = {
             'RRR,,,,,,,,,RRRR',
         ],
         exit: { to: '0,2', c: 5, r: 2 },
-        talk: { at: [6, 3], who: 'shop', lines: ['BUY BOMBS!', '15 RUPEES.'], gives: 'buy' },
+        // #6977: the shopkeeper quotes the price the sim actually charges
+        // (CFG.shopPrice in sim.js) — it said "15 RUPEES" while the trade ran
+        // at 8, so a player holding the full 8 rupees the authored route earns
+        // walked away from an affordable trade. zeldacheck now pins spoken ===
+        // charged so the text and the mechanic can never drift again.
+        talk: { at: [6, 3], who: 'shop', lines: ['BUY BOMBS!', '8 RUPEES.'], gives: 'buy' },
     },
     // ---- level 1 ------------------------------------------------------------
     D0: {
