@@ -347,10 +347,44 @@ export function buildSprites() {
             x.fillStyle = '#f8e8c8'; x.fillRect(8, 12, 14, 12)
             x.fillStyle = '#f8f8f8'; x.beginPath(); x.arc(8, 7, 3, 0, 7); x.arc(21, 6, 4, 0, 7); x.fill()
         }),
+        // The tree wears the same language as the kart (#6879): an outline
+        // rim, per-lobe cel shading (dark underside, sun-lit crown), leaf
+        // speckle for grain and bark grain on the trunk — no flat fills.
+        // Same 70x96 canvas and SNES palette family, so scenery placement
+        // and the harness contract do not move.
         tree: sprite('tree', 70, 96, (x) => {
-            x.fillStyle = SNES.trunk; x.fillRect(30, 58, 10, 38)
-            x.fillStyle = SNES.leaf; x.beginPath(); x.arc(35, 40, 26, 0, 7); x.fill()
-            x.fillStyle = SNES.leafLight; x.beginPath(); x.arc(27, 32, 16, 0, 7); x.arc(45, 36, 14, 0, 7); x.fill()
+            // trunk: bark grain, then a dark rim so it joins the outline family
+            x.fillStyle = SNES.trunk; x.fillRect(31, 56, 9, 38)
+            x.fillStyle = shade(SNES.trunk, 0.72); x.fillRect(31, 56, 2, 38); x.fillRect(37, 56, 3, 38)
+            x.fillStyle = shade(SNES.trunk, 1.25); x.fillRect(34, 58, 2, 34)
+            x.strokeStyle = SNES.outline; x.lineWidth = 2; x.strokeRect(31, 56, 9, 38)
+            // canopy lobes: [cx, cy, r, shade] — back mass first, crown last
+            const lobes = [[35, 44, 23, 0.82], [25, 36, 14, 1], [45, 38, 13, 1], [35, 27, 14, 1.12]]
+            // outline pass: every lobe 2px fat in the outline colour, so the
+            // union reads as one rimmed silhouette with no interior seams
+            x.fillStyle = SNES.outline
+            for (const [cx, cy, r] of lobes) { x.beginPath(); x.arc(cx, cy, r + 2, 0, 7); x.fill() }
+            // fill pass: dark underside offset down-right, body, sun-lit crown dot
+            for (const [cx, cy, r, k] of lobes) {
+                x.fillStyle = shade(SNES.leaf, k * 0.7)
+                x.beginPath(); x.arc(cx + 2, cy + 2, r, 0, 7); x.fill()
+                x.fillStyle = shade(SNES.leaf, k)
+                x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill()
+                x.fillStyle = k > 1 ? SNES.leafLight : shade(SNES.leaf, k * 1.3)
+                x.beginPath(); x.arc(cx - r * 0.35, cy - r * 0.4, r * 0.42, 0, 7); x.fill()
+            }
+            // leaf speckle: deterministic dark + light pixels inside each lobe
+            // (bar 3 grain) — offsets stay inside the lobe radius, so nothing
+            // floats outside the silhouette
+            for (let li = 0; li < lobes.length; li++) {
+                const [cx, cy, r] = lobes[li]
+                for (let k = 0; k < 6; k++) {
+                    const a = li * 2.1 + k * 1.05
+                    const rr = r * (0.3 + ((k * 37 + li * 13) % 50) / 100)
+                    x.fillStyle = k % 2 ? shade(SNES.leaf, 0.62) : SNES.leafLight
+                    x.fillRect(Math.round(cx + Math.cos(a) * rr) - 1, Math.round(cy + Math.sin(a) * rr) - 1, 2, 2)
+                }
+            }
         }),
         gantry: sprite('gantry', 120, 120, (x) => {
             x.fillStyle = '#e8e8e8'; x.fillRect(6, 10, 12, 110); x.fillRect(102, 10, 12, 110)
