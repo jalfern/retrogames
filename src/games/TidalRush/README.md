@@ -2864,14 +2864,20 @@ gains three shape pins: the three seat-press sites sweep the held keys, the
 lift clears the swallow (keyup + DEV release), and `keys.has(` survives
 exactly once — the swallow gate itself.
 
-**Honest gaps**: tap-to-start with a key already held, and the net-room
-lobby paths, keep the lights' law — the named trap is the keyboard
-transition and the net ceremony has its own timing; a swallowed press held
-through the whole reds reads as no gas even if the player meant it as gas
-(the lift is the re-declaration — the lights teach it); and the sweep eats
-EVERY key held at the seat moment, not just menu keys — a player resting
-`KeyS` while pressing Enter to start gets a brake-free first tick, the
-intended trade of "the seat press is transition".
+**Honest gaps**: #6513 closed the tap half of this gap — the tap sites
+(`startRaceRef.current`: the series sheet's voice and the offline start)
+now sweep exactly like their keyboard twins, so TAP / PRESS ANY KEY never
+hands the lights a menu-steering key either (the pin counts five sites).
+The net-room lobby paths keep the lights' law, and that is the verdict,
+not an oversight: the net kickoff is a network ceremony — a 'go' that
+lands on each box asynchronously, not a local seat press — and a sweep at
+`startOnline` would change lockstep input law that only a two-box net
+harness can prove. A swallowed press held through the whole reds reads as
+no gas even if the player meant it as gas (the lift is the re-declaration
+— the lights teach it); and the sweep eats EVERY key held at the seat
+moment, not just menu keys — a player resting `KeyS` while pressing Enter
+to start gets a brake-free first tick, the intended trade of "the seat
+press is transition".
 
 ## TT split times (#6861 item 2) — the book learns your gates
 

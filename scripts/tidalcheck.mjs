@@ -1915,13 +1915,18 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
         // #7070 the seat press is a start, not an input: the shell swallows
         // everything held at the moment a key takes the seat, so the game's
         // own PRESS ANY KEY never buys the rung-36 choke. The shape pins:
-        // every seat-press site sweeps the held keys (the series sheet, the
-        // attract/over start, the DEV press hook), the lift clears it, and
+        // every seat-press site sweeps the held keys, the lift clears it, and
         // the pad reads keys through the ONE swallow-filtered gate. The sim
         // law is untouched — the arm site above is still the only jumpArm.
+        // #6513 residual 1 widened the site list from three to five: the TAP
+        // is a seat press too (the menus say TAP / PRESS ANY KEY), so the
+        // tap's series-sheet voice and the tap's offline start sweep exactly
+        // like their keyboard twins. The net-room lobby paths stay out on
+        // purpose — the kickoff is a network ceremony, not a local seat
+        // press (rung 52's honest gap; verdict documented in the README).
         const jsx70 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
-        ok('#7070: every seat-press site sweeps the held keys into the swallow',
-            (jsx70.match(/for \(const c of keys\) swallow\.add\(c\)/g) || []).length === 3)
+        ok('#7070/#6513: every seat-press site sweeps the held keys into the swallow',
+            (jsx70.match(/for \(const c of keys\) swallow\.add\(c\)/g) || []).length === 5)
         ok('#7070: the lift clears the swallow (keyup + the DEV release mirror it)',
             jsx70.includes('swallow.delete(e.code)') && jsx70.includes('swallow.delete(code)'))
         ok('#7070: the pad reads keys through the one swallow-filtered gate',
@@ -2785,7 +2790,11 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('#6168 the settle check is wired at all three step sites (simTick, autoDrive, contract tick)',
         settleCalls >= 3, `checkSeriesSettle() call sites: ${settleCalls}`)
     ok('#6168 both key paths route the series sheet through seriesAdvance',
-        jsxS.includes('if (seriesAdvance()) return') && jsxS.includes('if (seriesAdvance(e.code)) {'),
+        // #6513: the tap site's gate grew a block (the seat-press sweep rides
+        // inside it, screen-guarded like the keyboard site) — the law is the
+        // gate, not the one-liner: seriesAdvance() still returns before any
+        // other tap logic (rung-49 precedent: pin the law, say so in the PR).
+        jsxS.includes('if (seriesAdvance()) {') && jsxS.includes('if (seriesAdvance(e.code)) {'),
         'startRaceRef / onKeyDown gating missing')
     ok('#6168 the hero finish anchors the settle cap and keeps the field racing',
         jsxS.includes('heroFinishTRef.current = gs.t') && jsxS.includes('THE FIELD RACES ON'),

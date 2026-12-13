@@ -107,6 +107,48 @@ try {
         await page.keyboard.up('KeyW')
     }
 
+    // #6513 residual 1 (rung 52): the tap is a seat press too — every menu
+    // says TAP / PRESS ANY KEY. Hold ◀ (the bay picker: it steers the menu,
+    // it never starts a race) and TAP with the mouse: the held key must read
+    // as no steer until the physical lift, and a fresh press after the seat
+    // is input again. Pre-#6513 the tap sites called seriesAdvance()/startRace()
+    // without the sweep, so a menu-steering key landed live in the controls
+    // at tick 0. Same world-time chunk-step shape as the #7070 leg.
+    {
+        await page.evaluate(() => window.__tidalTest.setMode('attract'))
+        // ◀ toggles the bay picker, so capture it first and restore it after —
+        // reset(seed) races bayRef.current, and the legs downstream (the
+        // contract drive's reset(7)) must see the bay they saw before this leg.
+        // The chips only render on the attract screen, so wait for the flush.
+        await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('SUNNY BAY')), { timeout: 5000 })
+        const bayBefore = await page.evaluate(() => {
+            const chip = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('SUNNY BAY'))
+            return chip && chip.className.includes('border-yellow-300') ? 'sunny' : 'storm'
+        })
+        await page.keyboard.down('ArrowLeft') // a menu key — picks the bay, never starts
+        await page.mouse.click(320, 240)      // the TAP takes the seat
+        const seat = await page.evaluate(() => {
+            const T = window.__tidalTest
+            for (let i = 0; i < 30; i++) {
+                T.step(4)
+                if (T.probe().tick >= 100) break // past GO (tick 84), inside any choke
+            }
+            return { steer: T.pad().steer, ...T.probe() }
+        })
+        ok('tap seat-press with a menu key held reads no steer (#6513)', seat.steer === 0, `steer=${seat.steer}`)
+        ok('the tap started the race and the held key rides no input (#6513)', seat.screen === 'play', `screen=${seat.screen}`)
+        await page.keyboard.up('ArrowLeft')
+        await page.keyboard.down('ArrowLeft') // fresh press — input again
+        const steer2 = await page.evaluate(() => {
+            const T = window.__tidalTest
+            T.step(2)
+            return T.pad().steer
+        })
+        ok('the same key re-pressed after a tap seat is steer again (#6513)', steer2 === -1, `steer=${steer2}`)
+        await page.keyboard.up('ArrowLeft')
+        await page.evaluate((b) => window.__tidalTest.pickBay(b), bayBefore) // leave reset(7) its bay
+    }
+
     // #3276 real keys: the two pitch verbs, driven by evidence the sim itself
     // reports — HANDSTAND first (gas stays on the whole time: press brake
     // airborne, watch hsPaid tick to ≥1 mid-air), FLIP second (brake ALONE
