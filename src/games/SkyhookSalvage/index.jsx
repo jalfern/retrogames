@@ -45,7 +45,7 @@ import {
     CELLS_MAX, STRIKE_R, STRIKE_WARN, CARRY_WET_DRAG, CABLE_MIN,
     QUOTA_BONUS, QUOTA_BONUS_AREA_STEP, QUOTA_REPAIR, RIG_QUOTA, RIG_QUOTA_AREA_STEP,
     windAt, moonDim, CELL_WIND_MAX, contractBoard, boardDirty, rigPay,
-    cellTease, TEASE_REACH,
+    cellTease, TEASE_REACH, salvageTarget,
 } from './sim.js'
 import {
     PALETTE, buildAirship, buildWreck, buildSeaMesh, buildSky, rustTexture,
@@ -1147,6 +1147,22 @@ export default function SkyhookSalvageGame() {
                 const deg = ((s.heading * 180 / Math.PI) % 360 + 360) % 360
                 hud.hdg.textContent = `HDG ${String(Math.round(deg)).padStart(3, '0')}`
             }
+            // #6945 item 2: wayfinding — the law's own read, as a bearing
+            // relative to the nose (0 = ahead) + distance. Wreck warm, rig
+            // amber, dimmed when there is nothing worth pointing at.
+            if (hud.salv) {
+                const tg = salvageTarget(gs)
+                if (tg) {
+                    const rel = (((tg.bearing - s.heading) * 180 / Math.PI) % 360 + 360) % 360
+                    hud.salv.textContent = `SALV ${String(Math.round(rel) % 360).padStart(3, '0')}° ${Math.round(tg.dist)}m`
+                    hud.salv.style.color = tg.kind === 'rig' ? '#ffc857' : '#ffb35c'
+                    hud.salv.style.opacity = '1'
+                } else {
+                    hud.salv.textContent = 'SALV ---'
+                    hud.salv.style.color = '#5f7683'
+                    hud.salv.style.opacity = '0.55'
+                }
+            }
             // m/s → knots; the field brake reads as a real speed drop (24→6 m/s ≈ 47→12 KN)
             if (hud.spd) hud.spd.textContent = `SPD ${Math.round(gs.ship.speed * 1.94)} KN`
             if (hud.winch) {
@@ -1200,6 +1216,38 @@ export default function SkyhookSalvageGame() {
                 const m = msgs[0]
                 hud.msg.textContent = m ? m.text : ''
                 hud.msg.style.opacity = m ? Math.min(1, m.ttl * 2) : 0
+            }
+
+            // #6945 item 2: the off-frame chevron — rings and crowns already
+            // mark an on-frame target; this fires only when the law's target
+            // is off camera. Project it, flip through the centre when it is
+            // behind the camera plane, clamp to the rim, and point the glyph
+            // at it. DOM, pointerEvents none — the canvas never sees it.
+            const chev = hud.chev
+            if (chev) {
+                const tg = playing && !devCam ? salvageTarget(gs) : null
+                if (!tg) {
+                    chev.style.display = 'none'
+                } else {
+                    camera.updateMatrixWorld()
+                    tmpV.set(tg.x, seaHeight(gs.sea, tg.x, tg.z, t, gs.storm) + 6, tg.z)
+                    tmpV.project(camera)
+                    let nx = tmpV.x, ny = tmpV.y
+                    if (tmpV.z > 1) { nx = -nx; ny = -ny }   // behind the camera plane: flip
+                    const onFrame = tmpV.z <= 1 && Math.abs(nx) <= 0.9 && Math.abs(ny) <= 0.9
+                    if (onFrame) {
+                        chev.style.display = 'none'
+                    } else {
+                        const m = 0.88
+                        const k = m / Math.max(Math.abs(nx), Math.abs(ny), 1e-6)
+                        const cx = nx * k, cy = ny * k
+                        chev.style.display = 'block'
+                        chev.style.left = `${(cx + 1) / 2 * wrap.clientWidth}px`
+                        chev.style.top = `${(1 - cy) / 2 * wrap.clientHeight}px`
+                        chev.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(nx, ny) * 180 / Math.PI}deg)`
+                        chev.style.color = tg.kind === 'rig' ? '#ffc857' : '#ffb35c'
+                    }
+                }
             }
 
             renderer.render(scene, camera)
@@ -1477,11 +1525,24 @@ export default function SkyhookSalvageGame() {
                     return `deck cam on rig ${i} (${gs.rigs[i].placed.length} placed)`
                 },
                 deckViewOff: () => { devCam = null; return 'deck cam off' },
+                // #6945 item 2: the wayfinding law's live read — the browser
+                // proof checks the HUD line and the chevron against this: the
+                // kind must follow the carry state, dist must match the field,
+                // rel is the bearing relative to the nose (0 = ahead).
+                salvage: () => {
+                    const tg = salvageTarget(gs)
+                    if (!tg) return null
+                    return {
+                        kind: tg.kind, dist: tg.dist, bearing: tg.bearing,
+                        rel: (((tg.bearing - gs.ship.heading) * 180 / Math.PI) % 360 + 360) % 360,
+                    }
+                },
             }
             mountDbg({
                 title: 'SKYHOOK SALVAGE',
                 getState: () => {
                     const st = stateOf(gs)
+                    const tg = salvageTarget(gs)
                     return [
                         `tick ${st.tick} · score ${st.score} · hull ${st.hull}`,
                         `area ${st.area} · storm ${st.storm} · wrecks ${st.surveyed}/${st.wrecks}`,
@@ -1490,6 +1551,8 @@ export default function SkyhookSalvageGame() {
                         `wind push ${windAt(gs, gs.ship.x, gs.ship.z).push.toFixed(2)} m/s`,
                         // slice 7: the systems' shadow on the moon, from the law
                         `moon dim ${moonDim(gs.cells, gs.ship.x, gs.ship.z).toFixed(2)}`,
+                        // #6945 item 2: the wayfinding law's live read
+                        `salv ${tg ? `${tg.kind} ${Math.round(tg.dist)}m` : '—'}`,
                         `rig contracts ${gs.rigs.map((r) => `T${r.tier}:${r.contract}`).join(' ') || '—'}`,
                         // slice 8: what the deck boards read, from the law
                         `boards ${gs.rigs.map((r) => { const b = contractBoard(r); return `T${b.tier}:${b.done}/${b.len}` }).join(' ') || '—'}`,
@@ -1591,9 +1654,19 @@ export default function SkyhookSalvageGame() {
                 <div style={{ textAlign: 'right', color: '#8fa8b5', fontSize: 11, letterSpacing: 1, whiteSpace: 'nowrap', flex: '0 0 auto', minWidth: narrowUI ? 82 : 120 }}>
                     <div ref={(el) => { hudRef.current.alt = el }}>ALT 42m</div>
                     <div ref={(el) => { hudRef.current.hdg = el }}>HDG 000</div>
+                    <div ref={(el) => { hudRef.current.salv = el }} style={{ color: '#ffb35c', opacity: 0.55 }}>SALV ---</div>
                     <div ref={(el) => { hudRef.current.spd = el }} style={{ color: '#5f7683' }}>SPD {Math.round(CRUISE * 1.94)} KN</div>
                 </div>
             </div>
+
+            {/* #6945 item 2: off-frame target chevron — the law's read, shown
+                only when the target is off camera (rings and crowns mark the
+                on-frame ones). The draw loop positions and rotates it. */}
+            <div ref={(el) => { hudRef.current.chev = el }} style={{
+                position: 'absolute', left: 0, top: 0, zIndex: 5, pointerEvents: 'none',
+                display: 'none', color: '#ffb35c', fontSize: 16, lineHeight: 1,
+                fontFamily: 'ui-monospace, monospace', textShadow: '0 1px 5px #000',
+            }}>▲</div>
 
             {/* title / game-over cards */}
             {screen === 'attract' && (

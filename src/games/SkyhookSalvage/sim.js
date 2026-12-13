@@ -286,6 +286,36 @@ export function surveyedCount(g) {
     return g.wrecks.reduce((n, w) => n + (w.surveyed ? 1 : 0), 0)
 }
 
+// — the wayfinding law (QA #6945 item 2) —
+// The one target the player should head for next, as a pure read of the
+// field. Carrying a load (hooked or hauling) → the nearest rig — the
+// delivery is the job. Empty → the nearest SURVEYED wreck (the winchable
+// one); with nothing surveyed yet, the nearest wreck — the survey target,
+// so a first-time player has a heading from the first second. Stowed
+// wrecks leave g.wrecks (the sim filters them out), so the field needs no
+// done/stowed filter here. Pure: reads state, never moves it, no rng —
+// same contract as windAt/moonDim/cellTease; the hash never sees this law.
+// bearing follows the heading convention (fx = sin h, fz = cos h), the
+// same as steerTo's — atan2(dx, dz), world frame, radians.
+export function salvageTarget(g) {
+    if (!g || g.done) return null
+    const carrying = g.winch.state === 'hooked' || g.winch.state === 'hauling'
+    const s = g.ship
+    const at = (list, kind) => {
+        let best = null
+        for (const c of list) {
+            const d = Math.hypot(c.x - s.x, c.z - s.z)
+            if (!best || d < best.dist) best = { kind, x: c.x, z: c.z, dist: d }
+        }
+        return best
+    }
+    const best = carrying
+        ? at(g.rigs, 'rig')
+        : at(g.wrecks.filter((w) => w.surveyed), 'wreck') || at(g.wrecks, 'wreck')
+    if (!best) return null
+    return { ...best, bearing: Math.atan2(best.x - s.x, best.z - s.z) }
+}
+
 // — the wind law, as a named function (slice 6) —
 // An exact mirror of the push tickSim applies inside a cell: the winch gate
 // (DP eats the wind while the motor turns), the per-cell linear fade to the
