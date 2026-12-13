@@ -443,7 +443,7 @@ hole-mouth hop retired, and the reel wired to the arc.
   (#5818): the ROM's `moveScorpion` tracks Harry at 5px per 8 ticks, faces
   him, and stops on arrival — the disassembly's carry-reuse idiom is
   unambiguous, and the #5230 edge-pause patrol is retired. The hole-depth
-  half stays open on #5817 for a cave-network rebuild.
+  half stays open on #7163 for a cave-network rebuild.
 - ~~The varied crossings #4921 shipped match the original's shape (widths
   160–320px, gangs 1–7, fixed per screen), but the variety is our
   screen-index hash, not the original's per-level ROM.~~ CLOSED by #5027:
