@@ -702,6 +702,11 @@ const TidalRushGame = () => {
             grab: () => { audioController.playSweep(760, 430, 0.12, 'triangle', 0.05); audioController.playNoise(0.06, 0.03) },
             landFlip: () => { audioController.playSweep(210, 60, 0.3, 'sawtooth', 0.12); audioController.playNoise(0.3, 0.16) },
             swell: () => audioController.playSweep(90, 210, 0.9, 'sine', 0.16),
+            // #7017: the bookend — the squall LEAVES the way it came, at a
+            // release gain: the inbound rise played in reverse (210→90), softer
+            // than swell's 0.16 so it reads as a release, not an arrival, and
+            // distinct from rain's lift (150→480) and thunder's noise.
+            frontClear: () => audioController.playSweep(210, 90, 0.9, 'sine', 0.11),
             rain: (on) => {
                 // the band edge: a wind gust in, a lifting sweep out (#3191)
                 if (on) { audioController.playSweep(540, 150, 0.7, 'sine', 0.08); audioController.playNoise(0.55, 0.05) }
@@ -846,6 +851,11 @@ const TidalRushGame = () => {
                     flashPop = 1
                 }
                 if (e.type === 'swell') { sfx.swell(); if (hud.pop) { hud.pop.textContent = `SQUALL INBOUND — LAP ${e.lap}`; hud.pop.style.opacity = 1 } }
+                // #7017: the cycle's closing beat — the front cleared the far
+                // side and the new sea is underneath. The bay's own voice
+                // (untagged, like swell/flash): a receding sweep answers the
+                // inbound rise, and the pop line answers swell's.
+                if (e.type === 'frontDone') { sfx.frontClear(); if (hud.pop) { hud.pop.textContent = 'SQUALL PASSED — THE NEW SEA'; hud.pop.style.opacity = 1 } }
                 if (e.type === 'flash') sfx.thunder()
                 if (e.type === 'rain') {
                     sfx.rain(e.on)

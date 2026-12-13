@@ -2708,6 +2708,44 @@ riders finish slower, air-fenced steering) still hold — the buffer only stops
 eating inputs that were already legal, it never adds a hop the cooldown would
 not have allowed.
 
+## Rung 50 — the squall's passing is heard: `frontDone` gets the bay's closing voice (#7017)
+
+**The disease (the silent-sim-event class, #6981/#6986/#6992).** TIDAL RUSH's
+squall cycle is a four-beat bookend and three beats spoke: `swell` (inbound —
+the rising 90→210 Hz sweep + `SQUALL INBOUND — LAP N`), `rain` (the hull in
+the band — the wind sweep + `IN THE SQUALL`), `flash` (lightning — thunder).
+The fourth — `frontDone`, the front clearing the far side and the sea table
+actually swapping (`gs.seaCur = gs.seaTarget`) — had **no consumer**: the
+drain loop's own comment listed it among "the bay's own voice", the attract
+text taught the law ("A SQUALL CARRIES THE NEW SEA ACROSS THE BAY") — and
+then the promise landed in silence. The moment the water underneath the hull
+becomes different water is the one moment that is quiet.
+
+**The cure — one branch, render-only.** `drainEvents` answers `frontDone`
+with `sfx.frontClear`: the inbound rise played in reverse (210→90 Hz sine,
+0.9 s) at a release gain (0.11, under swell's 0.16) — the squall leaves the
+way it came, quieter — plus the closing pop line `SQUALL PASSED — THE NEW
+SEA` that answers swell's inbound one. No sim change: `frontDone` was
+already in the event stream, unconsumed — seeded replays stay bit-exact.
+
+**Harness safety, proven not argued**: the branch is render-only (drain
+side-effects, never the sim), so every pinned stream is byte-identical by
+construction — the shape #6992's gold-wall clank used. Two pins: the
+section-15 storm race now counts `frontDone` and proves every one lands on
+the swap tick (front gone, live sea byte-exact the new table — a front
+force-completed by the next lap's re-roll emits nothing, "never two fronts",
+so the count is fronts-that-crossed, not fronts-raised); and the renderer
+source-pin proves `drainEvents` carries the branch (voice + pop), the
+arkanoidcheck/#6992 shape. Red-proven by hand: the branch removed → the
+source-pin reddens, restored → green.
+
+**Honest gap**: the voice marks the NATURAL crossing. A front force-
+completed by the next lap's re-roll (sim.js:930, "deterministic snap, never
+two fronts") stays silent — that moment's announcement is the re-roll's own
+`swell` (the new front carries the new sea), so there is no second law to
+hear. The closing pop does not carry a lap number (the event is untaged —
+the bay's voice, like `flash`); the inbound line keeps the lap.
+
 ## TT split times (#6861 item 2) — the book learns your gates
 
 WR64's read trials split against the book **during** the run; the cabinet's

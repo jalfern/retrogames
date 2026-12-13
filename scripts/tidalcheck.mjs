@@ -1271,8 +1271,17 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     const gs = makeGame(7, 'storm')
     ok('sunny never raises a front', gs.front === null)
     let sawFront = false, frontT0 = -1, doneT = -1, spatialOk = false, exact = true, seaSnap = false
+    let fdN = 0, fdCoincident = true
     for (let t = 0; t < 60 * 240 && !gs.done; t++) {
         step(gs, autoPad(gs))
+        // #7017: every frontDone IS the swap tick — the front is gone and the
+        // live sea is the new table, byte-exact. (A front force-completed by
+        // the next lap's re-roll, sim.js:930, emits nothing — "never two
+        // fronts" — so this counts fronts-that-crossed, not fronts-raised.)
+        if (gs.events.some((e) => e.type === 'frontDone')) {
+            fdN++
+            if (gs.front || !gs.seaCur.every((w, i) => w.amp === gs.seaTarget[i].amp && w.phase === gs.seaTarget[i].phase)) fdCoincident = false
+        }
         if (gs.front && !sawFront) { sawFront = true; frontT0 = gs.t }
         if (gs.front && gs.front.prog > 40 && !spatialOk) {
             spatialOk = true
@@ -1294,6 +1303,11 @@ const ampEq = (a, b, eps = 1e-9) => a.length === b.length && a.every((w, i) =>
     ok('the front crosses inside ~12 s and the new sea takes over', doneT > 0 && doneT - frontT0 < 12 && seaSnap)
     ok('front speed is the tuned squall pace', FRONT_SPEED === 26)
     ok('state carries the rung-3 field (frontPct)', 'frontPct' in stateOf(gs))
+    // #7017: the passage is HEARD — drainEvents answers frontDone with the
+    // receding voice + the closing pop line (source-pin, the #6992 shape).
+    ok('frontDone speaks every passage — fires on the swap tick, never silent, never stray', fdN > 0 && fdCoincident)
+    const fdSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/games/TidalRush/index.jsx'), 'utf8')
+    ok('frontDone has a consumer — receding sweep + closing pop (#7017)', fdSrc.includes("e.type === 'frontDone'") && fdSrc.includes('sfx.frontClear()') && fdSrc.includes('frontClear: () => audioController.playSweep(210, 90') && fdSrc.includes('SQUALL PASSED — THE NEW SEA'))
 
     // sunny race: gs.front stays null for every tick
     const sun = makeGame(7)
