@@ -204,7 +204,7 @@ byte-identical.
 ## Verify
 
 ```
-npm run tidalcheck                     # 498 gates: boot, rules, win (both bays), determinism,
+npm run tidalcheck                     # 518 gates: boot, rules, win (both bays), determinism,
                                        #   sea-bridge parity, lightning, barrel, swell re-roll,
                                        #   squall-front spatial law + GLSL twin + air-bonus math,
                                        #   per-wave band cross-fade — equal power, d/dt twin,
@@ -2189,6 +2189,46 @@ the two bay courses only; WR64's trials varied course families per cup. The
 record is the run's race clock (`gs.t`) — penalties and DNFs obey the same
 race law as any mode; a DNF simply never writes the book.
 
+## Rung 41 — the miss penalty is graded: a graze at the buoy is not a dropped gate (#6865)
+
+### Measurement first (`node scripts/probe-tidal-miss-census.mjs`)
+
+The BAY SERIES chain's open tail demanded a fresh measured target. The
+census ran 12 races (the six protocol seeds × both bays, autoPad) and
+counted every hull's gate verdicts by transitions of `c.judged` (events
+are hero-only), splitting each miss geometrically: inside `GATE_R` at the
+verdict tick = a wrong-side graze AT the buoy, beyond = a full skip.
+Result: **hero misses 30/36 wrong-side grazes vs 6 skips** (all hulls
+7.2% miss rate), hot at gates 3/7/5 — gate 3 the same rival-side hotspot
+rung 14 healed with a bounded floor. The law billed both modes identically:
+`PENALTY_T = 1.5 s` of choked throttle (cap 0.35) — the common near-miss
+paid the same as the gate the hull never even reached. (The census probe
+also caught its own trap: a finished hull's `judged` never resets, and the
+first draft re-counted phantom verdicts every post-finish tick — 767 "misses"
+on one run before the guard.)
+
+### The change (`sim.js`, one constant + one branch)
+
+`PENALTY_GRAZE = 0.75` — half the skip tier. A wrong-side clip at the buoy
+(passage judged, `judgeGate`) pays the graze choke and keeps its existing
+−0.25 boost; a full skip (past the line unjudged) still pays `PENALTY_T`.
+The rule is untouched — a miss still chokes the throttle to `PENALTY_CAP`,
+the HUD chip still lights, the false-start law (`Math.max`) still overrides.
+Sweep over the suite: 1.2/0.9/0.75 green, **0.6 trips the rung-13
+phantom-points pin** (settle-window timing shifts) — 0.75 is the lightest
+green tier, and a clean half-ratio. Hero finish mean over the census 81.57
+→ 81.00 s; every autoPad win gate holds (P1 sunny + storm).
+
+### The proof
+
+- 3 bit-exact pins in §3: the graze tier reads `0.75 − DT` (judgement runs
+  before the drive's decay inside the step — the first observable value is
+  one tick post-decay, bit-exact), the full skip still `1.5 − DT`, and the
+  tier bites (graze < skip). 518/518.
+- Proven it can fail: `--mutate=grazeflat` (graze billed at 1.5 again) —
+  the two tier pins go red (516/518), the win gates untouched: the flat law
+  is recoverable but the pins own the tier.
+
 ## Honest gaps (rung 3)
 
 - **BAY SERIES (#6168) — honest gaps, later slices:** ~~no WR64-style
@@ -2262,8 +2302,12 @@ race law as any mode; a DNF simply never writes the book.
   `courseflat` mutant; every GP base lays four distinct races.
   Still missing: nothing queued on the #6168 chain beyond rung 13 — rung 11
   took the headland anchor, rung 12 the rim judgement and rung 13 the
-  post-finish phantom gates, all off playtest/probe measurement (above); the
-  next rung again needs a fresh measured target (README + playtest). Series is
+  post-finish phantom gates, all off playtest/probe measurement (above);
+  ~~the next rung again needs a fresh measured target (README + playtest)~~
+  **CLOSED by rung 41 (#6865)** — the miss census measured the fresh target
+  (hero misses 30/36 wrong-side grazes) and the graded penalty shipped: a
+  graze at the buoy chokes 0.75 s, a full skip keeps 1.5 s (engine note
+  above). Series is
   solo-only — locked out while `net.active`; ◀ ▶ die on series sheets (the
   GP fixes the bays; on the ELIMINATED screen ◀ ▶ quit to the bay). The law
   is `series.js`; wiring is pinned in `tidalcheck` (15 mutants)
