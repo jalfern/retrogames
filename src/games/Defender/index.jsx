@@ -106,7 +106,7 @@ const DefenderGame = () => {
                 // ice-crack (noise snap over a high square ping), distinct from
                 // the lander's 150 Hz saw and the mutant's 90 Hz. Render-only;
                 // the sim's killMeteor event is untouched (replays bit-exact).
-                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1) }
+                else if (ev.t === 'killMeteor') { audioController.playNoise(0.05, 0.1); audioController.playTone(700, 0.06, 'square', 0.1); popups.push({ x: ev.x, y: ev.y - 10, text: '+250', life: 70 }) } // #7053: the last silent 250 — the rock's death spot now pops, like every other payout
                 else if (ev.t === 'catch') {
                     audioController.playSweep(300, 700, 0.12, 'triangle', 0.12)
                     popups.push({ x: sim.player.x, y: sim.player.y + 22, text: '+250', life: 70 }) // #1907
@@ -1078,6 +1078,11 @@ const DefenderGame = () => {
                     active: sim ? sim.active : 0,
                     players: sim ? sim.players.map((p) => ({ score: p.score, lives: p.lives })) : undefined,
                     overrun: sim ? sim.overrun : false, // #4305: desperation law has fired
+                    // #7053: drive surface — the floating score beats as drawn and
+                    // the storm's rock count, so a browser drive can assert the
+                    // +250 popup at a meteor kill instead of guessing from pixels.
+                    popups: popups.map((pp) => ({ x: Math.round(pp.x), y: Math.round(pp.y), text: pp.text })),
+                    meteors: sim ? sim.enemies.filter((e) => e.type === 'meteor').length : 0,
                 }),
                 // #4305: DEV-only — extinction script for the desperation leg
                 killHumans: () => { if (sim) sim.humans.forEach((h) => { if (h.state !== 'carried') h.state = 'dead' }) },

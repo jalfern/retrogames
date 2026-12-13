@@ -789,7 +789,10 @@ export function createSim({ rand, height, twoPlayer = false }) {
     const meteorKill = (e, fx) => {
         addScore(SCORE_METEOR)
         s.meteorsDown += 1
-        s.events.push({ t: 'killMeteor', pts: SCORE_METEOR })
+        // #7053: the event carries the rock's death spot so the renderer can
+        // pop +250 WHERE the kill happened — the last silent 250-point payout.
+        // Still rand-FREE and state-free: x/y are read off the rock, never drawn.
+        s.events.push({ t: 'killMeteor', pts: SCORE_METEOR, x: e.x, y: e.y })
         fx(e.x, e.y, '#9ad8ff') // cold-blue ice-rock burst — distinct from green/red
         if (s.bonus && s.bonusTimer > 0 && s.meteorsDown >= METEOR_COUNT) {
             addScore(METEOR_BONUS)

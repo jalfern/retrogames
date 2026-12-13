@@ -270,7 +270,11 @@ the witness so copy and measurement cannot drift apart).
   pays the cabinet's 5,000 ALL CLEAR. Contact kills (the wrap law reads it),
   laser and smart bomb vaporize at table value, no landers share a storm, and
   rocks that cross the planet unseen burn up so every storm ends; the deal is
-  rand-free, so the seed stream cannot shift. **Still out: hyperspace** — B is
+  rand-free, so the seed stream cannot shift. Since #7053 a vaporized rock also
+  POPS `+250` where it dies — the last silent 250-point payout (catch and
+  delivery already popped; the cold-blue burst alone under-reported the kill on
+  a bright phone). Render-only: the event carries the rock's death spot, the
+  seed stream cannot shift, replays stay exact. **Still out: hyperspace** — B is
   the bomb and the pad has no third action; that ergonomics call is Jon's.
 - **DISCLAIMER** — the hauled human is lost at the top — and that IS the arcade law (#3453,
   re-verified): the lander carries its catch to the top "at which point they
