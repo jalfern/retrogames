@@ -24,6 +24,7 @@ import {
     terrainBandBounds, TERRAIN_BAND_PTS,
 } from '../src/games/Defender/sim.js'
 import { seedRng, seedFromQuery } from '../src/utils/gameContract.js'
+import { placePopup, POPUP_EDGE } from '../src/games/Defender/popups.js'
 import { patrol } from './watchmeasure.mjs'
 import { plant, pull } from './lib/mutateguard.mjs'
 
@@ -1499,6 +1500,95 @@ console.log('Meteor Storm (#3453):')
         ok(!!branch && /popups\.push\([^\n]*'\+250'/.test(branch[0]),
             'a meteor kill pops +250 where the rock dies — the last silent 250 is named',
             branch ? branch[0].trim() : 'no killMeteor branch in soundEvents()')
+    }
+}
+
+// ------------------------------------------------ #7085 popup view placement ----
+// The phone bug (#7085): a bomb resolves kills ±BOMB_SCREEN/2 = ±500 world px
+// while the phone view slice is ~283 CSS px — volley kills (and their +250
+// popups) landed up to 3.5× wider than the screen could show, and a glyph at
+// the view edge clipped to "50" instead of "+250". The renderer now places
+// every popup through placePopup(): nearest seam copy, glyph clamped fully
+// inside the slice, faded when the kill landed off-view. These pins prove the
+// rule in plain Node; the browser drive proves the wiring.
+console.log('#7085: popup glyphs stay inside the view slice; off-view kills confirm at the faded edge')
+{
+    const PHONE = 283 // the issue's device: 390 CSS px wide → ~283 px slice
+    const DESK = 576 // desktop canvas slice from the same report
+    const G = 30 // "+250" glyph width in bold 11px monospace
+    const M = G / 2 + POPUP_EDGE // the clamp margin placePopup keeps
+
+    // 1) a kill well inside the view draws exactly where it happened, undimmed
+    {
+        const v = placePopup({ x: 487, y: 200 }, 305.5, PHONE, G) // sx = 181.5
+        ok(!v.faded && Math.abs(v.cx - 181.5) < 1e-9,
+            'an on-view popup keeps its true screen x', JSON.stringify(v))
+    }
+    // 2) the issue's own repro: player 447 → slice [305.5, 588.5]; the volley
+    //    killed at 728–968. Every one must confirm at the faded right edge,
+    //    glyph whole — the score never lands silently on a phone again.
+    for (const x of [728, 848, 968]) {
+        const v = placePopup({ x, y: 200 }, 305.5, PHONE, G)
+        ok(v.faded && Math.abs(v.cx - (PHONE - M)) < 1e-9 && v.cx + G / 2 <= PHONE,
+            `an off-view kill at x=${x} confirms at the faded edge, glyph whole`, JSON.stringify(v))
+    }
+    // 3) edge clipping: a glyph overhanging the left edge is pulled inside —
+    //    the "50"-for-"+250" reading can no longer happen
+    {
+        const v = placePopup({ x: 310, y: 200 }, 305.5, PHONE, G) // sx = 4.5
+        ok(v.faded && Math.abs(v.cx - M) < 1e-9 && v.cx - G / 2 >= 0,
+            'an edge-clipped glyph is pulled fully inside the view', JSON.stringify(v))
+    }
+    // 4) torus: a popup past the seam still shows on its wrapped copy
+    {
+        const v = placePopup({ x: 5, y: 200 }, 3900, PHONE, G) // +W copy: sx = 105
+        ok(!v.faded && Math.abs(v.cx - 105) < 1e-9,
+            'a seam popup draws on its wrapped copy, undimmed', JSON.stringify(v))
+    }
+    // 5) containment invariant over the whole planet: for any camera, popup and
+    //    slice, the glyph never crosses an edge; faded only ever means "clamped
+    //    to an edge" or "slice too narrow"; an UNfaded popup sits exactly on a
+    //    real (wrapped) screen position inside the margins.
+    {
+        let bad = 0, fadedSeen = 0, exactSeen = 0
+        for (let i = 0; i < 2000; i++) {
+            const cam = (i * 977) % WORLD_WIDTH
+            const vw = [PHONE, DESK, 900][i % 3]
+            const g = 20 + (i % 7) * 12
+            // half the draws land near the slice (the on-view side, including
+            // the clip-overhang corners), half anywhere on the planet
+            const x = i % 2
+                ? (i * 1601 + 37) % WORLD_WIDTH
+                : (cam + (((i * 37) % (vw + 400)) - 200) + WORLD_WIDTH) % WORLD_WIDTH
+            const m = g / 2 + POPUP_EDGE
+            const v = placePopup({ x, y: 0 }, cam, vw, g)
+            if (vw >= 2 * m) {
+                if (!(v.cx - g / 2 >= POPUP_EDGE - 1e-9 && v.cx + g / 2 <= vw - POPUP_EDGE + 1e-9)) bad++
+                if (v.faded && !(v.cx === m || v.cx === vw - m)) bad++
+                if (!v.faded) {
+                    const onScreen = [0, -WORLD_WIDTH, WORLD_WIDTH].some((o) => {
+                        const sx = x + o - cam
+                        return sx >= m - 1e-9 && sx <= vw - m + 1e-9 && Math.abs(v.cx - sx) < 1e-9
+                    })
+                    if (!onScreen) bad++
+                    else exactSeen++
+                }
+            } else if (!v.faded || v.cx !== vw / 2) bad++ // narrower than the glyph: centered + faded
+            if (v.faded) fadedSeen++
+        }
+        ok(bad === 0, '2000 camera×popup×slice draws: glyph always fully inside, fade only at an edge', `${bad} bad`)
+        ok(fadedSeen > 100 && exactSeen > 100,
+            'the sweep exercises BOTH sides — off-view fades and exact on-view placements',
+            `faded=${fadedSeen} exact=${exactSeen}`)
+    }
+    // 6) renderer audit: the draw pass places through placePopup, the DEV probe
+    //    can read where the glyph landed, and no world-space popup draw remains.
+    {
+        ok(/import \{ placePopup \} from '\.\/popups\.js'/.test(jsx), 'index.jsx imports placePopup')
+        ok(/placePopup\(pp, cameraX, viewWidth, glyphW\)/.test(jsx), 'the popup draw block places in view space')
+        ok(!/fillText\(pp\.text, pp\.x, pp\.y\)/.test(jsx),
+            'no world-space popup draw remains (the #7085 shape)')
+        ok(/pp\.viewX = v\.cx/.test(jsx), 'the DEV probe reads where the glyph landed (#7085 repro)')
     }
 }
 
