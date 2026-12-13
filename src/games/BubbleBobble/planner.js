@@ -9,12 +9,19 @@
 // the arcade has none, and the levels are generated so the jump chain reaches
 // every row.
 //
-// Tactics, in order: dodge a close free enemy, pop the nearest trapped bubble,
-// grab nearby loot (letters and lightning first), otherwise close on the
-// nearest enemy and blow a bubble when the row lines up; when the door is open
-// it walks in.
+// Tactics, in order: when Baron von Blubba is on screen and the door is open,
+// run for it (he phases through walls at 2.05 — faster than any walk — so the
+// door is the only answer, and a dodge only delays the inevitable); dodge a
+// close free enemy by rolling the REAL sim forward; pop a trapped bubble —
+// cheap ballistic hops when the geometry is kind, the same real-sim rollout
+// when it is not. Pop order is deadline-aware: slack = escape countdown minus
+// travel time, reachable bubbles queue by slack, with Blubba on screen it is
+// nearest-first rush. Death is a ranking, never a veto: when every direction
+// dies the pilot takes the one that survives longest instead of standing in
+// the killer's path. Then loot (letters and lightning first, lightning-only
+// once the HURRY UP warning is out), the door, and the nearest free enemy.
 
-import { makeGame, step, clone } from './sim.js'
+import { makeGame, step, clone, CFG } from './sim.js'
 import { CELL, COLS, W, H, FIELD_Y0, FLOOR_ROW, isBossLevel } from './levels.js'
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -34,8 +41,13 @@ export function graphOf(lv) {
         for (let c = 0; c < COLS; c++) {
             if (!stand(lv, r, c)) continue
             if (stand(lv, r, c + 1)) { add(key(r, c), key(r, c + 1)); add(key(r, c + 1), key(r, c)) }
+            // falls are ONE-WAY: down to the first stand cell below. The
+            // reverse edge used to exist, and BFS read it as a climb — a
+            // four-row "jump" the pilot cannot make (apex is 44px, rows are
+            // 16px): the door run looped jump-fall-jump under the door for
+            // 4000 ticks until Blubba collected. Up is jump edges only.
             for (let r2 = r + 1; r2 <= FLOOR_ROW; r2++) {
-                if (stand(lv, r2, c)) { add(key(r, c), key(r2, c)); add(key(r2, c), key(r, c)); break }
+                if (stand(lv, r2, c)) { add(key(r, c), key(r2, c)); break }
             }
             for (const dr of [-1, -2]) {
                 for (let dc = -2; dc <= 2; dc++) {
@@ -51,7 +63,17 @@ export function graphOf(lv) {
 
 function bfsPath(gs, sr, sc, tr, tc) {
     const { edges, key } = graphOf(gs.lv)
-    const start = key(sr, sc), goal = key(tr, tc)
+    let start = key(sr, sc)
+    if (!edges.has(start)) {
+        // mid-air: the current row is not a stand cell. Snap to the cell we
+        // land on below — the jump already in flight must keep its planned
+        // leg, or the held direction drops and a two-column drift never lands
+        // (the door-run stall: bounce under the door at apex-20px forever)
+        for (let r = sr + 1; r <= FLOOR_ROW; r++) {
+            if (edges.has(key(r, sc))) { start = key(r, sc); break }
+        }
+    }
+    const goal = key(tr, tc)
     if (!edges.has(start) || !edges.has(goal)) return null
     const prev = new Map([[start, null]])
     const q = [start]
@@ -77,7 +99,14 @@ export function decide(gs, idx = 0) {
     const pr = clamp(rowFeet(p.y + 8), 1, FLOOR_ROW)
     const pc = clamp(Math.floor(p.x / CELL), 0, COLS - 1)
     const free = gs.enemies.filter((e) => e.state !== 'trap')
-    const threats = [...free, ...gs.blubbas]
+
+    // The rollout must hand the candidate to THIS player: step() maps
+    // inputs[i] → players[i], so a bare `[cand]` planned player 0's move
+    // while ranking player 1's survival — in co-op every candidate then
+    // looked identical (p1 fell uncontrolled), the tie broke to the first
+    // ({left}), and the real p1 was steered into the wall corner above the
+    // zenchan while the rollout "saw" it die anyway (#7117 co-op chain).
+    const roll = (cand) => gs.players.map((_, i2) => (i2 === idx ? cand : null))
 
     // 1) BARON VON BLUBBA is unkillable and faster than a walk — when he is on
     //    screen and the door is open, the door is the only answer (the
@@ -93,33 +122,55 @@ export function decide(gs, idx = 0) {
             }
         }
         let bestIn = null, bestScore = -Infinity
+        let diedBest = null, diedKey = -Infinity
         for (const cand of candidates) {
             const c = clone(gs)
             let score = 0
-            let died = false
-            for (let k = 0; k < 30; k++) {
-                step(c, [cand])
+            let diedAt = -1
+            let lastDoor = 0
+            // Blubba moves at 2.05 — faster than any walk — so a 30-tick
+            // lookahead is too short to route around him: roll 45.
+            for (let k = 0; k < 45; k++) {
+                step(c, roll(cand))
                 const cp = c.players[idx]
-                if (!cp || cp.deadT > 0 || c.end) { died = true; score = k - 1000; break }
+                if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
+                lastDoor = Math.hypot(c.door.x - cp.x, c.door.y - cp.y)
                 if (k % 9 === 8) {
                     let d = Infinity
                     for (const e of c.enemies) d = Math.min(d, Math.hypot(e.x - cp.x, e.y - cp.y))
                     for (const bb of c.blubbas) d = Math.min(d, Math.hypot(bb.x - cp.x, bb.y - cp.y))
-                    const toDoor = Math.hypot(c.door.x - cp.x, c.door.y - cp.y)
-                    score += 1.5 * Math.min(d, 60) - 0.5 * toDoor
+                    score += 1.5 * Math.min(d, 150) - 0.5 * lastDoor
                 }
             }
-            if (!died && score > bestScore) { bestScore = score; bestIn = cand }
+            if (diedAt >= 0) {
+                // the door run is late: survive longest, then stay door-ward
+                const key = diedAt * 100000 - lastDoor
+                if (key > diedKey) { diedKey = key; diedBest = cand }
+                continue
+            }
+            if (score > bestScore) { bestScore = score; bestIn = cand }
         }
         if (bestIn) return bestIn
+        if (diedBest) return diedBest
         steer(gs, p, pr, pc, clamp(rowFeet(gs.door.y + 12), 1, FLOOR_ROW), Math.floor(gs.door.x / CELL), inp)
         return inp
     }
 
-    // 2) dodge by rolling the REAL sim forward per candidate input (the Spy
-    //    Hunter lesson: hand-drawn threat models lose to the actual box) —
-    //    keep the candidate that survives longest and stays far from enemies
-    const near = threats.filter((t) => Math.hypot(t.x - p.x, t.y - p.y) < 52)
+    // 2) dodge a close FREE enemy by rolling the REAL sim forward per
+    //    candidate input (the Spy Hunter lesson: hand-drawn threat models lose
+    //    to the actual box) — keep the candidate that survives longest and
+    //    stays far from enemies. Blubba is deliberately NOT a dodge trigger:
+    //    he phases through walls at 2.05, so dodging only delays a death the
+    //    door (tactic 1) or a fast clear is the answer to. Walkers are too:
+    //    the sim pins them to their span row and contact kills at |dy|<13, so
+    //    a walker two rows down cannot touch you — dodging it by Euclidean
+    //    distance was the Level-1 stall (the pilot paced row 8 above a row-10
+    //    tongling for 5300 ticks, "surviving" nothing). Floaters and the boss
+    //    change rows, so they dodge at any dy.
+    const near = free.filter((t) => {
+        if (Math.hypot(t.x - p.x, t.y - p.y) >= 52) return false
+        return t.state !== 'walk' || Math.abs(t.y - p.y) < 24
+    })
     if (near.length) {
         const candidates = []
         for (const cx2 of [-1, 0, 1]) {
@@ -130,40 +181,181 @@ export function decide(gs, idx = 0) {
                 candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
             }
         }
-        const t0 = near.sort((a, b2) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b2.x - p.x, b2.y - p.y))[0]
+        const t0 = near.sort((a, b2) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b2.x - p.y, b2.y - p.y))[0]
+        // dodge-fire is scored by the rollout below: a mid-jump fire that traps
+        // inside the horizon wins (cave-1's opening depends on those), but one
+        // that traps NOTHING is priced as a stray — a stray walk-blocks the
+        // pilot for its whole 260-tick life and the sim's one-owned-bubble gate
+        // (mine<1) locks every re-fire (sim.js:300); the L5 wall death was
+        // exactly that (#7117).
         if (gs.bubbles.filter((b) => b.owner === p.id).length === 0 && Math.abs(t0.y - p.y) < 12 && t0.state !== 'boss') {
             candidates.push({ left: t0.x < p.x, right: t0.x > p.x, up: false, down: false, fire: true })
         }
         let bestIn = null, bestScore = -Infinity
+        let diedBest = null, diedKey = -Infinity
         for (const cand of candidates) {
             const c = clone(gs)
             let score = 0
-            let died = false
+            let diedAt = -1
             for (let k = 0; k < 30; k++) {
-                step(c, [cand])
+                step(c, roll(cand))
                 const cp = c.players[idx]
-                if (!cp || cp.deadT > 0 || c.end) { died = true; score = k - 1000; break }
+                if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
                 if (k % 10 === 9) {
                     let d = Infinity
                     for (const e of c.enemies) d = Math.min(d, Math.hypot(e.x - cp.x, e.y - cp.y))
                     for (const bb of c.blubbas) d = Math.min(d, Math.hypot(bb.x - cp.x, bb.y - cp.y))
-                    score += Math.min(d, 60)
+                    score += Math.min(d, 150)
                 }
             }
-            if (!died && cand.fire) score += 2 // a bubble in the road beats an empty dodge
+            if (diedAt >= 0) {
+                const key = diedAt * 100000
+                if (key > diedKey) { diedKey = key; diedBest = cand }
+                continue
+            }
+            // a fired bubble that trapped NOTHING inside the horizon is a stray:
+            // it walk-blocks the pilot for its whole 260-tick life and the sim's
+            // one-owned-bubble gate (mine<1) locks every re-fire (sim.js:300) —
+            // the L5 wall death was a mid-jump dodge-fire that sailed over the
+            // floor patrol and then shoved the pilot onto it (#7117). Cave-1's
+            // mid-jump fires trap inside the horizon (targets are <52px out),
+            // so they keep winning; only the never-trapping strays get priced.
+            if (cand.fire && c.bubbles.some((b) => b.owner === c.players[idx].id && b.kind !== 'flame' && !b.trapped && !b.dead)) score -= 40
             if (score > bestScore) { bestScore = score; bestIn = cand }
         }
         if (bestIn) return bestIn
+        if (diedBest) return diedBest
     }
 
-    // 3) pop a trapped bubble: hop when it hovers just above, steer under it
-    //    when it is high, walk into it when level
+    // 3) pop a trapped bubble — the pilot's core loop, and where the old
+    //    hand-tuned hop was the ceiling: a trapped passenger escapes at
+    //    escapeTicks (ANGRY + chain reset), and a jump only closes ~36px of
+    //    air, so hops from dy (-64,-48) whiffed every time and the pilot
+    //    watched enemies it had already trapped escape. Now: target by SLACK
+    //    (escape countdown minus travel time — the bubble closest to losing
+    //    its passenger first, but never one it cannot reach); take the cheap
+    //    ballistic pop when the geometry is kind; otherwise roll the REAL sim
+    //    per candidate input (the dodge's own lesson) and take the one that
+    //    pops first, alive.
     const trapped = gs.bubbles.filter((b) => b.trapped)
     if (trapped.length) {
-        const b = trapped.sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]
+        const trappedOf = (b) => gs.enemies.find((e) => e.id === b.trapped)
+        const distTo = (bb) => Math.hypot(bb.x - p.x, bb.y - p.y)
+        const rush = gs.blubbas.length > 0 // Blubba is here: nearest pop, no cross-map saves
+        const b = trapped.sort((x, y) => {
+            if (rush) return distTo(x) - distTo(y)
+            const sx = CFG.escapeTicks - (trappedOf(x)?.trapT ?? 0) - distTo(x) / 1.3
+            const sy = CFG.escapeTicks - (trappedOf(y)?.trapT ?? 0) - distTo(y) / 1.3
+            const rx = sx >= 0, ry = sy >= 0
+            if (rx !== ry) return rx ? -1 : 1 // reachable before it escapes, first
+            return rx ? sx - sy || distTo(x) - distTo(y) : distTo(x) - distTo(y)
+        })[0]
         const dx = b.x - p.x, dy = b.y - p.y
-        if (Math.abs(dx) < 15 && dy < -8 && dy > -64) { inp.up = true; return inp }
-        if (Math.abs(dx) < 15 && dy >= -8 && dy < 13) { if (dx > 0) inp.right = true; else if (dx < 0) inp.left = true; return inp }
+        const reachX = b.r + CFG.popR - 4 // the sim's pop-contact x window
+        // A) ballistic shortcuts — the sim pops on contact, no input needed
+        if (Math.abs(dx) < reachX && Math.abs(dy) < 13) return inp // already touching
+        if (Math.abs(dx) < reachX && p.onGround && dy < -8 && dy >= -48) {
+            // jump window: the rise closes 4.4t-0.11t² against the bubble's
+            // 0.42t float — from dy -48 the apex grazes the contact band,
+            // from shallower than -8 the bubble is already at head height
+            inp.up = true
+            if (dx > 4) inp.right = true
+            else if (dx < -4) inp.left = true
+            return inp
+        }
+        if (Math.abs(dy) < 13 && Math.abs(dx) <= 26) {
+            if (dx > 0) inp.right = true
+            else if (dx < -4) inp.left = true
+            return inp // level with it: walk in
+        }
+        // C) ceiling reach — a trapped bubble that out-rises the jump parks at
+        //    the ceiling (FIELD_Y0+18) and drifts along it; from below the
+        //    44px apex never crosses its band, and held-input rollouts cannot
+        //    express the multi-hop climb (the Level-0 chain: the pilot
+        //    dithered under a row-1 bubble for 80 ticks until it escaped
+        //    ANGRY). Route to the nearest stand cell whose jump window opens
+        //    on the bubble — BFS walks the climb, A pops on arrival.
+        if (dy < -48) {
+            const reach = b.r + CFG.popR - 4
+            let climb = null
+            for (let r = 1; r <= FLOOR_ROW; r++) {
+                const w = b.y - (platTop(r) - 8) // dy a jump from this row opens with
+                if (w < -48 || w > -8) continue
+                for (let c = 0; c < COLS; c++) {
+                    if (!stand(gs.lv, r, c)) continue
+                    if (Math.abs(c * CELL + 8 - b.x) > 44 + reach) continue // jump drift cannot close it
+                    const path = bfsPath(gs, pr, pc, r, c)
+                    if (!path) continue
+                    if (!climb || path.length < climb.len) climb = { r, c, len: path.length }
+                }
+            }
+            if (climb) {
+                const here = climb.r === pr && Math.abs(climb.c - pc) <= 1
+                if (!here) {
+                    steer(gs, p, pr, pc, climb.r, climb.c, inp)
+                    return inp
+                }
+                // on the climb row already: the rollout below owns the hop —
+                // its {up,±} candidates drift toward the bubble and the REAL
+                // sim decides the pop (walking closer cannot close dy, and
+                // nudging x off the platform edge drops the climb)
+            }
+        }
+        // B) the hard pop — the bubble rises and sine-drifts while the pilot
+        //    routes across tiers, so hand-drawn intercepts lose to the box
+        const deadline = CFG.escapeTicks - (trappedOf(b)?.trapT ?? 0)
+        const horizon = clamp(deadline + 6, 12, 70)
+        const candidates = []
+        for (const cx2 of [-1, 0, 1]) {
+            for (const cy2 of [-1, 0, 1]) {
+                if (cy2 > 0 && p.onGround && p.y + 8 < H - 2) continue // never drop through our own platform
+                if (cy2 < 0 && !p.onGround) continue // no jump in mid-air
+                candidates.push({ left: cx2 < 0, right: cx2 > 0, up: cy2 < 0, down: cy2 > 0, fire: false })
+            }
+        }
+        let bestIn = null, bestScore = -Infinity
+        let diedBest = null, diedKey = -Infinity
+        for (const cand of candidates) {
+            const c = clone(gs)
+            let evFrom = c.events.length
+            let score = 0
+            let diedAt = -1
+            let done = false
+            for (let k = 0; k < horizon && !done; k++) {
+                step(c, roll(cand))
+                for (let j = evFrom; j < c.events.length; j++) {
+                    const t = c.events[j].type
+                    if (t === 'pop') { score += 1000 + (horizon - k) * 2; done = true; break }
+                    if (t === 'escape') { score -= 200; done = true; break } // the target is gone angry
+                }
+                evFrom = c.events.length
+                if (done) break
+                const cp = c.players[idx]
+                if (!cp || cp.deadT > 0 || c.end) { diedAt = k; break }
+                if (k % 5 === 4) {
+                    const tb = c.bubbles.find((x) => x.id === b.id)
+                    if (!tb) { score -= 100; break } // popped/escaped without an event we can see
+                    const d = Math.hypot(tb.x - cp.x, tb.y - cp.y)
+                    score += 2700 / (d + 60) // close on it — hyperbolic, never flat at range
+                    let td = Infinity
+                    for (const e of c.enemies) if (e.state !== 'trap') td = Math.min(td, Math.hypot(e.x - cp.x, e.y - cp.y))
+                    for (const bb of c.blubbas) td = Math.min(td, Math.hypot(bb.x - cp.x, bb.y - cp.y))
+                    score += 0.05 * Math.min(td, 60) // but not into a face
+                }
+            }
+            if (diedAt >= 0) {
+                // every route dies inside the deadline: take the one that
+                // survives longest instead of standing in the killer's path
+                const key = diedAt * 100000
+                if (key > diedKey) { diedKey = key; diedBest = cand }
+                continue
+            }
+            if (score > bestScore) { bestScore = score; bestIn = cand }
+        }
+        if (bestIn) return bestIn
+        if (diedBest) return diedBest
+        // nothing worked inside the deadline: route under it anyway (the old
+        // steer) — the next decide re-targets whatever is left
         const bc = clamp(Math.floor(b.x / CELL), 0, COLS - 1)
         const rows = []
         for (let r = 1; r <= FLOOR_ROW; r++) if (stand(gs.lv, r, bc) && platTop(r) - 8 >= b.y - 18) rows.push(r)
@@ -172,12 +364,26 @@ export function decide(gs, idx = 0) {
         return inp
     }
 
-    // 4) loot when close (letters and lightning outrank fruit)
+    // 4) loot when close (letters and lightning outrank fruit). Once the
+    //    HURRY UP warning is out, Blubba lands in hurryTicks: only lightning
+    //    (zap = roster-wide clear) is worth the detour — fruit can wait for
+    //    a calmer cave.
     const rank = { lightning: 0, letter: 1, power: 2, fruit: 3 }
-    const loot = gs.items.filter((it) => Math.hypot(it.x - p.x, it.y - p.y) < 90 && !gs.blubbas.length)
+    const warnRush = gs.blubbaWarned && !gs.blubbas.length && !gs.door.open
+    const loot = gs.items.filter((it) => Math.hypot(it.x - p.x, it.y - p.y) < 90 && !gs.blubbas.length && (!warnRush || it.kind === 'lightning'))
     if (loot.length) {
         const it = loot.sort((a, b) => rank[a.kind] - rank[b.kind] || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-        steer(gs, p, pr, pc, clamp(rowFeet(it.y + 6), 1, FLOOR_ROW), Math.floor(it.x / CELL), inp)
+        const tr = clamp(rowFeet(it.y + 6), 1, FLOOR_ROW)
+        const tc = Math.floor(it.x / CELL)
+        if (tr === pr && tc === pc && Math.abs(it.y - p.y) < 13 && Math.abs(it.x - p.x) >= 8) {
+            // same cell but out of reach: pickup needs |dx|<11 (the sim) and
+            // steer no-ops on the same cell — the letter stall (the pilot
+            // stood 13px from a letter, EMPTY input, for 200 ticks). Nudge x.
+            if (it.x > p.x) inp.right = true
+            else inp.left = true
+            return inp
+        }
+        steer(gs, p, pr, pc, tr, tc, inp)
         return inp
     }
 
@@ -191,13 +397,103 @@ export function decide(gs, idx = 0) {
     if (free.length) {
         const e = free.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
         const targetRow = e.state === 'walk' ? clamp(e.span.row, 1, FLOOR_ROW) : clamp(rowFeet(e.y + 8), 1, FLOOR_ROW)
-        // fire whenever roughly aligned horizontally
-        if (Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < 130 && !gs.bubbles.some((b) => b.owner === p.id)) {
+        // fire whenever roughly aligned horizontally — but only ON THE GROUND:
+        // a bubble blown mid-fall/mid-jump sails at the wrong height, never
+        // traps, and the sim allows ONE owned bubble at a time (mine<1), so a
+        // stray bubble bounces for its whole 260-tick life, blocking every
+        // re-fire AND its own max-size body shoves the pilot back (sim.js
+        // walk-block) — the pilot stood on L2's floor row for 5000 ticks
+        // firing nothing while four floor zen-chans went unpopped (#7117).
+        if (p.onGround && Math.abs(e.y - p.y) < 14 && Math.abs(e.x - p.x) < 130 && !gs.bubbles.some((b) => b.owner === p.id)) {
             if (e.x > p.x) { inp.right = true; inp.fire = true }
             else { inp.left = true; inp.fire = true }
             return inp
         }
-        steer(gs, p, pr, pc, targetRow, clamp(Math.floor(e.x / CELL), 0, COLS - 1), inp)
+        const tc = clamp(Math.floor(e.x / CELL), 0, COLS - 1)
+        if (targetRow > pr) {
+            // enemy UNDER: contact kills at |dx|<14, and BFS re-picks the
+            // fall column — the shortest path drops through the enemy's
+            // column and lands on its head (the Level-0 zenchan death). So
+            // never hand it the goal: shuffle two cells clear along this row
+            // (walking is safe — the sim pins a walker to its own span row),
+            // then drop at OUR column; the fall lands on the first stand
+            // cell below, clear of its head. The walker patrols its span, so
+            // waiting converges. BUT only on the ground: mid-air the shuffle
+            // premise is false — pr changes every tick of the fall, the
+            // chosen shuffle cell flips direction each tick (zigzag), and
+            // the pilot drifts into the walker's column instead of clearing
+            // it (#7117 co-op death 2). Airborne, fall through to the
+            // clear-column drop below: it commits to ONE column and lands.
+            if (p.onGround && Math.abs(pc - tc) <= 1) {
+                const span = pr === FLOOR_ROW ? null : gs.lv.platforms.find((pl) => pl.row === pr && pc >= pl.c0 && pc <= pl.c1)
+                const lo = span ? span.c0 : 0
+                const hi = span ? span.c1 : COLS - 1
+                const sc = [tc + 2, tc - 2, tc + 3, tc - 3]
+                    .filter((c) => c >= lo && c <= hi && stand(gs.lv, pr, c))
+                    .sort((a, b) => Math.abs(a - pc) - Math.abs(b - pc))[0]
+                if (sc !== undefined) {
+                    if (sc > pc) inp.right = true
+                    else inp.left = true
+                    return inp
+                }
+                // no room two cells clear on this row: walk to the platform
+                // edge and hold — the walker's column comes around on patrol
+                const dir = pc >= tc ? 1 : -1
+                const c2 = clamp(pc + dir, lo, hi)
+                if (c2 > pc) inp.right = true
+                else if (c2 < pc) inp.left = true
+                return inp
+            }
+            // clear column: drop at our own column — the only fall edge BFS
+            // sees from here is this one, so it cannot route through tc
+            let lr = FLOOR_ROW
+            for (let r2 = pr + 1; r2 <= FLOOR_ROW; r2++) if (stand(gs.lv, r2, pc)) { lr = r2; break }
+            // Drop guard: a walker patrolling the LANDING row can be at the
+            // landing column by landing time — contact kills mid-fall, and the
+            // post-landing replan is too late at close range (#7117's Level-0
+            // zenchan deaths both landed beside an oncoming walker). Own row
+            // is safe (the sim pins walkers to their span row), so hold on the
+            // ledge; the patrol brings the column around again.
+            const landY = platTop(lr) - 8
+            const targetX = pc * CELL + 8
+            let fy = p.y, fvy = Math.max(0, p.vy || 0), ft = 0
+            while (fy < landY && ft < 64) { fvy = Math.min(3.6, fvy + 0.22); fy += fvy; ft++ }
+            ft += 3 // contact band (|dy|<13) plus a few ticks of slack
+            const threatened = free.some((w) => {
+                if (w.state !== 'walk' || !w.span || w.span.row !== lr) return false
+                let sp = w.kind === 'tongling' ? 1.0 : 0.55
+                if (w.snail) sp = 0.3
+                sp *= w.angry ? 1.6 : 1
+                return Math.abs(w.x + w.dir * sp * ft - targetX) < 26
+            })
+            if (!threatened) steer(gs, p, pr, pc, lr, pc, inp)
+            return inp
+        }
+        if (targetRow < pr && Math.abs(pc - tc) <= 1) {
+            // target OVER our column: a jump lands ON its goal cell, so a
+            // side goal is safe — arrive beside it, fire branch takes over
+            let sc = -1
+            for (const off of [2, -2, 3, -3, 4, -4]) {
+                if (stand(gs.lv, targetRow, tc + off)) { sc = tc + off; break }
+            }
+            if (sc >= 0) {
+                // A walker patrolling targetRow kills the crossing: the jump's
+                // ascent crosses that row's contact band a few ticks in, right
+                // where the pilot is headed (#7117 co-op deaths 1 and 3 — both
+                // committed mid-air into an oncoming zenchan). Standing on OUR
+                // row is safe (the sim pins the walker to its own span row), so
+                // hold until the patrol opens: the span bounds the wait, and
+                // the dodge rollout (tactic 2) still owns anything that closes.
+                const goalX = sc * CELL + 8
+                const patrolling = free.some((w) => w.state === 'walk'
+                    && clamp(w.span.row, 1, FLOOR_ROW) === targetRow
+                    && (Math.abs(w.x - p.x) < 56 || Math.abs(w.x - goalX) < 40))
+                if (patrolling) return inp // hold — empty input, own row is safe
+                steer(gs, p, pr, pc, targetRow, sc, inp)
+                return inp
+            }
+        }
+        steer(gs, p, pr, pc, targetRow, tc, inp)
         return inp
     }
     return inp
@@ -215,6 +511,10 @@ function steer(gs, _p, pr, pc, tr, tc, inp) {
         else if (tc < pc) inp.left = true
         return
     }
+    if (!path.length) return // mid-air snapped onto the goal cell: fall straight.
+    // (An empty path used to destructure undefined → NaN comparisons → a
+    // random left drift for the whole fall, which walked landings into
+    // patrolling feet — #7117.)
     const [nk] = path
     const nr = Math.floor(nk / 100), nc = nk % 100
     if (nr === pr) {
@@ -243,6 +543,10 @@ export function plan(seed = 0, { players = 1, maxTicks = 120000, stopAtLevel = n
         const inputs = gs.players.map((pl, i) => decide(gs, i))
         script.push(players === 1 ? inputs[0] : inputs)
         step(gs, inputs)
+        // the live game drains its event log every frame (index.jsx); the
+        // planner must too — every rollout clone carries the log, and an
+        // undrained one turns plan() quadratic in run length
+        if (gs.events.length) gs.events.length = 0
         if (gs.lives < lastLives) { deaths++; lastLives = gs.lives }
         if (stopAtLevel !== null && gs.level >= stopAtLevel && gs.levelPhase === 'clear') break
     }
