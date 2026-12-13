@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { validPad } from '../src/components/gamepadMap.js'
 import { dirsFrom, STICK_TRAVEL } from '../src/components/virtualDir.js'
+import { chipDocked, CHIP_DOCK_BAND, CHIP_DOCK_TOP_PX } from '../src/components/padFit.js'
 // padTypes imports its siblings extensionless (Vite style) — bundle it the
 // way the browser gets it, then import the result.
 const bundle = await build({
@@ -287,6 +288,18 @@ ok(Object.keys(PAD_TYPE_LABELS).length === PAD_TYPES.length, 'every type has a l
     ok(/data-vc="typecycle"[\s\S]{0,400}setPadType\(pad, next\)/.test(vc), 'the chip cycles through the declared types via setPadType')
     ok(vc.includes('typesFor(pad).length > 1'), 'the chip only appears when the game offers a real choice')
     ok(/data-vc="typecycle"[\s\S]{0,600}fixed left-1\/2/.test(vc), 'the chip is FIXED, so measureFit never counts it as a flex kid (#3939 width law)')
+    // #7019 — the chip's home is a law, not a constant: above the bar while
+    // that keeps it in the bottom band, docked in the top chrome band when a
+    // tall bar (landscape full pad) would lift it over the centre text. The
+    // law itself is pure in padFit — pinned here as arithmetic on the four
+    // canonical viewports, then the wiring is pinned in the source.
+    ok(chipDocked(199, 426) === true, '640x426 landscape FULL pad (~199px bar) docks the chip (#7019 — the QA collision)')
+    ok(chipDocked(140, 426) === false, '640x426 landscape STICK (~140px bar) keeps the chip above the bar (#7019)')
+    ok(chipDocked(238, 667) === false, '375x667 portrait stack (~238px bar) keeps the chip above the bar — the top-centre footer band is never competed with (#7019)')
+    ok(chipDocked(200, 720) === false, 'a roomy viewport keeps the #4323 look (#7019)')
+    ok(CHIP_DOCK_BAND > 0 && CHIP_DOCK_BAND < 0.5 && CHIP_DOCK_TOP_PX > 0, 'the dock law constants are sane (band inside the bottom half, a real top padding)')
+    ok(vc.includes('chipDocked(barH, vp.h)'), 'VirtualControls derives the chip home from the pure law (#7019)')
+    ok(/data-vc="typecycle"[\s\S]{0,900}?top: 'calc\(0\.75rem \+ env\(safe-area-inset-top\)\)'[\s\S]{0,200}?bottom: `calc\(0\.5rem/.test(vc), 'the chip branches: docked = top chrome band, at home = above the bar (#7019)')
     const pcx = readFileSync(new URL('../src/components/padCross.jsx', import.meta.url), 'utf8')
     ok(pcx.includes('data-vc="dpadcross"') && pcx.includes('function crossPath('), 'padCross.jsx draws the moulded cross (visual only)')
     ok(pcx.includes('crossPath(a, R, r)') && pcx.includes("'Z'"), 'the plus path is one closed shape')

@@ -37,3 +37,23 @@ export const padFitScale = (usable, natural) => {
 // Two or more clusters sharing one row, with `gap` between each pair.
 export const padRowScale = (usable, widths, gap = VPAD_CLUSTER_GAP) =>
     padFitScale(usable, widths.reduce((s, n) => s + (n > 0 ? n : 0), 0) + Math.max(0, widths.length - 1) * gap)
+
+// #7019 — the type-chip dock law. The chip (#4323) rides FIXED above the pad
+// bar; on a short landscape viewport a tall bar (the #3986 full-pad budget is
+// half the screen) lifts that anchor into the MIDDLE of the playfield — over
+// every title's countdown / GO! / READY (the Super Mario Kart photo in #7019).
+// The law: the chip keeps the above-bar anchor only while its top edge stays
+// in the bottom band of the screen; past the line it docks in the TOP chrome
+// band (the ARCADE/PAUSE row) instead, where the centre of the picture
+// belongs to the game — padTypes' own header promise. Portrait phones never
+// cross the line (their stack keeps the chip low), so the top-centre footer
+// band (padBand, ≤480px coarse) is never competed with. Pure, so padtypecheck
+// pins the law itself.
+//
+// Arithmetic: the chip's bottom offset is barH + ~10px (0.5rem + the 2px gap),
+// its height ~22px — its top edge sits barH + 32px above the viewport bottom.
+// Dock when that top edge rises past the 45% line (i.e. the chip would enter
+// the middle band of a short screen).
+export const CHIP_DOCK_BAND = 0.45
+export const CHIP_DOCK_TOP_PX = 32
+export const chipDocked = (barH, viewH) => barH + CHIP_DOCK_TOP_PX > viewH * CHIP_DOCK_BAND

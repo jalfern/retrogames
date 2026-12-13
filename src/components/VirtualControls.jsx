@@ -6,7 +6,7 @@ import { setStick, clearStick } from '../utils/padState'
 import { methodOf, press, release, setStickVec, clearHeld } from '../utils/onePad'
 import { actionCodeAt } from './actionHit'
 import { vpadSize } from './vpadSize'
-import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET } from './padFit'
+import { padFitScale, padRowScale, VPAD_FULL_HEIGHT_BUDGET, chipDocked } from './padFit'
 import { currentPadType, typesFor, setPadType, PAD_TYPE_LABELS, tiltVec, tiltDeadZoned, tiltDirs } from './padTypes'
 import { GLASS, chipCls as skinChip, KNOB, STICK_RING, verbOf } from './padSkin'
 import { CrossVisual } from './padCross'
@@ -134,6 +134,11 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
     const padRef = useRef(null)
     const fitRef = useRef(1)
     const [barH, setBarH] = useState(0) // #4323 — type-chip anchor (see measureFit)
+    // #7019 — where the type chip rides. Above the bar while that anchor
+    // keeps it in the bottom band; docked in the top chrome band once a tall
+    // bar (landscape full pad) would lift it over the playfield's centre text.
+    // The law is pure in padFit (chipDocked) so padtypecheck pins it directly.
+    const chipDock = chipDocked(barH, vp.h)
     const measureFit = useCallback(() => {
         const el = padRef.current
         if (!el) return
@@ -1344,12 +1349,17 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                     </div>
                 )}
             </div>
-            {/* #4323 — the type switch ON the pad (#4320's link-pad pattern,
-                mirrored game-side): one tap cycles the game's declared types,
-                remembered per game via the #3108 store; the input stream is
-                unchanged. FIXED, not a flex kid — it never enters measureFit's
-                width law and never scales with the clusters. Anchored just above
-                the bar (barH from measureFit). */}
+            {/* #4323 — the type switch (#4320's link-pad pattern, mirrored
+                game-side): one tap cycles the game's declared types, remembered
+                per game via the #3108 store; the input stream is unchanged.
+                FIXED, not a flex kid — it never enters measureFit's width law
+                and never scales with the clusters. #7019 — it rode above the
+                bar unconditionally, and on a short landscape viewport a tall
+                bar (the #3986 full-pad budget) lifted it into the middle of the
+                playfield, over the countdown. The chipDocked law (padFit) now
+                picks its home: above the bar while that keeps it in the bottom
+                band, docked in the top chrome band (the ARCADE/PAUSE row) when
+                it would not — the centre of the picture belongs to the game. */}
             {typesFor(pad).length > 1 && (
                 <button
                     data-vc="typecycle"
@@ -1360,7 +1370,9 @@ const VirtualControls = ({ secondPad, secondAction: secondActionProp, thirdActio
                         setPadType(pad, next)
                     }}
                     className="fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto rounded-full px-3 py-1 font-mono text-[9px] tracking-[0.3em] text-white/50 ring-1 ring-white/20 bg-white/5 backdrop-blur-md active:bg-white/20 select-none"
-                    style={{ bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
+                    style={chipDock
+                        ? { top: 'calc(0.75rem + env(safe-area-inset-top))' }
+                        : { bottom: `calc(0.5rem + env(safe-area-inset-bottom) + ${barH + 2}px)` }}
                 >
                     PAD · {PAD_TYPE_LABELS[ptype] || ptype} ▸
                 </button>
